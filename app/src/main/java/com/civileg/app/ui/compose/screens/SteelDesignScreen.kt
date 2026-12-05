@@ -1607,8 +1607,9 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
             }
         }
 
-        // Slip-critical (4) designs bolts too, so its bolt fields must be on screen and validated.
-        if (connectionType < 3 || connectionType == 4) {
+        // Only the connection types that design bolts show bolt inputs and require them: bolted shear (0), bolted
+        // moment (1) and slip-critical (4). Welded (2) designs welds only, and combined (3) shows no bolt card either.
+        if (connectionType < 2 || connectionType == 4) {
             item {
                 Card(elevation = CardDefaults.cardElevation(2.dp)) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1758,11 +1759,9 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                             SteelInputField(weldLength, stringResource(R.string.steel_weld_length_hint), { weldLength = it }, Modifier.weight(1f))
                         }
                         SteelInputField(appliedWeldForce, stringResource(R.string.steel_applied_force_hint), { appliedWeldForce = it }, Modifier.fillMaxWidth())
-                        // The weld design checks minimum and maximum fillet size against the plate thickness. A weld card
-                        // without a bolt card shows the field here; types with a bolt card show it there.
-                        if (connectionType == 3 || (connectionType == 2 && selectedCode == DesignCode.ECP)) {
-                            SteelInputField(plateThickness, stringResource(R.string.steel_plate_thickness_hint), { plateThickness = it }, Modifier.fillMaxWidth())
-                        }
+                        // The weld design checks the minimum and maximum fillet size against the plate thickness, and no
+                        // weld connection type shows a bolt card, so this is the one field for it.
+                        SteelInputField(plateThickness, stringResource(R.string.steel_plate_thickness_hint), { plateThickness = it }, Modifier.fillMaxWidth())
                         if (ecpWeldFields) {
                             // Eq 9.7 takes the base metal Fu, and 9.6.4.2 takes the smaller ultimate strength of the two
                             // connected elements, so the field is the user's own entry for that smaller value.
@@ -1833,7 +1832,7 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
             AppButton(
                 label = stringResource(R.string.steel_design_connection),
                 onClick = {
-                    val boltActive = connectionType < 3 || connectionType == 4
+                    val boltActive = connectionType < 2 || connectionType == 4
                     val weldActive = connectionType >= 2
                     val demandProblem = ConnectionDemandInput.problem(
                         boltActive = boltActive,
@@ -2008,15 +2007,24 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.2f))) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         AppText(stringResource(R.string.steel_welded_results), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                        ResultRow(stringResource(R.string.steel_total_capacity), "${String.format("%.1f", res.capacity)} kN")
-                        ResultRow(stringResource(R.string.steel_utilization_ratio), "${(res.utilizationRatio * 100).toInt()}%")
+                        if (res.sizeBelowMinimum) {
+                            // A leg below the Table 9.6 minimum is not a permitted weld: the refusal and the required size
+                            // are printed, and no capacity stands beside them.
+                            ResultRow(stringResource(R.string.steel_weld_min_size_required), "${String.format("%.1f", res.requiredMinSizeMm)} mm")
+                            AppTextBlock(stringResource(R.string.steel_weld_capacity_withheld), fontSize = AppFontSize.Caption, color = Color.Red)
+                        } else {
+                            ResultRow(stringResource(R.string.steel_total_capacity), "${String.format("%.1f", res.capacity)} kN")
+                            ResultRow(stringResource(R.string.steel_utilization_ratio), "${(res.utilizationRatio * 100).toInt()}%")
+                        }
                         AppText(if (res.isSafe) stringResource(R.string.steel_status_safe) else stringResource(R.string.steel_status_unsafe), fontWeight = FontWeight.Bold, color = if (res.isSafe) Color(0xFFEF6C00) else Color.Red)
 
                         // Detailed weld checks
                         Spacer(modifier = Modifier.height(8.dp))
                         AppText(stringResource(R.string.steel_detailed_checks), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Medium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
-                        ResultRow(stringResource(R.string.steel_weld_capacity), "${String.format("%.1f", res.capacity)} kN")
+                        if (!res.sizeBelowMinimum) {
+                            ResultRow(stringResource(R.string.steel_weld_capacity), "${String.format("%.1f", res.capacity)} kN")
+                        }
                         ResultRow(stringResource(R.string.steel_weld_throat_area), "${String.format("%.1f", res.throatArea)} مم²")
                         ResultRow(stringResource(R.string.steel_weld_electrode), res.electrodeType.displayName)
 
@@ -2063,9 +2071,12 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                                     length = res.weldLength,
                                     electrode = res.electrodeType,
                                     code = selectedCode,
-                                    capacity = res.capacity,
+                                    capacity = if (res.sizeBelowMinimum) null else res.capacity,
                                     utilizationRatio = res.utilizationRatio,
-                                    designIsSafe = res.isSafe
+                                    designIsSafe = res.isSafe,
+                                    withheldReason = if (res.sizeBelowMinimum)
+                                        "Weld size ${res.weldSize} mm is below the Table 9.6 minimum of ${res.requiredMinSizeMm} mm. No capacity is printed."
+                                    else null
                                 )
                             },
                             modifier = Modifier.fillMaxWidth().padding(top = 8.dp),

@@ -33,9 +33,15 @@ class EcpWeldedConnectionTest {
         val small = designer.designEcpWeldedConnection(WeldType.FILLET, 4.0, 400.0, ElectrodeType.E70XX, st37, 10.0, 10.0)
         assertFalse(small.isSafe)
         assertTrue(small.warnings.any { it.contains("Table 9.6") })
+        // A leg under the minimum is not a permitted weld, so the result carries the refusal for the card to withhold
+        // the capacity and print the size that is required instead.
+        assertTrue(small.sizeBelowMinimum)
+        assertEquals(5.0, small.requiredMinSizeMm, 1e-9)
         val big = designer.designEcpWeldedConnection(WeldType.FILLET, 9.0, 400.0, ElectrodeType.E70XX, st37, 10.0, 10.0)
         assertFalse(big.isSafe)
         assertTrue(big.warnings.any { it.contains("9.6.3 c") })
+        // Over the 9.6.3 c maximum the card still prints the capacity: the refusal to print is the minimum-size one.
+        assertFalse(big.sizeBelowMinimum)
     }
 
     @Test
