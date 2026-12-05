@@ -474,8 +474,12 @@ object Migrations {
     /**
      * The quantities page's own tables. Nothing here carries a rate: the price table is imported,
      * the catalogue ships in code, and a line stores only what the user measured and picked.
+     *
+     * One step from 15 to 17, not two. Master sits at 15 and this branch adds these three tables and
+     * nothing else, so there is no 15-to-16 change to describe: a 16-to-17 migration on its own left
+     * a database at 15 with no route to 17 at all, which is what the migration test caught.
      */
-    val MIGRATION_16_17: Migration = object : Migration(16, 17) {
+    val MIGRATION_15_17: Migration = object : Migration(15, 17) {
         override fun migrate(database: SupportSQLiteDatabase) {
             database.execSQL(
                 "CREATE TABLE IF NOT EXISTS boq_projects (" +

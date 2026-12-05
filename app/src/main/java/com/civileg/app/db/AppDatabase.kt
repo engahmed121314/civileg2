@@ -85,7 +85,7 @@ abstract class AppDatabase : RoomDatabase() {
                     Migrations.MIGRATION_12_13,
                     Migrations.MIGRATION_13_14,
                     Migrations.MIGRATION_14_15,
-                    Migrations.MIGRATION_16_17
+                    Migrations.MIGRATION_15_17
                 )
                 .fallbackToDestructiveMigrationFrom(true, 1, 2, 3, 4, 5)
                 .fallbackToDestructiveMigrationOnDowngrade(true)

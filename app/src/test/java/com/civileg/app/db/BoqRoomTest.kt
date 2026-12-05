@@ -103,7 +103,7 @@ class BoqRoomTest {
     @Test
     fun theMigrationCreatesExactlyWhatTheEntitiesDeclare() {
         val sqlite = scratchDatabase()
-        Migrations.MIGRATION_16_17.migrate(sqlite)
+        Migrations.MIGRATION_15_17.migrate(sqlite)
 
         assertTableMatches(sqlite, "boq_projects", BoqProjectEntity::class.java, listOf("index_boq_projects_projectId"))
         assertTableMatches(

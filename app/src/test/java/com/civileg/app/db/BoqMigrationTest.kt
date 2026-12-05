@@ -14,13 +14,15 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * The migration proved by Room itself: a database at version 16 is opened at 17 with nothing but
- * [Migrations.MIGRATION_16_17] to carry it, and Room's own schema validation is the assertion. If
+ * The migration proved by Room itself: a database at version 15 is opened at 17 with nothing but
+ * [Migrations.MIGRATION_15_17] to carry it, and Room's own schema validation is the assertion. If
  * the SQL and the entities ever disagree, this fails here instead of throwing on a phone.
  *
- * It needs version 16's schema exported by the build that sits at version 16, and 17's by the
- * build of this branch. A missing export fails the test and names the file, because a skip that
- * reads as coverage is worse than a failure.
+ * It starts at 15 because that is where master sits: this branch adds the three BOQ tables and
+ * nothing else, so the only route it owes is 15 to 17. Version 15's schema is committed beside
+ * this test; 17's is written by this branch's own build, which is the build that runs the test.
+ * A missing export fails the test and names the file, because a skip that reads as coverage is
+ * worse than a failure.
  */
 @Config(sdk = [34]) // CI runs Robolectric offline against the SDK 34 and 35 jars; the app targets 36
 @RunWith(RobolectricTestRunner::class)
@@ -45,17 +47,17 @@ class BoqMigrationTest {
     }
 
     @Test
-    fun aVersion16DatabaseMigratesTo17AndRoomAcceptsIt() {
+    fun aVersion15DatabaseMigratesTo17AndRoomAcceptsIt() {
         assertTrue(
-            "No exported schema for version 16. Expected " + schemaFile(16) +
-                " in the test assets or in app/schemas. It is written by the build that sits at " +
-                "version 16, which lands before this branch.",
-            schemaIsExported(16)
+            "No exported schema for version 15. Expected " + schemaFile(15) +
+                " in the test assets or in app/schemas. It is committed beside this test, exported " +
+                "by a build that sat at version 15.",
+            schemaIsExported(15)
         )
-        val name = "boq-migration-16-17.db"
-        helper.createDatabase(name, 16).close()
+        val name = "boq-migration-15-17.db"
+        helper.createDatabase(name, 15).close()
 
-        val migrated = helper.runMigrationsAndValidate(name, 17, true, Migrations.MIGRATION_16_17)
+        val migrated = helper.runMigrationsAndValidate(name, 17, true, Migrations.MIGRATION_15_17)
         val tables = migrated.query(
             "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'boq_%' ORDER BY name"
         ).use { cursor ->
