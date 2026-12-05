@@ -61,7 +61,9 @@ class SBCFlatSlab : FlatSlabDesign {
         InputGuard.positive("columnWidth", columnWidth); InputGuard.positive("columnDepth", columnDepth)
         InputGuard.nonNegative("vu", vu)
         val d = slabThickness + max(dropThickness, 0.0) - cover - FlatSlab318Core.ASSUMED_BAR_DIA   // 22.6.2.1: average of two layers
-        return core.punch(vu, 0.0, 0.0, columnWidth, columnDepth, d, fcu, fy, PanelType.INTERIOR, true).result
+        // No panel spans in this signature: the 22.6.4.2 outer section cannot be located here, so a stud layout that runs
+        // out of panel comes back as an open item rather than as a failure. The design() path supplies the clear half-span.
+        return core.punch(vu, 0.0, 0.0, columnWidth, columnDepth, d, fcu, fy, PanelType.INTERIOR, true, panelHalfClearSpanMm = null).result
     }
 
     override fun designReinforcement(
