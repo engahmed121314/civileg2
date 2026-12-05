@@ -160,7 +160,8 @@ class TankViewModel @Inject constructor(
             view = view,
             waterDepthMm = (res.height - 0.3) * 1000.0,   // the engine's water depth = height - 300 mm freeboard
             basePressureKpa = res.waterPressure,
-            codeRefs = tankCodeRefs(res)
+            codeRefs = tankCodeRefs(res),
+            warnings = com.civileg.app.domain.calculations.exportWarnings(res.warnings, res.warningsEn)
         )
     }
 

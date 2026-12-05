@@ -1,5 +1,8 @@
 package com.civileg.app.domain.calculations.aci
 
+import com.civileg.app.domain.calculations.Warn
+import com.civileg.app.domain.calculations.warnEn
+
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.entities.CodeReference
@@ -48,7 +51,7 @@ class ACITank : TankDesign {
         InputGuard.positive("waterDepth", waterDepth)
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
-        val warnings = mutableListOf<String>()
+        val warnList = mutableListOf<Warn>()
         val safetyChecks = mutableListOf<TankSafetyCheck>()
         val codeNotes = mutableListOf<String>()
 
@@ -89,15 +92,15 @@ class ACITank : TankDesign {
 
         // 5. تصميم الجدران
         val wallDesignResult = if (isCircular) {
-            designCircularWall(L, B, H, hW, fcPrime, fy, wallThickness, warnings, codeNotes, safetyChecks)
+            designCircularWall(L, B, H, hW, fcPrime, fy, wallThickness, warnList, codeNotes, safetyChecks)
         } else {
-            designRectangularWall(L, B, H, hW, fcPrime, fy, wallThickness, warnings, codeNotes, safetyChecks)
+            designRectangularWall(L, B, H, hW, fcPrime, fy, wallThickness, warnList, codeNotes, safetyChecks)
         }
 
         // 6. تصميم القاعدة
         val baseDesignResult = designBase(
             L, B, H, hW, fcPrime, fy, baseThickness, wallThickness,
-            isCircular, isUnderground, warnings, codeNotes, safetyChecks
+            isCircular, isUnderground, warnList, codeNotes, safetyChecks
         )
 
         // 7. الكميات والتكلفة
@@ -165,7 +168,7 @@ class ACITank : TankDesign {
                 "Perform leak test before backfill (underground tanks)"
             ),
             safetyChecks = safetyChecks,
-            warnings = warnings
+            warnings = warnList.map { it.display }, warningsEn = warnList.map { it.en }
         )
     }
 
@@ -177,7 +180,7 @@ class ACITank : TankDesign {
     private fun designRectangularWall(
         L: Double, B: Double, H: Double, hW: Double,
         fcPrime: Double, fy: Double, wallThickness: Double,
-        warnings: MutableList<String>, codeNotes: MutableList<String>,
+        warnList: MutableList<Warn>, codeNotes: MutableList<String>,
         safetyChecks: MutableList<TankSafetyCheck>
     ): ReinforcementResult {
         val d = wallThickness - MIN_COVER - 10.0
@@ -199,7 +202,7 @@ class ACITank : TankDesign {
         val rho = if (discriminant > 0) {
             (0.85 * fcPrime / fy) * (1.0 - sqrt(discriminant))
         } else {
-            warnings.add("ACI 318: Compression failure - increase wall thickness")
+            warnEn(warnList, "ACI 318: Compression failure - increase wall thickness")
             0.025
         }
 
@@ -283,7 +286,7 @@ class ACITank : TankDesign {
             isSafe = shearSafe && crackSafe && rhoActual >= (if (fy >= 420.0) 0.0012 else 0.0015) && rhoActualD >= rhoMinFlex - 1e-9,
             utilizationRatio = asRequired / asProvided,
             spacing = spacing,
-            warnings = warnings,
+            warnings = warnList.map { it.display },
             codeNotes = codeNotes,
             description = String.format("V: %dØ%d@%dmm, H: %dØ%d@%dmm", 
                 barsPerMeter, barDiameter.toInt(), spacing.toInt(),
@@ -299,7 +302,7 @@ class ACITank : TankDesign {
     private fun designCircularWall(
         L: Double, B: Double, H: Double, hW: Double,
         fcPrime: Double, fy: Double, wallThickness: Double,
-        warnings: MutableList<String>, codeNotes: MutableList<String>,
+        warnList: MutableList<Warn>, codeNotes: MutableList<String>,
         safetyChecks: MutableList<TankSafetyCheck>
     ): ReinforcementResult {
         val radius = min(L, B) / 2.0
@@ -353,7 +356,7 @@ class ACITank : TankDesign {
         codeNotes.add(String.format("Vertical: %dØ%d @ %dmm", vertBarsPerMeter, vertBarDia.toInt(), vertSpacing.toInt()))
 
         if (!isCrackSafe) {
-            warnings.add("ACI 318: circular hoop cracking-onset indicator exceeded (indicator only, NOT ASSESSED); consider increasing wall thickness")
+            warnEn(warnList, "ACI 318: circular hoop cracking-onset indicator exceeded (indicator only); consider increasing wall thickness")
         }
 
         return ReinforcementResult(
@@ -366,7 +369,7 @@ class ACITank : TankDesign {
             isSafe = isCrackSafe,
             utilizationRatio = asHoopRequired / ((1000.0 / hoopSpacing) * hoopBarArea),
             spacing = hoopSpacing,
-            warnings = warnings,
+            warnings = warnList.map { it.display },
             codeNotes = codeNotes,
             description = String.format("Hoop: %dØ%d@%dmm, Vert: %dØ%d@%dmm", 
                 hoopBarsPerMeter, hoopBarDia.toInt(), hoopSpacing.toInt(),
@@ -382,7 +385,7 @@ class ACITank : TankDesign {
         L: Double, B: Double, H: Double, hW: Double,
         fcPrime: Double, fy: Double, baseThickness: Double, wallThickness: Double,
         isCircular: Boolean, isUnderground: Boolean,
-        warnings: MutableList<String>, codeNotes: MutableList<String>,
+        warnList: MutableList<Warn>, codeNotes: MutableList<String>,
         safetyChecks: MutableList<TankSafetyCheck>
     ): ReinforcementResult {
         val d = baseThickness - MIN_COVER - 10.0
@@ -425,7 +428,7 @@ class ACITank : TankDesign {
             "Base One-Way Shear", baseVu, baseVc, "kN/m",
             baseShearSafe, "ACI 318-14 §22.5.6.1 (printed): Vc = 0.17*sqrt(fc')*b*d at d from wall face"
         ))
-        if (!baseShearSafe) warnings.add("ACI 318: Base one-way shear FAILED — increase base thickness")
+        if (!baseShearSafe) warnEn(warnList, "ACI 318: Base one-way shear FAILED — increase base thickness")
 
         codeNotes.add(String.format("Base: %dØ%d @ %dmm (each way)", 
             barsPerMeter, barDiameter.toInt(), spacing.toInt()))
@@ -440,7 +443,7 @@ class ACITank : TankDesign {
             isSafe = asProvided >= asRequired - 1e-6 && baseShearSafe,
             utilizationRatio = asRequired / asProvided,
             spacing = spacing,
-            warnings = warnings,
+            warnings = warnList.map { it.display },
             codeNotes = codeNotes,
             description = String.format("%dØ%d @ %dmm (each way)", 
                 barsPerMeter, barDiameter.toInt(), spacing.toInt())
