@@ -967,7 +967,7 @@
     <string name="steel_section_dictionary">Steel Section Dictionary</string>
     <string name="steel_design_code_metal">Standard: ECP 205 / AISC 360 / SBC 306</string>
     <string name="steel_search_hint">Search profile name (e.g. IPE 300)...</string>
-    <string name="steel_search_results">Search Results (%d profiles)</string>
+    <string name="steel_search_results">Search Results (%d)</string>
     <string name="steel_section_category">Section Category</string>
     <string name="steel_selected_section">Selected Profile</string>
     <string name="steel_select_section">SELECT SECTION</string>
