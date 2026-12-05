@@ -59,6 +59,22 @@ class BoqMigrationTest {
                 // literal table and the database ends up with none of the real ones.
                 val createSql = entity.getString("createSql").replace("\${TABLE_NAME}", entity.getString("tableName"))
                 db.execSQL(createSql)
+                // Room creates an entity's indices with their own statements, not inside createSql, so the
+                // exported schema carries them only in the indices array. Without them the version 15 database
+                // has no index on designs.projectId and Room's validation of the migrated result fails on it.
+                val indices = entity.optJSONArray("indices")
+                if (indices != null) {
+                    for (j in 0 until indices.length()) {
+                        val index = indices.getJSONObject(j)
+                        val names = index.getJSONArray("columnNames")
+                        val columns = (0 until names.length()).joinToString(", ") { names.getString(it) }
+                        val unique = if (index.optBoolean("unique", false)) "UNIQUE " else ""
+                        db.execSQL(
+                            "CREATE " + unique + "INDEX IF NOT EXISTS " + index.getString("name") +
+                                " ON " + entity.getString("tableName") + " (" + columns + ")"
+                        )
+                    }
+                }
             }
             val setup = database.getJSONArray("setupQueries")
             for (i in 0 until setup.length()) db.execSQL(setup.getString(i))
