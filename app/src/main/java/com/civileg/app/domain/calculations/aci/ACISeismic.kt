@@ -2,7 +2,6 @@ package com.civileg.app.domain.calculations.aci
 
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.*
-import com.civileg.app.domain.entities.CodeReference
 import com.civileg.app.domain.entities.DesignCode
 import kotlin.math.*
 
@@ -53,74 +52,6 @@ class ACISeismic : SeismicDesign {
         throw UnsupportedOperationException(
             "ASCE 7-16 / ACI seismic is withheld: SDS and SD1 must come from site data (Ss, S1, site class); " +
                 "the former zone-to-SDS values were not sourced / تم حجب حساب ASCE 7: يلزم SDS و SD1 من بيانات الموقع"
-        )
-    }
-
-    @Suppress("unused")
-    private fun withheldLegacyBody(
-        totalWeight: Double,
-        seismicZone: SeismicZone,
-        soilType: SoilType,
-        importanceFactor: Double,
-        responseModificationFactor: Double,
-        buildingHeight: Double
-    ): SeismicBaseShearResult {
-        val warnings = mutableListOf<String>()
-        
-        // في ASCE 7: Cs = SDS / (R / Ie)
-        val sds = ZONE_FACTORS[seismicZone] ?: DEFAULT_SDS
-        val sd1 = sds / 2.0 // تقريب للعلاقة
-        
-        var cs = sds / (responseModificationFactor / importanceFactor)
-        
-        // الحدود (ASCE 7-16 Section 12.8.1.1)
-        // Cs,max = SD1 / (T·(R/Ie)); approximate period Ta = Ct·hn^x (ASCE 7-22 Table 12.8-2)
-        // [FIX] Ct = 0.0466, x = 0.9 for concrete moment frames (ASCE 7-22 Table 12.8-2)
-        // Previous value 0.0488 was for steel moment frames (Ct = 0.0488, x = 0.8)
-        val ta = (0.0466 * buildingHeight.coerceAtLeast(0.0).pow(0.9)).coerceAtLeast(0.1)
-        val csMax = sd1 / (ta * (responseModificationFactor / importanceFactor))
-        val csMin = max(0.044 * sds * importanceFactor, 0.01)
-        
-        val finalCs = if (csMin <= csMax) cs.coerceIn(csMin, csMax) else csMin
-        
-        if (cs < csMin) warnings.add("Cs increased to minimum limit per ASCE 7")
-        if (cs > csMax) warnings.add("Cs capped at maximum limit")
-        
-        val baseShear = finalCs * totalWeight
-
-        // ── Story-drift estimate (equivalent SDOF, ASCE 7 §12.8.6) ──
-        val hDrift = buildingHeight
-        val g = 9.81
-        val omega = 2.0 * PI / ta
-        val deltaDesign = if (hDrift > 0.0) {
-            val deltaElastic = finalCs * g / (omega * omega)
-            responseModificationFactor * deltaElastic / importanceFactor
-        } else 0.0
-        val nStories = if (hDrift > 0.0) max(1.0, (hDrift / 3.0).roundToInt().toDouble()) else 1.0
-        val storyH = if (hDrift > 0.0) hDrift / nStories else 0.0
-        val avgDrift = deltaDesign / nStories
-        val allowRatio = 0.020
-        val allowDrift = allowRatio * storyH
-        val driftRatio = if (storyH > 0) avgDrift / storyH else 0.0
-        if (storyH > 0 && driftRatio > allowRatio) {
-            warnings.add("Story drift exceeds ASCE 7 limit (Δ/h = ${"%.4f".format(driftRatio)} > $allowRatio)")
-        }
-
-        return SeismicBaseShearResult(
-            baseShear = baseShear,
-            zoneFactor = sds,
-            soilFactor = 1.0, // مُدمج في SDS
-            importanceFactor = importanceFactor,
-            responseModification = responseModificationFactor,
-            calculationFormula = "V = Cs × W where Cs = SDS / (R/Ie)",
-            codeReference = CodeReference.ACI.SEISMIC_BASE_SHEAR,
-            warnings = warnings,
-            fundamentalPeriod = ta,
-            roofDisplacement = deltaDesign * 1000.0,
-            maxStoryDrift = avgDrift * 1000.0,
-            allowableDrift = allowDrift * 1000.0,
-            driftRatio = driftRatio,
-            driftIsSafe = driftRatio <= allowRatio
         )
     }
 
