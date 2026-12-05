@@ -45,9 +45,10 @@ class SteelDesignEngine {
             else EcpSteelStrength.own(name, ownFy, ownFu, ownSource)
 
         fun getGradeName() = when (printed) {
-            EcpSteelStrength.Printed.ST37 -> "ST37 (S235)"
-            EcpSteelStrength.Printed.ST44 -> "ST44 (S275)"
-            EcpSteelStrength.Printed.ST52 -> "ST52 (S355)"
+            // The grade is named as Table 1.1 names it. The S235/S275/S355 labels were another standard's grades with different yields.
+            EcpSteelStrength.Printed.ST37 -> EcpSteelStrength.Printed.ST37.label
+            EcpSteelStrength.Printed.ST44 -> EcpSteelStrength.Printed.ST44.label
+            EcpSteelStrength.Printed.ST52 -> EcpSteelStrength.Printed.ST52.label
             null -> name
         }
 
