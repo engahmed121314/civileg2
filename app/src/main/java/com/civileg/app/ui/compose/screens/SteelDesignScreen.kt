@@ -1099,7 +1099,8 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
                         loading = isLoading
                     )
 
-                    if (result != null) {
+                    // No report for a member the code does not cover (refusal set): the sheet would print zeros.
+                    if (result != null && result?.refusal == null) {
                         AppButton(
                             label = stringResource(R.string.pdf_report),
                             onClick = {
@@ -1189,7 +1190,8 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
                 }
             }
 
-            item {
+            // The member drawing is not called for a refused member: the guard is here, once, and the composable stays as it is.
+            if (res.refusal == null) item {
                 AppInteractiveDrawingScreen(
                     title = stringResource(R.string.steel_section_drawing),
                     subtitle = stringResource(R.string.steel_member_detail),
@@ -1244,7 +1246,7 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
     // Invisible duplicate of the on-screen drawing, rendered at the selected view mode, so the
     // exported PDF shows exactly what the user is looking at. The ViewModel still falls back to
     // PdfDrawingGenerator.generateSteelDrawing when no capture is available.
-    result?.let { res ->
+    result?.takeIf { it.refusal == null }?.let { res ->
         val connParams = com.civileg.app.utils.SteelConnectionDrawing.from(res.connectionDesign)
         ComposeDrawingCaptureUtil.DrawingCaptureArea(
             captureLayer = pdfCaptureLayer,
