@@ -206,7 +206,7 @@ class DesignRepository @Inject constructor(
             put("wallThickness", result.wallThickness)
             put("baseThickness", result.baseThickness)
             put("floorSupportConfirmed", result.floorSupportConfirmed)
-            put("verdict", result.safetyCheck)   // SAFE / UNSAFE / NOT ASSESSED; read by Design.tankAssessment()
+            put("verdict", result.safetyCheck)   // SAFE / UNSAFE; read by Design.tankAssessment()
             // Records saved before this flag carry a steel/cost figure of unknown basis. From here on the steel is a
             // fixed kg/m3 ratio times concrete volume (not designed bars) and the cost uses fixed prices with no
             // currency or date, so neither is a designed quantity or a current price.
