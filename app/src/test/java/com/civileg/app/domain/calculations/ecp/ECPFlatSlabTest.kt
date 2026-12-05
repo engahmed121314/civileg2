@@ -164,13 +164,30 @@ class ECPFlatSlabTest {
 
     @Test
     fun `punching_interior_matchesEq446c_andEq625`() {
-        // d = 250 - 25 - 6 = 219; b1 = b2 = 619; bo = 2476
-        // q_cup = 0.316 sqrt(30/1.5) = 1.413 N/mm2 -> Vc = 766 kN; Vu = 16.35 x 45 x 1.15 = 846 kN
+        // d = 250 - 25 - (3 dX + dY)/4 from the designed column-strip top bars (mean of the two layers); bo = 4 (400 + d)
+        // q_cup = 0.316 sqrt(30/1.5) = 1.413 N/mm2 -> Vc = 1.413 bo d; Vu = 16.35 x 45 x 1.15 = 846 kN
         val r = flatSlab.design(defaultInput())
-        assertEquals(2476.0, r.punchingPerimeter, 1.0)
-        assertEquals(766.3, r.punchingShearVc, 1.0)
+        val d = 250.0 - 25.0 - (3.0 * r.columnStripTopRebar.diameter + r.columnStripTopRebarY!!.diameter) / 4.0
+        assertEquals(4.0 * (400.0 + d), r.punchingPerimeter, 1.0)
+        assertEquals(0.316 * Math.sqrt(20.0) * 4.0 * (400.0 + d) * d / 1000.0, r.punchingShearVc, 1.0)
         assertEquals(846.1, r.punchingShearVu, 1.0)
         assertNotNull("Vu > Vc needs punching reinforcement (h >= 250 mm)", r.punchingReinforcement)
+    }
+
+    @Test
+    fun `punching_depthFollowsInputsAndDesignedBars`() {
+        // Input-change check: for two slab thicknesses the reported punching perimeter is 4 (400 + d) with
+        // d = h - c - (3 dX + dY)/4 from that run's own designed column-strip top bars, and a thicker slab gives a larger d.
+        fun d(h: Double): Pair<Double, Double> {
+            val r = flatSlab.design(defaultInput(slabThickness = h))
+            val dd = h - 25.0 - (3.0 * r.columnStripTopRebar.diameter + r.columnStripTopRebarY!!.diameter) / 4.0
+            assertEquals(4.0 * (400.0 + dd), r.punchingPerimeter, 1.0)
+            return dd to r.punchingPerimeter
+        }
+        val thin = d(250.0)
+        val thick = d(300.0)
+        assertTrue(thick.first > thin.first)
+        assertTrue(thick.second > thin.second)
     }
 
     @Test
