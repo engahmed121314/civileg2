@@ -499,14 +499,14 @@
     <string name="water_level_rl">RL</string>
     <string name="water_level_backsight">BS</string>
     <string name="water_level_foresight">FS</string>
-    <string name="water_level_hi_summary">ملخص HI</string>
+    <string name="water_level_hi_summary">HI = %1$.3f م  |  النقاط: %2$d</string>
     <string name="water_level_summary">الملخص</string>
     <string name="water_level_max_rl">أعلى RL</string>
     <string name="water_level_min_rl">أقل RL</string>
     <string name="water_level_diff">فرق</string>
     <string name="water_level_export_pdf">تصدير</string>
     <string name="water_level_enter_data">أدخل البيانات</string>
-    <string name="water_level_formula_hint">معادلة</string>
+    <string name="water_level_formula_hint">HI = BM + BS\nRL = HI - FS</string>
     <string name="slab_default_name">بلاطة S1</string>
     <string name="stair_riser">القائمة (مم)</string>
     <string name="stair_tread_mm">النائمة (مم)</string>
@@ -1680,7 +1680,7 @@
     <string name="water_level_step3">خطوة 3: النتائج</string>
     <string name="water_level_fs_n">قراءة أمامية %d</string>
     <string name="water_level_hi">منسوب الميزان (م)</string>
-    <string name="water_level_value_m">القيمة (م)</string>
+    <string name="water_level_value_m">%1$.3f م</string>
     <string name="water_level_results_table">جدول المناسيب</string>
     <string name="water_level_point">النقطة</string>
 
