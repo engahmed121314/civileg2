@@ -471,6 +471,10 @@ class SteelViewModel @Inject constructor(
      */
     fun exportWeldToPdf(context: Context, size: Double, length: Double, electrode: ElectrodeType, code: DesignCode, capacity: Double, utilizationRatio: Double? = null, designIsSafe: Boolean? = null) {
         viewModelScope.launch(Dispatchers.IO) {
+            // First statement, before anything can throw. This line is what tells a run whether the press
+            // reached the handler: no line and no file means the tap never landed, which is a different
+            // defect from a report that was attempted and failed to write.
+            android.util.Log.i("SteelViewModel", "exportWeldToPdf entered: size=$size length=$length capacity=$capacity")
             try {
                 val fileName = "Weld_Report_${System.currentTimeMillis()}.pdf"
                 val file = connectionReportFile(context, fileName)
@@ -502,16 +506,22 @@ class SteelViewModel @Inject constructor(
                 ).pdfFile
 
                 withContext(Dispatchers.Main) {
-                    exported?.let { ExportUtils.openPdf(context, it) }
+                    if (exported != null) ExportUtils.openPdf(context, exported)
+                    else _errorMessage.value = "Welded connection report could not be written"
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
+                withContext(Dispatchers.Main) {
+                    _errorMessage.value = "Welded connection report failed: ${e.message ?: "Unknown error"}"
+                }
             }
         }
     }
 
     fun exportBoltToPdf(context: Context, dia: Double, grade: BoltGrade, count: Int, code: DesignCode, capacity: Double, utilizationRatio: Double? = null, designIsSafe: Boolean? = null) {
         viewModelScope.launch(Dispatchers.IO) {
+            // First statement, before anything can throw: see exportWeldToPdf.
+            android.util.Log.i("SteelViewModel", "exportBoltToPdf entered: dia=$dia count=$count capacity=$capacity")
             try {
                 val fileName = "Bolt_Report_${System.currentTimeMillis()}.pdf"
                 val file = connectionReportFile(context, fileName)
@@ -543,10 +553,14 @@ class SteelViewModel @Inject constructor(
                 ).pdfFile
 
                 withContext(Dispatchers.Main) {
-                    exported?.let { ExportUtils.openPdf(context, it) }
+                    if (exported != null) ExportUtils.openPdf(context, exported)
+                    else _errorMessage.value = "Bolted connection report could not be written"
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
+                withContext(Dispatchers.Main) {
+                    _errorMessage.value = "Bolted connection report failed: ${e.message ?: "Unknown error"}"
+                }
             }
         }
     }
@@ -560,6 +574,7 @@ class SteelViewModel @Inject constructor(
         onComplete: (File?) -> Unit
     ) {
         viewModelScope.launch(Dispatchers.IO) {
+            android.util.Log.i("SteelViewModel", "exportBasePlateToPdf entered: section=$colSection")
             try {
                 val fileName = "BasePlate_Report_${System.currentTimeMillis()}.pdf"
                 val file = connectionReportFile(context, fileName)
@@ -606,12 +621,19 @@ class SteelViewModel @Inject constructor(
                 ).pdfFile
 
                 withContext(Dispatchers.Main) {
-                    exported?.let { ExportUtils.openPdf(context, it) }
+                    if (exported != null) {
+                        ExportUtils.openPdf(context, exported)
+                    } else {
+                        _errorMessage.value = "Base plate report could not be written"
+                    }
                     onComplete(exported)
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
-                withContext(Dispatchers.Main) { onComplete(null) }
+                withContext(Dispatchers.Main) {
+                    _errorMessage.value = "Base plate report failed: ${e.message ?: "Unknown error"}"
+                    onComplete(null)
+                }
             }
         }
     }
