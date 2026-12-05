@@ -71,6 +71,23 @@ object EcpFilletWeld {
     fun fillerMetalMatches(electrodeType: ElectrodeType, baseMetalFuMpa: Double): Boolean =
         electrodeType.tensileStrength >= matchingDepositTensileMpa(baseMetalFuMpa)
 
+    /**
+     * The one switch on how 9.6.3 f is read, kept in one place so the reading can change in a single line.
+     *
+     * The print caps the effective length of a weld loaded by forces parallel to the weld at 70 s, and then gives beta of
+     * Eq 9.6 for lap joints longer than 70 s. This code applies beta to the actual effective length (false). Setting this
+     * to true caps the length at 70 s and drops beta instead, which is the stricter of the two readings.
+     */
+    const val CAP_LENGTH_AT_70_S_FOR_LAP = false
+
+    /** The effective length used for strength and the beta that goes with it, in one place (9.6.3 f, g, Eq 9.6). */
+    fun lengthForStrength(joint: EcpWeldJoint, overallMm: Double, legMm: Double): Pair<Double, Double> {
+        val eff = effectiveLengthMm(overallMm, legMm)
+        if (!joint.lengthLimited) return eff to 1.0
+        return if (CAP_LENGTH_AT_70_S_FOR_LAP) min(eff, 70.0 * legMm) to 1.0
+        else eff to beta(EcpWeldJoint.LAP, overallMm, legMm)
+    }
+
     /** Design strength of one weld line in kN: Eq 9.7 times the effective length, reduced by beta (Eq 9.6). */
     fun designStrengthKn(
         legMm: Double,
@@ -79,8 +96,8 @@ object EcpFilletWeld {
         joint: EcpWeldJoint = EcpWeldJoint.LAP
     ): Double {
         require(legMm > 0.0 && overallMm > 0.0 && fuMpa > 0.0) { "weld size, length and base metal Fu must be positive" }
-        val eff = effectiveLengthMm(overallMm, legMm)
-        require(eff > 0.0) { "weld length must exceed twice the weld size" }
-        return strengthNPerMm(legMm, fuMpa) * eff * beta(joint, overallMm, legMm) / 1000.0
+        require(effectiveLengthMm(overallMm, legMm) > 0.0) { "weld length must exceed twice the weld size" }
+        val (eff, b) = lengthForStrength(joint, overallMm, legMm)
+        return strengthNPerMm(legMm, fuMpa) * eff * b / 1000.0
     }
 }
