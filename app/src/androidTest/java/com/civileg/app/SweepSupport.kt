@@ -593,53 +593,63 @@ class SweepKit(
         return false
     }
 
+    /**
+     * Opens one card and verifies the screen actually changed. SampleKit.open() swallows its first-attempt
+     * failure and retries with a substring match, so a returned call is not proof the destination opened:
+     * it records the exception here, and a tap that leaves the screen unchanged counts as not opened.
+     */
+    private fun tryOpenCard(card: String, before: Set<String>, where: String, open: (String) -> Unit): Boolean {
+        if (runCatching { kit.res(card) }.isFailure) {
+            markHarness("string resource " + card + " does not exist (inferred name)")
+            return false
+        }
+        val failure = runCatching { open(card) }.exceptionOrNull()
+        if (failure != null) {
+            markHarness("open(" + card + ") threw " + failure.javaClass.simpleName + ": " + (failure.message ?: "").take(300))
+            return false
+        }
+        if (kit.screenTexts() == before) {
+            markHarness("open(" + card + ") returned but the screen did not change; still on " + where)
+            return false
+        }
+        return true
+    }
+
     fun openPage(c: SweepCase) {
         kit.declineDonation()
         when (c.openFrom) {
             "design_hub" -> {
+                val before = kit.screenTexts()
                 var opened = false
                 for (card in c.cards) {
-                    if (runCatching { kit.res(card) }.isFailure) {
-                        markHarness("string resource " + card + " does not exist (inferred name)")
-                        continue
-                    }
-                    if (runCatching { kit.open(card); true }.getOrDefault(false)) { opened = true; break }
+                    if (tryOpenCard(card, before, "the design hub") { kit.open(it) }) { opened = true; break }
                 }
                 if (!opened) throw AssertionError("could not open page " + c.pageId + " from the design hub; cards tried " + c.cards)
             }
             "home" -> {
                 bottomTab("nav_home")
+                val before = kit.screenTexts()
                 var opened = false
                 for (card in c.cards) {
-                    if (runCatching { kit.res(card) }.isFailure) {
-                        markHarness("string resource " + card + " does not exist (inferred name)")
-                        continue
-                    }
-                    if (runCatching { kit.tap(kit.R_(card)); true }.getOrDefault(false)) { opened = true; break }
+                    if (tryOpenCard(card, before, "home") { kit.tap(kit.R_(it)) }) { opened = true; break }
                 }
                 if (!opened) throw AssertionError("could not open page " + c.pageId + " from home; cards tried " + c.cards)
             }
             "tools_hub" -> {
                 if (!openToolsHub()) throw AssertionError("tools hub not reachable from the bottom bar or home")
+                val before = kit.screenTexts()
                 var opened = false
                 for (card in c.cards) {
-                    if (runCatching { kit.res(card) }.isFailure) {
-                        markHarness("string resource " + card + " does not exist (inferred name)")
-                        continue
-                    }
-                    if (runCatching { kit.tap(kit.R_(card)); true }.getOrDefault(false)) { opened = true; break }
+                    if (tryOpenCard(card, before, "the tools hub") { kit.tap(kit.R_(it)) }) { opened = true; break }
                 }
                 if (!opened) throw AssertionError("could not open page " + c.pageId + " from the tools hub; cards tried " + c.cards)
             }
             "more_hub" -> {
                 if (!bottomTab("nav_more_hub", "nav_more")) throw AssertionError("more hub not reachable")
+                val before = kit.screenTexts()
                 var opened = false
                 for (card in c.cards) {
-                    if (runCatching { kit.res(card) }.isFailure) {
-                        markHarness("string resource " + card + " does not exist (inferred name)")
-                        continue
-                    }
-                    if (runCatching { kit.tap(kit.R_(card)); true }.getOrDefault(false)) { opened = true; break }
+                    if (tryOpenCard(card, before, "the more hub") { kit.tap(kit.R_(it)) }) { opened = true; break }
                 }
                 if (!opened) throw AssertionError("could not open page " + c.pageId + " from the more hub; cards tried " + c.cards)
             }
