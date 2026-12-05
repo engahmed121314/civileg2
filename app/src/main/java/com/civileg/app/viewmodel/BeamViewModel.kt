@@ -199,7 +199,7 @@ class BeamViewModel @Inject constructor(
             widthMm = res.width,
             depthMm = res.depth,
             spanMm = res.span * 1000.0,
-            coverMm = 50.0,
+            coverMm = com.civileg.app.domain.calculations.utils.BeamSteelTakeoff.SHEET_COVER_MM,
             bottomDiaMm = res.reinforcementBottom.diameter.toDouble(),
             bottomCount = res.reinforcementBottom.numBars,
             topDiaMm = res.reinforcementTop.diameter.toDouble(),
