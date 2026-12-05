@@ -16,6 +16,7 @@ import java.util.Locale
 /** Real MainActivity routes and emulator pixels. Physical calibration is not verified. */
 class ToolboxSampleUiTest {
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+    private val k by lazy { SampleKit(rule, "toolbox") }
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
     private val context get() = instrumentation.targetContext
     private fun ar(@StringRes id: Int): String {
@@ -26,7 +27,7 @@ class ToolboxSampleUiTest {
     private fun click(@StringRes id: Int) {
         val text = ar(id)
         rule.waitUntil(20000) { rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
-        rule.onAllNodesWithText(text)[0].performClick()
+        k.press(hasText(text))
         rule.waitForIdle()
     }
     private fun rotate(landscape: Boolean) {
