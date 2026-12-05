@@ -501,6 +501,43 @@ class ColumnViewModel @Inject constructor(
         val res = _uiState.value.result ?: return null
         val cover = com.civileg.app.domain.calculations.column.ColumnCover.mm(res.code)
         val snap = _uiState.value.snapshot
+        // An inclined member is drawn at its angle. The elevation comes from the design's own numbers through
+        // InclinedColumnElevation and reaches every output through the same scene, so the sheet, the DXF and the PDF cannot
+        // disagree with the results card. The section and schedule parts stay with the vertical sheet: a cross-section does
+        // not change with the lean, and re-deriving it here would be a second drawing of the same section.
+        val detailing = res.detailing
+        if (res.inclinationDeg > 0.0 && detailing != null && snap != null && snap.heightM > 0.0 && (part == 0 || part == 1)) {
+            val theta = Math.toRadians(res.inclinationDeg)
+            val scene = com.civileg.app.domain.calculations.column.InclinedColumnElevation.buildScene(
+                com.civileg.app.domain.calculations.column.InclinedColumnElevationInput(
+                    widthMm = res.width.toDouble(),
+                    depthMm = res.depth.toDouble(),
+                    coverMm = cover,
+                    heightM = snap.heightM,
+                    offsetM = snap.heightM * kotlin.math.tan(theta),
+                    thetaDeg = res.inclinationDeg,
+                    s = if (snap.leanAgainstH) -1.0 else 1.0,
+                    axisLengthMm = res.axisLengthMm,
+                    // The page does not enter a beam depth, so the zones are measured from the member ends and the sheet
+                    // says that in words.
+                    beamDepthBottomMm = 0.0,
+                    beamDepthTopMm = 0.0,
+                    barDiaMm = res.reinforcement.diameter.toDouble(),
+                    barsNote = "As = ${res.reinforcement.numBars} D${res.reinforcement.diameter} " +
+                        "(${res.reinforcementArea.toInt()} mm2), TIES ${res.stirrups.diameter} mm @ ${res.stirrups.spacing.toInt()} mm",
+                    detailing = detailing,
+                    designAxialKn = res.appliedAxial,
+                    designMomentKnM = maxOf(res.mx, res.my),
+                    shearDemandKn = res.shearOnAxisKn
+                )
+            )
+            return com.civileg.app.utils.DxfDrawable { exporter ->
+                com.civileg.app.domain.drawing.DrawingSceneSink.emit(
+                    scene,
+                    com.civileg.app.utils.DxfExporterSink(exporter)
+                )
+            }
+        }
         if (res.columnType == "RECTANGULAR" && res.reinforcement.numBars >= 4 && snap != null && snap.heightM > 0.0) {
             return com.civileg.app.utils.ElementDxfDrawings.columnSheet(
                 title = "COLUMN ${res.columnType}",
