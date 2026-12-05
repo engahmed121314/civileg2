@@ -123,7 +123,7 @@ interface WaffleSlabDesign {
         }
         val verdict: String get() = when {
             hasFailedChecks -> "FAIL: a calculated check failed; full design remains incomplete"
-            !assessed -> "NOT ASSESSED: full design incomplete"
+            !assessed -> "Did not run: full design incomplete"
             isSafe -> "PASS"
             else -> "FAIL"
         }
@@ -209,6 +209,6 @@ interface WaffleSlabDesign {
 
         /** Result for a case the engine cannot assess: one reason, no verdict, no reinforcement. */
         fun notAssessed(reason: String): WaffleSlabResult =
-            WaffleSlabResult(isSafe = false, utilizationRatio = 0.0, warnings = listOf("NOT ASSESSED: $reason"), assessed = false, utilizationIsFailureMarker = true)
+            WaffleSlabResult(isSafe = false, utilizationRatio = 0.0, warnings = listOf("Did not run: $reason"), assessed = false, utilizationIsFailureMarker = true)
     }
 }
