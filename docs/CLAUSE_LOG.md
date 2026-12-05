@@ -416,3 +416,23 @@ what the page shows and do not reconcile it.
 | SL-07 | Table 4-9 lb in multiples of phi: 50 phi at fcu 30 deformed fy 400 tension; 55 phi at fcu 25 | 4-53 | Verified (primary) |
 | SL-08 | Figure 7-4-b-1 / 7-4-b-2 flat slab straight-bar lengths from the column face | 7-4 | Used from the drawing as printed; figure page not re-read in this pass |
 | SL-09 | Crank point L_clear/7 (edge), L_clear/5 (interior), 45 deg, half the bars alternating | n/a | Detailing convention confirmed by the owner, NOT a clause value |
+
+## Slanted (inclined) column batch — ECP 203/2025 scan
+
+All rows read on **2026-12-05** from the ECP 203/2025 PDF held in the workspace (printed page numbers as they appear on
+the page). Every row below was read off the page image, not remembered and not quoted from another code.
+
+| ID | Clause / value | Printed page | Status |
+|---|---|---|---|
+| CO-01 | 6-4-5-1: «H0 هو ارتفاع العمود الخالص» — Ho is the CLEAR height of the column (between the members restraining it), not the node-to-node length; alpha from Eq 6-35, alpha_min the smaller of alpha1 at the lower end and alpha2 at the upper end; alpha is taken between 1 (fully fixed) and 10 (hinged) | 6-44 | Verified (primary) |
+| CO-02 | Eq 6-33a/b (braced): He = H0 [0.7 + 0.05 (a1 + a2)] or H0 [0.85 + 0.05 a_min], each <= H0; the smaller governs | 6-44 | Verified (primary) |
+| CO-03 | Eq 6-34a/b (unbraced): He = H0 [1.0 + 0.15 (a1 + a2)] or H0 [2.0 + 0.3 a_min], each >= H0; the smaller governs | 6-44 | Verified (primary); the page writes "the smaller of" while each expression carries the >= H0 inequality, so the classifier takes the smaller and then floors at H0 — that is the equations' reading and is labelled a reading |
+| CO-04 | Table 6-7 short-column limits: lambda_t / lambda_b 15 braced, 10 unbraced; lambda_D 12 braced, 8 unbraced; lambda_i 50 / 35 | 6-43 | Verified (primary) |
+| CO-05 | Table 6-8 slender ceiling: 30 / 23 rectangular, 25 / 18 circular (braced / unbraced); lambda_i 100 / 70 | 6-43 | Verified (primary) |
+| CO-06 | Tables 6-9-a / 6-9-b: the cases where a column may EXCEED the Table 6-8 ceiling when e/t <= 0.05 (rectangular 35 / 25 / 30, circular 28 / 20 / 23) | 6-44 | Read, NOT implemented |
+| CO-07 | 6-8-1-3 (و): critical zone length L0 = the LARGEST of Ho/6, the larger section side, 500 mm | 6-80 | Verified (primary) |
+| CO-08 | 6-8-2-2-6 (أ): tie spacing 8db (6db in the ductile case), 24dt, half the smaller side, 150 mm; 2 s0 and 200 mm elsewhere | 6-86 | Verified (primary) |
+| CO-09 | 6-8-2-3-2 (هـ): in a ductile column, lap splices are confined to the MIDDLE HALF of the column height | 6-87 | Verified (primary). The owner's video says middle third; the code says middle half, and the page follows the code |
+| CO-10 | 6-8-2-3-2 (ط): probable moment Mpr at gamma = 1.0 for the design shear of a ductile column | 6-88 | Verified (primary) |
+| CO-11 | No clause found banning lap splices in an inclined column or in its hinge region | n/a | **NOT FOUND**. The rule is the owner's requirement (his video, 2026-12-05). It is printed on the page as his requirement with no clause number, because no number was read |
+| CO-12 | For an inclined member 6-4-5 does not define Ho at all; the page uses Ho = the clear length along the axis, L - (beam depth)/cos(theta), and prints that as an assumption with the number it costs | 6-44 (for the vertical definition) | Assumption, labelled on the page |
