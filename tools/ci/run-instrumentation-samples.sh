@@ -4,8 +4,15 @@ set +e
 # SWEEP_CLASS limits the run to one sweep shard class; SWEEP_SHARD is what the shard classes gate on.
 # With neither set, every sweep shard class skips itself (ShardGate in SweepSupport.kt).
 RUNNER_ARGS=""
+# A normal run excludes the four sweep shard classes. Their @Before registers the
+# whole case list before assumeTrue skips it, which cost 70.7s of every run and
+# executed nothing (SweepDesignShardTest alone 37.7s). They run only when a shard
+# is selected.
+SWEEP_CLASSES="com.civileg.app.SweepDesignShardTest,com.civileg.app.SweepToolsShardTest,com.civileg.app.SweepHubsShardTest,com.civileg.app.SweepUnreachableShardTest"
 if [ -n "${SWEEP_CLASS:-}" ]; then
   RUNNER_ARGS="-Pandroid.testInstrumentationRunnerArguments.class=${SWEEP_CLASS}"
+else
+  RUNNER_ARGS="-Pandroid.testInstrumentationRunnerArguments.notClass=${SWEEP_CLASSES}"
 fi
 if [ -n "${SWEEP_SHARD:-}" ]; then
   RUNNER_ARGS="$RUNNER_ARGS -Pandroid.testInstrumentationRunnerArguments.sweepShard=${SWEEP_SHARD}"
@@ -19,7 +26,7 @@ TEST_EXIT=$?
 if [ "$TEST_EXIT" -ne 0 ] && python3 tools/ci/only_compose_launch_failures.py; then
   adb shell input keyevent 82
   adb shell wm dismiss-keyguard
-  ./gradlew connectedFreeDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true --no-daemon
+  ./gradlew connectedFreeDebugAndroidTest $RUNNER_ARGS -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true --no-daemon
   TEST_EXIT=$?
 fi
 # Read the actual variant application id, never assume a suffix.
