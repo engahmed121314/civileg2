@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations.aci
 
 import com.civileg.app.domain.entities.*
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -86,5 +87,29 @@ class ACIAdvancedSlabTest {
 
         assertNotNull(result)
         assertTrue(result.flexureResult.requiredReinforcement > 0.0)
+    }
+
+    @Test
+    fun solidSlabConcreteVolumeIsCubicMetres() {
+        // 3.0 x 4.0 m at 200 mm is 2.4 m3 of concrete, and the page supplies the spans in metres and the
+        // thickness in millimetres. This is the number the advanced slab page prints as Concrete.
+        val slabType = SlabType.Solid(
+            thickness = 200.0,
+            shortSpan = 3.0,
+            longSpan = 4.0,
+            supportConditions = supportConditions
+        )
+
+        val result = engine.designSlab(
+            slabType = slabType,
+            fcu = 30.0,
+            fy = 420.0,
+            deadLoad = 4.5,
+            liveLoad = 3.5,
+            inventory = null,
+            loadCombination = LoadCombination.DEAD_LIVE
+        )
+
+        assertEquals(2.4, result.concreteVolume, 1e-9)
     }
 }

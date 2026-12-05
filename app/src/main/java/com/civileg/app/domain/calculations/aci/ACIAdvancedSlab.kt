@@ -1207,7 +1207,10 @@ class ACIAdvancedSlab {
             is SlabType.Precast -> slab.thickness + slab.toppingThickness
             else -> 200.0
         }
-        return area * effectiveThickness / 1e6  // m³
+        // Every branch above builds the area from lengths the page supplies in metres (Short span (m),
+        // Panel length (m), Width (m), Length (m)) and a thickness in millimetres (Thickness (mm)), so the
+        // product is m² x mm and 1000 of them make a cubic metre: 3.0 x 4.0 m at 200 mm is 2.4 m3.
+        return area * effectiveThickness / 1000.0  // m³
     }
 
     private fun calculateFormworkArea(slab: SlabType): Double {
