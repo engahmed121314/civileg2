@@ -330,14 +330,108 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         val m = R_("donation_decline")
         if (exists(m)) rule.onAllNodes(m)[0].performClick()
     }
+    /**
+     * Destination title for each page opened through open(), held as a string resource NAME and resolved
+     * from the build under test, so a page cannot pass an open check that was never made.
+     */
+    private val destinationTitles = mapOf(
+        "home_flat_slab" to "fs_title",
+        "home_column_biaxial" to "screen_column_title",
+        "home_tank" to "screen_tank_title",
+        "raft_title" to "raft_title",
+        "strip_title" to "strip_title"
+    )
+
+    /** English value of the page own title; throws with page and resource named when this build lacks it. */
+    private fun destinationTitle(page: String): String {
+        val name = destinationTitles[page]
+            ?: throw AssertionError("open(\"" + page + "\"): no destination title is registered for this page, so the open cannot be verified. Add its title resource to destinationTitles.")
+        return try {
+            localized(Locale.ENGLISH).getString(res(name))
+        } catch (t: Throwable) {
+            throw AssertionError("open(\"" + page + "\"): destination title resource R.string." + name + " does not exist in this build (" + t.javaClass.simpleName + "), so the open cannot be verified.")
+        }
+    }
+
+    /**
+     * Opens a sample page from the design hub and verifies that it opened.
+     *
+     * The tap on the card is exact. When it throws - a card can merge its title and subtitle into one node,
+     * which defeats an exact match - the exception class and message go into open-failed-<card>.txt beside the
+     * screenshot and the dump, and the tap is retried as a substring match.
+     *
+     * Neither a normal return nor the presence of an open-failed- file says the page opened: the fallback can
+     * match text that is already on screen, so a card that never navigated used to read as a pass. The page
+     * must now show its own title, which is not on the hub, and the hub must no longer be the visible screen,
+     * or the case fails with the page named. Nothing here asserts on engineering content.
+     */
     fun open(homeStringName: String) {
+        val title = destinationTitle(homeStringName)
         declineDonation()
         tap(R_("nav_design_hub"))
-        try { tap(R_(homeStringName)) } catch (t: Throwable) {
-            runCatching { shot("open-failed-" + homeStringName); dump("open-failed-" + homeStringName) }
+        val hubTexts = screenTexts()
+        var thrown: Throwable? = null
+        var note: File? = null
+        try {
+            tap(R_(homeStringName))
+        } catch (t: Throwable) {
+            thrown = t
+            runCatching { shot("open-failed-" + homeStringName) }
+            val atFailure = runCatching { dump("open-failed-" + homeStringName) }.getOrDefault(lastDump)
+            note = File(out, "open-failed-" + homeStringName + ".txt")
+            runCatching {
+                note!!.writeText(
+                    "OPEN: exact card match failed: " + homeStringName + "\n" +
+                    "exception: " + t.javaClass.name + "\n" +
+                    "message: " + (t.message ?: "none") + "\n" +
+                    "matcher: " + R_(homeStringName).description + "\n" +
+                    "fallback: substring match on the English label; the page title is verified afterwards\n" +
+                    "--- screen text when the exact match failed ---\n" + atFailure
+                )
+            }
             // Fallback: the card may merge title and subtitle into one node, defeating exact match.
-            tap(L(localized(Locale.ENGLISH).getString(res(homeStringName)), substring = true))
+            runCatching { tap(L(localized(Locale.ENGLISH).getString(res(homeStringName)), substring = true)) }
         }
         rule.waitForIdle()
+        val opened = verifyOpened(homeStringName, title, hubTexts, thrown)
+        if (note != null) {
+            runCatching {
+                note!!.appendText(
+                    "\n--- result ---\n" +
+                    (if (opened) "page opened: title found on the destination, hub gone"
+                    else "page did NOT open: see failures.txt") + "\n"
+                )
+            }
+        }
+    }
+
+    /**
+     * Fails the case, naming the page, unless the destination shows its own title and the hub is gone.
+     * The title is matched in English and in its Arabic translation (the app runs Arabic by default) and by
+     * containment, because a top bar can merge its text into one node; the hub-gone condition is what makes
+     * containment safe - the hub shows card labels, and two of those carry the destination's own title.
+     */
+    private fun verifyOpened(page: String, title: String, hubTexts: Set<String>, thrown: Throwable?): Boolean {
+        val accepted = listOfNotNull(title, enToAr[title]).toSet()
+        fun showsTitle(t: Set<String>) = t.any { line -> accepted.any { line.contains(it) } }
+        fun leftHub(t: Set<String>) = (hubTexts - t).isNotEmpty()
+        val deadline = System.currentTimeMillis() + 20000
+        var now = screenTexts()
+        while (System.currentTimeMillis() < deadline) {
+            now = screenTexts()
+            if (showsTitle(now) && leftHub(now)) return true
+            rule.waitForIdle()
+            android.os.SystemClock.sleep(150)
+        }
+        failures += buildString {
+            append("OPEN ").append(page).append(": the page did not open.")
+            if (!showsTitle(now)) append(" Its own title \"").append(title).append("\" is not on screen.")
+            if (!leftHub(now)) append(" The design hub is still the visible screen.")
+            if (thrown != null) append(" The exact card match threw ").append(thrown.javaClass.name).append(": ").append(thrown.message ?: "none").append(".")
+            append(" See FAILED-open-").append(page).append(".txt and .png.")
+        }
+        runCatching { shot("FAILED-open-" + page) }
+        runCatching { dump("FAILED-open-" + page) }
+        return false
     }
 }
