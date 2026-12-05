@@ -286,6 +286,27 @@ private const val SHEAR_NOT_ASSESSED =
         "f_pcc, q_d, q_i, Mcr, the tendon slope and gamma_ps, which this page does not take as inputs"
 
 /**
+ * The shear row's value, decided here once so the screen and the exported sheet cannot disagree.
+ *
+ * An unassessed shear prints the reason that names the missing input, never a capacity and never a bare
+ * "not assessed": the capacity is NaN on that path, and a NaN printed into a sheet is how an unknown
+ * becomes a number. The number, when there is one, is formatted by the caller's own formatter so each
+ * surface keeps its house style; what neither surface decides is which of the two it is.
+ */
+private fun shearRowIsNumber(ultimate: UltimateStrengthResult): Boolean =
+    ultimate.shearAssessed != false && !ultimate.shearCapacity.isNaN()
+
+/** The shear row's value: a formatted capacity when the check ran, the reason naming the missing
+ *  input when it did not. */
+internal fun shearRowValue(ultimate: UltimateStrengthResult, format: (Double) -> String): String =
+    if (shearRowIsNumber(ultimate)) format(ultimate.shearCapacity)
+    else ultimate.shearVerdictReason.ifBlank { SHEAR_NOT_ASSESSED }
+
+/** The shear row's unit, empty when the row carries a reason instead of a number. */
+internal fun shearRowUnit(ultimate: UltimateStrengthResult, unit: String): String =
+    if (shearRowIsNumber(ultimate)) unit else ""
+
+/**
  * نتائج فحص المقاومة القصوى.
  */
 data class UltimateStrengthResult(
