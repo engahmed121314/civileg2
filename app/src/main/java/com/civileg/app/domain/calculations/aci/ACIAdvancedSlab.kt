@@ -219,10 +219,13 @@ class ACIAdvancedSlab {
         val msPos = 0.40 * Mpos  // عزم موجب في شريط الوسط
 
         // العزم لكل متر عرض
-        val muCsNeg = csNeg / (columnStripWidth * 1000.0)
-        val muCsPos = csPos / (columnStripWidth * 1000.0)
-        val muMsNeg = msNeg / (middleStripWidth * 1000.0)
-        val muMsPos = msPos / (middleStripWidth * 1000.0)
+        // The strip widths are already in metres, so a moment in kN.m over a width in metres is kN.m per metre.
+        // Multiplying the width by 1000 first made every strip moment 1000 times too small, which put the design
+        // under minimum steel at any realistic panel.
+        val muCsNeg = csNeg / columnStripWidth
+        val muCsPos = csPos / columnStripWidth
+        val muMsNeg = msNeg / middleStripWidth
+        val muMsPos = msPos / middleStripWidth
 
         codeNotes.add(String.format("CS: M-=%.2f, M+=%.2f kN.m/m", muCsNeg, muCsPos))
         codeNotes.add(String.format("MS: M-=%.2f, M+=%.2f kN.m/m", muMsNeg, muMsPos))

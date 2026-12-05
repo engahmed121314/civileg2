@@ -266,4 +266,37 @@ class ACIAdvancedSlabTest {
         assertTrue(notes.any { it.startsWith("Mo =") && it.contains("210.0") }, notes.joinToString("\n"))
     }
 
+
+    /**
+     * The column-strip moment is a moment per metre of strip: 0.75 x 0.65 x 210.0 kN.m over a 2.5 m column strip
+     * is 40.95 kN.m/m, which gives Rn = 1.50, rho = 0.0037 and As = 647 mm2/m. Dividing by the strip width times
+     * 1000 read 0.041 kN.m/m instead, 1000 times too small, so the design sat on minimum steel.
+     */
+    @Test
+    fun testFlatPlate_columnStripMomentIsPerMetre() {
+        val slabType = SlabType.FlatPlate(
+            thickness = 200.0,
+            panelLength = 5.0,
+            panelWidth = 6.0,
+            columnSize = 400.0
+        )
+
+        val result = engine.designSlab(
+            slabType = slabType,
+            fcu = 30.0,
+            fy = 420.0,
+            deadLoad = 5.0,
+            liveLoad = 3.0,
+            inventory = null,
+            loadCombination = LoadCombination.DEAD_LIVE
+        )
+
+        val notes = result.flexureResult.codeNotes
+        assertTrue(notes.any { it.contains("CS: M-=40.95, M+=17.64 kN.m/m") }, notes.joinToString("\n"))
+
+        val as = Regex("As_req = ([0-9.]+)")
+            .find(notes.first { it.startsWith("As_req") })!!.groupValues[1].toDouble()
+        assertTrue("As_req = $as mm2/m", as > 600.0 && as < 700.0)
+    }
+
 }
