@@ -133,7 +133,7 @@ class ColumnEngineSlendernessTest {
         // The numbers are the ones this engine produced when bracing was not an input: He = Ho, braced.
         assertEquals(10000.0, r.slendernessEffectiveLengthMm, 1e-6)
         assertEquals(25.0, r.slenderness, 1e-9)
-        assertTrue(r.warnings.any { it.contains("NOT ASSESSED") })
+        assertTrue(r.warnings.any { it.contains("Slenderness not checked") && it.contains("choose braced or unbraced") })
     }
 
     @Test
