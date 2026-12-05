@@ -80,15 +80,15 @@ class FootingInputsFillTest {
         )
         assertEquals(
             millimetreFields,
-            FootingInputUnits.toMetres.keys + FootingInputUnits.shownInMm
+            FootingInputUnits.perFormUnit.keys + FootingInputUnits.shownInMm
         )
         assertTrue(
             "a field cannot be both converted and shown unconverted",
-            (FootingInputUnits.toMetres.keys intersect FootingInputUnits.shownInMm).isEmpty()
+            (FootingInputUnits.perFormUnit.keys intersect FootingInputUnits.shownInMm).isEmpty()
         )
         assertTrue(
             "a conversion is declared for a field the record no longer has",
-            keys.containsAll(FootingInputUnits.toMetres.keys)
+            keys.containsAll(FootingInputUnits.perFormUnit.keys)
         )
     }
 
@@ -102,5 +102,60 @@ class FootingInputsFillTest {
         assertThrows(IllegalArgumentException::class.java) {
             FootingInputUnits.metres("combinedThicknessMm", 600.0)
         }
+    }
+
+    @Test
+    fun `the form is filled in the units its boxes are labelled with`() {
+        val raw = completeWithLimits().toMutableMap().apply { put("distanceMm", "3500.0") }
+        val form = FootingInputsFill.toForm(FootingInputsFill.read(raw).snapshot!!)
+        // The distance box is labelled in metres and the record holds millimetres: 3500 must arrive as 3.5,
+        // not as 3500 and not as 1.2000000000000002 for a limit of 1200.
+        assertEquals("3.5", form.distanceM)
+        assertEquals("0.8", form.maxLeftM)
+        assertEquals("1.2", form.maxRightM)
+        // A box labelled in millimetres keeps the record's millimetres.
+        assertEquals("600", form.combinedThicknessMm)
+        assertEquals("16", form.preferredDiameter)
+        assertEquals("1200", form.pu)
+        assertEquals("1.5", form.excavationDepthM)
+    }
+
+    @Test
+    fun `a field the record does not carry fills a blank box, never a default`() {
+        val raw = complete().toMutableMap().apply { remove("ps") }
+        val form = FootingInputsFill.toForm(FootingInputsFill.read(raw).snapshot!!)
+        assertEquals("", form.ps)
+        assertEquals("", form.maxLeftM)
+        assertEquals("", form.maxRightM)
+        assertEquals("", form.columnBarDiaMm)
+        assertEquals("", form.columnBarCount)
+        assertEquals("", form.columnTieDiaMm)
+        assertEquals("", form.columnTieSpacingMm)
+        assertEquals("", form.columnHeightMm)
+    }
+
+    @Test
+    fun `the column group fills the form's column boxes`() {
+        val raw = complete().toMutableMap().apply {
+            put("columnBarDiaMm", "16.0"); put("columnBarCount", "8")
+            put("columnTieDiaMm", "10.0"); put("columnTieSpacingMm", "200.0"); put("columnHeightMm", "3000.0")
+        }
+        val form = FootingInputsFill.toForm(FootingInputsFill.read(raw).snapshot!!)
+        assertEquals("16", form.columnBarDiaMm)
+        assertEquals("8", form.columnBarCount)
+        assertEquals("10", form.columnTieDiaMm)
+        assertEquals("200", form.columnTieSpacingMm)
+        assertEquals("3000", form.columnHeightMm)
+    }
+
+    @Test
+    fun `a column group that is only half recorded is refused and names the parts`() {
+        val raw = complete().toMutableMap().apply { put("columnBarDiaMm", "16.0") }
+        val result = FootingInputsFill.read(raw)
+        assertNull(result.snapshot)
+        assertEquals(
+            listOf("columnBarCount", "columnHeightMm", "columnTieDiaMm", "columnTieSpacingMm"),
+            result.missing.sorted()
+        )
     }
 }
