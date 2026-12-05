@@ -316,7 +316,11 @@ class PostTensionedTest {
         // ("web reinforcement required"), so a text scan promoted a concrete-alone pass into the
         // design warnings. Named here so reintroducing the filter goes red.
         assertTrue(notes.any { it.contains("no web reinforcement required by this clause") })
-        assertFalse(ecpShearNotes(c).warnings.any { it.contains("web reinforcement required") })
+        // Warnings are Warn(display, en) since master's f49589340, so there is no contains(String) on one.
+        // Both projections are checked: the phrase must not reach the screen or the sheet.
+        assertFalse(ecpShearNotes(c).warnings.any {
+            it.display.contains("web reinforcement required") || it.en.contains("web reinforcement required")
+        })
     }
 
     @Test
