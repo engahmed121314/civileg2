@@ -193,6 +193,8 @@ private class AdvancedFormState {
     var slTendon by mutableStateOf(TendonType.BONDED)
     var slPrestressForce by mutableStateOf("1000")
     var slEccentricity by mutableStateOf("50")
+    var slTendonArea by mutableStateOf("")
+    var slTendonStrength by mutableStateOf("")
     var slTopping by mutableStateOf("50")
     var slPrestressType by mutableStateOf(PrestressType.POSTTENSIONED)
 
@@ -313,7 +315,7 @@ private fun AdvancedFormState.slabSignature() = inputSignature(
     slSpan1, slSpan2, slWidth, slRibWidth, slRibSpacing, slRibDepth,
     slBlockWidth, slBlockHeight, slColumnSize, slDropThickness, slDropSize,
     slEdge, slDropPanel, slColCapital, slTendon, slPrestressForce,
-    slEccentricity, slTopping, slPrestressType, slWaffleMoment, slWaffleD, slWaffleAs
+    slEccentricity, slTendonArea, slTendonStrength, slTopping, slPrestressType, slWaffleMoment, slWaffleD, slWaffleAs
 )
 
 private fun AdvancedFormState.settlementSignature() = inputSignature(
@@ -510,9 +512,11 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
                     shortSpan = form.slSpan1.num("short span"),
                     longSpan = form.slSpan2.num("long span"),
                     tendonType = form.slTendon,
-                    prestressForce = form.slPrestressForce.num("prestress force"),
+                    prestressForce = form.slPrestressForce.num("effective prestress force Pe per metre"),
                     eccentricity = form.slEccentricity.num("eccentricity"),
-                    supportConditions = supports
+                    supportConditions = supports,
+                    tendonAreaMm2PerM = if (form.slTendonArea.isBlank()) null else form.slTendonArea.num("tendon area mm2/m"),
+                    tendonStrengthMpa = if (form.slTendonStrength.isBlank()) null else form.slTendonStrength.num("tendon strength fpu")
                 )
                 SlabKind.FLAT_PLATE -> SlabType.FlatPlate(
                     thickness = form.slThickness.num("thickness"),
@@ -1541,9 +1545,19 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
             )
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                NumField("Prestress (kN)", form.slPrestressForce, Modifier.weight(1f)) { form.slPrestressForce = it }
-                NumField("Eccentricity (mm)", form.slEccentricity, Modifier.weight(1f)) { form.slEccentricity = it }
+                NumField("Effective prestress Pe (kN/m)", form.slPrestressForce, Modifier.weight(1f)) { form.slPrestressForce = it }
+                NumField("Eccentricity below centroid (mm)", form.slEccentricity, Modifier.weight(1f)) { form.slEccentricity = it }
             }
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                NumField("Tendon area Aps (mm2/m, optional)", form.slTendonArea, Modifier.weight(1f)) { form.slTendonArea = it }
+                NumField("Tendon strength fpu (MPa, optional)", form.slTendonStrength, Modifier.weight(1f)) { form.slTendonStrength = it }
+            }
+            Text(
+                "Pe is the effective force after losses, per metre of width. Without Aps and fpu the ultimate flexure check (20.3.2.3) is not assessed.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
         SlabKind.CANTILEVER -> item {
             NumField("Strip width (m)", form.slWidth, Modifier.fillMaxWidth()) { form.slWidth = it }
