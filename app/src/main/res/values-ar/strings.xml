@@ -900,6 +900,7 @@
     <string name="seismic_response_mod_val">التخفيض R</string>
     <string name="seismic_reference">المرجع: %s</string>
     <string name="seismic_code_warnings">تحذيرات الكود</string>
+    <string name="seismic_authority_ar">كود الأحمال المصري ECP 201-2012 غير متوفر ضمن المراجع المعتمدة في التطبيق. معاملات المناطق وبارامترات التربة وطيف التصميم Sd ومعامل التصحيح λ تمت مراجعتها على جداول محاضرات الأحمال الزلزالية، وليس على نص الكود المطبوع.</string>
     <string name="seismic_force_distribution">توزيع القوى الرأسي</string>
     <string name="seismic_floor">الدور</string>
     <string name="seismic_force_kn">القوة Fi (kN)</string>
