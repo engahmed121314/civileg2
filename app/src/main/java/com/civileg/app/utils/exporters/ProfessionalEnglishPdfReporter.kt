@@ -114,7 +114,9 @@ object ProfessionalEnglishPdfReporter {
         /** Component checks are shown, but the overall verdict is "not confirmed" (neither SAFE nor UNSAFE). */
         val assessmentPending: Boolean = false,
         /** Disclosure notes printed under the Bar Bending Schedule (EN only). The caller passes the same text the screen shows. */
-        val bbsNotes: List<String> = emptyList()
+        val bbsNotes: List<String> = emptyList(),
+        /** Sourced statements the page's engine wrote for this result (clause lines, the values behind a formula). Empty = no section. */
+        val notes: List<String> = emptyList()
     )
 
     // ==================== Font Helpers (English Only) ====================
@@ -785,6 +787,17 @@ object ProfessionalEnglishPdfReporter {
         document.add(emptyLine())
     }
 
+    /** The engine's own sourced statements for this result, printed as written. No note list means no section. */
+    private fun addNotesSection(document: Document, notes: List<String>) {
+        if (notes.isEmpty()) return
+        document.add(sectionTitle("Calculation Notes").setKeepWithNext(true))
+        document.add(separator().setKeepWithNext(true))
+        notes.forEach { note ->
+            document.add(Paragraph().add(text(note, createPdfFont(), 8f, SECONDARY)))
+        }
+        document.add(emptyLine())
+    }
+
     private fun addBoqSection(document: Document, rows: List<BoqRow>, incompleteReview: Boolean = false, sectionNumber: Int = 7) {
         if (rows.isEmpty()) return
         document.add(sectionTitle("$sectionNumber. Bill of Quantities").setKeepWithNext(true))
@@ -964,6 +977,9 @@ object ProfessionalEnglishPdfReporter {
                 addSafetyChecks(document, safetyChecks, isSafe, config.assessmentPending)
             }
 
+            // The engine's sourced calculation notes, when the page passes them.
+            addNotesSection(document, config.notes)
+
             // 6. Engineering Drawing
             if (drawingBitmap != null) {
                 document.add(AreaBreak())
@@ -1032,6 +1048,8 @@ object ProfessionalEnglishPdfReporter {
         boqRows: List<BoqRow> = emptyList(),
         /** Disclosure notes printed under the Bar Bending Schedule (the same text the screen shows). */
         bbsNotes: List<String> = emptyList(),
+        /** Sourced calculation notes for this result, printed as written under Calculation Notes. */
+        notes: List<String> = emptyList(),
         incompleteReview: Boolean = false,
         includeDiagnosticDrawing: Boolean = false,
         assessmentPending: Boolean = false
@@ -1073,7 +1091,7 @@ object ProfessionalEnglishPdfReporter {
             calculationSteps = calculationSteps,
             bbsRows = bbsRows,
             boqRows = boqRows,
-            config = ReportConfig(incompleteReview = incompleteReview, includeDiagnosticDrawing=includeDiagnosticDrawing, assessmentPending = assessmentPending, bbsNotes = bbsNotes),
+            config = ReportConfig(incompleteReview = incompleteReview, includeDiagnosticDrawing=includeDiagnosticDrawing, assessmentPending = assessmentPending, bbsNotes = bbsNotes, notes = notes),
             outputPath = outputPath
         )
     }
