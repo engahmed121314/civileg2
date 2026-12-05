@@ -1843,6 +1843,12 @@ class CalculatorEngine @Inject constructor(
         val flexureSafe = topRes.isSafe && bottomRes.isSafe && topMoment <= topCapacity + 1e-6 && bottomMoment <= bottomCapacity + 1e-6
 
         val concreteVolume = (width / 1000.0) * (height / 1000.0) * span
+        // The stirrup inputs are resolved once, here, and the same three values go into the takeoff and onto the
+        // result card. The sheet reads them from the result (BeamViewModel passes res.stirrups), so the schedule,
+        // the card and the BOQ cannot count a different set of stirrups: one spacing and no zone today, because
+        // this engine designs one spacing for the whole beam and computes no support zone.
+        val supportSpacingMm = stirrupSpacing
+        val supportZoneMm = 0.0
         // One steel takeoff for the beam: the same lines, cut lengths and counts the sheet schedules, so the
         // results card, the schedule total and the BOQ print one number (BeamSteelTakeoff). It weighs what is
         // drawn: the sheet's cover (50 mm) and its support-zone rule, not the design cover, because the cut
@@ -1857,9 +1863,9 @@ class CalculatorEngine @Inject constructor(
             topCount = topRes.numberOfBars,
             stirrupDiaMm = stirrupDia,
             stirrupLegs = shearRes.numLegs,
-            supportSpacingMm = stirrupSpacing,
+            supportSpacingMm = supportSpacingMm,
             midSpacingMm = stirrupSpacing,
-            supportZoneMm = 0.0,
+            supportZoneMm = supportZoneMm,
             code = code.name,
             fyMpa = fy,
             fcuMpa = fcu
@@ -1957,7 +1963,11 @@ class CalculatorEngine @Inject constructor(
             stirrups = StirrupReinforcement(
                 diameter = stirrupDia.toInt(), spacing = stirrupSpacing,
                 description = "${shearRes.numLegs}-leg ${stirrupDia.toInt()} mm @ ${stirrupSpacing} mm",
-                numLegs = shearRes.numLegs, weightKg = stirrupWeight
+                numLegs = shearRes.numLegs, weightKg = stirrupWeight,
+                // The same three values the takeoff used: the sheet reads them here, so it schedules the count
+                // the card and the BOQ were weighed with.
+                spacingAtSupport = supportSpacingMm, spacingAtMidspan = stirrupSpacing,
+                condensationZoneLength = supportZoneMm
             ),
             safetyChecks = safetyChecks,
             isSafe = flexureSafe && shearSafe && defCheck.isSafe,
