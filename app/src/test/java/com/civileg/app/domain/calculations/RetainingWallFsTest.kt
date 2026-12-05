@@ -10,8 +10,8 @@ import org.junit.Test
 /**
  * Audit-D finding #17: overturning/sliding FS limits were fixed at 1.5/1.5 (ECP, SBC)
  * regardless of backfill type. References require 2.0/2.0 for cohesive backfill.
- * Source: "Analysis and Proportioning of Retaining Walls" course notes, printed
- * pp.11-12: sliding >= 1.5 granular / >= 2.0 cohesive; overturning >= 1.5 granular /
+ * Source: "Analysis and Proportioning of Retaining Walls" course notes:
+ * sliding >= 1.5 granular / >= 2.0 cohesive; overturning >= 1.5 granular /
  * >= 2.0 cohesive. ACI engine already used OT 2.0.
  */
 class RetainingWallFsTest {

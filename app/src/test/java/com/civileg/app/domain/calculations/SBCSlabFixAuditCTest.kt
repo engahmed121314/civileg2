@@ -8,9 +8,9 @@ import org.junit.Test
 
 /**
  * Regression tests for Worker C audit fixes on SBCSlab (SBC 304-CR-2018).
- * Hand-computed expectations from printed pages:
- *  - Table 7.6.1.1 (printed p.48): 0.0020Ag for fy<420; max(0.0018x420/fy, 0.0014)Ag for fy>=420
- *  - 7.3.1.1.1 (printed p.43): Table 7.3.1.1 thickness x (0.4 + fy/700) for fy != 420
+ * Hand-computed expectations from the code clauses:
+ *  - Table 7.6.1.1: 0.0020Ag for fy<420; max(0.0018x420/fy, 0.0014)Ag for fy>=420
+ *  - 7.3.1.1.1: Table 7.3.1.1 thickness x (0.4 + fy/700) for fy != 420
  */
 class SBCSlabFixAuditCTest {
 
