@@ -105,7 +105,11 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         // distance and 50 mm (other fillers/removable forms) or 40 mm (structural burned-clay/concrete
         // fillers). There is no filler-type input, so the removable-forms 50 mm governs.
         val minTopping = maxOf(50.0, clearRibSpacing / 12.0)
-        if (toppingThickness < minTopping) {
+        // A code minimum binds the verdict (9.8.3.1): a member with a thinner slab over the ribs is not
+        // the joist construction the clause describes, so the page cannot report it SAFE with the
+        // shortfall sitting in the warning list. The ACI rib applies the same rule to the same case.
+        val toppingOk = toppingThickness >= minTopping
+        if (!toppingOk) {
             warnings.add("SBC 304-CR-2018 9.8.3.1: سماكة الـ topping ${ltr("%.0f mm".format(toppingThickness))} < الحد الأدنى ${ltr("%.1f mm".format(minTopping))} (الأكبر من 50 mm وصافي التباعد/12؛ 40 mm فقط مع قوالب بلوك إنشائية وفق 9.8.2.1.1)")
         }
         // SBC 304-CR-2018 9.8.1.3: "Overall depth of ribs shall not exceed 3.5 times the minimum width".
@@ -287,7 +291,7 @@ class SBCHordiSlabDesign : HordiSlabDesign {
             barSpacing = if (numBars > 1) ribWidth / (numBars - 1) else ribWidth,
             minThickness = totalThickness,
             shearCapacity = phiVc,
-            isSafe = isGeometrySafe && coverOk && isShearSafe && isFlexureSafe && ribLayoutOk && discriminant > 0 && rhoFinal <= rhoBal * 1.5 && serv.assessed && serv.safe && bondAssessed,
+            isSafe = isGeometrySafe && coverOk && toppingOk && isShearSafe && isFlexureSafe && ribLayoutOk && discriminant > 0 && rhoFinal <= rhoBal * 1.5 && serv.assessed && serv.safe && bondAssessed,
             utilizationRatio = if (RnBal > 0) Rn / RnBal else 2.0,
             warnings = warnings,
             missingInputWarnings = missingInputWarnings,
@@ -295,7 +299,7 @@ class SBCHordiSlabDesign : HordiSlabDesign {
             bondClassAssessed = bondAssessed,
             barBondClass = barBondClass, // caller selection carried for traceability
             serviceabilityAssessed = serv.assessed, // Table 9.3.1.1 deemed-to-satisfy performed
-            assessedFailure = !(isGeometrySafe && coverOk && ribLayoutOk && discriminant > 0 && isShearSafe && isFlexureSafe && rhoFinal <= rhoBal * 1.5) || (serv.evaluated && !serv.safe),
+            assessedFailure = !(isGeometrySafe && coverOk && toppingOk && ribLayoutOk && discriminant > 0 && isShearSafe && isFlexureSafe && rhoFinal <= rhoBal * 1.5) || (serv.evaluated && !serv.safe),
             utilizationIsFailureMarker = !(RnBal > 0), // the 2.0 fallback, no measured ratio
             utilizationMarkerCheck = if (!(RnBal > 0)) "balanced-section strength ratio not formed (SBC 304-CR-2018 balanced reinforcement, input outside the computed range)" else null
         )
