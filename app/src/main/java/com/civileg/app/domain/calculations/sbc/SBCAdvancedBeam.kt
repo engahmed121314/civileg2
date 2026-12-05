@@ -1107,11 +1107,13 @@ class SBCAdvancedBeam {
         // steel actually provided, while this function runs before the flexure design and has no area to
         // compare. Their statements, and any warning they raise, reach this page through the flexure result.
 
-        // SBC 304 §21.5.1: الحد الأقصى للعمق/العرض
+        // App guidance, no code limit cited: the h/b line below is not a code requirement. What SBC 304-CR-18
+        // does state for beams of special moment frames is 18.6.2.1 (a) to (c), quoted in the note below.
         val depthWidthRatio = depth / width
         if (depthWidthRatio > 4.0) {
-            warnings.add("SBC 304 §21.5.1: نسبة العمق/العرض = ${"%.1f".format(depthWidthRatio)} > 4 - غير مفضل زلزالياً")
+            warnings.add("h/b = ${"%.1f".format(depthWidthRatio)} > 4: app guidance, no code limit cited")
         }
+        codeNotes.add("SBC 304-CR-18 18.6.2.1: the dimensional limits for beams of special moment frames are (a) clear span ln at least 4d, (b) width bw at least the lesser of 0.3h and 250 mm, (c) projection of the beam width beyond the supporting column on each side not more than the lesser of c2 and 0.75c1. The h/b line above is app guidance, no code limit cited. (a) and (c) are not checked on this page.")
 
         // SBC 304 §21.5.3: التسليح المضغوط الأدنى في مناطق العزم العالي
         codeNotes.add("SBC 304 §21.5.3: Compression reinforcement required at plastic hinge zones")
