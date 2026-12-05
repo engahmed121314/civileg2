@@ -3076,7 +3076,15 @@ class CalculatorEngine @Inject constructor(
             DesignSafetyCheck(it.name, it.value, it.limit, it.unit, it.isSafe, notAssessed = it.notAssessed)
         }
 
-        val ref = codeNoteRef(code)
+        // The tank report names the code and claims no edition: the citations this page rests on are not uniformly one edition
+        // (the two shear checks cite Eq 4-29, which the clause log records against the 2020 scan, and the rest have no log entry
+        // at all), so a single edition string would be false for part of the sheet. The shared DesignCode.version carries
+        // "(edition not verified)", which is a placeholder rather than a statement, so that is not printed here either.
+        val ref = when (code) {
+            DesignCode.ECP -> "ECP 203"
+            DesignCode.ACI -> DesignCode.ACI.version
+            DesignCode.SBC -> DesignCode.SBC.version
+        }
         // One number for the verdict card and title block: the highest demand/capacity among the steel and shear checks
         val tankUtilization = listOfNotNull(
             res.wallReinforcement.astRequired / res.wallReinforcement.astProvided.coerceAtLeast(1e-9),
