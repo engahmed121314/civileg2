@@ -1016,10 +1016,26 @@ class ACIAdvancedSlab {
         fy: Double,
         totalLoad: Double
     ): SlabDesignResult {
-        val lx = slab.shortSpan / 1000.0
-        val netLoad = max(0.2 * totalLoad, totalLoad - slab.prestressForce * 0.1)
-        val Mu = netLoad * lx * lx / 12.0
-        return designFlexureRnRho(Mu, fcPrime, fy, slab.thickness)
+        // This engine cannot design a post-tensioned slab. It used to size mild steel from a net-load shortcut
+        // (totalLoad - 0.1 * prestressForce) and report a verdict, which is not a post-tensioned design: it ignores
+        // the tendon entirely (Aps, fpu, 20.3.2.3), the service stresses of 24.5, the losses and the secondary moments.
+        // It refuses by name instead. Pe is kN per metre of width, as documented on SlabType.PostTensioned.
+        val reason = "Post-tensioned slab is not implemented in the ACI engine: no tendon data (Aps, fpu), no service stresses (24.5), no losses, no secondary moments. Use the SBC page, which computes it per ACI 318-14 / SBC 304-CR-2018 / البلاطة مسبقة الإجهاد غير مطبقة في محرك ACI: استخدم صفحة SBC"
+        return SlabDesignResult(
+            requiredReinforcement = 0.0,
+            providedReinforcement = 0.0,
+            barDiameter = 0.0,
+            barSpacing = 0.0,
+            minThickness = slab.thickness,
+            shearCapacity = 0.0,
+            isSafe = false,
+            utilizationRatio = 0.0,
+            warnings = listOf(reason),
+            codeNotes = listOf("ACI post-tensioned slab: NOT ASSESSED, see the warnings for the reason. Pe is kN per metre of width"),
+            assessedFailure = false,
+            missingInputWarnings = listOf(reason),
+            failedCheckReasons = emptyList()
+        )
     }
 
     private fun designPrecastSimple(
@@ -1146,7 +1162,7 @@ class ACIAdvancedSlab {
         is SlabType.Solid -> CodeReference.ACI.SLAB_TWO_WAY
         is SlabType.OneWay -> CodeReference.ACI.SLAB_ONE_WAY
         is SlabType.TwoWay -> CodeReference.ACI.SLAB_TWO_WAY
-        is SlabType.PostTensioned -> "ACI 318: Chapter 24 (Post-Tensioned Slab)"
+        is SlabType.PostTensioned -> "ACI 318-14: 8.6, 20.3.2.3, 24.5 (post-tensioned slab)"
         is SlabType.Precast -> "ACI 318: Chapter 16 (Precast Concrete)"
     }
 }
