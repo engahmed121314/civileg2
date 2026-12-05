@@ -162,29 +162,24 @@ class EngineeringDetailExpansionTest {
     // ─── Seismic drift ───────────────────────────────────────────────────
 
     @Test
-    fun `seismic engines compute storey drift`() {
+    fun `seismic engine computes a roof displacement estimate and no drift verdict`() {
         val ecp = ECPSeismic().calculateBaseShear(50000.0, SeismicZone.ZONE_3, SoilType.C, 1.0, 5.0, 30.0)
 
-        listOf(ecp).forEach { r ->
-            assertTrue("period must be computed", r.fundamentalPeriod > 0.0)
-            assertTrue("roof displacement must be positive", r.roofDisplacement > 0.0)
-            assertTrue("storey drift must be positive", r.maxStoryDrift > 0.0)
-            assertTrue("allowable drift must be positive", r.allowableDrift > 0.0)
-            assertTrue("drift ratio must be positive", r.driftRatio > 0.0)
-            assertEquals(
-                "drift verdict must match the computed drift",
-                r.maxStoryDrift <= r.allowableDrift,
-                r.driftIsSafe
-            )
-        }
+        assertTrue("period must be computed", ecp.fundamentalPeriod > 0.0)
+        assertTrue("roof displacement must be positive", ecp.roofDisplacement > 0.0)
+        // ECP 201-2012 8-8-3-2 limits the interstorey drift; this engine computes no storey drift,
+        // so it carries no drift value, no limit and no verdict.
+        assertEquals(0.0, ecp.maxStoryDrift, 0.0)
+        assertEquals(0.0, ecp.allowableDrift, 0.0)
+        assertFalse(ecp.driftAssessed)
     }
 
     @Test
-    fun `seismic drift grows with building height`() {
+    fun `seismic roof displacement grows with building height`() {
         val short = ECPSeismic().calculateBaseShear(50000.0, SeismicZone.ZONE_3, SoilType.C, 1.0, 5.0, 9.0)
         val tall = ECPSeismic().calculateBaseShear(50000.0, SeismicZone.ZONE_3, SoilType.C, 1.0, 5.0, 45.0)
-        assertTrue("taller building should drift more", tall.roofDisplacement > short.roofDisplacement)
-        assertFalse("finite drift values expected", tall.maxStoryDrift.isNaN() || tall.maxStoryDrift.isInfinite())
+        assertTrue("taller building should displace more at the roof", tall.roofDisplacement > short.roofDisplacement)
+        assertFalse("finite displacement values expected", tall.roofDisplacement.isNaN() || tall.roofDisplacement.isInfinite())
     }
 
     // ─── Beam / column traceability ──────────────────────────────────────

@@ -360,12 +360,15 @@ class ECPSeismicTest {
     fun `driftEstimate_matchesDesignSpectrumSdofModel`() {
         // Equivalent-SDOF displacement from the DESIGN spectrum (already R-reduced):
         // delta = Sd x g x (T1/2pi)^2. No extra R multiplier.
-        // Golden example: delta = 0.03345 x 9.81 x (1.0091/2pi)^2 = 8.46 mm; H/500 = 64 mm.
+        // Golden example: delta = 0.03345 x 9.81 x (1.0091/2pi)^2 = 8.46 mm.
+        // No acceptance limit: ECP 201-2012 8-8-3-2 limits the interstorey drift, which this engine
+        // does not compute, so it carries no storey drift, no limit and no verdict.
         val result = seismic.calculateBaseShear(
             28768.0, SeismicZone.ZONE_2, SoilType.D, 1.0, 5.0, 32.0
         )
         assertEquals(8.46, result.roofDisplacement, 0.05)
-        assertEquals(32000.0 / 500.0, result.allowableDrift, 0.5)
-        assertTrue(result.driftIsSafe)
+        assertEquals(0.0, result.maxStoryDrift, 0.0)
+        assertEquals(0.0, result.allowableDrift, 0.0)
+        assertFalse(result.driftAssessed)
     }
 }

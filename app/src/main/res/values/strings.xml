@@ -2560,13 +2560,9 @@
     <string name="steel_err_fu_plate">Enter the plate tensile strength Fu (above zero) before designing.</string>
     <string name="steel_err_weld_size">Enter the weld size (above zero) before designing the weld.</string>
     <string name="steel_err_weld_length">Enter the weld length (above zero) before designing the weld.</string>
-    <string name="seismic_stability_title">Building Stability &amp; Story Drift</string>
-    <string name="seismic_max_story_drift">Indicative drift estimate (Δ)</string>
-    <string name="seismic_allowable_drift">Reference limit (unverified)</string>
-    <string name="seismic_drift_passed">Drift requirement passed</string>
-    <string name="seismic_drift_exceeded">Drift limit exceeded - check stiffness</string>
-    <string name="seismic_drift_unverified">Preliminary estimate only. The drift value comes from an equivalent single-degree-of-freedom approximation and the limit is an unverified reference, not a code drift check. No pass or fail is stated.</string>
-    <string name="seismic_drift_above_reference">The estimate is above this reference. A full structural analysis is needed.</string>
+    <string name="seismic_stability_title">Building stability</string>
+    <string name="seismic_roof_displacement">Roof displacement estimate (Δ, equivalent SDOF)</string>
+    <string name="seismic_drift_needs_analysis">A storey drift check needs the storey-by-storey displacements from a structural analysis; this page computes one roof displacement estimate.</string>
     <string name="seismic_ecp_ct">Ct (structural system, ECP 201)</string>
     <string name="seismic_ecp_detailing_met">The frame meets the limited-ductility detailing of clause 2-8-6-2</string>
     <string name="seismic_ecp_detailing_rule">When that detailing is not confirmed, R is taken as 85% of the value entered here and the spectrum and base shear are computed with it (clause 2-8-6-1).</string>
