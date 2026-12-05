@@ -253,7 +253,6 @@ fun SoilStructureScreen(
                                 columnWidthMm = columnWidthMm.toDoubleOrNull()!!,
                                 columnDepthMm = columnDepthMm.toDoubleOrNull()!!,
                                 waterTableDepthM = gwtDepthM.toDoubleOrNull(),
-                                designCode = selectedCode,
                                 modifier = Modifier.fillMaxSize()
                             )
                         }

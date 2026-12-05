@@ -421,6 +421,7 @@ fun BeamScreen(
                         (viewSheet?.let { com.civileg.app.ui.compose.components.drawings.dxfSheetCardHeightDp(it, cardWidthDp, 780) } ?: baseHeightDp)
                     } + chipBarDp
                     InteractiveDrawingScreen(
+                        designCode = res.code,
                         onExportDxf = { viewModel.exportToDxf(context) },
                         title = stringResource(R.string.column_drawing_title),
                         subtitle = stringResource(R.string.beam_drawing_subtitle),
@@ -468,6 +469,7 @@ fun BeamScreen(
                     }
                 }
                 else ProfessionalBeamDrawing(
+                                designCode = res.code,
                                 beamWidth = res.width.toDouble(),
                                 beamDepth = res.depth.toDouble(),
                                 span = res.span * 1000.0,
@@ -536,6 +538,7 @@ fun BeamScreen(
                 val sheet = androidx.compose.runtime.remember(res) { viewModel.buildDxfDrawing(true) }
                 if (sheet != null) com.civileg.app.ui.compose.components.drawings.DxfSheetView(sheet, Modifier.fillMaxSize())
                 else ProfessionalBeamDrawing(
+                        designCode = res.code,
                         beamWidth = res.width.toDouble(),
                         beamDepth = res.depth.toDouble(),
                         span = res.span * 1000.0,

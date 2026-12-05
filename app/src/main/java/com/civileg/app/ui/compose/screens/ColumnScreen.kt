@@ -531,6 +531,7 @@ fun ColumnScreen(
                     }
                     Column {
                     InteractiveDrawingScreen(
+                        designCode = result.code,
                         onExportDxf = { viewModel.exportToDxf(context) },
                         title = stringResource(R.string.column_drawing_title),
                         subtitle = stringResource(R.string.column_drawing_subtitle),
@@ -546,6 +547,7 @@ fun ColumnScreen(
                 }
                 else if (sheet != null) com.civileg.app.ui.compose.components.drawings.DxfSheetView(sheet, Modifier.fillMaxSize())
                 else ProfessionalColumnDrawing(
+                                designCode = result.code,
                                 columnWidth = result.width.toDouble(),
                                 columnDepth = result.depth.toDouble(),
                                 columnHeight = solvedHeightM * 1000.0,
@@ -590,6 +592,7 @@ fun ColumnScreen(
                 val sheet = androidx.compose.runtime.remember(result) { viewModel.buildDxfDrawing() }
                 if (sheet != null) com.civileg.app.ui.compose.components.drawings.DxfSheetView(sheet, Modifier.fillMaxSize())
                 else ProfessionalColumnDrawing(
+                        designCode = result.code,
                         columnWidth = result.width.toDouble(),
                         columnDepth = result.depth.toDouble(),
                         columnHeight = solvedHeightM * 1000.0,

@@ -724,9 +724,16 @@ fun FootingScreen(
                                 )
                             } else {
                                 run {
+                val solved = solvedInputs
                 val sheet = androidx.compose.runtime.remember(res) { viewModel.buildDxfDrawing() }
                 if (sheet != null) com.civileg.app.ui.compose.components.drawings.DxfSheetView(sheet, Modifier.fillMaxSize())
+                else if (solved == null) AppText(
+                    stringResource(R.string.footing_drawing_needs_solved_inputs),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(16.dp)
+                )
                 else ProfessionalFootingDrawing(
+                                    designCode = solved.code,
                                     footingType = footingTypeEnglish,
                                     footingLengthX = res.length.toDouble(),
                                     footingLengthY = res.width.toDouble(),
@@ -802,9 +809,11 @@ fun FootingScreen(
                         )
                     } else {
                         run {
+                val solved = solvedInputs
                 val sheet = androidx.compose.runtime.remember(res) { viewModel.buildDxfDrawing() }
                 if (sheet != null) com.civileg.app.ui.compose.components.drawings.DxfSheetView(sheet, Modifier.fillMaxSize())
-                else ProfessionalFootingDrawing(
+                else if (solved != null) ProfessionalFootingDrawing(
+                            designCode = solved.code,
                             footingType = footingTypeEnglish,
                             footingLengthX = res.length.toDouble(),
                             footingLengthY = res.width.toDouble(),

@@ -19,7 +19,6 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.sp
 import com.civileg.app.domain.*
 import com.civileg.app.domain.calculations.InputGuard
-import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.ui.compose.components.drawings.DrawingColors
 import com.civileg.app.ui.compose.components.drawings.DrawingColorDefaults
 import com.civileg.app.ui.compose.components.drawings.DrawingResultSummary
@@ -67,7 +66,6 @@ fun ProfessionalShearWallDrawing(
     axialLoad: Double,
     shearForce: Double,
     bendingMoment: Double,
-    designCode: DesignCode = DesignCode.ECP,
     resultSummary: DrawingResultSummary? = null,
     modifier: Modifier = Modifier
 ) {
@@ -83,7 +81,6 @@ fun ProfessionalShearWallDrawing(
     // ECP 203-2020: shear wall per ECP Chapter 8, boundary element per ECP
     // ACI 318-19:  Chapter 18 — special structural walls, φ = 0.75 (tension), 0.60 (shear)
     // SBC 304-2018: adopts ACI Chapter 18 with SBC ductility class requirements
-    val codeLabel = designCode.version  // e.g. "ECP 203-2020", "ACI 318-19", "SBC 304-2018"
 
     Canvas(
         modifier = modifier
