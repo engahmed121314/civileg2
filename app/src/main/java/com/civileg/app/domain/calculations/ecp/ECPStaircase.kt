@@ -184,7 +184,11 @@ class ECPStaircase : StaircaseDesign {
         // Explicit case analysis model — the coefficient and support contract
         // must travel with the result so a named UI case can never masquerade
         // as a verified design.
-        val span = analysisSpan
+        // A cantilever step spans the stair width, not the flight run: a 1 m wide strip measured
+        // along the flight cantilevers over the stair width W. Every later use of `span`
+        // (moment, shear, Table 4-10 ratio, Eq. 6-6a) is the span the member actually has.
+        val cantilever = input.stairType == StairType.CANTILEVER
+        val span = if (cantilever) input.stairWidth else analysisSpan
         val caseSupported: Boolean
         val analysisStatus: StairAnalysisStatus
         when (input.stairType) {
@@ -220,6 +224,14 @@ class ECPStaircase : StaircaseDesign {
                     }
                 }
             }
+            StairType.CANTILEVER -> {
+                // Cantilever stair: each step projects from the wall or spine over the stair
+                // width. A 1 m wide strip along the flight is a cantilever of span W carrying the
+                // same factored area load: M = wu W^2/2, V = wu W.
+                caseSupported = true
+                analysisStatus = StairAnalysisStatus.CASE_MODEL_IMPLEMENTED
+                codeNotes.add("Case model: cantilever stair — each step projects from the wall or spine over the stair width ${"%.0f".format(input.stairWidth * 1000)} mm; a 1 m wide strip along the flight is a cantilever of span W, M = wu W^2/2 and V = wu W. The wall or spine anchorage, the torsion of the step group and any edge beam are not part of this model")
+            }
             StairType.OPEN_WELL -> {
                 // Three-flight open-well stair. Each flight is a one-way inclined slab
                 // strip spanning between two landings, the same mechanics as one flight of
@@ -247,9 +259,9 @@ class ECPStaircase : StaircaseDesign {
             notAssessed = analysisStatus != StairAnalysisStatus.CASE_MODEL_IMPLEMENTED,
             description = if (caseSupported) "Implemented analysis model for this stair case" else "No analysis model is implemented for ${input.stairType}"
         ))
-        val momentCoefficient = if (continuousOverLanding) 1.0 / 10.0 else 1.0 / 8.0
+        val momentCoefficient = if (cantilever) 1.0 / 2.0 else if (continuousOverLanding) 1.0 / 10.0 else 1.0 / 8.0
         val adjustedMoment = horizontalLoad * span * span * momentCoefficient
-        val adjustedShear = horizontalLoad * span / 2.0
+        val adjustedShear = if (cantilever) horizontalLoad * span else horizontalLoad * span / 2.0
         val reactionA = adjustedShear
         val reactionB = adjustedShear
 
@@ -487,9 +499,11 @@ class ECPStaircase : StaircaseDesign {
         // If the limit is not met the code requires a computed deflection; that computation
         // is NOT implemented, so the check fails instead of being passed by an ungrounded
         // modification factor.
-        val table410SimplySupportedSolid = 25.0
+        // Table 4-10 row for the member as it is supported: 25 simply supported, 10 cantilever.
+        val table410Row = if (cantilever) 10.0 else 25.0
+        val table410RowText = if (cantilever) "cantilever 10" else "simply supported 25"
         val fyFactor = 0.40 + input.fy / 700.0
-        val allowableRatio = table410SimplySupportedSolid / fyFactor
+        val allowableRatio = table410Row / fyFactor
         val actualRatio = (span * 1000) / waistThickness
         val spanWithinTable = span <= 6.0 && input.fy <= 500.0 // Table 4-10 note b: above 500 N/mm2 a computed deflection is required
         val deflectionOk = spanWithinTable && actualRatio <= allowableRatio
@@ -504,7 +518,7 @@ class ECPStaircase : StaircaseDesign {
             description = if (!spanWithinTable) {
                 "ECP 203-2025 Table 4-10 applies to spans up to 6 m and fy up to 500 N/mm2; this case is outside it, so a computed deflection (ECP 4-3) is required"
             } else if (deflectionOk) {
-                "ECP 203-2025 Table 4-10: Ln/t = ${"%.1f".format(actualRatio)} <= ${"%.1f".format(allowableRatio)} (solid slab, simply supported 25 / (0.40+fy/700), Eq. 4-81 note b); deflection computation may be omitted"
+                "ECP 203-2025 Table 4-10: Ln/t = ${"%.1f".format(actualRatio)} <= ${"%.1f".format(allowableRatio)} (solid slab, $table410RowText / (0.40+fy/700), Eq. 4-81 note b); deflection computation may be omitted"
             } else {
                 "ECP 203-2025 Table 4-10: Ln/t = ${"%.1f".format(actualRatio)} > ${"%.1f".format(allowableRatio)}; waist of at least ${"%.0f".format(minThicknessMm)} mm meets the table, otherwise a computed deflection (ECP 4-3) is required"
             }
@@ -513,12 +527,15 @@ class ECPStaircase : StaircaseDesign {
         // thickness is not less than a/35 simply supported (a/40 continuous one side,
         // a/45 continuous both sides), a = effective span. Slab analogy; the analysis span
         // is used as a (conservative vs the code's smaller effective span).
-        val tMinSlabMm = span * 1000.0 / 35.0
+        val slabRatio = if (cantilever) 10.0 else 35.0
+        val slabRatioText = if (cantilever) "a/10 cantilever" else "a/35 simply supported"
+        val tMinSlabMm = span * 1000.0 / slabRatio
         safetyChecks.add(StairSafetyCheck(
-            name = "Waist >= a/35 (ECP 203-2025 Eq. 6-6a one-way slab minimum, analogy)",
+            name = if (cantilever) "Waist >= a/10 (ECP 203-2025 Eq. 6-6a cantilever slab minimum, analogy)"
+            else "Waist >= a/35 (ECP 203-2025 Eq. 6-6a one-way slab minimum, analogy)",
             value = waistThickness, limit = tMinSlabMm, unit = "mm",
             isSafe = waistThickness >= tMinSlabMm,
-            description = "ECP 203-2025 §6-2-1-6, Eq. 6-6a (printed 6-7): t ≥ a/35 simply supported one-way slabs; stair waist treated as a slab (analogy); analysis span used as the effective span a (conservative)"
+            description = "ECP 203-2025 §6-2-1-6, Eq. 6-6a (printed 6-7): t ≥ $slabRatioText one-way slabs; stair waist treated as a slab (analogy); analysis span used as the effective span a (conservative)"
         ))
         codeNotes.add("Deflection: ECP 203-2025 Table 4-10 (printed 4-65) span/depth limit (computed deflection not performed)")
 

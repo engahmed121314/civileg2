@@ -693,7 +693,7 @@ fun StairScreen(
                                 else -> 25.0
                             }
                             val landingLen = res.landingLengthMm ?: 0.0
-                            ProfessionalStairDrawing(
+                            if (res.type != CalculatorEngine.StairType.CANTILEVER) ProfessionalStairDrawing(
                                 stairWidth = res.stairWidthMm,
                                 totalHeight = geometry.riseMm,
                                 totalLength = geometry.runMm,
@@ -741,7 +741,7 @@ fun StairScreen(
                 heightPx = drawingSheetHeightPx
             ) {
                 Box(modifier = Modifier.background(Color(0xFF1A1A2E))) {
-                    ProfessionalStairDrawing(
+                    if (res.type != CalculatorEngine.StairType.CANTILEVER) ProfessionalStairDrawing(
                         stairWidth = res.stairWidthMm,
                         totalHeight = geometry.riseMm,
                         totalLength = geometry.runMm,
