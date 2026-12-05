@@ -40,7 +40,6 @@ class StrapFootingViewModel @Inject constructor(
     private val _isExporting = MutableLiveData(false)
     val isExporting: LiveData<Boolean> = _isExporting
 
-    private var lastCode: DesignCode = DesignCode.ECP
     private var lastFcu: Double = 0.0
     private var lastFy: Double = 0.0
     private var lastDistanceMm: Double = 0.0
@@ -81,7 +80,6 @@ class StrapFootingViewModel @Inject constructor(
         InputGuard.positive("fy", fy)
         InputGuard.positive("strapWidth", strapWidth)
 
-        lastCode = code
         lastFcu = fcu
         lastFy = fy
         lastDistanceMm = distance
@@ -132,7 +130,7 @@ class StrapFootingViewModel @Inject constructor(
             bottomBars = r.strapBottomReinforcement.numBars, bottomDiaMm = r.strapBottomReinforcement.diameter.toDouble(),
             stirrupDiaMm = r.stirrupDiaMm, stirrupSpacingMm = r.stirrupSpacingMm,
             fyMpa = lastFy, fcuMpa = lastFcu,
-            code = if (lastCode == DesignCode.ECP) "ECP" else "SBC"
+            code = r.footing1.code.name
         )
     }
 
@@ -159,7 +157,7 @@ class StrapFootingViewModel @Inject constructor(
                 val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing()) ?: pendingDrawingBitmap
                 pendingDrawingBitmap = null  // consume after use
 
-                val codeName = when (lastCode) {
+                val codeName = when (res.footing1.code) {
                     DesignCode.ACI -> "ACI 318"
                     DesignCode.SBC -> "SBC 304"
                     else -> "ECP 203"
