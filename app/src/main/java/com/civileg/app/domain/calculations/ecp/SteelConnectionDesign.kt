@@ -95,7 +95,7 @@ class SteelConnectionDesign {
         private const val PHI_SLIP_CRITICAL = 1.0
         // معامل المقاومة للقص الكتلي - AISC 360-J4
         private const val PHI_BLOCK_SHEAR = 0.75
-        // معامل المقاومة لللحام التفريغي - AISC 360-J2 و ECP 205-6
+        // معامل المقاومة لللحام التفريغي - AISC 360-J2 (لحام ECP في designEcpWeldedConnection)
         private const val PHI_WELD = 0.75
         // معامل ثبات الاحتكاك للوصلة الانزلاقية - AISC 360-J3.8
         // (معامل الاحتكاك μ مضروب في معامل الثبات Du)
@@ -298,7 +298,7 @@ class SteelConnectionDesign {
 
     /**
      * حساب الحجم الأقصى لللحام التفريغي (مم)
-     * حسب AISC 360-J2.2b و ECP 205-6.2
+     * حسب AISC 360-J2.2b
      * - للقطاعات المعدنية: لا يتجاوز سماكة الجزء الأرفع
      * - للألواح: سماكة الجزء الأرفح ناق مم
      *
@@ -874,7 +874,7 @@ class SteelConnectionDesign {
 
     /**
      * حساب مقاومة اللحام التفريغي (كيلونيوتن)
-     * حسب AISC 360-J2.4 و ECP 205-6.3
+     * حسب AISC 360-J2.4
      *
      * الصيغة (LRFD):
      *   φRn = φ × Fw × Aw
@@ -923,7 +923,7 @@ class SteelConnectionDesign {
         // المساحة الفعالة لللحام
         val aw = throat * effectiveLength
 
-        // حساب مقاومة اللحام - AISC J2.4 / ECP 205-6.3
+        // حساب مقاومة اللحام - AISC J2.4
         // φRn = φ × Fw × Aw
         val rn = PHI_WELD * fw * aw
 
@@ -996,7 +996,7 @@ class SteelConnectionDesign {
             warnings.add("⚠️ حجم اللحام (${weldSize.toInt()} مم) أقل من الحد الأدنى (${minWeldSize.toInt()} مم) حسب AISC Table J2.4")
         }
 
-        // الحجم الأقصى لللحام التفريغي - AISC J2.2b / ECP 205-6.2
+        // الحجم الأقصى لللحام التفريغي - AISC J2.2b
         val maxWeldSize = getMaxFilletWeldSize(plateThickness, isEdgeWeld)
         if (weldSize > maxWeldSize) {
             warnings.add("⚠️ حجم اللحام (${weldSize.toInt()} مم) يتجاوز الحد الأقصى (${maxWeldSize.toInt()} مم) حسب AISC J2.2b")
@@ -1020,7 +1020,7 @@ class SteelConnectionDesign {
             codeNotes.add("📌 AISC 360-J2.2b: معامل تخفيض اللحام الطويل = ${"%.3f".format(lengthReductionFactor)}")
         }
 
-        // حساب المقاومة - AISC J2.4 / ECP 205-6.3
+        // حساب المقاومة - AISC J2.4
         val capacity = calculateFilletWeldCapacity(
             weldSize = weldSize,
             weldLength = weldLength,

@@ -504,7 +504,7 @@ sealed class ConnectionType(val displayName: String, val codeReference: String) 
         val weldSize: Double,     // mm
         val weldLength: Double,   // mm
         val electrodeType: ElectrodeType
-    ) : ConnectionType("Welded Connection", "AISC 360-J2 / ECP 205-6")
+    ) : ConnectionType("Welded Connection", "AISC 360-J2 / ECP 205 LRFD-9")
     
     /**
      * وصلة مسامير Bolted
