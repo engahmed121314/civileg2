@@ -106,12 +106,15 @@ class SBCTank : TankDesign {
         val outerL = L + 2.0 * wallThickness
         val outerB = B + 2.0 * wallThickness
         val wallArea = if (isCircular) {
-            val radius = min(L, B) / 2.0
-            2 * PI * radius * H * wallThicknessM
+            // Circular: the wall is the annulus between the clear diameter and the outer face, pi/4 ((D+2t)^2 - D^2) * H.
+            PI / 4.0 * ((L + 2.0 * wallThickness) * (L + 2.0 * wallThickness) - L * L) * H / 1e9
         } else {
             (outerL * outerB - L * B) * H / 1e9
         }
-        val baseArea = if (isCircular) L * B * baseThicknessM else outerL * outerB * baseThickness / 1e9
+        val baseArea = if (isCircular) {
+            // Circular: the base slab is the circle at the outer face, pi/4 (D+2t)^2 * tb, not the square that circumscribes it.
+            PI / 4.0 * (L + 2.0 * wallThickness) * (L + 2.0 * wallThickness) * baseThickness / 1e9
+        } else outerL * outerB * baseThickness / 1e9
         val concreteVolume = wallArea + baseArea
         val steelWeightKgPerM3 = DEFAULT_STEEL_RATIO_KG_M3
         val steelWeight = concreteVolume * steelWeightKgPerM3
