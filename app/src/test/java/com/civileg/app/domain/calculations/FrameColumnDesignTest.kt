@@ -1,0 +1,405 @@
+package com.civileg.app.domain.calculations
+
+import com.civileg.app.domain.entities.ConcreteMemberDesignResult
+import com.civileg.app.domain.entities.ConcreteSectionProps
+import com.civileg.app.domain.entities.ConcurrentEndForces
+import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.domain.entities.FrameMaterialType
+import com.civileg.app.domain.entities.FrameMember
+import com.civileg.app.domain.entities.FrameMemberType
+import com.civileg.app.domain.entities.FrameNode
+import com.civileg.app.domain.entities.ColumnBracing
+import com.civileg.app.domain.entities.MemberEndForces
+import com.civileg.app.domain.entities.MemberForceEnvelope
+import com.civileg.app.domain.entities.SlendernessCheck
+import com.civileg.app.domain.entities.SlendernessClass
+import com.civileg.app.domain.entities.SupportType
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * The frames page designed every concrete member as a beam, so a 300 x 300 column under N = 1200 kN and M = 10 kN.m came out
+ * as 3T12 (339 mm2, a beam rho_min on b*d) with a green card, while the same section's axial capacity by Eq 4-12-a is 1037 kN
+ * and the column minimum is 0.8% Ag = 720 mm2. These tests pin the column route that replaced it.
+ */
+class FrameColumnDesignTest {
+
+    // A portal frame, because the ECP end-stiffness ratio of Eq 6-35 needs a beam at the column ends: a lone column has no
+    // alpha and is refused rather than guessed. Columns 1-3 and 2-4 (300 x 300), beam 3-4 (250 x 500).
+    private fun nodes() = listOf(
+        FrameNode(1, 0.0, 0.0, SupportType.Fixed),
+        FrameNode(2, 6.0, 0.0, SupportType.Fixed),
+        FrameNode(3, 0.0, 3.0, SupportType.Free),
+        FrameNode(4, 6.0, 3.0, SupportType.Free)
+    )
+
+    private fun portalMembers() = listOf(
+        FrameMember(1, 1, 3, FrameMaterialType.Concrete, FrameMemberType.Column, ConcreteSectionProps(300.0, 300.0, 30.0, 420.0, 50.0), name = "C1"),
+        FrameMember(2, 2, 4, FrameMaterialType.Concrete, FrameMemberType.Column, ConcreteSectionProps(300.0, 300.0, 30.0, 420.0, 50.0), name = "C2"),
+        FrameMember(3, 3, 4, FrameMaterialType.Concrete, FrameMemberType.Beam, ConcreteSectionProps(250.0, 500.0, 30.0, 420.0, 50.0), name = "B1")
+    )
+
+    private fun columnMember(section: ConcreteSectionProps? = ConcreteSectionProps(300.0, 300.0, 30.0, 420.0, 50.0)) =
+        FrameMember(
+            id = 1,
+            nodeI = 1,
+            nodeJ = 3,
+            materialType = FrameMaterialType.Concrete,
+            memberType = FrameMemberType.Column,
+            concreteSection = section,
+            name = "C1"
+        )
+
+    private fun pair(combo: String, m: Double, compression: Double, v: Double = 20.0, atJ: Boolean = true) =
+        ConcurrentEndForces(combo, atJ, m, -compression, v)
+
+    /** One concurrent (M, N, V) pair per combination per end, the shape FrameAnalysisEngine.endSetsFromDiagram fills. */
+    private fun envelope(vararg pairs: ConcurrentEndForces) = MemberForceEnvelope(
+        memberId = 1,
+        maxMoment = pairs.maxOf { it.momentKnM },
+        minMoment = pairs.minOf { it.momentKnM },
+        maxShear = pairs.maxOf { it.shearKn },
+        minShear = pairs.minOf { it.shearKn },
+        maxAxial = pairs.maxOf { it.axialKn },
+        minAxial = pairs.minOf { it.axialKn },
+        governingCombination = pairs.first().combinationName,
+        endForceSets = pairs.toList()
+    )
+
+    private fun slenderness(
+        klass: SlendernessClass,
+        lambda: Double = 12.0,
+        he: Double = 3000.0
+    ) = SlendernessCheck(
+        memberId = 1, assessed = true, bracing = ColumnBracing.Braced,
+        hoMm = 3000.0, alphaI = 2.0, alphaJ = 2.0,
+        heFormulaAMm = he, heFormulaBMm = he, heMm = he,
+        tMm = 300.0, lambda = lambda, shortLimit = 15.0, maxLimit = 30.0,
+        slendernessClass = klass
+    )
+
+    /** Designs the whole portal and returns member 1's result; the column envelope is the one under test. */
+    private fun designAll(
+        member: FrameMember,
+        env: MemberForceEnvelope?,
+        bracing: ColumnBracing = ColumnBracing.Braced
+    ): ConcreteMemberDesignResult {
+        val members = if (member.id == 1) portalMembers().map { if (it.id == 1) member else it } else listOf(member)
+        val zero = MemberForceEnvelope(
+            memberId = 0, maxMoment = 1.0, minMoment = 0.0, maxShear = 1.0, minShear = 0.0,
+            maxAxial = 0.0, minAxial = 0.0, governingCombination = "1.4DL + 1.6LL",
+            endForceSets = listOf(ConcurrentEndForces("1.4DL + 1.6LL", true, 1.0, -10.0, 1.0))
+        )
+        val envelopes = members.map { m ->
+            when (m.id) {
+                1 -> env
+                else -> zero.copy(memberId = m.id)
+            }
+        }.filterNotNull()
+        return ConcreteFrameDesign.designAllConcreteMembers(
+            members = members,
+            memberForces = members.map { MemberEndForces(memberId = it.id, mi_z = 1.0) },
+            memberDiagrams = emptyList(),
+            code = DesignCode.ECP,
+            envelopes = envelopes,
+            nodes = nodes(),
+            bracing = bracing
+        ).first { it.memberId == member.id }
+    }
+
+    // ── 1. The defect: a column is not a beam standing up ─────────────────────────────────────────────────────
+
+    @Test
+    fun `column with heavy axial load is not designed by beam flexure`() {
+        val member = columnMember()
+        val env = envelope(pair("1.4DL + 1.6LL", m = 10.0, compression = 1200.0))
+
+        // The beam route, for the record: 339 mm2 of rho_min steel is what the page used to print as SAFE.
+        val asBeam = ConcreteFrameDesign.designSingleMember(
+            member = member,
+            forces = MemberEndForces(memberId = 1, mi_z = 10.0),
+            diagram = null,
+            code = DesignCode.ECP,
+            envelope = env
+        )
+        assertTrue("the beam route still gives a rho_min area", asBeam.asProvided > 0.0)
+        assertTrue("the beam route stays well under the column minimum", asBeam.asProvided < 720.0)
+
+        val cr = designAll(member, env)
+        val col = cr.column
+        assertNotNull("a column member must carry the column design", col)
+        assertEquals(true, col!!.assessed)
+        assertTrue(
+            "column steel ${col.asProvidedMm2} mm2 must reach the 0.8% Ag minimum of 720 mm2",
+            col.asProvidedMm2 >= 0.008 * 300.0 * 300.0 - 1.0
+        )
+        assertTrue(
+            "the column route (${col.asProvidedMm2}) must exceed the beam route (${asBeam.asProvided})",
+            col.asProvidedMm2 > asBeam.asProvided * 1.5
+        )
+        if (col.axialAssessed) {
+            assertTrue("axial capacity ${col.axialCapacityKn} kN must cover 1200 kN", col.axialCapacityKn >= 1200.0)
+            assertTrue(col.axialUtilization <= 1.0 + 1e-9)
+        }
+        assertTrue("P-M utilization ${col.pmUtilization} must be within 1.0", col.pmUtilization <= 1.0 + 1e-9)
+        assertTrue(col.isSafe)
+        assertEquals("1.4DL + 1.6LL", col.governingCombination)
+        assertEquals("J", col.governingEnd)
+        assertTrue("ties must be detailed", col.tiesDia > 0.0 && col.tiesSpacingMm > 0.0)
+    }
+
+    // ── 2. The P-M check uses a concurrent pair, never max M beside max N ─────────────────────────────────────
+
+    @Test
+    fun `governing pair is a concurrent pair from one combination`() {
+        val member = columnMember()
+        val env = envelope(
+            pair("A", m = 20.0, compression = 1000.0, atJ = false),
+            pair("B", m = 90.0, compression = 900.0, atJ = true)
+        )
+        val col = designAll(member, env).column!!
+        assertTrue(
+            "governing combination was ${col.governingCombination}",
+            col.governingCombination == "A" || col.governingCombination == "B"
+        )
+        if (col.governingCombination == "A") {
+            assertEquals(20.0, col.momentKnM, 1e-6)
+            assertEquals(1000.0, col.axialKn, 1e-6)
+            assertEquals("I", col.governingEnd)
+        } else {
+            assertEquals(90.0, col.momentKnM, 1e-6)
+            assertEquals(900.0, col.axialKn, 1e-6)
+            assertEquals("J", col.governingEnd)
+        }
+        assertTrue(col.asProvidedMm2 >= col.asRequiredMm2 - 1e-6)
+    }
+
+    // ── 3. Slenderness: the added moment enters the design moment ──────────────────────────────────────────────
+
+    @Test
+    fun `slender column carries the added moment of Eq 6-36`() {
+        val member = columnMember()
+        val env = envelope(pair("1.4DL + 1.6LL", m = 40.0, compression = 800.0))
+
+        val short = FrameColumnDesigner.design(
+            member, nodes(), env, slenderness(SlendernessClass.Short), DesignCode.ECP, ColumnBracing.Braced
+        )!!
+        val slender = FrameColumnDesigner.design(
+            member, nodes(), env, slenderness(SlendernessClass.Slender, lambda = 20.0), DesignCode.ECP, ColumnBracing.Braced
+        )!!
+
+        assertEquals(0.0, short.maddKnM, 1e-9)
+        // Madd = Pu lambda^2 t / 2000 (Eq 6-36 with Eq 6-37): 800 x 20^2 x 300 / 2000 = 48.0 kN.m
+        assertEquals(48.0, slender.maddKnM, 0.5)
+        assertEquals(40.0 + slender.maddKnM, slender.designMomentKnM, 1e-6)
+        assertTrue(slender.asProvidedMm2 >= short.asProvidedMm2)
+        assertTrue("the basis must name the effective-length clause", slender.slendernessBasis.contains("6-33"))
+        assertTrue(slender.codeNotes.any { it.contains("6-36") })
+    }
+
+    @Test
+    fun `slenderness above the Table 6-8 limit fails the member`() {
+        val member = columnMember()
+        val env = envelope(pair("1.4DL + 1.6LL", m = 40.0, compression = 800.0))
+        val r = FrameColumnDesigner.design(
+            member, nodes(), env, slenderness(SlendernessClass.NotPermitted, lambda = 34.0), DesignCode.ECP, ColumnBracing.Braced
+        )!!
+        assertEquals(true, r.assessed)
+        assertFalse(r.isSafe)
+        assertTrue(r.warnings.any { it.contains("Table 6-8") })
+        assertEquals(0.0, r.pmUtilization, 1e-9)
+        assertEquals(0.0, r.asProvidedMm2, 1e-9)
+    }
+
+    // ── 4. A check that cannot run names its missing input and shows no result ────────────────────────────────
+
+    @Test
+    fun `no concurrent pairs means no design and the input is named`() {
+        val col = designAll(columnMember(), env = null).column
+        assertNotNull(col)
+        assertFalse(col!!.assessed)
+        assertTrue("reason was '${col.reason}'", col.reason.contains("load combination"))
+        assertEquals(0.0, col.pmUtilization, 1e-9)
+        assertFalse(col.isSafe)
+    }
+
+    @Test
+    fun `a concrete member with no section is refused rather than defaulted`() {
+        val col = designAll(columnMember(section = null), envelope(pair("1.4DL + 1.6LL", 10.0, 1200.0))).column
+        assertNotNull(col)
+        assertFalse(col!!.assessed)
+        assertTrue(col.reason.contains("section"))
+    }
+
+    @Test
+    fun `a net tension pair is not passed as a compression design`() {
+        val member = columnMember()
+        val env = envelope(ConcurrentEndForces("1.2DL + 1.0WL", true, 30.0, +150.0, 25.0))
+        val col = FrameColumnDesigner.design(
+            member, nodes(), env, slenderness(SlendernessClass.Short), DesignCode.ECP, ColumnBracing.Braced
+        )
+        assertNotNull(col)
+        assertFalse(col!!.isSafe)
+        assertTrue(col.warnings.any { it.contains("tension") })
+        assertEquals("1.2DL + 1.0WL", col.governingCombination)
+    }
+
+    // ── 4b. An inclined column runs the same method and keeps the envelope's shear ────────────────────────────
+
+    @Test
+    fun `inclined column is designed by the vertical-column method and keeps the envelope shear`() {
+        // Column from (0,0) to (1,3): 3.162 m along its axis, leaning 18.4 degrees in the frame plane.
+        val inclinedNodes = listOf(
+            FrameNode(1, 0.0, 0.0, SupportType.Fixed),
+            FrameNode(2, 1.0, 3.0, SupportType.Free)
+        )
+        val member = FrameMember(
+            id = 1, nodeI = 1, nodeJ = 2,
+            materialType = FrameMaterialType.Concrete,
+            memberType = FrameMemberType.Column,
+            concreteSection = ConcreteSectionProps(300.0, 300.0, 30.0, 420.0, 50.0),
+            name = "C1"
+        )
+        val env = envelope(pair("1.4DL + 1.6LL", m = 20.0, compression = 800.0, v = 25.0))
+        // Ho is the axis length, t the section side in the plane of the lean: the same method a vertical column gets.
+        val check = SlendernessCheck(
+            memberId = 1, assessed = true, bracing = ColumnBracing.Braced,
+            hoMm = 3162.3, alphaI = 1.0, alphaJ = 2.0, heFormulaAMm = 3162.3, heFormulaBMm = 3162.3,
+            heMm = 3162.3, tMm = 300.0, lambda = 10.5, shortLimit = 15.0, maxLimit = 30.0,
+            slendernessClass = SlendernessClass.Short
+        )
+        val col = FrameColumnDesigner.design(member, inclinedNodes, env, check, DesignCode.ECP, ColumnBracing.Braced)
+        assertNotNull("an inclined column must be designed, not skipped", col)
+        assertTrue(col!!.assessed)
+        assertTrue("steel must be designed", col.asProvidedMm2 > 0.0)
+        // The shear is the envelope's own shear for the member, not a horizontal member's shear.
+        assertEquals(25.0, col.shearKn, 1e-6)
+        assertTrue("the basis must say the member is inclined", col.slendernessBasis.contains("inclined"))
+        assertEquals(3162.3, col.heMm, 1e-6)
+    }
+
+    // ── 4c. The standalone entry point classifies with the same limits as the frame path ──────────────────────
+
+    @Test
+    fun `standalone slenderness uses the frame limits and class boundaries`() {
+        // lambda = He/t. Braced: short to 15, slender to 30, above that not permitted.
+        val short = SlendernessClassifier.classifyStandalone(hoMm = 3000.0, heMm = 3000.0, tMm = 300.0, braced = true)
+        assertEquals(10.0, short.lambda, 1e-9)
+        assertEquals(SlendernessClass.Short, short.slendernessClass)
+        assertEquals(15.0, short.shortLimit, 1e-9)
+        assertEquals(30.0, short.maxLimit, 1e-9)
+
+        val slender = SlendernessClassifier.classifyStandalone(hoMm = 3000.0, heMm = 4800.0, tMm = 300.0, braced = true)
+        assertEquals(SlendernessClass.Slender, slender.slendernessClass)
+
+        val notPermitted = SlendernessClassifier.classifyStandalone(hoMm = 3000.0, heMm = 9300.0, tMm = 300.0, braced = true)
+        assertEquals(SlendernessClass.NotPermitted, notPermitted.slendernessClass)
+
+        // Unbraced: 10 and 23.
+        val unbraced = SlendernessClassifier.classifyStandalone(hoMm = 3000.0, heMm = 3300.0, tMm = 300.0, braced = false)
+        assertEquals(10.0, unbraced.shortLimit, 1e-9)
+        assertEquals(23.0, unbraced.maxLimit, 1e-9)
+        assertEquals(SlendernessClass.Slender, unbraced.slendernessClass)
+        val unbracedOver = SlendernessClassifier.classifyStandalone(hoMm = 3000.0, heMm = 7200.0, tMm = 300.0, braced = false)
+        assertEquals(SlendernessClass.NotPermitted, unbracedOver.slendernessClass)
+
+        // The basis the page prints comes from the check, not from the page.
+        assertEquals(4800.0, slender.heMm, 1e-9)
+        assertEquals(3000.0, slender.hoMm, 1e-9)
+        assertEquals(300.0, slender.tMm, 1e-9)
+    }
+
+    @Test
+    fun `standalone slenderness with no side or no length does not classify`() {
+        val r = SlendernessClassifier.classifyStandalone(hoMm = 3000.0, heMm = 3000.0, tMm = 0.0, braced = true)
+        assertFalse(r.assessed)
+        assertEquals(0.0, r.lambda, 1e-9)
+    }
+
+    // ── 4d. An inclined column is classified by the same rule, with Ho along its axis ─────────────────────────
+
+    @Test
+    fun `inclined column is classified with Ho along its axis, not refused`() {
+        val n = listOf(
+            FrameNode(1, 0.0, 0.0, SupportType.Fixed),
+            FrameNode(2, 6.0, 0.0, SupportType.Fixed),
+            FrameNode(3, 1.0, 3.0, SupportType.Free),
+            FrameNode(4, 6.0, 3.0, SupportType.Free)
+        )
+        val members = listOf(
+            FrameMember(1, 1, 3, FrameMaterialType.Concrete, FrameMemberType.Column, ConcreteSectionProps(300.0, 300.0, 30.0, 420.0, 50.0), name = "C1"),
+            FrameMember(2, 2, 4, FrameMaterialType.Concrete, FrameMemberType.Column, ConcreteSectionProps(300.0, 300.0, 30.0, 420.0, 50.0), name = "C2"),
+            FrameMember(3, 3, 4, FrameMaterialType.Concrete, FrameMemberType.Beam, ConcreteSectionProps(250.0, 500.0, 30.0, 420.0, 50.0), name = "B1")
+        )
+        val zero = MemberForceEnvelope(
+            memberId = 0, maxMoment = 1.0, minMoment = 0.0, maxShear = 1.0, minShear = 0.0,
+            maxAxial = 0.0, minAxial = 0.0, governingCombination = "1.4DL + 1.6LL",
+            endForceSets = listOf(ConcurrentEndForces("1.4DL + 1.6LL", true, 1.0, -10.0, 1.0))
+        )
+        val envelopes = members.map { zero.copy(memberId = it.id) }
+        val checks = SlendernessClassifier.classifyAll(n, members, envelopes, ColumnBracing.Braced, DesignCode.ECP)
+        val c1 = checks.first { it.memberId == 1 }
+        assertTrue("an inclined column must be classified, not refused: ${c1.reason}", c1.assessed)
+        // Axis length of (0,0)-(1,3): sqrt(1 + 9) = 3.1623 m.
+        assertEquals(3162.3, c1.hoMm, 0.1)
+        assertEquals(300.0, c1.tMm, 1e-9)
+        // lambda = He / t with He = K Ho, and the limits are the shared ones.
+        assertEquals(c1.heMm / 300.0, c1.lambda, 1e-9)
+        assertEquals(15.0, c1.shortLimit, 1e-9)
+        assertEquals(30.0, c1.maxLimit, 1e-9)
+        assertNotNull(c1.slendernessClass)
+        // The vertical column in the same frame is unchanged by the inclined one.
+        val c2 = checks.first { it.memberId == 2 }
+        assertTrue(c2.assessed)
+        assertEquals(3000.0, c2.hoMm, 0.1)
+    }
+
+    // ── 5. The beam route is untouched for a beam member ──────────────────────────────────────────────────────
+
+    @Test
+    fun `beam member keeps the beam design and carries no column result`() {
+        val beam = FrameMember(
+            id = 2, nodeI = 1, nodeJ = 2,
+            materialType = FrameMaterialType.Concrete,
+            memberType = FrameMemberType.Beam,
+            concreteSection = ConcreteSectionProps(250.0, 500.0, 30.0, 420.0, 50.0)
+        )
+        val env = MemberForceEnvelope(
+            memberId = 2, maxMoment = 100.0, minMoment = 0.0, maxShear = 60.0, minShear = 0.0,
+            maxAxial = 0.0, minAxial = 0.0, governingCombination = "1.4DL + 1.6LL",
+            endForceSets = listOf(ConcurrentEndForces("1.4DL + 1.6LL", true, 100.0, 0.0, 60.0))
+        )
+        val cr = ConcreteFrameDesign.designAllConcreteMembers(
+            members = listOf(beam),
+            memberForces = listOf(MemberEndForces(memberId = 2, mi_z = 100.0, fi_y = 60.0)),
+            memberDiagrams = emptyList(),
+            code = DesignCode.ECP,
+            envelopes = listOf(env),
+            nodes = nodes(),
+            bracing = ColumnBracing.Braced
+        ).single()
+        assertNull(cr.column)
+        assertTrue(cr.numBarsTop > 0)
+    }
+
+    // ── 6. Each code reaches its own column engine ────────────────────────────────────────────────────────────
+
+    @Test
+    fun `every code designs the column through its own engine`() {
+        val member = columnMember()
+        val env = envelope(pair("1.2DL + 1.6LL", m = 60.0, compression = 900.0))
+        for (code in DesignCode.values()) {
+            val col = FrameColumnDesigner.design(
+                member, nodes(), env, slenderness(SlendernessClass.Short), code, ColumnBracing.Braced
+            )!!
+            assertTrue("$code must design the column", col.assessed)
+            assertTrue("$code must produce steel", col.asProvidedMm2 > 0.0)
+            assertTrue("$code must produce ties", col.tiesDia > 0.0)
+            assertTrue("$code must reach a verdict", col.isSafe || col.warnings.isNotEmpty())
+        }
+    }
+}
