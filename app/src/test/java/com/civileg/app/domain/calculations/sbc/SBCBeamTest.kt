@@ -133,15 +133,37 @@ class SBCBeamTest {
     }
 
     @Test
-    fun `flexure - narrow beam in seismic zone triggers width warning`() {
+    fun `flexure - width below the 18.6.2.1(b) minimum triggers the width warning`() {
+        // SBC 304-CR-18 18.6.2.1(b): bw at least the lesser of 0.3h and 250 mm. At h 550 the clause limit is
+        // 0.3 x 550 = 165 mm, so 150 mm is below it and the warning must fire.
+        val result = engine.calculateFlexureReinforcement(
+            fcu = TYPICAL_FCU, fy = TYPICAL_FY, width = 150.0,
+            effectiveDepth = TYPICAL_EFF_DEPTH, totalDepth = TYPICAL_DEPTH,
+            designMoment = TYPICAL_MOMENT,
+            loadCombination = LoadCombination.DEAD_LIVE_EARTHQUAKE
+        )
+        val widthWarnings = result.warnings.filter { it.contains("18.6.2.1(b)") }
+        assertTrue("A 150 mm beam at h 550 is below the 165 mm clause minimum and must warn", widthWarnings.isNotEmpty())
+        assertTrue(
+            "The warning names both limits: the 165 mm of 0.3h and the 250 mm of the clause",
+            widthWarnings.first().contains("165") && widthWarnings.first().contains("250")
+        )
+    }
+
+    @Test
+    fun `flexure - width above the 18.6.2.1(b) minimum does not warn`() {
+        // The same beam at 200 mm: above 0.3h = 165 mm, so the clause is satisfied and there is nothing to report.
+        // This is the case the old flat-250 reading flagged, and the reason this test moved with the clause.
         val result = engine.calculateFlexureReinforcement(
             fcu = TYPICAL_FCU, fy = TYPICAL_FY, width = 200.0,
             effectiveDepth = TYPICAL_EFF_DEPTH, totalDepth = TYPICAL_DEPTH,
             designMoment = TYPICAL_MOMENT,
             loadCombination = LoadCombination.DEAD_LIVE_EARTHQUAKE
         )
-        val hasWidthWarning = result.warnings.any { it.contains("250") || it.contains("عرض") }
-        assertTrue("Narrow beam in seismic zone should trigger width warning", hasWidthWarning)
+        assertFalse(
+            "200 mm at h 550 exceeds 0.3h = 165 mm and must not warn",
+            result.warnings.any { it.contains("18.6.2.1(b)") }
+        )
     }
 
     @Test
