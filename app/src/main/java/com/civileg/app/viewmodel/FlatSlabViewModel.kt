@@ -286,10 +286,10 @@ class FlatSlabViewModel @Inject constructor(
                     designType = input.panelType.displayName,
                     inputs = inputsMap, results = resultsMap,
                     safetyChecks = safetyChecks, isSafe = res.isSafe,
-                    // NOT ASSESSED (reason set, or deflection not computed) must read PRELIMINARY, never SAFE.
-                    // Open unassessed items (e.g. punching section d/2 beyond the studs, ECP 203-2025 4-2-2-3 item 3-b) keep the banner PRELIMINARY, never plain SAFE.
+                    // NOT ASSESSED (reason set, deflection not computed, or an open item the engine recorded) must read
+                    // PRELIMINARY, never SAFE. Read from the result's own fields: a note edited in prose cannot move a verdict.
                     assessmentPending = res.notAssessedReason != null || !res.deflectionAssessed ||
-                        res.codeNotes.any { it.contains("NOT ASSESSED") },
+                        res.assessmentIncomplete.isNotEmpty(),
                     calculationSteps = res.calculationSteps,
                     bbsEntries = bbsEntries,
                     boqRows = boqRowsWithCost(res, input),

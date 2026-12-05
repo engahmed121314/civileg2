@@ -124,6 +124,8 @@ class ECPFlatSlab : FlatSlabDesign {
 
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
+        // Open items the engine could not compute: a field the banner reads, not a phrase in codeNotes.
+        val assessmentIncomplete = mutableListOf<String>()
         val safetyChecks = mutableListOf<SafetyCheckItem>()
 
         codeNotes.add(fsT("ECP 203-2025 §6-5: تصميم البلاطة المسطحة", "ECP 203-2025 §6-5: Flat Slab Design"))
@@ -135,6 +137,7 @@ class ECPFlatSlab : FlatSlabDesign {
         if (input.fy < 240 || input.fy > 500) warnings.add(fsT("ECP 203: يجب أن تكون fy بين 240 و500 MPa", "ECP 203: fy should be 240–500 MPa"))
         if (input.lx <= input.columnWidth || input.ly <= input.columnDepth) {
             return FlatSlabResult(
+                assessmentIncomplete = emptyList(),
                 isSafe = false, utilizationRatio = 2.0,
                 totalDeadLoad = 0.0, totalFactoredLoad = 0.0,
                 panelMomentX = 0.0, panelMomentY = 0.0,
@@ -293,7 +296,9 @@ class ECPFlatSlab : FlatSlabDesign {
             // Concrete alone fails (Vu > Vc, Eq 4-46) and the studs below are designed to rescue it, so the comparison is an informational row, never a verdict: the with-studs row is the verdict.
             safetyChecks.add(SafetyCheckItem("Punching, concrete only (Eq 4-46): studs required", punchingResult.vu, punchingResult.vc, "kN", passed = false, informational = true))
             safetyChecks.add(SafetyCheckItem("Punching shear with studs (Eq 4-47)", punchingResult.vu, punchingResult.vsProvided, "kN", punchingResult.isSafe))
-            codeNotes.add(fsT("مقطع الثقب على d/2 بعد منطقة التسليح (4-2-2-3 البند 3-b, Fig 4-14): NOT ASSESSED (غير مُقيَّم)", "Punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14): NOT ASSESSED"))
+            val punchingSectionNote = fsT("مقطع الثقب على d/2 بعد منطقة التسليح (4-2-2-3 البند 3-b, Fig 4-14): NOT ASSESSED (غير مُقيَّم)", "Punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14): NOT ASSESSED")
+            codeNotes.add(punchingSectionNote)
+            assessmentIncomplete.add(punchingSectionNote)
             if (input.panelType == PanelType.INTERIOR) codeNotes.add(String.format(fsT("عدد صفوف المسامير لعمود داخلي حُدِّد بحيث تقاوم الخرسانة وحدها عند المقطع الخارجي حسب مخطط Fig 4-14 وEq 4-46: الصفوف = %d، المسافة = %.0f mm", "Interior column: stud rows sized so concrete alone resists at the outer section outline of Fig 4-14 (Eq 4-46): rows = %d, spacing = %.0f mm"), punchingResult.studRows, punchingResult.studSpacing))
         } else {
             safetyChecks.add(SafetyCheckItem("Punching Shear", punchingResult.vu, punchingResult.vc, "kN", punchingResult.isSafe))
@@ -450,6 +455,7 @@ class ECPFlatSlab : FlatSlabDesign {
             steelWeightPerPanel = steelWeight,
             warnings = warnings,
             codeNotes = codeNotes,
+            assessmentIncomplete = assessmentIncomplete,
             safetyChecks = safetyChecks,
             calculationSteps = flatSlabCalculationSteps(
                 code = DesignCode.ECP,

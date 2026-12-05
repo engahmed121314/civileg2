@@ -86,7 +86,10 @@ data class FlatSlabResult(
     /** Non-null = verdict is NOT ASSESSED (method not applicable and no known failure). isSafe is false then; show this text instead of PASS/FAIL. */
     val notAssessedReason: String? = null,
     /** English mirror of [notAssessedReason] for the English-only PDF report; null whenever the reason is null. */
-    val notAssessedReasonEn: String? = null
+    val notAssessedReasonEn: String? = null,
+    /** Required checks the engine could not compute, in the engine's own words. Non-empty = the verdict is not confirmed
+     *  even where every computed check passed; a computed failure still outranks it. Read as a field, never by scanning notes. */
+    val assessmentIncomplete: List<String>
 )
 
 data class SafetyCheckItem(
