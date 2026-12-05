@@ -1252,16 +1252,18 @@ class ACIAdvancedSlab {
         result: SlabDesignResult,
         slab: SlabType
     ): ReinforcementLayout {
+        // Every span on this path is metres and BarLayout.length is metres, so the span passes through unchanged.
+        // Dividing by 1000 gave a 5.0 m slab 5 mm bars and a bar count of one in every direction, on every kind.
         val span = when (slab) {
-            is SlabType.OneWay -> slab.span / 1000.0
-            is SlabType.Solid -> slab.shortSpan / 1000.0
-            is SlabType.FlatPlate -> slab.panelLength / 1000.0
-            is SlabType.FlatSlab -> slab.panelLength / 1000.0
-            is SlabType.Hordi -> slab.span / 1000.0
-            is SlabType.Waffle -> slab.shortSpan / 1000.0
-            is SlabType.TwoWay -> slab.shortSpan / 1000.0
-            is SlabType.PostTensioned -> slab.shortSpan / 1000.0
-            is SlabType.Precast -> slab.length / 1000.0
+            is SlabType.OneWay -> slab.span
+            is SlabType.Solid -> slab.shortSpan
+            is SlabType.FlatPlate -> slab.panelLength
+            is SlabType.FlatSlab -> slab.panelLength
+            is SlabType.Hordi -> slab.span
+            is SlabType.Waffle -> slab.shortSpan
+            is SlabType.TwoWay -> slab.shortSpan
+            is SlabType.PostTensioned -> slab.shortSpan
+            is SlabType.Precast -> slab.length
         }
         val numBars = max(1, (span * 1000.0 / result.barSpacing).toInt())
 

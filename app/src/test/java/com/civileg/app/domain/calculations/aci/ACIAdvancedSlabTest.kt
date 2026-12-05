@@ -568,4 +568,34 @@ class ACIAdvancedSlabTest {
         assertEquals(653.2, result.flexureResult.requiredReinforcement, 20.0)
     }
 
+
+    /**
+     * The reinforcement layout takes its bar length from the same span the page supplies, in metres. A 5.0 x 6.0 m
+     * two-way panel at 200 mm gets 5.0 m bars across the short direction, and at 200 mm spacing that is 25 of them.
+     * Dividing by 1000 printed 5 mm bars and a single bar on every slab kind.
+     */
+    @Test
+    fun testReinforcementLayout_barLengthIsTheSpanInMetres() {
+        val slabType = SlabType.TwoWay(
+            thickness = 200.0,
+            shortSpan = 5.0,
+            longSpan = 6.0,
+            supportConditions = supportConditions
+        )
+
+        val result = engine.designSlab(
+            slabType = slabType,
+            fcu = 30.0,
+            fy = 420.0,
+            deadLoad = 5.0,
+            liveLoad = 3.0,
+            inventory = null,
+            loadCombination = LoadCombination.DEAD_LIVE
+        )
+
+        val top = result.reinforcementLayout.topBars
+        assertEquals(5.0, top.length, 0.01)
+        assertEquals((5000.0 / top.spacing).toInt(), top.numberOfBars)
+    }
+
 }
