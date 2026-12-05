@@ -3666,4 +3666,10 @@
     <string name="qt_tool_plaster_paint_sub">كميات المحارة والدهان</string>
     <string name="qt_group_design_title">حاسبات التصميم السريع</string>
     <string name="qt_group_site_title">حاسبات الموقع والكميات</string>
+    <!-- Arabic for the screen -->
+    <string name="pt_shear_qu_exceeds_max">qu = %1$s N/mm2 يتجاوز q*u,max = %2$s N/mm2: القطاع غير كافٍ مهما كان تسليح القص</string>
+    <string name="pt_shear_gate_not_met">شرط المعادلة 5-21 غير مستوفٍ: fpe Ap = %1$s kN مقابل 0.40 (As fy + Ap fpu) = %2$s kN، ولذلك يشترط البند التعبيرات الخاصة بالمقطع غير المتشقق</string>
+    <string name="pt_shear_moment_ratio_exceeds">Qu dp/Mu = %1$s يتجاوز 1.0، ولذلك يشترط البند التعبيرات الخاصة بالمقطع غير المتشقق</string>
+    <string name="pt_shear_web_reinforcement">qu/qcu = %1$s: تسليح القص مطلوب، وqsu يحتاج f_pcc وqd وqi وMcr وميل الكابل beta وgammaps، وهذه الصفحة لا تأخذها كمدخلات</string>
+    <string name="pt_shear_not_assessed">القص غير مُقيَّم على هذه الصفحة: المسار المبسط للمعادلتين 5-19 و5-21 من الكود المصري ECP 203-2025 لا يُطبَّق إلا داخل شروط البند 5-3-5-3، أي أن fpe Ap لا يقل عن 0.40 (As fy + Ap fpu) وأن الطلب داخل q*u,max، وهذا القطاع خارج هذه الشروط. والتعبيرات الخاصة بالمقطع غير المتشقق التي يُرجَع إليها تحتاج f_pcc وq_d وq_i وMcr وميل الكابل وgamma_ps، وهذه الصفحة لا تأخذها كمدخلات</string>
 </resources>

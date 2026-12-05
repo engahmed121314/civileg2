@@ -12,6 +12,11 @@ import com.civileg.app.domain.calculations.base.posttensioned.EcpShearVerdict
 import com.civileg.app.domain.calculations.base.posttensioned.PTAssessment
 import com.civileg.app.domain.calculations.base.posttensioned.UltimateStrengthResult
 import com.civileg.app.domain.calculations.base.posttensioned.TorsionVerdict
+import com.civileg.app.domain.calculations.base.posttensioned.PTShearRowKind
+import com.civileg.app.domain.calculations.base.posttensioned.PTShearRowReason
+import com.civileg.app.domain.calculations.base.posttensioned.ecpShearRowReason
+import com.civileg.app.domain.calculations.base.posttensioned.shearRowUnit
+import com.civileg.app.domain.calculations.base.posttensioned.shearRowValue
 import com.civileg.app.domain.calculations.base.posttensioned.ecpShearCheck
 import com.civileg.app.domain.calculations.base.posttensioned.ecpShearNotes
 import com.civileg.app.domain.calculations.base.posttensioned.ecpShearVerdict
@@ -628,5 +633,55 @@ class PostTensionedTest {
         val u = aci.designPostTensioned(beamInput(code = DesignCode.ACI)).ultimateStrength
         assertEquals(true, u.shearAssessed)
         assertNull(UltimateStrengthResult(torsionVerdict = TorsionVerdict.ASSESSED_SAFE).shearAssessed)
+    }
+
+    @Test
+    fun `the shear row is one decision - the sheet's English and the screen's Arabic name the same case`() {
+        fun check(shearDemand: Double, momentDemand: Double, fpe: Double = 1039.1) = ecpShearCheck(
+            fcu = 40.0, gammaC = 1.5, width = 300.0, depth = 800.0, dpTendon = 400.0,
+            shearDemand = shearDemand, momentDemand = momentDemand, fpe = fpe, tendonArea = 592.2,
+            fpu = 1860.0, flexuralSteelArea = 0.0, fy = 400.0
+        )
+        // Gate fails at fpe 700 MPa: one kind, and the sheet's sentence describes that kind.
+        val gate = check(227.0, 567.5, fpe = 700.0)
+        assertEquals(PTShearRowKind.GATE_NOT_MET, ecpShearRowReason(gate)?.kind)
+        assertTrue(ecpShearVerdictReason(gate).contains("gate is not met"))
+        // Qu dp/Mu over 1.0.
+        val moment = check(227.0, 100.0)
+        assertEquals(PTShearRowKind.MOMENT_RATIO_EXCEEDS, ecpShearRowReason(moment)?.kind)
+        assertTrue(ecpShearVerdictReason(moment).contains("exceeds 1.0"))
+        // A section over q*u,max.
+        val inadequate = check(800.0, 567.5)
+        assertEquals(PTShearRowKind.QU_EXCEEDS_QU_MAX, ecpShearRowReason(inadequate)?.kind)
+        assertTrue(ecpShearVerdictReason(inadequate).contains("inadequate whatever the web reinforcement"))
+        // A pass has no reason row at all: the row prints the capacity.
+        assertNull(ecpShearRowReason(check(160.0, 567.5)))
+        // The number the sentence prints is the number the reason carries: Qu dp/Mu with dp = 0.8 t = 640 mm.
+        assertEquals(227.0 * 1000.0 * 640.0 / (100.0 * 1e6), ecpShearRowReason(moment)!!.first, 1e-9)
+    }
+
+    @Test
+    fun `the shear row prints a number when the check ran and one reason when it did not`() {
+        val ran = UltimateStrengthResult(
+            shearCapacity = 412.5, shearAssessed = true, torsionVerdict = null,
+            shearVerdictReason = "qu/qcu = 0.84: concrete alone carries the shear"
+        )
+        assertEquals("412.50 kN", shearRowValue(ran) { "%.2f kN".format(it) })
+        assertEquals("kN", shearRowUnit(ran, "kN"))
+
+        val notRun = UltimateStrengthResult(
+            shearCapacity = Double.NaN, shearAssessed = false, torsionVerdict = null,
+            shearVerdictReason = "the Eq 5-21 gate is not met: fpe Ap = 412.3 kN against 0.40 (As fy + Ap fpu) = 380.0 kN, so the clause requires the uncracked expressions",
+            shearRowReason = PTShearRowReason(PTShearRowKind.GATE_NOT_MET, 412.3, 380.0)
+        )
+        // No unit on a reason, so the sheet never prints a unit with no number in front of it.
+        assertEquals("", shearRowUnit(notRun, "kN"))
+        // The sheet keeps the engine's English sentence.
+        assertEquals(notRun.shearVerdictReason, shearRowValue(notRun) { "%.2f kN".format(it) })
+        // The screen supplies its own sentence from the same decision, and the row prints it as given.
+        val arabic = "شرط المعادلة 5-21 غير مستوفٍ: fpe Ap = 412.30 kN مقابل 0.40 (As fy + Ap fpu) = 380.00 kN"
+        assertEquals(arabic, shearRowValue(notRun, arabic) { "%.2f kN".format(it) })
+        // And the NaN capacity is never printed, whichever surface asks.
+        assertFalse(shearRowValue(notRun) { "%.2f kN".format(it) }.contains("NaN"))
     }
 }
