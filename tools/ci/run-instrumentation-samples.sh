@@ -1,7 +1,17 @@
 #!/usr/bin/env bash
 # Preserve instrumentation status and extract debug-app-owned files directly.
 set +e
-./gradlew connectedFreeDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true --no-daemon
+# SWEEP_CLASS limits the run to one sweep shard class; SWEEP_SHARD is what the shard classes gate on.
+# With neither set, every sweep shard class skips itself (ShardGate in SweepSupport.kt).
+RUNNER_ARGS=""
+if [ -n "${SWEEP_CLASS:-}" ]; then
+  RUNNER_ARGS="-Pandroid.testInstrumentationRunnerArguments.class=${SWEEP_CLASS}"
+fi
+if [ -n "${SWEEP_SHARD:-}" ]; then
+  RUNNER_ARGS="$RUNNER_ARGS -Pandroid.testInstrumentationRunnerArguments.sweepShard=${SWEEP_SHARD}"
+  echo "sweep shard ${SWEEP_SHARD}"
+fi
+./gradlew connectedFreeDebugAndroidTest $RUNNER_ARGS -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true --no-daemon
 TEST_EXIT=$?
 # The emulator sometimes does not launch the Activity ("No compose hierarchies found").
 # Retry once, and only when every failure in the report is that message; a real
@@ -30,9 +40,12 @@ TOOLBOX_UNPACK_EXIT=$?
 if [ "$TEST_EXIT" -ne 0 ]; then exit "$TEST_EXIT"; fi
 if [ "$DRAWING_PULL_EXIT" -ne 0 ] || [ "$DRAWING_UNPACK_EXIT" -ne 0 ]; then exit 1; fi
 if [ "$TOOLBOX_PULL_EXIT" -ne 0 ] || [ "$TOOLBOX_UNPACK_EXIT" -ne 0 ]; then exit 1; fi
-for tool in calculator converter level ruler; do
-  for orientation in portrait landscape; do
-    test -s "app/build/toolbox-samples/$tool-$orientation.png" || exit 1
+# The full sample set only exists on a full run; a single shard writes its own folder and is judged on its index.
+if [ -z "${SWEEP_SHARD:-}" ]; then
+  for tool in calculator converter level ruler; do
+    for orientation in portrait landscape; do
+      test -s "app/build/toolbox-samples/$tool-$orientation.png" || exit 1
+    done
   done
-done
-test -s app/build/drawing-samples/stair/design-page.png && test -s app/build/drawing-samples/stair/exported-report.pdf
+  test -s app/build/drawing-samples/stair/design-page.png && test -s app/build/drawing-samples/stair/exported-report.pdf
+fi
