@@ -689,7 +689,10 @@ class ACIAdvancedSlab {
                 distributionBars = null,
                 additionalBars = emptyList()
             ),
-            concreteVolume = L * 1.0 * thickness / 1e6,
+            // L is the cantilever length in metres (cantileverLength is entered in millimetres and divided
+            // by 1000 above), the 1.0 is a one-metre strip and the thickness is in millimetres, so this is
+            // m2 x mm and 1000 of them make a cubic metre: 1.5 m at 200 mm is 0.300 m3.
+            concreteVolume = L * 1.0 * thickness / 1000.0,
             formworkArea = L * 1.0,
             inventoryAnalysis = null,
             postTensionCalculations = null,

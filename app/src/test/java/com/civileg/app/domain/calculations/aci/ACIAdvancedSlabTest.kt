@@ -112,4 +112,21 @@ class ACIAdvancedSlabTest {
 
         assertEquals(2.4, result.concreteVolume, 1e-9)
     }
+
+    @Test
+    fun cantileverSlabConcreteVolumeIsCubicMetres() {
+        // A 1.5 m cantilever, taken as a one-metre strip, at 200 mm is 0.300 m3. cantileverLength is entered
+        // in millimetres, like the rest of the cantilever path.
+        val result = engine.designCantileverSlab(
+            fcu = 30.0,
+            fy = 420.0,
+            thickness = 200.0,
+            cantileverLength = 1500.0,
+            deadLoad = 4.5,
+            liveLoad = 3.5,
+            loadCombination = LoadCombination.DEAD_LIVE
+        )
+
+        assertEquals(0.300, result.concreteVolume, 1e-9)
+    }
 }
