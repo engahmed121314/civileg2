@@ -3576,7 +3576,7 @@ object PdfDrawingGenerator {
         fy: Double,
         isSafe: Boolean,
         /** Single page verdict. Defaults derive from [isSafe]; callers pass the tri-state text. */
-        verdict: String = if (isSafe) "Result: PASS" else "Result: FAIL (see warnings in the app)",
+        verdict: String = if (isSafe) "Result: PASS" else "Result: FAIL - a checked limit is not met",
         openingOffsetLeft: Double? = null,
         cover: Double = 25.0,
         lintelDepth: Double = 0.0,

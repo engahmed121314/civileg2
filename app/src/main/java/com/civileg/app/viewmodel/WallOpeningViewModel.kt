@@ -116,10 +116,13 @@ class WallOpeningViewModel @Inject constructor(
                     fcu = fcu,
                     fy = fy,
                     isSafe = res.isSafe,
+                    // The verdict carries its own reason: a page that sends the reader to another
+                    // screen is a dead end on a phone, and a verdict the page did not make is worse.
                     verdict = when (res.status) {
                         WallOpeningDesign.Status.PASS -> "Result: PASS"
-                        WallOpeningDesign.Status.FAIL -> "Result: FAIL (see warnings in the app)"
-                        WallOpeningDesign.Status.NOT_ASSESSED -> "Result: NOT ASSESSED (see warnings in the app)"
+                        WallOpeningDesign.Status.FAIL -> "Result: FAIL - a checked limit is not met"
+                        WallOpeningDesign.Status.NOT_ASSESSED -> "Result: no checked limit failed; this design is not complete - " +
+                            (res.warningsEn.firstOrNull() ?: "required inputs are missing")
                     },
                     openingOffsetLeft = res.lintel?.openingOffsetLeftMm ?: openingOffsetFromLeftMm,
                     cover = coverMm,
@@ -169,7 +172,7 @@ class WallOpeningViewModel @Inject constructor(
                 resultsMap["Safety Status"] = when (res.status) {
                     WallOpeningDesign.Status.PASS -> "SAFE (PASS)"
                     WallOpeningDesign.Status.FAIL -> "UNSAFE (FAIL)"
-                    WallOpeningDesign.Status.NOT_ASSESSED -> "NOT ASSESSED (see warnings)"
+                    WallOpeningDesign.Status.NOT_ASSESSED -> "NO CHECK FAILED - DESIGN NOT COMPLETE"
                 }
                 // The report is English-only and this page has no DXF sheet, so the warnings reach the
                 // reader through this row; exportWarnings keeps the Arabic display list off the PDF.

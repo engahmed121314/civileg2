@@ -529,7 +529,7 @@ internal class FlatSlab318Core(
             }
             pd.notes.forEach { codeNotes.add(fsT("الثقب: $it", "Punching: $it")) }
         } else {
-            codeNotes.add(String.format(fsT("الثقب عند عمود طرفي/ركني: NOT ASSESSED (غير مُقيَّم). اصطلاح إشارة نقل العزم غير محدد في نص SBC 304 المتاح (0.3 Mo بالقيمة المطلقة، مع Vu x g). للمعلومة فقط: Vu (المكافئ)=%.1f kN مقابل phi Vc (للخرسانة فقط)=%.1f kN، bo=%.0f mm، d=%.0f mm. إجهاد الأحمال الثقالية فقط %.2f MPa مقابل 0.66 sqrt(f'c) = %.2f MPa.", "Punching at an edge/corner column: NOT ASSESSED. The moment-transfer sign convention is not fixed in the supplied SBC 304 text (0.3 Mo taken in absolute value, plus Vu x g). Information only: Vu(equivalent)=%.1f kN vs phi Vc(concrete only)=%.1f kN, bo=%.0f mm, d=%.0f mm. Gravity-only stress %.2f MPa vs 0.66 sqrt(f'c) = %.2f MPa."),
+            codeNotes.add(String.format(fsT("الثقب عند عمود طرفي/ركني لم يُحسب. اصطلاح إشارة نقل العزم غير محدد في نص SBC 304 المتاح (0.3 Mo بالقيمة المطلقة، مع Vu x g). للمعلومة فقط: Vu (المكافئ)=%.1f kN مقابل phi Vc (للخرسانة فقط)=%.1f kN، bo=%.0f mm، d=%.0f mm. إجهاد الأحمال الثقالية فقط %.2f MPa مقابل 0.66 sqrt(f'c) = %.2f MPa.", "Punching at an edge/corner column did not run: the moment-transfer sign convention is not fixed in the supplied SBC 304 text (0.3 Mo taken in absolute value, plus Vu x g). Information only: Vu(equivalent)=%.1f kN vs phi Vc(concrete only)=%.1f kN, bo=%.0f mm, d=%.0f mm. Gravity-only stress %.2f MPa vs 0.66 sqrt(f'c) = %.2f MPa."),
                 punchRes.vu, punchRes.vc, punchRes.bo, punchRes.d, gravityStress, 0.66 * min(sqrt(fc), 8.3)))
             if (punchCertainFail) warn(warnList, "فشل القص الثاقب عند العمود الطرفي/الركني: قص الأحمال الثقالية وحده يتجاوز 0.66 sqrt(f'c) (Table 22.6.6.2)", "Punching shear FAILED at the edge/corner column: gravity shear alone exceeds 0.66 sqrt(f'c) (Table 22.6.6.2)")
         }
@@ -548,7 +548,7 @@ internal class FlatSlab318Core(
                 if (!outerOk) warn(warnList, "فشل القص الثاقب خارج لوحة السقوط (22.6.4.1 b): كبّر لوحة السقوط أو زِد سماكة البلاطة", "Punching shear FAILED outside the drop panel (22.6.4.1 b): enlarge the drop or thicken the slab")
             } else {
                 outerAssessed = false
-                codeNotes.add(String.format(fsT("الثقب خارج لوحة السقوط عند عمود طرفي/ركني: NOT ASSESSED (غير مُقيَّم) للسبب نفسه (نقل العزم)؛ وتُؤخذ لوحة السقوط متطابقة مع حافة البلاطة. للمعلومة فقط: Vu=%.1f kN، phi Vc=%.1f kN، bo=%.0f mm.", "Punching outside the drop at an edge/corner column: NOT ASSESSED (same moment-transfer reason; the drop is also taken flush with the slab edge). Information only: Vu=%.1f kN, phi Vc=%.1f kN, bo=%.0f mm."),
+                codeNotes.add(String.format(fsT("الثقب خارج لوحة السقوط عند عمود طرفي/ركني لم يُحسب للسبب نفسه (نقل العزم)؛ وتُؤخذ لوحة السقوط متطابقة مع حافة البلاطة. للمعلومة فقط: Vu=%.1f kN، phi Vc=%.1f kN، bo=%.0f mm.", "Punching outside the drop at an edge/corner column did not run (same moment-transfer reason; the drop is also taken flush with the slab edge). Information only: Vu=%.1f kN, phi Vc=%.1f kN, bo=%.0f mm."),
                     od.result.vu, od.result.vc, od.result.bo))
             }
         }
@@ -607,8 +607,14 @@ internal class FlatSlab318Core(
         val overallSafe = !knownFail && applicable && punchAssessed
         val naParts = mutableListOf<String>()
         if (!applicable) naParts.add(fsT("طريقة التصميم المباشر (8.10.2) غير قابلة للتطبيق (", "the direct design method (8.10.2) does not apply (") + reasons.joinToString(", ") + fsT("), لذلك لا تُحسب عزوم الشرائح والانحناء والترخيم", "), so strip moments, flexure and deflection are not computed"))
-        if (!punchAssessed) naParts.add(fsT("الثقب عند عمود طرفي/ركني غير مُقيَّم: اصطلاح إشارة نقل العزم غير محدد في نص SBC 304 المتاح", "punching at an edge/corner column is not assessed: the moment-transfer sign convention is not fixed in the supplied SBC 304 text"))
-        val notAssessed = if (!knownFail && naParts.isNotEmpty()) fsT("غير مُقيَّم: ", "Not assessed: ") + naParts.joinToString("; ") else null
+        if (!punchAssessed) naParts.add(fsT("الثقب عند عمود طرفي/ركني لم يُحسب: اصطلاح إشارة نقل العزم غير محدد في نص SBC 304 المتاح", "punching at an edge/corner column did not run: the moment-transfer sign convention is not fixed in the supplied SBC 304 text"))
+        val notAssessed = if (!knownFail && naParts.isNotEmpty()) fsT("لم يُحسب: ", "Not run: ") + naParts.joinToString("; ") else null
+        // English twin: the sheet and the English report are ASCII and must not print a reason that
+        // followed the device locale.
+        val naPartsEn = mutableListOf<String>()
+        if (!applicable) naPartsEn.add("the direct design method (8.10.2) does not apply (" + reasons.joinToString(", ") + "), so strip moments, flexure and deflection are not computed")
+        if (!punchAssessed) naPartsEn.add("punching at an edge/corner column did not run: the moment-transfer sign convention is not fixed in the supplied SBC 304 text")
+        val notAssessedEn = if (!knownFail && naPartsEn.isNotEmpty()) "Not run: " + naPartsEn.joinToString("; ") else null
 
         val punchingReinf = if (punchAssessed && punchRes.needsReinforcement && punchRes.studDia > 0) {
             val n = ceil(punchRes.bo / (2.0 * punchRes.d)).toInt()
@@ -640,7 +646,7 @@ internal class FlatSlab318Core(
             ),
             columnStripTopRebarY = dirY.colTop, columnStripBotRebarY = dirY.colBot,
             middleStripTopRebarY = dirY.midTop, middleStripBotRebarY = dirY.midBot,
-            deflectionAssessed = true, notAssessedReason = notAssessed
+            deflectionAssessed = true, notAssessedReason = notAssessed, notAssessedReasonEn = notAssessedEn
         )
     }
 }
