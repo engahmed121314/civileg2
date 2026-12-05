@@ -48,7 +48,12 @@ internal class FlatSlab318Core(
         const val STEEL_UNIT_WEIGHT = 7850.0
         const val ASSUMED_BAR_DIA = 12.0  // d = h - cover - 6 assumes phi12
         const val FYT_MAX = 550.0         // Table 20.2.2.4a, "other" row
-        const val MAX_STUD_LINES = 12
+
+        /** How many stud lines fit inside the panel (22.6.4.2): off(k) = d + (k-1) s must not pass [halfSpanMm], the clear
+         *  half-span measured from the column face, so the count is floor((halfSpan - d) / s) + 1. Zero when even the first
+         *  line (off = d) does not fit. Pure arithmetic, pinned by hand in FlatSlab318CoreStudBoundTest. */
+        internal fun studLinesThatFit(halfSpanMm: Double, d: Double, s: Double): Int =
+            if (s <= 0.0 || halfSpanMm < d) 0 else floor((halfSpanMm - d) / s).toInt() + 1
     }
 
     /** SBC / ACI take the cylinder strength f'c directly: the input field carries f'c (no cube conversion). */
@@ -156,17 +161,25 @@ internal class FlatSlab318Core(
     // Punching shear
     // ══════════════════════════════════════════════════════════════
 
-    class PunchDetail(val result: PunchingShearResult, val stressMpa: Double, val phiVcMpa: Double, val axis: Int, val notes: List<String>)
+    /** [openItems] = required checks this call could not establish. Non-empty means the punching verdict is not confirmed,
+     *  even where every computed section passed; the caller must carry these to FlatSlabResult.assessmentIncomplete. */
+    class PunchDetail(
+        val result: PunchingShearResult, val stressMpa: Double, val phiVcMpa: Double, val axis: Int,
+        val notes: List<String>, val openItems: List<String>
+    )
 
     /**
      * Two-way shear at a column (or drop panel edge) with moment transfer. vuKN is the column shear (kN), mscX/mscY the
      * slab moments resisted by the column in the X and Y spans (kN.m). All stress combinations use absolute values at the
      * section corners, so the result is an upper bound (the sign of the transferred moment is not fixed by the clause text).
      * [studsAllowed] false = concrete only (the outer drop section).
+     * [panelHalfClearSpanMm] = distance from the column face to midspan (mm), the last offset at which a stud line can sit
+     * inside the panel. It bounds the 22.6.4.2 layout by geometry instead of by a line count. Null = this entry point does
+     * not carry the panel spans, so the outer section cannot be located and the layout is reported as an open item.
      */
     fun punch(
         vuKN: Double, mscX: Double, mscY: Double, c1: Double, c2: Double, d: Double, fcu: Double, fy: Double,
-        type: PanelType, studsAllowed: Boolean, edgeAxisFixed: Int = -1
+        type: PanelType, studsAllowed: Boolean, edgeAxisFixed: Int = -1, panelHalfClearSpanMm: Double?
     ): PunchDetail {
         val fc = fcPrime(fcu)
         val axes = if (type == PanelType.EDGE) (if (edgeAxisFixed >= 0) listOf(edgeAxisFixed) else listOf(0, 1)) else listOf(0)
@@ -189,10 +202,10 @@ internal class FlatSlab318Core(
         val util = if (phiVc > 0) bestStress / phiVc else 2.0
         val notes = mutableListOf<String>()
         if (bestStress <= phiVc + 1e-9) {
-            return PunchDetail(PunchingShearResult(veq, phiVc * bod, s1.bo, d, true, util, false, 0.0, 0.0, 0, 0.0), bestStress, phiVc, bestAxis, notes)
+            return PunchDetail(PunchingShearResult(veq, phiVc * bod, s1.bo, d, true, util, false, 0.0, 0.0, 0, 0.0), bestStress, phiVc, bestAxis, notes, emptyList())
         }
         val rf = min(sqrt(fc), 8.3)
-        val fail = PunchDetail(PunchingShearResult(veq, phiVc * bod, s1.bo, d, false, util, true, 0.0, 0.0, 0, 0.0), bestStress, phiVc, bestAxis, notes)
+        val fail = PunchDetail(PunchingShearResult(veq, phiVc * bod, s1.bo, d, false, util, true, 0.0, 0.0, 0, 0.0), bestStress, phiVc, bestAxis, notes, emptyList())
         if (!studsAllowed) return fail
         // Headed studs: Table 22.6.6.1 (c) vc <= 0.25 sqrt(f'c) at the 22.6.4.1 section; Table 22.6.6.2 vu <= 0.66 sqrt(f'c)
         // (applied here to both sections: the table as printed names the 22.6.4.2 section only, this reading is conservative).
@@ -210,23 +223,45 @@ internal class FlatSlab318Core(
             if (vs >= vsReq && minOk) { dia = cand; vsProv = vs; break }
         }
         if (dia == 0.0) { notes.add(fsT("لا يوجد قطر مسمار بين 10 و22 مم يحقق 22.6.8.2 / 22.6.8.3", "no stud size 10-22 mm satisfies 22.6.8.2 / 22.6.8.3")); return fail }
-        // Outer section d/2 beyond the outermost line (22.6.4.2): concrete only, vc <= 0.17 sqrt(f'c) (Table 22.6.6.1 d)
+        val phiVn = min(PHI_SHEAR * (vcStud + vsProv), PHI_SHEAR * 0.66 * rf)
+        val cap = phiVn * bod
+        val ok = bestStress <= phiVn + 1e-9
+        // Outer section d/2 beyond the outermost line (22.6.4.2): concrete only, vc <= 0.17 sqrt(f'c) (Table 22.6.6.1 d).
+        // The layout is bounded by the panel, never by a line count: a stud line cannot sit outside the slab, so the loop runs
+        // while the outer section stays inside the panel (off = d + (k-1) s must not pass the clear half-span from the column
+        // face). 22.6.4.2 sets no limit on the number of lines. Running out of panel is an open item, not a failure: the
+        // sections that were computed stand, and the verdict is not confirmed.
+        val kMax = if (panelHalfClearSpanMm == null) 0 else studLinesThatFit(panelHalfClearSpanMm, d, s)
         var lines = 0
-        for (k in 1..MAX_STUD_LINES) {
-            val off = d / 2.0 + (k - 1) * s + d / 2.0
+        var outerStress = 0.0; var outerCap = 0.0; var outerAt = 0.0
+        for (k in 1..max(kMax, 0)) {
+            val off = d + (k - 1) * s
             val so = section(c1, c2, off, type, bestAxis, d)
             val mx = if (type == PanelType.EDGE && bestAxis == 1) mscY else mscX
             val my = if (type == PanelType.EDGE && bestAxis == 1) mscX else mscY
             val st = so.maxStress(vuKN * 1e3, (mx + vuKN * abs(so.xc) / 1000.0) * 1e6, (my + vuKN * abs(so.yc) / 1000.0) * 1e6)
             val vcOut = min(vcTable(fc, c1, c2, so.bo, d, type), 0.17 * rf)
+            outerStress = st; outerCap = PHI_SHEAR * vcOut; outerAt = off
             if (st <= PHI_SHEAR * vcOut && st <= 0.66 * rf) { lines = k; break }
         }
-        if (lines == 0) { notes.add(fsT("المقطع الخارجي (22.6.4.2) غير محقق ضمن $MAX_STUD_LINES خطوط من المسامير", "outer section (22.6.4.2) not satisfied within $MAX_STUD_LINES stud lines")); return fail }
-        val phiVn = min(PHI_SHEAR * (vcStud + vsProv), PHI_SHEAR * 0.66 * rf)
-        val cap = phiVn * bod
-        val ok = bestStress <= phiVn + 1e-9
+        if (lines == 0) {
+            // A computed section that does not satisfy the clause is still a failure: the 22.6.4.1 section with studs.
+            if (!ok) {
+                notes.add(String.format(fsT("مقطع المسامير (22.6.4.1) غير محقق: الإجهاد %.2f MPa مقابل phi vn = %.2f MPa", "stud section (22.6.4.1) not satisfied: stress %.2f MPa against phi vn = %.2f MPa"), bestStress, phiVn))
+                return fail
+            }
+            val why = if (panelHalfClearSpanMm == null) {
+                fsT("المقطع الخارجي (22.6.4.2) غير قابل للتحديد: نصف البحر الصافي غير متاح لهذا الاستدعاء، فلا يمكن تحديد موضع المقطع على d/2 بعد آخر خط مسامير", "the outer section (22.6.4.2) cannot be located: the clear half-span is not available in this call, so the section d/2 beyond the outermost stud line cannot be placed")
+            } else if (kMax < 1) {
+                String.format(fsT("المقطع الخارجي (22.6.4.2) غير محقق: لا يوجد موضع لخط مسامير داخل اللوح (نصف البحر الصافي %.0f mm أقل من العمق الفعال d = %.0f mm). ليس فشلًا محسوبًا.", "the outer section (22.6.4.2) is not satisfied: no stud line fits inside the panel (the clear half-span %.0f mm is less than the effective depth d = %.0f mm). Not a computed failure."), panelHalfClearSpanMm, d)
+            } else {
+                String.format(fsT("المقطع الخارجي (22.6.4.2) غير محقق عند أي عدد خطوط يقع داخل اللوح: آخر خط هو $kMax على %.0f mm من وجه العمود (آخر موضع داخل اللوح)، والإجهاد هناك %.2f MPa مقابل phi vc = %.2f MPa. ليس فشلًا محسوبًا: يلزم نظام قص آخر أو لوحة سقوط أو سماكة أكبر.", "the outer section (22.6.4.2) is not satisfied by any stud layout that fits inside the panel: the last line is line $kMax at %.0f mm from the column face, the last position inside the panel, and the stress there is %.2f MPa against phi vc = %.2f MPa. Not a computed failure: it needs a different shear system, a drop panel or a thicker slab."), outerAt, outerStress, outerCap)
+            }
+            notes.add(why)
+            return PunchDetail(PunchingShearResult(veq, phiVc * bod, s1.bo, d, ok, util, true, dia, s, kMax, cap), bestStress, phiVc, bestAxis, notes, listOf(why))
+        }
         notes.add(fsT("مسامير phi${dia.toInt()} × $nLine في الخط @ ${s.toInt()} mm، $lines خطوط؛ vs = ${"%.3f".format(vsProv)} MPa, vc(studs) = ${"%.3f".format(vcStud)} MPa", "studs phi${dia.toInt()} x $nLine per line @ ${s.toInt()} mm, $lines lines; vs = ${"%.3f".format(vsProv)} MPa, vc(studs) = ${"%.3f".format(vcStud)} MPa"))
-        return PunchDetail(PunchingShearResult(veq, phiVc * bod, s1.bo, d, ok, util, true, dia, s, lines, cap), bestStress, phiVc, bestAxis, notes)
+        return PunchDetail(PunchingShearResult(veq, phiVc * bod, s1.bo, d, ok, util, true, dia, s, lines, cap), bestStress, phiVc, bestAxis, notes, emptyList())
     }
 
     // ══════════════════════════════════════════════════════════════
@@ -417,6 +452,8 @@ internal class FlatSlab318Core(
 
         if (input.lx <= input.columnWidth || input.ly <= input.columnDepth) {
             return FlatSlabResult(
+                code = designCode,
+                assessmentIncomplete = emptyList(),
                 isSafe = false, utilizationRatio = 2.0, totalDeadLoad = 0.0, totalFactoredLoad = 0.0,
                 panelMomentX = 0.0, panelMomentY = 0.0, columnStripMomentPos = 0.0, columnStripMomentNeg = 0.0,
                 middleStripMomentPos = 0.0, middleStripMomentNeg = 0.0, columnStripWidthX = 0.0, columnStripWidthY = 0.0,
@@ -510,8 +547,12 @@ internal class FlatSlab318Core(
         }
         codeNotes.add(String.format(fsT("حمل العمود Q = %.2f x %.2f x %.2f x %.2f = %.1f kN؛ Msc X = %.1f, Y = %.1f kN.m (8.10.7.2 / 8.10.7.3)؛ gamma_v = 1 - gamma_f (8.4.2.3.2, 8.4.4.2.2)", "Column load Q = %.2f x %.2f x %.2f x %.2f = %.1f kN; Msc X = %.1f, Y = %.1f kN.m (8.10.7.2 / 8.10.7.3); gamma_v = 1 - gamma_f (8.4.2.3.2, 8.4.4.2.2)"), wu, lxM, lyM, share, q, mscX, mscY))
         codeNotes.add(fsT("إجهاد الثقب قيمة عليا: تُجمع حدود نقل العزم بالقيمة المطلقة عند أركان المقطع، مع اللامركزية Vu x g لمركز المقطع. رد الفعل = المساحة المحمّلة × wu (قد يتحمل أول عمود داخلي في إطار من ٣ بحور أكثر من ذلك؛ غير وارد في النص المتاح)", "Punching stress is an upper bound: moment-transfer terms are added in absolute value at the section corners, with the eccentricity Vu x g of the section centroid. Reaction = tributary area x wu (a first interior column in a 3-span frame may carry more; not in the supplied text)"))
-        val pd = punch(q, mscX, mscY, input.columnWidth, input.columnDepth, dPunch, input.fcu, input.fy, input.panelType, true)
+        // 22.6.4.2: a stud line cannot sit outside the panel, so the layout is bounded by the clear half-span measured from
+        // the column face, not by a line count.
+        val studHalfSpan = min(lnX, lnY) / 2.0
+        val pd = punch(q, mscX, mscY, input.columnWidth, input.columnDepth, dPunch, input.fcu, input.fy, input.panelType, true, panelHalfClearSpanMm = studHalfSpan)
         val punchRes = pd.result
+        val punchOpenItems = mutableListOf<String>().apply { addAll(pd.openItems) }
         val punchAssessed = input.panelType == PanelType.INTERIOR
         val studsDesigned = punchAssessed && punchRes.needsReinforcement && punchRes.vsProvided > 0.0
         val punchUtil = if (studsDesigned) punchRes.vu / punchRes.vsProvided else punchRes.utilizationRatio
@@ -523,7 +564,9 @@ internal class FlatSlab318Core(
             if (studsDesigned) {
                 // Concrete alone fails (Vu > phi Vc, Table 22.6.5.2) and the studs below are designed to rescue it, so the comparison is an informational row, never a verdict: the with-studs row is the verdict.
                 safetyChecks.add(SafetyCheckItem("Punching, concrete only (Table 22.6.5.2): studs required", punchRes.vu, punchRes.vc, "kN", passed = false, informational = true))
-                safetyChecks.add(SafetyCheckItem("Punching shear with studs (22.6.6, 22.6.8)", punchRes.vu, punchRes.vsProvided, "kN", punchRes.isSafe))
+                // An open item (22.6.4.2 section not locatable) means the stud layout is not confirmed: print it as an
+                // informational row, never as a PASS or a FAIL, and let the banner read assessmentIncomplete.
+                safetyChecks.add(SafetyCheckItem("Punching shear with studs (22.6.6, 22.6.8)", punchRes.vu, punchRes.vsProvided, "kN", passed = punchRes.isSafe && punchOpenItems.isEmpty(), informational = punchOpenItems.isNotEmpty()))
             } else {
                 safetyChecks.add(SafetyCheckItem("Punching Shear", punchRes.vu, punchRes.vc, "kN", punchRes.isSafe))
             }
@@ -539,7 +582,8 @@ internal class FlatSlab318Core(
             val dOut = dPunchSlab
             val inside = (input.dropSizeX + dOut) / 1000.0 * (input.dropSizeY + dOut) / 1000.0
             val vOut = max(0.0, q - wu * inside * share)
-            val od = punch(vOut, mscX, mscY, input.dropSizeX, input.dropSizeY, dOut, input.fcu, input.fy, input.panelType, false, pd.axis)
+            val od = punch(vOut, mscX, mscY, input.dropSizeX, input.dropSizeY, dOut, input.fcu, input.fy, input.panelType, false, pd.axis, studHalfSpan)
+            punchOpenItems.addAll(od.openItems)
             if (punchAssessed) {
                 outerOk = od.result.isSafe
                 safetyChecks.add(SafetyCheckItem("Punching outside drop panel", od.result.vu, od.result.vc, "kN", outerOk))
@@ -552,6 +596,7 @@ internal class FlatSlab318Core(
                     od.result.vu, od.result.vc, od.result.bo))
             }
         }
+        punchOpenItems.forEach { warnings.add(fsT("الثقب: ", "Punching: ") + it) }
         if (punchAssessed && !punchRes.isSafe) warnings.add(fsT("فشل القص الثاقب (22.6): زِد السماكة أو أبعاد العمود، أو أضف لوحة سقوط (وأعد فحص مقطعها الخارجي)، أو عدّل التسليح", "Punching shear FAILED (22.6): increase thickness or column size, add a drop panel (re-check its outer section) or revise reinforcement"))
         if (punchAssessed) codeNotes.add(String.format(fsT("الثقب: Vu (المكافئ شاملًا نقل العزم)=%.1f kN، phi Vc (للخرسانة فقط)=%.1f kN، bo=%.0f mm، d=%.0f mm، U (الحاكم)=%.0f%%", "Punching: Vu(equivalent, incl. moment transfer)=%.1f kN, phi Vc(concrete only)=%.1f kN, bo=%.0f mm, d=%.0f mm, U(governing)=%.0f%%"),
             punchRes.vu, punchRes.vc, punchRes.bo, punchRes.d, punchUtil * 100))
@@ -617,6 +662,8 @@ internal class FlatSlab318Core(
         } else null
 
         return FlatSlabResult(
+            code = designCode,
+            assessmentIncomplete = punchOpenItems,
             isSafe = overallSafe, utilizationRatio = maxUtil, totalDeadLoad = dead, totalFactoredLoad = wu,
             panelMomentX = m0X, panelMomentY = m0Y,
             columnStripMomentPos = dirX.cP, columnStripMomentNeg = max(dirX.cNE, dirX.cNI),

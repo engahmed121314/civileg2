@@ -754,6 +754,7 @@
     <string name="fs_slab_thk">سمك البلاطة (مم)</string>
     <string name="fs_col_width">عرض العمود (مم)</string>
     <string name="fs_col_depth">عمق العمود (مم)</string>
+    <string name="fs_preliminary_heading">أولي (PRELIMINARY) - فحص مطلوب لم يُحسب، فالتصميم غير مؤكّد (الأسباب أدناه)</string>
     <string name="fs_drop_panel">سقوط البلاطة (Drop)</string>
     <string name="fs_drop_thk">سمك السقوط (مم)</string>
     <string name="fs_drop_size_x">عرض السقوط X (مم)</string>

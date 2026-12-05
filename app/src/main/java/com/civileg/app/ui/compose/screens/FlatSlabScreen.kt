@@ -374,8 +374,8 @@ item {
                     }
                     // Utilization Gauge
                     item {
-                        if (res.notAssessedReason != null) {
-                            Card(
+                        when {
+                            res.notAssessedReason != null -> Card(
                                 modifier = Modifier.fillMaxWidth(),
                                 colors = CardDefaults.cardColors(containerColor = Color(0x1AF57C00)),
                                 shape = PremiumDesignSystem.CardShape
@@ -383,10 +383,27 @@ item {
                                 AppText(res.notAssessedReason, fontSize = AppFontSize.Medium, color = Color(0xFFF57C00),
                                     modifier = Modifier.padding(14.dp))
                             }
-                        } else SafetyStatusCard(
-                            utilizationRatio = res.utilizationRatio, isSafe = res.isSafe,
-                            title = "${stringResource(R.string.home_flat_slab)} — ${panelType.displayName}"
-                        )
+                            // A required check the engine could not compute: every computed check may have passed, but the
+                            // verdict is not confirmed, so the card reads PRELIMINARY and shows the engine's own reasons
+                            // instead of a green SAFE. The PDF banner reads the same field, so screen and report agree.
+                            res.assessmentIncomplete.isNotEmpty() -> Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = CardDefaults.cardColors(containerColor = Color(0x1AF57C00)),
+                                shape = PremiumDesignSystem.CardShape
+                            ) {
+                                Column(modifier = Modifier.padding(14.dp)) {
+                                    AppText(stringResource(R.string.fs_preliminary_heading), fontSize = AppFontSize.Medium, color = Color(0xFFF57C00))
+                                    res.assessmentIncomplete.forEach {
+                                        AppText(it, fontSize = AppFontSize.Small, color = Color(0xFFF57C00),
+                                            modifier = Modifier.padding(top = 6.dp))
+                                    }
+                                }
+                            }
+                            else -> SafetyStatusCard(
+                                utilizationRatio = res.utilizationRatio, isSafe = res.isSafe,
+                                title = "${stringResource(R.string.home_flat_slab)} — ${panelType.displayName}"
+                            )
+                        }
                     }
 
                     // Calculation Steps

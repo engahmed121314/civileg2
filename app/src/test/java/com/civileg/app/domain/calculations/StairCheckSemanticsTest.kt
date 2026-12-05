@@ -63,9 +63,15 @@ class StairCheckSemanticsTest {
     fun `non code rows carry their kind and never count as code checks`() {
         for ((name, lane) in lanes) {
             val checks = lane.designStaircase(input(StairSupportCondition.SIMPLY_SUPPORTED)).safetyChecks
-            for (c in checks.filter { it.name.startsWith("2R + G") || it.name.startsWith("Riser") || it.name.startsWith("Going") })
+            // Both loops below assert about a filtered subject, and a loop over nothing passes. Assert the subject
+            // exists first, so a renamed row fails here instead of quietly skipping its own check.
+            val geometryRows = checks.filter { it.name.startsWith("2R + G") || it.name.startsWith("Riser") || it.name.startsWith("Going") }
+            assertTrue("$name: no geometry rows to check, so their kind was never asserted", geometryRows.isNotEmpty())
+            for (c in geometryRows)
                 assertEquals("$name ${c.name}", StairCheckKind.GEOMETRY, c.kind)
-            for (c in checks.filter { it.name.startsWith("Waist Thickness") || it.name.startsWith("Case model support") || it.name.startsWith("Waist >=") })
+            val assumptionRows = checks.filter { it.name.startsWith("Waist Thickness") || it.name.startsWith("Case model support") || it.name.startsWith("Waist >=") }
+            assertTrue("$name: no assumption rows to check, so their kind was never asserted", assumptionRows.isNotEmpty())
+            for (c in assumptionRows)
                 assertEquals("$name ${c.name}", StairCheckKind.ASSUMPTION, c.kind)
             assertTrue("$name ${checks.map { it.name }}", checks.any { it.kind == StairCheckKind.CODE && it.name.startsWith("Flexure") })
             assertTrue(name, checks.filter { it.kind != StairCheckKind.CODE }.all { it.displayName != it.name })

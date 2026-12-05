@@ -240,6 +240,14 @@ object DxfLayoutLint {
         }
         val blocks = p.polys.filter { it.layer.equals("TITLE", true) && it.closed && it.pts.size == 4 }
         val titleLines = p.lines.filter { it.layer.equals("TITLE", true) }
+        // A sheet that stops emitting its title-block polygons used to record no issue at all, so the lint passed a
+        // sheet it never examined. Absence of the subject is itself the finding: report it, then keep checking.
+        if (blocks.isEmpty()) {
+            issues += Issue(Kind.TITLE_BLOCK, "no closed 4-point polygon on layer TITLE: the title block was not drawn, so its text was never examined")
+        }
+        if (titleLines.isEmpty()) {
+            issues += Issue(Kind.TITLE_BLOCK, "no line on layer TITLE: title-block crossings were never examined")
+        }
         for (blk in blocks) {
             val bb = blk.box
             for (t in texts) {
