@@ -90,7 +90,12 @@ interface FlatSlabDesign {
         val studDia: Double = 0.0,
         val studSpacing: Double = 0.0,
         val studRows: Int = 0,
-        val vsProvided: Double = 0.0
+        val vsProvided: Double = 0.0,
+        // Section d/2 beyond the last stud line (ECP 203-2025 4-2-2-3): its perimeter, the concrete capacity
+        // at that perimeter (Eq 4-46) and whether a stud layout reaches it. NaN / true when no stud layout was designed.
+        val outerBo: Double = Double.NaN,   // mm
+        val outerVc: Double = Double.NaN,   // kN
+        val outerOk: Boolean = true
     )
 
     /**

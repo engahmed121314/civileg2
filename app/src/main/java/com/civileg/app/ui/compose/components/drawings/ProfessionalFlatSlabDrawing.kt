@@ -78,7 +78,7 @@ fun ProfessionalFlatSlabDrawing(
     midTopRebar: RebarResult,
     midBotRebar: RebarResult,
     isSafe: Boolean = true,
-    notAssessed: Boolean = false, // verdict state: method not applicable and no known failure (FlatSlabResult.notAssessedReason)
+    verdictCondition: String? = null, // the clause condition that governs when no verdict can be given (FlatSlabResult.notAssessedReasonEn)
     panelType: PanelType = PanelType.INTERIOR,
     viewMode: Int = 0,
     designCode: DesignCode = DesignCode.ECP,
@@ -106,7 +106,12 @@ fun ProfessionalFlatSlabDrawing(
     val clauseRef = when (designCode) {
         DesignCode.SBC -> "SBC 304-CR-18 §8.10"
         DesignCode.ACI -> "ACI 318-14 §8.10 (evaluated from SBC 304-CR-18 text)"
-        else -> "ECP 203-2025 §6-2-5"
+        else -> "ECP 203-2025 §6-2-5-5"
+    }
+    // The clause's own name for the method: ECP 203-2025 6-2-5-5 is the empirical analysis; ACI 318-14 8.10 is the direct design method.
+    val methodName = when (designCode) {
+        DesignCode.SBC, DesignCode.ACI -> "Direct Design Method"
+        else -> "Empirical analysis"
     }
     val cfg = drawingDimensionsConfig()
 
@@ -142,7 +147,7 @@ fun ProfessionalFlatSlabDrawing(
         val headerH = cfg.headerHeight + 10f
 
         // ── Header band ────────────────────────────────────────────────────
-        drawFlatSlabHeader(W, cfg, codeLabel, clauseRef, panelType, isSafe, notAssessed, textColor, safeColor, unsafeColor)
+        drawFlatSlabHeader(W, cfg, codeLabel, clauseRef, methodName, panelType, isSafe, verdictCondition, textColor, safeColor, unsafeColor)
 
         // ── Routing by viewMode ────────────────────────────────────────────
         when (viewMode) {
@@ -283,7 +288,7 @@ fun ProfessionalFlatSlabDrawing(
 
 private fun DrawScope.drawFlatSlabHeader(
     W: Float, cfg: DrawingDimensionsConfig,
-    codeLabel: String, clauseRef: String, panelType: PanelType, isSafe: Boolean, notAssessed: Boolean,
+    codeLabel: String, clauseRef: String, methodName: String, panelType: PanelType, isSafe: Boolean, verdictCondition: String?,
     textColor: Color, safeColor: Color, unsafeColor: Color
 ) {
     val hBg = Color(0xFF263238)
@@ -296,10 +301,17 @@ private fun DrawScope.drawFlatSlabHeader(
     }
     drawTextAnnotated(title, W / 2f, cfg.headerHeight * 0.45f, textColor, titleSize, center = true, bold = true)
     // Subtitle
-    val statusTxt = if (notAssessed) "STATUS: NOT ASSESSED" else if (isSafe) "STATUS: SAFE ✓" else "STATUS: UNSAFE ✗"
-    val statusClr = if (notAssessed) Color(0xFFF57C00) else if (isSafe) safeColor else unsafeColor
+    // A verdict is printed only when one exists. Where a required check cannot be computed, the line states the clause
+    // condition that governs instead of a status word.
+    // In the pass case the line carries one clause on the method's own limits: four of the six tests in 6-2-5-5-a need the
+    // bay arrangement, which this page does not take, so "applies" alone would read as though all six had been checked.
+    val methodLine = if (designCode == DesignCode.ECP && isSafe)
+        "$methodName ($clauseRef) applies; 4 of the 6-2-5-5-a limits are not evaluated by this page (see notes)"
+    else "$methodName per $clauseRef"
+    val statusTxt = verdictCondition ?: "$methodLine  •  " + (if (isSafe) "STATUS: SAFE ✓" else "STATUS: UNSAFE ✗")
+    val statusClr = if (verdictCondition != null) Color(0xFFF57C00) else if (isSafe) safeColor else unsafeColor
     drawTextAnnotated(
-        "Direct Design Method per $clauseRef  •  $statusTxt",
+        statusTxt,
         W / 2f, cfg.headerHeight * 0.94f,
         statusClr, cfg.annotationTextSmall * 0.85f, center = true, bold = true
     )

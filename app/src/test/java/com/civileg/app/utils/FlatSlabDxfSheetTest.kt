@@ -7,6 +7,8 @@ import com.civileg.app.domain.calculations.CalculationFactory
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.calculations.utils.BbsGenerator
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -43,9 +45,13 @@ class FlatSlabDxfSheetTest {
             "CS-Y TOP: 30%%c14@100 (0.30 LN)", "MS-Y TOP: 28%%c8@105 (0.22 LN)",
             "PUNCHING STUDS: 48%%c8@105 (SCHEMATIC)",
             "SECTION A-A (COLUMN STRIP)", "SECTION B-B (MIDDLE STRIP)",
-            "VERDICT: NOT ASSESSED - Not assessed: the punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14) is not assessed",
             "NO OPENINGS IN THIS DESIGN. OPENINGS NEAR COLUMNS REQUIRE A PUNCHING RECHECK."
         ).forEach { needle -> assertTrue("missing: $needle", dxf.contains(needle)) }
+        // The verdict line states the condition that governs the panel; it never carries the status token, and the
+        // exact wording is tested against the line builder rather than against an engine run.
+        val verdictLine = dxf.lines().firstOrNull { it.contains("VERDICT:") }
+        assertNotNull("the sheet must carry a verdict line", verdictLine)
+        assertFalse("the status token is not printed on the sheet", verdictLine!!.contains("NOT ASSESSED"))
     }
 
     /**
