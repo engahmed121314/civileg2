@@ -35,6 +35,27 @@ class StairUnsupportedGateTest {
     @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
     @After fun tearDown() = Dispatchers.resetMain()
 
+    @Test
+    fun `save never reaches the repository for an unsupported case`() {
+        val repo = mockk<com.civileg.app.db.DesignRepository>(relaxed = true)
+        val vm = com.civileg.app.viewmodel.StairViewModel(repo, engine)
+        // The save path can only act on the result the view model holds, so the unsupported case is put there
+        // the way the page puts it there.
+        vm.calculateStairPro(
+            type = CalculatorEngine.StairType.CANTILEVER, span = 4.0, riser = 150.0, tread = 300.0,
+            deadLoad = 5.0, liveLoad = 4.0, fcu = 25.0, fy = 360.0,
+            preferredDiameter = 12, code = DesignCode.ACI
+        )
+        assertTrue("the view model must hold the unsupported result",
+            vm.result.value?.analysisStatus == StairAnalysisStatus.UNSUPPORTED_CASE)
+
+        vm.saveStair(1L, "x")
+
+        io.mockk.coVerify(exactly = 0) { repo.saveStairDesign(any(), any(), any()) }
+        assertTrue("a case the lane does not carry is explained on the page, so the save stays quiet",
+            vm.error.value == null)
+    }
+
     private fun design(type: CalculatorEngine.StairType) = engine.designStaircase(
         type = type, span = 4.0, riser = 150.0, tread = 300.0,
         deadLoad = 5.0, liveLoad = 4.0, fcu = 25.0, fy = 360.0,
@@ -139,27 +160,6 @@ class StairUnsupportedConsumersTest {
     @Test
     fun `BOQ builder returns no rows for an unsupported case`() {
         assertTrue(BoqEstimator.stairRows(unsupported(), 1.2, "ST1").isEmpty())
-    }
-
-    @Test
-    fun `save never reaches the repository for an unsupported case`() {
-        val repo = mockk<com.civileg.app.db.DesignRepository>(relaxed = true)
-        val vm = com.civileg.app.viewmodel.StairViewModel(repo, engine)
-        // The save path can only act on the result the view model holds, so the unsupported case is put there
-        // the way the page puts it there.
-        vm.calculateStairPro(
-            type = CalculatorEngine.StairType.CANTILEVER, span = 4.0, riser = 150.0, tread = 300.0,
-            deadLoad = 5.0, liveLoad = 4.0, fcu = 25.0, fy = 360.0,
-            preferredDiameter = 12, code = DesignCode.ACI
-        )
-        assertTrue("the view model must hold the unsupported result",
-            vm.result.value?.analysisStatus == StairAnalysisStatus.UNSUPPORTED_CASE)
-
-        vm.saveStair(1L, "x")
-
-        io.mockk.coVerify(exactly = 0) { repo.saveStairDesign(any(), any(), any()) }
-        assertTrue("a case the lane does not carry is explained on the page, so the save stays quiet",
-            vm.error.value == null)
     }
 
     @Test
