@@ -794,17 +794,15 @@ private fun ColumnResultCard(result: CalculatorEngine.ColumnResult) {
                 // Not assessed is a state of its own: printing a lambda and a "short" tag from a result that was never
                 // checked is the failure this row exists to prevent. The sentence is built from string resources, so it
                 // reads in the user's language: the result carries KEYS, never an English sentence.
-                val keys = com.civileg.app.domain.calculations.column.ColumnSlendernessInputs
-                    .decode(result.slendernessNotAssessedInputs)
-                val text = com.civileg.app.domain.calculations.column.ColumnSlendernessInputs.describe(
+                val inputs = com.civileg.app.domain.calculations.column.ColumnSlendernessInputs
+                val keys = inputs.decode(result.slendernessNotAssessedInputs)
+                // Every stringResource is read here, in the composable body: `label` is a plain (String) -> String, not a
+                // composable lambda, so a stringResource inside it would not compile.
+                val bracingLabel = stringResource(R.string.column_slenderness_missing_bracing)
+                val endConditionLabel = stringResource(R.string.column_slenderness_missing_end_condition)
+                val text = inputs.describe(
                     keys = keys,
-                    label = { key ->
-                        when (key) {
-                            com.civileg.app.domain.calculations.column.ColumnSlendernessInputs.KEY_BRACING ->
-                                stringResource(R.string.column_slenderness_missing_bracing)
-                            else -> stringResource(R.string.column_slenderness_missing_end_condition)
-                        }
-                    },
+                    label = { if (it == inputs.KEY_BRACING) bracingLabel else endConditionLabel },
                     joiner = stringResource(R.string.column_slenderness_missing_join),
                     prefix = stringResource(R.string.column_slenderness_missing_prefix),
                     suffix = stringResource(R.string.column_slenderness_missing_suffix)
