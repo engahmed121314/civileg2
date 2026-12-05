@@ -313,17 +313,22 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
     }
 
     /**
-     * The one place a press happens. Every helper that presses goes through here, so a new tap path cannot be
-     * written without the verdict: the guard used to sit on two entry points, and every other press in the suite
-     * went straight to performClick with no verdict at all.
+     * The pre-conditions of a press, in one function, so the two kinds of press cannot drift apart: the guard used
+     * to sit on two entry points with different contracts, and a semantics-action press reached no pre-conditions
+     * at all. Every helper that presses ends here, so a new tap path cannot be written without the verdict.
      *
      * Presses only when the reach rule says the target is tappable; otherwise fails with the case that fired and
      * all three rects. A centre inside the window is not enough on its own: the window includes the bottom bar and
      * any overlay above the target, and a tap there is hit-tested to whatever is on top, which is how a guarded
      * press could still reach nothing.
      */
-    private fun press(target: SemanticsNodeInteraction, what: String) {
+    private fun pressable(target: SemanticsNodeInteraction, what: String): Long {
         val startedAt = android.os.SystemClock.elapsedRealtime()
+        ensureImeHidden()
+        // Another window in front (a share sheet, a viewer left by the previous case) keeps the app's tree
+        // queryable, so every bounds check passes while the tap goes to that window instead. reach() has always
+        // settled the foreground; a press that did not come through reach() never did.
+        settleForeground()
         presses++
         val n = target.fetchSemanticsNode()
         val page = activityRoot()
@@ -341,6 +346,12 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
             val v = verdict(n.boundsInRoot)
             if (!v.reachable) throw AssertionError("click target unreachable: " + what + " " + v.text())
         }
+        return startedAt
+    }
+
+    /** A touch press: the pre-conditions, then performClick. */
+    private fun press(target: SemanticsNodeInteraction, what: String) {
+        val startedAt = pressable(target, what)
         target.performClick()
         rule.waitForIdle()
         pressesThroughTheGuard++
@@ -349,14 +360,10 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
 
     /**
      * A press that has to go through the semantics action rather than a touch - a dropdown option has no touch
-     * target of its own - through the same verdict, so the two kinds of press cannot drift apart.
+     * target of its own - through the same pre-conditions, so the two kinds of press cannot drift apart.
      */
     private fun pressOnClick(target: SemanticsNodeInteraction, what: String) {
-        val startedAt = android.os.SystemClock.elapsedRealtime()
-        presses++
-        val n = target.fetchSemanticsNode()
-        val v = verdict(n.boundsInRoot)
-        if (!v.reachable) throw AssertionError("press (semantics action) unreachable: " + what + " " + v.text())
+        val startedAt = pressable(target, what)
         target.performSemanticsAction(SemanticsActions.OnClick)
         rule.waitForIdle()
         pressesThroughTheGuard++
