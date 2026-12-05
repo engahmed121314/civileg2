@@ -12,6 +12,7 @@ import com.civileg.app.domain.calculations.base.posttensioned.PostTensionedResul
 import com.civileg.app.domain.calculations.ecp.ECPPostTensioned
 import com.civileg.app.domain.calculations.sbc.SBCPostTensioned
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.utils.PTShearRowText
 import com.civileg.app.utils.exporters.PostTensionedExporter
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
@@ -64,7 +65,8 @@ class PostTensionedViewModel @Inject constructor() : ViewModel() {
                 val file = PostTensionedExporter.exportPdf(
                     result = res,
                     outputPath = outputFile(context, "pdf").absolutePath,
-                    drawingBitmap = bitmap
+                    drawingBitmap = bitmap,
+                    shearRowText = PTShearRowText.english(context, res.ultimateStrength.shearRowReason)
                 )
                 withContext(Dispatchers.Main) { onComplete(file) }
             } catch (e: Exception) {

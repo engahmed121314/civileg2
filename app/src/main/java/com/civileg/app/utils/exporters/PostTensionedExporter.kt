@@ -5,9 +5,11 @@ import android.graphics.Bitmap
 import com.civileg.app.domain.calculations.base.posttensioned.PTAssessment
 import com.civileg.app.domain.calculations.base.posttensioned.PostTensionedResult
 import com.civileg.app.domain.calculations.base.posttensioned.TorsionVerdict
+import com.civileg.app.domain.calculations.base.posttensioned.shearRowIsNumber
 import com.civileg.app.domain.calculations.base.posttensioned.shearRowUnit
 import com.civileg.app.domain.calculations.base.posttensioned.shearRowValue
 import com.civileg.app.utils.DxfExporter
+import com.civileg.app.utils.PTShearRowText
 import com.civileg.app.utils.DxfDrawable
 import com.civileg.app.utils.ExcelExporter
 import com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter.BbsRow
@@ -39,7 +41,11 @@ object PostTensionedExporter {
         result: PostTensionedResult,
         outputPath: String,
         drawingBitmap: Bitmap? = null,
-        config: ReportConfig = ReportConfig()
+        config: ReportConfig = ReportConfig(),
+        // The shear row's sentence, resolved by the caller that holds the Context, so the sheet
+        // prints the same key the screen does instead of carrying its own copy of the wording. No
+        // default: a caller that forgets it would print a blank cell where the reason belongs.
+        shearRowText: String
     ): File? {
         val i = result.input
         val pd = result.prestressDesign
@@ -84,7 +90,7 @@ object PostTensionedExporter {
             "Effective Prestress Force" to "${f(losses.effectiveForce)} kN",
             "Flexural Capacity" to "${f(us.flexuralCapacity)} kN·m",
             "Required Moment" to "${f(us.requiredMoment)} kN·m",
-            "Shear Capacity" to (if (us.shearCapacity.isNaN()) "Not assessed" else "${f(us.shearCapacity)} kN"),
+            "Shear Capacity" to (if (shearRowIsNumber(us)) "${f(us.shearCapacity)} kN" else shearRowText),
             "Required Shear" to "${f(us.requiredShear)} kN",
             "Stirrups" to (us.requiredStirrups?.let {
                 "Ø${f(it.diameter, 0)} @ ${f(it.spacing, 0)} mm, ${it.legs} legs"
@@ -119,7 +125,10 @@ object PostTensionedExporter {
             ),
             SafetyCheck(
                 "Shear Capacity", us.requiredShear, us.shearCapacity, "kN",
-                us.isShearSafe, "Ultimate limit state"
+                us.isShearSafe, "Ultimate limit state",
+                // A capacity that does not exist is not a failed comparison: the reporter prints
+                // NOT ASSESSED for it, never a NaN against a limit.
+                notAssessed = !shearRowIsNumber(us)
             ),
             // NaN, not zero: the reporter prints "---" for a value that does not exist, and a
             // 0.00 against 0.00 beside NOT ASSESSED would read as a comparison.
@@ -343,7 +352,11 @@ object PostTensionedExporter {
         row("Total losses percent", f(result.losses.totalPercent), "%")
         row("Flexural capacity", f(result.ultimateStrength.flexuralCapacity), "kN.m")
         row("Required moment", f(result.ultimateStrength.requiredMoment), "kN.m")
-        row("Shear capacity", shearRowValue(result.ultimateStrength) { f(it) }, shearRowUnit(result.ultimateStrength, "kN"))
+        row(
+            "Shear capacity",
+            shearRowValue(result.ultimateStrength, PTShearRowText.english(context, result.ultimateStrength.shearRowReason)) { f(it) },
+            shearRowUnit(result.ultimateStrength, "kN")
+        )
         row("Required shear", f(result.ultimateStrength.requiredShear), "kN")
         row("Total deflection", f(result.deflection.totalDeflection), "mm")
         row("Allowable deflection", f(result.deflection.allowableDeflection), "mm")
