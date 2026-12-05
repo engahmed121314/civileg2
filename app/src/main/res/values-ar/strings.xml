@@ -375,6 +375,16 @@
     <string name="code_sbc">الكود السعودي SBC 304</string>
 
     <!-- Frame Analysis Screen -->
+    <string name="frame_column_tag">عمود</string>
+    <string name="frame_column_pair_fmt">N = %1$.1f كN ضغط، M = %2$.1f كN.م، توفيق %3$s عند الطرف %4$s</string>
+    <string name="frame_column_madd_fmt">عزم مضاف Madd = %1$.1f كN.م للنحافة (معادلة 6-36، 6-37)؛ عزم التصميم %2$.1f كN.م</string>
+    <string name="frame_column_slenderness_fmt">النحافة: %1$s، lambda = %2$.1f</string>
+    <string name="frame_column_basis_fmt">الأساس: %1$s</string>
+    <string name="frame_column_steel_fmt">التسليح: %1$dØ%2$d = %3$.0f مم² (المطلوب %4$.0f مم²)</string>
+    <string name="frame_column_ties_fmt">الكانات: Ø%1$d @ %2$d مم</string>
+    <string name="frame_column_pm">تفاعل P-M</string>
+    <string name="frame_column_axial_fmt">سعة المحوري %1$.0f كN، الاستغلال %2$.0f%%</string>
+    <string name="frame_column_shear_fmt">القص %1$.1f كN، الاستغلال %2$.0f%%</string>
     <string name="frame_title">تحليل وتصميم الإطارات</string>
     <string name="frame_tab_drawing">الرسم</string>
     <string name="frame_tab_nodes">العقد</string>
@@ -3581,17 +3591,17 @@
     <string name="frame_joint_demand_fmt">القوة المؤثرة Qujh (معادلة 6-57a: %1$.1f، 6-57b: %2$.1f) = %3$.1f ك.ن</string>
     <string name="frame_joint_capacity_fmt">المقاومة Qujmax (معادلة 6-58) = %1$.1f ك.ن، bj = %2$.0f مم، Aj = %3$.0f مم²</string>
     <string name="frame_joint_util_fmt">نسبة الاستخدام %1$.2f</string>
-    <string name="frame_joint_not_assessed">لم يُقيَّم: %1$s</string>
+    <string name="frame_joint_not_assessed">الفحص لا يُنفَّذ: %1$s.</string>
     <string name="frame_joint_quc_zero">قص العمود Qu,col مأخوذ بصفر: قص العمود الأقصى غير متزامن مع قوى حديد الكمرة. حديد الكمرة هو الحديد المُوفَّر.</string>
     <string name="frame_joint_app_grouping">الداخلية والطرفية والركنية تجميعات خاصة بالتطبيق وليست تصنيفات في الكود.</string>
     <string name="frame_member_force_note">قوى النهايات في محاور العضو نفسه: N على امتداد محور العضو (الشد موجب)، وV عمودي عليه.</string>
+    <string name="frame_first_order_note">تحليل من الرتبة الأولى: هذه القوى ناتجة عن حل من الرتبة الأولى، فآثار الرتبة الثانية (P-delta) ليست داخلة فيها. وهي تدخل في التصميم: عزم تصميم العمود النحيف يحمل Madd = Pu × lambda^2 × t / 2000 (المعادلة 6-36 مع 6-37) في الكود المصري، أو معامل تكبير العزم 6.6.4.5.2 في ACI وSBC.</string>
     <string name="frame_joint_reason_ecp_only">متاح للكود المصري فقط</string>
     <string name="frame_joint_reason_node_missing">العقدة غير موجودة</string>
     <string name="frame_joint_reason_no_beam">لا توجد كمرة في مستوى الإطار عند العقدة</string>
     <string name="frame_joint_reason_not_designed">حديد الكمرة غير متاح (لم تُصمَّم الكمرة)</string>
     <string name="frame_joint_reason_beam_wider">الكمرة أعرض من العمود، والحالة خارج ما تحسبه الصفحة</string>
     <string name="frame_joint_type_input_note">نوع العقدة (الأول أو الثاني) مُدخل: الكود يحدده بنوع التحميل وليس بالهندسة، فلا يستطيع التطبيق تحديده.</string>
-    <string name="frame_n_not_used_note">القوة المحورية N معروضة ولا تدخل في أي فحص تصميمي: القيم القصوى للعزم والقص والقوة المحورية تأتي من توافيق مختلفة، فهي ليست مجموعة متزامنة.</string>
     <!-- Member type (ECP 203-2025 6-4-1, 6-5-1, 6-3-2) -->
     <string name="frame_mtype_title">نوع العنصر (كود 6-4-1، 6-5-1، 6-3-2)</string>
     <string name="frame_mtype_member_fmt">العنصر %1$d</string>
@@ -3608,7 +3618,7 @@
     <string name="frame_mtype_axial_large_fmt">أكبر ضغط %1$.1f ك.ن يزيد على 0.04 fcu Ac = %2$.1f ك.ن (معادلة 4-10): تنطبق حدود النحافة في الجدولين 6-7 و6-8 (البند 6-4-1 (ج)).</string>
     <string name="frame_mtype_axial_none_fmt">لا يوجد غلاف أحمال، فلا يُقارن الضغط بالقيمة 0.04 fcu Ac = %1$.1f ك.ن (معادلة 4-10).</string>
     <string name="frame_mtype_disagrees">المقطع لا يطابق النوع الذي اخترته. تُبقي الصفحة اختيارك ولا تغير التصميم.</string>
-    <string name="frame_mtype_not_assessed">لم يُقيَّم: %1$s</string>
+    <string name="frame_mtype_not_assessed">الفحص لا يُنفَّذ: %1$s.</string>
     <string name="frame_mtype_reason_ecp_only">متاح للكود المصري فقط</string>
     <string name="frame_mtype_reason_not_concrete">ليس عنصرًا خرسانيًا</string>
     <string name="frame_mtype_reason_brace">العناصر المائلة لا تُصنَّف: التصنيف يعمل على محاور المقطع نفسه، ومحاور العنصر المائل لا تطابق محاور الرسم</string>
@@ -3621,7 +3631,7 @@
     <string name="frame_slender_braced">مقيد جانبيًا</string>
     <string name="frame_slender_unbraced">غير مقيد جانبيًا</string>
     <string name="frame_slender_bracing_note">هذا مُدخل: اختبار الكود (معادلة 6-31a و6-31b) يحتاج جساءة حوائط التقييد وعدد الأدوار، والصفحة لا تُنمذجهما. الإطار غير المقيد يعطي طولًا فعالًا أكبر.</string>
-    <string name="frame_slender_assumptions">Ho هو الطول بين العقدتين. alpha هي نسبة جساءة العمود إلى جساءة الكمرات عند كل طرف (معادلة 6-35: Ec Ic / Ho للأعمدة على Ec Ib / Lb للكمرات، مقاطع كلية)، وتُحصر بين 1 و10، مع المفصل 10 والتثبيت الكامل 1؛ وهذا المدى قراءتنا للبند. الكمرة المحررة عند العقدة تُحسب صفرًا ولا تُنصَّف جساءة الطرف المفصلي البعيد: هذه قواعد التطبيق وليست قواعد الكود. الجدولان 6-10a و6-10b بديل لا تستخدمه الصفحة. الانبعاج في مستوى الإطار فقط. العزم المضاف وتخفيف الجدولين 6-9a و6-9b ليسا جزءًا من هذه البطاقة.</string>
+    <string name="frame_slender_assumptions">Ho هو الارتفاع الخالص للعمود (6-4-5-1): الطول على امتداد محوره بين وجهي العضوين المقيّدين له عند طرفيه. النموذج يضع العقد على محاور الأعضاء، فكمرة بعمق h تخصم h/2 مقيسة عموديًا على الكمرة ومسقطة على محور العمود. يُفترض الوجه عموديًا على المحور؛ والسقف الأفقي يجعل الوجه قطعًا ناقصًا فيكون الطول الخالص أقل قليلًا. alpha هي نسبة جساءة العمود إلى جساءة الكمرات عند كل طرف (معادلة 6-35: Ec Ic / Ho للأعمدة على Ec Ib / Lb للكمرات، مقاطع كلية)، وتُحصر بين 1 و10، مع المفصل 10 والتثبيت الكامل 1؛ وهذا المدى قراءتنا للبند. الكمرة المحررة عند العقدة تُحسب صفرًا ولا تُنصَّف جساءة الطرف المفصلي البعيد: هذه قواعد التطبيق وليست قواعد الكود. الجدولان 6-10a و6-10b بديل لا تستخدمه الصفحة. الانبعاج في مستوى الإطار فقط. العزم المضاف وتخفيف الجدولين 6-9a و6-9b ليسا جزءًا من هذه البطاقة.</string>
     <string name="frame_slender_member_fmt">العمود %1$d</string>
     <string name="frame_slender_exempt">أكبر ضغط لا يزيد على 0.04 fcu Ac (البند 6-4-1 (ج)): لا تنطبق حدود النحافة في الجدولين 6-7 و6-8.</string>
     <string name="frame_slender_ho_alpha_fmt">Ho = %1$.0f مم، alpha عند I = %2$.2f، alpha عند J = %3$.2f</string>
@@ -3629,9 +3639,9 @@
     <string name="frame_slender_he_unbraced_fmt">He = %1$.0f مم (معادلة 6-34a) أو %2$.0f مم (معادلة 6-34b)؛ يُستخدم الأصغر وبما لا يقل عن Ho: %3$.0f مم</string>
     <string name="frame_slender_lambda_fmt">lambda = He / t = %1$.0f / %2$.0f = %3$.1f (حد العمود القصير %4$.0f، جدول 6-7؛ الحد الأقصى %5$.0f، جدول 6-8)</string>
     <string name="frame_slender_short">عمود قصير</string>
-    <string name="frame_slender_slender">عمود نحيف: ينطبق العزم المضاف (غير محسوب في هذه الصفحة)</string>
+    <string name="frame_slender_slender">عمود نحيف: ينطبق العزم المضاف (معادلة 6-36، 6-37)</string>
     <string name="frame_slender_not_permitted">غير مسموح: lambda أكبر من الحد الأقصى في جدول 6-8</string>
-    <string name="frame_slender_not_assessed">لم يُقيَّم: %1$s</string>
+    <string name="frame_slender_not_assessed">الفحص لا يُنفَّذ: %1$s.</string>
     <string name="frame_slender_reason_ecp_only">متاح للكود المصري فقط</string>
     <string name="frame_slender_reason_not_concrete">ليس عنصرًا خرسانيًا</string>
     <string name="frame_slender_reason_wall">المقطع حائط وليس عمودًا</string>

@@ -26,22 +26,92 @@ object ConcreteFrameDesign {
 
     /**
      * تصميم جميع الأعضاء الخرسانية في الإطار
+     *
+     * A member whose declared type is Column goes to the column route (FrameColumnDesigner): the code's column engine at the
+     * concurrent (M, N) pairs the analysis produced, with the frame's own effective length and second-order moment. Every
+     * other member keeps the beam route. A column is never designed as a beam standing up.
      */
     fun designAllConcreteMembers(
         members: List<FrameMember>,
         memberForces: List<MemberEndForces>,
         memberDiagrams: List<MemberDiagram>,
         code: DesignCode,
-        envelopes: List<MemberForceEnvelope> = emptyList()
+        envelopes: List<MemberForceEnvelope> = emptyList(),
+        nodes: List<FrameNode> = emptyList(),
+        bracing: ColumnBracing = ColumnBracing.Unbraced
     ): List<ConcreteMemberDesignResult> {
         // ── InputGuard (ADR-010) ──
         InputGuard.notEmpty("members", members)
         InputGuard.notEmpty("memberForces", memberForces)
+        val slenderness = if (nodes.isNotEmpty()) {
+            SlendernessClassifier.classifyAll(nodes, members, envelopes, bracing, code)
+        } else emptyList()
         return members.filter { it.materialType == FrameMaterialType.Concrete }.map { member ->
             val forces = memberForces.find { it.memberId == member.id }
             val diagram = memberDiagrams.find { it.memberId == member.id }
-            designSingleMember(member, forces, diagram, code, envelopes.find { it.memberId == member.id })
+            val envelope = envelopes.find { it.memberId == member.id }
+            if (member.memberType == FrameMemberType.Column) {
+                designColumnMember(member, nodes, envelope, slenderness.find { it.memberId == member.id }, code, bracing)
+            } else {
+                designSingleMember(member, forces, diagram, code, envelope)
+            }
         }
+    }
+
+    /**
+     * A column member, designed from the analysis. When the column design cannot run, the result says which input is missing
+     * and carries no verdict: the card prints that line instead of a row, and nothing here is a zero that reads as a result.
+     */
+    private fun designColumnMember(
+        member: FrameMember,
+        nodes: List<FrameNode>,
+        envelope: MemberForceEnvelope?,
+        slenderness: SlendernessCheck?,
+        code: DesignCode,
+        bracing: ColumnBracing
+    ): ConcreteMemberDesignResult {
+        val designed = FrameColumnDesigner.design(member, nodes, envelope, slenderness, code, bracing)
+        val column = designed ?: FrameColumnDesign(
+            memberId = member.id,
+            assessed = false,
+            reason = when {
+                member.concreteSection == null -> "member ${member.id}: no concrete section entered"
+                envelope == null || envelope.endForceSets.isEmpty() ->
+                    "member ${member.id}: no load combination produced forces for it"
+                else -> "member ${member.id}: the member has no length"
+            }
+        )
+        val section = member.concreteSection ?: ConcreteSectionProps(0.0, 0.0, cover = 0.0)
+        return ConcreteMemberDesignResult(
+            memberId = member.id,
+            memberName = member.name.ifEmpty { "عضو ${member.id}" },
+            memberType = member.memberType,
+            section = section,
+            maxMoment = column.designMomentKnM,
+            maxShear = column.shearKn,
+            axialForce = column.axialKn,
+            asRequired = column.asRequiredMm2,
+            asProvided = column.asProvidedMm2,
+            barDia = column.barDia,
+            numBarsTop = column.numBars,
+            numBarsBot = column.numBars,
+            asTop = column.asProvidedMm2,
+            asBot = column.asProvidedMm2,
+            stirrupDia = column.tiesDia,
+            stirrupSpacing = column.tiesSpacingMm,
+            stirrupLegs = 2,
+            vuCapacity = column.shearCapacityKn,
+            momentUtilization = column.pmUtilization,
+            shearUtilization = column.shearUtilization,
+            governingMomentCombination = column.governingCombination,
+            governingShearCombination = column.governingCombination,
+            governingAxialCombination = column.governingCombination,
+            forcesFromEnvelope = envelope != null,
+            isSafe = column.isSafe,
+            warnings = column.warnings,
+            codeNotes = column.codeNotes,
+            column = column
+        )
     }
 
     /**
@@ -57,7 +127,8 @@ object ConcreteFrameDesign {
         // ── InputGuard (ADR-010) ──
         InputGuard.notNull("member", member)
         val p = CodeProvisions.forCode(code)
-        val section = member.concreteSection ?: ConcreteSectionProps(250.0, 500.0)
+        // A concrete member without a section has nothing to design against: refuse it instead of inventing a default section.
+        val section = InputGuard.notNull("concreteSection", member.concreteSection)
         val b = section.width
         val d = section.effectiveDepth
         val fcu = section.fcu
