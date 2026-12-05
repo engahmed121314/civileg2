@@ -39,7 +39,6 @@ class SBCAdvancedBeam {
         private const val LAMBDA = 1.0             // عامل الوزن للخرسانة العادية - SBC 304 §19.2.4
         private const val SBC_COVER_NORMAL = 40.0  // mm - الغطاء العادي - SBC 304 §7.7
         private const val SBC_COVER_CORROSIVE = 50.0 // mm - غطاء البيئة المالحة (الساحلية)
-        private const val SBC_MIN_WIDTH_SEISMIC = 250.0 // mm - أقل عرض زلزالي - SBC 304 §21.4
         private const val SBC_LONG_TERM_MULTIPLIER = 2.5  // معامل الانحراف طويل المدى للمناخ الحار
         private const val EPSILON_CU = 0.003       // إجهاد الخرسانة الأقصى - SBC 304 §22.2.2.1
         private const val EC_COEFFICIENT = 4700.0  // معامل مرونة الخرسانة - SBC 304 §19.2.2.1
@@ -1100,28 +1099,13 @@ class SBCAdvancedBeam {
     ): Pair<List<String>, List<String>> {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
-        val fcPrime = 0.8 * fcu
 
-        codeNotes.add("SBC 304 §21: Seismic Design Provisions")
+        codeNotes.add("SBC 304-CR-18 18.6: seismic provisions for beams of special moment frames")
 
-        // SBC 304 §21.4: أقل عرض للكمرات في المناطق الزلزالية
-        if (width < SBC_MIN_WIDTH_SEISMIC) {
-            warnings.add("SBC 304 §21.4: عرض الكمرة ${width.toInt()} مم < ${SBC_MIN_WIDTH_SEISMIC.toInt()} مم (الحد الأدنى الزلزالي)")
-            codeNotes.add("⚠ SBC 304 §21.4: Min beam width = 250mm in seismic zones")
-        } else {
-            codeNotes.add("SBC 304 §21.4: Beam width ${width.toInt()}mm ≥ 250mm ✓")
-        }
-
-        // SBC 304 §21.5: نسبة التسليح الأدنى للمناطق الزلزالية
-        val rhoMinSeismic = 0.25 * sqrt(fcPrime.coerceAtLeast(1.0)) / fy
-        codeNotes.add("SBC 304 §21.5: Seismic ρmin = 0.25√fc'/fy = ${"%.4f".format(rhoMinSeismic)}")
-
-        // SBC 304 §21.5: نسبة التسليح القصوى
-        val rhoMaxSeismic = 0.025
-        codeNotes.add("SBC 304 §21.5: Seismic ρmax = ${rhoMaxSeismic}")
-
-        // SBC 304 §21.5.2: نسبة الضغط إلى الشد عند الدعامات (As'/As ≥ 0.5)
-        codeNotes.add("SBC 304 §21.5.2: At joint faces, As'/As ≥ 0.5 (compression/tension ratio)")
+        // 18.6.2.1(b) and 18.6.3.1 are checked in SBCBeam.calculateFlexureReinforcement, which this page calls
+        // with the same load combination. That is where the check belongs: it compares the ratio against the
+        // steel actually provided, while this function runs before the flexure design and has no area to
+        // compare. Their statements, and any warning they raise, reach this page through the flexure result.
 
         // SBC 304 §21.5.1: الحد الأقصى للعمق/العرض
         val depthWidthRatio = depth / width
