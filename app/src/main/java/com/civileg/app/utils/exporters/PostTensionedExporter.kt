@@ -82,7 +82,8 @@ object PostTensionedExporter {
             "Effective Prestress Force" to "${f(losses.effectiveForce)} kN",
             "Flexural Capacity" to "${f(us.flexuralCapacity)} kN·m",
             "Required Moment" to "${f(us.requiredMoment)} kN·m",
-            "Shear Capacity" to (if (us.shearCapacity.isNaN()) "Did not run" else "${f(us.shearCapacity)} kN"),
+            "Shear Capacity" to (us.shearCapacity?.let { "${f(it)} kN" }
+                ?: "Did not run: ${us.shearVerdictReason}"),
             "Required Shear" to "${f(us.requiredShear)} kN",
             "Stirrups" to (us.requiredStirrups?.let {
                 "Ø${f(it.diameter, 0)} @ ${f(it.spacing, 0)} mm, ${it.legs} legs"
@@ -116,8 +117,9 @@ object PostTensionedExporter {
                 us.isFlexureSafe, "Ultimate limit state"
             ),
             SafetyCheck(
-                "Shear Capacity", us.requiredShear, us.shearCapacity, "kN",
-                us.isShearSafe, "Ultimate limit state"
+                "Shear Capacity", us.requiredShear, us.shearCapacity ?: Double.NaN, "kN",
+                us.isShearSafe, "Ultimate limit state",
+                notAssessed = us.shearCapacity == null
             ),
             // NaN, not zero: the reporter prints "---" for a value that does not exist, and a
             // 0.00 against 0.00 beside NOT ASSESSED would read as a comparison.
@@ -341,7 +343,15 @@ object PostTensionedExporter {
         row("Total losses percent", f(result.losses.totalPercent), "%")
         row("Flexural capacity", f(result.ultimateStrength.flexuralCapacity), "kN.m")
         row("Required moment", f(result.ultimateStrength.requiredMoment), "kN.m")
-        row("Shear capacity", f(result.ultimateStrength.shearCapacity), "kN")
+        val shearCapacity = result.ultimateStrength.shearCapacity
+        if (shearCapacity != null) {
+            row("Shear capacity", f(shearCapacity), "kN")
+        } else {
+            // The number is absent because the route did not run, so the sheet says that and repeats
+            // the engine's sentence naming the input it was missing.
+            row("Shear capacity", "Did not run", "kN")
+            row("Shear capacity note", result.ultimateStrength.shearVerdictReason, "")
+        }
         row("Required shear", f(result.ultimateStrength.requiredShear), "kN")
         row("Total deflection", f(result.deflection.totalDeflection), "mm")
         row("Allowable deflection", f(result.deflection.allowableDeflection), "mm")

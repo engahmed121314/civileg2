@@ -274,6 +274,10 @@ enum class TorsionVerdict { ASSESSED_SAFE, ASSESSED_FAILED }
 enum class PTAssessment { FAIL, INCOMPLETE, COMPLETE }
 
 /** What an unassessed torsion check is missing, in the words the sheet prints. */
+private const val SHEAR_NOT_ASSESSED_PREFIX = "Shear capacity is not checked: "
+private const val SHEAR_NOT_ASSESSED_FALLBACK =
+    "the simplified route's own conditions were not met, so it produced no capacity"
+
 private const val TORSION_NOT_ASSESSED =
     "Torsion is not checked on this page: no torsional moment and no closed-stirrup geometry are inputs, " +
         "so there is nothing to compare against a torsion capacity"
@@ -284,7 +288,11 @@ private const val TORSION_NOT_ASSESSED =
 data class UltimateStrengthResult(
     val flexuralCapacity: Double = 0.0,   // kN.m
     val requiredMoment: Double = 0.0,     // kN.m
-    val shearCapacity: Double = 0.0,      // kN
+    /** The shear capacity this lane computed, or null when its own route did not run: the ECP
+     *  simplified route needs its gate and its moment condition, and when either fails there is no
+     *  capacity to report. Null is not a pass and it is not a zero; [shearVerdictReason] says which
+     *  input the route was missing. */
+    val shearCapacity: Double?,           // kN
     val requiredShear: Double = 0.0,      // kN
     val torsionCapacity: Double = 0.0,    // kN.m
     val requiredTorsion: Double = 0.0,    // kN.m
@@ -312,13 +320,14 @@ data class UltimateStrengthResult(
      *  requirement. Filled by the engine so the design summary never classifies prose. */
     val warnings: List<String> = emptyList()
 ) {
-    /** Every check that was assessed passed. Torsion counts only when it was assessed, so an
-     *  unassessed torsion check can neither pass nor fail this. */
+    /** Every check that was assessed passed. Shear and torsion count only when they were assessed,
+     *  so an unassessed check of either can neither pass nor fail this. */
     val assessedChecksPassed: Boolean
-        get() = isFlexureSafe && isShearSafe && torsionVerdict != TorsionVerdict.ASSESSED_FAILED
+        get() = isFlexureSafe && (shearCapacity == null || isShearSafe) &&
+            torsionVerdict != TorsionVerdict.ASSESSED_FAILED
 
     /** True when no part of this section's strength check was left unassessed. */
-    val fullyAssessed: Boolean get() = torsionVerdict != null
+    val fullyAssessed: Boolean get() = torsionVerdict != null && shearCapacity != null
 
     /** Both facts at once, kept for a reader that wants one conservative answer: false for an
      *  unassessed check as well as for a failed one. Use [assessedChecksPassed] when the question is
@@ -406,6 +415,11 @@ data class PostTensionedResult(
      *  unless [assessment] is INCOMPLETE. */
     val assessmentReasons: List<String>
         get() = if (assessment == PTAssessment.INCOMPLETE) buildList {
+            if (ultimateStrength.shearCapacity == null) {
+                add(SHEAR_NOT_ASSESSED_PREFIX + ultimateStrength.shearVerdictReason.ifBlank {
+                    SHEAR_NOT_ASSESSED_FALLBACK
+                })
+            }
             if (ultimateStrength.torsionVerdict == null) add(TORSION_NOT_ASSESSED)
         } else emptyList()
 }

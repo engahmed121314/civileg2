@@ -394,10 +394,23 @@ private fun PostTensionedResultContent(
             ResultRow("φMn", "${fmt(result.ultimateStrength.flexuralCapacity)} kN.m")
             ResultRow("Mu required", "${fmt(result.ultimateStrength.requiredMoment)} kN.m")
             ResultRow("Flexure utilization", "${fmt(result.ultimateStrength.flexuralUtilization * 100)}%")
-            ResultRow("Shear capacity", if (result.ultimateStrength.shearCapacity.isNaN()) "Not checked / لم يُفحص" else "${fmt(result.ultimateStrength.shearCapacity)} kN")
+            result.ultimateStrength.shearCapacity?.let { ResultRow("Shear capacity", "${fmt(it)} kN") }
             ResultRow("Shear required", "${fmt(result.ultimateStrength.requiredShear)} kN")
             result.ultimateStrength.requiredStirrups?.let { s ->
                 ResultRow("Stirrups", "${s.legs}Ø${s.diameter.toInt()} @ ${fmt(s.spacing)} mm")
+            }
+            // A shear check that did not run leaves the table and is named here with the engine's own
+            // sentence, which says which input the route was missing. The row above is not a zero.
+            if (result.ultimateStrength.shearCapacity == null) {
+                Spacer(Modifier.height(4.dp))
+                AppText(
+                    stringResource(
+                        R.string.fs_checks_not_run,
+                        "Shear capacity: " + result.ultimateStrength.shearVerdictReason
+                    ),
+                    fontSize = 11.sp,
+                    color = Color(0xFFF57C00)
+                )
             }
         }
 

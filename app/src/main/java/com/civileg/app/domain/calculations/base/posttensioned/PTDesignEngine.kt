@@ -606,7 +606,7 @@ class PTDesignEngine(private val params: PTCodeParams) {
         return UltimateStrengthResult(
             flexuralCapacity = muCap,
             requiredMoment = muReq,
-            shearCapacity = shearCap,
+            shearCapacity = if (shearCap.isNaN()) null else shearCap,
             requiredShear = vuReq,
             flexuralUtilization = flexUtil,
             shearUtilization = shearUtil,
@@ -1057,6 +1057,9 @@ enum class EcpShearVerdict {
  * the note names the inputs the uncracked route needs instead of inventing a verdict.
  */
 internal fun ecpShearVerdict(c: EcpShearCheck): EcpShearVerdict? = when {
+    // No q_u means the route never produced a number, so it cannot say the section is inadequate
+    // either. The reason sentence names the missing quantity.
+    c.qu.isNaN() -> null
     !c.sectionAdequate -> EcpShearVerdict.SECTION_INADEQUATE
     !c.applicable -> null
     c.utilization > 1.0 -> EcpShearVerdict.WEB_REINFORCEMENT_REQUIRED
@@ -1068,10 +1071,14 @@ internal fun ecpShearVerdict(c: EcpShearCheck): EcpShearVerdict? = when {
  * recompute anything. It says which case governed, and in the web-reinforcement case what is missing.
  */
 internal fun ecpShearVerdictReason(c: EcpShearCheck): String = when {
+    c.qu.isNaN() ->
+        "q_u has no value: the width or the shear depth is zero, so the route was not run"
     !c.sectionAdequate ->
         "qu = ${"%.3f".format(c.qu)} N/mm2 exceeds q*u,max = ${"%.3f".format(c.quMax)} N/mm2: the section is inadequate whatever the web reinforcement"
     !c.applicable && !c.gatePass ->
         "the Eq 5-21 gate is not met: fpe Ap = ${"%.1f".format(c.gatePrestressForce)} kN against 0.40 (As fy + Ap fpu) = ${"%.1f".format(c.gateResistance)} kN, so the clause requires the uncracked expressions"
+    !c.applicable && c.momentRatio.isNaN() ->
+        "no factored moment is given, so Q_u d_p/M_u has no value and the simplified route's own condition cannot be met"
     !c.applicable ->
         "Qu dp/Mu = ${"%.3f".format(c.momentRatio)} exceeds 1.0, so the clause requires the uncracked expressions"
     c.utilization > 1.0 ->
