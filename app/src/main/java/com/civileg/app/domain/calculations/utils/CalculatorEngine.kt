@@ -149,7 +149,9 @@ class CalculatorEngine @Inject constructor(
     }
 
     @Parcelize
-    data class DesignSafetyCheck(val name: String, val value: Double, val limit: Double, val unit: String, val isSafe: Boolean, val notAssessed: Boolean = false) : Parcelable
+    data class DesignSafetyCheck(val name: String, val value: Double, val limit: Double, val unit: String, val isSafe: Boolean, val notAssessed: Boolean = false,
+        /** Why the check did not run, when the engine that produced it said so. Blank when the engine records no reason. */
+        val description: String = "") : Parcelable
 
     @Parcelize
     data class BOQSummary(val concreteM3: Double, val steelKg: Double, val totalCost: Double, val currency: String = "USD") : Parcelable
@@ -3091,7 +3093,7 @@ class CalculatorEngine @Inject constructor(
         )
 
         val checks = res.safetyChecks.map {
-            DesignSafetyCheck(it.name, it.value, it.limit, it.unit, it.isSafe, notAssessed = it.notAssessed)
+            DesignSafetyCheck(it.name, it.value, it.limit, it.unit, it.isSafe, notAssessed = it.notAssessed, description = it.description)
         }
 
         val ref = codeNoteRef(code)
@@ -3267,8 +3269,8 @@ class CalculatorEngine @Inject constructor(
         val checks = res.safetyChecks.map {
             if (it.name == "Stem Flexure")
                 // value = steel provided (the bars on the sheet), limit = steel required; PASS when provided >= required.
-                DesignSafetyCheck(it.name, stemProvided, it.limit, checkUnit(it.name), stemProvided + 1e-6 >= it.limit)
-            else DesignSafetyCheck(it.name, it.value, it.limit, checkUnit(it.name), it.isSafe)
+                DesignSafetyCheck(it.name, stemProvided, it.limit, checkUnit(it.name), stemProvided + 1e-6 >= it.limit, description = it.description)
+            else DesignSafetyCheck(it.name, it.value, it.limit, checkUnit(it.name), it.isSafe, description = it.description)
         }.toMutableList()
         val stemBarsOk = checks.firstOrNull { it.name == "Stem Flexure" }?.isSafe ?: true
 
