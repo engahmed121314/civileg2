@@ -88,7 +88,7 @@ object BoqEstimator {
         mark: String = "Stair"
     ): List<BoqRow> {
         // A case that is not an assessed design has no quantities to bill: no rows, not a thrown export.
-        if (!com.civileg.app.utils.StairResultGate.isDesignUsable(result.analysisStatus)) return emptyList()
+        if (!com.civileg.app.utils.StairResultGate.isDesignUsable(result)) return emptyList()
         val geometry = StairFlightGeometry.from(result.span, result.riser, result.tread)
         val runM = geometry.runMm / 1000.0
         val riseM = geometry.riseMm / 1000.0

@@ -421,7 +421,21 @@ fun StairScreen(
             }
 
             result?.let { res ->
-                val designUsable = com.civileg.app.utils.StairResultGate.isDesignUsable(res.analysisStatus)
+                if (res.calculationFailed) {
+                    item { SectionHeader(stringResource(R.string.stair_results), R.drawable.ic_calculator) }
+                    item {
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.2f)),
+                            shape = RoundedCornerShape(16.dp)
+                        ) {
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                AppText(stringResource(R.string.st_calc_failed))
+                            }
+                        }
+                    }
+                    return@let
+                }
+                val designUsable = com.civileg.app.utils.StairResultGate.isDesignUsable(res)
                 item { SectionHeader(stringResource(R.string.stair_results), R.drawable.ic_calculator) }
 
                 if (!designUsable) {
@@ -631,7 +645,7 @@ fun StairScreen(
                                 }
                             },
                             modifier = Modifier.weight(1f),
-                            enabled = !isExporting && res.analysisStatus != com.civileg.app.domain.calculations.base.StairAnalysisStatus.UNSUPPORTED_CASE,
+                            enabled = !isExporting && com.civileg.app.utils.StairResultGate.isDesignUsable(res),
                             loading = isExporting,
                             icon = Icons.Default.PictureAsPdf
                         )
@@ -639,7 +653,7 @@ fun StairScreen(
                         AppButton(
                             label = stringResource(R.string.save),
                             onClick = { showSaveDialog = true },
-                            enabled = res.analysisStatus != com.civileg.app.domain.calculations.base.StairAnalysisStatus.UNSUPPORTED_CASE,
+                            enabled = com.civileg.app.utils.StairResultGate.isDesignUsable(res),
                             modifier = Modifier.weight(1f),
                             icon = Icons.Default.Save,
                             containerOverride = MaterialTheme.colorScheme.secondary,
@@ -727,7 +741,7 @@ fun StairScreen(
         }
         // PDF drawing capture area (invisible, renders at viewMode=0). Never composed for a case with no design:
         // a cantilever result has slab thickness 0 and ProfessionalStairDrawing rejects it, which crashed the app.
-        result?.takeIf { com.civileg.app.utils.StairResultGate.isDesignUsable(it.analysisStatus) }?.let { res ->
+        result?.takeIf { com.civileg.app.utils.StairResultGate.isDesignUsable(it) }?.let { res ->
             val geometry = StairFlightGeometry.from(res.span, res.riser, res.tread)
             val codeAwareCover = when (res.code) {
                 DesignCode.ACI -> 38.0

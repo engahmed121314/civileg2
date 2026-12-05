@@ -418,7 +418,9 @@ class CalculatorEngine @Inject constructor(
         val documentaryBasisLabel: String = "Edition verification incomplete",
         /** Measured flexure-row ratio (unclamped) or null; utilizationRatio below is a clamped legacy scalar and is not engineering data. */
         val flexureRatio: Double? = null,
-        val flexureRatioBasis: String = ""
+        val flexureRatioBasis: String = "",
+        /** True when the design body threw: this result holds no engineering data, so nothing may be drawn, saved or exported. Set only by the catch-all in designStaircase. */
+        val calculationFailed: Boolean = false
     ) : Parcelable
 
     @Parcelize
@@ -2936,7 +2938,7 @@ class CalculatorEngine @Inject constructor(
             )
         } catch (e: Exception) {
             // ADR-010: لا تُرجع isSafe=true عند الفشل — loud failure, no silent safe
-            StairResult(type = type, thickness = 150.0, reinforcement = ReinforcementBar(), distributionReinforcement = ReinforcementBar(), isSafe = false, concreteVolume = 0.0, steelWeight = 0.0, cost = 0.0, code = code, riser = riser, tread = tread, stairWidthMm = stairWidthMm,
+            StairResult(type = type, thickness = 150.0, reinforcement = ReinforcementBar(), distributionReinforcement = ReinforcementBar(), isSafe = false, concreteVolume = 0.0, steelWeight = 0.0, cost = 0.0, code = code, riser = riser, tread = tread, stairWidthMm = stairWidthMm, calculationFailed = true,
                 suggestions = listOf("Calculation failed: ${e.message?.take(200) ?: "Unknown error"} / فشل الحساب"))
         }
     }
