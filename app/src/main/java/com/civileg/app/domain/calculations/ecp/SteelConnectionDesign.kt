@@ -1157,7 +1157,8 @@ class SteelConnectionDesign {
      * اللحام: عند [ecpWeldRules] = true يُصمَّم بقواعد ECP 205 LRFD الفصل 9 ([designEcpWeldedConnection])،
      * ولا يُعدّ مكافئاً لصيغة AISC 360 J2؛ وعند false (استدعاء محرك AISC) تبقى صيغة J2.
      * المسامير: فحوص J3/J4 المنفذة أعلاه.
-     * Fu للمعدن الأساسي في لحام ECP = [grade].fu.
+     * Fu وFy للمعدن الأساسي: عند [ecpWeldRules] = true من الجدول 1.1 في ECP 205 LRFD حسب سُمك اللوح (الدرجات St 37 و44 و52)،
+     * وعند false تبقى قيم الدرجة في الكيان كما هي (ACI وSBC لا تتغير).
      * نقطة الدخول الموحدة الأكواد الثلاثة: ECP هنا، SBC في SBCSteelDesignEngine.designConnection،
      * وACI يفوّض إليها (انظر AISCSteelDesignEngine.designConnection).
      */
@@ -1178,6 +1179,20 @@ class SteelConnectionDesign {
         val codeNotes = mutableListOf<String>()
         val calculations = StringBuilder()
 
+        // Strength of the plate: ECP reads Table 1.1 by the plate thickness; the AISC call keeps the entity grade's values.
+        if (ecpWeldRules) {
+            EcpGradeBridge.refusal(grade, plateThickness)?.let { (ar, en) ->
+                return ConnectionDesignResult(
+                    connectionType = connectionType, capacity = 0.0, appliedForce = appliedForce, utilizationRatio = 0.0,
+                    isSafe = false, detailedCalculations = ar, warnings = listOf(ar), codeNotes = listOf(en),
+                    endPlateThickness = plateThickness
+                )
+            }
+        }
+        val plateStrength = if (ecpWeldRules) EcpGradeBridge.strength(grade, plateThickness) else null
+        val fuPlateUsed = plateStrength?.fuMpa ?: grade.fu
+        val fyPlateUsed = plateStrength?.fyMpa ?: grade.fy
+
         var capacity = 0.0
         var isSafe = false
 
@@ -1191,8 +1206,8 @@ class SteelConnectionDesign {
                     boltConnectionType = connectionType.connectionType,
                     appliedShear = appliedForce,
                     plateThickness = plateThickness,
-                    fuPlate = grade.fu,
-                    fyPlate = grade.fy
+                    fuPlate = fuPlateUsed,
+                    fyPlate = fyPlateUsed
                 )
                 // controllingCapacity is per bolt (BEARING/SLIP) → total = × n
                 capacity = r.controllingCapacity * connectionType.numberOfBolts
@@ -1214,7 +1229,7 @@ class SteelConnectionDesign {
             is ConnectionType.Welded -> {
                 val r = weldByRules(
                     ecpWeldRules, connectionType.weldType, connectionType.weldSize, connectionType.weldLength,
-                    connectionType.electrodeType, grade.fu, appliedForce, plateThickness
+                    connectionType.electrodeType, fuPlateUsed, appliedForce, plateThickness
                 )
                 capacity = r.capacity
                 isSafe = r.isSafe
@@ -1248,12 +1263,12 @@ class SteelConnectionDesign {
                     boltConnectionType = connectionType.bolted.connectionType,
                     appliedShear = appliedForce * 0.6,
                     plateThickness = plateThickness,
-                    fuPlate = grade.fu,
-                    fyPlate = grade.fy
+                    fuPlate = fuPlateUsed,
+                    fyPlate = fyPlateUsed
                 )
                 val welded = weldByRules(
                     ecpWeldRules, connectionType.welded.weldType, connectionType.welded.weldSize, connectionType.welded.weldLength,
-                    connectionType.welded.electrodeType, grade.fu, appliedForce * 0.4, plateThickness
+                    connectionType.welded.electrodeType, fuPlateUsed, appliedForce * 0.4, plateThickness
                 )
                 val boltTotal = bolted.controllingCapacity * connectionType.bolted.numberOfBolts
                 capacity = boltTotal + welded.capacity

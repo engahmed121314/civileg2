@@ -46,14 +46,15 @@ class EcpSteelPhiTest {
     @Test
     fun compressionPhiIs080() {
         // λ = K·L/ry = 3000/33.5 = 89.55
-        // Fe = π²E/λ² = 246.14 MPa; Fcr = 0.658^(240/246.14)×240 = 159.58 MPa (inelastic)
-        // φPn = 0.80 × 159.58 × 5380/1000 = 686.8 kN (AISC's 0.90 would give 772.7)
+        // St 37, thickest element 10.7 mm, so ECP 205 LRFD Table 1.1 gives Fy = 2.40 t/cm2 = 235.36 MPa
+        // Fe = π²E/λ² = 246.14 MPa; Fcr = 0.658^(235.36/246.14)×235.36 = 157.73 MPa (inelastic)
+        // φPn = 0.80 × 157.73 × 5380/1000 = 678.9 kN (0.90 would give 763.7)
         val r = SteelDesignEngine().checkColumnCompression(
             Pu = 343.4, section = ipe300, grade = SteelDesignEngine.SteelGrade.ST37,
             K = 1.0, L = 3000.0
         )
-        assertEquals(343.4 / 686.818, r.axialCheck.utilizationRatio, 0.001)
-        assertTrue("φPn must be 0.80×858.5 = 686.8, got: ${r.axialCheck.details}",
-            r.axialCheck.details.contains("φPn=686.8"))
+        assertEquals(343.4 / 678.874, r.axialCheck.utilizationRatio, 0.001)
+        assertTrue("φPn must be 0.80×848.6 = 678.9, got: ${r.axialCheck.details}",
+            r.axialCheck.details.contains("φPn=678.9"))
     }
 }

@@ -27,6 +27,7 @@ import javax.inject.Inject
  * outranks incompleteness; an incomplete assessment (patch3) must never read as an all-clear.
  */
 internal fun steelMemberPdfStatus(res: SteelMemberResult): String = when {
+    res.refusal != null -> "NOT DESIGNED: " + (res.warningsEn.firstOrNull() ?: "the code does not cover this member")
     !res.isSafe -> "CHECK FAILS"
     !res.assessmentComplete -> "PRELIMINARY - a governing check is not computed for this section"
     else -> "CHECK PASSES (PRELIMINARY)"
