@@ -243,6 +243,8 @@ object CalculationValidator {
     fun inspectDeadLoadConsistency(memberType: String, dimensions: Map<String, Double>, reportedDL: Double): ValidationReport {
         val warnings = mutableListOf<String>()
         
+        // The thickness the slab self-weight was taken at, so the warning can print it.
+        var slabThicknessMm = 0.0
         val selfWeight = when(memberType) {
             "BEAM" -> {
                 val b = dimensions["width"] ?: 250.0
@@ -256,18 +258,27 @@ object CalculationValidator {
                 (b/1000.0) * (d/1000.0) * h * 25.0 // kN
             }
             "SLAB" -> {
-                val ts = dimensions["thickness"] ?: 150.0
-                (ts/1000.0) * 25.0 // kN/m2
+                slabThicknessMm = dimensions["thickness"] ?: 150.0
+                (slabThicknessMm/1000.0) * 25.0 // kN/m2
             }
             else -> 0.0
         }
 
         // Logic check: if reported DL is significantly lower than self-weight
         if (reportedDL > 0 && reportedDL < selfWeight * 0.95) {
-            val msg = if (memberType == "BEAM" || memberType == "SLAB") 
-                "Logic Warning: Input Dead Load ($reportedDL) is less than calculated self-weight ($selfWeight). Self-weight should be included in the input or handled by the engine."
-            else
-                "Logic Warning: Input Axial Dead Load ($reportedDL) is less than estimated column self-weight ($selfWeight). Check load path."
+            // A slab warning has to carry the comparison, not a caution: the design runs on the dead
+            // load as entered, so the engineer checks the entered value against the slab's own weight.
+            val msg = when (memberType) {
+                "SLAB" -> String.format(
+                    java.util.Locale.US,
+                    "Dead load entered %.2f kN/m2 is below this slab's own weight %.2f kN/m2 (%.0f mm x 25 kN/m3). The design uses the dead load as entered, so add the self-weight to it unless the input already includes it.",
+                    reportedDL, selfWeight, slabThicknessMm
+                )
+                "BEAM" ->
+                    "Logic Warning: Input Dead Load ($reportedDL) is less than calculated self-weight ($selfWeight). Self-weight should be included in the input or handled by the engine."
+                else ->
+                    "Logic Warning: Input Axial Dead Load ($reportedDL) is less than estimated column self-weight ($selfWeight). Check load path."
+            }
             warnings.add(msg)
         }
 

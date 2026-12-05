@@ -129,6 +129,9 @@ fun SlabScreen(
     LaunchedEffect(slabCrankOn) { viewModel.setCrankBottomBars(slabCrankOn) }
     
     val result by viewModel.result.observeAsState()
+    // Input-consistency warnings (for example a dead load below the slab's own weight). Both this
+    // screen and the PDF read this list, so a warning shown here is in the filed report too.
+    val validationReport by viewModel.validationReport.observeAsState()
     val solved by viewModel.solvedInputs.observeAsState()
     // Any edit makes the shown result stale: drop it and that field's old error.
     fun touch(id: String) { form.clear(id); viewModel.clearResult() }
@@ -564,6 +567,40 @@ fun SlabScreen(
                     item {
                         Card(modifier = Modifier.fillMaxWidth()) {
                             AppText("ACI 318-14 evaluated from SBC 304-CR-18 text", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(12.dp))
+                        }
+                    }
+                }
+
+                // The warning sits on the result it affects and states the comparison itself: the dead
+                // load as entered against the slab's own weight for the thickness that was designed.
+                val inputWarnings = validationReport?.warnings.orEmpty()
+                if (inputWarnings.isNotEmpty()) {
+                    item {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = Color(0x1AFF9800)),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Default.Warning, contentDescription = null, tint = Color(0xFFFF9800))
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    AppText(
+                                        stringResource(R.string.warnings),
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFFFF9800)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(6.dp))
+                                inputWarnings.forEach { w ->
+                                    AppText(
+                                        "• $w",
+                                        fontSize = AppFontSize.Small,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.padding(top = 2.dp)
+                                    )
+                                }
+                            }
                         }
                     }
                 }
