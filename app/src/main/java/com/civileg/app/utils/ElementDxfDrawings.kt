@@ -102,7 +102,7 @@ object ElementDxfDrawings {
         /** Stirrup legs from the design (2 = one closed stirrup; more adds straight internal legs in the section). */
         stirrupLegs: Int = 2,
         /** The design code the page selected ("ECP", "SBC" or "ACI"). Only ECP engages the cube-fcu lap path here; anything else keeps the unchanged no-lap output. */
-        code: String = "SBC"
+        code: String
     ): DxfDrawable = DxfDrawable { ex ->
         require(widthMm > 0 && depthMm > 0 && spanMm > 0 && bottomCount > 0 && bottomDiaMm > 0)
         val showElev = part == BeamSheetPart.ALL || part == BeamSheetPart.ELEVATION
@@ -766,20 +766,21 @@ object ElementDxfDrawings {
         } else {
             // ECP pages pass cube fcu with fcCylMpa = 0 (see the fcCylMpa doc): the ECP path splits bars longer than
             // the 12 m stock with ECP lap splices and prints the segment line; the f'c path (SBC/ACI) is unchanged.
-            // The code comes from the computed record when the caller supplies one: the two-way branch on fcCylMpa
-            // labelled every SBC and ACI design "SBC", and it labelled a design by an input rather than by the
-            // calculation that produced the numbers on the sheet. ecpStockWire only special-cases ECP, so SBC and ACI
-            // behave exactly as they did.
-            val slabCode = slabCtx?.code?.name ?: if (fcCylMpa <= 0.0) "ECP" else "SBC"
-            val wire1 = Detailing.ecpStockWire(slabCode, "1", lenMain, mainDiaMm, fyMpa, fcuMpa, false)
-            val wire2 = Detailing.ecpStockWire(slabCode, "2", lenSec, sec, fyMpa, fcuMpa, false)
+            // This value is a switch, not a code name: ecpStockWire returns null for anything but ECP and nothing here
+            // prints it - the printed code comes from codeLabel. It reads the record when the caller supplies one, and
+            // with no record it falls back to the strength form the page was fed, because cube strength is the ECP lane.
+            // An earlier comment here claimed the two-way branch labelled designs "SBC"; it never did, and the claim was
+            // wrong - corrected in this commit rather than left to be read as evidence.
+            val stockWireCode = slabCtx?.code?.name ?: if (fcCylMpa <= 0.0) "ECP" else ""
+            val wire1 = Detailing.ecpStockWire(stockWireCode, "1", lenMain, mainDiaMm, fyMpa, fcuMpa, false)
+            val wire2 = Detailing.ecpStockWire(stockWireCode, "2", lenSec, sec, fyMpa, fcuMpa, false)
             shapes += BarShape("1", listOf(0.0 to 0.0, lenMain to 0.0), mainDiaMm, spM, nMain, cutMm = wire1.first?.totalCutMm ?: Detailing.withLaps(lenMain, mainDiaMm, fyMpa, fcCylMpa, false).first, stock = wire1.first, basis = listOfNotNull(wire1.second))
             shapes += BarShape("2", listOf(0.0 to 0.0, lenSec to 0.0), sec, spS, nSec, cutMm = wire2.first?.totalCutMm ?: Detailing.withLaps(lenSec, sec, fyMpa, fcCylMpa, false).first, stock = wire2.first, basis = listOfNotNull(wire2.second))
             if (hasTop) {
                 val nTop3 = kotlin.math.floor((lyMm - 2.0 * coverMm) / topSpacingMm).toInt() + 1
                 val nTop4 = kotlin.math.floor((lxMm - 2.0 * coverMm) / topSpacingMm).toInt() + 1
-                val wire3 = Detailing.ecpStockWire(slabCode, "3", lenMain, topDiaMm, fyMpa, fcuMpa, false)
-                val wire4 = Detailing.ecpStockWire(slabCode, "4", lenSec, topDiaMm, fyMpa, fcuMpa, false)
+                val wire3 = Detailing.ecpStockWire(stockWireCode, "3", lenMain, topDiaMm, fyMpa, fcuMpa, false)
+                val wire4 = Detailing.ecpStockWire(stockWireCode, "4", lenSec, topDiaMm, fyMpa, fcuMpa, false)
                 shapes += BarShape("3", listOf(0.0 to 0.0, lenMain to 0.0), topDiaMm, topSpacingMm, nTop3, cutMm = wire3.first?.totalCutMm ?: Detailing.withLaps(lenMain, topDiaMm, fyMpa, fcCylMpa, false).first, stock = wire3.first, basis = listOfNotNull(wire3.second))
                 shapes += BarShape("4", listOf(0.0 to 0.0, lenSec to 0.0), topDiaMm, topSpacingMm, nTop4, cutMm = wire4.first?.totalCutMm ?: Detailing.withLaps(lenSec, topDiaMm, fyMpa, fcCylMpa, false).first, stock = wire4.first, basis = listOfNotNull(wire4.second))
             }
@@ -884,7 +885,7 @@ object ElementDxfDrawings {
         columnDepthMm: Double,
         fyMpa: Double = 0.0,
         fcuMpa: Double = 0.0,
-        code: String = "SBC",
+        code: String,
         reviewNotes: List<String> = emptyList(),
         column: ColumnStarterData? = null,
         /** Uniform soil pressure from the calc, kPa; > 0 draws the pressure diagram under the section. 0 = not drawn. */
@@ -1555,7 +1556,7 @@ object ElementDxfDrawings {
         /** Cube strength fcu in MPa (ECP pages). */
         fcuMpa: Double = 0.0,
         /** Selected design code; "ECP" + [fyMpa] > 0 + [fcuMpa] > 0 engages the ECP stock-split laps. Any other value keeps the sheet unchanged. */
-        code: String = "SBC"
+        code: String
     ): DxfDrawable = DxfDrawable { ex ->
         require(lengthMm > 0 && widthMm > 0 && thicknessMm > 0)
         // An ECP sheet without the real fy/fcu would silently skip the stock-split laps: refuse, never draw it quietly.
@@ -2444,7 +2445,7 @@ object ElementDxfDrawings {
         /** Cube strength fcu in MPa (ECP pages). */
         fcuMpa: Double = 0.0,
         /** Selected design code; "ECP" + [fyMpa] > 0 + [fcuMpa] > 0 engages the ECP stock-split laps. Any other value keeps the sheet unchanged. */
-        code: String = "SBC"
+        code: String
     ): DxfDrawable = DxfDrawable { ex ->
         val c = coverMm
         val x1 = col1DepthMm / 2.0
