@@ -1179,7 +1179,7 @@ class ACIAdvancedSlab {
         fy: Double,
         totalLoad: Double
     ): SlabDesignResult {
-        val lx = slab.shortSpan / 1000.0
+        val lx = slab.shortSpan  // م - the page labels the span in metres
         val netLoad = max(0.2 * totalLoad, totalLoad - slab.prestressForce * 0.1)
         val Mu = netLoad * lx * lx / 12.0
         return designFlexureRnRho(Mu, fcPrime, fy, slab.thickness)

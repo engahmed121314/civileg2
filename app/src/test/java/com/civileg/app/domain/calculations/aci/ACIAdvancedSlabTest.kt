@@ -501,4 +501,39 @@ class ACIAdvancedSlabTest {
         assertTrue("As_rib = $ribAs mm2", ribAs > 165.0 && ribAs < 200.0)
     }
 
+
+    /**
+     * Post-tensioned: a 5.0 m span at 200 mm under wu = 11.2 with 1000 kN of prestress. The balanced net load is
+     * max(0.2 x 11.2, 11.2 - 100) = 2.24 kN/m2, so Mu = 2.24 x 25.0 / 12 = 4.67 kN.m/m and Rn = 0.17 at d = 174,
+     * which sits on the minimum-steel floor at 507 mm2/m. The span was divided by 1000, so Mu was a million times
+     * too small and Rn read 0.00.
+     */
+    @Test
+    fun testPostTensioned_spanIsReadInMetres() {
+        val slabType = SlabType.PostTensioned(
+            thickness = 200.0,
+            shortSpan = 5.0,
+            longSpan = 6.0,
+            tendonType = TendonType.BONDED,
+            prestressForce = 1000.0,
+            eccentricity = 50.0,
+            supportConditions = supportConditions
+        )
+
+        val result = engine.designSlab(
+            slabType = slabType,
+            fcu = 30.0,
+            fy = 420.0,
+            deadLoad = 5.0,
+            liveLoad = 3.0,
+            inventory = null,
+            loadCombination = LoadCombination.DEAD_LIVE
+        )
+
+        val notes = result.flexureResult.codeNotes
+        val rn = notes.first { it.startsWith("Rn = Mu") }
+        assertTrue(rn, rn.contains("0.17"))
+        assertEquals(507.4, result.flexureResult.requiredReinforcement, 15.0)
+    }
+
 }
