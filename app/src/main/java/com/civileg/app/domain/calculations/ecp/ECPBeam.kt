@@ -98,7 +98,7 @@ class ECPBeam : BeamDesign {
             val floorSteel = muMinFloor(fcu, fy) * Ag
             val relief = max(floorSteel, min(minSteel, 1.3 * astRequired))
             astRequired = relief
-            warnings.add("Minimum reinforcement applied per ECP 203-2025 4-2-1-2-4-c item 1, Eq 4-9 (ratios on b x d)")
+            warnings.add("Minimum reinforcement applied per ECP 203-2025 4-2-1-2-4-ح item 1, Eq 4-9 (ratios on b x d)")
         }
         
         // Bar choice and layout: the design reference and
