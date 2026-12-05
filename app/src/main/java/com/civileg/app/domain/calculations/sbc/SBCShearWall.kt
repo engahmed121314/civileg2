@@ -142,17 +142,17 @@ class SBCShearWall : ShearWallDesign {
         val horzRebar = sbcShear?.rebar ?: designHorizontalReinforcement(input, VcNominal, d)
         val unassessed = mutableListOf<String>()
         sbcFlex.reason?.let { unassessed.add("Flexure and axial: $it") }
-        unassessed.add("Slenderness: no SBC 304 slenderness limit implemented; not assessed")
-        if (input.wallType == WallType.COUPLED) unassessed.add("Coupling beam (SBC 304 18.10.7): not assessed")
+        unassessed.add("Slenderness: no SBC 304 slenderness limit is implemented, so this check did not run")
+        if (input.wallType == WallType.COUPLED) unassessed.add("Coupling beam (SBC 304 18.10.7): not modelled on this page, so this check did not run")
         if (input.wallType != WallType.ORDINARY) {
             val sigma = if (input.flangeThickness > 0.0) Double.NaN
                 else input.axialLoad * 1000.0 / (bw * Lw) + 6.0 * input.bendingMoment * 1e6 / (bw * Lw * Lw)
             unassessed.add(
-                if (sigma.isNaN()) "Boundary elements (SBC 304 18.10.6.3): flanged wall, effective flange stress not modelled; not assessed"
+                if (sigma.isNaN()) "Boundary elements (SBC 304 18.10.6.3): the flanged wall and its effective flange stress are not modelled, so this check did not run"
                 else if (sigma > 0.2 * input.fcu) String.format(
                     "Special boundary element required by 18.10.6.3 (extreme fibre stress %.1f MPa > 0.2 f'c = %.1f MPa, gross section); detailing 18.10.6.4 not implemented", sigma, 0.2 * input.fcu)
                 else String.format(
-                    "Special boundary element not required by 18.10.6.3 (%.1f MPa <= 0.2 f'c = %.1f MPa); end detailing 18.10.6.5 not assessed", sigma, 0.2 * input.fcu))
+                    "Special boundary element not required by 18.10.6.3 (%.1f MPa <= 0.2 f'c = %.1f MPa); end detailing 18.10.6.5 did not run", sigma, 0.2 * input.fcu))
         }
         if (sbcShear == null) {
             unassessed.add("Wall shear (SBC 304 11.5.4): Vu exceeds the 0.83 sqrt(f'c) h d limit or inputs invalid; see check row")
@@ -277,7 +277,7 @@ class SBCShearWall : ShearWallDesign {
     internal fun sbcFlexure(input: ShearWallInput): SbcFlex {
         if (input.flangeThickness > 0.0) return SbcFlex(null, "L/T flanged wall section is not modelled")
         if (input.wallType != WallType.ORDINARY) {
-            return SbcFlex(null, "special wall: placement of the concentrated end steel is not specified; not assessed")
+            return SbcFlex(null, "Special wall: the placement of the concentrated end steel is not specified, so this check did not run")
         }
         val lw = input.wallLength; val h = input.wallThickness; val fc = input.fcu; val fy = input.fy
         val pu = input.axialLoad; val mu = input.bendingMoment; val cover = input.clearCover
@@ -308,7 +308,7 @@ class SBCShearWall : ShearWallDesign {
             val grid = (0..400).map { i -> 0.5 + (cTop * 3.0 - 0.5) * (i / 400.0) * (i / 400.0) }
             val pts = grid.map { c -> Pair(c, sbcDesignPoint(lw, h, fc, fy, cd.layers, c)) }
             if (pts.zipWithNext().any { (p, q) -> q.second.first < p.second.first - 1e-9 }) {
-                return SbcFlex(null, "phi Pn is not monotonic in c for this section; not assessed")
+                return SbcFlex(null, "phi Pn is not monotonic in c for this section, so this check did not run")
             }
             if (pu > phiPnMax) { lastReason = "axial"; continue }
             if (pu > pts.last().second.first) { lastReason = "axial"; continue }
@@ -407,7 +407,7 @@ class SBCShearWall : ShearWallDesign {
             SbcShear(rebar, ShearWallSafetyCheck("Wall shear Vu <= phi Vn ($label 18.10.4)", vu, phiVn, "kN", false), note, null)
         } else {
             SbcShear(rebar, null, note,
-                "Wall shear (SBC 304 18.10.4 / 21.2.4.1): passes with phi = 0.75 but phi = 0.60 applies if Vn is below the shear at Mn; flexure not assessed, so not assessed")
+                "Wall shear (SBC 304 18.10.4 / 21.2.4.1): passes with phi = 0.75, but phi = 0.60 applies if Vn is below the shear at Mn; flexure did not run, so the phi for this row cannot be fixed and the row did not run")
         }
     }
 
