@@ -35,9 +35,15 @@ class HordiNoNotAssessedTest {
             SlabSupportCondition.UNSPECIFIED to ordinary,
             SlabSupportCondition.SIMPLY_SUPPORTED to DeflectionLoadingApplicability.UNDECLARED
         )
+        // The guard below proves a phrase is absent by iterating what the engine produced, so an engine that
+        // produced nothing satisfies it perfectly. These flags are the assertion that it had something to check.
+        var sawWarning = false
+        var sawNote = false
         DesignCode.entries.forEach { code ->
             cases.forEach { (support, loading) ->
                 val res = run(code, support, loading)
+                if (res.warnings.isNotEmpty()) sawWarning = true
+                if (res.codeNotes.isNotEmpty()) sawNote = true
                 res.warnings.forEach { warning ->
                     assertTrue(
                         "$code $support $loading: $warning",
@@ -52,5 +58,7 @@ class HordiNoNotAssessedTest {
                 }
             }
         }
+        assertTrue("no selection produced a warning, so the phrase guard proved nothing", sawWarning)
+        assertTrue("no selection produced a code note, so the phrase guard proved nothing", sawNote)
     }
 }
