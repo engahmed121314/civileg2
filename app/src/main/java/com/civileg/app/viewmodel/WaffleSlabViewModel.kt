@@ -177,21 +177,33 @@ class WaffleSlabViewModel @Inject constructor(
                 )
 
                 val resultsMap = mutableMapOf("Status" to res.verdict)
+                // A row whose value was never computed is not a result: it leaves the table and is
+                // named once, under it, with the reason. Neither the demand nor the capacity exists on
+                // this page, so there is no real number to keep next to an empty cell.
+                val notRun = mutableListOf<String>()
                 res.ribDesign?.let { rib ->
                     resultsMap["Internal rib X, calculated flexure only"] = WaffleSlabDesign.ribBarText(rib)
-                    resultsMap["Rib X utilization"] = "${(rib.utilizationRatio * 100).toInt()}%" + if (rib.shearReinforcement.concreteShearCapacity.isFinite()) "" else " (flexure only, shear not computed)"
+                    resultsMap["Rib X utilization"] = "${(rib.utilizationRatio * 100).toInt()}%" + if (rib.shearReinforcement.concreteShearCapacity.isFinite()) "" else " (flexure only, shear did not run)"
                     resultsMap["Rib X As provided / required, mm2"] = "${"%.0f".format(rib.flexureReinforcement.providedArea)} / ${"%.0f".format(rib.flexureReinforcement.requiredArea)}"
                     resultsMap["Rib X effective depth d, mm"] = "%.1f".format(rib.ribEffectiveDepthMm)
-                    resultsMap["Rib X shear demand Vu, kN"] = if (rib.shearDemandKn.isFinite()) "%.1f".format(rib.shearDemandKn) else "not computed"
-                    resultsMap["Rib X concrete shear capacity Vc, kN"] = if (rib.shearReinforcement.concreteShearCapacity.isFinite()) "%.1f".format(rib.shearReinforcement.concreteShearCapacity) else "not computed"
+                    listOf(
+                        "Rib X shear demand Vu, kN" to rib.shearDemandKn,
+                        "Rib X concrete shear capacity Vc, kN" to rib.shearReinforcement.concreteShearCapacity
+                    ).forEach { (label, v) -> if (v.isFinite()) resultsMap[label] = "%.1f".format(v) else notRun.add(label) }
                 }
                 res.ribDesignY?.let { rib ->
                     resultsMap["Internal rib Y, calculated flexure only"] = WaffleSlabDesign.ribBarText(rib)
-                    resultsMap["Rib Y utilization"] = "${(rib.utilizationRatio * 100).toInt()}%" + if (rib.shearReinforcement.concreteShearCapacity.isFinite()) "" else " (flexure only, shear not computed)"
+                    resultsMap["Rib Y utilization"] = "${(rib.utilizationRatio * 100).toInt()}%" + if (rib.shearReinforcement.concreteShearCapacity.isFinite()) "" else " (flexure only, shear did not run)"
                     resultsMap["Rib Y As provided / required, mm2"] = "${"%.0f".format(rib.flexureReinforcement.providedArea)} / ${"%.0f".format(rib.flexureReinforcement.requiredArea)}"
                     resultsMap["Rib Y effective depth d, mm"] = "%.1f".format(rib.ribEffectiveDepthMm)
-                    resultsMap["Rib Y shear demand Vu, kN"] = if (rib.shearDemandKn.isFinite()) "%.1f".format(rib.shearDemandKn) else "not computed"
-                    resultsMap["Rib Y concrete shear capacity Vc, kN"] = if (rib.shearReinforcement.concreteShearCapacity.isFinite()) "%.1f".format(rib.shearReinforcement.concreteShearCapacity) else "not computed"
+                    listOf(
+                        "Rib Y shear demand Vu, kN" to rib.shearDemandKn,
+                        "Rib Y concrete shear capacity Vc, kN" to rib.shearReinforcement.concreteShearCapacity
+                    ).forEach { (label, v) -> if (v.isFinite()) resultsMap[label] = "%.1f".format(v) else notRun.add(label) }
+                }
+                if (notRun.isNotEmpty()) {
+                    resultsMap["Not run"] = notRun.joinToString(", ") +
+                        ": rib shear did not run, because no admissible shear model applies to this rib at these inputs"
                 }
                 if (res.concreteVolume > 0.0) resultsMap["Actual geometry concrete volume, not a complete BOQ"] = "${"%.3f".format(res.concreteVolume)} m3"
                 res.safetyChecks.forEach { resultsMap[it.name] = "${it.calculated} / ${it.limit} ${it.unit}: ${if (it.passed) "PASS" else "FAIL"}" }
