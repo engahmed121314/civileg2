@@ -38,18 +38,30 @@ PACKAGE=$(python3 -c 'import json; print(json.load(open("app/build/outputs/apk/f
 if [ -z "$PACKAGE" ]; then exit 1; fi
 adb shell pm list packages | grep -F "$PACKAGE" || exit 1
 adb shell run-as "$PACKAGE" id || exit 1
-# The excluded set (Tank) writes no drawing or toolbox samples; pulling files/drawing-samples would fail the job after green tests.
-if [ "${SWEEP_SHARD:-}" = "excluded" ]; then exit "$TEST_EXIT"; fi
-mkdir -p app/build/drawing-samples
-adb exec-out run-as "$PACKAGE" tar -C files/drawing-samples -cf - . > app/build/drawing-samples.tar
-DRAWING_PULL_EXIT=$?
-tar -xf app/build/drawing-samples.tar -C app/build/drawing-samples
-DRAWING_UNPACK_EXIT=$?
-mkdir -p app/build/toolbox-samples
-adb exec-out run-as "$PACKAGE" tar -C files/toolbox-samples -cf - . > app/build/toolbox-samples.tar
-TOOLBOX_PULL_EXIT=$?
-tar -xf app/build/toolbox-samples.tar -C app/build/toolbox-samples
-TOOLBOX_UNPACK_EXIT=$?
+# A shard writes only the sample folders its own classes touch: the excluded set (Tank) writes drawing samples - the
+# report PDFs and the DXF it copies into files/drawing-samples/tank - and no toolbox samples; a toolbox shard is the
+# reverse. Pull a folder only when the run created it, so an absent folder is that shard's normal state, not a failure.
+# Pulling an absent folder failed the job after green tests, and skipping the pull for a whole shard threw away the
+# samples that shard did write, which is the evidence the shard exists to produce.
+pull_samples() { # $1: folder under the app's files dir; leaves PULL_EXIT and UNPACK_EXIT
+  PULL_EXIT=0
+  UNPACK_EXIT=0
+  if ! adb shell run-as "$PACKAGE" test -d "files/$1"; then
+    echo "no files/$1 in this run"
+    return 0
+  fi
+  mkdir -p "app/build/$1"
+  adb exec-out run-as "$PACKAGE" tar -C "files/$1" -cf - . > "app/build/$1.tar"
+  PULL_EXIT=$?
+  tar -xf "app/build/$1.tar" -C "app/build/$1"
+  UNPACK_EXIT=$?
+}
+pull_samples drawing-samples
+DRAWING_PULL_EXIT=$PULL_EXIT
+DRAWING_UNPACK_EXIT=$UNPACK_EXIT
+pull_samples toolbox-samples
+TOOLBOX_PULL_EXIT=$PULL_EXIT
+TOOLBOX_UNPACK_EXIT=$UNPACK_EXIT
 if [ "$TEST_EXIT" -ne 0 ]; then exit "$TEST_EXIT"; fi
 if [ "$DRAWING_PULL_EXIT" -ne 0 ] || [ "$DRAWING_UNPACK_EXIT" -ne 0 ]; then exit 1; fi
 if [ "$TOOLBOX_PULL_EXIT" -ne 0 ] || [ "$TOOLBOX_UNPACK_EXIT" -ne 0 ]; then exit 1; fi
