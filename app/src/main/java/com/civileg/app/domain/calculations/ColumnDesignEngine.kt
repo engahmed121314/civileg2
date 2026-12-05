@@ -256,7 +256,7 @@ object ColumnDesignEngine {
                 // ECPColumn lists the Eq 4-12-a note only when e <= max(0.05 t, 20 mm); the same domain gates the equation text below.
                 ecpAxialInDomain = ecpPm.codeNotes.contains(com.civileg.app.domain.entities.CodeReference.ECP.COLUMN_AXIAL)
                 val asReqCalc = ecpPm.astRequired
-                // ECP 203-2025 p.6-55 (PDF 246). ASSUMPTION: required concrete area = Ag (no calculated area in app).
+                // ECP 203-2025. ASSUMPTION: required concrete area = Ag (no calculated area in app).
                 val asMinECP = EcpColumnRules.minSteelArea(ag, ag, classification == "Long", lambdaB = lambdaMax)
                 // Max: 4% middle (no position input yet), 5% edge, 6% corner, 8% only at laps
                 val asMaxECP = EcpColumnRules.maxSteelRatio(EcpColumnRules.Position.MIDDLE) * ag
