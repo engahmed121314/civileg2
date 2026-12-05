@@ -362,4 +362,39 @@ class ACIAdvancedSlabTest {
         assertTrue(punching.shearHeadsRequired)
     }
 
+
+    /**
+     * The flat slab with drop panels takes the panel from the page in metres too. A 5.0 x 6.0 m panel gives
+     * Mo = wu x l2 x ln^2 / 8 = 11.2 x 6.0 x 25.0 / 8 = 210.0 kN.m, and the minimum thickness of ln/33 is
+     * 5000 / 33 = 151.5 mm. Before the fix the panel was divided by 1000, the minimum thickness came out 0.2 mm
+     * and no panel could ever be too thin.
+     */
+    @Test
+    fun testFlatSlab_panelIsReadInMetres() {
+        val slabType = SlabType.FlatSlab(
+            thickness = 200.0,
+            dropPanelThickness = 50.0,
+            dropPanelSize = 1200.0,
+            panelLength = 5.0,
+            panelWidth = 6.0,
+            columnSize = 400.0
+        )
+
+        val result = engine.designSlab(
+            slabType = slabType,
+            fcu = 30.0,
+            fy = 420.0,
+            deadLoad = 5.0,
+            liveLoad = 3.0,
+            inventory = null,
+            loadCombination = LoadCombination.DEAD_LIVE
+        )
+
+        assertEquals(151.5, result.flexureResult.minThickness, 1.0)
+        assertTrue(
+            result.flexureResult.codeNotes.any { it.contains("Mo=210.0 kN.m") },
+            result.flexureResult.codeNotes.joinToString("\n")
+        )
+    }
+
 }

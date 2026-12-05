@@ -285,8 +285,9 @@ class ACIAdvancedSlab {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
-        val ln = slab.panelLength / 1000.0
-        val l2 = slab.panelWidth / 1000.0
+        // The page supplies the panel in metres ("panel length" / "panel width"); dropPanelSize is millimetres.
+        val ln = slab.panelLength
+        val l2 = slab.panelWidth
         val h = slab.thickness
         val hDrop = slab.dropPanelThickness
         val dropSize = slab.dropPanelSize / 1000.0  // م
