@@ -14,6 +14,9 @@ import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.platform.app.InstrumentationRegistry
+import com.civileg.app.harness.ReachRect
+import com.civileg.app.harness.ReachRule
+import com.civileg.app.harness.ReachVerdict
 import java.io.File
 import java.util.Locale
 
@@ -188,26 +191,33 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
 
     private fun Rect.holds(p: Offset) = p.x >= left && p.x <= right && p.y >= top && p.y <= bottom
 
+    private fun box(r: Rect) = ReachRect(r.left, r.top, r.right, r.bottom)
+
     /**
-     * The part of the window a tap reaches: the page root, less the keyboard and less a bottom
-     * navigation bar. A control whose centre is behind the bar is composed and inside the window and
-     * still not tappable, because the tap is hit-tested to the bar: that is how a guarded press could
-     * pass every check and still reach nothing. A rail in landscape sits at a side and shortens
-     * nothing, so only a bar that spans the width is subtracted.
+     * Top edge of the keyboard's band, or null when it is not showing. It blocks a centre under it; it
+     * never shrinks the window for everything else.
      */
-    private fun tappableRect(): Rect {
-        val r = windowRect()
-        var bottom = r.bottom
+    private fun keyboardTop(): Float? {
         val ime = runCatching {
             ViewCompat.getRootWindowInsets(rule.activity.window.decorView)
                 ?.getInsets(WindowInsetsCompat.Type.ime())?.bottom ?: 0
         }.getOrDefault(0)
-        if (ime > 0) bottom = (bottom - ime).coerceAtLeast(r.top)
-        navRects().filter { it.width >= r.width * 0.6f && it.top > r.top }.minByOrNull { it.top }?.let { bar ->
-            bottom = minOf(bottom, bar.top)
-        }
-        return Rect(r.left, r.top, r.right, bottom)
+        if (ime <= 0) return null
+        return windowRect().bottom - ime
     }
+
+    /**
+     * The one verdict reach() and clickGuarded() both apply, so a control cannot clear the scroll guard
+     * and then die on the click guard.
+     *
+     * The window is the page root with nothing subtracted. Subtracting the navigation bar was wrong: a
+     * bar's own control comes out below the shortened window and is called unreachable, which is what
+     * killed seven sample tests at their first open() in run 47483954256. The rule tells the two apart
+     * by containment: a node inside a bar is the bar's control and is tappable, a node that only
+     * overlaps a bar has its centre behind it and is not.
+     */
+    private fun verdict(r: Rect): ReachVerdict =
+        ReachRule.verdict(box(r), box(windowRect()), navRects().map { box(it) }, keyboardTop())
 
     /**
      * Hides the keyboard when it is showing. A field's keyboard covers the bottom of the page, so a
@@ -262,36 +272,41 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         scrollTo(m)
         repeat(24) {
             val n = rule.onAllNodes(m).fetchSemanticsNodes().firstOrNull() ?: return
-            if (tappableRect().holds(n.boundsInRoot.center)) return
+            val v = verdict(n.boundsInRoot)
+            if (v.reachable) return
             if (!scrollStep(n.boundsInRoot)) {
-                throw AssertionError("reach: " + m.description + " cannot be reached: bounds=" + n.boundsInRoot +
-                    " window=" + tappableRect() + " and the page stopped moving")
+                throw AssertionError("reach: " + m.description + " " + v.text() + " and the page stopped moving")
             }
         }
         val n = rule.onAllNodes(m).fetchSemanticsNodes().firstOrNull() ?: return
-        if (!tappableRect().holds(n.boundsInRoot.center)) {
-            throw AssertionError("reach: " + m.description + " still outside the window after 24 steps: bounds=" +
-                n.boundsInRoot + " window=" + tappableRect())
+        val v = verdict(n.boundsInRoot)
+        if (!v.reachable) {
+            throw AssertionError("reach: " + m.description + " still unreachable after 24 steps: " + v.text())
         }
     }
 
     /**
-     * Clicks only when the target's centre is inside the window and clear of the navigation controls;
-     * otherwise fails with the bounds. A centre inside the window is not enough on its own: the
-     * window includes the bottom bar and any overlay above the target, and a tap there is hit-tested
-     * to whatever is on top, which is how a guarded press could still reach nothing.
+     * Clicks only when the reach rule says the target is tappable; otherwise fails with the case that
+     * fired and all three rects. A centre inside the window is not enough on its own: the window
+     * includes the bottom bar and any overlay above the target, and a tap there is hit-tested to
+     * whatever is on top, which is how a guarded press could still reach nothing.
      */
     private fun clickGuarded(target: SemanticsNodeInteraction, what: String) {
         val n = target.fetchSemanticsNode()
         val page = activityRoot()
         val inDialog = page != null && rootOf(n).boundsInRoot != page.boundsInRoot
-        val frame = if (inDialog) rootOf(n).boundsInRoot else tappableRect()
-        if (!frame.holds(n.boundsInRoot.center)) {
-            throw AssertionError("click target outside the window: " + what + " bounds=" + n.boundsInRoot + " window=" + frame)
-        }
-        if (!inDialog && navRects().any { it.holds(n.boundsInRoot.center) }) {
-            throw AssertionError("click target behind the navigation controls: " + what + " bounds=" + n.boundsInRoot +
-                " nav=" + navRects())
+        if (inDialog) {
+            // A dialog or a popup is its own window: measure it against that root, not against the page.
+            val own = rootOf(n).boundsInRoot
+            if (!own.holds(n.boundsInRoot.center)) {
+                throw AssertionError("click target outside its own window: " + what + " bounds=" + n.boundsInRoot +
+                    " window=" + own)
+            }
+        } else {
+            // The same rule reach() applied, from the same function: a control cannot clear the scroll
+            // guard and then die here, and every rejection says which case fired with all three rects.
+            val v = verdict(n.boundsInRoot)
+            if (!v.reachable) throw AssertionError("click target unreachable: " + what + " " + v.text())
         }
         target.performClick()
         rule.waitForIdle()
