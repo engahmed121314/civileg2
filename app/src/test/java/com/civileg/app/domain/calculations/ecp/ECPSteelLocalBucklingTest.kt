@@ -12,12 +12,12 @@ import kotlin.math.sqrt
  * C-65/C-66 regression: ECP steel local buckling, shear kv, and full Lr (F2-6).
  * All values hand-computed (no compiler in the fix environment).
  * Basis: AISC 360-16, adopted basis (ECP 205 text not available).
- *  - Table B4.1b case 10 (flange, flexure): λp = 0.38√(E/Fy), λr = 1.0√(E/Fy), printed p.16.1-18
- *  - Table B4.1b case 15 (web, flexure):    λp = 3.76√(E/Fy), λr = 5.70√(E/Fy), printed p.16.1-19
- *  - F3-1 noncompact flange interpolation, printed p.16.1-49
- *  - F2-5 Lp, F2-6 full Lr with rts per F2-7, printed p.16.1-48
- *  - F2-2 inelastic LTB, printed p.16.1-47
- *  - kv = 5.34 (G2.1(b)(2)(i)), printed p.16.1-71
+ *  - Table B4.1b case 10 (flange, flexure): λp = 0.38√(E/Fy), λr = 1.0√(E/Fy)
+ *  - Table B4.1b case 15 (web, flexure):    λp = 3.76√(E/Fy), λr = 5.70√(E/Fy)
+ *  - F3-1 noncompact flange interpolation
+ *  - F2-5 Lp, F2-6 full Lr with rts per F2-7
+ *  - F2-2 inelastic LTB
+ *  - kv = 5.34 (G2.1(b)(2)(i))
  *
  * Hand calculations, fy = 240 MPa, E = 200000 MPa:
  *   √(E/fy) = √833.3333 = 28.8675
@@ -116,8 +116,8 @@ class ECPSteelLocalBucklingTest {
         // Lb = 4000 mm: t = (4000−1702.0)/(5639.6−1702.0) = 0.58360
         // Mn = 1.0×(150.72 − (150.72−93.576)×0.58360) = 117.37 kN.m
         // Exercised through the public checkBeamMoment (calculateLtbCapacity is private):
-        // φMn = 0.85 × 117.37 = 99.77 (ECP 205-LRFD φb = 0.85, Al-Azhar CERM Table 5,
-        // printed p.254; AISC's 0.90 would give 105.6); details carry "Mn = 117.4".
+        // φMn = 0.85 × 117.37 = 99.77 (ECP 205-LRFD φb = 0.85, Al-Azhar CERM Table 5;
+        // AISC's 0.90 would give 105.6); details carry "Mn = 117.4".
         val moment = engine.checkBeamMoment(
             Mu = 95.0, section = ipe300, grade = SteelGrade.ST37, Lb = 4000.0, Cb = 1.0
         )
