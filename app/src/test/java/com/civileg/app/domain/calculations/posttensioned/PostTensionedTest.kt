@@ -10,6 +10,7 @@ import com.civileg.app.domain.calculations.base.posttensioned.PostTensionedEleme
 import com.civileg.app.domain.calculations.base.posttensioned.PostTensionedInput
 import com.civileg.app.domain.calculations.base.posttensioned.EcpShearVerdict
 import com.civileg.app.domain.calculations.base.posttensioned.PTAssessment
+import com.civileg.app.domain.calculations.base.posttensioned.PTAssessmentReason
 import com.civileg.app.domain.calculations.base.posttensioned.UltimateStrengthResult
 import com.civileg.app.domain.calculations.base.posttensioned.TorsionVerdict
 import com.civileg.app.domain.calculations.base.posttensioned.PTShearRowKind
@@ -482,8 +483,7 @@ class PostTensionedTest {
         assertTrue(ultimate.assessedChecksPassed)
         assertTrue(result.isSafe)
         assertEquals(PTAssessment.INCOMPLETE, result.assessment)
-        assertEquals(1, result.assessmentReasons.size)
-        assertTrue(result.assessmentReasons.single().contains("Torsion"))
+        assertEquals(listOf(PTAssessmentReason.TORSION_NOT_ASSESSED), result.assessmentReasonKinds)
     }
 
     @Test
@@ -494,7 +494,7 @@ class PostTensionedTest {
         val result = passing.copy(ultimateStrength = passing.ultimateStrength.copy(isFlexureSafe = false))
         assertFalse(result.ultimateStrength.assessedChecksPassed)
         assertEquals(PTAssessment.FAIL, result.assessment)
-        assertTrue(result.assessmentReasons.isEmpty())
+        assertTrue(result.assessmentReasonKinds.isEmpty())
     }
 
     @Test
@@ -626,7 +626,7 @@ class PostTensionedTest {
         assertTrue("an unassessed shear is not a failed check", result.ultimateStrength.assessedChecksPassed)
         assertFalse("but the verdict is not complete either", result.ultimateStrength.fullyAssessed)
         assertEquals(PTAssessment.INCOMPLETE, result.assessment)
-        assertTrue("the reason must name the shear", result.assessmentReasons.any { it.contains("Shear") })
+        assertEquals("the reason must name the shear", listOf(PTAssessmentReason.SHEAR_NOT_ASSESSED), result.assessmentReasonKinds)
     }
 
     @Test
