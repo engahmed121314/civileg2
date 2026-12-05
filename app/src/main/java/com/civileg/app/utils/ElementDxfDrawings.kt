@@ -1112,6 +1112,11 @@ object ElementDxfDrawings {
                     if (lapMm != null) {
                         ex.addDimensionV(Y(thicknessMm), Y(topYd), xd, "", offset = 120.0)
                         ex.addText(xd + 230.0, (Y(thicknessMm) + Y(topYd)) / 2.0 - tx * 0.35, "ls=" + fmt(lapMm), tx, "TEXT")
+                    } else if (code == "ACI") {
+                        // The same statement the elevation carries, in the same place in this view: the sheet
+                        // draws the starter detail twice and one silent view of an undimensioned stub is
+                        // enough to read the stub height as a lap.
+                        ex.addText(xd + 230.0, (Y(thicknessMm) + Y(topYd)) / 2.0 - tx * 0.35, "ls: NO ACI LAP CLAUSE HELD", tx, "TEXT")
                     }
                     ex.addDimensionV(Y(footYd), Y(thicknessMm), xd, "", offset = 120.0)
                     ex.addText(xd + 230.0, (Y(footYd) + Y(thicknessMm)) / 2.0 - tx * 0.35, "e=" + fmt(thicknessMm - footYd), tx, "TEXT")
