@@ -2886,6 +2886,15 @@ class CalculatorEngine @Inject constructor(
                 )
             )
 
+            // Acceptance is a derived verdict, not a standing hedge: it is complete when every check
+            // that ran passed and nothing was left out for a missing input. A row the engine could not
+            // assess does not pass, so it keeps acceptance incomplete through isSafe on its own.
+            val landingDesigned = type != StairType.DOG_LEG ||
+                (code == DesignCode.ECP && listOf(landingLengthMm, landingWidthMm, landingThicknessMm)
+                    .all { it != null && it.isFinite() && it > 0.0 })
+            val manualBarsApplied = manualMainDia == null || code == DesignCode.ECP
+            val acceptanceComplete = result.isSafe && landingDesigned && manualBarsApplied
+
             StairResult(
                 type = type,
                 thickness = defaultThickness,
@@ -2921,7 +2930,7 @@ class CalculatorEngine @Inject constructor(
                 adoptedRunMm = result.adoptedRunMm,
                 flightTopRebar = result.flightTopRebar,
                 landingRebar = result.landingRebar,
-                codeAcceptanceComplete = false,
+                codeAcceptanceComplete = acceptanceComplete,
                 quantityReview = quantityReview,
                 documentaryBasisLabel = ref,
                 qualificationNotes = (if (stepCantilever) listOf(
