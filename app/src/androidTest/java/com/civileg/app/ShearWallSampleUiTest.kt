@@ -68,7 +68,7 @@ class ShearWallSampleUiTest {
     private fun readPdfBack(file: File): String {
         val bytes = file.readBytes()
         assertTrue("export is not a finished PDF (no %%EOF): " + file.name,
-            String(bytes.takeLast(2048), Charsets.ISO_8859_1).contains("%%EOF"))
+            bytes.takeLast(2048).toByteArray().toString(Charsets.ISO_8859_1).contains("%%EOF"))
         PdfRenderer(ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)).use { renderer ->
             assertTrue("PDF has no page: " + file.name, renderer.pageCount >= 1)
             val page = renderer.openPage(0)
