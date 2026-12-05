@@ -133,6 +133,20 @@ class StairContractTest {
         assertTrue(rows[1].count > 1)
     }
 
+    @Test fun spiralStepCantileversFromTheCentralColumn() {
+        fun spiral() = engine().designStaircase(CalculatorEngine.StairType.SPIRAL,
+            4.0, 150.0, 300.0, 5.0, 4.0, 25.0, 360.0, 12, DesignCode.ECP, 1400.0)
+        val r = spiral()
+        assertEquals(StairAnalysisStatus.CASE_MODEL_IMPLEMENTED, r.analysisStatus)
+        assertTrue(r.safetyChecks.first { it.name == "Case model support" }.isSafe)
+        // Same statics as a cantilever step of the same width: the design span is the stair width.
+        val cant = engine().designStaircase(CalculatorEngine.StairType.CANTILEVER,
+            4.0, 150.0, 300.0, 5.0, 4.0, 25.0, 360.0, 12, DesignCode.ECP, 1400.0)
+        assertEquals(cant.thickness, r.thickness, 0.0)
+        assertEquals(cant.reinforcement.barString, r.reinforcement.barString)
+        assertEquals(listOf("01", "02"), BbsGenerator.generateStairBbs("ST1", r, r.stairWidthMm).map { it.barMark })
+    }
+
     @Test fun openWellIsDesignedPerFlight() {
         val openWell = engine().designStaircase(CalculatorEngine.StairType.TRIPLE_FLIGHT,
             4.0, 150.0, 300.0, 5.0, 4.0, 25.0, 360.0, 12, DesignCode.ECP, 1400.0,
