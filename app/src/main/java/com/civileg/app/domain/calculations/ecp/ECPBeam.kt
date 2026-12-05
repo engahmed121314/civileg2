@@ -187,6 +187,24 @@ class ECPBeam : BeamDesign {
         designShear: Double,
         axialLoad: Double,
         loadCombination: LoadCombination
+    ): ShearReinforcementResult = calculateShearReinforcement(
+        fcu, fy, width, effectiveDepth, designShear, axialLoad, loadCombination, totalDepthMm = 0.0
+    )
+
+    /**
+     * @param totalDepthMm overall section height h. The interface does not carry it, so callers that know it pass it
+     * here; 0.0 means unknown, and then only the width >= 400 mm class of 4-2-2-1-6(ب) can be applied (the
+     * "width exceeds depth" class needs h).
+     */
+    fun calculateShearReinforcement(
+        fcu: Double,
+        fy: Double,
+        width: Double,
+        effectiveDepth: Double,
+        designShear: Double,
+        axialLoad: Double,
+        loadCombination: LoadCombination,
+        totalDepthMm: Double
     ): ShearReinforcementResult {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
@@ -198,7 +216,7 @@ class ECPBeam : BeamDesign {
         
         val Vu = abs(designShear) * 1000  // N (القوة القصية التصميمية — always positive)
         
-        // مقاومة الخرسانة للقص — ECP 203-2025 البند ٤-٢-٤-١-٣-١ (مطبوع ص.٤-١٩):
+        // مقاومة الخرسانة للقص — ECP 203-2025 عائلة البند ٤-٢-٢، المعادلة (٤-٢٩) مطبوع ص ٤-١٩ (بدون رقم بند فرعي):
         // q_cu(uncracked) = 0.16√(fcu/γc) — معادلة (٤-٢٩)، ص ٤-١٩ (عتبة الاكتفاء بالخرسانة + الحد الأدنى)
         // q_cu(cracked)   = 0.12√(fcu/γc) — معادلة (٤-٣٠)، ص ٤-٢١ (نصيب الخرسانة عند وجود كانات)
         val qcuUncracked = 0.16 * sqrt(fcu / GAMMA_C)  // MPa (includes γc)
@@ -206,17 +224,17 @@ class ECPBeam : BeamDesign {
         val concreteShearCapacity = qcuUncracked * width * effectiveDepth / 1000  // kN
         InputGuard.finite("concreteShearCapacity", concreteShearCapacity)
         
-        // الحد الأدنى لنسبة التسليح الجذئي — معادلة (٤-٤٠) والبند ٤-٢-٤-١-٦(أ)، ص ٤-٢٣:
+        // الحد الأدنى لنسبة التسليح الجذئي — معادلة (٤-٤٠) والبند ٤-٢-٢-١-٦(أ)، ص ٤-٢٣:
         // μ_min = 0.4/fy وبحد أدنى 0.15% للصلب الأملس العادي (240) و0.10% لعالي المقاومة
         val muMin = max(0.4 / fy, if (fy <= 280.0) 0.0015 else 0.0010)
         val minStirrups = muMin * width * 1000 // mm²/m
         
-        // إجهاد حديد الكانات لا يتجاوز 420 ن/مم² — البند ٤-٢-٤-١-٦(هـ)، ص ٤-٢٣
+        // إجهاد حديد الكانات لا يتجاوز 420 ن/مم² — البند ٤-٢-٢-١-٦(هـ)، ص ٤-٢٣
         val fydWeb = minOf(fy, 420.0) / GAMMA_S
         
         var requiredStirrups = 0.0
         if (Vu / 1000 > concreteShearCapacity) {
-            // q_su = q_u - q_cu(cracked) — معادلة (٤-٣٣)، ص ٤-٢١؛ μ_st = q_su/(fy/γs) — معادلة (٤-٣٤)، ص ٤-٢٢
+            // q_su = q_u - q_cu(cracked) — معادلة (٤-٣٣)، ص ٤-٢١؛ μ_st = q_su/(fy/γs) — معادلة (٤-٣٤)، ص ٤-٢٣
             val excessShear = Vu - qcuCracked * width * effectiveDepth // N
             requiredStirrups = excessShear / (fydWeb * effectiveDepth) * 1000  // mm²/m
             requiredStirrups = max(requiredStirrups, minStirrups)
@@ -225,11 +243,15 @@ class ECPBeam : BeamDesign {
             warnings.add("Shear reinforcement at minimum per code")
         }
         
-        // اختيار قطر الكانة (8, 10, 12 مم) — بحد أدنى 8 مم طبقاً للبند ٤-٢-٤-١-٦(أ)، ص ٤-٢٣
+        // اختيار قطر الكانة (8, 10, 12 مم) — بحد أدنى 8 مم طبقاً للبند ٤-٢-٢-١-٦(أ)، ص ٤-٢٣
         val stirrupDiameter = if (width < 250) 8.0 else 10.0
         // الكمرات التي يساوي أو يزيد عرض جانبها عن 400 مم: كانات 4 فروع على الأقل
-        // والمسافة بين الفروع لا تزيد عن 250 مم — البند ٤-٢-٤-١-٦(ب)، ص ٤-٢٣
-        val stirrupLegs = if (width >= 400.0) maxOf(4, ceil(width / 250.0).toInt() + 1) else 2
+        // والمسافة بين الفروع لا تزيد عن 250 مم — البند ٤-٢-٢-١-٦(ب)، ص ٤-٢٣
+        // Read as "either class" (the broader reading, never fewer legs); compared with the total depth h, not d.
+        val fourLegClass = width >= 400.0 || (totalDepthMm > 0.0 && width > totalDepthMm)
+        // max(4, ceil((width - 2*cover)/250)+1), the 250 mm applying to the clear width between the outer legs, is the app's own leg-spacing choice on top of the code's 250 mm limit, not a code number:
+        // when the class applies the floor is 4 legs and the spacing rule can raise it.
+        val stirrupLegs = if (fourLegClass) maxOf(4, ceil((width - 2.0 * getMinCover()) / 250.0).toInt() + 1) else 2
         val stirrupArea = stirrupLegs * PI * stirrupDiameter * stirrupDiameter / 4
         
         // حساب التباعد
