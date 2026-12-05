@@ -285,12 +285,13 @@ class ACIAdvancedSlab {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
-        // The page supplies the panel in metres ("panel length" / "panel width"); dropPanelSize is millimetres.
+        // The page supplies the panel in metres ("panel length" / "panel width"), and the drop panel with it
+        // ("Drop size (m)", default 2.0).
         val ln = slab.panelLength
         val l2 = slab.panelWidth
         val h = slab.thickness
         val hDrop = slab.dropPanelThickness
-        val dropSize = slab.dropPanelSize / 1000.0  // م
+        val dropSize = slab.dropPanelSize  // م - the page labels it in metres
         val hTotal = h + hDrop
 
         codeNotes.add("=== ACI 8.10: Flat Slab with Drop Panels ===")
@@ -792,7 +793,7 @@ class ACIAdvancedSlab {
         wu: Double
     ): PunchingShearCheckResult {
         val hTotal = slab.thickness + slab.dropPanelThickness
-        val dropSize = slab.dropPanelSize  // مم
+        val dropSize = slab.dropPanelSize * 1000.0  // مم - the page labels it in metres
         val colSize = slab.columnSize       // مم
 
         // محيط الاختراق عند d/2 من حافة الـ drop panel

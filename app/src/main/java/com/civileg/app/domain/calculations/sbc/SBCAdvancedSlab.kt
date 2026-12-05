@@ -118,7 +118,7 @@ class SBCAdvancedSlab {
 
         return when (slabType) {
             is SlabType.FlatPlate -> designFlatPlate(fcu, fy, slabType.thickness, slabType.panelLength * 1000.0, slabType.panelWidth * 1000.0, slabType.columnSize, totalLoad, exposure)
-            is SlabType.FlatSlab -> designFlatSlabWithDropPanels(fcu, fy, slabType.thickness, slabType.dropPanelThickness, slabType.dropPanelSize, slabType.panelLength * 1000.0, slabType.panelWidth * 1000.0, slabType.columnSize, totalLoad, exposure)
+            is SlabType.FlatSlab -> designFlatSlabWithDropPanels(fcu, fy, slabType.thickness, slabType.dropPanelThickness, slabType.dropPanelSize * 1000.0, slabType.panelLength * 1000.0, slabType.panelWidth * 1000.0, slabType.columnSize, totalLoad, exposure)
             is SlabType.Hordi -> designOneWayHordiSlab(fcu, fy, slabType.totalThickness, slabType.ribWidth, slabType.ribSpacing, slabType.blockWidth, slabType.blockHeight, slabType.span * 1000.0, slabType.supportConditions, totalLoad, exposure)
             is SlabType.Waffle -> designTwoWayWaffleSlab(fcu, fy, slabType.totalThickness, slabType.ribWidth, slabType.ribDepth, slabType.ribSpacing, slabType.shortSpan * 1000.0, slabType.longSpan * 1000.0, 1500.0, totalLoad, slabType.supportConditions, exposure)
             is SlabType.Solid -> designFlatPlate(fcu, fy, slabType.thickness, slabType.shortSpan * 1000.0, slabType.longSpan * 1000.0, 300.0, totalLoad, exposure)

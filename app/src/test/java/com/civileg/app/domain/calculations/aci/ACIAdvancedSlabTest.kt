@@ -374,7 +374,7 @@ class ACIAdvancedSlabTest {
         val slabType = SlabType.FlatSlab(
             thickness = 200.0,
             dropPanelThickness = 50.0,
-            dropPanelSize = 1200.0,
+            dropPanelSize = 1.2,
             panelLength = 5.0,
             panelWidth = 6.0,
             columnSize = 400.0
@@ -410,7 +410,7 @@ class ACIAdvancedSlabTest {
         val slabType = SlabType.FlatSlab(
             thickness = 200.0,
             dropPanelThickness = 50.0,
-            dropPanelSize = 1200.0,
+            dropPanelSize = 1.2,
             panelLength = 5.0,
             panelWidth = 6.0,
             columnSize = 400.0
@@ -596,6 +596,44 @@ class ACIAdvancedSlabTest {
         val top = result.reinforcementLayout.topBars
         assertEquals(5.0, top.length, 0.01)
         assertEquals((5000.0 / top.spacing).toInt(), top.numberOfBars)
+    }
+
+
+    /**
+     * The drop panel is a plan dimension the page labels in metres: a 2.0 m drop in a 5.0 x 6.0 m bay is a real
+     * detail, and ACI 8.10.3 asks for at least L/6 = 0.83 m, so no warning is raised. The punching perimeter is then
+     * 2(2000 + 222) + 2(2000 + 222) = 8888 mm and the demand on the 250 mm total depth is 11.2 x (30.0 - 4.94)
+     * = 280.7 kN. While the drop was read as millimetres the extension check failed and the perimeter collapsed to
+     * 888 mm.
+     */
+    @Test
+    fun testFlatSlab_dropSizeIsReadInMetres() {
+        val slabType = SlabType.FlatSlab(
+            thickness = 200.0,
+            dropPanelThickness = 50.0,
+            dropPanelSize = 2.0,
+            panelLength = 5.0,
+            panelWidth = 6.0,
+            columnSize = 400.0
+        )
+
+        val result = engine.designSlab(
+            slabType = slabType,
+            fcu = 30.0,
+            fy = 420.0,
+            deadLoad = 5.0,
+            liveLoad = 3.0,
+            inventory = null,
+            loadCombination = LoadCombination.DEAD_LIVE
+        )
+
+        assertFalse(
+            result.flexureResult.warnings.any { it.contains("Drop size") },
+            result.flexureResult.warnings.joinToString("\n")
+        )
+        val punching = result.punchingShearCheck!!
+        assertEquals(8888.0, punching.criticalPerimeter, 1.0)
+        assertEquals(280.7, punching.appliedShear, 1.0)
     }
 
 }
