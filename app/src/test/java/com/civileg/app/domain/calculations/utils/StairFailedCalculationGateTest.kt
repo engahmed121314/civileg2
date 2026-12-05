@@ -3,7 +3,9 @@ package com.civileg.app.domain.calculations.utils
 import android.content.Context
 import android.graphics.Bitmap
 import androidx.test.core.app.ApplicationProvider
+import com.civileg.app.db.DesignDao
 import com.civileg.app.db.DesignRepository
+import com.civileg.app.db.StairDao
 import com.civileg.app.domain.calculations.base.StairAnalysisStatus
 import com.civileg.app.domain.calculations.base.StairSupportCondition
 import com.civileg.app.domain.entities.DesignCode
@@ -99,9 +101,10 @@ class StairFailedCalculationGateTest {
         assertNull("$producer: the bitmap captured before the guard is dropped, not carried into a PDF",
             vm.pendingDrawingBitmap)
 
-        // Saved project record: the view model and the repository both refuse it.
+        // Saved project record, view-model leg: the mocked repository is never asked, which proves
+        // StairViewModel.saveStair refuses. The repository's own guard is proven separately, below,
+        // because a mock of the repository cannot exercise a guard that lives inside it.
         vm.saveStair(1L, "ST1", result)
-        kotlinx.coroutines.runBlocking { repo.saveStairDesign(1L, "ST1", result) }
         coVerify(exactly = 0) { repo.saveStairDesign(any(), any(), any()) }
 
         // Bar schedule and quantities.
@@ -150,6 +153,55 @@ class StairFailedCalculationGateTest {
         assertEquals(0.0, r.steelWeight, 0.0)
         assertTrue("the failure is stated, not implied by zeros",
             r.suggestions.any { it.contains("Calculation failed") })
+    }
+
+    /**
+     * The real repository over relaxed DAOs. The guard lives inside saveStairDesign, so the class under
+     * test has to be the real one; only the DAOs are mocks, and they are the thing that must stay untouched.
+     */
+    private fun realRepository(designDao: DesignDao, stairDao: StairDao) = DesignRepository(
+        designDao, mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true),
+        mockk(relaxed = true), stairDao, mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true)
+    )
+
+    private fun assertRepositoryRefuses(result: CalculatorEngine.StairResult) {
+        val designDao = mockk<DesignDao>(relaxed = true)
+        val stairDao = mockk<StairDao>(relaxed = true)
+        val repository = realRepository(designDao, stairDao)
+
+        kotlinx.coroutines.runBlocking { repository.saveStairDesign(1L, "ST1", result) }
+
+        coVerify(exactly = 0) { designDao.insertDesign(any()) }
+        coVerify(exactly = 0) { stairDao.insertStair(any()) }
+    }
+
+    @Test
+    fun `the repository refuses a refused result before the database`() {
+        assertRepositoryRefuses(refusedThroughInput())
+    }
+
+    @Test
+    fun `the repository refuses a thrown result before the database`() {
+        assertRepositoryRefuses(thrownInsideTheDesign())
+    }
+
+    @Test
+    fun `the same repository writes a usable result, so the refusal is the guard and not the wiring`() {
+        val designDao = mockk<DesignDao>(relaxed = true)
+        val stairDao = mockk<StairDao>(relaxed = true)
+        val repository = realRepository(designDao, stairDao)
+        // The control is about wiring, not about the engine: the same failed result with the marker
+        // cleared and an implemented case is the one shape the repository is allowed to write.
+        val usable = refusedThroughInput().copy(
+            calculationFailed = false,
+            analysisStatus = StairAnalysisStatus.CASE_MODEL_IMPLEMENTED
+        )
+        assertTrue("the control must be a result the gate lets through", StairResultGate.isDesignUsable(usable))
+
+        kotlinx.coroutines.runBlocking { repository.saveStairDesign(1L, "ST1", usable) }
+
+        coVerify(exactly = 1) { designDao.insertDesign(any()) }
+        coVerify(exactly = 1) { stairDao.insertStair(any()) }
     }
 
     @Test
