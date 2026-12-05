@@ -2742,6 +2742,9 @@
     <string name="chk_st_top_steel" formatted="false">الحديد العلوي عند الركيزة (معادلة 6-2 / §6-2-1-3-2-9)</string>
     <string name="chk_st_shear_cap" formatted="false">مقاومة القص</string>
     <string name="chk_st_shear_conc" formatted="false">القص (خرسانة فقط، معادلة 4-29)</string>
+    <string name="chk_st_land_flex" formatted="false">انحناء البسطة (K ≤ Rmax/γc، جدول 4-1)</string>
+    <string name="chk_st_land_shear" formatted="false">قص البسطة (بلاطة، خرسانة فقط، معادلة 4-29)</string>
+    <string name="chk_st_entered_bottom" formatted="false">الحديد السفلي المُدخل مقابل حديد الانحناء المطلوب</string>
     <string name="chk_st_waist_a35" formatted="false">سمك البلاطة المائلة ≥ a/35 (معادلة 6-6a، حد أدنى للبلاطة في اتجاه واحد، بالقياس)</string>
     <string name="chk_st_waist_a10" formatted="false">سمك البلاطة المائلة ≥ a/10 (معادلة 6-6a، حد أدنى للبلاطة الكابولية، بالقياس)</string>
     <string name="chk_st_defl" formatted="false">الترخيم (جدول 4-10، حد النسبة Ln/t)</string>
