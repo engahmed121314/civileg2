@@ -6,6 +6,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.ksp)
+    alias(libs.plugins.room)
     alias(libs.plugins.hilt.android)
     alias(libs.plugins.compose.compiler)
     id("kotlin-parcelize")
@@ -54,10 +55,18 @@ android {
             arg("dagger.hilt.android.internal.disableAndroidSuperclassValidation", "true")
             arg("ksp.incremental", "false")
 
-            // Room writes the schema of every version here, and the migration tests read it back.
-            // Without it a migration can only be tested by opening a file on a device, which is
-            // how versions 8 to 15 went out untested.
-            arg("room.schemaLocation", "$projectDir/schemas")
+            // The Room schema export is NOT configured here. One KSP argument applies to every
+            // variant, so free and play would both write app/schemas/.../<version>.json and one
+            // variant can read the other's half-written file. That is the JsonDecodingException at
+            // $.database.identityHash / $.database.entities[n] that looks like a serialization bug
+            // and is a race. The Room Gradle plugin owns the export below.
+        }
+
+        // Room's own plugin writes the schema for each database version and makes every variant's
+        // KSP task depend on that write, so the file cannot be read half-written. The migration
+        // tests read the same directory back.
+        room {
+            schemaDirectory("$projectDir/schemas")
         }
 
         // Developer info for Play Store
