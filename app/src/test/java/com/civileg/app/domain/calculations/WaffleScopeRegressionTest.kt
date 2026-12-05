@@ -141,14 +141,14 @@ class WaffleScopeRegressionTest {
 
     @Test fun `900 mm rib spacing is inside the ECP 6-2-3 limit but its topping is not`() {
         // ECP 203-2025 6-2-3 item 1 allows the rib spacing up to 1500 mm, so 900 mm is legal and gets no row.
-        // Item 2 needs the topping to reach max(e/12, 50); the design reference is stricter at e/10, and e = 900 - 150 = 750,
-        // so the topping row asks for 75 mm.
+        // Item 2 needs the topping to reach max(e/12, 50) with e = 900 - 150 = 750, so the topping row asks for
+        // 62.5 mm and the 50 mm topping fails it.
         val r = engine.design(beam.copy(ribSpacing = 900.0))
         assertTrue(r.safetyChecks.none { it.name.contains("Rib spacing") })
         val topping = r.safetyChecks.first { it.name.startsWith("Topping") }
-        assertEquals(75.0, topping.limit, 1e-9)
+        assertEquals(62.5, topping.limit, 1e-9)
         assertFalse(topping.passed)
-        assertTrue(r.warnings.any { it.contains("e/10 = 75") })
+        assertTrue(r.warnings.any { it.contains("e/12 = 62.5") })
     }
 
     @Test fun `rib spacing above 1500 mm gets its row with the clause`() {

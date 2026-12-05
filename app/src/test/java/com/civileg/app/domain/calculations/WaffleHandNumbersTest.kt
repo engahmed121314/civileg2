@@ -193,17 +193,25 @@ class WaffleHandNumbersTest {
     }
 
     @Test
-    fun `Topping row uses the hollow-block divisor, not the waffle one`() {
-        // The waffle clause, ECP 203-2025 6-2-3 item 2, asks for a topping of at least max(e / 12, 50 mm); the
-        // hollow-block clause, 6-2-2-1, asks for max(e / 10, 50 mm). At rib spacing 1200 mm and web 150 mm the
-        // clear width is 1050 mm, so the waffle clause needs 87.5 mm and the hollow-block clause needs 105 mm.
-        // A 100 mm topping satisfies the waffle clause and fails this row, which applies the hollow-block divisor.
+    fun `Topping row applies the waffle clause, and names it`() {
+        // ECP 203-2025 6-2-3 item 2 asks for a topping of at least max(e / 12, 50 mm) on a waffle. At rib spacing
+        // 1200 mm and web 150 mm the clear width is 1050 mm, so the requirement is 87.5 mm and a 100 mm topping
+        // passes. The hollow-block divisor e / 10 would have demanded 105 mm and failed it.
         val result = ecp.design(page.copy(ribSpacing = 1200.0, toppingThickness = 100.0))
         val topping = row(result, "Topping ts")
         assertEquals(100.0, topping.calculated, 0.0)
-        assertEquals(105.0, topping.limit, 0.0)
-        assertFalse(topping.passed)
-        // The row's own label carries no clause, so a reader cannot see which of the two divisors gave 105 mm.
-        assertFalse(topping.name.contains("6-2-"))
+        assertEquals(87.5, topping.limit, 0.01)
+        assertTrue(topping.passed)
+        // The row names the clause that governs it, so a reader can see whether the app or the code is asking.
+        assertTrue(topping.name.contains("6-2-3 item 2"))
+
+        // At the page defaults e = 450 mm and e / 12 = 37.5 mm, so the 50 mm floor governs and 50 mm passes on it.
+        val defaults = row(ecp.design(page), "Topping ts")
+        assertEquals(50.0, defaults.limit, 0.0)
+
+        // 80 mm at the same 1050 mm clear width is below 87.5 mm and fails.
+        val thin = row(ecp.design(page.copy(ribSpacing = 1200.0, toppingThickness = 80.0)), "Topping ts")
+        assertEquals(87.5, thin.limit, 0.01)
+        assertFalse(thin.passed)
     }
 }
