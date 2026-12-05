@@ -145,15 +145,32 @@ class SBCBeamTest {
     }
 
     @Test
-    fun `flexure - narrow beam in seismic zone triggers width warning`() {
+    fun `flexure - beam below the 18_6_2_1_b width limit triggers a warning`() {
+        // 18.6.2.1(b): bw shall be at least the lesser of 0.3h and 250 mm. At h 800 the limit is
+        // 0.3 x 800 = 240 mm, so a 200 mm beam is below it. The engine used to compare against a
+        // flat 250 mm at every depth, which warned on beams the clause permits.
+        val result = engine.calculateFlexureReinforcement(
+            fcu = TYPICAL_FCU, fy = TYPICAL_FY, width = 200.0,
+            effectiveDepth = 750.0, totalDepth = 800.0,
+            designMoment = TYPICAL_MOMENT,
+            loadCombination = LoadCombination.DEAD_LIVE_EARTHQUAKE
+        )
+        val hasWidthWarning = result.warnings.any { it.contains("18.6.2.1(b)") }
+        assertTrue("200 mm at h 800 is below the 240 mm limit of 18.6.2.1(b)", hasWidthWarning)
+    }
+
+    @Test
+    fun `flexure - 200 mm beam at h 550 passes the 18_6_2_1_b width limit`() {
+        // At h 550 the governing limit is 0.3 x 550 = 165 mm, so 200 mm satisfies 18.6.2.1(b) and the
+        // page must not warn. This is the case the old flat 250 mm check reported wrongly.
         val result = engine.calculateFlexureReinforcement(
             fcu = TYPICAL_FCU, fy = TYPICAL_FY, width = 200.0,
             effectiveDepth = TYPICAL_EFF_DEPTH, totalDepth = TYPICAL_DEPTH,
             designMoment = TYPICAL_MOMENT,
             loadCombination = LoadCombination.DEAD_LIVE_EARTHQUAKE
         )
-        val hasWidthWarning = result.warnings.any { it.contains("250") || it.contains("عرض") }
-        assertTrue("Narrow beam in seismic zone should trigger width warning", hasWidthWarning)
+        val hasWidthWarning = result.warnings.any { it.contains("18.6.2.1(b)") }
+        assertFalse("200 mm at h 550 satisfies 18.6.2.1(b); no width warning expected", hasWidthWarning)
     }
 
     // ══════════════════════════════════════════════════════════════════════
