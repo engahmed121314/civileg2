@@ -1027,6 +1027,13 @@ object ElementDxfDrawings {
                     if (lapMm != null) {
                         ex.addDimensionV(thicknessMm, topY, cx0s + colW, "", offset = 120.0)
                         ex.addText(cx0s + colW + 190.0, (thicknessMm + topY) / 2.0 - r * 0.25, "ls=" + fmt(lapMm), r * 0.6, "TEXT")
+                    } else if (code == "ACI") {
+                        // Nothing is dimensioned between the stub top and the footing, and an undimensioned
+                        // stub reads as a lap to anyone measuring it off the sheet. The space the lap
+                        // dimension would occupy carries the reason instead, in the words the rest of the
+                        // app uses for a value it could not compute. ECP and SBC keep their reason in the
+                        // note block below, where it already was.
+                        ex.addText(cx0s + colW + 190.0, (thicknessMm + topY) / 2.0 - r * 0.25, "ls: NO ACI LAP CLAUSE HELD", r * 0.6, "TEXT")
                     }
                     ex.addDimensionV(footY, thicknessMm, cx0s + colW, "", offset = 120.0)
                     ex.addText(cx0s + colW + 190.0, (footY + thicknessMm) / 2.0 - r * 0.25, "e=" + fmt(embedMm), r * 0.6, "TEXT")
@@ -1036,9 +1043,9 @@ object ElementDxfDrawings {
             ex.addText(0.0, ly, if (dowelsOk) "DOWELS: ${cdat.barCount} Ø${fmt(cdat.barDiaMm)} (FROM COLUMN DATA)" else "DOWELS: NOT DEFINED (NO COLUMN BAR DATA)", r * 0.7, "TEXT")
             ex.addText(0.0, ly - 100.0, if (tiesOk) "TIES: Ø${fmt(cdat.tieDiaMm)} @ ${fmt(cdat.tieSpacingMm)} THROUGH THE FOOTING DEPTH" else "TIES: NOT DEFINED (NO COLUMN TIE DATA)", r * 0.7, "TEXT")
             ex.addText(0.0, ly - 200.0, if (cdat.heightDefined) "COLUMN HEIGHT Hc = ${fmt(cdat.columnHeightMm)} (STUB SHOWN BROKEN)" else "COLUMN HEIGHT: NOT DEFINED", r * 0.7, "TEXT")
-            if (dowelsOk && lapMm == null) ex.addText(0.0, ly - 300.0, "DOWEL LAP: NOT DEFINED (" + when (code) {
+            // The lap statement for an ACI design is beside the dimension it replaces, not repeated here.
+            if (dowelsOk && lapMm == null && code != "ACI") ex.addText(0.0, ly - 300.0, "DOWEL LAP: NOT DEFINED (" + when (code) {
                     "ECP" -> "NO ECP LAP VALUE CITED"
-                    "ACI" -> "NO ACI LAP CLAUSE HELD IN THIS APP"
                     else -> "SBC 25.5.5.1(a) COVERS fy <= 420 MPa"
                 } + ")", r * 0.7, "TEXT")
             if (cdat.heightDefined) {
