@@ -429,7 +429,11 @@ fun StairScreen(
                             shape = RoundedCornerShape(16.dp)
                         ) {
                             Column(modifier = Modifier.padding(16.dp)) {
-                                AppText(stringResource(R.string.st_calc_failed))
+                                val failedTitle = stringResource(R.string.st_calc_failed)
+                                AppText(failedTitle)
+                                // A refusal carries its own reason; the catch-all only repeats the title.
+                                res.suggestions.firstOrNull { it.isNotBlank() && !it.startsWith("Calculation failed") }
+                                    ?.let { AppText(it) }
                             }
                         }
                     }
