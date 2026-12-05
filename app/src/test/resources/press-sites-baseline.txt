@@ -5,5 +5,4 @@ BeamValidationUiTest.kt	6
 DesignPagesUiTest.kt	12
 DrawingSampleUiTest.kt	6
 HordiMaterialUiTest.kt	6
-ReachabilityUiTest.kt	3
 TypographySampleUiTest.kt	3
