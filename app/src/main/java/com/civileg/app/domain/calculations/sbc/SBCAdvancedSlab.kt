@@ -129,6 +129,20 @@ class SBCAdvancedSlab {
         }
     }
 
+    /**
+     * Cantilever slab kind of the advanced page (there is no SlabType for it, so it has its own entry point). fcu is the f'c cylinder strength as entered.
+     * The older [designCantileverSlab] is not used by the page: wrong thickness limit, no-op balcony flag, invented development length.
+     */
+    fun designCantileverKind(
+        thickness: Double, cantileverLength: Double, backSpan: Double, width: Double,
+        fcu: Double, fy: Double, deadLoad: Double, liveLoad: Double,
+        loadCombination: LoadCombination = LoadCombination.DEAD_LIVE,
+        isCorrosiveEnvironment: Boolean = false
+    ): AdvancedSlabResult {
+        val exposure = if (isCorrosiveEnvironment) ExposureClass.COASTAL else ExposureClass.NORMAL
+        return SBCCantileverSlab.design(thickness, cantileverLength, backSpan, width, fcu, fy, deadLoad, liveLoad, loadCombination, exposure.cover)
+    }
+
     // ─────────────────────────────────────────────────────────────────────────
     // 1. FLAT PLATE DESIGN — SBC 304 §8
     // ─────────────────────────────────────────────────────────────────────────
