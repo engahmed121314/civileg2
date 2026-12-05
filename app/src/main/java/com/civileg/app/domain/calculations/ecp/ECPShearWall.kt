@@ -169,7 +169,7 @@ class ECPShearWall : ShearWallDesign {
         val unassessed = mutableListOf<String>()
         if (flex == null) unassessed.add("Flexure capacity: " + flexReason)
         if (input.wallType == WallType.ORDINARY) {
-            unassessed.add("Wall shear capacity: no ordinary-wall shear clause implemented (Eq 6-65 is the ductile-wall rule, 6-8-3-5)")
+            unassessed.add("Wall shear capacity: the ordinary-wall shear clause is not defined (Eq 6-65 is the ductile-wall rule, 6-8-3-5)")
         } else if (ws == null) {
             unassessed.add("Wall shear capacity (ECP Eq 6-65): effective depth d not entered (the code gives no wall d for qu = Q/(bw d), Eq 4-24)")
         } else {
@@ -184,16 +184,16 @@ class ECPShearWall : ShearWallDesign {
                 ws.muProv, ws.qumax))
         }
         if (input.wallType == WallType.COUPLED) {
-            unassessed.add("Coupling beam (ECP 6-8-3-7): beam shear input and sourced checks not implemented")
+            unassessed.add("Coupling beam (ECP 6-8-3-7): the beam shear demand is not computed for this page")
         }
         if (input.wallType != WallType.ORDINARY) {
-            unassessed.add("Minimum flexural strength (6-8-3-4 c) not implemented")
+            unassessed.add("Minimum flexural strength (6-8-3-4 c): the required strength is not computed on this page")
             unassessed.add("End-zone tie diameter: not defined, so the 24 x tie diameter term of s0 is not applied (6-8-3-3-3 d)")
         }
         if (input.wallType == WallType.ORDINARY) {
             // ECP 203-2025 6-5-1-1 / 6-5-3: wall thickness >= 120 mm.
             safetyChecks.add(ShearWallSafetyCheck("Minimum wall thickness 120 mm (6-5-1-1)", bw, 120.0, "mm", bw >= 120.0))
-            unassessed.add("Wall slenderness He/t (Table 6-13): support conditions and effective length not implemented")
+            unassessed.add("Wall slenderness He/t (Table 6-13): support conditions and effective length are not established on this page")
             if (input.fy != 240.0 && input.fy < 350.0) {
                 codeNotes.add("Vertical steel minimum (Table 6-14): fy = %.0f MPa is not a grade in the table (240 or >= 350)".format(input.fy))
                 unassessed.add("Vertical steel minimum: fy = %.0f MPa is not a grade in Table 6-14 (240 or >= 350); layout ratio is not code-verified".format(input.fy))
@@ -346,7 +346,7 @@ class ECPShearWall : ShearWallDesign {
             return Pair(null, "ductile wall: bar coordinates of the concentrated end steel are not specified (ECP Fig 6-43 gives area only)")
         }
         val r = solveFlexure(input.wallLength, input.wallThickness, input.fcu, input.fy, layersFor(input), input.axialLoad * 1000.0)
-            ?: return Pair(null, "axial load is above the range solved (near pure compression, the e0 = 0.002 rule of 4-2-1-1 item 7 is not implemented)")
+            ?: return Pair(null, "axial load is above the range solved (near pure compression, the e0 = 0.002 rule of 4-2-1-1 item 7 is not applied)")
         return Pair(r, null)
     }
 
