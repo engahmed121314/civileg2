@@ -2601,6 +2601,11 @@
     <string name="column_end_pinned_pinned">مفصلي - مفصلي</string>
     <string name="column_slenderness_alpha_note">α من معادلة 6-35: 1 للطرف المثبت، 10 للمفصلي. الطول الفعال من معادلات 6-33 / 6-34 في EcpColumnRules.</string>
     <string name="column_slenderness_not_assessed">غير محسوب</string>
+    <string name="column_slenderness_missing_prefix">غير محسوب: </string>
+    <string name="column_slenderness_missing_suffix"> لم يُدخل.</string>
+    <string name="column_slenderness_missing_join"> و</string>
+    <string name="column_slenderness_missing_bracing">تقيد الإطار (مقيد / غير مقيد)</string>
+    <string name="column_slenderness_missing_end_condition">حالة طرفي العمود (مثبت / مفصلي)</string>
     <string name="column_biaxial_interaction_title">منحنى التفاعل ثنائي المحور (P-M)</string>
     <string name="column_warnings_label">تحذيرات</string>
     <string name="column_code_notes_label">ملاحظات الكود</string>

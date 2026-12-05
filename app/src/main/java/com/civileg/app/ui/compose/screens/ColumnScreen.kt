@@ -792,11 +792,24 @@ private fun ColumnResultCard(result: CalculatorEngine.ColumnResult) {
             ResultDataRow(stringResource(R.string.column_axial_capacity), result.axialCapacityLabel)
             if (!result.slendernessAssessed) {
                 // Not assessed is a state of its own: printing a lambda and a "short" tag from a result that was never
-                // checked is the failure this row exists to prevent. The reason names the missing input.
-                ResultDataRow(
-                    stringResource(R.string.column_slenderness),
-                    result.slendernessNotAssessedReason ?: stringResource(R.string.column_slenderness_not_assessed)
-                )
+                // checked is the failure this row exists to prevent. The sentence is built from string resources, so it
+                // reads in the user's language: the result carries KEYS, never an English sentence.
+                val keys = com.civileg.app.domain.calculations.column.ColumnSlendernessInputs
+                    .decode(result.slendernessNotAssessedInputs)
+                val text = com.civileg.app.domain.calculations.column.ColumnSlendernessInputs.describe(
+                    keys = keys,
+                    label = { key ->
+                        when (key) {
+                            com.civileg.app.domain.calculations.column.ColumnSlendernessInputs.KEY_BRACING ->
+                                stringResource(R.string.column_slenderness_missing_bracing)
+                            else -> stringResource(R.string.column_slenderness_missing_end_condition)
+                        }
+                    },
+                    joiner = stringResource(R.string.column_slenderness_missing_join),
+                    prefix = stringResource(R.string.column_slenderness_missing_prefix),
+                    suffix = stringResource(R.string.column_slenderness_missing_suffix)
+                ).ifBlank { stringResource(R.string.column_slenderness_not_assessed) }
+                ResultDataRow(stringResource(R.string.column_slenderness), text)
             } else if (result.isSlender) {
                 ResultDataRow(stringResource(R.string.column_slenderness), "${String.format("%.1f", result.slenderness)} (${stringResource(R.string.column_slender_tag)})")
             } else {
