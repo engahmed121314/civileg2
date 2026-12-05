@@ -188,14 +188,25 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
 
     private fun Rect.holds(p: Offset) = p.x >= left && p.x <= right && p.y >= top && p.y <= bottom
 
-    /** The part of the window a tap reaches: the root, less the keyboard while it covers it. */
+    /**
+     * The part of the window a tap reaches: the page root, less the keyboard and less a bottom
+     * navigation bar. A control whose centre is behind the bar is composed and inside the window and
+     * still not tappable, because the tap is hit-tested to the bar: that is how a guarded press could
+     * pass every check and still reach nothing. A rail in landscape sits at a side and shortens
+     * nothing, so only a bar that spans the width is subtracted.
+     */
     private fun tappableRect(): Rect {
         val r = windowRect()
+        var bottom = r.bottom
         val ime = runCatching {
             ViewCompat.getRootWindowInsets(rule.activity.window.decorView)
                 ?.getInsets(WindowInsetsCompat.Type.ime())?.bottom ?: 0
         }.getOrDefault(0)
-        return if (ime > 0) Rect(r.left, r.top, r.right, (r.bottom - ime).coerceAtLeast(r.top)) else r
+        if (ime > 0) bottom = (bottom - ime).coerceAtLeast(r.top)
+        navRects().filter { it.width >= r.width * 0.6f && it.top > r.top }.minByOrNull { it.top }?.let { bar ->
+            bottom = minOf(bottom, bar.top)
+        }
+        return Rect(r.left, r.top, r.right, bottom)
     }
 
     /**
