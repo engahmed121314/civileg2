@@ -164,7 +164,7 @@ class ACIRetainingWall : RetainingWallDesign {
 
         // Toe
         // Design the toe on the FACTORED pressure: maxBP/minBP are service-level; lateral earth
-        // pressure carries 1.6 (SBC 304 5.3.8, printed pp.30-31 / ACI 318-14 5.3.1(e)); dead carries
+        // pressure carries 1.6 (SBC 304 5.3.8 / ACI 318-14 5.3.1(e)); dead carries
         // less, so LF_LATERAL is conservative for every component. Pre-fix demand was unfactored.
         val toeMu = max(0.0, (maxBP * toe * toe / 2 - minBP * toe * toe / 6)) * LF_LATERAL * 1e6
         val toeD = tFooting * 1000 - COVER_EARTH - 10.0

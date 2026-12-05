@@ -5,7 +5,7 @@ import com.civileg.app.domain.entities.*
 import kotlin.math.max
 import kotlin.math.min
 
-/** SBC 304-CR-18 printed pages, supplied text. No panel analysis or fabricated reinforcement. */
+/** SBC 304-CR-18 text supplied with the project. No panel analysis or fabricated reinforcement. */
 object SBCWaffleReview {
     const val SBC_LABEL = "SBC 304-CR-18"
     const val ACI_LABEL = "ACI 318-14 evaluated from SBC 304-CR-18 text"

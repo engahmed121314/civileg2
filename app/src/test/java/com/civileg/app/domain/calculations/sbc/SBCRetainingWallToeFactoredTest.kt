@@ -7,7 +7,7 @@ import org.junit.Test
 
 /**
  * Finding 13 (SBC + ACI twins): toe steel is designed on the FACTORED bearing trapezoid.
- * SBC 304 clause 5.3.8 (printed pp.30-31) factors lateral earth pressure H by 1.6
+ * SBC 304 clause 5.3.8 factors lateral earth pressure H by 1.6
  * (ACI 318-14 5.3.1(e) identical). Pre-fix the toe moment demand was service-level (x1.0)
  * while the capacity carried phi=0.9: under-designed by the full load factor.
  *

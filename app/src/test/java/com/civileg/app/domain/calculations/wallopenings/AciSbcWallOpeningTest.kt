@@ -8,7 +8,7 @@ import org.junit.Test
 
 /**
  * Hand-calc verified tests for the ACI 318M-14 / SBC 304-CR-18 wall-opening lanes.
- * Every expected number is derived below from the cited printed page.
+ * Every expected number is derived below from the cited clause.
  *
  * Common beam-case inputs (test 1 / 4 / 6):
  *   H=4000, t=200, opening 4000x1500 at 1600 from base, wall L=6000,

@@ -13,14 +13,14 @@ import kotlin.math.sqrt
  *  C-47/C-48/C-49 (joist), C-31/C-50 (hordi).
  *
  * Tank vectors (rectangular, L=6000 W=4000 H=3000 hW=2500, fcu=30, fy=420):
- *   Mu_wall = 9.81 * 2.5^3 / 6 * 1.4 = 35.77 kN.m/m   (fluid factor 5.3.7(a), p.30)
+ *   Mu_wall = 9.81 * 2.5^3 / 6 * 1.4 = 35.77 kN.m/m   (fluid factor 5.3.7(a))
  *   Vu_wall = 9.81 * 2.5^2 / 2 * 1.4 = 42.92 kN/m
- *   wall rho_min limit (Table 11.6.1, p.87, fy>=420) = 0.0012
+ *   wall rho_min limit (Table 11.6.1, fy>=420) = 0.0012
  * Circular (L=W=6000, H=4000, hW=3500, fcu=35): service hoop stress vs
- *   fr = 0.62*sqrt(0.8*35) = 3.28 MPa (19.2.3.1, p.151).
+ *   fr = 0.62*sqrt(0.8*35) = 3.28 MPa (19.2.3.1).
  * Flat slab default input: D = 25*0.25 + 2.0 = 8.25; U = 1.4D + 1.7*3.0 = 16.65
- *   (Table 5.3.1, printed p.32).
- * Joist/hordi min steel (9.6.1.2, p.67): max(0.25*sqrt(24)/420, 1.4/420) = 0.003333
+ *   (Table 5.3.1).
+ * Joist/hordi min steel (9.6.1.2): max(0.25*sqrt(24)/420, 1.4/420) = 0.003333
  *   x 150 x 250 = 125.0 mm2 (d = 280 - 20 - 10).
  */
 class SBCAuditRegressionTest {

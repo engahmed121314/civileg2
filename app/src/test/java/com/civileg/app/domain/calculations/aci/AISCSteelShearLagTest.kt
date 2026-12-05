@@ -11,7 +11,7 @@ import org.junit.Test
 
 /**
  * C-70 regression: AISC steel — shear lag U for angles was INVERTED.
- * AISC 360-16 Table D3.1 Case 8 (printed p.16.1-30): single/double angles —
+ * AISC 360-16 Table D3.1 Case 8: single/double angles —
  * 4+ fasteners per line: U = 0.80; three: U = 0.70; fewer: U = 0.60.
  * Engine had 4+ → 0.60 and fewer → 0.80 (and no 0.70 row).
  * Also: designCompositeBeam doc/param ambiguity resolved — input is CUBE fcu

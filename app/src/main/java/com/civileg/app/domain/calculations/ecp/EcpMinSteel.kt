@@ -5,7 +5,7 @@ import kotlin.math.sqrt
 
 /**
  * Minimum flexural steel for ECP 203-2025, in one place for the beam, slab and stair engines.
- * Read from the supplied scan (/downloads/file-6f2d5588.pdf); printed page numbers are the code's.
+ * Read from the ECP 203-2025 code supplied with the project.
  */
 object EcpMinSteel {
 

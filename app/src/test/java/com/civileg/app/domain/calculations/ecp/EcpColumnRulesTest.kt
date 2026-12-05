@@ -3,7 +3,7 @@ package com.civileg.app.domain.calculations.ecp
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** Hand-computed regression values. Clause cites: ECP 203-2025 scan PDF page / printed page. UNTESTED (not compiled in sandbox). */
+/** Hand-computed regression values. Clause cites: ECP 203-2025 clause numbers. UNTESTED (not compiled in sandbox). */
 class EcpColumnRulesTest {
     private val tol = 1e-9
 

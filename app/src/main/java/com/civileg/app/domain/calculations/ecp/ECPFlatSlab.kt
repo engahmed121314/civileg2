@@ -16,21 +16,21 @@ import kotlin.math.*
 /**
  * ECP 203-2025 Flat Slab Design (empirical method, 6-2-5-5)
  *
- * Sources (ECP 203-2025, Arabic edition, printed page numbers):
- *  - Min. thickness: Table 6-3 (p.6-18); min. column size 6-2-5-2-b (p.6-18)
- *  - Strips: Fig 6-7, column strip = Lmin/4 each side of the column axis (p.6-24)
- *  - Total moment: Eq 6-18, M0 = (W L2 / 8)(L1 - 2D/3)^2 (p.6-24)
- *  - Distribution: Table 6-5 and Fig 6-9 (p.6-25)
- *  - Punching, concrete only: Eq 4-44, 4-46-a/b/c, cap 1.70 N/mm2 (p.4-25 to 4-29)
- *  - Punching reinforcement: Eq 4-47-a/b/c, fy <= 350, h >= 250 mm (p.4-27 to 4-29)
- *  - Moment-transfer shear (simplified): Eq 6-25, beta = 1.15 / 1.30 / 1.50 (p.6-31)
+ * Sources (ECP 203-2025, Arabic edition):
+ *  - Min. thickness: Table 6-3; min. column size 6-2-5-2-b
+ *  - Strips: Fig 6-7, column strip = Lmin/4 each side of the column axis
+ *  - Total moment: Eq 6-18, M0 = (W L2 / 8)(L1 - 2D/3)^2
+ *  - Distribution: Table 6-5 and Fig 6-9
+ *  - Punching, concrete only: Eq 4-44, 4-46-a/b/c, cap 1.70 N/mm2
+ *  - Punching reinforcement: Eq 4-47-a/b/c, fy <= 350, h >= 250 mm
+ *  - Moment-transfer shear (simplified): Eq 6-25, beta = 1.15 / 1.30 / 1.50
  *  - Min. steel: 6-2-1-3-2 item 1: 0.6/fy and 0.25 % (mild) or 0.15-0.18 % (high grade) of Ac,
  *    through EcpMinSteel.ratioSlab
- *  - Max. bar spacing 200 mm: 6-2-1-3-4-a (p.6-9)
+ *  - Max. bar spacing 200 mm: 6-2-1-3-4-a
  *  - Flexure: K-method with Kmax from Table 4-1 (via ECPBeam.kMax), z <= 0.95 d (4-2-1-2-4-أ)
- *  - Deflection: section 4-3-1 (printed pp.4-60..4-66): always computed as a labelled estimate (effective inertia Eq 4-70,
- *    Mcr Eq 4-71, long-term Eq 4-73, limit L/250 Eq 4-74 with L the long span for flat slabs, p.4-64; live L/360 Eq 4-76),
- *    see estimateDeflection. Table 6-3 is a separate minimum thickness: 6-2-5-2-أ (p.6-18) requires the slab to meet
+ *  - Deflection: section 4-3-1: always computed as a labelled estimate (effective inertia Eq 4-70,
+ *    Mcr Eq 4-71, long-term Eq 4-73, limit L/250 Eq 4-74 with L the long span for flat slabs; live L/360 Eq 4-76),
+ *    see estimateDeflection. Table 6-3 is a separate minimum thickness: 6-2-5-2-أ requires the slab to meet
  *    4-3-1-1 AND the Table 6-3 value, so meeting Table 6-3 does not waive the calculation.
  * Not covered by this calculation (clause not read or not implemented): second
  * punching section outside a drop panel, column-head reinforcement (6-2-5-9),
@@ -788,16 +788,16 @@ class ECPFlatSlab : FlatSlabDesign {
     }
 
     // ══════════════════════════════════════════════════════════════
-    // DEFLECTION (ECP 203-2025 4-3-1, printed pp.4-60..4-66)
+    // DEFLECTION (ECP 203-2025 4-3-1)
     // ══════════════════════════════════════════════════════════════
 
     /**
      * Effective-inertia deflection per 4-3-1-1: Ie Eq 4-70,
-     * Mcr = fctr.Ig/yt with fctr = 0.6 sqrt(fcu) (Eqs 4-71-a/b, p.4-61, fy <= 500),
-     * long-term alpha = xi/(1+50 mu') with xi = 2.0 (>= 5 years), mu' = 0 (Eq 4-73, p.4-62)
-     * applied to the full load (conservative), total limit L/250 (Eq 4-74, p.4-63).
+     * Mcr = fctr.Ig/yt with fctr = 0.6 sqrt(fcu) (Eqs 4-71-a/b, fy <= 500),
+     * long-term alpha = xi/(1+50 mu') with xi = 2.0 (>= 5 years), mu' = 0 (Eq 4-73)
+     * applied to the full load (conservative), total limit L/250 (Eq 4-74).
      * Ec = 4400 sqrt(fcu) (4-1-1-1). Values per 1-m strip; midspan Ie over the whole
-     * span (conservative for continuous panels, cf. Eqs 4-72-a/b, p.4-61).
+     * span (conservative for continuous panels, cf. Eqs 4-72-a/b).
      */
     override fun checkDeflection(
         span: Double, slabThickness: Double,

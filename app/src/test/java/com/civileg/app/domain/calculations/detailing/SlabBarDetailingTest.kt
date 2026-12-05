@@ -7,14 +7,14 @@ import org.junit.Test
 /**
  * Hand calculations for the shared slab detailing helper.
  *
- * ECP 203-2025, printed page 4-51: lb from Eq. [4-66] with fbu = 0.30*sqrt(fcu/gamma_c) from Eq. [4-67],
+ * ECP 203-2025: lb from Eq. [4-66] with fbu = 0.30*sqrt(fcu/gamma_c) from Eq. [4-67],
  * minimum max(40 phi, 300 mm) for deformed bars. With fcu = 30, fy = 400, phi 12:
  *   fbu = 0.30*sqrt(30/1.5) = 1.34164 MPa
  *   lb  = 1.0 * 0.75 * 1.0 * (400/1.15) / (4 * 1.34164) * 12 = 583.32 mm   (the 480 mm minimum does not govern)
- * Printed page 4-58, 4-2-5-4-4-1 clause c: a splice at one section takes 1.3 lb = 758.32 mm.
- * Printed page 4-53, Table 4-9 (permitted alternative to the equation): 50 phi = 600 mm at fcu = 30, fy = 400,
+ * 4-2-5-4-4-1 clause c: a splice at one section takes 1.3 lb = 758.32 mm.
+ * Table 4-9 (permitted alternative to the equation): 50 phi = 600 mm at fcu = 30, fy = 400,
  * so 1.3 x 600 = 780 mm. The equation value is the one used, and it is the shorter of the two.
- * Printed page 4-57, clause a: spliced bars at a section not more than 150 mm or 20% of the lap apart,
+ * Clause a: spliced bars at a section not more than 150 mm or 20% of the lap apart,
  * whichever is less: min(150, 0.2 x 758.32 = 151.66) = 150 mm.
  */
 class SlabBarDetailingTest {

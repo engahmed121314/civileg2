@@ -206,7 +206,7 @@ class SBCRetainingWall : RetainingWallDesign {
         val b = 1000.0  // mm — شريط بعرض 1m
         val d = tBase * 1000 - COVER_EARTH - 10.0
 
-        // طريقة Rn-ρ — φ من SBC 304 جدول 21.2.2 (مطبوع ص.169)
+        // طريقة Rn-ρ — φ من SBC 304 جدول 21.2.2
         val Rn = MuStem / (PHI_FLEXURE * b * d * d)
         val rho = 0.85 * fc / fy * (1 - sqrt(max(0.0, 1 - 2 * Rn / (0.85 * fc))))
         val rhoMin = MIN_STEEL_RATIO
@@ -230,7 +230,7 @@ class SBCRetainingWall : RetainingWallDesign {
         // 5. تصميم الإصبع (Toe) — SBC 304 §13
         // ══════════════════════════════════════════════════════════════
         // Design the toe on the FACTORED pressure: maxBP/minBP are service-level; lateral earth
-        // pressure carries 1.6 (SBC 304 5.3.8, printed pp.30-31 / ACI 318-14 5.3.1(e)); dead carries
+        // pressure carries 1.6 (SBC 304 5.3.8 / ACI 318-14 5.3.1(e)); dead carries
         // less, so LF_LATERAL is conservative for every component. Pre-fix demand was unfactored.
         val toeMu = max(0.0, (maxBP * toe * toe / 2 - minBP * toe * toe / 6)) * LF_LATERAL * 1e6
         val toeD = tFooting * 1000 - COVER_EARTH - 10.0

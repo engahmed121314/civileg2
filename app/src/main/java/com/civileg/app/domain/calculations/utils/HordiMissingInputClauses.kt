@@ -2,7 +2,7 @@ package com.civileg.app.domain.calculations.utils
 
 /** Display-only: names the code clause next to each missing-input item of the partial joist review,
  * or says plainly that the engine has no sourced clause for it. Clause references were each read
- * from the supplied ECP 203/2025 scan (printed page in brackets). The review's own strings are not
+ * from the ECP 203-2025 code supplied with the project. The review's own strings are not
  * changed, so list comparisons in the engine and tests are unaffected.
  */
 object HordiMissingInputClauses {
