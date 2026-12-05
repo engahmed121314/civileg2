@@ -22,6 +22,7 @@ import java.io.File
 import android.graphics.Bitmap
 import com.civileg.app.domain.entities.GenericSafetyCheck
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.db.DesignType
 import javax.inject.Inject
 
 @HiltViewModel
@@ -32,6 +33,11 @@ class FootingViewModel @Inject constructor(
 
     private val _result = MutableLiveData<CalculatorEngine.FootingResult?>()
     val result: LiveData<CalculatorEngine.FootingResult?> = _result
+
+    private val _storedLabel = MutableLiveData<com.civileg.app.domain.plan2d.StoredDesignLabel?>(null)
+
+    /** The saved design this page was opened on, or null when the page is a fresh calculation. */
+    val storedLabel: LiveData<com.civileg.app.domain.plan2d.StoredDesignLabel?> = _storedLabel
 
     private val _isLoading = MutableLiveData(false)
     val isLoading: LiveData<Boolean> = _isLoading
@@ -66,6 +72,52 @@ class FootingViewModel @Inject constructor(
     )
     private val _solvedInputs = MutableLiveData<FootingSolvedInputs?>()
     val solvedInputs: LiveData<FootingSolvedInputs?> = _solvedInputs
+
+    /**
+     * Opens a saved footing design on this page.
+     *
+     * The stored result is read back into the engine's own result type and shown exactly as it was saved. It is
+     * not recomputed: the inputs on the form are left as they are, and the page carries the design's name and
+     * date so the numbers on it read as a saved design rather than a fresh one. A row that is missing, of
+     * another type or unreadable sets the page's error naming that design and leaves no result, so the page
+     * never shows a blank where a design should be.
+     */
+    fun openStoredDesign(designId: Long) {
+        viewModelScope.launch {
+            val row = repository.getDesignById(designId)
+            if (row == null) {
+                _error.value = com.civileg.app.domain.calculations.fsT(
+                    "التصميم المحفوظ غير موجود",
+                    "That saved design no longer exists"
+                )
+                return@launch
+            }
+            if (row.type != DesignType.FOOTING && row.type != DesignType.COMBINED_FOOTING) {
+                _error.value = com.civileg.app.domain.calculations.fsT(
+                    "هذا التصميم المحفوظ ليس تصميم قاعدة",
+                    "That saved design is not a footing design"
+                )
+                return@launch
+            }
+            val parsed = runCatching {
+                storedGson.fromJson(row.results, CalculatorEngine.FootingResult::class.java)
+            }.getOrNull()
+            if (parsed == null) {
+                _error.value = com.civileg.app.domain.calculations.fsT(
+                    "تعذر فتح هذا التصميم المحفوظ",
+                    "This saved design cannot be opened: its stored result could not be read"
+                )
+                return@launch
+            }
+            _result.value = parsed
+            _storedLabel.value = com.civileg.app.domain.plan2d.StoredDesignLabel(row.name, row.createdAt.time)
+        }
+    }
+
+    // The repository's Gson keeps non-finite engine values, which a design can legitimately hold; the default
+    // Gson throws on those, and a saved design that fails to open for that reason would be a lie about the row.
+    private val storedGson: com.google.gson.Gson =
+        com.google.gson.GsonBuilder().serializeSpecialFloatingPointValues().create()
 
     fun calculateFooting(
         type: CalculatorEngine.FootingType,
@@ -103,7 +155,10 @@ class FootingViewModel @Inject constructor(
         InputGuard.nonNegative("blindingThicknessM", blindingThicknessM)
 
         viewModelScope.launch {
-            _isLoading.value = true
+            // A new calculation is a new design. The saved design this page may have been opened on is let go
+        // first, so the page can never show fresh numbers under the saved design's name.
+        _storedLabel.value = null
+        _isLoading.value = true
             pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
             try {
                 val res = calculatorEngine.calculateFooting(

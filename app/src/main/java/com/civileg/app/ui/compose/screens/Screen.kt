@@ -14,6 +14,9 @@ sealed class AppScreen(val route: String, val titleResId: Int, val iconRes: Int)
     object TankDesign : AppScreen("tank", R.string.home_tank, R.drawable.ic_water)
     object RetainingWall : AppScreen("retaining_wall", R.string.home_retaining_wall, R.drawable.ic_wall)
     object FootingDesign : AppScreen("footing", R.string.home_footing, R.drawable.ic_footing)
+
+    /** The footing page opened on a saved design, from its mark on the plan. */
+    object FootingDesignSaved : AppScreen("footing/design/{designId}", R.string.home_footing, R.drawable.ic_footing)
     object StairDesign : AppScreen("stairs", R.string.home_stair, R.drawable.ic_stairs)
     object SeismicAnalysis : AppScreen("seismic", R.string.home_seismic, R.drawable.ic_design)
     object SteelDesign : AppScreen("steel", R.string.home_steel, R.drawable.ic_steel)
