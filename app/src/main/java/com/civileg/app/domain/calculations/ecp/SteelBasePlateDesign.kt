@@ -165,6 +165,7 @@ class SteelBasePlateDesign {
         val maxBearingPressure: Double,   // أقصى ضغط تحمل (MPa)
         val minBearingPressure: Double,   // أقل ضغط تحمل (MPa) (قد يكون سالب = شد)
         val effectiveBearingLength: Double, // الطول الفعال للتحمل (mm)
+        val concreteCapacity: Double,     // سعة الخرسانة (MPa)
         val bearingPhi: Double,           // φ المستخدم في التحمل على الخرسانة
         val a2OverA1: Double,             // نسبة A2/A1 المستخدمة في √(A2/A1)
         val anchorBolts: AnchorBoltResult, // نتيجة تصميم البراغي
@@ -627,7 +628,7 @@ class SteelBasePlateDesign {
 
         // ==================== 2.6 فحص ضغط التحمل ====================
         val phiBearing = bearingPhi(code)
-        val phi_fc = phiBearing * input.fpc
+        val phi_fc = phiBearing * 0.85 * input.fpc // MPa - φ*0.85*f'c (ECP 205 LRFD 8.11 / AISC 360 J8)
         val concentration = concentrationFactor(input.a2OverA1)
         val concreteCapacity = phi_fc * concentration
 
@@ -716,6 +717,7 @@ class SteelBasePlateDesign {
             maxBearingPressure = maxBearingPressure,
             minBearingPressure = minBearingPressure,
             effectiveBearingLength = effectiveBearingLength,
+            concreteCapacity = concreteCapacity,
             bearingPhi = phiBearing,
             a2OverA1 = input.a2OverA1.coerceIn(1.0, MAX_A2_OVER_A1),
             anchorBolts = anchorBolts,

@@ -2343,6 +2343,7 @@ private fun BasePlateEccentricResultCard(
             ResultRow(stringResource(R.string.steel_thickness_mm), "${res.plateThickness.toInt()} mm")
             ResultRow(stringResource(R.string.steel_max_bearing_pressure), "${String.format("%.2f", res.maxBearingPressure)} MPa")
             ResultRow(stringResource(R.string.steel_min_bearing_pressure), "${String.format("%.2f", res.minBearingPressure)} MPa")
+            ResultRow(stringResource(R.string.steel_concrete_capacity), "${String.format("%.2f", res.concreteCapacity)} MPa")
             ResultRow(stringResource(R.string.steel_effective_bearing_length), "${res.effectiveBearingLength.toInt()} mm")
             ResultRow(stringResource(R.string.steel_bolt_count), "${res.anchorBolts.numberOfBolts}")
             ResultRow(stringResource(R.string.steel_bolt_dia), "M${res.anchorBolts.boltDiameter.toInt()}")

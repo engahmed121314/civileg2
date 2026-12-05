@@ -77,6 +77,26 @@ class ECPBasePlateBearingTest {
     }
 
     @Test
+    fun `eccentric bearing capacity carries the 0_85 f'c on both bases`() {
+        val ecc = SteelBasePlateDesign.EccentricInput(
+            Pu = 500.0,
+            Mux = 60.0,
+            Muy = 0.0,
+            Vu = 40.0,
+            bf = 300.0,
+            dc = 300.0,
+            Fy = 250.0,
+            fpc = 25.0
+        )
+        val ecp = designer.designEccentricBasePlate(ecc, DesignCode.ECP)
+        val aisc = designer.designEccentricBasePlate(ecc, DesignCode.ACI)
+        // 0.60 x 0.85 x 25 x sqrt(2) = 18.03 MPa ; 0.65 x 0.85 x 25 x sqrt(2) = 19.53 MPa
+        assertEquals(18.031, ecp.concreteCapacity, 0.01)
+        assertEquals(19.534, aisc.concreteCapacity, 0.01)
+        assertEquals(0.60, ecp.bearingPhi, 1e-9)
+    }
+
+    @Test
     fun `only the factors move on a typical concentric base`() {
         val ecp = designer.designConcentricBasePlate(input(), DesignCode.ECP)
         val aisc = designer.designConcentricBasePlate(input(), DesignCode.ACI)
