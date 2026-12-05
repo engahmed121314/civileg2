@@ -3,8 +3,10 @@ package com.civileg.app.domain.calculations
 import com.civileg.app.domain.calculations.base.DeflectionLoadingApplicability
 import com.civileg.app.domain.calculations.base.SlabSupportCondition
 import com.civileg.app.domain.calculations.sbc.SBCHordiSlabDesign
+import com.civileg.app.domain.calculations.utils.HordiVerdict
 import com.civileg.app.domain.entities.BarBondClass
 import com.civileg.app.domain.entities.LoadCombination
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -44,6 +46,10 @@ class HordiRibBarLayoutRuleTest {
         assertTrue("the reason the verdict carries must be the layout refusal, not a missing input; " +
             "reasons: ${r.failedCheckReasons}",
             r.failedCheckReasons?.any { it.contains("At least two bars per row") } == true)
+        // A refused layout is a failed check, so the page reads FAIL with that reason and not INCOMPLETE:
+        // INCOMPLETE would send the engineer looking for an input to supply when there is none.
+        assertEquals("a refused layout is FAIL, not INCOMPLETE", HordiVerdict.Kind.FAIL,
+            HordiVerdict.classify(r).kind)
     }
 
     @Test

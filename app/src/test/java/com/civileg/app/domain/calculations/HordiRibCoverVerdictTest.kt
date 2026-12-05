@@ -19,7 +19,11 @@ import org.junit.Test
  * governs), h 350, topping 70, span 4000, Mu 10 kN.m, Vu 5 kN, link 8, main bar 25, deformed, simply
  * supported, ordinary loading. The rib is 150 mm because a 100 mm rib with 20 mm cover and an 8 mm link
  * leaves 44 mm, which holds one bar per row, and BeamBarLayout refuses a single-bar row on every code
- * (see HordiRibBarLayoutRuleTest). At 150 mm the usable width is 94 mm and three bars fit a row.
+ * (see HordiRibBarLayoutRuleTest). At 150 mm with 20 mm cover the usable width is 94 mm and two 25 mm
+ * bars fit a row; at 25 mm cover it is 84 mm and two still fit.
+ *
+ * Passing every check does not make the page SAFE: the deflection here is the beam table applied to a
+ * joist, which is not a code acceptance, so the verdict is INCOMPLETE (HordiPolicyAssertions).
  */
 class HordiRibCoverVerdictTest {
     private val ordinary = DeflectionLoadingApplicability.ORDINARY_NO_SENSITIVE_ELEMENTS
@@ -34,12 +38,11 @@ class HordiRibCoverVerdictTest {
         loadingApplicability = ordinary)
 
     @Test
-    fun `cover at the Table 20_6_1_3_1 minimum is safe`() {
+    fun `cover at the Table 20_6_1_3_1 minimum is not a failure`() {
         val r = sbc(20.0)
         assertTrue("Unexpected warnings: ${r.warnings}", r.warnings.none { it.contains("Table 20.6.1.3.1") })
-        assertTrue("cover 20 mm is the Table 20.6.1.3.1 minimum and the rib holds two bars per row, so the " +
-            "verdict must be safe; warnings: ${r.warnings}", r.isSafe)
-        assertFalse("no check failed, so assessedFailure must not be true", r.assessedFailure == true)
+        HordiPolicyAssertions.assertIncompleteNotCertified(r,
+            "cover 20 mm is the Table 20.6.1.3.1 minimum and the rib holds two bars per row")
     }
 
     @Test

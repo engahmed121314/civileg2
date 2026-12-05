@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.sbc
 
+import com.civileg.app.domain.calculations.HordiPolicyAssertions
 import com.civileg.app.domain.calculations.base.DeflectionLoadingApplicability
 import com.civileg.app.domain.calculations.base.SlabSupportCondition
 import com.civileg.app.domain.entities.BarBondClass
@@ -47,7 +48,7 @@ class SBCHordiSlabFlexurePhiTest {
     )
 
     @Test
-    fun `tension controlled rib keeps phi 0_90 and passes`() {
+    fun `tension controlled rib keeps phi 0_90 and fails nothing`() {
         // Mu 10: Rn = 10e6/(0.9*150*159^2) = 2.9300, disc = 1 - 2*2.93/20.4 = 0.71275,
         // rho = (20.4/420)*(1 - sqrt(0.71275)) = 0.007565, As = 180.44 -> 2 dia 12 = 226.19.
         // a = 226.19*420/3060 = 31.05, c = 36.53, eps_t = 0.003*(159-36.53)/36.53 = 0.01006
@@ -57,7 +58,7 @@ class SBCHordiSlabFlexurePhiTest {
         assertTrue(r.codeNotes.any { it.contains("φ_flex = 0.90") })
         assertTrue(r.codeNotes.any { it.contains("φMn = 12.3 kN.m against Mu = 10.0 kN.m") })
         assertTrue("Unexpected warnings: ${r.warnings}", r.warnings.isEmpty())
-        assertTrue(r.isSafe)
+        HordiPolicyAssertions.assertIncompleteNotCertified(r, "Mu 10 on the 150 mm rib keeps phi 0.90")
         assertFalse(r.assessedFailure!!)
     }
 

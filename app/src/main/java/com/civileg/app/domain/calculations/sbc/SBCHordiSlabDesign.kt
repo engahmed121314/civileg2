@@ -313,7 +313,8 @@ class SBCHordiSlabDesign : HordiSlabDesign {
             codeNotes = codeNotes,
             bondClassAssessed = bondAssessed,
             barBondClass = barBondClass, // caller selection carried for traceability
-            serviceabilityAssessed = serv.assessed, // Table 9.3.1.1 deemed-to-satisfy performed
+            serviceabilityAssessed = serv.evaluated, // the l/h ratio was computed
+            serviceabilityCodeAcceptance = serv.assessed, // false here: the beam table applied to a joist is not a code acceptance
             assessedFailure = !(isGeometrySafe && coverOk && toppingOk && ribLayoutOk && discriminant > 0 && isShearSafe && isFlexureSafe && rhoFinal <= rhoBal * 1.5) || (serv.evaluated && !serv.safe),
             failedCheckReasons = failedCheckReasons,
             utilizationIsFailureMarker = !(RnBal > 0), // the 2.0 fallback, no measured ratio

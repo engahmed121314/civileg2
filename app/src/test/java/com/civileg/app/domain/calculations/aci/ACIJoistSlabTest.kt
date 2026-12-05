@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.aci
 
+import com.civileg.app.domain.calculations.HordiPolicyAssertions
 import com.civileg.app.domain.calculations.base.DeflectionLoadingApplicability
 import com.civileg.app.domain.calculations.base.SlabSupportCondition
 import com.civileg.app.domain.entities.BarBondClass
@@ -36,7 +37,7 @@ class ACIJoistSlabTest {
         assertTrue(r.warnings.any { it.startsWith("Deflection check needs the support condition and loading") })
     }
 
-    @Test fun `declared passing deflection check is safe on the checks this engine performs`() {
+    @Test fun `declared passing deflection check fails nothing on the checks this engine performs`() {
         // span 3000 mm: l/h = 3000/250 = 12 <= 16 (simply supported, fy 420)
         val r = design(3000.0, SlabSupportCondition.SIMPLY_SUPPORTED, ordinary)
         assertTrue(r.warnings.none { it.startsWith("Deflection check needs") })
@@ -45,7 +46,8 @@ class ACIJoistSlabTest {
         // Vc = 0.17 x sqrt(24) x 150 x 219 / 1000 = 27.358 kN, x 1.1 (9.8.1.5) = 30.094 kN,
         // x phi 0.75 (Table 21.2.1) = 22.571 kN. Vu 15 kN passes.
         assertEquals(22.570640, r.shearCapacity, 1e-5)
-        assertTrue(r.isSafe)
+        HordiPolicyAssertions.assertIncompleteNotCertified(r,
+            "l/h 12 against 16, and every check this engine performs passes")
         assertEquals(false, r.assessedFailure)
         // Hand case: fc' = 0.8 x 30 = 24 MPa, d = 250 - 25 - 12/2 = 219 mm, b = 600 mm, bw = 150 mm.
         // As,min = greater of 0.25*sqrt(24)/420 and 1.4/420, times bw*d = 0.0033333 x 150 x 219 = 109.5 mm2,
@@ -58,9 +60,9 @@ class ACIJoistSlabTest {
     @Test fun `shear boundary sits on the 22-5-5-1 capacity and gates isSafe`() {
         // The same section: phi*Vc = 22.570640 kN. Just below passes, just above fails and is reported.
         val below = design(3000.0, SlabSupportCondition.SIMPLY_SUPPORTED, ordinary, shear = 22.570)
-        assertTrue(below.isSafe)
-        assertEquals(false, below.assessedFailure)
         assertTrue(below.warnings.none { it.startsWith("Shear:") })
+        assertEquals(false, below.assessedFailure)
+        HordiPolicyAssertions.assertIncompleteNotCertified(below, "Vu 22.570 kN sits just under phiVc")
 
         val above = design(3000.0, SlabSupportCondition.SIMPLY_SUPPORTED, ordinary, shear = 22.571)
         assertFalse(above.isSafe)
@@ -97,7 +99,9 @@ class ACIJoistSlabTest {
         assertEquals(242.4, r.requiredReinforcement, 2.0)
         assertEquals(14.0, r.barDiameter, 1e-9)
         assertEquals(307.88, r.providedReinforcement, 0.5)
-        assertTrue(r.isSafe) // geometry, steel area and the declared deflection check all pass
+        // geometry, steel area and the declared deflection check all pass; the page stays INCOMPLETE on
+        // the unassessed deflection, never SAFE.
+        HordiPolicyAssertions.assertIncompleteNotCertified(r, "2 phi 14 selected on the 120 mm rib at Mu 24")
     }
 
     @Test fun `minimum steel governs at low moment`() {

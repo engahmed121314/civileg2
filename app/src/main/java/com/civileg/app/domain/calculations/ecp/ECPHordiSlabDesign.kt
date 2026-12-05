@@ -270,7 +270,8 @@ class ECPHordiSlabDesign : HordiSlabDesign {
             codeNotes = codeNotes,
             bondClassAssessed = bondAssessed,
             barBondClass = barBondClass,
-            serviceabilityAssessed = serv.assessed,
+            serviceabilityAssessed = serv.evaluated, // the Ln/t ratio was computed
+            serviceabilityCodeAcceptance = serv.assessed, // true here: ECP 203-2025 Table 4-10 has a ribbed-slab row
             assessedFailure = !(flexureSafe && shearSafe && areaSufficient) || (serv.assessed && !serv.safe),
             failedCheckReasons = failedCheckReasons,
             // the 2.0 at the utilizationRatio line is a marker only when it is the value actually chosen

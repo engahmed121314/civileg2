@@ -54,15 +54,14 @@ class HordiRibGeometryVerdictTest {
     }
 
     @Test
-    fun `a rib inside all three limits is safe in both engines`() {
+    fun `a rib inside all three limits fails nothing in either engine`() {
         val s = sbc()
         assertTrue("Unexpected warnings: ${s.warnings}", s.warnings.none { it.contains("9.8.1.") })
-        assertTrue("150 mm rib, 350 mm depth, 250 mm clear spacing: inside all three limits, so the SBC " +
-            "verdict must be safe; warnings: ${s.warnings}", s.isSafe)
-        assertFalse("no check failed, so assessedFailure must not be true", s.assessedFailure == true)
+        HordiPolicyAssertions.assertIncompleteNotCertified(s,
+            "150 mm rib, 350 mm depth, 250 mm clear spacing: inside all three limits on the SBC rib")
         val a = aci()
         assertTrue("Unexpected warnings: ${a.warnings}", a.warnings.none { it.contains("9.8.1.") })
-        assertTrue("the same section must read safe on the ACI rib; warnings: ${a.warnings}", a.isSafe)
+        HordiPolicyAssertions.assertIncompleteNotCertified(a, "the same section on the ACI rib")
     }
 
     @Test

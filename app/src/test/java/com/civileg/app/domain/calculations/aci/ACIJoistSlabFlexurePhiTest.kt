@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.aci
 
+import com.civileg.app.domain.calculations.HordiPolicyAssertions
 import com.civileg.app.domain.calculations.base.DeflectionLoadingApplicability
 import com.civileg.app.domain.calculations.base.SlabSupportCondition
 import com.civileg.app.domain.entities.BarBondClass
@@ -46,7 +47,7 @@ class ACIJoistSlabFlexurePhiTest {
     )
 
     @Test
-    fun `tension controlled rib keeps phi 0_90 and passes`() {
+    fun `tension controlled rib keeps phi 0_90 and fails nothing`() {
         // Mu 40: Rn = 40e6/(0.9*250*242.5^2) = 3.0254, m = 420/20.4 = 20.588,
         // rho = (1/20.588)*(1 - sqrt(1 - 2*20.588*3.0254/420)) = 0.007829, As = 474.6 ->
         // 2 phi 18 = 508.94 fits the rib (50 + 16 + 36 + 25 = 127 <= 150).
@@ -58,7 +59,7 @@ class ACIJoistSlabFlexurePhiTest {
         assertTrue(r.codeNotes.any { it.contains("φ = 0.90") })
         assertTrue(r.codeNotes.any { it.contains("φMn = 42.6 kN.m against Mu = 40.0 kN.m") })
         assertTrue("Unexpected warnings: ${r.warnings}", r.warnings.isEmpty())
-        assertTrue(r.isSafe)
+        HordiPolicyAssertions.assertIncompleteNotCertified(r, "Mu 40 on the 150 mm rib is tension controlled")
         assertEquals(false, r.assessedFailure)
     }
 
@@ -100,7 +101,7 @@ class ACIJoistSlabFlexurePhiTest {
         val r = design(designMoment = 20.0, fcu = 90.0)
         assertEquals(42.3432, r.shearCapacity, 1e-4)
         assertTrue(r.codeNotes.any { it.contains("22.5.3.1") })
-        assertTrue(r.isSafe)
+        HordiPolicyAssertions.assertIncompleteNotCertified(r, "f'c 72 caps sqrt f'c at 8.3 MPa")
     }
 
     @Test

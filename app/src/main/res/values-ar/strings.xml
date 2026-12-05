@@ -3204,6 +3204,7 @@
     <string name="hordi_row_utilization">نسبة الاستغلال</string>
     <string name="hordi_row_serviceability">حالات حد التشغيل (الترخيم)</string>
     <string name="hordi_val_assessed">تم التقييم</string>
+    <string name="hordi_val_approximate">تقريبي، وليس اعتماداً كودياً</string>
     <string name="hordi_val_util_check_failed">غير متاح (فحص غير مستوفى)</string>
     <string name="hordi_val_not_resolved">غير محسوم</string>
     <string name="hordi_row_reason">السبب</string>

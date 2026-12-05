@@ -141,10 +141,16 @@ data class SlabDesignResult(
      * non-declaration. A non-null value is the SELECTION, not an assessment:
      * engines that do not consume it still carry it with assessed=false. */
     val barBondClass: BarBondClass? = null,
-    /** Deflection/serviceability qualification. FALSE everywhere today: no
-     * hordi engine performs a deflection check. The absence is explicit, not
-     * a silent pass — even with a declared bond class. */
+    /** Deflection/serviceability qualification: TRUE when the engine evaluated a span/depth ratio
+     * (a deemed-to-satisfy table applied to this member). FALSE when the check did not run because an
+     * input is missing or the table does not reach the member. It says the ratio was computed, not that
+     * the code accepts it: that distinction is [serviceabilityCodeAcceptance]. */
     val serviceabilityAssessed: Boolean = false,
+    /** TRUE when the deflection check that ran is a code acceptance for this member. FALSE when the
+     * ratio came from applying a table that does not cover it - the SBC 304-CR 2018 and ACI 318M-14
+     * beam table applied to a joist - which is an approximation and keeps the verdict INCOMPLETE.
+     * Default FALSE: an engine that omits the field makes no such claim. */
+    val serviceabilityCodeAcceptance: Boolean = false,
     /** Structured: TRUE when an actually assessed check failed (flexure, shear, geometry,
      * adopted steel, or a declared deflection check). FALSE when every assessed check passed
      * (missing inputs may still block acceptance). NULL = the engine did not report it (legacy). */

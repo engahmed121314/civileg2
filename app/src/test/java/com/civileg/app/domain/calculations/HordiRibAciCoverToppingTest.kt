@@ -52,14 +52,13 @@ class HordiRibAciCoverToppingTest {
     }
 
     @Test
-    fun `cover and topping at the minima are safe`() {
+    fun `cover and topping at the minima are not failures`() {
         val r = aci(cover = 20.0, topping = 50.0)
         assertTrue("Unexpected warnings: ${r.warnings}", r.warnings.none {
             it.contains("Table 20.6.1.3.1") || it.contains("9.8.3.1")
         })
-        assertTrue("cover 20 mm and topping 50 mm are both at their minima and every other check passes, " +
-            "so the verdict must be safe; warnings: ${r.warnings}", r.isSafe)
-        assertFalse("no check failed, so assessedFailure must not be true", r.assessedFailure == true)
+        HordiPolicyAssertions.assertIncompleteNotCertified(r,
+            "cover 20 mm and topping 50 mm are both at their minima on the ACI rib")
     }
 
     @Test
@@ -82,11 +81,16 @@ class HordiRibAciCoverToppingTest {
 
     @Test
     fun `the same topping decides both engines the same way`() {
-        assertTrue("50 mm is the 9.8.3.1 minimum here, so the SBC rib must be safe; warnings: " +
-            "${sbc(50.0).warnings}", sbc(50.0).isSafe)
-        assertTrue("the same member must read safe on the ACI rib; warnings: ${aci(topping = 50.0).warnings}",
-            aci(topping = 50.0).isSafe)
+        val sbcAt = sbc(50.0)
+        val aciAt = aci(topping = 50.0)
+        assertTrue("Unexpected warnings: ${sbcAt.warnings}", sbcAt.warnings.none { it.contains("9.8.3.1") })
+        assertTrue("Unexpected warnings: ${aciAt.warnings}", aciAt.warnings.none { it.contains("9.8.3.1") })
+        HordiPolicyAssertions.assertIncompleteNotCertified(sbcAt, "50 mm topping on the SBC rib")
+        HordiPolicyAssertions.assertIncompleteNotCertified(aciAt, "50 mm topping on the ACI rib")
+        // Below the minimum both codes fail the section, so neither is merely incomplete.
         assertFalse(sbc(45.0).isSafe)
         assertFalse(aci(topping = 45.0).isSafe)
+        assertTrue("a topping below 9.8.3.1 is a failed check on the SBC rib", sbc(45.0).assessedFailure == true)
+        assertTrue("a topping below 9.8.3.1 is a failed check on the ACI rib", aci(topping = 45.0).assessedFailure == true)
     }
 }

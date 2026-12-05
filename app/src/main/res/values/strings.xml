@@ -3201,6 +3201,7 @@
     <string name="hordi_row_utilization">Utilization</string>
     <string name="hordi_row_serviceability">Serviceability (deflection)</string>
     <string name="hordi_val_assessed">assessed</string>
+    <string name="hordi_val_approximate">approximate, not a code acceptance</string>
     <string name="hordi_val_util_check_failed">n/a (a check failed)</string>
     <string name="hordi_val_not_resolved">Not resolved</string>
     <string name="hordi_row_reason">Reason</string>
