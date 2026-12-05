@@ -5,12 +5,12 @@ import com.civileg.app.domain.entities.*
 /**
  * Classifies beam-column joints of a plane frame for ECP 203-2025 section 6-6.
  *
- * Sources (per main's read of the scan, printed page numbers):
- *  - Joint classes: 6-6, printed pp.6-64 to 6-66. Type I / Type II by loading.
- *  - Confinement: printed p.6-66 item 7. A joint counts as confined by a beam only if that beam's width is at
+ * Sources (clause numbers from the scan; page numbers are deliberately not recorded):
+ *  - Joint classes: 6-6. Type I / Type II by loading.
+ *  - Confinement: item 7. A joint counts as confined by a beam only if that beam's width is at
  *    least 0.75 of the width of the column face it meets. The cases are four sides, three sides, all other cases.
  *    They are defined in the text and are not drawn on these pages, so no confinement figure is cited.
- *  - kj: Table 6-15, printed p.6-67. Values per main's read, 200 dpi with a crop (independent second read matched).
+ *  - kj: Table 6-15. Values per main's read, 200 dpi with a crop (independent second read matched).
  *      Continuous column:   four sides I 2.0 / II 1.6;  three sides I 1.6 / II 1.2;  all other cases I 1.2 / II 0.9
  *      Discontinuous column (roof level): four sides I 1.6 / II 1.2;  three sides I 1.2 / II 0.9;  other I 0.9 / II 0.6
  *
@@ -28,7 +28,7 @@ import com.civileg.app.domain.entities.*
  */
 object JointClassifier {
 
-    /** kj from Table 6-15, printed p.6-67 (per main's read, 200 dpi). */
+    /** kj from Table 6-15. */
     fun kj(continuous: Boolean, confinement: JointConfinement, type: JointLoadingType): Double {
         val typeI = type == JointLoadingType.TypeI
         return if (continuous) {
@@ -110,7 +110,7 @@ object JointClassifier {
     }
 
     /**
-     * Joint shear check, ECP 203-2025 6-6-2 (per main's read of the scan, crops; printed p.6-65 and p.6-66, Fig 6-30 on p.6-68).
+     * Joint shear check, ECP 203-2025 6-6-2 (Eq 6-57/6-58, Fig 6-30).
      *
      * Interior joint (beams on both sides), the larger of
      *   57a: Qujh = As,UR x lambda x fy/gamma_s + As,LL x lambda x fy/gamma_s - Qu,col
@@ -206,6 +206,6 @@ object JointClassifier {
         )
     }
 
-    private const val WIDTH_RULE = 0.75   // beam width / column face width, printed p.6-66 item 7 (per main's read)
+    private const val WIDTH_RULE = 0.75   // beam width / column face width, item 7
     private const val EPS = 1e-6
 }

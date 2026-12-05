@@ -5,23 +5,23 @@ import kotlin.math.min
 import kotlin.math.sqrt
 
 /**
- * Column slenderness class, ECP 203-2025 only. Clauses and printed pages are from main's reads of the scan (not mine).
+ * Column slenderness class, ECP 203-2025 only. Clause numbers are from the scan; page numbers are not recorded here.
  *
- *  - Radius of gyration i = 0.30 b rectangular (Eq 6-32, p.6-42). Slenderness lambda = He / t for a rectangular section,
- *    t the side in the buckling direction (6-4-4, p.6-42).
- *  - Short-column limits, Table 6-7 (p.6-43), rectangular: braced 15, unbraced 10.
- *  - Slender maximum, 6-4-5, Table 6-8 (p.6-43), rectangular: braced 30, unbraced 23. Above it the column is not permitted.
- *  - Effective length, 6-4-5-1, p.6-44, Eq 6-33 to 6-35, Tables 6-10a (braced) and 6-10b (unbraced) p.6-45:
+ *  - Radius of gyration i = 0.30 b rectangular (Eq 6-32). Slenderness lambda = He / t for a rectangular section,
+ *    t the side in the buckling direction (6-4-4).
+ *  - Short-column limits, Table 6-7, rectangular: braced 15, unbraced 10.
+ *  - Slender maximum, 6-4-5, Table 6-8, rectangular: braced 30, unbraced 23. Above it the column is not permitted.
+ *  - Effective length, 6-4-5-1, Eq 6-33 to 6-35, Tables 6-10a (braced) and 6-10b (unbraced):
  *      braced:   He = Ho [0.7 + 0.05 (a1 + a2)], not more than Ho,   or   He = Ho [0.85 + 0.05 amin]
  *      unbraced: He = Ho [1.0 + 0.15 (a1 + a2)], not less than Ho,   or   He = Ho [2.0 + 0.3 amin]
  *    a is the ratio of column stiffness to beam stiffness at that end, Eq 6-35 (sum Ec Ic / Ho over the columns, sum
  *    Ec Ib / Lb over the beams), a1 lower end, a2 upper end. Limits: a is at most 10 for members connected hinged and at
- *    least 1 for members fully fixed (per main's read of p.6-44, 200 dpi). This app reads that as a clamp of the computed
+ *    least 1 for members fully fixed (per the scan read). This app reads that as a clamp of the computed
  *    ratio to the range 1 to 10, with a hinged end at the 10 end of the range and a fully fixed end at the 1 end. That is
  *    a reading of the clause, not a printed rule.
- *  - Small axial force: 6-4-1 (ج), p.6-41: a member whose maximum compression is not more than 0.04 fcu Ac is not subject to
+ *  - Small axial force: 6-4-1 (ج): a member whose maximum compression is not more than 0.04 fcu Ac is not subject to
  *    the limits of Tables 6-7 and 6-8. See MemberTypeClassifier.
- *  - NOT built, on main's instruction: the relief of Tables 6-9a/6-9b (pp.6-43, 6-44), whose 0.30 rows carry no braced or
+ *  - NOT built, on main's instruction: the relief of Tables 6-9a/6-9b, whose 0.30 rows carry no braced or
  *    unbraced label in the print, and Eq 6-48 and 6-49 (slender-column minimum percentages), which read wrong in the print.
  *
  * App choices, not code text (all stated on the page):
@@ -36,8 +36,8 @@ import kotlin.math.sqrt
  *    meet it, clamped to 1..10. Gross I, no cracking. At a Fixed support the value is 1 and at a Pin or Roller support
  *    it is 10. The clause is silent on two things, so these are the APP's rules, not the code's: a beam released at that
  *    node counts for nothing, and a beam with a pinned far end is NOT halved. Free top end, no beam: not assessed.
- *  - Each case gives two He formulas joined by "or"; the clause takes the smaller (main's read, p.6-44, 200 dpi). Both are shown.
- *  - Tables 6-10a and 6-10b (p.6-45) are permitted by the code as an alternative to the alpha formulas for normal
+ *  - Each case gives two He formulas joined by "or"; the clause takes the smaller (per the scan read). Both are shown.
+ *  - Tables 6-10a and 6-10b are permitted by the code as an alternative to the alpha formulas for normal
  *    buildings, with end cases 1 to 4. NOT implemented: the case definitions have not been read properly.
  *  - Buckling in the plane of the frame only: t is the side perpendicular to the member axis in the plane of the lean (the
  *    section depth h in this app's convention). Out-of-plane buckling is not assessed here. The rule for it, which this page
@@ -89,7 +89,7 @@ object SlendernessClassifier {
         val braced = bracing == ColumnBracing.Braced
         val heA: Double = if (braced) ho * (0.7 + 0.05 * (a1 + a2)) else ho * (1.0 + 0.15 * (a1 + a2))   // Eq 6-33a / 6-34a
         val heB: Double = if (braced) ho * (0.85 + 0.05 * aMin) else ho * (2.0 + 0.3 * aMin)           // Eq 6-33b / 6-34b
-        // 6-4-5-1, p.6-44: "the smaller of" the two. Braced is then not above Ho; unbraced is then not below Ho.
+        // 6-4-5-1: "the smaller of" the two. Braced is then not above Ho; unbraced is then not below Ho.
         val he = if (braced) min(min(heA, heB), ho) else maxOf(min(heA, heB), ho)
         // t is the side perpendicular to the axis, in the plane of the lean: the section depth in this app's convention.
         val t = s.depth
