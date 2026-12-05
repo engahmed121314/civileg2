@@ -870,7 +870,7 @@ fun SeismicScreen(
                                     FloorForce(i + 1, f.lateralForce, f.floorHeight)
                                 },
                                 viewMode = selectedViewMode,
-                                designCode = selectedCode.designCode,
+                                designCode = res.code,
                                 spectrumValues = res.spectrumValues,
                                 designPeriod = res.fundamentalPeriod,
                                 modifier = Modifier.fillMaxWidth().height(400.dp)
@@ -1047,7 +1047,7 @@ fun SeismicScreen(
                         FloorForce(i + 1, f.lateralForce, f.floorHeight)
                     },
                     viewMode = selectedViewMode,
-                    designCode = selectedCode.designCode,
+                    designCode = res.code,
                     spectrumValues = res.spectrumValues,
                     designPeriod = res.fundamentalPeriod,
                     modifier = Modifier.fillMaxWidth().height(400.dp)
