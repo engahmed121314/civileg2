@@ -167,8 +167,20 @@ object WaffleBeamDesign {
         warnings.add("Whole-page design NOT ASSESSED: support-strip reinforcement, anchorage and fabrication lengths are not established. BBS, steel BOQ and DXF are withheld. The listed checks apply only to simply supported internal ribs and thickness.")
         checks.add(0, SafetyCheckItem("Ribs along X: flexure and shear", ribX.utilizationRatio, 1.0, "", passed = ribX.isSafe))
         checks.add(1, SafetyCheckItem("Ribs along Y: flexure and shear", ribY.utilizationRatio, 1.0, "", passed = ribY.isSafe))
+        // A rib whose moment is past the single-reinforcement ceiling of Eq 4-4 has no layout and no depth: the row
+        // that carries that fact names the clause, so the page cannot show a bar count for a section with none.
+        var insertAt = 2
+        for ((axis, rib) in listOf("X" to ribX, "Y" to ribY)) {
+            // Only a rib that issued no layout is past the ceiling; one that has a layout carries Mu inside the web
+            // and the flange question stays a warning, not a failed row.
+            if (rib.flexureReinforcement.bars == 0 && rib.momentLimitKnM.isFinite() && rib.momentKnM > rib.momentLimitKnM + 1e-9) {
+                checks.add(insertAt++, SafetyCheckItem(
+                    "Rib $axis: Mu <= Mumax (ECP 203-2025 Eq 4-4, Table 4-1)",
+                    rib.momentKnM, rib.momentLimitKnM, "kN.m", passed = false))
+            }
+        }
         if (!shearEligible) {
-            checks.add(2, SafetyCheckItem(
+            checks.add(insertAt, SafetyCheckItem(
                 "Rib shear: concrete-only design permitted, h <= max(250, 2.5 ts, stem width/2) (ECP 203-2025 4-2-2-1-6(د)(2))",
                 input.ribHeight, shearLimitMm, "mm", passed = false))
         }

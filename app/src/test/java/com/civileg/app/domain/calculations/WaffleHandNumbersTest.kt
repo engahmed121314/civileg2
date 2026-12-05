@@ -135,6 +135,36 @@ class WaffleHandNumbersTest {
     }
 
     @Test
+    fun `Over-reinforced rib issues no layout and says which clause it is past`() {
+        // Defaults with rib spacing 1200 mm and a 100 mm topping.
+        // wu = 1.4 (3.0 + 25 x 0.400 = 10.00) + 1.6 x 3.0 = 23.00 kN/m2.
+        // Rib X: w = 23.00 x 0.5745 x 1.2 = 15.856 kN/m; Mu = 15.856 x 36 / 8 = 71.35 kNm.
+        // The deepest section the rib can have is one row of the smallest allowed bar, dia 12:
+        // d = 300 - 25 - 6 = 269 mm, and Eq 4-4 with Rmax 0.189 (Table 4-1, fy 400) gives
+        // Mumax = 0.189 x 30 x 150 x 269^2 / 1.5 / 1e6 = 41.03 kNm. Mu is past the largest moment the rib can
+        // carry in single reinforcement, so no arrangement exists and the rib must issue no layout at all.
+        val result = ecp.design(page.copy(ribSpacing = 1200.0, toppingThickness = 100.0))
+        val rib = result.ribDesign!!
+        assertEquals(0, rib.flexureReinforcement.bars)
+        assertEquals(0, rib.flexureReinforcement.diameter)
+        assertEquals(0.0, rib.ribEffectiveDepthMm, 0.0)
+        assertFalse(rib.flexureReinforcement.requiredArea.isFinite())
+        assertFalse(rib.flexureIsSafe)
+        assertFalse(rib.isSafe)
+        // Nothing for the rib card to print as a bar schedule.
+        assertEquals("no bars", WaffleSlabDesign.ribBarText(rib))
+        // The row that carries the refusal names the clause, and it carries the pair that decided it.
+        val limit = row(result, "Rib X: Mu <= Mumax (ECP 203-2025 Eq 4-4, Table 4-1)")
+        assertEquals(71.35, limit.calculated, 0.02)
+        assertEquals(41.03, limit.limit, 0.02)
+        assertFalse(limit.passed)
+        // The rib along Y at the same input does have an arrangement that carries Mu inside the web, so it is
+        // designed and carries no Eq 4-4 row: the web-only ceiling stays a warning there, not a refused rib.
+        assertTrue(result.ribDesignY!!.flexureReinforcement.bars > 0)
+        assertNull(result.safetyChecks.firstOrNull { it.name.startsWith("Rib Y: Mu <= Mumax") })
+    }
+
+    @Test
     fun `Topping row uses the hollow-block divisor, not the waffle one`() {
         // The waffle clause, ECP 203-2025 6-2-3 item 2, asks for a topping of at least max(e / 12, 50 mm); the
         // hollow-block clause, 6-2-2-1, asks for max(e / 10, 50 mm). At rib spacing 1200 mm and web 150 mm the
