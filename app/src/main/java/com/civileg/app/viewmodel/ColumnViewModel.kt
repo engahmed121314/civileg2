@@ -376,7 +376,8 @@ class ColumnViewModel @Inject constructor(
         )
 
         // The page's two slenderness choices, as the engine's inputs. A blank choice stays null: the engine then reports
-        // the row as NOT ASSESSED instead of taking braced or a fixed end on the engineer's behalf.
+        // the row computed as braced and say so in plain words, instead of taking braced or a fixed end on the engineer's
+        // behalf without saying it.
         val slendernessBracing = com.civileg.app.domain.calculations.column.ColumnSlendernessInputs.bracingOf(state.bracing)
         val slendernessAlphas = com.civileg.app.domain.calculations.column.ColumnSlendernessInputs.alphas(state.endCondition)
         viewModelScope.launch {
@@ -695,13 +696,17 @@ class ColumnViewModel @Inject constructor(
                     "Axial Capacity" to out.axialCapacityText,
                     "Reinforcement" to res.reinforcement.barString,
                     "Stirrups" to if (res.shearOnAxisKn > 0.0) "${res.stirrups.description} (from the column rules, not from the shear above)" else res.stirrups.description,
-                    "Slenderness Ratio" to if (res.slendernessAssessed) String.format("%.1f", res.slenderness) else "NOT ASSESSED",
+                    // The number is always printed: it is computed for every ECP column. When the bracing condition or the
+                    // end condition was not entered the row says so in plain words, because a blank or a "not assessed"
+                    // leaves the reader unable to see what the column was checked against.
+                    "Slenderness Ratio" to String.format("%.1f", res.slenderness) +
+                        if (res.slendernessAssessed) "" else " (checked as braced: bracing condition and end condition not entered)",
                     "Slenderness Class" to when {
-                        !res.slendernessAssessed -> "NOT ASSESSED"
                         res.slendernessClass != null -> res.slendernessClass.name
-                        else -> "NOT RECORDED (saved before the band existed)"
+                        else -> "not recorded (saved before the band existed)"
                     },
-                    "Is Slender" to if (!res.slendernessAssessed) "NOT ASSESSED" else if (res.isSlender) "Yes" else "No",
+                    "Is Slender" to (if (res.isSlender) "Yes" else "No") +
+                        if (res.slendernessAssessed) "" else " (checked as braced)",
                     "Inclination from vertical" to if (res.inclinationDeg > 0.0) "${String.format("%.2f", res.inclinationDeg)} deg" else "0 (vertical column)",
                     "Member length along the axis" to if (res.inclinationDeg > 0.0) "${String.format("%.1f", res.axisLengthMm)} mm" else "not applicable (vertical)",
                     "Shear on the section from the vertical load" to shearDesignRow,

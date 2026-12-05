@@ -1271,12 +1271,13 @@ class CalculatorEngine @Inject constructor(
         val slendernessMissingKeys = if (domainCode == DesignCode.ECP)
             ColumnSlendernessInputs.missingKeys(bracing, alpha1, alpha2) else emptyList()
         val slendernessAssessed = slendernessMissingKeys.isEmpty()
-        // A null bracing condition is computed as braced, so a caller that passes nothing keeps today's numbers; the row
-        // still reads NOT ASSESSED, because braced was never the engineer's choice.
+        // A null bracing condition is computed as braced, so a caller that passes nothing keeps today's numbers. The row is
+        // printed on that basis and the warning says, in plain words, that the bracing condition and the end condition were
+        // not entered.
         val bracedAssumed = bracing != ColumnBracing.Unbraced
         // He from Eq 6-33 (braced) / 6-34 (unbraced), Ho the CLEAR height (6-4-5-1, printed p.6-44), alpha clamped to 1..10.
         // Without both inputs the design still runs, on He = Ho: the braced end of the range, and the length this engine
-        // used when bracing was not an input at all. The warning below states it and the row is not assessed.
+        // used when bracing was not an input at all. The warning below states that in plain words.
         val effectiveLengthMm = if (domainCode == DesignCode.ECP && slendernessAssessed) {
             if (bracedAssumed) EcpColumnRules.effectiveLengthBraced(memberLengthMm, alpha1 ?: 10.0, alpha2 ?: 10.0)
             else EcpColumnRules.effectiveLengthUnbraced(memberLengthMm, alpha1 ?: 10.0, alpha2 ?: 10.0)
@@ -1574,7 +1575,7 @@ class CalculatorEngine @Inject constructor(
             if (isSlender) {
                 add("Slender column (λ=${"%.1f".format(slenderness)} > ${"%.1f".format(slendernessLimit)})" + if (domainCode == DesignCode.ECP) ": additional moment Madd = Pu x delta added to M2 (ECP 203-2025 6-4-5-2); " + heBasis + "; M1 = M2 (single curvature) is the conservative case" else if (secondOrderStable) ": moments magnified by δ=${"%.2f".format(momentMagnifier)}" else "")
             }
-            if (domainCode == DesignCode.ECP && !slendernessAssessed) add("Slenderness is NOT ASSESSED: " + slendernessMissingKeys.joinToString(" and ") { if (it == ColumnSlendernessInputs.KEY_BRACING) "the bracing condition (braced / unbraced) was not entered" else "the end condition (alpha1 and alpha2 of Eq 6-35) was not entered" } + ". " + heBasis + ".")
+            if (domainCode == DesignCode.ECP && !slendernessAssessed) add("The " + slendernessMissingKeys.joinToString(" and ") { if (it == ColumnSlendernessInputs.KEY_BRACING) "bracing condition (braced / unbraced)" else "end condition (alpha1 and alpha2 of Eq 6-35)" } + " was not entered, so this column is checked as braced with alpha not applied and the slenderness row is computed on that basis. " + heBasis + ".")
             if (inclined) add("Inclined column: theta = ${"%.2f".format(inclinationDeg)} deg from vertical, leaning ${if (leanAgainstH) "against" else "with"} the horizontal direction. ECP 203-2025 6-4-5 defines Ho between the restraining members of a VERTICAL column and does not define it for an inclined axis, so the member length is taken along the axis: ${"%.1f".format(memberLengthMm)} mm against ${"%.1f".format(clearHeight)} mm for the same vertical clear height, ${"%.1f".format(memberLengthMm - clearHeight)} mm longer. The entered axial force is vertical, so the design force is N = Nv cos(theta) = ${"%.1f".format(axialOnAxisKn)} kN and the vertical load alone puts V = Nv sin(theta) = ${"%.1f".format(abs(shearOnAxisKn))} kN of shear on the section.")
             if (ecpLowAxial) add("ECP 203-2025 6-4-1 (ج): Pu = ${"%.0f".format(puDesign)} kN does not exceed 0.04 fcu Ac = ${"%.0f".format(0.04 * fcu * grossArea / 1000.0)} kN, so Tables 6-7 and 6-8 do not apply to this column and no slenderness effect is added. λ = ${"%.1f".format(slenderness)} is shown for information only.")
             if (!withinEcpMaxSlenderness) add("FAIL: λ = ${"%.1f".format(slenderness)} exceeds the Table 6-8 upper limit of ${"%.0f".format(ecpMaxSlenderness)} for a ${if (bracedAssumed) "braced" else "unbraced"} ${if (isCircular) "circular" else "rectangular"} column (ECP 203-2025 6-4-5). Above that limit the code gives no method for the column, so it is not permitted. Not applied here: the Table 6-9-a relaxation, which needs first-order moments from external loads only, a moment not increased for the slenderness effect, an e/t not above 0.05 and an axial-load ratio limit. Increase the section.")
@@ -1620,12 +1621,14 @@ class CalculatorEngine @Inject constructor(
                 DesignSafetyCheck("Biaxial Moment", biaxialUtilization * 100.0, 100.0, "%", momentSafe),
                 DesignSafetyCheck("Reinforcement Ratio", reinforcementPercent,
                     engine.getMaxReinforcementRatio() * 100.0, "%", ratioSafe),
-                // No row when the ECP row was not assessed: a fabricated pass/fail row would be a verdict.
-                if (slendernessAssessed) DesignSafetyCheck("Slenderness", slenderness, slendernessLimit, "", !isSlender) else null,
+                // Always present: lambda is computed for every ECP column. When the bracing condition or the end condition
+                // was not entered the row is computed as braced with He = the clear length, and the warning says so in
+                // plain words. A row that vanished would leave the reader unable to see what the column was checked against.
+                DesignSafetyCheck("Slenderness", slenderness, slendernessLimit, "", !isSlender),
                 // Code limit 6.2.6 (ACI/SBC): a failing row, not a note. Unstable columns already fail the verdict.
                 if (isSlender && domainCode != DesignCode.ECP && anyFiniteDelta)
                     DesignSafetyCheck("Second-order moment (6.2.6)", finiteDelta, 1.4, "x", withinSecondOrderLimit) else null,
-                if (slendernessAssessed && isSlender && domainCode == DesignCode.ECP)
+                if (isSlender && domainCode == DesignCode.ECP)
                     DesignSafetyCheck(
                         "Slender upper limit (Table 6-8); 6-9-a relaxation not applied (external first-order moments only, no slenderness moment increase, e/t not above 0.05, axial-ratio limit)",
                         slenderness, ecpMaxSlenderness, "", withinEcpMaxSlenderness
@@ -1881,17 +1884,17 @@ class CalculatorEngine @Inject constructor(
                 formulaWithValues = when {
                     code != DesignCode.ECP ->
                         "λ = ${"%.1f".format(slenderness)} vs ${"%.0f".format(slendernessLimit)}; δ = ${if (momentMagnifier.isFinite()) "%.2f".format(momentMagnifier) else "none (Pu ≥ Pcr, unstable)"}"
-                    !slendernessAssessed ->
-                        "NOT ASSESSED: the bracing condition and the end condition were not both entered, so He and λ are not computed"
                     else ->
-                        "λ = He/t = ${"%.0f".format(heMm)}/${"%.0f".format(tMm)} = ${"%.1f".format(slenderness)} vs Table 6-7 ${"%.0f".format(slendernessLimit)}; Table 6-8 ceiling ${"%.0f".format(maxLimit)}; δ = ${if (momentMagnifier.isFinite()) "%.2f".format(momentMagnifier) else "none"}"
+                        "λ = He/t = ${"%.0f".format(heMm)}/${"%.0f".format(tMm)} = ${"%.1f".format(slenderness)} vs Table 6-7 ${"%.0f".format(slendernessLimit)}; Table 6-8 ceiling ${"%.0f".format(maxLimit)}; δ = ${if (momentMagnifier.isFinite()) "%.2f".format(momentMagnifier) else "none"}" +
+                            if (!slendernessAssessed) " (bracing and end condition not entered: checked as braced with He = the clear length)" else ""
                 },
                 result = when {
                     code != DesignCode.ECP -> if (!slender) "Short column" else if (momentMagnifier.isFinite()) "Slender — second-order effects applied (δ=${"%.2f".format(momentMagnifier)})" else "Slender — UNSTABLE, no second-order result"
-                    !slendernessAssessed -> "NOT ASSESSED"
                     band == SlendernessClass.NotPermitted -> "Not permitted: above the Table 6-8 ceiling the code gives no method for the column"
-                    band == SlendernessClass.Slender -> "Slender — additional moment Madd applied (6-4-5-2)"
-                    else -> "Short column: at or below the Table 6-7 limit, slenderness effects are not computed"
+                    band == SlendernessClass.Slender -> "Slender — additional moment Madd applied (6-4-5-2)" +
+                        if (!slendernessAssessed) " (checked as braced, He = the clear length)" else ""
+                    else -> "Short column: at or below the Table 6-7 limit, slenderness effects are not computed" +
+                        if (!slendernessAssessed) " (checked as braced, He = the clear length)" else ""
                 },
                 unit = "", codeReference = ref,
                 status = when {
