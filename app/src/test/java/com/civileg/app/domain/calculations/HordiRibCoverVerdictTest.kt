@@ -22,8 +22,9 @@ import org.junit.Test
  * (see HordiRibBarLayoutRuleTest). At 150 mm with 20 mm cover the usable width is 94 mm and two 25 mm
  * bars fit a row; at 25 mm cover it is 84 mm and two still fit.
  *
- * Passing every check does not make the page SAFE: the deflection here is the beam table applied to a
- * joist, which is not a code acceptance, so the verdict is INCOMPLETE (HordiPolicyAssertions).
+ * Passing every check makes the page SAFE and the verdict COMPLETE: the deflection here is the 9.3.1.1
+ * ratio of Table 9.3.1.1, which is a code acceptance for a nonprestressed beam, a rib included
+ * (HordiPolicyAssertions).
  */
 class HordiRibCoverVerdictTest {
     private val ordinary = DeflectionLoadingApplicability.ORDINARY_NO_SENSITIVE_ELEMENTS
@@ -41,7 +42,7 @@ class HordiRibCoverVerdictTest {
     fun `cover at the Table 20_6_1_3_1 minimum is not a failure`() {
         val r = sbc(20.0)
         assertTrue("Unexpected warnings: ${r.warnings}", r.warnings.none { it.contains("Table 20.6.1.3.1") })
-        HordiPolicyAssertions.assertIncompleteNotCertified(r,
+        HordiPolicyAssertions.assertCertified(r,
             "cover 20 mm is the Table 20.6.1.3.1 minimum and the rib holds two bars per row")
     }
 

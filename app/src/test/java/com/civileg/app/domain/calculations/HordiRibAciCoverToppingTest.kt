@@ -57,7 +57,7 @@ class HordiRibAciCoverToppingTest {
         assertTrue("Unexpected warnings: ${r.warnings}", r.warnings.none {
             it.contains("Table 20.6.1.3.1") || it.contains("9.8.3.1")
         })
-        HordiPolicyAssertions.assertIncompleteNotCertified(r,
+        HordiPolicyAssertions.assertCertified(r,
             "cover 20 mm and topping 50 mm are both at their minima on the ACI rib")
     }
 
@@ -85,8 +85,8 @@ class HordiRibAciCoverToppingTest {
         val aciAt = aci(topping = 50.0)
         assertTrue("Unexpected warnings: ${sbcAt.warnings}", sbcAt.warnings.none { it.contains("9.8.3.1") })
         assertTrue("Unexpected warnings: ${aciAt.warnings}", aciAt.warnings.none { it.contains("9.8.3.1") })
-        HordiPolicyAssertions.assertIncompleteNotCertified(sbcAt, "50 mm topping on the SBC rib")
-        HordiPolicyAssertions.assertIncompleteNotCertified(aciAt, "50 mm topping on the ACI rib")
+        HordiPolicyAssertions.assertCertified(sbcAt, "50 mm topping on the SBC rib")
+        HordiPolicyAssertions.assertCertified(aciAt, "50 mm topping on the ACI rib")
         // Below the minimum both codes fail the section, so neither is merely incomplete.
         assertFalse(sbc(45.0).isSafe)
         assertFalse(aci(topping = 45.0).isSafe)

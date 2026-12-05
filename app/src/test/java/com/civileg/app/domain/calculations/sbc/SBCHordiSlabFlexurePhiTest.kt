@@ -65,7 +65,7 @@ class SBCHordiSlabFlexurePhiTest {
         assertTrue(r.codeNotes.any { it.contains("φ_flex = 0.90") })
         assertTrue(r.codeNotes.any { it.contains("φMn = 16.7 kN.m against Mu = 10.0 kN.m") })
         assertTrue("Unexpected warnings: ${r.warnings}", r.warnings.isEmpty())
-        HordiPolicyAssertions.assertIncompleteNotCertified(r, "Mu 10 on the 150 mm rib keeps phi 0.90")
+        HordiPolicyAssertions.assertCertified(r, "Mu 10 on the 150 mm rib keeps phi 0.90")
         assertFalse(r.assessedFailure!!)
     }
 

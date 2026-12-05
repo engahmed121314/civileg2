@@ -34,7 +34,7 @@ class HordiRibToppingVerdictTest {
     fun `a topping at the 9_8_3_1 minimum is not a failure`() {
         val r = sbc(50.0)
         assertTrue("Unexpected warnings: ${r.warnings}", r.warnings.none { it.contains("9.8.3.1") })
-        HordiPolicyAssertions.assertIncompleteNotCertified(r, "50 mm is the 9.8.3.1 minimum here")
+        HordiPolicyAssertions.assertCertified(r, "50 mm is the 9.8.3.1 minimum here")
     }
 
     @Test

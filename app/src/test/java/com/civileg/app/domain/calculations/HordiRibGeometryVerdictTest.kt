@@ -57,11 +57,11 @@ class HordiRibGeometryVerdictTest {
     fun `a rib inside all three limits fails nothing in either engine`() {
         val s = sbc()
         assertTrue("Unexpected warnings: ${s.warnings}", s.warnings.none { it.contains("9.8.1.") })
-        HordiPolicyAssertions.assertIncompleteNotCertified(s,
+        HordiPolicyAssertions.assertCertified(s,
             "150 mm rib, 350 mm depth, 250 mm clear spacing: inside all three limits on the SBC rib")
         val a = aci()
         assertTrue("Unexpected warnings: ${a.warnings}", a.warnings.none { it.contains("9.8.1.") })
-        HordiPolicyAssertions.assertIncompleteNotCertified(a, "the same section on the ACI rib")
+        HordiPolicyAssertions.assertCertified(a, "the same section on the ACI rib")
     }
 
     @Test

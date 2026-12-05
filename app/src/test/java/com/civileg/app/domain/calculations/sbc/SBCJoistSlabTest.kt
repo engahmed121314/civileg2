@@ -227,8 +227,8 @@ class SBCJoistSlabTest {
         // = 28.995 kN, x phi 0.75 = 21.7461 kN (22.5.5.1 at Nu = 0).
         assertEquals(21.746141, aciResult.shearCapacity, 1e-5)
         assertTrue(aciResult.warnings.none { it.contains("NOT ASSESSED") })
-        // The ACI rib never reads safe here: the beam table applied to a joist is not a code acceptance,
-        // and this run declares no bar surface.
+        // The ACI rib never reads safe here: this run declares no bar surface, so the bond class is
+        // unassessed and the page is INCOMPLETE on that input.
         assertFalse(aciResult.isSafe)
         assertEquals(0.16 * sqrt(30.0 / 1.5) * 150.0 * 211.0 / 1000.0, ecpResult.shearCapacity, 1e-9)
 
@@ -301,7 +301,7 @@ class SBCJoistSlabTest {
         )
         // l/h = 6000/250 = 24 against the 16 of Table 9.3.1.1, so the ratio was computed and it fails.
         assertTrue("the l/h ratio was computed, so the check was assessed", fail.serviceabilityAssessed)
-        assertFalse("the beam table applied to a joist is not a code acceptance",
+        assertTrue("the 9.3.1.1 ratio is a code acceptance for a rib, so the field must say so",
             fail.serviceabilityCodeAcceptance == true)
         assertFalse(fail.isSafe)
         assertTrue(fail.warnings.any { it.contains("ACI 318M-14 Table 9.3.1.1") })

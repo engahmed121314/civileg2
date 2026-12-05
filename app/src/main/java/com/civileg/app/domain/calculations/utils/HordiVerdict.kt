@@ -39,11 +39,13 @@ object HordiVerdict {
             if (!res.serviceabilityAssessed) {
                 add("Declare support condition and ordinary loading for the deflection check, or compute deflection")
             } else if (res.serviceabilityCodeAcceptance == false) {
-                // The ratio was computed, so telling the engineer to declare an input he already declared
-                // would send him to change something that is correct. What is open is the acceptance.
-                add("The deflection was approximated by applying the beam table to a joist, which is not a " +
-                    "code acceptance: neither SBC 304-CR 2018 nor ACI 318M-14 states a deemed-to-satisfy " +
-                    "deflection table for joists. Verify the deflection separately.")
+                // A payload saved while the beam table applied to a joist was read as "not a code
+                // acceptance" carries false here. The reading has changed: 9.3.1.1 and Table 9.3.1.1
+                // are the beam table and a rib is a nonprestressed beam, so the ratio is a code
+                // acceptance. What is stale is the saved verdict, not the design, and the way out is
+                // to recalculate the page.
+                add("The saved result predates the 9.3.1.1 reading of a rib's deflection: recalculate " +
+                    "the page to assess the ratio as a code acceptance")
             }
         }
         val kind = when {

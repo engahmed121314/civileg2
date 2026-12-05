@@ -60,7 +60,7 @@ class HordiRibDepthLimitTest {
     fun `525 mm overall depth on a 150 mm rib sits exactly on the limit and fails nothing`() {
         val atLimit = aci(525.0)
         assertTrue("Unexpected warnings: ${atLimit.warnings}", atLimit.warnings.none { it.contains("9.8.1.3") })
-        HordiPolicyAssertions.assertIncompleteNotCertified(atLimit, "525 mm is exactly 3.5 x 150")
+        HordiPolicyAssertions.assertCertified(atLimit, "525 mm is exactly 3.5 x 150")
     }
 
     @Test

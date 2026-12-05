@@ -289,7 +289,7 @@ class ACIJoistSlab : HordiSlabDesign {
             bondClassAssessed = bondAssessed, // 20.2.2.4 / 20.2.1.4: the declared surface is the check
             barBondClass = barBondClass, // the caller's selection, now assessed against 20.2.2.4
             serviceabilityAssessed = serv.evaluated, // the l/h ratio was computed
-            serviceabilityCodeAcceptance = serv.assessed, // false here: the beam table applied to a joist is not a code acceptance
+            serviceabilityCodeAcceptance = serv.assessed, // true: 9.3.1.1 and Table 9.3.1.1 are the beam table and a rib is a nonprestressed beam (9.8.1.8)
             assessedFailure = !isGeometrySafe || !coverOk || !toppingOk || (bondAssessed && !bondOk) || asProvided < astRequired || !isFlexureSafe || !isShearSafe || (serv.evaluated && !serv.safe),
             failedCheckReasons = failedCheckReasons
         )
