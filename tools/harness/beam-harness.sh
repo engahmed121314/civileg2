@@ -96,7 +96,10 @@ for it in range(6):
     p = subprocess.run([kotlinc, "-J-Xmx1200m", "-nowarn", "-cp", jars, "-d", out] + sorted(set(files)),
                        capture_output=True, text=True)
     errs = p.stderr
-    missing = set(re.findall(r"unresolved reference: (\w+)", errs)) | set(re.findall(r"Unresolved reference '(\w+)'", errs))
+    # kotlinc 1.9 prints "unresolved reference: Name", 2.0 prints "error: unresolved reference 'name'".
+    missing = (set(re.findall(r"unresolved reference: (\w+)", errs))
+               | set(re.findall(r"Unresolved reference '(\w+)'", errs))
+               | set(re.findall(r"unresolved reference '(\w+)'", errs, re.I)))
     print("iter %d files %d errors %d missing %d" % (it, len(files), errs.count("error:"), len(missing)), file=sys.stderr)
     if not missing:
         break

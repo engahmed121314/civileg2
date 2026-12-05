@@ -40,6 +40,13 @@ not under `app/src/main/java`, and the script stubs `android.os.Parcelable` so a
 `@Parcelize` data class needs neither the SDK nor the plugin. Use `compile` or
 `closure` for any other slice - the header lists the commands.
 
+`closure` is a convenience, not a proof. It grows the file list until the
+compiler stops naming unresolved symbols, and that chase can explode: one run on
+the hordi seeds went from 107 errors to 6351 with 624 unresolved names in a
+single round, because the pull reaches wide packages the blacklist does not stop.
+If it cannot reach a file, say so, rather than compile a subset and call it
+proven.
+
 **What it does not cover:** engines and entity types only. No Compose, no UI, no
 instrumentation tests, no iText PDF reporters, no Room, no Gradle. It will not
 catch what only the Android build catches, so a UI or PDF test that passes here
