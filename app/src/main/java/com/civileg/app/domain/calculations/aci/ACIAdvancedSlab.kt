@@ -689,7 +689,7 @@ class ACIAdvancedSlab {
                 distributionBars = null,
                 additionalBars = emptyList()
             ),
-            concreteVolume = L * 1.0 * thickness / 1e6,
+            concreteVolume = L * 1.0 * thickness / 1e3,  // L is m, thickness is mm, 1.0 is the metre of width: m x m x mm / 1e3 = m³
             formworkArea = L * 1.0,
             inventoryAnalysis = null,
             postTensionCalculations = null,

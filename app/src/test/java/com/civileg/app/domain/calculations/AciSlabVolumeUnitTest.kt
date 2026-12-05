@@ -31,4 +31,19 @@ class AciSlabVolumeUnitTest {
         )
         assertEquals("4.00 m x 3.00 m x 0.200 m = 2.4 m³", 2.4, res.concreteVolume, 1e-6)
     }
+
+    @Test
+    fun `cantilever slab volume is the hand-checked cubic metres over one metre of width`() {
+        // 1.50 m x 1.00 m x 0.200 m = 0.3 m³
+        val res = ACIAdvancedSlab().designCantileverSlab(
+            fcu = 30.0,
+            fy = 420.0,
+            thickness = 200.0,
+            cantileverLength = 1500.0,
+            deadLoad = 6.0,
+            liveLoad = 3.0,
+            loadCombination = LoadCombination.DEAD_LIVE
+        )
+        assertEquals("1.50 m x 1.00 m x 0.200 m = 0.3 m³", 0.3, res.concreteVolume, 1e-6)
+    }
 }
