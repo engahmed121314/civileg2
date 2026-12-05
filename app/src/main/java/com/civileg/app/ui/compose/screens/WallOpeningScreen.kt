@@ -392,13 +392,31 @@ fun WallOpeningScreen(
             }
 
             uiState?.let { res ->
-                // A case this page cannot verify gets no banner of its own: the warnings below carry what is known.
-                if (res.status != WallOpeningDesign.Status.NOT_ASSESSED) {
-                    item {
-                        when (res.status) {
-                            WallOpeningDesign.Status.PASS ->
-                                DesignStatusBanner(ratio = res.steelUtilization().toFloat(), isSafe = true)
-                            else ->
+                // Every state prints. A case the page cannot verify says PRELIMINARY and sends the reader to the
+                // warnings; a banner that renders nothing reads as nothing being wrong.
+                item {
+                    when (res.status) {
+                        WallOpeningDesign.Status.PASS ->
+                            DesignStatusBanner(ratio = res.steelUtilization().toFloat(), isSafe = true)
+                        WallOpeningDesign.Status.NOT_ASSESSED ->
+                            Card(
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(modifier = Modifier.padding(12.dp)) {
+                                    AppText(
+                                        text = "PRELIMINARY",
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    AppText(
+                                        text = "This case is outside the checks this page runs, so no verdict is reached; the warnings below state what is known.",
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                                    )
+                                }
+                            }
+                        else ->
                                 Card(
                                     colors = CardDefaults.cardColors(
                                         containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f)
@@ -415,7 +433,6 @@ fun WallOpeningScreen(
                                 }
                         }
                     }
-                }
 
                 res.warnings.forEach { warningText ->
                     item {
