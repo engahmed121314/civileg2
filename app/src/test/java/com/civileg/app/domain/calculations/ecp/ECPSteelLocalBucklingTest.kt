@@ -62,7 +62,6 @@ class ECPSteelLocalBucklingTest {
             section = ipe300, grade = SteelGrade.ST37, Lb = 0.0
         )
         assertTrue(result.localBucklingCheck!!.classification.startsWith("Compact"))
-        assertTrue(result.assessmentComplete)
         assertTrue(result.warnings.none { it.contains("NOT ASSESSED") })
     }
 
@@ -81,7 +80,6 @@ class ECPSteelLocalBucklingTest {
         assertTrue(result.localBucklingCheck!!.classification.startsWith("Noncompact"))
         // φMn = 0.9 × 433.72 = 390.3 ≥ Mu 300 → safe; reduction implemented, so no NOT ASSESSED
         assertTrue(result.momentCheck.isSafe)
-        assertTrue(result.assessmentComplete)
         assertTrue(result.codeNotes.any { it.contains("F3-1/F3-2") })
     }
 
@@ -100,7 +98,6 @@ class ECPSteelLocalBucklingTest {
             Mu = 100.0, Vu = 50.0, w_LL = 10.0, span = 10000.0,
             section = slenderWeb, grade = SteelGrade.ST37, Lb = 0.0
         )
-        assertTrue(result.assessmentComplete)
         assertTrue(result.warnings.none { it.contains("NOT ASSESSED") })
         assertTrue(result.codeNotes.any { it.contains("F5") })
     }

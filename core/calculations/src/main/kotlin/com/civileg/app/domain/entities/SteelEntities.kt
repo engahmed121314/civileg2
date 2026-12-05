@@ -601,13 +601,6 @@ data class SteelMemberResult(
     val warningsEn: List<String> = emptyList(),
     val codeNotes: List<String>,
     val detailedResults: @RawValue Map<String, Any> = emptyMap(),
-    /**
-     * false when a governing check is not implemented for this section (e.g. flexure of a
-     * noncompact or slender section without a local-buckling reduction). isSafe then only
-     * means "the checks that were run passed" and must not be presented as an all-clear.
-     */
-    val assessmentComplete: Boolean = true,
-    val incompleteReasons: List<String> = emptyList(),
     /** Set when the code does not cover this member (for example a plate above the last band of ECP 205 LRFD Table 1.1): nothing was designed, and this says why. */
     val refusal: String? = null
 ) : Parcelable

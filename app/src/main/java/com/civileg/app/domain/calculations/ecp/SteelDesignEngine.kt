@@ -88,15 +88,7 @@ class SteelDesignEngine {
         val warnings: List<String> = emptyList(),
         /** English twin of [warnings], one string per warning at the same position; exports read this. */
         val warningsEn: List<String> = emptyList(),
-        val codeNotes: List<String> = emptyList(),
-        /**
-         * false when a governing check is not implemented for this section (e.g. flexure of a
-         * noncompact or slender section needs a local-buckling reduction this engine lacks).
-         * isSafe then only means "the checks that were run passed". Consumers must not present
-         * it as an all-clear.
-         */
-        val assessmentComplete: Boolean = true,
-        val incompleteReasons: List<String> = emptyList()
+        val codeNotes: List<String> = emptyList()
     )
 
     data class ColumnDesignResult(
@@ -299,7 +291,6 @@ class SteelDesignEngine {
         // C-65/C-71: flexural capacity carries the full local-buckling treatment:
         // F3 flange reduction (non-slender web) or F5 with Rpg (slender web).
         // Nothing in this path is left unassessed.
-        val incompleteReasons = mutableListOf<String>()
         val lambdaRw = 5.70 * sqrt(E_STEEL / fyOf(section, grade))
         val lambdaWeb = (section.h - 2 * section.tf) / section.tw
         if (lambdaWeb > lambdaRw) {
@@ -317,9 +308,7 @@ class SteelDesignEngine {
             isSafe = momentCheck.isSafe && shearCheck.isSafe && deflectionCheck.isSafe,
             warnings = warn.map { it.display },
             warningsEn = warn.map { it.en },
-            codeNotes = codeNotes,
-            assessmentComplete = incompleteReasons.isEmpty(),
-            incompleteReasons = incompleteReasons
+            codeNotes = codeNotes
         )
     }
 
