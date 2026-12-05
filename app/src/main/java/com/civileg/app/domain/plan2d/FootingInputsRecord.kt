@@ -27,6 +27,8 @@ data class FootingInputsSnapshot(
     val excavationDepthM: Double,
     val workingSpaceM: Double,
     val blindingThicknessM: Double,
+    /** The combined footing's depth, millimetres, as the form shows it. */
+    val combinedThicknessMm: Double,
     /** The column dowel and tie data the drawing uses, as stored; null when the design carried none. */
     val columnJson: String? = null
 )
@@ -45,7 +47,8 @@ object FootingInputsFill {
     /** The fields that must be present and readable before the form may be filled. */
     val requiredFields: List<String> = listOf(
         "type", "pu", "fcu", "fy", "soil", "colB", "colT", "code",
-        "preferredDiameter", "preferredSpacing", "excavationDepthM", "workingSpaceM", "blindingThicknessM"
+        "preferredDiameter", "preferredSpacing", "excavationDepthM", "workingSpaceM", "blindingThicknessM",
+        "combinedThicknessMm"
     )
 
     /**
@@ -93,6 +96,7 @@ object FootingInputsFill {
         val excavation = requiredDouble("excavationDepthM")
         val workingSpace = requiredDouble("workingSpaceM")
         val blinding = requiredDouble("blindingThicknessM")
+        val combinedThickness = requiredDouble("combinedThicknessMm")
 
         val diameter = diameterText?.toIntOrNull()
         if (diameterText != null && diameter == null) unreadable += "preferredDiameter"
@@ -119,8 +123,39 @@ object FootingInputsFill {
                 excavationDepthM = excavation!!,
                 workingSpaceM = workingSpace!!,
                 blindingThicknessM = blinding!!,
+                combinedThicknessMm = combinedThickness!!,
                 columnJson = raw["column"]
             )
         )
+    }
+}
+
+/**
+ * The record's units, and the ones the footing form shows, in one place.
+ *
+ * Most fields are the same in both. The exceptions are lengths the form asks for in metres and the record
+ * keeps in millimetres, and a fill that divided one of them twice, or not at all, would put a footing a
+ * thousand times too long on the page while still looking like a footing. So the conversion is declared
+ * once here, keyed by the record's own field name, and the form's fill asks this object rather than
+ * carrying a factor of its own. A field the record stores in millimetres that the form also shows in
+ * millimetres is declared too, so that "every millimetre field is accounted for" is a check and not a hope.
+ */
+object FootingInputUnits {
+
+    /** Record fields in millimetres, and the factor that turns each into the metres the form shows. */
+    val toMetres: Map<String, Double> = mapOf(
+        "distanceMm" to 0.001,
+        "maxLeftMm" to 0.001,
+        "maxRightMm" to 0.001
+    )
+
+    /** Record fields in millimetres that the form also shows in millimetres: present, and not converted. */
+    val shownInMm: Set<String> = setOf("combinedThicknessMm")
+
+    /** [valueMm] in the unit the form shows for [field]. A field with no declared unit is an error, not a pass-through. */
+    fun metres(field: String, valueMm: Double): Double {
+        val factor = toMetres[field]
+            ?: throw IllegalArgumentException("no metres conversion is declared for the record field $field")
+        return valueMm * factor
     }
 }
