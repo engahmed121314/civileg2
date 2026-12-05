@@ -472,6 +472,23 @@ object Migrations {
     }
 
     /**
+     * The plan element gains a footprint and a design link, and the plan header gains its layers.
+     *
+     * Every row written before this version is a point element, so its end node is set to its own node rather
+     * than left at the column default. Existing plans therefore read back exactly as they were, and designId
+     * stays null until an element is opened on its page.
+     */
+    val MIGRATION_15_16 = object : Migration(15, 16) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE plan_2d ADD COLUMN layersJson TEXT NOT NULL DEFAULT ''")
+            db.execSQL("ALTER TABLE plan_2d_elements ADD COLUMN toI INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE plan_2d_elements ADD COLUMN toJ INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE plan_2d_elements ADD COLUMN designId INTEGER")
+            db.execSQL("UPDATE plan_2d_elements SET toI = gridI, toJ = gridJ")
+        }
+    }
+
+    /**
      * Helper to create a no-op migration between consecutive versions.
      * Use only when no schema changes occurred between versions.
      */

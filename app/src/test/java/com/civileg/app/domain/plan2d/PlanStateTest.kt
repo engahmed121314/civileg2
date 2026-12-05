@@ -115,4 +115,26 @@ class PlanStateTest {
     @Test fun `non positive span is rejected`() {
         assertThrows(IllegalArgumentException::class.java) { GridSpec(listOf(0.0), listOf(3000.0)) }
     }
+
+    @Test
+    fun `a placed footprint keeps its end node and its design link`() {
+        val col = ColumnTypeDef("CT1", "CT1", 300.0, 600.0, 1200.0, 30.0, 400.0, DesignCode.ECP)
+        val base = PlanState(grid = GridSpec(listOf(5000.0, 5000.0), listOf(4000.0)), columnTypes = listOf(col))
+        // A single node still goes through place(), so nothing about columns changes.
+        val point = base.place(PlanElementKind.COLUMN, "CT1", 1, 0)
+        assertTrue(point.elements.single().isPoint)
+        assertEquals(1, point.elements.single().toI)
+        // A run from one node to another keeps both ends and can carry the design it is drawn from.
+        val run = base.placeFootprint(PlanElementKind.COLUMN, "CT1", 0, 0, 2, 0, designId = 77L)
+        val e = run.elements.single()
+        assertFalse(e.isPoint)
+        assertEquals(0, e.gridI)
+        assertEquals(2, e.toI)
+        assertEquals(77L, e.designId)
+        assertEquals("C1", run.markOf(e))
+        // The same footprint twice is refused rather than stacked.
+        assertEquals(1, run.placeFootprint(PlanElementKind.COLUMN, "CT1", 1, 0, 2, 0).elements.size)
+        // An unknown type is refused.
+        assertEquals(0, base.placeFootprint(PlanElementKind.COLUMN, "NOPE", 0, 0, 1, 0).elements.size)
+    }
 }

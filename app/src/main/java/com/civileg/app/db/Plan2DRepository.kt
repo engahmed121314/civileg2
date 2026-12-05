@@ -55,7 +55,10 @@ class Plan2DRepository @Inject constructor(private val dao: Plan2DDao) {
                     kind = PlanElementKind.valueOf(row.kind),
                     typeId = row.typeId,
                     gridI = row.gridI,
-                    gridJ = row.gridJ
+                    gridJ = row.gridJ,
+                    toI = row.toI,
+                    toJ = row.toJ,
+                    designId = row.designId
                 )
             }
             Load.Loaded(
@@ -83,6 +86,7 @@ class Plan2DRepository @Inject constructor(private val dao: Plan2DDao) {
             gridXSpansJson = gson.toJson(snapshot.gridXSpansMm),
             gridYSpansJson = gson.toJson(snapshot.gridYSpansMm),
             typesJson = gson.toJson(Plan2DTypesPayload(snapshot.columnTypes, snapshot.footingTypes)),
+            layersJson = gson.toJson(PlanLayers.defaults()),
             nextElementId = snapshot.nextId,
             // The two high-water columns are NOT NULL in the fixed migration, but the model derives a mark
             // from placement order, so the highest mark in use of a kind is simply how many of that kind are
@@ -100,6 +104,9 @@ class Plan2DRepository @Inject constructor(private val dao: Plan2DDao) {
                 typeId = row.typeId,
                 gridI = row.gridI,
                 gridJ = row.gridJ,
+                toI = row.toI,
+                toJ = row.toJ,
+                designId = row.designId,
                 markNumber = marks[i]
             )
         }

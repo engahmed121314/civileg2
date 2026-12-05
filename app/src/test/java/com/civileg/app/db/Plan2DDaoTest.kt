@@ -43,6 +43,7 @@ class Plan2DDaoTest {
         gridXSpansJson = "[5000.0,5000.0]",
         gridYSpansJson = "[4000.0]",
         typesJson = "{\"columnTypes\":[],\"footingTypes\":[]}",
+        layersJson = "",
         nextElementId = nextElementId,
         columnMarkHighWater = 2,
         footingMarkHighWater = 0,
@@ -50,13 +51,22 @@ class Plan2DDaoTest {
         updatedAt = 1_000L
     )
 
-    private fun element(projectId: Long, elementId: Int, kind: String, markNumber: Int) = Plan2DElementEntity(
+    private fun element(
+        projectId: Long,
+        elementId: Int,
+        kind: String,
+        markNumber: Int,
+        designId: Long? = null
+    ) = Plan2DElementEntity(
         projectId = projectId,
         elementId = elementId,
         kind = kind,
         typeId = "CT1",
         gridI = 0,
         gridJ = 0,
+        toI = 0,
+        toJ = 0,
+        designId = designId,
         markNumber = markNumber
     )
 

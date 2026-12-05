@@ -46,6 +46,10 @@ android {
             arg("dagger.fastInit", "enabled")
             arg("dagger.hilt.android.internal.disableAndroidSuperclassValidation", "true")
             arg("ksp.incremental", "false")
+            // Room writes the schema of every version here, and a migration test reads the schema of the version
+            // it starts from. Without this the exported schema is never written, and every migration after the
+            // last committed one (7) is untestable.
+            arg("room.schemaLocation", "$projectDir/schemas")
         }
 
         // Developer info for Play Store
