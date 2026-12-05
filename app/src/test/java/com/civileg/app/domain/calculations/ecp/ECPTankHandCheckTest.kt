@@ -4,6 +4,7 @@ import com.civileg.app.domain.calculations.base.TankType
 import com.civileg.app.domain.calculations.utils.CalculatorEngine.TankType as EngTankType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -14,9 +15,10 @@ import org.junit.Test
  *   Wall: t = max(H/10, 250) = 300 mm; cover 25 mm (Table 4-13, Section 3, fcu > 25)
  *     M = 9.81*2.7^3/6 = 32.18 ; Mu = 1.4*M = 45.05 kNm/m
  *     Φ12: d = 269; K = 45.05e6/(30*1000*269^2) = 0.02075; z = 262.6; betaCr = 0.83 (fy 420, 12 mm)
- *     As = 45.05e6/(0.83*(420/1.15)*262.6) = 566.0 mm2 ; rho_min = 0.1875% -> 562.5 ; 5Φ12 = 565.5
- *     n = 6 -> spacing 160 -> provided 706.9
- *     horizontal: max(562.5, 5Φ10 = 392.7) = 562.5 -> Φ10 n = 8, spacing 120
+ *     As = 45.05e6/(0.83*(420/1.15)*262.6) = 566.0 mm2
+ *     rho_min = max(4-3-2-7 هـ-١ band 0.1875% -> 562.5 ; Table 6-14 0.15% -> 450 ; 6-5-2-2-1 total 0.50% -> 0.25% per face -> 750)
+ *       = 750, so 6-5-2-2-1 governs -> n = 7 -> spacing 140 -> provided 807.8
+ *     horizontal: max(4-3-2-7 band 562.5, 6-5-2-2-2 0.25% total -> 375 per face, 5Φ10 = 392.7) = 562.5 -> Φ10 n = 8, spacing 120
  *     shear: Vu = 1.4*9.81*2.7^2/2 = 50.06 ; Vc = 0.16*sqrt(30/1.5)*1000*269/1000 = 192.5
  *   Base floor: tf = 5000/16 = 312.5 -> 325 ; wf = 0.325*25 + 9.81*2.7 = 34.61 kN/m2 ; alpha = 0.5 (square)
  *     M_span = 0.5*34.61*25/8 - 32.18 = 21.90 ; M_support = 32.18 -> governs ; Mu = 45.05
@@ -33,10 +35,10 @@ class ECPTankHandCheckTest {
     }
 
     @Test fun wallVerticalSteel() {
-        assertEquals(566.0, r.wallReinforcement.astRequired, 0.5)
+        assertEquals(750.0, r.wallReinforcement.astRequired, 0.5)
         assertEquals(12.0, r.wallReinforcement.barDiameter, 1e-9)
-        assertEquals(160.0, r.wallReinforcement.spacing, 1e-9)
-        assertEquals(706.9, r.wallReinforcement.astProvided, 0.5)
+        assertEquals(140.0, r.wallReinforcement.spacing, 1e-9)
+        assertEquals(807.8, r.wallReinforcement.astProvided, 0.5)
     }
 
     @Test fun wallHorizontalSteelIsTheSourcedMinimum() {
@@ -154,6 +156,21 @@ class ECPTankHandCheckTest {
         assertEquals(0.0015, e.rhoMinSection3(150.0), 1e-12)
         assertEquals(0.001875, e.rhoMinSection3(300.0), 1e-12)
         assertEquals(0.003, e.rhoMinSection3(700.0), 1e-12)
+        // Table 6-14 (printed 6-62), bending row, tension side
+        assertEquals(0.0025, e.rhoMinTable614(240.0, 30.0)!!, 1e-12)
+        assertEquals(0.0015, e.rhoMinTable614(420.0, 30.0)!!, 1e-12)
+        assertEquals(0.0018, e.rhoMinTable614(420.0, 40.0)!!, 1e-12)
+        assertEquals(0.00165, e.rhoMinTable614(420.0, 35.0)!!, 1e-12)
+        assertNull("no column for 240 < fy < 350", e.rhoMinTable614(300.0, 30.0))
+        // the greater governs and the decision carries every rule that bore on it
+        val t300 = e.governingVerticalRatio(420.0, 30.0, 300.0)
+        assertEquals(0.0025, t300.ratio, 1e-12)
+        assertTrue("6-5-2-2-1 governs at t = 300: " + t300.source, t300.source.contains("6-5-2-2-1"))
+        assertEquals(3, t300.candidates.size)
+        val t500 = e.governingVerticalRatio(420.0, 30.0, 500.0)
+        assertEquals(0.002625, t500.ratio, 1e-12)
+        assertTrue("the band governs at t = 500: " + t500.source, t500.source.contains("4-3-2-7"))
+        assertEquals("fy 400 has no Table 6-14 column", 2, e.governingVerticalRatio(400.0, 30.0, 300.0).candidates.size)
         assertEquals(30.0, e.coverSection3(25.0), 1e-9)
     }
 }
