@@ -445,6 +445,25 @@ fun ShearWallScreen(
                             result.safetyChecks.forEach { check ->
                                 SafetyCheckRow(check)
                             }
+                            if (result.unassessed.isNotEmpty()) {
+                                // The engine names every check that did not run and why. Until now those sentences
+                                // reached the verdict and stopped there, so the page could read FAIL, or read a
+                                // shorter list than the code requires, with nothing saying what was missing.
+                                Spacer(Modifier.height(8.dp))
+                                AppText(
+                                    stringResource(R.string.shearwall_checks_not_run),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                result.unassessed.forEach { reason ->
+                                    AppTextBlock(
+                                        stringResource(R.string.fs_checks_not_run, reason),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(vertical = 1.dp)
+                                    )
+                                }
+                            }
                         }
                     }
                 }

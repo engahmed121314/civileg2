@@ -547,6 +547,7 @@
     <string name="safe_check">Check passes</string>
     <string name="unsafe_check">Check fails ✗</string>
     <string name="safety_checks">Safety Checks</string>
+    <string name="shearwall_checks_not_run">Checks that did not run</string>
     <string name="status">Status</string>
     <string name="type">Type</string>
     <string name="total">Total</string>

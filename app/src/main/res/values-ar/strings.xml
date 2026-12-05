@@ -544,6 +544,7 @@
     <string name="safe_check">اجتاز الفحص</string>
     <string name="unsafe_check">لم يجتز الفحص ✗</string>
     <string name="safety_checks">فحوصات الأمان</string>
+    <string name="shearwall_checks_not_run">فحوصات لم تُحسب</string>
     <string name="status">الحالة</string>
     <string name="type">النوع</string>
     <string name="total">الإجمالي</string>
