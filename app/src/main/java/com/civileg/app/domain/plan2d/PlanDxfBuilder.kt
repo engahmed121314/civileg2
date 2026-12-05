@@ -32,6 +32,12 @@ class PlanDxfBuilder(
         val ext = 1500.0
         val textH = 150.0
 
+        // The sheet draws what the plan shows, not the whole plan: a layer hidden on the page is hidden on the
+        // sheet, from the same list the page draws. What the schedule counts is a separate question and it is
+        // answered on the sheet's face, below.
+        val drawn = PlanLayers.visibleElements(state.elements, state.layers)
+        val hidden = PlanLayers.hiddenKinds(state.layers)
+
         // Grid lines and labels on BOTH ends of every axis (X axes A, B, C ...; Y axes 1, 2, 3 ...), so a
         // printed sheet can be read from either side. The lettering is PlanDrawing's, the same call the page
         // uses, so the sheet and the screen cannot end up naming the same line differently.
@@ -44,7 +50,7 @@ class PlanDxfBuilder(
         }
         // The far-end numbers clear the right-hand footing dimensions as well as the grid line ends:
         // a wide footing on the last column puts its own dimension further out than the overhang does.
-        val widestRight = state.elements.filter { it.kind == PlanElementKind.FOOTING }
+        val widestRight = drawn.filter { it.kind == PlanElementKind.FOOTING }
             .mapNotNull { e -> footingSizes[e.typeId]?.let { xs[e.gridI] + it.first / 2 + 900.0 } }
             .maxOrNull() ?: 0.0
         val farEndX = maxOf(xs.last() + ext + 900.0, widestRight)
@@ -74,7 +80,7 @@ class PlanDxfBuilder(
         }
 
         // Footings first so column outlines draw over them
-        for (e in state.elements.filter { it.kind == PlanElementKind.FOOTING }) {
+        for (e in drawn.filter { it.kind == PlanElementKind.FOOTING }) {
             val cx = xs[e.gridI]; val cy = ys[e.gridJ]
             val mark = state.markOf(e)
             val size = footingSizes[e.typeId]
@@ -94,7 +100,7 @@ class PlanDxfBuilder(
             exporter.addDimensionH(cx - len / 2, cx + len / 2, cy - wid / 2 - 500.0, fmt(len), "DIMS", offset = 500.0)
             exporter.addDimensionV(cy - wid / 2, cy + wid / 2, cx + len / 2 + 500.0, fmt(wid), "DIMS", offset = 500.0)
         }
-        for (e in state.elements.filter { it.kind == PlanElementKind.COLUMN }) {
+        for (e in drawn.filter { it.kind == PlanElementKind.COLUMN }) {
             val cx = xs[e.gridI]; val cy = ys[e.gridJ]
             val mark = state.markOf(e)
             val size = columnSizes[e.typeId]
@@ -109,11 +115,13 @@ class PlanDxfBuilder(
         // The legend sits above every drawn element and annotation, so no footing or column label
         // can reach it. Content top = the higher of the title block top and the tallest element's top edge.
         var contentTop = ys.last() + ext + 500.0 + textH * 1.5
-        for (e in state.elements) {
+        for (e in drawn) {
             val size = if (e.kind == PlanElementKind.FOOTING) footingSizes[e.typeId] else columnSizes[e.typeId]
             if (size != null) contentTop = maxOf(contentTop, ys[e.gridJ] + size.second / 2)
         }
-        legend(exporter, xs.first(), contentTop + 300.0, textH)
+        // The legend is built from the same drawn list the geometry came from: a legend row for a type that is
+        // not on the drawing would be a count the reader cannot find.
+        legend(exporter, drawn, xs.first(), contentTop + 300.0, textH)
 
         exporter.addText(xs.first(), ys.last() + ext + 500.0, title, textH * 1.5, "TEXT")
         exporter.addText(xs.first(), ys.last() + ext + 250.0,
@@ -123,19 +131,30 @@ class PlanDxfBuilder(
 
         // Scope notes, stated on the sheet rather than silently assumed. When the schedule is drawn the notes go
         // BELOW its last row: a fixed offset lands them between the schedule's label rows once it has a few rows.
+        // They are laid out as one list so a note that is present only sometimes cannot land on top of another.
         val note1Y = scheduleBottom?.let { it - 350.0 } ?: (ys.first() - ext - 1600.0)
-        exporter.addText(xs.first(), note1Y,
-            "FOOTINGS DRAWN CONCENTRIC ON THEIR GRID NODES. ECCENTRIC FOOTINGS NOT IN SCOPE.", textH * 0.8, "TEXT")
-        exporter.addText(xs.first(), note1Y - 250.0,
-            "TIE BEAMS NOT SHOWN: NOT DESIGNED IN THIS VERSION.", textH * 0.8, "TEXT")
-
+        val notes = ArrayList<String>()
+        notes.add("FOOTINGS DRAWN CONCENTRIC ON THEIR GRID NODES. ECCENTRIC FOOTINGS NOT IN SCOPE.")
+        notes.add("TIE BEAMS NOT SHOWN: NOT DESIGNED IN THIS VERSION.")
+        // A hidden layer is left off the drawing, so the sheet says which ones and that the schedule still
+        // counts them: a schedule whose numbers cannot be found on the drawing has to explain itself.
+        if (hidden.isNotEmpty()) {
+            notes.add(
+                "LAYERS HIDDEN ON THE PLAN, NOT DRAWN: " + hidden.joinToString(", ") { kindName(it) } +
+                    ". THE SCHEDULE COUNTS THE WHOLE PLAN."
+            )
+        }
         // A column standing on a node with no footing is named on the sheet, from the same query the page
         // uses (PlanDrawing.columnsWithoutFooting). Nothing is assumed about why it has none.
         val standingAlone = PlanDrawing.of(state, columnSizes, footingSizes, unconfirmedMarks).columnsWithoutFooting
         if (standingAlone.isNotEmpty()) {
-            exporter.addText(xs.first(), note1Y - 500.0,
+            notes.add(
                 "COLUMNS WITHOUT A FOOTING: " + standingAlone.joinToString(", ") +
-                    " (NO FOOTING PLACED ON THOSE NODES).", textH * 0.8, "TEXT")
+                    " (NO FOOTING PLACED ON THOSE NODES)."
+            )
+        }
+        notes.forEachIndexed { i, line ->
+            exporter.addText(xs.first(), note1Y - i * 250.0, line, textH * 0.8, "TEXT")
         }
 
         // Frame last: the border and title block clamp to everything drawn above, including the schedule.
@@ -143,6 +162,15 @@ class PlanDxfBuilder(
         // them after the frame is computed and the leftmost chain text lands outside the border.
         exporter.flushDimensionText(textH * 0.85)
         exporter.addSheetFrame(xs.last(), ys.last(), title, subtitle = "2D PLAN")
+    }
+
+    /**
+     * A kind as the sheet names it in prose. Exhaustive on purpose: a kind added to the plan has to be named
+     * here before this file compiles, so a new layer cannot reach the sheet as an unnamed omission.
+     */
+    private fun kindName(kind: PlanElementKind): String = when (kind) {
+        PlanElementKind.COLUMN -> "COLUMNS"
+        PlanElementKind.FOOTING -> "FOOTINGS"
     }
 
     /** Cross marker for an element whose design call failed: never a guessed rectangle. */
@@ -160,10 +188,10 @@ class PlanDxfBuilder(
      * listed with DESIGN FAILED instead of a size. Types never placed do not appear.
      * The block starts at [yBottom] and grows upward, so it never descends into the drawing.
      */
-    private fun legend(exporter: DxfExporter, x0: Double, yBottom: Double, textH: Double) {
+    private fun legend(exporter: DxfExporter, elements: List<PlacedElement>, x0: Double, yBottom: Double, textH: Double) {
         val rows = ArrayList<String>()
         for (t in state.footingTypes) {
-            val placed = state.elements.filter { it.kind == PlanElementKind.FOOTING && it.typeId == t.id }
+            val placed = elements.filter { it.kind == PlanElementKind.FOOTING && it.typeId == t.id }
             if (placed.isEmpty()) continue
             val marks = placed.joinToString(", ") { state.markOf(it) }
             val size = footingSizes[t.id]
@@ -171,7 +199,7 @@ class PlanDxfBuilder(
             rows += "${t.name} ($marks): $sizeTxt, ${placed.size} OFF"
         }
         for (t in state.columnTypes) {
-            val placed = state.elements.filter { it.kind == PlanElementKind.COLUMN && it.typeId == t.id }
+            val placed = elements.filter { it.kind == PlanElementKind.COLUMN && it.typeId == t.id }
             if (placed.isEmpty()) continue
             val marks = placed.joinToString(", ") { state.markOf(it) }
             val size = columnSizes[t.id]
