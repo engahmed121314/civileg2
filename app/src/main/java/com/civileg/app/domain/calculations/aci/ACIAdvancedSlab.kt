@@ -175,8 +175,10 @@ class ACIAdvancedSlab {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
-        val ln = slab.panelLength / 1000.0  // م - البحر الصافي في اتجاه التصميم
-        val l2 = slab.panelWidth / 1000.0   // م - البحر في الاتجاه العمودي
+        // The page supplies the panel in metres ("panel length" / "panel width"). Dividing by 1000 turned a 5.0 m
+        // panel into 0.005 m, so every moment below it came out a million times too small.
+        val ln = slab.panelLength            // م - البحر الصافي في اتجاه التصميم
+        val l2 = slab.panelWidth             // م - البحر في الاتجاه العمودي
         val h = slab.thickness               // مم
         val c = slab.columnSize / 1000.0     // م - حجم العمود
 

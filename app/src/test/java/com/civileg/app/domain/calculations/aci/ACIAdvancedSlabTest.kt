@@ -236,4 +236,34 @@ class ACIAdvancedSlabTest {
         assertTrue(result.shearCheck.utilizationRatio > 1.0)
         assertFalse(result.shearCheck.isSafe)
     }
+
+    /**
+     * The page supplies the flat-plate panel in metres. A 5.0 x 6.0 m panel under wu = 11.2 kN/m2 gives a static
+     * moment Mo = wu x l2 x ln^2 / 8 = 11.2 x 6.0 x 25.0 / 8 = 210.0 kN.m. Before the fix the panel was divided by
+     * 1000 first and Mo read 0.0002 kN.m.
+     */
+    @Test
+    fun testFlatPlate_panelIsReadInMetres() {
+        val slabType = SlabType.FlatPlate(
+            thickness = 200.0,
+            panelLength = 5.0,
+            panelWidth = 6.0,
+            columnSize = 400.0
+        )
+
+        val result = engine.designSlab(
+            slabType = slabType,
+            fcu = 30.0,
+            fy = 420.0,
+            deadLoad = 5.0,
+            liveLoad = 3.0,
+            inventory = null,
+            loadCombination = LoadCombination.DEAD_LIVE
+        )
+
+        val notes = result.flexureResult.codeNotes
+        assertTrue(notes.any { it.contains("ln=5.00 m, l2=6.00 m") })
+        assertTrue(notes.any { it.startsWith("Mo =") && it.contains("210.0") }, notes.joinToString("\n"))
+    }
+
 }
