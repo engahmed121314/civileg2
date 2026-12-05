@@ -288,6 +288,9 @@ class CalculatorEngine @Inject constructor(
 
     @Parcelize
     data class StrapFootingResult(
+        /** The code the whole strap footing was designed under: both footings and the strap beam are one pass under one
+         *  code, so the sheet reads this field rather than either footing's. Required, never defaulted. */
+        val code: DesignCode,
         val footing1: FootingResult,
         val footing2: FootingResult,
         val strapBeamWidth: Double,
@@ -2658,6 +2661,7 @@ class CalculatorEngine @Inject constructor(
         val footing2Safe = q2 <= soil * 1.001 && res.punchingShear2 <= res.punchingCapacity2
 
         return StrapFootingResult(
+            code = code,
             footing1 = FootingResult(
                 type = FootingType.ISOLATED, width = res.footing1.width, length = res.footing1.length, thickness = res.footing1.thickness,
                 reinforcementBottom = ReinforcementBar(
@@ -2666,7 +2670,7 @@ class CalculatorEngine @Inject constructor(
                     spacing = res.footing1.reinforcement.spacing,
                     weightKg = steel1
                 ),
-                isSafe = footing1Safe, code = res.footing1.code, allowablePressure = soil,
+                isSafe = footing1Safe, code = code, allowablePressure = soil,
                 soilPressure = q1,
                 concreteVolume = vol1, steelWeight = steel1, cost = 0.0,
                 barsX = res.footing1.reinforcement.numberOfBars,
@@ -2683,7 +2687,7 @@ class CalculatorEngine @Inject constructor(
                     spacing = res.footing2.reinforcement.spacing,
                     weightKg = steel2
                 ),
-                isSafe = footing2Safe, code = res.footing2.code, allowablePressure = soil,
+                isSafe = footing2Safe, code = code, allowablePressure = soil,
                 soilPressure = q2,
                 concreteVolume = vol2, steelWeight = steel2, cost = 0.0,
                 barsX = res.footing2.reinforcement.numberOfBars,
