@@ -222,6 +222,7 @@ class SteelViewModel @Inject constructor(
     }
 
     fun saveSteelMemberDesign(projectId: Long, name: String, result: SteelMemberResult) {
+        if (result.refusal != null) return // nothing was designed: no zero-valued design goes into the project
         viewModelScope.launch { repository.saveSteelMemberDesign(projectId, name, result) }
     }
 
@@ -232,6 +233,7 @@ class SteelViewModel @Inject constructor(
     /** Standalone DXF sheet for the current steel member design (null when no result). */
     fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
         val res = _result.value ?: return null
+        if (res.refusal != null) return null // a refused member has no sheet: it would print 0 kN capacities and "0% - CHECK FAILS"
         val stored = lastMemberInputs ?: return null
         val memberTypeLabel = stored.memberType.name
         return com.civileg.app.utils.ElementDxfDrawings.steelISection(
@@ -264,6 +266,7 @@ class SteelViewModel @Inject constructor(
 
     fun exportToPdf(context: android.content.Context, onComplete: (java.io.File?) -> Unit) {
         val res = _result.value ?: return
+        if (res.refusal != null) { onComplete(null); return } // no report for a member the code does not cover
         val stored = lastMemberInputs ?: return
         // Consume the on-screen drawing captured by SteelSectionTab just before this call,
         // so a later export can never show a stale view.
