@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations.sbc
 
 import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.entities.*
+import kotlin.math.sqrt
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
