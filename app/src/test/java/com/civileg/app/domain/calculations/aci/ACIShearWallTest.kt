@@ -85,8 +85,10 @@ class ACIShearWallTest {
         assertTrue(names.any { it.startsWith("Axial Pu <= phi Pn,max") && it.contains("22.4.2.1") })
         // Slenderness has no assessed limit here; the coupling beam clause (18.10.7) is in the references but
         // the beam demand is not computed, so neither is a row and both stay unassessed.
-        assertTrue(result.unassessed.any { it.startsWith("Slenderness") && it.contains("not assessed") })
-        assertTrue(result.unassessed.any { it.startsWith("Coupling beam (ACI 318-14 18.10.7)") && it.contains("not assessed") })
+        assertTrue(result.unassessed.any { it.startsWith("Slenderness") && it.contains("no slenderness limit is applied") })
+        assertTrue(result.unassessed.any { it.startsWith("Coupling beam (ACI 318-14 18.10.7)") && it.contains("beam demand is not computed") })
+        // Every entry reads as a statement of what the page does not cover; no status wording goes to the page.
+        assertTrue(result.unassessed.none { it.contains("not assessed") || it.contains("not implemented") })
         // Basis label must be visible in the results (SBC strength entered used as f'c) and must not sit in
         // unassessed: it is a statement about how the input is read, not a gap that could ever clear.
         assertTrue(result.basisNotes.any { it.contains("ACI 318-14 evaluated from SBC 304-CR-18 text") })
