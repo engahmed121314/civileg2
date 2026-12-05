@@ -131,7 +131,7 @@ object WaffleRibCalc {
         // The web alone is past Eq 4-4 here, but the topping flange is not in the engine's flexure model, so a layout
         // that carries Mu inside the web is still reported, with the limit stated. Only a rib with no layout at all
         // is refused above.
-        if (maxM != null && mu > maxM + 1e-9) warnings.add("Mu ${f(mu)} kN.m exceeds the single-reinforcement limit of the ${f0(ribWidth)} mm web, ${f(maxM)} kN.m (ECP 203-2025 Eq 4-4 with Table 4-1); the topping flange is not counted here and compression steel is not designed on this page")
+        if (maxM != null && mu > maxM + 1e-9) warnings.add("Mu ${f(mu)} kN.m is past Mumax = ${f(maxM)} kN.m (ECP 203-2025 Eq 4-4 with Table 4-1), a ceiling computed on the ${f0(ribWidth)} mm web alone: the topping flange is not counted, and compression steel is not designed on this page")
         if (!c.layout.ok) warnings.add(c.layout.problem ?: "Bars do not fit the rib")
         else {
             codeNotes.add("Rib bar layout: ${c.layout.sentence}")

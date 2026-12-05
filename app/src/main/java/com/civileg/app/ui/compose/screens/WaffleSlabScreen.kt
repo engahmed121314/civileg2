@@ -326,7 +326,7 @@ fun WaffleSlabScreen(
                     if (res.safetyChecks.isNotEmpty()) {
                         item {
                             SafetyCheckList(res.safetyChecks.map {
-                                Triple(it.name, WaffleSlabDesign.checkRowText(it.calculated, it.limit, it.unit), it.passed)
+                                Triple(localizedCheckName(it.name), WaffleSlabDesign.checkRowText(it.calculated, it.limit, it.unit), it.passed)
                             })
                         }
                     }
