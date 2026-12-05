@@ -110,12 +110,18 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         }
         // SBC 304-CR-2018 9.8.1.3: "Overall depth of ribs shall not exceed 3.5 times the minimum width".
         // Overall depth is the full rib depth h, the sense the code uses in 9.3.1.1 ("overall beam depth
-        // h"), not the stem below the topping. 9.8.1.8 routes construction outside 9.8.1.1-4 to
-        // slab-and-beam design, so this stays a warning and the Table 9.3.1.1 deemed l/h check below
-        // still governs as beams.
+        // h"), not the stem below the topping.
         if (totalThickness > 3.5 * ribWidth) {
             warnings.add("SBC 304 9.8.1.3: العمق الكلي للضلع (${ltr("%.0f mm".format(totalThickness))}) > ${ltr("3.5 × %.0f mm".format(ribWidth))} (3.5 × عرض الضلع) — يُعامل كبلاطات وجسور وفق 9.8.1.8")
         }
+        // 9.8.1.2, 9.8.1.3 and 9.8.1.4 are the joist-construction limits, so they gate the verdict:
+        // 9.8.1.8 sends a member outside them to slab-and-beam design, which is a different design and
+        // not something this page can report as SAFE. A warning beside a pass is read as a pass. The
+        // 9.8.3.1 topping minimum stays a warning (separate clause, and the ACI path carries no topping
+        // check at all).
+        val isGeometrySafe = ribWidth >= MIN_RIB_WIDTH &&
+                             totalThickness <= 3.5 * ribWidth &&
+                             clearRibSpacing <= MAX_CLEAR_RIB_SPACING
 
         // ══════════════════════════════════════════════════════════════════
         // 2. Material Properties (SBC 304)
@@ -277,7 +283,7 @@ class SBCHordiSlabDesign : HordiSlabDesign {
             barSpacing = if (numBars > 1) ribWidth / (numBars - 1) else ribWidth,
             minThickness = totalThickness,
             shearCapacity = phiVc,
-            isSafe = isShearSafe && isFlexureSafe && ribLayoutOk && discriminant > 0 && rhoFinal <= rhoBal * 1.5 && serv.assessed && serv.safe && bondAssessed,
+            isSafe = isGeometrySafe && isShearSafe && isFlexureSafe && ribLayoutOk && discriminant > 0 && rhoFinal <= rhoBal * 1.5 && serv.assessed && serv.safe && bondAssessed,
             utilizationRatio = if (RnBal > 0) Rn / RnBal else 2.0,
             warnings = warnings,
             missingInputWarnings = missingInputWarnings,
@@ -285,7 +291,7 @@ class SBCHordiSlabDesign : HordiSlabDesign {
             bondClassAssessed = bondAssessed,
             barBondClass = barBondClass, // caller selection carried for traceability
             serviceabilityAssessed = serv.assessed, // Table 9.3.1.1 deemed-to-satisfy performed
-            assessedFailure = !(ribLayoutOk && discriminant > 0 && isShearSafe && isFlexureSafe && rhoFinal <= rhoBal * 1.5) || (serv.evaluated && !serv.safe),
+            assessedFailure = !(isGeometrySafe && ribLayoutOk && discriminant > 0 && isShearSafe && isFlexureSafe && rhoFinal <= rhoBal * 1.5) || (serv.evaluated && !serv.safe),
             utilizationIsFailureMarker = !(RnBal > 0), // the 2.0 fallback, no measured ratio
             utilizationMarkerCheck = if (!(RnBal > 0)) "balanced-section strength ratio not formed (SBC 304-CR-2018 balanced reinforcement, input outside the computed range)" else null
         )
