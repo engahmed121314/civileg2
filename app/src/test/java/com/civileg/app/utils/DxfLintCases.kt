@@ -193,5 +193,17 @@ object DxfLintCases {
         }
     )
 
-    val all: List<LintCase> = beam + column + slab + footing + foundations + pile + plan + other
+    // ---- Flat slab (plan, sections, notes, schedule and the frame around them) ----
+    private val flatSlab = listOf(
+        LintCase("flat slab sheet 6.0 x 5.0 m, schedule and three wrapping warnings") { FlatSlabSheetSamples.sheet() },
+        LintCase("flat slab sheet, checks not run") {
+            FlatSlabSheetSamples.sheet(
+                reason = "لم يُحسب: مقطع الثقب على d/2 بعد منطقة التسليح (4-2-2-3 البند 3-ب) لم يُحسب",
+                reasonEn = "Not run: the punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b) did not run"
+            )
+        },
+        LintCase("flat slab sheet, long schedule") { FlatSlabSheetSamples.sheet(entries = 16) }
+    )
+
+    val all: List<LintCase> = beam + column + slab + flatSlab + footing + foundations + pile + plan + other
 }

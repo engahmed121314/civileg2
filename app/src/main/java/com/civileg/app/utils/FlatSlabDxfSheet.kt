@@ -43,6 +43,15 @@ object FlatSlabDxfSheet {
     /** Vertical band the schedule may occupy on the sheet, in drawing units. */
     private const val BBS_BAND = 4200.0
 
+    /**
+     * Tallest the sheet frame may become, in drawing units. A sheet is one plotted page: the frame
+     * grows downwards to hold the schedule, and past this height it no longer plots on one page at
+     * the scale the notes are read at, so the schedule rows shrink inside the band instead of the
+     * page growing. This is a limit of the sheet, not of any one test, and the band test asserts
+     * against this constant rather than a number of its own.
+     */
+    internal const val MAX_FRAME_HEIGHT = 18000.0
+
     fun typicalPanelSheet(
         input: FlatSlabInput,
         res: FlatSlabResult,
@@ -383,10 +392,6 @@ object FlatSlabDxfSheet {
         // without entries, so it carried no schedule at all. Drawing it here keeps the DXF file,
         // the PDF drawing page and the app's DXF view on one sheet.
         val bbsTop = minOf(-800.0, 2050.0 - (notes.size - 1) * 250.0 - 600.0)
-        // The schedule band is capped so a long schedule cannot grow the sheet without limit:
-        // rows and their text shrink together instead of the frame running off the page.
-        val bbsRowH = if (bbsEntries.isEmpty()) 300.0 else minOf(300.0, BBS_BAND / (2.0 + bbsEntries.size))
-        if (bbsEntries.isNotEmpty()) drawBbsSchedule(ex, bbsEntries, planX0, bbsTop, bbsRowH)
 
         // ── Sheet frame over the full content ────────────────────────────────
         val contentW = secX0 + lx + 900.0
@@ -395,8 +400,22 @@ object FlatSlabDxfSheet {
         val pad = (maxOf(contentW, contentH) * 0.08).coerceIn(40.0, 260.0)
         val titleBlockH = (contentW * 0.55).coerceIn(150.0, 2100.0) * 0.28
         val frameBottomDefault = -pad - titleBlockH - 40.0
-        val bbsBottom = bbsTop - bbsRowH * (2 + bbsEntries.size) - 420.0
-        val extraBottom = if (bbsEntries.isEmpty()) 0.0 else maxOf(0.0, frameBottomDefault - (bbsBottom - 150.0))
+        // Frame height with no schedule, then the room the cap leaves for the schedule band.
+        val frameNoSchedule = contentH + pad - frameBottomDefault
+        val maxDrop = (MAX_FRAME_HEIGHT - frameNoSchedule).coerceAtLeast(0.0)
+        // The schedule band is capped so a long schedule cannot grow the sheet without limit: rows and
+        // their text shrink together instead of the frame running past the page.
+        val bbsRowNominal = if (bbsEntries.isEmpty()) 300.0 else minOf(300.0, BBS_BAND / (2.0 + bbsEntries.size))
+        val wantedDrop = if (bbsEntries.isEmpty()) 0.0 else
+            maxOf(0.0, frameBottomDefault - (bbsTop - bbsRowNominal * (2 + bbsEntries.size) - 420.0 - 150.0))
+        val extraBottom = minOf(wantedDrop, maxDrop)
+        val bbsRowH = if (bbsEntries.isEmpty()) bbsRowNominal else {
+            // The band ends 150 above the border, so the last row is inside the frame even when the
+            // cap has taken the room the nominal row height wanted.
+            val room = bbsTop - 420.0 - (frameBottomDefault - extraBottom + 150.0)
+            minOf(bbsRowNominal, room / (2.0 + bbsEntries.size)).coerceAtLeast(60.0)
+        }
+        if (bbsEntries.isNotEmpty()) drawBbsSchedule(ex, bbsEntries, planX0, bbsTop, bbsRowH)
         ex.addSheetFrame(
             contentW, contentH, "FLAT SLAB PANEL", "$codeLabel - ${input.panelType.displayName}",
             extraBottom = extraBottom
