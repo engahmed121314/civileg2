@@ -1357,6 +1357,8 @@
     <string name="footing_unsafe_review">غير آمن - فشل فحص أو أكثر، راجع التصميم</string>
     <string name="footing_dims">أبعاد الأساس</string>
     <string name="footing_thickness_label2">السمك (t) مم</string>
+    <string name="footing_esoil_label">معامل مرونة التربة Esoil (MPa)</string>
+    <string name="footing_subgrade_label">معامل رد فعل التربة K (kN/m³)</string>
     <string name="footing_drawing_title">مسقط التسليح</string>
     <string name="footing_reinforcement_detail">تفاصيل القطاع</string>
     <string name="slab_view_plan">مسقط أفقي</string>

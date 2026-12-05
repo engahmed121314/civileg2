@@ -283,7 +283,9 @@ class CalculatorEngine @Inject constructor(
         /** Entered unfactored column load (kN) the bearing check used. Null on a record saved before this input existed: the basis is unknown, not reinterpreted. */
         val serviceLoadKn: Double? = null,
         /** Checks the engine could not compute (unsupported geometry). Not a failure and not a pass: the verdict stays pending, a computed failure still wins. */
-        val assessmentIncomplete: List<String> = emptyList()
+        val assessmentIncomplete: List<String> = emptyList(),
+        /** ECP 203-2025 6-7-3-2 rigidity note (numbers, equations, conclusion) when the engine makes that check; null otherwise. */
+        val rigidityNote: String? = null
     ) : Parcelable
 
     @Parcelize
@@ -2347,7 +2349,11 @@ class CalculatorEngine @Inject constructor(
         /** Explicit unfactored (service) column load, kN. Required for the single-column plan/bearing design; never derived from [p]. */
         ps: Double? = null,
         /** Requested depth of the COMBINED footing, mm, from the screen's thickness field. The engine may raise it to its code minimum. */
-        combinedThickness: Double = 600.0
+        combinedThickness: Double = 600.0,
+        /** Soil modulus of elasticity, MPa, for the ECP 203-2025 6-7-3-2 rigidity check. Null = not entered. */
+        esoilMpa: Double? = null,
+        /** Modulus of subgrade reaction, kN/m3, for the same check. Null = not entered. */
+        subgradeKnM3: Double? = null
     ): FootingResult {
         InputGuard.positive("p", p)
         InputGuard.positive("fcu", fcu)
@@ -2383,16 +2389,32 @@ class CalculatorEngine @Inject constructor(
         val initialDepth = if (type == FootingType.COMBINED) combinedThickness else 600.0
 
         if (type == FootingType.COMBINED && p2 > 0.0 && distance > 0.0) {
-            val combinedRes = footingEngine.designCombinedFooting(
-                fcu = fcu, fy = fy,
-                axialLoad1 = p, axialLoad2 = p2,
-                distanceBetweenColumns = distance,
-                soilBearingCapacity = soil,
-                footingDepth = initialDepth,
-                loadCombination = LoadCombination.DEAD_LIVE,
-                columnWidth = colB, columnDepth = colT,
-                col2Width = colB, col2Depth = colT
-            )
+            // ECP carries the 6-7-3-2 rigidity check, which needs the two soil quantities; the other codes read no such criterion,
+            // so their engines are called through the interface with nothing extra.
+            val combinedRes = if (code == DesignCode.ECP && footingEngine is com.civileg.app.domain.calculations.ecp.ECPFooting) {
+                footingEngine.designCombinedFootingEcp(
+                    fcu = fcu, fy = fy,
+                    axialLoad1 = p, axialLoad2 = p2,
+                    distanceBetweenColumns = distance,
+                    soilBearingCapacity = soil,
+                    footingDepth = initialDepth,
+                    loadCombination = LoadCombination.DEAD_LIVE,
+                    columnWidth = colB, columnDepth = colT,
+                    col2Width = colB, col2Depth = colT,
+                    esoilMpa = esoilMpa, subgradeKnM3 = subgradeKnM3
+                )
+            } else {
+                footingEngine.designCombinedFooting(
+                    fcu = fcu, fy = fy,
+                    axialLoad1 = p, axialLoad2 = p2,
+                    distanceBetweenColumns = distance,
+                    soilBearingCapacity = soil,
+                    footingDepth = initialDepth,
+                    loadCombination = LoadCombination.DEAD_LIVE,
+                    columnWidth = colB, columnDepth = colT,
+                    col2Width = colB, col2Depth = colT
+                )
+            }
             val widthM = combinedRes.requiredWidth / 1000.0
             val lengthM = combinedRes.requiredLength / 1000.0
             val thickM = combinedRes.requiredThickness / 1000.0
@@ -2444,6 +2466,20 @@ class CalculatorEngine @Inject constructor(
                 combinedRes.oneWayShearCheck?.let {
                     DesignSafetyCheck("One-way Shear", it.appliedShear, it.shearCapacity, "kN", it.isSafe)
                 }
+            ) + listOfNotNull(
+                // ECP 203-2025 6-7-3-2: the row that shows whether the linear-pressure model is allowed at all. The governing
+                // condition is the one listed: Kr when it is met, otherwise the spacing test, and a pending row only when neither
+                // could be computed from the entered soil values.
+                combinedRes.rigidity?.let { rig ->
+                    when {
+                        rig.krOk == true -> DesignSafetyCheck("Rigidity Kr (ECP 6-7-3-2, Eq 6-60a)", rig.kr ?: 0.0, 0.5, "", true)
+                        rig.spacingOk != null -> DesignSafetyCheck("Column spacing vs 1.75/beta (ECP 6-7-3-2, Eq 6-60b)", rig.meanSpacingMm ?: 0.0, rig.spacingLimitMm ?: 0.0, "mm", rig.spacingOk == true)
+                        rig.krOk == false -> DesignSafetyCheck("Rigidity Kr (ECP 6-7-3-2, Eq 6-60a)", rig.kr ?: 0.0, 0.5, "", false)
+                        // Nothing computed: no row. A row of zeros would read as a bare status; the model and the conditions it
+                        // needs are said in the note the page prints beside the checks.
+                        else -> null
+                    }
+                }
             )
             return FootingResult(
                 type = type, width = combinedRes.requiredWidth, length = combinedRes.requiredLength, thickness = combinedRes.requiredThickness,
@@ -2467,7 +2503,8 @@ class CalculatorEngine @Inject constructor(
                 topLengthSource = if (topCount > 0) com.civileg.app.domain.calculations.utils.CombinedTopBar.source(topDiaMm, combinedRes.requiredThickness, coverTopMm) else "",
                 topBarDiameter = topMat?.barDiameter?.toInt()?.takeIf { it > 0 } ?: 16,
                 coverMm = coverPlaced,
-                assessmentIncomplete = combinedRes.assessmentIncomplete
+                assessmentIncomplete = combinedRes.assessmentIncomplete,
+                rigidityNote = combinedRes.rigidity?.note
             )
         }
 

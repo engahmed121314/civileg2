@@ -88,7 +88,11 @@ class FootingViewModel @Inject constructor(
         blindingThicknessM: Double,
         column: com.civileg.app.utils.ColumnStarterData? = null,
         /** Combined footing depth, mm, from the screen's thickness field. */
-        combinedThickness: Double = 600.0
+        combinedThickness: Double = 600.0,
+        /** ECP 203-2025 6-7-3-2 soil modulus, MPa. Null = not entered (combined footing only). */
+        esoilMpa: Double? = null,
+        /** ECP 203-2025 6-7-3-2 modulus of subgrade reaction, kN/m3. Null = not entered (combined footing only). */
+        subgradeKnM3: Double? = null
     ) {
         InputGuard.positive("p", p)
         InputGuard.positive("fcu", fcu)
@@ -122,7 +126,9 @@ class FootingViewModel @Inject constructor(
                     distance = distance,
                     maxLeft = maxLeft,
                     maxRight = maxRight,
-                    combinedThickness = combinedThickness
+                    combinedThickness = combinedThickness,
+                    esoilMpa = esoilMpa,
+                    subgradeKnM3 = subgradeKnM3
                 )
                 
                 // Validate Footing

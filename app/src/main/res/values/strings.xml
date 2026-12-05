@@ -1362,6 +1362,8 @@
     <string name="footing_unsafe_review">UNSAFE - one or more checks failed, review design</string>
     <string name="footing_dims">Foundation Dims</string>
     <string name="footing_thickness_label2">Thickness (t) mm</string>
+    <string name="footing_esoil_label">Esoil (MPa)</string>
+    <string name="footing_subgrade_label">K (kN/m³)</string>
     <string name="footing_drawing_title">Reinforcement Plan</string>
     <string name="footing_reinforcement_detail">Section Detail</string>
     <string name="slab_view_plan">Plan View</string>
