@@ -101,11 +101,12 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
 
     fun hideKeyboard() {
         rule.activity.runOnUiThread {
-            rule.activity.currentFocus?.let { view ->
-                (rule.activity.getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
-                    .hideSoftInputFromWindow(view.windowToken, 0)
-                view.clearFocus()
-            }
+            val imm = rule.activity.getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
+            // currentFocus is null when no view holds focus, which is the harness's state at a field it has not
+            // tapped yet, and the request was then never made at all. The decor view always has a window token.
+            val view = rule.activity.currentFocus ?: rule.activity.window.decorView
+            imm.hideSoftInputFromWindow(view.windowToken, 0)
+            view.clearFocus()
         }
         rule.waitForIdle()
     }
@@ -123,12 +124,19 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
      */
     fun settleForeground() {
         repeat(6) {
-            val pkg = runCatching { instrumentation.uiAutomation.rootInActiveWindow?.packageName?.toString() }.getOrNull()
-            if (pkg == null || pkg == context.packageName) return
+            if (foregroundIsApp()) return
             runCatching { instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK) }
-            android.os.SystemClock.sleep(700)
+            // Wait for the app to be in front, not for a fixed 700 ms: a Back read while the sheet is still
+            // animating out sees the sheet as the foreground and sends another Back, which leaves the app.
+            val deadline = android.os.SystemClock.uptimeMillis() + foregroundSettleTimeoutMs
+            while (android.os.SystemClock.uptimeMillis() < deadline && !foregroundIsApp()) Thread.sleep(50)
         }
         rule.waitForIdle()
+    }
+
+    private fun foregroundIsApp(): Boolean {
+        val pkg = runCatching { instrumentation.uiAutomation.rootInActiveWindow?.packageName?.toString() }.getOrNull()
+        return pkg == null || pkg == context.packageName
     }
     @Volatile var last = ""
     // ------------------------------------------------------------ reach and window geometry
@@ -205,6 +213,17 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
      * never shrinks the window for everything else.
      */
     private var imeDismissFailed = false
+    /** How long the IME is given to go before the guard reports case 6 instead of judging the control. */
+    private val imeDismissTimeoutMs = 5000L
+    /** How long one Back is given to bring the app back to the front before the next one is sent. */
+    private val foregroundSettleTimeoutMs = 2000L
+    /**
+     * Proof switch for one run only. With the instrumentation argument guardOff=true a press goes straight to
+     * performClick after the scroll, with no verdict and no IME or foreground handling, which is what the suite did
+     * before the guard existed: it is how a case that depends on the guard is shown failing without it, on the same
+     * tree. The run's own record carries guard=off, so a guard-off run is never read as a pass.
+     */
+    private val guardOff = InstrumentationRegistry.getArguments().getString("guardOff") == "true"
 
     /** Whether the IME is showing now. The one predicate both keyboardTop() and ensureImeHidden() use. */
     private fun imeVisible(): Boolean = runCatching {
@@ -248,15 +267,26 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
     private fun ensureImeHidden() {
         imeDismissFailed = false
         if (!imeVisible()) return
-        hideKeyboard()
-        // hideKeyboard() no-ops when no view holds focus, which is the harness's state at a field it
-        // has not tapped yet. Wait for the IME to actually go, then say so if it will not: the guard
-        // must never judge a control in a state the harness intended to have left.
-        repeat(20) {
+        // The wait is on the predicate, not on a duration. A one-second budget made the IME's exit a race: on a
+        // loaded emulator it took longer, the verdict came back case 6, and a page the branch never touched failed
+        // a run that a retry cleared. The request is re-issued inside the wait because a field that takes focus
+        // can bring the IME back while the dismissal is in flight, and BACK is Android's own dismissal for the
+        // case where the request is ignored.
+        val deadline = android.os.SystemClock.uptimeMillis() + imeDismissTimeoutMs
+        var attempt = 0
+        while (android.os.SystemClock.uptimeMillis() < deadline) {
+            hideKeyboard()
             if (!imeVisible()) return
+            if (attempt++ == 2) dismissImeWithBack()
             Thread.sleep(50)
         }
         imeDismissFailed = imeVisible()
+    }
+
+    /** Android dismisses the IME on BACK; used only when the soft-input request has been ignored twice. */
+    private fun dismissImeWithBack() {
+        runCatching { instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK) }
+        rule.waitForIdle()
     }
 
     /**
@@ -292,6 +322,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
      * when the page stops moving before it gets there.
      */
     fun reach(m: SemanticsMatcher) {
+        if (guardOff) { scrollTo(m); return }
         ensureImeHidden()
         // Another window in front (a share sheet, a viewer left by the previous case) keeps the app's
         // tree queryable, so every bounds check passes while the tap goes to that window instead.
@@ -324,12 +355,13 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
      */
     private fun pressable(target: SemanticsNodeInteraction, what: String): Long {
         val startedAt = android.os.SystemClock.elapsedRealtime()
+        presses++
+        if (guardOff) return startedAt
         ensureImeHidden()
         // Another window in front (a share sheet, a viewer left by the previous case) keeps the app's tree
         // queryable, so every bounds check passes while the tap goes to that window instead. reach() has always
         // settled the foreground; a press that did not come through reach() never did.
         settleForeground()
-        presses++
         val n = target.fetchSemanticsNode()
         val page = activityRoot()
         val inDialog = page != null && rootOf(n).boundsInRoot != page.boundsInRoot
@@ -602,10 +634,15 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         // The press count and what the guard cost are part of the run's record, not a guess about it: a guard that is
         // right but slow gets switched off by whoever hits the timeout next, and the numbers have to exist before
         // anyone can argue about the cost.
-        val pressesLine = "presses=" + presses + " guarded=" + pressesThroughTheGuard + " guardMillis=" + guardMillis
+        val pressesLine = "presses=" + presses + " guarded=" + pressesThroughTheGuard + " guardMillis=" + guardMillis +
+            " guard=" + (if (guardOff) "off" else "on")
         val body = if (failures.isEmpty()) "none" else failures.joinToString("\n")
         File(out, "failures.txt").writeText(body + "\n" + pressesLine + "\n")
-        if (presses != pressesThroughTheGuard) {
+        if (guardOff) {
+            // A guard-off run proves nothing about a pass; say so in its own record, and keep it separate from the
+            // case failures so the case that fails without the guard stays readable as the case's own failure.
+            failures += "GUARD-OFF: this run pressed without the reach verdict; a pass here proves nothing"
+        } else if (presses != pressesThroughTheGuard) {
             failures += "GUARD: " + presses + " presses, " + pressesThroughTheGuard + " of them through the guard"
         }
         if (failures.isNotEmpty()) throw AssertionError(failures.joinToString("\n") + "\n" + pressesLine)
