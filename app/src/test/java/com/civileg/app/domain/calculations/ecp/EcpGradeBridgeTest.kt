@@ -35,3 +35,27 @@ class EcpGradeBridgeTest {
         assertEquals(355.0, EcpGradeBridge.strength(SteelGrade.S355, 12.0).fyMpa, 1e-9)
     }
 }
+
+class EcpGradeNameTest {
+    @Test
+    fun `the three ECP grades are named as Table 1_1 names them, with no S label`() {
+        assertEquals("St 37", SteelDesignEngine.SteelGrade.ST37.getGradeName())
+        assertEquals("St 44", SteelDesignEngine.SteelGrade.ST44.getGradeName())
+        assertEquals("St 52", SteelDesignEngine.SteelGrade.ST52.getGradeName())
+    }
+
+    @Test
+    fun `a grade ECP does not list keeps its own name`() {
+        val g = EcpGradeBridge.engineGrade(SteelGrade.A992)
+        assertEquals(SteelGrade.A992.displayName, g.getGradeName())
+    }
+
+    @Test
+    fun `the design note carries the Table 1_1 name, not an S label`() {
+        val ipe = SteelDesignEngine.SectionProperties("IPE300", 300.0, 150.0, 7.1, 10.7, 8.356e7, 6.038e6, 628.0e3, 125.0e3, 557.0e3, 80.5e3, 124.0, 33.5, 5381.0, 20.1e4)
+        val r = SteelDesignEngine().designBeam(Mu = 50.0, Vu = 30.0, w_LL = 8.0, span = 6000.0, section = ipe, grade = SteelDesignEngine.SteelGrade.ST37, Lb = 0.0)
+        val note = r.codeNotes.first { it.startsWith("Section:") }
+        assertTrue(note, note.contains("(St 37)"))
+        assertTrue(note, !note.contains("S235"))
+    }
+}
