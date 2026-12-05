@@ -114,7 +114,10 @@ object ProfessionalEnglishPdfReporter {
         /** Component checks are shown, but the overall verdict is "not confirmed" (neither SAFE nor UNSAFE). */
         val assessmentPending: Boolean = false,
         /** Disclosure notes printed under the Bar Bending Schedule (EN only). The caller passes the same text the screen shows. */
-        val bbsNotes: List<String> = emptyList()
+        val bbsNotes: List<String> = emptyList(),
+        /** Input-consistency warnings printed above the results (EN only). The caller passes the same
+         *  text the screen shows, so a warning on the screen is never missing from the filed report. */
+        val inputWarnings: List<String> = emptyList()
     )
 
     // ==================== Font Helpers (English Only) ====================
@@ -743,6 +746,17 @@ object ProfessionalEnglishPdfReporter {
         document.add(Paragraph().setMargin(0f).setPadding(0f).setFixedLeading(0f))
     }
 
+    /** Input-consistency warnings printed directly under the results. Unnumbered so the report's
+     *  section numbering is unchanged; each warning carries its own comparison. */
+    private fun addInputWarnings(document: Document, warnings: List<String>) {
+        if (warnings.isEmpty()) return
+        document.add(Paragraph().add(text("Input Warnings - check these against the numbers above", createBoldFont(), 10f, DeviceRgb(180, 83, 9))))
+        warnings.forEach { w ->
+            document.add(Paragraph().add(text(w, createPdfFont(), 9f, PRIMARY)))
+        }
+        document.add(emptyLine())
+    }
+
     private fun addBbsSection(document: Document, rows: List<BbsRow>, incompleteReview: Boolean = false, bbsNotes: List<String> = emptyList()) {
         if (rows.isEmpty()) return
         document.add(AreaBreak())
@@ -952,6 +966,9 @@ object ProfessionalEnglishPdfReporter {
             // 4. Results
             addResultsSection(document, results)
 
+            // Input warnings sit with the numbers they are about, not in a note at the back.
+            addInputWarnings(document, config.inputWarnings)
+
             // 5. Safety Checks
             if (config.incompleteReview) {
                 document.add(sectionTitle("4. Engineering Status: NOT ISSUED"))
@@ -1032,6 +1049,8 @@ object ProfessionalEnglishPdfReporter {
         boqRows: List<BoqRow> = emptyList(),
         /** Disclosure notes printed under the Bar Bending Schedule (the same text the screen shows). */
         bbsNotes: List<String> = emptyList(),
+        /** Input-consistency warnings printed with the results (the same text the screen shows). */
+        inputWarnings: List<String> = emptyList(),
         incompleteReview: Boolean = false,
         includeDiagnosticDrawing: Boolean = false,
         assessmentPending: Boolean = false
@@ -1073,7 +1092,7 @@ object ProfessionalEnglishPdfReporter {
             calculationSteps = calculationSteps,
             bbsRows = bbsRows,
             boqRows = boqRows,
-            config = ReportConfig(incompleteReview = incompleteReview, includeDiagnosticDrawing=includeDiagnosticDrawing, assessmentPending = assessmentPending, bbsNotes = bbsNotes),
+            config = ReportConfig(incompleteReview = incompleteReview, includeDiagnosticDrawing=includeDiagnosticDrawing, assessmentPending = assessmentPending, bbsNotes = bbsNotes, inputWarnings = inputWarnings),
             outputPath = outputPath
         )
     }
