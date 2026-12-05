@@ -535,14 +535,27 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
                     toppingThickness = form.slTopping.num("topping thickness"),
                     prestressType = form.slPrestressType
                 )
+                // Carrier only: the cantilever has no SlabType of its own. Read by the SBC cantilever engine below, never by ECP or ACI.
+                SlabKind.CANTILEVER -> SlabType.OneWay(
+                    thickness = form.slThickness.num("thickness"),
+                    span = form.slSpan1.num("cantilever length"),
+                    width = form.slWidth.num("width"),
+                    endCondition = EdgeCondition.FREE
+                )
             }
             val fcu = form.slFcu.num("fcu")
             val fy = form.slFy.num("fy")
             val dead = form.slDead.num("dead load")
             val live = form.slLive.num("live load")
+            require(form.slabKind != SlabKind.CANTILEVER || form.slabCode == DesignCode.SBC) {
+                "Cantilever slab is implemented for SBC only on this page; choose SBC / الكابولي متاح لكود SBC فقط في هذه الصفحة"
+            }
             when (form.slabCode) {
                 DesignCode.ECP -> ECPAdvancedSlab().designSlab(type, fcu, fy, dead, live, null, form.slabCombo)
-                DesignCode.SBC -> SBCAdvancedSlab().designSlab(type, fcu, fy, dead, live, null, form.slabCombo)
+                DesignCode.SBC -> if (form.slabKind == SlabKind.CANTILEVER) {
+                    val c = type as SlabType.OneWay
+                    SBCAdvancedSlab().designCantileverKind(c.thickness, c.span, form.slSpan2.num("back span"), c.width, fcu, fy, dead, live, form.slabCombo)
+                } else SBCAdvancedSlab().designSlab(type, fcu, fy, dead, live, null, form.slabCombo)
                 DesignCode.ACI -> ACIAdvancedSlab().designSlab(type, fcu, fy, dead, live, null, form.slabCombo)
             }
         }.onSuccess {
@@ -1410,11 +1423,12 @@ private enum class SlabKind(val title: String, val titleAr: String) {
     POST_TENSIONED("Post-Tensioned", "لاحقة الإجهاد"),
     FLAT_PLATE("Flat Plate", "لاكمرية"),
     FLAT_SLAB("Flat Slab", "فلات سلاب بإسقاطات"),
-    PRECAST("Precast", "سابقة الصب")
+    PRECAST("Precast", "سابقة الصب"),
+    CANTILEVER("Cantilever", "كابولي")
 }
 
 /** Kinds whose SBC engine reads the entered strength as the f'c cylinder strength (no cube conversion), like the solid slab page. */
-private val sbcCylinderSlabKinds = setOf(SlabKind.ONE_WAY, SlabKind.TWO_WAY)
+private val sbcCylinderSlabKinds = setOf(SlabKind.ONE_WAY, SlabKind.TWO_WAY, SlabKind.CANTILEVER)
 
 private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
     form: AdvancedFormState,
@@ -1458,7 +1472,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
                     NumField("Width (m)", form.slWidth, Modifier.weight(1f)) { form.slWidth = it }
                 else ->
                     NumField(
-                        if (form.slabKind == SlabKind.FLAT_PLATE || form.slabKind == SlabKind.FLAT_SLAB) "Panel length (m)" else "Short span (m)",
+                        if (form.slabKind == SlabKind.FLAT_PLATE || form.slabKind == SlabKind.FLAT_SLAB) "Panel length (m)"
+                        else if (form.slabKind == SlabKind.CANTILEVER) "Cantilever length (m)" else "Short span (m)",
                         form.slSpan1, Modifier.weight(1f)
                     ) { form.slSpan1 = it }
             }
@@ -1467,7 +1482,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
     if (form.slabKind != SlabKind.ONE_WAY && form.slabKind != SlabKind.PRECAST) {
         item {
             NumField(
-                if (form.slabKind == SlabKind.FLAT_PLATE || form.slabKind == SlabKind.FLAT_SLAB) "Panel width (m)" else "Long span (m)",
+                if (form.slabKind == SlabKind.FLAT_PLATE || form.slabKind == SlabKind.FLAT_SLAB) "Panel width (m)"
+                else if (form.slabKind == SlabKind.CANTILEVER) "Back span (m), 0 if unknown" else "Long span (m)",
                 form.slSpan2, Modifier.fillMaxWidth()
             ) { form.slSpan2 = it }
         }
@@ -1528,6 +1544,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
                 NumField("Prestress (kN)", form.slPrestressForce, Modifier.weight(1f)) { form.slPrestressForce = it }
                 NumField("Eccentricity (mm)", form.slEccentricity, Modifier.weight(1f)) { form.slEccentricity = it }
             }
+        }
+        SlabKind.CANTILEVER -> item {
+            NumField("Strip width (m)", form.slWidth, Modifier.fillMaxWidth()) { form.slWidth = it }
         }
         SlabKind.PRECAST -> item {
             CodeChips(
