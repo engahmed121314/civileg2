@@ -33,6 +33,8 @@ class ColumnSampleUiTest {
         k.tapClickable(k.L("Design Column Now"))
         k.waitTextChanged(before)
         k.toTop(); k.shot("$case-viewall"); k.dump("$case-result")
+        k.shotCard("$case-results", k.R_("column_applied_pu"))
+        k.shotCard("$case-boq", k.R_("column_boq_title"))
     }
 
     @Test fun columnOwnerCases() {
@@ -57,6 +59,9 @@ class ColumnSampleUiTest {
             k.tapClickable(k.L("Design Column Now"))
             k.waitVisible(k.L("increase the section", substring = true), 30000)
             k.toTop(); k.shot("3-viewall"); k.dump("3-result")
+            // The one case that draws no result card, so it is also the one that exercises the note path.
+            k.shotCard("3-results", k.R_("column_applied_pu"))
+            k.shotCard("3-boq", k.R_("column_boq_title"))
             // Required steel exceeds the 4% maximum: the page stops with the layout error and draws nothing.
             k.expect("3", "increase the section", "limit: 4 bars of dia 25", "required 4859 mm2 exceeds the maximum steel 2500 mm2")
             k.expectAbsent("3", "Eq 4-12-a")

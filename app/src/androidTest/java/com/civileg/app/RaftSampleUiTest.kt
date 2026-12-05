@@ -36,6 +36,12 @@ class RaftSampleUiTest {
         k.tapClickable(k.R_("calculate"))
         k.waitVisible(k.R_("export_pdf"), 30000)
         k.toTop(); k.shot("$case-viewall"); k.dump("$case-result")
+        k.shotCard("$case-results", k.R_("raft_service_pressure"))
+        // There is no separate quantities card on this page: concrete volume and steel weight are
+        // rows of the result card (RaftFoundationScreen.kt:218-219), which the frame above already
+        // covers. A second frame anchored on one of those rows lands on the viewport that is already
+        // on screen, so it is not a frame of anything; the note says where the quantities are.
+        k.noteOnly("$case-boq", "raft has no separate quantities card: concrete volume and steel weight are rows of the result card, framed by $case-results")
     }
 
     @Test fun raftOwnerCases() {

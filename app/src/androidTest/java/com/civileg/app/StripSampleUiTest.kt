@@ -34,6 +34,11 @@ class StripSampleUiTest {
         k.tapClickable(k.R_("calculate"))
         k.waitVisible(k.R_("export_pdf"), 30000)
         k.toTop(); k.shot("$case-viewall"); k.dump("$case-result")
+        k.shotCard("$case-results", k.R_("strip_end_pressure"))
+        // No separate quantities card exists on this page either: the strip screen prints concrete
+        // volume and steel weight with the raft resources (StripFoundationScreen.kt:221-222), inside the
+        // result card the frame above already covers. The note says where they are.
+        k.noteOnly("$case-boq", "strip has no separate quantities card: concrete volume and steel weight are rows of the result card, framed by $case-results")
     }
 
     @Test fun stripOwnerCases() {

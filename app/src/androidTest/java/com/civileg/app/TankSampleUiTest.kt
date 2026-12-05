@@ -24,6 +24,8 @@ class TankSampleUiTest {
         k.tapClickable(k.L("Design Tank Now"))
         k.waitTextChanged(before)
         k.toTop(); k.shot("$case-viewall"); k.dump("$case-result")
+        k.shotCard("$case-results", k.R_("tank_wall_thickness"))
+        k.shotCard("$case-boq", k.R_("tk_boq_title"))
     }
 
     /** DXF lands in Documents/DXF/ (DxfQuickExport), one level below the dir SampleKit.export watches. */
