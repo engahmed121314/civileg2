@@ -398,7 +398,7 @@ class ACIAdvancedSlab {
         val codeNotes = mutableListOf<String>()
 
         val ribSpacing = slab.ribSpacing / 1000.0  // م - المسافة بين محاور الكمريتات
-        val span = slab.span / 1000.0              // م - البحر
+        val span = slab.span                       // م - البحر (the page labels the span in metres)
         val bw = slab.ribWidth                      // مم - عرض الكمريتة
         val totalH = slab.totalThickness            // مم - السمك الكلي
         val toppingH = totalH - slab.blockHeight.coerceAtMost(slab.blockHeight)  // تقريبي

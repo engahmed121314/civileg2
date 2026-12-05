@@ -465,4 +465,40 @@ class ACIAdvancedSlabTest {
         assertTrue("As = $as mm2/m", as > 480.0 && as < 620.0)
     }
 
+
+    /**
+     * A hordi slab: 5.0 m span, 300 mm total depth, ribs 120 mm wide at 500 mm centres with 200 mm blocks, under
+     * wu = 14.0 kN/m2. The load per rib is 7.0 kN/m, so Mu = 7.0 x 25.0 / 10 = 17.5 kN.m per rib and Rn = 2.22 at
+     * d = 270, which needs 182 mm2 per rib against a 94.5 mm2 minimum. The span was divided by 1000 and the rib sat
+     * on minimum steel.
+     */
+    @Test
+    fun testHordi_spanIsReadInMetres() {
+        val slabType = SlabType.Hordi(
+            totalThickness = 300.0,
+            ribWidth = 120.0,
+            ribSpacing = 500.0,
+            blockWidth = 380.0,
+            blockHeight = 200.0,
+            span = 5.0,
+            supportConditions = supportConditions
+        )
+
+        val result = engine.designSlab(
+            slabType = slabType,
+            fcu = 30.0,
+            fy = 420.0,
+            deadLoad = 6.0,
+            liveLoad = 4.0,
+            inventory = null,
+            loadCombination = LoadCombination.DEAD_LIVE
+        )
+
+        val notes = result.flexureResult.codeNotes
+        assertTrue(notes.any { it.contains("Mu/rib = 17.5 kN.m") }, notes.joinToString("\n"))
+        val ribAs = Regex("As_rib=([0-9.]+)")
+            .find(notes.first { it.contains("As_rib=") })!!.groupValues[1].toDouble()
+        assertTrue("As_rib = $ribAs mm2", ribAs > 165.0 && ribAs < 200.0)
+    }
+
 }
