@@ -240,10 +240,11 @@ class ACIBeam : BeamDesign {
         // (the previous code) demanded a deeper beam than the code at fy < 420 and allowed a shallower one at fy > 420.
         InputGuard.positive("span", span)
         InputGuard.positive("totalDepth", totalDepth)
-        // Simplified ratio method: simply supported l/16, both ends continuous l/21, cantilever l/8.
-        // One end continuous (l/18.5) has no SupportCondition value; CONTINUOUS takes the both-ends limit.
+        // Simplified ratio method, one row per line of Table 9.3.1.1: simply supported l/16,
+        // one end continuous l/18.5, both ends continuous l/21, cantilever l/8.
         val basicRatio = when (supportCondition) {
             SupportCondition.SIMPLY_SUPPORTED -> 16.0
+            SupportCondition.ONE_END_CONTINUOUS -> 18.5
             SupportCondition.CONTINUOUS -> 21.0
             SupportCondition.CANTILEVER -> 8.0
         }
