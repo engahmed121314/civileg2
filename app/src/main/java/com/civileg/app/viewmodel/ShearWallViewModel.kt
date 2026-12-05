@@ -337,7 +337,19 @@ class ShearWallViewModel @Inject constructor(
         val inp = state.resultInput ?: return null
         val lines = mutableListOf("ONE STORY ELEVATION. BOUNDARY ELEMENT AND COUPLING BEAM STEEL NOT DRAWN.")
         lines.add("CODE: ${snap.designCode}" + (if (snap.designCode == "ACI") " (ACI 318-14 EVALUATED FROM SBC 304-CR-18 TEXT)" else ""))
-        if (res.verdict != com.civileg.app.domain.ShearWallVerdict.INCOMPLETE) lines.add("VERDICT: ${res.verdict.name}")
+        // The sheet printed the verdict enum's own name. A single word on a drawing says nothing about what it
+        // rests on, so the line names the basis instead: the checks below, and whether each of them met its limit.
+        if (res.verdict != com.civileg.app.domain.ShearWallVerdict.INCOMPLETE) {
+            val run = res.safetyChecks
+            val noun = if (run.size == 1) "CHECK" else "CHECKS"
+            lines.add(
+                when {
+                    run.isEmpty() -> "NO CHECKED LIMIT FAILED; NO CHECK RAN ON THIS RESULT"
+                    run.all { it.isSafe } -> "THE ${run.size} $noun LISTED BELOW WERE RUN AND EACH MET ITS LIMIT"
+                    else -> "THE ${run.size} $noun LISTED BELOW WERE RUN; AT LEAST ONE LIMIT WAS NOT MET"
+                }
+            )
+        }
         res.safetyChecks.forEach { lines.add("${it.name}: ${"%.3f".format(it.value)} / ${"%.3f".format(it.limit)} ${it.unit} ${if (it.isSafe) "PASS" else "FAIL"}") }
         return com.civileg.app.utils.ElementDxfDrawings.wallElevation(
             title = "SHEAR WALL ${snap.wallType.displayName}",
