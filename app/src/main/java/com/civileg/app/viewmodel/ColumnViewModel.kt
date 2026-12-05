@@ -39,6 +39,13 @@ data class ColumnUiState(
     val myD: String = "0",
     val myL: String = "0",
     val isSeismic: Boolean = false,
+    /**
+     * ECP slenderness inputs. Both are REQUIRED for the slenderness row to be assessed: there is no default, because a
+     * default bracing condition or end restraint is a design decision taken for the engineer. Blank means the page has
+     * not been told, so the row reads not assessed and names what is missing; every other check still runs.
+     */
+    val bracing: String = "",
+    val endCondition: String = "",
     val isCircular: Boolean = false,              // FIX: support circular columns
     val connectedSlab: String = "SOLID",          // FIX: slab type for K-factor
     val hasCap: Boolean = false,                  // FIX: column capital
@@ -77,6 +84,8 @@ data class ColumnCalcSnapshot(
     /** Factored design moments Mux, Muy = gammaD x M_D + gammaL x M_L. */
     val mx: Double, val my: Double,
     val isSeismic: Boolean, val isCircular: Boolean,
+    /** ECP slenderness inputs the result was computed with; blank means the slenderness row was not assessed. */
+    val bracing: String = "", val endCondition: String = "",
     val connectedSlab: String, val hasCap: Boolean,
     val designCode: DesignCode, val loadCombination: LoadCombination,
     /** Pu sent to the engine = gammaD x D + gammaL x L, the factors of the selected code and combination. */
@@ -176,6 +185,31 @@ class ColumnViewModel @Inject constructor(
 
     private enum class RebarMode { CURRENT, ECONOMIC, SAFER }
 
+    fun updateBracing(bracing: String) {
+        _uiState.update { it.copy(bracing = bracing) }
+        calculate()
+    }
+
+    fun updateEndCondition(endCondition: String) {
+        _uiState.update { it.copy(endCondition = endCondition) }
+        calculate()
+    }
+
+    /**
+     * Marks the slenderness row of a result according to what the page was told. Until the engine takes the two inputs,
+     * the row is the only thing that can report them: a result computed with a blank bracing condition or end condition
+     * is NOT assessed, and it must not be printed as short or slender.
+     */
+    private fun withSlendernessState(
+        r: CalculatorEngine.ColumnResult,
+        state: ColumnUiState
+    ): CalculatorEngine.ColumnResult {
+        if (state.designCode != DesignCode.ECP) return r
+        val reason = com.civileg.app.domain.calculations.column.ColumnSlendernessInputs
+            .missingReason(state.bracing, state.endCondition)
+        return r.copy(slendernessAssessed = reason == null, slendernessNotAssessedReason = reason)
+    }
+
     fun updateDesignCode(code: DesignCode) {
         _uiState.update {
             val validCombos = LoadCombination.getByCode(code)
@@ -229,7 +263,7 @@ class ColumnViewModel @Inject constructor(
                     preferredDiameter = diameter,
                     isSeismic = isSeismic
                 )
-                _uiState.update { it.copy(result = res, isLoading = false) }
+                _uiState.update { it.copy(result = withSlendernessState(res, it), isLoading = false) }
             } catch (e: Exception) {
                 _uiState.update { it.copy(isLoading = false, errors = listOf(e.message ?: "Error")) }
                 _errorMessage.value = "Column calculation error / خطأ في حساب العمود: ${e.message}"
@@ -305,6 +339,7 @@ class ColumnViewModel @Inject constructor(
             widthMm = w, depthMm = d, heightM = h, fcu = fcuVal, fy = fyVal,
             deadLoad = deadKn, liveLoad = liveKn, mx = mxVal, my = myVal,
             isSeismic = state.isSeismic, isCircular = state.isCircular,
+            bracing = state.bracing, endCondition = state.endCondition,
             connectedSlab = state.connectedSlab, hasCap = state.hasCap,
             designCode = state.designCode, loadCombination = state.loadCombination,
             gammaD = gammaD, gammaL = gammaL, adjustedPu = adjustedPu,
@@ -389,7 +424,7 @@ class ColumnViewModel @Inject constructor(
                 val combinedWarnings = report.warnings + dlReport.warnings
                 _uiState.update {
                     it.copy(
-                        result = res, validationReport = report.copy(warnings = combinedWarnings), errors = emptyList(), validation = null,
+                        result = withSlendernessState(res, it), validationReport = report.copy(warnings = combinedWarnings), errors = emptyList(), validation = null,
                         autoOptimize = if (mode == RebarMode.CURRENT) it.autoOptimize else false,
                         preferredDiameter = if (mode == RebarMode.CURRENT) it.preferredDiameter else useDia.toString(),
                         manualNumBars = if (mode == RebarMode.CURRENT) it.manualNumBars else useBars.toString(),

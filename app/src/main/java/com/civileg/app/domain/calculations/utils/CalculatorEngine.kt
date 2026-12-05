@@ -198,6 +198,13 @@ class CalculatorEngine @Inject constructor(
         val axialCapacity: Double = 0.0, val appliedAxial: Double = 0.0,
         val mxCapacity: Double = 0.0, val myCapacity: Double = 0.0,
         val slenderness: Double = 0.0, val isSlender: Boolean = false,
+        /**
+         * ECP slenderness assessment state, shaped like the app's other verdict surfaces (SBCFooting's assessed /
+         * notAssessedReason): false means the row was NOT assessed and [slendernessNotAssessedReason] names the input
+         * that is missing. A row that was never assessed must never be printed as short or slender: [slenderness] and
+         * [isSlender] are only meaningful when this is true.
+         */
+        val slendernessAssessed: Boolean = true, val slendernessNotAssessedReason: String? = null,
         val punchingSafe: Boolean = true,
         val columnType: String = "RECTANGULAR",
         val reinforcementArea: Double = 0.0,

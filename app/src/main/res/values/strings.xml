@@ -2587,6 +2587,17 @@
     <string name="seismic_sbc_inputs_note">Ss, S1 and TL are read from SBC 301-CR-2018 Figures 22-1, 22-2 and 22-4 for the site; Site Class D applies where soil data are not known (11.4.2.2). Equal story weights are assumed.</string>
     <string name="column_seismic_confinement_title">Seismic Confinement</string>
     <string name="column_seismic_confinement_sub">Enable special detailing for earthquake zones</string>
+    <string name="column_slenderness_title">Slenderness (ECP 203-2025 6-4-5)</string>
+    <string name="column_slenderness_required">Required: without these two choices the slenderness row is not assessed; the rest of the design still runs</string>
+    <string name="column_bracing">Frame bracing</string>
+    <string name="column_bracing_braced">Braced</string>
+    <string name="column_bracing_unbraced">Unbraced</string>
+    <string name="column_end_condition">Column end condition</string>
+    <string name="column_end_fixed_fixed">Fixed - Fixed</string>
+    <string name="column_end_fixed_pinned">Fixed - Pinned</string>
+    <string name="column_end_pinned_pinned">Pinned - Pinned</string>
+    <string name="column_slenderness_alpha_note">alpha from Eq 6-35: 1 at a fixed end, 10 at a pinned end. The effective length comes from Eq 6-33 / 6-34 in EcpColumnRules.</string>
+    <string name="column_slenderness_not_assessed">Not assessed</string>
     <string name="column_biaxial_interaction_title">Biaxial Interaction (P-M)</string>
     <string name="column_warnings_label">Warnings</string>
     <string name="column_code_notes_label">Code Notes</string>
