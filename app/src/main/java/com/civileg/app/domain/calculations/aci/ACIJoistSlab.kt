@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.aci
 
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.domain.calculations.beam.BeamBarLayout
 import com.civileg.app.domain.entities.BarBondClass
 import com.civileg.app.domain.calculations.base.HordiSlabDesign
 import com.civileg.app.domain.calculations.base.HordiDeemedToSatisfy
@@ -113,6 +114,27 @@ class ACIJoistSlab : HordiSlabDesign {
             toppingWarnings.add("ACI 318M-14 9.8.3.1: slab over the ribs ${toppingThickness.toInt()} mm is below the minimum ${String.format("%.1f", minTopping)} mm (greater of 1/12 the clear distance between ribs and 50 mm); this page designs the 9.8.3 case — no filler-shell credit and no filler-type input, so the 40 mm allowance of 9.8.2.1.1 with permanent structural fillers is not assumed")
         }
 
+        // ── Bar surface — ACI 318M-14 20.2.1.4, R20.2.1.4 and 20.2.2.4 ──
+        // The surface is an input the engine cannot derive, and the code does say what it requires:
+        // 20.2.2.4 sends flexural reinforcement to Table 20.2.2.4a, which lists deformed bars, deformed
+        // wire and welded deformed bar mats; plain bars have no entry there, and R20.2.1.4 states that
+        // plain bars are permitted only for spiral reinforcement used as transverse reinforcement for
+        // columns, transverse reinforcement for shear and torsion, or confining reinforcement for
+        // splices. So a declared deformed surface is an assessed check that passes, a declared plain
+        // surface is an assessed check that fails, and an undeclared surface is a missing input that
+        // keeps the result INCOMPLETE instead of capping it silently.
+        val bondAssessed = barBondClass != BarBondClass.UNKNOWN
+        val bondOk = barBondClass == BarBondClass.DEFORMED
+        val bondWarnings = mutableListOf<String>()
+        val bondMissingInput = mutableListOf<String>()
+        if (!bondAssessed) {
+            val w = "Bar surface/bond class not declared — declare deformed or plain bars. ACI 318M-14 20.2.2.4 sends flexural reinforcement to Table 20.2.2.4a, whose entries are all deformed, and R20.2.1.4 permits plain bars only for spiral reinforcement, so the surface decides whether this rib complies"
+            bondWarnings.add(w)
+            bondMissingInput.add(w)
+        } else if (!bondOk) {
+            bondWarnings.add("Plain bars are not a permitted type of flexural reinforcement (ACI 318M-14 20.2.1.4 with R20.2.1.4: plain bars are permitted only for spiral reinforcement, and 20.2.2.4 sends flexural reinforcement to the deformed types of Table 20.2.2.4a) — specify deformed bars")
+        }
+
         // Flexure Design — the steel is sized at the tension-controlled factor and the factor is then
         // verified from the computed strain state below (21.2.2), never left assumed.
         val phi = PHI_FLEXURE
@@ -127,27 +149,35 @@ class ACIJoistSlab : HordiSlabDesign {
         val minGoverns = asMin > astRaw
         val astRequired = max(astRaw, asMin)
 
-        // C-33: real bar selection - bars inside the rib web (1..3 bars),
-        // clear spacing >= 25 mm, fitting bw with cover and links.
+        // Real bar selection — the layout comes from BeamBarLayout so that the rule "at least two
+        // bars per row" and the clear-spacing rule live in one place for every code. That helper
+        // declares the 2-per-row limit an app rule and cites no clause for it, because neither SBC
+        // 304-CR 2018 nor ACI 318M-14 states a minimum bar count.
+        // ACI 318M-14 25.2.1 sets the clear spacing in a layer: the greatest of 25 mm, db and
+        // 4/3 dagg. The page collects no aggregate size, so the helper's 20 mm default applies, the
+        // same assumption the SBC rib already makes. A rib is one layer here — the effective depth
+        // above is measured to a single layer — so an arrangement that needs a second row is not
+        // taken and a larger diameter is tried instead.
         val barDias = listOf(12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0)
         var chosenDia = 0.0
         var chosenCount = 0
         var asProvided = 0.0
+        var layoutProblem: String? = null
         val fitWarnings = mutableListOf<String>()
         outer@ for (dia in barDias) {
             val areaBar = PI * dia * dia / 4
-            for (n in 1..3) {
-                val fits = 2 * coverMm + 2 * linkDiaMm + n * dia + (n - 1) * 25.0 <= bw + 1e-9
-                if (fits && n * areaBar >= astRequired) {
-                    chosenDia = dia; chosenCount = n; asProvided = n * areaBar
-                    break@outer
-                }
+            val count = ceil(astRequired / areaBar - 1e-9).toInt().coerceAtLeast(BeamBarLayout.MIN_BARS_PER_ROW)
+            val l = BeamBarLayout.layout(BeamBarLayout.Code.SBC_ACI, bw, dia.toInt(), count, coverMm, linkDiaMm)
+            if (l.ok && l.rows.size == 1) {
+                chosenDia = dia; chosenCount = count; asProvided = count * areaBar
+                break@outer
             }
+            if (l.problem != null) layoutProblem = l.problem
         }
         if (chosenCount == 0) {
-            fitWarnings.add("No bar arrangement up to 3 x phi25 fits rib width ${bw.toInt()} mm for As,req = ${astRequired.toInt()} mm2/rib - widen the rib or reduce spacing")
+            fitWarnings.add(layoutProblem
+                ?: "No bar arrangement fits rib width ${bw.toInt()} mm for As,req = ${astRequired.toInt()} mm2/rib in one layer - widen the rib or reduce spacing")
         }
-        
         // ── φ from the strain state — ACI 318M-14 21.2.2 and Table 21.2.2 ──
         // The steel above is sized with φ = 0.90, which Table 21.2.1 row (a) allows only while the section
         // is tension-controlled (it prints "0.65 to 0.90 in accordance with 21.2.2"). εt is computed here
@@ -210,7 +240,7 @@ class ACIJoistSlab : HordiSlabDesign {
             servNotes.add("Deflection deemed-to-satisfy PASS: " + serv.summary)
         }
 
-        val isSafe = isGeometrySafe && coverOk && toppingOk && asProvided >= astRequired && isFlexureSafe && isShearSafe && serv.assessed && serv.safe
+        val isSafe = isGeometrySafe && coverOk && toppingOk && bondOk && asProvided >= astRequired && isFlexureSafe && isShearSafe && serv.assessed && serv.safe
 
         // Named failures: this engine's own sentences for the checks that failed, so a FAIL always
         // says what failed. Built from the same booleans as assessedFailure below, never from the
@@ -219,6 +249,7 @@ class ACIJoistSlab : HordiSlabDesign {
             if (!isGeometrySafe) addAll(geometryWarnings)
             if (!coverOk) addAll(coverWarnings)
             if (!toppingOk) addAll(toppingWarnings)
+            if (bondAssessed && !bondOk) addAll(bondWarnings)
             if (asProvided < astRequired) addAll(fitWarnings)
             if (!isFlexureSafe) addAll(flexureWarnings)
             if (!isShearSafe) addAll(shearWarnings)
@@ -234,7 +265,8 @@ class ACIJoistSlab : HordiSlabDesign {
             shearCapacity = phiVc,
             isSafe = isSafe,
             utilizationRatio = if (asProvided > 0) astRequired / asProvided else 2.0, // flexure: required over provided area
-            warnings = geometryWarnings + coverWarnings + toppingWarnings + fitWarnings + flexureWarnings + shearWarnings + servWarnings,
+            warnings = geometryWarnings + coverWarnings + toppingWarnings + bondWarnings + fitWarnings + flexureWarnings + shearWarnings + servWarnings,
+            missingInputWarnings = bondMissingInput + (if (!serv.evaluated) servWarnings else emptyList<String>()),
             codeNotes = listOf(
                 "Effective depth d = h - coverMm - mainBarDiaMm/2 = h - ${(coverMm + mainBarDiaMm / 2.0).toInt()} mm (caller inputs; previously fixed h - 25); linkDiaMm=${linkDiaMm.toInt()} accepted, not used in this effective-depth convention",
                 "As,min (ACI 318M-14 9.6.1.2) = ${asMin.toInt()} mm2/rib ${if (minGoverns) "GOVERNS" else "(flexure governs)"}",
@@ -242,13 +274,18 @@ class ACIJoistSlab : HordiSlabDesign {
                 if (chosenCount > 0) "Bars: $chosenCount x phi${chosenDia.toInt()} per rib = ${asProvided.toInt()} mm2 (req ${astRequired.toInt()})" else "Bars: none fit (see warnings)",
                 "Shear: Vc = 0.17 λ √f'c bw d = ${String.format("%.1f", vcRaw)} kN (ACI 318M-14 22.5.5.1 at Nu = 0, λ = 1.0), x1.1 joist factor (9.8.1.5) = ${String.format("%.1f", vcJoist)} kN, φ 0.75 (Table 21.2.1) → φVc = ${String.format("%.1f", phiVc)} kN against Vu = ${String.format("%.1f", designShear)} kN; √f'c capped at 8.3 MPa per 22.5.3.1 (the 22.5.3.2 minimum web reinforcement exception is not designed on this page)",
                 "Slab over ribs: designed to the 9.8.3 case (removable forms or fillers not meeting 9.8.2.1) — no filler-shell credit is taken and the filler type and strength are not inputs, so the 40 mm allowance of 9.8.2.1.1 for permanent burned clay or concrete tile fillers is not assumed; minimum ${String.format("%.1f", minTopping)} mm, provided ${toppingThickness.toInt()} mm",
-                "Scope: flexure (9.6.1.2 minimum steel, real bar selection inside the rib), one-way shear (22.5.5.1 at Nu = 0 with the 9.8.1.5 joist factor) and the 9.3.1.1 deemed-to-satisfy deflection. Bond, anchorage and detailing are outside this engine."
+                "Scope: flexure (9.6.1.2 minimum steel, real bar selection inside the rib), one-way shear (22.5.5.1 at Nu = 0 with the 9.8.1.5 joist factor), the 9.3.1.1 deemed-to-satisfy deflection and the bar surface against 20.2.2.4 / 20.2.1.4. Anchorage and detailing are outside this engine.",
+                when (barBondClass) {
+                    BarBondClass.DEFORMED -> "Bar surface declared by caller: DEFORMED — the deformed bars, deformed wire and welded deformed bar mats of ACI 318M-14 Table 20.2.2.4a are the permitted flexural reinforcement of 20.2.2.4"
+                    BarBondClass.PLAIN -> "Bar surface declared by caller: PLAIN — not permitted as flexural reinforcement, because ACI 318M-14 R20.2.1.4 permits plain bars only for spiral reinforcement"
+                    BarBondClass.UNKNOWN -> "Bar surface not declared: the surface check did not run, so this result is INCOMPLETE on that input — neither accepted nor failed"
+                }
             ) + servNotes,
-            bondClassAssessed = false, // bar surface/bond not assessed by this engine
-            barBondClass = barBondClass, // caller selection carried for traceability, NOT assessed
+            bondClassAssessed = bondAssessed, // 20.2.2.4 / 20.2.1.4: the declared surface is the check
+            barBondClass = barBondClass, // the caller's selection, now assessed against 20.2.2.4
             serviceabilityAssessed = serv.evaluated, // the l/h ratio was computed
             serviceabilityCodeAcceptance = serv.assessed, // false here: the beam table applied to a joist is not a code acceptance
-            assessedFailure = !isGeometrySafe || !coverOk || !toppingOk || asProvided < astRequired || !isFlexureSafe || !isShearSafe || (serv.evaluated && !serv.safe),
+            assessedFailure = !isGeometrySafe || !coverOk || !toppingOk || (bondAssessed && !bondOk) || asProvided < astRequired || !isFlexureSafe || !isShearSafe || (serv.evaluated && !serv.safe),
             failedCheckReasons = failedCheckReasons
         )
     }
