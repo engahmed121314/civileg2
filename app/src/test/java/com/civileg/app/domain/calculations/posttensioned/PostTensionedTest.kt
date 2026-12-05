@@ -13,6 +13,7 @@ import com.civileg.app.domain.calculations.base.posttensioned.PTAssessment
 import com.civileg.app.domain.calculations.base.posttensioned.TorsionVerdict
 import com.civileg.app.domain.calculations.base.posttensioned.ecpShearCheck
 import com.civileg.app.domain.calculations.base.posttensioned.ecpShearNotes
+import com.civileg.app.domain.calculations.base.posttensioned.ecpShearVerdict
 import com.civileg.app.domain.calculations.base.posttensioned.ecpShearVerdictReason
 import com.civileg.app.domain.calculations.ecp.ECPPostTensioned
 import com.civileg.app.domain.calculations.sbc.SBCPostTensioned
