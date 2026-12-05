@@ -15,6 +15,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import java.lang.reflect.Modifier
 
 /**
@@ -27,6 +28,7 @@ import java.lang.reflect.Modifier
  * nullability, primary key, indices and foreign keys. If the two ever drift apart this test fails
  * instead of the page breaking on a device.
  */
+@Config(sdk = [34]) // CI runs Robolectric offline against the SDK 34 and 35 jars; the app targets 36
 @RunWith(RobolectricTestRunner::class)
 class BoqRoomTest {
 

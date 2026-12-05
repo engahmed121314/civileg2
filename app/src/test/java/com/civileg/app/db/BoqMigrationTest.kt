@@ -11,6 +11,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /**
  * The migration proved by Room itself: a database at version 16 is opened at 17 with nothing but
@@ -21,6 +22,7 @@ import org.robolectric.RobolectricTestRunner
  * build of this branch. A missing export fails the test and names the file, because a skip that
  * reads as coverage is worse than a failure.
  */
+@Config(sdk = [34]) // CI runs Robolectric offline against the SDK 34 and 35 jars; the app targets 36
 @RunWith(RobolectricTestRunner::class)
 class BoqMigrationTest {
 
