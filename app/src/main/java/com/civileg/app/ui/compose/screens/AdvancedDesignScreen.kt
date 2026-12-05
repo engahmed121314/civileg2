@@ -1582,7 +1582,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
         } }
         item { ResultCard("Adopted positive-moment web section") {
             val section = review.section
-            if (section == null) AppTextBlock("NOT ASSESSED: optional analysis moment, d and As have not been supplied.")
+            if (section == null) AppTextBlock("Did not run: optional analysis moment, d and As have not been supplied.")
             else {
                 ResultRow("Moment demand per rib", "${fmt(section.momentPerRibKnM)} kNm")
                 ResultRow("Adopted d / As", "${fmt(section.effectiveDepthMm)} mm / ${fmt(section.steelAreaMm2)} mm²")

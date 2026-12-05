@@ -145,7 +145,7 @@ class ECPSeismic(
         val driftRatio = deltaRoof / h
         if (driftRatio > ALLOWABLE_TOTAL_DRIFT_RATIO) {
             warnings.add(
-                "Equivalent-SDOF roof displacement estimate exceeds H/500 (indicative; multi-storey drift check not assessed) " +
+                "Equivalent-SDOF roof displacement estimate exceeds H/500 (indicative; the multi-storey drift check did not run) " +
                     "(Δ = ${"%.1f".format(deltaRoof * 1000.0)} mm > H/500 = ${"%.1f".format(allowDrift * 1000.0)} mm)"
             )
         }

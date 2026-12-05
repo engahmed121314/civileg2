@@ -17,7 +17,7 @@ internal object ConnectionExportStatus {
         isAssessed(utilizationRatio, designIsSafe) && designIsSafe == true
 
     fun statusText(utilizationRatio: Double?, designIsSafe: Boolean?): String = when {
-        !isAssessed(utilizationRatio, designIsSafe) -> "Capacity only. No demand was supplied, so the connection is not assessed."
+        !isAssessed(utilizationRatio, designIsSafe) -> "Capacity only. No demand was supplied, so no connection check ran."
         designIsSafe == true -> "Capacity check passed for the entered force (utilization ${"%.2f".format(utilizationRatio)}). Other connection checks are not part of this report."
         else -> "Capacity check failed (utilization ${"%.2f".format(utilizationRatio)})"
     }

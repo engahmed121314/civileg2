@@ -255,7 +255,7 @@ class SBCFooting : FootingDesign {
         // More than one cut on one column (both sides, or end plus a side) is outside what has been verified: neither approved nor failed.
         val cuts = (if (endCut) 1 else 0) + (if (sideCut) 2 else 0)
         if (cuts >= 2) {
-            val reason = "Punching not assessed: this column's own critical perimeter is cut by more than one footing edge (end edge plus side edge, or both side edges), and no verified critical-section method covers that; increase the footing width/length"
+            val reason = "Punching did not run: this column's own critical perimeter is cut by more than one footing edge (end edge plus side edge, or both side edges), and no verified critical-section method covers that; increase the footing width/length"
             return ShearCheckResult(
                 appliedShear = 0.0, shearCapacity = 0.0, isSafe = true, utilizationRatio = 0.0, criticalPerimeter = bo,
                 warnings = listOf(reason), assessed = false, notAssessedReason = reason

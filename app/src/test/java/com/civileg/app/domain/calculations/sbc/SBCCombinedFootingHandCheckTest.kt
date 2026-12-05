@@ -75,11 +75,11 @@ class SBCCombinedFootingHandCheckTest {
         }
         // width 800: both side margins 200 < d/2: no verified method -> assessed = false, reason given (neither PASS nor FAIL)
         f.checkPunchingAtFootingEnd(30.0, 400.0, 400.0, 515.0, 1500.0, 276.85, 750.0, 800.0).let {
-            assertEquals(false, it.assessed); assertEquals(true, it.isSafe); assertEquals(true, it.notAssessedReason!!.contains("not assessed"))
+            assertEquals(false, it.assessed); assertEquals(true, it.isSafe); assertEquals(true, it.notAssessedReason!!.contains("did not run"))
         }
         // end overhang 150 on that narrow strip: also unsupported
         f.checkPunchingAtFootingEnd(30.0, 400.0, 400.0, 515.0, 1000.0, 276.85, 150.0, 800.0).let {
-            assertEquals(false, it.assessed); assertEquals(true, it.isSafe); assertEquals(true, it.notAssessedReason!!.contains("not assessed"))
+            assertEquals(false, it.assessed); assertEquals(true, it.isSafe); assertEquals(true, it.notAssessedReason!!.contains("did not run"))
         }
         // width 915 (margin 257.5 = d/2): not cut, full section
         f.checkPunchingAtFootingEnd(30.0, 400.0, 400.0, 515.0, 1500.0, 276.85, 750.0, 915.0).let {

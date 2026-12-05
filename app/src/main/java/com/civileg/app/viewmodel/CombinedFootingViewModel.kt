@@ -233,7 +233,7 @@ class CombinedFootingViewModel @Inject constructor(
                         "Concrete Volume" to "${"%.2f".format(ecpRes.concreteVolume)} m³",
                         "Steel Weight" to "${"%.1f".format(ecpRes.steelWeight)} kg",
                         "Is Safe" to if (ecpRes.isSafe) "YES" else "NO"
-                    ) + (if (ecpRes.assessmentIncomplete.isNotEmpty()) mapOf("Not assessed" to ecpRes.assessmentIncomplete.joinToString("; ")) else emptyMap())
+                    ) + (if (ecpRes.assessmentIncomplete.isNotEmpty()) mapOf("Did not run" to ecpRes.assessmentIncomplete.joinToString("; ")) else emptyMap())
                 } else {
                     val fr = footingRes!!
                     mutableMapOf(
@@ -243,14 +243,14 @@ class CombinedFootingViewModel @Inject constructor(
                         "Max Soil Pressure" to "${"%.1f".format(fr.maxSoilPressure)} kPa",
                         "Is Safe" to if (fr.isSafe) "YES" else "NO",
                         "Punching Col1" to when {
-                            !fr.punchingShearCheck.assessed -> "NOT ASSESSED"
+                            !fr.punchingShearCheck.assessed -> "DID NOT RUN"
                             fr.punchingShearCheck.isSafe -> "PASS"
                             else -> "FAIL"
                         },
                         "Punching Utilization" to "${"%.2f".format(fr.punchingShearCheck.utilizationRatio)}"
                     ).also { map ->
                         if (fr.assessmentIncomplete.isNotEmpty()) {
-                            map["Not assessed"] = fr.assessmentIncomplete.joinToString("; ")
+                            map["Did not run"] = fr.assessmentIncomplete.joinToString("; ")
                         }
                         if (fr.warnings.isNotEmpty()) {
                             map["Warnings"] = fr.warnings.joinToString("; ")

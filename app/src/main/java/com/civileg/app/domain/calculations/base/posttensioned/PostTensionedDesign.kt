@@ -275,7 +275,7 @@ enum class PTAssessment { FAIL, INCOMPLETE, COMPLETE }
 
 /** What an unassessed torsion check is missing, in the words the sheet prints. */
 private const val TORSION_NOT_ASSESSED =
-    "Torsion is not assessed on this page: no torsional moment and no closed-stirrup geometry are inputs, " +
+    "Torsion is not checked on this page: no torsional moment and no closed-stirrup geometry are inputs, " +
         "so there is nothing to compare against a torsion capacity"
 
 /**
