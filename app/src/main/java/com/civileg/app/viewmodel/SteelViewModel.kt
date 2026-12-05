@@ -467,7 +467,7 @@ class SteelViewModel @Inject constructor(
      * When they are null the export is a capacity-only report: no demand was supplied, so nothing
      * is assessed and the report must not say SAFE.
      */
-    fun exportWeldToPdf(context: Context, size: Double, length: Double, electrode: ElectrodeType, code: DesignCode, capacity: Double, utilizationRatio: Double? = null, designIsSafe: Boolean? = null) {
+    fun exportWeldToPdf(context: Context, size: Double, length: Double, electrode: ElectrodeType, code: DesignCode, capacity: Double?, utilizationRatio: Double? = null, designIsSafe: Boolean? = null, withheldReason: String? = null) {
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val fileName = "Weld_Report_${System.currentTimeMillis()}.pdf"
@@ -479,11 +479,14 @@ class SteelViewModel @Inject constructor(
                     "Electrode" to electrode.displayName,
                     "Design Code" to SteelCodeEdition.of(code)
                 )
-                val resultsMap = mapOf(
-                    "Total Capacity" to "${String.format("%.1f", capacity)} kN",
-                    "Status" to ConnectionExportStatus.statusText(utilizationRatio, designIsSafe)
-                )
-                val safetyChecks = ConnectionExportStatus.checks("Weld Capacity", capacity, utilizationRatio, designIsSafe)
+                // A refused weld has no capacity to report: the refusal carries the size that is required instead.
+                val resultsMap = buildMap<String, String> {
+                    capacity?.let { put("Total Capacity", "${String.format("%.1f", it)} kN") }
+                    put("Status", withheldReason ?: ConnectionExportStatus.statusText(utilizationRatio, designIsSafe))
+                }
+                val safetyChecks = capacity
+                    ?.let { ConnectionExportStatus.checks("Weld Capacity", it, utilizationRatio, designIsSafe) }
+                    ?: emptyList()
 
                 val exported = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "تقرير تصميم وصلة ملحومة",
@@ -493,8 +496,8 @@ class SteelViewModel @Inject constructor(
                     inputs = inputsMap,
                     results = resultsMap,
                     safetyChecks = safetyChecks,
-                    isSafe = ConnectionExportStatus.isSafe(utilizationRatio, designIsSafe),
-                    assessmentPending = !ConnectionExportStatus.isAssessed(utilizationRatio, designIsSafe),
+                    isSafe = withheldReason == null && ConnectionExportStatus.isSafe(utilizationRatio, designIsSafe),
+                    assessmentPending = withheldReason == null && !ConnectionExportStatus.isAssessed(utilizationRatio, designIsSafe),
                     drawingBitmap = null,
                     outputPath = file.absolutePath
                 ).pdfFile
