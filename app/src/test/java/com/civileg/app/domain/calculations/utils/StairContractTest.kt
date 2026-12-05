@@ -102,6 +102,22 @@ class StairContractTest {
         assertTrue((1200.0 - 50.0 - 12.0) / (q.main.count - 1) <= 125.0)
         assertNull(q.finalSteelKg)
     }
+    @Test fun openWellIsDesignedPerFlight() {
+        val openWell = engine().designStaircase(CalculatorEngine.StairType.TRIPLE_FLIGHT,
+            4.0, 150.0, 300.0, 5.0, 4.0, 25.0, 360.0, 12, DesignCode.ECP, 1400.0,
+            StairSupportCondition.UNSPECIFIED)
+        assertEquals(StairAnalysisStatus.CASE_MODEL_IMPLEMENTED, openWell.analysisStatus)
+        assertTrue(openWell.safetyChecks.first { it.name == "Case model support" }.isSafe)
+        // One flight of the open well is the same strip as a single flight of the same geometry:
+        // the flight count changes how many strips are built, not the per-flight design.
+        val oneFlight = engine().designStaircase(CalculatorEngine.StairType.SINGLE_FLIGHT,
+            4.0, 150.0, 300.0, 5.0, 4.0, 25.0, 360.0, 12, DesignCode.ECP, 1400.0,
+            StairSupportCondition.SIMPLY_SUPPORTED)
+        assertEquals(oneFlight.reinforcement.barString, openWell.reinforcement.barString)
+        assertEquals(oneFlight.distributionReinforcement.barString, openWell.distributionReinforcement.barString)
+        assertEquals(oneFlight.wu, openWell.wu, 1e-8)
+    }
+
     @Test fun scheduleRowsAreTheBarShapesTheSheetDraws() {
         val r = design()
         val rows = BbsGenerator.generateStairBbs("ST1", r, r.stairWidthMm)
