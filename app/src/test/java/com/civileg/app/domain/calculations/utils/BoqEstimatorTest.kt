@@ -32,7 +32,8 @@ class BoqEstimatorTest {
         val result = TankResult(
             type = TankType.UNDERGROUND,
             length = 4.0, width = 3.0, height = 2.5,
-            wallThickness = 0.25, baseThickness = 0.3,
+            // Millimetres: TankResult.wallThickness and baseThickness are mm, which is what the estimator divides by 1000.
+            wallThickness = 250.0, baseThickness = 300.0,
             wallReinforcement = ReinforcementBar(diameter = 12, spacing = 200.0, numBars = 0),
             isSafe = true, concreteVolume = 12.0, steelWeight = 600.0,
             cost = 0.0, code = DesignCode.ECP
@@ -41,10 +42,27 @@ class BoqEstimatorTest {
         val rows = BoqEstimator.tankRows(result, "T1")
 
         assertEquals(4, rows.size)
-        // 2 * (4 + 3) * 2.5 = 35 m2 walls
+        // Underground: inner face only. 2 * (4 + 3) * 2.5 = 35 m2
         assertEquals(35.0, rows[2].quantity, 1e-9)
-        // 4 * 3 = 12 m2 base
-        assertEquals(12.0, rows[3].quantity, 1e-9)
+        // Base slab on the outer footprint: (4 + 0.5) * (3 + 0.5) = 15.75 m2
+        assertEquals(15.75, rows[3].quantity, 1e-9)
+    }
+
+    @Test
+    fun `tank boq counts both wall faces only for an elevated tank`() {
+        val elevated = TankResult(
+            type = TankType.RECTANGULAR_ELEVATED,
+            length = 4.0, width = 3.0, height = 2.5,
+            wallThickness = 250.0, baseThickness = 300.0,
+            wallReinforcement = ReinforcementBar(diameter = 12, spacing = 200.0, numBars = 0),
+            isSafe = true, concreteVolume = 12.0, steelWeight = 600.0,
+            cost = 0.0, code = DesignCode.ECP
+        )
+
+        val rows = BoqEstimator.tankRows(elevated, "T1")
+
+        // Inner 2 * (4 + 3) * 2.5 = 35 plus outer 2 * (4 + 3 + 4 * 0.25) * 2.5 = 40
+        assertEquals(75.0, rows[2].quantity, 1e-9)
     }
 
     @Test

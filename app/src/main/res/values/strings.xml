@@ -2686,6 +2686,8 @@
     <string name="bx_sides_soffit" formatted="false">sides + soffit</string>
     <string name="bx_four_faces" formatted="false">four faces</string>
     <string name="bx_both_faces" formatted="false">both faces</string>
+    <string name="bx_inner_face" formatted="false">inner face</string>
+    <string name="bx_walls" formatted="false">walls</string>
     <string name="bx_base_soffit" formatted="false">base soffit</string>
     <string name="bx_inclined_soffit" formatted="false">inclined soffit</string>
     <string name="bx_pile_shafts" formatted="false">pile shafts</string>

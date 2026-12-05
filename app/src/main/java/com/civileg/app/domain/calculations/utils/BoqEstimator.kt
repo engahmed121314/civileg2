@@ -102,7 +102,9 @@ object BoqEstimator {
 
     fun tankRows(result: TankResult, mark: String = "Tank"): List<BoqRow> =
         tankRows(result.concreteVolume, result.steelWeight, result.length, result.width, result.height, mark,
-            isCircular = result.type.name.contains("CIRCULAR"))
+            isCircular = result.type.name.contains("CIRCULAR"),
+            wallThicknessM = result.wallThickness / 1000.0,
+            elevated = result.type.name.contains("ELEVATED"))
 
     fun retainingWallRows(
         result: RetainingWallResult,
@@ -242,17 +244,29 @@ object BoqEstimator {
         excavationDepthM: Double = 0.0,
         blindingThicknessM: Double = 0.0,
         waterproofingAreaM2: Double = 0.0,
-        isCircular: Boolean = false
+        isCircular: Boolean = false,
+        wallThicknessM: Double = 0.0,
+        elevated: Boolean = false
     ): List<BoqRow> {
         // Circular tank: lengthM is the diameter.
-        val wallFormArea = if (isCircular) Math.PI * lengthM * heightM else 2 * (lengthM + widthM) * heightM
-        val baseArea = if (isCircular) Math.PI * lengthM * lengthM / 4.0 else lengthM * widthM
+        // Formwork faces, counted by type: a ground or underground tank has its earth face cast against earth or blinding, so
+        // only the inner face is formed; an elevated tank is formed on both faces. The row says which it counts.
+        val innerPerimeter = if (isCircular) Math.PI * lengthM else 2 * (lengthM + widthM)
+        val outerPerimeter = if (isCircular) Math.PI * (lengthM + 2 * wallThicknessM) else 2 * (lengthM + widthM + 4 * wallThicknessM)
+        val faces = if (elevated) "both faces" else "inner face"
+        val wallFormArea = (innerPerimeter + if (elevated) outerPerimeter else 0.0) * heightM
+        // The base row is the plan area of the base slab, taken on the same outer footprint as the concrete row.
+        val baseArea = if (isCircular) {
+            Math.PI * (lengthM + 2 * wallThicknessM) * (lengthM + 2 * wallThicknessM) / 4.0
+        } else {
+            (lengthM + 2 * wallThicknessM) * (widthM + 2 * wallThicknessM)
+        }
         val pitArea = if (isCircular) Math.PI * (lengthM + 0.5) * (lengthM + 0.5) / 4.0 else (lengthM + 0.5) * (widthM + 0.5)
         val rows = mutableListOf(
             item(1, "Concrete - $mark", "m3", concreteVolumeM3),
             item(2, "Reinforcement steel - $mark (indicative ratio, not designed bars)", "kg", steelWeightKg),
-            item(3, "Formwork - $mark (walls)", "m2", wallFormArea),
-            item(4, "Formwork - $mark (base)", "m2", baseArea)
+            item(3, "Formwork - $mark (walls, $faces)", "m2", wallFormArea),
+            item(4, "Formwork - $mark (base soffit)", "m2", baseArea)
         )
         if (blindingThicknessM > 0.0) {
             rows.add(item(rows.size + 1, "Blinding concrete - $mark", "m3", pitArea * blindingThicknessM))

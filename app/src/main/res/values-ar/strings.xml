@@ -2689,6 +2689,8 @@
     <string name="bx_sides_soffit" formatted="false">الجوانب والقاع</string>
     <string name="bx_four_faces" formatted="false">أربعة أوجه</string>
     <string name="bx_both_faces" formatted="false">الوجهان</string>
+    <string name="bx_inner_face" formatted="false">الوجه الداخلي</string>
+    <string name="bx_walls" formatted="false">الجدران</string>
     <string name="bx_base_soffit" formatted="false">قاع القاعدة</string>
     <string name="bx_inclined_soffit" formatted="false">القاع المائل</string>
     <string name="bx_pile_shafts" formatted="false">أعمدة الخوازيق</string>

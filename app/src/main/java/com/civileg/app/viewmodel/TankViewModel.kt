@@ -121,11 +121,11 @@ class TankViewModel @Inject constructor(
         val rectangular = res.type.name.contains("RECTANGULAR")
         return when (res.code) {
             com.civileg.app.domain.entities.DesignCode.ECP -> listOfNotNull(
-                "COVER: ECP 203-2025 TABLE 4-13 (SECTION 3, WATER-RETAINING).",
-                "LIQUID LOAD FACTOR 1.4: ECP 203-2025 EQ 3-3.".takeIf { rectangular },
-                "MIN STEEL PER FACE AND DIRECTION: ECP 203-2025 CL 4-3-2-4 E-1.".takeIf { rectangular },
-                "MIN STEEL: APP VALUE, ECP 203-2025 CLAUSE NOT LOCATED.".takeIf { !rectangular },
-                "CRACK CONTROL BETA-CR: ECP 203-2025 TABLES 4-14 / 4-15.".takeIf { rectangular },
+                "COVER: ECP 203 TABLE 4-13 (SECTION 3, WATER-RETAINING).",
+                "LIQUID LOAD FACTOR 1.4: ECP 203 EQ 3-3.".takeIf { rectangular },
+                "MIN STEEL PER FACE AND DIRECTION: ECP 203 CL 4-3-2-4 E-1.".takeIf { rectangular },
+                "MIN STEEL: APP VALUE, ECP 203 CLAUSE NOT LOCATED.".takeIf { !rectangular },
+                "CRACK CONTROL BETA-CR: ECP 203 TABLES 4-14 / 4-15.".takeIf { rectangular },
                 "CRACK WIDTH CHECK NOT COMPUTED (NO LOCATED CLAUSE).".takeIf { !rectangular }
             )
             com.civileg.app.domain.entities.DesignCode.SBC -> listOf(
@@ -267,6 +267,8 @@ class TankViewModel @Inject constructor(
                         res.concreteVolume, res.steelWeight, res.length, res.width, res.height,
                         "T1", excavationDepthM, blindingThicknessM,
                         isCircular = res.type.name.contains("CIRCULAR"),
+                        wallThicknessM = res.wallThickness / 1000.0,
+                        elevated = res.type.name.contains("ELEVATED"),
                         waterproofingAreaM2 = if (res.type.name.contains("UNDERGROUND")) {
                             BoqEstimator.tankWaterproofingArea(
                                 isCircular = res.type.name.contains("CIRCULAR"),
