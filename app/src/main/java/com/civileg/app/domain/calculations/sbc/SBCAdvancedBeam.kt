@@ -40,6 +40,7 @@ class SBCAdvancedBeam {
         private const val SBC_COVER_NORMAL = 40.0  // mm - الغطاء العادي - SBC 304 §7.7
         private const val SBC_COVER_CORROSIVE = 50.0 // mm - غطاء البيئة المالحة (الساحلية)
         private const val SBC_MIN_WIDTH_SEISMIC = 250.0 // mm - 18.6.2.1(b): الأقل من 0.3h و250 مم
+        private const val SBC_SEISMIC_MAX_STIRRUP_SPACING_MM = 100.0 // mm - 18.6.4.4 hoop spacing cap used by the confinement-zone design
         private const val SBC_LONG_TERM_MULTIPLIER = 2.5  // معامل الانحراف طويل المدى للمناخ الحار
         private const val EPSILON_CU = 0.003       // إجهاد الخرسانة الأقصى - SBC 304 §22.2.2.1
         private const val EC_COEFFICIENT = 4700.0  // معامل مرونة الخرسانة - SBC 304 §19.2.2.1
@@ -154,7 +155,7 @@ class SBCAdvancedBeam {
 
         // في المناطق الزلزالية: تطبيق متطلبات الكانات الزلزالية
         val finalShearResult = if (isSeismic) {
-            designSeismicStirrups(shearResult, fcu, fy, width, effectiveDepth, maxShear)
+            designSeismicStirrups(shearResult, fcu, fy, width, depth, effectiveDepth, maxShear)
         } else {
             shearResult
         }
@@ -1141,14 +1142,17 @@ class SBCAdvancedBeam {
      *
      * متطلبات مناطق الحصر الزلزالية (Confinement Zones):
      * - تباعد الكانات: الأقل من d/4 و6×db و150 مم — 18.6.4.4
+     *   (حد 6×db لا يدخل الحساب: قطر سيخ التسليح الطولي لا يصل إلى هذه الدالة، والسقف المستخدم 100 مم)
      * - الكانة الزلزالية: انحناء 135° وامتداد لا يقل عن 6×db ولا عن 75 مم — 25.3.4
      * - نسبة القص الأدنى: أكبر 0.062√fc'×bw/fyt و0.35×bw/fyt — جدول 9.6.3.3
      * - طول منطقة الحصر: 2×h من وجه الدعامة — 18.6.4.1
+     * - القص في منطقة الحصر: Vc = 0 — 18.6.5.2
      *
      * @param shearResult نتيجة القص العادية
      * @param fcu مقاومة الخرسانة للمكعب (MPa)
      * @param fy إجهاد خضوع الحديد (MPa)
      * @param width عرض الكمرة (mm)
+     * @param depth عمق الكمرة الكلي (mm)
      * @param effectiveDepth العمق الفعال (mm)
      * @param designShear قوة القص التصميمية (kN)
      * @return ShearReinforcementResult مع متطلبات الحصر الزلزالي
@@ -1158,58 +1162,77 @@ class SBCAdvancedBeam {
         fcu: Double,
         fy: Double,
         width: Double,
+        depth: Double,
         effectiveDepth: Double,
         designShear: Double
     ): ShearReinforcementResult {
         val warnings = shearResult.warnings.toMutableList()
         val codeNotes = shearResult.codeNotes.toMutableList()
         val fcPrime = 0.8 * fcu
+        val phiShearSeismic = 0.60   // 21.2.4.1: member designed to resist E
 
         codeNotes.add("SBC 304-CR-18 18.6.4.4: seismic confinement zone, stirrup design")
 
-        // 18.6.4.4: تباعد الكانات في منطقة الحصر
-        // s = min(d/4, 100mm, 8×db_main)
+        // 18.6.4.1: hoops over a length equal to twice the beam depth from the face of the support
+        codeNotes.add("SBC 304-CR-18 18.6.4.1: confinement zone 2h = ${"%.0f".format(2.0 * depth)}mm from the face of the support")
+
+        // 18.6.5.2: over those lengths the transverse reinforcement shall be designed to resist shear
+        // assuming Vc = 0 when (a) the earthquake-induced shear is at least half the maximum required
+        // shear in those lengths and (b) Pu < Ag f'c/20.
+        // (a) The demand passed in is one factored shear from the load combination, with no separate
+        // earthquake term, so the E share cannot be separated from it; Vc = 0 is the conservative reading.
+        // (b) A beam page carries no axial load, so Pu is taken as zero, which is below Ag f'c/20.
+        codeNotes.add("SBC 304-CR-18 18.6.5.2: Vc = 0 over the confinement length")
+        codeNotes.add("18.6.5.2(b): Pu taken as 0 (no axial input on a beam page), which is below Ag f'c/20")
+        codeNotes.add("18.6.5.2(a): the page's shear demand has no separate earthquake term, so the E share cannot be separated; Vc = 0 is the conservative reading")
+
+        // 18.6.4.4: hoop spacing shall not exceed the least of d/4, six times the diameter of the smallest
+        // primary flexural bar and 150 mm. The longitudinal bar diameter is not passed into this function,
+        // so the 6db term is not applied; the 100 mm cap is tighter than the clause's 150 mm but does not
+        // cover 6db, which falls below 100 mm for bars of 16 mm and smaller.
         val s1 = effectiveDepth / 4.0
-        val s2 = 100.0
-        val s3 = 8.0 * 25.0  // 8 × قطر السيخ الرئيسي (افتراضي 25مم)
-        val seismicSpacing = minOf(s1, s2, s3)
+        val seismicSpacing = minOf(s1, SBC_SEISMIC_MAX_STIRRUP_SPACING_MM)
 
-        // جدول 9.6.3.3: نسبة القص الأدنى في المناطق الزلزالية
-        val Av_min_seismic = 0.062 * sqrt(fcPrime.coerceAtLeast(1.0)) * width / fy * 1000  // mm²/m
+        // Table 9.6.3.3: Av,min/s = greater of 0.062 sqrt(f'c) bw/fyt and 0.35 bw/fyt; the hoop grade fyt
+        // is the fy input, which is the grade the page designs the stirrups to
+        val avMinSeismic = maxOf(0.062 * sqrt(fcPrime.coerceAtLeast(1.0)) * width / fy, 0.35 * width / fy) * 1000.0  // mm²/m
 
-        // اختيار قطر الكانات الزلزالية (لا يقل عن 10 مم)
+        // Vs required with Vc = 0
+        val vsRequiredKn = designShear / phiShearSeismic
+        val avRequiredFromShear = vsRequiredKn * 1000.0 / (fy * effectiveDepth.coerceAtLeast(1.0)) * 1000.0  // mm²/m
+        val requiredAreaPerM = maxOf(avRequiredFromShear, avMinSeismic)
+
+        // Seismic stirrup: at least Dia 10
         val seismicStirrupDia = maxOf(shearResult.stirrupDiameter, 10.0)
-        val seismicStirrupArea = 2 * PI * seismicStirrupDia * seismicStirrupDia / 4  // رجلين
+        val seismicStirrupArea = 2 * PI * seismicStirrupDia * seismicStirrupDia / 4  // two legs
+        val spacingFromArea = seismicStirrupArea * 1000.0 / requiredAreaPerM
+        val finalSpacing = minOf(spacingFromArea, seismicSpacing).coerceAtLeast(50.0)
 
-        // التباعد الفعلي (آخر بين الحسابي والزلزالي)
-        val requiredSpacing = if (shearResult.requiredShearReinforcement > 0) {
-            seismicStirrupArea * 1000.0 / max(shearResult.requiredShearReinforcement, Av_min_seismic)
-        } else {
-            seismicSpacing
-        }
-        val finalSpacing = minOf(requiredSpacing, seismicSpacing).coerceAtLeast(50.0)
+        val providedArea = seismicStirrupArea * 1000.0 / finalSpacing
+        val vsProvidedKn = providedArea * fy * effectiveDepth / 1e6
+        val capacityKn = phiShearSeismic * vsProvidedKn
+        val isSafe = designShear <= capacityKn
 
-        // تحقق من طول منطقة الحصر
-        // 18.6.4.1: منطقة الحصر تمتد 2h من وجه الدعامة
-        codeNotes.add("Confinement zone length: 2h = ${"%.0f".format(2 * (effectiveDepth + SBC_COVER_CORROSIVE))}mm from support face")
-        codeNotes.add("Seismic stirrup: Ø${seismicStirrupDia.toInt()} @ ${finalSpacing.toInt()}mm c/c (min of d/4=${"%.0f".format(s1)}, 100mm)")
+        codeNotes.add("Seismic stirrup: Ø${seismicStirrupDia.toInt()} @ ${finalSpacing.toInt()}mm c/c (min of d/4=${"%.0f".format(s1)} and ${SBC_SEISMIC_MAX_STIRRUP_SPACING_MM.toInt()}mm)")
         codeNotes.add("SBC 304-CR-18 25.3.4: seismic hook = 135° bend with an extension of at least 6db and not less than 75mm")
 
         if (finalSpacing < shearResult.stirrupSpacing) {
             codeNotes.add("Seismic spacing ${finalSpacing.toInt()}mm < normal spacing ${shearResult.stirrupSpacing.toInt()}mm (governed by seismic)")
         }
+        if (!isSafe) {
+            warnings.add("SBC 304-CR-18 18.6.5.2: with Vc = 0 the hoops at ${finalSpacing.toInt()}mm carry ${"%.1f".format(capacityKn)} kN against a ${"%.1f".format(designShear)} kN demand; enlarge the section, raise fcu or use a larger hoop")
+        }
 
-        val providedArea = seismicStirrupArea * 1000.0 / finalSpacing
         return ShearReinforcementResult(
-            concreteShearCapacity = shearResult.concreteShearCapacity,
-            requiredArea = max(shearResult.requiredArea, Av_min_seismic),
+            concreteShearCapacity = 0.0,
+            requiredArea = requiredAreaPerM,
             providedArea = providedArea,
-            requiredShearReinforcement = max(shearResult.requiredShearReinforcement, Av_min_seismic),
+            requiredShearReinforcement = requiredAreaPerM,
             providedShearReinforcement = providedArea,
             stirrupDiameter = seismicStirrupDia,
             stirrupSpacing = finalSpacing,
-            isSafe = shearResult.isSafe,
-            utilizationRatio = shearResult.utilizationRatio,
+            isSafe = isSafe,
+            utilizationRatio = if (capacityKn > 0) designShear / capacityKn else 2.0,
             warnings = warnings,
             codeNotes = codeNotes
         )
