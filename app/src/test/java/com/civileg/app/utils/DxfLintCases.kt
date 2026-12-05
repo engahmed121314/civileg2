@@ -31,7 +31,7 @@ object DxfLintCases {
     private val column = listOf(
         LintCase("column section 300x500") { ElementDxfDrawings.columnSection("COLUMN C1", 300.0, 500.0, 40.0, 16.0, 8, 8.0, 200.0) },
         LintCase("column section circular D400") { ElementDxfDrawings.columnSectionCircular("COLUMN C2", 400.0, 40.0, 16.0, 8, 8.0, 200.0) },
-        LintCase("column sheet 300x500 H 3.0 m") { ElementDxfDrawings.columnSheet("COLUMN C1", 300.0, 500.0, 3000.0, 40.0, 16.0, 8, 8.0, 200.0, 400.0) }
+        LintCase("column sheet 300x500 H 3.0 m with warnings") { ElementDxfDrawings.columnSheet("COLUMN C1", 300.0, 500.0, 3000.0, 40.0, 16.0, 8, 8.0, 200.0, 400.0, warnings = listOf("Slenderness ratio 42 exceeds the 34 limit: second-order effects are not computed on this sheet", "Tie volume 0.21% of the concrete volume is below the 0.25% minimum")) }
     )
 
     // ---- Slab ----
@@ -88,7 +88,17 @@ object DxfLintCases {
 
     // ---- Pile ----
     private val pile = listOf(
-        LintCase("pile elevation D600 L 12 m") { ElementDxfDrawings.pileElevation("PILE BORED", 12000.0, 600.0, 75.0, 16.0, 8, 8.0, 200.0) }
+        LintCase("pile elevation D600 L 12 m") { ElementDxfDrawings.pileElevation("PILE BORED", 12000.0, 600.0, 75.0, 16.0, 8, 8.0, 200.0) },
+        LintCase("pile cap 2x2 D600 2.6 x 2.6 m with warnings") {
+            ElementDxfDrawings.pileCapSheet(
+                "PILE BORED", 2600.0, 2600.0, 900.0, 600.0, "2x2", 4, 1500.0, 400.0, 400.0,
+                16, 16.0, 160.0, 12000.0, 75.0, 16.0, 8, 8.0, 200.0,
+                warnings = listOf(
+                    "Pile group efficiency 0.78: the group capacity is the single-pile capacity times this factor",
+                    "Cap reinforcement is from the flexural check only; punching shear around the column is not on this sheet"
+                )
+            )
+        }
     )
 
     // ---- Raft, strip, strap, rib ----
@@ -132,8 +142,8 @@ object DxfLintCases {
     private val other = listOf(
         LintCase("wall elevation 4.0 x 3.0 m") { ElementDxfDrawings.wallElevation("WALL W1", 4000.0, 3000.0, 25.0, 12.0, 200.0, 10.0, 200.0, thicknessMm = 200.0) },
         LintCase("retaining wall 3.0 m stem") { ElementDxfDrawings.retainingWallSection("RETAINING WALL", 2400.0, 400.0, 3000.0, 300.0, 50.0, 16.0, 200.0) },
-        LintCase("tank section 4.0 x 3.0 m") { ElementDxfDrawings.tankSection("TANK", 4000.0, 3000.0, 250.0, 40.0, 12.0, 150.0) },
-        LintCase("steel I section") { ElementDxfDrawings.steelISection("IPE 300", 300.0, 150.0, 7.1, 10.7) },
+        LintCase("tank section 4.0 x 3.0 m with warnings") { ElementDxfDrawings.tankSection("TANK", 4000.0, 3000.0, 250.0, 40.0, 12.0, 150.0, warnings = listOf("Wall thickness 250 mm is below the 300 mm minimum for the declared capacity: the design is a conservative estimate", "Crack width is not computed on this sheet")) },
+        LintCase("steel I section with warnings") { ElementDxfDrawings.steelISection("IPE 300", 300.0, 150.0, 7.1, 10.7, warnings = listOf("Slender section: Q factors applied, local buckling governs at the supports", "Utilization is a preliminary check; the connection is not designed on this sheet")) },
         LintCase("base plate 400 x 400") { ElementDxfDrawings.basePlate("BASE PLATE", 400.0, 400.0, 25.0, 20.0, 4, 200.0, 200.0) }
     )
 
