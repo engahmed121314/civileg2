@@ -204,9 +204,10 @@ class SBCSlab : SlabDesign {
     override fun getMinSlabThickness(span: Double, supportCondition: SupportCondition): Double {
         return when (supportCondition) {
             SupportCondition.SIMPLY_SUPPORTED -> span / 20.0
-            // The one-end-continuous row is not implemented in this slab table. Slab pages select
-            // SlabSupportCondition, so this value cannot reach here; it fails loudly if it ever does.
-            SupportCondition.ONE_END_CONTINUOUS -> throw IllegalArgumentException("one-end-continuous slab thickness: no row implemented in this table")
+            // SBC 304-CR-2018 Table 7.3.1.1, one-way solid nonprestressed slabs as printed: one end continuous is l/24.
+            // The row was missing and threw; a slab page can carry this value here (a code switch keeps the declared
+            // condition), so the row exists rather than the exception.
+            SupportCondition.ONE_END_CONTINUOUS -> span / 24.0
             SupportCondition.CONTINUOUS -> span / 28.0
             SupportCondition.CANTILEVER -> span / 10.0
         }
