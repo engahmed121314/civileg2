@@ -1557,6 +1557,8 @@
     <string name="steel_conn_slip_critical">الوصلة الانزلاقية (Slip-Critical)</string>
     <string name="steel_plate_thickness_hint">سماكة اللوحة (مم)</string>
     <string name="steel_fu_plate_hint">مقاومة الشد للوحة (MPa)</string>
+    <string name="steel_other_part_thickness_hint">سماكة الجزء الآخر المتصل (مم)</string>
+    <string name="steel_weld_joint">نوع الوصلة</string>
     <string name="steel_friction_class">فئة الاحتكاك</string>
     <string name="steel_double_shear">قص مزدوج</string>
     <string name="steel_detailed_checks">الفحوصات التفصيلية</string>
