@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * ECP 203-2025 Eq 4-46 (printed pp.4-27, 4-28): qcup = least of
+ * ECP 203-2025 Eq 4-46: qcup = least of
  * (a) 0.8 ls (alpha d/b0 + 0.2) sqrt(fcu/gc), (b) 0.316 ls (0.5 + a/b) sqrt(fcu/gc), (c) 0.316 ls sqrt(fcu/gc), max 1.70 MPa,
  * ls = min(1, (1000/d)^0.25), alpha 2 for a corner column (used, position is not an input).
  * Hand case: column 400 x 400, slab 200 mm so d = 170, fcu 25: b0 = 2 x 800 + 4 x 170 = 2280 mm, ls = 1 (1.557 capped),
