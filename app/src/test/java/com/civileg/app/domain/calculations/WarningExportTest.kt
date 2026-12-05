@@ -30,7 +30,7 @@ class WarningExportTest {
             grade = SteelDesignEngine.SteelGrade.ST37, Lb = 3000.0
         )
         assertTrue("the worked case must warn at all, or this test proves nothing", beam.warnings.isNotEmpty())
-        assertEquals("one English string per warning", beam.warnings.size, beam.warningsEn.size)
+        assertEquals("one English string per warning", beam.warnings.size, beam.warningsEn.orEmpty().size)
 
         val exported = exportWarnings(beam.warnings, beam.warningsEn)
         assertEquals("the export keeps every warning", beam.warnings.size, exported.size)

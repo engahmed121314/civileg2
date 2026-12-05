@@ -20,7 +20,7 @@ class TankWarningExportTest {
             5000.0, 5000.0, 3000.0, 2700.0, 30.0, 400.0, TankType.RECTANGULAR_ELEVATED, floorSupportConfirmed = true
         )
         assertTrue("the worked case must warn at all, or this test proves nothing", res.warnings.isNotEmpty())
-        assertEquals("one English string per warning", res.warnings.size, res.warningsEn.size)
+        assertEquals("one English string per warning", res.warnings.size, res.warningsEn.orEmpty().size)
 
         val exported = exportWarnings(res.warnings, res.warningsEn)
         assertEquals("the export keeps every warning", res.warnings.size, exported.size)
