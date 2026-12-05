@@ -36,6 +36,22 @@ object PlanLayers {
 
     fun isVisible(layers: List<PlanLayer>, kind: PlanElementKind): Boolean = byKind(layers)[kind]?.visible ?: true
 
+    /**
+     * The elements the drawing shows: the placed elements whose kind is on a visible layer, in plan order.
+     *
+     * The page and the exported sheet both take their elements from here, so a hidden layer cannot be missing
+     * from one and present in the other. Marks are numbered over the whole plan, not over this list, so hiding
+     * a layer does not renumber the elements that are still shown.
+     */
+    fun visibleElements(elements: List<PlacedElement>, layers: List<PlanLayer>): List<PlacedElement> {
+        val visible = byKind(layers)
+        return elements.filter { visible[it.kind]?.visible ?: true }
+    }
+
+    /** The kinds hidden on the plan, in the enum's order, for a sheet that has to say what it left out. */
+    fun hiddenKinds(layers: List<PlanLayer>): List<PlanElementKind> =
+        byKind(layers).values.filter { !it.visible }.map { it.kind }.sortedBy { it.ordinal }
+
     /** Sets one kind's visibility, leaving every other layer as it was. */
     fun withVisibility(layers: List<PlanLayer>, kind: PlanElementKind, visible: Boolean): List<PlanLayer> =
         byKind(layers).values.map { if (it.kind == kind) it.copy(visible = visible) else it }
