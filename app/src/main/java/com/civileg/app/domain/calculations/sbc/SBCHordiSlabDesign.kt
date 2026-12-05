@@ -261,7 +261,7 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         codeNotes.add("Main: ${numBars}Ø${barDiameter.toInt()} (${String.format("%.0f", asProvided)} mm²)")
         codeNotes.add("Topping: Ø${toppingBarDia.toInt()} @ ${toppingSpacing.toInt()}mm mesh (Table 24.4.3.2 ratio ${"%.4f".format(sTempRatio)} of gross area; cap min(4h, 300) per 24.4.3.3)")
         codeNotes.add("ρ = ${String.format("%.4f", rhoFinal)}, ρ_min = ${String.format("%.4f", rhoMin)}, ρ_bal = ${String.format("%.4f", rhoBal)}")
-        codeNotes.add("Shear: Vc = 0.17 λ √f'c bw d = ${String.format("%.1f", vcRaw)} kN (22.5.6.1 with Nu = 0, no-axial Vc is not given in 22.5.5.1), x1.1 (9.8.1.5) = ${String.format("%.1f", Vc)} kN, φ 0.75 (Table 21.2.1), φVc = ${String.format("%.1f", phiVc)} kN vs Vu ${String.format("%.1f", designShear)} kN")
+        codeNotes.add("Shear: Vc = 0.17 λ √f'c bw d = ${String.format("%.1f", vcRaw)} kN (22.5.6.1 with Nu = 0, no-axial Vc is not given in 22.5.5.1; √f'c capped at 8.3 MPa per 22.5.3.1, the 22.5.3.2 minimum web reinforcement exception is not designed on this page), x1.1 (9.8.1.5) = ${String.format("%.1f", Vc)} kN, φ 0.75 (Table 21.2.1), φVc = ${String.format("%.1f", phiVc)} kN vs Vu ${String.format("%.1f", designShear)} kN")
         codeNotes.add("Flexure format: strength-reduction φ on the 22.2 stress block (β1 Table 22.2.2.4.3, εcu 0.003 per 22.2.2.1). φMn = ${String.format("%.1f", phiMnFlexure)} kN.m against Mu = ${String.format("%.1f", designMoment)} kN.m")
         codeNotes.add("Cover = ${coverMm.toInt()}mm (caller input; SBC 304-CR-2018 Table 20.6.1.3.1 joist minimum ${COVER_MIN_JOIST.toInt()}mm${if (coverMm < COVER_MIN_JOIST) " — BELOW MINIMUM" else " satisfied"})")
 

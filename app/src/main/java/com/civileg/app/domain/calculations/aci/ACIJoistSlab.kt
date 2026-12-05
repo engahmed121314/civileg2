@@ -141,8 +141,10 @@ class ACIJoistSlab : HordiSlabDesign {
         // ── Shear — ACI 318M-14 22.5.5.1 for a nonprestressed member without axial force ──
         // Vc = 0.17 λ √f'c bw d with λ = 1.0 for normal-weight concrete (19.2.4). The joist factor is
         // 9.8.1.5: "Vc shall be permitted to be taken as 1.1 times the value calculated in 22.5."
-        // φ = 0.75 for shear, Table 21.2.1 row (b). The clause carries no cap on √f'c, so
-        // none is applied here; 22.5.1.3 routes a nonprestressed member's Vc to 22.5.5, 22.5.6 or 22.5.7,
+        // φ = 0.75 for shear, Table 21.2.1 row (b). 22.5.3.1 caps the √f'c used for one-way shear at
+        // 8.3 MPa (f'c 69 MPa) unless 22.5.3.2 minimum web reinforcement (9.6.3.3 or 9.6.4.2) is present;
+        // this page designs no shear reinforcement and applies no cap, so the row holds for f'c up to
+        // 69 MPa and is unconservative above it. 22.5.1.3 routes a nonprestressed member's Vc to 22.5.5, 22.5.6 or 22.5.7,
         // and Nu = 0 puts this rib in 22.5.5. d is the depth from the compression face (top of topping)
         // to the tension steel, the same d the flexure above uses.
         val lambda = 1.0
@@ -186,7 +188,7 @@ class ACIJoistSlab : HordiSlabDesign {
                 "As,min (ACI 318M-14 9.6.1.2) = ${asMin.toInt()} mm2/rib ${if (minGoverns) "GOVERNS" else "(flexure governs)"}",
                 "Flexure: φ = ${String.format("%.2f", phiFlexure)} at εt = ${String.format("%.5f", epsilonT)} (Table 21.2.2 strain state, εty = fy/Es per 21.2.2.1), φMn = ${String.format("%.1f", phiMnFlexure)} kN.m against Mu = ${String.format("%.1f", designMoment)} kN.m",
                 if (chosenCount > 0) "Bars: $chosenCount x phi${chosenDia.toInt()} per rib = ${asProvided.toInt()} mm2 (req ${astRequired.toInt()})" else "Bars: none fit (see warnings)",
-                "Shear: Vc = 0.17 λ √f'c bw d = ${String.format("%.1f", vcRaw)} kN (ACI 318M-14 22.5.5.1 at Nu = 0, λ = 1.0), x1.1 joist factor (9.8.1.5) = ${String.format("%.1f", vcJoist)} kN, φ 0.75 (Table 21.2.1) → φVc = ${String.format("%.1f", phiVc)} kN against Vu = ${String.format("%.1f", designShear)} kN; the clause carries no cap on √f'c",
+                "Shear: Vc = 0.17 λ √f'c bw d = ${String.format("%.1f", vcRaw)} kN (ACI 318M-14 22.5.5.1 at Nu = 0, λ = 1.0), x1.1 joist factor (9.8.1.5) = ${String.format("%.1f", vcJoist)} kN, φ 0.75 (Table 21.2.1) → φVc = ${String.format("%.1f", phiVc)} kN against Vu = ${String.format("%.1f", designShear)} kN; 22.5.3.1 caps √f'c at 8.3 MPa unless the 22.5.3.2 minimum web reinforcement applies, and this page designs no shear reinforcement, so no cap is applied",
                 "Scope: flexure (9.6.1.2 minimum steel, real bar selection inside the rib), one-way shear (22.5.5.1 at Nu = 0 with the 9.8.1.5 joist factor) and the 9.3.1.1 deemed-to-satisfy deflection. Bond, anchorage and detailing are outside this engine."
             ) + servNotes,
             bondClassAssessed = false, // bar surface/bond not assessed by this engine
