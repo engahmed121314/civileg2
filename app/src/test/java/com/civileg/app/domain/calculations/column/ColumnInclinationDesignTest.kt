@@ -34,6 +34,52 @@ class ColumnInclinationDesignTest {
     private fun selfWeightKn(axisLengthMm: Double): Double =
         25.0 * Math.PI * 400.0 * 400.0 / 4.0 * axisLengthMm / 1e9
 
+
+    private fun designRect(
+        pu: Double = 1500.0,
+        clearHeight: Double = 3000.0,
+        inclinationDeg: Double = 0.0
+    ): CalculatorEngine.ColumnResult = engine.designColumn(
+        width = 300.0, depth = 600.0, pu = pu, fcu = 30.0, fy = 420.0, code = DesignCode.ECP,
+        isCircular = false, clearHeight = clearHeight,
+        bracing = ColumnBracing.Braced, alpha1 = 1.0, alpha2 = 1.0,
+        inclinationDeg = inclinationDeg
+    )
+
+    @Test
+    fun aVerticalColumnCarriesNoShearDesign() {
+        assertTrue("a vertical column has no shear to design", designRect().shearDesign == null)
+    }
+
+    @Test
+    fun aCircularInclinedColumnIsLeftAsReported() {
+        // 4-2-4 forms q = Q/(b·d) from a rectangular b and d; no circular equivalent is derived, so the shear is
+        // reported and marked as not designed rather than designed against a section shape the clause does not describe.
+        assertTrue(design(inclinationDeg = 10.0).shearDesign == null)
+    }
+
+    @Test
+    fun anInclinedRectangularColumnDesignsTheShearItReports() {
+        val r = designRect(inclinationDeg = 10.0)
+        val shear = r.shearDesign
+        assertTrue("an inclined ECP rectangular column must carry a shear design", shear != null)
+        shear!!
+        assertEquals("the designed force is the reported force", r.shearOnAxisKn, shear.shearKn, 1e-9)
+        // The axial factor is the code's own: 1 + 0.07 (Pu/Ac), capped at 1.5 by Eq [4-31].
+        val expectedDelta = minOf(1.5, 1.0 + 0.07 * r.appliedAxial * 1000.0 / (300.0 * 600.0))
+        assertEquals(expectedDelta, shear.deltaC, 1e-9)
+        assertEquals(shear.qCuCracked * shear.deltaC, shear.qCu, 1e-9)
+        assertTrue("q_u must be positive for a positive shear", shear.qU > 0.0)
+        assertTrue("the minimum ratio is always required", shear.requiredSteelPerSpacingMm2PerMm > 0.0)
+    }
+
+    @Test
+    fun aSteeperColumnDesignsAHigherShearStress() {
+        val ten = designRect(inclinationDeg = 10.0).shearDesign!!
+        val twenty = designRect(inclinationDeg = 20.0).shearDesign!!
+        assertTrue("q_u must rise with the inclination", twenty.qU > ten.qU)
+    }
+
     @Test
     fun aVerticalColumnIsUnchanged() {
         val r = design()

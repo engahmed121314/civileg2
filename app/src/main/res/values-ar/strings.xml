@@ -2626,6 +2626,15 @@
     <string name="column_shear_on_axis_row">القص من الحمل الرأسي</string>
     <string name="column_shear_not_designed">غير مصمم: الكانات الموضحة أدناه ليست ناتجة عن هذا القص. يحكم البند 4-2-4 حالة حد المقاومة القصوى في القص، مع معامل الضغط المحوري δc بالمعادلة [4-31]، ص 4-21.</string>
     <string name="column_stirrups_not_shear_designed">الكانات - من قواعد الأعمدة، وليست من القص أعلاه</string>
+    <string name="column_shear_q_u">q_u = Q_u/(b·d) [4-24]</string>
+    <string name="column_shear_q_cu">q_cu للخرسانة مع معامل الضغط [4-30، 4-31]</string>
+    <string name="column_shear_q_su">q_su التي يحملها التسليح [4-33]</string>
+    <string name="column_shear_ast_s">A_st/s المطلوبة [4-34، 4-40]</string>
+    <string name="column_shear_verdict">حكم القص</string>
+    <string name="column_shear_verdict_concrete">الخرسانة وحدها تحمل القص؛ كانات الحد الأدنى وفق 4-2-4-1-6</string>
+    <string name="column_shear_verdict_reinforcement">مطلوب تسليح قص</string>
+    <string name="column_shear_verdict_inadequate">القطاع غير كاف لهذا القص [4-27]</string>
+    <string name="column_shear_design_basis">البند 4-2-4 كما هو مكتوب: q_u [4-24]، q_umax [4-27]، q_cu [4-30] مضروبة في معامل الضغط δc بالمعادلة [4-31]، q_su [4-33]، A_st/s [4-34]، μ_min [4-40]. البند 4-2-4 مكتوب للكمرات، ومركبتا القص على القطاع مجموعتان معًا لأن الكود لا ينص على العمود المائل، وليس لأنه يقول ذلك.</string>
     <string name="column_not_permitted_tag">غير مسموح</string>
     <string name="column_applied_mxmy">العزمان المطبقان Mx / My</string>
     <string name="column_cost_unavailable">غير متاح (لا يوجد أساس سعر)</string>
