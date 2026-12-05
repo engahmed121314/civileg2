@@ -7,13 +7,13 @@ import org.junit.Test
 
 /**
  * The reach rule as plain assertions, no Robolectric, no device. The numbers are the ones the sample
- * run measured: the page root stops at 1969 and the bottom navigation bar sits at 1969 to 2193, with
- * the Design Hub item at 713, 1993, 839, 2193. That item is on screen and tappable, and a rule that
- * subtracts the bar from the window calls it unreachable, which is what run 47483954256 did to seven
- * tests before any of them reached the page.
+ * run measured: the page root runs the full 2400 of the display, the bottom navigation bar sits at
+ * 1969 to 2193 inside it, and the Design Hub item is at 713, 1993, 839, 2193. That item is on screen
+ * and tappable, and a rule that subtracts the bar from the window calls it unreachable, which is what
+ * run 47483954256 did to seven tests before any of them reached the page.
  */
 class ReachRuleTest {
-    private val window = ReachRect(0f, 0f, 1080f, 1969f)
+    private val window = ReachRect(0f, 0f, 1080f, 2400f)
     private val bar = ReachRect(0f, 1969f, 1080f, 2193f)
 
     @Test
@@ -22,6 +22,28 @@ class ReachRuleTest {
         val v = ReachRule.verdict(designHub, window, listOf(bar))
         assertTrue(v.text(), v.reachable)
         assertEquals(ReachCase.BAR_CONTROL, v.case)
+    }
+
+    @Test
+    fun aControlInsideABarIsReachableEvenWhenTheWindowStopsAtTheBar() {
+        // The ordering case: containment is decided before "centre outside the window", so a bar that
+        // sits past the end of the window still makes its own control reachable. Without that order the
+        // seven failures of run 47483954256 come straight back.
+        val shortWindow = ReachRect(0f, 0f, 1080f, 1969f)
+        val designHub = ReachRect(713f, 1993f, 839f, 2193f)
+        val v = ReachRule.verdict(designHub, shortWindow, listOf(bar))
+        assertTrue(v.text(), v.reachable)
+        assertEquals(ReachCase.BAR_CONTROL, v.case)
+    }
+
+    @Test
+    fun aControlThatOverlapsTheBarWithItsCentreClearOfItIsReachable() {
+        // A control at the end of a long scrolled item extends under the bar and still taps: the centre
+        // is the point that gets tapped, so it decides.
+        val overTheEdge = ReachRect(100f, 1900f, 300f, 2000f)
+        val v = ReachRule.verdict(overTheEdge, window, listOf(bar))
+        assertTrue(v.text(), v.reachable)
+        assertEquals(ReachCase.CLEAR, v.case)
     }
 
     @Test
