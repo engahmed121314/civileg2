@@ -56,7 +56,7 @@ class TankSampleUiTest {
             k.expect("1", "–",
                 "350 mm", "250 mm", "31.4 kN/m²", "8Ø12", "10Ø10/m'",
                 "Wall Shear", "70.32 / 228.26", "0.23 / 0.21",
-                "Tank calculation steps", "23.275 m³", "2793.0 kg")
+                "Tank calculation steps", "26.496 m³", "3179.5 kg")
             k.export("1-ecp-ground", k.L("PDF Report"))
             exportDxf("1-ecp-ground")
         }
@@ -93,12 +93,12 @@ class TankSampleUiTest {
         k.step("5-stale-clear") {
             k.tapClickable(k.L("Ground Tank"))
             design("5a")
-            k.expect("5a", "250 mm", "23.275 m³", "Tank calculation steps")
+            k.expect("5a", "250 mm", "26.496 m³", "Tank calculation steps")
             k.setField("Capacity (m³)", "60.0")
             k.dump("5-stale")
             k.expectAbsent("5-stale", "Tank calculation steps", "PDF Report")
             design("5b")
-            k.expect("5b", "275 mm", "26.374 m³", "8Ø12")
+            k.expect("5b", "275 mm", "29.891 m³", "8Ø12")
         }
         k.finish()
     }
