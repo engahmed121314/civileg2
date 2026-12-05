@@ -3,10 +3,16 @@ package com.civileg.app
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Bitmap
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.util.Locale
@@ -71,14 +77,16 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         val toggleable = isToggleable()
         val byLabel = m and toggleable
         val bySibling = toggleable and hasAnySibling(m)
-        val target = when {
-            exists(byLabel) -> rule.onAllNodes(byLabel)[0]
-            exists(bySibling) -> rule.onAllNodes(bySibling)[0]
+        val chosen = when {
+            exists(byLabel) -> byLabel
+            exists(bySibling) -> bySibling
             else -> throw AssertionError("setChecked: no toggleable node for the label " + m.description)
         }
+        reach(chosen)
+        val target = rule.onAllNodes(chosen)[0]
         val state = target.fetchSemanticsNode().config.getOrNull(SemanticsProperties.ToggleableState)
         val isOn = state == androidx.compose.ui.state.ToggleableState.On
-        if (isOn != on) { target.performClick(); rule.waitForIdle() }
+        if (isOn != on) clickGuarded(target, m.description)
     }
 
     fun hideKeyboard() {
@@ -113,6 +121,124 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         rule.waitForIdle()
     }
     @Volatile var last = ""
+    // ------------------------------------------------------------ reach and window geometry
+
+    /**
+     * The page's own vertical scroller.
+     *
+     * A text field also carries a scroll range and usually sits first in tree order on a form, so
+     * hasScrollAction()[0] on a form is a field: a swipe or a ScrollToIndex sent there moves
+     * nothing and the page stays where it is, while the dump reports "page texts at the end" over
+     * the top of the page. Editable nodes are excluded, and the largest remaining scroller wins, the
+     * same rule the reachability test uses.
+     */
+    private val pageScroller = SemanticsMatcher("page vertical scroller") { n ->
+        n.config.contains(SemanticsProperties.VerticalScrollAxisRange) &&
+            !n.config.contains(SemanticsActions.SetText) &&
+            !n.config.contains(SemanticsProperties.EditableText)
+    }
+
+    private fun pageNode(): SemanticsNode? = runCatching {
+        rule.onAllNodes(pageScroller).fetchSemanticsNodes()
+            .maxByOrNull { it.boundsInRoot.width * it.boundsInRoot.height }
+    }.getOrNull()
+
+    private fun page(): SemanticsNodeInteraction {
+        val biggest = pageNode() ?: return rule.onAllNodes(hasScrollAction())[0]
+        return rule.onAllNodes(pageScroller)
+            .filter(SemanticsMatcher("largest page scroller") { it.boundsInRoot == biggest.boundsInRoot })
+            .onFirst()
+    }
+
+    /** The root's bounds in pixels: the frame a tap has to land inside. */
+    private fun windowRect(): Rect = rule.onRoot().fetchSemanticsNode().boundsInRoot
+
+    private fun Rect.holds(p: Offset) = p.x >= left && p.x <= right && p.y >= top && p.y <= bottom
+
+    /** The part of the window a tap reaches: the root, less the keyboard while it covers it. */
+    private fun tappableRect(): Rect {
+        val r = windowRect()
+        val ime = runCatching {
+            ViewCompat.getRootWindowInsets(rule.activity.window.decorView)
+                ?.getInsets(WindowInsetsCompat.Type.ime())?.bottom ?: 0
+        }.getOrDefault(0)
+        return if (ime > 0) Rect(r.left, r.top, r.right, (r.bottom - ime).coerceAtLeast(r.top)) else r
+    }
+
+    /**
+     * Hides the keyboard when it is showing. A field's keyboard covers the bottom of the page, so a
+     * control there is composed and inside the window by bounds and still unreachable: the tap lands
+     * in the keyboard's window and the app never sees it.
+     */
+    private fun ensureImeHidden() {
+        val visible = runCatching {
+            ViewCompat.getRootWindowInsets(rule.activity.window.decorView)
+                ?.isVisible(WindowInsetsCompat.Type.ime()) == true
+        }.getOrDefault(false)
+        if (visible) hideKeyboard()
+    }
+
+    /**
+     * One scroll step towards [towards], and whether it moved anything. A step that leaves both the
+     * page scroller's own position and the first composed node's bounds unchanged moved nothing, and
+     * a scroll that moves nothing must not pass as a scroll.
+     */
+    private fun scrollStep(towards: Rect?): Boolean {
+        val scroller = pageNode()
+        val beforeValue = scroller?.config?.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.value()
+        val beforeSentinel = rule.onAllNodes(SemanticsMatcher("any") { true }).fetchSemanticsNodes()
+            .firstOrNull()?.boundsInRoot
+        val up = towards == null || towards.center.y > (scroller?.boundsInRoot?.center?.y ?: 0f)
+        runCatching {
+            if (up) page().performTouchInput { swipeUp(startY = height * 0.65f, endY = height * 0.35f, durationMillis = 250) }
+            else page().performTouchInput { swipeDown(startY = height * 0.35f, endY = height * 0.65f, durationMillis = 250) }
+        }
+        rule.waitForIdle()
+        val afterValue = pageNode()?.config?.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.value()
+        val afterSentinel = rule.onAllNodes(SemanticsMatcher("any") { true }).fetchSemanticsNodes()
+            .firstOrNull()?.boundsInRoot
+        return beforeValue != afterValue || beforeSentinel != afterSentinel
+    }
+
+    /**
+     * Brings a node into the part of the window a tap can reach.
+     *
+     * performScrollToNode returns as soon as the node is composed. For a node nested in a tall lazy
+     * item that happens while the node is still below the viewport, and performClick then injects at
+     * a centre outside the window: the app never sees the tap, nothing is logged, and a test that
+     * only reads what came back reports the app as having done nothing. So after the semantic scroll
+     * the page is stepped until the centre is inside the window, and the test fails with both rects
+     * when the page stops moving before it gets there.
+     */
+    fun reach(m: SemanticsMatcher) {
+        ensureImeHidden()
+        scrollTo(m)
+        repeat(24) {
+            val n = rule.onAllNodes(m).fetchSemanticsNodes().firstOrNull() ?: return
+            if (tappableRect().holds(n.boundsInRoot.center)) return
+            if (!scrollStep(n.boundsInRoot)) {
+                throw AssertionError("reach: " + m.description + " cannot be reached: bounds=" + n.boundsInRoot +
+                    " window=" + tappableRect() + " and the page stopped moving")
+            }
+        }
+        val n = rule.onAllNodes(m).fetchSemanticsNodes().firstOrNull() ?: return
+        if (!tappableRect().holds(n.boundsInRoot.center)) {
+            throw AssertionError("reach: " + m.description + " still outside the window after 24 steps: bounds=" +
+                n.boundsInRoot + " window=" + tappableRect())
+        }
+    }
+
+    /** Clicks only when the target's centre is inside the window; otherwise fails with the bounds. */
+    private fun clickGuarded(target: SemanticsNodeInteraction, what: String) {
+        val n = target.fetchSemanticsNode()
+        val w = tappableRect()
+        if (!w.holds(n.boundsInRoot.center)) {
+            throw AssertionError("click target outside the window: " + what + " bounds=" + n.boundsInRoot + " window=" + w)
+        }
+        target.performClick()
+        rule.waitForIdle()
+    }
+
     fun scrollTo(m: SemanticsMatcher) {
         last = "scrollTo " + m.description
         var spins = 0
@@ -135,20 +261,17 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         rule.waitForIdle()
     }
     /** Short upward swipe (30% of the viewport) so LazyColumn items are never skipped between two reads. */
-    fun smallUp() { runCatching { rule.onAllNodes(hasScrollAction())[0].performTouchInput { swipeUp(startY = height * 0.65f, endY = height * 0.35f, durationMillis = 250) } } }
+    fun smallUp() { runCatching { page().performTouchInput { swipeUp(startY = height * 0.65f, endY = height * 0.35f, durationMillis = 250) } } }
     fun exists(m: SemanticsMatcher) = rule.onAllNodes(m).fetchSemanticsNodes().isNotEmpty()
-    fun tap(m: SemanticsMatcher) { scrollTo(m); rule.onAllNodes(m)[0].performClick(); rule.waitForIdle() }
+    /** Reach, then click with the bounds guard: the one call a test needs for a control that may sit below the fold. */
+    fun click(m: SemanticsMatcher) { reach(m); clickGuarded(rule.onAllNodes(m)[0], m.description) }
+    fun tap(m: SemanticsMatcher) = click(m)
     fun tapClickable(m: SemanticsMatcher) {
-        scrollTo(m)
         val merged = m and hasClickAction()
-        when {
-            exists(merged) -> rule.onAllNodes(merged)[0].performClick()
-            else -> {
-                val anc = hasClickAction() and hasAnyDescendant(m)
-                if (exists(anc)) rule.onAllNodes(anc).onLast().performClick() else rule.onAllNodes(m)[0].performClick()
-            }
-        }
-        rule.waitForIdle()
+        if (exists(merged)) { reach(merged); clickGuarded(rule.onAllNodes(merged)[0], m.description); return }
+        val anc = hasClickAction() and hasAnyDescendant(m)
+        if (exists(anc)) { reach(anc); clickGuarded(rule.onAllNodes(anc).onLast(), m.description); return }
+        reach(m); clickGuarded(rule.onAllNodes(m)[0], m.description)
     }
     /** Waits until a node exists, scrolling down while waiting: LazyColumn only composes the visible items. */
     fun waitVisible(m: SemanticsMatcher, timeoutMs: Long = 30000) {
@@ -169,16 +292,23 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
      */
     fun toTop() {
         var last: Set<String>? = null
+        // A page that starts scrolled and is not moved by any swipe is the failure this guard is
+        // for: the swipe went to a node that does not scroll, and every reading after it is taken
+        // from wherever the page happened to be.
+        val startValue = pageNode()?.config?.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.value() ?: 0f
+        var moved = startValue < 0.5f
         for (i in 0 until 60) {
+            val beforeValue = pageNode()?.config?.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.value()
             runCatching {
-                rule.onAllNodes(hasScrollAction())[0]
-                    .performTouchInput { swipeDown(startY = height * 0.15f, endY = height * 0.85f, durationMillis = 200) }
+                page().performTouchInput { swipeDown(startY = height * 0.15f, endY = height * 0.85f, durationMillis = 200) }
             }
             rule.waitForIdle()
+            if (pageNode()?.config?.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.value() != beforeValue) moved = true
             val now = screenTexts()
             if (now == last) break
             last = now
         }
+        if (!moved) failures += "TOP: the page started at " + startValue + " and no swipe moved it"
         rule.waitForIdle()
     }
     fun setField(label: String, value: String) {
@@ -192,7 +322,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
     }
     /** Dropdown: tap the field by its label, then the option whose text contains `option`. */
     fun pick(label: String, option: String) {
-        val f = L(label); scrollTo(f); rule.onAllNodes(f)[0].performClick(); rule.waitForIdle()
+        val f = L(label); reach(f); clickGuarded(rule.onAllNodes(f)[0], label)
         rule.waitUntil(10000) { rule.onAllNodes(hasText(option, substring = true) and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
         rule.onAllNodes(hasText(option, substring = true) and hasClickAction()).onLast().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         rule.waitForIdle()
@@ -238,11 +368,21 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         }
         // One jump to the last item, then collect what is on screen: the tail must be in the dump
         // whatever the walk did in the middle.
+        val jumpFrom = pageNode()?.config?.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.value()
         runCatching {
-            rule.onAllNodes(hasScrollAction())[0]
-                .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.ScrollToIndex) { it(5000) }
+            page().performSemanticsAction(SemanticsActions.ScrollToIndex) { it(5000) }
         }
         rule.waitForIdle()
+        // The jump is a no-op on a scroller that does not implement ScrollToIndex. That is how a dump
+        // came to print "page texts at the end" over the top of the page and every "in tree" reading
+        // taken after it described the viewport instead of the page. Step to the end when it did not move.
+        if (pageNode()?.config?.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.value() == jumpFrom) {
+            for (i in 0 until 40) {
+                val v = pageNode()?.config?.getOrNull(SemanticsProperties.VerticalScrollAxisRange) ?: break
+                if (v.value() >= v.maxValue() - 0.5f) break
+                if (!scrollStep(null)) break
+            }
+        }
         seen.addAll(allTexts().filter { it.isNotBlank() })
         // Leave the page at the top: the next case's dump must not start from the bottom.
         toTop()
@@ -328,7 +468,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
     fun declineDonation() {
         rule.waitForIdle()
         val m = R_("donation_decline")
-        if (exists(m)) rule.onAllNodes(m)[0].performClick()
+        if (exists(m)) clickGuarded(rule.onAllNodes(m)[0], "donation_decline")
     }
     /**
      * Destination title for each page opened through open(), held as a string resource NAME and resolved
