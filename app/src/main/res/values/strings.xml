@@ -3551,4 +3551,20 @@
     <string name="pt_shear_web_reinforcement">qu/qcu = %1$s: web reinforcement required, and qsu needs f_pcc, qd, qi, Mcr, the tendon slope beta and gammaps, which this page does not take</string>
     <string name="pt_shear_not_assessed">Shear is not assessed on this page: the simplified route of ECP 203-2025 Eq 5-19 and Eq 5-21 applies only inside the conditions of 5-3-5-3, with fpe Ap at least 0.40 (As fy + Ap fpu) and the demand within q*u,max, and this section is outside them. The uncracked expressions it falls back to need f_pcc, q_d, q_i, Mcr, the tendon slope and gamma_ps, which this page does not take as inputs</string>
     <string name="pt_torsion_not_assessed">Torsion is not assessed on this page: no torsional moment and no closed-stirrup geometry are inputs, so there is nothing to compare against a torsion capacity</string>
+    <string name="pt_warn_transfer_stress">Transfer stresses exceed limits — increase fci or reduce eccentricity</string>
+    <string name="pt_warn_service_stress">Service stresses exceed limits — increase prestress or section</string>
+    <string name="pt_warn_not_tension_controlled">Section is not tension-controlled — increase depth or reduce reinforcement</string>
+    <string name="pt_warn_flexure_insufficient">Flexural capacity insufficient — increase Aps or depth</string>
+    <string name="pt_warn_shear_insufficient">Shear capacity insufficient — increase section or stirrups</string>
+    <string name="pt_warn_anchorage_insufficient">Anchorage reinforcement insufficient — reduce spacing</string>
+    <string name="pt_warn_deflection_exceeds">Deflection exceeds L/250 — increase depth or prestress</string>
+    <string name="pt_warn_tendon_not_converged">Tendon count did not converge within 6 iterations</string>
+    <string name="pt_warn_prestress_insufficient">Provided prestress is less than required</string>
+    <string name="pt_warn_losses_exceed">Prestress losses (%1$s%%) exceed 25%%</string>
+    <string name="pt_warn_cover_below_min">Provided cover %1$s mm is below the %3$s exposure minimum of %2$s mm</string>
+    <string name="pt_warn_fcu_below_min">Concrete strength %1$s MPa is below the %3$s exposure minimum of %2$s MPa</string>
+    <string name="pt_warn_ecp_gate">Eq 5-21 gate: fpe Ap = %1$s kN against 0.40 (As fy + Ap fpu) = %2$s kN, fpe/fpu = %3$s, so the clause does not permit this equation for this member and requires the uncracked expressions, which need f_pcc, qd, qi, Mcr, the tendon slope beta and gammaps. These are not inputs of this page.</string>
+    <string name="pt_warn_ecp_moment_ratio">Qu dp/Mu = %1$s exceeds 1.0: the equation's stated condition is not met, so the clause requires the uncracked expressions, which need f_pcc, qd, qi, Mcr, the tendon slope beta and gammaps. These are not inputs of this page.</string>
+    <string name="pt_warn_ecp_web_reinforcement">qu/qcu = %1$s - web reinforcement required; its contribution qsu = qu - qcu(cracked) needs f_pcc, qd, qi, Mcr, the tendon slope beta and gammaps, which this page does not take as inputs</string>
+    <string name="pt_warn_ecp_section_inadequate">qu = %1$s N/mm2 exceeds q*u,max = %2$s N/mm2: the section is inadequate whatever the web reinforcement - increase the depth or the web width</string>
 </resources>
