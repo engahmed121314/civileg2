@@ -21,6 +21,16 @@ class ACIJoistSlab : HordiSlabDesign {
         private const val JOIST_SHEAR_FACTOR = 1.1
         /** Table 21.2.1, row (b): strength reduction factor for shear. */
         private const val PHI_SHEAR = 0.75
+        /** Table 21.2.1 row (a) through 21.2.2: strength reduction factor for tension-controlled flexure. */
+        private const val PHI_FLEXURE = 0.9
+        /** Table 21.2.2, other transverse reinforcement: strength reduction factor for compression-controlled flexure. */
+        private const val PHI_COMPRESSION = 0.65
+        /** Table 21.2.2: net tensile strain at and above which the section is tension-controlled. */
+        private const val TENSION_CONTROLLED_STRAIN = 0.005
+        /** 22.2.2.1: assumed maximum strain at the extreme compression fiber. */
+        private const val EPSILON_CU = 0.003
+        /** Steel modulus, MPa. */
+        private const val ES = 200000.0
     }
 
     override fun designHordiSlab(
@@ -64,8 +74,9 @@ class ACIJoistSlab : HordiSlabDesign {
                              (h - hf) <= 3.5 * bw &&
                              (ribSpacing - bw) <= 750.0 // ACI 318M-14 9.8.1.4: clear spacing <= 750 mm (was 762.0, imperial 30in)
 
-        // Flexure Design
-        val phi = 0.9
+        // Flexure Design — the steel is sized at the tension-controlled factor and the factor is then
+        // verified from the computed strain state below (21.2.2), never left assumed.
+        val phi = PHI_FLEXURE
         val Rn = (designMoment * 1e6) / (phi * b * d * d)
         val m = fy / (0.85 * fc)
         val rho = if (m > 0) (1.0 / m) * (1 - sqrt(max(0.0, 1 - 2 * m * Rn / fy))) else 0.0
@@ -98,6 +109,35 @@ class ACIJoistSlab : HordiSlabDesign {
             fitWarnings.add("No bar arrangement up to 3 x phi25 fits rib width ${bw.toInt()} mm for As,req = ${astRequired.toInt()} mm2/rib - widen the rib or reduce spacing")
         }
         
+        // ── φ from the strain state — ACI 318M-14 21.2.2 and Table 21.2.2 ──
+        // The steel above is sized with φ = 0.90, which Table 21.2.1 row (a) allows only while the section
+        // is tension-controlled (it prints "0.65 to 0.90 in accordance with 21.2.2"). εt is computed here
+        // from the provided steel instead of assumed: a = As fy / (0.85 f'c b), c = a / β1 with β1 from
+        // 22.2.2.4.3, εt = 0.003 (d − c) / c, εty = fy / Es (21.2.2.1).
+        // Table 21.2.2, other transverse reinforcement: φ = 0.90 at εt >= 0.005, φ = 0.65 at εt <= εty, and
+        // φ = 0.65 + 0.25 (εt − εty)/(0.005 − εty) between, so a rib reinforced past the tension-controlled
+        // limit is derated instead of being reported at the tension-controlled value.
+        val flexureWarnings = mutableListOf<String>()
+        val beta1 = when {
+            fc <= 28.0 -> 0.85
+            fc >= 55.0 -> 0.65
+            else -> 0.85 - 0.05 * (fc - 28.0) / 7.0
+        }
+        val epsilonY = fy / ES
+        val aCompression = if (0.85 * fc * b > 0) asProvided * fy / (0.85 * fc * b) else 0.0
+        val neutralAxisDepth = if (beta1 > 0) aCompression / beta1 else 0.0
+        val epsilonT = if (neutralAxisDepth > 0) EPSILON_CU * (d - neutralAxisDepth) / neutralAxisDepth else Double.POSITIVE_INFINITY
+        val phiFlexure = when {
+            epsilonT >= TENSION_CONTROLLED_STRAIN -> PHI_FLEXURE
+            epsilonT <= epsilonY -> PHI_COMPRESSION
+            else -> PHI_COMPRESSION + (PHI_FLEXURE - PHI_COMPRESSION) * (epsilonT - epsilonY) / (TENSION_CONTROLLED_STRAIN - epsilonY)
+        }
+        val phiMnFlexure = phiFlexure * asProvided * fy * (d - aCompression / 2.0) / 1e6 // kN.m
+        val isFlexureSafe = phiMnFlexure >= designMoment
+        if (!isFlexureSafe) {
+            flexureWarnings.add("Flexure: φMn = ${String.format("%.1f", phiMnFlexure)} kN.m < Mu = ${String.format("%.1f", designMoment)} kN.m at φ = ${String.format("%.2f", phiFlexure)}, εt = ${String.format("%.5f", epsilonT)} (21.2.2); enlarge the rib or reduce the bar size")
+        }
+
         // ── Shear — ACI 318M-14 22.5.5.1 for a nonprestressed member without axial force ──
         // Vc = 0.17 λ √f'c bw d with λ = 1.0 for normal-weight concrete (19.2.4). The joist factor is
         // 9.8.1.5: "Vc shall be permitted to be taken as 1.1 times the value calculated in 22.5."
@@ -129,7 +169,7 @@ class ACIJoistSlab : HordiSlabDesign {
             servNotes.add("Deflection deemed-to-satisfy PASS: " + serv.summary)
         }
 
-        val isSafe = isGeometrySafe && asProvided >= astRequired && isShearSafe && serv.assessed && serv.safe
+        val isSafe = isGeometrySafe && asProvided >= astRequired && isFlexureSafe && isShearSafe && serv.assessed && serv.safe
 
         return SlabDesignResult(
             requiredReinforcement = astRequired,
@@ -140,10 +180,11 @@ class ACIJoistSlab : HordiSlabDesign {
             shearCapacity = phiVc,
             isSafe = isSafe,
             utilizationRatio = if (asProvided > 0) astRequired / asProvided else 2.0, // flexure: required over provided area
-            warnings = fitWarnings + shearWarnings + servWarnings,
+            warnings = fitWarnings + flexureWarnings + shearWarnings + servWarnings,
             codeNotes = listOf(
                 "Effective depth d = h - coverMm - mainBarDiaMm/2 = h - ${(coverMm + mainBarDiaMm / 2.0).toInt()} mm (caller inputs; previously fixed h - 25); linkDiaMm=${linkDiaMm.toInt()} accepted, not used in this effective-depth convention",
                 "As,min (ACI 318M-14 9.6.1.2) = ${asMin.toInt()} mm2/rib ${if (minGoverns) "GOVERNS" else "(flexure governs)"}",
+                "Flexure: φ = ${String.format("%.2f", phiFlexure)} at εt = ${String.format("%.5f", epsilonT)} (Table 21.2.2 strain state, εty = fy/Es per 21.2.2.1), φMn = ${String.format("%.1f", phiMnFlexure)} kN.m against Mu = ${String.format("%.1f", designMoment)} kN.m",
                 if (chosenCount > 0) "Bars: $chosenCount x phi${chosenDia.toInt()} per rib = ${asProvided.toInt()} mm2 (req ${astRequired.toInt()})" else "Bars: none fit (see warnings)",
                 "Shear: Vc = 0.17 λ √f'c bw d = ${String.format("%.1f", vcRaw)} kN (ACI 318M-14 22.5.5.1 at Nu = 0, λ = 1.0), x1.1 joist factor (9.8.1.5) = ${String.format("%.1f", vcJoist)} kN, φ 0.75 (Table 21.2.1) → φVc = ${String.format("%.1f", phiVc)} kN against Vu = ${String.format("%.1f", designShear)} kN; the clause carries no cap on √f'c",
                 "Scope: flexure (9.6.1.2 minimum steel, real bar selection inside the rib), one-way shear (22.5.5.1 at Nu = 0 with the 9.8.1.5 joist factor) and the 9.3.1.1 deemed-to-satisfy deflection. Bond, anchorage and detailing are outside this engine."
@@ -151,7 +192,7 @@ class ACIJoistSlab : HordiSlabDesign {
             bondClassAssessed = false, // bar surface/bond not assessed by this engine
             barBondClass = barBondClass, // caller selection carried for traceability, NOT assessed
             serviceabilityAssessed = serv.assessed, // ACI 318M-14 Table 9.3.1.1 deemed-to-satisfy when support+loading explicitly declared
-            assessedFailure = !isGeometrySafe || !isShearSafe || (serv.evaluated && !serv.safe)
+            assessedFailure = !isGeometrySafe || !isFlexureSafe || !isShearSafe || (serv.evaluated && !serv.safe)
         )
     }
 }
