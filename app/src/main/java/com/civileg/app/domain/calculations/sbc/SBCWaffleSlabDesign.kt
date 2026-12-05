@@ -5,7 +5,7 @@ import com.civileg.app.domain.SafetyCheckItem
 import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.entities.*
 
-/** SBC 304-CR-18. Full panel design remains unassessed. */
+/** SBC 304-CR-18. Full panel design is not computed by this engine. */
 class SBCWaffleSlabDesign : WaffleSlabDesign {
     override fun design(input: WaffleSlabDesign.WaffleSlabInput): WaffleSlabDesign.WaffleSlabResult {
         // The same input guards the ECP path applies. The matrix run showed a clear cover deeper than the rib accepted here.
@@ -27,7 +27,7 @@ class SBCWaffleSlabDesign : WaffleSlabDesign {
         return WaffleSlabDesign.WaffleSlabResult(
             isSafe = false, utilizationRatio = 0.0, assessed = false, utilizationIsFailureMarker = true,
             safetyChecks = r.geometryChecks.map { SafetyCheckItem(it.name + " (" + it.source + ")", it.actual, it.limit, it.unit, it.passed) },
-            warnings = listOf("Full design NOT ASSESSED: support case " + input.supportCase.name + "; no panel analysis, punching, serviceability or fabrication schedule"),
+            warnings = listOf("Scope: no panel analysis, punching, serviceability or fabrication schedule is computed for support case " + input.supportCase.name + "; the rows below are the rib geometry checks."),
             codeNotes = listOf(r.referenceLabel) + r.notes + listOf("Topping temperature minimum only: ${r.toppingTemperatureMinimumMm2PerM} mm2/m; maximum spacing ${r.toppingTemperatureMaxSpacingMm} mm. No mesh selection or quantities.")
         )
     }
@@ -35,7 +35,7 @@ class SBCWaffleSlabDesign : WaffleSlabDesign {
     override fun designRib(fcu: Double, fy: Double, ribWidth: Double, ribHeight: Double, ribSpacing: Double, clearSpan: Double, totalLoad: Double, loadCombination: LoadCombination, clearCover: Double, toppingThickness: Double): WaffleSlabDesign.RibDesignResult {
         com.civileg.app.domain.calculations.InputGuard.positive("ribSpacing", ribSpacing)
         return WaffleSlabDesign.RibDesignResult(RebarResult(0,0,0,0.0,0.0,0.0), ShearReinforcementResult(isSafe = false), false, 0.0,
-            warnings = listOf("NOT ASSESSED: use the optional advanced waffle moment/d/As group. An area load is not an established two-way rib demand."))
+            warnings = listOf("No rib bars from an area load: an area load is not an established two-way rib demand. Use the optional advanced waffle moment/d/As group."))
     }
 
     override fun designSolidHead(fcu: Double, fy: Double, solidHeadSize: Double, ribWidth: Double, columnSize: Double, axialLoad: Double, moment: Double, totalDepth: Double): WaffleSlabDesign.SolidHeadDesignResult =

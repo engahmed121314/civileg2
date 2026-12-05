@@ -48,7 +48,7 @@ object SBCWaffleReview {
             val c = a / beta
             val eps = .003 * (d - c) / c
             val epsY = fy / 200000.0
-            require(eps.isFinite() && a.isFinite() && eps >= epsY && epsY < .005) { "Adopted section is outside yielded tensile-steel model; compression-controlled/non-yielding section NOT ASSESSED" }
+            require(eps.isFinite() && a.isFinite() && eps >= epsY && epsY < .005) { "Adopted section is outside yielded tensile-steel model; compression-controlled/non-yielding section is not covered by this model" }
             val phi = if (eps >= .005) .90 else .65 + .25 * (eps - epsY) / (.005 - epsY)
             val capacity = phi * steel * fy * (d - a / 2.0) / 1e6
             val demand = moment * slab.ribSpacing / 1000.0
@@ -62,8 +62,8 @@ object SBCWaffleReview {
                 "Temperature steel is a lower bound, NOT topping flexural design: 8.8.1.7; Table 24.4.3.2, spacing 24.4.3.3. No mesh or fabrication schedule is selected.",
                 "Positive-moment section, if supplied: Mu per rib = entered factored kNm/m x spacing in m. Web-only rectangular section, ignoring beneficial flange; adopted As and d are engineer inputs, not selected bars. 22.2.1 / 22.2.2; beta1 Table 22.2.2.4.3; strain-based phi Tables 21.2.1/21.2.2; epsilon_t >= .004 (8.3.3.1); Es 20.2.2.2.",
                 "Negative moment, axial force, compression steel, non-yielding tensile steel and d outside total depth are out of scope. This section check does not assess minimum bar area, bar fit, spacing, cover, anchorage or integrity (8.8.1.6).",
-                "Without the optional moment/d/As group, rib flexure is NOT ASSESSED. Panel analysis, shear, punching and deflection remain NOT ASSESSED in all cases. Direct design needs the missing multi-span/adjacency/offset/stiffness inputs of 8.10.2. No unsourced moment coefficients, head size, assumed bar diameter or L/10 thickness is used.",
-                "If joist geometry limits fail, use a slabs-and-beams design (8.8.1.8); the partial section calculation is not approval of that system. Full design INCOMPLETE, or FAIL when a calculated check fails."
+                "Without the optional moment/d/As group no rib flexure area is computed. Panel analysis, shear, punching and deflection are not computed in any case: direct design needs the multi-span/adjacency/offset/stiffness inputs of 8.10.2, which this page does not take. No unsourced moment coefficients, head size, assumed bar diameter or L/10 thickness is used.",
+                "If joist geometry limits fail, use a slabs-and-beams design (8.8.1.8); the partial section calculation is not approval of that system. A calculated check that fails makes the page FAIL; otherwise the page carries the listed checks only, not a full design."
             )
         )
     }
@@ -74,13 +74,13 @@ object SBCWaffleReview {
         return AdvancedSlabResult(
             slabType = slab,
             flexureResult = SlabDesignResult(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, false, 0.0,
-                warnings = listOf("Full waffle design NOT ASSESSED"), codeNotes = review.notes, assessedFailure = review.hasFailure),
-            shearCheck = ShearCheckResult(isSafe = false, assessed = false, notAssessedReason = "No simultaneous section Mu/Vu from analysis; NOT ASSESSED"),
-            deflectionCheck = DeflectionCheckResult(isSafe = false, message = "NOT ASSESSED: serviceability analysis not supplied"),
+                warnings = listOf("Full waffle design: panel analysis, punching, deflection and detailing are not issued by this page."), codeNotes = review.notes, assessedFailure = review.hasFailure),
+            shearCheck = ShearCheckResult(isSafe = false, assessed = false, notAssessedReason = "No simultaneous section Mu/Vu from analysis; no shear check is computed"),
+            deflectionCheck = DeflectionCheckResult(isSafe = false, message = "Serviceability analysis not supplied; no deflection check is computed"),
             punchingShearCheck = null,
             reinforcementLayout = ReinforcementLayout(emptyBars, emptyBars, null, emptyList()),
             concreteVolume = 0.0, formworkArea = 0.0, inventoryAnalysis = null, postTensionCalculations = null,
-            warnings = listOf("${review.assessment}: full panel design, detailing, quantities and fabrication are not issued"),
+            warnings = listOf("Full panel design: detailing, quantities and fabrication are not issued by this page"),
             codeNotes = review.notes, waffleReview = review
         )
     }
