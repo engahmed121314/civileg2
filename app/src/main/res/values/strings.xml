@@ -2621,6 +2621,8 @@
     <string name="column_inclination_row">Inclination from vertical</string>
     <string name="column_axis_length_row">Member length along the axis</string>
     <string name="column_shear_on_axis_row">Shear from the vertical load</string>
+    <string name="column_shear_not_designed">NOT DESIGNED: the stirrups shown below do not come from this shear. ECP 203/2025 4-2-4 governs shear at the ultimate limit state, with the axial compression factor δc of Eq [4-31], p. 4-21.</string>
+    <string name="column_stirrups_not_shear_designed">Stirrups - from the column rules, not from the shear above</string>
     <string name="column_not_permitted_tag">Not permitted</string>
     <string name="column_applied_mxmy">Applied Mx / My</string>
     <string name="column_cost_unavailable">Unavailable (no price basis)</string>

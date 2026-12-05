@@ -853,6 +853,26 @@ private fun ColumnResultCard(result: CalculatorEngine.ColumnResult) {
                 ResultDataRow(stringResource(R.string.column_inclination_row), "${String.format("%.2f", result.inclinationDeg)}\u00B0")
                 ResultDataRow(stringResource(R.string.column_axis_length_row), "${String.format("%.1f", result.axisLengthMm)} mm")
                 ResultDataRow(stringResource(R.string.column_shear_on_axis_row), "${String.format("%.1f", result.shearOnAxisKn)} kN")
+                // The shear above is reported, not designed: the stirrups come from the column rules and never see it.
+                // The note names the clause that would govern, so a reader can judge the number himself, and the stirrup
+                // caption below repeats it, because a note above a list is not always read before the list.
+                AppText(
+                    stringResource(R.string.column_shear_not_designed),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(top = 2.dp, bottom = 6.dp)
+                )
+            }
+            // A slanted column's stirrups are the column rules' own; they are not the answer to the shear above them.
+            val stirrupCaption = if (result.inclinationDeg > 0.0) {
+                stringResource(R.string.column_stirrups_not_shear_designed)
+            } else {
+                stringResource(R.string.stirrups_distribution)
+            }
+            val stirrupRowLabel = if (result.inclinationDeg > 0.0) {
+                stringResource(R.string.column_stirrups_not_shear_designed)
+            } else {
+                stringResource(R.string.stirrups)
             }
             if (result.mx != 0.0 || result.my != 0.0) {
                 ResultDataRow(stringResource(R.string.column_applied_mxmy), "${result.mx} / ${result.my} kN.m")
@@ -860,12 +880,12 @@ private fun ColumnResultCard(result: CalculatorEngine.ColumnResult) {
             ResultDataRow(stringResource(R.string.column_provided_reinforcement), result.reinforcement.barString)
             
             if (result.stirrups.zones.isNotEmpty()) {
-                 AppText(stringResource(R.string.stirrups_distribution), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp))
+                 AppText(stirrupCaption, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp))
                  result.stirrups.zones.forEach { zone ->
                      ResultDataRow("${zone.name} (${String.format(java.util.Locale.US, "%.1f", (zone.endLocation - zone.startLocation)/1000.0)}m)", zone.description)
                  }
             } else {
-                ResultDataRow(stringResource(R.string.stirrups), result.stirrups.description)
+                ResultDataRow(stirrupRowLabel, result.stirrups.description)
             }
             ResultDataRow(stringResource(R.string.column_reinforcement_ratio), String.format("%.2f %%", result.reinforcementRatio))
             
