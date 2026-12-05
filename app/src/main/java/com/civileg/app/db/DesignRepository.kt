@@ -40,16 +40,36 @@ class DesignRepository @Inject constructor(
     suspend fun deleteInventoryItem(item: InventoryItem) = inventoryDao.deleteItem(item)
     fun getLowStockItems(): Flow<List<InventoryItem>> = inventoryDao.getLowStockItems()
 
+    companion object {
+        /**
+         * Where a footing row keeps the whole input record it was solved from.
+         *
+         * Versioned because the record's shape is the form's, and the form will grow: a reader that does not
+         * know a version refuses to fill the form rather than filling part of it.
+         */
+        const val SOLVED_INPUTS_KEY = "solvedInputsV1"
+    }
+
     suspend fun saveFootingDesign(
         projectId: Long, name: String, result: CalculatorEngine.FootingResult,
-        fcu: Double = 25.0, fy: Double = 360.0
+        fcu: Double = 25.0, fy: Double = 360.0,
+        /** The applied column load the result was solved for; null when the caller does not have it. */
+        columnLoadKn: Double? = null,
+        /** The allowable bearing the user entered; null when the caller does not have it. */
+        allowableBearingKpa: Double? = null,
+        /** The whole input record, stored under [SOLVED_INPUTS_KEY] so a saved design can be reopened and refilled. */
+        solvedInputsJson: String? = null
     ) {
         val inputData = JSONObject().apply {
             put("fcu", fcu)
             put("fy", fy)
-            put("load", result.soilPressure)
+            // `load` was written as the bearing pressure under the footing, which its own name contradicts.
+            // Nothing in the app reads it, so it now carries the applied column load and is left out entirely
+            // when the caller does not have one, rather than being filled with a number that means something
+            // else. The inputs a design was solved from live in solvedInputsV1, not here.
+            if (columnLoadKn != null) put("load", columnLoadKn)
             put("soilPressure", result.soilPressure)
-            put("allowablePressure", result.allowablePressure)
+            put("allowablePressure", allowableBearingKpa ?: result.allowablePressure)
             put("colWidth", result.column1Size.first)
             put("colDepth", result.column1Size.second)
             // History status, producer side only (the list/summary consumers map it): FAIL when a computed check fails, INCOMPLETE when something
@@ -59,6 +79,7 @@ class DesignRepository @Inject constructor(
             if (!failing && !result.isCombined) reasons.add("Footing acceptance pending: punching demand model, constants and layer order are unverified (FootingViewModel gate)")
             put("assessment", if (failing) "FAIL" else if (reasons.isNotEmpty()) "INCOMPLETE" else "COMPLETE")
             put("assessmentReasons", org.json.JSONArray(reasons))
+            if (solvedInputsJson != null) put(SOLVED_INPUTS_KEY, JSONObject(solvedInputsJson))
         }.toString()
         saveGeneralDesign(projectId, DesignType.FOOTING, name, result.isSafe, result.utilizationRatio, result.concreteVolume, result.steelWeight, result.cost, result, result.code.displayName, inputData)
         
