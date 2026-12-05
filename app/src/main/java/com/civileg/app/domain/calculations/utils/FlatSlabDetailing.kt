@@ -8,7 +8,7 @@ import kotlin.math.ceil
 import kotlin.math.floor
 
 /**
- * Straight-bar detailing of one flat slab panel from the printed ECP 203-2025 Figure 7-4-b-1 (no drop panel) and
+ * Straight-bar detailing of one flat slab panel from ECP 203-2025 Figure 7-4-b-1 (no drop panel) and
  * 7-4-b-2 (with drop panel). Both figures give the same lengths, measured from the column face as multiples of the
  * clear span Ln:
  *   b = 0.20 Ln, c = 0.22 Ln, d = 0.30 Ln (minimum lengths).

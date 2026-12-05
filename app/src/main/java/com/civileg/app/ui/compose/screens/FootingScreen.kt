@@ -265,7 +265,7 @@ fun FootingScreen(
                         ValidatedNumberField(form, "axialLoad2", axialLoad2, stringResource(R.string.footing_pu2_label), { axialLoad2 = it; touch("axialLoad2") }, Modifier.weight(1f))
                         ValidatedNumberField(form, "colDistance", colDistance, stringResource(R.string.footing_distance_label), { colDistance = it; touch("colDistance") }, Modifier.weight(1f))
                     }
-                    // Requested depth. The engine may raise it to its code minimum (ECP 203-2025 6-7-1 item 5, printed) and says so in the report.
+                    // Requested depth. The engine may raise it to its code minimum (ECP 203-2025 6-7-1 item 5) and says so in the report.
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         ValidatedNumberField(form, "combinedThickness", combinedThickness, stringResource(R.string.footing_thickness_label2), { combinedThickness = it; touch("combinedThickness") }, Modifier.weight(1f))
                     }

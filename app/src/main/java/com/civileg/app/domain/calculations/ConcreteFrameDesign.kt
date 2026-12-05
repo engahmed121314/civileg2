@@ -247,7 +247,7 @@ object ConcreteFrameDesign {
     ): ShearDesign {
         if (Vu <= 0) return ShearDesign(0.0, 0.0, 0.0, 0)
 
-        // عدد فروع الكانة: ECP 203-2025 البند 4-2-2-1-6 (ب) مطبوع ص 4-23 — إذا كان عرض الكمرة
+        // عدد فروع الكانة: ECP 203-2025 البند 4-2-2-1-6 (ب) — إذا كان عرض الكمرة
         // 400 مم أو أكثر أو كان عرضها أكبر من عمقها الكلي: 4 فروع على الأقل والمسافة بين الفروع
         // لا تزيد عن 250 مم. لا يوجد بند مماثل في ACI 318 / SBC 304، فيبقى فرعان في فرعيهما.
         val legs = stirrupLegs(code, b, h, cover)
@@ -318,7 +318,7 @@ object ConcreteFrameDesign {
     }
 
     /**
-     * Stirrup legs. ECP 203-2025 §4-2-2-1-6 (ب), printed p.4-23: b >= 400 mm or b > h
+     * Stirrup legs. ECP 203-2025 §4-2-2-1-6 (ب): b >= 400 mm or b > h
      * -> at least 4 legs, leg spacing <= 250 mm: legs = max(4, ceil(innerWidth/250) + 1),
      * innerWidth = b - 2·cover. ACI/SBC have no equivalent item: 2 legs.
      */
