@@ -394,6 +394,9 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
         // CANTILEVER: no slab thickness rule found in ECP 203-2025 6-2-1-2-1; the old L/10 was unsourced and is removed.
         val ratio: Double = when (supportCondition) {
             SupportCondition.SIMPLY_SUPPORTED -> 30.0
+            // The one-end-continuous row is not implemented in this slab table, and slab pages select
+            // SlabSupportCondition, so this value cannot reach here; it fails loudly if it ever does.
+            SupportCondition.ONE_END_CONTINUOUS -> throw IllegalArgumentException("one-end-continuous slab thickness: no row implemented in this table")
             SupportCondition.CONTINUOUS -> 35.0
             SupportCondition.CANTILEVER -> throw IllegalArgumentException("Cantilever slab thickness: no ECP 203-2025 clause implemented")
         }

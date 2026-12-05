@@ -275,6 +275,9 @@ class ECPBeam : BeamDesign {
         // the lower of the two continuous values.
         val basicRatio = when (supportCondition) {
             SupportCondition.SIMPLY_SUPPORTED -> 12.0
+            // ECP 203 prints no one-end-continuous row in the table implemented here, so the
+            // stricter simply supported row is used and the check is never looser than the code.
+            SupportCondition.ONE_END_CONTINUOUS -> 12.0
             SupportCondition.CONTINUOUS -> 14.0
             SupportCondition.CANTILEVER -> 5.0
         }

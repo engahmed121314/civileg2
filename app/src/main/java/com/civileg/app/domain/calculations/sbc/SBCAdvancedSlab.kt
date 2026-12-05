@@ -596,6 +596,9 @@ class SBCAdvancedSlab {
         val supportType = determineSupportType(supportConditions)
         val momentCoeff = when (supportType) {
             SupportCondition.SIMPLY_SUPPORTED -> 1.0 / 8.0
+            // The one-end-continuous row is not implemented in this table, and slab pages select
+            // SlabSupportCondition, so this value cannot reach here; it fails loudly if it ever does.
+            SupportCondition.ONE_END_CONTINUOUS -> throw IllegalArgumentException("one-end-continuous slab table row: not implemented")
             SupportCondition.CONTINUOUS -> 1.0 / 10.0
             SupportCondition.CANTILEVER -> 1.0 / 2.0
         }
@@ -641,6 +644,9 @@ class SBCAdvancedSlab {
         // Shear check per rib
         val shearCoeff = when (supportType) {
             SupportCondition.SIMPLY_SUPPORTED -> 0.5
+            // The one-end-continuous row is not implemented in this table, and slab pages select
+            // SlabSupportCondition, so this value cannot reach here; it fails loudly if it ever does.
+            SupportCondition.ONE_END_CONTINUOUS -> throw IllegalArgumentException("one-end-continuous slab table row: not implemented")
             SupportCondition.CONTINUOUS -> 0.6
             SupportCondition.CANTILEVER -> 1.0
         }
@@ -655,6 +661,9 @@ class SBCAdvancedSlab {
         // Deflection with hot climate factor — SBC modification
         val minThicknessSBC = when (supportType) {
             SupportCondition.SIMPLY_SUPPORTED -> span / 20.0
+            // The one-end-continuous row is not implemented in this table, and slab pages select
+            // SlabSupportCondition, so this value cannot reach here; it fails loudly if it ever does.
+            SupportCondition.ONE_END_CONTINUOUS -> throw IllegalArgumentException("one-end-continuous slab table row: not implemented")
             SupportCondition.CONTINUOUS -> span / 28.0
             SupportCondition.CANTILEVER -> span / 8.0
         } * HOT_CLIMATE_DEFLECTION_FACTOR  // Hot climate increase

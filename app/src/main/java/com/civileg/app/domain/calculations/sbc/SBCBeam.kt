@@ -387,6 +387,7 @@ class SBCBeam : BeamDesign {
         // SBC يتبع ACI Table 24.2.2 مع تعديل بسيط لـ fy
         val basicRatio = when (supportCondition) {
             SupportCondition.SIMPLY_SUPPORTED -> 16.0
+            SupportCondition.ONE_END_CONTINUOUS -> 18.5
             SupportCondition.CONTINUOUS -> 21.0
             SupportCondition.CANTILEVER -> 8.0
         }
@@ -394,8 +395,9 @@ class SBCBeam : BeamDesign {
         // SBC 304-CR-18 9.3.1.1.1: for fy other than 420 MPa the expressions in
         // Table 9.3.1.1 (minimum depth h = l/base) are multiplied by (0.4 + fy/700), so the allowed
         // l/h is DIVIDED by the factor (the previous code multiplied it, which loosened the limit).
-        // Table 9.3.1.1 itself is missing from the supplied copy: only 9.3.1.1 (p.66) and 9.3.1.1.3
-        // (p.67) are printed, so the base ratios 16 / 21 / 8 stay UNVERIFIED against the table.
+        // Table 9.3.1.1 itself is missing from the supplied copy: only 9.3.1.1 and 9.3.1.1.3 are
+        // printed. The one-end-continuous row (l/18.5) is the value the table prints, and the other
+        // three rows 16 / 21 / 8 stay UNVERIFIED against the copy we hold.
         val fyFactor = 0.4 + fy / 700.0
 
         val actualRatio = (span * 1000) / totalDepth
