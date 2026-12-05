@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.utils
 
 import com.civileg.app.domain.calculations.base.StairAnalysisStatus
+import com.civileg.app.domain.calculations.base.StairCheckKind
 import com.civileg.app.domain.calculations.base.StairSupportCondition
 import com.civileg.app.domain.entities.DesignCode
 import org.junit.Assert.*
@@ -23,6 +24,13 @@ class StairContractTest {
                        landing: Double? = null) = engine().designStaircase(
         type, 4.0, 150.0, 300.0, 5.0, 4.0, 25.0, 360.0, 12,
         DesignCode.ECP, width, support, landing, landing, landing)
+
+    /**
+     * The case-model row as the result presents it. It is a model-availability flag rather than a
+     * code check, so the engine labels it with its kind and the row never reads as a code pass.
+     */
+    private fun caseModelRow(r: CalculatorEngine.StairResult) =
+        r.safetyChecks.first { it.name == StairCheckKind.ASSUMPTION.prefix + "Case model support" }
 
     @Test fun traceUsesSelectedEngineFormsAndAreaLoadUnits() {
         for (code in DesignCode.entries) {
@@ -147,7 +155,7 @@ class StairContractTest {
         val wide = cantilever(2000.0, 4.0)
         // Table 4-10 cantilever row, Ln/t <= 10 / (0.40 + fy/700): the waist follows the width.
         assertEquals(StairAnalysisStatus.CASE_MODEL_IMPLEMENTED, wide.analysisStatus)
-        assertTrue(wide.safetyChecks.first { it.name == "Case model support" }.isSafe)
+        assertTrue("the case model is implemented for the cantilever", caseModelRow(wide).isSafe)
         assertTrue(wide.thickness > narrow.thickness)
         // Hand calc: 2000 x (0.40 + 360/700) / 10 = 182.9 mm -> the next 10 mm multiple, 190 mm.
         assertEquals(190.0, wide.thickness, 0.0)
@@ -176,7 +184,7 @@ class StairContractTest {
             4.0, 150.0, 300.0, 5.0, 4.0, 25.0, 360.0, 12, DesignCode.ECP, 1400.0)
         val r = spiral()
         assertEquals(StairAnalysisStatus.CASE_MODEL_IMPLEMENTED, r.analysisStatus)
-        assertTrue(r.safetyChecks.first { it.name == "Case model support" }.isSafe)
+        assertTrue("the case model is implemented for the spiral", caseModelRow(r).isSafe)
         // Same statics as a cantilever step of the same width: the design span is the stair width.
         val cant = engine().designStaircase(CalculatorEngine.StairType.CANTILEVER,
             4.0, 150.0, 300.0, 5.0, 4.0, 25.0, 360.0, 12, DesignCode.ECP, 1400.0)
@@ -190,7 +198,7 @@ class StairContractTest {
             4.0, 150.0, 300.0, 5.0, 4.0, 25.0, 360.0, 12, DesignCode.ECP, 1400.0,
             StairSupportCondition.UNSPECIFIED)
         assertEquals(StairAnalysisStatus.CASE_MODEL_IMPLEMENTED, openWell.analysisStatus)
-        assertTrue(openWell.safetyChecks.first { it.name == "Case model support" }.isSafe)
+        assertTrue("the case model is implemented for the open well", caseModelRow(openWell).isSafe)
         // One flight of the open well is the same strip as a single flight of the same geometry:
         // the flight count changes how many strips are built, not the per-flight design.
         val oneFlight = engine().designStaircase(CalculatorEngine.StairType.SINGLE_FLIGHT,
