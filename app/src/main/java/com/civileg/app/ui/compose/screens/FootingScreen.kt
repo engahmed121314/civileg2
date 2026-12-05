@@ -125,6 +125,10 @@ fun FootingScreen(
     // Combined only. 600 mm is the depth the combined design has always used; it is now an input so a failing shear check can be answered by
     // thickening instead of by the app silently changing a dimension the engineer signs.
     var combinedThickness by remember { mutableStateOf("600") }
+    // ECP 203-2025 6-7-3-2 rigidity inputs (combined only): the soil modulus for Kr and the modulus of subgrade reaction for
+    // the column-spacing test. Blank = not entered, and the result then says which one the check still needs.
+    var esoil by remember { mutableStateOf("") }
+    var subgradeK by remember { mutableStateOf("") }
     var colDistance by remember { mutableStateOf("3.5") }
     var maxLeft by remember { mutableStateOf("") }
     var maxRight by remember { mutableStateOf("") }
@@ -266,8 +270,11 @@ fun FootingScreen(
                         ValidatedNumberField(form, "colDistance", colDistance, stringResource(R.string.footing_distance_label), { colDistance = it; touch("colDistance") }, Modifier.weight(1f))
                     }
                     // Requested depth. The engine may raise it to its code minimum (ECP 203-2025 6-7-1 item 5, printed) and says so in the report.
+                    // Esoil and K are optional: they feed the ECP 203-2025 6-7-3-2 rigidity check and nothing else.
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         ValidatedNumberField(form, "combinedThickness", combinedThickness, stringResource(R.string.footing_thickness_label2), { combinedThickness = it; touch("combinedThickness") }, Modifier.weight(1f))
+                        ValidatedNumberField(form, "combinedEsoil", esoil, stringResource(R.string.footing_esoil_label), { esoil = it; touch("combinedEsoil") }, Modifier.weight(1f))
+                        ValidatedNumberField(form, "combinedSubgrade", subgradeK, stringResource(R.string.footing_subgrade_label), { subgradeK = it; touch("combinedSubgrade") }, Modifier.weight(1f))
                     }
                 }
             }
@@ -348,6 +355,7 @@ fun FootingScreen(
                 val fieldItemIndex = mapOf(
                     "colLength" to 2, "colWidth" to 2, "fcu" to 3, "fy" to 3,
                     "axialLoad" to 4, "soilCapacity" to 4, "axialServiceLoad" to 5, "axialLoad2" to 5, "colDistance" to 5, "combinedThickness" to 5,
+                    "combinedEsoil" to 5, "combinedSubgrade" to 5,
                     "maxLeft" to 5 + shift, "maxRight" to 5 + shift,
                     "barDiameter" to 6 + shift, "barSpacing" to 6 + shift,
                     "excavationDepth" to 8 + shift, "workingSpace" to 8 + shift, "blindingThickness" to 8 + shift,
@@ -362,6 +370,9 @@ fun FootingScreen(
                         val combined = selectedType == CalculatorEngine.FootingType.COMBINED
                         val groups = buildSet {
                             if (combined) add("combined") else add("single")
+                            // Optional soil values for the ECP 6-7-3-2 rigidity check: validated only when something is typed.
+                            if (combined && esoil.isNotBlank()) add("combinedEsoil")
+                            if (combined && subgradeK.isNotBlank()) add("combinedSubgrade")
                             if (limitLeftOn) add("left")
                             if (limitRightOn) add("right")
                             // Optional column fields are validated only when something is typed in them (isolated footing only).
@@ -388,6 +399,8 @@ fun FootingScreen(
                                 FieldSpec("axialLoad2", axialLoad2, FieldKind.POSITIVE, group = "combined"),
                                 FieldSpec("colDistance", colDistance, FieldKind.POSITIVE, group = "combined"),
                                 FieldSpec("combinedThickness", combinedThickness, FieldKind.POSITIVE, group = "combined"),
+                                FieldSpec("combinedEsoil", esoil, FieldKind.POSITIVE, group = "combinedEsoil"),
+                                FieldSpec("combinedSubgrade", subgradeK, FieldKind.POSITIVE, group = "combinedSubgrade"),
                                 FieldSpec("maxLeft", maxLeft, FieldKind.POSITIVE, group = "left"),
                                 FieldSpec("maxRight", maxRight, FieldKind.POSITIVE, group = "right"),
                                 FieldSpec("barDiameter", barDiameter, FieldKind.POSITIVE_INT),
@@ -435,6 +448,9 @@ fun FootingScreen(
                             // Only what was typed; a blank field stays 0 = NOT DEFINED on the drawing.
                             // Absent for the single footing (the field is combined-only), where 600.0 is what the engine already used.
                             combinedThickness = checked.valueOrNull("combinedThickness") ?: 600.0,
+                            // Only what was typed; blank stays null and the rigidity check says which value it still needs.
+                            esoilMpa = checked.valueOrNull("combinedEsoil"),
+                            subgradeKnM3 = checked.valueOrNull("combinedSubgrade"),
                             column = if (selectedType == CalculatorEngine.FootingType.ISOLATED &&
                                 listOf("colBarDia", "colBarCount", "colTieDia", "colTieSpacing", "colHeight").any { checked.valueOrNull(it) != null }
                             ) com.civileg.app.utils.ColumnStarterData(
@@ -531,6 +547,11 @@ fun FootingScreen(
                                     fontSize = 11.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
+                                // ECP 203-2025 6-7-3-2: what the rigidity check computed, in its own words.
+                                res.rigidityNote?.let { note ->
+                                    Spacer(Modifier.height(6.dp))
+                                    AppText(note, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
                             }
                         }
                     }
