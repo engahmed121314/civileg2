@@ -26,8 +26,9 @@ enum class DeflectionLoadingApplicability {
 
 /** Result of a deemed-to-satisfy span/depth deflection check.
  * assessed=false means no check was performed (table inapplicable or inputs
- * undeclared); safe is meaningless unless assessed is true. */
-data class DeemedToSatisfy(val assessed: Boolean, val safe: Boolean, val summary: String, val computed: Boolean = assessed) {
+ * undeclared); safe is meaningless unless assessed is true. checkLine is the
+ * ratio and its limit as one short line for the row that shows the check. */
+data class DeemedToSatisfy(val assessed: Boolean, val safe: Boolean, val summary: String, val computed: Boolean = assessed, val checkLine: String? = null) {
     /** A ratio was actually evaluated, whether or not the reader counts it as a code acceptance. */
     val evaluated: Boolean get() = assessed || computed
 }
@@ -103,7 +104,8 @@ object HordiDeemedToSatisfy {
         val ratio = spanMm / totalThicknessMm
         val deltaNote = if (tSection) "; T-section: base limit ${String.format("%.2f", baseLimit)} x delta ${String.format("%.3f", delta)} (Fig 4-32, b/B = ${String.format("%.3f", webWidthMm / flangeWidthMm)}, per Table 4-10 note هـ) = adjusted limit ${String.format("%.2f", limit)}" else ""
         return DeemedToSatisfy(true, ratio <= limit,
-            "Ln/t = ${String.format("%.1f", ratio)} vs limit ${String.format("%.2f", limit)} (declared normalweight concrete; ECP 203-2025 Table 4-10 ribbed slabs, ${label(cond)}, values divided by Eq. 4-81 factor ${String.format("%.3f", factor)}$deltaNote)")
+            "Ln/t = ${String.format("%.1f", ratio)} vs limit ${String.format("%.2f", limit)} (declared normalweight concrete; ECP 203-2025 Table 4-10 ribbed slabs, ${label(cond)}, values divided by Eq. 4-81 factor ${String.format("%.3f", factor)}$deltaNote)",
+            checkLine = "Ln/t = ${String.format("%.1f", ratio)} vs ${String.format("%.2f", limit)} (Table 4-10)")
     }
 
     /** ACI 318M-14 §9.3.1.1 + Table 9.3.1.1 (minimum depth of nonprestressed
@@ -133,7 +135,8 @@ object HordiDeemedToSatisfy {
         val limit = base / factor
         val ratio = spanMm / totalThicknessMm
         return DeemedToSatisfy(true, ratio <= limit,
-            "l/h = ${String.format("%.1f", ratio)} vs limit ${String.format("%.1f", limit)} (ACI 318M-14 9.3.1.1 and Table 9.3.1.1, ${label(cond)} row l/${spanOverDepth(base)}; 9.3.1.1.1 factor ${String.format("%.3f", factor)} at fy ${String.format("%.0f", fy)}; declared normalweight concrete)")
+            "l/h = ${String.format("%.1f", ratio)} vs limit ${String.format("%.1f", limit)} (ACI 318M-14 9.3.1.1 and Table 9.3.1.1, ${label(cond)} row l/${spanOverDepth(base)}; 9.3.1.1.1 factor ${String.format("%.3f", factor)} at fy ${String.format("%.0f", fy)}; declared normalweight concrete)",
+            checkLine = "l/h = ${String.format("%.1f", ratio)} vs ${String.format("%.1f", limit)} (Table 9.3.1.1)")
     }
 
     /** SBC 304-CR-2018 §9.3.1.1 + Table 9.3.1.1 (minimum depth of nonprestressed
@@ -159,7 +162,8 @@ object HordiDeemedToSatisfy {
         val limit = base / factor
         val ratio = spanMm / totalThicknessMm
         return DeemedToSatisfy(true, ratio <= limit,
-            "l/h = ${String.format("%.1f", ratio)} vs limit ${String.format("%.1f", limit)} (SBC 304-CR-2018 9.3.1.1 and Table 9.3.1.1, ${label(cond)} row l/${spanOverDepth(base)}; 9.3.1.1.1 factor ${String.format("%.3f", factor)} at fy ${String.format("%.0f", fy)}; declared normalweight concrete)")
+            "l/h = ${String.format("%.1f", ratio)} vs limit ${String.format("%.1f", limit)} (SBC 304-CR-2018 9.3.1.1 and Table 9.3.1.1, ${label(cond)} row l/${spanOverDepth(base)}; 9.3.1.1.1 factor ${String.format("%.3f", factor)} at fy ${String.format("%.0f", fy)}; declared normalweight concrete)",
+            checkLine = "l/h = ${String.format("%.1f", ratio)} vs ${String.format("%.1f", limit)} (Table 9.3.1.1)")
     }
 }
 

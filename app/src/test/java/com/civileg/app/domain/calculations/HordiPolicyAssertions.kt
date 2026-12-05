@@ -35,5 +35,9 @@ object HordiPolicyAssertions {
         assertTrue("$context: the page states the basis of the acceptance beside the ratio. " +
             "codeNotes: ${r.codeNotes}",
             r.codeNotes.any { it.contains("Table 9.3.1.1") && it.contains("9.3.1.1.1 factor") })
+        assertTrue("$context: the row carries the ratio and the limit it was checked against, so the " +
+            "number is not only in the card below it. line: ${r.deflectionCheckLine}",
+            r.deflectionCheckLine != null && r.deflectionCheckLine.startsWith("l/h = ") &&
+                r.deflectionCheckLine.endsWith("(Table 9.3.1.1)"))
     }
 }

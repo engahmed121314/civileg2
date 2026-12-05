@@ -147,8 +147,10 @@ data class SlabDesignResult(
      * the code accepts it: that distinction is [serviceabilityCodeAcceptance]. */
     val serviceabilityAssessed: Boolean = false,
     /** TRUE when the deflection check that ran is a code acceptance for this member. FALSE when the
-     * ratio came from applying a table that does not cover it - the SBC 304-CR 2018 and ACI 318M-14
-     * beam table applied to a joist - which is an approximation and keeps the verdict INCOMPLETE.
+     * ratio came from a table that is not a code acceptance for it. For a one-way joist this is TRUE:
+     * 9.3.1.1 and Table 9.3.1.1 are the beam table and a rib is a nonprestressed beam (joist
+     * construction is defined inside the same chapter at 9.8.1.1, 9.8.1.8 sends a joist outside the
+     * 9.8.1 limits to slab-and-beam design, and nothing in 9.8 exempts it from 9.3.1.1).
      * NULL on payloads that predate the field: a legacy result recorded only whether the check was
      * assessed, and its verdict must keep the meaning it had when it was written, so a recorded
      * failure can never be downgraded to an unassessed check by reopening it. */
@@ -184,12 +186,17 @@ data class SlabDesignResult(
      *  [assessedFailure]. A verdict reads this and never a warning list, so a failed check cannot lose
      *  its reason by also appearing among the missing-input warnings. NULL on payloads that predate
      *  the field; readers then fall back to the warning list. */
-    val failedCheckReasons: List<String>? = null
+    val failedCheckReasons: List<String>? = null,
+    /** The deflection ratio and the limit it was checked against, as one line the row can show beside
+     * its label ("l/h = 12.0 vs 16.0 (Table 9.3.1.1)", "Ln/t = 16.0 vs 20.00 (Table 4-10)"). Built by
+     * the engine from the same numbers its full basis line uses, so the row and the card cannot
+     * disagree. NULL on payloads that predate the field and when the check did not run; the row then
+     * falls back to its own word for an assessed check. */
+    val deflectionCheckLine: String? = null
 ) : Parcelable {
     /** Engineering acceptance: the numeric aggregate AND every qualification
      * dimension. Derived, never stored — it cannot drift from its components
-     * and legacy payloads can never carry it. FALSE for all current results
-     * because serviceability is unassessed. */
+     * and legacy payloads can never carry it. */
     val engineeringAcceptance: Boolean
         get() = isSafe && bondClassAssessed && serviceabilityAssessed && barBondClass != null && barBondClass != BarBondClass.UNKNOWN
 }

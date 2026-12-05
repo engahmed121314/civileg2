@@ -291,7 +291,8 @@ class ACIJoistSlab : HordiSlabDesign {
             serviceabilityAssessed = serv.evaluated, // the l/h ratio was computed
             serviceabilityCodeAcceptance = serv.assessed, // true: 9.3.1.1 and Table 9.3.1.1 are the beam table and a rib is a nonprestressed beam (9.8.1.8)
             assessedFailure = !isGeometrySafe || !coverOk || !toppingOk || (bondAssessed && !bondOk) || asProvided < astRequired || !isFlexureSafe || !isShearSafe || (serv.evaluated && !serv.safe),
-            failedCheckReasons = failedCheckReasons
+            failedCheckReasons = failedCheckReasons,
+            deflectionCheckLine = serv.checkLine
         )
     }
 }
