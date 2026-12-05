@@ -419,7 +419,13 @@ class CalculatorEngine @Inject constructor(
         /** Measured flexure-row ratio (unclamped) or null; utilizationRatio below is a clamped legacy scalar and is not engineering data. */
         val flexureRatio: Double? = null,
         val flexureRatioBasis: String = "",
-        /** True when the design body threw: this result holds no engineering data, so nothing may be drawn, saved or exported. Set only by the catch-all in designStaircase. */
+        /**
+         * True when this result is not a design: it holds no engineering numbers, so nothing may be drawn,
+         * saved, exported or billed. Two producers may set it and no others: the catch-all in
+         * designStaircase, when the design body throws, and the input refusal that returns before the
+         * design body runs (bars entered by hand on a lane that does not apply them). A third producer
+         * needs a gate on every export path, so add one only together with that gate.
+         */
         val calculationFailed: Boolean = false
     ) : Parcelable
 
