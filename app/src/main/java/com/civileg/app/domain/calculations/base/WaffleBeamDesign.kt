@@ -164,7 +164,6 @@ object WaffleBeamDesign {
         val t = tTotal
         val concrete = (input.lx * input.ly * t - lay.nx * lay.ny * lay.eMm * lay.eMm * input.ribHeight) / 1e9
         notes.add("Concrete takeoff (geometry only): slab volume minus ${lay.nx} x ${lay.ny} voids = ${"%.3f".format(concrete)} m3. Loads use the full-solid thickness envelope, not the lighter volume average.")
-        warnings.add("Whole-page design NOT ASSESSED: support-strip reinforcement, anchorage and fabrication lengths are not established. BBS, steel BOQ and DXF are withheld. The listed checks apply only to simply supported internal ribs and thickness.")
         checks.add(0, SafetyCheckItem("Ribs along X: flexure and shear", ribX.utilizationRatio, 1.0, "", passed = ribX.isSafe))
         checks.add(1, SafetyCheckItem("Ribs along Y: flexure and shear", ribY.utilizationRatio, 1.0, "", passed = ribY.isSafe))
         if (!shearEligible) {
