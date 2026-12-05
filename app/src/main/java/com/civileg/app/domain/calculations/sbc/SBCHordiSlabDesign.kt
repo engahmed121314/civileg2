@@ -147,9 +147,15 @@ class SBCHordiSlabDesign : HordiSlabDesign {
             warnLtr(warnList, "Supplied cover ${coverMm.toInt()} mm is below the SBC 304-CR-2018 Table 20.6.1.3.1 minimum ${COVER_MIN_JOIST.toInt()} mm for joists not exposed to weather — geometry uses the supplied cover; increase cover")
         }
 
-        // Effective depth from the caller-supplied cover and main-bar diameter
+        // Effective depth: one convention on every page of this app. It is measured from the compression
+        // face, which for a rib with a structural topping is the TOP of the topping, down to the centre of
+        // the main bars, which sit inside the link: d = h - cover - link - bar/2. It used to be measured
+        // from the underside of the topping and without the link, which made this page's d a different
+        // physical quantity from the one the ACI and ECP ribs report under the same symbol: a hand check
+        // done against one did not match the other. The topping thickness and the link are both real
+        // concrete and steel between the compression face and the bar, so both are subtracted here.
         val ribHeight = totalThickness - toppingThickness
-        val d = ribHeight - coverMm - mainBarDiaMm / 2.0
+        val d = totalThickness - coverMm - linkDiaMm - mainBarDiaMm / 2.0
         val b = ribWidth
 
         // ══════════════════════════════════════════════════════════════════
@@ -192,12 +198,15 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         // 4. Bar Selection (Saudi market sizes: 12, 14, 16, 20, 25, 32)
         // ══════════════════════════════════════════════════════════════════
         val availableBars = listOf(12.0, 14.0, 16.0, 20.0, 25.0, 32.0)
+        // A rib carries one layer: d above is measured to a single layer's centre, so an arrangement that
+        // needs a second row would be checked against a depth the section does not have. A larger
+        // diameter is tried instead, and the ACI rib takes the same rule for the same reason.
         val barDiameter = availableBars.firstOrNull { dia ->
             val area = PI * dia * dia / 4.0
             val numBars = ceil(asRequired / area).toInt()
             val l = com.civileg.app.domain.calculations.beam.BeamBarLayout.layout(
                 com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.SBC_ACI, ribWidth, dia.toInt(), numBars.coerceAtLeast(2), coverMm, linkDiaMm)
-            l.ok  // first diameter whose bars fit the rib width by SBC 304-CR 25.2.1/25.2.2
+            l.ok && l.rows.size == 1  // fits the rib width by SBC 304-CR 25.2.1/25.2.2, in one layer
         } ?: 16.0
 
         val bondAssessed = barBondClass != BarBondClass.UNKNOWN
@@ -208,8 +217,12 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         // Bars by rib width: SBC 304-CR 2018 25.2.1 (clear spacing max(25, db, 4/3 dagg)) and 25.2.2 (25 mm between layers)
         val ribLayout = com.civileg.app.domain.calculations.beam.BeamBarLayout.layout(
             com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.SBC_ACI, ribWidth, barDiameter.toInt(), numBars, coverMm, linkDiaMm)
-        var ribLayoutOk = ribLayout.ok
+        // The one-layer rule is a failed check and not only a note, for the same reason: the flexure and
+        // shear rows above were computed with a single-layer d.
+        val oneLayerProblem = "Main bars need ${ribLayout.rows.size} rows (${ribLayout.rows.joinToString(" + ")}) at ${ribLayout.perRow} per row, and this page measures the effective depth to a single layer: a rib carries one layer - increase the rib width or use a larger diameter"
+        val ribLayoutOk = ribLayout.ok && ribLayout.rows.size == 1
         if (!ribLayout.ok) warnLtr(warnList, ribLayout.problem ?: "Bars do not fit the rib")
+        else if (ribLayout.rows.size > 1) warnLtr(warnList, oneLayerProblem)
 
         // ── φ from the strain state — SBC 304-CR-2018 21.2.2 and Table 21.2.2 ──
         // The steel above was sized with φ = 0.90, which Table 21.2.1(a) allows only while the section is
@@ -277,7 +290,7 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         }
         codeNotes.add("f'c = 0.8 × fcu = ${String.format("%.1f", fc)} MPa (SBC 304/ACI conversion)")
         codeNotes.add("φ_flex = ${String.format("%.2f", phiFlexure)} at εt = ${String.format("%.5f", epsilonT)} (Table 21.2.2 strain state, εty = fy/Es per 21.2.2.1, computed from the provided steel); no material partial factors (γc/γs) exist in SBC 304-CR-2018")
-        codeNotes.add("Rib: ${ribWidth.toInt()}×${ribHeight.toInt()}mm, d=${String.format("%.0f", d)}mm")
+        codeNotes.add("Rib: ${ribWidth.toInt()}×${ribHeight.toInt()}mm stem under the topping, d = ${String.format("%.0f", d)}mm from the top of the topping to the main-bar centre (h - cover - link - bar/2)")
         codeNotes.add("Rib bar layout: ${ribLayout.sentence}")
         codeNotes.add("Main: ${numBars}Ø${barDiameter.toInt()} (${String.format("%.0f", asProvided)} mm²)")
         codeNotes.add("Topping: Ø${toppingBarDia.toInt()} @ ${toppingSpacing.toInt()}mm mesh (Table 24.4.3.2 ratio ${"%.4f".format(sTempRatio)} of gross area; cap min(4h, 300) per 24.4.3.3)")
@@ -293,7 +306,7 @@ class SBCHordiSlabDesign : HordiSlabDesign {
             if (!isGeometrySafe) add("Joist geometry outside the SBC 304-CR-2018 §9.8.1 limits (rib width, overall depth against 3.5 x width, clear spacing)")
             if (!coverOk) add("Cover below the SBC 304-CR-2018 Table 20.6.1.3.1 joist minimum")
             if (!toppingOk) add("Slab over the ribs below the SBC 304-CR-2018 §9.8.3.1 minimum")
-            if (!ribLayoutOk) add(ribLayout.problem ?: "Bars do not fit the rib width")
+            if (!ribLayoutOk) add(ribLayout.problem ?: oneLayerProblem)
             if (!(discriminant > 0)) add("No reinforcement ratio exists for this demand (Rn outside the singly reinforced range)")
             if (!isShearSafe) add("Shear capacity insufficient, SBC 304-CR-2018 22.5.6.1 with the 9.8.1.5 joist factor")
             if (!isFlexureSafe) add("Flexural capacity insufficient, SBC 304-CR-2018 21.2.2")

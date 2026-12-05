@@ -19,9 +19,9 @@ import org.junit.Test
  * This is the section that rule fires on in this suite. A 100 mm rib with 20 mm cover and an 8 mm link
  * leaves 100 - 2 x 28 = 44 mm, and at 26.67 mm clear spacing (25.2.1 with a 20 mm aggregate) that holds
  * one 12 mm bar per row. Nothing else in the section fails: cover 20 is the Table 20.6.1.3.1 minimum,
- * the 50 mm topping meets 9.8.3.1, h 350 is inside 3.5 x 100, and flexure (2 phi 12, phi*Mn 19.8
- * against Mu 10), shear (phi*Vc 25.5 against Vu 5) and the deemed-to-satisfy deflection (l/h 11.4
- * against 16) all pass. So the verdict and its reason can only come from the layout.
+ * the 50 mm topping meets 9.8.3.1, h 350 is inside 3.5 x 100, and flexure (phi*Mn 40.8 against
+ * Mu 10), shear (phi*Vc 21.3 against Vu 5) and the deemed-to-satisfy deflection (l/h 11.4 against 16)
+ * all pass. So the verdict and its reason can only come from the layout.
  */
 class HordiRibBarLayoutRuleTest {
 

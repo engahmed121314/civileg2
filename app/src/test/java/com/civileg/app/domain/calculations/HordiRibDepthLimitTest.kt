@@ -17,9 +17,10 @@ import org.junit.Test
  * Section: fcu 30 -> f'c 24, fy 420, bw 150 so 3.5 x bw = 525, rib spacing 400 (clear 250 <= 750),
  * topping 70, cover 25, link 8, main bar dia 25, span 5000, Mu 20 kN.m, Vu 15 kN.
  *   h 600 -> stem 530, which the stem reading passes, overall depth 600 > 525 -> outside 9.8.1.3
- *   h 525 -> overall depth 525 = 3.5 x 150, inside the limit; d = 525 - 25 - 8 - 12.5 = 479.5,
+ *   h 525 -> overall depth 525 = 3.5 x 150, inside the limit; d = 525 - 25 - 8 - 12.5 = 479.5 on
+ *            both engines (the same convention: from the top of the topping, the bars inside the link),
  *            As,min 239.75 governs -> 2 phi 14 = 307.88 (three bars of any size need a second row,
- *            which a rib does not carry), phi*Mn 54.9 >= 20, phi*Vc 49.4 >= 15, l/h 9.52 <= 16, so
+ *            which a rib does not carry), phi*Mn 53.3 >= 20, phi*Vc 49.4 >= 15, l/h 9.52 <= 16, so
  *            nothing fails (the page still reads INCOMPLETE on the unassessed deflection,
  *            HordiPolicyAssertions)
  * The rib is 150 mm because a 100 mm rib cannot hold two bars per row at 20 mm cover and an 8 mm link,
