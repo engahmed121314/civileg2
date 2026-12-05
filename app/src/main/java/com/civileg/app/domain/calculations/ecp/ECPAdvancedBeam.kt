@@ -614,7 +614,7 @@ class ECPAdvancedBeam {
         val d = depth - COVER - dShiftMm   // dShiftMm: steel centroid shift when the bars need >1 row
         val spanToDepthRatio = span * 1000.0 / depth
 
-        codeNotes.add("ECP 203-2025 6-2-6 (printed pp.6-40, 6-41): Deep Beam Design")
+        codeNotes.add("ECP 203-2025 6-2-6: Deep Beam Design")
         codeNotes.add("L/d = ${"%.2f".format(spanToDepthRatio)} ${if (spanToDepthRatio < 4.0) "→ Deep Beam (L/d < 4)" else "→ NOT a Deep Beam (L/d ≥ 4)"}")
 
         if (spanToDepthRatio >= 4.0) {
@@ -704,7 +704,7 @@ class ECPAdvancedBeam {
             stirrupSpacing = spacing_v,
             isSafe = isShearSafe,
             utilizationRatio = if (maxVn > 0) Vu / maxVn else 2.0,
-            codeNotes = listOf("Deep beam shear per ECP 203-2025 6-2-6 (printed pp.6-40, 6-41)")
+            codeNotes = listOf("Deep beam shear per ECP 203-2025 6-2-6")
         )
 
         // ── الانحراف غير حرج للكمرات العميقة ──
