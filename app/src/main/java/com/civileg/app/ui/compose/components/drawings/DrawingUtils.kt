@@ -258,6 +258,12 @@ object DrawingColorDefaults {
     val SafeGreen = Color(0xFF2ECC71)
     val UnsafeRed = Color(0xFFE74C3C)
     val WarningOrange = Color(0xFFF39C12)
+    /** The colour for a sheet state, so a word and its colour can never disagree. */
+    fun forStatus(status: SheetStatus): Color = when (status) {
+        SheetStatus.PASS -> SafeGreen
+        SheetStatus.PRELIMINARY -> WarningOrange
+        SheetStatus.FAIL -> UnsafeRed
+    }
     val AccentCyan = Color(0xFF00BCD4)
     val ConcreteFill = Color(0xFF3D3D3D)
     val GridLine = Color(0x33FFFFFF)
@@ -1457,14 +1463,14 @@ fun DrawScope.drawResultSummaryStrip(
     if (stacked) { drawStackedResultSummaryStrip(summary, x, y, width, cfg, color, borderColor); return }
     val rowHeight = small * 1.35f
     val height = rowHeight * 2f
-    val statusColor = if (summary.listedChecksFailed || !summary.codeAcceptanceComplete) DrawingColorDefaults.UnsafeRed else if (summary.isSafe) DrawingColorDefaults.SafeGreen else DrawingColorDefaults.UnsafeRed
+    val statusColor = DrawingColorDefaults.forStatus(summary.sheetStatus)
     val pad = small * 0.4f
 
     drawRect(Color(0x22FFFFFF), Offset(x, y), Size(width, height))
     drawRect(borderColor, Offset(x, y), Size(width, height), style = Stroke(cfg.strokeTable))
     drawLine(borderColor, Offset(x, y + rowHeight), Offset(x + width, y + rowHeight), cfg.strokeDefault)
 
-    val status = if (summary.listedChecksFailed) "UNSAFE" else if (summary.acceptanceIncomplete) "PRELIMINARY" else if (summary.isSafe) "SAFE" else "UNSAFE"
+    val status = summary.sheetStatusText
     drawTextAnnotated("STATUS: $status", x + pad, y + small * 1.05f, statusColor, small, bold = true)
     drawTextAnnotated(
         summary.utilizationText ?: "UTIL: ${summary.utilizationPercent}",
@@ -1481,7 +1487,7 @@ fun DrawScope.drawResultSummaryStrip(
     val total = summary.safetyChecks.size - summary.notAssessedCheckCount
     val passed = total - summary.failedCheckCount
     val checks = if (total == 0) "CHECKS: N/A"
-        else if (!summary.codeAcceptanceComplete) "CHECKS: $passed/$total PASS (LISTED ONLY)" else "CHECKS: $passed/$total PASS"
+        else if (summary.sheetStatus == SheetStatus.PRELIMINARY) "CHECKS: $passed/$total PASS (LISTED ONLY)" else "CHECKS: $passed/$total PASS"
     drawTextAnnotated(checks, x + pad, y + rowHeight + small * 1.05f, color, small)
     drawTextAnnotated(
         "CONC: %.2f m3".format(summary.concreteVolume),
@@ -1547,18 +1553,18 @@ private fun DrawScope.drawStackedResultSummaryStrip(
     val small = cfg.annotationTextSmall
     val rowHeight = small * 1.35f
     val height = rowHeight * SUMMARY_STRIP_ROWS
-    val statusColor = if (summary.listedChecksFailed || !summary.codeAcceptanceComplete) DrawingColorDefaults.UnsafeRed else if (summary.isSafe) DrawingColorDefaults.SafeGreen else DrawingColorDefaults.UnsafeRed
+    val statusColor = DrawingColorDefaults.forStatus(summary.sheetStatus)
     val pad = small * 0.4f
 
     drawRect(Color(0x22FFFFFF), Offset(x, y), Size(width, height))
     drawRect(borderColor, Offset(x, y), Size(width, height), style = Stroke(cfg.strokeTable))
 
-    val status = if (summary.listedChecksFailed) "UNSAFE" else if (!summary.codeAcceptanceComplete) "PRELIMINARY" else if (summary.isSafe) "SAFE" else "UNSAFE"
+    val status = summary.sheetStatusText
     // Nov 29 rule: a check that is not computed is not counted or named on the sheet; the plain note carries it.
     val total = summary.safetyChecks.size - summary.notAssessedCheckCount
     val passed = total - summary.failedCheckCount
     val checks = if (total == 0) "CHECKS: N/A"
-        else if (!summary.codeAcceptanceComplete) "CHECKS: $passed/$total PASS (LISTED ONLY)" else "CHECKS: $passed/$total PASS"
+        else if (summary.sheetStatus == SheetStatus.PRELIMINARY) "CHECKS: $passed/$total PASS (LISTED ONLY)" else "CHECKS: $passed/$total PASS"
     // One short line per row: the old two-row layout put STATUS, UTIL and CODE side by side and they overprinted each other.
     val lines = listOf(
         "STATUS: $status",
@@ -1603,15 +1609,14 @@ fun DrawScope.drawMeasuredSheetBlock(
     val lines = mutableListOf<Pair<String, Boolean>>() // text, bold/status row
     var statusColor = color
     if (summary != null) {
-        val status = if (summary.listedChecksFailed) "UNSAFE" else if (summary.acceptanceIncomplete) "PRELIMINARY" else if (summary.isSafe) "SAFE" else "UNSAFE"
-        statusColor = if (summary.listedChecksFailed || !summary.codeAcceptanceComplete) DrawingColorDefaults.UnsafeRed
-            else if (summary.isSafe) DrawingColorDefaults.SafeGreen else DrawingColorDefaults.UnsafeRed
+        val status = summary.sheetStatusText
+        statusColor = DrawingColorDefaults.forStatus(summary.sheetStatus)
         // Nov 29 rule: a check that is not computed is not counted or named on the sheet; the plain note carries it.
     val total = summary.safetyChecks.size - summary.notAssessedCheckCount
         val passed = total - summary.failedCheckCount
         lines += "STATUS: $status" to true
         lines += (if (total == 0) "CHECKS: N/A"
-            else if (!summary.codeAcceptanceComplete) "CHECKS: $passed/$total PASS (LISTED ONLY)" else "CHECKS: $passed/$total PASS") to false
+            else if (summary.sheetStatus == SheetStatus.PRELIMINARY) "CHECKS: $passed/$total PASS (LISTED ONLY)" else "CHECKS: $passed/$total PASS") to false
         lines += (summary.utilizationText ?: String.format(us, "UTIL: %.1f%%", summary.utilizationRatio * 100.0)) to false
         lines += String.format(us, "CONC: %.2f m3", summary.concreteVolume) to false
         lines += String.format(us, "STEEL: %.1f kg", summary.steelWeight) to false

@@ -2,6 +2,9 @@ package com.civileg.app.ui.compose.components.drawings
 
 import com.civileg.app.domain.entities.GenericSafetyCheck
 
+/** The three states a sheet can report. PRELIMINARY is a state in its own right: the checks that ran passed, the design is not complete. */
+enum class SheetStatus { PASS, PRELIMINARY, FAIL }
+
 /**
  * Comprehensive summary of calculation results that drawings can render.
  * Bridges the architectural gap where drawings received only geometric primitives
@@ -42,6 +45,25 @@ data class DrawingResultSummary(
 
     /** True when the code review is incomplete or any listed check has no result: the badge can never read PASS. */
     val acceptanceIncomplete: Boolean get() = !codeAcceptanceComplete || safetyChecks.any { it.notAssessed }
+
+    /**
+     * The one state a sheet strip reads, for the word and the colour together. Two decisions taken from the same
+     * booleans separately is how a sheet ended up saying PRELIMINARY in red: the reader sees the colour first, so a
+     * red sheet claims a failure whatever the word beside it says.
+     */
+    val sheetStatus: SheetStatus get() = when {
+        listedChecksFailed -> SheetStatus.FAIL
+        !codeAcceptanceComplete -> SheetStatus.PRELIMINARY
+        isSafe -> SheetStatus.PASS
+        else -> SheetStatus.FAIL
+    }
+
+    /** The word that goes with [sheetStatus]. */
+    val sheetStatusText: String get() = when (sheetStatus) {
+        SheetStatus.PASS -> "SAFE"
+        SheetStatus.PRELIMINARY -> "PRELIMINARY"
+        SheetStatus.FAIL -> "UNSAFE"
+    }
 
     /** PASS/FAIL label for safety status */
     val safetyLabel: String get() = if (listedChecksFailed) "FAIL" else if (acceptanceIncomplete) "PRELIMINARY" else if (isSafe) "PASS" else "FAIL"
