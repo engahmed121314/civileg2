@@ -73,6 +73,8 @@ data class FlatSlabResult(
     val concreteVolumePerPanel: Double,
     val steelWeightPerPanel: Double,
     val warnings: List<String> = emptyList(),
+    /** English twin of [warnings], index-parallel; empty on a result that is not migrated (the export then prints [warnings]). */
+    val warningsEn: List<String>? = emptyList(), // null when the row predates the field (a restored design)
     val codeNotes: List<String> = emptyList(),
     val safetyChecks: List<SafetyCheckItem> = emptyList(),
     val calculationSteps: List<com.civileg.app.domain.entities.CalculationStep> = emptyList(),
