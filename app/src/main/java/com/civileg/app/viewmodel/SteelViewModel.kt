@@ -455,6 +455,17 @@ class SteelViewModel @Inject constructor(
     }
 
     /**
+     * The report file for a connection export. The member report is written to Documents, and a
+     * connection report written to the cache directory is not beside the other reports the app
+     * produces: the viewer opens it once and afterwards it sits where the user would not look.
+     */
+    private fun connectionReportFile(context: Context, fileName: String): File {
+        val directory = context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS) ?: context.cacheDir
+        directory.mkdirs()
+        return File(directory, fileName)
+    }
+
+    /**
      * [utilizationRatio] and [designIsSafe] come from a full design run that had a real applied force.
      * When they are null the export is a capacity-only report: no demand was supplied, so nothing
      * is assessed and the report must not say SAFE.
@@ -463,7 +474,7 @@ class SteelViewModel @Inject constructor(
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val fileName = "Weld_Report_${System.currentTimeMillis()}.pdf"
-                val file = File(context.cacheDir, fileName)
+                val file = connectionReportFile(context, fileName)
                 
                 val inputsMap = mapOf(
                     "Weld Size" to "${size} mm",
@@ -504,7 +515,7 @@ class SteelViewModel @Inject constructor(
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val fileName = "Bolt_Report_${System.currentTimeMillis()}.pdf"
-                val file = File(context.cacheDir, fileName)
+                val file = connectionReportFile(context, fileName)
                 
                 val inputsMap = mapOf(
                     "Bolt Diameter" to "${dia} mm",
@@ -552,7 +563,7 @@ class SteelViewModel @Inject constructor(
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val fileName = "BasePlate_Report_${System.currentTimeMillis()}.pdf"
-                val file = File(context.cacheDir, fileName)
+                val file = connectionReportFile(context, fileName)
                 
                 val drawing = PdfDrawingGenerator.generateBasePlateDrawing(
                     plateWidth = result.plateWidth,
