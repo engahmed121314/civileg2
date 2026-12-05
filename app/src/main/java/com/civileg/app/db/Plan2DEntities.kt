@@ -34,7 +34,7 @@ data class Plan2DEntity(
     val gridYSpansJson: String,
     val typesJson: String,
     /** Layer visibility and hatch per element kind, as JSON; empty means every layer is visible. */
-    @ColumnInfo(defaultValue = "")
+    @ColumnInfo(defaultValue = "''")
     val layersJson: String,
     val nextElementId: Int,
     val columnMarkHighWater: Int,
