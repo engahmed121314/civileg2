@@ -182,7 +182,7 @@ class DesignRepository @Inject constructor(
             put("qualificationNotes", org.json.JSONArray(result.qualificationNotes))
             put("quantityScope", "NET_FLIGHT_ONLY_NOT_FINAL")
             put("finalSteelKg", JSONObject.NULL)
-            put("fabricationScheduleAvailable", false)
+            put("fabricationScheduleAvailable", result.quantityReview?.fabricationScheduleAvailable ?: false)
         }.toString()
         saveGeneralDesign(projectId, DesignType.STAIRCASE, name, result.isSafe && result.codeAcceptanceComplete, result.utilizationRatio, result.concreteVolume, result.steelWeight, result.cost, result, result.code.displayName, inputData)
         
