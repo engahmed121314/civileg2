@@ -11,7 +11,7 @@ import com.civileg.app.domain.calculations.aci.ACIDoublyReinforcedBeam
  * equilibrium solved for c, phi from the net tensile strain (0.65 to 0.9), bars laid out by width in rows (BeamBarLayout, SBC 304-CR 2018
  * 25.2.1 and 25.2.2 clear spacing; the 3-row cap is an app limit).
  *
- * Printed SBC 304-CR-2018 pages (read by the master calc-fix): 9.6.1.2 min steel p.68, Table 21.2.1/21.2.2 phi p.169 (tension-controlled 0.9),
+ * SBC 304-CR-2018 clauses read for this engine: 9.6.1.2 min steel, Table 21.2.1/21.2.2 phi (tension-controlled 0.9),
  * 22.2.2.1 eps_cu 0.003, Table 22.2.2.4.3 beta1. Other clause numbers in the engine are from recall and are not cited.
  * App rule: the input is the cube strength fcu and f'c = 0.8 fcu (the same conversion as SBCBeam); the result's K is Mu / (fcu b d^2).
  */
