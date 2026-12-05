@@ -96,18 +96,35 @@ class SteelSampleUiTest {
     }
 
     /**
-     * Swipes the page from its left gutter rather than through its middle. A drag that starts inside a text field is
-     * taken by the field's own selection handling and the list never moves, which is where a walk of this page stopped:
-     * at the last field of the weld card, with the design button and every card below it still uncomposed.
+     * Swipes the page up from the middle of the viewport, and moves the swipe to another band when the middle is
+     * covered by a text field that takes the drag: a drag that starts inside a field is used for selection and the list
+     * never moves, which is what stalled a walk of the connections tab at the last field of the weld card. A swipe only
+     * counts when the page's text changed, so a band that scrolled nothing is not mistaken for one that did.
      */
     private fun swipeUpPage() {
-        runCatching { page().performTouchInput { swipe(Offset(width * 0.03f, height * 0.9f), Offset(width * 0.03f, height * 0.1f), 250) } }
-        rule.waitForIdle()
+        for (band in listOf(0.5f, 0.72f, 0.34f, 0.86f)) {
+            val before = texts()
+            runCatching {
+                page().performTouchInput {
+                    swipe(Offset(width * 0.5f, height * band), Offset(width * 0.5f, height * (band - 0.3f).coerceAtLeast(0.02f)), 250)
+                }
+            }
+            rule.waitForIdle()
+            if (texts() != before) return
+        }
     }
 
     private fun swipeDownPage() {
-        runCatching { page().performTouchInput { swipe(Offset(width * 0.03f, height * 0.1f), Offset(width * 0.03f, height * 0.9f), 250) } }
-        rule.waitForIdle()
+        for (band in listOf(0.5f, 0.28f, 0.66f, 0.14f)) {
+            val before = texts()
+            runCatching {
+                page().performTouchInput {
+                    swipe(Offset(width * 0.5f, height * band), Offset(width * 0.5f, height * (band + 0.3f).coerceAtMost(0.98f)), 250)
+                }
+            }
+            rule.waitForIdle()
+            if (texts() != before) return
+        }
     }
 
     /** Every text composed right now. */
@@ -138,6 +155,10 @@ class SteelSampleUiTest {
      * scrollable is tried, not only the page, because performScrollToNode needs the scroller that owns the item.
      */
     private fun scrollToAll(matcher: SemanticsMatcher, timeoutMs: Long = 20000) {
+        if (k.exists(matcher)) { rule.waitForIdle(); return }
+        // The page's own vertical scroller owns the items, so it is asked first: performScrollToNode on it is what
+        // reached the welded result card, and it needs no gesture at all.
+        runCatching { page().performScrollToNode(matcher) }
         if (k.exists(matcher)) { rule.waitForIdle(); return }
         val scrollers = runCatching { rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes().size }.getOrDefault(0)
         for (i in 0 until scrollers) {
@@ -385,6 +406,19 @@ class SteelSampleUiTest {
             setField("steel_shear_vu_kn", "20"); setField("steel_length_m_label", "3.0")
             requireEnabled("steel_analyze_section")
             k.tapClickable(m("steel_analyze_section") and hasClickAction())
+            // The same four readings the welded case records, taken before the wait and after a jump to the end of the
+            // list: the analyze button in the tree, the results card in the tree, the calculation error in the tree (the
+            // screen shows it as a snackbar, so it is read here while it is still up), and the page's texts at the end.
+            android.os.SystemClock.sleep(2000)
+            toEndPage()
+            val memberState = buildString {
+                append("analyze button in tree: ").append(k.exists(m("steel_analyze_section") and hasClickAction())).append('\n')
+                append("detailed results in tree: ").append(k.exists(m("steel_detailed_design_results"))).append('\n')
+                append("calculation error in tree: ").append(k.exists(hasText("Error in Steel calculation", substring = true))).append('\n')
+                append("page texts at the end:\n").append(texts().joinToString("\n")).append("\n\n")
+                append(logcat())
+            }
+            File(k.out, "3-member-state.txt").writeText(memberState)
             waitOnScreen(m("steel_detailed_design_results"), 90000)
             waitOnScreen(hasText("62%"), 60000)
             k.shot("3-member"); dumpPage("3-member")
