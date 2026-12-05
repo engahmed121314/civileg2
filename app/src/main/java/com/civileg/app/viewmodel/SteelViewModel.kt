@@ -7,6 +7,7 @@ import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.civileg.app.db.DesignRepository
+import com.civileg.app.domain.calculations.ecp.EcpWeldJoint
 import com.civileg.app.domain.calculations.ecp.SteelBasePlateDesign
 import com.civileg.app.domain.calculations.steel.SteelCodeEdition
 import com.civileg.app.domain.entities.*
@@ -450,8 +451,15 @@ class SteelViewModel @Inject constructor(
         _errorMessage.value = null
     }
 
-    fun calculateWeldCapacity(size: Double, length: Double, electrode: ElectrodeType, code: DesignCode): Double {
-        return calculatorEngine.calculateWeldCapacity(size, length, electrode, code)
+    fun calculateWeldCapacity(
+        size: Double,
+        length: Double,
+        electrode: ElectrodeType,
+        code: DesignCode,
+        baseMetalFuMpa: Double? = null,
+        joint: EcpWeldJoint = EcpWeldJoint.LAP
+    ): Double {
+        return calculatorEngine.calculateWeldCapacity(size, length, electrode, code, baseMetalFuMpa, joint)
     }
 
     fun calculateBoltCapacity(diameter: Double, grade: BoltGrade, count: Int, code: DesignCode): Double {

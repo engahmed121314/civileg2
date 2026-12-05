@@ -29,6 +29,7 @@ import com.civileg.app.domain.FlatSlabResult
 import com.civileg.app.domain.PileInput
 import com.civileg.app.domain.PileDesignResult
 import com.civileg.app.domain.calculations.ecp.ECPSlab
+import com.civileg.app.domain.calculations.ecp.EcpWeldJoint
 import com.civileg.app.domain.calculations.ecp.SteelConnectionDesign
 import com.civileg.app.domain.calculations.ecp.SteelDesignEngine
 import com.civileg.app.domain.calculations.sbc.SBCSteelDesignEngine
@@ -3723,7 +3724,20 @@ class CalculatorEngine @Inject constructor(
         )
     }
 
-    fun calculateWeldCapacity(size: Double, length: Double, electrode: ElectrodeType, code: DesignCode): Double {
+    /**
+     * Fillet weld capacity in kN for the selected code.
+     *
+     * ACI and SBC use the AISC 360 J2 form. ECP uses ECP 205 LRFD Eq 9.7, which is read on the base metal Fu, so
+     * [baseMetalFuMpa] is required for ECP and the joint type decides whether Eq 9.6 applies (9.6.3 f, g).
+     */
+    fun calculateWeldCapacity(
+        size: Double,
+        length: Double,
+        electrode: ElectrodeType,
+        code: DesignCode,
+        baseMetalFuMpa: Double? = null,
+        joint: EcpWeldJoint = EcpWeldJoint.LAP
+    ): Double {
         InputGuard.positive("size", size)
         InputGuard.positive("length", length)
         InputGuard.notNull("electrode", electrode)
@@ -3731,7 +3745,18 @@ class CalculatorEngine @Inject constructor(
         return when (code) {
             DesignCode.ACI -> AISCSteelDesignEngine().calculateFilletWeldCapacity(size, length, electrode)
             DesignCode.SBC -> SBCSteelDesignEngine().calculateFilletWeldCapacity(size, length, electrode)
-            DesignCode.ECP -> SteelConnectionDesign().calculateFilletWeldCapacity(size, length, electrode)
+            DesignCode.ECP -> {
+                val fu = requireNotNull(baseMetalFuMpa) { "ECP weld capacity needs the base metal Fu of Eq 9.7" }
+                InputGuard.positive("baseMetalFuMpa", fu)
+                SteelConnectionDesign().designEcpWeldedConnection(
+                    weldType = WeldType.FILLET,
+                    weldSize = size,
+                    weldLength = length,
+                    electrodeType = electrode,
+                    baseMetalFuMpa = fu,
+                    joint = joint
+                ).capacity
+            }
         }
     }
 
