@@ -35,9 +35,11 @@ object HordiPolicyAssertions {
         assertTrue("$context: the page states the basis of the acceptance beside the ratio. " +
             "codeNotes: ${r.codeNotes}",
             r.codeNotes.any { it.contains("Table 9.3.1.1") && it.contains("9.3.1.1.1 factor") })
+        // deflectionCheckLine is public API in main, so the unit-test module cannot smart-cast it after a
+        // null check; the local is what makes the two calls below legal.
+        val line = r.deflectionCheckLine
         assertTrue("$context: the row carries the ratio and the limit it was checked against, so the " +
-            "number is not only in the card below it. line: ${r.deflectionCheckLine}",
-            r.deflectionCheckLine != null && r.deflectionCheckLine.startsWith("l/h = ") &&
-                r.deflectionCheckLine.endsWith("(Table 9.3.1.1)"))
+            "number is not only in the card below it. line: $line",
+            line != null && line.startsWith("l/h = ") && line.endsWith("(Table 9.3.1.1)"))
     }
 }
