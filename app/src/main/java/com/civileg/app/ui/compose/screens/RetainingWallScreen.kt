@@ -452,6 +452,7 @@ fun RetainingWallScreen(
                         viewModel.buildDxfDrawing(sheetView)?.let { com.civileg.app.ui.compose.components.drawings.dxfSheetCardHeightDp(it, screenW.value - 32f, 1000) }
                     }
                     InteractiveDrawingScreen(
+                        designCode = res.code,
                         onExportDxf = { viewModel.exportToDxf(context) },
                         title = stringResource(R.string.rw_drawing_title),
                         subtitle = stringResource(R.string.rw_drawing_subtitle),
@@ -474,6 +475,7 @@ fun RetainingWallScreen(
                             val toeW = baseWm / 3.0
                             val heelW = baseWm - toeW - (res.stemThickness / 1000.0)
                             ProfessionalRetainingWallDrawing(
+                                designCode = res.code,
                                 wallHeight = res.height,
                                 wallTopThickness = stemTopT / 1000,
                                 wallBottomThickness = res.stemThickness / 1000,
@@ -523,6 +525,7 @@ fun RetainingWallScreen(
             ) {
                 Box(modifier = Modifier.background(Color(0xFF1A1A2E))) {
                     ProfessionalRetainingWallDrawing(
+                        designCode = res.code,
                         wallHeight = res.height,
                         wallTopThickness = stemTopT / 1000,
                         wallBottomThickness = res.stemThickness / 1000,
