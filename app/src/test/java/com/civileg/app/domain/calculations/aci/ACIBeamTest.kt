@@ -261,6 +261,25 @@ class ACIBeamTest {
             cantResult.ratio >= simpleResult.ratio * 0.9)
     }
 
+    @Test
+    fun checkDeflection_table9311_scalesByTheSteelFy() {
+        // span 6.0 m, h 500: actual l/h = 12. ACI 9.3.1.1.1 multiplies the minimum depth of Table 9.3.1.1 by
+        // (0.4 + fy/700), so the allowed span/depth is 16 / (0.4 + fy/700) and the ratio is l/h x factor / 16.
+        fun ratio(fy: Double) = beam.checkDeflection(6.0, 500.0, 0.01, SupportCondition.SIMPLY_SUPPORTED, fy).ratio
+        assertEquals(12.0 / 16.0, ratio(420.0), 1e-9)                        // factor 1.000
+        assertEquals(12.0 * 0.8 / 16.0, ratio(280.0), 1e-9)                  // factor 0.800: a lower grade allows a shallower beam
+        assertEquals(12.0 * (0.4 + 500.0 / 700.0) / 16.0, ratio(500.0), 1e-9) // factor 1.1143: a higher grade needs a deeper beam
+    }
+
+    @Test
+    fun checkDeflection_reportsNoComputedDeflection() {
+        // 9.3.1.1 permits omitting the deflection calculation when the depth limit is met, so the engine reports
+        // the ratio and leaves the mm field at 0 rather than a number it did not compute.
+        val r = beam.checkDeflection(SPAN, TOTAL_DEPTH, 0.01, SupportCondition.SIMPLY_SUPPORTED)
+        assertEquals(0.0, r.calculatedDeflection, 1e-12)
+        assertTrue(r.message.contains("not computed"))
+    }
+
     // ══════════════════════════════════════════════════════════════════════
     // 7. Deflection — InputGuard
     // ══════════════════════════════════════════════════════════════════════
