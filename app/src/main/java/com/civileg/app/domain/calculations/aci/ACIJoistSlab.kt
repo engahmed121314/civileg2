@@ -68,13 +68,25 @@ class ACIJoistSlab : HordiSlabDesign {
         val b = ribSpacing
         val bw = ribWidth
         val h = totalThickness
-        val hf = toppingThickness
         val d = h - coverMm - mainBarDiaMm / 2.0 // Effective depth from caller cover + bar radius
 
-        // ACI 9.8.1.1 to 9.8.1.3 Limits
-        val isGeometrySafe = bw >= 100.0 && 
-                             (h - hf) <= 3.5 * bw &&
-                             (ribSpacing - bw) <= 750.0 // ACI 318M-14 9.8.1.4: clear spacing <= 750 mm (was 762.0, imperial 30in)
+        // ACI 9.8.1.1 to 9.8.1.4 limits. 9.8.1.3 reads "Overall depth of ribs shall not exceed 3.5 times
+        // the minimum width": overall depth is the full rib depth h, the sense the code uses in 9.3.1.1
+        // ("overall beam depth h"), not the stem below the topping. 9.8.1.8 sends a rib outside these
+        // limits to slab-and-beam design, so a rib that fails one is not joist construction.
+        // toppingThickness is not used here: 9.8.2.1.1 sets a topping minimum only for joists with
+        // permanent fillers, and this page carries no filler-type input.
+        val geometryWarnings = mutableListOf<String>()
+        if (bw < 100.0) {
+            geometryWarnings.add("ACI 318M-14 9.8.1.2: rib width ${bw.toInt()} mm < 100 mm minimum — outside joist construction, 9.8.1.8 requires slab-and-beam design")
+        }
+        if (h > 3.5 * bw) {
+            geometryWarnings.add("ACI 318M-14 9.8.1.3: overall rib depth ${h.toInt()} mm > 3.5 x rib width = ${(3.5 * bw).toInt()} mm — outside joist construction, 9.8.1.8 requires slab-and-beam design")
+        }
+        if ((ribSpacing - bw) > 750.0) {
+            geometryWarnings.add("ACI 318M-14 9.8.1.4: clear spacing between ribs ${(ribSpacing - bw).toInt()} mm > 750 mm — outside joist construction, 9.8.1.8 requires slab-and-beam design")
+        }
+        val isGeometrySafe = geometryWarnings.isEmpty()
 
         // Flexure Design — the steel is sized at the tension-controlled factor and the factor is then
         // verified from the computed strain state below (21.2.2), never left assumed.
@@ -184,7 +196,7 @@ class ACIJoistSlab : HordiSlabDesign {
             shearCapacity = phiVc,
             isSafe = isSafe,
             utilizationRatio = if (asProvided > 0) astRequired / asProvided else 2.0, // flexure: required over provided area
-            warnings = fitWarnings + flexureWarnings + shearWarnings + servWarnings,
+            warnings = geometryWarnings + fitWarnings + flexureWarnings + shearWarnings + servWarnings,
             codeNotes = listOf(
                 "Effective depth d = h - coverMm - mainBarDiaMm/2 = h - ${(coverMm + mainBarDiaMm / 2.0).toInt()} mm (caller inputs; previously fixed h - 25); linkDiaMm=${linkDiaMm.toInt()} accepted, not used in this effective-depth convention",
                 "As,min (ACI 318M-14 9.6.1.2) = ${asMin.toInt()} mm2/rib ${if (minGoverns) "GOVERNS" else "(flexure governs)"}",

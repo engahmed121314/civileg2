@@ -107,11 +107,13 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         if (toppingThickness < minTopping) {
             warnings.add("SBC 304-CR-2018 9.8.3.1: سماكة الـ topping ${ltr("%.0f mm".format(toppingThickness))} < الحد الأدنى ${ltr("%.1f mm".format(minTopping))} (الأكبر من 50 mm وصافي التباعد/12؛ 40 mm فقط مع قوالب بلوك إنشائية وفق 9.8.2.1.1)")
         }
-        // SBC 304-CR-2018 9.8.1.3: rib overall depth <= 3.5 x minimum rib width; 9.8.1.8 routes
-        // construction outside 9.8.1.1-4 to slab-and-beam design, so this stays a warning and the
-        // Table 9.3.1.1 deemed l/h check below still governs as beams.
-        if (totalThickness - toppingThickness > 3.5 * ribWidth) {
-            warnings.add("SBC 304 9.8.1.3: عمق الضلع (${ltr("%.0f mm".format(totalThickness - toppingThickness))}) > ${ltr("3.5 × %.0f mm".format(ribWidth))} (3.5 × عرض الضلع) — يُعامل كبلاطات وجسور وفق 9.8.1.8")
+        // SBC 304-CR-2018 9.8.1.3: "Overall depth of ribs shall not exceed 3.5 times the minimum width".
+        // Overall depth is the full rib depth h, the sense the code uses in 9.3.1.1 ("overall beam depth
+        // h"), not the stem below the topping. 9.8.1.8 routes construction outside 9.8.1.1-4 to
+        // slab-and-beam design, so this stays a warning and the Table 9.3.1.1 deemed l/h check below
+        // still governs as beams.
+        if (totalThickness > 3.5 * ribWidth) {
+            warnings.add("SBC 304 9.8.1.3: العمق الكلي للضلع (${ltr("%.0f mm".format(totalThickness))}) > ${ltr("3.5 × %.0f mm".format(ribWidth))} (3.5 × عرض الضلع) — يُعامل كبلاطات وجسور وفق 9.8.1.8")
         }
 
         // ══════════════════════════════════════════════════════════════════
