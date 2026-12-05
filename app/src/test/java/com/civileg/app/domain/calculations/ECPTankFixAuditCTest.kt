@@ -21,7 +21,7 @@ class ECPTankFixAuditCTest {
     @Test
     fun wallShearCapacity_usesEq429_notBentUpCap() {
         // Rectangular wall design (cantilever, stack sizing): H=3000 -> t = max(H/10, 250) = 300; cover 25 (Table 4-13, fcu>25);
-        // first bar tried is 12 mm -> d = 300-25-6 = 269 (steel 5 bars/m governs, spacing 200 >= 100, so 12 mm is kept)
+        // first bar tried is 12 mm -> d = 300-25-6 = 269 (12 mm is kept: its spacing 140 >= 100)
         val r = engine.calculateTank(6000.0, 4000.0, 3000.0, 2500.0, 30.0, 400.0, TankType.RECTANGULAR_GROUND)
         val check = r.safetyChecks.first { it.name == "Wall Shear Capacity" }
         val expected = 0.16 * sqrt(30.0 / 1.5) * 1000.0 * 269.0 / 1000.0 // 192.5 kN/m (Eq 4-29)
@@ -31,10 +31,11 @@ class ECPTankFixAuditCTest {
 
     @Test
     fun rectangularWall_minSteel_isFlexuralMinimumOrFiveBars() {
-        // Bending wall: rho_min(t=300) = 0.0015+0.0015*(100/400) = 0.001875 -> 562.5 mm2/m; 5 bars 12 mm = 565.5 mm2/m governs.
+        // Bending wall, t = 300: the band 4-3-2-7 هـ-١ gives 0.1875% -> 562.5 mm2/m, Table 6-14 gives 0.15% -> 450,
+        // and 6-5-2-2-1 (total 0.50% of Ac_req, half per face) gives 0.25% -> 750 mm2/m, which governs.
         // (The printed 6-61 tension-member minimum 0.4%/0.8% applies to the hoop steel of the circular wall, tested below.)
         val r = engine.calculateTank(6000.0, 4000.0, 3000.0, 2500.0, 30.0, 420.0, TankType.RECTANGULAR_GROUND)
-        assertTrue("asRequired=${r.wallReinforcement.astRequired}", r.wallReinforcement.astRequired >= 565.4)
+        assertEquals(750.0, r.wallReinforcement.astRequired, 0.5)
     }
 
     @Test
