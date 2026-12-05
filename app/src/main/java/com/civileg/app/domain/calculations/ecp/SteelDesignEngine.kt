@@ -113,7 +113,7 @@ class SteelDesignEngine {
         InputGuard.notNull("grade", grade)
         val Zx_mm3 = section.Zx // mm³
         // C-65: nominal capacity with local-buckling reduction (before C-65 it was always Fy·Zx
-        // and the page flagged noncompact/slender sections as not assessed).
+        // and noncompact/slender sections were given no capacity at all).
         val Mn = localBucklingMn(section, grade) // kN.m (القدرة الإسمية)
 
         // فحص الالتواء البعرضي (LTB)

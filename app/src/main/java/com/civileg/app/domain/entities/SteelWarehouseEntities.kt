@@ -42,7 +42,7 @@ data class SteelWarehouseInputs(
 
     // X-bracing: braced bay numbers (1-based along the length); null = default end bays.
     val bracedBays: List<Int>? = null,
-    // Lateral load carried by ONE braced panel (kN), entered by the user; null = force NOT ASSESSED.
+    // Lateral load carried by ONE braced panel (kN), entered by the user; null = no lateral force entered.
     val bracingLateralLoadKn: Double? = null,
     // Brace material and net section, entered by the user (AISC D2 tension check). No defaults are assumed.
     val braceFyMpa: Double? = null,
@@ -128,7 +128,7 @@ data class SteelConnectionDetail(
 /**
  * Preliminary column footing PLAN size from vertical gravity service load only.
  * Wind uplift, horizontal thrust, overturning, sliding, punching/flexure, thickness and
- * reinforcement are NOT ASSESSED. Null soil bearing => issued=false with a reason.
+ * reinforcement are outside this preliminary plan size. Null soil bearing => issued=false with a reason.
  */
 @Parcelize
 data class FootingPlanPreliminary(
@@ -161,7 +161,7 @@ data class BracingPreliminary(
     val lateralLoadPerPanelKn: Double? = null,
     val braceForceKn: Double? = null,
     val stressMpa: Double? = null,
-    /** Result of the AISC 360-16 D2 tension check: "PASS", "FAIL" or null when NOT ASSESSED. */
+    /** Result of the AISC 360-16 D2 tension check: "PASS", "FAIL", or null when the check was not run. */
     val tensionCheck: String? = null,
     val tensionUtilisation: Double? = null,
     /** ECP 205 Table 2.3 slenderness limit result (ECP selection only), else null. */
