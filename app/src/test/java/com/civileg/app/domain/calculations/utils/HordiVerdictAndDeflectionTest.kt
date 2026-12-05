@@ -6,6 +6,7 @@ import com.civileg.app.domain.calculations.base.SlabSupportCondition
 import com.civileg.app.domain.calculations.ecp.ECPHordiSlabDesign
 import com.civileg.app.domain.calculations.sbc.SBCJoistSlab
 import com.civileg.app.domain.entities.BarBondClass
+import com.civileg.app.domain.entities.SlabDesignResult
 import com.civileg.app.domain.entities.LoadCombination
 import org.junit.Assert.*
 import org.junit.Test
@@ -94,5 +95,47 @@ class HordiVerdictAndDeflectionTest {
         assertFalse(r.serviceabilityAssessed)
         assertFalse(r.isSafe)
         assertTrue(r.warnings.any { it.startsWith("Deflection check needs the support condition and loading") })
+    }
+
+    @Test fun `the engine marks its own missing-input warnings on the result`() {
+        val r = SBCJoistSlab().designHordiSlab(
+            fcu = 30.0, fy = 420.0, ribWidth = 150.0, ribSpacing = 600.0,
+            totalThickness = 250.0, toppingThickness = 60.0, span = 4.0,
+            designMoment = 5.0, designShear = 5.0, loadCombination = LoadCombination.DEAD_LIVE,
+            supportCondition = SlabSupportCondition.UNSPECIFIED, loadingApplicability = ordinary)
+        // The check that could not run says so on its own result; no reader re-reads its prose.
+        val missing = r.missingInputWarnings
+        assertNotNull(missing)
+        assertEquals(1, missing!!.size)
+        assertTrue(missing.single() in r.warnings)
+        val v = HordiVerdict.classify(r)
+        assertEquals(HordiVerdict.Kind.INCOMPLETE, v.kind)
+        assertTrue(v.failReasons.isEmpty())
+    }
+
+    @Test fun `a missing-input warning is never listed as a fail reason`() {
+        val missing = "Enter the inputs for the deflection check: support condition UNSPECIFIED"
+        val res = SlabDesignResult(
+            requiredReinforcement = 300.0, providedReinforcement = 200.0, barDiameter = 12.0,
+            barSpacing = 150.0, minThickness = 250.0, shearCapacity = 20.0, isSafe = false,
+            utilizationRatio = 1.5, warnings = listOf(missing, "Flexural capacity insufficient"),
+            bondClassAssessed = true, barBondClass = BarBondClass.DEFORMED,
+            serviceabilityAssessed = false, assessedFailure = true,
+            missingInputWarnings = listOf(missing))
+        val v = HordiVerdict.classify(res)
+        assertEquals(HordiVerdict.Kind.FAIL, v.kind)
+        assertEquals(listOf("Flexural capacity insufficient"), v.failReasons)
+    }
+
+    @Test fun `a legacy result without the field still classifies`() {
+        val res = SlabDesignResult(
+            requiredReinforcement = 300.0, providedReinforcement = 200.0, barDiameter = 12.0,
+            barSpacing = 150.0, minThickness = 250.0, shearCapacity = 20.0, isSafe = false,
+            utilizationRatio = 1.5, warnings = listOf("Flexural capacity insufficient"),
+            bondClassAssessed = true, barBondClass = BarBondClass.DEFORMED,
+            serviceabilityAssessed = true, assessedFailure = null)
+        val v = HordiVerdict.classify(res)
+        assertEquals(HordiVerdict.Kind.FAIL, v.kind)
+        assertEquals(listOf("Flexural capacity insufficient"), v.failReasons)
     }
 }

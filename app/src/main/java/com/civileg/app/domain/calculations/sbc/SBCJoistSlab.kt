@@ -88,6 +88,7 @@ class SBCJoistSlab : HordiSlabDesign {
         InputGuard.nonNegative("designShear", designShear)
 
         val warnings = mutableListOf<String>()
+        val missingInputWarnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
         // SBC 304 = ACI 318-14 format: cylinder strength fc' = 0.8*fcu, fy direct (no gamma_c/gamma_s)
@@ -235,7 +236,9 @@ class SBCJoistSlab : HordiSlabDesign {
         // NB: this engine's span arrives in METERS (see beff line below) — convert to mm.
         val serv = HordiDeemedToSatisfy.sbc(span * 1000.0, totalThickness, fy, supportCondition, loadingApplicability)
         if (!serv.evaluated) {
-            warnings.add("Deflection check needs the support condition and loading: ${serv.summary}")
+            val w = "Deflection check needs the support condition and loading: ${serv.summary}"
+            warnings.add(w)
+            missingInputWarnings.add(w)
         } else if (!serv.safe) {
             warnings.add("Deflection deemed-to-satisfy FAILED: ${serv.summary} — increase depth or satisfy the calculated deflection limits of SBC 304 9.3.2")
         } else {
@@ -263,6 +266,7 @@ class SBCJoistSlab : HordiSlabDesign {
             isSafe = isSafe,
             utilizationRatio = utilizationRatio,
             warnings = warnings,
+            missingInputWarnings = missingInputWarnings,
             codeNotes = codeNotes,
             bondClassAssessed = false, // bar surface/bond not assessed by this engine
             barBondClass = barBondClass, // caller selection carried for traceability, NOT assessed

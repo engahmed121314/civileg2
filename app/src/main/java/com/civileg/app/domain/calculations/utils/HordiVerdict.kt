@@ -12,20 +12,18 @@ object HordiVerdict {
 
     data class Verdict(val kind: Kind, val failReasons: List<String>, val inputsNeeded: List<String>)
 
-    /** Warnings that mean "an input or condition is missing", never a failed check. */
-    fun isMissingInputWarning(w: String) =
-        w.startsWith("Bar surface/bond class UNKNOWN") || w.startsWith("Deflection check needs the support condition and loading") || w.startsWith("Enter the inputs for the deflection check") ||
-            w.startsWith("ASSUMED INPUT") || w.contains("NOT MET with the assumed 50 mm topping")
-
     /**
      * Structured: uses [SlabDesignResult.assessedFailure], never warning text, to decide FAIL.
      * Legacy results (flag null): isSafe=false with bond AND deflection both assessed can only be a
-     * failed check, so FAIL; otherwise INCOMPLETE. Warning text is used only to LIST reasons.
+     * failed check, so FAIL; otherwise INCOMPLETE. Missing-input warnings are read from the structured
+     * [SlabDesignResult.missingInputWarnings] the engine filled, never from warning text.
      */
     fun classify(res: SlabDesignResult, extraFailReasons: List<String> = emptyList()): Verdict {
         val failed = res.assessedFailure ?: (!res.isSafe && res.bondClassAssessed && res.serviceabilityAssessed)
+        // The engine marks its own missing-input warnings on the result; nothing here reads text.
+        val missingInputs = (res.missingInputWarnings ?: emptyList()).toSet()
         val fails = buildList {
-            if (failed) addAll(res.warnings.filterNot { isMissingInputWarning(it) })
+            if (failed) addAll(res.warnings.filterNot { it in missingInputs })
             addAll(extraFailReasons)
         }.distinct()
         val needed = buildList {

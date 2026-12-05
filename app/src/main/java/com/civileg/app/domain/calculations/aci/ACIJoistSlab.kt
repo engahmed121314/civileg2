@@ -177,8 +177,11 @@ class ACIJoistSlab : HordiSlabDesign {
         val serv = HordiDeemedToSatisfy.aci(span, h, fy, supportCondition, loadingApplicability)
         val servNotes = mutableListOf<String>()
         val servWarnings = mutableListOf<String>()
+        val missingInputWarnings = mutableListOf<String>()
         if (!serv.evaluated) {
-            servWarnings.add("Deflection check needs the support condition and loading: " + serv.summary)
+            val w = "Deflection check needs the support condition and loading: " + serv.summary
+            servWarnings.add(w)
+            missingInputWarnings.add(w)
         } else if (!serv.safe) {
             servWarnings.add("Deflection deemed-to-satisfy FAILED: " + serv.summary + " — increase depth or satisfy ACI 318M-14 9.3.2 calculated deflection limits")
         } else {
@@ -197,6 +200,7 @@ class ACIJoistSlab : HordiSlabDesign {
             isSafe = isSafe,
             utilizationRatio = if (asProvided > 0) astRequired / asProvided else 2.0, // flexure: required over provided area
             warnings = geometryWarnings + fitWarnings + flexureWarnings + shearWarnings + servWarnings,
+            missingInputWarnings = missingInputWarnings,
             codeNotes = listOf(
                 "Effective depth d = h - coverMm - mainBarDiaMm/2 = h - ${(coverMm + mainBarDiaMm / 2.0).toInt()} mm (caller inputs; previously fixed h - 25); linkDiaMm=${linkDiaMm.toInt()} accepted, not used in this effective-depth convention",
                 "As,min (ACI 318M-14 9.6.1.2) = ${asMin.toInt()} mm2/rib ${if (minGoverns) "GOVERNS" else "(flexure governs)"}",

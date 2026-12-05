@@ -82,6 +82,7 @@ class ECPHordiSlabDesign : HordiSlabDesign {
         InputGuard.positive("mainBarDiaMm", mainBarDiaMm)
 
         val warnings = mutableListOf<String>()
+        val missingInputWarnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
         // Edition named by the clauses this engine implements (Eq 4-1/4-2, 4-9, 4-29, Tables 4-1 and 4-10 of ECP 203-2025), not the 2020 case-review constant.
         codeNotes.add("ECP 203-2025 limit-state rib estimate; γc=$GAMMA_C, γs=$GAMMA_S embedded, no φ factors")
@@ -221,13 +222,17 @@ class ECPHordiSlabDesign : HordiSlabDesign {
         // (machine-readable), not just the notes — an estimate cannot be accepted.
         val bondAssessed = barBondClass != BarBondClass.UNKNOWN
         if (!bondAssessed) {
-            warnings.add("Bar surface/bond class UNKNOWN — result is a conservative estimate and cannot be accepted; declare barBondClass to qualify")
+            val w = "Bar surface/bond class UNKNOWN — result is a conservative estimate and cannot be accepted; declare barBondClass to qualify"
+            warnings.add(w)
+            missingInputWarnings.add(w)
         }
         // ── Serviceability — Table 4-10 deemed-to-satisfy Ln/t (ribbed slabs) ──
         val serv = HordiDeemedToSatisfy.ecp(span, totalThickness, fy, supportCondition, loadingApplicability, ribWidth, ribSpacing)
         if (!serv.assessed) {
             // Unknown exemption conditions can never be SAFE: INCOMPLETE until declared/computed.
-            warnings.add("Enter the inputs for the deflection check: ${serv.summary}")
+            val w = "Enter the inputs for the deflection check: ${serv.summary}"
+            warnings.add(w)
+            missingInputWarnings.add(w)
         } else if (!serv.safe) {
             warnings.add("Deflection deemed-to-satisfy FAILED: ${serv.summary} — increase depth or verify by detailed deflection calculation (§4-4-9)")
         } else {
@@ -250,6 +255,7 @@ class ECPHordiSlabDesign : HordiSlabDesign {
             isSafe = isSafe,
             utilizationRatio = utilizationRatio,
             warnings = warnings,
+            missingInputWarnings = missingInputWarnings,
             codeNotes = codeNotes,
             bondClassAssessed = bondAssessed,
             barBondClass = barBondClass,

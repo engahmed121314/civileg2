@@ -254,7 +254,10 @@ data class StressCheckResult(
     val isTransferSafe: Boolean = false,
     val isServiceSafe: Boolean = false,
     val criticalLocation: String = "Midspan",
-    val notes: List<String> = emptyList()
+    val notes: List<String> = emptyList(),
+    /** The subset of notes that reports a failed or unmet condition. Filled by the engine that
+     *  produced the result so no reader has to classify prose. */
+    val warnings: List<String> = emptyList()
 ) {
     val overallSafe: Boolean get() = isTransferSafe && isServiceSafe
 }
@@ -286,7 +289,10 @@ data class UltimateStrengthResult(
     /** One sentence for the shear row, built by the engine: which case governed, and in the
      *  web-reinforcement case the requirement plus the input that is missing. Empty when the lane
      *  produces no ECP verdict. The exporter renders this and recomputes nothing. */
-    val shearVerdictReason: String = ""
+    val shearVerdictReason: String = "",
+    /** The subset of notes that reports a failed or unmet condition, including the ECP shear
+     *  requirement. Filled by the engine so the design summary never classifies prose. */
+    val warnings: List<String> = emptyList()
 ) {
     val overallSafe: Boolean get() = isFlexureSafe && isShearSafe && isTorsionSafe
 }
@@ -316,7 +322,9 @@ data class AnchorageZoneResult(
     val stirrupLegs: Int = 2,
     val zoneLength: Double = 0.0,
     val isAdequate: Boolean = false,
-    val notes: List<String> = emptyList()
+    val notes: List<String> = emptyList(),
+    /** The subset of notes that reports a failed or unmet condition. Filled by the engine. */
+    val warnings: List<String> = emptyList()
 )
 
 /**
@@ -332,7 +340,9 @@ data class PTDeflectionResult(
     val allowableDeflection: Double = 0.0,
     val isSafe: Boolean = false,
     val preCamber: Double = 0.0,
-    val notes: List<String> = emptyList()
+    val notes: List<String> = emptyList(),
+    /** The subset of notes that reports a failed or unmet condition. Filled by the engine. */
+    val warnings: List<String> = emptyList()
 )
 
 /**

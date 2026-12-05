@@ -266,9 +266,10 @@ class PostTensionedTest {
         assertTrue(c.applicable)
         assertTrue(c.sectionAdequate)
         assertTrue(c.webReinforcementRequired)
-        val notes = ecpShearNotes(c)
+        val notes = ecpShearNotes(c).notes
         assertTrue(notes.any { it.contains("0.8 t floor") })
         assertTrue(notes.any { it.contains("web reinforcement required") })
+        assertTrue(ecpShearNotes(c).warnings.any { it.contains("web reinforcement required") })
         assertTrue(notes.any { it.contains("Qu dp/Mu = 0.256 <= 1.0") })
     }
 
@@ -295,9 +296,15 @@ class PostTensionedTest {
         assertTrue(c.applicable)
         assertTrue(c.sectionAdequate)
         assertFalse(c.webReinforcementRequired)
-        val notes = ecpShearNotes(c)
+        val notes = ecpShearNotes(c).notes
         assertTrue(notes.any { it.contains("tendon centroid 1100.0 mm governs") })
         assertTrue(notes.any { it.contains("concrete alone carries the shear") })
+        assertTrue(ecpShearNotes(c).warnings.isEmpty())
+        // This pass line carries the exact phrase the removed substring filter matched
+        // ("web reinforcement required"), so a text scan promoted a concrete-alone pass into the
+        // design warnings. Named here so reintroducing the filter goes red.
+        assertTrue(notes.any { it.contains("no web reinforcement required by this clause") })
+        assertFalse(ecpShearNotes(c).warnings.any { it.contains("web reinforcement required") })
     }
 
     @Test
@@ -349,8 +356,8 @@ class PostTensionedTest {
         assertFalse(gate.applicable)
         assertTrue(gate.qcu.isNaN())
         assertTrue(gate.vcu.isNaN())
-        assertTrue(ecpShearNotes(gate).any { it.contains("does not permit this equation") })
-        assertFalse(ecpShearNotes(gate).any { it.contains("web reinforcement required") })
+        assertTrue(ecpShearNotes(gate).notes.any { it.contains("does not permit this equation") })
+        assertFalse(ecpShearNotes(gate).notes.any { it.contains("web reinforcement required") })
 
         // Moment condition: Q_u d_p / M_u = 227000 x 640 / 100e6 = 1.4528, above the 1.0 the clause states.
         val ratio = ecpShearCheck(
@@ -362,7 +369,7 @@ class PostTensionedTest {
         assertFalse(ratio.momentConditionMet)
         assertFalse(ratio.applicable)
         assertTrue(ratio.vcu.isNaN())
-        assertTrue(ecpShearNotes(ratio).any { it.contains("condition is not met") })
+        assertTrue(ecpShearNotes(ratio).notes.any { it.contains("condition is not met") })
     }
 
     @Test
@@ -375,7 +382,7 @@ class PostTensionedTest {
         )
         assertEquals(4.166667, c.qu, 1e-6)
         assertFalse(c.sectionAdequate)
-        assertTrue(ecpShearNotes(c).any { it.contains("the section is inadequate") })
+        assertTrue(ecpShearNotes(c).notes.any { it.contains("the section is inadequate") })
     }
 
     @Test
@@ -547,5 +554,22 @@ class PostTensionedTest {
     fun `cover below the exposure minimum is reported`() {
         val result = ecp.designPostTensioned(beamInput().copy(cover = 20.0))
         assertTrue(result.warnings.any { it.contains("cover") })
+    }
+
+    @Test
+    fun `design promotes each check's own warnings and never scans its notes`() {
+        val result = ecp.designPostTensioned(beamInput())
+        val checks = listOf(
+            result.stressCheck.notes to result.stressCheck.warnings,
+            result.ultimateStrength.notes to result.ultimateStrength.warnings,
+            result.anchorageZone.notes to result.anchorageZone.warnings,
+            result.deflection.notes to result.deflection.warnings
+        )
+        for ((notes, own) in checks) {
+            // What the check marked as a warning reaches the design result...
+            assertTrue(result.warnings.containsAll(own))
+            // ...and no other line of its notes is promoted by matching text.
+            assertTrue(result.warnings.filter { it in notes }.all { it in own })
+        }
     }
 }

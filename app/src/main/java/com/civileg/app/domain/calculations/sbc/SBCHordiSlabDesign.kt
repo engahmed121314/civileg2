@@ -87,6 +87,7 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         InputGuard.notNull("loadCombination", loadCombination)
 
         val warnings = mutableListOf<String>()
+        val missingInputWarnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
         // ══════════════════════════════════════════════════════════════════
@@ -250,7 +251,9 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         // ── Serviceability — Table 9.3.1.1 deemed-to-satisfy l/h (joist per §9.8.1) ──
         val serv = HordiDeemedToSatisfy.sbc(span, totalThickness, fy, supportCondition, loadingApplicability)
         if (!serv.evaluated) {
-            warnings.add("Enter the inputs for the deflection check: ${serv.summary}")
+            val w = "Enter the inputs for the deflection check: ${serv.summary}"
+            warnings.add(w)
+            missingInputWarnings.add(w)
         } else if (!serv.safe) {
             warnings.add("Deflection deemed-to-satisfy FAILED: ${serv.summary} — increase depth or satisfy the calculated deflection limits of SBC 304 9.3.2")
         } else {
@@ -277,6 +280,7 @@ class SBCHordiSlabDesign : HordiSlabDesign {
             isSafe = isShearSafe && isFlexureSafe && ribLayoutOk && discriminant > 0 && rhoFinal <= rhoBal * 1.5 && serv.assessed && serv.safe && bondAssessed,
             utilizationRatio = if (RnBal > 0) Rn / RnBal else 2.0,
             warnings = warnings,
+            missingInputWarnings = missingInputWarnings,
             codeNotes = codeNotes,
             bondClassAssessed = bondAssessed,
             barBondClass = barBondClass, // caller selection carried for traceability

@@ -167,7 +167,11 @@ data class SlabDesignResult(
      * (two-way strips: both directions are main steel) or not implemented. */
     val secondaryReinforcement: Double = 0.0,
     val secondaryBarDiameter: Double = 0.0,
-    val secondaryBarSpacing: Double = 0.0
+    val secondaryBarSpacing: Double = 0.0,
+    /** Warnings that mean an input or condition is missing, so they can never be read as a failed
+     *  check. The engine that produced the result fills this list; readers classify from it and never
+     *  from warning text. NULL on payloads that predate the field. */
+    val missingInputWarnings: List<String>? = null
 ) : Parcelable {
     /** Engineering acceptance: the numeric aggregate AND every qualification
      * dimension. Derived, never stored — it cannot drift from its components
