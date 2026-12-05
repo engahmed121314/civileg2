@@ -241,4 +241,38 @@ class ECPAdvancedSlabTest {
         assertEquals(471.9, result.flexureResult.requiredReinforcement, 20.0)
     }
 
+
+    /**
+     * The friction loss is the one loss that depends on the span: Pj x (1 - exp(-(K L + mu theta))) with K = 0.004,
+     * mu = 0.2 and theta = 0.05 L. On a 5.0 m tendon at 1000 kN that is 1000 x (1 - exp(-0.07)) = 67.61 kN, and it
+     * lifts the total loss to 192.6 kN, 19.3 per cent. With the span entered as 0.005 m the loss came out 0.07 kN.
+     */
+    @Test
+    fun testPostTensioned_frictionLossFollowsTheSpan() {
+        val slabType = SlabType.PostTensioned(
+            thickness = 200.0,
+            shortSpan = 5.0,
+            longSpan = 6.0,
+            tendonType = TendonType.BONDED,
+            prestressForce = 1000.0,
+            eccentricity = 50.0,
+            supportConditions = supportConditions
+        )
+
+        val result = engine.designSlab(
+            slabType = slabType,
+            fcu = 30.0,
+            fy = 420.0,
+            deadLoad = 5.0,
+            liveLoad = 3.0,
+            inventory = null,
+            loadCombination = LoadCombination.DEAD_LIVE
+        )
+
+        val losses = result.postTensionCalculations!!.losses
+        assertEquals(67.61, losses.friction, 0.5)
+        assertEquals(192.61, losses.totalLoss, 1.0)
+        assertEquals(19.26, losses.totalLossPercentage, 0.1)
+    }
+
 }

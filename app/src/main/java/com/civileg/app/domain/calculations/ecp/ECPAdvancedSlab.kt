@@ -568,7 +568,7 @@ class ECPAdvancedSlab {
         // حساب خسائر ما قبل الشد حسب ECP 203 البند 9-5
         val Pj = slab.prestressForce  // kN - قوة الشد الأولية
         val fpi = 1400.0  // MPa - إجهاد الشد الأولي (تقريبي لأسلاك 7-طن)
-        val L = slab.shortSpan / 1000.0  // m
+        val L = slab.shortSpan  // m - the page labels the span in metres
         
         // 1. خسارة الانضغاط المرن (Elastic Shortening) ≈ 2%
         val elasticShortening = 0.02 * Pj
