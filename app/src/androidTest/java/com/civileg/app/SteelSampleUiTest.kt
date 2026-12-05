@@ -231,7 +231,7 @@ class SteelSampleUiTest {
             "logcat -d -v brief -s EnglishPdfReporter:V ExportManager:V SteelViewModel:V AndroidRuntime:V System.err:V"
         )
         val text = ParcelFileDescriptor.AutoCloseInputStream(pfd).bufferedReader().use { it.readText() }
-        text.lineSequence().takeLast(tail).joinToString("\n")
+        text.lineSequence().toList().takeLast(tail).joinToString("\n")
     }.getOrDefault("(logcat unavailable)")
 
     /**
