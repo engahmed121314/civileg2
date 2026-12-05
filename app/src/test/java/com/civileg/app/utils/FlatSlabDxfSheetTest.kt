@@ -52,6 +52,7 @@ class FlatSlabDxfSheetTest {
         val verdictLine = dxf.lines().firstOrNull { it.contains("VERDICT:") }
         assertNotNull("the sheet must carry a verdict line", verdictLine)
         assertFalse("the status token is not printed on the sheet", verdictLine!!.contains("NOT ASSESSED"))
+        assertFalse("the sheet never sends the reader to another document", dxf.contains("SEE PDF REPORT"))
     }
 
     /**

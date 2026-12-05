@@ -335,13 +335,16 @@ object FlatSlabDxfSheet {
         } else {
             notes.add("PUNCHING: CONCRETE ALONE CARRIES Vu - NO SHEAR REINFORCEMENT REQUIRED")
         }
-        if (res.notAssessedReason != null) {
-            // No verdict exists for this panel: the line states the clause condition that governs it.
-            val reason = res.notAssessedReason
-            notes.add("VERDICT: " + if (reason.all { it.code < 128 }) reason else "SEE PDF REPORT")
-        } else {
-            notes.add(if (res.isSafe) "VERDICT: SAFE" else "VERDICT: FAIL - SEE PDF REPORT")
-        }
+        // The line states the condition that governs the panel, or names the checks that failed. It never sends the
+        // reader to another document: the sheet is the document the engineer holds.
+        notes.add(
+            FlatSlabSheetVerdict.line(
+                reasonEn = res.notAssessedReasonEn,
+                reason = res.notAssessedReason,
+                isSafe = res.isSafe,
+                failing = res.safetyChecks.filter { !it.passed && !it.informational }.map { it.name }
+            )
+        )
         if (res.dropRequired && !hasDrop) notes.add("CALC CALLS FOR A DROP PANEL - NOT DIMENSIONED IN THE INPUTS")
         notes.add("NO OPENINGS IN THIS DESIGN. OPENINGS NEAR COLUMNS REQUIRE A PUNCHING RECHECK.")
         notes.add("REBAR: 12 m STOCK; A BAR OVER 12 m IS SPLICED, LAP = 1.3 lb (ECP 203-2025 4-2-5-4-4-1). NO FIELD CRANKS IN A FLAT SLAB.")
