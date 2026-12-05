@@ -19,7 +19,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import com.civileg.app.domain.calculations.InputGuard
-import com.civileg.app.domain.entities.DesignCode
 import kotlin.math.*
 
 // ============================================================================
@@ -65,7 +64,6 @@ fun ProfessionalSoilStructureDrawing(
     // The elevation view renders no GWT line until a value is entered.
     waterTableDepthM: Double? = null,
     viewMode: Int = 0,
-    designCode: DesignCode = DesignCode.ECP,
     resultSummary: DrawingResultSummary? = null,
     modifier: Modifier = Modifier
 ) {
@@ -77,7 +75,6 @@ fun ProfessionalSoilStructureDrawing(
     InputGuard.positive("soilBearingCapacityKpa", soilBearingCapacityKpa)
     InputGuard.positive("cover", cover)
 
-    val codeLabel = designCode.version
     val cfg = drawingDimensionsConfig()
 
     Canvas(modifier = modifier.fillMaxWidth().fillMaxSize()) {
@@ -121,7 +118,7 @@ fun ProfessionalSoilStructureDrawing(
         val headerH = cfg.headerHeight + 10f
 
         // ── Header band ───────────────────────────────────────────────────
-        drawSoilStructureHeader(W, cfg, codeLabel, textColor)
+        drawSoilStructureHeader(W, cfg, textColor)
 
         // ── View Mode Routing ──────────────────────────────────────────────
         when (viewMode) {
@@ -137,7 +134,7 @@ fun ProfessionalSoilStructureDrawing(
                     concreteFill, concreteStroke, concreteLight,
                     soilBrown, soilSandColor, soilClayColor, waterBlue,
                     pressureColor, allowableColor, unsafeColor, warningColor,
-                    dimColor, textColor, cfg, designCode
+                    dimColor, textColor, cfg
                 )
             }
             2 -> {
@@ -194,7 +191,7 @@ fun ProfessionalSoilStructureDrawing(
                     concreteFill, concreteStroke, concreteLight,
                     soilBrown, soilSandColor, soilClayColor, waterBlue,
                     pressureColor, allowableColor, unsafeColor, warningColor,
-                    dimColor, textColor, cfg, designCode
+                    dimColor, textColor, cfg
                 )
 
                 // Top-Right: Foundation Plan & Kern
@@ -255,7 +252,7 @@ fun ProfessionalSoilStructureDrawing(
 
 private fun DrawScope.drawSoilStructureHeader(
     W: Float, cfg: DrawingDimensionsConfig,
-    codeLabel: String, textColor: Color
+    textColor: Color
 ) {
     val hBg = Color(0xFF263238)
     drawRect(color = hBg, topLeft = Offset(0f, 0f), size = Size(W, cfg.headerHeight))
@@ -279,8 +276,7 @@ private fun DrawScope.drawSoilStructureElevation(
     concreteFill: Color, concreteStroke: Color, concreteLight: Color,
     soilBrown: Color, soilSandColor: Color, soilClayColor: Color, waterBlue: Color,
     pressureColor: Color, allowableColor: Color, unsafeColor: Color, warningColor: Color,
-    dimColor: Color, textColor: Color, cfg: DrawingDimensionsConfig,
-    designCode: DesignCode
+    dimColor: Color, textColor: Color, cfg: DrawingDimensionsConfig
 ) {
     // Degenerate zone (tiny/negative canvas while scrolling or off-screen): nothing safe to draw.
     if (width <= 0f || height <= 0f) return
