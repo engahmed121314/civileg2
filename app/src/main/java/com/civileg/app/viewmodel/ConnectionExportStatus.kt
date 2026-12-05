@@ -34,17 +34,25 @@ internal object ConnectionExportStatus {
  * of [onFile] and [onError] runs.
  */
 internal object ConnectionPdfExport {
-    fun failureMessage(label: String, cause: Throwable?): String =
-        if (cause == null) "$label PDF export failed: no file was produced. The reason is in the app log (EnglishPdfReporter, ExportManager)."
-        else "$label PDF export failed: ${cause.message?.takeIf { it.isNotBlank() } ?: cause.javaClass.simpleName}"
+    const val GENERATION = "generation"
+    const val FILE_WRITE = "file write"
+
+    /** [step] says which stage failed: [GENERATION] (the report writer returned nothing or threw) or [FILE_WRITE] (it returned a file that is missing or empty). */
+    fun failureMessage(label: String, step: String, cause: Throwable?): String =
+        if (cause == null) "$label PDF export failed at $step: no file was produced. The reason is in the app log (EnglishPdfReporter, ExportManager)."
+        else "$label PDF export failed at $step: ${cause.message?.takeIf { it.isNotBlank() } ?: cause.javaClass.simpleName}"
 
     fun run(label: String, generate: () -> File?, onFile: (File) -> Unit, onError: (String) -> Unit) {
         val file = try {
             generate()
         } catch (t: Throwable) {
-            onError(failureMessage(label, t))
+            onError(failureMessage(label, GENERATION, t))
             return
         }
-        if (file == null) onError(failureMessage(label, null)) else onFile(file)
+        when {
+            file == null -> onError(failureMessage(label, GENERATION, null))
+            !file.exists() || file.length() == 0L -> onError("$label PDF export failed at $FILE_WRITE: ${file.name} is missing or empty after generation.")
+            else -> onFile(file)
+        }
     }
 }
