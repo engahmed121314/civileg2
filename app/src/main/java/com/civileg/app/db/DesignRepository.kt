@@ -379,6 +379,7 @@ class DesignRepository @Inject constructor(
             // Capacity numbers are not stored: flexure/shear are unassessed (see result.unassessed).
             put("verdict", result.verdict.name)
             put("unassessed", org.json.JSONArray(result.unassessed))
+            put("basisNotes", org.json.JSONArray(result.basisNotes))
             put("quantitiesProvisional", result.unassessed.isNotEmpty() || !result.sourceVerified)
         }.toString()
         saveGeneralDesign(

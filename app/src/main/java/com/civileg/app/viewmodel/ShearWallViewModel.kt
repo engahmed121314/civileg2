@@ -87,8 +87,8 @@ internal fun shearWallPdfInputs(state: ShearWallUiState): Map<String, String> {
 /** Rows of the PDF results table for the calculated snapshot [state]. Rows that exist for one code only are shown for that code only. */
 internal fun shearWallPdfResults(state: ShearWallUiState, res: ShearWallResult): Map<String, String> {
     val resultsMap = mutableMapOf<String, String>()
-    // A verdict row prints only when a verdict was reached: an incomplete design carries no status text.
-    if (res.verdict != ShearWallVerdict.INCOMPLETE) resultsMap["Overall verdict"] = res.verdict.name
+    // A design short of complete says so: the row prints PRELIMINARY, never an empty cell that reads as a pass.
+    resultsMap["Overall verdict"] = if (res.verdict == ShearWallVerdict.INCOMPLETE) "PRELIMINARY" else res.verdict.name
     resultsMap["Code basis"] = if (state.designCode == "ACI") "ACI 318-14 evaluated from SBC 304-CR-18 text" else state.designCode
     resultsMap["Vertical Rebar"] = "${res.verticalReinforcement.bars}Φ${res.verticalReinforcement.diameter} @ ${res.verticalReinforcement.spacing}mm"
     resultsMap["Horizontal Rebar"] = "${res.horizontalReinforcement.bars}Φ${res.horizontalReinforcement.diameter} @ ${res.horizontalReinforcement.spacing}mm"
@@ -337,7 +337,7 @@ class ShearWallViewModel @Inject constructor(
         val inp = state.resultInput ?: return null
         val lines = mutableListOf("ONE STORY ELEVATION. BOUNDARY ELEMENT AND COUPLING BEAM STEEL NOT DRAWN.")
         lines.add("CODE: ${snap.designCode}" + (if (snap.designCode == "ACI") " (ACI 318-14 EVALUATED FROM SBC 304-CR-18 TEXT)" else ""))
-        if (res.verdict != com.civileg.app.domain.ShearWallVerdict.INCOMPLETE) lines.add("VERDICT: ${res.verdict.name}")
+        lines.add("VERDICT: " + if (res.verdict == com.civileg.app.domain.ShearWallVerdict.INCOMPLETE) "PRELIMINARY" else res.verdict.name)
         res.safetyChecks.forEach { lines.add("${it.name}: ${"%.3f".format(it.value)} / ${"%.3f".format(it.limit)} ${it.unit} ${if (it.isSafe) "PASS" else "FAIL"}") }
         return com.civileg.app.utils.ElementDxfDrawings.wallElevation(
             title = "SHEAR WALL ${snap.wallType.displayName}",

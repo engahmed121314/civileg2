@@ -91,7 +91,9 @@ class ShearWallPdfRowsTest {
         assertFalse(rows.containsKey("Wall shear"))
         assertFalse(rows.containsKey("Flexure"))
         assertFalse(rows.containsKey("Not assessed"))
-        assertFalse(rows.containsKey("Overall verdict"))   // incomplete design: no verdict row is printed
+        // An incomplete design now states PRELIMINARY instead of printing no verdict row at all: the page
+        // and the report both say what they do not cover rather than leaving the reader to notice a gap.
+        assertEquals("PRELIMINARY", rows["Overall verdict"])
         assertFalse(rows.values.any { it.contains("NOT ASSESSED") || it.contains("not assessed") })
     }
 }
