@@ -43,8 +43,7 @@ class StairLandingPathTest {
         val large = square(3000.0)
         assertTrue(small.landingRebar != large.landingRebar)
         val rowOf = { r: CalculatorEngine.StairResult ->
-            // The engine attaches a net-quantity review that withholds the fabrication schedule; the row geometry is tested without it.
-            BbsGenerator.generateStairBbs("ST1", r.copy(quantityReview = null), r.stairWidthMm).first { it.barMark == "05" }
+            BbsGenerator.generateStairBbs("ST1", r, r.stairWidthMm).first { it.barMark == "05" }
         }
         val a = rowOf(small)
         val b = rowOf(large)
