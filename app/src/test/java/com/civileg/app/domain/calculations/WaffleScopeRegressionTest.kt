@@ -257,10 +257,13 @@ class WaffleScopeRegressionTest {
     }
 
     @Test fun `overstressed rib is not accepted by inventing a solid extension`() {
-        // h 250 mm is inside the concrete-only limit, so the 36 kN demand is compared with Vc and fails.
+        // h 250 mm is inside the concrete-only limit, but Mu is past what any layout carries: flexure is refused, the 36 kN shear demand
+        // (statics: 10 kN/m2 x 1.2 m x 6 m / 2) is still reported, and the rib is not accepted.
         val r = engine.designRib(30.0,400.0,150.0,250.0,1200.0,6000.0,10.0,LoadCombination.DEAD_LIVE)
+        assertEquals(36.0, r.shearDemandKn, 0.01)
+        assertFalse(r.flexureIsSafe)
+        assertFalse(r.isSafe)
         assertFalse(r.shearReinforcement.isSafe)
-        assertTrue(r.shearReinforcement.utilizationRatio > 1.0)
         // At 300 mm the shear is withheld, never replaced by a number; the rib is still not accepted.
         val deep = engine.designRib(30.0,400.0,150.0,300.0,1200.0,6000.0,10.0,LoadCombination.DEAD_LIVE)
         assertFalse(deep.shearReinforcement.isSafe)

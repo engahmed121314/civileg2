@@ -48,9 +48,12 @@ class WaffleRibHandCalcTest {
         // doubling the spacing doubles w once: Vu goes 18 -> 36 kN, never 72 (no second factoring)
         assertEquals(18.0, a.shearDemandKn, 0.01)
         assertEquals(36.0, b.shearDemandKn, 0.01)
-        // 36 kN exceeds Vc, so the wide-spaced rib fails its shear check
+        // The wide rib's Mu is past what any layout carries, so flexure is refused. The 36 kN above is statics and stays a real number;
+        // the shear capacity needs the depth of a designed layout, so none is stated and the shear is not reported as passing.
+        assertFalse(b.flexureIsSafe)
+        assertFalse(b.isSafe)
+        assertTrue(b.shearReinforcement.concreteShearCapacity.isNaN())
         assertFalse(b.shearReinforcement.isSafe)
-        assertTrue(b.shearReinforcement.utilizationRatio > 1.0)
     }
 
 }

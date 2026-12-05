@@ -110,7 +110,10 @@ object WaffleRibCalc {
                 "Rib flexure NOT ASSESSED: Mu ${f(mu)} kN.m is past the largest moment a ${f0(ribWidth)} mm rib carries in single reinforcement, ${f(maxMAtBest)} kN.m (ECP 203-2025 Eq 4-4 with Table 4-1, at d = ${f0(dBest)} mm). No bar layout is issued: enlarge the rib or its depth, or design compression steel, which is not done here"
             else
                 "Rib flexure NOT ASSESSED: no arrangement of the allowed bars carries Mu ${f(mu)} kN.m inside a ${f0(ribWidth)} mm web at ${f0(ribHeight)} mm depth. No bar layout is issued: widen the web or enlarge the rib"
-            return refused(reason, mu, maxMAtBest, ribSpacing, warnings, codeNotes)
+            // Shear demand is statics (load, spacing, span), so a flexure refusal does not take it away. The shear capacity needs the
+            // effective depth of a designed layout; none exists here, so it stays unstated.
+            val demandWithoutLayout = if (shear != null && shear.inadmissible == null && !shear.atD) vu else Double.NaN
+            return refused(reason, mu, maxMAtBest, ribSpacing, demandWithoutLayout, warnings, codeNotes)
         }
         val c = BeamBarLayout.choose(cands, mu)
         val dia = c.dia.toInt()
@@ -199,6 +202,7 @@ object WaffleRibCalc {
         muKnM: Double,
         maxMKnM: Double?,
         ribSpacing: Double,
+        shearDemandKn: Double,
         warnings: MutableList<String>,
         codeNotes: MutableList<String>
     ): WaffleSlabDesign.RibDesignResult {
@@ -215,7 +219,7 @@ object WaffleRibCalc {
             codeNotes = codeNotes.toList(),
             rowsPerRow = emptyList(),
             ribEffectiveDepthMm = 0.0,
-            shearDemandKn = Double.NaN,
+            shearDemandKn = shearDemandKn,
             utilizationIsFailureMarker = true,
             flexureUtilization = Double.POSITIVE_INFINITY,
             flexureIsSafe = false,

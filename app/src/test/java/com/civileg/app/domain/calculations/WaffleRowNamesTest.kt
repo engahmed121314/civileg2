@@ -21,8 +21,11 @@ class WaffleRowNamesTest {
     private val page = WaffleSlabInput(supportCase = WaffleSlabDesign.SupportCase.ON_BEAMS)
     private val ecp = ECPWaffleSlabDesign()
 
-    private fun res(rel: String): File =
-        listOf(File("src/main/$rel"), File("app/src/main/$rel")).first { it.exists() }
+    /** [rel] is relative to the src folder, e.g. "main/res/values/x.xml". The failure names every path tried. */
+    private fun res(rel: String): File {
+        val tried = listOf(File("src/$rel"), File("app/src/$rel"))
+        return tried.firstOrNull { it.exists() } ?: error("resource $rel not found, tried: ${tried.map { it.absolutePath }}")
+    }
 
     private fun emittedNames(): Set<String> {
         val names = linkedSetOf<String>()
