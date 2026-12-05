@@ -702,7 +702,7 @@ class SBCBeam : BeamDesign {
         return 0.85 * beta1 * (fcPrime / fy) * 0.375
     }
 
-    override fun getMinShearReinforcementRatio(): Double {
+    fun getMinShearReinforcementRatio(): Double {
         // SBC 304 §9.6.3.3: approximate value for fy=420 MPa
         return getMinShearReinforcementRatio(fy = DEFAULT_FY)
     }
