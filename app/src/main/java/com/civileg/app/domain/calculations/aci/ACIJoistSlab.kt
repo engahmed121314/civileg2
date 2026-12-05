@@ -234,7 +234,7 @@ class ACIJoistSlab : HordiSlabDesign {
             bondClassAssessed = false, // bar surface/bond not assessed by this engine
             barBondClass = barBondClass, // caller selection carried for traceability, NOT assessed
             serviceabilityAssessed = serv.assessed, // ACI 318M-14 Table 9.3.1.1 deemed-to-satisfy when support+loading explicitly declared
-            assessedFailure = !isGeometrySafe || !coverOk || !toppingOk || !isFlexureSafe || !isShearSafe || (serv.evaluated && !serv.safe)
+            assessedFailure = !isGeometrySafe || !coverOk || !toppingOk || asProvided < astRequired || !isFlexureSafe || !isShearSafe || (serv.evaluated && !serv.safe)
         )
     }
 }

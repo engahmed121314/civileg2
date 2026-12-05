@@ -271,7 +271,7 @@ class SBCJoistSlab : HordiSlabDesign {
             bondClassAssessed = false, // bar surface/bond not assessed by this engine
             barBondClass = barBondClass, // caller selection carried for traceability, NOT assessed
             serviceabilityAssessed = serv.assessed, // Table 9.3.1.1 deemed-to-satisfy performed
-            assessedFailure = !(isGeometrySafe && isShearSafe && rho <= rhoMax) || (serv.evaluated && !serv.safe),
+            assessedFailure = !(isGeometrySafe && isShearSafe && isAdequatelyProvided && rho <= rhoMax) || (serv.evaluated && !serv.safe),
             utilizationIsFailureMarker = !(Vc > 0), // the 2.0 fallback, no measured ratio
             utilizationMarkerCheck = if (!(Vc > 0)) "concrete shear capacity is zero at the entered strength, so no ratio exists" else null
         )
