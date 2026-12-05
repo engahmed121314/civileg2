@@ -1081,7 +1081,8 @@ class ACIAdvancedSlab {
             is SlabType.Waffle -> slab.totalThickness * 0.55
             is SlabType.FlatSlab -> slab.thickness + slab.dropPanelThickness * 0.15
             is SlabType.Precast -> slab.thickness + slab.toppingThickness
-            else -> 200.0
+            is SlabType.FlatPlate -> slab.thickness
+            is SlabType.PostTensioned -> slab.thickness
         }
         // area is square metres and the thickness is millimetres, so cubic metres is area x thickness / 1000.
         return area * effectiveThickness / 1000.0  // m³
