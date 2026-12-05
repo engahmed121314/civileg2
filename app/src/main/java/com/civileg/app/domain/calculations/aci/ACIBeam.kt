@@ -246,42 +246,39 @@ class ACIBeam : BeamDesign {
         supportCondition: SupportCondition,
         fy: Double
     ): DeflectionCheckResult {
-        // ACI 318 §24.2 minimum-thickness table is fy-based via its own
-        // constants; the shared-interface fy parameter is accepted here for
-        // parity but does not change the ACI span/depth ratios.
+        // ACI 318 Table 9.3.1.1 gives the minimum depth h of a nonprestressed beam, and 9.3.1.1.1 modifies it:
+        // "For fy other than 420 MPa, the expressions in Table 9.3.1.1 shall be multiplied by (0.4 + fy/700)".
+        // The expressions are minimum depths, so the allowed span/depth is DIVIDED by the factor. Multiplying it
+        // (the previous code) demanded a deeper beam than the code at fy < 420 and allowed a shallower one at fy > 420.
         InputGuard.positive("span", span)
         InputGuard.positive("totalDepth", totalDepth)
-        // Simplified ratio method per ACI Table 24.2.2
+        // Simplified ratio method: simply supported l/16, both ends continuous l/21, cantilever l/8.
+        // One end continuous (l/18.5) has no SupportCondition value; CONTINUOUS takes the both-ends limit.
         val basicRatio = when (supportCondition) {
             SupportCondition.SIMPLY_SUPPORTED -> 16.0
             SupportCondition.CONTINUOUS -> 21.0
             SupportCondition.CANTILEVER -> 8.0
         }
 
-        // [FIX] ACI 318 Table 24.2.2 footnote: multiply by (0.4 + fy/700)
-        // when fy ≠ 420 MPa. reinforcementRatio carries fy when caller passes it
-        // as fy-value directly; fall back to DEFAULT_FY when ≤ 0.
-        // Bug was: fyFactor = 0.4 + DEFAULT_FY/DEFAULT_FY = 1.4, then min(1.0, 1.4) = 1.0 always.
-        val fyForFactor = if (reinforcementRatio > 0) reinforcementRatio else DEFAULT_FY
+        // The fy argument is the steel grade. reinforcementRatio is a true steel ratio and must not be read as fy:
+        // a rho of 0.01 collapsed the factor to 0.40 and failed nearly every beam on the span/depth check.
+        val fyForFactor = if (fy > 0) fy else DEFAULT_FY
         val fyFactor = 0.4 + fyForFactor / 700.0
         
         val actualRatio = (span * 1000) / totalDepth
-        val allowableRatio = basicRatio * fyFactor
+        val allowableRatio = basicRatio / fyFactor
         
         val ratio = actualRatio / allowableRatio
         val allowableDeflection = getDeflectionLimit(span)
         
-        val calculatedDeflection = if (ratio > 1.0) {
-            allowableDeflection * ratio * 1.2
-        } else {
-            allowableDeflection * 0.7
-        }
-        
+        // No deflection in mm is computed: 9.3.1.1 permits omitting the calculation when the depth limit is met,
+        // so the verdict is the span/depth ratio and the calculated field stays 0 instead of an invented number.
         return DeflectionCheckResult(
-            calculatedDeflection = calculatedDeflection,
+            calculatedDeflection = 0.0,
             allowableDeflection = allowableDeflection,
             ratio = ratio,
             isSafe = ratio <= 1.0,
+            message = "Deflection not computed: ACI 318 9.3.1.1 checks the span/depth ratio against Table 9.3.1.1 (0 mm means not calculated)",
             recommendation = if (ratio > 1.0) 
                 "Increase depth or perform detailed deflection analysis per ACI 24.2"
                 else "Span/depth ratio acceptable"
