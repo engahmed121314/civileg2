@@ -2912,6 +2912,9 @@
     <string name="plan2d_canvas_fit">ملاءمة</string>
     <string name="plan2d_legend_row">%1$s (%2$s): %3$s، %4$d عدد</string>
     <string name="plan2d_missing_footing_note">أعمدة بدون قاعدة: %1$s</string>
+    <string name="plan2d_place_columns">عمود عند كل تقاطع</string>
+    <string name="plan2d_place_footings">قاعدة تحت كل عمود</string>
+    <string name="plan2d_result_line">شبكة %1$d × %2$d: %3$d عمود، %4$d قاعدة</string>
     <string name="plan2d_unconfirmed_note">* تصميم غير مؤكد: %1$s</string>
     <string name="plan2d_chip_column">%1$s %2$sx%3$s</string>
     <string name="plan2d_chip_footing">%1$s P=%2$s</string>
