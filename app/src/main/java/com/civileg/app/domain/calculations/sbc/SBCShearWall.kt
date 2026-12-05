@@ -196,7 +196,9 @@ class SBCShearWall : ShearWallDesign {
         val totalWeight = vertWeight + horzWeight
 
         // ── 9. Overall safety ──────────────────────────────────────
-        val overallSafe = false  // flexure, axial, slenderness, boundary elements are not assessed (see unassessed)
+        // Derived from the rows that render and the gaps that remain, never set by hand: a failing row is a
+        // failure, an open gap keeps the wall short of safe, and only a clean list with no gaps is safe.
+        val overallSafe = safetyChecks.none { !it.isSafe } && unassessed.isEmpty()
         val maxUtil = Double.NaN
 
         return ShearWallResult(

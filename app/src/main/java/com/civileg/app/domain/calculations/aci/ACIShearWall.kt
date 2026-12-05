@@ -235,7 +235,9 @@ class ACIShearWall : ShearWallDesign {
             s.note?.let { codeNotes.add(it) }
             s.unassessedNote?.let { unassessed.add(it) }
         }
-        val overallSafe = false
+        // Derived from the rows that render and the gaps that remain, never set by hand: a failing row is a
+        // failure, an open gap keeps the wall short of safe, and only a clean list with no gaps is safe.
+        val overallSafe = safetyChecks.none { !it.isSafe } && unassessed.isEmpty()
         val maxUtil = Double.NaN
 
         return ShearWallResult(
