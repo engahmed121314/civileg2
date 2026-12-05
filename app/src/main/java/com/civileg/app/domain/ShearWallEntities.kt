@@ -101,6 +101,11 @@ data class ShearWallResult(
     val calculationSteps: List<com.civileg.app.domain.entities.CalculationStep> = emptyList(),
     /** Required checks that could not be run because an input is missing. Never counted as a pass. */
     val unassessed: List<String> = emptyList(),
+    /**
+     * How an input was read (for example which strength the entered value is taken as). A basis statement
+     * cannot clear, so it is not a gap and does not sit in [unassessed] holding the verdict down.
+     */
+    val basisNotes: List<String> = emptyList(),
     /** true only for engines whose every rule was checked against a code source. Default false: no PASS. */
     val sourceVerified: Boolean = false,
     val verdict: ShearWallVerdict =

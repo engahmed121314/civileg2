@@ -87,8 +87,10 @@ class ACIShearWallTest {
         // the beam demand is not computed, so neither is a row and both stay unassessed.
         assertTrue(result.unassessed.any { it.startsWith("Slenderness") && it.contains("not assessed") })
         assertTrue(result.unassessed.any { it.startsWith("Coupling beam (ACI 318-14 18.10.7)") && it.contains("not assessed") })
-        // Basis label must be visible in the results (SBC strength entered used as f'c).
-        assertTrue(result.unassessed.any { it.contains("ACI 318-14 evaluated from SBC 304-CR-18 text") })
+        // Basis label must be visible in the results (SBC strength entered used as f'c) and must not sit in
+        // unassessed: it is a statement about how the input is read, not a gap that could ever clear.
+        assertTrue(result.basisNotes.any { it.contains("ACI 318-14 evaluated from SBC 304-CR-18 text") })
+        assertTrue(result.unassessed.none { it.contains("evaluated from SBC 304-CR-18 text") })
         assertTrue(result.codeNotes.any { it == "ACI 318-14 evaluated from SBC 304-CR-18 text" })
         // No old unsourced rows.
         assertTrue(result.safetyChecks.none { it.name.startsWith("Slenderness") || it.name.startsWith("Coupling") || it.name.startsWith("Flexure (Mu/") })
