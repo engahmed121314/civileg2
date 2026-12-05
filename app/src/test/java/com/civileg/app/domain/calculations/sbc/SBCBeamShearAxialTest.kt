@@ -5,7 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * SBC 304-CR-18 22.5.6.1, printed p.174: Vc = 0.17 (1 + Nu/(14 Ag)) lambda sqrt(f'c) bw d,
+ * SBC 304-CR-18 22.5.6.1: Vc = 0.17 (1 + Nu/(14 Ag)) lambda sqrt(f'c) bw d,
  * Nu positive in compression, Ag the gross section area.
  *
  * Hand case: fcu 30 -> f'c = 0.8 x 30 = 24 MPa, sqrt(f'c) = 4.898979; bw 300 mm, d 450 mm.

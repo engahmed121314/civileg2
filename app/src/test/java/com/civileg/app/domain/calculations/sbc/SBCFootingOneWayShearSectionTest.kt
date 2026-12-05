@@ -7,7 +7,7 @@ import org.junit.Test
 
 /**
  * Finding 1: one-way shear critical section is at d from the column face
- * (SBC 304 clause 7.4.3.2, printed p.44), not d/2 (that is the punching section).
+ * (SBC 304 clause 7.4.3.2), not d/2 (that is the punching section).
  *
  * Hand calculation (axial=1792 kN factored, SBC=562.5 kPa, t=500 mm, column 400x400,
  * fcu=25 -> f'c=20 MPa, SBC DEAD_LIVE factor 1.4):
