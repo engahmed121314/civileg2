@@ -438,10 +438,10 @@ class ECPColumn : ColumnDesign {
     override fun getMaxSpacing(): Double = 300.0
     override fun getMinCover(): Double = 40.0
 
-    // ── Shear Design per ECP 203-2025 4-2-4-1 (printed pp.4-17 to 4-21) ─────────
+    // ── Shear Design per ECP 203-2025 4-2-2 (printed pp.4-17 to 4-21) ─────────
 
     /**
-     * تصميم كانات القص للأعمدة — ECP 203-2025 البند 4-2-4-1 (مطبوع ص.4-17)
+     * تصميم كانات القص للأعمدة — ECP 203-2025 البند 4-2-2 (مطبوع ص.4-17)
      * @param Vu   factored shear force (kN)
      * @param width   column width b (mm)
      * @param depth   column depth h (mm)
@@ -520,7 +520,7 @@ class ECPColumn : ColumnDesign {
         val utilizationRatio = if (totalCapacity > 0) Vu / totalCapacity else 2.0
 
         codeNotes.add(CodeReference.ECP.COLUMN_TIES)
-        codeNotes.add("ECP 203-2025 4-2-4-1 (printed pp.4-17 to 4-21): Column Shear Design, Vc with δc at its 1.5 ceiling (Eq 4-31)")
+        codeNotes.add("ECP 203-2025 4-2-2 (printed pp.4-17 to 4-21): Column Shear Design, Vc with δc at its 1.5 ceiling (Eq 4-31)")
         codeNotes.add("Vc = 0.24√fcu·b·d / γc = ${"%.1f".format(Vc)} kN  (design capacity, γc=${GAMMA_C})")
         if (needsStirrups) {
             codeNotes.add("Vu (${"%.1f".format(Vu)} kN) > Vc → Stirrups required")
