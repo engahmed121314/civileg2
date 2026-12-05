@@ -304,7 +304,9 @@ class StairViewModel @Inject constructor(
                     )
                     val resultsMap = mapOf(
                         "Analysis status" to currentResult.analysisStatus.name,
-                        "Code acceptance" to "INCOMPLETE: not an accepted construction design",
+                        "Code acceptance" to if (currentResult.codeAcceptanceComplete)
+                            "COMPLETE: every check this page runs passed and nothing was left out"
+                        else "INCOMPLETE: a check did not pass, or part of the design was not produced",
                         "Qualification notes" to currentResult.qualificationNotes.joinToString("; "),
                         "Top / landing steel" to "Not designed",
                         "Moment Mu" to "${String.format("%.2f", currentResult.mu)} kN.m",
