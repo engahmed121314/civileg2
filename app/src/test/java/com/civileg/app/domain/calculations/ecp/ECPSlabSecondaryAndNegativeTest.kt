@@ -41,7 +41,7 @@ class ECPSlabSecondaryAndNegativeTest {
 
     @Test
     fun `two-way continuous edges get designed top steel for the negative moment`() {
-        // a=4000, b=5000 (r=1.25): alpha=0.475, beta=0.224 (Eq 6-8, printed 6-8).
+        // a=4000, b=5000 (r=1.25): alpha=0.475, beta=0.23 (Table 6-1 interpolated at 1.25 beats Eq 6-8's 0.224).
         // Short direction continuous both sides: d=12, M = ±0.475/12·w·a² = ±6.333 kN.m/m.
         // Top strip As = 149.7 -> min steel 225 governs.
         // Long direction simply supported both sides: d=8, no negative -> no top strip.
