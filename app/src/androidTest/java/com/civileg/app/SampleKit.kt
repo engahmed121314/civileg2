@@ -198,11 +198,34 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         rule.waitForIdle()
     }
 
+    /** Hash of the last frame written, so the next one can tell whether the page actually moved. */
+    private var lastShotHash: String? = null
+
     fun shot(name: String) {
+        shotHashed(name)
+    }
+
+    /**
+     * Writes one frame and returns the md5 of its bytes. takeScreenshot reads the display, not the
+     * composition, so a frame taken straight after a scroll can still show the viewport the page is
+     * leaving; comparing this hash with the previous frame is the only way to know it moved.
+     */
+    private fun shotHashed(name: String): String? {
         hideKeyboard()
-        instrumentation.uiAutomation.takeScreenshot()?.let { b ->
-            File(out, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        }
+        val b = instrumentation.uiAutomation.takeScreenshot() ?: return null
+        val file = File(out, "$name.png")
+        file.outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        val h = runCatching {
+            java.security.MessageDigest.getInstance("MD5").digest(file.readBytes())
+                .joinToString("") { "%02x".format(it) }
+        }.getOrNull()
+        lastShotHash = h
+        return h
+    }
+
+    /** Records a finding with no frame beside it. A missing card must leave no frame of its own. */
+    fun noteOnly(name: String, reason: String) {
+        File(out, "$name-note.txt").writeText(reason)
     }
 
     /**
@@ -217,12 +240,21 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
      * above lands at the bottom edge with the card itself still below the fold. After the scroll the page is moved
      * until the anchor sits in the top fifth of the viewport, and it stops when a swipe no longer moves it.
      * A case that stops before drawing the card (a section that fails, a page with no bill of quantities) writes a
-     * note beside the frame instead of failing the step, because the missing card is the finding, not an error.
+     * note and no frame at all, because the missing card is the finding and a frame of the previous viewport would
+     * read as evidence for a card that was never drawn.
+     *
+     * The frame itself is checked: takeScreenshot reads the display, not the composition, so a frame taken straight
+     * after a scroll can show the viewport the page is leaving. The page is settled and the frame retaken once; if
+     * the bytes still repeat the previous frame, the frame is dropped and the note says so.
      */
     fun shotCard(name: String, anchor: SemanticsMatcher) {
+        val before = lastShotHash
         if (!runCatching { scrollTo(anchor); true }.getOrDefault(false)) {
-            File(out, "$name-note.txt").writeText("card not on this screen: " + anchor.description)
-            toTop(); shot(name); return
+            // The card is not on this screen. A frame here would be the form again, and a frame that
+            // repeats another viewport reads as evidence for a card that was never drawn, so the note
+            // is the whole finding.
+            noteOnly(name, "card not on this screen: " + anchor.description)
+            return
         }
         var prevTop = Float.MAX_VALUE
         for (i in 0 until 8) {
@@ -234,7 +266,19 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
             prevTop = top
             smallUp(); rule.waitForIdle()
         }
-        shot(name)
+        // Settle before the frame: the scroll that put the anchor in place is applied on the next
+        // draw, so a shot taken immediately captures the viewport the page is leaving.
+        rule.waitForIdle()
+        var hash = shotHashed(name)
+        if (hash != null && hash == before) {
+            android.os.SystemClock.sleep(700)
+            rule.waitForIdle()
+            hash = shotHashed(name)
+        }
+        if (hash != null && hash == before) {
+            File(out, "$name.png").delete()
+            noteOnly(name, "the page did not move to the card: two frames after settling were the previous viewport")
+        }
     }
 
     private fun allTexts(): List<String> =
