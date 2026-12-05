@@ -3228,7 +3228,7 @@
     <string name="beam_bent_bars_format">%1$d × Ø%2$d بزاوية %3$d°</string>
     <string name="beam_bent_crossing_format">يقطع منتصف العمق على بعد %1$s مم من محور المسند</string>
     <string name="beam_bent_shear_label">القص الذي يتحمله الحديد المكسح (عند كل مسند)</string>
-    <string name="beam_bent_shear_format">%1$.1f ك.ن</string>
+    <string name="beam_bent_shear_format">%1$.1f kN</string>
     <string name="beam_bent_cap_note">الحد الأقصى في الكود لقص الحديد المكسح هو الذي يحكم هذه القيمة.</string>
     <string name="beam_bent_anchorage_label">الإرساء المطلوب بعد محور المسند</string>
     <string name="beam_bent_anchorage_format">%1$d مم</string>
