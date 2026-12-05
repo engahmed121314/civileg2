@@ -59,6 +59,8 @@ private val designHubItems = listOf(
     DesignHubItem(AppScreen.ColumnDesign,   R.string.home_column_biaxial, R.string.home_column_biaxial_sub, listOf("ECP", "ACI", "SBC"), Color(0xFF7B1FA2), Icons.Default.ViewCompact),
     DesignHubItem(AppScreen.PileFoundation, R.string.home_pile,     R.string.home_pile_sub,     listOf("ECP", "ACI", "SBC"), Color(0xFF33691E), Icons.Default.Foundation),
     DesignHubItem(AppScreen.StrapFooting,   R.string.home_strap_footing, R.string.home_strap_footing_sub, listOf("ECP", "ACI", "SBC"), Color(0xFF5D4037), Icons.Default.VerticalAlignCenter),
+    // Soil-structure is a foundation/geotechnical page: it sits with piles and strap footings, before the slabs. Same title, subtitle, chips and footing-family accent as its Home card, reusing the Home card's string resources so the two entries cannot drift.
+    DesignHubItem(AppScreen.SoilStructure,  R.string.home_soil_structure, R.string.home_soil_structure_sub, listOf("ECP", "ACI", "SBC"), Color(0xFF4E342E), Icons.Default.Terrain),
     DesignHubItem(AppScreen.FlatSlab,      R.string.home_flat_slab, R.string.home_flat_slab_sub, listOf("ECP", "ACI", "SBC"), Color(0xFF004D40), Icons.Default.Dashboard),
     DesignHubItem(AppScreen.WaffleSlab,    R.string.home_waffle_slab, R.string.home_waffle_slab_sub, listOf("ECP", "ACI", "SBC"), Color(0xFF1B5E20), Icons.Default.GridView),
     DesignHubItem(AppScreen.HordiSlab,     R.string.home_hordi_slab, R.string.home_hordi_slab_sub, listOf("ECP", "ACI", "SBC"), Color(0xFF455A64), Icons.Default.ViewAgenda),

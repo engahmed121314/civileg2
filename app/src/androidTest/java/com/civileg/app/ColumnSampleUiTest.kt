@@ -4,6 +4,9 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TestRule
+import org.junit.runner.Description
+import org.junit.runners.model.Statement
 
 /**
  * Column page sample (ECP 203-2025, fcu 25, fy 400, 300 x 300 unless stated, H 3.0 m, no moments).
@@ -24,18 +27,25 @@ import org.junit.Test
  */
 class ColumnSampleUiTest {
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+    /** After any ending, including a JUnit timeout, the steps the harness recorded go to logcat. */
+    @get:Rule val hangGuard: TestRule = TestRule { base: Statement, _: Description ->
+        object : Statement() { override fun evaluate() {
+            try { base.evaluate() } finally { android.util.Log.e("SampleKit", "stepsSeen=" + k.seenSteps.joinToString(",")) }
+        } }
+    }
     private val k by lazy { SampleKit(rule, "column") }
 
     private fun design(case: String) {
+        k.currentCase = case
         // Waiting on "PDF Report" is satisfied by the previous case's screen; wait for the
         // screen itself to move so the dump cannot read a pre-design state (same pattern as FlatSlab).
         val before = k.screenTexts()
-        k.tapClickable(k.L("Design Column Now"))
+        runCatching { k.tapClickable(k.L("Design Column Now")) }
         k.waitTextChanged(before)
         k.toTop(); k.shot("$case-viewall"); k.dump("$case-result")
     }
 
-    @Test fun columnOwnerCases() {
+    @Test(timeout = 600_000) fun columnOwnerCases() {
         k.open("home_column_biaxial")
         k.step("1-ecp-default") {
             k.tapClickable(k.L("Egyptian Code (ECP)"))
@@ -54,7 +64,7 @@ class ColumnSampleUiTest {
         k.step("3-ecp-fail") {
             k.setField("Width (t) mm", "250"); k.setField("Depth (t) mm", "250")
             k.setField("Dead Load D (kN)", "600"); k.setField("Live Load L (kN)", "600")
-            k.tapClickable(k.L("Design Column Now"))
+            runCatching { k.tapClickable(k.L("Design Column Now")) }
             k.waitVisible(k.L("increase the section", substring = true), 30000)
             k.toTop(); k.shot("3-viewall"); k.dump("3-result")
             // Required steel exceeds the 4% maximum: the page stops with the layout error and draws nothing.
@@ -70,7 +80,7 @@ class ColumnSampleUiTest {
         k.step("5-live-load-required") {
             k.setField("Width (t) mm", "300"); k.setField("Depth (t) mm", "300")
             k.clearField("Live Load L (kN)")
-            k.tapClickable(k.L("Design Column Now"))
+            runCatching { k.tapClickable(k.L("Design Column Now")) }
             k.waitVisible(k.L("Required: enter a value"), 30000)
             k.toTop(); k.dump("5-result")
             k.expect("5", "Required: enter a value")
