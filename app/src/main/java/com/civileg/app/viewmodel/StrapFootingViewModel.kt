@@ -132,12 +132,8 @@ class StrapFootingViewModel @Inject constructor(
             bottomBars = r.strapBottomReinforcement.numBars, bottomDiaMm = r.strapBottomReinforcement.diameter.toDouble(),
             stirrupDiaMm = r.stirrupDiaMm, stirrupSpacingMm = r.stirrupSpacingMm,
             fyMpa = lastFy, fcuMpa = lastFcu,
-            code = lastCode.name,
-            codeLabel = when (lastCode) {
-                DesignCode.ACI -> "ACI"
-                DesignCode.SBC -> "SBC"
-                else -> "ECP"
-            }
+            code = r.footing1.code.name,
+            codeLabel = r.footing1.code.name
         )
     }
 
