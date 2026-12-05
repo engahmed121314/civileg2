@@ -68,11 +68,42 @@ import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
 
 @OptIn(ExperimentalMaterial3Api::class)
+/**
+ * The banner a page carries when it was opened on a saved design: the design's name, its date, and a line that
+ * says a change starts a new calculation rather than altering this one.
+ *
+ * The numbers under it are the design's own stored result. Nothing on the page is recomputed when it opens.
+ */
+@Composable
+private fun SavedDesignBanner(label: com.civileg.app.domain.plan2d.StoredDesignLabel) {
+    val date = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
+        .format(java.util.Date(label.savedAtMillis))
+    Card(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        Column(Modifier.padding(12.dp)) {
+            Text(
+                com.civileg.app.domain.calculations.fsT("تصميم محفوظ", "SAVED DESIGN"),
+                style = MaterialTheme.typography.labelLarge
+            )
+            Text(label.name, style = MaterialTheme.typography.titleMedium)
+            Text(date, style = MaterialTheme.typography.bodySmall)
+            Text(
+                com.civileg.app.domain.calculations.fsT(
+                    "أي تغيير في المدخلات يبدأ حسابًا جديدًا ولا يغيّر هذا التصميم",
+                    "Changing an input starts a new calculation; this saved design is not altered"
+                ),
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+    }
+}
+
 @Composable
 fun FootingScreen(
     viewModel: FootingViewModel = hiltViewModel(),
     projectViewModel: ProjectViewModel = hiltViewModel(),
     projectId: Long = -1L,
+    /** When set, the page opens on that saved design instead of starting a fresh calculation. */
+    designId: Long? = null,
     onNavigateBack: () -> Unit = {},
     onNavigateToStrap: () -> Unit = {},
     onNavigateToPile: () -> Unit = {},
@@ -81,6 +112,12 @@ fun FootingScreen(
 ) {
     val context = LocalContext.current
     val result by viewModel.result.observeAsState()
+    val storedLabel by viewModel.storedLabel.observeAsState()
+    LaunchedEffect(designId) {
+        // Only on the way in: a recomposition must not reload the saved row over a calculation the user has
+        // since started, and a null design id is a fresh page.
+        if (designId != null) viewModel.openStoredDesign(designId)
+    }
     val solvedInputs by viewModel.solvedInputs.observeAsState()
     val isLoading by viewModel.isLoading.observeAsState(false)
     val isExporting by viewModel.isExporting.observeAsState(false)
@@ -453,6 +490,8 @@ fun FootingScreen(
                 )
                 }
             }
+
+            storedLabel?.let { label -> SavedDesignBanner(label) }
 
             result?.let { res ->
                 item { SectionHeader(stringResource(R.string.slab_results), R.drawable.ic_calculator) }
