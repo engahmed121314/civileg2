@@ -34,7 +34,7 @@ class BeamSteelTakeoffTest {
     }
 
     @Test fun boqSteelIsTheTakeoffTotal() {
-        val result = BeamResult(
+        val result = CalculatorEngine.BeamResult(
             width = 250.0, depth = 600.0, span = 5.0,
             steelWeight = takeoff.totalKg, isSafe = true, code = DesignCode.SBC
         )
