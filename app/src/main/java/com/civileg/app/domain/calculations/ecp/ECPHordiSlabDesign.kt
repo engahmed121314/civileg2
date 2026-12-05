@@ -21,7 +21,7 @@ import kotlin.math.sqrt
  *  - Flexure: §4-2-1-2-أ Eq. 4-1/4-2, equivalent block on the rectangular WEB
  *    (no T-flange credit in this estimate), lever-arm cap y ≤ 0.95d,
  *    ductility c/d ≤ Table 4-1 read from ECP2025FlexureLimits, the shared copy
- *    of the printed rows and of the linear interpolation between them (the tank
+ *    of the Table 4-1 rows and of the linear interpolation between them (the tank
  *    already reads it; ECPBeam still carries a private copy of the same rows and
  *    the same interpolation, so the rib and the beam agree on the same steel).
  *  - Minimum steel: §4-2-1-2-ج Eq. 4-9 via ECP2020JoistRules.
@@ -83,7 +83,7 @@ class ECPHordiSlabDesign : HordiSlabDesign {
 
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
-        // Edition named by the printed pages this engine implements (Eq 4-1/4-2, 4-9, 4-29, Tables 4-1 and 4-10 of ECP 203-2025), not the 2020 case-review constant.
+        // Edition named by the clauses this engine implements (Eq 4-1/4-2, 4-9, 4-29, Tables 4-1 and 4-10 of ECP 203-2025), not the 2020 case-review constant.
         codeNotes.add("ECP 203-2025 limit-state rib estimate; γc=$GAMMA_C, γs=$GAMMA_S embedded, no φ factors")
         codeNotes.add("Geometry inputs: cover ${coverMm.toInt()} mm to link outside, ${linkDiaMm.toInt()} mm link, ${mainBarDiaMm.toInt()} mm main bars — caller inputs or interface defaults, not code minima")
 
@@ -134,10 +134,10 @@ class ECPHordiSlabDesign : HordiSlabDesign {
         val asRequired = max(asCalc, asMin)
 
         // ── Ductility / neutral-axis limit — Table 4-1 from the shared table ──
-        // ECP2025FlexureLimits holds the printed rows (240: 0.50, 350: 0.45, 400: 0.42, 420: 0.41,
+        // ECP2025FlexureLimits holds the Table 4-1 rows (240: 0.50, 350: 0.45, 400: 0.42, 420: 0.41,
         // 500: 0.39, 600: 0.36, 700: 0.33) and interpolates linearly between them, so fy 360 reads
         // 0.444 (tighter than the old step's 0.45) and fy 280 reads 0.482 (looser than 0.45, because
-        // 280 sits between the printed 240 and 350 rows). ECPBeam's private copy holds the same rows
+        // 280 sits between the 240 and 350 rows). ECPBeam's private copy holds the same rows
         // and the same interpolation, so the rib and the beam read the same limit.
         val cMaxOverD = ECP2025FlexureLimits.cMaxOverD(fy)
         val cMaxText = String.format("%.3f", cMaxOverD)
