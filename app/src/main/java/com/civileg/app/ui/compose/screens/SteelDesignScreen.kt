@@ -869,7 +869,7 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
 
         if (searchQuery.isNotEmpty()) {
             item {
-                AppText(stringResource(R.string.steel_search_results), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Body)
+                AppText(stringResource(R.string.steel_search_results, searchResults.size), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Body)
                 Column(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
                     searchResults.take(8).forEach { section ->
                         Surface(
@@ -889,7 +889,7 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
                             Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Default.Architecture, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(8.dp))
-                                AppText(section.displayName, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                AppText(section.sectionName, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
                             }
                         }
                     }
@@ -1495,6 +1495,9 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
     val context = LocalContext.current
     var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
     var connectionType by remember { mutableIntStateOf(0) }
+    // Which design each type runs follows its chip label (ConnectionTypes), so the cards shown, the inputs checked and the designs run agree.
+    val boltActive = ConnectionTypes.boltActive(connectionType)
+    val weldActive = ConnectionTypes.weldActive(connectionType)
     val connTypes = listOf(stringResource(R.string.steel_conn_bolted_shear), stringResource(R.string.steel_conn_bolted_moment), stringResource(R.string.steel_conn_welded), stringResource(R.string.steel_conn_combined), stringResource(R.string.steel_conn_slip_critical))
 
     var boltDiameter by remember { mutableStateOf("20") }
@@ -1563,8 +1566,7 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
             }
         }
 
-        // Slip-critical (4) designs bolts too, so its bolt fields must be on screen and validated.
-        if (connectionType < 3 || connectionType == 4) {
+        if (boltActive) {
             item {
                 Card(elevation = CardDefaults.cardElevation(2.dp)) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1702,7 +1704,7 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
             }
         }
 
-        if (connectionType >= 2) {
+        if (weldActive) {
             item {
                 Card(elevation = CardDefaults.cardElevation(2.dp)) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1714,7 +1716,7 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                         SteelInputField(appliedWeldForce, stringResource(R.string.steel_applied_force_hint), { appliedWeldForce = it }, Modifier.fillMaxWidth())
                         // The weld design checks minimum and maximum fillet size against the plate thickness. A weld-only
                         // type has no bolt card, so the field is shown here. Types with a bolt card show it there.
-                        if (connectionType == 3) {
+                        if (!boltActive) {
                             SteelInputField(plateThickness, stringResource(R.string.steel_plate_thickness_hint), { plateThickness = it }, Modifier.fillMaxWidth())
                         }
 
@@ -1753,8 +1755,6 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
             AppButton(
                 label = stringResource(R.string.steel_design_connection),
                 onClick = {
-                    val boltActive = connectionType < 3 || connectionType == 4
-                    val weldActive = connectionType >= 2
                     val demandProblem = ConnectionDemandInput.problem(
                         boltActive = boltActive,
                         boltGeometryShown = boltActive,
@@ -1802,7 +1802,7 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                             checkBlockShear = true
                         )
                     }
-                    if (connectionType >= 2) {
+                    if (weldActive) {
                         weldResult = designer.designWeldedConnection(
                             weldType = WeldType.FILLET,
                             weldSize = weldSize.trim().replace(',', '.').toDouble(),

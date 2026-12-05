@@ -24,6 +24,21 @@ internal fun ConnectionInputProblem.messageRes(): Int = when (this) {
 }
 
 /**
+ * Connection type chips, by index, as the page lists them: 0 Bolted (Shear), 1 Bolted (Moment), 2 Welded,
+ * 3 Combined (bolts and weld), 4 Slip-critical (bolts). Each type shows, validates and runs the designs its label names.
+ */
+internal object ConnectionTypes {
+    const val BOLTED_SHEAR = 0
+    const val BOLTED_MOMENT = 1
+    const val WELDED = 2
+    const val COMBINED = 3
+    const val SLIP_CRITICAL = 4
+
+    fun boltActive(type: Int): Boolean = type != WELDED
+    fun weldActive(type: Int): Boolean = type == WELDED || type == COMBINED
+}
+
+/**
  * Required-input check for the steel connection design button.
  *
  * The screen used to turn a blank or invalid applied force into 100 kN (weld) or 0 kN (bolt), and a
