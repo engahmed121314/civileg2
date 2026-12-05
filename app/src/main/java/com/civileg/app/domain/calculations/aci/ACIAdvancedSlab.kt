@@ -327,10 +327,11 @@ class ACIAdvancedSlab {
         val middleStripWidth = (l2 - columnStripWidth) / 2.0
 
         // العزم لكل متر عرض
-        val muCsNeg = 0.75 * Mneg / (columnStripWidth * 1000.0)
-        val muCsPos = 0.60 * Mpos / (columnStripWidth * 1000.0)
-        val muMsNeg = 0.25 * Mneg / (middleStripWidth * 1000.0)
-        val muMsPos = 0.40 * Mpos / (middleStripWidth * 1000.0)
+        // The strip widths are in metres, so a moment in kN.m over a width in metres is kN.m per metre.
+        val muCsNeg = 0.75 * Mneg / columnStripWidth
+        val muCsPos = 0.60 * Mpos / columnStripWidth
+        val muMsNeg = 0.25 * Mneg / middleStripWidth
+        val muMsPos = 0.40 * Mpos / middleStripWidth
 
         // العمق الفعال: أكبر في منطقة البلاطة المنخفضة
         val dDrop = hTotal - 20.0 - 8.0  // في منطقة الـ drop panel

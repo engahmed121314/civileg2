@@ -397,4 +397,43 @@ class ACIAdvancedSlabTest {
         )
     }
 
+
+    /**
+     * The drop-panel strip moments are per metre of strip. A 5.0 x 6.0 m panel under 10 kN/m2 dead and 10 live
+     * gives wu = 28.0, Mo = 525.0 kN.m and a column-strip negative moment of 0.75 x 0.65 x 525.0 / 2.5
+     * = 102.38 kN.m/m. On the 222 mm drop depth that is Rn = 2.31 and As = 1298 mm2/m, so the moment governs the
+     * section. Dividing by the strip width times 1000 read 0.102 kN.m/m and left the design on minimum steel at
+     * 647 mm2/m whatever the load.
+     */
+    @Test
+    fun testFlatSlab_stripMomentIsPerMetre() {
+        val slabType = SlabType.FlatSlab(
+            thickness = 200.0,
+            dropPanelThickness = 50.0,
+            dropPanelSize = 1200.0,
+            panelLength = 5.0,
+            panelWidth = 6.0,
+            columnSize = 400.0
+        )
+
+        val result = engine.designSlab(
+            slabType = slabType,
+            fcu = 30.0,
+            fy = 420.0,
+            deadLoad = 10.0,
+            liveLoad = 10.0,
+            inventory = null,
+            loadCombination = LoadCombination.DEAD_LIVE
+        )
+
+        assertTrue(
+            result.flexureResult.codeNotes.any { it.contains("Neg (d=222): Rn=2.31") },
+            result.flexureResult.codeNotes.joinToString("\n")
+        )
+        assertTrue(
+            "As_req = ${result.flexureResult.requiredReinforcement} mm2/m",
+            result.flexureResult.requiredReinforcement > 1200.0
+        )
+    }
+
 }
