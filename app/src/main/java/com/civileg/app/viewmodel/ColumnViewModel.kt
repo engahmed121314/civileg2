@@ -529,7 +529,9 @@ class ColumnViewModel @Inject constructor(
                     designAxialKn = res.appliedAxial,
                     designMomentKnM = maxOf(res.mx, res.my),
                     shearDemandKn = res.shearOnAxisKn
-                )
+                ),
+                // A part view is the same elevation without the frame: parts carry no border or title block.
+                withFrame = part == 0
             )
             return com.civileg.app.utils.DxfDrawable { exporter ->
                 com.civileg.app.domain.drawing.DrawingSceneSink.emit(
