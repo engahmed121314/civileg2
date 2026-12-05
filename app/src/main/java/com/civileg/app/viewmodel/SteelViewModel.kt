@@ -32,6 +32,19 @@ internal fun steelMemberPdfStatus(res: SteelMemberResult): String = when {
     else -> "CHECK PASSES (PRELIMINARY)"
 }
 
+/**
+ * Profiles whose name, type label or code reference contains every word of [query], ignoring case. The profile
+ * name ("IPE 300") is sectionName; displayName is only the type label ("I/H Section"), the same for every I profile.
+ */
+internal fun steelSectionMatches(sections: List<SteelSectionType>, query: String): List<SteelSectionType> {
+    val words = query.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+    if (words.isEmpty()) return emptyList()
+    return sections.filter { s ->
+        val hay = "${s.sectionName} ${s.displayName} ${s.codeReference}"
+        words.all { hay.contains(it, ignoreCase = true) }
+    }
+}
+
 @HiltViewModel
 class SteelViewModel @Inject constructor(
     private val repository: DesignRepository,
@@ -98,7 +111,7 @@ class SteelViewModel @Inject constructor(
             return
         }
         val all = sectionLibrary.values.flatten()
-        _searchResults.value = all.filter { it.displayName.contains(query, ignoreCase = true) }
+        _searchResults.value = steelSectionMatches(all, query)
     }
 
     fun calculateSteelMember(
@@ -454,16 +467,31 @@ class SteelViewModel @Inject constructor(
     }
 
     /**
+     * Runs a weld or bolt report export and says so when it fails. A null PDF or a thrown error used to end in
+     * a stack trace and no message, so the Report button looked dead. Now the failure reaches [errorMessage],
+     * which the screen shows as a snackbar, and the log.
+     */
+    private fun exportConnectionPdf(context: Context, label: String, filePrefix: String, build: (File) -> File?) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val file = File(context.cacheDir, "${filePrefix}_${System.currentTimeMillis()}.pdf")
+            var produced: File? = null
+            var failure: String? = null
+            ConnectionPdfExport.run(label, { build(file) }, { produced = it }, { failure = it })
+            failure?.let { android.util.Log.e("SteelViewModel", it) }
+            withContext(Dispatchers.Main) {
+                produced?.let { ExportUtils.openPdf(context, it) }
+                failure?.let { _errorMessage.value = it }
+            }
+        }
+    }
+
+    /**
      * [utilizationRatio] and [designIsSafe] come from a full design run that had a real applied force.
      * When they are null the export is a capacity-only report: no demand was supplied, so nothing
      * is assessed and the report must not say SAFE.
      */
     fun exportWeldToPdf(context: Context, size: Double, length: Double, electrode: ElectrodeType, code: DesignCode, capacity: Double, utilizationRatio: Double? = null, designIsSafe: Boolean? = null) {
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                val fileName = "Weld_Report_${System.currentTimeMillis()}.pdf"
-                val file = File(context.cacheDir, fileName)
-                
+        exportConnectionPdf(context, "Weld", "Weld_Report") { file ->
                 val inputsMap = mapOf(
                     "Weld Size" to "${size} mm",
                     "Weld Length" to "${length} mm",
@@ -476,7 +504,7 @@ class SteelViewModel @Inject constructor(
                 )
                 val safetyChecks = ConnectionExportStatus.checks("Weld Capacity", capacity, utilizationRatio, designIsSafe)
 
-                val exported = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
+                com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "تقرير تصميم وصلة ملحومة",
                     titleEn = "Welded Connection Design Report",
                     subtitle = "Code: ${SteelCodeEdition.of(code)}  •  Electrode: ${electrode.displayName}",
@@ -489,22 +517,11 @@ class SteelViewModel @Inject constructor(
                     drawingBitmap = null,
                     outputPath = file.absolutePath
                 ).pdfFile
-
-                withContext(Dispatchers.Main) {
-                    exported?.let { ExportUtils.openPdf(context, it) }
-                }
-            } catch (e: Exception) {
-                e.printStackTrace()
-            }
         }
     }
 
     fun exportBoltToPdf(context: Context, dia: Double, grade: BoltGrade, count: Int, code: DesignCode, capacity: Double, utilizationRatio: Double? = null, designIsSafe: Boolean? = null) {
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                val fileName = "Bolt_Report_${System.currentTimeMillis()}.pdf"
-                val file = File(context.cacheDir, fileName)
-                
+        exportConnectionPdf(context, "Bolt", "Bolt_Report") { file ->
                 val inputsMap = mapOf(
                     "Bolt Diameter" to "${dia} mm",
                     "Bolt Grade" to grade.displayName,
@@ -517,7 +534,7 @@ class SteelViewModel @Inject constructor(
                 )
                 val safetyChecks = ConnectionExportStatus.checks("Bolt Capacity", capacity, utilizationRatio, designIsSafe)
 
-                val exported = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
+                com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "تقرير تصميم وصلة مسمارية",
                     titleEn = "Bolted Connection Design Report",
                     subtitle = "Code: ${SteelCodeEdition.of(code)}  •  Grade: ${grade.displayName}",
@@ -530,13 +547,6 @@ class SteelViewModel @Inject constructor(
                     drawingBitmap = null,
                     outputPath = file.absolutePath
                 ).pdfFile
-
-                withContext(Dispatchers.Main) {
-                    exported?.let { ExportUtils.openPdf(context, it) }
-                }
-            } catch (e: Exception) {
-                e.printStackTrace()
-            }
         }
     }
 
