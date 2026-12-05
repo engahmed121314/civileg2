@@ -107,9 +107,9 @@ object WaffleRibCalc {
 
         if (cands.isEmpty()) {
             val reason = if (maxMAtBest != null && mu > maxMAtBest + 1e-9)
-                "Rib flexure NOT ASSESSED: Mu ${f(mu)} kN.m is past the largest moment a ${f0(ribWidth)} mm rib carries in single reinforcement, ${f(maxMAtBest)} kN.m (ECP 203-2025 Eq 4-4 with Table 4-1, at d = ${f0(dBest)} mm). No bar layout is issued: enlarge the rib or its depth, or design compression steel, which is not done here"
+                "Rib flexure FAILS: Mu ${f(mu)} kN.m is past the largest moment a ${f0(ribWidth)} mm rib carries in single reinforcement, ${f(maxMAtBest)} kN.m (ECP 203-2025 Eq 4-4 with Table 4-1, at d = ${f0(dBest)} mm). No bar layout is issued: enlarge the rib or its depth, or design compression steel, which is not done here"
             else
-                "Rib flexure NOT ASSESSED: no arrangement of the allowed bars carries Mu ${f(mu)} kN.m inside a ${f0(ribWidth)} mm web at ${f0(ribHeight)} mm depth. No bar layout is issued: widen the web or enlarge the rib"
+                "Rib flexure FAILS: no arrangement of the allowed bars carries Mu ${f(mu)} kN.m inside a ${f0(ribWidth)} mm web at ${f0(ribHeight)} mm depth. No bar layout is issued: widen the web or enlarge the rib"
             // Shear demand is statics (load, spacing, span), so a flexure refusal does not take it away. The shear capacity needs the
             // effective depth of a designed layout; none exists here, so it stays unstated.
             val demandWithoutLayout = if (shear != null && shear.inadmissible == null && !shear.atD) vu else Double.NaN
@@ -178,7 +178,7 @@ object WaffleRibCalc {
         val flexUtil = if (c.cap > 0) mu / c.cap else Double.POSITIVE_INFINITY
         val safe = flexOk && sh.isSafe
         // The rib reports its real demand over resistance, never a ratio raised to mark failure: the check row and the status carry it.
-        // Shear not assessed: the clause row carries the failure, so the rib reports its flexure utilization only.
+        // Shear row absent: the clause row carries the failure, so the rib reports its flexure utilization only.
         val combinedUtil = if (sh.utilizationRatio.isNaN()) flexUtil else maxOf(flexUtil, sh.utilizationRatio)
         val flexure = RebarResult(
             bars = c.n, diameter = dia, spacing = ribSpacing.toInt(),

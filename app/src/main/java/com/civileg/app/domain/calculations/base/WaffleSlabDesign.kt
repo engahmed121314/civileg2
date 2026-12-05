@@ -104,14 +104,16 @@ interface WaffleSlabDesign {
         val cost: Double = 0.0,
         /** Full engineering assessment, false for every currently supported scoped result. Known check failures still take priority in [verdict]. */
         val assessed: Boolean = false,
-        /** Voids (domes) per direction and the void size e = S - bw, solid part X at each beam: the design reference layout. 0 = not assessed. */
+        /** Voids (domes) per direction and the void size e = S - bw, solid part X at each beam: the design reference layout. 0 = no layout computed. */
         val voidsAlongX: Int = 0,
         val voidsAlongY: Int = 0,
         val voidSizeMm: Double = 0.0,
         val solidPartXMm: Double = 0.0,
         val solidPartYMm: Double = 0.0,
         /** True when [utilizationRatio] is not a real demand over resistance (a not-assessed 0.0 or a non-finite value): a display must not print it as a percentage. The ratio value itself is unchanged. */
-        val utilizationIsFailureMarker: Boolean = false
+        val utilizationIsFailureMarker: Boolean = false,
+        /** Set when the page refuses the case because the missing piece would make the number invalid. */
+        val refusalReason: String? = null
     ) {
         val hasFailedChecks: Boolean get() = safetyChecks.any { !it.passed && !it.informational }
         /** Persisted by DesignRepository.saveWaffleSlabDesign inputData.assessment. */
@@ -123,7 +125,8 @@ interface WaffleSlabDesign {
         }
         val verdict: String get() = when {
             hasFailedChecks -> "FAIL: a calculated check failed; full design remains incomplete"
-            !assessed -> "NOT ASSESSED: full design incomplete"
+            refusalReason != null -> "Not designed: $refusalReason"
+            !assessed -> "Nothing on this page's own checks failed. The page does not produce the full design; the warnings say what it leaves out."
             isSafe -> "PASS"
             else -> "FAIL"
         }
@@ -140,7 +143,7 @@ interface WaffleSlabDesign {
         val rowsPerRow: List<Int> = emptyList(),
         /** Effective depth to the steel centroid that the capacity and the required area were both evaluated at, mm. */
         val ribEffectiveDepthMm: Double = 0.0,
-        /** Shear demand the rib was checked against, kN. NaN when rib shear is not assessed. */
+        /** Shear demand the rib was checked against, kN. NaN when the rib shear gate is closed. */
         val shearDemandKn: Double = Double.NaN,
         /** True when [utilizationRatio] is a stand-in (shear not computed, or a non-finite value), not a real ratio. Value unchanged. */
         val utilizationIsFailureMarker: Boolean = false,
@@ -224,8 +227,8 @@ interface WaffleSlabDesign {
             return "$bars φ$dia per rib$split"
         }
 
-        /** Result for a case the engine cannot assess: one reason, no verdict, no reinforcement. */
-        fun notAssessed(reason: String): WaffleSlabResult =
-            WaffleSlabResult(isSafe = false, utilizationRatio = 0.0, warnings = listOf("NOT ASSESSED: $reason"), assessed = false, utilizationIsFailureMarker = true)
+        /** Result for a case the page refuses because the number would not describe a system the reference covers: one reason, no verdict, no reinforcement. */
+        fun refused(reason: String): WaffleSlabResult =
+            WaffleSlabResult(isSafe = false, utilizationRatio = 0.0, warnings = listOf("Not designed: $reason"), assessed = false, utilizationIsFailureMarker = true, refusalReason = reason)
     }
 }

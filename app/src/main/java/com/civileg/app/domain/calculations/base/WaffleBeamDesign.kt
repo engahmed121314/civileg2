@@ -56,7 +56,7 @@ object WaffleBeamDesign {
         val spacing = input.ribSpacing
         val bw = input.ribWidth
         val e = spacing - bw
-        if (e <= 0.0) return WaffleSlabDesign.notAssessed("rib spacing ${spacing.toInt()} mm must exceed the rib width ${bw.toInt()} mm")
+        if (e <= 0.0) return WaffleSlabDesign.refused("rib spacing ${spacing.toInt()} mm must exceed the rib width ${bw.toInt()} mm")
 
         notes.add("Support case: slab carried on beams (the design reference case 1); designed as a two-way hollow-block slab without blocks. Beam design is not part of this page.")
 
@@ -74,8 +74,8 @@ object WaffleBeamDesign {
         var shareX = 1.0
         var shareY = 1.0
         run {
-            if (input.liveLoad > 5.0) return WaffleSlabDesign.notAssessed("live load ${"%.1f".format(input.liveLoad)} kN/m2 > 5: ECP 203-2025 sends this case to its Table 6-2(b), which has not yet been verified (the design reference gives Grashoff alpha = r^4/(1+r^4), not adopted without the code table)")
-            if (r > 2.0) return WaffleSlabDesign.notAssessed("long/short span ratio ${"%.2f".format(r)} > 2: the two-way coefficients (ECP 203-2025 item 1, Table 6-2) do not apply")
+            if (input.liveLoad > 5.0) return WaffleSlabDesign.refused("live load ${"%.1f".format(input.liveLoad)} kN/m2 > 5: ECP 203-2025 sends this case to its Table 6-2(b), which has not yet been verified (the design reference gives Grashoff alpha = r^4/(1+r^4), not adopted without the code table)")
+            if (r > 2.0) return WaffleSlabDesign.refused("long/short span ratio ${"%.2f".format(r)} > 2: the two-way coefficients (ECP 203-2025 item 1, Table 6-2) do not apply")
             val (alpha, beta, src) = WaffleHeadCalc.loadShare(r, input.liveLoad)
             shareX = if (input.lx <= input.ly) alpha else beta
             shareY = if (input.lx <= input.ly) beta else alpha
@@ -86,9 +86,9 @@ object WaffleBeamDesign {
         // ── Rib span: asked, not assumed (ECP 203-2025 6-2-1-1-1(a)) ──
         val totalDepthMm = input.ribHeight + input.toppingThickness
         val spanX = ribSpanMm(input.lx, input.spanBasis, input.supportWidthMm, totalDepthMm)
-            ?: return WaffleSlabDesign.notAssessed("clear span entered without a support width: the effective span of ECP 203-2025 6-2-1-1-1(a) cannot be established, so no moment or shear is computed")
+            ?: return WaffleSlabDesign.refused("clear span entered without a support width: the effective span of ECP 203-2025 6-2-1-1-1(a) cannot be established, so no moment or shear is computed")
         val spanY = ribSpanMm(input.ly, input.spanBasis, input.supportWidthMm, totalDepthMm)
-            ?: return WaffleSlabDesign.notAssessed("clear span entered without a support width: the effective span of ECP 203-2025 6-2-1-1-1(a) cannot be established, so no moment or shear is computed")
+            ?: return WaffleSlabDesign.refused("clear span entered without a support width: the effective span of ECP 203-2025 6-2-1-1-1(a) cannot be established, so no moment or shear is computed")
         notes.add(
             if (input.spanBasis == WaffleSlabDesign.SpanBasis.CENTRE_TO_CENTRE)
                 "Rib span: the entered dimensions are centre-to-centre, so L = ${"%.0f".format(spanX)} / ${"%.0f".format(spanY)} mm. Enter a clear span together with its support width to have the effective span computed instead."
@@ -118,7 +118,7 @@ object WaffleBeamDesign {
         // ── Solid part and void layout (the design reference) ──
         val xReq = WaffleBeamLayout.MIN_SOLID_MM
         val lay = WaffleBeamLayout.layout(input.lx, input.ly, spacing, bw, xReq)
-            ?: return WaffleSlabDesign.notAssessed("no void fits between solid parts of ${"%.0f".format(xReq)} mm each side").copy(
+            ?: return WaffleSlabDesign.refused("no void fits between solid parts of ${"%.0f".format(xReq)} mm each side").copy(
                 ribDesign = ribX, ribDesignY = ribY,
                 safetyChecks = listOf(
                     SafetyCheckItem("Ribs along X: flexure", ribX.flexureUtilization, 1.0, "", ribX.flexureIsSafe),
@@ -166,7 +166,7 @@ object WaffleBeamDesign {
         val t = tTotal
         val concrete = (input.lx * input.ly * t - lay.nx * lay.ny * lay.eMm * lay.eMm * input.ribHeight) / 1e9
         notes.add("Concrete takeoff (geometry only): slab volume minus ${lay.nx} x ${lay.ny} voids = ${"%.3f".format(concrete)} m3. Loads use the full-solid thickness envelope, not the lighter volume average.")
-        warnings.add("Whole-page design NOT ASSESSED: support-strip reinforcement, anchorage and fabrication lengths are not established. BBS, steel BOQ and DXF are withheld. The listed checks apply only to simply supported internal ribs and thickness.")
+        warnings.add("This page does not produce support-strip reinforcement, anchorage or fabrication lengths. BBS, steel BOQ and DXF are withheld. The listed checks apply only to simply supported internal ribs and thickness.")
         // Each row is named for what it carries. A row called "flexure and shear" carried flexure alone whenever
         // the shear gate was closed, so the rib row now says flexure, and a shear row exists only where a shear
         // capacity was actually computed.
