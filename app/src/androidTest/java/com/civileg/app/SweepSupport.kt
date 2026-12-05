@@ -574,12 +574,35 @@ class SweepKit(
         idx.flush()
     }
 
-    private fun logcatTail(lines: Int = 200): String {
+    /**
+     * The app's own log for a row that did not pass, filtered by tag inside logcat rather than by a keyword filter over
+     * a tail.
+     *
+     * `logcat -d -t 200` keeps the newest 200 lines of the whole buffer and throws the rest away before any filter
+     * runs, so the line that explains a failure is usually outside the window by the time the case has finished. The
+     * keyword list made it worse in the other direction: "civileg" matches every system line that names the app, so the
+     * window filled with input-method and window chatter, and a filter that keeps the chatter is not a filter on the
+     * app. The capture is now the filter, and the keep window applies to the filtered output rather than to the buffer,
+     * so a row whose logcat field is empty means the log was read and held nothing, not that it was never looked for.
+     */
+    private fun logcatTail(lines: Int = 400): String {
+        val capture = "capture: whole buffer, no tail; app tags EnglishPdfReporter, ExportManager, AndroidRuntime," +
+            " System.err; plus every error line from any tag"
         return runCatching {
-            val pfd = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("logcat -d -t $lines")
-            android.os.ParcelFileDescriptor.AutoCloseInputStream(pfd).bufferedReader().use { it.readText() }
-                .lines().filter { it.contains("civileg") || it.contains("FATAL") || it.contains("Exception") || it.contains("AndroidRuntime") }
-                .takeLast(25).joinToString(" | ")
+            fun dump(spec: String, keep: Int): String {
+                val pfd = InstrumentationRegistry.getInstrumentation().uiAutomation
+                    .executeShellCommand("logcat -d -v brief -s " + spec)
+                return android.os.ParcelFileDescriptor.AutoCloseInputStream(pfd).bufferedReader().use { it.readText() }
+                    .lines().filter { it.isNotBlank() }.takeLast(keep).joinToString(" | ")
+            }
+            // Two captures, because the two fail differently. The app's own tags are kept whole, so a line written at
+            // the tap survives whatever the system wrote after it; every error line from any other tag is kept as a
+            // short window beside it, for a failure that logged under a tag not listed here.
+            val app = dump("EnglishPdfReporter:V ExportManager:V AndroidRuntime:V System.err:V", lines)
+            val others = dump("'*:E'", 60)
+            // The row says how it looked, not only what it found: an empty log half is then a reading of a capture that
+            // could hold the line, and the next reader does not have to guess whether a tail threw it away.
+            capture + " -> " + (if (app.isBlank()) "" else app) + (if (others.isBlank()) "" else " || other errors: " + others)
         }.getOrDefault("logcat unavailable")
     }
 
