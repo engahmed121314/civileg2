@@ -99,13 +99,19 @@ class SBCTank : TankDesign {
         // 7. الكميات والتكلفة
         val wallThicknessM = wallThickness / 1000.0
         val baseThicknessM = baseThickness / 1000.0
+        // The walls stand outside the clear span the engine sizes (capacity = L*B*depth), so the quantities are taken on the
+        // outer envelope: the wall volume is the difference between the outer and the inner footprint over the height, and the
+        // base slab runs to the outer face of the walls. Measuring the walls along the inner perimeter and the base at the inner
+        // envelope understated the concrete by one wall thickness on every face.
+        val outerL = L + 2.0 * wallThickness
+        val outerB = B + 2.0 * wallThickness
         val wallArea = if (isCircular) {
             val radius = min(L, B) / 2.0
             2 * PI * radius * H * wallThicknessM
         } else {
-            2 * (L + B) * H * wallThicknessM
+            (outerL * outerB - L * B) * H / 1e9
         }
-        val baseArea = L * B * baseThicknessM
+        val baseArea = if (isCircular) L * B * baseThicknessM else outerL * outerB * baseThickness / 1e9
         val concreteVolume = wallArea + baseArea
         val steelWeightKgPerM3 = DEFAULT_STEEL_RATIO_KG_M3
         val steelWeight = concreteVolume * steelWeightKgPerM3
