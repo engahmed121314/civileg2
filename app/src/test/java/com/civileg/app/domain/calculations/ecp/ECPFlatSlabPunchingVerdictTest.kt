@@ -32,7 +32,7 @@ class ECPFlatSlabPunchingVerdictTest {
     }
 
     @Test
-    fun noDrop_hasNoOuterSection_andInnerMatchesHandCalc() {
+    fun noDrop_studdedPanel_outerSectionIsAComputedRow() {
         // 6 x 7.5 m, 400 column, no drop: Q = 735.75 kN, Vu = 846.1 kN; bo = 4 (400 + 219) = 2476 mm
         // qc(a) = 1.981, (b) = 2.121, (c) = 0.316 x 4.4721 = 1.413 governs; Vc = 1.413 x 2476 x 219 = 766 kN < Vu.
         // Concrete alone fails, but qu = 846.1e3 / (2476 x 219) = 1.56 N/mm2 <= 0.45 sqrt(fcu/1.5) = 2.01 (Eq 4-47-c) and h = 250 >= 250,
@@ -52,14 +52,17 @@ class ECPFlatSlabPunchingVerdictTest {
         assertEquals(846.1, c.calculated, 846.1 * 0.01)
         assertEquals(1057.0, c.limit, 1057.0 * 0.01)
         assertTrue(c.passed)
-        assertTrue(r.codeNotes.any { it.contains("NOT ASSESSED") && it.contains("item 3-b") })
+        assertTrue(r.codeNotes.none { it.contains("NOT ASSESSED") })
         assertNotNull(r.punchingReinforcement)
-        // ECP 203-2025 4-2-2-3 item 3-b: with shear reinforcement the critical section is also checked d/2 beyond the end of the
-        // reinforced zone (Fig 4-14). That section is not implemented, so the verdict stays INCOMPLETE (never SAFE) while nothing else fails.
-        assertNotNull(r.notAssessedReason)
-        assertTrue(r.notAssessedReason!!.startsWith("Not assessed:"))
-        assertTrue(r.notAssessedReason!!.contains("item 3-b"))
-        assertFalse(r.isSafe)
+        // The section d/2 beyond the last stud line (4-2-2-3, Fig 4-14) is a computed row, not a note.
+        // Hand calc: s = 105, two rows -> La = 210, V = 200 + 210 + 109.5 = 519.5, bo_out = 4 sqrt(2) x 519.5 = 2938.7 mm.
+        // qcup = min(0.8 (4 x 219/2938.7 + 0.2) 4.4721 = 1.782, 2.120, 0.316 x 4.4721 = 1.413, 1.70) = 1.413;
+        // Vc = 1.413 x 2938.7 x 219 = 909.5 kN >= Vu 846.1 kN, so the outer section passes on concrete alone.
+        val outerRow = check(r, "Punching, outer section d/2 beyond the stud zone (ECP 203-2025 4-2-2-3)")
+        assertEquals(846.1, outerRow.calculated, 846.1 * 0.01)
+        assertEquals(909.5, outerRow.limit, 909.5 * 0.01)
+        assertTrue(outerRow.passed)
+        assertNull(r.notAssessedReason)
     }
 
     @Test
@@ -82,7 +85,7 @@ class ECPFlatSlabPunchingVerdictTest {
     }
 
     /**
-     * Outer section outside the stud zone (4-2-2-3 item 6, Fig 4-14), hand calculation.
+     * Outer section outside the stud zone (4-2-2-3, Fig 4-14), hand calculation.
      * d = 250 - 25 - 6 = 219, s = floor(219/2/5)*5 = 105, column 400 x 400, fcu 30: rootF = sqrt(30/1.5) = 4.4721, lambdaS = 1.
      * Vu = 1500 kN. qcup(bo) = min(0.8(4d/bo + 0.2)rootF, 0.316(0.5+1)rootF = 2.12, 0.316 rootF = 1.4132, 1.70).
      * Eq 4-46-a governs at the outer section: bo >= (Vu x 1000/(0.8 rootF d) - 4d)/0.2 = (1914.5 - 876)/0.2 = 5192.5 mm.
@@ -91,12 +94,45 @@ class ECPFlatSlabPunchingVerdictTest {
      */
     @Test
     fun `outerSection_interior_needsSixRowsFor1500kN`() {
-        val rows = ECPFlatSlab().outerSectionLines(1500.0, 219.0, 105.0, 400.0, 400.0, 1.0, Math.sqrt(20.0), 400.0, 400.0)
-        assertEquals(6, rows)
+        val outer = ECPFlatSlab().outerSection(1500.0, 219.0, 105.0, 400.0, 400.0, 1.0, Math.sqrt(20.0), 400.0, 400.0)
+        assertEquals(6, outer.lines)
+        assertTrue(outer.ok)
     }
 
     @Test
     fun `outerSection_lowShear_keepsTwoRowMinimum`() {
-        assertEquals(2, ECPFlatSlab().outerSectionLines(846.0, 219.0, 105.0, 400.0, 400.0, 1.0, Math.sqrt(20.0), 400.0, 400.0))
+        val outer = ECPFlatSlab().outerSection(846.0, 219.0, 105.0, 400.0, 400.0, 1.0, Math.sqrt(20.0), 400.0, 400.0)
+        assertEquals(2, outer.lines)
+        assertTrue(outer.ok)
+    }
+
+    @Test
+    fun `outerSection_exhaustion_isNotReportedAsReached`() {
+        // 1e7 kN: no layout inside the search range reaches the section. ok must be false and the section reported is the
+        // last one actually computed, never a perimeter that was not reached.
+        val outer = ECPFlatSlab().outerSection(1e7, 219.0, 105.0, 400.0, 400.0, 1.0, Math.sqrt(20.0), 400.0, 400.0)
+        assertFalse(outer.ok)
+        assertEquals(60, outer.lines)
+        assertTrue(outer.bo > 0.0)
+    }
+
+    @Test
+    fun `edgePanel_noStudLayout_theOuterSectionPerimeterNeedsTheColumnPosition`() {
+        // Edge: bo = 2 b1 + b2 = 2 x 619 + 619 = 1857 mm, qcup = 1.4132, Vc = 574.7 kN < Vu 700 kN, qu = 1.72 <= qMax 2.012.
+        // The outer section is drawn in Fig 4-14 for a column flush with the slab edge; the column position is not an input,
+        // so no stud layout is produced and the punching row reports the concrete failure.
+        val e = engine.punchingCheck(vu = 700.0, fcu = 30.0, fy = 350.0, slabThickness = 250.0, dropThickness = 0.0,
+            columnWidth = 400.0, columnDepth = 400.0, cover = 25.0, panelType = PanelType.EDGE)
+        assertFalse(e.isSafe)
+        assertFalse(e.needsReinforcement)
+        assertEquals(0.0, e.studDia, 0.0)
+        assertTrue(e.outerBo.isNaN())
+        // The same demand on an interior column does produce a layout, and the outer section is computed and reached.
+        val i = engine.punchingCheck(vu = 846.0, fcu = 30.0, fy = 350.0, slabThickness = 250.0, dropThickness = 0.0,
+            columnWidth = 400.0, columnDepth = 400.0, cover = 25.0, panelType = PanelType.INTERIOR)
+        assertTrue(i.needsReinforcement)
+        assertTrue(i.studDia > 0.0)
+        assertTrue(i.outerBo > 0.0)
+        assertTrue(i.outerOk)
     }
 }

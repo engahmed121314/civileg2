@@ -620,7 +620,7 @@ item {
                                     colBotRebar = res.columnStripBotRebar,
                                     midTopRebar = res.middleStripTopRebar,
                                     midBotRebar = res.middleStripBotRebar,
-                                    isSafe = res.isSafe, notAssessed = res.notAssessedReason != null, panelType = panelType,
+                                    isSafe = res.isSafe, verdictCondition = res.notAssessedReasonEn, panelType = panelType,
                                     designCode = runCatching { DesignCode.valueOf(designCode) }.getOrDefault(DesignCode.ECP),
                                     bbsEntries = flatSlabBbsEntries,
                                     viewMode = selectedViewMode,
@@ -672,7 +672,7 @@ item {
                                     colBotRebar = res.columnStripBotRebar,
                                     midTopRebar = res.middleStripTopRebar,
                                     midBotRebar = res.middleStripBotRebar,
-                                    isSafe = res.isSafe, notAssessed = res.notAssessedReason != null, panelType = panelType,
+                                    isSafe = res.isSafe, verdictCondition = res.notAssessedReasonEn, panelType = panelType,
                                     designCode = runCatching { DesignCode.valueOf(designCode) }.getOrDefault(DesignCode.ECP),
                                     bbsEntries = flatSlabBbsEntries,
                                     resultSummary = flatSlabDrawingSummary(res, runCatching { DesignCode.valueOf(designCode) }.getOrDefault(DesignCode.ECP)).let { sm ->

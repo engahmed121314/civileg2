@@ -131,7 +131,26 @@ data class FootingDesignResult(
     val transverseReinforcement: List<ReinforcementResult> = emptyList(),
     /** Required checks that could not be computed (no verified method). Non-empty = preliminary result: isSafe covers only the
      *  computed checks, a computed failure still gives isSafe = false and outranks this list. */
-    val assessmentIncomplete: List<String> = emptyList()
+    val assessmentIncomplete: List<String> = emptyList(),
+    /** ECP 203-2025 6-7-3-2 rigid-method check, when the engine makes one. Null = no such criterion is read for this code here. */
+    val rigidity: FootingRigidity? = null
 )
+
+/**
+ * ECP 203-2025 6-7-3-2: the rigid method (linear soil pressure) is allowed only when one of its two conditions is met.
+ *  (a) Kr = Ec I_B / (Esoil b^3) >= 0.5 (Eq 6-60a), I_B the inertia of the footing per unit length of the strip,
+ *  (b) the mean column spacing is below 1.75 / beta, beta = (K b / (4 Ec I))^(1/4) (Eq 6-60b), K the modulus of subgrade reaction.
+ * [status] is MET when either condition holds, FAILED when both computed conditions fail, and PENDING when the entered inputs do
+ * not settle it (a condition that failed and the other one without its soil value). A footing that is not rigid needs the
+ * elastic-foundation analysis of 6-7-3-3. [note] carries the numbers and the clause in plain words.
+ */
+data class FootingRigidity(
+    val status: FootingRigidityStatus,
+    val kr: Double?, val krOk: Boolean?,
+    val beta: Double?, val meanSpacingMm: Double?, val spacingLimitMm: Double?, val spacingOk: Boolean?,
+    val note: String
+)
+
+enum class FootingRigidityStatus { MET, FAILED, PENDING }
 
 enum class FootingDirection { SHORT, LONG }

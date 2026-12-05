@@ -661,12 +661,26 @@ object ProfessionalEnglishPdfReporter {
         document.add(emptyLine())
     }
 
-    internal enum class SafetyBannerState { SAFE, UNSAFE, PENDING }
+    internal enum class SafetyBannerState { SAFE, UNSAFE, PENDING, NO_RESULT }
 
-    /** Priority: a known failed check (passed=false and not notAssessed) is UNSAFE; then pending; then the isSafe flag. */
+    /**
+     * Priority: a known failed check (passed=false and not notAssessed) is UNSAFE; then a report where no row has a
+     * calculated value, which states no result at all; then a required row with no calculated value, or the caller's
+     * pending flag; then the isSafe flag. A page that lists a row it did not compute cannot print SAFE, whatever its
+     * caller passes: SAFE is only for a run where every required check has a value and passed.
+     */
     internal fun safetyBannerState(safetyChecks: List<SafetyCheck>, isSafe: Boolean, assessmentPending: Boolean): SafetyBannerState {
         val knownFailure = safetyChecks.any { !it.passed && !it.notAssessed && !it.informational }
-        return if (knownFailure) SafetyBannerState.UNSAFE else if (assessmentPending) SafetyBannerState.PENDING else if (isSafe) SafetyBannerState.SAFE else SafetyBannerState.UNSAFE
+        val withoutValue = safetyChecks.any { it.notAssessed && !it.informational }
+        // No row carries a calculated value: the report has nothing to state, and no status word belongs on it.
+        val noResult = safetyChecks.isNotEmpty() && safetyChecks.none { !it.notAssessed && !it.informational }
+        return when {
+            knownFailure -> SafetyBannerState.UNSAFE
+            noResult -> SafetyBannerState.NO_RESULT
+            assessmentPending || withoutValue -> SafetyBannerState.PENDING
+            isSafe -> SafetyBannerState.SAFE
+            else -> SafetyBannerState.UNSAFE
+        }
     }
 
     /** Same priority as [safetyBannerState]; "FAIL" marks a listed, assessed failure (as opposed to an unqualified UNSAFE flag). */
@@ -674,10 +688,29 @@ object ProfessionalEnglishPdfReporter {
         if (safetyChecks.any { !it.passed && !it.notAssessed && !it.informational }) "FAIL"
         else safetyBannerState(safetyChecks, isSafe, assessmentPending).name
 
+    /**
+     * Banner for a report where no row carries a calculated value. It prints no status word: there is nothing to pass or
+     * fail. The checks that produced nothing are named, so the reader sees what the page needed and did not get.
+     */
+    internal fun noResultBannerText(safetyChecks: List<SafetyCheck>): String {
+        val names = safetyChecks.filter { it.notAssessed && !it.informational }.map { it.name }.distinct()
+        val listed = if (names.isEmpty()) "" else " Checks that produced no value: " + names.joinToString("; ") + "."
+        return "NO CHECK PRODUCED A VALUE ON THIS RUN. No row in this report carries a calculated value or a limit comparison, so no result is stated for this design." + listed
+    }
+
     internal fun statusBannerText(safetyChecks: List<SafetyCheck>, isSafe: Boolean, assessmentPending: Boolean): String =
         when (statusBannerKind(safetyChecks, isSafe, assessmentPending)) {
-            "FAIL" -> if (assessmentPending) "STATUS: FAIL - a checked limit is not met. Other required checks are also not assessed." else "STATUS: UNSAFE - Design Review Required"
-            "PENDING" -> "STATUS: PRELIMINARY - NOT FULLY CHECKED. The overall result is not confirmed; individual checks below are shown as calculated."
+            "FAIL" -> if (assessmentPending) "STATUS: FAIL - a checked limit is not met." else "STATUS: UNSAFE - Design Review Required"
+            "PENDING" -> {
+                // Say what the page did check. A count of the rows with no value is the one thing the reader needs, and it
+                // replaces a sentence that only announced an absence.
+                val withoutValue = safetyChecks.count { it.notAssessed && !it.informational }
+                if (withoutValue > 0)
+                    "STATUS: PRELIMINARY - $withoutValue required check(s) have no calculated value on this page; every other listed check shows its calculated value against its limit. The overall result is not confirmed."
+                else
+                    "STATUS: PRELIMINARY - every listed check shows its calculated value against its limit; the overall result is not confirmed."
+            }
+            "NO_RESULT" -> noResultBannerText(safetyChecks)
             "SAFE" -> "STATUS: SAFE - Design Complies with Code"
             else -> "STATUS: UNSAFE - Design Review Required"
         }
@@ -688,7 +721,7 @@ object ProfessionalEnglishPdfReporter {
 
         // Status Banner: one helper decides, a listed failed check outranks pending and safe.
         val statusText = statusBannerText(safetyChecks, isSafe, assessmentPending)
-        val statusColor = when (statusBannerKind(safetyChecks, isSafe, assessmentPending)) { "PENDING" -> SECONDARY; "SAFE" -> SUCCESS; else -> ERROR }
+        val statusColor = when (statusBannerKind(safetyChecks, isSafe, assessmentPending)) { "PENDING", "NO_RESULT" -> SECONDARY; "SAFE" -> SUCCESS; else -> ERROR }
         val banner = Paragraph().add(text(statusText, createBoldFont(), 11f, statusColor))
             .setTextAlignment(TextAlignment.CENTER)
             .setPadding(8f)
@@ -728,7 +761,9 @@ object ProfessionalEnglishPdfReporter {
 
                 table.addCell(dataCell(check.unit, 8f, false, bg))
 
-                val statusStr = if (check.informational) "INFO" else if (check.passed) "PASS" else if (check.notAssessed) "NOT ASSESSED" else "FAIL"
+                // A check with no result leaves the status cell empty: the row keeps its name and its clause fact and no
+                // status word stands in for a calculation that was not made.
+                val statusStr = if (check.informational) "INFO" else if (check.passed) "PASS" else if (check.notAssessed) "" else "FAIL"
                 val statusClr = if (check.informational) SECONDARY else if (check.passed) SUCCESS else if (check.notAssessed) WARNING else ERROR
                 val statusCell = Cell().setPadding(4f)
                     .add(Paragraph().add(text(statusStr, createBoldFont(), 9f, statusClr))

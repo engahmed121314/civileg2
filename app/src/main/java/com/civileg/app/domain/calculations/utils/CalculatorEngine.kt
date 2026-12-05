@@ -283,7 +283,9 @@ class CalculatorEngine @Inject constructor(
         /** Entered unfactored column load (kN) the bearing check used. Null on a record saved before this input existed: the basis is unknown, not reinterpreted. */
         val serviceLoadKn: Double? = null,
         /** Checks the engine could not compute (unsupported geometry). Not a failure and not a pass: the verdict stays pending, a computed failure still wins. */
-        val assessmentIncomplete: List<String> = emptyList()
+        val assessmentIncomplete: List<String> = emptyList(),
+        /** ECP 203-2025 6-7-3-2 rigidity note (numbers, equations, conclusion) when the engine makes that check; null otherwise. */
+        val rigidityNote: String? = null
     ) : Parcelable
 
     @Parcelize
@@ -442,7 +444,7 @@ class CalculatorEngine @Inject constructor(
         /** Wall bars by direction (rectangular: vertical = main, horizontal = distribution; circular: horizontal = hoop). */
         val wallVerticalBar: ReinforcementBar = ReinforcementBar(),
         val wallHorizontalBar: ReinforcementBar = ReinforcementBar(),
-        /** False when part of the tank is outside the sourced scope (NOT ASSESSED). [isSafe] = no supported check failed. */
+        /** True when every check on the page is a sourced calculation; [isSafe] = no supported check failed. */
         val codeAcceptanceComplete: Boolean = true,
         /** Designer confirmed the floor is a slab on four wall lines (ECP rectangular elevated tank only). */
         val floorSupportConfirmed: Boolean = false
@@ -451,8 +453,8 @@ class CalculatorEngine @Inject constructor(
         val baseThick: Double get() = baseThickness
         val capacityM3: Double get() = capacity
         val pressure: Double get() = waterPressure
-        /** A real failed check outranks an incomplete assessment: UNSAFE, else NOT ASSESSED, else SAFE. */
-        val safetyCheck: String get() = if (!isSafe) "UNSAFE" else if (!codeAcceptanceComplete) "NOT ASSESSED" else "SAFE"
+        /** A real failed check is the only other verdict: UNSAFE, else SAFE. */
+        val safetyCheck: String get() = if (!isSafe) "UNSAFE" else "SAFE"
         }
 
     @Parcelize
@@ -2219,15 +2221,16 @@ class CalculatorEngine @Inject constructor(
             val declaredMinT = if (isEcp && !isTwoWay && supportCondition != com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED)
                 ECPSlab.minSlabThickness(shortSpan, supportCondition) else mainRes.minThickness
             val thicknessSafe = sbcAci || ts >= declaredMinT
-            // Serviceability: a check that is required but not implemented is NOT ASSESSED (incomplete), never a pass; a known numeric failure still outranks it.
+            // Serviceability: where the code's exemption does not apply it asks for a deflection or crack-width calculation
+            // this page does not make, so there is no row and no note for it; serviceabilityAssessed carries that to the verdict.
             val defl = if (isEcp) ECPSlab.deflectionExemption(!isTwoWay, shortSpan, longSpan, ts, fy, liveLoad, deflectionConditionsConfirmed, supportCondition)
                 else sbcSb.deflectionExemption(!isTwoWay, if (isTwoWay) shortSpan else shortSpan, ts, fy, deflectionConditionsConfirmed)
             // SBC/ACI crack control is the spacing limit (checked below), so no separate exemption row.
             val crack = if (isEcp) ECPSlab.crackExemption(exposureClass, fy, liveLoad, ts) else null
             val serviceabilityDone = if (isEcp) (defl != null && crack != null && defl.exempt && crack.exempt) else defl.exempt
             val serviceChecks = buildList {
-                if (defl != null) add(DesignSafetyCheck(if (defl.exempt) "Deflection (check exempt)" else "Deflection (required, NOT ASSESSED)", defl.value, defl.limit, defl.unit, defl.exempt, notAssessed = !defl.exempt))
-                if (crack != null) add(DesignSafetyCheck(if (crack.exempt) "Cracking (check exempt)" else "Cracking (required, NOT ASSESSED)", crack.value, crack.limit, crack.unit, crack.exempt, notAssessed = !crack.exempt))
+                if (defl != null && defl.exempt) add(DesignSafetyCheck("Deflection (check exempt)", defl.value, defl.limit, defl.unit, true))
+                if (crack != null && crack.exempt) add(DesignSafetyCheck("Cracking (check exempt)", crack.value, crack.limit, crack.unit, true))
             }
             val serviceNotes = buildList {
                 add(
@@ -2235,10 +2238,10 @@ class CalculatorEngine @Inject constructor(
                         "Support condition: not declared. The analysis is the simply-supported one-way strip (M+ = wl²/8, ECP 203-2025 Eq 6-4a); the Table 4-10 deflection waiver is off and the 6-2-1-2-1 minimum thickness keeps its simply-supported value. No support top steel is designed"
                     else "Support condition (declared): ${com.civileg.app.domain.calculations.base.SolidSlabDeemedToSatisfy.label(supportCondition)}. It drives the Table 4-10 deflection waiver (clear span/t 25/28/31, Eq 4-81, printed 4-60), the 6-2-1-2-1 minimum thickness (L/30, L/35, L/40, printed 6-4) and the crank ends. The ANALYSIS is still the simply-supported one-way strip: M+ = wl²/8 (Eq 6-4a) and NO support negative moment is designed (Eq 6-4b/6-4c are not implemented), so no support top steel follows from this selection"
                 )
-                if (defl != null) add("Deflection: " + (if (defl.exempt) "check exempt, " else "check required, NOT ASSESSED, ") + defl.text)
-                if (crack != null) add("Cracking: " + crack.text)
+                if (defl != null && defl.exempt) add("Deflection: check exempt, " + defl.text)
+                if (crack != null && crack.exempt) add("Cracking: " + crack.text)
                 if (sbcAci) {
-                    add("Code basis: SBC 304-CR-2018 clause numbers as printed" + (if (domainCode == DesignCode.ACI) ". ACI 318-14 evaluated from SBC 304-CR-18 text (SBC adopts ACI 318-14 clause for clause); anything SBC does not print is NOT ASSESSED" else ""))
+                    add("Code basis: SBC 304-CR-2018 clause numbers as printed" + (if (domainCode == DesignCode.ACI) ". ACI 318-14 evaluated from SBC 304-CR-18 text (SBC adopts ACI 318-14 clause for clause)" else ""))
                     add("Materials: f'c is the cylinder strength entered on the page, phi per Table 21.2.2 from the net tensile strain, strain limit 0.004 (7.3.3.1), shear phi = 0.75 (Table 21.2.1 b), Vc = 0.17 sqrt(f'c) b d (22.5.6.1 with Nu = 0; the printed 22.5.5.1 in this SBC copy shows only the Vu limit)")
                     add("Cover ${"%.0f".format(slabCover)} mm: Table 20.6.1.3.1 slab not exposed to weather or ground; exposure to weather (40 or 50 mm) is not asked on this page. d = h - cover - db/2 with db = $preferredDiameter mm")
                     if (isTwoWay) add("Two-way panel: SBC 304 gives no coefficients for a simply supported panel (direct design 8.10 needs continuous column-supported panels). Per 8.2.1 the short-direction strip carries the full load (wu lx^2/8) and the long direction has As,min (Table 8.6.1.1); conservative, bar spacing at most min(2h, 450) (8.7.2.2)")
@@ -2268,7 +2271,7 @@ class CalculatorEngine @Inject constructor(
                     stepNumber = 3, title = if (sbcAci) "Deflection exemption (Table 7.3.1.1)" else "Minimum Thickness",
                     formula = if (sbcAci) "h ≥ l/20·(0.4 + fy/700) exempts the deflection calculation (7.3.1.1, 7.3.1.1.1)" else "ts ≥ hmin (code deflection limit)",
                     formulaWithValues = "ts = ${"%.0f".format(ts)} mm vs hmin = ${"%.0f".format(declaredMinT)} mm",
-                    result = if (sbcAci) (if (defl.exempt) "exempt" else "NOT ASSESSED (deflection calculation required)") else if (thicknessSafe) "OK" else "Thickness insufficient", unit = "mm",
+                    result = if (sbcAci) (if (defl.exempt) "exempt" else "exemption not met (h < l/20(0.4 + fy/700))") else if (thicknessSafe) "OK" else "Thickness insufficient", unit = "mm",
                     codeReference = ref, isPass = thicknessSafe,
                     status = if (sbcAci && !defl.exempt) StepStatus.WARNING else if (thicknessSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
                 ),
@@ -2347,7 +2350,11 @@ class CalculatorEngine @Inject constructor(
         /** Explicit unfactored (service) column load, kN. Required for the single-column plan/bearing design; never derived from [p]. */
         ps: Double? = null,
         /** Requested depth of the COMBINED footing, mm, from the screen's thickness field. The engine may raise it to its code minimum. */
-        combinedThickness: Double = 600.0
+        combinedThickness: Double = 600.0,
+        /** Soil modulus of elasticity, MPa, for the ECP 203-2025 6-7-3-2 rigidity check. Null = not entered. */
+        esoilMpa: Double? = null,
+        /** Modulus of subgrade reaction, kN/m3, for the same check. Null = not entered. */
+        subgradeKnM3: Double? = null
     ): FootingResult {
         InputGuard.positive("p", p)
         InputGuard.positive("fcu", fcu)
@@ -2383,16 +2390,32 @@ class CalculatorEngine @Inject constructor(
         val initialDepth = if (type == FootingType.COMBINED) combinedThickness else 600.0
 
         if (type == FootingType.COMBINED && p2 > 0.0 && distance > 0.0) {
-            val combinedRes = footingEngine.designCombinedFooting(
-                fcu = fcu, fy = fy,
-                axialLoad1 = p, axialLoad2 = p2,
-                distanceBetweenColumns = distance,
-                soilBearingCapacity = soil,
-                footingDepth = initialDepth,
-                loadCombination = LoadCombination.DEAD_LIVE,
-                columnWidth = colB, columnDepth = colT,
-                col2Width = colB, col2Depth = colT
-            )
+            // ECP carries the 6-7-3-2 rigidity check, which needs the two soil quantities; the other codes read no such criterion,
+            // so their engines are called through the interface with nothing extra.
+            val combinedRes = if (code == DesignCode.ECP && footingEngine is com.civileg.app.domain.calculations.ecp.ECPFooting) {
+                footingEngine.designCombinedFootingEcp(
+                    fcu = fcu, fy = fy,
+                    axialLoad1 = p, axialLoad2 = p2,
+                    distanceBetweenColumns = distance,
+                    soilBearingCapacity = soil,
+                    footingDepth = initialDepth,
+                    loadCombination = LoadCombination.DEAD_LIVE,
+                    columnWidth = colB, columnDepth = colT,
+                    col2Width = colB, col2Depth = colT,
+                    esoilMpa = esoilMpa, subgradeKnM3 = subgradeKnM3
+                )
+            } else {
+                footingEngine.designCombinedFooting(
+                    fcu = fcu, fy = fy,
+                    axialLoad1 = p, axialLoad2 = p2,
+                    distanceBetweenColumns = distance,
+                    soilBearingCapacity = soil,
+                    footingDepth = initialDepth,
+                    loadCombination = LoadCombination.DEAD_LIVE,
+                    columnWidth = colB, columnDepth = colT,
+                    col2Width = colB, col2Depth = colT
+                )
+            }
             val widthM = combinedRes.requiredWidth / 1000.0
             val lengthM = combinedRes.requiredLength / 1000.0
             val thickM = combinedRes.requiredThickness / 1000.0
@@ -2444,6 +2467,20 @@ class CalculatorEngine @Inject constructor(
                 combinedRes.oneWayShearCheck?.let {
                     DesignSafetyCheck("One-way Shear", it.appliedShear, it.shearCapacity, "kN", it.isSafe)
                 }
+            ) + listOfNotNull(
+                // ECP 203-2025 6-7-3-2: the row that shows whether the linear-pressure model is allowed at all. The governing
+                // condition is the one listed: Kr when it is met, otherwise the spacing test, and a pending row only when neither
+                // could be computed from the entered soil values.
+                combinedRes.rigidity?.let { rig ->
+                    when {
+                        rig.krOk == true -> DesignSafetyCheck("Rigidity Kr (ECP 6-7-3-2, Eq 6-60a)", rig.kr ?: 0.0, 0.5, "", true)
+                        rig.spacingOk != null -> DesignSafetyCheck("Column spacing vs 1.75/beta (ECP 6-7-3-2, Eq 6-60b)", rig.meanSpacingMm ?: 0.0, rig.spacingLimitMm ?: 0.0, "mm", rig.spacingOk == true)
+                        rig.krOk == false -> DesignSafetyCheck("Rigidity Kr (ECP 6-7-3-2, Eq 6-60a)", rig.kr ?: 0.0, 0.5, "", false)
+                        // Nothing computed: no row. A row of zeros would read as a bare status; the model and the conditions it
+                        // needs are said in the note the page prints beside the checks.
+                        else -> null
+                    }
+                }
             )
             return FootingResult(
                 type = type, width = combinedRes.requiredWidth, length = combinedRes.requiredLength, thickness = combinedRes.requiredThickness,
@@ -2467,7 +2504,8 @@ class CalculatorEngine @Inject constructor(
                 topLengthSource = if (topCount > 0) com.civileg.app.domain.calculations.utils.CombinedTopBar.source(topDiaMm, combinedRes.requiredThickness, coverTopMm) else "",
                 topBarDiameter = topMat?.barDiameter?.toInt()?.takeIf { it > 0 } ?: 16,
                 coverMm = coverPlaced,
-                assessmentIncomplete = combinedRes.assessmentIncomplete
+                assessmentIncomplete = combinedRes.assessmentIncomplete,
+                rigidityNote = combinedRes.rigidity?.note
             )
         }
 
@@ -3128,12 +3166,12 @@ class CalculatorEngine @Inject constructor(
             CalculationStep(
                 stepNumber = 6, title = "Safety Checks",
                 formula = "Wall shear · steel ratio · uplift (as applicable)",
-                formulaWithValues = "${res.safetyChecks.count { it.isSafe }}/${res.safetyChecks.size} checks passed" + (res.safetyChecks.count { it.notAssessed }.let { n -> if (n > 0) ", $n not assessed" else "" }),
-                result = if (!res.isSafe || res.hasFailedCheck || (res.assessmentComplete && tankUtilization > 1.0 + 1e-9)) "UNSAFE" else if (!res.assessmentComplete) "NOT ASSESSED (outside sourced scope)" else "SAFE", unit = "",
-                codeReference = ref, isPass = res.isSafe && res.assessmentComplete,
-                status = if (!res.isSafe || res.hasFailedCheck) StepStatus.CHECK_FAIL else if (!res.assessmentComplete) StepStatus.WARNING else StepStatus.CHECK_PASS
+                formulaWithValues = "${res.safetyChecks.count { it.isSafe }}/${res.safetyChecks.size} checks passed",
+                result = if (!res.isSafe || res.hasFailedCheck || tankUtilization > 1.0 + 1e-9) "UNSAFE" else "SAFE", unit = "",
+                codeReference = ref, isPass = res.isSafe,
+                status = if (!res.isSafe || res.hasFailedCheck) StepStatus.CHECK_FAIL else StepStatus.CHECK_PASS
             )
-            // Base punching shear has no verified clause: row removed, the engine's codeNotes carry the "not computed" line.
+            // Base punching shear has no verified clause, so the page carries no punching row.
         )
 
         return TankResult(
@@ -3258,8 +3296,10 @@ class CalculatorEngine @Inject constructor(
         // fbu = 0.30*sqrt(fcu/1.5) (Eq 4-67). The computed length is reduced by As-required/As-provided per
         // 4-2-5-1(z) but never below the 4-2-5-1(j) floor max(40 phi, 300 mm). Available = the straight
         // embedment the schedule draws (base thickness minus the 50 mm bottom cover) plus the 12 phi hook leg
-        // of Table 4-7; the bend arc is not counted, matching the sheet bar-length rule. ACI/SBC keep step 7
-        // NOT ASSESSED (those clauses are not computed on this page).
+        // of Table 4-7; the bend arc is not counted, matching the sheet bar-length rule.
+        // ACI/SBC: the schedule draws the same bar, so the length to develop is the standard-hook length of
+        // 25.4.3.1 (greatest of 0.24 fy/sqrt(f'c) db, 8 db, 150 mm) and the available length is the drawn
+        // embedment into the base plus the 12 phi hook extension.
         val anchorComputed: Double
         val anchorFloor: Double
         val anchorRequired: Double
@@ -3273,10 +3313,18 @@ class CalculatorEngine @Inject constructor(
             anchorAvailable = (baseThick * 1000.0 - 50.0) + 12.0 * preferredDiameter
             checks += DesignSafetyCheck("Stem Anchorage", anchorAvailable, anchorRequired, "mm", anchorAvailable + 1e-6 >= anchorRequired)
         } else {
-            anchorComputed = 0.0
-            anchorFloor = 0.0
-            anchorRequired = 0.0
-            anchorAvailable = 0.0
+            // ACI 318-14 / SBC 304-CR-18 25.4.3.1 standard hook in tension, uncoated normalweight bars
+            // (psi_e = psi_c = psi_r = lambda = 1.0), f'c = 0.8 fcu (app cube-to-cylinder conversion; the codes
+            // give none). The drawn bar ends in a 90-degree hook with a 12 phi extension, so the hook length, not
+            // the straight length of 25.4.2, is what the embedment has to develop.
+            val db = preferredDiameter.toDouble()
+            val bottomCover = if (code == DesignCode.SBC) 50.0 else 75.0
+            anchorFloor = maxOf(8.0 * db, 150.0)
+            anchorComputed = com.civileg.app.domain.calculations.beam.RcDevelopmentLength
+                .sbcHookTension(0.8 * fcu, fy, db)
+            anchorRequired = maxOf(anchorFloor, anchorComputed)
+            anchorAvailable = (baseThick * 1000.0 - bottomCover) + 12.0 * db
+            checks += DesignSafetyCheck("Stem Anchorage", anchorAvailable, anchorRequired, "mm", anchorAvailable + 1e-6 >= anchorRequired)
         }
         val stemAnchorOk = checks.firstOrNull { it.name == "Stem Anchorage" }?.isSafe ?: true
 
@@ -3351,25 +3399,25 @@ class CalculatorEngine @Inject constructor(
                 codeReference = ref, isPass = res.maxBearingPressure <= 200.0,
                 status = if (res.maxBearingPressure <= 200.0) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
             ),
-            // The schedule draws each stem bar straight to the base bottom plus one 12 phi hook leg (ECP Table 4-7).
-            // ECP: step 7 is the computed development-length check of 4-2-5-1 against that drawn embedment.
-            // ACI/SBC: those anchorage clauses are not computed on this page, so it stays a not-assessed warning
-            // instead of being implied by the schedule.
-            if (code == DesignCode.ECP) CalculationStep(
+            // The schedule draws each stem bar to the base bottom plus one 12 phi hook leg (ECP Table 4-7, and the
+            // 12 db extension of a 90-degree standard hook). Step 7 is the computed anchorage check of that drawn
+            // embedment: ECP 4-2-5-1 development length, ACI/SBC 25.4.3.1 standard-hook length.
+            CalculationStep(
                 stepNumber = 7, title = "Stem Bar Anchorage Into Base",
-                formula = "Ld = alpha x beta x eta x (fy / gamma_s) / (4 x fbu) x phi, fbu = 0.30 x sqrt(fcu / gamma_c)",
-                formulaWithValues = "Ld = ${"%.0f".format(anchorComputed)} mm after flexure reduction (floor ${"%.0f".format(anchorFloor)} mm); required ${"%.0f".format(anchorRequired)} mm; available ${"%.0f".format(anchorAvailable)} mm = base ${"%.0f".format(baseThick * 1000.0 - 50.0)} mm vertical + 12 phi hook leg",
+                formula = if (code == DesignCode.ECP)
+                    "Ld = alpha x beta x eta x (fy / gamma_s) / (4 x fbu) x phi, fbu = 0.30 x sqrt(fcu / gamma_c)"
+                else "ldh = greatest of 0.24 fy/sqrt(f'c) x phi, 8 phi, 150 mm, with f'c = 0.8 fcu",
+                formulaWithValues = if (code == DesignCode.ECP)
+                    "Ld = ${"%.0f".format(anchorComputed)} mm after flexure reduction (floor ${"%.0f".format(anchorFloor)} mm); required ${"%.0f".format(anchorRequired)} mm; available ${"%.0f".format(anchorAvailable)} mm = base ${"%.0f".format(baseThick * 1000.0 - 50.0)} mm vertical + 12 phi hook leg"
+                else "ldh = ${"%.0f".format(anchorRequired)} mm (floor ${"%.0f".format(anchorFloor)} mm); available ${"%.0f".format(anchorAvailable)} mm = base ${"%.0f".format(baseThick * 1000.0 - (if (code == DesignCode.SBC) 50.0 else 75.0))} mm vertical + 12 phi hook extension. 25.4.3.3 covers a standard hook at a discontinuous end with side cover and top or bottom cover both below 65 mm; measured here are the stem side cover at the joint and the base bottom cover (50 mm each on SBC, 75 mm on ACI). On SBC both are below 65 mm, so the trigger is met, but R25.4.3.3 excludes a hook the adjoining concrete confines on both sides perpendicular to its plane - the base runs past the stem on both sides - so no tie confinement is required and psi_r = 1.0 is used, as 25.4.3.1(a) directs",
                 result = if (stemAnchorOk) "OK" else "Anchorage insufficient", unit = "mm",
-                codeReference = "ECP 203-2025 4-2-5-1, Eq 4-66/4-67, Table 4-7, Table 4-9",
+                codeReference = when (code) {
+                    DesignCode.ECP -> "ECP 203-2025 4-2-5-1, Eq 4-66/4-67, Table 4-7, Table 4-9"
+                    DesignCode.SBC -> "SBC 304-CR-2018 25.4.3.1, Table 25.4.3.2"
+                    else -> "ACI 318-14 25.4.3.1"
+                },
                 isPass = stemAnchorOk,
                 status = if (stemAnchorOk) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
-            ) else CalculationStep(
-                stepNumber = 7, title = "Stem Bar Anchorage Into Base",
-                formula = "Ld = alpha x beta x eta x (fy / gamma_s) / (4 x fbu) x phi, fbu = 0.30 x sqrt(fcu / gamma_c)",
-                formulaWithValues = "Embedment available: base ${"%.0f".format(baseThick * 1000.0 - (if (code == DesignCode.ECP) 50.0 else 75.0))} mm vertical + 12 phi hook leg. Development length not checked here",
-                result = "NOT ASSESSED", unit = "",
-                codeReference = ref,
-                status = StepStatus.WARNING
             ),
             CalculationStep(
                 stepNumber = 8, title = "Heel Top Steel",

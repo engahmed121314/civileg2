@@ -129,12 +129,11 @@ class SBCFooting : FootingDesign {
         }
 
         // 8. فحص قص الاختراق
-        // Statics: the factored soil reaction under the critical perimeter (at d/2 from the column
-        // face) does not cross the perimeter and cannot contribute to punching; deduct it from the
-        // column load instead of the previous flat x0.90 factor, which had no code basis.
-        val punchingZoneArea = ((columnWidth + d) / 1000.0) * ((columnDepth + d) / 1000.0)  // m^2
-        val netPunchingForce = (axialLoad - q_factored * min(punchingZoneArea, actualArea)).coerceAtLeast(0.0)
-        val punchingCheck = checkPunchingShear(fcu, columnWidth, columnDepth, d, netPunchingForce, loadCombination)
+        // Critical section (SBC 304-CR-18 22.6.4.1, printed): d/2 from the column faces, stopped at any footing edge
+        // nearer than d/2, with alpha_s from the edges that cut it (22.6.5.3). Statics: the factored soil reaction
+        // under the section does not cross it and cannot contribute to punching, so it is deducted from the column
+        // load inside the check, not with the previous flat x0.90 factor, which had no code basis.
+        val punchingCheck = checkPunchingInFooting(fcu, columnWidth, columnDepth, d, axialLoad, q_factored, roundedWidth, roundedLength)
 
         // 9. تصميم التسليح في الاتجاهين
         val reinfX = calculateFootingReinforcement(fcu, fy, roundedWidth, roundedLength, d, Mu_x / (roundedLength / 1000.0), FootingDirection.SHORT)
@@ -231,7 +230,8 @@ class SBCFooting : FootingDesign {
     /**
      * Punching at a footing END column of a combined footing, where the footing edge can lie closer than d/2 to the column face.
      * Critical section (SBC 304-CR-18 22.6.4.1, printed): perimeter bo minimal, not closer than d/2 to the column faces; where a
-     * footing edge (end or side) is nearer than d/2 the section stops at that edge, alpha_s 30 with one cut edge; more cut edges are reported not assessed (22.6.5.3, printed; Table 22.6.5.2 printed); otherwise 4 sides, alpha_s = 40.
+     * footing edge (end or side) is nearer than d/2 the section stops at that edge; alpha_s follows the number of cut edges (22.6.5.3): none 40,
+     * one 30, two or more 20. Table 22.6.5.2 gives vc for each.
      * Vu = Pu - qu * (area enclosed by the section). Rectangular columns: cLong along the footing length, cTrans across it.
      * eOut = clear distance from the column face to the footing end edge, widthMm = footing width.
      */
@@ -250,18 +250,11 @@ class SBCFooting : FootingDesign {
         var bo = 2.0 * (along + across)
         if (endCut) bo -= across
         if (sideCut) bo -= 2.0 * along
-        // 22.6.5.3 tabulates interior 40 and edge 30 only. 'cuts' counts the footing edges that cut THIS column's perimeter (the end edge counts 1,
-        // the two side edges count 2 together). One cut at each of the two end columns is two separate supported cases, not a multiple cut.
-        // More than one cut on one column (both sides, or end plus a side) is outside what has been verified: neither approved nor failed.
+        // 22.6.5.3: alpha_s = 40 interior, 30 with one edge cutting the perimeter, 20 with two. 'cuts' counts the footing edges that cut
+        // THIS column's perimeter (the end edge counts 1, the two side edges count 2 together); one cut at each of the two end columns is
+        // two separate supported cases, not a multiple cut on one column.
         val cuts = (if (endCut) 1 else 0) + (if (sideCut) 2 else 0)
-        if (cuts >= 2) {
-            val reason = "Punching not assessed: this column's own critical perimeter is cut by more than one footing edge (end edge plus side edge, or both side edges), and no verified critical-section method covers that; increase the footing width/length"
-            return ShearCheckResult(
-                appliedShear = 0.0, shearCapacity = 0.0, isSafe = true, utilizationRatio = 0.0, criticalPerimeter = bo,
-                warnings = listOf(reason), assessed = false, notAssessedReason = reason
-            )
-        }
-        val alphaS = if (cuts == 1) 30.0 else 40.0
+        val alphaS = when { cuts >= 2 -> 20.0; cuts == 1 -> 30.0; else -> 40.0 }
         val vu = (pu - qu * along * across / 1e6).coerceAtLeast(0.001)
         val fcPrime = 0.8 * fcu
         val beta = max(cLong, cTrans) / min(cLong, cTrans).coerceAtLeast(1.0)
@@ -278,6 +271,55 @@ class SBCFooting : FootingDesign {
             utilizationRatio = (vu * 1000.0 / (bo * d)) / (phi * vc),
             criticalPerimeter = bo,
             warnings = emptyList()
+        )
+    }
+
+    /**
+     * Punching at the column of a footing whose edges can lie nearer than d/2 to the column faces.
+     * Critical section (SBC 304-CR-18 22.6.4.1, printed): the perimeter runs d/2 from the column faces and stops at any footing
+     * edge nearer than d/2; alpha_s follows the edges that cut the perimeter (22.6.5.3): none 40, one 30, two or more 20, and
+     * Table 22.6.5.2 gives vc for each. The column is taken centred on the plan, so an edge nearer than d/2 in one direction
+     * means both parallel edges of that direction cut the perimeter: that is two cut edges, the corner value 20, because the
+     * table gives no case for a column centred between two opposite edges.
+     * Vu = Pu - qu * (area enclosed by the section); qu = 0 where the footing bears on piles and no soil reaction is deducted.
+     */
+    internal fun checkPunchingInFooting(
+        fcu: Double, columnWidth: Double, columnDepth: Double, d: Double,
+        pu: Double, qu: Double, footingWidth: Double, footingLength: Double
+    ): ShearCheckResult {
+        val half = d / 2.0
+        val marginX = ((footingWidth - columnWidth) / 2.0).coerceAtLeast(0.0)
+        val marginY = ((footingLength - columnDepth) / 2.0).coerceAtLeast(0.0)
+        val extX = min(half, marginX)
+        val extY = min(half, marginY)
+        val cutX = marginX < half
+        val cutY = marginY < half
+        val spanX = columnWidth + half + extX
+        val spanY = columnDepth + half + extY
+        // A cut edge removes the perimeter side that runs along it.
+        var bo = 2.0 * (spanX + spanY)
+        if (cutX) bo -= spanY
+        if (cutY) bo -= spanX
+        val cuts = (if (cutX) 2 else 0) + (if (cutY) 2 else 0)
+        val alphaS = if (cuts >= 2) 20.0 else 40.0
+        val enclosedArea = min(spanX * spanY / 1e6, footingWidth * footingLength / 1e6)
+        val vu = (pu - qu * enclosedArea).coerceAtLeast(0.0)
+        val fcPrime = 0.8 * fcu
+        val beta = max(columnWidth, columnDepth) / min(columnWidth, columnDepth).coerceAtLeast(1.0)
+        val vc = minOf(
+            0.33 * sqrt(fcPrime),
+            0.17 * (1.0 + 2.0 / beta) * sqrt(fcPrime),
+            0.083 * (2.0 + alphaS * d / bo) * sqrt(fcPrime)
+        )
+        val phi = 0.75
+        val applied = vu * 1000.0 / (bo * d)
+        return ShearCheckResult(
+            appliedShear = applied,
+            shearCapacity = phi * vc,
+            isSafe = applied <= phi * vc,
+            utilizationRatio = if (phi * vc > 0) applied / (phi * vc) else 2.0,
+            criticalPerimeter = bo,
+            warnings = if (applied <= phi * vc) emptyList() else listOf(String.format("SBC: قص الاختراق %.2f > %.2f MPa - زِد السمك", applied, phi * vc))
         )
     }
 
@@ -529,9 +571,6 @@ class SBCFooting : FootingDesign {
         val punching2 = checkPunchingAtFootingEnd(fcu, col2Depth, col2Width, effectiveDepth, axialLoad2, qu,
             (lengthM - a2) * 1000.0 - col2Depth / 2.0, footingWidth)
 
-        // Unassessed punching (assessed = false) is not a failure and not a pass: isSafe covers computed checks only and the
-        // reasons travel in assessmentIncomplete. A computed punching failure at the other column still gives isSafe = false.
-        val incomplete = listOfNotNull(punching1.notAssessedReason?.let { "Column 1: $it" }, punching2.notAssessedReason?.let { "Column 2: $it" })
         val shownPunching = listOf(punching1, punching2).let { l ->
             l.firstOrNull { it.assessed && !it.isSafe } ?: l.firstOrNull { !it.assessed } ?: l.maxByOrNull { it.utilizationRatio }!!
         }
@@ -556,8 +595,7 @@ class SBCFooting : FootingDesign {
             warnings = warnings,
             codeNotes = codeNotes,
             topReinforcement = topReinf,
-            transverseReinforcement = transverse,
-            assessmentIncomplete = incomplete
+            transverseReinforcement = transverse
         )
     }
 
@@ -656,8 +694,10 @@ class SBCFooting : FootingDesign {
         // فحص قص الاختراق عند العمود (SBC 304 / ACI 318-22.6.5)
         // Column size estimated from pile cap geometry (SBC 304 / ACI 318)
         val colSize = max(pileDiameter * 1.5, 300.0).coerceAtMost(800.0)
-        val punchingResult = checkPunchingShear(
-            fcu, colSize, colSize, d, columnLoads, LoadCombination.DEAD_LIVE
+        // The cap edges can lie nearer than d/2 to the column face, so the section is built from the cap plan
+        // (22.6.4.1, alpha_s from 22.6.5.3); the cap bears on piles, so no soil reaction is deducted.
+        val punchingResult = checkPunchingInFooting(
+            fcu, colSize, colSize, d, columnLoads, 0.0, capW, capL
         )
         
         // فحص قص الركيزة

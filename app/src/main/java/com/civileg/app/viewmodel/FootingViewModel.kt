@@ -88,7 +88,11 @@ class FootingViewModel @Inject constructor(
         blindingThicknessM: Double,
         column: com.civileg.app.utils.ColumnStarterData? = null,
         /** Combined footing depth, mm, from the screen's thickness field. */
-        combinedThickness: Double = 600.0
+        combinedThickness: Double = 600.0,
+        /** ECP 203-2025 6-7-3-2 soil modulus, MPa. Null = not entered (combined footing only). */
+        esoilMpa: Double? = null,
+        /** ECP 203-2025 6-7-3-2 modulus of subgrade reaction, kN/m3. Null = not entered (combined footing only). */
+        subgradeKnM3: Double? = null
     ) {
         InputGuard.positive("p", p)
         InputGuard.positive("fcu", fcu)
@@ -122,7 +126,9 @@ class FootingViewModel @Inject constructor(
                     distance = distance,
                     maxLeft = maxLeft,
                     maxRight = maxRight,
-                    combinedThickness = combinedThickness
+                    combinedThickness = combinedThickness,
+                    esoilMpa = esoilMpa,
+                    subgradeKnM3 = subgradeKnM3
                 )
                 
                 // Validate Footing
@@ -322,7 +328,7 @@ class FootingViewModel @Inject constructor(
                     "Net bar lengths" to com.civileg.app.domain.calculations.utils.BbsGenerator.footingNetLengthNote(res),
                     "Steel Weight (plan dimensions, no cover, laps, hooks or bends)" to "${String.format("%.1f", res.steelWeight)} kg",
                     // Efficiency and Optimal were unassessed defaults (100% / Yes) printed beside an UNSAFE verdict
-                ) + (if (res.assessmentIncomplete.orEmpty().isNotEmpty()) mapOf("Not assessed" to res.assessmentIncomplete.orEmpty().joinToString("; ")) else emptyMap())
+                )
                 // Professional English PDF Report — English only, no Arabic encoding issues
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "تقرير تصميم قاعدة - ${res.type.displayName}",

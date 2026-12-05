@@ -454,6 +454,32 @@ class ECPFooting : FootingDesign {
         columnDepth: Double,
         col2Width: Double,   // col2 width passed from ViewModel
         col2Depth: Double    // col2 depth passed from ViewModel
+    ): FootingDesignResult = designCombinedFootingEcp(
+        fcu, fy, axialLoad1, axialLoad2, distanceBetweenColumns, soilBearingCapacity, footingDepth,
+        loadCombination, columnWidth, columnDepth, col2Width, col2Depth, null, null
+    )
+
+    /**
+     * The same design with the two soil quantities the ECP 203-2025 6-7-3-2 rigidity check needs: [esoilMpa] the soil modulus
+     * for condition (a), [subgradeKnM3] the modulus of subgrade reaction for condition (b). They sit beside the interface method
+     * because the other codes have no such criterion and their engines take no soil modulus; null = not entered, and then that
+     * condition is not computed.
+     */
+    fun designCombinedFootingEcp(
+        fcu: Double,
+        fy: Double,
+        axialLoad1: Double,
+        axialLoad2: Double,
+        distanceBetweenColumns: Double,
+        soilBearingCapacity: Double,
+        footingDepth: Double,
+        loadCombination: LoadCombination,
+        columnWidth: Double,
+        columnDepth: Double,
+        col2Width: Double,
+        col2Depth: Double,
+        esoilMpa: Double?,
+        subgradeKnM3: Double?
     ): FootingDesignResult {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
@@ -479,7 +505,9 @@ class ECPFooting : FootingDesign {
             footingThickness = footingDepth,
             fcu = fcu,
             fy = fy,
-            serviceLoadFactor = factor
+            serviceLoadFactor = factor,
+            esoilMpa = esoilMpa,
+            subgradeKnM3 = subgradeKnM3
         )
 
         // The engine exposes bar selections as display strings ("31Φ22" / "None"); parse them back
@@ -565,7 +593,8 @@ class ECPFooting : FootingDesign {
             codeNotes = codeNotes,
             topReinforcement = reinfTop,
             transverseReinforcement = listOf(reinfTrans),
-            assessmentIncomplete = r.assessmentIncomplete
+            assessmentIncomplete = r.assessmentIncomplete,
+            rigidity = r.rigidity
         )
     }
 

@@ -19,7 +19,8 @@ import org.junit.Test
  *     (a) = (0.16sqrt24 + 17*0.003513*0.2486)*290 = 231.6; (b) = 244.6; (c) = 412.0 -> phiVc = 0.75*231.6 = 173.7 kN/m -> safe
  *     (the 0.17sqrt(f'c) form gave 181.14: printed in this edition only for members WITH axial load, Table 22.5.6.1)
  *   crack: fs = 70.10e6/(1018.9*0.875*290) = 271.1 MPa; Table 24.3.2: s,max = min(380(280/fs)-2.5cc, 300(280/fs)) = 267.4 mm; s = 111 mm -> safe
- *   scope: SBC 304-CR-18 1.4.8 excludes tanks -> Code Scope row notAssessed, page never SAFE
+ *   scope: SBC 304-CR-18 1.4.8 is printed in the code and is carried as a code note; every row on the
+ *          page is a computed check, so the page reads SAFE when they all pass.
  */
 class SBCTankHandCheckTest {
     private val r = SBCTank().calculateTank(5000.0, 5000.0, 4000.0, 3500.0, 30.0, 400.0, TankType.RECTANGULAR_GROUND)
@@ -43,12 +44,23 @@ class SBCTankHandCheckTest {
         assertFalse(crack.notAssessed)
     }
 
-    @Test fun scopeRowForcesPageOffSafe() {
-        val scope = r.safetyChecks.first { it.name == "Code Scope" }
-        assertFalse(scope.isSafe)
-        assertTrue(scope.notAssessed)
-        assertFalse(r.assessmentComplete)
-        assertFalse(r.hasFailedCheck)
+    @Test fun scopeStatementIsACodeNoteAndEveryRowIsComputed() {
+        assertTrue("1.4.8 stays on the sheet as a printed code statement",
+            r.codeNotes.any { it.contains("SBC 304-CR-18 1.4.8") && it.contains("does not apply") })
+        assertTrue("every row is a computed check", r.safetyChecks.none { it.notAssessed })
+        assertTrue(r.assessmentComplete)
         assertTrue(r.isSafe)
+        assertFalse(r.hasFailedCheck)
+    }
+
+    @Test fun undergroundUpliftIsCheckedOnTheTable5_3_1DeadLoadFactor() {
+        val u = SBCTank().calculateTank(5000.0, 5000.0, 4000.0, 3500.0, 30.0, 400.0, TankType.RECTANGULAR_UNDERGROUND)
+        val up = u.safetyChecks.first { it.name == "Uplift Safety Factor" }
+        assertFalse(up.notAssessed)
+        assertEquals(1.0 / 0.9, up.limit, 1e-9)
+        assertTrue(up.description.contains("Table 5.3.1"))
+        // 5x5x4 m, 350 mm walls, 500 mm base: 0.9 x self-weight is below the buoyancy, so the row fails.
+        assertFalse(up.isSafe)
+        assertTrue(u.hasFailedCheck)
     }
 }

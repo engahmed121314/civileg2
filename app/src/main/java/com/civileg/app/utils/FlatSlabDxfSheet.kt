@@ -320,7 +320,14 @@ object FlatSlabDxfSheet {
         notes.add("CODE: $codeLabel")
         notes.add("CONCRETE: $concreteLabel; STEEL: fy = %.0f MPa; COVER: %.0f mm".format(input.fy, cover))
         notes.add("SLAB: %.0f mm".format(t) + if (hasDrop) "; DROP PANEL: %.0f mm".format(input.dropThickness) else "")
-        notes.add("METHOD: ${input.designMethod.displayName}; PANEL: ${input.panelType.displayName}; STRIP WIDTHS PER CALC")
+        // The method as its clause names it: the ECP page computes the empirical analysis of 6-2-5-5, not the direct design method.
+        val methodLabel = if (codeLabel.startsWith("ECP")) "EMPIRICAL ANALYSIS (ECP 203-2025 6-2-5-5)" else input.designMethod.displayName.uppercase()
+        notes.add("METHOD: $methodLabel; PANEL: ${input.panelType.displayName}; STRIP WIDTHS PER CALC")
+        // Where the method applies, the sheet says which of its limits it did not look at: four of the six tests in
+        // 6-2-5-5-a need the bay arrangement, which is not an input. In the failing case the VERDICT line names the test.
+        if (codeLabel.startsWith("ECP") && res.notAssessedReason == null) {
+            notes.add("ECP 203-2025 6-2-5-5-A: 4 OF ITS 6 LIMITS ARE NOT EVALUATED BY THIS SHEET - THE BAY ARRANGEMENT IS NOT AN INPUT")
+        }
         if (res.punchingReinforcement != null && res.punchingReinforcement.bars > 0) {
             notes.add("STUD RING SCHEMATIC - COUNT AND SPACING FROM THE PUNCHING CALC; LAYOUT PER DESIGNER")
         } else if (!res.punchingShearOk) {
@@ -329,8 +336,9 @@ object FlatSlabDxfSheet {
             notes.add("PUNCHING: CONCRETE ALONE CARRIES Vu - NO SHEAR REINFORCEMENT REQUIRED")
         }
         if (res.notAssessedReason != null) {
+            // No verdict exists for this panel: the line states the clause condition that governs it.
             val reason = res.notAssessedReason
-            notes.add("VERDICT: NOT ASSESSED - " + if (reason.all { it.code < 128 }) reason else "SEE PDF REPORT")
+            notes.add("VERDICT: " + if (reason.all { it.code < 128 }) reason else "SEE PDF REPORT")
         } else {
             notes.add(if (res.isSafe) "VERDICT: SAFE" else "VERDICT: FAIL - SEE PDF REPORT")
         }

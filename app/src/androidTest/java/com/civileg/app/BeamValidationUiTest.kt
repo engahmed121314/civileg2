@@ -120,7 +120,9 @@ class BeamValidationUiTest {
    throw AssertionError("Incomplete-acceptance Beam issued no completed PDF within 60s\n"+d.take(2500)+"\n...\n"+d.takeLast(4000))
   }
   val text=pdfText(issued)
-  assertTrue("Beam PDF has no not-fully-checked status banner",text.contains("NOT FULLY CHECKED")||text.contains("also not assessed"))
+  // The banner must state that the design is not confirmed. It does not carry a fixed sentence any more: a PENDING banner
+  // names how many required checks have no value, a FAIL banner names the checked limit that is not met.
+  assertTrue("Beam PDF has no banner stating the design is not confirmed",text.contains("STATUS: PRELIMINARY")||text.contains("STATUS: FAIL"))
   assertTrue("Beam PDF claims compliance while acceptance is incomplete",!text.contains("Design Complies with Code"))
   File(out,"pdf-status.txt").writeText("Actual Beam PDF button invoked. PDF issued (${issued.name}) with a not-fully-checked status banner; no compliance claim. Not engineering acceptance.\n")
   reveal(hasTestTag("field_width"));rule.onNodeWithTag("field_width").performTextReplacement("300")

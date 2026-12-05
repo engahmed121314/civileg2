@@ -1,6 +1,8 @@
 package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.domain.calculations.base.FootingRigidity
+import com.civileg.app.domain.calculations.base.FootingRigidityStatus
 import com.civileg.app.domain.calculations.utils.CombinedTopBar
 import kotlin.math.*
 
@@ -59,6 +61,8 @@ data class CombinedFootingResult(
     val warnings: List<String>,
     /** Checks this model cannot make. Not a failure and not a pass: the verdict stays pending, a computed failure still wins. */
     val assessmentIncomplete: List<String> = emptyList(),
+    /** ECP 203-2025 6-7-3-2 rigid-method check. Null only for a result built before the check existed. */
+    val rigidity: FootingRigidity? = null,
     /** Top (hogging) bar straight length, mm, cover to cover (L - 2 cover). 0 = no top mat. Source in [topLengthSource]. */
     val topBarLength: Double = 0.0,
     /** Tail of the single 90 deg hook per top bar, mm (12 phi). 0 = no hook included. */
@@ -69,8 +73,9 @@ data class CombinedFootingResult(
 class ECPCombinedFooting {
 
     companion object {
-        /** ECP 203-2025 printed: 6-7-3-1 forbids slab/beam-analysis of combined footings (the strip statics used here is a rigid-footing, linear-pressure model); 6-7-3-2 allows linear pressure only if Kr = Ec*Ib/(Esoil*b^3) >= 0.5 or the average column spacing < 1.75/beta (Eq 6-60a, 6-60b); otherwise 6-7-3-3 requires an elastic-foundation analysis. Both tests need the soil modulus, which is not an input. */
-        const val RIGIDITY_NOT_ASSESSED = "Rigid-footing condition not verified (ECP 203-2025 6-7-3-2, printed: relative rigidity Kr >= 0.5 or column spacing < 1.75/beta needs the soil modulus, not entered). Moments and shears assume linear soil pressure; if the footing is flexible, 6-7-3-3 needs an elastic-foundation analysis."
+        /** ECP 203-2025 6-7-3-1 forbids slab/beam-analysis of combined footings (the strip statics used here is a rigid-footing, linear-pressure model); 6-7-3-2 allows linear pressure only if Kr = Ec*Ib/(Esoil*b^3) >= 0.5 or the average column spacing < 1.75/beta (Eq 6-60a, 6-60b); otherwise 6-7-3-3 requires an elastic-foundation analysis. The clause is read from this app's own raft and strip rigidity check (RaftFoundationEngine.rigidityCheck, StripFootingEngine.rigidityCheck), not from a printed page. */
+        /** Basis of the analysis, printed with the result: the pressure distribution the moments and shears rest on. */
+        const val RIGIDITY_BASIS = "Basis: moments and shears are computed from linear soil pressure along the footing, which is the distribution a rigid footing gives, and that model is used only when a condition of ECP 203-2025 6-7-3-2 is met (relative rigidity Kr >= 0.5, or average column spacing below 1.75/beta); a footing that meets neither needs the elastic-foundation analysis of 6-7-3-3."
         const val GAMMA_C = 1.5       // ECP 203 concrete safety factor
         const val GAMMA_S = 1.15      // ECP 203 steel safety factor
         const val GAMMA_CONCRETE = 25.0  // kN/m^3 - unit weight of concrete
@@ -112,7 +117,11 @@ class ECPCombinedFooting {
         footingThickness: Double = 500.0,
         fcu: Double = 25.0,
         fy: Double = 360.0,
-        serviceLoadFactor: Double = (GAMMA_G + GAMMA_Q) / 2.0
+        serviceLoadFactor: Double = (GAMMA_G + GAMMA_Q) / 2.0,
+        /** Soil modulus of elasticity, MPa. Condition (a) of ECP 203-2025 6-7-3-2. Null = not entered. */
+        esoilMpa: Double? = null,
+        /** Modulus of subgrade reaction, kN/m3. Condition (b) of ECP 203-2025 6-7-3-2. Null = not entered. */
+        subgradeKnM3: Double? = null
     ): CombinedFootingResult {
         // ── InputGuard (ADR-010) — ECP 203 ──
         InputGuard.positive("fcu", fcu)
@@ -407,8 +416,14 @@ class ECPCombinedFooting {
         val qMaxService = qMax / avgFactor
         val bearingSafe = qMaxService <= netSBC + 1e-9
         if (!bearingSafe) warnings.add("Service soil pressure ${String.format("%.1f", qMaxService)} kN/m^2 exceeds the net allowable ${String.format("%.1f", netSBC)} kN/m^2 - enlarge the footing")
+        // ECP 203-2025 6-7-3-2: is the linear-pressure (rigid) model allowed here? The clause is read from this app's own raft and
+        // strip rigidity check; Esoil and K are separate entered values and neither is derived from the bearing capacity.
+        val rigidity = rigidityCheck(widthMm, length * 1000.0, footingThickness, distanceBetweenColumns, fcu, esoilMpa, subgradeKnM3)
+        if (rigidity.status != FootingRigidityStatus.MET) warnings.add(rigidity.note)
         val isSafe = oneWayShearSafe && punchingCol1Safe && punchingCol2Safe
                 && qMin >= 0 && longBottomAsMm2 > 0 && !overReinforced && bearingSafe
+                // ECP 203-2025 6-7-3-2: the linear-pressure model is used only when one of its conditions is shown to hold.
+                && rigidity.status == FootingRigidityStatus.MET
 
         return CombinedFootingResult(
             footingLength = length,
@@ -439,13 +454,76 @@ class ECPCombinedFooting {
             steelWeight = steelWeight,
             isSafe = isSafe,
             warnings = warnings,
-            assessmentIncomplete = listOf(RIGIDITY_NOT_ASSESSED),
+            rigidity = rigidity,
             topBarLength = topStraightMm,
             topBarHookLength = topHookMm,
             topLengthSource = if (longTopBarResult.first > 0) CombinedTopBar.source(topDia, footingThickness, MIN_COVER) else ""
         )
     }
 
+
+    /**
+     * ECP 203-2025 6-7-3-2 rigid-method check for a combined footing, the same reading the raft and strip pages carry
+     * (RaftFoundationEngine.rigidityCheck, StripFootingEngine.rigidityCheck): the clause is taken from this app's own
+     * implementation of it, not from a printed page.
+     *  (a) Kr = Ec I_B / (Esoil b^3) >= 0.5 (Eq 6-60a), I_B the footing inertia per unit length of the strip (B h^3/12 over L),
+     *      b the footing width, Ec = 4400 sqrt(fcu) MPa;
+     *  (b) the mean column spacing below 1.75 / beta (Eq 6-60b), beta = (K b / (4 Ec I))^(1/4), K the modulus of subgrade
+     *      reaction, b in m, I in m^4.
+     * Either condition makes the footing rigid, and each runs only when its own soil value is entered. A footing that meets
+     * neither needs the elastic-foundation analysis of 6-7-3-3. [columnSpacingMm] is the distance between the two columns.
+     */
+    internal fun rigidityCheck(
+        widthMm: Double, lengthMm: Double, thicknessMm: Double, columnSpacingMm: Double,
+        fcu: Double, esoilMpa: Double?, subgradeKnM3: Double?
+    ): FootingRigidity {
+        val ec = 4400.0 * sqrt(fcu)                                                  // MPa, ECP 203-2025 4-1-1-1
+        val iTotal = widthMm * thicknessMm * thicknessMm * thicknessMm / 12.0         // mm4
+        var kr: Double? = null; var krOk: Boolean? = null
+        if (esoilMpa != null && esoilMpa > 0 && lengthMm > 0) {
+            val iB = iTotal / lengthMm                                                // mm3 per unit length
+            val krValue = ec * iB / (esoilMpa * widthMm * widthMm * widthMm)
+            kr = krValue
+            krOk = krValue >= 0.5
+        }
+        var beta: Double? = null; var mean: Double? = null; var limit: Double? = null; var spOk: Boolean? = null
+        if (subgradeKnM3 != null && subgradeKnM3 > 0 && columnSpacingMm > 0) {
+            val kSoil = subgradeKnM3 * 1000.0                                          // N/m3
+            val ecI = ec * 1e6 * (iTotal / 1e12)                                       // N.m2
+            val bt = (kSoil * (widthMm / 1000.0) / (4.0 * ecI)).pow(0.25)              // 1/m
+            val lim = 1.75 / bt * 1000.0                                               // mm
+            beta = bt
+            mean = columnSpacingMm
+            limit = lim
+            spOk = columnSpacingMm < lim
+        }
+        val status = when {
+            krOk == true || spOk == true -> FootingRigidityStatus.MET
+            krOk == false && spOk == false -> FootingRigidityStatus.FAILED
+            else -> FootingRigidityStatus.PENDING
+        }
+        val krPart = if (kr != null) String.format(java.util.Locale.US, "Kr = %.3f (Eq 6-60a, need >= 0.5; I_B = B h^3 / 12 per unit length)", kr)
+            else "Kr needs the soil modulus Esoil"
+        val spPart = if (beta != null) String.format(java.util.Locale.US, "; beta = %.4f 1/m, column spacing %.0f mm vs 1.75/beta = %.0f mm (Eq 6-60b)", beta, mean ?: 0.0, limit ?: 0.0)
+            else "; the spacing check needs the subgrade modulus K"
+        val concl = when (status) {
+            FootingRigidityStatus.MET -> ": a 6-7-3-2 condition is met, so the rigid-footing model applies."
+            FootingRigidityStatus.FAILED -> ". NEITHER condition is met: the footing is flexible, ECP 203-2025 6-7-3-3 requires an elastic-foundation analysis, and the verdict cannot be SAFE."
+            else -> ". Not settled yet: the model applies when EITHER condition is met, so enter the missing soil value to complete the check."
+        }
+        // The note states the model the numbers come from before it states any status: with no soil value entered there is no
+        // status to print, only the model and the two conditions that would allow it.
+        val note = if (kr == null && beta == null) {
+            "Rigid-footing model: this footing is checked with linear soil pressure, and that model applies when Kr >= 0.5 or the mean column spacing is below 1.75/beta; neither has been shown here because no soil stiffness is entered. Enter Esoil (MPa) for Kr or K (kN/m3) for the spacing test to complete the check (ECP 203-2025 6-7-3-2, read from this app's raft and strip rigidity check)."
+        } else {
+            String.format(
+                java.util.Locale.US,
+                "Rigid-footing model (linear soil pressure), which applies when Kr >= 0.5 or the mean column spacing is below 1.75/beta: %s%s%s (ECP 203-2025 6-7-3-2, read from this app's raft and strip rigidity check)",
+                krPart, spPart, concl
+            )
+        }
+        return FootingRigidity(status, kr, krOk, beta, mean, limit, spOk, note)
+    }
 
     // ==================== Private Helper Methods ====================
 
