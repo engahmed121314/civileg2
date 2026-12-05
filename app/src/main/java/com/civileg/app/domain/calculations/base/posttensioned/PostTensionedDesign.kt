@@ -263,6 +263,22 @@ data class StressCheckResult(
 }
 
 /**
+ * Torsion on this page, in the two states the page can reach. The third state is null on
+ * [UltimateStrengthResult.torsionVerdict]: this page takes no torsional moment and no closed-stirrup
+ * geometry, so the torsion check has no input to run on and nothing was assessed.
+ */
+enum class TorsionVerdict { ASSESSED_SAFE, ASSESSED_FAILED }
+
+/** The member verdict in the three states the rest of the app uses: a failed check outranks a
+ *  missing input, and a missing input is never reported as a pass or as a failure. */
+enum class PTAssessment { FAIL, INCOMPLETE, COMPLETE }
+
+/** What an unassessed torsion check is missing, in the words the sheet prints. */
+private const val TORSION_NOT_ASSESSED =
+    "Torsion is not assessed on this page: no torsional moment and no closed-stirrup geometry are inputs, " +
+        "so there is nothing to compare against a torsion capacity"
+
+/**
  * نتائج فحص المقاومة القصوى.
  */
 data class UltimateStrengthResult(
@@ -277,7 +293,9 @@ data class UltimateStrengthResult(
     val torsionUtilization: Double = 0.0,
     val isFlexureSafe: Boolean = false,
     val isShearSafe: Boolean = false,
-    val isTorsionSafe: Boolean = true,
+    /** Torsion, stated by the engine and never defaulted. Null means not assessed: no torsional
+     *  moment and no closed-stirrup geometry are inputs of this page, so there is nothing to run. */
+    val torsionVerdict: TorsionVerdict?,
     val requiredStirrups: StirrupDesign? = null,
     val requiredLongitudinal: Double = 0.0, // mm²
     val notes: List<String> = emptyList(),
@@ -294,7 +312,18 @@ data class UltimateStrengthResult(
      *  requirement. Filled by the engine so the design summary never classifies prose. */
     val warnings: List<String> = emptyList()
 ) {
-    val overallSafe: Boolean get() = isFlexureSafe && isShearSafe && isTorsionSafe
+    /** Every check that was assessed passed. Torsion counts only when it was assessed, so an
+     *  unassessed torsion check can neither pass nor fail this. */
+    val assessedChecksPassed: Boolean
+        get() = isFlexureSafe && isShearSafe && torsionVerdict != TorsionVerdict.ASSESSED_FAILED
+
+    /** True when no part of this section's strength check was left unassessed. */
+    val fullyAssessed: Boolean get() = torsionVerdict != null
+
+    /** Both facts at once, kept for a reader that wants one conservative answer: false for an
+     *  unassessed check as well as for a failed one. Use [assessedChecksPassed] when the question is
+     *  whether anything failed. */
+    val overallSafe: Boolean get() = assessedChecksPassed && fullyAssessed
 }
 
 /**
@@ -356,11 +385,30 @@ data class PostTensionedResult(
     val ultimateStrength: UltimateStrengthResult,
     val anchorageZone: AnchorageZoneResult,
     val deflection: PTDeflectionResult,
+    /** True when every check the engine actually assessed passed. An unassessed check does not make
+     *  this false: [assessment] is the member verdict, and it reports INCOMPLETE for that case. */
     val isSafe: Boolean,
     val warnings: List<String> = emptyList(),
     val codeNotes: List<String> = emptyList(),
     val quantity: PTQuantityEstimate = PTQuantityEstimate()
-)
+) {
+    /** The member verdict, computed once here so the screen, the CSV and the PDF cannot disagree. */
+    val assessment: PTAssessment
+        get() = when {
+            !prestressDesign.isAdequate || !stressCheck.overallSafe ||
+                !ultimateStrength.assessedChecksPassed || !deflection.isSafe ||
+                !anchorageZone.isAdequate -> PTAssessment.FAIL
+            !ultimateStrength.fullyAssessed -> PTAssessment.INCOMPLETE
+            else -> PTAssessment.COMPLETE
+        }
+
+    /** One sentence per check left unassessed, naming the check and the input it is missing. Empty
+     *  unless [assessment] is INCOMPLETE. */
+    val assessmentReasons: List<String>
+        get() = if (assessment == PTAssessment.INCOMPLETE) buildList {
+            if (ultimateStrength.torsionVerdict == null) add(TORSION_NOT_ASSESSED)
+        } else emptyList()
+}
 
 /**
  * تقدير الكميات للعناصر مسبقة الإجهاد.

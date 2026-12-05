@@ -9,6 +9,8 @@ import com.civileg.app.domain.calculations.base.posttensioned.PTTendonType
 import com.civileg.app.domain.calculations.base.posttensioned.PostTensionedElementType
 import com.civileg.app.domain.calculations.base.posttensioned.PostTensionedInput
 import com.civileg.app.domain.calculations.base.posttensioned.EcpShearVerdict
+import com.civileg.app.domain.calculations.base.posttensioned.PTAssessment
+import com.civileg.app.domain.calculations.base.posttensioned.TorsionVerdict
 import com.civileg.app.domain.calculations.base.posttensioned.ecpShearCheck
 import com.civileg.app.domain.calculations.base.posttensioned.ecpShearNotes
 import com.civileg.app.domain.calculations.base.posttensioned.ecpShearVerdictReason
@@ -447,8 +449,8 @@ class PostTensionedTest {
         assertEquals(
             result.ultimateStrength.isFlexureSafe &&
                 result.ultimateStrength.isShearSafe &&
-                result.ultimateStrength.isTorsionSafe,
-            result.ultimateStrength.overallSafe
+                result.ultimateStrength.torsionVerdict != TorsionVerdict.ASSESSED_FAILED,
+            result.ultimateStrength.assessedChecksPassed
         )
         assertTrue(result.prestressDesign.requiredForce > 0.0)
         assertTrue(result.losses.total > 0.0)
@@ -456,6 +458,35 @@ class PostTensionedTest {
         assertTrue(result.quantity.concreteVolume > 0.0)
         assertTrue(result.quantity.ptTendonWeight > 0.0)
         assertTrue(result.codeNotes.isNotEmpty())
+    }
+
+    @Test
+    fun `torsion is not assessed on this page and the member verdict says so`() {
+        // This page takes no torsional moment and no closed-stirrup geometry, so torsion has no input
+        // to run on. The strength check keeps the two facts apart and the member verdict reports
+        // INCOMPLETE with the reason: never SAFE, and never UNSAFE for a check that was not run.
+        val result = aci.designPostTensioned(beamInput(code = DesignCode.ACI))
+        val ultimate = result.ultimateStrength
+        assertNull(ultimate.torsionVerdict)
+        assertFalse(ultimate.fullyAssessed)
+        assertFalse(ultimate.overallSafe)
+        // The ACI lane designs the stirrups and passes every check it runs (asserted in the next test).
+        assertTrue(ultimate.assessedChecksPassed)
+        assertTrue(result.isSafe)
+        assertEquals(PTAssessment.INCOMPLETE, result.assessment)
+        assertEquals(1, result.assessmentReasons.size)
+        assertTrue(result.assessmentReasons.single().contains("Torsion"))
+    }
+
+    @Test
+    fun `a failed check outranks an unassessed one in the member verdict`() {
+        // Pure data: the strength result of a passing design with its flexure check failed. isSafe is
+        // set by the engine and not derived, so the copy keeps it; only the derived verdict is tested.
+        val passing = aci.designPostTensioned(beamInput(code = DesignCode.ACI))
+        val result = passing.copy(ultimateStrength = passing.ultimateStrength.copy(isFlexureSafe = false))
+        assertFalse(result.ultimateStrength.assessedChecksPassed)
+        assertEquals(PTAssessment.FAIL, result.assessment)
+        assertTrue(result.assessmentReasons.isEmpty())
     }
 
     @Test

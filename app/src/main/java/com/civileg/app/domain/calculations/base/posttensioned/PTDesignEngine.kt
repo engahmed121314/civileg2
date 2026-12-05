@@ -614,6 +614,9 @@ class PTDesignEngine(private val params: PTCodeParams) {
             isShearSafe = shearUtil <= 1.0,
             shearVerdict = if (ecpShear != null) ecpShearVerdict(ecpShear) else null,
             shearVerdictReason = if (ecpShear != null) ecpShearVerdictReason(ecpShear) else "",
+            // This page takes no torsional moment and no closed-stirrup geometry, so torsion has no
+            // input to run on. Null records that; it is not a pass.
+            torsionVerdict = null,
             requiredStirrups = stirrup,
             requiredLongitudinal = aps,
             notes = notes,
@@ -837,8 +840,10 @@ class PTDesignEngine(private val params: PTCodeParams) {
         InputGuard.finite("flexuralCapacity", ultimate.flexuralCapacity)
         InputGuard.finite("totalDeflection", deflection.totalDeflection)
 
+        // assessedChecksPassed, not overallSafe: an unassessed torsion check is reported through
+        // PostTensionedResult.assessment as INCOMPLETE and must not read as a failure here.
         val isSafe = prestress.isAdequate && stressCheck.overallSafe &&
-            ultimate.overallSafe && deflection.isSafe && anchorage.isAdequate
+            ultimate.assessedChecksPassed && deflection.isSafe && anchorage.isAdequate
 
         return PostTensionedResult(
             input = designInput,
