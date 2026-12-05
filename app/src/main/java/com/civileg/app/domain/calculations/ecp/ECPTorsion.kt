@@ -7,18 +7,17 @@ import kotlin.math.min
 import kotlin.math.sqrt
 
 /**
- * Torsion design per ECP 203-2025 chapter 4, section 4-2-3, read on the page images of the
- * supplied edition (printed pages 4-18, 4-19, 4-43 to 4-47):
+ * Torsion design per ECP 203-2025 chapter 4, section 4-2-3:
  *
- *  Eq 4-27   qu,max = 0.70 sqrt(fcu/gc) <= 4.4 N/mm2 (Table 4-3)            p.4-18
- *  Eq 4-28   qtu neglected when qtu <= 0.06 sqrt(fcu/gc)                    p.4-18, Table 4-4 p.4-19
- *  Eq 4-57   qtu = Mtu / (2 Ao te), Ao = 0.85 Aoh, te = Aoh / Ph            p.4-43
- *  Eq 4-58   solid section: sqrt(qu^2 + qtu^2) <= qu,max                    p.4-44
- *  Eq 4-60   Astr = Mtu s / (2 Ao fy,st / gs), fy,st <= 420 N/mm2          p.4-45
- *  Eq 4-62   2 Astr + Ast >= 0.4 s b / fy,st                                p.4-46
- *  s <= min(Ph/8, 200 mm)                                                   p.4-46
- *  Eq 4-63-a Asl = (Astr Ph / s)(fy,st / fy)                                p.4-46
- *  Eq 4-63-b Asl,min = 0.4 sqrt(fcu/gc) Acp / (fy/gs) - (Astr/s) Ph (fy,st/fy), Astr/s >= b / (6 fy,st)   p.4-47
+ *  Eq 4-27   qu,max = 0.70 sqrt(fcu/gc) <= 4.4 N/mm2 (Table 4-3)
+ *  Eq 4-28   qtu neglected when qtu <= 0.06 sqrt(fcu/gc) (Table 4-4)
+ *  Eq 4-57   qtu = Mtu / (2 Ao te), Ao = 0.85 Aoh, te = Aoh / Ph
+ *  Eq 4-58   solid section: sqrt(qu^2 + qtu^2) <= qu,max
+ *  Eq 4-60   Astr = Mtu s / (2 Ao fy,st / gs), fy,st <= 420 N/mm2
+ *  Eq 4-62   2 Astr + Ast >= 0.4 s b / fy,st
+ *  s <= min(Ph/8, 200 mm)
+ *  Eq 4-63-a Asl = (Astr Ph / s)(fy,st / fy)
+ *  Eq 4-63-b Asl,min = 0.4 sqrt(fcu/gc) Acp / (fy/gs) - (Astr/s) Ph (fy,st/fy), Astr/s >= b / (6 fy,st)
  */
 object ECPTorsion {
     const val GAMMA_C = 1.5
