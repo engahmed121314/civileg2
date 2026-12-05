@@ -148,7 +148,7 @@ class ECPFootingTest {
     }
 
     @Test
-    fun `calculateFootingReinforcement min steel follows ECP 203-2025 Eq 4-9 printed p4-100`() {
+    fun `calculateFootingReinforcement min steel follows ECP 203-2025 Eq 4-9 floor`() {
         // Hand check: fcu=30, fy=400 -> mu_min = max(0.225*sqrt(30)/400, 1.1/400, 0.0015) = 0.003081.
         // At d=542: asMin = 0.003081*1000*542 = 1669.9 mm2/m, governing over the demand
         // (Mu=100 kN.m/m -> K=0.01133, z=535.0, asReq=537.4).
