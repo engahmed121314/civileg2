@@ -32,6 +32,21 @@ class PlanDrawingTest {
         PlanDrawing.of(state, colSizes, ftgSizes, unconfirmed)
 
     @Test
+    fun `a tap on a node names the footing there and carries its design link`() {
+        val withDesign = placed.copy(
+            elements = placed.elements.map { if (it.kind == PlanElementKind.FOOTING) it.copy(designId = 7L) else it }
+        )
+        val hit = PlanDrawing.elementAt(drawing(withDesign), 0, 0)
+        // The node carries a column and a footing; the footing is the element a tap there means.
+        assertEquals(PlanElementKind.FOOTING, hit!!.kind)
+        assertEquals(7L, hit.designId)
+        // A footing with no design link still answers, with a null design: the page opens with nothing to load.
+        assertEquals(null, PlanDrawing.elementAt(drawing(), 0, 0)!!.designId)
+        // An empty node names no element at all.
+        assertEquals(null, PlanDrawing.elementAt(drawing(), 1, 0))
+    }
+
+    @Test
     fun `axis names run A to Z then AA`() {
         assertEquals("A", PlanDrawing.axisLabel(0))
         assertEquals("Z", PlanDrawing.axisLabel(25))

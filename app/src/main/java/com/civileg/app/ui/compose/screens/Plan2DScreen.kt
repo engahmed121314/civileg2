@@ -45,6 +45,8 @@ import kotlin.math.min
 fun Plan2DScreen(
     projectId: Long,
     onNavigateBack: () -> Unit = {},
+    /** Opens the design page of the element tapped: the footing's design id, or null when it has none yet. */
+    onOpenDesign: (Long) -> Unit = {},
     viewModel: Plan2DViewModel = hiltViewModel()
 ) {
     // The plan belongs to one project: load that project's saved plan once per project id.
@@ -161,7 +163,12 @@ fun Plan2DScreen(
                     table?.elements.orEmpty().filter { !it.designConfirmed }.map { it.mark }.toSet()
                 )
             }
-            PlanCanvas(drawing, onNode = { i, j -> viewModel.tapNode(i, j) })
+            PlanCanvas(
+                drawing,
+                onNode = { i, j -> viewModel.tapNode(i, j) },
+                // A long press names an element instead of placing one: it opens that element's own page.
+                onLongPressNode = { i, j -> PlanDrawing.elementAt(drawing, i, j)?.designId?.let(onOpenDesign) }
+            )
             PlanLegend(drawing)
 
             table?.let { QuantitiesTable(it) }
@@ -284,7 +291,8 @@ private fun num(value: String, label: String, modifier: Modifier, onChange: (Str
 @Composable
 private fun PlanCanvas(
     drawing: PlanDrawing.Drawing,
-    onNode: (Int, Int) -> Unit
+    onNode: (Int, Int) -> Unit,
+    onLongPressNode: (Int, Int) -> Unit = { _, _ -> }
 ) {
     val gridColor = MaterialTheme.colorScheme.outline
     val labelArgb = MaterialTheme.colorScheme.onSurface.toArgb()
@@ -319,7 +327,9 @@ private fun PlanCanvas(
                 }
             }
             .pointerInput(drawing, scale, pan) {
-                detectTapGestures { tap ->
+                // The node a gesture lands on, or null when it lands nowhere near one, so a stray tap places
+                // nothing and a stray long press opens nothing.
+                fun nearestNode(tap: Offset): Pair<Int, Int>? {
                     var best: Pair<Int, Int>? = null
                     var bestD = Float.MAX_VALUE
                     for (i in drawing.xLinesMm.indices) {
@@ -330,9 +340,12 @@ private fun PlanCanvas(
                             if (d < bestD) { bestD = d; best = i to j }
                         }
                     }
-                    // Only accept taps near a node, so a stray tap places nothing.
-                    if (best != null && bestD <= 36f) onNode(best.first, best.second)
+                    return if (bestD <= 36f) best else null
                 }
+                detectTapGestures(
+                    onTap = { tap -> nearestNode(tap)?.let { onNode(it.first, it.second) } },
+                    onLongPress = { tap -> nearestNode(tap)?.let { onLongPressNode(it.first, it.second) } }
+                )
             }
 
         Canvas(Modifier.fillMaxSize().then(gesture)) {
