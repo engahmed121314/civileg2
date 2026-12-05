@@ -425,7 +425,7 @@ object BbsGenerator {
         // anchored into the wall or spine by the ECP 203-2025 4-2-5-1 development length; the
         // distribution bars run along the flight on top of them. The step-bar and cage inputs
         // belong to the flight cases and are not used here.
-        if (result.type == StairType.CANTILEVER) {
+        if (result.type == StairType.CANTILEVER || result.type == StairType.SPIRAL) {
             val cantGeometry = StairFlightGeometry.from(result.span, result.riser, result.tread)
             val mainDia = result.reinforcement.diameter
             val mainSpacing = result.reinforcement.spacing.coerceAtLeast(1.0)

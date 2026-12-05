@@ -187,7 +187,7 @@ class ECPStaircase : StaircaseDesign {
         // A cantilever step spans the stair width, not the flight run: a 1 m wide strip measured
         // along the flight cantilevers over the stair width W. Every later use of `span`
         // (moment, shear, Table 4-10 ratio, Eq. 6-6a) is the span the member actually has.
-        val cantilever = input.stairType == StairType.CANTILEVER
+        val cantilever = input.stairType == StairType.CANTILEVER || input.stairType == StairType.SPIRAL
         val span = if (cantilever) input.stairWidth else analysisSpan
         val caseSupported: Boolean
         val analysisStatus: StairAnalysisStatus
@@ -244,12 +244,19 @@ class ECPStaircase : StaircaseDesign {
                     codeNotes.add("Declared CONTINUOUS_OVER_LANDING is not used for the open-well case: no located clause grounds a reduced moment coefficient, so every flight is analysed simply supported")
                 }
             }
+            StairType.SPIRAL -> {
+                // Spiral stair carried on a central column: each step is a cantilever from the
+                // column over the stair width, the same statics as the cantilever stair. The
+                // going is taken at the walk line, and a 1 m wide strip along the walk line is
+                // the design strip: M = wu W^2/2, V = wu W.
+                caseSupported = true
+                analysisStatus = StairAnalysisStatus.CASE_MODEL_IMPLEMENTED
+                codeNotes.add("Case model: spiral stair — each step is a cantilever from the central column over the stair width ${"%.0f".format(input.stairWidth * 1000)} mm, with the going taken at the walk line; a 1 m wide strip along the walk line is designed for M = wu W^2/2 and V = wu W. The column itself, the step-to-column connection, the varying going across the width and any continuous helical waist with its torsion are not part of this model")
+            }
             else -> {
-                // SPIRAL: no radial/torsion model is implemented. Falling back to wL²/8
-                // would present an unverified design as if it covered the named case — refuse.
                 caseSupported = false
                 analysisStatus = StairAnalysisStatus.UNSUPPORTED_CASE
-                codeNotes.add("WARNING: no analysis model is implemented for ${input.stairType} (radial/torsion). Numbers below follow a single-flight wL²/8 strip")
+                codeNotes.add("WARNING: no analysis model is implemented for ${input.stairType}")
             }
         }
         safetyChecks.add(StairSafetyCheck(
