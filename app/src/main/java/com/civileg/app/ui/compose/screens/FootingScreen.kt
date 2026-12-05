@@ -88,8 +88,8 @@ private fun SavedDesignBanner(label: com.civileg.app.domain.plan2d.StoredDesignL
             Text(date, style = MaterialTheme.typography.bodySmall)
             Text(
                 com.civileg.app.domain.calculations.fsT(
-                    "أي تغيير في المدخلات يبدأ حسابًا جديدًا ولا يغيّر هذا التصميم",
-                    "Changing an input starts a new calculation; this saved design is not altered"
+                    "الحفظ من هنا يضيف تصميمًا جديدًا ولا يغيّر هذا التصميم",
+                    "Saving from here adds a new design; this saved design is not altered"
                 ),
                 style = MaterialTheme.typography.bodySmall
             )
