@@ -2,6 +2,7 @@ package com.civileg.app.domain.plan2d
 
 import com.civileg.app.domain.entities.DesignCode
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -63,6 +64,17 @@ class PlanDrawingTest {
         assertEquals(PlanElementKind.COLUMN, c1.kind)
         assertEquals(300.0 to 600.0, c1.sizeMm)
         assertTrue(c1.confirmed)
+    }
+
+    @Test
+    fun `a footing mark is only drawn when its box can hold it clear of the border`() {
+        val textPx = 21f
+        // A 2200 footing on a 7x7 at fit: about 42 px square, which holds "F49" with room at the edge.
+        assertTrue(PlanDrawing.footingMarkFits(42.5f, 42.5f, "F49", textPx))
+        // A 1200 footing at the same fit is about 23 px: the mark would have to touch the border.
+        assertFalse(PlanDrawing.footingMarkFits(23f, 23f, "F49", textPx))
+        // A box wide enough but too shallow for one line of text is refused as well.
+        assertFalse(PlanDrawing.footingMarkFits(80f, 20f, "F7", textPx))
     }
 
     @Test

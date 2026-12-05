@@ -170,6 +170,18 @@ object PlanDrawing {
         return minBayPx >= widest * 1.15f
     }
 
+    /**
+     * Whether a footing's box is big enough to hold its own mark inside it, clear of the border.
+     *
+     * At a 7x7 fit a 2200 footing is about 42 px and holds "F49"; a small footing does not, and then the
+     * page leaves the mark off and the legend carries it. A mark that has to touch the box edge reads as
+     * part of the border, which is worse than no mark.
+     */
+    fun footingMarkFits(boxWidthPx: Float, boxHeightPx: Float, mark: String, textSizePx: Float): Boolean {
+        if (boxHeightPx < textSizePx * 1.4f) return false
+        return boxWidthPx >= textWidthPx(mark, textSizePx) + 4f
+    }
+
     /** Whether a bay's dimension number fits inside the bay on screen. */
     fun dimensionLabelsFit(drawing: Drawing, minBayPx: Float, textSizePx: Float): Boolean {
         val widest = (drawing.xSpans + drawing.ySpans).maxOfOrNull { textWidthPx(it.text, textSizePx) } ?: return false
