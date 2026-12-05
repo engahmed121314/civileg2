@@ -198,6 +198,15 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
      * never shrinks the window for everything else.
      */
     private fun keyboardTop(): Float? {
+        // getInsets(ime).bottom keeps the keyboard's height after it has been hidden, so a hidden
+        // keyboard left a phantom band over the bottom of the page and the guard called a reachable
+        // button unreachable ("case 4 (centre under the keyboard)", FlatSlabSampleUiTest). Visibility
+        // is the same predicate ensureImeHidden() already decides with.
+        val visible = runCatching {
+            ViewCompat.getRootWindowInsets(rule.activity.window.decorView)
+                ?.isVisible(WindowInsetsCompat.Type.ime()) == true
+        }.getOrDefault(false)
+        if (!visible) return null
         val ime = runCatching {
             ViewCompat.getRootWindowInsets(rule.activity.window.decorView)
                 ?.getInsets(WindowInsetsCompat.Type.ime())?.bottom ?: 0
