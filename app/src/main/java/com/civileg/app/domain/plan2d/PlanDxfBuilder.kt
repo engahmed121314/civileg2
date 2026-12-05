@@ -32,14 +32,27 @@ class PlanDxfBuilder(
         val ext = 1500.0
         val textH = 150.0
 
-        // Grid lines and labels (X axes A, B, C ...; Y axes 1, 2, 3 ...)
+        // Grid lines and labels on BOTH ends of every axis (X axes A, B, C ...; Y axes 1, 2, 3 ...), so a
+        // printed sheet can be read from either side. The lettering is PlanDrawing's, the same call the page
+        // uses, so the sheet and the screen cannot end up naming the same line differently.
         xs.forEachIndexed { i, x ->
             exporter.addLine2D(x, ys.first() - ext, x, ys.last() + ext, "GRID")
-            exporter.addText(x - textH / 2, ys.last() + ext + 100.0, axisLetter(i), textH, "TEXT")
+            val letter = PlanDrawing.axisLabel(i)
+            exporter.addText(x - textH / 2, ys.last() + ext + 100.0, letter, textH, "TEXT")
+            // Far end: between the grid line end and the first span dimension, clear of both.
+            exporter.addText(x - textH / 2, ys.first() - ext - textH - 20.0, letter, textH, "TEXT")
         }
+        // The far-end numbers clear the right-hand footing dimensions as well as the grid line ends:
+        // a wide footing on the last column puts its own dimension further out than the overhang does.
+        val widestRight = state.elements.filter { it.kind == PlanElementKind.FOOTING }
+            .mapNotNull { e -> footingSizes[e.typeId]?.let { xs[e.gridI] + it.first / 2 + 900.0 } }
+            .maxOrNull() ?: 0.0
+        val farEndX = maxOf(xs.last() + ext + 900.0, widestRight)
         ys.forEachIndexed { j, y ->
             exporter.addLine2D(xs.first() - ext, y, xs.last() + ext, y, "GRID")
-            exporter.addText(xs.first() - ext - 400.0, y - textH / 2, (j + 1).toString(), textH, "TEXT")
+            val number = (j + 1).toString()
+            exporter.addText(xs.first() - ext - 400.0, y - textH / 2, number, textH, "TEXT")
+            exporter.addText(farEndX, y - textH / 2, number, textH, "TEXT")
         }
 
         // Span dimensions below the plan (X) and left of the plan (Y).
@@ -115,6 +128,15 @@ class PlanDxfBuilder(
             "FOOTINGS DRAWN CONCENTRIC ON THEIR GRID NODES. ECCENTRIC FOOTINGS NOT IN SCOPE.", textH * 0.8, "TEXT")
         exporter.addText(xs.first(), note1Y - 250.0,
             "TIE BEAMS NOT SHOWN: NOT DESIGNED IN THIS VERSION.", textH * 0.8, "TEXT")
+
+        // A column standing on a node with no footing is named on the sheet, from the same query the page
+        // uses (PlanDrawing.columnsWithoutFooting). Nothing is assumed about why it has none.
+        val standingAlone = PlanDrawing.of(state, columnSizes, footingSizes, unconfirmedMarks).columnsWithoutFooting
+        if (standingAlone.isNotEmpty()) {
+            exporter.addText(xs.first(), note1Y - 500.0,
+                "COLUMNS WITHOUT A FOOTING: " + standingAlone.joinToString(", ") +
+                    " (NO FOOTING PLACED ON THOSE NODES).", textH * 0.8, "TEXT")
+        }
 
         // Frame last: the border and title block clamp to everything drawn above, including the schedule.
         // Flush the queued dimension texts first so their bounds reach the frame; otherwise buildDocument flushes
@@ -216,12 +238,6 @@ class PlanDxfBuilder(
         (cx - w / 2) to (cy - h / 2), (cx + w / 2) to (cy - h / 2),
         (cx + w / 2) to (cy + h / 2), (cx - w / 2) to (cy + h / 2)
     )
-
-    private fun axisLetter(i: Int): String {
-        var n = i; val sb = StringBuilder()
-        do { sb.insert(0, ('A' + n % 26)); n = n / 26 - 1 } while (n >= 0)
-        return sb.toString()
-    }
 
     private fun fmt(v: Double): String = Math.round(v).toString()
 }
