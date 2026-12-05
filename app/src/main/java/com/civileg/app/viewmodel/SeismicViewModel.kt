@@ -199,7 +199,10 @@ class SeismicViewModel @Inject constructor(
                     "Soil Factor S" to "${"%.3f".format(res.soilFactor)}",
                     "Importance Factor I" to "${"%.2f".format(res.importanceFactor)}",
                     "Response Modification R" to "${"%.1f".format(res.responseModification)}",
-                    "Code Reference" to res.codeReference
+                    "Code Reference" to res.codeReference,
+                    // The report says which authority the numbers were checked against. For ECP the tables are
+                    // transcribed from the lecture series and the loads code is not in the reference set.
+                    "Authority" to SeismicExportStatus.authorityNote(state.designCode)
                 )
                 val safetyChecks = SeismicExportStatus.checks(res)
 
@@ -218,7 +221,8 @@ class SeismicViewModel @Inject constructor(
                         baseShear = res.baseShear,
                         fundamentalPeriod = fundPeriod,
                         spectralAccel = spectralAccel,
-                        isSafe = res.warnings.isEmpty()
+                        isSafe = res.warnings.isEmpty(),
+                        authorityNote = SeismicExportStatus.authorityNote(state.designCode)
                     )
                 } catch (_: Exception) { null }
                 pendingDrawingBitmap = null  // consume after use

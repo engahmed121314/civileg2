@@ -3183,7 +3183,9 @@ object PdfDrawingGenerator {
         baseShear: Double,
         fundamentalPeriod: Double,
         spectralAccel: Double,
-        isSafe: Boolean
+        isSafe: Boolean,
+        /** Which authority the numbers were checked against. A sheet that carries a seismic number says it. */
+        authorityNote: String = ""
     ): Bitmap {
         val W = 1400; val H = 900
         val (bitmap, canvas) = createCanvas(W, H)
@@ -3470,6 +3472,9 @@ object PdfDrawingGenerator {
 
         // ===== TITLE BLOCK =====
         drawTitleBlock(canvas, W - 320f, H - 70f, 320f, 70f, "Seismic Analysis")
+        if (authorityNote.isNotBlank()) {
+            canvas.drawText(authorityNote, 80f, H - 42f, textPaint(DIM_TEXT, 11f))
+        }
         canvas.drawBilingualText(
             "Scale: Not to scale - For reference only",
             80f, H - 20f, DIM_TEXT, 12f

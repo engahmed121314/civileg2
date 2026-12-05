@@ -119,4 +119,12 @@ class SeismicExportStatusTest {
         val c = SeismicExportStatus.checks(54.0, 50.0, false)
         assertEquals(54.0, c[0].calculated, 0.0); assertEquals(50.0, c[0].limit, 0.0)
     }
+
+    @Test fun theSheetSaysWhichAuthorityTheNumbersWereCheckedAgainst() {
+        val ecp = SeismicExportStatus.authorityNote("ECP")
+        assertTrue(ecp.contains("lecture"))
+        assertTrue(ecp.contains("not against the printed code"))
+        assertTrue(SeismicExportStatus.authorityNote("SBC").contains("SBC 301-CR-2018"))
+        assertTrue(SeismicExportStatus.authorityNote("ACI").isNotBlank())
+    }
 }

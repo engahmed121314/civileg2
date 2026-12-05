@@ -34,6 +34,21 @@ internal object SeismicExportStatus {
             )
         ) else emptyList()
 
+    /**
+     * Which authority the numbers were checked against, printed on the report and on the drawing.
+     *
+     * ECP 201-2012 is not in the reference set. The engine's seismic tables were transcribed from the seismic
+     * lateral loads lecture (file 56 of the RC design series), so the sheet says that in its own words rather than
+     * carrying a seismic number that reads as if the code had been checked.
+     */
+    fun authorityNote(designCode: String): String = when (designCode) {
+        "ECP" -> "ECP 201-2012 loads code is not in the reference set: zone factors, soil parameters, Sd and lambda " +
+            "were checked against the seismic lateral loads lecture tables (file 56 of the RC design series), " +
+            "not against the printed code."
+        "SBC" -> "Checked against SBC 301-CR-2018: Tables 11-1 to 11-4 and 12-1, Eq. 12-12 to 12-17."
+        else -> "Checked against the ASCE 7 equivalent lateral force provisions this page implements."
+    }
+
     /** SBC 301-CR-2018 Table 12-1, "Structural system limitations including structural height hn (m)" columns B..F. */
     const val SBC_TABLE_12_1 = "SBC 301-CR-2018 Table 12-1 (height limits by SDC, printed; section 12.2.1)"
 
