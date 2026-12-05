@@ -98,6 +98,27 @@ private fun SavedDesignBanner(label: com.civileg.app.domain.plan2d.StoredDesignL
     }
 }
 
+/** What the page says after a save that moved the plan element it was opened for. */
+@Composable
+private fun ElementSaveNote(message: String) {
+    Card(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.Check, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Column {
+                Text(message, style = MaterialTheme.typography.bodySmall)
+                Text(
+                    com.civileg.app.domain.calculations.fsT(
+                        "حفظ آخر ينقل العنصر إلى التصميم الأحدث",
+                        "Saving again moves the element to the newest design"
+                    ),
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+        }
+    }
+}
+
 /** The page's own banner for a saved design whose inputs could not be filled, naming what is missing. */
 @Composable
 private fun FillRefusalCard(message: String) {
@@ -125,6 +146,11 @@ fun FootingScreen(
     projectId: Long = -1L,
     /** When set, the page opens on that saved design instead of starting a fresh calculation. */
     designId: Long? = null,
+    /**
+     * When set, the page was opened from that plan element: it shows the element's design, and a save here
+     * points the element at the design it writes.
+     */
+    elementId: Int? = null,
     onNavigateBack: () -> Unit = {},
     onNavigateToStrap: () -> Unit = {},
     onNavigateToPile: () -> Unit = {},
@@ -134,11 +160,16 @@ fun FootingScreen(
     val context = LocalContext.current
     val result by viewModel.result.observeAsState()
     val storedLabel by viewModel.storedLabel.observeAsState()
-    LaunchedEffect(designId) {
+    LaunchedEffect(designId, elementId) {
         // Only on the way in: a recomposition must not reload the saved row over a calculation the user has
-        // since started, and a null design id is a fresh page.
-        if (designId != null) viewModel.openStoredDesign(designId)
+        // since started, and a null design id is a fresh page. An element with no design yet is a fresh page
+        // too, which is how an element gets its first design.
+        when {
+            designId != null -> viewModel.openStoredDesign(designId)
+            elementId != null && projectId > 0 -> viewModel.openElementDesign(projectId, elementId)
+        }
     }
+    val saveNote by viewModel.saveNote.observeAsState()
     val solvedInputs by viewModel.solvedInputs.observeAsState()
     // What the drawing is drawn with: the solved inputs, or the record of the design this page was opened on.
     val drawingInputs by viewModel.drawingInputs.observeAsState()
@@ -588,6 +619,10 @@ fun FootingScreen(
             }
 
             storedLabel?.let { label -> SavedDesignBanner(label) }
+
+            // A save from a plan element's page changes the plan, so the page says so rather than leaving the
+            // reader to find out from the drawing.
+            saveNote?.let { note -> ElementSaveNote(note) }
 
             fillRefusal?.let { message -> item { FillRefusalCard(message) } }
 
@@ -1047,7 +1082,7 @@ fun FootingScreen(
                     fillMaxWidth = false,
                     enabled = projects.any { it.id == selectedProjectId },
                     onClick = {
-                        result?.let { viewModel.saveFooting(selectedProjectId, designName, it) }
+                        result?.let { viewModel.saveFooting(selectedProjectId, designName, it, elementId) }
                         showSaveDialog = false
                     }
                 )

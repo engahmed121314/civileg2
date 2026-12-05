@@ -201,4 +201,35 @@ class Plan2DDaoTest {
         assertEquals("F1 design", design!!.name)
         assertEquals(DesignType.FOOTING, design.type)
     }
+
+    @Test
+    fun setElementDesign_pointsThatOneElementAndNothingElse() = runBlocking {
+        val projectId = newProject()
+        dao.save(
+            header(projectId),
+            listOf(element(projectId, 1, "FOOTING", 1), element(projectId, 2, "FOOTING", 2))
+        )
+
+        assertEquals(1, dao.setElementDesign(projectId, 2, 77L))
+
+        assertEquals("the element that was written points at the new design", 77L, dao.elementDesignId(projectId, 2))
+        assertNull("the other element must not be touched", dao.elementDesignId(projectId, 1))
+        // One column of one row: the rest of the plan is not rewritten by a link.
+        assertEquals(listOf(1, 2), dao.elements(projectId).map { it.elementId })
+        assertEquals(3, dao.load(projectId)!!.plan.nextElementId)
+        assertEquals("[5000.0,5000.0]", dao.load(projectId)!!.plan.gridXSpansJson)
+    }
+
+    @Test
+    fun setElementDesign_onAnElementThatIsGone_reportsThatItChangedNothing() = runBlocking {
+        val projectId = newProject()
+        dao.save(header(projectId), listOf(element(projectId, 1, "FOOTING", 1)))
+
+        // The page can outlive its element: the element may have been removed while the page was open.
+        assertEquals("no row may be reported as changed", 0, dao.setElementDesign(projectId, 9, 77L))
+
+        assertNull(dao.elementDesignId(projectId, 9))
+        assertNull("the element that is still there must not be linked", dao.elementDesignId(projectId, 1))
+    }
+
 }

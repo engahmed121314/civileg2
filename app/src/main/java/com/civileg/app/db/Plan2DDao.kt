@@ -46,6 +46,18 @@ interface Plan2DDao {
         deletePlanRow(projectId)
     }
 
+    /** The design a placed element is drawn from, or null when it has none yet. */
+    @Query("SELECT designId FROM plan_2d_elements WHERE projectId = :projectId AND elementId = :elementId")
+    suspend fun elementDesignId(projectId: Long, elementId: Int): Long?
+
+    /**
+     * Points one placed element at a design row. Deliberately one column of one row: the plan is not re-saved
+     * to record a link, so an element's page cannot overwrite a plan that has moved on since the page opened.
+     * Returns the number of rows changed, which is zero when the element is no longer in the plan.
+     */
+    @Query("UPDATE plan_2d_elements SET designId = :designId WHERE projectId = :projectId AND elementId = :elementId")
+    suspend fun setElementDesign(projectId: Long, elementId: Int, designId: Long): Int
+
     /** Reads the header and the elements together, so a half-written plan cannot be read. */
     @Transaction
     suspend fun load(projectId: Long): Plan2DStored? =

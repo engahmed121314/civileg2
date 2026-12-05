@@ -46,12 +46,24 @@ import kotlin.math.min
 fun Plan2DScreen(
     projectId: Long,
     onNavigateBack: () -> Unit = {},
-    /** Opens the design page of the element tapped: the footing's design id, or null when it has none yet. */
-    onOpenDesign: (Long) -> Unit = {},
+    /** Opens the page of the element long-pressed, by its own id: the design it is drawn from, or a new one. */
+    onOpenElement: (Int) -> Unit = {},
     viewModel: Plan2DViewModel = hiltViewModel()
 ) {
     // The plan belongs to one project: load that project's saved plan once per project id.
     LaunchedEffect(projectId) { viewModel.load(projectId) }
+
+    // A design saved on an element's page writes that element's link to its row. Reading the links back when
+    // this page is shown again is what makes the plan follow it, and it has to happen before the next edit is
+    // written over the top of it.
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) viewModel.refreshDesignLinks()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     val state by viewModel.state.collectAsState()
     val loadError by viewModel.loadError.collectAsState()
     val saveError by viewModel.saveError.collectAsState()
@@ -170,7 +182,13 @@ fun Plan2DScreen(
                 drawing,
                 onNode = { i, j -> viewModel.tapNode(i, j) },
                 // A long press names an element instead of placing one: it opens that element's own page.
-                onLongPressNode = { i, j -> PlanDrawing.elementAt(drawing, i, j)?.designId?.let(onOpenDesign) }
+                onLongPressNode = { i, j ->
+                    // Only a footing has a page in this stage; another kind is left alone rather than opening
+                    // a page that is not its own.
+                    PlanDrawing.elementAt(drawing, i, j)
+                        ?.takeIf { it.kind == PlanElementKind.FOOTING }
+                        ?.let { onOpenElement(it.id) }
+                }
             )
 
             // A tap selects; it never removes. Removal is this button, and it names what goes.

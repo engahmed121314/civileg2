@@ -46,6 +46,28 @@ class Plan2DRepository @Inject constructor(
     private val gson: Gson = GsonBuilder().serializeSpecialFloatingPointValues().create()
     private val doubleList = object : TypeToken<List<Double>>() {}.type
 
+    /** The design a placed element is drawn from, or null when it has none yet. */
+    suspend fun elementDesignId(projectId: Long, elementId: Int): Long? =
+        dao.elementDesignId(projectId, elementId)
+
+    /**
+     * Points a placed element at the design it is now drawn from, and says whether the element was still there.
+     *
+     * This writes the link and nothing else: the plan's own rows are not rewritten from a page that opened
+     * before the last edit, so a design saved from an element's page cannot roll the plan back.
+     */
+    suspend fun setElementDesign(projectId: Long, elementId: Int, designId: Long): Boolean =
+        dao.setElementDesign(projectId, elementId, designId) > 0
+
+    /**
+     * The design links the store holds for this plan, by element id.
+     *
+     * The page keeps its plan in memory and writes it back whole, so a link written from an element's page has
+     * to be read into that memory before the next edit is saved over it.
+     */
+    suspend fun designLinks(projectId: Long): Map<Int, Long> =
+        dao.elements(projectId).mapNotNull { row -> row.designId?.let { row.elementId to it } }.toMap()
+
     /**
      * The footing each design id draws, in one query.
      *
