@@ -327,6 +327,8 @@ object ElementDxfDrawings {
         tieSpacingMm: Double,
         fyMpa: Double,
         reviewNotes: List<String> = emptyList(),
+        /** English warnings that change how the sheet is read; the caller passes exportWarnings(...). Empty prints no block. */
+        warnings: List<String> = emptyList(),
         /** 0 = the full sheet (export, PDF, All view). 1 = elevation only, 2 = cross-section only, 3 = bar shapes and schedule only: same drawing code, so every part equals the full sheet. Parts have no frame or title block. */
         part: Int = 0
     ): DxfDrawable = DxfDrawable { ex ->
@@ -504,7 +506,7 @@ object ElementDxfDrawings {
             val pct = tieVol / (widthMm * depthMm * 1000.0) * 100.0
             tieNotes += "ECP 203-2025 (6-4-7 h): tie volume per metre ${String.format(java.util.Locale.US, "%.2f", pct)}% of the concrete volume, at least 0.25%: " + if (pct >= 0.25) "OK" else "NOT SATISFIED"
         }
-        if (part == 0) ex.notes(title, panelLeft + panelW, H, "b x h = ${fmt(widthMm)} x ${fmt(depthMm)}  H = ${fmt(heightMm)} mm", "", reviewNotes.filterNot { it.startsWith("Ties drawn at one spacing") } + "Ties drawn at one spacing along the height." + tieNotes)
+        if (part == 0) ex.notes(title, panelLeft + panelW, H, "b x h = ${fmt(widthMm)} x ${fmt(depthMm)}  H = ${fmt(heightMm)} mm", "", reviewNotes.filterNot { it.startsWith("Ties drawn at one spacing") } + "Ties drawn at one spacing along the height." + tieNotes + warningLines(warnings))
     }
 
     /** Beam elevation: span outline with top/bottom bars and stirrup ticks. */
@@ -541,7 +543,9 @@ object ElementDxfDrawings {
         mainBarDiaMm: Double,
         mainBarCount: Int,
         tieDiaMm: Double,
-        tieSpacingMm: Double
+        tieSpacingMm: Double,
+        /** English warnings that change how the sheet is read; the caller passes exportWarnings(...). Empty prints no block. */
+        warnings: List<String> = emptyList()
     ): DxfDrawable = DxfDrawable { ex ->
         val rr = diameterMm / 2.0
         val ox = sectionLeftBand(diameterMm, diameterMm)
@@ -559,6 +563,7 @@ object ElementDxfDrawings {
             diameterMm,
             "TIES Ø${fmt(tieDiaMm)} @ ${fmt(tieSpacingMm)} mm",
             "MAIN ${mainBarCount}Ø${fmt(mainBarDiaMm)}",
+            summaryLines = warningLines(warnings),
             topGap = sectionDimBand(diameterMm, diameterMm),
             titleBelowNotes = true
         )
@@ -573,7 +578,9 @@ object ElementDxfDrawings {
         mainBarDiaMm: Double,
         mainBarCount: Int,
         tieDiaMm: Double,
-        tieSpacingMm: Double
+        tieSpacingMm: Double,
+        /** English warnings that change how the sheet is read; the caller passes exportWarnings(...). Empty prints no block. */
+        warnings: List<String> = emptyList()
     ): DxfDrawable = DxfDrawable { ex ->
         val ox = sectionLeftBand(widthMm, depthMm)
         ex.rect(ox, 0.0, widthMm, depthMm, "COLUMNS")
@@ -587,6 +594,7 @@ object ElementDxfDrawings {
             depthMm,
             "TIES Ø${fmt(tieDiaMm)} @ ${fmt(tieSpacingMm)} mm",
             "MAIN ${mainBarCount}Ø${fmt(mainBarDiaMm)}",
+            summaryLines = warningLines(warnings),
             topGap = sectionDimBand(widthMm, depthMm),
             titleBelowNotes = true
         )
@@ -1763,7 +1771,9 @@ object ElementDxfDrawings {
         tieDiaMm: Double,
         tieSpacingMm: Double,
         /** Explanation lines printed in the sheet's notes block; the block grows to hold every one, none is cut. */
-        notes: List<String> = emptyList()
+        notes: List<String> = emptyList(),
+        /** English warnings that change how the sheet is read; the caller passes exportWarnings(...). Empty prints no block. */
+        warnings: List<String> = emptyList()
     ): DxfDrawable = DxfDrawable { ex ->
         // Same pattern parse as the on-screen drawing.
         val parts = pattern.lowercase().split("x")
@@ -1808,7 +1818,7 @@ object ElementDxfDrawings {
             planY + capWidthMm + th * 9.0,
             "CAP ${fmt(capLengthMm)} x ${fmt(capWidthMm)} x ${fmt(capThicknessMm)} mm, $pattern",
             if (capBars > 0 && capBarDiaMm > 0.0) "CAP BOTTOM $capBars x Ø${fmt(capBarDiaMm)}" + (if (capBarSpacingMm > 0.0) " @ ${fmt(capBarSpacingMm)} mm" else "") else "CAP REINFORCEMENT: NOT DEFINED",
-            notes
+            notes + warningLines(warnings)
         )
     }
 
@@ -2568,7 +2578,9 @@ object ElementDxfDrawings {
         widthMm: Double,
         webThicknessMm: Double,
         flangeThicknessMm: Double,
-        summaryLines: List<String> = emptyList()
+        summaryLines: List<String> = emptyList(),
+        /** English warnings that change how the sheet is read; the caller passes exportWarnings(...). Empty prints no block. */
+        warnings: List<String> = emptyList()
     ): DxfDrawable = DxfDrawable { ex ->
         val canvasW = maxOf(widthMm, heightMm * 2.6)
         ex.sheetFrame(canvasW, heightMm)
@@ -2583,7 +2595,7 @@ object ElementDxfDrawings {
         ex.notes(
             title, canvasW, heightMm,
             "h=${fmt(heightMm)} b=${fmt(widthMm)} mm", "tw=${fmt(webThicknessMm)} tf=${fmt(flangeThicknessMm)} mm",
-            summaryLines
+            summaryLines + warningLines(warnings)
         )
     }
 
