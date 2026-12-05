@@ -909,9 +909,10 @@ class SBCAdvancedColumn : ColumnDesign {
         val vc1 = 0.17 * (1.0 + 2.0 / beta) * lambda * sqrt(fcPrime)
 
         // ACI Eq. 22.6.5.2(b): vc = 0.083 × (αs × d/bo + 2) × λ × √fc'
-        // BUG FIX: αs based on column position per ACI 22.6.5.2
-        // Interior=40, Edge=30, Corner=20. Default to interior (most common).
-        val alphaS = 40.0  // interior; add columnPosition parameter for edge/corner cases
+        // 22.6.5.3: alpha_s = 40 for an interior column, 30 at an edge, 20 at a corner. The column's position in the plan is not an
+        // input to this check, so the capacity computed here is the interior-column one; an edge or corner column is not
+        // representable until the position is an input, and the interior value does not cover those cases.
+        val alphaS = 40.0
         val vc2 = 0.083 * (alphaS * d / criticalPerimeter + 2.0) * lambda * sqrt(fcPrime)
 
         // ACI Eq. 22.6.5.2(c): vc = 0.33 × λ × √fc'

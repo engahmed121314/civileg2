@@ -137,7 +137,9 @@ class ACIFooting : FootingDesign {
         codeNotes.add(String.format("One-way shear capacity: %.2f MPa", vc_oneWay))
 
         // 11. فحص قص الاختراق
-        val punchingCheck = checkPunchingShear(fcu, columnWidth, columnDepth, d, axialLoad, loadCombination)
+        // Critical section (ACI 318-14 22.6.4.1): d/2 from the column faces, stopped at any footing edge nearer than d/2, with
+        // alpha_s from the edges that cut it (22.6.5.3). A cut edge removes the perimeter side that runs along it.
+        val punchingCheck = checkPunchingInFooting(fcu, columnWidth, columnDepth, d, axialLoad, B, L)
 
         // 12. تصميم التسليح في الاتجاهين
         val reinfX = flexurePerMeter(fcu, fy, footingDepth, d, Mu_x / (L / 1000.0), FootingDirection.SHORT)
@@ -208,8 +210,9 @@ class ACIFooting : FootingDesign {
         // ACI يستخدم f'c (اسطوانة) = 0.8 × fcu (مكعب)
         val fc_prime = 0.8 * fcu
         // ACI 22.6.5.2(b): vc = min(vc1, vc2, vc3) where vc3 = 0.083*(2+αs*d/bo)*λ*√f'c
-        // αs = 40 for interior, 30 for edge, 20 for corner columns
-        val alphaS = 40.0  // default interior column
+        // αs = 40 for interior, 30 for edge, 20 for corner columns (22.6.5.3). This method is handed a column and a depth and no
+        // plan, so it can only take the interior value; the footing designs build the section from the plan in checkPunchingInFooting.
+        val alphaS = 40.0
         val beta = max(columnDepth, columnWidth) / min(columnDepth, columnWidth).coerceAtLeast(1.0)
         val vn = minOf(
             0.33 * sqrt(fc_prime),
@@ -225,6 +228,50 @@ class ACIFooting : FootingDesign {
             shearCapacity = capacity,
             isSafe = isSafe,
             utilizationRatio = if (capacity > 0) punchingShearForce / capacity else 2.0,
+            criticalPerimeter = b0
+        )
+    }
+
+    /**
+     * Punching at the column of a footing whose edges can lie nearer than d/2 to the column faces (ACI 318-14 22.6.4.1).
+     * The perimeter runs d/2 from the column faces and stops at any footing edge nearer than d/2; alpha_s follows the edges
+     * that cut it (22.6.5.3): none 40, one 30, two or more 20, and Table 22.6.5.2 gives vn for each. The column is taken centred
+     * on the plan, so an edge nearer than d/2 in one direction cuts both parallel edges of that direction: two cut edges, the
+     * corner value 20, the table giving no case for a column centred between two opposite edges. An edge or corner column of a
+     * combined footing is not representable here, because the column position is not an input.
+     * The demand is the factored column load, as in checkPunchingShear, and the result carries forces in kN like that method.
+     */
+    internal fun checkPunchingInFooting(
+        fcu: Double, columnWidth: Double, columnDepth: Double, d: Double,
+        pu: Double, footingWidth: Double, footingLength: Double
+    ): ShearCheckResult {
+        val half = d / 2.0
+        val marginX = ((footingWidth - columnWidth) / 2.0).coerceAtLeast(0.0)
+        val marginY = ((footingLength - columnDepth) / 2.0).coerceAtLeast(0.0)
+        val extX = min(half, marginX)
+        val extY = min(half, marginY)
+        val cutX = marginX < half
+        val cutY = marginY < half
+        val spanX = columnWidth + half + extX
+        val spanY = columnDepth + half + extY
+        var b0 = 2.0 * (spanX + spanY)
+        if (cutX) b0 -= spanY
+        if (cutY) b0 -= spanX
+        val cuts = (if (cutX) 2 else 0) + (if (cutY) 2 else 0)
+        val alphaS = if (cuts >= 2) 20.0 else 40.0
+        val fcPrime = 0.8 * fcu
+        val beta = max(columnWidth, columnDepth) / min(columnWidth, columnDepth).coerceAtLeast(1.0)
+        val vn = minOf(
+            0.33 * sqrt(fcPrime),
+            0.17 * (1.0 + 2.0 / beta) * sqrt(fcPrime),
+            0.083 * (2.0 + alphaS * d / b0) * sqrt(fcPrime)
+        )
+        val capacity = PHI_SHEAR * vn * b0 * d / 1000.0  // kN
+        return ShearCheckResult(
+            appliedShear = pu,
+            shearCapacity = capacity,
+            isSafe = pu <= capacity,
+            utilizationRatio = if (capacity > 0) pu / capacity else 2.0,
             criticalPerimeter = b0
         )
     }
@@ -598,9 +645,9 @@ class ACIFooting : FootingDesign {
         
         // فحص قص الاختراق عند العمود (ACI 318-22.6.5)
         val colSize = 400.0
-        val punchingResult = checkPunchingShear(
-            fcu, colSize, colSize, d, columnLoads, LoadCombination.DEAD_LIVE
-        )
+        // The cap edges can lie nearer than d/2 to the column face, so the section is built from the cap plan
+        // (22.6.4.1, alpha_s from 22.6.5.3).
+        val punchingResult = checkPunchingInFooting(fcu, colSize, colSize, d, columnLoads, capW, capL)
         
         // فحص قص الركيزة (One-way shear at pile perimeter)
         val loadPerPile = columnLoads / numberOfPiles
