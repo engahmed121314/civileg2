@@ -146,14 +146,14 @@ class SBCTank : TankDesign {
             maxShearWall = GAMMA_W * hW * hW / 2.0 * FLUID_LOAD_FACTOR,
             factorOfSafetyUplift = upliftFS,
             structuralSystem = when (type) {
-                TankType.RECTANGULAR_GROUND -> "SBC 304-CR-18 (generic member checks; tanks excluded by 1.4.8, NOT ASSESSED): Ground Rectangular - Cantilever Wall"
-                TankType.CIRCULAR_GROUND -> "SBC 304-CR-18 (generic member checks; tanks excluded by 1.4.8, NOT ASSESSED): Ground Circular - Hoop Tension"
-                TankType.RECTANGULAR_ELEVATED -> "SBC 304-CR-18 (generic member checks; tanks excluded by 1.4.8, NOT ASSESSED): Elevated Rectangular"
-                TankType.CIRCULAR_ELEVATED -> "SBC 304-CR-18 (generic member checks; tanks excluded by 1.4.8, NOT ASSESSED): Elevated Circular"
-                TankType.RECTANGULAR_UNDERGROUND -> "SBC 304-CR-18 (generic member checks; tanks excluded by 1.4.8, NOT ASSESSED): Underground Rectangular"
-                TankType.CIRCULAR_UNDERGROUND -> "SBC 304-CR-18 (generic member checks; tanks excluded by 1.4.8, NOT ASSESSED): Underground Circular"
-                TankType.RECTANGULAR -> "SBC 304-CR-18 (generic member checks; tanks excluded by 1.4.8, NOT ASSESSED): Rectangular Tank"
-                TankType.CIRCULAR -> "SBC 304-CR-18 (generic member checks; tanks excluded by 1.4.8, NOT ASSESSED): Circular Tank"
+                TankType.RECTANGULAR_GROUND -> "SBC 304-CR-18 (generic member checks; SBC 304 1.4.8 excludes tanks, so tank-specific rules are not computed): Ground Rectangular - Cantilever Wall"
+                TankType.CIRCULAR_GROUND -> "SBC 304-CR-18 (generic member checks; SBC 304 1.4.8 excludes tanks, so tank-specific rules are not computed): Ground Circular - Hoop Tension"
+                TankType.RECTANGULAR_ELEVATED -> "SBC 304-CR-18 (generic member checks; SBC 304 1.4.8 excludes tanks, so tank-specific rules are not computed): Elevated Rectangular"
+                TankType.CIRCULAR_ELEVATED -> "SBC 304-CR-18 (generic member checks; SBC 304 1.4.8 excludes tanks, so tank-specific rules are not computed): Elevated Circular"
+                TankType.RECTANGULAR_UNDERGROUND -> "SBC 304-CR-18 (generic member checks; SBC 304 1.4.8 excludes tanks, so tank-specific rules are not computed): Underground Rectangular"
+                TankType.CIRCULAR_UNDERGROUND -> "SBC 304-CR-18 (generic member checks; SBC 304 1.4.8 excludes tanks, so tank-specific rules are not computed): Underground Circular"
+                TankType.RECTANGULAR -> "SBC 304-CR-18 (generic member checks; SBC 304 1.4.8 excludes tanks, so tank-specific rules are not computed): Rectangular Tank"
+                TankType.CIRCULAR -> "SBC 304-CR-18 (generic member checks; SBC 304 1.4.8 excludes tanks, so tank-specific rules are not computed): Circular Tank"
             },
             recommendations = listOf(
                 "Use water-stop at all construction joints",
