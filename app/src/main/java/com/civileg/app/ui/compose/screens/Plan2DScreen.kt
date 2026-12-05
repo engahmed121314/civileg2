@@ -172,6 +172,58 @@ fun Plan2DScreen(
                 // A long press names an element instead of placing one: it opens that element's own page.
                 onLongPressNode = { i, j -> PlanDrawing.elementAt(drawing, i, j)?.designId?.let(onOpenDesign) }
             )
+
+            // A tap selects; it never removes. Removal is this button, and it names what goes.
+            val selectedId by viewModel.selectedElement.collectAsState()
+            val selectedElement = selectedId?.let { id -> state.elements.firstOrNull { it.id == id } }
+            var pendingRemoval by remember { mutableStateOf<PlacedElement?>(null) }
+            selectedElement?.let { element ->
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        state.markOf(element) + "  " + if (element.designId != null)
+                            com.civileg.app.domain.calculations.fsT(
+                                "مرتبط بتصميم محفوظ",
+                                "Linked to a saved design"
+                            )
+                        else com.civileg.app.domain.calculations.fsT("بدون تصميم", "No design"),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Spacer(Modifier.weight(1f))
+                    TextButton(onClick = { pendingRemoval = element }) {
+                        Text(com.civileg.app.domain.calculations.fsT("حذف", "Remove"))
+                    }
+                }
+            }
+            pendingRemoval?.let { element ->
+                AlertDialog(
+                    onDismissRequest = { pendingRemoval = null },
+                    title = { Text(com.civileg.app.domain.calculations.fsT("حذف العنصر", "Remove element")) },
+                    text = {
+                        Text(
+                            if (element.designId != null)
+                                com.civileg.app.domain.calculations.fsT(
+                                    "${state.markOf(element)} مرتبط بتصميم محفوظ. حذفه يحذف موضعه من المسقط فقط، والتصميم يبقى في المشروع.",
+                                    "${state.markOf(element)} is linked to a saved design. Removing it removes its place on the plan only; the design stays in the project."
+                                )
+                            else com.civileg.app.domain.calculations.fsT(
+                                "${state.markOf(element)} ليس مرتبطًا بتصميم. حذفه يحذف موضعه من المسقط فقط.",
+                                "${state.markOf(element)} has no design. Removing it removes its place on the plan only."
+                            )
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            viewModel.removeSelected()
+                            pendingRemoval = null
+                        }) { Text(com.civileg.app.domain.calculations.fsT("حذف", "Remove")) }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { pendingRemoval = null }) {
+                            Text(com.civileg.app.domain.calculations.fsT("إلغاء", "Cancel"))
+                        }
+                    }
+                )
+            }
             PlanLegend(drawing)
 
             table?.let { QuantitiesTable(it) }

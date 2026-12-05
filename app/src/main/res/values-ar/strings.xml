@@ -2895,7 +2895,7 @@
     <string name="footing_col_height">ارتفاع العمود (مم)</string>
     <string name="plan2d_add_footing_type">إضافة نوع قاعدة</string>
     <string name="plan2d_quantities_title">الكميات</string>
-    <string name="plan2d_quantities_note">مقروءة من نتائج التصميم. اختر نوعاً ثم اضغط عقدة الشبكة للوضع، واضغطها مرة أخرى للحذف.</string>
+    <string name="plan2d_quantities_note">مقروءة من نتائج التصميم. اختر نوعاً ثم اضغط عقدة الشبكة للوضع. الضغط على عنصر يختاره فقط، والحذف إجراء منفصل يذكر ما يُحذف.</string>
     <string name="plan2d_incomplete">فشل تصميم بعض الأنواع. الإجمالي لا يشملها.</string>
     <string name="plan2d_err_spans">يجب أن تكون الفتحات أرقاماً موجبة بالمم، مفصولة بفواصل</string>
     <string name="plan2d_err_column_fields">املأ كل حقول العمود بأرقام موجبة</string>
