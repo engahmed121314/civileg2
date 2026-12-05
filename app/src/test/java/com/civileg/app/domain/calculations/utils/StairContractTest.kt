@@ -78,12 +78,22 @@ class StairContractTest {
         assertFalse("the case model is a conservative fallback, not an implemented model",
             aciDogLeg.codeAcceptanceComplete)
 
-        // An input the lane cannot honour keeps acceptance incomplete even when the checks pass.
+        // Bars entered by hand are applied on the ECP lane only. On another lane the calculation is
+        // refused, not reported as an incomplete design of bars the user did not enter.
         val manualOnAci = engine().designStaircase(CalculatorEngine.StairType.SINGLE_FLIGHT,
             4.0, 150.0, 300.0, 5.0, 4.0, 25.0, 360.0, 12, DesignCode.ACI, 1400.0,
             StairSupportCondition.SIMPLY_SUPPORTED, manualMainDia = 16, manualMainSpacing = 150.0)
-        assertTrue("the auto-bar checks pass", manualOnAci.isSafe)
-        assertFalse("the entered bars were not applied", manualOnAci.codeAcceptanceComplete)
+        assertTrue("the calculation is refused, not turned into a design", manualOnAci.calculationFailed)
+        assertFalse("so nothing is reported safe", manualOnAci.isSafe)
+        assertFalse("and no acceptance is claimed", manualOnAci.codeAcceptanceComplete)
+        assertTrue("and the reader is told which lane applies them",
+            manualOnAci.suggestions.any { it.contains("applied on the ECP lane only") })
+
+        // The same bars on the lane that applies them are used, and the design carries them.
+        val manualOnEcp = engine().designStaircase(CalculatorEngine.StairType.SINGLE_FLIGHT,
+            4.0, 150.0, 300.0, 5.0, 4.0, 25.0, 360.0, 12, DesignCode.ECP, 1400.0,
+            StairSupportCondition.SIMPLY_SUPPORTED, manualMainDia = 16, manualMainSpacing = 150.0)
+        assertFalse("the ECP lane designs with the entered bars", manualOnEcp.calculationFailed)
     }
 
     @Test fun absentLandingIsNotInvented() {

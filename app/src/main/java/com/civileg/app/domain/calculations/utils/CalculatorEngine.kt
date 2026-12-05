@@ -2746,6 +2746,24 @@ class CalculatorEngine @Inject constructor(
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
 
+        // Bars entered by hand are applied on the ECP lane only. On another lane the design would
+        // be the engine's own bars and the page would present them as the ones the user entered, so
+        // the calculation is refused instead of being reported as an incomplete design.
+        val manualBarsEntered = (manualMainDia ?: 0) > 0 || (manualTopDia ?: 0) > 0
+        if (manualBarsEntered && code != DesignCode.ECP) return StairResult(
+            type = type, thickness = 0.0, reinforcement = ReinforcementBar(),
+            distributionReinforcement = ReinforcementBar(), isSafe = false,
+            concreteVolume = 0.0, steelWeight = 0.0, cost = 0.0, code = code,
+            riser = riser, tread = tread, stairWidthMm = stairWidthMm,
+            calculationFailed = true,
+            suggestions = listOf(
+                "Nothing was calculated: bars entered by hand are applied on the ECP lane only, so the result " +
+                    "would be for the bars the engine designs, not the ones you entered / لم يتم الحساب: الحديد " +
+                    "المُدخل يدويًا يُطبَّق على الكود المصري فقط، لذا ستكون النتيجة للحديد الذي يصممه البرنامج وليس " +
+                    "الحديد الذي أدخلته"
+            )
+        )
+
         // The cantilever case is modelled on the ECP lane: its span/thickness row (Table 4-10,
         // cantilever) and its development length (4-2-5-1) are the ECP ones. The other lanes keep
         // refusing it instead of designing it against a basis they do not carry.
