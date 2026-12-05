@@ -317,9 +317,12 @@ class ACIFootingTest {
         assertEquals(2, result.transverseReinforcement.size)
         assertEquals(1604.9, result.transverseReinforcement[0].astRequired, 1.0)
         assertEquals(1604.9, result.transverseReinforcement[1].astRequired, 1.0)
-        // One-way shear: Vu = 518.4 kN ≤ φVc = 1056.4 kN; punching φVn = 3027.5 kN
+        // One-way shear: Vu = 518.4 kN ≤ φVc = 1056.4 kN.
+        // Punching: the overhang past each column face is s1 - 200 = 150 mm, nearer than d/2 = 307.5, so the section stops
+        // at the footing end: b0 = 2*(857.5+1015) - 1015 = 2730 mm, alpha_s 30 (22.6.5.3), and
+        // φVn = 0.75*1.6167*2730*615/1000 = 2035.7 kN (the interior section's 3027.5 kN claimed a perimeter that is not there).
         assertTrue(result.punchingShearCheck.isSafe)
-        assertEquals(3027.5, result.punchingShearCheck.shearCapacity, 1.0)
+        assertEquals(2035.7, result.punchingShearCheck.shearCapacity, 1.0)
         assertTrue(result.isSafe)
     }
 
