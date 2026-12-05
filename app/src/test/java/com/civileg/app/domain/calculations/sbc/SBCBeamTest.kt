@@ -523,9 +523,9 @@ class SBCBeamTest {
 }
 
 /**
- * SBC 304-CR-2018 25.4.2.1 (printed p.202): ld = greater of the Table 25.4.2.2 value (with the Table 25.4.2.4 factors) and 300 mm.
- * Table 25.4.2.2 (printed p.212): ld = fy psi_t psi_e / (divisor lambda sqrt(f'c)) x db; divisor 2.1 (Dia 20 and smaller) or 1.7 (Dia 22 and
- * larger) when clear spacing/cover/stirrup conditions are met, 1.4 or 1.1 for "Other cases". Table 25.4.2.4 (printed p.213): psi_t 1.3 top bars
+ * SBC 304-CR-2018 25.4.2.1: ld = greater of the Table 25.4.2.2 value (with the Table 25.4.2.4 factors) and 300 mm.
+ * Table 25.4.2.2: ld = fy psi_t psi_e / (divisor lambda sqrt(f'c)) x db; divisor 2.1 (Dia 20 and smaller) or 1.7 (Dia 22 and
+ * larger) when clear spacing/cover/stirrup conditions are met, 1.4 or 1.1 for "Other cases". Table 25.4.2.4: psi_t 1.3 top bars
  * (more than 300 mm of fresh concrete below), psi_e epoxy 1.5 (cover < 3db or spacing < 6db) else 1.2, galvanized 1.0 like uncoated, psi_t x psi_e <= 1.7.
  * App choices, not clauses: (1) the engine passes no spacing or cover, so it takes the conservative "Other cases" column (commit 4c408625);
  * the old test encoded the first column. (2) f'c = 0.8 x fcu: SBC Chapter 25 gives no cube conversion. (3) psi_e = 1.5 for epoxy because there
