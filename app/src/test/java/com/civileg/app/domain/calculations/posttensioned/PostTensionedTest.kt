@@ -10,6 +10,7 @@ import com.civileg.app.domain.calculations.base.posttensioned.PostTensionedEleme
 import com.civileg.app.domain.calculations.base.posttensioned.PostTensionedInput
 import com.civileg.app.domain.calculations.base.posttensioned.EcpShearVerdict
 import com.civileg.app.domain.calculations.base.posttensioned.PTAssessment
+import com.civileg.app.domain.calculations.base.posttensioned.UltimateStrengthResult
 import com.civileg.app.domain.calculations.base.posttensioned.TorsionVerdict
 import com.civileg.app.domain.calculations.base.posttensioned.ecpShearCheck
 import com.civileg.app.domain.calculations.base.posttensioned.ecpShearNotes
@@ -603,5 +604,32 @@ class PostTensionedTest {
             // ...and no other line of its notes is promoted by matching text.
             assertTrue(result.warnings.filter { it in notes }.all { it in own })
         }
+    }
+
+    @Test
+    fun `an unassessed shear is neither a failure nor a complete verdict`() {
+        // The ECP simplified route can leave shear unassessed, and its utilization is then NaN. NaN
+        // compared against 1.0 is false, so without the flag an unknown prints as a failed check.
+        val passing = aci.designPostTensioned(beamInput(code = DesignCode.ACI))
+        // Torsion is pinned to assessed in the copy: the ACI route leaves torsionVerdict null, which is
+        // its own INCOMPLETE reason, and this case is about the shear flag and nothing else.
+        val result = passing.copy(
+            ultimateStrength = passing.ultimateStrength.copy(
+                torsionVerdict = TorsionVerdict.ASSESSED_SAFE,
+                shearAssessed = false, isShearSafe = false, shearUtilization = Double.NaN,
+                shearCapacity = Double.NaN, shearVerdict = null
+            )
+        )
+        assertTrue("an unassessed shear is not a failed check", result.ultimateStrength.assessedChecksPassed)
+        assertFalse("but the verdict is not complete either", result.ultimateStrength.fullyAssessed)
+        assertEquals(PTAssessment.INCOMPLETE, result.assessment)
+        assertTrue("the reason must name the shear", result.assessmentReasons.any { it.contains("Shear") })
+    }
+
+    @Test
+    fun `the shear flag has no default, so a result that does not state it has not established it`() {
+        val u = aci.designPostTensioned(beamInput(code = DesignCode.ACI)).ultimateStrength
+        assertEquals(true, u.shearAssessed)
+        assertNull(UltimateStrengthResult(torsionVerdict = TorsionVerdict.ASSESSED_SAFE).shearAssessed)
     }
 }
