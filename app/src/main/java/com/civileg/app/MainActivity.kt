@@ -343,6 +343,15 @@ fun AppNavigation(
                         onNavigateBack = { navController.popBackStack() }
                     )
                 }
+                // A plan element's own page. The element is the identity here, not the design: an element
+                // that has no design yet opens the same page, and the save is what links the two.
+                composable(AppScreen.FootingElement.route) { backStackEntry ->
+                    FootingScreen(
+                        projectId = backStackEntry.arguments?.getString("projectId")?.toLongOrNull() ?: -1L,
+                        elementId = backStackEntry.arguments?.getString("elementId")?.toIntOrNull(),
+                        onNavigateBack = { navController.popBackStack() }
+                    )
+                }
                 composable(AppScreen.StairDesign.route) {
                     StairScreen(onNavigateBack = { navController.popBackStack() })
                 }
@@ -478,9 +487,9 @@ fun AppNavigation(
                     Plan2DScreen(
                         projectId = projectId,
                         onNavigateBack = { navController.popBackStack() },
-                        // The element's page, opened by the design it is drawn from.
-                        // The footing page itself, opened on the saved design, not a generic summary of it.
-                        onOpenDesign = { designId -> navController.navigate("footing/design/$designId") }
+                        // The element's own page, by the element, so a save there can point the element at
+                        // the design it writes.
+                        onOpenElement = { elementId -> navController.navigate("footing/element/$projectId/$elementId") }
                     )
                 }
                 composable(AppScreen.RebarTool.route) {
