@@ -292,7 +292,9 @@ class ECPAdvancedSlab {
         }
         val qu = totalLoad  // kN/m² (حمولة التصميم لكل م²)
         val punchingArea = (columnSide + d) * (columnSide + d) / 1e6  // m²
-        val netArea = panelArea / 1e6 - punchingArea  // m²
+        // panelArea is already square metres - the page supplies the panel in metres - so dividing it by 1e6
+        // again left the net area negative and the punching demand negative.
+        val netArea = panelArea - punchingArea  // m²
         val Vu = qu * netArea  // kN
         
         // ضغط القص المطبق: vp = Vu / (bo × d)
