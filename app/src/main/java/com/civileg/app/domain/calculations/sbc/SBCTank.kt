@@ -325,7 +325,7 @@ class SBCTank : TankDesign {
         codeNotes.add(String.format("Vertical: %dØ%d @ %dmm", vertBarsPerMeter, vertBarDia.toInt(), vertSpacing.toInt()))
 
         if (!isCrackSafe) {
-            warnings.add("SBC 304: circular hoop cracking-onset indicator exceeded (indicator only, NOT ASSESSED); consider increasing wall thickness")
+            warnings.add("SBC 304 §19.2.3.1: circular hoop cracking-onset indicator exceeded - the service hoop stress is above fr = 0.62 sqrt(f'c); consider increasing wall thickness")
         }
 
         return ReinforcementResult(
