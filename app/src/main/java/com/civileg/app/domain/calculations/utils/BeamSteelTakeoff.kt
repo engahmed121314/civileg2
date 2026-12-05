@@ -22,6 +22,19 @@ object BeamSteelTakeoff {
     /** The cover the beam sheet draws with. The takeoff weighs the drawn bar, so it uses the drawn cover. */
     const val SHEET_COVER_MM = 50.0
 
+    /**
+     * Why a takeoff could not be produced. A missing input stops the quantity; it never becomes a default.
+     * The page shows [message], which is the user's sentence, not an exception text.
+     */
+    enum class Reason(val message: String) {
+        STIRRUP_SPACING("Stirrup spacing is missing: set it in the design / تباعد الكانات غير محدد: حدده في التصميم"),
+        GEOMETRY("The beam's dimensions are incomplete: set the width, depth and span / أبعاد الكمرة غير مكتملة: حدد العرض والعنق والبحر"),
+        BAR("A scheduled bar has no size: set the bar diameter / قطر سيخ غير محدد: حدد قطر التسليح")
+    }
+
+    /** A takeoff refused because an input it needs is missing or impossible. */
+    class TakeoffInputException(val reason: Reason) : IllegalArgumentException(reason.message)
+
     /** One scheduled line: a mark, its bar, its cut length and how many of it. */
     data class Line(
         val mark: String,
@@ -63,12 +76,27 @@ object BeamSteelTakeoff {
         stirrupDiaMm: Double,
         stirrupLegs: Int = 2,
         supportSpacingMm: Double,
-        midSpacingMm: Double = 0.0,
+        /** null = one spacing over the whole span; 0 is not a spacing and is refused. */
+        midSpacingMm: Double? = null,
         supportZoneMm: Double = 0.0,
         code: String = "",
         fyMpa: Double = 0.0,
         fcuMpa: Double = 0.0
     ): Takeoff {
+        // A takeoff weighs what is drawn, so it refuses an input it cannot weigh instead of inventing one.
+        // The zone fallback below is the one default kept here: L/4 is derived from the geometry and printed on
+        // the sheet as derived. A spacing is neither, so it is required.
+        if (!spanMm.isFinite() || spanMm <= 0.0 || !widthMm.isFinite() || widthMm <= 0.0 ||
+            !depthMm.isFinite() || depthMm <= 0.0 || !coverMm.isFinite() || coverMm < 0.0 ||
+            bottomCount < 0 || topCount < 0
+        ) throw TakeoffInputException(Reason.GEOMETRY)
+        if (bottomCount > 0 && !(bottomDiaMm.isFinite() && bottomDiaMm > 0.0)) throw TakeoffInputException(Reason.BAR)
+        if (topCount > 0 && !(topDiaMm.isFinite() && topDiaMm > 0.0)) throw TakeoffInputException(Reason.BAR)
+        if (!stirrupDiaMm.isFinite() || stirrupDiaMm <= 0.0) throw TakeoffInputException(Reason.BAR)
+        if (!supportSpacingMm.isFinite() || supportSpacingMm <= 0.0) throw TakeoffInputException(Reason.STIRRUP_SPACING)
+        val midResolved = midSpacingMm ?: supportSpacingMm
+        if (!midResolved.isFinite() || midResolved <= 0.0) throw TakeoffInputException(Reason.STIRRUP_SPACING)
+
         val barLen = spanMm - 2.0 * coverMm
         // ECP only: bars longer than the 12 m stock are split with 1.3 x lb laps (ECP 203-2025 4-2-5-4-4-1),
         // the same rule the sheet's shapes use. Top bars take eta = 1.3 when the beam is deeper than 300 mm.
@@ -77,8 +105,8 @@ object BeamSteelTakeoff {
         val split1 = if (ecpLaps) Detailing.stockSplit(barLen, bottomDiaMm, fyMpa, fcuMpa, 0.0, false) else null
         val split2 = if (ecpLaps && topCount > 0 && topDiaMm > 0.0) Detailing.stockSplit(barLen, topDiaMm, fyMpa, fcuMpa, 0.0, topEta) else null
 
-        val sSup = supportSpacingMm.coerceAtLeast(50.0)
-        val sMid = (if (midSpacingMm > 0.0) midSpacingMm else supportSpacingMm).coerceAtLeast(50.0)
+        val sSup = supportSpacingMm
+        val sMid = midResolved
         val zone = if (supportZoneMm > 0.0) supportZoneMm.coerceAtMost(spanMm / 2.0) else spanMm / 4.0
         val nSup = 2 * ceil(zone / sSup).toInt()
         val nMid = ceil((spanMm - 2.0 * zone) / sMid).toInt()
