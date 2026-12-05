@@ -31,7 +31,10 @@ object Plan2DPersistence {
         val kind: PlanElementKind,
         val typeId: String,
         val gridI: Int,
-        val gridJ: Int
+        val gridJ: Int,
+        val toI: Int = gridI,
+        val toJ: Int = gridJ,
+        val designId: Long? = null
     )
 
     fun snapshotOf(state: PlanState): Snapshot = Snapshot(
@@ -41,7 +44,7 @@ object Plan2DPersistence {
         footingTypes = state.footingTypes,
         nextId = state.nextId,
         elements = state.elements.map {
-            ElementRow(it.id, it.kind, it.typeId, it.gridI, it.gridJ)
+            ElementRow(it.id, it.kind, it.typeId, it.gridI, it.gridJ, it.toI, it.toJ, it.designId)
         }
     )
 
@@ -53,7 +56,7 @@ object Plan2DPersistence {
     fun stateOf(snapshot: Snapshot): PlanState {
         val grid = GridSpec(snapshot.gridXSpansMm, snapshot.gridYSpansMm)
         val elements = snapshot.elements.map {
-            PlacedElement(it.elementId, it.kind, it.typeId, it.gridI, it.gridJ)
+            PlacedElement(it.elementId, it.kind, it.typeId, it.gridI, it.gridJ, it.toI, it.toJ, it.designId)
         }
         // A stored next id that sits behind the elements it wrote must not hand out an id already in use:
         // a mark is found by element id, so two elements sharing an id would corrupt the marks.
