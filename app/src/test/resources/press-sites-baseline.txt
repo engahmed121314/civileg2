@@ -7,5 +7,4 @@ DrawingSampleUiTest.kt	6
 HordiMaterialUiTest.kt	6
 QuickToolsReachabilityTest.kt	8
 ReachabilityUiTest.kt	3
-ToolboxSampleUiTest.kt	1
 TypographySampleUiTest.kt	3
