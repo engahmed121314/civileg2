@@ -85,6 +85,17 @@ class BeamValidationUiTest {
   }
   rule.waitForIdle()
  }
+ /** BeamViewModel.exportToPdf writes the file on IO and only then posts openPdf + onComplete + isExporting=false to Main,
+  *  and the PDF button is enabled only while isExporting is false. So an enabled PDF button proves the viewer intent has
+  *  already been fired. Waiting on the finished file alone returned before that intent and the viewer then opened for real.
+  *  The monitor lifetime is master's (installed for the whole test, removed in dropViewerMonitor); this wait is the part of
+  *  572b2d4ba that master does not have. */
+ private fun awaitExportSettled(ms:Long) {
+  runCatching {rule.waitUntil(ms) {
+   rule.onAllNodesWithText(ar(R.string.pdf_report)).fetchSemanticsNodes()
+    .any {!it.config.contains(SemanticsProperties.Disabled)}
+  }}
+ }
  @Test fun invalidInputsAreRejectedAndEditsRemovePreviousResults() {
   rule.waitForIdle()
   val documents=ctx.getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS)!!
@@ -130,6 +141,7 @@ class BeamValidationUiTest {
    android.content.IntentFilter(android.content.Intent.ACTION_VIEW).apply {addDataType("application/pdf")},null,true)
   reveal(hasText(ar(R.string.pdf_report)));pdfClicks++;rule.onNodeWithText(ar(R.string.pdf_report)).performClick()
   val pdf=awaitNewBeamPdf(documents,before,60_000)
+  if(pdf!=null) awaitExportSettled(30_000)
   val issued=pdf ?: run {
    val d=diag(documents,before)
    runCatching {File(out,"pdf-status.txt").writeText("NO COMPLETED PDF within 60s\n"+d)}
