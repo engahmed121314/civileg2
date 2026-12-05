@@ -36,6 +36,16 @@ class ColumnRowPresenceTest {
         assertFalse(r.isSafe)
         assertNotNull("and the Slenderness row is printed too", r.safetyChecks.firstOrNull { it.name == "Slenderness" })
         assertTrue("the failure is stated in the warnings", r.warnings.any { it.contains("Table 6-8") })
+        // A slender column above the ceiling must read as a FAIL at the top of the list, in the same shape as every other
+        // FAIL on the page, not only as a row further down.
+        assertTrue(
+            "the failure leads the warnings with the FAIL: slenderness prefix",
+            r.warnings.any { it.startsWith("FAIL: slenderness") }
+        )
+        assertTrue(
+            "and the basis it was checked on is stated in the same list",
+            r.warnings.any { it.contains("checked as braced") }
+        )
     }
 
     @Test
