@@ -195,7 +195,7 @@ class ECPAdvancedColumn : ColumnDesign {
         
         val steelWeight = (inventoryAnalysis?.totalWeight ?: (Ag * 0.01 * 7850 / 1e6)) * unsupportedLength
         
-        // حساب قدرة العزم الحقيقية حسب ECP 203-2025 البند 4-2-1-2-4 (مطبوع ص.4-4 إلى 4-6)
+        // حساب قدرة العزم الحقيقية حسب ECP 203-2025 البند 4-2-1-2-4
         val h_eff = when(columnType) {
             is ColumnType.Rectangular -> columnType.depth
             is ColumnType.Circular -> columnType.diameter
@@ -238,7 +238,7 @@ class ECPAdvancedColumn : ColumnDesign {
     }
     
     internal fun checkPunching(type: ColumnType, pu: Double, fcu: Double, hasCap: Boolean, footingDepth: Double = 200.0): PunchingCheckResult {
-        // ECP 203-2025 4-2-4-3 (punching shear), Eq 4-45 and 4-46 (printed pp.4-27, 4-28; PDF 107, 108): concrete only.
+        // ECP 203-2025 4-2-4-3 (punching shear), Eq 4-45 and 4-46: concrete only.
         // Critical section at d/2 from the loaded area (Fig 4-13).
         val d = footingDepth - 20.0 - 10.0  // d = slab thickness - cover - bar/2
         val (aDim, bDim) = when (type) {
@@ -368,7 +368,7 @@ class ECPAdvancedColumn : ColumnDesign {
 
     // ──────────────────────────────────────────────────────────────────────────────
     // 1) منحنى التفاعل P-M — app method (strain compatibility); the stress block and steel stresses are
-    //    ECP 203-2025 4-2-1-2-4 (printed pp.4-4 to 4-6) with fy/γs per Eq 4-1
+    //    ECP 203-2025 4-2-1-2-4 with fy/γs per Eq 4-1
     //    Interaction Diagram Generation
     // ──────────────────────────────────────────────────────────────────────────────
 
@@ -587,7 +587,7 @@ class ECPAdvancedColumn : ColumnDesign {
         val Is = totalAs * leverArm * leverArm   // mm⁴
 
         // ── Effective Flexural Rigidity per ECP 203 (simplified) ──
-        // BUG FIX: ECP uses 0.4×Ec×Ig/(1+βdns) instead of ACI 0.2×Ec×Ig + Es×Is
+        // BUG FIX: ECP uses 0.4×Ec×Ig/(1+βdns), not 0.2×Ec×Ig + Es×Is
         val betaDns = 0.6  // ratio of max sustained axial load to max factored axial load
         val EI = 0.4 * Ec * Ig / (1.0 + betaDns)   // N.mm²
 
