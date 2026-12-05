@@ -5,9 +5,20 @@ package com.civileg.app.harness
  * rectangles: no Compose, no Android, so a JVM unit test asserts the exact rule SampleKit runs.
  *
  * Subtracting the navigation bar from the window cannot tell a navigation item from a page control
- * behind the bar: both come out "outside". Containment versus overlap can. A node inside a bar is the
- * bar's own control and is tappable; a node that only overlaps a bar has its centre behind the bar and
- * is not. That distinction is the whole point of the rule.
+ * behind the bar: both come out "outside". Containment can. A node inside a bar is the bar's own
+ * control and is tappable; a node whose centre falls in the bar's band has its tap hit-tested to the
+ * bar and is not. That distinction is the whole point of the rule.
+ *
+ * The test is the centre, not the rect, because the centre is the point that gets tapped. A control
+ * that extends under the bar and taps perfectly well is common: page content near the bottom of a long
+ * scrolled item overlaps the band with its centre clear of it.
+ *
+ * Known limit, not built: a bar item taller than the bar, which happens at a large font scale, is not
+ * contained in the bar rect and has its centre in the band, so it comes out as a control behind the
+ * bar and the harness calls a navigation control unreachable. Geometry cannot tell that apart from a
+ * real control behind the bar. The exact discriminator is ancestry, whether the node descends from a
+ * navigation_bar node, which SampleKit can compute and pass in as a flag. It is left out here because
+ * it needs a device run to prove and this cut is about the containment bug.
  */
 data class ReachRect(val left: Float, val top: Float, val right: Float, val bottom: Float) {
     val centerX: Float get() = (left + right) / 2f
@@ -17,9 +28,6 @@ data class ReachRect(val left: Float, val top: Float, val right: Float, val bott
     fun containsWhole(other: ReachRect): Boolean =
         other.left >= left - EDGE && other.top >= top - EDGE &&
             other.right <= right + EDGE && other.bottom <= bottom + EDGE
-
-    fun overlaps(other: ReachRect): Boolean =
-        other.left < right && left < other.right && other.top < bottom && top < other.bottom
 
     fun holds(x: Float, y: Float): Boolean = x >= left && x <= right && y >= top && y <= bottom
 
@@ -69,7 +77,7 @@ object ReachRule {
         fun at(reachable: Boolean, which: ReachCase) =
             ReachVerdict(reachable, which, node, window, bars, keyboardTop)
         if (bars.any { it.containsWhole(node) }) return at(true, ReachCase.BAR_CONTROL)
-        if (bars.any { it.overlaps(node) }) return at(false, ReachCase.BEHIND_BAR)
+        if (bars.any { it.holds(node.centerX, node.centerY) }) return at(false, ReachCase.BEHIND_BAR)
         if (!window.holds(node.centerX, node.centerY)) return at(false, ReachCase.OUTSIDE_WINDOW)
         if (keyboardTop != null && node.centerY > keyboardTop) return at(false, ReachCase.UNDER_KEYBOARD)
         return at(true, ReachCase.CLEAR)

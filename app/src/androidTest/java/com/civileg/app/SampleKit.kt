@@ -213,8 +213,9 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
      * The window is the page root with nothing subtracted. Subtracting the navigation bar was wrong: a
      * bar's own control comes out below the shortened window and is called unreachable, which is what
      * killed seven sample tests at their first open() in run 47483954256. The rule tells the two apart
-     * by containment: a node inside a bar is the bar's control and is tappable, a node that only
-     * overlaps a bar has its centre behind it and is not.
+     * by containment: a node inside a bar is the bar's control and is tappable, a node whose centre
+     * falls in the bar's band has its tap hit-tested to the bar and is not. A node that merely extends
+     * under the band with its centre clear of it is tappable and must not be rejected.
      */
     private fun verdict(r: Rect): ReachVerdict =
         ReachRule.verdict(box(r), box(windowRect()), navRects().map { box(it) }, keyboardTop())
