@@ -214,15 +214,24 @@ class SteelSampleUiTest {
     }
 
     /**
-     * The app's own log, filtered on the tags the export path logs under and nothing else. A package-name keyword was
-     * in this list before and that was a mistake: "civileg" matches every system line that names the app, so the window
-     * filled with input-method and window noise and the exception, if there was one, was pushed out of it.
+     * The app's own log, filtered by tag inside logcat rather than by a keyword filter over a tail.
+     *
+     * The order is the whole point. `-t 4000` keeps the newest 4000 lines of the entire buffer and discards the rest
+     * before any filter runs, so a line written at the tap is already outside the window by the time the sixty seconds
+     * of one-second polling that follow have pushed a few thousand system lines through the ring. An absence from that
+     * window was read as "the app logs nothing on this path", and the source does not support it: ExportManager logs
+     * under its own tag, ProfessionalEnglishPdfReporter logs on both its Exception and its Throwable catch, and the
+     * ViewModel's printStackTrace reaches System.err. A tail is not a filter, so the capture is now the tag filter and
+     * no tail: `-s` keeps every buffered line for these tags and no others. A package-name keyword was in this list
+     * once and that was a mistake of the same kind: "civileg" matches every system line that names the app, so the
+     * window filled with input-method and window noise and the exception, if there was one, was pushed out of it.
      */
     private fun logcat(tail: Int = 400): String = runCatching {
-        val pfd = k.instrumentation.uiAutomation.executeShellCommand("logcat -d -t 4000 -v brief")
+        val pfd = k.instrumentation.uiAutomation.executeShellCommand(
+            "logcat -d -v brief -s EnglishPdfReporter:V ExportManager:V SteelViewModel:V AndroidRuntime:V System.err:V"
+        )
         val text = ParcelFileDescriptor.AutoCloseInputStream(pfd).bufferedReader().use { it.readText() }
-        val keys = listOf("EnglishPdfReporter", "ExportManager", "SteelViewModel", "AndroidRuntime", "System.err")
-        text.lineSequence().filter { line -> keys.any { line.contains(it, false) } }.toList().takeLast(tail).joinToString("\n")
+        text.lineSequence().takeLast(tail).joinToString("\n")
     }.getOrDefault("(logcat unavailable)")
 
     /**
