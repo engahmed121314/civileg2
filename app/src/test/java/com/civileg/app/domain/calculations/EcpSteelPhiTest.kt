@@ -10,7 +10,7 @@ import org.junit.Test
  * ECP 205-LRFD (2008): flexure 0.85, compression 0.80, tension yield 0.85,
  * fracture 0.70 (not AISC's 0.90).
  * Sources (opened): Khaled, Mahmoud, Salem, "Comparison Between Different Steel
- * Codes", Al-Azhar CERM journal, Table 5 (printed p.254) and p.15 text
+ * Codes", Al-Azhar CERM journal, Table 5 and the accompanying text
  * ("0.8 in compression, 0.85 in flexure for E.C.P (LRFD)"); corroborated by the
  * ecp205-lrfd reference implementation (githubhelp.com/ahmedalisteel-star/ecp205-lrfd).
  * Effect of the bug: ECP capacities overstated ~6% (flexure) to 12.5% (compression).

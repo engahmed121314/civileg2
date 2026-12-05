@@ -154,8 +154,8 @@ class CorrectedEquationsTest {
         // Use Lb = Lp/2 (well within plastic zone)
         val Lb = Lp / 2.0
 
-        // Mu just below φMn — φb = 0.85 per ECP 205-LRFD (Al-Azhar CERM Table 5, printed
-        // p.254); adopted basis AISC 360-16. The engine used AISC's 0.90 until audit-D #21.
+        // Mu just below φMn — φb = 0.85 per ECP 205-LRFD (Al-Azhar CERM Table 5);
+        // adopted basis AISC 360-16. The engine used AISC's 0.90 until audit-D #21.
         val Mn = grade.fy * section.Zx / 1e6 // kN.m
         val phiMn = 0.85 * Mn
         val Mu = phiMn * 0.9 // 90% utilization
@@ -228,7 +228,7 @@ class CorrectedEquationsTest {
     @Test
     fun columnCombinedInteractionH1_1a() {
         // For Pu/φPn ≥ 0.2, use H1-1a: Pu/φPn + 8/9*(Mux/φMnx + Muy/φMny) ≤ 1.0
-        // φc = 0.80, φb = 0.85 per ECP 205-LRFD (Al-Azhar CERM Table 5, printed p.254).
+        // φc = 0.80, φb = 0.85 per ECP 205-LRFD (Al-Azhar CERM Table 5).
 
         val section = ipe300()
         val engine = SteelDesignEngine()
@@ -1009,7 +1009,7 @@ class CorrectedEquationsTest {
 
         // Zx_mm3 = 500 * 1000 = 500000 mm³
         // nominalCapacity = 240 * 500000 / 1e6 = 120 kN.m
-        // designCapacity = 0.85 * 120 = 102 kN.m (ECP 205-LRFD φb, printed p.254)
+        // designCapacity = 0.85 * 120 = 102 kN.m (ECP 205-LRFD φb)
         // ratio = 100 / 102 = 0.980
         val expectedRatio = 100.0 / (0.85 * 240.0 * 500_000.0 / 1e6)
         assertEquals("Backward compat ratio", expectedRatio, result.utilizationRatio, 0.01)

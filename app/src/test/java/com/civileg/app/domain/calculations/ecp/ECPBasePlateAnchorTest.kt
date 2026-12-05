@@ -5,7 +5,7 @@ import org.junit.Test
 
 /**
  * C-73 regression: base-plate anchor-bolt strengths.
- * AISC 360-16 Table J3.2 (printed pp.16.1-129/130), adopted basis (ECP 205
+ * AISC 360-16 Table J3.2, adopted basis (ECP 205
  * text not available): anchor-rod Fnt = 0.75×Fu (A325 620/830 ≈ 0.75, A490
  * 780/1040 = 0.75; consistent with AISC Design Guide 1), Fnv = 0.45×Fu
  * (Group A 372/830). Tension was φ×Fu×Ab (+33% over), shear was 0.4×Fu.
