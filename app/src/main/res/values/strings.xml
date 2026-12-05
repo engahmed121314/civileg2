@@ -2617,7 +2617,7 @@
     <string name="column_short_tag">Short</string>
     <string name="column_inclination_label">Inclination from vertical (deg)</string>
     <string name="column_horizontal_load_label">Horizontal force at the top (kN)</string>
-    <string name="column_lean_label">Leans against the frame's horizontal direction</string>
+    <string name="column_lean_label">Leans against the frame\'s horizontal direction</string>
     <string name="column_lean_sub">Off: the top moves in the horizontal direction. On: against it. It changes the sign of the shear from the vertical load.</string>
     <string name="column_inclination_row">Inclination from vertical</string>
     <string name="column_axis_length_row">Member length along the axis</string>
