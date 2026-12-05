@@ -25,6 +25,20 @@ object DxfLintCases {
                 fyMpa = 400.0, fcuMpa = 30.0
             )
         }
+        // Multi-leg stirrup: mark 4 (the internal legs) has its own callout in the section and a legend line.
+        LintCase("beam sheet 300x600 span 5.0 m, 4-leg stirrup") {
+            ElementDxfDrawings.beamSheet(
+                "BEAM B1", 300.0, 600.0, 5000.0, 25.0, 20.0, 4, 16.0, 2, 8.0, 100.0, 200.0,
+                fyMpa = 400.0, fcuMpa = 30.0, stirrupLegs = 4
+            )
+        },
+        // Section-only export of the same: the legend carries mark 4 even where the sheet has no elevation legend.
+        LintCase("beam section only 300x600, 4-leg stirrup") {
+            ElementDxfDrawings.beamSheet(
+                "BEAM B1", 300.0, 600.0, 5000.0, 25.0, 20.0, 4, 16.0, 2, 8.0, 100.0, 200.0,
+                fyMpa = 400.0, fcuMpa = 30.0, part = BeamSheetPart.SECTION, stirrupLegs = 4
+            )
+        }
     )
 
     // ---- Column ----

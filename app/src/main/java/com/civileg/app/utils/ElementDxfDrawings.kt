@@ -230,6 +230,18 @@ object ElementDxfDrawings {
         callout(ex, "1", sxL - rc * 3.0, secBottom + sIns, sxL + sIns + bottomDiaMm * f / 2.0, secBottom + sIns + bottomDiaMm * f / 2.0, rc)
         if (topCount > 0 && topDiaMm > 0.0) callout(ex, "2", sxL - rc * 3.0, secBottom + sd - sIns, sxL + sIns + topDiaMm * f / 2.0, secBottom + sd - sIns - topDiaMm * f / 2.0, rc)
         callout(ex, "3", sxL - rc * 3.0, secBottom + sd * 0.5, sxL + sc, secBottom + sd * 0.5, rc)
+        // Mark 4 (the internal legs of a multi-leg stirrup) points at the first internal leg. Marks 1, 2 and 3 share
+        // one x at the bottom bar, mid-height and the top bar, so mark 4 goes halfway between the bottom-bar bubble
+        // and the mid-height one: the gap there is (sd/2 - sIns)/2, and it is drawn only when that gap clears a
+        // bubble diameter of 2 x 0.8r (73 mm clear at 300 mm deep, 35 mm at 250, 2 mm short at 200). Below that the
+        // callout is left off rather than drawn over mark 3, and the legend line still names mark 4.
+        if (stirrupLegs > 2) {
+            val gap4 = (sd * 0.5 - sIns) / 2.0
+            if (gap4 >= 2.0 * rc) {
+                val y4 = secBottom + sIns + gap4
+                callout(ex, "4", sxL - rc * 3.0, y4, sxL + sc + cw / (stirrupLegs - 1), y4, rc)
+            }
+        }
         if (part == BeamSheetPart.SECTION) {
             val lh = r * 0.6
             val lx = sxL + sw + 450.0
@@ -239,6 +251,7 @@ object ElementDxfDrawings {
             leg("1 BOTTOM ${bottomCount}\u00D8${fmt(bottomDiaMm)}")
             if (topCount > 0 && topDiaMm > 0.0) leg("2 TOP ${topCount}\u00D8${fmt(topDiaMm)}")
             leg("3 STIRRUP \u00D8${fmt(stirrupDiaMm)} @ ${fmt(shownSpacing)}" + (if (stirrupLegs > 2) " ($stirrupLegs LEGS)" else ""))
+            if (stirrupLegs > 2) leg("4 INTERNAL LEGS \u00D8${fmt(stirrupDiaMm)} (${stirrupLegs - 2} PER STIRRUP)")
             when (sectionCut) {
                 BeamSectionCut.SUPPORT -> leg("ZONE: 0 TO ${fmt(zone)} AND ${fmt(spanMm - zone)} TO ${fmt(spanMm)} mm")
                 BeamSectionCut.MID -> leg("ZONE: ${fmt(zone)} TO ${fmt(spanMm - zone)} mm")

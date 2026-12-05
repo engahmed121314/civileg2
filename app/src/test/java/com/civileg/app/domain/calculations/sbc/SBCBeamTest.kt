@@ -115,6 +115,19 @@ class SBCBeamTest {
         assertTrue("Both should produce valid results", result25.astProvided > 0 && result40.astProvided > 0)
     }
 
+    @Test
+    fun `flexure - not tension controlled reports the reduced phi`() {
+        // 480 kN.m on 300 x 550 (d 500) at fcu 30 / fy 420 pushes rho past the tension-controlled limit, so the
+        // capacity must be quoted at the strain-based phi of Table 21.2.2, not 0.90.
+        val r = engine.calculateFlexureReinforcement(
+            TYPICAL_FCU, TYPICAL_FY, TYPICAL_WIDTH, TYPICAL_EFF_DEPTH, TYPICAL_DEPTH, 480.0, LoadCombination.DEAD_LIVE
+        )
+        assertTrue("must say the section is not tension-controlled",
+            r.warnings.any { it.contains("not tension-controlled") })
+        assertTrue("the capacity note must name Table 21.2.2",
+            r.codeNotes.any { it.contains("Table 21.2.2") })
+    }
+
     // ══════════════════════════════════════════════════════════════════════
     // 2. Flexure — Seismic Provisions (SBC 304 §18)
     // ══════════════════════════════════════════════════════════════════════
@@ -132,15 +145,32 @@ class SBCBeamTest {
     }
 
     @Test
-    fun `flexure - narrow beam in seismic zone triggers width warning`() {
+    fun `flexure - beam below the 18_6_2_1_b width limit triggers a warning`() {
+        // 18.6.2.1(b): bw shall be at least the lesser of 0.3h and 250 mm. At h 800 the limit is
+        // 0.3 x 800 = 240 mm, so a 200 mm beam is below it. The engine used to compare against a
+        // flat 250 mm at every depth, which warned on beams the clause permits.
+        val result = engine.calculateFlexureReinforcement(
+            fcu = TYPICAL_FCU, fy = TYPICAL_FY, width = 200.0,
+            effectiveDepth = 750.0, totalDepth = 800.0,
+            designMoment = TYPICAL_MOMENT,
+            loadCombination = LoadCombination.DEAD_LIVE_EARTHQUAKE
+        )
+        val hasWidthWarning = result.warnings.any { it.contains("18.6.2.1(b)") }
+        assertTrue("200 mm at h 800 is below the 240 mm limit of 18.6.2.1(b)", hasWidthWarning)
+    }
+
+    @Test
+    fun `flexure - 200 mm beam at h 550 passes the 18_6_2_1_b width limit`() {
+        // At h 550 the governing limit is 0.3 x 550 = 165 mm, so 200 mm satisfies 18.6.2.1(b) and the
+        // page must not warn. This is the case the old flat 250 mm check reported wrongly.
         val result = engine.calculateFlexureReinforcement(
             fcu = TYPICAL_FCU, fy = TYPICAL_FY, width = 200.0,
             effectiveDepth = TYPICAL_EFF_DEPTH, totalDepth = TYPICAL_DEPTH,
             designMoment = TYPICAL_MOMENT,
             loadCombination = LoadCombination.DEAD_LIVE_EARTHQUAKE
         )
-        val hasWidthWarning = result.warnings.any { it.contains("250") || it.contains("عرض") }
-        assertTrue("Narrow beam in seismic zone should trigger width warning", hasWidthWarning)
+        val hasWidthWarning = result.warnings.any { it.contains("18.6.2.1(b)") }
+        assertFalse("200 mm at h 550 satisfies 18.6.2.1(b); no width warning expected", hasWidthWarning)
     }
 
     // ══════════════════════════════════════════════════════════════════════
@@ -510,9 +540,9 @@ class SBCBeamTest {
 }
 
 /**
- * SBC 304-CR-2018 25.4.2.1 (printed p.202): ld = greater of the Table 25.4.2.2 value (with the Table 25.4.2.4 factors) and 300 mm.
- * Table 25.4.2.2 (printed p.212): ld = fy psi_t psi_e / (divisor lambda sqrt(f'c)) x db; divisor 2.1 (Dia 20 and smaller) or 1.7 (Dia 22 and
- * larger) when clear spacing/cover/stirrup conditions are met, 1.4 or 1.1 for "Other cases". Table 25.4.2.4 (printed p.213): psi_t 1.3 top bars
+ * SBC 304-CR-2018 25.4.2.1: ld = greater of the Table 25.4.2.2 value (with the Table 25.4.2.4 factors) and 300 mm.
+ * Table 25.4.2.2: ld = fy psi_t psi_e / (divisor lambda sqrt(f'c)) x db; divisor 2.1 (Dia 20 and smaller) or 1.7 (Dia 22 and
+ * larger) when clear spacing/cover/stirrup conditions are met, 1.4 or 1.1 for "Other cases". Table 25.4.2.4: psi_t 1.3 top bars
  * (more than 300 mm of fresh concrete below), psi_e epoxy 1.5 (cover < 3db or spacing < 6db) else 1.2, galvanized 1.0 like uncoated, psi_t x psi_e <= 1.7.
  * App choices, not clauses: (1) the engine passes no spacing or cover, so it takes the conservative "Other cases" column (commit 4c408625);
  * the old test encoded the first column. (2) f'c = 0.8 x fcu: SBC Chapter 25 gives no cube conversion. (3) psi_e = 1.5 for epoxy because there

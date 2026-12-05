@@ -1916,9 +1916,21 @@ class CalculatorEngine @Inject constructor(
             ),
             CalculationStep(
                 stepNumber = 6, title = "Deflection",
-                formula = "Δ ≤ L/250",
-                formulaWithValues = "Δ = ${"%.2f".format(defCheck.calculatedDeflection)} mm vs ${"%.2f".format(defCheck.allowableDeflection)} mm",
-                result = if (defCheck.isSafe) "OK" else "Exceeds limit", unit = "mm",
+                // Every beam engine checks a span/depth ratio and computes no deflection in mm: ECP by the
+                // Table 4-10 depth limit with its Eq 4-81 factor, ACI and SBC by the minimum-depth table with
+                // its (0.4 + fy/700) modification. The label follows the selected code; a single L/250 was wrong
+                // on all three (ECP allows L/480, ACI L/240, SBC L/360).
+                formula = when (code) {
+                    DesignCode.ECP -> "Ln/t ≤ ECP 203 Table 4-10 limit"
+                    DesignCode.ACI -> "h ≥ l/16, l/21 or l/8 (ACI 318 Table 9.3.1.1) x (0.4 + fy/700)"
+                    DesignCode.SBC -> "h ≥ l/16, l/21 or l/8 (SBC 304 Table 9.3.1.1) x (0.4 + fy/700)"
+                },
+                formulaWithValues = if (defCheck.calculatedDeflection > 0.0)
+                    "Δ = ${"%.2f".format(defCheck.calculatedDeflection)} mm vs ${"%.2f".format(defCheck.allowableDeflection)} mm"
+                else
+                    "span/depth ratio ${"%.2f".format(defCheck.ratio)} vs 1.00",
+                result = if (defCheck.isSafe) "OK" else "Exceeds limit",
+                unit = if (defCheck.calculatedDeflection > 0.0) "mm" else "",
                 codeReference = ref,
                 isPass = defCheck.isSafe,
                 status = if (defCheck.isSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
