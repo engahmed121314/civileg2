@@ -267,6 +267,8 @@ class TankViewModel @Inject constructor(
                         res.concreteVolume, res.steelWeight, res.length, res.width, res.height,
                         "T1", excavationDepthM, blindingThicknessM,
                         isCircular = res.type.name.contains("CIRCULAR"),
+                        wallThicknessM = res.wallThickness / 1000.0,
+                        elevated = res.type.name.contains("ELEVATED"),
                         waterproofingAreaM2 = if (res.type.name.contains("UNDERGROUND")) {
                             BoqEstimator.tankWaterproofingArea(
                                 isCircular = res.type.name.contains("CIRCULAR"),
