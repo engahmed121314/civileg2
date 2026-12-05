@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.utils
 
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.domain.entities.SteelMemberResult
 
 import com.civileg.app.domain.calculations.utils.CalculatorEngine.*
 
@@ -13,7 +14,9 @@ object CalculationValidator {
     data class ValidationReport(
         val isConsistent: Boolean,
         val errors: List<String>,
-        val warnings: List<String>
+        val warnings: List<String>,
+        /** false when no validator exists for the result: the report then says so and [isConsistent] is false. */
+        val validated: Boolean = true
     )
 
     /**
@@ -274,6 +277,9 @@ object CalculationValidator {
         return ValidationReport(warnings.isEmpty(), emptyList(), warnings)
     }
 
+    private fun notValidated(type: String) =
+        ValidationReport(false, emptyList(), listOf("Not validated: no validator exists for $type"), validated = false)
+
     /**
      * General result validation (dispatches to specific types)
      */
@@ -285,7 +291,11 @@ object CalculationValidator {
             is StairResult -> validateStair(result)
             is TankResult -> validateTank(result)
             is RetainingWallResult -> validateRetainingWall(result)
-            else -> ValidationReport(true, emptyList(), emptyList())
+            // A member the code does not cover has nothing to check: the report says why it is not valid, in the reason's own words.
+            is SteelMemberResult -> result.refusal?.let { ValidationReport(false, listOf(it), emptyList()) }
+                ?: notValidated("SteelMemberResult")
+            // Everything else has no validator. It is not valid: it is unvalidated, and the report says which type.
+            else -> notValidated(result::class.java.simpleName ?: "unknown result type")
         }
     }
 }
