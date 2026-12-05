@@ -31,6 +31,7 @@ class SBCBeam : BeamDesign {
         // ── SBC 304-CR-18 strength reduction factors: Table 21.2.1 / Table 21.2.2 ──
         private const val PHI_FLEXURE = 0.9       // Table 21.2.2: tension-controlled, eps_t >= 0.005
         private const val PHI_SHEAR = 0.75        // Table 21.2.1 (b): shear
+        private const val PHI_SHEAR_SEISMIC = 0.60 // Table 21.2.1 (b) with 21.2.4.1: shear, member designed to resist E
         private const val PHI_COMPRESSION = 0.65  // Table 21.2.2: compression-controlled, tied ("Other")
 
         // ── SBC 304 معاملات الخرسانة ──
@@ -294,7 +295,16 @@ class SBCBeam : BeamDesign {
             Vc
         }
 
-        val phiVc = PHI_SHEAR * VcWithAxial / 1000  // kN
+        // 21.2.4.1: for any member designed to resist E, phi for shear shall be 0.60 if the nominal shear
+        // strength of the member is less than the shear corresponding to the development of the nominal
+        // moment strength of the member. This engine is not given joint-face moment strengths, so the
+        // second condition cannot be evaluated. 0.60 is applied to every combination that contains E: the
+        // code's value where the condition holds, and conservative where it does not.
+        val isSeismicCombination = loadCombination == LoadCombination.DEAD_LIVE_EARTHQUAKE ||
+            loadCombination == LoadCombination.DEAD_EARTHQUAKE
+        val phiShear = if (isSeismicCombination) PHI_SHEAR_SEISMIC else PHI_SHEAR
+
+        val phiVc = phiShear * VcWithAxial / 1000  // kN
 
         // Yield strength of shear reinforcement is capped at 420 MPa: SBC 304-CR-18 22.5.3.3 with 20.2.2.4 and Table 20.2.2.4a (verified
         // on the SBC text). The raw fy was used before, which designed 16% too little steel at fy 500 and then failed the review's own
@@ -313,7 +323,7 @@ class SBCBeam : BeamDesign {
 
             if (Vu / 1000 > phiVc) {
                 // ── Required shear reinforcement — SBC 304-CR-18 22.5.10 onward ──
-                val Vs = (Vu / 1000 - phiVc) / PHI_SHEAR  // kN
+                val Vs = (Vu / 1000 - phiVc) / phiShear  // kN
                 requiredStirrups = Vs * 1000 / (fyt * effectiveDepth.coerceAtLeast(1.0)) * 1000  // mm²/m
                 requiredStirrups = max(requiredStirrups, minAv_s)
             } else {
@@ -331,7 +341,7 @@ class SBCBeam : BeamDesign {
 
         // ── Spacing limits — SBC 304-CR-18 9.7.6.2.2 and Table 9.7.6.2.2 ──
         val maxVsLimit = 0.33 * sqrt(fc) * width * effectiveDepth / 1000
-        val VsActual = if (Vu / 1000 > phiVc) (Vu / 1000 - phiVc) / PHI_SHEAR else 0.0
+        val VsActual = if (Vu / 1000 > phiVc) (Vu / 1000 - phiVc) / phiShear else 0.0
 
         val maxSpacing1 = if (VsActual <= maxVsLimit) {
             minOf(effectiveDepth / 2, MAX_SHEAR_SPACING)
@@ -343,7 +353,7 @@ class SBCBeam : BeamDesign {
 
         // ── Shear limit — SBC 304-CR-18 22.5.1.2 ──
         val maxVs = 0.66 * sqrt(fc) * width * effectiveDepth / 1000
-        val maxShearCapacity = phiVc + PHI_SHEAR * maxVs
+        val maxShearCapacity = phiVc + phiShear * maxVs
         var isSafe = (Vu / 1000) <= maxShearCapacity
 
         if (!isSafe) {
@@ -351,8 +361,8 @@ class SBCBeam : BeamDesign {
         }
 
         // ── متطلبات القص الزلزالية — SBC 304 §18.6.4 / 18.6.5 ──
-        if (loadCombination == LoadCombination.DEAD_LIVE_EARTHQUAKE ||
-            loadCombination == LoadCombination.DEAD_EARTHQUAKE) {
+        if (isSeismicCombination) {
+            codeNotes.add("SBC 304-CR-18 21.2.4.1: φ للقص = 0.60 (عضو مصمم لمقاومة E)")
 
             // 18.6.4.4: hoop spacing shall not exceed the least of d/4, six times the diameter of the
             // smallest primary flexural bar and 150 mm. This function is not given that bar diameter,
