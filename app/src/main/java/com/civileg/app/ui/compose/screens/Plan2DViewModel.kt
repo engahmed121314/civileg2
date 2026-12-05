@@ -126,6 +126,22 @@ class Plan2DViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Puts [typeId] on every grid intersection that has no column yet. Nothing else changes: an existing
+     * column keeps its own type, and a node without an intersection is not a node. The type must be one the
+     * user defined, otherwise the plan is left exactly as it was.
+     */
+    fun fillColumns(typeId: String) {
+        if (_state.value.columnTypes.none { it.id == typeId }) return
+        update { it.fillColumns(typeId) }
+    }
+
+    /** Puts [typeId] under every column that has no footing yet, and leaves every other node alone. */
+    fun distributeFootings(typeId: String) {
+        if (_state.value.footingTypes.none { it.id == typeId }) return
+        update { it.distributeFootings(typeId) }
+    }
+
     fun dxfBuilder(): PlanDxfBuilder? {
         val t = _table.value ?: return null
         return PlanDxfBuilder(
