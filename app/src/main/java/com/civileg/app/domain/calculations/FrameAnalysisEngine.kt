@@ -102,7 +102,8 @@ object FrameAnalysisEngine {
         val minShear: Double,
         val maxAxial: Double,
         val minAxial: Double,
-        val maxEndMoment: Double = 0.0
+        val maxEndMoment: Double = 0.0,
+        val endSets: List<ConcurrentEndForces> = emptyList()
     )
 
     // ========================================================================
@@ -367,8 +368,9 @@ object FrameAnalysisEngine {
 
                 memberForces.add(MemberEndForces(
                     memberId = member.id,
-                    fi_x = fiX, fi_y = fiY, mi_z = fTotal[2],
-                    fj_x = fjX, fj_y = fjY, mj_z = fTotal[5]
+                    fi_x = fTotal[0], fi_y = fTotal[1], mi_z = fTotal[2],
+                    fj_x = fTotal[3], fj_y = fTotal[4], mj_z = fTotal[5],
+                    gi_x = fiX, gi_y = fiY, gj_x = fjX, gj_y = fjY
                 ))
 
                 // Generate diagrams
@@ -561,8 +563,9 @@ object FrameAnalysisEngine {
 
             memberForces.add(MemberEndForces(
                 memberId = member.id,
-                fi_x = fiX, fi_y = fiY, mi_z = fTotal[2],
-                fj_x = fjX, fj_y = fjY, mj_z = fTotal[5]
+                fi_x = fTotal[0], fi_y = fTotal[1], mi_z = fTotal[2],
+                fj_x = fTotal[3], fj_y = fTotal[4], mj_z = fTotal[5],
+                gi_x = fiX, gi_y = fiY, gj_x = fjX, gj_y = fjY
             ))
             memberDiagrams.add(generateDiagrams(member, nodes, fTotal, memberLoadList, settings))
         }
@@ -772,6 +775,20 @@ object FrameAnalysisEngine {
      * لأن كمرية بسيطة عزوم نهاياتها صفر وعزم منتصفها هو الحاكم.
      * يعيد null إذا لم تكن توافيق مُعرّفة أو لم يوجد ما يُحسب.
      */
+    /**
+     * M, N and V at both ends of a member for ONE combination, read from that combination's diagrams so the three share
+     * the envelope's own local sign convention. MemberEndForces (fi_x, fi_y) is in global axes, so for a column its "x"
+     * is the horizontal force, not the axial force; it is not used here.
+     */
+    private fun endSetsFromDiagram(comboName: String, diag: MemberDiagram): List<ConcurrentEndForces> {
+        fun first(l: List<DiagramPoint>) = l.minByOrNull { it.x }!!.value
+        fun last(l: List<DiagramPoint>) = l.maxByOrNull { it.x }!!.value
+        return listOf(
+            ConcurrentEndForces(comboName, false, first(diag.momentDiagram), first(diag.axialDiagram), first(diag.shearDiagram)),
+            ConcurrentEndForces(comboName, true, last(diag.momentDiagram), last(diag.axialDiagram), last(diag.shearDiagram))
+        )
+    }
+
     private fun computeLoadEnvelopes(
         nodes: List<FrameNode>,
         members: List<FrameMember>,
@@ -817,7 +834,8 @@ object FrameAnalysisEngine {
                         minShear = diag.shearDiagram.minOf { it.value },
                         maxAxial = diag.axialDiagram.maxOf { it.value },
                         minAxial = diag.axialDiagram.minOf { it.value },
-                        maxEndMoment = result.memberEndForces.firstOrNull { it.memberId == diag.memberId }?.maxMoment ?: 0.0
+                        maxEndMoment = result.memberEndForces.firstOrNull { it.memberId == diag.memberId }?.maxMoment ?: 0.0,
+                        endSets = endSetsFromDiagram(combo.name, diag)
                     )
                 )
             }
@@ -843,7 +861,8 @@ object FrameAnalysisEngine {
                     governingMomentCombination = list.maxByOrNull { it.maxAbsMoment }?.comboName ?: "—",
                     governingShearCombination = list.maxByOrNull { maxOf(abs(it.maxShear), abs(it.minShear)) }?.comboName ?: "—",
                     governingAxialCombination = list.maxByOrNull { maxOf(abs(it.maxAxial), abs(it.minAxial)) }?.comboName ?: "—",
-                    maxEndMoment = list.maxOf { it.maxEndMoment }
+                    maxEndMoment = list.maxOf { it.maxEndMoment },
+                    endForceSets = list.flatMap { it.endSets }
                 )
             }
         }

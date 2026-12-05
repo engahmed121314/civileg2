@@ -1,0 +1,122 @@
+package com.civileg.app.domain.calculations
+
+import com.civileg.app.domain.entities.*
+import kotlin.math.min
+import kotlin.math.sqrt
+
+/**
+ * Column slenderness class, ECP 203-2025 only. Clauses and printed pages are from main's reads of the scan (not mine).
+ *
+ *  - Radius of gyration i = 0.30 b rectangular (Eq 6-32, p.6-42). Slenderness lambda = He / t for a rectangular section,
+ *    t the side in the buckling direction (6-4-4, p.6-42).
+ *  - Short-column limits, Table 6-7 (p.6-43), rectangular: braced 15, unbraced 10.
+ *  - Slender maximum, 6-4-5, Table 6-8 (p.6-43), rectangular: braced 30, unbraced 23. Above it the column is not permitted.
+ *  - Effective length, 6-4-5-1, p.6-44, Eq 6-33 to 6-35, Tables 6-10a (braced) and 6-10b (unbraced) p.6-45:
+ *      braced:   He = Ho [0.7 + 0.05 (a1 + a2)], not more than Ho,   or   He = Ho [0.85 + 0.05 amin]
+ *      unbraced: He = Ho [1.0 + 0.15 (a1 + a2)], not less than Ho,   or   He = Ho [2.0 + 0.3 amin]
+ *    a is the ratio of column stiffness to beam stiffness at that end, Eq 6-35 (sum Ec Ic / Ho over the columns, sum
+ *    Ec Ib / Lb over the beams), a1 lower end, a2 upper end. Limits: a is at most 10 for members connected hinged and at
+ *    least 1 for members fully fixed (per main's read of p.6-44, 200 dpi). This app reads that as a clamp of the computed
+ *    ratio to the range 1 to 10, with a hinged end at the 10 end of the range and a fully fixed end at the 1 end. That is
+ *    a reading of the clause, not a printed rule.
+ *  - Small axial force: 6-4-1 (ج), p.6-41: a member whose maximum compression is not more than 0.04 fcu Ac is not subject to
+ *    the limits of Tables 6-7 and 6-8. See MemberTypeClassifier.
+ *  - NOT built, on main's instruction: the relief of Tables 6-9a/6-9b (pp.6-43, 6-44), whose 0.30 rows carry no braced or
+ *    unbraced label in the print, and Eq 6-48 and 6-49 (slender-column minimum percentages), which read wrong in the print.
+ *
+ * App choices, not code text (all stated on the page):
+ *  - Braced or unbraced is a project INPUT. The test in 6-4-2 (Eq 6-31a/b) needs the bracing walls' Ec Ig and the storey
+ *    count, which the plane model does not hold. Default is Unbraced (the larger effective length).
+ *  - Ho is the node-to-node length of the column (the clause's definition of the unsupported height was not read).
+ *  - a at a joint = sum of column Ec I / L over the columns that meet the node, divided by the same sum for the beams that
+ *    meet it, clamped to 1..10. Gross I, no cracking. At a Fixed support the value is 1 and at a Pin or Roller support
+ *    it is 10. The clause is silent on two things, so these are the APP's rules, not the code's: a beam released at that
+ *    node counts for nothing, and a beam with a pinned far end is NOT halved. Free top end, no beam: not assessed.
+ *  - Each case gives two He formulas joined by "or"; the clause takes the smaller (main's read, p.6-44, 200 dpi). Both are shown.
+ *  - Tables 6-10a and 6-10b (p.6-45) are permitted by the code as an alternative to the alpha formulas for normal
+ *    buildings, with end cases 1 to 4. NOT implemented: the case definitions have not been read properly.
+ *  - Buckling in the plane of the frame only: t is the column's in-plane dimension (the section depth h in this app's
+ *    convention). Out-of-plane buckling is not assessed. Only vertical, rectangular columns are handled.
+ *  - The added moment Madd = Pu delta (Eq 6-36 onward) is NOT computed here. That is column design, a later patch.
+ */
+object SlendernessClassifier {
+
+    fun classifyAll(
+        nodes: List<FrameNode>,
+        members: List<FrameMember>,
+        envelopes: List<MemberForceEnvelope>,
+        bracing: ColumnBracing,
+        code: DesignCode
+    ): List<SlendernessCheck> = members.filter { it.memberType == FrameMemberType.Column }
+        .map { classify(it, nodes, members, envelopes.firstOrNull { e -> e.memberId == it.id }, bracing, code) }
+
+    fun classify(
+        m: FrameMember,
+        nodes: List<FrameNode>,
+        members: List<FrameMember>,
+        envelope: MemberForceEnvelope?,
+        bracing: ColumnBracing,
+        code: DesignCode
+    ): SlendernessCheck {
+        fun no(r: SlendernessReason) = SlendernessCheck(m.id, assessed = false, reason = r, bracing = bracing)
+        if (code != DesignCode.ECP) return no(SlendernessReason.EcpOnly)
+        val s = m.concreteSection
+        if (m.materialType != FrameMaterialType.Concrete || s == null) return no(SlendernessReason.NotConcrete)
+        val type = MemberTypeClassifier.classify(m, nodes, members, envelope, code)
+        if (type.kind == MemberKind.Wall) return no(SlendernessReason.Wall)
+        val exempt = type.treatedAsFlexural
+        if (kotlin.math.abs(m.getCosTheta(nodes)) > 1e-6) return no(SlendernessReason.NotVertical)
+        val ho = m.getLength(nodes) * 1000.0
+        if (ho <= 0.0) return no(SlendernessReason.NoGeometry)
+
+        // An exempt column still shows lambda and the limits it is exempted from, so a user can tell it from an unchecked one.
+        val a1 = endRatio(m, m.nodeI, nodes, members)
+            ?: return if (exempt) SlendernessCheck(m.id, assessed = true, bracing = bracing, exemptSmallAxial = true) else no(SlendernessReason.EndRatioUndefined)
+        val a2 = endRatio(m, m.nodeJ, nodes, members)
+            ?: return if (exempt) SlendernessCheck(m.id, assessed = true, bracing = bracing, exemptSmallAxial = true) else no(SlendernessReason.EndRatioUndefined)
+        val aMin = min(a1, a2)
+        val braced = bracing == ColumnBracing.Braced
+        val heA: Double = if (braced) ho * (0.7 + 0.05 * (a1 + a2)) else ho * (1.0 + 0.15 * (a1 + a2))   // Eq 6-33a / 6-34a
+        val heB: Double = if (braced) ho * (0.85 + 0.05 * aMin) else ho * (2.0 + 0.3 * aMin)           // Eq 6-33b / 6-34b
+        // 6-4-5-1, p.6-44: "the smaller of" the two. Braced is then not above Ho; unbraced is then not below Ho.
+        val he = if (braced) min(min(heA, heB), ho) else maxOf(min(heA, heB), ho)
+        val t = s.depth  // in-plane side, see the note above
+        val lambda = he / t
+        val shortLimit = if (braced) 15.0 else 10.0            // Table 6-7
+        val maxLimit = if (braced) 30.0 else 23.0              // Table 6-8
+        val cls = when {
+            lambda <= shortLimit + 1e-9 -> SlendernessClass.Short
+            lambda <= maxLimit + 1e-9 -> SlendernessClass.Slender
+            else -> SlendernessClass.NotPermitted
+        }
+        return SlendernessCheck(
+            memberId = m.id, assessed = true, bracing = bracing, exemptSmallAxial = exempt, hoMm = ho, alphaI = a1, alphaJ = a2,
+            heFormulaAMm = heA, heFormulaBMm = heB, heMm = he, tMm = t, lambda = lambda,
+            shortLimit = shortLimit, maxLimit = maxLimit, slendernessClass = cls
+        )
+    }
+
+    private fun ec(s: ConcreteSectionProps) = 4700.0 * sqrt(s.fcu)   // same Ec as the engine, MPa
+
+    /** Ratio of column to beam stiffness at one end of column m, or null when it cannot be formed. */
+    private fun endRatio(m: FrameMember, nodeId: Int, nodes: List<FrameNode>, members: List<FrameMember>): Double? {
+        val node = nodes.firstOrNull { it.id == nodeId } ?: return null
+        when (node.support) {
+            SupportType.Fixed -> return 1.0
+            SupportType.Pin, SupportType.Roller -> return 10.0
+            else -> {}
+        }
+        fun stiff(x: FrameMember): Double {
+            val s = x.concreteSection ?: return 0.0
+            val len = x.getLength(nodes) * 1000.0
+            return if (len > 0) ec(s) * s.inertia / len else 0.0
+        }
+        val at = members.filter { it.nodeI == nodeId || it.nodeJ == nodeId }
+        val cols = at.filter { it.memberType == FrameMemberType.Column }.sumOf { stiff(it) }
+        val beams = at.filter {
+            it.memberType == FrameMemberType.Beam &&
+                !((it.nodeI == nodeId && it.releaseI) || (it.nodeJ == nodeId && it.releaseJ))
+        }.sumOf { stiff(it) }
+        return if (beams > 0.0 && cols > 0.0) (cols / beams).coerceIn(1.0, 10.0) else null
+    }
+}

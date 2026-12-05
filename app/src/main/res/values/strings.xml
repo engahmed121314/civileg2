@@ -3482,7 +3482,7 @@
     <string name="settings_privacy_policy">Privacy Policy</string>
     <string name="settings_privacy_policy_open">Open</string>
     <string name="frame_load_case">Load case</string>
-    <string name="frame_unknown_load_case_format">Load case "%1$s" is not DL, LL or WL, so the frame cannot be solved. Set it to:</string>
+    <string name="frame_unknown_load_case_format">Load case \"%1$s\" is not DL, LL or WL, so the frame cannot be solved. Set it to:</string>
     <string name="frame_governing_moment">Moment governed by: %1$s</string>
     <string name="frame_governing_shear">Shear governed by: %1$s</string>
     <string name="frame_governing_axial">Axial force governed by: %1$s</string>
@@ -3548,4 +3548,87 @@
     <string name="site_n_fill">Ground is below formation level in part of the area: %1$s m3 of fill, not counted as backfill.</string>
     <!-- The footing sheet needs the inputs the design was calculated from; a design opened from storage carries none. -->
     <string name="footing_drawing_needs_solved_inputs">This drawing needs the inputs this design was calculated from, and this design was opened without them. Recalculate to draw it.</string>
+    <string name="frame_pill_save">Save</string>
+    <string name="frame_pill_open">Open</string>
+    <string name="frame_pill_templates">Templates</string>
+    <!-- Joints (ECP 203-2025 Table 6-15, Eq 6-57, 6-58) -->
+    <string name="frame_joints_title">Joints (ECP Table 6-15, Eq. 6-57, 6-58)</string>
+    <string name="frame_joint_node_fmt">Node %1$d</string>
+    <string name="frame_joint_floor">Floor joint</string>
+    <string name="frame_joint_roof">Roof joint</string>
+    <string name="frame_joint_conf_four">Confined on four sides</string>
+    <string name="frame_joint_conf_three">Confined on three sides</string>
+    <string name="frame_joint_conf_other">Partly confined</string>
+    <string name="frame_joint_type_i">Type I</string>
+    <string name="frame_joint_type_ii">Type II</string>
+    <string name="frame_joint_type_label">Joint type (whole project)</string>
+    <string name="frame_joint_type_ii_note">Type II selected: only lambda (1.25) and kj change. The ductile-frame provisions are not modelled.</string>
+    <string name="frame_joint_transverse_title">Transverse beams at this joint (out of plane)</string>
+    <string name="frame_joint_transverse_hint">Geometry the plane model cannot hold. This is an input of the app, not a code class.</string>
+    <string name="frame_joint_transverse_none">None</string>
+    <string name="frame_joint_transverse_one">One</string>
+    <string name="frame_joint_transverse_both">Both</string>
+    <string name="frame_joint_transverse_width">Transverse beam width (mm)</string>
+    <string name="frame_joint_face_note">In a plane frame, the column face a beam meets is the column out-of-plane dimension b.</string>
+    <string name="frame_joint_kj_fmt">kj = %1$.2f</string>
+    <string name="frame_joint_demand_fmt">Demand Qujh (Eq. 6-57a: %1$.1f, 6-57b: %2$.1f) = %3$.1f kN</string>
+    <string name="frame_joint_capacity_fmt">Capacity Qujmax (Eq. 6-58) = %1$.1f kN, bj = %2$.0f mm, Aj = %3$.0f mm2</string>
+    <string name="frame_joint_util_fmt">Utilization %1$.2f</string>
+    <string name="frame_joint_not_assessed">Not assessed: %1$s</string>
+    <string name="frame_joint_quc_zero">Column shear Qu,col is taken as zero: the envelope column shear is not concurrent with the beam steel forces. Beam steel is the provided steel.</string>
+    <string name="frame_joint_app_grouping">Interior, edge and corner are the app\'s own groupings, not code classes.</string>
+    <string name="frame_member_force_note">End forces in the member\'s own axes: N along the member axis (tension +), V across it.</string>
+    <string name="frame_joint_reason_ecp_only">only available for the Egyptian code</string>
+    <string name="frame_joint_reason_node_missing">node not found</string>
+    <string name="frame_joint_reason_no_beam">no beam in the frame plane at this joint</string>
+    <string name="frame_joint_reason_not_designed">beam steel not available (beam not designed)</string>
+    <string name="frame_joint_reason_beam_wider">the beam is wider than the column, and this case is outside what the page computes</string>
+    <string name="frame_joint_type_input_note">Joint Type I or II is an input: the code defines it by loading, not by geometry, so the app cannot decide it.</string>
+    <string name="frame_n_not_used_note">N is shown but not used in any design check: the envelope extremes of M, V and N come from different combinations, so they are not a concurrent set.</string>
+    <!-- Member type (ECP 203-2025 6-4-1, 6-5-1, 6-3-2) -->
+    <string name="frame_mtype_title">Member type (ECP 6-4-1, 6-5-1, 6-3-2)</string>
+    <string name="frame_mtype_member_fmt">Member %1$d</string>
+    <string name="frame_mtype_column_fmt">Column: larger side is %1$.2f times the smaller (not more than 5, 6-4-1 (a))</string>
+    <string name="frame_mtype_wall_fmt">Wall: larger side is %1$.2f times the smaller (more than 5, 6-5-1)</string>
+    <string name="frame_mtype_wall_thick_ok">Wall thickness is not less than 120 mm (6-5-1)</string>
+    <string name="frame_mtype_wall_thick_short">Wall thickness is less than 120 mm (6-5-1)</string>
+    <string name="frame_mtype_beam_fmt">Beam: L/d = %1$.2f, more than 4.0 (Eq. 6-28)</string>
+    <string name="frame_mtype_deep_fmt">Deep beam: L/d = %1$.2f, not more than 4.0 (Eq. 6-28)</string>
+    <string name="frame_mtype_deep_simple_ok">Simplified design allowed (Eq. 6-29a simple span, 6-29b continuous span)</string>
+    <string name="frame_mtype_deep_simple_no">Simplified design not allowed: strut-and-tie or nonlinear analysis is needed (6-3-2-2). The page does not do either.</string>
+    <string name="frame_mtype_deep_simple_mixed">One end continuous and one simple: the simplified-design limit is not assessed.</string>
+    <string name="frame_mtype_axial_small_fmt">Largest compression %1$.1f kN is not more than 0.04 fcu Ac = %2$.1f kN (Eq. 4-10): treated as flexural, the slenderness limits of Tables 6-7 and 6-8 do not apply (6-4-1 (c)).</string>
+    <string name="frame_mtype_axial_large_fmt">Largest compression %1$.1f kN is more than 0.04 fcu Ac = %2$.1f kN (Eq. 4-10): the slenderness limits of Tables 6-7 and 6-8 apply (6-4-1 (c)).</string>
+    <string name="frame_mtype_axial_none_fmt">No load envelope, so the compression is not compared with 0.04 fcu Ac = %1$.1f kN (Eq. 4-10).</string>
+    <string name="frame_mtype_disagrees">The section does not match the type chosen. The page keeps your choice and does not change the design.</string>
+    <string name="frame_mtype_not_assessed">Not assessed: %1$s</string>
+    <string name="frame_mtype_reason_ecp_only">only available for the Egyptian code</string>
+    <string name="frame_mtype_reason_not_concrete">not a concrete member</string>
+    <string name="frame_mtype_reason_brace">inclined members are not classified: the classifier works on the section\'s own axes, and an inclined member\'s axes do not match the drawing\'s</string>
+    <string name="frame_mtype_reason_geometry">span or section depth is missing</string>
+    <string name="frame_mtype_note">Span is the length between the nodes, d is h - cover - 10 mm, and only rectangular sections are classified.</string>
+    <string name="frame_mtype_span_d_fmt">Span decided by: L = %1$.0f mm (node to node, not the effective span) and d = %2$.0f mm (h - cover - 10 mm, an assumed bar diameter). A different effective span or d can change the 4.0 limit result.</string>
+    <!-- Column slenderness (ECP 203-2025 6-4-2, 6-4-4, 6-4-5) -->
+    <string name="frame_slender_title">Column slenderness (ECP 6-4-2, 6-4-4, 6-4-5)</string>
+    <string name="frame_slender_bracing_label">Braced or unbraced (whole frame)</string>
+    <string name="frame_slender_braced">Braced</string>
+    <string name="frame_slender_unbraced">Unbraced</string>
+    <string name="frame_slender_bracing_note">This is an input: the code test (Eq. 6-31a, 6-31b) needs the stiffness of the bracing walls and the number of storeys, which this page does not model. Unbraced gives the larger effective length.</string>
+    <string name="frame_slender_assumptions">Ho is the length between the nodes. alpha is the column to beam stiffness ratio at each end (Eq. 6-35: column Ec Ic / Ho over beam Ec Ib / Lb, gross sections), kept between 1 and 10, with a pinned support at 10 and a fixed support at 1; that range is our reading of the clause. A beam released at the joint counts as zero and a pinned far end is not halved: these are the app\'s rules, not the code\'s. Tables 6-10a and 6-10b are an alternative the page does not use. Buckling in the frame plane only. The added moment and the relief of Tables 6-9a, 6-9b are not part of this card.</string>
+    <string name="frame_slender_member_fmt">Column %1$d</string>
+    <string name="frame_slender_exempt">Largest compression is not more than 0.04 fcu Ac (6-4-1 (c)): the slenderness limits of Tables 6-7 and 6-8 do not apply.</string>
+    <string name="frame_slender_ho_alpha_fmt">Ho = %1$.0f mm, alpha at I = %2$.2f, alpha at J = %3$.2f</string>
+    <string name="frame_slender_he_braced_fmt">He = %1$.0f mm (Eq. 6-33a) or %2$.0f mm (Eq. 6-33b); the smaller is used, not above Ho: %3$.0f mm</string>
+    <string name="frame_slender_he_unbraced_fmt">He = %1$.0f mm (Eq. 6-34a) or %2$.0f mm (Eq. 6-34b); the smaller is used, not below Ho: %3$.0f mm</string>
+    <string name="frame_slender_lambda_fmt">lambda = He / t = %1$.0f / %2$.0f = %3$.1f (short limit %4$.0f, Table 6-7; maximum %5$.0f, Table 6-8)</string>
+    <string name="frame_slender_short">Short column</string>
+    <string name="frame_slender_slender">Slender column: the added moment applies (not computed on this page)</string>
+    <string name="frame_slender_not_permitted">Not permitted: lambda is more than the maximum of Table 6-8</string>
+    <string name="frame_slender_not_assessed">Not assessed: %1$s</string>
+    <string name="frame_slender_reason_ecp_only">only available for the Egyptian code</string>
+    <string name="frame_slender_reason_not_concrete">not a concrete member</string>
+    <string name="frame_slender_reason_wall">the section is a wall, not a column</string>
+    <string name="frame_slender_reason_not_vertical">the column is not vertical</string>
+    <string name="frame_slender_reason_geometry">the column length is missing</string>
+    <string name="frame_slender_reason_alpha">no beam at a free end, so the stiffness ratio cannot be formed</string>
 </resources>

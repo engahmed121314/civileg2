@@ -36,6 +36,9 @@ import com.civileg.app.db.DesignType
 import com.civileg.app.db.Project
 import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.calculations.SteelFrameDesign
+import com.civileg.app.domain.calculations.JointClassifier
+import com.civileg.app.domain.calculations.MemberTypeClassifier
+import com.civileg.app.domain.calculations.SlendernessClassifier
 import com.civileg.app.ui.compose.components.drawings.FrameRebarSectionDrawing
 import com.civileg.app.ui.compose.components.drawings.FrameSteelSectionDrawing
 import com.civileg.app.ui.compose.components.drawings.SteelSectionDrawing
@@ -131,9 +134,11 @@ fun FrameAnalysisScreen(
         errorMsg?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
     }
 
+    val pillScope = rememberCoroutineScope()
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
         topBar = {
+          Column {
             TopAppBar(
                 title = {
                     AppText(
@@ -153,94 +158,45 @@ fun FrameAnalysisScreen(
                     containerColor = Color(0xFF1565C0),
                     titleContentColor = Color.White,
                     navigationIconContentColor = Color.White
-                ),
-                actions = {
-                    val scope = rememberCoroutineScope()
-                    Box {
-                        var showActionMenu by remember { mutableStateOf(false) }
-                        IconButton(onClick = { showActionMenu = true }) {
-                            Icon(Icons.Default.MoreVert, contentDescription = "Actions", tint = Color.White)
-                        }
-                        DropdownMenu(
-                            expanded = showActionMenu,
-                            onDismissRequest = { showActionMenu = false }
-                        ) {
-                            DropdownMenuItem(
-                                text = { AppText(stringResource(R.string.frame_save_design)) },
-                                onClick = { showActionMenu = false; showSaveDesignDialog = true },
-                                leadingIcon = { Icon(Icons.Default.Save, contentDescription = null) }
-                            )
-                            DropdownMenuItem(
-                                text = { AppText(stringResource(R.string.frame_open_design)) },
-                                onClick = { showActionMenu = false; showOpenDesignDialog = true },
-                                leadingIcon = { Icon(Icons.Default.FolderOpen, contentDescription = null) }
-                            )
-                            var showTemplatesMenu by remember { mutableStateOf(false) }
-                            DropdownMenuItem(
-                                text = { AppText(stringResource(R.string.frame_templates)) },
-                                onClick = { showTemplatesMenu = true },
-                                leadingIcon = { Icon(Icons.Default.Dashboard, contentDescription = null) }
-                            )
-                            DropdownMenu(
-                                expanded = showTemplatesMenu,
-                                onDismissRequest = { showTemplatesMenu = false }
-                            ) {
-                                DropdownMenuItem(
-                                    text = { AppText(stringResource(R.string.frame_simple_portal_desc)) },
-                                    onClick = {
-                                        showTemplatesMenu = false; showActionMenu = false
-                                        viewModel.loadSimplePortalFrame(6.0, 4.0, 20.0)
-                                    }
-                                )
-                                DropdownMenuItem(
-                                    text = { AppText(stringResource(R.string.frame_two_story_desc)) },
-                                    onClick = {
-                                        showTemplatesMenu = false; showActionMenu = false
-                                        viewModel.loadTwoStoryFrame(6.0, 4.0, 3.5, 15.0)
-                                    }
-                                )
-                            }
-                            DropdownMenuItem(
-                                text = { AppText(stringResource(R.string.frame_clear_all)) },
-                                onClick = { showActionMenu = false; viewModel.clearAll() },
-                                leadingIcon = { Icon(Icons.Default.DeleteSweep, contentDescription = null) }
-                            )
-                            if (result?.hasResults == true) {
-                                DropdownMenuItem(
-                                    text = { AppText(stringResource(R.string.frame_export_pdf)) },
-                                    onClick = {
-                                        showActionMenu = false
-                                        val inputs = viewModel.getStoredInputs()
-                                        scope.launch(Dispatchers.IO) {
-                                            try {
-                                                val file = FrameAnalysisPdfExporter.generateFrameAnalysisPdf(
-                                                    context, inputs.nodes, inputs.members, inputs.nodalLoads,
-                                                    inputs.memberLoads, inputs.settings, inputs.result,
-                                                    inputs.slabs, inputs.sceneView
-                                                )
-                                                withContext(Dispatchers.Main) {
-                                                    val uri = androidx.core.content.FileProvider.getUriForFile(
-                                                        context, "${context.packageName}.provider", file
-                                                    )
-                                                    val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                                                        type = "application/pdf"
-                                                        putExtra(android.content.Intent.EXTRA_STREAM, uri)
-                                                        addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                                    }
-                                                    context.startActivity(Intent.createChooser(intent, context.getString(R.string.frame_share_report)))
-                                                }
-                                            } catch (e: Exception) {
-                                                withContext(Dispatchers.Main) { Toast.makeText(context, e.message, Toast.LENGTH_SHORT).show() }
+                )
+            )
+            FramePillBar(
+                canRun = nodes.size >= 2 && members.isNotEmpty(),
+                hasResults = result?.hasResults == true,
+                onRun = { viewModel.solveFrame() },
+                onSave = { showSaveDesignDialog = true },
+                onOpen = { showOpenDesignDialog = true },
+                onTemplatePortal = { viewModel.loadSimplePortalFrame(6.0, 4.0, 20.0) },
+                onTemplateTwoStory = { viewModel.loadTwoStoryFrame(6.0, 4.0, 3.5, 15.0) },
+                onClearAll = { viewModel.clearAll() },
+                onExportPdf = {
+                    val scope = pillScope
+                                val inputs = viewModel.getStoredInputs()
+                                scope.launch(Dispatchers.IO) {
+                                    try {
+                                        val file = FrameAnalysisPdfExporter.generateFrameAnalysisPdf(
+                                            context, inputs.nodes, inputs.members, inputs.nodalLoads,
+                                            inputs.memberLoads, inputs.settings, inputs.result,
+                                            inputs.slabs, inputs.sceneView
+                                        )
+                                        withContext(Dispatchers.Main) {
+                                            val uri = androidx.core.content.FileProvider.getUriForFile(
+                                                context, "${context.packageName}.provider", file
+                                            )
+                                            val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                                type = "application/pdf"
+                                                putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                                                addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                             }
+                                            context.startActivity(Intent.createChooser(intent, context.getString(R.string.frame_share_report)))
                                         }
-                                    },
-                                    leadingIcon = { Icon(Icons.Default.PictureAsPdf, contentDescription = null) }
-                                )
-                            }
-                        }
-                    }
+                                    } catch (e: Exception) {
+                                        withContext(Dispatchers.Main) { Toast.makeText(context, e.message, Toast.LENGTH_SHORT).show() }
+                                    }
+                                }
                 }
             )
+          }
         },
         bottomBar = {
             // Diagram type selector (shown on Drawing tab when results exist)
@@ -677,24 +633,6 @@ private fun DrawingTab(
                 viewMode = viewMode
             )
 
-            // Solve button (FAB)
-            if (nodes.size >= 2 && members.isNotEmpty()) {
-                FloatingActionButton(
-                    onClick = { viewModel.solveFrame() },
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(16.dp),
-                    containerColor = Color(0xFF1565C0),
-                    contentColor = Color.White
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(Icons.Default.PlayArrow, stringResource(R.string.frame_solve))
-                        Spacer(modifier = Modifier.height(2.dp))
-                        AppText(stringResource(R.string.frame_solve), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
-
             // Info card
             Card(
                 modifier = Modifier
@@ -730,6 +668,9 @@ private fun NodesTab(
     var editX by remember { mutableStateOf("") }
     var editY by remember { mutableStateOf("") }
     var editSupport by remember { mutableStateOf(SupportType.Free) }
+    var editTransCount by remember { mutableIntStateOf(0) }
+    var editTransWidth by remember { mutableStateOf("") }
+    val jointSettings by viewModel.settings.observeAsState(FrameAnalysisSettings())
 
     Column(modifier = Modifier.fillMaxSize()) {
         // Header
@@ -747,6 +688,8 @@ private fun NodesTab(
                     editX = ""
                     editY = ""
                     editSupport = SupportType.Free
+                    editTransCount = 0
+                    editTransWidth = ""
                     editingNode = null
                     showAddDialog = true
                 },
@@ -802,6 +745,9 @@ private fun NodesTab(
                         editX = node.x.toString()
                         editY = node.y.toString()
                         editSupport = node.support
+                        val tb = jointSettings.jointTransverseBeams.firstOrNull { it.nodeId == node.id }
+                        editTransCount = tb?.count ?: 0
+                        editTransWidth = tb?.widthMm?.let { if (it > 0) it.toString() else "" } ?: ""
                         showAddDialog = true
                     }) {
                         Icon(Icons.Default.Edit, stringResource(R.string.frame_edit), modifier = Modifier.size(18.dp), tint = Color(0xFF1565C0))
@@ -844,6 +790,35 @@ private fun NodesTab(
                             AppText(st.displayName, fontSize = 13.sp)
                         }
                     }
+                    if (editingNode != null) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        AppText(stringResource(R.string.frame_joint_transverse_title), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        AppText(stringResource(R.string.frame_joint_transverse_hint), fontSize = 11.sp, color = Color.Gray)
+                        Row {
+                            val labels = listOf(
+                                R.string.frame_joint_transverse_none,
+                                R.string.frame_joint_transverse_one,
+                                R.string.frame_joint_transverse_both
+                            )
+                            for ((n, res) in labels.withIndex()) {
+                                FilterChip(
+                                    selected = editTransCount == n,
+                                    onClick = { editTransCount = n },
+                                    label = { AppText(stringResource(res), fontSize = 12.sp) },
+                                    modifier = Modifier.padding(end = 4.dp)
+                                )
+                            }
+                        }
+                        if (editTransCount > 0) {
+                            OutlinedTextField(
+                                value = editTransWidth, onValueChange = { editTransWidth = it },
+                                label = { AppText(stringResource(R.string.frame_joint_transverse_width)) },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                        AppText(stringResource(R.string.frame_joint_face_note), fontSize = 11.sp, color = Color.Gray)
+                    }
                 }
             },
             confirmButton = {
@@ -856,6 +831,9 @@ private fun NodesTab(
                         val y = editY.toDoubleOrNull() ?: return@AppButton
                         if (editingNode != null) {
                             viewModel.updateNode(editingNode!!.id, x, y, editSupport)
+                            viewModel.setJointTransverseBeams(
+                                editingNode!!.id, editTransCount, editTransWidth.toDoubleOrNull() ?: 0.0
+                            )
                         } else {
                             viewModel.addNode(x, y, editSupport)
                         }
@@ -1459,7 +1437,10 @@ private fun ResultsTab(
         selectedMemberId = selectedMemberId,
         nodes = nodes,
         members = members,
-        combinations = settings.loadCombinations
+        combinations = settings.loadCombinations,
+        settings = settings,
+        onJointTypeChange = { viewModel.setJointLoadingType(it) },
+        onBracingChange = { viewModel.setColumnBracing(it) }
     )
 }
 
@@ -1471,7 +1452,10 @@ private fun ResultsTab(
     selectedMemberId: Int?,
     nodes: List<FrameNode>,
     members: List<FrameMember>,
-    combinations: List<LoadCombinationFrame> = emptyList()
+    combinations: List<LoadCombinationFrame> = emptyList(),
+    settings: FrameAnalysisSettings = FrameAnalysisSettings(),
+    onJointTypeChange: (JointLoadingType) -> Unit = {},
+    onBracingChange: (ColumnBracing) -> Unit = {}
 ) {
     if (result == null || !result.hasResults) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -1553,11 +1537,13 @@ private fun ResultsTab(
                 Card(modifier = Modifier.fillMaxWidth().padding(4.dp)) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         AppText(stringResource(R.string.frame_internal_forces), fontWeight = FontWeight.Bold)
+                        AppText(stringResource(R.string.frame_member_force_note), fontSize = 10.sp, color = Color.Gray)
+                        AppText(stringResource(R.string.frame_n_not_used_note), fontSize = 10.sp, color = Color.Gray)
                         Spacer(Modifier.height(4.dp))
                         for (mf in result.memberEndForces) {
                             val mname = members.find { it.id == mf.memberId }?.name ?: stringResource(R.string.frame_member_label_format, mf.memberId)
                             AppText(stringResource(R.string.frame_member_force_header, mname, mf.memberId), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            AppText(stringResource(R.string.frame_member_end_i, mf.fi_x, mf.fi_y, mf.mi_z), fontSize = 10.sp, color = Color.Gray)
+                            AppText(stringResource(R.string.frame_member_end_i, -mf.fi_x, mf.fi_y, mf.mi_z), fontSize = 10.sp, color = Color.Gray)
                             AppText(stringResource(R.string.frame_member_end_j, mf.fj_x, mf.fj_y, mf.mj_z), fontSize = 10.sp, color = Color.Gray)
                             Spacer(Modifier.height(4.dp))
                         }
@@ -1568,6 +1554,11 @@ private fun ResultsTab(
 
         // === Concrete Design Results ===
         if (activeSubTab == concreteTabIndex && concreteResults.isNotEmpty()) {
+            item {
+                MemberTypeCard(result, nodes, members, settings)
+                SlendernessCard(result, nodes, members, settings, onBracingChange)
+                JointsCard(result, concreteResults, nodes, members, settings, onJointTypeChange)
+            }
             items(concreteResults) { cr ->
                 Card(
                     modifier = Modifier
@@ -1793,5 +1784,325 @@ private fun ResultsTabPreview() {
                 FrameMember(id = 1, nodeI = 1, nodeJ = 2, name = "Beam 1")
             )
         )
+    }
+}
+
+
+/**
+ * Icon pill row under the title bar. Run is first. Every action the old overflow menu had is here,
+ * with the same handlers; Export PDF shows only when there are results, as the menu item did.
+ */
+@Composable
+private fun FramePillBar(
+    canRun: Boolean,
+    hasResults: Boolean,
+    onRun: () -> Unit,
+    onSave: () -> Unit,
+    onOpen: () -> Unit,
+    onTemplatePortal: () -> Unit,
+    onTemplateTwoStory: () -> Unit,
+    onClearAll: () -> Unit,
+    onExportPdf: () -> Unit
+) {
+    Surface(color = Color(0xFFE3F2FD)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            AssistChip(
+                onClick = onRun,
+                enabled = canRun,
+                label = { AppText(stringResource(R.string.frame_solve), fontSize = 12.sp, fontWeight = FontWeight.Bold) },
+                leadingIcon = { Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp)) }
+            )
+            AssistChip(
+                onClick = onSave,
+                label = { AppText(stringResource(R.string.frame_pill_save), fontSize = 12.sp) },
+                leadingIcon = { Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(18.dp)) }
+            )
+            AssistChip(
+                onClick = onOpen,
+                label = { AppText(stringResource(R.string.frame_pill_open), fontSize = 12.sp) },
+                leadingIcon = { Icon(Icons.Default.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp)) }
+            )
+            Box {
+                var showTemplates by remember { mutableStateOf(false) }
+                AssistChip(
+                    onClick = { showTemplates = true },
+                    label = { AppText(stringResource(R.string.frame_pill_templates), fontSize = 12.sp) },
+                    leadingIcon = { Icon(Icons.Default.Dashboard, contentDescription = null, modifier = Modifier.size(18.dp)) }
+                )
+                DropdownMenu(expanded = showTemplates, onDismissRequest = { showTemplates = false }) {
+                    DropdownMenuItem(
+                        text = { AppText(stringResource(R.string.frame_simple_portal_desc)) },
+                        onClick = { showTemplates = false; onTemplatePortal() }
+                    )
+                    DropdownMenuItem(
+                        text = { AppText(stringResource(R.string.frame_two_story_desc)) },
+                        onClick = { showTemplates = false; onTemplateTwoStory() }
+                    )
+                }
+            }
+            AssistChip(
+                onClick = onClearAll,
+                label = { AppText(stringResource(R.string.frame_clear_all), fontSize = 12.sp) },
+                leadingIcon = { Icon(Icons.Default.DeleteSweep, contentDescription = null, modifier = Modifier.size(18.dp)) }
+            )
+            if (hasResults) {
+                AssistChip(
+                    onClick = onExportPdf,
+                    label = { AppText(stringResource(R.string.frame_export_pdf), fontSize = 12.sp) },
+                    leadingIcon = { Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp)) }
+                )
+            }
+        }
+    }
+}
+
+
+// ============================================================================
+// Joints card: classification (Table 6-15) and joint shear (Eq 6-57, 6-58)
+// ============================================================================
+@Composable
+private fun JointsCard(
+    result: FrameAnalysisResult,
+    concreteResults: List<ConcreteMemberDesignResult>,
+    nodes: List<FrameNode>,
+    members: List<FrameMember>,
+    settings: FrameAnalysisSettings,
+    onJointTypeChange: (JointLoadingType) -> Unit
+) {
+    val joints = JointClassifier.classifyAll(nodes, members, settings.jointLoadingType, settings.jointTransverseBeams)
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(4.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFFF1F8E9))
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            AppText(stringResource(R.string.frame_joints_title), fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(4.dp))
+            AppText(stringResource(R.string.frame_joint_type_label), fontSize = 12.sp)
+            Row {
+                FilterChip(
+                    selected = settings.jointLoadingType == JointLoadingType.TypeI,
+                    onClick = { onJointTypeChange(JointLoadingType.TypeI) },
+                    label = { AppText(stringResource(R.string.frame_joint_type_i), fontSize = 12.sp) },
+                    modifier = Modifier.padding(end = 4.dp)
+                )
+                FilterChip(
+                    selected = settings.jointLoadingType == JointLoadingType.TypeII,
+                    onClick = { onJointTypeChange(JointLoadingType.TypeII) },
+                    label = { AppText(stringResource(R.string.frame_joint_type_ii), fontSize = 12.sp) }
+                )
+            }
+            if (settings.jointLoadingType == JointLoadingType.TypeII) {
+                AppText(stringResource(R.string.frame_joint_type_ii_note), fontSize = 11.sp, color = Color(0xFFE65100))
+            }
+            AppText(stringResource(R.string.frame_joint_type_input_note), fontSize = 11.sp, color = Color.Gray)
+            AppText(stringResource(R.string.frame_joint_face_note), fontSize = 11.sp, color = Color.Gray)
+            AppText(stringResource(R.string.frame_joint_quc_zero), fontSize = 11.sp, color = Color.Gray)
+            AppText(stringResource(R.string.frame_joint_app_grouping), fontSize = 11.sp, color = Color.Gray)
+            for (j in joints) {
+                HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
+                val level = stringResource(if (j.columnContinuesAbove) R.string.frame_joint_floor else R.string.frame_joint_roof)
+                val conf = stringResource(
+                    when (j.confinement) {
+                        JointConfinement.FourSides -> R.string.frame_joint_conf_four
+                        JointConfinement.ThreeSides -> R.string.frame_joint_conf_three
+                        JointConfinement.Other -> R.string.frame_joint_conf_other
+                    }
+                )
+                val type = stringResource(
+                    if (j.loadingType == JointLoadingType.TypeI) R.string.frame_joint_type_i else R.string.frame_joint_type_ii
+                )
+                AppText(
+                    stringResource(R.string.frame_joint_node_fmt, j.nodeId) + " - " + level + " - " + conf + " - " + type,
+                    fontWeight = FontWeight.Bold, fontSize = 12.sp
+                )
+                AppText(stringResource(R.string.frame_joint_kj_fmt, j.kj), fontSize = 12.sp)
+                val sc = JointClassifier.shearCheck(j, nodes, members, concreteResults, result.loadEnvelopes, settings.designCode)
+                if (!sc.assessed) {
+                    val why = stringResource(
+                        when (sc.reason) {
+                            JointShearReason.EcpOnly -> R.string.frame_joint_reason_ecp_only
+                            JointShearReason.NodeMissing -> R.string.frame_joint_reason_node_missing
+                            JointShearReason.NoInPlaneBeam -> R.string.frame_joint_reason_no_beam
+                            JointShearReason.BeamNotDesigned -> R.string.frame_joint_reason_not_designed
+                            JointShearReason.BeamWiderThanColumn -> R.string.frame_joint_reason_beam_wider
+                            null -> R.string.frame_joint_reason_no_beam
+                        }
+                    )
+                    AppText(stringResource(R.string.frame_joint_not_assessed, why), fontSize = 12.sp, color = Color(0xFFE65100))
+                } else {
+                    AppText(stringResource(R.string.frame_joint_demand_fmt, sc.demand57aKn, sc.demand57bKn, sc.demandKn), fontSize = 12.sp)
+                    AppText(stringResource(R.string.frame_joint_capacity_fmt, sc.capacityKn, sc.bjMm, sc.ajMm2), fontSize = 12.sp)
+                    AppText(
+                        stringResource(R.string.frame_joint_util_fmt, sc.utilization),
+                        fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                        color = if (sc.passes) Color(0xFF2E7D32) else Color(0xFFC62828)
+                    )
+                }
+            }
+        }
+    }
+}
+
+
+// ============================================================================
+// Member type card: column or wall (6-4-1, 6-5-1), deep beam (6-3-2), small axial force (6-4-1 (ج))
+// ============================================================================
+@Composable
+private fun MemberTypeCard(
+    result: FrameAnalysisResult,
+    nodes: List<FrameNode>,
+    members: List<FrameMember>,
+    settings: FrameAnalysisSettings
+) {
+    val checks = MemberTypeClassifier.classifyAll(nodes, members, result.loadEnvelopes, settings.designCode)
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(4.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFFE8EAF6))
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            AppText(stringResource(R.string.frame_mtype_title), fontWeight = FontWeight.Bold)
+            AppText(stringResource(R.string.frame_mtype_note), fontSize = 11.sp, color = Color.Gray)
+            for (c in checks) {
+                HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
+                AppText(stringResource(R.string.frame_mtype_member_fmt, c.memberId), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                if (!c.assessed) {
+                    val why = stringResource(
+                        when (c.reason) {
+                            MemberTypeReason.EcpOnly -> R.string.frame_mtype_reason_ecp_only
+                            MemberTypeReason.NotConcrete -> R.string.frame_mtype_reason_not_concrete
+                            MemberTypeReason.Brace -> R.string.frame_mtype_reason_brace
+                            MemberTypeReason.NoGeometry, null -> R.string.frame_mtype_reason_geometry
+                        }
+                    )
+                    AppText(stringResource(R.string.frame_mtype_not_assessed, why), fontSize = 12.sp, color = Color(0xFFE65100))
+                    continue
+                }
+                when (c.kind) {
+                    MemberKind.Column -> {
+                        AppText(stringResource(R.string.frame_mtype_column_fmt, c.sectionRatio), fontSize = 12.sp)
+                        val comp = c.maxCompressionKn
+                        AppText(
+                            if (comp == null) stringResource(R.string.frame_mtype_axial_none_fmt, c.smallAxialLimitKn)
+                            else if (c.treatedAsFlexural) stringResource(R.string.frame_mtype_axial_small_fmt, comp, c.smallAxialLimitKn)
+                            else stringResource(R.string.frame_mtype_axial_large_fmt, comp, c.smallAxialLimitKn),
+                            fontSize = 12.sp
+                        )
+                    }
+                    MemberKind.Wall -> {
+                        AppText(stringResource(R.string.frame_mtype_wall_fmt, c.sectionRatio), fontSize = 12.sp)
+                        AppText(
+                            stringResource(if (c.wallThicknessOk == true) R.string.frame_mtype_wall_thick_ok else R.string.frame_mtype_wall_thick_short),
+                            fontSize = 12.sp
+                        )
+                    }
+                    MemberKind.Beam -> {
+                        AppText(stringResource(R.string.frame_mtype_beam_fmt, c.spanOverDepth), fontSize = 12.sp)
+                        AppText(stringResource(R.string.frame_mtype_span_d_fmt, c.spanMm, c.effectiveDepthMm), fontSize = 11.sp, color = Color.Gray)
+                    }
+                    MemberKind.DeepBeam -> {
+                        AppText(stringResource(R.string.frame_mtype_deep_fmt, c.spanOverDepth), fontSize = 12.sp)
+                        AppText(stringResource(R.string.frame_mtype_span_d_fmt, c.spanMm, c.effectiveDepthMm), fontSize = 11.sp, color = Color.Gray)
+                        AppText(
+                            stringResource(
+                                when (c.simplifiedDesignAllowed) {
+                                    true -> R.string.frame_mtype_deep_simple_ok
+                                    false -> R.string.frame_mtype_deep_simple_no
+                                    null -> R.string.frame_mtype_deep_simple_mixed
+                                }
+                            ),
+                            fontSize = 12.sp
+                        )
+                    }
+                    null -> {}
+                }
+                if (c.disagrees) {
+                    AppText(stringResource(R.string.frame_mtype_disagrees), fontSize = 12.sp, color = Color(0xFFE65100))
+                }
+            }
+        }
+    }
+}
+
+
+// ============================================================================
+// Column slenderness card (6-4-2, 6-4-4, 6-4-5, Tables 6-7, 6-8)
+// ============================================================================
+@Composable
+private fun SlendernessCard(
+    result: FrameAnalysisResult,
+    nodes: List<FrameNode>,
+    members: List<FrameMember>,
+    settings: FrameAnalysisSettings,
+    onBracingChange: (ColumnBracing) -> Unit
+) {
+    val checks = SlendernessClassifier.classifyAll(nodes, members, result.loadEnvelopes, settings.columnBracing, settings.designCode)
+    if (checks.isEmpty()) return
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(4.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF3E0))
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            AppText(stringResource(R.string.frame_slender_title), fontWeight = FontWeight.Bold)
+            AppText(stringResource(R.string.frame_slender_bracing_label), fontSize = 12.sp)
+            Row {
+                FilterChip(
+                    selected = settings.columnBracing == ColumnBracing.Braced,
+                    onClick = { onBracingChange(ColumnBracing.Braced) },
+                    label = { AppText(stringResource(R.string.frame_slender_braced), fontSize = 12.sp) },
+                    modifier = Modifier.padding(end = 4.dp)
+                )
+                FilterChip(
+                    selected = settings.columnBracing == ColumnBracing.Unbraced,
+                    onClick = { onBracingChange(ColumnBracing.Unbraced) },
+                    label = { AppText(stringResource(R.string.frame_slender_unbraced), fontSize = 12.sp) }
+                )
+            }
+            AppText(stringResource(R.string.frame_slender_bracing_note), fontSize = 11.sp, color = Color.Gray)
+            AppText(stringResource(R.string.frame_slender_assumptions), fontSize = 11.sp, color = Color.Gray)
+            for (c in checks) {
+                HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
+                AppText(stringResource(R.string.frame_slender_member_fmt, c.memberId), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                if (!c.assessed) {
+                    val why = stringResource(
+                        when (c.reason) {
+                            SlendernessReason.EcpOnly -> R.string.frame_slender_reason_ecp_only
+                            SlendernessReason.NotConcrete -> R.string.frame_slender_reason_not_concrete
+                            SlendernessReason.Wall -> R.string.frame_slender_reason_wall
+                            SlendernessReason.NotVertical -> R.string.frame_slender_reason_not_vertical
+                            SlendernessReason.NoGeometry -> R.string.frame_slender_reason_geometry
+                            SlendernessReason.EndRatioUndefined, null -> R.string.frame_slender_reason_alpha
+                        }
+                    )
+                    AppText(stringResource(R.string.frame_slender_not_assessed, why), fontSize = 12.sp, color = Color(0xFFE65100))
+                    continue
+                }
+                if (c.exemptSmallAxial) {
+                    AppText(stringResource(R.string.frame_slender_exempt), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    if (c.hoMm <= 0.0) continue   // lambda could not be formed; the exemption still stands
+                }
+                AppText(stringResource(R.string.frame_slender_ho_alpha_fmt, c.hoMm, c.alphaI, c.alphaJ), fontSize = 12.sp)
+                AppText(
+                    stringResource(
+                        if (c.bracing == ColumnBracing.Braced) R.string.frame_slender_he_braced_fmt else R.string.frame_slender_he_unbraced_fmt,
+                        c.heFormulaAMm, c.heFormulaBMm, c.heMm
+                    ),
+                    fontSize = 12.sp
+                )
+                AppText(stringResource(R.string.frame_slender_lambda_fmt, c.heMm, c.tMm, c.lambda, c.shortLimit, c.maxLimit), fontSize = 12.sp)
+                when (if (c.exemptSmallAxial) null else c.slendernessClass) {
+                    SlendernessClass.Short -> AppText(stringResource(R.string.frame_slender_short), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2E7D32))
+                    SlendernessClass.Slender -> AppText(stringResource(R.string.frame_slender_slender), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE65100))
+                    SlendernessClass.NotPermitted -> AppText(stringResource(R.string.frame_slender_not_permitted), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFFC62828))
+                    null -> {}
+                }
+            }
+        }
     }
 }

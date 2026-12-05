@@ -270,13 +270,19 @@ data class NodeResult(
 data class MemberEndForces(
     val memberId: Int,
     // قوى عند بداية العضو (Node I)
-    val fi_x: Double = 0.0,     // kN - محورية عند I
-    val fi_y: Double = 0.0,     // kN - قص عند I
+    val fi_x: Double = 0.0,     // kN - LOCAL axial (along the member axis) at I
+    val fi_y: Double = 0.0,     // kN - LOCAL shear (across the member axis) at I
     val mi_z: Double = 0.0,     // kN.m - عزم عند I
     // قوى عند نهاية العضو (Node J)
-    val fj_x: Double = 0.0,     // kN - محورية عند J
-    val fj_y: Double = 0.0,     // kN - قص عند J
-    val mj_z: Double = 0.0      // kN.m - عزم عند J
+    val fj_x: Double = 0.0,     // kN - LOCAL axial at J
+    val fj_y: Double = 0.0,     // kN - LOCAL shear at J
+    val mj_z: Double = 0.0,     // kN.m - عزم عند J
+    // The same end forces resolved on the GLOBAL axes. Before this change fi_x..fj_y held these and were
+    // read as axial and shear, which is wrong for any member that is not horizontal.
+    val gi_x: Double = 0.0,
+    val gi_y: Double = 0.0,
+    val gj_x: Double = 0.0,
+    val gj_y: Double = 0.0
 ) : Parcelable {
     val maxMoment: Double get() = maxOf(kotlin.math.abs(mi_z), kotlin.math.abs(mj_z))
     val maxShear: Double get() = maxOf(kotlin.math.abs(fi_y), kotlin.math.abs(fj_y))
@@ -428,7 +434,24 @@ data class MemberForceEnvelope(
     val governingMomentCombination: String = governingCombination, // largest |M| over the member length
     val governingShearCombination: String = governingCombination,  // largest |V|
     val governingAxialCombination: String = governingCombination,  // largest |N|
-    val maxEndMoment: Double = 0.0     // kN.m, largest |end moment| over all combinations (for support/top steel)
+    val maxEndMoment: Double = 0.0,    // kN.m, largest |end moment| over all combinations (for support/top steel)
+    // M, V and N that occur TOGETHER, one set per combination per member end. maxMoment, maxAxial and maxShear above are
+    // independent extremes (possibly from different combinations), so they must not be paired. Column design
+    // takes its (M, N) pairs from here. Empty when the envelope was built without them.
+    val endForceSets: List<ConcurrentEndForces> = emptyList()
+) : Parcelable
+
+/**
+ * Forces at one member end under ONE load combination, so M, N and V here are concurrent.
+ * Values are the engine's end forces for that combination (same sign convention as MemberEndForces).
+ */
+@Parcelize
+data class ConcurrentEndForces(
+    val combinationName: String,
+    val atEndJ: Boolean,        // false = node I end, true = node J end
+    val momentKnM: Double,
+    val axialKn: Double,
+    val shearKn: Double
 ) : Parcelable
 
 /**
@@ -445,7 +468,13 @@ data class FrameAnalysisSettings(
     val eSteel: Double = 200e6,      // kN/m² (200 GPa) - معامل المرونة للحديد
     val loadCombinations: List<LoadCombinationFrame> = defaultLoadCombinations(DesignCode.ECP),
     // C10: تضمين الوزن الذاتي للأعضاء كحمولة موزعة (خرسانة γ=25 kN/m³، حديد من weight kg/m × g)
-    val includeSelfWeight: Boolean = false
+    val includeSelfWeight: Boolean = false,
+    // ECP 203-2025 6-6 joint inputs. Both are geometry or project facts the plane model cannot hold, not code classes
+    // the user picks. Type II only selects the Table 6-15 column; the ductile-frame provisions are not modelled.
+    val jointLoadingType: JointLoadingType = JointLoadingType.TypeI,
+    val jointTransverseBeams: List<JointTransverseBeams> = emptyList(),
+    // Braced or unbraced is an input: the ECP test (Eq 6-31a/b) needs bracing-wall stiffness and the storey count, which the plane model does not hold.
+    val columnBracing: ColumnBracing = ColumnBracing.Unbraced
 ) : Parcelable {
     companion object {
         /**

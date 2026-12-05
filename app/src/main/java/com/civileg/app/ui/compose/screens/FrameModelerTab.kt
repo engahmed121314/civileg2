@@ -57,7 +57,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -769,20 +768,6 @@ fun FrameModelerTab(
                             modifier = Modifier.size(18.dp)
                         )
                     }
-                }
-            }
-
-            FloatingActionButton(
-                onClick = { viewModel.solveFrame() },
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(16.dp),
-                containerColor = Color(0xFF1565C0),
-                contentColor = Color.White
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(Icons.Default.PlayArrow, contentDescription = null)
-                    AppText(t("تحليل", "Solve"), fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 }
             }
 
