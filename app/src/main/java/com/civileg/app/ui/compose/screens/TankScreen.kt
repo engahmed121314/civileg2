@@ -366,17 +366,14 @@ fun TankScreen(
                                             tint = ecoColor
                                         )
                                         Spacer(Modifier.width(8.dp))
-                                        // Incomplete basis: no status word here; the ring in this row shows a dash.
-                                        if (tankFailed || res.codeAcceptanceComplete) {
-                                            AppText(
-                                                if (tankFailed) stringResource(R.string.tank_design_unsafe)
-                                                else if (res.utilizationRatio > 0.9) stringResource(R.string.section_high_utilization)
-                                                else if (res.utilizationRatio > 0.4) stringResource(R.string.tank_design_ideal)
-                                                else stringResource(R.string.tank_section_large),
-                                                fontWeight = FontWeight.Bold,
-                                                color = ecoColor
-                                            )
-                                        }
+                                        // The report's own Status sentence, from the field the report's Status row
+                                        // prints: a checked limit not met, all limits met, or the sentence naming the
+                                        // checks that did not run. One vocabulary, both surfaces.
+                                        AppText(
+                                            res.statusText,
+                                            fontWeight = FontWeight.Bold,
+                                            color = ecoColor
+                                        )
                                     }
                                     AppText(
                                         stringResource(R.string.consultant_ratio),
@@ -387,7 +384,9 @@ fun TankScreen(
 
                                 Box(contentAlignment = Alignment.Center) {
                                     val animatedRatio by animateFloatAsState(
-                                        targetValue = if (res.codeAcceptanceComplete || tankFailed) res.utilizationRatio.toFloat() else 0f,
+                                        // The ring is a fraction; the number beside it is the report's figure and
+                                        // may exceed 1, so only the ring is clamped.
+                                        targetValue = res.utilizationRatio.toFloat().coerceIn(0f, 1f),
                                         animationSpec = tween(1000), label = ""
                                     )
                                     CircularProgressIndicator(
@@ -397,8 +396,11 @@ fun TankScreen(
                                         color = ecoColor,
                                         trackColor = MaterialTheme.colorScheme.surfaceVariant,
                                     )
+                                    // The report's Utilization figure, from the same field and in the same
+                                    // rendering: a dash where the report has a number is the two surfaces
+                                    // disagreeing, not a simplification.
                                     AppText(
-                                        if (res.codeAcceptanceComplete || tankFailed) "${(res.utilizationRatio * 100).toInt()}%" else "–",
+                                        String.format(java.util.Locale.US, "%.2f", res.utilizationRatio),
                                         fontWeight = FontWeight.Bold,
                                         fontSize = AppFontSize.Small
                                     )
