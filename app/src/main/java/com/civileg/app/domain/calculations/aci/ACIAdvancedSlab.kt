@@ -1207,7 +1207,7 @@ class ACIAdvancedSlab {
             is SlabType.Precast -> slab.thickness + slab.toppingThickness
             else -> 200.0
         }
-        return area * effectiveThickness / 1e6  // m³
+        return area * effectiveThickness / 1e9  // m³: area is mm² and effectiveThickness is mm, so mm³/1e9
     }
 
     private fun calculateFormworkArea(slab: SlabType): Double {
