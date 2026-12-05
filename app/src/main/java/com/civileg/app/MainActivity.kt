@@ -252,6 +252,12 @@ fun AppNavigation(
                     .fillMaxHeight()
             ) {
                 Scaffold(
+                    // The keyboard covers the bottom of every page: the window is not resized for the IME, so a
+                    // page's LazyColumn keeps its full height and its last items stay under the keyboard where
+                    // scrolling cannot bring them out. Padding the one wrapper that holds the NavHost shrinks the
+                    // content above the keyboard for every page at once, and a page that already scrolls needs no
+                    // change of its own. Zero padding while the keyboard is hidden, so nothing moves otherwise.
+                    modifier = Modifier.imePadding(),
                     bottomBar = {
                         if (!useNavigationRail) {
                             ProfessionalBottomNavBar(
