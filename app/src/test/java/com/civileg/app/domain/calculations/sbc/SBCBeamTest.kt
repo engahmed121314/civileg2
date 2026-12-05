@@ -161,6 +161,20 @@ class SBCBeamTest {
         assertEquals(0.062 * 6.0 * 250.0 / 420.0, SBCBeam.avMinPerSpacing(36.0, 420.0, 250.0), 1e-12)
     }
 
+    @Test
+    fun `Vc sqrt f'c is capped at 8_3 MPa unless the member has minimum web reinforcement`() {
+        // SBC 304-CR-18 22.5.3.1 caps the sqrt(f'c) used in Vc at 8.3 MPa unless 22.5.3.2 allows it, and
+        // 22.5.3.2 allows it for a beam having minimum web reinforcement to 9.6.3.3. At fcu 90, f'c = 72 and
+        // sqrt(f'c) = 8.4853, so the two members differ by 2.2 percent in Vc.
+        // With minimum web reinforcement (a 250 wide beam at Av 1571 against Av,min 313 mm2/m) the real value holds.
+        assertEquals(sqrt(72.0), SBCBeam.sqrtFcForVc(72.0, 1571.0, 313.2), 1e-12)
+        // Without it (a 400 wide beam at Av 378 against Av,min 501 mm2/m) the 8.3 MPa cap applies.
+        assertEquals(8.3, SBCBeam.sqrtFcForVc(72.0, 378.0, 501.0), 1e-12)
+        // The cap binds only above f'c 68.9 (fcu 86.1): at fcu 60, f'c 48, sqrt(f'c) = 6.9282 either way.
+        assertEquals(sqrt(48.0), SBCBeam.sqrtFcForVc(48.0, 0.0, 1e9), 1e-12)
+        assertEquals(sqrt(48.0), SBCBeam.sqrtFcForVc(48.0, 1e6, 0.0), 1e-12)
+    }
+
     // ══════════════════════════════════════════════════════════════════════
     // 3. Shear — Happy Path
     // ══════════════════════════════════════════════════════════════════════
