@@ -12,7 +12,7 @@ import kotlin.math.*
 /**
  * تصميم البلاطة الهوردي (أعصاب اتجاه واحد) حسب SBC 304-CR-2018 — تطبيق مستقل وليس fallback لـ ACI
  *
- * المراجع (كل قيمة منسوبة لنص SBC 304-CR-2018 المطبوع؛ الترقيم القديم §6.4/§7.7 كان من إصدار سابق):
+ * المراجع (كل قيمة منسوبة إلى SBC 304-CR-2018 ببندها أو جدولها أو معادلتها؛ الترقيم القديم §6.4/§7.7 كان من إصدار سابق):
  * - البند 9.8 (أنظمة الأعصاب باتجاه واحد): حدود المقطع 9.8.1.1–9.8.1.4، سماكة الغشاء 9.8.2.1.1/9.8.3.1
  * - البند 9.6.1.2: الحد الأدنى لتسليح انحناء الضلع (يُعامل كجسر غير مسبق الإجهاد)
  * - الجدول 9.3.1.1: التحقق المقبول من الترخيم l/h عبر HordiDeemedToSatisfy
@@ -26,7 +26,7 @@ import kotlin.math.*
 class SBCHordiSlabDesign : HordiSlabDesign {
 
     companion object {
-        // SBC 304-CR-2018 strength reduction factor (Table 21.2.1(a), printed)
+        // SBC 304-CR-2018 strength reduction factor (Table 21.2.1(a))
         private const val PHI_FLEXURE = 0.9
         /** Table 21.2.2, other transverse reinforcement: compression-controlled flexure. Used only when the computed strain state is not tension-controlled. */
         private const val PHI_COMPRESSION = 0.65
@@ -48,7 +48,7 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         private const val MIN_RIB_WIDTH = 100.0        // mm — SBC 304-CR-2018 9.8.1.2
         private const val MAX_CLEAR_RIB_SPACING = 750.0 // mm — SBC 304-CR-2018 9.8.1.4
         /** Joist row of Table 20.6.1.3.1: slabs, joists, walls, not exposed to
-         * weather, Dia 36 and smaller. The engine has no exposure input, so the printed
+         * weather, Dia 36 and smaller. The engine has no exposure input, so the
          * not-exposed joist value is the reported minimum; weather exposure raises it to
          * 40/50 mm by bar diameter and cast-against-ground to 75 mm (same table). */
         private const val COVER_MIN_JOIST = 20.0        // mm
@@ -216,7 +216,7 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         // ══════════════════════════════════════════════════════════════════
         // 5. Shear Design per SBC 304 §4.3
         // ══════════════════════════════════════════════════════════════════
-        // Vc = 0.17*lambda*sqrt(f'c)*bw*d: clause 22.5.6.1 with Nu = 0 (the no-axial Vc is not printed in
+        // Vc = 0.17*lambda*sqrt(f'c)*bw*d: clause 22.5.6.1 with Nu = 0 (the no-axial Vc is not given in
         // 22.5.5.1, which gives only the upper limit), sqrt(f'c) <= 8.3 MPa per 22.5.3.1, lambda = 1.0 (normal
         // weight, 19.2.4), x1.1 for joist construction per 9.8.1.5, phi 0.75 per Table 21.2.1(b).
         val vcRaw = SHEAR_COEFF * min(sqrt(fc), MAX_SQRT_FC) * b * d / 1000.0 // kN
@@ -259,9 +259,9 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         codeNotes.add("Rib: ${ribWidth.toInt()}×${ribHeight.toInt()}mm, d=${String.format("%.0f", d)}mm")
         codeNotes.add("Rib bar layout: ${ribLayout.sentence}")
         codeNotes.add("Main: ${numBars}Ø${barDiameter.toInt()} (${String.format("%.0f", asProvided)} mm²)")
-        codeNotes.add("Topping: Ø${toppingBarDia.toInt()} @ ${toppingSpacing.toInt()}mm mesh (Table 24.4.3.2 ratio ${"%.4f".format(sTempRatio)} of gross area, printed; cap min(4h, 300) per 24.4.3.3)")
+        codeNotes.add("Topping: Ø${toppingBarDia.toInt()} @ ${toppingSpacing.toInt()}mm mesh (Table 24.4.3.2 ratio ${"%.4f".format(sTempRatio)} of gross area; cap min(4h, 300) per 24.4.3.3)")
         codeNotes.add("ρ = ${String.format("%.4f", rhoFinal)}, ρ_min = ${String.format("%.4f", rhoMin)}, ρ_bal = ${String.format("%.4f", rhoBal)}")
-        codeNotes.add("Shear: Vc = 0.17 λ √f'c bw d = ${String.format("%.1f", vcRaw)} kN (22.5.6.1 with Nu = 0, no-axial Vc is not printed in 22.5.5.1), x1.1 (9.8.1.5) = ${String.format("%.1f", Vc)} kN, φ 0.75 (Table 21.2.1), φVc = ${String.format("%.1f", phiVc)} kN vs Vu ${String.format("%.1f", designShear)} kN")
+        codeNotes.add("Shear: Vc = 0.17 λ √f'c bw d = ${String.format("%.1f", vcRaw)} kN (22.5.6.1 with Nu = 0, no-axial Vc is not given in 22.5.5.1), x1.1 (9.8.1.5) = ${String.format("%.1f", Vc)} kN, φ 0.75 (Table 21.2.1), φVc = ${String.format("%.1f", phiVc)} kN vs Vu ${String.format("%.1f", designShear)} kN")
         codeNotes.add("Flexure format: strength-reduction φ on the 22.2 stress block (β1 Table 22.2.2.4.3, εcu 0.003 per 22.2.2.1). φMn = ${String.format("%.1f", phiMnFlexure)} kN.m against Mu = ${String.format("%.1f", designMoment)} kN.m")
         codeNotes.add("Cover = ${coverMm.toInt()}mm (caller input; SBC 304-CR-2018 Table 20.6.1.3.1 joist minimum ${COVER_MIN_JOIST.toInt()}mm${if (coverMm < COVER_MIN_JOIST) " — BELOW MINIMUM" else " satisfied"})")
 
