@@ -355,6 +355,22 @@ class BeamViewModel @Inject constructor(
                     "Bar Bending Schedule" to com.civileg.app.domain.calculations.utils.BbsGenerator.BEAM_BBS_UNAVAILABLE_REASON
                 )
                 res.shearCodeReview?.unresolved?.forEachIndexed { i, u -> resultsMap["Unresolved code item ${i + 1}"] = u }
+                res.bentUp?.let { bu ->
+                    when (bu.status) {
+                        com.civileg.app.domain.calculations.beam.BeamBentUpBars.Status.DESIGNED -> {
+                            resultsMap["Bent-up bars (mark 4)"] = "${bu.bentBars.size} x \u00D8${bu.barDiaMm.toInt()} at ${bu.angleDeg.toInt()} deg; mid-depth crossing " +
+                                bu.bentBars.joinToString(", ") { "%.0f".format(java.util.Locale.US, it.midDepthMm) } + " mm from the support axis"
+                            resultsMap["Bent-up bars: shear carried (each support)"] = "${"%.1f".format(java.util.Locale.US, bu.shearKn)} kN" +
+                                (if (bu.capGoverned) " (code ceiling governs)" else "") + "; ${bu.formula}"
+                            resultsMap["Bent-up bars: anchorage past the support axis"] = "${Math.ceil(bu.anchorageBeyondAxisMm).toInt()} mm still needed (Ld ${"%.0f".format(java.util.Locale.US, bu.anchorageRequiredMm)} mm)"
+                            resultsMap["Bent-up bars: stirrups"] = "not reduced for the bent bars; 45 deg is a choice of this app, positions follow ${bu.reference}"
+                        }
+                        com.civileg.app.domain.calculations.beam.BeamBentUpBars.Status.NONE_POSSIBLE ->
+                            resultsMap["Bent-up bars"] = "none bent: ${bu.reason}"
+                        com.civileg.app.domain.calculations.beam.BeamBentUpBars.Status.NOT_APPLICABLE ->
+                            resultsMap["Bent-up bars"] = bu.reason
+                    }
+                }
                 
                 if (res.stirrups.zones.isNotEmpty()) {
                     res.stirrups.zones.forEachIndexed { i, zone ->
