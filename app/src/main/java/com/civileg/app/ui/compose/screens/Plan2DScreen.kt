@@ -187,7 +187,7 @@ fun Plan2DScreen(
                     // a page that is not its own.
                     PlanDrawing.elementAt(drawing, i, j)
                         ?.takeIf { it.kind == PlanElementKind.FOOTING }
-                        ?.let { onOpenElement(it.id) }
+                        ?.let { onOpenElement(it.elementId) }
                 }
             )
 
@@ -361,7 +361,6 @@ private fun num(value: String, label: String, modifier: Modifier, onChange: (Str
  * mark alone; the type, the size and the count are in the legend under the drawing, because 49 footings
  * each labelled "F12 2200x2200" run into the axis names and into each other.
  */
-@Composable
 /**
  * One toggle per element kind. A hidden layer is not drawn on the page, but its elements are still placed and
  * still counted, so hiding is a view of the same plan and never a deletion.
@@ -389,6 +388,7 @@ private fun PlanLayerToggles(
     }
 }
 
+@Composable
 private fun PlanCanvas(
     drawing: PlanDrawing.Drawing,
     onNode: (Int, Int) -> Unit,

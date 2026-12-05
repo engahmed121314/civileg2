@@ -135,6 +135,14 @@ class Plan2DViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Shows or hides one kind on the plan. The layer is part of the plan, so the change is saved with it;
+     * nothing is deleted, and the quantities keep counting what is placed.
+     */
+    fun setLayerVisible(kind: PlanElementKind, visible: Boolean) {
+        update { it.copy(layers = PlanLayers.withVisibility(it.layers, kind, visible)) }
+    }
+
     fun selectType(kind: PlanElementKind, typeId: String?) {
         _selectedKind.value = kind
         _selectedTypeId.value = typeId
