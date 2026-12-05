@@ -35,7 +35,8 @@ object AppModule {
             Migrations.MIGRATION_11_12,
             Migrations.MIGRATION_12_13,
             Migrations.MIGRATION_13_14,
-            Migrations.MIGRATION_14_15
+            Migrations.MIGRATION_14_15,
+            Migrations.MIGRATION_16_17
         )
         .fallbackToDestructiveMigrationFrom(true, 1, 2, 3, 4, 5)
         .fallbackToDestructiveMigrationOnDowngrade(true)
@@ -47,6 +48,9 @@ object AppModule {
 
     @Provides
     fun providePlan2DDao(database: AppDatabase): Plan2DDao = database.plan2DDao()
+
+    @Provides
+    fun provideBoqDao(database: AppDatabase): BoqDao = database.boqDao()
 
     @Provides
     fun provideProjectDao(database: AppDatabase): ProjectDao = database.projectDao()

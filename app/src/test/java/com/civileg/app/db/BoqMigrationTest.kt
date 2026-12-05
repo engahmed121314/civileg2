@@ -1,0 +1,65 @@
+package com.civileg.app.db
+
+import android.content.Context
+import androidx.room.testing.MigrationTestHelper
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/**
+ * The migration proved by Room itself: a database at version 16 is opened at 17 with nothing but
+ * [Migrations.MIGRATION_16_17] to carry it, and Room's own schema validation is the assertion. If
+ * the SQL and the entities ever disagree, this fails here instead of throwing on a phone.
+ *
+ * It needs version 16's schema exported by the build that sits at version 16, and 17's by the
+ * build of this branch. A missing export fails the test and names the file, because a skip that
+ * reads as coverage is worse than a failure.
+ */
+@RunWith(RobolectricTestRunner::class)
+class BoqMigrationTest {
+
+    @get:Rule
+    val helper = MigrationTestHelper(
+        InstrumentationRegistry.getInstrumentation(),
+        AppDatabase::class.java
+    )
+
+    private val context: Context get() = ApplicationProvider.getApplicationContext()
+
+    /** The exported schema of one version, from the test assets or from the module's schema dir. */
+    private fun schemaFile(version: Int): String =
+        "${AppDatabase::class.java.canonicalName}/$version.json"
+
+    private fun schemaIsExported(version: Int): Boolean {
+        val fromAssets = runCatching { context.assets.open(schemaFile(version)).close() }.isSuccess
+        if (fromAssets) return true
+        return File("schemas", schemaFile(version)).exists()
+    }
+
+    @Test
+    fun aVersion16DatabaseMigratesTo17AndRoomAcceptsIt() {
+        assertTrue(
+            "No exported schema for version 16. Expected " + schemaFile(16) +
+                " in the test assets or in app/schemas. It is written by the build that sits at " +
+                "version 16, which lands before this branch.",
+            schemaIsExported(16)
+        )
+        val name = "boq-migration-16-17.db"
+        helper.createDatabase(name, 16).close()
+
+        val migrated = helper.runMigrationsAndValidate(name, 17, true, Migrations.MIGRATION_16_17)
+        val tables = migrated.query(
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'boq_%' ORDER BY name"
+        ).use { cursor ->
+            buildList { while (cursor.moveToNext()) add(cursor.getString(0)) }
+        }
+        assertEquals(listOf("boq_imports", "boq_lines", "boq_projects"), tables)
+        migrated.close()
+    }
+}

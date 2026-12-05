@@ -66,7 +66,7 @@ fun BOQScreen(
     onNavigateToMasterBbs: (Long) -> Unit = {},
     onNavigateBack: () -> Unit = {}
 ) {
-    var selectedMainTab by remember { mutableIntStateOf(1) }
+    var selectedMainTab by remember { mutableIntStateOf(0) }
     val mainTabs = listOf(stringResource(R.string.boq_title), stringResource(R.string.boq_subtitle))
     val errorMessage by boqViewModel.errorMessage.observeAsState()
     val isLoading by boqViewModel.isLoading.observeAsState(false)
@@ -102,13 +102,57 @@ fun BOQScreen(
             }
 
             when (selectedMainTab) {
-                0 -> DesignsBOQContent(
-                    projectViewModel, 
-                    onNavigateToSummary = onNavigateToSummary,
-                    onNavigateToExecution = onNavigateToExecution,
-                    onNavigateToMasterBbs = onNavigateToMasterBbs,
-                    projectId = projectId
-                )
+                // Tab 1 is the quantities page: the imported price table, the catalogue and the
+                // estimate. The ratio estimator is one card at its top, and tab 2 stays as it was.
+                0 -> {
+                    var savedOpen by remember { mutableStateOf(false) }
+                    Column {
+                        // The way back into a saved estimate. Collapsed by default so the estimate
+                        // in hand is what the page opens on, and never unreachable.
+                        Card(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+                            )
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { savedOpen = !savedOpen }
+                                    .padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    AppText(stringResource(R.string.boqws_saved), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    AppText(
+                                        stringResource(R.string.boqws_saved_hint),
+                                        fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Icon(Icons.Default.ArrowDropDown, contentDescription = null)
+                            }
+                        }
+                        if (savedOpen) {
+                            Box(modifier = Modifier.weight(1f)) {
+                                DesignsBOQContent(
+                                    projectViewModel,
+                                    onNavigateToSummary = onNavigateToSummary,
+                                    onNavigateToExecution = onNavigateToExecution,
+                                    onNavigateToMasterBbs = onNavigateToMasterBbs,
+                                    projectId = projectId
+                                )
+                            }
+                        } else {
+                            Box(modifier = Modifier.weight(1f)) {
+                                BoqWorkspaceContent(
+                                    projectId = projectId,
+                                    onOpenEstimator = { selectedMainTab = 1 }
+                                )
+                            }
+                        }
+                    }
+                }
                 1 -> SmartEstimatorProContent(boqViewModel)
             }
         }

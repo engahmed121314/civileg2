@@ -31,9 +31,12 @@ import androidx.room.TypeConverters
         ExportEntity::class,
         ProjectSite::class,
         Plan2DEntity::class,
-        Plan2DElementEntity::class
+        Plan2DElementEntity::class,
+        BoqProjectEntity::class,
+        BoqLineEntity::class,
+        BoqImportEntity::class
     ],
-    version = 15,
+    version = 17,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -59,6 +62,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun exportDao(): ExportDao
     abstract fun projectSiteDao(): ProjectSiteDao
     abstract fun plan2DDao(): Plan2DDao
+    abstract fun boqDao(): BoqDao
 
     companion object {
         @Volatile
@@ -80,7 +84,8 @@ abstract class AppDatabase : RoomDatabase() {
                     Migrations.MIGRATION_11_12,
                     Migrations.MIGRATION_12_13,
                     Migrations.MIGRATION_13_14,
-                    Migrations.MIGRATION_14_15
+                    Migrations.MIGRATION_14_15,
+                    Migrations.MIGRATION_16_17
                 )
                 .fallbackToDestructiveMigrationFrom(true, 1, 2, 3, 4, 5)
                 .fallbackToDestructiveMigrationOnDowngrade(true)

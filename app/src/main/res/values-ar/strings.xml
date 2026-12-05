@@ -3656,4 +3656,43 @@
     <string name="qt_tool_plaster_paint_sub">كميات المحارة والدهان</string>
     <string name="qt_group_design_title">حاسبات التصميم السريع</string>
     <string name="qt_group_site_title">حاسبات الموقع والكميات</string>
+
+    <!-- Quantities page: the imported price table and the priced estimate -->
+    <string name="boqws_import_price">استيراد جدول الأسعار</string>
+    <string name="boqws_import_items">استيراد أسعار البنود</string>
+    <string name="boqws_import_hint">جدول الأسعار يُستورد من ملف. لا يتم تسعير أي بند قبل استيراد الجدول.</string>
+    <string name="boqws_basis">أساس الأسعار</string>
+    <string name="boqws_imported">تم استيراد %1$s: %2$d صف، %3$d مرفوض</string>
+    <string name="boqws_no_table">لم يتم استيراد جدول أسعار بعد</string>
+    <string name="boqws_new_estimate">تقدير جديد</string>
+    <string name="boqws_estimate_name">اسم التقدير</string>
+    <string name="boqws_country">الدولة</string>
+    <string name="boqws_quantity">الكمية</string>
+    <string name="boqws_unit">الوحدة</string>
+    <string name="boqws_rate">سعر الوحدة</string>
+    <string name="boqws_amount">القيمة</string>
+    <string name="boqws_not_measured">لم تُقَس</string>
+    <string name="boqws_price_source">مصدر السعر</string>
+    <string name="boqws_source_direct">صف سعر</string>
+    <string name="boqws_source_composite">سعر مركب</string>
+    <string name="boqws_source_old">سعر قديم للمراجعة</string>
+    <string name="boqws_source_none">بدون سعر</string>
+    <string name="boqws_choose_price">اختيار السعر</string>
+    <string name="boqws_price_none">بدون سعر</string>
+    <string name="boqws_price_recipe">حسب ملف البنود المستورد</string>
+    <string name="boqws_price_old">سعر البند القديم للمراجعة</string>
+    <string name="boqws_price_row">صف من جدول الأسعار</string>
+    <string name="boqws_parameter_needed">مطلوب: %1$s</string>
+    <string name="boqws_subtotal">الإجمالي</string>
+    <string name="boqws_count_priced">%1$d مسعّر</string>
+    <string name="boqws_count_open">%1$d بدون سعر أو كمية</string>
+    <string name="boqws_totals_incomplete">الإجمالي غير مكتمل: %1$d بند لم يُستكمل</string>
+    <string name="boqws_export">تصدير إلى Excel</string>
+    <string name="boqws_search">بحث في البنود</string>
+    <string name="boqws_data_issue">خطأ في المصدر لم يُصحَّح</string>
+    <string name="boqws_recipe_month_mismatch">ملف البنود يخص شهرًا مختلفًا عن الأسعار، لذلك لا يُطبَّق</string>
+    <string name="boqws_row_no">صف %1$d</string>
+    <string name="boqws_clear">مسح</string>
+    <string name="boqws_saved">المقايسات المحفوظة</string>
+    <string name="boqws_saved_hint">افتح مقايسة محفوظة أو ابدأ واحدة جديدة</string>
 </resources>
