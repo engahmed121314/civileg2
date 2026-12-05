@@ -68,10 +68,16 @@ sealed class SlabType(val displayName: String, val codeReference: String) : Parc
         val shortSpan: Double,
         val longSpan: Double,
         val tendonType: TendonType,
+        /** Effective prestress force after losses, kN per metre of width. */
         val prestressForce: Double,
+        /** Tendon distance below the section centroid at midspan, mm. */
         val eccentricity: Double,
-        val supportConditions: @RawValue SlabSupportConditions
-    ) : SlabType("Post-Tensioned Slab", "ACI 318-24 / ECP 203-9")
+        val supportConditions: @RawValue SlabSupportConditions,
+        /** Tendon area, mm2 per metre. Null when not entered: ultimate flexure is then NOT ASSESSED. */
+        val tendonAreaMm2PerM: Double? = null,
+        /** Tendon ultimate strength fpu, MPa. Null when not entered. */
+        val tendonStrengthMpa: Double? = null
+    ) : SlabType("Post-Tensioned Slab", "ACI 318-14 / SBC 304-CR-2018")
 
     @Parcelize
     data class FlatPlate(
