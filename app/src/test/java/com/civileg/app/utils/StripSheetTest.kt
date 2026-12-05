@@ -13,7 +13,8 @@ class StripSheetTest {
                 ElementDxfDrawings.SheetBar(16.0, 6, 180.0),
                 ElementDxfDrawings.SheetBar(12.0, 5, 200.0),
                 ElementDxfDrawings.SheetBar(12.0, 31, 193.0),
-                listOf("note one")
+                listOf("note one"),
+                code = "ECP"
             )
         )
         assertTrue(d.contains("C1") && d.contains("C2"))
@@ -37,7 +38,8 @@ class StripSheetTest {
                 ElementDxfDrawings.SheetBar(12.0, 8, 207.0),
                 ElementDxfDrawings.SheetBar(12.0, 8, 207.0),
                 ElementDxfDrawings.SheetBar(12.0, 25, 204.0),
-                listOf("note one")
+                listOf("note one"),
+                code = "ECP"
             )
         )
         assertTrue(d.contains("SECTION A-A"))

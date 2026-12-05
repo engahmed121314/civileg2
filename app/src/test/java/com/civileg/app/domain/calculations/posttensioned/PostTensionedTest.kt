@@ -229,10 +229,10 @@ class PostTensionedTest {
         // sqrt(fcu/gamma_c) term and the demand is already factored at 1.4 and 1.6.
         val input = beamInput()
         val ultimate = ecp.checkUltimateStrength(input, ecp.calculateLosses(input))
-        assertTrue(ultimate.requiredShear > 0.0)
+        assertTrue(ultimate.requiredShear!! > 0.0)
         assertTrue(ultimate.shearCapacity > 0.0)
         assertTrue(ultimate.shearUtilization.isFinite())
-        assertEquals(ultimate.requiredShear / ultimate.shearCapacity, ultimate.shearUtilization, 1e-9)
+        assertEquals(ultimate.requiredShear!! / ultimate.shearCapacity, ultimate.shearUtilization, 1e-9)
         assertNull(ultimate.requiredStirrups)
         assertTrue(ultimate.notes.any { it.contains("Eq 5-21 gate") })
         assertTrue(ultimate.notes.any { it.contains("for shear") })
@@ -404,7 +404,7 @@ class PostTensionedTest {
         assertTrue(ultimate.shearUtilization.isFinite())
         // The utilization is the measured q_u/q_cu, never the 2.0 failure marker and never NaN.
         assertTrue(ultimate.shearUtilization in 0.0..2.0)
-        assertEquals(ultimate.requiredShear / ultimate.shearCapacity, ultimate.shearUtilization, 1e-9)
+        assertEquals(ultimate.requiredShear!! / ultimate.shearCapacity, ultimate.shearUtilization, 1e-9)
     }
 
     // ═══════════════════════════════════════════════════════════════

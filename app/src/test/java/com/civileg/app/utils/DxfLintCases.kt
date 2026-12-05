@@ -30,7 +30,7 @@ object DxfLintCases {
         SheetCase("beam sheet 300x600 span 5.0 m") {
             ElementDxfDrawings.beamSheet(
                 "BEAM B1", 300.0, 600.0, 5000.0, 25.0, 20.0, 4, 16.0, 2, 8.0, 100.0, 200.0,
-                fyMpa = 400.0, fcuMpa = 30.0
+                fyMpa = 400.0, fcuMpa = 30.0, code = "ECP"
             )
         }
     )
@@ -77,10 +77,10 @@ object DxfLintCases {
     private val footing = listOf(
         LintCase("footing section 2.0 m") { ElementDxfDrawings.footingSection("FOOTING ISOLATED", 2000.0, 500.0, 75.0, 16.0, 150.0, 300.0) },
         SheetCase("footing sheet 2.0 x 2.0 m") {
-            ElementDxfDrawings.footingSheet("FOOTING SQ", 2000.0, 2000.0, 500.0, 75.0, 16.0, 200.0, 300.0, 500.0, fyMpa = 400.0, fcuMpa = 30.0)
+            ElementDxfDrawings.footingSheet("FOOTING SQ", 2000.0, 2000.0, 500.0, 75.0, 16.0, 200.0, 300.0, 500.0, fyMpa = 400.0, fcuMpa = 30.0, code = "ECP")
         },
         SheetCase("footing sheet 1.8 x 2.6 m") {
-            ElementDxfDrawings.footingSheet("FOOTING RECT", 1800.0, 2600.0, 600.0, 75.0, 16.0, 200.0, 300.0, 500.0, fyMpa = 400.0, fcuMpa = 30.0)
+            ElementDxfDrawings.footingSheet("FOOTING RECT", 1800.0, 2600.0, 600.0, 75.0, 16.0, 200.0, 300.0, 500.0, fyMpa = 400.0, fcuMpa = 30.0, code = "ECP")
         },
         // ECP footing wider than the 12 m stock: both mesh marks split with ECP lap splices (layout exercise of the segment lines).
         SheetCase("footing sheet ECP 14.0 m stock laps") {
@@ -125,14 +125,16 @@ object DxfLintCases {
                 "STRIP", 6000.0, 1000.0, 700.0, 50.0,
                 listOf(Triple(1000.0, 400.0, 400.0), Triple(5000.0, 400.0, 400.0)), 300.0,
                 ElementDxfDrawings.SheetBar(16.0, 6, 180.0), ElementDxfDrawings.SheetBar(12.0, 5, 200.0), ElementDxfDrawings.SheetBar(12.0, 31, 193.0),
-                listOf("note one")
+                listOf("note one"),
+                code = "ECP"
             )
         },
         SheetCase("strip 5.0 m under wall") {
             ElementDxfDrawings.stripSheet(
                 "STRIP", 5000.0, 1500.0, 500.0, 50.0, emptyList(), 300.0,
                 ElementDxfDrawings.SheetBar(12.0, 8, 207.0), ElementDxfDrawings.SheetBar(12.0, 8, 207.0), ElementDxfDrawings.SheetBar(12.0, 25, 204.0),
-                listOf("note one")
+                listOf("note one"),
+                code = "ECP"
             )
         },
         // ECP strip longer than the 12 m stock: the longitudinal bars split with ECP lap splices.
@@ -158,7 +160,8 @@ object DxfLintCases {
                 "STRAP FOOTING", 5000.0, 300.0, 600.0, 300.0, 300.0,
                 ElementDxfDrawings.StrapPad(1500.0, 1200.0, 500.0, 8, 16.0, 160.0),
                 ElementDxfDrawings.StrapPad(1800.0, 1800.0, 550.0, 10, 16.0, 180.0),
-                400.0, 700.0, 60.0, 4, 20.0, 3, 20.0, 8.0, 150.0
+                400.0, 700.0, 60.0, 4, 20.0, 3, 20.0, 8.0, 150.0,
+                code = "ECP"
             )
         },
         SheetCase("rib slab 6.0 x 5.0 m") {
