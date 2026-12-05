@@ -346,6 +346,21 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
     /** Short upward swipe (30% of the viewport) so LazyColumn items are never skipped between two reads. */
     fun smallUp() { runCatching { page().performTouchInput { swipeUp(startY = height * 0.65f, endY = height * 0.35f, durationMillis = 250) } } }
     fun exists(m: SemanticsMatcher) = rule.onAllNodes(m).fetchSemanticsNodes().isNotEmpty()
+
+    /**
+     * Every node a matcher reaches, one line each, with its bounds, its text and its test tag.
+     *
+     * A click on index zero is only a reading of the intended control when exactly one node matched. Two result cards
+     * on one page can carry a button with the same label - the bolted and the welded connection cards both label their
+     * export with the same string - and when both sit in the tree, tree order decides which one is pressed, not the
+     * card the case designed. Writing the matches before the tap turns that from an assumption into evidence.
+     */
+    fun nodeFacts(m: SemanticsMatcher): List<String> =
+        rule.onAllNodes(m).fetchSemanticsNodes().mapIndexed { i, n ->
+            i.toString() + ": bounds=" + n.boundsInRoot +
+                " text=\"" + (n.config.getOrNull(SemanticsProperties.Text)?.joinToString(" / ") { it.text } ?: "") + "\"" +
+                " tag=" + (n.config.getOrNull(SemanticsProperties.TestTag) ?: "-")
+        }
     /** Reach, then click with the bounds guard: the one call a test needs for a control that may sit below the fold. */
     fun click(m: SemanticsMatcher) { reach(m); clickGuarded(rule.onAllNodes(m)[0], m.description) }
     fun tap(m: SemanticsMatcher) = click(m)

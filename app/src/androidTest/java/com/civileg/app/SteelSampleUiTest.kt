@@ -315,6 +315,11 @@ class SteelSampleUiTest {
         try {
             k.settleForeground()
             scrollToAll(button)
+            // Which control is actually pressed, as the tree holds it. The report button's label sits on the bolted card
+            // and on the weld card alike, so every match is written with its bounds and its text before the tap: one
+            // node means the press reached the card this case designed, and more than one means tree order chose it.
+            val pressable = k.nodeFacts(button and hasClickAction())
+            File(k.out, name + "-tap-nodes.txt").writeText(pressable.joinToString("\n"))
             k.tapClickable(button)
             val deadline = System.currentTimeMillis() + 60000
             var f: File? = null
@@ -334,9 +339,13 @@ class SteelSampleUiTest {
                     d.absolutePath + " -> " + (d.listFiles()?.joinToString(",") { it.name } ?: "?")
                 }
                 val log = logcat()
-                File(k.out, name + "-state.txt").writeText("dirs: " + listing + "\n\n" + log)
+                File(k.out, name + "-state.txt").writeText(
+                    "dirs: " + listing + "\n\nbutton nodes (" + pressable.size + "):\n" +
+                        pressable.joinToString("\n") + "\n\n" + log
+                )
                 k.failures += "EXPORT " + name + ": no .pdf appeared in cache, files, Documents or Downloads within 60 s" +
                     " (PDF open intents seen: " + viewer.hits + ")\n  dirs: " + listing +
+                    "\n  button nodes (" + pressable.size + "):\n    " + pressable.joinToString("\n    ") +
                     "\n  log tail:\n    " + log.lines().takeLast(25).joinToString("\n    ")
                 return
             }
