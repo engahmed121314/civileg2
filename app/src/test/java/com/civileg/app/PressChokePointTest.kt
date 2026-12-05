@@ -17,6 +17,11 @@ import org.junit.Test
  *
  * This is a source check, not a behavioural one: it can see a raw performClick, it cannot see a press that goes
  * through some other API. The runtime counter in SampleKit covers the presses that do run.
+ *
+ * What the choke point now covers, counted on test/reach-guard-press: 95 app press call sites in 13 test files, all
+ * of them ending at SampleKit.press() or SampleKit.pressOnClick(). None is unguarded. Three further presses exist
+ * outside the app's tree - the system ANR dismissals below - and they are named by a test of their own, because the
+ * reach rule measures a control against the app's page root and cannot judge another process's dialog.
  */
 class PressChokePointTest {
 
@@ -85,6 +90,26 @@ class PressChokePointTest {
             "A press site was removed. Lower press-sites-baseline.txt in this commit so the count can only go down.\n" +
                 shrunk.joinToString("\n"),
             shrunk.isEmpty()
+        )
+    }
+
+    /**
+     * The presses that are not the app's. A system ANR dialog ("Pixel Launcher isn't responding") is another
+     * process's window: the reach rule compares a control with the app's page root and the navigation bars, and
+     * applying it to a dialog button would judge that button by a layout it is not in. They are named here rather
+     * than wrapped, so a fourth one cannot appear without this list changing.
+     */
+    @Test
+    fun pressesOutsideTheAppTreeAreNamed() {
+        val root = repoRoot()
+        val files = root.walkTopDown().filter { it.isFile && it.name.endsWith(".kt") }
+            .filter { f -> f.readLines().any { it.contains("ACTION_CLICK") } }
+            .map { it.name }.toList().sorted()
+        assertEquals(
+            "A press outside the app's tree was added or removed. These are system-dialog dismissals, not page " +
+                "controls, and the reach rule cannot judge them; change this list deliberately.",
+            listOf("DrawingSampleUiTest.kt", "ReachabilityUiTest.kt", "TypographySampleUiTest.kt"),
+            files
         )
     }
 
