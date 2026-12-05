@@ -116,8 +116,9 @@ private fun rememberStepLocalizer(): (String) -> String {
         "OK with punching shear reinforcement (Vu > Vc without it)" to stringResource(R.string.stp_fs_ok_reinf),
         "Exceeds limit" to stringResource(R.string.stp_fs_exceeds),
         "Deflection (estimate)" to stringResource(R.string.stp_fs_defl_est),
-        "Not assessed" to stringResource(R.string.stp_not_assessed_lc),
-        "NOT ASSESSED" to stringResource(R.string.stp_not_assessed),
+        // The engines say "did not run"; the older wording stays mapped below because a saved design
+        // carries the text it was calculated with.
+        "did not run" to stringResource(R.string.stp_not_assessed),
         "t ≥ tmin (code crack/serviceability)" to stringResource(R.string.stp_t_min),
         "at water depth" to stringResource(R.string.stp_at_depth),
         "checks passed" to stringResource(R.string.stp_checks_passed),
@@ -179,7 +180,7 @@ private fun rememberStepLocalizer(): (String) -> String {
  */
 private fun CalculationStep.reportsNoAssessment(): Boolean {
     val text = "$title $subtitle $formula $formulaWithValues $result"
-    return text.contains("not assessed", ignoreCase = true)
+    return text.contains("not assessed", ignoreCase = true) || text.contains("did not run", ignoreCase = true)
 }
 
 @Composable
