@@ -255,6 +255,55 @@ fun ColumnScreen(
             }
 
             item {
+                // ECP slenderness inputs. No default on purpose: a default bracing condition or end restraint would be a
+                // design decision taken for the engineer. Blank means the slenderness row reads not assessed and says so;
+                // every other check on the page still runs.
+                if (uiState.designCode == DesignCode.ECP) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.4f)),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            AppText(stringResource(R.string.column_slenderness_title), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                            AppText(stringResource(R.string.column_slenderness_required), style = MaterialTheme.typography.labelSmall)
+                            Spacer(Modifier.height(8.dp))
+                            AppText(stringResource(R.string.column_bracing), style = MaterialTheme.typography.labelMedium)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                                FilterChip(
+                                    selected = uiState.bracing == "BRACED",
+                                    onClick = { viewModel.updateBracing(if (uiState.bracing == "BRACED") "" else "BRACED") },
+                                    label = { AppText(stringResource(R.string.column_bracing_braced), fontSize = AppFontSize.Caption) }
+                                )
+                                FilterChip(
+                                    selected = uiState.bracing == "UNBRACED",
+                                    onClick = { viewModel.updateBracing(if (uiState.bracing == "UNBRACED") "" else "UNBRACED") },
+                                    label = { AppText(stringResource(R.string.column_bracing_unbraced), fontSize = AppFontSize.Caption) }
+                                )
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            AppText(stringResource(R.string.column_end_condition), style = MaterialTheme.typography.labelMedium)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                                listOf(
+                                    "FIXED_FIXED" to R.string.column_end_fixed_fixed,
+                                    "FIXED_PINNED" to R.string.column_end_fixed_pinned,
+                                    "PINNED_PINNED" to R.string.column_end_pinned_pinned
+                                ).forEach { (key, labelRes) ->
+                                    FilterChip(
+                                        selected = uiState.endCondition == key,
+                                        onClick = { viewModel.updateEndCondition(if (uiState.endCondition == key) "" else key) },
+                                        label = { AppText(stringResource(labelRes), fontSize = AppFontSize.Caption) }
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            AppText(stringResource(R.string.column_slenderness_alpha_note), style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }
+            }
+
+            item {
                 FormErrorSummary(form)
                 AppButton(
                     label = stringResource(R.string.column_design_now),
@@ -741,7 +790,14 @@ private fun ColumnResultCard(result: CalculatorEngine.ColumnResult) {
             
             ResultDataRow(stringResource(R.string.column_applied_pu), "${String.format("%.1f", result.appliedAxial)} kN")
             ResultDataRow(stringResource(R.string.column_axial_capacity), result.axialCapacityLabel)
-            if (result.isSlender) {
+            if (!result.slendernessAssessed) {
+                // Not assessed is a state of its own: printing a lambda and a "short" tag from a result that was never
+                // checked is the failure this row exists to prevent. The reason names the missing input.
+                ResultDataRow(
+                    stringResource(R.string.column_slenderness),
+                    result.slendernessNotAssessedReason ?: stringResource(R.string.column_slenderness_not_assessed)
+                )
+            } else if (result.isSlender) {
                 ResultDataRow(stringResource(R.string.column_slenderness), "${String.format("%.1f", result.slenderness)} (${stringResource(R.string.column_slender_tag)})")
             } else {
                 ResultDataRow(stringResource(R.string.column_slenderness), "${String.format("%.1f", result.slenderness)} (${stringResource(R.string.column_short_tag)})")
