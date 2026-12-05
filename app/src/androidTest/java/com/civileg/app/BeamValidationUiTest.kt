@@ -12,6 +12,16 @@ import java.io.File
 import java.util.Locale
 class BeamValidationUiTest {
  @get:Rule val rule=createAndroidComposeRule<MainActivity>()
+ /** The PDF viewer monitor. It is installed before the export click and has to stay installed until the last step has
+  *  read the compose tree: the report is written before the open intent is fired, so a monitor removed the moment the
+  *  file appears can be gone before the intent arrives. The viewer then opens, the app is backgrounded, and the next read
+  *  of the tree finds no hierarchy (run 47471682019: the PDF assertions passed, then :126 threw "No compose hierarchies
+  *  found in the app"). Removed after every outcome, so it never leaks into the next test in the same instrumentation. */
+ private var viewer:android.app.Instrumentation.ActivityMonitor?=null
+ @org.junit.After fun dropViewerMonitor() {
+  viewer?.let {InstrumentationRegistry.getInstrumentation().removeMonitor(it)}
+  viewer=null
+ }
  private val ctx get()=InstrumentationRegistry.getInstrumentation().targetContext
  private fun ar(id:Int):String {
   val c=Configuration(ctx.resources.configuration);c.setLocale(Locale("ar"))
@@ -108,12 +118,10 @@ class BeamValidationUiTest {
   // asserting absence: waitForIdle does not wait for that coroutine, so absence was a race against it.
   val before=documents.listFiles().orEmpty().filter {it.extension=="pdf"}.map{it.name}.toSet()
   // The app opens the finished PDF in a viewer; swallow that intent so the app stays in front for the steps below.
-  val viewer=InstrumentationRegistry.getInstrumentation().addMonitor(
+  viewer=InstrumentationRegistry.getInstrumentation().addMonitor(
    android.content.IntentFilter(android.content.Intent.ACTION_VIEW).apply {addDataType("application/pdf")},null,true)
-  val pdf=try {
-   reveal(hasText(ar(R.string.pdf_report)));pdfClicks++;rule.onNodeWithText(ar(R.string.pdf_report)).performClick()
-   awaitNewBeamPdf(documents,before,60_000)
-  } finally {InstrumentationRegistry.getInstrumentation().removeMonitor(viewer)}
+  reveal(hasText(ar(R.string.pdf_report)));pdfClicks++;rule.onNodeWithText(ar(R.string.pdf_report)).performClick()
+  val pdf=awaitNewBeamPdf(documents,before,60_000)
   val issued=pdf ?: run {
    val d=diag(documents,before)
    runCatching {File(out,"pdf-status.txt").writeText("NO COMPLETED PDF within 60s\n"+d)}
@@ -123,6 +131,9 @@ class BeamValidationUiTest {
   assertTrue("Beam PDF has no not-fully-checked status banner",text.contains("NOT FULLY CHECKED")||text.contains("also not assessed"))
   assertTrue("Beam PDF claims compliance while acceptance is incomplete",!text.contains("Design Complies with Code"))
   File(out,"pdf-status.txt").writeText("Actual Beam PDF button invoked. PDF issued (${issued.name}) with a not-fully-checked status banner; no compliance claim. Not engineering acceptance.\n")
+  // The last step reads the compose tree through the activity's window, so the activity has to be the resumed one when it
+  // runs. Waiting on the activity names that precondition instead of failing later with a missing hierarchy.
+  rule.waitUntil(20_000) {rule.activity.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)}
   reveal(hasTestTag("field_width"));rule.onNodeWithTag("field_width").performTextReplacement("300")
   rule.waitForIdle();rule.onNodeWithText(ar(R.string.beam_results_economy)).assertDoesNotExist()
   File(ctx.filesDir,"drawing-samples/beam").apply{mkdirs()}.resolve("validation.txt").writeText(
