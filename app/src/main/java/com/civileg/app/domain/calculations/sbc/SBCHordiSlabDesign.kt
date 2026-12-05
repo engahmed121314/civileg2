@@ -133,7 +133,11 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         // joist value is a reported minimum, not a substitute. (The old §7.7 citation and the
         // seismic-keyed 50 mm were the previous SBC edition's numbering; the 2018 text has no
         // seismic-specific cover.)
-        if (coverMm < COVER_MIN_JOIST) {
+        // A code minimum binds the verdict, not only the warning list: a member whose cover is below
+        // Table 20.6.1.3.1 does not comply with the code, so the page cannot report it SAFE with the
+        // shortfall sitting beside the pass.
+        val coverOk = coverMm >= COVER_MIN_JOIST
+        if (!coverOk) {
             warnings.add("Supplied cover ${coverMm.toInt()} mm is below the SBC 304-CR-2018 Table 20.6.1.3.1 minimum ${COVER_MIN_JOIST.toInt()} mm for joists not exposed to weather — geometry uses the supplied cover; increase cover")
         }
 
@@ -283,7 +287,7 @@ class SBCHordiSlabDesign : HordiSlabDesign {
             barSpacing = if (numBars > 1) ribWidth / (numBars - 1) else ribWidth,
             minThickness = totalThickness,
             shearCapacity = phiVc,
-            isSafe = isGeometrySafe && isShearSafe && isFlexureSafe && ribLayoutOk && discriminant > 0 && rhoFinal <= rhoBal * 1.5 && serv.assessed && serv.safe && bondAssessed,
+            isSafe = isGeometrySafe && coverOk && isShearSafe && isFlexureSafe && ribLayoutOk && discriminant > 0 && rhoFinal <= rhoBal * 1.5 && serv.assessed && serv.safe && bondAssessed,
             utilizationRatio = if (RnBal > 0) Rn / RnBal else 2.0,
             warnings = warnings,
             missingInputWarnings = missingInputWarnings,
@@ -291,7 +295,7 @@ class SBCHordiSlabDesign : HordiSlabDesign {
             bondClassAssessed = bondAssessed,
             barBondClass = barBondClass, // caller selection carried for traceability
             serviceabilityAssessed = serv.assessed, // Table 9.3.1.1 deemed-to-satisfy performed
-            assessedFailure = !(isGeometrySafe && ribLayoutOk && discriminant > 0 && isShearSafe && isFlexureSafe && rhoFinal <= rhoBal * 1.5) || (serv.evaluated && !serv.safe),
+            assessedFailure = !(isGeometrySafe && coverOk && ribLayoutOk && discriminant > 0 && isShearSafe && isFlexureSafe && rhoFinal <= rhoBal * 1.5) || (serv.evaluated && !serv.safe),
             utilizationIsFailureMarker = !(RnBal > 0), // the 2.0 fallback, no measured ratio
             utilizationMarkerCheck = if (!(RnBal > 0)) "balanced-section strength ratio not formed (SBC 304-CR-2018 balanced reinforcement, input outside the computed range)" else null
         )
