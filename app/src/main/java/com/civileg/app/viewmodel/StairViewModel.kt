@@ -166,6 +166,9 @@ class StairViewModel @Inject constructor(
     fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
         val currentResult = _result.value ?: return null
         if (!com.civileg.app.utils.StairResultGate.isDesignUsable(currentResult.analysisStatus)) return null
+        // The cantilever step has no sheet yet: its section is not the flight section, and drawing a
+        // flight for a cantilever would show a member the design does not have.
+        if (currentResult.type == CalculatorEngine.StairType.CANTILEVER) return null
         // Same geometry as CalculatorEngine.designStaircase: span in metres, riser and tread in mm.
         val geometry = StairFlightGeometry.from(currentResult.span, currentResult.riser, currentResult.tread)
         val pdfCover = when (currentResult.code) {
