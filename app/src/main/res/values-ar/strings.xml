@@ -2744,6 +2744,7 @@
     <string name="chk_st_shear_cap" formatted="false">مقاومة القص</string>
     <string name="chk_st_shear_conc" formatted="false">القص (خرسانة فقط، معادلة 4-29)</string>
     <string name="chk_st_waist_a35" formatted="false">سمك البلاطة المائلة ≥ a/35 (ECP 203-2025 معادلة 6-6a، حد أدنى للبلاطة في اتجاه واحد، بالقياس)</string>
+    <string name="chk_st_waist_a10" formatted="false">سمك البلاطة المائلة ≥ a/10 (ECP 203-2025 معادلة 6-6a، حد أدنى للبلاطة الكابولية، بالقياس)</string>
     <string name="chk_st_comfort" formatted="false">2R + G (الراحة)</string>
     <string name="chk_st_riser" formatted="false">ارتفاع القائمة ≤ 180 مم</string>
     <string name="chk_st_going" formatted="false">عرض النائمة ≥ 250 مم</string>

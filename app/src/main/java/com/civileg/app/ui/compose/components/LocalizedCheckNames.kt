@@ -39,6 +39,7 @@ private val checkNameResources: Map<String, Int> = mapOf(
     "Shear Capacity" to R.string.chk_st_shear_cap,
     "Shear (concrete-only, Eq. 4-29)" to R.string.chk_st_shear_conc,
     "Waist >= a/35 (ECP 203-2025 Eq. 6-6a one-way slab minimum, analogy)" to R.string.chk_st_waist_a35,
+    "Waist >= a/10 (ECP 203-2025 Eq. 6-6a cantilever slab minimum, analogy)" to R.string.chk_st_waist_a10,
     "2R + G (Comfort)" to R.string.chk_st_comfort,
     "Riser ≤ 180mm" to R.string.chk_st_riser,
     "Going ≥ 250mm" to R.string.chk_st_going,

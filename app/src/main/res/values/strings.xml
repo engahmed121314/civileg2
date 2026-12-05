@@ -2741,6 +2741,7 @@
     <string name="chk_st_shear_cap" formatted="false">Shear Capacity</string>
     <string name="chk_st_shear_conc" formatted="false">Shear (concrete-only, Eq. 4-29)</string>
     <string name="chk_st_waist_a35" formatted="false">Waist >= a/35 (ECP 203-2025 Eq. 6-6a one-way slab minimum, analogy)</string>
+    <string name="chk_st_waist_a10" formatted="false">Waist >= a/10 (ECP 203-2025 Eq. 6-6a cantilever slab minimum, analogy)</string>
     <string name="chk_st_comfort" formatted="false">2R + G (Comfort)</string>
     <string name="chk_st_riser" formatted="false">Riser ≤ 180mm</string>
     <string name="chk_st_going" formatted="false">Going ≥ 250mm</string>
