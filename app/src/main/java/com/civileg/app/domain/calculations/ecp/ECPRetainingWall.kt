@@ -187,7 +187,7 @@ class ECPRetainingWall : RetainingWallDesign {
 
         // Shear check
         val qu = Vu * 1000 / (b * d)
-        val qcu = 0.16 * sqrt(fcu / GAMMA_C)  // ECP 203-2025 Eq 4-29 (printed 4-19): concrete shear strength, no shear reinf
+        val qcu = 0.16 * sqrt(fcu / GAMMA_C)  // ECP 203-2025 Eq 4-29: concrete shear strength, no shear reinf
         val qcuLimit = 0.45 * sqrt(fcu / GAMMA_C)  // ECP 203
         val needStirrups = qu > qcu  // ECP 203: direct comparison
 
@@ -212,7 +212,7 @@ class ECPRetainingWall : RetainingWallDesign {
         val toeRebarStr = "${toeBars.first}\u03A6${toeBars.second}"
 
         // Heel design
-        // ECP 203-2025 Eq 3-3 (printed 3-3): 1.4.D + 1.6.L - the soil over the heel is dead
+        // ECP 203-2025 Eq 3-3: 1.4.D + 1.6.L - the soil over the heel is dead
         // load and the surcharge is live load, so each part takes its own factor instead of
         // multiplying the sum by 1.4.
         val heelSoilLoad = (H - tFooting) * gamma
