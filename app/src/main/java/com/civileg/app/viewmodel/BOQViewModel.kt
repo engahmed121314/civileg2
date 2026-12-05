@@ -251,22 +251,11 @@ if (spanX > 0 && spanY > 0 && thickness > 0 && mainDia > 0 && mainSpacing > 0 &&
                     // empty and the aggregate fallback (the saved design's own totals) answers instead.
 if (w > 0 && d > 0 && span > 0 && mainDia > 0 && stirDia > 0 && stirSp > 0 && tieDia > 0 && tieSp > 0 && astProvided > 0) {
                         calculateElementBoq.calculateBeamBoq(
-                            w, d, span,
-                            ReinforcementResult(
-                                astRequired = astRequired,
-                                astProvided = astProvided,
-                                barDiameter = mainDia,
-                                numberOfBars = mainBars,
-                                tiesDiameter = tieDia,
-                                tiesSpacing = tieSp,
-                                isSafe = true,
-                                utilizationRatio = 0.5
-                            ),
-                            ShearReinforcementResult(
-                                stirrupDiameter = stirDia,
-                                stirrupSpacing = stirSp
-                            ),
-                            prices
+                            width = w, depth = d, span = span,
+                            bottomDiaMm = mainDia, bottomCount = mainBars,
+                            topDiaMm = input.optDouble("topDia", 0.0), topCount = input.optInt("topBars", 0),
+                            stirrupDiaMm = stirDia, stirrupLegs = input.optInt("stirrupLegs", 2), stirrupSpacingMm = stirSp,
+                            prices = prices
                         )
                     } else emptyList()
                 }
@@ -490,13 +479,20 @@ if (length > 0 && width > 0 && thickness > 0 && astX > 0 && astY > 0 && rebarDia
         width: Double, depth: Double, span: Double,
         flexureResult: ReinforcementResult,
         shearResult: ShearReinforcementResult,
-        prices: MaterialPrices = MaterialPrices()
+        prices: MaterialPrices = MaterialPrices(),
+        topDiaMm: Double = 0.0,
+        topCount: Int = 0,
+        stirrupLegs: Int = 2
     ) {
         viewModelScope.launch {
             _isLoading.value = true
             try {
                 val items = calculateElementBoq.calculateBeamBoq(
-                    width, depth, span, flexureResult, shearResult, prices
+                    width = width, depth = depth, span = span,
+                    bottomDiaMm = flexureResult.barDiameter, bottomCount = flexureResult.numberOfBars,
+                    topDiaMm = topDiaMm, topCount = topCount,
+                    stirrupDiaMm = shearResult.stirrupDiameter, stirrupLegs = stirrupLegs, stirrupSpacingMm = shearResult.stirrupSpacing,
+                    prices = prices
                 )
                 _elementBoqItems.value = items
                 _elementBoqTotal.value = items.sumOf { it.total }
