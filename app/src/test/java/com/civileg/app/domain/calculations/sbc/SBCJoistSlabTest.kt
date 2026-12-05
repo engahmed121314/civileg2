@@ -136,11 +136,14 @@ class SBCJoistSlabTest {
         assertTrue(narrow.warnings.any { it.contains("9.8.1.2") })
         assertFalse(narrow.isSafe)
 
-        // rib depth limit 3.5*bw: t=410 -> ribDepth=350 = 3.5*100 (inclusive), t=411 over.
-        val depthAtLimit = design(totalThickness = 410.0, ribWidth = 100.0, ribSpacing = 800.0, designMoment = 30.0, designShear = 10.0)
+        // 9.8.1.3 limits the OVERALL depth, not the stem below the topping: t=350 -> 350 = 3.5*100
+        // (inclusive, stem 290), t=351 over. The old stem reading passed t=410 (stem 350) and is gone.
+        val depthAtLimit = design(totalThickness = 350.0, ribWidth = 100.0, ribSpacing = 800.0, designMoment = 30.0, designShear = 10.0)
         assertFalse(depthAtLimit.warnings.any { it.contains("9.8.1.3") })
-        val tooDeep = design(totalThickness = 411.0, ribWidth = 100.0, ribSpacing = 800.0, designMoment = 30.0, designShear = 10.0)
+        val tooDeep = design(totalThickness = 351.0, ribWidth = 100.0, ribSpacing = 800.0, designMoment = 30.0, designShear = 10.0)
         assertTrue(tooDeep.warnings.any { it.contains("9.8.1.3") })
+        val stemReadingCase = design(totalThickness = 410.0, ribWidth = 100.0, ribSpacing = 800.0, designMoment = 30.0, designShear = 10.0)
+        assertTrue(stemReadingCase.warnings.any { it.contains("9.8.1.3") })
 
         // clear spacing limit 750 mm: ribSpacing 900 -> clear 750 (inclusive), 900.1 over.
         val spacingAtLimit = design(ribSpacing = 900.0, designMoment = 30.0, designShear = 10.0)
