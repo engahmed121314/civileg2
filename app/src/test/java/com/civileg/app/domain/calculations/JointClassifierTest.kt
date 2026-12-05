@@ -7,7 +7,7 @@ import org.junit.Test
 /**
  * Two-storey, two-bay plane frame. Columns 300 (b, out of plane) x 500 (h, in plane); beams b = 250.
  * Nodes: 1,2,3 at y = 0 (x = 0, 5, 10); 4,5,6 at y = 3.5; 7,8,9 at y = 7.
- * Kj values per main's read of ECP 203-2025 Table 6-15, printed p.6-67 (200 dpi).
+ * Kj values per main's read of ECP 203-2025 Table 6-15 (200 dpi).
  */
 class JointClassifierTest {
 

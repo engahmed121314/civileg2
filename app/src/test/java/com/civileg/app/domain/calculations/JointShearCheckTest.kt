@@ -4,7 +4,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class JointShearCheckTest {
-    // Worked example (per main's read, Eq 6-57/6-58, printed p.6-65/6-66; Fig 6-30 p.6-68):
+    // Worked example (Eq 6-57/6-58; Fig 6-30):
     // 2-storey 2-bay frame, columns 300x500, beams 250x600, one 400 wide transverse beam at node 5.
     // Beam steel provided 452.4 mm2 top and bottom, fy 400, gammaS 1.15, fcu 25, gammaC 1.5.
     // 57a = 2 x 452.4 x 400/1.15 = 314.7 kN (column shear about 0 at node 5), Type I.
