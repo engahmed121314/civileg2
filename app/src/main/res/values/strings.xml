@@ -502,14 +502,14 @@
     <string name="water_level_rl">RL</string>
     <string name="water_level_backsight">BS</string>
     <string name="water_level_foresight">FS</string>
-    <string name="water_level_hi_summary">HI summary</string>
+    <string name="water_level_hi_summary">HI = %1$.3f m  |  Points: %2$d</string>
     <string name="water_level_summary">Summary</string>
     <string name="water_level_max_rl">Max RL</string>
     <string name="water_level_min_rl">Min RL</string>
     <string name="water_level_diff">Diff</string>
     <string name="water_level_export_pdf">Export</string>
     <string name="water_level_enter_data">Enter Data</string>
-    <string name="water_level_formula_hint">Formula</string>
+    <string name="water_level_formula_hint">HI = BM + BS\nRL = HI - FS</string>
     <string name="slab_default_name">Slab S1</string>
     <string name="stair_riser">Riser (mm)</string>
     <string name="stair_tread_mm">Tread (mm)</string>
@@ -1678,7 +1678,7 @@
     <string name="water_level_step3">Step 3: Results</string>
     <string name="water_level_fs_n">Foresight %d</string>
     <string name="water_level_hi">HI (m)</string>
-    <string name="water_level_value_m">Value (m)</string>
+    <string name="water_level_value_m">%1$.3f m</string>
     <string name="water_level_results_table">Level Sheet</string>
     <string name="water_level_point">Point</string>
 
