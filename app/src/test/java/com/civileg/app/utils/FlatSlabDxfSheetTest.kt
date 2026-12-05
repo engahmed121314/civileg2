@@ -33,14 +33,17 @@ class FlatSlabDxfSheetTest {
         assertTrue("DXF must be ASCII only", dxf.all { it.code < 128 })
         File("build/reports/tests/dxf").mkdirs()
         File("build/reports/tests/dxf/flatslab-typical-panel.dxf.txt").writeText(dxf)
+        // Middle-strip Y bars (3000 mm wide, M = 0.15 M0Y = 96.2 kN.m) sit above the X middle-strip phi8 bars, which are the outer layer, so
+        // d = 250 - 25 - 8 - 4 = 213 mm (was 250 - 25 - 12 - 4 = 209 with a fixed phi12 under the Y layer):
+        // As,req 1393.5 -> 1367.4 mm2, spacing floor(108.2/5)*5 = 105 -> floor(110.3/5)*5 = 110, bars floor(3000/s) 28 -> 27.
         listOf(
             "FLAT SLAB - TYPICAL DESIGNED PANEL (INTERIOR PANEL)",
             "COLUMN STRIP X = 3000", "COLUMN STRIP Y = 3000",
             "C1: 400 x 400",
             "CS-X BOT: 22%%c10@135", "MS-X BOT: 34%%c8@130",
-            "CS-Y BOT: 30%%c10@100", "MS-Y BOT: 28%%c8@105",
+            "CS-Y BOT: 30%%c10@100", "MS-Y BOT: 27%%c8@110",
             "CS-X TOP: 28%%c12@105 (0.30 LN)", "MS-X TOP: 34%%c8@130 (0.22 LN)",
-            "CS-Y TOP: 30%%c14@100 (0.30 LN)", "MS-Y TOP: 28%%c8@105 (0.22 LN)",
+            "CS-Y TOP: 30%%c14@100 (0.30 LN)", "MS-Y TOP: 27%%c8@110 (0.22 LN)",
             "PUNCHING STUDS: 48%%c8@105 (SCHEMATIC)",
             "SECTION A-A (COLUMN STRIP)", "SECTION B-B (MIDDLE STRIP)",
             "VERDICT: NOT ASSESSED - Not assessed: the punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14) is not assessed",
