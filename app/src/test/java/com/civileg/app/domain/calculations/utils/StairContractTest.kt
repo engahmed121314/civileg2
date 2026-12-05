@@ -87,7 +87,8 @@ class StairContractTest {
         val r = design()
         val q = r.quantityReview!!
         assertNull(q.finalSteelKg)
-        assertFalse(q.fabricationScheduleAvailable)
+        // The schedule is issued with the sheet's own bar shapes; one final steel figure is still not produced.
+        assertTrue(q.fabricationScheduleAvailable)
         assertEquals(q.main.totalNetWeightKg + q.distribution.totalNetWeightKg, r.steelWeight, 1e-8)
         assertTrue(q.distribution.totalNetWeightKg > 1.0)
         assertEquals(StairFlightGeometry.from(r.span, r.riser, r.tread).let {
@@ -101,9 +102,23 @@ class StairContractTest {
         assertTrue((1200.0 - 50.0 - 12.0) / (q.main.count - 1) <= 125.0)
         assertNull(q.finalSteelKg)
     }
-    @Test fun unresolvedCuttingShapeNeverBecomesFabricationBbs() {
+    @Test fun scheduleRowsAreTheBarShapesTheSheetDraws() {
         val r = design()
-        assertTrue(BbsGenerator.generateStairBbs("ST1", r, r.stairWidthMm).isEmpty())
+        val rows = BbsGenerator.generateStairBbs("ST1", r, r.stairWidthMm)
+        assertTrue(rows.map { it.barMark }.containsAll(listOf("01", "03")))
+        val g = StairFlightGeometry.from(r.span, r.riser, r.tread)
+        val incline = kotlin.math.hypot(g.runMm, g.riseMm)
+        // Shape 1 is the inclined bar with a 100 mm hook at each end (waist 150 less cover 25 top and bottom),
+        // less one 90 degree bend per hook at inside bend dia 6 db: 2 x (3 db + db) - pi/2 x 3.5 db = 2.502 db.
+        // No 9 db hook allowance is added on top: that would put the row 2 x 9 db above the drawn shape.
+        val row1 = rows.first { it.barMark == "01" }
+        val db = row1.diameter.toDouble()
+        val bend = 2.0 * (3.0 * db + db) - Math.PI / 2.0 * 3.5 * db
+        assertEquals(incline + 2 * 100.0 - 2 * bend, row1.totalLengthPerBar, 0.05)
+        // Shape 3 is straight across the width, no hooks.
+        val row3 = rows.first { it.barMark == "03" }
+        assertEquals(r.stairWidthMm - 2 * 25.0, row3.totalLengthPerBar, 0.05)
+        // The quantity row stays the net flight figure, which is not the schedule total.
         val steel = BoqEstimator.stairRows(r, r.stairWidthMm / 1000.0, "ST1")[1]
         assertTrue(steel.description.contains("Net flight steel only"))
         assertEquals(r.quantityReview!!.netFlightSteelKg, steel.quantity, 1e-8)
@@ -119,6 +134,6 @@ class StairContractTest {
         assertEquals(original.quantityReview, restored.quantityReview)
         assertNull(restored.quantityReview!!.finalSteelKg)
         assertFalse(restored.codeAcceptanceComplete)
-        assertFalse(restored.quantityReview!!.fabricationScheduleAvailable)
+        assertTrue(restored.quantityReview!!.fabricationScheduleAvailable)
     }
 }
