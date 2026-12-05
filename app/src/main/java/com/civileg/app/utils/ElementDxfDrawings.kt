@@ -3128,16 +3128,7 @@ object ElementDxfDrawings {
         flushDimensionText(th * 0.85)
         // Wrap each note to the sheet width. The sheet border is lowered so every line sits inside it, clear of the title block.
         val maxChars = ((widthMm * 0.6) / (th * 0.7 * 0.62)).toInt().coerceAtLeast(24)
-        val wrapped = summaryLines.flatMap { line ->
-            val out = mutableListOf<String>()
-            var cur = ""
-            line.split(' ').forEach { w ->
-                if (cur.isNotEmpty() && cur.length + 1 + w.length > maxChars) { out.add(cur); cur = w }
-                else cur = if (cur.isEmpty()) w else "$cur $w"
-            }
-            if (cur.isNotEmpty()) out.add(cur)
-            out
-        }
+        val wrapped = summaryLines.flatMap { wrapNoteLine(it, maxChars) }
         val pad = (maxOf(widthMm, heightMm) * 0.08).coerceIn(40.0, 260.0)
         val blockH = (widthMm * 0.55).coerceIn(150.0, 2100.0) * 0.28
         val room = pad + blockH + 40.0
@@ -3159,6 +3150,22 @@ object ElementDxfDrawings {
             addText(0.0, y, line, th * 0.7, "TEXT")
             y -= th * 1.3
         }
+    }
+
+    /**
+     * Wrap one note line to [maxChars]. A bulleted line ("- ") hangs its continuation lines under the
+     * bullet text, so a continuation reads as the tail of the warning above and not as a new note.
+     */
+    internal fun wrapNoteLine(line: String, maxChars: Int): List<String> {
+        val out = mutableListOf<String>()
+        val hang = if (line.startsWith("- ")) "    " else ""
+        var cur = ""
+        line.split(' ').forEach { w ->
+            if (cur.isNotEmpty() && cur.length + 1 + w.length > maxChars) { out.add(cur); cur = hang + w }
+            else cur = if (cur.isEmpty()) w else "$cur $w"
+        }
+        if (cur.isNotEmpty()) out.add(cur)
+        return out
     }
 
     /**
