@@ -2125,9 +2125,15 @@ class CalculatorEngine @Inject constructor(
             val muX: Double
             val muY: Double
             if (isTwoWay) {
-                // ECP 203-2025 Table 6-1 / Eq 6-7, 6-8 apply only for live load <= 5 kN/m2
-                require(domainCode != DesignCode.ECP || liveLoad <= 5.0) {
-                    "Two-way ECP coefficient method (Table 6-1) is valid for live load <= 5 kN/m2; live load is $liveLoad kN/m2"
+                // ECP 203/2025 Table 6-1 / Eq 6-7, 6-8 apply only for live load <= 5 kN/m2.
+                // Outside that range the method has nothing to say: the page shows one standing line and
+                // produces no result and no verdict. The engine passes the reason and the numbers, not prose.
+                if (domainCode == DesignCode.ECP && liveLoad > 5.0) {
+                    throw com.civileg.app.domain.calculations.base.OutOfScopeException(
+                        com.civileg.app.domain.calculations.base.OutOfScopeReason.ECP_TWO_WAY_LIVE_LOAD_ABOVE_METHOD_LIMIT,
+                        entered = liveLoad,
+                        limit = 5.0
+                    )
                 }
                 val supports = SlabSupportConditions(
                     EdgeCondition.SIMPLY_SUPPORTED, EdgeCondition.SIMPLY_SUPPORTED,
