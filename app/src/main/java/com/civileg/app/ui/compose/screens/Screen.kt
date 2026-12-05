@@ -17,6 +17,9 @@ sealed class AppScreen(val route: String, val titleResId: Int, val iconRes: Int)
 
     /** The footing page opened on a saved design, from its mark on the plan. */
     object FootingDesignSaved : AppScreen("footing/design/{designId}", R.string.home_footing, R.drawable.ic_footing)
+
+    /** A plan element's own page: the design it is drawn from, or a new one when it has none yet. */
+    object FootingElement : AppScreen("footing/element/{projectId}/{elementId}", R.string.home_footing, R.drawable.ic_footing)
     object StairDesign : AppScreen("stairs", R.string.home_stair, R.drawable.ic_stairs)
     object SeismicAnalysis : AppScreen("seismic", R.string.home_seismic, R.drawable.ic_design)
     object SteelDesign : AppScreen("steel", R.string.home_steel, R.drawable.ic_steel)

@@ -105,6 +105,36 @@ class Plan2DViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Reads the design links the store holds into the plan in memory.
+     *
+     * A design saved from an element's own page writes that element's link straight to its row, because the
+     * plan page is not the one saving at that moment. Without this the plan would keep the older link in
+     * memory and the next edit would write it back over the new one.
+     */
+    fun refreshDesignLinks() {
+        val id = projectId ?: return
+        viewModelScope.launch {
+            val links = try {
+                repository.designLinks(id)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // A link that cannot be read leaves the plan exactly as it is; it is never guessed at.
+                return@launch
+            }
+            val current = _state.value
+            val updated = current.elements.map { element ->
+                val link = links[element.id]
+                if (link != null && link != element.designId) element.copy(designId = link) else element
+            }
+            if (updated != current.elements) {
+                _state.value = current.copy(elements = updated)
+                recompute(_state.value)
+            }
+        }
+    }
+
     fun selectType(kind: PlanElementKind, typeId: String?) {
         _selectedKind.value = kind
         _selectedTypeId.value = typeId

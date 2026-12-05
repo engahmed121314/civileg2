@@ -59,7 +59,7 @@ class DesignRepository @Inject constructor(
         allowableBearingKpa: Double? = null,
         /** The whole input record, stored under [SOLVED_INPUTS_KEY] so a saved design can be reopened and refilled. */
         solvedInputsJson: String? = null
-    ) {
+    ): Long {
         val inputData = JSONObject().apply {
             put("fcu", fcu)
             put("fy", fy)
@@ -81,7 +81,7 @@ class DesignRepository @Inject constructor(
             put("assessmentReasons", org.json.JSONArray(reasons))
             if (solvedInputsJson != null) put(SOLVED_INPUTS_KEY, JSONObject(solvedInputsJson))
         }.toString()
-        saveGeneralDesign(projectId, DesignType.FOOTING, name, result.isSafe, result.utilizationRatio, result.concreteVolume, result.steelWeight, result.cost, result, result.code.displayName, inputData)
+        val designId = saveGeneralDesign(projectId, DesignType.FOOTING, name, result.isSafe, result.utilizationRatio, result.concreteVolume, result.steelWeight, result.cost, result, result.code.displayName, inputData)
         
         val footing = Footing(
             projectId = projectId, type = "Isolated", load = result.soilPressure, soilPressure = result.allowablePressure,
@@ -92,6 +92,7 @@ class DesignRepository @Inject constructor(
             utilizationRatio = result.utilizationRatio
         )
         footingDao.insertFooting(footing)
+        return designId
     }
 
     /**

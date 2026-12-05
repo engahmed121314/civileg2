@@ -28,6 +28,7 @@ import javax.inject.Inject
 @HiltViewModel
 class FootingViewModel @Inject constructor(
     private val repository: DesignRepository,
+    private val planRepository: com.civileg.app.db.Plan2DRepository,
     private val calculatorEngine: CalculatorEngine
 ) : ViewModel() {
 
@@ -112,6 +113,16 @@ class FootingViewModel @Inject constructor(
     val drawingInputs: LiveData<DrawingInputs?> = _drawingInputs
 
     /**
+     * What the page says after a save that changed the plan.
+     *
+     * A save from a plan element's page is not only a new design row: the element now shows that row, and a
+     * page that saved silently would leave the reader thinking the plan still shows the design it was placed
+     * from.
+     */
+    private val _saveNote = MutableLiveData<String?>()
+    val saveNote: LiveData<String?> = _saveNote
+
+    /**
      * Opens a saved footing design on this page.
      *
      * The stored result is read back into the engine's own result type and shown exactly as it was saved. It is
@@ -174,6 +185,30 @@ class FootingViewModel @Inject constructor(
                     )
                 }
             )
+        }
+    }
+
+    /**
+     * Opens the page of a plan element, by the element rather than by a design.
+     *
+     * An element that already carries a design opens that design. An element that carries none is a page with
+     * nothing on it yet: the user designs it there, and the save is what gives the element its design. The
+     * element is not looked up in the plan's memory, because the plan page is not the one saving.
+     */
+    fun openElementDesign(projectId: Long, elementId: Int) {
+        viewModelScope.launch {
+            val designId = try {
+                planRepository.elementDesignId(projectId, elementId)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _error.value = com.civileg.app.domain.calculations.fsT(
+                    "تعذر قراءة هذا العنصر من الخطة",
+                    "This element's design could not be read from the plan"
+                )
+                return@launch
+            }
+            if (designId != null) openStoredDesign(designId)
         }
     }
 
@@ -288,7 +323,13 @@ class FootingViewModel @Inject constructor(
      * leaves the stored one exactly as it was, which is what the page's banner tells the reader; a replace, if
      * it is ever wanted, is a separate confirmation and not a side effect of saving.
      */
-    fun saveFooting(projectId: Long, name: String, result: CalculatorEngine.FootingResult) {
+    fun saveFooting(
+        projectId: Long,
+        name: String,
+        result: CalculatorEngine.FootingResult,
+        /** The plan element this page was opened for, when it was opened from the plan. */
+        elementId: Int? = null
+    ) {
         val solved = _solvedInputs.value
         // An opened saved design has no solved inputs: its grades come from the row it was opened from.
         val fcu = solved?.fcu ?: storedFcu
@@ -301,7 +342,7 @@ class FootingViewModel @Inject constructor(
         // An opened design that predates the record keeps having none, and its new row will say so too.
         val solvedJson = solved?.let { storedGson.toJson(it) } ?: storedSolvedInputsJson
         viewModelScope.launch {
-            repository.saveFootingDesign(
+            val designId = repository.saveFootingDesign(
                 projectId = projectId,
                 name = name,
                 result = result,
@@ -313,6 +354,28 @@ class FootingViewModel @Inject constructor(
             )
             // The page is no longer showing the design it was opened on: it has just written a new one.
             _storedLabel.value = null
+            // The element this page was opened for now shows what was just saved, so the plan and the page
+            // cannot be looking at two different designs. A second save moves it again, deliberately.
+            if (elementId != null) {
+                val linked = try {
+                    planRepository.setElementDesign(projectId, elementId, designId)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    false
+                }
+                _saveNote.value = if (linked) {
+                    com.civileg.app.domain.calculations.fsT(
+                        "تم الحفظ: العنصر في الخطة يعرض هذا التصميم المحفوظ الآن.",
+                        "Saved. The element on the plan now shows this saved design."
+                    )
+                } else {
+                    com.civileg.app.domain.calculations.fsT(
+                        "تم حفظ التصميم، لكن هذا العنصر لم يعد موجودًا في الخطة، فلم يُربط به.",
+                        "The design was saved, but that element is no longer on the plan, so it was not linked."
+                    )
+                }
+            }
         }
     }
 
