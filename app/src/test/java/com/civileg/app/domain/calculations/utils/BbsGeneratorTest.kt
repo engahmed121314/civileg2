@@ -483,11 +483,12 @@ class BbsGeneratorTest {
         )
         val entries = BbsGenerator.generateStairBbs("ST1", result, stairWidthMm = 1200.0)
         assertEquals(listOf("01", "02", "03", "05"), entries.map { it.barMark })
-        // Hand calc. Incline = hypot(3000, 1750) = 3473.11, hook = 150 - 2x25 = 100.
-        // Top bar: 100 + 3473.11/4 = 968.28, less one 90 degree bend (db 10, bend dia 60): 2x(30+10) - pi/2 x 35 = 25.02 -> 943.26.
+        // Hand calc. The flight has 10 treads and 11 risers (StairFlightGeometry), so run 3000, rise 11 x 175 = 1925,
+        // incline = hypot(3000, 1925) = 3564.50, hook = 150 - 2x25 = 100.
+        // Top bar: 100 + 3564.50/4 = 991.12, less one 90 degree bend (db 10, bend dia 60): 2x(30+10) - pi/2 x 35 = 25.02 -> 966.10.
         // Count: 2 x (floor((1200 - 50) / 200) + 1) = 12.
         val top = entries.first { it.barMark == "02" }
-        assertEquals(943.26, top.totalLengthPerBar, 0.05)
+        assertEquals(966.10, top.totalLengthPerBar, 0.05)
         assertEquals(12, top.count)
         // Landing bar: 100 + 1475 + 100 less two bends (db 12, bend dia 72): 2 x (36+12) - pi/2 x 42 = 30.03 each -> 1614.95; count 6.
         val landing = entries.first { it.barMark == "05" }
