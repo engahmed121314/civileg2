@@ -41,6 +41,6 @@ internal object FootingInputsReader {
     private val KEYS = listOf(
         "type", "pu", "ps", "pu2", "distanceMm", "fcu", "fy", "soil", "colB", "colT", "code",
         "preferredDiameter", "preferredSpacing", "maxLeftMm", "maxRightMm",
-        "excavationDepthM", "workingSpaceM", "blindingThicknessM", "column"
+        "excavationDepthM", "workingSpaceM", "blindingThicknessM", "combinedThicknessMm", "column"
     )
 }

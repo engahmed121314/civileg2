@@ -86,6 +86,8 @@ class FootingViewModel @Inject constructor(
         val preferredDiameter: Int, val preferredSpacing: Double,
         val maxLeftMm: Double?, val maxRightMm: Double?,
         val excavationDepthM: Double, val workingSpaceM: Double, val blindingThicknessM: Double,
+        /** The combined footing's depth in mm. A single footing is solved with the same 600 mm the form shows. */
+        val combinedThicknessMm: Double,
         /** Column dowel, tie and height data the user entered for the drawing; null = none entered. Not used by the design. */
         val column: com.civileg.app.utils.ColumnStarterData? = null
     )
@@ -221,7 +223,7 @@ class FootingViewModel @Inject constructor(
                 _solvedInputs.value = FootingSolvedInputs(
                     type, p, ps, p2, distance, fcu, fy, soil, colB, colT, code,
                     preferredDiameter, preferredSpacing, maxLeft, maxRight,
-                    excavationDepthM, workingSpaceM, blindingThicknessM, column
+                    excavationDepthM, workingSpaceM, blindingThicknessM, combinedThickness, column
                 )
                 _result.value = res
                 _error.value = null
