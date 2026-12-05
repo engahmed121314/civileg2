@@ -1,0 +1,32 @@
+# Artifact ratchet: every page named here must publish the evidence it owes on every green run.
+#
+# Format, one page per line:
+#   <root> <folder> <types>
+#     root   drawing = files/drawing-samples, toolbox = files/toolbox-samples
+#     folder the page's folder under that root
+#     types  comma-separated, from:
+#              frames = at least one non-empty *.png
+#              pdf    = at least one non-empty *.pdf
+#              dump   = at least one non-empty *-result.txt (a text walk of the page)
+#            A toolbox line owes frames in both orientations: <folder>-portrait.png and <folder>-landscape.png
+#
+# A page is added here only when its evidence exists on a green run, with the page's test behind it.
+# Once here it cannot quietly stop publishing: tools/ci/check-artifacts.sh fails the run and names the
+# page and the missing type.
+#
+# NOT YET COVERED - this list only shrinks, one deliberate page at a time. The checker counts the names on
+# the "uncovered:" line and prints the count in its ok line, and warns if one of them starts publishing.
+# uncovered: slab waffle shear_wall seismic pile strap retaining post_tension steel opening soil_structure advanced rebar building_designer
+drawing stair frames,pdf,dump
+drawing column frames,pdf,dump
+drawing flatslab frames,pdf,dump
+drawing raft frames,pdf,dump
+drawing strip frames,pdf,dump
+drawing tank frames,pdf,dump
+drawing beam frames,pdf
+drawing hordi frames
+drawing typography frames
+toolbox calculator frames
+toolbox converter frames
+toolbox level frames
+toolbox ruler frames

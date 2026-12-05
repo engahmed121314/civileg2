@@ -21,6 +21,10 @@ TOOLBOX_UNPACK_EXIT=$?
 if [ "$TEST_EXIT" -ne 0 ]; then exit "$TEST_EXIT"; fi
 if [ "$DRAWING_PULL_EXIT" -ne 0 ] || [ "$DRAWING_UNPACK_EXIT" -ne 0 ]; then exit 1; fi
 if [ "$TOOLBOX_PULL_EXIT" -ne 0 ] || [ "$TOOLBOX_UNPACK_EXIT" -ne 0 ]; then exit 1; fi
+
+# Ratchet: every page named in the manifest must publish the evidence it owes. A page's folder going
+# empty used to leave CI green, so a green run proved the suite ran and nothing about the pages.
+bash tools/ci/check-artifacts.sh tools/ci/artifact-manifest.txt app/build/drawing-samples app/build/toolbox-samples || exit 1
 for tool in calculator converter level ruler; do
   for orientation in portrait landscape; do
     test -s "app/build/toolbox-samples/$tool-$orientation.png" || exit 1

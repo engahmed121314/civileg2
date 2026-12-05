@@ -111,6 +111,31 @@ class DrawingSampleUiTest {
         pdf.copyTo(File(out,"exported-report.pdf"),overwrite=true)
         instrumentation.removeMonitor(pdfViewer)
         File(out,"case.txt").writeText("route=stairs\npath=actual MainActivity > Design Hub > Stair > Design > PDF export\nspan_m=4\nriser_mm=150\ntread_mm=300\ndead_kN_m2=5\nlive_kN_m2=4\nfcu_MPa=25\nfy_MPa=360\nwidth_mm=1200\ncode=app initial selected code, visible in report\nstatus=diagnostic sample, calculation/detailing not accepted\nsource_pdf=${pdf.name}\ntimestamp_ms=${System.currentTimeMillis()}\n")
+        // Page dump: every text the page composes, so the artifact carries the numbers the frames show.
+        // The ratchet in tools/ci/artifact-manifest.txt requires this page to publish a *-result.txt.
+        run {
+            val seen = LinkedHashSet<String>()
+            runCatching {
+                rule.onAllNodes(hasScrollAction())[0]
+                    .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.ScrollToIndex) { it(0) }
+            }
+            rule.waitForIdle()
+            repeat(40) {
+                rule.onAllNodes(androidx.compose.ui.test.SemanticsMatcher("any") { true }).fetchSemanticsNodes().forEach { node ->
+                    node.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)?.forEach { seen.add(it.text) }
+                    node.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.EditableText)?.let { seen.add(it.text) }
+                }
+                runCatching {
+                    rule.onAllNodes(hasScrollAction())[0].performTouchInput {
+                        swipeUp(startY = height * 0.65f, endY = height * 0.35f, durationMillis = 250)
+                    }
+                }
+                rule.waitForIdle()
+            }
+            val texts = seen.filter { it.isNotBlank() }
+            assertTrue("page dump is empty: the artifact would show a screen with no text", texts.isNotEmpty())
+            File(out, "page-result.txt").writeText(texts.joinToString("\n"))
+        }
         assertTrue("Actual page file missing", File(out, "design-page.png").length() > 1000)
         assertTrue("Actual PDF file missing", File(out, "exported-report.pdf").length() > 1000)
     }
