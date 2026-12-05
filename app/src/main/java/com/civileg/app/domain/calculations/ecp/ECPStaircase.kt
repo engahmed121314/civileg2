@@ -220,13 +220,24 @@ class ECPStaircase : StaircaseDesign {
                     }
                 }
             }
+            StairType.OPEN_WELL -> {
+                // Three-flight open-well stair. Each flight is a one-way inclined slab
+                // strip spanning between two landings, the same mechanics as one flight of
+                // a dog-leg stair: the flight count changes the number of strips, not the
+                // per-flight design. The entered rise and run describe one flight.
+                caseSupported = true
+                analysisStatus = StairAnalysisStatus.CASE_MODEL_IMPLEMENTED
+                codeNotes.add("Case model: open-well (three-flight) stair — each flight is designed as a one-way inclined strip 1 m wide, simply supported between its landings, M = wL²/8, V = wL/2 on the horizontal projection; the entered rise and run describe one flight. The well opening, edge beams, landing beams and any torsional action between flights are not part of this model")
+                if (input.supportCondition == StairSupportCondition.CONTINUOUS_OVER_LANDING) {
+                    codeNotes.add("Declared CONTINUOUS_OVER_LANDING is not used for the open-well case: no located clause grounds a reduced moment coefficient, so every flight is analysed simply supported")
+                }
+            }
             else -> {
-                // OPEN_WELL / SPIRAL: no three-flight, open-well or radial/torsion
-                // model is implemented. Falling back to wL²/8 would present an
-                // unverified design as if it covered the named case — refuse.
+                // SPIRAL: no radial/torsion model is implemented. Falling back to wL²/8
+                // would present an unverified design as if it covered the named case — refuse.
                 caseSupported = false
                 analysisStatus = StairAnalysisStatus.UNSUPPORTED_CASE
-                codeNotes.add("WARNING: no analysis model is implemented for ${input.stairType} (three-flight/open-well/radial-torsion). Numbers below follow a single-flight wL²/8 strip")
+                codeNotes.add("WARNING: no analysis model is implemented for ${input.stairType} (radial/torsion). Numbers below follow a single-flight wL²/8 strip")
             }
         }
         safetyChecks.add(StairSafetyCheck(
