@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations
 
+import com.civileg.app.domain.calculations.ecp.EcpColumnRules
 import com.civileg.app.domain.entities.*
 import kotlin.math.min
 import kotlin.math.sqrt
@@ -43,6 +44,8 @@ import kotlin.math.sqrt
  *    section depth h in this app's convention). Out-of-plane buckling is not assessed here. The rule for it, which this page
  *    does not compute: the member is an ordinary vertical column of height H in that direction, lambda_out = K H / the other
  *    side, and the axis length does not enter it.
+ *  - The limits are not written in this file: shortLimit / maxLimit ask EcpColumnRules.slendernessLimits, which owns the
+ *    Table 6-7 and Table 6-8 numbers for both shapes and both bracing conditions.
  *  - Inclined members, an assumption stated because the clause is written for a vertical member: Ho is the length along the
  *    axis, sqrt(H^2 + e^2), and He = K Ho with the same K the vertical case uses. lambda = He / t with t as above; the angle
  *    from vertical does not enter lambda beyond setting which side t is. The lean only lengthens the member K multiplies.
@@ -94,9 +97,9 @@ object SlendernessClassifier {
         // t is the side perpendicular to the axis, in the plane of the lean: the section depth in this app's convention.
         val t = s.depth
         val lambda = he / t
-        val shortLimit = shortLimit(braced)                    // Table 6-7
-        val maxLimit = maxLimit(braced)                        // Table 6-8
-        val cls = classOf(lambda, braced)
+        val shortLimit = shortLimit(braced, circular = false)          // Table 6-7
+        val maxLimit = maxLimit(braced, circular = false)              // Table 6-8
+        val cls = classOf(lambda, braced, circular = false)
         return SlendernessCheck(
             memberId = m.id, assessed = true, bracing = bracing, exemptSmallAxial = exempt, hoMm = ho, alphaI = a1, alphaJ = a2,
             heFormulaAMm = heA, heFormulaBMm = heB, heMm = he, tMm = t, lambda = lambda,
@@ -121,32 +124,39 @@ object SlendernessClassifier {
         heMm: Double,
         tMm: Double,
         braced: Boolean,
-        exemptSmallAxial: Boolean = false
+        exemptSmallAxial: Boolean = false,
+        circular: Boolean = false
     ): SlendernessCheck {
         val bracing = if (braced) ColumnBracing.Braced else ColumnBracing.Unbraced
         if (tMm <= 0.0 || heMm <= 0.0 || hoMm <= 0.0) {
             return SlendernessCheck(0, assessed = false, reason = SlendernessReason.NoGeometry, bracing = bracing)
         }
         val lambda = heMm / tMm
-        val short = shortLimit(braced)
-        val maxL = maxLimit(braced)
+        val short = shortLimit(braced, circular)
+        val maxL = maxLimit(braced, circular)
         return SlendernessCheck(
             memberId = 0, assessed = true, bracing = bracing, exemptSmallAxial = exemptSmallAxial,
             hoMm = hoMm, alphaI = 0.0, alphaJ = 0.0, heFormulaAMm = heMm, heFormulaBMm = heMm, heMm = heMm,
-            tMm = tMm, lambda = lambda, shortLimit = short, maxLimit = maxL, slendernessClass = classOf(lambda, braced)
+            tMm = tMm, lambda = lambda, shortLimit = short, maxLimit = maxL, slendernessClass = classOf(lambda, braced, circular)
         )
     }
 
-    /** Table 6-7, short-column limit: braced 15, unbraced 10. */
-    private fun shortLimit(braced: Boolean): Double = if (braced) 15.0 else 10.0
+    /**
+     * Table 6-7 short-column limit and Table 6-8 upper limit, from the ONE selection in EcpColumnRules (rectangular
+     * 15/10 and 30/23, circular 12/8 and 25/18, braced or unbraced). These two functions held their own copies of the
+     * numbers, which is how the frame path and the columns page could have drifted apart; they are now the only way this
+     * file asks for a limit, and no limit number is written here.
+     */
+    private fun shortLimit(braced: Boolean, circular: Boolean): Double =
+        EcpColumnRules.slendernessLimits(braced, circular).shortLimit
 
-    /** Table 6-8, above which the column is not permitted: braced 30, unbraced 23. */
-    private fun maxLimit(braced: Boolean): Double = if (braced) 30.0 else 23.0
+    private fun maxLimit(braced: Boolean, circular: Boolean): Double =
+        EcpColumnRules.slendernessLimits(braced, circular).maxLimit
 
     /** The one place lambda is turned into a class, so every entry point classifies identically. */
-    private fun classOf(lambda: Double, braced: Boolean): SlendernessClass = when {
-        lambda <= shortLimit(braced) + 1e-9 -> SlendernessClass.Short
-        lambda <= maxLimit(braced) + 1e-9 -> SlendernessClass.Slender
+    private fun classOf(lambda: Double, braced: Boolean, circular: Boolean): SlendernessClass = when {
+        lambda <= shortLimit(braced, circular) + 1e-9 -> SlendernessClass.Short
+        lambda <= maxLimit(braced, circular) + 1e-9 -> SlendernessClass.Slender
         else -> SlendernessClass.NotPermitted
     }
 
