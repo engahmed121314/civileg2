@@ -43,6 +43,23 @@ class SBCBeam : BeamDesign {
         private const val SBC_SEISMIC_MAX_STIRRUP_SPACING_FACTOR = 4.0  // d/4
         private const val SBC_SEISMIC_MAX_STIRRUP_SPACING_MM = 100.0   // mm
 
+        // ── الحد الأدنى للتسليح: مصدر واحد لكل موضع ──
+        /**
+         * SBC 304-CR-18 9.6.1.2: rho_min = max(0.25 sqrt(f'c)/fy, 1.4/fy). 18.6.3.1 requires at least this
+         * amount at any section of a beam of a special moment frame, so the design minimum and the seismic
+         * check both read this function and cannot disagree. The two terms are equal at f'c = 31.36 MPa
+         * (fcu 39.2); below that the 1.4/fy term governs.
+         */
+        fun rhoMinFcPrime(fcPrime: Double, fy: Double): Double =
+            max(0.25 * sqrt(fcPrime.coerceAtLeast(0.0)) / fy, 1.4 / fy)
+
+        /**
+         * Table 9.6.3.3: Av,min/s is the greater of 0.062 sqrt(f'c) bw/fyt and 0.35 bw/fyt, in mm2/mm.
+         * The two terms are equal at f'c = 31.87 MPa (fcu 39.8); below that the 0.35 bw/fyt term governs.
+         */
+        fun avMinPerSpacing(fcPrime: Double, fyt: Double, bw: Double): Double =
+            max(0.062 * sqrt(fcPrime.coerceAtLeast(0.0)) * bw / fyt, 0.35 * bw / fyt)
+
         // ── SBC 304 الغطاء الخرساني (Section 4) ──
         private const val SBC_COVER_INTERIOR = 40.0      // mm — داخلية
         private const val SBC_COVER_EXTERIOR = 50.0      // mm — خارجية (بيئة مالحة شائعة في المملكة)
@@ -112,11 +129,9 @@ class SBCBeam : BeamDesign {
         // ── مساحة التسليح المطلوبة ──
         var astRequired = rho * width * effectiveDepth
 
-        // ── التسليح الأدنى — SBC 304 §9.6.1 ──
-        // ρ_min = max(0.25√(f'c)/fy, 1.4/fy)
-        val minSteel1 = 0.25 * sqrt(fc) / fy * width * effectiveDepth
-        val minSteel2 = 1.4 / fy * width * effectiveDepth
-        val minSteel = max(minSteel1, minSteel2)
+        // ── التسليح الأدنى — SBC 304 9.6.1.2 ──
+        // ρ_min = max(0.25√(f'c)/fy, 1.4/fy), the same function the 18.6.3.1 check reads
+        val minSteel = rhoMinFcPrime(fc, fy) * width * effectiveDepth
 
         if (astRequired < minSteel) {
             astRequired = minSteel
@@ -178,11 +193,13 @@ class SBCBeam : BeamDesign {
                 warnings.add("SBC 304-CR-18 18.6.2.1(b): عرض الكمرة ${String.format("%.0f", width)}mm أقل من ${String.format("%.0f", requiredWidth)}mm (الأقل من 0.3h = ${String.format("%.0f", 0.3 * totalDepth)}mm و${String.format("%.0f", SBC_MIN_WIDTH_SEISMIC)}mm)")
             }
 
-            // §18.4.2: نسبة التسليح الأدنى الزلزالية
-            val rhoMinSeismic = 0.25 * sqrt(fc) / fy
+            // 18.6.3.1: at any section the reinforcement shall be at least that required by 9.6.1.2, so the
+            // ratio is max(0.25 sqrt(f'c)/fy, 1.4/fy), read from the same function as the design minimum.
+            // The design minimum already applies it, so this check can only fire if that changes.
+            val rhoMinSeismic = rhoMinFcPrime(fc, fy)
             val rhoActual = astProvided / (width * effectiveDepth)
             if (rhoActual < rhoMinSeismic) {
-                warnings.add("SBC 304 §18: ρ_actual=${String.format("%.4f", rhoActual)} < ρ_min,seis=${String.format("%.4f", rhoMinSeismic)}")
+                warnings.add("SBC 304-CR-18 18.6.3.1: ρ_actual=${String.format("%.4f", rhoActual)} < ρ_min=${String.format("%.4f", rhoMinSeismic)}")
             }
 
             // §18.4.3: أقصى نسبة تسليح زلزالية
@@ -283,12 +300,9 @@ class SBCBeam : BeamDesign {
 
         var requiredStirrups = 0.0
         if (Vu / 1000 > phiVc / 2) {
-            // ── Minimum shear reinforcement — SBC 304-CR-18 9.6.3.1 / 9.6.3.3, printed pp.68-69:
-            // Av,min/s = max(0.062 sqrt(f'c) bw/fy, 0.35 bw/fy)
-            val minAv_s = max(
-                0.062 * sqrt(fc) * width / fyt,
-                0.35 * width / fyt
-            ) * 1000  // mm²/m
+            // ── Minimum shear reinforcement — SBC 304-CR-18 9.6.3.3, Table 9.6.3.3, printed pp.68-69:
+            // Av,min/s = max(0.062 sqrt(f'c) bw/fyt, 0.35 bw/fyt), one function for both places it is used
+            val minAv_s = avMinPerSpacing(fc, fyt, width) * 1000  // mm²/m
 
             if (Vu / 1000 > phiVc) {
                 // ── Required shear reinforcement — SBC 304-CR-18 22.5.10 onward ──
@@ -343,11 +357,13 @@ class SBCBeam : BeamDesign {
                 warnings.add("SBC 304 §18.5.3: تباعد الكانات خُفِّض لـ ${String.format("%.0f", seismicMaxSpacing)}mm (زلزالي)")
             }
 
-            // §18.5.2: تسليح القص الأدنى الزلزالي
-            val avMinSeismic = 0.062 * sqrt(fc) * width / fyt * 1000
+            // Table 9.6.3.3: the seismic minimum is the same Av,min/s, both terms, from the same function the
+            // design uses. The spacing cap above already forces Av well past it, so this can only fire if that
+            // changes.
+            val avMinSeismic = avMinPerSpacing(fc, fyt, width) * 1000
             val providedAv = stirrupArea * 1000 / stirrupSpacing
             if (providedAv < avMinSeismic) {
-                warnings.add("SBC 304 §18.5: تسليح القص أقل من النسبة الزلزالية الدنيا")
+                warnings.add("SBC 304-CR-18 9.6.3.3: تسليح القص أقل من النسبة الدنيا")
             }
             codeNotes.add("SBC 304 §18.5: متطلبات القص الزلزالية مطبقة")
         }
