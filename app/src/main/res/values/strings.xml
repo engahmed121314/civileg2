@@ -2623,6 +2623,15 @@
     <string name="column_shear_on_axis_row">Shear from the vertical load</string>
     <string name="column_shear_not_designed">NOT DESIGNED: the stirrups shown below do not come from this shear. ECP 203/2025 4-2-4 governs shear at the ultimate limit state, with the axial compression factor δc of Eq [4-31], p. 4-21.</string>
     <string name="column_stirrups_not_shear_designed">Stirrups - from the column rules, not from the shear above</string>
+    <string name="column_shear_q_u">q_u = Q_u/(b\u00b7d) [4-24]</string>
+    <string name="column_shear_q_cu">q_cu, concrete with the axial factor [4-30, 4-31]</string>
+    <string name="column_shear_q_su">q_su, taken by reinforcement [4-33]</string>
+    <string name="column_shear_ast_s">Required A_st/s [4-34, 4-40]</string>
+    <string name="column_shear_verdict">Shear verdict</string>
+    <string name="column_shear_verdict_concrete">Concrete alone carries it; minimum ties of 4-2-4-1-6</string>
+    <string name="column_shear_verdict_reinforcement">Shear reinforcement required</string>
+    <string name="column_shear_verdict_inadequate">Section inadequate for this shear [4-27]</string>
+    <string name="column_shear_design_basis">ECP 203/2025 4-2-4 as written: q_u [4-24], q_umax [4-27], q_cu [4-30] raised by the axial factor \u03b4c of [4-31], q_su [4-33], A_st/s [4-34], \u03bc_min [4-40]. 4-2-4 is written for beams, and the two components of the section shear are combined on the section because the code is silent on an inclined column, not because it says so.</string>
     <string name="column_not_permitted_tag">Not permitted</string>
     <string name="column_applied_mxmy">Applied Mx / My</string>
     <string name="column_cost_unavailable">Unavailable (no price basis)</string>

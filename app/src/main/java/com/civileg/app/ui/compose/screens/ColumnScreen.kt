@@ -853,15 +853,40 @@ private fun ColumnResultCard(result: CalculatorEngine.ColumnResult) {
                 ResultDataRow(stringResource(R.string.column_inclination_row), "${String.format("%.2f", result.inclinationDeg)}\u00B0")
                 ResultDataRow(stringResource(R.string.column_axis_length_row), "${String.format("%.1f", result.axisLengthMm)} mm")
                 ResultDataRow(stringResource(R.string.column_shear_on_axis_row), "${String.format("%.1f", result.shearOnAxisKn)} kN")
-                // The shear above is reported, not designed: the stirrups come from the column rules and never see it.
-                // The note names the clause that would govern, so a reader can judge the number himself, and the stirrup
-                // caption below repeats it, because a note above a list is not always read before the list.
-                AppText(
-                    stringResource(R.string.column_shear_not_designed),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(top = 2.dp, bottom = 6.dp)
-                )
+                // The shear above is designed only when the engine could run the clause; when it could not, the row is
+                // reported and plainly marked as not designed, and the note names the clause that would govern.
+                val shearDesign = result.shearDesign
+                if (shearDesign != null) {
+                    ResultDataRow(stringResource(R.string.column_shear_q_u), "${String.format(java.util.Locale.US, "%.2f", shearDesign.qU)} N/mm\u00B2")
+                    ResultDataRow(stringResource(R.string.column_shear_q_cu), "${String.format(java.util.Locale.US, "%.2f", shearDesign.qCu)} N/mm\u00B2")
+                    if (shearDesign.qSu > 0.0) {
+                        ResultDataRow(stringResource(R.string.column_shear_q_su), "${String.format(java.util.Locale.US, "%.2f", shearDesign.qSu)} N/mm\u00B2")
+                    }
+                    ResultDataRow(stringResource(R.string.column_shear_ast_s), "${String.format(java.util.Locale.US, "%.3f", shearDesign.requiredSteelPerSpacingMm2PerMm)} mm\u00B2/mm")
+                    ResultDataRow(
+                        stringResource(R.string.column_shear_verdict),
+                        when (shearDesign.verdict) {
+                            com.civileg.app.domain.calculations.column.EcpColumnShear.Verdict.CONCRETE_ALONE -> stringResource(R.string.column_shear_verdict_concrete)
+                            com.civileg.app.domain.calculations.column.EcpColumnShear.Verdict.REINFORCEMENT_REQUIRED -> stringResource(R.string.column_shear_verdict_reinforcement)
+                            com.civileg.app.domain.calculations.column.EcpColumnShear.Verdict.SECTION_INADEQUATE -> stringResource(R.string.column_shear_verdict_inadequate)
+                        }
+                    )
+                    // What was applied, and the reading: the clause is a beam clause and the code is silent on the inclined
+                    // case, so a reader can judge the number instead of taking it on trust.
+                    AppText(
+                        stringResource(R.string.column_shear_design_basis),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 2.dp, bottom = 6.dp)
+                    )
+                } else {
+                    AppText(
+                        stringResource(R.string.column_shear_not_designed),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(top = 2.dp, bottom = 6.dp)
+                    )
+                }
             }
             // A slanted column's stirrups are the column rules' own; they are not the answer to the shear above them.
             val stirrupCaption = if (result.inclinationDeg > 0.0) {
