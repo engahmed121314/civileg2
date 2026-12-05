@@ -5,6 +5,8 @@ import android.graphics.Bitmap
 import com.civileg.app.domain.calculations.base.posttensioned.PTAssessment
 import com.civileg.app.domain.calculations.base.posttensioned.PostTensionedResult
 import com.civileg.app.domain.calculations.base.posttensioned.TorsionVerdict
+import com.civileg.app.domain.calculations.base.posttensioned.shearRowUnit
+import com.civileg.app.domain.calculations.base.posttensioned.shearRowValue
 import com.civileg.app.utils.DxfExporter
 import com.civileg.app.utils.DxfDrawable
 import com.civileg.app.utils.ExcelExporter
@@ -341,7 +343,7 @@ object PostTensionedExporter {
         row("Total losses percent", f(result.losses.totalPercent), "%")
         row("Flexural capacity", f(result.ultimateStrength.flexuralCapacity), "kN.m")
         row("Required moment", f(result.ultimateStrength.requiredMoment), "kN.m")
-        row("Shear capacity", f(result.ultimateStrength.shearCapacity), "kN")
+        row("Shear capacity", shearRowValue(result.ultimateStrength) { f(it) }, shearRowUnit(result.ultimateStrength, "kN"))
         row("Required shear", f(result.ultimateStrength.requiredShear), "kN")
         row("Total deflection", f(result.deflection.totalDeflection), "mm")
         row("Allowable deflection", f(result.deflection.allowableDeflection), "mm")
