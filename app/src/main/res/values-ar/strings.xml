@@ -2624,6 +2624,8 @@
     <string name="column_inclination_row">الميل عن الرأسي</string>
     <string name="column_axis_length_row">طول العنصر على محوره</string>
     <string name="column_shear_on_axis_row">القص من الحمل الرأسي</string>
+    <string name="column_shear_not_designed">غير مصمم: الكانات الموضحة أدناه ليست ناتجة عن هذا القص. يحكم البند 4-2-4 حالة حد المقاومة القصوى في القص، مع معامل الضغط المحوري δc بالمعادلة [4-31]، ص 4-21.</string>
+    <string name="column_stirrups_not_shear_designed">الكانات - من قواعد الأعمدة، وليست من القص أعلاه</string>
     <string name="column_not_permitted_tag">غير مسموح</string>
     <string name="column_applied_mxmy">العزمان المطبقان Mx / My</string>
     <string name="column_cost_unavailable">غير متاح (لا يوجد أساس سعر)</string>

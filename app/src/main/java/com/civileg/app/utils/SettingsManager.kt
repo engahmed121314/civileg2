@@ -8,9 +8,11 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
-class SettingsManager @Inject constructor(@ApplicationContext context: Context) {
+class SettingsManager internal constructor(private val prefs: SharedPreferences) {
 
-    private val prefs: SharedPreferences = context.getSharedPreferences("app_settings", Context.MODE_PRIVATE)
+    @Inject constructor(@ApplicationContext context: Context) : this(
+        context.getSharedPreferences("app_settings", Context.MODE_PRIVATE)
+    )
 
     var currency: String
         get() = prefs.getString(KEY_CURRENCY, "EGP") ?: "EGP"
