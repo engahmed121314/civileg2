@@ -29,6 +29,19 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         return context.createConfigurationContext(c)
     }
     /** English string value to its Arabic value, from every string resource, so a label given in English also matches the Arabic UI. */
+    /** English label -> every Arabic string any resource with that English text carries. */
+    private val enToArAll: Map<String, Set<String>> by lazy {
+        val en = localized(Locale.ENGLISH); val ar = localized(Locale("ar"))
+        val m = HashMap<String, MutableSet<String>>()
+        for (f in R.string::class.java.fields) {
+            runCatching {
+                val id = f.getInt(null)
+                m.getOrPut(en.getString(id)) { HashSet() }.add(ar.getString(id))
+            }
+        }
+        m
+    }
+
     private val enToAr: Map<String, String> by lazy {
         val en = localized(Locale.ENGLISH); val ar = localized(Locale("ar"))
         val m = HashMap<String, String>()
@@ -43,19 +56,40 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
     fun res(name: String): Int = R.string::class.java.getField(name).getInt(null)
     /** Matcher for a visible label given in English, also matching its Arabic translation. */
     fun L(en: String, substring: Boolean = false): SemanticsMatcher {
-        val a = enToAr[en] ?: if (substring) enToAr.entries.firstOrNull { it.key.contains(en) }?.value else null
-        val base = hasText(en, substring = substring)
-        return if (a != null && a != en) base or hasText(a, substring = substring) else base
+        var m = hasText(en, substring = substring)
+        // Every Arabic string that any resource with this English text carries. Several resources share one
+        // English label with different Arabic text ("Cover (mm)" is six of them, "Wall Length (mm)" two,
+        // "Waffle Slab" two), so a single-value map matches whichever resource won the race and misses the
+        // one on the page. Any of them is the same label to a reader, so any of them may match.
+        for (a in enToArAll[en].orEmpty()) {
+            if (a != en) m = m or hasText(a, substring = substring)
+        }
+        if (substring) {
+            for ((k, vs) in enToArAll) if (k.contains(en)) for (v in vs) if (v != k) m = m or hasText(v, substring = true)
+        }
+        return m
     }
-    fun R_(name: String): SemanticsMatcher = L(localized(Locale.ENGLISH).getString(res(name)))
+    /**
+     * Matcher for a label given by its string resource NAME: the English text of that resource, or its Arabic
+     * text. Resolved from the name on purpose. [enToAr] is keyed by English text, so two resources that share
+     * one English label collapse there and a page ends up matched against the OTHER resource's Arabic string.
+     * "Waffle Slab" (home_waffle_slab / waffle_slab), "Wall Length (mm)" (sw_length / wo_wall_length) and
+     * "Cover (mm)" (six resources, three different Arabic texts) are each shared that way, which is what made
+     * the hub card, the shear wall length field and the strap cover field unfindable on an Arabic device.
+     */
+    fun R_(name: String): SemanticsMatcher {
+        val en = localized(Locale.ENGLISH).getString(res(name))
+        val ar = localized(Locale("ar")).getString(res(name))
+        return if (ar == en) hasText(en) else hasText(en) or hasText(ar)
+    }
 
     /** Matcher for a content description given by its string resource name, matching either locale.
      *  Icon content descriptions are localized too, so an English literal never matches the Arabic UI. */
     fun RD(name: String): SemanticsMatcher {
         val en = localized(Locale.ENGLISH).getString(res(name))
-        val a = enToAr[en]
+        val ar = localized(Locale("ar")).getString(res(name))
         val base = hasContentDescription(en)
-        return if (a != null && a != en) base or hasContentDescription(a) else base
+        return if (ar == en) base else base or hasContentDescription(ar)
     }
 
     /**
@@ -134,20 +168,76 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         }
         rule.waitForIdle()
     }
-    /** Short upward swipe (30% of the viewport) so LazyColumn items are never skipped between two reads. */
-    fun smallUp() { runCatching { rule.onAllNodes(hasScrollAction())[0].performTouchInput { swipeUp(startY = height * 0.65f, endY = height * 0.35f, durationMillis = 250) } } }
+    /**
+     * Index of the page's own vertical scroller among the scrollable nodes, or -1 when there is none.
+     *
+     * A screen can hold more than one scrollable. The steel screen's ScrollableTabRow sits above its LazyColumn
+     * and scrolls horizontally, so index 0 is the tab row and a vertical swipe on it moves nothing: every swipe
+     * in this kit used index 0, the page stayed parked where it was, the walk never reached the result card
+     * below the form, and a composed button that sat off-viewport was clicked without ever being scrolled into
+     * view - a click Compose delivers to nothing.
+     *
+     * The page scroller is the largest scrollable whose height is at least its width. A horizontal tab row or
+     * pager is wider than it is tall and can never win, and on the pages that already pass the only vertical
+     * scrollable is the one index 0 already returned, so they keep the same node.
+     */
+    private fun pageScrollIndex(): Int {
+        val nodes = runCatching { rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes() }.getOrDefault(emptyList())
+        if (nodes.isEmpty()) return -1
+        var best = -1
+        var bestArea = -1f
+        for (i in nodes.indices) {
+            val b = nodes[i].boundsInRoot
+            if (b.height + 1f >= b.width) {
+                val area = b.width * b.height
+                if (area > bestArea) { bestArea = area; best = i }
+            }
+        }
+        return if (best >= 0) best else 0
+    }
+    /**
+     * Scrolls a composed node into the viewport before anything is clicked on it. Existence in the tree is not
+     * visibility: a LazyColumn item can be composed while its bounds sit outside the window, and a click at
+     * those bounds reaches no one. A no-op when the node is already visible.
+     */
+    private fun bringIntoView(node: SemanticsNodeInteraction) {
+        runCatching { node.performScrollTo() }
+        rule.waitForIdle()
+    }
+    /** Short upward swipe of the page scroller (30% of the viewport) so LazyColumn items are never skipped between two reads. */
+    fun smallUp() {
+        val i = pageScrollIndex()
+        if (i < 0) return
+        runCatching { rule.onAllNodes(hasScrollAction())[i].performTouchInput { swipeUp(startY = height * 0.65f, endY = height * 0.35f, durationMillis = 250) } }
+    }
     fun exists(m: SemanticsMatcher) = rule.onAllNodes(m).fetchSemanticsNodes().isNotEmpty()
-    fun tap(m: SemanticsMatcher) { scrollTo(m); rule.onAllNodes(m)[0].performClick(); rule.waitForIdle() }
+    fun tap(m: SemanticsMatcher) {
+        scrollTo(m)
+        val n = rule.onAllNodes(m)[0]
+        bringIntoView(n)
+        n.performClick()
+        rule.waitForIdle()
+    }
+    /**
+     * Taps the clickable node that carries a label, scrolling it into the viewport first.
+     *
+     * scrollTo only guarantees the node is composed, not that it is on screen: on the steel connection tab the
+     * design button was composed below the fold, so the click was delivered at bounds outside the window and the
+     * handler never ran, with no error and no state change to show for it. Every branch now brings its target into
+     * view before clicking.
+     */
     fun tapClickable(m: SemanticsMatcher) {
         scrollTo(m)
         val merged = m and hasClickAction()
-        when {
-            exists(merged) -> rule.onAllNodes(merged)[0].performClick()
+        val target = when {
+            exists(merged) -> rule.onAllNodes(merged)[0]
             else -> {
                 val anc = hasClickAction() and hasAnyDescendant(m)
-                if (exists(anc)) rule.onAllNodes(anc).onLast().performClick() else rule.onAllNodes(m)[0].performClick()
+                if (exists(anc)) rule.onAllNodes(anc).onLast() else rule.onAllNodes(m)[0]
             }
         }
+        bringIntoView(target)
+        target.performClick()
         rule.waitForIdle()
     }
     /** Waits until a node exists, scrolling down while waiting: LazyColumn only composes the visible items. */
@@ -170,8 +260,10 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
     fun toTop() {
         var last: Set<String>? = null
         for (i in 0 until 60) {
+            val idx = pageScrollIndex()
+            if (idx < 0) break
             runCatching {
-                rule.onAllNodes(hasScrollAction())[0]
+                rule.onAllNodes(hasScrollAction())[idx]
                     .performTouchInput { swipeDown(startY = height * 0.15f, endY = height * 0.85f, durationMillis = 200) }
             }
             rule.waitForIdle()
@@ -192,7 +284,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
     }
     /** Dropdown: tap the field by its label, then the option whose text contains `option`. */
     fun pick(label: String, option: String) {
-        val f = L(label); scrollTo(f); rule.onAllNodes(f)[0].performClick(); rule.waitForIdle()
+        val f = L(label); scrollTo(f); val fn = rule.onAllNodes(f)[0]; bringIntoView(fn); fn.performClick(); rule.waitForIdle()
         rule.waitUntil(10000) { rule.onAllNodes(hasText(option, substring = true) and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
         rule.onAllNodes(hasText(option, substring = true) and hasClickAction()).onLast().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         rule.waitForIdle()
@@ -239,8 +331,11 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         // One jump to the last item, then collect what is on screen: the tail must be in the dump
         // whatever the walk did in the middle.
         runCatching {
-            rule.onAllNodes(hasScrollAction())[0]
-                .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.ScrollToIndex) { it(5000) }
+            val idx = pageScrollIndex()
+            if (idx >= 0) {
+                rule.onAllNodes(hasScrollAction())[idx]
+                    .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.ScrollToIndex) { it(5000) }
+            }
         }
         rule.waitForIdle()
         seen.addAll(allTexts().filter { it.isNotBlank() })
@@ -270,6 +365,9 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
     }
 
     private val aliases = listOf(
+        "NOT ASSESSED: this case cannot be verified here" to "غير مُقيّم: لا يمكن التحقق من هذه الحالة هنا",
+        "NOT ASSESSED" to "غير مُقيّم",
+        // Kept from this branch's copy: pages here still assert the older verdict wording.
         "Not computed: this case cannot be verified here" to "لم يُحسب: لا يمكن التحقق من هذه الحالة هنا",
         "Not computed" to "لم يُحسب",
         "FAIL" to "\u063a\u064a\u0631 \u0645\u0637\u0627\u0628\u0642",
@@ -330,14 +428,120 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         val m = R_("donation_decline")
         if (exists(m)) rule.onAllNodes(m)[0].performClick()
     }
+    /**
+     * Destination title for each page opened through open(), held as a string resource NAME and resolved
+     * from the build under test, so a page cannot pass an open check that was never made.
+     */
+    private val destinationTitles = mapOf(
+        "home_flat_slab" to "fs_title",
+        "home_column_biaxial" to "screen_column_title",
+        "home_tank" to "screen_tank_title",
+        "raft_title" to "raft_title",
+        "strip_title" to "strip_title",
+        // Added with the page-proof tests: every page a sample test opens needs its own title here,
+        // or open() refuses the page instead of pretending it opened.
+        "home_waffle_slab" to "waffle_slab_title",
+        "home_slab" to "screen_slab_title",
+        "home_shear_wall" to "sw_title",
+        "home_seismic" to "screen_seismic_title",
+        "home_pile" to "pile_title",
+        "home_strap_footing" to "home_strap_footing",
+        "home_retaining_wall" to "screen_retaining_wall_title",
+        // The steel screen prints the hub card's own string (home_steel) in its top bar, so the card title
+        // proves nothing there. Its tab bar's first tab is on the page and not on the hub.
+        "home_steel" to "steel_warehouse_tab"
+    )
+
+    /** English value of the page own title; throws with page and resource named when this build lacks it. */
+    private fun destinationTitle(page: String): String {
+        val name = destinationTitles[page]
+            ?: throw AssertionError("open(\"" + page + "\"): no destination title is registered for this page, so the open cannot be verified. Add its title resource to destinationTitles.")
+        return try {
+            localized(Locale.ENGLISH).getString(res(name))
+        } catch (t: Throwable) {
+            throw AssertionError("open(\"" + page + "\"): destination title resource R.string." + name + " does not exist in this build (" + t.javaClass.simpleName + "), so the open cannot be verified.")
+        }
+    }
+
+    /**
+     * Opens a sample page from the design hub and verifies that it opened.
+     *
+     * The tap on the card is exact. When it throws - a card can merge its title and subtitle into one node,
+     * which defeats an exact match - the exception class and message go into open-failed-<card>.txt beside the
+     * screenshot and the dump, and the tap is retried as a substring match.
+     *
+     * Neither a normal return nor the presence of an open-failed- file says the page opened: the fallback can
+     * match text that is already on screen, so a card that never navigated used to read as a pass. The page
+     * must now show its own title, which is not on the hub, and the hub must no longer be the visible screen,
+     * or the case fails with the page named. Nothing here asserts on engineering content.
+     */
     fun open(homeStringName: String) {
+        val title = destinationTitle(homeStringName)
         declineDonation()
         tap(R_("nav_design_hub"))
-        try { tap(R_(homeStringName)) } catch (t: Throwable) {
-            runCatching { shot("open-failed-" + homeStringName); dump("open-failed-" + homeStringName) }
+        val hubTexts = screenTexts()
+        var thrown: Throwable? = null
+        var note: File? = null
+        try {
+            tap(R_(homeStringName))
+        } catch (t: Throwable) {
+            thrown = t
+            runCatching { shot("open-failed-" + homeStringName) }
+            val atFailure = runCatching { dump("open-failed-" + homeStringName) }.getOrDefault(lastDump)
+            note = File(out, "open-failed-" + homeStringName + ".txt")
+            runCatching {
+                note!!.writeText(
+                    "OPEN: exact card match failed: " + homeStringName + "\n" +
+                    "exception: " + t.javaClass.name + "\n" +
+                    "message: " + (t.message ?: "none") + "\n" +
+                    "matcher: " + R_(homeStringName).description + "\n" +
+                    "fallback: substring match on the English label; the page title is verified afterwards\n" +
+                    "--- screen text when the exact match failed ---\n" + atFailure
+                )
+            }
             // Fallback: the card may merge title and subtitle into one node, defeating exact match.
-            tap(L(localized(Locale.ENGLISH).getString(res(homeStringName)), substring = true))
+            runCatching { tap(L(localized(Locale.ENGLISH).getString(res(homeStringName)), substring = true)) }
         }
         rule.waitForIdle()
+        val opened = verifyOpened(homeStringName, title, hubTexts, thrown)
+        if (note != null) {
+            runCatching {
+                note!!.appendText(
+                    "\n--- result ---\n" +
+                    (if (opened) "page opened: title found on the destination, hub gone"
+                    else "page did NOT open: see failures.txt") + "\n"
+                )
+            }
+        }
+    }
+
+    /**
+     * Fails the case, naming the page, unless the destination shows its own title and the hub is gone.
+     * The title is matched in English and in its Arabic translation (the app runs Arabic by default) and by
+     * containment, because a top bar can merge its text into one node; the hub-gone condition is what makes
+     * containment safe - the hub shows card labels, and two of those carry the destination's own title.
+     */
+    private fun verifyOpened(page: String, title: String, hubTexts: Set<String>, thrown: Throwable?): Boolean {
+        val accepted = listOfNotNull(title, enToAr[title]).toSet()
+        fun showsTitle(t: Set<String>) = t.any { line -> accepted.any { line.contains(it) } }
+        fun leftHub(t: Set<String>) = (hubTexts - t).isNotEmpty()
+        val deadline = System.currentTimeMillis() + 20000
+        var now = screenTexts()
+        while (System.currentTimeMillis() < deadline) {
+            now = screenTexts()
+            if (showsTitle(now) && leftHub(now)) return true
+            rule.waitForIdle()
+            android.os.SystemClock.sleep(150)
+        }
+        failures += buildString {
+            append("OPEN ").append(page).append(": the page did not open.")
+            if (!showsTitle(now)) append(" Its own title \"").append(title).append("\" is not on screen.")
+            if (!leftHub(now)) append(" The design hub is still the visible screen.")
+            if (thrown != null) append(" The exact card match threw ").append(thrown.javaClass.name).append(": ").append(thrown.message ?: "none").append(".")
+            append(" See FAILED-open-").append(page).append(".txt and .png.")
+        }
+        runCatching { shot("FAILED-open-" + page) }
+        runCatching { dump("FAILED-open-" + page) }
+        return false
     }
 }
