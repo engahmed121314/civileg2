@@ -37,7 +37,9 @@ class RetainingWallTankSheetTest {
         )
         assertTrue(s.contains("600"))      // base thickness dim, not the wall thickness
         assertTrue(s.contains("4100"))     // 600 + 3500
-        assertTrue(s.contains("6250"))     // wall centreline span + one wall thickness
+        // widthMm is the inner clear the engine designs on; the walls stand outside it.
+        assertTrue(s.contains("6000"))     // the clear
+        assertTrue(s.contains("6500"))     // overall: the clear plus a 250 mm wall on each side
     }
 
     @Test
