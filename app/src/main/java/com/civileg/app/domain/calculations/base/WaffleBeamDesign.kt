@@ -172,15 +172,14 @@ object WaffleBeamDesign {
         // capacity was actually computed.
         checks.add(0, SafetyCheckItem("Ribs along X: flexure", ribX.flexureUtilization, 1.0, "", passed = ribX.flexureIsSafe))
         checks.add(1, SafetyCheckItem("Ribs along Y: flexure", ribY.flexureUtilization, 1.0, "", passed = ribY.flexureIsSafe))
-        // A rib whose moment is past the single-reinforcement ceiling of Eq 4-4 has no layout and no depth: the row
-        // that carries that fact names the clause, so the page cannot show a bar count for a section with none.
+        // Eq 4-4 gives the ceiling for the web alone; the topping flange is not in the flexure model. A rib past that
+        // ceiling carries its own row, with or without a bar layout: a layout that fits inside the web still fails the
+        // flexure row, and the row that says why must be on the page. The name states what the ceiling is computed on.
         var insertAt = 2
         for ((axis, rib) in listOf("X" to ribX, "Y" to ribY)) {
-            // Only a rib that issued no layout is past the ceiling; one that has a layout carries Mu inside the web
-            // and the flange question stays a warning, not a failed row.
-            if (rib.flexureReinforcement.bars == 0 && rib.momentLimitKnM.isFinite() && rib.momentKnM > rib.momentLimitKnM + 1e-9) {
+            if (rib.momentLimitKnM.isFinite() && rib.momentKnM > rib.momentLimitKnM + 1e-9) {
                 checks.add(insertAt++, SafetyCheckItem(
-                    "Rib $axis: Mu <= Mumax (ECP 203-2025 Eq 4-4, Table 4-1)",
+                    "Rib $axis: Mu <= Mumax, web alone, flange not counted (ECP 203-2025 Eq 4-4, Table 4-1)",
                     rib.momentKnM, rib.momentLimitKnM, "kN.m", passed = false))
             }
         }

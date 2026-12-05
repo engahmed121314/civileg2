@@ -70,7 +70,7 @@ class WaffleHandNumbersTest {
         // Single reinforcement is enough at this depth: Mu max = Rmax fcu b d^2 / gamma_c with Rmax = 0.189 for
         // fy 400 (Table 4-1) = 0.189 x 30 x 150 x 250.5^2 / 1.5 / 1e6 = 35.60 kNm, above Mu = 32.96 kNm.
         // So the 0.9911 is a real utilization, not a section pushed past Eq 4-4.
-        assertTrue(result.warnings.none { it.contains("exceeds the single-reinforcement limit") })
+        assertTrue(result.warnings.none { it.contains("is past Mumax") })
     }
 
     @Test
@@ -182,14 +182,40 @@ class WaffleHandNumbersTest {
         // Nothing for the rib card to print as a bar schedule.
         assertEquals("no bars", WaffleSlabDesign.ribBarText(rib))
         // The row that carries the refusal names the clause, and it carries the pair that decided it.
-        val limit = row(result, "Rib X: Mu <= Mumax (ECP 203-2025 Eq 4-4, Table 4-1)")
+        val limit = row(result, "Rib X: Mu <= Mumax, web alone, flange not counted (ECP 203-2025 Eq 4-4, Table 4-1)")
         assertEquals(71.35, limit.calculated, 0.02)
         assertEquals(41.03, limit.limit, 0.02)
         assertFalse(limit.passed)
-        // The rib along Y at the same input does have an arrangement that carries Mu inside the web, so it is
-        // designed and carries no Eq 4-4 row: the web-only ceiling stays a warning there, not a refused rib.
+        // The rib along Y at the same input has an arrangement inside the web, so it issues bars. Its Mu is still past
+        // Eq 4-4 for the web alone, so its flexure row fails and its own Mumax row says why (hand numbers in the next test).
         assertTrue(result.ribDesignY!!.flexureReinforcement.bars > 0)
-        assertNull(result.safetyChecks.firstOrNull { it.name.startsWith("Rib Y: Mu <= Mumax") })
+        assertFalse(result.ribDesignY!!.flexureIsSafe)
+    }
+
+    @Test
+    fun `Rib with bars still gets its Mumax row when Mu is past the web-only ceiling`() {
+        // Defaults, rib spacing 1200 mm, topping 100 mm, rib along Y (long span 7500 mm).
+        // r = 7500 / 6000 = 1.25; beta (ribs along the long span) = 0.262 + 0.5 (0.212 - 0.262) = 0.2370.
+        // wu = 1.4 (3.0 + 25 x 0.400 = 10.00) + 1.6 x 3.0 = 23.00 kN/m2.
+        // w = 23.00 x 0.2370 x 1.2 = 6.5412 kN/m; Mu = 6.5412 x 7.5^2 / 8 = 45.99 kNm.
+        // Bars: 4 dia 16 in two rows of 2, row centres 41 mm apart (16 + 25 clear), centroid
+        // 25 + 8 + 41 / 2 = 53.5 mm from the soffit, d = 300 - 53.5 = 246.5 mm.
+        // Mumax = 0.189 x 30 x 150 x 246.5^2 / 1.5 / 1e6 = 34.45 kNm (Eq 4-4, Table 4-1), web alone.
+        // Mu 45.99 > 34.45, so the row is emitted although bars exist, and it fails.
+        val result = ecp.design(page.copy(ribSpacing = 1200.0, toppingThickness = 100.0))
+        val rib = result.ribDesignY!!
+        assertEquals(4, rib.flexureReinforcement.bars)
+        assertEquals(16, rib.flexureReinforcement.diameter)
+        assertEquals(246.5, rib.ribEffectiveDepthMm, 0.05)
+        val limit = row(result, "Rib Y: Mu <= Mumax, web alone, flange not counted (ECP 203-2025 Eq 4-4, Table 4-1)")
+        assertEquals(45.99, limit.calculated, 0.02)
+        assertEquals(34.45, limit.limit, 0.02)
+        assertFalse(limit.passed)
+        assertTrue(result.warnings.any { it.contains("web alone") && it.contains("topping flange is not counted") })
+        assertTrue(result.warnings.none { it.contains("approximate") })
+        // A rib inside the ceiling has no such row: defaults, Rib Y Mu = 0.2370 x 21.25 x 0.6 x 56.25 / 8 = 21.25 kNm.
+        val defaults = ecp.design(page)
+        assertNull(defaults.safetyChecks.firstOrNull { it.name.contains("Mumax") })
     }
 
     @Test
