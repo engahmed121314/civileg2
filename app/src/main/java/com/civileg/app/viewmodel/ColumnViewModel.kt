@@ -195,23 +195,10 @@ class ColumnViewModel @Inject constructor(
         calculate()
     }
 
-    /**
-     * Marks the slenderness row of a result according to what the page was told. Until the engine takes the two inputs,
-     * the row is the only thing that can report them: a result computed with a blank bracing condition or end condition
-     * is NOT assessed, and it must not be printed as short or slender.
-     */
-    private fun withSlendernessState(
-        r: CalculatorEngine.ColumnResult,
-        state: ColumnUiState
-    ): CalculatorEngine.ColumnResult {
-        if (state.designCode != DesignCode.ECP) return r
-        val keys = com.civileg.app.domain.calculations.column.ColumnSlendernessInputs
-            .missingKeys(state.bracing, state.endCondition)
-        return r.copy(
-            slendernessAssessed = keys.isEmpty(),
-            slendernessNotAssessedInputs = com.civileg.app.domain.calculations.column.ColumnSlendernessInputs.encode(keys)
-        )
-    }
+    // The slenderness row is the ENGINE's verdict, not the page's: designColumn takes the bracing condition and the two
+    // end ratios and sets slendernessAssessed, the missing keys and the band itself. The page no longer re-stamps a
+    // result, so the row the engineer reads and the numbers behind it cannot disagree. See the designColumn calls below:
+    // the page's two choices are passed straight through, and a blank choice is passed as null, never as a default.
 
     fun updateDesignCode(code: DesignCode) {
         _uiState.update {
@@ -247,6 +234,7 @@ class ColumnViewModel @Inject constructor(
         InputGuard.positive("diameter", diameter)
         InputGuard.nonNegative("load", load)
 
+        val state = _uiState.value
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }
             try {
@@ -264,9 +252,12 @@ class ColumnViewModel @Inject constructor(
                     hasCap = hasCap,
                     clearHeight = height * 1000.0,
                     preferredDiameter = diameter,
-                    isSeismic = isSeismic
+                    isSeismic = isSeismic,
+                    bracing = com.civileg.app.domain.calculations.column.ColumnSlendernessInputs.bracingOf(state.bracing),
+                    alpha1 = com.civileg.app.domain.calculations.column.ColumnSlendernessInputs.alphas(state.endCondition)?.first,
+                    alpha2 = com.civileg.app.domain.calculations.column.ColumnSlendernessInputs.alphas(state.endCondition)?.second
                 )
-                _uiState.update { it.copy(result = withSlendernessState(res, it), isLoading = false) }
+                _uiState.update { it.copy(result = res, isLoading = false) }
             } catch (e: Exception) {
                 _uiState.update { it.copy(isLoading = false, errors = listOf(e.message ?: "Error")) }
                 _errorMessage.value = "Column calculation error / خطأ في حساب العمود: ${e.message}"
@@ -350,6 +341,10 @@ class ColumnViewModel @Inject constructor(
             rebarKey = state.rebarDraftKey
         )
 
+        // The page's two slenderness choices, as the engine's inputs. A blank choice stays null: the engine then reports
+        // the row as NOT ASSESSED instead of taking braced or a fixed end on the engineer's behalf.
+        val slendernessBracing = com.civileg.app.domain.calculations.column.ColumnSlendernessInputs.bracingOf(state.bracing)
+        val slendernessAlphas = com.civileg.app.domain.calculations.column.ColumnSlendernessInputs.alphas(state.endCondition)
         viewModelScope.launch {
             try {
                 val engineCode = mapDesignCode(state.designCode)
@@ -358,7 +353,8 @@ class ColumnViewModel @Inject constructor(
                     width = w, depth = d, pu = adjustedPu, mx = mxVal, my = myVal, fcu = fcuVal, fy = fyVal,
                     code = engineCode, isCircular = state.isCircular, connectedSlab = state.connectedSlab,
                     hasCap = state.hasCap, clearHeight = h * 1000.0, preferredDiameter = dia,
-                    autoOptimize = true, manualNumBars = null, autoIncludeSelfWeight = true, isSeismic = state.isSeismic
+                    autoOptimize = true, manualNumBars = null, autoIncludeSelfWeight = true, isSeismic = state.isSeismic,
+                    bracing = slendernessBracing, alpha1 = slendernessAlphas?.first, alpha2 = slendernessAlphas?.second
                 )
                 val fitIn = com.civileg.app.domain.calculations.column.ColumnBarFit.Input(
                     code = if (engineCode == DesignCode.ECP) com.civileg.app.domain.calculations.column.ColumnBarFit.Code.ECP
@@ -417,7 +413,8 @@ class ColumnViewModel @Inject constructor(
                     width = w, depth = d, pu = adjustedPu, mx = mxVal, my = myVal, fcu = fcuVal, fy = fyVal,
                     code = engineCode, isCircular = state.isCircular, connectedSlab = state.connectedSlab,
                     hasCap = state.hasCap, clearHeight = h * 1000.0, preferredDiameter = useDia,
-                    autoOptimize = false, manualNumBars = useBars, autoIncludeSelfWeight = true, isSeismic = state.isSeismic
+                    autoOptimize = false, manualNumBars = useBars, autoIncludeSelfWeight = true, isSeismic = state.isSeismic,
+                    bracing = slendernessBracing, alpha1 = slendernessAlphas?.first, alpha2 = slendernessAlphas?.second
                 )
                 
                 // Validate consistency & Dead Load (Axial logic)
@@ -427,7 +424,7 @@ class ColumnViewModel @Inject constructor(
                 val combinedWarnings = report.warnings + dlReport.warnings
                 _uiState.update {
                     it.copy(
-                        result = withSlendernessState(res, it), validationReport = report.copy(warnings = combinedWarnings), errors = emptyList(), validation = null,
+                        result = res, validationReport = report.copy(warnings = combinedWarnings), errors = emptyList(), validation = null,
                         autoOptimize = if (mode == RebarMode.CURRENT) it.autoOptimize else false,
                         preferredDiameter = if (mode == RebarMode.CURRENT) it.preferredDiameter else useDia.toString(),
                         manualNumBars = if (mode == RebarMode.CURRENT) it.manualNumBars else useBars.toString(),
@@ -606,8 +603,9 @@ class ColumnViewModel @Inject constructor(
                     "Axial Capacity" to out.axialCapacityText,
                     "Reinforcement" to res.reinforcement.barString,
                     "Stirrups" to res.stirrups.description,
-                    "Slenderness Ratio" to String.format("%.1f", res.slenderness),
-                    "Is Slender" to if (res.isSlender) "Yes" else "No",
+                    "Slenderness Ratio" to if (res.slendernessAssessed) String.format("%.1f", res.slenderness) else "NOT ASSESSED",
+                    "Slenderness Class" to if (res.slendernessAssessed) res.slendernessClass.name else "NOT ASSESSED",
+                    "Is Slender" to if (!res.slendernessAssessed) "NOT ASSESSED" else if (res.isSlender) "Yes" else "No",
                     "Concrete Volume" to out.concreteVolumeText,
                     "Steel Weight (net)" to out.steelWeightText,
                     "Bar Bending Schedule" to out.bbsStatusText
