@@ -766,7 +766,11 @@ object ElementDxfDrawings {
         } else {
             // ECP pages pass cube fcu with fcCylMpa = 0 (see the fcCylMpa doc): the ECP path splits bars longer than
             // the 12 m stock with ECP lap splices and prints the segment line; the f'c path (SBC/ACI) is unchanged.
-            val slabCode = if (fcCylMpa <= 0.0) "ECP" else "SBC"
+            // The code comes from the computed record when the caller supplies one: the two-way branch on fcCylMpa
+            // labelled every SBC and ACI design "SBC", and it labelled a design by an input rather than by the
+            // calculation that produced the numbers on the sheet. ecpStockWire only special-cases ECP, so SBC and ACI
+            // behave exactly as they did.
+            val slabCode = slabCtx?.code?.name ?: if (fcCylMpa <= 0.0) "ECP" else "SBC"
             val wire1 = Detailing.ecpStockWire(slabCode, "1", lenMain, mainDiaMm, fyMpa, fcuMpa, false)
             val wire2 = Detailing.ecpStockWire(slabCode, "2", lenSec, sec, fyMpa, fcuMpa, false)
             shapes += BarShape("1", listOf(0.0 to 0.0, lenMain to 0.0), mainDiaMm, spM, nMain, cutMm = wire1.first?.totalCutMm ?: Detailing.withLaps(lenMain, mainDiaMm, fyMpa, fcCylMpa, false).first, stock = wire1.first, basis = listOfNotNull(wire1.second))
