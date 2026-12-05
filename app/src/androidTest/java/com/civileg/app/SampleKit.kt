@@ -214,6 +214,11 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
      *    clickable, while a node parked wholly outside the window must not be.
      * 3. Invoke the node's own OnClick action instead of injecting a touch, so a click the page can serve is never
      *    lost to hit-testing, and a target that carries no click action fails here instead of doing nothing.
+     *
+     * A card whose title is not merged under its clickable node cannot be resolved by label: the label lands on a
+     * child carrying text actions and no handler, and a touch injected at its bounds may hit whatever is behind the
+     * card. Such a card is tagged and resolved by its tag (see open()). Never add a fallback that clicks a raw node:
+     * it turns a card nobody can reach into a pass.
      */
     private fun clickInView(m: SemanticsMatcher, target: SemanticsNodeInteraction, what: String = "tap"): Boolean {
         val scrollProblem = runCatching { target.performScrollTo() }.exceptionOrNull()
@@ -525,7 +530,16 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         var thrown: Throwable? = null
         var note: File? = null
         try {
-            tap(R_(homeStringName))
+            // The hub card for a page carries a stable tag (DesignHubCard in DesignHubScreen). Resolve the card
+            // itself when the tag is there: the title label alone resolves to a child node with no handler on a card
+            // whose title is not merged under its clickable, and a raw-node click there is not a click.
+            val cardTag = "hub_card_" + homeStringName.removePrefix("home_")
+            if (exists(hasTestTag(cardTag))) {
+                notes += "open: " + homeStringName + " resolved by test tag " + cardTag
+                clickInView(hasTestTag(cardTag), rule.onAllNodes(hasTestTag(cardTag))[0], "open")
+            } else {
+                tap(R_(homeStringName))
+            }
         } catch (t: Throwable) {
             thrown = t
             runCatching { shot("open-failed-" + homeStringName) }

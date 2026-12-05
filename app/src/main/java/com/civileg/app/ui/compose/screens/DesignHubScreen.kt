@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -124,7 +125,11 @@ private fun DesignHubCard(item: DesignHubItem, onClick: () -> Unit) {
 
     Card(
         onClick = onClick,
-        modifier = Modifier.heightIn(min = MaterialTheme.dimens.hubCardMinHeight),
+        modifier = Modifier
+            .heightIn(min = MaterialTheme.dimens.hubCardMinHeight)
+            // Stable handle for the device tests: this card's title is not merged under the clickable node, so a
+            // test that resolves the card by its label lands on a child with text actions and no handler.
+            .testTag("hub_card_" + item.screen.route),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(
             containerColor = if (isDark) Color(0xFF1E1E30) else Color.White
