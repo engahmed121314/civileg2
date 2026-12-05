@@ -10,29 +10,6 @@ import kotlin.math.*
  */
 class ACISeismic : SeismicDesign {
     
-    companion object {
-        // عوامل الاستجابة الافتراضية SDS, SD1 (عادة ما تُدخل من خريطة الزلازل)
-        private const val DEFAULT_SDS = 0.50
-        private const val DEFAULT_SD1 = 0.25
-        
-        private val ZONE_FACTORS = mapOf(
-            SeismicZone.ZONE_1 to 0.10,
-            SeismicZone.ZONE_2 to 0.20,
-            SeismicZone.ZONE_3 to 0.30,
-            SeismicZone.ZONE_4 to 0.40,
-            SeismicZone.ZONE_5 to 0.50
-        )
-
-        // ASCE 7-16 Table 11.4-1: Site coefficient Fa (short-period) - simplified
-        private val SOIL_FACTORS = mapOf(
-            SoilType.A to 0.8,
-            SoilType.B to 1.0,
-            SoilType.C to 1.2,
-            SoilType.D to 1.6,
-            SoilType.E to 2.5
-        )
-    }
-
     override fun calculateBaseShear(
         totalWeight: Double,
         seismicZone: SeismicZone,
@@ -55,6 +32,12 @@ class ACISeismic : SeismicDesign {
         )
     }
 
+    /**
+     * ASCE 7 needs SDS and SD1 from site data (Ss, S1, site class, then Fa and Fv from Tables 11.4-1 and 11.4-2).
+     * No spectrum is produced without them: the former fallbacks SDS = 0.50 and SD1 = 0.25 were not sourced,
+     * Fa and Fv were taken from one table when the code has two, SD1 was approximated as Fv x ag x 0.5, and the
+     * description string would have printed "ASCE 7 Response Spectrum [default SDS=0.50, SD1=0.25]" on the page.
+     */
     override fun getResponseSpectrum(
         period: Double,
         dampingRatio: Double,
@@ -62,45 +45,12 @@ class ACISeismic : SeismicDesign {
         peakGroundAcceleration: Double,
         importanceFactor: Double
     ): SpectrumValue {
-        // ── Input validation ────────────────────────────────────────
         InputGuard.positive("period", period)
         InputGuard.positive("dampingRatio", dampingRatio)
-
-        // ASCE 7 Design Response Spectrum
-        // إذا لم يُمرر SDS/SD1، نستخدم ag لتقديرها
-        // SDS ≈ Fa × ag, SD1 ≈ Fv × ag (تقريبي)
-        val sds = if (peakGroundAcceleration > 0) {
-            val fa = SOIL_FACTORS[soilType] ?: 1.0
-            fa * peakGroundAcceleration
-        } else DEFAULT_SDS
-        val sd1 = if (peakGroundAcceleration > 0) {
-            val fv = SOIL_FACTORS[soilType] ?: 1.0
-            fv * peakGroundAcceleration * 0.5
-        } else DEFAULT_SD1
-
-        val t0 = 0.2 * sd1 / sds
-        val ts = sd1 / sds
-        
-        val sa = when {
-            period < t0 -> sds * (0.4 + 0.6 * period / t0)
-            period <= ts -> sds
-            period <= 4.0 -> sd1 / period
-            else -> sd1 * 4.0 / (period * period)
-        }
-        
-        val usingDefaults = peakGroundAcceleration <= 0
-        val desc = if (usingDefaults) {
-            "ASCE 7 Response Spectrum [default SDS=%.2f, SD1=%.2f]".format(sds, sd1)
-        } else {
-            "ASCE 7 Response Spectrum [ag=%.2f, I=%.1f, %s]".format(
-                peakGroundAcceleration, importanceFactor, soilType.displayName)
-        }
-        
-        return SpectrumValue(
-            spectralAcceleration = sa,
-            period = period,
-            dampingRatio = dampingRatio,
-            description = desc
+        throw UnsupportedOperationException(
+            "ASCE 7-16 response spectrum is withheld: SDS and SD1 must come from site data " +
+                "(Ss, S1, site class, Fa, Fv); no spectrum is produced without them / " +
+                "تم حجب طيف الاستجابة: يلزم SDS و SD1 من بيانات الموقع"
         )
     }
 
@@ -146,9 +96,11 @@ class ACISeismic : SeismicDesign {
     }
 
     override fun getCodeName(): DesignCode = DesignCode.ACI
-    override fun getSeismicZones(): List<SeismicZone> = SeismicZone.entries.toList()
-    override fun getZoneFactors(): Map<SeismicZone, Double> = ZONE_FACTORS
-    // إصلاح: إضافة معاملات التربة Fa/Fv لجميع أنواع التربة حسب ASCE 7-16 الجدول 11.4-1
-    // Fix: Added Fa/Fv site coefficients for all soil types per ASCE 7-16 Table 11.4-1
-    override fun getSoilFactors(): Map<SoilType, Double> = SOIL_FACTORS
+    // ASCE 7 defines no seismic zones and no zone factors: that concept belongs to the zone-based codes.
+    // The absence is a fact about this code, so these return nothing rather than an invented table.
+    override fun getSeismicZones(): List<SeismicZone> = emptyList()
+    override fun getZoneFactors(): Map<SeismicZone, Double> = emptyMap()
+    // Fa and Fv are two separate tables in ASCE 7 (11.4-1 and 11.4-2) and both need the site class and the
+    // mapped Ss/S1. One table cannot stand for either, so this returns nothing.
+    override fun getSoilFactors(): Map<SoilType, Double> = emptyMap()
 }

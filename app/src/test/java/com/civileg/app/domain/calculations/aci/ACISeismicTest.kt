@@ -35,6 +35,21 @@ class ACISeismicTest {
     }
 
     @Test(expected = UnsupportedOperationException::class)
+    fun responseSpectrum_isWithheld_noInventedDefaults() {
+        // SDS 0.50 / SD1 0.25 were fallbacks, not site data; no spectrum is produced without them.
+        engine.getResponseSpectrum(0.5, 0.05, SoilType.C, 0.0, 1.0)
+    }
+
+    @Test
+    fun zoneAndSoilFactorTables_areEmpty_asceHasNeither() {
+        // ASCE 7 has no seismic zones and no zone factors, and Fa/Fv are two tables that need site data:
+        // the absence is a fact about the code, so the getters return nothing.
+        assertTrue(engine.getZoneFactors().isEmpty())
+        assertTrue(engine.getSeismicZones().isEmpty())
+        assertTrue(engine.getSoilFactors().isEmpty())
+    }
+
+    @Test(expected = UnsupportedOperationException::class)
     fun highRise_isWithheld() {
         engine.calculateBaseShear(50000.0, SeismicZone.ZONE_4, SoilType.E, 1.25, 8.0, 60.0)
     }
