@@ -33,6 +33,8 @@ class ACIJoistSlab : HordiSlabDesign {
         private const val ES = 200000.0
         /** 22.5.3.1 cap on the sqrt(f'c) used for one-way shear, MPa. */
         private const val MAX_SQRT_FC = 8.3
+        /** Table 20.6.1.3.1: cover for a slab or joist not exposed to weather, Dia 36 bar and smaller. */
+        private const val COVER_MIN_JOIST = 20.0
     }
 
     override fun designHordiSlab(
@@ -74,8 +76,7 @@ class ACIJoistSlab : HordiSlabDesign {
         // the minimum width": overall depth is the full rib depth h, the sense the code uses in 9.3.1.1
         // ("overall beam depth h"), not the stem below the topping. 9.8.1.8 sends a rib outside these
         // limits to slab-and-beam design, so a rib that fails one is not joist construction.
-        // toppingThickness is not used here: 9.8.2.1.1 sets a topping minimum only for joists with
-        // permanent fillers, and this page carries no filler-type input.
+        // toppingThickness is checked separately below, against 9.8.3.1.
         val geometryWarnings = mutableListOf<String>()
         if (bw < 100.0) {
             geometryWarnings.add("ACI 318M-14 9.8.1.2: rib width ${bw.toInt()} mm < 100 mm minimum — outside joist construction, 9.8.1.8 requires slab-and-beam design")
@@ -87,6 +88,30 @@ class ACIJoistSlab : HordiSlabDesign {
             geometryWarnings.add("ACI 318M-14 9.8.1.4: clear spacing between ribs ${(ribSpacing - bw).toInt()} mm > 750 mm — outside joist construction, 9.8.1.8 requires slab-and-beam design")
         }
         val isGeometrySafe = geometryWarnings.isEmpty()
+
+        // Table 20.6.1.3.1: specified cover for a slab or joist not exposed to weather, bar Dia 36 and
+        // smaller, is 20 mm. A code minimum binds the verdict, not only the warning list: a member below
+        // it does not comply with the code, so the page cannot report it SAFE with the shortfall beside
+        // the pass.
+        val coverWarnings = mutableListOf<String>()
+        val coverOk = coverMm >= COVER_MIN_JOIST
+        if (!coverOk) {
+            coverWarnings.add("Cover ${coverMm.toInt()} mm is below the ACI 318M-14 Table 20.6.1.3.1 minimum of ${COVER_MIN_JOIST.toInt()} mm for a slab or joist not exposed to weather — increase cover")
+        }
+
+        // 9.8.3.1: with removable forms, or with fillers that do not comply with 9.8.2.1, the slab over
+        // the ribs is at least the greater of one-twelfth the clear distance between ribs and 50 mm.
+        // This page takes no credit for filler shells (9.8.2.1.2 is not modelled) and the filler material
+        // and its strength are not inputs, so 9.8.2.1 cannot be established and 9.8.3.1 governs.
+        // 9.8.2.1.1 would allow 40 mm with permanent burned clay or concrete tile fillers of unit
+        // compressive strength at least f'c; the page does not assume that case.
+        val clearBetweenRibs = ribSpacing - ribWidth
+        val minTopping = maxOf(50.0, clearBetweenRibs / 12.0)
+        val toppingWarnings = mutableListOf<String>()
+        val toppingOk = toppingThickness >= minTopping
+        if (!toppingOk) {
+            toppingWarnings.add("ACI 318M-14 9.8.3.1: slab over the ribs ${toppingThickness.toInt()} mm is below the minimum ${String.format("%.1f", minTopping)} mm (greater of 1/12 the clear distance between ribs and 50 mm); this page designs the 9.8.3 case — no filler-shell credit and no filler-type input, so the 40 mm allowance of 9.8.2.1.1 with permanent structural fillers is not assumed")
+        }
 
         // Flexure Design — the steel is sized at the tension-controlled factor and the factor is then
         // verified from the computed strain state below (21.2.2), never left assumed.
@@ -177,18 +202,15 @@ class ACIJoistSlab : HordiSlabDesign {
         val serv = HordiDeemedToSatisfy.aci(span, h, fy, supportCondition, loadingApplicability)
         val servNotes = mutableListOf<String>()
         val servWarnings = mutableListOf<String>()
-        val missingInputWarnings = mutableListOf<String>()
         if (!serv.evaluated) {
-            val w = "Deflection check needs the support condition and loading: " + serv.summary
-            servWarnings.add(w)
-            missingInputWarnings.add(w)
+            servWarnings.add("Deflection check needs the support condition and loading: " + serv.summary)
         } else if (!serv.safe) {
             servWarnings.add("Deflection deemed-to-satisfy FAILED: " + serv.summary + " — increase depth or satisfy ACI 318M-14 9.3.2 calculated deflection limits")
         } else {
             servNotes.add("Deflection deemed-to-satisfy PASS: " + serv.summary)
         }
 
-        val isSafe = isGeometrySafe && asProvided >= astRequired && isFlexureSafe && isShearSafe && serv.assessed && serv.safe
+        val isSafe = isGeometrySafe && coverOk && toppingOk && asProvided >= astRequired && isFlexureSafe && isShearSafe && serv.assessed && serv.safe
 
         return SlabDesignResult(
             requiredReinforcement = astRequired,
@@ -199,20 +221,20 @@ class ACIJoistSlab : HordiSlabDesign {
             shearCapacity = phiVc,
             isSafe = isSafe,
             utilizationRatio = if (asProvided > 0) astRequired / asProvided else 2.0, // flexure: required over provided area
-            warnings = geometryWarnings + fitWarnings + flexureWarnings + shearWarnings + servWarnings,
-            missingInputWarnings = missingInputWarnings,
+            warnings = geometryWarnings + coverWarnings + toppingWarnings + fitWarnings + flexureWarnings + shearWarnings + servWarnings,
             codeNotes = listOf(
                 "Effective depth d = h - coverMm - mainBarDiaMm/2 = h - ${(coverMm + mainBarDiaMm / 2.0).toInt()} mm (caller inputs; previously fixed h - 25); linkDiaMm=${linkDiaMm.toInt()} accepted, not used in this effective-depth convention",
                 "As,min (ACI 318M-14 9.6.1.2) = ${asMin.toInt()} mm2/rib ${if (minGoverns) "GOVERNS" else "(flexure governs)"}",
                 "Flexure: φ = ${String.format("%.2f", phiFlexure)} at εt = ${String.format("%.5f", epsilonT)} (Table 21.2.2 strain state, εty = fy/Es per 21.2.2.1), φMn = ${String.format("%.1f", phiMnFlexure)} kN.m against Mu = ${String.format("%.1f", designMoment)} kN.m",
                 if (chosenCount > 0) "Bars: $chosenCount x phi${chosenDia.toInt()} per rib = ${asProvided.toInt()} mm2 (req ${astRequired.toInt()})" else "Bars: none fit (see warnings)",
                 "Shear: Vc = 0.17 λ √f'c bw d = ${String.format("%.1f", vcRaw)} kN (ACI 318M-14 22.5.5.1 at Nu = 0, λ = 1.0), x1.1 joist factor (9.8.1.5) = ${String.format("%.1f", vcJoist)} kN, φ 0.75 (Table 21.2.1) → φVc = ${String.format("%.1f", phiVc)} kN against Vu = ${String.format("%.1f", designShear)} kN; √f'c capped at 8.3 MPa per 22.5.3.1 (the 22.5.3.2 minimum web reinforcement exception is not designed on this page)",
+                "Slab over ribs: designed to the 9.8.3 case (removable forms or fillers not meeting 9.8.2.1) — no filler-shell credit is taken and the filler type and strength are not inputs, so the 40 mm allowance of 9.8.2.1.1 for permanent burned clay or concrete tile fillers is not assumed; minimum ${String.format("%.1f", minTopping)} mm, provided ${toppingThickness.toInt()} mm",
                 "Scope: flexure (9.6.1.2 minimum steel, real bar selection inside the rib), one-way shear (22.5.5.1 at Nu = 0 with the 9.8.1.5 joist factor) and the 9.3.1.1 deemed-to-satisfy deflection. Bond, anchorage and detailing are outside this engine."
             ) + servNotes,
             bondClassAssessed = false, // bar surface/bond not assessed by this engine
             barBondClass = barBondClass, // caller selection carried for traceability, NOT assessed
             serviceabilityAssessed = serv.assessed, // ACI 318M-14 Table 9.3.1.1 deemed-to-satisfy when support+loading explicitly declared
-            assessedFailure = !isGeometrySafe || !isFlexureSafe || !isShearSafe || (serv.evaluated && !serv.safe)
+            assessedFailure = !isGeometrySafe || !coverOk || !toppingOk || !isFlexureSafe || !isShearSafe || (serv.evaluated && !serv.safe)
         )
     }
 }
