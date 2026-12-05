@@ -62,6 +62,27 @@ class WaffleSBCSourceTest {
         }
     }
 
+    @Test fun `advanced result carries its own assessment, not a note phrase`() {
+        // The page has to know the result is incomplete without reading a sentence out of its notes: the field states it,
+        // and the fabrication-drawing gate reads the field and quotes it. Nothing here asserts the note wording, so the
+        // note can be rewritten or removed later without touching this test.
+        val direct = SBCWaffleReview.advanced(slab,30.0,420.0)
+        val s = SBCAdvancedSlab().designSlab(adopted,30.0,420.0,6.0,4.0,loadCombination = LoadCombination.DEAD_LIVE)
+        val a = ACIAdvancedSlab().designSlab(adopted,30.0,420.0,6.0,4.0,loadCombination = LoadCombination.DEAD_LIVE)
+        listOf(direct,s,a).forEach { r ->
+            assertFalse(r.deflectionAssessed)
+            assertNotNull(r.notAssessedReason)
+            assertTrue(r.notAssessedReason!!.isNotBlank())
+            try {
+                com.civileg.app.domain.calculations.slab.SlabDrawingPackageBuilder.buildPackage(r)
+                fail("a partial waffle review must not issue a fabrication drawing")
+            } catch (e: IllegalArgumentException) {
+                // The refusal quotes the field, which is what proves the gate read the field and not a phrase.
+                assertTrue(e.message!!.contains(r.notAssessedReason!!))
+            }
+        }
+    }
+
     @Test fun `geometry boundary failures outrank missing analysis`() {
         assertEquals("FAIL",SBCWaffleReview.evaluate(slab.copy(ribWidth = 99.0),30.0,420.0).assessment)
         assertEquals("FAIL",SBCWaffleReview.evaluate(slab.copy(ribSpacing = 901.0),30.0,420.0).assessment)

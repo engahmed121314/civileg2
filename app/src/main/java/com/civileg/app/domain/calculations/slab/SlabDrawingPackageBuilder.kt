@@ -21,8 +21,10 @@ object SlabDrawingPackageBuilder {
         memberMark: String = "S1",
         codeVersion: String = "ECP 203"
     ): ElementReinforcementLayout {
-        require(result.waffleReview == null && result.flexureResult.engineeringAcceptance) {
-            "Cannot issue fabrication drawing: slab assessment is incomplete or contains a partial waffle review"
+        // The result states its own assessment; the two guards after it are the older proxies and are kept because they
+        // are still true for a partial waffle review. Nothing here reads a phrase out of the notes or the warnings.
+        require(result.notAssessedReason == null && result.waffleReview == null && result.flexureResult.engineeringAcceptance) {
+            "Cannot issue fabrication drawing: " + (result.notAssessedReason ?: "slab assessment is incomplete or contains a partial waffle review")
         }
         val layout = result.reinforcementLayout
 

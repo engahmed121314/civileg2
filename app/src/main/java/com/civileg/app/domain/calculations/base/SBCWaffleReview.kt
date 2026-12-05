@@ -81,7 +81,9 @@ object SBCWaffleReview {
             reinforcementLayout = ReinforcementLayout(emptyBars, emptyBars, null, emptyList()),
             concreteVolume = 0.0, formworkArea = 0.0, inventoryAnalysis = null, postTensionCalculations = null,
             warnings = listOf("Full panel design: detailing, quantities and fabrication are not issued by this page"),
-            codeNotes = review.notes, waffleReview = review
+            codeNotes = review.notes, waffleReview = review,
+            deflectionAssessed = false,
+            notAssessedReason = "two-way joist review only: panel analysis, punching, deflection and detailing are not issued by this engine"
         )
     }
 }

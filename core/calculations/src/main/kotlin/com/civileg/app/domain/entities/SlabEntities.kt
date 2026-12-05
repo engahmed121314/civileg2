@@ -208,7 +208,12 @@ data class AdvancedSlabResult(
     val postTensionCalculations: PostTensionCalculations?,
     val warnings: List<String>,
     val codeNotes: List<String>,
-    val waffleReview: WaffleCodeReview? = null
+    val waffleReview: WaffleCodeReview? = null,
+    /** false = the deflection check was not computed for this slab; [deflectionCheck] is then meaningless. */
+    val deflectionAssessed: Boolean = true,
+    /** Non-null = this advanced result is not a complete design, and this is why. Null = complete. Carried here so a
+     *  consumer reads the assessment from the result and never from a phrase in [codeNotes] or [warnings]. */
+    val notAssessedReason: String? = null
 ) : Parcelable
 
 @Parcelize

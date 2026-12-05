@@ -1571,7 +1571,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
     }
     item { CalculateButton(onCalculate) }
     result?.waffleReview?.let { review ->
-        item { StatusBanner(isSafe = false, incomplete = !review.hasFailure) }
+        // The result states its own assessment (notAssessedReason), and a failing check still outranks it: a review with a
+        // failed check stays on the red "a check did not pass" branch instead of being folded into INCOMPLETE.
+        item { StatusBanner(isSafe = false, incomplete = result?.notAssessedReason != null && !review.hasFailure) }
         item { NotesCard(listOf(review.referenceLabel), review.notes) }
         item { ResultCard("SBC two-way joist geometry, removable forms") {
             review.geometryChecks.forEach { check ->
