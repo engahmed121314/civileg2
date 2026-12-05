@@ -446,8 +446,9 @@ class ColumnViewModel @Inject constructor(
                     "REVIEW ONLY - NOT A FABRICATION DETAIL",
                     "Bar values: SBC 304-CR-2018 Table 25.3.1 (foot hook 12 db), Table 25.3.2 (tie 135 deg hook), 25.5.5.1(a) (compression lap, greater of 0.071 fy db and 300 mm); ECP 203-2025 column detailing: printed (6-4-7)",
                     "Cut lengths PRELIMINARY (foot hook plus clear height plus lap). Steel cost NOT ISSUED"
-                ) + com.civileg.app.domain.calculations.exportWarnings(res.warnings, res.warningsEn),
+                ),
                 // Warnings change how a reader uses the sheet; the code notes stay in the report.
+                warnings = com.civileg.app.domain.calculations.exportWarnings(res.warnings, res.warningsEn),
                 part = part
             )
         }
@@ -461,7 +462,8 @@ class ColumnViewModel @Inject constructor(
                 mainBarDiaMm = res.reinforcement.diameter.toDouble(),
                 mainBarCount = res.reinforcement.numBars,
                 tieDiaMm = res.stirrups.diameter.toDouble(),
-                tieSpacingMm = res.stirrups.spacing.toDouble()
+                tieSpacingMm = res.stirrups.spacing.toDouble(),
+                warnings = com.civileg.app.domain.calculations.exportWarnings(res.warnings, res.warningsEn)
             )
         }
         return com.civileg.app.utils.ElementDxfDrawings.columnSection(
@@ -472,7 +474,8 @@ class ColumnViewModel @Inject constructor(
             mainBarDiaMm = res.reinforcement.diameter.toDouble(),
             mainBarCount = res.reinforcement.numBars,
             tieDiaMm = res.stirrups.diameter.toDouble(),
-            tieSpacingMm = res.stirrups.spacing.toDouble()
+            tieSpacingMm = res.stirrups.spacing.toDouble(),
+            warnings = com.civileg.app.domain.calculations.exportWarnings(res.warnings, res.warningsEn)
         )
     }
 
