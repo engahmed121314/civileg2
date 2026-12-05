@@ -288,6 +288,9 @@ class CalculatorEngine @Inject constructor(
 
     @Parcelize
     data class StrapFootingResult(
+        /** The code the whole strap footing was designed under: both footings and the strap beam are one pass under one
+         *  code, so the sheet reads this field rather than either footing's. Required, never defaulted. */
+        val code: DesignCode,
         val footing1: FootingResult,
         val footing2: FootingResult,
         val strapBeamWidth: Double,
@@ -2451,7 +2454,7 @@ class CalculatorEngine @Inject constructor(
                 reinforcementBottom = ReinforcementBar(
                     numBars = numBarsX, diameter = barDia, spacing = spacing, weightKg = steelWeight
                 ),
-                isSafe = combinedRes.isSafe, code = code,
+                isSafe = combinedRes.isSafe, code = combinedRes.code,
                 concreteVolume = concreteVolume, steelWeight = steelWeight, cost = cost,
                 barsX = numBarsX, barsY = numBarsY, barDiameter = barDia, transverseBarDiameter = transDia,
                 utilizationRatio = combinedRes.soilPressure / soil,
@@ -2565,7 +2568,7 @@ class CalculatorEngine @Inject constructor(
             reinforcementBottom = ReinforcementBar(
                 numBars = numBarsX, diameter = barDia, spacing = spacing, weightKg = steelWeight
             ),
-            isSafe = res.isSafe, code = code,
+            isSafe = res.isSafe, code = res.code,
             concreteVolume = concreteVolume, steelWeight = steelWeight, cost = cost,
             barsX = numBarsX, barsY = numBarsY, barDiameter = barDia,
             utilizationRatio = res.soilPressure / soil,
@@ -2658,6 +2661,7 @@ class CalculatorEngine @Inject constructor(
         val footing2Safe = q2 <= soil * 1.001 && res.punchingShear2 <= res.punchingCapacity2
 
         return StrapFootingResult(
+            code = code,
             footing1 = FootingResult(
                 type = FootingType.ISOLATED, width = res.footing1.width, length = res.footing1.length, thickness = res.footing1.thickness,
                 reinforcementBottom = ReinforcementBar(

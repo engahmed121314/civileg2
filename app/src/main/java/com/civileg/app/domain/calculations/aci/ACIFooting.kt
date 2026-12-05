@@ -172,6 +172,7 @@ class ACIFooting : FootingDesign {
         }
 
         return FootingDesignResult(
+            code = DesignCode.ACI,
             requiredWidth = B,
             requiredLength = L,
             requiredThickness = footingDepth,
@@ -498,6 +499,7 @@ class ACIFooting : FootingDesign {
         codeNotes.add(CodeReference.ACI.FOOTING_REINFORCEMENT)
 
         return FootingDesignResult(
+            code = DesignCode.ACI,
             requiredWidth = footingWidth,
             requiredLength = footingLength,
             requiredThickness = footingDepth,
@@ -552,6 +554,7 @@ class ACIFooting : FootingDesign {
         )
 
         return FootingDesignResult(
+            code = DesignCode.ACI,
             requiredWidth = sqrt(totalArea) * 1000,
             requiredLength = sqrt(totalArea) * 1000,
             requiredThickness = raftThickness,
@@ -633,6 +636,7 @@ class ACIFooting : FootingDesign {
         codeNotes.add(String.format("Load/pile: %.0f kN", loadPerPile))
         
         return FootingDesignResult(
+            code = DesignCode.ACI,
             requiredWidth = capW,
             requiredLength = capL,
             requiredThickness = capThickness,
