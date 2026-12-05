@@ -20,6 +20,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.sqrt
 
 /**
  * The frames page designed every concrete member as a beam, so a 300 x 300 column under N = 1200 kN and M = 10 kN.m came out
@@ -391,6 +392,44 @@ class FrameColumnDesignTest {
     }
 
     // ── 6. Each code reaches its own column engine ────────────────────────────────────────────────────────────
+
+    // ── 4e. ECP shear follows 4-2-4 through EcpColumnShear ───────────────────────────────────────────────────────
+
+    @Test
+    fun `ECP shear uses the cracked concrete term and the axial factor of the shear pair`() {
+        // The frames page's old shear object pinned delta_c at its 1.5 ceiling and used the uncracked q_cu = 0.16:
+        // on this column that reported Vc = 240.4 kN where the clause gives 150.2 kN.
+        val member = columnMember(ConcreteSectionProps(400.0, 600.0, 30.0, 420.0, 40.0))
+        val env = envelope(pair("1.4DL + 1.6LL", m = 60.0, compression = 1000.0, v = 100.0))
+        val col = designAll(member, env).column!!
+        assertTrue(col.shearComputed)
+        // Eq 4-31 on the shear pair: delta_c = 1 + 0.07 x 1000e3 / 240000 = 1.2917. Eq 4-30: 0.12 sqrt(30/1.5).
+        // d is the clause's effective depth: h - cover - tie - half bar.
+        val d = 600.0 - 40.0 - col.tiesDia - col.barDia / 2.0
+        val deltaC = 1.0 + 0.07 * 1000e3 / (400.0 * 600.0)
+        val vcKn = 0.12 * sqrt(30.0 / 1.5) * deltaC * 400.0 * d / 1000.0
+        assertEquals("concrete alone carries 100 kN, so the capacity is the concrete term", vcKn, col.shearCapacityKn, 0.5)
+        assertTrue(col.isSafe)
+        assertTrue("the basis must name Eq 4-31", col.codeNotes.any { it.contains("Eq 4-31") })
+        assertTrue("the basis must name Eq 4-30", col.codeNotes.any { it.contains("Eq 4-30") })
+    }
+
+    @Test
+    fun `ECP shear above the concrete term requires shear reinforcement per Eq 4-34`() {
+        // Same column, Vu = 200 kN > Vc ~ 150 kN: the page used to report concrete alone sufficient up to 240.4 kN.
+        val member = columnMember(ConcreteSectionProps(400.0, 600.0, 30.0, 420.0, 40.0))
+        val env = envelope(pair("1.4DL + 1.6LL", m = 60.0, compression = 1000.0, v = 200.0))
+        val col = designAll(member, env).column!!
+        assertTrue(col.shearComputed)
+        val d = 600.0 - 40.0 - col.tiesDia - col.barDia / 2.0
+        val deltaC = 1.0 + 0.07 * 1000e3 / (400.0 * 600.0)
+        val vcKn = 0.12 * sqrt(30.0 / 1.5) * deltaC * 400.0 * d / 1000.0
+        assertTrue("stirrups now add to the capacity: ${col.shearCapacityKn} must be above $vcKn",
+            col.shearCapacityKn > vcKn + 1.0)
+        assertTrue("the minimum of Eq 4-40 must be named", col.codeNotes.any { it.contains("Eq 4-40") })
+        assertTrue("the reinforcement requirement must be named", col.codeNotes.any { it.contains("Eq 4-34") })
+        assertTrue(col.isSafe)
+    }
 
     @Test
     fun `every code designs the column through its own engine`() {
