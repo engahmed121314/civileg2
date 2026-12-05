@@ -561,6 +561,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         "home_flat_slab" to "fs_title",
         "home_column_biaxial" to "screen_column_title",
         "home_tank" to "screen_tank_title",
+        "home_steel" to "screen_steel_title",
         "raft_title" to "raft_title",
         "strip_title" to "strip_title"
     )
