@@ -58,12 +58,12 @@ class ECPBeam : BeamDesign {
         // تحويل العزم إلى نيوتن.مم (العزم التصميمي المطلق - بدون قسمة على factor)
         val Mu = designMoment * 1e6
         
-        // K-method حسب ECP 203-2025 البند 4-2-1-2-4-أ (مطبوع ص.4-4 و4-5)
+        // K-method حسب ECP 203-2025 البند 4-2-1-2-4-أ
         // K = Mu / (fcu × b × d²) - نستخدم fcu مباشرة وليس fc
         val K_denom = fcu * width * effectiveDepth * effectiveDepth
         val K = if (K_denom > 0) Mu / K_denom else 0.0
         InputGuard.finite("K", K)
-        // K_bal ديناميكي حسب fcu و fy (ECP 203-2025 البند 4-2-1-2-4-ب، مطبوع ص.4-5)
+        // K_bal ديناميكي حسب fcu و fy (ECP 203-2025 البند 4-2-1-2-4-ب)
         val K_bal = calculateKBal(fcu, fy)
         
         // التحقق من أن المقطع غير مفرط التسليح
@@ -89,7 +89,7 @@ class ECPBeam : BeamDesign {
         leverArm = min(leverArm, 0.95 * effectiveDepth)
         InputGuard.finite("leverArm", leverArm)
         
-        // مساحة التسليح المطلوبة: As = Mu / (fy/γs × z) حسب ECP 203-2025 معادلة (4-1)، مطبوع ص.4-4
+        // مساحة التسليح المطلوبة: As = Mu / (fy/γs × z) حسب ECP 203-2025 معادلة (4-1)
         val fs = fy / GAMMA_S
         var astRequired = if (fs > 0 && leverArm > 0) Mu / (fs * leverArm) else 0.0
         InputGuard.finite("astRequired", astRequired)
@@ -161,7 +161,7 @@ class ECPBeam : BeamDesign {
         
         // حساب عمق المحور المحايد: c = 2*(d - z) / β1
         // ECP 203-2025 4-2-1-2-4-أ: neutral axis depth from the compression face
-        val beta1 = BLOCK_DEPTH_FACTOR   // a = 0.8 c, ECP 203-2025 4-1-2-1 item 9 (p.4-4)
+        val beta1 = BLOCK_DEPTH_FACTOR   // a = 0.8 c, ECP 203-2025 4-1-2-1 item 9
         val neutralAxisDepth = if (beta1 > 0) 2.0 * (effectiveDepth - leverArm) / beta1 else 0.0
         
         return ReinforcementResult(
@@ -198,25 +198,25 @@ class ECPBeam : BeamDesign {
         
         val Vu = abs(designShear) * 1000  // N (القوة القصية التصميمية — always positive)
         
-        // مقاومة الخرسانة للقص — ECP 203-2025 البند ٤-٢-٤-١-٣-١ (مطبوع ص.٤-١٩):
-        // q_cu(uncracked) = 0.16√(fcu/γc) — معادلة (٤-٢٩)، ص ٤-١٩ (عتبة الاكتفاء بالخرسانة + الحد الأدنى)
-        // q_cu(cracked)   = 0.12√(fcu/γc) — معادلة (٤-٣٠)، ص ٤-٢١ (نصيب الخرسانة عند وجود كانات)
+        // مقاومة الخرسانة للقص — ECP 203-2025 البند ٤-٢-٤-١-٣-١:
+        // q_cu(uncracked) = 0.16√(fcu/γc) — معادلة (٤-٢٩) (عتبة الاكتفاء بالخرسانة + الحد الأدنى)
+        // q_cu(cracked)   = 0.12√(fcu/γc) — معادلة (٤-٣٠) (نصيب الخرسانة عند وجود كانات)
         val qcuUncracked = 0.16 * sqrt(fcu / GAMMA_C)  // MPa (includes γc)
         val qcuCracked = 0.12 * sqrt(fcu / GAMMA_C)    // MPa (includes γc)
         val concreteShearCapacity = qcuUncracked * width * effectiveDepth / 1000  // kN
         InputGuard.finite("concreteShearCapacity", concreteShearCapacity)
         
-        // الحد الأدنى لنسبة التسليح الجذئي — معادلة (٤-٤٠) والبند ٤-٢-٤-١-٦(أ)، ص ٤-٢٣:
+        // الحد الأدنى لنسبة التسليح الجذئي — معادلة (٤-٤٠) والبند ٤-٢-٤-١-٦(أ):
         // μ_min = 0.4/fy وبحد أدنى 0.15% للصلب الأملس العادي (240) و0.10% لعالي المقاومة
         val muMin = max(0.4 / fy, if (fy <= 280.0) 0.0015 else 0.0010)
         val minStirrups = muMin * width * 1000 // mm²/m
         
-        // إجهاد حديد الكانات لا يتجاوز 420 ن/مم² — البند ٤-٢-٤-١-٦(هـ)، ص ٤-٢٣
+        // إجهاد حديد الكانات لا يتجاوز 420 ن/مم² — البند ٤-٢-٤-١-٦(هـ)
         val fydWeb = minOf(fy, 420.0) / GAMMA_S
         
         var requiredStirrups = 0.0
         if (Vu / 1000 > concreteShearCapacity) {
-            // q_su = q_u - q_cu(cracked) — معادلة (٤-٣٣)، ص ٤-٢١؛ μ_st = q_su/(fy/γs) — معادلة (٤-٣٤)، ص ٤-٢٢
+            // q_su = q_u - q_cu(cracked) — معادلة (٤-٣٣)؛ μ_st = q_su/(fy/γs) — معادلة (٤-٣٤)
             val excessShear = Vu - qcuCracked * width * effectiveDepth // N
             requiredStirrups = excessShear / (fydWeb * effectiveDepth) * 1000  // mm²/m
             requiredStirrups = max(requiredStirrups, minStirrups)
@@ -225,10 +225,10 @@ class ECPBeam : BeamDesign {
             warnings.add("Shear reinforcement at minimum per code")
         }
         
-        // اختيار قطر الكانة (8, 10, 12 مم) — بحد أدنى 8 مم طبقاً للبند ٤-٢-٤-١-٦(أ)، ص ٤-٢٣
+        // اختيار قطر الكانة (8, 10, 12 مم) — بحد أدنى 8 مم طبقاً للبند ٤-٢-٤-١-٦(أ)
         val stirrupDiameter = if (width < 250) 8.0 else 10.0
         // الكمرات التي يساوي أو يزيد عرض جانبها عن 400 مم: كانات 4 فروع على الأقل
-        // والمسافة بين الفروع لا تزيد عن 250 مم — البند ٤-٢-٤-١-٦(ب)، ص ٤-٢٣
+        // والمسافة بين الفروع لا تزيد عن 250 مم — البند ٤-٢-٤-١-٦(ب)
         val stirrupLegs = if (width >= 400.0) maxOf(4, ceil(width / 250.0).toInt() + 1) else 2
         val stirrupArea = stirrupLegs * PI * stirrupDiameter * stirrupDiameter / 4
         
@@ -236,7 +236,7 @@ class ECPBeam : BeamDesign {
         var stirrupSpacing = if (requiredStirrups > 0) stirrupArea * 1000 / requiredStirrups else getMaxShearSpacing()
         stirrupSpacing = stirrupSpacing.coerceIn(50.0, getMaxShearSpacing())
         
-        // الحد الأقصى لإجهاد القص: q_umax = 0.70√(fcu/γc) وبحد أقصى 4.4 ن/مم² — معادلة (٤-٢٧) وجدول (٤-٣)، ص ٤-١٨
+        // الحد الأقصى لإجهاد القص: q_umax = 0.70√(fcu/γc) وبحد أقصى 4.4 ن/مم² — معادلة (٤-٢٧) وجدول (٤-٣)
         val maxShearStress = minOf(0.7 * sqrt(fcu / GAMMA_C), 4.4)  // MPa (includes γc)
         val maxShearCapacity = maxShearStress * width * effectiveDepth / 1000  // kN
         val isSafe = (Vu / 1000) <= maxShearCapacity
@@ -295,7 +295,7 @@ class ECPBeam : BeamDesign {
         val ok = inScope && ratio <= 1.0
         val minDepth = ((span * 1000) / allowableRatio).toInt()
         val msg = if (!inScope) {
-            "Table 4-10 applies to spans up to ${spanCap.toInt()} m and fy up to 500 N/mm2 (note b, p.4-65); beyond that a computed deflection per 4-3 is required"
+            "Table 4-10 applies to spans up to ${spanCap.toInt()} m and fy up to 500 N/mm2 (note b); beyond that a computed deflection per 4-3 is required"
         } else {
             "Ln/t = ${"%.1f".format(actualRatio)} vs Table 4-10 limit ${"%.1f".format(allowableRatio)} (basic $basicRatio, Eq 4-81 factor ${"%.3f".format(eq481)})"
         }
@@ -320,7 +320,7 @@ class ECPBeam : BeamDesign {
         InputGuard.positive("fy", fy)
         InputGuard.positive("fcu", fcu)
 
-        // ECP 203-2025 البند ٤-٢-٥-٤-١ والمعادلتان (٤-٦٦) و(٤-٦٧) والجداول ٤-٧ و٤-٨ و٤-٩ (مطبوع ٤-٥٠ إلى ٤-٥٣):
+        // ECP 203-2025 البند ٤-٢-٥-٤-١ والمعادلتان (٤-٦٦) و(٤-٦٧) والجداول ٤-٧ و٤-٨ و٤-٩:
         // one ECP Ld formula for the whole app, RcDevelopmentLength.ecpTension (fbu = 0.30*sqrt(fcu/1.5), beta 0.75 deformed,
         // eta 1.3 for top bars, minimum max(40 phi, 300 mm)). The former 0.6*sqrt(fcu) expression had no clause.
         // Hand calc fcu 25, fy 360, db 16, bottom: fbu = 0.30*sqrt(16.667) = 1.2247; Ld = 0.75*(360/1.15)/(4*1.2247)*16 = 766.8 mm; min 640/300; rounded up to 50 = 800 mm.
@@ -357,7 +357,7 @@ class ECPBeam : BeamDesign {
     
     /**
      * حساب K_bal ديناميكياً حسب fcu و fy
-     * ECP 203-2025 البند 4-2-1-2-4-ب (مطبوع ص.4-5): يعتمد على نسبة المحور المحايد عند التوازن
+     * ECP 203-2025 البند 4-2-1-2-4-ب: يعتمد على نسبة المحور المحايد عند التوازن
      * K_bal = (0.67/γc) × (a/d) × (1 - a/(2d))
      * حيث a/d = 0.9 × εcu/(εcu + fy/(Es×γs))
      * التحقيق: fcu=25, fy=360 → K_bal=0.186
@@ -389,7 +389,7 @@ class ECPBeam : BeamDesign {
      * تصميم كمرة مضاعفة التسليح (Doubly-Reinforced Beam) حسب ECP 203
      * يُستخدم عندما K > K_bal (المقطع يحتاج حديد ضغط)
      *
-     * ECP 203-2025 البند 4-2-1-2-4-د (مطبوع ص.4-8):
+     * ECP 203-2025 البند 4-2-1-2-4-د:
      * - Mu1 = K_bal × fcu × b × d² (العزم المتوازن)
      * - As1 = Mu1 / (fs × z1) (حديد الشد للعزم المتوازن)
      * - Mu2 = Mu - Mu1 (العزم الزائد)
@@ -463,7 +463,7 @@ class ECPBeam : BeamDesign {
         // تحويل العزم إلى نيوتن.مم
         val Mu = designMoment * 1e6
         
-        // حساب K و K_bal حسب ECP 203-2025 البند 4-2-1-2-4-أ (مطبوع ص.4-4)
+        // حساب K و K_bal حسب ECP 203-2025 البند 4-2-1-2-4-أ
         val K = Mu / (fcu * b * d * d)
         val kBal = calculateKBal(fcu, fy)
         
@@ -572,7 +572,7 @@ class ECPBeam : BeamDesign {
         // (تم حذف × 0.85 الذي كان ACI-style — fs = fy/γs كافي للأمان)
         // Provided steel: the compression bars balance As2 = As' fs'/fs of the tension steel; the rest (limited to As1) works with the concrete block.
         // The old line used the whole tension area with z1 AND the compression area with the couple (double count, utilization too low = false SAFE).
-        // fs' = min(fs, Es eps_cu (c - d')/c) at c = c_max (Table 4-1, ECP 203-2025 printed). Source: printed item 1: when d'/d is not below
+        // fs' = min(fs, Es eps_cu (c - d')/c) at c = c_max (Table 4-1, ECP 203-2025). Source: item 1: when d'/d is not below
         // 0.20 (fy 240), 0.15 (350), 0.10 (400, 420) the compression steel stress comes from strain compatibility; below those limits Eq 4-6/4-7 take fs' = fy/gs,
         // so the strain-compatibility value used here is equal or conservative in both cases.
         val cLimit = neutralAxisDepth
