@@ -93,7 +93,15 @@ object InclinedColumnElevation {
         return out
     }
 
-    fun buildScene(r: InclinedColumnElevationInput, memberMark: String = "C1"): DrawingScene {
+    /**
+     * @param withFrame true for the composed sheet (border and title block), false for a part view, which is the same
+     *   elevation without them: the screen shows one view at a time and a part carries no frame.
+     */
+    fun buildScene(
+        r: InclinedColumnElevationInput,
+        memberMark: String = "C1",
+        withFrame: Boolean = true
+    ): DrawingScene {
         val det = r.detailing
         val t = r.depthMm
         val b = r.widthMm
@@ -125,7 +133,7 @@ object InclinedColumnElevation {
         val primitives = mutableListOf<Primitive>()
 
         // ── sheet border, so the lint can prove nothing leaves the sheet ──
-        primitives.add(Primitive.Polyline(
+        if (withFrame) primitives.add(Primitive.Polyline(
             listOf(
                 Point2D(SheetComposer.MARGIN_MM, SheetComposer.MARGIN_MM),
                 Point2D(SheetComposer.SHEET_WIDTH_MM - SheetComposer.MARGIN_MM, SheetComposer.MARGIN_MM),
@@ -262,7 +270,7 @@ object InclinedColumnElevation {
         }
         note("THIS VIEW SHOWS THE PLANE OF LEAN ONLY. SECTIONS 1-1, 2-2, 3-3 ARE ON THE COLUMN SHEET.", 2.2)
 
-        primitives.addAll(SheetComposer.buildTitleBlock(
+        if (withFrame) primitives.addAll(SheetComposer.buildTitleBlock(
             projectTitle = "CIVIL ENGINEER PRO",
             elementTitle = "INCLINED COLUMN ELEVATION",
             memberMark = memberMark,

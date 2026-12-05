@@ -91,6 +91,22 @@ class InclinedColumnElevationTest {
     }
 
     @Test
+    fun aPartViewIsTheSameElevationWithoutTheFrameOrTheTitleBlock() {
+        val sheet = InclinedColumnElevation.buildScene(input())
+        val part = InclinedColumnElevation.buildScene(input(), withFrame = false)
+        assertTrue("the composed sheet has a border", sheet.primitives.any { it.layer.name == "SHEET" })
+        assertTrue("the composed sheet has a title block", sheet.primitives.any { it.layer.name == "TITLE" })
+        assertFalse("a part carries no border", part.primitives.any { it.layer.name == "SHEET" })
+        assertFalse("a part carries no title block", part.primitives.any { it.layer.name == "TITLE" })
+        // Everything else is the same drawing: the part is the sheet minus its frame, not a different view.
+        assertEquals(
+            sheet.primitives.count { it.layer.name != "SHEET" && it.layer.name != "TITLE" },
+            part.primitives.size
+        )
+        assertTrue(part.primitives.any { it.layer.name == "0_OUTLINE" })
+    }
+
+    @Test
     fun anElevationWithoutBeamDepthsSaysWhereTheZonesAreMeasuredFrom() {
         val noBeams = InclinedColumnElevation.buildScene(
             input().copy(beamDepthBottomMm = 0.0, beamDepthTopMm = 0.0)
