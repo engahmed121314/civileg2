@@ -263,7 +263,7 @@ class ACIAdvancedSlabTest {
 
         val notes = result.flexureResult.codeNotes
         assertTrue(notes.any { it.contains("ln=5.00 m, l2=6.00 m") })
-        assertTrue(notes.any { it.startsWith("Mo =") && it.contains("210.0") }, notes.joinToString("\n"))
+        assertTrue(notes.joinToString("\n"), notes.any { it.startsWith("Mo =") && it.contains("210.0") })
     }
 
 
@@ -292,11 +292,11 @@ class ACIAdvancedSlabTest {
         )
 
         val notes = result.flexureResult.codeNotes
-        assertTrue(notes.any { it.contains("CS: M-=40.95, M+=17.64 kN.m/m") }, notes.joinToString("\n"))
+        assertTrue(notes.joinToString("\n"), notes.any { it.contains("CS: M-=40.95, M+=17.64 kN.m/m") })
 
-        val as = Regex("As_req = ([0-9.]+)")
+        val asReq = Regex("As_req = ([0-9.]+)")
             .find(notes.first { it.startsWith("As_req") })!!.groupValues[1].toDouble()
-        assertTrue("As_req = $as mm2/m", as > 600.0 && as < 700.0)
+        assertTrue("As_req = $asReq mm2/m", asReq > 600.0 && asReq < 700.0)
     }
 
 
@@ -392,8 +392,8 @@ class ACIAdvancedSlabTest {
 
         assertEquals(151.5, result.flexureResult.minThickness, 1.0)
         assertTrue(
-            result.flexureResult.codeNotes.any { it.contains("Mo=210.0 kN.m") },
-            result.flexureResult.codeNotes.joinToString("\n")
+            result.flexureResult.codeNotes.joinToString("\n"),
+            result.flexureResult.codeNotes.any { it.contains("Mo=210.0 kN.m") }
         )
     }
 
@@ -427,8 +427,8 @@ class ACIAdvancedSlabTest {
         )
 
         assertTrue(
-            result.flexureResult.codeNotes.any { it.contains("Neg (d=222): Rn=2.31") },
-            result.flexureResult.codeNotes.joinToString("\n")
+            result.flexureResult.codeNotes.joinToString("\n"),
+            result.flexureResult.codeNotes.any { it.contains("Neg (d=222): Rn=2.31") }
         )
         assertTrue(
             "As_req = ${result.flexureResult.requiredReinforcement} mm2/m",
@@ -461,8 +461,8 @@ class ACIAdvancedSlabTest {
             loadCombination = LoadCombination.DEAD_LIVE
         )
 
-        val as = result.flexureResult.requiredReinforcement
-        assertTrue("As = $as mm2/m", as > 480.0 && as < 620.0)
+        val asReq = result.flexureResult.requiredReinforcement
+        assertTrue("As = $asReq mm2/m", asReq > 480.0 && asReq < 620.0)
     }
 
 
@@ -495,7 +495,7 @@ class ACIAdvancedSlabTest {
         )
 
         val notes = result.flexureResult.codeNotes
-        assertTrue(notes.any { it.contains("Mu/rib = 17.5 kN.m") }, notes.joinToString("\n"))
+        assertTrue(notes.joinToString("\n"), notes.any { it.contains("Mu/rib = 17.5 kN.m") })
         val ribAs = Regex("As_rib=([0-9.]+)")
             .find(notes.first { it.contains("As_rib=") })!!.groupValues[1].toDouble()
         assertTrue("As_rib = $ribAs mm2", ribAs > 165.0 && ribAs < 200.0)
@@ -628,8 +628,8 @@ class ACIAdvancedSlabTest {
         )
 
         assertFalse(
-            result.flexureResult.warnings.any { it.contains("Drop size") },
-            result.flexureResult.warnings.joinToString("\n")
+            result.flexureResult.warnings.joinToString("\n"),
+            result.flexureResult.warnings.any { it.contains("Drop size") }
         )
         val punching = result.punchingShearCheck!!
         assertEquals(8888.0, punching.criticalPerimeter, 1.0)
