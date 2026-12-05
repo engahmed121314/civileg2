@@ -2764,8 +2764,6 @@
     <string name="stp_safety" formatted="false">Safety Checks</string>
     <string name="stp_flex_shear_crack" formatted="false">Flexure · shear · crack width</string>
     <string name="stp_punch_note" formatted="false">Applicability, load model and critical perimeter unverified; no verdict</string>
-    <string name="stp_not_assessed_lc" formatted="false">Not computed</string>
-    <string name="stp_not_assessed" formatted="false">Not computed</string>
     <string name="stp_t_min" formatted="false">t ≥ tmin (code crack/serviceability)</string>
     <string name="stp_at_depth" formatted="false">at water depth</string>
     <string name="stp_checks_passed" formatted="false">checks passed</string>
@@ -3574,7 +3572,6 @@
     <string name="frame_joint_demand_fmt">Demand Qujh (Eq. 6-57a: %1$.1f, 6-57b: %2$.1f) = %3$.1f kN</string>
     <string name="frame_joint_capacity_fmt">Capacity Qujmax (Eq. 6-58) = %1$.1f kN, bj = %2$.0f mm, Aj = %3$.0f mm2</string>
     <string name="frame_joint_util_fmt">Utilization %1$.2f</string>
-    <string name="frame_joint_not_assessed">Not assessed: %1$s</string>
     <string name="frame_joint_quc_zero">Column shear Qu,col is taken as zero: the envelope column shear is not concurrent with the beam steel forces. Beam steel is the provided steel.</string>
     <string name="frame_joint_app_grouping">Interior, edge and corner are the app\'s own groupings, not code classes.</string>
     <string name="frame_member_force_note">End forces in the member\'s own axes: N along the member axis (tension +), V across it.</string>
@@ -3596,12 +3593,11 @@
     <string name="frame_mtype_deep_fmt">Deep beam: L/d = %1$.2f, not more than 4.0 (Eq. 6-28)</string>
     <string name="frame_mtype_deep_simple_ok">Simplified design allowed (Eq. 6-29a simple span, 6-29b continuous span)</string>
     <string name="frame_mtype_deep_simple_no">Simplified design not allowed: strut-and-tie or nonlinear analysis is needed (6-3-2-2). The page does not do either.</string>
-    <string name="frame_mtype_deep_simple_mixed">One end continuous and one simple: the simplified-design limit is not assessed.</string>
+    <string name="frame_mtype_deep_simple_mixed">One end continuous and one simple: the simplified-design limit is set for a beam simple at both ends or continuous at both, and this mixed end condition is outside it.</string>
     <string name="frame_mtype_axial_small_fmt">Largest compression %1$.1f kN is not more than 0.04 fcu Ac = %2$.1f kN (Eq. 4-10): treated as flexural, the slenderness limits of Tables 6-7 and 6-8 do not apply (6-4-1 (c)).</string>
     <string name="frame_mtype_axial_large_fmt">Largest compression %1$.1f kN is more than 0.04 fcu Ac = %2$.1f kN (Eq. 4-10): the slenderness limits of Tables 6-7 and 6-8 apply (6-4-1 (c)).</string>
     <string name="frame_mtype_axial_none_fmt">No load envelope, so the compression is not compared with 0.04 fcu Ac = %1$.1f kN (Eq. 4-10).</string>
     <string name="frame_mtype_disagrees">The section does not match the type chosen. The page keeps your choice and does not change the design.</string>
-    <string name="frame_mtype_not_assessed">Not assessed: %1$s</string>
     <string name="frame_mtype_reason_ecp_only">only available for the Egyptian code</string>
     <string name="frame_mtype_reason_not_concrete">not a concrete member</string>
     <string name="frame_mtype_reason_brace">inclined members are not classified: the classifier works on the section\'s own axes, and an inclined member\'s axes do not match the drawing\'s</string>
@@ -3624,7 +3620,6 @@
     <string name="frame_slender_short">Short column</string>
     <string name="frame_slender_slender">Slender column: the added moment applies (not computed on this page)</string>
     <string name="frame_slender_not_permitted">Not permitted: lambda is more than the maximum of Table 6-8</string>
-    <string name="frame_slender_not_assessed">Not assessed: %1$s</string>
     <string name="frame_slender_reason_ecp_only">only available for the Egyptian code</string>
     <string name="frame_slender_reason_not_concrete">not a concrete member</string>
     <string name="frame_slender_reason_wall">the section is a wall, not a column</string>

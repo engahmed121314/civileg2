@@ -12,6 +12,7 @@ import com.civileg.app.domain.calculations.wallopenings.ACIWallOpening
 import com.civileg.app.domain.calculations.wallopenings.SBCWallOpening
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
+import com.civileg.app.utils.WallOpeningVerdict
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -116,11 +117,7 @@ class WallOpeningViewModel @Inject constructor(
                     fcu = fcu,
                     fy = fy,
                     isSafe = res.isSafe,
-                    verdict = when (res.status) {
-                        WallOpeningDesign.Status.PASS -> "Result: PASS"
-                        WallOpeningDesign.Status.FAIL -> "Result: FAIL (see warnings in the app)"
-                        WallOpeningDesign.Status.NOT_ASSESSED -> "Result: NOT ASSESSED (see warnings in the app)"
-                    },
+                    verdict = WallOpeningVerdict.drawingVerdict(res.status),
                     openingOffsetLeft = res.lintel?.openingOffsetLeftMm ?: openingOffsetFromLeftMm,
                     cover = coverMm,
                     lintelDepth = res.lintel?.depthMm ?: 0.0,
@@ -166,11 +163,9 @@ class WallOpeningViewModel @Inject constructor(
                     resultsMap["Wall Vertical Mesh (each face)"] = "T${l.verticalMeshDiaMm.toInt()} @ ${l.verticalMeshSpacingMm.toInt()} mm"
                     resultsMap["Wall Horizontal Mesh (each face)"] = "T${l.horizontalMeshDiaMm.toInt()} @ ${l.horizontalMeshSpacingMm.toInt()} mm"
                 }
-                resultsMap["Safety Status"] = when (res.status) {
-                    WallOpeningDesign.Status.PASS -> "SAFE (PASS)"
-                    WallOpeningDesign.Status.FAIL -> "UNSAFE (FAIL)"
-                    WallOpeningDesign.Status.NOT_ASSESSED -> "NOT ASSESSED (see warnings)"
-                }
+                // Where no verdict was reached, the row prints the engine's own sentence for it: the page states what
+                // it did not assess and why, rather than pointing at the app.
+                resultsMap["Safety Status"] = WallOpeningVerdict.statusRow(res.status, res.warningsEn)
                 // The report is English-only and this page has no DXF sheet, so the warnings reach the
                 // reader through this row; exportWarnings keeps the Arabic display list off the PDF.
                 val exportedWarnings = exportWarnings(res.warnings, res.warningsEn)

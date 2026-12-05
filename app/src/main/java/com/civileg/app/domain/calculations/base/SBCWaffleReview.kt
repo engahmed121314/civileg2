@@ -48,7 +48,7 @@ object SBCWaffleReview {
             val c = a / beta
             val eps = .003 * (d - c) / c
             val epsY = fy / 200000.0
-            require(eps.isFinite() && a.isFinite() && eps >= epsY && epsY < .005) { "Adopted section is outside yielded tensile-steel model; compression-controlled/non-yielding section NOT ASSESSED" }
+            require(eps.isFinite() && a.isFinite() && eps >= epsY && epsY < .005) { "Adopted section is outside the yielded tensile-steel model: the steel does not yield at the adopted section. Enter d and As in the tension-controlled range." }
             val phi = if (eps >= .005) .90 else .65 + .25 * (eps - epsY) / (.005 - epsY)
             val capacity = phi * steel * fy * (d - a / 2.0) / 1e6
             val demand = moment * slab.ribSpacing / 1000.0
@@ -62,7 +62,7 @@ object SBCWaffleReview {
                 "Temperature steel is a lower bound, NOT topping flexural design: 8.8.1.7; Table 24.4.3.2, spacing 24.4.3.3. No mesh or fabrication schedule is selected.",
                 "Positive-moment section, if supplied: Mu per rib = entered factored kNm/m x spacing in m. Web-only rectangular section, ignoring beneficial flange; adopted As and d are engineer inputs, not selected bars. 22.2.1 / 22.2.2; beta1 Table 22.2.2.4.3; strain-based phi Tables 21.2.1/21.2.2; epsilon_t >= .004 (8.3.3.1); Es 20.2.2.2.",
                 "Negative moment, axial force, compression steel, non-yielding tensile steel and d outside total depth are out of scope. This section check does not assess minimum bar area, bar fit, spacing, cover, anchorage or integrity (8.8.1.6).",
-                "Without the optional moment/d/As group, rib flexure is NOT ASSESSED. Panel analysis, shear, punching and deflection remain NOT ASSESSED in all cases. Direct design needs the missing multi-span/adjacency/offset/stiffness inputs of 8.10.2. No unsourced moment coefficients, head size, assumed bar diameter or L/10 thickness is used.",
+                "Rib flexure is computed from the optional moment/d/As group (22.2.1 / 22.2.2). The panel analysis, shear, punching and deflection need the multi-span, adjacency, offset and stiffness inputs of 8.10.2, which this page does not collect. No unsourced moment coefficients, head size, assumed bar diameter or L/10 thickness is used.",
                 "If joist geometry limits fail, use a slabs-and-beams design (8.8.1.8); the partial section calculation is not approval of that system. Full design INCOMPLETE, or FAIL when a calculated check fails."
             )
         )

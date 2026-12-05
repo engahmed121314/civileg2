@@ -61,7 +61,7 @@ data class PileDesignResult(
     val governingPileUtilisation: Double = 0.0,
     val upliftPileLoadKn: Double = 0.0
 )
-// PILE-02: the PRELIMINARY/NOT ASSESSED qualification model is removed. Every listed check has a cited
+// PILE-02: the PRELIMINARY qualification model is removed. Every listed check has a cited
 // method (concrete code, the design reference, FHWA GEC-9/10/12, the open foundation text); a missing
 // input is a plain prompt in [warnings] and keeps isSafe false; the verdict is SAFE or NOT SAFE only.
 

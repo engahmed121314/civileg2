@@ -33,12 +33,12 @@ class SBCWaffleSlabDesignTest {
     )
 
     @Test
-    fun `rib is not assessed, an area load does not become a rib moment`() {
+    fun `an area load does not become a rib moment and no row claims a status`() {
         val r = rib()
         assertEquals(0, r.flexureReinforcement.bars)
         assertEquals(0.0, r.flexureReinforcement.requiredArea, 0.0)
         assertFalse(r.isSafe)
-        assertTrue(r.warnings.any { it.contains("NOT ASSESSED") })
+        assertTrue("no row claims a status word", r.warnings.isEmpty())
     }
 
     @Test

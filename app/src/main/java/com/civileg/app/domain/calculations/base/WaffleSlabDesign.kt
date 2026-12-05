@@ -104,7 +104,7 @@ interface WaffleSlabDesign {
         val cost: Double = 0.0,
         /** Full engineering assessment, false for every currently supported scoped result. Known check failures still take priority in [verdict]. */
         val assessed: Boolean = false,
-        /** Voids (domes) per direction and the void size e = S - bw, solid part X at each beam: the design reference layout. 0 = not assessed. */
+        /** Voids (domes) per direction and the void size e = S - bw, solid part X at each beam: the design reference layout. 0 = no layout computed. */
         val voidsAlongX: Int = 0,
         val voidsAlongY: Int = 0,
         val voidSizeMm: Double = 0.0,
@@ -123,7 +123,7 @@ interface WaffleSlabDesign {
         }
         val verdict: String get() = when {
             hasFailedChecks -> "FAIL: a calculated check failed; full design remains incomplete"
-            !assessed -> "NOT ASSESSED: full design incomplete"
+            !assessed -> "INCOMPLETE: no calculated check failed; the full design is not issued"
             isSafe -> "PASS"
             else -> "FAIL"
         }
@@ -140,7 +140,7 @@ interface WaffleSlabDesign {
         val rowsPerRow: List<Int> = emptyList(),
         /** Effective depth to the steel centroid that the capacity and the required area were both evaluated at, mm. */
         val ribEffectiveDepthMm: Double = 0.0,
-        /** Shear demand the rib was checked against, kN. NaN when rib shear is not assessed. */
+        /** Shear demand the rib was checked against, kN. NaN when no rib shear check was run. */
         val shearDemandKn: Double = Double.NaN,
         /** True when [utilizationRatio] is a stand-in (shear not computed, or a non-finite value), not a real ratio. Value unchanged. */
         val utilizationIsFailureMarker: Boolean = false
@@ -207,8 +207,8 @@ interface WaffleSlabDesign {
             return "$bars φ$dia per rib$split"
         }
 
-        /** Result for a case the engine cannot assess: one reason, no verdict, no reinforcement. */
+        /** Result for a case this page does not design: the reason alone, no verdict, no reinforcement. */
         fun notAssessed(reason: String): WaffleSlabResult =
-            WaffleSlabResult(isSafe = false, utilizationRatio = 0.0, warnings = listOf("NOT ASSESSED: $reason"), assessed = false, utilizationIsFailureMarker = true)
+            WaffleSlabResult(isSafe = false, utilizationRatio = 0.0, warnings = listOf(reason), assessed = false, utilizationIsFailureMarker = true)
     }
 }

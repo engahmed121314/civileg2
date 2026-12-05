@@ -1935,7 +1935,7 @@ private fun JointsCard(
                             null -> R.string.frame_joint_reason_no_beam
                         }
                     )
-                    AppText(stringResource(R.string.frame_joint_not_assessed, why), fontSize = 12.sp, color = Color(0xFFE65100))
+                    AppText(why, fontSize = 12.sp, color = Color(0xFFE65100))
                 } else {
                     AppText(stringResource(R.string.frame_joint_demand_fmt, sc.demand57aKn, sc.demand57bKn, sc.demandKn), fontSize = 12.sp)
                     AppText(stringResource(R.string.frame_joint_capacity_fmt, sc.capacityKn, sc.bjMm, sc.ajMm2), fontSize = 12.sp)
@@ -1981,7 +1981,7 @@ private fun MemberTypeCard(
                             MemberTypeReason.NoGeometry, null -> R.string.frame_mtype_reason_geometry
                         }
                     )
-                    AppText(stringResource(R.string.frame_mtype_not_assessed, why), fontSize = 12.sp, color = Color(0xFFE65100))
+                    AppText(why, fontSize = 12.sp, color = Color(0xFFE65100))
                     continue
                 }
                 when (c.kind) {
@@ -2080,7 +2080,7 @@ private fun SlendernessCard(
                             SlendernessReason.EndRatioUndefined, null -> R.string.frame_slender_reason_alpha
                         }
                     )
-                    AppText(stringResource(R.string.frame_slender_not_assessed, why), fontSize = 12.sp, color = Color(0xFFE65100))
+                    AppText(why, fontSize = 12.sp, color = Color(0xFFE65100))
                     continue
                 }
                 if (c.exemptSmallAxial) {
