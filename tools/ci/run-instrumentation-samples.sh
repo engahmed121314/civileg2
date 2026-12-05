@@ -38,6 +38,8 @@ PACKAGE=$(python3 -c 'import json; print(json.load(open("app/build/outputs/apk/f
 if [ -z "$PACKAGE" ]; then exit 1; fi
 adb shell pm list packages | grep -F "$PACKAGE" || exit 1
 adb shell run-as "$PACKAGE" id || exit 1
+# The excluded set (Tank) writes no drawing or toolbox samples; pulling files/drawing-samples would fail the job after green tests.
+if [ "${SWEEP_SHARD:-}" = "excluded" ]; then exit "$TEST_EXIT"; fi
 mkdir -p app/build/drawing-samples
 adb exec-out run-as "$PACKAGE" tar -C files/drawing-samples -cf - . > app/build/drawing-samples.tar
 DRAWING_PULL_EXIT=$?
