@@ -394,6 +394,10 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
         // CANTILEVER: no slab thickness rule found in ECP 203-2025 6-2-1-2-1; the old L/10 was unsourced and is removed.
         val ratio: Double = when (supportCondition) {
             SupportCondition.SIMPLY_SUPPORTED -> 30.0
+            // ECP 203-2025 6-2-1-2-1: L/35 continuous one end, the ratio the comment above already states and the one
+            // SolidSlabDeemedToSatisfy.minThicknessRatio uses for the same condition. It threw here while the clause was
+            // documented two lines up; the row exists.
+            SupportCondition.ONE_END_CONTINUOUS -> 35.0
             SupportCondition.CONTINUOUS -> 35.0
             SupportCondition.CANTILEVER -> throw IllegalArgumentException("Cantilever slab thickness: no ECP 203-2025 clause implemented")
         }
