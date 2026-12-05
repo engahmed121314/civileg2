@@ -8,7 +8,13 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Unsupported stair cases must never be offered as a usable design by any consumer. */
+/**
+ * Unsupported stair cases must never be offered as a usable design by any consumer.
+ *
+ * Supported set: the ECP lane designs all five stair types (single flight, double flight, triple
+ * flight open well, cantilever, spiral). ACI and SBC carry the straight and dog-leg cases only, and
+ * their dog-leg is a conservative fallback rather than an implemented model.
+ */
 class StairUnsupportedGateTest {
 
     private val engine = CalculatorEngine(mockk(relaxed = true))
@@ -20,12 +26,30 @@ class StairUnsupportedGateTest {
     )
 
     @Test
-    fun `cantilever and spiral are gated as not usable`() {
-        for (t in listOf(CalculatorEngine.StairType.CANTILEVER, CalculatorEngine.StairType.SPIRAL)) {
+    fun `cases a lane does not carry are gated as not usable`() {
+        // The ECP lane carries all five types; ACI and SBC carry the straight and dog-leg cases only.
+        for (code in listOf(DesignCode.ACI, DesignCode.SBC)) {
+            for (t in listOf(CalculatorEngine.StairType.CANTILEVER, CalculatorEngine.StairType.SPIRAL,
+                CalculatorEngine.StairType.TRIPLE_FLIGHT)) {
+                val res = engine.designStaircase(
+                    type = t, span = 4.0, riser = 150.0, tread = 300.0,
+                    deadLoad = 5.0, liveLoad = 4.0, fcu = 25.0, fy = 360.0,
+                    preferredDiameter = 12, code = code
+                )
+                assertTrue("$code $t must report UNSUPPORTED_CASE", res.analysisStatus == StairAnalysisStatus.UNSUPPORTED_CASE)
+                assertFalse("$code $t must not be usable", StairResultGate.isDesignUsable(res.analysisStatus))
+                assertFalse("$code $t must never claim code acceptance", res.codeAcceptanceComplete)
+            }
+        }
+    }
+
+    @Test
+    fun `the ECP lane designs the cantilever spiral and open well cases`() {
+        for (t in listOf(CalculatorEngine.StairType.CANTILEVER, CalculatorEngine.StairType.SPIRAL,
+            CalculatorEngine.StairType.TRIPLE_FLIGHT)) {
             val res = design(t)
-            assertTrue("$t must report UNSUPPORTED_CASE", res.analysisStatus == StairAnalysisStatus.UNSUPPORTED_CASE)
-            assertFalse("$t must not be usable", StairResultGate.isDesignUsable(res.analysisStatus))
-            assertFalse("$t must never claim code acceptance", res.codeAcceptanceComplete)
+            assertTrue("$t must report CASE_MODEL_IMPLEMENTED", res.analysisStatus == StairAnalysisStatus.CASE_MODEL_IMPLEMENTED)
+            assertTrue("$t must be usable", StairResultGate.isDesignUsable(res.analysisStatus))
         }
     }
 
@@ -57,14 +81,15 @@ class StairUnsupportedConsumersTest {
         CalculationValidator.validateStair(res)
         com.civileg.app.ui.compose.components.drawings.stairDrawingSummary(res)
         com.civileg.app.domain.calculations.utils.StairFlightGeometry.from(res.span, res.riser, res.tread)
-        // The BBS and BOQ builders reject an unsupported case explicitly (deliberate contract, see below).
-        assertTrue(!StairResultGate.isDesignUsable(res.analysisStatus))
+        // The ECP lane designs this case, so the consumers run on a real result rather than on a refusal.
+        assertTrue(StairResultGate.isDesignUsable(res))
     }
 
+    /** A case the lane does not carry: the cantilever is designed on the ECP lane only. */
     private fun unsupported() = engine.designStaircase(
         type = CalculatorEngine.StairType.CANTILEVER, span = 4.0, riser = 150.0, tread = 300.0,
         deadLoad = 5.0, liveLoad = 4.0, fcu = 25.0, fy = 360.0,
-        preferredDiameter = 12, code = DesignCode.ECP
+        preferredDiameter = 12, code = DesignCode.ACI
     )
 
     @Test
