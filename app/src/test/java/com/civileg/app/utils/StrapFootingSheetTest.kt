@@ -11,7 +11,7 @@ class StrapFootingSheetTest {
             "STRAP FOOTING", 5000.0, 300.0, 600.0, 300.0, 300.0,
             ElementDxfDrawings.StrapPad(1500.0, 1200.0, 500.0, 8, 16.0, 160.0),
             ElementDxfDrawings.StrapPad(1800.0, 1800.0, 550.0, 10, 16.0, 180.0),
-            400.0, 700.0, 60.0, 4, 20.0, 3, 20.0, 8.0, 150.0
+            400.0, 700.0, 60.0, 4, 20.0, 3, 20.0, 8.0, 150.0, code = ""
         )
         val s = DxfExporter().renderToString(d)
         listOf("1500", "1800", "5000", "700", "TOTAL (PRELIMINARY)", "COVER 60 mm", "CODE COVER NOT VERIFIED", "PROPERTY LINE")
