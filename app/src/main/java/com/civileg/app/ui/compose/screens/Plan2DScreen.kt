@@ -37,8 +37,8 @@ import kotlin.math.hypot
 import kotlin.math.min
 
 /**
- * Slice 0 plan screen: grid, column and footing types, tap-to-place, quantities table, DXF export.
- * Quantities only: no prices, no structural-safety statement.
+ * The 2D plan page: grid, column and footing types, tap-to-place, the drawing, quantities table,
+ * DXF export. Quantities only: no prices, no structural-safety statement.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
