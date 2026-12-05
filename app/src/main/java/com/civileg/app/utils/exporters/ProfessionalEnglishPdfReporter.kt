@@ -73,7 +73,9 @@ object ProfessionalEnglishPdfReporter {
         val reference: String? = null,
         val notAssessed: Boolean = false,
         /** true = informational comparison row, not a verdict: prints INFO and never counts as PASS or FAIL. */
-        val informational: Boolean = false
+        val informational: Boolean = false,
+        /** What the check did not do and why: printed under a row that did not run. Null is a visible gap. */
+        val reason: String? = null
     )
 
     data class BbsRow(
@@ -735,6 +737,16 @@ object ProfessionalEnglishPdfReporter {
                         .setTextAlignment(TextAlignment.CENTER))
                 if (bg != null) statusCell.setBackgroundColor(bg)
                 table.addCell(statusCell)
+                if (check.notAssessed) {
+                    // A row that did not run states what it did not do, under the row, across the table. A row
+                    // that cannot say why is the defect, so the gap is printed as a gap and not as a phrase.
+                    val note = check.reason?.takeIf { it.isNotBlank() }
+                    val noteCell = Cell(1, 5).setPadding(4f)
+                        .add(Paragraph().add(text(note ?: "NO REASON RECORDED", createPdfFont(), 8f,
+                            if (note == null) ERROR else SECONDARY)).setTextAlignment(TextAlignment.LEFT))
+                    if (bg != null) noteCell.setBackgroundColor(bg)
+                    table.addCell(noteCell)
+                }
             }
             document.add(table)
         }
@@ -1037,7 +1049,7 @@ object ProfessionalEnglishPdfReporter {
         assessmentPending: Boolean = false
     ): File? {
         val convertedChecks = safetyChecks.map {
-            SafetyCheck(it.name, it.calculated, it.limit, it.unit, it.passed, it.reference, it.notAssessed, it.informational)
+            SafetyCheck(it.name, it.calculated, it.limit, it.unit, it.passed, it.reference, it.notAssessed, it.informational, it.reason)
         }
 
         // Determine report type from designType string

@@ -2575,6 +2575,7 @@
     <string name="seismic_sbc_site_class">Site class (SBC 301 Ch. 20)</string>
     <string name="seismic_sbc_risk">Risk category (Table 1-3)</string>
     <string name="seismic_sbc_system">Seismic force-resisting system (Table 12-1)</string>
+    <string name="seismic_height_limit_sdc_a_not_applicable">No Table 12-1 height limit applies in SDC A; Table 12-1 limits begin at SDC B.</string>
     <string name="seismic_sbc_inputs_note">Ss, S1 and TL are read from SBC 301-CR-2018 Figures 22-1, 22-2 and 22-4 for the site; Site Class D applies where soil data are not known (11.4.2.2). Equal story weights are assumed.</string>
     <string name="column_seismic_confinement_title">Seismic Confinement</string>
     <string name="column_seismic_confinement_sub">Enable special detailing for earthquake zones</string>
