@@ -136,7 +136,7 @@ class BoqRoomTest {
             val pkAt = cursor.getColumnIndex("pk")
             buildMap {
                 while (cursor.moveToNext()) {
-                    put(cursor.getString(nameAt), cursor.getInt(notNullAt) == 0 to (cursor.getInt(pkAt) > 0))
+                    put(cursor.getString(nameAt), (cursor.getInt(notNullAt) == 0) to (cursor.getInt(pkAt) > 0))
                 }
             }
         }
