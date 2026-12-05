@@ -91,6 +91,24 @@ class InclinedColumnElevationTest {
     }
 
     @Test
+    fun anElevationWithoutBeamDepthsSaysWhereTheZonesAreMeasuredFrom() {
+        val noBeams = InclinedColumnElevation.buildScene(
+            input().copy(beamDepthBottomMm = 0.0, beamDepthTopMm = 0.0)
+        )
+        val noBeamTexts = noBeams.primitives.filterIsInstance<Primitive.Text>().map { it.text }
+        assertTrue(
+            "a sheet with no beam depth must say the zones run from the member ends",
+            noBeamTexts.any { it.contains("BEAM DEPTHS NOT ENTERED") }
+        )
+        val withBeams = InclinedColumnElevation.buildScene(input())
+        val withBeamTexts = withBeams.primitives.filterIsInstance<Primitive.Text>().map { it.text }
+        assertFalse(
+            "and must not say it when the depths were entered",
+            withBeamTexts.any { it.contains("BEAM DEPTHS NOT ENTERED") }
+        )
+    }
+
+    @Test
     fun anElevationWithoutDetailingStillDrawsTheMember() {
         val scene = InclinedColumnElevation.buildScene(input(detailing = null))
         val texts = scene.primitives.filterIsInstance<Primitive.Text>().map { it.text }
