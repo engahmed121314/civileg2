@@ -19,6 +19,12 @@ on:
       - 'docs/**'
       - '.gitignore'
   workflow_dispatch:
+    inputs:
+      shard:
+        description: 'Instrumentation shard: design, tools, hubs, unreachable. all or empty runs the normal suite and skips the sweep.'
+        required: false
+        default: 'all'
+        type: string
 
 concurrency:
   group: android-ci-${{ github.ref }}
@@ -241,7 +247,7 @@ jobs:
   ui-test:
     name: Compose UI Tests (Emulator)
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && inputs.shard != 'all' && 300 || 45 }}
     needs: [test]
     steps:
       - name: Checkout code
@@ -261,6 +267,20 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+
+      - name: Select instrumentation shard
+        if: github.event_name == 'workflow_dispatch' && inputs.shard != 'all'
+        run: |
+          case "${{ inputs.shard }}" in
+            design) cls=com.civileg.app.SweepDesignShardTest ;;
+            tools) cls=com.civileg.app.SweepToolsShardTest ;;
+            hubs) cls=com.civileg.app.SweepHubsShardTest ;;
+            unreachable) cls=com.civileg.app.SweepUnreachableShardTest ;;
+            *) echo "unknown shard: ${{ inputs.shard }}"; exit 1 ;;
+          esac
+          echo "SWEEP_CLASS=$cls" >> "$GITHUB_ENV"
+          echo "SWEEP_SHARD=${{ inputs.shard }}" >> "$GITHUB_ENV"
+          echo "Shard ${{ inputs.shard }} -> $cls"
 
       - name: Run instrumentation tests
         uses: reactivecircus/android-emulator-runner@v2
