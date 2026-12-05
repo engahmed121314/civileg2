@@ -10,15 +10,21 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - name: Unit test compile
-        run: ./gradlew --no-daemon :app:compileFreeDebugUnitTestKotlin
-      - name: Debug assemble
-        run: ./gradlew --no-daemon :app:assembleFreeDebug
       - name: Room schema export
         run: ./gradlew --no-daemon :app:kspFreeDebugKotlin
       - name: Show schema dir
         run: ls -l app/schemas/com.civileg.app.db.AppDatabase/
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: room-schemas
           path: app/schemas/**
+      - name: Debug assemble
+        run: ./gradlew --no-daemon :app:assembleFreeDebug
+      - name: Unit tests
+        run: ./gradlew --no-daemon :app:testFreeDebugUnitTest
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: unit-test-results
+          path: app/build/test-results/**
