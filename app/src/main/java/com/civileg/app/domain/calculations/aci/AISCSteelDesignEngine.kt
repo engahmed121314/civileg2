@@ -186,7 +186,7 @@ class AISCSteelDesignEngine {
     ): ConnectionDesignResult {
         val delegate = SteelConnectionDesign()
         val result = delegate.designConnection(
-            connectionType, appliedForce, plateThickness, grade, isSeismic
+            connectionType, appliedForce, plateThickness, grade, isSeismic, ecpWeldRules = false
         )
         val newNotes = result.codeNotes + "📌 AISC 360-16 Ch.J: فحوص الوصلات (J2 لحام / J3 براغي / J4 قص كتلي)"
         return ConnectionDesignResult(
