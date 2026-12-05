@@ -283,6 +283,8 @@ class FlatSlabViewModel @Inject constructor(
                     // A result the page could not fully compute (the empirical method does not apply, or deflection was not
                     // computed) must read PRELIMINARY, never SAFE.
                     assessmentPending = res.notAssessedReason != null || !res.deflectionAssessed,
+                    // The page's own reason, in English: the report names the checks it did not run and then says why.
+                    pageReason = res.notAssessedReasonEn,
                     calculationSteps = res.calculationSteps,
                     bbsEntries = bbsEntries,
                     boqRows = boqRowsWithCost(res, input),

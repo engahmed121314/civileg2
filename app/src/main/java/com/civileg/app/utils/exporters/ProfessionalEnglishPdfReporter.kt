@@ -114,7 +114,9 @@ object ProfessionalEnglishPdfReporter {
         /** Component checks are shown, but the overall verdict is "not confirmed" (neither SAFE nor UNSAFE). */
         val assessmentPending: Boolean = false,
         /** Disclosure notes printed under the Bar Bending Schedule (EN only). The caller passes the same text the screen shows. */
-        val bbsNotes: List<String> = emptyList()
+        val bbsNotes: List<String> = emptyList(),
+        /** The page's own reason for a result it could not complete, printed after the not-run line under the safety table. */
+        val pageReason: String? = null
     )
 
     // ==================== Font Helpers (English Only) ====================
@@ -718,7 +720,23 @@ object ProfessionalEnglishPdfReporter {
             else -> "STATUS: UNSAFE - Design Review Required"
         }
 
-    private fun addSafetyChecks(document: Document, safetyChecks: List<SafetyCheck>, isSafe: Boolean, assessmentPending: Boolean = false, heading: String = "4. Safety Verification") {
+    /**
+     * One line under the safety table naming the checks that produced no value, and the page's own reason where the
+     * result carries one. The names are the engine's own, and the selection is the table's own rule: a row with no
+     * calculated value is a row this report has nothing to print for.
+     */
+    internal fun notRunLine(safetyChecks: List<SafetyCheck>, pageReason: String? = null): String? {
+        val names = safetyChecks
+            .filter { !it.informational && (it.notAssessed || it.calculated.isNaN() || it.calculated.isInfinite()) }
+            .map { it.name }
+            .distinct()
+        val reason = pageReason?.trim()?.takeIf { it.isNotEmpty() }
+        if (names.isEmpty() && reason == null) return null
+        val named = if (names.isEmpty()) "" else "Not run: " + names.joinToString(", ") + "."
+        return listOf(named, reason ?: "").filter { it.isNotEmpty() }.joinToString(" ")
+    }
+
+    private fun addSafetyChecks(document: Document, safetyChecks: List<SafetyCheck>, isSafe: Boolean, assessmentPending: Boolean = false, heading: String = "4. Safety Verification", pageReason: String? = null) {
         document.add(sectionTitle(heading))
         document.add(separator())
 
@@ -775,6 +793,12 @@ object ProfessionalEnglishPdfReporter {
                 table.addCell(statusCell)
             }
             document.add(table)
+        }
+        // A row with no calculated value shows "---" and leaves its status cell empty, and an empty cell is silence:
+        // the page names the checks it did not run in one line under the table, then states its own reason where the
+        // result carries one.
+        notRunLine(safetyChecks, pageReason)?.let {
+            document.add(Paragraph().add(text(it, createPdfFont(), 9f, SECONDARY)).setMarginTop(4f))
         }
         // A spacer paragraph here spilled onto a new page when the table ended at the page bottom, and the page break
         // before the drawing then left a blank page. A bottom margin cannot spill.
@@ -999,7 +1023,7 @@ object ProfessionalEnglishPdfReporter {
                     addSafetyChecks(document, safetyChecks, false, false, "4.1 Failed Safety Checks")
                 }
             } else {
-                addSafetyChecks(document, safetyChecks, isSafe, config.assessmentPending)
+                addSafetyChecks(document, safetyChecks, isSafe, config.assessmentPending, pageReason = config.pageReason)
             }
 
             // 6. Engineering Drawing
@@ -1072,7 +1096,9 @@ object ProfessionalEnglishPdfReporter {
         bbsNotes: List<String> = emptyList(),
         incompleteReview: Boolean = false,
         includeDiagnosticDrawing: Boolean = false,
-        assessmentPending: Boolean = false
+        assessmentPending: Boolean = false,
+        /** The page's own reason for a result it could not complete; printed after the not-run line under the table. */
+        pageReason: String? = null
     ): File? {
         val convertedChecks = safetyChecks.map {
             SafetyCheck(it.name, it.calculated, it.limit, it.unit, it.passed, it.reference, it.notAssessed, it.informational)
@@ -1111,7 +1137,7 @@ object ProfessionalEnglishPdfReporter {
             calculationSteps = calculationSteps,
             bbsRows = bbsRows,
             boqRows = boqRows,
-            config = ReportConfig(incompleteReview = incompleteReview, includeDiagnosticDrawing=includeDiagnosticDrawing, assessmentPending = assessmentPending, bbsNotes = bbsNotes),
+            config = ReportConfig(incompleteReview = incompleteReview, includeDiagnosticDrawing=includeDiagnosticDrawing, assessmentPending = assessmentPending, bbsNotes = bbsNotes, pageReason = pageReason),
             outputPath = outputPath
         )
     }

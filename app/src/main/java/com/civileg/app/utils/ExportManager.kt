@@ -252,7 +252,9 @@ class ExportManager(private val context: Context) {
         openPdfOnComplete: Boolean = false,
         incompleteReview: Boolean = false,
         includeDiagnosticDrawing: Boolean = false,
-        assessmentPending: Boolean = false
+        assessmentPending: Boolean = false,
+        /** The page's own reason for a result it could not complete, printed under the PDF's safety table. */
+        pageReason: String? = null
     ): ExportBundle {
         val pdfFile = try {
             ProfessionalEnglishPdfReporter.generateReportLegacy(
@@ -271,6 +273,7 @@ class ExportManager(private val context: Context) {
                 incompleteReview = incompleteReview,
                 includeDiagnosticDrawing=includeDiagnosticDrawing,
                 assessmentPending = assessmentPending,
+                pageReason = pageReason,
                 bbsRows = bbsEntries.map { entry ->
                     ProfessionalEnglishPdfReporter.BbsRow(
                         memberMark = entry.memberMark,
