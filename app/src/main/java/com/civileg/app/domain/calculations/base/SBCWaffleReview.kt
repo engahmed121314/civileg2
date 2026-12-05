@@ -80,7 +80,14 @@ object SBCWaffleReview {
             punchingShearCheck = null,
             reinforcementLayout = ReinforcementLayout(emptyBars, emptyBars, null, emptyList()),
             concreteVolume = 0.0, formworkArea = 0.0, inventoryAnalysis = null, postTensionCalculations = null,
-            warnings = listOf("${review.assessment}: full panel design, detailing, quantities and fabrication are not issued"),
+            // A reader gets a sentence, not the review's stored assessment token: "INCOMPLETE: ..." told a
+            // person nothing about what had actually been checked.
+            warnings = listOf(
+                if (review.hasFailure)
+                    "A geometry or section check failed; the full panel design, detailing, quantities and fabrication are not issued"
+                else
+                    "No calculated check failed; the full panel design, detailing, quantities and fabrication are not issued"
+            ),
             codeNotes = review.notes, waffleReview = review
         )
     }
