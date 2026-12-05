@@ -300,16 +300,26 @@ class ECPTank : TankDesign {
         // outside it the row is shown but NOT ASSESSED (not a strength failure).
         val crackAssessed = betaCrTabulated(fy) && max(H, hW) <= MAX_CANTILEVER_WALL_H + 1e-9
         val crackSafe = fsService <= fsAllowable || !crackAssessed
-        safetyChecks.add(TankSafetyCheck(
-            "Service Steel Stress (Crack)", fsService, fsAllowable, "MPa",
-            fsService <= fsAllowable,
-            "ECP 203-2025 Tables 4-14/4-15 (printed 4-74): service fs limit by bar diameter, exposure 3&4" + when {
-                crackAssessed -> ""
-                !betaCrTabulated(fy) -> ". fs and the limit are both computed, but fy = ${fy.toInt()} is not a tabulated grade (240/350/420), so the bars were sized with beta_cr = 1.0 and the comparison is not a code verdict"
-                else -> ". fs and the limit are both computed, but the wall is above 3.0 m, the height the cantilever wall model is implemented for, so the comparison is not a code verdict"
-            },
-            notAssessed = !crackAssessed
-        ))
+        if (crackAssessed) {
+            safetyChecks.add(TankSafetyCheck(
+                "Service Steel Stress (Crack)", fsService, fsAllowable, "MPa",
+                fsService <= fsAllowable, "ECP 203-2025 Tables 4-14/4-15 (printed 4-74): service fs limit by bar diameter, exposure 3&4"
+            ))
+        } else {
+            // No number pair without a verdict: the row carries no fs/limit pair (NaN, which the PDF table prints as a dash) and the
+            // computed fs and limit go to the calculation notes with the reason the comparison is not a code verdict.
+            val why = if (!betaCrTabulated(fy)) {
+                "fy = ${fy.toInt()} is not a grade ECP 203-2025 Tables 4-14/4-15 (printed 4-74) give crack-control values for (240, 350, 420 only), so the bars were sized with beta_cr = 1.0 (approximation)"
+            } else {
+                "the wall is above 3.0 m, the height the cantilever wall model is implemented for"
+            }
+            safetyChecks.add(TankSafetyCheck(
+                "Service Steel Stress (Crack)", Double.NaN, Double.NaN, "MPa", false,
+                "Crack control is not computed: $why. The service steel stress is given in the calculation notes, not as a comparison",
+                notAssessed = true
+            ))
+            codeNotes.add(String.format("Service steel stress (indicative, not compared with a limit): fs = %.2f MPa; %s", fsService, why))
+        }
 
         val rho = asProvided / (b * wallThickness)
         safetyChecks.add(TankSafetyCheck(
