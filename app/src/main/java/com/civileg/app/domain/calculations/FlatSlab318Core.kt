@@ -48,6 +48,12 @@ internal class FlatSlab318Core(
         const val STEEL_UNIT_WEIGHT = 7850.0
         const val ASSUMED_BAR_DIA = 12.0  // d = h - cover - 6 assumes phi12
         const val FYT_MAX = 550.0         // Table 20.2.2.4a, "other" row
+
+        /** How many stud lines fit inside the panel (22.6.4.2): off(k) = d + (k-1) s must not pass [halfSpanMm], the clear
+         *  half-span measured from the column face, so the count is floor((halfSpan - d) / s) + 1. Zero when even the first
+         *  line (off = d) does not fit. Pure arithmetic, pinned by hand in FlatSlab318CoreStudBoundTest. */
+        internal fun studLinesThatFit(halfSpanMm: Double, d: Double, s: Double): Int =
+            if (s <= 0.0 || halfSpanMm < d) 0 else floor((halfSpanMm - d) / s).toInt() + 1
     }
 
     /** SBC / ACI take the cylinder strength f'c directly: the input field carries f'c (no cube conversion). */
@@ -225,7 +231,7 @@ internal class FlatSlab318Core(
         // while the outer section stays inside the panel (off = d + (k-1) s must not pass the clear half-span from the column
         // face). 22.6.4.2 sets no limit on the number of lines. Running out of panel is an open item, not a failure: the
         // sections that were computed stand, and the verdict is not confirmed.
-        val kMax = if (panelHalfClearSpanMm == null) 0 else floor((panelHalfClearSpanMm - d) / s).toInt()
+        val kMax = if (panelHalfClearSpanMm == null) 0 else studLinesThatFit(panelHalfClearSpanMm, d, s)
         var lines = 0
         var outerStress = 0.0; var outerCap = 0.0; var outerAt = 0.0
         for (k in 1..max(kMax, 0)) {
