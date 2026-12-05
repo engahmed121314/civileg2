@@ -11,7 +11,15 @@ import com.civileg.app.domain.calculations.detailing.SlabBarDetailing
  * The lint reports every overlapping text, text outside the sheet or in a title block that is not
  * its own, and every dimension line or leader that runs through text, with coordinates.
  */
-class LintCase(val name: String, val build: () -> DxfDrawable)
+open class LintCase(val name: String, val build: () -> DxfDrawable)
+
+/**
+ * A case that builds a whole sheet, border and title block included, so it is linted with
+ * [DxfLayoutLint.lintSheet]: the scaffolding guards there assert the border and the title block were
+ * examined at all. A plain [LintCase] builds a partial drawing - a section, an elevation, a plan - which
+ * has no scaffolding to assert and is linted with [DxfLayoutLint.lint].
+ */
+class SheetCase(name: String, build: () -> DxfDrawable) : LintCase(name, build)
 
 object DxfLintCases {
 
@@ -19,7 +27,7 @@ object DxfLintCases {
     private val beam = listOf(
         LintCase("beam section 300x600") { ElementDxfDrawings.beamSection("BEAM B1", 300.0, 600.0, 25.0, 20.0, 4, 8.0, 150.0) },
         LintCase("beam elevation 5.0 m") { ElementDxfDrawings.beamElevation("BEAM B1", 5000.0, 600.0, 25.0, 20.0, 8.0, 150.0) },
-        LintCase("beam sheet 300x600 span 5.0 m") {
+        SheetCase("beam sheet 300x600 span 5.0 m") {
             ElementDxfDrawings.beamSheet(
                 "BEAM B1", 300.0, 600.0, 5000.0, 25.0, 20.0, 4, 16.0, 2, 8.0, 100.0, 200.0,
                 fyMpa = 400.0, fcuMpa = 30.0
@@ -31,34 +39,34 @@ object DxfLintCases {
     private val column = listOf(
         LintCase("column section 300x500") { ElementDxfDrawings.columnSection("COLUMN C1", 300.0, 500.0, 40.0, 16.0, 8, 8.0, 200.0) },
         LintCase("column section circular D400") { ElementDxfDrawings.columnSectionCircular("COLUMN C2", 400.0, 40.0, 16.0, 8, 8.0, 200.0) },
-        LintCase("column sheet 300x500 H 3.0 m with warnings") { ElementDxfDrawings.columnSheet("COLUMN C1", 300.0, 500.0, 3000.0, 40.0, 16.0, 8, 8.0, 200.0, 400.0, warnings = listOf("Slenderness ratio 42 exceeds the 34 limit: second-order effects are not computed on this sheet", "Tie volume 0.21% of the concrete volume is below the 0.25% minimum")) }
+        SheetCase("column sheet 300x500 H 3.0 m with warnings") { ElementDxfDrawings.columnSheet("COLUMN C1", 300.0, 500.0, 3000.0, 40.0, 16.0, 8, 8.0, 200.0, 400.0, warnings = listOf("Slenderness ratio 42 exceeds the 34 limit: second-order effects are not computed on this sheet", "Tie volume 0.21% of the concrete volume is below the 0.25% minimum")) }
     )
 
     // ---- Slab ----
     private val slab = listOf(
         LintCase("slab section span 4.0 m") { ElementDxfDrawings.slabSection("SLAB S1", 4000.0, 150.0, 20.0, 10.0, 150.0, 8.0) },
-        LintCase("slab sheet 4.0 x 5.0 m") { ElementDxfDrawings.slabSheet("SLAB S1", 4000.0, 5000.0, 150.0, 20.0, 10.0, 150.0, 8.0, 200.0, fyMpa = 400.0, fcuMpa = 30.0) },
-        LintCase("slab sheet square 4.0 x 4.0 m with top mesh") {
+        SheetCase("slab sheet 4.0 x 5.0 m") { ElementDxfDrawings.slabSheet("SLAB S1", 4000.0, 5000.0, 150.0, 20.0, 10.0, 150.0, 8.0, 200.0, fyMpa = 400.0, fcuMpa = 30.0) },
+        SheetCase("slab sheet square 4.0 x 4.0 m with top mesh") {
             ElementDxfDrawings.slabSheet("SLAB S2", 4000.0, 4000.0, 160.0, 20.0, 10.0, 125.0, 10.0, 125.0, fyMpa = 400.0, fcuMpa = 30.0, topDiaMm = 10.0, topSpacingMm = 200.0)
         },
         // ECP (fcCylMpa = 0) with a span over the 12 m stock: mark 1 splits with ECP lap splices.
-        LintCase("slab sheet ECP 14.0 x 5.0 m stock laps") {
+        SheetCase("slab sheet ECP 14.0 x 5.0 m stock laps") {
             ElementDxfDrawings.slabSheet("SLAB S3", 14000.0, 5000.0, 150.0, 20.0, 12.0, 150.0, 10.0, 200.0, fyMpa = 400.0, fcuMpa = 30.0)
         },
         // ECP with a Ø40 main bar over the stock: no lapped schedule, the no-lap warning prints under the shape.
-        LintCase("slab sheet ECP 14.0 m oversize bar no-lap warning") {
+        SheetCase("slab sheet ECP 14.0 m oversize bar no-lap warning") {
             ElementDxfDrawings.slabSheet("SLAB S4", 14000.0, 5000.0, 200.0, 20.0, 40.0, 150.0, 10.0, 200.0, fyMpa = 400.0, fcuMpa = 30.0)
         },
         // Scheduled path: the shared slab helper's lists drive the panel (stock split + 1.3 lb lap on the
         // 14 m mark, half the bottom bars cranked at 45 deg), one schedule row per piece.
-        LintCase("slab sheet scheduled ECP laps and cranks") {
+        SheetCase("slab sheet scheduled ECP laps and cranks") {
             ElementDxfDrawings.slabSheet("SLAB S5", 14000.0, 5000.0, 150.0, 20.0, 12.0, 150.0, 10.0, 200.0, fyMpa = 400.0, fcuMpa = 30.0, slabGroups = listOf(
                 SlabBarDetailing.Group("1", 12, 34, SlabBarDetailing.Role.BOTTOM, 13960.0, clearSpanMm = 13960.0, crankRiseMm = 98.0, crankFraction = 0.5, barSpacingMm = 150.0),
                 SlabBarDetailing.Group("2", 10, 70, SlabBarDetailing.Role.BOTTOM, 4960.0, clearSpanMm = 4960.0, crankRiseMm = 100.0, crankFraction = 0.5, barSpacingMm = 200.0)
             ), slabCtx = SlabBarDetailing.CodeContext(SlabBarDetailing.Code.ECP, 30.0, 400.0))
         },
         // Scheduled path with an oversize ECP bar: geometric cut and the no-lap warning, no lapped pieces.
-        LintCase("slab sheet scheduled ECP oversize no-lap warning") {
+        SheetCase("slab sheet scheduled ECP oversize no-lap warning") {
             ElementDxfDrawings.slabSheet("SLAB S6", 14000.0, 5000.0, 200.0, 20.0, 40.0, 150.0, 10.0, 200.0, fyMpa = 400.0, fcuMpa = 30.0, slabGroups = listOf(
                 SlabBarDetailing.Group("1", 40, 34, SlabBarDetailing.Role.BOTTOM, 13960.0, barSpacingMm = 150.0)
             ), slabCtx = SlabBarDetailing.CodeContext(SlabBarDetailing.Code.ECP, 30.0, 400.0))
@@ -68,14 +76,14 @@ object DxfLintCases {
     // ---- Footing ----
     private val footing = listOf(
         LintCase("footing section 2.0 m") { ElementDxfDrawings.footingSection("FOOTING ISOLATED", 2000.0, 500.0, 75.0, 16.0, 150.0, 300.0) },
-        LintCase("footing sheet 2.0 x 2.0 m") {
+        SheetCase("footing sheet 2.0 x 2.0 m") {
             ElementDxfDrawings.footingSheet("FOOTING SQ", 2000.0, 2000.0, 500.0, 75.0, 16.0, 200.0, 300.0, 500.0, fyMpa = 400.0, fcuMpa = 30.0)
         },
-        LintCase("footing sheet 1.8 x 2.6 m") {
+        SheetCase("footing sheet 1.8 x 2.6 m") {
             ElementDxfDrawings.footingSheet("FOOTING RECT", 1800.0, 2600.0, 600.0, 75.0, 16.0, 200.0, 300.0, 500.0, fyMpa = 400.0, fcuMpa = 30.0)
         },
         // ECP footing wider than the 12 m stock: both mesh marks split with ECP lap splices (layout exercise of the segment lines).
-        LintCase("footing sheet ECP 14.0 m stock laps") {
+        SheetCase("footing sheet ECP 14.0 m stock laps") {
             ElementDxfDrawings.footingSheet("FOOTING ECP", 14000.0, 14000.0, 800.0, 75.0, 16.0, 200.0, 600.0, 600.0, fyMpa = 400.0, fcuMpa = 30.0, code = "ECP")
         },
         LintCase("combined footing 5.5 m") {
@@ -89,7 +97,7 @@ object DxfLintCases {
     // ---- Pile ----
     private val pile = listOf(
         LintCase("pile elevation D600 L 12 m") { ElementDxfDrawings.pileElevation("PILE BORED", 12000.0, 600.0, 75.0, 16.0, 8, 8.0, 200.0) },
-        LintCase("pile cap 2x2 D600 2.6 x 2.6 m with warnings") {
+        SheetCase("pile cap 2x2 D600 2.6 x 2.6 m with warnings") {
             ElementDxfDrawings.pileCapSheet(
                 "PILE BORED", 2600.0, 2600.0, 900.0, 600.0, "2x2", 4, 1500.0, 400.0, 400.0,
                 16, 16.0, 160.0, 12000.0, 75.0, 16.0, 8, 8.0, 200.0,
@@ -103,7 +111,7 @@ object DxfLintCases {
 
     // ---- Raft, strip, strap, rib ----
     private val foundations = listOf(
-        LintCase("raft 6.0 x 3.0 m with section") {
+        SheetCase("raft 6.0 x 3.0 m with section") {
             ElementDxfDrawings.raftSheet(
                 "RAFT", 6000.0, 3000.0, 600.0, 50.0,
                 listOf(Triple(1000.0, 1500.0, Pair(400.0, 400.0)), Triple(5000.0, 1500.0, Pair(400.0, 400.0))),
@@ -112,7 +120,7 @@ object DxfLintCases {
                 listOf("note one")
             )
         },
-        LintCase("strip 6.0 m two columns") {
+        SheetCase("strip 6.0 m two columns") {
             ElementDxfDrawings.stripSheet(
                 "STRIP", 6000.0, 1000.0, 700.0, 50.0,
                 listOf(Triple(1000.0, 400.0, 400.0), Triple(5000.0, 400.0, 400.0)), 300.0,
@@ -120,7 +128,7 @@ object DxfLintCases {
                 listOf("note one")
             )
         },
-        LintCase("strip 5.0 m under wall") {
+        SheetCase("strip 5.0 m under wall") {
             ElementDxfDrawings.stripSheet(
                 "STRIP", 5000.0, 1500.0, 500.0, 50.0, emptyList(), 300.0,
                 ElementDxfDrawings.SheetBar(12.0, 8, 207.0), ElementDxfDrawings.SheetBar(12.0, 8, 207.0), ElementDxfDrawings.SheetBar(12.0, 25, 204.0),
@@ -128,7 +136,7 @@ object DxfLintCases {
             )
         },
         // ECP strip longer than the 12 m stock: the longitudinal bars split with ECP lap splices.
-        LintCase("strip ECP 20.0 m stock laps") {
+        SheetCase("strip ECP 20.0 m stock laps") {
             ElementDxfDrawings.stripSheet(
                 "STRIP (ECP)", 20000.0, 1200.0, 700.0, 50.0,
                 listOf(Triple(4000.0, 400.0, 400.0), Triple(12000.0, 400.0, 400.0)), 300.0,
@@ -145,7 +153,7 @@ object DxfLintCases {
         LintCase("tank section 4.0 x 3.0 m with warnings") { ElementDxfDrawings.tankSection("TANK", 4000.0, 3000.0, 250.0, 40.0, 12.0, 150.0, warnings = listOf("Wall thickness 250 mm is below the 300 mm minimum for the declared capacity: the design is a conservative estimate", "Crack width is not computed on this sheet")) },
         LintCase("steel I section with warnings") { ElementDxfDrawings.steelISection("IPE 300", 300.0, 150.0, 7.1, 10.7, warnings = listOf("Slender section: Q factors applied, local buckling governs at the supports", "Utilization is a preliminary check; the connection is not designed on this sheet")) },
         LintCase("base plate 400 x 400") { ElementDxfDrawings.basePlate("BASE PLATE", 400.0, 400.0, 25.0, 20.0, 4, 200.0, 200.0) },
-        LintCase("strap footing 5.0 m") {
+        SheetCase("strap footing 5.0 m") {
             ElementDxfDrawings.strapFootingSheet(
                 "STRAP FOOTING", 5000.0, 300.0, 600.0, 300.0, 300.0,
                 ElementDxfDrawings.StrapPad(1500.0, 1200.0, 500.0, 8, 16.0, 160.0),
@@ -153,7 +161,7 @@ object DxfLintCases {
                 400.0, 700.0, 60.0, 4, 20.0, 3, 20.0, 8.0, 150.0
             )
         },
-        LintCase("rib slab 6.0 x 5.0 m") {
+        SheetCase("rib slab 6.0 x 5.0 m") {
             ElementDxfDrawings.ribSheet(
                 "RIB SLAB", 6000.0, 5000.0, 600.0, 120.0, 250.0, 70.0, 800.0, 300.0, 25.0, 16.0, 3, 8.0, 150.0,
                 com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.ECP, codeLabel = "ECP", fyMpa = 400.0, fcuMpa = 30.0,
@@ -195,14 +203,14 @@ object DxfLintCases {
 
     // ---- Flat slab (plan, sections, notes, schedule and the frame around them) ----
     private val flatSlab = listOf(
-        LintCase("flat slab sheet 6.0 x 5.0 m, schedule and three wrapping warnings") { FlatSlabSheetSamples.sheet() },
-        LintCase("flat slab sheet, checks not run") {
+        SheetCase("flat slab sheet 6.0 x 5.0 m, schedule and three wrapping warnings") { FlatSlabSheetSamples.sheet() },
+        SheetCase("flat slab sheet, checks not run") {
             FlatSlabSheetSamples.sheet(
                 reason = "لم يُحسب: مقطع الثقب على d/2 بعد منطقة التسليح (4-2-2-3 البند 3-ب) لم يُحسب",
                 reasonEn = "Not run: the punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b) did not run"
             )
         },
-        LintCase("flat slab sheet, long schedule") { FlatSlabSheetSamples.sheet(entries = 16) }
+        SheetCase("flat slab sheet, long schedule") { FlatSlabSheetSamples.sheet(entries = 16) }
     )
 
     val all: List<LintCase> = beam + column + slab + flatSlab + footing + foundations + pile + plan + other

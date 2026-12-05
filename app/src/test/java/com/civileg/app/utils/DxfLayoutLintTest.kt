@@ -17,7 +17,7 @@ class DxfLayoutLintTest {
         var total = 0
         for (case in DxfLintCases.all) {
             val dxf = DxfExporter().renderToString(case.build())
-            val issues = DxfLayoutLint.lint(dxf)
+            val issues = if (case is SheetCase) DxfLayoutLint.lintSheet(dxf) else DxfLayoutLint.lint(dxf)
             total += issues.size
             report.append(DxfLayoutLint.report(case.name, issues))
         }
