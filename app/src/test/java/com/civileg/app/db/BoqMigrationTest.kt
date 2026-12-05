@@ -52,7 +52,14 @@ class BoqMigrationTest {
         val db = context.openOrCreateDatabase(name, Context.MODE_PRIVATE, null)
         try {
             val entities = database.getJSONArray("entities")
-            for (i in 0 until entities.length()) db.execSQL(entities.getJSONObject(i).getString("createSql"))
+            for (i in 0 until entities.length()) {
+                val entity = entities.getJSONObject(i)
+                // The exported createSql carries ${TABLE_NAME} where Room would put the table's own name,
+                // so the placeholder is filled in here. Without it every statement creates the same
+                // literal table and the database ends up with none of the real ones.
+                val createSql = entity.getString("createSql").replace("\${TABLE_NAME}", entity.getString("tableName"))
+                db.execSQL(createSql)
+            }
             val setup = database.getJSONArray("setupQueries")
             for (i in 0 until setup.length()) db.execSQL(setup.getString(i))
             db.version = 15
