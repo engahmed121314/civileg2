@@ -151,6 +151,10 @@ class DesignRepositoryImpl(
     }
 
     override suspend fun saveStairDesign(projectId: Long, name: String, result: Any, codeUsed: String) {
+        // The second door into this write takes the result as Any: a stair run that failed to calculate must
+        // not become project data here either. Other design types are untouched.
+        if (result is com.civileg.app.domain.calculations.utils.CalculatorEngine.StairResult &&
+            !com.civileg.app.utils.StairResultGate.isDesignUsable(result)) return
         val f = extractFields(result)
         saveGeneralDesign(projectId, DesignType.STAIRCASE, name, f.isSafe, f.utilizationRatio,
             f.concreteVolume, f.steelWeight, f.cost, result, codeUsed)
