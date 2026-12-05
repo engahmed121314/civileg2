@@ -2,6 +2,11 @@ package com.civileg.app
 
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.lifecycle.Lifecycle
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.After
+import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import java.io.File
@@ -16,6 +21,36 @@ import java.io.File
 class TankSampleUiTest {
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
     private val k by lazy { SampleKit(rule, "tank") }
+
+    /**
+     * A DXF export ends in an ACTION_VIEW intent. If nothing intercepts it the viewer opens for real, takes the screen,
+     * and every later step fails with "No compose hierarchies found" while the app is simply not in front. The monitor is
+     * a field so it survives the whole case and is dropped in @After, the way BeamValidationUiTest holds its PDF monitor.
+     */
+    private val viewer = android.app.Instrumentation.ActivityMonitor(
+        android.content.IntentFilter(android.content.Intent.ACTION_VIEW), null, true)
+
+    @Before fun watchViewerIntents() {
+        InstrumentationRegistry.getInstrumentation().addMonitor(viewer)
+    }
+
+    @After fun dropViewerMonitor() {
+        runCatching { InstrumentationRegistry.getInstrumentation().removeMonitor(viewer) }
+    }
+
+    private fun hasScrollableRoot(): Boolean = runCatching {
+        rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes().isNotEmpty()
+    }.getOrDefault(false)
+
+    /** Waits until MainActivity is resumed again with a compose root attached, and names the cause when it is not. */
+    private fun awaitAppInFront(ms: Long) {
+        runCatching { rule.waitUntil(ms) { rule.activityRule.scenario.state == Lifecycle.State.RESUMED && hasScrollableRoot() } }
+        assertTrue(
+            "MainActivity is not in front after the DXF export: state=" + rule.activityRule.scenario.state +
+                ", compose root with a scrollable node=" + hasScrollableRoot() + ". The DXF viewer opened and took the screen.",
+            rule.activityRule.scenario.state == Lifecycle.State.RESUMED && hasScrollableRoot()
+        )
+    }
 
     private fun design(case: String) {
         // Same wait-the-screen-moved pattern as FlatSlabSampleUiTest: the previous case's result
@@ -42,6 +77,9 @@ class TankSampleUiTest {
         }
         if (f == null) { k.failures += "EXPORT $name: no .dxf file appeared in Documents/DXF within 30s"; return }
         android.os.SystemClock.sleep(1500)
+        // The file lands before the app fires ACTION_VIEW. Wait for MainActivity to be resumed again before the next step
+        // reads the screen, so a viewer that did open is reported as itself instead of as a missing compose hierarchy.
+        awaitAppInFront(15_000)
         f.copyTo(File(k.out, "$name.dxf"), overwrite = true)
     }
 
