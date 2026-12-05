@@ -150,8 +150,41 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
             .onFirst()
     }
 
-    /** The root's bounds in pixels: the frame a tap has to land inside. */
-    private fun windowRect(): Rect = rule.onRoot().fetchSemanticsNode().boundsInRoot
+    /**
+     * The compose root a node lives in. A dialog or a popup is its own root, so a control inside one
+     * is measured against that root's frame rather than the page's.
+     */
+    private fun rootOf(n: SemanticsNode): SemanticsNode {
+        var cur = n
+        while (true) cur = cur.parent ?: return cur
+    }
+
+    /**
+     * The page's own root: the largest root in this window.
+     *
+     * onRoot() cannot be used here. It expects exactly one root, and any dialog or popup on screen
+     * adds another, so the guard threw before it had measured anything: the donation dialog at the
+     * start of every sample test and the steel export dialog were enough to fail a page that is fine.
+     */
+    private fun activityRoot(): SemanticsNode? = runCatching {
+        rule.onAllNodes(isRoot()).fetchSemanticsNodes()
+            .filter { it.boundsInRoot.width > 0f && it.boundsInRoot.height > 0f }
+            .maxByOrNull { it.boundsInRoot.width * it.boundsInRoot.height }
+    }.getOrNull()
+
+    /** Bounds of the navigation controls: a control behind them is composed and still not tappable. */
+    private fun navRects(): List<Rect> = runCatching {
+        rule.onAllNodes(hasTestTag("navigation_bar") or hasTestTag("navigation_rail"), useUnmergedTree = true)
+            .fetchSemanticsNodes().map { it.boundsInRoot }
+    }.getOrDefault(emptyList())
+
+    /** The page root's bounds in pixels, or the visible display frame when no compose root is attached. */
+    private fun windowRect(): Rect {
+        activityRoot()?.let { return it.boundsInRoot }
+        val r = android.graphics.Rect()
+        rule.activity.window.decorView.getWindowVisibleDisplayFrame(r)
+        return Rect(r.left.toFloat(), r.top.toFloat(), r.right.toFloat(), r.bottom.toFloat())
+    }
 
     private fun Rect.holds(p: Offset) = p.x >= left && p.x <= right && p.y >= top && p.y <= bottom
 
@@ -212,6 +245,9 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
      */
     fun reach(m: SemanticsMatcher) {
         ensureImeHidden()
+        // Another window in front (a share sheet, a viewer left by the previous case) keeps the app's
+        // tree queryable, so every bounds check passes while the tap goes to that window instead.
+        settleForeground()
         scrollTo(m)
         repeat(24) {
             val n = rule.onAllNodes(m).fetchSemanticsNodes().firstOrNull() ?: return
@@ -228,12 +264,23 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         }
     }
 
-    /** Clicks only when the target's centre is inside the window; otherwise fails with the bounds. */
+    /**
+     * Clicks only when the target's centre is inside the window and clear of the navigation controls;
+     * otherwise fails with the bounds. A centre inside the window is not enough on its own: the
+     * window includes the bottom bar and any overlay above the target, and a tap there is hit-tested
+     * to whatever is on top, which is how a guarded press could still reach nothing.
+     */
     private fun clickGuarded(target: SemanticsNodeInteraction, what: String) {
         val n = target.fetchSemanticsNode()
-        val w = tappableRect()
-        if (!w.holds(n.boundsInRoot.center)) {
-            throw AssertionError("click target outside the window: " + what + " bounds=" + n.boundsInRoot + " window=" + w)
+        val page = activityRoot()
+        val inDialog = page != null && rootOf(n).boundsInRoot != page.boundsInRoot
+        val frame = if (inDialog) rootOf(n).boundsInRoot else tappableRect()
+        if (!frame.holds(n.boundsInRoot.center)) {
+            throw AssertionError("click target outside the window: " + what + " bounds=" + n.boundsInRoot + " window=" + frame)
+        }
+        if (!inDialog && navRects().any { it.holds(n.boundsInRoot.center) }) {
+            throw AssertionError("click target behind the navigation controls: " + what + " bounds=" + n.boundsInRoot +
+                " nav=" + navRects())
         }
         target.performClick()
         rule.waitForIdle()
