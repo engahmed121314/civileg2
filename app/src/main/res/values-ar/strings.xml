@@ -2590,6 +2590,17 @@
     <string name="seismic_sbc_inputs_note">قيم Ss وS1 وTL تؤخذ من الأشكال 22-1 و22-2 و22-4 في SBC 301-CR-2018 لموقع المشروع. تُستخدم فئة الموقع D عند عدم توفر بيانات التربة (11.4.2.2). تُفترض أوزان الأدوار متساوية.</string>
     <string name="column_seismic_confinement_title">التقييد الزلزالي للكانات</string>
     <string name="column_seismic_confinement_sub">تفعيل تفاصيل تسليح خاصة لمناطق الزلازل</string>
+    <string name="column_slenderness_title">الانبعاج (ECP 203-2025 6-4-5)</string>
+    <string name="column_slenderness_required">مطلوب: بدون هذين الاختيارين لا تُحسب خانة الانبعاج، وباقي التصميم يعمل</string>
+    <string name="column_bracing">تقيد الإطار</string>
+    <string name="column_bracing_braced">مقيد جانبيًا</string>
+    <string name="column_bracing_unbraced">غير مقيد جانبيًا</string>
+    <string name="column_end_condition">حالة طرفي العمود</string>
+    <string name="column_end_fixed_fixed">مثبت - مثبت</string>
+    <string name="column_end_fixed_pinned">مثبت - مفصلي</string>
+    <string name="column_end_pinned_pinned">مفصلي - مفصلي</string>
+    <string name="column_slenderness_alpha_note">α من معادلة 6-35: 1 للطرف المثبت، 10 للمفصلي. الطول الفعال من معادلات 6-33 / 6-34 في EcpColumnRules.</string>
+    <string name="column_slenderness_not_assessed">غير محسوب</string>
     <string name="column_biaxial_interaction_title">منحنى التفاعل ثنائي المحور (P-M)</string>
     <string name="column_warnings_label">تحذيرات</string>
     <string name="column_code_notes_label">ملاحظات الكود</string>
