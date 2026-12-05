@@ -103,18 +103,21 @@ class SBCTank : TankDesign {
         // outer envelope: the wall volume is the difference between the outer and the inner footprint over the height, and the
         // base slab runs to the outer face of the walls. Measuring the walls along the inner perimeter and the base at the inner
         // envelope understated the concrete by one wall thickness on every face.
-        val outerL = L + 2.0 * wallThickness
-        val outerB = B + 2.0 * wallThickness
+        // Units: L, B and H are METRES (converted once at the top of this function) while the thicknesses are MILLIMETRES,
+        // so the thicknesses are converted to metres here and the products below are already m³. Dividing by 1e9 as if the
+        // lengths were still millimetres made every tank read a thousandth of its concrete.
+        val outerL = L + 2.0 * wallThicknessM
+        val outerB = B + 2.0 * wallThicknessM
         val wallArea = if (isCircular) {
             // Circular: the wall is the annulus between the clear diameter and the outer face, pi/4 ((D+2t)^2 - D^2) * H.
-            PI / 4.0 * ((L + 2.0 * wallThickness) * (L + 2.0 * wallThickness) - L * L) * H / 1e9
+            PI / 4.0 * (outerL * outerL - L * L) * H
         } else {
-            (outerL * outerB - L * B) * H / 1e9
+            (outerL * outerB - L * B) * H
         }
         val baseArea = if (isCircular) {
             // Circular: the base slab is the circle at the outer face, pi/4 (D+2t)^2 * tb, not the square that circumscribes it.
-            PI / 4.0 * (L + 2.0 * wallThickness) * (L + 2.0 * wallThickness) * baseThickness / 1e9
-        } else outerL * outerB * baseThickness / 1e9
+            PI / 4.0 * outerL * outerL * baseThicknessM
+        } else outerL * outerB * baseThicknessM
         val concreteVolume = wallArea + baseArea
         val steelWeightKgPerM3 = DEFAULT_STEEL_RATIO_KG_M3
         val steelWeight = concreteVolume * steelWeightKgPerM3
