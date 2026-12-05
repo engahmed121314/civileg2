@@ -15,12 +15,14 @@ class ACIJoistSlabTest {
         span: Double,
         support: SlabSupportCondition,
         loading: DeflectionLoadingApplicability,
-        shear: Double = 15.0
+        shear: Double = 15.0,
+        bond: BarBondClass = BarBondClass.UNKNOWN
     ) =
         ACIJoistSlab().designHordiSlab(
             fcu = 30.0, fy = 420.0, ribWidth = 150.0, ribSpacing = 600.0,
             totalThickness = 250.0, toppingThickness = 60.0, span = span,
             designMoment = 5.0, designShear = shear, loadCombination = LoadCombination.DEAD_LIVE,
+            barBondClass = bond,
             supportCondition = support, loadingApplicability = loading)
 
     private val ordinary = DeflectionLoadingApplicability.ORDINARY_NO_SENSITIVE_ELEMENTS
@@ -40,14 +42,14 @@ class ACIJoistSlabTest {
 
     @Test fun `declared passing deflection check fails nothing on the checks this engine performs`() {
         // span 3000 mm: l/h = 3000/250 = 12 <= 16 (simply supported, fy 420)
-        val r = design(3000.0, SlabSupportCondition.SIMPLY_SUPPORTED, ordinary)
+        val r = design(3000.0, SlabSupportCondition.SIMPLY_SUPPORTED, ordinary, bond = BarBondClass.DEFORMED)
         assertTrue(r.warnings.none { it.startsWith("Deflection check needs") })
         assertTrue(r.warnings.none { it.contains("NOT ASSESSED") })
         // Shear row, ACI 318M-14 22.5.5.1 at Nu = 0: f'c = 24, λ = 1.0, bw = 150, d = 250 - 25 - 8 - 6 = 211 ->
         // Vc = 0.17 x sqrt(24) x 150 x 211 / 1000 = 26.359 kN, x 1.1 (9.8.1.5) = 28.995 kN,
         // x phi 0.75 (Table 21.2.1) = 21.746 kN. Vu 15 kN passes.
         assertEquals(21.746141, r.shearCapacity, 1e-5)
-        HordiPolicyAssertions.assertIncompleteNotCertified(r,
+        HordiPolicyAssertions.assertCertified(r,
             "l/h 12 against 16, and every check this engine performs passes")
         assertEquals(false, r.assessedFailure)
         // Hand case: fc' = 0.8 x 30 = 24 MPa, d = 250 - 25 - 8 - 12/2 = 211 mm (cover to the link, the
@@ -62,12 +64,12 @@ class ACIJoistSlabTest {
 
     @Test fun `shear boundary sits on the 22-5-5-1 capacity and gates isSafe`() {
         // The same section: phi*Vc = 21.746141 kN. Just below passes, just above fails and is reported.
-        val below = design(3000.0, SlabSupportCondition.SIMPLY_SUPPORTED, ordinary, shear = 21.746)
+        val below = design(3000.0, SlabSupportCondition.SIMPLY_SUPPORTED, ordinary, shear = 21.746, bond = BarBondClass.DEFORMED)
         assertTrue(below.warnings.none { it.startsWith("Shear:") })
         assertEquals(false, below.assessedFailure)
-        HordiPolicyAssertions.assertIncompleteNotCertified(below, "Vu 21.746 kN sits just under phiVc")
+        HordiPolicyAssertions.assertCertified(below, "Vu 21.746 kN sits just under phiVc")
 
-        val above = design(3000.0, SlabSupportCondition.SIMPLY_SUPPORTED, ordinary, shear = 21.747)
+        val above = design(3000.0, SlabSupportCondition.SIMPLY_SUPPORTED, ordinary, shear = 21.747, bond = BarBondClass.DEFORMED)
         assertFalse(above.isSafe)
         assertEquals(true, above.assessedFailure)
         assertTrue(above.warnings.any { it.startsWith("Shear:") && it.contains("22.5.5.1") })
@@ -106,9 +108,9 @@ class ACIJoistSlabTest {
         assertEquals(245.2, r.requiredReinforcement, 2.0)
         assertEquals(14.0, r.barDiameter, 1e-9)
         assertEquals(307.88, r.providedReinforcement, 0.5)
-        // geometry, steel area and the declared deflection check all pass; the page stays INCOMPLETE on
-        // the unassessed deflection, never SAFE.
-        HordiPolicyAssertions.assertIncompleteNotCertified(r, "2 phi 14 selected on the 120 mm rib at Mu 24")
+        // geometry, steel area, the declared bar surface and the 9.3.1.1 deflection check all pass, so
+        // the page certifies.
+        HordiPolicyAssertions.assertCertified(r, "2 phi 14 selected on the 120 mm rib at Mu 24")
     }
 
     @Test fun `minimum steel governs at low moment`() {
@@ -158,7 +160,7 @@ class ACIJoistSlabTest {
     }
 
     @Test fun `an undeclared surface is a missing input, not a failure`() {
-        // design() passes no barBondClass, so the surface is UNKNOWN.
+        // design() defaults to no barBondClass, so the surface is UNKNOWN.
         val r = design(3000.0, SlabSupportCondition.SIMPLY_SUPPORTED, ordinary)
         assertFalse(r.bondClassAssessed)
         assertEquals(false, r.assessedFailure) // missing input, not a failed check

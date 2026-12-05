@@ -59,7 +59,7 @@ class ACIJoistSlabFlexurePhiTest {
         assertTrue(r.codeNotes.any { it.contains("φ = 0.90") })
         assertTrue(r.codeNotes.any { it.contains("φMn = 41.1 kN.m against Mu = 40.0 kN.m") })
         assertTrue("Unexpected warnings: ${r.warnings}", r.warnings.isEmpty())
-        HordiPolicyAssertions.assertIncompleteNotCertified(r, "Mu 40 on the 150 mm rib is tension controlled")
+        HordiPolicyAssertions.assertCertified(r, "Mu 40 on the 150 mm rib is tension controlled")
         assertEquals(false, r.assessedFailure)
     }
 
@@ -101,7 +101,7 @@ class ACIJoistSlabFlexurePhiTest {
         val r = design(designMoment = 20.0, fcu = 90.0)
         assertEquals(40.946338, r.shearCapacity, 1e-4)
         assertTrue(r.codeNotes.any { it.contains("22.5.3.1") })
-        HordiPolicyAssertions.assertIncompleteNotCertified(r, "f'c 72 caps sqrt f'c at 8.3 MPa")
+        HordiPolicyAssertions.assertCertified(r, "f'c 72 caps sqrt f'c at 8.3 MPa")
     }
 
     @Test
