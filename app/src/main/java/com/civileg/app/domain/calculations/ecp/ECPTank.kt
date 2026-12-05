@@ -31,28 +31,32 @@ class ECPTank : TankDesign {
         // (the tank design notes use 1.5; the 2025 code governs.)
         private const val LOAD_FACTOR_RECT = 1.4
         private const val MAX_CANTILEVER_WALL_H = 3.0 // m, the tank design notes
-        // ECP 203-2025 Tables 4-14/4-15 (printed 4-74): حد إجهاد تشغيل الحديد للتحكم في التشرخ،
-        // أسطح شد القسمين الثالث والرابع (خزانات). كل زوج: [أقصى قطر سيخ مم، إجهاد تشغيل مسموح ن/مم²]
+        // ECP 203-2025 Tables 4-14/4-15 (printed 4-74): service steel stress at which the crack limit state is met,
+        // column for sections 3 and 4 (a water tank is section 3: Table 4-11, printed 4-68, item ج).
+        // Each pair is [maximum bar diameter mm, service stress N/mm2]. The tables are steps on the MAXIMUM diameter:
+        // a bar takes the highest stress whose maximum diameter still covers it. Nothing is printed between rows.
+        // Table 4-15: ribbed steel, grades 350 and 420 share the stress column (only beta_cr differs).
         private val CRACK_STRESS_HG = arrayOf(
             doubleArrayOf(10.0, 220.0), doubleArrayOf(12.0, 200.0), doubleArrayOf(18.0, 180.0),
             doubleArrayOf(22.0, 160.0), doubleArrayOf(25.0, 140.0), doubleArrayOf(32.0, 120.0)
         )
+        // Table 4-14: mild steel, grade 240 only.
         private val CRACK_STRESS_MILD = arrayOf(
             doubleArrayOf(16.0, 140.0), doubleArrayOf(20.0, 120.0), doubleArrayOf(32.0, 100.0)
         )
 
-        /** إجهاد التشغيل المسموح (Tables 4-14/4-15, printed 4-74) مع استيفاء خطي بين أقطار الجدول */
-        internal fun allowableServiceStress(barDiameter: Double, fy: Double): Double {
-            val table = if (fy <= 300.0) CRACK_STRESS_MILD else CRACK_STRESS_HG
-            if (barDiameter <= table.first()[0]) return table.first()[1]
-            for (i in 1 until table.size) {
-                if (barDiameter <= table[i][0]) {
-                    val d1 = table[i - 1][0]; val s1 = table[i - 1][1]
-                    val d2 = table[i][0]; val s2 = table[i][1]
-                    return s1 + (s2 - s1) * (barDiameter - d1) / (d2 - d1)
-                }
+        /**
+         * Allowable service steel stress, ECP 203-2025 Tables 4-14/4-15 (printed 4-74), sections 3 and 4.
+         * 240 takes Table 4-14; 350 and 420 take Table 4-15. Any other grade, or a bar larger than the largest
+         * printed step (32 mm), has no printed value: null, never a fallback row and never an interpolation.
+         */
+        internal fun allowableServiceStress(barDiameter: Double, fy: Double): Double? {
+            val table = when (fy) {
+                240.0 -> CRACK_STRESS_MILD
+                350.0, 420.0 -> CRACK_STRESS_HG
+                else -> return null
             }
-            return table.last()[1]
+            return table.firstOrNull { barDiameter <= it[0] }?.get(1)
         }
 
         private const val GAMMA_Q_WATER = 1.4 // ECP 203-2025 §3-2-1-1 Eq 3-3 note (printed 3-3): للسوائل المحصورة داخل عناصر محددة الأبعاد مثل الخزانات تُستبدل 1.60E بالقيمة 1.40E
@@ -298,17 +302,19 @@ class ECPTank : TankDesign {
         val fsAllowable = allowableServiceStress(barDiameter, fy)
         // Assessed only inside the stack's sourced scope: tabulated grade (fy 240/350/420) and wall height <= 3.0 m;
         // outside it the row is shown but NOT ASSESSED (not a strength failure).
-        val crackAssessed = betaCrTabulated(fy) && max(H, hW) <= MAX_CANTILEVER_WALL_H + 1e-9
-        val crackSafe = fsService <= fsAllowable || !crackAssessed
+        val crackAssessed = fsAllowable != null && betaCrTabulated(fy) && max(H, hW) <= MAX_CANTILEVER_WALL_H + 1e-9
+        val crackSafe = (fsAllowable != null && fsService <= fsAllowable) || !crackAssessed
         if (crackAssessed) {
             safetyChecks.add(TankSafetyCheck(
-                "Service Steel Stress (Crack)", fsService, fsAllowable, "MPa",
-                fsService <= fsAllowable, "ECP 203-2025 Tables 4-14/4-15 (printed 4-74): service fs limit by bar diameter, exposure 3&4"
+                "Service Steel Stress (Crack)", fsService, fsAllowable!!, "MPa",
+                fsService <= fsAllowable, "ECP 203-2025 Tables 4-14 (grade 240) and 4-15 (grades 350, 420), printed 4-74: service stress limit by maximum bar diameter, sections 3 and 4 (water tank: Table 4-11, printed 4-68)"
             ))
         } else {
             // No number pair without a verdict: the row carries no fs/limit pair (NaN, which the PDF table prints as a dash) and the
             // computed fs and limit go to the calculation notes with the reason the comparison is not a code verdict.
-            val why = if (!betaCrTabulated(fy)) {
+            val why = if (fsAllowable == null && betaCrTabulated(fy)) {
+                "a ${barDiameter.toInt()} mm bar is larger than the largest step printed in Tables 4-14/4-15 (printed 4-74), 32 mm"
+            } else if (!betaCrTabulated(fy)) {
                 "fy = ${fy.toInt()} is not a grade ECP 203-2025 Tables 4-14/4-15 (printed 4-74) give crack-control values for (240, 350, 420 only), so the bars were sized with beta_cr = 1.0 (approximation)"
             } else {
                 "the wall is above 3.0 m, the height the cantilever wall model is implemented for"
@@ -407,7 +413,10 @@ class ECPTank : TankDesign {
         // إجهاد تشغيل الحديد الحلقي (شد خدمة غير مضروب في معاملات) — التحكم في التشرخ Table 4-15 (printed 4-74)
         val steelStress = maxHoopTension * 1000.0 / asHoopProvided // (kN/m -> N/m) / (mm²/m) = MPa
         val fsAllowable = allowableServiceStress(hoopBarDia, fy)
-        val isCrackSafe = steelStress <= fsAllowable
+        // No printed limit (grade other than 240/350/420, or a bar above 32 mm): no verdict is claimed, so isSafe stays false
+        // and the stress is reported in the notes without a comparison.
+        val isCrackSafe = fsAllowable != null && steelStress <= fsAllowable
+        if (fsAllowable == null) codeNotes.add(String.format("Hoop service steel stress = %.2f MPa (not compared with a limit: ECP 203-2025 Tables 4-14/4-15, printed 4-74, give limits for fy = 240, 350, 420 only and bars up to 32 mm; fy = %d, hoop bar %d mm)", steelStress, fy.toInt(), hoopBarDia.toInt()))
 
         codeNotes.add(CodeReference.ECP.TANK_HYDROSTATIC)
         codeNotes.add("ECP 203-2025: hoop tension, loads per §3-2-1-1 Eq 3-3 note (printed 3-3); min steel printed 6-61; crack per Table 4-15 (printed 4-74)")

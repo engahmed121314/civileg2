@@ -3,6 +3,7 @@ package com.civileg.app.domain.calculations
 import com.civileg.app.domain.calculations.base.TankType
 import com.civileg.app.domain.calculations.ecp.ECPTank
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.sqrt
@@ -52,14 +53,28 @@ class ECPTankFixAuditCTest {
     }
 
     @Test
-    fun allowableServiceStress_matchesTable415() {
-        // Table 4-15 (HG), exposure 3&4: db=10->220, db=32->120; db=16 interpolates to 186.67
-        assertEquals(220.0, ECPTank.allowableServiceStress(10.0, 400.0), 0.01)
-        assertEquals(120.0, ECPTank.allowableServiceStress(32.0, 400.0), 0.01)
-        assertEquals(186.67, ECPTank.allowableServiceStress(16.0, 400.0), 0.01)
-        // Table 4-14 (mild), exposure 3&4: db=16->140, db=32->100
-        assertEquals(140.0, ECPTank.allowableServiceStress(16.0, 240.0), 0.01)
-        assertEquals(100.0, ECPTank.allowableServiceStress(32.0, 240.0), 0.01)
+    fun allowableServiceStress_readsTheStepsPrintedOnPage4_74() {
+        // Table 4-15 (ribbed 350 and 420), sections 3 and 4: maximum bar diameter per stress row, no interpolation
+        for (fy in listOf(350.0, 420.0)) {
+            assertEquals(220.0, ECPTank.allowableServiceStress(10.0, fy)!!, 0.01)
+            assertEquals(200.0, ECPTank.allowableServiceStress(12.0, fy)!!, 0.01)
+            assertEquals(180.0, ECPTank.allowableServiceStress(14.0, fy)!!, 0.01)  // not the 190 a linear interpolation gives
+            assertEquals(180.0, ECPTank.allowableServiceStress(16.0, fy)!!, 0.01)  // not 186.67
+            assertEquals(120.0, ECPTank.allowableServiceStress(32.0, fy)!!, 0.01)
+            assertNull(ECPTank.allowableServiceStress(33.0, fy))  // larger than the largest printed step
+        }
+        // Table 4-14 (mild 240)
+        assertEquals(140.0, ECPTank.allowableServiceStress(16.0, 240.0)!!, 0.01)
+        assertEquals(120.0, ECPTank.allowableServiceStress(18.0, 240.0)!!, 0.01)
+        assertEquals(100.0, ECPTank.allowableServiceStress(32.0, 240.0)!!, 0.01)
+        assertNull(ECPTank.allowableServiceStress(36.0, 240.0))
+    }
+
+    @Test
+    fun allowableServiceStress_hasNoValueForAGradeTheCodeDoesNotTabulate() {
+        assertNull(ECPTank.allowableServiceStress(12.0, 400.0))
+        assertNull(ECPTank.allowableServiceStress(12.0, 360.0))
+        assertNull(ECPTank.allowableServiceStress(12.0, 280.0))
     }
 
     @Test
