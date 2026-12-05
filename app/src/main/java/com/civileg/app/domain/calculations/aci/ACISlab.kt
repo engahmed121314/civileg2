@@ -222,6 +222,9 @@ class ACISlab : SlabDesign {
         // ACI 318 Table 7.3.1.1 (لـ fy = 420 MPa, عادي الوزن)
         return when (supportCondition) {
             SupportCondition.SIMPLY_SUPPORTED -> span / 20.0
+            // The one-end-continuous row is not implemented in this slab table. Slab pages select
+            // SlabSupportCondition, so this value cannot reach here; it fails loudly if it ever does.
+            SupportCondition.ONE_END_CONTINUOUS -> throw IllegalArgumentException("one-end-continuous slab thickness: no row implemented in this table")
             SupportCondition.CONTINUOUS -> span / 28.0  // ACI: L/28 للبلاطات المستمرة
             SupportCondition.CANTILEVER -> span / 10.0
         }
