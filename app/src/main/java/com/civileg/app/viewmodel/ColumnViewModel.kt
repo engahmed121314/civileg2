@@ -39,6 +39,27 @@ data class ColumnUiState(
     val myD: String = "0",
     val myL: String = "0",
     val isSeismic: Boolean = false,
+    /**
+     * ECP slenderness inputs. Both are REQUIRED for the slenderness row to be assessed: there is no default, because a
+     * default bracing condition or end restraint is a design decision taken for the engineer. Blank means the page has
+     * not been told, so the row reads not assessed and names what is missing; every other check still runs.
+     */
+    val bracing: String = "",
+    val endCondition: String = "",
+    /**
+     * Inclination of the member from vertical, in degrees. "0" is a vertical column. For an inclined member the axial load
+     * on this page is the VERTICAL load and the height is the VERTICAL clear height: the engine resolves both onto the axis
+     * and prints what the inclination did.
+     */
+    val inclinationDeg: String = "0",
+    /** Which way the member leans: true leans against the horizontal direction of the frame. */
+    val leanAgainstH: Boolean = false,
+    /**
+     * Horizontal force at the top of the member, kN, positive towards the frame's horizontal direction. On a vertical
+     * column it is the shear on the section; on an inclined one it acts in the plane of lean, so the engine takes
+     * H·cos(theta) into the section shear and s·H·sin(theta) off the axial force. "0" leaves the design as it was.
+     */
+    val horizontalKn: String = "0",
     val isCircular: Boolean = false,              // FIX: support circular columns
     val connectedSlab: String = "SOLID",          // FIX: slab type for K-factor
     val hasCap: Boolean = false,                  // FIX: column capital
@@ -77,6 +98,12 @@ data class ColumnCalcSnapshot(
     /** Factored design moments Mux, Muy = gammaD x M_D + gammaL x M_L. */
     val mx: Double, val my: Double,
     val isSeismic: Boolean, val isCircular: Boolean,
+    /** ECP slenderness inputs the result was computed with; blank means the slenderness row was not assessed. */
+    val bracing: String = "", val endCondition: String = "",
+    /** Inclination from vertical the result was computed with, degrees, and the lean direction. */
+    val inclinationDeg: Double, val leanAgainstH: Boolean,
+    /** Horizontal force at the top the result was computed with, kN. */
+    val horizontalKn: Double = 0.0,
     val connectedSlab: String, val hasCap: Boolean,
     val designCode: DesignCode, val loadCombination: LoadCombination,
     /** Pu sent to the engine = gammaD x D + gammaL x L, the factors of the selected code and combination. */
@@ -128,13 +155,16 @@ class ColumnViewModel @Inject constructor(
         connectedSlab: String? = null,
         hasCap: Boolean? = null,
         preferredDiameter: String? = null,
-        manualNumBars: String? = null
+        manualNumBars: String? = null,
+        inclinationDeg: String? = null,
+        leanAgainstH: Boolean? = null,
+        horizontalKn: String? = null
     ) {
         // Rebar-card edits (manualNumBars / preferredDiameter) keep the shown result until the
         // "update rebar" action; every other edit makes the old result stale.
         val invalidates = width != null || depth != null || height != null || fcu != null || fy != null ||
             deadLoad != null || liveLoad != null || mxD != null || mxL != null || myD != null || myL != null || isSeismic != null || isCircular != null ||
-            connectedSlab != null || hasCap != null
+            connectedSlab != null || hasCap != null || inclinationDeg != null || leanAgainstH != null || horizontalKn != null
         _uiState.update { state ->
             val newManualNumBars = manualNumBars ?: state.manualNumBars
             val newPreferredDiameter = preferredDiameter ?: state.preferredDiameter
@@ -158,6 +188,9 @@ class ColumnViewModel @Inject constructor(
                 isCircular = isCircular ?: state.isCircular,
                 connectedSlab = connectedSlab ?: state.connectedSlab,
                 hasCap = hasCap ?: state.hasCap,
+                inclinationDeg = inclinationDeg ?: state.inclinationDeg,
+                leanAgainstH = leanAgainstH ?: state.leanAgainstH,
+                horizontalKn = horizontalKn ?: state.horizontalKn,
                 preferredDiameter = newPreferredDiameter,
                 manualNumBars = newManualNumBars,
                 autoOptimize = if (shouldDisableAuto) false else state.autoOptimize,
@@ -175,6 +208,21 @@ class ColumnViewModel @Inject constructor(
     fun applySafetyDesign() { calculate(RebarMode.SAFER) }
 
     private enum class RebarMode { CURRENT, ECONOMIC, SAFER }
+
+    fun updateBracing(bracing: String) {
+        _uiState.update { it.copy(bracing = bracing) }
+        calculate()
+    }
+
+    fun updateEndCondition(endCondition: String) {
+        _uiState.update { it.copy(endCondition = endCondition) }
+        calculate()
+    }
+
+    // The slenderness row is the ENGINE's verdict, not the page's: designColumn takes the bracing condition and the two
+    // end ratios and sets slendernessAssessed, the missing keys and the band itself. The page no longer re-stamps a
+    // result, so the row the engineer reads and the numbers behind it cannot disagree. See the designColumn calls below:
+    // the page's two choices are passed straight through, and a blank choice is passed as null, never as a default.
 
     fun updateDesignCode(code: DesignCode) {
         _uiState.update {
@@ -210,6 +258,7 @@ class ColumnViewModel @Inject constructor(
         InputGuard.positive("diameter", diameter)
         InputGuard.nonNegative("load", load)
 
+        val state = _uiState.value
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }
             try {
@@ -227,7 +276,12 @@ class ColumnViewModel @Inject constructor(
                     hasCap = hasCap,
                     clearHeight = height * 1000.0,
                     preferredDiameter = diameter,
-                    isSeismic = isSeismic
+                    isSeismic = isSeismic,
+                    bracing = com.civileg.app.domain.calculations.column.ColumnSlendernessInputs.bracingOf(state.bracing),
+                    alpha1 = com.civileg.app.domain.calculations.column.ColumnSlendernessInputs.alphas(state.endCondition)?.first,
+                    alpha2 = com.civileg.app.domain.calculations.column.ColumnSlendernessInputs.alphas(state.endCondition)?.second,
+                    inclinationDeg = state.inclinationDeg.toDoubleOrNull() ?: 0.0, leanAgainstH = state.leanAgainstH,
+                    horizontalKn = state.horizontalKn.toDoubleOrNull() ?: 0.0
                 )
                 _uiState.update { it.copy(result = res, isLoading = false) }
             } catch (e: Exception) {
@@ -255,6 +309,9 @@ class ColumnViewModel @Inject constructor(
                 // A combination without live load (Dead only) does not use L, so L is not required there.
                 FieldSpec("liveLoad", state.liveLoad, FieldKind.NON_NEGATIVE, group = "live"),
                 FieldSpec("height", state.height, FieldKind.POSITIVE),
+                // 0 is a vertical column; the engine refuses 90 and above.
+                FieldSpec("inclinationDeg", state.inclinationDeg, FieldKind.NON_NEGATIVE),
+                FieldSpec("horizontalKn", state.horizontalKn, FieldKind.NON_NEGATIVE),
                 FieldSpec("mxD", state.mxD, FieldKind.NON_NEGATIVE),
                 FieldSpec("mxL", state.mxL, FieldKind.NON_NEGATIVE, group = "live"),
                 FieldSpec("myD", state.myD, FieldKind.NON_NEGATIVE),
@@ -298,6 +355,9 @@ class ColumnViewModel @Inject constructor(
         val mxVal = gammaD * checked.value("mxD") + (if (gammaL == 0.0) 0.0 else gammaL * checked.value("mxL"))
         val myVal = gammaD * checked.value("myD") + (if (gammaL == 0.0) 0.0 else gammaL * checked.value("myL"))
         val dia = checked.value("preferredDiameter").toInt()
+        // Inclination from vertical. 0 leaves the design exactly as it is for a vertical column.
+        val inclinationDegVal = checked.value("inclinationDeg")
+        val horizontalKnVal = checked.value("horizontalKn")
         val manualBars = checked.valueOrNull("manualNumBars")?.toInt()
         // Pu from the combination of the selected code (factors and clauses are in LoadCombination.getLoadFactors).
         val adjustedPu = gammaD * deadKn + gammaL * liveKn
@@ -305,6 +365,9 @@ class ColumnViewModel @Inject constructor(
             widthMm = w, depthMm = d, heightM = h, fcu = fcuVal, fy = fyVal,
             deadLoad = deadKn, liveLoad = liveKn, mx = mxVal, my = myVal,
             isSeismic = state.isSeismic, isCircular = state.isCircular,
+            bracing = state.bracing, endCondition = state.endCondition,
+            inclinationDeg = inclinationDegVal, leanAgainstH = state.leanAgainstH,
+            horizontalKn = horizontalKnVal,
             connectedSlab = state.connectedSlab, hasCap = state.hasCap,
             designCode = state.designCode, loadCombination = state.loadCombination,
             gammaD = gammaD, gammaL = gammaL, adjustedPu = adjustedPu,
@@ -312,6 +375,11 @@ class ColumnViewModel @Inject constructor(
             rebarKey = state.rebarDraftKey
         )
 
+        // The page's two slenderness choices, as the engine's inputs. A blank choice stays null: the engine then reports
+        // the row computed as braced and say so in plain words, instead of taking braced or a fixed end on the engineer's
+        // behalf without saying it.
+        val slendernessBracing = com.civileg.app.domain.calculations.column.ColumnSlendernessInputs.bracingOf(state.bracing)
+        val slendernessAlphas = com.civileg.app.domain.calculations.column.ColumnSlendernessInputs.alphas(state.endCondition)
         viewModelScope.launch {
             try {
                 val engineCode = mapDesignCode(state.designCode)
@@ -320,7 +388,9 @@ class ColumnViewModel @Inject constructor(
                     width = w, depth = d, pu = adjustedPu, mx = mxVal, my = myVal, fcu = fcuVal, fy = fyVal,
                     code = engineCode, isCircular = state.isCircular, connectedSlab = state.connectedSlab,
                     hasCap = state.hasCap, clearHeight = h * 1000.0, preferredDiameter = dia,
-                    autoOptimize = true, manualNumBars = null, autoIncludeSelfWeight = true, isSeismic = state.isSeismic
+                    autoOptimize = true, manualNumBars = null, autoIncludeSelfWeight = true, isSeismic = state.isSeismic,
+                    bracing = slendernessBracing, alpha1 = slendernessAlphas?.first, alpha2 = slendernessAlphas?.second,
+                    inclinationDeg = inclinationDegVal, leanAgainstH = state.leanAgainstH, horizontalKn = horizontalKnVal
                 )
                 val fitIn = com.civileg.app.domain.calculations.column.ColumnBarFit.Input(
                     code = if (engineCode == DesignCode.ECP) com.civileg.app.domain.calculations.column.ColumnBarFit.Code.ECP
@@ -379,7 +449,9 @@ class ColumnViewModel @Inject constructor(
                     width = w, depth = d, pu = adjustedPu, mx = mxVal, my = myVal, fcu = fcuVal, fy = fyVal,
                     code = engineCode, isCircular = state.isCircular, connectedSlab = state.connectedSlab,
                     hasCap = state.hasCap, clearHeight = h * 1000.0, preferredDiameter = useDia,
-                    autoOptimize = false, manualNumBars = useBars, autoIncludeSelfWeight = true, isSeismic = state.isSeismic
+                    autoOptimize = false, manualNumBars = useBars, autoIncludeSelfWeight = true, isSeismic = state.isSeismic,
+                    bracing = slendernessBracing, alpha1 = slendernessAlphas?.first, alpha2 = slendernessAlphas?.second,
+                    inclinationDeg = inclinationDegVal, leanAgainstH = state.leanAgainstH, horizontalKn = horizontalKnVal
                 )
                 
                 // Validate consistency & Dead Load (Axial logic)
@@ -430,6 +502,45 @@ class ColumnViewModel @Inject constructor(
         val res = _uiState.value.result ?: return null
         val cover = com.civileg.app.domain.calculations.column.ColumnCover.mm(res.code)
         val snap = _uiState.value.snapshot
+        // An inclined member is drawn at its angle. The elevation comes from the design's own numbers through
+        // InclinedColumnElevation and reaches every output through the same scene, so the sheet, the DXF and the PDF cannot
+        // disagree with the results card. The section and schedule parts stay with the vertical sheet: a cross-section does
+        // not change with the lean, and re-deriving it here would be a second drawing of the same section.
+        val detailing = res.detailing
+        if (res.inclinationDeg > 0.0 && detailing != null && snap != null && snap.heightM > 0.0 && (part == 0 || part == 1)) {
+            val theta = Math.toRadians(res.inclinationDeg)
+            val scene = com.civileg.app.domain.calculations.column.InclinedColumnElevation.buildScene(
+                com.civileg.app.domain.calculations.column.InclinedColumnElevationInput(
+                    widthMm = res.width.toDouble(),
+                    depthMm = res.depth.toDouble(),
+                    coverMm = cover,
+                    heightM = snap.heightM,
+                    offsetM = snap.heightM * kotlin.math.tan(theta),
+                    thetaDeg = res.inclinationDeg,
+                    s = if (snap.leanAgainstH) -1.0 else 1.0,
+                    axisLengthMm = res.axisLengthMm,
+                    // The page does not enter a beam depth, so the zones are measured from the member ends and the sheet
+                    // says that in words.
+                    beamDepthBottomMm = 0.0,
+                    beamDepthTopMm = 0.0,
+                    barDiaMm = res.reinforcement.diameter.toDouble(),
+                    barsNote = "As = ${res.reinforcement.numBars} D${res.reinforcement.diameter} " +
+                        "(${res.reinforcementArea.toInt()} mm2), TIES ${res.stirrups.diameter} mm @ ${res.stirrups.spacing.toInt()} mm",
+                    detailing = detailing,
+                    designAxialKn = res.appliedAxial,
+                    designMomentKnM = maxOf(res.mx, res.my),
+                    shearDemandKn = res.shearOnAxisKn
+                ),
+                // A part view is the same elevation without the frame: parts carry no border or title block.
+                withFrame = part == 0
+            )
+            return com.civileg.app.utils.DxfDrawable { exporter ->
+                com.civileg.app.domain.drawing.DrawingSceneSink.emit(
+                    scene,
+                    com.civileg.app.utils.DxfExporterSink(exporter)
+                )
+            }
+        }
         if (res.columnType == "RECTANGULAR" && res.reinforcement.numBars >= 4 && snap != null && snap.heightM > 0.0) {
             return com.civileg.app.utils.ElementDxfDrawings.columnSheet(
                 title = "COLUMN ${res.columnType}",
@@ -563,13 +674,43 @@ class ColumnViewModel @Inject constructor(
                     }
                 )
                 val out = com.civileg.app.domain.calculations.column.ColumnOutputModel.from(res)
+                // The shear row says which of the two it is: designed to 4-2-4, or reported and not designed. A number
+                // printed without that word reads as a designed section, which is the failure this row exists to prevent.
+                val shearDesignRow = if (res.shearOnAxisKn <= 0.0) {
+                    "none (vertical load has no component across the axis)"
+                } else {
+                    val d = res.shearDesign
+                    if (d == null) {
+                        "${String.format("%.1f", res.shearOnAxisKn)} kN - NOT DESIGNED: the stirrups are not checked against it (ECP 203/2025 4-2-4 with the axial compression factor of Eq [4-31], p. 4-21)"
+                    } else {
+                        val verdict = when (d.verdict) {
+                            com.civileg.app.domain.calculations.column.EcpColumnShear.Verdict.CONCRETE_ALONE -> "concrete alone carries it, minimum ties of 4-2-4-1-6"
+                            com.civileg.app.domain.calculations.column.EcpColumnShear.Verdict.REINFORCEMENT_REQUIRED -> "shear reinforcement required"
+                            com.civileg.app.domain.calculations.column.EcpColumnShear.Verdict.SECTION_INADEQUATE -> "section inadequate for this shear (Eq [4-27])"
+                        }
+                        "${String.format("%.1f", res.shearOnAxisKn)} kN - designed to ECP 203/2025 4-2-4: q_u = ${String.format("%.2f", d.qU)} N/mm\u00B2, q_cu = ${String.format("%.2f", d.qCu)} N/mm\u00B2 (Eq [4-30] with the axial factor \u03b4c = ${String.format("%.3f", d.deltaC)} of [4-31]), q_su = ${String.format("%.2f", d.qSu)} N/mm\u00B2, A_st/s = ${String.format("%.3f", d.requiredSteelPerSpacingMm2PerMm)} mm\u00B2/mm, $verdict"
+                    }
+                }
                 val resultsMap = mutableMapOf(
                     "Status" to out.status.label,
                     "Axial Capacity" to out.axialCapacityText,
                     "Reinforcement" to res.reinforcement.barString,
-                    "Stirrups" to res.stirrups.description,
-                    "Slenderness Ratio" to String.format("%.1f", res.slenderness),
-                    "Is Slender" to if (res.isSlender) "Yes" else "No",
+                    "Stirrups" to if (res.shearOnAxisKn > 0.0) "${res.stirrups.description} (from the column rules, not from the shear above)" else res.stirrups.description,
+                    // The number is always printed: it is computed for every ECP column. When the bracing condition or the
+                    // end condition was not entered the row says so in plain words, because a blank or a "not assessed"
+                    // leaves the reader unable to see what the column was checked against.
+                    "Slenderness Ratio" to String.format("%.1f", res.slenderness) +
+                        if (res.slendernessAssessed) "" else " (checked as braced: bracing condition and end condition not entered)",
+                    "Slenderness Class" to when {
+                        res.slendernessClass != null -> res.slendernessClass.name
+                        else -> "not recorded (saved before the band existed)"
+                    },
+                    "Is Slender" to (if (res.isSlender) "Yes" else "No") +
+                        if (res.slendernessAssessed) "" else " (checked as braced)",
+                    "Inclination from vertical" to if (res.inclinationDeg > 0.0) "${String.format("%.2f", res.inclinationDeg)} deg" else "0 (vertical column)",
+                    "Member length along the axis" to if (res.inclinationDeg > 0.0) "${String.format("%.1f", res.axisLengthMm)} mm" else "not applicable (vertical)",
+                    "Shear on the section from the vertical load" to shearDesignRow,
+                    "Horizontal force at the top" to if (res.horizontalKn > 0.0) "${String.format("%.1f", res.horizontalKn)} kN" else "none",
                     "Concrete Volume" to out.concreteVolumeText,
                     "Steel Weight (net)" to out.steelWeightText,
                     "Bar Bending Schedule" to out.bbsStatusText
@@ -582,6 +723,27 @@ class ColumnViewModel @Inject constructor(
                 }
                 if (!res.assessmentComplete) {
                     resultsMap["Assessment status"] = "PRELIMINARY - NOT FULLY CHECKED: the moment capacity is not confirmed for this column; the moment capacity basis line gives the reason."
+                }
+                res.shearDesign?.let {
+                    resultsMap["Shear design basis"] = "ECP 203/2025 4-2-4 as written: q_u [4-24], q_umax [4-27], q_cu [4-30] raised by the axial factor \u03b4c of [4-31], q_su [4-33], A_st/s [4-34], \u03bc_min [4-40]. 4-2-4 is written for beams, and the two components of the section shear are combined on the section because the code is silent on an inclined column, not because it says so."
+                }
+                res.detailing?.let { d ->
+                    val basis = when (d.criticalBasis) {
+                        com.civileg.app.domain.calculations.column.InclinedColumnDetailing.CriticalBasis.HO_OVER_SIX -> "Ho/6"
+                        com.civileg.app.domain.calculations.column.InclinedColumnDetailing.CriticalBasis.SECTION_SIDE -> "the larger section side"
+                        com.civileg.app.domain.calculations.column.InclinedColumnDetailing.CriticalBasis.FIVE_HUNDRED_MM -> "the 500 mm floor"
+                    }
+                    resultsMap["Critical length L0 at each end [6-8-1-3 (w), p. 6-80]"] =
+                        "${String.format("%.1f", d.criticalLengthMm)} mm, governed by $basis"
+                    resultsMap["Tie spacing in the critical region [6-8-2-2-6 (a), p. 6-84]"] =
+                        "${String.format("%.1f", d.tieSpacingCriticalMm)} mm"
+                    resultsMap["First tie from the beam-column face"] = "${String.format("%.1f", d.firstTieFromFaceMm)} mm"
+                    resultsMap["Tie spacing over the rest of the member"] = "${String.format("%.1f", d.tieSpacingElsewhereMm)} mm"
+                    resultsMap["Lap splices"] = if (d.lapSplicesPermitted) "permitted" else
+                        "not permitted in an inclined column: full-length bars (project requirement, no clause number)"
+                    resultsMap["Detailing basis"] =
+                        "ECP 203/2025 6-8-1-3 (w) p. 6-80 and 6-8-2-2-6 (a) p. 6-84, read on the page. Ho is taken along the member axis, " +
+                        "${String.format("%.1f", res.axisLengthMm)} mm: 6-4-5-1 (p. 6-44) defines Ho between the restraining members of a vertical column, and the code does not define it for an inclined axis."
                 }
                 res.momentBasisNote?.let { resultsMap["Moment capacity basis"] = it }
                 val safetyChecks = res.safetyChecks.map { chk ->

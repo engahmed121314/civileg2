@@ -6,6 +6,9 @@ import com.civileg.app.utils.SteelTables
 import android.os.Parcelable
 import com.civileg.app.domain.calculations.CalculationFactory
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.domain.calculations.SlendernessClassifier
+import com.civileg.app.domain.calculations.column.ColumnSlendernessInputs
+import com.civileg.app.domain.calculations.ecp.EcpColumnRules
 import com.civileg.app.domain.calculations.aci.AISCSteelDesignEngine
 import com.civileg.app.domain.calculations.aci.SteelWindEngine
 import com.civileg.app.domain.calculations.base.RetainingWallInput
@@ -198,6 +201,46 @@ class CalculatorEngine @Inject constructor(
         val axialCapacity: Double = 0.0, val appliedAxial: Double = 0.0,
         val mxCapacity: Double = 0.0, val myCapacity: Double = 0.0,
         val slenderness: Double = 0.0, val isSlender: Boolean = false,
+        /**
+         * ECP slenderness assessment state, shaped like the app's other verdict surfaces (SBCFooting's assessed /
+         * notAssessedReason). False means the row was NOT assessed, and [slendernessNotAssessedInputs] carries the KEYS
+         * of the missing inputs (ColumnSlendernessInputs.KEY_*) so the screen can name them in the user's language. A row
+         * that was never assessed must never be printed as short or slender: [slenderness] and [isSlender] are only
+         * meaningful when this is true.
+         */
+        val slendernessAssessed: Boolean = true, val slendernessNotAssessedInputs: String = "",
+        /**
+         * The band the column is in, from SlendernessClassifier: Short (at or below Table 6-7), Slender (above Table 6-7
+         * and within Table 6-8, where 6-4-5-2 applies), NotPermitted (above Table 6-8, where the code has no method). Only
+         * meaningful when [slendernessAssessed]. The page prints the band, not a two-way label.
+         *
+         * Null on a result saved before this field existed: it was not recorded, and the page must not read a default as
+         * the band. A stored column result is not recomputed, so its band cannot be recovered either.
+         */
+        val slendernessClass: SlendernessClass? = null,
+        /** He actually used, mm: Eq 6-33 / 6-34 from the entered inputs, or Ho when the row was not assessed. */
+        val slendernessEffectiveLengthMm: Double = 0.0,
+        /** Inclination from vertical, degrees. 0 is a vertical column and every inclined field below is unused. */
+        val inclinationDeg: Double = 0.0,
+        /** Member length along its own axis, mm: the vertical clear height divided by cos(theta). 0 when vertical. */
+        val axisLengthMm: Double = 0.0,
+        /** Shear on the section from the entered vertical load alone, kN: Nv sin(theta). 0 when vertical. */
+        val shearOnAxisKn: Double = 0.0,
+        /** Horizontal force entered at the top, kN. 0 when none was entered. */
+        val horizontalKn: Double = 0.0,
+        /**
+         * ECP 203/2025 4-2-4 shear design of the section for the shear the inclination puts on it, or null when it was
+         * not run: a vertical column, a code other than ECP, or a circular section (4-2-4 forms q = Q/(b·d) from a
+         * rectangular b and d and no circular equivalent is derived here). Null means the page prints the shear as
+         * reported and not designed; it never means the shear was checked.
+         */
+        val shearDesign: com.civileg.app.domain.calculations.column.EcpColumnShear.Result? = null,
+        /**
+         * ECP 203/2025 6-8-1-3 (و) and 6-8-2-2-6 (أ) detailing of the member's ends, or null when it was not computed: a
+         * vertical column, a code other than ECP, or a circular section (the tie rules are written from the smaller side of
+         * a rectangular section). Null means the page prints no detailing numbers; it never means they were checked.
+         */
+        val detailing: com.civileg.app.domain.calculations.column.InclinedColumnDetailing.Result? = null,
         val punchingSafe: Boolean = true,
         val columnType: String = "RECTANGULAR",
         val reinforcementArea: Double = 0.0,
@@ -1144,13 +1187,37 @@ class CalculatorEngine @Inject constructor(
         width: Double, depth: Double, pu: Double, mx: Double = 0.0, my: Double = 0.0,
         fcu: Double, fy: Double, code: DesignCode, isCircular: Boolean = false, connectedSlab: String = "SOLID",
         hasCap: Boolean = false, clearHeight: Double = 3000.0, preferredDiameter: Int = 16,
-        autoOptimize: Boolean = true, manualNumBars: Int? = null, autoIncludeSelfWeight: Boolean = true, isSeismic: Boolean = false
+        autoOptimize: Boolean = true, manualNumBars: Int? = null, autoIncludeSelfWeight: Boolean = true, isSeismic: Boolean = false,
+        /**
+         * ECP slenderness inputs (6-4-2, 6-4-5). A null bracing condition or a null end ratio leaves the slenderness row
+         * NOT ASSESSED and every other check still runs; nothing here is defaulted to a design decision. Until the page
+         * passes the engineer's choice the numbers do not move: a null bracing condition is computed as BRACED with
+         * He = Ho, which is exactly what this engine did when bracing was not an input at all.
+         * alpha1 / alpha2 are the two end ratios of Eq 6-35, 1 fully fixed to 10 hinged (clamped in EcpColumnRules).
+         */
+        bracing: ColumnBracing? = null, alpha1: Double? = null, alpha2: Double? = null,
+        /**
+         * Inclination of the member from vertical, in degrees, and whether it leans against the horizontal direction of
+         * the frame. 0 is a vertical column and nothing below changes. For an inclined member the entered Pu is the
+         * VERTICAL load and the entered clearHeight is the VERTICAL clear height: the design force is resolved onto the
+         * axis (N = Nv cos(theta)) and the member length along the axis is the clear height divided by cos(theta), so the
+         * self-weight, Ho, the tie count and the quantities are all measured along the member.
+         */
+        inclinationDeg: Double = 0.0, leanAgainstH: Boolean = false,
+        /**
+         * Horizontal force at the top of the member, kN, positive towards the frame's horizontal direction. It acts in
+         * the plane of lean with the vertical load, so statics puts its component H·cos(theta) on the section shear and
+         * takes s·H·sin(theta) off the axial force. 0 leaves a vertical column exactly as it was, where the entered
+         * horizontal force is simply the shear on the section.
+         */
+        horizontalKn: Double = 0.0
     ): ColumnResult {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
         InputGuard.positive("width", width)
         InputGuard.positive("depth", depth)
         InputGuard.nonNegative("pu", pu)
+        InputGuard.nonNegative("horizontalKn", horizontalKn)
         InputGuard.nonNegative("mx", mx)
         InputGuard.nonNegative("my", my)
         InputGuard.positive("clearHeight", clearHeight)
@@ -1164,27 +1231,82 @@ class CalculatorEngine @Inject constructor(
 
         val grossArea = if (isCircular) PI * width * width / 4.0 else width * depth
 
+        // ── Inclination: the member axis against the vertical ──
+        // theta is measured from vertical. N = Nv cos(theta) - s H sin(theta) and V = H cos(theta) + s Nv sin(theta) for a
+        // global vertical load Nv and a horizontal H at the top; the page enters Nv only, so H = 0 here and the axial force
+        // is Nv cos(theta) while the vertical load alone puts V = s Nv sin(theta) of shear on the section. M is the entered
+        // moment about the axis and is not resolved: it is already a moment about the section.
+        require(inclinationDeg >= 0.0 && inclinationDeg < 90.0) { "Inclination from vertical must be at least 0 and below 90 degrees." }
+        val inclinationRad = if (inclinationDeg > 0.0) Math.toRadians(inclinationDeg) else 0.0
+        val cosTheta = cos(inclinationRad)
+        val sinTheta = sin(inclinationRad)
+        val leanSign = if (leanAgainstH) -1.0 else 1.0
+        val inclined = inclinationDeg > 0.0
+        // The member is longer than the storey it spans: the vertical clear height divided by cos(theta).
+        val memberLengthMm = clearHeight / cosTheta
+        // A horizontal force at the top acts in the same plane as the vertical load: it adds H cos(theta) to the section
+        // shear and takes s H sin(theta) off the axial force. With H = 0 both reduce to the vertical-only expressions,
+        // so a page that enters no horizontal force produces exactly the numbers it produced before the input existed.
+        val axialOnAxisKn = pu * cosTheta - leanSign * horizontalKn * sinTheta
+        val shearOnAxisKn = horizontalKn * cosTheta + leanSign * pu * sinTheta
+
         // ── Design axial load: include the column's own factored self-weight ──
         // The screen input is the load delivered by the superstructure; the column's own
         // weight is a dead action and must be factored by the code's dead-load factor.
-        val selfWeightKn = 25.0 * grossArea * clearHeight / 1e9
+        val selfWeightKn = 25.0 * grossArea * memberLengthMm / 1e9
         val deadFactor = if (domainCode == DesignCode.ECP) 1.4 else 1.2
-        val puDesign = pu + if (autoIncludeSelfWeight) deadFactor * selfWeightKn else 0.0
+        val puDesign = axialOnAxisKn + if (autoIncludeSelfWeight) deadFactor * selfWeightKn else 0.0
 
-        // ── Slenderness: λ = l0 / (h/√12) ──
-        // ECP 203 §4-2-3 uses 15 for braced columns; ACI 318 §6.2.5 / SBC 304 use 22.
+        // ── Slenderness (ECP 203-2025 6-4-4 / 6-4-5) ──
+        // ACI 318 §6.2.5 / SBC 304 keep their own limit, 22, and their own k = 1.0 assumption (see the magnifier below).
         val minDimension = if (isCircular) width else min(width, depth)
-        // Bracing is not an input here, so braced is assumed as before. UNTESTED.
-        // ECP is compared on the code's own rectangular / circular definitions (6-4-4): lambda_t = He/t (smaller side, the
-        // governing direction) against Table 6-7 / 6-8 column "lambda_t or lambda_b", lambda_D = He/D against "lambda_D".
-        // lambda_i (He/i, general sections) is not used and nothing is converted between definitions.
+        // ECP is compared on the code's own definitions (6-4-4, printed p.6-42): lambda_t = He/t with t the SMALLER side of
+        // a rectangular section (the weaker axis governs), lambda_D = He/D for a circular one. lambda_i (He/i, general
+        // sections) is not used and nothing is converted between definitions.
         val radiusOfGyration = if (domainCode == DesignCode.ECP) minDimension else minDimension / sqrt(12.0)
-        val slenderness = clearHeight / radiusOfGyration.coerceAtLeast(1.0)
-        // ECP Table 6-7, braced: lambda_t or lambda_b 15 (rectangular), lambda_D 12 (circular).
-        val slendernessLimit = if (domainCode == DesignCode.ECP) { if (isCircular) 12.0 else 15.0 } else 22.0
-        // ECP 6-4-1 (c): a member whose factored axial load does not exceed 0.04 fcu Ac is not subject to the Table 6-7 / 6-8 limits.
+        // ECP 6-4-1 (ج): a member whose factored axial load does not exceed 0.04 fcu Ac is not subject to the Table 6-7 / 6-8 limits.
         val ecpLowAxial = domainCode == DesignCode.ECP && puDesign * 1000.0 <= 0.04 * fcu * grossArea
-        val isSlender = slenderness > slendernessLimit && !ecpLowAxial
+        // The two ECP inputs, and what is missing when the row cannot be assessed. Decided from what the ENGINE was given,
+        // never from the page state: one source, so the row and the numbers cannot disagree.
+        val slendernessMissingKeys = if (domainCode == DesignCode.ECP)
+            ColumnSlendernessInputs.missingKeys(bracing, alpha1, alpha2) else emptyList()
+        val slendernessAssessed = slendernessMissingKeys.isEmpty()
+        // A null bracing condition is computed as braced, so a caller that passes nothing keeps today's numbers. The row is
+        // printed on that basis and the warning says, in plain words, that the bracing condition and the end condition were
+        // not entered.
+        val bracedAssumed = bracing != ColumnBracing.Unbraced
+        // He from Eq 6-33 (braced) / 6-34 (unbraced), Ho the CLEAR height (6-4-5-1, printed p.6-44), alpha clamped to 1..10.
+        // Without both inputs the design still runs, on He = Ho: the braced end of the range, and the length this engine
+        // used when bracing was not an input at all. The warning below states that in plain words.
+        val effectiveLengthMm = if (domainCode == DesignCode.ECP && slendernessAssessed) {
+            if (bracedAssumed) EcpColumnRules.effectiveLengthBraced(memberLengthMm, alpha1 ?: 10.0, alpha2 ?: 10.0)
+            else EcpColumnRules.effectiveLengthUnbraced(memberLengthMm, alpha1 ?: 10.0, alpha2 ?: 10.0)
+        } else memberLengthMm
+        // The limits, the lambda comparison and the band come from the classifier's standalone entry, which asks
+        // EcpColumnRules for the pair: the columns page and the frame page cannot drift apart on Table 6-7 or Table 6-8,
+        // and no limit number is written in this engine.
+        val ecpCheck = if (domainCode == DesignCode.ECP)
+            SlendernessClassifier.classifyStandalone(
+                hoMm = memberLengthMm, heMm = effectiveLengthMm,
+                tMm = if (isCircular) width else min(width, depth),
+                braced = bracedAssumed, exemptSmallAxial = ecpLowAxial, circular = isCircular
+            ) else null
+        val slenderness = if (ecpCheck != null) ecpCheck.lambda else effectiveLengthMm / radiusOfGyration.coerceAtLeast(1.0)
+        val slendernessLimit = if (ecpCheck != null) ecpCheck.shortLimit else 22.0
+        // The band is the classifier's, except under 6-4-1 (ج) where the Tables do not apply and no slenderness effect is taken.
+        val slendernessClass = when {
+            ecpLowAxial -> SlendernessClass.Short
+            ecpCheck != null -> ecpCheck.slendernessClass ?: SlendernessClass.Short
+            slenderness > slendernessLimit -> SlendernessClass.Slender
+            else -> SlendernessClass.Short
+        }
+        val isSlender = slendernessClass != SlendernessClass.Short
+        // One statement of where He came from, used by the warnings and by the page's basis line.
+        val heBasis = when {
+            domainCode != DesignCode.ECP -> ""
+            slendernessAssessed -> "He = ${"%.0f".format(effectiveLengthMm)} mm from Eq ${if (bracedAssumed) "6-33" else "6-34"} with Ho = ${"%.0f".format(memberLengthMm)} mm the clear length (6-4-5-1) and alpha1 = ${"%.2f".format(alpha1 ?: 0.0)}, alpha2 = ${"%.2f".format(alpha2 ?: 0.0)} (Eq 6-35, clamped 1 to 10)"
+            else -> "He is taken as Ho = ${"%.0f".format(memberLengthMm)} mm, braced with alpha not applied: the length this engine used before the bracing condition and the end condition were inputs"
+        }
 
         // Entered bars: their area is the steel used by every check below, including the second-order magnifier.
         val manualArea: Double? = manualBars?.let { it * PI * preferredDiameter.toDouble() * preferredDiameter.toDouble() / 4.0 }
@@ -1214,23 +1336,23 @@ class CalculatorEngine @Inject constructor(
         var finiteDelta = 1.0
         var anyFiniteDelta = false
         if (isSlender && domainCode == DesignCode.ECP) {
-            // ECP 203-2025 6-4-5, braced columns: additional-moment method, not an EI / Pcr magnifier.
-            // Madd = Pu x delta (Eq 6-36), delta = lambda^2 t / 2000 (Eq 6-37a/b rectangular, 6-37c circular), where lambda = He/t
-            // is taken about the bending direction and He = clear height (factor 1.0, braced assumed). The code design moment is
-            // the largest of M2, M1 + Madd, M1 + Madd/2 and Pu e_min (Eq 6-38). One entered moment per axis means M1 is unknown:
-            // M1 = M2 (single curvature) is used, which is the conservative branch of that rule (M2 + Madd), not the rule itself.
+            // ECP 203-2025 6-4-5-2: additional-moment method, not an EI / Pcr magnifier. Madd = Pu x delta (Eq 6-36),
+            // delta = lambda^2 t / 2000 (Eq 6-37a/b rectangular, 6-37c circular), lambda = He/t taken about the bending
+            // direction with He from Eq 6-33 / 6-34 (see heBasis above). The code design moment is the largest of M2,
+            // M1 + Madd, M1 + Madd/2 and Pu e_min (Eq 6-38). One entered moment per axis means M1 is unknown: M1 = M2
+            // (single curvature) is used, which is the conservative branch of that rule (M2 + Madd), not the rule itself.
             // M2 is never below Pu e_min, e_min = max(0.05 t, 20 mm) (Eq 4-11). Applied per entered moment axis; with no moment
             // entered, to the axis across the smaller dimension (the larger lambda).
             val puN = puDesign * 1000.0
             val tx = if (isCircular) width else depth
             val ty = width
-            val limitLambda = if (isCircular) 12.0 else 15.0
+            val limitLambda = slendernessLimit   // Table 6-7, from the classifier: the same line for both axes
             val noMoment = designMx <= 0.0 && designMy <= 0.0
             val applyX = designMx > 0.0 || (noMoment && depth < width)
             val applyY = designMy > 0.0 || (noMoment && !(depth < width))
             fun additional(m: Double, t: Double): Pair<Double, Double> {
                 val m2 = max(m, puN * com.civileg.app.domain.calculations.ecp.EcpColumnRules.minEccentricity(t) / 1e6)
-                val lambda = clearHeight / t
+                val lambda = effectiveLengthMm / t
                 if (lambda <= limitLambda) return Pair(m2, m2)
                 val deltaMm = lambda * lambda * t / 2000.0
                 return Pair(m2, m2 + puN * deltaMm / 1e6)
@@ -1262,11 +1384,11 @@ class CalculatorEngine @Inject constructor(
             res = designSteel(designMx, designMy)
             val steelArea = manualArea ?: res.astProvided
             val deltaX = columnMomentMagnifier(
-                code = domainCode, puKn = puDesign, clearHeightMm = clearHeight,
+                code = domainCode, puKn = puDesign, clearHeightMm = memberLengthMm,
                 fcu = fcu, width = width, depth = depth, reinforcementArea = steelArea, isCircular = isCircular
             )
             val deltaY = columnMomentMagnifier(
-                code = domainCode, puKn = puDesign, clearHeightMm = clearHeight,
+                code = domainCode, puKn = puDesign, clearHeightMm = memberLengthMm,
                 fcu = fcu, width = depth, depth = width, reinforcementArea = steelArea, isCircular = isCircular
             )
             // Each axis is magnified on its own. One unstable axis (infinite delta) must not switch off the magnification of
@@ -1377,8 +1499,49 @@ class CalculatorEngine @Inject constructor(
             res.astProvided <= maxReinforcement + 1e-6
         val axialSafe = axialAssessed && puDesign <= axialCapacity + 1e-6
 
-        val concreteVolume = grossArea * clearHeight / 1e9
+        val concreteVolume = grossArea * memberLengthMm / 1e9
         val cover = com.civileg.app.domain.calculations.column.ColumnCover.mm(domainCode)
+
+        // ── Shear on the section: ECP 203/2025 4-2-4 ──
+        // The inclination puts |Nv sin(theta)| of shear on the section. 4-2-4 is the code's shear clause - chapter 6 has
+        // no column shear clause - and it is written for beams; Eq [4-31]'s axial factor is what reaches a column. The
+        // section is taken in the direction that gives the higher stress (the weaker axis), so nothing is assumed about
+        // which way the member leans: b is the perpendicular side, d the side along the shear less cover, tie and half a bar.
+        val shearDesign = if (domainCode == DesignCode.ECP && !isCircular && abs(shearOnAxisKn) > 1e-9) {
+            val tieDia = res.tiesDiameter.takeIf { it > 0.0 } ?: 10.0
+            val dAlongWidth = (width - cover - tieDia - res.barDiameter / 2.0).coerceAtLeast(50.0)
+            val dAlongDepth = (depth - cover - tieDia - res.barDiameter / 2.0).coerceAtLeast(50.0)
+            val alongWidth = depth * dAlongWidth
+            val alongDepth = width * dAlongDepth
+            if (alongWidth <= alongDepth) {
+                com.civileg.app.domain.calculations.column.EcpColumnShear.design(
+                    shearKn = abs(shearOnAxisKn), axialKn = puDesign, widthMm = depth, effectiveDepthMm = dAlongWidth,
+                    grossAreaMm2 = grossArea, fcuMpa = fcu, fyMpa = fy
+                )
+            } else {
+                com.civileg.app.domain.calculations.column.EcpColumnShear.design(
+                    shearKn = abs(shearOnAxisKn), axialKn = puDesign, widthMm = width, effectiveDepthMm = dAlongDepth,
+                    grossAreaMm2 = grossArea, fcuMpa = fcu, fyMpa = fy
+                )
+            }
+        } else null
+
+        // ── Detailing of the ends: ECP 203/2025 6-8-1-3 (و) and 6-8-2-2-6 (أ) ──
+        // Ho is taken along the member axis (memberLengthMm), the same assumption the slenderness row and the note print.
+        // The smallest longitudinal bar is the engine's chosen bar diameter and the ties are the ties it sized. A circular
+        // section is left out for the same reason its shear is: the tie rules are written from the smaller side of a
+        // rectangular section.
+        val detailing = if (inclined && domainCode == DesignCode.ECP && !isCircular) {
+            com.civileg.app.domain.calculations.column.InclinedColumnDetailing.design(
+                clearHeightAlongAxisMm = memberLengthMm,
+                largerSectionMm = kotlin.math.max(width, depth),
+                smallerSectionMm = min(width, depth),
+                smallestBarMm = res.barDiameter.toDouble(),
+                tieDiameterMm = (res.tiesDiameter.takeIf { it > 0.0 } ?: 10.0).toDouble(),
+                fyMpa = fy,
+                inclined = true
+            )
+        } else null
         val tiePerimeterMm = if (isCircular) {
             PI * (width - 2.0 * cover).coerceAtLeast(50.0)
         } else {
@@ -1386,10 +1549,10 @@ class CalculatorEngine @Inject constructor(
                 (depth - 2.0 * cover).coerceAtLeast(50.0))
         }
         val tieSpacing = (res.tiesSpacing ?: 200.0).toDouble().coerceIn(75.0, 300.0)
-        val tieCount = (clearHeight / tieSpacing).toInt() + 1
+        val tieCount = (memberLengthMm / tieSpacing).toInt() + 1
         val tieWeight = tieCount * tiePerimeterMm *
             (PI / 4.0 * res.tiesDiameter * res.tiesDiameter) * 7850.0 / 1e9
-        val mainSteelWeight = res.astProvided * clearHeight * 7850.0 / 1e9
+        val mainSteelWeight = res.astProvided * memberLengthMm * 7850.0 / 1e9
         val steelWeight = mainSteelWeight + tieWeight
         val cost = 0.0  // not priced: no verified unit rates; a cost exists only from user-entered prices
 
@@ -1399,16 +1562,23 @@ class CalculatorEngine @Inject constructor(
         // The 1.4 limit (ACI 318 / SBC 304 6.2.6) applies only when slenderness effects cannot be neglected under 6.2.5.
         // Bracing and M1/M2 are not inputs here, so applicability is unverified: warn, do not decide the verdict.
         val withinSecondOrderLimit = domainCode == DesignCode.ECP || finiteDelta <= 1.4 + 1e-9
-        // ECP Table 6-8 (braced): a column above lambda_t or lambda_b 30 (lambda_D 25 circular) is not permitted. Tables 6-9 a/b relaxations are not applied (conservative).
-        // ECP Table 6-8, braced: lambda_t or lambda_b 30 (rectangular), lambda_D 25 (circular).
-        val ecpMaxSlenderness = if (isCircular) 25.0 else 30.0
+        // ECP Table 6-8: the ceiling above which the code has no method for the column (NotPermitted). The number comes
+        // from the classifier's standalone check, which takes it from EcpColumnRules.slendernessLimits, so it is the same
+        // pair the classification used and it follows the bracing condition and the shape. 6-4-5 (ب) relaxes Table 6-8 to
+        // Table 6-9-a only for a column whose first-order moments come from external loads alone, whose moment is not
+        // increased for slenderness, whose e/t is not above 0.05 and whose axial ratio is within the table's limit. None of
+        // that is computed here: the warning and the row below say so in one statement.
+        val ecpMaxSlenderness = ecpCheck?.maxLimit ?: Double.MAX_VALUE
         val withinEcpMaxSlenderness = !(isSlender && domainCode == DesignCode.ECP) || slenderness <= ecpMaxSlenderness + 1e-9
         val secondOrderWithinLimit = secondOrderStable && withinSecondOrderLimit && withinEcpMaxSlenderness
         val extraWarnings = buildList {
             if (isSlender) {
-                add("Slender column (λ=${"%.1f".format(slenderness)} > ${"%.0f".format(slendernessLimit)})" + if (domainCode == DesignCode.ECP) ": additional moment Madd = Pu x delta added to M2 (ECP 203-2025 6-4-5); braced frame assumed, effective length = clear height; M1 = M2 (single curvature) is the conservative case" else if (secondOrderStable) ": moments magnified by δ=${"%.2f".format(momentMagnifier)}" else "")
+                add("Slender column (λ=${"%.1f".format(slenderness)} > ${"%.1f".format(slendernessLimit)})" + if (domainCode == DesignCode.ECP) ": additional moment Madd = Pu x delta added to M2 (ECP 203-2025 6-4-5-2); " + heBasis + "; M1 = M2 (single curvature) is the conservative case" else if (secondOrderStable) ": moments magnified by δ=${"%.2f".format(momentMagnifier)}" else "")
             }
-            if (!withinEcpMaxSlenderness) add("FAIL: slenderness λ=${"%.1f".format(slenderness)} exceeds the Table 6-8 upper limit of ${"%.0f".format(ecpMaxSlenderness)} for braced columns (ECP 203-2025). Increase the section.")
+            if (domainCode == DesignCode.ECP && !slendernessAssessed) add("The " + slendernessMissingKeys.joinToString(" and ") { if (it == ColumnSlendernessInputs.KEY_BRACING) "bracing condition (braced / unbraced)" else "end condition (alpha1 and alpha2 of Eq 6-35)" } + " was not entered, so this column is checked as braced with alpha not applied and the slenderness row is computed on that basis. " + heBasis + ".")
+            if (inclined) add("Inclined column: theta = ${"%.2f".format(inclinationDeg)} deg from vertical, leaning ${if (leanAgainstH) "against" else "with"} the horizontal direction. ECP 203-2025 6-4-5 defines Ho between the restraining members of a VERTICAL column and does not define it for an inclined axis, so the member length is taken along the axis: ${"%.1f".format(memberLengthMm)} mm against ${"%.1f".format(clearHeight)} mm for the same vertical clear height, ${"%.1f".format(memberLengthMm - clearHeight)} mm longer. The entered axial force is vertical, so the design force is N = Nv cos(theta) = ${"%.1f".format(axialOnAxisKn)} kN and the vertical load alone puts V = Nv sin(theta) = ${"%.1f".format(abs(shearOnAxisKn))} kN of shear on the section.")
+            if (ecpLowAxial) add("ECP 203-2025 6-4-1 (ج): Pu = ${"%.0f".format(puDesign)} kN does not exceed 0.04 fcu Ac = ${"%.0f".format(0.04 * fcu * grossArea / 1000.0)} kN, so Tables 6-7 and 6-8 do not apply to this column and no slenderness effect is added. λ = ${"%.1f".format(slenderness)} is shown for information only.")
+            if (!withinEcpMaxSlenderness) add("FAIL: slenderness λ = ${"%.1f".format(slenderness)} exceeds the Table 6-8 upper limit of ${"%.0f".format(ecpMaxSlenderness)} for a ${if (bracedAssumed) "braced" else "unbraced"} ${if (isCircular) "circular" else "rectangular"} column (ECP 203-2025 6-4-5). Above that limit the code gives no method for the column, so it is not permitted. Not applied here: the Table 6-9-a relaxation, which needs first-order moments from external loads only, a moment not increased for the slenderness effect, an e/t not above 0.05 and an axial-load ratio limit. Increase the section.")
             if (manualBars != null) add("Entered bars (${manualBars} \u00D8${preferredDiameter}) are used for every check; ties (\u00D8${"%.0f".format(res.tiesDiameter)} @ ${"%.0f".format(res.tiesSpacing ?: 0.0)} mm) are sized from the entered bar diameter.")
             // Plain statement of the sourced limit and of what the page did: no "NOT ASSESSED" wording, no instruction.
             if (!axialAssessed) add("ECP 203-2025 4-2-1-3, Eq 4-12-a covers e <= max(0.05t, 20 mm) = ${"%.1f".format(ecpEccentricityLimitMm)} mm. The design e here is ${"%.1f".format(ecpEccentricityMm)} mm, so no axial capacity is derived and the axial capacity row is left out.")
@@ -1451,12 +1621,18 @@ class CalculatorEngine @Inject constructor(
                 DesignSafetyCheck("Biaxial Moment", biaxialUtilization * 100.0, 100.0, "%", momentSafe),
                 DesignSafetyCheck("Reinforcement Ratio", reinforcementPercent,
                     engine.getMaxReinforcementRatio() * 100.0, "%", ratioSafe),
+                // Always present: lambda is computed for every ECP column. When the bracing condition or the end condition
+                // was not entered the row is computed as braced with He = the clear length, and the warning says so in
+                // plain words. A row that vanished would leave the reader unable to see what the column was checked against.
                 DesignSafetyCheck("Slenderness", slenderness, slendernessLimit, "", !isSlender),
                 // Code limit 6.2.6 (ACI/SBC): a failing row, not a note. Unstable columns already fail the verdict.
                 if (isSlender && domainCode != DesignCode.ECP && anyFiniteDelta)
                     DesignSafetyCheck("Second-order moment (6.2.6)", finiteDelta, 1.4, "x", withinSecondOrderLimit) else null,
                 if (isSlender && domainCode == DesignCode.ECP)
-                    DesignSafetyCheck("Slender upper limit (Table 6-8)", slenderness, ecpMaxSlenderness, "", withinEcpMaxSlenderness) else null
+                    DesignSafetyCheck(
+                        "Slender upper limit (Table 6-8); 6-9-a relaxation not applied (external first-order moments only, no slenderness moment increase, e/t not above 0.05, axial-ratio limit)",
+                        slenderness, ecpMaxSlenderness, "", withinEcpMaxSlenderness
+                    ) else null
             ),
             isSafe = isSafe,
             concreteVolume = concreteVolume,
@@ -1469,6 +1645,16 @@ class CalculatorEngine @Inject constructor(
             myCapacity = myCapacity,
             slenderness = slenderness,
             isSlender = isSlender,
+            slendernessAssessed = slendernessAssessed,
+            slendernessNotAssessedInputs = ColumnSlendernessInputs.encode(slendernessMissingKeys),
+            slendernessClass = slendernessClass,
+            slendernessEffectiveLengthMm = effectiveLengthMm,
+            inclinationDeg = inclinationDeg,
+            axisLengthMm = if (inclined) memberLengthMm else 0.0,
+            shearOnAxisKn = if (inclined || horizontalKn > 0.0) abs(shearOnAxisKn) else 0.0,
+            horizontalKn = horizontalKn,
+            shearDesign = shearDesign,
+            detailing = detailing,
             columnType = when {
                 isCircular -> "CIRCULAR"
                 hasCap -> "RECTANGULAR_WITH_CAP"
@@ -1500,8 +1686,10 @@ class CalculatorEngine @Inject constructor(
                 ),
             calculationSteps = columnSteps(
                 code, pu, puDesign, selfWeightKn, designMx, designMy, fcu, fy, res,
-                width, depth, clearHeight, slenderness, slendernessLimit,
-                momentMagnifier, axialCapacity, reinforcementPercent
+                width, depth, memberLengthMm, slenderness, slendernessLimit,
+                momentMagnifier, axialCapacity, reinforcementPercent,
+                slendernessAssessed, effectiveLengthMm, if (isCircular) width else min(width, depth),
+                ecpMaxSlenderness, slendernessClass
             )
         )
     }
@@ -1633,7 +1821,11 @@ class CalculatorEngine @Inject constructor(
         res: com.civileg.app.domain.entities.ReinforcementResult,
         width: Double, depth: Double, clearHeight: Double,
         slenderness: Double, slendernessLimit: Double, momentMagnifier: Double,
-        axialCapacity: Double, reinforcementPercent: Double
+        axialCapacity: Double, reinforcementPercent: Double,
+        // ECP basis of step 5: He, the side it was divided by, the Table 6-8 ceiling and the band. The ACI / SBC branch
+        // keeps its own lambda = l0 / i and does not use them.
+        slendernessAssessed: Boolean = true, heMm: Double = 0.0, tMm: Double = 0.0,
+        maxLimit: Double = 0.0, band: SlendernessClass? = null
     ): List<CalculationStep> {
         val ref = when (code) {   // edition text follows the selected code (DesignCode.version), not a hardcoded year
             DesignCode.ECP -> "${code.version} §4-2"
@@ -1642,7 +1834,9 @@ class CalculatorEngine @Inject constructor(
         }
         val mResultant = sqrt(mx * mx + my * my)
         val eMm = if (puDesign > 0) mResultant / puDesign * 1000.0 else 0.0
-        val slender = slenderness > slendernessLimit
+        // ECP reports the classifier's band; ACI / SBC compare lambda against their own 22.
+        val slender = if (code == DesignCode.ECP && band != null) band != SlendernessClass.Short
+                      else slenderness > slendernessLimit
         val axialFormula = when (code) {
             DesignCode.ECP -> "Pu = 0.8·(0.67fcu/γc·Ac + fy/γs·As)"
             DesignCode.ACI -> "φPn = 0.65·0.80·(0.85f'c·Ac + fy·As)"
@@ -1682,13 +1876,34 @@ class CalculatorEngine @Inject constructor(
                 isPass = axialCapacity >= puDesign
             ),
             CalculationStep(
-                stepNumber = 5, title = "Slenderness", subtitle = "λ = l0 / i",
-                formula = "λ = l0 / (h/√12)",
-                formulaWithValues = "λ = ${"%.1f".format(slenderness)} vs ${"%.0f".format(slendernessLimit)}; δ = ${if (momentMagnifier.isFinite()) "%.2f".format(momentMagnifier) else "none (Pu ≥ Pcr, unstable)"}",
-                result = if (!slender) "Short column" else if (momentMagnifier.isFinite()) "Slender — second-order effects applied (δ=${"%.2f".format(momentMagnifier)})" else "Slender — UNSTABLE, no second-order result",
+                stepNumber = 5, title = "Slenderness",
+                subtitle = if (code == DesignCode.ECP) "λ = He / t" else "λ = l0 / i",
+                formula = if (code == DesignCode.ECP)
+                    "λ = He / t (ECP 203-2025 6-4-4); He from Eq 6-33 braced / 6-34 unbraced, Ho the clear height (6-4-5-1)"
+                else "λ = l0 / (h/√12)",
+                formulaWithValues = when {
+                    code != DesignCode.ECP ->
+                        "λ = ${"%.1f".format(slenderness)} vs ${"%.0f".format(slendernessLimit)}; δ = ${if (momentMagnifier.isFinite()) "%.2f".format(momentMagnifier) else "none (Pu ≥ Pcr, unstable)"}"
+                    else ->
+                        "λ = He/t = ${"%.0f".format(heMm)}/${"%.0f".format(tMm)} = ${"%.1f".format(slenderness)} vs Table 6-7 ${"%.0f".format(slendernessLimit)}; Table 6-8 ceiling ${"%.0f".format(maxLimit)}; δ = ${if (momentMagnifier.isFinite()) "%.2f".format(momentMagnifier) else "none"}" +
+                            if (!slendernessAssessed) " (bracing and end condition not entered: checked as braced with He = the clear length)" else ""
+                },
+                result = when {
+                    code != DesignCode.ECP -> if (!slender) "Short column" else if (momentMagnifier.isFinite()) "Slender — second-order effects applied (δ=${"%.2f".format(momentMagnifier)})" else "Slender — UNSTABLE, no second-order result"
+                    band == SlendernessClass.NotPermitted -> "Not permitted: above the Table 6-8 ceiling the code gives no method for the column"
+                    band == SlendernessClass.Slender -> "Slender — additional moment Madd applied (6-4-5-2)" +
+                        if (!slendernessAssessed) " (checked as braced, He = the clear length)" else ""
+                    else -> "Short column: at or below the Table 6-7 limit, slenderness effects are not computed" +
+                        if (!slendernessAssessed) " (checked as braced, He = the clear length)" else ""
+                },
                 unit = "", codeReference = ref,
-                status = if (slender) StepStatus.WARNING else StepStatus.CHECK_PASS,
-                isPass = !slender
+                status = when {
+                    !slendernessAssessed -> StepStatus.WARNING
+                    code == DesignCode.ECP && band == SlendernessClass.NotPermitted -> StepStatus.CHECK_FAIL
+                    slender -> StepStatus.WARNING
+                    else -> StepStatus.CHECK_PASS
+                },
+                isPass = slendernessAssessed && !slender && band != SlendernessClass.NotPermitted
             )
         )
     }

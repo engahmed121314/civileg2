@@ -68,6 +68,18 @@ object EcpColumnRules {
         return max(h0, min(h0 * (1.0 + 0.15 * (a1 + a2)), h0 * (2.0 + 0.3 * min(a1, a2))))
     }
 
+    /**
+     * Table 6-7 (short-column limit) and Table 6-8 (upper limit for a slender column) for ONE section, selected in one
+     * place: a rectangular section is compared on lambda_t = He/t with t the smaller side, a circular one on lambda_D =
+     * He/D (6-4-4, printed p.6-42). No caller picks a limit by hand, so a wrong shape or bracing selection is one line
+     * here instead of a number copied into a screen or an engine. The numbers are the four functions above, unchanged.
+     */
+    data class SlendernessLimits(val shortLimit: Double, val maxLimit: Double)
+
+    fun slendernessLimits(braced: Boolean, circular: Boolean = false): SlendernessLimits =
+        if (circular) SlendernessLimits(shortLimitLambdaD(braced), maxLambdaD(braced))
+        else SlendernessLimits(shortLimitLambdaT(braced), maxLambdaT(braced))
+
     /** Table 6-7: short-column limit on lambda_i (general sections only): 50 braced, 35 unbraced. */
     fun shortLimitLambdaI(braced: Boolean): Double = if (braced) 50.0 else 35.0
 

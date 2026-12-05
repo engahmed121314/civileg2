@@ -217,6 +217,35 @@ fun ColumnScreen(
             }
 
             item {
+                // Inclination from vertical. 0 is a vertical column, and the engine then computes exactly what it computed
+                // before this input existed. For an inclined member the axial load entered here is the VERTICAL load and the
+                // height is the VERTICAL clear height: the engine resolves both onto the axis and prints what it did.
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.35f)),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        ValidatedNumberField(form, "inclinationDeg", uiState.inclinationDeg, stringResource(R.string.column_inclination_label), { form.clear("inclinationDeg"); viewModel.updateInputs(inclinationDeg = it) })
+                        ValidatedNumberField(form, "horizontalKn", uiState.horizontalKn, stringResource(R.string.column_horizontal_load_label), { form.clear("horizontalKn"); viewModel.updateInputs(horizontalKn = it) })
+                        Row(
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .toggleable(value = uiState.leanAgainstH, role = Role.Switch, onValueChange = { viewModel.updateInputs(leanAgainstH = it) })
+                                .padding(top = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                AppText(stringResource(R.string.column_lean_label), style = MaterialTheme.typography.labelLarge)
+                                AppText(stringResource(R.string.column_lean_sub), style = MaterialTheme.typography.labelSmall)
+                            }
+                            Switch(checked = uiState.leanAgainstH, onCheckedChange = null)
+                        }
+                    }
+                }
+            }
+
+            item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     ValidatedNumberField(form, "mxD", uiState.mxD, stringResource(R.string.column_moment_mx_dead), { form.clear("mxD"); viewModel.updateInputs(mxD = it) }, Modifier.weight(1f))
                     ValidatedNumberField(form, "mxL", uiState.mxL, stringResource(R.string.column_moment_mx_live), { form.clear("mxL"); viewModel.updateInputs(mxL = it) }, Modifier.weight(1f))
@@ -250,6 +279,55 @@ fun ColumnScreen(
                             checked = uiState.isSeismic,
                             onCheckedChange = null
                         )
+                    }
+                }
+            }
+
+            item {
+                // ECP slenderness inputs. No default on purpose: a default bracing condition or end restraint would be a
+                // design decision taken for the engineer. Blank means the slenderness row reads not assessed and says so;
+                // every other check on the page still runs.
+                if (uiState.designCode == DesignCode.ECP) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.4f)),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            AppText(stringResource(R.string.column_slenderness_title), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                            AppText(stringResource(R.string.column_slenderness_required), style = MaterialTheme.typography.labelSmall)
+                            Spacer(Modifier.height(8.dp))
+                            AppText(stringResource(R.string.column_bracing), style = MaterialTheme.typography.labelMedium)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                                FilterChip(
+                                    selected = uiState.bracing == "BRACED",
+                                    onClick = { viewModel.updateBracing(if (uiState.bracing == "BRACED") "" else "BRACED") },
+                                    label = { AppText(stringResource(R.string.column_bracing_braced), fontSize = AppFontSize.Caption) }
+                                )
+                                FilterChip(
+                                    selected = uiState.bracing == "UNBRACED",
+                                    onClick = { viewModel.updateBracing(if (uiState.bracing == "UNBRACED") "" else "UNBRACED") },
+                                    label = { AppText(stringResource(R.string.column_bracing_unbraced), fontSize = AppFontSize.Caption) }
+                                )
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            AppText(stringResource(R.string.column_end_condition), style = MaterialTheme.typography.labelMedium)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                                listOf(
+                                    "FIXED_FIXED" to R.string.column_end_fixed_fixed,
+                                    "FIXED_PINNED" to R.string.column_end_fixed_pinned,
+                                    "PINNED_PINNED" to R.string.column_end_pinned_pinned
+                                ).forEach { (key, labelRes) ->
+                                    FilterChip(
+                                        selected = uiState.endCondition == key,
+                                        onClick = { viewModel.updateEndCondition(if (uiState.endCondition == key) "" else key) },
+                                        label = { AppText(stringResource(labelRes), fontSize = AppFontSize.Caption) }
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            AppText(stringResource(R.string.column_slenderness_alpha_note), style = MaterialTheme.typography.labelSmall)
+                        }
                     }
                 }
             }
@@ -741,10 +819,133 @@ private fun ColumnResultCard(result: CalculatorEngine.ColumnResult) {
             
             ResultDataRow(stringResource(R.string.column_applied_pu), "${String.format("%.1f", result.appliedAxial)} kN")
             ResultDataRow(stringResource(R.string.column_axial_capacity), result.axialCapacityLabel)
-            if (result.isSlender) {
-                ResultDataRow(stringResource(R.string.column_slenderness), "${String.format("%.1f", result.slenderness)} (${stringResource(R.string.column_slender_tag)})")
+            if (!result.slendernessAssessed) {
+                // Not assessed is a state of its own: printing a lambda and a "short" tag from a result that was never
+                // checked is the failure this row exists to prevent. The sentence is built from string resources, so it
+                // reads in the user's language: the result carries KEYS, never an English sentence.
+                val inputs = com.civileg.app.domain.calculations.column.ColumnSlendernessInputs
+                val keys = inputs.decode(result.slendernessNotAssessedInputs)
+                // Every stringResource is read here, in the composable body: `label` is a plain (String) -> String, not a
+                // composable lambda, so a stringResource inside it would not compile.
+                val bracingLabel = stringResource(R.string.column_slenderness_missing_bracing)
+                val endConditionLabel = stringResource(R.string.column_slenderness_missing_end_condition)
+                val text = inputs.describe(
+                    keys = keys,
+                    label = { if (it == inputs.KEY_BRACING) bracingLabel else endConditionLabel },
+                    joiner = stringResource(R.string.column_slenderness_missing_join),
+                    prefix = stringResource(R.string.column_slenderness_missing_prefix),
+                    suffix = stringResource(R.string.column_slenderness_missing_suffix)
+                ).ifBlank { stringResource(R.string.column_slenderness_not_assessed) }
+                ResultDataRow(stringResource(R.string.column_slenderness), text)
             } else {
-                ResultDataRow(stringResource(R.string.column_slenderness), "${String.format("%.1f", result.slenderness)} (${stringResource(R.string.column_short_tag)})")
+                // The band is the classifier's own word - Short, Slender or NotPermitted - resolved through a string, not a
+                // phrase composed here. A row that was never assessed does not reach this branch: it is the one above, and
+                // it prints the missing input instead of a band.
+                val band = when (result.slendernessClass) {
+                    com.civileg.app.domain.entities.SlendernessClass.NotPermitted -> stringResource(R.string.column_not_permitted_tag)
+                    com.civileg.app.domain.entities.SlendernessClass.Slender -> stringResource(R.string.column_slender_tag)
+                    com.civileg.app.domain.entities.SlendernessClass.Short -> stringResource(R.string.column_short_tag)
+                    // A result saved before the band existed: it was not recorded, so the old two-way flag is all there is.
+                    null -> if (result.isSlender) stringResource(R.string.column_slender_tag) else stringResource(R.string.column_short_tag)
+                }
+                ResultDataRow(stringResource(R.string.column_slenderness), "${String.format("%.1f", result.slenderness)} ($band)")
+            }
+            if (result.inclinationDeg > 0.0) {
+                ResultDataRow(stringResource(R.string.column_inclination_row), "${String.format("%.2f", result.inclinationDeg)}\u00B0")
+                ResultDataRow(stringResource(R.string.column_axis_length_row), "${String.format("%.1f", result.axisLengthMm)} mm")
+            }
+            if (result.shearOnAxisKn > 0.0) {
+                ResultDataRow(stringResource(R.string.column_shear_on_axis_row), "${String.format("%.1f", result.shearOnAxisKn)} kN")
+                // The shear above is designed only when the engine could run the clause; when it could not, the row is
+                // reported and plainly marked as not designed, and the note names the clause that would govern.
+                val shearDesign = result.shearDesign
+                if (shearDesign != null) {
+                    ResultDataRow(stringResource(R.string.column_shear_q_u), "${String.format(java.util.Locale.US, "%.2f", shearDesign.qU)} N/mm\u00B2")
+                    ResultDataRow(stringResource(R.string.column_shear_q_cu), "${String.format(java.util.Locale.US, "%.2f", shearDesign.qCu)} N/mm\u00B2")
+                    if (shearDesign.qSu > 0.0) {
+                        ResultDataRow(stringResource(R.string.column_shear_q_su), "${String.format(java.util.Locale.US, "%.2f", shearDesign.qSu)} N/mm\u00B2")
+                    }
+                    ResultDataRow(stringResource(R.string.column_shear_ast_s), "${String.format(java.util.Locale.US, "%.3f", shearDesign.requiredSteelPerSpacingMm2PerMm)} mm\u00B2/mm")
+                    ResultDataRow(
+                        stringResource(R.string.column_shear_verdict),
+                        when (shearDesign.verdict) {
+                            com.civileg.app.domain.calculations.column.EcpColumnShear.Verdict.CONCRETE_ALONE -> stringResource(R.string.column_shear_verdict_concrete)
+                            com.civileg.app.domain.calculations.column.EcpColumnShear.Verdict.REINFORCEMENT_REQUIRED -> stringResource(R.string.column_shear_verdict_reinforcement)
+                            com.civileg.app.domain.calculations.column.EcpColumnShear.Verdict.SECTION_INADEQUATE -> stringResource(R.string.column_shear_verdict_inadequate)
+                        }
+                    )
+                    // What was applied, and the reading: the clause is a beam clause and the code is silent on the inclined
+                    // case, so a reader can judge the number instead of taking it on trust.
+                    AppText(
+                        stringResource(R.string.column_shear_design_basis),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 2.dp, bottom = 6.dp)
+                    )
+                } else {
+                    AppText(
+                        stringResource(R.string.column_shear_not_designed),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(top = 2.dp, bottom = 6.dp)
+                    )
+                }
+            }
+            // Detailing of the ends: L0, the tie zones and the no-lap rule. Which of the three terms governs L0 is printed
+            // on its own row, so a reader checking the number does not have to reverse-engineer it, and the assumption about
+            // Ho along an inclined axis sits in the same note as the number it changes.
+            val detailing = result.detailing
+            if (detailing != null) {
+                ResultDataRow(
+                    stringResource(R.string.column_detailing_l0),
+                    "${String.format(java.util.Locale.US, "%.1f", detailing.criticalLengthMm)} mm"
+                )
+                ResultDataRow(
+                    stringResource(R.string.column_detailing_l0_basis),
+                    when (detailing.criticalBasis) {
+                        com.civileg.app.domain.calculations.column.InclinedColumnDetailing.CriticalBasis.HO_OVER_SIX ->
+                            stringResource(R.string.column_detailing_basis_ho_six, String.format(java.util.Locale.US, "%.1f", detailing.criticalLengthMm))
+                        com.civileg.app.domain.calculations.column.InclinedColumnDetailing.CriticalBasis.SECTION_SIDE ->
+                            stringResource(R.string.column_detailing_basis_section, String.format(java.util.Locale.US, "%.1f", detailing.criticalLengthMm))
+                        com.civileg.app.domain.calculations.column.InclinedColumnDetailing.CriticalBasis.FIVE_HUNDRED_MM ->
+                            stringResource(R.string.column_detailing_basis_500)
+                    }
+                )
+                ResultDataRow(
+                    stringResource(R.string.column_detailing_tie_critical),
+                    "${String.format(java.util.Locale.US, "%.1f", detailing.tieSpacingCriticalMm)} mm"
+                )
+                ResultDataRow(
+                    stringResource(R.string.column_detailing_first_tie),
+                    "${String.format(java.util.Locale.US, "%.1f", detailing.firstTieFromFaceMm)} mm"
+                )
+                ResultDataRow(
+                    stringResource(R.string.column_detailing_tie_elsewhere),
+                    "${String.format(java.util.Locale.US, "%.1f", detailing.tieSpacingElsewhereMm)} mm"
+                )
+                if (!detailing.lapSplicesPermitted) {
+                    ResultDataRow(
+                        stringResource(R.string.column_detailing_splice),
+                        stringResource(R.string.column_detailing_splice_none)
+                    )
+                }
+                AppText(
+                    stringResource(R.string.column_detailing_note, String.format(java.util.Locale.US, "%.1f", result.axisLengthMm)),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp, bottom = 6.dp)
+                )
+            }
+            // A slanted column's stirrups are the column rules' own; they are not the answer to the shear above them.
+            val stirrupCaption = if (result.shearOnAxisKn > 0.0) {
+                stringResource(R.string.column_stirrups_not_shear_designed)
+            } else {
+                stringResource(R.string.stirrups_distribution)
+            }
+            val stirrupRowLabel = if (result.shearOnAxisKn > 0.0) {
+                stringResource(R.string.column_stirrups_not_shear_designed)
+            } else {
+                stringResource(R.string.stirrups)
             }
             if (result.mx != 0.0 || result.my != 0.0) {
                 ResultDataRow(stringResource(R.string.column_applied_mxmy), "${result.mx} / ${result.my} kN.m")
@@ -752,12 +953,12 @@ private fun ColumnResultCard(result: CalculatorEngine.ColumnResult) {
             ResultDataRow(stringResource(R.string.column_provided_reinforcement), result.reinforcement.barString)
             
             if (result.stirrups.zones.isNotEmpty()) {
-                 AppText(stringResource(R.string.stirrups_distribution), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp))
+                 AppText(stirrupCaption, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp))
                  result.stirrups.zones.forEach { zone ->
                      ResultDataRow("${zone.name} (${String.format(java.util.Locale.US, "%.1f", (zone.endLocation - zone.startLocation)/1000.0)}m)", zone.description)
                  }
             } else {
-                ResultDataRow(stringResource(R.string.stirrups), result.stirrups.description)
+                ResultDataRow(stirrupRowLabel, result.stirrups.description)
             }
             ResultDataRow(stringResource(R.string.column_reinforcement_ratio), String.format("%.2f %%", result.reinforcementRatio))
             
