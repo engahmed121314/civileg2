@@ -3575,8 +3575,12 @@ object PdfDrawingGenerator {
         fcu: Double,
         fy: Double,
         isSafe: Boolean,
-        /** Single page verdict. Defaults derive from [isSafe]; callers pass the tri-state text. */
-        verdict: String = if (isSafe) "Result: PASS" else "Result: FAIL (see warnings in the app)",
+        /**
+         * Single page verdict. The default states the status only: this function holds no access to the engine's
+         * reasons, and a sheet that sends the reader to the app for them is a defect in the sheet. A caller that holds
+         * the engine's own sentence passes the full verdict text, which WallOpeningViewModel does.
+         */
+        verdict: String = if (isSafe) "Result: PASS" else "Result: FAIL",
         openingOffsetLeft: Double? = null,
         cover: Double = 25.0,
         lintelDepth: Double = 0.0,
