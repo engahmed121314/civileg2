@@ -575,6 +575,8 @@ class SteelViewModel @Inject constructor(
                     "Plate Width" to "${String.format("%.1f", result.plateWidth)} mm",
                     "Plate Length" to "${String.format("%.1f", result.plateLength)} mm",
                     "Plate Thickness" to "${String.format("%.1f", result.plateThickness)} mm",
+                    "Bearing phi" to String.format("%.2f", result.bearingPhi),
+                    "A2/A1" to String.format("%.2f", result.a2OverA1),
                     "Anchor Bolt Dia" to "${result.anchorBolts.boltDiameter} mm",
                     "Number of Bolts" to "${result.anchorBolts.numberOfBolts}",
                     "Status" to if (result.isSafe) "CHECK PASSES (PRELIMINARY)" else "CHECK FAILS"

@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.ecp
 
+import com.civileg.app.domain.entities.DesignCode
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
@@ -83,7 +84,7 @@ class SteelBasePlateDesignTest {
 
     @Test
     fun designConcentricBasePlate_validInputs_producesResult() {
-        val result = designer.designConcentricBasePlate(defaultConcentricInput())
+        val result = designer.designConcentricBasePlate(defaultConcentricInput(), DesignCode.ACI)
         assertNotNull(result)
         assertTrue("Base plate width > 0", result.plateWidth > 0)
         assertTrue("Base plate length > 0", result.plateLength > 0)
@@ -92,8 +93,8 @@ class SteelBasePlateDesignTest {
 
     @Test
     fun designConcentricBasePlate_largerLoad_requiresThickerPlate() {
-        val light = designer.designConcentricBasePlate(defaultConcentricInput(Pu = 300.0))
-        val heavy = designer.designConcentricBasePlate(defaultConcentricInput(Pu = 2000.0))
+        val light = designer.designConcentricBasePlate(defaultConcentricInput(Pu = 300.0), DesignCode.ACI)
+        val heavy = designer.designConcentricBasePlate(defaultConcentricInput(Pu = 2000.0), DesignCode.ACI)
         assertTrue("Heavy load should require larger dimensions or thickness",
             heavy.plateThickness >= light.plateThickness || heavy.plateWidth >= light.plateWidth)
     }
@@ -104,7 +105,7 @@ class SteelBasePlateDesignTest {
 
     @Test
     fun designEccentricBasePlate_validInputs_producesResult() {
-        val result = designer.designEccentricBasePlate(defaultEccentricInput())
+        val result = designer.designEccentricBasePlate(defaultEccentricInput(), DesignCode.ACI)
         assertNotNull(result)
         assertTrue("Width > 0", result.plateWidth > 0)
         assertTrue("Length > 0", result.plateLength > 0)
@@ -117,7 +118,7 @@ class SteelBasePlateDesignTest {
 
     @Test
     fun designPocketBasePlate_validInputs_producesResult() {
-        val result = designer.designPocketBasePlate(defaultPocketInput())
+        val result = designer.designPocketBasePlate(defaultPocketInput(), DesignCode.ACI)
         assertNotNull(result)
         assertTrue("Pocket depth > 0", result.pocket.pocketDepth > 0)
     }
@@ -128,21 +129,21 @@ class SteelBasePlateDesignTest {
 
     @Test(expected = IllegalArgumentException::class)
     fun designConcentricBasePlate_throwsForZeroFy() {
-        designer.designConcentricBasePlate(defaultConcentricInput(Fy = 0.0))
+        designer.designConcentricBasePlate(defaultConcentricInput(Fy = 0.0), DesignCode.ACI)
     }
 
     @Test(expected = IllegalArgumentException::class)
     fun designConcentricBasePlate_throwsForZeroFpc() {
-        designer.designConcentricBasePlate(defaultConcentricInput(fpc = 0.0))
+        designer.designConcentricBasePlate(defaultConcentricInput(fpc = 0.0), DesignCode.ACI)
     }
 
     @Test(expected = IllegalArgumentException::class)
     fun designConcentricBasePlate_throwsForZeroBf() {
-        designer.designConcentricBasePlate(defaultConcentricInput(bf = 0.0))
+        designer.designConcentricBasePlate(defaultConcentricInput(bf = 0.0), DesignCode.ACI)
     }
 
     @Test(expected = IllegalArgumentException::class)
     fun designConcentricBasePlate_throwsForZeroDc() {
-        designer.designConcentricBasePlate(defaultConcentricInput(dc = 0.0))
+        designer.designConcentricBasePlate(defaultConcentricInput(dc = 0.0), DesignCode.ACI)
     }
 }

@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.entities.CodeReference
+import com.civileg.app.domain.entities.DesignCode
 import kotlin.math.*
 
 /**
@@ -28,6 +29,15 @@ class SteelBasePlateDesign {
         private const val PHI_BEARING_CONCRETE = 0.65  // معامل المقاومة لضغط الخرسانة (AISC 360-16 §J8)
         private const val PHI_BENDING_PLATE = 0.90     // معامل المقاومة لانحناء اللوح (AISC 360-16 §F)
         private const val PHI_TENSION_BOLT = 0.75      // معامل المقاومة لشد البراغي (AISC 360-16 Table J3.2)
+
+        // ===================== ECP 205 LRFD =====================
+        // 8.11 a: φ = 0.6 for bearing on concrete
+        private const val PHI_BEARING_CONCRETE_ECP = 0.60
+        // 8.10.6: shear and tensile strength of anchor bolts and threaded tie rods made from round
+        // steel bars is decreased by 15%
+        private const val ECP_ROUND_BAR_STRENGTH_FACTOR = 0.85
+        // 8.11 b-ii: √(A2/A1) ≤ 2, so A2/A1 is capped at 4
+        private const val MAX_A2_OVER_A1 = 4.0
 
         // ===================== ثوابت التصميم (Design Constants) =====================
         private const val MIN_OVERHANG_C = 50.0       // أقل تبريز (mm) - الحد الأدنى
@@ -134,6 +144,8 @@ class SteelBasePlateDesign {
         val plateThickness: Double,       // سماكة اللوح (mm) - tp
         val maxBearingPressure: Double,   // أقصى ضغط تحمل (MPa)
         val concreteCapacity: Double,     // سعة الخرسانة (MPa)
+        val bearingPhi: Double,           // φ المستخدم في التحمل على الخرسانة
+        val a2OverA1: Double,             // نسبة A2/A1 المستخدمة في √(A2/A1)
         val anchorBolts: AnchorBoltResult, // نتيجة تصميم البراغي
         val grout: GroutResult,           // نتيجة تصميم المونة
         val isSafe: Boolean,              // هل التصميم آمن؟
@@ -153,6 +165,9 @@ class SteelBasePlateDesign {
         val maxBearingPressure: Double,   // أقصى ضغط تحمل (MPa)
         val minBearingPressure: Double,   // أقل ضغط تحمل (MPa) (قد يكون سالب = شد)
         val effectiveBearingLength: Double, // الطول الفعال للتحمل (mm)
+        val concreteCapacity: Double,     // سعة الخرسانة (MPa)
+        val bearingPhi: Double,           // φ المستخدم في التحمل على الخرسانة
+        val a2OverA1: Double,             // نسبة A2/A1 المستخدمة في √(A2/A1)
         val anchorBolts: AnchorBoltResult, // نتيجة تصميم البراغي
         val grout: GroutResult,           // نتيجة تصميم المونة
         val isSafe: Boolean,              // هل التصميم آمن؟
@@ -192,6 +207,7 @@ class SteelBasePlateDesign {
         val dc: Double,             // عمق العمود (mm)
         val Fy: Double,             // إجهاد الخضوع للصلب (MPa)
         val fpc: Double,            // مقاومة ضغط الخرسانة (MPa)
+        val a2OverA1: Double = 2.0, // نسبة مساحة سطح الخرسانة المساندة إلى مساحة اللوح A2/A1 (تُحد ب 4)
         val groutStrength: Double = 0.0, // مقاومة المونة (MPa) - إذا صفر = تساوي الخرسانة
         val overhangC: Double = DEFAULT_OVERHANG_C, // التبريز (mm)
         val numAnchorBolts: Int = 4,       // عدد البراغي
@@ -213,6 +229,7 @@ class SteelBasePlateDesign {
         val dc: Double,             // عمق العمود (mm)
         val Fy: Double,             // إجهاد الخضوع للصلب (MPa)
         val fpc: Double,            // مقاومة ضغط الخرسانة (MPa)
+        val a2OverA1: Double = 2.0, // نسبة مساحة سطح الخرسانة المساندة إلى مساحة اللوح A2/A1 (تُحد ب 4)
         val groutStrength: Double = 0.0, // مقاومة المونة (MPa)
         val overhangC: Double = DEFAULT_OVERHANG_C, // التبريز (mm)
         val boltGrade: BoltGrade = BoltGrade.GRADE_4_6, // درجة البراغي
@@ -257,7 +274,7 @@ class SteelBasePlateDesign {
      * @param input مدخلات التصميم
      * @return نتيجة التصميم الشاملة
      */
-    fun designConcentricBasePlate(input: ConcentricInput): BasePlateResult {
+    fun designConcentricBasePlate(input: ConcentricInput, code: DesignCode): BasePlateResult {
         // ── InputGuard (ADR-010) — ECP 205 ──
         InputGuard.notNull("input", input)
         InputGuard.positive("Fy", input.Fy)
@@ -272,6 +289,11 @@ class SteelBasePlateDesign {
         codeNotes.add(CodeReference.ECP.STEEL_BASE_PLATE)
         codeNotes.add("التصميم حسب AISC 360-16 الفصل 14 و ECP 205")
         codeNotes.add("طريقة التصميم: LRFD (Load and Resistance Factor Design)")
+        addBearingBasisNotes(codeNotes, code)
+        codeNotes.add(String.format(
+            "√(A2/A1) المستخدم = %.3f (A2/A1 = %.2f)",
+            concentrationFactor(input.a2OverA1), input.a2OverA1.coerceIn(1.0, MAX_A2_OVER_A1)
+        ))
 
         // ==================== 1.1 حساب الانحراف المركزي (Eccentricity) ====================
         // e = √(Mux² + Muy²) / Pu  - المعادلة (1)
@@ -291,12 +313,14 @@ class SteelBasePlateDesign {
         // A_req = Pu / (φ * f'c)  - المعادلة (2)
         // مع مراعاة معامل التركيز للخرسانة A2/A1
         val Pu_N = input.Pu * 1000.0 // تحويل kN إلى N
-        val phi_fc = PHI_BEARING_CONCRETE * 0.85 * input.fpc // MPa - φ*0.85*f'c per AISC J8
+        val phiBearing = bearingPhi(code)
+        val phi_fc = phiBearing * 0.85 * input.fpc // MPa - φ*0.85*f'c per AISC J8 / ECP 8.11
 
         // المساحة المطلوبة مع معامل تركيز مقدرة (A2/A1 ≈ 2)
-        // √(A2/A1) ≤ 2 per AISC 360-16 §J8, φPp = φ*0.85*f'c*A1*√(A2/A1) ≤ φ*1.7*f'c*A1
-        val concentrationFactor = min(sqrt(2.0), 2.0)
-        val A_req = Pu_N / (phi_fc * concentrationFactor) // mm²
+        // √(A2/A1) ≤ 2 per AISC 360-16 §J8 / ECP 205 LRFD 8.11 b-ii,
+        // φPp = φ*0.85*f'c*A1*√(A2/A1) ≤ φ*1.7*f'c*A1
+        val concentration = concentrationFactor(input.a2OverA1)
+        val A_req = Pu_N / (phi_fc * concentration) // mm²
 
         codeNotes.add(String.format(
             "المساحة المطلوبة A_req = Pu/(φ·f'c·√(A2/A1)) = %.0f mm²",
@@ -360,8 +384,8 @@ class SteelBasePlateDesign {
         }
 
         // ==================== 1.6 فحص ضغط التحمل على الخرسانة ====================
-        // φ*0.85*f'c*√(A2/A1) ≤ φ*1.7*f'c  - AISC 360-16 §J8
-        val concreteCapacity = phi_fc * concentrationFactor
+        // φ*0.85*f'c*√(A2/A1) ≤ φ*1.7*f'c  - AISC 360-16 §J8 / ECP 205 LRFD 8.11 b-ii
+        val concreteCapacity = phi_fc * concentration
         val bearingRatio = maxBearingPressure / concreteCapacity
 
         if (bearingRatio > 1.0) {
@@ -431,7 +455,8 @@ class SteelBasePlateDesign {
             boltGrade = input.boltGrade,
             boltDiameter = input.boltDiameter,
             numBolts = input.numAnchorBolts,
-            isHookedBolt = input.isHookedBolt
+            isHookedBolt = input.isHookedBolt,
+            code = code
         )
 
         // ==================== 1.9 تصميم المونة ====================
@@ -460,6 +485,8 @@ class SteelBasePlateDesign {
             plateThickness = tp,
             maxBearingPressure = maxBearingPressure,
             concreteCapacity = concreteCapacity,
+            bearingPhi = phiBearing,
+            a2OverA1 = input.a2OverA1.coerceIn(1.0, MAX_A2_OVER_A1),
             anchorBolts = anchorBolts,
             grout = grout,
             isSafe = isSafe,
@@ -489,7 +516,7 @@ class SteelBasePlateDesign {
      * @param input مدخلات التصميم
      * @return نتيجة التصميم
      */
-    fun designEccentricBasePlate(input: EccentricInput): EccentricBasePlateResult {
+    fun designEccentricBasePlate(input: EccentricInput, code: DesignCode): EccentricBasePlateResult {
         // ── InputGuard (ADR-010) — ECP 205 ──
         InputGuard.notNull("input", input)
         InputGuard.positive("Fy", input.Fy)
@@ -504,6 +531,11 @@ class SteelBasePlateDesign {
         codeNotes.add(CodeReference.ECP.STEEL_BASE_PLATE)
         codeNotes.add("التصميم حسب AISC 360-16 الفصل 14 و ECP 205 - قاعدة غير مركزية")
         codeNotes.add("طريقة التصميم: LRFD")
+        addBearingBasisNotes(codeNotes, code)
+        codeNotes.add(String.format(
+            "√(A2/A1) المستخدم = %.3f (A2/A1 = %.2f)",
+            concentrationFactor(input.a2OverA1), input.a2OverA1.coerceIn(1.0, MAX_A2_OVER_A1)
+        ))
 
         // ==================== 2.1 تحويل الوحدات ====================
         val Pu_N = input.Pu * 1000.0 // kN → N
@@ -595,9 +627,10 @@ class SteelBasePlateDesign {
         }
 
         // ==================== 2.6 فحص ضغط التحمل ====================
-        val phi_fc = PHI_BEARING_CONCRETE * input.fpc
-        val concentrationFactor = min(sqrt(2.0), 2.0)
-        val concreteCapacity = phi_fc * concentrationFactor
+        val phiBearing = bearingPhi(code)
+        val phi_fc = phiBearing * 0.85 * input.fpc // MPa - φ*0.85*f'c (ECP 205 LRFD 8.11 / AISC 360 J8)
+        val concentration = concentrationFactor(input.a2OverA1)
+        val concreteCapacity = phi_fc * concentration
 
         if (maxBearingPressure > concreteCapacity) {
             warnings.add(String.format(
@@ -652,7 +685,8 @@ class SteelBasePlateDesign {
             boltGrade = input.boltGrade,
             boltDiameter = input.boltDiameter,
             numBolts = numBolts,
-            isHookedBolt = true
+            isHookedBolt = true,
+            code = code
         )
 
         // ==================== 2.9 تصميم المونة ====================
@@ -683,6 +717,9 @@ class SteelBasePlateDesign {
             maxBearingPressure = maxBearingPressure,
             minBearingPressure = minBearingPressure,
             effectiveBearingLength = effectiveBearingLength,
+            concreteCapacity = concreteCapacity,
+            bearingPhi = phiBearing,
+            a2OverA1 = input.a2OverA1.coerceIn(1.0, MAX_A2_OVER_A1),
             anchorBolts = anchorBolts,
             grout = grout,
             isSafe = isSafe,
@@ -710,7 +747,7 @@ class SteelBasePlateDesign {
      * @param input مدخلات التصميم
      * @return نتيجة التصميم
      */
-    fun designPocketBasePlate(input: PocketInput): PocketBasePlateResult {
+    fun designPocketBasePlate(input: PocketInput, code: DesignCode): PocketBasePlateResult {
         // ── InputGuard (ADR-010) — ECP 205 ──
         InputGuard.notNull("input", input)
         InputGuard.positive("Fy", input.Fy)
@@ -722,6 +759,7 @@ class SteelBasePlateDesign {
 
         codeNotes.add("التصميم حسب ECP 205 و PCI Design Handbook - قاعدة جيب")
         codeNotes.add("يُستخدم في وصلات الأعمدة المسبقة الصب")
+        addAnchorBasisNotes(codeNotes, code)
 
         // ==================== 3.1 حساب أبعاد اللوح ====================
         val c = DEFAULT_OVERHANG_C
@@ -789,7 +827,8 @@ class SteelBasePlateDesign {
             boltGrade = input.boltGrade,
             boltDiameter = input.boltDiameter,
             numBolts = 4,
-            isHookedBolt = true
+            isHookedBolt = true,
+            code = code
         )
 
         // ==================== 3.5 تصميم المونة ====================
@@ -856,7 +895,8 @@ class SteelBasePlateDesign {
         boltGrade: BoltGrade,
         boltDiameter: Double,
         numBolts: Int,
-        isHookedBolt: Boolean
+        isHookedBolt: Boolean,
+        code: DesignCode
     ): AnchorBoltResult {
         // ==================== 4.1 حساب مساحة البرغي ====================
         // Ab = π × db² / 4  (مساحة الاسمية)
@@ -864,18 +904,18 @@ class SteelBasePlateDesign {
 
         // ==================== 4.2 حساب سعة الشد ====================
         // C-73: φRn = φ × Fnt × Ab — AISC 360-16 Table J3.2,
-        // adopted basis (ECP 205 text not available). Anchor-rod tensile strength uses
+        // adopted basis. Anchor-rod tensile strength uses
         // Fnt = 0.75×Fu (Table J3.2 ratio: A325 620/830 ≈ 0.75, A490 780/1040 = 0.75;
         // consistent with AISC Design Guide 1 for anchor rods). Was φ × Fu × Ab —
         // overstated tension capacity by 33%.
-        val fnt = 0.75 * boltGrade.fu
-        val tensionCapacity = PHI_TENSION_BOLT * fnt * Ab / 1000.0 // kN
+        // ECP 205 LRFD 8.10.6: 15% decrease for anchor bolts and threaded tie rods of round bars.
+        val tensionCapacity = calculateBoltTensionCapacity(boltDiameter, boltGrade.fu, code)
 
         // ==================== 4.3 حساب سعة القص ====================
         // C-73: φRn = φ × Fnv × Ab, Fnv = 0.45×Fu (Table J3.2 Group A ratio 372/830,
         // threads not excluded), adopted basis. Was 0.4×Fu (unsourced).
-        val fnv = 0.45 * boltGrade.fu
-        val shearCapacity = PHI_TENSION_BOLT * fnv * Ab / 1000.0 // kN
+        // ECP 205 LRFD 8.10.6: 15% decrease, same as tension.
+        val shearCapacity = calculateBoltShearCapacity(boltDiameter, boltGrade.fu, code)
 
         // ==================== 4.4 حساب القوى المؤثرة على كل برغي ====================
         // الشد في البراغي ناتج عن العزوم
@@ -1038,13 +1078,14 @@ class SteelBasePlateDesign {
      * @param fu إجهاد الشد الأقصى (MPa)
      * @return سعة الشد (kN)
      */
-    fun calculateBoltTensionCapacity(diameter: Double, fu: Double): Double {
+    fun calculateBoltTensionCapacity(diameter: Double, fu: Double, code: DesignCode = DesignCode.ACI): Double {
         // ── InputGuard (ADR-010) — ECP 205 ──
         InputGuard.positive("diameter", diameter)
         InputGuard.positive("fu", fu)
         val Ab = calculateBoltArea(diameter)
         // C-73: Fnt = 0.75×Fu (Table J3.2 ratio / AISC DG1 anchor rods, adopted basis)
-        return PHI_TENSION_BOLT * 0.75 * fu * Ab / 1000.0 // kN
+        // ECP 205 LRFD 8.10.6: 15% decrease for anchor bolts / threaded tie rods of round bars
+        return PHI_TENSION_BOLT * 0.75 * fu * Ab / 1000.0 * anchorStrengthFactor(code) // kN
     }
 
     /**
@@ -1057,13 +1098,66 @@ class SteelBasePlateDesign {
      * @param fu إجهاد الشد الأقصى (MPa)
      * @return سعة القص (kN)
      */
-    fun calculateBoltShearCapacity(diameter: Double, fu: Double): Double {
+    fun calculateBoltShearCapacity(diameter: Double, fu: Double, code: DesignCode = DesignCode.ACI): Double {
         // ── InputGuard (ADR-010) — ECP 205 ──
         InputGuard.positive("diameter", diameter)
         InputGuard.positive("fu", fu)
         val Ab = calculateBoltArea(diameter)
         // C-73: Fnv = 0.45×Fu (Table J3.2 Group A ratio, adopted basis)
-        return PHI_TENSION_BOLT * 0.45 * fu * Ab / 1000.0 // kN
+        // ECP 205 LRFD 8.10.6: 15% decrease, same as tension
+        return PHI_TENSION_BOLT * 0.45 * fu * Ab / 1000.0 * anchorStrengthFactor(code) // kN
+    }
+
+    // ============================================================================
+    // =========== 7. أساس الكود (Code Basis) =====================================
+    // ============================================================================
+
+    /**
+     * φ للتحمل على الخرسانة حسب الكود المختار
+     * ECP 205 LRFD 8.11 a: 0.6 / AISC 360 J8: 0.65
+     */
+    private fun bearingPhi(code: DesignCode): Double = when (code) {
+        DesignCode.ECP -> PHI_BEARING_CONCRETE_ECP
+        DesignCode.ACI, DesignCode.SBC -> PHI_BEARING_CONCRETE
+    }
+
+    /**
+     * √(A2/A1) محدودة ب 2، فلا تتجاوز المقاومة 0.85 f'c (2A1)
+     * √(A2/A1), capped at 2 so the strength never exceeds 0.85 f'c (2 A1)
+     */
+    private fun concentrationFactor(a2OverA1: Double): Double =
+        min(sqrt(a2OverA1.coerceIn(1.0, MAX_A2_OVER_A1)), 2.0)
+
+    /**
+     * ECP 205 LRFD 8.10.6: تخفيض 15% لبراغي الارتكاز وأسياخ الربط الملولبة من أسياخ مستديرة
+     */
+    private fun anchorStrengthFactor(code: DesignCode): Double =
+        if (code == DesignCode.ECP) ECP_ROUND_BAR_STRENGTH_FACTOR else 1.0
+
+    /**
+     * يسمي أساس التحمل على الخرسانة والبند الذي جاء منه على الكارت
+     */
+    private fun addBearingBasisNotes(notes: MutableList<String>, code: DesignCode) {
+        when (code) {
+            DesignCode.ECP -> notes.add(
+                "التحمل على الخرسانة: ECP 205 LRFD 8.11 — φ = 0.60، Pp = 0.85 f'c A1 √(A2/A1) ≤ 0.85 f'c (2A1)"
+            )
+            DesignCode.ACI, DesignCode.SBC -> notes.add(
+                "التحمل على الخرسانة: AISC 360 J8 — φ = 0.65، Pp = 0.85 f'c A1 √(A2/A1) ≤ 0.85 f'c (2A1)"
+            )
+        }
+        addAnchorBasisNotes(notes, code)
+    }
+
+    /**
+     * يسمي أساس مقاومة براغي الارتكاز على الكارت
+     */
+    private fun addAnchorBasisNotes(notes: MutableList<String>, code: DesignCode) {
+        if (code == DesignCode.ECP) {
+            notes.add(
+                "براغي الارتكاز: ECP 205 LRFD 8.10.6 — مقاومة الشد والقص للأجزاء الملولبة من أسياخ مستديرة تُخفض 15% (عامل 0.85)"
+            )
+        }
     }
 
     /**
@@ -1132,7 +1226,7 @@ class SteelBasePlateDesign {
      * التحقق من سعة ضغط الخرسانة
      * Check concrete bearing capacity
      *
-     * المرجع: AISC 360-16 §J8
+     * المرجع: AISC 360-16 §J8 / ECP 205 LRFD 8.11
      * φPp = φ × 0.85 × fc' × A1 × √(A2/A1) ≤ φ × 1.7 × fc' × A1
      *
      * @param Pu القوة المحورية (kN)
@@ -1145,23 +1239,21 @@ class SteelBasePlateDesign {
         Pu: Double,
         fpc: Double,
         A1: Double,
-        A2: Double = 0.0
+        A2: Double = 0.0,
+        code: DesignCode = DesignCode.ACI
     ): Pair<Double, Double> {
         // ── InputGuard (ADR-010) — ECP 205 ──
         InputGuard.positive("fpc", fpc)
         InputGuard.positive("A1", A1)
+        val phiBearing = bearingPhi(code)
         // معامل التركيز √(A2/A1) ≤ 2
-        val concentrationFactor = if (A2 > A1) {
-            min(sqrt(A2 / A1), 2.0)
-        } else {
-            1.0
-        }
+        val concentration = concentrationFactor(if (A2 > A1) A2 / A1 else 1.0)
 
         // سعة التحمل: φ × 0.85 × fc' × A1 × √(A2/A1)
-        val capacity = PHI_BEARING_CONCRETE * 0.85 * fpc * A1 * concentrationFactor / 1000.0 // kN
+        val capacity = phiBearing * 0.85 * fpc * A1 * concentration / 1000.0 // kN
 
         // الحد الأقصى: φ × 1.7 × fc' × A1
-        val maxCapacity = PHI_BEARING_CONCRETE * 1.7 * fpc * A1 / 1000.0 // kN
+        val maxCapacity = phiBearing * 1.7 * fpc * A1 / 1000.0 // kN
 
         val finalCapacity = min(capacity, maxCapacity)
         val utilizationRatio = if (finalCapacity > 0) Pu / finalCapacity else Double.MAX_VALUE
@@ -1194,6 +1286,8 @@ class SteelBasePlateDesign {
         sb.appendLine("─── ضغط التحمل (Bearing Pressure) ───")
         sb.appendLine(String.format("  أقصى ضغط تحمل           = %.2f MPa", result.maxBearingPressure))
         sb.appendLine(String.format("  سعة الخرسانة            = %.2f MPa", result.concreteCapacity))
+        sb.appendLine(String.format("  φ للتحمل على الخرسانة     = %.2f", result.bearingPhi))
+        sb.appendLine(String.format("  √(A2/A1)                = %.3f", concentrationFactor(result.a2OverA1)))
         sb.appendLine(String.format("  معامل الاستغلال          = %.2f", result.utilizationRatio))
         sb.appendLine()
 

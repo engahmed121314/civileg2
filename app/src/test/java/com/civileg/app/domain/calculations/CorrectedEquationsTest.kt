@@ -415,7 +415,7 @@ class CorrectedEquationsTest {
             boltDiameter = 20.0, isHookedBolt = true
         )
 
-        val result = basePlate.designConcentricBasePlate(input)
+        val result = basePlate.designConcentricBasePlate(input, DesignCode.ACI)
 
         // e = (200 * 1000) / 500 = 400 mm
         // B ≈ 200 + 2*75 = 350 (or larger if area scaled)

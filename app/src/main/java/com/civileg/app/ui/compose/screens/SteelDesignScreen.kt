@@ -2040,6 +2040,7 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
     var momentM by remember { mutableStateOf("0") }
     var fpc by remember { mutableStateOf("25") }
     var fy by remember { mutableStateOf("250") }
+    var a2OverA1 by remember { mutableStateOf("2.0") }
     var basePlateType by remember { mutableIntStateOf(0) }
     val basePlateTypes = listOf(stringResource(R.string.steel_baseplate_concentric), stringResource(R.string.steel_baseplate_eccentric), stringResource(R.string.steel_baseplate_pocket))
     var expandedBoltGrade by remember { mutableStateOf(false) }
@@ -2077,7 +2078,7 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
                 DesignCode.entries.forEach { code ->
                     FilterChip(
                         selected = selectedCode == code,
-                        onClick = { selectedCode = code },
+                        onClick = { selectedCode = code; bpResult = null },
                         label = { AppText(code.name, fontSize = AppFontSize.Caption) }
                     )
                 }
@@ -2118,6 +2119,9 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SteelInputField(fpc, stringResource(R.string.steel_fcu_mpa), { fpc = it }, Modifier.weight(1f))
                         SteelInputField(fy, stringResource(R.string.steel_fy_mpa), { fy = it }, Modifier.weight(1f))
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SteelInputField(a2OverA1, "A2/A1", { a2OverA1 = it }, Modifier.weight(1f))
                     }
 
                     AppText(stringResource(R.string.steel_anchor_bolt_grade), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Medium)
@@ -2169,9 +2173,10 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
                             dc = dc.toDoubleOrNull() ?: 300.0,
                             Fy = fy.toDoubleOrNull() ?: 250.0,
                             fpc = fpc.toDoubleOrNull() ?: 25.0,
+                            a2OverA1 = a2OverA1.toDoubleOrNull() ?: 2.0,
                             boltGrade = boltGrade
                         )
-                        bpResult = designer.designConcentricBasePlate(input)
+                        bpResult = designer.designConcentricBasePlate(input, selectedCode)
                     }
                     1 -> {
                         // Eccentric
@@ -2184,9 +2189,10 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
                             dc = dc.toDoubleOrNull() ?: 300.0,
                             Fy = fy.toDoubleOrNull() ?: 250.0,
                             fpc = fpc.toDoubleOrNull() ?: 25.0,
+                            a2OverA1 = a2OverA1.toDoubleOrNull() ?: 2.0,
                             boltGrade = boltGrade
                         )
-                        bpResult = designer.designEccentricBasePlate(input)
+                        bpResult = designer.designEccentricBasePlate(input, selectedCode)
                     }
                     2 -> {
                         // Pocket
@@ -2201,7 +2207,7 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
                             fpc = fpc.toDoubleOrNull() ?: 25.0,
                             boltGrade = boltGrade
                         )
-                        bpResult = designer.designPocketBasePlate(input)
+                        bpResult = designer.designPocketBasePlate(input, selectedCode)
                     }
                 }
             },
@@ -2276,10 +2282,20 @@ private fun BasePlateConcentricResultCard(
                 }
             }
 
+            // Code notes: the basis each printed number comes from
+            if (res.codeNotes.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(8.dp))
+                AppText(stringResource(R.string.steel_code_notes), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.primary)
+                res.codeNotes.forEach { note ->
+                    AppTextBlock(note, fontSize = AppFontSize.Caption, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 2.dp))
+                }
+            }
+
             // Calculation formulas for concentric base plate
             Spacer(modifier = Modifier.height(8.dp))
             AppText(stringResource(R.string.steel_calculation_formulas), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.secondary)
             FormulaText("A_req = Pu / (φ × 0.85 × f'c × √(A2/A1))")
+            FormulaText("φPp = φ × 0.85 × f'c × √(A2/A1) ≤ φ × 1.7 × f'c   φ = ${String.format("%.2f", res.bearingPhi)}")
             FormulaText("tp = √(2 × Pu × λ² / (φ × Fy × B × L))")
             FormulaText("f_pu = P/(B×L) × (1 + 6e/B)")
 
@@ -2327,6 +2343,7 @@ private fun BasePlateEccentricResultCard(
             ResultRow(stringResource(R.string.steel_thickness_mm), "${res.plateThickness.toInt()} mm")
             ResultRow(stringResource(R.string.steel_max_bearing_pressure), "${String.format("%.2f", res.maxBearingPressure)} MPa")
             ResultRow(stringResource(R.string.steel_min_bearing_pressure), "${String.format("%.2f", res.minBearingPressure)} MPa")
+            ResultRow(stringResource(R.string.steel_concrete_capacity), "${String.format("%.2f", res.concreteCapacity)} MPa")
             ResultRow(stringResource(R.string.steel_effective_bearing_length), "${res.effectiveBearingLength.toInt()} mm")
             ResultRow(stringResource(R.string.steel_bolt_count), "${res.anchorBolts.numberOfBolts}")
             ResultRow(stringResource(R.string.steel_bolt_dia), "M${res.anchorBolts.boltDiameter.toInt()}")
@@ -2354,11 +2371,21 @@ private fun BasePlateEccentricResultCard(
                 }
             }
 
+            // Code notes: the basis each printed number comes from
+            if (res.codeNotes.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(8.dp))
+                AppText(stringResource(R.string.steel_code_notes), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.primary)
+                res.codeNotes.forEach { note ->
+                    AppTextBlock(note, fontSize = AppFontSize.Caption, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 2.dp))
+                }
+            }
+
             // Calculation formulas for eccentric base plate
             Spacer(modifier = Modifier.height(8.dp))
             AppText(stringResource(R.string.steel_calculation_formulas), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.secondary)
             FormulaText("f_max = P/(B×L) × (1 + 6e/L)")
             FormulaText("f_min = P/(B×L) × (1 - 6e/L)")
+            FormulaText("φPp = φ × 0.85 × f'c × √(A2/A1) ≤ φ × 1.7 × f'c   φ = ${String.format("%.2f", res.bearingPhi)}")
             FormulaText("tp = λ × √(2 × Pu × momentFactor / (0.9 × Fy × B × L))")
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -2419,6 +2446,15 @@ private fun BasePlatePocketResultCard(
                 AppText(stringResource(R.string.steel_warnings), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small, color = Color(0xFFF57C00))
                 res.warnings.forEach { warning ->
                     AppTextBlock(warning, fontSize = AppFontSize.Caption, color = Color(0xFFF57C00), modifier = Modifier.padding(top = 2.dp))
+                }
+            }
+
+            // Code notes: the basis each printed number comes from
+            if (res.codeNotes.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(8.dp))
+                AppText(stringResource(R.string.steel_code_notes), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.primary)
+                res.codeNotes.forEach { note ->
+                    AppTextBlock(note, fontSize = AppFontSize.Caption, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 2.dp))
                 }
             }
 
