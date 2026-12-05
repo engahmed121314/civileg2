@@ -31,6 +31,13 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
     val out = File(context.filesDir, "drawing-samples/$folder").apply { mkdirs() }
     private val documents: File = context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS)!!.apply { mkdirs() }
     val failures = ArrayList<String>()
+    /** Presses that went through the choke point in this run, and how long the guard itself cost. Written by finish(). */
+    var presses = 0
+        private set
+    var pressesThroughTheGuard = 0
+        private set
+    var guardMillis = 0L
+        private set
     var lastDump: String = ""
 
     private fun localized(l: Locale): Context {
@@ -316,6 +323,8 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
      * press could still reach nothing.
      */
     private fun press(target: SemanticsNodeInteraction, what: String) {
+        val startedAt = android.os.SystemClock.elapsedRealtime()
+        presses++
         val n = target.fetchSemanticsNode()
         val page = activityRoot()
         val inDialog = page != null && rootOf(n).boundsInRoot != page.boundsInRoot
@@ -334,6 +343,8 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         }
         target.performClick()
         rule.waitForIdle()
+        pressesThroughTheGuard++
+        guardMillis += android.os.SystemClock.elapsedRealtime() - startedAt
     }
 
     /**
@@ -341,11 +352,15 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
      * target of its own - through the same verdict, so the two kinds of press cannot drift apart.
      */
     private fun pressOnClick(target: SemanticsNodeInteraction, what: String) {
+        val startedAt = android.os.SystemClock.elapsedRealtime()
+        presses++
         val n = target.fetchSemanticsNode()
         val v = verdict(n.boundsInRoot)
         if (!v.reachable) throw AssertionError("press (semantics action) unreachable: " + what + " " + v.text())
         target.performSemanticsAction(SemanticsActions.OnClick)
         rule.waitForIdle()
+        pressesThroughTheGuard++
+        guardMillis += android.os.SystemClock.elapsedRealtime() - startedAt
     }
 
     fun scrollTo(m: SemanticsMatcher) {
@@ -573,8 +588,16 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         }
     }
     fun finish() {
-        File(out, "failures.txt").writeText(if (failures.isEmpty()) "none" else failures.joinToString("\n"))
-        if (failures.isNotEmpty()) throw AssertionError(failures.joinToString("\n"))
+        // The press count and what the guard cost are part of the run's record, not a guess about it: a guard that is
+        // right but slow gets switched off by whoever hits the timeout next, and the numbers have to exist before
+        // anyone can argue about the cost.
+        val pressesLine = "presses=" + presses + " guarded=" + pressesThroughTheGuard + " guardMillis=" + guardMillis
+        val body = if (failures.isEmpty()) "none" else failures.joinToString("\n")
+        File(out, "failures.txt").writeText(body + "\n" + pressesLine + "\n")
+        if (presses != pressesThroughTheGuard) {
+            failures += "GUARD: " + presses + " presses, " + pressesThroughTheGuard + " of them through the guard"
+        }
+        if (failures.isNotEmpty()) throw AssertionError(failures.joinToString("\n") + "\n" + pressesLine)
     }
     fun declineDonation() {
         rule.waitForIdle()
