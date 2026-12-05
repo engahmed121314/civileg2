@@ -470,7 +470,9 @@ fun AppNavigation(
                     val projectId = backStackEntry.arguments?.getString("projectId")?.toLongOrNull() ?: 0L
                     Plan2DScreen(
                         projectId = projectId,
-                        onNavigateBack = { navController.popBackStack() }
+                        onNavigateBack = { navController.popBackStack() },
+                        // The element's page, opened by the design it is drawn from.
+                        onOpenDesign = { designId -> navController.navigate("design_result/$designId") }
                     )
                 }
                 composable(AppScreen.RebarTool.route) {
