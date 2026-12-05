@@ -3,6 +3,7 @@ package com.civileg.app.db
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -246,6 +247,64 @@ class MigrationTest {
     fun testMigration13To14() {
         Migrations.MIGRATION_13_14.migrate(database)
         assertTrue(hasTable("exports"))
+    }
+
+    /**
+     * The plan element gains a footprint and a design link, and the plan header gains its layers.
+     *
+     * The row is inserted at the version 15 shape - a grid position and nothing else - and then read
+     * back after the migration, because a migration that only changes a version number is a migration
+     * nobody has run. The backfill is the part worth asserting: every element that existed before the
+     * footprint columns did is at its grid position by definition, so toI/toJ must equal gridI/gridJ.
+     */
+    @Test
+    fun testMigration15To16() {
+        val upTo15 = arrayOf(
+            Migrations.MIGRATION_6_7,
+            Migrations.MIGRATION_7_8,
+            Migrations.MIGRATION_8_9,
+            Migrations.MIGRATION_9_10,
+            Migrations.MIGRATION_10_11,
+            Migrations.MIGRATION_11_12,
+            Migrations.MIGRATION_12_13,
+            Migrations.MIGRATION_13_14,
+            Migrations.MIGRATION_14_15
+        )
+        for (migration in upTo15) migration.migrate(database)
+
+        database.execSQL("INSERT INTO projects (id, name, createdAt, updatedAt) VALUES (1, 'Plan 2D project', 1000, 1000)")
+        database.execSQL(
+            "INSERT INTO plan_2d (projectId, gridXSpansJson, gridYSpansJson, typesJson, nextElementId, " +
+                "columnMarkHighWater, footingMarkHighWater, schemaVersion, updatedAt) " +
+                "VALUES (1, '[6000, 6000]', '[5000]', '{}', 2, 1, 0, 1, 1000)"
+        )
+        database.execSQL(
+            "INSERT INTO plan_2d_elements (projectId, elementId, kind, typeId, gridI, gridJ, markNumber) " +
+                "VALUES (1, 1, 'COLUMN', 'C300', 2, 3, 1)"
+        )
+
+        Migrations.MIGRATION_15_16.migrate(database)
+
+        val project = database.query("SELECT name FROM projects WHERE id = 1")
+        assertTrue("the project must survive the migration", project.moveToFirst())
+        assertEquals("Plan 2D project", project.getString(0))
+        project.close()
+
+        val element = database.query(
+            "SELECT gridI, gridJ, toI, toJ, designId FROM plan_2d_elements WHERE projectId = 1"
+        )
+        assertTrue("the element must survive the migration", element.moveToFirst())
+        assertEquals("gridI is unchanged", 2, element.getInt(0))
+        assertEquals("gridJ is unchanged", 3, element.getInt(1))
+        assertEquals("toI is backfilled from gridI", 2, element.getInt(2))
+        assertEquals("toJ is backfilled from gridJ", 3, element.getInt(3))
+        assertTrue("an element migrated from 15 has no design link", element.isNull(4))
+        element.close()
+
+        val plan = database.query("SELECT layersJson FROM plan_2d WHERE projectId = 1")
+        assertTrue("the plan header must survive the migration", plan.moveToFirst())
+        assertEquals("the layers column defaults to empty", "", plan.getString(0))
+        plan.close()
     }
 
     @Test
