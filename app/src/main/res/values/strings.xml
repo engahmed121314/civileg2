@@ -3631,4 +3631,22 @@
     <string name="frame_slender_reason_not_vertical">the column is not vertical</string>
     <string name="frame_slender_reason_geometry">the column length is missing</string>
     <string name="frame_slender_reason_alpha">no beam at a free end, so the stiffness ratio cannot be formed</string>
+    <string name="qt_tool_rebar_substitution_title">Rebar Substitution</string>
+    <string name="qt_tool_rebar_substitution_sub">Equivalent bars for a new diameter</string>
+    <string name="qt_tool_concrete_batch_title">Concrete Batch</string>
+    <string name="qt_tool_concrete_batch_sub">Cement, sand, gravel and water per volume</string>
+    <string name="qt_tool_pre_dimension_title">Pre-Dimension</string>
+    <string name="qt_tool_pre_dimension_sub">First-estimate member sizes</string>
+    <string name="qt_tool_slope_level_title">Slope / Level</string>
+    <string name="qt_tool_slope_level_sub">Slope, fall and levels</string>
+    <string name="qt_tool_earthwork_title">Earthwork</string>
+    <string name="qt_tool_earthwork_sub">Excavation and backfill volumes</string>
+    <string name="qt_tool_formwork_title">Formwork</string>
+    <string name="qt_tool_formwork_sub">Formwork areas and quantities</string>
+    <string name="qt_tool_masonry_title">Masonry</string>
+    <string name="qt_tool_masonry_sub">Bricks and mortar for a wall</string>
+    <string name="qt_tool_plaster_paint_title">Plaster / Paint</string>
+    <string name="qt_tool_plaster_paint_sub">Plaster and paint quantities</string>
+    <string name="qt_group_design_title">Design quick tools</string>
+    <string name="qt_group_site_title">Site and quantity tools</string>
 </resources>
