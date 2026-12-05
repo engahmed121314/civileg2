@@ -62,7 +62,7 @@ class SBCCombinedFootingHandCheckTest {
     }
 
     // Geometry around d/2 = 257.5 (d = 515, qu = 276.85, 400x400 column), 22.6.4.1 printed. A cut edge removes its side of the perimeter
-    // and the area inside the section is along*across; interior alpha_s 40, one cut edge 30; two or more cut edges are not assessed (assessed = false).
+    // and the area inside the section is along*across; alpha_s 40 with no cut edge, 30 with one, 20 with two or more (22.6.5.3).
     @Test fun sectionGeometryAroundHalfD() {
         val f = SBCFooting()
         // end overhang 300 >= d/2, width 2100: 4 sides, bo 3660, Vu 768.2 kN, 0.408 MPa
@@ -73,13 +73,20 @@ class SBCCombinedFootingHandCheckTest {
         f.checkPunchingAtFootingEnd(30.0, 400.0, 400.0, 515.0, 1000.0, 276.85, 200.0, 2100.0).let {
             assertEquals(2630.0, it.criticalPerimeter, 0.01); assertEquals(0.578, it.appliedShear, 0.003)
         }
-        // width 800: both side margins 200 < d/2: no verified method -> assessed = false, reason given (neither PASS nor FAIL)
+        // width 800: both side margins 200 < d/2, so both side edges cut the perimeter: bo = 2 x across = 1600 mm, alpha_s 20 (22.6.5.3).
+        //   along = 915, across = 800; Vu = 1500 - 276.85 x 0.915 x 0.800 = 1297.3 kN -> vu = 1297.3e3/(1600 x 515) = 1.574 MPa
+        //   vc term (c) = 0.083 (2 + 20 x 515/1600) x 4.899 = 3.43 > 1.617, so phi vc = 1.2125 MPa: FAIL.
         f.checkPunchingAtFootingEnd(30.0, 400.0, 400.0, 515.0, 1500.0, 276.85, 750.0, 800.0).let {
-            assertEquals(false, it.assessed); assertEquals(true, it.isSafe); assertEquals(true, it.notAssessedReason!!.contains("not assessed"))
+            assertEquals(true, it.assessed); assertEquals(1600.0, it.criticalPerimeter, 0.01)
+            assertEquals(1.574, it.appliedShear, 0.003); assertEquals(1.2125, it.shearCapacity, 0.002)
+            assertFalse(it.isSafe)
         }
-        // end overhang 150 on that narrow strip: also unsupported
+        // end overhang 150 on that narrow strip: three cut edges, alpha_s 20, only the far side of the section is left:
+        //   along = 807.5, across = 800, bo = 2 (807.5 + 800) - 800 - 2 x 807.5 = 800 mm
+        //   Vu = 1000 - 276.85 x 0.8075 x 0.800 = 821.2 kN -> vu = 821.2e3/(800 x 515) = 1.994 MPa: FAIL.
         f.checkPunchingAtFootingEnd(30.0, 400.0, 400.0, 515.0, 1000.0, 276.85, 150.0, 800.0).let {
-            assertEquals(false, it.assessed); assertEquals(true, it.isSafe); assertEquals(true, it.notAssessedReason!!.contains("not assessed"))
+            assertEquals(true, it.assessed); assertEquals(800.0, it.criticalPerimeter, 0.01)
+            assertEquals(1.994, it.appliedShear, 0.003); assertFalse(it.isSafe)
         }
         // width 915 (margin 257.5 = d/2): not cut, full section
         f.checkPunchingAtFootingEnd(30.0, 400.0, 400.0, 515.0, 1500.0, 276.85, 750.0, 915.0).let {
@@ -87,8 +94,8 @@ class SBCCombinedFootingHandCheckTest {
         }
     }
 
-    // One cut edge at EACH end column is two separate supported cases (alpha_s 30 each), not a multiple cut on one column.
-    // Multiple cuts on ONE column's own perimeter (both side edges, or end edge plus a side edge) are not assessed.
+    // One cut edge at EACH end column is two separate cases (alpha_s 30 each), not a multiple cut on one column.
+    // Multiple cuts on ONE column's own perimeter (both side edges, or end edge plus a side edge) take alpha_s 20.
     @Test fun oneCutAtEachEndIsAssessedButMultipleCutsAtOneColumnIsNot() {
         val f = SBCFooting()
         val left = f.checkPunchingAtFootingEnd(30.0, 400.0, 400.0, 515.0, 1000.0, 276.85, 150.0, 2100.0)
@@ -96,10 +103,13 @@ class SBCCombinedFootingHandCheckTest {
         listOf(left, right).forEach {
             assertEquals(true, it.assessed); assertEquals(2530.0, it.criticalPerimeter, 0.01); assertEquals(0.610, it.appliedShear, 0.003)
         }
-        // end edge (150 < d/2) plus both side edges (margin 200 < d/2) on the same column: not assessed
-        f.checkPunchingAtFootingEnd(30.0, 400.0, 400.0, 515.0, 1000.0, 276.85, 150.0, 800.0).let { assertEquals(false, it.assessed) }
-        // both side edges only (end overhang 750 >= d/2): still two cut edges on one column, not assessed
-        f.checkPunchingAtFootingEnd(30.0, 400.0, 400.0, 515.0, 1000.0, 276.85, 750.0, 800.0).let { assertEquals(false, it.assessed) }
+        // end edge (150 < d/2) plus both side edges (margin 200 < d/2) on the same column: alpha_s 20, computed (bo 800, 1.994 MPa)
+        f.checkPunchingAtFootingEnd(30.0, 400.0, 400.0, 515.0, 1000.0, 276.85, 150.0, 800.0).let { assertEquals(true, it.assessed); assertEquals(800.0, it.criticalPerimeter, 0.01) }
+        // both side edges only (end overhang 750 >= d/2): two cut edges, alpha_s 20, bo 1600 mm, Vu 797.3 kN, 0.968 MPa against 1.2125
+        f.checkPunchingAtFootingEnd(30.0, 400.0, 400.0, 515.0, 1000.0, 276.85, 750.0, 800.0).let {
+            assertEquals(true, it.assessed); assertEquals(1600.0, it.criticalPerimeter, 0.01)
+            assertEquals(0.968, it.appliedShear, 0.003); assertEquals(true, it.isSafe)
+        }
         // the hand case design has one cut at col 2 only and nothing unassessed
         assertEquals(emptyList<String>(), r.assessmentIncomplete)
     }
