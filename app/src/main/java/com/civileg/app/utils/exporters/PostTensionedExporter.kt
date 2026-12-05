@@ -29,6 +29,22 @@ object PostTensionedExporter {
     private fun f(v: Double, decimals: Int = 2): String =
         String.format(Locale.US, "%.${decimals}f", v)
 
+    /**
+     * The shear row's text: the engine's verdict word and the engine's own sentence, which is where the clause lives in
+     * words, the clause requiring web reinforcement when the applied shear stress exceeds the concrete resistance. No
+     * chapter-item number is printed: the printed page's numbering for that clause is not settled between the people who
+     * have read it, so the row cites the equations instead (Eq 5-19 and 5-20 for the nominal stress and its ceiling,
+     * Eq 5-21 with its bounds for the concrete resistance, Eq 5-24 and 5-25 for the cracked state), which are unambiguous.
+     */
+    private fun shearVerdictText(verdictName: String?, reason: String): String {
+        val word = verdictName?.replace('_', ' ').orEmpty()
+        return when {
+            word.isEmpty() -> reason
+            reason.isBlank() -> word
+            else -> "$word - $reason"
+        }
+    }
+
     // ───────────────────────────────────────────────────────────────────────
     // PDF
     // ───────────────────────────────────────────────────────────────────────
@@ -82,7 +98,6 @@ object PostTensionedExporter {
             "Effective Prestress Force" to "${f(losses.effectiveForce)} kN",
             "Flexural Capacity" to "${f(us.flexuralCapacity)} kN·m",
             "Required Moment" to "${f(us.requiredMoment)} kN·m",
-            "Shear Capacity" to (if (us.shearCapacity.isNaN()) "Not assessed" else "${f(us.shearCapacity)} kN"),
             "Required Shear" to "${f(us.requiredShear)} kN",
             "Stirrups" to (us.requiredStirrups?.let {
                 "Ø${f(it.diameter, 0)} @ ${f(it.spacing, 0)} mm, ${it.legs} legs"
@@ -95,6 +110,13 @@ object PostTensionedExporter {
             "PT Tendon Weight" to "${f(result.quantity.ptTendonWeight)} kg",
             "Estimated Cost" to f(result.quantity.totalCost)
         )
+
+        // The shear rows are the engine's: the capacity when the clause produced one, and the engine's own sentence for the
+        // verdict and for the condition that stopped it. The exporter composes no sentence and no status word of its own.
+        if (!us.shearCapacity.isNaN()) results["Shear Capacity"] = "${f(us.shearCapacity)} kN"
+        if (us.shearVerdict != null || us.shearVerdictReason.isNotBlank()) {
+            results["Shear check (Eq 5-19 to 5-25)"] = shearVerdictText(us.shearVerdict?.name, us.shearVerdictReason)
+        }
 
         val checks = listOf(
             SafetyCheck(
@@ -115,10 +137,31 @@ object PostTensionedExporter {
                 "Flexural Capacity", us.requiredMoment, us.flexuralCapacity, "kN·m",
                 us.isFlexureSafe, "Ultimate limit state"
             ),
-            SafetyCheck(
-                "Shear Capacity", us.requiredShear, us.shearCapacity, "kN",
-                us.isShearSafe, "Ultimate limit state"
-            ),
+            // Shear: the engine's verdict decides the row. Only an inadequate section fails. Web reinforcement required is
+            // not a failure: the member has not been shown to fail and this page does not size the stirrups, so the row
+            // carries the verdict word and the engine's reason with no calculated value, and the banner stays off SAFE.
+            // Where the engine carries no shear result at all (ACI and SBC), the row is unchanged.
+            when (us.shearVerdict?.name) {
+                null -> if (us.shearVerdictReason.isBlank()) SafetyCheck(
+                    "Shear Capacity", us.requiredShear, us.shearCapacity, "kN",
+                    us.isShearSafe, "Ultimate limit state"
+                ) else SafetyCheck(
+                    "Shear (Eq 5-19 to 5-25)", Double.NaN, Double.NaN, "kN",
+                    false, us.shearVerdictReason, notAssessed = true
+                )
+                "SAFE" -> SafetyCheck(
+                    "Shear (Eq 5-19 to 5-25)", us.requiredShear, us.shearCapacity, "kN",
+                    true, shearVerdictText(us.shearVerdict?.name, us.shearVerdictReason)
+                )
+                "SECTION_INADEQUATE" -> SafetyCheck(
+                    "Shear (Eq 5-19 to 5-25)", us.requiredShear, us.shearCapacity, "kN",
+                    false, shearVerdictText(us.shearVerdict?.name, us.shearVerdictReason)
+                )
+                else -> SafetyCheck(
+                    "Shear (Eq 5-19 to 5-25)", Double.NaN, Double.NaN, "kN",
+                    false, shearVerdictText(us.shearVerdict?.name, us.shearVerdictReason), notAssessed = true
+                )
+            },
             // NaN, not zero: the reporter prints "---" for a value that does not exist, and a
             // 0.00 against 0.00 beside NOT ASSESSED would read as a comparison.
             SafetyCheck(
