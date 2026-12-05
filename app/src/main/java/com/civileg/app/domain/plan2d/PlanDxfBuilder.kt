@@ -32,6 +32,17 @@ class PlanDxfBuilder(
         val ext = 1500.0
         val textH = 150.0
 
+        // Bands below the plan, top to bottom: the footings' own dimensions (placed per element, inside these),
+        // the span dimensions, the overall dimensions, the far-end axis letters, the schedule, then the notes.
+        // Each band is derived from the one above it, so an annotation cannot be dropped into a band that
+        // belongs to another one: the axis letters go below the deepest dimension chain, not under the grid
+        // ends where a bottom-row footing draws its own dimension.
+        val gridBottom = ys.first() - ext
+        val spanDimY = gridBottom - 600.0
+        val overallDimY = gridBottom - 1200.0
+        val farEndLabelY = overallDimY - 300.0
+        val scheduleTopY = farEndLabelY - 150.0
+
         // The sheet draws what the plan shows, not the whole plan: a layer hidden on the page is hidden on the
         // sheet, from the same list the page draws. What the schedule counts is a separate question and it is
         // answered on the sheet's face, below.
@@ -42,11 +53,12 @@ class PlanDxfBuilder(
         // printed sheet can be read from either side. The lettering is PlanDrawing's, the same call the page
         // uses, so the sheet and the screen cannot end up naming the same line differently.
         xs.forEachIndexed { i, x ->
-            exporter.addLine2D(x, ys.first() - ext, x, ys.last() + ext, "GRID")
+            exporter.addLine2D(x, gridBottom, x, ys.last() + ext, "GRID")
             val letter = PlanDrawing.axisLabel(i)
             exporter.addText(x - textH / 2, ys.last() + ext + 100.0, letter, textH, "TEXT")
-            // Far end: between the grid line end and the first span dimension, clear of both.
-            exporter.addText(x - textH / 2, ys.first() - ext - textH - 20.0, letter, textH, "TEXT")
+            // Far end: below the last horizontal dimension chain, so neither a footing's own dimension nor a
+            // span dimension can land on it.
+            exporter.addText(x - textH / 2, farEndLabelY, letter, textH, "TEXT")
         }
         // The far-end numbers clear the right-hand footing dimensions as well as the grid line ends:
         // a wide footing on the last column puts its own dimension further out than the overhang does.
@@ -65,7 +77,7 @@ class PlanDxfBuilder(
         // offset = 500: the exporter sizes the dimension number at 28% of the offset, so 500 keeps
         // the numbers at the axis-label size (~140 mm) instead of the unreadable 17 mm the default 60 gives.
         for (i in 0 until xs.size - 1) {
-            exporter.addDimensionH(xs[i], xs[i + 1], ys.first() - ext - 600.0, fmt(xs[i + 1] - xs[i]), "DIMS", offset = 500.0)
+            exporter.addDimensionH(xs[i], xs[i + 1], spanDimY, fmt(xs[i + 1] - xs[i]), "DIMS", offset = 500.0)
         }
         for (j in 0 until ys.size - 1) {
             exporter.addDimensionV(ys[j], ys[j + 1], xs.first() - ext - 900.0, fmt(ys[j + 1] - ys[j]), "DIMS", offset = 500.0)
@@ -73,7 +85,7 @@ class PlanDxfBuilder(
 
         // Overall dimensions outside the span dimensions; each total is the sum of the spans.
         if (xs.size > 1) {
-            exporter.addDimensionH(xs.first(), xs.last(), ys.first() - ext - 1200.0, fmt(xs.last() - xs.first()), "DIMS", offset = 500.0)
+            exporter.addDimensionH(xs.first(), xs.last(), overallDimY, fmt(xs.last() - xs.first()), "DIMS", offset = 500.0)
         }
         if (ys.size > 1) {
             exporter.addDimensionV(ys.first(), ys.last(), xs.first() - ext - 1500.0, fmt(ys.last() - ys.first()), "DIMS", offset = 500.0)
@@ -127,12 +139,12 @@ class PlanDxfBuilder(
         exporter.addText(xs.first(), ys.last() + ext + 250.0,
             "QUANTITIES AND SIZES FROM DESIGN RESULTS. NOT A STRUCTURAL SAFETY CONFIRMATION.", textH * 0.8, "TEXT")
 
-        val scheduleBottom = quantities?.let { quantitiesSchedule(exporter, it, xs.first(), ys.first() - ext - 600.0, textH) }
+        val scheduleBottom = quantities?.let { quantitiesSchedule(exporter, it, xs.first(), scheduleTopY, textH) }
 
         // Scope notes, stated on the sheet rather than silently assumed. When the schedule is drawn the notes go
         // BELOW its last row: a fixed offset lands them between the schedule's label rows once it has a few rows.
         // They are laid out as one list so a note that is present only sometimes cannot land on top of another.
-        val note1Y = scheduleBottom?.let { it - 350.0 } ?: (ys.first() - ext - 1600.0)
+        val note1Y = scheduleBottom?.let { it - 350.0 } ?: (farEndLabelY - 400.0)
         val notes = ArrayList<String>()
         notes.add("FOOTINGS DRAWN CONCENTRIC ON THEIR GRID NODES. ECCENTRIC FOOTINGS NOT IN SCOPE.")
         notes.add("TIE BEAMS NOT SHOWN: NOT DESIGNED IN THIS VERSION.")
