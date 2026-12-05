@@ -219,25 +219,27 @@ class SBCJoistSlabTest {
 
         // Per-code shear formats with their own hand-computed expectations:
         // SBC 0.17*sqrt(0.8fcu)*bw*d * phi 0.75 * flat joist 1.1, d=220 (fixed cover20+halfBar10);
-        // ACI same formula but d=250-25-6=219 (caller cover + bar radius);
+        // ACI same formula but d=250-25-8-6=211 (cover to the link, the link, the bar radius);
         // ECP Eq 4-29 concrete-only 0.16*sqrt(fcu/γc)*bw*d with NO phi and d=211
         // from interface defaults (cover25+link8+bar12/2).
         assertEquals(0.17 * sqrt(30.0 * 0.8) * 150.0 * 220.0 / 1000.0 * 0.75 * 1.1, sbcResult.shearCapacity, 1e-9)
-        // ACI hordi path now carries its own row: 0.17*sqrt(24)*150*219/1000 = 27.358 kN, x1.1 (9.8.1.5)
-        // = 30.094 kN, x phi 0.75 = 22.5706 kN (22.5.5.1 at Nu = 0).
-        assertEquals(22.570640, aciResult.shearCapacity, 1e-5)
+        // ACI hordi path now carries its own row: 0.17*sqrt(24)*150*211/1000 = 26.359 kN, x1.1 (9.8.1.5)
+        // = 28.995 kN, x phi 0.75 = 21.7461 kN (22.5.5.1 at Nu = 0).
+        assertEquals(21.746141, aciResult.shearCapacity, 1e-5)
         assertTrue(aciResult.warnings.none { it.contains("NOT ASSESSED") })
-        assertFalse(aciResult.isSafe) // no bar arrangement fits this rib, which is a real failure
+        // The ACI rib never reads safe here: the beam table applied to a joist is not a code acceptance,
+        // and this run declares no bar surface.
+        assertFalse(aciResult.isSafe)
         assertEquals(0.16 * sqrt(30.0 / 1.5) * 150.0 * 211.0 / 1000.0, ecpResult.shearCapacity, 1e-9)
 
         // Different flexural widths: ECP web-only estimate (no flange credit) cannot
         // solve this demand on a 150 mm rib and must say so; SBC effective-flange
-        // T-section (d=220) needs slightly less steel than ACI full-spacing (d=219).
+        // T-section (d=220) needs slightly less steel than ACI full-spacing (d=211).
         assertTrue(ecpResult.requiredReinforcement.isInfinite())
         assertFalse(ecpResult.isSafe)
         assertTrue(ecpResult.warnings.any { it.contains("Flexure") })
         assertEquals(566.1193, sbcResult.requiredReinforcement, 1e-3)
-        assertEquals(568.9566, aciResult.requiredReinforcement, 1e-3)
+        assertEquals(592.7787, aciResult.requiredReinforcement, 1e-3)
         assertTrue(aciResult.requiredReinforcement > sbcResult.requiredReinforcement)
 
         // Geometry: SBC 304 9.8.1.4 and ACI 318M-14 9.8.1.4 are the SAME adopted
@@ -251,8 +253,8 @@ class SBCJoistSlabTest {
         assertTrue(sbcWide.warnings.any { it.contains("9.8.1.4") })
         assertFalse(sbcWide.isSafe)
         // ACI wide case: clear spacing 800 mm > 750 mm, so the geometry check fails it; the shear row is still
-        // computed from the same section (bw 150, d 219) and reads 22.5706 kN.
-        assertEquals(22.570640, aciWide.shearCapacity, 1e-5)
+        // computed from the same section (bw 150, d 211) and reads 21.7461 kN.
+        assertEquals(21.746141, aciWide.shearCapacity, 1e-5)
         assertTrue(aciWide.warnings.none { it.contains("NOT ASSESSED") })
         assertFalse(aciWide.isSafe)
         assertFalse(ecpWide.isSafe)

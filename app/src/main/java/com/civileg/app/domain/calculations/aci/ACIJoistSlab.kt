@@ -71,7 +71,12 @@ class ACIJoistSlab : HordiSlabDesign {
         val b = ribSpacing
         val bw = ribWidth
         val h = totalThickness
-        val d = h - coverMm - mainBarDiaMm / 2.0 // Effective depth from caller cover + bar radius
+        // Effective depth to the main-bar centre. The bars the layout places sit inside the link, so
+        // the link diameter is part of d: leaving it out overstates d, which understates the steel
+        // and the shear capacity. d is measured from the compression face, the top of the topping,
+        // because in positive flexure the topping is the flange in compression. Same convention as
+        // the ECP rib.
+        val d = h - coverMm - linkDiaMm - mainBarDiaMm / 2.0
 
         // ACI 9.8.1.1 to 9.8.1.4 limits. 9.8.1.3 reads "Overall depth of ribs shall not exceed 3.5 times
         // the minimum width": overall depth is the full rib depth h, the sense the code uses in 9.3.1.1
@@ -268,7 +273,7 @@ class ACIJoistSlab : HordiSlabDesign {
             warnings = geometryWarnings + coverWarnings + toppingWarnings + bondWarnings + fitWarnings + flexureWarnings + shearWarnings + servWarnings,
             missingInputWarnings = bondMissingInput + (if (!serv.evaluated) servWarnings else emptyList<String>()),
             codeNotes = listOf(
-                "Effective depth d = h - coverMm - mainBarDiaMm/2 = h - ${(coverMm + mainBarDiaMm / 2.0).toInt()} mm (caller inputs; previously fixed h - 25); linkDiaMm=${linkDiaMm.toInt()} accepted, not used in this effective-depth convention",
+                "Effective depth d = h - coverMm - linkDiaMm - mainBarDiaMm/2 = h - ${(coverMm + linkDiaMm + mainBarDiaMm / 2.0).toInt()} mm (caller cover to the link, the link the bars sit inside, and the bar radius; measured from the top of the topping, the compression face)",
                 "As,min (ACI 318M-14 9.6.1.2) = ${asMin.toInt()} mm2/rib ${if (minGoverns) "GOVERNS" else "(flexure governs)"}",
                 "Flexure: φ = ${String.format("%.2f", phiFlexure)} at εt = ${String.format("%.5f", epsilonT)} (Table 21.2.2 strain state, εty = fy/Es per 21.2.2.1), φMn = ${String.format("%.1f", phiMnFlexure)} kN.m against Mu = ${String.format("%.1f", designMoment)} kN.m",
                 if (chosenCount > 0) "Bars: $chosenCount x phi${chosenDia.toInt()} per rib = ${asProvided.toInt()} mm2 (req ${astRequired.toInt()})" else "Bars: none fit (see warnings)",
