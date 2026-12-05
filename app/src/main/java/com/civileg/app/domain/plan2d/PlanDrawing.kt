@@ -155,9 +155,9 @@ object PlanDrawing {
             xOverallMm = xs.last() - xs.first(),
             yOverallMm = ys.last() - ys.first(),
             elements = elements,
-            // A hidden kind is not listed either: the legend names what the page draws, and a row for a
-            // layer that is switched off would put a count under a drawing that shows none of it.
-            legend = legend(state, columnSizes, footingSizes).filter { PlanLayers.isVisible(layers, it.kind) },
+            // The legend is built from the same filtered element list the page draws, not from the whole plan
+            // again: one pass, so a hidden kind cannot leave a row counting elements that are not on the page.
+            legend = legend(elements),
             columnsWithoutFooting = state.columnsWithoutFooting().map { state.markOf(it) },
             unconfirmedMarks = elements.filter { !it.confirmed && it.sizeMm != null }.map { it.mark },
             minXMm = minX, maxXMm = maxX, minYMm = minY, maxYMm = maxY
@@ -229,34 +229,20 @@ object PlanDrawing {
             SpanDim(lines[i], lines[i + 1], fmt(lines[i + 1] - lines[i]))
         }
 
-    private fun legend(
-        state: PlanState,
-        columnSizes: Map<String, Pair<Double, Double>>,
-        footingSizes: Map<String, Pair<Double, Double>>
-    ): List<LegendRow> {
-        val rows = ArrayList<LegendRow>()
-        for (t in state.footingTypes) {
-            val placed = state.elements.filter { it.kind == PlanElementKind.FOOTING && it.typeId == t.id }
-            if (placed.isEmpty()) continue
-            val size = footingSizes[t.id]
-            rows += LegendRow(
-                PlanElementKind.FOOTING, t.name,
-                placed.map { state.markOf(it) },
-                if (size == null) "DESIGN FAILED" else "${fmt(size.first)}x${fmt(size.second)}",
-                placed.size
-            )
-        }
-        for (t in state.columnTypes) {
-            val placed = state.elements.filter { it.kind == PlanElementKind.COLUMN && it.typeId == t.id }
-            if (placed.isEmpty()) continue
-            val size = columnSizes[t.id]
-            rows += LegendRow(
-                PlanElementKind.COLUMN, t.name,
-                placed.map { state.markOf(it) },
-                if (size == null) "DESIGN FAILED" else "${fmt(size.first)}x${fmt(size.second)}",
-                placed.size
-            )
-        }
-        return rows
-    }
+    private fun legend(elements: List<Element>): List<LegendRow> =
+        elements
+            .groupBy { it.kind to it.typeName }
+            .map { (key, group) ->
+                val size = group.firstOrNull { it.sizeMm != null }?.sizeMm
+                LegendRow(
+                    kind = key.first,
+                    typeName = key.second,
+                    marks = group.map { it.mark },
+                    sizeText = if (size == null) "DESIGN FAILED" else "${fmt(size.first)}x${fmt(size.second)}",
+                    count = group.size
+                )
+            }
+            // Footings above columns, the order the sheet lists them, so the legend does not reorder itself
+            // when the placement order changes.
+            .sortedBy { if (it.kind == PlanElementKind.FOOTING) 0 else 1 }
 }
