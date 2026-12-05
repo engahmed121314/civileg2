@@ -204,9 +204,11 @@ class ACISlab : SlabDesign {
         InputGuard.positive("span", span)
         InputGuard.positive("fy", fy)
         val minT = getMinSlabThickness(span, supportCondition)
-        // تعديل حسب fy (ACI Table 7.3.1.1): h_min يتناسب عكسياً مع fy
-        val fyFactor = min(1.0, DEFAULT_FY / fy.coerceAtLeast(200.0))
-        val adjustedMin = if (fy != DEFAULT_FY) minT * fyFactor else minT
+        // SBC 304 §7.3.1.1.1: for fy other than 420 the Table 7.3.1.1 expressions are multiplied by (0.4 + fy/700).
+        // The previous min(1.0, 420/fy) was not the printed modifier and ran the wrong way above 420: at fy 500 on a 4 m
+        // simply supported slab the table gives 200 x 1.1143 = 222.9 mm where that expression gave 200 x 0.84 = 168.0 mm.
+        val fyFactor = 0.4 + fy.coerceAtLeast(200.0) / 700.0
+        val adjustedMin = minT * fyFactor
 
         return ThicknessCheckResult(
             requiredThickness = adjustedMin,
@@ -222,9 +224,10 @@ class ACISlab : SlabDesign {
         // ACI 318 Table 7.3.1.1 (لـ fy = 420 MPa, عادي الوزن)
         return when (supportCondition) {
             SupportCondition.SIMPLY_SUPPORTED -> span / 20.0
-            // The one-end-continuous row is not implemented in this slab table. Slab pages select
-            // SlabSupportCondition, so this value cannot reach here; it fails loudly if it ever does.
-            SupportCondition.ONE_END_CONTINUOUS -> throw IllegalArgumentException("one-end-continuous slab thickness: no row implemented in this table")
+            // SBC 304-CR-2018 Table 7.3.1.1, one-way solid nonprestressed slabs as printed: one end continuous is l/24.
+            // The row was missing and threw; a slab page can carry this value here (a code switch keeps the declared
+            // condition), so the row exists rather than the exception.
+            SupportCondition.ONE_END_CONTINUOUS -> span / 24.0
             SupportCondition.CONTINUOUS -> span / 28.0  // ACI: L/28 للبلاطات المستمرة
             SupportCondition.CANTILEVER -> span / 10.0
         }
