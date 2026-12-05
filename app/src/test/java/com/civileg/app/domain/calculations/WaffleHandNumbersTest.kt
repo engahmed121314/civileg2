@@ -49,12 +49,12 @@ class WaffleHandNumbersTest {
         // As = 4 x pi x 12^2 / 4 = 452.39 mm2; fyd = 400 / 1.15 = 347.83 N/mm2; fcd b = 0.67 x 30 / 1.5 x 150
         // = 2010 N/mm. x = As fyd = 157 352 N; z = 250.5 - 157 352 / 2010 / 2 = 211.36 mm, inside 0.95 d.
         // Capacity = 157 352 x 211.36 / 1e6 = 33.26 kNm. Utilization = 32.96 / 33.26 = 0.9911.
-        val x = row(result, "Ribs along X: flexure and shear")
+        val x = row(result, "Ribs along X: flexure")
         assertEquals(0.9911, x.calculated, 5e-4)
         assertEquals(1.0, x.limit, 0.0)
-        // The row fails although its number is under 1: the rib is not safe because its shear is not assessed
-        // at all, not because 99.1 percent is a failure.
-        assertFalse(x.passed)
+        // The flexure row passes at 99.1 percent. The page is still not accepted, and the row that carries that is
+        // the shear gate below, not this one: a row named for flexure must not fail on a shear it never computed.
+        assertTrue(x.passed)
         assertEquals(250.5, result.ribDesign!!.ribEffectiveDepthMm, 0.05)
         assertEquals(452.39, result.ribDesign!!.flexureReinforcement.providedArea, 0.01)
         assertEquals(447.46, result.ribDesign!!.flexureReinforcement.requiredArea, 0.05)
@@ -62,7 +62,7 @@ class WaffleHandNumbersTest {
         // Rib along Y. w = 21.25 x 0.2370 x 0.6 = 3.0218 kN/m; Mu = 3.0218 x 56.25 / 8 = 21.25 kNm.
         // Bars 3 dia 12 in one row: d = 300 - 25 - 6 = 269 mm; As = 339.29 mm2; x = 118 013 N;
         // z = 269 - 118 013 / 2010 / 2 = 239.64 mm; capacity = 28.28 kNm; 21.25 / 28.28 = 0.7513.
-        val y = row(result, "Ribs along Y: flexure and shear")
+        val y = row(result, "Ribs along Y: flexure")
         assertEquals(0.7513, y.calculated, 5e-4)
         assertEquals(269.0, result.ribDesignY!!.ribEffectiveDepthMm, 0.05)
         assertEquals(339.29, result.ribDesignY!!.flexureReinforcement.providedArea, 0.01)
@@ -112,6 +112,34 @@ class WaffleHandNumbersTest {
         assertEquals(375.0, result.solidPartXMm, 0.01)
         assertEquals(525.0, result.solidPartYMm, 0.01)
         assertEquals(9.736, result.concreteVolume, 5e-4)
+    }
+
+    @Test
+    fun `A rib row is named for what it carries and shows the number it has`() {
+        val defaults = ecp.design(page)
+        // No shear capacity is computed at the page defaults, so there is no shear row to show; the gate row above
+        // carries the failure. A row named "flexure and shear" promised a check it did not make.
+        assertNull(defaults.safetyChecks.firstOrNull { it.name.startsWith("Rib X: shear") })
+        assertNull(defaults.safetyChecks.firstOrNull { it.name.startsWith("Rib Y: shear") })
+
+        // Utilization rows carry no unit and a limit of 1.0, and used to print one decimal of both sides, so the
+        // 99.1 percent that made the row meaningful came out as "1.0 / 1.0". The text keeps the value now.
+        assertEquals("99.1% / 100%", WaffleSlabDesign.checkRowText(0.9911, 1.0, ""))
+        assertEquals("300.0 / 250.0 mm", WaffleSlabDesign.checkRowText(300.0, 250.0, "mm"))
+        assertEquals("71.4 / 41.0 kN.m", WaffleSlabDesign.checkRowText(71.35, 41.03, "kN.m"))
+
+        // With a 250 mm rib the gate opens, and the shear row exists for the rib that has a capacity:
+        // wu = 1.4 (3.0 + 25 x 0.300 = 7.50) + 1.6 x 3.0 = 19.50 kN/m2; w = 19.50 x 0.2370 x 0.6 = 2.7722 kN/m;
+        // Vu = 2.7722 x 7.5 / 2 = 10.396 kN; Vc = 0.16 sqrt(30 / 1.5) x 150 x 219 / 1000 = 23.506 kN;
+        // utilization = 10.396 / 23.506 = 0.4423.
+        val open = ecp.design(page.copy(ribHeight = 250.0))
+        val shear = row(open, "Rib Y: shear (ECP 203-2025 Eq 4-29)")
+        assertEquals(0.4423, shear.calculated, 1e-3)
+        assertEquals(1.0, shear.limit, 0.0)
+        assertTrue(shear.passed)
+        // The gate row disappears when the gate is open; it is a row about the gate, not about the rib.
+        assertNull(open.safetyChecks.firstOrNull { it.name.startsWith("Rib shear: concrete-only") })
+        assertEquals("44.2% / 100%", WaffleSlabDesign.checkRowText(shear.calculated, shear.limit, ""))
     }
 
     @Test

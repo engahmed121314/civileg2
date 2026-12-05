@@ -121,8 +121,8 @@ object WaffleBeamDesign {
             ?: return WaffleSlabDesign.notAssessed("no void fits between solid parts of ${"%.0f".format(xReq)} mm each side").copy(
                 ribDesign = ribX, ribDesignY = ribY,
                 safetyChecks = listOf(
-                    SafetyCheckItem("Ribs along X: flexure and shear", ribX.utilizationRatio, 1.0, "", ribX.isSafe),
-                    SafetyCheckItem("Ribs along Y: flexure and shear", ribY.utilizationRatio, 1.0, "", ribY.isSafe)))
+                    SafetyCheckItem("Ribs along X: flexure", ribX.flexureUtilization, 1.0, "", ribX.flexureIsSafe),
+                    SafetyCheckItem("Ribs along Y: flexure", ribY.flexureUtilization, 1.0, "", ribY.flexureIsSafe)))
         notes.add("Trial geometry only: minimum solid part 250 mm (the design reference), rounded up to fit whole voids. ${lay.nx} x ${lay.ny} voids of ${lay.eMm} mm; actual solid edges ${lay.xxMm} / ${lay.xyMm} mm. Solid-zone shear, support-strip steel and anchorage have not been designed. No overstressed rib is accepted by enlarging its solid part.")
 
         // ── Thickness ──
@@ -165,8 +165,11 @@ object WaffleBeamDesign {
         val concrete = (input.lx * input.ly * t - lay.nx * lay.ny * lay.eMm * lay.eMm * input.ribHeight) / 1e9
         notes.add("Concrete takeoff (geometry only): slab volume minus ${lay.nx} x ${lay.ny} voids = ${"%.3f".format(concrete)} m3. Loads use the full-solid thickness envelope, not the lighter volume average.")
         warnings.add("Whole-page design NOT ASSESSED: support-strip reinforcement, anchorage and fabrication lengths are not established. BBS, steel BOQ and DXF are withheld. The listed checks apply only to simply supported internal ribs and thickness.")
-        checks.add(0, SafetyCheckItem("Ribs along X: flexure and shear", ribX.utilizationRatio, 1.0, "", passed = ribX.isSafe))
-        checks.add(1, SafetyCheckItem("Ribs along Y: flexure and shear", ribY.utilizationRatio, 1.0, "", passed = ribY.isSafe))
+        // Each row is named for what it carries. A row called "flexure and shear" carried flexure alone whenever
+        // the shear gate was closed, so the rib row now says flexure, and a shear row exists only where a shear
+        // capacity was actually computed.
+        checks.add(0, SafetyCheckItem("Ribs along X: flexure", ribX.flexureUtilization, 1.0, "", passed = ribX.flexureIsSafe))
+        checks.add(1, SafetyCheckItem("Ribs along Y: flexure", ribY.flexureUtilization, 1.0, "", passed = ribY.flexureIsSafe))
         // A rib whose moment is past the single-reinforcement ceiling of Eq 4-4 has no layout and no depth: the row
         // that carries that fact names the clause, so the page cannot show a bar count for a section with none.
         var insertAt = 2
@@ -177,6 +180,13 @@ object WaffleBeamDesign {
                 checks.add(insertAt++, SafetyCheckItem(
                     "Rib $axis: Mu <= Mumax (ECP 203-2025 Eq 4-4, Table 4-1)",
                     rib.momentKnM, rib.momentLimitKnM, "kN.m", passed = false))
+            }
+        }
+        for ((axis, rib) in listOf("X" to ribX, "Y" to ribY)) {
+            if (rib.shearReinforcement.concreteShearCapacity.isFinite()) {
+                checks.add(insertAt++, SafetyCheckItem(
+                    "Rib $axis: shear (ECP 203-2025 Eq 4-29)",
+                    rib.shearReinforcement.utilizationRatio, 1.0, "", passed = rib.shearReinforcement.isSafe))
             }
         }
         if (!shearEligible) {
