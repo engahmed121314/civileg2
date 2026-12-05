@@ -31,7 +31,11 @@ object PlanDrawing {
         val sizeMm: Pair<Double, Double>?,
         /** Label for the exported sheet: mark, type and size, or mark and DESIGN FAILED. */
         val label: String,
-        val confirmed: Boolean
+        val confirmed: Boolean,
+        /** The placed element's own id, so a tap can name the element it hit. */
+        val elementId: Int = 0,
+        /** The design this element is drawn from; null when it has none yet. */
+        val designId: Long? = null
     ) {
         /**
          * The only text the page puts on an element: its mark.
@@ -43,6 +47,18 @@ object PlanDrawing {
          */
         val pageLabel: String get() = mark
     }
+
+    /**
+     * The element a tap on node ([i], [j]) means, or null when that node is empty.
+     *
+     * A node can carry a column and a footing at once, and both are drawn there. The footing wins, because the
+     * footing is the element whose page a tap is asking for when the two overlap: its outline is the larger of
+     * the two on the drawing and it is drawn under the column. The order is fixed here rather than left to the
+     * caller, so the page and any later hit test cannot disagree about which element was tapped.
+     */
+    fun elementAt(drawing: Drawing, i: Int, j: Int): Element? =
+        drawing.elements.firstOrNull { it.kind == PlanElementKind.FOOTING && it.gridI == i && it.gridJ == j }
+            ?: drawing.elements.firstOrNull { it.gridI == i && it.gridJ == j }
 
     /** One legend row per type actually placed, the way the sheet lists them. */
     data class LegendRow(
@@ -109,7 +125,9 @@ object PlanDrawing {
                 sizeMm = size,
                 label = if (size == null) "$mark DESIGN FAILED"
                 else "$mark $name ${fmt(size.first)}x${fmt(size.second)}" + if (confirmed) "" else "*",
-                confirmed = confirmed && size != null
+                confirmed = confirmed && size != null,
+                elementId = e.id,
+                designId = e.designId
             )
         }
 
