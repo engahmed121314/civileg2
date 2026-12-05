@@ -26,6 +26,13 @@ android {
         localProperties.load(localPropertiesFile.inputStream())
     }
 
+    sourceSets {
+        // The exported schemas are the input of the migration tests, so both the instrumented and
+        // the JVM tests need them on their asset path.
+        getByName("androidTest").assets.srcDir("$projectDir/schemas")
+        getByName("test").assets.srcDir("$projectDir/schemas")
+    }
+
     defaultConfig {
         applicationId = "com.civileg.app"
         minSdk = 26
@@ -46,6 +53,11 @@ android {
             arg("dagger.fastInit", "enabled")
             arg("dagger.hilt.android.internal.disableAndroidSuperclassValidation", "true")
             arg("ksp.incremental", "false")
+
+            // Room writes the schema of every version here, and the migration tests read it back.
+            // Without it a migration can only be tested by opening a file on a device, which is
+            // how versions 8 to 15 went out untested.
+            arg("room.schemaLocation", "$projectDir/schemas")
         }
 
         // Developer info for Play Store
