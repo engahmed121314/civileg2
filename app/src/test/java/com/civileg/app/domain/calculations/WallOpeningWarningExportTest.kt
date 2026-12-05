@@ -35,7 +35,7 @@ class WallOpeningWarningExportTest {
 
     private fun assertExportsEnglish(res: WallOpeningDesign.Result, mustContain: String) {
         assertTrue("the worked case must warn at all, or this test proves nothing", res.warnings.isNotEmpty())
-        assertEquals("one English string per warning", res.warnings.size, res.warningsEn.size)
+        assertEquals("one English string per warning", res.warnings.size, res.warningsEn.orEmpty().size)
         val exported = exportWarnings(res.warnings, res.warningsEn)
         assertEquals("the export keeps every warning", res.warnings.size, exported.size)
         assertTrue("expected the $mustContain warning in $exported", exported.any { it.contains(mustContain) })
@@ -59,7 +59,7 @@ class WallOpeningWarningExportTest {
         val passing = ECPWallOpening().design(beam)
         assertEquals(WallOpeningDesign.Status.PASS, passing.status)
         assertTrue("a passing page with a confirmed load has nothing to warn about", passing.warnings.isEmpty())
-        assertTrue(passing.warningsEn.isEmpty())
+        assertTrue(passing.warningsEn.orEmpty().isEmpty())
 
         val pending = ECPWallOpening().design(beam.copy(loadBasisConfirmed = false))
         assertEquals(WallOpeningDesign.Status.NOT_ASSESSED, pending.status)
