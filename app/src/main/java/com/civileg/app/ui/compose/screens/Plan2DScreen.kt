@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -160,9 +161,11 @@ fun Plan2DScreen(
                     state,
                     table?.columnSizes.orEmpty(),
                     table?.footingSizes.orEmpty(),
-                    table?.elements.orEmpty().filter { !it.designConfirmed }.map { it.mark }.toSet()
+                    table?.elements.orEmpty().filter { !it.designConfirmed }.map { it.mark }.toSet(),
+                    state.layers
                 )
             }
+            PlanLayerToggles(state.layers) { kind, visible -> viewModel.setLayerVisible(kind, visible) }
             PlanCanvas(
                 drawing,
                 onNode = { i, j -> viewModel.tapNode(i, j) },
@@ -289,6 +292,33 @@ private fun num(value: String, label: String, modifier: Modifier, onChange: (Str
  * each labelled "F12 2200x2200" run into the axis names and into each other.
  */
 @Composable
+/**
+ * One toggle per element kind. A hidden layer is not drawn on the page, but its elements are still placed and
+ * still counted, so hiding is a view of the same plan and never a deletion.
+ */
+@Composable
+private fun PlanLayerToggles(
+    layers: List<PlanLayer>,
+    onToggle: (PlanElementKind, Boolean) -> Unit
+) {
+    val ordered = PlanLayers.byKind(layers).values.toList()
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        for (layer in ordered) {
+            val name = when (layer.kind) {
+                PlanElementKind.COLUMN -> "COLUMNS"
+                PlanElementKind.FOOTING -> "FOOTINGS"
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = layer.visible, onCheckedChange = { onToggle(layer.kind, it) })
+                Text(name, style = MaterialTheme.typography.labelMedium)
+            }
+        }
+    }
+}
+
 private fun PlanCanvas(
     drawing: PlanDrawing.Drawing,
     onNode: (Int, Int) -> Unit,

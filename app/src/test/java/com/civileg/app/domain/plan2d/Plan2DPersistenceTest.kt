@@ -102,4 +102,13 @@ class Plan2DPersistenceTest {
         assertTrue(back.elements.isEmpty())
         assertEquals(1, back.nextId)
     }
+
+    @Test
+    fun `a hidden layer survives the round trip`() {
+        val plan = base.place(PlanElementKind.FOOTING, "FT1", 0, 0)
+        val hidden = plan.copy(layers = PlanLayers.withVisibility(plan.layers, PlanElementKind.FOOTING, false))
+        val back = Plan2DPersistence.stateOf(Plan2DPersistence.snapshotOf(hidden))
+        assertEquals(false, PlanLayers.isVisible(back.layers, PlanElementKind.FOOTING))
+        assertEquals(true, PlanLayers.isVisible(back.layers, PlanElementKind.COLUMN))
+    }
 }
