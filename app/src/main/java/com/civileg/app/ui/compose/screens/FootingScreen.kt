@@ -140,6 +140,8 @@ fun FootingScreen(
         if (designId != null) viewModel.openStoredDesign(designId)
     }
     val solvedInputs by viewModel.solvedInputs.observeAsState()
+    // What the drawing is drawn with: the solved inputs, or the record of the design this page was opened on.
+    val drawingInputs by viewModel.drawingInputs.observeAsState()
     val isLoading by viewModel.isLoading.observeAsState(false)
     val isExporting by viewModel.isExporting.observeAsState(false)
     val projects by projectViewModel.allProjects.observeAsState(emptyList())
@@ -886,8 +888,8 @@ fun FootingScreen(
                                     col2X = col2XPos,
                                     soilPressureMax = res.soilPressure,
                                     soilPressureMin = res.soilPressure,
-                                    column = solvedInputs?.column,
-                                    fyMpa = solvedInputs?.fy ?: 0.0,
+                                    column = drawingInputs?.column,
+                                    fyMpa = drawingInputs?.fyMpa ?: 0.0,
                                     viewMode = selectedViewMode,
                                     resultSummary = footingDrawingSummary(res),
                                     modifier = Modifier.fillMaxWidth()
@@ -966,8 +968,8 @@ fun FootingScreen(
                             col2X = col2XPos,
                             soilPressureMax = res.soilPressure,
                             soilPressureMin = res.soilPressure,
-                            column = solvedInputs?.column,
-                            fyMpa = solvedInputs?.fy ?: 0.0,
+                            column = drawingInputs?.column,
+                            fyMpa = drawingInputs?.fyMpa ?: 0.0,
                             viewMode = 0,
                             resultSummary = footingDrawingSummary(res),
                             modifier = Modifier.fillMaxWidth()
