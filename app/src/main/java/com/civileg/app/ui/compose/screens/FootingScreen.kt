@@ -31,6 +31,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
+import com.civileg.app.domain.plan2d.FootingInputsFill
 import com.civileg.app.domain.calculations.utils.BbsGenerator
 import com.civileg.app.R
 import androidx.compose.ui.res.stringResource
@@ -93,6 +94,26 @@ private fun SavedDesignBanner(label: com.civileg.app.domain.plan2d.StoredDesignL
                 ),
                 style = MaterialTheme.typography.bodySmall
             )
+        }
+    }
+}
+
+/** The page's own banner for a saved design whose inputs could not be filled, naming what is missing. */
+@Composable
+private fun FillRefusalCard(message: String) {
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f)
+        )
+    ) {
+        Row(
+            modifier = Modifier.padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(Icons.Default.Info, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+            Spacer(Modifier.width(8.dp))
+            Text(text = message, style = MaterialTheme.typography.bodySmall)
         }
     }
 }
@@ -190,6 +211,79 @@ fun FootingScreen(
     fun touch(id: String) {
         form.clear(id)
         viewModel.clearResult()
+    }
+
+    // The inputs a saved design was solved from, as the boxes show them. A record that is not whole fills
+    // nothing at all: the page names the fields it could not fill and every box keeps what it had, so a blank
+    // box can never be read as "the saved design had nothing here".
+    val storedInputs by viewModel.storedInputs.observeAsState()
+    val storedForm = remember(storedInputs) { storedInputs?.snapshot?.let { FootingInputsFill.toForm(it) } }
+    val storedType = remember(storedForm) {
+        storedForm?.let { v -> CalculatorEngine.FootingType.values().firstOrNull { it.name == v.type } }
+    }
+    val storedCode = remember(storedForm) {
+        storedForm?.let { v -> DesignCode.values().firstOrNull { it.name == v.code } }
+    }
+    LaunchedEffect(storedInputs) {
+        val v = storedForm ?: return@LaunchedEffect
+        val type = storedType ?: return@LaunchedEffect
+        val code = storedCode ?: return@LaunchedEffect
+        form.clearAll()
+        selectedType = type
+        expandedType = false
+        selectedCode = code
+        barDiameter = v.preferredDiameter
+        barSpacing = v.preferredSpacing
+        axialLoad = v.pu
+        axialServiceLoad = v.ps
+        soilCapacity = v.soil
+        colLength = v.colT
+        colWidth = v.colB
+        fcu = v.fcu
+        fy = v.fy
+        axialLoad2 = v.pu2
+        combinedThickness = v.combinedThicknessMm
+        colDistance = v.distanceM
+        maxLeft = v.maxLeftM
+        limitLeftOn = v.maxLeftM.isNotBlank()
+        maxRight = v.maxRightM
+        limitRightOn = v.maxRightM.isNotBlank()
+        excavationDepth = v.excavationDepthM
+        workingSpace = v.workingSpaceM
+        blindingThickness = v.blindingThicknessM
+        colBarDia = v.columnBarDiaMm
+        colBarCount = v.columnBarCount
+        colTieDia = v.columnTieDiaMm
+        colTieSpacing = v.columnTieSpacingMm
+        colHeight = v.columnHeightMm
+    }
+
+    val fillRefusal: String? = storedInputs?.let { st ->
+        when {
+            st.missing.isNotEmpty() || st.unreadable.isNotEmpty() -> buildList {
+                add(
+                    com.civileg.app.domain.calculations.fsT(
+                        "لم يُملأ النموذج: هذا التصميم المحفوظ لا يحمل كل المدخلات التي يطلبها النموذج.",
+                        "Nothing was filled in: this saved design does not carry every input the form asks for."
+                    )
+                )
+                if (st.missing.isNotEmpty()) add(
+                    com.civileg.app.domain.calculations.fsT("المفقود: ", "Missing: ") + st.missing.joinToString(", ")
+                )
+                if (st.unreadable.isNotEmpty()) add(
+                    com.civileg.app.domain.calculations.fsT("غير مقروء: ", "Unreadable: ") + st.unreadable.joinToString(", ")
+                )
+            }.joinToString("\n")
+            st.ok && storedType == null -> com.civileg.app.domain.calculations.fsT(
+                "نوع القاعدة في هذا التصميم المحفوظ غير معروف لهذه الصفحة: ",
+                "This saved design names a footing type this page does not have: "
+            ) + storedForm?.type
+            st.ok && storedCode == null -> com.civileg.app.domain.calculations.fsT(
+                "كود التصميم في هذا التصميم المحفوظ غير معروف لهذه الصفحة: ",
+                "This saved design names a design code this page does not have: "
+            ) + storedForm?.code
+            else -> null
+        }
     }
 
     Scaffold(
@@ -492,6 +586,8 @@ fun FootingScreen(
             }
 
             storedLabel?.let { label -> SavedDesignBanner(label) }
+
+            fillRefusal?.let { message -> item { FillRefusalCard(message) } }
 
             result?.let { res ->
                 item { SectionHeader(stringResource(R.string.slab_results), R.drawable.ic_calculator) }
