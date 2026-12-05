@@ -152,7 +152,7 @@ class ECPTank : TankDesign {
         } else {
             safetyChecks.add(TankSafetyCheck(
                 "Circular Tank Method", 0.0, 1.0, "-", false,
-                "NOT ASSESSED: circular wall/base model (hoop M = γh³/15, H/12 thickness) has no printed source; factor 1.40 (Eq 3-3) and min steel (printed 6-61) are applied",
+                "Not a code check: the circular wall/base model (hoop M = γh³/15, H/12 thickness) has no printed source. Factor 1.40 (Eq 3-3) and min steel (printed 6-61) are applied",
                 notAssessed = true
             ))
         }
@@ -194,7 +194,7 @@ class ECPTank : TankDesign {
             // Computed forces stay informational: the 1.25 acceptance limit has no printed source, so no pass/fail is claimed.
             safetyChecks.add(TankSafetyCheck(
                 "Uplift Safety Factor (informational)", upliftFS, 1.25, "-",
-                false, "NOT ASSESSED: weight/buoyancy ratio is computed (groundwater at the surface assumed); the 1.25 acceptance limit is an app value, not a code value",
+                false, "Weight/buoyancy ratio is computed (groundwater at the surface assumed). The 1.25 limit is an app value, not a code value, so this is not a code check",
                 notAssessed = true
             ))
         }

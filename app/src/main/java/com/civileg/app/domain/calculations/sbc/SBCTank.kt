@@ -59,7 +59,7 @@ class SBCTank : TankDesign {
         safetyChecks.add(TankSafetyCheck(
             "Code Scope", 0.0, 0.0, "-",
             false,
-            "NOT ASSESSED as a tank: SBC 304-CR-18 1.4.8 excludes tanks and reservoirs. The rows below are generic member checks, not a tank design; tank-specific rules (environmental min steel 0.20%, crack width 0.25 mm, fs limit min(0.6fy, 240), liquid-face cover, H/12 sizing) have no printed source in the supplied references",
+            "Not a tank design: SBC 304-CR-18 1.4.8 excludes tanks and reservoirs. The rows below are generic member checks. Tank-specific rules (environmental min steel 0.20%, crack width 0.25 mm, fs limit min(0.6fy, 240), liquid-face cover, H/12 sizing) have no printed source in the supplied references, so they are not checked and no result is given for them",
             notAssessed = true
         ))
 
@@ -122,7 +122,7 @@ class SBCTank : TankDesign {
             upliftFS = tankWeight / upliftForce
             safetyChecks.add(TankSafetyCheck(
                 "Uplift Safety Factor", upliftFS, 1.25, "-",
-                upliftFS >= 1.25, "NOT ASSESSED: weight/buoyancy ratio computed (groundwater at the surface assumed); the 1.25 acceptance limit is an app value, not a located SBC 304 clause",
+                upliftFS >= 1.25, "Weight/buoyancy ratio is computed (groundwater at the surface assumed). The 1.25 limit is an app value, not a located SBC 304 clause, so this is not a code check",
                 notAssessed = true
             ))
         }
