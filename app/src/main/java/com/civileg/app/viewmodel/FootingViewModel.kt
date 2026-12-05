@@ -48,6 +48,16 @@ class FootingViewModel @Inject constructor(
     // reopened. Null for a row saved before that record existed.
     private var storedSolvedInputsJson: String? = null
 
+    private val _storedInputs = MutableLiveData<com.civileg.app.domain.plan2d.FootingInputsFill.Result?>(null)
+
+    /**
+     * The form values of the design this page was opened on, or the reasons they could not be read.
+     *
+     * Null means the page is a fresh calculation. A result whose snapshot is null names what was missing or
+     * unreadable, and the form must not be filled at all in that case.
+     */
+    val storedInputs: LiveData<com.civileg.app.domain.plan2d.FootingInputsFill.Result?> = _storedInputs
+
     private val _isLoading = MutableLiveData(false)
     val isLoading: LiveData<Boolean> = _isLoading
 
@@ -127,6 +137,7 @@ class FootingViewModel @Inject constructor(
                 ?.takeIf { it.isJsonObject }?.asJsonObject?.toString()
             _result.value = parsed
             _storedLabel.value = com.civileg.app.domain.plan2d.StoredDesignLabel(row.name, row.createdAt.time)
+            _storedInputs.value = com.civileg.app.db.FootingInputsReader.read(row)
         }
     }
 
@@ -177,6 +188,7 @@ class FootingViewModel @Inject constructor(
         storedFcu = null
         storedFy = null
         storedSolvedInputsJson = null
+        _storedInputs.value = null
         _isLoading.value = true
             pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
             try {
