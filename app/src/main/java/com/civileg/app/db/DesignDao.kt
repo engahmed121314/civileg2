@@ -32,4 +32,11 @@ interface DesignDao {
 
     @Query("SELECT SUM(totalCost) FROM designs WHERE projectId = :projectId")
     suspend fun getTotalCostForProject(projectId: Long): Double?
+
+    /** Every saved tank design, for the one-time legacy verdict pass in [migrateLegacyTankVerdicts]. */
+    @Query("SELECT * FROM designs WHERE type = 'WATER_TANK'")
+    suspend fun getTankDesigns(): List<Design>
+
+    @Query("UPDATE designs SET inputData = :inputData WHERE id = :id")
+    suspend fun updateInputData(id: Long, inputData: String)
 }

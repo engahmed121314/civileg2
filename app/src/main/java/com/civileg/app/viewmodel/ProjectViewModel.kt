@@ -29,8 +29,17 @@ import com.civileg.app.domain.calculations.InputGuard
 class ProjectViewModel @Inject constructor(
     private val projectDao: ProjectDao,
     private val designDao: DesignDao,
-    private val materialDao: MaterialDao
+    private val materialDao: MaterialDao,
+    private val calculatorEngine: CalculatorEngine
 ) : ViewModel() {
+
+    init {
+        // A tank design saved while the page carried a third verdict must not reopen as incomplete: its stored
+        // verdict is re-decided on the current rows. The pass is idempotent and rewrites nothing after the first run.
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { designDao.migrateLegacyTankVerdicts(calculatorEngine) }
+        }
+    }
 
     private val _errorMessage = MutableLiveData<String?>()
     val errorMessage: LiveData<String?> = _errorMessage
