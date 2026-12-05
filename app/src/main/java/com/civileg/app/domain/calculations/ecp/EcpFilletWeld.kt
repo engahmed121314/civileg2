@@ -52,6 +52,13 @@ object EcpFilletWeld {
     /** 9.6.3 c, read on the thinner connected part: not over t under 6 mm, not over t - 1.5 mm from 6 mm. */
     fun maxSizeMm(thinnerPartMm: Double): Double = if (thinnerPartMm < 6.0) thinnerPartMm else thinnerPartMm - 1.5
 
+    /**
+     * Table 9.6 minimum size for the thicker part joined, when the leg entered is below it; null when the leg is
+     * admissible. Every surface that prints a weld capacity asks this, so the refusal reads the same everywhere.
+     */
+    fun refusedMinimumSize(legMm: Double, thickerPartMm: Double): Double? =
+        minSizeMm(thickerPartMm).takeIf { legMm < it }
+
     /** 9.6.3 d: effective length for strength is not less than 4 s or 50 mm, whichever is largest. */
     fun minEffectiveLengthMm(legMm: Double): Double = max(4.0 * legMm, 50.0)
 

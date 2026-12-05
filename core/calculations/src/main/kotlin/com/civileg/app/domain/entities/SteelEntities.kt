@@ -627,7 +627,11 @@ data class ConnectionDesignResult(
     val codeNotes: List<String>,
     // mm — thickness of the connected plate used in the capacity checks; drawn as the
     // end plate by ProfessionalSteelDrawing/PdfDrawingGenerator (AUDIT 9.20, P1-6).
-    val endPlateThickness: Double = 12.0
+    val endPlateThickness: Double = 12.0,
+    // ECP 205 LRFD Table 9.6: the weld leg is below the minimum for the thicker part joined, so a weld
+    // that small is not a permitted weld and no capacity is printed for it. 0 when the size is admissible.
+    val requiredMinWeldSizeMm: Double = 0.0,
+    val weldSizeBelowMinimum: Boolean = false
 ) : Parcelable
 
 @Parcelize

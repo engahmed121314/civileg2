@@ -1,6 +1,8 @@
 package com.civileg.app.domain.calculations.ecp
 
+import com.civileg.app.domain.entities.ConnectionType
 import com.civileg.app.domain.entities.ElectrodeType
+import com.civileg.app.domain.entities.SteelGrade
 import com.civileg.app.domain.entities.WeldType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -94,5 +96,28 @@ class EcpWeldedConnectionTest {
         // Fu 3.70 t/cm2 = 362.85 MPa is the St 37 band, whose matching deposit is 4.15 t/cm2 = 407.0 MPa, so E60XX is allowed.
         val st37E60 = designer.designEcpWeldedConnection(WeldType.FILLET, 6.0, 200.0, ElectrodeType.E60XX, st37, 0.0, 10.0, 10.0, EcpWeldJoint.LAP)
         assertTrue(st37E60.isSafe)
+    }
+
+    @Test
+    fun `the member connection path carries the refused minimum size`() {
+        // Plate 10 mm: Table 9.6 minimum is 5 mm. A 4 mm leg is refused, and the result carries the size required so
+        // every surface that shows it withholds the capacity.
+        val refused = designer.designConnection(
+            ConnectionType.Welded(WeldType.FILLET, 4.0, 400.0, ElectrodeType.E70XX),
+            appliedForce = 100.0,
+            plateThickness = 10.0,
+            grade = SteelGrade.ST37
+        )
+        assertTrue(refused.weldSizeBelowMinimum)
+        assertEquals(5.0, refused.requiredMinWeldSizeMm, 1e-9)
+        // A 6 mm leg is inside the limits and carries no refusal.
+        val admitted = designer.designConnection(
+            ConnectionType.Welded(WeldType.FILLET, 6.0, 400.0, ElectrodeType.E70XX),
+            appliedForce = 100.0,
+            plateThickness = 10.0,
+            grade = SteelGrade.ST37
+        )
+        assertFalse(admitted.weldSizeBelowMinimum)
+        assertEquals(0.0, admitted.requiredMinWeldSizeMm, 1e-9)
     }
 }
