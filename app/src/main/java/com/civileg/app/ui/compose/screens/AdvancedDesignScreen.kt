@@ -824,13 +824,13 @@ private fun androidx.compose.foundation.lazy.LazyListScope.beamContent(
                 ResultRow("Utilization", "%.2f".format(r.flexureResult.utilizationRatio))
             }
         }
-        item {
+        if (r.shearCheck.shearCapacity > 0.0) item {
             ResultCard("\u2066Shear / \u2067القص\u2069\u2069") {
                 ResultRow("Stirrups", "Ø${r.shearResult.stirrupDiameter.toInt()} @ ${r.shearResult.stirrupSpacing.toInt()} mm", bold = true)
                 ResultRow("Utilization", "%.2f".format(r.shearResult.utilizationRatio))
             }
         }
-        item {
+        if (r.deflectionCheck.allowableDeflection > 0.0) item {
             ResultCard("\u2066Deflection / \u2067الترخيم\u2069\u2069") {
                 if (r.deflectionCheck.allowableDeflection > 0.0) {
                     ResultRow("Calculated", "%.1f mm".format(r.deflectionCheck.calculatedDeflection), bold = true)
@@ -1582,7 +1582,6 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
         } }
         item { ResultCard("Adopted positive-moment web section") {
             val section = review.section
-            if (section == null) AppTextBlock("NOT ASSESSED: optional analysis moment, d and As have not been supplied.")
             else {
                 ResultRow("Moment demand per rib", "${fmt(section.momentPerRibKnM)} kNm")
                 ResultRow("Adopted d / As", "${fmt(section.effectiveDepthMm)} mm / ${fmt(section.steelAreaMm2)} mm²")
@@ -1594,8 +1593,11 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
         return
     }
     result?.let { r ->
+        // A row renders only where a value exists. A waffle result carries no section, no shear capacity, no
+        // deflection limit and no quantities, so those cards do not render: a card built from zeros printed a
+        // FAIL verdict for a check that never ran.
         item { StatusBanner(isSafe = r.flexureResult.isSafe) }
-        item {
+        if (r.flexureResult.providedReinforcement > 0.0) item {
             ResultCard("\u2066Flexure / \u2067الانحناء\u2069\u2069") {
                 ResultRow("As required", "%.0f mm²/m".format(r.flexureResult.requiredReinforcement), bold = true)
                 ResultRow("As provided", "%.0f mm²/m".format(r.flexureResult.providedReinforcement))
@@ -1604,7 +1606,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
                 ResultRow("Utilization", "%.2f".format(r.flexureResult.utilizationRatio))
             }
         }
-        item {
+        if (r.shearCheck.shearCapacity > 0.0) item {
             ResultCard("\u2066Shear / \u2067القص\u2069\u2069") {
                 ResultRow("Applied", "%.1f kN".format(r.shearCheck.appliedShear))
                 ResultRow("Capacity", "%.1f kN".format(r.shearCheck.shearCapacity), bold = true)
@@ -1612,7 +1614,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
                 ResultRow("Check passed?", if (r.shearCheck.isSafe) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
             }
         }
-        item {
+        if (r.deflectionCheck.allowableDeflection > 0.0) item {
             ResultCard("\u2066Deflection / \u2067الترخيم\u2069\u2069") {
                 if (r.deflectionCheck.allowableDeflection > 0.0) {
                     ResultRow("Calculated", "%.2f mm".format(r.deflectionCheck.calculatedDeflection), bold = true)
@@ -1632,7 +1634,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
                 }
             }
         }
-        item {
+        if (r.concreteVolume > 0.0) item {
             ResultCard("\u2066Quantities / \u2067الكميات\u2069\u2069") {
                 ResultRow("Concrete", "%.2f m³".format(r.concreteVolume))
                 ResultRow("Formwork", "%.1f m²".format(r.formworkArea))
