@@ -209,8 +209,9 @@ android {
         // Play Store required checks
         disable += "TypographyFractions"
         disable += "TypographyQuotes"
-        // Allow missing translation for now
-        disable += "MissingTranslation"
+        // A key in values/ without Arabic in values-ar/ fails lint (and the
+        // lint error budget of 0 in CI) instead of shipping English in the Arabic UI.
+        error += "MissingTranslation"
         // Suppress pre-existing resource issues
         disable += "MissingDefaultResource"
         disable += "UnusedResources"
