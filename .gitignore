@@ -118,3 +118,6 @@ core/calculations/build/
 artifacts/
 node_modules/
 .next/
+
+# patch(1) backups left by a mismatch or fuzz application
+*.orig
