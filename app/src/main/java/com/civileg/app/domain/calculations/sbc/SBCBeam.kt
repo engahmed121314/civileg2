@@ -374,7 +374,7 @@ class SBCBeam : BeamDesign {
             if (providedAv < avMinSeismic) {
                 warnings.add("SBC 304-CR-18 9.6.3.3: تسليح القص أقل من النسبة الدنيا")
             }
-            codeNotes.add("SBC 304-CR-18 18.6.4.4 / 18.6.5: متطلبات القص الزلزالية مطبقة")
+            codeNotes.add("SBC 304-CR-18 18.6.4.4: متطلبات تباعد الكانات الزلزالية مطبقة")
         }
 
         codeNotes.add(CodeReference.SBC.BEAM_SHEAR)

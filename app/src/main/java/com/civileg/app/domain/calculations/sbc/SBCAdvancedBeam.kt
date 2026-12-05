@@ -39,7 +39,7 @@ class SBCAdvancedBeam {
         private const val LAMBDA = 1.0             // عامل الوزن للخرسانة العادية - SBC 304 §19.2.4
         private const val SBC_COVER_NORMAL = 40.0  // mm - الغطاء العادي - SBC 304 §7.7
         private const val SBC_COVER_CORROSIVE = 50.0 // mm - غطاء البيئة المالحة (الساحلية)
-        private const val SBC_MIN_WIDTH_SEISMIC = 250.0 // mm - أقل عرض زلزالي - SBC 304 §21.4
+        private const val SBC_MIN_WIDTH_SEISMIC = 250.0 // mm - 18.6.2.1(b): الأقل من 0.3h و250 مم
         private const val SBC_LONG_TERM_MULTIPLIER = 2.5  // معامل الانحراف طويل المدى للمناخ الحار
         private const val EPSILON_CU = 0.003       // إجهاد الخرسانة الأقصى - SBC 304 §22.2.2.1
         private const val EC_COEFFICIENT = 4700.0  // معامل مرونة الخرسانة - SBC 304 §19.2.2.1
@@ -1072,17 +1072,17 @@ class SBCAdvancedBeam {
     }
 
     // ========================================================================
-    //  دوال التصميم الزلزالي - SBC 304 البند 21
+    //  دوال التصميم الزلزالي - SBC 304-CR-18 البند 18.6
     // ========================================================================
 
     /**
-     * فحص متطلبات المناطق الزلزالية حسب SBC 304 البند 21
+     * فحص متطلبات المناطق الزلزالية حسب SBC 304-CR-18 البند 18.6
      *
      * يشمل:
-     * - عرض الكمرة الأدنى (250 مم) - SBC 304 §21.4
-     * - نسبة التسليح الأدنى (0.25√fc'/fy) - SBC 304 §21.5
-     * - نسبة التسليح القصوى (0.025) - SBC 304 §21.5
-     * - نسبة الضغط إلى الشد (As'/As ≥ 0.5 عند الدعامات)
+     * - عرض الكمرة الأدنى: الأقل من 0.3h و250 مم — 18.6.2.1(b)
+     * - نسبة التسليح الأدنى: الأكبر من 0.25√fc'/fy و1.4/fy — 18.6.3.1 مع 9.6.1.2
+     * - نسبة التسليح القصوى (0.025) — 18.6.3.1
+     * - مقاومة العزم الموجب عند وجه المفصل ≥ نصف مقاومة العزم السالب — 18.6.3.2
      *
      * @param width عرض الكمرة (mm)
      * @param depth عمق الكمرة (mm)
@@ -1102,47 +1102,48 @@ class SBCAdvancedBeam {
         val codeNotes = mutableListOf<String>()
         val fcPrime = 0.8 * fcu
 
-        codeNotes.add("SBC 304 §21: Seismic Design Provisions")
+        codeNotes.add("SBC 304-CR-18 18.6: seismic provisions for beams of special moment frames")
 
-        // SBC 304 §21.4: أقل عرض للكمرات في المناطق الزلزالية
-        if (width < SBC_MIN_WIDTH_SEISMIC) {
-            warnings.add("SBC 304 §21.4: عرض الكمرة ${width.toInt()} مم < ${SBC_MIN_WIDTH_SEISMIC.toInt()} مم (الحد الأدنى الزلزالي)")
-            codeNotes.add("⚠ SBC 304 §21.4: Min beam width = 250mm in seismic zones")
+        // 18.6.2.1(b): bw shall be at least the lesser of 0.3h and 250 mm
+        val requiredWidth = minOf(0.3 * depth, SBC_MIN_WIDTH_SEISMIC)
+        if (width < requiredWidth) {
+            warnings.add("SBC 304-CR-18 18.6.2.1(b): عرض الكمرة ${width.toInt()} مم أقل من ${requiredWidth.toInt()} مم (الأقل من 0.3h = ${(0.3 * depth).toInt()} مم و${SBC_MIN_WIDTH_SEISMIC.toInt()} مم)")
+            codeNotes.add("⚠ SBC 304-CR-18 18.6.2.1(b): Beam width ${width.toInt()}mm < ${requiredWidth.toInt()}mm (lesser of 0.3h and 250mm)")
         } else {
-            codeNotes.add("SBC 304 §21.4: Beam width ${width.toInt()}mm ≥ 250mm ✓")
+            codeNotes.add("SBC 304-CR-18 18.6.2.1(b): Beam width ${width.toInt()}mm ≥ ${requiredWidth.toInt()}mm ✓")
         }
 
-        // SBC 304 §21.5: نسبة التسليح الأدنى للمناطق الزلزالية
-        val rhoMinSeismic = 0.25 * sqrt(fcPrime.coerceAtLeast(1.0)) / fy
-        codeNotes.add("SBC 304 §21.5: Seismic ρmin = 0.25√fc'/fy = ${"%.4f".format(rhoMinSeismic)}")
+        // 18.6.3.1 with 9.6.1.2: reinforcement at least the 9.6.1.2 amount, so the ratio is the greater of the two terms
+        val rhoMinSeismic = maxOf(0.25 * sqrt(fcPrime.coerceAtLeast(1.0)) / fy, 1.4 / fy)
+        codeNotes.add("SBC 304-CR-18 18.6.3.1 with 9.6.1.2: Seismic ρmin = max(0.25√fc'/fy, 1.4/fy) = ${"%.4f".format(rhoMinSeismic)}")
 
-        // SBC 304 §21.5: نسبة التسليح القصوى
+        // 18.6.3.1: the reinforcement ratio shall not exceed 0.025
         val rhoMaxSeismic = 0.025
-        codeNotes.add("SBC 304 §21.5: Seismic ρmax = ${rhoMaxSeismic}")
+        codeNotes.add("SBC 304-CR-18 18.6.3.1: Seismic ρmax = ${rhoMaxSeismic}")
 
-        // SBC 304 §21.5.2: نسبة الضغط إلى الشد عند الدعامات (As'/As ≥ 0.5)
-        codeNotes.add("SBC 304 §21.5.2: At joint faces, As'/As ≥ 0.5 (compression/tension ratio)")
+        // 18.6.3.2: positive moment strength at the joint face at least half the negative moment strength
+        codeNotes.add("SBC 304-CR-18 18.6.3.2: At the joint face, positive moment strength ≥ 1/2 the negative moment strength")
 
-        // SBC 304 §21.5.1: الحد الأقصى للعمق/العرض
+        // App guidance, no clause: the copy sets no h/b limit for a beam; 18.6.2.1(b) governs the width.
         val depthWidthRatio = depth / width
         if (depthWidthRatio > 4.0) {
-            warnings.add("SBC 304 §21.5.1: نسبة العمق/العرض = ${"%.1f".format(depthWidthRatio)} > 4 - غير مفضل زلزالياً")
+            warnings.add("h/b = ${"%.1f".format(depthWidthRatio)} > 4: app guidance, no clause limit; 18.6.2.1(b) governs the width")
         }
 
-        // SBC 304 §21.5.3: التسليح المضغوط الأدنى في مناطق العزم العالي
-        codeNotes.add("SBC 304 §21.5.3: Compression reinforcement required at plastic hinge zones")
+        // 18.6.3.1: top and bottom reinforcement each at least the 9.6.1.2 amount at any section
+        codeNotes.add("SBC 304-CR-18 18.6.3.1: top and bottom reinforcement each ≥ the 9.6.1.2 amount at any section")
 
         return warnings to codeNotes
     }
 
     /**
-     * تصميم الكانات الزلزالية حسب SBC 304 البند 21.5
+     * تصميم الكانات الزلزالية حسب SBC 304-CR-18 18.6.4
      *
      * متطلبات مناطق الحصر الزلزالية (Confinement Zones):
-     * - تباعد الكانات: min(d/4, 100 مم, 8×db) - SBC 304 §21.5.3
-     * - كانات 135° مع امتداد 10×db - SBC 304 §25.7.3
-     * - نسبة القص الأدنى: 0.062√fc'×bw/fy - SBC 304 §21.5.4
-     * - طول منطقة الحصر: 2×h من وجه الدعامة
+     * - تباعد الكانات: الأقل من d/4 و6×db و150 مم — 18.6.4.4
+     * - الكانة الزلزالية: انحناء 135° وامتداد لا يقل عن 6×db ولا عن 75 مم — 25.3.4
+     * - نسبة القص الأدنى: أكبر 0.062√fc'×bw/fyt و0.35×bw/fyt — جدول 9.6.3.3
+     * - طول منطقة الحصر: 2×h من وجه الدعامة — 18.6.4.1
      *
      * @param shearResult نتيجة القص العادية
      * @param fcu مقاومة الخرسانة للمكعب (MPa)
@@ -1164,16 +1165,16 @@ class SBCAdvancedBeam {
         val codeNotes = shearResult.codeNotes.toMutableList()
         val fcPrime = 0.8 * fcu
 
-        codeNotes.add("SBC 304 §21.5.3: Seismic Confinement Zone - Seismic Stirrup Design")
+        codeNotes.add("SBC 304-CR-18 18.6.4.4: seismic confinement zone, stirrup design")
 
-        // SBC 304 §21.5.3: تباعد الكانات في منطقة الحصر
+        // 18.6.4.4: تباعد الكانات في منطقة الحصر
         // s = min(d/4, 100mm, 8×db_main)
         val s1 = effectiveDepth / 4.0
         val s2 = 100.0
         val s3 = 8.0 * 25.0  // 8 × قطر السيخ الرئيسي (افتراضي 25مم)
         val seismicSpacing = minOf(s1, s2, s3)
 
-        // SBC 304 §21.5.4: نسبة القص الأدنى في المناطق الزلزالية
+        // جدول 9.6.3.3: نسبة القص الأدنى في المناطق الزلزالية
         val Av_min_seismic = 0.062 * sqrt(fcPrime.coerceAtLeast(1.0)) * width / fy * 1000  // mm²/m
 
         // اختيار قطر الكانات الزلزالية (لا يقل عن 10 مم)
@@ -1189,10 +1190,10 @@ class SBCAdvancedBeam {
         val finalSpacing = minOf(requiredSpacing, seismicSpacing).coerceAtLeast(50.0)
 
         // تحقق من طول منطقة الحصر
-        // SBC 304 §21.5.3: منطقة الحصر تمتد 2h من وجه الدعامة
+        // 18.6.4.1: منطقة الحصر تمتد 2h من وجه الدعامة
         codeNotes.add("Confinement zone length: 2h = ${"%.0f".format(2 * (effectiveDepth + SBC_COVER_CORROSIVE))}mm from support face")
         codeNotes.add("Seismic stirrup: Ø${seismicStirrupDia.toInt()} @ ${finalSpacing.toInt()}mm c/c (min of d/4=${"%.0f".format(s1)}, 100mm)")
-        codeNotes.add("SBC 304 §21.5.3: Hooks = 135° with 10db extension")
+        codeNotes.add("SBC 304-CR-18 25.3.4: seismic hook = 135° bend with an extension of at least 6db and not less than 75mm")
 
         if (finalSpacing < shearResult.stirrupSpacing) {
             codeNotes.add("Seismic spacing ${finalSpacing.toInt()}mm < normal spacing ${shearResult.stirrupSpacing.toInt()}mm (governed by seismic)")
