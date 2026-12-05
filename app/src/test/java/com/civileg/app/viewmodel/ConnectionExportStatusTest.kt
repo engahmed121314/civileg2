@@ -10,7 +10,7 @@ class ConnectionExportStatusTest {
         assertFalse(ConnectionExportStatus.isAssessed(null, null))
         assertFalse(ConnectionExportStatus.isSafe(null, null))
         assertTrue(ConnectionExportStatus.checks("Weld Capacity", 250.0, null, null).isEmpty())
-        assertTrue(ConnectionExportStatus.statusText(null, null).contains("not assessed"))
+        assertTrue(ConnectionExportStatus.statusText(null, null).contains("no utilization ratio"))
     }
     @Test fun zeroDemandIsNotAssessed() {
         assertFalse(ConnectionExportStatus.isAssessed(0.0, true))
