@@ -138,11 +138,11 @@ class ECPAdvancedBeam {
     }
 
     // ═══════════════════════════════════════════════════════════════════
-    //  1. تصميم كمرة T - T-Section Beam Design per ECP 203-2025 4-2-1-2-4 (printed pp.4-4 to 4-8)
+    //  1. تصميم كمرة T - T-Section Beam Design per ECP 203-2025 4-2-1-2-4
     // ═══════════════════════════════════════════════════════════════════
 
     /**
-     * تصميم كمرة بمقطع T حسب الكود المصري ECP 203-2025 البند 4-2-1-2-4 (مطبوع ص.4-4 إلى 4-8)
+     * تصميم كمرة بمقطع T حسب الكود المصري ECP 203-2025 البند 4-2-1-2-4
      * 
      * @param beamType نوع الكمرة
      * @param flangeWidth mm - عرض الشفة (b)
@@ -566,11 +566,11 @@ class ECPAdvancedBeam {
     }
 
     // ═══════════════════════════════════════════════════════════════════
-    //  3. تصميم كمرة عميقة - Deep Beam Design per ECP 203-2025 Section 6-2-6 (printed pp.6-40, 6-41)
+    //  3. تصميم كمرة عميقة - Deep Beam Design per ECP 203-2025 Section 6-2-6
     // ═══════════════════════════════════════════════════════════════════
 
     /**
-     * تصميم كمرة عميقة حسب الكود المصري ECP 203-2025 البند 6-2-6 (مطبوع ص.6-40)
+     * تصميم كمرة عميقة حسب الكود المصري ECP 203-2025 البند 6-2-6
      * معيار الكمرة العميقة: L/d < 4 (البحر الصافي / العمق الكلي)
      * 
      * @param span m - البحر
@@ -614,7 +614,7 @@ class ECPAdvancedBeam {
         val d = depth - COVER - dShiftMm   // dShiftMm: steel centroid shift when the bars need >1 row
         val spanToDepthRatio = span * 1000.0 / depth
 
-        codeNotes.add("ECP 203-2025 6-2-6 (printed pp.6-40, 6-41): Deep Beam Design")
+        codeNotes.add("ECP 203-2025 6-2-6: Deep Beam Design")
         codeNotes.add("L/d = ${"%.2f".format(spanToDepthRatio)} ${if (spanToDepthRatio < 4.0) "→ Deep Beam (L/d < 4)" else "→ NOT a Deep Beam (L/d ≥ 4)"}")
 
         if (spanToDepthRatio >= 4.0) {
@@ -630,7 +630,7 @@ class ECPAdvancedBeam {
         val leverArm = d * 0.5
         var astFlexure = Mu / (fsDesign * leverArm)
 
-        // حد أدنى للتسليح الطولي (ECP 203-2025 6-2-6-4-أ، مطبوع ص.6-41: نسبة التسليح الرئيسي لا تقل عما ورد في 4-2-1-2-4-ج)
+        // حد أدنى للتسليح الطولي (ECP 203-2025 6-2-6-4-أ: نسبة التسليح الرئيسي لا تقل عما ورد في 4-2-1-2-4-ج)
         val Ag = width * d
         val minLongSteel = 0.0025 * Ag
         astFlexure = max(astFlexure, minLongSteel)
@@ -704,7 +704,7 @@ class ECPAdvancedBeam {
             stirrupSpacing = spacing_v,
             isSafe = isShearSafe,
             utilizationRatio = if (maxVn > 0) Vu / maxVn else 2.0,
-            codeNotes = listOf("Deep beam shear per ECP 203-2025 6-2-6 (printed pp.6-40, 6-41)")
+            codeNotes = listOf("Deep beam shear per ECP 203-2025 6-2-6")
         )
 
         // ── الانحراف غير حرج للكمرات العميقة ──
@@ -1279,7 +1279,7 @@ class ECPAdvancedBeam {
         InputGuard.positive("depth", depth)
         InputGuard.notNull("loadCombination", loadCombination)
 
-        // ECP 203-2025 4-2-3 (Eq 4-28, 4-57 to 4-63, printed pp.4-18, 4-43..4-47) via ECPTorsion.
+        // ECP 203-2025 4-2-3 (Eq 4-28, 4-57 to 4-63) via ECPTorsion.
         val b = min(width, depth)
         val h = max(width, depth)
         val r = ECPTorsion.design(designTorque, 0.0, b, h, COVER, fcu, fy)
@@ -1301,7 +1301,7 @@ class ECPAdvancedBeam {
             stirrupAreaPerLeg = PI * r.stirrupDia * r.stirrupDia / 4.0, stirrupSpacing = r.stirrupSpacing,
             additionalLongitudinalArea = r.aslDesign, longitudinalBars = r.longBars, longitudinalDiameter = r.longDia,
             aoh = g.aoh, ao = g.ao, ph = g.ph, isSafe = r.combinedOk,
-            codeReference = "ECP 203-2025 Eq 4-57, 4-58, 4-60, 4-62, 4-63 (printed 4-43 to 4-47)",
+            codeReference = "ECP 203-2025 Eq 4-57, 4-58, 4-60, 4-62, 4-63",
             warnings = warnings
         )
     }
@@ -1353,7 +1353,7 @@ class ECPAdvancedBeam {
             requiredLength = ld_final,
             availableLength = effectiveAvailable,
             isSafe = ld_final <= effectiveAvailable,
-            codeReference = "ECP 203-2025 4-2-5-1 (printed 4-50), section 4-2-5-1 (printed 4-50), Tables 4-7/4-8/4-9"
+            codeReference = "ECP 203-2025 4-2-5-1, Tables 4-7/4-8/4-9"
         )
     }
 
