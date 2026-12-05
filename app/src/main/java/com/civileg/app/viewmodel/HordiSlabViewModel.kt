@@ -195,7 +195,8 @@ class HordiSlabViewModel @Inject constructor(
                 com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.ECP else com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.SBC_ACI,
             fyMpa = p.fy, fcuMpa = p.fcu,
             reviewNotes = listOf("Bars are the case's adopted main bars (diameter and count per rib), read as input; link spacing is not computed, so no links are drawn"),
-            oneWay = true, ribCount = ribs
+            oneWay = true, ribCount = ribs,
+            warnings = com.civileg.app.domain.calculations.exportWarnings(snapshot.result.warnings, snapshot.result.warningsEn)
         )
     }
 

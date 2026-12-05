@@ -30,6 +30,11 @@ internal fun warn(list: MutableList<Warn>, ar: String, en: String) {
     list += Warn(ar, en)
 }
 
+/** A formatted warning: the same arguments fill the Arabic (screen) and English (export) templates. */
+internal fun warnFmt(list: MutableList<Warn>, ar: String, en: String, vararg args: Any?) {
+    list += Warn(String.format(fsT(ar, en), *args), String.format(en, *args))
+}
+
 /** A warning that is English already: the same string in both projections. */
 internal fun warnEn(list: MutableList<Warn>, en: String) {
     list += Warn(en, en)
@@ -39,6 +44,8 @@ internal fun warnEn(list: MutableList<Warn>, en: String) {
  * The warnings an export prints.
  *
  * - both empty: the page has no warnings (not an unmigrated page), print nothing;
+ * - null: the row was saved before the field existed and Gson leaves a missing field null on restore, so
+ *   nothing was migrated; print what the page printed before, the same as a size mismatch;
  * - sizes match: the page is migrated, print the English list;
  * - otherwise: the page is not migrated, print what it printed before. A missing warning is worse than an
  *   Arabic one, because the Arabic one is visible and the missing one is not.
@@ -46,8 +53,15 @@ internal fun warnEn(list: MutableList<Warn>, en: String) {
  * No not-migrated marker: a marker is noise to the person holding the sheet and would print on every page
  * that has nothing to migrate.
  */
-internal fun exportWarnings(warnings: List<String>, warningsEn: List<String>): List<String> = when {
-    warnings.isEmpty() && warningsEn.isEmpty() -> emptyList()
-    warningsEn.size == warnings.size -> warningsEn
+internal fun exportWarnings(warnings: List<String>, warningsEn: List<String>?): List<String> = when {
+    warnings.isEmpty() && warningsEn.isNullOrEmpty() -> emptyList()
+    warningsEn != null && warningsEn.size == warnings.size -> warningsEn.map { sheetAscii(it) }
     else -> warnings
 }
+
+/**
+ * The sheets are drawn in plain ASCII, so the few math symbols an English warning may carry are spelled
+ * out. Only these five symbols are folded; any other character is left as it is.
+ */
+internal fun sheetAscii(text: String): String =
+    text.replace("≥", ">=").replace("≤", "<=").replace("–", "-").replace("—", "-").replace("×", "x")

@@ -52,7 +52,7 @@ interface WallOpeningDesign {
         val status: Status,
         val warnings: List<String> = emptyList(),
         /** English twins of [warnings], index-parallel; every export prints these. */
-        val warningsEn: List<String> = emptyList(),
+        val warningsEn: List<String>? = emptyList(), // null when the row predates the field (a restored design)
         val codeNotes: List<String> = emptyList(),
         val calculationSteps: List<String> = emptyList(),
         /** تفاصيل تصميم الكمرة العلوية والتسليح (تملؤها محركات ECP فقط حالياً). */

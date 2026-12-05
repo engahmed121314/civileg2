@@ -43,6 +43,8 @@ data class TankResult(
     val recommendations: List<String> = emptyList(),
     val safetyChecks: List<TankSafetyCheck> = emptyList(),
     val warnings: List<String> = emptyList(),
+    /** English twin of [warnings], index-parallel; empty when not migrated. */
+    val warningsEn: List<String>? = emptyList(), // null when the row predates the field (a restored design)
     /** Cover the engine used (mm); 0 = not recorded. */
     val coverMm: Double = 0.0
 ) : Parcelable {

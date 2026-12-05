@@ -213,7 +213,7 @@ class CalculatorEngine @Inject constructor(
         val calculationSteps: @RawValue List<CalculationStep> = emptyList(),
         val warnings: List<String> = emptyList(),
         /** English twin of [warnings], one string per warning at the same position; every export reads this. */
-        val warningsEn: List<String> = emptyList(),
+        val warningsEn: List<String>? = emptyList(), // null when the row predates the field (a restored design)
         val codeNotes: List<String> = emptyList(),
         /** False until the moment-capacity model is checked against hand cases for the selected code edition
          *  and the actual bar positions. While false, no consumer may present isSafe as a confirmed safe result. */
@@ -445,7 +445,10 @@ class CalculatorEngine @Inject constructor(
         /** False when part of the tank is outside the sourced scope (NOT ASSESSED). [isSafe] = no supported check failed. */
         val codeAcceptanceComplete: Boolean = true,
         /** Designer confirmed the floor is a slab on four wall lines (ECP rectangular elevated tank only). */
-        val floorSupportConfirmed: Boolean = false
+        val floorSupportConfirmed: Boolean = false,
+        /** Engine warnings (display) and their English twin for the sheet; index-parallel, English twin empty when not migrated. */
+        val warnings: List<String> = emptyList(),
+        val warningsEn: List<String>? = emptyList() // null when the row predates the field (a restored design)
     ) : Parcelable {
         val wallThick: Double get() = wallThickness
         val baseThick: Double get() = baseThickness
@@ -741,8 +744,8 @@ class CalculatorEngine @Inject constructor(
 
         warnings.addAll(beam.warnings)
         warnings.addAll(compression.warnings)
-        warningsEn.addAll(beam.warningsEn)
-        warningsEn.addAll(compression.warningsEn)
+        warningsEn.addAll(beam.warningsEn.orEmpty())
+        warningsEn.addAll(compression.warningsEn.orEmpty())
         codeNotes.addAll(beam.codeNotes)
         codeNotes.addAll(compression.codeNotes)
         codeNotes.add("ECP 205 — utilization = max(axial, flexure, shear) = ${"%.3f".format(utilization)}")
@@ -1419,7 +1422,7 @@ class CalculatorEngine @Inject constructor(
         // English already. One pair list, so warnings and warningsEn stay index-parallel by construction.
         val warn = mutableListOf<com.civileg.app.domain.calculations.Warn>()
         res.warnings.forEachIndexed { i, w ->
-            warn += com.civileg.app.domain.calculations.Warn(w, res.warningsEn.getOrElse(i) { w })
+            warn += com.civileg.app.domain.calculations.Warn(w, res.warningsEn?.getOrElse(i) { w } ?: w)
         }
         extraWarnings.forEach { warn += com.civileg.app.domain.calculations.Warn(it, it) }
         val warnDistinct = warn.distinctBy { it.display }
@@ -3155,7 +3158,9 @@ class CalculatorEngine @Inject constructor(
             utilizationRatio = tankUtilization,
             coverMm = res.coverMm.takeIf { it > 0.0 } ?: 50.0,  // ECP rectangular: Table 4-13; otherwise MIN_COVER of ACITank/SBCTank/circular
             wallVerticalBar = if (isCircularWall) tiesBar else wallBar,
-            wallHorizontalBar = if (isCircularWall) wallBar else tiesBar
+            wallHorizontalBar = if (isCircularWall) wallBar else tiesBar,
+            warnings = res.warnings,
+            warningsEn = res.warningsEn
         )
     }
 

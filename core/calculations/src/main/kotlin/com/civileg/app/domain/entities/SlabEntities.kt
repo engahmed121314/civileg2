@@ -176,6 +176,8 @@ data class SlabDesignResult(
     val secondaryReinforcement: Double = 0.0,
     val secondaryBarDiameter: Double = 0.0,
     val secondaryBarSpacing: Double = 0.0,
+    /** English twin of [warnings], index-parallel; empty when the engine is not migrated (the sheet then prints [warnings]). */
+    val warningsEn: List<String>? = emptyList(), // null when the row predates the field (a restored design)
     /** Warnings that mean an input or condition is missing, so they can never be read as a failed
      *  check. The engine that produced the result fills this list; readers classify from it and never
      *  from warning text. NULL on payloads that predate the field. */

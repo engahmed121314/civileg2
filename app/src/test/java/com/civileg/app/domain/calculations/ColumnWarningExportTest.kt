@@ -22,7 +22,7 @@ class ColumnWarningExportTest {
             loadCombination = LoadCombination.DEAD_LIVE, circular = false
         )
         assertTrue("the worked case must warn at all, or this test proves nothing", res.warnings.isNotEmpty())
-        assertEquals("one English string per warning", res.warnings.size, res.warningsEn.size)
+        assertEquals("one English string per warning", res.warnings.size, res.warningsEn.orEmpty().size)
 
         val exported = exportWarnings(res.warnings, res.warningsEn)
         assertEquals("the export keeps every warning", res.warnings.size, exported.size)
