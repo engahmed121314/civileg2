@@ -5,6 +5,7 @@ import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.SteelMemberResult
 import com.civileg.app.domain.entities.SteelWarehouseAnalysisResult
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
+import com.civileg.app.domain.calculations.utils.StripFootingEngine
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
 import kotlinx.coroutines.flow.Flow
@@ -70,6 +71,46 @@ class DesignRepository @Inject constructor(
             utilizationRatio = result.utilizationRatio
         )
         footingDao.insertFooting(footing)
+    }
+
+    /**
+     * Saves a strip footing design.
+     *
+     * The row keeps the engine's own result object, so the required width is stored exactly as the engine
+     * returned it and is never replaced by a width someone typed. A strip design has no utilization ratio:
+     * the engine reports its checks one by one and no single governing ratio, so the column keeps 0.0 and the
+     * input data records that the ratio was not computed, rather than letting 0.0 read as 0% used.
+     */
+    suspend fun saveStripFootingDesign(
+        projectId: Long,
+        name: String,
+        fcu: Double,
+        fy: Double,
+        runLengthMm: Double,
+        result: StripFootingEngine.Result
+    ): Long {
+        val inputData = JSONObject().apply {
+            // The design type alone cannot tell a strip from an isolated footing, so the save path names it.
+            put("footingKind", "STRIP")
+            put("fcu", fcu)
+            put("fy", fy)
+            put("runLengthMm", runLengthMm)
+            put("requiredWidthMm", result.requiredWidthMm)
+            put("utilizationRatioComputed", false)
+        }.toString()
+        return saveGeneralDesign(
+            projectId = projectId,
+            type = DesignType.FOOTING,
+            name = name,
+            isSafe = result.isSafe,
+            utilizationRatio = 0.0,
+            concreteVolume = result.concreteVolumeM3,
+            steelWeight = result.steelWeightKg,
+            totalCost = 0.0,
+            result = result,
+            codeUsed = result.code.displayName,
+            inputData = inputData
+        )
     }
 
     suspend fun saveColumnDesign(
