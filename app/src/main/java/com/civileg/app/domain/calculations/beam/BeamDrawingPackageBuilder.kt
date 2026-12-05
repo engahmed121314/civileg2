@@ -4,6 +4,8 @@ import com.civileg.app.domain.calculations.BbsEngine
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.drawing.*
 import com.civileg.app.domain.entities.*
+import kotlin.math.ceil
+import kotlin.math.sqrt
 
 /**
  * Builds a complete, verified ElementReinforcementLayout and DrawingScene for a Beam (DR-3).
@@ -43,9 +45,20 @@ object BeamDrawingPackageBuilder {
         val stirrupSpacingSup = if (result.stirrupSpacingSupport > 0) result.stirrupSpacingSupport else 100.0
         val stirrupSpacingMid = if (result.stirrupSpacingMidspan > 0) result.stirrupSpacingMidspan else 150.0
 
-        val hasSkinBars = h >= 600.0
-        val skinCount = if (hasSkinBars) 2 else 0
-        val skinDia = 10
+        // ECP 203-2025 clause 6-3-1-9 item 5 (deeper than 600 mm: area not less than 8% of the tension steel
+        // area, spacing not more than 300 mm) and item 6 (deeper than 900 mm: the side bar diameter is not
+        // less than sqrt(Sb x b / fy) with b the beam width capped at 500 mm). The bars are spread over the
+        // side face between the top and bottom cover, in equal layers on the two faces.
+        val asTensionForSkin = if (result.asRequired > 0) result.asRequired else 400.0
+        val hasSkinBars = h > 600.0
+        val skinExtentMm = (h - 2 * cover).coerceAtLeast(1.0)
+        val skinBarsPerFace = if (hasSkinBars) maxOf(2, ceil(skinExtentMm / 300.0).toInt() - 1) else 0
+        val skinCount = 2 * skinBarsPerFace
+        val skinSpacingMm = if (skinBarsPerFace > 0) skinExtentMm / (skinBarsPerFace + 1) else 0.0
+        val skinDiaFromEq = if (h > 900.0 && result.fy > 0.0) sqrt(skinSpacingMm * minOf(b, 500.0) / result.fy) else 0.0
+        val skinDia = if (!hasSkinBars) 10 else RebarCatalog.COMMERCIAL_DIAMETERS_MM.firstOrNull { dia ->
+            dia >= skinDiaFromEq && 2 * skinBarsPerFace * RebarCatalog.areaMm2(dia) >= 0.08 * asTensionForSkin
+        } ?: RebarCatalog.COMMERCIAL_DIAMETERS_MM.last()
 
         val groups = mutableListOf<BarGroup>()
 
@@ -130,12 +143,13 @@ object BeamDrawingPackageBuilder {
                     role = BarRole.SKIN,
                     diameterMm = skinDia,
                     count = skinCount,
+                    spacingMm = skinSpacingMm,
                     layer = 1,
                     shapeCode = BbsShapeCode.STRAIGHT,
                     shapeParams = BbsShapeParams(a = spanMm),
                     startLocationMm = 0.0,
                     endLocationMm = spanMm,
-                    clause = "ECP 203 §4-2-4 / ACI 318 §9.7.6"
+                    clause = "ECP 203-2025 clause 6-3-1-9 items 5 and 6 / ACI 318 §9.7.6"
                 )
             )
         }

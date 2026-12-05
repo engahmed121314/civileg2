@@ -79,9 +79,19 @@ class BeamDrawingPackageBuilderTest {
         assertTrue("G2 failed", layout.validateG2())
         assertTrue("G3 failed", layout.validateG3())
 
+        // ECP 203 clause 6-3-1-9 item 5, beam deeper than 600 mm: side area not less than 8% of the tension steel
+        // area (0.08 x 1400 = 112 mm2) and spacing not more than 300 mm.
+        // Side face height 750 - 2 x 40 = 670 mm; bars per face = 670 / 300 rounded up less one, at least 2 -> 2,
+        // so 4 bars at 670 / 3 = 223.3 mm spacing (<= 300). The smallest catalog bar that meets 112 mm2 with
+        // 4 bars is 8 mm (4 x 50.27 = 201.1 mm2). Depth 750 mm is below the 900 mm of item 6, so the diameter
+        // equation does not apply here.
         val skinGroup = layout.groups.find { it.mark == "05" }
         assertNotNull(skinGroup)
-        assertEquals(10, skinGroup?.diameterMm)
+        val skin = skinGroup!!
+        assertEquals(8, skin.diameterMm)
+        assertEquals(4, skin.count)
+        assertEquals(223.3, skin.spacingMm ?: 0.0, 0.1)
+        assertTrue("side area ${skin.totalAreaMm2} mm2 below 8% of 1400 mm2", skin.totalAreaMm2 >= 0.08 * 1400.0)
         assertTrue(layout.details.any { it.id == "D3" })
     }
 

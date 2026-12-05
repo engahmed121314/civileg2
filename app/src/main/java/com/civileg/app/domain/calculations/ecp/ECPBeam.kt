@@ -52,11 +52,37 @@ class ECPBeam : BeamDesign {
         InputGuard.positive("effectiveDepth", effectiveDepth)
         InputGuard.positive("totalDepth", totalDepth)
 
+        // ECP 203-2025 clause 2-5-2-1 lists the bar grades: plain bars at 240 N/mm2, ribbed bars at 350, 400,
+        // 420, 500, 600 and 700. No grade lies between 240 and 350, so a value in that band is refused here
+        // instead of being classified as ordinary mild steel and given a floor no legal bar can receive.
+        require(fy <= 240.0 || fy >= 350.0) {
+            "ECP 203-2025 clause 2-5-2-1 lists no bar grade between 240 and 350 N/mm2 " +
+                "(plain 240; ribbed 350, 400, 420, 500, 600, 700): fy = $fy N/mm2 is not a code grade"
+        }
+
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
         
         // تحويل العزم إلى نيوتن.مم (العزم التصميمي المطلق - بدون قسمة على factor)
         val Mu = designMoment * 1e6
+
+        // ECP 203-2025 Table 2-13: a grade of 420 N/mm2 or more needs fcu >= 30; above 500 it needs 35;
+        // above 600 it needs 40; above 700 the table permits no concrete grade. A pair in the not-permitted
+        // block is refused rather than designed.
+        val minFcuForGrade = when {
+            fy > 700.0 -> null
+            fy > 600.0 -> 40.0
+            fy > 500.0 -> 35.0
+            fy >= 420.0 -> 30.0
+            else -> 0.0
+        }
+        require(minFcuForGrade != null) {
+            "ECP 203-2025 Table 2-13 permits no concrete grade with fy above 700 N/mm2 (fy = $fy N/mm2)"
+        }
+        require(fcu >= minFcuForGrade) {
+            "ECP 203-2025 Table 2-13 puts fcu = $fcu N/mm2 with fy = $fy N/mm2 in the not-permitted block: " +
+                "this grade needs fcu >= $minFcuForGrade N/mm2"
+        }
         
         // K-method حسب ECP 203-2025 البند 4-2-1-2-4-أ (مطبوع ص.4-4 و4-5)
         // K = Mu / (fcu × b × d²) - نستخدم fcu مباشرة وليس fc
