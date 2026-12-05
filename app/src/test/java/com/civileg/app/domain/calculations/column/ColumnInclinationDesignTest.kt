@@ -1,10 +1,10 @@
 package com.civileg.app.domain.calculations.column
 
 import com.civileg.app.domain.calculations.ecp.EcpColumnRules
+import com.civileg.app.domain.calculations.testCalculatorEngine
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.entities.ColumnBracing
 import com.civileg.app.domain.entities.DesignCode
-import io.mockk.mockk
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -17,7 +17,7 @@ import kotlin.math.sin
  */
 class ColumnInclinationDesignTest {
 
-    private val engine = CalculatorEngine(mockk(relaxed = true))
+    private val engine = testCalculatorEngine()
 
     private fun design(
         pu: Double = 1500.0,
