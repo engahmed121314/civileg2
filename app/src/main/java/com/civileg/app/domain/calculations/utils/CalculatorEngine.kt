@@ -456,6 +456,18 @@ class CalculatorEngine @Inject constructor(
         val pressure: Double get() = waterPressure
         /** A real failed check outranks an incomplete assessment: UNSAFE, else NOT ASSESSED, else SAFE. */
         val safetyCheck: String get() = if (!isSafe) "UNSAFE" else if (!codeAcceptanceComplete) "NOT ASSESSED" else "SAFE"
+
+        /**
+         * What the report's Status row prints. A person reads a sentence, not the stored verdict above, which stays
+         * as saved with the design for the design list and is never printed. The incomplete sentence names the
+         * checks that did not run, because a reader needs to know which part of the tank is unverified.
+         */
+        val statusText: String get() = when {
+            !isSafe -> "A checked limit is not met"
+            codeAcceptanceComplete -> "All checked limits met"
+            else -> "No checked limit failed; did not run: " +
+                safetyChecks.filter { it.notAssessed }.joinToString(", ") { it.name }
+        }
         }
 
     @Parcelize
