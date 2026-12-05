@@ -3550,4 +3550,6 @@
     <string name="site_n_cells">الحفر محسوب على %1$d خلية، حجم الخلية حوالي %2$s × %3$s م.</string>
     <string name="site_n_slope_method">حجم ميل الجوانب محسوب بمعادلات الأوتاد للأرض المستوية.</string>
     <string name="site_n_fill">الأرض أقل من منسوب التأسيس في جزء من المساحة: %1$s م٣ ردم لا يُحسب ضمن الردم.</string>
+    <!-- The footing sheet needs the inputs the design was calculated from; a design opened from storage carries none. -->
+    <string name="footing_drawing_needs_solved_inputs">لم يُرسم الشكل: يحتاج الرسم إلى المدخلات التي حُسب عليها التصميم، وهذا التصميم مفتوح بدونها. أعد الحساب ليُرسم.</string>
 </resources>
