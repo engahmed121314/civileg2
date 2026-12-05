@@ -117,6 +117,15 @@ class Plan2DViewModel @Inject constructor(
     fun addFootingType(t: FootingTypeDef) = update { it.copy(footingTypes = it.footingTypes.filterNot { x -> x.id == t.id } + t) }
 
     /** Places the selected type on node (i, j), or removes the element of that kind already there. */
+    /**
+     * Shows or hides one layer. The layers are part of the plan, so this is saved with it and a reopened plan
+     * comes back with the same layers hidden. Nothing is deleted: a hidden element is still placed, still in
+     * the quantities and still on the sheet's layers, it is simply not drawn on the page.
+     */
+    fun setLayerVisible(kind: PlanElementKind, visible: Boolean) {
+        update { s -> s.copy(layers = PlanLayers.withVisibility(s.layers, kind, visible)) }
+    }
+
     fun tapNode(i: Int, j: Int) {
         val id = _selectedTypeId.value ?: return
         val kind = _selectedKind.value

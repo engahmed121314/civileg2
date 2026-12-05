@@ -103,12 +103,14 @@ object PlanDrawing {
         state: PlanState,
         columnSizes: Map<String, Pair<Double, Double>>,
         footingSizes: Map<String, Pair<Double, Double>>,
-        unconfirmedMarks: Set<String> = emptySet()
+        unconfirmedMarks: Set<String> = emptySet(),
+        /** The plan's layers. An element whose kind is hidden is not drawn and not listed in the legend. */
+        layers: List<PlanLayer> = state.layers
     ): Drawing {
         val xs = state.grid.xLines
         val ys = state.grid.yLines
 
-        val elements = state.elements.map { e ->
+        val elements = state.elements.filter { PlanLayers.isVisible(layers, it.kind) }.map { e ->
             val mark = state.markOf(e)
             val size = if (e.kind == PlanElementKind.COLUMN) columnSizes[e.typeId] else footingSizes[e.typeId]
             val typeName = if (e.kind == PlanElementKind.COLUMN) state.columnType(e.typeId)?.name else state.footingType(e.typeId)?.name
@@ -153,7 +155,9 @@ object PlanDrawing {
             xOverallMm = xs.last() - xs.first(),
             yOverallMm = ys.last() - ys.first(),
             elements = elements,
-            legend = legend(state, columnSizes, footingSizes),
+            // A hidden kind is not listed either: the legend names what the page draws, and a row for a
+            // layer that is switched off would put a count under a drawing that shows none of it.
+            legend = legend(state, columnSizes, footingSizes).filter { PlanLayers.isVisible(layers, it.kind) },
             columnsWithoutFooting = state.columnsWithoutFooting().map { state.markOf(it) },
             unconfirmedMarks = elements.filter { !it.confirmed && it.sizeMm != null }.map { it.mark },
             minXMm = minX, maxXMm = maxX, minYMm = minY, maxYMm = maxY
