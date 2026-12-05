@@ -115,6 +115,19 @@ class SBCBeamTest {
         assertTrue("Both should produce valid results", result25.astProvided > 0 && result40.astProvided > 0)
     }
 
+    @Test
+    fun `flexure - not tension controlled reports the reduced phi`() {
+        // 480 kN.m on 300 x 550 (d 500) at fcu 30 / fy 420 pushes rho past the tension-controlled limit, so the
+        // capacity must be quoted at the strain-based phi of Table 21.2.2, not 0.90.
+        val r = engine.calculateFlexureReinforcement(
+            TYPICAL_FCU, TYPICAL_FY, TYPICAL_WIDTH, TYPICAL_EFF_DEPTH, TYPICAL_DEPTH, 480.0, LoadCombination.DEAD_LIVE
+        )
+        assertTrue("must say the section is not tension-controlled",
+            r.warnings.any { it.contains("not tension-controlled") })
+        assertTrue("the capacity note must name Table 21.2.2",
+            r.codeNotes.any { it.contains("Table 21.2.2") })
+    }
+
     // ══════════════════════════════════════════════════════════════════════
     // 2. Flexure — Seismic Provisions (SBC 304 §18)
     // ══════════════════════════════════════════════════════════════════════
