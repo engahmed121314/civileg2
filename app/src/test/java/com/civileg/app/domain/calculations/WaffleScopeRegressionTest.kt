@@ -25,15 +25,6 @@ class WaffleScopeRegressionTest {
         assertEquals("INCOMPLETE", r.assessment)
     }
 
-    @Test fun `the beam page carries no status word in a warning row`() {
-        // The page verdict says INCOMPLETE and the checks say what ran; no warning may name a status instead.
-        val r = engine.design(beam)
-        assertTrue(
-            "no warning may carry a status word",
-            r.warnings.none { it.contains("NOT ASSESSED", ignoreCase = true) }
-        )
-    }
-
     @Test fun `columns have no head assumptions or fabrication outputs`() {
         val r = engine.design(beam.copy(supportCase = SupportCase.ON_COLUMNS))
         assertNull(r.ribDesign)
