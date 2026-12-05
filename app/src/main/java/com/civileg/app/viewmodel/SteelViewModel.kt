@@ -244,8 +244,9 @@ class SteelViewModel @Inject constructor(
                 "Mu = ${String.format("%.1f", stored.inputs.moment)} kN.m / ${String.format("%.1f", res.flexuralCapacity)} kN.m",
                 "Vu = ${String.format("%.1f", stored.inputs.shear)} kN / ${String.format("%.1f", res.shearCapacity)} kN",
                 "Utilization = ${(res.utilizationRatio * 100).toInt()}% - ${if (res.isSafe) "CHECK PASSES (PRELIMINARY)" else "CHECK FAILS"}"
-            ) + com.civileg.app.domain.calculations.exportWarnings(res.warnings, res.warningsEn)
+            ),
             // Warnings change how a reader uses the sheet; the code notes stay in the report.
+            warnings = com.civileg.app.domain.calculations.exportWarnings(res.warnings, res.warningsEn)
         )
     }
 
