@@ -808,10 +808,18 @@ private fun ColumnResultCard(result: CalculatorEngine.ColumnResult) {
                     suffix = stringResource(R.string.column_slenderness_missing_suffix)
                 ).ifBlank { stringResource(R.string.column_slenderness_not_assessed) }
                 ResultDataRow(stringResource(R.string.column_slenderness), text)
-            } else if (result.isSlender) {
-                ResultDataRow(stringResource(R.string.column_slenderness), "${String.format("%.1f", result.slenderness)} (${stringResource(R.string.column_slender_tag)})")
             } else {
-                ResultDataRow(stringResource(R.string.column_slenderness), "${String.format("%.1f", result.slenderness)} (${stringResource(R.string.column_short_tag)})")
+                // The band is the classifier's own word - Short, Slender or NotPermitted - resolved through a string, not a
+                // phrase composed here. A row that was never assessed does not reach this branch: it is the one above, and
+                // it prints the missing input instead of a band.
+                val band = when (result.slendernessClass) {
+                    com.civileg.app.domain.entities.SlendernessClass.NotPermitted -> stringResource(R.string.column_not_permitted_tag)
+                    com.civileg.app.domain.entities.SlendernessClass.Slender -> stringResource(R.string.column_slender_tag)
+                    com.civileg.app.domain.entities.SlendernessClass.Short -> stringResource(R.string.column_short_tag)
+                    // A result saved before the band existed: it was not recorded, so the old two-way flag is all there is.
+                    null -> if (result.isSlender) stringResource(R.string.column_slender_tag) else stringResource(R.string.column_short_tag)
+                }
+                ResultDataRow(stringResource(R.string.column_slenderness), "${String.format("%.1f", result.slenderness)} ($band)")
             }
             if (result.mx != 0.0 || result.my != 0.0) {
                 ResultDataRow(stringResource(R.string.column_applied_mxmy), "${result.mx} / ${result.my} kN.m")

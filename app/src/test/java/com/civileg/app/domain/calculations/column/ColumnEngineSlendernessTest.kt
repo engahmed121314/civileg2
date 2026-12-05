@@ -146,6 +146,26 @@ class ColumnEngineSlendernessTest {
         assertTrue(r.reinforcementArea > 0.0)
     }
 
+    // ── The calculation sheet prints the ECP basis, not the ACI formula ──
+
+    @Test
+    fun calculationSheetPrintsHeOverTAndTheBand() {
+        val r = design()
+        val step = r.calculationSteps.first { it.stepNumber == 5 }
+        assertTrue(step.formula, step.formula.contains("He / t"))
+        assertTrue(step.formulaWithValues, step.formulaWithValues.contains("8000/400"))
+        assertTrue(step.formulaWithValues, step.formulaWithValues.contains("Table 6-8 ceiling 25"))
+        assertTrue(step.result, step.result.contains("Slender"))
+    }
+
+    @Test
+    fun calculationSheetPrintsNoBandWhenTheRowWasNotAssessed() {
+        val r = design(bracing = null)
+        val step = r.calculationSteps.first { it.stepNumber == 5 }
+        assertEquals("NOT ASSESSED", step.result)
+        assertTrue(step.formulaWithValues.contains("NOT ASSESSED"))
+    }
+
     // ── 6-4-1 (ج): a small axial load exempts the column from both tables ──
 
     @Test
