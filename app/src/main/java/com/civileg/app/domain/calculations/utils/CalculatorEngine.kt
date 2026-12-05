@@ -185,7 +185,9 @@ class CalculatorEngine @Inject constructor(
         val warnings: List<String> = emptyList(),
         val codeNotes: List<String> = emptyList(),
         val shearCodeReview: @RawValue BeamShearCodeReview.Review? = null,
-        val codeAcceptanceComplete: Boolean = false
+        val codeAcceptanceComplete: Boolean = false,
+        /** Bent-up bars of a simply supported beam, placed by code rules; stirrups above are NOT reduced for them. */
+        val bentUp: com.civileg.app.domain.calculations.beam.BeamBentUpBars.Result? = null
     ) : Parcelable
 
     @Parcelize
@@ -1870,6 +1872,22 @@ class CalculatorEngine @Inject constructor(
             DesignCode.ACI -> "${code.version} §9"
             DesignCode.SBC -> "${code.version} §9"
         }
+        // Bent-up bars: only a simply supported beam under the uniform load the page itself computed.
+        val bentUp = if (supportType == SupportType.HINGED_HINGED && customMoment == null && customShear == null) {
+            val nBottom = bottomRes.numberOfBars
+            val dBottom = bottomRes.barDiameter
+            if (nBottom >= 1 && dBottom > 0.0) {
+                com.civileg.app.domain.calculations.beam.BeamBentUpBars.design(
+                    com.civileg.app.domain.calculations.beam.BeamBentUpBars.Input(
+                        code = code, fcu = fcu, fy = fy, b = width, h = height, d = effectiveDepth,
+                        cover = cover, stirrupDia = stirrupDia, barDia = dBottom, bottomBars = nBottom,
+                        wu = wu, spanM = span,
+                        developmentLengthMm = beamEngine.calculateDevelopmentLength(dBottom, fy, fcu, BarLocation.TOP, CoatingType.UNCOATED)
+                    )
+                )
+            } else null
+        } else com.civileg.app.domain.calculations.beam.BeamBentUpBars.notApplicable("Bent-up bars are placed for a simply supported beam under uniform load only.")
+
         val steps = listOf(
             CalculationStep(
                 stepNumber = 1, title = "Ultimate Load",
@@ -1966,7 +1984,8 @@ class CalculatorEngine @Inject constructor(
             neutralAxisDepth = if (topMoment >= bottomMoment) topRes.neutralAxisDepth else bottomRes.neutralAxisDepth,
             warnings = warnings,
             codeNotes = codeNotes,
-            calculationSteps = steps
+            calculationSteps = steps,
+            bentUp = bentUp
         )
     }
 
