@@ -39,7 +39,7 @@ class SBCBeam : BeamDesign {
         private const val BETA_1_DEFAULT = 0.85   // لـ f'c ≤ 28 MPa
 
         // ── SBC 304 متطلبات زلزالية (Section 18) ──
-        private const val SBC_MIN_WIDTH_SEISMIC = 250.0   // mm — أقل عرض للكمرات الزلزالية §18.4
+        private const val SBC_MIN_WIDTH_SEISMIC = 250.0   // mm — 18.6.2.1(b): bw at least the lesser of 0.3h and 250 mm
         private const val SBC_SEISMIC_MAX_STIRRUP_SPACING_FACTOR = 4.0  // d/4
         private const val SBC_SEISMIC_MAX_STIRRUP_SPACING_MM = 100.0   // mm
 
@@ -171,9 +171,11 @@ class SBCBeam : BeamDesign {
         if (loadCombination == LoadCombination.DEAD_LIVE_EARTHQUAKE ||
             loadCombination == LoadCombination.DEAD_EARTHQUAKE) {
 
-            // §18.4: أقل عرض للكمرات الزلزالية
-            if (width < SBC_MIN_WIDTH_SEISMIC) {
-                warnings.add("SBC 304 §18.4: عرض الكمرة ${width}mm < ${SBC_MIN_WIDTH_SEISMIC}mm في المنطقة الزلزالية")
+            // 18.6.2.1(b): bw shall be at least the lesser of 0.3h and 250 mm. A flat 250 mm check is too
+            // strict for a deep beam: at h 550 the clause limit is 0.3 x 550 = 165 mm.
+            val requiredWidth = min(0.3 * totalDepth, SBC_MIN_WIDTH_SEISMIC)
+            if (width < requiredWidth) {
+                warnings.add("SBC 304-CR-18 18.6.2.1(b): عرض الكمرة ${String.format("%.0f", width)}mm أقل من ${String.format("%.0f", requiredWidth)}mm (الأقل من 0.3h = ${String.format("%.0f", 0.3 * totalDepth)}mm و${String.format("%.0f", SBC_MIN_WIDTH_SEISMIC)}mm)")
             }
 
             // §18.4.2: نسبة التسليح الأدنى الزلزالية
