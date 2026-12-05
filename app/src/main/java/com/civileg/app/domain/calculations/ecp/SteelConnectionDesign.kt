@@ -1129,13 +1129,16 @@ class SteelConnectionDesign {
         val matchingMpa = EcpFilletWeld.matchingDepositTensileMpa(baseMetalFuMpa)
         val matchingOk = EcpFilletWeld.fillerMetalMatches(electrodeType, baseMetalFuMpa)
         if (!matchingOk) warnings.add("⚠️ معدن اللحام ${electrodeType.displayName} (${electrodeType.tensileStrength.toInt()} MPa) أقل من معدن اللحام المطابق (${"%.1f".format(matchingMpa)} MPa) حسب ECP 205 LRFD 9.6.4.1 وTable 9.2")
-        val beta = EcpFilletWeld.beta(joint, weldLength, weldSize)
-        val capacity = EcpFilletWeld.designStrengthKn(weldSize, weldLength, baseMetalFuMpa, joint)
+        val (strengthLength, beta) = EcpFilletWeld.lengthForStrength(joint, weldLength, weldSize)
+        val capacity = EcpFilletWeld.strengthNPerMm(weldSize, baseMetalFuMpa) * strengthLength * beta / 1000.0
         val perMm = EcpFilletWeld.strengthNPerMm(weldSize, baseMetalFuMpa)
         codeNotes.add("ECP 205 LRFD, Chapter 9 (Structural Welding), 9.6.4.2 Eq 9.7")
         codeNotes.add("📌 ECP 205 LRFD Eq 9.7: مقاومة التصميم لوحدة الطول = 0.7 s (0.4 Fu) = 0.7 × ${weldSize.toInt()} × (0.4 × ${"%.0f".format(baseMetalFuMpa)}) = ${"%.1f".format(perMm)} N/mm، Fu للمعدن الأساسي")
         codeNotes.add("📌 ECP 205 LRFD 9.6.4.2: الطول الفعال = ${weldLength.toInt()} − 2 × ${weldSize.toInt()} = ${effective.toInt()} مم")
         codeNotes.add("📌 ECP 205 LRFD 9.6.4.2: Fu هي أصغر مقاومة شد للمعدنين المتصلين، فأدخل الأصغر عند اختلافهما")
+        if (strengthLength < effective) {
+            codeNotes.add("📌 ECP 205 LRFD 9.6.3 f: الطول الفعال المستخدم في المقاومة محدود بـ 70 s = ${"%.0f".format(70.0 * weldSize)} مم")
+        }
         if (joint.lengthLimited) {
             codeNotes.add(
                 if (beta < 1.0) "📌 ECP 205 LRFD 9.6.3 f وEq 9.6: وصلة تراكب أطول من 70 s = ${"%.0f".format(70.0 * weldSize)} مم، β = 1.2 − 0.2 L / (70 s) = ${"%.3f".format(beta)}"
