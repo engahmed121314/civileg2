@@ -41,8 +41,6 @@ class StrapFootingViewModel @Inject constructor(
     val isExporting: LiveData<Boolean> = _isExporting
 
     private var lastCode: DesignCode = DesignCode.ECP
-    private var lastFcu: Double = 0.0
-    private var lastFy: Double = 0.0
     private var lastDistanceMm: Double = 0.0
     private var lastInputs: List<Pair<String, String>> = emptyList()
 
@@ -82,8 +80,6 @@ class StrapFootingViewModel @Inject constructor(
         InputGuard.positive("strapWidth", strapWidth)
 
         lastCode = code
-        lastFcu = fcu
-        lastFy = fy
         lastDistanceMm = distance
         lastInputs = listOf(
             "Column 1 Load" to "$col1Load kN",
@@ -131,7 +127,7 @@ class StrapFootingViewModel @Inject constructor(
             topBars = r.strapTopReinforcement.numBars, topDiaMm = r.strapTopReinforcement.diameter.toDouble(),
             bottomBars = r.strapBottomReinforcement.numBars, bottomDiaMm = r.strapBottomReinforcement.diameter.toDouble(),
             stirrupDiaMm = r.stirrupDiaMm, stirrupSpacingMm = r.stirrupSpacingMm,
-            fyMpa = lastFy, fcuMpa = lastFcu,
+            fyMpa = r.fyMpa, fcuMpa = r.fcuMpa,
             code = r.footing1.code.name,
             codeLabel = r.footing1.code.name
         )

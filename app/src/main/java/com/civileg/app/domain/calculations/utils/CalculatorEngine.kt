@@ -307,7 +307,9 @@ class CalculatorEngine @Inject constructor(
         val stirrupSpacingMm: Double = 0.0,
         val col1WidthMm: Double = 0.0, val col1DepthMm: Double = 0.0,
         val col2WidthMm: Double = 0.0, val col2DepthMm: Double = 0.0,
-        val distanceMm: Double = 0.0
+        val distanceMm: Double = 0.0,
+        /** Steel yield and cube strength the design was computed with, in MPa; 0 = not recorded (a record saved before these fields). */
+        val fyMpa: Double = 0.0, val fcuMpa: Double = 0.0
     ) : Parcelable
 
     @Parcelize
@@ -2728,6 +2730,7 @@ class CalculatorEngine @Inject constructor(
             coverMm = 60.0, // StrapFootingDesignEngine COVER const (code value not verified)
             stirrupDiaMm = res.strapBeam.stirrupDiameter,
             stirrupSpacingMm = res.strapBeam.stirrupSpacing,
+            fyMpa = fy, fcuMpa = fcu,
             col1WidthMm = col1W, col1DepthMm = col1D, col2WidthMm = col2W, col2DepthMm = col2D,
             distanceMm = distance,
             calculationSteps = res.calculationSteps.mapIndexed { i, line ->
