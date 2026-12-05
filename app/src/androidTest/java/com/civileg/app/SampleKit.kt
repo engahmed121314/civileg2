@@ -89,7 +89,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         val target = rule.onAllNodes(chosen)[0]
         val state = target.fetchSemanticsNode().config.getOrNull(SemanticsProperties.ToggleableState)
         val isOn = state == androidx.compose.ui.state.ToggleableState.On
-        if (isOn != on) clickGuarded(target, m.description)
+        if (isOn != on) press(target, m.description)
     }
 
     fun hideKeyboard() {
@@ -220,7 +220,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
     }
 
     /**
-     * The one verdict reach() and clickGuarded() both apply, so a control cannot clear the scroll guard
+     * The one verdict reach() and press() both apply, so a control cannot clear the scroll guard
      * and then die on the click guard.
      *
      * The window is the page root with nothing subtracted. Subtracting the navigation bar was wrong: a
@@ -306,12 +306,16 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
     }
 
     /**
-     * Clicks only when the reach rule says the target is tappable; otherwise fails with the case that
-     * fired and all three rects. A centre inside the window is not enough on its own: the window
-     * includes the bottom bar and any overlay above the target, and a tap there is hit-tested to
-     * whatever is on top, which is how a guarded press could still reach nothing.
+     * The one place a press happens. Every helper that presses goes through here, so a new tap path cannot be
+     * written without the verdict: the guard used to sit on two entry points, and every other press in the suite
+     * went straight to performClick with no verdict at all.
+     *
+     * Presses only when the reach rule says the target is tappable; otherwise fails with the case that fired and
+     * all three rects. A centre inside the window is not enough on its own: the window includes the bottom bar and
+     * any overlay above the target, and a tap there is hit-tested to whatever is on top, which is how a guarded
+     * press could still reach nothing.
      */
-    private fun clickGuarded(target: SemanticsNodeInteraction, what: String) {
+    private fun press(target: SemanticsNodeInteraction, what: String) {
         val n = target.fetchSemanticsNode()
         val page = activityRoot()
         val inDialog = page != null && rootOf(n).boundsInRoot != page.boundsInRoot
@@ -329,6 +333,18 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
             if (!v.reachable) throw AssertionError("click target unreachable: " + what + " " + v.text())
         }
         target.performClick()
+        rule.waitForIdle()
+    }
+
+    /**
+     * A press that has to go through the semantics action rather than a touch - a dropdown option has no touch
+     * target of its own - through the same verdict, so the two kinds of press cannot drift apart.
+     */
+    private fun pressOnClick(target: SemanticsNodeInteraction, what: String) {
+        val n = target.fetchSemanticsNode()
+        val v = verdict(n.boundsInRoot)
+        if (!v.reachable) throw AssertionError("press (semantics action) unreachable: " + what + " " + v.text())
+        target.performSemanticsAction(SemanticsActions.OnClick)
         rule.waitForIdle()
     }
 
@@ -357,14 +373,16 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
     fun smallUp() { runCatching { page().performTouchInput { swipeUp(startY = height * 0.65f, endY = height * 0.35f, durationMillis = 250) } } }
     fun exists(m: SemanticsMatcher) = rule.onAllNodes(m).fetchSemanticsNodes().isNotEmpty()
     /** Reach, then click with the bounds guard: the one call a test needs for a control that may sit below the fold. */
-    fun click(m: SemanticsMatcher) { reach(m); clickGuarded(rule.onAllNodes(m)[0], m.description) }
+    fun click(m: SemanticsMatcher) { reach(m); press(rule.onAllNodes(m)[0], m.description) }
     fun tap(m: SemanticsMatcher) = click(m)
+    /** Reach a matcher and press it through the guard: the call a test should use instead of a raw performClick. */
+    fun press(m: SemanticsMatcher) { reach(m); press(rule.onAllNodes(m)[0], m.description) }
     fun tapClickable(m: SemanticsMatcher) {
         val merged = m and hasClickAction()
-        if (exists(merged)) { reach(merged); clickGuarded(rule.onAllNodes(merged)[0], m.description); return }
+        if (exists(merged)) { reach(merged); press(rule.onAllNodes(merged)[0], m.description); return }
         val anc = hasClickAction() and hasAnyDescendant(m)
-        if (exists(anc)) { reach(anc); clickGuarded(rule.onAllNodes(anc).onLast(), m.description); return }
-        reach(m); clickGuarded(rule.onAllNodes(m)[0], m.description)
+        if (exists(anc)) { reach(anc); press(rule.onAllNodes(anc).onLast(), m.description); return }
+        reach(m); press(rule.onAllNodes(m)[0], m.description)
     }
     /** Waits until a node exists, scrolling down while waiting: LazyColumn only composes the visible items. */
     fun waitVisible(m: SemanticsMatcher, timeoutMs: Long = 30000) {
@@ -415,9 +433,9 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
     }
     /** Dropdown: tap the field by its label, then the option whose text contains `option`. */
     fun pick(label: String, option: String) {
-        val f = L(label); reach(f); clickGuarded(rule.onAllNodes(f)[0], label)
+        val f = L(label); reach(f); press(rule.onAllNodes(f)[0], label)
         rule.waitUntil(10000) { rule.onAllNodes(hasText(option, substring = true) and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
-        rule.onAllNodes(hasText(option, substring = true) and hasClickAction()).onLast().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        pressOnClick(rule.onAllNodes(hasText(option, substring = true) and hasClickAction()).onLast(), option)
         rule.waitForIdle()
     }
 
@@ -561,7 +579,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
     fun declineDonation() {
         rule.waitForIdle()
         val m = R_("donation_decline")
-        if (exists(m)) clickGuarded(rule.onAllNodes(m)[0], "donation_decline")
+        if (exists(m)) press(rule.onAllNodes(m)[0], "donation_decline")
     }
     /**
      * Destination title for each page opened through open(), held as a string resource NAME and resolved
