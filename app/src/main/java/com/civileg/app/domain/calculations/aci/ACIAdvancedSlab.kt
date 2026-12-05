@@ -1146,9 +1146,11 @@ class ACIAdvancedSlab {
         totalLoad: Double,
         loadCombination: LoadCombination
     ): SlabDesignResult {
+        // The page supplies the spans in metres; designTwoWaySlab documents its spans in millimetres and divides them
+        // by 1000 to get back to metres. ECPAdvancedSlab converts at this same boundary.
         val result = baseSlab.designTwoWaySlab(
             fcPrime / 0.8, fy, slab.thickness,
-            slab.shortSpan, slab.longSpan,
+            slab.shortSpan * 1000.0, slab.longSpan * 1000.0,
             slab.supportConditions, totalLoad, loadCombination
         )
         return result.shortDirection

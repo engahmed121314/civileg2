@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.aci
 
 import com.civileg.app.domain.entities.*
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -86,5 +87,37 @@ class ACIAdvancedSlabTest {
 
         assertNotNull(result)
         assertTrue(result.flexureResult.requiredReinforcement > 0.0)
+    }
+
+    /**
+     * A 5.0 x 6.0 m panel at 200 mm carries 21.28 kNm/m in the short direction, not 0.0000213. wu = (5 + 3) x 1.4 =
+     * 11.2 kN/m2, lx = 5.0 m, and the governing short-direction coefficient is 0.076, so Mu = 11.2 x 5.0^2 x 0.076 =
+     * 21.28 kNm/m. At d = 200 - 20 - 6 = 174 mm that is Rn = 21.28e6 / (0.9 x 1000 x 174^2) = 0.78, the value the
+     * strip design prints. The minimum-thickness row reads L/20 = 250 mm, which only comes out right when the strip
+     * is handed the span in millimetres.
+     */
+    @Test
+    fun testTwoWayPanel_designMomentAndSpanMatchHandCheck() {
+        val slabType = SlabType.TwoWay(
+            thickness = 200.0,
+            shortSpan = 5.0,
+            longSpan = 6.0,
+            supportConditions = supportConditions
+        )
+
+        val result = engine.designSlab(
+            slabType = slabType,
+            fcu = 30.0,
+            fy = 420.0,
+            deadLoad = 5.0,
+            liveLoad = 3.0,
+            inventory = null,
+            loadCombination = LoadCombination.DEAD_LIVE
+        )
+
+        assertEquals(250.0, result.flexureResult.minThickness, 1e-9)
+        val notes = result.flexureResult.codeNotes.joinToString("\n")
+        assertTrue(notes, notes.contains("Rn=0.78"))
+        assertFalse(notes, notes.contains("Rn=0.00"))
     }
 }
