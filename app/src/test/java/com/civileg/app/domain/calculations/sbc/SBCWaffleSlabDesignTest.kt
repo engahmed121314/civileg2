@@ -8,7 +8,7 @@ import org.junit.Test
 
 /**
  * SBC 304-CR-18 waffle page: the rib, head and deflection numbers are not computed by this engine (the page is unassessed),
- * so the legacy area-load entry points return NOT ASSESSED with zero steel and never a pass, and they do not turn an
+ * so the legacy area-load entry points return no bars and zero steel and never a pass, and they do not turn an
  * area load into a rib demand. The earlier audit vectors (per-rib moment 27 kN.m, min steel 9.6.1.2, Vc = 1.1 x 0.17 sqrt(fc') bw d)
  * belonged to the computed rib and are not asserted here.
  *
@@ -38,7 +38,7 @@ class SBCWaffleSlabDesignTest {
         assertEquals(0, r.flexureReinforcement.bars)
         assertEquals(0.0, r.flexureReinforcement.requiredArea, 0.0)
         assertFalse(r.isSafe)
-        assertTrue(r.warnings.any { it.contains("NOT ASSESSED") })
+        assertTrue(r.warnings.any { it.contains("No rib bars from an area load") })
     }
 
     @Test

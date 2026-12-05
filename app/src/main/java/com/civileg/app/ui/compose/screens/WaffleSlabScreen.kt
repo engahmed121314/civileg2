@@ -299,10 +299,6 @@ fun WaffleSlabScreen(
 
                 // ── Results ───────────────────────────────────────────
                 result?.let { res ->
-                    item {
-                        ResultDataCard(stringResource(R.string.wfs_review), listOf(stringResource(R.string.wfs_status) to stringResource(if (res.hasFailedChecks) R.string.wfs_fail else R.string.wfs_incomplete)), icon = Icons.Default.Info)
-                    }
-
                     // Rib Design
                     res.ribDesign?.let { rib ->
                         item {
@@ -431,8 +427,7 @@ private fun ribRows(rib: WaffleSlabDesign.RibDesignResult): List<Pair<String, St
     stringResource(R.string.wfs_as) to String.format("%.0f / %.0f mm²", rib.flexureReinforcement.providedArea, rib.flexureReinforcement.requiredArea),
     stringResource(R.string.wfs_d) to String.format("d = %.1f mm", rib.ribEffectiveDepthMm),
     stringResource(R.string.wfs_vu) to if (rib.shearDemandKn.isFinite()) String.format("Vu = %.1f kN", rib.shearDemandKn) else "-",
-    stringResource(R.string.wfs_shear) to if (rib.shearReinforcement.concreteShearCapacity.isFinite()) String.format("Vc = %.1f kN", rib.shearReinforcement.concreteShearCapacity) else stringResource(R.string.wfs_shear_not_assessed),
+    stringResource(R.string.wfs_shear) to if (rib.shearReinforcement.concreteShearCapacity.isFinite()) String.format("Vc = %.1f kN", rib.shearReinforcement.concreteShearCapacity) else "-",
     stringResource(R.string.wfs_util) to String.format("%.1f%%", rib.utilizationRatio * 100) +
-        if (rib.shearReinforcement.concreteShearCapacity.isFinite()) "" else " " + stringResource(R.string.wfs_util_flexure_only),
-    stringResource(R.string.wfs_check) to if (rib.isSafe) stringResource(R.string.wfs_pass) else stringResource(R.string.wfs_fail)
+        if (rib.shearReinforcement.concreteShearCapacity.isFinite()) "" else " " + stringResource(R.string.wfs_util_flexure_only)
 )
