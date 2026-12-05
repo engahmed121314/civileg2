@@ -482,7 +482,10 @@ if (length > 0 && width > 0 && thickness > 0 && astX > 0 && astY > 0 && rebarDia
         prices: MaterialPrices = MaterialPrices(),
         topDiaMm: Double = 0.0,
         topCount: Int = 0,
-        stirrupLegs: Int = 2
+        stirrupLegs: Int = 2,
+        supportSpacingMm: Double = 0.0,
+        midSpacingMm: Double = 0.0,
+        supportZoneMm: Double = 0.0
     ) {
         viewModelScope.launch {
             _isLoading.value = true
@@ -492,7 +495,8 @@ if (length > 0 && width > 0 && thickness > 0 && astX > 0 && astY > 0 && rebarDia
                     bottomDiaMm = flexureResult.barDiameter, bottomCount = flexureResult.numberOfBars,
                     topDiaMm = topDiaMm, topCount = topCount,
                     stirrupDiaMm = shearResult.stirrupDiameter, stirrupLegs = stirrupLegs, stirrupSpacingMm = shearResult.stirrupSpacing,
-                    prices = prices
+                    prices = prices,
+                    supportSpacingMm = supportSpacingMm, midSpacingMm = midSpacingMm, supportZoneMm = supportZoneMm
                 )
                 _elementBoqItems.value = items
                 _elementBoqTotal.value = items.sumOf { it.total }

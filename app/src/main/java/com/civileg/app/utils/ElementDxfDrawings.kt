@@ -271,8 +271,8 @@ object ElementDxfDrawings {
             supportSpacingMm = supportSpacingMm, midSpacingMm = midSpacingMm, supportZoneMm = supportZoneMm,
             code = code, fyMpa = fyMpa, fcuMpa = fcuMpa
         )
-        val nSup = 2 * kotlin.math.ceil(zone / sSup).toInt()
-        val nMid = kotlin.math.ceil((spanMm - 2.0 * zone) / sMid).toInt()
+        // The stirrup count is the takeoff's, not a second copy of the rule (BeamSteelTakeoff owns it).
+        val stirrupSets = takeoff.line("3")?.count ?: 0
         takeoff.line("1")?.let { l ->
             shapes += BarShape("1", listOf(0.0 to 0.0, barLen to 0.0), bottomDiaMm, 0.0, l.count, cutMm = l.cutMm, stock = l.stock, weightKg = l.kg)
         }
@@ -285,7 +285,7 @@ object ElementDxfDrawings {
         }
         // Internal legs of a multi-leg stirrup are their own mark 4: (legs - 2) straight legs of clear height h - 2 cover per stirrup,
         // the same length rule as the takeoff and CalculateElementBoq.calculateStirrupsWeight. No hook or bend is added.
-        val internalLegCount = ((stirrupLegs - 2).coerceAtLeast(0)) * (nSup + nMid)
+        val internalLegCount = ((stirrupLegs - 2).coerceAtLeast(0)) * stirrupSets
         takeoff.line("4")?.let { l ->
             shapes += BarShape("4", listOf(0.0 to 0.0, l.cutMm to 0.0), stirrupDiaMm, l.spacingMm, l.count, cutMm = l.cutMm, weightKg = l.kg)
         }
@@ -306,7 +306,7 @@ object ElementDxfDrawings {
             termNotes += "Bar schedule: lap length not included, cut lengths are the drawn bar length (lap splices NOT COMPUTED)"
         }
         if (topCount > 0) termNotes += "Top bars are drawn full length with no cut-off, so the extension past the cut-off of the greater of d and 12 db (9.7.3.3) does not arise; curtailment over the supports is not drawn, the calc gives one top area (conservative)"
-        if (stirrupLegs > 2) termNotes += "Mark 3 is the outer closed stirrup of a $stirrupLegs-leg stirrup. Mark 4 is the ${stirrupLegs - 2} internal leg(s) of each stirrup, scheduled as straight bars of clear height h - 2 x cover, $internalLegCount in total (${stirrupLegs - 2} x ${nSup + nMid} stirrups); no hooks or bends are included in mark 4, the detailer adds them"
+        if (stirrupLegs > 2) termNotes += "Mark 3 is the outer closed stirrup of a $stirrupLegs-leg stirrup. Mark 4 is the ${stirrupLegs - 2} internal leg(s) of each stirrup, scheduled as straight bars of clear height h - 2 x cover, $internalLegCount in total (${stirrupLegs - 2} x $stirrupSets stirrups); no hooks or bends are included in mark 4, the detailer adds them"
         val frameW = when (part) {
             BeamSheetPart.ALL -> panelLeft + panelW
             BeamSheetPart.ELEVATION -> spanMm

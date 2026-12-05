@@ -82,6 +82,9 @@ class CalculateElementBoq @Inject constructor() {
         stirrupLegs: Int,
         stirrupSpacingMm: Double,
         prices: MaterialPrices,
+        supportSpacingMm: Double = 0.0,   // 0 = the same spacing over the whole span
+        midSpacingMm: Double = 0.0,       // 0 = stirrupSpacingMm
+        supportZoneMm: Double = 0.0,      // 0 = the sheet's L/4 fallback
         code: String = "",      // only ECP adds lap splices above the 12 m stock
         fyMpa: Double = 0.0,
         fcuMpa: Double = 0.0
@@ -103,12 +106,18 @@ class CalculateElementBoq @Inject constructor() {
 
         // 2 and 3. الحديد: من نفس الـ takeoff الذي يقرأه جدول التقريب و الـ BOQ في التقرير (BeamSteelTakeoff),
         // لا من صيغة ثانية. الوزن الأساسي هو وزن الأسياخ المرسومة، و الزيادة 10% تُكتب على السطر نفسه.
+        // The three stirrup inputs are optional here: a caller that does not know about a support zone passes nothing,
+        // and nothing must mean the uniform spacing it already gave, not a spacing of zero. The takeoff floors a spacing
+        // at 50 mm, so handing it 0 would invent a 50 mm stirrup spacing and count four times the stirrups the beam has.
+        val sSup = if (supportSpacingMm > 0.0) supportSpacingMm else stirrupSpacingMm
+        val sMid = if (midSpacingMm > 0.0) midSpacingMm else stirrupSpacingMm
+        val zone = supportZoneMm   // 0.0 still means the takeoff's L/4 fallback
         val takeoff = BeamSteelTakeoff.of(
             spanMm = spanMm, widthMm = width, depthMm = depth,
             bottomDiaMm = bottomDiaMm, bottomCount = bottomCount,
             topDiaMm = topDiaMm, topCount = topCount,
             stirrupDiaMm = stirrupDiaMm, stirrupLegs = stirrupLegs,
-            supportSpacingMm = stirrupSpacingMm, midSpacingMm = stirrupSpacingMm, supportZoneMm = 0.0,
+            supportSpacingMm = sSup, midSpacingMm = sMid, supportZoneMm = zone,
             code = code, fyMpa = fyMpa, fcuMpa = fcuMpa
         )
         val wasteFactor = 1.10 // Beams typically have higher lap waste (10%)
