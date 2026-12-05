@@ -175,6 +175,22 @@ class ECPFlatSlabTest {
     }
 
     @Test
+    fun `punching_depthFollowsInputsAndDesignedBars`() {
+        // Input-change check: for two slab thicknesses the reported punching perimeter is 4 (400 + d) with
+        // d = h - c - (3 dX + dY)/4 from that run's own designed column-strip top bars, and a thicker slab gives a larger d.
+        fun d(h: Double): Pair<Double, Double> {
+            val r = flatSlab.design(defaultInput(slabThickness = h))
+            val dd = h - 25.0 - (3.0 * r.columnStripTopRebar.diameter + r.columnStripTopRebarY!!.diameter) / 4.0
+            assertEquals(4.0 * (400.0 + dd), r.punchingPerimeter, 1.0)
+            return dd to r.punchingPerimeter
+        }
+        val thin = d(250.0)
+        val thick = d(300.0)
+        assertTrue(thick.first > thin.first)
+        assertTrue(thick.second > thin.second)
+    }
+
+    @Test
     fun `punching_columnLoadDependsOnPanelType`() {
         val i = flatSlab.design(defaultInput(panelType = PanelType.INTERIOR)).punchingShearVu
         val e = flatSlab.design(defaultInput(panelType = PanelType.EDGE)).punchingShearVu
