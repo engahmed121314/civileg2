@@ -237,7 +237,7 @@ class ECPAdvancedSlabTest {
         )
 
         val notes = result.flexureResult.codeNotes
-        assertTrue(notes.any { it.contains("Mu = 37.5 kN.m, K = 0.025") }, notes.joinToString("\n"))
+        assertTrue(notes.joinToString("\n"), notes.any { it.contains("Mu = 37.5 kN.m, K = 0.025") })
         assertEquals(471.9, result.flexureResult.requiredReinforcement, 20.0)
     }
 
