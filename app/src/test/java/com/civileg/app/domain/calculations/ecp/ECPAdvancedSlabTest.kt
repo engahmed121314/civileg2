@@ -209,4 +209,36 @@ class ECPAdvancedSlabTest {
         assertTrue(punching.shearHeadsRequired)
     }
 
+
+    /**
+     * A precast unit is labelled in metres on the page: 5.0 m long, 1.0 m wide, a 200 mm plank with a 50 mm
+     * topping. Under 12.0 kN/m2 the load per metre of width is 12.0 kN/m, so Mu = 12.0 x 25.0 / 8 = 37.5 kN.m and
+     * K = 0.025 at d = 224, which needs 472 mm2/m against a 375 mm2/m minimum. Dividing the length and the width by
+     * 1000 left the unit carrying almost nothing and sitting on that minimum.
+     */
+    @Test
+    fun testPrecast_lengthAndWidthAreReadInMetres() {
+        val slabType = SlabType.Precast(
+            thickness = 200.0,
+            width = 1.0,
+            length = 5.0,
+            toppingThickness = 50.0,
+            prestressType = PrestressType.PRETENSIONED
+        )
+
+        val result = engine.designSlab(
+            slabType = slabType,
+            fcu = 30.0,
+            fy = 420.0,
+            deadLoad = 5.0,
+            liveLoad = 3.0,
+            inventory = null,
+            loadCombination = LoadCombination.DEAD_LIVE
+        )
+
+        val notes = result.flexureResult.codeNotes
+        assertTrue(notes.any { it.contains("Mu = 37.5 kN.m, K = 0.025") }, notes.joinToString("\n"))
+        assertEquals(471.9, result.flexureResult.requiredReinforcement, 20.0)
+    }
+
 }

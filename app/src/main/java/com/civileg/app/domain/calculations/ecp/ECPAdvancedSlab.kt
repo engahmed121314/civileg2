@@ -386,8 +386,9 @@ class ECPAdvancedSlab {
         val effectiveDepth = totalThickness - 20.0 - 6.0  // cover + bar/2
 
         // عزم الانحناء (بسيط: بسيط الدعم أو مستمر)
-        val span_m = slab.length / 1000.0
-        val width_m = slab.width / 1000.0
+        // The page labels the precast unit in metres: "Length (m)" and "Width (m)".
+        val span_m = slab.length
+        val width_m = slab.width
         val loadPerMeter = totalLoad * width_m  // kN/m
 
         // عزم للبساطة: M = wL²/8
