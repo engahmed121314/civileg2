@@ -44,6 +44,10 @@ class FootingViewModel @Inject constructor(
     private var storedFcu: Double? = null
     private var storedFy: Double? = null
 
+    // The opened row's whole input record, kept so a save from an opened design writes a row that can itself be
+    // reopened. Null for a row saved before that record existed.
+    private var storedSolvedInputsJson: String? = null
+
     private val _isLoading = MutableLiveData(false)
     val isLoading: LiveData<Boolean> = _isLoading
 
@@ -119,6 +123,8 @@ class FootingViewModel @Inject constructor(
             }.getOrNull()
             storedFcu = input?.get("fcu")?.takeIf { it.isJsonPrimitive }?.asDouble
             storedFy = input?.get("fy")?.takeIf { it.isJsonPrimitive }?.asDouble
+            storedSolvedInputsJson = input?.get(DesignRepository.SOLVED_INPUTS_KEY)
+                ?.takeIf { it.isJsonObject }?.asJsonObject?.toString()
             _result.value = parsed
             _storedLabel.value = com.civileg.app.domain.plan2d.StoredDesignLabel(row.name, row.createdAt.time)
         }
@@ -170,6 +176,7 @@ class FootingViewModel @Inject constructor(
         _storedLabel.value = null
         storedFcu = null
         storedFy = null
+        storedSolvedInputsJson = null
         _isLoading.value = true
             pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
             try {
@@ -239,8 +246,20 @@ class FootingViewModel @Inject constructor(
             _error.value = com.civileg.app.domain.calculations.fsT("أعد التصميم قبل الحفظ", "No solved inputs for this result; design again before saving")
             return
         }
+        // The whole record the result was solved from, so the row this writes can be reopened and refilled.
+        // An opened design that predates the record keeps having none, and its new row will say so too.
+        val solvedJson = solved?.let { storedGson.toJson(it) } ?: storedSolvedInputsJson
         viewModelScope.launch {
-            repository.saveFootingDesign(projectId, name, result, fcu, fy)
+            repository.saveFootingDesign(
+                projectId = projectId,
+                name = name,
+                result = result,
+                fcu = fcu,
+                fy = fy,
+                columnLoadKn = solved?.pu,
+                allowableBearingKpa = solved?.soil,
+                solvedInputsJson = solvedJson
+            )
             // The page is no longer showing the design it was opened on: it has just written a new one.
             _storedLabel.value = null
         }
