@@ -643,6 +643,26 @@ fun SeismicScreen(
             result?.let { res ->
                 item { SectionHeader(stringResource(R.string.seismic_results), R.drawable.ic_calculator) }
 
+                // Where the ECP numbers come from, stated above the results so the reader meets it before the base shear.
+                // Arabic first, English beneath. It is a statement about the page, not a failure warning.
+                if (res.sbcElf == null && res.code == DesignCode.ECP) {
+                    item {
+                        Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                            AppTextBlock(
+                                stringResource(R.string.seismic_authority_ar),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            AppTextBlock(
+                                com.civileg.app.viewmodel.SeismicExportStatus.authorityNote("ECP"),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+
                 // ── Base Shear Card with Utilization Bar ──────────────────────
                 item {
                     val utilization = (res.baseShearResult.baseShear / (totalWeight.toDoubleOrNull() ?: 5000.0)).coerceIn(0.0, 1.0)

@@ -903,6 +903,8 @@
     <string name="seismic_response_mod_val">Reduction R</string>
     <string name="seismic_reference">Reference: %s</string>
     <string name="seismic_code_warnings">Code Warnings</string>
+    <!-- Arabic statement shown above the English one on the ECP seismic results; same meaning as SeismicExportStatus.authorityNote("ECP"). Kept in the default file so both languages show together. -->
+    <string name="seismic_authority_ar">كود الأحمال المصري ECP 201-2012 غير متوفر ضمن المراجع المعتمدة في التطبيق. معاملات المناطق وبارامترات التربة وطيف التصميم Sd ومعامل التصحيح λ تمت مراجعتها على جداول محاضرات الأحمال الزلزالية، وليس على نص الكود المطبوع.</string>
     <string name="seismic_force_distribution">Vertical Force Distribution</string>
     <string name="seismic_floor">Floor</string>
     <string name="seismic_force_kn">Force Fi (kN)</string>
