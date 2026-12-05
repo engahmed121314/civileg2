@@ -1432,7 +1432,7 @@ private enum class SlabKind(val title: String, val titleAr: String) {
 }
 
 /** Kinds whose SBC engine reads the entered strength as the f'c cylinder strength (no cube conversion), like the solid slab page. */
-private val sbcCylinderSlabKinds = setOf(SlabKind.ONE_WAY, SlabKind.TWO_WAY, SlabKind.CANTILEVER)
+private val sbcCylinderSlabKinds = setOf(SlabKind.ONE_WAY, SlabKind.TWO_WAY, SlabKind.CANTILEVER, SlabKind.POST_TENSIONED, SlabKind.PRECAST)
 
 private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
     form: AdvancedFormState,
