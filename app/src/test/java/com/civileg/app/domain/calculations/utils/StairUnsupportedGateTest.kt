@@ -4,9 +4,19 @@ import com.civileg.app.domain.calculations.base.StairAnalysisStatus
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.utils.StairResultGate
 import io.mockk.mockk
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.junit.After
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /**
  * Unsupported stair cases must never be offered as a usable design by any consumer.
@@ -15,9 +25,15 @@ import org.junit.Test
  * flight open well, cantilever, spiral). ACI and SBC carry the straight and dog-leg cases only, and
  * their dog-leg is a conservative fallback rather than an implemented model.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class StairUnsupportedGateTest {
 
     private val engine = CalculatorEngine(mockk(relaxed = true))
+
+    @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
+    @After fun tearDown() = Dispatchers.resetMain()
 
     private fun design(type: CalculatorEngine.StairType) = engine.designStaircase(
         type = type, span = 4.0, riser = 150.0, tread = 300.0,
@@ -129,8 +145,21 @@ class StairUnsupportedConsumersTest {
     fun `save never reaches the repository for an unsupported case`() {
         val repo = mockk<com.civileg.app.db.DesignRepository>(relaxed = true)
         val vm = com.civileg.app.viewmodel.StairViewModel(repo, engine)
-        vm.saveStair(1L, "x", unsupported())
+        // The save path can only act on the result the view model holds, so the unsupported case is put there
+        // the way the page puts it there.
+        vm.calculateStairPro(
+            type = CalculatorEngine.StairType.CANTILEVER, span = 4.0, riser = 150.0, tread = 300.0,
+            deadLoad = 5.0, liveLoad = 4.0, fcu = 25.0, fy = 360.0,
+            preferredDiameter = 12, code = DesignCode.ACI
+        )
+        assertTrue("the view model must hold the unsupported result",
+            vm.result.value?.analysisStatus == StairAnalysisStatus.UNSUPPORTED_CASE)
+
+        vm.saveStair(1L, "x")
+
         io.mockk.coVerify(exactly = 0) { repo.saveStairDesign(any(), any(), any()) }
+        assertTrue("a case the lane does not carry is explained on the page, so the save stays quiet",
+            vm.error.value == null)
     }
 
     @Test

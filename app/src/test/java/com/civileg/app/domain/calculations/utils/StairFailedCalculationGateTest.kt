@@ -104,8 +104,19 @@ class StairFailedCalculationGateTest {
         // Saved project record, view-model leg: the mocked repository is never asked, which proves
         // StairViewModel.saveStair refuses. The repository's own guard is proven separately, below,
         // because a mock of the repository cannot exercise a guard that lives inside it.
-        vm.saveStair(1L, "ST1", result)
+        vm.saveStair(1L, "ST1")
         coVerify(exactly = 0) { repo.saveStairDesign(any(), any(), any()) }
+
+        // The refusal is stated, not silent, and it uses the page's own words so the reader can act on it.
+        val shown = vm.error.value.orEmpty()
+        assertTrue("$producer: the refusal is stated", shown.contains(StairViewModel.CALCULATION_FAILED_REFUSAL))
+        val reason = StairResultGate.failureReason(result)
+        if (reason == null) {
+            assertEquals("$producer: the catch-all carries no reason of its own, so the title stands alone",
+                StairViewModel.CALCULATION_FAILED_REFUSAL, shown)
+        } else {
+            assertTrue("$producer: the refusal repeats the reason the page shows", shown.contains(reason))
+        }
 
         // Bar schedule and quantities.
         val refused = assertThrows("$producer: the bar schedule refuses", IllegalArgumentException::class.java) {

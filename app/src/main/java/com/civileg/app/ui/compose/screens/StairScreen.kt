@@ -431,9 +431,9 @@ fun StairScreen(
                             Column(modifier = Modifier.padding(16.dp)) {
                                 val failedTitle = stringResource(R.string.st_calc_failed)
                                 AppText(failedTitle)
-                                // A refusal carries its own reason; the catch-all only repeats the title.
-                                res.suggestions.firstOrNull { it.isNotBlank() && !it.startsWith("Calculation failed") }
-                                    ?.let { AppText(it) }
+                                // The reason comes from the gate, which is also where the export refusal reads it,
+                                // so the card and the message cannot drift apart.
+                                com.civileg.app.utils.StairResultGate.failureReason(res)?.let { AppText(it) }
                             }
                         }
                     }
@@ -833,7 +833,7 @@ fun StairScreen(
                     enabled = projects.any { it.id == selectedProjectId },
                     onClick = {
                         val pId = selectedProjectId
-                        result?.let { viewModel.saveStair(pId, designName, it) }
+                        viewModel.saveStair(pId, designName)
                         showSaveDialog = false
                     }
                 )

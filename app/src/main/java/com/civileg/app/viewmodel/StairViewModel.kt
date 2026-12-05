@@ -142,6 +142,22 @@ class StairViewModel @Inject constructor(
             "This calculation failed, so there is nothing to export or save."
     }
 
+    /**
+     * The one place the sheet, the DXF, the PDF and the saved record obtain a result. Null when the engine did
+     * not compute it, or the lane has no model for the case, so a path added later inherits the refusal instead
+     * of repeating it. The repository keeps its own guard: it is the last boundary before a saved record exists,
+     * and a caller that never passes through this view model still has to be stopped there.
+     */
+    private fun exportableDesign(): CalculatorEngine.StairResult? =
+        _result.value?.takeIf { com.civileg.app.utils.StairResultGate.isDesignUsable(it) }
+
+    /** Says why an export or a save did nothing, in the page's own words, before the drawing is dropped. */
+    private fun refuseFailedCalculation(offered: CalculatorEngine.StairResult?) {
+        if (offered?.calculationFailed != true) return
+        val reason = com.civileg.app.utils.StairResultGate.failureReason(offered)
+        _error.value = if (reason == null) CALCULATION_FAILED_REFUSAL else "$CALCULATION_FAILED_REFUSAL $reason"
+    }
+
     /** Drop the current result (inputs changed or a new attempt started). */
     fun clearResult() {
         _result.value = null
@@ -155,14 +171,11 @@ class StairViewModel @Inject constructor(
         calculateStairPro(CalculatorEngine.StairType.SINGLE_FLIGHT, run, rise, 300.0, load * 0.6, load * 0.4, fcu, fy, 12, code, stairWidthMm = width)
     }
 
-    fun saveStair(projectId: Long, name: String, result: CalculatorEngine.StairResult) {
-        if (!com.civileg.app.utils.StairResultGate.isDesignUsable(result)) {
-            // Only a failed calculation is told why: a case the lane does not carry is already explained on the page.
-            if (result.calculationFailed) _error.value = CALCULATION_FAILED_REFUSAL
-            return
-        }
+    /** Saves the design this view model holds. There is no result argument, so a caller cannot offer a failed one. */
+    fun saveStair(projectId: Long, name: String) {
+        val design = exportableDesign() ?: return refuseFailedCalculation(_result.value)
         viewModelScope.launch {
-            repository.saveStairDesign(projectId, name, result)
+            repository.saveStairDesign(projectId, name, design)
         }
     }
 
@@ -174,8 +187,7 @@ class StairViewModel @Inject constructor(
 
     /** Standalone DXF sheet for the current stair design (null when no result). */
     fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
-        val currentResult = _result.value ?: return null
-        if (!com.civileg.app.utils.StairResultGate.isDesignUsable(currentResult)) return null
+        val currentResult = exportableDesign() ?: return null
         // The cantilever step has no sheet yet: its section is not the flight section, and drawing a
         // flight for a cantilever would show a member the design does not have.
         if (currentResult.type == CalculatorEngine.StairType.CANTILEVER ||
@@ -235,11 +247,10 @@ class StairViewModel @Inject constructor(
 
     /** Export just the CAD drawing (no PDF) for the current design. */
     fun exportToDxf(context: android.content.Context, onComplete: (java.io.File?) -> Unit = {}) {
-        val currentResult = _result.value
-        // Refuse here as well as in buildDxfDrawing: the guard at the export call is the one that survives a
-        // change to the builder.
-        if (currentResult != null && !com.civileg.app.utils.StairResultGate.isDesignUsable(currentResult)) {
-            if (currentResult.calculationFailed) _error.value = CALCULATION_FAILED_REFUSAL
+        // The same single refusal the sheet, the PDF and the save go through. It is said here because the
+        // drawing builder returns null quietly, and a silent export is indistinguishable from a broken one.
+        if (exportableDesign() == null) {
+            refuseFailedCalculation(_result.value)
             pendingDrawingBitmap = null
             onComplete(null)
             return
@@ -254,9 +265,9 @@ class StairViewModel @Inject constructor(
     }
 
     fun exportToPdf(context: android.content.Context, onComplete: (java.io.File?) -> Unit) {
-        val currentResult = _result.value ?: return
-        if (!com.civileg.app.utils.StairResultGate.isDesignUsable(currentResult)) {
-            if (currentResult.calculationFailed) _error.value = CALCULATION_FAILED_REFUSAL
+        val currentResult = exportableDesign()
+        if (currentResult == null) {
+            refuseFailedCalculation(_result.value)
             pendingDrawingBitmap = null
             onComplete(null)
             return
