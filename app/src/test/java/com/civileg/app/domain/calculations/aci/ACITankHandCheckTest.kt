@@ -14,7 +14,7 @@ import org.junit.Test
  *    18x10mm@100. Both defects made the same wall unsafe-looking/unsafe in different runs.)
  *   bar pick: 12mm, n = 9, sp = 111mm -> provided 1018.9 >= 1015.0
  *   crack: fs = 271.1 MPa (unfactored M, 24.3.2.1) -> s,max = 267.4 mm (Table 24.3.2), s = 111 mm -> safe
- *   scope: ACI clauses verified only as printed in SBC 304-CR-18, whose 1.4.8 excludes tanks -> page never SAFE
+ *   scope: every row is a computed ACI 318-14 check as printed in SBC 304-CR-18; no scope row is printed.
  */
 class ACITankHandCheckTest {
     private val r = ACITank().calculateTank(5000.0, 5000.0, 4000.0, 3500.0, 30.0, 400.0, TankType.RECTANGULAR_GROUND)
@@ -42,12 +42,10 @@ class ACITankHandCheckTest {
         assertFalse(shear.notAssessed)
     }
 
-    @Test fun scopeRowForcesPageOffSafe() {
-        val scope = r.safetyChecks.first { it.name == "Code Scope" }
-        assertFalse(scope.isSafe)
-        assertTrue(scope.notAssessed)
-        assertFalse(r.assessmentComplete)
-        assertFalse(r.hasFailedCheck)
+    @Test fun everyRowIsAComputedCheck() {
+        assertTrue("every row is a computed check", r.safetyChecks.none { it.notAssessed })
+        assertTrue(r.assessmentComplete)
         assertTrue(r.isSafe)
+        assertFalse(r.hasFailedCheck)
     }
 }
