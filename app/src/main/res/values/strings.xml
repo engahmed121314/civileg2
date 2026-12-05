@@ -1566,6 +1566,8 @@
     <string name="steel_code_notes">Code Notes</string>
     <string name="steel_calculation_formulas">Calculation Formulas</string>
     <string name="steel_weld_throat_area">Throat Area</string>
+    <string name="steel_weld_min_size_required">Minimum weld size (Table 9.6)</string>
+    <string name="steel_weld_capacity_withheld">Weld size is below the Table 9.6 minimum, so no capacity is printed</string>
     <string name="steel_weld_electrode">Electrode Type</string>
     
     <!-- Stage 1: Structural Visualization -->

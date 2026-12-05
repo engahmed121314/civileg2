@@ -64,7 +64,11 @@ data class WeldDesignResult(
     val isSafe: Boolean,              // هل اللحام آمن؟
     val utilizationRatio: Double,     // نسبة الإجهاد المستخدم
     val warnings: List<String>,       // تحذيرات التصميم
-    val codeNotes: List<String>       // ملاحظات الكود
+    val codeNotes: List<String>,      // ملاحظات الكود
+    // Table 9.6: the leg is below the minimum for the thicker part joined. A weld that small is not a
+    // permitted weld, so no capacity is printed beside the refusal.
+    val sizeBelowMinimum: Boolean = false,
+    val requiredMinSizeMm: Double = 0.0
 )
 
 /**
@@ -1162,7 +1166,8 @@ class SteelConnectionDesign {
         return WeldDesignResult(
             weldType = weldType, weldSize = weldSize, weldLength = effective, electrodeType = electrodeType,
             capacity = capacity, throatArea = 0.7 * weldSize * effective, isSafe = isSafe,
-            utilizationRatio = utilization, warnings = warnings, codeNotes = codeNotes
+            utilizationRatio = utilization, warnings = warnings, codeNotes = codeNotes,
+            sizeBelowMinimum = weldSize < minSize, requiredMinSizeMm = minSize
         )
     }
 

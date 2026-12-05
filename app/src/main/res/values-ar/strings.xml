@@ -1568,6 +1568,8 @@
     <string name="steel_code_notes">ملاحظات الكود</string>
     <string name="steel_calculation_formulas">الصيغ الحسابية</string>
     <string name="steel_weld_throat_area">مساحة الحلق</string>
+    <string name="steel_weld_min_size_required">الحد الأدنى لحجم اللحام (Table 9.6)</string>
+    <string name="steel_weld_capacity_withheld">حجم اللحام أقل من الحد الأدنى في Table 9.6، فلا تُطبع مقاومة</string>
     <string name="steel_weld_electrode">نوع القطب</string>
     
     <!-- Stage 1: Structural Visualization -->
