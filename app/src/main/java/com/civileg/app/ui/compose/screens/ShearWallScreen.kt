@@ -421,10 +421,9 @@ fun ShearWallScreen(
                                 "${"%.3f".format(result.concreteVolumePerStory)} m³")
                             DesignResultRow(stringResource(R.string.steel_weight),
                                 "${"%.1f".format(result.steelWeightPerStory)} kg")
-                            if (result.unassessed.isNotEmpty()) {
-                                Text("Indicative bar layout, not designed bars",
-                                    style = MaterialTheme.typography.bodySmall)
-                            }
+                            // The engine lays out minimum steel in every case, so the row states that basis in every case.
+                            Text("Indicative bar layout, not designed bars",
+                                style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
