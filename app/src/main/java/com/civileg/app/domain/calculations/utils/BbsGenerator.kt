@@ -421,6 +421,36 @@ object BbsGenerator {
             DesignCode.SBC -> 40.0
             else -> 25.0
         }
+        // Cantilever stair: the main bars run across the stair width at the top face and are
+        // anchored into the wall or spine by the ECP 203-2025 4-2-5-1 development length; the
+        // distribution bars run along the flight on top of them. The step-bar and cage inputs
+        // belong to the flight cases and are not used here.
+        if (result.type == StairType.CANTILEVER) {
+            val cantGeometry = StairFlightGeometry.from(result.span, result.riser, result.tread)
+            val mainDia = result.reinforcement.diameter
+            val mainSpacing = result.reinforcement.spacing.coerceAtLeast(1.0)
+            val mainCount = (((cantGeometry.runMm - 2 * coverMm) / mainSpacing).toInt() + 1).coerceAtLeast(1)
+            val anchorageMm = com.civileg.app.domain.calculations.beam.RcDevelopmentLength
+                .ecpTension(result.fcu, result.fy, mainDia.toDouble(), true).length
+            val cantileverLen = stairWidthMm - coverMm
+            val cantCut = cantileverLen + anchorageMm
+            val cantRows = mutableListOf(
+                BbsEntry(memberMark = mark, barMark = "01", diameter = mainDia, shapeCode = 0,
+                    count = mainCount, lengthA = cantileverLen, lengthB = anchorageMm,
+                    totalLengthPerBar = cantCut,
+                    totalWeightKg = mainCount * cantCut / 1000.0 * (mainDia.toDouble().pow(2) / 162.0))
+            )
+            val cantDistDia = result.distributionReinforcement.diameter
+            val cantDistSpacing = result.distributionReinforcement.spacing
+            if (cantDistDia > 0 && cantDistSpacing > 0.0) {
+                val distCount = (((stairWidthMm - 2 * coverMm) / cantDistSpacing).toInt() + 1).coerceAtLeast(1)
+                val distLen = (cantGeometry.runMm - 2 * coverMm).coerceAtLeast(0.0)
+                cantRows.add(BbsEntry(memberMark = mark, barMark = "02", diameter = cantDistDia, shapeCode = 0,
+                    count = distCount, lengthA = distLen, totalLengthPerBar = distLen,
+                    totalWeightKg = distCount * distLen / 1000.0 * (cantDistDia.toDouble().pow(2) / 162.0)))
+            }
+            return cantRows
+        }
         InputGuard.notBlank("memberMark", mark)
         InputGuard.positive("stairWidth", stairWidthMm)
         InputGuard.positive("span", result.span)

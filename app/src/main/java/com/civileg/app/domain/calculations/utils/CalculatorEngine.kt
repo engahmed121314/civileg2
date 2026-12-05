@@ -101,7 +101,7 @@ class CalculatorEngine @Inject constructor(
             SINGLE_FLIGHT -> com.civileg.app.domain.calculations.base.StairType.STRAIGHT
             DOUBLE_FLIGHT -> com.civileg.app.domain.calculations.base.StairType.DOG_LEG
             TRIPLE_FLIGHT -> com.civileg.app.domain.calculations.base.StairType.OPEN_WELL
-            CANTILEVER -> com.civileg.app.domain.calculations.base.StairType.STRAIGHT
+            CANTILEVER -> com.civileg.app.domain.calculations.base.StairType.CANTILEVER
             SPIRAL -> com.civileg.app.domain.calculations.base.StairType.SPIRAL
         }
     }
@@ -2745,13 +2745,16 @@ class CalculatorEngine @Inject constructor(
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
 
-        if (type == StairType.CANTILEVER) return StairResult(
+        // The cantilever case is modelled on the ECP lane: its span/thickness row (Table 4-10,
+        // cantilever) and its development length (4-2-5-1) are the ECP ones. The other lanes keep
+        // refusing it instead of designing it against a basis they do not carry.
+        if (type == StairType.CANTILEVER && code != DesignCode.ECP) return StairResult(
             type = type, thickness = 0.0, reinforcement = ReinforcementBar(),
             distributionReinforcement = ReinforcementBar(), isSafe = false,
             concreteVolume = 0.0, steelWeight = 0.0, cost = 0.0, code = code,
             span = span, riser = riser, tread = tread, stairWidthMm = stairWidthMm,
             supportCondition = supportCondition,
-            qualificationNotes = listOf("Cantilever stair model is not implemented; no design issued")
+            qualificationNotes = listOf("The cantilever stair is designed on the ECP 203-2025 lane; select ECP for this case")
         )
         return try {
             val geometry = StairFlightGeometry.from(span, riser, tread)
@@ -2762,9 +2765,13 @@ class CalculatorEngine @Inject constructor(
             // span/thickness table is met (ECP Table 4-10 with Eq 4-81: Ln/t <= 25/(0.40+fy/700); ACI/SBC Table 7.3.1.1:
             // h >= l/20 * (0.4+fy/700)), rounded up to 10 mm, and never below the lane's own minimum waist.
             // No upper clamp: a thicker result is reported as is.
+            // A cantilever step spans the stair width, and its deemed-to-satisfy row is the
+            // cantilever one: ECP 203-2025 Table 4-10 gives Ln/t <= 10 for a solid slab cantilever,
+            // divided by Eq. 4-81, so the waist follows the width and not the flight run.
+            val thicknessSpanMm = if (type == StairType.CANTILEVER) stairWidthMm else span * 1000.0
             val requiredWaistMm = when (code) {
-                DesignCode.ECP -> span * 1000.0 * (0.40 + fy / 700.0) / 25.0
-                DesignCode.ACI, DesignCode.SBC -> span * 1000.0 / 20.0 * (0.4 + fy / 700.0)
+                DesignCode.ECP -> thicknessSpanMm * (0.40 + fy / 700.0) / if (type == StairType.CANTILEVER) 10.0 else 25.0
+                DesignCode.ACI, DesignCode.SBC -> thicknessSpanMm / 20.0 * (0.4 + fy / 700.0)
             }
             val laneMinWaistMm = when (code) {
                 DesignCode.ECP -> com.civileg.app.domain.calculations.ecp.ECPStaircase.MIN_WAIST
@@ -2813,8 +2820,17 @@ class CalculatorEngine @Inject constructor(
                 mainBar.diameter, mainBar.spacing, distBar.diameter, distBar.spacing,
                 fabricationScheduleAvailable = true
             )
-            // Compatibility scalar is explicitly a partial net-flight quantity, never final steel.
-            val steelWeight = quantityReview.netFlightSteelKg
+            // Compatibility scalar is explicitly a partial net quantity, never final steel. A
+            // cantilever step carries its bars the other way round: main bars across the stair
+            // width, spaced along the flight, and distribution bars along the flight on top.
+            fun netKg(dia: Double, count: Int, lenMm: Double) = count * lenMm / 1000.0 * (dia * dia / 162.0)
+            val steelWeight = if (type == StairType.CANTILEVER) {
+                val cantRunMm = geometry.runMm
+                val mainCount = (((cantRunMm - 2 * 25.0) / mainBar.spacing.coerceAtLeast(1.0)).toInt() + 1).coerceAtLeast(1)
+                val distCount = (((stairWidthMm - 2 * 25.0) / distBar.spacing.coerceAtLeast(1.0)).toInt() + 1).coerceAtLeast(1)
+                netKg(mainBar.diameter.toDouble(), mainCount, stairWidthMm - 2 * 25.0) +
+                    netKg(distBar.diameter.toDouble(), distCount, cantRunMm)
+            } else quantityReview.netFlightSteelKg
             val cost = 0.0  // not priced: no verified unit rates; a cost exists only from user-entered prices
 
             val ref = when (code) {
@@ -2913,7 +2929,7 @@ class CalculatorEngine @Inject constructor(
                 landingLengthMm = landingLengthMm,
                 landingWidthMm = landingWidthMm,
                 landingThicknessMm = landingThicknessMm,
-                analysisStatus = if (type == StairType.CANTILEVER) StairAnalysisStatus.UNSUPPORTED_CASE else result.analysisStatus,
+                analysisStatus = result.analysisStatus,
                 analysisSpanM = result.analysisSpanM,
                 adoptedRunMm = result.adoptedRunMm,
                 flightTopRebar = result.flightTopRebar,
@@ -2921,15 +2937,17 @@ class CalculatorEngine @Inject constructor(
                 codeAcceptanceComplete = false,
                 quantityReview = quantityReview,
                 documentaryBasisLabel = ref,
-                qualificationNotes = quantityReview.qualifications +
+                qualificationNotes = (if (type == StairType.CANTILEVER) listOf(
+                    "Net bar lengths only: the anchorage into the wall or spine, hooks, laps and the wall or spine itself are not quantified"
+                ) else quantityReview.qualifications) +
                     result.codeNotes.filterNot { Regex("(?:ECP|ACI|SBC)[^;]*20(?:19|21|24|25)").containsMatchIn(it) } +
                     "Legacy edition-specific citations omitted, not verified against supplied reference" +
                     "Complete stair detailing acceptance is not implemented" +
                     (if (manualMainDia != null && code != DesignCode.ECP) listOf("Entered bars were NOT applied: manual steel is implemented for ECP only, auto bars shown") else emptyList()) +
                     ("Waist thickness ${"%.0f".format(defaultThickness)} mm is a calculated design choice by the app, not a user input: " +
-                        "smallest 10 mm multiple meeting the deemed-to-satisfy span/thickness table (${if (code == DesignCode.ECP) "ECP 203-2020 Table 4-10, solid slab, simply supported" else "ACI 318M-14 / SBC 304-CR-18 Table 7.3.1.1, simply supported"}; slab analogy, preliminary), " +
+                        "smallest 10 mm multiple meeting the deemed-to-satisfy span/thickness table (${if (code == DesignCode.ECP) "ECP 203-2020 Table 4-10, solid slab, " + (if (type == StairType.CANTILEVER) "cantilever" else "simply supported") else "ACI 318M-14 / SBC 304-CR-18 Table 7.3.1.1, simply supported"}; slab analogy, preliminary), " +
                         "not below the lane minimum ${"%.0f".format(laneMinWaistMm)} mm, which is a practical assumption and not a code check") +
-                    if (type == StairType.CANTILEVER) listOf("Cantilever model is not implemented; single-flight fallback is not valid for this case") else emptyList()
+                    if (type == StairType.CANTILEVER) listOf("Cantilever stair: the main steel is at the top face of each step, running across the stair width; the distribution bars run along the flight on top of it") else emptyList()
             )
         } catch (e: Exception) {
             // ADR-010: لا تُرجع isSafe=true عند الفشل — loud failure, no silent safe

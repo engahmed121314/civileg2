@@ -102,6 +102,37 @@ class StairContractTest {
         assertTrue((1200.0 - 50.0 - 12.0) / (q.main.count - 1) <= 125.0)
         assertNull(q.finalSteelKg)
     }
+    @Test fun cantileverStepSpansTheStairWidthNotTheFlightRun() {
+        fun cantilever(width: Double, span: Double) = engine().designStaircase(CalculatorEngine.StairType.CANTILEVER,
+            span, 150.0, 300.0, 5.0, 4.0, 25.0, 360.0, 12, DesignCode.ECP, width)
+        val narrow = cantilever(1000.0, 4.0)
+        val wide = cantilever(2000.0, 4.0)
+        // ECP 203-2025 Table 4-10 cantilever row, Ln/t <= 10 / (0.40 + fy/700): the waist follows the width.
+        assertEquals(StairAnalysisStatus.CASE_MODEL_IMPLEMENTED, wide.analysisStatus)
+        assertTrue(wide.safetyChecks.first { it.name == "Case model support" }.isSafe)
+        assertTrue(wide.thickness > narrow.thickness)
+        // Hand calc: 2000 x (0.40 + 360/700) / 10 = 182.9 mm -> the next 10 mm multiple, 190 mm.
+        assertEquals(190.0, wide.thickness, 0.0)
+        // 1000 mm needs 91.4 mm from the table, below the lane's practical minimum waist: 120 mm.
+        assertEquals(120.0, narrow.thickness, 0.0)
+        // The flight run does not drive the design: same width, same waist.
+        assertEquals(cantilever(1400.0, 3.0).thickness, cantilever(1400.0, 5.0).thickness, 0.0)
+    }
+
+    @Test fun cantileverStepIsScheduledWithTopBarsAcrossTheWidth() {
+        val r = engine().designStaircase(CalculatorEngine.StairType.CANTILEVER,
+            4.0, 150.0, 300.0, 5.0, 4.0, 25.0, 360.0, 12, DesignCode.ECP, 1400.0)
+        val rows = BbsGenerator.generateStairBbs("ST1", r, r.stairWidthMm)
+        assertEquals(listOf("01", "02"), rows.map { it.barMark })
+        // Main bar: the cantilever length (width less cover) plus the 4-2-5-1 development length into the wall.
+        assertEquals(1400.0 - 25.0, rows[0].lengthA, 0.0)
+        assertTrue(rows[0].lengthB > 0.0)
+        assertEquals(rows[0].lengthA + rows[0].lengthB, rows[0].totalLengthPerBar, 0.01)
+        // Distribution bars run along the flight, one line per spacing across the width.
+        assertTrue(rows[1].totalLengthPerBar > 0.0)
+        assertTrue(rows[1].count > 1)
+    }
+
     @Test fun openWellIsDesignedPerFlight() {
         val openWell = engine().designStaircase(CalculatorEngine.StairType.TRIPLE_FLIGHT,
             4.0, 150.0, 300.0, 5.0, 4.0, 25.0, 360.0, 12, DesignCode.ECP, 1400.0,
