@@ -26,8 +26,8 @@ import org.junit.Test
  */
 class ACIJoistSlabFlexurePhiTest {
 
-    private fun design(designMoment: Double, designShear: Double = 15.0) = ACIJoistSlab().designHordiSlab(
-        fcu = 30.0,
+    private fun design(designMoment: Double, designShear: Double = 15.0, fcu: Double = 30.0) = ACIJoistSlab().designHordiSlab(
+        fcu = fcu,
         fy = 420.0,
         ribWidth = 150.0,
         ribSpacing = 250.0,
@@ -88,6 +88,19 @@ class ACIJoistSlabFlexurePhiTest {
         }
         assertEquals("0.90", phiOf(design(designMoment = 40.0).codeNotes))
         assertEquals("0.87", phiOf(design(designMoment = 73.0).codeNotes))
+    }
+
+    @Test
+    fun `sqrt fc is capped at 8_3 MPa above f'c 69`() {
+        // fcu 90 -> f'c 72, sqrt(f'c) = 8.4853 > 8.3, so 22.5.3.1 caps it: the row reads
+        // 0.17*8.3*150*242.5/1000 = 51.325 kN, x1.1 (9.8.1.5) = 56.4576, x phi 0.75 = 42.3432 kN.
+        // Uncapped it would read 0.17*8.4853*150*242.5/1000*1.1*0.75 = 43.2885 kN, 2.2 percent high.
+        // Flexure at Mu 20 with f'c 72: As,min = 0.0050508*150*242.5 = 183.72, flexure needs 220.95,
+        // 2 phi 12 = 226.19, eps_t 0.0966, phi 0.90, phi*Mn 20.47 >= 20, so only the shear row moves.
+        val r = design(designMoment = 20.0, fcu = 90.0)
+        assertEquals(42.3432, r.shearCapacity, 1e-4)
+        assertTrue(r.codeNotes.any { it.contains("22.5.3.1") })
+        assertTrue(r.isSafe)
     }
 
     @Test
