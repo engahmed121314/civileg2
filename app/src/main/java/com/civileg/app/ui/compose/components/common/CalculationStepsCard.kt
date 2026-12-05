@@ -52,7 +52,12 @@ fun CalculationStepsCard(
     if (steps.isEmpty()) return
     // A step whose own text reports an assessment that was not made is not listed: the card states the
     // computed results, not the checks the page left out.
-    val sorted = steps.filterNot { it.reportsNoAssessment() }.sortedBy { it.stepNumber }
+    // A step whose own status is INFO or SECTION_HEADER is a note or a divider, not a computed result, and the card
+    // leaves it out. The decision is the step's status, never a scan of its wording: a text scan goes quiet the day a
+    // page stops writing the phrase it looks for, which is how a status report used to slip through onto the screen.
+    val sorted = steps
+        .filterNot { it.status == StepStatus.INFO || it.status == StepStatus.SECTION_HEADER }
+        .sortedBy { it.stepNumber }
     if (sorted.isEmpty()) return
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -116,8 +121,6 @@ private fun rememberStepLocalizer(): (String) -> String {
         "OK with punching shear reinforcement (Vu > Vc without it)" to stringResource(R.string.stp_fs_ok_reinf),
         "Exceeds limit" to stringResource(R.string.stp_fs_exceeds),
         "Deflection (estimate)" to stringResource(R.string.stp_fs_defl_est),
-        "Not assessed" to stringResource(R.string.stp_not_assessed_lc),
-        "NOT ASSESSED" to stringResource(R.string.stp_not_assessed),
         "t ≥ tmin (code crack/serviceability)" to stringResource(R.string.stp_t_min),
         "at water depth" to stringResource(R.string.stp_at_depth),
         "checks passed" to stringResource(R.string.stp_checks_passed),
@@ -171,15 +174,6 @@ private fun rememberStepLocalizer(): (String) -> String {
         out = Regex("\\bUNSAFE\\b").replace(out, unsafe)
         Regex("\\bSAFE\\b").replace(out, safe)
     }
-}
-
-/**
- * True when the step's own text says the check behind it was not assessed. Such a step is a status
- * report, not a result, and the shared steps card leaves it out.
- */
-private fun CalculationStep.reportsNoAssessment(): Boolean {
-    val text = "$title $subtitle $formula $formulaWithValues $result"
-    return text.contains("not assessed", ignoreCase = true)
 }
 
 @Composable
