@@ -136,6 +136,7 @@ fun SlabScreen(
     val isExporting by viewModel.isExporting.observeAsState(false)
     val projects by projectViewModel.allProjects.observeAsState(emptyList())
     val vmError by viewModel.error.observeAsState()
+    val outOfScopePrompt by viewModel.outOfScope.observeAsState()
 
     // Show errors via Snackbar
     val snackbarHostState = remember { SnackbarHostState() }
@@ -554,6 +555,26 @@ fun SlabScreen(
                     loading = isLoading,
                     icon = Icons.Default.Calculate
                 )
+            }
+
+            // Outside the method's range: one standing line that stays until the input changes, and no result.
+            outOfScopePrompt?.let { prompt ->
+                item {
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)),
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            AppText(
+                                stringResource(R.string.slab_out_of_scope_live_load, prompt.entered, prompt.limit),
+                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = Color(0xFFF57C00)
+                            )
+                        }
+                    }
+                }
             }
 
             result?.let { res ->

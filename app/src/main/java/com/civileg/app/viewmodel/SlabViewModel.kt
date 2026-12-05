@@ -41,6 +41,16 @@ class SlabViewModel @Inject constructor(
     private val _errorMessage = MutableLiveData<String?>()
     val errorMessage: LiveData<String?> = _errorMessage
 
+    /** A request outside the selected method's range. The page builds one standing line from it; there is no result. */
+    data class OutOfScopePrompt(
+        val reason: com.civileg.app.domain.calculations.base.OutOfScopeReason,
+        val entered: Double,
+        val limit: Double
+    )
+
+    private val _outOfScope = MutableLiveData<OutOfScopePrompt?>(null)
+    val outOfScope: LiveData<OutOfScopePrompt?> = _outOfScope
+
     private val _validationReport = MutableLiveData<CalculationValidator.ValidationReport?>()
     val validationReport: LiveData<CalculationValidator.ValidationReport?> = _validationReport
 
@@ -59,6 +69,7 @@ class SlabViewModel @Inject constructor(
         _result.value = null
         _validationReport.value = null
         _error.value = null
+        _outOfScope.value = null
         lastInputs = null
         _solvedInputs.value = null
         pendingDrawingBitmap = null
@@ -148,6 +159,12 @@ class SlabViewModel @Inject constructor(
                 _solvedInputs.value = stored
                 _result.value = res
                 _error.value = null
+                _outOfScope.value = null
+            } catch (e: com.civileg.app.domain.calculations.base.OutOfScopeException) {
+                // Outside the method the code gives: no result, no verdict, and one standing line on the page.
+                _result.value = null
+                _error.value = null
+                _outOfScope.value = OutOfScopePrompt(e.reason, e.entered, e.limit)
             } catch (e: Exception) {
                 _error.value = "Error: ${e.message}"
                 _errorMessage.value = "Calculation error / خطأ في الحساب: ${e.message}"

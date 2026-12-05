@@ -3543,4 +3543,6 @@
     <string name="site_n_cells">Cut summed over %1$d grid cells of about %2$s x %3$s m.</string>
     <string name="site_n_slope_method">Side slope volume uses the flat-ground wedge formulas.</string>
     <string name="site_n_fill">Ground is below formation level in part of the area: %1$s m3 of fill, not counted as backfill.</string>
+    <!-- A request outside the selected method's range: one standing line on the page, no result and no verdict. -->
+    <string name="slab_out_of_scope_live_load">Live load %1$.1f kN/m2 is above the %2$.1f kN/m2 limit of the ECP 203/2025 Table 6-1 simplified two-way method, so no design is produced for this panel.</string>
 </resources>
