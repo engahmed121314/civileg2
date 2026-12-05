@@ -9,8 +9,10 @@ import kotlin.math.sqrt
 /**
  * SBC tank: the engine takes millimetres and converts once, at the top of calculateTank, to the metres its design
  * formulas work in. The quantities block must work in metres too, so the wall and base thicknesses are divided by 1000
- * and nothing else is divided at all. Dividing the metre products by 1e9 as if the lengths were still millimetres made
- * every tank print a thousandth of its concrete volume.
+ * and nothing else is divided at all.
+ * Quantities are m³ products of metre lengths and thickness/1000. What the block used to get wrong was the geometry: walls
+ * on the inner perimeter and the base on the inner footprint, one wall thickness short on every face (23.275 m³ for the
+ * 50 m³ sample case against the 26.4962 m³ the outer envelope gives).
  *
  * Case: 50 m³ at a 3.5 m wall height, water depth 3.5 - 0.3 = 3.20 m, clear side sqrt(50 / 3.20) = 3.952847 m.
  *   t  = max(H/12, 200)          = 300 mm = 0.300 m

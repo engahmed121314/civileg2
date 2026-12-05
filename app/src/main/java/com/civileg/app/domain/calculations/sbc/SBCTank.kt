@@ -103,9 +103,11 @@ class SBCTank : TankDesign {
         // outer envelope: the wall volume is the difference between the outer and the inner footprint over the height, and the
         // base slab runs to the outer face of the walls. Measuring the walls along the inner perimeter and the base at the inner
         // envelope understated the concrete by one wall thickness on every face.
-        // Units: L, B and H are METRES (converted once at the top of this function) while the thicknesses are MILLIMETRES,
-        // so the thicknesses are converted to metres here and the products below are already m³. Dividing by 1e9 as if the
-        // lengths were still millimetres made every tank read a thousandth of its concrete.
+        // Units: L, B and H are METRES (converted once at the top of this function) and the thicknesses are converted to
+        // metres on the two lines above, so every product below is already m³; there is no unit mixing here. What the block
+        // got wrong before this change was the geometry: it measured the walls on the inner perimeter and the base on the
+        // inner footprint, one wall thickness short on every face (23.275 m³ for the 50 m³ sample case against the 26.4962 m³
+        // the outer envelope gives).
         val outerL = L + 2.0 * wallThicknessM
         val outerB = B + 2.0 * wallThicknessM
         val wallArea = if (isCircular) {
