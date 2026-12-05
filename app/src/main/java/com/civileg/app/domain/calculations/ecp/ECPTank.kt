@@ -357,16 +357,19 @@ class ECPTank : TankDesign {
         safetyChecks.add(TankSafetyCheck(
             "Wall Reinforcement Ratio", rho * 100.0, des.rhoMin * 100.0, "%",
             rho >= des.rhoMin - 1e-9,
-            "ECP 203-2025: ρmin = ${"%.3f".format(des.rhoMin * 100)}% of b·t per face — ${verticalMin.source} governs; the other printed rules are 4-3-2-7 هـ-١ (printed 4-75) and Table 6-14 (printed 6-62)"
+            "ECP 203-2025: ρmin = ${"%.3f".format(des.rhoMin * 100)}% of b·t on the tension face — ${verticalMin.source} governs"
         ))
-        val totalRatioProvided = 2.0 * asProvided / (b * wallThickness)
-        if (totalRatioProvided > MAX_TOTAL_VERTICAL_RATIO + 1e-12) {
+        // The 4% cap of 6-5-2-2-1 (printed 6-61) is a total for the section, but this engine designs one vertical
+        // layer: the second face is not designed, and nothing in the result, the bar schedule or the quantities
+        // produces it. So the cap is evaluated on the designed layer alone and both the message and the number say
+        // so. Multiplying by 2 here would assume a face the design does not build.
+        val designedLayerRatio = asProvided / (b * wallThickness)
+        if (designedLayerRatio > MAX_TOTAL_VERTICAL_RATIO + 1e-12) {
             warnList += Warn(
-                "نسبة التسليح الرأسي الكلية ${"%.2f".format(totalRatioProvided * 100)}% تتجاوز الحد الأقصى 4% (ECP 203-2025 6-5-2-2-1، صفحة 6-61)",
-                "Total vertical ratio ${"%.2f".format(totalRatioProvided * 100)}% exceeds the 4% cap of ECP 203-2025 6-5-2-2-1 (printed 6-61)"
+                "نسبة التسليح الرأسي في الوجه المصمم ${"%.2f".format(designedLayerRatio * 100)}% تتجاوز الحد الأقصى 4% (ECP 203-2025 6-5-2-2-1، صفحة 6-61) — الوجه الثاني غير مصمم",
+                "Vertical ratio on the designed face ${"%.2f".format(designedLayerRatio * 100)}% exceeds the 4% cap of ECP 203-2025 6-5-2-2-1 (printed 6-61), evaluated on the designed face only: the second face is not designed"
             )
         }
-
         codeNotes.add(CodeReference.ECP.TANK_HYDROSTATIC)
         codeNotes.add("Wall: cantilever, M = γw·h³/6, Mu = 1.4·M (the tank design notes; factor ECP 203-2025 Eq 3-3)")
         codeNotes.add("As = Mu/(βcr·fy/γs·z), βcr = ${"%.2f".format(des.beta)} (ECP 203-2025 Table 4-14/4-15); cover ${cover.toInt()} mm (Table 4-13)")
