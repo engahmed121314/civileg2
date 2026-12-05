@@ -32,6 +32,17 @@ class PlanDrawingTest {
         PlanDrawing.of(state, colSizes, ftgSizes, unconfirmed)
 
     @Test
+    fun `a hidden layer is not drawn and not listed, and its elements are still placed`() {
+        val hidden = placed.copy(layers = PlanLayers.withVisibility(placed.layers, PlanElementKind.FOOTING, false))
+        val d = drawing(hidden)
+        assertEquals(0, d.elements.count { it.kind == PlanElementKind.FOOTING })
+        assertEquals(2, d.elements.count { it.kind == PlanElementKind.COLUMN })
+        assertEquals(0, d.legend.count { it.kind == PlanElementKind.FOOTING })
+        // Hiding is a view of the same plan: the footing is still placed, so nothing was deleted.
+        assertEquals(1, hidden.elements.count { it.kind == PlanElementKind.FOOTING })
+    }
+
+    @Test
     fun `a tap on a node names the footing there and carries its design link`() {
         val withDesign = placed.copy(
             elements = placed.elements.map { if (it.kind == PlanElementKind.FOOTING) it.copy(designId = 7L) else it }
