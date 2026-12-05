@@ -165,4 +165,40 @@ class Plan2DDaoTest {
         assertEquals(0, dao.elements(dropped).size)
         assertEquals(1, dao.load(kept)!!.elements.size)
     }
+
+    @Test
+    fun removingAPlacedElement_deletesItsRowAndLeavesTheDesignItWasDrawnFrom() = runBlocking {
+        val projectId = newProject()
+        val designId = db.designDao().insertDesign(
+            Design(
+                projectId = projectId,
+                type = DesignType.FOOTING,
+                name = "F1 design",
+                inputData = "{}",
+                results = "{}",
+                isSafe = true,
+                codeUsed = "ECP"
+            )
+        )
+        dao.save(
+            header(projectId),
+            listOf(
+                element(projectId, 1, "COLUMN", 1),
+                element(projectId, 2, "FOOTING", 1, designId = designId)
+            )
+        )
+
+        // Removing a placed element is a save of the plan without that element's row. Nothing else is called:
+        // the design repository is not in this path at all, and this asserts the tables agree with that.
+        dao.save(header(projectId, nextElementId = 2), listOf(element(projectId, 1, "COLUMN", 1)))
+
+        val stored = dao.load(projectId)!!
+        assertEquals("the removed element's row must be gone", listOf(1), stored.elements.map { it.elementId })
+        assertEquals("no element may still point at the design", 0, stored.elements.count { it.designId != null })
+
+        val design = db.designDao().getDesignById(designId)
+        assertNotNull("the design the removed element was drawn from must still be in the designs table", design)
+        assertEquals("F1 design", design!!.name)
+        assertEquals(DesignType.FOOTING, design.type)
+    }
 }
