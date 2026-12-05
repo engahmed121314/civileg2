@@ -1,0 +1,48 @@
+package com.civileg.app.domain.calculations.ecp
+
+/**
+ * ECP 205 LRFD Table 1.1, minimum yield stress Fy and ultimate strength Fu in t/cm2, by grade and by thickness band:
+ * t <= 40 mm and 40 mm < t <= 100 mm. Converted with 1 t/cm2 = 98.0665 MPa.
+ *
+ * The band is chosen by the governing thickness. For a profile that is the THICKER of flange and web: the thicker
+ * element is the one that falls into the lower band first, so choosing the thicker one is the safe direction. Do not
+ * simplify this to the flange thickness. Where no thickness reaches the caller the 40 to 100 mm band is used, never
+ * the thin one, because a missing thickness must not be read as a thin plate. Above 100 mm the table prints nothing; the
+ * 40 to 100 mm values are then used and the basis text says the thickness is outside the table.
+ *
+ * A grade the table does not print (A36, A992, S275 and the like) is not looked up here: it is carried with its own yield and the
+ * basis says that ECP 205 Table 1.1 lists only St 37, 44 and 52.
+ */
+object EcpSteelStrength {
+    const val T_PER_CM2_TO_MPA = EcpFilletWeld.T_PER_CM2_TO_MPA
+    const val THIN_BAND_MAX_MM = 40.0
+    const val THICK_BAND_MAX_MM = 100.0
+
+    enum class Printed(val label: String, val fyThin: Double, val fuThin: Double, val fyThick: Double, val fuThick: Double) {
+        ST37("St 37", 2.40, 3.70, 2.15, 3.40),
+        ST44("St 44", 2.80, 4.40, 2.55, 4.10),
+        ST52("St 52", 3.60, 5.20, 3.35, 4.90)
+    }
+
+    data class Strength(val fyMpa: Double, val fuMpa: Double, val basis: String)
+
+    fun printed(grade: Printed, thicknessMm: Double?): Strength {
+        val thin = thicknessMm != null && thicknessMm <= THIN_BAND_MAX_MM
+        val fy = (if (thin) grade.fyThin else grade.fyThick) * T_PER_CM2_TO_MPA
+        val fu = (if (thin) grade.fuThin else grade.fuThick) * T_PER_CM2_TO_MPA
+        val band = if (thin) "t <= 40 mm" else "40 mm < t <= 100 mm"
+        val why = when {
+            thicknessMm == null -> "no thickness given, so the thicker band is used"
+            thicknessMm > THICK_BAND_MAX_MM -> "governing thickness ${"%.1f".format(thicknessMm)} mm is above the table, the 40 to 100 mm band is used"
+            else -> "governing thickness ${"%.1f".format(thicknessMm)} mm"
+        }
+        val tFy = if (thin) grade.fyThin else grade.fyThick
+        val tFu = if (thin) grade.fuThin else grade.fuThick
+        return Strength(fy, fu,
+            "${grade.label}: Fy ${"%.1f".format(fy)} MPa, Fu ${"%.1f".format(fu)} MPa from ECP 205 LRFD Table 1.1, $band ($tFy and $tFu t/cm2 x 98.0665); $why")
+    }
+
+    fun own(name: String, fyMpa: Double, fuMpa: Double, source: String): Strength =
+        Strength(fyMpa, fuMpa,
+            "$name: Fy ${"%.1f".format(fyMpa)} MPa, Fu ${"%.1f".format(fuMpa)} MPa, the grade's own values ($source). ECP 205 Table 1.1 lists only St 37, 44 and 52, so this grade is checked by ECP's rules on its own yield: a stated reading, not a value the code gives")
+}

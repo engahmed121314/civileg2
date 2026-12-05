@@ -638,18 +638,6 @@ class CalculatorEngine @Inject constructor(
     private fun steelCapacityFromRatio(refDemand: Double, refRatio: Double): Double =
         if (refRatio > 1e-12) refDemand / refRatio else 0.0
 
-    /** Map the entity grade onto the ECP engine's own 3-grade enum (nearest Fy). */
-    private fun ecpSteelGrade(grade: SteelGrade): SteelDesignEngine.SteelGrade = when (grade) {
-        SteelGrade.ST37 -> SteelDesignEngine.SteelGrade.ST37
-        SteelGrade.ST44 -> SteelDesignEngine.SteelGrade.ST44
-        SteelGrade.ST52 -> SteelDesignEngine.SteelGrade.ST52
-        SteelGrade.A36 -> SteelDesignEngine.SteelGrade.ST37
-        SteelGrade.A572_G50 -> SteelDesignEngine.SteelGrade.ST52
-        SteelGrade.A992 -> SteelDesignEngine.SteelGrade.ST52
-        SteelGrade.S275 -> SteelDesignEngine.SteelGrade.ST44
-        SteelGrade.S355 -> SteelDesignEngine.SteelGrade.ST52
-    }
-
     /** Map the entity section onto the ECP engine's SectionProperties (single source of truth). */
     private fun ecpSectionProperties(section: SteelSectionType): SteelDesignEngine.SectionProperties =
         SteelDesignEngine.SectionProperties(
@@ -724,7 +712,7 @@ class CalculatorEngine @Inject constructor(
     ): SteelMemberResult {
         val engine = SteelDesignEngine()
         val props = ecpSectionProperties(section)
-        val ecpGrade = ecpSteelGrade(grade)
+        val ecpGrade = com.civileg.app.domain.calculations.ecp.EcpGradeBridge.engineGrade(grade)
         val warnings = mutableListOf<String>()
         // The English twin of every warning, from the engine's pair list; the export reads this one.
         val warningsEn = mutableListOf<String>()
