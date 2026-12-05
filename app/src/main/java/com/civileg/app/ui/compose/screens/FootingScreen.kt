@@ -68,7 +68,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
 
-@OptIn(ExperimentalMaterial3Api::class)
 /**
  * The banner a page carries when it was opened on a saved design: the design's name, its date, and a line that
  * says a change starts a new calculation rather than altering this one.
@@ -139,6 +138,7 @@ private fun FillRefusalCard(message: String) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FootingScreen(
     viewModel: FootingViewModel = hiltViewModel(),
