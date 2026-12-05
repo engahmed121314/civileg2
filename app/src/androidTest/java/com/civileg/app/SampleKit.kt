@@ -229,12 +229,18 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         }
         val bounds = node.boundsInRoot
         val root = runCatching { rule.onRoot().fetchSemanticsNode().boundsInRoot }.getOrNull()
-        val overlapW = if (root == null) 1f else minOf(bounds.right, root.right) - maxOf(bounds.left, root.left)
-        val overlapH = if (root == null) 1f else minOf(bounds.bottom, root.bottom) - maxOf(bounds.top, root.top)
-        if (overlapW <= 1f || overlapH <= 1f) {
-            failures += what + ": " + m.description + " is outside the window, node " + bounds + " against root " +
-                root + (if (scrollProblem != null) ", and scrolling it failed: " + scrollProblem.message else "")
-            return false
+        if (root == null) {
+            // A root that cannot be resolved is not evidence that the node is off screen, and must never be
+            // reported as an unreachable button: record it and go on to the click.
+            notes += what + ": the root could not be resolved, so the window check was skipped for " + m.description
+        } else {
+            val overlapW = minOf(bounds.right, root.right) - maxOf(bounds.left, root.left)
+            val overlapH = minOf(bounds.bottom, root.bottom) - maxOf(bounds.top, root.top)
+            if (overlapW <= 1f || overlapH <= 1f) {
+                failures += what + ": " + m.description + " is outside the window, node " + bounds + " against root " +
+                    root + (if (scrollProblem != null) ", and scrolling it failed: " + scrollProblem.message else "")
+                return false
+            }
         }
         val noClick = runCatching {
             target.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
