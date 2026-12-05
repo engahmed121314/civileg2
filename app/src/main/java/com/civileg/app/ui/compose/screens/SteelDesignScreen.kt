@@ -1299,6 +1299,10 @@ fun WeldDesignTab(viewModel: SteelViewModel) {
     var calcWeldSize by remember { mutableStateOf(0.0) }
     var calcWeldLength by remember { mutableStateOf(0.0) }
     var quickWeldProblem by remember { mutableStateOf<ConnectionInputProblem?>(null) }
+    // ECP 205 LRFD Eq 9.7 is read on the base metal Fu, and 9.6.3 f on the joint type; the AISC form needs neither.
+    var fuPlate by remember { mutableStateOf("400") }
+    var weldJoint by remember { mutableStateOf(EcpWeldJoint.LAP) }
+    var expandedJoint by remember { mutableStateOf(false) }
 
     LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item { SteelModuleSectionHeader(stringResource(R.string.steel_weld_design_header), R.drawable.ic_frame) }
@@ -1335,6 +1339,38 @@ fun WeldDesignTab(viewModel: SteelViewModel) {
                             }
                         }
                     }
+
+                    if (selectedCode == DesignCode.ECP) {
+                        // Eq 9.7 takes the base metal Fu, and 9.6.4.2 takes the smaller ultimate strength of the two
+                        // connected elements, so this is the user's own entry for that smaller value.
+                        SteelInputField(fuPlate, stringResource(R.string.steel_fu_plate_hint), { fuPlate = it }, Modifier.fillMaxWidth())
+                        AppText(stringResource(R.string.steel_weld_joint), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Medium)
+                        ExposedDropdownMenuBox(
+                            expanded = expandedJoint,
+                            onExpandedChange = { expandedJoint = !expandedJoint }
+                        ) {
+                            OutlinedTextField(
+                                value = weldJoint.displayName,
+                                onValueChange = {},
+                                readOnly = true,
+                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedJoint) },
+                                modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable, true),
+                                shape = RoundedCornerShape(12.dp),
+                                textStyle = MaterialTheme.typography.bodySmall
+                            )
+                            ExposedDropdownMenu(
+                                expanded = expandedJoint,
+                                onDismissRequest = { expandedJoint = false }
+                            ) {
+                                EcpWeldJoint.entries.forEach { joint ->
+                                    DropdownMenuItem(
+                                        text = { AppText(joint.displayName) },
+                                        onClick = { weldJoint = joint; expandedJoint = false; capacity = 0.0 }
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -1345,15 +1381,18 @@ fun WeldDesignTab(viewModel: SteelViewModel) {
                 onClick = {
                     val sz = ConnectionDemandInput.positiveOrNull(weldSize)
                     val ln = ConnectionDemandInput.positiveOrNull(weldLength)
+                    val fu = ConnectionDemandInput.positiveOrNull(fuPlate)
+                    val fuNeeded = selectedCode == DesignCode.ECP
                     quickWeldProblem = when {
                         sz == null -> ConnectionInputProblem.WELD_SIZE
                         ln == null -> ConnectionInputProblem.WELD_LENGTH
+                        fuNeeded && fu == null -> ConnectionInputProblem.FU_PLATE
                         else -> null
                     }
-                    if (sz != null && ln != null) {
+                    if (sz != null && ln != null && (!fuNeeded || fu != null)) {
                         calcWeldSize = sz
                         calcWeldLength = ln
-                        capacity = viewModel.calculateWeldCapacity(sz, ln, selectedElectrode, selectedCode)
+                        capacity = viewModel.calculateWeldCapacity(sz, ln, selectedElectrode, selectedCode, fu, weldJoint)
                     } else {
                         capacity = 0.0  // no result for a connection the user did not describe
                     }
