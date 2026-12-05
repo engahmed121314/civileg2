@@ -29,8 +29,22 @@ data class FootingInputsSnapshot(
     val blindingThicknessM: Double,
     /** The combined footing's depth, millimetres, as the form shows it. */
     val combinedThicknessMm: Double,
-    /** The column dowel and tie data the drawing uses, as stored; null when the design carried none. */
-    val columnJson: String? = null
+    /** The column dowel and tie data the drawing uses; null when the design carried none. */
+    val column: FootingColumnValues? = null
+)
+
+/**
+ * The column dowel, tie and height data a footing design was drawn with.
+ *
+ * It is one optional group: a design may carry none, and then the form's column boxes stay blank, which is
+ * what the record says. A group that is only half there is not "none" and is refused rather than half filled.
+ */
+data class FootingColumnValues(
+    val barDiaMm: Double,
+    val barCount: Int,
+    val tieDiaMm: Double,
+    val tieSpacingMm: Double,
+    val columnHeightMm: Double
 )
 
 object FootingInputsFill {
@@ -43,6 +57,11 @@ object FootingInputsFill {
     ) {
         val ok: Boolean get() = snapshot != null
     }
+
+    /** The optional group the column dowel and tie data is read from; absent as a whole means none was entered. */
+    val columnFields: List<String> = listOf(
+        "columnBarDiaMm", "columnBarCount", "columnTieDiaMm", "columnTieSpacingMm", "columnHeightMm"
+    )
 
     /** The fields that must be present and readable before the form may be filled. */
     val requiredFields: List<String> = listOf(
@@ -101,6 +120,38 @@ object FootingInputsFill {
         val diameter = diameterText?.toIntOrNull()
         if (diameterText != null && diameter == null) unreadable += "preferredDiameter"
 
+        // The column group is optional as a whole and strict in parts: no part present means the design carried
+        // none, and every box stays blank; some parts present means the record is incomplete, and it is named.
+        val columnParts = columnFields.map { it to raw[it] }
+        val columnPresent = columnParts.filter { it.second != null }
+        var column: FootingColumnValues? = null
+        if (columnPresent.isNotEmpty()) {
+            if (columnPresent.size < columnFields.size) {
+                columnParts.filter { it.second == null }.forEach { missing += it.first }
+            } else {
+                fun columnDouble(name: String): Double? {
+                    val parsed = raw[name]?.toDoubleOrNull()
+                    if (parsed == null || !parsed.isFinite()) { unreadable += name; return null }
+                    return parsed
+                }
+                fun columnCount(): Int? {
+                    val parsed = raw["columnBarCount"]?.toDoubleOrNull()
+                    if (parsed == null || !parsed.isFinite() || parsed != Math.floor(parsed)) {
+                        unreadable += "columnBarCount"; return null
+                    }
+                    return parsed.toInt()
+                }
+                val barDia = columnDouble("columnBarDiaMm")
+                val barCount = columnCount()
+                val tieDia = columnDouble("columnTieDiaMm")
+                val tieSpacing = columnDouble("columnTieSpacingMm")
+                val height = columnDouble("columnHeightMm")
+                if (barDia != null && barCount != null && tieDia != null && tieSpacing != null && height != null) {
+                    column = FootingColumnValues(barDia, barCount, tieDia, tieSpacing, height)
+                }
+            }
+        }
+
         if (missing.isNotEmpty() || unreadable.isNotEmpty()) return Result(null, missing, unreadable)
 
         return Result(
@@ -124,11 +175,95 @@ object FootingInputsFill {
                 workingSpaceM = workingSpace!!,
                 blindingThicknessM = blinding!!,
                 combinedThicknessMm = combinedThickness!!,
-                columnJson = raw["column"]
+                column = column
             )
         )
     }
+
+    /**
+     * The record as the footing form shows it: every box, in the unit that box is labelled with.
+     *
+     * This is the only place a record value is turned into a form value, so a length the form asks for in
+     * metres cannot be filled with the record's millimetres by a second conversion somebody wrote elsewhere.
+     * A field the record does not carry fills an empty box, never a default: the optional column group is
+     * blank when the design carried none, and the two boundary limits are blank when no limit was set.
+     */
+    fun toForm(snapshot: FootingInputsSnapshot): FootingFormValues {
+        val column = snapshot.column
+        return FootingFormValues(
+            type = snapshot.type,
+            code = snapshot.code,
+            pu = text(snapshot.pu),
+            ps = snapshot.ps?.let { text(it) } ?: "",
+            pu2 = text(snapshot.pu2),
+            distanceM = text(FootingInputUnits.metres("distanceMm", snapshot.distanceMm)),
+            fcu = text(snapshot.fcu),
+            fy = text(snapshot.fy),
+            soil = text(snapshot.soil),
+            colB = text(snapshot.colB),
+            colT = text(snapshot.colT),
+            preferredDiameter = snapshot.preferredDiameter.toString(),
+            preferredSpacing = text(snapshot.preferredSpacing),
+            maxLeftM = snapshot.maxLeftMm?.let { text(FootingInputUnits.metres("maxLeftMm", it)) } ?: "",
+            maxRightM = snapshot.maxRightMm?.let { text(FootingInputUnits.metres("maxRightMm", it)) } ?: "",
+            excavationDepthM = text(snapshot.excavationDepthM),
+            workingSpaceM = text(snapshot.workingSpaceM),
+            blindingThicknessM = text(snapshot.blindingThicknessM),
+            combinedThicknessMm = text(snapshot.combinedThicknessMm),
+            columnBarDiaMm = column?.let { text(it.barDiaMm) } ?: "",
+            columnBarCount = column?.let { it.barCount.toString() } ?: "",
+            columnTieDiaMm = column?.let { text(it.tieDiaMm) } ?: "",
+            columnTieSpacingMm = column?.let { text(it.tieSpacingMm) } ?: "",
+            columnHeightMm = column?.let { text(it.columnHeightMm) } ?: ""
+        )
+    }
+
+    /**
+     * A number as the form shows it: whole numbers without a trailing zero.
+     *
+     * The form's boxes are text the user reads and edits, and "3500.0" in a box labelled in metres reads as a
+     * different number from "3.5". Anything that is not a whole number keeps the text the double prints, so no
+     * value is rounded on its way into a box.
+     */
+    private fun text(value: Double): String {
+        if (!value.isFinite()) return value.toString()
+        val whole = value.toLong()
+        return if (value == whole.toDouble()) whole.toString() else value.toString()
+    }
 }
+
+/**
+ * The footing form's boxes, in the units the page labels them with.
+ *
+ * Every value is the text the box holds, so the page assigns and formats nothing of its own: a unit or a
+ * rounding introduced on the page would be a second conversion beside [FootingInputsFill.toForm].
+ */
+data class FootingFormValues(
+    val type: String,
+    val code: String,
+    val pu: String,
+    val ps: String,
+    val pu2: String,
+    val distanceM: String,
+    val fcu: String,
+    val fy: String,
+    val soil: String,
+    val colB: String,
+    val colT: String,
+    val preferredDiameter: String,
+    val preferredSpacing: String,
+    val maxLeftM: String,
+    val maxRightM: String,
+    val excavationDepthM: String,
+    val workingSpaceM: String,
+    val blindingThicknessM: String,
+    val combinedThicknessMm: String,
+    val columnBarDiaMm: String,
+    val columnBarCount: String,
+    val columnTieDiaMm: String,
+    val columnTieSpacingMm: String,
+    val columnHeightMm: String
+)
 
 /**
  * The record's units, and the ones the footing form shows, in one place.
@@ -142,11 +277,16 @@ object FootingInputsFill {
  */
 object FootingInputUnits {
 
-    /** Record fields in millimetres, and the factor that turns each into the metres the form shows. */
-    val toMetres: Map<String, Double> = mapOf(
-        "distanceMm" to 0.001,
-        "maxLeftMm" to 0.001,
-        "maxRightMm" to 0.001
+    /**
+     * Record fields in millimetres, and how many of those units make the one the form shows.
+     *
+     * It is a divisor and not a factor on purpose: 1200 mm times 0.001 prints as 1.2000000000000002 in a box
+     * labelled in metres, and 1200 divided by 1000 prints as 1.2. The box is text the user reads.
+     */
+    val perFormUnit: Map<String, Double> = mapOf(
+        "distanceMm" to 1000.0,
+        "maxLeftMm" to 1000.0,
+        "maxRightMm" to 1000.0
     )
 
     /** Record fields in millimetres that the form also shows in millimetres: present, and not converted. */
@@ -154,8 +294,8 @@ object FootingInputUnits {
 
     /** [valueMm] in the unit the form shows for [field]. A field with no declared unit is an error, not a pass-through. */
     fun metres(field: String, valueMm: Double): Double {
-        val factor = toMetres[field]
+        val divisor = perFormUnit[field]
             ?: throw IllegalArgumentException("no metres conversion is declared for the record field $field")
-        return valueMm * factor
+        return valueMm / divisor
     }
 }
