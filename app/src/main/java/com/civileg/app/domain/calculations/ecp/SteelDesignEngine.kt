@@ -19,8 +19,13 @@ class SteelDesignEngine {
         private const val PHI_BENDING = 0.85      // معامل المقاومة للانحناء - ECP 205-LRFD
         private const val PHI_COMPRESSION = 0.80  // معامل المقاومة للضغط - ECP 205-LRFD
         private const val PHI_SHEAR = 0.9         // معامل المقاومة للقص - لم يرد في المصادر المفتوحة لـ ECP 205؛ محتفظ بقيمة AISC
-        private const val E_STEEL = 200000.0       // معامل مرونة الصلب MPa
-        private const val G_STEEL = 76923.0        // معامل القص MPa
+        /**
+         * E and G as ECP 205 LRFD section 1.3.2 prints them: E = 2100 t/cm2 and G = 810 t/cm2, at 98.0665 MPa per t/cm2, which is
+         * 205,939.65 and 79,433.87 MPa; taken as 205,939 and 79,434. This is the code's number. It is not 200000 or 77000, and nobody should
+         * "correct" it back to the round figure: results here must match ECP 205, not the textbook value.
+         */
+        private const val E_STEEL = 205939.0       // معامل مرونة الصلب MPa (ECP 205 LRFD 1.3.2: 2100 t/cm2)
+        private const val G_STEEL = 79434.0        // معامل القص MPa (ECP 205 LRFD 1.3.2: 810 t/cm2)
     }
 
     /**

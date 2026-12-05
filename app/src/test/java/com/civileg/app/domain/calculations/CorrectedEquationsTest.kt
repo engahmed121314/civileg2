@@ -43,7 +43,7 @@ class CorrectedEquationsTest {
     fun steelDeflectionUsesEInKNm2_notRawMPa() {
         // BUG BEFORE FIX: E_STEEL (200000 MPa) was used directly without
         // converting to kN/m², producing δ 1000× too small.
-        // FIX: E_kN_m2 = E_STEEL * 1000 = 200_000_000 kN/m²
+        // FIX: E_kN_m2 = E_STEEL * 1000. E_STEEL is 205,939 MPa: ECP 205 LRFD 1.3.2 prints 2100 t/cm2 (x 98.0665), the code's number, not 200000.
 
         val section = ipe300()
         val span = 6000.0 // mm
@@ -55,7 +55,7 @@ class CorrectedEquationsTest {
         // Hand calculation:
         val L_m = span / 1000.0                              // 6.0 m
         val I_m4 = section.Ix / 1e12                         // 8.356e-5 m⁴
-        val E_kN_m2 = 200_000.0 * 1000.0                     // 2.0e8 kN/m²
+        val E_kN_m2 = 205_939.0 * 1000.0                     // 2.05939e8 kN/m²
         val expectedDelta = 5.0 * wLL * L_m.pow(4) / (384.0 * E_kN_m2 * I_m4) * 1000.0 // mm
 
         // Parse actual delta from result details
@@ -63,6 +63,7 @@ class CorrectedEquationsTest {
         assertNotNull("Result details should contain δ", deltaMatch)
         val actualDelta = deltaMatch!!.groupValues[1].toDouble()
 
+        // The engine prints δ with one decimal (rounding +-0.05 mm) and the hand value is computed in double, so 0.1 mm is that print rounding, nothing else.
         assertEquals("Deflection δ should match hand calc", expectedDelta, actualDelta, 0.1)
 
         // CRITICAL: if the fix is reverted, δ would be ~1000× too small.
@@ -150,8 +151,8 @@ class CorrectedEquationsTest {
         // ECP 205 LRFD Table 1.1, St 37, thickness up to 40 mm: Fy = 2.40 t/cm2 x 98.0665 = 235.36 MPa
         val fy = 2.40 * 98.0665
 
-        // Lp = 1.76 * 33.5 * sqrt(200000/235.36) = 1.76 * 33.5 * 29.15 = 1718.7 mm
-        val Lp = 1.76 * section.ry * sqrt(200_000.0 / fy)
+        // Lp = 1.76 * 33.5 * sqrt(205939/235.36) = 1.76 * 33.5 * 29.580 = 1744.1 mm (E = 205,939, the code's number)
+        val Lp = 1.76 * section.ry * sqrt(205_939.0 / fy)
 
         // Use Lb = Lp/2 (well within plastic zone)
         val Lb = Lp / 2.0
@@ -179,7 +180,7 @@ class CorrectedEquationsTest {
         val grade = SteelDesignEngine.SteelGrade.ST37
         val fy = 2.40 * 98.0665 // Table 1.1, St 37, t <= 40 mm
 
-        val Lp = 1.76 * section.ry * sqrt(200_000.0 / fy)
+        val Lp = 1.76 * section.ry * sqrt(205_939.0 / fy) // E = 205,939, the code's number
         val Lb = Lp * 3.0 // Well beyond Lp → elastic LTB zone
 
         val Mn = fy * section.Zx / 1e6
@@ -246,9 +247,9 @@ class CorrectedEquationsTest {
 
         // Manually compute:
         val lambda = max(3000.0 / section.rx, 3000.0 / section.ry)
-        val Fe = PI * PI * 200_000.0 / (lambda * lambda)
+        val Fe = PI * PI * 205_939.0 / (lambda * lambda) // E = 205,939, the code's number
         val fy = 2.40 * 98.0665 // Table 1.1, St 37, t <= 40 mm: 235.36 MPa
-        val Fcr = if (lambda <= 4.71 * sqrt(200_000.0 / fy))
+        val Fcr = if (lambda <= 4.71 * sqrt(205_939.0 / fy))
             0.658.pow(fy / Fe) * fy else 0.877 * Fe
         val phiPn = 0.80 * Fcr * section.A / 1000.0
         val pr = 200.0 / phiPn
@@ -257,11 +258,11 @@ class CorrectedEquationsTest {
 
         val MnxFull = fy * section.Zx / 1e6
         val MnyFull = fy * section.Zy / 1e6
-        // Lp = 1.76x33.5x29.1507 = 1718.7; full F2-6 Lr = 6488.2 mm (rts = 39.59,
+        // Lp = 1.76x33.5x29.5804 = 1744.1; full F2-6 Lr = 6648.9 mm (rts = 39.59,
         // J = 3.09e5); Lb = L = 3000 is in the inelastic range (F2-2):
         // Mp = 235.36x557100/1e6 = 131.12; 0.7 Fy Sx = 91.78
-        // Mn = 131.12 − (131.12−91.78)x(3000−1718.7)/(6488.2−1718.7) = 120.55 kN.m
-        val MnxLtb = 120.55  // Cb = 1.0, engine applies LTB at Lb = L (documented)
+        // Mn = 131.12 − (131.12−91.78)x(3000−1744.1)/(6648.9−1744.1) = 121.05 kN.m
+        val MnxLtb = 121.05  // Cb = 1.0, engine applies LTB at Lb = L (documented)
         val phiMnx = 0.85 * MnxLtb
         val phiMny = 0.85 * MnyFull
 
@@ -286,9 +287,9 @@ class CorrectedEquationsTest {
         val engine = SteelDesignEngine()
 
         // IPE 300: λf = (b-tw)/(2*tf) = (150-7.1)/(2*10.7) = 142.9/21.4 = 6.68
-        // λf_limit = 0.38*sqrt(200000/235.36) = 0.38*29.15 = 11.08 → Compact
+        // λf_limit = 0.38*sqrt(205939/235.36) = 0.38*29.58 = 11.24 → Compact
         // λw = (h-2tf)/tw = (300-21.4)/7.1 = 278.6/7.1 = 39.24
-        // λw_limit = 1.49*sqrt(200000/235.36) = 1.49*29.15 = 43.43 → Compact
+        // λw_limit = 1.49*sqrt(205939/235.36) = 1.49*29.58 = 44.07 → Compact
 
         val result = engine.designBeam(
             Mu = 50.0, Vu = 30.0, w_LL = 8.0, span = 6000.0,
