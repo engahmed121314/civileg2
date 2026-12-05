@@ -116,23 +116,53 @@ class Plan2DViewModel @Inject constructor(
 
     fun addFootingType(t: FootingTypeDef) = update { it.copy(footingTypes = it.footingTypes.filterNot { x -> x.id == t.id } + t) }
 
-    /** Places the selected type on node (i, j), or removes the element of that kind already there. */
+    private val _selectedElement = MutableStateFlow<Int?>(null)
+
+    /** The element the last tap selected, or null. Selecting is not removing: removal is an explicit action. */
+    val selectedElement: StateFlow<Int?> = _selectedElement
+
     /**
-     * Shows or hides one layer. The layers are part of the plan, so this is saved with it and a reopened plan
-     * comes back with the same layers hidden. Nothing is deleted: a hidden element is still placed, still in
-     * the quantities and still on the sheet's layers, it is simply not drawn on the page.
+     * A tap either places the selected type on a free node or selects the element already there.
+     *
+     * It never removes anything. A placed footing can carry a design, and one mis-tap on a phone must not be
+     * able to throw away designed work: removal goes through [removeSelected] and a confirmation that names
+     * what is being removed.
      */
-    fun setLayerVisible(kind: PlanElementKind, visible: Boolean) {
-        update { s -> s.copy(layers = PlanLayers.withVisibility(s.layers, kind, visible)) }
+    fun tapNode(i: Int, j: Int) {
+        val kind = _selectedKind.value
+        val typeId = _selectedTypeId.value
+        update { s ->
+            val sameKind = s.elements.firstOrNull { it.kind == kind && it.gridI == i && it.gridJ == j }
+            if (sameKind != null) {
+                _selectedElement.value = sameKind.id
+                return@update s
+            }
+            if (typeId == null) {
+                // Nothing to place: a tap on an element selects it, a tap on an empty node clears the selection.
+                _selectedElement.value = s.elements.firstOrNull { it.gridI == i && it.gridJ == j }?.id
+                return@update s
+            }
+            _selectedElement.value = null
+            s.place(kind, typeId, i, j)
+        }
     }
 
-    fun tapNode(i: Int, j: Int) {
-        val id = _selectedTypeId.value ?: return
-        val kind = _selectedKind.value
-        update { s ->
-            val existing = s.elements.firstOrNull { it.kind == kind && it.gridI == i && it.gridJ == j }
-            if (existing != null) s.remove(existing.id) else s.place(kind, id, i, j)
-        }
+    /**
+     * Removes the selected element from the plan and nothing else.
+     *
+     * The designs table is not touched: an element drawn from a saved design is a reference to it, and removing
+     * the placement leaves the design in the project exactly as it was. The confirmation the page shows says
+     * that, so it has to stay true of this method: nothing here reaches the design repository.
+     */
+    fun removeSelected() {
+        val id = _selectedElement.value ?: return
+        update { s -> s.remove(id) }
+        _selectedElement.value = null
+    }
+
+    /** Clears the selection without removing anything. */
+    fun clearSelection() {
+        _selectedElement.value = null
     }
 
     /**

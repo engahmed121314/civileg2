@@ -2890,7 +2890,7 @@
     <string name="footing_col_height">Column height (mm)</string>
     <string name="plan2d_add_footing_type">Add footing type</string>
     <string name="plan2d_quantities_title">Quantities</string>
-    <string name="plan2d_quantities_note">Read from the design results. Tap a type, then a grid node to place; tap the node again to remove.</string>
+    <string name="plan2d_quantities_note">Read from the design results. Pick a type, then tap a grid node to place it. Tapping an element selects it; removal is its own action and names what it removes.</string>
     <string name="plan2d_incomplete">Some types failed to design. Totals exclude them.</string>
     <string name="plan2d_err_spans">Spans must be positive numbers in mm, separated by commas</string>
     <string name="plan2d_err_column_fields">Fill every column field with a positive number</string>
