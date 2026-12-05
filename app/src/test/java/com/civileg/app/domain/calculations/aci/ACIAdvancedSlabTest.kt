@@ -120,4 +120,61 @@ class ACIAdvancedSlabTest {
         assertTrue(notes, notes.contains("Rn=0.78"))
         assertFalse(notes, notes.contains("Rn=0.00"))
     }
+
+    /**
+     * A 5.0 m span at 200 mm: L/240 = 20.8 mm of allowable deflection against 15.9 mm long term, ratio 0.76. Before the
+     * fix the same panel read an allowable of 0.02 mm and a ratio of 0.00, because the span was divided by 1000 before
+     * it reached the limit.
+     */
+    @Test
+    fun testTwoWayDeflection_allowableAndRatioMatchHandCheck() {
+        val slabType = SlabType.TwoWay(
+            thickness = 200.0,
+            shortSpan = 5.0,
+            longSpan = 6.0,
+            supportConditions = supportConditions
+        )
+
+        val result = engine.designSlab(
+            slabType = slabType,
+            fcu = 30.0,
+            fy = 420.0,
+            deadLoad = 5.0,
+            liveLoad = 3.0,
+            inventory = null,
+            loadCombination = LoadCombination.DEAD_LIVE
+        )
+
+        assertEquals(20.83, result.deflectionCheck.allowableDeflection, 0.05)
+        assertEquals(0.76, result.deflectionCheck.ratio, 0.02)
+        assertTrue(result.deflectionCheck.isSafe)
+    }
+
+    /**
+     * The same check has to be able to fail. A 6.0 m span at 120 mm gives L/240 = 25.0 mm against 152.7 mm long term,
+     * ratio 6.1, so the check fails - which no span and no thickness could do while the ratio read zero.
+     */
+    @Test
+    fun testTwoWayDeflection_shallowLongSpanFails() {
+        val slabType = SlabType.TwoWay(
+            thickness = 120.0,
+            shortSpan = 6.0,
+            longSpan = 6.0,
+            supportConditions = supportConditions
+        )
+
+        val result = engine.designSlab(
+            slabType = slabType,
+            fcu = 30.0,
+            fy = 420.0,
+            deadLoad = 5.0,
+            liveLoad = 3.0,
+            inventory = null,
+            loadCombination = LoadCombination.DEAD_LIVE
+        )
+
+        assertEquals(25.0, result.deflectionCheck.allowableDeflection, 0.05)
+        assertTrue(result.deflectionCheck.ratio > 1.0)
+        assertFalse(result.deflectionCheck.isSafe)
+    }
 }

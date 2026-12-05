@@ -905,7 +905,10 @@ class ACIAdvancedSlab {
             is SlabType.Precast -> slab.length
         }
 
-        val spanM = span / 1000.0
+        // The spans on this path arrive in metres: the page supplies metres and designSolidSlab converts at its own
+        // boundary. Dividing by 1000 here read a 5 m span as 5 mm, so the allowable L/240 came out as a fraction of a
+        // millimetre and the computed deflection was 1e12 too small - the ratio could never reach 1.0.
+        val spanM = span
         val d = thickness - 26.0
 
         // عزم القصور للمقطع المتشقق (تقريبي)
@@ -926,7 +929,7 @@ class ACIAdvancedSlab {
         val deltaLongTerm = deltaImmediate * (1.0 + longTermMultiplier)
 
         // الحد المسموح: L/240 للانحراف الكلي (ACI 24.2.2)
-        val deltaAllow = span / 240.0
+        val deltaAllow = spanM * 1000.0 / 240.0  // mm
         val ratio = deltaLongTerm / deltaAllow.coerceAtLeast(0.1)
 
         return DeflectionCheckResult(
