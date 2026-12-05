@@ -2,6 +2,10 @@
 
 Before any task, read docs/AGENT_MASTER_PLAN.md and obey §1 and §9.
 
+Clause work: a clause number printed in the ECP 203-2025 scan is not evidence of a clause number, because the digit
+run reverses. Read the rule in the body text, use the number only as a cross-check, and record the printed page:
+docs/CLAUSE_LOG.md carries the procedure and the page offsets.
+
 ## Build & test from the command line
 
 ```powershell
