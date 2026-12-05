@@ -11,8 +11,7 @@ import com.civileg.app.domain.calculations.utils.BbsEntry
  *
  * The page designs ONE panel by DDM (ECP 203-2025 6-2-5-5 / ACI 318-14 8.10 as printed in
  * SBC 304-CR-18), so the sheet draws that panel the way Egyptian offices draw flat-slab
- * panel details (El-Leithy flat-slab notes; strip boundaries per ECP Fig 6-7 p.6-24, the
- * same definitions the engine designs by):
+ * panel details (strip boundaries per ECP Fig 6-7, the same definitions the engine designs by):
  *
  *  - Panel plan: outline, local axes through the column centre, strip boundaries both
  *    directions (engine widths), column in position per panelType, drop panel when the
@@ -49,7 +48,9 @@ object FlatSlabDxfSheet {
         res: FlatSlabResult,
         codeLabel: String,
         concreteLabel: String,
-        bbsEntries: List<BbsEntry> = emptyList()
+        bbsEntries: List<BbsEntry> = emptyList(),
+        /** English warnings that change how the sheet is read; the caller passes exportWarnings(...). */
+        warnings: List<String> = emptyList()
     ): DxfDrawable = DxfDrawable { ex ->
         val lx = input.lx
         val ly = input.ly
@@ -337,6 +338,20 @@ object FlatSlabDxfSheet {
         if (res.dropRequired && !hasDrop) notes.add("CALC CALLS FOR A DROP PANEL - NOT DIMENSIONED IN THE INPUTS")
         notes.add("NO OPENINGS IN THIS DESIGN. OPENINGS NEAR COLUMNS REQUIRE A PUNCHING RECHECK.")
         notes.add("REBAR: 12 m STOCK; A BAR OVER 12 m IS SPLICED, LAP = 1.3 lb (ECP 203-2025 4-2-5-4-4-1). NO FIELD CRANKS IN A FLAT SLAB.")
+        // Warnings are wrapped to the notes width, never cut. The schedule band moves down by the lines
+        // they add, so the notes and the schedule cannot overlap.
+        if (warnings.isNotEmpty()) {
+            val maxChars = (((lx + 5800.0 + lx + 900.0) * 0.9) / (noteH * 0.72)).toInt().coerceAtLeast(30)
+            notes.add("WARNINGS:")
+            warnings.forEach { w ->
+                var cur = "- "
+                w.split(' ').forEach { word ->
+                    if (cur.length > 2 && cur.length + 1 + word.length > maxChars) { notes.add(cur); cur = "  $word" }
+                    else cur = if (cur.length <= 2 || cur.endsWith(" ")) cur + word else "$cur $word"
+                }
+                notes.add(cur)
+            }
+        }
         notes.forEachIndexed { i, line ->
             ex.addText(planX0, 2050.0 - i * 250.0, line, noteH, LAYER_TEXT)
         }
@@ -346,7 +361,7 @@ object FlatSlabDxfSheet {
         // sheet lands outside the border, and the PDF drawing bitmap is rendered from the drawing
         // without entries, so it carried no schedule at all. Drawing it here keeps the DXF file,
         // the PDF drawing page and the app's DXF view on one sheet.
-        val bbsTop = -800.0
+        val bbsTop = minOf(-800.0, 2050.0 - (notes.size - 1) * 250.0 - 600.0)
         // The schedule band is capped so a long schedule cannot grow the sheet without limit:
         // rows and their text shrink together instead of the frame running off the page.
         val bbsRowH = if (bbsEntries.isEmpty()) 300.0 else minOf(300.0, BBS_BAND / (2.0 + bbsEntries.size))
