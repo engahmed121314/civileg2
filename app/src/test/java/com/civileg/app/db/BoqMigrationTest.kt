@@ -1,13 +1,12 @@
 package com.civileg.app.db
 
 import android.content.Context
-import androidx.room.testing.MigrationTestHelper
+import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
-import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -28,42 +27,59 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 class BoqMigrationTest {
 
-    @get:Rule
-    val helper = MigrationTestHelper(
-        InstrumentationRegistry.getInstrumentation(),
-        AppDatabase::class.java
-    )
-
     private val context: Context get() = ApplicationProvider.getApplicationContext()
 
-    /** The exported schema of one version, from the test assets or from the module's schema dir. */
-    private fun schemaFile(version: Int): String =
-        "${AppDatabase::class.java.canonicalName}/$version.json"
+    /** The exported schema of one version, read from the module's own schema directory. */
+    private fun schema(version: Int): JSONObject {
+        val file = File("schemas/" + AppDatabase::class.java.canonicalName + "/" + version + ".json")
+        assertTrue(
+            "No exported schema for version " + version + " at " + file.absolutePath +
+                ". It is committed beside this test, exported by a build that sat at that version.",
+            file.exists()
+        )
+        return JSONObject(file.readText())
+    }
 
-    private fun schemaIsExported(version: Int): Boolean {
-        val fromAssets = runCatching { context.assets.open(schemaFile(version)).close() }.isSuccess
-        if (fromAssets) return true
-        return File("schemas", schemaFile(version)).exists()
+    /**
+     * A database exactly as version 15 left it: every table, then Room's own bookkeeping rows, both
+     * taken from the exported schema. It is built here rather than by MigrationTestHelper because
+     * that helper reads the schema from the instrumentation's assets, which under Robolectric are
+     * the app's assets and not the unit test's, so a schema committed for the test is invisible to it.
+     */
+    private fun createVersion15(name: String) {
+        context.getDatabasePath(name).also { it.parentFile?.mkdirs(); it.delete() }
+        val database = schema(15).getJSONObject("database")
+        val db = context.openOrCreateDatabase(name, Context.MODE_PRIVATE, null)
+        try {
+            val entities = database.getJSONArray("entities")
+            for (i in 0 until entities.length()) db.execSQL(entities.getJSONObject(i).getString("createSql"))
+            val setup = database.getJSONArray("setupQueries")
+            for (i in 0 until setup.length()) db.execSQL(setup.getString(i))
+            db.version = 15
+        } finally {
+            db.close()
+        }
     }
 
     @Test
     fun aVersion15DatabaseMigratesTo17AndRoomAcceptsIt() {
-        assertTrue(
-            "No exported schema for version 15. Expected " + schemaFile(15) +
-                " in the test assets or in app/schemas. It is committed beside this test, exported " +
-                "by a build that sat at version 15.",
-            schemaIsExported(15)
-        )
         val name = "boq-migration-15-17.db"
-        helper.createDatabase(name, 15).close()
-
-        val migrated = helper.runMigrationsAndValidate(name, 17, true, Migrations.MIGRATION_15_17)
-        val tables = migrated.query(
-            "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'boq_%' ORDER BY name"
-        ).use { cursor ->
-            buildList { while (cursor.moveToNext()) add(cursor.getString(0)) }
+        createVersion15(name)
+        // Only MIGRATION_15_17 is registered, so Room has no other route from 15 to 17. Opening the
+        // database runs it and then validates the result against the entities of the current build.
+        val room = Room.databaseBuilder(context, AppDatabase::class.java, name)
+            .addMigrations(Migrations.MIGRATION_15_17)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val tables = room.openHelper.readableDatabase.query(
+                "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'boq_%' ORDER BY name"
+            ).use { cursor ->
+                buildList { while (cursor.moveToNext()) add(cursor.getString(0)) }
+            }
+            assertEquals(listOf("boq_imports", "boq_lines", "boq_projects"), tables)
+        } finally {
+            room.close()
         }
-        assertEquals(listOf("boq_imports", "boq_lines", "boq_projects"), tables)
-        migrated.close()
     }
 }
