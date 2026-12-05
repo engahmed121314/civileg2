@@ -52,6 +52,9 @@ jobs:
       - name: Run duplicate-engine guard (Phase 2 single source of truth)
         run: python tools/guards/no_duplicate_engines.py
 
+      - name: Run stair failure gate guard (one refusal for every export path)
+        run: python tools/guards/no_raw_stair_result_exports.py
+
   # ─── Job 2: Lint Check ────────────────────────────────────────────────
   lint:
     name: Lint Check
