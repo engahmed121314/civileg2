@@ -301,8 +301,16 @@ class ExportManager(private val context: Context) {
         }
 
         val dxfFile = if (pdfFile != null && drawing != null) {
-            DxfExporter.writeSibling(pdfFile, drawing, bbsEntries)
+            try {
+                DxfExporter.writeSibling(pdfFile, drawing, bbsEntries)
+            } catch (e: Exception) {
+                Log.e(TAG, "DXF export failed: ${e.message}", e)
+                null
+            }
         } else null
+        // A DXF was asked for and did not appear: say so, rather than leaving a report that looks complete
+        // next to a drawing that is not there.
+        if (pdfFile != null && drawing != null && dxfFile == null) notifyDxfFailed()
 
         if (openPdfOnComplete && pdfFile != null) {
             ExportUtils.openPdf(context, pdfFile)
@@ -310,6 +318,17 @@ class ExportManager(private val context: Context) {
         if (dxfFile != null) notifyDxfSaved(dxfFile)
 
         return ExportBundle(pdfFile = pdfFile, dxfFile = dxfFile)
+    }
+
+    private fun notifyDxfFailed() {
+        val message = try {
+            context.getString(R.string.export_dxf_failed)
+        } catch (e: Exception) {
+            "The DXF drawing could not be saved"
+        }
+        android.os.Handler(android.os.Looper.getMainLooper()).post {
+            android.widget.Toast.makeText(context.applicationContext, message, android.widget.Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun notifyDxfSaved(dxfFile: File) {
