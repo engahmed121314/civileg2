@@ -3558,4 +3558,20 @@
     <string name="pt_shear_web_reinforcement">qu/qcu = %1$s: تسليح القص مطلوب، وqsu يحتاج f_pcc وqd وqi وMcr وميل الكابل beta وgammaps، وهذه الصفحة لا تأخذها كمدخلات</string>
     <string name="pt_shear_not_assessed">القص غير مُقيَّم على هذه الصفحة: المسار المبسط للمعادلتين 5-19 و5-21 من الكود المصري ECP 203-2025 لا يُطبَّق إلا داخل شروط البند 5-3-5-3، أي أن fpe Ap لا يقل عن 0.40 (As fy + Ap fpu) وأن الطلب داخل q*u,max، وهذا القطاع خارج هذه الشروط. والتعبيرات الخاصة بالمقطع غير المتشقق التي يُرجَع إليها تحتاج f_pcc وq_d وq_i وMcr وميل الكابل وgamma_ps، وهذه الصفحة لا تأخذها كمدخلات</string>
     <string name="pt_torsion_not_assessed">الالتواء غير مُقيَّم على هذه الصفحة: لا يوجد عزم التواء ولا هندسة كانات مغلقة كمدخلات، فلا شيء يُقارَن به مقاومة الالتواء</string>
+    <string name="pt_warn_transfer_stress">إجهادات النقل تتجاوز الحدود — زد fci أو قلّل اللامركزية</string>
+    <string name="pt_warn_service_stress">إجهادات التشغيل تتجاوز الحدود — زد الشد المسبق أو القطاع</string>
+    <string name="pt_warn_not_tension_controlled">القطاع غير محكوم بالشد — زد العمق أو قلّل التسليح</string>
+    <string name="pt_warn_flexure_insufficient">مقاومة الانحناء غير كافية — زد Aps أو العمق</string>
+    <string name="pt_warn_shear_insufficient">مقاومة القص غير كافية — زد القطاع أو الكانات</string>
+    <string name="pt_warn_anchorage_insufficient">تسليح منطقة التثبيت غير كافٍ — قلّل المسافات</string>
+    <string name="pt_warn_deflection_exceeds">الترخيم يتجاوز L/250 — زد العمق أو الشد المسبق</string>
+    <string name="pt_warn_tendon_not_converged">عدد الكابلات لم يتقارب خلال 6 محاولات</string>
+    <string name="pt_warn_prestress_insufficient">الشد المسبق الموفَّر أقل من المطلوب</string>
+    <string name="pt_warn_losses_exceed">فواقد الشد المسبق (%1$s%%) تتجاوز 25%%</string>
+    <string name="pt_warn_cover_below_min">الغطاء الموفَّر %1$s mm أقل من الحد الأدنى %2$s mm لفئة التعرض %3$s</string>
+    <string name="pt_warn_fcu_below_min">مقاومة الخرسانة %1$s MPa أقل من الحد الأدنى %2$s MPa لفئة التعرض %3$s</string>
+    <string name="pt_warn_ecp_gate">شرط المعادلة 5-21: fpe Ap = %1$s kN مقابل 0.40 (As fy + Ap fpu) = %2$s kN، وfpe/fpu = %3$s، فالبند لا يسمح بهذه المعادلة لهذا العنصر ويشترط التعبيرات الخاصة بالمقطع غير المتشقق التي تحتاج f_pcc وqd وqi وMcr وميل الكابل beta وgammaps، وهذه ليست مدخلات هذه الصفحة</string>
+    <string name="pt_warn_ecp_moment_ratio">Qu dp/Mu = %1$s يتجاوز 1.0: شرط المعادلة غير مستوفٍ، ويشترط البند التعبيرات الخاصة بالمقطع غير المتشقق التي تحتاج f_pcc وqd وqi وMcr وميل الكابل beta وgammaps، وهذه ليست مدخلات هذه الصفحة</string>
+    <string name="pt_warn_ecp_web_reinforcement">qu/qcu = %1$s — تسليح القص مطلوب، وإسهامه qsu = qu - qcu(cracked) يحتاج f_pcc وqd وqi وMcr وميل الكابل beta وgammaps، وهذه الصفحة لا تأخذها كمدخلات</string>
+    <string name="pt_warn_ecp_section_inadequate">qu = %1$s N/mm2 يتجاوز q*u,max = %2$s N/mm2: القطاع غير كافٍ مهما كان تسليح القص — زد العمق أو عرض القطاع</string>
 </resources>
