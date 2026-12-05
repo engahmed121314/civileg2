@@ -178,7 +178,8 @@ class BeamViewModel @Inject constructor(
     fun drawingSectionCuts(): List<com.civileg.app.utils.BeamSectionCut> {
         val res = _result.value ?: return emptyList()
         val sup = res.stirrups.spacingAtSupport
-        return if (sup > 0.0 && kotlin.math.abs(sup - res.stirrups.spacing) > 1e-6)
+        val hasBent = res.bentUp?.status == com.civileg.app.domain.calculations.beam.BeamBentUpBars.Status.DESIGNED
+        return if (hasBent || (sup > 0.0 && kotlin.math.abs(sup - res.stirrups.spacing) > 1e-6))
             listOf(com.civileg.app.utils.BeamSectionCut.SUPPORT, com.civileg.app.utils.BeamSectionCut.MID)
         else listOf(com.civileg.app.utils.BeamSectionCut.A)
     }
@@ -215,6 +216,7 @@ class BeamViewModel @Inject constructor(
             supportType = res.supportType,
             stirrupLegs = res.stirrups.numLegs,
             code = res.code.name,
+            bentUp = res.bentUp,
             reviewNotes = listOf(
                 "REVIEW ONLY - NOT A FABRICATION DETAIL",
                 *(if (res.isSafe) emptyArray<String>() else arrayOf(
@@ -236,6 +238,9 @@ class BeamViewModel @Inject constructor(
                     "Bar values: SBC 304-CR-2018 Table 25.3.2 (stirrup 135 deg hook, 4 db bend, extension max 6 db / 75 mm), Table 25.3.1, Table 25.5.2.1 (lap 1.3 ld)",
                     "Bars drawn straight with the span length less cover; laps added only above the 12 m stock length (assumed); cylinder strength taken as 0.8 fcu (assumption)"
                 )),
+                *(if (res.bentUp?.status == com.civileg.app.domain.calculations.beam.BeamBentUpBars.Status.DESIGNED) arrayOf(
+                    "Mark 4 bent-up bars: positions from code rules (flexural cut-off, spacing not above d, 45-degree rule); no hook or bend allowance; not in the cut lengths or weights; stirrups not reduced for them"
+                ) else emptyArray<String>()),
                 "Support zone length from the calc when given, else L/4 (derived)",
                 "Cut lengths are PRELIMINARY: bend allowances to be confirmed by the fabricator. Steel cost NOT ISSUED"
             ) + res.warnings   // the engine's warnings change how a reader uses this sheet; the code notes stay in the report
@@ -350,6 +355,22 @@ class BeamViewModel @Inject constructor(
                     "Bar Bending Schedule" to com.civileg.app.domain.calculations.utils.BbsGenerator.BEAM_BBS_UNAVAILABLE_REASON
                 )
                 res.shearCodeReview?.unresolved?.forEachIndexed { i, u -> resultsMap["Unresolved code item ${i + 1}"] = u }
+                res.bentUp?.let { bu ->
+                    when (bu.status) {
+                        com.civileg.app.domain.calculations.beam.BeamBentUpBars.Status.DESIGNED -> {
+                            resultsMap["Bent-up bars (mark 4)"] = "${bu.bentBars.size} x \u00D8${bu.barDiaMm.toInt()} at ${bu.angleDeg.toInt()} deg; mid-depth crossing " +
+                                bu.bentBars.joinToString(", ") { "%.0f".format(java.util.Locale.US, it.midDepthMm) } + " mm from the support axis"
+                            resultsMap["Bent-up bars: shear carried (each support)"] = "${"%.1f".format(java.util.Locale.US, bu.shearKn)} kN" +
+                                (if (bu.capGoverned) " (code ceiling governs)" else "") + "; ${bu.formula}"
+                            resultsMap["Bent-up bars: anchorage past the support axis"] = "${Math.ceil(bu.anchorageBeyondAxisMm).toInt()} mm still needed (Ld ${"%.0f".format(java.util.Locale.US, bu.anchorageRequiredMm)} mm)"
+                            resultsMap["Bent-up bars: stirrups"] = "not reduced for the bent bars; 45 deg is a choice of this app, positions follow ${bu.reference}"
+                        }
+                        com.civileg.app.domain.calculations.beam.BeamBentUpBars.Status.NONE_POSSIBLE ->
+                            resultsMap["Bent-up bars"] = "none bent: ${bu.reason}"
+                        com.civileg.app.domain.calculations.beam.BeamBentUpBars.Status.NOT_APPLICABLE ->
+                            resultsMap["Bent-up bars"] = bu.reason
+                    }
+                }
                 
                 if (res.stirrups.zones.isNotEmpty()) {
                     res.stirrups.zones.forEachIndexed { i, zone ->

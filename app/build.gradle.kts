@@ -200,6 +200,14 @@ android {
         }
     }
 
+    // The sample harness lives in androidTest, which the JVM unit tests cannot compile against. The reach
+    // predicate is shared: one file, compiled into both test compilations, so app/src/test asserts the exact
+    // rule SampleKit applies without a device.
+    sourceSets {
+        getByName("test").java.srcDir("src/harnessTest/java")
+        getByName("androidTest").java.srcDir("src/harnessTest/java")
+    }
+
     // Lint configuration for Play Store compliance
     lint {
         abortOnError = true
@@ -209,8 +217,13 @@ android {
         // Play Store required checks
         disable += "TypographyFractions"
         disable += "TypographyQuotes"
-        // Allow missing translation for now
-        disable += "MissingTranslation"
+        // Missing Arabic is a build failure, not a warning. This app is Arabic-first and full Arabic
+        // coverage is a standing requirement: a key with no values-ar entry used to ship as an English
+        // sentence inside an Arabic UI and nobody found out until it was seen on a phone. The two files
+        // carry the same 3342 keys today, so this costs nothing right now and stops the next one. A key
+        // that is genuinely not user-visible goes in lint-baseline.xml with the reason and the date it
+        // was added, so each exemption is visible and dated.
+        error += "MissingTranslation"
         // Suppress pre-existing resource issues
         disable += "MissingDefaultResource"
         disable += "UnusedResources"

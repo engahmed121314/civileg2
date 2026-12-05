@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations.sbc
 
 import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.entities.*
+import kotlin.math.sqrt
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
@@ -132,15 +133,69 @@ class SBCBeamTest {
     }
 
     @Test
-    fun `flexure - narrow beam in seismic zone triggers width warning`() {
+    fun `flexure - width below the clause 18-6-2-1(b) minimum triggers the width warning`() {
+        // SBC 304-CR-18 18.6.2.1(b): bw at least the lesser of 0.3h and 250 mm. At h 550 the clause limit is
+        // 0.3 x 550 = 165 mm, so 150 mm is below it and the warning must fire.
+        val result = engine.calculateFlexureReinforcement(
+            fcu = TYPICAL_FCU, fy = TYPICAL_FY, width = 150.0,
+            effectiveDepth = TYPICAL_EFF_DEPTH, totalDepth = TYPICAL_DEPTH,
+            designMoment = TYPICAL_MOMENT,
+            loadCombination = LoadCombination.DEAD_LIVE_EARTHQUAKE
+        )
+        val widthWarnings = result.warnings.filter { it.contains("18.6.2.1(b)") }
+        assertTrue("A 150 mm beam at h 550 is below the 165 mm clause minimum and must warn", widthWarnings.isNotEmpty())
+        assertTrue(
+            "The warning names both limits: the 165 mm of 0.3h and the 250 mm of the clause",
+            widthWarnings.first().contains("165") && widthWarnings.first().contains("250")
+        )
+    }
+
+    @Test
+    fun `flexure - width above the clause 18-6-2-1(b) minimum does not warn`() {
+        // The same beam at 200 mm: above 0.3h = 165 mm, so the clause is satisfied and there is nothing to report.
+        // This is the case the old flat-250 reading flagged, and the reason this test moved with the clause.
         val result = engine.calculateFlexureReinforcement(
             fcu = TYPICAL_FCU, fy = TYPICAL_FY, width = 200.0,
             effectiveDepth = TYPICAL_EFF_DEPTH, totalDepth = TYPICAL_DEPTH,
             designMoment = TYPICAL_MOMENT,
             loadCombination = LoadCombination.DEAD_LIVE_EARTHQUAKE
         )
-        val hasWidthWarning = result.warnings.any { it.contains("250") || it.contains("عرض") }
-        assertTrue("Narrow beam in seismic zone should trigger width warning", hasWidthWarning)
+        assertFalse(
+            "200 mm at h 550 exceeds 0.3h = 165 mm and must not warn",
+            result.warnings.any { it.contains("18.6.2.1(b)") }
+        )
+    }
+
+    @Test
+    fun `minimum reinforcement reads both terms and crosses over where they are equal`() {
+        // SBC 304-CR-18 9.6.1.2: rho_min = max(0.25 sqrt(f'c)/fy, 1.4/fy), required at any section by 18.6.3.1.
+        // The terms are equal where 0.25 sqrt(f'c) = 1.4, i.e. f'c = 31.36 MPa (fcu 39.2), and that value at fy 420
+        // is 1.4/420 = 0.0033333.
+        assertEquals(1.4 / 420.0, SBCBeam.rhoMinFcPrime(31.36, 420.0), 1e-12)
+        // Below the crossover the 1.4/fy term governs: f'c 24 (fcu 30) gives 0.0033333, not 0.25 sqrt(24)/420 = 0.0029155
+        assertEquals(1.4 / 420.0, SBCBeam.rhoMinFcPrime(24.0, 420.0), 1e-12)
+        // Above it the 0.25 sqrt(f'c)/fy term governs: f'c 36 (fcu 45) gives 0.25 x 6 / 420 = 0.0035714
+        assertEquals(0.25 * 6.0 / 420.0, SBCBeam.rhoMinFcPrime(36.0, 420.0), 1e-12)
+        // Table 9.6.3.3: Av,min/s = greater of 0.062 sqrt(f'c) bw/fyt and 0.35 bw/fyt, equal at f'c = 31.87 (fcu 39.8).
+        // At f'c 20, bw 250, fyt 420 the 0.35 term governs: 0.35 x 250/420 = 0.2083333, against
+        // 0.062 x 4.47214 x 250/420 = 0.1650047.
+        assertEquals(0.35 * 250.0 / 420.0, SBCBeam.avMinPerSpacing(20.0, 420.0, 250.0), 1e-12)
+        // At f'c 36 the 0.062 term governs: 0.062 x 6 x 250/420 = 0.2214286, against 0.35 x 250/420 = 0.2083333
+        assertEquals(0.062 * 6.0 * 250.0 / 420.0, SBCBeam.avMinPerSpacing(36.0, 420.0, 250.0), 1e-12)
+    }
+
+    @Test
+    fun `Vc sqrt f'c is capped at 8_3 MPa unless the member has minimum web reinforcement`() {
+        // SBC 304-CR-18 22.5.3.1 caps the sqrt(f'c) used in Vc at 8.3 MPa unless 22.5.3.2 allows it, and
+        // 22.5.3.2 allows it for a beam having minimum web reinforcement to 9.6.3.3. At fcu 90, f'c = 72 and
+        // sqrt(f'c) = 8.4853, so the two members differ by 2.2 percent in Vc.
+        // With minimum web reinforcement (a 250 wide beam at Av 1571 against Av,min 313 mm2/m) the real value holds.
+        assertEquals(sqrt(72.0), SBCBeam.sqrtFcForVc(72.0, 1571.0, 313.2), 1e-12)
+        // Without it (a 400 wide beam at Av 378 against Av,min 501 mm2/m) the 8.3 MPa cap applies.
+        assertEquals(8.3, SBCBeam.sqrtFcForVc(72.0, 378.0, 501.0), 1e-12)
+        // The cap binds only above f'c 68.9 (fcu 86.1): at fcu 60, f'c 48, sqrt(f'c) = 6.9282 either way.
+        assertEquals(sqrt(48.0), SBCBeam.sqrtFcForVc(48.0, 0.0, 1e9), 1e-12)
+        assertEquals(sqrt(48.0), SBCBeam.sqrtFcForVc(48.0, 1e6, 0.0), 1e-12)
     }
 
     // ══════════════════════════════════════════════════════════════════════

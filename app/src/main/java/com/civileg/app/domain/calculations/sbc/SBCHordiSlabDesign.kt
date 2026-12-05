@@ -236,6 +236,11 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         // Vc = 0.17*lambda*sqrt(f'c)*bw*d: clause 22.5.6.1 with Nu = 0 (the no-axial Vc is not given in
         // 22.5.5.1, which gives only the upper limit), sqrt(f'c) <= 8.3 MPa per 22.5.3.1, lambda = 1.0 (normal
         // weight, 19.2.4), x1.1 for joist construction per 9.8.1.5, phi 0.75 per Table 21.2.1(b).
+        // 22.5.3.2 lifts the 8.3 MPa cap for a member having minimum web reinforcement to 9.6.3.3 or 9.6.4.2
+        // (for joists the second is the torsional minimum, the same two terms). This page designs no web
+        // reinforcement - the shear warning below says so - so it does not know Av provided and cannot show that
+        // a joist qualifies. The cap is therefore applied to every joist, which is the conservative reading, not
+        // a general one; using the exemption here would need a provided stirrup spacing input first.
         val vcRaw = SHEAR_COEFF * min(sqrt(fc), MAX_SQRT_FC) * b * d / 1000.0 // kN
         val Vc = vcRaw * JOIST_SHEAR_FACTOR
         val phiVc = PHI_SHEAR * Vc
