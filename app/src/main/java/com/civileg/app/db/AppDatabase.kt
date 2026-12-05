@@ -36,7 +36,7 @@ import androidx.room.TypeConverters
         BoqLineEntity::class,
         BoqImportEntity::class
     ],
-    version = 17,
+    version = 15,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
