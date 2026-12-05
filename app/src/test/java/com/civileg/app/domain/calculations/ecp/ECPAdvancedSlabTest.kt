@@ -275,4 +275,50 @@ class ECPAdvancedSlabTest {
         assertEquals(19.26, losses.totalLossPercentage, 0.1)
     }
 
+
+    /**
+     * The formwork area is the plan area of the panel the user entered, in square metres. A 5.0 x 6.0 m panel is
+     * 30 m2, and the post-tensioned path takes its two spans the same way. The else branch handed every one of these
+     * kinds a hardcoded 100 m2 whatever the panel.
+     */
+    @Test
+    fun testFormworkArea_followsThePanel() {
+        val flatPlate = SlabType.FlatPlate(
+            thickness = 200.0,
+            panelLength = 5.0,
+            panelWidth = 6.0,
+            columnSize = 400.0
+        )
+        val plate = engine.designSlab(
+            slabType = flatPlate,
+            fcu = 30.0,
+            fy = 420.0,
+            deadLoad = 5.0,
+            liveLoad = 3.0,
+            inventory = null,
+            loadCombination = LoadCombination.DEAD_LIVE
+        )
+        assertEquals(30.0, plate.formworkArea, 0.01)
+
+        val postTensioned = SlabType.PostTensioned(
+            thickness = 200.0,
+            shortSpan = 5.0,
+            longSpan = 6.0,
+            tendonType = TendonType.BONDED,
+            prestressForce = 1000.0,
+            eccentricity = 50.0,
+            supportConditions = supportConditions
+        )
+        val pt = engine.designSlab(
+            slabType = postTensioned,
+            fcu = 30.0,
+            fy = 420.0,
+            deadLoad = 5.0,
+            liveLoad = 3.0,
+            inventory = null,
+            loadCombination = LoadCombination.DEAD_LIVE
+        )
+        assertEquals(30.0, pt.formworkArea, 0.01)
+    }
+
 }

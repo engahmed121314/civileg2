@@ -262,7 +262,10 @@ class ECPAdvancedSlab {
             is SlabType.TwoWay -> slab.shortSpan * slab.longSpan
             is SlabType.Hordi -> slab.span * 10.0
             is SlabType.Waffle -> slab.shortSpan * slab.longSpan * 1.5
-            else -> 100.0
+            is SlabType.FlatPlate -> slab.panelLength * slab.panelWidth
+            is SlabType.FlatSlab -> slab.panelLength * slab.panelWidth
+            is SlabType.PostTensioned -> slab.shortSpan * slab.longSpan
+            is SlabType.Precast -> slab.length * slab.width
         }
         return baseArea
     }
