@@ -207,6 +207,15 @@ interface WaffleSlabDesign {
          * Bars of one rib as a schedule line: count and diameter per rib, with the row arrangement when there is more than one row.
          * A rib is not a bar at a spacing, so the rib spacing is never printed here.
          */
+        /**
+         * Right-hand text of a check row. A utilization row carries no unit and a limit of 1.0, so it reads as a
+         * percentage; a dimensional row keeps its number and its unit. One decimal on a utilization row turned
+         * 0.9911 into "1.0 / 1.0" and hid the very value that made the row fail.
+         */
+        fun checkRowText(calculated: Double, limit: Double, unit: String): String =
+            if (unit.isBlank()) String.format("%.1f%% / %.0f%%", calculated * 100.0, limit * 100.0)
+            else String.format("%.1f / %.1f %s", calculated, limit, unit)
+
         fun ribBarText(rib: RibDesignResult): String {
             val bars = rib.flexureReinforcement.bars
             val dia = rib.flexureReinforcement.diameter
