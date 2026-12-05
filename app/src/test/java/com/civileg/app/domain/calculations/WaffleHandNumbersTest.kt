@@ -1,0 +1,151 @@
+package com.civileg.app.domain.calculations
+
+import com.civileg.app.domain.SafetyCheckItem
+import com.civileg.app.domain.calculations.base.WaffleSlabDesign
+import com.civileg.app.domain.calculations.base.WaffleSlabDesign.WaffleSlabInput
+import com.civileg.app.domain.calculations.ecp.ECPWaffleSlabDesign
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * Hand numbers for the ECP waffle page, worked from the printed clauses and the page's own input.
+ *
+ * Every assertion names the row it belongs to: [row] resolves a row by its name and fails with the list of rows
+ * that do exist, so a number cannot pass by landing on some other row. The arithmetic sits beside each assertion
+ * so a reader can check the multiplication without running anything.
+ *
+ * Input is the page's own defaults with the support case set to beams: lx 6000 mm, ly 7500 mm, rib spacing
+ * 600 mm centre to centre, rib web 150 mm, rib height 300 mm, topping 50 mm, fcu 30 N/mm2, fy 400 N/mm2,
+ * dead 3.0 kN/m2, live 3.0 kN/m2, cover 25 mm, centre-to-centre spans.
+ */
+class WaffleHandNumbersTest {
+
+    private val page = WaffleSlabInput(supportCase = WaffleSlabDesign.SupportCase.ON_BEAMS)
+    private val ecp = ECPWaffleSlabDesign()
+
+    private fun row(result: WaffleSlabDesign.WaffleSlabResult, name: String): SafetyCheckItem =
+        result.safetyChecks.firstOrNull { it.name.startsWith(name) }
+            ?: throw AssertionError(
+                "no row named \"$name\"; the rows are: " + result.safetyChecks.joinToString(" | ") { it.name }
+            )
+
+    @Test
+    fun `Rib flexure - both rib rows carry the hand-derived utilization`() {
+        val result = ecp.design(page)
+
+        // Load, ECP 203-2025 Eq 3-1. Self weight envelope 25 (ts + h) = 25 x 0.350 = 8.75 kN/m2.
+        // wu = 1.4 (3.0 + 8.75) + 1.6 x 3.0 = 16.45 + 4.80 = 21.25 kN/m2.
+        // Two-way share, Table 6-2(a), r = 7500 / 6000 = 1.25. Linear between r 1.2 and r 1.3:
+        //   alpha = 0.543 + 0.5 (0.606 - 0.543) = 0.5745 (ribs along the short span)
+        //   beta  = 0.262 + 0.5 (0.212 - 0.262) = 0.2370 (ribs along the long span)
+
+        // Rib along X. w = wu alpha s = 21.25 x 0.5745 x 0.6 = 7.3249 kN/m; Mu = w L^2 / 8 = 7.3249 x 36 / 8
+        // = 32.96 kNm; Vu = w L / 2 = 21.97 kN.
+        // Bars 4 dia 12 in two rows of two: bar centres at 25 + 6 = 31 mm and 25 + 25 + 12 + 6 = 68 mm, so the
+        // centroid is (2 x 31 + 2 x 68) / 4 = 49.5 mm and d = 300 - 49.5 = 250.5 mm.
+        // As = 4 x pi x 12^2 / 4 = 452.39 mm2; fyd = 400 / 1.15 = 347.83 N/mm2; fcd b = 0.67 x 30 / 1.5 x 150
+        // = 2010 N/mm. x = As fyd = 157 352 N; z = 250.5 - 157 352 / 2010 / 2 = 211.36 mm, inside 0.95 d.
+        // Capacity = 157 352 x 211.36 / 1e6 = 33.26 kNm. Utilization = 32.96 / 33.26 = 0.9911.
+        val x = row(result, "Ribs along X: flexure and shear")
+        assertEquals(0.9911, x.calculated, 5e-4)
+        assertEquals(1.0, x.limit, 0.0)
+        // The row fails although its number is under 1: the rib is not safe because its shear is not assessed
+        // at all, not because 99.1 percent is a failure.
+        assertFalse(x.passed)
+        assertEquals(250.5, result.ribDesign!!.ribEffectiveDepthMm, 0.05)
+        assertEquals(452.39, result.ribDesign!!.flexureReinforcement.providedArea, 0.01)
+        assertEquals(447.46, result.ribDesign!!.flexureReinforcement.requiredArea, 0.05)
+
+        // Rib along Y. w = 21.25 x 0.2370 x 0.6 = 3.0218 kN/m; Mu = 3.0218 x 56.25 / 8 = 21.25 kNm.
+        // Bars 3 dia 12 in one row: d = 300 - 25 - 6 = 269 mm; As = 339.29 mm2; x = 118 013 N;
+        // z = 269 - 118 013 / 2010 / 2 = 239.64 mm; capacity = 28.28 kNm; 21.25 / 28.28 = 0.7513.
+        val y = row(result, "Ribs along Y: flexure and shear")
+        assertEquals(0.7513, y.calculated, 5e-4)
+        assertEquals(269.0, result.ribDesignY!!.ribEffectiveDepthMm, 0.05)
+        assertEquals(339.29, result.ribDesignY!!.flexureReinforcement.providedArea, 0.01)
+
+        // Single reinforcement is enough at this depth: Mu max = Rmax fcu b d^2 / gamma_c with Rmax = 0.189 for
+        // fy 400 (Table 4-1) = 0.189 x 30 x 150 x 250.5^2 / 1.5 / 1e6 = 35.60 kNm, above Mu = 32.96 kNm.
+        // So the 0.9911 is a real utilization, not a section pushed past Eq 4-4.
+        assertTrue(result.warnings.none { it.contains("exceeds the single-reinforcement limit") })
+    }
+
+    @Test
+    fun `Shear eligibility, topping and thickness rows at the page defaults`() {
+        val result = ecp.design(page)
+
+        // ECP 203-2025 4-2-2-1-6(d)(2): concrete alone may carry the shear of a hollow-block rib only when the rib
+        // depth does not exceed max(250 mm, 2.5 x flange thickness, half the stem width)
+        // = max(250, 2.5 x 50 = 125, 150 / 2 = 75) = 250 mm. The rib is 300 mm, so the row fails at 300 against 250.
+        val shear = row(result, "Rib shear: concrete-only design permitted")
+        assertEquals(300.0, shear.calculated, 0.0)
+        assertEquals(250.0, shear.limit, 0.0)
+        assertFalse(shear.passed)
+        // No shear capacity and no shear demand are reported for this rib, by design of that gate.
+        assertFalse(result.ribDesign!!.shearReinforcement.concreteShearCapacity.isFinite())
+        assertFalse(result.ribDesign!!.shearDemandKn.isFinite())
+
+        // Topping, clear width e = 600 - 150 = 450 mm. The row applies max(50 mm, e / 10) = max(50, 45) = 50 mm,
+        // and the entered topping is 50 mm, so it passes on the minimum thickness alone.
+        val topping = row(result, "Topping ts")
+        assertEquals(50.0, topping.calculated, 0.0)
+        assertEquals(50.0, topping.limit, 0.0)
+        assertTrue(topping.passed)
+
+        // Thickness, ECP 203-2025 Eq 6-6a for a simply supported slab: t >= a / 35 = 6000 / 35 = 171.43 mm.
+        // The slab is 300 + 50 = 350 mm. This is a minimum-thickness rule, not a computed deflection.
+        val thickness = row(result, "Thickness a/35")
+        assertEquals(350.0, thickness.calculated, 0.0)
+        assertEquals(171.43, thickness.limit, 0.01)
+        assertTrue(thickness.passed)
+
+        // Geometry card. e = 450 mm; nx = floor((6000 - 2 x 250 + 150) / (450 + 150)) = floor(9.42) = 9;
+        // ny = floor((7500 - 500 + 150) / 600) = floor(11.92) = 11; solid X = (6000 - 9 x 450 - 8 x 150) / 2
+        // = 375 mm; solid Y = (7500 - 11 x 450 - 10 x 150) / 2 = 525 mm;
+        // concrete = (6000 x 7500 x 350 - 9 x 11 x 450 x 450 x 300) / 1e9 = 15.750 - 6.014 = 9.736 m3.
+        assertEquals(9, result.voidsAlongX)
+        assertEquals(11, result.voidsAlongY)
+        assertEquals(450.0, result.voidSizeMm, 0.01)
+        assertEquals(375.0, result.solidPartXMm, 0.01)
+        assertEquals(525.0, result.solidPartYMm, 0.01)
+        assertEquals(9.736, result.concreteVolume, 5e-4)
+    }
+
+    @Test
+    fun `Rib geometry rows appear only when the printed limits fail`() {
+        val defaults = ecp.design(page)
+        // ECP 203-2025 6-2-3 item 1 allows the spacing between rib axes up to 1500 mm, and item 3 asks for a web
+        // of at least max(t / 4, 100 mm) = max(350 / 4 = 87.5, 100) = 100 mm. At the page defaults both hold
+        // (600 <= 1500, 150 >= 100), and the engine adds a row only when the limit fails.
+        assertNull(defaults.safetyChecks.firstOrNull { it.name.startsWith("Rib spacing") })
+        assertNull(defaults.safetyChecks.firstOrNull { it.name.startsWith("Rib width") })
+
+        val failing = ecp.design(page.copy(ribSpacing = 1600.0, ribWidth = 90.0))
+        val spacing = row(failing, "Rib spacing <= 1500 mm")
+        assertEquals(1600.0, spacing.calculated, 0.0)
+        assertEquals(1500.0, spacing.limit, 0.0)
+        assertFalse(spacing.passed)
+        val width = row(failing, "Rib width >= max(t/4, 100 mm)")
+        assertEquals(90.0, width.calculated, 0.0)
+        assertEquals(100.0, width.limit, 0.0)
+        assertFalse(width.passed)
+    }
+
+    @Test
+    fun `Topping row uses the hollow-block divisor, not the waffle one`() {
+        // The waffle clause, ECP 203-2025 6-2-3 item 2, asks for a topping of at least max(e / 12, 50 mm); the
+        // hollow-block clause, 6-2-2-1, asks for max(e / 10, 50 mm). At rib spacing 1200 mm and web 150 mm the
+        // clear width is 1050 mm, so the waffle clause needs 87.5 mm and the hollow-block clause needs 105 mm.
+        // A 100 mm topping satisfies the waffle clause and fails this row, which applies the hollow-block divisor.
+        val result = ecp.design(page.copy(ribSpacing = 1200.0, toppingThickness = 100.0))
+        val topping = row(result, "Topping ts")
+        assertEquals(100.0, topping.calculated, 0.0)
+        assertEquals(105.0, topping.limit, 0.0)
+        assertFalse(topping.passed)
+        // The row's own label carries no clause, so a reader cannot see which of the two divisors gave 105 mm.
+        assertFalse(topping.name.contains("6-2-"))
+    }
+}
