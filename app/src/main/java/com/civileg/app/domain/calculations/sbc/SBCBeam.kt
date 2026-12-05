@@ -60,6 +60,19 @@ class SBCBeam : BeamDesign {
         fun avMinPerSpacing(fcPrime: Double, fyt: Double, bw: Double): Double =
             max(0.062 * sqrt(fcPrime.coerceAtLeast(0.0)) * bw / fyt, 0.35 * bw / fyt)
 
+        /** 22.5.3.1 cap on sqrt(f'c) for Vc, MPa. */
+        private const val MAX_SQRT_FC = 8.3
+
+        /**
+         * 22.5.3.1: the sqrt(f'c) used to calculate Vc shall not exceed 8.3 MPa unless 22.5.3.2 allows it, which
+         * it does for reinforced concrete beams having minimum web reinforcement in accordance with 9.6.3.3 or
+         * 9.6.4.2. Returns the value the capacity verdict may use. The cap binds only above f'c 68.9 (fcu 86.1).
+         */
+        fun sqrtFcForVc(fcPrime: Double, avProvidedPerMetre: Double, avMinPerMetre: Double): Double {
+            val raw = sqrt(fcPrime.coerceAtLeast(0.0))
+            return if (raw > MAX_SQRT_FC && avProvidedPerMetre >= avMinPerMetre) raw else min(raw, MAX_SQRT_FC)
+        }
+
         // ── SBC 304 الغطاء الخرساني (Section 4) ──
         private const val SBC_COVER_INTERIOR = 40.0      // mm — داخلية
         private const val SBC_COVER_EXTERIOR = 50.0      // mm — خارجية (بيئة مالحة شائعة في المملكة)
@@ -278,19 +291,22 @@ class SBCBeam : BeamDesign {
         // the Vc of 22.5.5.1; the supplied copy prints 22.5.5.1 as Vu <= phi (Vc + 0.66 sqrt(f'c) bw d),
         // which is the 22.5.1.2 limit and a misprint for Vc = 0.17 lambda sqrt(f'c) bw d.
         // Ag is the GROSS section area; the previous code divided by bw x d.
-        val Vc = 0.17 * LAMBDA * sqrt(fc) * width * effectiveDepth
-
-        val VcWithAxial = if (axialLoad > 0 && grossAreaMm2 > 0) {
+        // 22.5.3.1: sqrt(f'c) in Vc is capped at 8.3 MPa unless 22.5.3.2 allows the real value. The sizing below
+        // uses the capped value, the conservative reading; the exemption is settled after the stirrups are chosen,
+        // because whether the member has minimum web reinforcement to 9.6.3.3 is known only then.
+        val axialBoost = if (axialLoad > 0 && grossAreaMm2 > 0) {
             val Nu = axialLoad * 1000.0  // N (compression)
-            Vc * (1.0 + Nu / (14.0 * grossAreaMm2))
+            1.0 + Nu / (14.0 * grossAreaMm2)
         } else {
             if (axialLoad > 0) {
                 warnings.add("Axial compression with no gross area supplied: the 22.5.6.1 boost on Vc is not applied")
             }
-            Vc
+            1.0
         }
+        fun vcAt(sqrtFc: Double) = 0.17 * LAMBDA * sqrtFc * width * effectiveDepth * axialBoost
 
-        val phiVc = PHI_SHEAR * VcWithAxial / 1000  // kN
+        val Vc = vcAt(min(sqrt(fc), MAX_SQRT_FC))
+        val phiVc = PHI_SHEAR * Vc / 1000  // kN
 
         // Yield strength of shear reinforcement is capped at 420 MPa: SBC 304-CR-18 22.5.3.3 with 20.2.2.4 and Table 20.2.2.4a (verified
         // on the SBC text). The raw fy was used before, which designed 16% too little steel at fy 500 and then failed the review's own
@@ -334,9 +350,23 @@ class SBCBeam : BeamDesign {
         stirrupSpacing = minOf(stirrupSpacing, maxSpacing1, getMaxShearSpacing())
         stirrupSpacing = max(stirrupSpacing, 50.0)
 
+        // 22.5.3.2: a beam having minimum web reinforcement in accordance with 9.6.3.3 may use sqrt(f'c) above
+        // 8.3 MPa in Vc. The stirrups just chosen are at least Av,min wherever the design had to size them, so
+        // where the provided Av reaches Av,min the exemption holds. The seismic spacing cap further down can only
+        // raise Av, so testing it here is the conservative reading. Sizing stayed on the capped Vc, so no member is
+        // detailed with less steel than the capped reading requires, and the exemption can only raise capacity.
+        val avMinPerMetre = avMinPerSpacing(fc, fyt, width) * 1000
+        val avProvidedPerMetre = stirrupArea * 1000 / stirrupSpacing
+        val vcExempt = sqrtFcForVc(fc, avProvidedPerMetre, avMinPerMetre) > min(sqrt(fc), MAX_SQRT_FC)
+        val VcForVerdict = if (vcExempt) vcAt(sqrt(fc)) else Vc
+        val phiVcForVerdict = PHI_SHEAR * VcForVerdict / 1000  // kN
+        if (vcExempt) {
+            codeNotes.add("SBC 304-CR-18 22.5.3.2: Av ${String.format("%.0f", avProvidedPerMetre)} >= Av,min ${String.format("%.0f", avMinPerMetre)} mm²/m, so Vc uses sqrt(f'c) = ${String.format("%.2f", sqrt(fc))} MPa above the 8.3 MPa limit of 22.5.3.1")
+        }
+
         // ── Shear limit — SBC 304-CR-18 22.5.1.2 ──
         val maxVs = 0.66 * sqrt(fc) * width * effectiveDepth / 1000
-        val maxShearCapacity = phiVc + PHI_SHEAR * maxVs
+        val maxShearCapacity = phiVcForVerdict + PHI_SHEAR * maxVs
         var isSafe = (Vu / 1000) <= maxShearCapacity
 
         if (!isSafe) {
@@ -369,10 +399,10 @@ class SBCBeam : BeamDesign {
         }
 
         codeNotes.add(CodeReference.SBC.BEAM_SHEAR)
-        codeNotes.add("SBC 304-CR-18 22.5.6.1: Vc = ${String.format("%.1f", Vc / 1000)} kN, φVc = ${String.format("%.1f", phiVc)} kN")
+        codeNotes.add("SBC 304-CR-18 22.5.6.1: Vc = ${String.format("%.1f", VcForVerdict / 1000)} kN, φVc = ${String.format("%.1f", phiVcForVerdict)} kN")
 
         return ShearReinforcementResult(
-            concreteShearCapacity = VcWithAxial / 1000,
+            concreteShearCapacity = VcForVerdict / 1000,
             requiredShearReinforcement = requiredStirrups,
             providedShearReinforcement = stirrupArea * 1000 / stirrupSpacing,
             stirrupDiameter = stirrupDiameter,
