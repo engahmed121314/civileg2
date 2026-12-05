@@ -329,19 +329,28 @@ object FlatSlabDxfSheet {
         } else {
             notes.add("PUNCHING: CONCRETE ALONE CARRIES Vu - NO SHEAR REINFORCEMENT REQUIRED")
         }
-        if (res.notAssessedReason != null) {
-            val reason = res.notAssessedReason
-            notes.add("VERDICT: NOT ASSESSED - " + if (reason.all { it.code < 128 }) reason else "SEE PDF REPORT")
+        // The verdict stands on its own. A drawing that sends the reader to another document is a dead
+        // end on a phone, and a verdict the page did not make is worse than no verdict: when checks could
+        // not run the sheet says which way the ones that did run came out, that the design is not
+        // complete, and why, in the same words the page banner uses.
+        val noteMaxChars = (((lx + 5800.0 + lx + 900.0) * 0.9) / (noteH * 0.72)).toInt().coerceAtLeast(30)
+        val verdict = if (res.notAssessedReason != null) {
+            val reason = asciiText(res.notAssessedReasonEn ?: res.notAssessedReason)
+            "VERDICT: THE CHECKS THAT RAN PASSED; THIS DESIGN IS NOT COMPLETE" +
+                if (reason.isEmpty()) "" else " - $reason"
+        } else if (res.isSafe) {
+            "VERDICT: SAFE"
         } else {
-            notes.add(if (res.isSafe) "VERDICT: SAFE" else "VERDICT: FAIL - SEE PDF REPORT")
+            "VERDICT: FAIL - A CHECKED LIMIT IS NOT MET"
         }
+        wrapNote(verdict, noteMaxChars).forEach { notes.add(it) }
         if (res.dropRequired && !hasDrop) notes.add("CALC CALLS FOR A DROP PANEL - NOT DIMENSIONED IN THE INPUTS")
         notes.add("NO OPENINGS IN THIS DESIGN. OPENINGS NEAR COLUMNS REQUIRE A PUNCHING RECHECK.")
         notes.add("REBAR: 12 m STOCK; A BAR OVER 12 m IS SPLICED, LAP = 1.3 lb (ECP 203-2025 4-2-5-4-4-1). NO FIELD CRANKS IN A FLAT SLAB.")
         // Warnings are wrapped to the notes width, never cut. The schedule band moves down by the lines
         // they add, so the notes and the schedule cannot overlap.
         if (warnings.isNotEmpty()) {
-            val maxChars = (((lx + 5800.0 + lx + 900.0) * 0.9) / (noteH * 0.72)).toInt().coerceAtLeast(30)
+            val maxChars = noteMaxChars
             notes.add("WARNINGS:")
             // A wrapped line hangs under the bullet text, so it reads as the tail of the warning above
             // and not as a new item at the left margin.
@@ -385,6 +394,41 @@ object FlatSlabDxfSheet {
             contentW, contentH, "FLAT SLAB PANEL", "$codeLabel - ${input.panelType.displayName}",
             extraBottom = extraBottom
         )
+    }
+
+    /**
+     * ASCII rendering of engine text. The sheet is English only (ADR-009) and DXF text is not a
+     * bidirectional layout, so the symbols the engine uses are spelled out and anything ASCII cannot
+     * carry is dropped. Nothing here replaces the text with a reference to another document: a reason
+     * that cannot be printed is still a reason the reader has to be given, and dropping it would hide
+     * the one thing the line exists to say.
+     */
+    private fun asciiText(s: String): String = s
+        .replace("≥", ">=").replace("≤", "<=")
+        .replace("×", "x").replace("φ", "phi").replace("γ", "gamma")
+        .replace("³", "^3").replace("²", "^2").replace("°", "deg")
+        .replace("–", "-").replace("—", "-")
+        .filter { it.code < 128 }
+        .replace(Regex("\\s+"), " ")
+        .trim()
+
+    /**
+     * Splits one note into lines no wider than [maxChars]. A continuation line is indented so it reads
+     * as the tail of the note above it, and no line is ever cut: the note list grows downwards and the
+     * frame follows it.
+     */
+    private fun wrapNote(text: String, maxChars: Int): List<String> {
+        val out = mutableListOf<String>()
+        var cur = ""
+        text.split(' ').forEach { word ->
+            when {
+                cur.isEmpty() -> cur = word
+                cur.length + 1 + word.length > maxChars -> { out.add(cur); cur = "    $word" }
+                else -> cur = "$cur $word"
+            }
+        }
+        if (cur.isNotEmpty()) out.add(cur)
+        return out
     }
 
     /**
