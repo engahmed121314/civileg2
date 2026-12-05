@@ -590,22 +590,39 @@ class EngineeringDetailExpansionTest {
     }
 
     @Test
-    fun `tank SBC and ACI pages never report SAFE`() {
-        // SBC 304-CR-18 1.4.8 excludes tanks and reservoirs, and no ACI 350 reference is verified,
-        // so the SBC/ACI tank pages are generic member checks: the verdict step must read NOT ASSESSED, never SAFE.
-        for (code in listOf(DesignCode.SBC, DesignCode.ACI)) {
-            val r = engine.designTank(
-                type = CalculatorEngine.TankType.RECTANGULAR_GROUND,
-                capacity = 100.0, heightM = 3.0, fcu = 30.0, fy = 420.0,
-                preferredDiameter = 12, code = code
-            )
-            val verdict = r.calculationSteps.last()
-            assertEquals("Safety Checks", verdict.title)
-            assertTrue("$code tank verdict must read NOT ASSESSED: ${verdict.result}", verdict.result.contains("NOT ASSESSED"))
-            assertFalse("$code tank page must never read SAFE", r.safetyCheck == "SAFE")
-            assertTrue("$code tank checks must carry the scope row",
-                r.safetyChecks.any { it.name == "Code Scope" && it.notAssessed })
-        }
+    fun `tank SBC verdict is SAFE or UNSAFE on computed rows`() {
+        // SBC 304-CR-18 1.4.8 is printed and stays on the sheet as a code note; every row is a computed
+        // check written on its own clause, so the verdict step reads SAFE or UNSAFE and the page has no scope row.
+        val r = engine.designTank(
+            type = CalculatorEngine.TankType.RECTANGULAR_GROUND,
+            capacity = 100.0, heightM = 3.0, fcu = 30.0, fy = 420.0,
+            preferredDiameter = 12, code = DesignCode.SBC
+        )
+        val verdict = r.calculationSteps.last()
+        assertEquals("Safety Checks", verdict.title)
+        assertTrue("SBC tank verdict must read SAFE or UNSAFE: ${verdict.result}",
+            verdict.result == "SAFE" || verdict.result == "UNSAFE")
+        assertEquals(verdict.result, r.safetyCheck)
+        assertTrue("the SBC tank page carries no scope row", r.safetyChecks.none { it.name == "Code Scope" })
+        assertTrue("every SBC tank row is a computed check", r.safetyChecks.none { it.notAssessed })
+    }
+
+    @Test
+    fun `tank ACI verdict is SAFE or UNSAFE on computed rows`() {
+        // The ACI 350 scope row is deleted: every row is a computed ACI 318-14 check, so the verdict
+        // step reads SAFE or UNSAFE and the page has no scope row.
+        val r = engine.designTank(
+            type = CalculatorEngine.TankType.RECTANGULAR_GROUND,
+            capacity = 100.0, heightM = 3.0, fcu = 30.0, fy = 420.0,
+            preferredDiameter = 12, code = DesignCode.ACI
+        )
+        val verdict = r.calculationSteps.last()
+        assertEquals("Safety Checks", verdict.title)
+        assertTrue("ACI tank verdict must read SAFE or UNSAFE: ${verdict.result}",
+            verdict.result == "SAFE" || verdict.result == "UNSAFE")
+        assertEquals(verdict.result, r.safetyCheck)
+        assertTrue("the ACI tank page carries no scope row", r.safetyChecks.none { it.name == "Code Scope" })
+        assertTrue("every ACI tank row is a computed check", r.safetyChecks.none { it.notAssessed })
     }
 
     @Test

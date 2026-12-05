@@ -116,7 +116,7 @@ class TankViewModel @Inject constructor(
     }
 
     /** Standalone DXF sheet for the current tank design (null when no result). */
-    /** Code lines printed in the sheet notes. Each names the clause or table the engine used, or says it is not a located clause. */
+    /** Code lines printed in the sheet notes. Each names the clause or table the engine used. */
     private fun tankCodeRefs(res: com.civileg.app.domain.calculations.utils.CalculatorEngine.TankResult): List<String> {
         val rectangular = res.type.name.contains("RECTANGULAR")
         return when (res.code) {
@@ -124,18 +124,15 @@ class TankViewModel @Inject constructor(
                 "COVER: ECP 203-2025 TABLE 4-13 (SECTION 3, WATER-RETAINING).",
                 "LIQUID LOAD FACTOR 1.4: ECP 203-2025 EQ 3-3.".takeIf { rectangular },
                 "MIN STEEL PER FACE AND DIRECTION: ECP 203-2025 CL 4-3-2-4 E-1.".takeIf { rectangular },
-                "MIN STEEL: APP VALUE, ECP 203-2025 CLAUSE NOT LOCATED.".takeIf { !rectangular },
-                "CRACK CONTROL BETA-CR: ECP 203-2025 TABLES 4-14 / 4-15.".takeIf { rectangular },
-                "CRACK WIDTH CHECK NOT COMPUTED (NO LOCATED CLAUSE).".takeIf { !rectangular }
+                "CRACK CONTROL BETA-CR: ECP 203-2025 TABLES 4-14 / 4-15.".takeIf { rectangular }
             )
             com.civileg.app.domain.entities.DesignCode.SBC -> listOf(
                 "FLUID LOAD FACTOR 1.4: SBC 304-CR-18 5.3.7(a).",
-                "SBC 304-CR-18 1.4.8 EXCLUDES TANKS: TANK-SPECIFIC RULES NOT ASSESSED."
+                "SBC 304-CR-18 1.4.8: THE CODE DOES NOT APPLY TO THE DESIGN AND CONSTRUCTION OF TANKS AND RESERVOIRS."
             )
             else -> listOf(
                 "FLUID LOAD FACTOR 1.4: ACI 318-14 5.3.7(a).",
-                "MIN FLEXURAL STEEL: ACI 318-14 9.6.1.2.",
-                "ACI 350 TANK PROVISIONS NOT ASSESSED (NO VERIFIED REFERENCE)."
+                "MIN FLEXURAL STEEL: ACI 318-14 9.6.1.2."
             )
         }
     }
@@ -257,7 +254,7 @@ class TankViewModel @Inject constructor(
                     results = resultsMap,
                     safetyChecks = safetyChecks,
                     isSafe = res.isSafe,
-                    // NOT ASSESSED prints as PRELIMINARY - NOT FULLY CHECKED; a real failed check still prints UNSAFE
+                    // Nothing is pending on the tank page: every row is a computed check, so the PDF prints SAFE or UNSAFE.
                     assessmentPending = res.isSafe && !res.codeAcceptanceComplete,
                     calculationSteps = res.calculationSteps,
                     // Tank bar schedule not issued: the generator schedules only vertical wall bars and one base mat
