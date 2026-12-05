@@ -61,6 +61,9 @@ class CalculatorEngine @Inject constructor(
             
         fun toDomain(): SupportCondition = when(this) {
             CANTILEVER -> SupportCondition.CANTILEVER
+            // One end fixed and one end hinged is continuous at one end only, which Table 9.3.1.1
+            // gives its own row for. It used to fall into the simply supported row below.
+            FIXED_HINGED -> SupportCondition.ONE_END_CONTINUOUS
             else -> SupportCondition.SIMPLY_SUPPORTED
         }
     }
