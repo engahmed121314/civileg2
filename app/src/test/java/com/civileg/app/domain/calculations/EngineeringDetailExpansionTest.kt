@@ -150,7 +150,7 @@ class EngineeringDetailExpansionTest {
     fun `flat slab engines publish calculation steps`() {
         val ecp = ECPFlatSlab().design(FlatSlabInput())
         val aci = ACIFlatSlab().design(FlatSlabInput())
-        // ACI and ECP: six steps each. ECP includes the deflection step (ECP 203-2025 4-3-1, printed pp.4-60..4-66).
+        // ACI and ECP: six steps each. ECP includes the deflection step (ECP 203-2025 4-3-1).
         assertEquals("ACI: six traceable steps", 6, aci.calculationSteps.size)
         assertEquals("ECP: six traceable steps (with deflection step)", 6, ecp.calculationSteps.size)
         listOf(ecp, aci).forEach { r ->

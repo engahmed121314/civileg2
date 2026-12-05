@@ -11,7 +11,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Frame beams: stirrup legs under ECP 203-2025 §4-2-2-1-6 (ب), printed p.4-23.
+ * Frame beams: stirrup legs under ECP 203-2025 §4-2-2-1-6 (ب).
  * b >= 400 mm or b > h -> at least 4 legs, leg spacing <= 250 mm; ACI/SBC keep 2.
  * Common data: fcu = 25, fy = 400, cover 50 -> d = h - 50 - 10 = h - 60, Ø8 stirrups,
  * √(fcu/1.5) = 4.0825. Concrete share with stirrups 0.12·4.0825 = 0.4899 MPa (Eq 4-30), so

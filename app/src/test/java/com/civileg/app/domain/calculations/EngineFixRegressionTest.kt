@@ -68,8 +68,7 @@ class EngineFixRegressionTest {
         assertTrue("Compression steel area must be positive", doubly.asCompression > 0.0)
         assertTrue("Total steel must exceed balanced portion",
             doubly.asRequired > doubly.asTensionFromConcrete)
-        // Hand values (SBC 304-CR-2018 22.2, Table 21.2.2 p.169): f'c 20. BeamRowFit (25.2.1/25.2.2, printed
-        // p.201): the 7+ bars of 20 mm needed do not fit one row in 300 mm (7 x 20 + 6 x 26.7 = 300 mm of bars
+        // Hand values (SBC 304-CR-2018 22.2, Table 21.2.2): f'c 20. BeamRowFit (25.2.1/25.2.2): the 7+ bars of 20 mm needed do not fit one row in 300 mm (7 x 20 + 6 x 26.7 = 300 mm of bars
         // and gaps, plus sides), so the design settles at 8 tension bars in two rows of 4: centroid 82.5 mm
         // from the tension face, d = 450 - 82.5 = 367.5, d' = 58, c = 0.375 d = 137.8, a = 117.1,
         // phi Mn,max = 0.9 x 0.85 x 20 x 300 x 117.1 x (367.5 - 58.6) = 166.1 kN.m; at c = 137.8 the
