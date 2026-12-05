@@ -50,14 +50,17 @@ class StairContractTest {
         }
     }
 
-    @Test fun cantileverDoesNotIssueSingleFlightFallback() {
+    @Test fun cantileverIsDesignedAsAStepCantileverNotASingleFlightFallback() {
         val result = design(type = CalculatorEngine.StairType.CANTILEVER)
-        assertFalse(result.isSafe)
-        assertFalse(result.codeAcceptanceComplete)
-        assertEquals(StairAnalysisStatus.UNSUPPORTED_CASE, result.analysisStatus)
-        assertEquals(0.0, result.concreteVolume, 0.0)
-        assertEquals(0.0, result.steelWeight, 0.0)
-        assertTrue(result.qualificationNotes.any { it.contains("no design issued") })
+        assertEquals(StairAnalysisStatus.CASE_MODEL_IMPLEMENTED, result.analysisStatus)
+        assertTrue("the cantilever carries a design", result.concreteVolume > 0.0)
+        assertTrue("the model is a cantilever over the stair width",
+            result.qualificationNotes.any { it.contains("cantilever stair") })
+        // A lane that does not carry the case still refuses it instead of falling back to a flight.
+        val aci = engine().designStaircase(CalculatorEngine.StairType.CANTILEVER,
+            4.0, 150.0, 300.0, 5.0, 4.0, 25.0, 360.0, 12, DesignCode.ACI, 1400.0)
+        assertEquals(StairAnalysisStatus.UNSUPPORTED_CASE, aci.analysisStatus)
+        assertEquals(0.0, aci.concreteVolume, 0.0)
     }
     @Test fun absentLandingIsNotInvented() {
         val result = design()

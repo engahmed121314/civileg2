@@ -72,8 +72,14 @@ class StairCaseContractAllCodesTest {
     }
 
     @Test
-    fun `open well and spiral are unsupported in every lane and never a passing case model`() {
-        for ((name, lane) in lanes) {
+    fun `open well and spiral are designed on the ECP lane and refused by the lanes that do not carry them`() {
+        for (t in listOf(StairType.OPEN_WELL, StairType.SPIRAL)) {
+            val ecp = lanes.getValue("ECP").designStaircase(input(t, StairSupportCondition.SIMPLY_SUPPORTED))
+            assertEquals("ECP $t", StairAnalysisStatus.CASE_MODEL_IMPLEMENTED, ecp.analysisStatus)
+            assertTrue("ECP $t must pass the case check",
+                ecp.safetyChecks.any { it.name == "Case model support" && it.isSafe })
+        }
+        for ((name, lane) in lanes.filterKeys { it != "ECP" }) {
             for (t in listOf(StairType.OPEN_WELL, StairType.SPIRAL)) {
                 val r = lane.designStaircase(input(t, StairSupportCondition.SIMPLY_SUPPORTED))
                 assertEquals("$name $t", StairAnalysisStatus.UNSUPPORTED_CASE, r.analysisStatus)
