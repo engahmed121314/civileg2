@@ -44,7 +44,7 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
          * Two-way, simply supported (beta_p = 0): t >= max(100 mm, a(0.85 + fy/1600) / (15 + 25/(b/a) + 10 beta_p)) (Eq 4-82), a = short span, b = long span.
          */
         /**
-         * ECP 203-2025 6-2-1-2-1 minimum thickness for the DECLARED support condition (printed 6-4):
+         * ECP 203-2025 6-2-1-2-1 minimum thickness for the DECLARED support condition:
          * L/30 simply supported, L/35 continuous one end, L/40 continuous both ends, floor 80 mm.
          * Throws for a condition with no implemented rule (cantilever, undeclared): no ratio is invented.
          */
@@ -56,7 +56,7 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
 
         /**
          * The same waiver for a DECLARED support condition: Table 4-10 solid-slab row 25/28/31/10
-         * (printed 4-60) divided by Eq 4-81. An undeclared condition does not get a row.
+         * divided by Eq 4-81. An undeclared condition does not get a row.
          */
         fun deflectionExemption(oneWay: Boolean, shortSpanMm: Double, longSpanMm: Double, thicknessMm: Double, fy: Double, liveLoad: Double, conditionsConfirmed: Boolean, condition: com.civileg.app.domain.calculations.base.SlabSupportCondition): Exemption {
             if (!conditionsConfirmed) return Exemption(false, 0.0, 0.0, "", "exemption conditions not confirmed (normal building, uniform non-heavy loads, no deflection-sensitive elements, 4-3-1-3-1 items c and d)")
@@ -190,7 +190,7 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
         val astProvided = barArea * 1000 / barSpacing
         
         // التحقق من القص - ECP 203 البند 4-3-1-2
-        // ECP 203-2025 Eq 4-29 (printed 4-19): slabs resist shear by concrete only, qcu = 0.16 sqrt(fcu/gc)
+        // ECP 203-2025 Eq 4-29: slabs resist shear by concrete only, qcu = 0.16 sqrt(fcu/gc)
         val qcu = ECP2025ConcreteShear.oneWayQcu(fcu, GAMMA_C)  // MPa
         val shearCapacity = qcu * width * effectiveDepth / 1000.0  // kN/m
         
@@ -220,7 +220,7 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
             val secArea = PI * secDia * secDia / 4
             secSpacing = min(250.0, secArea * 1000 / secRequired).coerceAtLeast(50.0)
             secProvided = secArea * 1000 / secSpacing
-            codeNotes.add(String.format("Distribution steel >= As/5 = %.0f mm²/m, >= 4 bars/m (printed 6-7 item 7): phi%d @ %.0f mm", secRequired, secDia.toInt(), secSpacing))
+            codeNotes.add(String.format("Distribution steel >= As/5 = %.0f mm²/m, >= 4 bars/m (6-7 item 7): phi%d @ %.0f mm", secRequired, secDia.toInt(), secSpacing))
         }
 
         return SlabDesignResult(
@@ -310,7 +310,7 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
 
     /**
      * معاملات عزم الانحناء للبلاطة المصمتة ثنائية الاتجاه حسب ECP 203-2025
-     * البند 6-2-1-6-3 (مطبوع 6-8): «طريقة مبسطة لحساب عزوم الانحناء في البلاطات المصمتة ذات الاتجاهين
+     * البند 6-2-1-6-3: «طريقة مبسطة لحساب عزوم الانحناء في البلاطات المصمتة ذات الاتجاهين
      * المعرضة لأحمال منتظمة التوزيع» — جدول 6-1(2أ) والمعادلات [6-7a/b/c] و[6-8].
      *
      *   M_a = α·w·a²/d   ،   M_b = β·w·b²/d
@@ -320,7 +320,7 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
      * مساوياً للموجب في المقدار للوحة المفردة.
      * α = 0.5r − 0.15  ،  β = 0.35/r²   (معادلة 6-8، مطابقة لجدول 6-1(2أ)، r = b/a ≤ 2)
      *
-     * حدود الطريقة (نفس البند، مطبوع 6-8): بلاطات مستطيلة مرتكزة على جوانبها الأربعة
+     * حدود الطريقة (نفس البند): بلاطات مستطيلة مرتكزة على جوانبها الأربعة
      * ومصبوبة ميليثيا مع الكمرات، r ≤ 2 (لـ r > 2 تُصمم كبلاطة أحادية الاتجاه)،
      * حمل حي ≤ 5 كيلونيوتن/م².
      * العزوم السالبة بين البلاطات المتجاورة المتفاوتة (معادلة 6-9) خارج نطاق حاسبة اللوحة المفردة.

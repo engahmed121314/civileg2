@@ -80,7 +80,7 @@ class ECPHordiSlabDesign : HordiSlabDesign {
 
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
-        // Edition named by the printed pages this engine implements (Eq 4-1/4-2, 4-9, 4-29, Tables 4-1 and 4-10 of ECP 203-2025), not the 2020 case-review constant.
+        // Edition named by the clauses this engine implements (Eq 4-1/4-2, 4-9, 4-29, Tables 4-1 and 4-10 of ECP 203-2025), not the 2020 case-review constant.
         codeNotes.add("ECP 203-2025 limit-state rib estimate; γc=$GAMMA_C, γs=$GAMMA_S embedded, no φ factors")
         codeNotes.add("Geometry inputs: cover ${coverMm.toInt()} mm to link outside, ${linkDiaMm.toInt()} mm link, ${mainBarDiaMm.toInt()} mm main bars — caller inputs or interface defaults, not code minima")
 
