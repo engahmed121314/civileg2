@@ -35,13 +35,14 @@ class DesignPagesUiTest {
 
     @get:Rule
     val rule = createAndroidComposeRule<MainActivity>()
+    private val k by lazy { SampleKit(rule, "designpages") }
 
     @Before
     fun dismissDonationPromptIfShown() {
         rule.waitForIdle()
         val decline = arString(R.string.donation_decline)
         if (rule.onAllNodesWithText(decline).fetchSemanticsNodes().isNotEmpty()) {
-            rule.onNodeWithText(decline).performClick()
+            k.declineDonation()
             rule.waitForIdle()
         }
     }
@@ -96,11 +97,11 @@ class DesignPagesUiTest {
 
     @Test
     fun designHub_opensColumnDesign() {
-        rule.onNodeWithText(arString(R.string.nav_design_hub)).performClick()
+        k.press(hasText(arString(R.string.nav_design_hub)))
         rule.waitForIdle()
         // Two cards (Columns, Biaxial) share this title; the first is the
         // standard column design.
-        rule.onAllNodesWithText(arString(R.string.home_column))[0].performClick()
+        k.press(hasText(arString(R.string.home_column)))
         rule.waitForIdle()
         rule.onNodeWithText(arString(R.string.screen_column_title)).assertIsDisplayed()
     }
@@ -109,16 +110,16 @@ class DesignPagesUiTest {
     fun designHub_opensFrameAnalysis_defaultStateRenders() {
         // Frame screen entry at the app's real entry path and default state:
         // the drawing tab (selected by default) must render without crashing.
-        rule.onNodeWithText(arString(R.string.nav_design_hub)).performClick()
+        k.press(hasText(arString(R.string.nav_design_hub)))
         rule.waitForIdle()
         scrollToText(arString(R.string.home_frame))
-        rule.onNodeWithText(arString(R.string.home_frame)).performClick()
+        k.press(hasText(arString(R.string.home_frame)))
         rule.waitForIdle()
         // Top bar title is only composed if the drawing tab rendered.
         rule.onNodeWithText(arString(R.string.frame_title)).assertIsDisplayed()
 
         // The results tab must also render at empty/default state.
-        rule.onNodeWithText(arString(R.string.frame_tab_results)).performClick()
+        k.press(hasText(arString(R.string.frame_tab_results)))
         rule.waitForIdle()
         rule.onNodeWithText(arString(R.string.frame_title)).assertIsDisplayed()
     }
@@ -126,9 +127,9 @@ class DesignPagesUiTest {
     @Test
     fun columnDesign_enterValues_producesResult() {
         // Navigate: bottom tab -> Design Hub -> column card.
-        rule.onNodeWithText(arString(R.string.nav_design_hub)).performClick()
+        k.press(hasText(arString(R.string.nav_design_hub)))
         rule.waitForIdle()
-        rule.onAllNodesWithText(arString(R.string.home_column))[0].performClick()
+        k.press(hasText(arString(R.string.home_column)))
         rule.waitForIdle()
 
         // Enter section width and moderate service loads (D 300, L 100 give Pu = 1.4 x 300 + 1.6 x 100 = 580 kN
@@ -146,7 +147,7 @@ class DesignPagesUiTest {
         // Run the design.
         val designNow = arString(R.string.column_design_now)
         scrollToText(designNow)
-        rule.onNodeWithText(designNow).performClick()
+        k.press(hasText(designNow))
 
         // A computed result section must appear.
         val consultantRatio = arString(R.string.consultant_ratio)
@@ -157,9 +158,9 @@ class DesignPagesUiTest {
     @Test
     fun columnDesign_overloadedSection_showsNoFitVerdict() {
         // Navigate: bottom tab -> Design Hub -> column card.
-        rule.onNodeWithText(arString(R.string.nav_design_hub)).performClick()
+        k.press(hasText(arString(R.string.nav_design_hub)))
         rule.waitForIdle()
-        rule.onAllNodesWithText(arString(R.string.home_column))[0].performClick()
+        k.press(hasText(arString(R.string.home_column)))
         rule.waitForIdle()
 
         // 400x300 with D 1200, L 500 (Pu = 1.4 x 1200 + 1.6 x 500 = 2480 kN) needs more steel than fits the perimeter at 70 mm clear
@@ -177,7 +178,7 @@ class DesignPagesUiTest {
 
         val designNow = arString(R.string.column_design_now)
         scrollToText(designNow)
-        rule.onNodeWithText(designNow).performClick()
+        k.press(hasText(designNow))
 
         // The verdict appears right under the design button, below the fold of the long
         // form, so scroll until it is composed before asserting.

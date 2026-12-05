@@ -12,6 +12,7 @@ import java.io.File
 import java.util.Locale
 class BeamValidationUiTest {
  @get:Rule val rule=createAndroidComposeRule<MainActivity>()
+ private val k by lazy { SampleKit(rule, "beam") }
  /** The PDF viewer monitor. It is installed before the export click and has to stay installed until the last step has
   *  read the compose tree: the report is written before the open intent is fired, so a monitor removed the moment the
   *  file appears can be gone before the intent arrives. The viewer then opens, the app is backgrounded, and the next read
@@ -81,12 +82,11 @@ class BeamValidationUiTest {
   rule.waitForIdle()
   val documents=ctx.getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS)!!
   val beforeAll=documents.listFiles().orEmpty().filter {it.extension=="pdf"}.map{it.name}.toSet()
-  if(rule.onAllNodesWithText(ar(R.string.donation_decline)).fetchSemanticsNodes().isNotEmpty())
-   rule.onNodeWithText(ar(R.string.donation_decline)).performClick()
-  rule.onNodeWithText(ar(R.string.nav_design_hub)).performClick()
-  reveal(hasText(ar(R.string.home_beam)));rule.onNodeWithText(ar(R.string.home_beam)).performClick()
+  k.declineDonation()
+  k.press(hasText(ar(R.string.nav_design_hub)))
+  reveal(hasText(ar(R.string.home_beam)));k.press(hasText(ar(R.string.home_beam)))
   reveal(hasTestTag("field_width"));rule.onNodeWithTag("field_width").performTextReplacement("")
-  reveal(hasText(ar(R.string.beam_design_now)));rule.onNodeWithText(ar(R.string.beam_design_now)).performClick()
+  reveal(hasText(ar(R.string.beam_design_now)));k.press(hasText(ar(R.string.beam_design_now)))
   rule.waitForIdle()
   rule.onNodeWithTag("field_width").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Error))
   rule.onNodeWithText(ar(R.string.beam_results_economy)).assertDoesNotExist()
@@ -95,7 +95,7 @@ class BeamValidationUiTest {
   rule.onNodeWithText(ar(R.string.pdf_report)).assertDoesNotExist()
   assertTrue("Invalid Beam input issued a PDF",documents.listFiles().orEmpty().none{it.extension=="pdf" && it.name.startsWith("Beam_Report_") && it.name !in beforeAll})
   rule.onNodeWithTag("field_width").performTextReplacement("٢٥٠")
-  reveal(hasText(ar(R.string.beam_design_now)));rule.onNodeWithText(ar(R.string.beam_design_now)).performClick()
+  reveal(hasText(ar(R.string.beam_design_now)));k.press(hasText(ar(R.string.beam_design_now)))
   rule.waitUntil(20000){
    runCatching {rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText(ar(R.string.beam_results_economy)))}
    rule.onAllNodesWithText(ar(R.string.beam_results_economy)).fetchSemanticsNodes().isNotEmpty()
@@ -120,7 +120,7 @@ class BeamValidationUiTest {
   // The app opens the finished PDF in a viewer; swallow that intent so the app stays in front for the steps below.
   viewer=InstrumentationRegistry.getInstrumentation().addMonitor(
    android.content.IntentFilter(android.content.Intent.ACTION_VIEW).apply {addDataType("application/pdf")},null,true)
-  reveal(hasText(ar(R.string.pdf_report)));pdfClicks++;rule.onNodeWithText(ar(R.string.pdf_report)).performClick()
+  reveal(hasText(ar(R.string.pdf_report)));pdfClicks++;k.press(hasText(ar(R.string.pdf_report)))
   val pdf=awaitNewBeamPdf(documents,before,60_000)
   val issued=pdf ?: run {
    val d=diag(documents,before)

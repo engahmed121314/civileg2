@@ -16,6 +16,7 @@ import java.util.Locale
 /** Actual route capture and actual export, not an illustrative renderer fixture. */
 class DrawingSampleUiTest {
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+    private val k by lazy { SampleKit(rule, "stair") }
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
     private val context get() = instrumentation.targetContext
     private fun ar(@StringRes id: Int): String {
@@ -46,17 +47,16 @@ class DrawingSampleUiTest {
     }
     @Before fun dismissPrompt() {
         rule.waitForIdle()
-        if (rule.onAllNodesWithText(ar(R.string.donation_decline)).fetchSemanticsNodes().isNotEmpty())
-            rule.onNodeWithText(ar(R.string.donation_decline)).performClick()
+        k.declineDonation()
     }
     @Test fun stairActualPageAndExportedPdf_sameCalculatedCase() {
         val out = File(context.filesDir, "drawing-samples/stair").apply { mkdirs() }
         val documents = context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS)!!
         documents.mkdirs()
         val existing = documents.listFiles()?.map { it.name }?.toSet() ?: emptySet()
-        rule.onNodeWithText(ar(R.string.nav_design_hub)).performClick()
+        k.press(hasText(ar(R.string.nav_design_hub)))
         scroll(ar(R.string.home_stair))
-        rule.onNodeWithText(ar(R.string.home_stair)).performClick()
+        k.press(hasText(ar(R.string.home_stair)))
         rule.waitForIdle()
         // Explicit values, independent of UI defaults.
         for ((id,value) in listOf("span" to "4.0", "riser" to "150", "tread" to "300",
@@ -73,7 +73,7 @@ class DrawingSampleUiTest {
         }
         rule.waitForIdle()
         scroll(ar(R.string.stair_design_now))
-        rule.onNodeWithText(ar(R.string.stair_design_now)).performClick()
+        k.press(hasText(ar(R.string.stair_design_now)))
         scroll(ar(R.string.stair_drawing_title))
         rule.onNodeWithText(ar(R.string.stair_drawing_title)).assertIsDisplayed()
         dismissKnownSystemAnr()
@@ -82,7 +82,7 @@ class DrawingSampleUiTest {
             File(out,"design-page-all.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG,100,it) }
         }
         // Focused elevation is readable on the actual phone-sized viewport.
-        rule.onNodeWithText(ar(R.string.view_elevation)).performClick()
+        k.press(hasText(ar(R.string.view_elevation)))
         rule.waitForIdle()
         dismissKnownSystemAnr()
         instrumentation.uiAutomation.takeScreenshot().let { bitmap ->
@@ -94,7 +94,7 @@ class DrawingSampleUiTest {
         val pdfViewer = instrumentation.addMonitor(android.content.IntentFilter(android.content.Intent.ACTION_VIEW).apply {
             addDataType("application/pdf")
         }, null, true)
-        rule.onNodeWithText(ar(R.string.pdf_report)).performClick()
+        k.press(hasText(ar(R.string.pdf_report)))
         fun completedPdf(): File? = documents.listFiles().orEmpty()
             .filter { it.extension == "pdf" && it.name !in existing && it.length() > 1000 }
             .sortedByDescending { it.lastModified() }.firstOrNull { file ->
