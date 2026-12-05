@@ -62,7 +62,7 @@ fun ProfessionalSlabDrawing(
     /** As,req from the calc engine (mm2/m). null = not supplied: the table shows a dash, nothing is re-derived here. */
     mainAsReqFromEngine: Double? = null,
     distAsReqFromEngine: Double? = null,
-    /** Top mesh from the calc engine (ECP 203-2025 6-2-1-2-3 item 9, printed: t > 160 mm). 0 = no top mesh required, no row is drawn. */
+    /** Top mesh from the calc engine (ECP 203-2025 6-2-1-2-3 item 9: t > 160 mm). 0 = no top mesh required, no row is drawn. */
     topMeshDia: Double = 0.0,
     topMeshSpacing: Double = 0.0,
     topMeshAsReqFromEngine: Double? = null

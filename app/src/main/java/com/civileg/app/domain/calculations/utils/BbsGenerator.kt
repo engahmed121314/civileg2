@@ -554,7 +554,7 @@ object BbsGenerator {
         // 01 - Stem vertical bars, inner + outer face
         val vertPerFace = (((lengthMm - 2 * coverMm) / stemSpacing).toInt() + 1).coerceAtLeast(1)
         val vertCount = vertPerFace * 2
-        // Straight length from top cover to bottom cover of the wall + one 12 phi hook leg at the base end (ECP 203-2025 Table 4-7, printed, L hook:
+        // Straight length from top cover to bottom cover of the wall + one 12 phi hook leg at the base end (ECP 203-2025 Table 4-7, L hook:
         // leg 12 phi, bend arc not added). The old "+ 40 d anchorage" was an unsourced constant that also double-counted the base depth already inside H.
         val vertStraight = heightMm - 2 * coverMm
         val vertLength = vertStraight + 12 * stemDia
