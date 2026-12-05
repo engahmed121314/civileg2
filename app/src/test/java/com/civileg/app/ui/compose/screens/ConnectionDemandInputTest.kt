@@ -58,4 +58,9 @@ class ConnectionDemandInputTest {
         assertNull(ConnectionDemandInput.countOrNull("2.5"))
         assertEquals(4, ConnectionDemandInput.countOrNull(" 4 "))
     }
+    @Test fun weldFuIsRequiredOnlyWhenTheWeldStrengthUsesIt() {
+        // ECP 205 LRFD Eq 9.7 takes the weld strength from the base metal Fu; the AISC form does not.
+        assertEquals(P.FU_PLATE, ConnectionDemandInput.problem(false, false, false, true, "100", "0", "100", "20", "4", "10", "", "6", "200", true))
+        assertNull(ConnectionDemandInput.problem(false, false, false, true, "100", "0", "100", "20", "4", "10", "", "6", "200", false))
+    }
 }

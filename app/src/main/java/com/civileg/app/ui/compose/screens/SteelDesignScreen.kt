@@ -1535,7 +1535,8 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                         DesignCode.entries.forEach { code ->
                             FilterChip(
                                 selected = selectedCode == code,
-                                onClick = { selectedCode = code },
+                                // A weld result computed under another code must not stay on screen under the new selection.
+                                onClick = { selectedCode = code; weldResult = null },
                                 label = { AppText(code.name, fontSize = AppFontSize.Tiny) }
                             )
                         }
@@ -1717,6 +1718,11 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                         if (connectionType == 3) {
                             SteelInputField(plateThickness, stringResource(R.string.steel_plate_thickness_hint), { plateThickness = it }, Modifier.fillMaxWidth())
                         }
+                        // ECP 205 LRFD Eq 9.7 takes the weld strength from the base metal Fu, so a weld-only type asks for it here.
+                        // Types with a bolt card already show the same plate Fu field there.
+                        if (connectionType == 3 && selectedCode == DesignCode.ECP) {
+                            SteelInputField(fuPlate, stringResource(R.string.steel_fu_plate_hint), { fuPlate = it }, Modifier.fillMaxWidth())
+                        }
 
                         AppText(stringResource(R.string.steel_electrode_type), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Medium)
                         ExposedDropdownMenuBox(
@@ -1768,7 +1774,8 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                         plateThickness = plateThickness,
                         fuPlate = fuPlate,
                         weldSize = weldSize,
-                        weldLength = weldLength
+                        weldLength = weldLength,
+                        weldFuRequired = weldActive && selectedCode == DesignCode.ECP
                     )
                     connectionDemandError = demandProblem
                     if (demandProblem != null) {
@@ -1803,14 +1810,27 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                         )
                     }
                     if (connectionType >= 2) {
-                        weldResult = designer.designWeldedConnection(
-                            weldType = WeldType.FILLET,
-                            weldSize = weldSize.trim().replace(',', '.').toDouble(),
-                            weldLength = weldLength.trim().replace(',', '.').toDouble(),
-                            electrodeType = selectedElectrode,
-                            appliedForce = appliedWeldForce.trim().replace(',', '.').toDouble(),
-                            plateThickness = plateThickness.trim().replace(',', '.').toDouble()
-                        )
+                        // The selected code decides the weld rules: ECP 205 LRFD chapter 9 for ECP, the AISC form for ACI and SBC.
+                        weldResult = if (selectedCode == DesignCode.ECP) {
+                            designer.designEcpWeldedConnection(
+                                weldType = WeldType.FILLET,
+                                weldSize = weldSize.trim().replace(',', '.').toDouble(),
+                                weldLength = weldLength.trim().replace(',', '.').toDouble(),
+                                electrodeType = selectedElectrode,
+                                baseMetalFuMpa = fuPlate.trim().replace(',', '.').toDouble(),
+                                appliedForce = appliedWeldForce.trim().replace(',', '.').toDouble(),
+                                plateThickness = plateThickness.trim().replace(',', '.').toDouble()
+                            )
+                        } else {
+                            designer.designWeldedConnection(
+                                weldType = WeldType.FILLET,
+                                weldSize = weldSize.trim().replace(',', '.').toDouble(),
+                                weldLength = weldLength.trim().replace(',', '.').toDouble(),
+                                electrodeType = selectedElectrode,
+                                appliedForce = appliedWeldForce.trim().replace(',', '.').toDouble(),
+                                plateThickness = plateThickness.trim().replace(',', '.').toDouble()
+                            )
+                        }
                     }
                 },
                 modifier = Modifier.fillMaxWidth(),
