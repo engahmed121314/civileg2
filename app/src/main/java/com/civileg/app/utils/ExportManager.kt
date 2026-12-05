@@ -247,6 +247,9 @@ class ExportManager(private val context: Context) {
         /** Disclosure notes printed under the PDF's Bar Bending Schedule. EN only (the PDF is EN-only, ADR-005/009).
          *  Pass the same note list the screen shows (for example BbsGenerator.slabBbsWithheld) so the PDF never differs from the screen. */
         bbsNotes: List<String> = emptyList(),
+        /** Input-consistency warnings the screen shows (for example a dead load below the slab's own weight).
+         *  Printed with the report's own numbers so the PDF never differs from the screen. */
+        inputWarnings: List<String> = emptyList(),
         boqRows: List<ProfessionalEnglishPdfReporter.BoqRow> = emptyList(),
         outputPath: String,
         openPdfOnComplete: Boolean = false,
@@ -268,6 +271,7 @@ class ExportManager(private val context: Context) {
                 outputPath = outputPath,
                 boqRows = boqRows,
                 bbsNotes = bbsNotes,
+                inputWarnings = inputWarnings,
                 incompleteReview = incompleteReview,
                 includeDiagnosticDrawing=includeDiagnosticDrawing,
                 assessmentPending = assessmentPending,
