@@ -3544,4 +3544,10 @@
     <string name="site_n_cells">Cut summed over %1$d grid cells of about %2$s x %3$s m.</string>
     <string name="site_n_slope_method">Side slope volume uses the flat-ground wedge formulas.</string>
     <string name="site_n_fill">Ground is below formation level in part of the area: %1$s m3 of fill, not counted as backfill.</string>
+    <!-- English default; the sheet's own English sentence is built by the engine from the same kind -->
+    <string name="pt_shear_qu_exceeds_max">qu = %1$s N/mm2 exceeds q*u,max = %2$s N/mm2: the section is inadequate whatever the web reinforcement</string>
+    <string name="pt_shear_gate_not_met">the Eq 5-21 gate is not met: fpe Ap = %1$s kN against 0.40 (As fy + Ap fpu) = %2$s kN, so the clause requires the uncracked expressions</string>
+    <string name="pt_shear_moment_ratio_exceeds">Qu dp/Mu = %1$s exceeds 1.0, so the clause requires the uncracked expressions</string>
+    <string name="pt_shear_web_reinforcement">qu/qcu = %1$s: web reinforcement required, and qsu needs f_pcc, qd, qi, Mcr, the tendon slope beta and gammaps, which this page does not take</string>
+    <string name="pt_shear_not_assessed">Shear is not assessed on this page: the simplified route of ECP 203-2025 Eq 5-19 and Eq 5-21 applies only inside the conditions of 5-3-5-3, with fpe Ap at least 0.40 (As fy + Ap fpu) and the demand within q*u,max, and this section is outside them. The uncracked expressions it falls back to need f_pcc, q_d, q_i, Mcr, the tendon slope and gamma_ps, which this page does not take as inputs</string>
 </resources>
