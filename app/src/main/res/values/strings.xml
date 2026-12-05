@@ -2719,8 +2719,11 @@
     <string name="st_beam_span" formatted="false">Beam span (m)</string>
     <string name="st_cage_h" formatted="false">Stirrup cage height (mm), optional, blank = from the stair design</string>
     <string name="st_cage_len" formatted="false">Stirrup cage length (mm), optional, blank = from the stair design</string>
-    <string name="st_cage_sp" formatted="false">Stirrup cage spacing (mm), optional, blank = not defined</string>
+    <string name="st_cage_sp" formatted="false">Stirrup cage spacing (mm), optional</string>
     <string name="st_no_model" formatted="false">This page covers the single-flight and double-flight stair cases.</string>
+    <string name="st_cage_dia" formatted="false">Stirrup cage bar diameter (mm), optional, blank = no schedule row</string>
+    <string name="st_step_dia" formatted="false">Step bar diameter (mm), optional, blank = no step bars</string>
+    <string name="st_step_sp" formatted="false">Step bar spacing across the width (mm), optional</string>
     <string name="st_flex_exceeds" formatted="false">Flexure check exceeds its limit</string>
     <string name="st_flex_within" formatted="false">Flexure check within its limit</string>
     <string name="st_conc_vol" formatted="false">Concrete volume</string>

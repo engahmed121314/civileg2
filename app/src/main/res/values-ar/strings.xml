@@ -2722,8 +2722,11 @@
     <string name="st_beam_span" formatted="false">بحر الكمرة (م)</string>
     <string name="st_cage_h" formatted="false">ارتفاع قفص الكانات (مم)، اختياري، فارغ = من تصميم الدرج</string>
     <string name="st_cage_len" formatted="false">طول قفص الكانات (مم)، اختياري، فارغ = من تصميم الدرج</string>
-    <string name="st_cage_sp" formatted="false">تباعد قفص الكانات (مم)، اختياري، فارغ = غير محدد</string>
+    <string name="st_cage_sp" formatted="false">تباعد قفص الكانات (مم)، اختياري</string>
     <string name="st_no_model" formatted="false">تغطي هذه الصفحة القلبة الواحدة والقلبتين.</string>
+    <string name="st_cage_dia" formatted="false">قطر سيخ قفص الكانات (مم)، اختياري، فارغ = بدون بند في الجدول</string>
+    <string name="st_step_dia" formatted="false">قطر سيخ الدرجة (مم)، اختياري، فارغ = بدون أسياخ درج</string>
+    <string name="st_step_sp" formatted="false">تباعد أسياخ الدرجة على عرض السلم (مم)، اختياري</string>
     <string name="st_flex_exceeds" formatted="false">فحص الانحناء يتجاوز حده</string>
     <string name="st_flex_within" formatted="false">فحص الانحناء ضمن حده</string>
     <string name="st_conc_vol" formatted="false">حجم الخرسانة</string>
