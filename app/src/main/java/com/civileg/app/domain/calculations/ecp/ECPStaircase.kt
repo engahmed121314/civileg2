@@ -219,7 +219,6 @@ class ECPStaircase : StaircaseDesign {
                         codeNotes.add("Case model: double flight with UNSPECIFIED support/landing — no restraint assumed; conservative simply-supported per-flight M = wL²/8.")
                     }
                 }
-                codeNotes.add("The landing slab itself is NOT designed by this engine (landingRebar empty)")
             }
             else -> {
                 // OPEN_WELL / SPIRAL: no three-flight, open-well or radial/torsion
@@ -538,6 +537,22 @@ class ECPStaircase : StaircaseDesign {
         codeNotes.add("ECP 203-2025: Section 6-2-1 (One-way slab analysis and reinforcement rules)")
         codeNotes.add("ECP 201-2012: Staircase live load = 4.0 kN/m²")
 
+        // ========== 9. بلاطة البسطة (دوج-ليج) ==========
+        var landingRebar = ""
+        if (input.stairType == StairType.DOG_LEG && landingSupplied) {
+            val landing = designLanding(
+                lengthMm = input.landingLengthMm!!, widthMm = input.landingWidthMm!!,
+                thicknessMm = input.landingThicknessMm!!, fcu = input.fcu, fy = input.fy,
+                finishesKnM2 = max(0.0, input.deadLoad - 25.0 * waistThickness / 1000.0 / cosThetaSafe),
+                liveKnM2 = input.liveLoad, flightReactionKnM = adjustedShear
+            )
+            landingRebar = landing.bottomRebar
+            codeNotes.addAll(landing.notes)
+            safetyChecks.addAll(landing.checks)
+        } else if (input.stairType == StairType.DOG_LEG) {
+            codeNotes.add("Landing slab not designed: landing length, width and thickness were not all supplied")
+        }
+
         return StaircaseResult(
             isSafe = safetyChecks.all { it.isSafe },
             designCode = DesignCode.ECP,
@@ -575,11 +590,77 @@ class ECPStaircase : StaircaseDesign {
             adoptedRunMm = adoptedRunMm,
             flightBottomRebar = mainRebar,
             flightTopRebar = topRebar,
-            landingRebar = ""
+            landingRebar = landingRebar
         )
     }
 
     // ========== دوال مساعدة ==========
+
+    /** Result of the landing-slab design: bottom bars, notes and checks. */
+    internal class LandingDesign(val bottomRebar: String, val notes: List<String>, val checks: List<StairSafetyCheck>,
+                                 val momentKnM: Double, val shearKn: Double, val astRequired: Double)
+
+    /**
+     * Landing slab of a dog-leg stair, 1 m strip (hand-calc basis):
+     *  - one-way, simply supported across the SHORTER landing dimension Ls = min(L, W)
+     *  - load: factored own weight 25·t + finishes (the finishes are the entered dead load less the
+     *    waist self weight) with 1.4/1.6 factors, plus the flight reaction R (kN per m of flight
+     *    width, from the flight design) taken as a point load at mid span. That position is a
+     *    conservative assumption: the real bearing position is not an input.
+     *  - M = w·Ls²/8 + R·Ls/4 ; V = w·Ls/2 + R/2
+     *  - flexure K-method of ECP 203-2025 §4-2-1-2 with the Table 4-1 cap; minimum steel §6-2-1-3-2;
+     *    concrete-only shear Eq. 4-29 (slab, §4-2-2-1-6). Deflection is not computed.
+     *  - distribution steel 1/5 of the main steel (§6-2-1-3-2 item 7) is reported in the notes.
+     */
+    internal fun designLanding(
+        lengthMm: Double, widthMm: Double, thicknessMm: Double, fcu: Double, fy: Double,
+        finishesKnM2: Double, liveKnM2: Double, flightReactionKnM: Double
+    ): LandingDesign {
+        val ls = min(lengthMm, widthMm) / 1000.0
+        val wu = GAMMA_G * (25.0 * thicknessMm / 1000.0 + finishesKnM2) + GAMMA_Q * liveKnM2
+        val mKnM = wu * ls * ls / 8.0 + flightReactionKnM * ls / 4.0
+        val vKn = wu * ls / 2.0 + flightReactionKnM / 2.0
+        val b = 1000.0
+        val fs = fy / GAMMA_S
+        val kMax = rMaxNoRedistribution(fy) / GAMMA_C
+        val kDivisor = 2.0 * 0.67 / GAMMA_C
+        val minRatio = minMainSteelRatioSlab(fcu, fy)
+        var radius = 6.0
+        var bars = ""
+        var k = 0.0
+        var ast = 0.0
+        var d = thicknessMm - COVER_INTERIOR - radius
+        for (pass in 0..1) {
+            d = thicknessMm - COVER_INTERIOR - radius
+            require(d > 0.0) { "landing thickness ${"%.0f".format(thicknessMm)} mm leaves no effective depth" }
+            k = mKnM * 1e6 / (fcu * b * d * d)
+            val z = if (0.25 - k / kDivisor > 0) d * (0.5 + sqrt(0.25 - k / kDivisor)) else d * 0.7
+            ast = max(mKnM * 1e6 / (fs * z), minRatio * b * d)
+            bars = selectBars(ast)
+            val r = barDiameterOf(bars) / 2.0
+            if (pass == 0 && r > radius) radius = r else break
+        }
+        val provided = parseBarArea(bars)
+        val dist = selectDistBars(0.2 * provided)
+        val qcu = 0.16 * sqrt(fcu / GAMMA_C)
+        val vCap = qcu * b * d / 1000.0
+        val notes = listOf(
+            "Landing slab (1 m strip): Ls = ${"%.2f".format(ls)} m, wu = ${"%.2f".format(wu)} kN/m², flight reaction ${"%.2f".format(flightReactionKnM)} kN/m at mid span (conservative)",
+            "Landing M = ${"%.2f".format(mKnM)} kN.m/m, V = ${"%.2f".format(vKn)} kN/m, K = ${"%.4f".format(k)}, As,req = ${"%.0f".format(ast)} mm²/m",
+            "Landing bottom steel: $bars (${"%.0f".format(provided)} mm²/m), distribution $dist (≥ 1/5 of main, §6-2-1-3-2 item 7)"
+        )
+        val checks = listOf(
+            StairSafetyCheck(
+                name = "Landing flexure (K ≤ Rmax/γc, Table 4-1)", value = k, limit = kMax, unit = "", isSafe = k <= kMax,
+                description = "ECP 203-2025 §4-2-1-2, Table 4-1: landing K = ${"%.4f".format(k)} against ${"%.4f".format(kMax)}"
+            ),
+            StairSafetyCheck(
+                name = "Landing shear (slab, concrete only, Eq. 4-29)", value = vKn, limit = vCap, unit = "kN/m", isSafe = vKn <= vCap,
+                description = "ECP 203-2025 §4-2-2-1-6, Eq. 4-29: V = ${"%.1f".format(vKn)} kN/m against ${"%.1f".format(vCap)} kN/m"
+            )
+        )
+        return LandingDesign(bars, notes, checks, mKnM, vKn, ast)
+    }
 
     /**
      * ECP 203-2025 جدول (4-1) — بدون إعادة توزيع العزوم (printed 4-6/4-7):
