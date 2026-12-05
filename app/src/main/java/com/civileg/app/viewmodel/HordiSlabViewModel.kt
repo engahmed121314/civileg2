@@ -355,22 +355,22 @@ class HordiSlabViewModel @Inject constructor(
                 )
                 fun reviewNumber(value: Double) = String.format(java.util.Locale.US, "%.2f", value)
                 val specificRows = specificReview?.let { review -> buildMap<String, String> {
-                    put("ECP 2020 Review Scope", "Partial case review only. No construction approval")
+                    put("ECP Review Scope", "Partial case review only. No construction approval")
                     put("Unverified Design Requirements", review.limitations)
                     put("Missing Case Inputs", com.civileg.app.domain.calculations.utils.HordiMissingInputClauses.annotateAll(review.missingInputs).ifBlank { "None in input contract" })
                     put("Unsupported Case Conditions", review.unsupported.joinToString("; ").ifBlank { "None in bounded strategy" })
                     review.section?.let { check ->
-                        put("ECP2020 Section Required Area incl Minimum", check.requiredAreaWithMinimumMm2?.let { "${reviewNumber(it)} mm2" } ?: "No singly reinforced solution")
-                        put("ECP2020 Section Provided Area", "${reviewNumber(check.providedAreaMm2)} mm2")
-                        put("ECP2020 Section Check ONLY", if (check.sectionPasses) "PASS - not full design" else "FAIL")
-                        put("ECP2020 Effective Depth", "${reviewNumber(check.effectiveDepthMm)} mm")
+                        put("ECP Section Required Area incl Minimum", check.requiredAreaWithMinimumMm2?.let { "${reviewNumber(it)} mm2" } ?: "No singly reinforced solution")
+                        put("ECP Section Provided Area", "${reviewNumber(check.providedAreaMm2)} mm2")
+                        put("ECP Section Check ONLY", if (check.sectionPasses) "PASS - not full design" else "FAIL")
+                        put("ECP Effective Depth", "${reviewNumber(check.effectiveDepthMm)} mm")
                     }
-                    review.concreteOnlyShearKn?.let { put("ECP2020 Concrete-only Threshold", "${reviewNumber(it)} kN") }
-                    review.shearDemandWithinConcreteThreshold?.let { put("ECP2020 Shear Threshold Check", it.toString()) }
-                    review.bottomStraightDevelopmentMm?.let { put("ECP2020 Straight Bottom Development", "${reviewNumber(it)} mm") }
+                    review.concreteOnlyShearKn?.let { put("ECP Concrete-only Threshold", "${reviewNumber(it)} kN") }
+                    review.shearDemandWithinConcreteThreshold?.let { put("ECP Shear Threshold Check", it.toString()) }
+                    review.bottomStraightDevelopmentMm?.let { put("ECP Straight Bottom Development", "${reviewNumber(it)} mm") }
                     review.leftAnchorageFits?.let { put("Left Straight Anchorage Fits", it.toString()) }
                     review.rightAnchorageFits?.let { put("Right Straight Anchorage Fits", it.toString()) }
-                    review.effectiveSpanMm?.let { put("ECP2020 Simple Rib Effective Span", "${reviewNumber(it)} mm, total slab thickness and support center cap; demand not reanalysed") }
+                    review.effectiveSpanMm?.let { put("ECP Simple Rib Effective Span", "${reviewNumber(it)} mm, total slab thickness and support center cap; demand not reanalysed") }
                     review.crossRibsRequired?.let { put("Cross Ribs Required - NOT DESIGNED", it.toString()) }
                     review.crossRibMinimums?.let { minimum ->
                         put("Cross-rib Minimum Section ONLY, 6-2-2-2", "Web >= ${reviewNumber(minimum.minimumWebWidthMm)} mm; total depth >= ${reviewNumber(minimum.minimumTotalDepthMm)} mm")

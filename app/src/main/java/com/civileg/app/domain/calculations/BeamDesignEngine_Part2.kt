@@ -252,7 +252,7 @@ object BeamDesignEnginePart2 {
         if (r.torsionNeglected) {
             steps.add(CalculationStep(
                 1, "Torsion Check (PDF-10)",
-                codeReference = "ECP 203-2025 Eq 4-57, Eq 4-28 (printed 4-43, 4-18)",
+                codeReference = "ECP 203-2025 Eq 4-57, Eq 4-28",
                 formula = "qtu = Mtu / (2 Ao te) <= 0.06 sqrt(fcu/gc)",
                 formulaWithValues = "qtu = ${String.format("%.3f", r.qtu)} N/mm2 <= ${String.format("%.3f", r.qtuNeglectLimit)} N/mm2 (Tu = ${String.format("%.3f", Tu)} kN.m, equivalent threshold ${String.format("%.3f", thresholdKnm)} kN.m) -> torsion neglected",
                 result = "No torsion design needed",
@@ -264,7 +264,7 @@ object BeamDesignEnginePart2 {
         val ok = r.combinedOk
         steps.add(CalculationStep(
             1, "Torsion Design (PDF-10)",
-            codeReference = "ECP 203-2025 Eq 4-57, 4-58, 4-60, 4-62, 4-63 (printed 4-43 to 4-47)",
+            codeReference = "ECP 203-2025 Eq 4-57, 4-58, 4-60, 4-62, 4-63",
             formula = "qtu = Mtu/(2 Ao te); sqrt(qu^2 + qtu^2) <= qu,max\nAstr/s = Mtu/(2 Ao fy,st/gs)\nAsl = (Astr/s) Ph (fy,st/fy)",
             formulaWithValues = "qu = ${String.format("%.3f", qu)}, qtu = ${String.format("%.3f", r.qtu)} N/mm2\nsqrt(qu^2 + qtu^2) = ${String.format("%.3f", r.combinedStress)} N/mm2 <= ${String.format("%.3f", r.qumax)} -> ${if (ok) "OK" else "FAIL"}\nAstr/s = ${String.format("%.4f", r.astrOverS)} mm2/mm, Asl = ${String.format("%.0f", r.aslDesign)} mm2",
             result = "Closed torsion stirrups Ø${r.stirrupDia.toInt()} @ ${String.format("%.0f", r.stirrupSpacing)} mm (one leg each, added to shear per Table 4-5)\nLongitudinal torsion: ${r.longBars}Ø${r.longDia.toInt()}",
@@ -446,7 +446,7 @@ object BeamDesignEnginePart2 {
         InputGuard.positive("span", span)
         InputGuard.positive("d", d)
 
-        // ECP only: lengths from RcDevelopmentLength (ECP 203-2020 Eq. 4-66/4-67). Bottom bar (eta = 1.0), straight end,
+        // ECP only: lengths from RcDevelopmentLength (ECP 203-2025 Eq. 4-66/4-67). Bottom bar (eta = 1.0), straight end,
         // uncoated, normalweight, not bundled; these are stated in the step. ACI/SBC need cylinder strength fc' and the
         // app input is not confirmed to be fc', so they are reported as not computed (required = 0.0).
         val ecp = code == DesignCode.ECP
@@ -460,7 +460,7 @@ object BeamDesignEnginePart2 {
         val f0 = { v: Double -> String.format("%.0f", v) }
         val step = if (r != null) CalculationStep(
             1, "Development & Lap Length (tension, straight bottom bar; available anchorage not evaluated)",
-            codeReference = "ECP 203-2020 section 4-2-5-1 Eq. 4-66/4-67, Tables 4-7/4-8; lap 4-2-5-4-1",
+            codeReference = "ECP 203-2025 section 4-2-5-1 Eq. 4-66/4-67, Tables 4-7/4-8; lap 4-2-5-4-1",
             formula = r.basis,
             formulaWithValues = "Ld,formula = ${f0(r.formulaLength)} mm; minimum ${f0(r.minimum)} mm; Ld = ${f0(LdMin)} mm\n" +
                 "Lap = ${f0(lapLength)} mm (1.3 Ld case: area ratio and lapped fraction not known)",
