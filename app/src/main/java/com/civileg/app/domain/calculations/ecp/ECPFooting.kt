@@ -250,6 +250,7 @@ class ECPFooting : FootingDesign {
         codeNotes.add(String.format("One-way shear capacity: %.2f MPa", qcu))
 
         return FootingDesignResult(
+            code = DesignCode.ECP,
             requiredWidth = B,
             requiredLength = L,
             requiredThickness = footingDepth,
@@ -540,6 +541,7 @@ class ECPFooting : FootingDesign {
         )
 
         return FootingDesignResult(
+            code = DesignCode.ECP,
             requiredWidth = r.footingWidth * 1000,
             requiredLength = r.footingLength * 1000,
             requiredThickness = r.footingThickness,
@@ -654,6 +656,7 @@ class ECPFooting : FootingDesign {
         val reinf = if (reinfBotX.astRequired >= reinfBotY.astRequired) reinfBotX else reinfBotY
 
         return FootingDesignResult(
+            code = DesignCode.ECP,
             requiredWidth = B * 1000.0,
             requiredLength = B * 1000.0,
             requiredThickness = raftThickness,
@@ -753,6 +756,7 @@ class ECPFooting : FootingDesign {
         codeNotes.add(String.format("Bottom: %s", reinf.barString))
 
         return FootingDesignResult(
+            code = DesignCode.ECP,
             requiredWidth = capW,
             requiredLength = capL,
             requiredThickness = capThickness,

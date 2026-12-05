@@ -2451,7 +2451,7 @@ class CalculatorEngine @Inject constructor(
                 reinforcementBottom = ReinforcementBar(
                     numBars = numBarsX, diameter = barDia, spacing = spacing, weightKg = steelWeight
                 ),
-                isSafe = combinedRes.isSafe, code = code,
+                isSafe = combinedRes.isSafe, code = combinedRes.code,
                 concreteVolume = concreteVolume, steelWeight = steelWeight, cost = cost,
                 barsX = numBarsX, barsY = numBarsY, barDiameter = barDia, transverseBarDiameter = transDia,
                 utilizationRatio = combinedRes.soilPressure / soil,
@@ -2565,7 +2565,7 @@ class CalculatorEngine @Inject constructor(
             reinforcementBottom = ReinforcementBar(
                 numBars = numBarsX, diameter = barDia, spacing = spacing, weightKg = steelWeight
             ),
-            isSafe = res.isSafe, code = code,
+            isSafe = res.isSafe, code = res.code,
             concreteVolume = concreteVolume, steelWeight = steelWeight, cost = cost,
             barsX = numBarsX, barsY = numBarsY, barDiameter = barDia,
             utilizationRatio = res.soilPressure / soil,
@@ -2666,7 +2666,7 @@ class CalculatorEngine @Inject constructor(
                     spacing = res.footing1.reinforcement.spacing,
                     weightKg = steel1
                 ),
-                isSafe = footing1Safe, code = code, allowablePressure = soil,
+                isSafe = footing1Safe, code = res.footing1.code, allowablePressure = soil,
                 soilPressure = q1,
                 concreteVolume = vol1, steelWeight = steel1, cost = 0.0,
                 barsX = res.footing1.reinforcement.numberOfBars,
@@ -2683,7 +2683,7 @@ class CalculatorEngine @Inject constructor(
                     spacing = res.footing2.reinforcement.spacing,
                     weightKg = steel2
                 ),
-                isSafe = footing2Safe, code = code, allowablePressure = soil,
+                isSafe = footing2Safe, code = res.footing2.code, allowablePressure = soil,
                 soilPressure = q2,
                 concreteVolume = vol2, steelWeight = steel2, cost = 0.0,
                 barsX = res.footing2.reinforcement.numberOfBars,
