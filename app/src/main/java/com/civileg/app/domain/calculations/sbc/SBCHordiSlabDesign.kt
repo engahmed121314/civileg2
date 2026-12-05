@@ -12,7 +12,7 @@ import kotlin.math.*
 /**
  * تصميم البلاطة الهوردي (أعصاب اتجاه واحد) حسب SBC 304-CR-2018 — تطبيق مستقل وليس fallback لـ ACI
  *
- * المراجع (كل قيمة منسوبة لنص SBC 304-CR-2018 المطبوع؛ الترقيم القديم §6.4/§7.7 كان من إصدار سابق):
+ * المراجع (كل قيمة منسوبة إلى SBC 304-CR-2018 ببندها أو جدولها أو معادلتها؛ الترقيم القديم §6.4/§7.7 كان من إصدار سابق):
  * - البند 9.8 (أنظمة الأعصاب باتجاه واحد): حدود المقطع 9.8.1.1–9.8.1.4، سماكة الغشاء 9.8.2.1.1/9.8.3.1
  * - البند 9.6.1.2: الحد الأدنى لتسليح انحناء الضلع (يُعامل كجسر غير مسبق الإجهاد)
  * - الجدول 9.3.1.1: التحقق المقبول من الترخيم l/h عبر HordiDeemedToSatisfy
@@ -26,8 +26,12 @@ import kotlin.math.*
 class SBCHordiSlabDesign : HordiSlabDesign {
 
     companion object {
-        // SBC 304-CR-2018 strength reduction factor (Table 21.2.1(a), printed)
+        // SBC 304-CR-2018 strength reduction factor (Table 21.2.1(a))
         private const val PHI_FLEXURE = 0.9
+        /** Table 21.2.2, other transverse reinforcement: compression-controlled flexure. Used only when the computed strain state is not tension-controlled. */
+        private const val PHI_COMPRESSION = 0.65
+        /** Table 21.2.2: net tensile strain at and above which the section is tension-controlled. */
+        private const val TENSION_CONTROLLED_STRAIN = 0.005
         /** Table 21.2.1(b), shear. */
         private const val PHI_SHEAR = 0.75
         /** 22.5.6.1 coefficient with Nu = 0. */
@@ -44,7 +48,7 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         private const val MIN_RIB_WIDTH = 100.0        // mm — SBC 304-CR-2018 9.8.1.2
         private const val MAX_CLEAR_RIB_SPACING = 750.0 // mm — SBC 304-CR-2018 9.8.1.4
         /** Joist row of Table 20.6.1.3.1: slabs, joists, walls, not exposed to
-         * weather, Dia 36 and smaller. The engine has no exposure input, so the printed
+         * weather, Dia 36 and smaller. The engine has no exposure input, so the
          * not-exposed joist value is the reported minimum; weather exposure raises it to
          * 40/50 mm by bar diameter and cast-against-ground to 75 mm (same table). */
         private const val COVER_MIN_JOIST = 20.0        // mm
@@ -83,6 +87,7 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         InputGuard.notNull("loadCombination", loadCombination)
 
         val warnings = mutableListOf<String>()
+        val missingInputWarnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
         // ══════════════════════════════════════════════════════════════════
@@ -100,15 +105,27 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         // distance and 50 mm (other fillers/removable forms) or 40 mm (structural burned-clay/concrete
         // fillers). There is no filler-type input, so the removable-forms 50 mm governs.
         val minTopping = maxOf(50.0, clearRibSpacing / 12.0)
-        if (toppingThickness < minTopping) {
+        // A code minimum binds the verdict (9.8.3.1): a member with a thinner slab over the ribs is not
+        // the joist construction the clause describes, so the page cannot report it SAFE with the
+        // shortfall sitting in the warning list. The ACI rib applies the same rule to the same case.
+        val toppingOk = toppingThickness >= minTopping
+        if (!toppingOk) {
             warnings.add("SBC 304-CR-2018 9.8.3.1: سماكة الـ topping ${ltr("%.0f mm".format(toppingThickness))} < الحد الأدنى ${ltr("%.1f mm".format(minTopping))} (الأكبر من 50 mm وصافي التباعد/12؛ 40 mm فقط مع قوالب بلوك إنشائية وفق 9.8.2.1.1)")
         }
-        // SBC 304-CR-2018 9.8.1.3: rib overall depth <= 3.5 x minimum rib width; 9.8.1.8 routes
-        // construction outside 9.8.1.1-4 to slab-and-beam design, so this stays a warning and the
-        // Table 9.3.1.1 deemed l/h check below still governs as beams.
-        if (totalThickness - toppingThickness > 3.5 * ribWidth) {
-            warnings.add("SBC 304 9.8.1.3: عمق الضلع (${ltr("%.0f mm".format(totalThickness - toppingThickness))}) > ${ltr("3.5 × %.0f mm".format(ribWidth))} (3.5 × عرض الضلع) — يُعامل كبلاطات وجسور وفق 9.8.1.8")
+        // SBC 304-CR-2018 9.8.1.3: "Overall depth of ribs shall not exceed 3.5 times the minimum width".
+        // Overall depth is the full rib depth h, the sense the code uses in 9.3.1.1 ("overall beam depth
+        // h"), not the stem below the topping.
+        if (totalThickness > 3.5 * ribWidth) {
+            warnings.add("SBC 304 9.8.1.3: العمق الكلي للضلع (${ltr("%.0f mm".format(totalThickness))}) > ${ltr("3.5 × %.0f mm".format(ribWidth))} (3.5 × عرض الضلع) — يُعامل كبلاطات وجسور وفق 9.8.1.8")
         }
+        // 9.8.1.2, 9.8.1.3 and 9.8.1.4 are the joist-construction limits, so they gate the verdict:
+        // 9.8.1.8 sends a member outside them to slab-and-beam design, which is a different design and
+        // not something this page can report as SAFE. A warning beside a pass is read as a pass. The
+        // 9.8.3.1 topping minimum stays a warning (separate clause, and the ACI path carries no topping
+        // check at all).
+        val isGeometrySafe = ribWidth >= MIN_RIB_WIDTH &&
+                             totalThickness <= 3.5 * ribWidth &&
+                             clearRibSpacing <= MAX_CLEAR_RIB_SPACING
 
         // ══════════════════════════════════════════════════════════════════
         // 2. Material Properties (SBC 304)
@@ -120,7 +137,11 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         // joist value is a reported minimum, not a substitute. (The old §7.7 citation and the
         // seismic-keyed 50 mm were the previous SBC edition's numbering; the 2018 text has no
         // seismic-specific cover.)
-        if (coverMm < COVER_MIN_JOIST) {
+        // A code minimum binds the verdict, not only the warning list: a member whose cover is below
+        // Table 20.6.1.3.1 does not comply with the code, so the page cannot report it SAFE with the
+        // shortfall sitting beside the pass.
+        val coverOk = coverMm >= COVER_MIN_JOIST
+        if (!coverOk) {
             warnings.add("Supplied cover ${coverMm.toInt()} mm is below the SBC 304-CR-2018 Table 20.6.1.3.1 minimum ${COVER_MIN_JOIST.toInt()} mm for joists not exposed to weather — geometry uses the supplied cover; increase cover")
         }
 
@@ -188,10 +209,31 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         var ribLayoutOk = ribLayout.ok
         if (!ribLayout.ok) warnings.add(ribLayout.problem ?: "Bars do not fit the rib")
 
+        // ── φ from the strain state — SBC 304-CR-2018 21.2.2 and Table 21.2.2 ──
+        // The steel above was sized with φ = 0.90, which Table 21.2.1(a) allows only while the section is
+        // tension-controlled. εt is computed here from the provided steel instead of assumed:
+        // a = As fy / (0.85 f'c b), c = a / β1, εt = 0.003 (d − c) / c, εty = fy/Es (21.2.2.1).
+        // Table 21.2.2, other transverse reinforcement: φ = 0.90 at εt ≥ 0.005, φ = 0.65 at εt ≤ εty,
+        // and φ = 0.65 + 0.25 (εt − εty)/(0.005 − εty) between, so an over-reinforced rib is derated
+        // rather than reported at the tension-controlled value.
+        val aCompression = if (0.85 * fc * b > 0) asProvided * fy / (0.85 * fc * b) else 0.0
+        val neutralAxisDepth = if (beta1 > 0) aCompression / beta1 else 0.0
+        val epsilonT = if (neutralAxisDepth > 0) EPSILON_CU * (d - neutralAxisDepth) / neutralAxisDepth else Double.POSITIVE_INFINITY
+        val phiFlexure = when {
+            epsilonT >= TENSION_CONTROLLED_STRAIN -> PHI_FLEXURE
+            epsilonT <= epsilonY -> PHI_COMPRESSION
+            else -> PHI_COMPRESSION + (PHI_FLEXURE - PHI_COMPRESSION) * (epsilonT - epsilonY) / (TENSION_CONTROLLED_STRAIN - epsilonY)
+        }
+        val phiMnFlexure = phiFlexure * asProvided * fy * (d - aCompression / 2.0) / 1e6 // kN.m
+        val isFlexureSafe = phiMnFlexure >= designMoment
+        if (!isFlexureSafe) {
+            warnings.add("Flexure: φMn = ${ltr(String.format("%.1f kN.m", phiMnFlexure))} < Mu = ${ltr(String.format("%.1f kN.m", designMoment))} at φ = ${String.format("%.2f", phiFlexure)}, εt = ${String.format("%.5f", epsilonT)} (21.2.2); enlarge the rib or reduce the bar size")
+        }
+
         // ══════════════════════════════════════════════════════════════════
         // 5. Shear Design per SBC 304 §4.3
         // ══════════════════════════════════════════════════════════════════
-        // Vc = 0.17*lambda*sqrt(f'c)*bw*d: clause 22.5.6.1 with Nu = 0 (the no-axial Vc is not printed in
+        // Vc = 0.17*lambda*sqrt(f'c)*bw*d: clause 22.5.6.1 with Nu = 0 (the no-axial Vc is not given in
         // 22.5.5.1, which gives only the upper limit), sqrt(f'c) <= 8.3 MPa per 22.5.3.1, lambda = 1.0 (normal
         // weight, 19.2.4), x1.1 for joist construction per 9.8.1.5, phi 0.75 per Table 21.2.1(b).
         val vcRaw = SHEAR_COEFF * min(sqrt(fc), MAX_SQRT_FC) * b * d / 1000.0 // kN
@@ -223,22 +265,39 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         // ── Serviceability — Table 9.3.1.1 deemed-to-satisfy l/h (joist per §9.8.1) ──
         val serv = HordiDeemedToSatisfy.sbc(span, totalThickness, fy, supportCondition, loadingApplicability)
         if (!serv.evaluated) {
-            warnings.add("Enter the inputs for the deflection check: ${serv.summary}")
+            val w = "Enter the inputs for the deflection check: ${serv.summary}"
+            warnings.add(w)
+            missingInputWarnings.add(w)
         } else if (!serv.safe) {
             warnings.add("Deflection deemed-to-satisfy FAILED: ${serv.summary} — increase depth or satisfy the calculated deflection limits of SBC 304 9.3.2")
         } else {
             codeNotes.add("Deflection deemed-to-satisfy PASS: ${serv.summary}")
         }
         codeNotes.add("f'c = 0.8 × fcu = ${String.format("%.1f", fc)} MPa (SBC 304/ACI conversion)")
-        codeNotes.add("φ_flex = $PHI_FLEXURE (SBC 304-CR-2018 Table 21.2.1(a), printed); no material partial factors (γc/γs) exist in SBC 304-CR-2018")
+        codeNotes.add("φ_flex = ${String.format("%.2f", phiFlexure)} at εt = ${String.format("%.5f", epsilonT)} (Table 21.2.2 strain state, εty = fy/Es per 21.2.2.1, computed from the provided steel); no material partial factors (γc/γs) exist in SBC 304-CR-2018")
         codeNotes.add("Rib: ${ribWidth.toInt()}×${ribHeight.toInt()}mm, d=${String.format("%.0f", d)}mm")
         codeNotes.add("Rib bar layout: ${ribLayout.sentence}")
         codeNotes.add("Main: ${numBars}Ø${barDiameter.toInt()} (${String.format("%.0f", asProvided)} mm²)")
-        codeNotes.add("Topping: Ø${toppingBarDia.toInt()} @ ${toppingSpacing.toInt()}mm mesh (Table 24.4.3.2 ratio ${"%.4f".format(sTempRatio)} of gross area, printed; cap min(4h, 300) per 24.4.3.3)")
+        codeNotes.add("Topping: Ø${toppingBarDia.toInt()} @ ${toppingSpacing.toInt()}mm mesh (Table 24.4.3.2 ratio ${"%.4f".format(sTempRatio)} of gross area; cap min(4h, 300) per 24.4.3.3)")
         codeNotes.add("ρ = ${String.format("%.4f", rhoFinal)}, ρ_min = ${String.format("%.4f", rhoMin)}, ρ_bal = ${String.format("%.4f", rhoBal)}")
-        codeNotes.add("Shear: Vc = 0.17 λ √f'c bw d = ${String.format("%.1f", vcRaw)} kN (22.5.6.1 with Nu = 0, no-axial Vc is not printed in 22.5.5.1), x1.1 (9.8.1.5) = ${String.format("%.1f", Vc)} kN, φ 0.75 (Table 21.2.1), φVc = ${String.format("%.1f", phiVc)} kN vs Vu ${String.format("%.1f", designShear)} kN")
-        codeNotes.add("Flexure format: strength-reduction φ on the 22.2 stress block (β1 Table 22.2.2.4.3, εcu 0.003 per 22.2.2.1). Residual unverified assumption: φ = 0.90 is the tension-controlled value (21.2.2, printed); εt is not computed, so an over-reinforced rib is not derated")
+        codeNotes.add("Shear: Vc = 0.17 λ √f'c bw d = ${String.format("%.1f", vcRaw)} kN (22.5.6.1 with Nu = 0, no-axial Vc is not given in 22.5.5.1; √f'c capped at 8.3 MPa per 22.5.3.1, the 22.5.3.2 minimum web reinforcement exception is not designed on this page), x1.1 (9.8.1.5) = ${String.format("%.1f", Vc)} kN, φ 0.75 (Table 21.2.1), φVc = ${String.format("%.1f", phiVc)} kN vs Vu ${String.format("%.1f", designShear)} kN")
+        codeNotes.add("Flexure format: strength-reduction φ on the 22.2 stress block (β1 Table 22.2.2.4.3, εcu 0.003 per 22.2.2.1). φMn = ${String.format("%.1f", phiMnFlexure)} kN.m against Mu = ${String.format("%.1f", designMoment)} kN.m")
         codeNotes.add("Cover = ${coverMm.toInt()}mm (caller input; SBC 304-CR-2018 Table 20.6.1.3.1 joist minimum ${COVER_MIN_JOIST.toInt()}mm${if (coverMm < COVER_MIN_JOIST) " — BELOW MINIMUM" else " satisfied"})")
+        codeNotes.add("Slab over ribs: designed to the 9.8.3 case (removable forms, or fillers not meeting 9.8.2.1) — no filler-shell credit is taken and the filler type and its strength are not inputs, so the 40 mm allowance of 9.8.2.1.1 for permanent burned clay or concrete tile fillers is not assumed; minimum ${String.format("%.1f", minTopping)} mm, provided ${toppingThickness.toInt()} mm")
+
+        // Named failures, from the same booleans that set assessedFailure below, so a FAIL always says
+        // what failed and never depends on which warnings happen to be listed as missing inputs.
+        val failedCheckReasons = buildList {
+            if (!isGeometrySafe) add("Joist geometry outside the SBC 304-CR-2018 §9.8.1 limits (rib width, overall depth against 3.5 x width, clear spacing)")
+            if (!coverOk) add("Cover below the SBC 304-CR-2018 Table 20.6.1.3.1 joist minimum")
+            if (!toppingOk) add("Slab over the ribs below the SBC 304-CR-2018 §9.8.3.1 minimum")
+            if (!ribLayoutOk) add(ribLayout.problem ?: "Bars do not fit the rib width")
+            if (!(discriminant > 0)) add("No reinforcement ratio exists for this demand (Rn outside the singly reinforced range)")
+            if (!isShearSafe) add("Shear capacity insufficient, SBC 304-CR-2018 22.5.6.1 with the 9.8.1.5 joist factor")
+            if (!isFlexureSafe) add("Flexural capacity insufficient, SBC 304-CR-2018 21.2.2")
+            if (rhoFinal > rhoBal * 1.5) add("Reinforcement ratio above 1.5 times the balanced ratio")
+            if (serv.evaluated && !serv.safe) add("Deflection deemed-to-satisfy check failed, SBC 304-CR-2018 Table 9.3.1.1")
+        }
 
         return SlabDesignResult(
             requiredReinforcement = asRequired,
@@ -247,14 +306,17 @@ class SBCHordiSlabDesign : HordiSlabDesign {
             barSpacing = if (numBars > 1) ribWidth / (numBars - 1) else ribWidth,
             minThickness = totalThickness,
             shearCapacity = phiVc,
-            isSafe = isShearSafe && ribLayoutOk && discriminant > 0 && rhoFinal <= rhoBal * 1.5 && serv.assessed && serv.safe && bondAssessed,
+            isSafe = isGeometrySafe && coverOk && toppingOk && isShearSafe && isFlexureSafe && ribLayoutOk && discriminant > 0 && rhoFinal <= rhoBal * 1.5 && serv.assessed && serv.safe && bondAssessed,
             utilizationRatio = if (RnBal > 0) Rn / RnBal else 2.0,
             warnings = warnings,
+            missingInputWarnings = missingInputWarnings,
             codeNotes = codeNotes,
             bondClassAssessed = bondAssessed,
             barBondClass = barBondClass, // caller selection carried for traceability
-            serviceabilityAssessed = serv.assessed, // Table 9.3.1.1 deemed-to-satisfy performed
-            assessedFailure = !(ribLayoutOk && discriminant > 0 && isShearSafe && rhoFinal <= rhoBal * 1.5) || (serv.evaluated && !serv.safe),
+            serviceabilityAssessed = serv.evaluated, // the l/h ratio was computed
+            serviceabilityCodeAcceptance = serv.assessed, // false here: the beam table applied to a joist is not a code acceptance
+            assessedFailure = !(isGeometrySafe && coverOk && toppingOk && ribLayoutOk && discriminant > 0 && isShearSafe && isFlexureSafe && rhoFinal <= rhoBal * 1.5) || (serv.evaluated && !serv.safe),
+            failedCheckReasons = failedCheckReasons,
             utilizationIsFailureMarker = !(RnBal > 0), // the 2.0 fallback, no measured ratio
             utilizationMarkerCheck = if (!(RnBal > 0)) "balanced-section strength ratio not formed (SBC 304-CR-2018 balanced reinforcement, input outside the computed range)" else null
         )

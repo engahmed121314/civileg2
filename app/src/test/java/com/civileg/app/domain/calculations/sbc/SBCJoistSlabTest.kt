@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations.sbc
 
 import com.civileg.app.domain.calculations.aci.ACIJoistSlab
 import com.civileg.app.domain.calculations.ecp.ECPHordiSlabDesign
+import com.civileg.app.domain.calculations.utils.HordiVerdict
 import com.civileg.app.domain.entities.LoadCombination
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -24,7 +25,7 @@ import kotlin.math.sqrt
  * This file previously characterized the pre-fix partial-factor engine
  * (gamma_c=1.5/gamma_s=1.15, 0.25 shear coefficient, metres/millimetre span
  * mismatch, invented 8.4.x cites); those expectations were stale and have been
- * re-derived from the corrected engine and the printed SBC text.
+ * re-derived from the corrected engine and the SBC text.
  *
  * `span` is treated by this engine as metres (`span * 1000 / 4`), although the
  * `HordiSlabDesign` interface comments and existing callers use mm. That unit
@@ -136,11 +137,14 @@ class SBCJoistSlabTest {
         assertTrue(narrow.warnings.any { it.contains("9.8.1.2") })
         assertFalse(narrow.isSafe)
 
-        // rib depth limit 3.5*bw: t=410 -> ribDepth=350 = 3.5*100 (inclusive), t=411 over.
-        val depthAtLimit = design(totalThickness = 410.0, ribWidth = 100.0, ribSpacing = 800.0, designMoment = 30.0, designShear = 10.0)
+        // 9.8.1.3 limits the OVERALL depth, not the stem below the topping: t=350 -> 350 = 3.5*100
+        // (inclusive, stem 290), t=351 over. The old stem reading passed t=410 (stem 350) and is gone.
+        val depthAtLimit = design(totalThickness = 350.0, ribWidth = 100.0, ribSpacing = 800.0, designMoment = 30.0, designShear = 10.0)
         assertFalse(depthAtLimit.warnings.any { it.contains("9.8.1.3") })
-        val tooDeep = design(totalThickness = 411.0, ribWidth = 100.0, ribSpacing = 800.0, designMoment = 30.0, designShear = 10.0)
+        val tooDeep = design(totalThickness = 351.0, ribWidth = 100.0, ribSpacing = 800.0, designMoment = 30.0, designShear = 10.0)
         assertTrue(tooDeep.warnings.any { it.contains("9.8.1.3") })
+        val stemReadingCase = design(totalThickness = 410.0, ribWidth = 100.0, ribSpacing = 800.0, designMoment = 30.0, designShear = 10.0)
+        assertTrue(stemReadingCase.warnings.any { it.contains("9.8.1.3") })
 
         // clear spacing limit 750 mm: ribSpacing 900 -> clear 750 (inclusive), 900.1 over.
         val spacingAtLimit = design(ribSpacing = 900.0, designMoment = 30.0, designShear = 10.0)
@@ -219,10 +223,11 @@ class SBCJoistSlabTest {
         // ECP Eq 4-29 concrete-only 0.16*sqrt(fcu/γc)*bw*d with NO phi and d=211
         // from interface defaults (cover25+link8+bar12/2).
         assertEquals(0.17 * sqrt(30.0 * 0.8) * 150.0 * 220.0 / 1000.0 * 0.75 * 1.1, sbcResult.shearCapacity, 1e-9)
-        // ACI hordi path: shear is NOT ASSESSED (formula not sourced to the supplied SBC text), so no number is reported.
-        assertTrue(aciResult.shearCapacity.isNaN())
-        assertTrue(aciResult.warnings.any { it.startsWith("Shear capacity NOT ASSESSED") })
-        assertFalse(aciResult.isSafe)
+        // ACI hordi path now carries its own row: 0.17*sqrt(24)*150*219/1000 = 27.358 kN, x1.1 (9.8.1.5)
+        // = 30.094 kN, x phi 0.75 = 22.5706 kN (22.5.5.1 at Nu = 0).
+        assertEquals(22.570640, aciResult.shearCapacity, 1e-5)
+        assertTrue(aciResult.warnings.none { it.contains("NOT ASSESSED") })
+        assertFalse(aciResult.isSafe) // no bar arrangement fits this rib, which is a real failure
         assertEquals(0.16 * sqrt(30.0 / 1.5) * 150.0 * 211.0 / 1000.0, ecpResult.shearCapacity, 1e-9)
 
         // Different flexural widths: ECP web-only estimate (no flange credit) cannot
@@ -245,9 +250,10 @@ class SBCJoistSlabTest {
         val ecpWide = run(ecp, 950.0)
         assertTrue(sbcWide.warnings.any { it.contains("9.8.1.4") })
         assertFalse(sbcWide.isSafe)
-        // ACI wide case: shear stays NOT ASSESSED, so isSafe is false regardless of the 750 mm clear spacing it accepts.
-        assertTrue(aciWide.shearCapacity.isNaN())
-        assertTrue(aciWide.warnings.any { it.startsWith("Shear capacity NOT ASSESSED") })
+        // ACI wide case: clear spacing 800 mm > 750 mm, so the geometry check fails it; the shear row is still
+        // computed from the same section (bw 150, d 219) and reads 22.5706 kN.
+        assertEquals(22.570640, aciWide.shearCapacity, 1e-5)
+        assertTrue(aciWide.warnings.none { it.contains("NOT ASSESSED") })
         assertFalse(aciWide.isSafe)
         assertFalse(ecpWide.isSafe)
         assertTrue(ecpWide.providedReinforcement < ecpWide.requiredReinforcement)
@@ -291,9 +297,14 @@ class SBCJoistSlabTest {
             supportCondition = com.civileg.app.domain.calculations.base.SlabSupportCondition.SIMPLY_SUPPORTED,
             loadingApplicability = com.civileg.app.domain.calculations.base.DeflectionLoadingApplicability.ORDINARY_NO_SENSITIVE_ELEMENTS
         )
-        assertFalse(fail.serviceabilityAssessed)
+        // l/h = 6000/250 = 24 against the 16 of Table 9.3.1.1, so the ratio was computed and it fails.
+        assertTrue("the l/h ratio was computed, so the check was assessed", fail.serviceabilityAssessed)
+        assertFalse("the beam table applied to a joist is not a code acceptance",
+            fail.serviceabilityCodeAcceptance == true)
         assertFalse(fail.isSafe)
         assertTrue(fail.warnings.any { it.contains("ACI 318M-14 Table 9.3.1.1") })
+        // A ratio that fails is a failed check, not an unassessed one.
+        assertEquals(HordiVerdict.Kind.FAIL, HordiVerdict.classify(fail).kind)
         val unselected = aci.designHordiSlab(
             fcu = 30.0, fy = 420.0, ribWidth = 150.0, ribSpacing = 600.0,
             totalThickness = 250.0, toppingThickness = 60.0, span = 6000.0,

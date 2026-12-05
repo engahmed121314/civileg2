@@ -18,7 +18,7 @@ import kotlin.math.*
  *  - SBC 304 §22.2: Flexural design (Whitney block, phi format — NO gamma_c/gamma_s)
  *  - SBC 304 §22.5.6.1: Shear Vc = 0.17*sqrt(fc')*bw*d
  *  - SBC 304 Table 6.3.2.1: Effective flange width للـ T-section
- *  - SBC 304 Table 21.2.1: phi 0.9 flexure / 0.75 shear
+ *  - SBC 304 Table 21.2.1(b): phi 0.75 shear; Table 21.2.2: phi 0.90 tension-controlled flexure
  *  - SBC 304 §9.6.1.2: Minimum rib reinforcement
  *
  * الفروق الرئيسية عن ECP 203:
@@ -30,7 +30,7 @@ class SBCJoistSlab : HordiSlabDesign {
 
     companion object {
         // SBC 304-CR-18 is ACI 318-14 format: phi factors only, no gamma_c/gamma_s
-        private const val PHI_FLEXURE = 0.9  // Table 21.2.1, tension-controlled
+        private const val PHI_FLEXURE = 0.9  // Table 21.2.2, tension-controlled ("other" transverse reinforcement)
         private const val PHI_SHEAR = 0.75   // Table 21.2.1, shear
 
         // SBC 304 §9.8.1.2: rib width >= 100 mm
@@ -55,7 +55,7 @@ class SBCJoistSlab : HordiSlabDesign {
         private const val SBC_SHEAR_COEFF = 0.17
 
         // Practical ceiling on rib reinforcement ratio (no numbered SBC clause for a flat 4% cap)
-        private const val MAX_REIN_RATIO = 0.04  // 4% gross area (SBC upper bound)
+        private const val MAX_REIN_RATIO = 0.04  // practical ceiling on gross steel; no numbered SBC clause states 4%
     }
 
     override fun designHordiSlab(
@@ -88,6 +88,7 @@ class SBCJoistSlab : HordiSlabDesign {
         InputGuard.nonNegative("designShear", designShear)
 
         val warnings = mutableListOf<String>()
+        val missingInputWarnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
         // SBC 304 = ACI 318-14 format: cylinder strength fc' = 0.8*fcu, fy direct (no gamma_c/gamma_s)
@@ -95,7 +96,6 @@ class SBCJoistSlab : HordiSlabDesign {
         val fsd = fy
         val d = totalThickness - MIN_COVER - HALF_BAR_DIA  // effective depth
         codeNotes.add("Effective-depth convention fixed: d = t − ${MIN_COVER.toInt()} (cover) − ${HALF_BAR_DIA.toInt()} (half bar); caller coverMm=${coverMm.toInt()}/linkDiaMm=${linkDiaMm.toInt()}/mainBarDiaMm=${mainBarDiaMm.toInt()} accepted, not threaded. NOTE: this engine is NOT the live factory SBC path — CalculationFactory returns SBCHordiSlabDesign")
-        val ribDepth = totalThickness - toppingThickness
         val hf = toppingThickness       // flange (topping) thickness
 
         // ── SBC 304 Table 6.3.2.1: effective flange width of T-beams ──
@@ -104,16 +104,17 @@ class SBCJoistSlab : HordiSlabDesign {
 
         // ── SBC 304-8.4 geometry checks ──
         val minTopping = max((ribSpacing - ribWidth) / 12.0, MIN_TOPPING_ABSOLUTE)
+        // 9.8.1.3 limits the OVERALL depth of the rib, the full depth h, not the stem below the topping.
         val isGeometrySafe = ribWidth >= MIN_RIB_WIDTH &&
-                             ribDepth <= MAX_RIB_DEPTH_RATIO * ribWidth &&
+                             totalThickness <= MAX_RIB_DEPTH_RATIO * ribWidth &&
                              (ribSpacing - ribWidth) <= MAX_CLEAR_SPACING &&
                              toppingThickness >= minTopping
 
         if (ribWidth < MIN_RIB_WIDTH) {
             warnings.add("SBC 304 §9.8.1.2: Rib width ${String.format("%.0f", ribWidth)} mm < minimum ${String.format("%.0f", MIN_RIB_WIDTH)} mm")
         }
-        if (ribDepth > MAX_RIB_DEPTH_RATIO * ribWidth) {
-            warnings.add("SBC 304 §9.8.1.3: Rib depth/width ratio exceeds ${MAX_RIB_DEPTH_RATIO}")
+        if (totalThickness > MAX_RIB_DEPTH_RATIO * ribWidth) {
+            warnings.add("SBC 304 §9.8.1.3: Overall rib depth ${String.format("%.0f", totalThickness)} mm > ${String.format("%.1f", MAX_RIB_DEPTH_RATIO)} x rib width = ${String.format("%.0f", MAX_RIB_DEPTH_RATIO * ribWidth)} mm — 9.8.1.8 requires slab-and-beam design")
         }
         if ((ribSpacing - ribWidth) > MAX_CLEAR_SPACING) {
             warnings.add("SBC 304 §9.8.1.4: Clear spacing between ribs ${String.format("%.0f", ribSpacing - ribWidth)} mm > maximum ${String.format("%.0f", MAX_CLEAR_SPACING)} mm")
@@ -191,11 +192,14 @@ class SBCJoistSlab : HordiSlabDesign {
             }
         }
 
-        // 0.375*beta1*fc'/fy tension-controlled strain ceiling (SBC 304 §21.2.2);
-        // 0.04 gross-area bound is a practical ceiling, not a numbered SBC clause.
+        // Reinforcement ceiling used by this legacy engine: 0.375*beta1*fc'/fsd is the balanced-ratio
+        // fraction of the pre-2014 codes and carries NO clause number in SBC 304-CR-2018, whose
+        // classification is by net tensile strain (21.2.2 with Table 21.2.2; the live SBC path,
+        // SBCHordiSlabDesign, applies that rule). The 0.04 gross-area bound is likewise a practical
+        // ceiling, not a numbered clause.
         val rhoMax = min(MAX_REIN_RATIO, 0.375 * calculateBeta1(fcu) * fc / fsd)
         if (rho > rhoMax) {
-            warnings.add(String.format("SBC 304 §21.2.2 (tension-controlled limit): ρ=%.4f > ρ_max=%.4f — section may be over-reinforced", rho, rhoMax))
+            warnings.add(String.format("Legacy rho ceiling (0.375 beta1 fc'/fsd, no numbered SBC clause): ρ=%.4f > ρ_max=%.4f — section may be over-reinforced", rho, rhoMax))
         }
 
         // ── Minimum reinforcement — SBC 304 §9.6.1.2: greater of
@@ -232,7 +236,9 @@ class SBCJoistSlab : HordiSlabDesign {
         // NB: this engine's span arrives in METERS (see beff line below) — convert to mm.
         val serv = HordiDeemedToSatisfy.sbc(span * 1000.0, totalThickness, fy, supportCondition, loadingApplicability)
         if (!serv.evaluated) {
-            warnings.add("Deflection not assessed: ${serv.summary}")
+            val w = "Deflection check needs the support condition and loading: ${serv.summary}"
+            warnings.add(w)
+            missingInputWarnings.add(w)
         } else if (!serv.safe) {
             warnings.add("Deflection deemed-to-satisfy FAILED: ${serv.summary} — increase depth or satisfy the calculated deflection limits of SBC 304 9.3.2")
         } else {
@@ -241,10 +247,19 @@ class SBCJoistSlab : HordiSlabDesign {
         val isSafe = isGeometrySafe && isShearSafe && isAdequatelyProvided && rho <= rhoMax && serv.evaluated && serv.safe
         val utilizationRatio = if (Vc > 0) designShear / Vc else 2.0
 
+        // Named failures, from the same booleans that set assessedFailure below.
+        val failedCheckReasons = buildList {
+            if (!isGeometrySafe) add("Joist geometry outside the SBC 304 §9.8.1 limits (rib width, overall depth against 3.5 x width, clear spacing, slab over ribs)")
+            if (!isShearSafe) add("Design shear exceeds the concrete capacity, SBC 304 §22.5.6.1 with the §9.8.1.5 joist factor")
+            if (!isAdequatelyProvided) add("Provided reinforcement is below the required area, capped at 4 bars per rib")
+            if (rho > rhoMax) add("Reinforcement ratio above the engine's ceiling (0.375 β1 f'c/fsd, which carries no numbered SBC clause)")
+            if (serv.evaluated && !serv.safe) add("Deflection deemed-to-satisfy check failed, SBC 304 Table 9.3.1.1")
+        }
+
         // ── Code notes ──
         codeNotes.add(CodeReference.SBC.SLAB_ONE_WAY)
         codeNotes.add("SBC 304 §9.8: Joist construction (Hordi/ribbed slab)")
-        codeNotes.add("phi per SBC 304 Table 21.2.1; fc' = 0.8*fcu, fy direct")
+        codeNotes.add("phi per SBC 304 Table 21.2.1(b) shear 0.75 and Table 21.2.2 tension-controlled flexure 0.90; fc' = 0.8*fcu, fy direct")
         codeNotes.add(String.format("fcu=%.0f MPa → fcd=%.1f MPa, fsd=%.1f MPa", fcu, fc, fsd))
         codeNotes.add(String.format("beff=%.0f mm (SBC 304 Table 6.3.2.1), bw=%.0f mm", beff, bw))
         codeNotes.add(String.format("d=%.0f mm, As_req=%.1f mm², As_prov=%.1f mm² (%dΦ%.0f)", d, AsReq, AsProvided, nBars, barDia))
@@ -260,13 +275,15 @@ class SBCJoistSlab : HordiSlabDesign {
             isSafe = isSafe,
             utilizationRatio = utilizationRatio,
             warnings = warnings,
+            missingInputWarnings = missingInputWarnings,
             codeNotes = codeNotes,
             bondClassAssessed = false, // bar surface/bond not assessed by this engine
             barBondClass = barBondClass, // caller selection carried for traceability, NOT assessed
             serviceabilityAssessed = serv.assessed, // Table 9.3.1.1 deemed-to-satisfy performed
-            assessedFailure = !(isGeometrySafe && isShearSafe && rho <= rhoMax) || (serv.evaluated && !serv.safe),
+            assessedFailure = !(isGeometrySafe && isShearSafe && isAdequatelyProvided && rho <= rhoMax) || (serv.evaluated && !serv.safe),
+            failedCheckReasons = failedCheckReasons,
             utilizationIsFailureMarker = !(Vc > 0), // the 2.0 fallback, no measured ratio
-            utilizationMarkerCheck = if (!(Vc > 0)) "shear capacity not assessed (no sourced SBC 304-CR-2018 shear formula)" else null
+            utilizationMarkerCheck = if (!(Vc > 0)) "concrete shear capacity is zero at the entered strength, so no ratio exists" else null
         )
     }
 

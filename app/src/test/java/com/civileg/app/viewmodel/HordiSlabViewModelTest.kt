@@ -129,10 +129,10 @@ class HordiSlabViewModelTest {
     }
 
     // ═══════════════════════════════════════════════════════════════════════
-    // 7. loadCombination affects result
+    // 7. the combination is NOT an engine input - Mu and Vu carry it
     // ═══════════════════════════════════════════════════════════════════════
     @Test
-    fun `different load combinations produce different results`() {
+    fun `load combination does not move the section result, Mu and Vu carry it`() {
         val resultDeadOnly = ecpHordi.designHordiSlab(
             fcu = defaultFcu, fy = defaultFy,
             ribWidth = defaultRibWidth, ribSpacing = defaultRibSpacing,
@@ -147,10 +147,27 @@ class HordiSlabViewModelTest {
             span = defaultSpan, designMoment = defaultMoment, designShear = defaultShear,
             loadCombination = LoadCombination.DEAD_LIVE
         )
-        // Different load combinations may produce different required reinforcement
-        // At minimum, both should produce valid results
-        assertTrue("DEAD_ONLY result should be valid", resultDeadOnly.requiredReinforcement >= 0.0)
-        assertTrue("DEAD_LIVE result should be valid", resultDeadLive.requiredReinforcement >= 0.0)
+        // Every hordi engine accepts loadCombination and only null-guards it: the combination is
+        // applied where the design moment and shear are formed (ECP 1.4D+1.6L, ACI 1.2D+1.6L,
+        // SBC 1.4D+1.7L), not inside the section design. Identical section and identical Mu/Vu must
+        // therefore give identical section results, and the page must not read as if the combination
+        // changed them. Exact equality, so an infinite required area (an unsolvable demand) also compares.
+        assertTrue(
+            "required steel must not depend on the combination",
+            resultDeadOnly.requiredReinforcement == resultDeadLive.requiredReinforcement
+        )
+        assertTrue(
+            "provided steel must not depend on the combination",
+            resultDeadOnly.providedReinforcement == resultDeadLive.providedReinforcement
+        )
+        assertTrue(
+            "shear capacity must not depend on the combination",
+            resultDeadOnly.shearCapacity == resultDeadLive.shearCapacity
+        )
+        assertTrue(
+            "utilization must not depend on the combination",
+            resultDeadOnly.utilizationRatio == resultDeadLive.utilizationRatio
+        )
     }
 
     // ═══════════════════════════════════════════════════════════════════════

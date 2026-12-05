@@ -411,8 +411,17 @@ class PTDesignEngine(private val params: PTCodeParams) {
         notes.add("Allowable transfer tension = ${"%.2f".format(allowTransferTens)} MPa")
         notes.add("Allowable service compression = ${"%.2f".format(allowServiceComp)} MPa")
         notes.add("Allowable service tension = ${"%.2f".format(allowServiceTens)} MPa")
-        if (!transferSafe) notes.add("Transfer stresses exceed limits — increase fci or reduce eccentricity")
-        if (!serviceSafe) notes.add("Service stresses exceed limits — increase prestress or section")
+        val warnings = mutableListOf<String>()
+        if (!transferSafe) {
+            val w = "Transfer stresses exceed limits — increase fci or reduce eccentricity"
+            notes.add(w)
+            warnings.add(w)
+        }
+        if (!serviceSafe) {
+            val w = "Service stresses exceed limits — increase prestress or section"
+            notes.add(w)
+            warnings.add(w)
+        }
 
         return StressCheckResult(
             transferTopCompression = max(0.0, tTopT),
@@ -430,7 +439,8 @@ class PTDesignEngine(private val params: PTCodeParams) {
             isTransferSafe = transferSafe,
             isServiceSafe = serviceSafe,
             criticalLocation = if (!serviceSafe) "Midspan" else "Midspan",
-            notes = notes
+            notes = notes,
+            warnings = warnings
         )
     }
 
@@ -493,15 +503,38 @@ class PTDesignEngine(private val params: PTCodeParams) {
         }
         val muCap = phiFlexure * mn
 
-        // Shear. ECP 203-2025 chapter 5 (5-3-5-2 and 5-3-5-3, printed p.5-18; Eq 5-24 and Eq 5-25-a/b, printed p.5-19):
-        // q_cu is the LESSER of Eq 5-25-a and 5-25-b, which need gamma_ps, the tendon slope beta at the section,
-        // f_pcc, q_d, q_i and Mcr. None of these is an input of this page, so the ECP lane does not assess shear.
-        // The previous ECP result used Vc = 0.24·√(fcu/γc)·b·d + Vp with an ACI-style Av·fy·d/s, which has no clause
-        // behind it (0.24·√(fcu/γc) is the cap q_sub of Eq 4-39, printed p.4-23, not a concrete resistance).
-        val shearAssessed = params.code != DesignCode.ECP
+        // Shear. The ECP lane follows the simplified route of Eq 5-19 and Eq 5-21:
+        // q_u = Q_u/(b d_p) and q_cu = 0.045 sqrt(fcu/gamma_c) + 3.6 Q_u d_p/M_u, with the two bounds the
+        // clause puts on q_cu and the Q_u d_p/M_u not-greater-than-1 condition that belongs to the same item.
+        // d_p for this check is the greater of the distance from the compression face to the tendon centroid
+        // and 0.8 t, which is how the clause defines it for shear. The flexural d_p stays on the real tendon
+        // depth: that floor is a rule of the shear clause, and letting it reach the flexural lever arm would
+        // hand a shallow member capacity it does not have.
+        // No strength-reduction factor is applied here. gamma_c is already inside every sqrt(fcu/gamma_c) term
+        // and the demand is already factored at 1.4 and 1.6, so a phi on top would count the safety twice.
+        // The uncracked expressions need f_pcc, q_d, q_i, Mcr, the tendon slope beta and gamma_ps, which this
+        // page does not take as inputs, so they are named where the simplified route's own conditions fail.
+        val ecpShear = if (params.code == DesignCode.ECP) {
+            ecpShearCheck(
+                fcu = input.fcu,
+                gammaC = params.gammaC,
+                width = b,
+                depth = input.depth,
+                dpTendon = dp,
+                shearDemand = vuReq,
+                momentDemand = muReq,
+                fpe = losses.effectiveStress,
+                tendonArea = aps,
+                fpu = input.fpk,
+                flexuralSteelArea = 0.0,
+                fy = input.fy
+            )
+        } else {
+            null
+        }
         var vcForNote = Double.NaN
-        val shearResult: Pair<StirrupDesign?, Double> = if (!shearAssessed) {
-            Pair(null, Double.NaN)
+        val shearResult: Pair<StirrupDesign?, Double> = if (ecpShear != null) {
+            Pair(null, ecpShear.vcu)
         } else {
             val shearStrength = input.fcu / params.shearStrengthDivisor
             val vcN = params.shearConcreteCoeff * sqrt(max(shearStrength, 1.0)) * b * dp
@@ -542,20 +575,33 @@ class PTDesignEngine(private val params: PTCodeParams) {
         val shearUtil = if (shearCap.isNaN()) Double.NaN else if (shearCap > 0) vuReq / shearCap else 2.0
 
         val notes = mutableListOf<String>()
+        val warnings = mutableListOf<String>()
         notes.add("fps = ${"%.1f".format(fps)} MPa")
         notes.add("a = ${"%.1f".format(a)} mm, dp = ${"%.1f".format(dp)} mm")
         notes.add("εt = ${"%.4f".format(epsT)}, φ = ${"%.2f".format(phiFlexure)}")
         notes.add("φMn = ${"%.1f".format(muCap)} kN.m vs Mu = ${"%.1f".format(muReq)} kN.m")
-        if (shearAssessed) {
-            notes.add("Vc = ${"%.1f".format(vcForNote)} kN, Vs req = ${"%.1f".format(max(0.0, vuReq / params.shearPhi - vcForNote))} kN")
+        if (ecpShear != null) {
+            val shearNotes = ecpShearNotes(ecpShear)
+            notes.addAll(shearNotes.notes)
+            warnings.addAll(shearNotes.warnings)
         } else {
-            notes.add("Shear NOT ASSESSED: ECP 203-2025 5-3-5-3 takes q_cu as the lesser of Eq 5-25-a and 5-25-b, which need γps, the tendon slope β, f_pcc, q_d, q_i and Mcr; these are not inputs of this page. Stirrups are not designed.")
+            notes.add("Vc = ${"%.1f".format(vcForNote)} kN, Vs req = ${"%.1f".format(max(0.0, vuReq / params.shearPhi - vcForNote))} kN")
         }
         if (params.code != DesignCode.ECP && epsT < 0.005) {
-            notes.add("Section is not tension-controlled — increase depth or reduce reinforcement")
+            val w = "Section is not tension-controlled — increase depth or reduce reinforcement"
+            notes.add(w)
+            warnings.add(w)
         }
-        if (flexUtil > 1.0) notes.add("Flexural capacity insufficient — increase Aps or depth")
-        if (shearUtil > 1.0) notes.add("Shear capacity insufficient — increase section or stirrups")
+        if (flexUtil > 1.0) {
+            val w = "Flexural capacity insufficient — increase Aps or depth"
+            notes.add(w)
+            warnings.add(w)
+        }
+        if (ecpShear == null && shearUtil > 1.0) {
+            val w = "Shear capacity insufficient — increase section or stirrups"
+            notes.add(w)
+            warnings.add(w)
+        }
 
         return UltimateStrengthResult(
             flexuralCapacity = muCap,
@@ -566,9 +612,15 @@ class PTDesignEngine(private val params: PTCodeParams) {
             shearUtilization = shearUtil,
             isFlexureSafe = flexUtil <= 1.0,
             isShearSafe = shearUtil <= 1.0,
+            shearVerdict = if (ecpShear != null) ecpShearVerdict(ecpShear) else null,
+            shearVerdictReason = if (ecpShear != null) ecpShearVerdictReason(ecpShear) else "",
+            // This page takes no torsional moment and no closed-stirrup geometry, so torsion has no
+            // input to run on. Null records that; it is not a pass.
+            torsionVerdict = null,
             requiredStirrups = stirrup,
             requiredLongitudinal = aps,
-            notes = notes
+            notes = notes,
+            warnings = warnings
         )
     }
 
@@ -604,7 +656,12 @@ class PTDesignEngine(private val params: PTCodeParams) {
         notes.add("Spalling force = ${"%.1f".format(spalling)} kN")
         notes.add("As,burst = ${"%.0f".format(asBurst)} mm² over ${"%.0f".format(zoneLength)} mm")
         notes.add("Provide ${legs}Ø${dia.toInt()} @ ${"%.0f".format(spacing)} mm")
-        if (!adequate) notes.add("Anchorage reinforcement insufficient — reduce spacing")
+        val warnings = mutableListOf<String>()
+        if (!adequate) {
+            val w = "Anchorage reinforcement insufficient — reduce spacing"
+            notes.add(w)
+            warnings.add(w)
+        }
 
         return AnchorageZoneResult(
             burstingForce = bursting,
@@ -616,7 +673,8 @@ class PTDesignEngine(private val params: PTCodeParams) {
             stirrupLegs = legs,
             zoneLength = zoneLength,
             isAdequate = adequate,
-            notes = notes
+            notes = notes,
+            warnings = warnings
         )
     }
 
@@ -651,7 +709,12 @@ class PTDesignEngine(private val params: PTCodeParams) {
         notes.add("δ_prestress (upward) = ${"%.2f".format(-deltaPrestress)} mm")
         notes.add("δ_long-term = ${"%.2f".format(longTerm)} mm")
         notes.add("Allowable = L/250 = ${"%.2f".format(allowable)} mm")
-        if (total > allowable) notes.add("Deflection exceeds L/250 — increase depth or prestress")
+        val warnings = mutableListOf<String>()
+        if (total > allowable) {
+            val w = "Deflection exceeds L/250 — increase depth or prestress"
+            notes.add(w)
+            warnings.add(w)
+        }
 
         return PTDeflectionResult(
             deadLoadDeflection = deltaDead,
@@ -663,7 +726,8 @@ class PTDesignEngine(private val params: PTCodeParams) {
             allowableDeflection = allowable,
             isSafe = total <= allowable,
             preCamber = deltaPrestress,
-            notes = notes
+            notes = notes,
+            warnings = warnings
         )
     }
 
@@ -759,10 +823,11 @@ class PTDesignEngine(private val params: PTCodeParams) {
                 "Concrete strength ${"%.1f".format(input.fcu)} MPa is below the ${input.exposureClass.displayName} exposure minimum of ${"%.1f".format(input.exposureClass.minFcu)} MPa"
             )
         }
-        warnings.addAll(stressCheck.notes.filter { it.contains("exceed") || it.contains("insufficient") })
-        warnings.addAll(ultimate.notes.filter { it.contains("insufficient") || it.contains("not tension-controlled") || it.contains("NOT ASSESSED") })
-        warnings.addAll(deflection.notes.filter { it.contains("exceeds") })
-        warnings.addAll(anchorage.notes.filter { it.contains("insufficient") })
+        // Each check reports its own warnings on its own result; nothing here reads note text.
+        warnings.addAll(stressCheck.warnings)
+        warnings.addAll(ultimate.warnings)
+        warnings.addAll(deflection.warnings)
+        warnings.addAll(anchorage.warnings)
 
         val strengthName = if (params.code == DesignCode.ECP) "fcu" else "f'c"
         val transferName = if (params.code == DesignCode.ECP) "fci" else "f'ci"
@@ -775,8 +840,10 @@ class PTDesignEngine(private val params: PTCodeParams) {
         InputGuard.finite("flexuralCapacity", ultimate.flexuralCapacity)
         InputGuard.finite("totalDeflection", deflection.totalDeflection)
 
+        // assessedChecksPassed, not overallSafe: an unassessed torsion check is reported through
+        // PostTensionedResult.assessment as INCOMPLETE and must not read as a failure here.
         val isSafe = prestress.isAdequate && stressCheck.overallSafe &&
-            ultimate.overallSafe && deflection.isSafe && anchorage.isAdequate
+            ultimate.assessedChecksPassed && deflection.isSafe && anchorage.isAdequate
 
         return PostTensionedResult(
             input = designInput,
@@ -826,7 +893,10 @@ val ECP_PT_PARAMS = PTCodeParams(
     shrinkageStrain = 0.0003,
     creepCoefficient = 2.0,
     flexurePhi = 0.90,
-    shearPhi = 0.75,
+    // No strength-reduction factor for ECP shear: gamma_c sits inside every sqrt(fcu/gamma_c) term and the
+    // demand is already factored, so a phi here would count the safety twice. Kept at 1.0 so it cannot be
+    // read as a live 0.75 by the next caller.
+    shearPhi = 1.0,
     deadFactor = 1.40,
     liveFactor = 1.60,
     cylinderFactor = 0.80,
@@ -866,3 +936,193 @@ val ACI_PT_PARAMS = PTCodeParams(
 
 /** معاملات SBC 304-2018 (يتبع ACI) */
 val SBC_PT_PARAMS = ACI_PT_PARAMS.copy(code = DesignCode.SBC)
+
+
+/**
+ * ECP shear check for a prestressed section: Eq 5-19 for the shear stress demand, Eq 5-21 for the
+ * concrete resistance with the two bounds the clause puts on it, and the Q_u d_p/M_u
+ * not-greater-than-1 condition that belongs to the same item.
+ *
+ * Stresses are N/mm2, forces kN, lengths mm. When the gate or the moment condition is not met the
+ * resistance fields are NaN, because the clause does not permit the simplified equation for that
+ * member and no verdict may be produced from it.
+ */
+internal data class EcpShearCheck(
+    val dpShear: Double,
+    val dpTendon: Double,
+    val depth: Double,
+    val shearDemand: Double,
+    val qu: Double,
+    val quMax: Double,
+    val quAtCap: Double,
+    val quOverQuMax: Double,
+    val quMaxCapped: Boolean,
+    val momentRatio: Double,
+    val momentConditionMet: Boolean,
+    val qcuRaw: Double,
+    val qcuLower: Double,
+    val qcuUpper: Double,
+    val qcu: Double,
+    val vcu: Double,
+    val utilization: Double,
+    val fpe: Double,
+    val fpeOverFpu: Double,
+    val gatePrestressForce: Double,
+    val gateResistance: Double,
+    val gateRatio: Double,
+    val gatePass: Boolean,
+    val sectionAdequate: Boolean,
+    val applicable: Boolean
+) {
+    val webReinforcementRequired: Boolean get() = applicable && utilization > 1.0
+}
+
+internal fun ecpShearCheck(
+    fcu: Double,
+    gammaC: Double,
+    width: Double,
+    depth: Double,
+    dpTendon: Double,
+    shearDemand: Double,
+    momentDemand: Double,
+    fpe: Double,
+    tendonArea: Double,
+    fpu: Double,
+    flexuralSteelArea: Double,
+    fy: Double
+): EcpShearCheck {
+    val s = sqrt(max(fcu / gammaC, 1e-9))
+    // Eq 5-19 defines d_p for this check as the greater of the tendon centroid depth and 0.8 t.
+    val dpShear = max(dpTendon, 0.8 * depth)
+    val qu = if (width * dpShear > 0.0) shearDemand * 1000.0 / (width * dpShear) else Double.NaN
+    val quAtCap = 0.75 * s
+    val quMax = minOf(quAtCap, 4.50)
+    val momentRatio =
+        if (momentDemand > 0.0) shearDemand * 1000.0 * dpShear / (momentDemand * 1e6) else Double.NaN
+    val momentConditionMet = !momentRatio.isNaN() && momentRatio <= 1.0
+    val qcuLower = 0.16 * s
+    val qcuUpper = 0.375 * s
+    val qcuRaw = if (momentRatio.isNaN()) Double.NaN else 0.045 * s + 3.6 * momentRatio
+    val gatePrestressForce = fpe * tendonArea / 1000.0
+    val gateResistance = 0.40 * (flexuralSteelArea * fy + tendonArea * fpu) / 1000.0
+    val gatePass = gatePrestressForce > gateResistance
+    val applicable = gatePass && momentConditionMet
+    val qcu = if (applicable) qcuRaw.coerceIn(qcuLower, qcuUpper) else Double.NaN
+    val vcu = if (applicable) qcu * width * dpShear / 1000.0 else Double.NaN
+    val utilization = if (applicable && qcu > 0.0) qu / qcu else Double.NaN
+    return EcpShearCheck(
+        dpShear = dpShear,
+        dpTendon = dpTendon,
+        depth = depth,
+        shearDemand = shearDemand,
+        qu = qu,
+        quMax = quMax,
+        quAtCap = quAtCap,
+        quOverQuMax = if (quMax > 0.0) qu / quMax else Double.NaN,
+        quMaxCapped = quAtCap > 4.50,
+        momentRatio = momentRatio,
+        momentConditionMet = momentConditionMet,
+        qcuRaw = qcuRaw,
+        qcuLower = qcuLower,
+        qcuUpper = qcuUpper,
+        qcu = qcu,
+        vcu = vcu,
+        utilization = utilization,
+        fpe = fpe,
+        fpeOverFpu = if (fpu > 0.0) fpe / fpu else Double.NaN,
+        gatePrestressForce = gatePrestressForce,
+        gateResistance = gateResistance,
+        gateRatio = if (gateResistance > 0.0) gatePrestressForce / gateResistance else Double.NaN,
+        gatePass = gatePass,
+        sectionAdequate = !qu.isNaN() && qu <= quMax,
+        applicable = applicable
+    )
+}
+
+/**
+ * The three outcomes the ECP shear route can produce. isShearSafe stays false for everything except
+ * SAFE, so a reader that only knows the boolean can never mistake a requirement or a failed section
+ * for a pass.
+ */
+enum class EcpShearVerdict {
+    SAFE,
+    WEB_REINFORCEMENT_REQUIRED,
+    SECTION_INADEQUATE
+}
+
+/**
+ * The verdict for the ECP shear route. A section over q*u,max is inadequate whatever the web
+ * reinforcement, so that outcome is decided first. Null means the clause produced no verdict: either
+ * this is not the ECP lane, or the gate and the moment condition did not both hold, and in that case
+ * the note names the inputs the uncracked route needs instead of inventing a verdict.
+ */
+internal fun ecpShearVerdict(c: EcpShearCheck): EcpShearVerdict? = when {
+    !c.sectionAdequate -> EcpShearVerdict.SECTION_INADEQUATE
+    !c.applicable -> null
+    c.utilization > 1.0 -> EcpShearVerdict.WEB_REINFORCEMENT_REQUIRED
+    else -> EcpShearVerdict.SAFE
+}
+
+/**
+ * One sentence for the shear row, built where the numbers already exist so that no reader has to
+ * recompute anything. It says which case governed, and in the web-reinforcement case what is missing.
+ */
+internal fun ecpShearVerdictReason(c: EcpShearCheck): String = when {
+    !c.sectionAdequate ->
+        "qu = ${"%.3f".format(c.qu)} N/mm2 exceeds q*u,max = ${"%.3f".format(c.quMax)} N/mm2: the section is inadequate whatever the web reinforcement"
+    !c.applicable && !c.gatePass ->
+        "the Eq 5-21 gate is not met: fpe Ap = ${"%.1f".format(c.gatePrestressForce)} kN against 0.40 (As fy + Ap fpu) = ${"%.1f".format(c.gateResistance)} kN, so the clause requires the uncracked expressions"
+    !c.applicable ->
+        "Qu dp/Mu = ${"%.3f".format(c.momentRatio)} exceeds 1.0, so the clause requires the uncracked expressions"
+    c.utilization > 1.0 ->
+        "qu/qcu = ${"%.2f".format(c.utilization)}: web reinforcement required, and qsu needs f_pcc, qd, qi, Mcr, the tendon slope beta and gammaps, which this page does not take"
+    else ->
+        "qu/qcu = ${"%.2f".format(c.utilization)}: concrete alone carries the shear"
+}
+
+internal data class EcpShearNotes(val notes: List<String>, val warnings: List<String>)
+
+internal fun ecpShearNotes(c: EcpShearCheck): EcpShearNotes {
+    val out = mutableListOf<String>()
+    val warn = mutableListOf<String>()
+    fun info(s: String) { out.add(s) }
+    fun warnIt(s: String) { info(s); warn.add(s) }
+    val uncracked = "f_pcc, qd, qi, Mcr, the tendon slope beta and gammaps"
+    if (c.gatePass) {
+        info("Eq 5-21 gate: fpe = ${"%.1f".format(c.fpe)} MPa, fpe/fpu = ${"%.3f".format(c.fpeOverFpu)} > 0.40 - satisfied")
+        info("Gate forces: fpe Ap = ${"%.1f".format(c.gatePrestressForce)} kN > 0.40 (As fy + Ap fpu) = ${"%.1f".format(c.gateResistance)} kN, ratio ${"%.2f".format(c.gateRatio)} (As = 0, tendon-only section)")
+    } else {
+        warnIt("Eq 5-21 gate: fpe Ap = ${"%.1f".format(c.gatePrestressForce)} kN <= 0.40 (As fy + Ap fpu) = ${"%.1f".format(c.gateResistance)} kN, fpe/fpu = ${"%.3f".format(c.fpeOverFpu)}. The clause does not permit this equation for this member; it requires the uncracked expressions, which need $uncracked. These are not inputs of this page.")
+    }
+    if (c.dpShear > c.dpTendon + 1e-9) {
+        info("dp = ${"%.1f".format(c.dpShear)} mm for shear (0.8 t floor; tendon centroid at ${"%.1f".format(c.dpTendon)} mm)")
+    } else {
+        info("dp = ${"%.1f".format(c.dpShear)} mm for shear (tendon centroid ${"%.1f".format(c.dpTendon)} mm governs over 0.8 t = ${"%.1f".format(0.8 * c.depth)} mm)")
+    }
+    val capText = if (c.quMaxCapped) "4.50 cap governs" else "4.50 cap not reached"
+    val quText = if (c.sectionAdequate) "OK" else "EXCEEDS"
+    info("qu = ${"%.3f".format(c.qu)} N/mm2, q*u,max = ${"%.3f".format(c.quMax)} N/mm2 (0.75 sqrt(fcu/gammac) = ${"%.3f".format(c.quAtCap)}, $capText) - qu/q*u,max = ${"%.3f".format(c.quOverQuMax)} $quText")
+    if (c.momentConditionMet) {
+        info("Qu dp/Mu = ${"%.3f".format(c.momentRatio)} <= 1.0 - Eq 5-21 condition satisfied")
+    } else {
+        warnIt("Qu dp/Mu = ${"%.3f".format(c.momentRatio)} > 1.0: the equation's stated condition is not met. The clause requires the uncracked expressions, which need $uncracked. These are not inputs of this page.")
+    }
+    if (c.applicable) {
+        val boundText = when {
+            c.qcuRaw < c.qcuLower -> "; lower bound 0.16 sqrt(fcu/gammac) = ${"%.3f".format(c.qcuLower)} N/mm2 governs"
+            c.qcuRaw > c.qcuUpper -> "; upper bound 0.375 sqrt(fcu/gammac) = ${"%.3f".format(c.qcuUpper)} N/mm2 governs"
+            else -> "; neither bound reached"
+        }
+        info("qcu = 0.045 sqrt(fcu/gammac) + 3.6 Qu dp/Mu = ${"%.3f".format(c.qcuRaw)} N/mm2$boundText")
+        info("qcu = ${"%.3f".format(c.qcu)} N/mm2, Vcu = qcu b dp = ${"%.1f".format(c.vcu)} kN vs Qu = ${"%.1f".format(c.shearDemand)} kN, qu/qcu = ${"%.2f".format(c.utilization)}")
+        if (c.utilization > 1.0) {
+            warnIt("qu/qcu = ${"%.2f".format(c.utilization)} - web reinforcement required; its contribution qsu = qu - qcu(cracked) needs $uncracked, which this page does not take as inputs")
+        } else {
+            info("qu/qcu = ${"%.2f".format(c.utilization)} - concrete alone carries the shear; no web reinforcement required by this clause")
+        }
+    }
+    if (!c.sectionAdequate) {
+        warnIt("qu = ${"%.3f".format(c.qu)} N/mm2 exceeds q*u,max = ${"%.3f".format(c.quMax)} N/mm2: the section is inadequate whatever the web reinforcement - increase the depth or the web width")
+    }
+    return EcpShearNotes(out, warn)
+}

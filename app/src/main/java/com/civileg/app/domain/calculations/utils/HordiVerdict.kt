@@ -12,25 +12,39 @@ object HordiVerdict {
 
     data class Verdict(val kind: Kind, val failReasons: List<String>, val inputsNeeded: List<String>)
 
-    /** Warnings that mean "an input or condition is missing", never a failed check. */
-    fun isMissingInputWarning(w: String) =
-        w.startsWith("Bar surface/bond class UNKNOWN") || w.startsWith("Deflection not assessed") || w.startsWith("Enter the inputs for the deflection check") || w.startsWith("Shear capacity NOT ASSESSED") ||
-            w.startsWith("ASSUMED INPUT") || w.contains("NOT MET with the assumed 50 mm topping")
-
     /**
      * Structured: uses [SlabDesignResult.assessedFailure], never warning text, to decide FAIL.
-     * Legacy results (flag null): isSafe=false with bond AND deflection both assessed can only be a
-     * failed check, so FAIL; otherwise INCOMPLETE. Warning text is used only to LIST reasons.
+     * Legacy results (flag null): isSafe=false with bond assessed and a deflection that is both computed
+     * and a code acceptance can only be a failed check, so FAIL; otherwise INCOMPLETE. Missing-input
+     * warnings are read from the structured [SlabDesignResult.missingInputWarnings] the engine filled,
+     * never from warning text.
      */
     fun classify(res: SlabDesignResult, extraFailReasons: List<String> = emptyList()): Verdict {
-        val failed = res.assessedFailure ?: (!res.isSafe && res.bondClassAssessed && res.serviceabilityAssessed)
+        val failed = res.assessedFailure
+            ?: (!res.isSafe && res.bondClassAssessed && res.serviceabilityAssessed && res.serviceabilityCodeAcceptance != false)
+        // The engine marks its own missing-input warnings on the result; nothing here reads text.
+        val missingInputs = (res.missingInputWarnings ?: emptyList()).toSet()
         val fails = buildList {
-            if (failed) addAll(res.warnings.filterNot { isMissingInputWarning(it) })
+            if (failed) {
+                // The engine names the checks that failed. Only when it names none (a payload that
+                // predates the field) does this fall back to the warning list, and even then a
+                // missing-input sentence is never listed as a reason.
+                val named = res.failedCheckReasons
+                if (!named.isNullOrEmpty()) addAll(named) else addAll(res.warnings.filterNot { it in missingInputs })
+            }
             addAll(extraFailReasons)
         }.distinct()
         val needed = buildList {
             if (!res.bondClassAssessed) add("Declare the bar surface/bond class (plain or deformed)")
-            if (!res.serviceabilityAssessed) add("Declare support condition and ordinary loading for the deflection check, or compute deflection")
+            if (!res.serviceabilityAssessed) {
+                add("Declare support condition and ordinary loading for the deflection check, or compute deflection")
+            } else if (res.serviceabilityCodeAcceptance == false) {
+                // The ratio was computed, so telling the engineer to declare an input he already declared
+                // would send him to change something that is correct. What is open is the acceptance.
+                add("The deflection was approximated by applying the beam table to a joist, which is not a " +
+                    "code acceptance: neither SBC 304-CR 2018 nor ACI 318M-14 states a deemed-to-satisfy " +
+                    "deflection table for joists. Verify the deflection separately.")
+            }
         }
         val kind = when {
             failed || extraFailReasons.isNotEmpty() -> Kind.FAIL

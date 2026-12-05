@@ -2,7 +2,9 @@ package com.civileg.app.utils.exporters
 
 import android.content.Context
 import android.graphics.Bitmap
+import com.civileg.app.domain.calculations.base.posttensioned.PTAssessment
 import com.civileg.app.domain.calculations.base.posttensioned.PostTensionedResult
+import com.civileg.app.domain.calculations.base.posttensioned.TorsionVerdict
 import com.civileg.app.utils.DxfExporter
 import com.civileg.app.utils.DxfDrawable
 import com.civileg.app.utils.ExcelExporter
@@ -43,6 +45,9 @@ object PostTensionedExporter {
         val us = result.ultimateStrength
         val sc = result.stressCheck
         val df = result.deflection
+        // An unassessed check makes the banner PRELIMINARY, never SAFE and never UNSAFE.
+        val exportConfig =
+            if (result.assessment == PTAssessment.INCOMPLETE) config.copy(assessmentPending = true) else config
 
         val inputs = linkedMapOf(
             "Element Type" to i.elementType.displayName,
@@ -113,6 +118,13 @@ object PostTensionedExporter {
             SafetyCheck(
                 "Shear Capacity", us.requiredShear, us.shearCapacity, "kN",
                 us.isShearSafe, "Ultimate limit state"
+            ),
+            // NaN, not zero: the reporter prints "---" for a value that does not exist, and a
+            // 0.00 against 0.00 beside NOT ASSESSED would read as a comparison.
+            SafetyCheck(
+                "Torsion", Double.NaN, Double.NaN, "kN·m",
+                us.torsionVerdict == TorsionVerdict.ASSESSED_SAFE, "Ultimate limit state",
+                notAssessed = us.torsionVerdict == null
             ),
             SafetyCheck(
                 "Anchorage Zone", result.anchorageZone.burstingForce,
@@ -200,7 +212,7 @@ object PostTensionedExporter {
             calculationSteps = steps,
             bbsRows = bbs,
             boqRows = boq,
-            config = config,
+            config = exportConfig,
             outputPath = outputPath
         )
     }
@@ -337,7 +349,10 @@ object PostTensionedExporter {
         row("Concrete volume", f(result.quantity.concreteVolume), "m3")
         row("PT tendon weight", f(result.quantity.ptTendonWeight), "kg")
         row("Estimated cost", f(result.quantity.totalCost), "")
-        row("Overall status", if (result.isSafe) "SAFE" else "UNSAFE", "")
+        // The overall row states the assessment, not the boolean: an unassessed check is INCOMPLETE
+        // with its reason, never UNSAFE, and a failed check is FAIL.
+        row("Overall status", result.assessment.name, "")
+        result.assessmentReasons.forEach { row("Status note", it, "") }
         result.warnings.forEach { row("Warning", it, "") }
 
         return ExcelExporter.exportTextCsv(context, fileName, sb.toString())

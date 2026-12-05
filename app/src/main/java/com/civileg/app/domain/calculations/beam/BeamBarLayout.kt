@@ -12,7 +12,10 @@ import kotlin.math.floor
  *  - same book: with more than one row every upper bar sits above a lower bar; arrangements for n = 3, 4, 5
  *    (n = 4 with 7 bars is marked "not a symmetric section"); two diameters only if consecutive in 12,16,18,20,22,25,
  *    larger bars in the corners, at least 2 bars of each diameter, symmetric as far as possible.
- *  - The 3-row, 2-per-row and diameter-table limits are the design reference's (ECP path only); SBC 304 / ACI give none, so none is applied there.
+ *  - The 2-per-row and 3-row limits are app rules and are applied on every code, because a single-bar row is
+ *    not a designable section for this app. SBC 304-CR 2018 and ACI 318M-14 state no minimum bar count -
+ *    their bar-layout clauses set clear spacing and layer contact - so the 2-per-row rule is cited to no
+ *    clause and must never be. The diameter table is the design reference's and applies on the ECP path.
  *  - SBC 304-CR 2018 25.2.1: clear spacing in a layer at least the greatest of 25 mm, db and 4/3 dagg;
  *    25.2.2: upper layers directly above the lower layer with at least 25 mm clear between layers.
  */
@@ -87,9 +90,10 @@ object BeamBarLayout {
         val centroid = if (rows.isEmpty()) first else rows.indices.sumOf { rows[it] * centres[it] } / total
         var problem: String? = null
         val ecp = code == Code.ECP
-        val src = if (code == Code.ECP) "the design reference" else "SBC 304-CR 2018 25.2.1 and 25.2.2"
         if (ecp && dia !in DIAMETERS) problem = "Bar dia $dia mm is not in 12, 16, 18, 20, 22, 25 mm (the design reference)."
-        else if (n < MIN_BARS_PER_ROW) problem = "Width ${"%.0f".format(widthMm)} mm holds only $n bar of dia $dia mm in a row; at least $MIN_BARS_PER_ROW are needed ($src). Widen the section or use a smaller bar."
+        else if (n < MIN_BARS_PER_ROW) problem = "At least two bars per row are needed to form a designable section. " +
+            "This is an app rule, not a code one: the SBC clear-spacing clauses set spacing and layer contact, " +
+            "not a minimum bar count. Widen the rib or reduce the cover."
         else if (ecp && total < MIN_BARS_PER_ROW) problem = "At least $MIN_BARS_PER_ROW bars are required in a row (the design reference)."
         else if (ecp && rows.size > MAX_ROWS) problem = "$total bars of dia $dia mm need ${rows.size} rows at $n per row; at most $MAX_ROWS rows are allowed (the design reference). Use fewer, larger bars or widen the section."
         else if (ecp && rows.size > 1 && rows.last() < MIN_BARS_PER_ROW) problem = "The upper row would hold ${rows.last()} bar; at least $MIN_BARS_PER_ROW per row (the design reference)."

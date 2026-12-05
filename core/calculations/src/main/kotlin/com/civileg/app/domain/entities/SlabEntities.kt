@@ -141,10 +141,18 @@ data class SlabDesignResult(
      * non-declaration. A non-null value is the SELECTION, not an assessment:
      * engines that do not consume it still carry it with assessed=false. */
     val barBondClass: BarBondClass? = null,
-    /** Deflection/serviceability qualification. FALSE everywhere today: no
-     * hordi engine performs a deflection check. The absence is explicit, not
-     * a silent pass — even with a declared bond class. */
+    /** Deflection/serviceability qualification: TRUE when the engine evaluated a span/depth ratio
+     * (a deemed-to-satisfy table applied to this member). FALSE when the check did not run because an
+     * input is missing or the table does not reach the member. It says the ratio was computed, not that
+     * the code accepts it: that distinction is [serviceabilityCodeAcceptance]. */
     val serviceabilityAssessed: Boolean = false,
+    /** TRUE when the deflection check that ran is a code acceptance for this member. FALSE when the
+     * ratio came from applying a table that does not cover it - the SBC 304-CR 2018 and ACI 318M-14
+     * beam table applied to a joist - which is an approximation and keeps the verdict INCOMPLETE.
+     * NULL on payloads that predate the field: a legacy result recorded only whether the check was
+     * assessed, and its verdict must keep the meaning it had when it was written, so a recorded
+     * failure can never be downgraded to an unassessed check by reopening it. */
+    val serviceabilityCodeAcceptance: Boolean? = null,
     /** Structured: TRUE when an actually assessed check failed (flexure, shear, geometry,
      * adopted steel, or a declared deflection check). FALSE when every assessed check passed
      * (missing inputs may still block acceptance). NULL = the engine did not report it (legacy). */
@@ -167,7 +175,16 @@ data class SlabDesignResult(
      * (two-way strips: both directions are main steel) or not implemented. */
     val secondaryReinforcement: Double = 0.0,
     val secondaryBarDiameter: Double = 0.0,
-    val secondaryBarSpacing: Double = 0.0
+    val secondaryBarSpacing: Double = 0.0,
+    /** Warnings that mean an input or condition is missing, so they can never be read as a failed
+     *  check. The engine that produced the result fills this list; readers classify from it and never
+     *  from warning text. NULL on payloads that predate the field. */
+    val missingInputWarnings: List<String>? = null,
+    /** The checks that failed, named by the engine that ran them, filled whenever the engine sets
+     *  [assessedFailure]. A verdict reads this and never a warning list, so a failed check cannot lose
+     *  its reason by also appearing among the missing-input warnings. NULL on payloads that predate
+     *  the field; readers then fall back to the warning list. */
+    val failedCheckReasons: List<String>? = null
 ) : Parcelable {
     /** Engineering acceptance: the numeric aggregate AND every qualification
      * dimension. Derived, never stored — it cannot drift from its components

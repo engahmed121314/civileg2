@@ -317,18 +317,20 @@ class HordiSlabViewModel @Inject constructor(
                     "Selected Reference Basis" to params.referenceBasis.edition
                 )
 
-                val resultsMap = mapOf(
-                    "Required As" to com.civileg.app.utils.DesignNumberFormat.areaMm2(res.requiredReinforcement, 2),
-                    "Provided As" to "${"%.2f".format(res.providedReinforcement)} mm²",
-                    "Bar Diameter" to "${res.barDiameter} mm",
-                    "Rib Pitch (not bar spacing)" to "${params.ribSpacing} mm",
-                    "Min Thickness" to "${res.minThickness} mm",
-                    "Shear Capacity (concrete only)" to (if (res.shearCapacity.isFinite()) "${"%.1f".format(res.shearCapacity)} kN" else "NOT ASSESSED"),
-                    "Utilization" to (if (!res.shearCapacity.isFinite()) "NOT ASSESSED - shear capacity has no sourced formula for the selected code" else (com.civileg.app.domain.calculations.utils.HordiUtilizationDisplay.displayRatio(res)?.let { com.civileg.app.utils.DesignNumberFormat.percent(it, 1) } ?: ("n/a - a check failed (see Verdict): " + (com.civileg.app.domain.calculations.utils.HordiUtilizationDisplay.markerCheckName(res) ?: "check not named by the engine")))),
-                    "Engine Check" to if (verdictFailReasons().isEmpty()) "PASS" else "FAIL",
-                    "Detailing Status" to com.civileg.app.domain.calculations.utils.HordiReviewTakeoff.LIMITATION,
-                    "Verdict" to if (verdictFailReasons().isEmpty()) "INCOMPLETE - adopted detailing not issued" else "FAIL - " + verdictFailReasons().joinToString("; ")
-                )
+                // Every basis now computes its own concrete shear capacity from its own code text, so the shear row
+                // and the utilization row print for every selection and no row stands in for a check that never ran.
+                val resultsMap: Map<String, String> = buildMap {
+                    put("Required As", com.civileg.app.utils.DesignNumberFormat.areaMm2(res.requiredReinforcement, 2))
+                    put("Provided As", "${"%.2f".format(res.providedReinforcement)} mm²")
+                    put("Bar Diameter", "${res.barDiameter} mm")
+                    put("Rib Pitch (not bar spacing)", "${params.ribSpacing} mm")
+                    put("Min Thickness", "${res.minThickness} mm")
+                    put("Shear Capacity (concrete only)", "${"%.1f".format(res.shearCapacity)} kN")
+                    put("Utilization", com.civileg.app.domain.calculations.utils.HordiUtilizationDisplay.displayRatio(res)?.let { com.civileg.app.utils.DesignNumberFormat.percent(it, 1) } ?: ("n/a - a check failed (see Verdict): " + (com.civileg.app.domain.calculations.utils.HordiUtilizationDisplay.markerCheckName(res) ?: "check not named by the engine")))
+                    put("Engine Check", if (verdictFailReasons().isEmpty()) "PASS" else "FAIL")
+                    put("Detailing Status", com.civileg.app.domain.calculations.utils.HordiReviewTakeoff.LIMITATION)
+                    put("Verdict", if (verdictFailReasons().isEmpty()) "INCOMPLETE - adopted detailing not issued" else "FAIL - " + verdictFailReasons().joinToString("; "))
+                }
 
                 val specificReview = if (params.referenceBasis == com.civileg.app.domain.calculations.utils.RcReferenceBasis.ECP_2025)
                     com.civileg.app.domain.calculations.ecp.ECP2020JoistCaseReview.review(params.detailCase,

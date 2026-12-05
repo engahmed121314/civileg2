@@ -8,6 +8,13 @@ import com.civileg.app.domain.calculations.base.posttensioned.PTSupportType
 import com.civileg.app.domain.calculations.base.posttensioned.PTTendonType
 import com.civileg.app.domain.calculations.base.posttensioned.PostTensionedElementType
 import com.civileg.app.domain.calculations.base.posttensioned.PostTensionedInput
+import com.civileg.app.domain.calculations.base.posttensioned.EcpShearVerdict
+import com.civileg.app.domain.calculations.base.posttensioned.PTAssessment
+import com.civileg.app.domain.calculations.base.posttensioned.TorsionVerdict
+import com.civileg.app.domain.calculations.base.posttensioned.ecpShearCheck
+import com.civileg.app.domain.calculations.base.posttensioned.ecpShearNotes
+import com.civileg.app.domain.calculations.base.posttensioned.ecpShearVerdict
+import com.civileg.app.domain.calculations.base.posttensioned.ecpShearVerdictReason
 import com.civileg.app.domain.calculations.ecp.ECPPostTensioned
 import com.civileg.app.domain.calculations.sbc.SBCPostTensioned
 import com.civileg.app.domain.entities.DesignCode
@@ -210,24 +217,175 @@ class PostTensionedTest {
         val wDead = input.totalDeadLoad()
         val expectedMu = (1.4 * wDead + 1.6 * input.liveLoad) * input.span * input.span / 8.0
         assertEquals(expectedMu, ultimate.requiredMoment, 1e-3)
-        // ECP lane: shear is not assessed (see PTDesignEngine), so there is no stirrup design to return.
+        // ECP lane: stirrups are not designed on this page, so there is no stirrup design to return.
         assertNull(ultimate.requiredStirrups)
         assertNotNull(aci.checkUltimateStrength(input, aci.calculateLosses(input)).requiredStirrups)
     }
 
     @Test
-    fun `ECP shear is not assessed because ECP 203-2025 Eq 5-25 inputs are not on the page`() {
-        // ECP 5-3-5-3 / Eq 5-25-a,b (printed p.5-19) need gamma_ps, beta, f_pcc, q_d, q_i, Mcr: not inputs here.
-        // Before: Vc = 0.24·√(fcu/1.5)·b·dp + Vp, e.g. fcu 40, b 300, dp 500 -> 0.24·5.164·300·500/1000 = 185.9 kN
-        // (+ Vp), a number with no clause behind it. Now: capacity and utilization are NaN, stirrups null, shear not safe.
+    fun `ECP shear follows the simplified route and reports a finite capacity`() {
+        // Eq 5-19 and Eq 5-21 need only fcu, gamma_c, b, d_p, Q_u, M_u, fpe and the tendon area, all of which
+        // the page carries, so the ECP lane assesses shear. No phi is applied: gamma_c is inside every
+        // sqrt(fcu/gamma_c) term and the demand is already factored at 1.4 and 1.6.
         val input = beamInput()
         val ultimate = ecp.checkUltimateStrength(input, ecp.calculateLosses(input))
         assertTrue(ultimate.requiredShear > 0.0)
-        assertTrue(ultimate.shearCapacity.isNaN())
-        assertTrue(ultimate.shearUtilization.isNaN())
+        assertTrue(ultimate.shearCapacity > 0.0)
+        assertTrue(ultimate.shearUtilization.isFinite())
+        assertEquals(ultimate.requiredShear / ultimate.shearCapacity, ultimate.shearUtilization, 1e-9)
         assertNull(ultimate.requiredStirrups)
-        assertFalse(ultimate.isShearSafe)
-        assertTrue(ultimate.notes.any { it.contains("NOT ASSESSED") })
+        assertTrue(ultimate.notes.any { it.contains("Eq 5-21 gate") })
+        assertTrue(ultimate.notes.any { it.contains("for shear") })
+        assertTrue(ultimate.notes.none { it.contains("NOT ASSESSED") })
+    }
+
+    @Test
+    fun `ECP shear hand case 1 - the 0_8 t floor governs on a shallow beam`() {
+        // 300 x 800, tendon centroid at 400 mm, Q_u 227 kN, M_u 567.5 kN.m, fcu 40, gamma_c 1.5,
+        // fpe 1039.1 MPa, Ap 592.2 mm2, fpu 1860 MPa. Hand calculation:
+        //   d_p = max(400, 0.8 x 800) = 640
+        //   q_u = 227000 / (300 x 640) = 1.182292
+        //   Q_u d_p / M_u = 227000 x 640 / 567.5e6 = 0.256000
+        //   q_cu = 0.045 x 5.163978 + 3.6 x 0.256 = 1.153979, inside the bounds 0.826236 and 1.936492
+        //   V_cu = 1.153979 x 300 x 640 / 1000 = 221.564 kN, q_u / q_cu = 1.024535 -> web reinforcement required
+        val c = ecpShearCheck(
+            fcu = 40.0, gammaC = 1.5, width = 300.0, depth = 800.0, dpTendon = 400.0,
+            shearDemand = 227.0, momentDemand = 567.5, fpe = 1039.1, tendonArea = 592.2,
+            fpu = 1860.0, flexuralSteelArea = 0.0, fy = 400.0
+        )
+        assertEquals(640.0, c.dpShear, 1e-9)
+        assertEquals(1.182292, c.qu, 1e-6)
+        assertEquals(3.872983, c.quMax, 1e-6)
+        assertEquals(0.305266, c.quOverQuMax, 1e-6)
+        assertEquals(0.256000, c.momentRatio, 1e-9)
+        assertEquals(1.153979, c.qcuRaw, 1e-6)
+        assertEquals(1.153979, c.qcu, 1e-6)
+        assertEquals(221.56397, c.vcu, 1e-4)
+        assertEquals(1.024535, c.utilization, 1e-6)
+        assertEquals(615.35502, c.gatePrestressForce, 1e-3)
+        assertEquals(440.5968, c.gateResistance, 1e-3)
+        assertEquals(0.558656, c.fpeOverFpu, 1e-6)
+        assertTrue(c.gatePass)
+        assertTrue(c.applicable)
+        assertTrue(c.sectionAdequate)
+        assertTrue(c.webReinforcementRequired)
+        val notes = ecpShearNotes(c).notes
+        assertTrue(notes.any { it.contains("0.8 t floor") })
+        assertTrue(notes.any { it.contains("web reinforcement required") })
+        assertTrue(ecpShearNotes(c).warnings.any { it.contains("web reinforcement required") })
+        assertTrue(notes.any { it.contains("Qu dp/Mu = 0.256 <= 1.0") })
+    }
+
+    @Test
+    fun `ECP shear hand case 2 - the tendon centroid governs on a deep beam`() {
+        // 300 x 1200, tendon centroid at 1100 mm, Q_u 248 kN, M_u 620 kN.m, everything else as case 1.
+        //   d_p = max(1100, 0.8 x 1200 = 960) = 1100
+        //   q_u = 248000 / (300 x 1100) = 0.751515
+        //   Q_u d_p / M_u = 248000 x 1100 / 620e6 = 0.44
+        //   q_cu = 0.045 x 5.163978 + 3.6 x 0.44 = 1.816379, inside the bounds
+        //   V_cu = 1.816379 x 300 x 1100 / 1000 = 599.405 kN, q_u / q_cu = 0.413744 -> no web reinforcement
+        val c = ecpShearCheck(
+            fcu = 40.0, gammaC = 1.5, width = 300.0, depth = 1200.0, dpTendon = 1100.0,
+            shearDemand = 248.0, momentDemand = 620.0, fpe = 1039.1, tendonArea = 592.2,
+            fpu = 1860.0, flexuralSteelArea = 0.0, fy = 400.0
+        )
+        assertEquals(1100.0, c.dpShear, 1e-9)
+        assertEquals(0.751515, c.qu, 1e-6)
+        assertEquals(0.440000, c.momentRatio, 1e-9)
+        assertEquals(1.816379, c.qcuRaw, 1e-6)
+        assertEquals(1.816379, c.qcu, 1e-6)
+        assertEquals(599.40507, c.vcu, 1e-4)
+        assertEquals(0.413744, c.utilization, 1e-6)
+        assertTrue(c.applicable)
+        assertTrue(c.sectionAdequate)
+        assertFalse(c.webReinforcementRequired)
+        val notes = ecpShearNotes(c).notes
+        assertTrue(notes.any { it.contains("tendon centroid 1100.0 mm governs") })
+        assertTrue(notes.any { it.contains("concrete alone carries the shear") })
+        assertTrue(ecpShearNotes(c).warnings.isEmpty())
+        // This pass line carries the exact phrase the removed substring filter matched
+        // ("web reinforcement required"), so a text scan promoted a concrete-alone pass into the
+        // design warnings. Named here so reintroducing the filter goes red.
+        assertTrue(notes.any { it.contains("no web reinforcement required by this clause") })
+        assertFalse(ecpShearNotes(c).warnings.any { it.contains("web reinforcement required") })
+    }
+
+    @Test
+    fun `ECP shear verdict separates a requirement from a failed section and a pass`() {
+        fun check(shearDemand: Double, momentDemand: Double, fpe: Double = 1039.1) = ecpShearCheck(
+            fcu = 40.0, gammaC = 1.5, width = 300.0, depth = 800.0, dpTendon = 400.0,
+            shearDemand = shearDemand, momentDemand = momentDemand, fpe = fpe, tendonArea = 592.2,
+            fpu = 1860.0, flexuralSteelArea = 0.0, fy = 400.0
+        )
+        // q_u/q_cu = 1.024535 on a section that is fine against q*u,max: web reinforcement required, not failed.
+        assertEquals(EcpShearVerdict.WEB_REINFORCEMENT_REQUIRED, ecpShearVerdict(check(227.0, 567.5)))
+        // Same section at 160 kN: q_u 0.833333 against q_cu 0.881965, ratio 0.944861, so the concrete carries it.
+        assertEquals(EcpShearVerdict.SAFE, ecpShearVerdict(check(160.0, 567.5)))
+        // 800 kN pushes q_u to 4.1667, over q*u,max 3.8730: the section is inadequate whatever the steel.
+        assertEquals(EcpShearVerdict.SECTION_INADEQUATE, ecpShearVerdict(check(800.0, 567.5)))
+        // Gate fails at fpe 700 MPa: no verdict at all, the note names what the uncracked route needs.
+        assertNull(ecpShearVerdict(check(227.0, 567.5, fpe = 700.0)))
+
+        // The reason sentence is built beside the verdict and says which case governed.
+        assertTrue(ecpShearVerdictReason(check(227.0, 567.5)).contains("web reinforcement required"))
+        assertTrue(ecpShearVerdictReason(check(160.0, 567.5)).contains("concrete alone carries the shear"))
+        assertTrue(ecpShearVerdictReason(check(800.0, 567.5)).contains("inadequate whatever the web reinforcement"))
+        assertTrue(ecpShearVerdictReason(check(227.0, 567.5, fpe = 700.0)).contains("gate is not met"))
+        assertTrue(ecpShearVerdictReason(check(227.0, 100.0)).contains("exceeds 1.0"))
+    }
+
+    @Test
+    fun `ECP shear verdict agrees with isShearSafe and never reads safe below SAFE`() {
+        val ultimate = ecp.checkUltimateStrength(beamInput(), ecp.calculateLosses(beamInput()))
+        assertNotNull(ultimate.shearVerdict)
+        assertEquals(ultimate.shearVerdict == EcpShearVerdict.SAFE, ultimate.isShearSafe)
+        assertTrue(ultimate.shearVerdictReason.isNotEmpty())
+        if (ultimate.shearVerdict != EcpShearVerdict.SAFE) {
+            assertFalse(ultimate.isShearSafe)
+        }
+        // The ACI and SBC lanes keep their own two-value check and carry no ECP verdict.
+        assertNull(aci.checkUltimateStrength(beamInput().copy(designCode = DesignCode.ACI), aci.calculateLosses(beamInput())).shearVerdict)
+    }
+
+    @Test
+    fun `ECP shear names the clause requirement when the gate or the moment condition fails`() {
+        // Gate: fpe 700 MPa is 0.376 fpu, below the 0.40 the clause requires for this equation.
+        val gate = ecpShearCheck(
+            fcu = 40.0, gammaC = 1.5, width = 300.0, depth = 800.0, dpTendon = 400.0,
+            shearDemand = 227.0, momentDemand = 567.5, fpe = 700.0, tendonArea = 592.2,
+            fpu = 1860.0, flexuralSteelArea = 0.0, fy = 400.0
+        )
+        assertFalse(gate.gatePass)
+        assertFalse(gate.applicable)
+        assertTrue(gate.qcu.isNaN())
+        assertTrue(gate.vcu.isNaN())
+        assertTrue(ecpShearNotes(gate).notes.any { it.contains("does not permit this equation") })
+        assertFalse(ecpShearNotes(gate).notes.any { it.contains("web reinforcement required") })
+
+        // Moment condition: Q_u d_p / M_u = 227000 x 640 / 100e6 = 1.4528, above the 1.0 the clause states.
+        val ratio = ecpShearCheck(
+            fcu = 40.0, gammaC = 1.5, width = 300.0, depth = 800.0, dpTendon = 400.0,
+            shearDemand = 227.0, momentDemand = 100.0, fpe = 1039.1, tendonArea = 592.2,
+            fpu = 1860.0, flexuralSteelArea = 0.0, fy = 400.0
+        )
+        assertEquals(1.452800, ratio.momentRatio, 1e-6)
+        assertFalse(ratio.momentConditionMet)
+        assertFalse(ratio.applicable)
+        assertTrue(ratio.vcu.isNaN())
+        assertTrue(ecpShearNotes(ratio).notes.any { it.contains("condition is not met") })
+    }
+
+    @Test
+    fun `ECP shear fails the section only when q_u exceeds q star u max`() {
+        // 800 kN on the same 300 x 800 section: q_u = 800000 / (300 x 640) = 4.1667 against q*u,max 3.8730.
+        val c = ecpShearCheck(
+            fcu = 40.0, gammaC = 1.5, width = 300.0, depth = 800.0, dpTendon = 400.0,
+            shearDemand = 800.0, momentDemand = 567.5, fpe = 1039.1, tendonArea = 592.2,
+            fpu = 1860.0, flexuralSteelArea = 0.0, fy = 400.0
+        )
+        assertEquals(4.166667, c.qu, 1e-6)
+        assertFalse(c.sectionAdequate)
+        assertTrue(ecpShearNotes(c).notes.any { it.contains("the section is inadequate") })
     }
 
     @Test
@@ -239,12 +397,14 @@ class PostTensionedTest {
     }
 
     @Test
-    fun `ECP beam is never reported overall safe while shear is not assessed`() {
+    fun `ECP beam reports the measured shear ratio rather than a placeholder`() {
         val input = beamInput(tendons = 9)
         val ultimate = ecp.checkUltimateStrength(input, ecp.calculateLosses(input))
         assertTrue(ultimate.isFlexureSafe)
-        assertFalse(ultimate.isShearSafe)
-        assertFalse(ultimate.overallSafe)
+        assertTrue(ultimate.shearUtilization.isFinite())
+        // The utilization is the measured q_u/q_cu, never the 2.0 failure marker and never NaN.
+        assertTrue(ultimate.shearUtilization in 0.0..2.0)
+        assertEquals(ultimate.requiredShear / ultimate.shearCapacity, ultimate.shearUtilization, 1e-9)
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -281,20 +441,53 @@ class PostTensionedTest {
     // ═══════════════════════════════════════════════════════════════
 
     @Test
-    fun `full ECP design returns a complete result that is not safe while shear is not assessed`() {
-        // Commit cb4625e5 withholds the ECP shear design (ECP 5-3-5-3 Eq 5-25 inputs are not available), so shear utilization is NaN,
-        // isShearSafe false, ultimate.overallSafe false and the design is never reported safe. Everything else still has to pass.
+    fun `full ECP design reports a measured shear ratio and keeps every other check`() {
+        // The ECP lane assesses shear on Eq 5-19 and Eq 5-21, so the utilization is the measured q_u/q_cu
+        // rather than a withheld NaN. Everything else in the full design still has to come back.
         val result = ecp.designPostTensioned(beamInput())
-        assertFalse(result.isSafe)
         assertTrue(result.ultimateStrength.isFlexureSafe)
-        assertFalse(result.ultimateStrength.isShearSafe)
+        assertTrue(result.ultimateStrength.shearUtilization.isFinite())
+        assertEquals(
+            result.ultimateStrength.isFlexureSafe &&
+                result.ultimateStrength.isShearSafe &&
+                result.ultimateStrength.torsionVerdict != TorsionVerdict.ASSESSED_FAILED,
+            result.ultimateStrength.assessedChecksPassed
+        )
         assertTrue(result.prestressDesign.requiredForce > 0.0)
         assertTrue(result.losses.total > 0.0)
-        assertFalse(result.ultimateStrength.overallSafe)
         assertTrue(result.deflection.isSafe)
         assertTrue(result.quantity.concreteVolume > 0.0)
         assertTrue(result.quantity.ptTendonWeight > 0.0)
         assertTrue(result.codeNotes.isNotEmpty())
+    }
+
+    @Test
+    fun `torsion is not assessed on this page and the member verdict says so`() {
+        // This page takes no torsional moment and no closed-stirrup geometry, so torsion has no input
+        // to run on. The strength check keeps the two facts apart and the member verdict reports
+        // INCOMPLETE with the reason: never SAFE, and never UNSAFE for a check that was not run.
+        val result = aci.designPostTensioned(beamInput(code = DesignCode.ACI))
+        val ultimate = result.ultimateStrength
+        assertNull(ultimate.torsionVerdict)
+        assertFalse(ultimate.fullyAssessed)
+        assertFalse(ultimate.overallSafe)
+        // The ACI lane designs the stirrups and passes every check it runs (asserted in the next test).
+        assertTrue(ultimate.assessedChecksPassed)
+        assertTrue(result.isSafe)
+        assertEquals(PTAssessment.INCOMPLETE, result.assessment)
+        assertEquals(1, result.assessmentReasons.size)
+        assertTrue(result.assessmentReasons.single().contains("Torsion"))
+    }
+
+    @Test
+    fun `a failed check outranks an unassessed one in the member verdict`() {
+        // Pure data: the strength result of a passing design with its flexure check failed. isSafe is
+        // set by the engine and not derived, so the copy keeps it; only the derived verdict is tested.
+        val passing = aci.designPostTensioned(beamInput(code = DesignCode.ACI))
+        val result = passing.copy(ultimateStrength = passing.ultimateStrength.copy(isFlexureSafe = false))
+        assertFalse(result.ultimateStrength.assessedChecksPassed)
+        assertEquals(PTAssessment.FAIL, result.assessment)
+        assertTrue(result.assessmentReasons.isEmpty())
     }
 
     @Test
@@ -308,10 +501,11 @@ class PostTensionedTest {
             assertTrue(r.ultimateStrength.flexuralCapacity.isFinite())
             assertTrue(r.deflection.totalDeflection.isFinite())
         }
-        // ACI and SBC still design the stirrups and report safe; ECP withholds shear (commit cb4625e5), so it is not safe by design.
+        // ACI and SBC design the stirrups and report safe. The ECP lane assesses shear on Eq 5-19 and
+        // Eq 5-21, so it reports a measured utilization instead of a withheld one.
         assertTrue(aciResult.isSafe)
         assertTrue(sbcResult.isSafe)
-        assertFalse(ecpResult.isSafe)
+        assertTrue(ecpResult.ultimateStrength.shearUtilization.isFinite())
         // ACI/SBC use 1.2D while ECP uses 1.4D → different required moments
         assertTrue(abs(ecpResult.ultimateStrength.requiredMoment -
             aciResult.ultimateStrength.requiredMoment) > 1.0)
@@ -392,5 +586,22 @@ class PostTensionedTest {
     fun `cover below the exposure minimum is reported`() {
         val result = ecp.designPostTensioned(beamInput().copy(cover = 20.0))
         assertTrue(result.warnings.any { it.contains("cover") })
+    }
+
+    @Test
+    fun `design promotes each check's own warnings and never scans its notes`() {
+        val result = ecp.designPostTensioned(beamInput())
+        val checks = listOf(
+            result.stressCheck.notes to result.stressCheck.warnings,
+            result.ultimateStrength.notes to result.ultimateStrength.warnings,
+            result.anchorageZone.notes to result.anchorageZone.warnings,
+            result.deflection.notes to result.deflection.warnings
+        )
+        for ((notes, own) in checks) {
+            // What the check marked as a warning reaches the design result...
+            assertTrue(result.warnings.containsAll(own))
+            // ...and no other line of its notes is promoted by matching text.
+            assertTrue(result.warnings.filter { it in notes }.all { it in own })
+        }
     }
 }
