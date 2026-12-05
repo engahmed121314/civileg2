@@ -107,7 +107,7 @@ class StairContractTest {
             span, 150.0, 300.0, 5.0, 4.0, 25.0, 360.0, 12, DesignCode.ECP, width)
         val narrow = cantilever(1000.0, 4.0)
         val wide = cantilever(2000.0, 4.0)
-        // ECP 203-2025 Table 4-10 cantilever row, Ln/t <= 10 / (0.40 + fy/700): the waist follows the width.
+        // Table 4-10 cantilever row, Ln/t <= 10 / (0.40 + fy/700): the waist follows the width.
         assertEquals(StairAnalysisStatus.CASE_MODEL_IMPLEMENTED, wide.analysisStatus)
         assertTrue(wide.safetyChecks.first { it.name == "Case model support" }.isSafe)
         assertTrue(wide.thickness > narrow.thickness)
