@@ -89,6 +89,24 @@ class DesignRepository @Inject constructor(
         runLengthMm: Double,
         result: StripFootingEngine.Result
     ): Long {
+        // The engine reports its checks one by one and has no ratio of its own. The stored ratio is the
+        // governing demand over capacity among the checks it did compute; a check it could not compute is
+        // named in the input data, never counted as zero and never counted as a pass.
+        val checks = StripFootingUtilization.checksOf(
+            bearingDemandKpa = result.serviceEndPressuresKpa.maxOrNull() ?: 0.0,
+            bearingCapacityKpa = result.allowableNetKpa,
+            longitudinalShearDemandKn = result.longitudinal.vMaxKn,
+            longitudinalShearCapacityKn = result.longitudinal.oneWayCapacityKn,
+            transverseShearDemandKnPerM = result.transverse.vKnPerM,
+            transverseShearCapacityKnPerM = result.transverse.oneWayCapacityKnPerM,
+            punching = result.punching.map { p ->
+                StripFootingUtilization.Check("punching column ${p.columnIndex}", p.appliedMpa, p.capacityMpa)
+            },
+            requiredThicknessMm = result.minThicknessMm,
+            thicknessMm = result.thicknessMm
+        )
+        val governing = StripFootingUtilization.governing(checks)
+
         val inputData = JSONObject().apply {
             // The design type alone cannot tell a strip from an isolated footing, so the save path names it.
             put("footingKind", "STRIP")
@@ -96,14 +114,18 @@ class DesignRepository @Inject constructor(
             put("fy", fy)
             put("runLengthMm", runLengthMm)
             put("requiredWidthMm", result.requiredWidthMm)
-            put("utilizationRatioComputed", false)
+            // Which check the stored ratio came from, and which checks were left out because the engine could
+            // not compute them. False only when no check carried a usable capacity at all.
+            put("utilizationRatioComputed", governing.ratio != null)
+            put("utilizationGoverningCheck", governing.governing ?: JSONObject.NULL)
+            put("utilizationSkippedChecks", org.json.JSONArray(governing.skipped))
         }.toString()
         return saveGeneralDesign(
             projectId = projectId,
             type = DesignType.FOOTING,
             name = name,
             isSafe = result.isSafe,
-            utilizationRatio = 0.0,
+            utilizationRatio = governing.ratio ?: 0.0,
             concreteVolume = result.concreteVolumeM3,
             steelWeight = result.steelWeightKg,
             totalCost = 0.0,
