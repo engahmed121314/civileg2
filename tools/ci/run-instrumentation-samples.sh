@@ -26,4 +26,7 @@ for tool in calculator converter level ruler; do
     test -s "app/build/toolbox-samples/$tool-$orientation.png" || exit 1
   done
 done
+for orientation in portrait landscape; do
+  test -s "app/build/toolbox-samples/water-level-$orientation.png" || exit 1
+done
 test -s app/build/drawing-samples/stair/design-page.png && test -s app/build/drawing-samples/stair/exported-report.pdf
