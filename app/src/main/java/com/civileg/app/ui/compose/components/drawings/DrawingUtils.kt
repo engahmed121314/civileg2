@@ -256,8 +256,19 @@ object DrawingColorDefaults {
     val SoilBrown = Color(0xFF8B6914)
     val WaterBlue = Color(0xFF3498DB)
     val SafeGreen = Color(0xFF2ECC71)
-    val UnsafeRed = Color(0xFFE74C3C)
+    /**
+     * UNSAFE, measured on the result strip rather than chosen by eye. The strip fills 0x22FFFFFF over the
+     * drawing screen's #1A1A2E, which is #383849, and this red measures 4.55:1 on it. The previous #E74C3C
+     * measured 3.00:1 there - the weakest of the three states, on the one a reader scans for.
+     */
+    val UnsafeRed = Color(0xFFFF7B72)
     val WarningOrange = Color(0xFFF39C12)
+    /**
+     * These three are drawn for the dark drawing canvas: on it they measure 5.46:1, 5.23:1 and 4.55:1.
+     * On white paper the same colours measure 2.10:1, 2.19:1 and 2.52:1, so a printed artefact must not
+     * reuse them. The DXF and PDF exporters draw their own text and do not call forStatus; anything that
+     * prints these colours needs its own measured palette.
+     */
     /** The colour for a sheet state, so a word and its colour can never disagree. */
     fun forStatus(status: SheetStatus): Color = when (status) {
         SheetStatus.PASS -> SafeGreen
