@@ -38,13 +38,44 @@ class ColumnInclinationDesignTest {
     private fun designRect(
         pu: Double = 1500.0,
         clearHeight: Double = 3000.0,
-        inclinationDeg: Double = 0.0
+        inclinationDeg: Double = 0.0,
+        horizontalKn: Double = 0.0
     ): CalculatorEngine.ColumnResult = engine.designColumn(
         width = 300.0, depth = 600.0, pu = pu, fcu = 30.0, fy = 420.0, code = DesignCode.ECP,
         isCircular = false, clearHeight = clearHeight,
         bracing = ColumnBracing.Braced, alpha1 = 1.0, alpha2 = 1.0,
-        inclinationDeg = inclinationDeg
+        inclinationDeg = inclinationDeg, horizontalKn = horizontalKn
     )
+
+    private fun selfWeightRectKn(axisLengthMm: Double): Double = 25.0 * 300.0 * 600.0 * axisLengthMm / 1e9
+
+    @Test
+    fun aVerticalColumnWithNoHorizontalForceIsUnchanged() {
+        val r = designRect()
+        assertEquals(0.0, r.shearOnAxisKn, 0.0)
+        assertEquals(0.0, r.horizontalKn, 0.0)
+        assertTrue("nothing to design without a shear", r.shearDesign == null)
+    }
+
+    @Test
+    fun aVerticalColumnWithAHorizontalForceDesignsThatShear() {
+        val r = designRect(horizontalKn = 200.0)
+        assertEquals(0.0, r.inclinationDeg, 0.0)
+        assertEquals(200.0, r.shearOnAxisKn, 1e-9)
+        assertTrue("a vertical column with a horizontal force must design its shear", r.shearDesign != null)
+        assertEquals(200.0, r.shearDesign!!.shearKn, 1e-9)
+    }
+
+    @Test
+    fun anInclinedColumnPutsTheHorizontalComponentOnTheSectionToo() {
+        val theta = Math.toRadians(10.0)
+        val r = designRect(inclinationDeg = 10.0, horizontalKn = 200.0)
+        assertEquals(200.0 * cos(theta) + 1500.0 * sin(theta), r.shearOnAxisKn, 1e-6)
+        assertEquals(
+            1500.0 * cos(theta) - 200.0 * sin(theta) + 1.4 * selfWeightRectKn(3000.0 / cos(theta)),
+            r.appliedAxial, 1e-6
+        )
+    }
 
     @Test
     fun aVerticalColumnCarriesNoShearDesign() {

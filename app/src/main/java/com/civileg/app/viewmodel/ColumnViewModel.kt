@@ -54,6 +54,12 @@ data class ColumnUiState(
     val inclinationDeg: String = "0",
     /** Which way the member leans: true leans against the horizontal direction of the frame. */
     val leanAgainstH: Boolean = false,
+    /**
+     * Horizontal force at the top of the member, kN, positive towards the frame's horizontal direction. On a vertical
+     * column it is the shear on the section; on an inclined one it acts in the plane of lean, so the engine takes
+     * H·cos(theta) into the section shear and s·H·sin(theta) off the axial force. "0" leaves the design as it was.
+     */
+    val horizontalKn: String = "0",
     val isCircular: Boolean = false,              // FIX: support circular columns
     val connectedSlab: String = "SOLID",          // FIX: slab type for K-factor
     val hasCap: Boolean = false,                  // FIX: column capital
@@ -96,6 +102,8 @@ data class ColumnCalcSnapshot(
     val bracing: String = "", val endCondition: String = "",
     /** Inclination from vertical the result was computed with, degrees, and the lean direction. */
     val inclinationDeg: Double, val leanAgainstH: Boolean,
+    /** Horizontal force at the top the result was computed with, kN. */
+    val horizontalKn: Double = 0.0,
     val connectedSlab: String, val hasCap: Boolean,
     val designCode: DesignCode, val loadCombination: LoadCombination,
     /** Pu sent to the engine = gammaD x D + gammaL x L, the factors of the selected code and combination. */
@@ -149,13 +157,14 @@ class ColumnViewModel @Inject constructor(
         preferredDiameter: String? = null,
         manualNumBars: String? = null,
         inclinationDeg: String? = null,
-        leanAgainstH: Boolean? = null
+        leanAgainstH: Boolean? = null,
+        horizontalKn: String? = null
     ) {
         // Rebar-card edits (manualNumBars / preferredDiameter) keep the shown result until the
         // "update rebar" action; every other edit makes the old result stale.
         val invalidates = width != null || depth != null || height != null || fcu != null || fy != null ||
             deadLoad != null || liveLoad != null || mxD != null || mxL != null || myD != null || myL != null || isSeismic != null || isCircular != null ||
-            connectedSlab != null || hasCap != null || inclinationDeg != null || leanAgainstH != null
+            connectedSlab != null || hasCap != null || inclinationDeg != null || leanAgainstH != null || horizontalKn != null
         _uiState.update { state ->
             val newManualNumBars = manualNumBars ?: state.manualNumBars
             val newPreferredDiameter = preferredDiameter ?: state.preferredDiameter
@@ -181,6 +190,7 @@ class ColumnViewModel @Inject constructor(
                 hasCap = hasCap ?: state.hasCap,
                 inclinationDeg = inclinationDeg ?: state.inclinationDeg,
                 leanAgainstH = leanAgainstH ?: state.leanAgainstH,
+                horizontalKn = horizontalKn ?: state.horizontalKn,
                 preferredDiameter = newPreferredDiameter,
                 manualNumBars = newManualNumBars,
                 autoOptimize = if (shouldDisableAuto) false else state.autoOptimize,
@@ -270,7 +280,8 @@ class ColumnViewModel @Inject constructor(
                     bracing = com.civileg.app.domain.calculations.column.ColumnSlendernessInputs.bracingOf(state.bracing),
                     alpha1 = com.civileg.app.domain.calculations.column.ColumnSlendernessInputs.alphas(state.endCondition)?.first,
                     alpha2 = com.civileg.app.domain.calculations.column.ColumnSlendernessInputs.alphas(state.endCondition)?.second,
-                    inclinationDeg = state.inclinationDeg.toDoubleOrNull() ?: 0.0, leanAgainstH = state.leanAgainstH
+                    inclinationDeg = state.inclinationDeg.toDoubleOrNull() ?: 0.0, leanAgainstH = state.leanAgainstH,
+                    horizontalKn = state.horizontalKn.toDoubleOrNull() ?: 0.0
                 )
                 _uiState.update { it.copy(result = res, isLoading = false) }
             } catch (e: Exception) {
@@ -300,6 +311,7 @@ class ColumnViewModel @Inject constructor(
                 FieldSpec("height", state.height, FieldKind.POSITIVE),
                 // 0 is a vertical column; the engine refuses 90 and above.
                 FieldSpec("inclinationDeg", state.inclinationDeg, FieldKind.NON_NEGATIVE),
+                FieldSpec("horizontalKn", state.horizontalKn, FieldKind.NON_NEGATIVE),
                 FieldSpec("mxD", state.mxD, FieldKind.NON_NEGATIVE),
                 FieldSpec("mxL", state.mxL, FieldKind.NON_NEGATIVE, group = "live"),
                 FieldSpec("myD", state.myD, FieldKind.NON_NEGATIVE),
@@ -345,6 +357,7 @@ class ColumnViewModel @Inject constructor(
         val dia = checked.value("preferredDiameter").toInt()
         // Inclination from vertical. 0 leaves the design exactly as it is for a vertical column.
         val inclinationDegVal = checked.value("inclinationDeg")
+        val horizontalKnVal = checked.value("horizontalKn")
         val manualBars = checked.valueOrNull("manualNumBars")?.toInt()
         // Pu from the combination of the selected code (factors and clauses are in LoadCombination.getLoadFactors).
         val adjustedPu = gammaD * deadKn + gammaL * liveKn
@@ -354,6 +367,7 @@ class ColumnViewModel @Inject constructor(
             isSeismic = state.isSeismic, isCircular = state.isCircular,
             bracing = state.bracing, endCondition = state.endCondition,
             inclinationDeg = inclinationDegVal, leanAgainstH = state.leanAgainstH,
+            horizontalKn = horizontalKnVal,
             connectedSlab = state.connectedSlab, hasCap = state.hasCap,
             designCode = state.designCode, loadCombination = state.loadCombination,
             gammaD = gammaD, gammaL = gammaL, adjustedPu = adjustedPu,
@@ -375,7 +389,7 @@ class ColumnViewModel @Inject constructor(
                     hasCap = state.hasCap, clearHeight = h * 1000.0, preferredDiameter = dia,
                     autoOptimize = true, manualNumBars = null, autoIncludeSelfWeight = true, isSeismic = state.isSeismic,
                     bracing = slendernessBracing, alpha1 = slendernessAlphas?.first, alpha2 = slendernessAlphas?.second,
-                    inclinationDeg = inclinationDegVal, leanAgainstH = state.leanAgainstH
+                    inclinationDeg = inclinationDegVal, leanAgainstH = state.leanAgainstH, horizontalKn = horizontalKnVal
                 )
                 val fitIn = com.civileg.app.domain.calculations.column.ColumnBarFit.Input(
                     code = if (engineCode == DesignCode.ECP) com.civileg.app.domain.calculations.column.ColumnBarFit.Code.ECP
@@ -436,7 +450,7 @@ class ColumnViewModel @Inject constructor(
                     hasCap = state.hasCap, clearHeight = h * 1000.0, preferredDiameter = useDia,
                     autoOptimize = false, manualNumBars = useBars, autoIncludeSelfWeight = true, isSeismic = state.isSeismic,
                     bracing = slendernessBracing, alpha1 = slendernessAlphas?.first, alpha2 = slendernessAlphas?.second,
-                    inclinationDeg = inclinationDegVal, leanAgainstH = state.leanAgainstH
+                    inclinationDeg = inclinationDegVal, leanAgainstH = state.leanAgainstH, horizontalKn = horizontalKnVal
                 )
                 
                 // Validate consistency & Dead Load (Axial logic)
@@ -622,7 +636,7 @@ class ColumnViewModel @Inject constructor(
                 val out = com.civileg.app.domain.calculations.column.ColumnOutputModel.from(res)
                 // The shear row says which of the two it is: designed to 4-2-4, or reported and not designed. A number
                 // printed without that word reads as a designed section, which is the failure this row exists to prevent.
-                val shearDesignRow = if (res.inclinationDeg <= 0.0) {
+                val shearDesignRow = if (res.shearOnAxisKn <= 0.0) {
                     "none (vertical load has no component across the axis)"
                 } else {
                     val d = res.shearDesign
@@ -641,7 +655,7 @@ class ColumnViewModel @Inject constructor(
                     "Status" to out.status.label,
                     "Axial Capacity" to out.axialCapacityText,
                     "Reinforcement" to res.reinforcement.barString,
-                    "Stirrups" to if (res.inclinationDeg > 0.0) "${res.stirrups.description} (from the column rules, not from the shear above)" else res.stirrups.description,
+                    "Stirrups" to if (res.shearOnAxisKn > 0.0) "${res.stirrups.description} (from the column rules, not from the shear above)" else res.stirrups.description,
                     "Slenderness Ratio" to if (res.slendernessAssessed) String.format("%.1f", res.slenderness) else "NOT ASSESSED",
                     "Slenderness Class" to when {
                         !res.slendernessAssessed -> "NOT ASSESSED"
@@ -652,6 +666,7 @@ class ColumnViewModel @Inject constructor(
                     "Inclination from vertical" to if (res.inclinationDeg > 0.0) "${String.format("%.2f", res.inclinationDeg)} deg" else "0 (vertical column)",
                     "Member length along the axis" to if (res.inclinationDeg > 0.0) "${String.format("%.1f", res.axisLengthMm)} mm" else "not applicable (vertical)",
                     "Shear on the section from the vertical load" to shearDesignRow,
+                    "Horizontal force at the top" to if (res.horizontalKn > 0.0) "${String.format("%.1f", res.horizontalKn)} kN" else "none",
                     "Concrete Volume" to out.concreteVolumeText,
                     "Steel Weight (net)" to out.steelWeightText,
                     "Bar Bending Schedule" to out.bbsStatusText
