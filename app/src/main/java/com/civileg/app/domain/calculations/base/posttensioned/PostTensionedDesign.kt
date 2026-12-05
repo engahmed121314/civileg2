@@ -257,7 +257,7 @@ data class StressCheckResult(
     val notes: List<String> = emptyList(),
     /** The subset of notes that reports a failed or unmet condition. Filled by the engine that
      *  produced the result so no reader has to classify prose. */
-    val warnings: List<String> = emptyList()
+    val warnings: List<PTWarning> = emptyList()
 ) {
     val overallSafe: Boolean get() = isTransferSafe && isServiceSafe
 }
@@ -272,6 +272,38 @@ enum class TorsionVerdict { ASSESSED_SAFE, ASSESSED_FAILED }
 /** The member verdict in the three states the rest of the app uses: a failed check outranks a
  *  missing input, and a missing input is never reported as a pass or as a failure. */
 enum class PTAssessment { FAIL, INCOMPLETE, COMPLETE }
+
+/**
+ * A warning the design raises, as a value: which condition failed and the numbers it quotes. The
+ * sentence is not written here; PTWarningText maps each kind to the resource every surface resolves,
+ * so a sheet and a screen cannot word the same warning differently.
+ */
+enum class PTWarningKind {
+    TRANSFER_STRESS,
+    SERVICE_STRESS,
+    NOT_TENSION_CONTROLLED,
+    FLEXURE_INSUFFICIENT,
+    SHEAR_INSUFFICIENT,
+    ANCHORAGE_INSUFFICIENT,
+    DEFLECTION_EXCEEDS,
+    TENDON_NOT_CONVERGED,
+    PRESTRESS_INSUFFICIENT,
+    LOSSES_EXCEED,
+    COVER_BELOW_MIN,
+    FCU_BELOW_MIN,
+    ECP_GATE,
+    ECP_MOMENT_RATIO,
+    ECP_WEB_REINFORCEMENT,
+    ECP_SECTION_INADEQUATE
+}
+
+/** A raised warning: its kind, the numbers its sentence prints in placeholder order, and a label for
+ *  the two sentences that name an exposure class. */
+data class PTWarning(
+    val kind: PTWarningKind,
+    val numbers: List<Double> = emptyList(),
+    val label: String = ""
+)
 
 /** Why the member verdict is INCOMPLETE: one value per check left unassessed. The sentence is not
  *  written here; PTAssessmentText maps each value to the resource every surface resolves, so a sheet
@@ -365,7 +397,7 @@ data class UltimateStrengthResult(
     val shearRowReason: PTShearRowReason? = null,
     /** The subset of notes that reports a failed or unmet condition, including the ECP shear
      *  requirement. Filled by the engine so the design summary never classifies prose. */
-    val warnings: List<String> = emptyList(),
+    val warnings: List<PTWarning> = emptyList(),
     /** TRUE when the shear check actually ran on the lane that produced this result, FALSE when the
      *  lane could not run it, NULL on payloads that predate the field (a saved verdict keeps the
      *  meaning it had). Deliberately not defaulted: a result that does not state it has not
@@ -415,7 +447,7 @@ data class AnchorageZoneResult(
     val isAdequate: Boolean = false,
     val notes: List<String> = emptyList(),
     /** The subset of notes that reports a failed or unmet condition. Filled by the engine. */
-    val warnings: List<String> = emptyList()
+    val warnings: List<PTWarning> = emptyList()
 )
 
 /**
@@ -433,7 +465,7 @@ data class PTDeflectionResult(
     val preCamber: Double = 0.0,
     val notes: List<String> = emptyList(),
     /** The subset of notes that reports a failed or unmet condition. Filled by the engine. */
-    val warnings: List<String> = emptyList()
+    val warnings: List<PTWarning> = emptyList()
 )
 
 /**
@@ -450,7 +482,7 @@ data class PostTensionedResult(
     /** True when every check the engine actually assessed passed. An unassessed check does not make
      *  this false: [assessment] is the member verdict, and it reports INCOMPLETE for that case. */
     val isSafe: Boolean,
-    val warnings: List<String> = emptyList(),
+    val warnings: List<PTWarning> = emptyList(),
     val codeNotes: List<String> = emptyList(),
     val quantity: PTQuantityEstimate = PTQuantityEstimate()
 ) {
