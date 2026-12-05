@@ -412,6 +412,8 @@ class ShearWallViewModel @Inject constructor(
                     safetyChecks = safetyChecks,
                     isSafe = res.verdict == com.civileg.app.domain.ShearWallVerdict.PASS,
                     assessmentPending = res.verdict == com.civileg.app.domain.ShearWallVerdict.INCOMPLETE,
+                    // The engine's clause lines and formula values go into the PDF as written.
+                    notes = res.codeNotes,
                     drawingBitmap = pendingDrawingBitmap,
                     outputPath = file.absolutePath
                 ).pdfFile
