@@ -43,7 +43,11 @@ class FlatSlabDxfSheetTest {
             "CS-Y TOP: 30%%c14@100 (0.30 LN)", "MS-Y TOP: 28%%c8@105 (0.22 LN)",
             "PUNCHING STUDS: 48%%c8@105 (SCHEMATIC)",
             "SECTION A-A (COLUMN STRIP)", "SECTION B-B (MIDDLE STRIP)",
-            "VERDICT: NOT ASSESSED - Not assessed: the punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14) is not assessed",
+            // The verdict line is wrapped to the notes width, so it is asserted in the pieces the sheet
+            // actually prints: the sentence that says what ran, and the reason's tail on the next line.
+            "VERDICT: THE CHECKS THAT RAN PASSED; THIS DESIGN IS NOT COMPLETE",
+            "the punching section d/2 beyond the reinforced zone (4-2-2-3",
+            "item 3-b, Fig 4-14) did not run",
             "NO OPENINGS IN THIS DESIGN. OPENINGS NEAR COLUMNS REQUIRE A PUNCHING RECHECK."
         ).forEach { needle -> assertTrue("missing: $needle", dxf.contains(needle)) }
     }
