@@ -28,7 +28,7 @@ enum class DeflectionLoadingApplicability {
  * assessed=false means no check was performed (table inapplicable or inputs
  * undeclared); safe is meaningless unless assessed is true. */
 data class DeemedToSatisfy(val assessed: Boolean, val safe: Boolean, val summary: String, val computed: Boolean = assessed) {
-    /** A ratio was actually evaluated (code-grounded or approximate). Approximate results keep their honest pass/fail but are never "assessed". */
+    /** A ratio was actually evaluated, whether or not the reader counts it as a code acceptance. */
     val evaluated: Boolean get() = assessed || computed
 }
 
@@ -45,6 +45,10 @@ object HordiDeemedToSatisfy {
         SlabSupportCondition.BOTH_ENDS_CONTINUOUS -> "both ends continuous"
         SlabSupportCondition.CANTILEVER -> "cantilever"
     }
+
+    /** The table entry as the code prints it: l/16, l/18.5, l/21, l/8. */
+    private fun spanOverDepth(base: Double): String =
+        if (base == base.toInt().toDouble()) base.toInt().toString() else base.toString()
 
     private fun gate(cond: SlabSupportCondition, loading: DeflectionLoadingApplicability, codeLabel: String): String? = when {
         cond == SlabSupportCondition.UNSPECIFIED ->
@@ -106,7 +110,14 @@ object HordiDeemedToSatisfy {
      * beams: l/16, l/18.5, l/21, l/8; fy != 420 scales by 9.3.1.1.1: 0.4 + fy/700),
      * read from the supplied bilingual ACI translation,
      * whose TOC/provenance matches the official ACI 318M-14 preview (independent
-     * recovery check, Nov 25). Joist routing per §9.8.1 on the overall depth h. */
+     * recovery check, Nov 25). Joist routing per §9.8.1 on the overall depth h.
+     *
+     * This IS the code acceptance for a rib. A rib is a nonprestressed beam under Chapter 9:
+     * joist construction is defined inside that chapter (9.8.1.1), 9.8.1.8 sends a joist that is
+     * outside the 9.8.1 limits to "slab-and-beam design", and nothing in 9.8 exempts a joist from
+     * 9.3.1.1, whose own scope condition (not supporting or attached to construction likely to be
+     * damaged by large deflections) is the loading declaration the caller supplies. So the table is
+     * applied to the rib as it is to any beam, and the ratio is assessed, not approximated. */
     fun aci(spanMm: Double, totalThicknessMm: Double, fy: Double, cond: SlabSupportCondition, loading: DeflectionLoadingApplicability): DeemedToSatisfy {
         gate(cond, loading, "ACI 318M-14 §9.3.1.1 scope")?.let { return DeemedToSatisfy(false, true, it) }
         val base = when (cond) {
@@ -121,15 +132,19 @@ object HordiDeemedToSatisfy {
         val factor = 0.4 + fy / 700.0
         val limit = base / factor
         val ratio = spanMm / totalThicknessMm
-        return DeemedToSatisfy(false, ratio <= limit,
-            "APPROXIMATE (not a code acceptance: the beam table is applied to a joist; ACI 318M-14 9.8.1 does not state that): l/h = ${String.format("%.1f", ratio)} vs limit ${String.format("%.1f", limit)} (declared normalweight concrete; ACI 318M-14 Table 9.3.1.1, ${label(cond)}, 9.3.1.1.1 factor ${String.format("%.3f", factor)})", computed = true)
+        return DeemedToSatisfy(true, ratio <= limit,
+            "l/h = ${String.format("%.1f", ratio)} vs limit ${String.format("%.1f", limit)} (ACI 318M-14 9.3.1.1 and Table 9.3.1.1, ${label(cond)} row l/${spanOverDepth(base)}; 9.3.1.1.1 factor ${String.format("%.3f", factor)} at fy ${String.format("%.0f", fy)}; declared normalweight concrete)")
     }
 
     /** SBC 304-CR-2018 §9.3.1.1 + Table 9.3.1.1 (minimum depth of nonprestressed
      * beams), applied to a one-way joist per §9.8.1 on the overall depth h;
      * fy != 420 scales by 9.3.1.1.1: 0.4 + fy/700. Scope condition of 9.3.1.1
      * (no deflection-sensitive attached construction) is gated by the explicit
-     * loading declaration. */
+     * loading declaration.
+     *
+     * As in ACI, this IS the code acceptance for a rib: the rib is a nonprestressed beam, joist
+     * construction is defined inside the same chapter (9.8.1.1), 9.8.1.8 sends a joist outside the
+     * 9.8.1 limits to "slab-and-beam design", and nothing in 9.8 exempts a joist from 9.3.1.1. */
     fun sbc(spanMm: Double, totalThicknessMm: Double, fy: Double, cond: SlabSupportCondition, loading: DeflectionLoadingApplicability): DeemedToSatisfy {
         gate(cond, loading, "SBC 304 §9.3.1.1 scope")?.let { return DeemedToSatisfy(false, true, it) }
         val base = when (cond) {
@@ -143,8 +158,8 @@ object HordiDeemedToSatisfy {
         val factor = 0.4 + fy / 700.0
         val limit = base / factor
         val ratio = spanMm / totalThicknessMm
-        return DeemedToSatisfy(false, ratio <= limit,
-            "APPROXIMATE (not a code acceptance: the beam table is applied to a joist; SBC 304-CR-2018 9.8.1 does not state that): l/h = ${String.format("%.1f", ratio)} vs limit ${String.format("%.1f", limit)} (declared normalweight concrete; SBC 304-CR-2018 Table 9.3.1.1, ${label(cond)}, 9.3.1.1.1 factor ${String.format("%.3f", factor)})", computed = true)
+        return DeemedToSatisfy(true, ratio <= limit,
+            "l/h = ${String.format("%.1f", ratio)} vs limit ${String.format("%.1f", limit)} (SBC 304-CR-2018 9.3.1.1 and Table 9.3.1.1, ${label(cond)} row l/${spanOverDepth(base)}; 9.3.1.1.1 factor ${String.format("%.3f", factor)} at fy ${String.format("%.0f", fy)}; declared normalweight concrete)")
     }
 }
 
