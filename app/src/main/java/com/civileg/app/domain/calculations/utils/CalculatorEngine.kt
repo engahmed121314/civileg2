@@ -226,6 +226,8 @@ class CalculatorEngine @Inject constructor(
         val axisLengthMm: Double = 0.0,
         /** Shear on the section from the entered vertical load alone, kN: Nv sin(theta). 0 when vertical. */
         val shearOnAxisKn: Double = 0.0,
+        /** Horizontal force entered at the top, kN. 0 when none was entered. */
+        val horizontalKn: Double = 0.0,
         /**
          * ECP 203/2025 4-2-4 shear design of the section for the shear the inclination puts on it, or null when it was
          * not run: a vertical column, a code other than ECP, or a circular section (4-2-4 forms q = Q/(b·d) from a
@@ -1195,13 +1197,21 @@ class CalculatorEngine @Inject constructor(
          * axis (N = Nv cos(theta)) and the member length along the axis is the clear height divided by cos(theta), so the
          * self-weight, Ho, the tie count and the quantities are all measured along the member.
          */
-        inclinationDeg: Double = 0.0, leanAgainstH: Boolean = false
+        inclinationDeg: Double = 0.0, leanAgainstH: Boolean = false,
+        /**
+         * Horizontal force at the top of the member, kN, positive towards the frame's horizontal direction. It acts in
+         * the plane of lean with the vertical load, so statics puts its component H·cos(theta) on the section shear and
+         * takes s·H·sin(theta) off the axial force. 0 leaves a vertical column exactly as it was, where the entered
+         * horizontal force is simply the shear on the section.
+         */
+        horizontalKn: Double = 0.0
     ): ColumnResult {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
         InputGuard.positive("width", width)
         InputGuard.positive("depth", depth)
         InputGuard.nonNegative("pu", pu)
+        InputGuard.nonNegative("horizontalKn", horizontalKn)
         InputGuard.nonNegative("mx", mx)
         InputGuard.nonNegative("my", my)
         InputGuard.positive("clearHeight", clearHeight)
@@ -1228,8 +1238,11 @@ class CalculatorEngine @Inject constructor(
         val inclined = inclinationDeg > 0.0
         // The member is longer than the storey it spans: the vertical clear height divided by cos(theta).
         val memberLengthMm = clearHeight / cosTheta
-        val axialOnAxisKn = pu * cosTheta
-        val shearOnAxisKn = leanSign * pu * sinTheta
+        // A horizontal force at the top acts in the same plane as the vertical load: it adds H cos(theta) to the section
+        // shear and takes s H sin(theta) off the axial force. With H = 0 both reduce to the vertical-only expressions,
+        // so a page that enters no horizontal force produces exactly the numbers it produced before the input existed.
+        val axialOnAxisKn = pu * cosTheta - leanSign * horizontalKn * sinTheta
+        val shearOnAxisKn = horizontalKn * cosTheta + leanSign * pu * sinTheta
 
         // ── Design axial load: include the column's own factored self-weight ──
         // The screen input is the load delivered by the superstructure; the column's own
@@ -1487,7 +1500,7 @@ class CalculatorEngine @Inject constructor(
         // no column shear clause - and it is written for beams; Eq [4-31]'s axial factor is what reaches a column. The
         // section is taken in the direction that gives the higher stress (the weaker axis), so nothing is assumed about
         // which way the member leans: b is the perpendicular side, d the side along the shear less cover, tie and half a bar.
-        val shearDesign = if (inclined && domainCode == DesignCode.ECP && !isCircular) {
+        val shearDesign = if (domainCode == DesignCode.ECP && !isCircular && abs(shearOnAxisKn) > 1e-9) {
             val tieDia = res.tiesDiameter.takeIf { it > 0.0 } ?: 10.0
             val dAlongWidth = (width - cover - tieDia - res.barDiameter / 2.0).coerceAtLeast(50.0)
             val dAlongDepth = (depth - cover - tieDia - res.barDiameter / 2.0).coerceAtLeast(50.0)
@@ -1612,7 +1625,8 @@ class CalculatorEngine @Inject constructor(
             slendernessEffectiveLengthMm = effectiveLengthMm,
             inclinationDeg = inclinationDeg,
             axisLengthMm = if (inclined) memberLengthMm else 0.0,
-            shearOnAxisKn = if (inclined) abs(shearOnAxisKn) else 0.0,
+            shearOnAxisKn = if (inclined || horizontalKn > 0.0) abs(shearOnAxisKn) else 0.0,
+            horizontalKn = horizontalKn,
             shearDesign = shearDesign,
             columnType = when {
                 isCircular -> "CIRCULAR"

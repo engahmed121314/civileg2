@@ -227,6 +227,7 @@ fun ColumnScreen(
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         ValidatedNumberField(form, "inclinationDeg", uiState.inclinationDeg, stringResource(R.string.column_inclination_label), { form.clear("inclinationDeg"); viewModel.updateInputs(inclinationDeg = it) })
+                        ValidatedNumberField(form, "horizontalKn", uiState.horizontalKn, stringResource(R.string.column_horizontal_load_label), { form.clear("horizontalKn"); viewModel.updateInputs(horizontalKn = it) })
                         Row(
                             modifier = Modifier
                                 .minimumInteractiveComponentSize()
@@ -852,6 +853,8 @@ private fun ColumnResultCard(result: CalculatorEngine.ColumnResult) {
             if (result.inclinationDeg > 0.0) {
                 ResultDataRow(stringResource(R.string.column_inclination_row), "${String.format("%.2f", result.inclinationDeg)}\u00B0")
                 ResultDataRow(stringResource(R.string.column_axis_length_row), "${String.format("%.1f", result.axisLengthMm)} mm")
+            }
+            if (result.shearOnAxisKn > 0.0) {
                 ResultDataRow(stringResource(R.string.column_shear_on_axis_row), "${String.format("%.1f", result.shearOnAxisKn)} kN")
                 // The shear above is designed only when the engine could run the clause; when it could not, the row is
                 // reported and plainly marked as not designed, and the note names the clause that would govern.
@@ -889,12 +892,12 @@ private fun ColumnResultCard(result: CalculatorEngine.ColumnResult) {
                 }
             }
             // A slanted column's stirrups are the column rules' own; they are not the answer to the shear above them.
-            val stirrupCaption = if (result.inclinationDeg > 0.0) {
+            val stirrupCaption = if (result.shearOnAxisKn > 0.0) {
                 stringResource(R.string.column_stirrups_not_shear_designed)
             } else {
                 stringResource(R.string.stirrups_distribution)
             }
-            val stirrupRowLabel = if (result.inclinationDeg > 0.0) {
+            val stirrupRowLabel = if (result.shearOnAxisKn > 0.0) {
                 stringResource(R.string.column_stirrups_not_shear_designed)
             } else {
                 stringResource(R.string.stirrups)
