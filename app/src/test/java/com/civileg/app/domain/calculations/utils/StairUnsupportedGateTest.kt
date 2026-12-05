@@ -101,7 +101,7 @@ class StairUnsupportedConsumersTest {
         )
         // A 20 mm landing leaves no effective depth, so the landing design throws inside the engine.
         val failed = engine.designStaircase(
-            type = CalculatorEngine.StairType.DOG_LEG, span = 4.0, riser = 150.0, tread = 300.0,
+            type = CalculatorEngine.StairType.DOUBLE_FLIGHT, span = 4.0, riser = 150.0, tread = 300.0,
             deadLoad = 5.0, liveLoad = 4.0, fcu = 25.0, fy = 360.0, preferredDiameter = 12,
             code = DesignCode.ECP, stairWidthMm = 1400.0,
             supportCondition = com.civileg.app.domain.calculations.base.StairSupportCondition.SIMPLY_SUPPORTED,
