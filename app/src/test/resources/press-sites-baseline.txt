@@ -2,4 +2,3 @@
 # a commit that removes one lowers the number here, and a commit that adds one fails PressChokePointTest.
 # Measured on test/reach-guard at 4b46d52a, 48 sites in 10 files, plus the 2 inside SampleKit's choke point.
 DesignPagesUiTest.kt	12
-HordiMaterialUiTest.kt	6
