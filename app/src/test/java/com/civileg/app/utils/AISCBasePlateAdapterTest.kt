@@ -2,6 +2,7 @@ package com.civileg.app.utils
 
 import com.civileg.app.domain.calculations.aci.AISCSteelDesignEngine
 import com.civileg.app.domain.calculations.ecp.SteelBasePlateDesign
+import com.civileg.app.domain.entities.DesignCode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -27,7 +28,7 @@ class AISCBasePlateAdapterTest {
 
     @Test
     fun `AISC base plate delegates to the shared AISC DG1 implementation`() {
-        val direct = SteelBasePlateDesign().designConcentricBasePlate(input)
+        val direct = SteelBasePlateDesign().designConcentricBasePlate(input, DesignCode.ACI)
         val viaEngine = AISCSteelDesignEngine().designConcentricBasePlate(input)
 
         assertEquals("plate length must match", direct.plateLength, viaEngine.plateLength, 1e-9)

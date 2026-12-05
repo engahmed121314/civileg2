@@ -213,12 +213,15 @@ class AISCSteelDesignEngine {
      * ECP 205). This method exposes it through the AISC engine so `getSteelDesignEngine`
      * returns a complete API for every code — intentionally a thin delegate, not a
      * duplicated 1100-line port (see AUDIT_PACKAGE §9).
+     *
+     * The bearing factor and the anchor-bolt strength are code-dependent: this entry
+     * point states the AISC basis explicitly (φ = 0.65, no 8.10.6 reduction).
      */
     fun designConcentricBasePlate(
         input: SteelBasePlateDesign.ConcentricInput
     ): SteelBasePlateDesign.BasePlateResult {
         InputGuard.notNull("input", input)
-        return SteelBasePlateDesign().designConcentricBasePlate(input)
+        return SteelBasePlateDesign().designConcentricBasePlate(input, DesignCode.ACI)
     }
 
     // ===================== SECTION PROPERTY HELPERS =====================
