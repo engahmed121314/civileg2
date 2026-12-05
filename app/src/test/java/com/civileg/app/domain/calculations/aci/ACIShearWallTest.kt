@@ -83,8 +83,10 @@ class ACIShearWallTest {
         assertTrue(names.any { it.startsWith("Wall shear Vu <= phi Vn") && it.contains("11.5.4") })
         assertTrue(names.any { it.startsWith("Flexure Mu <= phi Mn") && it.contains("22.4") })
         assertTrue(names.any { it.startsWith("Axial Pu <= phi Pn,max") && it.contains("22.4.2.1") })
-        // Unassessed because SBC 304-CR-18 does not print a usable rule: slenderness and coupling beam.
-        assertTrue(result.unassessed.any { it.startsWith("Slenderness and coupling beam") && it.contains("not assessed") })
+        // Slenderness has no assessed limit here; the coupling beam clause (18.10.7) is in the references but
+        // the beam demand is not computed, so neither is a row and both stay unassessed.
+        assertTrue(result.unassessed.any { it.startsWith("Slenderness") && it.contains("not assessed") })
+        assertTrue(result.unassessed.any { it.startsWith("Coupling beam (ACI 318-14 18.10.7)") && it.contains("not assessed") })
         // Basis label must be visible in the results (SBC strength entered used as f'c).
         assertTrue(result.unassessed.any { it.contains("ACI 318-14 evaluated from SBC 304-CR-18 text") })
         assertTrue(result.codeNotes.any { it == "ACI 318-14 evaluated from SBC 304-CR-18 text" })

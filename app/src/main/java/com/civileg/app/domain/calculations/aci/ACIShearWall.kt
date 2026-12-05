@@ -28,7 +28,7 @@ import kotlin.math.*
  *  - Special walls: ρv ≥ 0.0025, ρh ≥ 0.0025
  *  - Shear: Vn = Acv × (αc × √fc' + ρt × fy) for special walls
  *  - Boundary elements: when c ≥ hw/6 or c ≥ 400mm (compression-controlled)
- *  - Coupling beam: diagonal reinforcement when Vu × ln / (2 × Mn) > 0.5
+ *  - Coupling beam: 18.10.7 is not implemented; no coupling beam result is produced
  *  - fcu (cube) converted to f'c (cylinder) via f'c = 0.8 × fcu
  */
 class ACIShearWall : ShearWallDesign {
@@ -180,17 +180,8 @@ class ACIShearWall : ShearWallDesign {
         }
 
         // ── 6. Coupling beam ────────────────────────────────────────
-        val couplingResult = designCouplingBeam(input)
-        if (couplingResult != null) {
-            codeNotes.add(String.format(
-                "Coupling beam: %dΦ%d diagonal, transverse Φ%d @ %d mm",
-                couplingResult.diagonalBars, couplingResult.diagonalBarDiameter,
-                couplingResult.transverseBarsDiameter, couplingResult.transverseBarsSpacing
-            ))
-            safetyChecks.add(ShearWallSafetyCheck(
-                "Coupling Beam", couplingResult.utilizationRatio, 1.0, "ratio", couplingResult.isSafe
-            ))
-        }
+        // No coupling beam row and no coupling beam note: the beam demand is not computed from the wall
+        // analysis, so 18.10.7 has nothing to check against. The unassessed list carries the statement.
 
         // ── 7. Slenderness ──────────────────────────────────────────
         // No row: no slenderness limit is sourced for this page, and the row that stood here was cleared
@@ -218,7 +209,8 @@ class ACIShearWall : ShearWallDesign {
                 it.c, it.a, it.phi, it.phiMn, input.bendingMoment, it.phiPnMax))
         }
         val unassessed = mutableListOf(
-            "Slenderness and coupling beam: not implemented from the SBC 304-CR-18 text; not assessed",
+            "Slenderness: no slenderness limit is assessed on this page; not assessed",
+            "Coupling beam (ACI 318-14 18.10.7): the beam demand is not computed from the wall analysis, so 18.10.7.1 to 18.10.7.3 are not checked; not assessed",
             "ACI 318-14 evaluated from SBC 304-CR-18 text: the strength entered is used as f'c (no cube conversion in the text)")
         sbcF.reason?.let { unassessed.add("Flexure and axial: $it") }
         if (input.wallType != WallType.ORDINARY) {
