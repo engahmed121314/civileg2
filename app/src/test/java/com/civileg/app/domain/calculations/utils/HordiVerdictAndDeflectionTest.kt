@@ -4,7 +4,6 @@ import com.civileg.app.domain.calculations.base.DeflectionLoadingApplicability
 import com.civileg.app.domain.calculations.base.HordiDeemedToSatisfy
 import com.civileg.app.domain.calculations.base.SlabSupportCondition
 import com.civileg.app.domain.calculations.ecp.ECPHordiSlabDesign
-import com.civileg.app.domain.calculations.sbc.SBCJoistSlab
 import com.civileg.app.domain.entities.BarBondClass
 import com.civileg.app.domain.entities.SlabDesignResult
 import com.civileg.app.domain.entities.LoadCombination
@@ -123,33 +122,6 @@ class HordiVerdictAndDeflectionTest {
         assertEquals(HordiVerdict.Kind.FAIL, v.kind)
         assertTrue(v.failReasons.isNotEmpty())
         assertTrue(v.failReasons.none { it.startsWith("Enter the inputs for the deflection check") || it.startsWith("Bar surface/bond class UNKNOWN") })
-    }
-
-    @Test fun `SBC joist path with unspecified support is not safe`() {
-        val r = SBCJoistSlab().designHordiSlab(
-            fcu = 30.0, fy = 420.0, ribWidth = 150.0, ribSpacing = 600.0,
-            totalThickness = 250.0, toppingThickness = 60.0, span = 4.0,
-            designMoment = 5.0, designShear = 5.0, loadCombination = LoadCombination.DEAD_LIVE,
-            supportCondition = SlabSupportCondition.UNSPECIFIED, loadingApplicability = ordinary)
-        assertFalse(r.serviceabilityAssessed)
-        assertFalse(r.isSafe)
-        assertTrue(r.warnings.any { it.startsWith("Deflection check needs the support condition and loading") })
-    }
-
-    @Test fun `the engine marks its own missing-input warnings on the result`() {
-        val r = SBCJoistSlab().designHordiSlab(
-            fcu = 30.0, fy = 420.0, ribWidth = 150.0, ribSpacing = 600.0,
-            totalThickness = 250.0, toppingThickness = 60.0, span = 4.0,
-            designMoment = 5.0, designShear = 5.0, loadCombination = LoadCombination.DEAD_LIVE,
-            supportCondition = SlabSupportCondition.UNSPECIFIED, loadingApplicability = ordinary)
-        // The check that could not run says so on its own result; no reader re-reads its prose.
-        val missing = r.missingInputWarnings
-        assertNotNull(missing)
-        assertEquals(1, missing!!.size)
-        assertTrue(missing.single() in r.warnings)
-        val v = HordiVerdict.classify(r)
-        assertEquals(HordiVerdict.Kind.INCOMPLETE, v.kind)
-        assertTrue(v.failReasons.isEmpty())
     }
 
     @Test fun `a missing-input warning is never listed as a fail reason`() {

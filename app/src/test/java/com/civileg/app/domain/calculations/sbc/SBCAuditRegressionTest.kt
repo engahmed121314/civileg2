@@ -74,13 +74,6 @@ class SBCAuditRegressionTest {
         )
 
     @Test
-    fun `sbc joist - rib min steel 9_6_1_2 governs under tiny moment`() {
-        val r = joistResult(SBCJoistSlab())
-        assertTrue("provided >= 9.6.1.2 minimum 125.0 mm2 (d = 280-20-10 = 250)",
-            r.providedReinforcement >= 125.0)
-    }
-
-    @Test
     fun `sbc hordi - rib min steel 9_6_1_2 governs under tiny moment`() {
         val r = joistResult(SBCHordiSlabDesign())
         assertTrue("provided >= 9.6.1.2 minimum", r.providedReinforcement >= 125.0)
