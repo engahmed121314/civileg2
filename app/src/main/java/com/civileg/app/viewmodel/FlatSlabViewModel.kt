@@ -247,20 +247,14 @@ class FlatSlabViewModel @Inject constructor(
                     "Utilization" to "${(res.utilizationRatio * 100).toInt()}%"
                 )
 
+                // No synthetic row for a reason string: a row with no calculation is a verdict the page cannot back.
+                // The reason itself is what the page and the report's banner state.
                 val safetyChecks = res.safetyChecks.map {
                     GenericSafetyCheck(
                         name = it.name, calculated = it.calculated, limit = it.limit,
                         unit = it.unit, passed = it.passed, informational = it.informational
                     )
-                } + listOfNotNull(res.notAssessedReasonEn?.let {
-                    // Spell the unassessed item out in English right under the banner: a NOT ASSESSED
-                    // row with no invented numbers (the table prints "---" for NaN). It never counts
-                    // as a failure or a pass in the banner logic.
-                    GenericSafetyCheck(
-                        name = it, calculated = Double.NaN, limit = Double.NaN,
-                        unit = "", passed = false, notAssessed = true
-                    )
-                })
+                }
 
                 // One detailing pass per export: the same rows feed the sheet and the report's BBS page.
                 val bbsEntries = flatSlabBbsEntries(res, input)
@@ -286,10 +280,9 @@ class FlatSlabViewModel @Inject constructor(
                     designType = input.panelType.displayName,
                     inputs = inputsMap, results = resultsMap,
                     safetyChecks = safetyChecks, isSafe = res.isSafe,
-                    // NOT ASSESSED (reason set, or deflection not computed) must read PRELIMINARY, never SAFE.
-                    // Open unassessed items (e.g. punching section d/2 beyond the studs, ECP 203-2025 4-2-2-3 item 3-b) keep the banner PRELIMINARY, never plain SAFE.
-                    assessmentPending = res.notAssessedReason != null || !res.deflectionAssessed ||
-                        res.codeNotes.any { it.contains("NOT ASSESSED") },
+                    // A result the page could not fully compute (the empirical method does not apply, or deflection was not
+                    // computed) must read PRELIMINARY, never SAFE.
+                    assessmentPending = res.notAssessedReason != null || !res.deflectionAssessed,
                     calculationSteps = res.calculationSteps,
                     bbsEntries = bbsEntries,
                     boqRows = boqRowsWithCost(res, input),

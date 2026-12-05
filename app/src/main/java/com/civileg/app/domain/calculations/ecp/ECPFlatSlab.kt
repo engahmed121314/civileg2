@@ -127,7 +127,8 @@ class ECPFlatSlab : FlatSlabDesign {
         val safetyChecks = mutableListOf<SafetyCheckItem>()
 
         codeNotes.add(fsT("ECP 203-2025 §6-5: تصميم البلاطة المسطحة", "ECP 203-2025 §6-5: Flat Slab Design"))
-        codeNotes.add(fsT("الطريقة: ${input.designMethod.displayName}", "Method: ${input.designMethod.displayName}"))
+        // The clause's own name for the method this page computes: ECP 203-2025 6-2-5-5 is the empirical analysis (Eq 6-18 and Table 6-5).
+        codeNotes.add(fsT("الطريقة: التحليل الافتراضي (ECP 203-2025 6-2-5-5)، Eq 6-18 وTable 6-5", "Method: empirical analysis (ECP 203-2025 6-2-5-5), Eq 6-18 and Table 6-5"))
         codeNotes.add("γc = $GAMMA_C, γs = $GAMMA_S")
 
         // ── 1. Material checks ─────────────────────────────────────
@@ -185,23 +186,39 @@ class ECPFlatSlab : FlatSlabDesign {
         codeNotes.add(String.format(fsT("البحور الصافية: lnX = %.0f mm, lnY = %.0f mm", "Clear spans: lnX = %.0f mm, lnY = %.0f mm"), lnX, lnY))
 
         var applicable = true
-        val notApplicableReasons = mutableListOf<String>()
-        val notApplicableReasonsEn = mutableListOf<String>()
         if (lMax / lMin > 1.3) {
             applicable = false
-            notApplicableReasons.add(fsT("نسبة الأبعاد > 1.3", "aspect ratio > 1.3"))
-            notApplicableReasonsEn.add("aspect ratio > 1.3")
             warnings.add(String.format(
                 fsT("الطريقة التجريبية غير قابلة للتطبيق: نسبة الأبعاد %.2f > 1.3 (ECP 203-2025 6-2-5-5-a). لا تُحسب العزوم بهذه الطريقة.", "Empirical method not applicable: aspect ratio %.2f > 1.3 (ECP 203-2025 6-2-5-5-a). Moments are not computed by this method."),
                 lMax / lMin))
         }
         if (input.liveLoad > 2.0 * totalDeadLoad) {
             applicable = false
-            notApplicableReasons.add(fsT("الحمل الحي > 2 × الحمل الميت", "live load > 2 x dead load"))
-            notApplicableReasonsEn.add("live load > 2 x dead load")
             warnings.add(fsT("الطريقة التجريبية غير قابلة للتطبيق: الحمل الحي > 2 × الحمل الميت (6-2-5-5-a).", "Empirical method not applicable: live load > 2 x dead load (6-2-5-5-a)."))
         }
-        codeNotes.add(fsT("تتطلب قابلية التطبيق أيضًا ٣ صفوف من الألواح على الأقل وبحورًا متجاورة لا تختلف عن 10 % (6-2-5-5-a)؛ ليست مدخلًا، وتُفترض محققة من المستخدم", "Applicability also needs >= 3 rows of panels and adjacent spans within 10 % (6-2-5-5-a); not an input, assumed by the user"))
+        // ECP 203-2025 6-2-5-5-a sets six tests. This page evaluates two of them, bay length/width and live/dead, from the
+        // panel's own numbers; the other four need the bay arrangement, which is not an input here.
+        val aspectRatio = lMax / lMin
+        val liveDeadRatio = if (totalDeadLoad > 0.0) input.liveLoad / totalDeadLoad else 0.0
+        val clauseTestsNotEvaluatedAr = "ثلاثة صفوف من البواكي على الأقل في اتجاهين متعامدين، وأبعاد باكيتين متجاورتين في حدود 10 % من الأكبر، والبحور المتجاورة في حدود 20 % من البحر الأكبر، وألا تكون البحور الطرفية أطول من الداخلية؛ وهذه الصفحة تأخذ لوحًا واحدًا ولا تقيّم أيًّا من هذه الأربعة"
+        val clauseTestsNotEvaluatedEn = "at least three rows of bays in two perpendicular directions, adjacent bay dimensions within 10 % of the larger, adjacent spans within 20 % of the larger span and end spans no longer than interior spans; this page takes one panel and evaluates none of those four"
+        codeNotes.add(fsT("يشترط 6-2-5-5-a أيضًا $clauseTestsNotEvaluatedAr", "ECP 203-2025 6-2-5-5-a also requires $clauseTestsNotEvaluatedEn"))
+        // The tests that did not pass, each with this panel's own value, for the verdict when the method does not govern.
+        val failedTestAr = mutableListOf<String>()
+        val failedTestEn = mutableListOf<String>()
+        if (aspectRatio > 1.3) {
+            failedTestAr.add(String.format("نسبة طول الباكية إلى عرضها %.2f > 1.3", aspectRatio))
+            failedTestEn.add(String.format("bay length/width %.2f > 1.3", aspectRatio))
+        }
+        if (liveDeadRatio > 2.0) {
+            failedTestAr.add(String.format("الحمل الحي/الحمل الميت %.2f > 2", liveDeadRatio))
+            failedTestEn.add(String.format("live/dead %.2f > 2", liveDeadRatio))
+        }
+        // One line, because this string goes on the drawing header and in the DXF note block, which hold a single line:
+        // the clause, the test that failed and this panel's value for it. The four tests this page cannot evaluate are
+        // named in the code note above, on every run.
+        val empiricalConditionEn = "ECP 203-2025 6-2-5-5-a not met: " + failedTestEn.joinToString("; ")
+        val empiricalCondition = fsT("لم تُستوفَ ECP 203-2025 6-2-5-5-a: " + failedTestAr.joinToString("، "), empiricalConditionEn)
         if (input.designMethod == DesignMethod.EFM) {
             warnings.add(fsT("طريقة الإطار المكافئ (Table 6-4) غير مُنفَّذة: النتائج بالطريقة التجريبية (6-2-5-5).", "Equivalent-frame method (Table 6-4) is not implemented: results use the empirical method (6-2-5-5)."))
         }
@@ -293,8 +310,13 @@ class ECPFlatSlab : FlatSlabDesign {
             // Concrete alone fails (Vu > Vc, Eq 4-46) and the studs below are designed to rescue it, so the comparison is an informational row, never a verdict: the with-studs row is the verdict.
             safetyChecks.add(SafetyCheckItem("Punching, concrete only (Eq 4-46): studs required", punchingResult.vu, punchingResult.vc, "kN", passed = false, informational = true))
             safetyChecks.add(SafetyCheckItem("Punching shear with studs (Eq 4-47)", punchingResult.vu, punchingResult.vsProvided, "kN", punchingResult.isSafe))
-            codeNotes.add(fsT("مقطع الثقب على d/2 بعد منطقة التسليح (4-2-2-3 البند 3-b, Fig 4-14): NOT ASSESSED (غير مُقيَّم)", "Punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14): NOT ASSESSED"))
-            if (input.panelType == PanelType.INTERIOR) codeNotes.add(String.format(fsT("عدد صفوف المسامير لعمود داخلي حُدِّد بحيث تقاوم الخرسانة وحدها عند المقطع الخارجي حسب مخطط Fig 4-14 وEq 4-46: الصفوف = %d، المسافة = %.0f mm", "Interior column: stud rows sized so concrete alone resists at the outer section outline of Fig 4-14 (Eq 4-46): rows = %d, spacing = %.0f mm"), punchingResult.studRows, punchingResult.studSpacing))
+            // The outer section d/2 beyond the last stud line (ECP 203-2025 4-2-2-3) is a computed check, not a note.
+            safetyChecks.add(SafetyCheckItem(
+                "Punching, outer section d/2 beyond the stud zone (ECP 203-2025 4-2-2-3)",
+                punchingResult.vu, punchingResult.outerVc, "kN", punchingResult.outerOk))
+            codeNotes.add(String.format(fsT("المقطع الخارجي على d/2 بعد آخر صف مسامير (4-2-2-3): bo_out=%.0f mm، Vu=%.1f kN (كامل حمل العمود بلا خصم الحمل داخل المحيط، وهو نفس الأساس الذي حُدِّد به عدد الصفوف)، Vc=%.1f kN (Eq 4-46) -> %s", "Outer section d/2 beyond the last stud line (ECP 203-2025 4-2-2-3): bo_out=%.0f mm, Vu=%.1f kN (full column load, no deduction for the load inside the perimeter - the same basis the stud rows are sized on), Vc=%.1f kN (Eq 4-46) -> %s"),
+                punchingResult.outerBo, punchingResult.vu, punchingResult.outerVc, if (punchingResult.outerOk) "OK" else "FAIL"))
+            if (input.panelType == PanelType.INTERIOR) codeNotes.add(String.format(fsT("عدد صفوف المسامير لعمود داخلي حُدِّد بحيث تقاوم الخرسانة وحدها عند المقطع الخارجي وEq 4-46: الصفوف = %d، المسافة = %.0f mm", "Interior column: stud rows sized so concrete alone resists at the outer section outline (Eq 4-46): rows = %d, spacing = %.0f mm"), punchingResult.studRows, punchingResult.studSpacing))
         } else {
             safetyChecks.add(SafetyCheckItem("Punching Shear", punchingResult.vu, punchingResult.vc, "kN", punchingResult.isSafe))
         }
@@ -319,6 +341,12 @@ class ECPFlatSlab : FlatSlabDesign {
         }
         if (!punchingResult.isSafe) {
             warnings.add(fsT("فشل القص الثاقب (ECP 203-2025 4-2-2-3): زِد السماكة أو أبعاد العمود، أو أضف لوحة سقوط (وأعد فحص مقطعها الخارجي)، أو عدّل التسليح", "Punching shear FAILED (ECP 203-2025 4-2-2-3): increase thickness or column size, add a drop panel (re-check its outer section), or revise reinforcement"))
+        }
+        if (!punchingResult.isSafe && input.panelType != PanelType.INTERIOR) {
+            codeNotes.add(fsT("تُصمَّم مسامير القص على المقطع الخارجي في شكل 4-14، وهو مرسوم لعمود ملاصق لحافة البلاطة. لا تأخذ هذه الصفحة موضع العمود كمدخل، ولذلك لا يُنتَج توزيع مسامير للوح طرفي أو ركني؛ وتحمل لوحة السقوط أو سماكة أكبر قوة الثقب.", "Shear studs are designed on the outer section of Fig 4-14, which is drawn for a column flush with the slab edge. This page does not take the column position as an input, so no stud layout is produced for an edge or corner panel; a drop panel or a thicker slab carries the punching demand."))
+        }
+        if (!punchingResult.outerOk) {
+            warnings.add(fsT("فشل المقطع الخارجي على d/2 بعد آخر صف مسامير (4-2-2-3): زِد السماكة أو أبعاد العمود، أو أضف لوحة سقوط", "The outer section d/2 beyond the last stud line FAILED (ECP 203-2025 4-2-2-3): increase the thickness or the column size, or add a drop panel"))
         }
         codeNotes.add(String.format(
             fsT("الثقب: Vu=%.1f kN، Vc (للخرسانة فقط)=%.1f kN، bo=%.0f mm، d=%.0f mm، U (الحاكم)=%.0f%%", "Punching: Vu=%.1f kN, Vc(concrete only)=%.1f kN, bo=%.0f mm, d=%.0f mm, U(governing)=%.0f%%"),
@@ -392,19 +420,13 @@ class ECPFlatSlab : FlatSlabDesign {
         val maxUtil = maxOf(defl.total / defl.limitTotal, punchUtil, flexUtil, if (minThk > 0) minThk / input.slabThickness else 0.0)
         // Failures that do not depend on the empirical method (punching, minimum thickness) are always known failures.
         // Strip moments, flexure and deflection are only meaningful when the empirical method applies.
-        val knownFail = !punchingResult.isSafe || !outerOk || !minThkOk || (applicable && (!flexureOk || !deflOk))
-        // Item 3-b (section d/2 beyond the reinforced zone, Fig 4-14) is not implemented: with studs the verdict stays INCOMPLETE, never SAFE.
-        val item3bOpen = studsDesigned
-        val overallSafe = !knownFail && applicable && !item3bOpen
-        val naParts = mutableListOf<String>()
-        if (!applicable) naParts.add(fsT("الطريقة التجريبية (ECP 203-2025 6-2-5-5-a) غير قابلة للتطبيق (", "the empirical method (ECP 203-2025 6-2-5-5-a) does not apply (") + notApplicableReasons.joinToString(", ") + fsT("); لذلك لا تُحسب عزوم الشرائح والانحناء والترخيم", "); strip moments, flexure and deflection are not computed"))
-        if (item3bOpen) naParts.add(fsT("مقطع الثقب على d/2 بعد منطقة التسليح (4-2-2-3 البند 3-ب، شكل 4-14) غير مُقيَّم (البند 3-ب)", "the punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14) is not assessed"))
-        val notAssessedReason = if (!knownFail && naParts.isNotEmpty()) fsT("غير مُقيَّم: ", "Not assessed: ") + naParts.joinToString("; ") else null
+        val knownFail = !punchingResult.isSafe || !punchingResult.outerOk || !outerOk || !minThkOk || (applicable && (!flexureOk || !deflOk))
+        val overallSafe = !knownFail && applicable
+        // What the verdict states when the empirical method does not govern: the clause test that failed with this panel's
+        // own value, and the tests this page does not evaluate. Never a status word.
+        val notAssessedReason = if (!knownFail && !applicable) empiricalCondition else null
         // English mirror for the English-only PDF report (the string above follows the device locale).
-        val naPartsEn = mutableListOf<String>()
-        if (!applicable) naPartsEn.add("the empirical method (ECP 203-2025 6-2-5-5-a) does not apply (" + notApplicableReasonsEn.joinToString(", ") + "); strip moments, flexure and deflection are not computed")
-        if (item3bOpen) naPartsEn.add("the punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14) is not assessed")
-        val notAssessedReasonEn = if (!knownFail && naPartsEn.isNotEmpty()) "Not assessed: " + naPartsEn.joinToString("; ") else null
+        val notAssessedReasonEn = if (!knownFail && !applicable) empiricalConditionEn else null
 
         val punchingReinforcement = if (punchingResult.needsReinforcement && punchingResult.studDia > 0) {
             val studArea = PI * punchingResult.studDia * punchingResult.studDia / 4
@@ -553,7 +575,7 @@ class ECPFlatSlab : FlatSlabDesign {
     }
 
     // ══════════════════════════════════════════════════════════════
-    // STATIC MOMENT — DDM  Mo = wu × l2 × ln² / 8
+    // STATIC MOMENT — interface helper, Mo = wu × l2 × ln² / 8. The ECP page's own M0 is Eq 6-18 (totalMomentEq618).
     // ══════════════════════════════════════════════════════════════
 
     override fun calculateStaticMoment(wu: Double, ln: Double, l2: Double): Double {
@@ -594,17 +616,26 @@ class ECPFlatSlab : FlatSlabDesign {
     // ══════════════════════════════════════════════════════════════
 
     /**
+     * Result of the outer-section search: the stud rows and the section d/2 beyond the last line.
+     * ok = false means no layout inside the search range reaches that section; the last section computed is returned,
+     * never a perimeter that was not reached.
+     */
+    internal data class OuterSection(val lines: Int, val bo: Double, val vc: Double, val ok: Boolean)
+
+    /**
      * Interior column: number of stud rows so that the critical section outside the stud zone resists on concrete alone
-     * (ECP 203-2025 4-2-2-3 item 6, Fig 4-14, Eq 4-46-a/b/c). Outline read from Fig 4-14: straight lines joining the points
+     * (ECP 203-2025 4-2-2-3, Eq 4-46-a/b/c). Outline read from the clause: straight lines joining the points
      * d/2 beyond the arm ends on the column axes, so with arm length La (from the column face, rows at spacing s starting at s):
      * Vx = cx/2 + La + d/2, Vy = cy/2 + La + d/2, bo_out = 4 sqrt(Vx^2 + Vy^2). The outline must enclose the column corners.
      * Eq 4-46-a uses alpha = 4 and bo_out; qcup is capped at 1.70 N/mm2. Rows are added until Vu/(bo_out d) <= qcup(bo_out).
      */
-    internal fun outerSectionLines(
+    internal fun outerSection(
         vu: Double, d: Double, s: Double, cx: Double, cy: Double,
         lambdaS: Double, rootF: Double, aSide: Double, bSide: Double
-    ): Int {
+    ): OuterSection {
         var n = 2
+        var bo = 0.0
+        var vc = 0.0
         while (n < 60) {
             val la = n * s
             val tx = cx / 2.0 + la
@@ -617,11 +648,24 @@ class ECPFlatSlab : FlatSlabDesign {
             val qb = 0.316 * lambdaS * (0.5 + aSide / bSide) * rootF
             val qc = 0.316 * lambdaS * rootF
             val qcupOut = min(min(qa, min(qb, qc)), 1.70)
-            if (enclosesCorners && vu * 1000.0 / (boOut * d) <= qcupOut) return n
+            bo = boOut
+            vc = qcupOut * boOut * d / 1000.0
+            if (enclosesCorners && vu * 1000.0 / (boOut * d) <= qcupOut) return OuterSection(n, boOut, vc, true)
             n++
         }
-        return n
+        return OuterSection(n, bo, vc, false)
     }
+
+    /**
+     * Stud layout for an edge or corner panel. Shear studs are designed on the outer section of Fig 4-14, which is drawn for a
+     * column flush with the slab edge; the column position is not an input on this page, so no layout is produced for an edge
+     * or corner panel and a drop panel or a thicker slab carries the punching demand. When the column position becomes an
+     * input, the perimeter is taken from Fig 4-14 and this body is the only place that changes.
+     */
+    internal fun edgeCornerStudLayout(
+        vu: Double, d: Double, s: Double, cx: Double, cy: Double,
+        lambdaS: Double, rootF: Double, aSide: Double, bSide: Double, panelType: PanelType
+    ): OuterSection? = null
 
     /** Interface entry: interior column, vu already includes any moment-transfer factor. */
     override fun checkPunchingShear(
@@ -675,7 +719,7 @@ class ECPFlatSlab : FlatSlabDesign {
         if (h < 250.0 || qu > qMax) {
             return PunchingShearResult(vu, vc, bo, d, false, util, true, 0.0, 0.0, 0, 0.0)
         }
-        val s = floor(d / 2.0 / 5.0) * 5.0                                // s <= d/2 (Fig 4-14)
+        val s = floor(d / 2.0 / 5.0) * 5.0                                // s <= d/2
         val fyS = min(fy, STUD_FY_CAP)
         val qsupReq = max(qu - qConc, 0.0)
         val nPerLine = ceil(bo / s).toInt()
@@ -687,18 +731,19 @@ class ECPFlatSlab : FlatSlabDesign {
             if (qs >= qsupReq) { dia = cand; qsupProv = qs; break }
         }
         if (dia == 0.0) return PunchingShearResult(vu, vc, bo, d, false, util, true, 0.0, 0.0, 0, 0.0)
-        // Reinforced zone must reach the perimeter where concrete alone resists: bo_out = vu/(qcup d)
-        val lines = if (panelType == PanelType.INTERIOR) {
-            outerSectionLines(vu, d, s, columnWidth, columnDepth, lambdaS, rootF, aSide, bSide)
+        // Reinforced zone must reach the perimeter where concrete alone resists (4-2-2-3).
+        val outer = if (panelType == PanelType.INTERIOR) {
+            outerSection(vu, d, s, columnWidth, columnDepth, lambdaS, rootF, aSide, bSide)
         } else {
-            // Edge/corner: outer section outline not derived (orientation is not an input); offset-growth approximation kept.
-            val boOut = vu * 1000.0 / (qcup * d)
-            val growth = if (panelType == PanelType.EDGE) 4.0 else 2.0
-            val reach = max(0.0, (boOut - bo) / growth)
-            max(2, ceil(reach / s).toInt())
+            edgeCornerStudLayout(vu, d, s, columnWidth, columnDepth, lambdaS, rootF, aSide, bSide, panelType)
+        }
+        if (outer == null) {
+            // No stud layout for this panel: the section is not reinforced, so the concrete failure stands and the page
+            // asks for a drop panel or a thicker slab.
+            return PunchingShearResult(vu, vc, bo, d, false, util, false, 0.0, 0.0, 0, 0.0)
         }
         val cap = min(qConc + qsupProv, qMax) * bo * d / 1000.0
-        return PunchingShearResult(vu, vc, bo, d, true, util, true, dia, s, lines, cap)
+        return PunchingShearResult(vu, vc, bo, d, true, util, true, dia, s, outer.lines, cap, outer.bo, outer.vc, outer.ok)
     }
 
     // ══════════════════════════════════════════════════════════════
