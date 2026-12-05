@@ -1,6 +1,8 @@
 package com.civileg.app.domain.calculations.column
 
+import android.os.Parcelable
 import kotlin.math.sqrt
+import kotlinx.parcelize.Parcelize
 
 /**
  * Shear design of a column section to ECP 203/2025 4-2-4, printed pages 4-17 to 4-21.
@@ -29,7 +31,8 @@ import kotlin.math.sqrt
 object EcpColumnShear {
 
     /** What the section came out as. */
-    enum class Verdict {
+    @Parcelize
+    enum class Verdict : Parcelable {
         /** q_u <= q_cu: the concrete carries the shear; only the minimum ties of 4-2-4-1-6 are required. */
         CONCRETE_ALONE,
         /** q_u > q_cu: shear reinforcement is required and A_st/s below is the requirement. */
@@ -38,6 +41,7 @@ object EcpColumnShear {
         SECTION_INADEQUATE
     }
 
+    @Parcelize
     data class Result(
         val shearKn: Double,
         val qU: Double,
@@ -50,7 +54,7 @@ object EcpColumnShear {
         val requiredSteelPerSpacingMm2PerMm: Double,
         val minimumSteelPerSpacingMm2PerMm: Double,
         val verdict: Verdict
-    )
+    ) : Parcelable
 
     fun design(
         shearKn: Double,

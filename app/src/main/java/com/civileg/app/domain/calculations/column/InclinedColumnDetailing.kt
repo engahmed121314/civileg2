@@ -1,5 +1,8 @@
 package com.civileg.app.domain.calculations.column
 
+import android.os.Parcelable
+import kotlinx.parcelize.Parcelize
+
 /**
  * Seismic detailing of a column's ends, to ECP 203/2025 6-8-1-3 (و) and 6-8-2-2-6 (أ), printed pages 6-80 and 6-84.
  *
@@ -23,8 +26,10 @@ package com.civileg.app.domain.calculations.column
 object InclinedColumnDetailing {
 
     /** Which of the three terms governed the critical length. */
-    enum class CriticalBasis { HO_OVER_SIX, SECTION_SIDE, FIVE_HUNDRED_MM }
+    @Parcelize
+    enum class CriticalBasis : Parcelable { HO_OVER_SIX, SECTION_SIDE, FIVE_HUNDRED_MM }
 
+    @Parcelize
     data class Result(
         /** L0, mm, measured along the member axis from each beam-column interface. */
         val criticalLengthMm: Double,
@@ -37,7 +42,7 @@ object InclinedColumnDetailing {
         val firstTieFromFaceMm: Double,
         /** False for an inclined member: the project requires full-length bars, no laps. */
         val lapSplicesPermitted: Boolean
-    )
+    ) : Parcelable
 
     fun design(
         clearHeightAlongAxisMm: Double,

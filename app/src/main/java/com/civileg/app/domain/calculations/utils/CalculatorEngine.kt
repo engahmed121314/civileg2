@@ -235,6 +235,12 @@ class CalculatorEngine @Inject constructor(
          * reported and not designed; it never means the shear was checked.
          */
         val shearDesign: com.civileg.app.domain.calculations.column.EcpColumnShear.Result? = null,
+        /**
+         * ECP 203/2025 6-8-1-3 (و) and 6-8-2-2-6 (أ) detailing of the member's ends, or null when it was not computed: a
+         * vertical column, a code other than ECP, or a circular section (the tie rules are written from the smaller side of
+         * a rectangular section). Null means the page prints no detailing numbers; it never means they were checked.
+         */
+        val detailing: com.civileg.app.domain.calculations.column.InclinedColumnDetailing.Result? = null,
         val punchingSafe: Boolean = true,
         val columnType: String = "RECTANGULAR",
         val reinforcementArea: Double = 0.0,
@@ -1518,6 +1524,23 @@ class CalculatorEngine @Inject constructor(
                 )
             }
         } else null
+
+        // ── Detailing of the ends: ECP 203/2025 6-8-1-3 (و) and 6-8-2-2-6 (أ) ──
+        // Ho is taken along the member axis (memberLengthMm), the same assumption the slenderness row and the note print.
+        // The smallest longitudinal bar is the engine's chosen bar diameter and the ties are the ties it sized. A circular
+        // section is left out for the same reason its shear is: the tie rules are written from the smaller side of a
+        // rectangular section.
+        val detailing = if (inclined && domainCode == DesignCode.ECP && !isCircular) {
+            com.civileg.app.domain.calculations.column.InclinedColumnDetailing.design(
+                clearHeightAlongAxisMm = memberLengthMm,
+                largerSectionMm = kotlin.math.max(width, depth),
+                smallerSectionMm = min(width, depth),
+                smallestBarMm = res.barDiameter.toDouble(),
+                tieDiameterMm = (res.tiesDiameter.takeIf { it > 0.0 } ?: 10.0).toDouble(),
+                fyMpa = fy,
+                inclined = true
+            )
+        } else null
         val tiePerimeterMm = if (isCircular) {
             PI * (width - 2.0 * cover).coerceAtLeast(50.0)
         } else {
@@ -1628,6 +1651,7 @@ class CalculatorEngine @Inject constructor(
             shearOnAxisKn = if (inclined || horizontalKn > 0.0) abs(shearOnAxisKn) else 0.0,
             horizontalKn = horizontalKn,
             shearDesign = shearDesign,
+            detailing = detailing,
             columnType = when {
                 isCircular -> "CIRCULAR"
                 hasCap -> "RECTANGULAR_WITH_CAP"
