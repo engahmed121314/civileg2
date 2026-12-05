@@ -59,6 +59,7 @@ import com.civileg.app.ui.compose.components.drawings.PostTensionedElevationDraw
 import com.civileg.app.ui.compose.components.drawings.PostTensionedSectionDrawing
 import com.civileg.app.utils.ComposeDrawingCaptureUtil
 import com.civileg.app.utils.PTShearRowText
+import com.civileg.app.utils.PTWarningText
 import com.civileg.app.utils.captureToAndroidBitmap
 import com.civileg.app.viewmodel.PostTensionedViewModel
 import kotlinx.coroutines.launch
@@ -439,8 +440,14 @@ private fun PostTensionedResultContent(
         if (result.warnings.isNotEmpty()) {
             ResultCard("\u2066Warnings / \u2067تحذيرات\u2069\u2069") {
                 result.warnings.forEach { w ->
+                    // The condition and its numbers come from the engine; this screen only puts the
+                    // sentence into Arabic, from the same key the sheet resolves.
+                    val text = stringResource(
+                        PTWarningText.key(w.kind),
+                        *(PTWarningText.args(w).map { fmt(it) } + AdvancedLocale.loc(w.label)).toTypedArray()
+                    )
                     AppText(
-                        "• $w",
+                        "• $text",
                         color = Color(0xFFE65100),
                         fontSize = 12.sp,
                         modifier = Modifier.padding(vertical = 2.dp)

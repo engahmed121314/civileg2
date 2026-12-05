@@ -14,6 +14,7 @@ import com.civileg.app.domain.calculations.base.posttensioned.PTAssessmentReason
 import com.civileg.app.domain.calculations.base.posttensioned.UltimateStrengthResult
 import com.civileg.app.domain.calculations.base.posttensioned.TorsionVerdict
 import com.civileg.app.domain.calculations.base.posttensioned.PTShearRowKind
+import com.civileg.app.domain.calculations.base.posttensioned.PTWarningKind
 import com.civileg.app.domain.calculations.base.posttensioned.PTShearRowReason
 import com.civileg.app.domain.calculations.base.posttensioned.ecpShearRowReason
 import com.civileg.app.domain.calculations.base.posttensioned.shearRowUnit
@@ -280,7 +281,7 @@ class PostTensionedTest {
         val notes = ecpShearNotes(c).notes
         assertTrue(notes.any { it.contains("0.8 t floor") })
         assertTrue(notes.any { it.contains("web reinforcement required") })
-        assertTrue(ecpShearNotes(c).warnings.any { it.contains("web reinforcement required") })
+        assertEquals(listOf(PTWarningKind.ECP_WEB_REINFORCEMENT), ecpShearNotes(c).warnings.map { it.kind })
         assertTrue(notes.any { it.contains("Qu dp/Mu = 0.256 <= 1.0") })
     }
 
@@ -315,7 +316,7 @@ class PostTensionedTest {
         // ("web reinforcement required"), so a text scan promoted a concrete-alone pass into the
         // design warnings. Named here so reintroducing the filter goes red.
         assertTrue(notes.any { it.contains("no web reinforcement required by this clause") })
-        assertFalse(ecpShearNotes(c).warnings.any { it.contains("web reinforcement required") })
+        assertTrue(ecpShearNotes(c).warnings.none { it.kind == PTWarningKind.ECP_WEB_REINFORCEMENT })
     }
 
     @Test
@@ -367,7 +368,7 @@ class PostTensionedTest {
         assertFalse(gate.applicable)
         assertTrue(gate.qcu.isNaN())
         assertTrue(gate.vcu.isNaN())
-        assertTrue(ecpShearNotes(gate).notes.any { it.contains("does not permit this equation") })
+        assertTrue(ecpShearNotes(gate).warnings.any { it.kind == PTWarningKind.ECP_GATE })
         assertFalse(ecpShearNotes(gate).notes.any { it.contains("web reinforcement required") })
 
         // Moment condition: Q_u d_p / M_u = 227000 x 640 / 100e6 = 1.4528, above the 1.0 the clause states.
@@ -586,30 +587,32 @@ class PostTensionedTest {
         val result = ecp.designPostTensioned(beamInput(tendons = 1))
         assertTrue(result.input.numTendons > 1)
         assertEquals(result.prestressDesign.numTendons, result.input.numTendons)
-        assertFalse(result.warnings.any { it.contains("did not converge") })
+        assertFalse(result.warnings.any { it.kind == PTWarningKind.TENDON_NOT_CONVERGED })
     }
 
     @Test
     fun `cover below the exposure minimum is reported`() {
         val result = ecp.designPostTensioned(beamInput().copy(cover = 20.0))
-        assertTrue(result.warnings.any { it.contains("cover") })
+        assertTrue(result.warnings.any { it.kind == PTWarningKind.COVER_BELOW_MIN })
     }
 
     @Test
-    fun `design promotes each check's own warnings and never scans its notes`() {
+    fun `the design result carries each check's own warnings and nothing derived from note text`() {
         val result = ecp.designPostTensioned(beamInput())
-        val checks = listOf(
-            result.stressCheck.notes to result.stressCheck.warnings,
-            result.ultimateStrength.notes to result.ultimateStrength.warnings,
-            result.anchorageZone.notes to result.anchorageZone.warnings,
-            result.deflection.notes to result.deflection.warnings
-        )
-        for ((notes, own) in checks) {
-            // What the check marked as a warning reaches the design result...
-            assertTrue(result.warnings.containsAll(own))
-            // ...and no other line of its notes is promoted by matching text.
-            assertTrue(result.warnings.filter { it in notes }.all { it in own })
-        }
+        val own = listOf(
+            result.stressCheck.warnings,
+            result.ultimateStrength.warnings,
+            result.anchorageZone.warnings,
+            result.deflection.warnings
+        ).flatten()
+        // Every check's warnings reach the design result, and the design result invents none of its own
+        // beyond the ones the engine raises at the top level.
+        assertTrue(result.warnings.containsAll(own))
+        val topLevel = result.warnings.filterNot { it in own }
+        assertTrue(topLevel.all { it.kind in setOf(
+            PTWarningKind.TENDON_NOT_CONVERGED, PTWarningKind.PRESTRESS_INSUFFICIENT,
+            PTWarningKind.LOSSES_EXCEED, PTWarningKind.COVER_BELOW_MIN, PTWarningKind.FCU_BELOW_MIN
+        ) })
     }
 
     @Test

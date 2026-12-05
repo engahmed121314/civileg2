@@ -11,6 +11,7 @@ import com.civileg.app.domain.calculations.base.posttensioned.shearRowValue
 import com.civileg.app.utils.DxfExporter
 import com.civileg.app.utils.PTAssessmentText
 import com.civileg.app.utils.PTShearRowText
+import com.civileg.app.utils.PTWarningText
 import com.civileg.app.utils.DxfDrawable
 import com.civileg.app.utils.ExcelExporter
 import com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter.BbsRow
@@ -369,7 +370,7 @@ object PostTensionedExporter {
         // with its reason, never UNSAFE, and a failed check is FAIL.
         row("Overall status", result.assessment.name, "")
         result.assessmentReasonKinds.forEach { row("Status note", PTAssessmentText.english(context, it), "") }
-        result.warnings.forEach { row("Warning", it, "") }
+        result.warnings.forEach { row("Warning", PTWarningText.english(context, it), "") }
 
         return ExcelExporter.exportTextCsv(context, fileName, sb.toString())
     }
