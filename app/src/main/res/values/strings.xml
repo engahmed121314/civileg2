@@ -378,6 +378,16 @@
     <string name="code_sbc">Saudi Code SBC 304</string>
 
     <!-- Frame Analysis Screen -->
+    <string name="frame_column_tag">Column</string>
+    <string name="frame_column_pair_fmt">N = %1$.1f kN compression, M = %2$.1f kN.m, combination %3$s at end %4$s</string>
+    <string name="frame_column_madd_fmt">Madd = %1$.1f kN.m for slenderness (Eq 6-36, 6-37); design moment %2$.1f kN.m</string>
+    <string name="frame_column_slenderness_fmt">Slenderness: %1$s, lambda = %2$.1f</string>
+    <string name="frame_column_basis_fmt">Basis: %1$s</string>
+    <string name="frame_column_steel_fmt">Steel: %1$dØ%2$d = %3$.0f mm² (required %4$.0f mm²)</string>
+    <string name="frame_column_ties_fmt">Ties: Ø%1$d @ %2$d mm</string>
+    <string name="frame_column_pm">P-M interaction</string>
+    <string name="frame_column_axial_fmt">Axial capacity %1$.0f kN, utilization %2$.0f%%</string>
+    <string name="frame_column_shear_fmt">Shear %1$.1f kN, utilization %2$.0f%%</string>
     <string name="frame_title">Frame Analysis &amp; Design</string>
     <string name="frame_tab_drawing">Drawing</string>
     <string name="frame_tab_nodes">Nodes</string>
@@ -3574,17 +3584,17 @@
     <string name="frame_joint_demand_fmt">Demand Qujh (Eq. 6-57a: %1$.1f, 6-57b: %2$.1f) = %3$.1f kN</string>
     <string name="frame_joint_capacity_fmt">Capacity Qujmax (Eq. 6-58) = %1$.1f kN, bj = %2$.0f mm, Aj = %3$.0f mm2</string>
     <string name="frame_joint_util_fmt">Utilization %1$.2f</string>
-    <string name="frame_joint_not_assessed">Not assessed: %1$s</string>
+    <string name="frame_joint_not_assessed">The check does not run: %1$s.</string>
     <string name="frame_joint_quc_zero">Column shear Qu,col is taken as zero: the envelope column shear is not concurrent with the beam steel forces. Beam steel is the provided steel.</string>
     <string name="frame_joint_app_grouping">Interior, edge and corner are the app\'s own groupings, not code classes.</string>
     <string name="frame_member_force_note">End forces in the member\'s own axes: N along the member axis (tension +), V across it.</string>
+    <string name="frame_first_order_note">First-order analysis: these forces come from a first-order solve, so second-order (P-delta) effects are not in them. They enter the design instead: a slender column\'s design moment carries Madd = Pu x lambda^2 x t / 2000 (Eq 6-36 with 6-37) under ECP, or the moment magnifier of 6.6.4.5.2 under ACI and SBC.</string>
     <string name="frame_joint_reason_ecp_only">only available for the Egyptian code</string>
     <string name="frame_joint_reason_node_missing">node not found</string>
     <string name="frame_joint_reason_no_beam">no beam in the frame plane at this joint</string>
     <string name="frame_joint_reason_not_designed">beam steel not available (beam not designed)</string>
     <string name="frame_joint_reason_beam_wider">the beam is wider than the column, and this case is outside what the page computes</string>
     <string name="frame_joint_type_input_note">Joint Type I or II is an input: the code defines it by loading, not by geometry, so the app cannot decide it.</string>
-    <string name="frame_n_not_used_note">N is shown but not used in any design check: the envelope extremes of M, V and N come from different combinations, so they are not a concurrent set.</string>
     <!-- Member type (ECP 203-2025 6-4-1, 6-5-1, 6-3-2) -->
     <string name="frame_mtype_title">Member type (ECP 6-4-1, 6-5-1, 6-3-2)</string>
     <string name="frame_mtype_member_fmt">Member %1$d</string>
@@ -3601,7 +3611,7 @@
     <string name="frame_mtype_axial_large_fmt">Largest compression %1$.1f kN is more than 0.04 fcu Ac = %2$.1f kN (Eq. 4-10): the slenderness limits of Tables 6-7 and 6-8 apply (6-4-1 (c)).</string>
     <string name="frame_mtype_axial_none_fmt">No load envelope, so the compression is not compared with 0.04 fcu Ac = %1$.1f kN (Eq. 4-10).</string>
     <string name="frame_mtype_disagrees">The section does not match the type chosen. The page keeps your choice and does not change the design.</string>
-    <string name="frame_mtype_not_assessed">Not assessed: %1$s</string>
+    <string name="frame_mtype_not_assessed">The check does not run: %1$s.</string>
     <string name="frame_mtype_reason_ecp_only">only available for the Egyptian code</string>
     <string name="frame_mtype_reason_not_concrete">not a concrete member</string>
     <string name="frame_mtype_reason_brace">inclined members are not classified: the classifier works on the section\'s own axes, and an inclined member\'s axes do not match the drawing\'s</string>
@@ -3622,9 +3632,9 @@
     <string name="frame_slender_he_unbraced_fmt">He = %1$.0f mm (Eq. 6-34a) or %2$.0f mm (Eq. 6-34b); the smaller is used, not below Ho: %3$.0f mm</string>
     <string name="frame_slender_lambda_fmt">lambda = He / t = %1$.0f / %2$.0f = %3$.1f (short limit %4$.0f, Table 6-7; maximum %5$.0f, Table 6-8)</string>
     <string name="frame_slender_short">Short column</string>
-    <string name="frame_slender_slender">Slender column: the added moment applies (not computed on this page)</string>
+    <string name="frame_slender_slender">Slender column: the added moment applies (Eq 6-36, 6-37)</string>
     <string name="frame_slender_not_permitted">Not permitted: lambda is more than the maximum of Table 6-8</string>
-    <string name="frame_slender_not_assessed">Not assessed: %1$s</string>
+    <string name="frame_slender_not_assessed">The check does not run: %1$s.</string>
     <string name="frame_slender_reason_ecp_only">only available for the Egyptian code</string>
     <string name="frame_slender_reason_not_concrete">not a concrete member</string>
     <string name="frame_slender_reason_wall">the section is a wall, not a column</string>

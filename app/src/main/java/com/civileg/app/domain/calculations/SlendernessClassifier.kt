@@ -35,8 +35,13 @@ import kotlin.math.sqrt
  *  - Each case gives two He formulas joined by "or"; the clause takes the smaller (main's read, p.6-44, 200 dpi). Both are shown.
  *  - Tables 6-10a and 6-10b (p.6-45) are permitted by the code as an alternative to the alpha formulas for normal
  *    buildings, with end cases 1 to 4. NOT implemented: the case definitions have not been read properly.
- *  - Buckling in the plane of the frame only: t is the column's in-plane dimension (the section depth h in this app's
- *    convention). Out-of-plane buckling is not assessed. Only vertical, rectangular columns are handled.
+ *  - Buckling in the plane of the frame only: t is the side perpendicular to the member axis in the plane of the lean (the
+ *    section depth h in this app's convention). Out-of-plane buckling is not assessed here. The rule for it, which this page
+ *    does not compute: the member is an ordinary vertical column of height H in that direction, lambda_out = K H / the other
+ *    side, and the axis length does not enter it.
+ *  - Inclined members, an assumption stated because the clause is written for a vertical member: Ho is the length along the
+ *    axis, sqrt(H^2 + e^2), and He = K Ho with the same K the vertical case uses. lambda = He / t with t as above; the angle
+ *    from vertical does not enter lambda beyond setting which side t is. The lean only lengthens the member K multiplies.
  *  - The added moment Madd = Pu delta (Eq 6-36 onward) is NOT computed here. That is column design, a later patch.
  */
 object SlendernessClassifier {
@@ -65,7 +70,9 @@ object SlendernessClassifier {
         val type = MemberTypeClassifier.classify(m, nodes, members, envelope, code)
         if (type.kind == MemberKind.Wall) return no(SlendernessReason.Wall)
         val exempt = type.treatedAsFlexural
-        if (kotlin.math.abs(m.getCosTheta(nodes)) > 1e-6) return no(SlendernessReason.NotVertical)
+        // Ho is the length along the member axis: for a vertical column that is the clear height, for an inclined member it is
+        // sqrt(H^2 + e^2) with H the height between restraints and e the horizontal offset over it, which is the node-to-node
+        // length read here. The lean does not change the effective-length factor: it only lengthens the length K multiplies.
         val ho = m.getLength(nodes) * 1000.0
         if (ho <= 0.0) return no(SlendernessReason.NoGeometry)
 
@@ -80,20 +87,63 @@ object SlendernessClassifier {
         val heB: Double = if (braced) ho * (0.85 + 0.05 * aMin) else ho * (2.0 + 0.3 * aMin)           // Eq 6-33b / 6-34b
         // 6-4-5-1, p.6-44: "the smaller of" the two. Braced is then not above Ho; unbraced is then not below Ho.
         val he = if (braced) min(min(heA, heB), ho) else maxOf(min(heA, heB), ho)
-        val t = s.depth  // in-plane side, see the note above
+        // t is the side perpendicular to the axis, in the plane of the lean: the section depth in this app's convention.
+        val t = s.depth
         val lambda = he / t
-        val shortLimit = if (braced) 15.0 else 10.0            // Table 6-7
-        val maxLimit = if (braced) 30.0 else 23.0              // Table 6-8
-        val cls = when {
-            lambda <= shortLimit + 1e-9 -> SlendernessClass.Short
-            lambda <= maxLimit + 1e-9 -> SlendernessClass.Slender
-            else -> SlendernessClass.NotPermitted
-        }
+        val shortLimit = shortLimit(braced)                    // Table 6-7
+        val maxLimit = maxLimit(braced)                        // Table 6-8
+        val cls = classOf(lambda, braced)
         return SlendernessCheck(
             memberId = m.id, assessed = true, bracing = bracing, exemptSmallAxial = exempt, hoMm = ho, alphaI = a1, alphaJ = a2,
             heFormulaAMm = heA, heFormulaBMm = heB, heMm = he, tMm = t, lambda = lambda,
             shortLimit = shortLimit, maxLimit = maxLimit, slendernessClass = cls
         )
+    }
+
+    /**
+     * The same ECP slenderness check for a section that is not part of a modelled frame (the columns page: width, depth,
+     * Pu, M, clear height, no nodes and no beams). The caller resolves Ho and He with its own effective-length input and
+     * passes the side in the buckling direction; this function owns the limits, the lambda comparison and the class, so the
+     * two pages cannot drift apart on Table 6-7, Table 6-8 or the class boundaries.
+     *
+     * He and Ho are millimetres. tMm is the side in the buckling direction (the section depth in this app's convention).
+     * An inclined member is not a special case here: the caller passes Ho as the length along the member axis and the side
+     * in the plane of the lean, exactly as classify() does for a frame member, and the basis printed by the page states it.
+     *
+     * memberId is 0: this check belongs to a section, not to a member of a frame.
+     */
+    fun classifyStandalone(
+        hoMm: Double,
+        heMm: Double,
+        tMm: Double,
+        braced: Boolean,
+        exemptSmallAxial: Boolean = false
+    ): SlendernessCheck {
+        val bracing = if (braced) ColumnBracing.Braced else ColumnBracing.Unbraced
+        if (tMm <= 0.0 || heMm <= 0.0 || hoMm <= 0.0) {
+            return SlendernessCheck(0, assessed = false, reason = SlendernessReason.NoGeometry, bracing = bracing)
+        }
+        val lambda = heMm / tMm
+        val short = shortLimit(braced)
+        val maxL = maxLimit(braced)
+        return SlendernessCheck(
+            memberId = 0, assessed = true, bracing = bracing, exemptSmallAxial = exemptSmallAxial,
+            hoMm = hoMm, alphaI = 0.0, alphaJ = 0.0, heFormulaAMm = heMm, heFormulaBMm = heMm, heMm = heMm,
+            tMm = tMm, lambda = lambda, shortLimit = short, maxLimit = maxL, slendernessClass = classOf(lambda, braced)
+        )
+    }
+
+    /** Table 6-7, short-column limit: braced 15, unbraced 10. */
+    private fun shortLimit(braced: Boolean): Double = if (braced) 15.0 else 10.0
+
+    /** Table 6-8, above which the column is not permitted: braced 30, unbraced 23. */
+    private fun maxLimit(braced: Boolean): Double = if (braced) 30.0 else 23.0
+
+    /** The one place lambda is turned into a class, so every entry point classifies identically. */
+    private fun classOf(lambda: Double, braced: Boolean): SlendernessClass = when {
+        lambda <= shortLimit(braced) + 1e-9 -> SlendernessClass.Short
+        lambda <= maxLimit(braced) + 1e-9 -> SlendernessClass.Slender
+        else -> SlendernessClass.NotPermitted
     }
 
     private fun ec(s: ConcreteSectionProps) = 4700.0 * sqrt(s.fcu)   // same Ec as the engine, MPa
