@@ -221,7 +221,7 @@ class SteelSampleUiTest {
     private fun logcat(tail: Int = 400): String = runCatching {
         val pfd = k.instrumentation.uiAutomation.executeShellCommand("logcat -d -t 4000 -v brief")
         val text = ParcelFileDescriptor.AutoCloseInputStream(pfd).bufferedReader().use { it.readText() }
-        val keys = listOf("EnglishPdfReporter", "ExportManager", "AndroidRuntime", "System.err")
+        val keys = listOf("EnglishPdfReporter", "ExportManager", "SteelViewModel", "AndroidRuntime", "System.err")
         text.lineSequence().filter { line -> keys.any { line.contains(it, false) } }.toList().takeLast(tail).joinToString("\n")
     }.getOrDefault("(logcat unavailable)")
 
