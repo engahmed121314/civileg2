@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.utils
 
 import com.civileg.app.domain.calculations.base.StairAnalysisStatus
+import com.civileg.app.domain.calculations.base.StairCheckKind
 import com.civileg.app.domain.calculations.base.StairSupportCondition
 import com.civileg.app.domain.entities.DesignCode
 import org.junit.Assert.*
@@ -24,6 +25,13 @@ class StairContractTest {
         type, 4.0, 150.0, 300.0, 5.0, 4.0, 25.0, 360.0, 12,
         DesignCode.ECP, width, support, landing, landing, landing)
 
+    /**
+     * The case-model row as the result presents it. It is a model-availability flag rather than a
+     * code check, so the engine labels it with its kind and the row never reads as a code pass.
+     */
+    private fun caseModelRow(r: CalculatorEngine.StairResult) =
+        r.safetyChecks.first { it.name == StairCheckKind.ASSUMPTION.prefix + "Case model support" }
+
     @Test fun traceUsesSelectedEngineFormsAndAreaLoadUnits() {
         for (code in DesignCode.entries) {
             val r = engine().designStaircase(CalculatorEngine.StairType.SINGLE_FLIGHT,
@@ -34,7 +42,8 @@ class StairContractTest {
             assertTrue(r.calculationSteps[3].formulaWithValues.contains("mm2/m; dia"))
             assertTrue(r.calculationSteps[4].formula.contains("0.20*As,main"))
             assertTrue(r.calculationSteps[2].formula.contains("0.1250"))
-            assertFalse(r.codeAcceptanceComplete)
+            // Every check on this case is assessed and no landing is part of it, so acceptance follows the checks.
+            assertEquals(r.isSafe, r.codeAcceptanceComplete)
         }
     }
 
@@ -50,15 +59,51 @@ class StairContractTest {
         }
     }
 
-    @Test fun cantileverDoesNotIssueSingleFlightFallback() {
+    @Test fun cantileverIsDesignedAsAStepCantileverNotASingleFlightFallback() {
         val result = design(type = CalculatorEngine.StairType.CANTILEVER)
-        assertFalse(result.isSafe)
-        assertFalse(result.codeAcceptanceComplete)
-        assertEquals(StairAnalysisStatus.UNSUPPORTED_CASE, result.analysisStatus)
-        assertEquals(0.0, result.concreteVolume, 0.0)
-        assertEquals(0.0, result.steelWeight, 0.0)
-        assertTrue(result.qualificationNotes.any { it.contains("no design issued") })
+        assertEquals(StairAnalysisStatus.CASE_MODEL_IMPLEMENTED, result.analysisStatus)
+        assertTrue("the cantilever carries a design", result.concreteVolume > 0.0)
+        assertTrue("the model is a cantilever over the stair width",
+            result.qualificationNotes.any { it.contains("cantilever stair") })
+        // A lane that does not carry the case still refuses it instead of falling back to a flight.
+        val aci = engine().designStaircase(CalculatorEngine.StairType.CANTILEVER,
+            4.0, 150.0, 300.0, 5.0, 4.0, 25.0, 360.0, 12, DesignCode.ACI, 1400.0)
+        assertEquals(StairAnalysisStatus.UNSUPPORTED_CASE, aci.analysisStatus)
+        assertEquals(0.0, aci.concreteVolume, 0.0)
     }
+    @Test fun acceptanceIsDerivedFromTheChecksAndTheInputsTheCaseNeeds() {
+        val straight = design(support = StairSupportCondition.SIMPLY_SUPPORTED)
+        assertTrue("a straight single flight passes every check it runs", straight.isSafe)
+        assertTrue("so its acceptance is complete", straight.codeAcceptanceComplete)
+        val summary = com.civileg.app.ui.compose.components.drawings.stairDrawingSummary(straight)
+        assertTrue("and the drawing verdict is a pass, not a standing hedge",
+            summary.isSafe && summary.codeAcceptanceComplete)
+
+        // A lane that does not implement the model for the case cannot report complete acceptance.
+        val aciDogLeg = engine().designStaircase(CalculatorEngine.StairType.DOUBLE_FLIGHT,
+            4.0, 150.0, 300.0, 5.0, 4.0, 25.0, 360.0, 12, DesignCode.ACI, 1400.0,
+            StairSupportCondition.SIMPLY_SUPPORTED, 1200.0, 1200.0, 150.0)
+        assertFalse("the case model is a conservative fallback, not an implemented model",
+            aciDogLeg.codeAcceptanceComplete)
+
+        // Bars entered by hand are applied on the ECP lane only. On another lane the calculation is
+        // refused, not reported as an incomplete design of bars the user did not enter.
+        val manualOnAci = engine().designStaircase(CalculatorEngine.StairType.SINGLE_FLIGHT,
+            4.0, 150.0, 300.0, 5.0, 4.0, 25.0, 360.0, 12, DesignCode.ACI, 1400.0,
+            StairSupportCondition.SIMPLY_SUPPORTED, manualMainDia = 16, manualMainSpacing = 150.0)
+        assertTrue("the calculation is refused, not turned into a design", manualOnAci.calculationFailed)
+        assertFalse("so nothing is reported safe", manualOnAci.isSafe)
+        assertFalse("and no acceptance is claimed", manualOnAci.codeAcceptanceComplete)
+        assertTrue("and the reader is told which lane applies them",
+            manualOnAci.suggestions.any { it.contains("applied on the ECP lane only") })
+
+        // The same bars on the lane that applies them are used, and the design carries them.
+        val manualOnEcp = engine().designStaircase(CalculatorEngine.StairType.SINGLE_FLIGHT,
+            4.0, 150.0, 300.0, 5.0, 4.0, 25.0, 360.0, 12, DesignCode.ECP, 1400.0,
+            StairSupportCondition.SIMPLY_SUPPORTED, manualMainDia = 16, manualMainSpacing = 150.0)
+        assertFalse("the ECP lane designs with the entered bars", manualOnEcp.calculationFailed)
+    }
+
     @Test fun absentLandingIsNotInvented() {
         val result = design()
         assertNull(result.landingLengthMm)
@@ -74,7 +119,8 @@ class StairContractTest {
         assertEquals(1600.0, result.landingLengthMm!!, 0.0)
         assertEquals(1600.0, result.landingWidthMm!!, 0.0)
         assertEquals(1600.0, result.landingThicknessMm!!, 0.0)
-        assertFalse(result.codeAcceptanceComplete)
+        // A single flight does not use a landing: acceptance follows the checks.
+        assertEquals(result.isSafe, result.codeAcceptanceComplete)
     }
     @Test fun widthScalesConcreteWithoutLiveFormAccess() {
         val narrow = design(width = 1000.0)
@@ -87,7 +133,8 @@ class StairContractTest {
         val r = design()
         val q = r.quantityReview!!
         assertNull(q.finalSteelKg)
-        assertFalse(q.fabricationScheduleAvailable)
+        // The schedule is issued with the sheet's own bar shapes; one final steel figure is still not produced.
+        assertTrue(q.fabricationScheduleAvailable)
         assertEquals(q.main.totalNetWeightKg + q.distribution.totalNetWeightKg, r.steelWeight, 1e-8)
         assertTrue(q.distribution.totalNetWeightKg > 1.0)
         assertEquals(StairFlightGeometry.from(r.span, r.riser, r.tread).let {
@@ -101,9 +148,84 @@ class StairContractTest {
         assertTrue((1200.0 - 50.0 - 12.0) / (q.main.count - 1) <= 125.0)
         assertNull(q.finalSteelKg)
     }
-    @Test fun unresolvedCuttingShapeNeverBecomesFabricationBbs() {
+    @Test fun cantileverStepSpansTheStairWidthNotTheFlightRun() {
+        fun cantilever(width: Double, span: Double) = engine().designStaircase(CalculatorEngine.StairType.CANTILEVER,
+            span, 150.0, 300.0, 5.0, 4.0, 25.0, 360.0, 12, DesignCode.ECP, width)
+        val narrow = cantilever(1000.0, 4.0)
+        val wide = cantilever(2000.0, 4.0)
+        // Table 4-10 cantilever row, Ln/t <= 10 / (0.40 + fy/700): the waist follows the width.
+        assertEquals(StairAnalysisStatus.CASE_MODEL_IMPLEMENTED, wide.analysisStatus)
+        assertTrue("the case model is implemented for the cantilever", caseModelRow(wide).isSafe)
+        assertTrue(wide.thickness > narrow.thickness)
+        // Hand calc: 2000 x (0.40 + 360/700) / 10 = 182.9 mm -> the next 10 mm multiple, 190 mm.
+        assertEquals(190.0, wide.thickness, 0.0)
+        // 1000 mm needs 91.4 mm from the table, below the lane's practical minimum waist: 120 mm.
+        assertEquals(120.0, narrow.thickness, 0.0)
+        // The flight run does not drive the design: same width, same waist.
+        assertEquals(cantilever(1400.0, 3.0).thickness, cantilever(1400.0, 5.0).thickness, 0.0)
+    }
+
+    @Test fun cantileverStepIsScheduledWithTopBarsAcrossTheWidth() {
+        val r = engine().designStaircase(CalculatorEngine.StairType.CANTILEVER,
+            4.0, 150.0, 300.0, 5.0, 4.0, 25.0, 360.0, 12, DesignCode.ECP, 1400.0)
+        val rows = BbsGenerator.generateStairBbs("ST1", r, r.stairWidthMm)
+        assertEquals(listOf("01", "02"), rows.map { it.barMark })
+        // Main bar: the cantilever length (width less cover) plus the 4-2-5-1 development length into the wall.
+        assertEquals(1400.0 - 25.0, rows[0].lengthA, 0.0)
+        assertTrue(rows[0].lengthB > 0.0)
+        assertEquals(rows[0].lengthA + rows[0].lengthB, rows[0].totalLengthPerBar, 0.01)
+        // Distribution bars run along the flight, one line per spacing across the width.
+        assertTrue(rows[1].totalLengthPerBar > 0.0)
+        assertTrue(rows[1].count > 1)
+    }
+
+    @Test fun spiralStepCantileversFromTheCentralColumn() {
+        fun spiral() = engine().designStaircase(CalculatorEngine.StairType.SPIRAL,
+            4.0, 150.0, 300.0, 5.0, 4.0, 25.0, 360.0, 12, DesignCode.ECP, 1400.0)
+        val r = spiral()
+        assertEquals(StairAnalysisStatus.CASE_MODEL_IMPLEMENTED, r.analysisStatus)
+        assertTrue("the case model is implemented for the spiral", caseModelRow(r).isSafe)
+        // Same statics as a cantilever step of the same width: the design span is the stair width.
+        val cant = engine().designStaircase(CalculatorEngine.StairType.CANTILEVER,
+            4.0, 150.0, 300.0, 5.0, 4.0, 25.0, 360.0, 12, DesignCode.ECP, 1400.0)
+        assertEquals(cant.thickness, r.thickness, 0.0)
+        assertEquals(cant.reinforcement.barString, r.reinforcement.barString)
+        assertEquals(listOf("01", "02"), BbsGenerator.generateStairBbs("ST1", r, r.stairWidthMm).map { it.barMark })
+    }
+
+    @Test fun openWellIsDesignedPerFlight() {
+        val openWell = engine().designStaircase(CalculatorEngine.StairType.TRIPLE_FLIGHT,
+            4.0, 150.0, 300.0, 5.0, 4.0, 25.0, 360.0, 12, DesignCode.ECP, 1400.0,
+            StairSupportCondition.UNSPECIFIED)
+        assertEquals(StairAnalysisStatus.CASE_MODEL_IMPLEMENTED, openWell.analysisStatus)
+        assertTrue("the case model is implemented for the open well", caseModelRow(openWell).isSafe)
+        // One flight of the open well is the same strip as a single flight of the same geometry:
+        // the flight count changes how many strips are built, not the per-flight design.
+        val oneFlight = engine().designStaircase(CalculatorEngine.StairType.SINGLE_FLIGHT,
+            4.0, 150.0, 300.0, 5.0, 4.0, 25.0, 360.0, 12, DesignCode.ECP, 1400.0,
+            StairSupportCondition.SIMPLY_SUPPORTED)
+        assertEquals(oneFlight.reinforcement.barString, openWell.reinforcement.barString)
+        assertEquals(oneFlight.distributionReinforcement.barString, openWell.distributionReinforcement.barString)
+        assertEquals(oneFlight.wu, openWell.wu, 1e-8)
+    }
+
+    @Test fun scheduleRowsAreTheBarShapesTheSheetDraws() {
         val r = design()
-        assertTrue(BbsGenerator.generateStairBbs("ST1", r, r.stairWidthMm).isEmpty())
+        val rows = BbsGenerator.generateStairBbs("ST1", r, r.stairWidthMm)
+        assertTrue(rows.map { it.barMark }.containsAll(listOf("01", "03")))
+        val g = StairFlightGeometry.from(r.span, r.riser, r.tread)
+        val incline = kotlin.math.hypot(g.runMm, g.riseMm)
+        // Shape 1 is the inclined bar with a 100 mm hook at each end (waist 150 less cover 25 top and bottom),
+        // less one 90 degree bend per hook at inside bend dia 6 db: 2 x (3 db + db) - pi/2 x 3.5 db = 2.502 db.
+        // No 9 db hook allowance is added on top: that would put the row 2 x 9 db above the drawn shape.
+        val row1 = rows.first { it.barMark == "01" }
+        val db = row1.diameter.toDouble()
+        val bend = 2.0 * (3.0 * db + db) - Math.PI / 2.0 * 3.5 * db
+        assertEquals(incline + 2 * 100.0 - 2 * bend, row1.totalLengthPerBar, 0.05)
+        // Shape 3 is straight across the width, no hooks.
+        val row3 = rows.first { it.barMark == "03" }
+        assertEquals(r.stairWidthMm - 2 * 25.0, row3.totalLengthPerBar, 0.05)
+        // The quantity row stays the net flight figure, which is not the schedule total.
         val steel = BoqEstimator.stairRows(r, r.stairWidthMm / 1000.0, "ST1")[1]
         assertTrue(steel.description.contains("Net flight steel only"))
         assertEquals(r.quantityReview!!.netFlightSteelKg, steel.quantity, 1e-8)
@@ -118,7 +240,28 @@ class StairContractTest {
         assertEquals(original.landingLengthMm, restored.landingLengthMm)
         assertEquals(original.quantityReview, restored.quantityReview)
         assertNull(restored.quantityReview!!.finalSteelKg)
-        assertFalse(restored.codeAcceptanceComplete)
-        assertFalse(restored.quantityReview!!.fabricationScheduleAvailable)
+        assertEquals(original.codeAcceptanceComplete, restored.codeAcceptanceComplete)
+        assertTrue(restored.quantityReview!!.fabricationScheduleAvailable)
+    }
+
+    @Test fun `a calculation that throws is marked failed and refused by every consumer`() {
+        // A 20 mm landing leaves no effective depth, so the landing design throws inside the engine.
+        val failed = engine().designStaircase(CalculatorEngine.StairType.DOUBLE_FLIGHT,
+            4.0, 150.0, 300.0, 5.0, 4.0, 25.0, 360.0, 12, DesignCode.ECP, 1400.0,
+            StairSupportCondition.SIMPLY_SUPPORTED, 1200.0, 1200.0, 20.0)
+        assertTrue("the catch-all must mark the result failed", failed.calculationFailed)
+        assertEquals(0.0, failed.concreteVolume, 0.0)
+        assertEquals(0.0, failed.steelWeight, 0.0)
+        assertTrue(failed.suggestions.any { it.contains("Calculation failed") })
+        assertFalse(com.civileg.app.utils.StairResultGate.isDesignUsable(failed))
+        // The marker alone refuses it, even if the status ever came back usable.
+        assertFalse(com.civileg.app.utils.StairResultGate.isDesignUsable(
+            failed.copy(analysisStatus = StairAnalysisStatus.CASE_MODEL_IMPLEMENTED)))
+    }
+
+    @Test fun `a designed result is not marked failed`() {
+        val ok = design()
+        assertFalse(ok.calculationFailed)
+        assertTrue(com.civileg.app.utils.StairResultGate.isDesignUsable(ok))
     }
 }

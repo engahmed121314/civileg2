@@ -45,10 +45,10 @@ class StairCaseContractAllCodesTest {
     fun `no lane credits an ungrounded landing restraint`() {
         for ((name, lane) in lanes) {
             val straight = lane.designStaircase(input())
-            for (r in listOf(
-                lane.designStaircase(input(StairType.DOG_LEG)),
-                lane.designStaircase(input(StairType.DOG_LEG, StairSupportCondition.CONTINUOUS_OVER_LANDING)),
-                lane.designStaircase(input(StairType.DOG_LEG, StairSupportCondition.CONTINUOUS_OVER_LANDING, landing = true))
+            for ((r, withLanding) in listOf(
+                lane.designStaircase(input(StairType.DOG_LEG)) to false,
+                lane.designStaircase(input(StairType.DOG_LEG, StairSupportCondition.CONTINUOUS_OVER_LANDING)) to false,
+                lane.designStaircase(input(StairType.DOG_LEG, StairSupportCondition.CONTINUOUS_OVER_LANDING, landing = true)) to true
             )) {
                 assertEquals(name, StairAnalysisStatus.CONSERVATIVE_FALLBACK_RESTRAINT_UNVERIFIED, r.analysisStatus)
                 assertEquals(name, straight.maxMoment, r.maxMoment, 1e-9)
@@ -56,7 +56,9 @@ class StairCaseContractAllCodesTest {
                 // the t>160 mm top-mesh rule); that is not a credited landing restraint.
                 if (name == "ECP") assertTrue(name, r.flightTopRebar.isNotEmpty())
                 else assertEquals(name, "", r.flightTopRebar)
-                assertEquals(name, "", r.landingRebar)
+                // ECP designs the landing slab when its dimensions are supplied; the other lanes do not yet.
+                if (name == "ECP" && withLanding) assertTrue(name, r.landingRebar.isNotEmpty())
+                else assertEquals(name, "", r.landingRebar)
             }
         }
     }
@@ -70,8 +72,14 @@ class StairCaseContractAllCodesTest {
     }
 
     @Test
-    fun `open well and spiral are unsupported in every lane and never a passing case model`() {
-        for ((name, lane) in lanes) {
+    fun `open well and spiral are designed on the ECP lane and refused by the lanes that do not carry them`() {
+        for (t in listOf(StairType.OPEN_WELL, StairType.SPIRAL)) {
+            val ecp = lanes.getValue("ECP").designStaircase(input(t, StairSupportCondition.SIMPLY_SUPPORTED))
+            assertEquals("ECP $t", StairAnalysisStatus.CASE_MODEL_IMPLEMENTED, ecp.analysisStatus)
+            assertTrue("ECP $t must pass the case check",
+                ecp.safetyChecks.any { it.name == "Case model support" && it.isSafe })
+        }
+        for ((name, lane) in lanes.filterKeys { it != "ECP" }) {
             for (t in listOf(StairType.OPEN_WELL, StairType.SPIRAL)) {
                 val r = lane.designStaircase(input(t, StairSupportCondition.SIMPLY_SUPPORTED))
                 assertEquals("$name $t", StairAnalysisStatus.UNSUPPORTED_CASE, r.analysisStatus)
@@ -87,18 +95,19 @@ class StairDeflectionTable731Test {
         lane.designStaircase(StaircaseInput(span = 3.0, totalRise = 1.8, stairWidth = 1.2, waistThickness = t, fcu = 25.0, fy = fy))
             .safetyChecks.first { it.name.startsWith("Deflection") }
 
-    @Test
-    fun `ACI and SBC report a sourced span-depth row and keep the not-computed note`() {
-        for (lane in listOf<StaircaseDesign>(ACIStaircase(), SBCStaircase())) {
-            val r = lane.designStaircase(StaircaseInput(span = 3.0, totalRise = 1.8, stairWidth = 1.2, waistThickness = 200.0, fcu = 25.0, fy = 420.0))
-            assertTrue(r.codeNotes.any { it.contains("Deflection is not computed") })
-            val sbc = true  // ACI and SBC both report a real pass/fail now
-            assertEquals(20.0, check(lane, 200.0).limit, 1e-9)
-            assertEquals(20.0 / (0.4 + 360.0 / 700.0), check(lane, 200.0, 360.0).limit, 1e-9)
-            // SBC: hand value 3000/200 = 15 <= 20 passes; ACI keeps its flagged row
-            check(lane, 200.0).let { assertTrue(it.value <= it.limit && (if (sbc) it.isSafe && !it.notAssessed else it.notAssessed && !it.isSafe)) }
-            val thin = check(lane, 120.0)   // 3000/120 = 25 > 20
-            assertTrue(!thin.isSafe && (sbc || thin.name.contains("NOT ASSESSED")))
-        }
+    /** The span-depth row is a real pass or fail in this lane, not a flagged row that cannot fail. */
+    private fun assertSpanDepthRowDecides(lane: StaircaseDesign) {
+        val r = lane.designStaircase(StaircaseInput(span = 3.0, totalRise = 1.8, stairWidth = 1.2, waistThickness = 200.0, fcu = 25.0, fy = 420.0))
+        assertTrue(r.codeNotes.any { it.contains("Deflection is not computed") })
+        assertEquals(20.0, check(lane, 200.0).limit, 1e-9)
+        assertEquals(20.0 / (0.4 + 360.0 / 700.0), check(lane, 200.0, 360.0).limit, 1e-9)
+        // Hand value 3000/200 = 15 <= 20 passes, and the row is assessed rather than flagged.
+        check(lane, 200.0).let { assertTrue(it.value <= it.limit && it.isSafe && !it.notAssessed) }
+        // 3000/120 = 25 > 20 fails the same row.
+        assertTrue(!check(lane, 120.0).isSafe)
     }
+
+    @Test fun `the ACI span-depth row decides on its own limit`() = assertSpanDepthRowDecides(ACIStaircase())
+
+    @Test fun `the SBC span-depth row decides on its own limit`() = assertSpanDepthRowDecides(SBCStaircase())
 }

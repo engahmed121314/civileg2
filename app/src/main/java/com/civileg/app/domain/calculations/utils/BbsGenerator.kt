@@ -9,6 +9,7 @@ import com.civileg.app.domain.calculations.base.WaffleSlabDesign.WaffleSlabResul
 import com.civileg.app.domain.calculations.ecp.CombinedFootingResult
 import com.civileg.app.domain.entities.SlabDesignResult
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.calculations.detailing.SlabBarDetailing
 import com.civileg.app.domain.calculations.utils.CalculatorEngine.*
 import kotlinx.parcelize.Parcelize
@@ -27,6 +28,15 @@ data class BbsEntry(
     val totalLengthPerBar: Double,
     val totalWeightKg: Double
 ) : Parcelable
+
+/** Top-bar extension of a stair flight: the larger of L/4 of the flight length and the ECP 4-2-5-1 development length. */
+object StairTopBar {
+    fun extensionMm(inclineMm: Double, diaMm: Double, fcu: Double, fy: Double): Double {
+        val quarter = (inclineMm / 4.0).coerceAtMost(inclineMm / 2.0)
+        val ld = com.civileg.app.domain.calculations.beam.RcDevelopmentLength.ecpTension(fcu, fy, diaMm).length
+        return maxOf(quarter, ld)
+    }
+}
 
 object BbsGenerator {
 
@@ -378,23 +388,69 @@ object BbsGenerator {
     )
 
     /**
-     * Generates a Bar Bending Schedule for a designed staircase flight.
-     *
-     * Main bars follow the inclined flight (run + rise), distribution bars span the
-     * flight width. The waist thickness supplies the anchorage tail at each end.
+     * Generates the staircase schedule. Every row's cut geometry is the shape the stair sheet draws in its
+     * bar shapes panel ([com.civileg.app.utils.ElementDxfDrawings.stairSection]): the main bar runs along the
+     * inclined flight with a vertical hook at each end, the distribution bar is straight across the flight
+     * width, the top and landing bars are hooked, the step bar follows the riser and the tread, and the cage
+     * is a closed stirrup. Hooks and bends are cut by [com.civileg.app.utils.ElementDxfDrawings.Detailing]
+     * (SBC 304-CR-2018 Tables 25.3.1.2 and 25.3.2), the same rules the sheet prints under each shape.
      */
     fun generateStairBbs(
         mark: String,
         result: StairResult,
         stairWidthMm: Double,
-        coverMm: Double = 25.0
+        /** Clear cover to the bar surface; null = the cover the sheet is drawn with for the selected code. */
+        coverOverrideMm: Double? = null,
+        /** User inputs (mm); 0 = blank, so the row is not listed. */
+        stepBarDiaMm: Double = 0.0,
+        stepBarSpacingMm: Double = 0.0,
+        cageDiaMm: Double = 0.0,
+        cageSpacingMm: Double = 0.0,
+        cageHeightMm: Double = 0.0,
+        cageLengthMm: Double = 0.0
     ): List<BbsEntry> {
-        require(com.civileg.app.utils.StairResultGate.isDesignUsable(result.analysisStatus)) {
+        require(com.civileg.app.utils.StairResultGate.isDesignUsable(result)) {
             "Stair BBS is not available: the case is not an assessed design (${result.analysisStatus})"
         }
-        // A net flight review has no approved cutting geometry. Never convert it
-        // into straight bars with invented hooks/tails or a final fabrication BBS.
+        // A review that withholds the schedule (an older saved result) still returns no rows: the rows exist
+        // only where the review was issued with the sheet's own cut geometry.
         if (result.quantityReview?.fabricationScheduleAvailable == false) return emptyList()
+        // Same cover the sheet is drawn with, so a row and its shape carry the same dimension.
+        val coverMm = coverOverrideMm ?: when (result.code) {
+            DesignCode.ACI -> 38.0
+            DesignCode.SBC -> 40.0
+            else -> 25.0
+        }
+        // Cantilever stair: the main bars run across the stair width at the top face and are
+        // anchored into the wall or spine by the ECP 203-2025 4-2-5-1 development length; the
+        // distribution bars run along the flight on top of them. The step-bar and cage inputs
+        // belong to the flight cases and are not used here.
+        if (result.type == StairType.CANTILEVER || result.type == StairType.SPIRAL) {
+            val cantGeometry = StairFlightGeometry.from(result.span, result.riser, result.tread)
+            val mainDia = result.reinforcement.diameter
+            val mainSpacing = result.reinforcement.spacing.coerceAtLeast(1.0)
+            val mainCount = (((cantGeometry.runMm - 2 * coverMm) / mainSpacing).toInt() + 1).coerceAtLeast(1)
+            val anchorageMm = com.civileg.app.domain.calculations.beam.RcDevelopmentLength
+                .ecpTension(result.fcu, result.fy, mainDia.toDouble(), true).length
+            val cantileverLen = stairWidthMm - coverMm
+            val cantCut = cantileverLen + anchorageMm
+            val cantRows = mutableListOf(
+                BbsEntry(memberMark = mark, barMark = "01", diameter = mainDia, shapeCode = 0,
+                    count = mainCount, lengthA = cantileverLen, lengthB = anchorageMm,
+                    totalLengthPerBar = cantCut,
+                    totalWeightKg = mainCount * cantCut / 1000.0 * (mainDia.toDouble().pow(2) / 162.0))
+            )
+            val cantDistDia = result.distributionReinforcement.diameter
+            val cantDistSpacing = result.distributionReinforcement.spacing
+            if (cantDistDia > 0 && cantDistSpacing > 0.0) {
+                val distCount = (((stairWidthMm - 2 * coverMm) / cantDistSpacing).toInt() + 1).coerceAtLeast(1)
+                val distLen = (cantGeometry.runMm - 2 * coverMm).coerceAtLeast(0.0)
+                cantRows.add(BbsEntry(memberMark = mark, barMark = "02", diameter = cantDistDia, shapeCode = 0,
+                    count = distCount, lengthA = distLen, totalLengthPerBar = distLen,
+                    totalWeightKg = distCount * distLen / 1000.0 * (cantDistDia.toDouble().pow(2) / 162.0)))
+            }
+            return cantRows
+        }
         InputGuard.notBlank("memberMark", mark)
         InputGuard.positive("stairWidth", stairWidthMm)
         InputGuard.positive("span", result.span)
@@ -408,37 +464,100 @@ object BbsGenerator {
         val runMm = geometry.runMm
         val totalRiseMm = geometry.riseMm
         val inclineMm = sqrt(runMm * runMm + totalRiseMm * totalRiseMm)
-        val tailMm = (result.thickness - coverMm).coerceAtLeast(0.0)
+        // Shape 1 on the sheet: along the soffit at cover, with a vertical hook at each end whose height is the
+        // waist less cover top and bottom. Cut by the Detailing bend rules; no hook allowance is added on top.
+        val hookMm = (result.thickness - 2.0 * coverMm).coerceAtLeast(0.0)
 
         val mainDia = result.reinforcement.diameter
         val mainSpacing = result.reinforcement.spacing
         val mainCount = (((stairWidthMm - 2 * coverMm) / mainSpacing).toInt() + 1).coerceAtLeast(1)
-        val mainLength = inclineMm + 2 * tailMm + 2 * 9 * mainDia
+        val mainLength = com.civileg.app.utils.ElementDxfDrawings.Detailing.cutLength(
+            listOf(0.0 to hookMm, 0.0 to 0.0, inclineMm to 0.0, inclineMm to hookMm), mainDia.toDouble())
         val entries = mutableListOf(
             BbsEntry(
                 memberMark = mark, barMark = "01",
                 diameter = mainDia, shapeCode = 0, count = mainCount,
                 lengthA = inclineMm,
-                lengthB = tailMm,
+                lengthB = hookMm,
                 totalLengthPerBar = mainLength,
                 totalWeightKg = mainCount * mainLength / 1000.0 * (mainDia.toDouble().pow(2) / 162.0)
             )
         )
 
+        fun barOf(text: String): Pair<Int, Double>? {
+            val m = Regex("Ø\\s*(\\d+)\\s*@\\s*(\\d+(?:\\.\\d+)?)").find(text) ?: return null
+            val dia = m.groupValues[1].toInt()
+            val sp = m.groupValues[2].toDouble()
+            return if (dia > 0 && sp > 0.0) dia to sp else null
+        }
+        fun across(sp: Double): Int = (((stairWidthMm - 2 * coverMm) / sp).toInt() + 1).coerceAtLeast(1)
+        fun weight(dia: Int, count: Int, len: Double) = count * len / 1000.0 * (dia.toDouble().pow(2) / 162.0)
+        val hook = hookMm
+
+        // Mark 02: top bars at both supports, hooked down at the support (same shape as the drawing, mark 2).
+        // Extension = max(L/4 of the flight length, development length per ECP 4-2-5-1).
+        barOf(result.flightTopRebar)?.let { (dia, sp) ->
+            val ext = StairTopBar.extensionMm(inclineMm, dia.toDouble(), result.fcu, result.fy).coerceAtMost(inclineMm / 2.0)
+            val cut = com.civileg.app.utils.ElementDxfDrawings.Detailing.cutLength(
+                listOf(0.0 to -hook, 0.0 to 0.0, ext to 0.0), dia.toDouble())
+            val n = 2 * across(sp)
+            entries.add(BbsEntry(memberMark = mark, barMark = "02", diameter = dia, shapeCode = 0, count = n,
+                lengthA = ext, lengthB = hook, totalLengthPerBar = cut, totalWeightKg = weight(dia, n, cut)))
+        }
+
         val distDia = result.distributionReinforcement.diameter
         val distSpacing = result.distributionReinforcement.spacing
         if (distDia > 0 && distSpacing > 0) {
-            val distCount = ((inclineMm / distSpacing).toInt() + 1).coerceAtLeast(1)
-            val distLength = (stairWidthMm - 2 * coverMm) + 2 * 9 * distDia
+            // Shape 3 on the sheet is a straight bar across the flight width with no hooks, at the count the sheet prints.
+            val distCount = (((inclineMm - 2.0 * coverMm) / distSpacing).toInt() + 1).coerceAtLeast(1)
+            val distLength = stairWidthMm - 2 * coverMm
             entries.add(
                 BbsEntry(
-                    memberMark = mark, barMark = "02",
+                    memberMark = mark, barMark = "03",
                     diameter = distDia, shapeCode = 0, count = distCount,
                     lengthA = stairWidthMm - 2 * coverMm,
                     totalLengthPerBar = distLength,
                     totalWeightKg = distCount * distLength / 1000.0 * (distDia.toDouble().pow(2) / 162.0)
                 )
             )
+        }
+
+        // Mark 04: step bars, one per step per spacing across the width. Diameter and spacing are user inputs.
+        if (stepBarDiaMm > 0.0 && stepBarSpacingMm > 0.0) {
+            val dia = stepBarDiaMm.toInt()
+            val rise = result.riser
+            val stepRun = runMm / geometry.treadCount
+            val cut = com.civileg.app.utils.ElementDxfDrawings.Detailing.cutLength(
+                listOf(0.0 to 0.0, 0.0 to rise - coverMm, stepRun - 2.0 * coverMm to rise - coverMm), stepBarDiaMm)
+            val n = geometry.riserCount * across(stepBarSpacingMm)
+            entries.add(BbsEntry(memberMark = mark, barMark = "04", diameter = dia, shapeCode = 0, count = n,
+                lengthA = rise - coverMm, lengthB = stepRun - 2.0 * coverMm, totalLengthPerBar = cut, totalWeightKg = weight(dia, n, cut)))
+        }
+
+        // Mark 07: closed stirrup cage per tread, size from the waist, cover and step unless the user overrides it.
+        if (cageDiaMm > 0.0 && cageSpacingMm > 0.0) {
+            val dia = cageDiaMm.toInt()
+            val h = if (cageHeightMm > 0.0) cageHeightMm else (result.thickness - 2.0 * coverMm).coerceAtLeast(100.0)
+            val l = if (cageLengthMm > 0.0) cageLengthMm else
+                (kotlin.math.hypot(runMm / geometry.treadCount, result.riser) - 2.0 * coverMm).coerceAtLeast(100.0)
+            val cut = com.civileg.app.utils.ElementDxfDrawings.Detailing.stirrupCut(l, h, cageDiaMm)
+            val n = geometry.treadCount * across(cageSpacingMm)
+            entries.add(BbsEntry(memberMark = mark, barMark = "07", diameter = dia, shapeCode = 0, count = n,
+                lengthA = l, lengthB = h, totalLengthPerBar = cut, totalWeightKg = weight(dia, n, cut)))
+        }
+
+        // Mark 05: landing bottom bars, hooked up at both ends (same shape as the drawing, mark 5).
+        val landLen = result.landingLengthMm ?: 0.0
+        val landT = result.landingThicknessMm ?: 0.0
+        if (landLen > 0.0 && landT > 0.0) {
+            barOf(result.landingRebar)?.let { (dia, sp) ->
+                val lh = hook.coerceAtMost(landT - 2.0 * coverMm).coerceAtLeast(0.0)
+                val cut = com.civileg.app.utils.ElementDxfDrawings.Detailing.cutLength(
+                    listOf(0.0 to lh, 0.0 to 0.0, landLen - coverMm to 0.0, landLen - coverMm to lh), dia.toDouble())
+                val n = across(sp)
+                entries.add(BbsEntry(memberMark = mark, barMark = "05", diameter = dia, shapeCode = 0, count = n,
+                    lengthA = landLen - coverMm, lengthB = lh, totalLengthPerBar = cut, totalWeightKg = weight(dia, n, cut)))
+            }
         }
         return entries
     }

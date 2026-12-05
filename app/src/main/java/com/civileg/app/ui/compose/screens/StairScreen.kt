@@ -141,6 +141,9 @@ fun StairScreen(
     var cageH by remember { mutableStateOf("") }
     var cageL by remember { mutableStateOf("") }
     var cageSp by remember { mutableStateOf("") }
+    var cageDia by remember { mutableStateOf("") }
+    var stepDia by remember { mutableStateOf("") }
+    var stepSp by remember { mutableStateOf("") }
     var expandedType by remember { mutableStateOf(false) }
     var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
 
@@ -154,7 +157,7 @@ fun StairScreen(
         "landingLength" to 6, "landingWidth" to 6, "landingThickness" to 6,
         "botDia" to 7, "botSp" to 7, "topDia" to 8, "topSp" to 8,
         "beamW" to 8, "beamH" to 8, "beamCover" to 8, "stirDia" to 8, "stirSp" to 8, "beamSpan" to 8,
-        "cageH" to 8, "cageL" to 8, "cageSp" to 8
+        "cageH" to 8, "cageL" to 8, "cageSp" to 8, "cageDia" to 8, "stepDia" to 8, "stepSp" to 8
     )
     // Any input change makes the shown result stale: drop it and that field's old error.
     fun touch(id: String) {
@@ -304,6 +307,9 @@ fun StairScreen(
                     ValidatedNumberField(form, "cageH", cageH, stringResource(R.string.st_cage_h), { cageH = it; touch("cageH") })
                     ValidatedNumberField(form, "cageL", cageL, stringResource(R.string.st_cage_len), { cageL = it; touch("cageL") })
                     ValidatedNumberField(form, "cageSp", cageSp, stringResource(R.string.st_cage_sp), { cageSp = it; touch("cageSp") })
+                    ValidatedNumberField(form, "cageDia", cageDia, stringResource(R.string.st_cage_dia), { cageDia = it; touch("cageDia") })
+                    ValidatedNumberField(form, "stepDia", stepDia, stringResource(R.string.st_step_dia), { stepDia = it; touch("stepDia") })
+                    ValidatedNumberField(form, "stepSp", stepSp, stringResource(R.string.st_step_sp), { stepSp = it; touch("stepSp") })
                 }
             }
 
@@ -351,7 +357,10 @@ fun StairScreen(
                             ) else emptyList()) + listOfNotNull(
                                 if (cageH.isNotBlank()) FieldSpec("cageH", cageH, FieldKind.POSITIVE) else null,
                                 if (cageL.isNotBlank()) FieldSpec("cageL", cageL, FieldKind.POSITIVE) else null,
-                                if (cageSp.isNotBlank()) FieldSpec("cageSp", cageSp, FieldKind.POSITIVE) else null
+                                if (cageSp.isNotBlank()) FieldSpec("cageSp", cageSp, FieldKind.POSITIVE) else null,
+                                if (cageDia.isNotBlank()) FieldSpec("cageDia", cageDia, FieldKind.POSITIVE) else null,
+                                if (stepDia.isNotBlank()) FieldSpec("stepDia", stepDia, FieldKind.POSITIVE) else null,
+                                if (stepSp.isNotBlank()) FieldSpec("stepSp", stepSp, FieldKind.POSITIVE) else null
                             ),
                             crossRules = if (beamSupported) listOf(
                                 CrossRule("beamCover", setOf("beamCover", "beamW", "beamH"), "beamCoverTooLarge") { v ->
@@ -398,7 +407,10 @@ fun StairScreen(
                             ) else null,
                             cageHeightMm = if (cageH.isNotBlank()) checked.value("cageH") else null,
                             cageLengthMm = if (cageL.isNotBlank()) checked.value("cageL") else null,
-                            cageSpacingMm = if (cageSp.isNotBlank()) checked.value("cageSp") else null
+                            cageSpacingMm = if (cageSp.isNotBlank()) checked.value("cageSp") else null,
+                            cageDiaMm = if (cageDia.isNotBlank()) checked.value("cageDia") else null,
+                            stepBarDiaMm = if (stepDia.isNotBlank()) checked.value("stepDia") else null,
+                            stepBarSpacingMm = if (stepSp.isNotBlank()) checked.value("stepSp") else null
                         )
                     },
                     modifier = Modifier.fillMaxWidth(),
@@ -409,7 +421,25 @@ fun StairScreen(
             }
 
             result?.let { res ->
-                val designUsable = com.civileg.app.utils.StairResultGate.isDesignUsable(res.analysisStatus)
+                if (res.calculationFailed) {
+                    item { SectionHeader(stringResource(R.string.stair_results), R.drawable.ic_calculator) }
+                    item {
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.2f)),
+                            shape = RoundedCornerShape(16.dp)
+                        ) {
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                val failedTitle = stringResource(R.string.st_calc_failed)
+                                AppText(failedTitle)
+                                // A refusal carries its own reason; the catch-all only repeats the title.
+                                res.suggestions.firstOrNull { it.isNotBlank() && !it.startsWith("Calculation failed") }
+                                    ?.let { AppText(it) }
+                            }
+                        }
+                    }
+                    return@let
+                }
+                val designUsable = com.civileg.app.utils.StairResultGate.isDesignUsable(res)
                 item { SectionHeader(stringResource(R.string.stair_results), R.drawable.ic_calculator) }
 
                 if (!designUsable) {
@@ -539,7 +569,13 @@ fun StairScreen(
                         BbsGenerator.generateStairBbs(
                             mark = "ST1",
                             result = res,
-                            stairWidthMm = res.stairWidthMm
+                            stairWidthMm = res.stairWidthMm,
+                            stepBarDiaMm = stepDia.toDoubleOrNull() ?: 0.0,
+                            stepBarSpacingMm = stepSp.toDoubleOrNull() ?: 0.0,
+                            cageDiaMm = cageDia.toDoubleOrNull() ?: 0.0,
+                            cageSpacingMm = cageSp.toDoubleOrNull() ?: 0.0,
+                            cageHeightMm = cageH.toDoubleOrNull() ?: 0.0,
+                            cageLengthMm = cageL.toDoubleOrNull() ?: 0.0
                         )
                     }.getOrDefault(emptyList())
                     if (bbsEntries.isNotEmpty() && res.analysisStatus != com.civileg.app.domain.calculations.base.StairAnalysisStatus.UNSUPPORTED_CASE) {
@@ -604,6 +640,9 @@ fun StairScreen(
                         AppButton(
                             label = stringResource(R.string.pdf_report),
                             onClick = {
+                                // A failed calculation has no sheet to capture: refuse before the bitmap is taken,
+                                // not after, so a reader added later cannot pick up a drawing that does not exist.
+                                if (res.calculationFailed) return@AppButton
                                 scope.launch {
                                     val captureBitmap = try {
                                         pdfCaptureLayer.captureToAndroidBitmap()
@@ -613,7 +652,7 @@ fun StairScreen(
                                 }
                             },
                             modifier = Modifier.weight(1f),
-                            enabled = !isExporting && res.analysisStatus != com.civileg.app.domain.calculations.base.StairAnalysisStatus.UNSUPPORTED_CASE,
+                            enabled = !isExporting && com.civileg.app.utils.StairResultGate.isDesignUsable(res),
                             loading = isExporting,
                             icon = Icons.Default.PictureAsPdf
                         )
@@ -621,7 +660,7 @@ fun StairScreen(
                         AppButton(
                             label = stringResource(R.string.save),
                             onClick = { showSaveDialog = true },
-                            enabled = res.analysisStatus != com.civileg.app.domain.calculations.base.StairAnalysisStatus.UNSUPPORTED_CASE,
+                            enabled = com.civileg.app.utils.StairResultGate.isDesignUsable(res),
                             modifier = Modifier.weight(1f),
                             icon = Icons.Default.Save,
                             containerOverride = MaterialTheme.colorScheme.secondary,
@@ -675,7 +714,7 @@ fun StairScreen(
                                 else -> 25.0
                             }
                             val landingLen = res.landingLengthMm ?: 0.0
-                            ProfessionalStairDrawing(
+                            if (res.type != CalculatorEngine.StairType.CANTILEVER && res.type != CalculatorEngine.StairType.SPIRAL) ProfessionalStairDrawing(
                                 stairWidth = res.stairWidthMm,
                                 totalHeight = geometry.riseMm,
                                 totalLength = geometry.runMm,
@@ -709,7 +748,7 @@ fun StairScreen(
         }
         // PDF drawing capture area (invisible, renders at viewMode=0). Never composed for a case with no design:
         // a cantilever result has slab thickness 0 and ProfessionalStairDrawing rejects it, which crashed the app.
-        result?.takeIf { com.civileg.app.utils.StairResultGate.isDesignUsable(it.analysisStatus) }?.let { res ->
+        result?.takeIf { com.civileg.app.utils.StairResultGate.isDesignUsable(it) }?.let { res ->
             val geometry = StairFlightGeometry.from(res.span, res.riser, res.tread)
             val codeAwareCover = when (res.code) {
                 DesignCode.ACI -> 38.0
@@ -723,7 +762,7 @@ fun StairScreen(
                 heightPx = drawingSheetHeightPx
             ) {
                 Box(modifier = Modifier.background(Color(0xFF1A1A2E))) {
-                    ProfessionalStairDrawing(
+                    if (res.type != CalculatorEngine.StairType.CANTILEVER && res.type != CalculatorEngine.StairType.SPIRAL) ProfessionalStairDrawing(
                         stairWidth = res.stairWidthMm,
                         totalHeight = geometry.riseMm,
                         totalLength = geometry.runMm,
