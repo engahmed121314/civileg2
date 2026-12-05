@@ -493,11 +493,11 @@ class PTDesignEngine(private val params: PTCodeParams) {
         }
         val muCap = phiFlexure * mn
 
-        // Shear. ECP 203-2025 chapter 5 (5-3-5-2 and 5-3-5-3, printed p.5-18; Eq 5-24 and Eq 5-25-a/b, printed p.5-19):
+        // Shear. ECP 203-2025 chapter 5 (5-3-5-2 and 5-3-5-3; Eq 5-24 and Eq 5-25-a/b):
         // q_cu is the LESSER of Eq 5-25-a and 5-25-b, which need gamma_ps, the tendon slope beta at the section,
         // f_pcc, q_d, q_i and Mcr. None of these is an input of this page, so the ECP lane does not assess shear.
         // The previous ECP result used Vc = 0.24·√(fcu/γc)·b·d + Vp with an ACI-style Av·fy·d/s, which has no clause
-        // behind it (0.24·√(fcu/γc) is the cap q_sub of Eq 4-39, printed p.4-23, not a concrete resistance).
+        // behind it (0.24·√(fcu/γc) is the cap q_sub of Eq 4-39, not a concrete resistance).
         val shearAssessed = params.code != DesignCode.ECP
         var vcForNote = Double.NaN
         val shearResult: Pair<StirrupDesign?, Double> = if (!shearAssessed) {
@@ -804,8 +804,8 @@ class PTDesignEngine(private val params: PTCodeParams) {
     }
 }
 
-/** معاملات ECP 203-2025 — جدول (5-1) الإجهادات المسموح بها في الخرسانة (مطبوع 5-6)
- * وجدول (5-2) الإجهادات المسموح بها في صلب سبق الإجهاد (مطبوع 5-7).
+/** معاملات ECP 203-2025 — جدول (5-1) الإجهادات المسموح بها في الخرسانة
+ * وجدول (5-2) الإجهادات المسموح بها في صلب سبق الإجهاد.
  * transferCompRatio 0.48 fcui (جدول 5-1 بند 3-أ؛ 0.55 عند الأطراف بسيطة الارتكاز غير مميَّزة — تحفظاً).
  * transferTensionFactor 0.22 √fcui (بند 3-ج؛ 0.44 عند الأطراف بسيطة الارتكاز).
  * serviceCompRatio 0.40 fcu (بند 4-ب: سبق الإجهاد + جميع الأحمال المميزة؛ 0.35 للأحمال الدائمة فقط).
