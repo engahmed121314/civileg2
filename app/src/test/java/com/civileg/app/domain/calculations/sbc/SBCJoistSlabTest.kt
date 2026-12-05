@@ -24,7 +24,7 @@ import kotlin.math.sqrt
  * This file previously characterized the pre-fix partial-factor engine
  * (gamma_c=1.5/gamma_s=1.15, 0.25 shear coefficient, metres/millimetre span
  * mismatch, invented 8.4.x cites); those expectations were stale and have been
- * re-derived from the corrected engine and the printed SBC text.
+ * re-derived from the corrected engine and the SBC text.
  *
  * `span` is treated by this engine as metres (`span * 1000 / 4`), although the
  * `HordiSlabDesign` interface comments and existing callers use mm. That unit
