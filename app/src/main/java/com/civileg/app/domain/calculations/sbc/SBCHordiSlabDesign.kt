@@ -28,6 +28,10 @@ class SBCHordiSlabDesign : HordiSlabDesign {
     companion object {
         // SBC 304-CR-2018 strength reduction factor (Table 21.2.1(a), printed)
         private const val PHI_FLEXURE = 0.9
+        /** Table 21.2.2, other transverse reinforcement: compression-controlled flexure. Used only when the computed strain state is not tension-controlled. */
+        private const val PHI_COMPRESSION = 0.65
+        /** Table 21.2.2: net tensile strain at and above which the section is tension-controlled. */
+        private const val TENSION_CONTROLLED_STRAIN = 0.005
         /** Table 21.2.1(b), shear. */
         private const val PHI_SHEAR = 0.75
         /** 22.5.6.1 coefficient with Nu = 0. */
@@ -188,6 +192,27 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         var ribLayoutOk = ribLayout.ok
         if (!ribLayout.ok) warnings.add(ribLayout.problem ?: "Bars do not fit the rib")
 
+        // ── φ from the strain state — SBC 304-CR-2018 21.2.2 and Table 21.2.2 ──
+        // The steel above was sized with φ = 0.90, which Table 21.2.1(a) allows only while the section is
+        // tension-controlled. εt is computed here from the provided steel instead of assumed:
+        // a = As fy / (0.85 f'c b), c = a / β1, εt = 0.003 (d − c) / c, εty = fy/Es (21.2.2.1).
+        // Table 21.2.2, other transverse reinforcement: φ = 0.90 at εt ≥ 0.005, φ = 0.65 at εt ≤ εty,
+        // and φ = 0.65 + 0.25 (εt − εty)/(0.005 − εty) between, so an over-reinforced rib is derated
+        // rather than reported at the tension-controlled value.
+        val aCompression = if (0.85 * fc * b > 0) asProvided * fy / (0.85 * fc * b) else 0.0
+        val neutralAxisDepth = if (beta1 > 0) aCompression / beta1 else 0.0
+        val epsilonT = if (neutralAxisDepth > 0) EPSILON_CU * (d - neutralAxisDepth) / neutralAxisDepth else Double.POSITIVE_INFINITY
+        val phiFlexure = when {
+            epsilonT >= TENSION_CONTROLLED_STRAIN -> PHI_FLEXURE
+            epsilonT <= epsilonY -> PHI_COMPRESSION
+            else -> PHI_COMPRESSION + (PHI_FLEXURE - PHI_COMPRESSION) * (epsilonT - epsilonY) / (TENSION_CONTROLLED_STRAIN - epsilonY)
+        }
+        val phiMnFlexure = phiFlexure * asProvided * fy * (d - aCompression / 2.0) / 1e6 // kN.m
+        val isFlexureSafe = phiMnFlexure >= designMoment
+        if (!isFlexureSafe) {
+            warnings.add("Flexure: φMn = ${ltr(String.format("%.1f kN.m", phiMnFlexure))} < Mu = ${ltr(String.format("%.1f kN.m", designMoment))} at φ = ${String.format("%.2f", phiFlexure)}, εt = ${String.format("%.5f", epsilonT)} (21.2.2); enlarge the rib or reduce the bar size")
+        }
+
         // ══════════════════════════════════════════════════════════════════
         // 5. Shear Design per SBC 304 §4.3
         // ══════════════════════════════════════════════════════════════════
@@ -230,14 +255,14 @@ class SBCHordiSlabDesign : HordiSlabDesign {
             codeNotes.add("Deflection deemed-to-satisfy PASS: ${serv.summary}")
         }
         codeNotes.add("f'c = 0.8 × fcu = ${String.format("%.1f", fc)} MPa (SBC 304/ACI conversion)")
-        codeNotes.add("φ_flex = $PHI_FLEXURE (SBC 304-CR-2018 Table 21.2.1(a), printed); no material partial factors (γc/γs) exist in SBC 304-CR-2018")
+        codeNotes.add("φ_flex = ${String.format("%.2f", phiFlexure)} at εt = ${String.format("%.5f", epsilonT)} (Table 21.2.2 strain state, εty = fy/Es per 21.2.2.1, computed from the provided steel); no material partial factors (γc/γs) exist in SBC 304-CR-2018")
         codeNotes.add("Rib: ${ribWidth.toInt()}×${ribHeight.toInt()}mm, d=${String.format("%.0f", d)}mm")
         codeNotes.add("Rib bar layout: ${ribLayout.sentence}")
         codeNotes.add("Main: ${numBars}Ø${barDiameter.toInt()} (${String.format("%.0f", asProvided)} mm²)")
         codeNotes.add("Topping: Ø${toppingBarDia.toInt()} @ ${toppingSpacing.toInt()}mm mesh (Table 24.4.3.2 ratio ${"%.4f".format(sTempRatio)} of gross area, printed; cap min(4h, 300) per 24.4.3.3)")
         codeNotes.add("ρ = ${String.format("%.4f", rhoFinal)}, ρ_min = ${String.format("%.4f", rhoMin)}, ρ_bal = ${String.format("%.4f", rhoBal)}")
         codeNotes.add("Shear: Vc = 0.17 λ √f'c bw d = ${String.format("%.1f", vcRaw)} kN (22.5.6.1 with Nu = 0, no-axial Vc is not printed in 22.5.5.1), x1.1 (9.8.1.5) = ${String.format("%.1f", Vc)} kN, φ 0.75 (Table 21.2.1), φVc = ${String.format("%.1f", phiVc)} kN vs Vu ${String.format("%.1f", designShear)} kN")
-        codeNotes.add("Flexure format: strength-reduction φ on the 22.2 stress block (β1 Table 22.2.2.4.3, εcu 0.003 per 22.2.2.1). Residual unverified assumption: φ = 0.90 is the tension-controlled value (21.2.2, printed); εt is not computed, so an over-reinforced rib is not derated")
+        codeNotes.add("Flexure format: strength-reduction φ on the 22.2 stress block (β1 Table 22.2.2.4.3, εcu 0.003 per 22.2.2.1). φMn = ${String.format("%.1f", phiMnFlexure)} kN.m against Mu = ${String.format("%.1f", designMoment)} kN.m")
         codeNotes.add("Cover = ${coverMm.toInt()}mm (caller input; SBC 304-CR-2018 Table 20.6.1.3.1 joist minimum ${COVER_MIN_JOIST.toInt()}mm${if (coverMm < COVER_MIN_JOIST) " — BELOW MINIMUM" else " satisfied"})")
 
         return SlabDesignResult(
@@ -247,14 +272,14 @@ class SBCHordiSlabDesign : HordiSlabDesign {
             barSpacing = if (numBars > 1) ribWidth / (numBars - 1) else ribWidth,
             minThickness = totalThickness,
             shearCapacity = phiVc,
-            isSafe = isShearSafe && ribLayoutOk && discriminant > 0 && rhoFinal <= rhoBal * 1.5 && serv.assessed && serv.safe && bondAssessed,
+            isSafe = isShearSafe && isFlexureSafe && ribLayoutOk && discriminant > 0 && rhoFinal <= rhoBal * 1.5 && serv.assessed && serv.safe && bondAssessed,
             utilizationRatio = if (RnBal > 0) Rn / RnBal else 2.0,
             warnings = warnings,
             codeNotes = codeNotes,
             bondClassAssessed = bondAssessed,
             barBondClass = barBondClass, // caller selection carried for traceability
             serviceabilityAssessed = serv.assessed, // Table 9.3.1.1 deemed-to-satisfy performed
-            assessedFailure = !(ribLayoutOk && discriminant > 0 && isShearSafe && rhoFinal <= rhoBal * 1.5) || (serv.evaluated && !serv.safe),
+            assessedFailure = !(ribLayoutOk && discriminant > 0 && isShearSafe && isFlexureSafe && rhoFinal <= rhoBal * 1.5) || (serv.evaluated && !serv.safe),
             utilizationIsFailureMarker = !(RnBal > 0), // the 2.0 fallback, no measured ratio
             utilizationMarkerCheck = if (!(RnBal > 0)) "balanced-section strength ratio not formed (SBC 304-CR-2018 balanced reinforcement, input outside the computed range)" else null
         )
