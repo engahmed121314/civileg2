@@ -18,6 +18,9 @@ internal object FootingInputsReader {
             ?: return FootingInputsFill.Result(null, missing = listOf(DesignRepository.SOLVED_INPUTS_KEY))
         val raw = HashMap<String, String?>()
         for (key in KEYS) raw[key] = record.string(key)
+        // The column dowel and tie data is its own object. A row that carries one that is not an object hands
+        // on empty text, which the strict reader refuses as unreadable rather than reading as "no column data".
+        for (key in FootingInputsFill.columnFields) raw[key] = record.columnString(key)
         return FootingInputsFill.read(raw)
     }
 
@@ -37,10 +40,18 @@ internal object FootingInputsReader {
         return try { element.asString } catch (e: Exception) { null }
     }
 
-    // The names the record is written with: the fields of the record the footing page saves.
+    private fun JsonObject.columnString(key: String): String? {
+        val column = get("column") ?: return null
+        if (column.isJsonNull) return null
+        if (!column.isJsonObject) return ""
+        return column.asJsonObject.string(key)
+    }
+
+    // The names the record is written with: the fields of the record the footing page saves, except the column
+    // group, which is read from its own object above.
     private val KEYS = listOf(
         "type", "pu", "ps", "pu2", "distanceMm", "fcu", "fy", "soil", "colB", "colT", "code",
         "preferredDiameter", "preferredSpacing", "maxLeftMm", "maxRightMm",
-        "excavationDepthM", "workingSpaceM", "blindingThicknessM", "combinedThicknessMm", "column"
+        "excavationDepthM", "workingSpaceM", "blindingThicknessM", "combinedThicknessMm"
     )
 }
