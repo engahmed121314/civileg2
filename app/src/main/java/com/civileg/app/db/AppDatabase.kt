@@ -33,7 +33,7 @@ import androidx.room.TypeConverters
         Plan2DEntity::class,
         Plan2DElementEntity::class
     ],
-    version = 15,
+    version = 16,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -80,7 +80,8 @@ abstract class AppDatabase : RoomDatabase() {
                     Migrations.MIGRATION_11_12,
                     Migrations.MIGRATION_12_13,
                     Migrations.MIGRATION_13_14,
-                    Migrations.MIGRATION_14_15
+                    Migrations.MIGRATION_14_15,
+                    Migrations.MIGRATION_15_16
                 )
                 .fallbackToDestructiveMigrationFrom(true, 1, 2, 3, 4, 5)
                 .fallbackToDestructiveMigrationOnDowngrade(true)

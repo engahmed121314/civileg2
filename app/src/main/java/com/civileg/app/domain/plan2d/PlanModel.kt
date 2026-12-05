@@ -40,14 +40,31 @@ data class FootingTypeDef(
     val code: DesignCode
 )
 
-/** One placed element. [gridI] indexes the X axis line, [gridJ] the Y axis line (0-based). */
+/**
+ * One placed element, occupying a footprint on the grid.
+ *
+ * [gridI] and [gridJ] are the node it starts at (X axis line and Y axis line, 0-based); [toI] and [toJ] are
+ * the node it ends at. A column or a footing is a point, so its end node is its start node and the defaults
+ * keep every existing caller correct. A beam or a wall runs from one node to another, a slab or a stair
+ * covers a rectangle of nodes, and an opening sits inside the run of the wall it belongs to.
+ *
+ * [designId] is the design row this element is drawn from, in the designs table; null means the element has
+ * no design result yet, and the plan then draws it as a plain marker with its mark rather than guessing a
+ * size. The plan never holds a second copy of the design's inputs.
+ */
 data class PlacedElement(
     val id: Int,
     val kind: PlanElementKind,
     val typeId: String,
     val gridI: Int,
-    val gridJ: Int
-)
+    val gridJ: Int,
+    val toI: Int = gridI,
+    val toJ: Int = gridJ,
+    val designId: Long? = null
+) {
+    /** A point element: a column or a footing, occupying one node. */
+    val isPoint: Boolean get() = toI == gridI && toJ == gridJ
+}
 
 /** Spans between consecutive grid lines. Lines are at the running sum, starting at 0. */
 data class GridSpec(
@@ -102,6 +119,33 @@ data class PlanState(
         val known = if (kind == PlanElementKind.COLUMN) columnType(typeId) != null else footingType(typeId) != null
         if (!known) return this
         return copy(elements = elements + PlacedElement(nextId, kind, typeId, i, j), nextId = nextId + 1)
+    }
+
+    /**
+     * Places an element over a footprint that may span several nodes. A point element goes through [place],
+     * so nothing about columns and footings changes. A run or a rectangle is refused unless both ends are on
+     * the grid, and a footprint that overlaps an element of the same kind is refused rather than stacked on it.
+     */
+    fun placeFootprint(
+        kind: PlanElementKind,
+        typeId: String,
+        fromI: Int, fromJ: Int, toI: Int, toJ: Int,
+        designId: Long? = null
+    ): PlanState {
+        if (!grid.contains(fromI, fromJ) || !grid.contains(toI, toJ)) return this
+        val i0 = minOf(fromI, toI); val i1 = maxOf(fromI, toI)
+        val j0 = minOf(fromJ, toJ); val j1 = maxOf(fromJ, toJ)
+        if (i0 == i1 && j0 == j1) return place(kind, typeId, i0, j0)
+        val known = if (kind == PlanElementKind.COLUMN) columnType(typeId) != null else footingType(typeId) != null
+        if (!known) return this
+        val overlaps = elements.any { e ->
+            e.kind == kind && !(e.toI < i0 || e.gridI > i1 || e.toJ < j0 || e.gridJ > j1)
+        }
+        if (overlaps) return this
+        return copy(
+            elements = elements + PlacedElement(nextId, kind, typeId, i0, j0, i1, j1, designId),
+            nextId = nextId + 1
+        )
     }
 
     fun remove(id: Int): PlanState = copy(elements = elements.filterNot { it.id == id })

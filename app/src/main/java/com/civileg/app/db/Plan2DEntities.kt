@@ -1,5 +1,6 @@
 package com.civileg.app.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -32,6 +33,9 @@ data class Plan2DEntity(
     val gridXSpansJson: String,
     val gridYSpansJson: String,
     val typesJson: String,
+    /** Layer visibility and hatch per element kind, as JSON; empty means every layer is visible. */
+    @ColumnInfo(defaultValue = "")
+    val layersJson: String,
     val nextElementId: Int,
     val columnMarkHighWater: Int,
     val footingMarkHighWater: Int,
@@ -70,6 +74,13 @@ data class Plan2DElementEntity(
     val typeId: String,
     val gridI: Int,
     val gridJ: Int,
+    /** End node of the footprint; equal to gridI and gridJ for a point element. */
+    @ColumnInfo(defaultValue = "0")
+    val toI: Int,
+    @ColumnInfo(defaultValue = "0")
+    val toJ: Int,
+    /** The design row this element is drawn from; null when it has no design result yet. */
+    val designId: Long?,
     /** The placement number the mark is made from. */
     val markNumber: Int
 )
