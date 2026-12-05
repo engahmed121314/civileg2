@@ -1,4 +1,4 @@
 # Press call sites that bypass SampleKit.press(), counted per file. This list may only go DOWN:
 # a commit that removes one lowers the number here, and a commit that adds one fails PressChokePointTest.
-# Measured on test/reach-guard at 4b46d52a, 48 sites in 10 files, plus the 2 inside SampleKit's choke point.
-DesignPagesUiTest.kt	12
+# Measured on test/reach-guard at 4b46d52a: 48 sites in 10 files outside the choke point, plus the 2 inside it.
+# All 48 were routed through the kit on test/reach-guard-press, one file per commit. The list is empty.
