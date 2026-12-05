@@ -39,11 +39,54 @@ class EcpWeldedConnectionTest {
     }
 
     @Test
-    fun `the card says why beta applies, that the parts are taken as equal thickness, and that filler is not checked`() {
-        // L 600 > 70 x 6 = 420, so beta applies.
-        val r = designer.designEcpWeldedConnection(WeldType.FILLET, 6.0, 600.0, ElectrodeType.E70XX, st37, 100.0, 10.0)
-        assertTrue(r.codeNotes.any { it.contains("Eq 9.6") && it.contains("النموذج لا يسأل عن نوع الوصلة") })
-        assertTrue(r.codeNotes.any { it.contains("بنفس السماكة") })
-        assertTrue(r.codeNotes.any { it.contains("9.6.4.1") && it.contains("غير مفحوصة") })
+    fun `the joint type decides whether Eq 9-6 applies`() {
+        // L 600 against 70 s = 420 in a lap joint: beta = 1.2 - 0.2 x 600 / 420 = 0.914286,
+        // 609.59 N/mm x 588 mm x 0.914286 = 327.7 kN.
+        val lap = designer.designEcpWeldedConnection(
+            WeldType.FILLET, 6.0, 600.0, ElectrodeType.E70XX, st37, 100.0, 10.0, 10.0, EcpWeldJoint.LAP
+        )
+        assertEquals(327.7, lap.capacity, 0.2)
+        assertTrue(lap.codeNotes.any { it.contains("9.6.3 f") && it.contains("0.914") })
+        // The same weld beam to column: 9.6.3 g sets no length limitation, beta = 1,
+        // 609.59 N/mm x 588 mm = 358.4 kN.
+        val beamColumn = designer.designEcpWeldedConnection(
+            WeldType.FILLET, 6.0, 600.0, ElectrodeType.E70XX, st37, 100.0, 10.0, 10.0, EcpWeldJoint.BEAM_TO_COLUMN
+        )
+        assertEquals(358.4, beamColumn.capacity, 0.2)
+        assertTrue(beamColumn.codeNotes.any { it.contains("9.6.3 g") })
+    }
+
+    @Test
+    fun `the minimum size reads the thicker part and the maximum the thinner one`() {
+        // Thinner 10, thicker 20: Table 9.6 gives 8 mm on the thicker part and 9.6.3 c gives 8.5 mm on the thinner,
+        // so s = 6 is under the minimum.
+        val under = designer.designEcpWeldedConnection(
+            WeldType.FILLET, 6.0, 200.0, ElectrodeType.E70XX, st37, 10.0, 10.0, 20.0, EcpWeldJoint.LAP
+        )
+        assertFalse(under.isSafe)
+        assertTrue(under.warnings.any { it.contains("Table 9.6") })
+        // s = 8 sits inside both limits: effective 200 - 16 = 184 mm,
+        // 0.7 x 8 x (0.4 x 362.85) x 184 = 149.6 kN.
+        val inside = designer.designEcpWeldedConnection(
+            WeldType.FILLET, 8.0, 200.0, ElectrodeType.E70XX, st37, 0.0, 10.0, 20.0, EcpWeldJoint.LAP
+        )
+        assertTrue(inside.isSafe)
+        assertEquals(149.6, inside.capacity, 0.2)
+        assertTrue(inside.codeNotes.any { it.contains("Table 9.6") && it.contains("20") })
+        assertTrue(inside.codeNotes.any { it.contains("9.6.3 c") && it.contains("10") })
+    }
+
+    @Test
+    fun `filler metal below the matching weld metal of Table 9-2 fails`() {
+        // Fu 400 MPa = 4.08 t/cm2 sits in the Table 9.2 St 44 band, whose matching deposit is 4.80 t/cm2 = 470.7 MPa,
+        // so E60XX at 414 MPa is below the matching weld metal and E70XX at 482 MPa is not.
+        val e60 = designer.designEcpWeldedConnection(WeldType.FILLET, 6.0, 200.0, ElectrodeType.E60XX, 400.0, 0.0, 10.0, 10.0, EcpWeldJoint.LAP)
+        assertFalse(e60.isSafe)
+        assertTrue(e60.warnings.any { it.contains("9.6.4.1") })
+        val e70 = designer.designEcpWeldedConnection(WeldType.FILLET, 6.0, 200.0, ElectrodeType.E70XX, 400.0, 0.0, 10.0, 10.0, EcpWeldJoint.LAP)
+        assertTrue(e70.isSafe)
+        // Fu 3.70 t/cm2 = 362.85 MPa is the St 37 band, whose matching deposit is 4.15 t/cm2 = 407.0 MPa, so E60XX is allowed.
+        val st37E60 = designer.designEcpWeldedConnection(WeldType.FILLET, 6.0, 200.0, ElectrodeType.E60XX, st37, 0.0, 10.0, 10.0, EcpWeldJoint.LAP)
+        assertTrue(st37E60.isSafe)
     }
 }

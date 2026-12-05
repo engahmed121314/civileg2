@@ -62,6 +62,7 @@ import com.civileg.app.ui.responsive.dimens
 import com.civileg.app.domain.calculations.aci.SteelFlexuralResult
 import com.civileg.app.domain.calculations.ecp.BoltDesignResult
 import com.civileg.app.domain.calculations.ecp.BlockShearResult
+import com.civileg.app.domain.calculations.ecp.EcpWeldJoint
 import com.civileg.app.domain.calculations.ecp.SteelConnectionDesign
 import com.civileg.app.domain.calculations.ecp.SteelBasePlateDesign
 import com.civileg.app.domain.calculations.steel.SteelCodeEdition
@@ -1516,6 +1517,9 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
     var connectionDemandError by remember { mutableStateOf<ConnectionInputProblem?>(null) }
 
     var plateThickness by remember { mutableStateOf("10") }
+    var plateThickness2 by remember { mutableStateOf("10") }
+    var weldJoint by remember { mutableStateOf(EcpWeldJoint.LAP) }
+    var expandedJoint by remember { mutableStateOf(false) }
     var fuPlate by remember { mutableStateOf("400") }
     var frictionClass by remember { mutableStateOf("CLASS_A") }
     var frictionClassExpanded by remember { mutableStateOf(false) }
@@ -1708,20 +1712,51 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                 Card(elevation = CardDefaults.cardElevation(2.dp)) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         AppText(stringResource(R.string.steel_weld_data), fontWeight = FontWeight.Bold)
+                        // ECP asks for the two connected parts and the joint type; the AISC form uses one thickness only.
+                        val ecpWeldFields = selectedCode == DesignCode.ECP && (connectionType == 2 || connectionType == 3)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             SteelInputField(weldSize, stringResource(R.string.steel_weld_size_hint), { weldSize = it }, Modifier.weight(1f))
                             SteelInputField(weldLength, stringResource(R.string.steel_weld_length_hint), { weldLength = it }, Modifier.weight(1f))
                         }
                         SteelInputField(appliedWeldForce, stringResource(R.string.steel_applied_force_hint), { appliedWeldForce = it }, Modifier.fillMaxWidth())
-                        // The weld design checks minimum and maximum fillet size against the plate thickness. A weld-only
-                        // type has no bolt card, so the field is shown here. Types with a bolt card show it there.
-                        if (connectionType == 3) {
+                        // The weld design checks minimum and maximum fillet size against the plate thickness. A weld card
+                        // without a bolt card shows the field here; types with a bolt card show it there.
+                        if (connectionType == 3 || (connectionType == 2 && selectedCode == DesignCode.ECP)) {
                             SteelInputField(plateThickness, stringResource(R.string.steel_plate_thickness_hint), { plateThickness = it }, Modifier.fillMaxWidth())
                         }
-                        // ECP 205 LRFD Eq 9.7 takes the weld strength from the base metal Fu, so a weld-only type asks for it here.
-                        // Types with a bolt card already show the same plate Fu field there.
-                        if (connectionType == 3 && selectedCode == DesignCode.ECP) {
+                        if (ecpWeldFields) {
+                            // Eq 9.7 takes the base metal Fu, and 9.6.4.2 takes the smaller ultimate strength of the two
+                            // connected elements, so the field is the user's own entry for that smaller value.
                             SteelInputField(fuPlate, stringResource(R.string.steel_fu_plate_hint), { fuPlate = it }, Modifier.fillMaxWidth())
+                            // Table 9.6 reads the minimum size on the thicker part, 9.6.3 c the maximum on the thinner one.
+                            SteelInputField(plateThickness2, stringResource(R.string.steel_other_part_thickness_hint), { plateThickness2 = it }, Modifier.fillMaxWidth())
+                            // 9.6.3 f applies Eq 9.6 in lap joints only; 9.6.3 g has no length limit for the other two.
+                            AppText(stringResource(R.string.steel_weld_joint), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Medium)
+                            ExposedDropdownMenuBox(
+                                expanded = expandedJoint,
+                                onExpandedChange = { expandedJoint = !expandedJoint }
+                            ) {
+                                OutlinedTextField(
+                                    value = weldJoint.displayName,
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedJoint) },
+                                    modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable, true),
+                                    shape = RoundedCornerShape(12.dp),
+                                    textStyle = MaterialTheme.typography.bodySmall
+                                )
+                                ExposedDropdownMenu(
+                                    expanded = expandedJoint,
+                                    onDismissRequest = { expandedJoint = false }
+                                ) {
+                                    EcpWeldJoint.entries.forEach { joint ->
+                                        DropdownMenuItem(
+                                            text = { AppText(joint.displayName) },
+                                            onClick = { weldJoint = joint; expandedJoint = false; weldResult = null }
+                                        )
+                                    }
+                                }
+                            }
                         }
 
                         AppText(stringResource(R.string.steel_electrode_type), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Medium)
@@ -1775,7 +1810,8 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                         fuPlate = fuPlate,
                         weldSize = weldSize,
                         weldLength = weldLength,
-                        weldFuRequired = weldActive && selectedCode == DesignCode.ECP
+                        weldFuRequired = weldActive && selectedCode == DesignCode.ECP,
+                        secondPartThickness = if (selectedCode == DesignCode.ECP && (connectionType == 2 || connectionType == 3)) plateThickness2 else null
                     )
                     connectionDemandError = demandProblem
                     if (demandProblem != null) {
@@ -1812,6 +1848,13 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                     if (connectionType >= 2) {
                         // The selected code decides the weld rules: ECP 205 LRFD chapter 9 for ECP, the AISC form for ACI and SBC.
                         weldResult = if (selectedCode == DesignCode.ECP) {
+                            // Both connected parts: Table 9.6 reads the thicker one, 9.6.3 c the thinner one.
+                            val part1 = plateThickness.trim().replace(',', '.').toDouble()
+                            val part2 = if (connectionType == 2 || connectionType == 3) {
+                                plateThickness2.trim().replace(',', '.').toDouble()
+                            } else {
+                                part1
+                            }
                             designer.designEcpWeldedConnection(
                                 weldType = WeldType.FILLET,
                                 weldSize = weldSize.trim().replace(',', '.').toDouble(),
@@ -1819,7 +1862,9 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                                 electrodeType = selectedElectrode,
                                 baseMetalFuMpa = fuPlate.trim().replace(',', '.').toDouble(),
                                 appliedForce = appliedWeldForce.trim().replace(',', '.').toDouble(),
-                                plateThickness = plateThickness.trim().replace(',', '.').toDouble()
+                                thinnerPartMm = minOf(part1, part2),
+                                thickerPartMm = maxOf(part1, part2),
+                                joint = weldJoint
                             )
                         } else {
                             designer.designWeldedConnection(
@@ -1954,14 +1999,21 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                             }
                         }
 
-                        // Calculation formulas
+                        // Calculation formulas: the selected code decides which ones the card prints.
                         Spacer(modifier = Modifier.height(8.dp))
                         AppText(stringResource(R.string.steel_calculation_formulas), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.secondary)
-                        val throat = 0.707 * res.weldSize
-                        FormulaText("φRn = φ × Fw × Aw = 0.75 × Fw × throat × length")
-                        FormulaText("Fw = 0.60 × FEXX (electrode tensile strength)")
-                        FormulaText("Throat = 0.707 × weld size = ${String.format("%.2f", throat)} mm")
-                        FormulaText("Effective throat area Aw = throat × weld length")
+                        if (selectedCode == DesignCode.ECP) {
+                            // ECP 205 LRFD chapter 9: Eq 9.7 with the effective length of 9.6.4.2, not the AISC J2 form.
+                            FormulaText("Eq 9.7: Ruw = 0.7 s (0.4 Fu) لكل مم طول لحام")
+                            FormulaText("9.6.4.2: الطول الفعال = الطول الكلي − 2 s = ${String.format("%.0f", res.weldLength)} مم")
+                            FormulaText("مساحة الحلق الفعالة = 0.7 s × الطول الفعال = ${String.format("%.1f", res.throatArea)} مم²")
+                        } else {
+                            val throat = 0.707 * res.weldSize
+                            FormulaText("φRn = φ × Fw × Aw = 0.75 × Fw × throat × length")
+                            FormulaText("Fw = 0.60 × FEXX (electrode tensile strength)")
+                            FormulaText("Throat = 0.707 × weld size = ${String.format("%.2f", throat)} mm")
+                            FormulaText("Effective throat area Aw = throat × weld length")
+                        }
 
                         AppButton(
                             label = stringResource(R.string.pdf_report),

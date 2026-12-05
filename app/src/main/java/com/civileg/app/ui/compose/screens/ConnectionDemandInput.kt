@@ -62,7 +62,9 @@ internal object ConnectionDemandInput {
         weldSize: String = "1",
         weldLength: String = "1",
         /** True when the weld strength is taken from the base metal Fu (ECP 205 LRFD Eq 9.7), so the Fu field must be valid. */
-        weldFuRequired: Boolean = false
+        weldFuRequired: Boolean = false,
+        /** The second connected part when the ECP weld card shows it; null when the field is not on screen. */
+        secondPartThickness: String? = null
     ): ConnectionInputProblem? {
         if (boltActive) {
             val v = nonNegative(shear) ?: return ConnectionInputProblem.BOLT_SHEAR
@@ -84,6 +86,7 @@ internal object ConnectionDemandInput {
             if (positive(weldSize) == null) return ConnectionInputProblem.WELD_SIZE
             if (positive(weldLength) == null) return ConnectionInputProblem.WELD_LENGTH
             if (weldFuRequired && positive(fuPlate) == null) return ConnectionInputProblem.FU_PLATE
+            if (secondPartThickness != null && positive(secondPartThickness) == null) return ConnectionInputProblem.PLATE_THICKNESS
         }
         return null
     }

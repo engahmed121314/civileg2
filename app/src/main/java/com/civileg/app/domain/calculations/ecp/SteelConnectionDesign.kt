@@ -10,7 +10,7 @@ import kotlin.math.*
  * ============================
  *
  * فحص الوصلات المساميرية والملحومة حسب:
- * - الكود المصري ECP 205 (الفصل الخامس والسادس)
+ * - الكود المصري ECP 205: الفصل الخامس للمسامير، والفصل التاسع للحام (ECP 205 LRFD)
  * - الكود الأمريكي AISC 360 (الفصل J2 للوصلة الملحومة، الفصل J3 للوصلة المساميرية، الفصل J4 للقص الكتلي)
  *
  * يغطي الملف:
@@ -1080,10 +1080,15 @@ class SteelConnectionDesign {
     }
 
     /**
-     * Fillet weld under ECP 205 LRFD, chapter 9: Eq 9.7, effective length 9.6.4.2, beta Eq 9.6, Table 9.6, 9.6.3.
+     * Fillet weld under ECP 205 LRFD, chapter 9: Eq 9.7, effective length 9.6.4.2, beta Eq 9.6, Table 9.6, 9.6.3,
+     * and the matching filler metal of 9.6.4.1 with Table 9.2.
      * Used when the selected code is ECP. ACI and SBC keep [designWeldedConnection].
-     * [baseMetalFuMpa] is the ultimate strength of the base metal and must come from the user's own entry.
-     * [weldLength] is the overall length. Matching filler metal (9.6.4.1) is not checked.
+     * [baseMetalFuMpa] is the ultimate strength of the base metal and must come from the user's own entry; where the
+     * two connected elements differ, 9.6.4.2 takes the smaller of the two.
+     * [thinnerPartMm] and [thickerPartMm] are the two connected parts: Table 9.6 reads the minimum size on the thicker
+     * part and 9.6.3 c reads the maximum size on the thinner one.
+     * [joint] decides whether the 70 s length limit and Eq 9.6 apply (9.6.3 f, g).
+     * [weldLength] is the overall length.
      */
     fun designEcpWeldedConnection(
         weldType: WeldType,
@@ -1092,45 +1097,62 @@ class SteelConnectionDesign {
         electrodeType: ElectrodeType,
         baseMetalFuMpa: Double,
         appliedForce: Double = 0.0,
-        plateThickness: Double = 10.0
+        thinnerPartMm: Double = 10.0,
+        thickerPartMm: Double = thinnerPartMm,
+        joint: EcpWeldJoint = EcpWeldJoint.LAP
     ): WeldDesignResult {
         InputGuard.notNull("weldType", weldType)
+        InputGuard.notNull("joint", joint)
         InputGuard.positive("weldSize", weldSize)
         InputGuard.positive("weldLength", weldLength)
         InputGuard.positive("baseMetalFuMpa", baseMetalFuMpa)
-        InputGuard.positive("plateThickness", plateThickness)
+        InputGuard.positive("thinnerPartMm", thinnerPartMm)
+        InputGuard.positive("thickerPartMm", thickerPartMm)
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
         if (weldType != WeldType.FILLET) {
             warnings.add("⚠️ هذا الفحص مُصمم للحام التفريغي (Fillet Weld) فقط - لحامات أخرى تتطلب فحوصات مختلفة")
         }
+        val thin = min(thinnerPartMm, thickerPartMm)
+        val thick = max(thinnerPartMm, thickerPartMm)
         val effective = EcpFilletWeld.effectiveLengthMm(weldLength, weldSize)
         if (effective <= 0.0) {
             warnings.add("⚠️ طول اللحام (${weldLength.toInt()} مم) لا يزيد على ضعف حجم اللحام، فلا يوجد طول فعال (ECP 205 LRFD 9.6.4.2)")
             return WeldDesignResult(weldType, weldSize, 0.0, electrodeType, 0.0, 0.0, false, Double.POSITIVE_INFINITY, warnings, codeNotes)
         }
-        val minSize = EcpFilletWeld.minSizeMm(plateThickness)
-        val maxSize = EcpFilletWeld.maxSizeMm(plateThickness)
-        if (weldSize < minSize) warnings.add("⚠️ حجم اللحام (${weldSize.toInt()} مم) أقل من الحد الأدنى (${minSize.toInt()} مم) حسب ECP 205 LRFD Table 9.6")
-        if (weldSize > maxSize) warnings.add("⚠️ حجم اللحام (${weldSize.toInt()} مم) يتجاوز الحد الأقصى (${"%.1f".format(maxSize)} مم) حسب ECP 205 LRFD 9.6.3 c")
+        val minSize = EcpFilletWeld.minSizeMm(thick)
+        val maxSize = EcpFilletWeld.maxSizeMm(thin)
         val minLength = EcpFilletWeld.minEffectiveLengthMm(weldSize)
+        if (weldSize < minSize) warnings.add("⚠️ حجم اللحام (${weldSize.toInt()} مم) أقل من الحد الأدنى (${minSize.toInt()} مم) حسب ECP 205 LRFD Table 9.6 لسماكة الجزء الأسمك (${thick.toInt()} مم)")
+        if (weldSize > maxSize) warnings.add("⚠️ حجم اللحام (${weldSize.toInt()} مم) يتجاوز الحد الأقصى (${"%.1f".format(maxSize)} مم) حسب ECP 205 LRFD 9.6.3 c لسماكة الجزء الأرق (${thin.toInt()} مم)")
         if (effective < minLength) warnings.add("⚠️ الطول الفعال (${effective.toInt()} مم) أقل من الحد الأدنى (${minLength.toInt()} مم) حسب ECP 205 LRFD 9.6.3 d")
-        val beta = EcpFilletWeld.beta(weldLength, weldSize)
-        val capacity = EcpFilletWeld.designStrengthKn(weldSize, weldLength, baseMetalFuMpa)
+        val matchingMpa = EcpFilletWeld.matchingDepositTensileMpa(baseMetalFuMpa)
+        val matchingOk = EcpFilletWeld.fillerMetalMatches(electrodeType, baseMetalFuMpa)
+        if (!matchingOk) warnings.add("⚠️ معدن اللحام ${electrodeType.displayName} (${electrodeType.tensileStrength.toInt()} MPa) أقل من معدن اللحام المطابق (${"%.1f".format(matchingMpa)} MPa) حسب ECP 205 LRFD 9.6.4.1 وTable 9.2")
+        val beta = EcpFilletWeld.beta(joint, weldLength, weldSize)
+        val capacity = EcpFilletWeld.designStrengthKn(weldSize, weldLength, baseMetalFuMpa, joint)
         val perMm = EcpFilletWeld.strengthNPerMm(weldSize, baseMetalFuMpa)
         codeNotes.add("ECP 205 LRFD, Chapter 9 (Structural Welding), 9.6.4.2 Eq 9.7")
         codeNotes.add("📌 ECP 205 LRFD Eq 9.7: مقاومة التصميم لوحدة الطول = 0.7 s (0.4 Fu) = 0.7 × ${weldSize.toInt()} × (0.4 × ${"%.0f".format(baseMetalFuMpa)}) = ${"%.1f".format(perMm)} N/mm، Fu للمعدن الأساسي")
         codeNotes.add("📌 ECP 205 LRFD 9.6.4.2: الطول الفعال = ${weldLength.toInt()} − 2 × ${weldSize.toInt()} = ${effective.toInt()} مم")
-        if (beta < 1.0) codeNotes.add("📌 ECP 205 LRFD Eq 9.6: β = 1.2 − 0.2 L / (70 s) = ${"%.3f".format(beta)} (مطبق على كل لحام أطول من 70 s لأن النموذج لا يسأل عن نوع الوصلة)")
-        codeNotes.add("📌 ECP 205 LRFD Table 9.6: الحد الأدنى للحجم = ${minSize.toInt()} مم، و9.6.3 c: الحد الأقصى = ${"%.1f".format(maxSize)} مم (سماكة اللوحة ${plateThickness.toInt()} مم)")
-        codeNotes.add("📌 حدود الحجم (Table 9.6 و9.6.3 c) تفترض أن الجزأين المتصلين بنفس السماكة")
-        codeNotes.add("📌 ECP 205 LRFD 9.6.4.1: ملاءمة معدن اللحام (Table 9.2) غير مفحوصة هنا")
+        codeNotes.add("📌 ECP 205 LRFD 9.6.4.2: Fu هي أصغر مقاومة شد للمعدنين المتصلين، فأدخل الأصغر عند اختلافهما")
+        if (joint.lengthLimited) {
+            codeNotes.add(
+                if (beta < 1.0) "📌 ECP 205 LRFD 9.6.3 f وEq 9.6: وصلة تراكب أطول من 70 s = ${"%.0f".format(70.0 * weldSize)} مم، β = 1.2 − 0.2 L / (70 s) = ${"%.3f".format(beta)}"
+                else "📌 ECP 205 LRFD 9.6.3 f: وصلة تراكب طولها ${weldLength.toInt()} مم لا يزيد على 70 s = ${"%.0f".format(70.0 * weldSize)} مم، β = 1.000"
+            )
+        } else {
+            codeNotes.add("📌 ECP 205 LRFD 9.6.3 g: لا حد لطول اللحام في وصلة ${joint.displayName}، β = 1.000")
+        }
+        codeNotes.add("📌 ECP 205 LRFD Table 9.6: الحد الأدنى للحجم = ${minSize.toInt()} مم من سماكة الجزء الأسمك (${thick.toInt()} مم)")
+        codeNotes.add("📌 ECP 205 LRFD 9.6.3 c: الحد الأقصى للحجم = ${"%.1f".format(maxSize)} مم من سماكة الجزء الأرق (${thin.toInt()} مم)")
+        codeNotes.add("📌 ECP 205 LRFD 9.6.4.1 وTable 9.2: معدن اللحام المطابق لمعدن أساس Fu = ${"%.1f".format(baseMetalFuMpa)} MPa لا يقل عن ${"%.1f".format(matchingMpa)} MPa؛ ${electrodeType.displayName} = ${electrodeType.tensileStrength.toInt()} MPa${if (matchingOk) "" else " (أقل من المطابق)"}")
         val limitsOk = weldSize >= minSize && weldSize <= maxSize && effective >= minLength
-        var isSafe = limitsOk
+        var isSafe = limitsOk && matchingOk
         var utilization = 0.0
         if (appliedForce > 0) {
             utilization = appliedForce / capacity
-            isSafe = limitsOk && utilization <= 1.0
+            isSafe = isSafe && utilization <= 1.0
         }
         if (utilization > 1.0) warnings.add("⚠️ اللحام غير آمن - نسبة الاستخدام = ${"%.2f".format(utilization)} > 1.0")
         if (utilization > 0.9 && utilization <= 1.0) warnings.add("⚡ نسبة الاستخدام عالية (${"%.2f".format(utilization)}) - يُنصح بزيادة حجم اللحام أو طوله")
@@ -1143,9 +1165,14 @@ class SteelConnectionDesign {
 
     private fun weldByRules(
         ecpRules: Boolean, weldType: WeldType, weldSize: Double, weldLength: Double,
-        electrodeType: ElectrodeType, baseMetalFuMpa: Double, appliedForce: Double, plateThickness: Double
+        electrodeType: ElectrodeType, baseMetalFuMpa: Double, appliedForce: Double, plateThickness: Double,
+        joint: EcpWeldJoint
     ): WeldDesignResult =
-        if (ecpRules) designEcpWeldedConnection(weldType, weldSize, weldLength, electrodeType, baseMetalFuMpa, appliedForce, plateThickness)
+        if (ecpRules) designEcpWeldedConnection(
+            weldType = weldType, weldSize = weldSize, weldLength = weldLength, electrodeType = electrodeType,
+            baseMetalFuMpa = baseMetalFuMpa, appliedForce = appliedForce,
+            thinnerPartMm = plateThickness, thickerPartMm = plateThickness, joint = joint
+        )
         else designWeldedConnection(weldType, weldSize, weldLength, electrodeType, appliedForce, plateThickness)
 
     // ===================== واجهة تصميم الوصلة الموحدة (P1-6) =====================
@@ -1158,6 +1185,7 @@ class SteelConnectionDesign {
      * ولا يُعدّ مكافئاً لصيغة AISC 360 J2؛ وعند false (استدعاء محرك AISC) تبقى صيغة J2.
      * المسامير: فحوص J3/J4 المنفذة أعلاه.
      * Fu للمعدن الأساسي في لحام ECP = [grade].fu.
+     * نوع الوصلة: [ecpJoint]، والافتراضي تراكب لأن مسار العضو لا يسأل عن نوع الوصلة، وهو الجانب الآمن (Eq 9.6).
      * نقطة الدخول الموحدة الأكواد الثلاثة: ECP هنا، SBC في SBCSteelDesignEngine.designConnection،
      * وACI يفوّض إليها (انظر AISCSteelDesignEngine.designConnection).
      */
@@ -1167,7 +1195,8 @@ class SteelConnectionDesign {
         plateThickness: Double,
         grade: SteelGrade,
         isSeismic: Boolean = false,
-        ecpWeldRules: Boolean = true
+        ecpWeldRules: Boolean = true,
+        ecpJoint: EcpWeldJoint = EcpWeldJoint.LAP
     ): ConnectionDesignResult {
         // ── InputGuard (ADR-010) ──
         InputGuard.notNull("connectionType", connectionType)
@@ -1214,7 +1243,7 @@ class SteelConnectionDesign {
             is ConnectionType.Welded -> {
                 val r = weldByRules(
                     ecpWeldRules, connectionType.weldType, connectionType.weldSize, connectionType.weldLength,
-                    connectionType.electrodeType, grade.fu, appliedForce, plateThickness
+                    connectionType.electrodeType, grade.fu, appliedForce, plateThickness, ecpJoint
                 )
                 capacity = r.capacity
                 isSafe = r.isSafe
@@ -1253,7 +1282,7 @@ class SteelConnectionDesign {
                 )
                 val welded = weldByRules(
                     ecpWeldRules, connectionType.welded.weldType, connectionType.welded.weldSize, connectionType.welded.weldLength,
-                    connectionType.welded.electrodeType, grade.fu, appliedForce * 0.4, plateThickness
+                    connectionType.welded.electrodeType, grade.fu, appliedForce * 0.4, plateThickness, ecpJoint
                 )
                 val boltTotal = bolted.controllingCapacity * connectionType.bolted.numberOfBolts
                 capacity = boltTotal + welded.capacity
@@ -1439,7 +1468,8 @@ class SteelConnectionDesign {
                     electrodeType = connectionType.electrodeType,
                     baseMetalFuMpa = fuPlate,
                     appliedForce = max(appliedShear, appliedTension),
-                    plateThickness = plateThickness
+                    thinnerPartMm = plateThickness,
+                    thickerPartMm = plateThickness
                 )
                 results["weldResult"] = weldResult
                 results["isSafe"] = weldResult.isSafe
@@ -1475,7 +1505,8 @@ class SteelConnectionDesign {
                     electrodeType = connectionType.welded.electrodeType,
                     baseMetalFuMpa = fuPlate,
                     appliedForce = max(appliedShear, appliedTension) * 0.5,
-                    plateThickness = plateThickness
+                    thinnerPartMm = plateThickness,
+                    thickerPartMm = plateThickness
                 )
                 results["weldResult"] = weldResult
 
