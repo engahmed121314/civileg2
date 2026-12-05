@@ -156,6 +156,7 @@ class ECPSeismic(
             soilFactor = params.s,
             importanceFactor = importanceFactor,
             responseModification = rDesign,
+            spectralAcceleration = sdValue,
             calculationFormula = "V = Sd(T1) × λ × W  (λ = ${"%.2f".format(lambda)}${lambdaNote}, T1 = ${"%.3f".format(period)} s, Ct = ${"%.3f".format(ct)})",
             codeReference = CodeReference.ECP.SEISMIC_BASE_SHEAR,
             warnings = warnings,

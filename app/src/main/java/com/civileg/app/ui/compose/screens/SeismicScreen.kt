@@ -305,9 +305,11 @@ fun SeismicScreen(
                 floorHeights = floorHeights
             )
 
-            // Sa at T1 (same spectrum the base shear used)
+            // Sa at T1 is the Sd the base shear actually used, read from the result rather than derived a second
+            // time: the second derivation is what let this row print 0.0492 g against a base shear computed with
+            // 0.0579 g, because it passed the typed R instead of the R the base shear used.
             val saAtT = if (ecpEngine != null) {
-                ecpEngine.designSpectrumSd(T, selectedZone, selectedSoil, I, R)
+                baseShearResult.spectralAcceleration
             } else {
                 designer.getResponseSpectrum(
                     period = T, dampingRatio = 0.05,
@@ -734,7 +736,13 @@ fun SeismicScreen(
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
                             ResultRow(stringResource(R.string.seismic_fundamental_period), "${"%.3f".format(res.fundamentalPeriod)} sec")
-                            ResultRow(stringResource(R.string.seismic_spectral_accel), "${"%.4f".format(res.spectralAccel)} g")
+                            // The R that produced this Sd is printed beside it: the row is only checkable if the
+                            // reader can see which factor the base shear used.
+                            ResultRow(
+                                stringResource(R.string.seismic_spectral_accel),
+                                "${"%.4f".format(res.spectralAccel)} g" +
+                                    if (res.sbcElf == null) "  (R = ${"%.2f".format(res.baseShearResult.responseModification)})" else ""
+                            )
                             val elf = res.sbcElf
                             if (elf == null) {
                                 ResultRow(stringResource(R.string.seismic_zone_factor), "${"%.3f".format(res.baseShearResult.zoneFactor)}")

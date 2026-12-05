@@ -63,6 +63,11 @@ data class SeismicBaseShearResult(
     val calculationFormula: String,
     val codeReference: String,
     val warnings: List<String> = emptyList(),
+    /**
+     * Sd(T1) in g that produced [baseShear], so a printed row can reproduce V = Sd x lambda x W from the
+     * page's own numbers. It is the value used in the calculation, never a second derivation of it.
+     */
+    val spectralAcceleration: Double = 0.0,
     // ── Story-drift estimate (equivalent SDOF spectral-displacement method) ──
     val fundamentalPeriod: Double = 0.0,  // s
     val roofDisplacement: Double = 0.0,   // mm (design/inelastic)

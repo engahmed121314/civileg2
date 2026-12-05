@@ -204,8 +204,12 @@ class SeismicViewModel @Inject constructor(
                 val safetyChecks = SeismicExportStatus.checks(res)
 
                 val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing()) ?: pendingDrawingBitmap ?: try {
-                    val fundPeriod = state.spectrumValues.maxByOrNull { it.spectralAcceleration }?.period ?: 0.0
-                    val spectralAccel = state.spectrumValues.maxOfOrNull { it.spectralAcceleration } ?: 0.0
+                    // The drawing marks the design point, not the peak of the curve: T1 and the Sd the base shear
+                    // used. The peak of the spectrum is a different number at a different period.
+                    val fundPeriod = res.fundamentalPeriod.takeIf { it > 0.0 }
+                        ?: (state.spectrumValues.maxByOrNull { it.spectralAcceleration }?.period ?: 0.0)
+                    val spectralAccel = res.spectralAcceleration.takeIf { it > 0.0 }
+                        ?: (state.spectrumValues.maxOfOrNull { it.spectralAcceleration } ?: 0.0)
                     com.civileg.app.shared.reporting.PdfDrawingGenerator.generateSeismicDrawing(
                         totalHeight = state.buildingHeight.toDoubleOrNull() ?: 0.0,
                         numFloors = state.floorHeights.size,
