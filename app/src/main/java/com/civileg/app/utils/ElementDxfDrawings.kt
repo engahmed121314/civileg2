@@ -3244,6 +3244,11 @@ object ElementDxfDrawings {
         stirrupDiaMm: Double,
         stirrupSpacingMm: Double,
         code: com.civileg.app.domain.calculations.beam.BeamBarLayout.Code,
+        /**
+         * The code this sheet prints. Required, with no default: the rules selector above cannot tell ACI from SBC,
+         * so the label has to come from the caller that knows which code computed the numbers on the sheet.
+         */
+        codeLabel: String,
         fyMpa: Double = 0.0,
         fcuMpa: Double = 0.0,
         reviewNotes: List<String> = emptyList(),
@@ -3375,7 +3380,7 @@ object ElementDxfDrawings {
         val shapes = ArrayList<BarShape>()
         // ECP works from cube fcu directly, so a bar longer than the 12 m stock splits with ECP lap splices
         // (segment line printed in the panel). SBC/ACI keep the plain cut: no f'c is entered on this page.
-        val ribCode = if (code == com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.ECP) "ECP" else "SBC"
+        val ribCode = codeLabel
         val wire1 = Detailing.ecpStockWire(ribCode, "1", barLen, bottomDiaMm, fyMpa, fcuMpa, false)
         shapes += BarShape("1", listOf(0.0 to 0.0, barLen to 0.0), bottomDiaMm, 0.0, bottomCount * nRibsX, cutMm = wire1.first?.totalCutMm ?: barLen, stock = wire1.first, basis = listOfNotNull(wire1.second))
         if (hasY) {

@@ -156,7 +156,7 @@ object DxfLintCases {
         LintCase("rib slab 6.0 x 5.0 m") {
             ElementDxfDrawings.ribSheet(
                 "RIB SLAB", 6000.0, 5000.0, 600.0, 120.0, 250.0, 70.0, 800.0, 300.0, 25.0, 16.0, 3, 8.0, 150.0,
-                com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.ECP, fyMpa = 400.0, fcuMpa = 30.0,
+                com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.ECP, codeLabel = "ECP", fyMpa = 400.0, fcuMpa = 30.0,
                 warnings = listOf(
                     "Rib width 120 mm is below the 150 mm minimum for a two-way ribbed slab: the ribs are checked as a one-way strip",
                     "Deflection is a deemed-to-satisfy ratio only; the calculated deflection is not computed on this sheet"

@@ -193,6 +193,9 @@ class HordiSlabViewModel @Inject constructor(
             stirrupDiaMm = det.linkDiameterMm, stirrupSpacingMm = 0.0,
             code = if (p.referenceBasis == com.civileg.app.domain.calculations.utils.RcReferenceBasis.ECP_2025)
                 com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.ECP else com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.SBC_ACI,
+            // The sheet prints the code the snapshot was computed under. RcReferenceBasis has three values, so an
+            // ACI design no longer prints SBC.
+            codeLabel = p.referenceBasis.code,
             fyMpa = p.fy, fcuMpa = p.fcu,
             reviewNotes = listOf("Bars are the case's adopted main bars (diameter and count per rib), read as input; link spacing is not computed, so no links are drawn"),
             oneWay = true, ribCount = ribs,
