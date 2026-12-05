@@ -614,11 +614,6 @@ private fun ShearWallSheet(uiState: ShearWallUiState, result: ShearWallResult) {
                 color = Color(0xFFFFB74D), modifier = Modifier.padding(8.dp))
         }
         ProfessionalShearWallDrawing(
-            designCode = when (snap.designCode) {
-                "ACI" -> DesignCode.ACI
-                "SBC" -> DesignCode.SBC
-                else -> DesignCode.ECP
-            },
             wallLength = inp.wallLength,
             wallThickness = inp.wallThickness,
             totalHeight = inp.wallHeight * inp.numberOfStories,
