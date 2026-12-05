@@ -143,6 +143,24 @@ class SBCBeamTest {
         assertTrue("Narrow beam in seismic zone should trigger width warning", hasWidthWarning)
     }
 
+    @Test
+    fun `minimum reinforcement reads both terms and crosses over where they are equal`() {
+        // SBC 304-CR-18 9.6.1.2: rho_min = max(0.25 sqrt(f'c)/fy, 1.4/fy), required at any section by 18.6.3.1.
+        // The terms are equal where 0.25 sqrt(f'c) = 1.4, i.e. f'c = 31.36 MPa (fcu 39.2), and that value at fy 420
+        // is 1.4/420 = 0.0033333.
+        assertEquals(1.4 / 420.0, SBCBeam.rhoMinFcPrime(31.36, 420.0), 1e-12)
+        // Below the crossover the 1.4/fy term governs: f'c 24 (fcu 30) gives 0.0033333, not 0.25 sqrt(24)/420 = 0.0029155
+        assertEquals(1.4 / 420.0, SBCBeam.rhoMinFcPrime(24.0, 420.0), 1e-12)
+        // Above it the 0.25 sqrt(f'c)/fy term governs: f'c 36 (fcu 45) gives 0.25 x 6 / 420 = 0.0035714
+        assertEquals(0.25 * 6.0 / 420.0, SBCBeam.rhoMinFcPrime(36.0, 420.0), 1e-12)
+        // Table 9.6.3.3: Av,min/s = greater of 0.062 sqrt(f'c) bw/fyt and 0.35 bw/fyt, equal at f'c = 31.87 (fcu 39.8).
+        // At f'c 20, bw 250, fyt 420 the 0.35 term governs: 0.35 x 250/420 = 0.2083333, against
+        // 0.062 x 4.47214 x 250/420 = 0.1650047.
+        assertEquals(0.35 * 250.0 / 420.0, SBCBeam.avMinPerSpacing(20.0, 420.0, 250.0), 1e-12)
+        // At f'c 36 the 0.062 term governs: 0.062 x 6 x 250/420 = 0.2214286, against 0.35 x 250/420 = 0.2083333
+        assertEquals(0.062 * 6.0 * 250.0 / 420.0, SBCBeam.avMinPerSpacing(36.0, 420.0, 250.0), 1e-12)
+    }
+
     // ══════════════════════════════════════════════════════════════════════
     // 3. Shear — Happy Path
     // ══════════════════════════════════════════════════════════════════════
