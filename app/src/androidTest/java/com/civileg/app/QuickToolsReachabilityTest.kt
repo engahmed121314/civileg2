@@ -20,6 +20,7 @@ import java.util.Locale
  */
 class QuickToolsReachabilityTest {
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+    private val k by lazy { SampleKit(rule, "quicktools") }
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
     private val context get() = instrumentation.targetContext
     private fun ar(@StringRes id: Int): String {
@@ -54,13 +55,12 @@ class QuickToolsReachabilityTest {
 
     @Test fun eightQuickToolsAreReachableFromToolbox() {
         rule.waitForIdle()
-        if (rule.onAllNodesWithText(ar(R.string.donation_decline)).fetchSemanticsNodes().isNotEmpty())
-            rule.onNodeWithText(ar(R.string.donation_decline)).performClick()
+        k.declineDonation()
         val out = File(context.filesDir, "drawing-samples/quicktools").apply { mkdirs() }
         val report = StringBuilder()
         val failures = ArrayList<String>()
         rule.waitUntil(20000) { rule.onAllNodesWithText(ar(R.string.toolbox_title)).fetchSemanticsNodes().isNotEmpty() }
-        rule.onAllNodesWithText(ar(R.string.toolbox_title))[0].performClick()
+        k.press(hasText(ar(R.string.toolbox_title)))
         rule.waitForIdle()
         for ((id, name) in tools) {
             val title = ar(id)
@@ -70,7 +70,7 @@ class QuickToolsReachabilityTest {
                     runCatching { rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText(title)) }
                     rule.onAllNodesWithText(title).fetchSemanticsNodes().isNotEmpty()
                 }
-                rule.onAllNodesWithText(title)[0].performClick()
+                k.press(hasText(title))
                 rule.waitForIdle()
                 // Page is open when the title shows and the hub card subtitle (hub only) is gone.
                 rule.waitUntil(20000) { rule.onAllNodesWithText(sub).fetchSemanticsNodes().isEmpty() }
@@ -85,7 +85,7 @@ class QuickToolsReachabilityTest {
                 rule.onAllNodes(hasText(calc) and hasClickAction())[0].assertIsDisplayed()
                 shot(out, "${name}_before")
                 // Sample values are pre-filled by the tool itself; press Calculate and require a results card.
-                rule.onAllNodes(hasText(calc) and hasClickAction())[0].performClick()
+                k.press(hasText(calc) and hasClickAction())
                 rule.waitForIdle()
                 rule.waitUntil(20000) {
                     runCatching { rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText(results)) }
@@ -102,18 +102,18 @@ class QuickToolsReachabilityTest {
                     val order = if (name == "masonry") (0 until selectors).reversed() else (0 until selectors).toList()
                     for (i in order) {
                         val before = pageText()
-                        rule.onAllNodesWithTag("qt_select")[i].performScrollTo().performClick()
+                        k.pressAt(hasTestTag("qt_select"), i)
                         rule.waitUntil(20000) { rule.onAllNodesWithTag("qt_option").fetchSemanticsNodes().size >= 2 }
-                        rule.onAllNodesWithTag("qt_option")[1].performClick()
+                        k.pressAt(hasTestTag("qt_option"), 1)
                         rule.waitForIdle()
-                        rule.onAllNodes(hasText(calc) and hasClickAction())[0].performScrollTo().performClick()
+                        k.press(hasText(calc) and hasClickAction())
                         rule.waitForIdle()
                         val after = pageText()
                         assertTrue("$name selector $i: page text did not change after picking the second option and calculating", after != before)
                         shot(out, "${name}_select${i}_result")
                     }
                 }
-                rule.onNodeWithContentDescription(ar(R.string.back)).performClick()
+                k.press(hasContentDescription(ar(R.string.back)))
                 rule.waitForIdle()
                 // Back at the hub: the scrolling grid is there again and the card can be found.
                 rule.waitUntil(20000) {

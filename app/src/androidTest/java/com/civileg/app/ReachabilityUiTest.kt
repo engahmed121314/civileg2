@@ -36,6 +36,7 @@ import java.util.Locale
  */
 class ReachabilityUiTest {
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+    private val k by lazy { SampleKit(rule, "reachability") }
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
     private val context get() = instrumentation.targetContext
     private val out by lazy { File(context.filesDir, "drawing-samples/reachability").apply { mkdirs() } }
@@ -110,8 +111,7 @@ class ReachabilityUiTest {
 
     @Before fun dismissPrompt() {
         rule.waitForIdle()
-        if (rule.onAllNodesWithText(ar(R.string.donation_decline)).fetchSemanticsNodes().isNotEmpty())
-            rule.onNodeWithText(ar(R.string.donation_decline)).performClick()
+        k.declineDonation()
     }
 
     // ---------------------------------------------------------------- geometry helpers
@@ -311,9 +311,9 @@ class ReachabilityUiTest {
                 val title = ar(page.title)
                 report.append("${page.slug}: ${page.note}\n")
                 runCatching {
-                    rule.onNodeWithText(ar(R.string.nav_design_hub)).performClick()
+                    k.press(hasText(ar(R.string.nav_design_hub)))
                     scroll(title)
-                    rule.onNodeWithText(title).performClick()
+                    k.press(hasText(title))
                     rule.waitForIdle()
                     android.os.SystemClock.sleep(600)
                     checkOrientation(page, false, report, failures)
