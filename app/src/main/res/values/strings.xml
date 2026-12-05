@@ -2906,6 +2906,10 @@
     <string name="plan2d_pick_create">Create and open</string>
     <string name="plan2d_load_failed">This project\'s saved plan could not be read. Nothing will be saved over it.</string>
     <string name="plan2d_save_failed">This change could not be saved. The last saved plan is unchanged.</string>
+    <string name="plan2d_canvas_fit">Fit</string>
+    <string name="plan2d_legend_row">%1$s (%2$s): %3$s, %4$d off</string>
+    <string name="plan2d_missing_footing_note">Columns with no footing: %1$s</string>
+    <string name="plan2d_unconfirmed_note">* design not a confirmed pass: %1$s</string>
     <string name="plan2d_chip_column">%1$s %2$sx%3$s</string>
     <string name="plan2d_chip_footing">%1$s P=%2$s</string>
     <string name="plan2d_f_b">b mm</string>
