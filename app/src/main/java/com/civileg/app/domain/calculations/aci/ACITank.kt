@@ -353,7 +353,7 @@ class ACITank : TankDesign {
         codeNotes.add(String.format("Vertical: %dØ%d @ %dmm", vertBarsPerMeter, vertBarDia.toInt(), vertSpacing.toInt()))
 
         if (!isCrackSafe) {
-            warnings.add("ACI 318: circular hoop cracking-onset indicator exceeded (indicator only, NOT ASSESSED); consider increasing wall thickness")
+            warnings.add("ACI 318-14 §19.2.3.1: circular hoop cracking-onset indicator exceeded - the service hoop stress is above fr = 0.62 sqrt(f'c); consider increasing wall thickness")
         }
 
         return ReinforcementResult(
