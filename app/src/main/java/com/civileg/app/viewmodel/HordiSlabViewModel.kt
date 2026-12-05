@@ -228,18 +228,21 @@ class HordiSlabViewModel @Inject constructor(
      * label: FAIL when the engine flag is false or the ECP section / shear
      * threshold check fails; otherwise INCOMPLETE (detailing not adopted).
      */
-    fun verdictFailReasons(): List<String> {
-        val res = calculatedCase.snapshot?.result ?: return emptyList()
-        val review = codeSpecificReview()
-        val extra = com.civileg.app.domain.calculations.utils.HordiVerdict.reviewFailures(review)
-        return com.civileg.app.domain.calculations.utils.HordiVerdict.classify(res, extra).failReasons
+    /**
+     * The one classification both rows read. A page with no result is INCOMPLETE with that reason and not
+     * an empty list, because an empty reason list is what "no failed check" looks like.
+     */
+    fun verdict(): com.civileg.app.domain.calculations.utils.HordiVerdict.Verdict {
+        val res = calculatedCase.snapshot?.result
+            ?: return com.civileg.app.domain.calculations.utils.HordiVerdict.notCalculated()
+        val extra = com.civileg.app.domain.calculations.utils.HordiVerdict.reviewFailures(codeSpecificReview())
+        return com.civileg.app.domain.calculations.utils.HordiVerdict.classify(res, extra)
     }
 
+    fun verdictFailReasons(): List<String> = verdict().failReasons
+
     /** Inputs/conditions still missing for an acceptance (shown on the INCOMPLETE card). */
-    fun missingForAcceptance(): List<String> {
-        val res = calculatedCase.snapshot?.result ?: return emptyList()
-        return com.civileg.app.domain.calculations.utils.HordiVerdict.classify(res).inputsNeeded
-    }
+    fun missingForAcceptance(): List<String> = verdict().inputsNeeded
 
     fun codeSpecificReview(): com.civileg.app.domain.calculations.ecp.ECP2020JoistCaseReview.Result? {
         val p = calculatedInput ?: return null
@@ -329,7 +332,7 @@ class HordiSlabViewModel @Inject constructor(
                     put("Utilization", com.civileg.app.domain.calculations.utils.HordiUtilizationDisplay.displayRatio(res)?.let { com.civileg.app.utils.DesignNumberFormat.percent(it, 1) } ?: ("n/a - a check failed (see Verdict): " + (com.civileg.app.domain.calculations.utils.HordiUtilizationDisplay.markerCheckName(res) ?: "check not named by the engine")))
                     put("Engine Check", if (verdictFailReasons().isEmpty()) "PASS" else "FAIL")
                     put("Detailing Status", com.civileg.app.domain.calculations.utils.HordiReviewTakeoff.LIMITATION)
-                    put("Verdict", if (verdictFailReasons().isEmpty()) "INCOMPLETE - adopted detailing not issued" else "FAIL - " + verdictFailReasons().joinToString("; "))
+                    put("Verdict", com.civileg.app.domain.calculations.utils.HordiVerdict.rowLabel(verdictFailReasons(), missingForAcceptance()))
                 }
 
                 val specificReview = if (params.referenceBasis == com.civileg.app.domain.calculations.utils.RcReferenceBasis.ECP_2025)
@@ -397,7 +400,13 @@ class HordiSlabViewModel @Inject constructor(
                 val codeName = params.referenceBasis.edition
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "",
-                    titleEn = if (verdictFailReasons().isEmpty()) "Hordi Slab Calculation Review - Incomplete Detailing" else "Hordi Slab Calculation Review - FAILED CHECKS",
+                    // Same rule as the verdict row: the title says what the sheet is waiting for, so a sheet
+                    // held open by an undeclared input is not titled "Incomplete Detailing".
+                    titleEn = "Hordi Slab Calculation Review - " + when {
+                        verdictFailReasons().isNotEmpty() -> "FAILED CHECKS"
+                        missingForAcceptance().isNotEmpty() -> "INPUTS NEEDED"
+                        else -> "Incomplete Detailing"
+                    },
                     subtitle = "Code: $codeName | Span=${params.span/1000.0}m",
                     designType = "Hordi Slab",
                     inputs = inputsMap + reviewInputRows,

@@ -64,6 +64,33 @@ object HordiVerdict {
             review?.shearDemandWithinConcreteThreshold?.let { if (!it) add("Shear demand exceeds the concrete-only threshold") }
         }
 
+    /**
+     * The verdict for a page with nothing calculated yet: INCOMPLETE, with the reason, and never an empty
+     * reason list. An empty list reads as "no failed check", and a default that reads as a pass is how a
+     * page ends up printing a verdict for a design that was never computed.
+     */
+    fun notCalculated(): Verdict = Verdict(
+        Kind.INCOMPLETE,
+        emptyList(),
+        listOf("Calculate the design: no result is available to assess")
+    )
+
+    /**
+     * The verdict row the hordi page exports, built from the classified verdict and not from a fixed
+     * sentence. A failed check names the checks; an acceptance still waiting on an input names that input;
+     * only when nothing else is open does it read that the adopted detailing is not issued. That sentence
+     * used to stand in for every incomplete case, so a page waiting on an undeclared bar surface told the
+     * engineer its detailing was not issued and never named the thing it was waiting for.
+     *
+     * There is no COMPLETE row: this page never issues adopted detailing, so its row is FAIL or INCOMPLETE,
+     * and a verdict whose checks all pass is the case that reads the detailing sentence.
+     */
+    fun rowLabel(failReasons: List<String>, inputsNeeded: List<String>): String = when {
+        failReasons.isNotEmpty() -> "FAIL - " + failReasons.joinToString("; ")
+        inputsNeeded.isNotEmpty() -> "INCOMPLETE - " + inputsNeeded.joinToString("; ")
+        else -> "INCOMPLETE - adopted detailing not issued"
+    }
+
     /** Persisted key/value contract: Design.inputData.assessment = COMPLETE | INCOMPLETE | FAIL. */
     const val KEY = "assessment"
 
