@@ -640,6 +640,9 @@ fun StairScreen(
                         AppButton(
                             label = stringResource(R.string.pdf_report),
                             onClick = {
+                                // A failed calculation has no sheet to capture: refuse before the bitmap is taken,
+                                // not after, so a reader added later cannot pick up a drawing that does not exist.
+                                if (res.calculationFailed) return@AppButton
                                 scope.launch {
                                     val captureBitmap = try {
                                         pdfCaptureLayer.captureToAndroidBitmap()

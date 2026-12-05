@@ -136,6 +136,12 @@ class StairViewModel @Inject constructor(
         }
     }
 
+    companion object {
+        /** Shown when an export or a save is asked for a result the engine never computed. */
+        const val CALCULATION_FAILED_REFUSAL =
+            "This calculation failed, so there is nothing to export or save."
+    }
+
     /** Drop the current result (inputs changed or a new attempt started). */
     fun clearResult() {
         _result.value = null
@@ -150,7 +156,11 @@ class StairViewModel @Inject constructor(
     }
 
     fun saveStair(projectId: Long, name: String, result: CalculatorEngine.StairResult) {
-        if (!com.civileg.app.utils.StairResultGate.isDesignUsable(result)) return
+        if (!com.civileg.app.utils.StairResultGate.isDesignUsable(result)) {
+            // Only a failed calculation is told why: a case the lane does not carry is already explained on the page.
+            if (result.calculationFailed) _error.value = CALCULATION_FAILED_REFUSAL
+            return
+        }
         viewModelScope.launch {
             repository.saveStairDesign(projectId, name, result)
         }
@@ -229,6 +239,7 @@ class StairViewModel @Inject constructor(
         // Refuse here as well as in buildDxfDrawing: the guard at the export call is the one that survives a
         // change to the builder.
         if (currentResult != null && !com.civileg.app.utils.StairResultGate.isDesignUsable(currentResult)) {
+            if (currentResult.calculationFailed) _error.value = CALCULATION_FAILED_REFUSAL
             pendingDrawingBitmap = null
             onComplete(null)
             return
@@ -244,7 +255,12 @@ class StairViewModel @Inject constructor(
 
     fun exportToPdf(context: android.content.Context, onComplete: (java.io.File?) -> Unit) {
         val currentResult = _result.value ?: return
-        if (!com.civileg.app.utils.StairResultGate.isDesignUsable(currentResult)) { pendingDrawingBitmap = null; onComplete(null); return }
+        if (!com.civileg.app.utils.StairResultGate.isDesignUsable(currentResult)) {
+            if (currentResult.calculationFailed) _error.value = CALCULATION_FAILED_REFUSAL
+            pendingDrawingBitmap = null
+            onComplete(null)
+            return
+        }
         viewModelScope.launch {
             _isExporting.value = true
             try {
