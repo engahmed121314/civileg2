@@ -309,7 +309,7 @@ class CorrectedEquationsTest {
 
         val slenderSection = SteelDesignEngine.SectionProperties(
             name = "Wide flange",
-            h = 300.0, b = 300.0, tw = 5.0, tf = 5.0,
+            h = 300.0, b = 300.0, tw = 5.0, tf = 4.0,
             Ix = 1.5e8, Iy = 4.5e7,
             Zx = 1.0e6, Zy = 3.0e5,
             Sx = 1.0e6, Sy = 3.0e5,
@@ -319,8 +319,11 @@ class CorrectedEquationsTest {
 
         val engine = SteelDesignEngine()
 
-        // λf = (300-5)/(2*5) = 295/10 = 29.5
-        // λf_limit = 10.97 → far exceeds → Slender
+        // The slender-flange limit is lambda_r = 1.0 * sqrt(E/Fy) (checkLocalBuckling, lambdaRf). Fy = 2.40 x 98.0665 = 235.36 MPa
+        // (ST37, Table 1.1) and E = 205,939 MPa (ECP 205 LRFD 1.3.2), so lambda_r = 29.58. The compact limit 0.38 sqrt(E/Fy) = 11.24 is
+        // not the one this test is against. lambda_f = (300-5)/(2*4) = 295/8 = 36.9, well over 29.58, so it stays Slender if E moves a few
+        // percent. (With tf = 5 the section sat at 29.5, between the old and new E thresholds, and broke when E changed.)
+        // The web is lambda_w = (300-8)/5 = 58.4, under the compact limit 3.76 sqrt(E/Fy) = 111, so only the flange sets the class.
         val result = engine.designBeam(
             Mu = 50.0, Vu = 30.0, w_LL = 8.0, span = 6000.0,
             section = slenderSection,
