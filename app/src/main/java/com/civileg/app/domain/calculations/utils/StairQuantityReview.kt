@@ -30,9 +30,28 @@ data class StairQuantityReview(
 ) : Parcelable
 
 object StairQuantityReviewer {
+    /** What the page states when the schedule rows are not issued: net flight segments only. */
+    private val netOnlyQualifications = listOf(
+        "Net flight bar segments only, not cutting lengths or procurement quantities",
+        "Support anchorage, bends, laps, top steel and landing steel are not quantified",
+        "Bar count closes both covered edge lines with actual spacing no greater than the design spacing"
+    )
+
+    /** What the page states when the schedule is issued: its rows are the bar shapes the sheet draws. */
+    private val scheduleQualifications = listOf(
+        "Cutting lengths and weights follow the bar shapes on this sheet; hooks and bends per SBC 304-CR-2018 Tables 25.3.1.2 and 25.3.2, and the fabricator confirms the bend allowances",
+        "Stock-length lap splices are not scheduled",
+        "Bar count closes both covered edge lines with actual spacing no greater than the design spacing"
+    )
+
+    /**
+     * @param fabricationScheduleAvailable true when the schedule rows carry the sheet's own cut geometry, so the
+     * page issues them; false leaves the rows off and reports net flight steel only.
+     */
     fun review(widthMm: Double, runMm: Double, riseMm: Double, coverMm: Double,
                mainDiameterMm: Int, mainSpacingMm: Double,
-               distributionDiameterMm: Int, distributionSpacingMm: Double): StairQuantityReview {
+               distributionDiameterMm: Int, distributionSpacingMm: Double,
+               fabricationScheduleAvailable: Boolean = false): StairQuantityReview {
         require(listOf(widthMm, runMm, riseMm, coverMm, mainSpacingMm, distributionSpacingMm)
             .all { it.isFinite() && it > 0.0 })
         require(mainDiameterMm > 0 && distributionDiameterMm > 0)
@@ -51,6 +70,9 @@ object StairQuantityReviewer {
         val distribution = bars(distributionDiameterMm, distributionAcross, distributionSpacingMm,
             widthMm - 2 * coverMm)
         return StairQuantityReview(main, distribution, coverMm,
-            main.totalNetWeightKg + distribution.totalNetWeightKg)
+            main.totalNetWeightKg + distribution.totalNetWeightKg,
+            fabricationScheduleAvailable = fabricationScheduleAvailable,
+            qualifications = if (fabricationScheduleAvailable) scheduleQualifications
+            else netOnlyQualifications)
     }
 }

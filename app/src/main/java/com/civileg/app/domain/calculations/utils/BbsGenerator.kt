@@ -9,6 +9,7 @@ import com.civileg.app.domain.calculations.base.WaffleSlabDesign.WaffleSlabResul
 import com.civileg.app.domain.calculations.ecp.CombinedFootingResult
 import com.civileg.app.domain.entities.SlabDesignResult
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.calculations.detailing.SlabBarDetailing
 import com.civileg.app.domain.calculations.utils.CalculatorEngine.*
 import kotlinx.parcelize.Parcelize
@@ -387,16 +388,19 @@ object BbsGenerator {
     )
 
     /**
-     * Generates a Bar Bending Schedule for a designed staircase flight.
-     *
-     * Main bars follow the inclined flight (run + rise), distribution bars span the
-     * flight width. The waist thickness supplies the anchorage tail at each end.
+     * Generates the staircase schedule. Every row's cut geometry is the shape the stair sheet draws in its
+     * bar shapes panel ([com.civileg.app.utils.ElementDxfDrawings.stairSection]): the main bar runs along the
+     * inclined flight with a vertical hook at each end, the distribution bar is straight across the flight
+     * width, the top and landing bars are hooked, the step bar follows the riser and the tread, and the cage
+     * is a closed stirrup. Hooks and bends are cut by [com.civileg.app.utils.ElementDxfDrawings.Detailing]
+     * (SBC 304-CR-2018 Tables 25.3.1.2 and 25.3.2), the same rules the sheet prints under each shape.
      */
     fun generateStairBbs(
         mark: String,
         result: StairResult,
         stairWidthMm: Double,
-        coverMm: Double = 25.0,
+        /** Clear cover to the bar surface; null = the cover the sheet is drawn with for the selected code. */
+        coverOverrideMm: Double? = null,
         /** User inputs (mm); 0 = blank, so the row is not listed. */
         stepBarDiaMm: Double = 0.0,
         stepBarSpacingMm: Double = 0.0,
@@ -408,9 +412,15 @@ object BbsGenerator {
         require(com.civileg.app.utils.StairResultGate.isDesignUsable(result.analysisStatus)) {
             "Stair BBS is not available: the case is not an assessed design (${result.analysisStatus})"
         }
-        // A net flight review has no approved cutting geometry. Never convert it
-        // into straight bars with invented hooks/tails or a final fabrication BBS.
+        // A review that withholds the schedule (an older saved result) still returns no rows: the rows exist
+        // only where the review was issued with the sheet's own cut geometry.
         if (result.quantityReview?.fabricationScheduleAvailable == false) return emptyList()
+        // Same cover the sheet is drawn with, so a row and its shape carry the same dimension.
+        val coverMm = coverOverrideMm ?: when (result.code) {
+            DesignCode.ACI -> 38.0
+            DesignCode.SBC -> 40.0
+            else -> 25.0
+        }
         InputGuard.notBlank("memberMark", mark)
         InputGuard.positive("stairWidth", stairWidthMm)
         InputGuard.positive("span", result.span)
@@ -424,18 +434,21 @@ object BbsGenerator {
         val runMm = geometry.runMm
         val totalRiseMm = geometry.riseMm
         val inclineMm = sqrt(runMm * runMm + totalRiseMm * totalRiseMm)
-        val tailMm = (result.thickness - coverMm).coerceAtLeast(0.0)
+        // Shape 1 on the sheet: along the soffit at cover, with a vertical hook at each end whose height is the
+        // waist less cover top and bottom. Cut by the Detailing bend rules; no hook allowance is added on top.
+        val hookMm = (result.thickness - 2.0 * coverMm).coerceAtLeast(0.0)
 
         val mainDia = result.reinforcement.diameter
         val mainSpacing = result.reinforcement.spacing
         val mainCount = (((stairWidthMm - 2 * coverMm) / mainSpacing).toInt() + 1).coerceAtLeast(1)
-        val mainLength = inclineMm + 2 * tailMm + 2 * 9 * mainDia
+        val mainLength = com.civileg.app.utils.ElementDxfDrawings.Detailing.cutLength(
+            listOf(0.0 to hookMm, 0.0 to 0.0, inclineMm to 0.0, inclineMm to hookMm), mainDia.toDouble())
         val entries = mutableListOf(
             BbsEntry(
                 memberMark = mark, barMark = "01",
                 diameter = mainDia, shapeCode = 0, count = mainCount,
                 lengthA = inclineMm,
-                lengthB = tailMm,
+                lengthB = hookMm,
                 totalLengthPerBar = mainLength,
                 totalWeightKg = mainCount * mainLength / 1000.0 * (mainDia.toDouble().pow(2) / 162.0)
             )
@@ -449,7 +462,7 @@ object BbsGenerator {
         }
         fun across(sp: Double): Int = (((stairWidthMm - 2 * coverMm) / sp).toInt() + 1).coerceAtLeast(1)
         fun weight(dia: Int, count: Int, len: Double) = count * len / 1000.0 * (dia.toDouble().pow(2) / 162.0)
-        val hook = (result.thickness - 2.0 * coverMm).coerceAtLeast(0.0)
+        val hook = hookMm
 
         // Mark 02: top bars at both supports, hooked down at the support (same shape as the drawing, mark 2).
         // Extension = max(L/4 of the flight length, development length per ECP 4-2-5-1).
@@ -465,8 +478,9 @@ object BbsGenerator {
         val distDia = result.distributionReinforcement.diameter
         val distSpacing = result.distributionReinforcement.spacing
         if (distDia > 0 && distSpacing > 0) {
-            val distCount = ((inclineMm / distSpacing).toInt() + 1).coerceAtLeast(1)
-            val distLength = (stairWidthMm - 2 * coverMm) + 2 * 9 * distDia
+            // Shape 3 on the sheet is a straight bar across the flight width with no hooks, at the count the sheet prints.
+            val distCount = (((inclineMm - 2.0 * coverMm) / distSpacing).toInt() + 1).coerceAtLeast(1)
+            val distLength = stairWidthMm - 2 * coverMm
             entries.add(
                 BbsEntry(
                     memberMark = mark, barMark = "03",
