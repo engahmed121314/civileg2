@@ -683,6 +683,24 @@ class ColumnViewModel @Inject constructor(
                 res.shearDesign?.let {
                     resultsMap["Shear design basis"] = "ECP 203/2025 4-2-4 as written: q_u [4-24], q_umax [4-27], q_cu [4-30] raised by the axial factor \u03b4c of [4-31], q_su [4-33], A_st/s [4-34], \u03bc_min [4-40]. 4-2-4 is written for beams, and the two components of the section shear are combined on the section because the code is silent on an inclined column, not because it says so."
                 }
+                res.detailing?.let { d ->
+                    val basis = when (d.criticalBasis) {
+                        com.civileg.app.domain.calculations.column.InclinedColumnDetailing.CriticalBasis.HO_OVER_SIX -> "Ho/6"
+                        com.civileg.app.domain.calculations.column.InclinedColumnDetailing.CriticalBasis.SECTION_SIDE -> "the larger section side"
+                        com.civileg.app.domain.calculations.column.InclinedColumnDetailing.CriticalBasis.FIVE_HUNDRED_MM -> "the 500 mm floor"
+                    }
+                    resultsMap["Critical length L0 at each end [6-8-1-3 (w), p. 6-80]"] =
+                        "${String.format("%.1f", d.criticalLengthMm)} mm, governed by $basis"
+                    resultsMap["Tie spacing in the critical region [6-8-2-2-6 (a), p. 6-84]"] =
+                        "${String.format("%.1f", d.tieSpacingCriticalMm)} mm"
+                    resultsMap["First tie from the beam-column face"] = "${String.format("%.1f", d.firstTieFromFaceMm)} mm"
+                    resultsMap["Tie spacing over the rest of the member"] = "${String.format("%.1f", d.tieSpacingElsewhereMm)} mm"
+                    resultsMap["Lap splices"] = if (d.lapSplicesPermitted) "permitted" else
+                        "not permitted in an inclined column: full-length bars (project requirement, no clause number)"
+                    resultsMap["Detailing basis"] =
+                        "ECP 203/2025 6-8-1-3 (w) p. 6-80 and 6-8-2-2-6 (a) p. 6-84, read on the page. Ho is taken along the member axis, " +
+                        "${String.format("%.1f", res.axisLengthMm)} mm: 6-4-5-1 (p. 6-44) defines Ho between the restraining members of a vertical column, and the code does not define it for an inclined axis."
+                }
                 res.momentBasisNote?.let { resultsMap["Moment capacity basis"] = it }
                 val safetyChecks = res.safetyChecks.map { chk ->
                     GenericSafetyCheck(

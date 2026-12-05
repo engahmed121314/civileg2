@@ -6,6 +6,7 @@ import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.entities.ColumnBracing
 import com.civileg.app.domain.entities.DesignCode
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.cos
@@ -155,5 +156,28 @@ class ColumnInclinationDesignTest {
     @Test(expected = IllegalArgumentException::class)
     fun ninetyDegreesIsRefused() {
         design(inclinationDeg = 90.0)
+    }
+
+    @Test
+    fun anInclinedRectangularColumnCarriesItsEndDetailing() {
+        val theta = Math.toRadians(10.0)
+        val r = designRect(inclinationDeg = 10.0)
+        val d = r.detailing
+        assertTrue("an inclined ECP rectangular column must carry its detailing", d != null)
+        val axis = 3000.0 / cos(theta)
+        // L0 = the largest of Ho/6, the larger section side (600 mm here) and 500 mm; the axis length is 3046.3 mm, so
+        // Ho/6 = 507.7 mm and the section side governs.
+        assertEquals(maxOf(axis / 6.0, 600.0, 500.0), d!!.criticalLengthMm, 1e-9)
+        assertEquals(InclinedColumnDetailing.CriticalBasis.SECTION_SIDE, d.criticalBasis)
+        assertEquals(d.tieSpacingCriticalMm / 2.0, d.firstTieFromFaceMm, 1e-9)
+        assertTrue("so never exceeds 150 mm", d.tieSpacingCriticalMm <= 150.0 + 1e-9)
+        assertTrue("elsewhere never exceeds 200 mm", d.tieSpacingElsewhereMm <= 200.0 + 1e-9)
+        assertFalse("an inclined column carries no lap splice", d.lapSplicesPermitted)
+    }
+
+    @Test
+    fun aVerticalColumnAndACircularOneCarryNoInclinedDetailing() {
+        assertTrue("a vertical column's detailing is not this object's", designRect().detailing == null)
+        assertTrue("a circular section is left out, as its shear is", design(inclinationDeg = 10.0).detailing == null)
     }
 }

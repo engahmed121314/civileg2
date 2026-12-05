@@ -891,6 +891,51 @@ private fun ColumnResultCard(result: CalculatorEngine.ColumnResult) {
                     )
                 }
             }
+            // Detailing of the ends: L0, the tie zones and the no-lap rule. Which of the three terms governs L0 is printed
+            // on its own row, so a reader checking the number does not have to reverse-engineer it, and the assumption about
+            // Ho along an inclined axis sits in the same note as the number it changes.
+            val detailing = result.detailing
+            if (detailing != null) {
+                ResultDataRow(
+                    stringResource(R.string.column_detailing_l0),
+                    "${String.format(java.util.Locale.US, "%.1f", detailing.criticalLengthMm)} mm"
+                )
+                ResultDataRow(
+                    stringResource(R.string.column_detailing_l0_basis),
+                    when (detailing.criticalBasis) {
+                        com.civileg.app.domain.calculations.column.InclinedColumnDetailing.CriticalBasis.HO_OVER_SIX ->
+                            stringResource(R.string.column_detailing_basis_ho_six, String.format(java.util.Locale.US, "%.1f", detailing.criticalLengthMm))
+                        com.civileg.app.domain.calculations.column.InclinedColumnDetailing.CriticalBasis.SECTION_SIDE ->
+                            stringResource(R.string.column_detailing_basis_section, String.format(java.util.Locale.US, "%.1f", detailing.criticalLengthMm))
+                        com.civileg.app.domain.calculations.column.InclinedColumnDetailing.CriticalBasis.FIVE_HUNDRED_MM ->
+                            stringResource(R.string.column_detailing_basis_500)
+                    }
+                )
+                ResultDataRow(
+                    stringResource(R.string.column_detailing_tie_critical),
+                    "${String.format(java.util.Locale.US, "%.1f", detailing.tieSpacingCriticalMm)} mm"
+                )
+                ResultDataRow(
+                    stringResource(R.string.column_detailing_first_tie),
+                    "${String.format(java.util.Locale.US, "%.1f", detailing.firstTieFromFaceMm)} mm"
+                )
+                ResultDataRow(
+                    stringResource(R.string.column_detailing_tie_elsewhere),
+                    "${String.format(java.util.Locale.US, "%.1f", detailing.tieSpacingElsewhereMm)} mm"
+                )
+                if (!detailing.lapSplicesPermitted) {
+                    ResultDataRow(
+                        stringResource(R.string.column_detailing_splice),
+                        stringResource(R.string.column_detailing_splice_none)
+                    )
+                }
+                AppText(
+                    stringResource(R.string.column_detailing_note, String.format(java.util.Locale.US, "%.1f", result.axisLengthMm)),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp, bottom = 6.dp)
+                )
+            }
             // A slanted column's stirrups are the column rules' own; they are not the answer to the shear above them.
             val stirrupCaption = if (result.shearOnAxisKn > 0.0) {
                 stringResource(R.string.column_stirrups_not_shear_designed)
