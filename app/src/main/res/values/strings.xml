@@ -2762,8 +2762,6 @@
     <string name="stp_safety" formatted="false">Safety Checks</string>
     <string name="stp_flex_shear_crack" formatted="false">Flexure · shear · crack width</string>
     <string name="stp_punch_note" formatted="false">Applicability, load model and critical perimeter unverified; no verdict</string>
-    <string name="stp_not_assessed_lc" formatted="false">Not computed</string>
-    <string name="stp_not_assessed" formatted="false">Not computed</string>
     <string name="stp_t_min" formatted="false">t ≥ tmin (code crack/serviceability)</string>
     <string name="stp_at_depth" formatted="false">at water depth</string>
     <string name="stp_checks_passed" formatted="false">checks passed</string>
