@@ -7,16 +7,16 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * Golden vectors for the ECP 203-2020 two-way slab moment method.
+ * Golden vectors for the ECP 203/2025 two-way slab moment method.
  *
  * Clause refs (docs/CLAUSE_LOG.md TW-01..TW-05, VERIFIED from the owner's
- * ECP 203-2020 PDF, printed tables):
- *  - §6-1-2-6-3, Eq. 6-7a/b/c: M = coeff·w·L²/d, d = 8 / 10 / 12 by continuity
- *  - Table 6-1 / Eq. 6-8: alpha = 0.5r − 0.15, beta = 0.35/r²
+ * ECP 203/2025 PDF, printed tables):
+ *  - §6-2-1-6-3, Eq. 6-7a/b/c: M = coeff·w·L²/d, d = 8 / 10 / 12 by continuity
+ *  - Table 6-1 / Eq. 6-8: alpha = 0.5r − 0.15, beta = max(0.35/r², Table 6-1 beta)
  *
  * Panel: short span a = 5000 mm, long span b = 6000 mm → r = 1.2
  *   alpha = 0.5·1.2 − 0.15 = 0.45
- *   beta  = 0.35 / 1.44    = 0.2430556
+ *   beta  = max(0.35 / 1.44, 0.25) = 0.25   (Eq 6-8 gives 0.2430556, Table 6-1 gives 0.25 and governs)
  */
 class ECPSlabTwoWayTable61Test {
 
@@ -42,7 +42,7 @@ class ECPSlabTwoWayTable61Test {
             )
         )
         assertEquals(0.45 / 12.0, c.positiveShort, tol)   // 0.0375
-        assertEquals(0.2430556 / 12.0, c.positiveLong, tol) // 0.02025463
+        assertEquals(0.25 / 12.0, c.positiveLong, tol) // 0.02083333, Table 6-1 at r = 1.2 governs
         assertEquals(c.positiveShort, c.negativeShort, tol)
         assertEquals(c.positiveLong, c.negativeLong, tol)
     }
@@ -57,7 +57,7 @@ class ECPSlabTwoWayTable61Test {
             )
         )
         assertEquals(0.45 / 8.0, c.positiveShort, tol)     // 0.05625
-        assertEquals(0.2430556 / 8.0, c.positiveLong, tol) // 0.03038194
+        assertEquals(0.25 / 8.0, c.positiveLong, tol) // 0.03125, Table 6-1 at r = 1.2 governs
         assertEquals(0.0, c.negativeShort, tol)
         assertEquals(0.0, c.negativeLong, tol)
     }
@@ -73,7 +73,7 @@ class ECPSlabTwoWayTable61Test {
             )
         )
         assertEquals(0.45 / 12.0, c.positiveShort, tol)
-        assertEquals(0.2430556 / 8.0, c.positiveLong, tol)
+        assertEquals(0.25 / 8.0, c.positiveLong, tol) // Table 6-1 at r = 1.2 governs
         assertEquals(c.positiveShort, c.negativeShort, tol)
         assertEquals(0.0, c.negativeLong, tol)
     }
@@ -135,5 +135,26 @@ class ECPSlabTwoWayTable61Test {
         ).momentCoefficients
         assertEquals(0.85 / 12.0, wide.positiveShort, tol)
         assertEquals(0.0875 / 12.0, wide.positiveLong, tol)
+    }
+
+    @Test
+    fun `table61_beta_takesTheLargerOfEq6-8AndTable61`() {
+        // Eq 6-8 (beta = 0.35/r^2) and the Table 6-1 beta column disagree at three rows. Hand values:
+        //   r = 1.2: Eq 0.35/1.44 = 0.243056, Table 0.25 -> table governs, 0.25
+        //   r = 1.9: Eq 0.35/3.61 = 0.096953, Table 0.09 -> Eq governs,   0.096953
+        //   r = 2.0: Eq 0.35/4.00 = 0.087500, Table 0.08 -> Eq governs,   0.0875
+        // The larger coefficient gives the larger moment, so the design takes the larger of the two.
+        // All edges fixed, d = 12: positiveLong = beta / 12.
+        fun betaFor(a: Double, b: Double) = slab.designTwoWaySlab(
+            25.0, 360.0, 200.0, a, b,
+            supports(
+                EdgeCondition.FIXED, EdgeCondition.FIXED,
+                EdgeCondition.FIXED, EdgeCondition.FIXED
+            ),
+            12.0, LoadCombination.DEAD_LIVE
+        ).momentCoefficients.positiveLong
+        assertEquals(0.25 / 12.0, betaFor(5000.0, 6000.0), tol)      // 0.02083333
+        assertEquals(0.096953 / 12.0, betaFor(5000.0, 9500.0), tol)  // 0.00807942
+        assertEquals(0.0875 / 12.0, betaFor(5000.0, 10000.0), tol)   // 0.00729167
     }
 }

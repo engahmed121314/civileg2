@@ -18,6 +18,11 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
         private const val GAMMA_C = 1.5
         private const val GAMMA_S = 1.15
 
+        /** Table 6-1 beta column at r = 1.0, 1.1 ... 2.0 (0.35 down to 0.08). */
+        private val TABLE61_BETA = doubleArrayOf(
+            0.35, 0.29, 0.25, 0.21, 0.18, 0.16, 0.14, 0.12, 0.11, 0.09, 0.08
+        )
+
         /**
          * ECP 203-2025 Table 4-13, "walls and solid slabs" columns, exposure classes 1..4:
          * fcu <= 25 N/mm2: 20, 25, 30, 40 mm; fcu > 25 N/mm2: 20, 20, 25, 35 mm. The table note also requires cover >= the largest bar diameter,
@@ -309,8 +314,18 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
     }
 
     /**
+     * Table 6-1 beta at r, linear between the tabulated rows (r = 1.0 to 2.0 in steps of 0.1).
+     */
+    private fun table61Beta(r: Double): Double {
+        val x = ((r - 1.0) / 0.1).coerceIn(0.0, (TABLE61_BETA.size - 1).toDouble())
+        val i = min(x.toInt(), TABLE61_BETA.size - 2)
+        val f = x - i
+        return TABLE61_BETA[i] + f * (TABLE61_BETA[i + 1] - TABLE61_BETA[i])
+    }
+
+    /**
      * معاملات عزم الانحناء للبلاطة المصمتة ثنائية الاتجاه حسب ECP 203-2025
-     * البند 6-2-1-6-3 (مطبوع 6-8): «طريقة مبسطة لحساب عزوم الانحناء في البلاطات المصمتة ذات الاتجاهين
+     * البند 6-2-1-6-3: «طريقة مبسطة لحساب عزوم الانحناء في البلاطات المصمتة ذات الاتجاهين
      * المعرضة لأحمال منتظمة التوزيع» — جدول 6-1(2أ) والمعادلات [6-7a/b/c] و[6-8].
      *
      *   M_a = α·w·a²/d   ،   M_b = β·w·b²/d
@@ -318,9 +333,9 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
      * d = 8 للبحر بسيط الارتكاز من الناحيتين (+ فقط)، 10 للمستمر من ناحية واحدة (±)،
      * 12 للمستمر من الناحيتين (±) — معادلات 6-7a/b/c: الاستمرار يعطي عزماً سالباً
      * مساوياً للموجب في المقدار للوحة المفردة.
-     * α = 0.5r − 0.15  ،  β = 0.35/r²   (معادلة 6-8، مطابقة لجدول 6-1(2أ)، r = b/a ≤ 2)
+     * α = 0.5r − 0.15  ،  β = الأكبر من 0.35/r² (معادلة 6-8) ومن جدول 6-1(2أ)  ،  r = b/a ≤ 2
      *
-     * حدود الطريقة (نفس البند، مطبوع 6-8): بلاطات مستطيلة مرتكزة على جوانبها الأربعة
+     * حدود الطريقة (نفس البند): بلاطات مستطيلة مرتكزة على جوانبها الأربعة
      * ومصبوبة ميليثيا مع الكمرات، r ≤ 2 (لـ r > 2 تُصمم كبلاطة أحادية الاتجاه)،
      * حمل حي ≤ 5 كيلونيوتن/م².
      * العزوم السالبة بين البلاطات المتجاورة المتفاوتة (معادلة 6-9) خارج نطاق حاسبة اللوحة المفردة.
@@ -330,8 +345,11 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
         supports: SlabSupportConditions
     ): MomentCoefficients {
         val r = aspectRatio.coerceAtLeast(1.0).coerceAtMost(2.0)
-        val alpha = 0.5 * r - 0.15   // معادلة 6-8 = جدول 6-1
-        val beta = 0.35 / (r * r)    // معادلة 6-8
+        val alpha = 0.5 * r - 0.15   // Eq 6-8 = Table 6-1 (alpha agrees at every tabulated r)
+        // Eq 6-8 (beta = 0.35/r^2) and the Table 6-1 beta column disagree at r = 1.2, 1.9 and 2.0:
+        // 0.243056 vs 0.25, 0.096953 vs 0.09, 0.0875 vs 0.08. The larger coefficient gives the larger
+        // moment, so the design takes the larger of the two at every r.
+        val beta = max(0.35 / (r * r), table61Beta(r))
 
         fun isContinuousEdge(e: EdgeCondition) =
             e == EdgeCondition.FIXED || e == EdgeCondition.CONTINUOUS
