@@ -56,11 +56,20 @@ data class ReachVerdict(
     val bars: List<ReachRect>,
     val keyboardTop: Float?
 ) {
-    /** One line, with the case that decided it and all three rects. */
+    /**
+     * One line, with the case that decided it and the numbers that decided it first.
+     *
+     * The decisive numbers lead because the assertion message truncates this line: a failure used to
+     * end mid-number in the window rect with the keyboard band cut off entirely, so the one value the
+     * verdict turned on was the one value the reader never saw. Centre and band first means any
+     * truncation keeps the reason and drops the context.
+     */
     fun text(): String =
         (if (reachable) "reachable: " else "unreachable: ") + case.label +
-            " node=" + node + " window=" + window + " bars=" + bars +
-            " keyboard=" + (keyboardTop?.toString() ?: "not showing")
+            " centre=(" + node.centerX + ", " + node.centerY + ")" +
+            " keyboardTop=" + (keyboardTop?.toString() ?: "not showing") +
+            " barBands=" + bars.joinToString(" ") { "[" + it.top + ".." + it.bottom + "]" } +
+            " node=" + node + " window=" + window
 }
 
 object ReachRule {
