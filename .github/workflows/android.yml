@@ -21,7 +21,7 @@ on:
   workflow_dispatch:
     inputs:
       shard:
-        description: 'Instrumentation shard: design, tools, hubs, unreachable. all or empty runs the normal suite and skips the sweep.'
+        description: 'Instrumentation shard: design, tools, hubs, unreachable, or excluded (the test classes left out of the default run, see tools/ci/run-instrumentation-samples.sh). all or empty runs the normal suite and skips the sweep.'
         required: false
         default: 'all'
         type: string
@@ -276,6 +276,7 @@ jobs:
             tools) cls=com.civileg.app.SweepToolsShardTest ;;
             hubs) cls=com.civileg.app.SweepHubsShardTest ;;
             unreachable) cls=com.civileg.app.SweepUnreachableShardTest ;;
+            excluded) cls=com.civileg.app.TankSampleUiTest ;;
             *) echo "unknown shard: ${{ inputs.shard }}"; exit 1 ;;
           esac
           echo "SWEEP_CLASS=$cls" >> "$GITHUB_ENV"
