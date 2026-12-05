@@ -527,7 +527,9 @@ class ColumnViewModel @Inject constructor(
                 } catch (e: Exception) { e.printStackTrace(); null }
                 pendingDrawingBitmap = null  // consume after use
 
-                val codeName = when(snap.designCode) {
+                // The report names the code the result was computed under, read from the result itself: the snapshot is the
+                // input, and a stale snapshot beside a fresh result is exactly how a report names the wrong code.
+                val codeName = when(res.code) {
                     com.civileg.app.domain.entities.DesignCode.ACI -> "ACI 318"
                     com.civileg.app.domain.entities.DesignCode.SBC -> "SBC 304"
                     else -> "ECP 203"

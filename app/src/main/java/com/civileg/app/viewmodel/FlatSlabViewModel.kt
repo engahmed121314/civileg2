@@ -42,7 +42,6 @@ class FlatSlabViewModel @Inject constructor(
     private var unitPriceConcrete: Double? = null
     private var unitPriceSteel: Double? = null
     fun setUnitPrices(concrete: Double?, steel: Double?) { unitPriceConcrete = concrete; unitPriceSteel = steel }
-    private var lastCode: DesignCode = DesignCode.ECP   // code the shown result was computed with; the PDF header names it
 
     // Pending drawing bitmap for PDF export (set by UI before export)
     var pendingDrawingBitmap: android.graphics.Bitmap? = null
@@ -116,7 +115,6 @@ class FlatSlabViewModel @Inject constructor(
                     "SBC" -> DesignCode.SBC
                     else -> DesignCode.ECP
                 }
-                lastCode = domainCode
                 val designer = CalculationFactory.getFlatSlabDesign(domainCode)
 
                 val result = designer.design(input)
@@ -150,12 +148,12 @@ class FlatSlabViewModel @Inject constructor(
         return com.civileg.app.utils.FlatSlabDxfSheet.typicalPanelSheet(
             input = input,
             res = res,
-            codeLabel = when (lastCode) {
+            codeLabel = when (res.code) {
                 DesignCode.ACI -> "ACI 318-14 from SBC 304-CR-18 text"
                 DesignCode.SBC -> "SBC 304-CR-18"
                 else -> "ECP 203-2025"
             },
-            concreteLabel = if (lastCode == DesignCode.ECP)
+            concreteLabel = if (res.code == DesignCode.ECP)
                 "fcu = ${input.fcu} MPa (cube)" else "f'c = ${input.fcu} MPa (cylinder)",
             // The schedule is part of the sheet, so the DXF file, the PDF drawing page and the
             // app's DXF view all show it. DxfExporter's appended block is not used here.
@@ -167,9 +165,12 @@ class FlatSlabViewModel @Inject constructor(
      * Lap and stock-length context for the bar schedule: the shared detailing helper needs the concrete
      * and steel grades to size a lap. Null when a grade is missing, and then no lap is applied.
      */
-    private fun lapContext(input: FlatSlabInput): com.civileg.app.domain.calculations.detailing.SlabBarDetailing.CodeContext? =
+    private fun lapContext(
+        input: FlatSlabInput,
+        code: DesignCode
+    ): com.civileg.app.domain.calculations.detailing.SlabBarDetailing.CodeContext? =
         com.civileg.app.domain.calculations.utils.FlatSlabDetailing.codeContext(
-            lastCode, input.fcu, input.fy, input.slabThickness
+            code, input.fcu, input.fy, input.slabThickness
         )
 
     /** Real schedule rows from BbsGenerator; empty when the code's bar-length rules are not implemented. */
@@ -179,8 +180,8 @@ class FlatSlabViewModel @Inject constructor(
     ): List<com.civileg.app.domain.calculations.utils.BbsEntry> = runCatching {
         com.civileg.app.domain.calculations.utils.BbsGenerator.generateFlatSlabBbs(
             "FS1", res, input.lx, input.ly, input.clearCover, input.columnWidth, input.columnDepth,
-            input.dropThickness > 0.0, sourceSupported = lastCode == DesignCode.ECP,
-            lapContext = lapContext(input)
+            input.dropThickness > 0.0, sourceSupported = res.code == DesignCode.ECP,
+            lapContext = lapContext(input, res.code)
         )
     }.getOrDefault(emptyList())
 
@@ -220,12 +221,12 @@ class FlatSlabViewModel @Inject constructor(
                     "Ly" to "${input.ly / 1000.0} m",
                     "Thickness" to "${input.slabThickness} mm",
                     "Column" to "${input.columnWidth}×${input.columnDepth} mm",
-                    (if (lastCode == DesignCode.ECP) "fcu (cube)" else "f'c (cylinder)") to "${input.fcu} MPa",
+                    (if (res.code == DesignCode.ECP) "fcu (cube)" else "f'c (cylinder)") to "${input.fcu} MPa",
                     "fy" to "${input.fy} MPa",
                     "DL (finish)" to "${input.floorFinish} kN/m²",
                     "LL" to "${input.liveLoad} kN/m²",
                     "Wu" to "${"%.2f".format(res.totalFactoredLoad)} kN/m²",
-                    "Design Code" to when (lastCode) {
+                    "Design Code" to when (res.code) {
                         DesignCode.ACI -> "ACI 318-14 evaluated from SBC 304-CR-18 text"
                         DesignCode.SBC -> "SBC 304-CR-18 (clause numbers as ACI 318-14)"
                         else -> "ECP 203-2025"
@@ -286,10 +287,10 @@ class FlatSlabViewModel @Inject constructor(
                     designType = input.panelType.displayName,
                     inputs = inputsMap, results = resultsMap,
                     safetyChecks = safetyChecks, isSafe = res.isSafe,
-                    // NOT ASSESSED (reason set, or deflection not computed) must read PRELIMINARY, never SAFE.
-                    // Open unassessed items (e.g. punching section d/2 beyond the studs, ECP 203-2025 4-2-2-3 item 3-b) keep the banner PRELIMINARY, never plain SAFE.
+                    // NOT ASSESSED (reason set, deflection not computed, or an open item the engine recorded) must read
+                    // PRELIMINARY, never SAFE. Read from the result's own fields: a note edited in prose cannot move a verdict.
                     assessmentPending = res.notAssessedReason != null || !res.deflectionAssessed ||
-                        res.codeNotes.any { it.contains("NOT ASSESSED") },
+                        res.assessmentIncomplete.isNotEmpty(),
                     calculationSteps = res.calculationSteps,
                     bbsEntries = bbsEntries,
                     boqRows = boqRowsWithCost(res, input),
@@ -316,8 +317,8 @@ class FlatSlabViewModel @Inject constructor(
     }
 
     private fun boqRowsWithCost(res: com.civileg.app.domain.FlatSlabResult, input: FlatSlabInput): List<com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter.BoqRow> {
-        val kg = if (lastCode == DesignCode.ECP)
-            com.civileg.app.domain.calculations.utils.FlatSlabDetailing.scheduleSteelKg(res, input.lx, input.ly, input.clearCover, input.columnWidth, input.columnDepth, lapContext(input)) else null
+        val kg = if (res.code == DesignCode.ECP)
+            com.civileg.app.domain.calculations.utils.FlatSlabDetailing.scheduleSteelKg(res, input.lx, input.ly, input.clearCover, input.columnWidth, input.columnDepth, lapContext(input, res.code)) else null
         val rows = BoqEstimator.flatSlabRows(res, input.lx / 1000.0, input.ly / 1000.0, "FS1", kg)
         val cost = BoqEstimator.flatSlabCost(res.concreteVolumePerPanel, kg, unitPriceConcrete, unitPriceSteel)
         return if (cost == null) rows else rows + com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter.BoqRow(
@@ -343,10 +344,10 @@ class FlatSlabViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 val li = lastInput
-                val kg = if (li != null && lastCode == DesignCode.ECP)
-                    com.civileg.app.domain.calculations.utils.FlatSlabDetailing.scheduleSteelKg(res, li.lx, li.ly, li.clearCover, li.columnWidth, li.columnDepth, lapContext(li)) else null
+                val kg = if (li != null && res.code == DesignCode.ECP)
+                    com.civileg.app.domain.calculations.utils.FlatSlabDetailing.scheduleSteelKg(res, li.lx, li.ly, li.clearCover, li.columnWidth, li.columnDepth, lapContext(li, res.code)) else null
                 val cost = BoqEstimator.flatSlabCost(res.concreteVolumePerPanel, kg, unitPriceConcrete, unitPriceSteel)
-                repository.saveFlatSlabDesign(projectId, name, res, lastCode.name, kg,
+                repository.saveFlatSlabDesign(projectId, name, res, res.code.name, kg,
                     if (cost != null) unitPriceConcrete else null, if (cost != null) unitPriceSteel else null, cost ?: 0.0)
             } catch (e: Exception) {
                 _errorMessage.value = "Save failed / فشل الحفظ: ${e.message}"
