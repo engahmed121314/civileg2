@@ -14,7 +14,8 @@ if [ -n "${SWEEP_CLASS:-}" ]; then
 else
   # TankSampleUiTest is also excluded, in the suite but not in this run: the DXF export opens the system share sheet,
   # MainActivity stays STARTED, and the test's old monitor did not intercept it. The share sheet opening proves the
-  # export worked. Re-enable once a run with the state-based recovery in the test is green.
+  # export worked. It runs with the workflow_dispatch shard "excluded" (the excluded-set run); a green default run means
+  # everything except this set, a green excluded run means this set.
   RUNNER_ARGS="-Pandroid.testInstrumentationRunnerArguments.notClass=${SWEEP_CLASSES},com.civileg.app.TankSampleUiTest"
 fi
 if [ -n "${SWEEP_SHARD:-}" ]; then

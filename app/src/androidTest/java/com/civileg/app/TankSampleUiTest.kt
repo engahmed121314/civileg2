@@ -17,10 +17,10 @@ import java.io.File
  * Expected values are the ECP engine's own doubles (JVM run) put through the screen formats.
  */
 class TankSampleUiTest {
-    // EXCLUDED FROM THE NORMAL RUN (tools/ci/run-instrumentation-samples.sh), kept in the suite: the DXF export opens the
-    // system share sheet (a foreground activity), MainActivity stays STARTED, and the old ACTION_VIEW monitor never matched it.
-    // The share sheet opening proves the export itself worked; this is not "the export is broken". Todo: run this class
-    // with ensureAppInFront and re-enable it once a run is green.
+    // Not in the default instrumentation run (tools/ci/run-instrumentation-samples.sh); run it with the workflow_dispatch
+    // shard "excluded". Reason: the DXF export opens the system share sheet (a foreground activity), MainActivity stays
+    // STARTED, and the first monitor here (ACTION_VIEW) never matched it. The share sheet opening proves the export worked.
+    // ensureAppInFront below is the state-based recovery that an excluded-set run verifies.
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
     private val k by lazy { SampleKit(rule, "tank") }
 
@@ -39,15 +39,26 @@ class TankSampleUiTest {
 
     private fun appInFront(): Boolean = rule.activityRule.scenario.state == Lifecycle.State.RESUMED && hasScrollableRoot()
 
+    private fun waitFor(ms: Long, cond: () -> Boolean): Boolean {
+        val end = System.currentTimeMillis() + ms
+        while (System.currentTimeMillis() < end) { if (cond()) return true; android.os.SystemClock.sleep(300) }
+        return cond()
+    }
+
     /**
-     * Asserts MainActivity is RESUMED with a compose root. If something else is resumed (the DXF export opens the system
-     * share sheet), press Back up to four times until it is. If it still is not, fail naming the resumed activity.
+     * Asserts MainActivity is RESUMED with a compose root. The DXF export opens the system share sheet, so MainActivity
+     * first leaves RESUMED; only once it has (state is not RESUMED) is Back pressed, up to four times, so a Back is never
+     * delivered to MainActivity itself, where it would background the app. If it is still not in front, fail naming the
+     * resumed activity.
      */
     private fun ensureAppInFront(where: String) {
         var presses = 0
+        waitFor(10_000) { appInFront() }
         while (!appInFront() && presses < 4) {
+            if (rule.activityRule.scenario.state == Lifecycle.State.RESUMED) break // resumed but no root yet: never press Back on the app
             sh("input keyevent 4"); presses++
-            android.os.SystemClock.sleep(1500)
+            waitFor(5_000) { rule.activityRule.scenario.state == Lifecycle.State.RESUMED }
+            waitFor(3_000) { appInFront() }
         }
         assertTrue(
             "MainActivity is not RESUMED " + where + " after " + presses + " Back presses: state=" + rule.activityRule.scenario.state +
