@@ -87,12 +87,33 @@ object WaffleRibCalc {
         fun reqAs(d: Double) = flex.reqAs(d, mu)
         fun cap(d: Double, a: Double) = flex.capKnM(d, a)
 
-        val cands = diameters.map { dia ->
+        // The deepest section this rib can have is one row of the smallest allowed bar. Its Eq 4-4 ceiling is the
+        // largest the rib can offer, so a moment above that ceiling is past the limit for every arrangement.
+        val smallestDia = diameters.minOrNull() ?: 12
+        val dBest = ribHeight - coverMm - linkMm - smallestDia / 2.0
+        val maxMAtBest = if (dBest > 0.0) flex.maxKnM?.invoke(dBest) else null
+
+        // A candidate is a design only when its bars fit the web AND its capacity carries Mu. A steel requirement
+        // that is not a number (a section past Eq 4-4) is not a candidate at all: the rib refuses below rather
+        // than reporting a count it could not lay out.
+        val cands = diameters.mapNotNull { dia ->
             val area = PI * dia * dia / 4.0
             val dI = ribHeight - coverMm - linkMm - dia / 2.0
             val calc = reqAs(dI)
-            val need = if (calc.isFinite()) max(calc, minAs(dI, calc)) else 40 * area
+            if (!calc.isFinite()) return@mapNotNull null
+            val need = max(calc, minAs(dI, calc))
             BeamBarLayout.candidate(code, ribWidth, dia.toDouble(), minOf(need, 40 * area), dI, coverMm, linkMm, mu) { d, a -> cap(d, a) }
+        }.filter { it.layout.ok && it.cap >= mu - 1e-9 }
+
+        if (cands.isEmpty()) {
+            val reason = if (maxMAtBest != null && mu > maxMAtBest + 1e-9)
+                "Rib flexure FAILS: Mu ${f(mu)} kN.m is past the largest moment a ${f0(ribWidth)} mm rib carries in single reinforcement, ${f(maxMAtBest)} kN.m (ECP 203-2025 Eq 4-4 with Table 4-1, at d = ${f0(dBest)} mm). No bar layout is issued: enlarge the rib or its depth, or design compression steel, which is not done here"
+            else
+                "Rib flexure FAILS: no arrangement of the allowed bars carries Mu ${f(mu)} kN.m inside a ${f0(ribWidth)} mm web at ${f0(ribHeight)} mm depth. No bar layout is issued: widen the web or enlarge the rib"
+            // Shear demand is statics (load, spacing, span), so a flexure refusal does not take it away. The shear capacity needs the
+            // effective depth of a designed layout; none exists here, so it stays unstated.
+            val demandWithoutLayout = if (shear != null && shear.inadmissible == null && !shear.atD) vu else Double.NaN
+            return refused(reason, mu, maxMAtBest, ribSpacing, demandWithoutLayout, warnings, codeNotes)
         }
         val c = BeamBarLayout.choose(cands, mu)
         val dia = c.dia.toInt()
@@ -110,7 +131,10 @@ object WaffleRibCalc {
 
         val maxM = flex.maxKnM?.invoke(c.dUsed)
         var flexOk = c.layout.ok && c.cap >= mu - 1e-9 && (maxM == null || mu <= maxM + 1e-9)
-        if (maxM != null && mu > maxM + 1e-9) warnings.add("Mu ${f(mu)} kN.m exceeds the single-reinforcement limit ${f(maxM)} kN.m (ECP 203-2025 Eq 4-4); compression steel is not designed here, enlarge the rib")
+        // The web alone is past Eq 4-4 here, but the topping flange is not in the engine's flexure model, so a layout
+        // that carries Mu inside the web is still reported, with the limit stated. Only a rib with no layout at all
+        // is refused above.
+        if (maxM != null && mu > maxM + 1e-9) warnings.add("Mu ${f(mu)} kN.m is past Mumax = ${f(maxM)} kN.m (ECP 203-2025 Eq 4-4 with Table 4-1), a ceiling computed on the ${f0(ribWidth)} mm web alone: the topping flange is not counted, and compression steel is not designed on this page")
         if (!c.layout.ok) warnings.add(c.layout.problem ?: "Bars do not fit the rib")
         else {
             codeNotes.add("Rib bar layout: ${c.layout.sentence}")
@@ -154,7 +178,7 @@ object WaffleRibCalc {
         val flexUtil = if (c.cap > 0) mu / c.cap else Double.POSITIVE_INFINITY
         val safe = flexOk && sh.isSafe
         // The rib reports its real demand over resistance, never a ratio raised to mark failure: the check row and the status carry it.
-        // Shear not assessed: the clause row carries the failure, so the rib reports its flexure utilization only.
+        // Shear row absent: the clause row carries the failure, so the rib reports its flexure utilization only.
         val combinedUtil = if (sh.utilizationRatio.isNaN()) flexUtil else maxOf(flexUtil, sh.utilizationRatio)
         val flexure = RebarResult(
             bars = c.n, diameter = dia, spacing = ribSpacing.toInt(),
@@ -162,7 +186,46 @@ object WaffleRibCalc {
             requiredArea = if (calcAtD.isFinite() && calcAtD >= 0.0) calcAtD else Double.POSITIVE_INFINITY,
             ratio = if (sectionHasDepth) provided / (ribWidth * c.dUsed) else Double.NaN
         )
-        return WaffleSlabDesign.RibDesignResult(flexure, sh, safe, combinedUtil, warnings.toList(), codeNotes.toList(), c.layout.rows, c.dUsed, shearDemandKn, utilizationIsFailureMarker = shear == null || !combinedUtil.isFinite())
+        return WaffleSlabDesign.RibDesignResult(
+            flexure, sh, safe, combinedUtil, warnings.toList(), codeNotes.toList(), c.layout.rows, c.dUsed, shearDemandKn,
+            utilizationIsFailureMarker = shear == null || !combinedUtil.isFinite(),
+            flexureUtilization = flexUtil, flexureIsSafe = flexOk, momentKnM = mu, momentLimitKnM = maxM ?: Double.NaN
+        )
+    }
+
+    /**
+     * A rib the engine will not design: no bars, no effective depth, no shear capacity, and one reason. The reason
+     * is the only thing reported, so a page cannot print a layout or a depth for a section that has none.
+     */
+    private fun refused(
+        reason: String,
+        muKnM: Double,
+        maxMKnM: Double?,
+        ribSpacing: Double,
+        shearDemandKn: Double,
+        warnings: MutableList<String>,
+        codeNotes: MutableList<String>
+    ): WaffleSlabDesign.RibDesignResult {
+        warnings.add(reason)
+        codeNotes.add(reason)
+        return WaffleSlabDesign.RibDesignResult(
+            RebarResult(bars = 0, diameter = 0, spacing = ribSpacing.toInt(), providedArea = 0.0,
+                requiredArea = Double.POSITIVE_INFINITY, ratio = Double.NaN),
+            ShearReinforcementResult(concreteShearCapacity = Double.NaN, isSafe = false,
+                utilizationRatio = Double.NaN, warnings = listOf(reason), codeNotes = listOf(reason)),
+            isSafe = false,
+            utilizationRatio = Double.POSITIVE_INFINITY,
+            warnings = warnings.toList(),
+            codeNotes = codeNotes.toList(),
+            rowsPerRow = emptyList(),
+            ribEffectiveDepthMm = 0.0,
+            shearDemandKn = shearDemandKn,
+            utilizationIsFailureMarker = true,
+            flexureUtilization = Double.POSITIVE_INFINITY,
+            flexureIsSafe = false,
+            momentKnM = muKnM,
+            momentLimitKnM = maxMKnM ?: Double.NaN
+        )
     }
 
     private fun f(x: Double) = String.format("%.2f", x)

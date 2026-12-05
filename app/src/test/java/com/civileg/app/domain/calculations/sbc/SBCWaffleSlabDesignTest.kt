@@ -38,7 +38,7 @@ class SBCWaffleSlabDesignTest {
         assertEquals(0, r.flexureReinforcement.bars)
         assertEquals(0.0, r.flexureReinforcement.requiredArea, 0.0)
         assertFalse(r.isSafe)
-        assertTrue(r.warnings.any { it.contains("NOT ASSESSED") })
+        assertTrue(r.warnings.any { it.contains("Rib flexure check needs the optional advanced") })
     }
 
     @Test

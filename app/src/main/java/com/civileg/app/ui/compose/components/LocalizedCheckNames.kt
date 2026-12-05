@@ -68,7 +68,22 @@ private val checkNameResources: Map<String, Int> = mapOf(
     "Cracking (check exempt)" to R.string.chk_sl_crack_ex,
     "Top mesh (t > 160 mm)" to R.string.chk_sl_top_mesh,
     "Bar spacing (SBC 7.7.2.3, Table 24.3.2)" to R.string.chk_sl_bar_spacing,
-    "Engine aggregate verdict (flexure + shear + adoption + material)" to R.string.chk_sl_aggregate
+    "Engine aggregate verdict (flexure + shear + adoption + material)" to R.string.chk_sl_aggregate,
+    "Ribs along X: flexure" to R.string.wfc_rib_x_flex,
+    "Ribs along Y: flexure" to R.string.wfc_rib_y_flex,
+    "Rib X: Mu <= Mumax, web alone, flange not counted (ECP 203-2025 Eq 4-4, Table 4-1)" to R.string.wfc_rib_x_mumax,
+    "Rib Y: Mu <= Mumax, web alone, flange not counted (ECP 203-2025 Eq 4-4, Table 4-1)" to R.string.wfc_rib_y_mumax,
+    "Rib X: shear (ECP 203-2025 Eq 4-29)" to R.string.wfc_rib_x_shear,
+    "Rib Y: shear (ECP 203-2025 Eq 4-29)" to R.string.wfc_rib_y_shear,
+    "Rib shear: concrete-only design permitted, h <= max(250, 2.5 ts, stem width/2) (ECP 203-2025 4-2-2-1-6(د)(2))" to R.string.wfc_shear_gate,
+    "Topping ts >= max(50, e/12) (ECP 203-2025 6-2-3 item 2)" to R.string.wfc_topping,
+    "Thickness a/35 (deflection control)" to R.string.wfc_thickness,
+    "Rib spacing <= 1500 mm (ECP 203-2025 6-2-3 item 1)" to R.string.wfc_rib_spacing,
+    "Rib width >= max(t/4, 100 mm) (ECP 203-2025 6-2-3 item 3)" to R.string.wfc_rib_width,
+    "Rib width >= 100 mm (8.8.1.2)" to R.string.wfc_sbc_width,
+    "Overall rib depth <= 3.5 bw (8.8.1.3)" to R.string.wfc_sbc_depth,
+    "Clear rib spacing <= 750 mm (8.8.1.4)" to R.string.wfc_sbc_clear,
+    "Topping over removable forms >= max(clear/12, 50 mm) (8.8.3.1)" to R.string.wfc_sbc_topping
 )
 
 @Composable

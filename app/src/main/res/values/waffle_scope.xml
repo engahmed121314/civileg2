@@ -2,7 +2,7 @@
     <string name="wfs_support">Support case</string>
     <string name="wfs_select">Select support case</string>
     <string name="wfs_beams">Simply supported on beams</string>
-    <string name="wfs_columns">On columns (not assessed)</string>
+    <string name="wfs_columns">On columns (no checks for this case on this page)</string>
     <string name="wfs_review">Waffle slab scoped review</string>
     <string name="wfs_status">Status</string>
     <string name="wfs_geometry">Trial geometry only</string>
@@ -10,10 +10,10 @@
     <string name="wfs_y">Internal ribs along Y</string>
     <string name="wfs_flex">Calculated flexure steel only</string>
     <string name="wfs_util">Utilization</string>
-    <string name="wfs_util_flexure_only">(flexure only, shear not assessed)</string>
+    <string name="wfs_util_flexure_only">(flexure only)</string>
     <string name="wfs_shear">Rib shear, concrete only</string>
     <string name="wfs_vu">Design shear Vu</string>
-    <string name="wfs_shear_not_assessed">NOT ASSESSED: concrete-only shear not permitted at this depth, rib links required</string>
+    <string name="wfs_shear_not_assessed">Concrete-only shear is not permitted at this depth: rib links required</string>
     <string name="wfs_as">As provided / required</string>
     <string name="wfs_d">Effective depth d</string>
     <string name="wfs_check">Rib check</string>
@@ -31,6 +31,21 @@
     <string name="wfs_ly">Ly (mm)</string>
     <string name="wfs_fail">FAIL: a calculated check failed; full design incomplete</string>
     <string name="wfs_pass">PASS, scoped check only</string>
-    <string name="wfs_incomplete">NOT ASSESSED: full design incomplete</string>
+    <string name="wfs_incomplete">Listed checks passed: simply supported internal ribs and topping thickness only</string>
     <string name="wfs_x">Internal ribs along X</string>
+    <string name="wfc_rib_x_flex">Ribs along X: flexure</string>
+    <string name="wfc_rib_y_flex">Ribs along Y: flexure</string>
+    <string name="wfc_rib_x_mumax">Rib X: Mu &lt;= Mumax, web alone, flange not counted (ECP 203-2025 Eq 4-4, Table 4-1)</string>
+    <string name="wfc_rib_y_mumax">Rib Y: Mu &lt;= Mumax, web alone, flange not counted (ECP 203-2025 Eq 4-4, Table 4-1)</string>
+    <string name="wfc_rib_x_shear">Rib X: shear (ECP 203-2025 Eq 4-29)</string>
+    <string name="wfc_rib_y_shear">Rib Y: shear (ECP 203-2025 Eq 4-29)</string>
+    <string name="wfc_shear_gate">Rib shear: concrete-only design permitted, h &lt;= max(250, 2.5 ts, stem width/2) (ECP 203-2025 4-2-2-1-6(د)(2))</string>
+    <string name="wfc_topping">Topping ts &gt;= max(50, e/12) (ECP 203-2025 6-2-3 item 2)</string>
+    <string name="wfc_thickness">Thickness a/35 (deflection control)</string>
+    <string name="wfc_rib_spacing">Rib spacing &lt;= 1500 mm (ECP 203-2025 6-2-3 item 1)</string>
+    <string name="wfc_rib_width">Rib width &gt;= max(t/4, 100 mm) (ECP 203-2025 6-2-3 item 3)</string>
+    <string name="wfc_sbc_width">Rib width &gt;= 100 mm (8.8.1.2)</string>
+    <string name="wfc_sbc_depth">Overall rib depth &lt;= 3.5 bw (8.8.1.3)</string>
+    <string name="wfc_sbc_clear">Clear rib spacing &lt;= 750 mm (8.8.1.4)</string>
+    <string name="wfc_sbc_topping">Topping over removable forms &gt;= max(clear/12, 50 mm) (8.8.3.1)</string>
 </resources>

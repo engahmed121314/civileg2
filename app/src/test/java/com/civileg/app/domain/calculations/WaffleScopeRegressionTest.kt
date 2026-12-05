@@ -141,14 +141,14 @@ class WaffleScopeRegressionTest {
 
     @Test fun `900 mm rib spacing is inside the ECP 6-2-3 limit but its topping is not`() {
         // ECP 203-2025 6-2-3 item 1 allows the rib spacing up to 1500 mm, so 900 mm is legal and gets no row.
-        // Item 2 needs the topping to reach max(e/12, 50); the design reference is stricter at e/10, and e = 900 - 150 = 750,
-        // so the topping row asks for 75 mm.
+        // Item 2 needs the topping to reach max(e/12, 50) with e = 900 - 150 = 750, so the topping row asks for
+        // 62.5 mm and the 50 mm topping fails it.
         val r = engine.design(beam.copy(ribSpacing = 900.0))
         assertTrue(r.safetyChecks.none { it.name.contains("Rib spacing") })
         val topping = r.safetyChecks.first { it.name.startsWith("Topping") }
-        assertEquals(75.0, topping.limit, 1e-9)
+        assertEquals(62.5, topping.limit, 1e-9)
         assertFalse(topping.passed)
-        assertTrue(r.warnings.any { it.contains("e/10 = 75") })
+        assertTrue(r.warnings.any { it.contains("e/12 = 62.5") })
     }
 
     @Test fun `rib spacing above 1500 mm gets its row with the clause`() {
@@ -257,10 +257,13 @@ class WaffleScopeRegressionTest {
     }
 
     @Test fun `overstressed rib is not accepted by inventing a solid extension`() {
-        // h 250 mm is inside the concrete-only limit, so the 36 kN demand is compared with Vc and fails.
+        // h 250 mm is inside the concrete-only limit, but Mu is past what any layout carries: flexure is refused, the 36 kN shear demand
+        // (statics: 10 kN/m2 x 1.2 m x 6 m / 2) is still reported, and the rib is not accepted.
         val r = engine.designRib(30.0,400.0,150.0,250.0,1200.0,6000.0,10.0,LoadCombination.DEAD_LIVE)
+        assertEquals(36.0, r.shearDemandKn, 0.01)
+        assertFalse(r.flexureIsSafe)
+        assertFalse(r.isSafe)
         assertFalse(r.shearReinforcement.isSafe)
-        assertTrue(r.shearReinforcement.utilizationRatio > 1.0)
         // At 300 mm the shear is withheld, never replaced by a number; the rib is still not accepted.
         val deep = engine.designRib(30.0,400.0,150.0,300.0,1200.0,6000.0,10.0,LoadCombination.DEAD_LIVE)
         assertFalse(deep.shearReinforcement.isSafe)

@@ -1,0 +1,41 @@
+package com.civileg.app.domain.calculations
+
+import com.civileg.app.domain.calculations.aci.ACIWaffleSlabDesign
+import com.civileg.app.domain.calculations.base.WaffleSlabDesign.SupportCase
+import com.civileg.app.domain.calculations.base.WaffleSlabDesign.WaffleSlabInput
+import com.civileg.app.domain.calculations.ecp.ECPWaffleSlabDesign
+import com.civileg.app.domain.entities.DesignCode
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * A case whose missing piece would make the number invalid is refused with its reason; a page that only
+ * leaves out a deliverable says what it leaves out and still shows its result. Neither says "not assessed".
+ */
+class WaffleRefusalAndScopeTest {
+    private fun input(case: SupportCase, code: DesignCode) = WaffleSlabInput(
+        lx = 6000.0, ly = 6000.0, ribSpacing = 600.0, ribWidth = 120.0, ribHeight = 400.0,
+        toppingThickness = 75.0, solidHeadSize = 1000.0, columnWidth = 400.0, columnDepth = 400.0,
+        fcu = 25.0, fy = 360.0, liveLoad = 3.0, deadLoad = 4.0, clearCover = 25.0, designCode = code, supportCase = case
+    )
+
+    @Test
+    fun `ECP slab on columns is refused with the reason, and no hedge wording`() {
+        val r = ECPWaffleSlabDesign().design(input(SupportCase.ON_COLUMNS, DesignCode.ECP))
+        assertTrue(r.refusalReason!!.contains("drop panel and a flat-slab analysis"))
+        assertTrue(r.verdict.startsWith("Not designed: slab carried directly on columns"))
+        assertFalse(r.warnings.any { it.contains("NOT ASSESSED", ignoreCase = true) })
+        assertFalse(r.verdict.contains("NOT ASSESSED", ignoreCase = true))
+    }
+
+    @Test
+    fun `SBC and ACI page states what it produces and leaves out, with no hedge wording`() {
+        val r = ACIWaffleSlabDesign().design(input(SupportCase.ON_BEAMS, DesignCode.ACI))
+        assertTrue(r.warnings.any { it.startsWith("Checks run: geometry limits and topping temperature steel") })
+        assertTrue(r.verdict.startsWith("Nothing on this page's own checks failed") || r.verdict.startsWith("FAIL"))
+        assertFalse(r.warnings.any { it.contains("NOT ASSESSED", ignoreCase = true) })
+        assertFalse(r.verdict.contains("NOT ASSESSED", ignoreCase = true))
+        assertFalse(r.verdict.contains("pass", ignoreCase = true))
+    }
+}

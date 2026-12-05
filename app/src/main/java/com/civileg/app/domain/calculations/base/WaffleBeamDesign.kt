@@ -56,7 +56,7 @@ object WaffleBeamDesign {
         val spacing = input.ribSpacing
         val bw = input.ribWidth
         val e = spacing - bw
-        if (e <= 0.0) return WaffleSlabDesign.notAssessed("rib spacing ${spacing.toInt()} mm must exceed the rib width ${bw.toInt()} mm")
+        if (e <= 0.0) return WaffleSlabDesign.refused("rib spacing ${spacing.toInt()} mm must exceed the rib width ${bw.toInt()} mm")
 
         notes.add("Support case: slab carried on beams (the design reference case 1); designed as a two-way hollow-block slab without blocks. Beam design is not part of this page.")
 
@@ -74,8 +74,8 @@ object WaffleBeamDesign {
         var shareX = 1.0
         var shareY = 1.0
         run {
-            if (input.liveLoad > 5.0) return WaffleSlabDesign.notAssessed("live load ${"%.1f".format(input.liveLoad)} kN/m2 > 5: ECP 203-2025 sends this case to its Table 6-2(b), which has not yet been verified (the design reference gives Grashoff alpha = r^4/(1+r^4), not adopted without the code table)")
-            if (r > 2.0) return WaffleSlabDesign.notAssessed("long/short span ratio ${"%.2f".format(r)} > 2: the two-way coefficients (ECP 203-2025 item 1, Table 6-2) do not apply")
+            if (input.liveLoad > 5.0) return WaffleSlabDesign.refused("live load ${"%.1f".format(input.liveLoad)} kN/m2 > 5: ECP 203-2025 sends this case to its Table 6-2(b), which has not yet been verified (the design reference gives Grashoff alpha = r^4/(1+r^4), not adopted without the code table)")
+            if (r > 2.0) return WaffleSlabDesign.refused("long/short span ratio ${"%.2f".format(r)} > 2: the two-way coefficients (ECP 203-2025 item 1, Table 6-2) do not apply")
             val (alpha, beta, src) = WaffleHeadCalc.loadShare(r, input.liveLoad)
             shareX = if (input.lx <= input.ly) alpha else beta
             shareY = if (input.lx <= input.ly) beta else alpha
@@ -86,9 +86,9 @@ object WaffleBeamDesign {
         // ── Rib span: asked, not assumed (ECP 203-2025 6-2-1-1-1(a)) ──
         val totalDepthMm = input.ribHeight + input.toppingThickness
         val spanX = ribSpanMm(input.lx, input.spanBasis, input.supportWidthMm, totalDepthMm)
-            ?: return WaffleSlabDesign.notAssessed("clear span entered without a support width: the effective span of ECP 203-2025 6-2-1-1-1(a) cannot be established, so no moment or shear is computed")
+            ?: return WaffleSlabDesign.refused("clear span entered without a support width: the effective span of ECP 203-2025 6-2-1-1-1(a) cannot be established, so no moment or shear is computed")
         val spanY = ribSpanMm(input.ly, input.spanBasis, input.supportWidthMm, totalDepthMm)
-            ?: return WaffleSlabDesign.notAssessed("clear span entered without a support width: the effective span of ECP 203-2025 6-2-1-1-1(a) cannot be established, so no moment or shear is computed")
+            ?: return WaffleSlabDesign.refused("clear span entered without a support width: the effective span of ECP 203-2025 6-2-1-1-1(a) cannot be established, so no moment or shear is computed")
         notes.add(
             if (input.spanBasis == WaffleSlabDesign.SpanBasis.CENTRE_TO_CENTRE)
                 "Rib span: the entered dimensions are centre-to-centre, so L = ${"%.0f".format(spanX)} / ${"%.0f".format(spanY)} mm. Enter a clear span together with its support width to have the effective span computed instead."
@@ -118,19 +118,21 @@ object WaffleBeamDesign {
         // ── Solid part and void layout (the design reference) ──
         val xReq = WaffleBeamLayout.MIN_SOLID_MM
         val lay = WaffleBeamLayout.layout(input.lx, input.ly, spacing, bw, xReq)
-            ?: return WaffleSlabDesign.notAssessed("no void fits between solid parts of ${"%.0f".format(xReq)} mm each side").copy(
+            ?: return WaffleSlabDesign.refused("no void fits between solid parts of ${"%.0f".format(xReq)} mm each side").copy(
                 ribDesign = ribX, ribDesignY = ribY,
                 safetyChecks = listOf(
-                    SafetyCheckItem("Ribs along X: flexure and shear", ribX.utilizationRatio, 1.0, "", ribX.isSafe),
-                    SafetyCheckItem("Ribs along Y: flexure and shear", ribY.utilizationRatio, 1.0, "", ribY.isSafe)))
+                    SafetyCheckItem("Ribs along X: flexure", ribX.flexureUtilization, 1.0, "", ribX.flexureIsSafe),
+                    SafetyCheckItem("Ribs along Y: flexure", ribY.flexureUtilization, 1.0, "", ribY.flexureIsSafe)))
         notes.add("Trial geometry only: minimum solid part 250 mm (the design reference), rounded up to fit whole voids. ${lay.nx} x ${lay.ny} voids of ${lay.eMm} mm; actual solid edges ${lay.xxMm} / ${lay.xyMm} mm. Solid-zone shear, support-strip steel and anchorage have not been designed. No overstressed rib is accepted by enlarging its solid part.")
 
         // ── Thickness ──
         val tTotal = input.ribHeight + input.toppingThickness
-        val tsMin = max(50.0, e / 10.0)
+        // ECP 203-2025 6-2-3 item 2, the waffle clause: topping at least max(e / 12, 50 mm). The hollow-block clause
+        // 6-2-2-1 asks for e / 10 and does not govern this page.
+        val tsMin = com.civileg.app.domain.calculations.ecp.ECP2020JoistRules.waffleToppingLimitMm(e)
         val tsOk = input.toppingThickness >= tsMin
-        checks.add(SafetyCheckItem("Topping ts >= max(50, e/10)", input.toppingThickness, tsMin, "mm", passed = tsOk))
-        if (!tsOk) warnings.add("Topping ${"%.0f".format(input.toppingThickness)} mm < max(50 mm, e/10 = ${"%.0f".format(e / 10.0)} mm) (the design reference)")
+        checks.add(SafetyCheckItem("Topping ts >= max(50, e/12) (ECP 203-2025 6-2-3 item 2)", input.toppingThickness, tsMin, "mm", passed = tsOk))
+        if (!tsOk) warnings.add("Topping ${"%.0f".format(input.toppingThickness)} mm < max(50 mm, e/12 = ${"%.1f".format(e / 12.0)} mm) (ECP 203-2025 6-2-3 item 2)")
         var thicknessOk = true
         run {
             val tMin = aSpan / 35.0
@@ -142,8 +144,8 @@ object WaffleBeamDesign {
 
         // ── Rib geometry, ECP 203-2025 6-2-3 printed / ──
         // The printed limits are: rib spacing <= 1500 mm (item 1), topping >= max(e/12, 50 mm) (item 2), and
-        // rib width >= max(t/4, 100 mm) (item 3). Item 2 is already governed by the stricter max(50, e/10) row
-        // above (the design reference), so only the two limits nothing else checks get a row, and only when they fail.
+        // rib width >= max(t/4, 100 mm) (item 3). Item 2 is the topping row above, so only the two limits nothing
+        // else checks get a row here, and only when they fail.
         val spacingLimitMm = com.civileg.app.domain.calculations.ecp.ECP2020JoistRules.waffleRibSpacingLimitMm()
         val ribWidthLimitMm = com.civileg.app.domain.calculations.ecp.ECP2020JoistRules.waffleRibWidthLimitMm(tTotal)
         var geometryOk = true
@@ -157,18 +159,39 @@ object WaffleBeamDesign {
             checks.add(SafetyCheckItem("Rib width >= max(t/4, 100 mm) (ECP 203-2025 6-2-3 item 3)", bw, ribWidthLimitMm, "mm", passed = false))
             warnings.add("Rib width ${"%.0f".format(bw)} mm < max(t/4 = ${"%.1f".format(tTotal / 4.0)} mm, 100 mm) (ECP 203-2025 6-2-3 item 3): widen the rib to ${"%.1f".format(ribWidthLimitMm)} mm or more, or reduce the slab thickness.")
         }
-        notes.add("Rib geometry (ECP 203-2025 6-2-3 /): spacing ${"%.0f".format(input.ribSpacing)} mm against 1500 mm; rib width ${"%.0f".format(bw)} mm against max(t/4 = ${"%.1f".format(tTotal / 4.0)} mm, 100 mm); topping ${"%.0f".format(input.toppingThickness)} mm against max(e/12 = ${"%.1f".format(e / 12.0)} mm, 50 mm), which the stricter e/10 row above already governs. A limit gets a row only when it fails.")
+        notes.add("Rib geometry (ECP 203-2025 6-2-3): spacing ${"%.0f".format(input.ribSpacing)} mm against 1500 mm (item 1); rib width ${"%.0f".format(bw)} mm against max(t/4 = ${"%.1f".format(tTotal / 4.0)} mm, 100 mm) (item 3); topping ${"%.0f".format(input.toppingThickness)} mm against max(e/12 = ${"%.1f".format(e / 12.0)} mm, 50 mm) (item 2, the row above). A limit gets a row only when it fails.")
 
 
         // ── Quantities ──
         val t = tTotal
         val concrete = (input.lx * input.ly * t - lay.nx * lay.ny * lay.eMm * lay.eMm * input.ribHeight) / 1e9
         notes.add("Concrete takeoff (geometry only): slab volume minus ${lay.nx} x ${lay.ny} voids = ${"%.3f".format(concrete)} m3. Loads use the full-solid thickness envelope, not the lighter volume average.")
-        warnings.add("Whole-page design NOT ASSESSED: support-strip reinforcement, anchorage and fabrication lengths are not established. BBS, steel BOQ and DXF are withheld. The listed checks apply only to simply supported internal ribs and thickness.")
-        checks.add(0, SafetyCheckItem("Ribs along X: flexure and shear", ribX.utilizationRatio, 1.0, "", passed = ribX.isSafe))
-        checks.add(1, SafetyCheckItem("Ribs along Y: flexure and shear", ribY.utilizationRatio, 1.0, "", passed = ribY.isSafe))
+        warnings.add("This page does not produce support-strip reinforcement, anchorage or fabrication lengths. BBS, steel BOQ and DXF are withheld. The listed checks apply only to simply supported internal ribs and thickness.")
+        // Each row is named for what it carries. A row called "flexure and shear" carried flexure alone whenever
+        // the shear gate was closed, so the rib row now says flexure, and a shear row exists only where a shear
+        // capacity was actually computed.
+        checks.add(0, SafetyCheckItem("Ribs along X: flexure", ribX.flexureUtilization, 1.0, "", passed = ribX.flexureIsSafe))
+        checks.add(1, SafetyCheckItem("Ribs along Y: flexure", ribY.flexureUtilization, 1.0, "", passed = ribY.flexureIsSafe))
+        // Eq 4-4 gives the ceiling for the web alone; the topping flange is not in the flexure model. A rib past that
+        // ceiling carries its own row, with or without a bar layout: a layout that fits inside the web still fails the
+        // flexure row, and the row that says why must be on the page. The name states what the ceiling is computed on.
+        var insertAt = 2
+        for ((axis, rib) in listOf("X" to ribX, "Y" to ribY)) {
+            if (rib.momentLimitKnM.isFinite() && rib.momentKnM > rib.momentLimitKnM + 1e-9) {
+                checks.add(insertAt++, SafetyCheckItem(
+                    "Rib $axis: Mu <= Mumax, web alone, flange not counted (ECP 203-2025 Eq 4-4, Table 4-1)",
+                    rib.momentKnM, rib.momentLimitKnM, "kN.m", passed = false))
+            }
+        }
+        for ((axis, rib) in listOf("X" to ribX, "Y" to ribY)) {
+            if (rib.shearReinforcement.concreteShearCapacity.isFinite()) {
+                checks.add(insertAt++, SafetyCheckItem(
+                    "Rib $axis: shear (ECP 203-2025 Eq 4-29)",
+                    rib.shearReinforcement.utilizationRatio, 1.0, "", passed = rib.shearReinforcement.isSafe))
+            }
+        }
         if (!shearEligible) {
-            checks.add(2, SafetyCheckItem(
+            checks.add(insertAt, SafetyCheckItem(
                 "Rib shear: concrete-only design permitted, h <= max(250, 2.5 ts, stem width/2) (ECP 203-2025 4-2-2-1-6(د)(2))",
                 input.ribHeight, shearLimitMm, "mm", passed = false))
         }
