@@ -30,9 +30,9 @@ class SBCBeam : BeamDesign {
 
     companion object {
         // ── SBC 304-CR-18 strength reduction factors: Table 21.2.1 / Table 21.2.2 ──
-        private const val PHI_FLEXURE = 0.9       // Table 21.2.2: tension-controlled, eps_t >= 0.005 (p.169)
-        private const val PHI_SHEAR = 0.75        // Table 21.2.1 (b): shear (p.169)
-        private const val PHI_COMPRESSION = 0.65  // Table 21.2.2: compression-controlled, tied ("Other") (p.169)
+        private const val PHI_FLEXURE = 0.9       // Table 21.2.2: tension-controlled, eps_t >= 0.005
+        private const val PHI_SHEAR = 0.75        // Table 21.2.1 (b): shear
+        private const val PHI_COMPRESSION = 0.65  // Table 21.2.2: compression-controlled, tied ("Other")
 
         // ── SBC 304 معاملات الخرسانة ──
         private const val LAMBDA = 1.0            // عامل الوزن للخرسانة العادية
@@ -100,8 +100,8 @@ class SBCBeam : BeamDesign {
             0.0
         }
 
-        // ── فحص أقصى تسليح: المقاطع المحكومة بالشد εt ≥ 0.005، φ = 0.90 طبقاً للبند 21.2.2 وجدول 21.2.2 (مطبوع ص.169)،
-        // وعندها c/dt = 0.375. الحد الأدنى للانفعال في الكمرات هو εt ≥ 0.004 طبقاً للبند 9.3.3.1 (مطبوع ص.67) ──
+        // ── فحص أقصى تسليح: المقاطع المحكومة بالشد εt ≥ 0.005، φ = 0.90 طبقاً للبند 21.2.2 وجدول 21.2.2،
+        // وعندها c/dt = 0.375. الحد الأدنى للانفعال في الكمرات هو εt ≥ 0.004 طبقاً للبند 9.3.3.1 ──
         val beta1 = calculateBeta1(fc)
         val rhoMaxTc = 0.85 * beta1 * (fc / fy) * 0.375
         if (rho > rhoMaxTc) {
@@ -281,7 +281,7 @@ class SBCBeam : BeamDesign {
 
         var requiredStirrups = 0.0
         if (Vu / 1000 > phiVc / 2) {
-            // ── Minimum shear reinforcement — SBC 304-CR-18 9.6.3.1 / 9.6.3.3, printed pp.68-69:
+            // ── Minimum shear reinforcement — SBC 304-CR-18 9.6.3.1 / 9.6.3.3:
             // Av,min/s = max(0.062 sqrt(f'c) bw/fy, 0.35 bw/fy)
             val minAv_s = max(
                 0.062 * sqrt(fc) * width / fyt,
@@ -394,8 +394,9 @@ class SBCBeam : BeamDesign {
         // SBC 304-CR-18 9.3.1.1.1: for fy other than 420 MPa the expressions in
         // Table 9.3.1.1 (minimum depth h = l/base) are multiplied by (0.4 + fy/700), so the allowed
         // l/h is DIVIDED by the factor (the previous code multiplied it, which loosened the limit).
-        // Table 9.3.1.1 itself is missing from the supplied copy: only 9.3.1.1 (p.66) and 9.3.1.1.3
-        // (p.67) are printed, so the base ratios 16 / 21 / 8 stay UNVERIFIED against the table.
+        // Table 9.3.1.1 is in the supplied copy and its values are confirmed there: simply supported l/16,
+        // one end continuous l/18.5, both ends continuous l/21, cantilever l/8. The app has no one-end-continuous
+        // support condition, so 16 / 21 / 8 are the rows it uses.
         val fyFactor = 0.4 + fy / 700.0
 
         val actualRatio = (span * 1000) / totalDepth
@@ -436,7 +437,7 @@ class SBCBeam : BeamDesign {
         // SBC 304-CR-2018 25.4.2.2 Table 25.4.2.2 via RcDevelopmentLength.aciSbcTension, "other cases" row because the caller
         // passes no spacing or cover: Ld = fy*psi_t*psi_e/(k*lambda*sqrt(f'c)) * db, k = 1.4 (db <= 20) or 1.1.
         // psi_t 1.3 top, psi_e 1.5 epoxy, psi_t*psi_e <= 1.7 (Table 25.4.2.4), minimum 300 mm (25.4.2.1). The first-row
-        // assumption (2.1 / 1.7) the code used before was unconservative. Table 25.4.2.2 printed p.212, Table 25.4.2.4 p.213 (read on the scan).
+        // assumption (2.1 / 1.7) the code used before was unconservative. Tables 25.4.2.2 and 25.4.2.4 read on the scan.
         // App choices, not clauses: f'c = 0.8*fcu (SBC gives no cube conversion); psi_e = 1.5 for epoxy because there is no layout to test the cover (< 3db) and spacing (< 6db) conditions of Table 25.4.2.4; 1.5 is the branch that
         // does not understate Ld, matching the Other-cases choice (1.2 applies only to epoxy bars that pass those conditions).
         // Deliberate omission: the As,required/As,provided reduction of 25.4.10.1 is NOT applied. That is conservative; do not add it as a default.
@@ -453,14 +454,14 @@ class SBCBeam : BeamDesign {
     }
 
     // ══════════════════════════════════════════════════════════════════════
-    // 5. تصميم كمرة مضاعفة التسليح — SBC 304 جدول 21.2.2 (مطبوع ص.169) و22.2.2.4 (مطبوع ص.172)
+    // 5. تصميم كمرة مضاعفة التسليح — SBC 304 جدول 21.2.2 و22.2.2.4
     // ══════════════════════════════════════════════════════════════════════
     /**
      * تصميم كمرة مضاعفة التسليح (Doubly-Reinforced Beam) حسب SBC 304
      *
      * طريقة Rn-ρ مع فروقات SBC عن ACI:
      * - f'c = 0.8 × fcu (تحويل مكعب → أسطوانة)
-     * - ρ_min = max(0.25√(f'c)/fy, 1.4/fy) — SBC 304 §9.6.1.2 (مطبوع ص.68)
+     * - ρ_min = max(0.25√(f'c)/fy, 1.4/fy) — SBC 304 §9.6.1.2
      * - متطلبات زلزالية إضافية §18
      */
     fun calculateDoublyReinforcedBeam(
