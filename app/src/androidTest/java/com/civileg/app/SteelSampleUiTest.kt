@@ -214,14 +214,15 @@ class SteelSampleUiTest {
     }
 
     /**
-     * The app's own log, filtered to what a silent failure leaves behind: the PDF reporter logs every failure it
-     * catches and the export path logs its own, so a failure that reached no file still reaches the report.
+     * The app's own log, filtered on the tags the export path logs under and nothing else. A package-name keyword was
+     * in this list before and that was a mistake: "civileg" matches every system line that names the app, so the window
+     * filled with input-method and window noise and the exception, if there was one, was pushed out of it.
      */
-    private fun logcat(tail: Int = 80): String = runCatching {
-        val pfd = k.instrumentation.uiAutomation.executeShellCommand("logcat -d -t 1500 -v brief")
+    private fun logcat(tail: Int = 400): String = runCatching {
+        val pfd = k.instrumentation.uiAutomation.executeShellCommand("logcat -d -t 4000 -v brief")
         val text = ParcelFileDescriptor.AutoCloseInputStream(pfd).bufferedReader().use { it.readText() }
-        val keys = listOf("EnglishPdfReporter", "ExportManager", "AndroidRuntime", "System.err", "FATAL", "civileg")
-        text.lineSequence().filter { line -> keys.any { line.contains(it, true) } }.toList().takeLast(tail).joinToString("\n")
+        val keys = listOf("EnglishPdfReporter", "ExportManager", "AndroidRuntime", "System.err")
+        text.lineSequence().filter { line -> keys.any { line.contains(it, false) } }.toList().takeLast(tail).joinToString("\n")
     }.getOrDefault("(logcat unavailable)")
 
     /**
