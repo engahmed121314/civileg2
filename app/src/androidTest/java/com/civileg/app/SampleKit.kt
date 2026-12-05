@@ -22,6 +22,8 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
     val out = File(context.filesDir, "drawing-samples/$folder").apply { mkdirs() }
     private val documents: File = context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS)!!.apply { mkdirs() }
     val failures = ArrayList<String>()
+    /** Recorded but not fatal: what a click had to do to reach its target, kept in notes.txt for the artifact. */
+    val notes = ArrayList<String>()
     var lastDump: String = ""
 
     private fun localized(l: Locale): Context {
@@ -196,13 +198,54 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         return if (best >= 0) best else 0
     }
     /**
-     * Scrolls a composed node into the viewport before anything is clicked on it. Existence in the tree is not
-     * visibility: a LazyColumn item can be composed while its bounds sit outside the window, and a click at
-     * those bounds reaches no one. A no-op when the node is already visible.
+     * Puts a click target on screen, requires it to be in the window, and invokes its own click action.
+     *
+     * Existence in the tree is not visibility. A LazyColumn item can be composed while its bounds sit outside the
+     * window, and a synthetic touch at those bounds reaches no one: the steel connection tab's design button was
+     * clicked three times that way and its handler never ran, with no error and no state change to show for it. So
+     * this path is explicit, in this order.
+     *
+     * 1. Scroll the node into view, and record a scroll failure instead of swallowing it. A caught throw here used
+     *    to leave the click aimed at the node's old off-viewport bounds, which is the silent no-op itself. The
+     *    record goes to notes.txt rather than failures.txt because a target outside any scrollable container (a
+     *    dialog button, a top-bar action) has nothing to scroll and is clickable where it stands.
+     * 2. Require the node's bounds to overlap the window, and fail loudly with both rectangles when they do not.
+     *    Overlap, not full containment: a tab clipped at the edge of its scrollable row is on screen and must stay
+     *    clickable, while a node parked wholly outside the window must not be.
+     * 3. Invoke the node's own OnClick action instead of injecting a touch, so a click the page can serve is never
+     *    lost to hit-testing, and a target that carries no click action fails here instead of doing nothing.
      */
-    private fun bringIntoView(node: SemanticsNodeInteraction) {
-        runCatching { node.performScrollTo() }
+    private fun clickInView(m: SemanticsMatcher, target: SemanticsNodeInteraction, what: String = "tap"): Boolean {
+        val scrollProblem = runCatching { target.performScrollTo() }.exceptionOrNull()
         rule.waitForIdle()
+        if (scrollProblem != null) {
+            notes += what + ": performScrollTo on " + m.description + " failed: " +
+                (scrollProblem.message ?: scrollProblem.javaClass.simpleName)
+        }
+        val node = runCatching { target.fetchSemanticsNode() }.getOrNull()
+        if (node == null) {
+            failures += what + ": the node for " + m.description + " is gone before it could be clicked"
+            return false
+        }
+        val bounds = node.boundsInRoot
+        val root = runCatching { rule.onRoot().fetchSemanticsNode().boundsInRoot }.getOrNull()
+        val overlapW = if (root == null) 1f else minOf(bounds.right, root.right) - maxOf(bounds.left, root.left)
+        val overlapH = if (root == null) 1f else minOf(bounds.bottom, root.bottom) - maxOf(bounds.top, root.top)
+        if (overlapW <= 1f || overlapH <= 1f) {
+            failures += what + ": " + m.description + " is outside the window, node " + bounds + " against root " +
+                root + (if (scrollProblem != null) ", and scrolling it failed: " + scrollProblem.message else "")
+            return false
+        }
+        val noClick = runCatching {
+            target.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        }.exceptionOrNull()
+        if (noClick != null) {
+            failures += what + ": " + m.description + " carries no OnClick action (" +
+                (noClick.message ?: noClick.javaClass.simpleName) + "), so nothing was clicked"
+            return false
+        }
+        rule.waitForIdle()
+        return true
     }
     /** Short upward swipe of the page scroller (30% of the viewport) so LazyColumn items are never skipped between two reads. */
     fun smallUp() {
@@ -213,18 +256,15 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
     fun exists(m: SemanticsMatcher) = rule.onAllNodes(m).fetchSemanticsNodes().isNotEmpty()
     fun tap(m: SemanticsMatcher) {
         scrollTo(m)
-        val n = rule.onAllNodes(m)[0]
-        bringIntoView(n)
-        n.performClick()
-        rule.waitForIdle()
+        clickInView(m, rule.onAllNodes(m)[0])
     }
     /**
-     * Taps the clickable node that carries a label, scrolling it into the viewport first.
+     * Taps the clickable node that carries a label.
      *
      * scrollTo only guarantees the node is composed, not that it is on screen: on the steel connection tab the
      * design button was composed below the fold, so the click was delivered at bounds outside the window and the
-     * handler never ran, with no error and no state change to show for it. Every branch now brings its target into
-     * view before clicking.
+     * handler never ran, with no error and no state change to show for it. The click itself goes through
+     * clickInView, which scrolls, checks the window and invokes the node's own action.
      */
     fun tapClickable(m: SemanticsMatcher) {
         scrollTo(m)
@@ -236,9 +276,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
                 if (exists(anc)) rule.onAllNodes(anc).onLast() else rule.onAllNodes(m)[0]
             }
         }
-        bringIntoView(target)
-        target.performClick()
-        rule.waitForIdle()
+        clickInView(m, target)
     }
     /** Waits until a node exists, scrolling down while waiting: LazyColumn only composes the visible items. */
     fun waitVisible(m: SemanticsMatcher, timeoutMs: Long = 30000) {
@@ -284,7 +322,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
     }
     /** Dropdown: tap the field by its label, then the option whose text contains `option`. */
     fun pick(label: String, option: String) {
-        val f = L(label); scrollTo(f); val fn = rule.onAllNodes(f)[0]; bringIntoView(fn); fn.performClick(); rule.waitForIdle()
+        val f = L(label); scrollTo(f); clickInView(f, rule.onAllNodes(f)[0], "pick")
         rule.waitUntil(10000) { rule.onAllNodes(hasText(option, substring = true) and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
         rule.onAllNodes(hasText(option, substring = true) and hasClickAction()).onLast().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         rule.waitForIdle()
@@ -417,13 +455,14 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         }
     }
     fun finish() {
+        File(out, "notes.txt").writeText(if (notes.isEmpty()) "none" else notes.joinToString("\n"))
         File(out, "failures.txt").writeText(if (failures.isEmpty()) "none" else failures.joinToString("\n"))
         if (failures.isNotEmpty()) throw AssertionError(failures.joinToString("\n"))
     }
     fun declineDonation() {
         rule.waitForIdle()
         val m = R_("donation_decline")
-        if (exists(m)) rule.onAllNodes(m)[0].performClick()
+        if (exists(m)) clickInView(m, rule.onAllNodes(m)[0], "declineDonation")
     }
     /**
      * Destination title for each page opened through open(), held as a string resource NAME and resolved
