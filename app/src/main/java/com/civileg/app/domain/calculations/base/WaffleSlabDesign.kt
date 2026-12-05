@@ -143,7 +143,15 @@ interface WaffleSlabDesign {
         /** Shear demand the rib was checked against, kN. NaN when rib shear is not assessed. */
         val shearDemandKn: Double = Double.NaN,
         /** True when [utilizationRatio] is a stand-in (shear not computed, or a non-finite value), not a real ratio. Value unchanged. */
-        val utilizationIsFailureMarker: Boolean = false
+        val utilizationIsFailureMarker: Boolean = false,
+        /** Flexure alone, demand over capacity. Equal to [utilizationRatio] when shear was computed too. */
+        val flexureUtilization: Double = utilizationRatio,
+        /** Flexure alone, so a row named for flexure passes or fails on flexure and not on the shear gate. */
+        val flexureIsSafe: Boolean = isSafe,
+        /** Mu at the designed section, kN.m. NaN when the rib was not designed. */
+        val momentKnM: Double = Double.NaN,
+        /** Single-reinforcement ceiling of Eq 4-4 at the designed depth, kN.m. NaN when the code gives no ceiling. */
+        val momentLimitKnM: Double = Double.NaN
     )
 
     data class SolidHeadDesignResult(
