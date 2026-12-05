@@ -147,7 +147,7 @@ fun ProfessionalFlatSlabDrawing(
         val headerH = cfg.headerHeight + 10f
 
         // ── Header band ────────────────────────────────────────────────────
-        drawFlatSlabHeader(W, cfg, codeLabel, clauseRef, methodName, panelType, isSafe, verdictCondition, textColor, safeColor, unsafeColor)
+        drawFlatSlabHeader(W, cfg, designCode, codeLabel, clauseRef, methodName, panelType, isSafe, verdictCondition, textColor, safeColor, unsafeColor)
 
         // ── Routing by viewMode ────────────────────────────────────────────
         when (viewMode) {
@@ -288,6 +288,7 @@ fun ProfessionalFlatSlabDrawing(
 
 private fun DrawScope.drawFlatSlabHeader(
     W: Float, cfg: DrawingDimensionsConfig,
+    designCode: DesignCode,
     codeLabel: String, clauseRef: String, methodName: String, panelType: PanelType, isSafe: Boolean, verdictCondition: String?,
     textColor: Color, safeColor: Color, unsafeColor: Color
 ) {

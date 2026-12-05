@@ -824,7 +824,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.beamContent(
                 ResultRow("Utilization", "%.2f".format(r.flexureResult.utilizationRatio))
             }
         }
-        if (r.shearCheck.shearCapacity > 0.0) item {
+        if (r.shearResult.concreteShearCapacity > 0.0) item {
             ResultCard("\u2066Shear / \u2067القص\u2069\u2069") {
                 ResultRow("Stirrups", "Ø${r.shearResult.stirrupDiameter.toInt()} @ ${r.shearResult.stirrupSpacing.toInt()} mm", bold = true)
                 ResultRow("Utilization", "%.2f".format(r.shearResult.utilizationRatio))
@@ -1582,7 +1582,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
         } }
         item { ResultCard("Adopted positive-moment web section") {
             val section = review.section
-            else {
+            if (section != null) {
                 ResultRow("Moment demand per rib", "${fmt(section.momentPerRibKnM)} kNm")
                 ResultRow("Adopted d / As", "${fmt(section.effectiveDepthMm)} mm / ${fmt(section.steelAreaMm2)} mm²")
                 ResultRow("Beta1 / tensile strain / phi", "${fmt(section.beta1,4)} / ${fmt(section.tensileStrain,5)} / ${fmt(section.phi,4)}")
