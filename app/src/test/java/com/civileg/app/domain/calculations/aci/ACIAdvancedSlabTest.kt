@@ -178,4 +178,62 @@ class ACIAdvancedSlabTest {
         assertTrue(result.deflectionCheck.ratio > 1.0)
         assertFalse(result.deflectionCheck.isSafe)
     }
+
+    /**
+     * A 5.0 m span at 200 mm: wu = 11.2 kN/m2 gives Vu = 11.2 x 5.0 / 2 = 28.0 kN/m against phi Vc = 0.75 x 0.17 x
+     * sqrt(24) x 174 = 108.7 kN/m, a utilization of 0.26. Before the fix the span was divided by 1000 first and the
+     * utilization read 0.00026.
+     */
+    @Test
+    fun testTwoWayShear_utilizationMatchesHandCheck() {
+        val slabType = SlabType.TwoWay(
+            thickness = 200.0,
+            shortSpan = 5.0,
+            longSpan = 6.0,
+            supportConditions = supportConditions
+        )
+
+        val result = engine.designSlab(
+            slabType = slabType,
+            fcu = 30.0,
+            fy = 420.0,
+            deadLoad = 5.0,
+            liveLoad = 3.0,
+            inventory = null,
+            loadCombination = LoadCombination.DEAD_LIVE
+        )
+
+        assertEquals(28.0, result.shearCheck.appliedShear, 0.05)
+        assertEquals(0.26, result.shearCheck.utilizationRatio, 0.01)
+        assertTrue(result.shearCheck.isSafe)
+    }
+
+    /**
+     * The same check has to be able to fail. A 6.0 m span at 150 mm under 20 kN/m2 dead and 10 live gives
+     * Vu = 42.0 x 6.0 / 2 = 126.0 kN/m against phi Vc = 0.75 x 0.17 x sqrt(24) x 124 = 77.5 kN/m: utilization 1.63,
+     * so the shear check fails. No load could push it there while the span was divided by 1000.
+     */
+    @Test
+    fun testTwoWayShear_heavilyLoadedSlabFails() {
+        val slabType = SlabType.TwoWay(
+            thickness = 150.0,
+            shortSpan = 6.0,
+            longSpan = 6.0,
+            supportConditions = supportConditions
+        )
+
+        val result = engine.designSlab(
+            slabType = slabType,
+            fcu = 30.0,
+            fy = 420.0,
+            deadLoad = 20.0,
+            liveLoad = 10.0,
+            inventory = null,
+            loadCombination = LoadCombination.DEAD_LIVE
+        )
+
+        assertEquals(126.0, result.shearCheck.appliedShear, 0.05)
+        assertTrue(result.shearCheck.utilizationRatio > 1.0)
+        assertFalse(result.shearCheck.isSafe)
+    }
 }

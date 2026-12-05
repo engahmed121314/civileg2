@@ -826,16 +826,19 @@ class ACIAdvancedSlab {
         fcPrime: Double,
         totalLoad: Double
     ): ShearCheckResult {
+        // The spans on this path arrive in metres: the page supplies metres and each design path converts at its own
+        // boundary. Dividing by 1000 here read a 5 m span as 5 mm, so Vu = wu x span / 2 was 1000 times too small and
+        // the check could not fail for any span, thickness or load.
         val span = when (slab) {
-            is SlabType.OneWay -> slab.span / 1000.0
-            is SlabType.Solid -> slab.shortSpan / 1000.0
-            is SlabType.TwoWay -> slab.shortSpan / 1000.0
-            is SlabType.FlatPlate -> slab.panelLength / 1000.0
-            is SlabType.FlatSlab -> slab.panelLength / 1000.0
-            is SlabType.Hordi -> slab.span / 1000.0
-            is SlabType.Waffle -> slab.shortSpan / 1000.0
-            is SlabType.PostTensioned -> slab.shortSpan / 1000.0
-            is SlabType.Precast -> slab.length / 1000.0
+            is SlabType.OneWay -> slab.span
+            is SlabType.Solid -> slab.shortSpan
+            is SlabType.TwoWay -> slab.shortSpan
+            is SlabType.FlatPlate -> slab.panelLength
+            is SlabType.FlatSlab -> slab.panelLength
+            is SlabType.Hordi -> slab.span
+            is SlabType.Waffle -> slab.shortSpan
+            is SlabType.PostTensioned -> slab.shortSpan
+            is SlabType.Precast -> slab.length
         }
 
         val thickness = when (slab) {
