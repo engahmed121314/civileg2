@@ -217,6 +217,34 @@ fun ColumnScreen(
             }
 
             item {
+                // Inclination from vertical. 0 is a vertical column, and the engine then computes exactly what it computed
+                // before this input existed. For an inclined member the axial load entered here is the VERTICAL load and the
+                // height is the VERTICAL clear height: the engine resolves both onto the axis and prints what it did.
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.35f)),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        ValidatedNumberField(form, "inclinationDeg", uiState.inclinationDeg, stringResource(R.string.column_inclination_label), { form.clear("inclinationDeg"); viewModel.updateInputs(inclinationDeg = it) })
+                        Row(
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .toggleable(value = uiState.leanAgainstH, role = Role.Switch, onValueChange = { viewModel.updateInputs(leanAgainstH = it) })
+                                .padding(top = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                AppText(stringResource(R.string.column_lean_label), style = MaterialTheme.typography.labelLarge)
+                                AppText(stringResource(R.string.column_lean_sub), style = MaterialTheme.typography.labelSmall)
+                            }
+                            Switch(checked = uiState.leanAgainstH, onCheckedChange = null)
+                        }
+                    }
+                }
+            }
+
+            item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     ValidatedNumberField(form, "mxD", uiState.mxD, stringResource(R.string.column_moment_mx_dead), { form.clear("mxD"); viewModel.updateInputs(mxD = it) }, Modifier.weight(1f))
                     ValidatedNumberField(form, "mxL", uiState.mxL, stringResource(R.string.column_moment_mx_live), { form.clear("mxL"); viewModel.updateInputs(mxL = it) }, Modifier.weight(1f))
@@ -820,6 +848,11 @@ private fun ColumnResultCard(result: CalculatorEngine.ColumnResult) {
                     null -> if (result.isSlender) stringResource(R.string.column_slender_tag) else stringResource(R.string.column_short_tag)
                 }
                 ResultDataRow(stringResource(R.string.column_slenderness), "${String.format("%.1f", result.slenderness)} ($band)")
+            }
+            if (result.inclinationDeg > 0.0) {
+                ResultDataRow(stringResource(R.string.column_inclination_row), "${String.format("%.2f", result.inclinationDeg)}\u00B0")
+                ResultDataRow(stringResource(R.string.column_axis_length_row), "${String.format("%.1f", result.axisLengthMm)} mm")
+                ResultDataRow(stringResource(R.string.column_shear_on_axis_row), "${String.format("%.1f", result.shearOnAxisKn)} kN")
             }
             if (result.mx != 0.0 || result.my != 0.0) {
                 ResultDataRow(stringResource(R.string.column_applied_mxmy), "${result.mx} / ${result.my} kN.m")

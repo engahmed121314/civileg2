@@ -2618,6 +2618,12 @@
     <string name="column_slenderness">النحافة</string>
     <string name="column_slender_tag">نحيف</string>
     <string name="column_short_tag">قصير</string>
+    <string name="column_inclination_label">الميل عن الرأسي (درجة)</string>
+    <string name="column_lean_label">الميل عكس الاتجاه الأفقي للإطار</string>
+    <string name="column_lean_sub">مغلق: القمة تتحرك في الاتجاه الأفقي. مفتوح: عكسه. يغيّر إشارة القص الناتج عن الحمل الرأسي.</string>
+    <string name="column_inclination_row">الميل عن الرأسي</string>
+    <string name="column_axis_length_row">طول العنصر على محوره</string>
+    <string name="column_shear_on_axis_row">القص من الحمل الرأسي</string>
     <string name="column_not_permitted_tag">غير مسموح</string>
     <string name="column_applied_mxmy">العزمان المطبقان Mx / My</string>
     <string name="column_cost_unavailable">غير متاح (لا يوجد أساس سعر)</string>
