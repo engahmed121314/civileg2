@@ -82,6 +82,42 @@ class EcpWeldSampleUiTest {
      * the page is written into failures. An empty delta means the click never reached the page; a non-empty one is
      * the page's own refusal, quoted.
      */
+    /** Every required-input message the page can print under the design button, in this build's language. */
+    private fun demandErrorTexts(): List<String> = listOf(
+        R.string.steel_err_bolt_shear, R.string.steel_err_bolt_tension, R.string.steel_err_bolt_zero_load,
+        R.string.steel_err_weld_force, R.string.steel_err_bolt_diameter, R.string.steel_err_bolt_count,
+        R.string.steel_err_plate_thickness, R.string.steel_err_fu_plate, R.string.steel_err_weld_size,
+        R.string.steel_err_weld_length
+    ).map { en(it) }
+
+    /** The demand-error lines present in a set of texts, or "none". */
+    private fun demandErrorsIn(texts: Set<String>): String {
+        val wanted = demandErrorTexts()
+        val hit = texts.filter { t -> wanted.any { w -> t.contains(w) } }
+        return if (hit.isEmpty()) "none" else hit.joinToString(" | ")
+    }
+
+    /**
+     * Invokes the connection card's design handler and records what the page did with it.
+     *
+     * Revision 2 of this test found the tap was a silent no-op on the first device run, and revision 3 fixed the
+     * kit so the page scrolls and a click target is brought into view first. On run 47572004164 the page scrolled
+     * (the button is on screen with the list's empty bottom below it) and the tap still added nothing, so this
+     * revision removes touch delivery from the question: the button's OnClick semantics action is invoked directly.
+     * That splits page from click delivery in one run:
+     *   - card appears: the handler was always fine and touch delivery is the whole fault;
+     *   - a demand-error line and no card: the handler runs and the page's own required-input gate refused, which
+     *     is a page finding and the line names the field;
+     *   - nothing at all: the OnClick action is not the button's handler, or the node resolved by label is not the
+     *     button.
+     *
+     * The scroll is kept and the node's bounds are checked against the root before the action is invoked, so a
+     * genuinely off-screen button still fails loudly instead of quietly passing.
+     *
+     * The text added by the tap is read twice: right after the action, and again after the results-card scroll,
+     * because a refusal rendered below the fold is not composed at the first read and would otherwise be reported
+     * as the tap adding nothing.
+     */
     private fun design(case: String) {
         val before = k.screenTexts()
         val label = k.R_("steel_design_connection")
@@ -93,18 +129,33 @@ class EcpWeldSampleUiTest {
             return
         }
         k.hideKeyboard()
-        // The kit's tapClickable now brings its target into view before clicking. Clicking the node directly here
-        // would repeat the silent no-op this revision exists to fix: on device run 47567095106 the button was
-        // composed just below the fold and the click landed past the content viewport, on the bottom nav bar.
-        k.tapClickable(label)
+        val node = rule.onAllNodes(clickable)[0]
+        runCatching { node.performScrollTo() }
+        rule.waitForIdle()
+        val bounds = node.fetchSemanticsNode().boundsInRoot
+        val root = runCatching { rule.onRoot().fetchSemanticsNode().boundsInRoot }.getOrNull()
+        val inside = root == null || (bounds.left >= root.left - 1f && bounds.top >= root.top - 1f &&
+            bounds.right <= root.right + 1f && bounds.bottom <= root.bottom + 1f)
+        if (!inside) {
+            k.failures += "DESIGN $case: the design button is outside the window before the tap, node " + bounds +
+                " against root " + root + ", so this case cannot be verified"
+            k.shot("FAILED-design-$case"); k.dump("FAILED-design-$case")
+            return
+        }
+        node.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         rule.waitForIdle()
         k.waitTextChanged(before, 3000)
         val afterTap = k.screenTexts()
         val appeared = runCatching { k.waitVisible(k.R_("steel_welded_results"), 15000) }.isSuccess
         if (!appeared) {
-            val delta = (afterTap - before).take(12).joinToString(" | ")
-            k.failures += "DESIGN $case: no weld results card after the design tap; text the tap added to the page: [" + delta + "]"
+            val deltaTap = (afterTap - before).take(12).joinToString(" | ")
+            val deltaScroll = (k.screenTexts() - before).take(12).joinToString(" | ")
+            val errsNow = demandErrorsIn(k.screenTexts())
             k.shot("FAILED-design-$case"); k.dump("FAILED-design-$case")
+            val errsDump = demandErrorsIn(k.lastDump.lines().toSet())
+            k.failures += "DESIGN $case: no weld results card after the design action; text added right after it: [" +
+                deltaTap + "]; text added after the results-card scroll: [" + deltaScroll + "]; demand-error on screen: [" +
+                errsNow + "]; demand-error in dump: [" + errsDump + "]"
         }
         k.toTop(); k.shot("$case-view"); k.dump("$case-result")
     }
