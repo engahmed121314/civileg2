@@ -757,6 +757,7 @@
     <string name="fs_slab_thk">Slab Thk (mm)</string>
     <string name="fs_col_width">Col Width (mm)</string>
     <string name="fs_col_depth">Col Depth (mm)</string>
+    <string name="fs_preliminary_heading">PRELIMINARY - a required check could not be computed, so this design is not confirmed (reasons below)</string>
     <string name="fs_drop_panel">Drop Panel Configuration</string>
     <string name="fs_drop_thk">Drop Thickness (mm)</string>
     <string name="fs_drop_size_x">Drop Width X (mm)</string>
