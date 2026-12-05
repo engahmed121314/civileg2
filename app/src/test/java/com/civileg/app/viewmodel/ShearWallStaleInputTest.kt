@@ -37,10 +37,10 @@ class ShearWallPdfRowsTest {
         val res = com.civileg.app.domain.calculations.ecp.ECPShearWall().designWall(ecpInput)
         val rows = shearWallPdfResults(st, res)
         assertFalse(rows.containsKey("Thickness check bw >= hu/10"))
-        assertEquals("-", rows["hu / bw"])   // no hu: no ratio exists, so the row carries no figure
+        assertFalse(rows.containsKey("hu / bw"))   // no hu: no ratio exists, so no row prints
         val inputs = shearWallPdfInputs(st)
         assertEquals("3200 mm", inputs["Effective depth d (Eq 6-65)"])
-        assertEquals("not entered", inputs["Clear storey height hu"])
+        assertFalse(inputs.containsKey("Clear storey height hu"))   // a blank optional input prints no line
         assertTrue(inputs.containsKey("f'cu"))
         assertTrue(res.safetyChecks.any { it.name.startsWith("Wall shear") })
         assertFalse(rows.containsKey("Wall shear"))   // the row comes from the check list, so no NOT ASSESSED placeholder

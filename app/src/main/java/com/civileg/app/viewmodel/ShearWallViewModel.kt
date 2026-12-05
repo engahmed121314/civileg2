@@ -77,8 +77,9 @@ internal fun shearWallPdfInputs(state: ShearWallUiState): Map<String, String> {
         "Design Code" to state.designCode
     ).toMutableMap().also { m ->
         if (state.designCode == "ECP") {
-            m["Effective depth d (Eq 6-65)"] = if (state.shearDepth.isBlank()) "not entered" else "${state.shearDepth} mm"
-            m["Clear storey height hu"] = if (state.clearHeight.isBlank()) "not entered" else "${state.clearHeight} mm"
+            // A blank optional input prints no line: the table lists what was entered, not what was not.
+            if (state.shearDepth.isNotBlank()) m["Effective depth d (Eq 6-65)"] = "${state.shearDepth} mm"
+            if (state.clearHeight.isNotBlank()) m["Clear storey height hu"] = "${state.clearHeight} mm"
         }
     }
     return inputsMap
@@ -92,21 +93,20 @@ internal fun shearWallPdfResults(state: ShearWallUiState, res: ShearWallResult):
     resultsMap["Code basis"] = if (state.designCode == "ACI") "ACI 318-14 evaluated from SBC 304-CR-18 text" else state.designCode
     resultsMap["Vertical Rebar"] = "${res.verticalReinforcement.bars}Φ${res.verticalReinforcement.diameter} @ ${res.verticalReinforcement.spacing}mm"
     resultsMap["Horizontal Rebar"] = "${res.horizontalReinforcement.bars}Φ${res.horizontalReinforcement.diameter} @ ${res.horizontalReinforcement.spacing}mm"
-    when {
-        res.boundaryElementReinforcement != null -> resultsMap["Boundary Element"] = res.boundaryElementType.displayName
-        state.wallType == WallType.ORDINARY -> resultsMap["Boundary Element"] = "n/a (ordinary wall)"
-    }
+    // No boundary element result means no row: an ordinary wall carries no placeholder line for it.
+    res.boundaryElementReinforcement?.let { resultsMap["Boundary Element"] = res.boundaryElementType.displayName }
     resultsMap["Concrete/Story"] = "${"%.3f".format(res.concreteVolumePerStory)} m³"
     // The engine lays out minimum steel; it never designs a bar schedule. The row says so every time, because
     // that basis does not depend on which other inputs were left blank.
     resultsMap["Steel/Story"] = "${"%.1f".format(res.steelWeightPerStory)} kg (indicative bar layout, not designed bars)"
-    resultsMap["Utilization"] = if (res.utilizationRatio.isNaN()) "n/a" else "${(res.utilizationRatio * 100).toInt()}%"
+    // No assessed ratio means no row, not an n/a row.
+    if (!res.utilizationRatio.isNaN()) resultsMap["Utilization"] = "${(res.utilizationRatio * 100).toInt()}%"
     // Rows that exist for one code only are shown for that code only (the hu/bw thickness row is ECP-only in the engine).
     if (state.designCode == "ECP") {
         if (res.safetyChecks.any { it.name.startsWith("Thickness (hu/bw") }) {
             resultsMap["Thickness check bw >= hu/10"] = if (res.slendernessOk) "PASS" else "FAIL"
         }
-        resultsMap["hu / bw"] = if (res.slendernessRatio > 0.0) String.format("%.1f", res.slendernessRatio) else "-"
+        if (res.slendernessRatio > 0.0) resultsMap["hu / bw"] = String.format("%.1f", res.slendernessRatio)
     }
     // A check that produced no row prints no row: no status text stands in for it.
     return resultsMap
