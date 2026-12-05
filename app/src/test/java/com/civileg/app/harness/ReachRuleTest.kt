@@ -76,4 +76,14 @@ class ReachRuleTest {
         val v = ReachRule.verdict(onTheEdge, window, listOf(bar))
         assertTrue(v.text(), v.reachable)
     }
+
+    @Test
+    fun stuckImeIsReportedAsItsOwnCaseNotAsUnderTheKeyboard() {
+        // The failing flat slab field: bottom of the page, IME visible, and the harness asked it to go.
+        val node = ReachRect(42f, 1790f, 1038f, 1916f)
+        val window = ReachRect(0f, 0f, 1080f, 1920f)
+        val v = ReachRule.verdict(node, window, emptyList(), keyboardTop = 1200f, imeDismissFailed = true)
+        assertFalse(v.text(), v.reachable)
+        assertEquals(ReachCase.IME_NOT_DISMISSED, v.case)
+    }
 }
