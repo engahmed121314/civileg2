@@ -3,6 +3,7 @@ package com.civileg.app
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import androidx.annotation.StringRes
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
