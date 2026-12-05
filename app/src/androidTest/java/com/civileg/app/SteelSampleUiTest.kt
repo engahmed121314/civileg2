@@ -200,7 +200,7 @@ class SteelSampleUiTest {
         val pfd = k.instrumentation.uiAutomation.executeShellCommand("logcat -d -t 1500 -v brief")
         val text = ParcelFileDescriptor.AutoCloseInputStream(pfd).bufferedReader().use { it.readText() }
         val keys = listOf("EnglishPdfReporter", "ExportManager", "AndroidRuntime", "System.err", "FATAL", "civileg")
-        text.lineSequence().filter { line -> keys.any { line.contains(it, true) } }.takeLast(tail).joinToString("\n")
+        text.lineSequence().filter { line -> keys.any { line.contains(it, true) } }.toList().takeLast(tail).joinToString("\n")
     }.getOrDefault("(logcat unavailable)")
 
     /**
