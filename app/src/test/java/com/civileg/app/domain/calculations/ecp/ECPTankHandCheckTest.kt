@@ -14,13 +14,13 @@ import org.junit.Test
  *   Wall: t = max(H/10, 250) = 300 mm; cover 25 mm (Table 4-13, Section 3, fcu > 25)
  *     M = 9.81*2.7^3/6 = 32.18 ; Mu = 1.4*M = 45.05 kNm/m
  *     Φ12: d = 269; K = 45.05e6/(30*1000*269^2) = 0.02075; z = 262.6; betaCr = 0.83 (fy 420, 12 mm)
- *     As = 45.05e6/(0.83*(420/1.15)*262.6) = 566.0 mm2 ; rho_min = 0.1875% -> 562.5 ; 5Φ12 = 565.5
+ *     As = 45.05e6/(0.83*(420/1.15)*262.6) = 566.0 mm2 ; rho_min = 0.15% (Table 6-14, fcu <= 30) -> 450 ; 5Φ12 = 565.5
  *     n = 6 -> spacing 160 -> provided 706.9
- *     horizontal: max(562.5, 5Φ10 = 392.7) = 562.5 -> Φ10 n = 8, spacing 120
+ *     horizontal (6-5-2-2-2): 0.25% total -> 0.25%*1000*300/2 = 375 per face ; max(375, 5Φ10 = 392.7) = 392.7
  *     shear: Vu = 1.4*9.81*2.7^2/2 = 50.06 ; Vc = 0.16*sqrt(30/1.5)*1000*269/1000 = 192.5
  *   Base floor: tf = 5000/16 = 312.5 -> 325 ; wf = 0.325*25 + 9.81*2.7 = 34.61 kN/m2 ; alpha = 0.5 (square)
  *     M_span = 0.5*34.61*25/8 - 32.18 = 21.90 ; M_support = 32.18 -> governs ; Mu = 45.05
- *     d = 325-25-6 = 294 ; As,flex = 515.8 ; rho_min = 0.19688% -> 639.8 governs ; n = 6 -> 160 -> 706.9
+ *     d = 325-25-6 = 294 ; As,flex = 515.8 ; rho_min = 0.15% -> 487.5 ; 5Φ12 = 565.5 governs
  */
 class ECPTankHandCheckTest {
     private val r = ECPTank().calculateTank(5000.0, 5000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.RECTANGULAR_ELEVATED, floorSupportConfirmed = true)
@@ -40,8 +40,10 @@ class ECPTankHandCheckTest {
     }
 
     @Test fun wallHorizontalSteelIsTheSourcedMinimum() {
+        // 5Φ10/m (392.7 mm2/m) governs over 0.25%*1000*300/2 = 375 mm2/m; the exact bar count at that knife edge is not asserted
         assertEquals(10.0, r.wallReinforcement.tiesDiameter, 1e-9)
-        assertEquals(120.0, r.wallReinforcement.tiesSpacing, 1e-9)
+        val provided = (1000.0 / r.wallReinforcement.tiesSpacing) * Math.PI * 10.0 * 10.0 / 4.0
+        assertTrue("horizontal provided=$provided", provided >= 392.6)
     }
 
     @Test fun wallShear() {
@@ -53,9 +55,9 @@ class ECPTankHandCheckTest {
 
     @Test fun baseFloorStripModel() {
         assertEquals(32.18, r.maxMomentBase, 0.01)   // support moment governs (span 21.90)
-        assertEquals(639.8, r.baseReinforcement.astRequired, 0.5)
+        assertEquals(565.5, r.baseReinforcement.astRequired, 0.5)   // 5Φ12 governs over 0.15% (487.5) and As,flex 515.8
         assertEquals(12.0, r.baseReinforcement.barDiameter, 1e-9)
-        assertEquals(160.0, r.baseReinforcement.spacing, 1e-9)
+        assertTrue(r.baseReinforcement.astProvided >= r.baseReinforcement.astRequired - 1e-6)
     }
 
     private fun elevated(h: Double = 3000.0, hw: Double = 2700.0, fy: Double = 420.0, confirmed: Boolean = true) =
@@ -151,9 +153,14 @@ class ECPTankHandCheckTest {
         assertEquals(0.93, e.betaCr(12.0, 350.0), 1e-9)
         assertEquals(1.00, e.betaCr(16.0, 240.0), 1e-9)
         assertFalse(e.betaCrTabulated(400.0))
-        assertEquals(0.0015, e.rhoMinSection3(150.0), 1e-12)
-        assertEquals(0.001875, e.rhoMinSection3(300.0), 1e-12)
-        assertEquals(0.003, e.rhoMinSection3(700.0), 1e-12)
+        // Table 6-14 (printed 6-62), bending row: no thickness band
+        assertEquals(0.0025, e.rhoMinTable614(240.0, 30.0), 1e-12)
+        assertEquals(0.0015, e.rhoMinTable614(400.0, 30.0), 1e-12)
+        assertEquals(0.0015, e.rhoMinTable614(420.0, 25.0), 1e-12)
+        assertEquals(0.00165, e.rhoMinTable614(400.0, 35.0), 1e-12)
+        assertEquals(0.0018, e.rhoMinTable614(400.0, 40.0), 1e-12)
+        assertEquals(0.0018, e.rhoMinTable614(400.0, 50.0), 1e-12)
+        assertTrue(runCatching { e.rhoMinTable614(300.0, 30.0) }.isFailure)
         assertEquals(30.0, e.coverSection3(25.0), 1e-9)
     }
 }

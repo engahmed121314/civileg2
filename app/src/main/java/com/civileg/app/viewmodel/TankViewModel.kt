@@ -123,7 +123,7 @@ class TankViewModel @Inject constructor(
             com.civileg.app.domain.entities.DesignCode.ECP -> listOfNotNull(
                 "COVER: ECP 203-2025 TABLE 4-13 (SECTION 3, WATER-RETAINING).",
                 "LIQUID LOAD FACTOR 1.4: ECP 203-2025 EQ 3-3.".takeIf { rectangular },
-                "MIN STEEL PER FACE AND DIRECTION: ECP 203-2025 CL 4-3-2-4 E-1.".takeIf { rectangular },
+                "MIN STEEL (WALL, TENSION SIDE): ECP 203-2025 6-5-2-2-1, TABLE 6-14 (PRINTED 6-61, 6-62).".takeIf { rectangular },
                 "MIN STEEL: APP VALUE, ECP 203-2025 CLAUSE NOT LOCATED.".takeIf { !rectangular },
                 "CRACK CONTROL BETA-CR: ECP 203-2025 TABLES 4-14 / 4-15.".takeIf { rectangular },
                 "CRACK WIDTH CHECK NOT COMPUTED (NO LOCATED CLAUSE).".takeIf { !rectangular }

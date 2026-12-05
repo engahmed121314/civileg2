@@ -32,7 +32,7 @@ class ECPTankFixAuditCTest {
 
     @Test
     fun rectangularWall_minSteel_isFlexuralMinimumOrFiveBars() {
-        // Bending wall: rho_min(t=300) = 0.0015+0.0015*(100/400) = 0.001875 -> 562.5 mm2/m; 5 bars 12 mm = 565.5 mm2/m governs.
+        // Bending wall: rho_min (Table 6-14, fy 420, fcu 30) = 0.0015 -> 450 mm2/m; 5 bars 12 mm = 565.5 mm2/m governs.
         // (The printed 6-61 tension-member minimum 0.4%/0.8% applies to the hoop steel of the circular wall, tested below.)
         val r = engine.calculateTank(6000.0, 4000.0, 3000.0, 2500.0, 30.0, 420.0, TankType.RECTANGULAR_GROUND)
         assertTrue("asRequired=${r.wallReinforcement.astRequired}", r.wallReinforcement.astRequired >= 565.4)
