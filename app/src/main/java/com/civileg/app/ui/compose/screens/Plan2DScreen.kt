@@ -403,12 +403,14 @@ private fun PlanCanvas(
                     val colour = if (e.kind == PlanElementKind.COLUMN) colColor else ftgColor
                     drawRect(colour, Offset(centre.x - w / 2f, centre.y - h / 2f), Size(w, h), style = Stroke(2f))
                     if (drawLabels) {
-                        // A column's mark sits on its own outline; a footing's mark sits inside its box, so no
-                        // mark can reach the axis letters or a neighbour's bay dimension however tight the grid.
+                        // A column's mark sits beside its outline, never on it: at a 7x7 fit the column is about
+                        // 6 px and a mark drawn over it is a blob. A footing's mark sits inside its box, lifted
+                        // clear of the border so it cannot read as part of the outline, and is left off when the
+                        // box is too small to hold it - the legend carries every mark either way.
                         if (e.kind == PlanElementKind.COLUMN) {
-                            text(e.pageLabel, centre.x - w / 2f, centre.y - h / 2f - 3f, dimPx, labelArgb, android.graphics.Paint.Align.LEFT)
-                        } else {
-                            text(e.pageLabel, centre.x - w / 2f + 3f, centre.y + h / 2f - 3f, dimPx, labelArgb, android.graphics.Paint.Align.LEFT)
+                            text(e.pageLabel, centre.x + w / 2f + 3f, centre.y - h / 2f - 3f, dimPx, labelArgb, android.graphics.Paint.Align.LEFT)
+                        } else if (PlanDrawing.footingMarkFits(w, h, e.pageLabel, dimPx)) {
+                            text(e.pageLabel, centre.x - w / 2f + 2f, centre.y + h / 2f - 3f - dimPx * 0.22f, dimPx, labelArgb, android.graphics.Paint.Align.LEFT)
                         }
                     }
                 }
