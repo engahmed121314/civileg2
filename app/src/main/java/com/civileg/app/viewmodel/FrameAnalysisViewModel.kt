@@ -815,7 +815,7 @@ class FrameAnalysisViewModel @Inject constructor(
                     val concreteDesignResults = if (concreteMembers.isNotEmpty()) {
                         ConcreteFrameDesign.designAllConcreteMembers(
                             members, analysisResult.memberEndForces, analysisResult.memberDiagrams, settings.designCode,
-                            analysisResult.loadEnvelopes
+                            analysisResult.loadEnvelopes, nodes, settings.columnBracing
                         )
                     } else emptyList()
 

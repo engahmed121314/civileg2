@@ -327,6 +327,8 @@ object ElementDxfDrawings {
         tieSpacingMm: Double,
         fyMpa: Double,
         reviewNotes: List<String> = emptyList(),
+        /** English warnings that change how the sheet is read; the caller passes exportWarnings(...). Empty prints no block. */
+        warnings: List<String> = emptyList(),
         /** 0 = the full sheet (export, PDF, All view). 1 = elevation only, 2 = cross-section only, 3 = bar shapes and schedule only: same drawing code, so every part equals the full sheet. Parts have no frame or title block. */
         part: Int = 0
     ): DxfDrawable = DxfDrawable { ex ->
@@ -504,7 +506,7 @@ object ElementDxfDrawings {
             val pct = tieVol / (widthMm * depthMm * 1000.0) * 100.0
             tieNotes += "ECP 203-2025 (6-4-7 h): tie volume per metre ${String.format(java.util.Locale.US, "%.2f", pct)}% of the concrete volume, at least 0.25%: " + if (pct >= 0.25) "OK" else "NOT SATISFIED"
         }
-        if (part == 0) ex.notes(title, panelLeft + panelW, H, "b x h = ${fmt(widthMm)} x ${fmt(depthMm)}  H = ${fmt(heightMm)} mm", "", reviewNotes.filterNot { it.startsWith("Ties drawn at one spacing") } + "Ties drawn at one spacing along the height." + tieNotes)
+        if (part == 0) ex.notes(title, panelLeft + panelW, H, "b x h = ${fmt(widthMm)} x ${fmt(depthMm)}  H = ${fmt(heightMm)} mm", "", reviewNotes.filterNot { it.startsWith("Ties drawn at one spacing") } + "Ties drawn at one spacing along the height." + tieNotes + warningLines(warnings))
     }
 
     /** Beam elevation: span outline with top/bottom bars and stirrup ticks. */
@@ -541,7 +543,9 @@ object ElementDxfDrawings {
         mainBarDiaMm: Double,
         mainBarCount: Int,
         tieDiaMm: Double,
-        tieSpacingMm: Double
+        tieSpacingMm: Double,
+        /** English warnings that change how the sheet is read; the caller passes exportWarnings(...). Empty prints no block. */
+        warnings: List<String> = emptyList()
     ): DxfDrawable = DxfDrawable { ex ->
         val rr = diameterMm / 2.0
         val ox = sectionLeftBand(diameterMm, diameterMm)
@@ -559,6 +563,7 @@ object ElementDxfDrawings {
             diameterMm,
             "TIES Ø${fmt(tieDiaMm)} @ ${fmt(tieSpacingMm)} mm",
             "MAIN ${mainBarCount}Ø${fmt(mainBarDiaMm)}",
+            summaryLines = warningLines(warnings),
             topGap = sectionDimBand(diameterMm, diameterMm),
             titleBelowNotes = true
         )
@@ -573,7 +578,9 @@ object ElementDxfDrawings {
         mainBarDiaMm: Double,
         mainBarCount: Int,
         tieDiaMm: Double,
-        tieSpacingMm: Double
+        tieSpacingMm: Double,
+        /** English warnings that change how the sheet is read; the caller passes exportWarnings(...). Empty prints no block. */
+        warnings: List<String> = emptyList()
     ): DxfDrawable = DxfDrawable { ex ->
         val ox = sectionLeftBand(widthMm, depthMm)
         ex.rect(ox, 0.0, widthMm, depthMm, "COLUMNS")
@@ -587,6 +594,7 @@ object ElementDxfDrawings {
             depthMm,
             "TIES Ø${fmt(tieDiaMm)} @ ${fmt(tieSpacingMm)} mm",
             "MAIN ${mainBarCount}Ø${fmt(mainBarDiaMm)}",
+            summaryLines = warningLines(warnings),
             topGap = sectionDimBand(widthMm, depthMm),
             titleBelowNotes = true
         )
@@ -1763,7 +1771,9 @@ object ElementDxfDrawings {
         tieDiaMm: Double,
         tieSpacingMm: Double,
         /** Explanation lines printed in the sheet's notes block; the block grows to hold every one, none is cut. */
-        notes: List<String> = emptyList()
+        notes: List<String> = emptyList(),
+        /** English warnings that change how the sheet is read; the caller passes exportWarnings(...). Empty prints no block. */
+        warnings: List<String> = emptyList()
     ): DxfDrawable = DxfDrawable { ex ->
         // Same pattern parse as the on-screen drawing.
         val parts = pattern.lowercase().split("x")
@@ -1808,7 +1818,7 @@ object ElementDxfDrawings {
             planY + capWidthMm + th * 9.0,
             "CAP ${fmt(capLengthMm)} x ${fmt(capWidthMm)} x ${fmt(capThicknessMm)} mm, $pattern",
             if (capBars > 0 && capBarDiaMm > 0.0) "CAP BOTTOM $capBars x Ø${fmt(capBarDiaMm)}" + (if (capBarSpacingMm > 0.0) " @ ${fmt(capBarSpacingMm)} mm" else "") else "CAP REINFORCEMENT: NOT DEFINED",
-            notes
+            notes + warningLines(warnings)
         )
     }
 
@@ -2314,7 +2324,9 @@ object ElementDxfDrawings {
         /** Hydrostatic pressure at the base from the engine (kN/m2); 0 = not drawn. */
         basePressureKpa: Double = 0.0,
         /** Code lines for the notes block (clause or table the value comes from). */
-        codeRefs: List<String> = emptyList()
+        codeRefs: List<String> = emptyList(),
+        /** English warnings that change how the sheet is read (caller passes exportWarnings). */
+        warnings: List<String> = emptyList()
     ): DxfDrawable = DxfDrawable { ex ->
         val showBars = view == SheetView.ALL || view == SheetView.REINFORCEMENT
         val showDims = view == SheetView.ALL || view == SheetView.SECTION || view == SheetView.PRESSURE
@@ -2407,7 +2419,7 @@ object ElementDxfDrawings {
                 "WALL MAIN Ø${fmt(barDiaMm)} @ ${fmt(barSpacingMm)}, COVER ${fmt(c)} mm.",
             ) + (if (hDraw) listOf("WALL HORIZONTAL Ø${fmt(wallHDiaMm!!)} @ ${fmt(wallHSpacingMm!!)} EACH FACE (SHOWN AS DOTS).") else emptyList()) + listOf(
                 "BARS ARE DRAWN STRAIGHT. ANCHORAGE, LAPS AND BENDS BY THE DETAILER. PRELIMINARY."
-            ) + codeRefs,
+            ) + codeRefs + warningLines(warnings),
             topGap = dim * 5.0
         )
     }
@@ -2472,7 +2484,9 @@ object ElementDxfDrawings {
         padMesh(0.0, 0.0, pad1.lengthMm, pad1.widthMm, pad1.bars)
         padMesh(x2 - pad2.lengthMm / 2.0, 0.0, pad2.lengthMm, pad2.widthMm, pad2.bars)
         ex.addDimensionH(0.0, pad1.lengthMm, planCy - maxW / 2.0 - th * 3.0, fmt(pad1.lengthMm), offset = th * 2.0)
-        ex.addDimensionH(x1, x2, planCy - maxW / 2.0 - th * 6.5, fmt(distanceMm), offset = th * 5.5)
+        // The column-centre dimension sits below the pad-length dimensions, and its extension lines stop one
+        // dimension text height short of them: at offset th * 5.5 they ran through the pad-2 length text.
+        ex.addDimensionH(x1, x2, planCy - maxW / 2.0 - th * 6.5, fmt(distanceMm), offset = th * 2.8)
         ex.addDimensionH(x2 - pad2.lengthMm / 2.0, planRight, planCy - maxW / 2.0 - th * 3.0, fmt(pad2.lengthMm), offset = th * 2.0)
         ex.addText(0.0, planCy - maxW / 2.0 - th * 9.0, "PAD 1 ${fmt(pad1.lengthMm)} x ${fmt(pad1.widthMm)} x ${fmt(pad1.thicknessMm)}   PAD 2 ${fmt(pad2.lengthMm)} x ${fmt(pad2.widthMm)} x ${fmt(pad2.thicknessMm)} mm", th * 0.9, "TEXT")
 
@@ -2575,7 +2589,9 @@ object ElementDxfDrawings {
         widthMm: Double,
         webThicknessMm: Double,
         flangeThicknessMm: Double,
-        summaryLines: List<String> = emptyList()
+        summaryLines: List<String> = emptyList(),
+        /** English warnings that change how the sheet is read; the caller passes exportWarnings(...). Empty prints no block. */
+        warnings: List<String> = emptyList()
     ): DxfDrawable = DxfDrawable { ex ->
         val canvasW = maxOf(widthMm, heightMm * 2.6)
         ex.sheetFrame(canvasW, heightMm)
@@ -2590,7 +2606,7 @@ object ElementDxfDrawings {
         ex.notes(
             title, canvasW, heightMm,
             "h=${fmt(heightMm)} b=${fmt(widthMm)} mm", "tw=${fmt(webThicknessMm)} tf=${fmt(flangeThicknessMm)} mm",
-            summaryLines
+            summaryLines + warningLines(warnings)
         )
     }
 
@@ -3123,6 +3139,10 @@ object ElementDxfDrawings {
         for (c in 1 until colX.size) ex.addLine2D(colX[c], tTop, colX[c], tTop - rowH * (shapes.size + 1), "DIMENSIONS")
     }
 
+    /** The WARNINGS block of a sheet's notes: one entry per warning; notes() wraps long lines, never cuts them. */
+    private fun warningLines(warnings: List<String>): List<String> =
+        if (warnings.isEmpty()) emptyList() else listOf("WARNINGS:") + warnings.map { "- $it" }
+
     private fun DxfExporter.notes(
         title: String,
         widthMm: Double,
@@ -3135,19 +3155,15 @@ object ElementDxfDrawings {
     ) {
         val th = (maxOf(widthMm, heightMm * 1.2) / 95.0).coerceIn(15.0, 150.0)
         flushDimensionText(th * 0.85)
-        // Wrap each note to the sheet width. The sheet border is lowered so every line sits inside it, clear of the title block.
-        val maxChars = ((widthMm * 0.6) / (th * 0.7 * 0.62)).toInt().coerceAtLeast(24)
-        val wrapped = summaryLines.flatMap { line ->
-            val out = mutableListOf<String>()
-            var cur = ""
-            line.split(' ').forEach { w ->
-                if (cur.isNotEmpty() && cur.length + 1 + w.length > maxChars) { out.add(cur); cur = w }
-                else cur = if (cur.isEmpty()) w else "$cur $w"
-            }
-            if (cur.isNotEmpty()) out.add(cur)
-            out
-        }
+        // Wrap each note to the room left of the title block, not to the sheet width. The title block starts at
+        // addSheetFrame's `right - blockWidth`, and a note that wraps to 60% of the width runs into it on any sheet
+        // whose block is 55% wide: the steel I-section sheet had a warning line printed across the title block and
+        // the "ALL DIMENSIONS IN MILLIMETRES" note printed over a warning. Both come from this number.
         val pad = (maxOf(widthMm, heightMm) * 0.08).coerceIn(40.0, 260.0)
+        val blockWidth = (widthMm * 0.55).coerceIn(150.0, 2100.0)
+        val notesRight = widthMm + pad - blockWidth   // the title block's left edge, as addSheetFrame places it
+        val maxChars = ((minOf(widthMm * 0.6, notesRight * 0.97)) / (th * 0.7 * 0.62)).toInt().coerceAtLeast(24)
+        val wrapped = summaryLines.flatMap { wrapNoteLine(it, maxChars) }
         val blockH = (widthMm * 0.55).coerceIn(150.0, 2100.0) * 0.28
         val room = pad + blockH + 40.0
         val needed = th * 2.0 + topGap + th * 1.8 + wrapped.size * th * 1.3 + th
@@ -3168,6 +3184,22 @@ object ElementDxfDrawings {
             addText(0.0, y, line, th * 0.7, "TEXT")
             y -= th * 1.3
         }
+    }
+
+    /**
+     * Wrap one note line to [maxChars]. A bulleted line ("- ") hangs its continuation lines under the
+     * bullet text, so a continuation reads as the tail of the warning above and not as a new note.
+     */
+    internal fun wrapNoteLine(line: String, maxChars: Int): List<String> {
+        val out = mutableListOf<String>()
+        val hang = if (line.startsWith("- ")) "    " else ""
+        var cur = ""
+        line.split(' ').forEach { w ->
+            if (cur.isNotEmpty() && cur.length + 1 + w.length > maxChars) { out.add(cur); cur = hang + w }
+            else cur = if (cur.isEmpty()) w else "$cur $w"
+        }
+        if (cur.isNotEmpty()) out.add(cur)
+        return out
     }
 
     /**
@@ -3233,7 +3265,9 @@ object ElementDxfDrawings {
         /** Number of ribs of the panel when known (0 = floor of width / spacing). */
         ribCount: Int = 0,
         /** Multiplies the label, callout and panel text so it reads at A3 print on a large plan. */
-        textScale: Double = 1.6
+        textScale: Double = 1.6,
+        /** English warnings that change how the sheet is read (caller passes exportWarnings). */
+        warnings: List<String> = emptyList()
     ): DxfDrawable = DxfDrawable { ex ->
         require(lxMm > 0 && lyMm > 0 && ribSpacingMm > ribWidthMm && ribWidthMm > 0 && ribHeightMm > 0 && bottomCount > 0 && bottomDiaMm > 0)
         val r = maxOf((ribHeightMm / 3.0).coerceIn(50.0, 110.0), lxMm / 50.0) * textScale.coerceIn(0.5, 3.0)
@@ -3304,7 +3338,9 @@ object ElementDxfDrawings {
         }
         callout(ex, "1", lxMm * 0.30, yb - r * 2.6, lxMm * 0.30, yb, r)
         if (withStir) callout(ex, "S", lxMm * 0.60, elevY + hTot + r * 2.2, lxMm * 0.60, elevY + hTot - coverMm - 10.0, r)
-        ex.addDimensionH(0.0, lxMm, elevY - 420.0, fmt(lxMm), offset = 100.0)
+        // The span dimension sits one text height clear of the mark-1 callout that hangs under the bottom bar:
+        // at elevY - 420 the line ran through the callout text (rib sheet, lint LINE_CROSSES_TEXT).
+        ex.addDimensionH(0.0, lxMm, elevY - 700.0, fmt(lxMm), offset = 100.0)
         // Plan of one panel, true scale: ribs both ways, quarter heads and columns at the corners
         val planY = elevY + hTot + 900.0 + 2.0 * r
         ex.addText(0.0, planY + lyMm + 150.0, if (oneWay) "PLAN (${ribCount} RIBS ALONG THE SPAN)" else "PLAN (ONE PANEL, RIB LAYOUT SCHEMATIC)", r * 0.9, "TEXT")
@@ -3375,6 +3411,7 @@ object ElementDxfDrawings {
         else if (!oneWay) n += "Ribs spanning ${fmt(lyMm)} mm: not computed, concrete outline only"
         n += "Bar schedule: lap length not included, cut lengths are the drawn bar length (lap splices NOT COMPUTED: concrete input is cube strength fcu, no ECP or f'c lap clause is implemented)"
         n += "Section 3:1, plan at true scale, rib positions are a schematic (centred in the panel); cover ${fmt(coverMm)} mm"
-        ex.notes(title, panelLeft + panelW, sheetH, "RIB ${fmt(ribWidthMm)} x ${fmt(hTot)} @ ${fmt(ribSpacingMm)} c/c", "", reviewNotes + n)
+        ex.notes(title, panelLeft + panelW, sheetH, "RIB ${fmt(ribWidthMm)} x ${fmt(hTot)} @ ${fmt(ribSpacingMm)} c/c", "", reviewNotes + n +
+            (if (warnings.isEmpty()) emptyList() else listOf("WARNINGS:") + warnings.map { "- $it" }))
     }
 }

@@ -238,8 +238,40 @@ object FrameAnalysisPdfExporter {
                 document.add(AreaBreak())
                 document.add(styledEnglishParagraph("Concrete Design Results", arabicBold, 14f, bold = true))
                 for (cr in result.concreteDesignResults) {
+                    val col = cr.column
                     document.add(styledEnglishParagraph("${cr.memberName} (#${cr.memberId}) - ${cr.memberType.displayNameEn}", arabicBold, 11f, bold = true).setMarginTop(8f))
                     document.add(styledEnglishParagraph("Section: ${cr.section.width} x ${cr.section.depth} mm | f'c = ${cr.section.fcu} MPa | fy = ${cr.section.fy} MPa", arabicFont, 9f))
+                    if (col != null) {
+                        // Column rows only: no bottom/top bars and no rho_min on b*d for a column.
+                        if (!col.assessed) {
+                            document.add(styledEnglishParagraph(col.reason, arabicFont, 9f))
+                            continue
+                        }
+                        document.add(styledEnglishParagraph(
+                            "N = ${fmt(col.axialKn)} kN compression | M = ${fmt(col.momentKnM)} kN.m | combination ${comboEn(col.governingCombination)} at end ${col.governingEnd}",
+                            arabicFont, 9f))
+                        if (col.maddKnM > 0.0)
+                            document.add(styledEnglishParagraph("Madd = ${fmt(col.maddKnM)} kN.m for slenderness (Eq 6-36, 6-37) | design moment = ${fmt(col.designMomentKnM)} kN.m", arabicFont, 9f))
+                        col.slendernessClass?.let {
+                            document.add(styledEnglishParagraph("Slenderness: ${it.name} | lambda = ${fmt(col.lambda)} | ${col.slendernessBasis}", arabicFont, 9f))
+                        }
+                        document.add(styledEnglishParagraph(
+                            "Steel: ${col.numBars}T${col.barDia.toInt()} = ${String.format("%.0f", col.asProvidedMm2)} mm^2 (required ${String.format("%.0f", col.asRequiredMm2)} mm^2)",
+                            arabicFont, 9f))
+                        if (col.tiesDia > 0.0)
+                            document.add(styledEnglishParagraph("Ties: T${col.tiesDia.toInt()} @ ${col.tiesSpacingMm.toInt()} mm", arabicFont, 9f))
+                        val axialRow = if (col.axialAssessed)
+                            " | Axial: capacity ${fmt(col.axialCapacityKn)} kN, ${String.format("%.0f", col.axialUtilization * 100)}%"
+                        else ""
+                        val shearRow = if (col.shearComputed)
+                            " | Shear: ${fmt(col.shearKn)} kN, ${String.format("%.0f", col.shearUtilization * 100)}%"
+                        else ""
+                        document.add(styledEnglishParagraph(
+                            "Utilization - P-M: ${String.format("%.0f", col.pmUtilization * 100)}%$axialRow$shearRow | ${if (col.isSafe) "SAFE" else "UNSAFE"}",
+                            arabicFont, 9f))
+                        for (w in col.warnings) document.add(styledEnglishParagraph(w, arabicFont, 8f))
+                        continue
+                    }
                     document.add(styledEnglishParagraph("Max M = ${fmt(cr.maxMoment)} kN.m | Max V = ${fmt(cr.maxShear)} kN | N = ${fmt(cr.axialForce)} kN", arabicFont, 9f))
                     if (cr.forcesFromEnvelope) {
                         document.add(styledEnglishParagraph("Governing combination - M: ${comboEn(cr.governingMomentCombination)} | V: ${comboEn(cr.governingShearCombination)} | N: ${comboEn(cr.governingAxialCombination)}", arabicFont, 9f))

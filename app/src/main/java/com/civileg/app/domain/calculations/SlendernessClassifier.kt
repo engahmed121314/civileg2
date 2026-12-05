@@ -27,7 +27,11 @@ import kotlin.math.sqrt
  * App choices, not code text (all stated on the page):
  *  - Braced or unbraced is a project INPUT. The test in 6-4-2 (Eq 6-31a/b) needs the bracing walls' Ec Ig and the storey
  *    count, which the plane model does not hold. Default is Unbraced (the larger effective length).
- *  - Ho is the node-to-node length of the column (the clause's definition of the unsupported height was not read).
+ *  - Ho is the CLEAR height of the column, 6-4-5-1: the clear distance between the members that restrain it at each end.
+ *    This model places nodes on member centrelines (the analysis is a centreline frame), so a node sits at the centreline of
+ *    the beam it meets, and the clear length ends at that beam's face: half the beam depth, measured perpendicular to the
+ *    beam, projected along the column axis. At a support there is no member and no deduction. Stated limit: the face is taken
+ *    square to the member axis; a horizontal soffit makes the face an ellipse and the clear length differs slightly.
  *  - a at a joint = sum of column Ec I / L over the columns that meet the node, divided by the same sum for the beams that
  *    meet it, clamped to 1..10. Gross I, no cracking. At a Fixed support the value is 1 and at a Pin or Roller support
  *    it is 10. The clause is silent on two things, so these are the APP's rules, not the code's: a beam released at that
@@ -35,8 +39,13 @@ import kotlin.math.sqrt
  *  - Each case gives two He formulas joined by "or"; the clause takes the smaller (main's read, p.6-44, 200 dpi). Both are shown.
  *  - Tables 6-10a and 6-10b (p.6-45) are permitted by the code as an alternative to the alpha formulas for normal
  *    buildings, with end cases 1 to 4. NOT implemented: the case definitions have not been read properly.
- *  - Buckling in the plane of the frame only: t is the column's in-plane dimension (the section depth h in this app's
- *    convention). Out-of-plane buckling is not assessed. Only vertical, rectangular columns are handled.
+ *  - Buckling in the plane of the frame only: t is the side perpendicular to the member axis in the plane of the lean (the
+ *    section depth h in this app's convention). Out-of-plane buckling is not assessed here. The rule for it, which this page
+ *    does not compute: the member is an ordinary vertical column of height H in that direction, lambda_out = K H / the other
+ *    side, and the axis length does not enter it.
+ *  - Inclined members, an assumption stated because the clause is written for a vertical member: Ho is the length along the
+ *    axis, sqrt(H^2 + e^2), and He = K Ho with the same K the vertical case uses. lambda = He / t with t as above; the angle
+ *    from vertical does not enter lambda beyond setting which side t is. The lean only lengthens the member K multiplies.
  *  - The added moment Madd = Pu delta (Eq 6-36 onward) is NOT computed here. That is column design, a later patch.
  */
 object SlendernessClassifier {
@@ -65,8 +74,10 @@ object SlendernessClassifier {
         val type = MemberTypeClassifier.classify(m, nodes, members, envelope, code)
         if (type.kind == MemberKind.Wall) return no(SlendernessReason.Wall)
         val exempt = type.treatedAsFlexural
-        if (kotlin.math.abs(m.getCosTheta(nodes)) > 1e-6) return no(SlendernessReason.NotVertical)
-        val ho = m.getLength(nodes) * 1000.0
+        // Ho is the clear length along the member axis, 6-4-5-1: the axis length less the depth of the member that restrains
+        // the column at each end, measured from that member's centreline to its face. The lean does not change the
+        // effective-length factor K: it only lengthens the length K multiplies.
+        val ho = clearLength(m, nodes, members)
         if (ho <= 0.0) return no(SlendernessReason.NoGeometry)
 
         // An exempt column still shows lambda and the limits it is exempted from, so a user can tell it from an unchecked one.
@@ -80,20 +91,112 @@ object SlendernessClassifier {
         val heB: Double = if (braced) ho * (0.85 + 0.05 * aMin) else ho * (2.0 + 0.3 * aMin)           // Eq 6-33b / 6-34b
         // 6-4-5-1, p.6-44: "the smaller of" the two. Braced is then not above Ho; unbraced is then not below Ho.
         val he = if (braced) min(min(heA, heB), ho) else maxOf(min(heA, heB), ho)
-        val t = s.depth  // in-plane side, see the note above
+        // t is the side perpendicular to the axis, in the plane of the lean: the section depth in this app's convention.
+        val t = s.depth
         val lambda = he / t
-        val shortLimit = if (braced) 15.0 else 10.0            // Table 6-7
-        val maxLimit = if (braced) 30.0 else 23.0              // Table 6-8
-        val cls = when {
-            lambda <= shortLimit + 1e-9 -> SlendernessClass.Short
-            lambda <= maxLimit + 1e-9 -> SlendernessClass.Slender
-            else -> SlendernessClass.NotPermitted
-        }
+        val shortLimit = shortLimit(braced)                    // Table 6-7
+        val maxLimit = maxLimit(braced)                        // Table 6-8
+        val cls = classOf(lambda, braced)
         return SlendernessCheck(
             memberId = m.id, assessed = true, bracing = bracing, exemptSmallAxial = exempt, hoMm = ho, alphaI = a1, alphaJ = a2,
             heFormulaAMm = heA, heFormulaBMm = heB, heMm = he, tMm = t, lambda = lambda,
             shortLimit = shortLimit, maxLimit = maxLimit, slendernessClass = cls
         )
+    }
+
+    /**
+     * The same ECP slenderness check for a section that is not part of a modelled frame (the columns page: width, depth,
+     * Pu, M, clear height, no nodes and no beams). The caller resolves Ho and He with its own effective-length input and
+     * passes the side in the buckling direction; this function owns the limits, the lambda comparison and the class, so the
+     * two pages cannot drift apart on Table 6-7, Table 6-8 or the class boundaries.
+     *
+     * He and Ho are millimetres. tMm is the side in the buckling direction (the section depth in this app's convention).
+     * An inclined member is not a special case here: the caller passes Ho as the length along the member axis and the side
+     * in the plane of the lean, exactly as classify() does for a frame member, and the basis printed by the page states it.
+     *
+     * memberId is 0: this check belongs to a section, not to a member of a frame.
+     */
+    fun classifyStandalone(
+        hoMm: Double,
+        heMm: Double,
+        tMm: Double,
+        braced: Boolean,
+        exemptSmallAxial: Boolean = false
+    ): SlendernessCheck {
+        val bracing = if (braced) ColumnBracing.Braced else ColumnBracing.Unbraced
+        if (tMm <= 0.0 || heMm <= 0.0 || hoMm <= 0.0) {
+            return SlendernessCheck(0, assessed = false, reason = SlendernessReason.NoGeometry, bracing = bracing)
+        }
+        val lambda = heMm / tMm
+        val short = shortLimit(braced)
+        val maxL = maxLimit(braced)
+        return SlendernessCheck(
+            memberId = 0, assessed = true, bracing = bracing, exemptSmallAxial = exemptSmallAxial,
+            hoMm = hoMm, alphaI = 0.0, alphaJ = 0.0, heFormulaAMm = heMm, heFormulaBMm = heMm, heMm = heMm,
+            tMm = tMm, lambda = lambda, shortLimit = short, maxLimit = maxL, slendernessClass = classOf(lambda, braced)
+        )
+    }
+
+    /** Table 6-7, short-column limit: braced 15, unbraced 10. */
+    private fun shortLimit(braced: Boolean): Double = if (braced) 15.0 else 10.0
+
+    /** Table 6-8, above which the column is not permitted: braced 30, unbraced 23. */
+    private fun maxLimit(braced: Boolean): Double = if (braced) 30.0 else 23.0
+
+    /** The one place lambda is turned into a class, so every entry point classifies identically. */
+    private fun classOf(lambda: Double, braced: Boolean): SlendernessClass = when {
+        lambda <= shortLimit(braced) + 1e-9 -> SlendernessClass.Short
+        lambda <= maxLimit(braced) + 1e-9 -> SlendernessClass.Slender
+        else -> SlendernessClass.NotPermitted
+    }
+
+    /**
+     * Clear length of a member along its own axis: the node-to-node length less, at each end, the distance from the node to
+     * the face of the member that restrains it there.
+     *
+     * Convention, and the arithmetic depends on it: a node sits on the CENTRELINE of the members that meet it, because the
+     * analysis is a centreline frame. A beam of depth h therefore restrains the column from a distance h/2 from the node,
+     * measured perpendicular to the beam. Projected along the column axis that is (h/2) / |u . n|, with u the column's unit
+     * vector and n the beam's depth direction. For a vertical column under a horizontal beam that is h/2; for a column at
+     * theta from vertical it is (h/2)/cos theta, which is longer, as it must be.
+     *
+     * A member collinear with this one is a continuation, not a restraint, and deducts nothing. A member with no section
+     * (steel, or not yet entered) deducts nothing. A support has no member at all, so nothing is deducted there.
+     * Stated limit: the face is taken square to the member axis. A horizontal soffit makes that face an ellipse, so the
+     * clear length is slightly shorter than a square face would give.
+     */
+    private fun clearLength(m: FrameMember, nodes: List<FrameNode>, members: List<FrameMember>): Double {
+        val axisLength = m.getLength(nodes) * 1000.0
+        val u = unitAxis(m, nodes) ?: return axisLength
+        var deduction = 0.0
+        for (endId in intArrayOf(m.nodeI, m.nodeJ)) {
+            var worst = 0.0
+            for (x in members) {
+                if (x.id == m.id) continue
+                if (x.nodeI != endId && x.nodeJ != endId) continue
+                val depth = x.concreteSection?.depth ?: continue
+                if (depth <= 0.0) continue
+                val v = unitAxis(x, nodes) ?: continue
+                // The restraining member's depth direction is perpendicular to its own axis.
+                val dot = kotlin.math.abs(u.first * (-v.second) + u.second * v.first)
+                if (dot < 1e-6) continue          // collinear: a continuation, not a restraint
+                val d = (depth / 2.0) / dot
+                if (d > worst) worst = d
+            }
+            deduction += worst
+        }
+        val clear = axisLength - deduction
+        return if (clear > 0.0) clear else axisLength
+    }
+
+    /** Unit vector along the member, from node I to node J, in the drawing's plane. */
+    private fun unitAxis(m: FrameMember, nodes: List<FrameNode>): Pair<Double, Double>? {
+        val a = nodes.firstOrNull { it.id == m.nodeI } ?: return null
+        val b = nodes.firstOrNull { it.id == m.nodeJ } ?: return null
+        val dx = b.x - a.x
+        val dy = b.y - a.y
+        val len = sqrt(dx * dx + dy * dy)
+        return if (len > 1e-12) Pair(dx / len, dy / len) else null
     }
 
     private fun ec(s: ConcreteSectionProps) = 4700.0 * sqrt(s.fcu)   // same Ec as the engine, MPa

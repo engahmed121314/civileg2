@@ -142,17 +142,17 @@ class SBCShearWall : ShearWallDesign {
         val horzRebar = sbcShear?.rebar ?: designHorizontalReinforcement(input, VcNominal, d)
         val unassessed = mutableListOf<String>()
         sbcFlex.reason?.let { unassessed.add("Flexure and axial: $it") }
-        unassessed.add("Slenderness: no SBC 304 slenderness limit implemented; not assessed")
-        if (input.wallType == WallType.COUPLED) unassessed.add("Coupling beam (SBC 304 18.10.7): not assessed")
+        unassessed.add("Slenderness: no SBC 304 slenderness limit is applied on this page")
+        if (input.wallType == WallType.COUPLED) unassessed.add("Coupling beam (SBC 304 18.10.7): the beam demand is not computed from the wall analysis")
         if (input.wallType != WallType.ORDINARY) {
             val sigma = if (input.flangeThickness > 0.0) Double.NaN
                 else input.axialLoad * 1000.0 / (bw * Lw) + 6.0 * input.bendingMoment * 1e6 / (bw * Lw * Lw)
             unassessed.add(
-                if (sigma.isNaN()) "Boundary elements (SBC 304 18.10.6.3): flanged wall, effective flange stress not modelled; not assessed"
+                if (sigma.isNaN()) "Boundary elements (SBC 304 18.10.6.3): flanged wall, effective flange stress not modelled"
                 else if (sigma > 0.2 * input.fcu) String.format(
-                    "Special boundary element required by 18.10.6.3 (extreme fibre stress %.1f MPa > 0.2 f'c = %.1f MPa, gross section); detailing 18.10.6.4 not implemented", sigma, 0.2 * input.fcu)
+                    "Special boundary element required by 18.10.6.3 (extreme fibre stress %.1f MPa > 0.2 f'c = %.1f MPa, gross section); detailing to 18.10.6.4 is not applied", sigma, 0.2 * input.fcu)
                 else String.format(
-                    "Special boundary element not required by 18.10.6.3 (%.1f MPa <= 0.2 f'c = %.1f MPa); end detailing 18.10.6.5 not assessed", sigma, 0.2 * input.fcu))
+                    "Special boundary element not required by 18.10.6.3 (%.1f MPa <= 0.2 f'c = %.1f MPa); end detailing to 18.10.6.5 is not applied", sigma, 0.2 * input.fcu))
         }
         if (sbcShear == null) {
             unassessed.add("Wall shear (SBC 304 11.5.4): Vu exceeds the 0.83 sqrt(f'c) h d limit or inputs invalid; see check row")
@@ -196,7 +196,9 @@ class SBCShearWall : ShearWallDesign {
         val totalWeight = vertWeight + horzWeight
 
         // ── 9. Overall safety ──────────────────────────────────────
-        val overallSafe = false  // flexure, axial, slenderness, boundary elements are not assessed (see unassessed)
+        // Derived from the rows that render and the gaps that remain, never set by hand: a failing row is a
+        // failure, an open gap keeps the wall short of safe, and only a clean list with no gaps is safe.
+        val overallSafe = safetyChecks.none { !it.isSafe } && unassessed.isEmpty()
         val maxUtil = Double.NaN
 
         return ShearWallResult(
@@ -277,7 +279,7 @@ class SBCShearWall : ShearWallDesign {
     internal fun sbcFlexure(input: ShearWallInput): SbcFlex {
         if (input.flangeThickness > 0.0) return SbcFlex(null, "L/T flanged wall section is not modelled")
         if (input.wallType != WallType.ORDINARY) {
-            return SbcFlex(null, "special wall: placement of the concentrated end steel is not specified; not assessed")
+            return SbcFlex(null, "special wall: placement of the concentrated end steel is not specified")
         }
         val lw = input.wallLength; val h = input.wallThickness; val fc = input.fcu; val fy = input.fy
         val pu = input.axialLoad; val mu = input.bendingMoment; val cover = input.clearCover
@@ -308,7 +310,7 @@ class SBCShearWall : ShearWallDesign {
             val grid = (0..400).map { i -> 0.5 + (cTop * 3.0 - 0.5) * (i / 400.0) * (i / 400.0) }
             val pts = grid.map { c -> Pair(c, sbcDesignPoint(lw, h, fc, fy, cd.layers, c)) }
             if (pts.zipWithNext().any { (p, q) -> q.second.first < p.second.first - 1e-9 }) {
-                return SbcFlex(null, "phi Pn is not monotonic in c for this section; not assessed")
+                return SbcFlex(null, "phi Pn is not monotonic in c for this section")
             }
             if (pu > phiPnMax) { lastReason = "axial"; continue }
             if (pu > pts.last().second.first) { lastReason = "axial"; continue }
@@ -407,7 +409,7 @@ class SBCShearWall : ShearWallDesign {
             SbcShear(rebar, ShearWallSafetyCheck("Wall shear Vu <= phi Vn ($label 18.10.4)", vu, phiVn, "kN", false), note, null)
         } else {
             SbcShear(rebar, null, note,
-                "Wall shear (SBC 304 18.10.4 / 21.2.4.1): passes with phi = 0.75 but phi = 0.60 applies if Vn is below the shear at Mn; flexure not assessed, so not assessed")
+                "Wall shear (SBC 304 18.10.4 / 21.2.4.1): passes with phi = 0.75 but phi = 0.60 applies if Vn is below the shear at Mn; flexure is not checked here, so no phi is fixed")
         }
     }
 

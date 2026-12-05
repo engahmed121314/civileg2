@@ -459,6 +459,30 @@ fun AppNavigation(
                 composable(AppScreen.Ruler.route) {
                     RulerScreen(onNavigateBack = { navController.popBackStack() })
                 }
+                composable(AppScreen.RebarSubstitution.route) {
+                    RebarSubstitutionScreen(onNavigateBack = { navController.popBackStack() })
+                }
+                composable(AppScreen.ConcreteBatch.route) {
+                    ConcreteBatchScreen(onNavigateBack = { navController.popBackStack() })
+                }
+                composable(AppScreen.PreDimension.route) {
+                    PreDimensionScreen(onNavigateBack = { navController.popBackStack() })
+                }
+                composable(AppScreen.SlopeLevel.route) {
+                    SlopeLevelScreen(onNavigateBack = { navController.popBackStack() })
+                }
+                composable(AppScreen.Earthwork.route) {
+                    EarthworkScreen(onNavigateBack = { navController.popBackStack() })
+                }
+                composable(AppScreen.Formwork.route) {
+                    FormworkScreen(onNavigateBack = { navController.popBackStack() })
+                }
+                composable(AppScreen.Masonry.route) {
+                    MasonryScreen(onNavigateBack = { navController.popBackStack() })
+                }
+                composable(AppScreen.PlasterPaint.route) {
+                    PlasterPaintScreen(onNavigateBack = { navController.popBackStack() })
+                }
                 composable(AppScreen.Plan2D.route) {
                     // The plan belongs to a project, so the tile opens a picker rather than a plan of its own.
                     Plan2DProjectPickerScreen(

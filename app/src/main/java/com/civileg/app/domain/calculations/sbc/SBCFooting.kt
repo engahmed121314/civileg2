@@ -167,6 +167,7 @@ class SBCFooting : FootingDesign {
         codeNotes.add(String.format("One-way shear capacity: %.2f MPa", vc_oneWay))
 
         return FootingDesignResult(
+            code = DesignCode.SBC,
             requiredWidth = roundedWidth,
             requiredLength = roundedLength,
             requiredThickness = footingDepth,
@@ -545,6 +546,7 @@ class SBCFooting : FootingDesign {
         codeNotes.add(CodeReference.SBC.FOOTING_REINFORCEMENT)
 
         return FootingDesignResult(
+            code = DesignCode.SBC,
             requiredWidth = footingWidth,
             requiredLength = footingLength,
             requiredThickness = footingDepth,
@@ -605,6 +607,7 @@ class SBCFooting : FootingDesign {
         )
 
         return FootingDesignResult(
+            code = DesignCode.SBC,
             requiredWidth = sqrt(totalArea) * 1000,
             requiredLength = sqrt(totalArea) * 1000,
             requiredThickness = raftThickness,
@@ -690,6 +693,7 @@ class SBCFooting : FootingDesign {
         codeNotes.add(String.format("Strut angle: %.1f°, Load/pile: %.0f kN", strutAngle, loadPerPile))
         
         return FootingDesignResult(
+            code = DesignCode.SBC,
             requiredWidth = capW,
             requiredLength = capL,
             requiredThickness = capThickness,

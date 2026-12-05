@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.base
 
+import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.LoadCombination
 import com.civileg.app.domain.entities.ReinforcementResult
 import com.civileg.app.domain.entities.ShearCheckResult
@@ -131,7 +132,10 @@ data class FootingDesignResult(
     val transverseReinforcement: List<ReinforcementResult> = emptyList(),
     /** Required checks that could not be computed (no verified method). Non-empty = preliminary result: isSafe covers only the
      *  computed checks, a computed failure still gives isSafe = false and outranks this list. */
-    val assessmentIncomplete: List<String> = emptyList()
+    val assessmentIncomplete: List<String> = emptyList(),
+    /** The design code this result was computed under, set by the engine that computed it and never by a
+     *  screen selection: a drawing or a report reads this field instead of being told the code by its caller. */
+    val code: DesignCode
 )
 
 enum class FootingDirection { SHORT, LONG }

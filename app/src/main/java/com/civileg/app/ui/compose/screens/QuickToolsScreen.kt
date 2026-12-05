@@ -4,6 +4,9 @@ import androidx.compose.foundation.background
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.platform.testTag
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -175,7 +178,7 @@ private fun RebarWeightTab() {
 
 // ── Tab 1: Rebar Substitution ──────────────────────────────
 @Composable
-private fun RebarSubstitutionTab() {
+internal fun RebarSubstitutionTab() {
     var cnt by remember { mutableStateOf("6") }
     var d1 by remember { mutableStateOf("16") }
     var d2 by remember { mutableStateOf("12") }
@@ -262,7 +265,7 @@ private fun DevelopmentLengthTab() {
 
 // ── Tab 3: Concrete Batch ──────────────────────────────────
 @Composable
-private fun ConcreteBatchTab() {
+internal fun ConcreteBatchTab() {
     var vol by remember { mutableStateOf("10.0") }
     var bags by remember { mutableStateOf("7.0") }
     var res by remember { mutableStateOf<QuickToolsEngine.ConcreteBatchResult?>(null) }
@@ -295,7 +298,7 @@ private fun ConcreteBatchTab() {
 
 // ── Tab 4: Pre-Dimensioning ────────────────────────────────
 @Composable
-private fun PreDimensioningTab() {
+internal fun PreDimensioningTab() {
     var type by remember { mutableStateOf("BEAM_SIMPLE") }
     var span by remember { mutableStateOf("6.0") }
     var res by remember { mutableStateOf<QuickToolsEngine.PreDimensioningResult?>(null) }
@@ -303,10 +306,7 @@ private fun PreDimensioningTab() {
     Column(Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         QCard {
             AppText(stringResource(R.string.qt_structural_pre_dimensioning), fontWeight = FontWeight.Bold)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(value = qtDisplay(type), onValueChange = {}, readOnly = true, label = { AppText(stringResource(R.string.qt_member_type)) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp))
-                DropdownSelector(options = types, selected = type, onSelect = { type = it })
-            }
+            QSelect(label = stringResource(R.string.qt_member_type), options = types, selected = type, onSelect = { type = it })
             QInput(stringResource(R.string.qt_span_m), span, { span = it })
             AppButton(label = stringResource(R.string.qt_calculate), onClick = {
                 val s = span.toDoubleOrNull() ?: return@AppButton
@@ -331,7 +331,7 @@ private fun PreDimensioningTab() {
 
 // ── Tab 5: Slope ──────────────────────────────────────────
 @Composable
-private fun SlopeTab() {
+internal fun SlopeTab() {
     var l1 by remember { mutableStateOf("10.0") }
     var l2 by remember { mutableStateOf("10.5") }
     var dist by remember { mutableStateOf("25.0") }
@@ -365,7 +365,7 @@ private fun SlopeTab() {
 
 // ── Tab 6: Masonry ────────────────────────────────────────
 @Composable
-private fun MasonryTab() {
+internal fun MasonryTab() {
     var area by remember { mutableStateOf("20.0") }
     var brick by remember { mutableStateOf("RED_BRICK_25_12_6") }
     var thick by remember { mutableStateOf("HALF_BRICK_12CM") }
@@ -374,14 +374,8 @@ private fun MasonryTab() {
         QCard {
             AppText(stringResource(R.string.qt_brickwork_mortar), fontWeight = FontWeight.Bold)
             QInput(stringResource(R.string.qt_wall_area_m), area, { area = it })
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(value = qtDisplay(brick), onValueChange = {}, readOnly = true, label = { AppText(stringResource(R.string.qt_brick_type)) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp))
-                DropdownSelector(options = QuickToolsEngine.BrickType.values().map { it.name }, selected = brick, onSelect = { brick = it })
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(value = qtDisplay(thick), onValueChange = {}, readOnly = true, label = { AppText(stringResource(R.string.qt_thickness)) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp))
-                DropdownSelector(options = QuickToolsEngine.WallThickness.values().map { it.name }, selected = thick, onSelect = { thick = it })
-            }
+            QSelect(label = stringResource(R.string.qt_brick_type), options = QuickToolsEngine.BrickType.values().map { it.name }, selected = brick, onSelect = { brick = it })
+            QSelect(label = stringResource(R.string.qt_thickness), options = QuickToolsEngine.WallThickness.values().map { it.name }, selected = thick, onSelect = { thick = it })
             AppButton(label = stringResource(R.string.qt_calculate), onClick = {
                 val a = area.toDoubleOrNull() ?: return@AppButton
                 val b = QuickToolsEngine.BrickType.valueOf(brick)
@@ -404,17 +398,14 @@ private fun MasonryTab() {
 
 // ── Tab 7: Formwork ───────────────────────────────────────
 @Composable
-private fun FormworkTab() {
+internal fun FormworkTab() {
     var type by remember { mutableStateOf("VERTICAL_SIDES") }
     var span by remember { mutableStateOf("4.0") }
     var res by remember { mutableStateOf<QuickToolsEngine.FormworkStrippingResult?>(null) }
     Column(Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         QCard {
             AppText(stringResource(R.string.qt_formwork_stripping_time), fontWeight = FontWeight.Bold)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(value = qtDisplay(type), onValueChange = {}, readOnly = true, label = { AppText(stringResource(R.string.qt_element_type)) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp))
-                DropdownSelector(options = QuickToolsEngine.FormworkElementType.values().map { it.name }, selected = type, onSelect = { type = it })
-            }
+            QSelect(label = stringResource(R.string.qt_element_type), options = QuickToolsEngine.FormworkElementType.values().map { it.name }, selected = type, onSelect = { type = it })
             QInput(stringResource(R.string.qt_span_m), span, { span = it })
             AppButton(label = stringResource(R.string.qt_calculate), onClick = {
                 val s = span.toDoubleOrNull() ?: return@AppButton
@@ -472,6 +463,26 @@ private fun qtDisplay(name: String): String = when (name) {
     else -> name
 }
 
+/** One full-width read-only field that opens a menu when tapped. Replaces the old field plus outline button row, whose button took the whole row and squeezed the field to nothing. */
+@Composable
+private fun QSelect(label: String, options: List<String>, selected: String, onSelect: (String) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box(Modifier.fillMaxWidth()) {
+        OutlinedTextField(
+            value = qtDisplay(selected), onValueChange = {}, readOnly = true,
+            label = { AppText(label, fontSize = 13.sp) },
+            trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) },
+            modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)
+        )
+        Box(Modifier.matchParentSize().testTag("qt_select").clickable { expanded = true })
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            options.forEach { opt ->
+                DropdownMenuItem(text = { AppText(qtDisplay(opt)) }, modifier = Modifier.testTag("qt_option"), onClick = { onSelect(opt); expanded = false })
+            }
+        }
+    }
+}
+
 @Composable
 private fun DropdownSelector(
     options: List<String>,
@@ -515,10 +526,7 @@ private fun UnitConverterTab() {
     Column(Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         QCard {
             AppText(stringResource(R.string.qt_unit_converter), fontWeight = FontWeight.Bold)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(value = qtDisplay(qtyType), onValueChange = {}, readOnly = true, label = { AppText(stringResource(R.string.qt_quantity)) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp))
-                DropdownSelector(options = types, selected = qtyType, onSelect = { qtyType = it; fromUnit = QuickToolsEngine.unitsFor(QuickToolsEngine.QuantityType.values().first { q -> q.label == it }).firstOrNull() ?: fromUnit; toUnit = fromUnit; result = null })
-            }
+            QSelect(label = stringResource(R.string.qt_quantity), options = types, selected = qtyType, onSelect = { qtyType = it; fromUnit = QuickToolsEngine.unitsFor(QuickToolsEngine.QuantityType.values().first { q -> q.label == it }).firstOrNull() ?: fromUnit; toUnit = fromUnit; result = null })
             QInput(stringResource(R.string.qt_value), value, { value = it })
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(value = fromUnit, onValueChange = {}, readOnly = true, label = { AppText(stringResource(R.string.qt_from)) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp))
@@ -560,7 +568,7 @@ private fun UnitConverterTab() {
 
 // ── Tab 9: Earthwork Volume ───────────────────────────────
 @Composable
-private fun EarthworkVolumeTab() {
+internal fun EarthworkVolumeTab() {
     var a1 by remember { mutableStateOf("12.0") }
     var a2 by remember { mutableStateOf("16.0") }
     var dist by remember { mutableStateOf("50.0") }
@@ -597,7 +605,7 @@ private fun EarthworkVolumeTab() {
 
 // ── Tab 10: Plaster & Paint ───────────────────────────────
 @Composable
-private fun PlasterPaintTab() {
+internal fun PlasterPaintTab() {
     var gross by remember { mutableStateOf("100.0") }
     var openings by remember { mutableStateOf("15.0") }
     var thick by remember { mutableStateOf("2.0") }

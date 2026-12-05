@@ -83,10 +83,16 @@ class ACIShearWallTest {
         assertTrue(names.any { it.startsWith("Wall shear Vu <= phi Vn") && it.contains("11.5.4") })
         assertTrue(names.any { it.startsWith("Flexure Mu <= phi Mn") && it.contains("22.4") })
         assertTrue(names.any { it.startsWith("Axial Pu <= phi Pn,max") && it.contains("22.4.2.1") })
-        // Unassessed because SBC 304-CR-18 does not print a usable rule: slenderness and coupling beam.
-        assertTrue(result.unassessed.any { it.startsWith("Slenderness and coupling beam") && it.contains("not assessed") })
-        // Basis label must be visible in the results (SBC strength entered used as f'c).
-        assertTrue(result.unassessed.any { it.contains("ACI 318-14 evaluated from SBC 304-CR-18 text") })
+        // Slenderness has no assessed limit here; the coupling beam clause (18.10.7) is in the references but
+        // the beam demand is not computed, so neither is a row and both stay unassessed.
+        assertTrue(result.unassessed.any { it.startsWith("Slenderness") && it.contains("no slenderness limit is applied") })
+        assertTrue(result.unassessed.any { it.startsWith("Coupling beam (ACI 318-14 18.10.7)") && it.contains("beam demand is not computed") })
+        // Every entry reads as a statement of what the page does not cover; no status wording goes to the page.
+        assertTrue(result.unassessed.none { it.contains("not assessed") || it.contains("not implemented") })
+        // Basis label must be visible in the results (SBC strength entered used as f'c) and must not sit in
+        // unassessed: it is a statement about how the input is read, not a gap that could ever clear.
+        assertTrue(result.basisNotes.any { it.contains("ACI 318-14 evaluated from SBC 304-CR-18 text") })
+        assertTrue(result.unassessed.none { it.contains("evaluated from SBC 304-CR-18 text") })
         assertTrue(result.codeNotes.any { it == "ACI 318-14 evaluated from SBC 304-CR-18 text" })
         // No old unsourced rows.
         assertTrue(result.safetyChecks.none { it.name.startsWith("Slenderness") || it.name.startsWith("Coupling") || it.name.startsWith("Flexure (Mu/") })

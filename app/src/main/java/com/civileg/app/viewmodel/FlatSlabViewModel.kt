@@ -159,7 +159,8 @@ class FlatSlabViewModel @Inject constructor(
                 "fcu = ${input.fcu} MPa (cube)" else "f'c = ${input.fcu} MPa (cylinder)",
             // The schedule is part of the sheet, so the DXF file, the PDF drawing page and the
             // app's DXF view all show it. DxfExporter's appended block is not used here.
-            bbsEntries = bbsEntries
+            bbsEntries = bbsEntries,
+            warnings = com.civileg.app.domain.calculations.exportWarnings(res.warnings, res.warningsEn)
         )
     }
 
