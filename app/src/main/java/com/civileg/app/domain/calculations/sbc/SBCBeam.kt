@@ -12,17 +12,20 @@ import kotlin.math.*
  *
  * SBC 304 مبني على ACI 318-19 لكن مع فروقات جوهرية:
  * - تحويل المقاومة: f'c = 0.8 × fcu (مكعب → أسطوانة)
- * - مقاومة القص الخرسانية: SBC 304 §11 يختلف عن ACI §22 في معاملات محددة
- * - نسبة التسليح الأدنى في المناطق الزلزالية: ρ_min,seis = 0.25√(f'c)/fy
+ * - مقاومة القص الخرسانية: SBC 304 22.5.6.1 مع سقف 8.3 MPa على √f'c في Vc (22.5.3.1)، ويُرفع السقف
+ *   للكمرات ذات تسليح الويب الأدنى (22.5.3.2)
+ * - نسبة التسليح الأدنى: ρ_min = max(0.25√f'c/fy, 1.4/fy) وفق 9.6.1.2، ومطلوبة في أي مقطع
+ *   من كمرات الإطارات الخاصة (18.6.3.1)
  * - أطوال التثبيت مع اعتبارات البيئة المالحة السعودية
  * - الغطاء الخرساني: 50mm (مالح) / 65mm (شديد التآكل) / 75mm (ساحلي)
- * - تباعد الكانات الزلزالية: min(d/4, 100mm)
+ * - تباعد الكانات الزلزالية: min(d/4, 100mm) — 18.6.4.4 يطلب الأقل من d/4 و6db و150 mm؛ القيمة
+ *   100 mm اختيار التطبيق وهي أشد من 150 mm، وحد 6db غير مطبق هنا لأن قطر السيخ غير متاح في دالة القص
  *
  * المراجع:
  * - SBC 304 البند 9 (الانحناء)
- * - SBC 304 البند 11 (القص)
- * - SBC 304 البند 9.5 (الانحراف)
- * - SBC 304 البند 12 (أطوال التثبيت)
+ * - SBC 304 البند 22 (القص)
+ * - SBC 304 البند 9.3.1.1 (عمق الكمرات الأدنى بدلاً من حساب الانحراف)
+ * - SBC 304 البند 25 (أطوال التثبيت)
  * - SBC 304 البند 18 (المناطق الزلزالية)
  * - SBC 304 البند 4 (متطلبات عامة)
  */
@@ -113,7 +116,8 @@ class SBCBeam : BeamDesign {
         val codeNotes = mutableListOf<String>()
 
         // ── تحويل المقاومة: f'c = 0.8 × fcu ──
-        // SBC 304 §4.1: نفس ACI 318 في تحويل المكعب لأسطوانة
+        // App conversion, not a clause: SBC 304 designs on f'c and gives no cube-to-cylinder rule,
+        // so f'c = 0.8 fcu is the app's choice (same statement as in calculateDoublyReinforcedBeam)
         val fc = 0.8 * fcu
         val Mu = designMoment * 1e6  // N.mm
 
@@ -215,13 +219,13 @@ class SBCBeam : BeamDesign {
                 warnings.add("SBC 304-CR-18 18.6.3.1: ρ_actual=${String.format("%.4f", rhoActual)} < ρ_min=${String.format("%.4f", rhoMinSeismic)}")
             }
 
-            // §18.4.3: أقصى نسبة تسليح زلزالية
+            // 18.6.3.1: أقصى نسبة تسليح في أي مقطع ρ ≤ 0.025 (والحد الأدنى هو 9.6.1.2 أعلاه)
             val rhoMaxSeismic = 0.025
             if (rhoActual > rhoMaxSeismic) {
-                warnings.add("SBC 304 §18: ρ_actual=${String.format("%.4f", rhoActual)} > ρ_max,seis=${rhoMaxSeismic}")
+                warnings.add("SBC 304-CR-18 18.6.3.1: ρ_actual=${String.format("%.4f", rhoActual)} > ρ_max=${rhoMaxSeismic}")
             }
 
-            codeNotes.add("SBC 304 §18: متطلبات المناطق الزلزالية مطبقة")
+            codeNotes.add("SBC 304-CR-18 18.6.3.1: متطلبات تسليح كمرات الإطارات الخاصة مطبقة")
         }
 
         return ReinforcementResult(
@@ -240,7 +244,7 @@ class SBCBeam : BeamDesign {
     }
 
     // ══════════════════════════════════════════════════════════════════════
-    // 2. حساب تسليح القص — SBC 304 §11
+    // 2. حساب تسليح القص — SBC 304 22.5
     // ══════════════════════════════════════════════════════════════════════
     override fun calculateShearReinforcement(
         fcu: Double,
@@ -338,7 +342,9 @@ class SBCBeam : BeamDesign {
         // ── حساب التباعد ──
         var stirrupSpacing = if (requiredStirrups > 0) stirrupArea * 1000 / requiredStirrups else getMaxShearSpacing()
 
-        // ── Spacing limits — SBC 304-CR-18 9.7.6.2.2 and Table 9.7.6.2.2 ──
+        // ── Spacing limits — SBC 304-CR-18 9.7.6.2.2 sends this to Table 9.7.6.2.2, whose nonprestressed
+        // beam column gives the lesser of d/2 and 600 mm where Vs <= 0.33 sqrt(f'c) bw d, and the lesser of
+        // d/4 and 300 mm above it ──
         val maxVsLimit = 0.33 * sqrt(fc) * width * effectiveDepth / 1000
         val VsActual = if (Vu / 1000 > phiVc) (Vu / 1000 - phiVc) / PHI_SHEAR else 0.0
 
@@ -373,18 +379,19 @@ class SBCBeam : BeamDesign {
             warnings.add("SBC 304-CR-18 22.5.1.2: shear exceeds the section limit — increase the section or fcu")
         }
 
-        // ── متطلبات القص الزلزالية — SBC 304 §18.5 ──
+        // ── متطلبات القص الزلزالية — SBC 304 18.6.4 (الكانات) و9.6.3.3 (Av,min) ──
         if (loadCombination == LoadCombination.DEAD_LIVE_EARTHQUAKE ||
             loadCombination == LoadCombination.DEAD_EARTHQUAKE) {
 
-            // §18.5.3: أقصى تباعد للكانات في المناطق الزلزالية
+            // 18.6.4.4: أقصى تباعد للكانات في الكمرات هو الأقل من d/4 و6db و150 mm. التطبيق يستخدم
+            // d/4 مع سقف 100 mm (أشد من 150 mm)، وحد 6db غير مطبق لأن قطر السيخ الطولي غير متاح هنا
             val seismicMaxSpacing = min(
                 effectiveDepth / SBC_SEISMIC_MAX_STIRRUP_SPACING_FACTOR,
                 SBC_SEISMIC_MAX_STIRRUP_SPACING_MM
             )
             if (stirrupSpacing > seismicMaxSpacing) {
                 stirrupSpacing = seismicMaxSpacing
-                warnings.add("SBC 304 §18.5.3: تباعد الكانات خُفِّض لـ ${String.format("%.0f", seismicMaxSpacing)}mm (زلزالي)")
+                warnings.add("SBC 304-CR-18 18.6.4.4: تباعد الكانات خُفِّض لـ ${String.format("%.0f", seismicMaxSpacing)}mm (زلزالي)")
             }
 
             // Table 9.6.3.3: the seismic minimum is the same Av,min/s, both terms, from the same function the
@@ -395,7 +402,7 @@ class SBCBeam : BeamDesign {
             if (providedAv < avMinSeismic) {
                 warnings.add("SBC 304-CR-18 9.6.3.3: تسليح القص أقل من النسبة الدنيا")
             }
-            codeNotes.add("SBC 304 §18.5: متطلبات القص الزلزالية مطبقة")
+            codeNotes.add("SBC 304-CR-18 18.6.4.4: متطلبات كانات الكمرات الزلزالية مطبقة")
         }
 
         codeNotes.add(CodeReference.SBC.BEAM_SHEAR)
@@ -415,7 +422,7 @@ class SBCBeam : BeamDesign {
     }
 
     // ══════════════════════════════════════════════════════════════════════
-    // 3. التحقق من الانحراف — SBC 304 §9.5
+    // 3. التحقق من الانحراف — SBC 304 9.3.1.1 (Table 9.3.1.1)
     // ══════════════════════════════════════════════════════════════════════
     override fun checkDeflection(
         span: Double,
@@ -425,14 +432,14 @@ class SBCBeam : BeamDesign {
         fy: Double
     ): DeflectionCheckResult {
         InputGuard.positive("fy", fy)
-        // ── InputGuard — SBC 304 §9.5 ──
+        // ── InputGuard — SBC 304 9.3.1.1 ──
         InputGuard.positive("span", span)
         InputGuard.positive("totalDepth", totalDepth)
         InputGuard.nonNegative("reinforcementRatio", reinforcementRatio)
         InputGuard.notNull("supportCondition", supportCondition)
 
-        // ── نسب البحر/العمق — SBC 304 §9.5.2 (Table 9.5(a)) ──
-        // SBC يتبع ACI Table 24.2.2 مع تعديل بسيط لـ fy
+        // ── نسب البحر/العمق — SBC 304 9.3.1.1 (Table 9.3.1.1) ──
+        // الجدول يعطي l/h للكمرات غير المسبقة الإجهاد، ويُضرب في (0.4 + fy/700) لغير fy 420 وفق 9.3.1.1.1
         val basicRatio = when (supportCondition) {
             SupportCondition.SIMPLY_SUPPORTED -> 16.0
             SupportCondition.ONE_END_CONTINUOUS -> 18.5
@@ -765,7 +772,10 @@ class SBCBeam : BeamDesign {
     }
 
     override fun getMaxShearSpacing(): Double {
-        // SBC 304 §9.7.6.2.2 and Table 9.7.6.2.2: s ≤ least of 16 db, 48 dt and the least dimension
+        // SBC 304-CR-18 9.7.6.2.2 sends the maximum spacing of shear reinforcement to Table 9.7.6.2.2:
+        // for a nonprestressed beam the lesser of d/2 and 600 mm where Vs <= 0.33 sqrt(f'c) bw d, and the
+        // lesser of d/4 and 300 mm above that. Both are applied in calculateShearReinforcement; the plain
+        // 600 mm returned here is the ceiling when no shear reinforcement is required at all.
         return MAX_SHEAR_SPACING
     }
 
