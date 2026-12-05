@@ -15,6 +15,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -1654,6 +1656,13 @@ private fun SectionTitle(english: String, arabic: String) {
     )
 }
 
+/**
+ * One row of design-code chips. A plain Row cannot wrap, and on the waffle page the ACI chip's label is long
+ * enough to push the SBC chip past the right edge of a phone, where it cannot be tapped: the design code could
+ * not be switched to SBC at all. FlowRow wraps onto a second line, so every chip stays reachable at any width
+ * and in either language. Nothing else about the chips changes.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun <T> CodeChips(
     options: List<T>,
@@ -1661,7 +1670,11 @@ private fun <T> CodeChips(
     label: (T) -> String,
     onSelected: (T) -> Unit
 ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
         options.forEach { option ->
             FilterChip(
                 selected = option == selected,
