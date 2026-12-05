@@ -6,17 +6,17 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Golden vectors for CLAUSE_LOG E-BS-1 (2026-11-21): ECP 203-2020 beam shear.
- * Every expected value below is hand-computed from the printed code:
- *  q_cu(uncracked) = 0.16√(fcu/γc)  Eq.[4-29] printed 4-19
- *  q_cu(cracked)   = 0.12√(fcu/γc)  Eq.[4-30] printed 4-20
- *  q_su = q_u − q_cu(cracked)       Eq.[4-33] printed 4-20
- *  μ_st = q_su/(fy/γs)              Eq.[4-34] printed 4-21
- *  μ_min = 0.4/fy, floors 0.15%/0.10%  Eq.[4-40] + §4-2-2-1-6(أ) printed 4-22
- *  ≥4 legs & ≤250 mm leg gap for b ≥ 400  §4-2-2-1-6(ب) printed 4-22
- *  fy(web) ≤ 420 MPa                §4-2-2-1-6(هـ) printed 4-22
- *  s ≤ 200 mm                       §4-2-2-1-6(و) printed 4-22
- *  q_umax = 0.70√(fcu/γc) ≤ 4.4 MPa Eq.[4-27] printed 4-17
+ * Golden vectors for CLAUSE_LOG E-BS-1 (2026-11-21): beam shear.
+ * Every expected value below is hand-computed from the code:
+ *  q_cu(uncracked) = 0.16√(fcu/γc)  Eq.[4-29]
+ *  q_cu(cracked)   = 0.12√(fcu/γc)  Eq.[4-30]
+ *  q_su = q_u − q_cu(cracked)       Eq.[4-33]
+ *  μ_st = q_su/(fy/γs)              Eq.[4-34]
+ *  μ_min = 0.4/fy, floors 0.15%/0.10%  Eq.[4-40] + §4-2-2-1-6(أ)
+ *  ≥4 legs & ≤250 mm leg gap for b ≥ 400  §4-2-2-1-6(ب)
+ *  fy(web) ≤ 420 MPa                §4-2-2-1-6(هـ)
+ *  s ≤ 200 mm                       §4-2-2-1-6(و)
+ *  q_umax = 0.70√(fcu/γc) ≤ 4.4 MPa Eq.[4-27]
  * γc = 1.5, γs = 1.15.
  */
 class ECPBeamShearTest {
