@@ -128,31 +128,31 @@ class ECPTank : TankDesign {
             val inHeight = hMax <= MAX_CANTILEVER_WALL_H + 1e-9
             safetyChecks.add(TankSafetyCheck(
                 "Cantilever Wall Scope (h <= 3.0 m)", hMax, MAX_CANTILEVER_WALL_H, "m", inHeight,
-                "NOT ASSESSED above 3.0 m: an open-top tank has no roof/top beam, only the cantilever wall (the tank design notes) is sourced",
+                "Above 3.0 m: an open-top tank has no roof or top beam and only the cantilever wall (the tank design notes) is sourced, so this depth did not run",
                 notAssessed = !inHeight
             ))
             val fyTabulated = betaCrTabulated(fy)
             safetyChecks.add(TankSafetyCheck(
                 "Crack-Control Table Grade (fy 240/350/420)", fy, 420.0, "N/mm2", fyTabulated,
-                "NOT ASSESSED for other grades: ECP 203-2025 Tables 4-14/4-15 exist for fy = 240, 350, 420 only; no interpolation; Section 3 needs fy <= 420",
+                "ECP 203-2025 Tables 4-14/4-15 exist for fy = 240, 350, 420 only, with no interpolation, so other grades did not run; Section 3 needs fy <= 420",
                 notAssessed = !fyTabulated
             ))
             val elevated = type == TankType.RECTANGULAR_ELEVATED
             safetyChecks.add(TankSafetyCheck(
                 "Floor Model (floor on wall supports)", if (elevated) 1.0 else 0.0, 1.0, "-", elevated,
-                "NOT ASSESSED for floors on soil: only the floor slab on wall supports (the tank design notes) is sourced",
+                "Floors on soil did not run: only the floor slab on wall supports (the tank design notes) is sourced",
                 notAssessed = !elevated
             ))
             if (elevated) safetyChecks.add(TankSafetyCheck(
                 "Floor Support Confirmation", if (floorSupportConfirmed) 1.0 else 0.0, 1.0, "-", floorSupportConfirmed,
-                "NOT ASSESSED until the designer confirms the floor is a slab carried on all four wall lines with equal fixity both ways (square plan: alpha = beta = 0.5)",
+                "Did not run until the designer confirms the floor is a slab carried on all four wall lines with equal fixity both ways (square plan: alpha = beta = 0.5)",
                 notAssessed = !floorSupportConfirmed
             ))
             codeNotes.add("Exposure: water-retaining tank = Section 3 (ECP 203-2025 Table 4-11 item ج); seawater/aggressive exposure (Section 4) is not modelled")
         } else {
             safetyChecks.add(TankSafetyCheck(
                 "Circular Tank Method", 0.0, 1.0, "-", false,
-                "NOT ASSESSED: circular wall/base model (hoop M = γh³/15, H/12 thickness) has no printed source; factor 1.40 (Eq 3-3) and min steel (printed 6-61) are applied",
+                "Circular wall/base model (hoop M = γh³/15, H/12 thickness) has no printed source, so it did not run; factor 1.40 (Eq 3-3) and the minimum steel are applied",
                 notAssessed = true
             ))
         }
@@ -194,7 +194,7 @@ class ECPTank : TankDesign {
             // Computed forces stay informational: the 1.25 acceptance limit has no printed source, so no pass/fail is claimed.
             safetyChecks.add(TankSafetyCheck(
                 "Uplift Safety Factor (informational)", upliftFS, 1.25, "-",
-                false, "NOT ASSESSED: weight/buoyancy ratio is computed (groundwater at the surface assumed); the 1.25 acceptance limit is an app value, not a code value",
+                false, "Weight/buoyancy ratio is computed (groundwater at the surface assumed); the 1.25 acceptance limit is an app value, not a code value, so this row reports the ratio without a code acceptance",
                 notAssessed = true
             ))
         }
