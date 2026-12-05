@@ -789,6 +789,7 @@
     <string name="fs_quantities">الكميات</string>
     <string name="fs_concrete">خرسانة</string>
     <string name="fs_steel">حديد</string>
+    <string name="fs_checks_not_run">لم تُحسب: %1$s</string>
     <string name="fs_panel_plan">مسقط أفقي للباكية</string>
 
     <!-- Wall Openings (standalone module) -->
