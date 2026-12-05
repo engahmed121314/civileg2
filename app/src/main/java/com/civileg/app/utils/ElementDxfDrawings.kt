@@ -2475,7 +2475,9 @@ object ElementDxfDrawings {
         padMesh(0.0, 0.0, pad1.lengthMm, pad1.widthMm, pad1.bars)
         padMesh(x2 - pad2.lengthMm / 2.0, 0.0, pad2.lengthMm, pad2.widthMm, pad2.bars)
         ex.addDimensionH(0.0, pad1.lengthMm, planCy - maxW / 2.0 - th * 3.0, fmt(pad1.lengthMm), offset = th * 2.0)
-        ex.addDimensionH(x1, x2, planCy - maxW / 2.0 - th * 6.5, fmt(distanceMm), offset = th * 5.5)
+        // The column-centre dimension sits below the pad-length dimensions, and its extension lines stop one
+        // dimension text height short of them: at offset th * 5.5 they ran through the pad-2 length text.
+        ex.addDimensionH(x1, x2, planCy - maxW / 2.0 - th * 6.5, fmt(distanceMm), offset = th * 2.8)
         ex.addDimensionH(x2 - pad2.lengthMm / 2.0, planRight, planCy - maxW / 2.0 - th * 3.0, fmt(pad2.lengthMm), offset = th * 2.0)
         ex.addText(0.0, planCy - maxW / 2.0 - th * 9.0, "PAD 1 ${fmt(pad1.lengthMm)} x ${fmt(pad1.widthMm)} x ${fmt(pad1.thicknessMm)}   PAD 2 ${fmt(pad2.lengthMm)} x ${fmt(pad2.widthMm)} x ${fmt(pad2.thicknessMm)} mm", th * 0.9, "TEXT")
 
@@ -3322,7 +3324,9 @@ object ElementDxfDrawings {
         }
         callout(ex, "1", lxMm * 0.30, yb - r * 2.6, lxMm * 0.30, yb, r)
         if (withStir) callout(ex, "S", lxMm * 0.60, elevY + hTot + r * 2.2, lxMm * 0.60, elevY + hTot - coverMm - 10.0, r)
-        ex.addDimensionH(0.0, lxMm, elevY - 420.0, fmt(lxMm), offset = 100.0)
+        // The span dimension sits one text height clear of the mark-1 callout that hangs under the bottom bar:
+        // at elevY - 420 the line ran through the callout text (rib sheet, lint LINE_CROSSES_TEXT).
+        ex.addDimensionH(0.0, lxMm, elevY - 700.0, fmt(lxMm), offset = 100.0)
         // Plan of one panel, true scale: ribs both ways, quarter heads and columns at the corners
         val planY = elevY + hTot + 900.0 + 2.0 * r
         ex.addText(0.0, planY + lyMm + 150.0, if (oneWay) "PLAN (${ribCount} RIBS ALONG THE SPAN)" else "PLAN (ONE PANEL, RIB LAYOUT SCHEMATIC)", r * 0.9, "TEXT")
