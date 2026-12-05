@@ -1843,20 +1843,31 @@ class CalculatorEngine @Inject constructor(
         val flexureSafe = topRes.isSafe && bottomRes.isSafe && topMoment <= topCapacity + 1e-6 && bottomMoment <= bottomCapacity + 1e-6
 
         val concreteVolume = (width / 1000.0) * (height / 1000.0) * span
-        val topBarWeight = topRes.astProvided * span * 7850.0 / 1e6
-        val bottomBarWeight = bottomRes.astProvided * span * 7850.0 / 1e6
-
-        // Length of one stirrup set: outer closed stirrup perimeter plus (legs - 2) straight internal legs of clear height h - 2 cover
-        // (same internal-leg rule as CalculateElementBoq.calculateStirrupsWeight). Hooks are not added here.
-        // Hand calc, b 600, h 600, cover 40, 4 legs: 2 x (520 + 520) + 2 x 520 + 100 hook = 3220 mm; the old length was 2080 mm.
-        val internalLegsMm = (shearRes.numLegs - 2).coerceAtLeast(0) * (height - 2 * cover)
-        // Flat 100 mm hook allowance per stirrup, the same as CalculateElementBoq.calculateStirrupsWeight (one convention for the card and the BOQ).
-        val stirrupPerimeter = (2.0 * ((width - 2 * cover) + (height - 2 * cover)) + internalLegsMm + 100.0) / 1000.0
-        val numStirrups = max(5, (span / (stirrupSpacing / 1000.0)).roundToInt() + 1)
-        val singleStirrupWeight = stirrupPerimeter * (PI / 4.0 * stirrupDia * stirrupDia) * 7850.0 / 1e6
-        val stirrupWeight = numStirrups * singleStirrupWeight
-
-        val totalSteelWeight = topBarWeight + bottomBarWeight + stirrupWeight
+        // One steel takeoff for the beam: the same lines, cut lengths and counts the sheet schedules, so the
+        // results card, the schedule total and the BOQ print one number (BeamSteelTakeoff). It weighs what is
+        // drawn: the sheet's cover (50 mm) and its support-zone rule, not the design cover, because the cut
+        // lengths on the drawing are span - 2 x 50 and the schedule must add up the bars that are drawn.
+        val steelTakeoff = BeamSteelTakeoff.of(
+            spanMm = span * 1000.0,
+            widthMm = width,
+            depthMm = height,
+            bottomDiaMm = bottomRes.barDiameter,
+            bottomCount = bottomRes.numberOfBars,
+            topDiaMm = topRes.barDiameter,
+            topCount = topRes.numberOfBars,
+            stirrupDiaMm = stirrupDia,
+            stirrupLegs = shearRes.numLegs,
+            supportSpacingMm = stirrupSpacing,
+            midSpacingMm = stirrupSpacing,
+            supportZoneMm = 0.0,
+            code = code.name,
+            fyMpa = fy,
+            fcuMpa = fcu
+        )
+        val bottomBarWeight = steelTakeoff.kg("1")
+        val topBarWeight = steelTakeoff.kg("2")
+        val stirrupWeight = steelTakeoff.kg("3") + steelTakeoff.kg("4")
+        val totalSteelWeight = steelTakeoff.totalKg
         val cost = 0.0  // not priced: no verified unit rates; a cost exists only from user-entered prices
 
         val safetyChecks = listOf(
