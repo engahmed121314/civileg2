@@ -11,7 +11,6 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.core.view.drawToBitmap
 import com.civileg.app.domain.RebarResult
-import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.ui.theme.CivilEngineerPremiumTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -83,7 +82,7 @@ class DrawingCoerceGuardTest {
                             maxPressureKpa = 133.0, minPressureKpa = 61.0,
                             averagePressureKpa = 97.0, settlementMm = 12.0,
                             overturningFS = 4.4, slidingFS = 2.1, bearingFS = 1.13,
-                            cover = 75.0, viewMode = mode, designCode = DesignCode.ECP
+                            cover = 75.0, viewMode = mode
                         )
                     }
                 }
@@ -103,7 +102,7 @@ class DrawingCoerceGuardTest {
                     maxPressureKpa = 950.0, minPressureKpa = -394.0,
                     averagePressureKpa = 278.0, settlementMm = 45.0,
                     overturningFS = 0.9, slidingFS = 1.1, bearingFS = 0.3,
-                    cover = 75.0, viewMode = 0, designCode = DesignCode.ECP,
+                    cover = 75.0, viewMode = 0,
                     waterTableDepthM = 0.0
                 )
             }
@@ -121,7 +120,7 @@ class DrawingCoerceGuardTest {
                     maxPressureKpa = 133.0, minPressureKpa = 61.0,
                     averagePressureKpa = 97.0, settlementMm = 12.0,
                     overturningFS = 4.4, slidingFS = 2.1, bearingFS = 1.13,
-                    cover = 75.0, viewMode = 0, designCode = DesignCode.ECP
+                    cover = 75.0, viewMode = 0
                 )
             }
         }
