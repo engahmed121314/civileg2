@@ -198,7 +198,9 @@ class AISCSteelDesignEngine {
             detailedCalculations = result.detailedCalculations,
             warnings = result.warnings,
             codeNotes = newNotes,
-            endPlateThickness = result.endPlateThickness
+            endPlateThickness = result.endPlateThickness,
+            requiredMinWeldSizeMm = result.requiredMinWeldSizeMm,
+            weldSizeBelowMinimum = result.weldSizeBelowMinimum
         )
     }
 

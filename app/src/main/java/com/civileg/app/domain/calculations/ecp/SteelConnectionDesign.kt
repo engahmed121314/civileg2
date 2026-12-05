@@ -1125,6 +1125,7 @@ class SteelConnectionDesign {
             return WeldDesignResult(weldType, weldSize, 0.0, electrodeType, 0.0, 0.0, false, Double.POSITIVE_INFINITY, warnings, codeNotes)
         }
         val minSize = EcpFilletWeld.minSizeMm(thick)
+        val sizeRefused = EcpFilletWeld.refusedMinimumSize(weldSize, thick)
         val maxSize = EcpFilletWeld.maxSizeMm(thin)
         val minLength = EcpFilletWeld.minEffectiveLengthMm(weldSize)
         if (weldSize < minSize) warnings.add("⚠️ حجم اللحام (${weldSize.toInt()} مم) أقل من الحد الأدنى (${minSize.toInt()} مم) حسب ECP 205 LRFD Table 9.6 لسماكة الجزء الأسمك (${thick.toInt()} مم)")
@@ -1167,7 +1168,7 @@ class SteelConnectionDesign {
             weldType = weldType, weldSize = weldSize, weldLength = effective, electrodeType = electrodeType,
             capacity = capacity, throatArea = 0.7 * weldSize * effective, isSafe = isSafe,
             utilizationRatio = utilization, warnings = warnings, codeNotes = codeNotes,
-            sizeBelowMinimum = weldSize < minSize, requiredMinSizeMm = minSize
+            sizeBelowMinimum = sizeRefused != null, requiredMinSizeMm = minSize
         )
     }
 
@@ -1232,6 +1233,8 @@ class SteelConnectionDesign {
 
         var capacity = 0.0
         var isSafe = false
+        // Table 9.6 minimum size refused by the weld design, carried out so every surface withholds the capacity.
+        var weldSizeRefusedMin: Double? = null
 
         when (connectionType) {
             is ConnectionType.Bolted -> {
@@ -1270,6 +1273,7 @@ class SteelConnectionDesign {
                 )
                 capacity = r.capacity
                 isSafe = r.isSafe
+                if (r.sizeBelowMinimum) weldSizeRefusedMin = r.requiredMinSizeMm
                 calculations.append(if (ecpWeldRules) "=== وصلة لحام تفريغي (ECP 205 LRFD الفصل 9) ===\n" else "=== وصلة لحام تفريغي (AISC 360-J2) ===\n")
                 calculations.append(
                     "حجم ${connectionType.weldSize.toInt()} مم × طول ${connectionType.weldLength.toInt()} مم — ${connectionType.electrodeType.displayName}\n"
@@ -1310,6 +1314,7 @@ class SteelConnectionDesign {
                 val boltTotal = bolted.controllingCapacity * connectionType.bolted.numberOfBolts
                 capacity = boltTotal + welded.capacity
                 isSafe = bolted.isSafe && welded.isSafe && capacity >= appliedForce
+                if (welded.sizeBelowMinimum) weldSizeRefusedMin = welded.requiredMinSizeMm
                 calculations.append("=== وصلة هجينة (براغي + لحام) — AISC 360-J1.7 ===\n")
                 calculations.append("  الجزء البراغي: ${"%.1f".format(boltTotal)} kN (من 60% من الحمل)\n")
                 calculations.append("  الجزء اللحامي: ${"%.1f".format(welded.capacity)} kN (من 40% من الحمل)\n")
@@ -1337,7 +1342,9 @@ class SteelConnectionDesign {
             detailedCalculations = calculations.toString(),
             warnings = warnings,
             codeNotes = codeNotes,
-            endPlateThickness = plateThickness
+            endPlateThickness = plateThickness,
+            requiredMinWeldSizeMm = weldSizeRefusedMin ?: 0.0,
+            weldSizeBelowMinimum = weldSizeRefusedMin != null
         )
     }
 
