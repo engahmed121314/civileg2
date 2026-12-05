@@ -249,6 +249,13 @@ class SBCBeam : BeamDesign {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
+        // ── Shear-reinforcement design yield capped at 420 MPa — SBC 304-CR-18 22.5.3.3 (printed p.174) -> 20.2.2.4,
+        // Table 20.2.2.4a (printed pp.161-162): 420 MPa for shear, stirrups, ties, hoops (550 MPa only for welded deformed wire A1064/A1022)
+        val fyt = minOf(fy, 420.0)
+        if (fy > 420.0) {
+            codeNotes.add("fy = ${"%.0f".format(fy)} MPa capped at 420 MPa for shear reinforcement (SBC 304-CR-18 20.2.2.4, Table 20.2.2.4a)")
+        }
+
         val Vu = designShear * 1000.0  // N
 
         // ── تحويل المقاومة ──

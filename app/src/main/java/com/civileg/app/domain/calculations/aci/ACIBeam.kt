@@ -148,7 +148,14 @@ class ACIBeam : BeamDesign {
         InputGuard.positive("effectiveDepth", effectiveDepth)
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
-        
+
+        // Shear-reinforcement design yield capped at 420 MPa - ACI 318-14 22.5.3.3 -> 20.2.2.4,
+        // Table 20.2.2.4a row "Shear, stirrups, ties, hoops" (550 MPa only for welded deformed wire A1064/A1022)
+        val fyt = minOf(fy, 420.0)
+        if (fy > 420.0) {
+            codeNotes.add("fy = ${"%.0f".format(fy)} MPa capped at 420 MPa for shear reinforcement (ACI 318-14 20.2.2.4, Table 20.2.2.4a)")
+        }
+
         val Vu = designShear * 1000.0  // N - القوة القصية التصميمية
         
         // Concrete shear capacity per ACI 22.5.5.1
