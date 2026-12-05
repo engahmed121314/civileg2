@@ -1088,16 +1088,17 @@ class ACIAdvancedSlab {
     }
 
     private fun calculateFormworkArea(slab: SlabType): Double {
+        // Every span and width here is metres, so the product is square metres already.
         return when (slab) {
-            is SlabType.Solid -> slab.shortSpan * slab.longSpan / 1e6
-            is SlabType.OneWay -> slab.span * slab.width / 1e6
-            is SlabType.TwoWay -> slab.shortSpan * slab.longSpan / 1e6
-            is SlabType.Hordi -> slab.span * 10.0 / 1e6
-            is SlabType.Waffle -> slab.shortSpan * slab.longSpan * 1.5 / 1e6
-            is SlabType.PostTensioned -> slab.shortSpan * slab.longSpan / 1e6
-            is SlabType.Precast -> slab.length * slab.width / 1e6
-            is SlabType.FlatPlate -> slab.panelLength * slab.panelWidth / 1e6
-            is SlabType.FlatSlab -> slab.panelLength * slab.panelWidth / 1e6
+            is SlabType.Solid -> slab.shortSpan * slab.longSpan
+            is SlabType.OneWay -> slab.span * slab.width
+            is SlabType.TwoWay -> slab.shortSpan * slab.longSpan
+            is SlabType.Hordi -> slab.span * 10.0
+            is SlabType.Waffle -> slab.shortSpan * slab.longSpan * 1.5
+            is SlabType.PostTensioned -> slab.shortSpan * slab.longSpan
+            is SlabType.Precast -> slab.length * slab.width
+            is SlabType.FlatPlate -> slab.panelLength * slab.panelWidth
+            is SlabType.FlatSlab -> slab.panelLength * slab.panelWidth
         }
     }
 
