@@ -572,6 +572,9 @@ class PTDesignEngine(private val params: PTCodeParams) {
         val stirrup = shearResult.first
         val shearCap = shearResult.second
         val flexUtil = if (muCap > 0) muReq / muCap else 2.0
+        // NaN here is the "route did not run" marker, not a number. isShearSafe below is false for it,
+        // and the verdict reads shearAssessed (set on the result) rather than this comparison, so an
+        // unknown can never be printed as a failed check.
         val shearUtil = if (shearCap.isNaN()) Double.NaN else if (shearCap > 0) vuReq / shearCap else 2.0
 
         val notes = mutableListOf<String>()
@@ -614,6 +617,10 @@ class PTDesignEngine(private val params: PTCodeParams) {
             isShearSafe = shearUtil <= 1.0,
             shearVerdict = if (ecpShear != null) ecpShearVerdict(ecpShear) else null,
             shearVerdictReason = if (ecpShear != null) ecpShearVerdictReason(ecpShear) else "",
+            // Shear is assessed when the lane's own route ran. On ACI and SBC the two-value check always
+            // runs. On ECP the simplified route runs only inside its 5-3-5-3 conditions, except that a
+            // section over q*u,max is a real failure and not an unassessed check.
+            shearAssessed = ecpShear == null || ecpShear.applicable || !ecpShear.sectionAdequate,
             // This page takes no torsional moment and no closed-stirrup geometry, so torsion has no
             // input to run on. Null records that; it is not a pass.
             torsionVerdict = null,
