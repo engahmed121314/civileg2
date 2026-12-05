@@ -4,6 +4,8 @@ import com.civileg.app.domain.plan2d.ColumnTypeDef
 import com.civileg.app.domain.plan2d.FootingTypeDef
 import com.civileg.app.domain.plan2d.Plan2DPersistence
 import com.civileg.app.domain.plan2d.PlanElementKind
+import com.civileg.app.domain.plan2d.PlanLayer
+import com.civileg.app.domain.plan2d.PlanLayers
 import com.civileg.app.domain.plan2d.PlanFootingResult
 import com.civileg.app.domain.plan2d.PlanState
 import com.google.gson.Gson
@@ -69,6 +71,12 @@ class Plan2DRepository @Inject constructor(
             val ySpans: List<Double> = gson.fromJson(stored.plan.gridYSpansJson, doubleList) ?: emptyList()
             val types: Plan2DTypesPayload =
                 gson.fromJson(stored.plan.typesJson, Plan2DTypesPayload::class.java) ?: Plan2DTypesPayload()
+            // A layer list this version cannot read comes back as the defaults rather than failing the load:
+            // a plan with visible layers is worth more than no plan, and nothing is lost from the elements.
+            val layers: List<PlanLayer> = runCatching {
+                val type = object : TypeToken<List<PlanLayer>>() {}.type
+                gson.fromJson<List<PlanLayer>>(stored.plan.layersJson, type)
+            }.getOrNull() ?: PlanLayers.defaults()
             val elements = stored.elements.map { row ->
                 Plan2DPersistence.ElementRow(
                     elementId = row.elementId,
@@ -91,7 +99,8 @@ class Plan2DRepository @Inject constructor(
                         columnTypes = types.columnTypes,
                         footingTypes = types.footingTypes,
                         nextId = stored.plan.nextElementId,
-                        elements = elements
+                        elements = elements,
+                        layers = layers
                     )
                 )
             )
@@ -108,7 +117,7 @@ class Plan2DRepository @Inject constructor(
             gridXSpansJson = gson.toJson(snapshot.gridXSpansMm),
             gridYSpansJson = gson.toJson(snapshot.gridYSpansMm),
             typesJson = gson.toJson(Plan2DTypesPayload(snapshot.columnTypes, snapshot.footingTypes)),
-            layersJson = gson.toJson(PlanLayers.defaults()),
+            layersJson = gson.toJson(snapshot.layers),
             nextElementId = snapshot.nextId,
             // The two high-water columns are NOT NULL in the fixed migration, but the model derives a mark
             // from placement order, so the highest mark in use of a kind is simply how many of that kind are

@@ -22,7 +22,8 @@ object Plan2DPersistence {
         val columnTypes: List<ColumnTypeDef>,
         val footingTypes: List<FootingTypeDef>,
         val nextId: Int,
-        val elements: List<ElementRow>
+        val elements: List<ElementRow>,
+        val layers: List<PlanLayer> = PlanLayers.defaults()
     )
 
     /** One placed element as it is stored: no design values, only the identity and where it sits. */
@@ -45,7 +46,8 @@ object Plan2DPersistence {
         nextId = state.nextId,
         elements = state.elements.map {
             ElementRow(it.id, it.kind, it.typeId, it.gridI, it.gridJ, it.toI, it.toJ, it.designId)
-        }
+        },
+        layers = PlanLayers.byKind(state.layers).values.toList()
     )
 
     /**
@@ -66,7 +68,8 @@ object Plan2DPersistence {
             columnTypes = snapshot.columnTypes,
             footingTypes = snapshot.footingTypes,
             elements = elements,
-            nextId = maxOf(snapshot.nextId, highestId + 1)
+            nextId = maxOf(snapshot.nextId, highestId + 1),
+            layers = PlanLayers.byKind(snapshot.layers).values.toList()
         )
     }
 

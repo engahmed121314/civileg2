@@ -100,7 +100,12 @@ data class PlanState(
     val columnTypes: List<ColumnTypeDef> = emptyList(),
     val footingTypes: List<FootingTypeDef> = emptyList(),
     val elements: List<PlacedElement> = emptyList(),
-    val nextId: Int = 1
+    val nextId: Int = 1,
+    /**
+     * Which layers the plan shows and how each is hatched. Part of the plan, not of the view: a plan reopened
+     * tomorrow looks the way it was left. The drawing reads this list and draws nothing for a hidden kind.
+     */
+    val layers: List<PlanLayer> = PlanLayers.defaults()
 ) {
     fun columnType(id: String) = columnTypes.firstOrNull { it.id == id }
     fun footingType(id: String) = footingTypes.firstOrNull { it.id == id }
