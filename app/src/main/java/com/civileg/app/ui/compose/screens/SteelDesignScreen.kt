@@ -1124,7 +1124,8 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
         }
 
         result?.let { res ->
-            item {
+            // No gauge for a member the code does not cover: it would show a green 0% under an "unsafe" label for something never computed.
+            if (res.refusal == null) item {
                 val animatedRatio by animateFloatAsState(targetValue = res.utilizationRatio.toFloat(), animationSpec = tween(1000), label = "ur")
                 val urColor = when {
                     res.utilizationRatio > 1.0 -> Color.Red
@@ -2580,6 +2581,16 @@ fun SteelStructureAndBOMTab(
 @Composable
 fun SteelResultCard(res: SteelMemberResult) {
     var showFormulas by remember { mutableStateOf(false) }
+    // A member the code does not cover has no capacities, ratio or status to show: the card says it was not designed and why.
+    res.refusal?.let { reason ->
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                AppText("Member not designed / العنصر غير مُصمَّم", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
+                AppText(reason)
+            }
+        }
+        return
+    }
     
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
