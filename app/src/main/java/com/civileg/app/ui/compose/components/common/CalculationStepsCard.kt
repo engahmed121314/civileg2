@@ -24,6 +24,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import com.civileg.app.ui.components.AppText
+import com.civileg.app.ui.theme.AppFontSize
 import com.civileg.app.ui.components.AppTextBlock
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -50,10 +51,13 @@ fun CalculationStepsCard(
     title: String = "Calculation Steps"
 ) {
     if (steps.isEmpty()) return
-    // A step whose own text reports an assessment that was not made is not listed: the card states the
-    // computed results, not the checks the page left out.
+    // A step whose own text reports an assessment that was not made is not a result, so it leaves the list.
+    // It is named once in the not-run line under the list, with the reason the step itself carries: a reader
+    // who is told the check did not run is better off than one who sees a shorter table and no reason why.
+    // The card still reads the step's text to tell the two apart; a state on CalculationStep replaces that.
+    val notRun = steps.filter { it.reportsNoAssessment() }.sortedBy { it.stepNumber }
     val sorted = steps.filterNot { it.reportsNoAssessment() }.sortedBy { it.stepNumber }
-    if (sorted.isEmpty()) return
+    if (sorted.isEmpty() && notRun.isEmpty()) return
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
@@ -86,9 +90,47 @@ fun CalculationStepsCard(
                 }
                 StepRow(step)
             }
+            if (notRun.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(10.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+                Spacer(modifier = Modifier.height(8.dp))
+                NotRunLine(notRun)
+            }
         }
     }
 }
+
+/** The checks that did not run, named once under the results, each with the reason its own step carries. */
+@Composable
+private fun NotRunLine(steps: List<CalculationStep>) {
+    val loc = rememberStepLocalizer()
+    val head = if (isArabicUi()) "\u0644\u0645 \u064a\u064f\u062d\u0633\u0628" else "Did not run"
+    Column {
+        steps.forEach { step ->
+            val reason = notRunReason(step)
+            val line = if (reason.isEmpty()) "$head: ${loc(step.title)}" else "$head: ${loc(step.title)} - $reason"
+            AppText(
+                text = line,
+                fontSize = AppFontSize.Small,
+                color = Color(0xFFE67E22)
+            )
+        }
+    }
+}
+
+/** The one definition of the phrase a step uses to say it did not run: detection and stripping share it. */
+private val ASSESSMENT_PHRASE = Regex("(?i)\\b(not assessed|did not run)\\b\\s*[:\\u2013-]?\\s*")
+
+/**
+ * The reason the step carries for not having run, taken from its own result and then its subtitle, with
+ * the phrase removed so the line does not repeat it. Empty when the step states no reason.
+ */
+private fun notRunReason(step: CalculationStep): String =
+    listOf(step.result, step.subtitle)
+        .asSequence()
+        .map { ASSESSMENT_PHRASE.replace(it, "").trim() }
+        .firstOrNull { it.isNotEmpty() && it != step.title }
+        .orEmpty()
 
 
 /** Display-only Arabic rendering of engine step text; engine strings stay English keys. */
@@ -180,7 +222,7 @@ private fun rememberStepLocalizer(): (String) -> String {
  */
 private fun CalculationStep.reportsNoAssessment(): Boolean {
     val text = "$title $subtitle $formula $formulaWithValues $result"
-    return text.contains("not assessed", ignoreCase = true) || text.contains("did not run", ignoreCase = true)
+    return ASSESSMENT_PHRASE.containsMatchIn(text)
 }
 
 @Composable
