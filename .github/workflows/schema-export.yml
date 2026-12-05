@@ -1,0 +1,24 @@
+name: Schema export (throwaway)
+on:
+  workflow_dispatch:
+jobs:
+  schema:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Unit test compile
+        run: ./gradlew --no-daemon :app:compileFreeDebugUnitTestKotlin
+      - name: Debug assemble
+        run: ./gradlew --no-daemon :app:assembleFreeDebug
+      - name: Room schema export
+        run: ./gradlew --no-daemon :app:kspFreeDebugKotlin
+      - name: Show schema dir
+        run: ls -l app/schemas/com.civileg.app.db.AppDatabase/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: room-schemas
+          path: app/schemas/**
