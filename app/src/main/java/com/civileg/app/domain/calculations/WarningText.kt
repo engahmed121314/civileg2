@@ -17,7 +17,12 @@ package com.civileg.app.domain.calculations
  * Additive by design: a result type gains `warningsEn` with an empty default, so nothing that builds a
  * result changes, and a screen that has not been migrated keeps reading `warnings`.
  */
-internal data class Warn(val display: String, val en: String)
+internal data class Warn(
+    val display: String,
+    val en: String,
+    /** Kind where the page sets one (wall opening); null elsewhere. Part of the same element, so it cannot drift from the text. */
+    val kind: com.civileg.app.domain.calculations.base.WallOpeningDesign.WarningKind? = null
+)
 
 /**
  * A warning with an Arabic original: [ar] is the display text on every locale, [en] is the export twin.
