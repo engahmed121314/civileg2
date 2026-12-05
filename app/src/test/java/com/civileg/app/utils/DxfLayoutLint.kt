@@ -218,6 +218,10 @@ object DxfLayoutLint {
         val issues = ArrayList<Issue>()
         val texts = p.texts
 
+        // An empty collection makes every check below pass, so a sheet that lost its text, its border or its
+        // title block would lint clean. Each guard below is the assertion that the check was in the room.
+        if (texts.isEmpty()) issues += Issue(Kind.OVERLAP, "no text in the file: text overlap was never examined")
+
         // 1. Text over text.
         for (a in texts.indices) {
             val ba = texts[a].box.shrunk(SHRINK)
@@ -229,7 +233,11 @@ object DxfLayoutLint {
         }
 
         // 2. Sheet border and title block.
-        val sheet = p.polys.filter { it.layer.equals("SHEET", true) && it.closed }.maxByOrNull { val b = it.box; (b.x1 - b.x0) * (b.y1 - b.y0) }
+        val sheetPolys = p.polys.filter { it.layer.equals("SHEET", true) && it.closed }
+        if (sheetPolys.isEmpty()) {
+            issues += Issue(Kind.OUTSIDE_SHEET, "no closed SHEET polygon: the sheet border was never examined")
+        }
+        val sheet = sheetPolys.maxByOrNull { val b = it.box; (b.x1 - b.x0) * (b.y1 - b.y0) }
         if (sheet != null) {
             val sb = sheet.box
             for (t in texts) {
@@ -240,6 +248,12 @@ object DxfLayoutLint {
         }
         val blocks = p.polys.filter { it.layer.equals("TITLE", true) && it.closed && it.pts.size == 4 }
         val titleLines = p.lines.filter { it.layer.equals("TITLE", true) }
+        if (blocks.isEmpty()) {
+            issues += Issue(Kind.TITLE_BLOCK, "no closed four-point TITLE polygon: the title block was never examined")
+        }
+        if (titleLines.isEmpty()) {
+            issues += Issue(Kind.TITLE_BLOCK, "no TITLE layer line: title-block crossings were never examined")
+        }
         for (blk in blocks) {
             val bb = blk.box
             for (t in texts) {
