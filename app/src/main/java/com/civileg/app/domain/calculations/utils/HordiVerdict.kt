@@ -21,7 +21,7 @@ object HordiVerdict {
      */
     fun classify(res: SlabDesignResult, extraFailReasons: List<String> = emptyList()): Verdict {
         val failed = res.assessedFailure
-            ?: (!res.isSafe && res.bondClassAssessed && res.serviceabilityAssessed && res.serviceabilityCodeAcceptance)
+            ?: (!res.isSafe && res.bondClassAssessed && res.serviceabilityAssessed && res.serviceabilityCodeAcceptance != false)
         // The engine marks its own missing-input warnings on the result; nothing here reads text.
         val missingInputs = (res.missingInputWarnings ?: emptyList()).toSet()
         val fails = buildList {
@@ -38,7 +38,7 @@ object HordiVerdict {
             if (!res.bondClassAssessed) add("Declare the bar surface/bond class (plain or deformed)")
             if (!res.serviceabilityAssessed) {
                 add("Declare support condition and ordinary loading for the deflection check, or compute deflection")
-            } else if (!res.serviceabilityCodeAcceptance) {
+            } else if (res.serviceabilityCodeAcceptance == false) {
                 // The ratio was computed, so telling the engineer to declare an input he already declared
                 // would send him to change something that is correct. What is open is the acceptance.
                 add("The deflection was approximated by applying the beam table to a joist, which is not a " +

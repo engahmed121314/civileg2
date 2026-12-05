@@ -92,8 +92,8 @@ object BeamBarLayout {
         val ecp = code == Code.ECP
         if (ecp && dia !in DIAMETERS) problem = "Bar dia $dia mm is not in 12, 16, 18, 20, 22, 25 mm (the design reference)."
         else if (n < MIN_BARS_PER_ROW) problem = "At least two bars per row are needed to form a designable section. " +
-            "This is an app rule, not a code one: SBC 304-CR 2018 25.2.1 and 25.2.2 set clear spacing and layer " +
-            "contact, not a minimum bar count. Widen the rib or reduce the cover."
+            "This is an app rule, not a code one: the SBC clear-spacing clauses set spacing and layer contact, " +
+            "not a minimum bar count. Widen the rib or reduce the cover."
         else if (ecp && total < MIN_BARS_PER_ROW) problem = "At least $MIN_BARS_PER_ROW bars are required in a row (the design reference)."
         else if (ecp && rows.size > MAX_ROWS) problem = "$total bars of dia $dia mm need ${rows.size} rows at $n per row; at most $MAX_ROWS rows are allowed (the design reference). Use fewer, larger bars or widen the section."
         else if (ecp && rows.size > 1 && rows.last() < MIN_BARS_PER_ROW) problem = "The upper row would hold ${rows.last()} bar; at least $MIN_BARS_PER_ROW per row (the design reference)."

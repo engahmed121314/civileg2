@@ -161,6 +161,25 @@ class HordiVerdictAndDeflectionTest {
         assertTrue(v.failReasons.any { it.contains("adjusted limit 16.47") })
     }
 
+    @Test fun `a legacy JSON payload that recorded a failure still reads FAIL`() {
+        // Design.results is Gson JSON of the result (DesignRepository). A payload written before
+        // serviceabilityCodeAcceptance existed carries no such key, so the field reads back null and the
+        // verdict must keep the meaning it had when it was written: a design that said FAIL yesterday
+        // cannot say INCOMPLETE today because a later field was added to the class.
+        val legacyJson = """
+            {"requiredReinforcement":300.0,"providedReinforcement":200.0,"barDiameter":12.0,
+             "barSpacing":150.0,"minThickness":250.0,"shearCapacity":20.0,"isSafe":false,
+             "utilizationRatio":1.5,"warnings":["Flexural capacity insufficient"],
+             "codeNotes":[],"bondClassAssessed":true,"barBondClass":"DEFORMED",
+             "serviceabilityAssessed":true}
+        """.trimIndent()
+        val res = com.google.gson.Gson().fromJson(legacyJson, SlabDesignResult::class.java)
+        assertNull("the payload predates the field, so it must read back as unknown", res.serviceabilityCodeAcceptance)
+        val v = HordiVerdict.classify(res)
+        assertEquals(HordiVerdict.Kind.FAIL, v.kind)
+        assertEquals(listOf("Flexural capacity insufficient"), v.failReasons)
+    }
+
     @Test fun `a legacy result without the field still classifies`() {
         val res = SlabDesignResult(
             requiredReinforcement = 300.0, providedReinforcement = 200.0, barDiameter = 12.0,

@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations.sbc
 
 import com.civileg.app.domain.calculations.aci.ACIJoistSlab
 import com.civileg.app.domain.calculations.ecp.ECPHordiSlabDesign
+import com.civileg.app.domain.calculations.utils.HordiVerdict
 import com.civileg.app.domain.entities.LoadCombination
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -296,9 +297,14 @@ class SBCJoistSlabTest {
             supportCondition = com.civileg.app.domain.calculations.base.SlabSupportCondition.SIMPLY_SUPPORTED,
             loadingApplicability = com.civileg.app.domain.calculations.base.DeflectionLoadingApplicability.ORDINARY_NO_SENSITIVE_ELEMENTS
         )
-        assertFalse(fail.serviceabilityAssessed)
+        // l/h = 6000/250 = 24 against the 16 of Table 9.3.1.1, so the ratio was computed and it fails.
+        assertTrue("the l/h ratio was computed, so the check was assessed", fail.serviceabilityAssessed)
+        assertFalse("the beam table applied to a joist is not a code acceptance",
+            fail.serviceabilityCodeAcceptance == true)
         assertFalse(fail.isSafe)
         assertTrue(fail.warnings.any { it.contains("ACI 318M-14 Table 9.3.1.1") })
+        // A ratio that fails is a failed check, not an unassessed one.
+        assertEquals(HordiVerdict.Kind.FAIL, HordiVerdict.classify(fail).kind)
         val unselected = aci.designHordiSlab(
             fcu = 30.0, fy = 420.0, ribWidth = 150.0, ribSpacing = 600.0,
             totalThickness = 250.0, toppingThickness = 60.0, span = 6000.0,

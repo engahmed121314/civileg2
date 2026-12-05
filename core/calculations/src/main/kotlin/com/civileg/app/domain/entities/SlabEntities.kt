@@ -149,8 +149,10 @@ data class SlabDesignResult(
     /** TRUE when the deflection check that ran is a code acceptance for this member. FALSE when the
      * ratio came from applying a table that does not cover it - the SBC 304-CR 2018 and ACI 318M-14
      * beam table applied to a joist - which is an approximation and keeps the verdict INCOMPLETE.
-     * Default FALSE: an engine that omits the field makes no such claim. */
-    val serviceabilityCodeAcceptance: Boolean = false,
+     * NULL on payloads that predate the field: a legacy result recorded only whether the check was
+     * assessed, and its verdict must keep the meaning it had when it was written, so a recorded
+     * failure can never be downgraded to an unassessed check by reopening it. */
+    val serviceabilityCodeAcceptance: Boolean? = null,
     /** Structured: TRUE when an actually assessed check failed (flexure, shear, geometry,
      * adopted steel, or a declared deflection check). FALSE when every assessed check passed
      * (missing inputs may still block acceptance). NULL = the engine did not report it (legacy). */

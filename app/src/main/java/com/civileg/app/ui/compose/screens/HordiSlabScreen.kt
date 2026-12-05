@@ -554,7 +554,7 @@ fun HordiSlabScreen(
                                 if (res.shearCapacity.isFinite()) (stringResource(R.string.hordi_row_shear_capacity) to String.format("%.1f kN", res.shearCapacity)) else null,
                                 stringResource(R.string.hordi_row_min_thickness) to String.format("%.0f mm", res.minThickness),
                                 if (res.shearCapacity.isFinite()) (stringResource(R.string.hordi_row_utilization) to (com.civileg.app.domain.calculations.utils.HordiUtilizationDisplay.displayRatio(res)?.let { com.civileg.app.utils.DesignNumberFormat.percent(it, 1) } ?: (stringResource(R.string.hordi_val_util_check_failed) + (com.civileg.app.domain.calculations.utils.HordiUtilizationDisplay.markerCheckName(res)?.let { ": \u2066" + it + "\u2069" } ?: "")))) else null,
-                                if (res.serviceabilityAssessed) (stringResource(R.string.hordi_row_serviceability) to stringResource(if (res.serviceabilityCodeAcceptance) R.string.hordi_val_assessed else R.string.hordi_val_approximate)) else null
+                                if (res.serviceabilityAssessed) (stringResource(R.string.hordi_row_serviceability) to stringResource(if (res.serviceabilityCodeAcceptance == false) R.string.hordi_val_approximate else R.string.hordi_val_assessed)) else null
                             ),
                             icon = Icons.Default.Shield,
                             accentColor = Color(0xFFE53935)
