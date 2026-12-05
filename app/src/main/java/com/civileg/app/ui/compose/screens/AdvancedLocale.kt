@@ -248,6 +248,11 @@ internal object AdvancedLocale {
     "Ducts" to "قنوات الكابلات",
     "Anchorages" to "أجهزة التثبيت",
     "Grout" to "مونة الحقن",
+    // Waffle advanced page: the two rows that used to carry a status label. The Arabic lives here because this page
+    // localizes through AdvancedLocale, not through values-ar.
+    "Optional section not computed: no factored analysis moment, effective depth or adopted steel has been entered. Enter all three to compute the web section." to "القطاع الاختياري غير محسوب: لم يتم إدخال عزم التحليل أو العمق الفعال أو حديد التسليح المعتمد. أدخل القيم الثلاث لحساب قطاع الويب.",
+    "both limits met" to "الحدان محققان",
+    "a limit not met" to "أحد الحدين غير محقق",
     )
 
     private val COMBO_EN = mapOf("DEAD_ONLY" to "Dead only", "DEAD_LIVE" to "Dead + Live", "DEAD_LIVE_WIND" to "Dead + Live + Wind")

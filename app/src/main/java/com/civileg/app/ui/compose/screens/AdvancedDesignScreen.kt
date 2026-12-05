@@ -1584,13 +1584,15 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
         } }
         item { ResultCard("Adopted positive-moment web section") {
             val section = review.section
-            if (section == null) AppTextBlock("NOT ASSESSED: optional analysis moment, d and As have not been supplied.")
+            if (section == null) AppTextBlock(AdvancedLocale.loc("Optional section not computed: no factored analysis moment, effective depth or adopted steel has been entered. Enter all three to compute the web section."))
             else {
                 ResultRow("Moment demand per rib", "${fmt(section.momentPerRibKnM)} kNm")
                 ResultRow("Adopted d / As", "${fmt(section.effectiveDepthMm)} mm / ${fmt(section.steelAreaMm2)} mm²")
                 ResultRow("Beta1 / tensile strain / phi", "${fmt(section.beta1,4)} / ${fmt(section.tensileStrain,5)} / ${fmt(section.phi,4)}")
                 ResultRow("phi Mn web-only", "${fmt(section.phiMnKnM)} kNm")
-                ResultRow("Capacity and strain >= 0.004 (8.3.3.1)", if (section.passed) "PASS, full design INCOMPLETE" else "FAIL, full design INCOMPLETE")
+                // Two facts, two places: this row reports the section check only, and the banner above carries the
+                // incompleteness from the result's own notAssessedReason. No scoped PASS, and no qualifier on a verdict.
+                ResultRow("Capacity and strain >= 0.004 (8.3.3.1)", if (section.passed) "both limits met" else "a limit not met")
             }
         } }
         return
