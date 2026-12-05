@@ -2,7 +2,7 @@
     <string name="wfs_support">Support case</string>
     <string name="wfs_select">Select support case</string>
     <string name="wfs_beams">Simply supported on beams</string>
-    <string name="wfs_columns">On columns (not assessed)</string>
+    <string name="wfs_columns">On columns (no checks for this case on this page)</string>
     <string name="wfs_review">Waffle slab scoped review</string>
     <string name="wfs_status">Status</string>
     <string name="wfs_geometry">Trial geometry only</string>
@@ -10,10 +10,10 @@
     <string name="wfs_y">Internal ribs along Y</string>
     <string name="wfs_flex">Calculated flexure steel only</string>
     <string name="wfs_util">Utilization</string>
-    <string name="wfs_util_flexure_only">(flexure only, shear not assessed)</string>
+    <string name="wfs_util_flexure_only">(flexure only)</string>
     <string name="wfs_shear">Rib shear, concrete only</string>
     <string name="wfs_vu">Design shear Vu</string>
-    <string name="wfs_shear_not_assessed">NOT ASSESSED: concrete-only shear not permitted at this depth, rib links required</string>
+    <string name="wfs_shear_not_assessed">Concrete-only shear is not permitted at this depth: rib links required</string>
     <string name="wfs_as">As provided / required</string>
     <string name="wfs_d">Effective depth d</string>
     <string name="wfs_check">Rib check</string>
@@ -31,7 +31,7 @@
     <string name="wfs_ly">Ly (mm)</string>
     <string name="wfs_fail">FAIL: a calculated check failed; full design incomplete</string>
     <string name="wfs_pass">PASS, scoped check only</string>
-    <string name="wfs_incomplete">NOT ASSESSED: full design incomplete</string>
+    <string name="wfs_incomplete">Listed checks passed: simply supported internal ribs and topping thickness only</string>
     <string name="wfs_x">Internal ribs along X</string>
     <string name="wfc_rib_x_flex">Ribs along X: flexure</string>
     <string name="wfc_rib_y_flex">Ribs along Y: flexure</string>
