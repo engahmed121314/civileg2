@@ -1,0 +1,104 @@
+package com.civileg.app.domain.calculations.sbc
+
+import com.civileg.app.domain.entities.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** The one-way kind on the SBC advanced page must use its own inputs. It used to return a 5.0 x 5.0 m flat plate with a 400 mm column. */
+class SBCOneWaySlabTest {
+    private val engine = SBCAdvancedSlab()
+
+    private fun run(
+        h: Double = 150.0, span: Double = 3.0, width: Double = 2.0, end: EdgeCondition = EdgeCondition.SIMPLY_SUPPORTED,
+        dead: Double = 4.0, live: Double = 2.0, fc: Double = 25.0, fy: Double = 420.0,
+        combo: LoadCombination = LoadCombination.DEAD_LIVE
+    ) = engine.designSlab(SlabType.OneWay(h, span, width, end), fc, fy, dead, live, null, combo, false)
+
+    @Test
+    fun simpleSpan_goldenVector() {
+        // wu = 1.2*4 + 1.6*2 = 8.0 kN/m2, M+ = 8*3^2/8 = 9.0 kN.m/m, d = 150 - 20 - 5 = 125 mm.
+        // As from flexure = 192 mm2/m is below As,min = 0.0018*1000*150 = 270 mm2/m (Table 7.6.1.1), so As,min governs.
+        val r = run()
+        assertEquals(270.0, r.flexureResult.requiredReinforcement, 0.5)
+        assertTrue(r.flexureResult.providedReinforcement >= r.flexureResult.requiredReinforcement)
+        assertTrue(r.flexureResult.barSpacing <= 300.0)
+        assertEquals(3000.0 / 20.0 * (0.4 + 420.0 / 700.0), r.flexureResult.minThickness, 1e-9)
+        assertTrue(r.flexureResult.isSafe)
+        // Vu at d: 8*3/2 - 8*0.125 = 11.0 kN/m
+        assertEquals(11.0, r.shearCheck.appliedShear, 0.01)
+        // Not the old fabricated 5 x 5 m flat plate: volume is span*width*h
+        assertEquals(3.0 * 2.0 * 0.150, r.concreteVolume, 1e-9)
+        assertTrue(r.punchingShearCheck == null)
+    }
+
+    @Test
+    fun spanSensitivity_momentGrowsWithSpanSquared() {
+        // Heavy load so flexure, not As,min, governs.
+        val a = run(h = 250.0, span = 3.0, dead = 8.0, live = 5.0)
+        val b = run(h = 250.0, span = 5.0, dead = 8.0, live = 5.0)
+        assertTrue(b.flexureResult.requiredReinforcement > a.flexureResult.requiredReinforcement)
+        assertTrue(b.shearCheck.appliedShear > a.shearCheck.appliedShear)
+        assertTrue(b.flexureResult.codeNotes.any { it.contains("Mu+ = " + String.format(java.util.Locale.US, "%.2f", (1.2 * 8.0 + 1.6 * 5.0) * 25.0 / 8.0)) })
+    }
+
+    @Test
+    fun inputChange_everyInputMovesTheResult() {
+        val base = run(h = 200.0, span = 4.0, dead = 6.0, live = 4.0)
+        assertTrue(run(h = 200.0, span = 4.0, dead = 9.0, live = 4.0).flexureResult.requiredReinforcement > base.flexureResult.requiredReinforcement)
+        assertTrue(run(h = 200.0, span = 4.0, dead = 6.0, live = 7.0).flexureResult.requiredReinforcement > base.flexureResult.requiredReinforcement)
+        assertEquals(4.0 * 3.0 * 0.200, run(h = 200.0, span = 4.0, width = 3.0, dead = 6.0, live = 4.0).concreteVolume, 1e-9)
+        assertTrue(run(h = 250.0, span = 4.0, dead = 6.0, live = 4.0).concreteVolume > base.concreteVolume)
+        // fy changes the minimum steel ratio and the thickness limit
+        assertTrue(run(h = 200.0, span = 4.0, dead = 6.0, live = 4.0, fy = 500.0).flexureResult.minThickness > base.flexureResult.minThickness)
+    }
+
+    @Test
+    fun endCondition_continuousAddsSupportTopBars() {
+        val ss = run(h = 200.0, span = 4.0, dead = 6.0, live = 4.0)
+        val cont = run(h = 200.0, span = 4.0, dead = 6.0, live = 4.0, end = EdgeCondition.CONTINUOUS)
+        assertEquals(0, ss.reinforcementLayout.topBars.numberOfBars)
+        assertTrue(cont.reinforcementLayout.topBars.numberOfBars > 0)
+        assertTrue(cont.reinforcementLayout.topBars.length > 4000.0 / 3.0)
+        // 1.15 wu ln/2 at the first interior support
+        assertTrue(cont.shearCheck.appliedShear > ss.shearCheck.appliedShear)
+        val fixed = run(h = 200.0, span = 4.0, dead = 6.0, live = 4.0, end = EdgeCondition.FIXED)
+        assertTrue(fixed.reinforcementLayout.topBars.numberOfBars > 0)
+    }
+
+    @Test
+    fun thinSlab_isNotAssessedForDeflectionAndNeverAcceptedAsExempt() {
+        val r = run(h = 100.0, span = 5.0, dead = 3.0, live = 2.0)
+        assertFalse(r.flexureResult.serviceabilityAssessed)
+        assertTrue(r.flexureResult.missingInputWarnings!!.any { it.contains("Deflection") })
+        assertTrue(r.deflectionCheck.message.contains("NOT ASSESSED"))
+        assertEquals(false, r.flexureResult.serviceabilityCodeAcceptance)
+    }
+
+    @Test
+    fun overloadedSection_failsWithNamedReason() {
+        val r = run(h = 100.0, span = 6.0, dead = 20.0, live = 20.0)
+        assertFalse(r.flexureResult.isSafe)
+        assertTrue(r.flexureResult.failedCheckReasons!!.isNotEmpty())
+        assertEquals(true, r.flexureResult.assessedFailure)
+    }
+
+    @Test
+    fun deadLoadBelowSelfWeight_isWarned() {
+        val r = run(h = 200.0, dead = 2.0)
+        assertTrue(r.warnings.any { it.contains("self-weight") })
+    }
+
+    @Test
+    fun unsupportedCombination_isRefusedNotAveraged() {
+        val e = runCatching { run(combo = LoadCombination.DEAD_LIVE_WIND) }.exceptionOrNull()
+        assertTrue(e is IllegalArgumentException)
+    }
+
+    @Test
+    fun freeEnd_isRefusedAsCantilever() {
+        val e = runCatching { run(end = EdgeCondition.FREE) }.exceptionOrNull()
+        assertTrue(e is IllegalArgumentException)
+    }
+}
