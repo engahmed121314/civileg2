@@ -10,7 +10,7 @@ import com.civileg.app.domain.entities.GenericSafetyCheck
  * CONC 0.00 m3 and STEEL 0.0 kg for a cap with a real 7.17 m3 / 312.5 kg take-off, "CHECKS: N/A" although six
  * checks had been computed, and STATUS: SAFE (green) for a design the app itself labels PRELIMINARY.
  * The quantities now come from the cap result and the checks from the same pass/fail flags the engine uses.
- * PILE-02: the PRELIMINARY/NOT ASSESSED model is gone. Every listed check has a cited method; a check whose
+ * PILE-02: the PRELIMINARY model is gone. Every listed check has a cited method; a check whose
  * input is missing is left out of the list (its plain prompt sits in the warnings the sheet prints), and the
  * verdict is SAFE or NOT SAFE from isSafe alone.
  */
