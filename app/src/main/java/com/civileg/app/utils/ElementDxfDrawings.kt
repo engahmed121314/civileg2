@@ -908,8 +908,10 @@ object ElementDxfDrawings {
         val cdat = column ?: ColumnStarterData()
         val dowelsOk = cdat.dowelsDefined && colW > 0.0 && colD > 0.0
         val tiesOk = cdat.tiesDefined && colW > 0.0 && colD > 0.0
-        // Compression lap, SBC 304-CR-2018 25.5.5.1(a), valid for fy up to 420 MPa only; no lap value is invented otherwise.
-        val lapMm: Double? = if (dowelsOk && code != "ECP" && fyMpa > 0.0 && fyMpa <= 420.0) Detailing.lsc(cdat.barDiaMm, fyMpa) else null
+        // Compression lap, SBC 304-CR-2018 25.5.5.1(a), valid for fy up to 420 MPa only; no lap value is
+        // invented otherwise. SBC only: this app holds no ACI lap clause, so an ACI footing gets no lap
+        // rather than a number computed from another code's clause and printed on an ACI sheet.
+        val lapMm: Double? = if (dowelsOk && code == "SBC" && fyMpa > 0.0 && fyMpa <= 420.0) Detailing.lsc(cdat.barDiaMm, fyMpa) else null
         val stub = if (lapMm != null) maxOf(600.0, lapMm + 300.0) else 600.0
         val planY = thicknessMm + stub + 1900.0
         // Enlarged starter detail (same numbers, drawn at kd times the section scale) sits in a band above the plan.
@@ -1034,7 +1036,11 @@ object ElementDxfDrawings {
             ex.addText(0.0, ly, if (dowelsOk) "DOWELS: ${cdat.barCount} Ø${fmt(cdat.barDiaMm)} (FROM COLUMN DATA)" else "DOWELS: NOT DEFINED (NO COLUMN BAR DATA)", r * 0.7, "TEXT")
             ex.addText(0.0, ly - 100.0, if (tiesOk) "TIES: Ø${fmt(cdat.tieDiaMm)} @ ${fmt(cdat.tieSpacingMm)} THROUGH THE FOOTING DEPTH" else "TIES: NOT DEFINED (NO COLUMN TIE DATA)", r * 0.7, "TEXT")
             ex.addText(0.0, ly - 200.0, if (cdat.heightDefined) "COLUMN HEIGHT Hc = ${fmt(cdat.columnHeightMm)} (STUB SHOWN BROKEN)" else "COLUMN HEIGHT: NOT DEFINED", r * 0.7, "TEXT")
-            if (dowelsOk && lapMm == null) ex.addText(0.0, ly - 300.0, "DOWEL LAP: NOT DEFINED (" + (if (code == "ECP") "NO ECP LAP VALUE CITED" else "SBC 25.5.5.1(a) COVERS fy <= 420 MPa") + ")", r * 0.7, "TEXT")
+            if (dowelsOk && lapMm == null) ex.addText(0.0, ly - 300.0, "DOWEL LAP: NOT DEFINED (" + when (code) {
+                    "ECP" -> "NO ECP LAP VALUE CITED"
+                    "ACI" -> "NO ACI LAP CLAUSE HELD IN THIS APP"
+                    else -> "SBC 25.5.5.1(a) COVERS fy <= 420 MPa"
+                } + ")", r * 0.7, "TEXT")
             if (cdat.heightDefined) {
                 // break marks across the stub top
                 val by0 = thicknessMm + stub

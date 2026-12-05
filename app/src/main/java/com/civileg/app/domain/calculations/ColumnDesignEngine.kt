@@ -326,14 +326,19 @@ object ColumnDesignEngine {
         // ===== STEP 5: Tie/Stirrup Design =====
         stepNum++
         val tieD = 8
-        // One spacing over the full clear height. ECP 203-2025 6-4-7 (ز), gives only
-        // s <= min(15 x smallest longitudinal bar, 200 mm) for ordinary columns, with no end-zone
-        // densification; SBC 304-CR-18 25.7.2.1 (b), gives s <= min(16 db, 48 dt,
-        // smallest dimension). The former end zones (s/2 over min(dimension, 0.15 H)) had no clause
-        // in either code and are removed.
+        // One spacing over the full clear height, per code, with no end-zone densification: the former
+        // end zones (s/2 over min(dimension, 0.15 H)) had no clause in any of the three and are removed.
+        // ECP 203-2025 6-4-7 (ز): s <= min(15 x smallest longitudinal bar, 200 mm).
+        // ACI 318 25.7.2.1: s <= min(16 db, 48 dt, smallest dimension, 300 mm). The 300 mm limit is the
+        // one this engine was missing: the ACI column path in ACIAdvancedColumn applies it, and an ACI
+        // column designed here without it was tied at up to 480 mm where the same app, given the same
+        // section, ties at 300. The ACI arm now matches that engine rather than borrowing SBC's rule.
+        // SBC 304-CR-18 25.7.2.1 (b): s <= min(16 db, 48 dt, smallest dimension), no 300 mm limit stated
+        // in the clause this app cites, so the SBC arm keeps the rule it had.
         val sMax = when(code) {
-            DesignCode.ECP -> EcpColumnRules.tieMaxSpacing(preferredDia.toDouble()) // 6-4-7 (ز): min(15 db, 200)
-            else -> minOf(16.0 * preferredDia, 48.0 * tieD, min(b, t))              // 25.7.2.1 (b)
+            DesignCode.ECP -> EcpColumnRules.tieMaxSpacing(preferredDia.toDouble())      // 6-4-7 (ز): min(15 db, 200)
+            DesignCode.ACI -> minOf(16.0 * preferredDia, 48.0 * tieD, min(b, t), 300.0)  // ACI 25.7.2.1
+            DesignCode.SBC -> minOf(16.0 * preferredDia, 48.0 * tieD, min(b, t))         // SBC 25.7.2.1 (b)
         }
         val nTies = ceil(H / sMax).toInt() + 1
         val tieDesc = "${nTies}x${sMax.toInt()}mm c/c"
@@ -341,8 +346,16 @@ object ColumnDesignEngine {
 
         steps_s.add(CalculationStep(
             stepNum, "Tie/Stirrup Design",
-            codeReference = when(code) { DesignCode.ECP -> "ECP 203-2025 6-4-7 (ز)"; else -> "SBC 304-CR-18 25.7.2.1" },
-            formula = when(code) { DesignCode.ECP -> "s <= min(200, 15*db)  [ECP 203-2025 6-4-7 (ز)]"; else -> "s <= min(16*db, 48*dt, min(b,t))  [SBC 304 25.7.2.1]" },
+            codeReference = when(code) {
+                DesignCode.ECP -> "ECP 203-2025 6-4-7 (ز)"
+                DesignCode.ACI -> CodeReference.ACI.COLUMN_TIES
+                DesignCode.SBC -> "SBC 304-CR-18 25.7.2.1"
+            },
+            formula = when(code) {
+                DesignCode.ECP -> "s <= min(200, 15*db)  [ECP 203-2025 6-4-7 (ز)]"
+                DesignCode.ACI -> "s <= min(16*db, 48*dt, min(b,t), 300)  [ACI 318 25.7.2.1]"
+                DesignCode.SBC -> "s <= min(16*db, 48*dt, min(b,t))  [SBC 304 25.7.2.1]"
+            },
             formulaWithValues = "s_max = $sMax mm over the full height\nTies = $nTies\nTie weight = ${String.format("%.1f", tieWeight)} kg",
             result = tieDesc, unit = "-"
         ))
