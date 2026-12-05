@@ -3146,10 +3146,15 @@ object ElementDxfDrawings {
     ) {
         val th = (maxOf(widthMm, heightMm * 1.2) / 95.0).coerceIn(15.0, 150.0)
         flushDimensionText(th * 0.85)
-        // Wrap each note to the sheet width. The sheet border is lowered so every line sits inside it, clear of the title block.
-        val maxChars = ((widthMm * 0.6) / (th * 0.7 * 0.62)).toInt().coerceAtLeast(24)
-        val wrapped = summaryLines.flatMap { wrapNoteLine(it, maxChars) }
+        // Wrap each note to the room left of the title block, not to the sheet width. The title block starts at
+        // addSheetFrame's `right - blockWidth`, and a note that wraps to 60% of the width runs into it on any sheet
+        // whose block is 55% wide: the steel I-section sheet had a warning line printed across the title block and
+        // the "ALL DIMENSIONS IN MILLIMETRES" note printed over a warning. Both come from this number.
         val pad = (maxOf(widthMm, heightMm) * 0.08).coerceIn(40.0, 260.0)
+        val blockWidth = (widthMm * 0.55).coerceIn(150.0, 2100.0)
+        val notesRight = widthMm + pad - blockWidth   // the title block's left edge, as addSheetFrame places it
+        val maxChars = ((minOf(widthMm * 0.6, notesRight * 0.97)) / (th * 0.7 * 0.62)).toInt().coerceAtLeast(24)
+        val wrapped = summaryLines.flatMap { wrapNoteLine(it, maxChars) }
         val blockH = (widthMm * 0.55).coerceIn(150.0, 2100.0) * 0.28
         val room = pad + blockH + 40.0
         val needed = th * 2.0 + topGap + th * 1.8 + wrapped.size * th * 1.3 + th
