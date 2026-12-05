@@ -144,16 +144,7 @@ object DxfLintCases {
         LintCase("retaining wall 3.0 m stem") { ElementDxfDrawings.retainingWallSection("RETAINING WALL", 2400.0, 400.0, 3000.0, 300.0, 50.0, 16.0, 200.0) },
         LintCase("tank section 4.0 x 3.0 m with warnings") { ElementDxfDrawings.tankSection("TANK", 4000.0, 3000.0, 250.0, 40.0, 12.0, 150.0, warnings = listOf("Wall thickness 250 mm is below the 300 mm minimum for the declared capacity: the design is a conservative estimate", "Crack width is not computed on this sheet")) },
         LintCase("steel I section with warnings") { ElementDxfDrawings.steelISection("IPE 300", 300.0, 150.0, 7.1, 10.7, warnings = listOf("Slender section: Q factors applied, local buckling governs at the supports", "Utilization is a preliminary check; the connection is not designed on this sheet")) },
-        LintCase("base plate 400 x 400") { ElementDxfDrawings.basePlate("BASE PLATE", 400.0, 400.0, 25.0, 20.0, 4, 200.0, 200.0) }
-    )
-
-
-    /**
-     * Sheets the lint currently fails, found when the lint was added. They are NOT run by [DxfLayoutLintTest] until their
-     * page owner fixes the drawing and moves the case into a list above: the strap sheet runs its vertical pad-width dimension
-     * line through its own text, and the rib sheet runs a section dimension line through a mark label.
-     */
-    val pending: List<LintCase> = listOf(
+        LintCase("base plate 400 x 400") { ElementDxfDrawings.basePlate("BASE PLATE", 400.0, 400.0, 25.0, 20.0, 4, 200.0, 200.0) },
         LintCase("strap footing 5.0 m") {
             ElementDxfDrawings.strapFootingSheet(
                 "STRAP FOOTING", 5000.0, 300.0, 600.0, 300.0, 300.0,
@@ -165,7 +156,11 @@ object DxfLintCases {
         LintCase("rib slab 6.0 x 5.0 m") {
             ElementDxfDrawings.ribSheet(
                 "RIB SLAB", 6000.0, 5000.0, 600.0, 120.0, 250.0, 70.0, 800.0, 300.0, 25.0, 16.0, 3, 8.0, 150.0,
-                com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.ECP, fyMpa = 400.0, fcuMpa = 30.0
+                com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.ECP, fyMpa = 400.0, fcuMpa = 30.0,
+                warnings = listOf(
+                    "Rib width 120 mm is below the 150 mm minimum for a two-way ribbed slab: the ribs are checked as a one-way strip",
+                    "Deflection is a deemed-to-satisfy ratio only; the calculated deflection is not computed on this sheet"
+                )
             )
         }
     )
