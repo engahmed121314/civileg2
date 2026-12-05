@@ -43,30 +43,31 @@ class ACIJoistSlabTest {
         val r = design(3000.0, SlabSupportCondition.SIMPLY_SUPPORTED, ordinary)
         assertTrue(r.warnings.none { it.startsWith("Deflection check needs") })
         assertTrue(r.warnings.none { it.contains("NOT ASSESSED") })
-        // Shear row, ACI 318M-14 22.5.5.1 at Nu = 0: f'c = 24, λ = 1.0, bw = 150, d = 219 ->
-        // Vc = 0.17 x sqrt(24) x 150 x 219 / 1000 = 27.358 kN, x 1.1 (9.8.1.5) = 30.094 kN,
-        // x phi 0.75 (Table 21.2.1) = 22.571 kN. Vu 15 kN passes.
-        assertEquals(22.570640, r.shearCapacity, 1e-5)
+        // Shear row, ACI 318M-14 22.5.5.1 at Nu = 0: f'c = 24, λ = 1.0, bw = 150, d = 250 - 25 - 8 - 6 = 211 ->
+        // Vc = 0.17 x sqrt(24) x 150 x 211 / 1000 = 26.359 kN, x 1.1 (9.8.1.5) = 28.995 kN,
+        // x phi 0.75 (Table 21.2.1) = 21.746 kN. Vu 15 kN passes.
+        assertEquals(21.746141, r.shearCapacity, 1e-5)
         HordiPolicyAssertions.assertIncompleteNotCertified(r,
             "l/h 12 against 16, and every check this engine performs passes")
         assertEquals(false, r.assessedFailure)
-        // Hand case: fc' = 0.8 x 30 = 24 MPa, d = 250 - 25 - 12/2 = 219 mm, b = 600 mm, bw = 150 mm.
-        // As,min = greater of 0.25*sqrt(24)/420 and 1.4/420, times bw*d = 0.0033333 x 150 x 219 = 109.5 mm2,
-        // and it governs over the flexural 60.7 mm2. Two phi12 = 226.19: the layout refuses a
+        // Hand case: fc' = 0.8 x 30 = 24 MPa, d = 250 - 25 - 8 - 12/2 = 211 mm (cover to the link, the
+        // link, the bar radius), b = 600 mm, bw = 150 mm.
+        // As,min = greater of 0.25*sqrt(24)/420 and 1.4/420, times bw*d = 0.0033333 x 150 x 211 = 105.5 mm2,
+        // and it governs over the flexural 63.0 mm2. Two phi12 = 226.19: the layout refuses a
         // single-bar row, so the smallest arrangement this rib takes is 2 x phi12.
-        assertEquals(109.5, r.requiredReinforcement, 0.05)
+        assertEquals(105.5, r.requiredReinforcement, 0.05)
         assertEquals(226.19, r.providedReinforcement, 0.05)
-        assertEquals(109.5 / (2 * Math.PI * 6.0 * 6.0), r.utilizationRatio, 1e-6)
+        assertEquals(105.5 / (2 * Math.PI * 6.0 * 6.0), r.utilizationRatio, 1e-6)
     }
 
     @Test fun `shear boundary sits on the 22-5-5-1 capacity and gates isSafe`() {
-        // The same section: phi*Vc = 22.570640 kN. Just below passes, just above fails and is reported.
-        val below = design(3000.0, SlabSupportCondition.SIMPLY_SUPPORTED, ordinary, shear = 22.570)
+        // The same section: phi*Vc = 21.746141 kN. Just below passes, just above fails and is reported.
+        val below = design(3000.0, SlabSupportCondition.SIMPLY_SUPPORTED, ordinary, shear = 21.746)
         assertTrue(below.warnings.none { it.startsWith("Shear:") })
         assertEquals(false, below.assessedFailure)
-        HordiPolicyAssertions.assertIncompleteNotCertified(below, "Vu 22.570 kN sits just under phiVc")
+        HordiPolicyAssertions.assertIncompleteNotCertified(below, "Vu 21.746 kN sits just under phiVc")
 
-        val above = design(3000.0, SlabSupportCondition.SIMPLY_SUPPORTED, ordinary, shear = 22.571)
+        val above = design(3000.0, SlabSupportCondition.SIMPLY_SUPPORTED, ordinary, shear = 21.747)
         assertFalse(above.isSafe)
         assertEquals(true, above.assessedFailure)
         assertTrue(above.warnings.any { it.startsWith("Shear:") && it.contains("22.5.5.1") })
@@ -83,10 +84,11 @@ class ACIJoistSlabTest {
     }
 
     // Bar selection and rib minimum steel, ACI 318M-14 9.6.1.2 (SBC 304-CR-2018 twin).
-    // fc' = 0.8 fcu = 24, d = 300 - 20 - 16/2 = 272 mm, b = 500 mm, bw = 120 mm. Cover 20 mm is the
-    // Table 20.6.1.3.1 joist minimum: at 25 mm cover the 26.67 mm clear spacing of 25.2.1 (20 mm
-    // aggregate) leaves 54 mm usable and a 120 mm rib holds only 2 x phi12, so the 25 mm case cannot
-    // carry this demand at all and the cover is set at the minimum the code allows.
+    // fc' = 0.8 fcu = 24, d = 300 - 20 - 8 - 16/2 = 264 mm (cover to the link, the link, the bar
+    // radius), b = 500 mm, bw = 120 mm. Cover 20 mm is the Table 20.6.1.3.1 joist minimum: at 25 mm
+    // cover the 26.67 mm clear spacing of 25.2.1 (20 mm aggregate) leaves 54 mm usable and a 120 mm
+    // rib holds only 2 x phi12, so the 25 mm case cannot carry this demand at all and the cover is
+    // set at the minimum the code allows.
     private fun ribRun(moment: Double, bond: BarBondClass = BarBondClass.DEFORMED) = ACIJoistSlab().designHordiSlab(
         fcu = 30.0, fy = 420.0, ribWidth = 120.0, ribSpacing = 500.0,
         totalThickness = 300.0, toppingThickness = 50.0, span = 4000.0,
@@ -98,10 +100,10 @@ class ACIJoistSlabTest {
         loadingApplicability = ordinary)
 
     @Test fun `flexure governs and bars are really selected`() {
-        // Mu = 24 kN.m: As = 237.7 mm2; As,min = max(0.25*sqrt(24)/420, 1.4/420)*120*272 = 108.8, so flexure governs.
+        // Mu = 24 kN.m: As = 245.2 mm2; As,min = max(0.25*sqrt(24)/420, 1.4/420)*120*264 = 105.6, so flexure governs.
         // 2 x phi12 = 226.2 is short; 2 x phi14 = 307.9 fits (40 + 16 + 28 + 26.67 = 110.67 <= 120).
         val r = ribRun(24.0)
-        assertEquals(237.7, r.requiredReinforcement, 2.0)
+        assertEquals(245.2, r.requiredReinforcement, 2.0)
         assertEquals(14.0, r.barDiameter, 1e-9)
         assertEquals(307.88, r.providedReinforcement, 0.5)
         // geometry, steel area and the declared deflection check all pass; the page stays INCOMPLETE on
@@ -110,10 +112,10 @@ class ACIJoistSlabTest {
     }
 
     @Test fun `minimum steel governs at low moment`() {
-        // Mu = 2 kN.m: As,req = 19.5 mm2, so As,min = 108.8 governs; 2 x phi12 = 226.19, because the
+        // Mu = 2 kN.m: As,req = 20.1 mm2, so As,min = 105.6 governs; 2 x phi12 = 226.19, because the
         // layout refuses a single-bar row.
         val r = ribRun(2.0)
-        assertEquals(108.80, r.requiredReinforcement, 0.3)
+        assertEquals(105.60, r.requiredReinforcement, 0.3)
         assertEquals(12.0, r.barDiameter, 1e-9)
         assertEquals(226.19, r.providedReinforcement, 0.3)
     }
@@ -123,7 +125,7 @@ class ACIJoistSlabTest {
         // 100 mm rib, cover 20 (Table 20.6.1.3.1 minimum), 8 mm link: 100 - 2 x 28 = 44 mm usable, and
         // at the 26.67 mm clear spacing of 25.2.1 (20 mm aggregate) that holds one 12 mm bar per row.
         // Nothing else in this section fails: cover 20 and topping 70 meet Table 20.6.1.3.1 and 9.8.3.1,
-        // h 350 is inside 3.5 x 100, the clear 300 mm is inside 9.8.1.4, phi*Vc 22.3 against Vu 5, and
+        // h 350 is inside 3.5 x 100, the clear 300 mm is inside 9.8.1.4, phi*Vc 21.7 against Vu 5, and
         // l/h 11.4 against 16. So the refusal can only come from the layout.
         val r = ACIJoistSlab().designHordiSlab(
             fcu = 30.0, fy = 420.0, ribWidth = 100.0, ribSpacing = 400.0,
