@@ -250,11 +250,10 @@ class RetainingWallReportConsistencyTest {
     }
 
     @Test
-    fun `stem anchorage stays not assessed for ACI and SBC until those clauses are computed`() {
+    fun `stem anchorage stays a status report for ACI and SBC until those clauses are computed`() {
         for (c in listOf(DesignCode.ACI, DesignCode.SBC)) {
             val r = engine.designRetainingWall(4.0, 18.0, 30.0, 10.0, 25.0, 400.0, 16, c)
             val step7 = r.calculationSteps.first { it.stepNumber == 7 }
-            assertEquals("NOT ASSESSED", step7.result)
             assertEquals(com.civileg.app.domain.entities.StepStatus.WARNING, step7.status)
             assertTrue("no anchorage row outside ECP", r.safetyChecks.none { it.name == "Stem Anchorage" })
         }

@@ -568,15 +568,13 @@ class EngineeringDetailExpansionTest {
         assertEquals("six design steps; the base punching row is removed (no source), the note stays in codeNotes", 6, r.calculationSteps.size)
         assertTrue("steps must carry code references", r.calculationSteps.all { it.codeReference.isNotBlank() })
 
-        // The verdict step MAY read NOT ASSESSED, but only with the reason attached. For this ground tank the
-        // floor rests on soil and only the wall-supported floor slab is sourced (the tank design notes),
-        // so the page is honestly NOT ASSESSED; forbidding that line would force a fake SAFE.
-        val notAssessedSteps = r.calculationSteps.filter { it.result.contains("NOT ASSESSED") }
-        assertTrue("at most the verdict step may read NOT ASSESSED: $notAssessedSteps", notAssessedSteps.size <= 1)
-        notAssessedSteps.forEach { step ->
-            assertEquals("only the safety-checks verdict step may read NOT ASSESSED", "Safety Checks", step.title)
-            assertTrue("the NOT ASSESSED line must say why: ${step.result}", step.result.contains("outside sourced scope"))
-        }
+        // The verdict step is a status report, not a result, and the state is on the step rather than in its
+        // wording. For this ground tank the floor rests on soil and only the wall-supported floor slab is
+        // sourced, so the page reports that a check did not run; forbidding the line would force a fake SAFE.
+        val verdictStep = r.calculationSteps.first { it.title == "Safety Checks" }
+        assertEquals("the verdict step reports a check that did not run",
+            com.civileg.app.domain.entities.StepStatus.WARNING, verdictStep.status)
+        assertFalse("the verdict step must not read as a pass", verdictStep.isPass)
 
         // Every value step (all but the verdict line) must carry real computed values, never a placeholder.
         val valueSteps = r.calculationSteps.filterNot { it.title == "Safety Checks" }
@@ -592,7 +590,8 @@ class EngineeringDetailExpansionTest {
     @Test
     fun `tank SBC and ACI pages never report SAFE`() {
         // SBC 304-CR-18 1.4.8 excludes tanks and reservoirs, and no ACI 350 reference is verified,
-        // so the SBC/ACI tank pages are generic member checks: the verdict step must read NOT ASSESSED, never SAFE.
+        // so the SBC/ACI tank pages are generic member checks: the verdict step reports a check that did not
+        // run and never reads as a pass.
         for (code in listOf(DesignCode.SBC, DesignCode.ACI)) {
             val r = engine.designTank(
                 type = CalculatorEngine.TankType.RECTANGULAR_GROUND,
@@ -601,7 +600,9 @@ class EngineeringDetailExpansionTest {
             )
             val verdict = r.calculationSteps.last()
             assertEquals("Safety Checks", verdict.title)
-            assertTrue("$code tank verdict must read NOT ASSESSED: ${verdict.result}", verdict.result.contains("NOT ASSESSED"))
+            assertEquals("$code tank verdict step reports a check that did not run",
+                com.civileg.app.domain.entities.StepStatus.WARNING, verdict.status)
+            assertFalse("$code tank verdict step must not read as a pass", verdict.isPass)
             assertFalse("$code tank page must never read SAFE", r.safetyCheck == "SAFE")
             assertTrue("$code tank checks must carry the scope row",
                 r.safetyChecks.any { it.name == "Code Scope" && it.notAssessed })

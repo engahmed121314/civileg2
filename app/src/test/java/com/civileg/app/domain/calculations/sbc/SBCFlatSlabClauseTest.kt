@@ -48,14 +48,16 @@ class SBCFlatSlabClauseTest {
     fun edgeAndCorner_punching_notAssessed_numbersAsInformation() {
         // Edge column, edge section: walls 506.5 + 613 + 506.5 = 1626 mm, alpha_s = 30:
         // vc = min(1.807, 2.793, 0.083 (2 + 30 x 213/1626) x 5.477 = 2.696) = 1.807; phi Vc = 0.75 x 1.807 x 1626 x 213 = 469.4 kN (information only).
-        // The moment-transfer sign convention is not fixed in the supplied text (0.3 Mo in absolute value): NOT ASSESSED, never a conservative FAIL.
+        // The moment-transfer sign convention is not fixed in the supplied text (0.3 Mo in absolute value): the check
+        // did not run, which is never a conservative FAIL.
         for (pt in listOf(PanelType.EDGE, PanelType.CORNER)) {
             val r = engine.design(FlatSlabInput(panelType = pt))
             assertTrue(r.safetyChecks.none { it.name.startsWith("Punching") })
             assertFalse(r.isSafe)
             assertNotNull(r.notAssessedReason)
             assertTrue(r.notAssessedReason!!.contains("edge/corner"))
-            assertTrue(r.codeNotes.any { it.contains("NOT ASSESSED") && it.contains("Information only") })
+            // Pinned to the note's own label: the informational numbers are prose the result does not model.
+            assertTrue(r.codeNotes.any { it.contains("Information only") })
         }
         val e = engine.design(FlatSlabInput(panelType = PanelType.EDGE))
         assertTrue(e.codeNotes.any { it.contains("phi Vc(concrete only)=469.") })
