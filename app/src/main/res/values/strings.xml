@@ -3550,4 +3550,5 @@
     <string name="pt_shear_moment_ratio_exceeds">Qu dp/Mu = %1$s exceeds 1.0, so the clause requires the uncracked expressions</string>
     <string name="pt_shear_web_reinforcement">qu/qcu = %1$s: web reinforcement required, and qsu needs f_pcc, qd, qi, Mcr, the tendon slope beta and gammaps, which this page does not take</string>
     <string name="pt_shear_not_assessed">Shear is not assessed on this page: the simplified route of ECP 203-2025 Eq 5-19 and Eq 5-21 applies only inside the conditions of 5-3-5-3, with fpe Ap at least 0.40 (As fy + Ap fpu) and the demand within q*u,max, and this section is outside them. The uncracked expressions it falls back to need f_pcc, q_d, q_i, Mcr, the tendon slope and gamma_ps, which this page does not take as inputs</string>
+    <string name="pt_torsion_not_assessed">Torsion is not assessed on this page: no torsional moment and no closed-stirrup geometry are inputs, so there is nothing to compare against a torsion capacity</string>
 </resources>
