@@ -119,6 +119,40 @@ fun Plan2DScreen(
                 }
             }
 
+            // Bulk placement: the two things a plan of any size needs, without tapping every node. The type
+            // used is the selected chip of that kind, or the first type the user defined, and the button is
+            // disabled when it would change nothing.
+            val columnTypeId = (if (kind == PlanElementKind.COLUMN) selectedId else null)
+                ?.takeIf { id -> state.columnTypes.any { it.id == id } }
+                ?: state.columnTypes.firstOrNull()?.id
+            val footingTypeId = (if (kind == PlanElementKind.FOOTING) selectedId else null)
+                ?.takeIf { id -> state.footingTypes.any { it.id == id } }
+                ?: state.footingTypes.firstOrNull()?.id
+            val nodes = state.grid.xLines.size * state.grid.yLines.size
+            val columnsPlaced = state.elements.count { it.kind == PlanElementKind.COLUMN }
+            val withoutFooting = state.columnsWithoutFooting().size
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(
+                    enabled = columnTypeId != null && nodes > columnsPlaced,
+                    onClick = { columnTypeId?.let { viewModel.fillColumns(it) } }
+                ) { Text(stringResource(R.string.plan2d_place_columns)) }
+                OutlinedButton(
+                    enabled = footingTypeId != null && withoutFooting > 0,
+                    onClick = { footingTypeId?.let { viewModel.distributeFootings(it) } }
+                ) { Text(stringResource(R.string.plan2d_place_footings)) }
+            }
+            // The result line: what the plan holds now, counted from the same state the drawing and the
+            // quantities table are built from, so it cannot disagree with either of them.
+            Text(
+                stringResource(
+                    R.string.plan2d_result_line,
+                    state.grid.xLines.size, state.grid.yLines.size,
+                    columnsPlaced,
+                    state.elements.count { it.kind == PlanElementKind.FOOTING }
+                ),
+                style = MaterialTheme.typography.bodySmall
+            )
+
             val drawing = remember(state, table) {
                 PlanDrawing.of(
                     state,
