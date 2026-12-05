@@ -283,6 +283,8 @@ private fun DevelopmentLengthTab(viewModel: RebarToolViewModel) {
     var isConfined by remember { mutableStateOf(false) }
     var excessRatio by remember { mutableStateOf("1.0") }
     var code by remember { mutableStateOf("ECP 203") }
+    // Strength entry is fcu (cube) for ECP and f'c (cylinder) for ACI/SBC; no conversion is applied, so switching between them clears it.
+    var strengthNotice by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
     val result by viewModel.devLengthResult.collectAsState()
 
     Column(
@@ -304,13 +306,28 @@ private fun DevelopmentLengthTab(viewModel: RebarToolViewModel) {
                     )
                     DropdownSelector(
                         options = listOf("ECP 203", "ACI 318", "SBC 304"), selected = code,
-                        onSelect = { code = it }
+                        onSelect = { newCode ->
+                            if ((code == "ECP 203") != (newCode == "ECP 203")) {
+                                strengthNotice = Pair(code == "ECP 203", fcu)
+                                fcu = ""
+                            }
+                            code = newCode
+                        }
                     )
                 }
 
                 InputField(stringResource(R.string.rebar_dia_label), diameter, { diameter = it })
                 InputField(stringResource(R.string.rebar_fy_label), fy, { fy = it })
-                InputField(stringResource(R.string.rebar_fcu_label), fcu, { fcu = it })
+                InputField(
+                    if (code == "ECP 203") stringResource(R.string.rebar_fcu_label) else stringResource(R.string.slab_fc_cylinder_label),
+                    fcu, { fcu = it; strengthNotice = null }
+                )
+                strengthNotice?.let { n ->
+                    AppText(
+                        stringResource(if (n.first) R.string.slab_fcu_cleared else R.string.slab_fc_cleared, n.second.ifBlank { "-" }),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary
+                    )
+                }
                 InputField(stringResource(R.string.rebar_excess_ratio), excessRatio, { excessRatio = it })
 
                 Row(
@@ -392,6 +409,8 @@ private fun LapSpliceTab(viewModel: RebarToolViewModel) {
     var fcu by remember { mutableStateOf("25") }
     var lapType by remember { mutableStateOf("Tension") }
     var code by remember { mutableStateOf("ECP 203") }
+    // Strength entry is fcu (cube) for ECP and f'c (cylinder) for ACI/SBC; no conversion is applied, so switching between them clears it.
+    var strengthNotice by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
     var spliceClass by remember { mutableStateOf("B") }
     var isTopBar by remember { mutableStateOf(false) }
     var isConfined by remember { mutableStateOf(false) }
@@ -416,13 +435,28 @@ private fun LapSpliceTab(viewModel: RebarToolViewModel) {
                     )
                     DropdownSelector(
                         options = listOf("ECP 203", "ACI 318", "SBC 304"), selected = code,
-                        onSelect = { code = it }
+                        onSelect = { newCode ->
+                            if ((code == "ECP 203") != (newCode == "ECP 203")) {
+                                strengthNotice = Pair(code == "ECP 203", fcu)
+                                fcu = ""
+                            }
+                            code = newCode
+                        }
                     )
                 }
 
                 InputField(stringResource(R.string.rebar_dia_label), diameter, { diameter = it })
                 InputField(stringResource(R.string.rebar_fy_label), fy, { fy = it })
-                InputField(stringResource(R.string.rebar_fcu_label), fcu, { fcu = it })
+                InputField(
+                    if (code == "ECP 203") stringResource(R.string.rebar_fcu_label) else stringResource(R.string.slab_fc_cylinder_label),
+                    fcu, { fcu = it; strengthNotice = null }
+                )
+                strengthNotice?.let { n ->
+                    AppText(
+                        stringResource(if (n.first) R.string.slab_fcu_cleared else R.string.slab_fc_cleared, n.second.ifBlank { "-" }),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary
+                    )
+                }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     AppText(stringResource(R.string.rebar_lap_type), modifier = Modifier.align(Alignment.CenterVertically))
