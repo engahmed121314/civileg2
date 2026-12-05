@@ -213,8 +213,11 @@ class CalculatorEngine @Inject constructor(
          * The band the column is in, from SlendernessClassifier: Short (at or below Table 6-7), Slender (above Table 6-7
          * and within Table 6-8, where 6-4-5-2 applies), NotPermitted (above Table 6-8, where the code has no method). Only
          * meaningful when [slendernessAssessed]. The page prints the band, not a two-way label.
+         *
+         * Null on a result saved before this field existed: it was not recorded, and the page must not read a default as
+         * the band. A stored column result is not recomputed, so its band cannot be recovered either.
          */
-        val slendernessClass: SlendernessClass = SlendernessClass.Short,
+        val slendernessClass: SlendernessClass? = null,
         /** He actually used, mm: Eq 6-33 / 6-34 from the entered inputs, or Ho when the row was not assessed. */
         val slendernessEffectiveLengthMm: Double = 0.0,
         val punchingSafe: Boolean = true,
@@ -1577,7 +1580,9 @@ class CalculatorEngine @Inject constructor(
             calculationSteps = columnSteps(
                 code, pu, puDesign, selfWeightKn, designMx, designMy, fcu, fy, res,
                 width, depth, clearHeight, slenderness, slendernessLimit,
-                momentMagnifier, axialCapacity, reinforcementPercent
+                momentMagnifier, axialCapacity, reinforcementPercent,
+                slendernessAssessed, effectiveLengthMm, if (isCircular) width else min(width, depth),
+                ecpMaxSlenderness, slendernessClass
             )
         )
     }
@@ -1709,7 +1714,11 @@ class CalculatorEngine @Inject constructor(
         res: com.civileg.app.domain.entities.ReinforcementResult,
         width: Double, depth: Double, clearHeight: Double,
         slenderness: Double, slendernessLimit: Double, momentMagnifier: Double,
-        axialCapacity: Double, reinforcementPercent: Double
+        axialCapacity: Double, reinforcementPercent: Double,
+        // ECP basis of step 5: He, the side it was divided by, the Table 6-8 ceiling and the band. The ACI / SBC branch
+        // keeps its own lambda = l0 / i and does not use them.
+        slendernessAssessed: Boolean = true, heMm: Double = 0.0, tMm: Double = 0.0,
+        maxLimit: Double = 0.0, band: SlendernessClass? = null
     ): List<CalculationStep> {
         val ref = when (code) {   // edition text follows the selected code (DesignCode.version), not a hardcoded year
             DesignCode.ECP -> "${code.version} §4-2"
@@ -1718,7 +1727,9 @@ class CalculatorEngine @Inject constructor(
         }
         val mResultant = sqrt(mx * mx + my * my)
         val eMm = if (puDesign > 0) mResultant / puDesign * 1000.0 else 0.0
-        val slender = slenderness > slendernessLimit
+        // ECP reports the classifier's band; ACI / SBC compare lambda against their own 22.
+        val slender = if (code == DesignCode.ECP && band != null) band != SlendernessClass.Short
+                      else slenderness > slendernessLimit
         val axialFormula = when (code) {
             DesignCode.ECP -> "Pu = 0.8·(0.67fcu/γc·Ac + fy/γs·As)"
             DesignCode.ACI -> "φPn = 0.65·0.80·(0.85f'c·Ac + fy·As)"
@@ -1758,13 +1769,34 @@ class CalculatorEngine @Inject constructor(
                 isPass = axialCapacity >= puDesign
             ),
             CalculationStep(
-                stepNumber = 5, title = "Slenderness", subtitle = "λ = l0 / i",
-                formula = "λ = l0 / (h/√12)",
-                formulaWithValues = "λ = ${"%.1f".format(slenderness)} vs ${"%.0f".format(slendernessLimit)}; δ = ${if (momentMagnifier.isFinite()) "%.2f".format(momentMagnifier) else "none (Pu ≥ Pcr, unstable)"}",
-                result = if (!slender) "Short column" else if (momentMagnifier.isFinite()) "Slender — second-order effects applied (δ=${"%.2f".format(momentMagnifier)})" else "Slender — UNSTABLE, no second-order result",
+                stepNumber = 5, title = "Slenderness",
+                subtitle = if (code == DesignCode.ECP) "λ = He / t" else "λ = l0 / i",
+                formula = if (code == DesignCode.ECP)
+                    "λ = He / t (ECP 203-2025 6-4-4); He from Eq 6-33 braced / 6-34 unbraced, Ho the clear height (6-4-5-1)"
+                else "λ = l0 / (h/√12)",
+                formulaWithValues = when {
+                    code != DesignCode.ECP ->
+                        "λ = ${"%.1f".format(slenderness)} vs ${"%.0f".format(slendernessLimit)}; δ = ${if (momentMagnifier.isFinite()) "%.2f".format(momentMagnifier) else "none (Pu ≥ Pcr, unstable)"}"
+                    !slendernessAssessed ->
+                        "NOT ASSESSED: the bracing condition and the end condition were not both entered, so He and λ are not computed"
+                    else ->
+                        "λ = He/t = ${"%.0f".format(heMm)}/${"%.0f".format(tMm)} = ${"%.1f".format(slenderness)} vs Table 6-7 ${"%.0f".format(slendernessLimit)}; Table 6-8 ceiling ${"%.0f".format(maxLimit)}; δ = ${if (momentMagnifier.isFinite()) "%.2f".format(momentMagnifier) else "none"}"
+                },
+                result = when {
+                    code != DesignCode.ECP -> if (!slender) "Short column" else if (momentMagnifier.isFinite()) "Slender — second-order effects applied (δ=${"%.2f".format(momentMagnifier)})" else "Slender — UNSTABLE, no second-order result"
+                    !slendernessAssessed -> "NOT ASSESSED"
+                    band == SlendernessClass.NotPermitted -> "Not permitted: above the Table 6-8 ceiling the code gives no method for the column"
+                    band == SlendernessClass.Slender -> "Slender — additional moment Madd applied (6-4-5-2)"
+                    else -> "Short column: at or below the Table 6-7 limit, slenderness effects are not computed"
+                },
                 unit = "", codeReference = ref,
-                status = if (slender) StepStatus.WARNING else StepStatus.CHECK_PASS,
-                isPass = !slender
+                status = when {
+                    !slendernessAssessed -> StepStatus.WARNING
+                    code == DesignCode.ECP && band == SlendernessClass.NotPermitted -> StepStatus.CHECK_FAIL
+                    slender -> StepStatus.WARNING
+                    else -> StepStatus.CHECK_PASS
+                },
+                isPass = slendernessAssessed && !slender && band != SlendernessClass.NotPermitted
             )
         )
     }

@@ -604,7 +604,11 @@ class ColumnViewModel @Inject constructor(
                     "Reinforcement" to res.reinforcement.barString,
                     "Stirrups" to res.stirrups.description,
                     "Slenderness Ratio" to if (res.slendernessAssessed) String.format("%.1f", res.slenderness) else "NOT ASSESSED",
-                    "Slenderness Class" to if (res.slendernessAssessed) res.slendernessClass.name else "NOT ASSESSED",
+                    "Slenderness Class" to when {
+                        !res.slendernessAssessed -> "NOT ASSESSED"
+                        res.slendernessClass != null -> res.slendernessClass.name
+                        else -> "NOT RECORDED (saved before the band existed)"
+                    },
                     "Is Slender" to if (!res.slendernessAssessed) "NOT ASSESSED" else if (res.isSlender) "Yes" else "No",
                     "Concrete Volume" to out.concreteVolumeText,
                     "Steel Weight (net)" to out.steelWeightText,
