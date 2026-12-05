@@ -48,7 +48,7 @@ object SBCWaffleReview {
             val c = a / beta
             val eps = .003 * (d - c) / c
             val epsY = fy / 200000.0
-            require(eps.isFinite() && a.isFinite() && eps >= epsY && epsY < .005) { "Adopted section is outside yielded tensile-steel model; compression-controlled/non-yielding section NOT ASSESSED" }
+            require(eps.isFinite() && a.isFinite() && eps >= epsY && epsY < .005) { "Adopted section is outside the yielded tensile-steel model: the steel does not yield at the adopted section. Enter d and As in the tension-controlled range." }
             val phi = if (eps >= .005) .90 else .65 + .25 * (eps - epsY) / (.005 - epsY)
             val capacity = phi * steel * fy * (d - a / 2.0) / 1e6
             val demand = moment * slab.ribSpacing / 1000.0

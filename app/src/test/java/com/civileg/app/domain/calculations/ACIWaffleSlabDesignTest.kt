@@ -39,8 +39,9 @@ class ACIWaffleSlabDesignTest {
     )
 
     @Test
-    fun `the page is not assessed and carries no head steel`() {
+    fun `the page carries no head steel and no status row`() {
         val r = engine.design(input(SupportCase.ON_BEAMS))
+        assertTrue("no row claims a status word", r.warnings.isEmpty())
         assertFalse(r.assessed)
         assertFalse(r.isSafe)
         assertTrue(r.utilizationIsFailureMarker)

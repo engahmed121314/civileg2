@@ -21,7 +21,7 @@ class SBCWaffleSlabDesignTest {
         val r = engine.designRib(30.0,420.0,150.0,300.0,600.0,6000.0,10.0,LoadCombination.DEAD_LIVE)
         assertFalse(r.isSafe)
         assertEquals(0, r.flexureReinforcement.bars)
-        assertTrue(r.warnings.any { it.contains("NOT ASSESSED") })
+        assertTrue("no row claims a status word", r.warnings.isEmpty())
     }
 
     @Test fun `legacy head punching is computed and deflection still is not`() {
