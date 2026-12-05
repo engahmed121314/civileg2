@@ -3,6 +3,7 @@ package com.civileg.app.ui.compose.screens
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -10,15 +11,20 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.R
 import com.civileg.app.domain.entities.DesignCode
@@ -31,8 +37,8 @@ import kotlin.math.hypot
 import kotlin.math.min
 
 /**
- * Slice 0 plan screen: grid, column and footing types, tap-to-place, quantities table, DXF export.
- * Quantities only: no prices, no structural-safety statement.
+ * The 2D plan page: grid, column and footing types, tap-to-place, the drawing, quantities table,
+ * DXF export. Quantities only: no prices, no structural-safety statement.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -113,7 +119,50 @@ fun Plan2DScreen(
                 }
             }
 
-            PlanCanvas(state, table, onNode = { i, j -> viewModel.tapNode(i, j) })
+            // Bulk placement: the two things a plan of any size needs, without tapping every node. The type
+            // used is the selected chip of that kind, or the first type the user defined, and the button is
+            // disabled when it would change nothing.
+            val columnTypeId = (if (kind == PlanElementKind.COLUMN) selectedId else null)
+                ?.takeIf { id -> state.columnTypes.any { it.id == id } }
+                ?: state.columnTypes.firstOrNull()?.id
+            val footingTypeId = (if (kind == PlanElementKind.FOOTING) selectedId else null)
+                ?.takeIf { id -> state.footingTypes.any { it.id == id } }
+                ?: state.footingTypes.firstOrNull()?.id
+            val nodes = state.grid.xLines.size * state.grid.yLines.size
+            val columnsPlaced = state.elements.count { it.kind == PlanElementKind.COLUMN }
+            val withoutFooting = state.columnsWithoutFooting().size
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(
+                    enabled = columnTypeId != null && nodes > columnsPlaced,
+                    onClick = { columnTypeId?.let { viewModel.fillColumns(it) } }
+                ) { Text(stringResource(R.string.plan2d_place_columns)) }
+                OutlinedButton(
+                    enabled = footingTypeId != null && withoutFooting > 0,
+                    onClick = { footingTypeId?.let { viewModel.distributeFootings(it) } }
+                ) { Text(stringResource(R.string.plan2d_place_footings)) }
+            }
+            // The result line: what the plan holds now, counted from the same state the drawing and the
+            // quantities table are built from, so it cannot disagree with either of them.
+            Text(
+                stringResource(
+                    R.string.plan2d_result_line,
+                    state.grid.xLines.size, state.grid.yLines.size,
+                    columnsPlaced,
+                    state.elements.count { it.kind == PlanElementKind.FOOTING }
+                ),
+                style = MaterialTheme.typography.bodySmall
+            )
+
+            val drawing = remember(state, table) {
+                PlanDrawing.of(
+                    state,
+                    table?.columnSizes.orEmpty(),
+                    table?.footingSizes.orEmpty(),
+                    table?.elements.orEmpty().filter { !it.designConfirmed }.map { it.mark }.toSet()
+                )
+            }
+            PlanCanvas(drawing, onNode = { i, j -> viewModel.tapNode(i, j) })
+            PlanLegend(drawing)
 
             table?.let { QuantitiesTable(it) }
 
@@ -220,70 +269,223 @@ private fun num(value: String, label: String, modifier: Modifier, onChange: (Str
     OutlinedTextField(value, onChange, label = { Text(label) }, modifier = modifier, singleLine = true)
 }
 
+/**
+ * The plan drawing: grid with its axis names on all four ends, one dimension per bay and the overall
+ * dimension, the placed columns and footings at their designed sizes with their marks, and pinch zoom
+ * with pan for reading a large layout. What to draw comes from [PlanDrawing], the same description the
+ * exported sheet uses, so the page and the sheet cannot disagree.
+ *
+ * Text is thinned by measured width, not by a guessed threshold: a dimension number is drawn only when
+ * the bay is wider than the number itself, and element marks only when the bay is wider than a mark, both
+ * computed from the text size the drawing actually uses (PlanDrawing's fit helpers). Elements carry their
+ * mark alone; the type, the size and the count are in the legend under the drawing, because 49 footings
+ * each labelled "F12 2200x2200" run into the axis names and into each other.
+ */
 @Composable
 private fun PlanCanvas(
-    state: PlanState,
-    table: PlanQuantities.PlanQuantityTable?,
+    drawing: PlanDrawing.Drawing,
     onNode: (Int, Int) -> Unit
 ) {
-    val xs = state.grid.xLines
-    val ys = state.grid.yLines
-    val line = MaterialTheme.colorScheme.outline
+    val gridColor = MaterialTheme.colorScheme.outline
+    val labelArgb = MaterialTheme.colorScheme.onSurface.toArgb()
+    val dimArgb = MaterialTheme.colorScheme.onSurfaceVariant.toArgb()
+    val failedColor = MaterialTheme.colorScheme.error
     val colColor = Color(0xFF1565C0)
     val ftgColor = Color(0xFF2E7D32)
-    // Extents include the drawn footing/column rectangles so nothing is clipped at a grid edge.
-    // A fixed 2000 mm pad keeps node positions stable while elements are placed; it grows only if a rectangle is larger.
-    val pad = 2000.0
-    var minX = xs.first() - pad; var maxX = xs.last() + pad; var minY = ys.first() - pad; var maxY = ys.last() + pad
-    for (e in state.elements) {
-        val sz0 = if (e.kind == PlanElementKind.COLUMN) table?.columnSizes?.get(e.typeId) else table?.footingSizes?.get(e.typeId)
-        if (sz0 != null) {
-            val cx0 = xs[e.gridI]; val cy0 = ys[e.gridJ]
-            minX = minOf(minX, cx0 - sz0.first / 2); maxX = maxOf(maxX, cx0 + sz0.first / 2)
-            minY = minOf(minY, cy0 - sz0.second / 2); maxY = maxOf(maxY, cy0 + sz0.second / 2)
-        }
-    }
-    val extentX = (maxX - minX).coerceAtLeast(1.0)
-    val extentY = (maxY - minY).coerceAtLeast(1.0)
-    val margin = 24f
 
-    Canvas(
-        Modifier.fillMaxWidth().height(320.dp).background(MaterialTheme.colorScheme.surface)
-            .pointerInput(xs, ys, minX, minY, extentX, extentY) {
+    BoxWithConstraints(
+        Modifier.fillMaxWidth().height(420.dp).background(MaterialTheme.colorScheme.surface)
+    ) {
+        val density = LocalDensity.current
+        val widthPx = with(density) { maxWidth.toPx() }
+        val heightPx = with(density) { maxHeight.toPx() }
+        val marginPx = with(density) { 76.dp.toPx() }
+        val baseScale = remember(drawing, widthPx, heightPx, marginPx) {
+            PlanDrawing.fitScale(drawing, widthPx, heightPx, marginPx)
+        }
+        var zoom by remember(drawing) { mutableStateOf(1f) }
+        var pan by remember(drawing) { mutableStateOf(Offset.Zero) }
+
+        val scale = baseScale * zoom
+        val midX = (drawing.minXMm + drawing.maxXMm) / 2.0
+        val midY = (drawing.minYMm + drawing.maxYMm) / 2.0
+        val minBayPx = ((drawing.xSpans.minOfOrNull { it.lengthMm } ?: drawing.widthMm) * scale).toFloat()
+
+        val gesture = Modifier
+            .pointerInput(drawing) {
+                detectTransformGestures { _, panChange, zoomChange, _ ->
+                    zoom = (zoom * zoomChange).coerceIn(1f, 6f)
+                    pan += panChange
+                }
+            }
+            .pointerInput(drawing, scale, pan) {
                 detectTapGestures { tap ->
-                    val scale = min((size.width - 2 * margin) / extentX.toFloat(), (size.height - 2 * margin) / extentY.toFloat())
-                    val ox = margin - minX.toFloat() * scale; val oy = size.height - margin + minY.toFloat() * scale
                     var best: Pair<Int, Int>? = null
                     var bestD = Float.MAX_VALUE
-                    for (i in xs.indices) for (j in ys.indices) {
-                        val p = Offset(ox + xs[i].toFloat() * scale, oy - ys[j].toFloat() * scale)
-                        val dist = hypot(p.x - tap.x, p.y - tap.y)
-                        if (dist < bestD) { bestD = dist; best = i to j }
+                    for (i in drawing.xLinesMm.indices) {
+                        for (j in drawing.yLinesMm.indices) {
+                            val px = size.width / 2f + pan.x + ((drawing.xLinesMm[i] - midX) * scale).toFloat()
+                            val py = size.height / 2f + pan.y - ((drawing.yLinesMm[j] - midY) * scale).toFloat()
+                            val d = hypot(px - tap.x, py - tap.y)
+                            if (d < bestD) { bestD = d; best = i to j }
+                        }
                     }
-                    // Only accept taps near a node (within 36 px) so stray taps place nothing.
+                    // Only accept taps near a node, so a stray tap places nothing.
                     if (best != null && bestD <= 36f) onNode(best.first, best.second)
                 }
             }
-    ) {
-        val scale = min((size.width - 2 * margin) / extentX.toFloat(), (size.height - 2 * margin) / extentY.toFloat())
-        val ox = margin - minX.toFloat() * scale; val oy = size.height - margin + minY.toFloat() * scale
-        fun pt(x: Double, y: Double) = Offset(ox + x.toFloat() * scale, oy - y.toFloat() * scale)
-        xs.forEach { x -> drawLine(line, pt(x, ys.first()), pt(x, ys.last()), strokeWidth = 1f) }
-        ys.forEach { y -> drawLine(line, pt(xs.first(), y), pt(xs.last(), y), strokeWidth = 1f) }
-        // Node dots so the tap targets are visible
-        for (x in xs) for (y in ys) drawCircle(line, 4f, pt(x, y))
-        for (e in state.elements) {
-            val cx = xs[e.gridI]; val cy = ys[e.gridJ]
-            val sz = if (e.kind == PlanElementKind.COLUMN) table?.columnSizes?.get(e.typeId) else table?.footingSizes?.get(e.typeId)
-            val color = if (e.kind == PlanElementKind.COLUMN) colColor else ftgColor
-            if (sz != null) {
-                // Real size from the design result, drawn to scale
-                val tl = pt(cx - sz.first / 2, cy + sz.second / 2)
-                drawRect(color, tl, Size((sz.first * scale).toFloat(), (sz.second * scale).toFloat()), style = Stroke(2f))
-            } else {
-                // Not designed yet (or the design failed): a marker only, not to scale
-                drawCircle(color, 9f, pt(cx, cy), style = Stroke(2f))
+
+        Canvas(Modifier.fillMaxSize().then(gesture)) {
+            fun pt(xMm: Double, yMm: Double) = Offset(
+                (size.width / 2f + pan.x + (xMm - midX) * scale).toFloat(),
+                (size.height / 2f + pan.y - (yMm - midY) * scale).toFloat()
+            )
+
+            val paint = android.graphics.Paint().apply { isAntiAlias = true }
+            fun text(t: String, x: Float, y: Float, sizePx: Float, color: Int, align: android.graphics.Paint.Align) {
+                paint.color = color
+                paint.textSize = sizePx
+                paint.textAlign = align
+                drawContext.canvas.nativeCanvas.drawText(t, x, y, paint)
             }
+
+            val xs = drawing.xLinesMm
+            val ys = drawing.yLinesMm
+            val axisPx = 10.sp.toPx()
+            val dimPx = 8.sp.toPx()
+            val gap = 4.dp.toPx()
+            val band = 14.dp.toPx()
+
+            // Grid lines, run past the outer lines as the sheet runs them, and a dot at every node.
+            for (x in xs) {
+                drawLine(gridColor, pt(x, ys.first() - PlanDrawing.GRID_OVERHANG_MM), pt(x, ys.last() + PlanDrawing.GRID_OVERHANG_MM), strokeWidth = 1f)
+            }
+            for (y in ys) {
+                drawLine(gridColor, pt(xs.first() - PlanDrawing.GRID_OVERHANG_MM, y), pt(xs.last() + PlanDrawing.GRID_OVERHANG_MM, y), strokeWidth = 1f)
+            }
+            for (x in xs) for (y in ys) drawCircle(gridColor, 3f, pt(x, y))
+
+            // Everything outside the plan hangs off the drawing extents, not off the outer grid lines:
+            // the outermost columns and footings sit ON those lines, so a label placed against them would
+            // land inside an element.
+            val topEdge = pt(0.0, drawing.maxYMm).y
+            val bottomEdge = pt(0.0, drawing.minYMm).y
+            val leftEdge = pt(drawing.minXMm, 0.0).x
+            val rightEdge = pt(drawing.maxXMm, 0.0).x
+
+            // Axis names on all four ends.
+            for (i in xs.indices) {
+                val x = pt(xs[i], 0.0).x
+                text(drawing.xLabels[i], x, topEdge - gap, axisPx, labelArgb, android.graphics.Paint.Align.CENTER)
+                text(drawing.xLabels[i], x, bottomEdge + gap + axisPx, axisPx, labelArgb, android.graphics.Paint.Align.CENTER)
+            }
+            for (j in ys.indices) {
+                val y = pt(0.0, ys[j]).y
+                text(drawing.yLabels[j], leftEdge - gap, y + axisPx / 3f, axisPx, labelArgb, android.graphics.Paint.Align.RIGHT)
+                text(drawing.yLabels[j], rightEdge + gap, y + axisPx / 3f, axisPx, labelArgb, android.graphics.Paint.Align.LEFT)
+            }
+
+            // One dimension per bay, above and below on X and left and right on Y, with the overall dimension outside them.
+            val dimArgbColor = Color(dimArgb)
+            fun dimH(fromMm: Double, toMm: Double, y: Float, label: String, drawLabel: Boolean) {
+                val x1 = pt(fromMm, 0.0).x
+                val x2 = pt(toMm, 0.0).x
+                drawLine(dimArgbColor, Offset(x1, y), Offset(x2, y), strokeWidth = 1f)
+                drawLine(dimArgbColor, Offset(x1, y - 4f), Offset(x1, y + 4f), strokeWidth = 1f)
+                drawLine(dimArgbColor, Offset(x2, y - 4f), Offset(x2, y + 4f), strokeWidth = 1f)
+                if (drawLabel) text(label, (x1 + x2) / 2f, y - 3f, dimPx, dimArgb, android.graphics.Paint.Align.CENTER)
+            }
+            fun dimV(fromMm: Double, toMm: Double, x: Float, label: String, drawLabel: Boolean) {
+                val y1 = pt(0.0, fromMm).y
+                val y2 = pt(0.0, toMm).y
+                drawLine(dimArgbColor, Offset(x, y1), Offset(x, y2), strokeWidth = 1f)
+                drawLine(dimArgbColor, Offset(x - 4f, y1), Offset(x + 4f, y1), strokeWidth = 1f)
+                drawLine(dimArgbColor, Offset(x - 4f, y2), Offset(x + 4f, y2), strokeWidth = 1f)
+                if (drawLabel) text(label, x - 3f, (y1 + y2) / 2f, dimPx, dimArgb, android.graphics.Paint.Align.CENTER)
+            }
+            val drawDimLabels = PlanDrawing.dimensionLabelsFit(drawing, minBayPx, dimPx)
+            val spanTop = topEdge - gap - axisPx - band
+            val spanBottom = bottomEdge + gap + axisPx + band
+            val spanLeft = leftEdge - gap - axisPx - band
+            val spanRight = rightEdge + gap + axisPx + band
+            for (span in drawing.xSpans) {
+                dimH(span.fromMm, span.toMm, spanTop, span.text, drawDimLabels)
+                dimH(span.fromMm, span.toMm, spanBottom, span.text, drawDimLabels)
+            }
+            for (span in drawing.ySpans) {
+                dimV(span.fromMm, span.toMm, spanLeft, span.text, drawDimLabels)
+                dimV(span.fromMm, span.toMm, spanRight, span.text, drawDimLabels)
+            }
+            if (drawing.xSpans.isNotEmpty()) {
+                dimH(xs.first(), xs.last(), spanTop - band * 1.6f, PlanDrawing.fmt(drawing.xOverallMm), true)
+            }
+            if (drawing.ySpans.isNotEmpty()) {
+                dimV(ys.first(), ys.last(), spanLeft - band * 1.6f, PlanDrawing.fmt(drawing.yOverallMm), true)
+            }
+
+            // Placed elements at their designed sizes, with their marks once the layout is large enough to read them.
+            val drawLabels = PlanDrawing.elementLabelsFit(drawing, minBayPx, dimPx)
+            // Footings first, so a column standing on one is drawn over it, as the sheet does.
+            for (e in drawing.elements.sortedBy { if (it.kind == PlanElementKind.COLUMN) 1 else 0 }) {
+                val centre = pt(e.centreXMm, e.centreYMm)
+                val size = e.sizeMm
+                if (size == null) {
+                    drawCircle(failedColor, 8f, centre, style = Stroke(2f))
+                } else {
+                    val w = (size.first * scale).toFloat()
+                    val h = (size.second * scale).toFloat()
+                    val colour = if (e.kind == PlanElementKind.COLUMN) colColor else ftgColor
+                    drawRect(colour, Offset(centre.x - w / 2f, centre.y - h / 2f), Size(w, h), style = Stroke(2f))
+                    if (drawLabels) {
+                        // A column's mark sits beside its outline, never on it: at a 7x7 fit the column is about
+                        // 6 px and a mark drawn over it is a blob. A footing's mark sits inside its box, lifted
+                        // clear of the border so it cannot read as part of the outline, and is left off when the
+                        // box is too small to hold it - the legend carries every mark either way.
+                        if (e.kind == PlanElementKind.COLUMN) {
+                            text(e.pageLabel, centre.x + w / 2f + 3f, centre.y - h / 2f - 3f, dimPx, labelArgb, android.graphics.Paint.Align.LEFT)
+                        } else if (PlanDrawing.footingMarkFits(w, h, e.pageLabel, dimPx)) {
+                            text(e.pageLabel, centre.x - w / 2f + 2f, centre.y + h / 2f - 3f - dimPx * 0.22f, dimPx, labelArgb, android.graphics.Paint.Align.LEFT)
+                        }
+                    }
+                }
+            }
+        }
+
+        TextButton(
+            onClick = { zoom = 1f; pan = Offset.Zero },
+            modifier = Modifier.align(Alignment.TopEnd).padding(2.dp)
+        ) {
+            Text(stringResource(R.string.plan2d_canvas_fit), style = MaterialTheme.typography.labelSmall)
+        }
+    }
+}
+
+/** The legend under the drawing: one row per placed type, then the marks the drawing cannot hide. */
+@Composable
+private fun PlanLegend(d: PlanDrawing.Drawing) {
+    val legendFmt = stringResource(R.string.plan2d_legend_row)
+    val missingFmt = stringResource(R.string.plan2d_missing_footing_note)
+    val unconfirmedFmt = stringResource(R.string.plan2d_unconfirmed_note)
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        d.legend.forEach { row ->
+            Text(
+                String.format(legendFmt, row.typeName, row.marks.joinToString(", "), row.sizeText, row.count),
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+        if (d.columnsWithoutFooting.isNotEmpty()) {
+            Text(
+                String.format(missingFmt, d.columnsWithoutFooting.joinToString(", ")),
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+        if (d.unconfirmedMarks.isNotEmpty()) {
+            Text(
+                String.format(unconfirmedFmt, d.unconfirmedMarks.joinToString(", ")),
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall
+            )
         }
     }
 }
