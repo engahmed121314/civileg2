@@ -322,7 +322,7 @@ class FootingViewModel @Inject constructor(
                     "Net bar lengths" to com.civileg.app.domain.calculations.utils.BbsGenerator.footingNetLengthNote(res),
                     "Steel Weight (plan dimensions, no cover, laps, hooks or bends)" to "${String.format("%.1f", res.steelWeight)} kg",
                     // Efficiency and Optimal were unassessed defaults (100% / Yes) printed beside an UNSAFE verdict
-                ) + (if (res.assessmentIncomplete.orEmpty().isNotEmpty()) mapOf("Not assessed" to res.assessmentIncomplete.orEmpty().joinToString("; ")) else emptyMap())
+                ) + (if (res.assessmentIncomplete.orEmpty().isNotEmpty()) mapOf("Did not run" to res.assessmentIncomplete.orEmpty().joinToString("; ")) else emptyMap())
                 // Professional English PDF Report — English only, no Arabic encoding issues
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "تقرير تصميم قاعدة - ${res.type.displayName}",
