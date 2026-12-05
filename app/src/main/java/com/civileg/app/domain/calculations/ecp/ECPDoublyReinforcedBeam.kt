@@ -193,10 +193,10 @@ class ECPDoublyReinforcedBeam {
 
         // ==================== Min/Max Steel ====================
         // As_min per ECP 203-2025 Eq 4-9: max(0.225 sqrt(fcu)/fy, 1.1/fy) with the clause's
-        // percentage floors, on b x d, through the shared [EcpMinSteel] rule. The former expression here,
+        // percentage floors (on the gross section b x h), through the shared [EcpMinSteel] rule. The former expression here,
         // max(0.26 sqrt(fcu)/fy, 0.0013) b d, is the ACI-style form and is not in the 2025 text; it was always
         // the larger of the two, so this change lowers the minimum to the code value and no other term moves.
-        val asMinValue = EcpMinSteel.beamArea(fcu, fy, b, d)
+        val asMinValue = EcpMinSteel.beamArea(fcu, fy, b, d, h)
         // App cap: As_max = 0.04 * b * h. The 2025 text limits the section through c_max/d in Table 4-1, not a 4% cap on beams.
         val asMaxValue = 0.04 * b * h
 
