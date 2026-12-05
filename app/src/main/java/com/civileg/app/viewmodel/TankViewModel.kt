@@ -130,12 +130,12 @@ class TankViewModel @Inject constructor(
             )
             com.civileg.app.domain.entities.DesignCode.SBC -> listOf(
                 "FLUID LOAD FACTOR 1.4: SBC 304-CR-18 5.3.7(a).",
-                "SBC 304-CR-18 1.4.8 EXCLUDES TANKS: TANK-SPECIFIC RULES NOT ASSESSED."
+                "SBC 304-CR-18 1.4.8 EXCLUDES TANKS: TANK-SPECIFIC RULES DID NOT RUN."
             )
             else -> listOf(
                 "FLUID LOAD FACTOR 1.4: ACI 318-14 5.3.7(a).",
                 "MIN FLEXURAL STEEL: ACI 318-14 9.6.1.2.",
-                "ACI 350 TANK PROVISIONS NOT ASSESSED (NO VERIFIED REFERENCE)."
+                "ACI 350 TANK PROVISIONS DID NOT RUN (NO VERIFIED REFERENCE)."
             )
         }
     }
