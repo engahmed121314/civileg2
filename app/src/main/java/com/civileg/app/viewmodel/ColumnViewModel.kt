@@ -624,7 +624,7 @@ class ColumnViewModel @Inject constructor(
                     "Status" to out.status.label,
                     "Axial Capacity" to out.axialCapacityText,
                     "Reinforcement" to res.reinforcement.barString,
-                    "Stirrups" to res.stirrups.description,
+                    "Stirrups" to if (res.inclinationDeg > 0.0) "${res.stirrups.description} (from the column rules, not from the shear above)" else res.stirrups.description,
                     "Slenderness Ratio" to if (res.slendernessAssessed) String.format("%.1f", res.slenderness) else "NOT ASSESSED",
                     "Slenderness Class" to when {
                         !res.slendernessAssessed -> "NOT ASSESSED"
@@ -634,7 +634,7 @@ class ColumnViewModel @Inject constructor(
                     "Is Slender" to if (!res.slendernessAssessed) "NOT ASSESSED" else if (res.isSlender) "Yes" else "No",
                     "Inclination from vertical" to if (res.inclinationDeg > 0.0) "${String.format("%.2f", res.inclinationDeg)} deg" else "0 (vertical column)",
                     "Member length along the axis" to if (res.inclinationDeg > 0.0) "${String.format("%.1f", res.axisLengthMm)} mm" else "not applicable (vertical)",
-                    "Shear on the section from the vertical load" to if (res.inclinationDeg > 0.0) "${String.format("%.1f", res.shearOnAxisKn)} kN" else "none (vertical load has no component across the axis)",
+                    "Shear on the section from the vertical load" to if (res.inclinationDeg > 0.0) "${String.format("%.1f", res.shearOnAxisKn)} kN - NOT DESIGNED: the stirrups are not checked against it (ECP 203/2025 4-2-4 with the axial compression factor of Eq [4-31], p. 4-21)" else "none (vertical load has no component across the axis)",
                     "Concrete Volume" to out.concreteVolumeText,
                     "Steel Weight (net)" to out.steelWeightText,
                     "Bar Bending Schedule" to out.bbsStatusText
