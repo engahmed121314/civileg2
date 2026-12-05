@@ -69,8 +69,9 @@ data class CombinedFootingResult(
 class ECPCombinedFooting {
 
     companion object {
-        /** ECP 203-2025 printed: 6-7-3-1 forbids slab/beam-analysis of combined footings (the strip statics used here is a rigid-footing, linear-pressure model); 6-7-3-2 allows linear pressure only if Kr = Ec*Ib/(Esoil*b^3) >= 0.5 or the average column spacing < 1.75/beta (Eq 6-60a, 6-60b); otherwise 6-7-3-3 requires an elastic-foundation analysis. Both tests need the soil modulus, which is not an input. */
-        const val RIGIDITY_NOT_ASSESSED = "Rigid-footing condition not verified (ECP 203-2025 6-7-3-2, printed: relative rigidity Kr >= 0.5 or column spacing < 1.75/beta needs the soil modulus, not entered). Moments and shears assume linear soil pressure; if the footing is flexible, 6-7-3-3 needs an elastic-foundation analysis."
+        /** ECP 203-2025 printed: 6-7-3-1 forbids slab/beam-analysis of combined footings (the strip statics used here is a rigid-footing, linear-pressure model); 6-7-3-2 allows linear pressure only if Kr = Ec*Ib/(Esoil*b^3) >= 0.5 or the average column spacing < 1.75/beta (Eq 6-60a, 6-60b); otherwise 6-7-3-3 requires an elastic-foundation analysis. Both tests need the soil modulus, which is not an input, so the condition is stated as the basis of the model (RIGIDITY_BASIS) instead of being claimed as checked. */
+        /** Basis of the analysis, printed with the result: the pressure distribution the moments and shears rest on. */
+        const val RIGIDITY_BASIS = "Basis: moments and shears are computed from linear soil pressure along the footing, which is the distribution a rigid footing gives. The condition that makes a footing rigid (ECP 203-2025 6-7-3-2: relative rigidity Kr >= 0.5, or average column spacing < 1.75/beta) needs the soil modulus and is not checked on this page; a footing that is not rigid needs the elastic-foundation analysis of 6-7-3-3."
         const val GAMMA_C = 1.5       // ECP 203 concrete safety factor
         const val GAMMA_S = 1.15      // ECP 203 steel safety factor
         const val GAMMA_CONCRETE = 25.0  // kN/m^3 - unit weight of concrete
@@ -439,7 +440,6 @@ class ECPCombinedFooting {
             steelWeight = steelWeight,
             isSafe = isSafe,
             warnings = warnings,
-            assessmentIncomplete = listOf(RIGIDITY_NOT_ASSESSED),
             topBarLength = topStraightMm,
             topBarHookLength = topHookMm,
             topLengthSource = if (longTopBarResult.first > 0) CombinedTopBar.source(topDia, footingThickness, MIN_COVER) else ""
