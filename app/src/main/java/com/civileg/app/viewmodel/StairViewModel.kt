@@ -150,7 +150,7 @@ class StairViewModel @Inject constructor(
     }
 
     fun saveStair(projectId: Long, name: String, result: CalculatorEngine.StairResult) {
-        if (!com.civileg.app.utils.StairResultGate.isDesignUsable(result.analysisStatus)) return
+        if (!com.civileg.app.utils.StairResultGate.isDesignUsable(result)) return
         viewModelScope.launch {
             repository.saveStairDesign(projectId, name, result)
         }
@@ -165,7 +165,7 @@ class StairViewModel @Inject constructor(
     /** Standalone DXF sheet for the current stair design (null when no result). */
     fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
         val currentResult = _result.value ?: return null
-        if (!com.civileg.app.utils.StairResultGate.isDesignUsable(currentResult.analysisStatus)) return null
+        if (!com.civileg.app.utils.StairResultGate.isDesignUsable(currentResult)) return null
         // The cantilever step has no sheet yet: its section is not the flight section, and drawing a
         // flight for a cantilever would show a member the design does not have.
         if (currentResult.type == CalculatorEngine.StairType.CANTILEVER ||
@@ -225,6 +225,14 @@ class StairViewModel @Inject constructor(
 
     /** Export just the CAD drawing (no PDF) for the current design. */
     fun exportToDxf(context: android.content.Context, onComplete: (java.io.File?) -> Unit = {}) {
+        val currentResult = _result.value
+        // Refuse here as well as in buildDxfDrawing: the guard at the export call is the one that survives a
+        // change to the builder.
+        if (currentResult != null && !com.civileg.app.utils.StairResultGate.isDesignUsable(currentResult)) {
+            pendingDrawingBitmap = null
+            onComplete(null)
+            return
+        }
         com.civileg.app.utils.DxfQuickExport.export(
             context = context,
             drawing = buildDxfDrawing(),
@@ -236,7 +244,7 @@ class StairViewModel @Inject constructor(
 
     fun exportToPdf(context: android.content.Context, onComplete: (java.io.File?) -> Unit) {
         val currentResult = _result.value ?: return
-        if (!com.civileg.app.utils.StairResultGate.isDesignUsable(currentResult.analysisStatus)) { onComplete(null); return }
+        if (!com.civileg.app.utils.StairResultGate.isDesignUsable(currentResult)) { pendingDrawingBitmap = null; onComplete(null); return }
         viewModelScope.launch {
             _isExporting.value = true
             try {

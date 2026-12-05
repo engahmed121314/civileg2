@@ -409,7 +409,7 @@ object BbsGenerator {
         cageHeightMm: Double = 0.0,
         cageLengthMm: Double = 0.0
     ): List<BbsEntry> {
-        require(com.civileg.app.utils.StairResultGate.isDesignUsable(result.analysisStatus)) {
+        require(com.civileg.app.utils.StairResultGate.isDesignUsable(result)) {
             "Stair BBS is not available: the case is not an assessed design (${result.analysisStatus})"
         }
         // A review that withholds the schedule (an older saved result) still returns no rows: the rows exist
