@@ -3258,8 +3258,10 @@ class CalculatorEngine @Inject constructor(
         // fbu = 0.30*sqrt(fcu/1.5) (Eq 4-67). The computed length is reduced by As-required/As-provided per
         // 4-2-5-1(z) but never below the 4-2-5-1(j) floor max(40 phi, 300 mm). Available = the straight
         // embedment the schedule draws (base thickness minus the 50 mm bottom cover) plus the 12 phi hook leg
-        // of Table 4-7; the bend arc is not counted, matching the sheet bar-length rule. ACI/SBC keep step 7
-        // NOT ASSESSED (those clauses are not computed on this page).
+        // of Table 4-7; the bend arc is not counted, matching the sheet bar-length rule.
+        // ACI/SBC: the schedule draws the same bar, so the length to develop is the standard-hook length of
+        // 25.4.3.1 (greatest of 0.24 fy/sqrt(f'c) db, 8 db, 150 mm) and the available length is the drawn
+        // embedment into the base plus the 12 phi hook extension.
         val anchorComputed: Double
         val anchorFloor: Double
         val anchorRequired: Double
@@ -3273,10 +3275,18 @@ class CalculatorEngine @Inject constructor(
             anchorAvailable = (baseThick * 1000.0 - 50.0) + 12.0 * preferredDiameter
             checks += DesignSafetyCheck("Stem Anchorage", anchorAvailable, anchorRequired, "mm", anchorAvailable + 1e-6 >= anchorRequired)
         } else {
-            anchorComputed = 0.0
-            anchorFloor = 0.0
-            anchorRequired = 0.0
-            anchorAvailable = 0.0
+            // ACI 318-14 / SBC 304-CR-18 25.4.3.1 standard hook in tension, uncoated normalweight bars
+            // (psi_e = psi_c = psi_r = lambda = 1.0), f'c = 0.8 fcu (app cube-to-cylinder conversion; the codes
+            // give none). The drawn bar ends in a 90-degree hook with a 12 phi extension, so the hook length, not
+            // the straight length of 25.4.2, is what the embedment has to develop.
+            val db = preferredDiameter.toDouble()
+            val bottomCover = if (code == DesignCode.SBC) 50.0 else 75.0
+            anchorFloor = maxOf(8.0 * db, 150.0)
+            anchorComputed = com.civileg.app.domain.calculations.beam.RcDevelopmentLength
+                .sbcHookTension(0.8 * fcu, fy, db)
+            anchorRequired = maxOf(anchorFloor, anchorComputed)
+            anchorAvailable = (baseThick * 1000.0 - bottomCover) + 12.0 * db
+            checks += DesignSafetyCheck("Stem Anchorage", anchorAvailable, anchorRequired, "mm", anchorAvailable + 1e-6 >= anchorRequired)
         }
         val stemAnchorOk = checks.firstOrNull { it.name == "Stem Anchorage" }?.isSafe ?: true
 
@@ -3351,25 +3361,25 @@ class CalculatorEngine @Inject constructor(
                 codeReference = ref, isPass = res.maxBearingPressure <= 200.0,
                 status = if (res.maxBearingPressure <= 200.0) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
             ),
-            // The schedule draws each stem bar straight to the base bottom plus one 12 phi hook leg (ECP Table 4-7).
-            // ECP: step 7 is the computed development-length check of 4-2-5-1 against that drawn embedment.
-            // ACI/SBC: those anchorage clauses are not computed on this page, so it stays a not-assessed warning
-            // instead of being implied by the schedule.
-            if (code == DesignCode.ECP) CalculationStep(
+            // The schedule draws each stem bar to the base bottom plus one 12 phi hook leg (ECP Table 4-7, and the
+            // 12 db extension of a 90-degree standard hook). Step 7 is the computed anchorage check of that drawn
+            // embedment: ECP 4-2-5-1 development length, ACI/SBC 25.4.3.1 standard-hook length.
+            CalculationStep(
                 stepNumber = 7, title = "Stem Bar Anchorage Into Base",
-                formula = "Ld = alpha x beta x eta x (fy / gamma_s) / (4 x fbu) x phi, fbu = 0.30 x sqrt(fcu / gamma_c)",
-                formulaWithValues = "Ld = ${"%.0f".format(anchorComputed)} mm after flexure reduction (floor ${"%.0f".format(anchorFloor)} mm); required ${"%.0f".format(anchorRequired)} mm; available ${"%.0f".format(anchorAvailable)} mm = base ${"%.0f".format(baseThick * 1000.0 - 50.0)} mm vertical + 12 phi hook leg",
+                formula = if (code == DesignCode.ECP)
+                    "Ld = alpha x beta x eta x (fy / gamma_s) / (4 x fbu) x phi, fbu = 0.30 x sqrt(fcu / gamma_c)"
+                else "ldh = greatest of 0.24 fy/sqrt(f'c) x phi, 8 phi, 150 mm, with f'c = 0.8 fcu",
+                formulaWithValues = if (code == DesignCode.ECP)
+                    "Ld = ${"%.0f".format(anchorComputed)} mm after flexure reduction (floor ${"%.0f".format(anchorFloor)} mm); required ${"%.0f".format(anchorRequired)} mm; available ${"%.0f".format(anchorAvailable)} mm = base ${"%.0f".format(baseThick * 1000.0 - 50.0)} mm vertical + 12 phi hook leg"
+                else "ldh = ${"%.0f".format(anchorRequired)} mm (floor ${"%.0f".format(anchorFloor)} mm); available ${"%.0f".format(anchorAvailable)} mm = base ${"%.0f".format(baseThick * 1000.0 - (if (code == DesignCode.SBC) 50.0 else 75.0))} mm vertical + 12 phi hook extension. 25.4.3.3 covers a standard hook at a discontinuous end with side cover and top or bottom cover both below 65 mm; measured here are the stem side cover at the joint and the base bottom cover (50 mm each on SBC, 75 mm on ACI). On SBC both are below 65 mm, so the trigger is met, but R25.4.3.3 excludes a hook the adjoining concrete confines on both sides perpendicular to its plane - the base runs past the stem on both sides - so no tie confinement is required and psi_r = 1.0 is used, as 25.4.3.1(a) directs",
                 result = if (stemAnchorOk) "OK" else "Anchorage insufficient", unit = "mm",
-                codeReference = "ECP 203-2025 4-2-5-1, Eq 4-66/4-67, Table 4-7, Table 4-9",
+                codeReference = when (code) {
+                    DesignCode.ECP -> "ECP 203-2025 4-2-5-1, Eq 4-66/4-67, Table 4-7, Table 4-9"
+                    DesignCode.SBC -> "SBC 304-CR-2018 25.4.3.1, Table 25.4.3.2"
+                    else -> "ACI 318-14 25.4.3.1"
+                },
                 isPass = stemAnchorOk,
                 status = if (stemAnchorOk) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
-            ) else CalculationStep(
-                stepNumber = 7, title = "Stem Bar Anchorage Into Base",
-                formula = "Ld = alpha x beta x eta x (fy / gamma_s) / (4 x fbu) x phi, fbu = 0.30 x sqrt(fcu / gamma_c)",
-                formulaWithValues = "Embedment available: base ${"%.0f".format(baseThick * 1000.0 - (if (code == DesignCode.ECP) 50.0 else 75.0))} mm vertical + 12 phi hook leg. Development length not checked here",
-                result = "NOT ASSESSED", unit = "",
-                codeReference = ref,
-                status = StepStatus.WARNING
             ),
             CalculationStep(
                 stepNumber = 8, title = "Heel Top Steel",

@@ -250,13 +250,23 @@ class RetainingWallReportConsistencyTest {
     }
 
     @Test
-    fun `stem anchorage stays not assessed for ACI and SBC until those clauses are computed`() {
+    fun `stem anchorage into the base is the standard-hook check for ACI and SBC`() {
+        // Hand (SBC 304-CR-2018 / ACI 318-14 25.4.3.1): f'c = 0.8 x 25 = 20 MPa,
+        // ldh = greatest of 0.24 x 400 / sqrt(20) x 16 = 343.5 mm, 8 x 16 = 128 mm, 150 mm -> 343.5 mm.
+        // Available = (400 - cover) + 12 x 16, with 50 mm cover on SBC and 75 mm on ACI: 542 mm and 517 mm.
         for (c in listOf(DesignCode.ACI, DesignCode.SBC)) {
             val r = engine.designRetainingWall(4.0, 18.0, 30.0, 10.0, 25.0, 400.0, 16, c)
+            val anchor = r.safetyChecks.first { it.name == "Stem Anchorage" }
+            assertEquals(343.45, anchor.limit, 0.02)
+            assertEquals(if (c == DesignCode.SBC) 542.0 else 517.0, anchor.value, 1e-6)
+            assertEquals("mm", anchor.unit)
+            assertTrue("$c: the drawn hook develops the bar", anchor.isSafe)
             val step7 = r.calculationSteps.first { it.stepNumber == 7 }
-            assertEquals("NOT ASSESSED", step7.result)
-            assertEquals(com.civileg.app.domain.entities.StepStatus.WARNING, step7.status)
-            assertTrue("no anchorage row outside ECP", r.safetyChecks.none { it.name == "Stem Anchorage" })
+            assertEquals("OK", step7.result)
+            assertEquals(com.civileg.app.domain.entities.StepStatus.CHECK_PASS, step7.status)
+            assertTrue("the step prints the hook length and the embedment",
+                step7.formulaWithValues.contains("ldh =") && step7.formulaWithValues.contains("available"))
+            assertTrue("the step cites the hook clause", step7.codeReference.contains("25.4.3.1"))
         }
     }
 }
