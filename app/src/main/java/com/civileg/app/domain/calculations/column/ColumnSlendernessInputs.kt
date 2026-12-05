@@ -36,6 +36,30 @@ object ColumnSlendernessInputs {
         return missing
     }
 
+    /**
+     * The same two keys decided from what the ENGINE was actually given, which is the state the row reports: the page
+     * hands its choice to designColumn, and the engine - not the page - says what was missing. A null bracing condition or
+     * a null end ratio is a missing input; Eq 6-33 / 6-34 cannot be evaluated without both alpha values.
+     */
+    fun missingKeys(
+        bracing: com.civileg.app.domain.entities.ColumnBracing?,
+        alpha1: Double?,
+        alpha2: Double?
+    ): List<String> {
+        val missing = ArrayList<String>(2)
+        if (bracing == null) missing += KEY_BRACING
+        if (alpha1 == null || alpha2 == null) missing += KEY_END_CONDITION
+        return missing
+    }
+
+    /** The engine's bracing input from the page's key, or null when the page has not been told. No default. */
+    fun bracingOf(key: String): com.civileg.app.domain.entities.ColumnBracing? =
+        when (key) {
+            BRACED -> com.civileg.app.domain.entities.ColumnBracing.Braced
+            UNBRACED -> com.civileg.app.domain.entities.ColumnBracing.Unbraced
+            else -> null
+        }
+
     /** Stores the keys on a Parcelable result without a list field: a comma-separated string of known keys. */
     fun encode(keys: List<String>): String = keys.joinToString(",")
 
