@@ -212,6 +212,19 @@ class ACIJoistSlab : HordiSlabDesign {
 
         val isSafe = isGeometrySafe && coverOk && toppingOk && asProvided >= astRequired && isFlexureSafe && isShearSafe && serv.assessed && serv.safe
 
+        // Named failures: this engine's own sentences for the checks that failed, so a FAIL always
+        // says what failed. Built from the same booleans as assessedFailure below, never from the
+        // combined warning list, so a reason cannot be lost by also being a missing-input sentence.
+        val failedCheckReasons = buildList {
+            if (!isGeometrySafe) addAll(geometryWarnings)
+            if (!coverOk) addAll(coverWarnings)
+            if (!toppingOk) addAll(toppingWarnings)
+            if (asProvided < astRequired) addAll(fitWarnings)
+            if (!isFlexureSafe) addAll(flexureWarnings)
+            if (!isShearSafe) addAll(shearWarnings)
+            if (serv.evaluated && !serv.safe) addAll(servWarnings)
+        }
+
         return SlabDesignResult(
             requiredReinforcement = astRequired,
             providedReinforcement = asProvided,
@@ -234,7 +247,8 @@ class ACIJoistSlab : HordiSlabDesign {
             bondClassAssessed = false, // bar surface/bond not assessed by this engine
             barBondClass = barBondClass, // caller selection carried for traceability, NOT assessed
             serviceabilityAssessed = serv.assessed, // ACI 318M-14 Table 9.3.1.1 deemed-to-satisfy when support+loading explicitly declared
-            assessedFailure = !isGeometrySafe || !coverOk || !toppingOk || asProvided < astRequired || !isFlexureSafe || !isShearSafe || (serv.evaluated && !serv.safe)
+            assessedFailure = !isGeometrySafe || !coverOk || !toppingOk || asProvided < astRequired || !isFlexureSafe || !isShearSafe || (serv.evaluated && !serv.safe),
+            failedCheckReasons = failedCheckReasons
         )
     }
 }

@@ -83,6 +83,9 @@ class ECPHordiSlabDesign : HordiSlabDesign {
 
         val warnings = mutableListOf<String>()
         val missingInputWarnings = mutableListOf<String>()
+        // The checks that failed, named as they fail, so the verdict never has to infer a reason from
+        // warning text. Filled wherever a check can fail, and passed on with the result.
+        val failedCheckReasons = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
         // Edition named by the clauses this engine implements (Eq 4-1/4-2, 4-9, 4-29, Tables 4-1 and 4-10 of ECP 203-2025), not the 2020 case-review constant.
         codeNotes.add("ECP 203-2025 limit-state rib estimate; γc=$GAMMA_C, γs=$GAMMA_S embedded, no φ factors")
@@ -234,12 +237,20 @@ class ECPHordiSlabDesign : HordiSlabDesign {
             warnings.add(w)
             missingInputWarnings.add(w)
         } else if (!serv.safe) {
-            warnings.add("Deflection deemed-to-satisfy FAILED: ${serv.summary} — increase depth or verify by detailed deflection calculation (§4-4-9)")
+            val w = "Deflection deemed-to-satisfy FAILED: ${serv.summary} — increase depth or verify by detailed deflection calculation (§4-4-9)"
+            warnings.add(w)
+            failedCheckReasons.add(w)
         } else {
             codeNotes.add("Deflection deemed-to-satisfy PASS: ${serv.summary}")
         }
 
         val isSafe = flexureSafe && shearSafe && areaSufficient && bondAssessed && serv.assessed && serv.safe
+
+        // The remaining failed checks, named from the same booleans that set assessedFailure. The
+        // flexure name is the one this engine already builds for the utilisation display.
+        if (!flexureSafe) failedCheckReasons.add(flexureFailedCheck ?: "Flexural check failed (ECP 203-2025 rib section)")
+        if (!shearSafe) failedCheckReasons.add("Concrete-only shear check failed, ECP 203-2025 §4-2-2-1-6-د-2 / Eq. 4-29")
+        if (!areaSufficient) failedCheckReasons.add("Adopted main bars provide less than the calculated required steel area")
 
         if (!areaSufficient) warnings.add("Adopted main bars provide less than the calculated required steel area")
         codeNotes.add("Estimate scope: positive-moment rectangular-web rib section + concrete-only shear. Anchorage, T-flange credit, negative moment and adopted detailing are outside this estimate — see ECP2020JoistCaseReview for declared cases.")
@@ -261,6 +272,7 @@ class ECPHordiSlabDesign : HordiSlabDesign {
             barBondClass = barBondClass,
             serviceabilityAssessed = serv.assessed,
             assessedFailure = !(flexureSafe && shearSafe && areaSufficient) || (serv.assessed && !serv.safe),
+            failedCheckReasons = failedCheckReasons,
             // the 2.0 at the utilizationRatio line is a marker only when it is the value actually chosen
             utilizationIsFailureMarker = !flexureSafe && maxOf(shearUtilization, areaUtilization) < 2.0,
             utilizationMarkerCheck = if (!flexureSafe && maxOf(shearUtilization, areaUtilization) < 2.0) flexureFailedCheck else null,

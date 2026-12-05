@@ -127,6 +127,40 @@ class HordiVerdictAndDeflectionTest {
         assertEquals(listOf("Flexural capacity insufficient"), v.failReasons)
     }
 
+    @Test fun `a FAIL whose warnings are all missing-input sentences still names a reason`() {
+        // On master the prefix scan classified "NOT MET with the assumed 50 mm topping" as a missing
+        // input, so a real topping failure reached the page as FAIL with nothing under it. The engine
+        // now names the checks that failed, and classify() reads that list, so a name survives even
+        // when a warning carrying the same text is also listed among the missing inputs.
+        val topping = "SBC 304-CR-2018 9.8.3.1: topping 40 mm is below the 50 mm minimum"
+        val missing = listOf(
+            "Bar surface/bond class UNKNOWN - flexural capacity uses the plain-bar estimate",
+            "Deflection not assessed: support condition and loading were not declared"
+        )
+        val res = SlabDesignResult(
+            requiredReinforcement = 1200.0, providedReinforcement = 1100.0, barDiameter = 12.0,
+            barSpacing = 150.0, minThickness = 250.0, shearCapacity = 80.0, isSafe = false,
+            utilizationRatio = 1.09, warnings = missing + topping,
+            bondClassAssessed = true, barBondClass = BarBondClass.DEFORMED,
+            serviceabilityAssessed = true, assessedFailure = true,
+            missingInputWarnings = missing + topping,
+            failedCheckReasons = listOf(topping))
+        val v = HordiVerdict.classify(res)
+        assertEquals(HordiVerdict.Kind.FAIL, v.kind)
+        assertEquals(listOf(topping), v.failReasons)
+    }
+
+    @Test fun `an engine names the check that failed`() {
+        // The deflection failure above is produced by the engine itself: the reason it reports is the
+        // engine's own sentence, and it is the same list the verdict reads.
+        val r = ecp(10.0, 5.0, 4500.0, ss, ordinary, BarBondClass.DEFORMED)
+        val v = HordiVerdict.classify(r)
+        assertEquals(HordiVerdict.Kind.FAIL, v.kind)
+        assertTrue(r.failedCheckReasons!!.isNotEmpty())
+        assertEquals(r.failedCheckReasons!!, v.failReasons)
+        assertTrue(v.failReasons.any { it.contains("adjusted limit 16.47") })
+    }
+
     @Test fun `a legacy result without the field still classifies`() {
         val res = SlabDesignResult(
             requiredReinforcement = 300.0, providedReinforcement = 200.0, barDiameter = 12.0,

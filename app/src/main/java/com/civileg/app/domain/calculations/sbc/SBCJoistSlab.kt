@@ -247,6 +247,15 @@ class SBCJoistSlab : HordiSlabDesign {
         val isSafe = isGeometrySafe && isShearSafe && isAdequatelyProvided && rho <= rhoMax && serv.evaluated && serv.safe
         val utilizationRatio = if (Vc > 0) designShear / Vc else 2.0
 
+        // Named failures, from the same booleans that set assessedFailure below.
+        val failedCheckReasons = buildList {
+            if (!isGeometrySafe) add("Joist geometry outside the SBC 304 §9.8.1 limits (rib width, overall depth against 3.5 x width, clear spacing, slab over ribs)")
+            if (!isShearSafe) add("Design shear exceeds the concrete capacity, SBC 304 §22.5.6.1 with the §9.8.1.5 joist factor")
+            if (!isAdequatelyProvided) add("Provided reinforcement is below the required area, capped at 4 bars per rib")
+            if (rho > rhoMax) add("Reinforcement ratio above the engine's ceiling (0.375 β1 f'c/fsd, which carries no numbered SBC clause)")
+            if (serv.evaluated && !serv.safe) add("Deflection deemed-to-satisfy check failed, SBC 304 Table 9.3.1.1")
+        }
+
         // ── Code notes ──
         codeNotes.add(CodeReference.SBC.SLAB_ONE_WAY)
         codeNotes.add("SBC 304 §9.8: Joist construction (Hordi/ribbed slab)")
@@ -272,6 +281,7 @@ class SBCJoistSlab : HordiSlabDesign {
             barBondClass = barBondClass, // caller selection carried for traceability, NOT assessed
             serviceabilityAssessed = serv.assessed, // Table 9.3.1.1 deemed-to-satisfy performed
             assessedFailure = !(isGeometrySafe && isShearSafe && isAdequatelyProvided && rho <= rhoMax) || (serv.evaluated && !serv.safe),
+            failedCheckReasons = failedCheckReasons,
             utilizationIsFailureMarker = !(Vc > 0), // the 2.0 fallback, no measured ratio
             utilizationMarkerCheck = if (!(Vc > 0)) "concrete shear capacity is zero at the entered strength, so no ratio exists" else null
         )

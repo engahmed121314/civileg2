@@ -23,7 +23,13 @@ object HordiVerdict {
         // The engine marks its own missing-input warnings on the result; nothing here reads text.
         val missingInputs = (res.missingInputWarnings ?: emptyList()).toSet()
         val fails = buildList {
-            if (failed) addAll(res.warnings.filterNot { it in missingInputs })
+            if (failed) {
+                // The engine names the checks that failed. Only when it names none (a payload that
+                // predates the field) does this fall back to the warning list, and even then a
+                // missing-input sentence is never listed as a reason.
+                val named = res.failedCheckReasons
+                if (!named.isNullOrEmpty()) addAll(named) else addAll(res.warnings.filterNot { it in missingInputs })
+            }
             addAll(extraFailReasons)
         }.distinct()
         val needed = buildList {

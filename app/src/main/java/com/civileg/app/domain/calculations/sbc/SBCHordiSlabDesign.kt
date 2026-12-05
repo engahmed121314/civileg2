@@ -285,6 +285,20 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         codeNotes.add("Cover = ${coverMm.toInt()}mm (caller input; SBC 304-CR-2018 Table 20.6.1.3.1 joist minimum ${COVER_MIN_JOIST.toInt()}mm${if (coverMm < COVER_MIN_JOIST) " — BELOW MINIMUM" else " satisfied"})")
         codeNotes.add("Slab over ribs: designed to the 9.8.3 case (removable forms, or fillers not meeting 9.8.2.1) — no filler-shell credit is taken and the filler type and its strength are not inputs, so the 40 mm allowance of 9.8.2.1.1 for permanent burned clay or concrete tile fillers is not assumed; minimum ${String.format("%.1f", minTopping)} mm, provided ${toppingThickness.toInt()} mm")
 
+        // Named failures, from the same booleans that set assessedFailure below, so a FAIL always says
+        // what failed and never depends on which warnings happen to be listed as missing inputs.
+        val failedCheckReasons = buildList {
+            if (!isGeometrySafe) add("Joist geometry outside the SBC 304-CR-2018 §9.8.1 limits (rib width, overall depth against 3.5 x width, clear spacing)")
+            if (!coverOk) add("Cover below the SBC 304-CR-2018 Table 20.6.1.3.1 joist minimum")
+            if (!toppingOk) add("Slab over the ribs below the SBC 304-CR-2018 §9.8.3.1 minimum")
+            if (!ribLayoutOk) add("Bars do not fit the rib width, SBC 304-CR-2018 25.2.1 and 25.2.2")
+            if (!(discriminant > 0)) add("No reinforcement ratio exists for this demand (Rn outside the singly reinforced range)")
+            if (!isShearSafe) add("Shear capacity insufficient, SBC 304-CR-2018 22.5.6.1 with the 9.8.1.5 joist factor")
+            if (!isFlexureSafe) add("Flexural capacity insufficient, SBC 304-CR-2018 21.2.2")
+            if (rhoFinal > rhoBal * 1.5) add("Reinforcement ratio above 1.5 times the balanced ratio")
+            if (serv.evaluated && !serv.safe) add("Deflection deemed-to-satisfy check failed, SBC 304-CR-2018 Table 9.3.1.1")
+        }
+
         return SlabDesignResult(
             requiredReinforcement = asRequired,
             providedReinforcement = asProvided,
@@ -301,6 +315,7 @@ class SBCHordiSlabDesign : HordiSlabDesign {
             barBondClass = barBondClass, // caller selection carried for traceability
             serviceabilityAssessed = serv.assessed, // Table 9.3.1.1 deemed-to-satisfy performed
             assessedFailure = !(isGeometrySafe && coverOk && toppingOk && ribLayoutOk && discriminant > 0 && isShearSafe && isFlexureSafe && rhoFinal <= rhoBal * 1.5) || (serv.evaluated && !serv.safe),
+            failedCheckReasons = failedCheckReasons,
             utilizationIsFailureMarker = !(RnBal > 0), // the 2.0 fallback, no measured ratio
             utilizationMarkerCheck = if (!(RnBal > 0)) "balanced-section strength ratio not formed (SBC 304-CR-2018 balanced reinforcement, input outside the computed range)" else null
         )
