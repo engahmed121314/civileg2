@@ -26,18 +26,20 @@ class ECPSolidSlabVerdictTest {
         assertEquals(0.0, r.topMeshRequired, 0.0)
     }
 
-    @Test fun unconfirmed_is_incomplete_with_not_assessed_check() {
+    @Test fun unconfirmed_is_incomplete_and_carries_no_deflection_row() {
         val r = solve(150.0, confirmed = false)
         assertFalse(r.serviceabilityAssessed)
         assertFalse(r.verdictComplete)
-        assertTrue(r.safetyChecks.any { it.notAssessed && it.name.startsWith("Deflection") })
+        // No row claims a deflection check the page did not make.
+        assertTrue(r.safetyChecks.none { it.name.startsWith("Deflection") })
     }
 
-    // t = 200 > 160: crack check required (NOT ASSESSED) and a top mesh is required: max(0.2 As, 5 x 50.27 = 251.3 mm2/m).
-    @Test fun thick_slab_needs_top_mesh_and_crack_check() {
+    // t = 200 > 160: the crack-width calculation the code asks for is not made here, so there is no cracking row, and a top
+    // mesh is required: max(0.2 As, 5 x 50.27 = 251.3 mm2/m).
+    @Test fun thick_slab_needs_top_mesh_and_has_no_cracking_row() {
         val r = solve(200.0, confirmed = true)
         assertFalse(r.serviceabilityAssessed)
-        assertTrue(r.safetyChecks.any { it.notAssessed && it.name.startsWith("Cracking") })
+        assertTrue(r.safetyChecks.none { it.name.startsWith("Cracking") })
         assertTrue(r.topMeshRequired >= 251.3 - 0.1)
         assertTrue(r.topMeshBar.spacing in 50.0..200.0)
         assertTrue(r.safetyChecks.any { it.name.startsWith("Top mesh") })
