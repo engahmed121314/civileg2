@@ -72,10 +72,40 @@ class EcpWeldSampleUiTest {
         k.tapClickable(m)
     }
 
+    /**
+     * Taps the connection card's own design button and records what the page did with the tap.
+     *
+     * The first device run of this test on c39aeaf64 failed every case with "text not found" and no results card
+     * anywhere in the tree, with no step error and no demand-error line either: the tap was a silent no-op. So the
+     * tap is instrumented here. The button is resolved by its label AND its click action before anything is
+     * clicked, the keyboard is dismissed first, and when the results card does not appear the text the tap added to
+     * the page is written into failures. An empty delta means the click never reached the page; a non-empty one is
+     * the page's own refusal, quoted.
+     */
     private fun design(case: String) {
         val before = k.screenTexts()
-        k.tapClickable(k.R_("steel_design_connection"))
-        k.waitTextChanged(before, 20000)
+        val label = k.R_("steel_design_connection")
+        k.scrollTo(label)
+        val clickable = label and hasClickAction()
+        if (!k.exists(clickable)) {
+            k.failures += "DESIGN $case: the design button label is on the page but no node carrying it has a click action, so nothing was clicked"
+            k.shot("FAILED-design-$case"); k.dump("FAILED-design-$case")
+            return
+        }
+        k.hideKeyboard()
+        // The kit's tapClickable now brings its target into view before clicking. Clicking the node directly here
+        // would repeat the silent no-op this revision exists to fix: on device run 47567095106 the button was
+        // composed just below the fold and the click landed past the content viewport, on the bottom nav bar.
+        k.tapClickable(label)
+        rule.waitForIdle()
+        k.waitTextChanged(before, 3000)
+        val afterTap = k.screenTexts()
+        val appeared = runCatching { k.waitVisible(k.R_("steel_welded_results"), 15000) }.isSuccess
+        if (!appeared) {
+            val delta = (afterTap - before).take(12).joinToString(" | ")
+            k.failures += "DESIGN $case: no weld results card after the design tap; text the tap added to the page: [" + delta + "]"
+            k.shot("FAILED-design-$case"); k.dump("FAILED-design-$case")
+        }
         k.toTop(); k.shot("$case-view"); k.dump("$case-result")
     }
 
@@ -106,7 +136,11 @@ class EcpWeldSampleUiTest {
         val dirs = listOfNotNull(context.cacheDir, context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS))
         fun pdfs() = dirs.flatMap { d -> d.listFiles().orEmpty().filter { it.extension == "pdf" }.map { it.absolutePath } }.toSet()
         val before = pdfs()
-        k.scrollTo(k.R_("steel_welded_results"))
+        // A missing card is a named failure here, not a 20 s scroll timeout that hides the reason.
+        if (!runCatching { k.scrollTo(k.R_("steel_welded_results")) }.isSuccess) {
+            k.failures += "EXPORT " + name + ": the weld results card is not on the page, so there is nothing to export"
+            return null
+        }
         val m = k.R_("pdf_report") and hasClickAction()
         val count = rule.onAllNodes(m).fetchSemanticsNodes().size
         if (count == 0) { k.failures += "EXPORT " + name + ": no PDF Report button on the page"; return null }

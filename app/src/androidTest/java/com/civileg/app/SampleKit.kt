@@ -168,20 +168,76 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         }
         rule.waitForIdle()
     }
-    /** Short upward swipe (30% of the viewport) so LazyColumn items are never skipped between two reads. */
-    fun smallUp() { runCatching { rule.onAllNodes(hasScrollAction())[0].performTouchInput { swipeUp(startY = height * 0.65f, endY = height * 0.35f, durationMillis = 250) } } }
+    /**
+     * Index of the page's own vertical scroller among the scrollable nodes, or -1 when there is none.
+     *
+     * A screen can hold more than one scrollable. The steel screen's ScrollableTabRow sits above its LazyColumn
+     * and scrolls horizontally, so index 0 is the tab row and a vertical swipe on it moves nothing: every swipe
+     * in this kit used index 0, the page stayed parked where it was, the walk never reached the result card
+     * below the form, and a composed button that sat off-viewport was clicked without ever being scrolled into
+     * view - a click Compose delivers to nothing.
+     *
+     * The page scroller is the largest scrollable whose height is at least its width. A horizontal tab row or
+     * pager is wider than it is tall and can never win, and on the pages that already pass the only vertical
+     * scrollable is the one index 0 already returned, so they keep the same node.
+     */
+    private fun pageScrollIndex(): Int {
+        val nodes = runCatching { rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes() }.getOrDefault(emptyList())
+        if (nodes.isEmpty()) return -1
+        var best = -1
+        var bestArea = -1f
+        for (i in nodes.indices) {
+            val b = nodes[i].boundsInRoot
+            if (b.height + 1f >= b.width) {
+                val area = b.width * b.height
+                if (area > bestArea) { bestArea = area; best = i }
+            }
+        }
+        return if (best >= 0) best else 0
+    }
+    /**
+     * Scrolls a composed node into the viewport before anything is clicked on it. Existence in the tree is not
+     * visibility: a LazyColumn item can be composed while its bounds sit outside the window, and a click at
+     * those bounds reaches no one. A no-op when the node is already visible.
+     */
+    private fun bringIntoView(node: SemanticsNodeInteraction) {
+        runCatching { node.performScrollTo() }
+        rule.waitForIdle()
+    }
+    /** Short upward swipe of the page scroller (30% of the viewport) so LazyColumn items are never skipped between two reads. */
+    fun smallUp() {
+        val i = pageScrollIndex()
+        if (i < 0) return
+        runCatching { rule.onAllNodes(hasScrollAction())[i].performTouchInput { swipeUp(startY = height * 0.65f, endY = height * 0.35f, durationMillis = 250) } }
+    }
     fun exists(m: SemanticsMatcher) = rule.onAllNodes(m).fetchSemanticsNodes().isNotEmpty()
-    fun tap(m: SemanticsMatcher) { scrollTo(m); rule.onAllNodes(m)[0].performClick(); rule.waitForIdle() }
+    fun tap(m: SemanticsMatcher) {
+        scrollTo(m)
+        val n = rule.onAllNodes(m)[0]
+        bringIntoView(n)
+        n.performClick()
+        rule.waitForIdle()
+    }
+    /**
+     * Taps the clickable node that carries a label, scrolling it into the viewport first.
+     *
+     * scrollTo only guarantees the node is composed, not that it is on screen: on the steel connection tab the
+     * design button was composed below the fold, so the click was delivered at bounds outside the window and the
+     * handler never ran, with no error and no state change to show for it. Every branch now brings its target into
+     * view before clicking.
+     */
     fun tapClickable(m: SemanticsMatcher) {
         scrollTo(m)
         val merged = m and hasClickAction()
-        when {
-            exists(merged) -> rule.onAllNodes(merged)[0].performClick()
+        val target = when {
+            exists(merged) -> rule.onAllNodes(merged)[0]
             else -> {
                 val anc = hasClickAction() and hasAnyDescendant(m)
-                if (exists(anc)) rule.onAllNodes(anc).onLast().performClick() else rule.onAllNodes(m)[0].performClick()
+                if (exists(anc)) rule.onAllNodes(anc).onLast() else rule.onAllNodes(m)[0]
             }
         }
+        bringIntoView(target)
+        target.performClick()
         rule.waitForIdle()
     }
     /** Waits until a node exists, scrolling down while waiting: LazyColumn only composes the visible items. */
@@ -204,8 +260,10 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
     fun toTop() {
         var last: Set<String>? = null
         for (i in 0 until 60) {
+            val idx = pageScrollIndex()
+            if (idx < 0) break
             runCatching {
-                rule.onAllNodes(hasScrollAction())[0]
+                rule.onAllNodes(hasScrollAction())[idx]
                     .performTouchInput { swipeDown(startY = height * 0.15f, endY = height * 0.85f, durationMillis = 200) }
             }
             rule.waitForIdle()
@@ -226,7 +284,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
     }
     /** Dropdown: tap the field by its label, then the option whose text contains `option`. */
     fun pick(label: String, option: String) {
-        val f = L(label); scrollTo(f); rule.onAllNodes(f)[0].performClick(); rule.waitForIdle()
+        val f = L(label); scrollTo(f); val fn = rule.onAllNodes(f)[0]; bringIntoView(fn); fn.performClick(); rule.waitForIdle()
         rule.waitUntil(10000) { rule.onAllNodes(hasText(option, substring = true) and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
         rule.onAllNodes(hasText(option, substring = true) and hasClickAction()).onLast().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         rule.waitForIdle()
@@ -273,8 +331,11 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         // One jump to the last item, then collect what is on screen: the tail must be in the dump
         // whatever the walk did in the middle.
         runCatching {
-            rule.onAllNodes(hasScrollAction())[0]
-                .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.ScrollToIndex) { it(5000) }
+            val idx = pageScrollIndex()
+            if (idx >= 0) {
+                rule.onAllNodes(hasScrollAction())[idx]
+                    .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.ScrollToIndex) { it(5000) }
+            }
         }
         rule.waitForIdle()
         seen.addAll(allTexts().filter { it.isNotBlank() })
