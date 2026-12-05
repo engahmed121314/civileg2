@@ -45,6 +45,7 @@ enum class ReachCase(val label: String) {
     BEHIND_BAR("case 2 (behind a navigation bar)"),
     OUTSIDE_WINDOW("case 3 (centre outside the window)"),
     UNDER_KEYBOARD("case 4 (centre under the keyboard)"),
+    IME_NOT_DISMISSED("case 6 (IME would not dismiss)"),
     CLEAR("case 5 (inside the window, clear of the bars)")
 }
 
@@ -81,11 +82,16 @@ object ReachRule {
         node: ReachRect,
         window: ReachRect,
         bars: List<ReachRect> = emptyList(),
-        keyboardTop: Float? = null
+        keyboardTop: Float? = null,
+        imeDismissFailed: Boolean = false
     ): ReachVerdict {
         fun at(reachable: Boolean, which: ReachCase) =
             ReachVerdict(reachable, which, node, window, bars, keyboardTop)
         if (bars.any { it.containsWhole(node) }) return at(true, ReachCase.BAR_CONTROL)
+        // The harness asked the IME to hide and it is still up. Reporting this as "centre under the
+        // keyboard" would be a false reason: it sends the reader to the page when the fault is the
+        // dismissal, and a guard that reports a false reason is worse than one that reports none.
+        if (imeDismissFailed) return at(false, ReachCase.IME_NOT_DISMISSED)
         if (bars.any { it.holds(node.centerX, node.centerY) }) return at(false, ReachCase.BEHIND_BAR)
         if (!window.holds(node.centerX, node.centerY)) return at(false, ReachCase.OUTSIDE_WINDOW)
         if (keyboardTop != null && node.centerY > keyboardTop) return at(false, ReachCase.UNDER_KEYBOARD)

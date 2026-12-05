@@ -197,16 +197,20 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
      * Top edge of the keyboard's band, or null when it is not showing. It blocks a centre under it; it
      * never shrinks the window for everything else.
      */
+    private var imeDismissFailed = false
+
+    /** Whether the IME is showing now. The one predicate both keyboardTop() and ensureImeHidden() use. */
+    private fun imeVisible(): Boolean = runCatching {
+        ViewCompat.getRootWindowInsets(rule.activity.window.decorView)
+            ?.isVisible(WindowInsetsCompat.Type.ime()) == true
+    }.getOrDefault(false)
+
     private fun keyboardTop(): Float? {
         // getInsets(ime).bottom keeps the keyboard's height after it has been hidden, so a hidden
         // keyboard left a phantom band over the bottom of the page and the guard called a reachable
         // button unreachable ("case 4 (centre under the keyboard)", FlatSlabSampleUiTest). Visibility
         // is the same predicate ensureImeHidden() already decides with.
-        val visible = runCatching {
-            ViewCompat.getRootWindowInsets(rule.activity.window.decorView)
-                ?.isVisible(WindowInsetsCompat.Type.ime()) == true
-        }.getOrDefault(false)
-        if (!visible) return null
+        if (!imeVisible()) return null
         val ime = runCatching {
             ViewCompat.getRootWindowInsets(rule.activity.window.decorView)
                 ?.getInsets(WindowInsetsCompat.Type.ime())?.bottom ?: 0
@@ -227,7 +231,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
      * under the band with its centre clear of it is tappable and must not be rejected.
      */
     private fun verdict(r: Rect): ReachVerdict =
-        ReachRule.verdict(box(r), box(windowRect()), navRects().map { box(it) }, keyboardTop())
+        ReachRule.verdict(box(r), box(windowRect()), navRects().map { box(it) }, keyboardTop(), imeDismissFailed)
 
     /**
      * Hides the keyboard when it is showing. A field's keyboard covers the bottom of the page, so a
@@ -235,11 +239,17 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
      * in the keyboard's window and the app never sees it.
      */
     private fun ensureImeHidden() {
-        val visible = runCatching {
-            ViewCompat.getRootWindowInsets(rule.activity.window.decorView)
-                ?.isVisible(WindowInsetsCompat.Type.ime()) == true
-        }.getOrDefault(false)
-        if (visible) hideKeyboard()
+        imeDismissFailed = false
+        if (!imeVisible()) return
+        hideKeyboard()
+        // hideKeyboard() no-ops when no view holds focus, which is the harness's state at a field it
+        // has not tapped yet. Wait for the IME to actually go, then say so if it will not: the guard
+        // must never judge a control in a state the harness intended to have left.
+        repeat(20) {
+            if (!imeVisible()) return
+            Thread.sleep(50)
+        }
+        imeDismissFailed = imeVisible()
     }
 
     /**
