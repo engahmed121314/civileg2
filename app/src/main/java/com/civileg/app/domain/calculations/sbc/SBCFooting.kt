@@ -586,8 +586,7 @@ class SBCFooting : FootingDesign {
         // column loads and positions. The previous "max column load = 15% of total load",
         // "column size = sqrt(area)/20" and "moment = q.(sqrt(A)/3)^2/10" values are not from the
         // code and are removed, not replaced by other estimates. This result covers the bearing
-        // check and the minimum mat reinforcement of 13.3.4.4 (As,min of Table 7.6.1.1/8.6.1.1,
-        // printed pp.47/61) only.
+        // check and the minimum mat reinforcement of 13.3.4.4 (As,min of Table 7.6.1.1/8.6.1.1) only.
         val reinforcement = calculateFootingReinforcement(
             fcu, fy, sqrt(totalArea)*1000, sqrt(totalArea)*1000,
             effectiveDepth, 0.0, FootingDirection.LONG
