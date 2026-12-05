@@ -4,20 +4,20 @@ import com.civileg.app.domain.entities.*
 import kotlin.math.abs
 
 /**
- * Member type from the section and the span, ECP 203-2025 only. Page numbers are printed pages, from main's reads of the scan
+ * Member type from the section and the span, ECP 203-2025 only. Page numbers are deliberately not recorded here
  * (not mine), checked on the page images.
  *
- *  - Column or wall: 6-4-1 (أ), printed p.6-41. A column is a compression member whose larger section dimension does not
- *    exceed five times the smaller. 6-5-1 item 1, p.6-58: a wall's longer dimension is more than five times the smaller and
+ *  - Column or wall: 6-4-1 (أ). A column is a compression member whose larger section dimension does not
+ *    exceed five times the smaller. 6-5-1 item 1: a wall's longer dimension is more than five times the smaller and
  *    its thickness is not less than 120 mm. Exactly five is a column. This is the SECTION's long side over its short side,
  *    not height over thickness. Only a rectangular section is handled. A composed section is not (the clause checks each
  *    rectangle), so the app does not claim it.
- *  - Deep beam: 6-3-2-1 (أ), p.6-40, Eq 6-28: L/d not greater than 4.0, d the effective depth, L the effective span.
+ *  - Deep beam: 6-3-2-1 (أ), Eq 6-28: L/d not greater than 4.0, d the effective depth, L the effective span.
  *    6-3-2-2, same page: simplified design only when L/d is at most 1.25 for a simple span (Eq 6-29a) or at most 2.5 for a
  *    continuous span (Eq 6-29b); otherwise strut-and-tie or nonlinear analysis, which this app does not do.
- *  - Small axial force: 6-4-1 (ج), p.6-41. A member whose maximum axial compression does not exceed 0.04 fcu Ac is not
+ *  - Small axial force: 6-4-1 (ج). A member whose maximum axial compression does not exceed 0.04 fcu Ac is not
  *    subject to the slenderness limits of Tables 6-7 and 6-8 and is treated as flexural. 0.04 fcu Ac is Eq 4-10 in
- *    4-2-1-3 item (ب), p.4-11.
+ *    4-2-1-3 item (ب).
  *
  * App choices, not code text:
  *  - L is the member length between the nodes (the clause says effective span; its definition was not read).

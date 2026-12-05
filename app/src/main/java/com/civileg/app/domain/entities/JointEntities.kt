@@ -4,7 +4,7 @@ import android.os.Parcelable
 import kotlinx.parcelize.Parcelize
 
 /**
- * Joint loading class, ECP 203-2025 section 6-6 (monolithic beam-column connections), printed pp.6-64 to 6-66,
+ * Joint loading class, ECP 203-2025 section 6-6 (monolithic beam-column connections),
  * per main's read of the scan.
  *  - Type I: frames carrying vertical plus wind or other horizontal loads, no special requirements. lambda = 1.0.
  *  - Type II: frames resisting earthquake forces, with the ductile-frame provisions. lambda = 1.25.
@@ -26,7 +26,7 @@ data class JointTransverseBeams(
     val widthMm: Double = 0.0
 ) : Parcelable
 
-/** Confinement case of a joint (ECP 203-2025 6-6, printed p.6-66 item 7 and Table 6-15, printed p.6-67). */
+/** Confinement case of a joint (ECP 203-2025 6-6, item 7 and Table 6-15). */
 enum class JointConfinement { FourSides, ThreeSides, Other }
 
 /** Result of classifying one beam-column joint. kj is null when the joint is not a beam-column joint. */
@@ -63,7 +63,7 @@ data class JointShearCheck(
 /** Why a joint shear check was not assessed. A code, not text: the screen maps it to a string in the user's language. */
 enum class JointShearReason { EcpOnly, NodeMissing, NoInPlaneBeam, BeamNotDesigned, BeamWiderThanColumn }
 
-// ECP 203-2025 member type (6-4-1, 6-5-1, 6-3-2). See MemberTypeClassifier for clauses and page numbers.
+// ECP 203-2025 member type (6-4-1, 6-5-1, 6-3-2). See MemberTypeClassifier for the clauses.
 enum class MemberKind { Column, Wall, Beam, DeepBeam }
 enum class SpanCondition { Simple, Continuous, Mixed }
 enum class MemberTypeReason { EcpOnly, NotConcrete, Brace, NoGeometry }
@@ -91,7 +91,7 @@ data class MemberTypeCheck(
             (declared == FrameMemberType.Beam && kind == MemberKind.DeepBeam))
 }
 
-// ECP 203-2025 column slenderness (6-4-2, 6-4-4, 6-4-5). See SlendernessClassifier for clauses and page numbers.
+// ECP 203-2025 column slenderness (6-4-2, 6-4-4, 6-4-5). See SlendernessClassifier for the clauses.
 enum class ColumnBracing { Braced, Unbraced }
 enum class SlendernessClass { Short, Slender, NotPermitted }
 enum class SlendernessReason { EcpOnly, NotConcrete, Wall, NotVertical, NoGeometry, EndRatioUndefined }

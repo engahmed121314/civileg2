@@ -2,7 +2,6 @@
   "app/src/main/java/com/civileg/app/domain/calculations/ColumnDesignEngine.kt": 1,
   "app/src/main/java/com/civileg/app/domain/calculations/ConcreteFrameDesign.kt": 1,
   "app/src/main/java/com/civileg/app/domain/calculations/aci/ACIRetainingWall.kt": 1,
-  "app/src/main/java/com/civileg/app/domain/calculations/base/posttensioned/PTDesignEngine.kt": 2,
   "app/src/main/java/com/civileg/app/domain/calculations/beam/RcDevelopmentLength.kt": 2,
   "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPAdvancedBeam.kt": 5,
   "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPAdvancedColumn.kt": 2,
