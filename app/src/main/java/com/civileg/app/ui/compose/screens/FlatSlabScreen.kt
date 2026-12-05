@@ -549,34 +549,14 @@ item {
                         )
                     }
 
-                    // Safety Checks: the rows that ran carry PASS or FAIL. The ones that could not run
-                    // leave the table and are named once, under it, with the page's own reason: nothing
-                    // claims a result it does not have and nothing is hidden.
-                    val notRun = res.safetyChecks.filter { it.notAssessed }
+                    // Safety Checks: the rows are the checks that ran, and each carries PASS or FAIL. A
+                    // check that could not run has no numbers to show, so it leaves the table and is named
+                    // once, in the card above the steps, from the engine's own sentence. Nothing in the
+                    // table claims a result the engine does not have.
                     item {
                         SafetyCheckListRows(res.safetyChecks.map {
-                            SafetyCheckRow(localizedCheckName(it.name), String.format("%.1f / %.1f %s", it.calculated, it.limit, it.unit), it.passed, it.informational, it.notAssessed)
+                            SafetyCheckRow(localizedCheckName(it.name), String.format("%.1f / %.1f %s", it.calculated, it.limit, it.unit), it.passed, it.informational)
                         })
-                    }
-                    if (notRun.isNotEmpty()) {
-                        item {
-                            Column(modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)) {
-                                AppText(
-                                    stringResource(R.string.fs_checks_not_run, notRun.joinToString(", ") { localizedCheckName(it.name) }),
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = AppFontSize.Small,
-                                    color = Color(0xFFF57C00)
-                                )
-                                val reason = res.notAssessedReason?.let { r ->
-                                    // The engine prefixes the reason with the same words the line above uses;
-                                    // strip it so the line reads once, not twice.
-                                    listOf("Not run: ", "لم يُحسب: ").firstOrNull { r.startsWith(it) }?.let { r.removePrefix(it) } ?: r
-                                }
-                                if (!reason.isNullOrBlank()) {
-                                    AppTextBlock(reason, fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                            }
-                        }
                     }
 
                     // Warnings
