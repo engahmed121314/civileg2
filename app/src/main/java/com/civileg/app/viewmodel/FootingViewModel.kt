@@ -39,6 +39,11 @@ class FootingViewModel @Inject constructor(
     /** The saved design this page was opened on, or null when the page is a fresh calculation. */
     val storedLabel: LiveData<com.civileg.app.domain.plan2d.StoredDesignLabel?> = _storedLabel
 
+    // The concrete and steel grades of the saved design this page was opened on. They live in the row's input
+    // data, and a save from an opened design needs them because there are no solved inputs to take them from.
+    private var storedFcu: Double? = null
+    private var storedFy: Double? = null
+
     private val _isLoading = MutableLiveData(false)
     val isLoading: LiveData<Boolean> = _isLoading
 
@@ -109,6 +114,11 @@ class FootingViewModel @Inject constructor(
                 )
                 return@launch
             }
+            val input = runCatching {
+                com.google.gson.JsonParser.parseString(row.inputData).asJsonObject
+            }.getOrNull()
+            storedFcu = input?.get("fcu")?.takeIf { it.isJsonPrimitive }?.asDouble
+            storedFy = input?.get("fy")?.takeIf { it.isJsonPrimitive }?.asDouble
             _result.value = parsed
             _storedLabel.value = com.civileg.app.domain.plan2d.StoredDesignLabel(row.name, row.createdAt.time)
         }
@@ -158,6 +168,8 @@ class FootingViewModel @Inject constructor(
             // A new calculation is a new design. The saved design this page may have been opened on is let go
         // first, so the page can never show fresh numbers under the saved design's name.
         _storedLabel.value = null
+        storedFcu = null
+        storedFy = null
         _isLoading.value = true
             pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
             try {
@@ -211,14 +223,26 @@ class FootingViewModel @Inject constructor(
         pendingDrawingBitmap = null
     }
 
+    /**
+     * Saves the result on the page as a new design row.
+     *
+     * This never updates an existing row. Saving from a design opened out of the plan inserts a new design and
+     * leaves the stored one exactly as it was, which is what the page's banner tells the reader; a replace, if
+     * it is ever wanted, is a separate confirmation and not a side effect of saving.
+     */
     fun saveFooting(projectId: Long, name: String, result: CalculatorEngine.FootingResult) {
         val solved = _solvedInputs.value
-        if (solved == null) {
+        // An opened saved design has no solved inputs: its grades come from the row it was opened from.
+        val fcu = solved?.fcu ?: storedFcu
+        val fy = solved?.fy ?: storedFy
+        if (fcu == null || fy == null) {
             _error.value = com.civileg.app.domain.calculations.fsT("أعد التصميم قبل الحفظ", "No solved inputs for this result; design again before saving")
             return
         }
         viewModelScope.launch {
-            repository.saveFootingDesign(projectId, name, result, solved.fcu, solved.fy)
+            repository.saveFootingDesign(projectId, name, result, fcu, fy)
+            // The page is no longer showing the design it was opened on: it has just written a new one.
+            _storedLabel.value = null
         }
     }
 
