@@ -284,7 +284,7 @@ class ECPFlatSlab : FlatSlabDesign {
             slabThicknessMm = input.slabThickness, spanMm = max(input.lx, input.ly)
         )
         codeNotes.add(String.format(
-            fsT("ECP 203-2025 6-2-5-7-2: لا يُطبَّق الاستغناء عن نقل العزوم (%s)؛ تُستخدم beta = %.2f من Eq 6-25",
+            fsT("ECP 203-2025 6-2-5-7-2: لا يُطبَّق الاستغناء عن اشتراطات البند 6-2-5-7 الخاصة بنقل العزوم السالبة (%s)؛ يُستخدم معامل لامركزية قوى القص β = %.2f من Eq 6-25",
                 "ECP 203-2025 6-2-5-7-2: moment-transfer waiver not taken (%s); beta = %.2f from Eq 6-25 is used"),
             fsT(waiver.basisAr, waiver.basis), betaM))
         val Vu = q * betaM
