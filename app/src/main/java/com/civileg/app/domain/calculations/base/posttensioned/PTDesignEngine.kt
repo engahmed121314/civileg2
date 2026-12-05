@@ -617,6 +617,7 @@ class PTDesignEngine(private val params: PTCodeParams) {
             isShearSafe = shearUtil <= 1.0,
             shearVerdict = if (ecpShear != null) ecpShearVerdict(ecpShear) else null,
             shearVerdictReason = if (ecpShear != null) ecpShearVerdictReason(ecpShear) else "",
+            shearRowReason = if (ecpShear != null) ecpShearRowReason(ecpShear) else null,
             // Shear is assessed when the lane's own route ran. On ACI and SBC the two-value check always
             // runs. On ECP the simplified route runs only inside its 5-3-5-3 conditions, except that a
             // section over q*u,max is a real failure and not an unassessed check.
@@ -1071,19 +1072,33 @@ internal fun ecpShearVerdict(c: EcpShearCheck): EcpShearVerdict? = when {
 }
 
 /**
+ * The shear row's case and numbers, decided once. The sheet's English sentence and the screen's
+ * Arabic sentence are both renderings of this value, so the two surfaces cannot describe different
+ * cases. Null when the check passed: the row then prints the capacity.
+ */
+internal fun ecpShearRowReason(c: EcpShearCheck): PTShearRowReason? = when {
+    !c.sectionAdequate -> PTShearRowReason(PTShearRowKind.QU_EXCEEDS_QU_MAX, c.qu, c.quMax)
+    !c.applicable && !c.gatePass ->
+        PTShearRowReason(PTShearRowKind.GATE_NOT_MET, c.gatePrestressForce, c.gateResistance)
+    !c.applicable -> PTShearRowReason(PTShearRowKind.MOMENT_RATIO_EXCEEDS, c.momentRatio)
+    c.utilization > 1.0 -> PTShearRowReason(PTShearRowKind.WEB_REINFORCEMENT_REQUIRED, c.utilization)
+    else -> null
+}
+
+/**
  * One sentence for the shear row, built where the numbers already exist so that no reader has to
  * recompute anything. It says which case governed, and in the web-reinforcement case what is missing.
  */
-internal fun ecpShearVerdictReason(c: EcpShearCheck): String = when {
-    !c.sectionAdequate ->
+internal fun ecpShearVerdictReason(c: EcpShearCheck): String = when (ecpShearRowReason(c)?.kind) {
+    PTShearRowKind.QU_EXCEEDS_QU_MAX ->
         "qu = ${"%.3f".format(c.qu)} N/mm2 exceeds q*u,max = ${"%.3f".format(c.quMax)} N/mm2: the section is inadequate whatever the web reinforcement"
-    !c.applicable && !c.gatePass ->
+    PTShearRowKind.GATE_NOT_MET ->
         "the Eq 5-21 gate is not met: fpe Ap = ${"%.1f".format(c.gatePrestressForce)} kN against 0.40 (As fy + Ap fpu) = ${"%.1f".format(c.gateResistance)} kN, so the clause requires the uncracked expressions"
-    !c.applicable ->
+    PTShearRowKind.MOMENT_RATIO_EXCEEDS ->
         "Qu dp/Mu = ${"%.3f".format(c.momentRatio)} exceeds 1.0, so the clause requires the uncracked expressions"
-    c.utilization > 1.0 ->
+    PTShearRowKind.WEB_REINFORCEMENT_REQUIRED ->
         "qu/qcu = ${"%.2f".format(c.utilization)}: web reinforcement required, and qsu needs f_pcc, qd, qi, Mcr, the tendon slope beta and gammaps, which this page does not take"
-    else ->
+    null ->
         "qu/qcu = ${"%.2f".format(c.utilization)}: concrete alone carries the shear"
 }
 
