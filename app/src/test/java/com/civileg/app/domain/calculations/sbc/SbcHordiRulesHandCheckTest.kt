@@ -17,11 +17,12 @@ import kotlin.math.sqrt
  * Rib min steel, 9.6.1.2: As,min = greater of
  *   (a) 0.25*sqrt(f'c)/fy and (b) 1.4/fy, times bw*d.
  *   Here f'c = 0.8*fcu (the engine's disclosed conversion) and
- *   d = (300-60) - 25 - 12/2 = 209 mm, bw = 120 mm.
+ *   d = 300 - 25 - 8 - 12/2 = 261 mm, bw = 120 mm: from the top of the topping (the compression
+ *   face) to the centre of the bars inside the 8 mm link, the same convention as the ACI and ECP ribs.
  *   Case fy=400, f'c=24: (a) 0.25*sqrt(24)/400 = 0.0030619, (b) 1.4/400 = 0.0035
- *     -> As,min = 0.0035*120*209 = 87.78 mm2 (the fix: leg (b) was missing).
+ *     -> As,min = 0.0035*120*261 = 109.62 mm2 (the fix: leg (b) was missing).
  *   Case fy=400, f'c=40: (a) 0.25*sqrt(40)/400 = 0.0039528 > (b) 0.0035
- *     -> As,min = 0.0039528*120*209 = 99.14 mm2.
+ *     -> As,min = 0.0039528*120*261 = 123.80 mm2.
  *
  * Joist limits, 9.8.1.4 + 9.8.3.1: CLEAR rib spacing <= 750 mm;
  * topping >= max(50 mm, clear spacing/12). Cover: Table 20.6.1.3.1 (printed
@@ -60,13 +61,13 @@ class SbcHordiRulesHandCheckTest {
     @Test
     fun minSteel_legB_governs_fy400_fc24() {
         val r = design()
-        assertEquals(0.0035 * 120.0 * 209.0, r.requiredReinforcement, 1e-9)
+        assertEquals(0.0035 * 120.0 * 261.0, r.requiredReinforcement, 1e-9)
     }
 
     @Test
     fun minSteel_legA_governs_fy400_fc40() {
         val r = design(fcu = 50.0)
-        assertEquals(0.25 * sqrt(40.0) / 400.0 * 120.0 * 209.0, r.requiredReinforcement, 1e-9)
+        assertEquals(0.25 * sqrt(40.0) / 400.0 * 120.0 * 261.0, r.requiredReinforcement, 1e-9)
     }
 
     @Test
@@ -113,11 +114,11 @@ class SbcHordiRulesHandCheckTest {
 
     @Test
     fun shear_phiVc_handCheck_22_5_6_1_Nu0_joist_factor() {
-        // fc' = 0.8*30 = 24; bw = 120, d = 209 (same section as the min-steel check)
-        // Vc = 0.17*1.0*sqrt(24)*120*209 = 20.888 kN; x1.1 (9.8.1.5) = 22.977; x phi 0.75 = 17.232 kN
+        // fc' = 0.8*30 = 24; bw = 120, d = 261 (same section as the min-steel check)
+        // Vc = 0.17*1.0*sqrt(24)*120*261 = 26.084 kN; x1.1 (9.8.1.5) = 28.693; x phi 0.75 = 21.519 kN
         val r = design()
-        assertEquals(17.232, r.shearCapacity, 0.01)
-        assertFalse(r.warnings.any { it.startsWith("Shear:") }) // Vu = 10 kN is below 17.23 kN
+        assertEquals(21.519, r.shearCapacity, 0.01)
+        assertFalse(r.warnings.any { it.startsWith("Shear:") }) // Vu = 10 kN is below 21.52 kN
         assertTrue(r.codeNotes.any { it.contains("22.5.6.1 with Nu = 0") })
     }
 }
