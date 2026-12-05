@@ -35,9 +35,12 @@ object HordiPolicyAssertions {
         assertTrue("$context: the page states the basis of the acceptance beside the ratio. " +
             "codeNotes: ${r.codeNotes}",
             r.codeNotes.any { it.contains("Table 9.3.1.1") && it.contains("9.3.1.1.1 factor") })
+        // deflectionCheckLine is declared in core, so Kotlin will not smart-cast it across the module
+        // boundary: read it once and assert on the local value. The assertion itself is unchanged.
+        val line = r.deflectionCheckLine
         assertTrue("$context: the row carries the ratio and the limit it was checked against, so the " +
-            "number is not only in the card below it. line: ${r.deflectionCheckLine}",
-            r.deflectionCheckLine != null && r.deflectionCheckLine.startsWith("l/h = ") &&
-                r.deflectionCheckLine.endsWith("(Table 9.3.1.1)"))
+            "number is not only in the card below it. line: $line",
+            line != null && line.startsWith("l/h = ") &&
+                line.endsWith("(Table 9.3.1.1)"))
     }
 }
