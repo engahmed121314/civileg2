@@ -8,8 +8,10 @@ import com.civileg.app.domain.calculations.base.posttensioned.PTSupportType
 import com.civileg.app.domain.calculations.base.posttensioned.PTTendonType
 import com.civileg.app.domain.calculations.base.posttensioned.PostTensionedElementType
 import com.civileg.app.domain.calculations.base.posttensioned.PostTensionedInput
+import com.civileg.app.domain.calculations.base.posttensioned.EcpShearVerdict
 import com.civileg.app.domain.calculations.base.posttensioned.ecpShearCheck
 import com.civileg.app.domain.calculations.base.posttensioned.ecpShearNotes
+import com.civileg.app.domain.calculations.base.posttensioned.ecpShearVerdictReason
 import com.civileg.app.domain.calculations.ecp.ECPPostTensioned
 import com.civileg.app.domain.calculations.sbc.SBCPostTensioned
 import com.civileg.app.domain.entities.DesignCode
@@ -296,6 +298,43 @@ class PostTensionedTest {
         val notes = ecpShearNotes(c)
         assertTrue(notes.any { it.contains("tendon centroid 1100.0 mm governs") })
         assertTrue(notes.any { it.contains("concrete alone carries the shear") })
+    }
+
+    @Test
+    fun `ECP shear verdict separates a requirement from a failed section and a pass`() {
+        fun check(shearDemand: Double, momentDemand: Double, fpe: Double = 1039.1) = ecpShearCheck(
+            fcu = 40.0, gammaC = 1.5, width = 300.0, depth = 800.0, dpTendon = 400.0,
+            shearDemand = shearDemand, momentDemand = momentDemand, fpe = fpe, tendonArea = 592.2,
+            fpu = 1860.0, flexuralSteelArea = 0.0, fy = 400.0
+        )
+        // q_u/q_cu = 1.024535 on a section that is fine against q*u,max: web reinforcement required, not failed.
+        assertEquals(EcpShearVerdict.WEB_REINFORCEMENT_REQUIRED, ecpShearVerdict(check(227.0, 567.5)))
+        // Same section at 160 kN: q_u 0.833333 against q_cu 0.881965, ratio 0.944861, so the concrete carries it.
+        assertEquals(EcpShearVerdict.SAFE, ecpShearVerdict(check(160.0, 567.5)))
+        // 800 kN pushes q_u to 4.1667, over q*u,max 3.8730: the section is inadequate whatever the steel.
+        assertEquals(EcpShearVerdict.SECTION_INADEQUATE, ecpShearVerdict(check(800.0, 567.5)))
+        // Gate fails at fpe 700 MPa: no verdict at all, the note names what the uncracked route needs.
+        assertNull(ecpShearVerdict(check(227.0, 567.5, fpe = 700.0)))
+
+        // The reason sentence is built beside the verdict and says which case governed.
+        assertTrue(ecpShearVerdictReason(check(227.0, 567.5)).contains("web reinforcement required"))
+        assertTrue(ecpShearVerdictReason(check(160.0, 567.5)).contains("concrete alone carries the shear"))
+        assertTrue(ecpShearVerdictReason(check(800.0, 567.5)).contains("inadequate whatever the web reinforcement"))
+        assertTrue(ecpShearVerdictReason(check(227.0, 567.5, fpe = 700.0)).contains("gate is not met"))
+        assertTrue(ecpShearVerdictReason(check(227.0, 100.0)).contains("exceeds 1.0"))
+    }
+
+    @Test
+    fun `ECP shear verdict agrees with isShearSafe and never reads safe below SAFE`() {
+        val ultimate = ecp.checkUltimateStrength(beamInput(), ecp.calculateLosses(beamInput()))
+        assertNotNull(ultimate.shearVerdict)
+        assertEquals(ultimate.shearVerdict == EcpShearVerdict.SAFE, ultimate.isShearSafe)
+        assertTrue(ultimate.shearVerdictReason.isNotEmpty())
+        if (ultimate.shearVerdict != EcpShearVerdict.SAFE) {
+            assertFalse(ultimate.isShearSafe)
+        }
+        // The ACI and SBC lanes keep their own two-value check and carry no ECP verdict.
+        assertNull(aci.checkUltimateStrength(beamInput().copy(designCode = DesignCode.ACI), aci.calculateLosses(beamInput())).shearVerdict)
     }
 
     @Test

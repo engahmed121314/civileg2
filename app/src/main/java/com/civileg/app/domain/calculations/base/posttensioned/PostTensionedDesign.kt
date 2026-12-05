@@ -277,7 +277,16 @@ data class UltimateStrengthResult(
     val isTorsionSafe: Boolean = true,
     val requiredStirrups: StirrupDesign? = null,
     val requiredLongitudinal: Double = 0.0, // mm²
-    val notes: List<String> = emptyList()
+    val notes: List<String> = emptyList(),
+    /** ECP shear verdict: SAFE, WEB_REINFORCEMENT_REQUIRED or SECTION_INADEQUATE. Null when the lane
+     *  does not produce one (ACI and SBC keep their two-value isShearSafe, and the ECP lane returns null
+     *  when the simplified route's own conditions were not met). isShearSafe is false for every value
+     *  except SAFE. */
+    val shearVerdict: EcpShearVerdict? = null,
+    /** One sentence for the shear row, built by the engine: which case governed, and in the
+     *  web-reinforcement case the requirement plus the input that is missing. Empty when the lane
+     *  produces no ECP verdict. The exporter renders this and recomputes nothing. */
+    val shearVerdictReason: String = ""
 ) {
     val overallSafe: Boolean get() = isFlexureSafe && isShearSafe && isTorsionSafe
 }

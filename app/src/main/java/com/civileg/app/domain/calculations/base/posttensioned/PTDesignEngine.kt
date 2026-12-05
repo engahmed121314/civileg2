@@ -589,6 +589,8 @@ class PTDesignEngine(private val params: PTCodeParams) {
             shearUtilization = shearUtil,
             isFlexureSafe = flexUtil <= 1.0,
             isShearSafe = shearUtil <= 1.0,
+            shearVerdict = if (ecpShear != null) ecpShearVerdict(ecpShear) else null,
+            shearVerdictReason = if (ecpShear != null) ecpShearVerdictReason(ecpShear) else "",
             requiredStirrups = stirrup,
             requiredLongitudinal = aps,
             notes = notes
@@ -993,6 +995,47 @@ internal fun ecpShearCheck(
         sectionAdequate = !qu.isNaN() && qu <= quMax,
         applicable = applicable
     )
+}
+
+/**
+ * The three outcomes the ECP shear route can produce. isShearSafe stays false for everything except
+ * SAFE, so a reader that only knows the boolean can never mistake a requirement or a failed section
+ * for a pass.
+ */
+enum class EcpShearVerdict {
+    SAFE,
+    WEB_REINFORCEMENT_REQUIRED,
+    SECTION_INADEQUATE
+}
+
+/**
+ * The verdict for the ECP shear route. A section over q*u,max is inadequate whatever the web
+ * reinforcement, so that outcome is decided first. Null means the clause produced no verdict: either
+ * this is not the ECP lane, or the gate and the moment condition did not both hold, and in that case
+ * the note names the inputs the uncracked route needs instead of inventing a verdict.
+ */
+internal fun ecpShearVerdict(c: EcpShearCheck): EcpShearVerdict? = when {
+    !c.sectionAdequate -> EcpShearVerdict.SECTION_INADEQUATE
+    !c.applicable -> null
+    c.utilization > 1.0 -> EcpShearVerdict.WEB_REINFORCEMENT_REQUIRED
+    else -> EcpShearVerdict.SAFE
+}
+
+/**
+ * One sentence for the shear row, built where the numbers already exist so that no reader has to
+ * recompute anything. It says which case governed, and in the web-reinforcement case what is missing.
+ */
+internal fun ecpShearVerdictReason(c: EcpShearCheck): String = when {
+    !c.sectionAdequate ->
+        "qu = ${"%.3f".format(c.qu)} N/mm2 exceeds q*u,max = ${"%.3f".format(c.quMax)} N/mm2: the section is inadequate whatever the web reinforcement"
+    !c.applicable && !c.gatePass ->
+        "the Eq 5-21 gate is not met: fpe Ap = ${"%.1f".format(c.gatePrestressForce)} kN against 0.40 (As fy + Ap fpu) = ${"%.1f".format(c.gateResistance)} kN, so the clause requires the uncracked expressions"
+    !c.applicable ->
+        "Qu dp/Mu = ${"%.3f".format(c.momentRatio)} exceeds 1.0, so the clause requires the uncracked expressions"
+    c.utilization > 1.0 ->
+        "qu/qcu = ${"%.2f".format(c.utilization)}: web reinforcement required, and qsu needs f_pcc, qd, qi, Mcr, the tendon slope beta and gammaps, which this page does not take"
+    else ->
+        "qu/qcu = ${"%.2f".format(c.utilization)}: concrete alone carries the shear"
 }
 
 internal fun ecpShearNotes(c: EcpShearCheck): List<String> {
