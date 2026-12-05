@@ -554,7 +554,11 @@ fun HordiSlabScreen(
                                 if (res.shearCapacity.isFinite()) (stringResource(R.string.hordi_row_shear_capacity) to String.format("%.1f kN", res.shearCapacity)) else null,
                                 stringResource(R.string.hordi_row_min_thickness) to String.format("%.0f mm", res.minThickness),
                                 if (res.shearCapacity.isFinite()) (stringResource(R.string.hordi_row_utilization) to (com.civileg.app.domain.calculations.utils.HordiUtilizationDisplay.displayRatio(res)?.let { com.civileg.app.utils.DesignNumberFormat.percent(it, 1) } ?: (stringResource(R.string.hordi_val_util_check_failed) + (com.civileg.app.domain.calculations.utils.HordiUtilizationDisplay.markerCheckName(res)?.let { ": \u2066" + it + "\u2069" } ?: "")))) else null,
-                                if (res.serviceabilityAssessed) (stringResource(R.string.hordi_row_serviceability) to stringResource(if (res.serviceabilityCodeAcceptance == false) R.string.hordi_val_approximate else R.string.hordi_val_assessed)) else null
+                                // The ratio sits in the row itself, not only in the calculations card below it: the row
+                                // is what the eye lands on. The engine builds the line from the same numbers its full
+                                // basis line uses, so the row and the card cannot disagree. A result saved before the
+                                // field existed keeps the word.
+                                if (res.serviceabilityAssessed) (stringResource(R.string.hordi_row_serviceability) to (res.deflectionCheckLine ?: stringResource(R.string.hordi_val_assessed))) else null
                             ),
                             icon = Icons.Default.Shield,
                             accentColor = Color(0xFFE53935)

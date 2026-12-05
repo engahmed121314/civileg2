@@ -279,7 +279,8 @@ class ECPHordiSlabDesign : HordiSlabDesign {
             // the 2.0 at the utilizationRatio line is a marker only when it is the value actually chosen
             utilizationIsFailureMarker = !flexureSafe && maxOf(shearUtilization, areaUtilization) < 2.0,
             utilizationMarkerCheck = if (!flexureSafe && maxOf(shearUtilization, areaUtilization) < 2.0) flexureFailedCheck else null,
-            utilizationMeasuredRatio = if (!flexureSafe && maxOf(shearUtilization, areaUtilization) < 2.0) maxOf(shearUtilization, areaUtilization) else null
+            utilizationMeasuredRatio = if (!flexureSafe && maxOf(shearUtilization, areaUtilization) < 2.0) maxOf(shearUtilization, areaUtilization) else null,
+            deflectionCheckLine = serv.checkLine
         )
     }
 }

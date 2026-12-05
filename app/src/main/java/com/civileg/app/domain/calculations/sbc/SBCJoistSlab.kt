@@ -283,7 +283,8 @@ class SBCJoistSlab : HordiSlabDesign {
             assessedFailure = !(isGeometrySafe && isShearSafe && isAdequatelyProvided && rho <= rhoMax) || (serv.evaluated && !serv.safe),
             failedCheckReasons = failedCheckReasons,
             utilizationIsFailureMarker = !(Vc > 0), // the 2.0 fallback, no measured ratio
-            utilizationMarkerCheck = if (!(Vc > 0)) "concrete shear capacity is zero at the entered strength, so no ratio exists" else null
+            utilizationMarkerCheck = if (!(Vc > 0)) "concrete shear capacity is zero at the entered strength, so no ratio exists" else null,
+            deflectionCheckLine = serv.checkLine
         )
     }
 
