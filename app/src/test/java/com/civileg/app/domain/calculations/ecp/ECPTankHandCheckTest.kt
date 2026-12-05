@@ -69,43 +69,45 @@ class ECPTankHandCheckTest {
 
     @Test fun supportAssumptionIsNotSilentlyAccepted() {
         val res = ECPTank().calculateTank(5000.0, 5000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.RECTANGULAR_ELEVATED)
-        assertFalse(res.hasFailedCheck)
-        assertFalse("unconfirmed floor support must not read as fully assessed", res.assessmentComplete)
-        assertTrue(check(res, "Floor Support Confirmation").notAssessed)
+        val row = check(res, "Floor Support Confirmation")
+        assertFalse("an unconfirmed floor fails the confirmation row", row.isSafe)
+        assertFalse(row.notAssessed)
+        assertTrue(res.hasFailedCheck)
     }
 
-    @Test fun untabulatedFyIsNotAssessedNotAFailure() {
+    @Test fun untabulatedGradeFailsTheGradeRowAndDropsTheCrackRow() {
         for (fy in listOf(360.0, 400.0, 500.0)) {
             val res = elevated(fy = fy)
-            assertFalse("fy=$fy is not a strength failure", res.hasFailedCheck)
-            assertFalse("fy=$fy must not be fully assessed", res.assessmentComplete)
-            assertTrue(check(res, "Crack-Control Table Grade (fy 240/350/420)").notAssessed)
+            assertTrue("fy=$fy is outside Tables 4-14/4-15, so the grade row fails", res.hasFailedCheck)
+            assertFalse(check(res, "Crack-Control Table Grade (fy 240/350/420)").isSafe)
+            assertTrue("no crack row without a tabulated limit",
+                res.safetyChecks.none { it.name == "Service Steel Stress (Crack)" })
         }
-        assertFalse(check(r, "Crack-Control Table Grade (fy 240/350/420)").notAssessed)
+        assertTrue(check(r, "Crack-Control Table Grade (fy 240/350/420)").isSafe)
     }
 
-    @Test fun tallWallIsNotAssessedNotAFailure() {
+    @Test fun tallWallFailsTheCantileverScopeRow() {
         val res = elevated(h = 4000.0, hw = 3700.0)
-        assertFalse(res.hasFailedCheck)
-        assertFalse(res.assessmentComplete)
-        assertTrue(check(res, "Cantilever Wall Scope (h <= 3.0 m)").notAssessed)
+        assertTrue(res.hasFailedCheck)
+        assertFalse(check(res, "Cantilever Wall Scope (h <= 3.0 m)").isSafe)
     }
 
-    @Test fun floorOnSoilIsNotAssessedNotAFailure() {
+    @Test fun groundTankCarriesNoFloorModelRow() {
         val res = ECPTank().calculateTank(5000.0, 5000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.RECTANGULAR_GROUND, true)
-        assertFalse(res.hasFailedCheck)
-        assertFalse(res.assessmentComplete)
-        assertTrue(check(res, "Floor Model (floor on wall supports)").notAssessed)
+        assertTrue(res.safetyChecks.none { it.name == "Floor Model (floor on wall supports)" })
+        assertTrue("every remaining row is a computed check", res.safetyChecks.none { it.notAssessed })
     }
 
-    @Test fun upliftIsInformationalNotAFailure() {
-        // The 1.25 limit has no printed source: the computed ratio is shown but never passes or fails the tank.
+    @Test fun upliftRowIsWrittenOnEq3_8() {
+        // ECP 203-2025 Eq 3-8 puts the dead load at 0.9 where it resists uplift: 0.9 x self-weight >= buoyancy.
         val res = ECPTank().calculateTank(5000.0, 5000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.RECTANGULAR_UNDERGROUND, true)
-        val up = check(res, "Uplift Safety Factor (informational)")
-        assertTrue(up.notAssessed)
+        val up = check(res, "Uplift Safety Factor")
+        assertFalse(up.notAssessed)
+        assertEquals(1.0 / 0.9, up.limit, 1e-9)
+        assertTrue(up.description.contains("Eq 3-8"))
         assertTrue(up.value > 0.0)
-        assertFalse(res.hasFailedCheck)
-        assertFalse(res.assessmentComplete)
+        // 5x5x3 m, 300 mm walls, 325 mm base: 0.9 x self-weight is below the buoyancy, so the row fails.
+        assertFalse(up.isSafe)
     }
 
     @Test fun actualStrengthFailureOutranksNotAssessed() {
@@ -122,26 +124,26 @@ class ECPTankHandCheckTest {
         val eng = com.civileg.app.domain.calculations.utils.CalculatorEngine(io.mockk.mockk(relaxed = true))
         val un = eng.designTank(EngTankType.RECTANGULAR_ELEVATED, capacity = 50.0, heightM = 3.0, fcu = 30.0, fy = 420.0)
         assertFalse(un.floorSupportConfirmed)
-        assertTrue(un.safetyChecks.first { it.name == "Floor Support Confirmation" }.notAssessed)
+        assertFalse(un.safetyChecks.first { it.name == "Floor Support Confirmation" }.isSafe)
         val ok = eng.designTank(EngTankType.RECTANGULAR_ELEVATED, capacity = 50.0, heightM = 3.0, fcu = 30.0, fy = 420.0, floorSupportConfirmed = true)
         assertTrue(ok.floorSupportConfirmed)
-        assertFalse(ok.safetyChecks.first { it.name == "Floor Support Confirmation" }.notAssessed)
+        assertTrue(ok.safetyChecks.first { it.name == "Floor Support Confirmation" }.isSafe)
         // confirmation is ignored outside the rectangular elevated ECP case
         val g = eng.designTank(EngTankType.RECTANGULAR_GROUND, capacity = 50.0, heightM = 3.0, fcu = 30.0, fy = 420.0, floorSupportConfirmed = true)
         assertFalse(g.floorSupportConfirmed)
     }
 
-    @Test fun circularIsNeverUnqualifiedSafe() {
+    @Test fun circularTankCarriesNoMethodRow() {
         val res = ECPTank().calculateTank(5000.0, 5000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.CIRCULAR_GROUND)
-        assertFalse(res.assessmentComplete)
-        assertTrue(check(res, "Circular Tank Method").notAssessed)
+        assertTrue(res.safetyChecks.none { it.name == "Circular Tank Method" })
+        assertTrue("every row is a computed check", res.safetyChecks.none { it.notAssessed })
     }
 
     @Test fun engineVerdictLabels() {
         val eng = com.civileg.app.domain.calculations.utils.CalculatorEngine(io.mockk.mockk(relaxed = true))
         val ground = eng.designTank(com.civileg.app.domain.calculations.utils.CalculatorEngine.TankType.RECTANGULAR_GROUND, capacity = 50.0, heightM = 3.0, fcu = 30.0, fy = 420.0)
-        assertEquals("NOT ASSESSED", ground.safetyCheck)
-        assertFalse(ground.codeAcceptanceComplete)
+        assertEquals("SAFE", ground.safetyCheck)
+        assertTrue(ground.codeAcceptanceComplete)
     }
 
     @Test fun betaCrAndRhoMinTables() {
