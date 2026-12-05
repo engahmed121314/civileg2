@@ -728,8 +728,8 @@ object ProfessionalEnglishPdfReporter {
 
                 table.addCell(dataCell(check.unit, 8f, false, bg))
 
-                val statusStr = if (check.informational) "INFO" else if (check.passed) "PASS" else if (check.notAssessed) "NOT ASSESSED" else "FAIL"
-                val statusClr = if (check.informational) SECONDARY else if (check.passed) SUCCESS else if (check.notAssessed) WARNING else ERROR
+                val statusStr = if (check.informational) "INFO" else if (check.notAssessed) "NOT ASSESSED" else if (check.passed) "PASS" else "FAIL"
+                val statusClr = if (check.informational) SECONDARY else if (check.notAssessed) WARNING else if (check.passed) SUCCESS else ERROR
                 val statusCell = Cell().setPadding(4f)
                     .add(Paragraph().add(text(statusStr, createBoldFont(), 9f, statusClr))
                         .setTextAlignment(TextAlignment.CENTER))
