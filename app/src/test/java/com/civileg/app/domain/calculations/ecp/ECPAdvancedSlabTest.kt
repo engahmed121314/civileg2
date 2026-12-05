@@ -1,6 +1,8 @@
 package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.entities.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -88,5 +90,61 @@ class ECPAdvancedSlabTest {
 
         assertNotNull(result)
         assertTrue(result.flexureResult.requiredReinforcement > 0.0)
+    }
+
+    /**
+     * A 5.0 m span at 200 mm: L/250 = 20.0 mm of allowable deflection against 15.2 mm long term, ratio 0.76. Before the
+     * fix the same panel printed an allowable of 0.02 mm and a ratio of 0.00.
+     */
+    @Test
+    fun testTwoWayDeflection_allowableAndRatioMatchHandCheck() {
+        val slabType = SlabType.TwoWay(
+            thickness = 200.0,
+            shortSpan = 5.0,
+            longSpan = 6.0,
+            supportConditions = supportConditions
+        )
+
+        val result = engine.designSlab(
+            slabType = slabType,
+            fcu = 30.0,
+            fy = 420.0,
+            deadLoad = 5.0,
+            liveLoad = 3.0,
+            inventory = null,
+            loadCombination = LoadCombination.DEAD_LIVE
+        )
+
+        assertEquals(20.0, result.deflectionCheck.allowableDeflection, 0.05)
+        assertEquals(0.76, result.deflectionCheck.ratio, 0.02)
+        assertTrue(result.deflectionCheck.isSafe)
+    }
+
+    /**
+     * The same check has to be able to fail: 6.0 m at 120 mm gives L/250 = 24.0 mm against 145.9 mm long term, ratio
+     * 6.1.
+     */
+    @Test
+    fun testTwoWayDeflection_shallowLongSpanFails() {
+        val slabType = SlabType.TwoWay(
+            thickness = 120.0,
+            shortSpan = 6.0,
+            longSpan = 6.0,
+            supportConditions = supportConditions
+        )
+
+        val result = engine.designSlab(
+            slabType = slabType,
+            fcu = 30.0,
+            fy = 420.0,
+            deadLoad = 5.0,
+            liveLoad = 3.0,
+            inventory = null,
+            loadCombination = LoadCombination.DEAD_LIVE
+        )
+
+        assertEquals(24.0, result.deflectionCheck.allowableDeflection, 0.05)
+        assertTrue(result.deflectionCheck.ratio > 1.0)
+        assertFalse(result.deflectionCheck.isSafe)
     }
 }

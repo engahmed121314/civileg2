@@ -522,7 +522,10 @@ class ECPAdvancedSlab {
             is SlabType.Precast -> slab.length
         }
         
-        val span_m = span / 1000.0
+        // The spans on this path arrive in metres: the page supplies metres and every ECP design path multiplies by
+        // 1000 at its own boundary. Dividing by 1000 here read a 5 m span as 5 mm, so the allowable printed 0.02 mm
+        // and the computed deflection - which carries the span to the fourth power - was 1e12 too small.
+        val span_m = span
         val d = thickness - 26.0  // cover + bar/2
         
         // عزم القصور للوحدة العرضية (1m × h)
