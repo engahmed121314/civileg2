@@ -136,6 +136,7 @@ class BoqEstimatorTest {
             concreteVolume = 1.2, steelWeight = 90.0, cost = 0.0
         )
         val result = StrapFootingResult(
+            code = com.civileg.app.domain.entities.DesignCode.ECP,
             footing1 = pad(2000.0, 2000.0), footing2 = pad(1800.0, 1800.0),
             strapBeamWidth = 400.0, strapBeamDepth = 800.0,
             strapTopReinforcement = ReinforcementBar(numBars = 4, diameter = 16, spacing = 150.0),
