@@ -137,6 +137,7 @@ class ECPFlatSlab : FlatSlabDesign {
         if (input.fy < 240 || input.fy > 500) warnings.add(fsT("ECP 203: يجب أن تكون fy بين 240 و500 MPa", "ECP 203: fy should be 240–500 MPa"))
         if (input.lx <= input.columnWidth || input.ly <= input.columnDepth) {
             return FlatSlabResult(
+                code = DesignCode.ECP,
                 assessmentIncomplete = emptyList(),
                 isSafe = false, utilizationRatio = 2.0,
                 totalDeadLoad = 0.0, totalFactoredLoad = 0.0,
@@ -425,6 +426,7 @@ class ECPFlatSlab : FlatSlabDesign {
         } else null
 
         return FlatSlabResult(
+            code = DesignCode.ECP,
             isSafe = overallSafe,
             utilizationRatio = maxUtil,
             totalDeadLoad = totalDeadLoad,

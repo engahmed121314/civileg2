@@ -452,6 +452,7 @@ internal class FlatSlab318Core(
 
         if (input.lx <= input.columnWidth || input.ly <= input.columnDepth) {
             return FlatSlabResult(
+                code = designCode,
                 assessmentIncomplete = emptyList(),
                 isSafe = false, utilizationRatio = 2.0, totalDeadLoad = 0.0, totalFactoredLoad = 0.0,
                 panelMomentX = 0.0, panelMomentY = 0.0, columnStripMomentPos = 0.0, columnStripMomentNeg = 0.0,
@@ -661,6 +662,7 @@ internal class FlatSlab318Core(
         } else null
 
         return FlatSlabResult(
+            code = designCode,
             assessmentIncomplete = punchOpenItems,
             isSafe = overallSafe, utilizationRatio = maxUtil, totalDeadLoad = dead, totalFactoredLoad = wu,
             panelMomentX = m0X, panelMomentY = m0Y,
