@@ -1,5 +1,6 @@
 package com.civileg.app.domain.modeler
 
+import com.civileg.app.domain.entities.FrameMaterialType
 import com.civileg.app.domain.entities.FrameMember
 import com.civileg.app.domain.entities.FrameNode
 import com.civileg.app.domain.entities.MemberLoad
@@ -24,7 +25,8 @@ enum class FrameValidationCode {
     INVALID_SLAB,
     SLAB_EDGE_WITHOUT_MEMBER,
     DUPLICATE_SLAB,
-    DEGENERATE_SLAB
+    DEGENERATE_SLAB,
+    MISSING_SECTION
 }
 
 data class FrameValidationIssue(
@@ -115,6 +117,15 @@ object FrameModelValidator {
             usedNodeIds += b.id
 
             val length = hypot(b.x - a.x, b.y - a.y)
+            if (member.materialType == FrameMaterialType.Concrete && member.concreteSection == null) {
+                // Nothing to design against: the design refuses the member rather than inventing a section.
+                issues += FrameValidationIssue(
+                    FrameValidationCode.MISSING_SECTION,
+                    "العضو ${member.id} خرساني بدون مقطع: أدخل أبعاد المقطع قبل الحل",
+                    "Member ${member.id} is concrete with no section: enter its dimensions before solving",
+                    memberIds = listOf(member.id)
+                )
+            }
             if (length <= ZERO_LENGTH_TOLERANCE_M) {
                 issues += FrameValidationIssue(
                     FrameValidationCode.ZERO_LENGTH_MEMBER,

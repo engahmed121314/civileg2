@@ -313,6 +313,49 @@ data class MemberDiagram(
 ) : Parcelable
 
 /**
+ * Column design for one frame member, from the frame's own analysis (see FrameColumnDesign).
+ *
+ * A column is not designed as a beam standing up: the numbers here come from the code's column engine at the concurrent
+ * (M, N) pairs the analysis produced, with the effective length the frame's own stiffness gives and the second-order moment
+ * at that length. When [assessed] is false, [reason] names the input that is missing and no number on this object is a result.
+ */
+@Parcelize
+data class FrameColumnDesign(
+    val memberId: Int,
+    val assessed: Boolean = false,
+    val reason: String = "",
+    val governingCombination: String = "",
+    val governingEnd: String = "",
+    val axialKn: Double = 0.0,               // compression positive, at the governing pair
+    val momentKnM: Double = 0.0,             // first-order end moment of the governing pair
+    val maddKnM: Double = 0.0,               // ECP 6-4-5 additional moment
+    val designMomentKnM: Double = 0.0,       // moment the section was designed for
+    val asRequiredMm2: Double = 0.0,
+    val asProvidedMm2: Double = 0.0,
+    val barDia: Double = 0.0,
+    val numBars: Int = 0,
+    val tiesDia: Double = 0.0,
+    val tiesSpacingMm: Double = 0.0,
+    val axialCapacityKn: Double = 0.0,
+    val axialUtilization: Double = 0.0,
+    val axialAssessed: Boolean = false,      // ECP Eq 4-12-a holds only for e <= max(0.05t, 20 mm)
+    val pmUtilization: Double = 0.0,
+    val shearKn: Double = 0.0,
+    val shearCapacityKn: Double = 0.0,
+    val shearUtilization: Double = 0.0,
+    val shearComputed: Boolean = false,
+    val slendernessClass: SlendernessClass? = null,
+    val slendernessBasis: String = "",      // how He, t and lambda were formed, with the equation
+    val lambda: Double = 0.0,
+    val heMm: Double = 0.0,
+    val hoMm: Double = 0.0,
+    val inPlaneSideMm: Double = 0.0,
+    val codeNotes: List<String> = emptyList(),
+    val warnings: List<String> = emptyList(),
+    val isSafe: Boolean = false
+) : Parcelable
+
+/**
  * نتيجة التصميم لعضو خرساني
  */
 @Parcelize
@@ -345,9 +388,14 @@ data class ConcreteMemberDesignResult(
     val governingShearCombination: String = "",
     val governingAxialCombination: String = "",
     val forcesFromEnvelope: Boolean = false,
-    val isSafe: Boolean = true,
+    // No verdict by omission: every construction site passes the flag from the checks that ran, and a result built without
+    // it is not green. A result that was never asked whether it is safe must not print as safe.
+    val isSafe: Boolean = false,
     val warnings: List<String> = emptyList(),
-    val codeNotes: List<String> = emptyList()
+    val codeNotes: List<String> = emptyList(),
+    // Present when the member was designed by the column route; the beam fields above (top/bottom bars, rho_min on b*d)
+    // then carry the column's own numbers and the card and exports print the column rows instead.
+    val column: FrameColumnDesign? = null
 ) : Parcelable
 
 /**
@@ -379,7 +427,8 @@ data class SteelMemberDesignResult(
     val governingShearCombination: String = "",
     val governingAxialCombination: String = "",
     val forcesFromEnvelope: Boolean = false,
-    val isSafe: Boolean = true,
+    // No verdict by omission, same as the concrete result: both construction sites pass this from their own utilizations.
+    val isSafe: Boolean = false,
     val warnings: List<String> = emptyList(),
     val codeNotes: List<String> = emptyList()
 ) : Parcelable
