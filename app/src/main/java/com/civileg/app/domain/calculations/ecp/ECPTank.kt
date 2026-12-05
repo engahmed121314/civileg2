@@ -128,24 +128,24 @@ class ECPTank : TankDesign {
             val inHeight = hMax <= MAX_CANTILEVER_WALL_H + 1e-9
             safetyChecks.add(TankSafetyCheck(
                 "Cantilever Wall Scope (h <= 3.0 m)", hMax, MAX_CANTILEVER_WALL_H, "m", inHeight,
-                "NOT ASSESSED above 3.0 m: an open-top tank has no roof/top beam, only the cantilever wall (the tank design notes) is sourced",
+                "The app computes the open-top cantilever wall up to 3.0 m only. Above 3.0 m it does not compute a wall with a top support (no roof or top beam model is implemented), so the wall rows are not a code design",
                 notAssessed = !inHeight
             ))
             val fyTabulated = betaCrTabulated(fy)
             safetyChecks.add(TankSafetyCheck(
                 "Crack-Control Table Grade (fy 240/350/420)", fy, 420.0, "N/mm2", fyTabulated,
-                "NOT ASSESSED for other grades: ECP 203-2025 Tables 4-14/4-15 exist for fy = 240, 350, 420 only; no interpolation; Section 3 needs fy <= 420",
+                "The app implements the crack-control tables (ECP 203-2025 Tables 4-14/4-15) for fy = 240, 350, 420 only and does not interpolate between grades; Section 3 needs fy <= 420. For other grades crack control is not computed",
                 notAssessed = !fyTabulated
             ))
             val elevated = type == TankType.RECTANGULAR_ELEVATED
             safetyChecks.add(TankSafetyCheck(
                 "Floor Model (floor on wall supports)", if (elevated) 1.0 else 0.0, 1.0, "-", elevated,
-                "NOT ASSESSED for floors on soil: only the floor slab on wall supports (the tank design notes) is sourced",
+                "The app computes the floor only as a slab on wall supports. A floor on soil is not computed",
                 notAssessed = !elevated
             ))
             if (elevated) safetyChecks.add(TankSafetyCheck(
                 "Floor Support Confirmation", if (floorSupportConfirmed) 1.0 else 0.0, 1.0, "-", floorSupportConfirmed,
-                "NOT ASSESSED until the designer confirms the floor is a slab carried on all four wall lines with equal fixity both ways (square plan: alpha = beta = 0.5)",
+                "Floor design is not computed until the designer confirms on the tank page that the floor is a slab carried on all four wall lines with equal fixity both ways (square plan: alpha = beta = 0.5)",
                 notAssessed = !floorSupportConfirmed
             ))
             codeNotes.add("Exposure: water-retaining tank = Section 3 (ECP 203-2025 Table 4-11 item ج); seawater/aggressive exposure (Section 4) is not modelled")
@@ -302,7 +302,12 @@ class ECPTank : TankDesign {
         val crackSafe = fsService <= fsAllowable || !crackAssessed
         safetyChecks.add(TankSafetyCheck(
             "Service Steel Stress (Crack)", fsService, fsAllowable, "MPa",
-            fsService <= fsAllowable, "ECP 203-2025 Tables 4-14/4-15 (printed 4-74): service fs limit by bar diameter, exposure 3&4",
+            fsService <= fsAllowable,
+            "ECP 203-2025 Tables 4-14/4-15 (printed 4-74): service fs limit by bar diameter, exposure 3&4" + when {
+                crackAssessed -> ""
+                !betaCrTabulated(fy) -> ". fs and the limit are both computed, but fy = ${fy.toInt()} is not a tabulated grade (240/350/420), so the bars were sized with beta_cr = 1.0 and the comparison is not a code verdict"
+                else -> ". fs and the limit are both computed, but the wall is above 3.0 m, the height the cantilever wall model is implemented for, so the comparison is not a code verdict"
+            },
             notAssessed = !crackAssessed
         ))
 
