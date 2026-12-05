@@ -7,7 +7,7 @@ import kotlin.math.sqrt
 
 /**
  * Finding 4: punching capacity third limit uses alpha_s = 40 for interior columns
- * (SBC 304 clause 22.6.5.3, printed p.183), not 4.0.
+ * (SBC 304 clause 22.6.5.3), not 4.0.
  *
  * Hand calculation (fcu=25 -> f'c=20 MPa, column 300x600, d=700 mm):
  *   b0 = 2*(300+600) + 4*700 = 4600 mm; beta = 2
