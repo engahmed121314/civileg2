@@ -536,4 +536,36 @@ class ACIAdvancedSlabTest {
         assertEquals(507.4, result.flexureResult.requiredReinforcement, 15.0)
     }
 
+
+    /**
+     * Precast: a 5.0 m long, 1.0 m wide unit with a 200 mm plank and a 50 mm topping, under wu = 11.2. The load per
+     * metre of width is 11.2 x 1.0 kN/m, so Mu = 11.2 x 25.0 / 8 = 35.0 kN.m and Rn = 0.78 at d = 224, which sits
+     * on the minimum-steel floor at 653 mm2/m. Both the length and the width were divided by 1000.
+     */
+    @Test
+    fun testPrecast_lengthAndWidthAreReadInMetres() {
+        val slabType = SlabType.Precast(
+            thickness = 200.0,
+            width = 1.0,
+            length = 5.0,
+            toppingThickness = 50.0,
+            prestressType = PrestressType.PRETENSIONED
+        )
+
+        val result = engine.designSlab(
+            slabType = slabType,
+            fcu = 30.0,
+            fy = 420.0,
+            deadLoad = 5.0,
+            liveLoad = 3.0,
+            inventory = null,
+            loadCombination = LoadCombination.DEAD_LIVE
+        )
+
+        val notes = result.flexureResult.codeNotes
+        val rn = notes.first { it.startsWith("Rn = Mu") }
+        assertTrue(rn, rn.contains("0.78"))
+        assertEquals(653.2, result.flexureResult.requiredReinforcement, 20.0)
+    }
+
 }

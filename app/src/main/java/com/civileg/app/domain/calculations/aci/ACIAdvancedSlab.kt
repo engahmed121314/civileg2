@@ -1192,8 +1192,9 @@ class ACIAdvancedSlab {
         totalLoad: Double,
         loadCombination: LoadCombination
     ): SlabDesignResult {
-        val L = slab.length / 1000.0
-        val W = slab.width / 1000.0
+        // The page labels the precast unit in metres: "Length (m)" and "Width (m)".
+        val L = slab.length
+        val W = slab.width
         val totalH = slab.thickness + slab.toppingThickness
         val loadPerMeter = totalLoad * W
         val Mu = loadPerMeter * L * L / 8.0
