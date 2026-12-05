@@ -226,6 +226,13 @@ class CalculatorEngine @Inject constructor(
         val axisLengthMm: Double = 0.0,
         /** Shear on the section from the entered vertical load alone, kN: Nv sin(theta). 0 when vertical. */
         val shearOnAxisKn: Double = 0.0,
+        /**
+         * ECP 203/2025 4-2-4 shear design of the section for the shear the inclination puts on it, or null when it was
+         * not run: a vertical column, a code other than ECP, or a circular section (4-2-4 forms q = Q/(b·d) from a
+         * rectangular b and d and no circular equivalent is derived here). Null means the page prints the shear as
+         * reported and not designed; it never means the shear was checked.
+         */
+        val shearDesign: com.civileg.app.domain.calculations.column.EcpColumnShear.Result? = null,
         val punchingSafe: Boolean = true,
         val columnType: String = "RECTANGULAR",
         val reinforcementArea: Double = 0.0,
@@ -1474,6 +1481,30 @@ class CalculatorEngine @Inject constructor(
 
         val concreteVolume = grossArea * memberLengthMm / 1e9
         val cover = com.civileg.app.domain.calculations.column.ColumnCover.mm(domainCode)
+
+        // ── Shear on the section: ECP 203/2025 4-2-4 ──
+        // The inclination puts |Nv sin(theta)| of shear on the section. 4-2-4 is the code's shear clause - chapter 6 has
+        // no column shear clause - and it is written for beams; Eq [4-31]'s axial factor is what reaches a column. The
+        // section is taken in the direction that gives the higher stress (the weaker axis), so nothing is assumed about
+        // which way the member leans: b is the perpendicular side, d the side along the shear less cover, tie and half a bar.
+        val shearDesign = if (inclined && domainCode == DesignCode.ECP && !isCircular) {
+            val tieDia = res.tiesDiameter.takeIf { it > 0.0 } ?: 10.0
+            val dAlongWidth = (width - cover - tieDia - res.barDiameter / 2.0).coerceAtLeast(50.0)
+            val dAlongDepth = (depth - cover - tieDia - res.barDiameter / 2.0).coerceAtLeast(50.0)
+            val alongWidth = depth * dAlongWidth
+            val alongDepth = width * dAlongDepth
+            if (alongWidth <= alongDepth) {
+                com.civileg.app.domain.calculations.column.EcpColumnShear.design(
+                    shearKn = abs(shearOnAxisKn), axialKn = puDesign, widthMm = depth, effectiveDepthMm = dAlongWidth,
+                    grossAreaMm2 = grossArea, fcuMpa = fcu, fyMpa = fy
+                )
+            } else {
+                com.civileg.app.domain.calculations.column.EcpColumnShear.design(
+                    shearKn = abs(shearOnAxisKn), axialKn = puDesign, widthMm = width, effectiveDepthMm = dAlongDepth,
+                    grossAreaMm2 = grossArea, fcuMpa = fcu, fyMpa = fy
+                )
+            }
+        } else null
         val tiePerimeterMm = if (isCircular) {
             PI * (width - 2.0 * cover).coerceAtLeast(50.0)
         } else {
@@ -1582,6 +1613,7 @@ class CalculatorEngine @Inject constructor(
             inclinationDeg = inclinationDeg,
             axisLengthMm = if (inclined) memberLengthMm else 0.0,
             shearOnAxisKn = if (inclined) abs(shearOnAxisKn) else 0.0,
+            shearDesign = shearDesign,
             columnType = when {
                 isCircular -> "CIRCULAR"
                 hasCap -> "RECTANGULAR_WITH_CAP"
