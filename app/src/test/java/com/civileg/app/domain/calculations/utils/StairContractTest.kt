@@ -34,7 +34,8 @@ class StairContractTest {
             assertTrue(r.calculationSteps[3].formulaWithValues.contains("mm2/m; dia"))
             assertTrue(r.calculationSteps[4].formula.contains("0.20*As,main"))
             assertTrue(r.calculationSteps[2].formula.contains("0.1250"))
-            assertFalse(r.codeAcceptanceComplete)
+            // Every check on this case is assessed and no landing is part of it, so acceptance follows the checks.
+            assertEquals(r.isSafe, r.codeAcceptanceComplete)
         }
     }
 
@@ -62,6 +63,29 @@ class StairContractTest {
         assertEquals(StairAnalysisStatus.UNSUPPORTED_CASE, aci.analysisStatus)
         assertEquals(0.0, aci.concreteVolume, 0.0)
     }
+    @Test fun acceptanceIsDerivedFromTheChecksAndTheInputsTheCaseNeeds() {
+        val straight = design(support = StairSupportCondition.SIMPLY_SUPPORTED)
+        assertTrue("a straight single flight passes every check it runs", straight.isSafe)
+        assertTrue("so its acceptance is complete", straight.codeAcceptanceComplete)
+        val summary = com.civileg.app.ui.compose.components.drawings.stairDrawingSummary(straight)
+        assertTrue("and the drawing verdict is a pass, not a standing hedge",
+            summary.isSafe && summary.codeAcceptanceComplete)
+
+        // A lane that does not implement the model for the case cannot report complete acceptance.
+        val aciDogLeg = engine().designStaircase(CalculatorEngine.StairType.DOUBLE_FLIGHT,
+            4.0, 150.0, 300.0, 5.0, 4.0, 25.0, 360.0, 12, DesignCode.ACI, 1400.0,
+            StairSupportCondition.SIMPLY_SUPPORTED, 1200.0, 1200.0, 150.0)
+        assertFalse("the case model is a conservative fallback, not an implemented model",
+            aciDogLeg.codeAcceptanceComplete)
+
+        // An input the lane cannot honour keeps acceptance incomplete even when the checks pass.
+        val manualOnAci = engine().designStaircase(CalculatorEngine.StairType.SINGLE_FLIGHT,
+            4.0, 150.0, 300.0, 5.0, 4.0, 25.0, 360.0, 12, DesignCode.ACI, 1400.0,
+            StairSupportCondition.SIMPLY_SUPPORTED, manualMainDia = 16, manualMainSpacing = 150.0)
+        assertTrue("the auto-bar checks pass", manualOnAci.isSafe)
+        assertFalse("the entered bars were not applied", manualOnAci.codeAcceptanceComplete)
+    }
+
     @Test fun absentLandingIsNotInvented() {
         val result = design()
         assertNull(result.landingLengthMm)
@@ -77,7 +101,8 @@ class StairContractTest {
         assertEquals(1600.0, result.landingLengthMm!!, 0.0)
         assertEquals(1600.0, result.landingWidthMm!!, 0.0)
         assertEquals(1600.0, result.landingThicknessMm!!, 0.0)
-        assertFalse(result.codeAcceptanceComplete)
+        // A single flight does not use a landing: acceptance follows the checks.
+        assertEquals(result.isSafe, result.codeAcceptanceComplete)
     }
     @Test fun widthScalesConcreteWithoutLiveFormAccess() {
         val narrow = design(width = 1000.0)
@@ -197,7 +222,7 @@ class StairContractTest {
         assertEquals(original.landingLengthMm, restored.landingLengthMm)
         assertEquals(original.quantityReview, restored.quantityReview)
         assertNull(restored.quantityReview!!.finalSteelKg)
-        assertFalse(restored.codeAcceptanceComplete)
+        assertEquals(original.codeAcceptanceComplete, restored.codeAcceptanceComplete)
         assertTrue(restored.quantityReview!!.fabricationScheduleAvailable)
     }
 
