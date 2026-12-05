@@ -618,11 +618,11 @@ fun FootingScreen(
                 }
             }
 
-            storedLabel?.let { label -> SavedDesignBanner(label) }
+            storedLabel?.let { label -> item { SavedDesignBanner(label) } }
 
             // A save from a plan element's page changes the plan, so the page says so rather than leaving the
             // reader to find out from the drawing.
-            saveNote?.let { note -> ElementSaveNote(note) }
+            saveNote?.let { note -> item { ElementSaveNote(note) } }
 
             fillRefusal?.let { message -> item { FillRefusalCard(message) } }
 
