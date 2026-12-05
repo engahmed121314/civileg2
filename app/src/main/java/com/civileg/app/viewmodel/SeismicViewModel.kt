@@ -184,6 +184,11 @@ class SeismicViewModel @Inject constructor(
                 directory.mkdirs()
                 val file = File(directory, fileName)
 
+                val codeName = when (DesignCode.valueOf(state.designCode)) {
+                    DesignCode.ECP -> "ECP 201-2012"
+                    DesignCode.ACI -> "ASCE 7 / IBC"
+                    DesignCode.SBC -> "SBC 301"
+                }
                 val inputsMap = mapOf(
                     "Total Weight" to "${state.totalWeight} kN",
                     "Seismic Zone" to state.seismicZone,
@@ -191,7 +196,7 @@ class SeismicViewModel @Inject constructor(
                     "Importance Factor I" to state.importanceFactor,
                     "Response Mod. Factor R" to state.responseModFactor,
                     "Building Height" to "${state.buildingHeight} m",
-                    "Design Code" to state.designCode
+                    "Design Code" to codeName
                 )
                 val resultsMap = mapOf(
                     "Base Shear V" to "${"%.1f".format(res.baseShear)} kN",
@@ -219,11 +224,6 @@ class SeismicViewModel @Inject constructor(
                 } catch (_: Exception) { null }
                 pendingDrawingBitmap = null  // consume after use
 
-                val codeName = when (DesignCode.valueOf(state.designCode)) {
-                    DesignCode.ECP -> "ECP 201-2012"
-                    DesignCode.ACI -> "ASCE 7 / IBC"
-                    DesignCode.SBC -> "SBC 301"
-                }
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "تقرير تصميم أحمال زلزالية",
                     titleEn = "Seismic Design Report",
