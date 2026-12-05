@@ -412,6 +412,8 @@ class ShearWallViewModel @Inject constructor(
                     safetyChecks = safetyChecks,
                     isSafe = res.verdict == com.civileg.app.domain.ShearWallVerdict.PASS,
                     assessmentPending = res.verdict == com.civileg.app.domain.ShearWallVerdict.INCOMPLETE,
+                    // The report says PRELIMINARY, so it carries the statements of what the page does not cover.
+                    notes = res.codeNotes + res.unassessed,
                     drawingBitmap = pendingDrawingBitmap,
                     outputPath = file.absolutePath
                 ).pdfFile
