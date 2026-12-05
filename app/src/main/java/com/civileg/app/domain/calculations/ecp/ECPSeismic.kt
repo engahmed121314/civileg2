@@ -17,7 +17,6 @@ import kotlin.math.*
  *  - Fb = Sd(T1) × λ × W/g والدور T1 = Ct H^(3/4) وجدول Ct: المذكرة
  *  - معامل التصحيح λ = 0.85 عند T1 < 2TC وعدد الأدوار > 2 وإلا 1.00 (شرط الأدوار من مصدر ثانوي: 17WCEE 2b-0064 §4.2؛ المذكرة تذكر شرط الدور فقط)
  *  - توزيع القوى Fi = Fb × wiHi / ΣwiHi: المذكرة
- *  - حد الإزاحة الكلية المسموح H/500 إلى H/600 (اشتراطات الاستعمالية): المذكرة
  *  - المثال المحلول (أسوان، 8 أدوار، Fb = 960.85 kN): المذكرة — متجه اختبار ذهبي
  *
  * ملاحظات النطاق:
@@ -26,7 +25,10 @@ import kotlin.math.*
  *    0.085 إطارات فولاذية) — المذكرة.
  *  - الإزاحة المقدرة هي إزاحة القمة من الطيف التصميمي بنموذج المذبذب المكافئ (تقدير إرشادي فقط، وليس تحققاً من الانحراف الطابقي لإطار متعدد الأدوار) (نفس نموذج
  *    الطريقة الاستاتيكية المكافئة): Δ = Sd(T1) × g × (T1/2π)². لا يوجد ضرب إضافي في R لأن
- *    الطيف التصميمي Sd يتضمن الاختزال بـ R أصلاً. الحد هو H/500 (الطرف المحافظ من H/500→H/600).
+ *    الطيف التصميمي Sd يتضمن الاختزال بـ R أصلاً. ولا يُقارن هذا التقدير بحد قبول: الكود يحدد
+ *    الإزاحة النسبية بين الطوابق في 8-8-3-2، d_rv = d_r·ν ≤ 0.0050h / 0.0075h / 0.01h
+ *    (المعادلات 8-30 إلى 8-32، وν حسب الجدول 8-10)، حيث d_r هو فرق متوسط الإزاحة الجانبية عند
+ *    أعلى وأسفل الدور وفق 8-7-4. هذا المحرك لا يحسب إزاحة طابقية، فلا يذكر حكماً.
  */
 class ECPSeismic(
     /** Ct of T1 = Ct × H^0.75 by structural system (ECP 201-2012). Default: RC moment frames. */
@@ -70,9 +72,6 @@ class ECPSeismic(
             SoilType.C to SoilParameters(1.5, 0.10, 0.25, 1.2),
             SoilType.D to SoilParameters(1.8, 0.10, 0.30, 1.2)
         )
-
-        /** حد الإزاحة الكلية المسموح = H/500 (الطرف المحافظ من H/500→H/600) — المذكرة */
-        private const val ALLOWABLE_TOTAL_DRIFT_RATIO = 1.0 / 500.0
     }
 
     private fun soilParams(soilType: SoilType): SoilParameters =
@@ -136,19 +135,15 @@ class ECPSeismic(
         val lambdaNote = if (lambda == 1.00 && period < 2.0 * params.tc) " unreduced fallback, storeys unknown or <= 2; applicability not verified" else ""
         val baseShear = sdValue * lambda * totalWeight
 
-        // ── الإزاحة الكلية المقدرة (نموذج المذبذب المكافئ من الطيف التصميمي) ──
-        // Δ = Sd(T1) × g × (T1/2π)² — Sd يتضمن 1/R فلا ضرب إضافي في R
+        // ── Roof displacement estimate (equivalent-SDOF model on the design spectrum) ──
+        // Δ = Sd(T1) × g × (T1/2π)² — Sd already carries 1/R, so no extra R factor.
+        // No acceptance limit is compared here. ECP 201-2012 8-8-3-2 limits the INTERSTOREY drift,
+        // d_rv = d_r·ν ≤ 0.0050h / 0.0075h / 0.01h (Eq 8-30 to 8-32, ν per Table 8-10), and d_r is the
+        // difference between the average lateral displacements at storey top and bottom (8-7-4).
+        // This engine produces one roof displacement and no per-storey displacement, so it states no verdict.
         val g = 9.81
         val omega = 2.0 * PI / period
         val deltaRoof = sdValue * g / (omega * omega)                                  // m
-        val allowDrift = ALLOWABLE_TOTAL_DRIFT_RATIO * h                               // m
-        val driftRatio = deltaRoof / h
-        if (driftRatio > ALLOWABLE_TOTAL_DRIFT_RATIO) {
-            warnings.add(
-                "Equivalent-SDOF roof displacement estimate exceeds H/500 (indicative; multi-storey drift check not assessed) " +
-                    "(Δ = ${"%.1f".format(deltaRoof * 1000.0)} mm > H/500 = ${"%.1f".format(allowDrift * 1000.0)} mm)"
-            )
-        }
 
         return SeismicBaseShearResult(
             baseShear = baseShear,
@@ -161,12 +156,10 @@ class ECPSeismic(
             warnings = warnings,
             fundamentalPeriod = period,
             roofDisplacement = deltaRoof * 1000.0,
-            // ECP 201 limits the TOTAL drift (H/500), not an inter-storey value:
-            // maxStoryDrift carries the roof (total) drift estimate in mm.
-            maxStoryDrift = deltaRoof * 1000.0,
-            allowableDrift = allowDrift * 1000.0,
-            driftRatio = driftRatio,
-            driftIsSafe = driftRatio <= ALLOWABLE_TOTAL_DRIFT_RATIO
+            // No storey drift is computed, so the storey-drift fields keep their inert defaults
+            // (the same convention SbcSeismic301Adapter uses): nothing here is a drift value or a verdict.
+            maxStoryDrift = 0.0,
+            allowableDrift = 0.0
         )
     }
 

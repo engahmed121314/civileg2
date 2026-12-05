@@ -856,7 +856,7 @@ fun SeismicScreen(
                 }
 
                 item {
-                    SeismicStabilityCard(res.baseShearResult, totalHeight)
+                    SeismicStabilityCard(res.baseShearResult)
                 }
 
                 // ── Spectrum Canvas (mini inline) ────────────────────────────
@@ -1196,34 +1196,11 @@ fun SeismicScreen(
 }
 
 @Composable
-fun SeismicStabilityCard(res: SeismicBaseShearResult, totalHeight: Double) {
-    // Drift is shown only when the engine produced one. No heuristic drift or pass verdict is invented:
-    // SBC 301 12.8.6 needs the elastic deflections of the structural model.
-    // Drift is shown only when the engine produced one; no placeholder label is shown otherwise.
-    // SBC 301 12.8.6 drift needs elastic deflections from a structural analysis this page does not build.
-    val hasEngineDrift = res.maxStoryDrift > 0.0
-    if (!hasEngineDrift) {
-        Card(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.2f))
-        ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                AppText("Story drift and stability", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(8.dp))
-                AppText(
-                    "Story drift (SBC 301 12.8.6, Eq 12-26, Table 12-8) and P-delta (12.8.7) need the elastic deflections from a structural analysis.",
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
-        }
-        return
-    }
-    val drift = res.maxStoryDrift / 1000.0
-    val limit = res.allowableDrift / 1000.0
-    val isSafe = res.driftIsSafe
-    val assessed = true  // the card above returns early when the engine gave no drift
-    val aboveReference = res.maxStoryDrift > res.allowableDrift
-
+fun SeismicStabilityCard(res: SeismicBaseShearResult) {
+    // One computed number: the equivalent-SDOF roof displacement estimate, printed as what it is.
+    // No limit and no verdict are shown because the engine compares it against none: ECP 201-2012
+    // 8-8-3-2 limits the interstorey drift, which needs the storey-by-storey displacements from a
+    // structural analysis that this page does not build.
     Card(
         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.2f))
@@ -1231,37 +1208,20 @@ fun SeismicStabilityCard(res: SeismicBaseShearResult, totalHeight: Double) {
         Column(modifier = Modifier.padding(16.dp)) {
             AppText(stringResource(R.string.seismic_stability_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(8.dp))
-            if (assessed) {
+            if (res.roofDisplacement > 0.0) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    AppText(stringResource(R.string.seismic_max_story_drift), style = MaterialTheme.typography.bodySmall)
-                    AppText("${String.format(java.util.Locale.US, "%.1f", drift * 1000)} mm", fontWeight = FontWeight.Bold)
-                }
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    AppText(stringResource(R.string.seismic_allowable_drift), style = MaterialTheme.typography.bodySmall)
-                    AppText("${String.format(java.util.Locale.US, "%.1f", limit * 1000)} mm", color = MaterialTheme.colorScheme.secondary)
-                }
-
-                HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        Icons.Default.ReportProblem,
-                        contentDescription = null,
-                        tint = Color(0xFFF9A825)
+                    AppText(stringResource(R.string.seismic_roof_displacement), style = MaterialTheme.typography.bodySmall)
+                    AppText(
+                        "${String.format(java.util.Locale.US, "%.1f", res.roofDisplacement)} mm",
+                        fontWeight = FontWeight.Bold
                     )
-                    Spacer(Modifier.width(8.dp))
-                    Column {
-                        AppText(
-                            stringResource(R.string.seismic_drift_unverified),
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 13.sp
-                        )
-                        if (aboveReference) {
-                            AppText(stringResource(R.string.seismic_drift_above_reference), fontSize = 12.sp)
-                        }
-                    }
                 }
+                Spacer(Modifier.height(8.dp))
             }
+            AppText(
+                stringResource(R.string.seismic_drift_needs_analysis),
+                style = MaterialTheme.typography.bodySmall
+            )
         }
     }
 }
