@@ -5,19 +5,30 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.FileDownload
+import androidx.compose.material.icons.filled.Foundation
+import androidx.compose.material.icons.filled.GridOn
+import androidx.compose.material.icons.filled.ViewColumn
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.R
@@ -55,6 +66,53 @@ fun Plan2DScreen(
     val dxfFailedFmt = stringResource(R.string.plan2d_dxf_failed_detail)
     val unknownText = stringResource(R.string.plan2d_unknown)
 
+    // Toolbar state: which sheet is open, and the one-line hint that says what a tap will do.
+    var openDialog by remember { mutableStateOf(PlanDialog.None) }
+    val chosenColumn = state.columnTypes.firstOrNull { it.id == selectedId }
+    val chosenFooting = state.footingTypes.firstOrNull { it.id == selectedId }
+    val hint = when {
+        kind == PlanElementKind.COLUMN && chosenColumn != null ->
+            stringResource(R.string.plan2d_hint_place_column, columnLabel(chosenColumn))
+        kind == PlanElementKind.FOOTING && chosenFooting != null ->
+            stringResource(R.string.plan2d_hint_place_footing, footingLabel(chosenFooting))
+        else -> stringResource(R.string.plan2d_hint_choose_type)
+    }
+    val exportPlan: () -> Unit = {
+        exportError = null
+        try {
+            val drawing = viewModel.dxfBuilder()
+            val bbs = table?.bbs.orEmpty()
+            val file = drawing?.let {
+                DxfExporter().exportDxf(it, File(context.cacheDir, "Plan_2D.dxf").absolutePath, bbs)
+            }
+            if (file != null) ExportUtils.openFile(context, file, "application/dxf")
+            else exportError = dxfFailed
+        } catch (e: Throwable) {
+            exportError = String.format(dxfFailedFmt, e.message?.take(100) ?: unknownText)
+        }
+    }
+
+    // Empty-canvas prompt: shows when the plan is empty, then hides itself after two seconds of
+    // frame time (not wall time, so a test drives it with the compose clock). It comes back the next
+    // time the plan becomes empty, and it does not flash back on recomposition or rotation because
+    // both flags survive a saveable restore.
+    val planEmpty = state.elements.isEmpty()
+    var canvasHintOn by rememberSaveable { mutableStateOf(false) }
+    var canvasHintDone by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(planEmpty) {
+        if (planEmpty && !canvasHintDone) {
+            canvasHintOn = true
+            val start = withFrameNanos { it }
+            var now = start
+            while (now - start < 2_000_000_000L) now = withFrameNanos { it }
+            canvasHintOn = false
+            canvasHintDone = true
+        } else if (!planEmpty) {
+            canvasHintOn = false
+            canvasHintDone = false
+        }
+    }
+
     Scaffold(topBar = {
         TopAppBar(
             title = { Text(stringResource(R.string.plan2d_title)) },
@@ -65,96 +123,158 @@ fun Plan2DScreen(
             }
         )
     }) { padding ->
-        Column(
-            Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Text(stringResource(R.string.plan2d_disclaimer), style = MaterialTheme.typography.bodySmall)
-
-            loadError?.let {
-                Text(
-                    stringResource(R.string.plan2d_load_failed),
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
-
-            saveError?.let {
-                Text(
-                    stringResource(R.string.plan2d_save_failed),
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
-
-            GridEditor(state.grid) { viewModel.setGrid(it) }
-            TypeEditor(
-                onAddColumn = { viewModel.addColumnType(it) },
-                onAddFooting = { viewModel.addFootingType(it) },
-                nextColumnId = "CT${state.columnTypes.size + 1}",
-                nextFootingId = "FT${state.footingTypes.size + 1}"
+        Column(Modifier.padding(padding).fillMaxSize()) {
+            PlanToolbar(
+                state = state,
+                kind = kind,
+                selectedId = selectedId,
+                hint = hint,
+                onSelectColumn = { viewModel.selectType(PlanElementKind.COLUMN, it) },
+                onSelectFooting = { viewModel.selectType(PlanElementKind.FOOTING, it) },
+                onNewColumnType = { openDialog = PlanDialog.ColumnType },
+                onNewFootingType = { openDialog = PlanDialog.FootingType },
+                onGrid = { openDialog = PlanDialog.Grid },
+                onExport = { exportPlan() },
+                exportEnabled = table?.elements?.isNotEmpty() == true
             )
+            Column(
+                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(stringResource(R.string.plan2d_disclaimer), style = MaterialTheme.typography.bodySmall)
 
-            // Type picker: tap a chip, then tap a grid node to place (tap again to remove).
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                state.columnTypes.forEach { t ->
-                    FilterChip(
-                        selected = kind == PlanElementKind.COLUMN && selectedId == t.id,
-                        onClick = { viewModel.selectType(PlanElementKind.COLUMN, t.id) },
-                        label = { Text("\u2066" + stringResource(R.string.plan2d_chip_column, t.id, t.widthMm.toInt().toString(), t.depthMm.toInt().toString()) + "\u2069") }
+                loadError?.let {
+                    Text(
+                        stringResource(R.string.plan2d_load_failed),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall
                     )
                 }
-                state.footingTypes.forEach { t ->
-                    FilterChip(
-                        selected = kind == PlanElementKind.FOOTING && selectedId == t.id,
-                        onClick = { viewModel.selectType(PlanElementKind.FOOTING, t.id) },
-                        label = { Text("\u2066" + stringResource(R.string.plan2d_chip_footing, t.id, t.pKn.toInt().toString()) + "\u2069") }
+
+                saveError?.let {
+                    Text(
+                        stringResource(R.string.plan2d_save_failed),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall
                     )
                 }
-            }
 
-            PlanCanvas(state, table, onNode = { i, j -> viewModel.tapNode(i, j) })
-
-            table?.let { QuantitiesTable(it) }
-
-            Button(
-                enabled = table?.elements?.isNotEmpty() == true,
-                onClick = {
-                    exportError = null
-                    try {
-                        val drawing = viewModel.dxfBuilder()
-                        val bbs = table?.bbs.orEmpty()
-                        val file = drawing?.let {
-                            DxfExporter().exportDxf(it, File(context.cacheDir, "Plan_2D.dxf").absolutePath, bbs)
+                Box(Modifier.fillMaxWidth()) {
+                    PlanCanvas(state, table, onNode = { i, j -> viewModel.tapNode(i, j) })
+                    if (planEmpty && canvasHintOn) {
+                        Card(
+                            modifier = Modifier.align(Alignment.Center).padding(16.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant
+                            )
+                        ) {
+                            Column(
+                                Modifier.padding(12.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text(
+                                    stringResource(R.string.plan2d_canvas_empty_title),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    modifier = Modifier.testTag("plan2d_canvas_hint")
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    stringResource(R.string.plan2d_canvas_empty_sub),
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
                         }
-                        if (file != null) ExportUtils.openFile(context, file, "application/dxf")
-                        else exportError = dxfFailed
-                    } catch (e: Throwable) {
-                        exportError = String.format(dxfFailedFmt, e.message?.take(100) ?: unknownText)
                     }
                 }
-            ) { Text(stringResource(R.string.export_autocad_dxf)) }
-            exportError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+
+                table?.let { QuantitiesTable(it) }
+
+                exportError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            }
         }
+    }
+
+    when (openDialog) {
+        PlanDialog.Grid -> GridDialog(
+            grid = state.grid,
+            onApply = {
+                viewModel.setGrid(it)
+                openDialog = PlanDialog.None
+            },
+            onDismiss = { openDialog = PlanDialog.None }
+        )
+        PlanDialog.ColumnType -> ColumnTypeDialog(
+            nextId = "CT${state.columnTypes.size + 1}",
+            onAdd = {
+                viewModel.addColumnType(it)
+                viewModel.selectType(PlanElementKind.COLUMN, it.id)
+                openDialog = PlanDialog.None
+            },
+            onDismiss = { openDialog = PlanDialog.None }
+        )
+        PlanDialog.FootingType -> FootingTypeDialog(
+            nextId = "FT${state.footingTypes.size + 1}",
+            onAdd = {
+                viewModel.addFootingType(it)
+                viewModel.selectType(PlanElementKind.FOOTING, it.id)
+                openDialog = PlanDialog.None
+            },
+            onDismiss = { openDialog = PlanDialog.None }
+        )
+        PlanDialog.None -> Unit
     }
 }
 
+/** Grid sheet: the same two span fields and the same "Apply grid" action, off the page. */
 @Composable
-private fun GridEditor(grid: GridSpec, onChange: (GridSpec) -> Unit) {
+private fun GridDialog(grid: GridSpec, onApply: (GridSpec) -> Unit, onDismiss: () -> Unit) {
     var xs by remember(grid) { mutableStateOf(grid.xSpansMm.joinToString(",") { it.toInt().toString() }) }
     var ys by remember(grid) { mutableStateOf(grid.ySpansMm.joinToString(",") { it.toInt().toString() }) }
     var err by remember { mutableStateOf<String?>(null) }
     val errSpans = stringResource(R.string.plan2d_err_spans)
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        OutlinedTextField(xs, { xs = it }, label = { Text(stringResource(R.string.plan2d_x_spans)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-        OutlinedTextField(ys, { ys = it }, label = { Text(stringResource(R.string.plan2d_y_spans)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-        Button(onClick = {
-            val px = parseSpans(xs); val py = parseSpans(ys)
-            if (px == null || py == null) err = errSpans
-            else { err = null; onChange(GridSpec(px, py)) }
-        }) { Text(stringResource(R.string.plan2d_apply_grid)) }
-        err?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.plan2d_dialog_grid_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    stringResource(R.string.plan2d_current_grid, gridSummary(grid)),
+                    style = MaterialTheme.typography.bodySmall
+                )
+                OutlinedTextField(
+                    value = xs,
+                    onValueChange = { xs = it },
+                    label = { Text(stringResource(R.string.plan2d_x_spans)) },
+                    modifier = Modifier.fillMaxWidth().testTag("plan2d_field_x"),
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    value = ys,
+                    onValueChange = { ys = it },
+                    label = { Text(stringResource(R.string.plan2d_y_spans)) },
+                    modifier = Modifier.fillMaxWidth().testTag("plan2d_field_y"),
+                    singleLine = true
+                )
+                err?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val px = parseSpans(xs)
+                val py = parseSpans(ys)
+                if (px == null || py == null) err = errSpans
+                else {
+                    err = null
+                    onApply(GridSpec(px, py))
+                }
+            }) { Text(stringResource(R.string.plan2d_apply_grid)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.plan2d_close)) }
+        }
+    )
 }
 
 private fun parseSpans(s: String): List<Double>? {
@@ -164,13 +284,63 @@ private fun parseSpans(s: String): List<Double>? {
     return if (v.all { it > 0.0 }) v else null
 }
 
+private fun gridSummary(g: GridSpec): String =
+    g.xSpansMm.joinToString(",") { it.toInt().toString() } + " / " +
+        g.ySpansMm.joinToString(",") { it.toInt().toString() }
+
+/** Column type sheet. Same fields, defaults and validation text as the form it replaces. */
 @Composable
-private fun TypeEditor(
-    onAddColumn: (ColumnTypeDef) -> Unit,
-    onAddFooting: (FootingTypeDef) -> Unit,
-    nextColumnId: String,
-    nextFootingId: String
-) {
+private fun ColumnTypeDialog(nextId: String, onAdd: (ColumnTypeDef) -> Unit, onDismiss: () -> Unit) {
+    var b by remember { mutableStateOf("300") }
+    var d by remember { mutableStateOf("600") }
+    var pu by remember { mutableStateOf("1200") }
+    var fcu by remember { mutableStateOf("30") }
+    var fy by remember { mutableStateOf("400") }
+    var code by remember { mutableStateOf(DesignCode.ECP) }
+    var err by remember { mutableStateOf<String?>(null) }
+    val errFields = stringResource(R.string.plan2d_err_column_fields)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.plan2d_dialog_column_type_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    NumField("plan2d_field_b", stringResource(R.string.plan2d_f_b), b, Modifier.weight(1f)) { b = it }
+                    NumField("plan2d_field_h", stringResource(R.string.plan2d_f_h), d, Modifier.weight(1f)) { d = it }
+                    NumField("plan2d_field_pu", stringResource(R.string.plan2d_f_pu), pu, Modifier.weight(1f)) { pu = it }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    NumField("plan2d_field_fcu", stringResource(R.string.plan2d_f_fcu), fcu, Modifier.weight(1f)) { fcu = it }
+                    NumField("plan2d_field_fy", stringResource(R.string.plan2d_f_fy), fy, Modifier.weight(1f)) { fy = it }
+                }
+                DesignCodeRow(code) { code = it }
+                err?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val v = listOf(b, d, pu, fcu, fy).map { it.toDoubleOrNull() }
+                if (v.any { it == null || it <= 0.0 }) err = errFields
+                else {
+                    err = null
+                    onAdd(ColumnTypeDef(nextId, nextId, v[0]!!, v[1]!!, v[2]!!, v[3]!!, v[4]!!, code))
+                }
+            }) { Text(stringResource(R.string.plan2d_add_column_type)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.plan2d_close)) }
+        }
+    )
+}
+
+/**
+ * Footing type sheet. Same fields, defaults and validation text. The last four fields sit on two
+ * rows instead of one because a dialog is narrower than the page was; order and labels are unchanged.
+ */
+@Composable
+private fun FootingTypeDialog(nextId: String, onAdd: (FootingTypeDef) -> Unit, onDismiss: () -> Unit) {
     var b by remember { mutableStateOf("300") }
     var d by remember { mutableStateOf("600") }
     var pu by remember { mutableStateOf("1200") }
@@ -180,44 +350,79 @@ private fun TypeEditor(
     var fy by remember { mutableStateOf("400") }
     var code by remember { mutableStateOf(DesignCode.ECP) }
     var err by remember { mutableStateOf<String?>(null) }
-    val errColumn = stringResource(R.string.plan2d_err_column_fields)
-    val errFooting = stringResource(R.string.plan2d_err_footing_fields)
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            num(b, stringResource(R.string.plan2d_f_b), Modifier.weight(1f)) { b = it }
-            num(d, stringResource(R.string.plan2d_f_h), Modifier.weight(1f)) { d = it }
-            num(pu, stringResource(R.string.plan2d_f_pu), Modifier.weight(1f)) { pu = it }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            num(ps, stringResource(R.string.plan2d_f_service), Modifier.weight(1f)) { ps = it }
-            num(soil, stringResource(R.string.plan2d_f_soil), Modifier.weight(1f)) { soil = it }
-            num(fcu, stringResource(R.string.plan2d_f_fcu), Modifier.weight(1f)) { fcu = it }
-            num(fy, stringResource(R.string.plan2d_f_fy), Modifier.weight(1f)) { fy = it }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            DesignCode.values().forEach { c ->
-                FilterChip(selected = code == c, onClick = { code = c }, label = { Text(c.name) })
+    val errFields = stringResource(R.string.plan2d_err_footing_fields)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.plan2d_dialog_footing_type_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    NumField("plan2d_field_b", stringResource(R.string.plan2d_f_b), b, Modifier.weight(1f)) { b = it }
+                    NumField("plan2d_field_h", stringResource(R.string.plan2d_f_h), d, Modifier.weight(1f)) { d = it }
+                    NumField("plan2d_field_pu", stringResource(R.string.plan2d_f_pu), pu, Modifier.weight(1f)) { pu = it }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    NumField("plan2d_field_service", stringResource(R.string.plan2d_f_service), ps, Modifier.weight(1f)) { ps = it }
+                    NumField("plan2d_field_soil", stringResource(R.string.plan2d_f_soil), soil, Modifier.weight(1f)) { soil = it }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    NumField("plan2d_field_fcu", stringResource(R.string.plan2d_f_fcu), fcu, Modifier.weight(1f)) { fcu = it }
+                    NumField("plan2d_field_fy", stringResource(R.string.plan2d_f_fy), fy, Modifier.weight(1f)) { fy = it }
+                }
+                DesignCodeRow(code) { code = it }
+                err?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
             }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            OutlinedButton(onClick = {
-                val v = listOf(b, d, pu, fcu, fy).map { it.toDoubleOrNull() }
-                if (v.any { it == null || it <= 0.0 }) err = errColumn
-                else { err = null; onAddColumn(ColumnTypeDef(nextColumnId, nextColumnId, v[0]!!, v[1]!!, v[2]!!, v[3]!!, v[4]!!, code)) }
-            }) { Text(stringResource(R.string.plan2d_add_column_type)) }
-            OutlinedButton(onClick = {
+        },
+        confirmButton = {
+            TextButton(onClick = {
                 val v = listOf(b, d, pu, ps, soil, fcu, fy).map { it.toDoubleOrNull() }
-                if (v.any { it == null || it <= 0.0 }) err = errFooting
-                else { err = null; onAddFooting(FootingTypeDef(nextFootingId, nextFootingId, v[2]!!, v[3]!!, v[4]!!, v[0]!!, v[1]!!, v[5]!!, v[6]!!, code)) }
+                if (v.any { it == null || it <= 0.0 }) err = errFields
+                else {
+                    err = null
+                    onAdd(
+                        FootingTypeDef(
+                            nextId, nextId,
+                            v[2]!!, v[3]!!, v[4]!!,
+                            v[0]!!, v[1]!!,
+                            v[5]!!, v[6]!!,
+                            code
+                        )
+                    )
+                }
             }) { Text(stringResource(R.string.plan2d_add_footing_type)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.plan2d_close)) }
         }
-        err?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-    }
+    )
 }
 
 @Composable
-private fun num(value: String, label: String, modifier: Modifier, onChange: (String) -> Unit) {
-    OutlinedTextField(value, onChange, label = { Text(label) }, modifier = modifier, singleLine = true)
+private fun NumField(
+    tag: String,
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    onValue: (String) -> Unit
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValue,
+        label = { Text(label) },
+        modifier = modifier.testTag(tag),
+        singleLine = true
+    )
+}
+
+@Composable
+private fun DesignCodeRow(code: DesignCode, onCode: (DesignCode) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        DesignCode.values().forEach { c ->
+            FilterChip(selected = code == c, onClick = { onCode(c) }, label = { Text(c.name) })
+        }
+    }
 }
 
 @Composable
@@ -248,7 +453,7 @@ private fun PlanCanvas(
     val margin = 24f
 
     Canvas(
-        Modifier.fillMaxWidth().height(320.dp).background(MaterialTheme.colorScheme.surface)
+        Modifier.fillMaxWidth().height(320.dp).testTag("plan2d_canvas").background(MaterialTheme.colorScheme.surface)
             .pointerInput(xs, ys, minX, minY, extentX, extentY) {
                 detectTapGestures { tap ->
                     val scale = min((size.width - 2 * margin) / extentX.toFloat(), (size.height - 2 * margin) / extentY.toFloat())
@@ -313,5 +518,173 @@ private fun QuantitiesTable(t: PlanQuantities.PlanQuantityTable) {
         }
         Text(String.format(Locale.US, rowTotalFmt,
             t.totalConcreteM3, t.totalFormworkM2, t.totalBbsSteelKg), style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+private enum class PlanDialog { None, Grid, ColumnType, FootingType }
+
+@Composable
+private fun columnLabel(t: ColumnTypeDef): String =
+    "\u2066" + stringResource(
+        R.string.plan2d_chip_column, t.id, t.widthMm.toInt().toString(), t.depthMm.toInt().toString()
+    ) + "\u2069"
+
+@Composable
+private fun footingLabel(t: FootingTypeDef): String =
+    "\u2066" + stringResource(R.string.plan2d_chip_footing, t.id, t.pKn.toInt().toString()) + "\u2069"
+
+/**
+ * The page toolbar: one fixed row of icons that never scrolls sideways, and one hint line under it.
+ * A type icon opens its type list plus "New ... type..."; the tinted icon is the mode you are in.
+ */
+@Composable
+private fun PlanToolbar(
+    state: PlanState,
+    kind: PlanElementKind,
+    selectedId: String?,
+    hint: String,
+    onSelectColumn: (String) -> Unit,
+    onSelectFooting: (String) -> Unit,
+    onNewColumnType: () -> Unit,
+    onNewFootingType: () -> Unit,
+    onGrid: () -> Unit,
+    onExport: () -> Unit,
+    exportEnabled: Boolean
+) {
+    var columnMenu by remember { mutableStateOf(false) }
+    var footingMenu by remember { mutableStateOf(false) }
+    Surface(tonalElevation = 4.dp, color = MaterialTheme.colorScheme.surface) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box {
+                    PlanToolIcon(
+                        icon = Icons.Default.ViewColumn,
+                        description = stringResource(R.string.plan2d_tool_place_column),
+                        selected = kind == PlanElementKind.COLUMN && selectedId != null,
+                        onClick = { columnMenu = true }
+                    )
+                    DropdownMenu(expanded = columnMenu, onDismissRequest = { columnMenu = false }) {
+                        state.columnTypes.forEach { t ->
+                            DropdownMenuItem(
+                                text = { Text(columnLabel(t)) },
+                                leadingIcon = {
+                                    if (kind == PlanElementKind.COLUMN && selectedId == t.id) {
+                                        Icon(
+                                            Icons.Default.Check,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                },
+                                onClick = {
+                                    columnMenu = false
+                                    onSelectColumn(t.id)
+                                }
+                            )
+                        }
+                        if (state.columnTypes.isNotEmpty()) HorizontalDivider()
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.plan2d_menu_new_column_type)) },
+                            onClick = {
+                                columnMenu = false
+                                onNewColumnType()
+                            }
+                        )
+                    }
+                }
+                Box {
+                    PlanToolIcon(
+                        icon = Icons.Default.Foundation,
+                        description = stringResource(R.string.plan2d_tool_place_footing),
+                        selected = kind == PlanElementKind.FOOTING && selectedId != null,
+                        onClick = { footingMenu = true }
+                    )
+                    DropdownMenu(expanded = footingMenu, onDismissRequest = { footingMenu = false }) {
+                        state.footingTypes.forEach { t ->
+                            DropdownMenuItem(
+                                text = { Text(footingLabel(t)) },
+                                leadingIcon = {
+                                    if (kind == PlanElementKind.FOOTING && selectedId == t.id) {
+                                        Icon(
+                                            Icons.Default.Check,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                },
+                                onClick = {
+                                    footingMenu = false
+                                    onSelectFooting(t.id)
+                                }
+                            )
+                        }
+                        if (state.footingTypes.isNotEmpty()) HorizontalDivider()
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.plan2d_menu_new_footing_type)) },
+                            onClick = {
+                                footingMenu = false
+                                onNewFootingType()
+                            }
+                        )
+                    }
+                }
+                Spacer(Modifier.weight(1f))
+                PlanToolIcon(
+                    icon = Icons.Default.GridOn,
+                    description = stringResource(R.string.plan2d_tool_grid),
+                    selected = false,
+                    onClick = onGrid
+                )
+                PlanToolIcon(
+                    icon = Icons.Default.FileDownload,
+                    description = stringResource(R.string.plan2d_tool_export),
+                    selected = false,
+                    enabled = exportEnabled,
+                    onClick = onExport
+                )
+            }
+            Text(
+                text = hint,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, bottom = 2.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun PlanToolIcon(
+    icon: ImageVector,
+    description: String,
+    selected: Boolean,
+    enabled: Boolean = true,
+    onClick: () -> Unit
+) {
+    IconButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier
+            .size(48.dp)
+            .background(
+                if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                CircleShape
+            )
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = description,
+            tint = when {
+                !enabled -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+                selected -> MaterialTheme.colorScheme.onPrimaryContainer
+                else -> MaterialTheme.colorScheme.onSurfaceVariant
+            }
+        )
     }
 }
