@@ -1145,11 +1145,13 @@ class ACIAdvancedSlab {
         totalLoad: Double,
         loadCombination: LoadCombination
     ): SlabDesignResult {
-        val span = slab.span / 1000.0
-        val Mu = totalLoad * span * span / 8.0
-        val Vu = totalLoad * span / 2.0
+        // The page supplies the span in metres; designOneWaySlab documents it in millimetres, the same boundary
+        // designSolidSlab above already converts at.
+        val spanM = slab.span
+        val Mu = totalLoad * spanM * spanM / 8.0
+        val Vu = totalLoad * spanM / 2.0
         return baseSlab.designOneWaySlab(
-            fcPrime / 0.8, fy, slab.thickness, slab.span,
+            fcPrime / 0.8, fy, slab.thickness, slab.span * 1000.0,
             Mu, Vu, loadCombination
         )
     }

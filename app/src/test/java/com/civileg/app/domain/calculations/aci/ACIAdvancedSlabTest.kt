@@ -436,4 +436,33 @@ class ACIAdvancedSlabTest {
         )
     }
 
+
+    /**
+     * The page supplies a one-way span in metres, and both the design above it and the base engine have to see it
+     * that way. A 5.0 m span at 200 mm under wu = 11.2 kN/m2 gives Mu = 11.2 x 25.0 / 8 = 35.0 kN.m/m, which needs
+     * 550 mm2/m at d = 174 against a minimum-steel floor of 313. Dividing the span by 1000 left the design on that
+     * floor whatever the load.
+     */
+    @Test
+    fun testOneWay_spanIsReadInMetres() {
+        val slabType = SlabType.OneWay(
+            thickness = 200.0,
+            span = 5.0,
+            width = 1.0
+        )
+
+        val result = engine.designSlab(
+            slabType = slabType,
+            fcu = 30.0,
+            fy = 420.0,
+            deadLoad = 5.0,
+            liveLoad = 3.0,
+            inventory = null,
+            loadCombination = LoadCombination.DEAD_LIVE
+        )
+
+        val as = result.flexureResult.requiredReinforcement
+        assertTrue("As = $as mm2/m", as > 480.0 && as < 620.0)
+    }
+
 }
