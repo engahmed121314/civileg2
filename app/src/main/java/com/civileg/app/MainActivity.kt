@@ -336,6 +336,13 @@ fun AppNavigation(
                         onNavigateToStrip = { navController.navigate(AppScreen.StripFoundation.route) }
                     )
                 }
+                composable(AppScreen.FootingDesignSaved.route) { backStackEntry ->
+                    val designId = backStackEntry.arguments?.getString("designId")?.toLongOrNull()
+                    FootingScreen(
+                        designId = designId,
+                        onNavigateBack = { navController.popBackStack() }
+                    )
+                }
                 composable(AppScreen.StairDesign.route) {
                     StairScreen(onNavigateBack = { navController.popBackStack() })
                 }
@@ -472,7 +479,8 @@ fun AppNavigation(
                         projectId = projectId,
                         onNavigateBack = { navController.popBackStack() },
                         // The element's page, opened by the design it is drawn from.
-                        onOpenDesign = { designId -> navController.navigate("design_result/$designId") }
+                        // The footing page itself, opened on the saved design, not a generic summary of it.
+                        onOpenDesign = { designId -> navController.navigate("footing/design/$designId") }
                     )
                 }
                 composable(AppScreen.RebarTool.route) {
