@@ -180,4 +180,27 @@ class ColumnInclinationDesignTest {
         assertTrue("a vertical column's detailing is not this object's", designRect().detailing == null)
         assertTrue("a circular section is left out, as its shear is", design(inclinationDeg = 10.0).detailing == null)
     }
+
+    @Test
+    fun changingAnInputMovesEveryRowThatDependsOnItAndNoOther() {
+        // Inclination: a steeper member carries more shear from the same vertical load, is longer along its axis, and its
+        // critical length can only grow with the axis. Nothing else is asserted here; this is the row-level check that the
+        // input reaches the design.
+        val ten = designRect(inclinationDeg = 10.0)
+        val twenty = designRect(inclinationDeg = 20.0)
+        assertTrue("a steeper member carries more shear", twenty.shearOnAxisKn > ten.shearOnAxisKn)
+        assertTrue("and it is longer along its axis", twenty.axisLengthMm > ten.axisLengthMm)
+        assertTrue(
+            "L0 grows with the axis when Ho/6 governs, never shrinks",
+            twenty.detailing!!.criticalLengthMm >= ten.detailing!!.criticalLengthMm - 1e-9
+        )
+
+        // A horizontal force at the top changes the shear the section is designed for, and must not touch the detailing,
+        // which depends on the geometry and the section alone.
+        val withH = designRect(inclinationDeg = 10.0, horizontalKn = 200.0)
+        val without = designRect(inclinationDeg = 10.0)
+        assertEquals(200.0 * cos(Math.toRadians(10.0)), withH.shearDesign!!.shearKn - without.shearDesign!!.shearKn, 1e-6)
+        assertEquals(without.detailing!!.criticalLengthMm, withH.detailing!!.criticalLengthMm, 1e-9)
+        assertEquals(without.detailing!!.tieSpacingCriticalMm, withH.detailing!!.tieSpacingCriticalMm, 1e-9)
+    }
 }
