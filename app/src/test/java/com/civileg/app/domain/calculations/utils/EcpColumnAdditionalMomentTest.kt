@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.utils
 
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.domain.entities.ColumnBracing
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -26,7 +27,10 @@ class EcpColumnAdditionalMomentTest {
     private fun run(pu: Double, mx: Double, my: Double, lu: Double) = engine().designColumn(
         300.0, 400.0, pu, mx, my, 30.0, 400.0, DesignCode.ECP,
         clearHeight = lu, autoOptimize = false, manualNumBars = 8, preferredDiameter = 16,
-        autoIncludeSelfWeight = false
+        autoIncludeSelfWeight = false,
+        // Braced with both ends hinged (alpha 10) is He = Ho, the case this class's hand calculations are
+        // written for. Alpha 1 would give He = 0.8 Ho and move every number here.
+        bracing = ColumnBracing.Braced, alpha1 = 10.0, alpha2 = 10.0
     )
 
     @Test fun handCaseAddsMaddToM2() {
