@@ -2445,7 +2445,8 @@ object ElementDxfDrawings {
         /** Cube strength fcu in MPa (ECP pages). */
         fcuMpa: Double = 0.0,
         /** Selected design code; "ECP" + [fyMpa] > 0 + [fcuMpa] > 0 engages the ECP stock-split laps. Any other value keeps the sheet unchanged. */
-        code: String
+        code: String,
+        codeLabel: String = ""
     ): DxfDrawable = DxfDrawable { ex ->
         val c = coverMm
         val x1 = col1DepthMm / 2.0
@@ -2565,7 +2566,7 @@ object ElementDxfDrawings {
             title, panelLeft + panelW, sheetH,
             "STRAP FOOTING",
             "",
-            listOf(
+            (if (codeLabel.isNotBlank()) listOf("DESIGN CODE: $codeLabel (clause numbers on this sheet are those cited in each note)") else emptyList()) + listOf(
                 "COVER ${fmt(c)} mm AS USED IN THE CALC (CODE COVER NOT VERIFIED).",
                 "PAD BARS: ${pad1.bars} EACH WAY IN PAD 1, ${pad2.bars} EACH WAY IN PAD 2, STRAIGHT BETWEEN COVERS.",
                 "STRAP BARS RUN THE COLUMN SPACING, NO ANCHORAGE DRAWN: DETAILER. PRELIMINARY."
