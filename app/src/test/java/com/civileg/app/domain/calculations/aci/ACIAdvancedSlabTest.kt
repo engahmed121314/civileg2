@@ -299,4 +299,67 @@ class ACIAdvancedSlabTest {
         assertTrue("As_req = $as mm2/m", as > 600.0 && as < 700.0)
     }
 
+
+    /**
+     * The punching demand is wu x (panel area - punching area). For a 5.0 x 6.0 m panel at 200 mm with a 400 mm
+     * column: bo = 2(400+174) + 2(400+174) = 2296 mm, punching area 0.329 m2, so Vu = 11.2 x (30.0 - 0.329)
+     * = 332.3 kN and vu = 0.832 MPa against phi vc = 0.75 x 0.33 x sqrt(24) = 1.212 MPa: utilization 0.69.
+     * Before the fix the panel arrived in metres, the area came out 3e-5 m2, and the demand was negative.
+     */
+    @Test
+    fun testFlatPlate_punchingDemandIsPositive() {
+        val slabType = SlabType.FlatPlate(
+            thickness = 200.0,
+            panelLength = 5.0,
+            panelWidth = 6.0,
+            columnSize = 400.0
+        )
+
+        val result = engine.designSlab(
+            slabType = slabType,
+            fcu = 30.0,
+            fy = 420.0,
+            deadLoad = 5.0,
+            liveLoad = 3.0,
+            inventory = null,
+            loadCombination = LoadCombination.DEAD_LIVE
+        )
+
+        val punching = result.punchingShearCheck!!
+        assertEquals(332.3, punching.appliedShear, 1.0)
+        assertEquals(0.69, punching.utilizationRatio, 0.02)
+        assertTrue(punching.isSafe)
+    }
+
+    /**
+     * The same check has to be able to fail. An 8.0 x 8.0 m panel at 200 mm under the same load gives
+     * Vu = 11.2 x (64.0 - 0.329) = 713.1 kN, vu = 1.785 MPa against the same phi vc = 1.212 MPa: utilization
+     * 1.47, so the column punches through. A negative demand could never get there.
+     */
+    @Test
+    fun testFlatPlate_punchingDemandCanFail() {
+        val slabType = SlabType.FlatPlate(
+            thickness = 200.0,
+            panelLength = 8.0,
+            panelWidth = 8.0,
+            columnSize = 400.0
+        )
+
+        val result = engine.designSlab(
+            slabType = slabType,
+            fcu = 30.0,
+            fy = 420.0,
+            deadLoad = 5.0,
+            liveLoad = 3.0,
+            inventory = null,
+            loadCombination = LoadCombination.DEAD_LIVE
+        )
+
+        val punching = result.punchingShearCheck!!
+        assertEquals(713.1, punching.appliedShear, 2.0)
+        assertTrue(punching.utilizationRatio > 1.0)
+        assertFalse(punching.isSafe)
+        assertTrue(punching.shearHeadsRequired)
+    }
+
 }

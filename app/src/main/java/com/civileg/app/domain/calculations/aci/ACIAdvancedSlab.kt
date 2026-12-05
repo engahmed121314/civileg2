@@ -113,7 +113,8 @@ class ACIAdvancedSlab {
         val punchingCheck = when (slabType) {
             is SlabType.FlatPlate -> checkPunchingShear(
                 slabType.thickness, slabType.columnSize, slabType.columnSize,
-                slabType.panelLength, slabType.panelWidth, fcPrime, totalLoad
+                // checkPunchingShear takes the panel in millimetres; the page supplies it in metres.
+                slabType.panelLength * 1000.0, slabType.panelWidth * 1000.0, fcPrime, totalLoad
             )
             is SlabType.FlatSlab -> checkPunchingShearWithDrop(slabType, fcPrime, totalLoad)
             is SlabType.Waffle -> null // early-returned sourced review has no punching assessment
@@ -799,8 +800,9 @@ class ACIAdvancedSlab {
         val c1Eff = dropSize
         val c2Eff = dropSize
 
-        val panelL = slab.panelLength
-        val panelW = slab.panelWidth
+        // checkPunchingShear takes the panel in millimetres; the page supplies it in metres.
+        val panelL = slab.panelLength * 1000.0
+        val panelW = slab.panelWidth * 1000.0
 
         val result = checkPunchingShear(hTotal, c1Eff, c2Eff, panelL, panelW, fcPrime, wu)
 
