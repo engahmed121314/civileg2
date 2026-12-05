@@ -11,7 +11,9 @@ import kotlin.math.sqrt
  * Regression tests for Worker C audit fixes on ECPTank (ECP 203-2025).
  * Hand-computed expectations from printed pages:
  *  - Eq 4-29 (printed 4-19): qcu = 0.16*sqrt(fcu/1.5)
- *  - Printed 6-61: tension min 0.80% mild / 0.40% high-grade of gross area
+ *  - Printed 6-61 and Table 6-14 (printed 6-62): a section wholly in tension takes 0.80% (mild steel) /
+ *    0.45% (high-strength) of the gross area, total of both faces (إجمالي الوجهين), so half of that per face:
+ *    0.40% / 0.225%
  *  - Tables 4-14/4-15 (printed 4-74): service stress limits by bar diameter
  */
 class ECPTankFixAuditCTest {
@@ -33,23 +35,27 @@ class ECPTankFixAuditCTest {
     fun rectangularWall_minSteel_isFlexuralMinimumOrFiveBars() {
         // Bending wall, t = 300: the band 4-3-2-7 هـ-١ gives 0.1875% -> 562.5 mm2/m, Table 6-14 gives 0.15% -> 450,
         // and 6-5-2-2-1 (total 0.50% of Ac_req, half per face) gives 0.25% -> 750 mm2/m, which governs.
-        // (The printed 6-61 tension-member minimum 0.4%/0.8% applies to the hoop steel of the circular wall, tested below.)
+        // (The printed 6-61 wholly-in-tension minimum, 0.80%/0.45% total of both faces, applies to the hoop steel of the circular wall, tested below.)
         val r = engine.calculateTank(6000.0, 4000.0, 3000.0, 2500.0, 30.0, 420.0, TankType.RECTANGULAR_GROUND)
         assertEquals(750.0, r.wallReinforcement.astRequired, 0.5)
     }
 
     @Test
-    fun circularWall_minSteel_highGrade_is40PerMilleOfGross_printed661() {
-        // fy=400 (high-grade), t = ceil25(max(4000/12, 200)) = 350: asMin = 0.004*1000*350 = 1400 mm2/m
+    fun circularWall_minSteel_highGrade_isHalfOfThePrinted045() {
+        // fy=400 (high-strength), t = ceil25(max(4000/12, 200)) = 350.
+        // Printed 6-61, wholly in tension: «... تكون أدنى نسبة للتسليح الرأسي الكلي لما تساوى ٠.٨٠٪ في حالة
+        // الصلب العادي، ٠.٤٥٪ في حالة الصلب عالي المقاومة», and Table 6-14 (printed 6-62) marks the same row
+        // إجمالي الوجهين. One face therefore takes 0.45/2 = 0.225%: asMin = 0.00225*1000*350 = 787.5 mm2/m.
+        // Hoop demand at H=3.5 m, R=3 m is 414.6 mm2/m, so the minimum governs.
         val r = engine.calculateTank(6000.0, 6000.0, 4000.0, 3500.0, 35.0, 400.0, TankType.CIRCULAR_ELEVATED)
-        assertTrue("asRequired=${r.wallReinforcement.astRequired}", r.wallReinforcement.astRequired >= 1400.0)
+        assertEquals(787.5, r.wallReinforcement.astRequired, 0.5)
     }
 
     @Test
-    fun circularWall_minSteel_mild_is80PerMilleOfGross_printed661() {
-        // fy=240 (mild), t=350: asMin = 0.008*1000*350 = 2800 mm2/m
+    fun circularWall_minSteel_mild_isHalfOfThePrinted080() {
+        // fy=240 (mild), t=350: 0.80/2 = 0.40% per face -> asMin = 0.004*1000*350 = 1400 mm2/m
         val r = engine.calculateTank(6000.0, 6000.0, 4000.0, 3500.0, 35.0, 240.0, TankType.CIRCULAR_ELEVATED)
-        assertTrue("asRequired=${r.wallReinforcement.astRequired}", r.wallReinforcement.astRequired >= 2800.0)
+        assertEquals(1400.0, r.wallReinforcement.astRequired, 0.5)
     }
 
     @Test
@@ -65,8 +71,8 @@ class ECPTankFixAuditCTest {
 
     @Test
     fun circularWall_minSteelGoverns_andServiceStressCheckPresent() {
-        // fy=400, H=4000 -> t = max(4000/12*1000, 200) = 333.3 -> ceil25 = 350; asMin = 0.004*1000*350 = 1400
+        // fy=400, H=4000 -> t = max(4000/12*1000, 200) = 333.3 -> ceil25 = 350; asMin = 0.00225*1000*350 = 787.5
         val r = engine.calculateTank(6000.0, 6000.0, 4000.0, 3500.0, 35.0, 400.0, TankType.CIRCULAR_ELEVATED)
-        assertTrue("asRequired=${r.wallReinforcement.astRequired}", r.wallReinforcement.astRequired >= 1400.0)
+        assertEquals(787.5, r.wallReinforcement.astRequired, 0.5)
     }
 }

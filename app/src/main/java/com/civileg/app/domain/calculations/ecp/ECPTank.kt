@@ -64,8 +64,19 @@ class ECPTank : TankDesign {
 
         private const val GAMMA_Q_WATER = 1.4 // ECP 203-2025 §3-2-1-1 Eq 3-3 note (printed 3-3): للسوائل المحصورة داخل عناصر محددة الأبعاد مثل الخزانات تُستبدل 1.60E بالقيمة 1.40E
 
-        /** الحد الأدنى لتسليح قطاعات الشد — ECP 203-2025 printed 6-61: 0.80% صلب طري / 0.40% عالي المقاومة */
-        internal fun minRhoTension(fy: Double): Double = if (fy <= 300.0) 0.008 else 0.004
+        /**
+         * الحد الأدنى لتسليح قطاع معرض بأكمله لإجهادات شد، لكل وجه.
+         *
+         * ECP 203-2025 6-5-2-2-1، printed 6-61: «عندما يكون القطاع الخرساني معرضاً بأكمله لإجهادات شد تكون أدنى
+         * نسبة للتسليح الرأسي الكلي لما تساوى ٠.٨٠٪ في حالة الصلب العادي، ٠.٤٥٪ في حالة الصلب عالي المقاومة»،
+         * وجدول 6-14 (printed 6-62) يصف نفس الصف بأنه «إجمالي الوجهين». فالنسبة المطبوعة إجمالية للقطاع.
+         *
+         * Every caller multiplies the returned ratio by b·t to size one face, so the printed total is halved
+         * here: 0.80/2 = 0.40% for mild steel, 0.45/2 = 0.225% for high-strength steel. The printed 0.40% row is
+         * the wholly-in-compression ratio (إجمالي الوجهين) and does not apply to a face in tension, which is why
+         * this function no longer returns 0.40% for fy >= 350.
+         */
+        internal fun minRhoTension(fy: Double): Double = if (fy <= 300.0) 0.004 else 0.00225
     }
 
     override fun calculateTank(
