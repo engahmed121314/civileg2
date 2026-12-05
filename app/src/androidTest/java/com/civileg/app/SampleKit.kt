@@ -205,6 +205,38 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         }
     }
 
+    /**
+     * Shot of one card, anchored on its first line.
+     *
+     * The dump is a walk of the semantics tree, so it cannot tell a row that is present from a row that is visible:
+     * every claim this suite makes about a result so far rests on the tree alone, and a row drawn outside the
+     * viewport reads exactly like one on screen. This frames the card that carries the result and the card that
+     * carries the quantities so the two can be compared by eye.
+     *
+     * scrollTo alone is not enough: it stops as soon as the node is composed and on screen, so a card reached from
+     * above lands at the bottom edge with the card itself still below the fold. After the scroll the page is moved
+     * until the anchor sits in the top fifth of the viewport, and it stops when a swipe no longer moves it.
+     * A case that stops before drawing the card (a section that fails, a page with no bill of quantities) writes a
+     * note beside the frame instead of failing the step, because the missing card is the finding, not an error.
+     */
+    fun shotCard(name: String, anchor: SemanticsMatcher) {
+        if (!runCatching { scrollTo(anchor); true }.getOrDefault(false)) {
+            File(out, "$name-note.txt").writeText("card not on this screen: " + anchor.description)
+            toTop(); shot(name); return
+        }
+        var prevTop = Float.MAX_VALUE
+        for (i in 0 until 8) {
+            val top = runCatching { rule.onAllNodes(anchor)[0].fetchSemanticsNode().boundsInRoot.top }.getOrNull() ?: break
+            val viewport = runCatching {
+                rule.onAllNodes(hasScrollAction())[0].fetchSemanticsNode().boundsInRoot.height
+            }.getOrDefault(1f)
+            if (top <= viewport * 0.2f || top >= prevTop) break
+            prevTop = top
+            smallUp(); rule.waitForIdle()
+        }
+        shot(name)
+    }
+
     private fun allTexts(): List<String> =
         rule.onAllNodes(SemanticsMatcher("any") { true }).fetchSemanticsNodes().flatMap { n ->
             (n.config.getOrNull(SemanticsProperties.Text)?.map { it.text } ?: emptyList()) +

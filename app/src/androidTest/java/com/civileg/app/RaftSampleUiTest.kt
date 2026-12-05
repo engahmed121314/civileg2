@@ -36,6 +36,10 @@ class RaftSampleUiTest {
         k.tapClickable(k.R_("calculate"))
         k.waitVisible(k.R_("export_pdf"), 30000)
         k.toTop(); k.shot("$case-viewall"); k.dump("$case-result")
+        k.shotCard("$case-results", k.R_("raft_service_pressure"))
+        // Concrete volume and steel weight are rows of the result card, not a separate table
+        // (RaftFoundationScreen.kt:218), so this frames the quantity rows in place.
+        k.shotCard("$case-boq", k.R_("raft_concrete_volume"))
     }
 
     @Test fun raftOwnerCases() {
