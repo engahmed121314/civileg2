@@ -4,6 +4,7 @@ import com.civileg.app.domain.plan2d.ColumnTypeDef
 import com.civileg.app.domain.plan2d.FootingTypeDef
 import com.civileg.app.domain.plan2d.Plan2DPersistence
 import com.civileg.app.domain.plan2d.PlanElementKind
+import com.civileg.app.domain.plan2d.PlanFootingResult
 import com.civileg.app.domain.plan2d.PlanState
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
@@ -28,7 +29,10 @@ internal data class Plan2DTypesPayload(
  * then be saved over the top of it.
  */
 @Singleton
-class Plan2DRepository @Inject constructor(private val dao: Plan2DDao) {
+class Plan2DRepository @Inject constructor(
+    private val dao: Plan2DDao,
+    private val designDao: DesignDao
+) {
 
     sealed interface Load {
         data class Loaded(val state: PlanState) : Load
@@ -39,6 +43,24 @@ class Plan2DRepository @Inject constructor(private val dao: Plan2DDao) {
     // A plan can carry a non-finite value from the engine; the default Gson throws on those.
     private val gson: Gson = GsonBuilder().serializeSpecialFloatingPointValues().create()
     private val doubleList = object : TypeToken<List<Double>>() {}.type
+
+    /**
+     * The footing each design id draws, in one query.
+     *
+     * [runLengthMm] is the length the element occupies on the grid, which only a strip footing uses: its design
+     * gives the required width and the drawing gives the run. A design id with no row, an unreadable row or a
+     * row that is not a footing is simply absent from the returned map, and the element keeps its marker.
+     */
+    suspend fun footingResults(runLengthMm: Map<Long, Double?>): Map<Long, PlanFootingResult> {
+        if (runLengthMm.isEmpty()) return emptyMap()
+        val rows = designDao.getDesignsByIds(runLengthMm.keys.toList())
+        val out = HashMap<Long, PlanFootingResult>()
+        for (row in rows) {
+            val result = PlanDesignLinkReader.footing(row, runLengthMm[row.id]) ?: continue
+            out[row.id] = result
+        }
+        return out
+    }
 
     suspend fun load(projectId: Long): Load {
         val stored = dao.load(projectId) ?: return Load.Absent

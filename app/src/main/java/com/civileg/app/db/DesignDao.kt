@@ -30,6 +30,10 @@ interface DesignDao {
     @Query("SELECT * FROM designs WHERE id = :designId")
     suspend fun getDesignById(designId: Long): Design?
 
+    /** One query for the rows a drawing needs, so a plan with many elements does not read the table element by element. */
+    @Query("SELECT * FROM designs WHERE id IN (:designIds)")
+    suspend fun getDesignsByIds(designIds: List<Long>): List<Design>
+
     @Query("SELECT SUM(totalCost) FROM designs WHERE projectId = :projectId")
     suspend fun getTotalCostForProject(projectId: Long): Double?
 }
