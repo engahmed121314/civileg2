@@ -68,7 +68,9 @@ class PressChokePointTest {
 
         val grown = mutableListOf<String>()
         val shrunk = mutableListOf<String>()
-        (found.keys + base.keys).sorted().forEach { file ->
+        // SampleKit.kt is the choke point itself: its two presses are pinned by theChokePointItselfHoldsExactlyTwoPresses,
+        // not by the bypass baseline, so it is not a "grown" site.
+        (found.keys + base.keys).sorted().filter { it != "SampleKit.kt" }.forEach { file ->
             val now = found[file] ?: 0
             val was = base[file] ?: 0
             if (now > was) grown += "  " + file + ": " + was + " -> " + now
