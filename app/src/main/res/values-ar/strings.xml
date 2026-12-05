@@ -964,7 +964,7 @@
     <string name="steel_section_dictionary">قاموس القطاعات المعدنية</string>
     <string name="steel_design_code_metal">الكود الحاكم: ECP 205 / AISC 360 / SBC 306</string>
     <string name="steel_search_hint">ابحث عن اسم القطاع (مثلاً IPE 300)...</string>
-    <string name="steel_search_results">نتائج البحث (%d قطاع)</string>
+    <string name="steel_search_results">نتائج البحث (%d)</string>
     <string name="steel_section_category">فئة القطاع</string>
     <string name="steel_selected_section">القطاع المختار</string>
     <string name="steel_select_section">اختر القطاع</string>
