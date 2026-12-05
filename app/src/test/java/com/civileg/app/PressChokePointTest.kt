@@ -46,7 +46,7 @@ class PressChokePointTest {
         root.walkTopDown().filter { it.isFile && it.name.endsWith(".kt") }.sortedBy { it.path }.forEach { f ->
             val text = f.readText()
             val n = tokens.sumOf { t -> Regex(Regex.escape(t)).findAll(text).count() }
-            if (n > 0) out[f.path.replace(File.separatorChar, '/').substringAfter("app/src/androidTest/java/com/civileg/app/")] = n
+            if (n > 0) out[f.path.replace(File.separatorChar, '/').substringAfter("java/com/civileg/app/")] = n
         }
         return out
     }
