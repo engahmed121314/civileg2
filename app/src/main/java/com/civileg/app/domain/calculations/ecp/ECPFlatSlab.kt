@@ -25,9 +25,10 @@ import kotlin.math.*
  *  - Strips: Fig 6-7, column strip = Lmin/4 each side of the column axis (p.6-24)
  *  - Total moment: Eq 6-18, M0 = (W L2 / 8)(L1 - 2D/3)^2 (p.6-24)
  *  - Distribution: Table 6-5 and Fig 6-9 (p.6-25)
- *  - Punching, concrete only: Eq 4-44, 4-46-a/b/c, cap 1.70 N/mm2 (p.4-25 to 4-29)
+ *  - Punching, concrete only: Eq 4-44, 4-46-a/b/c, cap 1.70 N/mm2, which binds only where 0.316 sqrt(fcu/gc) exceeds it, i.e. above fcu = 43.4 MPa (p.4-25 to 4-29)
  *  - Punching reinforcement: Eq 4-47-a/b/c, fy <= 350, h >= 250 mm (p.4-27 to 4-29)
- *  - Moment-transfer shear (simplified): Eq 6-25, beta = 1.15 / 1.30 / 1.50 (p.6-31)
+ *  - Moment-transfer shear (simplified): Eq 6-25, beta = 1.15 / 1.30 / 1.50 (6-2-5-7-3); the 6-2-5-7-2 waiver is
+ *    evaluated in EcpMomentTransferWaiver and stated on the page
  *  - Min. steel: 6-2-1-3-2 item 1: 0.6/fy and 0.25 % (mild) or 0.15-0.18 % (high grade) of Ac,
  *    through EcpMinSteel.ratioSlab
  *  - Max. bar spacing 200 mm: 6-2-1-3-4-a (p.6-9)
@@ -276,6 +277,16 @@ class ECPFlatSlab : FlatSlabDesign {
         val share = tributaryShare(input.panelType)
         val q = wu * lxM * lyM * share            // kN, design shear at the column (6-2-5-7-3)
         val betaM = betaEq625(input.panelType)
+        // 6-2-5-7-2: the page has no adjacent-span, edge-beam or cantilever input, so those conditions cannot be met here.
+        val waiver = EcpMomentTransferWaiver.evaluate(
+            panel = input.panelType, liveLoadKnM2 = input.liveLoad,
+            adjacentSpanDifferencePercent = null, edgeBeamDepthMm = null, cantileverBeyondColumnMm = null,
+            slabThicknessMm = input.slabThickness, spanMm = max(input.lx, input.ly)
+        )
+        codeNotes.add(String.format(
+            fsT("ECP 203-2025 6-2-5-7-2: لا يُطبَّق الاستغناء عن نقل العزوم (%s)؛ تُستخدم beta = %.2f من Eq 6-25",
+                "ECP 203-2025 6-2-5-7-2: moment-transfer waiver not taken (%s); beta = %.2f from Eq 6-25 is used"),
+            fsT(waiver.basisAr, waiver.basis), betaM))
         val Vu = q * betaM
         codeNotes.add(String.format(
             fsT("حمل العمود Q = %.2f x %.2f x %.2f x %.2f = %.1f kN؛ beta = %.2f (Eq 6-25)؛ Vu = Q x beta = %.1f kN", "Column load Q = %.2f x %.2f x %.2f x %.2f = %.1f kN; beta = %.2f (Eq 6-25); Vu = Q x beta = %.1f kN"),
@@ -598,7 +609,7 @@ class ECPFlatSlab : FlatSlabDesign {
      * (ECP 203-2025 4-2-2-3 item 6, Fig 4-14, Eq 4-46-a/b/c). Outline read from Fig 4-14: straight lines joining the points
      * d/2 beyond the arm ends on the column axes, so with arm length La (from the column face, rows at spacing s starting at s):
      * Vx = cx/2 + La + d/2, Vy = cy/2 + La + d/2, bo_out = 4 sqrt(Vx^2 + Vy^2). The outline must enclose the column corners.
-     * Eq 4-46-a uses alpha = 4 and bo_out; qcup is capped at 1.70 N/mm2. Rows are added until Vu/(bo_out d) <= qcup(bo_out).
+     * Eq 4-46-a uses alpha = 4 and bo_out; qcup is capped at 1.70 N/mm2 (binds only above fcu = 43.4 MPa). Rows are added until Vu/(bo_out d) <= qcup(bo_out).
      */
     internal fun outerSectionLines(
         vu: Double, d: Double, s: Double, cx: Double, cy: Double,
@@ -662,7 +673,7 @@ class ECPFlatSlab : FlatSlabDesign {
         val qa = 0.8 * lambdaS * (alpha * d / bo + 0.2) * rootF          // Eq 4-46-a
         val qb = 0.316 * lambdaS * (0.5 + aSide / bSide) * rootF         // Eq 4-46-b
         val qc = 0.316 * lambdaS * rootF                                  // Eq 4-46-c
-        val qcup = min(min(qa, min(qb, qc)), 1.70)                        // cap 1.70 N/mm2
+        val qcup = min(min(qa, min(qb, qc)), 1.70)                        // cap 1.70 N/mm2, binds only above fcu = 43.4 MPa
         val vc = qcup * bo * d / 1000.0
         val qu = vu * 1000.0 / (bo * d)                                   // Eq 4-44 (vu includes beta)
         val util = if (vc > 0) vu / vc else 2.0
