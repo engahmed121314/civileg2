@@ -110,9 +110,10 @@ class EngineeringDetailExpansionTest {
             "ECP flat slab must expose flexure checks",
             r.safetyChecks.any { it.name.contains("Mid-strip bottom") }
         )
-        val flexureOk = r.safetyChecks
-            .filter { it.name.contains("Col-strip") || it.name.contains("Mid-strip") }
-            .all { it.passed }
+        // all over an empty list is true, so the strip rows have to exist before the comparison means anything.
+        val stripRows = r.safetyChecks.filter { it.name.contains("Col-strip") || it.name.contains("Mid-strip") }
+        assertTrue("strip flexure rows must exist", stripRows.isNotEmpty())
+        val flexureOk = stripRows.all { it.passed }
         assertTrue("if any flexure check fails, overall must be unsafe", flexureOk || !r.isSafe)
     }
 

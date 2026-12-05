@@ -63,10 +63,14 @@ class StairCheckSemanticsTest {
     fun `non code rows carry their kind and never count as code checks`() {
         for ((name, lane) in lanes) {
             val checks = lane.designStaircase(input(StairSupportCondition.SIMPLY_SUPPORTED)).safetyChecks
-            for (c in checks.filter { it.name.startsWith("2R + G") || it.name.startsWith("Riser") || it.name.startsWith("Going") })
-                assertEquals("$name ${c.name}", StairCheckKind.GEOMETRY, c.kind)
-            for (c in checks.filter { it.name.startsWith("Waist Thickness") || it.name.startsWith("Case model support") || it.name.startsWith("Waist >=") })
-                assertEquals("$name ${c.name}", StairCheckKind.ASSUMPTION, c.kind)
+            // The rows are selected by name, so a rename would leave these loops running over nothing and the
+            // test would pass having asserted nothing about either kind.
+            val geometryRows = checks.filter { it.name.startsWith("2R + G") || it.name.startsWith("Riser") || it.name.startsWith("Going") }
+            assertTrue("$name: no geometry rows on the page", geometryRows.isNotEmpty())
+            for (c in geometryRows) assertEquals("$name ${c.name}", StairCheckKind.GEOMETRY, c.kind)
+            val assumptionRows = checks.filter { it.name.startsWith("Waist Thickness") || it.name.startsWith("Case model support") || it.name.startsWith("Waist >=") }
+            assertTrue("$name: no assumption rows on the page", assumptionRows.isNotEmpty())
+            for (c in assumptionRows) assertEquals("$name ${c.name}", StairCheckKind.ASSUMPTION, c.kind)
             assertTrue("$name ${checks.map { it.name }}", checks.any { it.kind == StairCheckKind.CODE && it.name.startsWith("Flexure") })
             assertTrue(name, checks.filter { it.kind != StairCheckKind.CODE }.all { it.displayName != it.name })
         }
