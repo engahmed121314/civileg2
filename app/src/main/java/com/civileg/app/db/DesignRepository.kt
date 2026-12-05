@@ -160,6 +160,8 @@ class DesignRepository @Inject constructor(
     }
 
     suspend fun saveStairDesign(projectId: Long, name: String, result: CalculatorEngine.StairResult) {
+        // A run that failed to calculate must never become project data, whatever the caller checked.
+        if (!com.civileg.app.utils.StairResultGate.isDesignUsable(result)) return
         // StairResult already contains fcu, fy, span, riser, tread directly
         val inputData = JSONObject().apply {
             put("fcu", result.fcu)

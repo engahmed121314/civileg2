@@ -93,6 +93,26 @@ class StairUnsupportedConsumersTest {
     )
 
     @Test
+    fun `the repository refuses a failed result on its own account`() = kotlinx.coroutines.runBlocking {
+        val stairDao = mockk<com.civileg.app.db.StairDao>(relaxed = true)
+        val repo = com.civileg.app.db.DesignRepository(
+            mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true),
+            mockk(relaxed = true), stairDao, mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true)
+        )
+        // A 20 mm landing leaves no effective depth, so the landing design throws inside the engine.
+        val failed = engine.designStaircase(
+            type = CalculatorEngine.StairType.DOG_LEG, span = 4.0, riser = 150.0, tread = 300.0,
+            deadLoad = 5.0, liveLoad = 4.0, fcu = 25.0, fy = 360.0, preferredDiameter = 12,
+            code = DesignCode.ECP, stairWidthMm = 1400.0,
+            supportCondition = com.civileg.app.domain.calculations.base.StairSupportCondition.SIMPLY_SUPPORTED,
+            landingLengthMm = 1200.0, landingWidthMm = 1200.0, landingThicknessMm = 20.0
+        )
+        assertTrue("the engine must mark this run failed", failed.calculationFailed)
+        repo.saveStairDesign(1L, "x", failed)
+        io.mockk.coVerify(exactly = 0) { stairDao.insertStair(any()) }
+    }
+
+    @Test
     fun `BBS builder rejects an unsupported case with an explicit message`() {
         val e = org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
             BbsGenerator.generateStairBbs(mark = "ST1", result = unsupported(), stairWidthMm = 1200.0)
