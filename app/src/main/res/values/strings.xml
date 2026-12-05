@@ -2072,6 +2072,8 @@
     <string name="error_project_name_required">Please enter project name</string>
     <string name="error_element_type_required">Please enter element type</string>
     <string name="error_export_failed">Export failed: %s</string>
+    <string name="steel_export_failed">Export failed. The details are in the log.</string>
+    <string name="steel_export_report_not_written">The report could not be written.</string>
     <string name="btn_export_now">Export Now</string>
     <string name="btn_open_file">Open File</string>
     <string name="export_success">Export completed successfully</string>
