@@ -219,10 +219,11 @@ class SBCJoistSlabTest {
         // ECP Eq 4-29 concrete-only 0.16*sqrt(fcu/γc)*bw*d with NO phi and d=211
         // from interface defaults (cover25+link8+bar12/2).
         assertEquals(0.17 * sqrt(30.0 * 0.8) * 150.0 * 220.0 / 1000.0 * 0.75 * 1.1, sbcResult.shearCapacity, 1e-9)
-        // ACI hordi path: shear is NOT ASSESSED (formula not sourced to the supplied SBC text), so no number is reported.
-        assertTrue(aciResult.shearCapacity.isNaN())
-        assertTrue(aciResult.warnings.any { it.startsWith("Shear capacity NOT ASSESSED") })
-        assertFalse(aciResult.isSafe)
+        // ACI hordi path now carries its own row: 0.17*sqrt(24)*150*219/1000 = 27.358 kN, x1.1 (9.8.1.5)
+        // = 30.094 kN, x phi 0.75 = 22.5706 kN (22.5.5.1 at Nu = 0).
+        assertEquals(22.570640, aciResult.shearCapacity, 1e-5)
+        assertTrue(aciResult.warnings.none { it.contains("NOT ASSESSED") })
+        assertFalse(aciResult.isSafe) // no bar arrangement fits this rib, which is a real failure
         assertEquals(0.16 * sqrt(30.0 / 1.5) * 150.0 * 211.0 / 1000.0, ecpResult.shearCapacity, 1e-9)
 
         // Different flexural widths: ECP web-only estimate (no flange credit) cannot
@@ -245,9 +246,10 @@ class SBCJoistSlabTest {
         val ecpWide = run(ecp, 950.0)
         assertTrue(sbcWide.warnings.any { it.contains("9.8.1.4") })
         assertFalse(sbcWide.isSafe)
-        // ACI wide case: shear stays NOT ASSESSED, so isSafe is false regardless of the 750 mm clear spacing it accepts.
-        assertTrue(aciWide.shearCapacity.isNaN())
-        assertTrue(aciWide.warnings.any { it.startsWith("Shear capacity NOT ASSESSED") })
+        // ACI wide case: clear spacing 800 mm > 750 mm, so the geometry check fails it; the shear row is still
+        // computed from the same section (bw 150, d 219) and reads 22.5706 kN.
+        assertEquals(22.570640, aciWide.shearCapacity, 1e-5)
+        assertTrue(aciWide.warnings.none { it.contains("NOT ASSESSED") })
         assertFalse(aciWide.isSafe)
         assertFalse(ecpWide.isSafe)
         assertTrue(ecpWide.providedReinforcement < ecpWide.requiredReinforcement)

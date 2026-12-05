@@ -19,12 +19,15 @@ import kotlin.math.sqrt
  *
  * Limit-state format with embedded material factors (γc, γs) — no ACI φ factors.
  *  - Flexure: §4-2-1-2-أ Eq. 4-1/4-2, equivalent block on the rectangular WEB
- *    (no T-flange credit in this estimate), lever-arm cap y ≤ 0.95d (doc 4-5),
- *    ductility c/d ≤ Table 4-1 (doc 4-5/4-6).
- *  - Minimum steel: §4-2-1-2-ج Eq. 4-9 via ECP2020JoistRules (doc 4-9).
- *  - Shear: §4-2-2-1 concrete-only basis Eq. 4-29 (doc 4-19) through
- *    ECP2020JoistRules, gated by the shallow-rib exception §4-2-2-1-6-د-2
- *    (doc 4-22). The exception only waives the link requirement when eligible;
+ *    (no T-flange credit in this estimate), lever-arm cap y ≤ 0.95d,
+ *    ductility c/d ≤ Table 4-1 read from ECP2025FlexureLimits, the shared copy
+ *    of the printed rows and of the linear interpolation between them (the tank
+ *    already reads it; ECPBeam still carries a private copy of the same rows and
+ *    the same interpolation, so the rib and the beam agree on the same steel).
+ *  - Minimum steel: §4-2-1-2-ج Eq. 4-9 via ECP2020JoistRules.
+ *  - Shear: §4-2-2-1 concrete-only basis Eq. 4-29 through
+ *    ECP2020JoistRules, gated by the shallow-rib exception §4-2-2-1-6-د-2.
+ *    The exception only waives the link requirement when eligible;
  *    the code does not prohibit links. Shear reinforcement DESIGN is outside
  *    this engine's scope, so ribs outside the exception or beyond the
  *    concrete-only capacity cannot be qualified here.
@@ -118,35 +121,32 @@ class ECPHordiSlabDesign : HordiSlabDesign {
             warnings.add("Flexure inadequate: applied Mu exceeds the singly reinforced web resistance per Eq. 4-1/4-2 — enlarge rib")
         } else {
             var solved = (blockK * d - sqrt(disc)) / fyd
-            // Lever-arm cap y ≤ 0.95d (doc 4-5): shallow stress blocks use y = 0.95d.
+            // Lever-arm cap y ≤ 0.95d: shallow stress blocks use y = 0.95d.
             val aSolved = solved * fyd / blockK
             if (aSolved < 0.1 * d) solved = Mu / (fyd * 0.95 * d)
             asCalc = solved
         }
 
-        // ── Minimum flexural steel — §4-2-1-2-ج, Eq. 4-9 (doc 4-9) ──
+        // ── Minimum flexural steel — §4-2-1-2-ج, Eq. 4-9 ──
         val asMin = if (asCalc.isFinite()) {
             ECP2020JoistRules.minimumFlexuralSteelMm2(fcu, fy, ribWidth, totalThickness, d, asCalc, deformed)
         } else Double.POSITIVE_INFINITY
         val asRequired = max(asCalc, asMin)
 
-        // ── Ductility / neutral-axis limit — Table 4-1 (doc 4-5/4-6) ──
-        val cMaxOverD = when {
-            fy <= 240.0 -> 0.50
-            fy <= 350.0 -> 0.45
-            fy <= 400.0 -> 0.42
-            fy <= 420.0 -> 0.41
-            fy <= 500.0 -> 0.39 // fy between listed grades takes the next-higher grade value (conservative)
-            fy <= 600.0 -> 0.36 // ECP 203-2025 Table 4-1, printed
-            fy <= 700.0 -> 0.33
-            else -> 0.33
-        }
+        // ── Ductility / neutral-axis limit — Table 4-1 from the shared table ──
+        // ECP2025FlexureLimits holds the printed rows (240: 0.50, 350: 0.45, 400: 0.42, 420: 0.41,
+        // 500: 0.39, 600: 0.36, 700: 0.33) and interpolates linearly between them, so fy 360 reads
+        // 0.444 (tighter than the old step's 0.45) and fy 280 reads 0.482 (looser than 0.45, because
+        // 280 sits between the printed 240 and 350 rows). ECPBeam's private copy holds the same rows
+        // and the same interpolation, so the rib and the beam read the same limit.
+        val cMaxOverD = ECP2025FlexureLimits.cMaxOverD(fy)
+        val cMaxText = String.format("%.3f", cMaxOverD)
         if (asRequired.isFinite()) {
             val cOverD = asRequired * fyd / blockK / (0.8 * d)
             if (cOverD > cMaxOverD) {
                 flexureSafe = false
-                flexureFailedCheck = "ductility c/d ${String.format("%.3f", cOverD)} > $cMaxOverD, ECP 203-2025 Table 4-1"
-                warnings.add("Rib exceeds the ductility neutral-axis limit: c/d = ${String.format("%.3f", cOverD)} > $cMaxOverD (ECP 203-2025 Table 4-1) — enlarge rib")
+                flexureFailedCheck = "ductility c/d ${String.format("%.3f", cOverD)} > $cMaxText, ECP 203-2025 Table 4-1"
+                warnings.add("Rib exceeds the ductility neutral-axis limit: c/d = ${String.format("%.3f", cOverD)} > $cMaxText (ECP 203-2025 Table 4-1) — enlarge rib")
             }
         }
 
@@ -170,8 +170,8 @@ class ECPHordiSlabDesign : HordiSlabDesign {
             val cOverDAdopted = asProvided * fyd / blockK / (0.8 * d)
             if (cOverDAdopted > cMaxOverD) {
                 flexureSafe = false
-                flexureFailedCheck = "adopted layout ductility c/d ${String.format("%.3f", cOverDAdopted)} > $cMaxOverD, ECP 203-2025 Table 4-1"
-                warnings.add("Adopted layout $nBars × ${mainBarDiaMm.toInt()} mm raises c/d to ${String.format("%.3f", cOverDAdopted)} > $cMaxOverD (ECP 203-2025 Table 4-1) although the required area passed — enlarge rib; compression reinforcement not modelled")
+                flexureFailedCheck = "adopted layout ductility c/d ${String.format("%.3f", cOverDAdopted)} > $cMaxText, ECP 203-2025 Table 4-1"
+                warnings.add("Adopted layout $nBars × ${mainBarDiaMm.toInt()} mm raises c/d to ${String.format("%.3f", cOverDAdopted)} > $cMaxText (ECP 203-2025 Table 4-1) although the required area passed — enlarge rib; compression reinforcement not modelled")
             }
         }
 
@@ -238,7 +238,7 @@ class ECPHordiSlabDesign : HordiSlabDesign {
 
         if (!areaSufficient) warnings.add("Adopted main bars provide less than the calculated required steel area")
         codeNotes.add("Estimate scope: positive-moment rectangular-web rib section + concrete-only shear. Anchorage, T-flange credit, negative moment and adopted detailing are outside this estimate — see ECP2020JoistCaseReview for declared cases.")
-        if (!serv.assessed) codeNotes.add("Deflection is not computed here (serviceabilityAssessed=false); this is not a pass")
+        if (!serv.assessed) codeNotes.add("Deflection: enter the support condition and loading to run the deemed-to-satisfy check; no deflection verdict is issued without them")
 
         return SlabDesignResult(
             requiredReinforcement = if (asRequired.isFinite()) asRequired else Double.POSITIVE_INFINITY,

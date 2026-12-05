@@ -93,6 +93,6 @@ class HordiVerdictAndDeflectionTest {
             supportCondition = SlabSupportCondition.UNSPECIFIED, loadingApplicability = ordinary)
         assertFalse(r.serviceabilityAssessed)
         assertFalse(r.isSafe)
-        assertTrue(r.warnings.any { it.startsWith("Deflection not assessed") })
+        assertTrue(r.warnings.any { it.startsWith("Deflection check needs the support condition and loading") })
     }
 }

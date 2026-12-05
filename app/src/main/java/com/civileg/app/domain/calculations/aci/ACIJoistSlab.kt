@@ -14,6 +14,15 @@ import kotlin.math.*
  */
 class ACIJoistSlab : HordiSlabDesign {
 
+    companion object {
+        /** ACI 318M-14 22.5.5.1, nonprestressed member without axial force (Nu = 0). */
+        private const val SHEAR_COEFF = 0.17
+        /** 9.8.1.5: Vc may be taken as 1.1 times the value calculated in 22.5, for joist construction. */
+        private const val JOIST_SHEAR_FACTOR = 1.1
+        /** Table 21.2.1, row (b): strength reduction factor for shear. */
+        private const val PHI_SHEAR = 0.75
+    }
+
     override fun designHordiSlab(
         fcu: Double,
         fy: Double,
@@ -89,11 +98,22 @@ class ACIJoistSlab : HordiSlabDesign {
             fitWarnings.add("No bar arrangement up to 3 x phi25 fits rib width ${bw.toInt()} mm for As,req = ${astRequired.toInt()} mm2/rib - widen the rib or reduce spacing")
         }
         
-        // Shear Design
-        // SHEAR NOT ASSESSED: the 0.17*sqrt(f'c) and 1.1 joist factor are not sourced to the SBC 304-CR-2018 text
-        // supplied for this project, and no conversion by analogy is made.
-        val phiVc = Double.NaN
-        val shearWarning = "Shear capacity NOT ASSESSED: ACI-basis formula not sourced to the supplied SBC 304-CR-2018 text; design shear ${String.format("%.1f", designShear)} kN is unchecked"
+        // ── Shear — ACI 318M-14 22.5.5.1 for a nonprestressed member without axial force ──
+        // Vc = 0.17 λ √f'c bw d with λ = 1.0 for normal-weight concrete (19.2.4). The joist factor is
+        // 9.8.1.5: "Vc shall be permitted to be taken as 1.1 times the value calculated in 22.5."
+        // φ = 0.75 for shear, Table 21.2.1 row (b). The clause as printed carries no cap on √f'c, so
+        // none is applied here; 22.5.1.3 routes a nonprestressed member's Vc to 22.5.5, 22.5.6 or 22.5.7,
+        // and Nu = 0 puts this rib in 22.5.5. d is the depth from the compression face (top of topping)
+        // to the tension steel, the same d the flexure above uses.
+        val lambda = 1.0
+        val vcRaw = SHEAR_COEFF * lambda * sqrt(fc) * bw * d / 1000.0 // kN
+        val vcJoist = vcRaw * JOIST_SHEAR_FACTOR
+        val phiVc = PHI_SHEAR * vcJoist
+        val isShearSafe = designShear <= phiVc
+        val shearWarnings = mutableListOf<String>()
+        if (!isShearSafe) {
+            shearWarnings.add("Shear: design shear ${String.format("%.1f", designShear)} kN exceeds φVc = ${String.format("%.1f", phiVc)} kN (ACI 318M-14 22.5.5.1 at Nu = 0 with the 9.8.1.5 joist factor); shear reinforcement is not designed on this page — enlarge the rib")
+        }
 
         // ── Serviceability — ACI 318M-14 Table 9.3.1.1 deemed-to-satisfy l/h ──
         // (supplied bilingual ACI translation; TOC provenance
@@ -102,14 +122,14 @@ class ACIJoistSlab : HordiSlabDesign {
         val servNotes = mutableListOf<String>()
         val servWarnings = mutableListOf<String>()
         if (!serv.evaluated) {
-            servWarnings.add("Deflection not assessed: " + serv.summary)
+            servWarnings.add("Deflection check needs the support condition and loading: " + serv.summary)
         } else if (!serv.safe) {
             servWarnings.add("Deflection deemed-to-satisfy FAILED: " + serv.summary + " — increase depth or satisfy ACI 318M-14 9.3.2 calculated deflection limits")
         } else {
             servNotes.add("Deflection deemed-to-satisfy PASS: " + serv.summary)
         }
 
-        val isSafe = false // shear not assessed (no sourced ACI joist shear formula), so never a pass
+        val isSafe = isGeometrySafe && asProvided >= astRequired && isShearSafe && serv.assessed && serv.safe
 
         return SlabDesignResult(
             requiredReinforcement = astRequired,
@@ -119,17 +139,19 @@ class ACIJoistSlab : HordiSlabDesign {
             minThickness = h,
             shearCapacity = phiVc,
             isSafe = isSafe,
-            utilizationRatio = 0.0, // shear not assessed: no demand/capacity ratio is reported
-            warnings = fitWarnings + servWarnings + shearWarning,
+            utilizationRatio = if (asProvided > 0) astRequired / asProvided else 2.0, // flexure: required over provided area
+            warnings = fitWarnings + shearWarnings + servWarnings,
             codeNotes = listOf(
                 "Effective depth d = h - coverMm - mainBarDiaMm/2 = h - ${(coverMm + mainBarDiaMm / 2.0).toInt()} mm (caller inputs; previously fixed h - 25); linkDiaMm=${linkDiaMm.toInt()} accepted, not used in this effective-depth convention",
                 "As,min (ACI 318M-14 9.6.1.2) = ${asMin.toInt()} mm2/rib ${if (minGoverns) "GOVERNS" else "(flexure governs)"}",
-                if (chosenCount > 0) "Bars: $chosenCount x phi${chosenDia.toInt()} per rib = ${asProvided.toInt()} mm2 (req ${astRequired.toInt()})" else "Bars: none fit (see warnings)"
+                if (chosenCount > 0) "Bars: $chosenCount x phi${chosenDia.toInt()} per rib = ${asProvided.toInt()} mm2 (req ${astRequired.toInt()})" else "Bars: none fit (see warnings)",
+                "Shear: Vc = 0.17 λ √f'c bw d = ${String.format("%.1f", vcRaw)} kN (ACI 318M-14 22.5.5.1 at Nu = 0, λ = 1.0), x1.1 joist factor (9.8.1.5) = ${String.format("%.1f", vcJoist)} kN, φ 0.75 (Table 21.2.1) → φVc = ${String.format("%.1f", phiVc)} kN against Vu = ${String.format("%.1f", designShear)} kN; the clause as printed carries no cap on √f'c",
+                "Scope: flexure (9.6.1.2 minimum steel, real bar selection inside the rib), one-way shear (22.5.5.1 at Nu = 0 with the 9.8.1.5 joist factor) and the 9.3.1.1 deemed-to-satisfy deflection. Bond, anchorage and detailing are outside this engine."
             ) + servNotes,
             bondClassAssessed = false, // bar surface/bond not assessed by this engine
             barBondClass = barBondClass, // caller selection carried for traceability, NOT assessed
             serviceabilityAssessed = serv.assessed, // ACI 318M-14 Table 9.3.1.1 deemed-to-satisfy when support+loading explicitly declared
-            assessedFailure = !isGeometrySafe || (serv.evaluated && !serv.safe)
+            assessedFailure = !isGeometrySafe || !isShearSafe || (serv.evaluated && !serv.safe)
         )
     }
 }

@@ -232,7 +232,7 @@ class SBCJoistSlab : HordiSlabDesign {
         // NB: this engine's span arrives in METERS (see beff line below) — convert to mm.
         val serv = HordiDeemedToSatisfy.sbc(span * 1000.0, totalThickness, fy, supportCondition, loadingApplicability)
         if (!serv.evaluated) {
-            warnings.add("Deflection not assessed: ${serv.summary}")
+            warnings.add("Deflection check needs the support condition and loading: ${serv.summary}")
         } else if (!serv.safe) {
             warnings.add("Deflection deemed-to-satisfy FAILED: ${serv.summary} — increase depth or satisfy the calculated deflection limits of SBC 304 9.3.2")
         } else {
@@ -266,7 +266,7 @@ class SBCJoistSlab : HordiSlabDesign {
             serviceabilityAssessed = serv.assessed, // Table 9.3.1.1 deemed-to-satisfy performed
             assessedFailure = !(isGeometrySafe && isShearSafe && rho <= rhoMax) || (serv.evaluated && !serv.safe),
             utilizationIsFailureMarker = !(Vc > 0), // the 2.0 fallback, no measured ratio
-            utilizationMarkerCheck = if (!(Vc > 0)) "shear capacity not assessed (no sourced SBC 304-CR-2018 shear formula)" else null
+            utilizationMarkerCheck = if (!(Vc > 0)) "concrete shear capacity is zero at the entered strength, so no ratio exists" else null
         )
     }
 
