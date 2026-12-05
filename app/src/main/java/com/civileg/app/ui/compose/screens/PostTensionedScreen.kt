@@ -48,7 +48,6 @@ import com.civileg.app.R
 import com.civileg.app.domain.calculations.base.posttensioned.PostTensionedElementType
 import com.civileg.app.domain.calculations.base.posttensioned.PostTensionedInput
 import com.civileg.app.domain.calculations.base.posttensioned.PostTensionedResult
-import com.civileg.app.domain.calculations.base.posttensioned.PTShearRowKind
 import com.civileg.app.domain.calculations.base.posttensioned.shearRowUnit
 import com.civileg.app.domain.calculations.base.posttensioned.shearRowValue
 import com.civileg.app.domain.calculations.base.posttensioned.PTSupportType
@@ -59,6 +58,7 @@ import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
 import com.civileg.app.ui.compose.components.drawings.PostTensionedElevationDrawing
 import com.civileg.app.ui.compose.components.drawings.PostTensionedSectionDrawing
 import com.civileg.app.utils.ComposeDrawingCaptureUtil
+import com.civileg.app.utils.PTShearRowText
 import com.civileg.app.utils.captureToAndroidBitmap
 import com.civileg.app.viewmodel.PostTensionedViewModel
 import kotlinx.coroutines.launch
@@ -397,21 +397,12 @@ private fun PostTensionedResultContent(
             ResultRow("φMn", "${fmt(result.ultimateStrength.flexuralCapacity)} kN.m")
             ResultRow("Mu required", "${fmt(result.ultimateStrength.requiredMoment)} kN.m")
             ResultRow("Flexure utilization", "${fmt(result.ultimateStrength.flexuralUtilization * 100)}%")
-            // The row's case comes from the engine; this screen only puts it into Arabic. The numbers
-            // are the engine's own, formatted in the screen's house style.
-            val shearReason = when (val r = result.ultimateStrength.shearRowReason) {
-                null -> stringResource(R.string.pt_shear_not_assessed)
-                else -> when (r.kind) {
-                    PTShearRowKind.QU_EXCEEDS_QU_MAX ->
-                        stringResource(R.string.pt_shear_qu_exceeds_max, fmt(r.first), fmt(r.second))
-                    PTShearRowKind.GATE_NOT_MET ->
-                        stringResource(R.string.pt_shear_gate_not_met, fmt(r.first), fmt(r.second))
-                    PTShearRowKind.MOMENT_RATIO_EXCEEDS ->
-                        stringResource(R.string.pt_shear_moment_ratio_exceeds, fmt(r.first))
-                    PTShearRowKind.WEB_REINFORCEMENT_REQUIRED ->
-                        stringResource(R.string.pt_shear_web_reinforcement, fmt(r.first))
-                }
-            }
+            // The row's case comes from the engine and the sentence from PTShearRowText, which the
+            // sheets resolve too: one key, this screen in the device's language.
+            val shearReason = stringResource(
+                PTShearRowText.key(result.ultimateStrength.shearRowReason?.kind),
+                *PTShearRowText.args(result.ultimateStrength.shearRowReason).map { fmt(it) }.toTypedArray()
+            )
             ResultRow("Shear capacity", shearRowValue(result.ultimateStrength, shearReason) { "${fmt(it)} kN" })
             ResultRow("Shear required", "${fmt(result.ultimateStrength.requiredShear)} kN")
             result.ultimateStrength.requiredStirrups?.let { s ->

@@ -293,7 +293,7 @@ private const val SHEAR_NOT_ASSESSED =
  * becomes a number. The number, when there is one, is formatted by the caller's own formatter so each
  * surface keeps its house style; what neither surface decides is which of the two it is.
  */
-private fun shearRowIsNumber(ultimate: UltimateStrengthResult): Boolean =
+internal fun shearRowIsNumber(ultimate: UltimateStrengthResult): Boolean =
     ultimate.shearAssessed != false && !ultimate.shearCapacity.isNaN()
 
 /**
@@ -324,20 +324,17 @@ data class PTShearRowReason(
     val second: Double = 0.0
 )
 
-/** The shear row's value: a formatted capacity when the check ran, the reason naming the missing
- *  input when it did not.
+/** The shear row's value: a formatted capacity when the check ran, [reason] when it did not.
  *
- *  [reason] is the sentence a surface wants to print in place of the number. The sheet leaves it
- *  empty and gets the engine's English sentence; the screen passes the Arabic sentence built from
- *  [UltimateStrengthResult.shearRowReason], which is the same case. Which of the two the row is,
- *  number or reason, is decided here and nowhere else. */
+ *  [reason] is the sentence the surface has already resolved from
+ *  [UltimateStrengthResult.shearRowReason]; the wording lives in the resources, so it is supplied
+ *  here rather than written here. Which of the two the row is, number or reason, is decided in this
+ *  one function and nowhere else. */
 internal fun shearRowValue(
     ultimate: UltimateStrengthResult,
-    reason: String = "",
+    reason: String,
     format: (Double) -> String
-): String =
-    if (shearRowIsNumber(ultimate)) format(ultimate.shearCapacity)
-    else reason.ifBlank { ultimate.shearVerdictReason.ifBlank { SHEAR_NOT_ASSESSED } }
+): String = if (shearRowIsNumber(ultimate)) format(ultimate.shearCapacity) else reason
 
 /** The shear row's unit, empty when the row carries a reason instead of a number. */
 internal fun shearRowUnit(ultimate: UltimateStrengthResult, unit: String): String =
@@ -369,13 +366,9 @@ data class UltimateStrengthResult(
      *  when the simplified route's own conditions were not met). isShearSafe is false for every value
      *  except SAFE. */
     val shearVerdict: EcpShearVerdict? = null,
-    /** One sentence for the shear row, built by the engine: which case governed, and in the
-     *  web-reinforcement case the requirement plus the input that is missing. Empty when the lane
-     *  produces no ECP verdict. The exporter renders this and recomputes nothing. */
-    val shearVerdictReason: String = "",
-    /** The shear row's case and numbers as values, so the screen can print the same fact in Arabic.
-     *  Null when the lane produced no ECP verdict, and on results built outside the engine; the row
-     *  then prints [shearVerdictReason]. */
+    /** The shear row's case and numbers as values, so each surface can put the same fact into its
+     *  own language. Null when the lane produced no ECP verdict, and on results built outside the
+     *  engine; the row then prints the not-assessed sentence. */
     val shearRowReason: PTShearRowReason? = null,
     /** The subset of notes that reports a failed or unmet condition, including the ECP shear
      *  requirement. Filled by the engine so the design summary never classifies prose. */
