@@ -103,8 +103,11 @@ fun flatSlabDrawingSummary(
             )
         },
         codeNotes = result.codeNotes,
-        // The engine lists the clauses it did not assess; with any of them open the sheet must not read SAFE.
-        codeAcceptanceComplete = result.notAssessedReason == null && result.codeNotes.none { it.contains("NOT ASSESSED", ignoreCase = true) },
+        // Acceptance needs the two structured facts, not a scan of the notes: no open clause condition (notAssessedReason)
+        // and a deflection check that was actually computed (deflectionAssessed). A note-text scan cannot stand in for
+        // either: it went quiet as soon as the page stopped writing "NOT ASSESSED", which is the failure mode a text
+        // scan always has.
+        codeAcceptanceComplete = result.notAssessedReason == null && result.deflectionAssessed,
         punchingShearRatio = if (result.punchingShearVc > 0.0) result.punchingShearVu / result.punchingShearVc else 0.0,
         deflectionRatio = if (result.allowableDeflection > 0.0) result.deflection / result.allowableDeflection else 0.0,
         designCodeLabel = if (designCode == com.civileg.app.domain.entities.DesignCode.ECP) "ECP 203-2025" else designCode.version
