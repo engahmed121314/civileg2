@@ -48,7 +48,7 @@ class StripSampleUiTest {
             // Drop the third default column, then place the two hand-checked columns.
             val rm = k.R_("raft_remove")
             k.scrollTo(rm)
-            rule.onAllNodes(rm).onLast().performClick(); rule.waitForIdle()
+            k.pressLast(rm); rule.waitForIdle()
             setFieldAt("x (mm)", 0, "1000"); setFieldAt("x (mm)", 1, "5000")
             setFieldAt("Pu (kN)", 0, "840"); setFieldAt("Pu (kN)", 1, "840")
             setFieldAt("Ps (kN)", 0, "600"); setFieldAt("Ps (kN)", 1, "600")

@@ -392,6 +392,10 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
     fun tap(m: SemanticsMatcher) = click(m)
     /** Reach a matcher and press it through the guard: the call a test should use instead of a raw performClick. */
     fun press(m: SemanticsMatcher) { reach(m); press(rule.onAllNodes(m)[0], m.description) }
+    /** Press the last match: a page that repeats one row per member puts the row to drop at the end. */
+    fun pressLast(m: SemanticsMatcher) { reach(m); press(rule.onAllNodes(m).onLast(), m.description) }
+    /** Press the i-th match, for a page whose fields repeat one label once per row. */
+    fun pressAt(m: SemanticsMatcher, index: Int) { reach(m); press(rule.onAllNodes(m)[index], m.description) }
     fun tapClickable(m: SemanticsMatcher) {
         val merged = m and hasClickAction()
         if (exists(merged)) { reach(merged); press(rule.onAllNodes(merged)[0], m.description); return }
