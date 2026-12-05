@@ -52,6 +52,45 @@ class HordiVerdictAndDeflectionTest {
         assertEquals(HordiVerdict.Kind.COMPLETE, HordiVerdict.classify(r).kind)
     }
 
+    @Test fun `the verdict row names the input the page is waiting for, not the detailing`() {
+        // An undeclared bar surface is INCOMPLETE and the row has to say so. Before, every incomplete case
+        // read "adopted detailing not issued", which named a different thing from the one that was open.
+        val r = ecp(10.0, 5.0, 4000.0, ss, ordinary, BarBondClass.UNKNOWN)
+        val v = HordiVerdict.classify(r)
+        assertEquals(HordiVerdict.Kind.INCOMPLETE, v.kind)
+        val row = HordiVerdict.rowLabel(v.failReasons, v.inputsNeeded)
+        assertTrue("the row must name the bar surface it is waiting for: $row", row.contains("bar surface"))
+        assertFalse("the row must not blame the detailing when an input is open: $row",
+            row.contains("adopted detailing not issued"))
+        assertEquals("INCOMPLETE - " + v.inputsNeeded.joinToString("; "), row)
+    }
+
+    @Test fun `a page with nothing calculated is INCOMPLETE with a reason, never an empty reason list`() {
+        // The view model used to return emptyList() for both rows when there was no result, and an empty
+        // fail-reason list is exactly what "no failed check" looks like.
+        val v = HordiVerdict.notCalculated()
+        assertEquals(HordiVerdict.Kind.INCOMPLETE, v.kind)
+        assertTrue(v.failReasons.isEmpty())
+        assertTrue("the row must say the design was not calculated: ${v.inputsNeeded}",
+            v.inputsNeeded.single().contains("Calculate the design"))
+        assertTrue(HordiVerdict.rowLabel(v.failReasons, v.inputsNeeded).startsWith("INCOMPLETE - Calculate the design"))
+    }
+
+    @Test fun `the verdict row names the failed check`() {
+        val v = HordiVerdict.classify(ecp(10.0, 5.0, 4500.0, ss, ordinary, BarBondClass.DEFORMED))
+        assertEquals(HordiVerdict.Kind.FAIL, v.kind)
+        val row = HordiVerdict.rowLabel(v.failReasons, v.inputsNeeded)
+        assertTrue("the row must carry the failed check: $row", row.startsWith("FAIL - ") && row.contains("adjusted limit 16.47"))
+    }
+
+    @Test fun `the verdict row says the detailing is not issued only when nothing else is open`() {
+        // Checks all pass on ECP, so the only thing between the page and a construction issue is the
+        // detailing this app does not adopt. That is the one case the detailing sentence is for.
+        val v = HordiVerdict.classify(ecp(10.0, 5.0, 4000.0, ss, ordinary, BarBondClass.DEFORMED))
+        assertEquals(HordiVerdict.Kind.COMPLETE, v.kind)
+        assertEquals("INCOMPLETE - adopted detailing not issued", HordiVerdict.rowLabel(v.failReasons, v.inputsNeeded))
+    }
+
     @Test fun `T-section delta makes span 4500 over t 250 a deflection FAIL`() {
         // 4500/250 = 18.0 > 20.59 x 0.80 (b/B = 150/600 = 0.25, Fig 4-32, Table 4-10 note هـ) = 16.47
         val r = ecp(10.0, 5.0, 4500.0, ss, ordinary, BarBondClass.DEFORMED)
