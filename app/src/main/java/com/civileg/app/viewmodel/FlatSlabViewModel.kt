@@ -251,7 +251,10 @@ class FlatSlabViewModel @Inject constructor(
                 val safetyChecks = res.safetyChecks.map {
                     GenericSafetyCheck(
                         name = it.name, calculated = it.calculated, limit = it.limit,
-                        unit = it.unit, passed = it.passed, informational = it.informational
+                        unit = it.unit, passed = it.passed, informational = it.informational,
+                        // Without this the row arrives passed=false, notAssessed=false and the table
+                        // prints FAIL for a check that was never run.
+                        notAssessed = it.notAssessed
                     )
                 } + listOfNotNull(res.notAssessedReasonEn?.let {
                     // Spell the unassessed item out in English right under the banner: a NOT ASSESSED
