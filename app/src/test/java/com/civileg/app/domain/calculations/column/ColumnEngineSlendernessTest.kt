@@ -7,6 +7,7 @@ import com.civileg.app.domain.entities.ColumnBracing
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.SlendernessClass
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -124,16 +125,24 @@ class ColumnEngineSlendernessTest {
     // ── The row is not assessed when an input is missing, and the design still runs ──
 
     @Test
-    fun missingBracingLeavesTheRowUnassessedAndNamesIt() {
+    fun missingBracingChecksTheColumnAsBracedAndSaysSoInPlainWords() {
         val r = design(bracing = null)
         assertFalse(r.slendernessAssessed)
         assertEquals(ColumnSlendernessInputs.KEY_BRACING, r.slendernessNotAssessedInputs)
-        assertNull(slendernessRow(r))
-        assertNull(ceilingRow(r))
+        // The rows are printed: a row that vanishes leaves the reader unable to see what the column was checked against.
+        assertNotNull(slendernessRow(r))
+        assertNotNull(ceilingRow(r))
         // The numbers are the ones this engine produced when bracing was not an input: He = Ho, braced.
         assertEquals(10000.0, r.slendernessEffectiveLengthMm, 1e-6)
         assertEquals(25.0, r.slenderness, 1e-9)
-        assertTrue(r.warnings.any { it.contains("NOT ASSESSED") })
+        assertTrue(
+            "the warning says what was assumed, in plain words",
+            r.warnings.any { it.contains("was not entered") && it.contains("checked as braced") }
+        )
+        assertTrue(
+            "no NOT ASSESSED wording on the page",
+            r.warnings.none { it.contains("NOT ASSESSED") || it.contains("not assessed", ignoreCase = true) }
+        )
     }
 
     @Test
@@ -141,7 +150,7 @@ class ColumnEngineSlendernessTest {
         val r = design(alpha1 = null, alpha2 = null)
         assertFalse(r.slendernessAssessed)
         assertEquals(ColumnSlendernessInputs.KEY_END_CONDITION, r.slendernessNotAssessedInputs)
-        assertNull(slendernessRow(r))
+        assertNotNull(slendernessRow(r))
         // Every other check still runs: the design exists and has steel in it.
         assertTrue(r.reinforcementArea > 0.0)
     }
@@ -159,11 +168,16 @@ class ColumnEngineSlendernessTest {
     }
 
     @Test
-    fun calculationSheetPrintsNoBandWhenTheRowWasNotAssessed() {
+    fun theCalculationSheetStatesTheBracedAssumptionInsteadOfWithholdingTheNumbers() {
         val r = design(bracing = null)
         val step = r.calculationSteps.first { it.stepNumber == 5 }
-        assertEquals("NOT ASSESSED", step.result)
-        assertTrue(step.formulaWithValues.contains("NOT ASSESSED"))
+        assertTrue("the step still prints lambda", step.formulaWithValues.contains("λ = He/t"))
+        assertTrue("and says what was assumed", step.formulaWithValues.contains("checked as braced"))
+        assertTrue("the result is a result, not a blank", step.result.contains("checked as braced"))
+        assertTrue(
+            "no NOT ASSESSED wording on the page",
+            !step.result.contains("NOT ASSESSED") && !step.formulaWithValues.contains("NOT ASSESSED")
+        )
     }
 
     // ── 6-4-1 (ج): a small axial load exempts the column from both tables ──
