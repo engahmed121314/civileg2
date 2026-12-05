@@ -46,8 +46,11 @@ class StairUnsupportedGateTest {
             deadLoad = 5.0, liveLoad = 4.0, fcu = 25.0, fy = 360.0,
             preferredDiameter = 12, code = DesignCode.ACI
         )
-        assertTrue("the view model must hold the unsupported result",
-            vm.result.value?.analysisStatus == StairAnalysisStatus.UNSUPPORTED_CASE)
+        assertTrue(
+            "the view model must hold the unsupported result, was ${vm.result.value?.analysisStatus}, " +
+                "error ${vm.error.value}",
+            vm.result.value?.analysisStatus == StairAnalysisStatus.UNSUPPORTED_CASE
+        )
 
         vm.saveStair(1L, "x")
 
