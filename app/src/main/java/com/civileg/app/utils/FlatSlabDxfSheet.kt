@@ -66,6 +66,13 @@ object FlatSlabDxfSheet {
         val noteH = 170.0
         val callH = 170.0
 
+        // Right-hand callout column. Every label takes the next slot on one ladder, 400 units apart, so
+        // two callouts can never land on the same line however many strip rows the result carries: a
+        // sheet whose labels overlap is unreadable, and the number of callouts changes with the design.
+        val callX = planX0 + lx + 900.0
+        val callSlots = ArrayDeque((0 until 14).map { planY0 + 100.0 + it * 400.0 })
+        fun nextCallY(): Double = callSlots.removeFirst()
+
         // Column position per panel type (edge/corner: column centreline on the panel edge axis).
         val cx = when (input.panelType) {
             PanelType.INTERIOR -> planX0 + lx / 2.0
@@ -106,7 +113,7 @@ object FlatSlabDxfSheet {
             val y2 = (cy + cswX / 2.0).coerceAtMost(planTop)
             ex.addLine2D(planX0, y1, planX0 + lx, y1, LAYER_STRIP)
             ex.addLine2D(planX0, y2, planX0 + lx, y2, LAYER_STRIP)
-            ex.addLeaderCallout(planX0 + lx - 100.0, (y1 + y2) / 2.0, planX0 + lx + 900.0, planY0 + 3000.0,
+            ex.addLeaderCallout(planX0 + lx - 100.0, (y1 + y2) / 2.0, callX, nextCallY(),
                 "COLUMN STRIP X = %.0f".format(cswX), LAYER_TEXT, callH)
         }
         if (cswY > 0.0) {
@@ -114,7 +121,7 @@ object FlatSlabDxfSheet {
             val x2 = (cx + cswY / 2.0).coerceAtMost(planX0 + lx)
             ex.addLine2D(x1, planY0, x1, planTop, LAYER_STRIP)
             ex.addLine2D(x2, planY0, x2, planTop, LAYER_STRIP)
-            ex.addLeaderCallout((x1 + x2) / 2.0, planTop - 100.0, planX0 + lx + 900.0, planTop - 500.0,
+            ex.addLeaderCallout((x1 + x2) / 2.0, planTop - 100.0, callX, nextCallY(),
                 "COLUMN STRIP Y = %.0f".format(cswY), LAYER_TEXT, callH)
         }
 
@@ -132,7 +139,7 @@ object FlatSlabDxfSheet {
             (cx - cw / 2.0) to (cy - cd / 2.0), (cx + cw / 2.0) to (cy - cd / 2.0),
             (cx + cw / 2.0) to (cy + cd / 2.0), (cx - cw / 2.0) to (cy + cd / 2.0)
         ), LAYER_COL)
-        ex.addLeaderCallout(cx + cw / 2.0, cy, planX0 + lx + 900.0, planY0 + 2600.0,
+        ex.addLeaderCallout(cx + cw / 2.0, cy, planX0 + lx + 900.0, nextCallY(),
             "C1: %.0f x %.0f".format(cw, cd), LAYER_TEXT, callH)
 
         // ── Drop panel when the input dimensions one ─────────────────────────
@@ -148,7 +155,7 @@ object FlatSlabDxfSheet {
                 LAYER_DROP, closed = true
             )
             ex.addLeaderCallout(cx + input.dropSizeX / 2.0, cy - input.dropSizeY / 2.0,
-                planX0 + lx + 900.0, planY0 + 3900.0,
+                planX0 + lx + 900.0, nextCallY(),
                 "DROP %.0f x %.0f x %.0f".format(input.dropSizeX, input.dropSizeY, input.dropThickness), LAYER_TEXT, callH)
         }
 
@@ -206,14 +213,14 @@ object FlatSlabDxfSheet {
             ex.addLeaderCallout(cx - bandHalf, cy + ext, callX, callY, "$tag: $label (${"%.2f".format(extFactor)} LN)", LAYER_TEXT, callH)
         }
 
-        bottomBarsX(res.columnStripBotRebar, cy, (cswX / 2.0).coerceAtLeast(300.0), "CS-X BOT", planX0 + lx + 900.0, planY0 + 500.0)
-        bottomBarsX(res.middleStripBotRebar, planY0 + ly * 0.12, 300.0, "MS-X BOT", planX0 + lx + 900.0, planY0 + 100.0)
-        bottomBarsY(res.columnStripBotRebarY, cx, (cswY / 2.0).coerceAtLeast(300.0), "CS-Y BOT", planX0 + lx + 900.0, planY0 + 2100.0)
-        bottomBarsY(res.middleStripBotRebarY, planX0 + lx * 0.12, 300.0, "MS-Y BOT", planX0 + lx + 900.0, planY0 + 1700.0)
-        topBarsX(res.columnStripTopRebar, "CS-X TOP", planX0 + lx + 900.0, planTop - 900.0, 0.30)
-        topBarsX(res.middleStripTopRebar, "MS-X TOP", planX0 + lx + 900.0, planTop - 1300.0, 0.22)
-        topBarsY(res.columnStripTopRebarY, "CS-Y TOP", planX0 + lx + 900.0, planTop - 2500.0, 0.30)
-        topBarsY(res.middleStripTopRebarY, "MS-Y TOP", planX0 + lx + 900.0, planTop - 2900.0, 0.22)
+        bottomBarsX(res.columnStripBotRebar, cy, (cswX / 2.0).coerceAtLeast(300.0), "CS-X BOT", callX, nextCallY())
+        bottomBarsX(res.middleStripBotRebar, planY0 + ly * 0.12, 300.0, "MS-X BOT", callX, nextCallY())
+        bottomBarsY(res.columnStripBotRebarY, cx, (cswY / 2.0).coerceAtLeast(300.0), "CS-Y BOT", callX, nextCallY())
+        bottomBarsY(res.middleStripBotRebarY, planX0 + lx * 0.12, 300.0, "MS-Y BOT", callX, nextCallY())
+        topBarsX(res.columnStripTopRebar, "CS-X TOP", callX, nextCallY(), 0.30)
+        topBarsX(res.middleStripTopRebar, "MS-X TOP", callX, nextCallY(), 0.22)
+        topBarsY(res.columnStripTopRebarY, "CS-Y TOP", callX, nextCallY(), 0.30)
+        topBarsY(res.middleStripTopRebarY, "MS-Y TOP", callX, nextCallY(), 0.22)
 
         // ── Punching studs: schematic ring from machine-readable fields only ──
         val studs = res.punchingReinforcement
@@ -244,14 +251,14 @@ object FlatSlabDxfSheet {
                     s += studs.spacing.toDouble()
                 }
             }
-            ex.addLeaderCallout(cx + cw / 2.0 + off, cy, planX0 + lx + 900.0, planY0 + 3500.0,
+            ex.addLeaderCallout(cx + cw / 2.0 + off, cy, callX, nextCallY(),
                 "PUNCHING STUDS: ${studs.bars}φ${studs.diameter}@${studs.spacing} (SCHEMATIC)", LAYER_TEXT, callH)
         } else if (!res.punchingShearOk) {
             // No studs and the check fails: the sheet must not claim concrete alone carries Vu.
-            ex.addLeaderCallout(cx + cw / 2.0 + 200.0, cy, planX0 + lx + 900.0, planY0 + 3500.0,
+            ex.addLeaderCallout(cx + cw / 2.0 + 200.0, cy, callX, nextCallY(),
                 "PUNCHING SHEAR FAILS: Vu > Vc - SEE CALC", LAYER_TEXT, callH)
         } else {
-            ex.addLeaderCallout(cx + cw / 2.0 + 200.0, cy, planX0 + lx + 900.0, planY0 + 3500.0,
+            ex.addLeaderCallout(cx + cw / 2.0 + 200.0, cy, callX, nextCallY(),
                 "PUNCHING: CONCRETE ALONE OK", LAYER_TEXT, callH)
         }
 

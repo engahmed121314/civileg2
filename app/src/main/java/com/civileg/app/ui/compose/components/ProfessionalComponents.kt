@@ -445,7 +445,14 @@ fun ResultDataCard(
 // SAFETY CHECK LIST WITH PREMIUM GEOMETRIC BORDERS
 // ============================================================================
 
-data class SafetyCheckRow(val name: String, val detail: String, val isSafe: Boolean, val informational: Boolean = false)
+data class SafetyCheckRow(
+    val name: String,
+    val detail: String,
+    val isSafe: Boolean,
+    val informational: Boolean = false,
+    /** The check did not run: it leaves the table and is named in the not-run line under it. */
+    val notAssessed: Boolean = false
+)
 
 @Composable
 fun SafetyCheckList(
@@ -474,7 +481,10 @@ fun SafetyCheckListRows(
             )
             Spacer(modifier = Modifier.height(8.dp))
 
-            checks.forEach { row ->
+            // A row whose check did not run is not a result: it is left out of the table and named once
+            // in the not-run line under it. A red cross on a check nobody ran claims a failure the page
+            // did not find, and a green one would claim a pass.
+            checks.filterNot { it.notAssessed }.forEach { row ->
                 // Informational rows report a comparison the design rescues (e.g. concrete-only punching when the studs carry the verdict): secondary colour, INFO label, never FAIL.
                 val accent = if (row.informational) PremiumColorsLight.onSurfaceVariant else if (row.isSafe) PremiumColorsLight.safe else PremiumColorsLight.unsafe
                 Row(

@@ -792,6 +792,7 @@
     <string name="fs_quantities">Quantities</string>
     <string name="fs_concrete">Concrete</string>
     <string name="fs_steel">Reinforcement</string>
+    <string name="fs_checks_not_run">Not run: %1$s</string>
     <string name="fs_panel_plan">Panel Plan View</string>
 
     <!-- Wall Openings (standalone module) -->
