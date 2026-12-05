@@ -273,17 +273,10 @@ enum class TorsionVerdict { ASSESSED_SAFE, ASSESSED_FAILED }
  *  missing input, and a missing input is never reported as a pass or as a failure. */
 enum class PTAssessment { FAIL, INCOMPLETE, COMPLETE }
 
-/** What an unassessed torsion check is missing, in the words the sheet prints. */
-private const val TORSION_NOT_ASSESSED =
-    "Torsion is not assessed on this page: no torsional moment and no closed-stirrup geometry are inputs, " +
-        "so there is nothing to compare against a torsion capacity"
-
-/** What an unassessed shear check is missing, in the words the sheet prints. */
-private const val SHEAR_NOT_ASSESSED =
-    "Shear is not assessed on this page: the simplified route of ECP 203-2025 Eq 5-19 and Eq 5-21 applies " +
-        "only inside the conditions of 5-3-5-3, with fpe Ap at least 0.40 (As fy + Ap fpu) and the demand " +
-        "within q*u,max, and this section is outside them. The uncracked expressions it falls back to need " +
-        "f_pcc, q_d, q_i, Mcr, the tendon slope and gamma_ps, which this page does not take as inputs"
+/** Why the member verdict is INCOMPLETE: one value per check left unassessed. The sentence is not
+ *  written here; PTAssessmentText maps each value to the resource every surface resolves, so a sheet
+ *  and a screen cannot word the same fact differently. */
+enum class PTAssessmentReason { TORSION_NOT_ASSESSED, SHEAR_NOT_ASSESSED }
 
 /**
  * The shear row's value, decided here once so the screen and the exported sheet cannot disagree.
@@ -471,12 +464,12 @@ data class PostTensionedResult(
             else -> PTAssessment.COMPLETE
         }
 
-    /** One sentence per check left unassessed, naming the check and the input it is missing. Empty
-     *  unless [assessment] is INCOMPLETE. */
-    val assessmentReasons: List<String>
+    /** One value per check left unassessed, naming the check and the input it is missing. Empty
+     *  unless [assessment] is INCOMPLETE. The wording lives in the resources: see PTAssessmentText. */
+    val assessmentReasonKinds: List<PTAssessmentReason>
         get() = if (assessment == PTAssessment.INCOMPLETE) buildList {
-            if (ultimateStrength.torsionVerdict == null) add(TORSION_NOT_ASSESSED)
-            if (ultimateStrength.shearAssessed == false) add(SHEAR_NOT_ASSESSED)
+            if (ultimateStrength.torsionVerdict == null) add(PTAssessmentReason.TORSION_NOT_ASSESSED)
+            if (ultimateStrength.shearAssessed == false) add(PTAssessmentReason.SHEAR_NOT_ASSESSED)
         } else emptyList()
 }
 

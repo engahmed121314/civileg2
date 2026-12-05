@@ -2,6 +2,7 @@ package com.civileg.app.utils
 
 import android.content.Context
 import android.content.res.Configuration
+import android.content.res.Resources
 import androidx.annotation.StringRes
 import com.civileg.app.R
 import com.civileg.app.domain.calculations.base.posttensioned.PTShearRowKind
@@ -40,10 +41,15 @@ object PTShearRowText {
 
     /** The sheet's sentence: the same key, resolved in English with neutral digits. */
     fun english(context: Context, reason: PTShearRowReason?): String {
+        val numbers = args(reason).map { String.format(Locale.US, "%.2f", it) }
+        return englishResources(context).getString(key(reason?.kind), *numbers.toTypedArray())
+    }
+
+    /** The resources a sheet resolves its keys in: English, whatever the device is set to, because
+     *  PDF and DXF content is English only. */
+    fun englishResources(context: Context): Resources {
         val config = Configuration(context.resources.configuration)
         config.setLocale(Locale.ENGLISH)
-        val numbers = args(reason).map { String.format(Locale.US, "%.2f", it) }
         return context.createConfigurationContext(config).resources
-            .getString(key(reason?.kind), *numbers.toTypedArray())
     }
 }

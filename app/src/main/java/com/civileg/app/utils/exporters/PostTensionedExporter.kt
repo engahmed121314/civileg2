@@ -9,6 +9,7 @@ import com.civileg.app.domain.calculations.base.posttensioned.shearRowIsNumber
 import com.civileg.app.domain.calculations.base.posttensioned.shearRowUnit
 import com.civileg.app.domain.calculations.base.posttensioned.shearRowValue
 import com.civileg.app.utils.DxfExporter
+import com.civileg.app.utils.PTAssessmentText
 import com.civileg.app.utils.PTShearRowText
 import com.civileg.app.utils.DxfDrawable
 import com.civileg.app.utils.ExcelExporter
@@ -367,7 +368,7 @@ object PostTensionedExporter {
         // The overall row states the assessment, not the boolean: an unassessed check is INCOMPLETE
         // with its reason, never UNSAFE, and a failed check is FAIL.
         row("Overall status", result.assessment.name, "")
-        result.assessmentReasons.forEach { row("Status note", it, "") }
+        result.assessmentReasonKinds.forEach { row("Status note", PTAssessmentText.english(context, it), "") }
         result.warnings.forEach { row("Warning", it, "") }
 
         return ExcelExporter.exportTextCsv(context, fileName, sb.toString())
