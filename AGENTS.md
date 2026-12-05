@@ -24,6 +24,30 @@ powershell -File tools\emulator\Stop-Emulator.ps1
 - Before reporting UI work as done, run `Test-App.ps1` and check the screenshots
   plus `artifacts\emulator\runs\<timestamp>\report.md`.
 
+## Compile and run engine pins before you push
+
+A pin you have not compiled is not a pin. The calculation engines and the entity
+types compile and run under plain JUnit on the Java already on the box - no
+Gradle, no Android SDK, no emulator:
+
+```bash
+tools/harness/beam-harness.sh setup          # kotlinc 1.9.24 + junit 4.13.2 + hamcrest + gson into /tmp/kc
+tools/harness/beam-harness.sh beam .         # the beam slice: compile, then run its test classes
+```
+
+It works because the entity types live in `core/calculations/src/main/kotlin`,
+not under `app/src/main/java`, and the script stubs `android.os.Parcelable` so a
+`@Parcelize` data class needs neither the SDK nor the plugin. Use `compile` or
+`closure` for any other slice - the header lists the commands.
+
+**What it does not cover:** engines and entity types only. No Compose, no UI, no
+instrumentation tests, no iText PDF reporters, no Room, no Gradle. It will not
+catch what only the Android build catches, so a UI or PDF test that passes here
+proves nothing about CI. One trap that reads like a broken test rather than a
+missing jar: `kotlin-stdlib.jar` from the kotlinc distribution must be on the
+runtime classpath, or every test fails with
+`NoClassDefFoundError: kotlin/NoWhenBranchMatchedException`.
+
 ## Project facts
 
 - Root Gradle project: `SiteEngineerPro`; module `:app`; `compileSdk=36`, `minSdk=26`, `targetSdk=36`.

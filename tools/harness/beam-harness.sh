@@ -1,0 +1,161 @@
+#!/usr/bin/env bash
+# beam-harness.sh - compile and run a slice of this repo's calculation engines and tests
+# without Gradle, without an Android SDK, on the Java that is already on the box (11 here).
+#
+#   ./beam-harness.sh setup                       download kotlinc + the three jars into $KC (default /tmp/kc)
+#   ./beam-harness.sh beam   <repo>               compile the beam slice and run its three test classes
+#   ./beam-harness.sh closure <repo> <outdir> <seed.kt...>   grow a source list until kotlinc stops reporting unresolved names
+#   ./beam-harness.sh compile <repo> <outdir> <file...>      compile the given files (+ stubs) into outdir
+#   ./beam-harness.sh test    <outdir> <class...>            run JUnit 4 classes from outdir
+#
+# Paths given to closure/compile are relative to <repo> (e.g. app/src/main/java/.../ACIBeam.kt).
+set -uo pipefail
+
+KC="${KC:-/tmp/kc}"
+JAVA_BIN="${JAVA_BIN:-java}"
+KOTLINC="$KC/kotlinc/bin/kotlinc"
+JARS="$KC/junit-4.13.2.jar:$KC/hamcrest-core-1.3.jar:$KC/gson-2.10.1.jar"
+STDLIB="$KC/kotlinc/lib/kotlin-stdlib.jar"
+ROOTS=(app/src/main/java core/calculations/src/main/kotlin)
+
+fetch() { # url dest sha1
+  [ -f "$2" ] || curl -sSL -o "$2" "$1"
+  local got; got=$(sha1sum "$2" | cut -d' ' -f1)
+  [ "$got" = "$3" ] || { echo "sha1 mismatch for $2: $got != $3" >&2; exit 1; }
+  echo "ok  $2"
+}
+
+setup() {
+  mkdir -p "$KC"
+  if [ ! -x "$KOTLINC" ]; then
+    curl -sSL -o "$KC/kotlin.zip" \
+      https://github.com/JetBrains/kotlin/releases/download/v1.9.24/kotlin-compiler-1.9.24.zip
+    ( cd "$KC" && unzip -q -o kotlin.zip )
+  fi
+  fetch https://repo1.maven.org/maven2/junit/junit/4.13.2/junit-4.13.2.jar \
+        "$KC/junit-4.13.2.jar" 8ac9e16d933b6fb43bc7f576336b8f4d7eb5ba12
+  fetch https://repo1.maven.org/maven2/org/hamcrest/hamcrest-core/1.3/hamcrest-core-1.3.jar \
+        "$KC/hamcrest-core-1.3.jar" 42a25dc3219429f0e5d060061f71acb49bf010a0
+  fetch https://repo1.maven.org/maven2/com/google/code/gson/gson/2.10.1/gson-2.10.1.jar \
+        "$KC/gson-2.10.1.jar" b3add478d4382b78ea20b1671390a858002feb6c
+  echo "kotlinc: $("$KOTLINC" -version 2>&1 | head -1)"
+  echo "java:    $("$JAVA_BIN" -version 2>&1 | head -1)"
+}
+
+stubs() { # dir - android.os.Parcelable with default bodies, and the @Parcelize annotation
+  local d="$1"
+  mkdir -p "$d/android/os" "$d/kotlinx/parcelize"
+  cat > "$d/android/os/Parcelable.kt" <<'EOF'
+package android.os
+interface Parcelable {
+    fun describeContents(): Int = 0
+    fun writeToParcel(dest: Parcel, flags: Int) {}
+    interface Creator<T> {
+        fun createFromParcel(source: Parcel): T
+        fun newArray(size: Int): Array<T?>
+    }
+}
+class Parcel
+EOF
+  cat > "$d/kotlinx/parcelize/Parcelize.kt" <<'EOF'
+package kotlinx.parcelize
+@Target(AnnotationTarget.CLASS)
+@Retention(AnnotationRetention.BINARY)
+annotation class Parcelize
+EOF
+}
+
+compile() { # repo outdir file...
+  local repo="$1" out="$2"; shift 2
+  local sdir="$out/_stubs"
+  mkdir -p "$out"; stubs "$sdir"
+  local list=()
+  local f
+  for f in "$@"; do list+=("$repo/$f"); done
+  list+=("$sdir/android/os/Parcelable.kt" "$sdir/kotlinx/parcelize/Parcelize.kt")
+  "$KOTLINC" -J-Xmx1200m -nowarn -cp "$JARS" -d "$out" "${list[@]}"
+}
+
+closure() { # repo outdir seed...
+  local repo="$1" out="$2"; shift 2
+  local sdir="$out/_stubs"
+  mkdir -p "$out"; stubs "$sdir"
+  python3 - "$repo" "$out" "$sdir" "$KC" "$JARS" "$@" <<'PY'
+import os, re, subprocess, sys
+repo, out, sdir, kc, jars = sys.argv[1:6]
+seeds = sys.argv[6:]
+roots = [repo + "/app/src/main/java", repo + "/core/calculations/src/main/kotlin"]
+BLACK = {"BeamDrawingPackageBuilder.kt","WaffleBeamDesign.kt","PileFoundationDesign.kt","ShearWallDesign.kt",
+         "FlatSlabDesign.kt","WaffleSlabDesign.kt","WaffleHeadCalc.kt","WaffleRibCalc.kt","StrapFootingDesign.kt"}
+space = [os.path.join(dp, f) for r in roots for dp, _, fs in os.walk(r)
+         for f in fs if f.endswith(".kt") and f not in BLACK]
+files = [os.path.join(repo, s) for s in seeds]
+files += [sdir + "/android/os/Parcelable.kt", sdir + "/kotlinx/parcelize/Parcelize.kt"]
+kotlinc = kc + "/kotlinc/bin/kotlinc"
+for it in range(6):
+    p = subprocess.run([kotlinc, "-J-Xmx1200m", "-nowarn", "-cp", jars, "-d", out] + sorted(set(files)),
+                       capture_output=True, text=True)
+    errs = p.stderr
+    missing = set(re.findall(r"unresolved reference: (\w+)", errs)) | set(re.findall(r"Unresolved reference '(\w+)'", errs))
+    print("iter %d files %d errors %d missing %d" % (it, len(files), errs.count("error:"), len(missing)), file=sys.stderr)
+    if not missing:
+        break
+    added = 0
+    for name in sorted(missing):
+        pat = re.compile(r"(class|object|interface|typealias|fun|val)\s+" + re.escape(name) + r"\b")
+        for f in space:
+            if f in files: continue
+            if pat.search(open(f, encoding="utf-8", errors="ignore").read()):
+                files.append(f); added += 1; break
+    if added == 0:
+        print("unresolved with no declaring file: %s" % sorted(missing)[:12], file=sys.stderr); break
+for f in sorted(set(files)):
+    if "/_stubs/" in f: continue
+    print(f[len(repo)+1:])
+PY
+}
+
+test() { # outdir class...
+  local out="$1"; shift
+  "$JAVA_BIN" -cp "$out:$STDLIB:$JARS" org.junit.runner.JUnitCore "$@"
+}
+
+beam() { # repo [outdir]
+  local repo="$1" out="${2:-/tmp/harness-out/beam}"
+  rm -rf "$out"
+  # The beam slice: the two engines and what they need, plus the three test classes.
+  compile "$repo" "$out" \
+    app/src/main/java/com/civileg/app/domain/calculations/InputGuard.kt \
+    app/src/main/java/com/civileg/app/domain/calculations/aci/ACIBeam.kt \
+    app/src/main/java/com/civileg/app/domain/calculations/sbc/SBCBeam.kt \
+    app/src/main/java/com/civileg/app/domain/calculations/base/BeamDesign.kt \
+    app/src/main/java/com/civileg/app/domain/calculations/base/SlabSupportCondition.kt \
+    app/src/main/java/com/civileg/app/domain/calculations/beam/BeamBarLayout.kt \
+    app/src/main/java/com/civileg/app/domain/calculations/beam/BeamRowFit.kt \
+    app/src/main/java/com/civileg/app/domain/calculations/beam/RcDevelopmentLength.kt \
+    core/calculations/src/main/kotlin/com/civileg/app/domain/entities/BeamEntities.kt \
+    core/calculations/src/main/kotlin/com/civileg/app/domain/entities/CodeReference.kt \
+    core/calculations/src/main/kotlin/com/civileg/app/domain/entities/ColumnEntities.kt \
+    core/calculations/src/main/kotlin/com/civileg/app/domain/entities/CommonEntities.kt \
+    core/calculations/src/main/kotlin/com/civileg/app/domain/entities/DesignCode.kt \
+    core/calculations/src/main/kotlin/com/civileg/app/domain/entities/LoadCombination.kt \
+    core/calculations/src/main/kotlin/com/civileg/app/domain/entities/RebarInventory.kt \
+    core/calculations/src/main/kotlin/com/civileg/app/domain/entities/ReinforcementResult.kt \
+    app/src/test/java/com/civileg/app/domain/calculations/aci/ACIBeamTest.kt \
+    app/src/test/java/com/civileg/app/domain/calculations/sbc/SBCBeamTest.kt
+  # Add app/src/test/java/com/civileg/app/domain/calculations/beam/BeamDesignCodePinsTest.kt
+  # once that branch is on master; it is not there yet, and a missing seed file fails the compile.
+  echo "--- running"
+  test "$out" com.civileg.app.domain.calculations.aci.ACIBeamTest \
+               com.civileg.app.domain.calculations.sbc.SBCBeamTest
+}
+
+cmd="${1:-}"; shift || true
+case "$cmd" in
+  setup)   setup ;;
+  compile) compile "$@" ;;
+  closure) closure "$@" ;;
+  test)    test "$@" ;;
+  beam)    beam "$@" ;;
+  *) sed -n '2,16p' "$0"; exit 1 ;;
+esac
