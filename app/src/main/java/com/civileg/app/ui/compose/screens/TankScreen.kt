@@ -466,7 +466,8 @@ fun TankScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
-                                // Only computed checks are listed: a check with an incomplete basis has no row here.
+                                // Only computed checks are listed: a check with an incomplete basis has no row
+                                // here, and is named with its reason below the rows instead of being dropped.
                                 res.safetyChecks.filter { !it.notAssessed }.forEach { check ->
                                     Row(
                                         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
@@ -485,6 +486,21 @@ fun TankScreen(
                                             fontSize = AppFontSize.Small,
                                             fontWeight = FontWeight.Bold,
                                             color = if (check.isSafe) Color(0xFF2E7D32) else Color.Red
+                                        )
+                                    }
+                                }
+                                val notRun = res.safetyChecks.filter { it.notAssessed }
+                                if (notRun.isNotEmpty()) {
+                                    Spacer(Modifier.height(8.dp))
+                                    notRun.forEach { check ->
+                                        AppText(
+                                            stringResource(
+                                                R.string.fs_checks_not_run,
+                                                check.name + (if (check.description.isNotBlank()) ": " + check.description else "")
+                                            ),
+                                            fontSize = AppFontSize.Small,
+                                            color = Color(0xFFF57C00),
+                                            modifier = Modifier.padding(vertical = 1.dp)
                                         )
                                     }
                                 }
