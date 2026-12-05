@@ -138,7 +138,12 @@ data class PrestressLosses(
 enum class SupportCondition : Parcelable { 
     SIMPLY_SUPPORTED, 
     CONTINUOUS, 
-    CANTILEVER 
+    CANTILEVER,
+    // Table 9.3.1.1 prints its own row for a member continuous at one end and simply supported at
+    // the other (l/18.5 for beams). It was missing, so a propped beam was checked on the simply
+    // supported row. Appended last so the existing ordinals, and anything that serialises them,
+    // do not shift.
+    ONE_END_CONTINUOUS
 }
 
 /**
