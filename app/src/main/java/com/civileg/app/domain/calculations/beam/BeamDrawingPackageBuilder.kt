@@ -135,7 +135,7 @@ object BeamDrawingPackageBuilder {
                     shapeParams = BbsShapeParams(a = spanMm),
                     startLocationMm = 0.0,
                     endLocationMm = spanMm,
-                    clause = "ECP 203 §4-2-4 / ACI 318 §9.7.6"
+                    clause = "skin reinforcement: clause not verified"
                 )
             )
         }

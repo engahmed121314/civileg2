@@ -12,23 +12,15 @@ class ECPBeam : BeamDesign {
     companion object {
         private const val GAMMA_C = 1.5      // معامل أمان الخرسانة
         private const val GAMMA_S = 1.15     // معامل أمان الحديد
-        // ECP 203-2025 Table 4-1: maximum neutral axis depth ratio c_max/d by steel grade (fy, N/mm2), tension steel only.
-        // fy is not tabulated at every grade; values between rows are linearly interpolated (labelled in the notes).
-        private val CMAX_OVER_D_TABLE_4_1 = listOf(240.0 to 0.50, 350.0 to 0.45, 400.0 to 0.42, 420.0 to 0.41, 500.0 to 0.39, 600.0 to 0.36, 700.0 to 0.33)
+        // ECP 203-2025 Table 4-1 (c_max/d, Rmax and mu_max by fy) is held in [ECP2025FlexureLimits], which the slab and
+        // tank engines also read; the beam reads the same printed rows through these delegates so the table has one copy.
+        fun cMaxOverD(fy: Double): Double = ECP2025FlexureLimits.cMaxOverD(fy)
+        /** Rmax / gamma_c of Table 4-1 (Eq 4-4: Mu,max = Rmax fcu b d^2 / gamma_c), read from the printed Rmax column. */
+        fun kMax(fy: Double): Double = ECP2025FlexureLimits.kMax(fy)
+        /** mu_max of Table 4-1 / Eq 4-5, read from the printed mu_max column. */
+        fun muMax(fcu: Double, fy: Double): Double = ECP2025FlexureLimits.muMax(fcu, fy)
         // ECP 203-2025 4-1-2-1 item 9: equivalent rectangular block a = 0.8 c
         private const val BLOCK_DEPTH_FACTOR = 0.8
-        fun cMaxOverD(fy: Double): Double {
-            val t = CMAX_OVER_D_TABLE_4_1
-            if (fy <= t.first().first) return t.first().second
-            if (fy >= t.last().first) return t.last().second
-            val i = t.indexOfLast { it.first <= fy }
-            val (f0, c0) = t[i]; val (f1, c1) = t[i + 1]
-            return c0 + (c1 - c0) * (fy - f0) / (f1 - f0)
-        }
-        /** Rmax / gamma_c of Table 4-1 (Eq 4-4: Mu,max = Rmax fcu b d^2 / gamma_c), derived from c_max/d and the 0.8 c stress block. */
-        fun kMax(fy: Double): Double { val u = BLOCK_DEPTH_FACTOR * cMaxOverD(fy); return (0.67 / GAMMA_C) * u * (1.0 - u / 2.0) }
-        /** mu_max of Table 4-1 / Eq 4-5: (0.67 fcu / gamma_c)(a_max/d) / (fy / gamma_s). */
-        fun muMax(fcu: Double, fy: Double): Double = (0.67 * fcu / GAMMA_C) * (BLOCK_DEPTH_FACTOR * cMaxOverD(fy)) / (fy / GAMMA_S)
         /** Minimum steel ratio, ECP 203-2025 Eq 4-9 with the clause's percentage floors; the rule itself lives in [EcpMinSteel]. */
         fun muMinEq49(fcu: Double, fy: Double): Double = EcpMinSteel.ratioEq49(fcu, fy)
         fun muMinFloor(fcu: Double, fy: Double): Double = EcpMinSteel.floorRatio(fcu, fy)
@@ -283,6 +275,9 @@ class ECPBeam : BeamDesign {
         // the lower of the two continuous values.
         val basicRatio = when (supportCondition) {
             SupportCondition.SIMPLY_SUPPORTED -> 12.0
+            // ECP 203 prints no one-end-continuous row in the table implemented here, so the
+            // stricter simply supported row is used and the check is never looser than the code.
+            SupportCondition.ONE_END_CONTINUOUS -> 12.0
             SupportCondition.CONTINUOUS -> 14.0
             SupportCondition.CANTILEVER -> 5.0
         }
@@ -480,8 +475,12 @@ class ECPBeam : BeamDesign {
             val fs = fy / GAMMA_S
             val asReq = Mu / (fs * leverArm)
             
-            // تطبيق الحد الأدنى
-            val minSteel = max(0.26 * sqrt(fcu) / fy, 0.0013) * b * d
+            // تطبيق الحد الأدنى — ECP 203-2025 Eq 4-9 on b x d, with the clause's percentage floor on the gross
+            // section b x h; both live in [EcpMinSteel] (same rule as EcpMinSteel.beamArea for a section of depth h).
+            val minSteel = max(
+                EcpMinSteel.ratioEq49(fcu, fy) * b * d,
+                EcpMinSteel.floorRatio(fcu, fy) * b * depth
+            )
             val asFinal = max(asReq, minSteel)
             
             notes.add("K ≤ K_bal → Singly reinforced section is sufficient")
@@ -555,8 +554,12 @@ class ECPBeam : BeamDesign {
         // مساحة حديد الشد الكلية
         val AsTotal = As1 + As2
         
-        // تطبيق الحد الأدنى
-        val minSteel = max(0.26 * sqrt(fcu) / fy, 0.0013) * b * d
+        // تطبيق الحد الأدنى — ECP 203-2025 Eq 4-9 on b x d, with the clause's percentage floor on the gross
+        // section b x h; both live in [EcpMinSteel] (same rule as EcpMinSteel.beamArea for a section of depth h).
+        val minSteel = max(
+            EcpMinSteel.ratioEq49(fcu, fy) * b * d,
+            EcpMinSteel.floorRatio(fcu, fy) * b * depth
+        )
         val asFinal = max(AsTotal, minSteel)
         
         // اختيار الأسياخ

@@ -65,7 +65,35 @@ class BeamValidationUiTest {
   return sb.toString()
  }
  private fun reveal(m:SemanticsMatcher) {
-  rule.onAllNodes(hasScrollAction())[0].performScrollToNode(m);rule.waitForIdle()
+  // The export ACTION_VIEW can transiently remove the compose hierarchy (viewer in front / recreate).
+  // Press Back only when no scrollable hierarchy is present, then retry the scroll until it lands.
+  rule.waitUntil(20000){
+   if(runCatching{rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes()}.getOrDefault(emptyList()).isEmpty()){
+    runCatching{InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)}
+    false
+   }else runCatching{rule.onAllNodes(hasScrollAction())[0].performScrollToNode(m);true}.getOrDefault(false)
+  }
+  rule.waitForIdle()
+ }
+ private fun hasScrollableRoot():Boolean =
+  runCatching {rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes().isNotEmpty()}.getOrDefault(false)
+ /** BeamViewModel.exportToPdf writes the file on IO and only then posts openPdf + onComplete + isExporting=false to Main,
+  *  and the PDF button is enabled only while isExporting is false. So an enabled PDF button proves the viewer intent has
+  *  already been fired. Waiting on the finished file alone returned before that intent, the monitor was removed, and the
+  *  viewer then opened for real: that is the "No compose hierarchies found" at the next reveal. */
+ private fun awaitExportSettled(ms:Long) {
+  runCatching {rule.waitUntil(ms) {
+   rule.onAllNodesWithText(ar(R.string.pdf_report)).fetchSemanticsNodes()
+    .any {!it.config.contains(SemanticsProperties.Disabled)}
+  }}
+ }
+ /** Reports the real cause when another app took the screen, instead of the opaque missing-hierarchy error. */
+ private fun awaitAppInFront(ms:Long) {
+  runCatching {rule.waitUntil(ms) {hasScrollableRoot()}}
+  assertTrue(
+   "MainActivity is not in front: no compose root with a scrollable node. The PDF viewer opened and took the screen.",
+   hasScrollableRoot()
+  )
  }
  @Test fun invalidInputsAreRejectedAndEditsRemovePreviousResults() {
   rule.waitForIdle()
@@ -112,7 +140,11 @@ class BeamValidationUiTest {
    android.content.IntentFilter(android.content.Intent.ACTION_VIEW).apply {addDataType("application/pdf")},null,true)
   val pdf=try {
    reveal(hasText(ar(R.string.pdf_report)));pdfClicks++;rule.onNodeWithText(ar(R.string.pdf_report)).performClick()
-   awaitNewBeamPdf(documents,before,60_000)
+   val f=awaitNewBeamPdf(documents,before,60_000)
+   // The finished file appears before the app fires ACTION_VIEW. Keep the monitor registered until the export has posted
+   // its main-thread completion, otherwise the viewer intent lands after removeMonitor and the viewer takes the screen.
+   if(f!=null) awaitExportSettled(30_000)
+   f
   } finally {InstrumentationRegistry.getInstrumentation().removeMonitor(viewer)}
   val issued=pdf ?: run {
    val d=diag(documents,before)
@@ -123,6 +155,7 @@ class BeamValidationUiTest {
   assertTrue("Beam PDF has no not-fully-checked status banner",text.contains("NOT FULLY CHECKED")||text.contains("also not assessed"))
   assertTrue("Beam PDF claims compliance while acceptance is incomplete",!text.contains("Design Complies with Code"))
   File(out,"pdf-status.txt").writeText("Actual Beam PDF button invoked. PDF issued (${issued.name}) with a not-fully-checked status banner; no compliance claim. Not engineering acceptance.\n")
+  awaitAppInFront(10_000)
   reveal(hasTestTag("field_width"));rule.onNodeWithTag("field_width").performTextReplacement("300")
   rule.waitForIdle();rule.onNodeWithText(ar(R.string.beam_results_economy)).assertDoesNotExist()
   File(ctx.filesDir,"drawing-samples/beam").apply{mkdirs()}.resolve("validation.txt").writeText(
