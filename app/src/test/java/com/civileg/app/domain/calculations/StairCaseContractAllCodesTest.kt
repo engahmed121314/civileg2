@@ -95,18 +95,19 @@ class StairDeflectionTable731Test {
         lane.designStaircase(StaircaseInput(span = 3.0, totalRise = 1.8, stairWidth = 1.2, waistThickness = t, fcu = 25.0, fy = fy))
             .safetyChecks.first { it.name.startsWith("Deflection") }
 
-    @Test
-    fun `ACI and SBC report a sourced span-depth row and keep the not-computed note`() {
-        for (lane in listOf<StaircaseDesign>(ACIStaircase(), SBCStaircase())) {
-            val r = lane.designStaircase(StaircaseInput(span = 3.0, totalRise = 1.8, stairWidth = 1.2, waistThickness = 200.0, fcu = 25.0, fy = 420.0))
-            assertTrue(r.codeNotes.any { it.contains("Deflection is not computed") })
-            val sbc = true  // ACI and SBC both report a real pass/fail now
-            assertEquals(20.0, check(lane, 200.0).limit, 1e-9)
-            assertEquals(20.0 / (0.4 + 360.0 / 700.0), check(lane, 200.0, 360.0).limit, 1e-9)
-            // SBC: hand value 3000/200 = 15 <= 20 passes; ACI keeps its flagged row
-            check(lane, 200.0).let { assertTrue(it.value <= it.limit && (if (sbc) it.isSafe && !it.notAssessed else it.notAssessed && !it.isSafe)) }
-            val thin = check(lane, 120.0)   // 3000/120 = 25 > 20
-            assertTrue(!thin.isSafe && (sbc || thin.name.contains("NOT ASSESSED")))
-        }
+    /** The span-depth row is a real pass or fail in this lane, not a flagged row that cannot fail. */
+    private fun assertSpanDepthRowDecides(lane: StaircaseDesign) {
+        val r = lane.designStaircase(StaircaseInput(span = 3.0, totalRise = 1.8, stairWidth = 1.2, waistThickness = 200.0, fcu = 25.0, fy = 420.0))
+        assertTrue(r.codeNotes.any { it.contains("Deflection is not computed") })
+        assertEquals(20.0, check(lane, 200.0).limit, 1e-9)
+        assertEquals(20.0 / (0.4 + 360.0 / 700.0), check(lane, 200.0, 360.0).limit, 1e-9)
+        // Hand value 3000/200 = 15 <= 20 passes, and the row is assessed rather than flagged.
+        check(lane, 200.0).let { assertTrue(it.value <= it.limit && it.isSafe && !it.notAssessed) }
+        // 3000/120 = 25 > 20 fails the same row.
+        assertTrue(!check(lane, 120.0).isSafe)
     }
+
+    @Test fun `the ACI span-depth row decides on its own limit`() = assertSpanDepthRowDecides(ACIStaircase())
+
+    @Test fun `the SBC span-depth row decides on its own limit`() = assertSpanDepthRowDecides(SBCStaircase())
 }
