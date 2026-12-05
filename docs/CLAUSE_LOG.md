@@ -5,6 +5,36 @@ the test is written. The official ASCE 7-16 text is paywalled and was not
 opened; the sources below are public reproductions or engineering publications
 that quote the clause/tables. The nature of each source is stated explicitly.
 
+## Reading a rule out of the ECP 203-2025 scan (procedure, 2026-12-05)
+
+The ECP 203-2025 source is an image scan. Clause numbers print with the digit
+run reversed, so a heading is not evidence of a clause number. Find the rule in
+the body text first; use the number only as a cross-check.
+
+1. **Search the body, not the number.** Render the page and read the sentence
+   that carries the value. Page offsets in the scan: printed page = PDF page
+   minus 80 in chapter 4, minus 191 in chapter 6.
+2. **Fix the reversal with a run of consecutive headings.** On printed 4-72 and
+   4-73 the headings read left-to-right `4-2-3-4`, `5-2-3-4`, `6-2-3-4`,
+   `7-2-3-4`; they are 4-3-2-4 to 4-3-2-7. The leftmost printed segment is the
+   last logical segment. One heading alone proves nothing; four in a row do.
+3. **Corroborate with the clause's own cross-references.** Printed 4-73, item
+   هـ of 4-3-2-4 cites البند 4-3-2-6 and الجدول 4-11; printed 4-73, 4-3-2-6
+   cites البند 4-3-2-7 and المعادلة 4-88. Where a contents page exists it
+   outranks a heading. Chapter 4 has no sub-clause contents page in this
+   edition (it opens at printed 4-1 with body text), so do not cite one that is
+   not there.
+4. **A number already in the engine is a lead, not evidence.** Commit f70e994c
+   cited "clause 4-3-2-4 e-1" for the 0.15 %..0.30 % minimum-steel band.
+   4-3-2-4 is the crack-width exemption clause on printed 4-72 and its item هـ
+   has no sub-item ١. The band is printed on 4-75 in 4-3-2-7 item هـ-١: 0.15 %
+   below 200 mm, 0.30 % above 600 mm, linear between, per face, per direction.
+   Same letter and item, wrong clause number: searching by the number alone
+   deleted a printed rule.
+5. **Record the printed page with every value.** A row that cites an ECP clause
+   carries its printed page (for example "printed 4-75", "printed 6-62") so the
+   next reader re-renders one page instead of repeating the search.
+
 All rows accessed: **2026-11-19**.
 
 | ID | Clause / value | Source (accessed 2026-11-19) | Status |
