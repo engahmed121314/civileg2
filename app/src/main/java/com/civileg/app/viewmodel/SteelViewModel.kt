@@ -33,6 +33,19 @@ internal fun steelMemberPdfStatus(res: SteelMemberResult): String = when {
     else -> "CHECK PASSES (PRELIMINARY)"
 }
 
+/**
+ * Profiles whose name, type label or code reference contains every word of [query], ignoring case. The profile
+ * name ("IPE 300") is sectionName; displayName is only the type label ("I/H Section"), the same for every I profile.
+ */
+internal fun steelSectionMatches(sections: List<SteelSectionType>, query: String): List<SteelSectionType> {
+    val words = query.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+    if (words.isEmpty()) return emptyList()
+    return sections.filter { s ->
+        val hay = "${s.sectionName} ${s.displayName} ${s.codeReference}"
+        words.all { hay.contains(it, ignoreCase = true) }
+    }
+}
+
 @HiltViewModel
 class SteelViewModel @Inject constructor(
     private val repository: DesignRepository,
@@ -99,7 +112,7 @@ class SteelViewModel @Inject constructor(
             return
         }
         val all = sectionLibrary.values.flatten()
-        _searchResults.value = all.filter { it.displayName.contains(query, ignoreCase = true) }
+        _searchResults.value = steelSectionMatches(all, query)
     }
 
     fun calculateSteelMember(
