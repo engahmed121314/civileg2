@@ -63,6 +63,7 @@ import com.civileg.app.domain.calculations.aci.SteelFlexuralResult
 import com.civileg.app.domain.calculations.ecp.BoltDesignResult
 import com.civileg.app.domain.calculations.ecp.BlockShearResult
 import com.civileg.app.domain.calculations.ecp.EcpWeldJoint
+import com.civileg.app.domain.calculations.ecp.EcpFilletWeld
 import com.civileg.app.domain.calculations.ecp.SteelConnectionDesign
 import com.civileg.app.domain.calculations.ecp.SteelBasePlateDesign
 import com.civileg.app.domain.calculations.steel.SteelCodeEdition
@@ -1303,6 +1304,10 @@ fun WeldDesignTab(viewModel: SteelViewModel) {
     var fuPlate by remember { mutableStateOf("400") }
     var weldJoint by remember { mutableStateOf(EcpWeldJoint.LAP) }
     var expandedJoint by remember { mutableStateOf(false) }
+    // Table 9.6 reads the minimum fillet size on the thicker part joined, so the card needs that thickness under ECP.
+    var quickThickness by remember { mutableStateOf("10") }
+    // Required minimum size when the leg entered is under it; non-null means the card prints no capacity.
+    var quickMinSizeRefusal by remember { mutableStateOf<Double?>(null) }
 
     LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item { SteelModuleSectionHeader(stringResource(R.string.steel_weld_design_header), R.drawable.ic_frame) }
@@ -1344,6 +1349,8 @@ fun WeldDesignTab(viewModel: SteelViewModel) {
                         // Eq 9.7 takes the base metal Fu, and 9.6.4.2 takes the smaller ultimate strength of the two
                         // connected elements, so this is the user's own entry for that smaller value.
                         SteelInputField(fuPlate, stringResource(R.string.steel_fu_plate_hint), { fuPlate = it }, Modifier.fillMaxWidth())
+                        // Table 9.6: the minimum leg follows the thicker part joined.
+                        SteelInputField(quickThickness, stringResource(R.string.steel_plate_thickness_hint), { quickThickness = it }, Modifier.fillMaxWidth())
                         AppText(stringResource(R.string.steel_weld_joint), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Medium)
                         ExposedDropdownMenuBox(
                             expanded = expandedJoint,
@@ -1365,7 +1372,7 @@ fun WeldDesignTab(viewModel: SteelViewModel) {
                                 EcpWeldJoint.entries.forEach { joint ->
                                     DropdownMenuItem(
                                         text = { AppText(joint.displayName) },
-                                        onClick = { weldJoint = joint; expandedJoint = false; capacity = 0.0 }
+                                        onClick = { weldJoint = joint; expandedJoint = false; capacity = 0.0; quickMinSizeRefusal = null }
                                     )
                                 }
                             }
@@ -1383,17 +1390,24 @@ fun WeldDesignTab(viewModel: SteelViewModel) {
                     val ln = ConnectionDemandInput.positiveOrNull(weldLength)
                     val fu = ConnectionDemandInput.positiveOrNull(fuPlate)
                     val fuNeeded = selectedCode == DesignCode.ECP
+                    val thick = if (fuNeeded) ConnectionDemandInput.positiveOrNull(quickThickness) else null
                     quickWeldProblem = when {
                         sz == null -> ConnectionInputProblem.WELD_SIZE
                         ln == null -> ConnectionInputProblem.WELD_LENGTH
                         fuNeeded && fu == null -> ConnectionInputProblem.FU_PLATE
+                        fuNeeded && thick == null -> ConnectionInputProblem.PLATE_THICKNESS
                         else -> null
                     }
-                    if (sz != null && ln != null && (!fuNeeded || fu != null)) {
+                    if (sz != null && ln != null && (!fuNeeded || (fu != null && thick != null))) {
                         calcWeldSize = sz
                         calcWeldLength = ln
-                        capacity = viewModel.calculateWeldCapacity(sz, ln, selectedElectrode, selectedCode, fu, weldJoint)
+                        // Table 9.6: a leg under the minimum for the thicker part joined is not a permitted weld, so the
+                        // card prints the refusal and the required size and no capacity.
+                        val refused = if (fuNeeded && thick != null) EcpFilletWeld.refusedMinimumSize(sz, thick) else null
+                        quickMinSizeRefusal = refused
+                        capacity = if (refused != null) 0.0 else viewModel.calculateWeldCapacity(sz, ln, selectedElectrode, selectedCode, fu, weldJoint)
                     } else {
+                        quickMinSizeRefusal = null
                         capacity = 0.0  // no result for a connection the user did not describe
                     }
                 },
@@ -1401,6 +1415,17 @@ fun WeldDesignTab(viewModel: SteelViewModel) {
             )
             quickWeldProblem?.let { problem ->
                 AppText(stringResource(problem.messageRes()), color = MaterialTheme.colorScheme.error, fontSize = AppFontSize.Medium, modifier = Modifier.padding(top = 6.dp))
+            }
+        }
+
+        quickMinSizeRefusal?.let { required ->
+            item {
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.4f))) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        ResultRow(stringResource(R.string.steel_weld_min_size_required), "${String.format("%.1f", required)} mm")
+                        AppTextBlock(stringResource(R.string.steel_weld_capacity_withheld), fontSize = AppFontSize.Caption, color = Color.Red)
+                    }
+                }
             }
         }
 
