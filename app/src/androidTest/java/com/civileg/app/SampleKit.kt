@@ -270,8 +270,8 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
     }
 
     private val aliases = listOf(
-        "NOT ASSESSED: this case cannot be verified here" to "غير مُقيّم: لا يمكن التحقق من هذه الحالة هنا",
-        "NOT ASSESSED" to "غير مُقيّم",
+        "Not computed: this case cannot be verified here" to "لم يُحسب: لا يمكن التحقق من هذه الحالة هنا",
+        "Not computed" to "لم يُحسب",
         "FAIL" to "\u063a\u064a\u0631 \u0645\u0637\u0627\u0628\u0642",
         "UNSAFE (FAIL)" to "غير آمن (فشل)")
     private fun norm(t: String) = t.replace(Regex("\\s+"), "")
