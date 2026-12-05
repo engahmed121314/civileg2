@@ -2583,7 +2583,9 @@ object ElementDxfDrawings {
                 "COVER ${fmt(c)} mm AS USED IN THE CALC (CODE COVER NOT VERIFIED).",
                 "PAD BARS: ${pad1.bars} EACH WAY IN PAD 1, ${pad2.bars} EACH WAY IN PAD 2, STRAIGHT BETWEEN COVERS.",
                 "STRAP BARS RUN THE COLUMN SPACING, NO ANCHORAGE DRAWN: DETAILER. PRELIMINARY."
-            ),
+            ) + (if (code == "ECP" && (fyMpa <= 0.0 || fcuMpa <= 0.0))
+                listOf("STOCK LAPS: NOT DRAWN (fy AND fcu ARE NOT ON THE RECORD THIS SHEET WAS BUILT FROM)")
+            else emptyList()),
             topGap = th * 4.0
         )
     }
