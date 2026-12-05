@@ -231,6 +231,19 @@ class ACIBeamTest {
         )
     }
 
+    @Test
+    fun flexure_notTensionControlled_reportsReducedPhi() {
+        // 480 kN.m on 300 x 600 at fcu 30 / fy 400 pushes rho past the tension-controlled limit, so the capacity
+        // must be quoted at the strain-based phi of Table 21.2.2, not 0.90.
+        val r = beam.calculateFlexureReinforcement(
+            FCU, FY, WIDTH, EFF_DEPTH, TOTAL_DEPTH, 480.0, LoadCombination.DEAD_LIVE
+        )
+        assertTrue("must say the section is not tension-controlled",
+            r.warnings.any { it.contains("not tension-controlled") })
+        assertTrue("the capacity note must name Table 21.2.2",
+            r.codeNotes.any { it.contains("Table 21.2.2") })
+    }
+
     // ══════════════════════════════════════════════════════════════════════
     // 6. Deflection — happy path
     // ══════════════════════════════════════════════════════════════════════

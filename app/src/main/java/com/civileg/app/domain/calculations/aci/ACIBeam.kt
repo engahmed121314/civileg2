@@ -108,11 +108,23 @@ class ACIBeam : BeamDesign {
         // Calculate actual moment capacity for verification
         val a = if (fc > 0) astProvided * fy / (0.85 * fc * width) else 0.0
         val Mn = astProvided * fy * (dCap - a / 2)
-        val capacity = PHI_FLEXURE * Mn / 1e6  // kN.m
+        // Strength reduction factor from the strain in the tension steel (ACI 318 21.2.2, Table 21.2.2):
+        // phi = 0.65 + 0.25 (eps_t - eps_y) / (0.005 - eps_y), 0.65 to 0.90, eps_y = fy/Es.
+        // A section past the tension-controlled limit has already failed above; quoting 0.90 there put a
+        // capacity on screen that the code does not allow on the section the page had just failed.
+        val cForStrain = if (beta1 > 0) a / beta1 else 0.0
+        val epsT = if (cForStrain > 0) 0.003 * (dCap - cForStrain) / cForStrain else 0.0
+        val epsY = fy / 200000.0
+        val phiFlexure = if (epsT >= 0.005) PHI_FLEXURE else
+            (0.65 + 0.25 * (epsT - epsY) / (0.005 - epsY)).coerceIn(0.65, PHI_FLEXURE)
+        if (phiFlexure < PHI_FLEXURE - 1e-9) {
+            warnings.add("Section is not tension-controlled (eps_t = ${"%.4f".format(epsT)} < 0.005): the capacity uses phi = ${"%.3f".format(phiFlexure)}, not 0.90 (ACI 318 Table 21.2.2)")
+        }
+        val capacity = phiFlexure * Mn / 1e6  // kN.m
         val utilizationRatio = if (capacity > 0) designMoment / capacity else 2.0
         
         codeNotes.add(CodeReference.ACI.BEAM_FLEXURE)
-        codeNotes.add("φ = $PHI_FLEXURE for tension-controlled sections")
+        codeNotes.add("phi = ${"%.3f".format(phiFlexure)} from eps_t = ${"%.4f".format(epsT)} (ACI 318 Table 21.2.2: 0.90 when eps_t >= 0.005)")
         
         // حساب عمق المحور المحايد: c = a / β1
         val beta1ForNA = calculateBeta1(fc)
