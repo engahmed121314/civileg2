@@ -161,7 +161,15 @@ class WallOpeningValidationTest {
     }
 
     @Test
-    fun `result without a recorded snapshot is left alone`() {
-        assertFalse(shouldInvalidateWallOpeningResult(true, null, snapshot.copy(fcu = "30")))
+    fun `result without a recorded snapshot is invalidated`() {
+        // After an Activity recreation the ViewModel still holds the result but the screen's snapshot is gone:
+        // no edit could be detected, so the result must not stay on screen. Edited or not, it is cleared.
+        assertTrue(shouldInvalidateWallOpeningResult(true, null, snapshot.copy(fcu = "30")))
+        assertTrue(shouldInvalidateWallOpeningResult(true, null, snapshot))
+    }
+
+    @Test
+    fun `no result and no snapshot is nothing to invalidate`() {
+        assertFalse(shouldInvalidateWallOpeningResult(false, null, snapshot))
     }
 }

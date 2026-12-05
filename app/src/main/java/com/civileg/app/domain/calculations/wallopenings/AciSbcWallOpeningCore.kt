@@ -161,6 +161,10 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
         )
 
         val warnList = mutableListOf<Warn>()
+        // Every warning is added through this: text (display = English twin on this lane) and kind are one element.
+        fun warnK(kind: WallOpeningDesign.WarningKind, text: String, at: Int = -1) {
+            if (at < 0) warnList += Warn(text, text, kind) else warnList.add(at, Warn(text, text, kind))
+        }
         val steps = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
@@ -209,7 +213,7 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
         val status: WallOpeningDesign.Status
         var util = 0.0
         if (noSection) {
-            warnEn(warnList, "Lintel depth above the opening is too small (h = ${fmt(h)} mm) for cover, stirrup and bar. Increase the distance between the opening and the top of the wall.")
+            warnK(WallOpeningDesign.WarningKind.FAILURE, "Lintel depth above the opening is too small (h = ${fmt(h)} mm) for cover, stirrup and bar. Increase the distance between the opening and the top of the wall.")
             status = WallOpeningDesign.Status.FAIL
         } else if (deep) {
             // STRUT_AND_TIE mode: 9.9.1.3 sends deep beams to Chapter 23, not implemented here.
@@ -219,13 +223,13 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
             steps.add("Dimensional limit (${lane.pDeepLimit}): Vu = ${fmt1(vuKn)} kN <= phi*0.83*sqrt(fc')*bw*d = ${fmt1(limitN / 1000.0)} kN (phi = 0.75, ${lane.pPhi})")
             status = if (vuKn * 1000.0 > limitN) {
                 val vuMsg = "Vu = ${fmt1(vuKn)} kN exceeds phi*0.83*sqrt(fc')*bw*d = ${fmt1(limitN / 1000.0)} kN (${lane.pDeepLimit}): increase wall thickness, lintel depth or fc'."
-                warnList.add(0, Warn(vuMsg, vuMsg))
+                warnK(WallOpeningDesign.WarningKind.FAILURE, vuMsg, at = 0)
                 WallOpeningDesign.Status.FAIL
             } else {
                 WallOpeningDesign.Status.NOT_ASSESSED
             }
             val deepMsg = "Lintel is a deep beam (${lane.pDeepScreen}): design by strut-and-tie per 9.9.1.3 / Chapter 23 is required and is not implemented here. The 9.9.2.1 dimensional check still applies and can FAIL."
-            warnList.add(if (status == WallOpeningDesign.Status.FAIL) 1 else 0, Warn(deepMsg, deepMsg))
+            warnK(WallOpeningDesign.WarningKind.NOT_ASSESSED, deepMsg, at = if (status == WallOpeningDesign.Status.FAIL) 1 else 0)
             util = if (limitN > 0.0) vuKn * 1000.0 / limitN else Double.POSITIVE_INFINITY
         } else {
             tr!!
@@ -233,11 +237,11 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
             steps.add("d = ${fmt(h)} - ${fmt(cover)} - ${fmt(tr.stirrupDia)} - ${fmt(tr.barDia)}/2 = ${fmt1(tr.d)} mm")
             steps.add("Bottom bars: ${tr.bars.numberOfBars}T${tr.barDia.toInt()} = ${fmt1(tr.bars.areaProvidedMm2)} mm2 (required ${fmt1(tr.asDesign)} mm2 incl. As,min ${lane.pAsMin})")
             steps.add("Shear at d from face (${lane.pShearSection}): Vu = ${fmt1(tr.vuKn)} kN; Vc = ${fmt1(tr.vcN / 1000.0)} kN (${lane.pVc}); stirrups T${tr.stirrupDia.toInt()} x ${tr.stirrupLegs} legs @ ${fmt(tr.stirrupS)} mm (Vs = ${fmt1(tr.vsProvN / 1000.0)} kN, ${lane.pVs}; Av,min ${lane.pAvMin}; s,max ${lane.pSmax}) -> phi*Vn = ${fmt1(tr.phiVnN / 1000.0)} kN")
-            tr.notes.forEach { warnList += it }
+            tr.notes.forEach { warnList += it.copy(kind = WallOpeningDesign.WarningKind.FAILURE) }   // each note is added together with ok = false
             var st = if (tr.ok) WallOpeningDesign.Status.PASS else WallOpeningDesign.Status.FAIL
             if (st == WallOpeningDesign.Status.PASS && !inputs.loadBasisConfirmed) {
                 st = WallOpeningDesign.Status.NOT_ASSESSED
-                warnEn(warnList, "Structural checks pass, but the safety verdict is suspended: confirm that the entered load is the factored (ultimate) linear load including self-weight.")
+                warnK(WallOpeningDesign.WarningKind.NOT_ASSESSED, "Structural checks pass, but the safety verdict is suspended: confirm that the entered load is the factored (ultimate) linear load including self-weight.")
             }
             status = st
             util = max(tr.mu / max(tr.phiMnKNm, 1e-9), max(tr.vuKn * 1000.0 / max(tr.phiVnN, 1e-9), tr.asDesign / max(tr.bars.areaProvidedMm2, 1e-9)))
@@ -280,6 +284,7 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
         steps.add("Opening trim (${lane.pTrim}): ${trimBars}T16 around the opening on each side, anchored to develop fy at the corners")
 
         codeNotes.add("${lane.codeName}: the strength input on this screen is the cylinder strength fc' (MPa); no cube-to-cylinder conversion is applied on this lane.")
+        codeNotes.add("Lintel bar extension into the piers: the length drawn is a detail only (pier width less cover, capped at 40 db). Development length of the lintel bars, max(40 db, 300 mm), is checked on the ECP lane only (ECP 203-2025 clause 4-2-5-1 item (ج)).")
         codeNotes.add("Analysis model (not a code provision): simply supported lintel strip over the opening, span L = min(pier c/c, Ln + d), uniform factored load; the user confirms the factored load basis on screen.")
         codeNotes.add("lambda = 1.0 (normalweight concrete), ${lane.pLambda}. phi = 0.90 flexure / 0.75 shear, ${lane.pPhi}.")
         if (lane.sbcShear) {
@@ -335,6 +340,7 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
             status = status,
             warnings = warnList.map { it.display },
             warningsEn = warnList.map { it.en },
+            warningKinds = if (warnList.all { it.kind != null }) warnList.map { it.kind!! } else emptyList(),
             codeNotes = codeNotes,
             calculationSteps = steps,
             lintel = detail
