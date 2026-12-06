@@ -11,6 +11,8 @@ import com.civileg.app.domain.calculations.column.ColumnSlendernessInputs
 import com.civileg.app.domain.calculations.ecp.EcpColumnRules
 import com.civileg.app.domain.calculations.aci.AISCSteelDesignEngine
 import com.civileg.app.domain.calculations.aci.SteelWindEngine
+import com.civileg.app.domain.calculations.base.TankSafetyCheck
+import com.civileg.app.domain.calculations.base.StairSafetyCheck
 import com.civileg.app.domain.calculations.base.RetainingWallInput
 import com.civileg.app.domain.calculations.base.StairSupportCondition
 import com.civileg.app.domain.calculations.base.StairAnalysisStatus
@@ -152,7 +154,13 @@ class CalculatorEngine @Inject constructor(
     }
 
     @Parcelize
-    data class DesignSafetyCheck(val name: String, val value: Double, val limit: Double, val unit: String, val isSafe: Boolean, val notAssessed: Boolean = false) : Parcelable
+    data class DesignSafetyCheck(
+        val name: String, val value: Double, val limit: Double, val unit: String, val isSafe: Boolean,
+        val notAssessed: Boolean = false,
+        /** The engine's own sentence for a check it could not assess, empty when the engine gave none. A row prints
+         *  it only when it is not blank: a row that says a check was not made without saying why is not a report. */
+        val reason: String = ""
+    ) : Parcelable
 
     @Parcelize
     data class BOQSummary(val concreteM3: Double, val steelKg: Double, val totalCost: Double, val currency: String = "USD") : Parcelable
@@ -3143,9 +3151,7 @@ class CalculatorEngine @Inject constructor(
                 steelWeight = steelWeight,
                 cost = cost,
                 code = code,
-                safetyChecks = result.safetyChecks.map {
-                    DesignSafetyCheck(name = it.displayName, value = it.value, limit = it.limit, unit = it.unit, isSafe = it.isSafe, notAssessed = it.notAssessed)
-                },
+                safetyChecks = result.safetyChecks.map { it.toDesignSafetyCheck() },
                 utilizationRatio = utilization,
                 flexureRatio = flexureRatioOf(result.safetyChecks)?.ratio,
                 flexureRatioBasis = flexureRatioOf(result.safetyChecks)?.basis ?: "",
@@ -3295,9 +3301,7 @@ class CalculatorEngine @Inject constructor(
             weightKg = res.steelWeight * 0.5
         )
 
-        val checks = res.safetyChecks.map {
-            DesignSafetyCheck(it.name, it.value, it.limit, it.unit, it.isSafe, notAssessed = it.notAssessed)
-        }
+        val checks = res.safetyChecks.map { it.toDesignSafetyCheck() }
 
         val ref = codeNoteRef(code)
         // One number for the verdict card and title block: the highest demand/capacity among the steel and shear checks
@@ -4008,3 +4012,15 @@ val DesignCode.displayNameEn: String
 /** Locale-aware label for a design code, matching the previous nested-enum text. */
 val DesignCode.localizedName: String
     get() = if (LocaleHelper.isArabic()) displayNameAr else displayNameEn
+
+/** The tank engine's check, carried into the shared row with the sentence that explains an unassessed check. */
+internal fun TankSafetyCheck.toDesignSafetyCheck(): CalculatorEngine.DesignSafetyCheck = CalculatorEngine.DesignSafetyCheck(
+    name = name, value = value, limit = limit, unit = unit, isSafe = isSafe,
+    notAssessed = notAssessed, reason = description
+)
+
+/** The stair engine's check, carried into the shared row the same way; the row name is the engine's display name. */
+internal fun StairSafetyCheck.toDesignSafetyCheck(): CalculatorEngine.DesignSafetyCheck = CalculatorEngine.DesignSafetyCheck(
+    name = displayName, value = value, limit = limit, unit = unit, isSafe = isSafe,
+    notAssessed = notAssessed, reason = description
+)
