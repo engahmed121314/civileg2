@@ -115,7 +115,7 @@ class ECPAdvancedBeam {
         val crackWidth = checkCrackWidth(flexureResult, fcu, maxMoment)
         
         // التحقق من طول التماسك (Development Length)
-        val devLength = checkDevelopmentLength(flexureResult, fcu, fy)
+        val devLength = checkDevelopmentLength(flexureResult, fcu, fy, span * 1000.0 / 2.0)
         
         codeNotes.add(CodeReference.ECP.BEAM_FLEXURE)
         codeNotes.add(CodeReference.ECP.BEAM_SHEAR)
@@ -339,7 +339,7 @@ class ECPAdvancedBeam {
 
         // ── التحقق من الشروخ ──
         val crackWidth = checkCrackWidth(dummyFlexResult, fcu, maxMoment, d)
-        val devLength = checkDevelopmentLength(dummyFlexResult, fcu, fy)
+        val devLength = checkDevelopmentLength(dummyFlexResult, fcu, fy, span * 1000.0 / 2.0)
 
         codeNotes.add(CodeReference.ECP.BEAM_FLEXURE)
         codeNotes.add(CodeReference.ECP.BEAM_SHEAR)
@@ -542,7 +542,7 @@ class ECPAdvancedBeam {
             analyzeBeamInventory(dummyFlexResult, span, inv)
         }
         val crackWidth = checkCrackWidth(dummyFlexResult, fcu, maxMoment, d)
-        val devLength = checkDevelopmentLength(dummyFlexResult, fcu, fy)
+        val devLength = checkDevelopmentLength(dummyFlexResult, fcu, fy, span * 1000.0 / 2.0)
 
         codeNotes.add(CodeReference.ECP.BEAM_FLEXURE)
         codeNotes.add(CodeReference.ECP.BEAM_SHEAR)
@@ -902,7 +902,7 @@ class ECPAdvancedBeam {
                     analyzeBeamInventory(flexureResult, spanLength, inv)
                 }
                 val crackWidth = checkCrackWidth(flexureResult, fcu, redistributedMoment, d)
-                val devLength = checkDevelopmentLength(flexureResult, fcu, fy)
+                val devLength = checkDevelopmentLength(flexureResult, fcu, fy, spanLength * 1000.0 / 2.0)
 
                 val codeNotes = mutableListOf<String>()
                 val sectionWarnings = mutableListOf<String>()
@@ -1347,13 +1347,22 @@ class ECPAdvancedBeam {
         // Replaces fbd = 0.3*sqrt(fcu) (no gammaC, no beta, minimum 10 phi) which over-stated Ld.
         val db = result.barDiameter
         val ld_final = com.civileg.app.domain.calculations.beam.RcDevelopmentLength.ecpTension(fcu, fy, db).length
-        val effectiveAvailable = if (availableLength > 0) availableLength else ld_final * 1.5
+
+        if (availableLength <= 0.0) {
+            return DevelopmentLengthCheckResult(
+                requiredLength = ld_final,
+                availableLength = 0.0,
+                isSafe = false,
+                codeReference = "Development length not checked: available length was not supplied. " +
+                        "ECP 203-2025 4-2-5-1, Tables 4-7/4-8/4-9"
+            )
+        }
 
         return DevelopmentLengthCheckResult(
             requiredLength = ld_final,
-            availableLength = effectiveAvailable,
-            isSafe = ld_final <= effectiveAvailable,
-            codeReference = "ECP 203-2025 4-2-5-1 (printed 4-50), section 4-2-5-1 (printed 4-50), Tables 4-7/4-8/4-9"
+            availableLength = availableLength,
+            isSafe = ld_final <= availableLength,
+            codeReference = "ECP 203-2025 4-2-5-1, Tables 4-7/4-8/4-9"
         )
     }
 
