@@ -3778,4 +3778,18 @@
     <string name="boqws_clear">مسح</string>
     <string name="boqws_saved">المقايسات المحفوظة</string>
     <string name="boqws_saved_hint">افتح مقايسة محفوظة أو ابدأ واحدة جديدة</string>
+    <!-- صفحة الكمرات: بطاقة الملاحظات المطوية وصفوف النتائج التي كانت إنجليزية ثابتة -->
+    <string name="beam_notes_title">ملاحظات</string>
+    <string name="beam_notes_none">لا بنود غير محلولة</string>
+    <string name="beam_notes_unresolved">%1$d بند غير محلول</string>
+    <string name="beam_notes_preliminary">النتيجة مبدئية</string>
+    <string name="beam_notes_show">إظهار الملاحظات</string>
+    <string name="beam_notes_hide">إخفاء الملاحظات</string>
+    <string name="beam_moment_capacity">سعة العزم</string>
+    <string name="beam_shear_capacity">سعة القص</string>
+    <string name="beam_deflection">الترخيم</string>
+    <string name="beam_allowable_deflection">الترخيم المسموح</string>
+    <string name="beam_steel_weight">وزن الحديد</string>
+    <string name="beam_stirrup_legs">عدد فروع الكانة</string>
+    <string name="beam_stirrup_branches">%1$d فرع</string>
 </resources>
