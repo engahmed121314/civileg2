@@ -228,6 +228,9 @@ class ACIPileFoundation : PileFoundationDesign {
         // PILE-02: missing inputs are plain prompts and keep the page out of SAFE (no label, no fake number).
         val inputPrompts = com.civileg.app.domain.pileInputPrompts(input)
         warnings.addAll(inputPrompts)
+        // PILE-SET-1: a settlement check that did not run is named once, with the reason, and keeps the page out of
+        // SAFE. Without it a rock socket read SAFE with no settlement row and no note: green and silent.
+        pileSettlementNotRunLine(input, settlement)?.let { warnings.add(it) }
         val lateralUtilRatio = if (lateralResult.computed && lateralResult.allowableLateralCapacity > 0) {
             lateralDemandPerPile / lateralResult.allowableLateralCapacity
         } else 0.0
@@ -263,7 +266,7 @@ class ACIPileFoundation : PileFoundationDesign {
         )
         // ACI 318-14 22.6.5 (punching) and 22.5.5 (one-way): cap checks are checks like the rest.
         // PILE-02: spacing below the printed minimum keeps the page out of SAFE (the warning text stays).
-        val overallSafe = axialOk && lateralOk && (!settlement.computed || settlement.isOk) && pileReinf.isSafe &&
+        val overallSafe = axialOk && lateralOk && (settlement.computed && settlement.isOk) && pileReinf.isSafe &&
             !capModelNA && capResult.punchingShearOk && capResult.beamShearOk && !capResult.flexureOverReinforced &&
             concreteUtil <= 1.0 &&
             inputPrompts.isEmpty() && !com.civileg.app.domain.pileSpacingBlocksSafety(input)
@@ -585,7 +588,8 @@ class ACIPileFoundation : PileFoundationDesign {
             input.soilModulusEsMpa <= 0.0 || input.allowableSettlementMm <= 0.0) {
             return PileSettlementResult(
                 immediateSettlement = 0.0, consolidationSettlement = 0.0, totalSettlement = 0.0,
-                allowableSettlement = input.allowableSettlementMm, isOk = false, computed = false
+                allowableSettlement = input.allowableSettlementMm, isOk = false, computed = false,
+                notComputedReason = pileSettlementNotComputedReason(input)
             )
         }
 
