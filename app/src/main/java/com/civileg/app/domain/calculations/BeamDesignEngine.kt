@@ -20,6 +20,21 @@ import kotlin.math.*
  */
 object BeamDesignEngine {
 
+    /**
+     * The crack-width verdict for a beam.
+     *
+     * A width that was never computed is not a pass. checkCrackWidth returns a zero width against the
+     * allowable when there is no provided steel to compute one from, and 0 <= allowable then reads as
+     * safe. asProvided is the discriminator and not the zero width itself, because a zero width is also
+     * the correct answer for a beam under no moment, and minimum steel keeps asProvided above zero on
+     * every beam the flexure routine actually designs.
+     */
+    internal fun crackWidthVerdict(
+        calculatedWidthMm: Double,
+        allowableWidthMm: Double,
+        asProvidedMm2: Double
+    ): Boolean = asProvidedMm2 > 0.0 && calculatedWidthMm <= allowableWidthMm
+
     private const val GAMMA_C_ECP = 1.5   // ECP concrete safety factor
     private const val GAMMA_S_ECP = 1.15  // ECP steel safety factor
     private const val BETA_WHITNEY = 0.8  // Whitney stress block (ECP)
@@ -351,11 +366,9 @@ object BeamDesignEngine {
             deflectionSpanRatio = deflResult.ratioDesc,
             basicSpanDepthRatio = deflResult.basicRatio, modifiedSpanDepthRatio = deflResult.modifiedRatio,
             crackWidthCalculated = crackResult.calculated, crackWidthAllowable = crackResult.allowable,
-            // A crack width that was never computed is not a pass. checkCrackWidth returns a zero width
-            // when there is no provided steel to compute it from, and 0 <= allowable then read as safe.
-            // asProvided is the discriminator: minimum steel keeps it above zero on every beam the flexure
-            // routine actually designs, so a zero here means the check had nothing to work with.
-            crackIsSafe = flexureResult.asProvided > 0.0 && crackResult.calculated <= crackResult.allowable,
+            crackIsSafe = crackWidthVerdict(
+                crackResult.calculated, crackResult.allowable, flexureResult.asProvided
+            ),
             averageStrain = crackResult.avgStrain, surfaceStrain = crackResult.surfaceStrain,
             effectiveModularRatio = alphaE, neutralAxisRatio = if (d > 0) flexureResult.neutralAxisDepth / d else 0.0,
             developmentLengthRequired = devResult.required, developmentLengthProvided = devResult.provided,
