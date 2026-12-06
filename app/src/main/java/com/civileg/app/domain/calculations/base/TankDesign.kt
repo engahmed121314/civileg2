@@ -48,6 +48,13 @@ data class TankResult(
     /** Cover the engine used (mm); 0 = not recorded. */
     val coverMm: Double = 0.0,
     /**
+     * Steel for the top face of the base slab, where the engine designs one. The base carries two moments: the support
+     * moment at the wall is hogging and its tension face is the top, the span moment is sagging and its tension face is
+     * the bottom. Null when the engine designs a single layer, and a schedule must then say so rather than issue a
+     * base with one mat.
+     */
+    val baseTopReinforcement: ReinforcementResult? = null,
+    /**
      * The app's thickness sizing rule as a formula (English), e.g. "t_w = max(H/10, 250 mm)". Set when the engine sizes the
      * wall or base by an app rule rather than a code clause, so the page can print the rule it applied. Empty when the
      * engine states no basis.
