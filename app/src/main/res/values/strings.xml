@@ -2103,7 +2103,7 @@
     <string name="qc_concrete_check_28days">28-day strength ≥ fcu</string>
     <string name="qc_concrete_check_28days_detail">Required: %s MPa</string>
     <string name="qc_concrete_check_slump">Slump within limits</string>
-    <string name="qc_concrete_check_slump_detail">Limit: %.0f–%.0f mm (%s)</string>
+    <string name="qc_concrete_check_slump_detail">Limit: %1$.0f–%2$.0f mm (%3$s)</string>
     <string name="qc_concrete_check_air">Air content within limits</string>
     <string name="qc_concrete_check_air_detail">Limit: 3–8% (ASTM C231)</string>
     <string name="qc_concrete_check_temp">Concrete temperature</string>
