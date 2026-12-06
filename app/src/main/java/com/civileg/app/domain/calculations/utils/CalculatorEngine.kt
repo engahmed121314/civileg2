@@ -2253,6 +2253,8 @@ class CalculatorEngine @Inject constructor(
                 val hordiDesign = CalculationFactory.getHordiSlabDesign(domainCode)
                 // P4-4 (§9.38): معاملات التحميل من CodeProvisions حسب الكود المختار
                 // (كانت 1.4D+1.6L ثابتة لكل الأكواد — ECP فقط)
+                // SBC 301-CR-2018 Eq 2-1: 1.4D + 1.7L. The 1.2D + 1.6L Exception 1 pair needs a special
+                // inspection professional employed and approved, which no screen states, so it is not claimed.
                 val hordiProv = CodeProvisions.forCode(domainCode)
                 val wu = (hordiProv.loadFactorDead * deadLoad + hordiProv.loadFactorLive * liveLoad)
                 val s = ribSpacing / 1000.0
@@ -2373,7 +2375,7 @@ class CalculatorEngine @Inject constructor(
             val longSpan = longM * 1000.0
             // kN/m² — D+L factored per code — P4-4: driven by CodeProvisions (§9.38)
             val prov = CodeProvisions.forCode(domainCode)
-            val wu = prov.loadFactorDead * deadLoad + prov.loadFactorLive * liveLoad    // من CodeProvisions — ECP 203-2025 3-2-1-1 / ACI,SBC §5.3.1
+            val wu = prov.loadFactorDead * deadLoad + prov.loadFactorLive * liveLoad    // من CodeProvisions — ECP 203-2025 3-2-1-1 / ACI 318 §5.3.1 / SBC 304-CR-2018 Table 5.3.1 (1.4D + 1.7L)
             val isTwoWay = longM <= 2.0 * shortM
 
             val mainRes: SlabDesignResult
