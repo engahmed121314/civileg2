@@ -144,7 +144,10 @@ data class PunchingCheckResult(
     val capacity: Double,
     val isSafe: Boolean,
     val hasCap: Boolean,
-    val criticalPerimeter: Double
+    val criticalPerimeter: Double,
+    /** False when the check could not be evaluated; [note] then says why and [isSafe] carries no verdict. */
+    val assessed: Boolean = true,
+    val note: String? = null
 ) : Parcelable
 
 /**

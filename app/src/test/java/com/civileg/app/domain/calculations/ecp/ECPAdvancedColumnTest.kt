@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.ecp
 
+import com.civileg.app.domain.calculations.ColumnPlacement
+import com.civileg.app.domain.calculations.ColumnPosition
 import com.civileg.app.domain.entities.*
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -23,6 +25,7 @@ class ECPAdvancedColumnTest {
     fun testRectangularColumn_goldenVector() {
         val columnType = ColumnType.Rectangular(300.0, 600.0)
         val result = engine.designAdvancedColumn(
+            columnPlacement = ColumnPlacement(ColumnPosition.INTERIOR),
             columnType = columnType,
             fcu = 30.0,
             fy = 400.0,
@@ -34,7 +37,7 @@ class ECPAdvancedColumnTest {
             connectedSlab = ConnectedSlabType.SOLID,
             hasCap = false,
             inventory = null,
-            loadCombination = LoadCombination.DEAD_LIVE
+            loadCombination = LoadCombination.DEAD_LIVE,
         )
 
         assertNotNull(result)
@@ -47,6 +50,7 @@ class ECPAdvancedColumnTest {
     fun testNegativeAxialLoad_rejectedByInputGuard() {
         val columnType = ColumnType.Rectangular(300.0, 600.0)
         engine.designAdvancedColumn(
+            columnPlacement = ColumnPlacement(ColumnPosition.INTERIOR),
             columnType = columnType,
             fcu = 25.0,
             fy = 400.0,
@@ -58,7 +62,7 @@ class ECPAdvancedColumnTest {
             connectedSlab = ConnectedSlabType.SOLID,
             hasCap = false,
             inventory = null,
-            loadCombination = LoadCombination.DEAD_LIVE
+            loadCombination = LoadCombination.DEAD_LIVE,
         )
     }
 
@@ -66,6 +70,7 @@ class ECPAdvancedColumnTest {
     fun testCircularColumn_goldenVector() {
         val columnType = ColumnType.Circular(500.0)
         val result = engine.designAdvancedColumn(
+            columnPlacement = ColumnPlacement(ColumnPosition.INTERIOR),
             columnType = columnType,
             fcu = 30.0,
             fy = 400.0,
@@ -77,7 +82,7 @@ class ECPAdvancedColumnTest {
             connectedSlab = ConnectedSlabType.FLAT,
             hasCap = true,
             inventory = null,
-            loadCombination = LoadCombination.DEAD_LIVE
+            loadCombination = LoadCombination.DEAD_LIVE,
         )
 
         assertNotNull(result)

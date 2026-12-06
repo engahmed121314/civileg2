@@ -82,6 +82,8 @@ import com.civileg.app.domain.entities.BeamType
 import com.civileg.app.domain.entities.AdvancedColumnResult
 import com.civileg.app.domain.entities.ColumnEndConditions
 import com.civileg.app.domain.entities.ColumnType
+import com.civileg.app.domain.calculations.ColumnPlacement
+import com.civileg.app.domain.calculations.ColumnPosition
 import com.civileg.app.domain.entities.ConnectedSlabType
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.AdvancedSlabResult
@@ -154,6 +156,8 @@ private class AdvancedFormState {
     var colTop by mutableStateOf(EndCondition.PINNED)
     var colBottom by mutableStateOf(EndCondition.FIXED)
     var colSlab by mutableStateOf(ConnectedSlabType.SOLID)
+    var colPosition by mutableStateOf(ColumnPosition.INTERIOR)
+    var colEdgeOffset by mutableStateOf("")
     var colHasCap by mutableStateOf(true)
     var colWidth by mutableStateOf("300")
     var colDepth by mutableStateOf("600")
@@ -304,7 +308,7 @@ private fun AdvancedFormState.beamSignature() = inputSignature(
 )
 
 private fun AdvancedFormState.columnSignature() = inputSignature(
-    colCode, colCombo, colTop, colBottom, colSlab, colHasCap,
+    colCode, colCombo, colTop, colBottom, colSlab, colHasCap, colPosition, colEdgeOffset,
     colWidth, colDepth, colFcu, colFy, colAxial, colMx, colMy, colLength
 )
 
@@ -437,18 +441,25 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
             val my = form.colMy.num("moment Y")
             val length = form.colLength.num("unsupported length")
             val ends = ColumnEndConditions(form.colTop, form.colBottom)
+            // One placement for the three engines: the position the engineer picked here, and, for an edge or corner
+            // column, the distance to the free edge. A blank distance there is an input error, not a default.
+            val placement = ColumnPlacement(
+                form.colPosition,
+                if (form.colPosition == ColumnPosition.INTERIOR) null
+                else form.colEdgeOffset.num("distance from the column face to the free edge")
+            )
             when (form.colCode) {
                 DesignCode.ECP -> ECPAdvancedColumn().designAdvancedColumn(
                     section, fcu, fy, axial, mx, my, length, ends,
-                    form.colSlab, form.colHasCap, null, form.colCombo
+                    form.colSlab, form.colHasCap, null, form.colCombo, placement
                 )
                 DesignCode.SBC -> SBCAdvancedColumn().designAdvancedColumn(
                     section, fcu, fy, axial, mx, my, length, ends,
-                    form.colSlab, form.colHasCap, null, form.colCombo
+                    form.colSlab, form.colHasCap, null, form.colCombo, placement
                 )
                 DesignCode.ACI -> ACIAdvancedColumn().designAdvancedColumn(
                     section, fcu, fy, axial, mx, my, length, ends,
-                    form.colSlab, form.colHasCap, null, form.colCombo
+                    form.colSlab, form.colHasCap, null, form.colCombo, placement
                 )
             }
         }.onSuccess {
@@ -913,6 +924,18 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
             onSelected = { form.colSlab = it }
         )
         Spacer(Modifier.height(4.dp))
+        AppText(AdvancedLocale.loc("Column position"), style = MaterialTheme.typography.bodySmall)
+        CodeChips(
+            options = ColumnPosition.entries.toList(),
+            selected = form.colPosition,
+            label = { AdvancedLocale.loc(columnPositionLabel(it)) },
+            onSelected = { form.colPosition = it }
+        )
+        if (form.colPosition != ColumnPosition.INTERIOR) {
+            Spacer(Modifier.height(4.dp))
+            NumField("Free edge (mm)", form.colEdgeOffset, Modifier.fillMaxWidth()) { form.colEdgeOffset = it }
+        }
+        Spacer(Modifier.height(4.dp))
         Row(modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = form.colHasCap, role = Role.Switch, onValueChange = { form.colHasCap = it }), verticalAlignment = Alignment.CenterVertically) {
             AppText(AdvancedLocale.loc("\u2066Column cap / \u2067تاج عمود\u2069\u2069"), modifier = Modifier.weight(1f))
             Switch(checked = form.colHasCap, onCheckedChange = null)
@@ -957,8 +980,29 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
                 ResultRow("Utilization", "%.2f".format(r.reinforcementResult.utilizationRatio))
             }
         }
+        r.punchingCheck?.let { p ->
+            item {
+                ResultCard("\u2066Punching shear / \u2067القص الاختراقي\u2069\u2069") {
+                    if (p.assessed) {
+                        ResultRow("Applied", "%.1f kN".format(p.appliedShear))
+                        ResultRow("Capacity", "%.1f kN".format(p.capacity), bold = true)
+                        ResultRow("Critical perimeter", "%.0f mm".format(p.criticalPerimeter))
+                        ResultRow("Check passed?", if (p.isSafe) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
+                    } else {
+                        ResultRow("Not evaluated", p.note ?: "\u2066The check could not be evaluated / \u2067لم يُقيَّم الفحص\u2069\u2069", bold = true)
+                    }
+                    p.note?.takeIf { p.assessed }?.let { ResultRow("Basis", it) }
+                }
+            }
+        }
         item { NotesCard(r.warnings, r.codeNotes) }
     }
+}
+
+private fun columnPositionLabel(position: ColumnPosition): String = when (position) {
+    ColumnPosition.INTERIOR -> "Interior"
+    ColumnPosition.EDGE -> "Edge"
+    ColumnPosition.CORNER -> "Corner"
 }
 
 // ───────────────────────────── Composite beam ─────────────────────────────

@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.utils
 
+import com.civileg.app.domain.calculations.ColumnPosition
 import com.civileg.app.domain.calculations.CalculationFactory
 import com.civileg.app.domain.calculations.base.FootingDirection
 import com.civileg.app.domain.calculations.ecp.ECP2025ConcreteShear
@@ -179,7 +180,7 @@ object RaftFoundationEngine {
             val cap = when (input.code) {
                 DesignCode.ECP -> ECP2025ConcreteShear.punchingQcup(
                     input.fcu, dPunch, bo, c.widthMm, c.depthMm,
-                    when (missing) { 0 -> ECP2025ConcreteShear.ColumnPosition.INTERIOR; 1 -> ECP2025ConcreteShear.ColumnPosition.EDGE; else -> ECP2025ConcreteShear.ColumnPosition.CORNER }
+                    when (missing) { 0 -> ColumnPosition.INTERIOR; 1 -> ColumnPosition.EDGE; else -> ColumnPosition.CORNER }
                 )
                 else -> {
                     val beta = max(c.widthMm, c.depthMm) / min(c.widthMm, c.depthMm)
