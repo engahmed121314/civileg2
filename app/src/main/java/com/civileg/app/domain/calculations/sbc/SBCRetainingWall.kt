@@ -28,7 +28,6 @@ class SBCRetainingWall : RetainingWallDesign {
 
     companion object {
         // ── SBC 304 معاملات الاختزال ──
-        private const val PHI_FLEXURE = 0.9    // Table 21.2.2: tension-controlled
         private const val PHI_SHEAR = 0.75     // §9.3.4
 
         // ── SBC 304 معاملات التحميل ──
@@ -206,9 +205,11 @@ class SBCRetainingWall : RetainingWallDesign {
         val b = 1000.0  // mm — شريط بعرض 1m
         val d = tBase * 1000 - COVER_EARTH - 10.0
 
-        // طريقة Rn-ρ — φ من SBC 304 جدول 21.2.2 (مطبوع ص.169)
-        val Rn = MuStem / (PHI_FLEXURE * b * d * d)
-        val rho = 0.85 * fc / fy * (1 - sqrt(max(0.0, 1 - 2 * Rn / (0.85 * fc))))
+        // طريقة Rn-ρ، وφ من انفعال المقطع لا مفترضاً: SBC 304-CR-18 جدول 21.2.1 (0.90 للمحكوم بالشد، 0.65
+        // للمحكوم بالضغط) وجدول 21.2.2 (الحد عند εt ≥ εty + 0.003، وεty = fy/Es). التصميم على φ = 0.90 ثابت
+        // كان صحيحاً فقط ما دام المقطع محكوماً بالشد.
+        val stemFlex = SbcFlexure.requiredSteel(MuStem / 1e6, b, d, fc, fy, rhoMax = 0.025)
+        val rho = if (stemFlex.hasSolution) stemFlex.rho else 0.025
         val rhoMin = MIN_STEEL_RATIO
         val rhoMax = 0.025  // app cap; SBC 304 sets the tension-controlled limit εt ≥ 0.005 (Table 21.2.2), not 2.5%
         val rhoFinal = rho.coerceIn(rhoMin, rhoMax)
@@ -234,8 +235,8 @@ class SBCRetainingWall : RetainingWallDesign {
         // less, so LF_LATERAL is conservative for every component. Pre-fix demand was unfactored.
         val toeMu = max(0.0, (maxBP * toe * toe / 2 - minBP * toe * toe / 6)) * LF_LATERAL * 1e6
         val toeD = tFooting * 1000 - COVER_EARTH - 10.0
-        val toeRn = toeMu / (PHI_FLEXURE * b * toeD * toeD)
-        val toeRho = 0.85 * fc / fy * (1 - sqrt(max(0.0, 1 - 2 * toeRn / (0.85 * fc))))
+        val toeFlex = SbcFlexure.requiredSteel(toeMu / 1e6, b, toeD, fc, fy, rhoMax = 0.025)
+        val toeRho = if (toeFlex.hasSolution) toeFlex.rho else 0.025
         val toeAs = max(toeRho, rhoMin) * b * toeD
         val tb = RetainingWallDesign.selectBars(toeAs)
 
@@ -250,8 +251,8 @@ class SBCRetainingWall : RetainingWallDesign {
         val heelLoad = heelSoilLoad + q
         val heelMu = (heelSoilLoad * LF_DEAD + q * LF_LIVE) * heel * heel / 2 * 1e6  // N.mm
         val heelD = tFooting * 1000 - COVER_EARTH - 10.0
-        val heelRn = heelMu / (PHI_FLEXURE * b * heelD * heelD)
-        val heelRho = 0.85 * fc / fy * (1 - sqrt(max(0.0, 1 - 2 * heelRn / (0.85 * fc))))
+        val heelFlex = SbcFlexure.requiredSteel(heelMu / 1e6, b, heelD, fc, fy, rhoMax = 0.025)
+        val heelRho = if (heelFlex.hasSolution) heelFlex.rho else 0.025
         val heelAs = max(heelRho, rhoMin) * b * heelD
         val hb = RetainingWallDesign.selectBars(heelAs)
 
@@ -278,7 +279,7 @@ class SBCRetainingWall : RetainingWallDesign {
         // ══════════════════════════════════════════════════════════════
         val notes = mutableListOf(
             "SBC 304-CR-2018: جدران الاستناد",
-            "SBC 304 جدول 21.2.1 (ص 169): \u03C6f=${PHI_FLEXURE}, \u03C6v=${PHI_SHEAR}",
+            "SBC 304 جدول 21.2.1: \u03C6v=${PHI_SHEAR} للقص؛ \u03C6f لكل مقطع من جدول 21.2.1/21.2.2 (صفوف stem/toe/heel)",
             "SBC 304 جدول 5.3.1 (ص 32): \u03B3D=${LF_DEAD}, \u03B3L=${LF_LIVE}, \u03B3Lat=${LF_LATERAL}",
             "f'c = 0.8\u00D7fcu = ${"%.0f".format(fc)} MPa",
             "Ka = ${"%.3f".format(Ka)} (Rankine)",
@@ -300,6 +301,13 @@ class SBCRetainingWall : RetainingWallDesign {
 
         // SBC 304 §4: اعتبارات البيئة المالحة
         notes.add("بيئة مالحة: غطاء ${COVER_EXTERIOR}mm خارجي / ${COVER_COASTAL}mm ساحلي")
+        listOf("stem" to stemFlex, "toe" to toeFlex, "heel" to heelFlex).forEach { (name, f) ->
+            notes.add(
+                "$name: phi = ${"%.3f".format(f.phi)} (Table 21.2.1/21.2.2: eps_t = " +
+                    (if (f.epsT.isFinite()) "%.4f".format(f.epsT) else "-") +
+                    ", ${if (f.phi >= 0.8999) "tension-controlled" else "interpolated between 0.65 and 0.90"})"
+            )
+        }
 
         return RetainingWallResult(
             isSafe = isSafe,
