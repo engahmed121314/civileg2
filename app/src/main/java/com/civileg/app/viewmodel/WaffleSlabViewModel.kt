@@ -213,6 +213,9 @@ class WaffleSlabViewModel @Inject constructor(
                     titleEn = "Waffle Slab Design Report",
                     subtitle = "Code: $codeName    Lx=${input.lx/1000.0}m x Ly=${input.ly/1000.0}m",
                     designType = "Waffle Slab",
+                    // Only the steps this engine ran. Without them the reporter prints its generic slab list,
+                    // which states a load combination, moment coefficients and limits this page never computes.
+                    calculationSteps = com.civileg.app.domain.calculations.base.WaffleSlabReportSteps.of(input, res),
                     inputs = inputsMap,
                     results = resultsMap,
                     safetyChecks = safetyChecks,

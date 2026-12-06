@@ -35,6 +35,11 @@ object WaffleBeamLayout {
 
 object WaffleBeamDesign {
 
+    /** The ECP 203-2025 partial factors on dead and live load. Public so the report prints the factors this line
+     *  multiplies by, never a copy of them. */
+    const val GAMMA_D = 1.4
+    const val GAMMA_L = 1.6
+
     /**
      * Rib span used in the analysis: the entered centre-to-centre dimension, or the effective span of a clear span,
      * min(clear + h, 1.05 clear, centre-to-centre) of ECP 203-2025 6-2-1-1-1(a). Null when a clear span is entered
@@ -62,10 +67,10 @@ object WaffleBeamDesign {
 
         // ── Loads ──
         val sw = 25.0 * (input.toppingThickness + input.ribHeight) / 1000.0
-        val wu = 1.4 * (input.deadLoad + sw) + 1.6 * input.liveLoad
+        val wu = GAMMA_D * (input.deadLoad + sw) + GAMMA_L * input.liveLoad
         notes.add("Self weight envelope (full solid slab, including all support concrete) = 25 (ts + h) = ${"%.2f".format(sw)} kN/m2 (the design reference); the entered dead load is the superimposed part (flooring etc.)")
         notes.add("Envelope scope: used for both rib directions in flexure and concrete-only shear. It is not the concrete takeoff and does not verify support-strip, anchorage or serviceability checks.")
-        notes.add("Wu = 1.4 x (DL + self weight) + 1.6 x LL = ${"%.2f".format(wu)} kN/m2 (ECP 203-2025)")
+        notes.add("Wu = %.1f x (DL + self weight) + %.1f x LL = %.2f kN/m2 (ECP 203-2025)".format(java.util.Locale.US, GAMMA_D, GAMMA_L, wu))
 
         // ── Two-way sharing ──
         val aSpan = min(input.lx, input.ly)
@@ -203,7 +208,7 @@ object WaffleBeamDesign {
 
         return WaffleSlabResult(
             isSafe = false, utilizationRatio = util, // real demand over resistance; a failure is carried by the status and the checks, never by a raised ratio
-            warnings = warnings, codeNotes = notes, safetyChecks = checks,
+            warnings = warnings, codeNotes = notes, safetyChecks = checks, selfWeight = sw, wu = wu,
             ribDesign = ribX, ribDesignY = ribY,
             concreteVolume = concrete, steelWeight = 0.0, cost = 0.0, assessed = false,
             voidsAlongX = lay.nx, voidsAlongY = lay.ny, voidSizeMm = lay.eMm, solidPartXMm = lay.xxMm, solidPartYMm = lay.xyMm,

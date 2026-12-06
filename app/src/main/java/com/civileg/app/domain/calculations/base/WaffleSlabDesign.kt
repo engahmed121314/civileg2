@@ -102,6 +102,12 @@ interface WaffleSlabDesign {
         val concreteVolume: Double = 0.0,
         val steelWeight: Double = 0.0,
         val cost: Double = 0.0,
+        /** Self weight envelope the factored load was built on, kN/m2: 25 (ts + h), the full solid slab. 0 when this
+         *  path computes no factored load. */
+        val selfWeight: Double = 0.0,
+        /** Factored envelope load the ribs were designed for, kN/m2. 0 when this path computes no factored load:
+         *  the SBC and ACI reviews run geometry limits and topping steel only. */
+        val wu: Double = 0.0,
         /** Full engineering assessment, false for every currently supported scoped result. Known check failures still take priority in [verdict]. */
         val assessed: Boolean = false,
         /** Voids (domes) per direction and the void size e = S - bw, solid part X at each beam: the design reference layout. 0 = no layout computed. */
