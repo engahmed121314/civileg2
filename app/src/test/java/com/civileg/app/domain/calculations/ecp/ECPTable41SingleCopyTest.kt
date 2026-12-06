@@ -27,14 +27,14 @@ class ECPTable41SingleCopyTest {
         }
     }
 
-    @Test fun kMaxIsTheLowerOfTheDerivedValueAndThePrintedColumn() {
-        // fy 350: derived (0.67/1.5) x 0.36 x 0.82 = 0.13187, printed 0.196/1.5 = 0.13067 -> printed governs
-        assertEquals(0.196 / 1.5, ECPBeam.kMax(350.0), 1e-12)
-        // fy 400: derived (0.67/1.5) x 0.336 x 0.832 = 0.12487, printed 0.189/1.5 = 0.12600 -> derived governs
-        assertEquals((0.67 / 1.5) * 0.336 * (1.0 - 0.336 / 2.0), ECPBeam.kMax(400.0), 1e-12)
-        // fy 240: derived 0.14293, printed 0.214/1.5 = 0.14267 -> printed governs
-        assertEquals(0.214 / 1.5, ECPBeam.kMax(240.0), 1e-12)
-        // fy 360: printed column interpolated 0.1946/1.5 = 0.12973, derived 0.13048 -> printed governs
+    @Test fun kMaxIsThePrintedColumnOverGammaC() {
+        // Eq 4-4 names the tabulated Rmax, so every row is the printed column over gamma_c = 1.5 and nothing
+        // below it. The derived block value from c_max/d is a different number, not the column rounded: it is
+        // 0.90% under the column at fy 400 (0.12487 against 0.12600) and 1.23% under at fy 420 (0.12248 against
+        // 0.12400), and this test used to assert the derived value at fy 400 as the rule.
+        val printed = mapOf(240.0 to 0.214, 350.0 to 0.196, 400.0 to 0.189, 420.0 to 0.186, 500.0 to 0.176, 600.0 to 0.165, 700.0 to 0.155)
+        for ((fy, r) in printed) assertEquals("fy $fy", r / 1.5, ECPBeam.kMax(fy), 1e-12)
+        // fy 360 sits between the 350 and 400 rows: 0.196 - 0.007 x 10/50 = 0.1946
         assertEquals(0.1946 / 1.5, ECPBeam.kMax(360.0), 1e-12)
     }
 

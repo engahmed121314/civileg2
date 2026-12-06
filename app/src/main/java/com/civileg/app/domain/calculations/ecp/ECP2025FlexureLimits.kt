@@ -8,10 +8,12 @@ import kotlin.math.min
  * Eq 4-4: Mu,max = Rmax fcu b d^2 / gamma_c. Item 9 of 4-1-2-1: stress block a = 0.8 c.
  *
  * The table prints three columns and the app uses all three. The derived value from c_max/d through the 0.8 c
- * block is the same limit, but the printed Rmax and mu_max columns are their own rounded numbers and the derived
- * value sits slightly above them at 240, 350, 500 and 600 N/mm2, so each limit is the LOWER of the two. Between
- * printed rows both columns are interpolated linearly, and the interpolation is labelled as an interpolation,
- * not as a tabulated value.
+ * block does not reproduce the printed Rmax column exactly: it sits above it at 240, 350, 500 and 600 N/mm2 and
+ * below it at 400, 420 and 700, by 0.9% at 400 and 1.2% at 420. Eq 4-4 names the printed Rmax, so kMax applies
+ * that column as it stands; taking the lower of the two held the app under the tabulated ceiling at the two
+ * grades used most here, and the staircase engine already reads the column without that clamp. muMax still
+ * takes the lower of the two. Between printed rows both columns are interpolated linearly, and the interpolation
+ * is labelled as an interpolation, not as a tabulated value.
  *
  * Replaces the balanced-strain K with the 0.9 factor, which allowed about 45% more moment than the code
  * (fcu 25, fy 360: 0.186 vs 0.130).
@@ -51,12 +53,8 @@ object ECP2025FlexureLimits {
     /** Table 4-1 mu_max coefficient on fcu, interpolated between printed rows. */
     fun muMaxCoefficient(fy: Double): Double = interpolate(MU_MAX, fy)
 
-    /** K,max = Rmax / gamma_c with K = Mu / (fcu b d^2), never above the printed Rmax column. */
-    fun kMax(fy: Double): Double {
-        val u = BLOCK_DEPTH_FACTOR * cMaxOverD(fy)
-        val derived = (0.67 / GAMMA_C) * u * (1.0 - u / 2.0)
-        return min(derived, rMax(fy) / GAMMA_C)
-    }
+    /** K,max = Rmax / gamma_c with K = Mu / (fcu b d^2), the tabulated Rmax column of Table 4-1 (Eq 4-4). */
+    fun kMax(fy: Double): Double = rMax(fy) / GAMMA_C
 
     /** mu_max = As,max / (fcu b d) from Eq 4-5, never above the printed mu_max column. */
     fun muMax(fcu: Double, fy: Double): Double {

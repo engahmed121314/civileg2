@@ -13,8 +13,9 @@ class ECPBeam2025FlexureTest {
     @Test fun `Table 4-1 rows give Rmax over gamma_c`() {
         // tabulated Rmax / 1.5: 240 -> 0.214, 350 -> 0.196, 400 -> 0.189, 420 -> 0.186, 500 -> 0.176, 600 -> 0.165, 700 -> 0.155
         val rmax = mapOf(240.0 to 0.214, 350.0 to 0.196, 400.0 to 0.189, 420.0 to 0.186, 500.0 to 0.176, 600.0 to 0.165, 700.0 to 0.155)
-        // At a printed row the limit IS the printed Rmax / gamma_c: the derived value from c_max/d sits above it
-        // at 240, 350, 500 and 600 and below it at 400, 420 and 700, so the lower of the two is the printed column there.
+        // At a printed row the limit IS the printed Rmax / gamma_c, Eq 4-4. The derived block value from c_max/d
+        // sits above the column at 240, 350, 500 and 600 and below it at 400, 420 and 700, so it is not the
+        // column rounded and it is not used to lower the tabulated ceiling.
         for ((fy, r) in rmax) assertEquals("fy $fy", r / 1.5, ECPBeam.kMax(fy), 0.0)
     }
 
