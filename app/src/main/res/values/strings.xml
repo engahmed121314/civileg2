@@ -2691,6 +2691,8 @@
     <string name="strap_steps_title">Strap Footing Calculation Steps</string>
     <string name="strap_bbs_title">Strap Footing Bar Bending Schedule</string>
     <string name="strap_boq_title">Strap Footing Bill of Quantities</string>
+    <string name="strap_equilibrium_not_solved_title">No design issued</string>
+    <string name="strap_equilibrium_not_solved_body">The reactions of the two footings cannot be found from equilibrium at this column spacing, so no size, no reinforcement and no check was produced. Nothing here is a pass or a failure: widen the spacing between the columns or change the footing geometry, then design again.</string>
     <string name="lbl_design_results">Design Results</string>
     <string name="lbl_footing1_edge">Footing 1 (Edge)</string>
     <string name="lbl_footing2_int">Footing 2 (Internal)</string>

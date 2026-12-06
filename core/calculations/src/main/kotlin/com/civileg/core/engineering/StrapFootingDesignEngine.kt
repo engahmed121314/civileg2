@@ -105,7 +105,11 @@ object StrapFootingDesignEngine {
         val strapAsRequired: Double = 0.0,      // mm²
         val strapAsProvided: Double = 0.0,      // mm²
         val strapShearCapacity: Double = 0.0,   // kN
-        val calculationSteps: List<String> = emptyList()
+        val calculationSteps: List<String> = emptyList(),
+        /** Reasons the design could not be produced at all. A reason here means the fields above are empty, not zero-valued results. */
+        val assessmentIncomplete: List<String> = emptyList(),
+        /** True when the reactions could not be solved from equilibrium, so no geometry, no steel and no check exists. */
+        val equilibriumNotSolved: Boolean = false
     )
 
     private const val PI = Math.PI
@@ -244,24 +248,44 @@ object StrapFootingDesignEngine {
         val c1 = l1 / 2.0                                    // m, footing 1 centroid
 
         // ── 2. ردود الفعل (توازن العزوم حول العمود الداخلي) ──
+        // لا يُصمَّم شيء إذا تعذّر حل التوازن. التصميم على ردود فعل مفترضة يعطي أبعاداً وتسليحاً وفحوصاً
+        // كلها محسوبة على قيمة مخترعة، وهي تظهر ناجحة لأنها تتفق مع نفس القيمة المخترعة. لذلك لا تُعاد
+        // أرقام إطلاقاً: تُعاد الحالة غير مُقيَّمة مع سببها، ويبقى الحكم معلقاً.
         val denom = x2 - c1
-        var r1: Double
-        if (denom > 0.10) {
-            r1 = p1 * dcc / denom
-        } else {
-            warnings.add("تباعد الأعمدة صغير جدًا مقارنة بأبعاد القاعدة الخارجية — تحقق من المدخلات.")
-            r1 = p1 * 3.0
+        val r1Equilibrium = if (denom > 0.0) p1 * dcc / denom else Double.NaN
+        val r2Equilibrium = (p1 + p2) - r1Equilibrium
+        val equilibriumReason = when {
+            denom <= 0.10 ->
+                "Equilibrium not solved: the internal column is ${"%.2f".format(denom)} m from the external footing centroid, " +
+                    "so R1 = P1*L/(x2-c1) needs at least 0.10 m there. No size, no steel and no check was produced."
+            !r1Equilibrium.isFinite() || r1Equilibrium <= 0.0 ->
+                "Equilibrium not solved: R1 = P1*L/(x2-c1) is ${"%.1f".format(r1Equilibrium)} kN. " +
+                    "No size, no steel and no check was produced."
+            r2Equilibrium <= 0.0 ->
+                "Equilibrium not solved: R2 = (P1+P2) - R1 is ${"%.1f".format(r2Equilibrium)} kN, so the external footing " +
+                    "would carry more than both columns together. No size, no steel and no check was produced."
+            else -> null
         }
-        if (r1 <= 0.0 || !r1.isFinite()) {
-            warnings.add("ردّ فعل القاعدة الخارجية غير منطقي — تم فرض قيمة حدّية.")
-            r1 = p1
+        if (equilibriumReason != null) {
+            val noSteel = ReinforcementResult(numberOfBars = 0, barDiameter = 0.0)
+            return Result(
+                footing1 = FootingDimension(width = 0.0, length = 0.0, thickness = 0.0, reinforcement = noSteel),
+                footing2 = FootingDimension(width = 0.0, length = 0.0, thickness = 0.0, reinforcement = noSteel),
+                strapBeam = StrapBeamResult(
+                    width = inputs.strapBeamWidth, depth = 0.0,
+                    topReinforcement = noSteel, bottomReinforcement = noSteel,
+                    maxMoment = 0.0, maxShear = 0.0
+                ),
+                reactions = 0.0 to 0.0,
+                // Nothing was checked, so nothing failed: the verdict stays pending, it is not UNSAFE.
+                isSafe = true,
+                codeNotes = codeNotes + equilibriumReason,
+                assessmentIncomplete = listOf(equilibriumReason),
+                equilibriumNotSolved = true
+            )
         }
-        var r2 = (p1 + p2) - r1
-        if (r2 <= 0.0) {
-            warnings.add("ردّ فعل القاعدة الداخلية سالب — راجع أبعاد القاعدة الخارجية.")
-            r2 = kotlin.math.max(p2, 1.0)
-            r1 = (p1 + p2) - r2
-        }
+        val r1 = r1Equilibrium
+        val r2 = r2Equilibrium
 
         steps.add("R1 = P1·L/(x2−c1) = ${"%.1f".format(p1)}·${"%.2f".format(dcc)}/(${"%.2f".format(x2)}−${"%.2f".format(c1)}) = ${"%.1f".format(r1)} kN")
         steps.add("R2 = (P1+P2) − R1 = ${"%.1f".format(p1 + p2)} − ${"%.1f".format(r1)} = ${"%.1f".format(r2)} kN")

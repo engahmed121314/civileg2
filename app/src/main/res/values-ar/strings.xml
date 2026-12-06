@@ -2694,6 +2694,8 @@
     <string name="strap_steps_title">خطوات حساب القاعدة الشداد</string>
     <string name="strap_bbs_title">جدول ثني حديد القاعدة الشداد</string>
     <string name="strap_boq_title">حصر كميات القاعدة الشداد</string>
+    <string name="strap_equilibrium_not_solved_title">لم يصدر تصميم</string>
+    <string name="strap_equilibrium_not_solved_body">لا يمكن إيجاد ردَّي فعل القاعدتين من التوازن عند تباعد الأعمدة هذا، لذلك لم تُحسب أبعاد ولا تسليح ولا فحص. لا شيء هنا نجاح أو رسوب: كبِّر تباعد الأعمدة أو عدِّل أبعاد القاعدة ثم أعد التصميم.</string>
     <string name="lbl_design_results">نتائج التصميم</string>
     <string name="lbl_footing1_edge">القاعدة 1 (طرفية)</string>
     <string name="lbl_footing2_int">القاعدة 2 (داخلية)</string>

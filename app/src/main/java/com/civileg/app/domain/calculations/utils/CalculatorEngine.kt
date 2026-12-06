@@ -353,7 +353,12 @@ class CalculatorEngine @Inject constructor(
         val stirrupSpacingMm: Double = 0.0,
         val col1WidthMm: Double = 0.0, val col1DepthMm: Double = 0.0,
         val col2WidthMm: Double = 0.0, val col2DepthMm: Double = 0.0,
-        val distanceMm: Double = 0.0
+        val distanceMm: Double = 0.0,
+        /** Reasons the design could not be produced at all; empty on a real design. A reason here means the
+         *  geometry and steel fields are empty, not that a zero-valued design was checked. */
+        val assessmentIncomplete: List<String> = emptyList(),
+        /** True when the reactions could not be solved from equilibrium: nothing was sized and nothing was checked. */
+        val equilibriumNotSolved: Boolean = false
     ) : Parcelable
 
     @Parcelize
@@ -2829,6 +2834,41 @@ class CalculatorEngine @Inject constructor(
         )
         // Route through the selected code engine so code notes/load factors apply (§P1-1).
         val res = design.design(inputs)
+
+        // No design exists when equilibrium could not be solved. The engine returns no geometry and the reason;
+        // the result carries that reason and an empty check list, so the verdict is pending rather than computed
+        // on invented reactions. Any numbers here would be a full set of checks on forces nobody solved for.
+        if (res.equilibriumNotSolved) {
+            val reason = res.assessmentIncomplete
+            // Same cover the successful return below reports for the strap path (StrapFootingDesignEngine COVER const).
+            val strapCoverMm = 60.0
+            fun noPad() = FootingResult(
+                type = FootingType.ISOLATED, width = 0.0, length = 0.0, thickness = 0.0,
+                soilPressure = 0.0, allowablePressure = soil,
+                reinforcementBottom = ReinforcementBar(), isSafe = true, code = code,
+                concreteVolume = 0.0, steelWeight = 0.0, cost = 0.0,
+                barsX = 0, barsY = 0, barDiameter = 0,
+                safetyChecks = emptyList(),
+                coverMm = strapCoverMm,
+                assessmentIncomplete = reason
+            )
+            return StrapFootingResult(
+                code = code,
+                footing1 = noPad(), footing2 = noPad(),
+                strapBeamWidth = res.strapBeam.width, strapBeamDepth = 0.0,
+                strapTopReinforcement = ReinforcementBar(), strapBottomReinforcement = ReinforcementBar(),
+                reactions = res.reactions,
+                isSafe = true,
+                concreteVolume = 0.0, steelWeight = 0.0, utilizationRatio = 0.0,
+                safetyChecks = emptyList(),
+                coverMm = strapCoverMm,
+                stirrupDiaMm = 0.0, stirrupSpacingMm = 0.0,
+                col1WidthMm = col1W, col1DepthMm = col1D, col2WidthMm = col2W, col2DepthMm = col2D,
+                distanceMm = distance,
+                assessmentIncomplete = reason,
+                equilibriumNotSolved = true
+            )
+        }
 
         val vol1 = (res.footing1.width * res.footing1.length * res.footing1.thickness) / 1e9
         val vol2 = (res.footing2.width * res.footing2.length * res.footing2.thickness) / 1e9
