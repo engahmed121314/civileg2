@@ -46,12 +46,110 @@ class ReachabilityUiTest {
         return context.createConfigurationContext(config).getString(id)
     }
 
-    private fun scroll(text: String) {
-        rule.waitUntil(20000) {
-            runCatching { rule.onAllNodes(hasScrollAction() and outsideNavigation)[0].performScrollToNode(hasText(text)) }
-            rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+    // ---------------------------------------------------------------- waiting
+
+    /**
+     * Per-step timings, written next to the report. The emulator job runs beside up to nine other
+     * workflows, so a run that fails has to say which step spent the time rather than leaving it to guesswork.
+     */
+    private val timings = StringBuilder()
+
+    /** The slowest steps, so the red gate itself carries the timings rather than only the report file. */
+    private fun slowestSteps(n: Int = 6): String =
+        timings.lineSequence().filter { it.isNotBlank() }
+            .sortedByDescending { it.trim().substringBefore(' ').toLongOrNull() ?: 0L }
+            .take(n).joinToString("\n")
+
+    private fun <T> timed(what: String, block: () -> T): T {
+        val t0 = android.os.SystemClock.uptimeMillis()
+        try {
+            return block()
+        } finally {
+            timings.append("  %6d ms  %s\n".format(android.os.SystemClock.uptimeMillis() - t0, what))
         }
-        rule.waitForIdle()
+    }
+
+    /**
+     * Polls [condition] until it holds and fails with [what] after [timeoutMs]. Every wait in this test goes
+     * through here: a bounded poll on a real signal, never a fixed sleep, and never an action hidden inside a
+     * waitUntil predicate (Compose re-runs the predicate, so a scroll placed there is issued over and over).
+     */
+    private fun awaitUntil(what: String, timeoutMs: Long, condition: () -> Boolean) {
+        val deadline = android.os.SystemClock.uptimeMillis() + timeoutMs
+        var last = ""
+        while (true) {
+            // During a rotation the activity is between instances and the rule can have no hierarchy yet.
+            runCatching { rule.waitForIdle() }
+            val ok = try {
+                condition()
+            } catch (t: Throwable) {
+                last = t.message ?: t::class.simpleName.orEmpty()
+                false
+            }
+            if (ok) return
+            if (android.os.SystemClock.uptimeMillis() >= deadline) {
+                throw AssertionError("timed out after ${timeoutMs}ms waiting for $what" + if (last.isBlank()) "" else " (last error: $last)")
+            }
+            android.os.SystemClock.sleep(50)
+        }
+    }
+
+    /** A node that is present but not laid out has zero size: present is not the same as on screen. */
+    private fun SemanticsNode.placed(): Boolean = size.width > 0 && size.height > 0
+
+    private fun scrollValue(node: SemanticsNode?): Float? =
+        node?.config?.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.value?.invoke()
+
+    private fun safeRootBounds(): Rect? = runCatching { rootBounds() }.getOrNull()
+
+    /** Root bounds once they stop changing: two reads 150 ms apart agree, or [timeoutMs] passes. */
+    private fun settledRootBounds(timeoutMs: Long = 30000): Rect {
+        val deadline = android.os.SystemClock.uptimeMillis() + timeoutMs
+        var previous = safeRootBounds() ?: Rect.Zero
+        while (true) {
+            android.os.SystemClock.sleep(150)
+            runCatching { rule.waitForIdle() }
+            val current = safeRootBounds() ?: previous
+            if (current == previous) return current
+            previous = current
+            if (android.os.SystemClock.uptimeMillis() >= deadline) return current
+        }
+    }
+
+    /**
+     * Scrolls the page until [text] is placed. The scroll request is issued outside the predicate and the
+     * wait is bounded by time, so a loaded emulator costs a longer wait rather than a wrong answer.
+     */
+    private fun scrollToText(text: String) {
+        val matcher = hasText(text)
+        val deadline = android.os.SystemClock.uptimeMillis() + 60000
+        while (true) {
+            rule.waitForIdle()
+            if (rule.onAllNodes(matcher).fetchSemanticsNodes().any { it.placed() }) return
+            val scrollable =
+                if (rule.onAllNodes(pageVerticalScroller).fetchSemanticsNodes().isNotEmpty()) pageVerticalScroller
+                else hasScrollAction() and outsideNavigation
+            rule.onAllNodes(scrollable).fetchSemanticsNodes().indices.forEach { i ->
+                runCatching { rule.onAllNodes(scrollable)[i].performScrollToNode(matcher) }
+            }
+            if (android.os.SystemClock.uptimeMillis() >= deadline) {
+                throw AssertionError("timed out after 60000ms scrolling to '$text'")
+            }
+            android.os.SystemClock.sleep(50)
+        }
+    }
+
+    /**
+     * Waits until an opened page has drawn its own content: its title is placed and it has either a vertical
+     * scroller or a tab row. This replaces the fixed 600 ms sleep, which is what a loaded emulator outruns.
+     */
+    private fun awaitPageReady(page: Page, title: String) {
+        awaitUntil("${page.slug} to draw its content", 60000) {
+            val titlePlaced = rule.onAllNodesWithText(title).fetchSemanticsNodes().any { it.placed() }
+            val scroller = rule.onAllNodes(pageVerticalScroller).fetchSemanticsNodes().any { it.placed() }
+            val tabs = rule.onAllNodes(isTab).fetchSemanticsNodes().any { it.placed() }
+            titlePlaced && (scroller || tabs)
+        }
     }
 
     private fun assertNoBlockingAnr() {
@@ -62,7 +160,14 @@ class ReachabilityUiTest {
             if (launcher || systemUi) {
                 root.findAccessibilityNodeInfosByText(if (systemUi) "Wait" else "Close app").firstOrNull()
                     ?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-                android.os.SystemClock.sleep(1000)
+                // The dialog closes a frame or more later on a loaded emulator; wait for it to go rather than
+                // sleeping a second and asserting into a race.
+                runCatching {
+                    awaitUntil("the ANR dialog to close", 30000) {
+                        instrumentation.uiAutomation.rootInActiveWindow
+                            ?.findAccessibilityNodeInfosByText("isn't responding").isNullOrEmpty()
+                    }
+                }
             }
         }
         val active = instrumentation.uiAutomation.rootInActiveWindow
@@ -89,29 +194,40 @@ class ReachabilityUiTest {
     private fun rotate(landscape: Boolean) {
         instrumentation.uiAutomation.setRotation(
             if (landscape) UiAutomation.ROTATION_FREEZE_90 else UiAutomation.ROTATION_FREEZE_0)
+        // Poll the cheap signal - the compose root bounds - and take a screenshot only to confirm the result.
+        // The old loop took a screenshot on every attempt, and a screenshot on a loaded emulator costs
+        // seconds, so the 15 s budget was spent on the instrument rather than on the rotation.
+        awaitUntil("the compose root to reach landscape=$landscape", 60000) {
+            val root = settledRootBounds(5000)
+            if (landscape) root.width > root.height else root.height > root.width
+        }
         var last = ""
-        val deadline = android.os.SystemClock.uptimeMillis() + 15000
-        while (android.os.SystemClock.uptimeMillis() < deadline) {
-            rule.waitForIdle()
+        awaitUntil("a screenshot to confirm landscape=$landscape", 60000) {
             val root = rootBounds()
             val bmp = instrumentation.uiAutomation.takeScreenshot()
-            val confirmed = bmp != null && (if(landscape) root.width > root.height && bmp.width > bmp.height else root.height > root.width && bmp.height > bmp.width)
+            val confirmed = bmp != null &&
+                (if (landscape) root.width > root.height && bmp.width > bmp.height else root.height > root.width && bmp.height > bmp.width)
             last = "root=${root.width}x${root.height}; screenshot=${bmp?.width}x${bmp?.height}"
             bmp?.recycle()
-            if (confirmed) {
-                android.os.SystemClock.sleep(500)
-                rule.waitForIdle()
-                return
-            }
-            android.os.SystemClock.sleep(300)
+            confirmed
         }
-        throw AssertionError("requested landscape=$landscape but never achieved: $last")
+        // The first frame after the rotation has to land before anything is measured on the new layout.
+        settledRootBounds()
+        if (last.isBlank()) throw AssertionError("requested landscape=$landscape but never achieved")
     }
 
     @Before fun dismissPrompt() {
-        rule.waitForIdle()
-        if (rule.onAllNodesWithText(ar(R.string.donation_decline)).fetchSemanticsNodes().isNotEmpty())
-            rule.onNodeWithText(ar(R.string.donation_decline)).performClick()
+        // The prompt can arrive a frame or more after the activity does, so wait for the home screen and
+        // dismiss the prompt whenever it appears inside the same wait.
+        awaitUntil("the home screen with the donation prompt settled", 60000) {
+            val decline = rule.onAllNodesWithText(ar(R.string.donation_decline)).fetchSemanticsNodes()
+            if (decline.isNotEmpty()) {
+                runCatching { rule.onNodeWithText(ar(R.string.donation_decline)).performClick() }
+                false
+            } else {
+                rule.onAllNodesWithText(ar(R.string.nav_design_hub)).fetchSemanticsNodes().any { it.placed() }
+            }
+        }
     }
 
     // ---------------------------------------------------------------- geometry helpers
@@ -154,26 +270,51 @@ class ReachabilityUiTest {
         return range.value() >= range.maxValue() - 0.5f
     }
 
-    private fun swipeUpOnPageScroller() {
+    /**
+     * One swipe on the page scroller. [slow] doubles the gesture duration: under load a fast fling is
+     * delivered while the emulator is recomposing and the scroll never moves, which is a dropped gesture
+     * rather than the end of the page.
+     */
+    private fun swipeUpOnPageScroller(slow: Boolean = false) {
         val before = firstVerticalScroller() ?: return
         val h = before.boundsInRoot.height
         rule.onAllNodes(pageVerticalScroller).filter(SemanticsMatcher("largest scroller") {
             it.boundsInRoot == before.boundsInRoot
         }).onFirst().performTouchInput {
-            swipe(start = androidx.compose.ui.geometry.Offset(centerX, h * 0.8f), end = androidx.compose.ui.geometry.Offset(centerX, h * 0.2f), durationMillis = 250)
+            swipe(
+                start = androidx.compose.ui.geometry.Offset(centerX, h * 0.8f),
+                end = androidx.compose.ui.geometry.Offset(centerX, h * 0.2f),
+                durationMillis = if (slow) 700 else 250
+            )
         }
         rule.waitForIdle()
     }
 
+    /**
+     * Swipes to the end of the page and returns the swipes it took. Bounded by time rather than by a swipe
+     * count, and each swipe has to move the scroll value before it counts: a swipe the emulator dropped is
+     * retried slowly instead of being spent.
+     */
     private fun scrollPageToEnd(): Int {
         var swipes = 0
-        while (swipes < 60) {
+        var dropped = 0
+        val deadline = android.os.SystemClock.uptimeMillis() + 60000
+        while (true) {
             val node = firstVerticalScroller() ?: return swipes
             if (scrollerFinished(node)) return swipes
-            swipeUpOnPageScroller()
+            if (android.os.SystemClock.uptimeMillis() >= deadline) return swipes
+            val before = scrollValue(node)
+            swipeUpOnPageScroller(slow = dropped > 0)
             swipes++
+            val moved = runCatching {
+                awaitUntil("the scroll to move after swipe #$swipes", 5000) {
+                    val now = scrollValue(firstVerticalScroller())
+                    now != null && before != null && now > before
+                }
+            }.isSuccess
+            dropped = if (moved) 0 else dropped + 1
+            if (dropped >= 3) return swipes
         }
-        return swipes
     }
 
     private fun primaryNodeOrNull(label: String): SemanticsNode? =
@@ -187,13 +328,24 @@ class ReachabilityUiTest {
         }
         rule.waitForIdle()
         var tries = 0
-        while (tries < 60) {
+        var dropped = 0
+        val deadline = android.os.SystemClock.uptimeMillis() + 60000
+        while (android.os.SystemClock.uptimeMillis() < deadline) {
             val n = primaryNodeOrNull(label)
             val sc = firstVerticalScroller()
             if (n != null && sc != null && n.inside(sc.boundsInRoot)) return n
             if (sc != null && scrollerFinished(sc)) return n
-            swipeUpOnPageScroller()
+            val before = scrollValue(sc)
+            swipeUpOnPageScroller(slow = dropped > 0)
             tries++
+            val moved = runCatching {
+                awaitUntil("the scroll to move after swipe #$tries", 5000) {
+                    val now = scrollValue(firstVerticalScroller())
+                    now != null && before != null && now > before
+                }
+            }.isSuccess
+            dropped = if (moved) 0 else dropped + 1
+            if (dropped >= 3) return primaryNodeOrNull(label)
         }
         return primaryNodeOrNull(label)
     }
@@ -258,7 +410,13 @@ class ReachabilityUiTest {
         var unreachableTabs = 0
         for (i in 0 until tabCount) {
             runCatching { rule.onAllNodes(isTab)[i].performScrollTo() }
-            rule.waitForIdle()
+            // Wait for the row's scroll to land before judging the tab, so a slow frame is a slow frame and
+            // not an unreachable tab. A tab that never comes inside the root still fails, as it should.
+            runCatching {
+                awaitUntil("tab #$i to come fully on screen", 15000) {
+                    rule.onAllNodes(isTab).fetchSemanticsNodes().getOrNull(i)?.inside(root) == true
+                }
+            }
             val n = rule.onAllNodes(isTab).fetchSemanticsNodes().getOrNull(i) ?: continue
             if (!n.inside(root)) { unreachableTabs++; failures += "$tag: tab #$i is not fully on screen after scrolling its row ${n.boundsInRoot}" }
         }
@@ -311,15 +469,20 @@ class ReachabilityUiTest {
                 val title = ar(page.title)
                 report.append("${page.slug}: ${page.note}\n")
                 runCatching {
-                    rule.onNodeWithText(ar(R.string.nav_design_hub)).performClick()
-                    scroll(title)
-                    rule.onNodeWithText(title).performClick()
-                    rule.waitForIdle()
-                    android.os.SystemClock.sleep(600)
-                    checkOrientation(page, false, report, failures)
-                    rotate(true)
-                    checkOrientation(page, true, report, failures)
-                    rotate(false)
+                    timed("${page.slug}: open") {
+                        // The back navigation from the previous page may still be running under load.
+                        awaitUntil("the Design Hub tab to be placed", 30000) {
+                            rule.onAllNodesWithText(ar(R.string.nav_design_hub)).fetchSemanticsNodes().any { it.placed() }
+                        }
+                        rule.onNodeWithText(ar(R.string.nav_design_hub)).performClick()
+                        scrollToText(title)
+                        rule.onNodeWithText(title).performClick()
+                        awaitPageReady(page, title)
+                    }
+                    timed("${page.slug}: portrait") { checkOrientation(page, false, report, failures) }
+                    timed("${page.slug}: rotate to landscape") { rotate(true) }
+                    timed("${page.slug}: landscape") { checkOrientation(page, true, report, failures) }
+                    timed("${page.slug}: rotate to portrait") { rotate(false) }
                 }.onFailure {
                     failures += "${page.slug}: test step failed: ${it::class.simpleName}: ${it.message?.take(200)}"
                     runCatching { rotate(false) }
@@ -330,10 +493,15 @@ class ReachabilityUiTest {
         } finally {
             runCatching { rotate(false) }
             instrumentation.uiAutomation.setRotation(UiAutomation.ROTATION_UNFREEZE)
+            report.append("\nTIMINGS (ms, per step):\n").append(timings)
             report.append("\nFAILURES (${failures.size}):\n").append(failures.joinToString("\n")).append('\n')
             File(out, "reachability-report.txt").writeText(report.toString())
         }
-        assertTrue("Reachability failures, see reachability-report.txt:\n" + failures.joinToString("\n"), failures.isEmpty())
+        assertTrue(
+            "Reachability failures, see reachability-report.txt:\n" + failures.joinToString("\n") +
+                "\nslowest steps (ms):\n" + slowestSteps(),
+            failures.isEmpty()
+        )
     }
 
     /**
@@ -345,7 +513,9 @@ class ReachabilityUiTest {
         val report = StringBuilder()
         var mismatches = 0
         try {
-            rule.waitUntil(20000) { rule.onAllNodesWithText(ar(R.string.nav_more)).fetchSemanticsNodes().isNotEmpty() }
+            awaitUntil("the home navigation to be placed", 60000) {
+                rule.onAllNodesWithText(ar(R.string.nav_more)).fetchSemanticsNodes().any { it.placed() }
+            }
             for (landscape in listOf(false, true, false)) {
                 rotate(landscape)
                 val n = nav()
