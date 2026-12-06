@@ -1,5 +1,6 @@
 package com.civileg.app.ui.components.drawings
 
+import com.civileg.app.domain.entities.DesignCode
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -66,6 +67,12 @@ fun ProfessionalShearWallDrawing(
     axialLoad: Double,
     shearForce: Double,
     bendingMoment: Double,
+    /**
+     * The code the result was computed with. Required, not defaulted: this sheet stated no code at all, so an
+     * ACI wall and an SBC wall produced drawings that claimed the same basis. The label printed is
+     * [DesignCode.version], the same string the other sheets print.
+     */
+    designCode: DesignCode,
     resultSummary: DrawingResultSummary? = null,
     modifier: Modifier = Modifier
 ) {
@@ -120,6 +127,11 @@ fun ProfessionalShearWallDrawing(
             C.White, 18f, center = true, bold = true)
         drawTextAnnotated("SECTION A-A", sectionLeft + halfW / 2f, pad + 16f,
             C.White, 18f, center = true, bold = true)
+
+        // The basis this sheet was computed to. Same string the other sheets print, and the same one the
+        // PDF's "Code basis" row carries, so no surface has to be read against another to know the code.
+        drawTextAnnotated(designCode.version, w / 2f, h - 12f,
+            C.White, 14f, center = true)
     }
 }
 
