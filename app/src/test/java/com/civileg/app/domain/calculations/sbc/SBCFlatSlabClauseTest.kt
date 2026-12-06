@@ -33,7 +33,17 @@ class SBCFlatSlabClauseTest {
         assertTrue(s.passed)
         assertEquals(1033.7, s.limit, 1033.7 * 0.01)  // phi (vc,stud 0.25 x 5.477 = 1.369 + vs 1.270) x 2452 x 213; studs phi16 x 6 @ 155 (Table 8.7.7.1.2, 22.6.8.2)
         assertEquals(931.6, s.calculated, 931.6 * 0.01)
-        assertTrue(r.codeNotes.any { it.contains("studs phi") })
+        // The studs row names its own values: the diameter and spacing the engine designed with, and the two
+        // stresses it computed. "a note that contains studs phi" would pass with every number in that row wrong.
+        val studsRow = requireNotNull(r.codeNotes.firstOrNull { it.contains("studs phi") }) {
+            "the studs row must be stated"
+        }
+        val pr = requireNotNull(r.punchingReinforcement) { "studs were designed, so the result must carry them" }
+        assertTrue(studsRow, studsRow.contains("phi${pr.diameter}"))
+        assertTrue(studsRow, studsRow.contains("@ ${pr.spacing} mm"))
+        // vs = Av fyt / (s bo) = 1206.4 x 400 / (155 x 2452) = 1.270 MPa; vc,stud = 0.25 sqrt(f'c) = 1.369 MPa (above).
+        assertTrue(studsRow, studsRow.contains("vs = 1.270 MPa"))
+        assertTrue(studsRow, studsRow.contains("vc(studs) = 1.369 MPa"))
         assertNull(r.notAssessedReason)
     }
 
@@ -55,10 +65,31 @@ class SBCFlatSlabClauseTest {
             assertFalse(r.isSafe)
             assertNotNull(r.notAssessedReason)
             assertTrue(r.notAssessedReason!!.contains("edge/corner"))
-            assertTrue(r.codeNotes.any { it.contains("NOT ASSESSED") && it.contains("Information only") })
+            // Row-named: the edge/corner punching row, not any note that happens to carry both phrases.
+            val row = requireNotNull(r.codeNotes.firstOrNull { it.contains("Punching at an edge/corner column") }) {
+                "the edge/corner punching row must be stated for $pt"
+            }
+            assertTrue(row, row.contains("NOT ASSESSED"))
+            assertTrue(row, row.contains("Information only"))
         }
+        // The edge panel's OWN row, with the perimeter and depth it was computed at: walls 506.5 + 613 + 506.5 =
+        // 1626 mm, d = 213 mm, phi Vc = 0.75 x 1.807 x 1626 x 213 = 469.4 kN.
         val e = engine.design(FlatSlabInput(panelType = PanelType.EDGE))
-        assertTrue(e.codeNotes.any { it.contains("phi Vc(concrete only)=469.") })
+        val edgeRow = requireNotNull(e.codeNotes.firstOrNull { it.contains("Punching at an edge/corner column") }) {
+            "the edge panel must state its own punching row"
+        }
+        assertTrue(edgeRow, edgeRow.contains("phi Vc(concrete only)=469.4 kN"))
+        assertTrue(edgeRow, edgeRow.contains("bo=1626 mm"))
+        assertTrue(edgeRow, edgeRow.contains("d=213 mm"))
+        // The corner panel prints the same row label with its own shorter perimeter (two walls, not three), so its
+        // figure must not be the edge panel's. A corner note satisfying the edge case is the defect this test exists
+        // to prevent, and only the row-named form above closes it.
+        val corner = engine.design(FlatSlabInput(panelType = PanelType.CORNER))
+        val cornerRow = requireNotNull(corner.codeNotes.firstOrNull { it.contains("Punching at an edge/corner column") }) {
+            "the corner panel must state its own punching row"
+        }
+        assertFalse("the corner row must carry its own capacity, not the edge panel's", cornerRow.contains("469."))
+        assertFalse("nor the edge panel's perimeter", cornerRow.contains("bo=1626 mm"))
     }
 
     @Test
