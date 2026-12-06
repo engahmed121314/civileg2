@@ -2931,7 +2931,7 @@
     <string name="sta_s7_title">حديد البسطة</string>
     <string name="sta_s7_body">‏⁦%1$s⁩</string>
     <string name="sta_s8_title">الفحوصات</string>
-    <string name="sta_s8_body">نجح %1$d، فشل %2$d.</string>
+    <string name="sta_s8_body">نجح %1$d، فشل %2$d، %3$s %4$d.</string>
     <string name="st_dwg_main" formatted="false">الرئيسي: %1$d سيخ بقطر %2$s، الطول الصافي %3$d مم</string>
     <string name="st_dwg_dist" formatted="false">التوزيع: %1$d سيخ بقطر %2$s، الطول الصافي %3$d مم</string>
     <string name="st_dwg_not_bars" formatted="false">خطاف النهاية 90 درجة بطول 10 أقطار (الرئيسي %1$d مم، التوزيع %2$d مم، ECP 203-2025). لا تشمل أقواس الثني والوصلات والكانات</string>
