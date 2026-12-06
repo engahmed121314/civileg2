@@ -58,6 +58,10 @@ class StairViewModel @Inject constructor(
     @Volatile var cageHeightMm: Double? = null
     @Volatile var cageLengthMm: Double? = null
     @Volatile var cageSpacingMm: Double? = null
+    /** Step bar and cage bar sizes (mm), user inputs; null = blank, so no schedule row and no size label. */
+    @Volatile var stepBarDiaMm: Double? = null
+    @Volatile var stepBarSpacingMm: Double? = null
+    @Volatile var cageDiaMm: Double? = null
 
     fun calculateStairPro(
         type: CalculatorEngine.StairType,
@@ -75,12 +79,16 @@ class StairViewModel @Inject constructor(
         landingLengthMm: Double? = null, landingWidthMm: Double? = null, landingThicknessMm: Double? = null,
         manualMainDia: Int? = null, manualMainSpacing: Double? = null, manualTopDia: Int? = null, manualTopSpacing: Double? = null,
         beam: com.civileg.app.utils.ElementDxfDrawings.StairBeam? = null,
-        cageHeightMm: Double? = null, cageLengthMm: Double? = null, cageSpacingMm: Double? = null
+        cageHeightMm: Double? = null, cageLengthMm: Double? = null, cageSpacingMm: Double? = null,
+        stepBarDiaMm: Double? = null, stepBarSpacingMm: Double? = null, cageDiaMm: Double? = null
     ) {
         beamSupport = beam
         this.cageHeightMm = cageHeightMm
         this.cageLengthMm = cageLengthMm
         this.cageSpacingMm = cageSpacingMm
+        this.stepBarDiaMm = stepBarDiaMm
+        this.stepBarSpacingMm = stepBarSpacingMm
+        this.cageDiaMm = cageDiaMm
         InputGuard.positive("span", span)
         InputGuard.positive("riser", riser)
         InputGuard.positive("tread", tread)
@@ -188,12 +196,19 @@ class StairViewModel @Inject constructor(
             stepCageHeightMm = cageHeightMm ?: 0.0,
             stepCageLengthMm = cageLengthMm ?: 0.0,
             stepCageSpacingMm = cageSpacingMm ?: 0.0,
+            stepBarDiaMm = stepBarDiaMm ?: 0.0,
+            stepBarSpacingMm = stepBarSpacingMm ?: 0.0,
+            stepCageDiaMm = cageDiaMm ?: 0.0,
+            topExtensionMm = barOf(currentResult.flightTopRebar).first.let { d ->
+                if (d > 0.0) com.civileg.app.domain.calculations.utils.StairTopBar.extensionMm(
+                    kotlin.math.hypot(geometry.runMm, geometry.riseMm), d, currentResult.fcu, currentResult.fy) else 0.0
+            },
             reviewNotes = listOfNotNull(
                 "REVIEW ONLY - NOT A FABRICATION DETAIL",
                 currentResult.documentaryBasisLabel,
                 "Detailing layout after the design reference (practice, not a code requirement)",
-                "Top bars: size from ECP 203-2025 Eq. 6-2, extension L/4 derived (practice)",
-                "Landing bars: preliminary one-way strip, minimum steel ratio per ECP 6-2-1-3-2 item 1. Step bars per the design reference, diameter taken equal to the secondary bar (assumption)", "Hooks, bends, cut lengths: SBC 304-CR-2018 Tables 25.3.1.2 (ECP 203-2025 pages pending); weights PRELIMINARY, steel cost NOT ISSUED",
+                "Top bars: size from ECP 203-2025 Eq. 6-2, extension = larger of L/4 and the ECP 4-2-5-1 development length",
+                "Landing bars: one-way strip per ECP 4-2-1-2 and 6-2-1-3-2. Step bars and stirrup cage: diameter and spacing are user inputs", "Hooks, bends, cut lengths: SBC 304-CR-2018 Tables 25.3.1.2 (ECP 203-2025 pages pending); weights PRELIMINARY, steel cost NOT ISSUED",
                 "Overall height dimension = total rise + waist thickness",
                 beamSupport?.let { "Supporting beam: stirrup size and spacing are user inputs, not designed; stirrup hook per SBC 304-CR-2018 Table 25.3.2; shape after the design reference" },
                 currentResult.barMaterialClassification
@@ -308,7 +323,9 @@ class StairViewModel @Inject constructor(
                         incompleteReview = !currentResult.codeAcceptanceComplete,
                         includeDiagnosticDrawing = hasCapturedScreenDrawing,
                         calculationSteps = currentResult.calculationSteps,
-                        bbsEntries = BbsGenerator.generateStairBbs("ST1", currentResult, currentResult.stairWidthMm),
+                        bbsEntries = BbsGenerator.generateStairBbs("ST1", currentResult, currentResult.stairWidthMm,
+                            stepBarDiaMm = stepBarDiaMm ?: 0.0, stepBarSpacingMm = stepBarSpacingMm ?: 0.0, cageDiaMm = cageDiaMm ?: 0.0,
+                            cageSpacingMm = cageSpacingMm ?: 0.0, cageHeightMm = cageHeightMm ?: 0.0, cageLengthMm = cageLengthMm ?: 0.0),
                         boqRows = BoqEstimator.stairRows(currentResult, currentResult.stairWidthMm / 1000.0, "ST1"),
                         drawingBitmap = drawingBitmap,
                         outputPath = file.absolutePath
