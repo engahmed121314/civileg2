@@ -1407,13 +1407,20 @@ class CalculatorEngine @Inject constructor(
         if (manualBars != null) {
             val chosenArea = manualArea ?: 0.0
             // Ties follow the ENTERED bar diameter with the same rules the automatic design uses per code
-            // (ECP 203-2025 Sec 6-4-7 (g,h); SBC 304-CR-18 25.7.2.1-25.7.2.2, ACI rule as SBC).
+            // (ECP 203-2025 Sec 6-4-7 (g,h); ACI 318M-14 25.7.2.1-25.7.2.2; SBC 304-CR-18 25.7.2.1-25.7.2.2).
+            // ACI and SBC are no longer the same rule here: ACI's clause prints no 300 mm cap, so the ACI arm
+            // reports the computed spacing and the SBC arm keeps its 300 until SBC's own chapter 25 is read.
             val barD = preferredDiameter.toDouble()
             val manualTieDia: Double
             val manualTieSpacing: Double
             if (domainCode == DesignCode.ECP) {
                 manualTieDia = max(10.0, com.civileg.app.domain.calculations.ecp.EcpColumnRules.tieMinDia(barD))
                 manualTieSpacing = min(com.civileg.app.domain.calculations.ecp.EcpColumnRules.tieMaxSpacing(barD), engine.getMaxSpacing())
+            } else if (domainCode == DesignCode.ACI) {
+                // ACI 318M-14 25.7.2.1 (b): the least of 16db, 48 tie diameters and the smallest dimension.
+                // No 300 mm cap and no 40 mm floor - see the note in ACIColumn.calculateReinforcement.
+                manualTieDia = if (barD <= 32.0) 10.0 else 12.0
+                manualTieSpacing = minOf(16.0 * barD, 48.0 * manualTieDia, minDimension)
             } else {
                 manualTieDia = if (barD <= 32.0) 10.0 else 12.0
                 manualTieSpacing = minOf(16.0 * barD, 48.0 * manualTieDia, minDimension, 300.0)
@@ -1549,7 +1556,12 @@ class CalculatorEngine @Inject constructor(
             2.0 * ((width - 2.0 * cover).coerceAtLeast(50.0) +
                 (depth - 2.0 * cover).coerceAtLeast(50.0))
         }
-        val tieSpacing = (res.tiesSpacing ?: 200.0).toDouble().coerceIn(75.0, 300.0)
+        // The tie count and the printed spacing are the number the design produced. ECP and SBC keep the
+        // 75..300 band; ACI 25.7.2.1 (b) prints no such cap, so an ACI column reports the spacing it was
+        // designed to. For a spiral column this also stops a pitch below 75 mm from being raised to 75.
+        val designedTieSpacing = (res.tiesSpacing ?: 200.0).toDouble()
+        val tieSpacing = if (domainCode == DesignCode.ACI) designedTieSpacing
+        else designedTieSpacing.coerceIn(75.0, 300.0)
         val tieCount = (memberLengthMm / tieSpacing).toInt() + 1
         val tieWeight = tieCount * tiePerimeterMm *
             (PI / 4.0 * res.tiesDiameter * res.tiesDiameter) * 7850.0 / 1e9
