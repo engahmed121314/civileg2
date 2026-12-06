@@ -1008,22 +1008,21 @@ object ProfessionalEnglishPdfReporter {
             addCoverPage(document, config, title, subtitle, designCode)
             document.add(AreaBreak())  // New page
 
-            // 2. Design Parameters
+            // Design Parameters
             val sections = SectionCounter()
-            // The incomplete-review report is a different shape with its own numbering; the counter is the normal path's.
-            addDesignParameters(document, inputs, if (config.incompleteReview) "1. Design Parameters" else sections.label("Design Parameters"))
+            addDesignParameters(document, inputs, sections.label("Design Parameters"))
 
-            // 3. Calculation Methodology
+            // Calculation Methodology, or the scope notice that replaces it on an incomplete review
             if (config.incompleteReview) {
-                document.add(sectionTitle("2. Calculation Scope - Incomplete Review"))
+                document.add(sectionTitle(sections.label("Calculation Scope - Incomplete Review")))
                 document.add(Paragraph("Legacy engine results are not verified to the selected reference edition. No design compliance or construction detailing is issued."))
             } else {
                 addCalculationMethodology(document, designCode, reportType, calculationSteps,
                     sections.label("Calculation Methodology & Verification"))
             }
 
-            // 4. Results
-            addResultsSection(document, results, if (config.incompleteReview) "3. Design Results" else sections.label("Design Results"))
+            // Results
+            addResultsSection(document, results, sections.label("Design Results"))
 
             // Input warnings sit with the numbers they are about, not in a note at the back.
             addInputWarnings(document, config.inputWarnings)
@@ -1031,13 +1030,14 @@ object ProfessionalEnglishPdfReporter {
             // The engine's design notes belong with the results too.
             addDesignNotes(document, config.designNotes)
 
-            // 5. Safety Checks
+            // Safety Checks
             if (config.incompleteReview) {
-                document.add(sectionTitle("4. Engineering Status: NOT ISSUED"))
+                val statusNumber = sections.take()
+                document.add(sectionTitle("$statusNumber. Engineering Status: NOT ISSUED"))
                 document.add(Paragraph("Required design, serviceability and detailing checks remain incomplete. Engine PASS/FAIL is not engineering approval."))
                 // A real failed check must never disappear behind the incomplete label: list the checks with the UNSAFE banner.
                 if (safetyChecks.any { !it.passed && !it.notAssessed && !it.informational }) {
-                    addSafetyChecks(document, safetyChecks, false, false, "4.1 Failed Safety Checks")
+                    addSafetyChecks(document, safetyChecks, false, false, "$statusNumber.1 Failed Safety Checks")
                 }
             } else {
                 // A section that will not be printed does not take a number.
@@ -1050,7 +1050,7 @@ object ProfessionalEnglishPdfReporter {
                 document.add(AreaBreak())
             }
             if (config.incompleteReview) {
-                document.add(sectionTitle("5. Construction Drawing: NOT ISSUED"))
+                document.add(sectionTitle("${sections.take()}. Construction Drawing: NOT ISSUED"))
                 document.add(Paragraph("No adopted reinforcement geometry has been verified. No construction design is issued."))
                 if(config.includeDiagnosticDrawing && drawingBitmap != null) {
                     document.add(Paragraph("Captured screen review only. Unverified geometry and reinforcement, not for fabrication or construction."))
@@ -1058,17 +1058,16 @@ object ProfessionalEnglishPdfReporter {
                 }
             } else {
                 // The drawing section prints its heading even with no image, so it always takes a number.
-                // The incomplete-review report keeps its own hard-coded numbering, which the counter has not reached.
                 addDrawingSection(
                     document, drawingBitmap, "$title - Engineering Detail",
-                    heading = if (config.incompleteReview) "5. Engineering Drawing" else sections.label("Engineering Drawing")
+                    heading = sections.label("Engineering Drawing")
                 )
             }
 
             // Bar Bending Schedule
             addBbsSection(
                 document, bbsRows,
-                if (bbsRows.isEmpty()) 0 else if (config.incompleteReview) 6 else sections.take(),
+                if (bbsRows.isEmpty()) 0 else sections.take(),
                 config.incompleteReview, config.bbsNotes
             )
 
@@ -1077,13 +1076,13 @@ object ProfessionalEnglishPdfReporter {
             // Bill of Quantities
             addBoqSection(
                 document, boqRows, config.incompleteReview,
-                if (boqRows.isEmpty()) 0 else if (config.incompleteReview) (if (bbsRows.isEmpty()) 6 else 7) else sections.take()
+                if (boqRows.isEmpty()) 0 else sections.take()
             )
 
-            // 8. Site Photographs (optional)
+            // Site Photographs (optional)
             addPhotoGallery(document, photos)
 
-            // 9. Approval & Signature (optional)
+            // Approval & Signature (optional)
             if (config.showSignature && !config.incompleteReview) {
                 addSignatureBlock(document, config)
             }
