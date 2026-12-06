@@ -283,10 +283,16 @@ class ECPFlatSlab : FlatSlabDesign {
             adjacentSpanDifferencePercent = null, edgeBeamDepthMm = null, cantileverBeyondColumnMm = null,
             slabThicknessMm = input.slabThickness, spanMm = max(input.lx, input.ly)
         )
+        // The waiver is a decision the engine made about a clause, so it is a result row, not a sentence buried in
+        // the calculation notes: it is the only place a reader can see which condition the page could not supply.
+        val waiverRow = fsT(
+            EcpMomentTransferWaiver.statementAr(waiver, betaM),
+            EcpMomentTransferWaiver.statement(waiver, betaM)
+        )
         codeNotes.add(String.format(
-            fsT("ECP 203-2025 6-2-5-7-2: لا يُطبَّق الاستغناء عن اشتراطات البند 6-2-5-7 الخاصة بنقل العزوم السالبة (%s)؛ يُستخدم معامل لامركزية قوى القص β = %.2f من Eq 6-25",
-                "ECP 203-2025 6-2-5-7-2: moment-transfer waiver not taken (%s); beta = %.2f from Eq 6-25 is used"),
-            fsT(waiver.basisAr, waiver.basis), betaM))
+            fsT("ECP 203-2025 6-2-5-7-3: معامل لامركزية قوى القص β = %.2f من Eq 6-25 (حالة الاستغناء عن البند 6-2-5-7-2 في صف النتائج)",
+                "ECP 203-2025 6-2-5-7-3: beta = %.2f from Eq 6-25 is used (the 6-2-5-7-2 waiver status is the results row)"),
+            betaM))
         val Vu = q * betaM
         codeNotes.add(String.format(
             fsT("حمل العمود Q = %.2f x %.2f x %.2f x %.2f = %.1f kN؛ beta = %.2f (Eq 6-25)؛ Vu = Q x beta = %.1f kN", "Column load Q = %.2f x %.2f x %.2f x %.2f = %.1f kN; beta = %.2f (Eq 6-25); Vu = Q x beta = %.1f kN"),
@@ -504,6 +510,7 @@ class ECPFlatSlab : FlatSlabDesign {
             middleStripTopRebarY = dirY.midTop,
             middleStripBotRebarY = dirY.midBot,
             deflectionAssessed = true,
+            momentTransferWaiver = waiverRow,
             notAssessedReason = notAssessedReason,
             notAssessedReasonEn = notAssessedReasonEn
         )

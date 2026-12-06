@@ -516,6 +516,19 @@ item {
                         }
                     }
 
+                    // 6-2-5-7-2 waiver: the engine's decision about the clause, stated as a row instead of being
+                    // left inside the calculation notes. Present only for the code that prints the clause (ECP).
+                    res.momentTransferWaiver?.let { waiverRow ->
+                        item {
+                            ResultDataCard(
+                                stringResource(R.string.fs_moment_transfer_waiver),
+                                listOf(stringResource(R.string.status) to waiverRow),
+                                icon = Icons.Default.Shield,
+                                accentColor = Color(0xFF1565C0)
+                            )
+                        }
+                    }
+
                     // Deflection
                     if (res.deflectionAssessed) item {
                         ResultDataCard(
