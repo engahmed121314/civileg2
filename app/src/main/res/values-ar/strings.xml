@@ -2107,7 +2107,7 @@
     <string name="qc_concrete_check_28days">قوة 28 يوم ≥ fcu</string>
     <string name="qc_concrete_check_28days_detail">المطلوب: %s MPa</string>
     <string name="qc_concrete_check_slump">الهبوط ضمن الحدود</string>
-    <string name="qc_concrete_check_slump_detail">الحد: %.0f–%.0f مم (%s)</string>
+    <string name="qc_concrete_check_slump_detail">الحد: %1$.0f–%2$.0f مم (%3$s)</string>
     <string name="qc_concrete_check_air">نسبة الهواء ضمن الحدود</string>
     <string name="qc_concrete_check_air_detail">الحد: 3–8% (ASTM C231)</string>
     <string name="qc_concrete_check_temp">درجة حرارة الخرسانة</string>
