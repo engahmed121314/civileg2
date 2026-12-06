@@ -159,7 +159,8 @@ class SBCAdvancedColumn : ColumnDesign {
         val seismicConfinement = if (isSeismicZone) {
             designSeismicConfinement(
                 columnType, reinforcementResult.barDiameter,
-                reinforcementResult.numberOfBars, isSpiral, fy, fcu
+                reinforcementResult.numberOfBars, isSpiral, fy, fcu,
+                clearSpan = unsupportedLength * 1000.0
             )
         } else {
             null
