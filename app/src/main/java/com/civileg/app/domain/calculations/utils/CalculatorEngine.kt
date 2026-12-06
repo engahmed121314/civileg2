@@ -2926,12 +2926,13 @@ class CalculatorEngine @Inject constructor(
         val totalConcreteVol = vol1 + vol2 + volStrap
 
         // Same quantities as the strap footing bar schedule (BbsGenerator): both pad directions with
-        // 75 mm cover and bend-ups, plus strap bars with 40d anchorage into each pad. Kept in step so
+        // the design cover and bend-ups, plus strap bars with 40d anchorage into each pad. Kept in step so
         // the BOQ steel total and the schedule total agree.
         fun padSteelKg(n: Int, d: Double, length: Double, width: Double, thickness: Double): Double {
-            val bend = (thickness - 75.0).coerceAtLeast(0.0)
-            val lenX = (length - 150.0) + 2 * bend
-            val lenY = (width - 150.0) + 2 * bend
+            // The cover the design ran on, the same one the schedule reads from the record; a literal here only agreed by luck.
+            val bend = (thickness - inputs.cover).coerceAtLeast(0.0)
+            val lenX = (length - 2 * inputs.cover) + 2 * bend
+            val lenY = (width - 2 * inputs.cover) + 2 * bend
             return n * (lenX + lenY) / 1000.0 * (d * d / 162.0)
         }
         fun strapBarsKg(n: Int, d: Double): Double = n * (distance + 2 * 40 * d) / 1000.0 * (d * d / 162.0)
@@ -2980,7 +2981,7 @@ class CalculatorEngine @Inject constructor(
                 ),
                 isSafe = footing1Safe, code = code, allowablePressure = soil,
                 soilPressure = q1,
-                concreteVolume = vol1, steelWeight = steel1, cost = 0.0,
+                concreteVolume = vol1, steelWeight = steel1, cost = 0.0, coverMm = inputs.cover,
                 barsX = res.footing1.reinforcement.numberOfBars,
                 barsY = res.footing1.reinforcement.numberOfBars,
                 barDiameter = res.footing1.reinforcement.barDiameter.toInt(),
@@ -2997,7 +2998,7 @@ class CalculatorEngine @Inject constructor(
                 ),
                 isSafe = footing2Safe, code = code, allowablePressure = soil,
                 soilPressure = q2,
-                concreteVolume = vol2, steelWeight = steel2, cost = 0.0,
+                concreteVolume = vol2, steelWeight = steel2, cost = 0.0, coverMm = inputs.cover,
                 barsX = res.footing2.reinforcement.numberOfBars,
                 barsY = res.footing2.reinforcement.numberOfBars,
                 barDiameter = res.footing2.reinforcement.barDiameter.toInt(),
@@ -3022,7 +3023,9 @@ class CalculatorEngine @Inject constructor(
             steelWeight = totalSteelW,
             utilizationRatio = utilization,
             safetyChecks = safetyChecks,
-            coverMm = 60.0, // StrapFootingDesignEngine COVER const (code value not verified)
+            // The cover the design ran on, read from the inputs the engine received. The sheet draws bars and cut lengths from this record, so a
+            // default here that differs from the engine's own would make the sheet disagree with its design.
+            coverMm = inputs.cover,
             stirrupDiaMm = res.strapBeam.stirrupDiameter,
             stirrupSpacingMm = res.strapBeam.stirrupSpacing,
             col1WidthMm = col1W, col1DepthMm = col1D, col2WidthMm = col2W, col2DepthMm = col2D,
