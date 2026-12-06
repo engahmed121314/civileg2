@@ -3691,6 +3691,9 @@ class CalculatorEngine @Inject constructor(
         InputGuard.positive("reductionFactor", input.reductionFactor)
 
         val domainCode = code
+        // Guarded here as well as in the factory: this engine is called from pages, and an SBC code must
+        // fail as a stated refusal that names the engine SBC actually uses, not as a generic error.
+        if (domainCode == DesignCode.SBC) throw com.civileg.app.domain.calculations.SeismicBasisRefusal(DesignCode.SBC)
         val seismicEngine = CalculationFactory.getSeismicDesign(domainCode)
 
         // Snap the zone factor to the nearest ECP 201 zone (Table 8-1: 0.10/0.125/0.15/0.20/0.25/0.30)
