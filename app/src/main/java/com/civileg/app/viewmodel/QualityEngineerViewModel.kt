@@ -1236,17 +1236,18 @@ class QualityEngineerViewModel @Inject constructor(
                     val codeName = QualityControlEngine.codeName(_soilState.value.designCode)
                     selectedCodes.add(codeName)
                     inputMap["Soil · Design code"] = codeName
-                    resultMap["Soil · Allowable bearing"] = "%.1f kPa".format(r.allowableBearingCapacity)
+                    // The soil result carries no applied bearing pressure - it has gross, net and allowable
+                    // capacities, factors and a settlement, and nothing that was compared against them. So
+                    // this is not a demand/capacity check and must not be printed as one: a capacity in the
+                    // calculated column against a limit of 0.0 is a row that cannot mean anything, and a
+                    // green tick beside it says a comparison passed that never ran.
+                    // The allowable is stated once, with the method that produced it, and the verdict it
+                    // carries still reaches the banner through the isSafe expression below.
+                    val soilMethod = _soilState.value.outcome?.details?.firstOrNull { it.first == "Method" }?.second
+                    resultMap["Soil · Allowable bearing"] = if (soilMethod != null)
+                        "%.1f kPa (%s)".format(r.allowableBearingCapacity, soilMethod)
+                    else "%.1f kPa".format(r.allowableBearingCapacity)
                     resultMap["Soil · Settlement"] = "%.1f mm".format(r.settlement)
-                    safetyChecks.add(
-                        ProfessionalEnglishPdfReporter.SafetyCheck(
-                            name = "SOIL: Allowable bearing capacity",
-                            calculated = r.allowableBearingCapacity,
-                            limit = 0.0,
-                            unit = "kPa",
-                            passed = r.isSafe
-                        )
-                    )
                 }
 
                 val stats = _reportsState.value
@@ -1267,8 +1268,10 @@ class QualityEngineerViewModel @Inject constructor(
                     return@launch
                 }
 
+                // The soil result is no longer a row in the safety table, so its verdict is carried here
+                // rather than dropped: a failing bearing result still keeps the report off SAFE.
                 val isSafe = safetyChecks.all { it.passed } && stats.failedInspections == 0 &&
-                    stats.openNcrCount == 0
+                    stats.openNcrCount == 0 && (_soilState.value.soilResult?.isSafe ?: true)
                 val photos = loadRecordPhotos(stats.records)
                 val generated = ProfessionalEnglishPdfReporter.generateReport(
                     reportType = ProfessionalEnglishPdfReporter.ReportType.GENERIC,
