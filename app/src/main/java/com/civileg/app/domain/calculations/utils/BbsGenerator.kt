@@ -446,13 +446,18 @@ object BbsGenerator {
     /**
      * Generates a Bar Bending Schedule for a rectangular tank.
      *
-     * Wall steel is counted per wall face for all four walls (two faces), with a
-     * 40d anchorage into the base; base steel is provided in both directions.
+     * Every length is built from the design's own numbers: the cover the engine used ([coverMm], passed in with no
+     * default, so a schedule cannot be cut from a cover the design did not use) and the bars the engine selected.
+     *
+     * Marks: 01 wall vertical, both faces, height + 40d into the base; 02 and 03 base bottom steel in both directions,
+     * span + 2 x 9d; 04 and 05 wall horizontal, outer and inner face, each face's loop measured to that face and closed
+     * on a 40d lap. The horizontal anchorage is an app assumption - no clause for it was located in the references held -
+     * so the bars are cut straight between faces with no hook; [tankBbsNotes] carries the line that says so.
      */
     fun generateTankBbs(
         mark: String,
         result: TankResult,
-        coverMm: Double = 40.0
+        coverMm: Double
     ): List<BbsEntry> {
         InputGuard.notBlank("memberMark", mark)
         require(!result.type.name.contains("CIRCULAR")) {
@@ -462,6 +467,8 @@ object BbsGenerator {
         InputGuard.positive("tankWidth", result.width)
         InputGuard.positive("tankHeight", result.height)
         InputGuard.inRange("cover", coverMm, 20.0, 75.0)
+        // The engines record wall thickness in mm; the horizontal loops below are measured off it.
+        InputGuard.inRange("wallThickness", result.wallThickness, 100.0, 1500.0)
         InputGuard.positive("wallDiameter", result.wallReinforcement.diameter)
         InputGuard.positive("wallSpacing", result.wallReinforcement.spacing)
         InputGuard.positive("baseDiameter", result.baseReinforcement.diameter)
@@ -512,8 +519,46 @@ object BbsGenerator {
                 totalWeightKg = barsAlongWidth * baseLenY / 1000.0 * (baseDia.toDouble().pow(2) / 162.0)
             )
         )
+
+        // Wall horizontal mat, one loop per face per level, from the horizontal bars the engine selected. A schedule
+        // without this mat was the defect: the wall carries a horizontal mat on both faces and nothing issued it.
+        val hBar = result.wallHorizontalBar
+        require(hBar.diameter > 0 && hBar.spacing > 0.0) {
+            "The design records no wall horizontal steel, so the schedule would omit the wall mat; no schedule is issued."
+        }
+        val hBarsPerFace = (result.height * 1000.0 / hBar.spacing).toInt() + 1
+        // Each face's loop is measured to that face and inset by the cover. The inner face loop is shorter than the
+        // outer by the wall thickness on each of the four sides.
+        val outerLoopMm = wallPerimeterMm - 8 * coverMm
+        val innerLoopMm = wallPerimeterMm - 8 * result.wallThickness + 8 * coverMm
+        val hLapMm = 40.0 * hBar.diameter
+        for ((barMark, loopMm) in listOf("04" to outerLoopMm, "05" to innerLoopMm)) {
+            val cutMm = loopMm + hLapMm
+            entries.add(
+                BbsEntry(
+                    memberMark = mark, barMark = barMark,
+                    diameter = hBar.diameter, shapeCode = 0, count = hBarsPerFace,
+                    lengthA = loopMm, lengthB = hLapMm,
+                    totalLengthPerBar = cutMm,
+                    totalWeightKg = hBarsPerFace * cutMm / 1000.0 * (hBar.diameter.toDouble().pow(2) / 162.0)
+                )
+            )
+        }
         return entries
     }
+
+    /**
+     * The lines that print beside the tank bar schedule, so the sheet says where its cut lengths come from.
+     * The first line is the horizontal anchorage: an app assumption, because no clause for it was located in the
+     * references held. The second is the cover the cuts were made with.
+     */
+    fun tankBbsNotes(arabic: Boolean): List<String> = if (arabic) listOf(
+        "فرض تطبيقي: لم يُعثر في المراجع المتاحة على بند تثبيت تسليح الجدار الأفقي، لذا يُقطع السيخ مستقيماً بين الوجهين بلا خطاف ويُغلق بتراكب 40d، وهو قيمة تطبيقية وليست متطلب كود.",
+        "القطع بالغطاء المستخدم في التصميم، لا بقيمة افتراضية."
+    ) else listOf(
+        "App assumption: the anchorage rule for wall horizontal steel was not located in the references held, so the horizontal bars are cut straight between faces with no hook and close on a 40d lap, which is an app value and not a code requirement.",
+        "Cut with the cover the design used, not with a default."
+    )
 
     /**
      * Generates a Bar Bending Schedule for a cantilever retaining wall.
