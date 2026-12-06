@@ -21,3 +21,21 @@ class FootingNotCoveredEntryTest {
         assertFalse("row: heading is not the banned label", key.contains("assessed", ignoreCase = true))
     }
 }
+
+/** The "Is Safe" row has a third state: a check that never ran must not read YES, and must not read NO either. */
+class FootingSafeRowTextTest {
+    @Test
+    fun unrunCheckWithNoComputedFailureIsPreliminaryWithItsReason() {
+        assertEquals("row: no computed failure, one check did not run", "PRELIMINARY: reason A", footingSafeRowText(true, listOf("reason A")))
+    }
+
+    @Test
+    fun computedFailureStillReadsNoWhateverElseDidNotRun() {
+        assertEquals("row: a computed failure outranks the unrun check", "NO", footingSafeRowText(false, listOf("reason A")))
+    }
+
+    @Test
+    fun everyCheckRanAndPassedReadsYes() {
+        assertEquals("row: nothing is outstanding", "YES", footingSafeRowText(true, emptyList()))
+    }
+}

@@ -232,7 +232,7 @@ class CombinedFootingViewModel @Inject constructor(
                         "Punching Col 2" to if (ecpRes.punchingCol2Safe) "PASS" else "FAIL",
                         "Concrete Volume" to "${"%.2f".format(ecpRes.concreteVolume)} m³",
                         "Steel Weight" to "${"%.1f".format(ecpRes.steelWeight)} kg",
-                        "Is Safe" to if (ecpRes.isSafe) "YES" else "NO"
+                        "Is Safe" to footingSafeRowText(ecpRes.isSafe, ecpRes.assessmentIncomplete)
                     ) + footingNotCoveredEntry(ecpRes.assessmentIncomplete)
                 } else {
                     val fr = footingRes!!
@@ -241,7 +241,7 @@ class CombinedFootingViewModel @Inject constructor(
                         "Required Length" to "${"%.0f".format(fr.requiredLength)} mm",
                         "Soil Pressure" to "${"%.1f".format(fr.soilPressure)} kPa",
                         "Max Soil Pressure" to "${"%.1f".format(fr.maxSoilPressure)} kPa",
-                        "Is Safe" to if (fr.isSafe) "YES" else "NO"
+                        "Is Safe" to footingSafeRowText(fr.isSafe, fr.assessmentIncomplete)
                     ).also { map ->
                         // An unrun punching check prints no PASS/FAIL and no utilization (its fields are 0.0, which would read as a result);
                         // its reason is in the "does not cover" entry below.
