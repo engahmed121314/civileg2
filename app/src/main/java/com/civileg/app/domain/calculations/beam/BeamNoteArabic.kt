@@ -70,6 +70,21 @@ object BeamNoteArabic {
         }
         barProblem(text)?.let { return it }
 
+        // ── Bent-up bars (mark 4): why the card shows none ──
+        // The card prints these reasons when the result is not DESIGNED, so each one has to read in Arabic here.
+        if (text.startsWith("Cantilever: the span is in hogging")) {
+            return "بروز: البحر كله في منطقة عزم سالب، فلا يوجد عزم موجب يُحرَّر عنده سيخ سفلي؛ والحديد العلوي هو الذي يحمل عزم البروز."
+        }
+        if (text.startsWith("A moment or a shear entered by hand")) {
+            return "أُدخل عزم أو قص يدوياً فاستُبدل مخطط العزوم الخاص بحالة الارتكاز، ولا يوجد مخطط توضع عليه التكسية."
+        }
+        if (text.startsWith("Bend angle must be 30 to 90 degrees")) {
+            return "زاوية التكسية يجب أن تكون بين 30° و90°."
+        }
+        if (text.startsWith("No uniform load to place the bends against")) {
+            return "لا يوجد حمل منتظم تُوضع عليه التكسية."
+        }
+
         // ── Shear, ECP 203-2025 ──
         if (text.startsWith("Shear reinforcement at minimum per code")) {
             return "تسليح القص عند الحد الأدنى (ECP 203-2025 البند 4-2-4-1-6 ومعادلة 4-40)"
@@ -210,6 +225,33 @@ object BeamNoteArabic {
 
     /** The whole page's notes, in order, with the ones that carry nothing but a clause number left out. */
     fun notes(english: List<String>): List<String> = english.mapNotNull { note(it) }
+
+    /**
+     * The basis line under the bent-up rows: what the code fixes and what this app chose.
+     *
+     * A bent-up bar is not a code requirement (the code asks for shear reinforcement, which the stirrups provide), so the
+     * line says that in as many words. Where the code does give the rule it is named with the limit used: the spacing of
+     * the bent locations (ECP 203-2025 4-2-2-1-6), the flexural cut-off and the third of the bars that stays straight
+     * (4-2-5-3), and the shear value of the bar (Eq 4-35 to 4-38; ACI 318 / SBC 304 22.5.10.6, 9.7.6.2, 9.7.3.8.1).
+     */
+    fun bentBasis(bent: BeamBentUpBars.Result): String {
+        val limit = String.format(java.util.Locale.US, "%.0f", bent.spacingLimitMm)
+        val used = if (bent.bentBars.size > 1)
+            "، والتباعد المستخدم " + String.format(java.util.Locale.US, "%.0f", bent.spacingUsedMm) + " مم" else ""
+        val clauses = when {
+            bent.reference.startsWith("ECP") -> "ECP 203-2025 البنود 4-2-2-1-6 و4-2-5-3 ومعادلات 4-35 إلى 4-38"
+            bent.reference.startsWith("SBC") -> "SBC 304-CR-2018 البنود 22.5.10.6 و9.7.6.2 و9.7.3.8.1"
+            else -> "ACI 318 البنود 22.5.10.6 و9.7.6.2 و9.7.3.8.1"
+        }
+        val ends = when (bent.ends) {
+            BeamBentUpBars.BentEnds.BOTH -> "الطرفان"
+            BeamBentUpBars.BentEnds.FIXED_ONLY -> "الطرف المثبَّت فقط"
+            BeamBentUpBars.BentEnds.NONE -> "لا طرف"
+        }
+        return "الحديد المكسح اختيار تفصيلي وليس اشتراطاً من الكود (الكود يطلب تسليح قص، والكانات توفره). " +
+            "التباعد بين مواضع التكسية لا يزيد على d (البند 4-2-2-1-6)، والحد المستخدم $limit مم$used؛ " +
+            "المواضع وقيمة القص من $clauses؛ والطرف الذي يأخذ التكسية ($ends) اختيار التطبيق."
+    }
 
     /** The safety-check row names the result card prints. */
     fun checkName(english: String): String = when (english.trim()) {

@@ -131,15 +131,18 @@ object ElementDxfDrawings {
             val yt = elevY + depthMm - inset - topDiaMm / 2.0
             ex.addLine2D(coverMm, yt, spanMm - coverMm, yt, "0_REBAR_TOP")
         }
-        if (bent != null) {
-            // Mark 4: each bent bar leaves the bottom layer, rises at the code angle to the top bar level and runs on over the support.
-            // Distances are from the support axis (code rules, not a fabrication cut length: no hook or bend allowance).
+        if (bent != null && bent.ends != com.civileg.app.domain.calculations.beam.BeamBentUpBars.BentEnds.NONE) {
+            // Mark 4: each bent bar leaves the bottom layer, rises at the code angle to the top bar level and runs on over
+            // the support. Which ends carry it is the result's: both ends, or the fixed end alone, which the support
+            // symbols below draw at the left. Distances are from the support axis (code rules, not a fabrication cut
+            // length: no hook or bend allowance).
             val ytBent = elevY + depthMm - inset - (if (topCount > 0 && topDiaMm > 0.0) topDiaMm else bent.barDiaMm) / 2.0
             for (bb in bent.bentBars) {
-                ex.addPolyline(
-                    listOf(coverMm to ytBent, bb.endMm to ytBent, bb.startMm to yb, (spanMm - bb.startMm) to yb, (spanMm - bb.endMm) to ytBent, (spanMm - coverMm) to ytBent),
-                    "0_REBAR_BOTTOM", closed = false
-                )
+                val pts = if (bent.ends == com.civileg.app.domain.calculations.beam.BeamBentUpBars.BentEnds.BOTH)
+                    listOf(coverMm to ytBent, bb.endMm to ytBent, bb.startMm to yb, (spanMm - bb.startMm) to yb, (spanMm - bb.endMm) to ytBent, (spanMm - coverMm) to ytBent)
+                else
+                    listOf(coverMm to ytBent, bb.endMm to ytBent, bb.startMm to yb, (spanMm - coverMm) to yb)
+                ex.addPolyline(pts, "0_REBAR_BOTTOM", closed = false)
             }
         }
         var x = coverMm
