@@ -49,7 +49,14 @@ class SolidSlabCodeDivergenceTest {
     fun `ACI is evaluated from the SBC text and carries the label`() {
         val aci = twoWay(DesignCode.ACI)
         val sbc = twoWay(DesignCode.SBC)
-        assertEquals(requiredSteel(sbc), requiredSteel(aci), 1e-9)
+        // Both lanes take their section method from the SBC 304 text, but each keeps its own
+        // gravity pair: ACI 318 5.3 is 1.2D + 1.6L, SBC 304-CR-18 Table 5.3.1 Eq (5.3.1b) is
+        // 1.4D + 1.7L. Same panel, same strength, so the steel must now differ, and the SBC
+        // panel is the one that asks for more.
+        assertTrue(
+            "SBC (1.4D + 1.7L) must ask for more steel than ACI (1.2D + 1.6L) on the same panel",
+            requiredSteel(sbc) > requiredSteel(aci)
+        )
         assertEquals("ACI 318-14 evaluated from SBC 304-CR-18 text", aci.suggestions.first())
         assertTrue(sbc.suggestions.none { it.startsWith("ACI 318-14 evaluated") })
     }
@@ -78,9 +85,9 @@ class SolidSlabCodeDivergenceTest {
 
     @Test
     fun `factored panel load is code specific`() {
-        // ECP 203 2-3-1: 1.4D + 1.6L | SBC 304 5.3: 1.2D + 1.6L
+        // ECP 203 2-3-1: 1.4D + 1.6L | SBC 304-CR-18 Table 5.3.1 Eq (5.3.1b): 1.4D + 1.7L | ACI 318 5.3: 1.2D + 1.6L
         assertEquals("ECP", 1.4 * 6.0 + 1.6 * 3.0, twoWay(DesignCode.ECP).totalLoad, 1e-9)
-        assertEquals("SBC", 1.2 * 6.0 + 1.6 * 3.0, twoWay(DesignCode.SBC).totalLoad, 1e-9)
+        assertEquals("SBC", 1.4 * 6.0 + 1.7 * 3.0, twoWay(DesignCode.SBC).totalLoad, 1e-9)
         assertEquals("ACI", 1.2 * 6.0 + 1.6 * 3.0, twoWay(DesignCode.ACI).totalLoad, 1e-9)
     }
 
@@ -89,7 +96,7 @@ class SolidSlabCodeDivergenceTest {
         // ECP: ratio = 1.25 -> ECP 203-2020 6-1-2-6-3 / Table 6-1 / Eq 6-8: alpha = 0.5*1.25 - 0.15 = 0.475, beta = 0.35/1.5625 = 0.224; simply supported span -> d = 8 (Eq 6-7a): short 0.475/8 = 0.059375, long 0.224/8 = 0.028.
         // SBC: Mx = wu lx^2/8 (strip, 8.2.1), My = 0.
         val wuEcp = 1.4 * 6.0 + 1.6 * 3.0
-        val wuSbc = 1.2 * 6.0 + 1.6 * 3.0
+        val wuSbc = 1.4 * 6.0 + 1.7 * 3.0
         assertEquals("ECP Mx", 0.059375 * wuEcp * 16.0, twoWay(DesignCode.ECP).momentX, 1e-9)
         assertEquals("ECP My", 0.028 * wuEcp * 25.0, twoWay(DesignCode.ECP).momentY, 1e-9)
         assertEquals("SBC Mx", wuSbc * 16.0 / 8.0, twoWay(DesignCode.SBC).momentX, 1e-9)
@@ -98,10 +105,10 @@ class SolidSlabCodeDivergenceTest {
 
     @Test
     fun `SBC two-way short strip steel matches the hand calculation`() {
-        // wu = 1.2*6 + 1.6*3 = 12.0 kN/m2, Mx = 12*4^2/8 = 24 kN.m/m, f'c = 24 (entered), d = 150 - 20 - 12/2 = 124 mm.
-        // Rn = 24e6/(0.9*1000*124^2) = 1.7344, rho = 0.85*24/420*(1 - sqrt(1 - 2*1.7344/20.4)) = 0.004321, As = 535.9 mm2/m (strain 0.0257 >= 0.005, phi 0.9).
-        // As,min = 0.0018*1000*150 = 270 (Table 8.6.1.1) is below, so 535.9 governs.
-        assertEquals(535.87, requiredSteel(twoWay(DesignCode.SBC)), 0.05)
+        // wu = 1.4*6 + 1.7*3 = 13.5 kN/m2, Mx = 13.5*4^2/8 = 27.0 kN.m/m, f'c = 24 (entered), d = 150 - 20 - 12/2 = 124 mm.
+        // Rn = 27e6/(0.9*1000*124^2) = 1.9511, rho = 0.85*24/420*(1 - sqrt(1 - 2*1.9511/20.4)) = 0.004892, As = 606.6 mm2/m (strain 0.0223 >= 0.005, phi 0.9).
+        // As,min = 0.0018*1000*150 = 270 (Table 8.6.1.1) is below, so 606.6 governs.
+        assertEquals(606.57, requiredSteel(twoWay(DesignCode.SBC)), 0.1)
     }
 
     @Test

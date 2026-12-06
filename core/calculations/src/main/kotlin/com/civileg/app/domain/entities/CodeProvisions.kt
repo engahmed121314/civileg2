@@ -32,8 +32,8 @@ object CodeProvisions {
      */
     data class Provisions(
         // ── توليفات الأحمال (D + L) ──
-        val loadFactorDead: Double,          // ECP 1.4 / ACI,SBC 1.2
-        val loadFactorLive: Double,          // 1.6 للجميع
+        val loadFactorDead: Double,          // ECP 1.4 / ACI 1.2 / SBC 1.4
+        val loadFactorLive: Double,          // ECP 1.6 / ACI 1.6 / SBC 1.7
         // ── منهجية المقاومة ──
         val flexureApproach: FlexureApproach,
         val gammaC: Double,                  // ECP 1.5 / ACI,SBC 1.0 (لا تُطبق)
@@ -86,7 +86,12 @@ object CodeProvisions {
             refColumnAxial = CodeReference.ACI.COLUMN_AXIAL
         )
         DesignCode.SBC -> Provisions(
-            loadFactorDead = 1.2, loadFactorLive = 1.6,
+            // SBC 304-CR-18 Table 5.3.1 Eq (5.3.1b): U = 1.4D + 1.7L + 0.5(Lr or R).
+            // Footnote [1] of that table permits reducing the D and L factors in that equation only
+            // to 1.2D and 1.6L, where a special inspection professional is employed and approved by
+            // the authority having jurisdiction. The app cannot verify that condition, so it takes
+            // the unreduced combination.
+            loadFactorDead = 1.4, loadFactorLive = 1.7,
             flexureApproach = FlexureApproach.PHI_STRENGTH,
             gammaC = 1.0, gammaS = 1.0,
             phiFlexure = 0.9, phiShear = 0.75,

@@ -31,8 +31,8 @@ class CodeProvisionsTest {
         assertEquals("ECP dead factor γg=1.4", 1.4, ecp.loadFactorDead, 1e-9)
         assertEquals("ECP live factor γq=1.6", 1.6, ecp.loadFactorLive, 1e-9)
         assertEquals("ACI dead factor 1.2", 1.2, aci.loadFactorDead, 1e-9)
-        assertEquals("SBC dead factor 1.2", 1.2, sbc.loadFactorDead, 1e-9)
-        assertEquals("SBC live factor 1.6", 1.6, sbc.loadFactorLive, 1e-9)
+        assertEquals("SBC dead factor 1.4 (SBC 304-CR-18 Table 5.3.1 Eq 5.3.1b, unreduced)", 1.4, sbc.loadFactorDead, 1e-9)
+        assertEquals("SBC live factor 1.7 (SBC 304-CR-18 Table 5.3.1 Eq 5.3.1b, unreduced)", 1.7, sbc.loadFactorLive, 1e-9)
 
         // الاتساق مع دوال DesignCode الموجودة (منع التباعد بين المصدرين)
         for (code in DesignCode.entries) {
