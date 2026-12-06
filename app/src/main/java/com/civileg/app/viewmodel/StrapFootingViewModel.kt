@@ -176,6 +176,10 @@ class StrapFootingViewModel @Inject constructor(
                     "Footing 2 Length" to String.format("%.0f", res.footing2.length) + " mm",
                     "Strap Width" to String.format("%.0f", res.strapBeamWidth) + " mm",
                     "Strap Depth" to String.format("%.0f", res.strapBeamDepth) + " mm",
+                    // The same row the screen shows: the pads were sized from these reactions, so a report that
+                    // prints q1, q2 and the pad sizes without them omits the numbers they came from.
+                    "Reactions R1, R2 (strap-adjusted)" to
+                        com.civileg.app.utils.StrapFootingRows.reactions(res.reactions.first, res.reactions.second),
                     "Concrete Volume" to String.format("%.3f", res.concreteVolume) + " m³",
                     "Steel Weight" to String.format("%.1f", res.steelWeight) + " kg",
                     "Utilization" to String.format("%.0f", res.utilizationRatio * 100) + "%",
