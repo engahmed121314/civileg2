@@ -251,7 +251,9 @@ class ECPHordiRibEstimateTest {
         assertEquals(56.25, r.requiredReinforcement, 0.5)
         assertEquals(226.19, r.providedReinforcement, 0.01)
         assertTrue(r.isSafe)
-        assertTrue(r.warnings.none { it.contains("At least 2 bars") })
+        // No assertion on a "At least 2 bars" warning: ECPHordiSlabDesign never emits one. The two-bar floor is
+        // enforced silently by coercing the bar count, so the floor is asserted above by the area it produces
+        // (226.19 = 2 x 113.097), not by a warning.
     }
 
     @Test
