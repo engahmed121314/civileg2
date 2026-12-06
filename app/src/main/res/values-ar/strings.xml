@@ -2717,29 +2717,29 @@
     <string name="lbl_fos_overturning">عامل أمان الانقلاب</string>
     <string name="lbl_fos_sliding">عامل أمان الانزلاق</string>
     <string name="lbl_cost">التكلفة</string>
-    <string name="note_col_use_emin">‏⁦ECP 203⁩ §4-2-3: الانحراف الفعلي e=%1$s مم أقل من e_min=%2$s مم، يُستخدم e_min في التصميم</string>
+    <string name="note_col_use_emin">‏‎ECP 203‎ §4-2-3: الانحراف الفعلي e=%1$s مم أقل من e_min=%2$s مم، يُستخدم e_min في التصميم</string>
     <string name="note_col_section_exceeds">‏قدرة المقطع تزيد عن المطلوب، طُبق الحد الأدنى للتسليح</string>
-    <string name="note_col_pm_design">‏⁦ECP 203⁩: تصميم التفاعل ⁦P-M⁩ عند e=%1$s مم، معامل العزم %2$s</string>
+    <string name="note_col_pm_design">‏‎ECP 203‎: تصميم التفاعل ‎P-M‎ عند e=%1$s مم، معامل العزم %2$s</string>
     <string name="note_cover_min">الغطاء الخرساني: %1$s مم كحد أدنى</string>
-    <string name="note_col_pm_within">‏فحص التوافق في الانفعالات ⁦P-M⁩ عند e=%1$s مم: داخل المنحنى</string>
-    <string name="note_col_pm_outside">‏فحص التوافق في الانفعالات ⁦P-M⁩ عند e=%1$s مم: خارج المنحنى</string>
+    <string name="note_col_pm_within">‏فحص التوافق في الانفعالات ‎P-M‎ عند e=%1$s مم: داخل المنحنى</string>
+    <string name="note_col_pm_outside">‏فحص التوافق في الانفعالات ‎P-M‎ عند e=%1$s مم: خارج المنحنى</string>
     <string name="note_col_pm_limitation">‏تنبيه: قدرة العزم فحص تقريبي بالتوافق في الانفعالات يضع نصف الحديد على كل وجه. لا يستخدم مواضع الأسياخ الفعلية، فقد يبالغ في القدرة عند وجود أسياخ وسطية كثيرة. اعتبر علامة آمن/غير آمن نتيجة أولية وليست فحص تفاعل نهائي.</string>
     <string name="note_col_pm_limitation_placed">‏تنبيه: قدرة العزم فحص تقريبي بالتوافق في الانفعالات على مواضع الأسياخ الفعلية، وليس فحص مخطط تفاعل كامل. اعتبر علامة آمن/غير آمن نتيجة أولية.</string>
     <string name="note_col_short">‏عمود قصير (λ=%1$s ≤ %2$s): لا حاجة لتكبير العزم</string>
-    <string name="note_col_long">‏عمود طويل (λ=%1$s > %2$s): يلزم تكبير العزم حسب ⁦ECP 203⁩ §4-2-3</string>
-    <string name="note_col_shear_title">‏⁦ECP 203⁩ §4-2-5: تصميم القص في العمود</string>
-    <string name="note_col_vc">‏⁦Vc = 0.24√fcu·b·d / γc = %1$s kN⁩ (قدرة التصميم، γc=%2$s)</string>
-    <string name="note_col_stirrups_required">‏⁦Vu (%1$s kN)⁩ أكبر من Vc: الكانات مطلوبة</string>
-    <string name="note_col_asv_s">‏⁦Asv/s⁩ = %1$s مم²/مم</string>
+    <string name="note_col_long">‏عمود طويل (λ=%1$s > %2$s): يلزم تكبير العزم حسب ‎ECP 203‎ §4-2-3</string>
+    <string name="note_col_shear_title">‏‎ECP 203‎ §4-2-5: تصميم القص في العمود</string>
+    <string name="note_col_vc">‏‎Vc = 0.24√fcu·b·d / γc = %1$s kN‎ (قدرة التصميم، γc=%2$s)</string>
+    <string name="note_col_stirrups_required">‏‎Vu (%1$s kN)‎ أكبر من Vc: الكانات مطلوبة</string>
+    <string name="note_col_asv_s">‏‎Asv/s‎ = %1$s مم²/مم</string>
     <string name="note_col_ties">‏كانات قطر %1$s مم كل %2$s مم</string>
-    <string name="note_col_concrete_alone">‏⁦Vu (%1$s kN)⁩ أقل من أو يساوي Vc: الخرسانة وحدها كافية</string>
+    <string name="note_col_concrete_alone">‏‎Vu (%1$s kN)‎ أقل من أو يساوي Vc: الخرسانة وحدها كافية</string>
     <string name="note_min_reinf_applied">طُبق الحد الأدنى للتسليح</string>
     <string name="note_reinf_exceeds_max">تحذير: التسليح يتجاوز الحد الأقصى. فكّر في زيادة أبعاد المقطع.</string>
-    <string name="note_col_outside_domain">‏خارج نطاق المعادلة: e=%1$s مم تتجاوز ⁦max(0.05t, 20 mm)⁩=%2$s مم. المعادلة ⁦4-12-a⁩ من ⁦ECP 203-2025⁩ لا تنطبق؛ يظهر الحد الأدنى للتسليح. صمم بفحص ⁦P-M⁩ كامل.</string>
-    <string name="note_col_axial_ref">‏⁦ECP 203-2025⁩ البند ⁦4-2-1-3⁩ (ج)، المعادلة ⁦4-12-a⁩ (صالحة عندما ⁦e &lt;= max(0.05t, 20 mm)⁩)</string>
-    <string name="note_col_rho_min_ref" formatted="false">‏⁦ECP 203-2025⁩ البند ⁦6-4-7⁩ (أ)، ص ⁦6-55⁩: ⁦ρmin⁩ = ⁦0.80%⁩ من المساحة المطلوبة وليس أقل من ⁦0.60%⁩ من المساحة الفعلية (تُطبَّق على المساحة الكلية)</string>
-    <string name="note_col_rho_max_ref" formatted="false">‏⁦ECP 203-2025⁩ البند ⁦6-4-7⁩ (ب)، ص ⁦6-55⁩: ⁦ρmax⁩ = ⁦4%⁩ للأعمدة الوسطية و⁦5%⁩ للطرفية و⁦6%⁩ للركنية (⁦8%⁩ عند الوصلات فقط)</string>
-    <string name="note_col_ties_ref" formatted="false">‏⁦ECP 203-2025⁩ البند ⁦6-4-7⁩ (ز، ح)، ص ⁦6-55⁩: تباعد الكانات ≤ أقل من (15 × أصغر قطر سيخ، 200 مم)، وقطر الكانة ≥ أكبر من (8 مم، ربع أكبر قطر سيخ)</string>
+    <string name="note_col_outside_domain">‏خارج نطاق المعادلة: e=%1$s مم تتجاوز ‎max(0.05t, 20 mm)‎=%2$s مم. المعادلة ‎4-12-a‎ من ‎ECP 203-2025‎ لا تنطبق؛ يظهر الحد الأدنى للتسليح. صمم بفحص ‎P-M‎ كامل.</string>
+    <string name="note_col_axial_ref">‏‎ECP 203-2025‎ البند ‎4-2-1-3‎ (ج)، المعادلة ‎4-12-a‎ (صالحة عندما ‎e &lt;= max(0.05t, 20 mm)‎)</string>
+    <string name="note_col_rho_min_ref" formatted="false">‏‎ECP 203-2025‎ البند ‎6-4-7‎ (أ)، ص ‎6-55‎: ‎ρmin‎ = ‎0.80%‎ من المساحة المطلوبة وليس أقل من ‎0.60%‎ من المساحة الفعلية (تُطبَّق على المساحة الكلية)</string>
+    <string name="note_col_rho_max_ref" formatted="false">‏‎ECP 203-2025‎ البند ‎6-4-7‎ (ب)، ص ‎6-55‎: ‎ρmax‎ = ‎4%‎ للأعمدة الوسطية و‎5%‎ للطرفية و‎6%‎ للركنية (‎8%‎ عند الوصلات فقط)</string>
+    <string name="note_col_ties_ref" formatted="false">‏‎ECP 203-2025‎ البند ‎6-4-7‎ (ز، ح)، ص ‎6-55‎: تباعد الكانات ≤ أقل من (15 × أصغر قطر سيخ، 200 مم)، وقطر الكانة ≥ أكبر من (8 مم، ربع أكبر قطر سيخ)</string>
     <string name="bx_steel_rough" formatted="false">حديد التسليح (تقدير تقريبي وليس للشراء: بدون خطاطيف أو تثبيت أو وصلات أو ثنيات، كانات منتظمة، حديد علوي بطول البحر)</string>
     <string name="bx_steel" formatted="false">حديد التسليح</string>
     <string name="bx_blinding" formatted="false">خرسانة النظافة</string>
@@ -2823,11 +2823,11 @@
     <string name="tk_boq_title" formatted="false">حصر كميات الخزان</string>
     <string name="bx_indicative" formatted="false">نسبة تقديرية وليست أسياخًا مصممة</string>
     <string name="chk_st_geo_prefix" formatted="false">حد هندسي:</string>
-    <string name="beam_eq_1" formatted="false">1. العزم ⁦Mu = (w_ult × L²)⁩ ÷ المعامل (التحليل الإنشائي)</string>
-    <string name="beam_eq_2" formatted="false">2. العمق الفعال ⁦d = h⁩ - الغطاء الخرساني</string>
-    <string name="beam_eq_3" formatted="false">‏3. ⁦R = Mu / (fcu/γc × b × d²)⁩</string>
-    <string name="beam_eq_4" formatted="false">‏4. ⁦As = Mu / (fy/γs × j × d)⁩</string>
-    <string name="beam_eq_5" formatted="false">‏5. فحص القص: ⁦q_u = Vu / (b × d) &lt; q_cu_limit⁩</string>
+    <string name="beam_eq_1" formatted="false">1. العزم ‎Mu = (w_ult × L²)‎ ÷ المعامل (التحليل الإنشائي)</string>
+    <string name="beam_eq_2" formatted="false">2. العمق الفعال ‎d = h‎ - الغطاء الخرساني</string>
+    <string name="beam_eq_3" formatted="false">‏3. ‎R = Mu / (fcu/γc × b × d²)‎</string>
+    <string name="beam_eq_4" formatted="false">‏4. ‎As = Mu / (fy/γs × j × d)‎</string>
+    <string name="beam_eq_5" formatted="false">‏5. فحص القص: ‎q_u = Vu / (b × d) &lt; q_cu_limit‎</string>
     <string name="stp_punching" formatted="false">قص الثقب للقاعدة (تقريبي)</string>
     <string name="stp_geometry" formatted="false">هندسة الخزان</string>
     <string name="stp_pressure" formatted="false">ضغط الماء</string>
@@ -2922,17 +2922,17 @@
     <string name="sta_s1_title">الأبعاد</string>
     <string name="sta_s1_body">ارتفاع القائمة %1$d مم، عرض النائمة %2$d مم، سمك البلاطة المائلة %3$d مم (اختاره البرنامج)</string>
     <string name="sta_s2_title">الحمل المصعّد</string>
-    <string name="sta_s2_body">‏wu = ‏⁦%1$s⁩ كن/م²</string>
+    <string name="sta_s2_body">‏wu = ‏%1$s كن/م²</string>
     <string name="sta_s3_title">عزم التصميم</string>
-    <string name="sta_s3_body">‏Mu = ‏⁦%1$s⁩ كن.م/م</string>
+    <string name="sta_s3_body">‏Mu = ‏%1$s كن.م/م</string>
     <string name="sta_s4_title">الحديد السفلي الرئيسي</string>
-    <string name="sta_s4_body">‏⁦%1$s⁩</string>
+    <string name="sta_s4_body">‏%1$s</string>
     <string name="sta_s5_title">الحديد العلوي عند الركائز</string>
-    <string name="sta_s5_body">‏⁦%1$s⁩</string>
+    <string name="sta_s5_body">‏%1$s</string>
     <string name="sta_s6_title">حديد التوزيع</string>
-    <string name="sta_s6_body">‏⁦%1$s⁩</string>
+    <string name="sta_s6_body">‏%1$s</string>
     <string name="sta_s7_title">حديد البسطة</string>
-    <string name="sta_s7_body">‏⁦%1$s⁩</string>
+    <string name="sta_s7_body">‏%1$s</string>
     <string name="sta_s8_title">الفحوصات</string>
     <string name="sta_s8_body">نجح %1$d، فشل %2$d.</string>
     <string name="st_dwg_main" formatted="false">الرئيسي: %1$d سيخ بقطر %2$s، الطول الصافي %3$d مم</string>
@@ -2941,13 +2941,13 @@
     <string name="st_dwg_not_bars_nohook" formatted="false">الخطافات وأقواس الثني والوصلات والكانات غير موضحة (قطر الرئيسي %1$d مم، قطر التوزيع %2$d مم)</string>
     <string name="st_dwg_footer" formatted="false">سلم | %1$s | بدون مقياس</string>
     <string name="st_dwg_checks" formatted="false">الفحوصات: %1$s</string>
-    <string name="col_eq_1" formatted="false">‏1. ⁦Pu = 0.35 fcu (Ac - Asc) + 0.67 fy Asc ≥ Pu⁩ المطبقة</string>
-    <string name="col_eq_1n" formatted="false">حيث fy لا تزيد عن 420 N/mm2 ⁦(ECP 203-2025, Eq 4-12-a)⁩</string>
-    <string name="col_eq_1_na" formatted="false">1. معادلة الحمل المحوري لا تنطبق: اللامركزية أكبر من ⁦max(0.05 t, 20 mm)⁩</string>
-    <string name="col_eq_2" formatted="false">‏2. ⁦e min = Mu / Pu⁩، ولا تقل عن ⁦max(0.05 t, 20 mm)⁩</string>
-    <string name="col_eq_2n" formatted="false">أقل لامركزية ⁦(ECP 203-2025, Eq 4-11)⁩</string>
-    <string name="col_eq_3" formatted="false">3. حديد التسليح الطولي: لا يقل عن 0.8% من المساحة المطلوبة ولا عن 0.6% من Ag، ولا يزيد عن 4% في الأعمدة الوسطية و5% الطرفية و6% الركنية، و8% عند الوصلات فقط ⁦(ECP 203-2025)⁩</string>
-    <string name="col_eq_4" formatted="false">4. الكانات: التباعد لا يزيد عن الأصغر من 15 x أصغر قطر سيخ و200 مم، وقطر الكانة لا يقل عن الأكبر من 8 مم و1/4 أكبر قطر سيخ ⁦(ECP 203-2025)⁩</string>
+    <string name="col_eq_1" formatted="false">‏1. ‎Pu = 0.35 fcu (Ac - Asc) + 0.67 fy Asc ≥ Pu‎ المطبقة</string>
+    <string name="col_eq_1n" formatted="false">حيث fy لا تزيد عن 420 N/mm2 ‎(ECP 203-2025, Eq 4-12-a)‎</string>
+    <string name="col_eq_1_na" formatted="false">1. معادلة الحمل المحوري لا تنطبق: اللامركزية أكبر من ‎max(0.05 t, 20 mm)‎</string>
+    <string name="col_eq_2" formatted="false">‏2. ‎e min = Mu / Pu‎، ولا تقل عن ‎max(0.05 t, 20 mm)‎</string>
+    <string name="col_eq_2n" formatted="false">أقل لامركزية ‎(ECP 203-2025, Eq 4-11)‎</string>
+    <string name="col_eq_3" formatted="false">3. حديد التسليح الطولي: لا يقل عن 0.8% من المساحة المطلوبة ولا عن 0.6% من Ag، ولا يزيد عن 4% في الأعمدة الوسطية و5% الطرفية و6% الركنية، و8% عند الوصلات فقط ‎(ECP 203-2025)‎</string>
+    <string name="col_eq_4" formatted="false">4. الكانات: التباعد لا يزيد عن الأصغر من 15 x أصغر قطر سيخ و200 مم، وقطر الكانة لا يقل عن الأكبر من 8 مم و1/4 أكبر قطر سيخ ‎(ECP 203-2025)‎</string>
 
     <!-- Plan2D (slice0) -->
     <string name="plan2d_title">مخطط 2D</string>
@@ -3282,7 +3282,7 @@
     <string name="hordi_val_not_resolved">غير محسوم</string>
     <string name="hordi_row_reason">السبب</string>
     <string name="hordi_row_limitations">القيود</string>
-    <string name="hordi_review_card_title">مراجعة الحالة الجزئية وفق ⁦ECP 203-2025⁩</string>
+    <string name="hordi_review_card_title">مراجعة الحالة الجزئية وفق ‎ECP 203-2025‎</string>
     <string name="slab_fc_cylinder_label">f\'c (أسطوانة) (ميجاباسكال)</string>
     <string name="slab_asmin_governs">يتحكم الحد الأدنى للتسليح</string>
     <string name="slab_deflection_condition_note_sbc">يمكن إهمال حساب الترخيم للبلاطة في اتجاه واحد فقط إذا كانت البلاطة لا تحمل ولا ترتبط بحوائط فاصلة أو أعمال أخرى قد تتضرر من الترخيم الكبير (SBC 304-CR-18 البند 7.3.1.1). البلاطة في اتجاهين تحتاج دائما إلى حساب الترخيم.</string>
