@@ -117,7 +117,15 @@ class WaffleSlabTest {
         assertEquals(2061.0, r.asReqMm2, 10.0)
         assertTrue(r.notes.any { it.contains("not met") })
         // Table 6-3 p6-18, fy 400 uses the 420 row, Ln/33: Ln = 7100 -> 215 mm; h = 350 passes
-        assertTrue(r.notes.any { it.contains("Ln/33 = 215") })
+        // The thickness note is the one that starts with "Thickness (ECP 203-2025 Table 6-3"; the row it used,
+        // the limit it produced and Ln are all read from that one note. Every number there prints to whole mm
+        // (and the divisor to a whole number), so half a unit is the tolerance.
+        val thick = r.notes.first { it.startsWith("Thickness (ECP 203-2025 Table 6-3") }
+        assertEquals(350.0, noteValueAfter(thick, "): h = "), 0.5)
+        val tail = thick.substringAfter("Ln/")
+        assertEquals(33.0, tail.substringBefore(" ").toDouble(), 0.5)   // Table 6-3 row: fy 400 reads the 420 row
+        assertEquals(215.0, noteValueAfter(tail, " = "), 0.5)
+        assertEquals(7100.0, noteValueAfter(tail, "Ln = "), 0.5)
     }
 
 }
