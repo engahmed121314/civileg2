@@ -22,8 +22,19 @@ object ECP2025Flexure {
     /** Rmax of Table 4-1; grades above 700 MPa are outside the table and use the 700 row (flag at the call site if needed). */
     fun rMax(fy: Double): Double = (table.firstOrNull { fy <= it.first } ?: table.last()).second
 
-    /** Largest allowed Mu/(fcu b d^2) for single reinforcement: Rmax / gamma_c (Eq 4-4). */
-    fun kLimit(fy: Double): Double = rMax(fy) / GAMMA_C
+    /**
+     * The single-reinforcement limit the whole app applies: K,max = Rmax / gamma_c (Eq 4-4) with Rmax read from
+     * Table 4-1, a grade between table rows taking the next higher row.
+     *
+     * This is the tabulated route, not the reconstruction. The table states Rmax itself, so Rmax/gamma_c is the
+     * code's own statement of the limit; deriving it again from the c_max/d column lands 0.9 to 1.2% lower because
+     * the two columns are rounded independently, and a limit the code prints should not be replaced by one this
+     * app recomputes slightly under it. Everything that clamps K uses this function.
+     */
+    fun kMax(fy: Double): Double = rMax(fy) / GAMMA_C
+
+    /** Largest allowed Mu/(fcu b d^2) for single reinforcement: Rmax / gamma_c (Eq 4-4). Same function as [kMax]. */
+    fun kLimit(fy: Double): Double = kMax(fy)
 
     /** Lever arm z for K = Mu/(fcu b d^2), capped at 0.95 d. */
     fun leverArm(k: Double, d: Double): Double = min(0.95 * d, d * (0.5 + sqrt(max(0.0, 0.25 - k / 0.893))))

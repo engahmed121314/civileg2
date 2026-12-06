@@ -19,9 +19,10 @@ object ECP2025FlexureLimits {
         return c0 + (c1 - c0) * (fy - f0) / (f1 - f0)
     }
 
-    /** K,max = Rmax / gamma_c with K = Mu / (fcu b d^2). */
-    fun kMax(fy: Double): Double {
-        val u = 0.8 * cMaxOverD(fy)
-        return (0.67 / GAMMA_C) * u * (1.0 - u / 2.0)
-    }
+    /**
+     * K,max = Rmax / gamma_c with K = Mu / (fcu b d^2), from the one implementation in [ECP2025Flexure.kMax].
+     * It used to derive the same limit from c_max/d, which lands 0.9 to 1.2% below the printed Rmax/gamma_c.
+     * [cMaxOverD] stays: it is a different column of the same table, used where a c/d ratio is what is wanted.
+     */
+    fun kMax(fy: Double): Double = ECP2025Flexure.kMax(fy)
 }

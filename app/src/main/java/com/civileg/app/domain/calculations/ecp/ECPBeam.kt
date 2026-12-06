@@ -26,7 +26,8 @@ class ECPBeam : BeamDesign {
             return c0 + (c1 - c0) * (fy - f0) / (f1 - f0)
         }
         /** Rmax / gamma_c of Table 4-1 (Eq 4-4: Mu,max = Rmax fcu b d^2 / gamma_c), derived from c_max/d and the 0.8 c stress block. */
-        fun kMax(fy: Double): Double { val u = BLOCK_DEPTH_FACTOR * cMaxOverD(fy); return (0.67 / GAMMA_C) * u * (1.0 - u / 2.0) }
+        /** One Table 4-1 for the app: the tabulated Rmax over gamma_c, from [ECP2025Flexure.kMax]. */
+        fun kMax(fy: Double): Double = ECP2025Flexure.kMax(fy)
         /** mu_max of Table 4-1 / Eq 4-5: (0.67 fcu / gamma_c)(a_max/d) / (fy / gamma_s). */
         fun muMax(fcu: Double, fy: Double): Double = (0.67 * fcu / GAMMA_C) * (BLOCK_DEPTH_FACTOR * cMaxOverD(fy)) / (fy / GAMMA_S)
         /** Minimum steel ratio, ECP 203-2025 Eq 4-9 with the clause's percentage floors; the rule itself lives in [EcpMinSteel]. */
@@ -95,7 +96,7 @@ class ECPBeam : BeamDesign {
         // التحقق من أن المقطع غير مفرط التسليح
         // ECP 203-2025 4-2-1-2-4-د: when K > K_bal, doubly-reinforced design is required
         if (K > K_bal) {
-            warnings.add("Section is over the single-reinforcement limit (K=${"%.4f".format(K)} > K_max=${"%.4f".format(K_bal)} = Rmax/gamma_c, ECP 203-2025 Table 4-1 and Eq 4-4; fy between table rows interpolated). Compression steel required (Eq 4-6, 4-7) ")
+            warnings.add("Section is over the single-reinforcement limit (K=${"%.4f".format(K)} > K_max=${"%.4f".format(K_bal)} = Rmax/gamma_c, ECP 203-2025 Table 4-1 and Eq 4-4; a grade between table rows takes the next higher row). Compression steel required (Eq 4-6, 4-7) ")
             codeNotes.add(CodeReference.ECP.BEAM_REINFORCEMENT_MAX)
         }
         
