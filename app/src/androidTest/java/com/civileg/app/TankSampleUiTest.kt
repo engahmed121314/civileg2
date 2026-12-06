@@ -63,6 +63,8 @@ class TankSampleUiTest {
                 "350 mm", "250 mm", "31.4 kN/m²", "9Ø12", "10Ø10/m'",
                 "Wall Shear", "70.32 / 228.26", "0.27 / 0.25",
                 "Tank calculation steps", "23.275 m³", "2793.0 kg")
+            // A ground tank has no earth face: the row that proves case 4 is underground is absent here.
+            k.expectAbsent("1", "Waterproofing - T1")
             // The 3D Perspective tab is the only view drawn on the canvas (every other tab is the DXF sheet),
             // so this frame is the evidence that the elevation draws the walls outside the clear it dimensions.
             // Back to View All afterwards: the PDF captures the card, and it must capture the sheet.
@@ -109,6 +111,13 @@ class TankSampleUiTest {
             design("4")
             k.expect("4", "Utilization of assessed checks",
                 "350 mm", "250 mm", "31.4 kN/m²", "9Ø12", "Wall Shear")
+            // Three separate facts, so a red line says which one broke. The bill-of-quantities card is on every
+            // result: if it is missing the dump never reached that card. "Waterproofing - T1" is a row only an
+            // underground result prints (BoqEstimator.tankRows, earth face): if the card is there and the row is
+            // not, the tap on the Underground chip did not land and this case sized a ground tank. Only then is
+            // the uplift row, below, a statement about the page.
+            k.expect("4", "Tank bill of quantities")
+            k.expect("4", "Waterproofing - T1")
             // The ratio is shown with INFO: its 1.25 limit has no printed source, so the row reports and does not judge.
             k.expect("4", "Uplift Safety Factor", "INFO")
         }
