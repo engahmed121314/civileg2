@@ -238,17 +238,21 @@ fun DesignResultRow(
  */
 @Composable
 fun DesignStatusBanner(
-    ratio: Float,
+    ratio: Float?,
     isSafe: Boolean,
     modifier: Modifier = Modifier,
     ratioAssessed: Boolean = false
 ) {
-    val color = DesignSystem.statusColor(ratio, ratioAssessed)
+    // A null ratio means the engine computed nothing for this case. The banner then carries no number at
+    // all: the gauge prints two dashes, so no caller can hand in a coerced zero that reads as a real 0%.
+    val assessed = ratioAssessed && ratio != null && ratio.isFinite()
+    val shownRatio = if (assessed) ratio!! else 0f
+    val color = DesignSystem.statusColor(shownRatio, assessed)
     // Only a known numerical failure is shown: the caller states the ratio is assessed/applicable (ratioAssessed)
     // AND it is a finite utilization above 1.0. Default is neutral until an owner sets ratioAssessed.
     // The caller's isSafe is NOT used to derive "unsafe": false can also mean incomplete / not assessed.
     // No "ideal / high / uneconomical" bands: they have no code source. isSafe stays in the signature for callers.
-    val failed = ratioAssessed && ratio.isFinite() && ratio > 1.0f
+    val failed = assessed && shownRatio > 1.0f
     val statusText = stringResource(R.string.status_unsafe)
 
     Card(
@@ -279,7 +283,7 @@ fun DesignStatusBanner(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            UtilizationGauge(ratio = ratio, ratioAssessed = ratioAssessed)
+            UtilizationGauge(ratio = shownRatio, ratioAssessed = assessed)
         }
     }
 }

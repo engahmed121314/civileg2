@@ -394,11 +394,19 @@ fun WallOpeningScreen(
             uiState?.let { res ->
                 // Every state prints. A case the page cannot verify says PRELIMINARY and sends the reader to the
                 // warnings; a banner that renders nothing reads as nothing being wrong.
+                // The number is never conditional on the verdict: the gauge prints the ratio the engine computed in
+                // PASS, FAIL and NOT_ASSESSED alike, and the sentence under it names the check it covers. When the
+                // engine computed nothing for this case the gauge says so in words - never a zero, never a dash.
                 item {
+                    val bannerRatio = res.utilization ?: res.steelUtilization()
+                    DesignStatusBanner(
+                        ratio = bannerRatio?.toFloat(),
+                        isSafe = res.status == WallOpeningDesign.Status.PASS,
+                        ratioAssessed = bannerRatio != null
+                    )
                     when (res.status) {
-                        WallOpeningDesign.Status.PASS ->
-                            DesignStatusBanner(ratio = res.steelUtilization().toFloat(), isSafe = true, ratioAssessed = true)
-                        WallOpeningDesign.Status.NOT_ASSESSED ->
+                        WallOpeningDesign.Status.NOT_ASSESSED -> {
+                            Spacer(Modifier.height(8.dp))
                             Card(
                                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
                                 shape = RoundedCornerShape(12.dp),
@@ -407,32 +415,66 @@ fun WallOpeningScreen(
                                 Column(modifier = Modifier.padding(12.dp)) {
                                     AppText(
                                         text = "PRELIMINARY",
-                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                        fontWeight = FontWeight.Bold
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer
                                     )
                                     AppText(
                                         text = "This case is outside the checks this page runs, so no verdict is reached; the warnings below state what is known.",
                                         color = MaterialTheme.colorScheme.onSecondaryContainer
                                     )
+                                    if (bannerRatio == null) {
+                                        AppText(
+                                            text = "لم تُحسب نسبة لهذه الحالة.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            modifier = Modifier.padding(top = 4.dp)
+                                        )
+                                    }
+                                    res.statusReason?.let { reason ->
+                                        AppText(
+                                            text = reason,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            modifier = Modifier.padding(top = 4.dp)
+                                        )
+                                    }
                                 }
                             }
-                        else ->
-                                Card(
-                                    colors = CardDefaults.cardColors(
-                                        containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f)
-                                    ),
-                                    shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
+                        }
+                        WallOpeningDesign.Status.FAIL -> {
+                            Spacer(Modifier.height(8.dp))
+                            Card(
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f)
+                                ),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(modifier = Modifier.padding(12.dp)) {
                                     AppText(
                                         text = stringResource(R.string.wo_status_fail),
-                                        modifier = Modifier.padding(12.dp),
-                                        color = MaterialTheme.colorScheme.error,
-                                        fontWeight = FontWeight.Bold
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.error
                                     )
+                                    res.statusReason?.let { reason ->
+                                        AppText(
+                                            text = reason,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            modifier = Modifier.padding(top = 4.dp)
+                                        )
+                                    }
                                 }
+                            }
                         }
+                        WallOpeningDesign.Status.PASS ->
+                            res.statusReason?.let { reason ->
+                                Spacer(Modifier.height(8.dp))
+                                AppText(
+                                    text = reason,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                     }
+                }
 
                 res.warnings.forEach { warningText ->
                     item {
@@ -700,18 +742,22 @@ internal fun validateWallOpeningInputs(
  * The design result exposes no single utilization ratio, so the worst of the
  * four reinforcement groups is used for the status banner.
  */
-private fun WallOpeningDesign.Result.steelUtilization(): Double {
-    // ECP engine: worst of flexure, shear and steel demand/capacity (WallOpeningDesign.LintelDetail.utilization).
+/**
+ * Steel utilization of the governing reinforcement set (required / provided).
+ * The design result exposes no single utilization ratio for every engine, so the ECP lintel's own
+ * utilization is used when it exists, otherwise the worst of the four reinforcement groups.
+ * Null means no ratio was computed for this case: the banner then prints two dashes, never a zero.
+ */
+private fun WallOpeningDesign.Result.steelUtilization(): Double? {
     lintel?.let { return it.utilization }
     val groups = listOf(
         openingReinforcement,
         headerBeamReinforcement,
         sillReinforcement,
         verticalReinforcementEachSide
-    )
-    return groups.maxOfOrNull { group ->
-        if (group.areaProvidedMm2 > 0.0) group.areaRequiredMm2 / group.areaProvidedMm2 else 0.0
-    } ?: 0.0
+    ).filter { it.areaProvidedMm2 > 0.0 }
+    if (groups.isEmpty()) return null
+    return groups.maxOf { it.areaRequiredMm2 / it.areaProvidedMm2 }
 }
 
 // ═══════════════════════════════════════════════════════════════════════
