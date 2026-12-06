@@ -1,5 +1,7 @@
 package com.civileg.app.domain
 
+import com.civileg.app.domain.entities.CheckDirection
+
 // ══════════════════════════════════════════════════════════════════
 // ENUMS
 // ══════════════════════════════════════════════════════════════════
@@ -106,5 +108,7 @@ data class SafetyCheckItem(
     val passed: Boolean,
     /** true = informational comparison row, not a code verdict: it must never count as PASS or FAIL
      *  in any banner, tally or status line. Keep passed=false on such rows so nothing reads them as a pass. */
-    val informational: Boolean = false
+    val informational: Boolean = false,
+    /** Which way the row passes against [limit]: MINIMUM when the limit is a floor (a minimum thickness). */
+    val direction: CheckDirection = CheckDirection.CAPACITY
 )

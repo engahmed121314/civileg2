@@ -18,6 +18,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.launch
 import java.io.File
 import javax.inject.Inject
+import com.civileg.app.domain.entities.CheckDirection
 
 @HiltViewModel
 class StripFoundationViewModel @Inject constructor() : ViewModel() {
@@ -143,11 +144,11 @@ class StripFoundationViewModel @Inject constructor() : ViewModel() {
                 ) + res.notes.mapIndexed { i, n -> "Note ${i + 1}" to n }
                 val checks = ArrayList<GenericSafetyCheck>()
                 checks += GenericSafetyCheck("Soil bearing (service, max)", res.serviceEndPressuresKpa.max(), res.allowableNetKpa, "kPa", res.bearingOk)
-                checks += GenericSafetyCheck("Contact (q min >= 0)", res.serviceEndPressuresKpa.min(), 0.0, "kPa", res.contactOk)
+                checks += GenericSafetyCheck("Contact (q min >= 0)", res.serviceEndPressuresKpa.min(), 0.0, "kPa", res.contactOk, direction = CheckDirection.MINIMUM)
                 res.punching.forEach { checks += GenericSafetyCheck("Punching C${it.columnIndex}", it.appliedMpa, it.capacityMpa, "MPa", it.ok) }
                 checks += GenericSafetyCheck("One-way shear (longitudinal)", res.longitudinal.vMaxKn, res.longitudinal.oneWayCapacityKn, "kN", res.longitudinal.oneWayOk)
                 checks += GenericSafetyCheck("One-way shear (transverse)", res.transverse.vKnPerM, res.transverse.oneWayCapacityKnPerM, "kN/m", res.transverse.oneWayOk)
-                checks += GenericSafetyCheck("Thickness", res.thicknessMm, res.minThicknessMm, "mm", res.thicknessOk)
+                checks += GenericSafetyCheck("Thickness", res.thicknessMm, res.minThicknessMm, "mm", res.thicknessOk, direction = CheckDirection.MINIMUM)
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "تقرير تصميم قاعدة شريطية", titleEn = "Strip Footing Design Report",
                     subtitle = "Code: $codeName", designType = "Strip Footing",

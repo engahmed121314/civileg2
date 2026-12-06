@@ -6,6 +6,7 @@ import com.civileg.app.domain.entities.GenericSafetyCheck
 import kotlin.math.PI
 import kotlin.math.pow
 import kotlin.math.sqrt
+import com.civileg.app.domain.entities.CheckDirection
 
 object QualityControlEngine {
 
@@ -81,11 +82,11 @@ object QualityControlEngine {
             GenericSafetyCheck("Slump within code range", slumpMm, slumpRange.endInclusive, "mm",
                 slumpMm in slumpRange, selectedBasis),
             GenericSafetyCheck("28-day strength ≥ f'cu", strength28DaysMpa, fcu, "MPa",
-                strength28DaysMpa >= fcu, selectedBasis),
+                strength28DaysMpa >= fcu, selectedBasis, direction = CheckDirection.MINIMUM),
             GenericSafetyCheck("Individual strength ≥ f'cu − 3.5 MPa", strength28DaysMpa, lowerAccept, "MPa",
-                strength28DaysMpa >= lowerAccept, selectedBasis),
+                strength28DaysMpa >= lowerAccept, selectedBasis, direction = CheckDirection.MINIMUM),
             GenericSafetyCheck("7/28-day strength ratio ≥ 65%", ratio * 100.0, 65.0, "%",
-                ratio >= 0.65, "Project-defined early-strength screening criterion; verify specification"),
+                ratio >= 0.65, "Project-defined early-strength screening criterion; verify specification", direction = CheckDirection.MINIMUM),
             GenericSafetyCheck("Air content 3–8%", airContent, 8.0, "%",
                 airContent in 3.0..8.0, "Preliminary range only; verify exposure and approved mix requirements"),
             GenericSafetyCheck("Concrete temperature 5–40 °C", concreteTemp, 40.0, "°C",
@@ -157,13 +158,13 @@ object QualityControlEngine {
 
         val checks = listOf(
             GenericSafetyCheck("Reinforcement ratio ρ ≥ ρ_min", rho * 100.0, rhoMin * 100.0, "%",
-                rho >= rhoMin, selectedBasis),
+                rho >= rhoMin, selectedBasis, direction = CheckDirection.MINIMUM),
             GenericSafetyCheck("Reinforcement ratio ρ ≤ 0.75·ρ_bal", rho * 100.0, rhoMax * 100.0, "%",
                 rho <= rhoMax, selectedBasis),
             GenericSafetyCheck("Cover ≥ required", coverMm, coverLimit.value, "mm",
-                coverMm >= coverLimit.value, coverLimit.reference),
+                coverMm >= coverLimit.value, coverLimit.reference, direction = CheckDirection.MINIMUM),
             GenericSafetyCheck("Clear spacing ≥ max(d_b, 25 mm)", if (n > 1) clearSpacing else barDiameterMm,
-                minClearSpacing, "mm", if (n > 1) clearSpacing >= minClearSpacing else true, selectedBasis)
+                minClearSpacing, "mm", if (n > 1) clearSpacing >= minClearSpacing else true, selectedBasis, direction = CheckDirection.MINIMUM)
         )
 
         val passed = checks.all { it.passed }
@@ -504,13 +505,13 @@ object QualityControlEngine {
             GenericSafetyCheck("Surface course 40–60 mm", surfaceThicknessMm, 60.0, "mm",
                 surfaceThicknessMm in 40.0..60.0, "Egyptian Roads Specs"),
             GenericSafetyCheck("Base course ≥ 150 mm", baseThicknessMm, 150.0, "mm",
-                baseThicknessMm >= 150.0, "Egyptian Roads Specs"),
+                baseThicknessMm >= 150.0, "Egyptian Roads Specs", direction = CheckDirection.MINIMUM),
             GenericSafetyCheck("Sub-base course ≥ 150 mm", subbaseThicknessMm, 150.0, "mm",
-                subbaseThicknessMm >= 150.0, "Egyptian Roads Specs"),
+                subbaseThicknessMm >= 150.0, "Egyptian Roads Specs", direction = CheckDirection.MINIMUM),
             GenericSafetyCheck("Field compaction ≥ 95%", compactionPercent, 95.0, "%",
-                compactionPercent >= 95.0, "AASHTO T99 / ASTM D698"),
+                compactionPercent >= 95.0, "AASHTO T99 / ASTM D698", direction = CheckDirection.MINIMUM),
             GenericSafetyCheck("Asphalt bulk density ≥ 22.0 kN/m³", asphaltDensityKnM3, 22.0, "kN/m³",
-                asphaltDensityKnM3 >= 22.0, "ASTM D2726"),
+                asphaltDensityKnM3 >= 22.0, "ASTM D2726", direction = CheckDirection.MINIMUM),
             GenericSafetyCheck("Air voids 3–5% (Marshall)", va, 5.0, "%",
                 va in 3.0..5.0, "ASTM D3203")
         )
@@ -561,7 +562,7 @@ object QualityControlEngine {
                 requiredConcreteStrengthMpa,
                 "MPa",
                 concreteStrengthMpa >= requiredConcreteStrengthMpa,
-                "${codeName(code)} project mix specification"
+                "${codeName(code)} project mix specification", direction = CheckDirection.MINIMUM
             ),
             GenericSafetyCheck(
                 "Measured deflection ≤ project limit (L = $spanM m)",
@@ -620,7 +621,7 @@ object QualityControlEngine {
             GenericSafetyCheck("Convergence ratio ≤ 1.0% of diameter", convRatio, 1.0, "%",
                 convRatio <= 1.0, "Convergence-Confinement Method"),
             GenericSafetyCheck("Support thickness ≥ class minimum", supportThicknessMm, minSupport, "mm",
-                supportThicknessMm >= minSupport, "NFPA 502 / ISRM")
+                supportThicknessMm >= minSupport, "NFPA 502 / ISRM", direction = CheckDirection.MINIMUM)
         )
 
         val passed = checks.all { it.passed }
@@ -682,7 +683,7 @@ object QualityControlEngine {
             else -> 200.0
         }
         checks.add(GenericSafetyCheck("Support thickness ≥ class minimum", supportThicknessMm, minSupport, "mm",
-            supportThicknessMm >= minSupport, "ISRM / NFPA 502"))
+            supportThicknessMm >= minSupport, "ISRM / NFPA 502", direction = CheckDirection.MINIMUM))
 
         // 3. Shotcrete strength vs rock strength ratio (informational)
         val strengthRatio = if (rockUniaxialStrengthMpa > 0) shotcreteMpa / rockUniaxialStrengthMpa else 0.0
@@ -756,7 +757,7 @@ object QualityControlEngine {
             GenericSafetyCheck("Base shear coefficient C_s,raw ≥ C_s,min", csRaw, csMin, "-",
                 csRaw >= csMin, "ASCE 7-16 §12.8.1.1"),
             GenericSafetyCheck("Fundamental period T_a ≥ 0.1 s", ta, 0.1, "s",
-                ta >= 0.1, "ASCE 7-16 §12.8.2"),
+                ta >= 0.1, "ASCE 7-16 §12.8.2", direction = CheckDirection.MINIMUM),
             GenericSafetyCheck("Structure height ≤ 100 m (ELF applicability)", hn, 100.0, "m",
                 hn <= 100.0, "ASCE 7-16 §12.8.2")
         )

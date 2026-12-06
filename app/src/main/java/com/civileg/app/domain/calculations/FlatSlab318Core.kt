@@ -18,6 +18,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.sqrt
+import com.civileg.app.domain.entities.CheckDirection
 
 /**
  * Flat slab design on the ACI 318-14 clause set, shared by SBCFlatSlab and ACIFlatSlab.
@@ -561,7 +562,7 @@ internal class FlatSlab318Core(
         val exterior = input.panelType != PanelType.INTERIOR
         val minThk = minThickness(max(lnX, lnY), dropOk, input.fy, exterior)
         val minThkOk = h >= minThk
-        safetyChecks.add(SafetyCheckItem("Min. Thickness", h, minThk, "mm", minThkOk))
+        safetyChecks.add(SafetyCheckItem("Min. Thickness", h, minThk, "mm", minThkOk, direction = CheckDirection.MINIMUM))
         if (!minThkOk) warn(warnList, "سماكة البلاطة أقل من الحد الأدنى في Table 8.3.1.1 / 8.3.1.1 (ما لم تتحقق حدود الترخيم المحسوبة في 8.3.2)", "Slab thickness below the Table 8.3.1.1 / 8.3.1.1 minimum (unless the calculated deflection limits of 8.3.2 are met)")
         codeNotes.add(String.format(fsT("أدنى سماكة (Table 8.3.1.1، مع استيفاء fy) = ln/%.1f = %.0f mm، والحد الأدنى %.0f mm (8.3.1.1)، المستخدمة %.0f mm -> %s", "Min thickness (Table 8.3.1.1, fy interpolated) = ln/%.1f = %.0f mm, floor %.0f mm (8.3.1.1), provided %.0f mm -> %s"),
             minThicknessDivisor(input.fy, exterior, dropOk), minThk, if (dropOk) 100.0 else 125.0, h, if (minThkOk) "OK" else "FAIL"))
@@ -586,7 +587,7 @@ internal class FlatSlab318Core(
         groups.forEach { (label, r) ->
             val u = if (r.providedArea > 0) r.requiredArea / r.providedArea else 0.0
             flexUtil = max(flexUtil, u)
-            safetyChecks.add(SafetyCheckItem(label, r.requiredArea, r.providedArea, "mm2", r.providedArea >= r.requiredArea))
+            safetyChecks.add(SafetyCheckItem(label, r.providedArea, r.requiredArea, "mm2", r.providedArea >= r.requiredArea, direction = CheckDirection.MINIMUM))
         }
         val flexOk = groups.all { it.second.providedArea >= it.second.requiredArea } && overReinf.isEmpty()
         if (!flexOk) warn(warnList, "الانحناء غير محقق في شريط أو أكثر (التسليح غير كافٍ أو انفعال الشد < 0.004: زِد السماكة)", "Flexure not satisfied in one or more strips (reinforcement insufficient or tension strain < 0.004: increase thickness)")

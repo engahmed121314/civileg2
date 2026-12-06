@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.base
 
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.domain.entities.CheckDirection
 
 /**
  * أنواع السلالم المدعومة
@@ -89,7 +90,9 @@ data class StairSafetyCheck(
     /** true = the check could not be assessed (e.g. outside a deemed-to-satisfy table); isSafe stays false, but this is not a computed failure. */
     val notAssessed: Boolean = false,
     /** What the row is: a code strength/serviceability check, a geometric limit from another document, or a model/practical assumption flag. */
-    val kind: StairCheckKind = StairCheckKind.fromName(name)
+    val kind: StairCheckKind = StairCheckKind.fromName(name),
+    /** Which way the row passes against [limit]: MINIMUM when the limit is a floor (a minimum steel, a minimum dimension). */
+    val direction: CheckDirection = CheckDirection.CAPACITY
 ) {
     /** Name shown on screen, drawing strip and PDF: non-code rows carry their kind so they never read as a code pass. */
     val displayName: String get() = kind.prefix + name

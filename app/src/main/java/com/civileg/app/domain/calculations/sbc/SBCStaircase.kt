@@ -4,6 +4,7 @@ import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.entities.*
 import kotlin.math.*
+import com.civileg.app.domain.entities.CheckDirection
 
 /**
  * تصميم السلالم حسب الكود السعودي SBC 304
@@ -141,7 +142,7 @@ class SBCStaircase : StaircaseDesign {
             name = "Waist Thickness",
             value = waistThickness, limit = MIN_WAIST, unit = "mm",
             isSafe = waistThickness >= MIN_WAIST,
-            description = "Minimum waist thickness per SBC 304"
+            description = "Minimum waist thickness per SBC 304", direction = CheckDirection.MINIMUM
         ))
 
         // ========== 3. الأحمال ==========
@@ -250,6 +251,9 @@ class SBCStaircase : StaircaseDesign {
             val providedRatioAg = mainRebarArea / ag
             safetyChecks.add(StairSafetyCheck(
                 name = "Minimum main steel (SBC Table 7.6.1.1)",
+                // Cells stay (minimum, provided) as they are: this row prints both numbers as ratios under a
+                // "%.2f" format, so it reads 0.00 either way and cannot carry a direction until its units are
+                // fixed. Its two hand-check tests pin value = the Table 7.6.1.1 ratio; that fix is not this change.
                 value = minSteelRatio, limit = providedRatioAg, unit = "",
                 isSafe = providedRatioAg >= minSteelRatio - 1e-9,
                 description = "SBC 304-CR-2018 Table 7.6.1.1: As,min = ${"%.4f".format(minSteelRatio)} Ag for fy ${input.fy.toInt()} MPa. Provided ${"%.3f".format(providedRatioAg * 100)}% of b x h; required ${"%.3f".format(minSteelRatio * 100)}%"
@@ -374,7 +378,7 @@ class SBCStaircase : StaircaseDesign {
             name = "Going ≥ 279mm",
             value = goingMm, limit = MIN_GOING, unit = "mm",
             isSafe = goingMm >= MIN_GOING,
-            description = "Minimum going per SBC 304"
+            description = "Minimum going per SBC 304", direction = CheckDirection.MINIMUM
         ))
 
         // ========== 9. SBC-specific: ملاحظات البيئة المالحة ==========

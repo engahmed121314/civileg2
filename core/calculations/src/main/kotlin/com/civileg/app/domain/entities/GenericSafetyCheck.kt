@@ -15,5 +15,7 @@ data class GenericSafetyCheck(
     /** true = not assessed (not a computed failure); passed is false so it can never count as a pass. */
     val notAssessed: Boolean = false,
     /** true = informational comparison row, not a verdict: excluded from PASS/FAIL banners and tallies. */
-    val informational: Boolean = false
+    val informational: Boolean = false,
+    /** Which way this row passes against [limit]. See [CheckDirection]; the default is a ceiling. */
+    val direction: CheckDirection = CheckDirection.CAPACITY
 ) : Parcelable

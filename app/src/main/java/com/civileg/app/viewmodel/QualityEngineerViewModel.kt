@@ -1217,7 +1217,8 @@ class QualityEngineerViewModel @Inject constructor(
                                 limit = c.limit,
                                 unit = c.unit,
                                 passed = c.passed,
-                                reference = c.reference
+                                reference = c.reference,
+                                direction = c.direction
                             )
                         )
                     }

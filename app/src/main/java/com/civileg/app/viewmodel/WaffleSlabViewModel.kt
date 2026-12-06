@@ -201,7 +201,8 @@ class WaffleSlabViewModel @Inject constructor(
                 val safetyChecks = res.safetyChecks.map {
                     GenericSafetyCheck(
                         name = it.name, calculated = it.calculated,
-                        limit = it.limit, unit = it.unit, passed = it.passed
+                        limit = it.limit, unit = it.unit, passed = it.passed,
+                        direction = it.direction
                     )
                 }
 

@@ -1,5 +1,7 @@
 package com.civileg.app.domain
 
+import com.civileg.app.domain.entities.CheckDirection
+
 // ══════════════════════════════════════════════════════════════
 // ENUMS
 // ══════════════════════════════════════════════════════════════
@@ -119,5 +121,7 @@ data class ShearWallSafetyCheck(
     val value: Double,
     val limit: Double,
     val unit: String,
-    val isSafe: Boolean
+    val isSafe: Boolean,
+    /** Which way the row passes against [limit]: MINIMUM when the limit is a floor (a minimum thickness, a provided area). */
+    val direction: CheckDirection = CheckDirection.CAPACITY
 )

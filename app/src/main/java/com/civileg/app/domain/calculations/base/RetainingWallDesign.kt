@@ -3,6 +3,7 @@ package com.civileg.app.domain.calculations.base
 import com.civileg.app.domain.entities.DesignCode
 import kotlin.math.PI
 import kotlin.math.pow
+import com.civileg.app.domain.entities.CheckDirection
 
 data class RetainingWallInput(
     val wallHeight: Double,
@@ -60,7 +61,9 @@ data class WallSafetyCheck(
     val isSafe: Boolean,
     val value: Double,
     val limit: Double,
-    val description: String
+    val description: String,
+    /** Which way the row passes against [limit]: MINIMUM when the limit is a floor (a factor of safety, a provided area). */
+    val direction: CheckDirection = CheckDirection.CAPACITY
 )
 
 interface RetainingWallDesign {
