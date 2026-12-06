@@ -728,7 +728,7 @@ class SBCAdvancedBeam {
         val longTermDeflection = immediateDeflection * (1.0 + SBC_LONG_TERM_MULTIPLIER)
         val deflectionRatio = longTermDeflection / allowableDeflection
 
-        val deflectionCheck = DeflectionCheckResult(
+        val deflectionCheck = DeflectionCheckResult(assessed = true, 
             immediateDeflection = immediateDeflection,
             longTermDeflection = longTermDeflection,
             calculatedDeflection = longTermDeflection,
@@ -755,7 +755,7 @@ class SBCAdvancedBeam {
             codeNotes = codeNotes
         )
 
-        val shearResult = ShearReinforcementResult(
+        val shearResult = ShearReinforcementResult(assessed = true,
             concreteShearCapacity = VcDeep,
             requiredArea = minVertReinfPerFace,
             providedArea = stirrupArea * 1000.0 / stirrupSpacing,
@@ -905,7 +905,7 @@ class SBCAdvancedBeam {
                         sectionType = BeamSectionType.RECTANGULAR,
                         flexureResult = negFlexure,
                         shearResult = negShear,
-                        deflectionCheck = DeflectionCheckResult(isSafe = true),
+                        deflectionCheck = DeflectionCheckResult(assessed = false, isSafe = true),
                         momentDiagram = emptyList(),
                         shearDiagram = emptyList(),
                         inventoryAnalysis = null,
@@ -938,7 +938,7 @@ class SBCAdvancedBeam {
                     sectionType = BeamSectionType.RECTANGULAR,
                     flexureResult = posFlexure,
                     shearResult = posShear,
-                    deflectionCheck = DeflectionCheckResult(isSafe = true),
+                    deflectionCheck = DeflectionCheckResult(assessed = false, isSafe = true),
                     momentDiagram = emptyList(),
                     shearDiagram = emptyList(),
                     inventoryAnalysis = null,
@@ -981,7 +981,7 @@ class SBCAdvancedBeam {
                         sectionType = BeamSectionType.RECTANGULAR,
                         flexureResult = intNegFlexure,
                         shearResult = intNegShear,
-                        deflectionCheck = DeflectionCheckResult(isSafe = true),
+                        deflectionCheck = DeflectionCheckResult(assessed = false, isSafe = true),
                         momentDiagram = emptyList(),
                         shearDiagram = emptyList(),
                         inventoryAnalysis = null,
@@ -1008,8 +1008,8 @@ class SBCAdvancedBeam {
                         beamType = BeamType.Continuous(spans, listOf(EndCondition.FIXED, EndCondition.PINNED)),
                         sectionType = BeamSectionType.RECTANGULAR,
                         flexureResult = rightFlexure,
-                        shearResult = ShearReinforcementResult(),
-                        deflectionCheck = DeflectionCheckResult(isSafe = true),
+                        shearResult = ShearReinforcementResult(assessed = false, ),
+                        deflectionCheck = DeflectionCheckResult(assessed = false, isSafe = true),
                         momentDiagram = emptyList(),
                         shearDiagram = emptyList(),
                         inventoryAnalysis = null,
@@ -1185,7 +1185,7 @@ class SBCAdvancedBeam {
         }
 
         val providedArea = seismicStirrupArea * 1000.0 / finalSpacing
-        return ShearReinforcementResult(
+        return ShearReinforcementResult(assessed = shearResult.assessed,
             concreteShearCapacity = shearResult.concreteShearCapacity,
             requiredArea = max(shearResult.requiredArea, Av_min_seismic),
             providedArea = providedArea,
@@ -1370,7 +1370,7 @@ class SBCAdvancedBeam {
 
         deflectionWarnings.add("SBC: معامل طويل المدى ξ = ${SBC_LONG_TERM_MULTIPLIER} (مناخ حار) بدلاً من 2.0 (ACI)")
 
-        return DeflectionCheckResult(
+        return DeflectionCheckResult(assessed = true, 
             immediateDeflection = immediateDeflection,
             longTermDeflection = longTermDeflection,
             calculatedDeflection = longTermDeflection,

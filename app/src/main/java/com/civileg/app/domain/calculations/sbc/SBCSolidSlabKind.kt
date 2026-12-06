@@ -87,7 +87,7 @@ internal object SBCSolidSlabKind {
                 criticalSection = d,
                 criticalPerimeter = 1000.0
             ),
-            deflectionCheck = DeflectionCheckResult(
+            deflectionCheck = DeflectionCheckResult(assessed = false, 
                 isSafe = true,
                 message = "NOT ASSESSED, deflection calculation (24.2) required; Table 7.3.1.1 minimum h = ${f(hMin, 0)} mm, provided ${f(h, 0)} mm",
                 recommendation = "Calculate the deflection per 24.2 or increase the thickness to ${f(hMin, 0)} mm"

@@ -1,5 +1,8 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.domain.calculations.utils.deflectionVerdict
+import com.civileg.app.domain.calculations.utils.shearVerdict
+
 import com.civileg.app.ui.responsive.dimens
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.semantics.Role
@@ -1759,14 +1762,26 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
         return
     }
     result?.let { r ->
-        item { StatusBanner(isSafe = r.flexureResult.isSafe) }
-        item {
-            ResultCard("\u2066Flexure / \u2067الانحناء\u2069\u2069") {
-                ResultRow("As required", "%.0f mm²/m".format(r.flexureResult.requiredReinforcement), bold = true)
-                ResultRow("As provided", "%.0f mm²/m".format(r.flexureResult.providedReinforcement))
-                ResultRow("Bars", "Ø${r.flexureResult.barDiameter.toInt()} @ ${r.flexureResult.barSpacing.toInt()} mm")
-                ResultRow("Min thickness", "%.0f mm".format(r.flexureResult.minThickness))
-                ResultRow("Utilization", "%.2f".format(r.flexureResult.utilizationRatio))
+        // A slab kind whose path issues no flexural design reports none: no banner, no numbers, and a
+        // row that says so. It must not read a placeholder false or zero out of the field and call it a
+        // failure.
+        val flexure = r.flexureResult
+        if (flexure == null) {
+            item {
+                ResultCard("\u2066Flexure / \u2067الانحناء\u2069\u2069") {
+                    ResultRow("Flexural design", "This path issues no flexural design for this slab kind")
+                }
+            }
+        } else {
+            item { StatusBanner(isSafe = flexure.isSafe) }
+            item {
+                ResultCard("\u2066Flexure / \u2067الانحناء\u2069\u2069") {
+                    ResultRow("As required", "%.0f mm²/m".format(flexure.requiredReinforcement), bold = true)
+                    ResultRow("As provided", "%.0f mm²/m".format(flexure.providedReinforcement))
+                    ResultRow("Bars", "Ø${flexure.barDiameter.toInt()} @ ${flexure.barSpacing.toInt()} mm")
+                    ResultRow("Min thickness", "%.0f mm".format(flexure.minThickness))
+                    ResultRow("Utilization", "%.2f".format(flexure.utilizationRatio))
+                }
             }
         }
         item {
@@ -1774,7 +1789,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
                 ResultRow("Applied", "%.1f kN/m".format(r.shearCheck.appliedShear))
                 ResultRow("Capacity", "%.1f kN/m".format(r.shearCheck.shearCapacity), bold = true)
                 ResultRow("Utilization", "%.2f".format(r.shearCheck.utilizationRatio))
-                ResultRow("Check passed?", if (r.shearCheck.isSafe) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
+                shearVerdict(r.shearCheck)?.let { ok ->
+                    ResultRow("Check passed?", if (ok) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
+                }
             }
         }
         r.postTensionCalculations?.takeIf { it.prestressForce > 0.0 }?.let { pt ->
@@ -1792,14 +1809,15 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
             ResultCard("\u2066Deflection / \u2067الترخيم\u2069\u2069") {
                 // One deflection number, or the reason there is none. A refused calculation shows its reason here
                 // instead of a ratio, so the card can never read as a check that ran and passed.
-                if (r.deflectionCheck.calculatedDeflection > 0.0) {
+                val verdict = deflectionVerdict(r.deflectionCheck)
+                if (verdict != null) {
                     ResultRow("Calculated", "%.2f mm".format(r.deflectionCheck.calculatedDeflection), bold = true)
                     ResultRow("Allowable", "%.2f mm".format(r.deflectionCheck.allowableDeflection))
                     ResultRow("Ratio", "%.2f".format(r.deflectionCheck.ratio), bold = true)
-                    ResultRow("Check passed?", if (r.deflectionCheck.isSafe) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
-                } else {
-                    ResultRow("Check passed?", "\u2066No / \u2067لا\u2069\u2069", bold = true)
+                    ResultRow("Check passed?", if (verdict) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
                 }
+                // No calculated deflection means no check ran, so no verdict is printed: the note below
+                // carries the reason. Reading the placeholder as a failure is the defect this replaces.
                 if (r.deflectionCheck.message.isNotBlank()) ResultRow("Note", r.deflectionCheck.message)
             }
         }

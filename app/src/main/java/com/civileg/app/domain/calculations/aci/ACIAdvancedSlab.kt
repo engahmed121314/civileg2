@@ -134,8 +134,8 @@ class ACIAdvancedSlab {
 
         // جمع التحذيرات
         if (flexureResult.warnings.isNotEmpty()) warnings.addAll(flexureResult.warnings)
-        if (!shearCheck.isSafe) warnings.add("⚠️ ACI 22.5: Shear capacity exceeded!")
-        if (!deflectionCheck.isSafe) warnings.add("⚠️ ACI 24.2: Deflection limit exceeded! Increase thickness")
+        if (shearCheck.assessed && !shearCheck.isSafe) warnings.add("⚠️ ACI 22.5: Shear capacity exceeded!")
+        if (deflectionCheck.assessed && !deflectionCheck.isSafe) warnings.add("⚠️ ACI 24.2: Deflection limit exceeded! Increase thickness")
         if (punchingCheck?.isSafe == false) {
             warnings.add("⚠️ ACI 22.6: Punching shear failure! Use shear heads or increase thickness")
         }
@@ -539,22 +539,27 @@ class ACIAdvancedSlab {
     // ============================================================
 
     /**
-     * تصميم بلاطة الوافل ذات الاتجاهين
-     * ACI 318 البنود 8.10 + 7.6
-     * - كمريتات الاتجاه القصير (تحمل العزم الأكبر)
-     * - كمريتات الاتجاه الطويل
-     * - رأس صلب عند الأعمدة لتحمل قص الاختراق
-     * - أحجام الـ drop panel حسب ACI 8.10.3
+     * بلاطة الوافل ذات الاتجاهين: هذا المسار لا يصدر تصميم انحناء.
+     *
+     * The absent case refuses; it does not return a result.
+     *
+     * The two-way waffle kind is answered by the sourced review in designSlab's first line, before cube
+     * conversion, so this branch is not reached in practice. If it ever is, the review it would answer from
+     * carries flexureResult = null by design: SBCWaffleReview.advanced issues geometry limits and topping
+     * temperature steel only, with no panel analysis and no bar selection. Returning a SlabDesignResult here
+     * would be the placeholder that AdvancedSlabResult.flexureResult's contract forbids, so the absent case
+     * refuses by name instead. ACI 318 8.10 + 7.6 govern the two-way waffle path; no part of that design is
+     * issued from this function.
      */
     private fun designWaffleSlab(
         slab: SlabType.Waffle,
         fcPrime: Double,
         fy: Double,
         wu: Double
-    ): SlabDesignResult {
-        // Kept as a fail-closed legacy branch. designSlab routes waffle before cube conversion.
-        return com.civileg.app.domain.calculations.base.SBCWaffleReview.advanced(slab, fcPrime, fy, true).flexureResult
-    }
+    ): SlabDesignResult = error(
+        "The ACI advanced waffle path issues no flexural design: designSlab returns the sourced waffle " +
+            "review (SBCWaffleReview.advanced) before this point, and that review reports flexureResult = null"
+    )
 
 
     // ============================================================
@@ -828,7 +833,7 @@ class ACIAdvancedSlab {
         val deltaAllow = spanM * 1000.0 / 240.0  // mm, ACI 24.2.2 L/240 on the span in millimetres
         val ratio = deltaLongTerm / deltaAllow.coerceAtLeast(0.1)
 
-        return DeflectionCheckResult(
+        return DeflectionCheckResult(assessed = true, 
             immediateDeflection = deltaImmediate,
             longTermDeflection = deltaLongTerm,
             calculatedDeflection = deltaLongTerm,

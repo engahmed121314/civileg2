@@ -22,14 +22,14 @@ class SBCPrecastSlabTest {
         val r = design(slab(width = 1.2, length = 6.0))
         assertEquals(6.0 * 1.2, r.formworkArea, 1e-9)
         assertTrue(r.codeNotes.any { it.contains("6.00 m") })
-        assertFalse(r.flexureResult.isSafe && r.flexureResult.failedCheckReasons.orEmpty().isNotEmpty())
+        assertFalse(r.flexureResult!!.isSafe && r.flexureResult!!.failedCheckReasons.orEmpty().isNotEmpty())
     }
 
     @Test
     fun spanSensitivity_longerPlankNeedsMoreSteelOrFails() {
         val short = design(slab(length = 4.0))
         val long = design(slab(length = 8.0))
-        assertTrue(long.flexureResult.requiredReinforcement >= short.flexureResult.requiredReinforcement)
+        assertTrue(long.flexureResult!!.requiredReinforcement >= short.flexureResult!!.requiredReinforcement)
         assertTrue(long.shearCheck.appliedShear > short.shearCheck.appliedShear)
     }
 
@@ -37,36 +37,36 @@ class SBCPrecastSlabTest {
     fun inputChange_thicknessMovesTheSection() {
         val thin = design(slab(h = 150.0))
         val thick = design(slab(h = 250.0))
-        assertTrue(thin.flexureResult.utilizationRatio != thick.flexureResult.utilizationRatio)
+        assertTrue(thin.flexureResult!!.utilizationRatio != thick.flexureResult!!.utilizationRatio)
     }
 
     @Test
     fun topping_isNotCreditedAndSaysWhy() {
         val r = design(slab(topping = 50.0))
-        assertTrue(r.flexureResult.missingInputWarnings.orEmpty().any { it.contains("horizontal shear") })
-        assertTrue(r.flexureResult.warnings.orEmpty().any { it.contains("treated as superimposed load only") })
+        assertTrue(r.flexureResult!!.missingInputWarnings.orEmpty().any { it.contains("horizontal shear") })
+        assertTrue(r.flexureResult!!.warnings.orEmpty().any { it.contains("treated as superimposed load only") })
     }
 
     @Test
     fun prestressIsNotCredited_andHandlingIsNotAssessed() {
         val r = design(slab(type = PrestressType.POSTTENSIONED))
-        assertTrue(r.flexureResult.warnings.orEmpty().any { it.contains("Prestress is not credited") })
-        assertTrue(r.flexureResult.missingInputWarnings.orEmpty().any { it.contains("Lifting and handling") })
-        assertTrue(r.flexureResult.missingInputWarnings.orEmpty().any { it.contains("25.4.8.1") })
+        assertTrue(r.flexureResult!!.warnings.orEmpty().any { it.contains("Prestress is not credited") })
+        assertTrue(r.flexureResult!!.missingInputWarnings.orEmpty().any { it.contains("Lifting and handling") })
+        assertTrue(r.flexureResult!!.missingInputWarnings.orEmpty().any { it.contains("25.4.8.1") })
     }
 
     @Test
     fun deflection_isNeverAcceptedAsExempt() {
         val r = design(slab(h = 150.0, length = 8.0))
         assertTrue(r.deflectionCheck.message.contains("NOT ASSESSED"))
-        assertFalse(r.flexureResult.serviceabilityAssessed)
+        assertFalse(r.flexureResult!!.serviceabilityAssessed)
     }
 
     @Test
     fun overloadedPlank_failsWithNamedReason() {
         val r = design(slab(h = 100.0, length = 9.0))
-        assertTrue(r.flexureResult.failedCheckReasons.orEmpty().isNotEmpty())
-        assertFalse(r.flexureResult.isSafe)
+        assertTrue(r.flexureResult!!.failedCheckReasons.orEmpty().isNotEmpty())
+        assertFalse(r.flexureResult!!.isSafe)
     }
 
     @Test

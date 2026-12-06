@@ -103,7 +103,7 @@ class ECPAdvancedSlab {
         } else null
         
         if (flexureFinal.warnings.isNotEmpty()) warnings.addAll(flexureFinal.warnings)
-        if (!shearCheck.isSafe) warnings.add("⚠️ Slab shear capacity exceeded!")
+        if (shearCheck.assessed && !shearCheck.isSafe) warnings.add("⚠️ Slab shear capacity exceeded!")
         if (!deflectionOutcome.assessed) warnings.add("⚠️ Deflection NOT ASSESSED: " + deflectionCheck.message)
         else if (!deflectionCheck.isSafe) warnings.add("⚠️ Deflection limit exceeded! Increase thickness.")
         punchingCheck?.let { p ->
@@ -688,7 +688,7 @@ class ECPAdvancedSlab {
         val allowableTotal = spanMm / 250.0 // Eq 4-78, total deflection after finishes
 
         fun notAssessed(reason: String) = DeflectionOutcome(
-            DeflectionCheckResult(
+            DeflectionCheckResult(assessed = false, 
                 immediateDeflection = 0.0,
                 longTermDeflection = 0.0,
                 calculatedDeflection = 0.0,
@@ -750,7 +750,7 @@ class ECPAdvancedSlab {
         r.liveLimitMm?.let { parts.add("live ${fmt(r.liveOnlyMm)} mm vs L/360 = ${fmt(it)} mm") }
         r.incrementalMm?.let { parts.add("incremental ${fmt(it)} mm vs ${fmt(r.incrementalLimitMm ?: 0.0)} mm") }
         return DeflectionOutcome(
-            DeflectionCheckResult(
+            DeflectionCheckResult(assessed = true, 
                 immediateDeflection = r.totalImmediate.deflectionMm,
                 longTermDeflection = r.totalMm,
                 calculatedDeflection = r.totalMm,
@@ -830,7 +830,7 @@ class ECPAdvancedSlab {
         
         val ratio = deltaLongTerm / allowableDeflection
         
-        return DeflectionCheckResult(
+        return DeflectionCheckResult(assessed = true, 
             immediateDeflection = deltaImmediate,
             longTermDeflection = deltaLongTerm,
             calculatedDeflection = deltaLongTerm,

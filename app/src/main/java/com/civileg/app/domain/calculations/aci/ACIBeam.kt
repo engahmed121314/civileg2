@@ -214,7 +214,7 @@ class ACIBeam : BeamDesign {
         codeNotes.add(CodeReference.ACI.BEAM_SHEAR)
         codeNotes.add("Vc = ${"%.1f".format(Vc/1000)} kN, φVc = ${"%.1f".format(phiVc)} kN")
         
-        return ShearReinforcementResult(
+        return ShearReinforcementResult(assessed = true,
             concreteShearCapacity = Vc / 1000,
             requiredShearReinforcement = requiredStirrups,
             providedShearReinforcement = stirrupArea * 1000 / stirrupSpacing,
@@ -262,7 +262,7 @@ class ACIBeam : BeamDesign {
         
         // No deflection in mm is computed: 9.3.1.1 permits omitting the calculation when the depth limit is met,
         // so the verdict is the span/depth ratio and the calculated field stays 0 instead of an invented number.
-        return DeflectionCheckResult(
+        return DeflectionCheckResult(assessed = true, 
             calculatedDeflection = 0.0,
             allowableDeflection = allowableDeflection,
             ratio = ratio,

@@ -215,7 +215,10 @@ data class SlabDesignResult(
 @Parcelize
 data class AdvancedSlabResult(
     val slabType: SlabType,
-    val flexureResult: SlabDesignResult,
+    /** NULL when this path produces no flexural design for the kind. A consumer that needs a flexural
+     *  verdict must handle NULL by name; it must never read a placeholder false or zero and call it a
+     *  failure. */
+    val flexureResult: SlabDesignResult?,
     val shearCheck: ShearCheckResult,
     val deflectionCheck: DeflectionCheckResult,
     val punchingShearCheck: PunchingShearCheckResult?,

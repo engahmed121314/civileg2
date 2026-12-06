@@ -374,7 +374,7 @@ class ACIAdvancedBeam {
             deflectionWarnings.add("⚠️ Deflection exceeds ACI 24.2.2 limits (δ/δ_allow = ${String.format("%.2f", ratio)})")
         }
 
-        return DeflectionCheckResult(
+        return DeflectionCheckResult(assessed = true, 
             immediateDeflection = immediateDeflection,
             longTermDeflection = longTermDeflection,
             calculatedDeflection = longTermDeflection,

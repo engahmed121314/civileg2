@@ -267,7 +267,7 @@ class ECPBeam : BeamDesign {
         codeNotes.add("q_cu(uncracked) = ${String.format("%.3f", qcuUncracked)} MPa [Eq.4-29]")
         codeNotes.add("q_cu(cracked) = ${String.format("%.3f", qcuCracked)} MPa [Eq.4-30]")
         
-        return ShearReinforcementResult(
+        return ShearReinforcementResult(assessed = true,
             concreteShearCapacity = concreteShearCapacity,
             requiredShearReinforcement = requiredStirrups,
             providedShearReinforcement = stirrupArea * 1000 / stirrupSpacing,
@@ -320,7 +320,7 @@ class ECPBeam : BeamDesign {
         } else {
             "Ln/t = ${"%.1f".format(actualRatio)} vs Table 4-10 limit ${"%.1f".format(allowableRatio)} (basic $basicRatio, Eq 4-81 factor ${"%.3f".format(eq481)})"
         }
-        return DeflectionCheckResult(
+        return DeflectionCheckResult(assessed = true, 
             calculatedDeflection = 0.0,   // no deflection is computed by the table method
             allowableDeflection = 0.0,
             ratio = ratio,

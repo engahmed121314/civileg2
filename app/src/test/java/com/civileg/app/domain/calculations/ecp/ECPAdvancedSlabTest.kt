@@ -41,8 +41,8 @@ class ECPAdvancedSlabTest {
         )
 
         assertNotNull(result)
-        assertTrue(result.flexureResult.requiredReinforcement > 0.0)
-        assertTrue(result.flexureResult.providedReinforcement >= result.flexureResult.requiredReinforcement)
+        assertTrue(result.flexureResult!!.requiredReinforcement > 0.0)
+        assertTrue(result.flexureResult!!.providedReinforcement >= result.flexureResult!!.requiredReinforcement)
     }
 
     @Test(expected = IllegalArgumentException::class)
@@ -87,6 +87,6 @@ class ECPAdvancedSlabTest {
         )
 
         assertNotNull(result)
-        assertTrue(result.flexureResult.requiredReinforcement > 0.0)
+        assertTrue(result.flexureResult!!.requiredReinforcement > 0.0)
     }
 }

@@ -413,7 +413,7 @@ class SBCBeam : BeamDesign {
         codeNotes.add(CodeReference.SBC.BEAM_SHEAR)
         codeNotes.add("SBC 304-CR-18 22.5.6.1: Vc = ${String.format("%.1f", VcForVerdict / 1000)} kN, φVc = ${String.format("%.1f", phiVcForVerdict)} kN")
 
-        return ShearReinforcementResult(
+        return ShearReinforcementResult(assessed = true,
             concreteShearCapacity = VcForVerdict / 1000,
             requiredShearReinforcement = requiredStirrups,
             providedShearReinforcement = stirrupArea * 1000 / stirrupSpacing,
@@ -467,7 +467,7 @@ class SBCBeam : BeamDesign {
 
         // No computed deflection is produced: Table 9.3.1.1 is a span/depth limit that permits omitting it
         // (9.3.1.1), so only the ratio against the limit is reported and the mm fields are 0.
-        return DeflectionCheckResult(
+        return DeflectionCheckResult(assessed = true, 
             calculatedDeflection = 0.0,
             allowableDeflection = 0.0,
             ratio = ratio,

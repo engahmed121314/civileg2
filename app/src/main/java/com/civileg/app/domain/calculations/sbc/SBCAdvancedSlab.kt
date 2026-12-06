@@ -291,7 +291,7 @@ class SBCAdvancedSlab {
 
         // Deflection check — SBC 304 Table 8.3.1.1
         val minThicknessSBC = max(FLAT_PLATE_MIN_THICKNESS, getSBCMinFlatPlateThickness(lx * 1000.0, ly * 1000.0, fy))
-        val deflectionCheck = DeflectionCheckResult(
+        val deflectionCheck = DeflectionCheckResult(assessed = true, 
             immediateDeflection = 0.0,
             longTermDeflection = 0.0,
             calculatedDeflection = (5.0 * totalLoad * (lx * 1000.0).pow(4)) /
@@ -469,7 +469,7 @@ class SBCAdvancedSlab {
         // Deflection
         val minThicknessSBC = max(FLAT_PLATE_MIN_THICKNESS,
             getSBCMinFlatPlateThickness(lx * 1000.0, ly * 1000.0, fy))
-        val deflectionCheck = DeflectionCheckResult(
+        val deflectionCheck = DeflectionCheckResult(assessed = true, 
             calculatedDeflection = 0.0,
             allowableDeflection = lx * 1000.0 / 360.0,
             isSafe = slabThickness >= minThicknessSBC,
@@ -684,7 +684,7 @@ class SBCAdvancedSlab {
             SupportCondition.CANTILEVER -> span / 8.0
         } * HOT_CLIMATE_DEFLECTION_FACTOR  // Hot climate increase
 
-        val deflectionCheck = DeflectionCheckResult(
+        val deflectionCheck = DeflectionCheckResult(assessed = true, 
             immediateDeflection = 0.0,
             longTermDeflection = 0.0,
             calculatedDeflection = 0.0,  // Simplified — span/thickness check used

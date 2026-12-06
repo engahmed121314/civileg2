@@ -111,7 +111,7 @@ internal object SBCSlabCommon {
         return max(ld, 300.0)
     }
 
-    fun deflectionResult(assessed: Boolean, h: Double, hMin: Double, text: String): DeflectionCheckResult = DeflectionCheckResult(
+    fun deflectionResult(assessed: Boolean, h: Double, hMin: Double, text: String): DeflectionCheckResult = DeflectionCheckResult(assessed = assessed, 
         ratio = if (hMin > 0.0) h / hMin else 0.0,
         isSafe = true,
         message = (if (assessed) "Deflection check exempt: " else "NOT ASSESSED, deflection calculation (24.2) required: ") + text,

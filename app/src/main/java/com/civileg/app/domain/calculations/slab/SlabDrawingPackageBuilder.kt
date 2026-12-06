@@ -21,7 +21,10 @@ object SlabDrawingPackageBuilder {
         memberMark: String = "S1",
         codeVersion: String = "ECP 203"
     ): ElementReinforcementLayout {
-        require(result.waffleReview == null && result.flexureResult.engineeringAcceptance) {
+        // flexureResult is null for a slab kind whose path issues no flexural design (the waffle review is
+        // one). That null is a refusal, not a pass: a slab with no flexural verdict gets no fabrication
+        // drawing. Reading it through ?. keeps the null meaningful instead of asserting it away.
+        require(result.waffleReview == null && result.flexureResult?.engineeringAcceptance == true) {
             "Cannot issue fabrication drawing: slab assessment is incomplete or contains a partial waffle review"
         }
         val layout = result.reinforcementLayout

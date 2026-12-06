@@ -941,7 +941,7 @@ class CalculatorEngine @Inject constructor(
         codeNotes.addAll(col.codeNotes)
         codeNotes.add("SBC 306 — utilization = ${"%.3f".format(utilization)}")
 
-        val deflectionCheck = DeflectionCheckResult(
+        val deflectionCheck = DeflectionCheckResult(assessed = true, 
             calculatedDeflection = beam.deflection,
             allowableDeflection = beam.deflectionAllowable,
             ratio = beam.deflectionRatio,

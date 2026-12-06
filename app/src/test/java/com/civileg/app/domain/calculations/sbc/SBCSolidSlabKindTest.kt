@@ -22,7 +22,7 @@ class SBCSolidSlabKindTest {
         // The main page's SBC solid path: short strip carries the whole load, f'c as entered.
         val wu = 1.2 * 7.0 + 1.6 * 3.0
         val mainPage = SbcSolidSlab.strip(wu * 25.0 / 8.0, wu * 5.0 / 2.0, 30.0, 420.0, 200.0, 5000.0, 20.0, 10.0, "Short strip")
-        assertEquals(mainPage.requiredReinforcement, r.flexureResult.requiredReinforcement, 1e-6)
+        assertEquals(mainPage.requiredReinforcement, r.flexureResult!!.requiredReinforcement, 1e-6)
         assertEquals(mainPage.shearCapacity, r.shearCheck.shearCapacity, 1e-6)
         assertEquals(25.0, r.formworkArea, 1e-9)
     }
@@ -42,22 +42,22 @@ class SBCSolidSlabKindTest {
         assertTrue(oneWay.codeNotes.any { it.contains("One-way") })
         val twoWay = design(lx = 5.0, ly = 6.0)
         assertTrue(twoWay.codeNotes.any { it.contains("two-way") })
-        assertTrue(twoWay.flexureResult.secondaryReinforcement > 0.0)
+        assertTrue(twoWay.flexureResult!!.secondaryReinforcement > 0.0)
     }
 
     @Test
     fun spanSensitivity_momentGrowsWithSpanSquared() {
         val short = design(lx = 4.0, ly = 4.0)
         val long = design(lx = 6.0, ly = 6.0)
-        assertTrue(long.flexureResult.requiredReinforcement > short.flexureResult.requiredReinforcement)
+        assertTrue(long.flexureResult!!.requiredReinforcement > short.flexureResult!!.requiredReinforcement)
         assertTrue(long.shearCheck.appliedShear > short.shearCheck.appliedShear)
     }
 
     @Test
     fun inputChange_everyInputMovesTheResult() {
         val base = design()
-        assertTrue(design(h = 250.0).flexureResult.requiredReinforcement != base.flexureResult.requiredReinforcement)
-        assertTrue(design(fc = 40.0).flexureResult.requiredReinforcement != base.flexureResult.requiredReinforcement)
+        assertTrue(design(h = 250.0).flexureResult!!.requiredReinforcement != base.flexureResult!!.requiredReinforcement)
+        assertTrue(design(fc = 40.0).flexureResult!!.requiredReinforcement != base.flexureResult!!.requiredReinforcement)
         assertTrue(design(dead = 9.0).shearCheck.appliedShear > base.shearCheck.appliedShear)
         assertTrue(design(ly = 8.0).formworkArea != base.formworkArea)
     }
@@ -65,15 +65,15 @@ class SBCSolidSlabKindTest {
     @Test
     fun overloadedSolidSlab_failsWithNamedReason() {
         val r = design(h = 120.0, lx = 8.0, ly = 8.0, dead = 9.0, live = 5.0)
-        assertTrue(r.flexureResult.failedCheckReasons.orEmpty().isNotEmpty())
-        assertFalse(r.flexureResult.isSafe)
+        assertTrue(r.flexureResult!!.failedCheckReasons.orEmpty().isNotEmpty())
+        assertFalse(r.flexureResult!!.isSafe)
     }
 
     @Test
     fun deflectionStaysNotAssessed() {
         val r = design(h = 150.0, lx = 7.0, ly = 7.0)
         assertTrue(r.deflectionCheck.message.contains("NOT ASSESSED"))
-        assertFalse(r.flexureResult.serviceabilityAssessed)
-        assertTrue(r.flexureResult.missingInputWarnings.orEmpty().any { it.contains("24.2") })
+        assertFalse(r.flexureResult!!.serviceabilityAssessed)
+        assertTrue(r.flexureResult!!.missingInputWarnings.orEmpty().any { it.contains("24.2") })
     }
 }

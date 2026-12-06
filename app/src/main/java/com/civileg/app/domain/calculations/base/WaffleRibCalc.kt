@@ -146,7 +146,7 @@ object WaffleRibCalc {
             val reason = shear.inadmissible!!
             warnings.add(reason)
             codeNotes.add(reason)
-            ShearReinforcementResult(
+            ShearReinforcementResult(assessed = false,
                 concreteShearCapacity = Double.NaN,
                 isSafe = false,
                 utilizationRatio = Double.NaN,
@@ -165,10 +165,10 @@ object WaffleRibCalc {
                 w.add("Vu ${f(vuS)} kN > concrete shear capacity ${f(shear.phi * vc)} kN; shear reinforcement design in ribs is not computed here, enlarge the rib")
                 warnings.add(w[0])
             }
-            ShearReinforcementResult(concreteShearCapacity = vc, isSafe = ok, utilizationRatio = util, warnings = w, codeNotes = listOf("Concrete-only rib shear: ${shear.source}; Vc = ${f(vc)} kN, phi = ${shear.phi}, Vu = ${f(vuS)} kN${if (shear.atD) " at d from the support (Mu ${f(muS)} kN.m)" else ""}"))
+            ShearReinforcementResult(assessed = true, concreteShearCapacity = vc, isSafe = ok, utilizationRatio = util, warnings = w, codeNotes = listOf("Concrete-only rib shear: ${shear.source}; Vc = ${f(vc)} kN, phi = ${shear.phi}, Vu = ${f(vuS)} kN${if (shear.atD) " at d from the support (Mu ${f(muS)} kN.m)" else ""}"))
         } else {
             warnings.add(shearNotComputedNote)
-            ShearReinforcementResult(isSafe = false, utilizationRatio = 2.0, warnings = listOf(shearNotComputedNote))
+            ShearReinforcementResult(assessed = false, isSafe = false, utilizationRatio = 2.0, warnings = listOf(shearNotComputedNote))
         }
 
         val shearDemandKn = if (shear != null && shear.inadmissible == null) {
@@ -211,7 +211,7 @@ object WaffleRibCalc {
         return WaffleSlabDesign.RibDesignResult(
             RebarResult(bars = 0, diameter = 0, spacing = ribSpacing.toInt(), providedArea = 0.0,
                 requiredArea = Double.POSITIVE_INFINITY, ratio = Double.NaN),
-            ShearReinforcementResult(concreteShearCapacity = Double.NaN, isSafe = false,
+            ShearReinforcementResult(assessed = false, concreteShearCapacity = Double.NaN, isSafe = false,
                 utilizationRatio = Double.NaN, warnings = listOf(reason), codeNotes = listOf(reason)),
             isSafe = false,
             utilizationRatio = Double.POSITIVE_INFINITY,

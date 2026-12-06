@@ -65,32 +65,32 @@ class SBCPostTensionedSlabTest {
     fun inputChange_prestressForceMovesTheServiceCheck() {
         val low = design(slab(pe = 200.0))
         val high = design(slab(pe = 1200.0))
-        assertTrue(low.flexureResult.failedCheckReasons.orEmpty().any { it.contains("bottom fibre tension") })
-        assertFalse(high.flexureResult.failedCheckReasons.orEmpty().any { it.contains("bottom fibre tension") })
-        assertFalse(low.flexureResult.isSafe)
+        assertTrue(low.flexureResult!!.failedCheckReasons.orEmpty().any { it.contains("bottom fibre tension") })
+        assertFalse(high.flexureResult!!.failedCheckReasons.orEmpty().any { it.contains("bottom fibre tension") })
+        assertFalse(low.flexureResult!!.isSafe)
         assertTrue(low.postTensionCalculations!!.equivalentLoad < high.postTensionCalculations!!.equivalentLoad)
     }
 
     @Test
     fun minimumAveragePrestress_isEnforced() {
         val r = design(slab(pe = 30.0))
-        assertTrue(r.flexureResult.failedCheckReasons.orEmpty().any { it.contains("0.9 MPa") })
-        assertFalse(r.flexureResult.isSafe)
+        assertTrue(r.flexureResult!!.failedCheckReasons.orEmpty().any { it.contains("0.9 MPa") })
+        assertFalse(r.flexureResult!!.isSafe)
     }
 
     @Test
     fun eccentricityBeyondTheSection_failsWithNamedReason() {
         val r = design(slab(e = 120.0))
-        assertTrue(r.flexureResult.failedCheckReasons.orEmpty().any { it.contains("does not fit") })
-        assertFalse(r.flexureResult.isSafe)
+        assertTrue(r.flexureResult!!.failedCheckReasons.orEmpty().any { it.contains("does not fit") })
+        assertFalse(r.flexureResult!!.isSafe)
     }
 
     @Test
     fun missingTendonArea_leavesUltimateFlexureNotAssessed_andDeflectionIncomplete() {
         val r = design(slab(aps = null, fpu = null))
-        assertTrue(r.flexureResult.missingInputWarnings.orEmpty().any { it.contains("20.3.2.3") })
-        assertTrue(r.flexureResult.missingInputWarnings.orEmpty().any { it.contains("NOT ASSESSED") })
-        assertFalse(r.flexureResult.serviceabilityAssessed)
+        assertTrue(r.flexureResult!!.missingInputWarnings.orEmpty().any { it.contains("20.3.2.3") })
+        assertTrue(r.flexureResult!!.missingInputWarnings.orEmpty().any { it.contains("NOT ASSESSED") })
+        assertFalse(r.flexureResult!!.serviceabilityAssessed)
         assertFalse(r.deflectionCheck.message.startsWith("Deflection check exempt"))
         assertTrue(r.deflectionCheck.message.contains("NOT ASSESSED"))
     }
@@ -111,17 +111,17 @@ class SBCPostTensionedSlabTest {
     fun bondedAndUnbonded_useDifferentFpsClauses() {
         val bonded = design(slab(tendon = TendonType.BONDED))
         val unbonded = design(slab(tendon = TendonType.UNBONDED))
-        assertTrue(bonded.flexureResult.codeNotes.any { it.contains("20.3.2.3.1") })
-        assertTrue(unbonded.flexureResult.codeNotes.any { it.contains("20.3.2.3.2") })
-        assertTrue(unbonded.flexureResult.codeNotes.any { it.contains("24.4.3.2") })
-        assertTrue(bonded.flexureResult.codeNotes != unbonded.flexureResult.codeNotes)
+        assertTrue(bonded.flexureResult!!.codeNotes.any { it.contains("20.3.2.3.1") })
+        assertTrue(unbonded.flexureResult!!.codeNotes.any { it.contains("20.3.2.3.2") })
+        assertTrue(unbonded.flexureResult!!.codeNotes.any { it.contains("24.4.3.2") })
+        assertTrue(bonded.flexureResult!!.codeNotes != unbonded.flexureResult!!.codeNotes)
     }
 
     @Test
     fun undersizedTendon_failsUltimateFlexureWithNamedReason() {
         val r = design(slab(aps = 150.0, fpu = 1860.0, pe = 300.0))
-        assertTrue(r.flexureResult.failedCheckReasons.orEmpty().any { it.contains("Ultimate flexure") })
-        assertFalse(r.flexureResult.isSafe)
+        assertTrue(r.flexureResult!!.failedCheckReasons.orEmpty().any { it.contains("Ultimate flexure") })
+        assertFalse(r.flexureResult!!.isSafe)
     }
 
     @Test

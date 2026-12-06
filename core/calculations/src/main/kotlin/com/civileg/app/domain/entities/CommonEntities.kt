@@ -14,6 +14,11 @@ data class DeflectionCheckResult(
     val allowableDeflection: Double = 0.0,
     val ratio: Double = 0.0,
     val isSafe: Boolean = true,
+    /** Whether a deflection check actually ran for this member. REQUIRED, with no default: a field that
+     *  claims a check was performed may not answer yes because nobody said anything, and a default of
+     *  false only moves the silence. Every engine states its answer where it builds the result. FALSE
+     *  means isSafe carries no verdict, and the message says why the check did not run. */
+    val assessed: Boolean,
     val message: String = "",
     val recommendation: String = "",
     val warnings: List<String> = emptyList()
@@ -63,6 +68,10 @@ data class ShearReinforcementResult(
     val numLegs: Int = 2,
     val zones: List<StirrupZone> = emptyList(),
     val isSafe: Boolean = true,
+
+    /** Whether a shear check actually ran. REQUIRED, no default: a result that was never checked may
+     *  not claim anything, and a default only moves the silence. FALSE means isSafe carries no verdict. */
+    val assessed: Boolean,
     val utilizationRatio: Double = 0.0,
     val warnings: List<String> = emptyList(),
     val codeNotes: List<String> = emptyList()

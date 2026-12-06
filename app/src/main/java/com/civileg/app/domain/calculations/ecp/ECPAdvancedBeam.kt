@@ -694,7 +694,7 @@ class ECPAdvancedBeam {
         if (!fitConverged) warnings.add("The bar rows and the effective depth do not settle: more steel needs more rows, which lowers d. The section is too small for this moment; the numbers shown are not a design.")
 
         // ── نتيجة القص المبسطة ──
-        val shearResult = ShearReinforcementResult(
+        val shearResult = ShearReinforcementResult(assessed = true,
             concreteShearCapacity = Vn_concrete / 1000,
             requiredArea = as_v_per_meter,
             providedArea = stirrupArea_v * 1000 / spacing_v,
@@ -708,7 +708,7 @@ class ECPAdvancedBeam {
         )
 
         // ── الانحراف غير حرج للكمرات العميقة ──
-        val deflectionResult = DeflectionCheckResult(
+        val deflectionResult = DeflectionCheckResult(assessed = false, 
             immediateDeflection = 0.0,
             longTermDeflection = 0.0,
             calculatedDeflection = 0.0,
@@ -1238,7 +1238,7 @@ class ECPAdvancedBeam {
             deflectionWarnings.add("الانحراف يتجاوز الحد المسموح بنسبة ${"%.0f".format((ratio - 1) * 100)}%")
         }
 
-        return DeflectionCheckResult(
+        return DeflectionCheckResult(assessed = true, 
             immediateDeflection = immediate,
             longTermDeflection = longTerm,
             calculatedDeflection = longTerm,
