@@ -330,6 +330,21 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         val m = R_("donation_decline")
         if (exists(m)) rule.onAllNodes(m)[0].performClick()
     }
+    /**
+     * The title each destination's own top bar renders, by string resource name.
+     *
+     * A destination that is not listed is not verified, which is what open() did for every page before this map
+     * existed. The entries say what each screen actually renders, not what its name suggests: the steel page's top bar
+     * renders home_steel ("Steel Structures"), and screen_steel_title ("Steel Structure Design") appears nowhere in app
+     * code outside the strings files.
+     */
+    private val destinationTitles = mapOf(
+        "home_flat_slab" to "fs_title",
+        "home_column_biaxial" to "screen_column_title",
+        "home_tank" to "screen_tank_title",
+        "home_steel" to "home_steel"
+    )
+
     fun open(homeStringName: String) {
         declineDonation()
         tap(R_("nav_design_hub"))
@@ -339,5 +354,21 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
             tap(L(localized(Locale.ENGLISH).getString(res(homeStringName)), substring = true))
         }
         rule.waitForIdle()
+        verifyOpened(homeStringName)
+    }
+
+    /**
+     * Fails the case when the destination did not open on the page it names: that page's top bar has to carry the
+     * title its screen renders. Without this a tap that never left the hub leaves the case reading the hub and calling
+     * it the page, which is how a page with no evidence at all goes unnoticed for a day.
+     */
+    private fun verifyOpened(homeStringName: String) {
+        val titleName = destinationTitles[homeStringName] ?: return
+        val title = localized(Locale.ENGLISH).getString(res(titleName))
+        if (exists(hasText(title))) return
+        failures += "OPEN $homeStringName: the page did not open. Expected the top-bar title \"$title\" " +
+            "($titleName), which is what its screen renders. Texts on screen: ${allTexts().take(40)}"
+        runCatching { shot("open-wrong-page-" + homeStringName) }
+        runCatching { dump("open-wrong-page-" + homeStringName) }
     }
 }
