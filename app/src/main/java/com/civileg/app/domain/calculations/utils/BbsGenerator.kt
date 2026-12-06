@@ -150,8 +150,11 @@ object BbsGenerator {
 
     /**
      * Generates a Bar Bending Schedule for a designed Isolated Footing.
+     *
+     * @param coverMm the cover the design used. A strap footing passes its own design cover, so the pad
+     * bars on the schedule and the pad bars in the steel total are cut from the same cover line.
      */
-    fun generateFootingBbs(mark: String, result: FootingResult): List<BbsEntry> {
+    fun generateFootingBbs(mark: String, result: FootingResult, coverMm: Double): List<BbsEntry> {
         // ── InputGuard: حراس المدخلات — لا حساب على مدخلات غير صالحة ──
         InputGuard.notBlank("memberMark", mark)
         InputGuard.positive("length", result.length)              // mm
@@ -160,6 +163,7 @@ object BbsGenerator {
         InputGuard.positive("barDiameter", result.barDiameter)
         InputGuard.positive("barsX", result.barsX)
         InputGuard.positive("barsY", result.barsY)
+        InputGuard.positive("coverMm", coverMm)
 
         val entries = mutableListOf<BbsEntry>()
         val lx = result.length
@@ -167,7 +171,6 @@ object BbsGenerator {
         val t = result.thickness
 
         // Bottom X (Shape Code 21 - L bar): bar length = lx - 2×cover + 2×(t - cover) bend-up
-        val coverMm = 75.0 // typical footing cover
         val bendUpLen = t - coverMm
         InputGuard.require(bendUpLen > 0, "Footing bend-up length must be positive (thickness > cover)")
         val lenX = (lx - 2 * coverMm) + 2 * bendUpLen
@@ -813,8 +816,8 @@ object BbsGenerator {
 
         val entries = mutableListOf<BbsEntry>()
         // Bar marks must be unique across the whole schedule: pad 1 = 11, 12; pad 2 = 21, 22; strap = 01, 02.
-        entries.addAll(generateFootingBbs("$mark-F1", result.footing1).mapIndexed { i, e -> e.copy(barMark = "1${i + 1}") })
-        entries.addAll(generateFootingBbs("$mark-F2", result.footing2).mapIndexed { i, e -> e.copy(barMark = "2${i + 1}") })
+        entries.addAll(generateFootingBbs("$mark-F1", result.footing1, result.coverMm).mapIndexed { i, e -> e.copy(barMark = "1${i + 1}") })
+        entries.addAll(generateFootingBbs("$mark-F2", result.footing2, result.coverMm).mapIndexed { i, e -> e.copy(barMark = "2${i + 1}") })
 
         val strapLength = distanceMm +
             2 * 40 * result.strapBottomReinforcement.diameter
