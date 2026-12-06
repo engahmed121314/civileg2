@@ -57,7 +57,8 @@ class BeamNoteArabicTest {
 
     @Test
     fun `an unrecognised note is kept rather than lost`() {
-        val unknown = "SBC 304-CR-18 22.5.6.1: Vc = 120.0 kN, φVc = 90.0 kN"
+        // Not an engine note: every engine note is worded, which the coverage test enforces. This is the map's fallback.
+        val unknown = "A note no wording covers."
         assertEquals(unknown, BeamNoteArabic.note(unknown))
     }
 
