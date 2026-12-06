@@ -64,6 +64,54 @@ class ECPFlatSlabOuterSectionTest {
     }
 
     @Test
+    fun `the item 6 minimum raises the count above what the concrete needs`() {
+        // 8000 x 8000 bays, 400 x 400 column, s = 105: the minimum is 8000/6 = 1333.3 mm from the column axis, and
+        // the reinforcement reaches 200 + n 105 from it, so n = 11 (1355 mm). The concrete alone is satisfied at 6.
+        val withoutSpans = engine.outerSectionRows(
+            1500.0, 219.0, 105.0, 400.0, 400.0, 1.0, rootF, 400.0, 400.0, ColumnPosition.INTERIOR, null
+        )
+        val withSpans = engine.outerSectionRows(
+            1500.0, 219.0, 105.0, 400.0, 400.0, 1.0, rootF, 400.0, 400.0, ColumnPosition.INTERIOR, null, 8000.0, 8000.0
+        )
+        assertEquals(6, withoutSpans.rows)
+        assertEquals(11, withSpans.rows)
+    }
+
+    @Test
+    fun `the item 6 limits are measured from the column axis`() {
+        val out = engine.outerSectionRows(
+            1500.0, 219.0, 105.0, 400.0, 400.0, 1.0, rootF, 400.0, 400.0, ColumnPosition.INTERIOR, null, 8000.0, 8000.0
+        )
+        assertEquals(8000.0 / 6.0, out.minReachMm!!, 1e-9)
+        assertEquals(8000.0 / 4.0, out.maxReachMm!!, 1e-9)
+        assertEquals(200.0 + 11 * 105.0, out.reachMm, 1e-9)
+    }
+
+    @Test
+    fun `a panel where L over 6 of the long bay exceeds L over 4 of the short bay still reports both`() {
+        // 13000 x 8000: the minimum is 2166.7 mm from the axis, the maximum is 2000 mm, so the printed limits cannot
+        // both hold. The count follows the minimum, n = 19 (2195 mm), and both numbers stay on the object.
+        val out = engine.outerSectionRows(
+            1500.0, 219.0, 105.0, 400.0, 400.0, 1.0, rootF, 400.0, 400.0, ColumnPosition.INTERIOR, null, 13000.0, 8000.0
+        )
+        assertTrue("minimum ${out.minReachMm} must exceed maximum ${out.maxReachMm}", out.minReachMm!! > out.maxReachMm!!)
+        assertEquals(19, out.rows)
+        assertEquals(200.0 + 19 * 105.0, out.reachMm, 1e-9)
+        assertTrue("the provided extension must be past the maximum here", out.reachMm > out.maxReachMm!!)
+    }
+
+    @Test
+    fun `the stud row carries the item 6 datum and both limits`() {
+        val r = engine.design(FlatSlabInput(panelType = PanelType.EDGE, lx = 7500.0, ly = 7500.0, edgeOffsetMm = 50.0))
+        val line = r.codeNotes.firstOrNull { it.contains("L/6") }
+        assertNotNull("the stud row carries the item 6 limits", line)
+        assertTrue("minimum and maximum on the row: $line", line!!.contains("L/6") && line.contains("L/4"))
+        assertTrue("the datum is printed on the row: $line",
+            line.contains("column axis") || line.contains("محور العمود"))
+        assertTrue("the clause is named on the row: $line", line.contains("4-2-2-3"))
+    }
+
+    @Test
     fun `a low demand keeps the two row minimum in every position`() {
         // 4-2-2-3 item 6: the shear reinforcement shall not be fewer than two rows.
         assertEquals(2, rows(400.0, ColumnPosition.EDGE, 0.0))
