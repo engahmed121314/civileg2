@@ -49,6 +49,34 @@ import kotlin.math.*
  * Acts as the primary interface between the UI layer and the deep structural calculation logic.
  */
 @Singleton
+/**
+ * A design output is never replaced by a page default.
+ *
+ * A spacing of zero or less means the design did not produce a spacing. The spacing field on the page is an input; filling a
+ * missing result with it drew a bar arrangement the design never chose (the sheet printed O16@150 against the engine's
+ * O16@125). A missing spacing therefore refuses: no reinforcement mat is drawn and the page reports why.
+ */
+internal fun requireDesignSpacing(spacingMm: Double, element: String): Double {
+    require(spacingMm > 0.0) {
+        "$element: the design produced no bar spacing (spacing = $spacingMm mm), so no reinforcement mat is issued. " +
+            "The spacing on the page is an input and is never used as a design result; change the inputs and design again. / " +
+            "$element: لم يصدر التصميم مسافة بين الأسياخ، لذلك لا تُرسم شبكة التسليح."
+    }
+    return spacingMm
+}
+
+/**
+ * A bar diameter a design did not produce is not replaced by the page's default, for the same reason as the spacing.
+ */
+internal fun requireDesignBarDiameter(diameterMm: Double, element: String): Int {
+    require(diameterMm > 0.0) {
+        "$element: the design produced no bar diameter (diameter = $diameterMm mm), so no reinforcement mat is issued. " +
+            "The diameter on the page is an input and is never used as a design result; change the inputs and design again. / " +
+            "$element: لم يصدر التصميم قطراً للأسياخ، لذلك لا تُرسم شبكة التسليح."
+    }
+    return diameterMm.toInt()
+}
+
 class CalculatorEngine @Inject constructor(
     private val settingsManager: SettingsManager
 ) {
@@ -2642,8 +2670,8 @@ class CalculatorEngine @Inject constructor(
             val lengthM = combinedRes.requiredLength / 1000.0
             val thickM = combinedRes.requiredThickness / 1000.0
             val concreteVolume = widthM * lengthM * thickM
-            val barDia = combinedRes.reinforcement.barDiameter.toInt().takeIf { it > 0 } ?: preferredDiameter
-            val spacing = combinedRes.reinforcement.spacing.takeIf { it > 0 } ?: preferredSpacing
+            val barDia = requireDesignBarDiameter(combinedRes.reinforcement.barDiameter, "Combined footing")
+            val spacing = requireDesignSpacing(combinedRes.reinforcement.spacing, "Combined footing")
             // Bar counts come from the engine's own selection. ECP reports whole-width counts (longBottomBars / transBottomBars); ACI and SBC report bars PER METRE
             // of width at the engine's spacing, so the whole-width count is ceil(width / spacing). Only when the engine gave nothing is the preferred spacing used.
             fun acrossWidth(r: com.civileg.app.domain.entities.ReinforcementResult): Int =
@@ -2743,8 +2771,8 @@ class CalculatorEngine @Inject constructor(
 
         val concreteVolume = widthM * lengthM * thickM
 
-        val barDia = res.reinforcement.barDiameter.toInt().takeIf { it > 0 } ?: preferredDiameter
-        val spacing = res.reinforcement.spacing.takeIf { it > 0 } ?: preferredSpacing
+        val barDia = requireDesignBarDiameter(res.reinforcement.barDiameter, "Isolated footing")
+        val spacing = requireDesignSpacing(res.reinforcement.spacing, "Isolated footing")
 
         val numBarsX = max(5, ceil((res.requiredWidth - 100.0) / spacing).toInt())
         val numBarsY = max(5, ceil((res.requiredLength - 100.0) / spacing).toInt())
