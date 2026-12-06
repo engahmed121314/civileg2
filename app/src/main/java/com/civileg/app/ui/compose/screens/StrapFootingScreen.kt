@@ -212,7 +212,7 @@ fun StrapFootingScreen(
                         viewModel.calculate(
                             nC1!!, nC2!!, nDist!! * 1000.0,
                             nW1!!, nD1!!, nW2!!, nD2!!,
-                            nSoil!!, nFcu!!, nFy!!,
+                            nSoil!!, nFcu!!, nFy!!, nCover!!,
                             selectedCode, nBar, nStrap!!
                         )
                     },
@@ -270,7 +270,7 @@ fun StrapFootingScreen(
                                 strapCount = res.strapBottomReinforcement.numBars,
                                 strapTopDia = res.strapTopReinforcement.diameter.toDouble(),
                                 strapTopCount = res.strapTopReinforcement.numBars,
-                                cover = cover.toDoubleOrNull() ?: 75.0,
+                                cover = res.coverMm,
                                 viewMode = selectedViewMode,
                                 resultSummary = strapFootingDrawingSummary(res),
                                 designCode = selectedCode,
@@ -308,7 +308,7 @@ fun StrapFootingScreen(
                                 strapCount = res.strapBottomReinforcement.numBars,
                                 strapTopDia = res.strapTopReinforcement.diameter.toDouble(),
                                 strapTopCount = res.strapTopReinforcement.numBars,
-                                cover = 75.0,
+                                cover = res.coverMm,
                                 viewMode = selectedViewMode,
                                 resultSummary = strapFootingDrawingSummary(res),
                                 designCode = selectedCode,
