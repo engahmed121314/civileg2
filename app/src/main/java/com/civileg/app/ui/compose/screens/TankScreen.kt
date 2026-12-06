@@ -43,6 +43,10 @@ import com.civileg.app.domain.calculations.utils.CalculatorEngine.TankType
 import com.civileg.app.ui.compose.components.common.BbsTableCard
 import com.civileg.app.ui.compose.components.common.BoqTableCard
 import com.civileg.app.ui.compose.components.common.CalculationStepsCard
+import com.civileg.app.ui.compose.components.common.SafetyCheckFacts
+import com.civileg.app.ui.compose.components.common.SafetyCheckMark
+import com.civileg.app.ui.compose.components.common.markText
+import com.civileg.app.ui.compose.components.common.safetyCheckRows
 import com.civileg.app.ui.compose.components.drawings.InteractiveDrawingScreen
 import com.civileg.app.ui.compose.components.drawings.ProfessionalTankDrawing
 import com.civileg.app.ui.compose.components.drawings.tankDrawingSummary
@@ -466,26 +470,35 @@ fun TankScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
-                                // Only computed checks are listed: a check with an incomplete basis has no row here.
-                                res.safetyChecks.filter { !it.notAssessed }.forEach { check ->
+                                // Every check is a row, including the ones the engine could not assess: those carry
+                                // their own reason and no value, so the page cannot read as fully checked.
+                                safetyCheckRows(res.safetyChecks.map {
+                                    SafetyCheckFacts(it.name, it.isSafe, it.notAssessed, it.value, it.limit, it.unit, it.reason)
+                                }).forEach { row ->
                                     Row(
                                         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         AppText(
-                                            if (check.isSafe) "✓" else "✗",
-                                            color = if (check.isSafe) Color(0xFF2E7D32) else Color(0xFFC62828),
+                                            row.mark.markText(),
+                                            color = when (row.mark) {
+                                                SafetyCheckMark.PASS -> Color(0xFF2E7D32)
+                                                SafetyCheckMark.NOT_RUN -> Color(0xFFEF6C00)
+                                                SafetyCheckMark.FAIL -> Color(0xFFC62828)
+                                            },
                                             fontWeight = FontWeight.Bold,
                                             fontSize = AppFontSize.Body
                                         )
                                         Spacer(modifier = Modifier.width(12.dp))
-                                        AppText(localizedCheckName(check.name), modifier = Modifier.weight(1f).padding(end = 12.dp), fontSize = AppFontSize.Medium)
-                                        AppText(
-                                            "\u2066${"%.2f".format(check.value)} / ${"%.2f".format(check.limit)} ${check.unit}\u2069",
-                                            fontSize = AppFontSize.Small,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (check.isSafe) Color(0xFF2E7D32) else Color.Red
-                                        )
+                                        AppText(localizedCheckName(row.name), modifier = Modifier.weight(1f).padding(end = 12.dp), fontSize = AppFontSize.Medium)
+                                        if (row.detail.isNotEmpty()) {
+                                            AppText(
+                                                row.detail,
+                                                fontSize = AppFontSize.Small,
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (row.mark == SafetyCheckMark.PASS) Color(0xFF2E7D32) else Color.Red
+                                            )
+                                        }
                                     }
                                 }
                             }
