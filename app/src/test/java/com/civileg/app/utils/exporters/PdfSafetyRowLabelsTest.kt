@@ -54,6 +54,15 @@ class PdfSafetyRowLabelsTest {
         assertEquals("5. Engineering Drawing", sections.label("Engineering Drawing"))
     }
 
+    @Test fun anIncompleteReviewNumbersItsStatusAndDrawingSections() {
+        // Parameters, calculation scope, results, then the two NOT ISSUED sections; the failed-check list is 4.1.
+        val sections = ProfessionalEnglishPdfReporter.SectionCounter()
+        repeat(3) { sections.take() }
+        val statusNumber = sections.take()
+        assertEquals("4.1 Failed Safety Checks", "$statusNumber.1 Failed Safety Checks")
+        assertEquals("5. Construction Drawing: NOT ISSUED", "${sections.take()}. Construction Drawing: NOT ISSUED")
+    }
+
     @Test fun didNotRunIsItsOwnStatusWord() {
         assertEquals("DID NOT RUN", ProfessionalEnglishPdfReporter.safetyStatusLabel(check(false, notAssessed = true)))
     }
