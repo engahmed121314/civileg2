@@ -268,14 +268,19 @@ object PdfGenerator {
             val checkTable = Table(UnitValue.createPercentArray(floatArrayOf(40f, 20f, 20f, 20f))).useAllAvailableWidth()
             
             checkTable.addHeaderCell(Cell().add(createStyledParagraph("Check Type", arabicFont, 9f, true)))
-            checkTable.addHeaderCell(Cell().add(createStyledParagraph("Calculated", arabicFont, 9f, true)))
+            // "Value", not "Calculated": the first cell is a computed demand on a capacity row but the provided
+            // amount on a minimum row, so only a neutral word is true of every row in this table.
+            checkTable.addHeaderCell(Cell().add(createStyledParagraph("Value", arabicFont, 9f, true)))
             checkTable.addHeaderCell(Cell().add(createStyledParagraph("Limit", arabicFont, 9f, true)))
             checkTable.addHeaderCell(Cell().add(createStyledParagraph("Result", arabicFont, 9f, true)))
 
             safetyChecks.forEach { check ->
                 addArabicCell(checkTable, check.name, arabicFont, fontSize = 9f)
                 checkTable.addCell(Cell().add(Paragraph(String.format(Locale.US, "%.2f %s", check.value, check.unit)).setFontSize(9f)))
-                checkTable.addCell(Cell().add(Paragraph(String.format(Locale.US, "%.2f %s", check.limit, check.unit)).setFontSize(9f)))
+                // The limit cell carries the row's own direction, the same field the English reporter prints
+                // from: a floor row prints "\u2265 " before its limit so "0.23 | \u2265 0.21 PASS" is not read as a
+                // contradiction. A capacity row's symbol is empty, so it prints exactly as before.
+                checkTable.addCell(Cell().add(Paragraph(String.format(Locale.US, "%s%.2f %s", check.direction.symbol, check.limit, check.unit)).setFontSize(9f)))
                 val resText = if (check.isSafe) "PASS" else "FAIL"
                 val resPara = createStyledParagraph(resText, arabicFont, 9f, isBold = true)
                     .setFontColor(if (check.isSafe) SUCCESS_COLOR else ERROR_COLOR)
