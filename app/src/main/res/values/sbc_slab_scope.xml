@@ -1,4 +1,0 @@
-<resources>
-    <string name="sbc_slab_18_12_scope">SBC 304-CR-2018 18.12 applies to a slab acting as a diaphragm in seismic design category D, E or F. This page does not compute the seismic design category, so the diaphragm provisions are not applied to this result.</string>
-    <string name="sbc_slab_18_14_5_1_drift">SBC 304-CR-2018 18.14.5.1 requires slab shear reinforcement at a slab-column connection of a two-way slab without beams where the drift ratio exceeds 0.035 - (1/20)(vug / phi vc), with vs at least 0.29 sqrt(f'c), extending four slab thicknesses from the face of the support. This page takes no drift ratio, so that test does not run here.</string>
-</resources>
