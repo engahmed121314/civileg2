@@ -86,7 +86,9 @@ class SBCAdvancedBeam {
         depth: Double,        // mm
         inventory: RebarInventory?,
         loadCombination: LoadCombination,
-        isCorrosiveEnvironment: Boolean = false
+        isCorrosiveEnvironment: Boolean = false,
+        supportC1Mm: Double? = null,  // supporting column dimension parallel to the beam (mm), null = beam width
+        supportC2Mm: Double? = null   // supporting column dimension perpendicular to the beam (mm), null = beam width
     ): AdvancedBeamResult {
         // ── InputGuard (ADR-010) — SBC 304 ──
         InputGuard.notNull("beamType", beamType)
@@ -98,6 +100,8 @@ class SBCAdvancedBeam {
         InputGuard.nonNegative("liveLoad", liveLoad)
         InputGuard.positive("width", width)
         InputGuard.positive("depth", depth)
+        supportC1Mm?.let { InputGuard.positive("supportC1Mm", it) }
+        supportC2Mm?.let { InputGuard.positive("supportC2Mm", it) }
 
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
@@ -136,6 +140,26 @@ class SBCAdvancedBeam {
             val seismicWarnings = checkSeismicRequirements(width, depth, fcu, fy, totalLoad)
             warnings.addAll(seismicWarnings.first)
             codeNotes.addAll(seismicWarnings.second)
+            // 18.6.2.1 (a) and (c): gated on isSeismic, the page's special-moment-frame flag.
+            // Span is entered in m and is taken as centre to centre; the shortest span of a continuous beam governs (a).
+            val governingSpanM = when (beamType) {
+                is BeamType.SimplySupported -> beamType.span
+                is BeamType.Fixed -> beamType.span
+                is BeamType.Cantilever -> beamType.length
+                is BeamType.Continuous -> beamType.spans.minOrNull() ?: 1.0
+                is BeamType.MultiSupport -> beamType.totalLength
+                is BeamType.Haunched -> beamType.span
+                is BeamType.Vierendeel -> beamType.span
+            }
+            val dims = checkSpecialMomentFrameDimensions(
+                widthMm = width,
+                effectiveDepthMm = depth - cover - 10.0 - 12.0,
+                spanMm = governingSpanM * 1000.0,
+                supportC1Mm = supportC1Mm,
+                supportC2Mm = supportC2Mm
+            )
+            warnings.addAll(dims.first)
+            codeNotes.addAll(dims.second)
         }
 
         // === تحديد العمق الفعال ===
@@ -1117,12 +1141,58 @@ class SBCAdvancedBeam {
         if (depthWidthRatio > 4.0) {
             warnings.add("h/b = ${"%.1f".format(depthWidthRatio)} > 4: app guidance, no code limit cited")
         }
-        codeNotes.add("SBC 304-CR-18 18.6.2.1: the dimensional limits for beams of special moment frames are (a) clear span ln at least 4d, (b) width bw at least the lesser of 0.3h and 250 mm, (c) projection of the beam width beyond the supporting column on each side not more than the lesser of c2 and 0.75c1. The h/b line above is app guidance, no code limit cited. (a) and (c) are not checked on this page.")
+        codeNotes.add("SBC 304-CR-18 18.6.2.1: the dimensional limits for beams of special moment frames are (a) clear span ln at least 4d, (b) width bw at least the lesser of 0.3h and 250 mm, (c) projection of the beam width beyond the supporting column on each side not more than the lesser of c2 and 0.75c1. The h/b line above is app guidance, no code limit cited.")
 
         // SBC 304 §21.5.3: التسليح المضغوط الأدنى في مناطق العزم العالي
         codeNotes.add("SBC 304 §21.5.3: Compression reinforcement required at plastic hinge zones")
 
         return warnings to codeNotes
+    }
+
+    /**
+     * SBC 304-CR-18 18.6.2.1 (a) and (c), for beams of special moment frames (18.6.1.1).
+     * (a) clear span ln >= 4d, with ln = span - c1 (span centre to centre, one support width c1 at each end
+     *     taken as c1 / 2 on each side).
+     * (c) projection of the beam width beyond the column width on each side, (bw - c2) / 2,
+     *     not more than min(c2, 0.75 c1). c1 is the column dimension parallel to the beam, c2 the one
+     *     perpendicular to it. The clause as read does not define the pairing; this is the one used.
+     * A null c1 or c2 is taken as the beam width, and the returned note says so.
+     */
+    fun checkSpecialMomentFrameDimensions(
+        widthMm: Double,
+        effectiveDepthMm: Double,
+        spanMm: Double,
+        supportC1Mm: Double?,
+        supportC2Mm: Double?
+    ): Pair<List<String>, List<String>> {
+        val warnings = mutableListOf<String>()
+        val notes = mutableListOf<String>()
+        val c1 = supportC1Mm ?: widthMm
+        val c2 = supportC2Mm ?: widthMm
+        fun f(v: Double) = "%.1f".format(v)
+        if (supportC1Mm == null || supportC2Mm == null) {
+            val which = listOfNotNull(
+                if (supportC1Mm == null) "c1" else null,
+                if (supportC2Mm == null) "c2" else null
+            ).joinToString(" and ")
+            notes.add("SBC 304-CR-18 18.6.2.1: supporting column $which not entered, taken as the beam width ${f(widthMm)} mm")
+        }
+
+        val ln = spanMm - c1
+        val limitA = 4.0 * effectiveDepthMm
+        val okA = ln >= limitA
+        notes.add("SBC 304-CR-18 18.6.2.1(a): ln = span - c1 = ${f(spanMm)} - ${f(c1)} = ${f(ln)} mm, 4d = ${f(limitA)} mm, " +
+                if (okA) "ln >= 4d, satisfied" else "ln < 4d, not satisfied")
+        if (!okA) warnings.add("SBC 304-CR-18 18.6.2.1(a): ln = ${f(ln)} mm is less than 4d = ${f(limitA)} mm")
+
+        val projection = maxOf(0.0, (widthMm - c2) / 2.0)
+        val limitC = minOf(c2, 0.75 * c1)
+        val okC = projection <= limitC
+        notes.add("SBC 304-CR-18 18.6.2.1(c): projection (bw - c2) / 2 = (${f(widthMm)} - ${f(c2)}) / 2 = ${f(projection)} mm each side, " +
+                "limit min(c2, 0.75 c1) = min(${f(c2)}, ${f(0.75 * c1)}) = ${f(limitC)} mm, " +
+                if (okC) "satisfied" else "not satisfied")
+        if (!okC) warnings.add("SBC 304-CR-18 18.6.2.1(c): beam width projects ${f(projection)} mm each side beyond the column, limit min(c2, 0.75 c1) = ${f(limitC)} mm")
+        return warnings to notes
     }
 
     /**

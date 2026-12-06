@@ -149,6 +149,8 @@ private class AdvancedFormState {
     var bSpan by mutableStateOf("6.0")
     var bWidth by mutableStateOf("250")
     var bDepth by mutableStateOf("600")
+    var bSupportC1 by mutableStateOf("")
+    var bSupportC2 by mutableStateOf("")
     var bFcu by mutableStateOf("30")
     var bFy by mutableStateOf("400")
     var bDead by mutableStateOf("20")
@@ -321,7 +323,7 @@ private fun AdvancedFormState.pileSignature() = inputSignature(
 )
 
 private fun AdvancedFormState.beamSignature() = inputSignature(
-    beamCode, beamKind, beamCombo, bSpan, bWidth, bDepth, bFcu, bFy, bDead, bLive
+    beamCode, beamKind, beamCombo, bSpan, bWidth, bDepth, bSupportC1, bSupportC2, bFcu, bFy, bDead, bLive
 )
 
 private fun AdvancedFormState.columnSignature() = inputSignature(
@@ -474,7 +476,9 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
                 )
                 DesignCode.SBC -> SBCAdvancedBeam().designBeam(
                     beamType, BeamSectionType.RECTANGULAR, fcu, fy, dead, live, width, depth,
-                    inventory = null, loadCombination = form.beamCombo
+                    inventory = null, loadCombination = form.beamCombo,
+                    supportC1Mm = form.bSupportC1.numOrNull(),
+                    supportC2Mm = form.bSupportC2.numOrNull()
                 )
                 DesignCode.ACI -> ACIAdvancedBeam().designBeam(
                     beamType, BeamSectionType.RECTANGULAR, fcu, fy, dead, live, width, depth,
@@ -887,6 +891,12 @@ private fun androidx.compose.foundation.lazy.LazyListScope.beamContent(
             NumField("Span (m)", form.bSpan, Modifier.weight(1f)) { form.bSpan = it }
             NumField("Width (mm)", form.bWidth, Modifier.weight(1f)) { form.bWidth = it }
             NumField("Depth (mm)", form.bDepth, Modifier.weight(1f)) { form.bDepth = it }
+        }
+    }
+    item {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            NumField("Column c1 along beam (mm, blank = width)", form.bSupportC1, Modifier.weight(1f)) { form.bSupportC1 = it }
+            NumField("Column c2 across beam (mm, blank = width)", form.bSupportC2, Modifier.weight(1f)) { form.bSupportC2 = it }
         }
     }
     item {
