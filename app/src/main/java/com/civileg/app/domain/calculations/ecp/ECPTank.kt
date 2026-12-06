@@ -61,6 +61,17 @@ class ECPTank : TankDesign {
         internal fun minRhoTension(fy: Double): Double = if (fy <= 300.0) 0.008 else 0.004
 
         /**
+         * نسبة تسليح وجه الشد في الانحناء، البند 6-2-5-6-1: 0.25% للصلب الطري، و0.15% عند fcu ≤ 30 و0.18% عند fcu ≥ 40
+         * للصلب عالي المقاومة باستيفاء خطي بينهما. درجة بين العمودين تأخذ عمود الصلب الطري (الحد الأحفظ).
+         */
+        internal fun tensionFaceRatio(fy: Double, fcu: Double): Double = when {
+            fy < 350.0 -> 0.0025
+            fcu <= 30.0 -> 0.0015
+            fcu >= 40.0 -> 0.0018
+            else -> 0.0015 + 0.0003 * (fcu - 30.0) / 10.0
+        }
+
+        /**
          * النسبة الكلية للتسليح الأفقي في الحوائط، البند 6-2-5-6-2: 0.30% للصلب 240 و0.25% للصلب 350 فأكثر من مساحة
          * القطاع الفعلي. درجة بين العمودين تأخذ عمود 240 (الحد الأحفظ).
          */
@@ -508,10 +519,13 @@ class ECPTank : TankDesign {
         }
 
         var asRequired = Mu_Nmm / (fs * leverArm)
-        val asMin = minRhoTension(fy) * b * baseThickness  // ECP 203-2025 printed 6-61, gross area (same rule as the wall)
+        // الحد الأدنى لتسليح الشد في القاعدة: نسبة وجه الشد في الانحناء (البند 6-2-5-6-1)، ولا تقل عن 5Φ12/م
+        // من ملاحظات تصميم الخزانات، وهي نفس النسبة التي يستخدمها المسار المستطيل
+        val rhoMinBase = tensionFaceRatio(fy, fcu)
+        val asMin = max(rhoMinBase * b * baseThickness, 5.0 * PI * 12.0 * 12.0 / 4.0)
         if (asRequired < asMin) {
             asRequired = asMin
-            codeNotes.add("تم تطبيق الحد الأدنى لتسليح الشد للقاعدة (ECP 203-2025)")
+            codeNotes.add("تم تطبيق الحد الأدنى لتسليح الشد للقاعدة ρmin = ${"%.2f".format(rhoMinBase * 100)}% من b·t (ECP 203-2025 البند 6-2-5-6-1)")
         }
 
         // اختيار التسليح
