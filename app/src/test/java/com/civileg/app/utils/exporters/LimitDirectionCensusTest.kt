@@ -19,6 +19,11 @@ import java.io.File
  * here; adding a floor row raises it and also fails until the census is extended, so no row can join or
  * leave the list silently.
  *
+ * The total is derived from the map, never typed. [every file that marks MINIMUM is in the census] walks the
+ * whole source tree and fails when a file outside the map carries a mark, or a listed file loses all of
+ * them. The occurrence counts are text counts, not proof: a comment naming CheckDirection.MINIMUM, or two
+ * marks on one line, moves a count without a row changing. They are a coarse guard, not an exact one.
+ *
  * What this does not catch: a brand-new floor row added with no mark at all. Deciding a row's direction is
  * a reading of its predicate, and the source cannot be searched for it reliably (ColumnDesignEngine's
  * "Axial Capacity" passes on ">=" too, with its cells in the other order), so that judgement stays with
@@ -64,7 +69,27 @@ class LimitDirectionCensusTest {
             )
             total += marked
         }
-        assertEquals("floor-type rows across the census", 119, total)
+        assertEquals("floor-type rows across the census", floorRowsPerFile.values.sum(), total)
+    }
+
+    @Test
+    fun `every file that marks MINIMUM is in the census`() {
+        val root = sourceRoot()
+        val marked = root.walkTopDown()
+            .filter { it.isFile && it.extension == "kt" && it.readText().contains("CheckDirection.MINIMUM") }
+            .map { it.relativeTo(root).invariantSeparatorsPath }
+            .toSet()
+        val listed = floorRowsPerFile.keys
+        assertEquals(
+            "files marking MINIMUM but missing from the census: " + (marked - listed) +
+                "; census files with no mark left: " + (listed - marked),
+            listed,
+            marked
+        )
+        val rows = root.walkTopDown()
+            .filter { it.isFile && it.extension == "kt" }
+            .sumOf { Regex("CheckDirection\\.MINIMUM").findAll(it.readText()).count() }
+        assertEquals("MINIMUM marks across the source tree", floorRowsPerFile.values.sum(), rows)
     }
 
     @Test
