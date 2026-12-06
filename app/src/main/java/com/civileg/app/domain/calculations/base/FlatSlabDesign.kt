@@ -90,7 +90,11 @@ interface FlatSlabDesign {
         val studDia: Double = 0.0,
         val studSpacing: Double = 0.0,
         val studRows: Int = 0,
-        val vsProvided: Double = 0.0
+        val vsProvided: Double = 0.0,
+        /** Outer section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14): its perimeter in mm and the
+         *  concrete capacity on it in kN. Null when no studs were designed, so there is no outer section to check. */
+        val outerBo: Double? = null,
+        val outerVc: Double? = null
     )
 
     /**
