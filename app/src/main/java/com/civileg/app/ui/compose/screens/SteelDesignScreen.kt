@@ -1557,7 +1557,8 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                                 selected = selectedCode == code,
                                 // A weld result computed under another code must not stay on screen under the new selection.
                                 onClick = { selectedCode = code; weldResult = null },
-                                label = { AppText(code.name, fontSize = AppFontSize.Tiny) }
+                                // The edition the selection runs, from the one function every steel report reads.
+                                label = { AppText(SteelCodeEdition.of(code), fontSize = AppFontSize.Tiny) }
                             )
                         }
                     }
@@ -2099,7 +2100,8 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
                     FilterChip(
                         selected = selectedCode == code,
                         onClick = { selectedCode = code; bpResult = null },
-                        label = { AppText(code.name, fontSize = AppFontSize.Caption) }
+                        // Same edition vocabulary as the two selector rows above (ECP 205 / AISC 360-16 / SBC 306).
+                        label = { AppText(SteelCodeEdition.of(code), fontSize = AppFontSize.Caption) }
                     )
                 }
             }
