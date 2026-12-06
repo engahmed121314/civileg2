@@ -504,12 +504,19 @@ class BbsGeneratorTest {
         // Horizontal mat: one loop per face per level, 2500 / 120 + 1 = 21 bars on each face
         val outer = entries.first { it.barMark == "04" }
         assertEquals(21, outer.count)
-        // outer face loop = perimeter - 8 x cover, plus the 40d closure lap
-        assertEquals((14000.0 - 8 * 25.0 + 40 * 10.0).toInt(), outer.totalLengthPerBar.toInt())
+        // the loop is longer than one 12 m stock length, so it is two pieces: a closure lap and one joint lap
+        val lapMm = BbsGenerator.LAP_FACTOR * ECPBondLength.tensionMultiple(result.fcu, result.fy) * 10.0
+        val outerLoop = 14000.0 - 8 * 25.0
+        assertEquals((outerLoop + 2 * lapMm).toInt(), outer.totalLengthPerBar.toInt())
         val inner = entries.first { it.barMark == "05" }
         // the inner face loop is shorter than the outer by the wall thickness on each of the four sides
-        assertEquals((14000.0 - 8 * 250.0 + 8 * 25.0 + 40 * 10.0).toInt(), inner.totalLengthPerBar.toInt())
+        val innerLoop = 14000.0 - 8 * 250.0 + 8 * 25.0
+        assertEquals((innerLoop + 2 * lapMm).toInt(), inner.totalLengthPerBar.toInt())
         assertTrue(entries.all { it.count > 0 && it.totalWeightKg > 0.0 })
+
+        // The vertical bar fits one stock length, so it carries no lap; the loops do not fit, so they do.
+        assertEquals(0.0, wall.lengthC, 1e-9)
+        assertTrue("a loop past 12 m must carry its laps in the cut", outer.lengthB > 0.0)
     }
 
     @Test
