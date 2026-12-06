@@ -610,15 +610,8 @@ class SBCAdvancedSlab {
         val spanM = span / 1000.0
         val loadPerMeter = totalLoad * ribSpacing / 1000.0  // kN/m per rib
         val supportType = determineSupportType(supportConditions)
-        val momentCoeff = when (supportType) {
-            SupportCondition.SIMPLY_SUPPORTED -> 1.0 / 8.0
-            // The one-end-continuous row is not implemented in this table, and slab pages select
-            // SlabSupportCondition, so this value cannot reach here; it fails loudly if it ever does.
-            SupportCondition.ONE_END_CONTINUOUS -> throw IllegalArgumentException("one-end-continuous slab table row: not implemented")
-            SupportCondition.CONTINUOUS -> 1.0 / 10.0
-            SupportCondition.CANTILEVER -> 1.0 / 2.0
-        }
-        val Mu = momentCoeff * loadPerMeter * spanM * spanM  // kN.m per rib
+        val coefficients = ribCoefficients(supportType) ?: throw oneEndContinuousRefusal()
+        val Mu = coefficients.moment * loadPerMeter * spanM * spanM  // kN.m per rib
 
         codeNotes.add(String.format("Mu = %.1f kN.m per rib (w=%.1f kN/m, L=%.1f m)", Mu, loadPerMeter, spanM))
 
@@ -658,15 +651,7 @@ class SBCAdvancedSlab {
         val asFinal = max(barSelection.first * PI * barSelection.second * barSelection.second / 4.0, asMinPerRib)
 
         // Shear check per rib
-        val shearCoeff = when (supportType) {
-            SupportCondition.SIMPLY_SUPPORTED -> 0.5
-            // The one-end-continuous row is not implemented in this table, and slab pages select
-            // SlabSupportCondition, so this value cannot reach here; it fails loudly if it ever does.
-            SupportCondition.ONE_END_CONTINUOUS -> throw IllegalArgumentException("one-end-continuous slab table row: not implemented")
-            SupportCondition.CONTINUOUS -> 0.6
-            SupportCondition.CANTILEVER -> 1.0
-        }
-        val Vu = shearCoeff * loadPerMeter * spanM  // kN per rib
+        val Vu = coefficients.shear * loadPerMeter * spanM  // kN per rib
         val Vc = PHI_SHEAR * 0.17 * sqrt(fcPrime) * bw * d / 1000.0
         val isShearSafe = Vu <= Vc
 
@@ -675,14 +660,7 @@ class SBCAdvancedSlab {
         }
 
         // Deflection with hot climate factor — SBC modification
-        val minThicknessSBC = when (supportType) {
-            SupportCondition.SIMPLY_SUPPORTED -> span / 20.0
-            // The one-end-continuous row is not implemented in this table, and slab pages select
-            // SlabSupportCondition, so this value cannot reach here; it fails loudly if it ever does.
-            SupportCondition.ONE_END_CONTINUOUS -> throw IllegalArgumentException("one-end-continuous slab table row: not implemented")
-            SupportCondition.CONTINUOUS -> span / 28.0
-            SupportCondition.CANTILEVER -> span / 8.0
-        } * HOT_CLIMATE_DEFLECTION_FACTOR  // Hot climate increase
+        val minThicknessSBC = span / coefficients.thicknessDivisor * HOT_CLIMATE_DEFLECTION_FACTOR  // Hot climate increase
 
         val deflectionCheck = DeflectionCheckResult(
             immediateDeflection = 0.0,
@@ -1207,6 +1185,28 @@ class SBCAdvancedSlab {
 
         return baseThickness * fyFactor
     }
+
+    /**
+     * Moment, shear and minimum-thickness coefficients for one ribbed span, by support type, from the
+     * SBC 304 §8.12 ribbed-slab table this engine cites. Null means the row exists in the table but this
+     * engine does not implement it, and the caller refuses once, by name.
+     */
+    private data class RibSupportCoefficients(val moment: Double, val shear: Double, val thicknessDivisor: Double)
+
+    private fun ribCoefficients(supportType: SupportCondition): RibSupportCoefficients? = when (supportType) {
+        SupportCondition.SIMPLY_SUPPORTED -> RibSupportCoefficients(1.0 / 8.0, 0.5, 20.0)
+        SupportCondition.CONTINUOUS -> RibSupportCoefficients(1.0 / 10.0, 0.6, 28.0)
+        SupportCondition.CANTILEVER -> RibSupportCoefficients(1.0 / 2.0, 1.0, 8.0)
+        SupportCondition.ONE_END_CONTINUOUS -> null
+    }
+
+    /** The one refusal for the one ribbed-span row this engine does not implement. */
+    private fun oneEndContinuousRefusal() = IllegalArgumentException(
+        "one-end-continuous ribbed span: the SBC 304 §8.12 table this engine cites gives that support type " +
+            "its own moment, shear and thickness row, and only simply supported, continuous and cantilever are " +
+            "implemented. No design is issued. No page can reach this: determineSupportType maps the four edge " +
+            "conditions onto those three rows only."
+    )
 
     /**
      * Determine support type from SlabSupportConditions
