@@ -37,10 +37,10 @@ object BeamShearCodeReview {
             val vmax=minOf(0.7*sqrt(fcu/1.5),4.4)*width*effectiveDepth/1000
             capacity=minOf(vc+vs,vmax)
             maximum("Maximum section shear",demandKn,vmax,"kN","4-27","Increase web width/effective depth or concrete strength; closer links alone cannot fix this limit")
-            minimum("Web steel per unit length",avPerMm,maxOf(0.4/minOf(fy,420.0),0.0015)*width,"mm2/mm","4-40","Increase link area/legs or reduce spacing")
-            minimum("Link diameter",diameterMm,8.0,"mm","4-2-2-6(a)","Adopt links at least8mm in diameter")
-            minimum("Number of link legs",legs.toDouble(),if(width>=400 || width>depth)4.0 else 2.0,"legs","4-2-2-6(b)","Provide at least4legs and verify transverse leg spacing at most250mm")
-            maximum("Vertical-link longitudinal spacing",spacingMm,200.0,"mm","4-2-2-6(f)","Reduce longitudinal link spacing to at most200mm")
+            minimum("Web steel per unit length",avPerMm,maxOf(0.4/minOf(fy,420.0),if(fy<=280.0)0.0015 else 0.0010)*width,"mm2/mm","4-40","Increase link area/legs or reduce spacing")
+            minimum("Link diameter",diameterMm,8.0,"mm","4-2-2-1-6(أ) p.4-23","Adopt links at least8mm in diameter")
+            minimum("Number of link legs",legs.toDouble(),if(width>=400 || width>depth)4.0 else 2.0,"legs","4-2-2-1-6(ب) p.4-23","Provide at least4legs and verify transverse leg spacing at most250mm")
+            maximum("Vertical-link longitudinal spacing",spacingMm,200.0,"mm","4-2-2-1-6(و) p.4-23","Reduce longitudinal link spacing to at most200mm")
         } else {
             // Current app input is cube strength. Conversion is explicitly
             // listed as an unresolved material-basis fact, never code approval.
