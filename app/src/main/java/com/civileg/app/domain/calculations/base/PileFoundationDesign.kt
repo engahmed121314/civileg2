@@ -126,7 +126,9 @@ data class PileSettlementResult(
     val isOk: Boolean,
     /** PILE-02: false when an input the method needs is missing (Es, allowable settlement) or the soil
      *  has no settlement row (rock): the page shows a plain input prompt or no row, never a fake number. */
-    val computed: Boolean = true
+    val computed: Boolean = true,
+    /** Why the settlement check did not run (empty when it did). The sheet names it once; it is not a pass. */
+    val notRunReason: String = ""
 )
 
 data class PileGroupResult(

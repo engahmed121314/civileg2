@@ -93,16 +93,25 @@ fun pileDrawingSummary(result: PileDesignResult): DrawingResultSummary {
             passed = result.pileReinforcement.isSafe
         ))
     }
+    // A settlement that did not run is not a pass: the verdict cannot read SAFE, and the sheet says once which
+    // check did not run and why. A failed listed check still outranks it (UNSAFE).
+    val settlementRan = result.settlementResult.computed
+    val notes = buildList {
+        if (!settlementRan) {
+            add("Settlement check did not run: " + result.settlementResult.notRunReason.ifBlank { "its inputs are not complete" } + ". The verdict covers the other listed checks only.")
+        }
+        addAll(result.warnings)
+        addAll(result.codeNotes)
+    }
     return DrawingResultSummary(
-        isSafe = result.isSafe,
-        // PILE-02: every listed check is code- or reference-cited, so the sheet prints SAFE/UNSAFE from isSafe.
-        codeAcceptanceComplete = true,
-        listedChecksFailed = !result.isSafe,
+        isSafe = result.isSafe && settlementRan,
+        codeAcceptanceComplete = settlementRan,
+        listedChecksFailed = checks.any { !it.passed },
         utilizationRatio = result.utilizationRatio,
         concreteVolume = cap.concreteVolume,
         steelWeight = cap.steelWeight,
         safetyChecks = checks,
-        codeNotes = result.warnings + result.codeNotes,
+        codeNotes = notes,
         designCodeLabel = ""
     )
 }
