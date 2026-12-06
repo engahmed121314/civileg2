@@ -23,10 +23,20 @@ class PileSpacingWarningHandCheckTest {
     @Test fun tooCloseAndTooFar() {
         val close = pileSpacingWarnings(PileInput(spacing = 2.5))
         assertEquals(1, close.size)
-        assertTrue(close[0].contains("1500 mm") && close[0].contains("Pile spacing"))
+        // One statement, with each number in the slot that gives it its meaning: the 2.5 d the user entered, the
+        // 1500 mm that is, and the 3.0 d minimum it falls short of. Two separate substrings could come from anywhere
+        // in the sentence. 2.5 x 600 mm = 1500 mm on the default 600 mm pile.
+        assertTrue(
+            "the close-spacing warning must state the entered spacing and the minimum: ${close[0]}",
+            close[0].contains("Pile spacing 2.5 d (1500 mm) is below the minimum 3.0 d")
+        )
         val far = pileSpacingWarnings(PileInput(spacing = 6.5))
         assertEquals(1, far.size)
-        assertTrue(far[0].contains("3900 mm") && far[0].contains("maximum 6 d"))
+        // 6.5 x 600 mm = 3900 mm, against the 6 d maximum.
+        assertTrue(
+            "the wide-spacing warning must state the entered spacing and the maximum: ${far[0]}",
+            far[0].contains("Pile spacing 6.5 d (3900 mm) is above the maximum 6 d")
+        )
     }
 
     @Test fun rockAllowsTwoD() {
