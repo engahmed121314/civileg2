@@ -132,19 +132,25 @@ class ECPAdvancedColumn : ColumnDesign {
         // The additional-moment method of 6-4-5-2, one bending direction at a time. The page takes one moment per
         // axis and no end moments, so M1(end) = M2 (single curvature) in Eq 6-39: the app's own assumption, printed
         // as one below and not as a clause.
+        // The side in the plane of bending is t of 6-37a: the depth for a moment about X, the width for Y. Both the
+        // additional moment and the Table 6-8 ceiling below take it from here, so the two cannot disagree.
+        val sectionDepth = when (columnType) {
+            is ColumnType.Rectangular -> columnType.depth
+            is ColumnType.Circular -> columnType.diameter
+            else -> sqrt(Ag)
+        }
+        val sectionWidth = when (columnType) {
+            is ColumnType.Rectangular -> columnType.width
+            is ColumnType.Circular -> columnType.diameter
+            else -> sqrt(Ag)
+        }
         val (designMomentX, designMomentY) = if (isSlender) {
-            val (w, d) = when (columnType) {
-                is ColumnType.Rectangular -> columnType.width to columnType.depth
-                is ColumnType.Circular -> columnType.diameter to columnType.diameter
-                else -> sqrt(Ag) to sqrt(Ag)
-            }
-            // The side in the plane of bending is t of 6-37a: the depth for a moment about X, the width for Y.
-            val axisX = additionalMomentMethod(axialLoad, momentX, momentX, d, effectiveLength)
-            val axisY = additionalMomentMethod(axialLoad, momentY, momentY, w, effectiveLength)
+            val axisX = additionalMomentMethod(axialLoad, momentX, momentX, sectionDepth, effectiveLength)
+            val axisY = additionalMomentMethod(axialLoad, momentY, momentY, sectionWidth, effectiveLength)
             codeNotes.add(String.format(
                 "ECP 203-2025 6-4-5-2: lambda = H0/t about X = %.0f/%.0f = %.2f and about Y = %.0f/%.0f = %.2f; " +
                     "delta = lambda^2 t/2000 = %.1f mm and %.1f mm (6-37a, 6-37b); Madd = P delta = %.1f and %.1f kN.m (6-36)",
-                effectiveLength, d, axisX.slenderness, effectiveLength, w, axisY.slenderness,
+                effectiveLength, sectionDepth, axisX.slenderness, effectiveLength, sectionWidth, axisY.slenderness,
                 axisX.deflectionMm, axisY.deflectionMm, axisX.additionalMoment, axisY.additionalMoment
             ))
             codeNotes.add(String.format(
@@ -192,6 +198,156 @@ class ECPAdvancedColumn : ColumnDesign {
             }
         }
         
+        // ── ECP 203-2025 6-4-5-أ: the Table 6-8 ceiling on lambda, and the 6-4-5-ب extension of Table 6-9 ──
+        // The ceiling is the number a design is read against, so it prints first, per shape and per axis. The
+        // extension of 6-4-5-ب then prints as the thing that was tested, with the two ratios it needs: e/t on the
+        // first-order moment of that axis, and Pu,applied/Pu on the steel this design produces. Nothing here changes
+        // a capacity. When the column is above the ceiling and the extension does not open, 6-4-5-2 is not permitted
+        // for that column as entered, and the page says so in a warning row instead of designing past the limit quietly.
+        if (isSlender) {
+            val circular = columnType is ColumnType.Circular
+            val astProvided = reinforcementResult.astProvided
+            val capacityOnDesignSteel = calculateAxialCapacity(fcu, fy, columnType, Ag, astProvided)
+            val loadRatio = if (capacityOnDesignSteel > 0.0) axialLoad / capacityOnDesignSteel else Double.POSITIVE_INFINITY
+            // e of 6-4-5-ب is the eccentricity of the first-order moment on that axis: e = M/Pu, t the depth there.
+            val eX = if (axialLoad > 0.0) momentX * 1000.0 / axialLoad else Double.POSITIVE_INFINITY
+            val eY = if (axialLoad > 0.0) momentY * 1000.0 / axialLoad else Double.POSITIVE_INFINITY
+            val eOverTX = eX / sectionDepth
+            val eOverTY = eY / sectionWidth
+            val tableCeiling = if (circular) EcpColumnRules.maxLambdaD(true) else EcpColumnRules.maxLambdaT(true)
+            val topRow = EcpColumnRules.lambdaExtension(circular, braced = true, loadRatio = 0.0)
+            val extension = EcpColumnRules.lambdaExtension(circular, braced = true, loadRatio = loadRatio)
+            val openedX = extension != null && eOverTX <= EcpColumnRules.extensionEccentricityLimit
+            val openedY = extension != null && eOverTY <= EcpColumnRules.extensionEccentricityLimit
+            val ceilingX = if (openedX) extension!!.lambda else tableCeiling
+            val ceilingY = if (openedY) extension!!.lambda else tableCeiling
+            val lambdaX = effectiveLength / sectionDepth
+            val lambdaY = effectiveLength / sectionWidth
+            val tableName = if (circular) "6-9-ب" else "6-9-أ"
+            val shapeEn = if (circular) "circular section, lambda_D" else "rectangular section, lambda_t / lambda_b"
+            val shapeAr = if (circular) "مقطع دائري، λD" else "مقطع مستطيل، λt / λb"
+            val aboveX = lambdaX > ceilingX + 1e-12
+            val aboveY = lambdaY > ceilingY + 1e-12
+            val inside = !aboveX && !aboveY
+            val topRatio = topRow?.maxLoadRatio ?: 0.50
+
+            codeNotes.add(
+                String.format(
+                    "ECP 203-2025 6-4-5-أ / Table 6-8: the limit is %.0f about X and %.0f about Y (%s, braced building), and " +
+                        "after the 6-4-5-ب extension it is %.0f about X and %.0f about Y; lambda = H0/t = %.0f/%.0f = " +
+                        "%.2f about X and H0/b = %.0f/%.0f = %.2f about Y, so the column is %s.",
+                    tableCeiling, tableCeiling, shapeEn, ceilingX, ceilingY,
+                    effectiveLength, sectionDepth, lambdaX, effectiveLength, sectionWidth, lambdaY,
+                    if (inside) "inside the limit about both axes" else "above the limit on at least one axis"
+                ) + " " + String.format(
+                    "البند 6-4-5-أ / الجدول 6-8: الحد %.0f حول X و%.0f حول Y (%s، مبنى مقيد)، وبعد امتداد البند 6-4-5-ب " +
+                        "صار %.0f حول X و%.0f حول Y؛ λ = H0/t = %.0f/%.0f = %.2f حول X وH0/b = %.0f/%.0f = %.2f حول Y، " +
+                        "والعمود %s.",
+                    tableCeiling, tableCeiling, shapeAr, ceilingX, ceilingY,
+                    effectiveLength, sectionDepth, lambdaX, effectiveLength, sectionWidth, lambdaY,
+                    if (inside) "داخل الحد حول المحورين" else "أعلى من الحد في أحد المحورين على الأقل"
+                )
+            )
+
+            val extensionRow = when {
+                extension == null -> String.format(
+                    "ECP 203-2025 6-4-5-ب / Table %s: the extension cannot open for this column - it needs " +
+                        "Pu,applied/Pu no higher than %.2f and here it is %.2f on %.0f mm2 of steel (Pu = %.0f kN against " +
+                        "%.0f kN applied), and Table 6-9 has no row above that ratio.",
+                    tableName, topRatio, loadRatio, astProvided, capacityOnDesignSteel, axialLoad
+                ) + " " + String.format(
+                    "البند 6-4-5-ب / الجدول %s: لا يمكن أن يُفتح الامتداد لهذا العمود، فهو يحتاج Pu المطبق/Pu ألا يزيد على " +
+                        "%.2f وهنا %.2f على %.0f مم2 من الحديد (Pu = %.0f كN مقابل %.0f كN مطبقة)، والجدول 6-9 لا يحتوي " +
+                        "صفاً أعلى من هذه النسبة.",
+                    tableName, topRatio, loadRatio, astProvided, capacityOnDesignSteel, axialLoad
+                )
+                !openedX && !openedY -> String.format(
+                    "ECP 203-2025 6-4-5-ب / Table %s: the extension was tested and did not open. It needs e/t no higher " +
+                        "than %.2f and Pu,applied/Pu no higher than %.2f; here e/t = %.3f about X (e = %.1f mm on t = %.0f mm) " +
+                        "and %.3f about Y (e = %.1f mm on b = %.0f mm), and Pu,applied/Pu = %.2f on %.0f mm2 of steel " +
+                        "(Pu = %.0f kN against %.0f kN applied).",
+                    tableName, EcpColumnRules.extensionEccentricityLimit, topRatio, eOverTX, eX, sectionDepth,
+                    eOverTY, eY, sectionWidth, loadRatio, astProvided, capacityOnDesignSteel, axialLoad
+                ) + " " + String.format(
+                    "البند 6-4-5-ب / الجدول %s: تم اختبار الامتداد ولم يُفتح. يحتاج e/t ألا تزيد على %.2f وPu المطبق/Pu ألا " +
+                        "تزيد على %.2f؛ وهنا e/t = %.3f حول X (e = %.1f مم على t = %.0f مم) و%.3f حول Y (e = %.1f مم على " +
+                        "b = %.0f مم)، وPu المطبق/Pu = %.2f على %.0f مم2 من الحديد (Pu = %.0f كN مقابل %.0f كN مطبقة).",
+                    tableName, EcpColumnRules.extensionEccentricityLimit, topRatio, eOverTX, eX, sectionDepth,
+                    eOverTY, eY, sectionWidth, loadRatio, astProvided, capacityOnDesignSteel, axialLoad
+                )
+                else -> {
+                    val axesEn = listOfNotNull(if (openedX) "X" else null, if (openedY) "Y" else null).joinToString(" and ")
+                    val axesAr = listOfNotNull(if (openedX) "X" else null, if (openedY) "Y" else null).joinToString(" و")
+                    val limitEn = listOfNotNull(
+                        if (openedX) "X (%.0f)".format(ceilingX) else null,
+                        if (openedY) "Y (%.0f)".format(ceilingY) else null
+                    ).joinToString(" and ")
+                    val limitAr = listOfNotNull(
+                        if (openedX) "X (%.0f)".format(ceilingX) else null,
+                        if (openedY) "Y (%.0f)".format(ceilingY) else null
+                    ).joinToString(" و")
+                    String.format(
+                        "ECP 203-2025 6-4-5-ب / Table %s: the extension opened about %s - e/t = %.3f about X and %.3f " +
+                            "about Y, the %.2f gate is met about %s, and Pu,applied/Pu = %.2f is within the %.2f of the table " +
+                            "on %.0f mm2 of steel (Pu = %.0f kN against %.0f kN applied); the limit is %s from Table %s " +
+                            "instead of the %.0f of Table 6-8.",
+                        tableName, axesEn, eOverTX, eOverTY, EcpColumnRules.extensionEccentricityLimit, axesEn, loadRatio,
+                        topRatio, astProvided, capacityOnDesignSteel, axialLoad, limitEn, tableName, tableCeiling
+                    ) + " " + String.format(
+                        "البند 6-4-5-ب / الجدول %s: فُتح الامتداد حول %s، فـ e/t = %.3f حول X و%.3f حول Y، وحد %.2f مُستوفى " +
+                            "حول %s، وPu المطبق/Pu = %.2f داخل %.2f المسجلة في الجدول على %.0f مم2 من الحديد (Pu = %.0f كN " +
+                            "مقابل %.0f كN مطبقة)؛ والحد هو %s من الجدول %s بدلاً من %.0f في الجدول 6-8.",
+                        tableName, axesAr, eOverTX, eOverTY, EcpColumnRules.extensionEccentricityLimit, axesAr, loadRatio,
+                        topRatio, astProvided, capacityOnDesignSteel, axialLoad, limitAr, tableName, tableCeiling
+                    )
+                }
+            }
+            codeNotes.add(extensionRow)
+
+            codeNotes.add(
+                "App assumptions, not clauses: (1) this page takes no braced/unbraced input, so the limits used are the " +
+                    "braced-building ones (Table 6-8: 30 rectangular, 25 circular; Table 6-9: 35 and 28 at a ratio of 0.50); " +
+                    "(2) the entered moments are taken as primary moments resulting from external loads, which is what " +
+                    "6-4-5-ب requires and the page cannot know; (3) Pu is the axial capacity this app computes for this " +
+                    "section on the steel designed here, and it is printed with that steel; the Capacity card prints the " +
+                    "same expression on the default 0.8% of Ag, so the two numbers differ - " +
+                    "Eq 4-12-أ itself is not read here. " +
+                    "افتراضات من التطبيق وليست بنوداً: (1) هذه الصفحة لا تأخذ مدخلاً للمبنى المقيد أو غير المقيد، لذلك " +
+                    "تُستخدم حدود المبنى المقيد (الجدول 6-8: 30 مستطيل و25 دائري؛ والجدول 6-9: 35 و28 عند نسبة 0.50)؛ " +
+                    "(2) العزوم المُدخلة تُعتبر عزوم أولية ناتجة عن الأحمال الخارجية، وهو ما يشترطه البند 6-4-5-ب ولا يمكن " +
+                    "للصفحة معرفته؛ (3) Pu هي القدرة المحورية التي يحسبها التطبيق لهذا المقطع على الحديد المصمم هنا وتُطبع " +
+                    "معه، وكارت القدرة يطبع نفس التعبير على النسبة الافتراضية 0.8% من Ag فيختلف الرقمان، والمعادلة 4-12-أ " +
+                    "نفسها غير مقروءة هنا."
+            )
+
+            if (!inside) {
+                val aboveEn = listOfNotNull(
+                    if (aboveX) "X (%.2f against %.0f)".format(lambdaX, ceilingX) else null,
+                    if (aboveY) "Y (%.2f against %.0f)".format(lambdaY, ceilingY) else null
+                ).joinToString(" and ")
+                val aboveAr = listOfNotNull(
+                    if (aboveX) "X (%.2f مقابل %.0f)".format(lambdaX, ceilingX) else null,
+                    if (aboveY) "Y (%.2f مقابل %.0f)".format(lambdaY, ceilingY) else null
+                ).joinToString(" و")
+                warnings.add(
+                    String.format(
+                        "⚠️ ECP 203-2025 6-4-5-أ: lambda is above the limit that applies to this column - %s - and the " +
+                            "6-4-5-ب extension of Table 6-9 does not open (e/t = %.3f about X and %.3f about Y against %.2f, " +
+                            "Pu,applied/Pu = %.2f against %.2f), so the additional-moment method of 6-4-5-2 is not permitted " +
+                            "for the column as entered. The capacities on this page are what that method computed, not a " +
+                            "design for this slenderness.",
+                        aboveEn, eOverTX, eOverTY, EcpColumnRules.extensionEccentricityLimit, loadRatio, topRatio
+                    ) + " " + String.format(
+                        "⚠️ البند 6-4-5-أ: نسبة النحافة أعلى من الحد المطبق على هذا العمود - %s - وامتداد البند 6-4-5-ب " +
+                            "بالجدول 6-9 غير مفتوح (e/t = %.3f حول X و%.3f حول Y مقابل %.2f، وPu المطبق/Pu = %.2f مقابل " +
+                            "%.2f)، لذلك طريقة العزمة الإضافية في البند 6-4-5-2 غير مسموح بها للعمود كما هو مُدخل. والقدرات " +
+                            "المعروضة على هذه الصفحة هي ما حسبته هذه الطريقة، وليست تصميماً لهذه النحافة.",
+                        aboveAr, eOverTX, eOverTY, EcpColumnRules.extensionEccentricityLimit, loadRatio, topRatio
+                    )
+                )
+            }
+        }
+
         // فحص القص الاختراقي (Punching Shear Check) - للبلاطات المسطحة فقط
         val punchingResult = if (connectedSlab == ConnectedSlabType.FLAT) {
             checkPunching(columnType, axialLoad, fcu, hasCap, columnPlacement, footingDepth = 200.0)
