@@ -230,7 +230,8 @@ fun StrapFootingScreen(
             }
 
             result?.let { res ->
-                item {
+                // No drawing without a design: the equilibrium-not-solved case produces no geometry to draw.
+                if (!res.equilibriumNotSolved) item {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),
@@ -281,7 +282,7 @@ fun StrapFootingScreen(
                 }
 
                 // Invisible capture layer for PDF export
-                item {
+                if (!res.equilibriumNotSolved) item {
                     ComposeDrawingCaptureUtil.DrawingCaptureArea(
                         captureLayer = pdfCaptureLayer,
                         widthPx = screenWidthPx,
@@ -364,13 +365,16 @@ fun StrapFootingScreen(
                             containerOverride = MaterialTheme.colorScheme.secondary,
                             contentOverride = onColorFor(MaterialTheme.colorScheme.secondary)
                         )
-                        AppButton(
-                            label = "DXF",
-                            onClick = { viewModel.exportToDxf(context) },
-                            modifier = Modifier.weight(1f),
-                            style = AppButtonStyle.Outline,
-                            fontWeight = FontWeight.Bold
-                        )
+                        // No DXF from a design that does not exist.
+                        if (!res.equilibriumNotSolved) {
+                            AppButton(
+                                label = "DXF",
+                                onClick = { viewModel.exportToDxf(context) },
+                                modifier = Modifier.weight(1f),
+                                style = AppButtonStyle.Outline,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
                 }
             }
@@ -441,6 +445,28 @@ fun StrapFootingVisualizer(res: CalculatorEngine.StrapFootingResult) {
 
 @Composable
 fun StrapFootingResultCard(res: CalculatorEngine.StrapFootingResult) {
+    // A design that could not be produced has no dimensions to report: one card says why, and nothing else.
+    if (res.equilibriumNotSolved) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF3E0))
+        ) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                AppText(
+                    stringResource(R.string.strap_equilibrium_not_solved_title),
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFFE65100)
+                )
+                AppText(
+                    stringResource(R.string.strap_equilibrium_not_solved_body),
+                    color = Color(0xFF6D4C41),
+                    fontSize = 13.sp
+                )
+            }
+        }
+        return
+    }
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),

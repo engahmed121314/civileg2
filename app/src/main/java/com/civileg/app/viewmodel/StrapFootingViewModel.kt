@@ -118,6 +118,8 @@ class StrapFootingViewModel @Inject constructor(
     /** Standalone DXF sheet for the current strap footing design (null when no result). */
     fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
         val r = _result.value ?: return null
+        // No design, no sheet: the equilibrium-not-solved case carries no geometry to draw.
+        if (r.equilibriumNotSolved) return null
         if (r.coverMm <= 0.0 || r.distanceMm <= 0.0 || r.stirrupDiaMm <= 0.0 || r.stirrupSpacingMm <= 0.0) return null
         fun pad(f: com.civileg.app.domain.calculations.utils.CalculatorEngine.FootingResult) =
             com.civileg.app.utils.ElementDxfDrawings.StrapPad(f.length, f.width, f.thickness, f.barsX, f.barDiameter.toDouble(), f.reinforcementBottom.spacing)
@@ -178,9 +180,12 @@ class StrapFootingViewModel @Inject constructor(
                     "Strap Depth" to String.format("%.0f", res.strapBeamDepth) + " mm",
                     "Concrete Volume" to String.format("%.3f", res.concreteVolume) + " m³",
                     "Steel Weight" to String.format("%.1f", res.steelWeight) + " kg",
-                    "Utilization" to String.format("%.0f", res.utilizationRatio * 100) + "%",
-                    "Is Safe" to if (res.isSafe) "YES" else "NO"
-                )
+                    "Utilization" to if (res.equilibriumNotSolved) "-" else String.format("%.0f", res.utilizationRatio * 100) + "%",
+                    // No design was issued, so the report says so instead of printing a pass it never computed.
+                    "Status" to if (res.equilibriumNotSolved) "PRELIMINARY - NOT FULLY CHECKED"
+                        else if (res.isSafe) "SAFE" else "UNSAFE"
+                ) + (if (res.assessmentIncomplete.isEmpty()) emptyMap()
+                        else mapOf("Not assessed" to res.assessmentIncomplete.joinToString("; ")))
                 val safetyChecks = res.safetyChecks.map { GenericSafetyCheck(it.name, it.value, it.limit, it.unit, it.isSafe) }
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "تقرير تصميم قاعدة شريطية",
@@ -191,6 +196,7 @@ class StrapFootingViewModel @Inject constructor(
                     results = resultsMap,
                     safetyChecks = safetyChecks,
                     isSafe = res.isSafe,
+                    assessmentPending = res.isSafe && res.assessmentIncomplete.isNotEmpty(),
                     calculationSteps = res.calculationSteps,
                     bbsEntries = runCatching {
                         com.civileg.app.domain.calculations.utils.BbsGenerator.generateStrapFootingBbs("SF1", res, lastDistanceMm)
