@@ -75,6 +75,11 @@ data class FlatSlabResult(
     val warnings: List<String> = emptyList(),
     /** English twin of [warnings], index-parallel; empty on a result that is not migrated (the export then prints [warnings]). */
     val warningsEn: List<String>? = emptyList(), // null when the row predates the field (a restored design)
+    /**
+     * The ECP 203-2025 6-2-5-7-2 waiver decision, stated in one line: whether it is taken, what the clause requires,
+     * and which condition the page has no input for. Null where the selected code has no such clause (ACI, SBC).
+     */
+    val momentTransferWaiver: String? = null,
     val codeNotes: List<String> = emptyList(),
     val safetyChecks: List<SafetyCheckItem> = emptyList(),
     val calculationSteps: List<com.civileg.app.domain.entities.CalculationStep> = emptyList(),

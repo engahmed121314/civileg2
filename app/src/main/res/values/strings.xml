@@ -795,6 +795,7 @@
     <string name="fs_bot_as">Bottom As</string>
     <string name="fs_width">Width</string>
     <string name="fs_punching_shear">Punching Shear</string>
+    <string name="fs_moment_transfer_waiver">Moment Transfer (ECP 203-2025 6-2-5-7-2)</string>
     <string name="fs_perimeter">Perimeter bo</string>
     <string name="fs_shear_reinf">Shear Reinf.</string>
     <string name="fs_deflection">Deflection</string>
