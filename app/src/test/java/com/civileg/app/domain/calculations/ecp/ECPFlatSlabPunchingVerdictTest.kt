@@ -52,7 +52,12 @@ class ECPFlatSlabPunchingVerdictTest {
         assertEquals(846.1, c.calculated, 846.1 * 0.01)
         assertEquals(1057.0, c.limit, 1057.0 * 0.01)
         assertTrue(c.passed)
-        assertTrue(r.codeNotes.any { it.contains("NOT ASSESSED") && it.contains("item 3-b") })
+        // Row-named: the section at d/2 beyond the reinforced zone, not any note that mentions item 3-b.
+        val sectionRow = requireNotNull(
+            r.codeNotes.firstOrNull { it.contains("Punching section d/2 beyond the reinforced zone") }
+        ) { "the d/2-beyond-the-studs section must be stated as its own row" }
+        assertTrue(sectionRow, sectionRow.contains("NOT ASSESSED"))
+        assertTrue(sectionRow, sectionRow.contains("4-2-2-3 item 3-b"))
         assertNotNull(r.punchingReinforcement)
         // ECP 203-2025 4-2-2-3 item 3-b: with shear reinforcement the critical section is also checked d/2 beyond the end of the
         // reinforced zone (Fig 4-14). That section is not implemented, so the verdict stays INCOMPLETE (never SAFE) while nothing else fails.
