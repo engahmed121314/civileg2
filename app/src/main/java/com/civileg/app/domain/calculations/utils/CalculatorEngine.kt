@@ -2496,7 +2496,7 @@ class CalculatorEngine @Inject constructor(
                 ),
                 CalculationStep(
                     stepNumber = 4, title = "Main Flexural Steel",
-                    formula = if (sbcAci) "ρ = 0.85f'c/fy·[1 − √(1 − 2Rn/(0.85f'c))], Rn = Mu/(φ b d²), φ from Table 21.2.2, As ≥ As,min (Table 7.6.1.1)" else "As = M / (0.87fy·j·d)",
+                    formula = if (sbcAci) "ρ = 0.85f'c/fy·[1 − √(1 − 2Rn/(0.85f'c))], Rn = Mu/(φ b d²), φ from Table 21.2.2, As ≥ As,min (Table 7.6.1.1)" else (mainRes.designBasis ?: ""),   // ECP: the basis ECPSlab recorded where it sized the steel
                     formulaWithValues = "As,req = ${"%.0f".format(mainRequired)} mm²/m → ${preferredDiameter}@${"%.0f".format(mainSpacing)} mm",
                     result = "As,prov = ${"%.0f".format(mainProvided)} mm²/m", unit = "mm²/m",
                     codeReference = ref, isPass = flexureSafe,

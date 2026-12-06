@@ -15,6 +15,10 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
     data class Exemption(val exempt: Boolean, val value: Double, val limit: Double, val unit: String, val text: String)
 
     companion object {
+        /** Basis of the flexural steel, recorded with the layout it produced and printed by the step row:
+         *  designSlabStrip sizes As from Mu/(fs z) with fs = fy/gamma_s and the K-method lever arm z, and the
+         *  section minimum ratio on b x h takes over when it governs. */
+        internal const val BASIS = "As = max(Mu/(fs\u00b7z), \u03c1min\u00b7b\u00b7h), fs = fy/\u03b3s, z from K = Mu/(fcu\u00b7b\u00b7d\u00b2)"
         private const val GAMMA_C = 1.5
         private const val GAMMA_S = 1.15
 
@@ -236,7 +240,8 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
             codeNotes = codeNotes,
             secondaryReinforcement = secProvided,
             secondaryBarDiameter = secDia,
-            secondaryBarSpacing = secSpacing
+            secondaryBarSpacing = secSpacing,
+            designBasis = BASIS
         )
     }
 

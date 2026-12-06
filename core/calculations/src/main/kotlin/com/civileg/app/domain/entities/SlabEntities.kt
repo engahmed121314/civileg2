@@ -186,7 +186,13 @@ data class SlabDesignResult(
      *  [assessedFailure]. A verdict reads this and never a warning list, so a failed check cannot lose
      *  its reason by also appearing among the missing-input warnings. NULL on payloads that predate
      *  the field; readers then fall back to the warning list. */
-    val failedCheckReasons: List<String>? = null
+    val failedCheckReasons: List<String>? = null,
+    /**
+     * The expression the engine used to size [requiredReinforcement], recorded where it picked the bars
+     * (for example the ECP K-method lever arm with fs = fy/gamma_s, or the ACI/SBC ratio from Rn). A step
+     * row prints this verbatim instead of composing a formula. Null on a result saved before this field existed.
+     */
+    val designBasis: String? = null
 ) : Parcelable {
     /** Engineering acceptance: the numeric aggregate AND every qualification
      * dimension. Derived, never stored — it cannot drift from its components
