@@ -1,0 +1,103 @@
+package com.civileg.app.utils.exporters
+
+import com.civileg.app.domain.entities.CheckDirection
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+/**
+ * Guard for the limit-direction census behind the report's check table.
+ *
+ * The table prints one limit cell per row under a single "Value | Limit" header. A row whose limit is a
+ * floor (provided >= required, a factor of safety, a minimum thickness) has to carry
+ * [CheckDirection.MINIMUM], or its cell prints a bare number that reads as a ceiling and a passing row
+ * looks like an arithmetic contradiction: "0.23 | 0.21 PASS".
+ *
+ * [floorRowsPerFile] is the census read from the engines: for each file, how many rows accept on a floor.
+ * The counts are exact in both directions. Removing a mark from a listed row drops the count and fails
+ * here; adding a floor row raises it and also fails until the census is extended, so no row can join or
+ * leave the list silently.
+ *
+ * What this does not catch: a brand-new floor row added with no mark at all. Deciding a row's direction is
+ * a reading of its predicate, and the source cannot be searched for it reliably (ColumnDesignEngine's
+ * "Axial Capacity" passes on ">=" too, with its cells in the other order), so that judgement stays with
+ * the reviewer and this table is where it is recorded.
+ */
+class LimitDirectionCensusTest {
+
+    /** Path under app/src/main/java/com/civileg/app/ to the number of floor-type rows built there. */
+    private val floorRowsPerFile = mapOf(
+        "domain/calculations/BeamDesignEngine.kt" to 2,
+        "domain/calculations/ColumnDesignEngine.kt" to 2,
+        "domain/calculations/FlatSlab318Core.kt" to 2,
+        "domain/calculations/aci/ACIRetainingWall.kt" to 2,
+        "domain/calculations/aci/ACIStaircase.kt" to 2,
+        "domain/calculations/aci/ACITank.kt" to 3,
+        "domain/calculations/base/WaffleBeamDesign.kt" to 3,
+        "domain/calculations/ecp/ECPFlatSlab.kt" to 2,
+        "domain/calculations/ecp/ECPRetainingWall.kt" to 3,
+        "domain/calculations/ecp/ECPShearWall.kt" to 2,
+        "domain/calculations/ecp/ECPStaircase.kt" to 6,
+        "domain/calculations/ecp/ECPTank.kt" to 1,
+        "domain/calculations/sbc/SBCRetainingWall.kt" to 2,
+        "domain/calculations/sbc/SBCStaircase.kt" to 2,
+        "domain/calculations/sbc/SBCTank.kt" to 3,
+        "domain/calculations/utils/CalculatorEngine.kt" to 11,
+        "utils/QualityControlEngine.kt" to 14,
+        "utils/QualityControlEngineNew.kt" to 53,
+        "viewmodel/RaftFoundationViewModel.kt" to 2,
+        "viewmodel/StripFoundationViewModel.kt" to 2
+    )
+
+    @Test
+    fun `every row in the census is marked minimum`() {
+        val root = sourceRoot()
+        var total = 0
+        floorRowsPerFile.forEach { (path, expected) ->
+            val file = File(root, path)
+            assertTrue("census file is missing: " + file.absolutePath, file.isFile)
+            val marked = Regex("CheckDirection\\.MINIMUM").findAll(file.readText()).count()
+            assertEquals(
+                path + ": floor-type rows marked MINIMUM (a removed mark, or a new row, means the census changed)",
+                expected,
+                marked
+            )
+            total += marked
+        }
+        assertEquals("floor-type rows across the census", 119, total)
+    }
+
+    @Test
+    fun `a minimum limit prints its direction and a capacity limit stays bare`() {
+        val minimum = ProfessionalEnglishPdfReporter.SafetyCheck(
+            name = "Wall Reinforcement Ratio", calculated = 0.23, limit = 0.21, unit = "%", passed = true,
+            direction = CheckDirection.MINIMUM
+        )
+        assertEquals("≥ 0.21", ProfessionalEnglishPdfReporter.limitCellText(minimum))
+
+        val capacity = ProfessionalEnglishPdfReporter.SafetyCheck(
+            name = "Wall Shear", calculated = 18.40, limit = 192.48, unit = "kN", passed = true
+        )
+        assertEquals("192.48", ProfessionalEnglishPdfReporter.limitCellText(capacity))
+
+        val unassessed = ProfessionalEnglishPdfReporter.SafetyCheck(
+            name = "Not assessed", calculated = Double.NaN, limit = Double.NaN, unit = "", passed = false,
+            notAssessed = true
+        )
+        assertEquals("---", ProfessionalEnglishPdfReporter.limitCellText(unassessed))
+    }
+
+    private fun sourceRoot(): File {
+        val candidates = listOf(
+            File("src/main/java/com/civileg/app"),
+            File("app/src/main/java/com/civileg/app"),
+            File("../app/src/main/java/com/civileg/app")
+        )
+        return candidates.firstOrNull { it.isDirectory }
+            ?: throw AssertionError(
+                "source tree not found from " + File(".").absolutePath +
+                    "; looked in " + candidates.joinToString { it.absolutePath }
+            )
+    }
+}

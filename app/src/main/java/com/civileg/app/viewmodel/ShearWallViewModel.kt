@@ -398,7 +398,8 @@ class ShearWallViewModel @Inject constructor(
                 val safetyChecks = res.safetyChecks.map {
                     GenericSafetyCheck(
                         name = it.name, calculated = it.value,
-                        limit = it.limit, unit = it.unit, passed = it.isSafe
+                        limit = it.limit, unit = it.unit, passed = it.isSafe,
+                        direction = it.direction
                     )
                 }
 

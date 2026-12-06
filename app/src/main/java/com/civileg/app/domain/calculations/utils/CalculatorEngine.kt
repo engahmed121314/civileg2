@@ -42,6 +42,7 @@ import kotlinx.parcelize.RawValue
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.*
+import com.civileg.app.domain.entities.CheckDirection
 
 /**
  * The Professional Bridge Engine.
@@ -152,7 +153,12 @@ class CalculatorEngine @Inject constructor(
     }
 
     @Parcelize
-    data class DesignSafetyCheck(val name: String, val value: Double, val limit: Double, val unit: String, val isSafe: Boolean, val notAssessed: Boolean = false) : Parcelable
+    data class DesignSafetyCheck(
+        val name: String, val value: Double, val limit: Double, val unit: String, val isSafe: Boolean,
+        val notAssessed: Boolean = false,
+        /** Which way the row passes against [limit]: MINIMUM when the limit is a floor (provided >= required). */
+        val direction: CheckDirection = CheckDirection.CAPACITY
+    ) : Parcelable
 
     @Parcelize
     data class BOQSummary(val concreteM3: Double, val steelKg: Double, val totalCost: Double, val currency: String = "USD") : Parcelable
@@ -1621,7 +1627,7 @@ class CalculatorEngine @Inject constructor(
                 if (axialAssessed) DesignSafetyCheck("Axial Capacity", puDesign, axialCapacity, "kN", axialSafe) else null,
                 DesignSafetyCheck("Biaxial Moment", biaxialUtilization * 100.0, 100.0, "%", momentSafe),
                 DesignSafetyCheck("Reinforcement Ratio", reinforcementPercent,
-                    engine.getMaxReinforcementRatio() * 100.0, "%", ratioSafe),
+                    engine.getMaxReinforcementRatio() * 100.0, "%", ratioSafe, direction = CheckDirection.MINIMUM),
                 // Always present: lambda is computed for every ECP column. When the bracing condition or the end condition
                 // was not entered the row is computed as braced with He = the clear length, and the warning says so in
                 // plain words. A row that vanished would leave the reader unable to see what the column was checked against.
@@ -2317,7 +2323,7 @@ class CalculatorEngine @Inject constructor(
                     serviceabilityAssessed = false,
                     warnings = waffleResult.warnings,
                     safetyChecks = waffleResult.safetyChecks.map {
-                        DesignSafetyCheck(it.name, it.calculated, it.limit, it.unit, it.passed)
+                        DesignSafetyCheck(it.name, it.calculated, it.limit, it.unit, it.passed, direction = it.direction)
                     }
                 )
             }
@@ -2542,8 +2548,8 @@ class CalculatorEngine @Inject constructor(
                     DesignSafetyCheck("Flexure (main)", mainProvided, mainRequired, "mm²/m", flexureSafe),
                     DesignSafetyCheck("Flexure (secondary)", secondaryProvided, secondaryRequired, "mm²/m", secondarySafe),
                     DesignSafetyCheck("Shear", vu, mainRes.shearCapacity, "kN/m", shearSafe),
-                ) + (if (sbcAci) emptyList() else listOf(DesignSafetyCheck("Min Thickness", ts, declaredMinT, "mm", thicknessSafe))) +
-                (if (sbcAci && !isTwoWay) listOf(DesignSafetyCheck("Bar spacing (SBC 7.7.2.3, Table 24.3.2)", mainSpacing, maxSpacing, "mm", mainSpacing <= maxSpacing + 1e-9)) else emptyList()) + (if (topMeshReq > 0.0) listOf(DesignSafetyCheck("Top mesh (t > 160 mm)", topMeshProv, topMeshReq, "mm²/m", topMeshSafe)) else emptyList()) + serviceChecks,
+                ) + (if (sbcAci) emptyList() else listOf(DesignSafetyCheck("Min Thickness", ts, declaredMinT, "mm", thicknessSafe, direction = CheckDirection.MINIMUM))) +
+                (if (sbcAci && !isTwoWay) listOf(DesignSafetyCheck("Bar spacing (SBC 7.7.2.3, Table 24.3.2)", mainSpacing, maxSpacing, "mm", mainSpacing <= maxSpacing + 1e-9)) else emptyList()) + (if (topMeshReq > 0.0) listOf(DesignSafetyCheck("Top mesh (t > 160 mm)", topMeshProv, topMeshReq, "mm²/m", topMeshSafe, direction = CheckDirection.MINIMUM)) else emptyList()) + serviceChecks,
                 suggestions = (if (domainCode == DesignCode.ACI) listOf("ACI 318-14 evaluated from SBC 304-CR-18 text") else emptyList()) + mainRes.warnings + mainRes.codeNotes + serviceNotes,
                 serviceabilityAssessed = serviceabilityDone,
                 coverMm = slabCover,
@@ -2659,7 +2665,7 @@ class CalculatorEngine @Inject constructor(
                 DesignSafetyCheck("Punching Shear", combinedRes.punchingShearCheck.appliedShear, combinedRes.punchingShearCheck.shearCapacity, if (code == DesignCode.ACI) "kN" else "MPa",
                     isSafe = combinedRes.punchingShearCheck.isSafe && combinedRes.punchingShearCheck.assessed,
                     notAssessed = !combinedRes.punchingShearCheck.assessed),
-                DesignSafetyCheck("Flexure Steel", combinedRes.reinforcement.astProvided, combinedRes.reinforcement.astRequired, "mm²", combinedRes.reinforcement.isSafe)
+                DesignSafetyCheck("Flexure Steel", combinedRes.reinforcement.astProvided, combinedRes.reinforcement.astRequired, "mm²", combinedRes.reinforcement.isSafe, direction = CheckDirection.MINIMUM)
             ) + listOfNotNull(
                 // One-way shear is what makes an ECP combined footing unsafe at 600 mm, and it used to be missing from the listed checks, so the card read
                 // UNSAFE with no failing row. When the engine exposes it, it is listed with its own numbers.
@@ -2735,7 +2741,7 @@ class CalculatorEngine @Inject constructor(
         val safetyChecks = listOf(
             DesignSafetyCheck("Soil Bearing", res.soilPressure, soil, "kPa", res.soilPressure <= soil),
             DesignSafetyCheck("Punching Shear", res.punchingShearCheck.appliedShear, res.punchingShearCheck.shearCapacity, if (code == DesignCode.ACI) "kN" else "MPa", res.punchingShearCheck.isSafe),
-            DesignSafetyCheck("Flexure Steel", res.reinforcement.astProvided, res.reinforcement.astRequired, "mm²", res.reinforcement.isSafe)
+            DesignSafetyCheck("Flexure Steel", res.reinforcement.astProvided, res.reinforcement.astRequired, "mm²", res.reinforcement.isSafe, direction = CheckDirection.MINIMUM)
         )
 
         val ref = if (domainCode == DesignCode.ECP) "ECP 203-2025 (footing: Eq 4-29 shear, Eq 4-44/4-46 punching on net force, Table 4-1 K limit; plan size and bearing not compared)" else codeNoteRef(domainCode)
@@ -2864,8 +2870,8 @@ class CalculatorEngine @Inject constructor(
             DesignSafetyCheck("Strap Beam Flexure (As)", res.strapAsRequired, res.strapAsProvided, "mm²", res.strapAsRequired <= res.strapAsProvided),
             DesignSafetyCheck("Strap Beam Shear", res.strapShear, res.strapShearCapacity, "kN", res.strapShear <= res.strapShearCapacity),
             // Footing flexure steel is judged by the engine (reinforcement.isSafe); it was missing from this verdict.
-            DesignSafetyCheck("Flexure Steel - Footing 1", res.footing1.reinforcement.areaProvided, res.footing1.reinforcement.areaRequired, "mm²", res.footing1.reinforcement.isSafe),
-            DesignSafetyCheck("Flexure Steel - Footing 2", res.footing2.reinforcement.areaProvided, res.footing2.reinforcement.areaRequired, "mm²", res.footing2.reinforcement.isSafe)
+            DesignSafetyCheck("Flexure Steel - Footing 1", res.footing1.reinforcement.areaProvided, res.footing1.reinforcement.areaRequired, "mm²", res.footing1.reinforcement.isSafe, direction = CheckDirection.MINIMUM),
+            DesignSafetyCheck("Flexure Steel - Footing 2", res.footing2.reinforcement.areaProvided, res.footing2.reinforcement.areaRequired, "mm²", res.footing2.reinforcement.isSafe, direction = CheckDirection.MINIMUM)
         )
         val isSafe = safetyChecks.all { it.isSafe } && res.isSafe
         val utilization = maxOf(
@@ -3144,7 +3150,7 @@ class CalculatorEngine @Inject constructor(
                 cost = cost,
                 code = code,
                 safetyChecks = result.safetyChecks.map {
-                    DesignSafetyCheck(name = it.displayName, value = it.value, limit = it.limit, unit = it.unit, isSafe = it.isSafe, notAssessed = it.notAssessed)
+                    DesignSafetyCheck(name = it.displayName, value = it.value, limit = it.limit, unit = it.unit, isSafe = it.isSafe, notAssessed = it.notAssessed, direction = it.direction)
                 },
                 utilizationRatio = utilization,
                 flexureRatio = flexureRatioOf(result.safetyChecks)?.ratio,
@@ -3296,7 +3302,7 @@ class CalculatorEngine @Inject constructor(
         )
 
         val checks = res.safetyChecks.map {
-            DesignSafetyCheck(it.name, it.value, it.limit, it.unit, it.isSafe, notAssessed = it.notAssessed)
+            DesignSafetyCheck(it.name, it.value, it.limit, it.unit, it.isSafe, notAssessed = it.notAssessed, direction = it.direction)
         }
 
         val ref = codeNoteRef(code)
@@ -3472,8 +3478,8 @@ class CalculatorEngine @Inject constructor(
         val checks = res.safetyChecks.map {
             if (it.name == "Stem Flexure")
                 // value = steel provided (the bars on the sheet), limit = steel required; PASS when provided >= required.
-                DesignSafetyCheck(it.name, stemProvided, it.limit, checkUnit(it.name), stemProvided + 1e-6 >= it.limit)
-            else DesignSafetyCheck(it.name, it.value, it.limit, checkUnit(it.name), it.isSafe)
+                DesignSafetyCheck(it.name, stemProvided, it.limit, checkUnit(it.name), stemProvided + 1e-6 >= it.limit, direction = CheckDirection.MINIMUM)
+            else DesignSafetyCheck(it.name, it.value, it.limit, checkUnit(it.name), it.isSafe, direction = it.direction)
         }.toMutableList()
         val stemBarsOk = checks.firstOrNull { it.name == "Stem Flexure" }?.isSafe ?: true
 
@@ -3496,7 +3502,7 @@ class CalculatorEngine @Inject constructor(
             anchorFloor = maxOf(40.0 * preferredDiameter, 300.0)
             anchorRequired = maxOf(anchorFloor, anchorComputed)
             anchorAvailable = (baseThick * 1000.0 - 50.0) + 12.0 * preferredDiameter
-            checks += DesignSafetyCheck("Stem Anchorage", anchorAvailable, anchorRequired, "mm", anchorAvailable + 1e-6 >= anchorRequired)
+            checks += DesignSafetyCheck("Stem Anchorage", anchorAvailable, anchorRequired, "mm", anchorAvailable + 1e-6 >= anchorRequired, direction = CheckDirection.MINIMUM)
         } else {
             anchorComputed = 0.0
             anchorFloor = 0.0
@@ -3509,14 +3515,14 @@ class CalculatorEngine @Inject constructor(
         // (BBS row 05) and the DXF sheet draw the same bars, so the row values the scheduled bars against the
         // engine's required area, exactly like the Stem Flexure row.
         val heelProvided = heelBar.area.takeIf { it > 0.0 } ?: 0.0
-        checks += DesignSafetyCheck("Heel Flexure", heelProvided, res.heelAs, checkUnit("Heel Flexure"), heelProvided + 1e-6 >= res.heelAs)
+        checks += DesignSafetyCheck("Heel Flexure", heelProvided, res.heelAs, checkUnit("Heel Flexure"), heelProvided + 1e-6 >= res.heelAs, direction = CheckDirection.MINIMUM)
         val heelBarsOk = checks.firstOrNull { it.name == "Heel Flexure" }?.isSafe ?: true
 
         // Toe bottom steel: the engine designs it from the bearing pressure under the toe and the schedule
         // (BBS row 03) and the DXF sheet draw the same bars, so the row values the scheduled bars against the
         // engine's required area, exactly like the Stem and Heel Flexure rows.
         val toeProvided = baseBar.area
-        checks += DesignSafetyCheck("Toe Flexure", toeProvided, res.toeAs, checkUnit("Toe Flexure"), toeProvided + 1e-6 >= res.toeAs)
+        checks += DesignSafetyCheck("Toe Flexure", toeProvided, res.toeAs, checkUnit("Toe Flexure"), toeProvided + 1e-6 >= res.toeAs, direction = CheckDirection.MINIMUM)
         val toeBarsOk = checks.firstOrNull { it.name == "Toe Flexure" }?.isSafe ?: true
 
         // Utilisation = demand / capacity of the governing check, from the rows above (nothing new is assumed):

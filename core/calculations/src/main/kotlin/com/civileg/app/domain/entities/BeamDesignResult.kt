@@ -221,7 +221,14 @@ data class SafetyCheckItem(
     val limit: Double,
     val unit: String,
     val isSafe: Boolean,
-    val codeRef: String = ""
+    val codeRef: String = "",
+    /**
+     * Which way the row passes against [limit]: MINIMUM when the limit is a floor (provided >= required,
+     * a minimum thickness), CAPACITY when it is a ceiling. Default CAPACITY, so a row that says nothing
+     * prints exactly as it did before. This is the beam-result type, not the flat-slab one of the same
+     * name: see the commit message.
+     */
+    val direction: CheckDirection = CheckDirection.CAPACITY
 ) : Parcelable
 
 /**

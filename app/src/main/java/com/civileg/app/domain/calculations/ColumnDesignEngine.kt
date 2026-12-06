@@ -4,6 +4,7 @@ import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.calculations.ecp.EcpColumnRules
 import kotlin.math.*
+import com.civileg.app.domain.entities.CheckDirection
 
 /**
  * Comprehensive Column Design Engine - ECP 203 / ACI 318 / SBC 304
@@ -352,11 +353,11 @@ object ColumnDesignEngine {
         val safetyChecks = mutableListOf<SafetyCheckItem>()
         val util = (Pu / capacity).coerceIn(0.0, 1.5)
         safetyChecks.add(SafetyCheckItem("Axial Capacity", Pu, capacity, "kN", capacity >= Pu, when(code) { DesignCode.ECP -> "ECP 203 §7-9"; else -> "ACI 318" }))
-        safetyChecks.add(SafetyCheckItem("Min Reinforcement", asProv.second/ag*100, rhoMin, "%", asProv.second >= asMin))
+        safetyChecks.add(SafetyCheckItem("Min Reinforcement", asProv.second/ag*100, rhoMin, "%", asProv.second >= asMin, direction = CheckDirection.MINIMUM))
         safetyChecks.add(SafetyCheckItem("Max Reinforcement", asProv.second/ag*100, rhoMax, "%", asProv.second/ag*100 <= rhoMax))
         val barCountProvided = (asProv.second / (PI * preferredDia.toDouble().pow(2) / 4.0)).roundToInt()
         val barsFit = barCountProvided <= maxBarsFitting(preferredDia, min(b, t))
-        safetyChecks.add(SafetyCheckItem("Provided steel >= required", asProv.second, AsReq, "mm2", asProv.second >= AsReq - 1e-6))
+        safetyChecks.add(SafetyCheckItem("Provided steel >= required", asProv.second, AsReq, "mm2", asProv.second >= AsReq - 1e-6, direction = CheckDirection.MINIMUM))
         safetyChecks.add(SafetyCheckItem("Bars fit in section", barCountProvided.toDouble(), maxBarsFitting(preferredDia, min(b, t)).toDouble(), "bars", barsFit))
         if (code == DesignCode.ECP) safetyChecks.add(SafetyCheckItem("P-M interaction", Pu, capacity, "kN", ecpPmSafe, "ECP 203-2025 Table 4-1"))
         safetyChecks.add(SafetyCheckItem("Slenderness", lambdaMax, limitLong, "", lambdaMax <= limitLong, when(code) { DesignCode.ECP -> "ECP 203 §9-4"; else -> "ACI 318 §6.2" }))
