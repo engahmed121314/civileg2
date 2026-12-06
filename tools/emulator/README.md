@@ -95,7 +95,7 @@ powershell -File tools\emulator\Run-Tests.ps1 -SkipUnit
 powershell -File tools\emulator\Run-Tests.ps1 -Filter "com.civileg.app.AppSmokeTest"
 
 # وحدة معيّنة فقط
-powershell -File tools\emulator\Run-Tests.ps1 -UnitFilter "*ColumnDesignEngine*"
+powershell -File tools\emulator\Run-Tests.ps1 -UnitFilter "*Column*"
 
 # سير كامل مع إبقاء المحاكي يعمل بعد الانتهاء
 powershell -File tools\emulator\Test-App.ps1 -KeepEmulator
