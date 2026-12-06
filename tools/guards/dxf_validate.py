@@ -11,8 +11,10 @@ def validate_dxf(file_path):
     try:
         import ezdxf
     except ImportError:
-        print("WARNING: ezdxf Python package not installed. Skipping deep DXF audit (pip install ezdxf).")
-        return True
+        # A skipped audit is not a pass: this printed a warning and returned success, so the guard
+        # went green having read nothing.
+        print("FAIL: ezdxf is not installed, so no sheet was audited (pip install ezdxf)")
+        return False
 
     try:
         doc = ezdxf.readfile(str(p))
@@ -33,6 +35,9 @@ def validate_dxf(file_path):
     # Check entities
     msp = doc.modelspace()
     entity_count = len(msp)
+    if entity_count == 0:
+        print(f"FAIL: {p.name} has no modelspace entities - an empty sheet proves nothing")
+        return False
     print(f"OK: Modelspace entities: {entity_count}")
 
     return True
@@ -46,7 +51,14 @@ def main():
     success = True
 
     if target.is_dir():
-        for dxf in target.rglob("*.dxf"):
+        # The walk used to be the whole check, so an empty tree passed and printed nothing.
+        # A guard that validated zero files is not a passing guard: say the count, and fail on zero.
+        dxfs = sorted(target.rglob("*.dxf"))
+        print(f"DXF files found: {len(dxfs)}")
+        if not dxfs:
+            print(f"FAIL: no .dxf under {target} - nothing was validated")
+            sys.exit(1)
+        for dxf in dxfs:
             if not validate_dxf(dxf):
                 success = False
     else:

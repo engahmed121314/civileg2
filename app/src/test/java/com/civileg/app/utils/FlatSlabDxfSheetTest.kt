@@ -32,7 +32,7 @@ class FlatSlabDxfSheetTest {
         )
         assertTrue("DXF must be ASCII only", dxf.all { it.code < 128 })
         File("build/reports/tests/dxf").mkdirs()
-        File("build/reports/tests/dxf/flatslab-typical-panel.dxf.txt").writeText(dxf)
+        File("build/reports/tests/dxf/flatslab-typical-panel.dxf").writeText(dxf)
         listOf(
             "FLAT SLAB - TYPICAL DESIGNED PANEL (INTERIOR PANEL)",
             "COLUMN STRIP X = 3000", "COLUMN STRIP Y = 3000",
