@@ -22,7 +22,6 @@ import android.graphics.Bitmap
 import javax.inject.Inject
 import com.civileg.app.domain.validation.FieldKind
 import com.civileg.app.domain.validation.FieldSpec
-import com.civileg.app.domain.calculations.InputGuard
 
 data class ColumnUiState(
     val width: String = "300",
@@ -241,54 +240,6 @@ class ColumnViewModel @Inject constructor(
     fun updateAutoOptimize(optimize: Boolean) {
         _uiState.update { it.copy(autoOptimize = optimize) }
         calculate()
-    }
-
-    fun calculateColumnPro(
-        width: Double, depth: Double, height: Double, fcu: Double, fy: Double,
-        load: Double, diameter: Int, code: DesignCode,
-        mx: Double = 0.0, my: Double = 0.0,
-        isCircular: Boolean = false, connectedSlab: String = "SOLID", hasCap: Boolean = false,
-        isSeismic: Boolean = false
-    ) {
-        InputGuard.positive("width", width)
-        InputGuard.positive("depth", depth)
-        InputGuard.positive("height", height)
-        InputGuard.positive("fcu", fcu)
-        InputGuard.positive("fy", fy)
-        InputGuard.positive("diameter", diameter)
-        InputGuard.nonNegative("load", load)
-
-        val state = _uiState.value
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true) }
-            try {
-                val res = calculatorEngine.designColumn(
-                    width = width,
-                    depth = depth,
-                    pu = load,
-                    mx = mx,
-                    my = my,
-                    fcu = fcu,
-                    fy = fy,
-                    code = code,
-                    isCircular = isCircular,
-                    connectedSlab = connectedSlab,
-                    hasCap = hasCap,
-                    clearHeight = height * 1000.0,
-                    preferredDiameter = diameter,
-                    isSeismic = isSeismic,
-                    bracing = com.civileg.app.domain.calculations.column.ColumnSlendernessInputs.bracingOf(state.bracing),
-                    alpha1 = com.civileg.app.domain.calculations.column.ColumnSlendernessInputs.alphas(state.endCondition)?.first,
-                    alpha2 = com.civileg.app.domain.calculations.column.ColumnSlendernessInputs.alphas(state.endCondition)?.second,
-                    inclinationDeg = state.inclinationDeg.toDoubleOrNull() ?: 0.0, leanAgainstH = state.leanAgainstH,
-                    horizontalKn = state.horizontalKn.toDoubleOrNull() ?: 0.0
-                )
-                _uiState.update { it.copy(result = res, isLoading = false) }
-            } catch (e: Exception) {
-                _uiState.update { it.copy(isLoading = false, errors = listOf(e.message ?: "Error")) }
-                _errorMessage.value = "Column calculation error / خطأ في حساب العمود: ${e.message}"
-            }
-        }
     }
 
     fun calculateManual() {

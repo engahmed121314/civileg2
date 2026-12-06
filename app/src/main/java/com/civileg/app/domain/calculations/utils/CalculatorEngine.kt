@@ -1228,6 +1228,10 @@ class CalculatorEngine @Inject constructor(
         InputGuard.nonNegative("mx", mx)
         InputGuard.nonNegative("my", my)
         InputGuard.positive("clearHeight", clearHeight)
+        // The page requires a positive integer diameter in both modes (FormValidator POSITIVE_INT, default 16) and
+        // passes it on the automatic call as well, so a zero here is a caller that invented one, not an automatic
+        // design. Refuse it: in automatic mode the value is otherwise unused, and a zero would be ignored silently.
+        InputGuard.positive("preferredDiameter", preferredDiameter)
 
         // Custom bars: the count and diameter are applied to the engine's own required steel below, so every capacity
         // check uses the chosen steel. The fit rules (ColumnBarFit) are checked by the caller before this point.
