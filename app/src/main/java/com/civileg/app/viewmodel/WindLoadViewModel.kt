@@ -352,6 +352,9 @@ class WindLoadViewModel @Inject constructor(
                     designType = "Wind Analysis",
                     inputs = inputsMap,
                     results = resultsMap,
+                    // No check list: this report asserts no verdict, and the reporter prints no safety section when
+                    // the checks are empty. False states "not asserted safe" rather than claiming one.
+                    isSafe = false,
                     drawingBitmap = drawingBitmap,
                     outputPath = file.absolutePath,
                     openPdfOnComplete = true

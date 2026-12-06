@@ -239,7 +239,10 @@ class ExportManager(private val context: Context) {
         inputs: Map<String, String> = emptyMap(),
         results: Map<String, String> = emptyMap(),
         safetyChecks: List<GenericSafetyCheck> = emptyList(),
-        isSafe: Boolean = true,
+        /** Required on purpose. A default here is a verdict: with [safetyChecks] empty it used to mean the report
+         *  printed "STATUS: SAFE" over nothing. Every caller now states what it asserts, and the reporter prints no
+         *  safety section at all when the check list is empty. */
+        isSafe: Boolean,
         drawingBitmap: Bitmap? = null,
         drawing: DxfDrawable? = null,
         calculationSteps: List<DomainCalculationStep> = emptyList(),
