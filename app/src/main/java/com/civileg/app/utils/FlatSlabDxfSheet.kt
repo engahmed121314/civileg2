@@ -4,6 +4,7 @@ import com.civileg.app.domain.FlatSlabInput
 import com.civileg.app.domain.FlatSlabResult
 import com.civileg.app.domain.PanelType
 import com.civileg.app.domain.RebarResult
+import com.civileg.app.domain.assessment
 import com.civileg.app.domain.calculations.utils.BbsEntry
 
 /**
@@ -331,7 +332,9 @@ object FlatSlabDxfSheet {
         }
         if (res.notAssessedReason != null) {
             val reason = res.notAssessedReason
-            notes.add("VERDICT: NOT ASSESSED - " + if (reason.all { it.code < 128 }) reason else "SEE PDF REPORT")
+            // The state the result itself holds (FlatSlabResult.assessment), not a word chosen to read like one, and
+            // the same word the drawing header prints: "NOT ASSESSED" is banned wording on this app's surfaces.
+            notes.add("VERDICT: " + res.assessment.name + " - " + if (reason.all { it.code < 128 }) reason else "SEE PDF REPORT")
         } else {
             notes.add(if (res.isSafe) "VERDICT: SAFE" else "VERDICT: FAIL - SEE PDF REPORT")
         }

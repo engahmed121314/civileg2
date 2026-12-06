@@ -302,7 +302,10 @@ private fun DrawScope.drawFlatSlabHeader(
     }
     drawTextAnnotated(title, W / 2f, cfg.headerHeight * 0.45f, textColor, titleSize, center = true, bold = true)
     // Subtitle
-    val statusTxt = if (notAssessed) "STATUS: NOT ASSESSED" else if (isSafe) "STATUS: SAFE ✓" else "STATUS: UNSAFE ✗"
+    // The unassessed case prints the state the result holds (FlatSlabResult.assessment), the same word the DXF sheet's
+    // verdict line prints; "NOT ASSESSED" is banned wording on this app's surfaces.
+    val statusTxt = if (notAssessed) "STATUS: " + com.civileg.app.domain.FlatSlabState.INCOMPLETE.name
+        else if (isSafe) "STATUS: SAFE ✓" else "STATUS: UNSAFE ✗"
     val statusClr = if (notAssessed) Color(0xFFF57C00) else if (isSafe) safeColor else unsafeColor
     drawTextAnnotated(
         "$methodLabel per $clauseRef  •  $statusTxt",
