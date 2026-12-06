@@ -544,27 +544,54 @@ fun TankScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
-                                // Only computed checks are listed: a check with an incomplete basis has no row here.
-                                res.safetyChecks.filter { !it.notAssessed }.forEach { check ->
+                                // Every check the engine returns is listed, including the ones it declined to judge: a
+                                // verdict with the declined check hidden is the same hedge as a verdict it did not earn.
+                                res.safetyChecks.forEach { check ->
                                     Row(
                                         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         AppText(
-                                            if (check.isSafe) "✓" else "✗",
-                                            color = if (check.isSafe) Color(0xFF2E7D32) else Color(0xFFC62828),
+                                            when {
+                                                check.notAssessed -> "–"
+                                                check.isSafe -> "✓"
+                                                else -> "✗"
+                                            },
+                                            color = when {
+                                                check.notAssessed -> MaterialTheme.colorScheme.onSurfaceVariant
+                                                check.isSafe -> Color(0xFF2E7D32)
+                                                else -> Color(0xFFC62828)
+                                            },
                                             fontWeight = FontWeight.Bold,
                                             fontSize = AppFontSize.Body
                                         )
                                         Spacer(modifier = Modifier.width(12.dp))
                                         AppText(localizedCheckName(check.name), modifier = Modifier.weight(1f).padding(end = 12.dp), fontSize = AppFontSize.Medium)
+                                        // A declined check has no acceptance limit to show, so it prints the value alone
+                                        // rather than a placeholder limit beside a verdict it never reached.
                                         AppText(
-                                            "\u2066${"%.2f".format(check.value)} / ${"%.2f".format(check.limit)} ${check.unit}\u2069",
+                                            if (check.notAssessed) {
+                                                "\u2066${"%.2f".format(check.value)}\u2069"
+                                            } else {
+                                                "\u2066${"%.2f".format(check.value)} / ${"%.2f".format(check.limit)} ${check.unit}\u2069"
+                                            },
                                             fontSize = AppFontSize.Small,
                                             fontWeight = FontWeight.Bold,
-                                            color = if (check.isSafe) Color(0xFF2E7D32) else Color.Red
+                                            color = when {
+                                                check.notAssessed -> MaterialTheme.colorScheme.onSurfaceVariant
+                                                check.isSafe -> Color(0xFF2E7D32)
+                                                else -> Color.Red
+                                            }
                                         )
                                     }
+                                }
+                                if (res.safetyChecks.any { it.notAssessed }) {
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    AppText(
+                                        stringResource(R.string.tank_check_not_assessed_note),
+                                        fontSize = AppFontSize.Small,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                 }
                             }
                         }
