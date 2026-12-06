@@ -1187,12 +1187,17 @@ object ElementDxfDrawings {
             }
         } else {
             val reqM = Detailing.minRatio(if (fyMpa > 0.0) fyMpa else 420.0) * 1000.0 * thicknessMm
-            anchorNotes += "Bottom mesh minimum steel (SBC 304-CR-2018 Table 8.6.1.1, applied to two-way isolated footings by 13.3.3.1): provided ${fmt(perM)} mm2/m against ${fmt(reqM)} mm2/m: " + if (perM >= reqM) "OK" else "BELOW MINIMUM"
+            // The citation follows the selected code. This branch serves SBC and ACI; the SBC clause numbers print under SBC only, and under
+            // ACI the rule is written in words, because the ACI text is not held here and an SBC number is not shown under an ACI heading.
+            val isSbc = code == "SBC"
+            val minSteelRule = if (isSbc) "SBC 304-CR-2018 Table 8.6.1.1, applied to two-way isolated footings by 13.3.3.1"
+                else "minimum ratio for deformed bars of the gross section, 0.0020 below fy 420 MPa and otherwise 0.0018 x 420 / fy but not less than 0.0014, applied to two-way isolated footings"
+            anchorNotes += "Bottom mesh minimum steel ($minSteelRule): provided ${fmt(perM)} mm2/m against ${fmt(reqM)} mm2/m: " + if (perM >= reqM) "OK" else "BELOW MINIMUM"
             val minClear = com.civileg.app.domain.calculations.beam.BeamBarLayout.clearSpacing(com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.SBC_ACI, barDiaMm.toInt())
-            anchorNotes += "Mesh bar fit in one layer: clear spacing ${fmt(clear)} mm against the minimum max(25, db, 4/3 agg) = ${fmt(minClear)} mm (SBC 304-CR-2018 25.2.1 mm aggregate assumed): " + if (clear >= minClear) "OK" else "DOES NOT FIT"
+            anchorNotes += "Mesh bar fit in one layer: clear spacing ${fmt(clear)} mm against the minimum max(25, db, 4/3 agg) = ${fmt(minClear)} mm (" + (if (isSbc) "SBC 304-CR-2018 25.2.1, " else "") + "20 mm aggregate assumed): " + if (clear >= minClear) "OK" else "DOES NOT FIT"
             if (haveMat && colW > 0.0) {
                 // The strength input is cube strength fcu and no fcu-to-f'c conversion is cited, so ld is not computed and no OK / NOT SATISFIED is printed.
-                anchorNotes += "Anchorage of marks 1 and 2 from the column face: required ld NOT COMPUTED (concrete input is cube strength fcu = ${fmt(fcuMpa)} MPa, SBC Table 25.4.2.2 needs f'c); available ${fmt(avail1)} mm and ${fmt(avail2)} mm"
+                anchorNotes += "Anchorage of marks 1 and 2 from the column face: required ld NOT COMPUTED (concrete input is cube strength fcu = ${fmt(fcuMpa)} MPa, " + (if (isSbc) "SBC Table 25.4.2.2" else "the development length rule") + " needs f'c); available ${fmt(avail1)} mm and ${fmt(avail2)} mm"
             }
         }
         if (dowelsOk) {
