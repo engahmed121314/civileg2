@@ -221,7 +221,16 @@ class DesignRepository @Inject constructor(
             put("steelBasis", if (scheduleSteelKg != null) "designed_bars_schedule" else "indicative_ratio_not_designed_bars")
             put("costBasis", "unavailable_fixed_unit_prices_no_basis")
         }.toString()
-        saveGeneralDesign(projectId, DesignType.WATER_TANK, name, result.isSafe && result.codeAcceptanceComplete, result.utilizationRatio, result.concreteVolume, scheduleSteelKg ?: result.steelWeight, result.cost, result, result.code.displayName, inputData)
+        // The stored blob is no longer the raw engine output: its steel is the figure the sheet prints and it names the
+        // basis, so a reader of the blob and a reader of the steelWeight column see one number and one source.
+        val storedResult = com.google.gson.JsonParser.parseString(gson.toJson(result)).asJsonObject.apply {
+            addProperty("steelWeight", scheduleSteelKg ?: result.steelWeight)
+            addProperty("steelBasis", if (scheduleSteelKg != null) "designed_bars_schedule" else "indicative_ratio_not_designed_bars")
+            // What the engine itself estimated, kept so a reloaded design can still show the estimate it was compared
+            // against, instead of reading the schedule's total back as if it were the engine's own number.
+            addProperty("engineEstimateKg", result.steelWeight)
+        }
+        saveGeneralDesign(projectId, DesignType.WATER_TANK, name, result.isSafe && result.codeAcceptanceComplete, result.utilizationRatio, result.concreteVolume, scheduleSteelKg ?: result.steelWeight, result.cost, storedResult, result.code.displayName, inputData)
         
         val tank = Tank(
             projectId = projectId, length = result.length, width = result.width, height = result.height,
