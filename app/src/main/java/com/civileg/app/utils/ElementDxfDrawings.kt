@@ -1152,7 +1152,10 @@ object ElementDxfDrawings {
         ex.addText(widthMm + 550.0, planY + lengthMm * 0.5, "1: $nW Ø${fmt(barDiaMm)}@${fmt(sp)}", r * 0.7, "TEXT")
         ex.addText(widthMm + 550.0, planY + lengthMm * 0.5 - r * 1.2, "2: $nL Ø${fmt(barDiaMm)}@${fmt(sp)}", r * 0.7, "TEXT")
         callout(ex, "1", -r * 2.6, yb + r * 0.5, coverMm, yb, r)
-        callout(ex, "2", widthMm + r * 2.6, yb2 + r * 0.5, widthMm - coverMm - sp, yb2, r)
+        // The mark 2 balloon sits at 4.6r, not 2.6r: at 2.6r it landed on the section thickness dimension text
+        // (a "500" under a "2" balloon on a 2000 mm footing), which reads as a dimension. 4.6r clears the
+        // dimension text box with room to spare and stays well inside the sheet frame.
+        callout(ex, "2", widthMm + r * 4.6, yb2 + r * 0.5, widthMm - coverMm - sp, yb2, r)
         // Shapes and schedule. Bars are bent up at both ends with the full available leg.
         val barLenW = widthMm - 2.0 * coverMm
         val barLenL = lengthMm - 2.0 * coverMm
