@@ -33,7 +33,8 @@ class SBCTank : TankDesign {
         // transverse (horizontal) 0.0020, longitudinal (vertical) 0.0012 of GROSS area;
         // fy<420 or bars >16mm: 0.0025 / 0.0015
         private const val FLUID_LOAD_FACTOR = 1.4
-        private const val DEFAULT_STEEL_RATIO_KG_M3 = 120.0
+        // The one app steel estimate for tanks, shared so the printed basis cannot drift from the number.
+        private const val DEFAULT_STEEL_RATIO_KG_M3 = TankSteelEstimate.KG_PER_M3
         /** "max(H/12 = 250, 200) = 250 mm", plus ", rounded up to 225 mm" when the 25 mm step moved the number. */
         private fun thicknessLine(rule: String, raw: Double, floor: Double, applied: Double): String {
             val nominal = max(raw, floor)
