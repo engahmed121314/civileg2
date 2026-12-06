@@ -17,7 +17,8 @@ object SbcSeismic301Adapter {
         responseModification = r.r,
         calculationFormula = "V = Cs W = %.4f x %.1f kN,  Cs = %s".format(r.cs, r.w, r.csGoverning),
         codeReference = REFERENCE,
-        warnings = r.warnings,
+        warnings = r.warnings, warningsEn = r.warningsEn,
+        governingWarnings = r.governingWarnings, governingWarningsEn = r.governingWarningsEn,
         fundamentalPeriod = r.t,
         // Drift needs elastic analysis deflections (12.8.6): reported NOT ASSESSED, so no value and no pass flag is invented here.
         roofDisplacement = 0.0, maxStoryDrift = 0.0, allowableDrift = 0.0, driftRatio = 0.0, driftIsSafe = true
