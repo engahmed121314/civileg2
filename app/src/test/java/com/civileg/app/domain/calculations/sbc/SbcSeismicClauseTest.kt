@@ -99,9 +99,9 @@ class SbcSeismicClauseTest {
     }
 
     @Test
-    fun `top reinforcement no longer scales with a zone factor no clause defines`() {
-        val zoneA = engine.calculateSeismicTopReinforcement(30.0, 420.0, 200.0, 5000.0, "A")
-        val zoneD = engine.calculateSeismicTopReinforcement(30.0, 420.0, 200.0, 5000.0, "D")
+    fun `the diaphragm minimum does not scale with a zone factor no clause defines`() {
+        val zoneA = engine.calculateDiaphragmMinimumReinforcement(420.0, 200.0, "A")
+        val zoneD = engine.calculateDiaphragmMinimumReinforcement(420.0, 200.0, "D")
         assertEquals("18.12.7.1 sets one minimum; a zone factor must not scale it",
             zoneA.requiredReinforcement, zoneD.requiredReinforcement, 1e-6)
         assertEquals("minimum on the gross area: 0.0018 x 1000 x 200",
