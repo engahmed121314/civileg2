@@ -3327,9 +3327,9 @@
     <string name="chk_sl_flex_main">Flexure (main)</string>
     <string name="chk_sl_flex_sec">Flexure (secondary)</string>
     <string name="chk_sl_min_thk">Min Thickness</string>
-    <string name="chk_sl_defl_req">Deflection (required)</string>
+    <string name="chk_sl_defl_req">Deflection (required, not run)</string>
     <string name="chk_sl_defl_ex">Deflection (check exempt)</string>
-    <string name="chk_sl_crack_req">Cracking (required)</string>
+    <string name="chk_sl_crack_req">Cracking (required, not run)</string>
     <string name="chk_sl_crack_ex">Cracking (check exempt)</string>
     <string name="chk_sl_top_mesh">Top mesh (t > 160 mm)</string>
     <string name="chk_sl_bar_spacing">Bar spacing (SBC 7.7.2.3, Table 24.3.2)</string>
