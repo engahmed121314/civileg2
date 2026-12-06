@@ -216,7 +216,7 @@ class FlatSlabViewModel @Inject constructor(
 
                 val inputsMap = mapOf(
                     "Panel Type" to input.panelType.displayName,
-                    "Method" to input.designMethod.displayName,
+                    "Method" to flatSlabMethodLabel(input.designMethod),
                     "Lx" to "${input.lx / 1000.0} m",
                     "Ly" to "${input.ly / 1000.0} m",
                     "Thickness" to "${input.slabThickness} mm",
@@ -287,7 +287,7 @@ class FlatSlabViewModel @Inject constructor(
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "تقرير تصميم البلاطة المسطحة",
                     titleEn = "Flat Slab Design Report",
-                    subtitle = "${input.panelType.displayName} - ${input.designMethod.displayName}",
+                    subtitle = "${input.panelType.displayName} - ${flatSlabMethodLabel(input.designMethod)}",
                     designType = input.panelType.displayName,
                     inputs = inputsMap, results = resultsMap,
                     safetyChecks = safetyChecks, isSafe = res.isSafe,
@@ -359,3 +359,15 @@ class FlatSlabViewModel @Inject constructor(
         }
     }
 }
+
+/**
+ * The method the numbers were computed with, said in one breath with the method that was asked for.
+ *
+ * EFM is not implemented anywhere: FlatSlab318Core.kt:452 warns that the equivalent frame method (8.11) is
+ * not implemented and the results use the direct design method (8.10). A report that prints the selected
+ * method therefore claims a method that never ran, so the label names both facts.
+ */
+internal fun flatSlabMethodLabel(selected: DesignMethod): String =
+    if (selected == DesignMethod.EFM)
+        "Direct Design Method - Equivalent Frame Method (EFM) is not implemented; DDM used"
+    else "Direct Design Method"
