@@ -184,6 +184,8 @@ private class AdvancedFormState {
     var slDead by mutableStateOf("6")
     var slLive by mutableStateOf("4")
     var slThickness by mutableStateOf("200")
+    // SBC advanced slab only: multiplier on the deflection result (flat plate) and on the Hordi minimum thickness. Default is the former constant.
+    var slHotDeflection by mutableStateOf(com.civileg.app.domain.calculations.sbc.SBCAdvancedSlab.DEFAULT_HOT_CLIMATE_DEFLECTION_FACTOR.toString())
     var slSpan1 by mutableStateOf("5.0")
     var slSpan2 by mutableStateOf("6.0")
     var slWidth by mutableStateOf("1.0")
@@ -342,6 +344,8 @@ private fun AdvancedFormState.slabSignature(): String {
     // engine reads.
     return if (slabCode == DesignCode.ECP) {
         inputSignature(base, slSustainedLive, slCompSteel, slCompSteelDepth, slHorizon, slAttached, slFinishesAt)
+    } else if (slabCode == DesignCode.SBC) {
+        inputSignature(base, slHotDeflection)
     } else base
 }
 
@@ -641,7 +645,7 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
                 DesignCode.SBC -> if (form.slabKind == SlabKind.CANTILEVER) {
                     val c = type as SlabType.OneWay
                     SBCAdvancedSlab().designCantileverKind(c.thickness, c.span, form.slSpan2.num("back span"), c.width, fcu, fy, dead, live, form.slabCombo)
-                } else SBCAdvancedSlab().designSlab(type, fcu, fy, dead, live, null, form.slabCombo)
+                } else SBCAdvancedSlab().designSlab(type, fcu, fy, dead, live, null, form.slabCombo, hotClimateDeflectionFactor = form.slHotDeflection.num("hot-climate deflection multiplier"))
                 DesignCode.ACI -> ACIAdvancedSlab().designSlab(type, fcu, fy, dead, live, null, form.slabCombo)
             }
         }.onSuccess {
@@ -1659,6 +1663,12 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
                     onSelected = { form.slFinishesAt = it }
                 )
             }
+        }
+    }
+    if (form.slabCode == DesignCode.SBC && (form.slabKind == SlabKind.FLAT_PLATE || form.slabKind == SlabKind.HORDI)) {
+        item {
+            NumField("\u2066Hot-climate deflection multiplier / \u2067معامل الترخيم للمناخ الحار\u2069\u2069", form.slHotDeflection, Modifier.fillMaxWidth()) { form.slHotDeflection = it }
+            AppText(AdvancedLocale.loc("\u2066This is the engineer's choice for hot climate, not a code clause / \u2067هذا اختيار المهندس للمناخ الحار وليس اشتراطاً من الكود\u2069\u2069"))
         }
     }
     item {

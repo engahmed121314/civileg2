@@ -38,7 +38,8 @@ class SBCAdvancedSlabTest {
             liveLoad = 3.0,
             inventory = null,
             loadCombination = LoadCombination.DEAD_LIVE,
-            isCorrosiveEnvironment = false
+            isCorrosiveEnvironment = false,
+            hotClimateDeflectionFactor = 1.15
         )
 
         assertNotNull(result)
@@ -66,7 +67,8 @@ class SBCAdvancedSlabTest {
             liveLoad = 2.5,
             inventory = null,
             loadCombination = LoadCombination.DEAD_LIVE,
-            isCorrosiveEnvironment = false
+            isCorrosiveEnvironment = false,
+            hotClimateDeflectionFactor = 1.15
         )
 
         assertNotNull(result)
@@ -89,7 +91,8 @@ class SBCAdvancedSlabTest {
             deadLoad = 4.0,
             liveLoad = 3.0,
             inventory = null,
-            loadCombination = LoadCombination.DEAD_LIVE
+            loadCombination = LoadCombination.DEAD_LIVE,
+            hotClimateDeflectionFactor = 1.15
         )
     }
 }
