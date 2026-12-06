@@ -383,8 +383,14 @@ item {
                                 AppText(res.notAssessedReason, fontSize = AppFontSize.Medium, color = Color(0xFFF57C00),
                                     modifier = Modifier.padding(14.dp))
                             }
-                        } else SafetyStatusCard(
+                            Spacer(modifier = Modifier.height(10.dp))
+                        }
+                        // The governing utilisation is shown whether or not the verdict is complete: the notice
+                        // above says what is not assessed, this card says which check governs and by how much, and
+                        // it is the same value and the same basis the report prints.
+                        SafetyStatusCard(
                             utilizationRatio = res.utilizationRatio, isSafe = res.isSafe,
+                            basis = res.utilizationBasis,
                             title = "${stringResource(R.string.home_flat_slab)} — ${panelType.displayName}"
                         )
                     }
