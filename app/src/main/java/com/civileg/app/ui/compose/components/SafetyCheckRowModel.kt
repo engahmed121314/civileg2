@@ -1,6 +1,7 @@
 package com.civileg.app.ui.compose.components
 
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
+import com.civileg.app.domain.calculations.utils.checkReasonText
 import java.util.Locale
 
 /**
@@ -41,23 +42,6 @@ fun checkRowState(isSafe: Boolean, notAssessed: Boolean): CheckRowState = when {
  */
 fun checkNumbers(value: Double, limit: Double, unit: String): String =
     "\u2066${String.format(Locale.US, "%.2f", value)} / ${String.format(Locale.US, "%.2f", limit)} $unit\u2069"
-
-/**
- * The reason a check did not run, from the engine's own description.
- *
- * The engines still open some of these descriptions with the old verdict wording ("NOT ASSESSED: ...",
- * "NOT ASSESSED as a tank: ..."). The card states the state itself, in the row's mark and in the "did not run"
- * label, so the verdict phrase is dropped here and what remains is the reason. Rewording an engine string to drop
- * the phrase makes this a no-op for that string.
- */
-fun checkReasonText(description: String): String {
-    val text = description.trim()
-    if (!text.startsWith("NOT ASSESSED")) return text
-    var rest = text.removePrefix("NOT ASSESSED").trimStart()
-    rest = rest.removePrefix("as a tank").trimStart()
-    rest = rest.removePrefix(":").trimStart()
-    return rest.ifBlank { text }
-}
 
 fun CalculatorEngine.DesignSafetyCheck.cardRow(): CheckCardRow = CheckCardRow(
     name = name,

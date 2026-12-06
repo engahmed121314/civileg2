@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import com.civileg.app.domain.calculations.base.posttensioned.PTAssessment
 import com.civileg.app.domain.calculations.base.posttensioned.PostTensionedResult
+import com.civileg.app.domain.calculations.base.posttensioned.TORSION_NOT_ASSESSED
 import com.civileg.app.domain.calculations.base.posttensioned.TorsionVerdict
 import com.civileg.app.utils.DxfExporter
 import com.civileg.app.utils.DxfDrawable
@@ -124,7 +125,9 @@ object PostTensionedExporter {
             SafetyCheck(
                 "Torsion", Double.NaN, Double.NaN, "kN·m",
                 us.torsionVerdict == TorsionVerdict.ASSESSED_SAFE, "Ultimate limit state",
-                notAssessed = us.torsionVerdict == null
+                notAssessed = us.torsionVerdict == null,
+                // The engine's own sentence for this state, so the row says why instead of leaving a blank reason.
+                reason = if (us.torsionVerdict == null) TORSION_NOT_ASSESSED else null
             ),
             SafetyCheck(
                 "Anchorage Zone", result.anchorageZone.burstingForce,
