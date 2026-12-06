@@ -5,7 +5,9 @@ import com.civileg.app.db.DesignRepository
 import com.civileg.app.domain.calculations.utils.CalculationValidator
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.domain.calculations.noteValueAfter
 import io.mockk.mockk
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -82,6 +84,10 @@ class SlabDeadLoadWarningTest {
     fun `the validator states the comparison in units`() {
         val r = CalculationValidator.inspectDeadLoadConsistency("SLAB", mapOf("thickness" to 150.0), 2.5)
         val w = r.warnings.single()
-        assertTrue(w, w.contains("2.50") && w.contains("3.75") && w.contains("kN/m2"))
+        // Both numbers come from the one warning sentence, read after their own labels; they print to 2 decimals,
+        // so 0.005 is the tolerance. The unit is a unit, not a number, and stays a plain contains.
+        assertEquals(2.50, noteValueAfter(w, "Dead load entered "), 0.005)
+        assertEquals(3.75, noteValueAfter(w, "below this slab's own weight "), 0.005)
+        assertTrue(w, w.contains("kN/m2"))
     }
 }

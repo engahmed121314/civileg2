@@ -6,6 +6,7 @@ import com.civileg.app.domain.entities.StirrupZone
 import com.civileg.app.domain.calculations.base.SlabSupportCondition
 import com.civileg.app.domain.calculations.detailing.SlabBarDetailing
 import com.civileg.app.domain.calculations.utils.CalculatorEngine.*
+import com.civileg.app.domain.calculations.noteValueAfter
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -429,7 +430,10 @@ class BbsGeneratorTest {
     @Test
     fun `slab withheld notes cover anchorage and laps`() {
         assertTrue(BbsGenerator.slabBbsWithheld(false).any { it.contains("End anchorage") })
-        assertTrue(BbsGenerator.slabBbsWithheld(true).any { it.contains("1.3 lb") })
+        // 1.3 is the lap multiple the clause gives, not a computed quantity, so it belongs to the sentence that
+        // states the lap rule; the number must not float free in the withheld list.
+        val lapNote = BbsGenerator.slabBbsWithheld(true).first { it.startsWith("Laps are in the schedule:") }
+        assertTrue(lapNote, lapNote.contains("spliced with lap = 1.3 lb (ECP 203-2025 4-2-5-4-4-1)"))
     }
 
     @Test
