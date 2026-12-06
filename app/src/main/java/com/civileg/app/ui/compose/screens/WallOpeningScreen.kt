@@ -95,7 +95,9 @@ fun WallOpeningScreen(
     var fcu by rememberSaveable { mutableStateOf("25") }
     var fy by rememberSaveable { mutableStateOf("360") }
     var loadAboveOpeningKNm by rememberSaveable { mutableStateOf("20") }
-    // Blank = opening centered along the wall. Cover per ECP 203-2025 Table 2-21.
+    // Blank = opening centered along the wall. Cover is the value entered: ECP durability minima are
+    // Tables 2-21 to 2-23 by environmental condition, SBC 304-CR-18 Table 20.6.1.3.1, and the ACI lane
+    // has no cover clause behind the field.
     var openingOffsetLeftMm by rememberSaveable { mutableStateOf("") }
     var coverMm by rememberSaveable { mutableStateOf("25") }
     // Explicit basis confirmation: no PASS verdict until the user ticks this.
