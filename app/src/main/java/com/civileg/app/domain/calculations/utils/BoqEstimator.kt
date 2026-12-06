@@ -45,13 +45,12 @@ object BoqEstimator {
         mark: String = "Footing",
         excavationDepthM: Double = 0.0,
         workingSpaceM: Double = 0.5,
-        blindingThicknessM: Double = 0.0,
-        designedBasis: String = "designed bars"
+        blindingThicknessM: Double = 0.0
     ): List<BoqRow> {
         val formwork = 2 * (result.width + result.length) * result.thickness / 1_000_000.0
         val rows = mutableListOf(
             item(1, "Concrete - $mark", "m3", result.concreteVolume),
-            item(2, "Reinforcement steel - $mark ($designedBasis)", "kg", result.steelWeight),
+            item(2, "Reinforcement steel - $mark (${com.civileg.app.domain.calculations.base.FootingSteelBasis.NOTE})", "kg", result.steelWeight),
             item(3, "Formwork - $mark (perimeter)", "m2", formwork)
         )
         if (blindingThicknessM > 0.0) {
