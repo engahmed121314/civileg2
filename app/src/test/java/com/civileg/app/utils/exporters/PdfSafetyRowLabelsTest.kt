@@ -25,6 +25,35 @@ class PdfSafetyRowLabelsTest {
         assertEquals(true, ProfessionalEnglishPdfReporter.printsSafetySection(listOf(check(false, notAssessed = true))))
     }
 
+    @Test fun aReportWithNoChecksNumbersItsSectionsConsecutively() {
+        // The safety section is skipped, so the sections after it move up instead of leaving a gap at 4.
+        val sections = ProfessionalEnglishPdfReporter.SectionCounter()
+        val printed = mutableListOf<String>()
+        printed += sections.label("Design Parameters")
+        printed += sections.label("Calculation Methodology & Verification")
+        printed += sections.label("Design Results")
+        if (ProfessionalEnglishPdfReporter.printsSafetySection(emptyList())) printed += sections.label("Safety Verification")
+        printed += sections.label("Engineering Drawing")
+        printed += sections.label("Bar Bending Schedule")
+        assertEquals(
+            listOf(
+                "1. Design Parameters",
+                "2. Calculation Methodology & Verification",
+                "3. Design Results",
+                "4. Engineering Drawing",
+                "5. Bar Bending Schedule"
+            ),
+            printed
+        )
+    }
+
+    @Test fun aReportWithChecksKeepsTheSafetySectionNumber() {
+        val sections = ProfessionalEnglishPdfReporter.SectionCounter()
+        repeat(3) { sections.take() }
+        assertEquals("4. Safety Verification", sections.label("Safety Verification"))
+        assertEquals("5. Engineering Drawing", sections.label("Engineering Drawing"))
+    }
+
     @Test fun didNotRunIsItsOwnStatusWord() {
         assertEquals("DID NOT RUN", ProfessionalEnglishPdfReporter.safetyStatusLabel(check(false, notAssessed = true)))
     }
