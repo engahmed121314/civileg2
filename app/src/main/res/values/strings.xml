@@ -2666,6 +2666,8 @@
     <string name="check_hoop_tension">Hoop Tension Stress</string>
     <string name="check_uplift">Uplift Safety Factor</string>
     <string name="check_wall_reinf_ratio">Wall Reinforcement Ratio</string>
+    <string name="check_hoop_bar_dia">Hoop Bar Diameter</string>
+    <string name="check_hoop_bar_spacing">Hoop Bar Spacing</string>
     <string name="check_wall_shear">Wall Shear</string>
     <string name="check_code_scope">Code scope</string>
     <string name="check_crack_width">Crack Width</string>

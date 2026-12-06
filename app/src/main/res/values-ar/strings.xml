@@ -2669,6 +2669,8 @@
     <string name="check_hoop_tension">إجهاد الشد الحلقي</string>
     <string name="check_uplift">عامل أمان الطفو</string>
     <string name="check_wall_reinf_ratio">نسبة تسليح الجدار</string>
+    <string name="check_hoop_bar_dia">قطر تسليح الحلقة</string>
+    <string name="check_hoop_bar_spacing">تباعد تسليح الحلقة</string>
     <string name="check_wall_shear">قص الجدار</string>
     <string name="check_code_scope">نطاق الكود</string>
     <string name="check_crack_width">عرض الشرخ</string>

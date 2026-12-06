@@ -26,6 +26,8 @@ private val checkNameResources: Map<String, Int> = mapOf(
     "Hoop Tension Stress" to R.string.check_hoop_tension,
     "Uplift Safety Factor" to R.string.check_uplift,
     "Wall Reinforcement Ratio" to R.string.check_wall_reinf_ratio,
+    "Hoop Bar Diameter" to R.string.check_hoop_bar_dia,
+    "Hoop Bar Spacing" to R.string.check_hoop_bar_spacing,
     "Wall Shear" to R.string.check_wall_shear,
     "Wall Shear Capacity" to R.string.check_wall_shear,
     "Code Scope" to R.string.check_code_scope,
