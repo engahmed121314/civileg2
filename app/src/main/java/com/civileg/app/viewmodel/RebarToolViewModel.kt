@@ -338,8 +338,7 @@ class RebarToolViewModel : ViewModel() {
                     devLength = devL,
                     lapLength = lapL,
                     weightPerM = wPerM,
-                    codeName = codeName,
-                    isSafe = true
+                    codeName = codeName
                 )
 
                 val inputsMap = mutableMapOf(
@@ -372,7 +371,6 @@ class RebarToolViewModel : ViewModel() {
                     designType = "Rebar Detailing",
                     inputs = inputsMap,
                     results = resultsMap,
-                    isSafe = true,
                     drawingBitmap = drawingBitmap,
                     outputPath = file.absolutePath,
                     openPdfOnComplete = true
