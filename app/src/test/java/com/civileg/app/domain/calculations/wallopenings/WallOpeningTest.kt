@@ -134,11 +134,11 @@ class WallOpeningTest {
         assertTrue(message.contains("h 10.0 mm"))
         // The message carries the three components and the derived depth, so a reader can see where
         // -29.0 comes from: cover 25.0 + stirrup 8.0 + half bar 6.0 = 39.0, against h 10.0.
-        assertTrue(message.contains("cover 25.0"), message)
-        assertTrue(message.contains("stirrup 8.0"), message)
-        assertTrue(message.contains("half bar 6.0"), message)
-        assertTrue(message.contains("= 39.0 mm"), message)
-        assertTrue(message.contains("d = -29.0 mm"), message)
+        assertTrue(message, message.contains("cover 25.0"))
+        assertTrue(message, message.contains("stirrup 8.0"))
+        assertTrue(message, message.contains("half bar 6.0"))
+        assertTrue(message, message.contains("= 39.0 mm"))
+        assertTrue(message, message.contains("d = -29.0 mm"))
     }
 
     // The ACI/SBC lanes are now sourced implementations (ACI 318M-14 / SBC 304-CR-18,
