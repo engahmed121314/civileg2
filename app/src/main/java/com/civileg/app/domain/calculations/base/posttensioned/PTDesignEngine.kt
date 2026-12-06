@@ -934,7 +934,7 @@ val ACI_PT_PARAMS = PTCodeParams(
     flexureBlockCoeff = 0.85
 )
 
-/** معاملات SBC 304-2018 (يتبع ACI) */
+/** معاملات SBC 304-CR-2018 (يتبع ACI) */
 val SBC_PT_PARAMS = ACI_PT_PARAMS.copy(code = DesignCode.SBC)
 
 

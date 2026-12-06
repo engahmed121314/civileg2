@@ -10,7 +10,7 @@ import com.civileg.app.domain.calculations.utils.BbsEntry
  * FlatSlabDxfSheet — the flat slab "typical designed panel" sheet as a [DxfDrawable].
  *
  * The page designs ONE panel by DDM (ECP 203-2025 6-2-5-5 / ACI 318-14 8.10 as printed in
- * SBC 304-CR-18), so the sheet draws that panel the way Egyptian offices draw flat-slab
+ * SBC 304-CR-2018), so the sheet draws that panel the way Egyptian offices draw flat-slab
  * panel details (strip boundaries per ECP Fig 6-7, the same definitions the engine designs by):
  *
  *  - Panel plan: outline, local axes through the column centre, strip boundaries both

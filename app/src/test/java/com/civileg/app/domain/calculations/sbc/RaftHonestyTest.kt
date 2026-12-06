@@ -8,7 +8,7 @@ import org.junit.Test
 
 /**
  * Findings 10+11: a raft cannot be designed from a total load and area alone.
- * SBC 304-CR-18 13.3.4.3 (printed p.96, same text as ACI 318-14 13.3.4.3) makes the
+ * SBC 304-CR-2018 13.3.4.3 (printed p.96, same text as ACI 318-14 13.3.4.3) makes the
  * pressure distribution depend on the soil properties, so mat moments and punching
  * need a plate analysis. The engines must not invent a "15% of total" max column
  * load, a "sqrt(A)/20" column, or a "q.(sqrt(A)/3)^2/10" moment: the result is the

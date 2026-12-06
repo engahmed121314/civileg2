@@ -7,7 +7,7 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * Comprehensive unit tests for SBCSlab — SBC 304-2018 slab design engine.
+ * Comprehensive unit tests for SBCSlab — SBC 304-CR-2018 slab design engine.
  *
  * Covers:
  *  - One-way slab: designOneWaySlab happy path, validation, edge cases

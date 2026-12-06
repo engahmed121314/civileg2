@@ -7,7 +7,7 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * Comprehensive unit tests for SBCBeam — SBC 304-2018 beam design engine.
+ * Comprehensive unit tests for SBCBeam — SBC 304-CR-2018 beam design engine.
  *
  * Covers:
  *  - Flexure: calculateFlexureReinforcement happy path, validation, edge cases

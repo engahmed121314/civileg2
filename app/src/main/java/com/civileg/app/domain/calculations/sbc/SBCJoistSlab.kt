@@ -12,7 +12,7 @@ import kotlin.math.*
 /**
  * تصميم البلاطات الهوردي (Joist / Ribbed Slab) حسب الكود السعودي SBC 304
  *
- * تنفيذ كامل لـ SBC 304-CR-18 (تنسيق ACI 318-14) مع مراعاة الفروق الجوهرية عن ECP و ACI:
+ * تنفيذ كامل لـ SBC 304-CR-2018 (تنسيق ACI 318-14) مع مراعاة الفروق الجوهرية عن ECP و ACI:
  *  - SBC 304 §9.8: Joist construction — rib >= 100 mm, rib depth <= 3.5*width,
  *    clear spacing <= 750 mm, topping >= max(clear/12, 40 mm), joist shear factor 1.1 (§9.8.1.5)
  *  - SBC 304 §22.2: Flexural design (Whitney block, phi format — NO gamma_c/gamma_s)
@@ -29,7 +29,7 @@ import kotlin.math.*
 class SBCJoistSlab : HordiSlabDesign {
 
     companion object {
-        // SBC 304-CR-18 is ACI 318-14 format: phi factors only, no gamma_c/gamma_s
+        // SBC 304-CR-2018 is ACI 318-14 format: phi factors only, no gamma_c/gamma_s
         private const val PHI_FLEXURE = 0.9  // Table 21.2.2, tension-controlled ("other" transverse reinforcement)
         private const val PHI_SHEAR = 0.75   // Table 21.2.1, shear
 

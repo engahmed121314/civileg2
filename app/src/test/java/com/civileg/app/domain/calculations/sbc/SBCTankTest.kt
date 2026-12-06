@@ -6,7 +6,7 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * Comprehensive unit tests for SBCTank — SBC 304-2018 tank design engine.
+ * Comprehensive unit tests for SBCTank — SBC 304-CR-2018 tank design engine.
  *
  * Covers:
  *  - calculateTank: happy path for rectangular, circular, underground tanks

@@ -12,7 +12,7 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * Unit tests for Waffle Slab Design (ECP 203-2020, ACI 318-19, SBC 304-2018).
+ * Unit tests for Waffle Slab Design (ECP 203-2020, ACI 318-19, SBC 304-CR-2018).
  * Tests verify fundamental structural design behavior for two-way ribbed slabs.
  */
 class WaffleSlabTest {

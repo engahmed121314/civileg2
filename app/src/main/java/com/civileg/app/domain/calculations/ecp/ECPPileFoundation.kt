@@ -49,7 +49,7 @@ class ECPPileFoundation : PileFoundationDesign {
         // Settlement parameters
         private const val MAX_UNIT_SHAFT = 100.0  // kN/m2, the design reference
 
-        // Pile-shaft cover: app value 75 mm (matches SBC 304-CR-18 Table 20.6.1.3.1, cast against ground); ECP 203-2025 clause not located. Old cite "Table 4-3" removed (unverified)
+        // Pile-shaft cover: app value 75 mm (matches SBC 304-CR-2018 Table 20.6.1.3.1, cast against ground); ECP 203-2025 clause not located. Old cite "Table 4-3" removed (unverified)
         private const val PILE_COVER = 75.0   // mm
 
         // Minimum pile diameter per type (mm)
@@ -314,7 +314,7 @@ class ECPPileFoundation : PileFoundationDesign {
         codeNotes.add("Allowable capacity: ${"%.1f".format(capacityResult.allowableCapacity)} kN")
         codeNotes.add("Group efficiency: ${"%.2f".format(groupResult.efficiencyFactor)}")
         codeNotes.add("Pile reinforcement: ${pileReinforcement.barString}")
-        codeNotes.add("Geotechnical rows and their sources (PILE-02): single-pile capacity in clay and sand from the design reference; group efficiency and block failure FHWA GEC-12 (NHI-16-009) section 7.2.2; lateral capacity FHWA GEC-9 (HIF-18-031) section 6.5 (short pile, free head, uniform soil); rock socket FHWA GEC-10 (NHI-18-024) section 10.3.5.3; settlement from the open foundation-engineering text (Eq 6.92 with the Fig 6.66 influence factor, group factor Eq 6.96). Pile-shaft cover 75 mm and 0.5% minimum longitudinal steel: app values (SBC 304-CR-18 Table 20.6.1.3.1; no ECP 203-2025 pile clause located)")
+        codeNotes.add("Geotechnical rows and their sources (PILE-02): single-pile capacity in clay and sand from the design reference; group efficiency and block failure FHWA GEC-12 (NHI-16-009) section 7.2.2; lateral capacity FHWA GEC-9 (HIF-18-031) section 6.5 (short pile, free head, uniform soil); rock socket FHWA GEC-10 (NHI-18-024) section 10.3.5.3; settlement from the open foundation-engineering text (Eq 6.92 with the Fig 6.66 influence factor, group factor Eq 6.96). Pile-shaft cover 75 mm and 0.5% minimum longitudinal steel: app values (SBC 304-CR-2018 Table 20.6.1.3.1; no ECP 203-2025 pile clause located)")
         if (negFriction > 0) {
             codeNotes.add("Negative skin friction: ${"%.1f".format(negFriction)} kN")
             // PILE-NSF-3: the page printed the dragload as a bare number, so a reader could not reproduce it.

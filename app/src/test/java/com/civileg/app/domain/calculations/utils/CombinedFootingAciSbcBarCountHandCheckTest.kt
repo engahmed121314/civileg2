@@ -12,13 +12,13 @@ import org.junit.Test
 /**
  * ACI and SBC combined footing: bar selection, counts and steel weight, by hand.
  * Same case as ACICombinedFootingHandCheckTest / SBCCombinedFootingHandCheckTest: P1u 1500, P2u 1000 kN, c-c 3000 mm, columns 400x400,
- * SBC 200 kPa, t = 600, fcu 30 (f'c = 0.8 fcu = 24), fy 400, DEAD_LIVE factor: ACI 1.4, SBC 1.55 (SBC 304-CR-18 Table 5.3.1b average of 1.4D + 1.7L, LoadCombination fix). The formulas are the same, but the SBC
+ * SBC 200 kPa, t = 600, fcu 30 (f'c = 0.8 fcu = 24), fy 400, DEAD_LIVE factor: ACI 1.4, SBC 1.55 (SBC 304-CR-2018 Table 5.3.1b average of 1.4D + 1.7L, LoadCombination fix). The formulas are the same, but the SBC
  * working load is smaller (2500/1.55 = 1612.9 kN), so its plan is narrower and its numbers differ from the ACI ones below; the SBC values are listed under SBC LANE.
  *
  * GEOMETRY (see the twin tests): L = 4300, B = 2100, q = 197.75 kPa, qu = 2500/9.03 = 276.85 kPa, w = 581.4 kN/m, d = 600 - 75 - 10 = 515.
  *
  * BOTTOM (sagging at the col 1 face, M+ = 163.5 kNm -> 77.9 kNm/m): Rn = 0.326 MPa, rho = 0.00082 < rho_min.
- *   As,min = 0.0020 x 1000 x 600 = 1200 mm2/m (fy 400 < 420; SBC 304-CR-18 Table 8.6.1.1, printed).
+ *   As,min = 0.0020 x 1000 x 600 = 1200 mm2/m (fy 400 < 420; SBC 304-CR-2018 Table 8.6.1.1, printed).
  *   Bars: smallest diameter with spacing >= 100 mm (the app's own selection rule, NOT a code clause):
  *   phi12: ceil(1200/113.1) = 11 -> floor(1000/11) = 90 < 100, rejected. phi14: ceil(1200/153.94) = 8 -> 125 mm. Provided 8 x 153.94 = 1231.5 mm2/m.
  *   Whole width: ceil(2100/125) = 17 bars (derivation, not a clause: edge distance is not deducted).
@@ -48,7 +48,7 @@ import org.junit.Test
  * NOT SOURCED (stated, not filled in): (a) the whole-width counts (ceil(width/spacing), 34 transverse bars at the bottom spacing) are the app's own derivation;
  * (b) the governing strip applied over the full length is a conservative layout choice, no strip zoning is drawn (the layout of bars outside the strips is not in the references used);
  * (c) the 100 mm minimum spacing used to choose the diameter, and the max-spacing rule min(450, 3d) (SBC 7.7.2.3 gives 3h/450 for one-way slabs; not binding here, 125 << 450).
- * Flexural phi = 0.90: SBC 304-CR-18 Table 21.2.2.
+ * Flexural phi = 0.90: SBC 304-CR-2018 Table 21.2.2.
  */
 class CombinedFootingAciSbcBarCountHandCheckTest {
     private val engine = CalculatorEngine(mockk(relaxed = true))

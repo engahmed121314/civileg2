@@ -57,10 +57,10 @@ class CodeReferenceTest {
     }
 
     /**
-     * SBC 304-2018 follows the ACI 318-14 chapter layout. These assertions pin the
+     * SBC 304-CR-2018 follows the ACI 318-14 chapter layout. These assertions pin the
      * chapter pointers that were previously wrong (shear/foundations/development/
      * cover/seismic referenced the wrong chapters), verified against the official
-     * SBC 304-2018 table of contents.
+     * SBC 304-CR-2018 table of contents.
      */
     @Test
     fun `SBC refs point at the correct ACI-318-14 aligned chapters`() {

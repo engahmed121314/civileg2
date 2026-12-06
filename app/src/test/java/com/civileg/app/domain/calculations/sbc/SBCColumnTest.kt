@@ -6,7 +6,7 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * Comprehensive unit tests for SBCColumn — SBC 304-2018 column design engine.
+ * Comprehensive unit tests for SBCColumn — SBC 304-CR-2018 column design engine.
  *
  * Covers:
  *  - Axial capacity: calculateAxialCapacity happy path, validation, edge cases

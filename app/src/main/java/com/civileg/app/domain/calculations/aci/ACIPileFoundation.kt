@@ -85,7 +85,7 @@ class ACIPileFoundation : PileFoundationDesign {
         codeNotes.add("φ_flex = $PHI_FLEXURE, φ_shear = $PHI_SHEAR, φ_tied = $PHI_TIED (ACI 318 §21.2.1)")
         codeNotes.add("Load combos: 1.2D+1.6L governing, 1.4D checked (ACI 318 §5.3.1)")
         codeNotes.add("Pile Type: ${input.pileType.displayName}, Soil: ${input.soilType.displayName}")
-        codeNotes.add("Geotechnical rows and their sources (PILE-02): single-pile capacity in clay and sand from the design reference; group efficiency and block failure FHWA GEC-12 (NHI-16-009) section 7.2.2; lateral capacity FHWA GEC-9 (HIF-18-031) section 6.5 (short pile, free head, uniform soil); rock socket FHWA GEC-10 (NHI-18-024) section 10.3.5.3; settlement from the open foundation-engineering text (Eq 6.92 with the Fig 6.66 influence factor, group factor Eq 6.96). Cover = input (SBC 304-CR-18 Table 20.6.1.3.1: 75 mm cast against ground)")
+        codeNotes.add("Geotechnical rows and their sources (PILE-02): single-pile capacity in clay and sand from the design reference; group efficiency and block failure FHWA GEC-12 (NHI-16-009) section 7.2.2; lateral capacity FHWA GEC-9 (HIF-18-031) section 6.5 (short pile, free head, uniform soil); rock socket FHWA GEC-10 (NHI-18-024) section 10.3.5.3; settlement from the open foundation-engineering text (Eq 6.92 with the Fig 6.66 influence factor, group factor Eq 6.96). Cover = input (SBC 304-CR-2018 Table 20.6.1.3.1: 75 mm cast against ground)")
 
         // ── 1. Geotechnical capacity ──────────────────────────────
         val capacity = calculatePileCapacity(input)
@@ -393,7 +393,7 @@ class ACIPileFoundation : PileFoundationDesign {
 
         // PileCapInput loads are service (the geotech path compares them to the ALLOWABLE capacity);
         // factor with 1.6 = upper bound of U = 1.2D + 1.6L (ACI 318-14 5.3.1; the same 1.2D + 1.6L is printed
-        // as footnote [1] of SBC 304-CR-18 Table 5.3.1). No D/L split input, so the exact factor (1.2 to 1.6) is not applied.
+        // as footnote [1] of SBC 304-CR-2018 Table 5.3.1). No D/L split input, so the exact factor (1.2 to 1.6) is not applied.
         val lf = LF_LL
         val pu = input.axialLoad * lf
         // Column eccentricity adds a moment; momentX/Y are moments ABOUT the x/y axes (kN.m, service).
@@ -425,7 +425,7 @@ class ACIPileFoundation : PileFoundationDesign {
         // Iterate +50 mm until punching (ACI 318-14 Table 22.6.5.2), one-way shear in both directions
         // (Eq 22.5.5.1) and the rho <= 0.025 flexure limit in both directions all pass; capped at 2500 mm,
         // where the checks stay false and the result fails honestly.
-        // ACI 318-14 13.4.2.1 (= SBC 304-CR-18 13.4.2.1): the cap's effective depth of bottom reinforcement is
+        // ACI 318-14 13.4.2.1 (= SBC 304-CR-2018 13.4.2.1): the cap's effective depth of bottom reinforcement is
         // at least 300 mm, so start at d = 300.
         var capThickness = max(300.0 + input.cover + 20.0, dPile * 0.5 + 150.0)
         val maxCapThickness = 2500.0

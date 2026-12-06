@@ -7,7 +7,7 @@ import com.civileg.app.domain.calculations.base.WallOpeningDesign
  * [AciSbcWallOpeningCore]; this class only binds the ACI clause references.
  *
  * Citation copy: ACI 318M-14 PDF whose body was cross-verified clause by
- * clause against SBC 304-CR-18 (adopted from ACI 318-14); provenance caveat
+ * clause against SBC 304-CR-2018 (adopted from ACI 318-14); provenance caveat
  * noted in the task record.
  */
 class ACIWallOpening : WallOpeningDesign {

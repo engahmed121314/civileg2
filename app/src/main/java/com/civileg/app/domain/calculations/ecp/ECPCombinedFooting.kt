@@ -77,7 +77,7 @@ class ECPCombinedFooting {
         const val GAMMA_G = 1.4       // Dead load factor
         const val GAMMA_Q = 1.6       // Live load factor
         private const val MIN_THICKNESS = 300.0  // mm
-        const val MIN_COVER = 75.0       // mm - app value: SBC 304-CR-18 Table 20.6.1.3.1 cast against ground; ECP 203-2025 footing-cover clause not located
+        const val MIN_COVER = 75.0       // mm - app value: SBC 304-CR-2018 Table 20.6.1.3.1 cast against ground; ECP 203-2025 footing-cover clause not located
         // Footing min steel: ECP 203-2025 §4-2-1-2-ج Eq 4-9 (printed 4-10) via ECPFooting.minFootingSteelRatio
         private const val STEEL_DENSITY = 7850.0  // kg/m^3
     }

@@ -24,7 +24,7 @@ import kotlin.math.*
 // ============================================================================
 // PROFESSIONAL FLAT SLAB ENGINEERING DRAWING
 // v2.0 — Comprehensive Multi-View Flat Slab Detailing
-// Codes: ECP 203-2020 Ch. 6, ACI 318-19 Ch. 8 & 13, SBC 304-2018
+// Codes: ECP 203-2020 Ch. 6, ACI 318-19 Ch. 8 & 13, SBC 304-CR-2018
 // ============================================================================
 
 /**
@@ -100,12 +100,12 @@ fun ProfessionalFlatSlabDrawing(
     val codeLabel = when (designCode) {
         DesignCode.ECP -> "ECP 203-2025"
         DesignCode.SBC -> "SBC 304-CR-2018"
-        DesignCode.ACI -> "ACI 318-14 (from SBC 304-CR-18 text)"
+        DesignCode.ACI -> "ACI 318-14 (from SBC 304-CR-2018 text)"
         else -> designCode.version
     }
     val clauseRef = when (designCode) {
-        DesignCode.SBC -> "SBC 304-CR-18 §8.10"
-        DesignCode.ACI -> "ACI 318-14 §8.10 (evaluated from SBC 304-CR-18 text)"
+        DesignCode.SBC -> "SBC 304-CR-2018 §8.10"
+        DesignCode.ACI -> "ACI 318-14 §8.10 (evaluated from SBC 304-CR-2018 text)"
         else -> "ECP 203-2025 §6-2-5"
     }
     val cfg = drawingDimensionsConfig()

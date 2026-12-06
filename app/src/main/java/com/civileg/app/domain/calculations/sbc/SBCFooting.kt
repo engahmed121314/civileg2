@@ -231,7 +231,7 @@ class SBCFooting : FootingDesign {
 
     /**
      * Punching at a footing END column of a combined footing, where the footing edge can lie closer than d/2 to the column face.
-     * Critical section (SBC 304-CR-18 22.6.4.1, printed): perimeter bo minimal, not closer than d/2 to the column faces; where a
+     * Critical section (SBC 304-CR-2018 22.6.4.1, printed): perimeter bo minimal, not closer than d/2 to the column faces; where a
      * footing edge (end or side) is nearer than d/2 the section stops at that edge, alpha_s 30 with one cut edge; more cut edges are reported not assessed (22.6.5.3, printed; Table 22.6.5.2 printed); otherwise 4 sides, alpha_s = 40.
      * Vu = Pu - qu * (area enclosed by the section). Rectangular columns: cLong along the footing length, cTrans across it.
      * eOut = clear distance from the column face to the footing end edge, widthMm = footing width.
@@ -583,7 +583,7 @@ class SBCFooting : FootingDesign {
         val soilPressure = totalLoads / totalArea
         val effectiveDepth = raftThickness - getMinCover() - 10.0
         
-        // SBC 304-CR-18 13.3.4.3: the pressure distribution under a mat depends on
+        // SBC 304-CR-2018 13.3.4.3: the pressure distribution under a mat depends on
         // the soil properties, so mat moments and punching require a plate analysis with real
         // column loads and positions. The previous "max column load = 15% of total load",
         // "column size = sqrt(area)/20" and "moment = q.(sqrt(A)/3)^2/10" values are not from the
@@ -617,7 +617,7 @@ class SBCFooting : FootingDesign {
             punchingShearCheck = punchingCheck,
             isSafe = soilPressure <= soilBearingCapacity,
             warnings = listOf("SBC: raft moments and punching require a plate analysis per 13.3.4.3; result covers bearing and minimum reinforcement only / عزوم وقص اختراق اللبشة يحتاجان تحليل صفيحة حسب 13.3.4.3؛ النتيجة للتحمل والحد الأدنى للتسليح فقط"),
-            codeNotes = listOf("SBC 304-CR-18 13.3.4.3/13.3.4.4: bearing + minimum mat reinforcement only")
+            codeNotes = listOf("SBC 304-CR-2018 13.3.4.3/13.3.4.4: bearing + minimum mat reinforcement only")
         )
     }
 

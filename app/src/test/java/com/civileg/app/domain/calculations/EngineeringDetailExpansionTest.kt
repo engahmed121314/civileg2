@@ -591,7 +591,7 @@ class EngineeringDetailExpansionTest {
 
     @Test
     fun `tank SBC and ACI pages never report SAFE`() {
-        // SBC 304-CR-18 1.4.8 excludes tanks and reservoirs, and no ACI 350 reference is verified,
+        // SBC 304-CR-2018 1.4.8 excludes tanks and reservoirs, and no ACI 350 reference is verified,
         // so the SBC/ACI tank pages are generic member checks: the verdict step must read NOT ASSESSED, never SAFE.
         for (code in listOf(DesignCode.SBC, DesignCode.ACI)) {
             val r = engine.designTank(

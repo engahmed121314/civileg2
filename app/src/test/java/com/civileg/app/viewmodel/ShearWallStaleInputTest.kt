@@ -79,7 +79,7 @@ class ShearWallPdfRowsTest {
             assertFalse(code, inputs.containsKey("Clear storey height hu"))
             assertTrue(code, inputs.containsKey("f'c (cylinder)"))
             assertFalse(code, inputs.containsKey("f'cu"))
-            assertEquals(code, if (code == "ACI") "ACI 318-14 evaluated from SBC 304-CR-18 text" else "SBC", rows["Code basis"])
+            assertEquals(code, if (code == "ACI") "ACI 318-14 evaluated from SBC 304-CR-2018 text" else "SBC", rows["Code basis"])
         }
     }
 

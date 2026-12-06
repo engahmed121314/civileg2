@@ -9,7 +9,7 @@ import com.civileg.app.domain.entities.ReinforcementResult
 import kotlin.math.*
 
 /**
- * Tied-column steel design by strain compatibility. SBC 304-CR-18 follows ACI 318-14 for the clauses used
+ * Tied-column steel design by strain compatibility. SBC 304-CR-2018 follows ACI 318-14 for the clauses used
  * here (Table 21.2.2, 22.4.2.1, 25.2.3, 25.7.2), so SBCColumn runs this same path with its own cover and notes.
  */
 class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = false) : ColumnDesign {

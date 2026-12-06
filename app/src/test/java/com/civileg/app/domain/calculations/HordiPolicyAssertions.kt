@@ -8,7 +8,7 @@ import org.junit.Assert.assertTrue
 
 /**
  * The SBC and ACI hordi pages do not certify a joist by the beam table. Table 9.3.1.1 is the BEAM table,
- * and neither SBC 304-CR 2018 nor ACI 318M-14 states a deemed-to-satisfy deflection table for joists, so
+ * and neither SBC 304-CR-2018 nor ACI 318M-14 states a deemed-to-satisfy deflection table for joists, so
  * the engine computes the l/h ratio but does not count it as a code acceptance.
  *
  * A section that passes every check the engine performs therefore reads INCOMPLETE with the deflection

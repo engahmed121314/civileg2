@@ -5,7 +5,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 /**
- * SBC 304-CR-18 in-plane wall shear (11.5.4, 18.10.4). Hand algebra, entered strength used as f'c = 30.
+ * SBC 304-CR-2018 in-plane wall shear (11.5.4, 18.10.4). Hand algebra, entered strength used as f'c = 30.
  * Lw 4000, h 300, d = 0.8 Lw = 3200 (11.5.4.2), sqrt(30) = 5.477226, phi = 0.75 (Table 21.2.1), fyt = 250.
  *  Vc = 0.17 x 5.477226 x 300 x 3200 = 893.88 kN; cap 0.83 sqrt(f'c) h d = 4364.25 kN.
  */
@@ -65,7 +65,7 @@ class SBCWallShearRowTest {
     @Test
     fun unsourcedRowsAreGone() {
         val r = engine.designWall(base)
-        // Sourced rows now present (0005): flexure SBC 304-CR-18 22.2/22.4 with phi Table 21.2.2;
+        // Sourced rows now present (0005): flexure SBC 304-CR-2018 22.2/22.4 with phi Table 21.2.2;
         // axial 22.4.2.1/22.4.2.2. The unsourced slenderness and coupling rows stay gone.
         assertTrue(r.safetyChecks.any { it.name.startsWith("Flexure Mu <= phi Mn") && it.name.contains("22.4") })
         assertTrue(r.safetyChecks.any { it.name.startsWith("Axial Pu <= phi Pn,max") && it.name.contains("22.4.2.1") })

@@ -1646,8 +1646,8 @@
     <string name="tank_start_design">Design Tank Now</string>
     <string name="tank_analysis_results">Analysis Results</string>
     <string name="tank_design_unsafe">Unsafe Design</string>
-    <string name="tank_scope_banner_sbc">Scope: SBC 304-CR-18 does not apply to the design and construction of tanks and reservoirs (clause 1.4.8). The checks below are generic member checks, not a tank design.</string>
-    <string name="tank_scope_banner_aci">Scope: ACI clauses are checked only as they appear in SBC 304-CR-18, which does not apply to the design and construction of tanks and reservoirs (clause 1.4.8). Generic member checks only.</string>
+    <string name="tank_scope_banner_sbc">Scope: SBC 304-CR-2018 does not apply to the design and construction of tanks and reservoirs (clause 1.4.8). The checks below are generic member checks, not a tank design.</string>
+    <string name="tank_scope_banner_aci">Scope: ACI clauses are checked only as they appear in SBC 304-CR-2018, which does not apply to the design and construction of tanks and reservoirs (clause 1.4.8). Generic member checks only.</string>
     <string name="tank_floor_support_confirm">I confirm the floor is a slab carried on all four walls with equal fixity both ways (ECP elevated rectangular tank)</string>
     <string name="tank_design_ideal">Ideal Design</string>
     <string name="tank_wall_thickness">Wall Thickness (mm)</string>
@@ -3269,7 +3269,7 @@
     <string name="hordi_review_card_title">ECP 203-2025 partial case review</string>
     <string name="slab_fc_cylinder_label">f\'c (cylinder) (MPa)</string>
     <string name="slab_asmin_governs">As,min governs</string>
-    <string name="slab_deflection_condition_note_sbc">The deflection calculation can be skipped for a one-way slab only if (SBC 304-CR-18 7.3.1.1): the slab does not support and is not attached to partitions or other construction likely to be damaged by large deflections. A two-way slab always needs the deflection calculation.</string>
+    <string name="slab_deflection_condition_note_sbc">The deflection calculation can be skipped for a one-way slab only if (SBC 304-CR-2018 7.3.1.1): the slab does not support and is not attached to partitions or other construction likely to be damaged by large deflections. A two-way slab always needs the deflection calculation.</string>
     <string name="slab_price_concrete">Concrete price per m³ (optional)</string>
     <string name="slab_price_steel">Steel price per kg (optional)</string>
     <string name="slab_cost_enter_prices">Enter unit prices</string>
@@ -3333,7 +3333,7 @@
     <string name="fs_calculating">Calculating...</string>
     <string name="fs_bbs_not_issued">Bar bending schedule and steel quantity NOT ISSUED: %1$s</string>
     <string name="fs_bbs_incomplete_exclusions">INCOMPLETE schedule, totals exclude: %1$s</string>
-    <string name="fs_aci_from_sbc_note">ACI 318-14 evaluated from SBC 304-CR-18 text</string>
+    <string name="fs_aci_from_sbc_note">ACI 318-14 evaluated from SBC 304-CR-2018 text</string>
     <string name="fs_warnings_title">Warnings</string>
     <string name="pile_calc_steps_title">Pile Calculation Steps</string>
     <string name="pile_bbs_title">Pile Bar Bending Schedule</string>

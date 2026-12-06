@@ -5,7 +5,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 /**
- * ACI 318M-14 / SBC 304-CR-18 second-order magnification on the live column path (SBC 6.6.4.4.4b, 6.6.4.5.2,
+ * ACI 318M-14 / SBC 304-CR-2018 second-order magnification on the live column path (SBC 6.6.4.4.4b, 6.6.4.5.2,
  * 6.6.4.5.4, 6.2.6). Nonsway, k = 1.0, Cm = 1.0, beta_dns = 1.0.
  *
  * Hand case: 300 x 400, fcu 30 (f'c 24), 8 D16 (As 1608.5), SBC cover 50 + tie 10 -> d' 60, d - d' = 280, Lu 6000,

@@ -132,8 +132,8 @@ fun ProfessionalBeamDrawing(
     // ── Code-reference annotation ──────────────────────────────────────────
     // ECP 203-2020: φ = 0.87, γ_c = 1.5, γ_s = 1.15, lever arm z = 0.87d
     // ACI 318-19:  φ = 0.90, strength reduction factor, z = 0.9d
-    // SBC 304-2018: adopts ACI φ factors with SBC load combinations
-    val codeLabel = designCode.version  // e.g. "ECP 203-2020", "ACI 318-19", "SBC 304-2018"
+    // SBC 304-CR-2018: adopts ACI φ factors with SBC load combinations
+    val codeLabel = designCode.version  // e.g. "ECP 203-2020", "ACI 318-19", "SBC 304-CR-2018"
     // ── Responsive config ──────────────────────────────────────────────────
     val cfg = drawingDimensionsConfig()
 

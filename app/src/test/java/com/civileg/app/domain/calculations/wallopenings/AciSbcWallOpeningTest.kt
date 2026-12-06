@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Hand-calc verified tests for the ACI 318M-14 / SBC 304-CR-18 wall-opening lanes.
+ * Hand-calc verified tests for the ACI 318M-14 / SBC 304-CR-2018 wall-opening lanes.
  * Every expected number is derived below from the cited printed page.
  *
  * Common beam-case inputs (test 1 / 4 / 6):

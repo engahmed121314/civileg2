@@ -129,8 +129,8 @@ class TankViewModel @Inject constructor(
                 "CRACK WIDTH CHECK NOT COMPUTED (NO LOCATED CLAUSE).".takeIf { !rectangular }
             )
             com.civileg.app.domain.entities.DesignCode.SBC -> listOf(
-                "FLUID LOAD FACTOR 1.4: SBC 304-CR-18 5.3.7(a).",
-                "SBC 304-CR-18 1.4.8 EXCLUDES TANKS: TANK-SPECIFIC RULES NOT ASSESSED."
+                "FLUID LOAD FACTOR 1.4: SBC 304-CR-2018 5.3.7(a).",
+                "SBC 304-CR-2018 1.4.8 EXCLUDES TANKS: TANK-SPECIFIC RULES NOT ASSESSED."
             )
             else -> listOf(
                 "FLUID LOAD FACTOR 1.4: ACI 318-14 5.3.7(a).",

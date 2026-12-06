@@ -21,7 +21,7 @@ import kotlin.math.*
 // ============================================================================
 // PROFESSIONAL HORDI (ONE-WAY RIBBED) SLAB ENGINEERING DRAWING
 // v2.0 — Comprehensive Multi-View Structural Detailing
-// Codes: ECP 203-2025 Ch. 6, ACI 318-19 Ch. 8, SBC 304-2018
+// Codes: ECP 203-2025 Ch. 6, ACI 318-19 Ch. 8, SBC 304-CR-2018
 // ============================================================================
 
 /**

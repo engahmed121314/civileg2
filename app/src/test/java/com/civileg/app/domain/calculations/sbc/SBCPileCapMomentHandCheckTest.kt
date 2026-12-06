@@ -8,10 +8,10 @@ import org.junit.Test
 /**
  * SBC pile cap with column moments: Rmax = P/n + (|Mx|+|My|)*xMax/Sum(x^2).
  * Case: 4 piles D600 @1800, col 400x400, P=2000 service, Mx=50, fcu=30 entered as f'c = 30, fy=400, cover=75.
- * PILE-LF-1: service load factored with 1.7, the upper bound of SBC 304-CR-18 Table 5.3.1b (U = 1.4D + 1.7L,
+ * PILE-LF-1: service load factored with 1.7, the upper bound of SBC 304-CR-2018 Table 5.3.1b (U = 1.4D + 1.7L,
  * printed; no D/L split input). Was 1.6.
  *   Pu=3400, P/n=850; muX=85, xMax=0.9, Sum(x^2)=3.24 -> Rmax = 850 + 85*0.9/3.24 = 873.611 kN
- *   CAP-THICK-1 + CAP-SHEAR-1 (SBC 304-CR-18 13.4.2.5 printed): the pile row at 900 mm straddles
+ *   CAP-THICK-1 + CAP-SHEAR-1 (SBC 304-CR-2018 13.4.2.5 printed): the pile row at 900 mm straddles
  *   the section at 200+d; fraction = (900-200-d+300)/600 while it straddles.
  *   Capacity stress 0.75*0.33*sqrt(30) = 1.3556 MPa (Table 22.6.5.2 printed). At t=700 (d=605, bo=4040) punching
  *   3400e3/(4040*605) = 1.3911 > 1.3556 fails; at t=750 (d=655, bo=4220) 3400e3/(4220*655) = 1.2301 passes, so t = 750.

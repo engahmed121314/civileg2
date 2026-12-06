@@ -9,7 +9,7 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * Unit tests for Doubly Reinforced Beam Design (ECP 203-2020, ACI 318-19, SBC 304-2018).
+ * Unit tests for Doubly Reinforced Beam Design (ECP 203-2020, ACI 318-19, SBC 304-CR-2018).
  * Tests verify compression steel calculation when moment exceeds singly reinforced capacity.
  */
 class DoublyReinforcedBeamTest {

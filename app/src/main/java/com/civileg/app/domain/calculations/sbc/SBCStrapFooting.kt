@@ -21,7 +21,7 @@ import kotlin.math.sqrt
 class SBCStrapFooting : StrapFootingDesign {
 
     companion object {
-        // SBC 304-CR-18 Table 5.3.1, Eq (5.3.1b): U = 1.4.D + 1.7.L (+ 0.5(Lr or R)).
+        // SBC 304-CR-2018 Table 5.3.1, Eq (5.3.1b): U = 1.4.D + 1.7.L (+ 0.5(Lr or R)).
         // 1.2.D + 1.6.L is allowed only with approved special inspection (note [1]).
         private const val LF_DEAD = 1.4
         private const val LF_LIVE = 1.7
@@ -45,7 +45,7 @@ class SBCStrapFooting : StrapFootingDesign {
         InputGuard.nonNegative("column2Width", inputs.column2Width)
 
         // ── حقن معاملات تحميل SBC 304 جدول 5.3.1 (ص 31) ──
-        // SBC 304-CR-18 works on f'c = 0.8 fcu (same as SBCFooting); the engine's legacy paths use fcu directly with no phi,
+        // SBC 304-CR-2018 works on f'c = 0.8 fcu (same as SBCFooting); the engine's legacy paths use fcu directly with no phi,
         // which overstated every capacity. Hooks below put phi and f'c in.
         val fcPrime = 0.8 * inputs.fcu
         val phiShear = 0.75
@@ -56,7 +56,7 @@ class SBCStrapFooting : StrapFootingDesign {
         val codeInputs = inputs.copy(
             deadLoadFactor = LF_DEAD,
             liveLoadFactor = LF_LIVE,
-            // Two-way shear, SBC 304-CR-18 Table 22.6.5.2: vc = least of 0.33, 0.17(1+2/beta), 0.083(2+alpha_s d/b0), times sqrt(f'c);
+            // Two-way shear, SBC 304-CR-2018 Table 22.6.5.2: vc = least of 0.33, 0.17(1+2/beta), 0.083(2+alpha_s d/b0), times sqrt(f'c);
             // alpha_s = 40 interior, 30 edge (22.6.5.3). Returned as phi*vc (phi = 0.75).
             punchingQcup = { _, d, b0, colB, colT, edge ->
                 val beta = max(colB, colT) / min(colB, colT).coerceAtLeast(1.0)
@@ -73,7 +73,7 @@ class SBCStrapFooting : StrapFootingDesign {
             },
             // One-way shear, 22.5.5.1: phi*0.17*sqrt(f'c)
             beamQcu = phiShear * 0.17 * sqrt(fcPrime),
-            // As,min on gross area, SBC 304-CR-18 Table 8.6.1.1: 0.0020 for fy<420, max(0.0018*420/fy, 0.0014) for fy>=420 (same rule as SBCFooting)
+            // As,min on gross area, SBC 304-CR-2018 Table 8.6.1.1: 0.0020 for fy<420, max(0.0018*420/fy, 0.0014) for fy>=420 (same rule as SBCFooting)
             footingMinSteelRatio = if (inputs.fy < 420.0) 0.0020 else max(0.0018 * 420.0 / inputs.fy, 0.0014),
             beamRnMax = rnBal  // phi*Mn/(b d^2) of the balanced section (as the field doc says); was built from fcu
         )

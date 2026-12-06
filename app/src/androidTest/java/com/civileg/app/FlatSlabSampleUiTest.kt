@@ -54,7 +54,7 @@ class FlatSlabSampleUiTest {
         }
         k.step("1-aci") {
             k.tapClickable(hasText("ACI 318")); design("1a")
-            k.expect("1a", "99%", "931.6 / 708.0 kN", "1.52", "ACI 318-14 evaluated from SBC 304-CR-18 text")
+            k.expect("1a", "99%", "931.6 / 708.0 kN", "1.52", "ACI 318-14 evaluated from SBC 304-CR-2018 text")
         }
         k.step("2-ecp-unsafe") {
             k.tapClickable(hasText("ECP 203")); k.setField("Slab Thk (mm)", "150"); design("2")

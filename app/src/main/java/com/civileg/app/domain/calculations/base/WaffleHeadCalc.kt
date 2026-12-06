@@ -7,7 +7,7 @@ import kotlin.math.sqrt
 /**
  * Punching shear at the solid head of a waffle slab (interior column).
  *
- * Effective depth: d = total depth - 20 mm cover - 1.5 x 16 mm bar (average of two layers, SBC 304-CR-18 22.6.2.1);
+ * Effective depth: d = total depth - 20 mm cover - 1.5 x 16 mm bar (average of two layers, SBC 304-CR-2018 22.6.2.1);
  * the 16 mm bar is the app's assumption because the head steel is not designed here.
  * Critical section d/2 from the column face: bo = 4 c + 4 d (ECP 203-2025; SBC 22.6.4.1). The section must lie inside
  * the solid head: head size >= c + d, otherwise the outer section in the ribbed zone would govern and is not computed (unsafe).

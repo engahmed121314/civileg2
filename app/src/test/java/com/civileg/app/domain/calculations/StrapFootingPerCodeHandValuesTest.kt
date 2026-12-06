@@ -11,7 +11,7 @@ import org.junit.Test
 
 /**
  * Per-code hand values for one fixed input (replaces the "ACI and SBC share thickness" guard).
- * P1 = 500, P2 = 300 kN, c-c 4.0 m, columns 300 x 500, SBC 150 kPa, fcu 25, fy 360, cover 75, load factor max(gD, gL) = 1.6 in the ECP and ACI lanes and 1.7 in the SBC lane (SBC 304-CR-18 Table 5.3.1b).
+ * P1 = 500, P2 = 300 kN, c-c 4.0 m, columns 300 x 500, SBC 150 kPa, fcu 25, fy 360, cover 75, load factor max(gD, gL) = 1.6 in the ECP and ACI lanes and 1.7 in the SBC lane (SBC 304-CR-2018 Table 5.3.1b).
  * Statics, common to all codes: x1 = 0.25, c1 = 0.75, L1 = 1.50, R1 = 500*4/3.5 = 571.43, R2 = 228.57, B1 = 2.55, B2 = 1.40,
  *   qu1 = 571.43*1.6/(1.5*2.55) = 239.03 kPa, qu2 = 228.57*1.6/1.96 = 186.59 kPa, Mu1 = max(239.03*1.0^2/2, 239.03*(2.55-0.3)^2/8) = 151.26 kN.m/m, Mu2 = 18.89.
  * Footing 1 (edge column, 3-sided perimeter): the thickness is the smallest d (10 mm steps) with phi*vc*bo*d >= Pu - qu*A_in, rounded up to 25 mm after +75.

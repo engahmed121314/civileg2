@@ -84,7 +84,7 @@ class ACIDoublyReinforcedBeam {
         tensionBarDia: Int = 20,
         compBarDia: Int = 16
     ): DoublyReinforcedBeamResult {
-        // Bars are laid out by the section width via BeamBarLayout (SBC 304-CR 2018 25.2.1 and 25.2.2 clear spacing
+        // Bars are laid out by the section width via BeamBarLayout (SBC 304-CR-2018 25.2.1 and 25.2.2 clear spacing
         // and layer gap; the design reference row limits are ECP only and are not applied here). When the bars need more than one
         // row the steel centroid moves: d and d' change and the whole design is repeated with them until the counts settle.
         val code = BeamBarLayout.Code.SBC_ACI

@@ -566,7 +566,7 @@ fun SlabScreen(
                 if (res.code == DesignCode.ACI) {
                     item {
                         Card(modifier = Modifier.fillMaxWidth()) {
-                            AppText("ACI 318-14 evaluated from SBC 304-CR-18 text", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(12.dp))
+                            AppText("ACI 318-14 evaluated from SBC 304-CR-2018 text", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(12.dp))
                         }
                     }
                 }

@@ -165,7 +165,7 @@ class RetainingWallViewModel @Inject constructor(
             minBearingKpa = currentResult.minBearingPressure,
             codeRefs = when (currentResult.code) {
                 com.civileg.app.domain.entities.DesignCode.ECP -> listOf("COVER ${"%.0f".format(currentResult.coverMm)} mm EARTH CONTACT: APP VALUE, ECP 203 CLAUSE NOT VERIFIED.")
-                com.civileg.app.domain.entities.DesignCode.SBC -> listOf("COVER ${"%.0f".format(currentResult.coverMm)} mm EARTH CONTACT: SBC 304-CR-18 TABLE 20.6.1.3.1 (ACI 318-14 NUMBERING).")
+                com.civileg.app.domain.entities.DesignCode.SBC -> listOf("COVER ${"%.0f".format(currentResult.coverMm)} mm EARTH CONTACT: SBC 304-CR-2018 TABLE 20.6.1.3.1 (ACI 318-14 NUMBERING).")
                 else -> listOf("COVER ${"%.0f".format(currentResult.coverMm)} mm CAST AGAINST GROUND: ACI 318-14 TABLE 20.6.1.3.1.")
             } + listOf("FS LIMITS AND PASSIVE REDUCTION ARE APP VALUES, NOT CODE CLAUSES.")
         )

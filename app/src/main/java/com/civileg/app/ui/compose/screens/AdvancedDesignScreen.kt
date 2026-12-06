@@ -1423,7 +1423,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
         CodeChips(
             options = DesignCode.entries,
             selected = form.slabCode,
-            label = { if (form.slabKind == SlabKind.WAFFLE && it == DesignCode.ACI) "ACI 318-14 evaluated from SBC 304-CR-18 text" else it.name },
+            label = { if (form.slabKind == SlabKind.WAFFLE && it == DesignCode.ACI) "ACI 318-14 evaluated from SBC 304-CR-2018 text" else it.name },
             onSelected = { form.slabCode = it }
         )
         Spacer(Modifier.height(8.dp))

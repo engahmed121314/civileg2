@@ -106,7 +106,7 @@ class SBCShearWall : ShearWallDesign {
         if (Lw < 5 * bw) warnings.add("SBC: Wall length < 5× thickness — may behave as a column")
         if (bw < 150.0) warnings.add("SBC: Wall thickness < 150mm — minimum recommended")
 
-        // ── 1-2. Flexure and axial: SBC 304-CR-18 22.2 / 22.4 / 21.2 (see sbcFlexure) ──
+        // ── 1-2. Flexure and axial: SBC 304-CR-2018 22.2 / 22.4 / 21.2 (see sbcFlexure) ──
         val sbcFlex = sbcFlexure(input)
         val flexRes = sbcFlex.result
         val c = flexRes?.c ?: Double.NaN
@@ -118,7 +118,7 @@ class SBCShearWall : ShearWallDesign {
             safetyChecks.add(ShearWallSafetyCheck("Flexure Mu <= phi Mn (SBC 22.4)", input.bendingMoment, it.phiMn, "kN.m", it.mnOk))
             safetyChecks.add(ShearWallSafetyCheck("Axial Pu <= phi Pn,max (SBC 22.4.2.1)", input.axialLoad, it.phiPnMax, "kN", it.axialOk))
             codeNotes.add(String.format(
-                "Flexure (SBC 304-CR-18 22.2/22.4, 21.2.2): c = %.1f mm, a = beta1 c = %.1f mm, phi = %.3f, phi Mn = %.1f kN.m (Mu = %.1f), phi Pn,max = 0.65 x 0.80 Po = %.0f kN. Entered strength used as f'c.",
+                "Flexure (SBC 304-CR-2018 22.2/22.4, 21.2.2): c = %.1f mm, a = beta1 c = %.1f mm, phi = %.3f, phi Mn = %.1f kN.m (Mu = %.1f), phi Pn,max = 0.65 x 0.80 Po = %.0f kN. Entered strength used as f'c.",
                 it.c, it.a, it.phi, it.phiMn, input.bendingMoment, it.phiPnMax))
         }
 
@@ -137,7 +137,7 @@ class SBCShearWall : ShearWallDesign {
         val (VcNominal, _) = calculateShearStrength(input)
 
         // Horizontal reinforcement
-        // Sourced in-plane shear (SBC 304-CR-18 11.5.4 / 18.10.4). Replaces the former Shear row.
+        // Sourced in-plane shear (SBC 304-CR-2018 11.5.4 / 18.10.4). Replaces the former Shear row.
         val sbcShear = sbcWallShear(input)
         val horzRebar = sbcShear?.rebar ?: designHorizontalReinforcement(input, VcNominal, d)
         val unassessed = mutableListOf<String>()
@@ -223,7 +223,7 @@ class SBCShearWall : ShearWallDesign {
         val mnOk: Boolean, val axialOk: Boolean, val rebar: RebarResult)
     internal class SbcFlex(val result: SbcFlexResult?, val reason: String?)
 
-    /** beta1, SBC 304-CR-18 Table 22.2.2.4.3: 0.85 up to 28 MPa, 0.85 - 0.05 (f'c - 28)/7 to 55, then 0.65. */
+    /** beta1, SBC 304-CR-2018 Table 22.2.2.4.3: 0.85 up to 28 MPa, 0.85 - 0.05 (f'c - 28)/7 to 55, then 0.65. */
     internal fun sbcBeta1(fc: Double): Double = when {
         fc <= 28.0 -> 0.85
         fc < 55.0 -> 0.85 - 0.05 * (fc - 28.0) / 7.0
@@ -270,7 +270,7 @@ class SBCShearWall : ShearWallDesign {
     }
 
     /**
-     * Wall flexure and axial, SBC 304-CR-18 (entered strength used as f'c): 22.2.2.1 (eps_cu 0.003), 22.2.2.4 (0.85 f'c over
+     * Wall flexure and axial, SBC 304-CR-2018 (entered strength used as f'c): 22.2.2.1 (eps_cu 0.003), 22.2.2.4 (0.85 f'c over
      * a = beta1 c), 20.2.2.2 (Es 200000 MPa), 22.4.2 (Pn,max = 0.80 Po, Po = 0.85 f'c (Ag - Ast) + fy Ast, ties), 21.2.2 (phi).
      * Rectangular ORDINARY walls only: for special walls the end-steel placement is not specified, flanged walls are not modelled.
      * Vertical steel is chosen here: rho_l >= 0.0025 (11.6.2 a), spacing <= min(3h, 450, lw/3) (11.7.2.1), two curtains,
@@ -350,7 +350,7 @@ class SBCShearWall : ShearWallDesign {
     )
 
     /**
-     * In-plane wall shear, SBC 304-CR-18. The entered strength is used as f'c (SBC 304 is cylinder based and gives
+     * In-plane wall shear, SBC 304-CR-2018. The entered strength is used as f'c (SBC 304 is cylinder based and gives
      * no cube conversion); normal weight concrete, lambda = 1; fyt = fyv (no gamma_s in SBC 304); d = 0.8 lw (11.5.4.2);
      * phi = 0.75 (Table 21.2.1 b); h = wall thickness; Av = both curtains per spacing.
      *  ORDINARY: 11.5.4: Vn = Vc + Vs (11.5.4.4), Vc = 0.17 lambda sqrt(f'c) h d, compression (11.5.4.5, Table 11.5.4.6 a),
@@ -398,7 +398,7 @@ class SBCShearWall : ShearWallDesign {
         val vn = if (ordinary) min(vc + vs, capVn)
                  else min(acv * (alphaC * rootFc + rhoT * fyt) / 1000.0, capVn)
         val phiVn = PHI_SHEAR * vn
-        val ref = if (ordinary) "SBC 304-CR-18 11.5.4" else "SBC 304-CR-18 18.10.4"
+        val ref = if (ordinary) "SBC 304-CR-2018 11.5.4" else "SBC 304-CR-2018 18.10.4"
         val note = String.format(
             "Wall shear, %s: d = 0.8 lw = %.0f mm, Vn = %.1f kN (cap %.1f kN), phi*Vn(0.75) = %.1f kN vs Vu = %.1f kN. Entered strength used as f'c, lambda = 1.",
             ref, d, vn, capVn, phiVn, vu)

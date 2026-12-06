@@ -8,12 +8,12 @@ import kotlin.math.sqrt
 
 /**
  * Solid slab strength design for the SBC and ACI paths of the solid slab page.
- * Every rule below is from SBC 304-CR-2018 (clause numbers as printed). The ACI path uses the same text and carries the label "ACI 318-14 evaluated from SBC 304-CR-18 text".
+ * Every rule below is from SBC 304-CR-2018 (clause numbers as printed). The ACI path uses the same text and carries the label "ACI 318-14 evaluated from SBC 304-CR-2018 text".
  * Units: mm, N/mm2 (MPa), kN, per metre width (b = 1000 mm). f'c is the cylinder strength entered on the page (no cube conversion).
  */
 object SbcSolidSlab {
     const val B = 1000.0
-    /** SBC 304-CR-18 Table 20.6.1.3.1: slabs not exposed to weather or ground, bars Dia 36 and smaller: 20 mm. */
+    /** SBC 304-CR-2018 Table 20.6.1.3.1: slabs not exposed to weather or ground, bars Dia 36 and smaller: 20 mm. */
     const val COVER_NOT_EXPOSED = 20.0
     private const val ES = 200000.0            // 20.2.2.2
     private const val PHI_SHEAR = 0.75         // Table 21.2.1 (b)
@@ -59,7 +59,7 @@ object SbcSolidSlab {
         return Exemption(h >= hMin, h, hMin, "mm", "Table 7.3.1.1 simply supported l/20 x (0.4 + fy/700) (7.3.1.1.1): h = ${"%.0f".format(java.util.Locale.US, h)} mm vs ${"%.1f".format(java.util.Locale.US, hMin)} mm; below the limit means 8.3.2/24.2 deflection must be calculated, not a failure")
     }
 
-    /** 22.5.6.1 with Nu = 0 (the 22.5.5.1 equation printed in SBC 304-CR-18 shows only the limit Vu <= phi(Vc + 0.66 sqrt(f'c) b d), lambda = 1 (normal weight), phi = 0.75 (Table 21.2.1 b), kN/m. */
+    /** 22.5.6.1 with Nu = 0 (the 22.5.5.1 equation printed in SBC 304-CR-2018 shows only the limit Vu <= phi(Vc + 0.66 sqrt(f'c) b d), lambda = 1 (normal weight), phi = 0.75 (Table 21.2.1 b), kN/m. */
     fun phiVc(fc: Double, d: Double): Double = PHI_SHEAR * 0.17 * sqrt(fc) * B * d / 1000.0
 
     data class Flexure(val asReq: Double, val d: Double, val epsT: Double, val phi: Double, val ok: Boolean, val note: String)

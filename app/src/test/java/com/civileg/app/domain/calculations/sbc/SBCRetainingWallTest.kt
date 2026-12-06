@@ -7,7 +7,7 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * Comprehensive unit tests for SBCRetainingWall — SBC 304-2018 retaining wall design engine.
+ * Comprehensive unit tests for SBCRetainingWall — SBC 304-CR-2018 retaining wall design engine.
  *
  * Covers:
  *  - designRetainingWall: happy path, validation, edge cases

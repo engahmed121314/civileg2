@@ -29,7 +29,7 @@ import kotlin.math.*
 class SBCBeam : BeamDesign {
 
     companion object {
-        // ── SBC 304-CR-18 strength reduction factors: Table 21.2.1 / Table 21.2.2 ──
+        // ── SBC 304-CR-2018 strength reduction factors: Table 21.2.1 / Table 21.2.2 ──
         private const val PHI_FLEXURE = 0.9       // Table 21.2.2: tension-controlled, eps_t >= 0.005 (p.169)
         private const val PHI_SHEAR = 0.75        // Table 21.2.1 (b): shear (p.169)
         private const val PHI_COMPRESSION = 0.65  // Table 21.2.2: compression-controlled, tied ("Other") (p.169)
@@ -55,7 +55,7 @@ class SBCBeam : BeamDesign {
         // ── SBC 304 قيم افتراضية سعودية ──
         private const val DEFAULT_FCU = 30.0       // MPa — أكثر درجات الخرسانة شيوعاً في السعودية
         private const val DEFAULT_FY = 420.0      // MPa — Grade 60 (السعودي)
-        private const val MAX_SHEAR_SPACING = 600.0  // mm — SBC 304-CR-18 Table 9.7.6.2.2
+        private const val MAX_SHEAR_SPACING = 600.0  // mm — SBC 304-CR-2018 Table 9.7.6.2.2
     }
 
     // ══════════════════════════════════════════════════════════════════════
@@ -125,7 +125,7 @@ class SBCBeam : BeamDesign {
 
         // ── اختيار الأسياخ (مقاسات السوق السعودي) ──
         val availableBars = listOf(12.0, 16.0, 19.0, 22.0, 25.0, 29.0, 32.0)
-        // Bar choice and layout by width: SBC 304-CR 2018 25.2.1 and 25.2.2 via BeamBarLayout; d moves to the steel centroid.
+        // Bar choice and layout by width: SBC 304-CR-2018 25.2.1 and 25.2.2 via BeamBarLayout; d moves to the steel centroid.
         val BL = com.civileg.app.domain.calculations.beam.BeamBarLayout
         fun candidate(dia: Double) = BL.candidate(com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.SBC_ACI, width, dia, astRequired, effectiveDepth, getMinCover(), 10.0, designMoment) { d, ast ->
             val aC = if (fc > 0) ast * fy / (0.85 * fc * width) else 0.0
@@ -223,7 +223,7 @@ class SBCBeam : BeamDesign {
     )
 
     /**
-     * @param grossAreaMm2 Ag of SBC 304-CR-18 22.5.6.1 = width x overall depth. The
+     * @param grossAreaMm2 Ag of SBC 304-CR-2018 22.5.6.1 = width x overall depth. The
      * interface does not carry the overall depth, so callers that know it pass Ag here; without it no
      * axial boost is applied and a warning says so (no area is guessed).
      */
@@ -254,7 +254,7 @@ class SBCBeam : BeamDesign {
         // ── تحويل المقاومة ──
         val fc = 0.8 * fcu
 
-        // ── Concrete shear — SBC 304-CR-18 22.5.6.1:
+        // ── Concrete shear — SBC 304-CR-2018 22.5.6.1:
         // Vc = 0.17 (1 + Nu/(14 Ag)) λ sqrt(f'c) bw d, Nu positive in compression. With Nu = 0 this is
         // the Vc of 22.5.5.1; the supplied copy prints 22.5.5.1 as Vu <= phi (Vc + 0.66 sqrt(f'c) bw d),
         // which is the 22.5.1.2 limit and a misprint for Vc = 0.17 lambda sqrt(f'c) bw d.
@@ -273,15 +273,15 @@ class SBCBeam : BeamDesign {
 
         val phiVc = PHI_SHEAR * VcWithAxial / 1000  // kN
 
-        // Yield strength of shear reinforcement is capped at 420 MPa: SBC 304-CR-18 22.5.3.3 with 20.2.2.4 and Table 20.2.2.4a (verified
+        // Yield strength of shear reinforcement is capped at 420 MPa: SBC 304-CR-2018 22.5.3.3 with 20.2.2.4 and Table 20.2.2.4a (verified
         // on the SBC text). The raw fy was used before, which designed 16% too little steel at fy 500 and then failed the review's own
         // capacity check (which already caps at 420).
         val fyt = minOf(fy, 420.0)
-        if (fy > 420.0) warnings.add("fy ${fy.toInt()} MPa exceeds 420 MPa: the shear design used 420 MPa for the stirrups (SBC 304-CR-18 22.5.3.3)")
+        if (fy > 420.0) warnings.add("fy ${fy.toInt()} MPa exceeds 420 MPa: the shear design used 420 MPa for the stirrups (SBC 304-CR-2018 22.5.3.3)")
 
         var requiredStirrups = 0.0
         if (Vu / 1000 > phiVc / 2) {
-            // ── Minimum shear reinforcement — SBC 304-CR-18 9.6.3.1 / 9.6.3.3, printed pp.68-69:
+            // ── Minimum shear reinforcement — SBC 304-CR-2018 9.6.3.1 / 9.6.3.3, printed pp.68-69:
             // Av,min/s = max(0.062 sqrt(f'c) bw/fy, 0.35 bw/fy)
             val minAv_s = max(
                 0.062 * sqrt(fc) * width / fyt,
@@ -289,13 +289,13 @@ class SBCBeam : BeamDesign {
             ) * 1000  // mm²/m
 
             if (Vu / 1000 > phiVc) {
-                // ── Required shear reinforcement — SBC 304-CR-18 22.5.10 onward ──
+                // ── Required shear reinforcement — SBC 304-CR-2018 22.5.10 onward ──
                 val Vs = (Vu / 1000 - phiVc) / PHI_SHEAR  // kN
                 requiredStirrups = Vs * 1000 / (fyt * effectiveDepth.coerceAtLeast(1.0)) * 1000  // mm²/m
                 requiredStirrups = max(requiredStirrups, minAv_s)
             } else {
                 requiredStirrups = minAv_s
-                warnings.add("SBC 304-CR-18 9.6.3.3: minimum shear reinforcement applied")
+                warnings.add("SBC 304-CR-2018 9.6.3.3: minimum shear reinforcement applied")
             }
         }
 
@@ -306,7 +306,7 @@ class SBCBeam : BeamDesign {
         // ── حساب التباعد ──
         var stirrupSpacing = if (requiredStirrups > 0) stirrupArea * 1000 / requiredStirrups else getMaxShearSpacing()
 
-        // ── Spacing limits — SBC 304-CR-18 9.7.6.2.2 and Table 9.7.6.2.2 ──
+        // ── Spacing limits — SBC 304-CR-2018 9.7.6.2.2 and Table 9.7.6.2.2 ──
         val maxVsLimit = 0.33 * sqrt(fc) * width * effectiveDepth / 1000
         val VsActual = if (Vu / 1000 > phiVc) (Vu / 1000 - phiVc) / PHI_SHEAR else 0.0
 
@@ -318,13 +318,13 @@ class SBCBeam : BeamDesign {
         stirrupSpacing = minOf(stirrupSpacing, maxSpacing1, getMaxShearSpacing())
         stirrupSpacing = max(stirrupSpacing, 50.0)
 
-        // ── Shear limit — SBC 304-CR-18 22.5.1.2 ──
+        // ── Shear limit — SBC 304-CR-2018 22.5.1.2 ──
         val maxVs = 0.66 * sqrt(fc) * width * effectiveDepth / 1000
         val maxShearCapacity = phiVc + PHI_SHEAR * maxVs
         var isSafe = (Vu / 1000) <= maxShearCapacity
 
         if (!isSafe) {
-            warnings.add("SBC 304-CR-18 22.5.1.2: shear exceeds the section limit — increase the section or fcu")
+            warnings.add("SBC 304-CR-2018 22.5.1.2: shear exceeds the section limit — increase the section or fcu")
         }
 
         // ── متطلبات القص الزلزالية — SBC 304 §18.5 ──
@@ -351,7 +351,7 @@ class SBCBeam : BeamDesign {
         }
 
         codeNotes.add(CodeReference.SBC.BEAM_SHEAR)
-        codeNotes.add("SBC 304-CR-18 22.5.6.1: Vc = ${String.format("%.1f", Vc / 1000)} kN, φVc = ${String.format("%.1f", phiVc)} kN")
+        codeNotes.add("SBC 304-CR-2018 22.5.6.1: Vc = ${String.format("%.1f", Vc / 1000)} kN, φVc = ${String.format("%.1f", phiVc)} kN")
 
         return ShearReinforcementResult(
             concreteShearCapacity = VcWithAxial / 1000,
@@ -391,7 +391,7 @@ class SBCBeam : BeamDesign {
             SupportCondition.CANTILEVER -> 8.0
         }
 
-        // SBC 304-CR-18 9.3.1.1.1: for fy other than 420 MPa the expressions in
+        // SBC 304-CR-2018 9.3.1.1.1: for fy other than 420 MPa the expressions in
         // Table 9.3.1.1 (minimum depth h = l/base) are multiplied by (0.4 + fy/700), so the allowed
         // l/h is DIVIDED by the factor (the previous code multiplied it, which loosened the limit).
         // Table 9.3.1.1 itself is missing from the supplied copy: only 9.3.1.1 (p.66) and 9.3.1.1.3
@@ -411,8 +411,8 @@ class SBCBeam : BeamDesign {
             ratio = ratio,
             isSafe = ratio <= 1.0,
             recommendation = if (ratio > 1.0)
-                "SBC 304-CR-18 9.3.1.1: h below the Table 9.3.1.1 limit; increase the depth or compute the deflection per 9.3.2"
-                else "SBC 304-CR-18 9.3.1.1: span/depth within the Table 9.3.1.1 limit"
+                "SBC 304-CR-2018 9.3.1.1: h below the Table 9.3.1.1 limit; increase the depth or compute the deflection per 9.3.2"
+                else "SBC 304-CR-2018 9.3.1.1: span/depth within the Table 9.3.1.1 limit"
         )
     }
 
@@ -472,7 +472,7 @@ class SBCBeam : BeamDesign {
         compressionSteelDia: Double = 16.0,
         d_prime: Double = 50.0 // mm
     ): DoublyReinforcedResult {
-        // Bars are laid out by the width in rows via BeamBarLayout (SBC 304-CR 2018 25.2.1 and 25.2.2 clear spacing; 3-row cap is an app limit). More than one row moves the
+        // Bars are laid out by the width in rows via BeamBarLayout (SBC 304-CR-2018 25.2.1 and 25.2.2 clear spacing; 3-row cap is an app limit). More than one row moves the
         // steel centroid: d and d' change and the design is repeated until the counts settle (same method as the doubly engines).
         val code = BeamBarLayout.Code.SBC_ACI
         var dShift = 0.0

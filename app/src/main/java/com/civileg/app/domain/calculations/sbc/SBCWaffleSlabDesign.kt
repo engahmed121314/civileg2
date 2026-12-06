@@ -5,7 +5,7 @@ import com.civileg.app.domain.SafetyCheckItem
 import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.entities.*
 
-/** SBC 304-CR-18. Full panel design remains unassessed. */
+/** SBC 304-CR-2018. Full panel design remains unassessed. */
 class SBCWaffleSlabDesign : WaffleSlabDesign {
     override fun design(input: WaffleSlabDesign.WaffleSlabInput): WaffleSlabDesign.WaffleSlabResult {
         // The same input guards the ECP path applies. The matrix run showed a clear cover deeper than the rib accepted here.
@@ -42,7 +42,7 @@ class SBCWaffleSlabDesign : WaffleSlabDesign {
         WaffleSlabDesign.SolidHeadDesignResult(RebarResult(0,0,0,0.0,0.0,0.0), checkPunchingShear(fcu,fy,solidHeadSize,columnSize,axialLoad,axialLoad,totalDepth), false)
 
     override fun checkPunchingShear(fcu: Double, fy: Double, solidHeadSize: Double, columnSize: Double, axialLoad: Double, shear: Double, totalDepth: Double): WaffleSlabDesign.PunchingShearCheck {
-        // ACI 318 two-way shear as the app already evaluates it from SBC 304-CR-18, the same helper ECP calls with
+        // ACI 318 two-way shear as the app already evaluates it from SBC 304-CR-2018, the same helper ECP calls with
         // its own code. A zero ratio with the failure marker off read as a pass for a check that was never computed
         // (the matrix run showed 0.0, marker false, against ECP's 2.0 with the marker on).
         com.civileg.app.domain.calculations.InputGuard.positive("fcu", fcu)

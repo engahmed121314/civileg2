@@ -76,7 +76,7 @@ class ACIBeam : BeamDesign {
         
         // Choose bar diameter مع بدائل اقتصادية وآمنة
         val availableBars = listOf(12.0, 16.0, 19.0, 22.0, 25.0, 29.0, 32.0)  // No.4 to No.10
-        // Bar choice and layout by width: SBC 304-CR 2018 25.2.1 and 25.2.2 via BeamBarLayout; d moves to the steel centroid.
+        // Bar choice and layout by width: SBC 304-CR-2018 25.2.1 and 25.2.2 via BeamBarLayout; d moves to the steel centroid.
         val BL = com.civileg.app.domain.calculations.beam.BeamBarLayout
         fun candidate(dia: Double) = BL.candidate(com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.SBC_ACI, width, dia, astRequired, effectiveDepth, getMinCover(), 10.0, designMoment) { d, ast ->
             val aC = if (fc > 0) ast * fy / (0.85 * fc * width) else 0.0
@@ -158,7 +158,7 @@ class ACIBeam : BeamDesign {
         // Check if reinforcement is needed
         val phiVc = PHI_SHEAR * Vc / 1000  // kN
         
-        // Yield strength of shear reinforcement is capped at 420 MPa: SBC 304-CR-18 22.5.3.3 with 20.2.2.4 and Table 20.2.2.4a (verified
+        // Yield strength of shear reinforcement is capped at 420 MPa: SBC 304-CR-2018 22.5.3.3 with 20.2.2.4 and Table 20.2.2.4a (verified
         // on the SBC text; the ACI 318 numbering is the same but was not read here). The raw fy was used before, which designed
         // 16% too little steel at fy 500 and then failed the review's own capacity check (which already caps at 420).
         val fyt = minOf(fy, 420.0)
@@ -332,7 +332,7 @@ class ACIBeam : BeamDesign {
         compressionSteelDia: Double = 16.0,
         d_prime: Double = 50.0 // mm - المسافة من وجه الضغط لمركز حديد الضغط
     ): DoublyReinforcedResult {
-        // Bars are laid out by the width in rows via BeamBarLayout (SBC 304-CR 2018 25.2.1 and 25.2.2 clear spacing; 3-row cap is an app limit). More than one row moves the
+        // Bars are laid out by the width in rows via BeamBarLayout (SBC 304-CR-2018 25.2.1 and 25.2.2 clear spacing; 3-row cap is an app limit). More than one row moves the
         // steel centroid: d and d' change and the design is repeated until the counts settle (same method as the doubly engines).
         val code = BeamBarLayout.Code.SBC_ACI
         var dShift = 0.0

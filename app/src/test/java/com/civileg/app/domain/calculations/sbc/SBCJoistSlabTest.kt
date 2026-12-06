@@ -14,7 +14,7 @@ import kotlin.math.sqrt
 /**
  * Golden vectors, boundary and input-guard coverage for [SBCJoistSlab].
  *
- * SBC 304-CR-18 is ACI 318-14 format (phi factors only, no gamma_c/gamma_s):
+ * SBC 304-CR-2018 is ACI 318-14 format (phi factors only, no gamma_c/gamma_s):
  *  - fc' = 0.8*fcu, fy direct; phi 0.9 flexure / 0.75 shear (Table 21.2.1)
  *  - Vc = 0.17*sqrt(fc')*bw*d (22.5.6.1), joist factor 1.1 FLAT
  *    (9.8.1.5) — not the old invented spacing-gated interpolation

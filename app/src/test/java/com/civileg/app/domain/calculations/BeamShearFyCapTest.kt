@@ -8,7 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Shear-steel yield is capped at 420 MPa (SBC 304-CR-18 22.5.3.3 with 20.2.2.4 / Table 20.2.2.4a).
+ * Shear-steel yield is capped at 420 MPa (SBC 304-CR-2018 22.5.3.3 with 20.2.2.4 / Table 20.2.2.4a).
  * Hand calc, fcu 30 (f'c 24), b 300, d 450, Vu 240 kN: Vc = 0.17 sqrt(24) 300 450 = 112.43 kN, phiVc = 84.32,
  * Vs = (240 - 84.32)/0.75 = 207.57 kN. Required Av/s = Vs/(fyt d): fy 500 raw gave 922.5 mm2/m; capped at 420 gives 1098.2 mm2/m.
  */

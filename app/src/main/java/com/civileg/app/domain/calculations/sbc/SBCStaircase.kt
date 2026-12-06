@@ -222,7 +222,7 @@ class SBCStaircase : StaircaseDesign {
 
         var astRequired = rho * b * d
 
-        // SBC 304-CR-18 Table 7.6.1.1 (printed 48): As,min on the gross area Ag = b x h.
+        // SBC 304-CR-2018 Table 7.6.1.1 (printed 48): As,min on the gross area Ag = b x h.
         // fy < 420: 0.0020 Ag; fy >= 420: greater of 0.0018 x 420 / fy and 0.0014, times Ag.
         val minSteelRatio = minSteelRatioFor(input.fy)
         val minSteelArea = minSteelRatio * b * waistThickness
@@ -237,7 +237,7 @@ class SBCStaircase : StaircaseDesign {
             name = "Flexure (ρ ≤ ρ_max_tc)",
             value = rho, limit = rhoMaxTc, unit = "",
             isSafe = flexureSolutionExists && rho <= rhoMaxTc,
-            description = "SBC 304-CR-18 7.3.3.1 (nonprestressed slabs: epsilon_t >= 0.004). The limit used is the stricter epsilon_t = 0.005 (c/d <= 0.375). 9.3.3.1 applies to beams, not slabs"
+            description = "SBC 304-CR-2018 7.3.3.1 (nonprestressed slabs: epsilon_t >= 0.004). The limit used is the stricter epsilon_t = 0.005 (c/d <= 0.375). 9.3.3.1 applies to beams, not slabs"
         ))
 
         // اختيار حديد رئيسي
@@ -256,7 +256,7 @@ class SBCStaircase : StaircaseDesign {
             ))
         }
 
-        // Distribution bars are shrinkage and temperature steel: SBC 304-CR-18 7.6.4.1 sends one-way slabs to 24.4,
+        // Distribution bars are shrinkage and temperature steel: SBC 304-CR-2018 7.6.4.1 sends one-way slabs to 24.4,
         // Table 24.4.3.2 (printed 197): same ratios as Table 7.6.1.1, on Ag. The earlier 20% of main steel is the
         // ECP 203 rule (6-2-1-3-2 item 7); no SBC clause supplies it, so it is not used.
         // Area is mm2 per metre of flight length; bars run across the width, spacing is along the flight.
@@ -281,7 +281,7 @@ class SBCStaircase : StaircaseDesign {
             name = "Shear section limit (22.5.1.2)",
             value = adjustedShear, limit = maxShearCapacity, unit = "kN/m",
             isSafe = shearSafe,
-            description = "SBC 304-CR-18 22.5.1.2: upper limit on the section size, Vu <= phi(Vc + 0.66 sqrt(fc') b d). It is not the shear strength check; see the next row"
+            description = "SBC 304-CR-2018 22.5.1.2: upper limit on the section size, Vu <= phi(Vc + 0.66 sqrt(fc') b d). It is not the shear strength check; see the next row"
         ))
         val requiredStirrups: String
         val stirrupDiameter: Double
@@ -318,7 +318,7 @@ class SBCStaircase : StaircaseDesign {
             }
         }
 
-        // SBC 304-CR-18 22.5.1.1: phi Vn >= Vu with Vn = Vc + Vs (22.5.10.5.3: Vs = Av fyt d / s). The check uses the
+        // SBC 304-CR-2018 22.5.1.1: phi Vn >= Vu with Vn = Vc + Vs (22.5.10.5.3: Vs = Av fyt d / s). The check uses the
         // stirrups that were designed above; with none provided Vs = 0, so it reduces to Vu <= phi Vc.
         val vsProvided = if (stirrupDiameter > 0.0 && stirrupSpacing > 0.0) {
             (2 * PI * stirrupDiameter * stirrupDiameter / 4.0) / stirrupSpacing * input.fy * d / 1000.0   // kN/m
@@ -328,11 +328,11 @@ class SBCStaircase : StaircaseDesign {
             name = "Shear Vu <= phi(Vc + Vs)",
             value = adjustedShear, limit = phiVn, unit = "kN/m",
             isSafe = (Vu / 1000.0) <= phiVn + 1e-9,
-            description = "SBC 304-CR-18 22.5.1.1 and 22.5.5.1(a): Vc = 0.17 lambda sqrt(fc') b d, lambda = 1.0; Vs from the stirrups designed (none when Vu <= phi Vc), phi = 0.75"
+            description = "SBC 304-CR-2018 22.5.1.1 and 22.5.5.1(a): Vc = 0.17 lambda sqrt(fc') b d, lambda = 1.0; Vs from the stirrups designed (none when Vu <= phi Vc), phi = 0.75"
         ))
 
         // ========== 7. فحص الانحراف (SBC = ACI) ==========
-        // Source: SBC 304-CR-18 Table 7.3.1.1 and 7.3.1.1.1 (sbc.txt, ch. 7).
+        // Source: SBC 304-CR-2018 Table 7.3.1.1 and 7.3.1.1.1 (sbc.txt, ch. 7).
         // Table 7.3.1.1 (solid nonprestressed one-way slab, simply supported): minimum h = l/20 for fy = 420 MPa,
         // multiplied by (0.4 + fy/700) for other fy (7.3.1.1.1). Applied by treating the inclined waist as a solid
         // one-way slab (analogy, PRELIMINARY); no landing continuity is credited. Deemed-to-satisfy only: when it is
@@ -351,9 +351,9 @@ class SBCStaircase : StaircaseDesign {
             value = actualRatio, limit = allowableRatio, unit = "",
             isSafe = deflectionOk,
             description = if (deflectionOk) {
-                "SBC 304-CR-18 Table 7.3.1.1 and 7.3.1.1.1: l/h = ${"%.1f".format(actualRatio)} <= ${"%.1f".format(allowableRatio)} (solid one-way slab, simply supported l/20 x (0.4+fy/700)); deflection computation may be omitted"
+                "SBC 304-CR-2018 Table 7.3.1.1 and 7.3.1.1.1: l/h = ${"%.1f".format(actualRatio)} <= ${"%.1f".format(allowableRatio)} (solid one-way slab, simply supported l/20 x (0.4+fy/700)); deflection computation may be omitted"
             } else {
-                "SBC 304-CR-18 Table 7.3.1.1: l/h = ${"%.1f".format(actualRatio)} > ${"%.1f".format(allowableRatio)}; h of at least ${"%.0f".format(minThicknessMm)} mm meets the table, otherwise a computed deflection (7.3.2) is required"
+                "SBC 304-CR-2018 Table 7.3.1.1: l/h = ${"%.1f".format(actualRatio)} > ${"%.1f".format(allowableRatio)}; h of at least ${"%.0f".format(minThicknessMm)} mm meets the table, otherwise a computed deflection (7.3.2) is required"
             }
         ))
 
@@ -453,7 +453,7 @@ class SBCStaircase : StaircaseDesign {
         return "Ø${barDia.toInt()} @ ${spacing.toInt()} mm c/c"
     }
 
-    /** SBC 304-CR-18 Table 7.6.1.1 (printed 48) / Table 24.4.3.2 (printed 197), checked on the page images. */
+    /** SBC 304-CR-2018 Table 7.6.1.1 (printed 48) / Table 24.4.3.2 (printed 197), checked on the page images. */
     internal fun minSteelRatioFor(fy: Double): Double =
         if (fy < 420.0) SBC_MIN_STEEL_RATIO else max(0.0018 * 420.0 / fy, 0.0014)
 
@@ -462,7 +462,7 @@ class SBCStaircase : StaircaseDesign {
 
     /**
      * Distribution (shrinkage and temperature) bars, mm2 per metre of flight length, spacing along the flight.
-     * Spacing may not exceed the lesser of 4h and 300 mm: SBC 304-CR-18 24.4.3.3 (printed 194).
+     * Spacing may not exceed the lesser of 4h and 300 mm: SBC 304-CR-2018 24.4.3.3 (printed 194).
      * This differs from the ACI 318-14 translation (5h, 450), so the two engines carry their own limits.
      */
     internal fun selectDistBars(requiredAreaPerM: Double, hMm: Double): String {

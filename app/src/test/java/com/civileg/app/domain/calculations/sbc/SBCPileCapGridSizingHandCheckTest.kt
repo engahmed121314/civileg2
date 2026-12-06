@@ -12,9 +12,9 @@ import org.junit.Test
  *   1800+300 = 2100mm from centre vs cap half-width 1330mm -> piles OUTSIDE the cap)
  *   CAP-THICK-1: the old fixed t = max(300, 300+150) = 450 failed punching honestly
  *   (7.91 vs 1.21 MPa); the thickness now iterates +50mm until punching and one-way
- *   shear pass -> t = 1250mm, d = 1155 with the SBC service factor 1.7 (PILE-LF-1, SBC 304-CR-18 Table 5.3.1b
+ *   shear pass -> t = 1250mm, d = 1155 with the SBC service factor 1.7 (PILE-LF-1, SBC 304-CR-2018 Table 5.3.1b
  *   printed) and f'c = 30. See SBCPileCapThicknessIterationTest; CAP-SHEAR-1's
- *   proportional pile rule, SBC 304-CR-18 13.4.2.5 printed.
+ *   proportional pile rule, SBC 304-CR-2018 13.4.2.5 printed.
  *   Flexure at the final depth (upper layer d = 1130): Mu = 3*1133.33*1.55 = 5270 kN.m, Rn = 5270e6/(0.9*4560*1130^2) = 1.0057,
  *   rho = 0.85*30/400*(1-sqrt(1-2*1.0057/25.5)) -> As = 13220.8 mm2, above min steel 0.0020*4560*1250 = 11400.
  */

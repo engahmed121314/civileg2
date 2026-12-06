@@ -11,7 +11,7 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * Comprehensive unit tests for SBCPileFoundation — SBC 304-2018 pile foundation design engine.
+ * Comprehensive unit tests for SBCPileFoundation — SBC 304-CR-2018 pile foundation design engine.
  *
  * Covers:
  *  - designPile: full pile design happy path, validation

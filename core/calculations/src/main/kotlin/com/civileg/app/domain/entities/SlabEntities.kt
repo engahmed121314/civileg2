@@ -147,7 +147,7 @@ data class SlabDesignResult(
      * the code accepts it: that distinction is [serviceabilityCodeAcceptance]. */
     val serviceabilityAssessed: Boolean = false,
     /** TRUE when the deflection check that ran is a code acceptance for this member. FALSE when the
-     * ratio came from applying a table that does not cover it - the SBC 304-CR 2018 and ACI 318M-14
+     * ratio came from applying a table that does not cover it - the SBC 304-CR-2018 and ACI 318M-14
      * beam table applied to a joist - which is an approximation and keeps the verdict INCOMPLETE.
      * NULL on payloads that predate the field: a legacy result recorded only whether the check was
      * assessed, and its verdict must keep the meaning it had when it was written, so a recorded

@@ -80,7 +80,7 @@ fun ProfessionalShearWallDrawing(
     // ── Code-reference annotation ──────────────────────────────────────────
     // ECP 203-2020: shear wall per ECP Chapter 8, boundary element per ECP
     // ACI 318-19:  Chapter 18 — special structural walls, φ = 0.75 (tension), 0.60 (shear)
-    // SBC 304-2018: adopts ACI Chapter 18 with SBC ductility class requirements
+    // SBC 304-CR-2018: adopts ACI Chapter 18 with SBC ductility class requirements
 
     Canvas(
         modifier = modifier

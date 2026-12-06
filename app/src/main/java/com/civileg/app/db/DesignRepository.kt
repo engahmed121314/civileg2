@@ -369,7 +369,7 @@ class DesignRepository @Inject constructor(
             steelWeight = scheduleSteelKg ?: 0.0, // bar-schedule total (straight bars); 0 = not issued. The engine upper bound is never stored as a quantity
             totalCost = cost,
             result = result,
-            codeUsed = if (codeName == "ACI") "ACI 318-14 (from SBC 304-CR-18 text)" else codeName,
+            codeUsed = if (codeName == "ACI") "ACI 318-14 (from SBC 304-CR-2018 text)" else codeName,
             inputData = inputData
         )
     }

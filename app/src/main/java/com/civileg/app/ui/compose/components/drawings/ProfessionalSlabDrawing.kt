@@ -78,7 +78,7 @@ fun ProfessionalSlabDrawing(
 
     // ── Code-reference annotation ──────────────────────────────────────────
     // ACI 318-19:  z = 0.9d, min ρ = 0.0018 (grade 40) / 0.0020 (grade 60)
-    // SBC 304-2018: adopts ACI provisions with SBC minimum steel ratios
+    // SBC 304-CR-2018: adopts ACI provisions with SBC minimum steel ratios
     // Drawing text comes from resources (the canvas below is not composable). Everything drawn inside the canvas is English in both locales by rule, so the sheet matches the PDF and DXF.
     val L_detail = androidx.compose.ui.res.stringResource(com.civileg.app.R.string.slab_dwg_detail)
     val L_unsafe = androidx.compose.ui.res.stringResource(com.civileg.app.R.string.slab_dwg_unsafe)
@@ -105,7 +105,7 @@ fun ProfessionalSlabDrawing(
     val L_top_mesh_y = androidx.compose.ui.res.stringResource(com.civileg.app.R.string.slab_dwg_top_mesh_y)
     val L_total_weight = androidx.compose.ui.res.stringResource(com.civileg.app.R.string.slab_dwg_total_weight)
     val L_title = androidx.compose.ui.res.stringResource(com.civileg.app.R.string.slab_dwg_title)
-    val codeLabel = designCode.version  // e.g. "ECP 203-2020", "ACI 318-19", "SBC 304-2018"
+    val codeLabel = designCode.version  // e.g. "ECP 203-2020", "ACI 318-19", "SBC 304-CR-2018"
     // ── Responsive config ──────────────────────────────────────────────────
     val cfg = drawingDimensionsConfig()
 

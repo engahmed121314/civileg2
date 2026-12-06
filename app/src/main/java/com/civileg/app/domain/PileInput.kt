@@ -186,7 +186,7 @@ fun pileSpacingWarnings(input: PileInput): List<String> {
 /**
  * Single-pile geotechnical capacity in clay and sand per the design reference.
  * Shared by the ECP, SBC and ACI engines: none of the three concrete codes gives a geotechnical capacity method
- * (SBC 304-CR-18 and ACI 318-14 are structural concrete codes), so the book applies to all of them.
+ * (SBC 304-CR-2018 and ACI 318-14 are structural concrete codes), so the book applies to all of them.
  *  - clay: Fs = alpha * c, max 100 kN/m2, alpha 0.35 bored; driven: Ca from table 4-4; qb = 9 c
  *  - sand: Fs = K_HC sigma' tan(3/4 phi), sigma' at mid length, K_HC table 4-6;
  *          qb = q Nq, Nq table 4-5, phi' = (phi+40)/2 driven, phi-3 bored

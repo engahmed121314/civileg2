@@ -10,7 +10,7 @@ import org.junit.Test
  * CAP-THICK-1: pile cap thickness is sized for punching and one-way shear by
  * iterating +50 mm from the lower bound max(300, dPile/2+150) until all checks pass
  * (capped at 2500 mm, where the result still fails honestly).
- * PILE-LF-1: SBC service load factor is 1.7 (upper bound of SBC 304-CR-18 Table 5.3.1b, printed).
+ * PILE-LF-1: SBC service load factor is 1.7 (upper bound of SBC 304-CR-2018 Table 5.3.1b, printed).
  * ACI keeps 1.6 (upper bound of 1.2D + 1.6L).
  *
  * Hand case (9 piles, SBC): P=6000 kN service, D600 @ 1800, col 500x500, cover 75,
@@ -66,7 +66,7 @@ class SBCPileCapThicknessIterationTest {
     @Test fun aciUsesMaxPileReactionWithMoments() {
         // ACI-CAP-MOM-1: 4 piles D600@1800, col 400, P=2000 service, Mx=50.
         // Rmax = 800 + 80*0.9/3.24 = 822.2 kN (was the 800 average). With CAP-SHEAR-1 (ACI 318-14
-        // 13.4.2.5 = SBC 304-CR-18 13.4.2.5, printed) the pile at 900 mm straddles the moving
+        // 13.4.2.5 = SBC 304-CR-2018 13.4.2.5, printed) the pile at 900 mm straddles the moving
         // section: fraction (900-200-d+300)/600. Beam shear governs with f'c = 30: t = 700 (d = 605),
         // fraction (1200-805)/600 = 0.6583, Vu = 822.2*2*0.6583 = 1082.6 kN, beam 0.6483 vs 0.6983 MPa (at t = 650 it exceeds 0.6983).
         // Flexure governs over As,min 0.0020*2760*700 = 3864 (Table 7.6.1.1): x bars Mu = 2*800*0.7 = 1120 kN.m, d = 580,

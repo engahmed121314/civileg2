@@ -127,7 +127,7 @@ class WallOpeningTest {
         assertFalse(res.isSafe)
     }
 
-    // The ACI/SBC lanes are now sourced implementations (ACI 318M-14 / SBC 304-CR-18,
+    // The ACI/SBC lanes are now sourced implementations (ACI 318M-14 / SBC 304-CR-2018,
     // every row cited to a printed page). The default test geometry is a deep beam for
     // them (clear span 1000 mm <= 4h), so the verdict is NOT_ASSESSED via the
     // strut-and-tie mode - and the gating placeholder warning is gone.

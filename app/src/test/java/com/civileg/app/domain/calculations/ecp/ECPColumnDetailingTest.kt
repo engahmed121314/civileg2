@@ -84,7 +84,7 @@ class ECPColumnDetailingTest {
         assertFalse(ColumnTieRules.ecpCrosstiesRequired(400.0, 400.0, 12, 40.0))
     }
 
-    // SBC 304-CR-18 25.7.2.3 (printed p.207) has no corner-only side exemption, but 4 bars leave no
+    // SBC 304-CR-2018 25.7.2.3 (printed p.207) has no corner-only side exemption, but 4 bars leave no
     // intermediate bar to support, and 300 x 300 with 8 bars gives 880 / 8 = 110 mm <= 150 mm.
     @Test
     fun sbcCrosstieRule() {

@@ -12,7 +12,7 @@ import org.junit.Test
  * TEST-ACI-CAP-1: since CAP-THICK-1 the cap thickness is iterated (+50 mm) until punching and one-way shear pass.
  * Result: cap 2760x2760x700, d = 700-75-20 = 605 mm (at 650, d = 555, beam shear 0.7962 > 0.6983 fails).
  *   Vu,punch = 2000*1.6 = 3200 kN, bo = 4*(400+605) = 4020 mm -> 3200e3/(4020*605) = 1.3157 MPa
- *     vs phi*0.33*sqrt(30)=1.3556 (ACI 318-14 Table 22.6.5.2(a); SBC 304-CR-18 printed) -> passes
+ *     vs phi*0.33*sqrt(30)=1.3556 (ACI 318-14 Table 22.6.5.2(a); SBC 304-CR-2018 printed) -> passes
  *   Vu,beam: R = 800 + 80*0.9/(2*0.9^2*2)=822.22 kN; section at 200+605=805 mm, pile row spans 600..1200: (1200-805)/600=0.6583
  *     -> 822.22*2*0.6583 = 1082.6 kN -> 1082.6e3/(2760*605)=0.6483 MPa vs 0.75*0.17*sqrt(30)=0.6983 (Eq 22.5.5.1) -> passes
  *   x bars (upper layer, d = 580): Mu = 2*800*0.7 = 1120 kN.m, Rn = 1120e6/(0.9*2760*580^2) = 1.3403, rho = 0.85*30/400*(1-sqrt(1-2*Rn/25.5)),

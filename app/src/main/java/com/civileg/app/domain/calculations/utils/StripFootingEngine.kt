@@ -170,10 +170,10 @@ object StripFootingEngine {
         val requiredWidth = serviceTotal / (lenM * netAllow) * 1000.0
         if (!contactOk) notes += "Contact lost: the load resultant is outside the middle third of the strip, part of it would lift off. The design below assumes full contact and is not valid until the layout is changed."
 
-        // ACI 318-14 / SBC 304-CR-18 expressions use f'c as entered (the value typed in the f'c field); no cube-to-cylinder factor is applied.
+        // ACI 318-14 / SBC 304-CR-2018 expressions use f'c as entered (the value typed in the f'c field); no cube-to-cylinder factor is applied.
         val fcPrime = input.fcu
         // One-way shear section measured from the support face: ECP 203-2025 6-7-2-3-2 with Fig 6-33-a and 4-2-2-1-1 item c puts it at d/2;
-        // ACI 318-14 / SBC 304-CR-18 (22.5) put it at d.
+        // ACI 318-14 / SBC 304-CR-2018 (22.5) put it at d.
         fun shearOffsetMm(d: Double): Double = if (input.code == DesignCode.ECP) d / 2.0 else d
         val faceCut = true
         // 4. Punching

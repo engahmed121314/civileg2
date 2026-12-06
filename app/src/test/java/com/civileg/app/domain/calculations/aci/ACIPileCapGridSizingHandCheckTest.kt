@@ -10,7 +10,7 @@ import org.junit.Test
  * 9 piles D600 @1800, col 500x500, P=6000 kN service, fcu=30, fy=400, cover=75.
  *   Grid 3x3: cap = 4460mm (was 2660 - outer piles outside the cap, CAP-GRID-1)
  * TEST-ACI-CAP-1: with CAP-THICK-1 and f'c = 30 as entered the thickness is iterated to h=1200 mm, d = 1105 mm (punching 9600e3/(4*1605*1105) = 1.3532 vs 1.3556,
- * one-way 3200e3/(4560*1105) = 0.6351 vs 0.6983 MPa). R = 6000*1.6/9 = 1066.67 kN, upper-layer (d = 1080) Mu = 3*1066.67*1.55 = 4960 kN.m, flexure 13027.5 mm2 vs As,min 0.0020*4560*1200 = 10944.0 mm2 (ACI 318-14 Table 7.6.1.1, SBC 304-CR-18 printed)
+ * one-way 3200e3/(4560*1105) = 0.6351 vs 0.6983 MPa). R = 6000*1.6/9 = 1066.67 kN, upper-layer (d = 1080) Mu = 3*1066.67*1.55 = 4960 kN.m, flexure 13027.5 mm2 vs As,min 0.0020*4560*1200 = 10944.0 mm2 (ACI 318-14 Table 7.6.1.1, SBC 304-CR-2018 printed)
  */
 class ACIPileCapGridSizingHandCheckTest {
     private val r = ACIPileFoundation().designPileCap(

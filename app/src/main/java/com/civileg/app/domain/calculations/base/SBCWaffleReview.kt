@@ -5,10 +5,10 @@ import com.civileg.app.domain.entities.*
 import kotlin.math.max
 import kotlin.math.min
 
-/** SBC 304-CR-18 printed pages, supplied text. No panel analysis or fabricated reinforcement. */
+/** SBC 304-CR-2018 printed pages, supplied text. No panel analysis or fabricated reinforcement. */
 object SBCWaffleReview {
-    const val SBC_LABEL = "SBC 304-CR-18"
-    const val ACI_LABEL = "ACI 318-14 evaluated from SBC 304-CR-18 text"
+    const val SBC_LABEL = "SBC 304-CR-2018"
+    const val ACI_LABEL = "ACI 318-14 evaluated from SBC 304-CR-2018 text"
 
     fun evaluate(slab: SlabType.Waffle, fcPrime: Double, fy: Double, aci: Boolean = false): WaffleCodeReview {
         InputGuard.positive("f'c (cylinder MPa)", fcPrime)

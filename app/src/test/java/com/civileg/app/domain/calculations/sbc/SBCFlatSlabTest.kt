@@ -11,7 +11,7 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * Comprehensive unit tests for SBCFlatSlab — SBC 304-2018 flat slab design engine.
+ * Comprehensive unit tests for SBCFlatSlab — SBC 304-CR-2018 flat slab design engine.
  *
  * Covers:
  *  - design: full flat slab design happy path, validation

@@ -10,7 +10,7 @@ import org.junit.Test
  * Findings 15 (SBC/ACI) and 22 (ECP): heel moment and shear factor the soil over the
  * heel (dead) and the surcharge (live) separately; the heel shear was also reported
  * unfactored in the SBC/ACI twins.
- * ECP 203-2025 Eq 3-3 (printed 3-3): 1.4.D + 1.6.L. SBC 304-CR-18 Table 5.3.1 Eq (5.3.1b)
+ * ECP 203-2025 Eq 3-3 (printed 3-3): 1.4.D + 1.6.L. SBC 304-CR-2018 Table 5.3.1 Eq (5.3.1b)
  * (printed p.32): 1.4.D + 1.7.L. SBCRetainingWall uses LF_DEAD = 1.4, LF_LIVE = 1.7;
  * ACIRetainingWall keeps ACI 318-14 5.3.1(b) 1.2/1.6.
  *

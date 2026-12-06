@@ -8,7 +8,7 @@ import com.civileg.app.domain.calculations.aci.ACIDoublyReinforcedBeam
  *
  * The calculation is the one in [ACIDoublyReinforcedBeam]: tension-controlled limit c = 0.375 d (eps_t = 0.005), beta1 and stress
  * block 0.85 f'c, compression steel stress fs' = min(fy, Es eps's) with the displaced concrete netted out, section capacity by
- * equilibrium solved for c, phi from the net tensile strain (0.65 to 0.9), bars laid out by width in rows (BeamBarLayout, SBC 304-CR 2018
+ * equilibrium solved for c, phi from the net tensile strain (0.65 to 0.9), bars laid out by width in rows (BeamBarLayout, SBC 304-CR-2018
  * 25.2.1 and 25.2.2 clear spacing; the 3-row cap is an app limit).
  *
  * Printed SBC 304-CR-2018 pages (read by the master calc-fix): 9.6.1.2 min steel p.68, Table 21.2.1/21.2.2 phi p.169 (tension-controlled 0.9),

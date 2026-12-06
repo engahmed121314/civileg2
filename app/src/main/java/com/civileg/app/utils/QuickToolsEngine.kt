@@ -182,12 +182,12 @@ object QuickToolsEngine {
                 Triple(minLd, m, "ACI 318-19: Simplified tension equation with ψt=${topBarFactor}")
             }
             CodeStandard.SBC_304 -> {
-                // SBC 304-2018 adopts ACI 318 criteria
+                // SBC 304-CR-2018 adopts ACI 318 criteria
                 val divider = if (d <= 19.0) 2.1 else 1.7
                 val ldBasic = (fy * topBarFactor / (divider * sqrt(fc))) * d
                 val minLd = max(300.0, ldBasic)
                 val m = minLd / d
-                Triple(minLd, m, "SBC 304-2018: Section 25.4 criteria with ψt=${topBarFactor}")
+                Triple(minLd, m, "SBC 304-CR-2018: Section 25.4 criteria with ψt=${topBarFactor}")
             }
         }
 

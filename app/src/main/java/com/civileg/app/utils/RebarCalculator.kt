@@ -5,7 +5,7 @@ import kotlin.math.*
 
 /**
  * Comprehensive Rebar Calculator supporting ECP 203, ACI 318 and SBC 304.
- * Note: SBC 304-2018 adopts the ACI 318 methodology with Saudi modifications,
+ * Note: SBC 304-CR-2018 adopts the ACI 318 methodology with Saudi modifications,
  * so SBC_304 uses the ACI 318 development-length / splice formulas labelled
  * as SBC 304 (documented in the notes of each result).
  * Covers weight, area, development length, lap splice, spacing, bundling,
@@ -388,7 +388,7 @@ object RebarCalculator {
                 if (code == DesignCode.SBC_304) {
                     aci.copy(
                         code = DesignCode.SBC_304,
-                        notes = aci.notes + "SBC 304-2018 adopts ACI 318 methodology with Saudi modifications (psi factors identical)"
+                        notes = aci.notes + "SBC 304-CR-2018 adopts ACI 318 methodology with Saudi modifications (psi factors identical)"
                     )
                 } else aci
             }

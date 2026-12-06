@@ -143,7 +143,7 @@ object SlabBarDetailing {
                 ctx.fcuMpa, ctx.fyMpa, diameterMm.toDouble(),
                 topBarWithMoreThan300mmBelow = topBar
             ).length
-            // SBC 304-CR-18 Table 25.4.2.2 splits at "Dia 20 and smaller"; ACI 318M-14 at "No. 19 and smaller".
+            // SBC 304-CR-2018 Table 25.4.2.2 splits at "Dia 20 and smaller"; ACI 318M-14 at "No. 19 and smaller".
             Code.SBC -> RcDevelopmentLength.aciSbcTension(
                 ctx.fcuMpa, ctx.fyMpa, diameterMm.toDouble(), smallBarLimitMm = 20.0,
                 topBarWithMoreThan300mmBelow = topBar
@@ -319,7 +319,7 @@ object SlabBarDetailing {
             "Lap lengths: SBC 304-CR-2018 25.5.2.1 Class B (1.3 ld), ld from 25.4.2.1 with Table 25.4.2.2, " +
                 "f'c = ${fmt(ctx.fcuMpa)} MPa, fy = ${fmt(ctx.fyMpa)} MPa"
         Code.ACI ->
-            "Lap lengths: ACI 318M-14 25.5.2.1 Class B (1.3 ld) evaluated from the SBC 304-CR-18 text, " +
+            "Lap lengths: ACI 318M-14 25.5.2.1 Class B (1.3 ld) evaluated from the SBC 304-CR-2018 text, " +
                 "f'c = ${fmt(ctx.fcuMpa)} MPa, fy = ${fmt(ctx.fyMpa)} MPa"
     }
 

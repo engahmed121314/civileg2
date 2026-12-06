@@ -42,7 +42,7 @@ object HordiVerdict {
                 // The ratio was computed, so telling the engineer to declare an input he already declared
                 // would send him to change something that is correct. What is open is the acceptance.
                 add("The deflection was approximated by applying the beam table to a joist, which is not a " +
-                    "code acceptance: neither SBC 304-CR 2018 nor ACI 318M-14 states a deemed-to-satisfy " +
+                    "code acceptance: neither SBC 304-CR-2018 nor ACI 318M-14 states a deemed-to-satisfy " +
                     "deflection table for joists. Verify the deflection separately.")
             }
         }

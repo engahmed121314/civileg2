@@ -15,7 +15,7 @@ import com.civileg.app.domain.entities.DesignCode
 import kotlin.math.max
 
 /**
- * ACI 318-14 flat slab design, evaluated from the SBC 304-CR-18 text (label required on screen and PDF). All clause logic lives in FlatSlab318Core (ACI 318-14 clause set, cited from the supplied
+ * ACI 318-14 flat slab design, evaluated from the SBC 304-CR-2018 text (label required on screen and PDF). All clause logic lives in FlatSlab318Core (ACI 318-14 clause set, cited from the supplied
  * SBC 304-CR-2018 PDF, which reproduces it in SI). Differences kept here: loads and unit weight are the SBC ones (no ACI 318 PDF was supplied).
  *
  * Punching (22.6, Table 22.6.5.2, 22.6.6, 22.6.8), DDM (8.10), thickness (Table 8.3.1.1), flexure (22.2, 8.3.3.1,
@@ -26,9 +26,9 @@ class ACIFlatSlab : FlatSlabDesign {
 
     private val core = FlatSlab318Core(
         code = "ACI 318", designCode = DesignCode.ACI,
-        codeRef = "ACI 318-14 evaluated from SBC 304-CR-18 text",
+        codeRef = "ACI 318-14 evaluated from SBC 304-CR-2018 text",
         unitWeight = 25.0, gammaDead = 1.4, gammaLive = 1.7,
-        loadNote = fsT("ACI 318-14 evaluated from SBC 304-CR-18 text: الأحمال U = 1.4D + 1.7L هي حالة SBC Table 5.3.1 b (التركيبة الوحيدة في النص المتاح)؛ الوزن الذاتي 25 kN/m3 افتراض من التطبيق وليس من النص", "ACI 318-14 evaluated from SBC 304-CR-18 text: loads U = 1.4D + 1.7L are the SBC Table 5.3.1 b case (the only combination in the supplied text); self-weight 25 kN/m3 is the app assumption, not from the text")
+        loadNote = fsT("ACI 318-14 evaluated from SBC 304-CR-2018 text: الأحمال U = 1.4D + 1.7L هي حالة SBC Table 5.3.1 b (التركيبة الوحيدة في النص المتاح)؛ الوزن الذاتي 25 kN/m3 افتراض من التطبيق وليس من النص", "ACI 318-14 evaluated from SBC 304-CR-2018 text: loads U = 1.4D + 1.7L are the SBC Table 5.3.1 b case (the only combination in the supplied text); self-weight 25 kN/m3 is the app assumption, not from the text")
     )
 
     override fun design(input: FlatSlabInput): FlatSlabResult = core.design(input)
@@ -88,7 +88,7 @@ class ACIFlatSlab : FlatSlabDesign {
 
     override fun getMinReinforcementRatio(fy: Double): Double = core.minSteelRatio(fy)
 
-    override fun getCodeName(): String = "ACI 318 (rows from SBC 304-CR-18 text)"
+    override fun getCodeName(): String = "ACI 318 (rows from SBC 304-CR-2018 text)"
 
     override fun getFactoredLoad(deadLoad: Double, liveLoad: Double): Double = core.factoredLoad(deadLoad, liveLoad)
 }

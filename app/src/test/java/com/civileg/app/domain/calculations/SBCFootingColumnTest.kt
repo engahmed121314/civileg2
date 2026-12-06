@@ -17,7 +17,7 @@ import kotlin.math.sqrt
  *  - SBCFooting: قص الاختراق، القص الأحادي، الانحناء، InputGuard
  *  - SBCColumn: السعة المحورية، التسليح، نسبة الاستغلال
  *
- * المراجع: SBC 304-2018 §13, §22, ACI 318-19 §22
+ * المراجع: SBC 304-CR-2018 §13, §22, ACI 318-19 §22
  */
 class SBCFootingColumnTest {
 

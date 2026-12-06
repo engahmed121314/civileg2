@@ -314,7 +314,7 @@ fun TankScreen(
             result?.let { res ->
                 item { SectionHeader(stringResource(R.string.tank_analysis_results), R.drawable.ic_calculator) }
 
-                // Scope banner: SBC 304-CR-18 1.4.8 excludes tanks/reservoirs, and no ACI 350 reference is verified,
+                // Scope banner: SBC 304-CR-2018 1.4.8 excludes tanks/reservoirs, and no ACI 350 reference is verified,
                 // so the SBC and ACI pages are generic member checks, never a tank design (never SAFE).
                 if (res.code == DesignCode.SBC || res.code == DesignCode.ACI) {
                     item {

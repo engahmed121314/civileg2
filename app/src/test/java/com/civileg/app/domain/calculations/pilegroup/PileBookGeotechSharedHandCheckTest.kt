@@ -12,7 +12,7 @@ import org.junit.Test
 /**
  * PILE-GEO-1: SBC and ACI single-pile capacity in clay and sand use the same the design reference
  * (2016) method as ECP (PILE-ALPHA-1/2, PILE-SAND-1; printed), because neither
- * SBC 304-CR-18 nor ACI 318-14 gives a geotechnical capacity method.
+ * SBC 304-CR-2018 nor ACI 318-14 gives a geotechnical capacity method.
  * PILE-02: the invented end-bearing embedment factor min(embedment/(5D), 1) was removed (no printed
  * source), so the clay end bearing is the full Nc x cu x A and the sand end bearing the full Nq x sig' x A.
  *

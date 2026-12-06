@@ -64,7 +64,7 @@ class SBCColumn : ColumnDesign {
         InputGuard.nonNegative("momentY", momentY)
         InputGuard.notNull("loadCombination", loadCombination)
 
-        // SBC 304-CR-18 follows ACI 318-14 for column strength (Table 21.2.2 phi, Table 22.4.2.1 Pn,max = 0.80 Po,
+        // SBC 304-CR-2018 follows ACI 318-14 for column strength (Table 21.2.2 phi, Table 22.4.2.1 Pn,max = 0.80 Po,
         // 22.2 strain compatibility, 25.2.3 bar spacing, 25.7.2 ties), so the strain-compatibility design in
         // ACIColumn runs here with the SBC cover (50 mm, the value ColumnCover uses for SBC) and SBC notes.
         // This replaces the removed 1 + 2e/h moment factor, which had no source.

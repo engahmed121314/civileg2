@@ -13,7 +13,7 @@ import org.junit.Test
 
 /**
  * BeamBarLayout refuses a row of fewer than two bars on every code. That is an app rule and not a code
- * one: SBC 304-CR 2018 25.2.1 and 25.2.2 set clear spacing and layer contact, not a minimum bar count,
+ * one: SBC 304-CR-2018 25.2.1 and 25.2.2 set clear spacing and layer contact, not a minimum bar count,
  * so the refusal is cited to no clause and the sentence the engineer reads says so.
  *
  * This is the section that rule fires on in this suite. A 100 mm rib with 20 mm cover and an 8 mm link

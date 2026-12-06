@@ -8,7 +8,7 @@ import kotlin.math.sqrt
 
 /**
  * Regression tests for the worker-C ACI tank audit fixes (C-57..C-60):
- * rebased on ACI 318-14 (= SBC 304-CR-18) after ACI 350-06 proved
+ * rebased on ACI 318-14 (= SBC 304-CR-2018) after ACI 350-06 proved
  * unavailable from a free/legal source.
  *
  * Vectors (rectangular, L=6000 W=4000 H=3000 hW=2500, fcu=30, fy=420):

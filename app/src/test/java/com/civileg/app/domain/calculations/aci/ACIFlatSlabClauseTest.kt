@@ -15,7 +15,7 @@ class ACIFlatSlabClauseTest {
 
     @Test
     fun interior_punching_handCalc() {
-        // Loads: the ACI case is the SBC one (label "ACI 318-14 evaluated from SBC 304-CR-18 text"): wu = 1.4 D + 1.7 L, SBC 304-CR-18 Table 5.3.1 b.
+        // Loads: the ACI case is the SBC one (label "ACI 318-14 evaluated from SBC 304-CR-2018 text"): wu = 1.4 D + 1.7 L, SBC 304-CR-2018 Table 5.3.1 b.
         //   D = 25 x 0.25 + 2 = 8.25 kN/m2 (25 kN/m3 is an app assumption, not printed); wu = 1.4 x 8.25 + 1.7 x 3 = 11.55 + 5.10 = 16.65 kN/m2.
         // Q = wu x 6 x 7.5 = 16.65 x 45 = 749.25 kN.
         // Section (22.6.4.1 a, d/2 from the column): b1 = b2 = 400 + 213 = 613 mm, bo = 4 x 613 = 2452 mm, bo d = 522,276 mm2.
@@ -49,7 +49,7 @@ class ACIFlatSlabClauseTest {
 
     @Test
     fun interior_staticMoment_handCalc() {
-        // SBC 304-CR-18 8.10.3.2 (ACI 318-14): Mo = wu l2 ln^2 / 8. wu = 16.65 kN/m2 (Table 5.3.1 b: 1.4 x 8.25 + 1.7 x 3, see the punching test).
+        // SBC 304-CR-2018 8.10.3.2 (ACI 318-14): Mo = wu l2 ln^2 / 8. wu = 16.65 kN/m2 (Table 5.3.1 b: 1.4 x 8.25 + 1.7 x 3, see the punching test).
         // X direction: ln = 6000 - 400 = 5600 mm (>= 0.65 x 6000 = 3900, 8.10.3.2.1), l2 = 7.5 m: Mo = 16.65 x 7.5 x 5.6^2 / 8 = 16.65 x 7.5 x 31.36 / 8 = 3916.0 / 8 = 489.5 kN.m.
         // Y direction: ln = 7500 - 400 = 7100 mm, l2 = 6.0 m: Mo = 16.65 x 6.0 x 7.1^2 / 8 = 16.65 x 6.0 x 50.41 / 8 = 629.5 kN.m.
         val r = engine.design(FlatSlabInput())
@@ -87,7 +87,7 @@ class ACIFlatSlabClauseTest {
     @Test
     fun aciLabel_isVisibleInNotes() {
         val r = engine.design(FlatSlabInput())
-        assertTrue(r.codeNotes.any { it.contains("ACI 318-14 evaluated from SBC 304-CR-18 text") })
+        assertTrue(r.codeNotes.any { it.contains("ACI 318-14 evaluated from SBC 304-CR-2018 text") })
     }
 
     @Test

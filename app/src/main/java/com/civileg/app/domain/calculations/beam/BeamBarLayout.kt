@@ -13,10 +13,10 @@ import kotlin.math.floor
  *    (n = 4 with 7 bars is marked "not a symmetric section"); two diameters only if consecutive in 12,16,18,20,22,25,
  *    larger bars in the corners, at least 2 bars of each diameter, symmetric as far as possible.
  *  - The 2-per-row and 3-row limits are app rules and are applied on every code, because a single-bar row is
- *    not a designable section for this app. SBC 304-CR 2018 and ACI 318M-14 state no minimum bar count -
+ *    not a designable section for this app. SBC 304-CR-2018 and ACI 318M-14 state no minimum bar count -
  *    their bar-layout clauses set clear spacing and layer contact - so the 2-per-row rule is cited to no
  *    clause and must never be. The diameter table is the design reference's and applies on the ECP path.
- *  - SBC 304-CR 2018 25.2.1: clear spacing in a layer at least the greatest of 25 mm, db and 4/3 dagg;
+ *  - SBC 304-CR-2018 25.2.1: clear spacing in a layer at least the greatest of 25 mm, db and 4/3 dagg;
  *    25.2.2: upper layers directly above the lower layer with at least 25 mm clear between layers.
  */
 object BeamBarLayout {

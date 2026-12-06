@@ -23,7 +23,7 @@ object ColumnTieRules {
     }
 
     /**
-     * SBC 304-CR-18 25.7.2.3 (a)(b): every corner and alternate longitudinal bar shall
+     * SBC 304-CR-2018 25.7.2.3 (a)(b): every corner and alternate longitudinal bar shall
      * have lateral support, and no unsupported bar shall be farther than 150 mm clear from a laterally
      * supported bar along the tie. No corner-only side exemption is given.
      */

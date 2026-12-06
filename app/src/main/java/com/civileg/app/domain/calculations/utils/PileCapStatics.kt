@@ -12,7 +12,7 @@ import kotlin.math.sqrt
  * where Mx is the moment ABOUT the x axis (it loads piles by their y) and My about the y axis.
  * Section moment: bars along x resist the moment of the piles lying outside a section across the cap
  * at x = +/-face; the section shear uses the pile-fraction rule of ACI 318-14 13.4.2.5, which
- * SBC 304-CR-18 13.4.2.5 prints identically.
+ * SBC 304-CR-2018 13.4.2.5 prints identically.
  */
 object PileCapStatics {
     data class Pile(val x: Double, val y: Double)

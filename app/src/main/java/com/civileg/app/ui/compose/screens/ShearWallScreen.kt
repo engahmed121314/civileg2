@@ -120,7 +120,7 @@ fun ShearWallScreen(
 
                         if (uiState.designCode == "ACI") {
                             Spacer(Modifier.height(6.dp))
-                            AppText("ACI 318-14 evaluated from SBC 304-CR-18 text", style = MaterialTheme.typography.bodySmall,
+                            AppText("ACI 318-14 evaluated from SBC 304-CR-2018 text", style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.primary)
                         }
                         Spacer(Modifier.height(12.dp))

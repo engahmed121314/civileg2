@@ -10,7 +10,7 @@ import org.junit.Test
  * اختبارات المحركات السعودية المستقلة — تتحقق من أن المحركات تعمل
  * بدون أي اعتماد على ACI (لا fallback).
  *
- * SBC 304-2018 / SBC 301-2020
+ * SBC 304-CR-2018 / SBC 301-2020
  */
 class SBCIndependentEnginesTest {
 

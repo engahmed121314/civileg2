@@ -612,7 +612,7 @@ class ACIAdvancedBeam {
             if (dia == selectedDia) continue
 
             val area = PI * dia * dia / 4.0
-            // Bars laid out by the width: clear spacing and layer gap per SBC 304-CR 2018 25.2.1 and 25.2.2 (BeamBarLayout);
+            // Bars laid out by the width: clear spacing and layer gap per SBC 304-CR-2018 25.2.1 and 25.2.2 (BeamBarLayout);
             // no count cap. More than one row moves the steel centroid, so d for this alternative is reduced by that shift.
             val numBars = ceil(astRequired / area - 1e-9).toInt().coerceAtLeast(2)
             val asProv = numBars * area

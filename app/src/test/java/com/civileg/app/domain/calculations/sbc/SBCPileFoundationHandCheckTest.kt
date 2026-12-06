@@ -12,7 +12,7 @@ import kotlin.math.sqrt
  * Hand check of the SBC 304 pile structural design.
  * Case: 4 piles D600 @1800, column 400x400, P=2000 kN service, M=50 kN.m, fcu=30, fy=400, cover=75.
  *   f'c = 30 MPa as entered (PILE-02 dropped the 0.8 cube-to-cylinder conversion; it had no printed source).
- *   PILE-LF-1: factored Pu = 2000*1.7 = 3400 kN (1.7 = upper bound of SBC 304-CR-18
+ *   PILE-LF-1: factored Pu = 2000*1.7 = 3400 kN (1.7 = upper bound of SBC 304-CR-2018
  *   Table 5.3.1b, printed; no D/L split input). Was 1.6.
  * Pile shaft (D=600, Ag=282743, d=600-75-10=515):
  *   As,min = 0.01*Ag = 2827.4 mm2 (SBC 304 10.6.1.1); axial-driven As = (3400e3/0.52 - 0.85*30*282743)/(400-25.5) < 0
