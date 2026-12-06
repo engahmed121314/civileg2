@@ -237,6 +237,13 @@ object FrameAnalysisPdfExporter {
             if (result.concreteDesignResults.isNotEmpty()) {
                 document.add(AreaBreak())
                 document.add(styledEnglishParagraph("Concrete Design Results", arabicBold, 14f, bold = true))
+                // The basis of the forces these members were designed from, stated once at the top of the block rather
+                // than as a qualifier on every row: a reader has to know what the analysis did not include before the
+                // rows below can be read as a design.
+                document.add(styledEnglishParagraph(
+                    "Analysis basis: first-order linear elastic. Second-order moments, P-Delta and frame stability are " +
+                        "not included in these member forces.",
+                    arabicFont, 9f))
                 for (cr in result.concreteDesignResults) {
                     val col = cr.column
                     document.add(styledEnglishParagraph("${cr.memberName} (#${cr.memberId}) - ${cr.memberType.displayNameEn}", arabicBold, 11f, bold = true).setMarginTop(8f))
@@ -267,7 +274,7 @@ object FrameAnalysisPdfExporter {
                             " | Shear: ${fmt(col.shearKn)} kN, ${String.format("%.0f", col.shearUtilization * 100)}%"
                         else ""
                         document.add(styledEnglishParagraph(
-                            "Utilization - P-M: ${String.format("%.0f", col.pmUtilization * 100)}%$axialRow$shearRow | ${if (col.isSafe) "SAFE" else "UNSAFE"}",
+                            "Utilization - P-M: ${String.format("%.0f", col.pmUtilization * 100)}%$axialRow$shearRow | ${if (col.isSafe) "CHECKS PASS" else "UNSAFE"}",
                             arabicFont, 9f))
                         for (w in col.warnings) document.add(styledEnglishParagraph(w, arabicFont, 8f))
                         continue
@@ -281,7 +288,7 @@ object FrameAnalysisPdfExporter {
                     document.add(styledEnglishParagraph("As req = ${String.format("%.0f", cr.asRequired)} mm^2 | Bottom: ${cr.numBarsBot}T${cr.barDia.toInt()} = ${String.format("%.0f", cr.asBot)} mm^2", arabicFont, 9f))
                     if (cr.stirrupDia > 0)
                         document.add(styledEnglishParagraph("Stirrups: T${cr.stirrupDia.toInt()} @ ${cr.stirrupSpacing.toInt()} mm", arabicFont, 9f))
-                    document.add(styledEnglishParagraph("Utilization - Moment: ${String.format("%.0f", cr.momentUtilization * 100)}% | Shear: ${String.format("%.0f", cr.shearUtilization * 100)}% | ${if (cr.isSafe) "SAFE" else "UNSAFE"}", arabicFont, 9f))
+                    document.add(styledEnglishParagraph("Utilization - Moment: ${String.format("%.0f", cr.momentUtilization * 100)}% | Shear: ${String.format("%.0f", cr.shearUtilization * 100)}% | ${if (cr.isSafe) "CHECKS PASS" else "UNSAFE"}", arabicFont, 9f))
                 }
             }
 
@@ -289,6 +296,14 @@ object FrameAnalysisPdfExporter {
             if (result.steelDesignResults.isNotEmpty()) {
                 document.add(AreaBreak())
                 document.add(styledEnglishParagraph("Steel Design Results", arabicBold, 14f, bold = true))
+                // The caveat belongs to the block, not to a passing row. SteelFrameDesign reports flexure, shear and
+                // combined utilisation on the member forces and cites no clause of the selected steel code, so the
+                // sheet says exactly that rather than qualifying a pass with a word that means "no verdict".
+                document.add(styledEnglishParagraph(
+                    "Steel checks on this sheet are flexure, shear and combined utilisation on the member forces above. " +
+                        "No clause of the selected steel code is cited here, so a pass means these utilisation checks " +
+                        "passed, not that the member is verified against that code.",
+                    arabicFont, 9f))
                 for (sr in result.steelDesignResults) {
                     document.add(styledEnglishParagraph("${sr.memberName} (#${sr.memberId}) - ${sr.memberType.displayNameEn}", arabicBold, 11f, bold = true).setMarginTop(8f))
                     document.add(styledEnglishParagraph("Selected: ${sr.selectedSection} | W = ${sr.sectionWeight} kg/m | Ix = ${sr.sectionIx} cm^4", arabicFont, 9f))
@@ -298,9 +313,7 @@ object FrameAnalysisPdfExporter {
                         if (sr.governingMomentCombination != sr.governingShearCombination)
                             document.add(styledEnglishParagraph("Moment and shear are governed by different load combinations.", arabicFont, 9f))
                     }
-                    // Steel section checks here are not verified against a supplied steel code
-                    // edition, so a pass reads PRELIMINARY with the basis stated, never SAFE.
-                    document.add(styledEnglishParagraph("Utilization - Flexure: ${String.format("%.0f", sr.flexuralUtilization * 100)}% | Shear: ${String.format("%.0f", sr.shearUtilization * 100)}% | Combined: ${String.format("%.0f", sr.combinedUtilization * 100)}% | ${if (sr.isSafe) "CHECKS PASS (PRELIMINARY - steel code edition unverified)" else "UNSAFE"}", arabicFont, 9f))
+                    document.add(styledEnglishParagraph("Utilization - Flexure: ${String.format("%.0f", sr.flexuralUtilization * 100)}% | Shear: ${String.format("%.0f", sr.shearUtilization * 100)}% | Combined: ${String.format("%.0f", sr.combinedUtilization * 100)}% | ${if (sr.isSafe) "CHECKS PASS" else "UNSAFE"}", arabicFont, 9f))
                 }
             }
         }
