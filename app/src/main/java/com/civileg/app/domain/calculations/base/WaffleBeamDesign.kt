@@ -6,6 +6,7 @@ import com.civileg.app.domain.calculations.base.WaffleSlabDesign.WaffleSlabResul
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
+import com.civileg.app.domain.entities.CheckDirection
 
 /**
  * Waffle slab carried on beams (the design reference case 1: designed as a two-way hollow-block slab without blocks,
@@ -131,13 +132,13 @@ object WaffleBeamDesign {
         // 6-2-2-1 asks for e / 10 and does not govern this page.
         val tsMin = com.civileg.app.domain.calculations.ecp.ECP2020JoistRules.waffleToppingLimitMm(e)
         val tsOk = input.toppingThickness >= tsMin
-        checks.add(SafetyCheckItem("Topping ts >= max(50, e/12) (ECP 203-2025 6-2-3 item 2)", input.toppingThickness, tsMin, "mm", passed = tsOk))
+        checks.add(SafetyCheckItem("Topping ts >= max(50, e/12) (ECP 203-2025 6-2-3 item 2)", input.toppingThickness, tsMin, "mm", passed = tsOk, direction = CheckDirection.MINIMUM))
         if (!tsOk) warnings.add("Topping ${"%.0f".format(input.toppingThickness)} mm < max(50 mm, e/12 = ${"%.1f".format(e / 12.0)} mm) (ECP 203-2025 6-2-3 item 2)")
         var thicknessOk = true
         run {
             val tMin = aSpan / 35.0
             thicknessOk = tTotal >= tMin
-            checks.add(SafetyCheckItem("Thickness a/35 (deflection control)", tTotal, tMin, "mm", passed = thicknessOk))
+            checks.add(SafetyCheckItem("Thickness a/35 (deflection control)", tTotal, tMin, "mm", passed = thicknessOk, direction = CheckDirection.MINIMUM))
             notes.add("Thickness (deflection control): t = ${"%.0f".format(tTotal)} mm ${if (thicknessOk) ">=" else "<"} a/35 = ${"%.0f".format(tMin)} mm (ECP 203-2025 Eq 6-6a, simply supported; the design reference)")
             if (!thicknessOk) warnings.add("Thickness ${"%.0f".format(tTotal)} mm < a/35 = ${"%.0f".format(tMin)} mm (ECP 203-2025 Eq 6-6a)")
         }
@@ -156,7 +157,7 @@ object WaffleBeamDesign {
         }
         if (bw < ribWidthLimitMm) {
             geometryOk = false
-            checks.add(SafetyCheckItem("Rib width >= max(t/4, 100 mm) (ECP 203-2025 6-2-3 item 3)", bw, ribWidthLimitMm, "mm", passed = false))
+            checks.add(SafetyCheckItem("Rib width >= max(t/4, 100 mm) (ECP 203-2025 6-2-3 item 3)", bw, ribWidthLimitMm, "mm", passed = false, direction = CheckDirection.MINIMUM))
             warnings.add("Rib width ${"%.0f".format(bw)} mm < max(t/4 = ${"%.1f".format(tTotal / 4.0)} mm, 100 mm) (ECP 203-2025 6-2-3 item 3): widen the rib to ${"%.1f".format(ribWidthLimitMm)} mm or more, or reduce the slab thickness.")
         }
         notes.add("Rib geometry (ECP 203-2025 6-2-3): spacing ${"%.0f".format(input.ribSpacing)} mm against 1500 mm (item 1); rib width ${"%.0f".format(bw)} mm against max(t/4 = ${"%.1f".format(tTotal / 4.0)} mm, 100 mm) (item 3); topping ${"%.0f".format(input.toppingThickness)} mm against max(e/12 = ${"%.1f".format(e / 12.0)} mm, 50 mm) (item 2, the row above). A limit gets a row only when it fails.")

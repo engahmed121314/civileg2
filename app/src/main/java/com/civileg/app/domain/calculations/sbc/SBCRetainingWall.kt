@@ -5,6 +5,7 @@ import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.entities.CodeReference
 import com.civileg.app.domain.entities.DesignCode
 import kotlin.math.*
+import com.civileg.app.domain.entities.CheckDirection
 
 /**
  * تصميم جدار الاستناد حسب الكود السعودي SBC 304 — مستقل بالكامل عن ACI
@@ -260,9 +261,9 @@ class SBCRetainingWall : RetainingWallDesign {
         // ══════════════════════════════════════════════════════════════
         val checks = listOf(
             WallSafetyCheck("OT FS", otFS >= otLimit, otFS, otLimit,
-                "FS=${"%.2f".format(otFS)} >= $otLimit (${soilLabel}; geotechnical practice value, not a code value)"),
+                "FS=${"%.2f".format(otFS)} >= $otLimit (${soilLabel}; geotechnical practice value, not a code value)", direction = CheckDirection.MINIMUM),
             WallSafetyCheck("Sliding FS", slideFS >= slideLimit, slideFS, slideLimit,
-                "FS=${"%.2f".format(slideFS)} >= $slideLimit (${soilLabel}; geotechnical practice value, not a code value)"),
+                "FS=${"%.2f".format(slideFS)} >= $slideLimit (${soilLabel}; geotechnical practice value, not a code value)", direction = CheckDirection.MINIMUM),
             WallSafetyCheck("Bearing", maxBP <= input.soilBearingCapacity, maxBP, input.soilBearingCapacity,
                 "${"%.1f".format(maxBP)} <= ${"%.1f".format(input.soilBearingCapacity)} kN/m\u00B2"),
             WallSafetyCheck("Stem Flexure", AsProv >= As, AsProv, As,

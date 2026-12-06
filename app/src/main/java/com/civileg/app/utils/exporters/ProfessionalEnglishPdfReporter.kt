@@ -73,7 +73,10 @@ object ProfessionalEnglishPdfReporter {
         val reference: String? = null,
         val notAssessed: Boolean = false,
         /** true = informational comparison row, not a verdict: prints INFO and never counts as PASS or FAIL. */
-        val informational: Boolean = false
+        val informational: Boolean = false,
+        /** Which way the row passes against [limit]: a minimum-type row prints its limit with the direction. */
+        val direction: com.civileg.app.domain.entities.CheckDirection =
+            com.civileg.app.domain.entities.CheckDirection.CAPACITY
     )
 
     data class BbsRow(
@@ -685,6 +688,15 @@ object ProfessionalEnglishPdfReporter {
             else -> "STATUS: UNSAFE - Design Review Required"
         }
 
+    /**
+     * The limit cell as printed. A minimum-type row carries its direction in the cell, so the number cannot
+     * be read as a ceiling and "0.23 | >= 0.21 PASS" is not an arithmetic contradiction. A capacity row
+     * keeps the bare number under the "Limit" header.
+     */
+    internal fun limitCellText(check: SafetyCheck): String =
+        if (check.limit.isNaN() || check.limit.isInfinite()) "---"
+        else check.direction.symbol + String.format(Locale.US, "%.2f", check.limit)
+
     private fun addSafetyChecks(document: Document, safetyChecks: List<SafetyCheck>, isSafe: Boolean, assessmentPending: Boolean = false, heading: String = "4. Safety Verification") {
         document.add(sectionTitle(heading))
         document.add(separator())
@@ -706,7 +718,9 @@ object ProfessionalEnglishPdfReporter {
             table.setKeepTogether(true)
             // Header Row
             table.addHeaderCell(headerCell("Check"))
-            table.addHeaderCell(headerCell("Calculated"))
+            // "Value", not "Calculated": the first cell is a computed demand on a capacity row but the provided
+            // amount on a minimum row, so only a neutral word is true of every row in this table.
+            table.addHeaderCell(headerCell("Value"))
             table.addHeaderCell(headerCell("Limit"))
             table.addHeaderCell(headerCell("Unit"))
             table.addHeaderCell(headerCell("Status"))
@@ -725,8 +739,7 @@ object ProfessionalEnglishPdfReporter {
                 else String.format(Locale.US, "%.2f", check.calculated)
                 table.addCell(dataCell(calcStr, 9f, false, bg))
 
-                val limitStr = if (check.limit.isNaN() || check.limit.isInfinite()) "---"
-                else String.format(Locale.US, "%.2f", check.limit)
+                val limitStr = limitCellText(check)
                 table.addCell(dataCell(limitStr, 9f, false, bg))
 
                 table.addCell(dataCell(check.unit, 8f, false, bg))
@@ -1056,7 +1069,7 @@ object ProfessionalEnglishPdfReporter {
         assessmentPending: Boolean = false
     ): File? {
         val convertedChecks = safetyChecks.map {
-            SafetyCheck(it.name, it.calculated, it.limit, it.unit, it.passed, it.reference, it.notAssessed, it.informational)
+            SafetyCheck(it.name, it.calculated, it.limit, it.unit, it.passed, it.reference, it.notAssessed, it.informational, it.direction)
         }
 
         // Determine report type from designType string

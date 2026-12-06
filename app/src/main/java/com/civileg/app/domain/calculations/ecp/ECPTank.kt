@@ -12,6 +12,7 @@ import com.civileg.app.domain.entities.CodeReference
 import com.civileg.app.domain.entities.ReinforcementResult
 import kotlin.math.*
 import kotlin.collections.mutableListOf
+import com.civileg.app.domain.entities.CheckDirection
 
 /**
  * تصميم خزانات المياه حسب الكود المصري ECP 203
@@ -309,7 +310,7 @@ class ECPTank : TankDesign {
         val rho = asProvided / (b * wallThickness)
         safetyChecks.add(TankSafetyCheck(
             "Wall Reinforcement Ratio", rho * 100.0, des.rhoMin * 100.0, "%",
-            rho >= des.rhoMin - 1e-9, "ECP 203-2025: ρmin = 0.15% (t<200) to 0.30% (t≥600) of b·t per face"
+            rho >= des.rhoMin - 1e-9, "ECP 203-2025: ρmin = 0.15% (t<200) to 0.30% (t≥600) of b·t per face", direction = CheckDirection.MINIMUM
         ))
 
         codeNotes.add(CodeReference.ECP.TANK_HYDROSTATIC)
