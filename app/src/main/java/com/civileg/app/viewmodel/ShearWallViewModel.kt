@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.civileg.app.db.DesignRepository
 import com.civileg.app.domain.*
 import com.civileg.app.domain.calculations.CalculationFactory
+import com.civileg.app.domain.entities.CalculationStep
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.GenericSafetyCheck
 import com.civileg.app.domain.calculations.InputGuard
@@ -111,6 +112,12 @@ internal fun shearWallPdfResults(state: ShearWallUiState, res: ShearWallResult):
     // A check that produced no row prints no row: no status text stands in for it.
     return resultsMap
 }
+
+/**
+ * Steps for the PDF methodology section: the same list the screen's steps card shows, so the report and the page
+ * can never disagree about what was computed or which check did not run.
+ */
+internal fun shearWallPdfSteps(res: ShearWallResult): List<CalculationStep> = res.calculationSteps
 
 private fun ShearWallUiState.inputKey(): List<Any?> = listOf(
     wallType, wallShape, designCode, wallLength, wallThickness, storyHeight, numberOfStories,
@@ -410,6 +417,7 @@ class ShearWallViewModel @Inject constructor(
                     inputs = inputsMap,
                     results = resultsMap,
                     safetyChecks = safetyChecks,
+                    calculationSteps = shearWallPdfSteps(res),
                     isSafe = res.verdict == com.civileg.app.domain.ShearWallVerdict.PASS,
                     assessmentPending = res.verdict == com.civileg.app.domain.ShearWallVerdict.INCOMPLETE,
                     drawingBitmap = pendingDrawingBitmap,
