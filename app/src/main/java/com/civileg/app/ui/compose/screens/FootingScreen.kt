@@ -597,6 +597,9 @@ fun FootingScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
+                                // Only checks that ran are rows. The ones that did not are named under the table, so the page
+                                // and the drawing count the same checks; the per-row not-assessed branches that used to sit
+                                // here were unreachable behind this filter.
                                 res.safetyChecks.filter { !it.notAssessed }.forEach { check ->
                                     Row(
                                         modifier = Modifier
@@ -605,8 +608,8 @@ fun FootingScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         AppText(
-                                            if (check.isSafe) "✓" else if (check.notAssessed) "?" else "✗",
-                                            color = if (check.isSafe) Color(0xFF2E7D32) else if (check.notAssessed) Color(0xFFEF6C00) else Color(0xFFC62828),
+                                            if (check.isSafe) "✓" else "✗",
+                                            color = if (check.isSafe) Color(0xFF2E7D32) else Color(0xFFC62828),
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 14.sp
                                         )
@@ -614,17 +617,21 @@ fun FootingScreen(
                                         Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
                                             AppText(localizedCheckName(check.name), fontSize = MaterialTheme.typography.bodyMedium.fontSize, fontWeight = FontWeight.Medium)
                                             AppText(
-                                                if (check.notAssessed) "غير مقيّم / Not assessed" else "\u2066${String.format("%.2f", check.value)} / ${String.format("%.2f", check.limit)} ${check.unit}\u2069",
+                                                "\u2066${String.format("%.2f", check.value)} / ${String.format("%.2f", check.limit)} ${check.unit}\u2069",
                                                 fontSize = 11.sp,
-                                                color = if (check.notAssessed) Color(0xFFEF6C00) else MaterialTheme.colorScheme.onSurfaceVariant
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
-                                            if (check.notAssessed) {
-                                                res.assessmentIncomplete.orEmpty().forEach { reason ->
-                                                    AppText(reason, fontSize = MaterialTheme.typography.labelSmall.fontSize, color = Color(0xFFEF6C00))
-                                                }
-                                            }
                                         }
                                     }
+                                }
+                                // A check that did not run is named here, not dropped in silence: the drawing counts it in its
+                                // denominator and reads UNVERIFIED, so the page and the sheet count the same checks.
+                                res.safetyChecks.filter { it.notAssessed }.forEach { check ->
+                                    AppText(
+                                        stringResource(R.string.frame_joint_not_assessed, localizedCheckName(check.name)),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = Color(0xFFEF6C00)
+                                    )
                                 }
                                 // Nov 29 rule: not-computed checks get a plain note, no row.
                                 res.assessmentIncomplete.orEmpty().forEach { reason ->

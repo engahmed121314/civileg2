@@ -466,7 +466,7 @@ fun TankScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
-                                // Only computed checks are listed: a check with an incomplete basis has no row here.
+                                // Only computed checks are listed in the table; the ones that did not run are named under it.
                                 res.safetyChecks.filter { !it.notAssessed }.forEach { check ->
                                     Row(
                                         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
@@ -487,6 +487,15 @@ fun TankScreen(
                                             color = if (check.isSafe) Color(0xFF2E7D32) else Color.Red
                                         )
                                     }
+                                }
+                                // A check that did not run is not dropped in silence: the drawing counts it in its denominator and reads
+                                // UNVERIFIED, so the page names every check the table leaves out, under the table.
+                                res.safetyChecks.filter { it.notAssessed }.forEach { check ->
+                                    AppText(
+                                        stringResource(R.string.frame_joint_not_assessed, localizedCheckName(check.name)),
+                                        fontSize = AppFontSize.Small,
+                                        color = Color(0xFFEF6C00)
+                                    )
                                 }
                             }
                         }
