@@ -37,10 +37,14 @@ class BeamCrankSampleUiTest {
     @Test fun beamCrankFixedFixedAndProppedCantilever() {
         k.open("home_beam")
         k.step("1-fixed-fixed") {
+            // The page as it stands before anything is touched: this frame is the answer to whether the beam page
+            // was ever open when the support selector could not be found.
+            k.shot("1-fixed-fixed-before-pick")
             k.pick("Support Type", "Fixed-Fixed")
             designAndCapture("1-fixed-fixed")
         }
         k.step("2-propped-cantilever") {
+            k.shot("2-propped-cantilever-before-pick")
             k.pick("Support Type", "Fixed-Hinged")
             designAndCapture("2-propped-cantilever")
         }
