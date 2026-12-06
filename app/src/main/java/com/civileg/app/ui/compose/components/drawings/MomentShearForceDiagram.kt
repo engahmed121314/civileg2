@@ -65,10 +65,12 @@ fun MomentShearForceDiagram(
     InputGuard.nonNegative("liveLoad", liveLoad)
 
     // ── Code-reference annotation ──────────────────────────────────────────
-    // ECP 203-2020: γ_f = 1.4D + 1.6L, moment coefficients per ECP
-    // ACI 318-19:  γ_f = 1.2D + 1.6L, moment coefficients per ACI
-    // SBC 304-2018: γ_f = 1.2D + 1.6L (same as ACI)
-    // Note: load factors are already applied via designCode.getDeadLoadFactor/getLiveLoadFactor
+    // The only code-dependent input on this drawing is the factored load wu, and it
+    // comes from designCode.getDeadLoadFactor() and getLiveLoadFactor(). The diagram
+    // ordinates are elastic statics for the support condition (wu L^2/8, wu L^2/12 and
+    // their shear counterparts), which are the same in every code, so no code's moment
+    // or shear coefficients are applied here. Read the ordinates as an elastic diagram,
+    // not as a code coefficient.
     val codeLabel = designCode.version  // e.g. "ECP 203-2020", "ACI 318-19", "SBC 304-2018"
 
     val txtBendingTitle = stringResource(R.string.msf_bending_title)
