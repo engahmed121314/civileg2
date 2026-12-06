@@ -280,6 +280,8 @@ class TankViewModel @Inject constructor(
                             )
                         }.getOrDefault(emptyList())
                     },
+                    // The same cut line the screen prints under the schedule: the PDF is English-only, so the EN twin.
+                    bbsNotes = com.civileg.app.domain.calculations.utils.BbsGenerator.tankBbsNotes(false),
                     boqRows = BoqEstimator.tankRows(
                         res.concreteVolume, res.steelWeight, res.length, res.width, res.height,
                         "T1", excavationDepthM, blindingThicknessM,
