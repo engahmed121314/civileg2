@@ -87,7 +87,7 @@ class SBCPileFoundation : PileFoundationDesign {
         codeNotes.add("Pile foundation design: geotechnical rows are estimates (no SBC 304 geotechnical clause supplied)")
         codeNotes.add("Pile Type: ${input.pileType.displayName}, Soil: ${input.soilType.displayName}")
         codeNotes.add("Geotechnical rows and their sources (PILE-02): single-pile capacity in clay and sand from the design reference; group efficiency and block failure FHWA GEC-12 (NHI-16-009) section 7.2.2; lateral capacity FHWA GEC-9 (HIF-18-031) section 6.5 (short pile, free head, uniform soil); rock socket FHWA GEC-10 (NHI-18-024) section 10.3.5.3; settlement from the open foundation-engineering text (Eq 6.92 with the Fig 6.66 influence factor, group factor Eq 6.96). Cover = input (SBC 304-CR-18 Table 20.6.1.3.1: 75 mm cast against ground)")
-        codeNotes.add("φ_flex = $PHI_FLEXURE, φ_shear = $PHI_SHEAR, φ_comp = $PHI_COMPRESSION (SBC 304 Table 21.2.1); fc' = fcu as entered; service loads factored with $LF_LL = upper bound of U = 1.4D + 1.7L (SBC 304-CR-18 Table 5.3.1b, printed; no D/L split input, special-inspection 1.2D + 1.6L not applied)")
+        codeNotes.add("φ_flex = 0.90..0.65 from each cap section's eps_t (SBC 304 Table 21.2.1/21.2.2); the pile P-M estimate below still uses $PHI_FLEXURE; φ_shear = $PHI_SHEAR, φ_comp = $PHI_COMPRESSION (SBC 304 Table 21.2.1); fc' = fcu as entered; service loads factored with $LF_LL = upper bound of U = 1.4D + 1.7L (SBC 304-CR-18 Table 5.3.1b, printed; no D/L split input, special-inspection 1.2D + 1.6L not applied)")
 
         // ── 1. Geotechnical capacity ──────────────────────────────
         val capacity = calculatePileCapacity(input)
@@ -468,13 +468,14 @@ class SBCPileFoundation : PileFoundationDesign {
             val pileOk = pilePunch?.ok ?: true
 
             // ── Flexure singly-reinforced limit (SBC 304 / ACI 318-14 Rn method) ──
+            // phi from the section's own strain, SBC 304-CR-18 Table 21.2.1 and Table 21.2.2, not a fixed 0.90: the
+            // fixed factor holds only while the section stays tension-controlled, and above that limit it sizes the
+            // cap from a capacity it does not have.
             fun flex(mu: Double, b: Double, d: Double): Triple<Double, Double, Boolean> {
-                val rn = mu * 1e6 / (PHI_FLEXURE * b * d * d)  // MPa
-                val rhoTerm = 2.0 * rn / (0.85 * fpc)
-                val over = rhoTerm >= 1.0
+                val sec = SbcFlexure.requiredSteel(mu, b, d, fpc, input.fy, rhoMax = 0.025)
+                val over = !sec.hasSolution
                 // Over-reinforced: no required area is invented; the cap issues no steel and fails the row instead.
-                val asReq = if (over) 0.0
-                else (0.85 * fpc / input.fy) * (1.0 - sqrt(1.0 - rhoTerm)) * b * d
+                val asReq = if (over) 0.0 else sec.asRequired
                 return Triple(asReq, rhoMinSlab * b * capThickness, over)
             }
             val dX = if (xIsLower) dCap else dCap - LAYER_OFFSET
