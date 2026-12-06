@@ -56,7 +56,16 @@ interface WallOpeningDesign {
         val codeNotes: List<String> = emptyList(),
         val calculationSteps: List<String> = emptyList(),
         /** تفاصيل تصميم الكمرة العلوية والتسليح (تملؤها محركات ECP فقط حالياً). */
-        val lintel: LintelDetail? = null
+        val lintel: LintelDetail? = null,
+        /**
+         * نسبة الطلب/السعة التي حسبها المحرك، أو null عندما لم تُحسب أي نسبة لهذه الحالة. الصفحة تطبع الرقم من هنا
+         * ولا تستنتجه بنفسها: حالة لم تُحسب لا تُطبع كـ 0.0.
+         */
+        val utilization: Double? = null,
+        /** جملة واحدة تسمّي سبب عدم وجود حكم PASS/FAIL عادي (الفحص غير المُقيَّم أو سبب عدم حساب النسبة). */
+        val statusReason: String? = null,
+        /** English twin of [statusReason]; the page prints the one matching the UI language. */
+        val statusReasonEn: String? = null
     ) {
         /** اختصار توافقي: آمن فقط عندما يكون الحكم PASS صراحة. */
         val isSafe: Boolean get() = status == Status.PASS
