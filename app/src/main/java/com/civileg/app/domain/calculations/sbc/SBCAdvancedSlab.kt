@@ -884,8 +884,25 @@ class SBCAdvancedSlab {
             else "Deflection OK"
         )
 
-        // Crack width check — SBC 304 with hot climate factor
-        val crackWidthCheck = checkCrackWidthSBC(
+        // Crack width check — SBC 304 with hot climate factor. A refusal is not a failed check: it travels in the
+        // structured missing-input field the verdict readers use, so it cannot read as "the slab failed a crack check".
+        val crackRefusal = when {
+            effectiveDepthTop <= 0.0 -> String.format(
+                java.util.Locale.US,
+                "SBC 304 §8.7: crack width not computed — the effective depth is not positive (d = %.1f mm for a %.0f mm slab with %.0f mm cover). Increase the thickness.",
+                effectiveDepthTop, slabThickness, cover)
+            topResult.providedReinforcement <= 0.0 -> "SBC 304 §8.7: crack width not computed — no steel area was provided."
+            else -> null
+        }
+        val crackWidthCheck = if (crackRefusal != null) {
+            warnings.add(crackRefusal)
+            CrackWidthCheckResult(
+                calculatedWidth = 0.0,
+                allowableWidth = 0.0,
+                isSafe = false,
+                codeReference = "SBC 304 §8.7 (not computed)"
+            )
+        } else checkCrackWidthSBC(
             fcPrime = fcPrime,
             fy = fy,
             asProvided = topResult.providedReinforcement,
@@ -917,7 +934,10 @@ class SBCAdvancedSlab {
             minThickness = minThicknessSBC,
             shearCapacity = Vc,
             isSafe = isShearSafe && longTermDeflection <= allowableDeflection && crackWidthCheck.isSafe,
-            warnings = warnings, codeNotes = codeNotes
+            warnings = warnings, codeNotes = codeNotes,
+            missingInputWarnings = if (crackRefusal != null)
+                (topResult.missingInputWarnings ?: emptyList()) + listOf(crackRefusal)
+            else topResult.missingInputWarnings
         )
 
         return AdvancedSlabResult(
@@ -1315,6 +1335,22 @@ class SBCAdvancedSlab {
         val h = slabThickness
         val b = 1000.0
         val As = asProvided
+
+        // A section with no effective depth, or no steel, has no crack width to compute: the expression below turns
+        // negative when d is negative (and a negative width reads as safe) or infinite when d is zero. Refused by name,
+        // the way the beam engines refuse absent steel, so the verdict can never be a pass on an uncomputed number.
+        if (d <= 0.0 || As <= 0.0) {
+            warnings.add(String.format(
+                java.util.Locale.US,
+                "SBC 304 §8.7: crack width not computed — %s (d = %.1f mm, As = %.1f mm2/m). Increase the thickness or provide steel.",
+                if (As <= 0.0) "no steel area provided" else "the effective depth is not positive", d, As))
+            return CrackWidthCheckResult(
+                calculatedWidth = 0.0,
+                allowableWidth = 0.0,
+                isSafe = false,
+                codeReference = "SBC 304 §8.7 (not computed)"
+            )
+        }
 
         // Service moment (approximate: factored / 1.5)
         val Ms = momentPerMeter / 1.5
