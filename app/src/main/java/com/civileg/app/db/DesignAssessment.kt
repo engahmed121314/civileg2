@@ -12,6 +12,7 @@ enum class DesignAssessment { NOT_TRACKED, PASS, FAIL, INCOMPLETE }
 fun Design.assessment(): DesignAssessment {
     if (type == DesignType.SLAB || type == DesignType.HORDI_SLAB || type == DesignType.WAFFLE_SLAB) return slabAssessment()
     if (type == DesignType.SEISMIC) return seismicAssessment()
+    if (type == DesignType.FRAME_ANALYSIS) return frameAssessment()
     if (type == DesignType.WATER_TANK) return tankAssessment()
     if (type == DesignType.STAIRCASE || type == DesignType.PILE_FOUNDATION) return stairAssessment()   // both save listedChecksFailed + codeAcceptanceComplete
     if (type == DesignType.FOOTING || type == DesignType.FLAT_SLAB) return slabAssessment()   // footing saves the same COMPLETE/INCOMPLETE/FAIL key in inputData
@@ -32,6 +33,19 @@ private fun Design.slabAssessment(): DesignAssessment = try {
     when (JsonParser.parseString(inputData).asJsonObject.get("assessment")?.takeIf { !it.isJsonNull }?.asString) {
         "COMPLETE" -> DesignAssessment.PASS
         "FAIL" -> DesignAssessment.FAIL
+        else -> DesignAssessment.INCOMPLETE
+    }
+} catch (e: Exception) { DesignAssessment.INCOMPLETE }
+
+/**
+ * Frame rows save "verdict" (SAFE / UNSAFE / NOT_ASSESSED) in inputData, derived from the member designs at save time.
+ * Only an explicit UNSAFE is FAIL; NOT_ASSESSED, a missing key (rows saved before this key existed, which carried a
+ * hard-coded isSafe = true) and bad JSON are INCOMPLETE. The isSafe column alone is never read as a pass.
+ */
+private fun Design.frameAssessment(): DesignAssessment = try {
+    when (JsonParser.parseString(inputData).asJsonObject.get("verdict")?.takeIf { !it.isJsonNull }?.asString) {
+        "SAFE" -> DesignAssessment.PASS
+        "UNSAFE" -> DesignAssessment.FAIL
         else -> DesignAssessment.INCOMPLETE
     }
 } catch (e: Exception) { DesignAssessment.INCOMPLETE }

@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.*
+import com.civileg.app.domain.calculations.slab.EcpStripServiceability
 import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.usecases.AnalyzeRebarInventory
 import kotlin.math.*
@@ -20,7 +21,10 @@ class ECPAdvancedSlab {
         deadLoad: Double,     // kN/m²
         liveLoad: Double,     // kN/m²
         inventory: RebarInventory?,
-        loadCombination: LoadCombination
+        loadCombination: LoadCombination,
+        /** What the user declared about serviceability. NULL means nothing was declared, and the simply supported
+         *  strip then refuses by name instead of assuming a live-load fraction, a duration or a steel ratio. */
+        serviceability: EcpStripServiceability.Declarations? = null
     ): AdvancedSlabResult {
         // ── InputGuard (ADR-010) — ECP 203 ──
         InputGuard.positive("fcu", fcu)
@@ -52,21 +56,45 @@ class ECPAdvancedSlab {
         // التحقق من القص العادي (Beam-like Shear)
         val shearCheck = checkSlabShear(slabType, fcu, totalLoad, loadCombination)
         
-        // التحقق من الانحراف (Deflection)
-        val deflectionCheck = checkSlabDeflection(slabType, fy, fcu)
+        // التحقق من الانحراف (Deflection). The simply supported one-way strip is computed from the ECP text;
+        // the shapes whose own model is not implemented keep the old estimate, unchanged, and this function
+        // never reports both for the same member.
+        val deflectionOutcome = checkSlabDeflection(slabType, fcu, fy, deadLoad, liveLoad, flexureResult, serviceability)
+        val deflectionCheck = deflectionOutcome.result
+        // The section at the drop edge is a second critical section, not a detail of the column section: the slab is
+        // thinner there (d from the slab's own depth) and the loaded perimeter is the drop's plan size. The solid-slab
+        // page checks both under ECP 203-2025 4-2-2-3; this page has to as well, or a drop result reads as having
+        // checked a section it never looked at.
+        val dropEdge = if (slabType is SlabType.FlatSlab) checkPunchingOutsideDrop(slabType, fcu, totalLoad) else null
+        // A refusal is not a failed check: it travels in the structured missing-input field the verdict readers
+        // use, so it cannot be read as "the slab failed" and cannot be lost among ordinary warnings.
+        val flexureFinal = if (deflectionOutcome.assessed && dropEdge?.refusal == null) flexureResult else flexureResult.copy(
+            missingInputWarnings = (flexureResult.missingInputWarnings ?: emptyList()) + listOfNotNull(
+                if (!deflectionOutcome.assessed) deflectionCheck.message else null,
+                dropEdge?.refusal
+            )
+        )
         
         // التحقق من القص الاختراقي (Punching Shear) للبلاطات المسطحة
-        val punchingCheck = if (slabType is SlabType.FlatPlate || slabType is SlabType.FlatSlab) {
-            checkPunchingShear(slabType, fcu, totalLoad)
-        } else null
+        // Punching only exists for a column-supported panel, and only from entered geometry: no default panel, no default column.
+        val punchingCheck = when (slabType) {
+            is SlabType.FlatPlate -> checkPunchingShear(slabType.panelLength * slabType.panelWidth, slabType.columnSize, slabType.thickness, fcu, totalLoad)
+            is SlabType.FlatSlab -> checkPunchingShear(slabType.panelLength * slabType.panelWidth, slabType.columnSize, slabType.thickness + slabType.dropPanelThickness, fcu, totalLoad)
+            else -> null
+        }
+        dropEdge?.let { edge ->
+            codeNotes.addAll(edge.notes)
+            warnings.addAll(edge.result?.warnings ?: emptyList())
+        }
         
         // حساب الكميات
         val concreteVolume = calculateConcreteVolume(slabType)
         val formworkArea = calculateFormworkArea(slabType)
+        formworkNote(slabType)?.let { codeNotes.add(it) }
         
         // تحليل المخزون
         val inventoryAnalysis = inventory?.let { inv ->
-            analyzeSlabInventory(flexureResult, slabType, inv)
+            analyzeSlabInventory(flexureFinal, slabType, inv)
         }
         
         // حسابات البوست تنشن
@@ -74,20 +102,26 @@ class ECPAdvancedSlab {
             calculatePostTension(slabType, fcu, fy)
         } else null
         
-        if (flexureResult.warnings.isNotEmpty()) warnings.addAll(flexureResult.warnings)
+        if (flexureFinal.warnings.isNotEmpty()) warnings.addAll(flexureFinal.warnings)
         if (!shearCheck.isSafe) warnings.add("⚠️ Slab shear capacity exceeded!")
-        if (!deflectionCheck.isSafe) warnings.add("⚠️ Deflection limit exceeded! Increase thickness.")
-        if (punchingCheck?.isSafe == false) warnings.add("⚠️ Punching shear failure! Increase thickness or use shear reinforcement")
+        if (!deflectionOutcome.assessed) warnings.add("⚠️ Deflection NOT ASSESSED: " + deflectionCheck.message)
+        else if (!deflectionCheck.isSafe) warnings.add("⚠️ Deflection limit exceeded! Increase thickness.")
+        punchingCheck?.let { p ->
+            warnings.addAll(p.warnings)
+            // A refusal carries its own reason above; the failure line is only for a real, positive demand.
+            if (!p.isSafe && p.appliedShear > 0.0) warnings.add("⚠️ Punching shear failure! Increase thickness or use shear reinforcement")
+        }
         
         codeNotes.add(getCodeReference(slabType))
         
         return AdvancedSlabResult(
             slabType = slabType,
-            flexureResult = flexureResult,
+            flexureResult = flexureFinal,
             shearCheck = shearCheck,
             deflectionCheck = deflectionCheck,
             punchingShearCheck = punchingCheck,
-            reinforcementLayout = createReinforcementLayout(flexureResult, slabType),
+            punchingOutsideDropCheck = dropEdge?.result,
+            reinforcementLayout = createReinforcementLayout(flexureFinal, slabType),
             concreteVolume = concreteVolume,
             formworkArea = formworkArea,
             inventoryAnalysis = inventoryAnalysis,
@@ -213,21 +247,26 @@ class ECPAdvancedSlab {
         fy: Double,
         totalLoad: Double
     ): SlabDesignResult {
-        val netLoad = max(0.2 * totalLoad, totalLoad - (slab.prestressForce * 0.1))
-        val maxMoment = netLoad * slab.shortSpan * slab.shortSpan / 12.0
-        
-        val effectiveDepth = slab.thickness - 30.0
-        val astRequired = (maxMoment * 1e6) / ((fy / 1.15) * effectiveDepth * 0.9)
-        
+        // This engine cannot design a post-tensioned slab. It used to report isSafe = true off a net-load shortcut
+        // (totalLoad - 0.1 * prestressForce) with a fixed utilisation of 0.5, which is a verdict with no check behind it.
+        // Nothing here computes the tendon's service stresses (ECP 203 / ACI 24.5), the ultimate flexure with Aps and fpu
+        // (ACI 20.3.2.3), the prestress losses or the shear with the prestress contribution. So it refuses by name and the
+        // verdict stays incomplete. Pe is kN per metre of width, as documented on SlabType.PostTensioned.
+        val reason = "Post-tensioned slab is not implemented in the ECP engine: no service-stress check, no ultimate flexure with the tendon, no prestress losses and no shear check. Use the SBC page, which computes it per ACI 318-14 / SBC 304-CR-2018 / البلاطة مسبقة الإجهاد غير مطبقة في محرك ECP: استخدم صفحة SBC"
         return SlabDesignResult(
-            requiredReinforcement = astRequired,
-            providedReinforcement = astRequired * 1.1,
-            barDiameter = 10.0,
-            barSpacing = 200.0,
+            requiredReinforcement = 0.0,
+            providedReinforcement = 0.0,
+            barDiameter = 0.0,
+            barSpacing = 0.0,
             minThickness = slab.thickness,
             shearCapacity = 0.0,
-            isSafe = true,
-            utilizationRatio = 0.5
+            isSafe = false,
+            utilizationRatio = 0.0,
+            warnings = listOf(reason),
+            codeNotes = listOf("ECP post-tensioned slab: NOT ASSESSED, see the warnings for the reason. Pe is kN per metre of width"),
+            assessedFailure = false,
+            missingInputWarnings = listOf(reason),
+            failedCheckReasons = emptyList()
         )
     }
 
@@ -255,54 +294,165 @@ class ECPAdvancedSlab {
         return (area * thickness) / 1000.0
     }
 
+    /**
+     * Formwork area in m2, from entered geometry only. It reaches the BOQ as a quantity, so a kind whose area cannot be formed
+     * from what the page collects returns 0.0 and [formworkNote] says so instead of the row carrying a number.
+     */
     private fun calculateFormworkArea(slab: SlabType): Double {
-        val baseArea = when (slab) {
+        return when (slab) {
             is SlabType.Solid -> slab.shortSpan * slab.longSpan
             is SlabType.OneWay -> slab.span * slab.width
             is SlabType.TwoWay -> slab.shortSpan * slab.longSpan
-            is SlabType.Hordi -> slab.span * 10.0
-            is SlabType.Waffle -> slab.shortSpan * slab.longSpan * 1.5
-            else -> 100.0
-        }
-        return baseArea
-    }
-
-    private fun checkPunchingShear(slab: SlabType, fcu: Double, totalLoad: Double): PunchingShearCheckResult {
-        val thickness = when (slab) {
-            is SlabType.FlatPlate -> slab.thickness
-            is SlabType.FlatSlab -> slab.thickness + slab.dropPanelThickness
-            else -> 200.0
-        }
-        val d = thickness - 20.0 - 10.0  // effective depth
-        
-        val columnSide = when (slab) {
-            is SlabType.FlatPlate -> slab.columnSize
-            is SlabType.FlatSlab -> slab.columnSize
-            else -> 400.0
-        }
-        
-        // محيط الاختراق عند بعد d/2 من وجه العمود (ECP 203 البند 4-3-2)
-        val criticalPerimeter = 2.0 * (columnSide + columnSide) + 4.0 * d  // bo = 2(c1+c2) + 4d
-        
-        // القوة القاطعة: Vu = qu × (المنطقة - منطقة الاختراق) ≈ qu × panel area
-        val panelArea = when (slab) {
             is SlabType.FlatPlate -> slab.panelLength * slab.panelWidth
             is SlabType.FlatSlab -> slab.panelLength * slab.panelWidth
-            else -> 36.0  // 6m × 6m تقريبي
+            is SlabType.PostTensioned -> slab.shortSpan * slab.longSpan
+            is SlabType.Precast -> slab.length * slab.width
+            is SlabType.Waffle -> slab.shortSpan * slab.longSpan      // soffit area; the old x1.5 had no stated basis
+            is SlabType.Hordi -> 0.0                                  // no width is entered for the Hordi kind
         }
-        val qu = totalLoad  // kN/m² (حمولة التصميم لكل م²)
-        val punchingArea = (columnSide + d) * (columnSide + d) / 1e6  // m²
-        val netArea = panelArea / 1e6 - punchingArea  // m²
-        val Vu = qu * netArea  // kN
-        
-        // ضغط القص المطبق: vp = Vu / (bo × d)
+    }
+
+    /** The formwork row's explanation when the area could not be computed, else null. */
+    private fun formworkNote(slab: SlabType): String? = when (slab) {
+        is SlabType.Hordi -> "Formwork: NOT COMPUTED. The Hordi kind collects the span and the rib geometry but no width, so no formwork area can be formed / الشدات غير محسوبة: نوع الهوردي لا يحتوي على عرض"
+        is SlabType.Waffle -> "Formwork: soffit area, span x span. Waffle pans and edge forms are not included, and the previous x1.5 uplift is removed"
+        else -> null
+    }
+
+    /** Result of the drop-edge check plus the note lines it contributes. A refusal carries no result. */
+    private data class DropEdgeCheck(
+        val result: PunchingShearCheckResult?,
+        val refusal: String?,
+        val notes: List<String>
+    )
+
+    /**
+     * The second punching section, at d/2 outside the drop panel (ECP 203-2025 4-2-2-3, the clause the solid-slab page
+     * cites for the same section). d there is the slab's own depth, not the drop's, and the loaded perimeter is the
+     * drop's plan size. dropPanelSize is a single square value on this page, so it is used in both directions.
+     */
+    private fun checkPunchingOutsideDrop(slab: SlabType.FlatSlab, fcu: Double, qu: Double): DropEdgeCheck {
+        val dOut = slab.thickness - 20.0 - 10.0
+        if (dOut <= 0.0) {
+            return DropEdgeCheck(
+                result = null,
+                refusal = String.format(
+                    java.util.Locale.US,
+                    "Punching at the drop edge: the slab depth %.0f mm leaves no effective depth (d = %.0f mm), so the section at the drop edge cannot be formed / الثقب عند حد لوحة السقوط: سماكة البلاطة %.0f mm لا تترك عمقاً فعالاً (d = %.0f mm)، فلا يمكن تكوين المقطع",
+                    slab.thickness, dOut, slab.thickness, dOut
+                ),
+                notes = emptyList()
+            )
+        }
+        if (slab.dropPanelSize <= 0.0) {
+            return DropEdgeCheck(
+                result = null,
+                refusal = "Punching at the drop edge: the drop panel's plan size was not entered, so the second critical section (ECP 203-2025 4-2-2-3) cannot be located / الثقب عند حد لوحة السقوط: لم تُدخَل أبعاد لوحة السقوط، فلا يمكن تحديد المقطع الحرج الثاني (ECP 203-2025 4-2-2-3)",
+                notes = emptyList()
+            )
+        }
+        val panelAreaM2 = slab.panelLength * slab.panelWidth
+        val insideAreaM2 = (slab.dropPanelSize + dOut) * (slab.dropPanelSize + dOut) / 1e6
+        if (panelAreaM2 <= insideAreaM2) {
+            return DropEdgeCheck(
+                result = null,
+                refusal = String.format(
+                    java.util.Locale.US,
+                    "Punching at the drop edge: the entered panel %.2f m2 does not exceed the area inside the drop-edge perimeter %.2f m2 (drop %.0f mm, d = %.0f mm), so no demand can be formed and the check is refused / مساحة البلاطة %.2f م2 لا تتجاوز المساحة داخل محيط حد لوحة السقوط %.2f م2، لذلك لا يمكن تكوين قوة اختراق والفحص مرفوض",
+                    panelAreaM2, insideAreaM2, slab.dropPanelSize, dOut, panelAreaM2, insideAreaM2
+                ),
+                notes = emptyList()
+            )
+        }
+        val vu = qu * (panelAreaM2 - insideAreaM2)                  // kN, panel less the load inside the perimeter
+        val bo = 4.0 * (slab.dropPanelSize + dOut)                  // mm, d/2 outside the drop edge
+        val capacity = 0.316 * sqrt(fcu / 1.5)                      // MPa, same expression as the column section
+        val vc = capacity * bo * dOut / 1000.0                      // kN
+        val util = if (vc > 0.0) vu / vc else Double.POSITIVE_INFINITY
+        val isSafe = vu <= vc
+        val notes = mutableListOf<String>()
+        notes.add(String.format(
+            java.util.Locale.US,
+            "Punching at the drop edge (second critical section, ECP 203-2025 4-2-2-3): d = %.0f mm (the slab's own depth, not the drop's), bo = %.0f mm, Vu = %.1f kN, Vc = %.1f kN, U = %.2f -> %s / الثقب عند حد لوحة السقوط (المقطع الحرج الثاني، ECP 203-2025 4-2-2-3): d = %.0f mm (سماكة البلاطة وحدها)، bo = %.0f mm، Vu = %.1f kN، Vc = %.1f kN، U = %.2f",
+            dOut, bo, vu, vc, util, if (isSafe) "OK" else "FAIL",
+            dOut, bo, vu, vc, util
+        ))
+        notes.add(String.format(
+            java.util.Locale.US,
+            "The drop panel is one square value on this page (%.0f mm), so the same plan size is used in both directions / لوحة السقوط هنا قيمة واحدة مربعة (%.0f mm)، وتُستخدم في الاتجاهين",
+            slab.dropPanelSize, slab.dropPanelSize
+        ))
+        val minExtent = min(slab.panelLength, slab.panelWidth) * 1000.0 / 3.0
+        if (slab.dropPanelSize < minExtent) {
+            notes.add(String.format(
+                java.util.Locale.US,
+                "The drop panel does not meet ECP 203-2025 6-2-5-2-d: its extent %.0f mm is less than L/3 = %.0f mm, so it is not a drop panel under the code; the section above is checked as entered / لوحة السقوط لا تحقق 6-2-5-2-d: الامتداد %.0f mm أقل من L/3 = %.0f mm، فليست لوحة سقوط حسب الكود؛ والمقطع أعلاه محسوب كما هو مُدخل",
+                slab.dropPanelSize, minExtent, slab.dropPanelSize, minExtent
+            ))
+        }
+        return DropEdgeCheck(
+            result = PunchingShearCheckResult(
+                appliedShear = vu,
+                shearCapacity = vc,
+                utilizationRatio = util,
+                isSafe = isSafe,
+                criticalPerimeter = bo,
+                shearHeadsRequired = false,
+                codeReference = "ECP 203-2025 4-2-2-3 (section outside the drop panel)",
+                warnings = if (isSafe) emptyList() else listOf(String.format(
+                    java.util.Locale.US,
+                    "Punching shear FAILED at the drop edge (second critical section, ECP 203-2025 4-2-2-3): %.1f kN > %.1f kN. Enlarge the drop panel or thicken the slab; studs are not provided outside the drop / فشل القص الثاقب عند حد لوحة السقوط (المقطع الحرج الثاني، ECP 203-2025 4-2-2-3): كبّر لوحة السقوط أو زِد سماكة البلاطة؛ لا تُوفَّر مسامير قص خارج لوحة السقوط",
+                    vu, vc, vu, vc
+                ))
+            ),
+            refusal = null,
+            notes = notes
+        )
+    }
+
+    private fun checkPunchingShear(
+        panelAreaM2: Double,
+        columnSideMm: Double,
+        thicknessMm: Double,
+        fcu: Double,
+        qu: Double
+    ): PunchingShearCheckResult {
+        // Every value here is entered: the panel from the page, the column from the page, the thickness of the kind.
+        val d = thicknessMm - 20.0 - 10.0  // effective depth
+        // محيط الاختراق عند بعد d/2 من وجه العمود (ECP 203 البند 4-3-2)
+        val criticalPerimeter = 2.0 * (columnSideMm + columnSideMm) + 4.0 * d  // bo = 2(c1+c2) + 4d
+        val criticalAreaM2 = (columnSideMm + d) * (columnSideMm + d) / 1e6     // m², inside the critical perimeter
+        val reference = "ECP 203: Section 4-3-2 (Punching Shear)"
+
+        // A panel that does not exceed the critical area gives a negative net area, hence a negative demand, and a negative
+        // demand would read as a pass. It is refused by name instead: there is no punching check to make on this geometry.
+        if (panelAreaM2 <= criticalAreaM2) {
+            return PunchingShearCheckResult(
+                appliedShear = 0.0,
+                shearCapacity = 0.0,
+                utilizationRatio = 0.0,
+                isSafe = false,
+                criticalPerimeter = criticalPerimeter,
+                shearHeadsRequired = false,
+                codeReference = reference,
+                warnings = listOf(
+                    String.format(
+                        java.util.Locale.US,
+                        "Punching: the entered panel %.2f m2 does not exceed the critical area %.2f m2 around a %.0f mm column (d = %.0f mm), so no punching demand can be formed and the check is refused / مساحة البلاطة %.2f م2 لا تتجاوز المساحة الحرجة %.2f م2 حول عمود %.0f مم، لذلك لا يمكن تكوين قوة اختراق والفحص مرفوض",
+                        panelAreaM2, criticalAreaM2, columnSideMm, d, panelAreaM2, criticalAreaM2, columnSideMm
+                    )
+                )
+            )
+        }
+
+        val netArea = panelAreaM2 - criticalAreaM2          // m²
+        val Vu = qu * netArea                               // kN
         val shearStress = (Vu * 1000.0) / (criticalPerimeter * d)  // N/mm² = MPa
-        
+
         // قدرة قص الاختراق: qp = 0.316 × √(fcu/γc) (ECP 203 البند 4-3-2)
         val capacity = 0.316 * sqrt(fcu / 1.5)  // MPa
-        
         val isSafe = shearStress <= capacity
-        
+
         return PunchingShearCheckResult(
             appliedShear = Vu,
             shearCapacity = capacity * criticalPerimeter * d / 1000.0,  // kN
@@ -310,7 +460,7 @@ class ECPAdvancedSlab {
             isSafe = isSafe,
             criticalPerimeter = criticalPerimeter,
             shearHeadsRequired = shearStress > capacity,
-            codeReference = "ECP 203: Section 4-3-2 (Punching Shear)",
+            codeReference = reference,
             warnings = if (!isSafe) listOf(String.format("قص الاختراق %.2f MPa > %.2f MPa - زِد السمك أو أضف رأس عمود", shearStress, capacity)) else emptyList()
         )
     }
@@ -384,8 +534,11 @@ class ECPAdvancedSlab {
         val effectiveDepth = totalThickness - 20.0 - 6.0  // cover + bar/2
 
         // عزم الانحناء (بسيط: بسيط الدعم أو مستمر)
-        val span_m = slab.length / 1000.0
-        val width_m = slab.width / 1000.0
+        // The page's dimensions are in metres and the span direction is an entered fact: the plank spans one dimension and is
+        // loaded over the other. Before, the length was always the span and both were divided by 1000, so a 6.0 m x 1.2 m plank
+        // was designed as a 0.006 m span loaded over 0.0012 m.
+        val span_m = if (slab.spanDirection == PrecastSpanDirection.LENGTH) slab.length else slab.width
+        val width_m = if (slab.spanDirection == PrecastSpanDirection.LENGTH) slab.width else slab.length
         val loadPerMeter = totalLoad * width_m  // kN/m
 
         // عزم للبساطة: M = wL²/8
@@ -492,8 +645,136 @@ class ECPAdvancedSlab {
         )
     }
 
-    private fun checkSlabDeflection(slab: SlabType, fy: Double, fcu: Double = 25.0): DeflectionCheckResult {
-        // حساب الانحراف حسب ECP 203 البند 6-3
+    /** Private carrier: [assessed] separates "the calculation ran and it failed" from "it could not run". */
+    private data class DeflectionOutcome(val result: DeflectionCheckResult, val assessed: Boolean)
+
+    private fun checkSlabDeflection(
+        slab: SlabType,
+        fcu: Double,
+        fy: Double,
+        deadLoad: Double,
+        liveLoad: Double,
+        flexure: SlabDesignResult,
+        declarations: EcpStripServiceability.Declarations?
+    ): DeflectionOutcome {
+        // A simply supported one-way strip is the member shape this engine can compute a deflection for from the
+        // ECP text: cracked section, Eq 4-70 to 4-73, live deflection by Eq 4-77, limits 4-78 and 4-79, incremental
+        // 4-80. Every other shape keeps the old estimate until its own model is implemented.
+        if (slab is SlabType.OneWay && slab.endCondition == EdgeCondition.SIMPLY_SUPPORTED) {
+            return checkOneWayStripDeflection(slab, fcu, fy, deadLoad, liveLoad, flexure, declarations)
+        }
+        return DeflectionOutcome(legacyDeflectionEstimate(slab, fcu), true)
+    }
+
+    /**
+     * The simply supported one-way strip, ECP 203-2025 Eqs 4-70 to 4-80, on a 1 m wide strip.
+     *
+     * The old estimate this replaces took a fixed 5 kN/m2 live load, a fixed steel ratio of 0.005, half the gross
+     * inertia as the cracked inertia and a fixed (1 + 2.0) long-term multiplier. None of those four came from the
+     * design or from the code, so the number it produced could not be defended. Every value here comes from the
+     * entered loads, the steel the flexure design chose, or a declaration the user made; when a declaration is
+     * missing the check refuses and names it.
+     */
+    private fun checkOneWayStripDeflection(
+        slab: SlabType.OneWay,
+        fcu: Double,
+        fy: Double,
+        deadLoad: Double,
+        liveLoad: Double,
+        flexure: SlabDesignResult,
+        declarations: EcpStripServiceability.Declarations?
+    ): DeflectionOutcome {
+        val spanMm = slab.span * 1000.0 // the page's span is axis to axis, in metres
+        val allowableTotal = spanMm / 250.0 // Eq 4-78, total deflection after finishes
+
+        fun notAssessed(reason: String) = DeflectionOutcome(
+            DeflectionCheckResult(
+                immediateDeflection = 0.0,
+                longTermDeflection = 0.0,
+                calculatedDeflection = 0.0,
+                allowableDeflection = allowableTotal,
+                ratio = 0.0,
+                isSafe = false,
+                message = "NOT ASSESSED, deflection calculation (ECP 203-2025 4-3-1-3): " + reason,
+                recommendation = "Enter the missing serviceability declaration, or assess the deflection outside this page. " +
+                    "The old 5wL4/(384EI) estimate with a fixed live load and a fixed steel ratio is no longer used for this member."
+            ),
+            assessed = false
+        )
+
+        if (declarations == null) {
+            return notAssessed(
+                "no serviceability declaration for this slab; the calculation needs " +
+                    EcpStripServiceability.Declarations().missing().joinToString(", ")
+            )
+        }
+        val missing = declarations.missing()
+        if (missing.isNotEmpty()) return notAssessed("the calculation needs " + missing.joinToString(", "))
+
+        // providedReinforcement is the steel ECPSlab.designSlabStrip actually provides (astProvided from the bar
+        // spacing it selects), not the required area: the deflection follows the steel that is there.
+        if (flexure.providedReinforcement <= 0.0 || flexure.barDiameter <= 0.0) {
+            return notAssessed("no designed tension steel to run the cracked-section calculation on")
+        }
+        // The cover and the bar are the ones the flexure design used, so the deflection section is the section that
+        // was designed rather than a second one.
+        val effectiveDepth = slab.thickness - 20.0 - flexure.barDiameter / 2.0
+        if (effectiveDepth <= 0.0) return notAssessed("the designed bar does not fit the entered thickness")
+
+        val input = EcpStripServiceability.Input(
+            analysisSpanMm = spanMm,
+            widthMm = 1000.0,
+            thicknessMm = slab.thickness,
+            effectiveDepthMm = effectiveDepth,
+            tensionSteelMm2 = flexure.providedReinforcement,
+            compressionSteelMm2 = requireNotNull(declarations.compressionSteelMm2),
+            compressionSteelDepthMm = declarations.compressionSteelDepthMm,
+            elasticModulusMpa = 4400.0 * sqrt(fcu), // ECP 203-2025 4-1-1-1
+            steelModulusMpa = 200000.0,
+            fcuMpa = fcu,
+            fyMpa = fy,
+            deadLoadKpa = deadLoad,
+            liveLoadKpa = liveLoad,
+            sustainedLiveFraction = requireNotNull(declarations.sustainedLiveFraction),
+            horizon = requireNotNull(declarations.horizon),
+            attachedElements = requireNotNull(declarations.attachedElements),
+            finishesInstalledAt = declarations.finishesInstalledAt
+        )
+        val r = try {
+            EcpStripServiceability.calculate(input)
+        } catch (e: IllegalArgumentException) {
+            return notAssessed(e.message ?: "the declared section is not valid")
+        }
+
+        val parts = mutableListOf("total ${fmt(r.totalMm)} mm vs L/250 = ${fmt(r.totalLimitMm)} mm")
+        r.liveLimitMm?.let { parts.add("live ${fmt(r.liveOnlyMm)} mm vs L/360 = ${fmt(it)} mm") }
+        r.incrementalMm?.let { parts.add("incremental ${fmt(it)} mm vs ${fmt(r.incrementalLimitMm ?: 0.0)} mm") }
+        return DeflectionOutcome(
+            DeflectionCheckResult(
+                immediateDeflection = r.totalImmediate.deflectionMm,
+                longTermDeflection = r.totalMm,
+                calculatedDeflection = r.totalMm,
+                allowableDeflection = r.totalLimitMm,
+                ratio = if (r.totalLimitMm > 0.0) r.totalMm / r.totalLimitMm else 0.0,
+                isSafe = r.passes,
+                message = "ECP 203-2025 Eqs 4-70 to 4-80 on a 1 m strip: " + parts.joinToString("; ") +
+                    "; alpha = ${fmt(r.alpha, 3)}, As = ${fmt(flexure.providedReinforcement, 0)} mm2/m, d = ${fmt(effectiveDepth, 0)} mm",
+                recommendation = if (r.passes) "" else "Increase the thickness or the designed steel, or change the declared duration or attached elements"
+            ),
+            assessed = true
+        )
+    }
+
+    private fun fmt(v: Double, decimals: Int = 1): String = String.format(java.util.Locale.US, "%.${decimals}f", v)
+
+    /**
+     * The estimate the engine used for every slab shape before the strip calculation existed. It stays only for the
+     * shapes whose own model is not implemented yet, and its numbers are unchanged: a fixed 5 kN/m2 live load, a
+     * fixed steel ratio of 0.005, half the gross inertia and a fixed (1 + 2.0) multiplier.
+     */
+    private fun legacyDeflectionEstimate(slab: SlabType, fcu: Double): DeflectionCheckResult {
+
+        // Old estimate, kept only for the shapes not routed yet.
         // δ = 5 × w × L⁴ / (384 × Ec × I)
         // Ec = 4400 × √(fcu) حسب ECP 203 البند 4-1-1-1
         val Ec = 4400.0 * sqrt(fcu)  // MPa
@@ -519,10 +800,13 @@ class ECPAdvancedSlab {
             is SlabType.Hordi -> slab.span
             is SlabType.Waffle -> slab.shortSpan
             is SlabType.PostTensioned -> slab.shortSpan
-            is SlabType.Precast -> slab.length
+            is SlabType.Precast -> if (slab.spanDirection == PrecastSpanDirection.LENGTH) slab.length else slab.width
         }
         
-        val span_m = span / 1000.0
+        // The span fields are in metres (the page labels them "Length (m)" with defaults of 5.0 and 6.0), so the old /1000
+        // turned a 6 m span into 0.006 m. The allowable below is span-derived (L/250), so both sides were wrong together:
+        // correcting the span corrects the demand and the limit at once.
+        val span_m = span
         val d = thickness - 26.0  // cover + bar/2
         
         // عزم القصور للوحدة العرضية (1m × h)
