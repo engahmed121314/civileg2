@@ -47,7 +47,8 @@ class SBCAdvancedSlab {
         val SAUDI_BAR_DIAMETERS = listOf(14.0, 16.0, 20.0, 25.0, 32.0)
 
         // Hot climate factors — SBC modification for Saudi environment
-        private const val HOT_CLIMATE_DEFLECTION_FACTOR = 1.15    // 15% increase for temp
+        /** Default of the hot-climate deflection multiplier input on the page. The design reads the entered value, never this constant. */
+        const val DEFAULT_HOT_CLIMATE_DEFLECTION_FACTOR = 1.15
 
         // SBC 304 Seismic (Section 21) minimum reinforcement ratios
         private const val SEISMIC_MIN_REIN_RATIO = 0.0025         // SBC 304-21.5.2
@@ -99,8 +100,10 @@ class SBCAdvancedSlab {
         liveLoad: Double,
         inventory: RebarInventory? = null,
         loadCombination: LoadCombination = LoadCombination.DEAD_LIVE,
-        isCorrosiveEnvironment: Boolean = false
+        isCorrosiveEnvironment: Boolean = false,
+        hotClimateDeflectionFactor: Double
     ): AdvancedSlabResult {
+        InputGuard.positive("hotClimateDeflectionFactor", hotClimateDeflectionFactor)
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
         InputGuard.nonNegative("deadLoad", deadLoad)
@@ -113,9 +116,9 @@ class SBCAdvancedSlab {
         val defaultSupports = SlabSupportConditions(EdgeCondition.SIMPLY_SUPPORTED, EdgeCondition.SIMPLY_SUPPORTED, EdgeCondition.SIMPLY_SUPPORTED, EdgeCondition.SIMPLY_SUPPORTED)
 
         return when (slabType) {
-            is SlabType.FlatPlate -> designFlatPlate(fcu, fy, slabType.thickness, slabType.panelLength * 1000.0, slabType.panelWidth * 1000.0, slabType.columnSize, totalLoad, exposure)
+            is SlabType.FlatPlate -> designFlatPlate(fcu, fy, slabType.thickness, slabType.panelLength * 1000.0, slabType.panelWidth * 1000.0, slabType.columnSize, totalLoad, exposure, hotClimateDeflectionFactor = hotClimateDeflectionFactor)
             is SlabType.FlatSlab -> designFlatSlabWithDropPanels(fcu, fy, slabType.thickness, slabType.dropPanelThickness, slabType.dropPanelSize, slabType.panelLength * 1000.0, slabType.panelWidth * 1000.0, slabType.columnSize, totalLoad, exposure)
-            is SlabType.Hordi -> designOneWayHordiSlab(fcu, fy, slabType.totalThickness, slabType.ribWidth, slabType.ribSpacing, slabType.blockWidth, slabType.blockHeight, slabType.span * 1000.0, slabType.supportConditions, totalLoad, exposure)
+            is SlabType.Hordi -> designOneWayHordiSlab(fcu, fy, slabType.totalThickness, slabType.ribWidth, slabType.ribSpacing, slabType.blockWidth, slabType.blockHeight, slabType.span * 1000.0, slabType.supportConditions, totalLoad, exposure, hotClimateDeflectionFactor = hotClimateDeflectionFactor)
             is SlabType.Waffle -> com.civileg.app.domain.calculations.base.SBCWaffleReview.advanced(slabType, fcu, fy, false)
             is SlabType.Solid -> SBCSolidSlabKind.design(slabType, fcu, fy, deadLoad, liveLoad, loadCombination, exposure.cover)
             // One-way: the engine reads only the entered inputs. fcu is the f'c cylinder strength for this kind (no cube conversion), as on the solid slab page.
@@ -169,9 +172,11 @@ class SBCAdvancedSlab {
         totalLoad: Double,
         exposure: ExposureClass = ExposureClass.NORMAL,
         isSeismic: Boolean = false,
-        fireRatingHours: Double = 0.0
+        fireRatingHours: Double = 0.0,
+        hotClimateDeflectionFactor: Double
     ): AdvancedSlabResult {
         // ── InputGuard (ADR-010) — SBC 304 ──
+        InputGuard.positive("hotClimateDeflectionFactor", hotClimateDeflectionFactor)
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
         InputGuard.positive("slabThickness", slabThickness)
@@ -289,11 +294,12 @@ class SBCAdvancedSlab {
 
         // Deflection check — SBC 304 Table 8.3.1.1
         val minThicknessSBC = max(FLAT_PLATE_MIN_THICKNESS, getSBCMinFlatPlateThickness(lx * 1000.0, ly * 1000.0, fy))
+        codeNotes.add(String.format(java.util.Locale.US, "Hot-climate deflection multiplier x%.2f applied to the calculated deflection (engineer's choice, not a code clause)", hotClimateDeflectionFactor))
         val deflectionCheck = DeflectionCheckResult(
             immediateDeflection = 0.0,
             longTermDeflection = 0.0,
             calculatedDeflection = (5.0 * totalLoad * (lx * 1000.0).pow(4)) /
-                    (384.0 * 25000.0 * 1000.0 * (slabThickness / 12.0).pow(3) * 1000.0) * HOT_CLIMATE_DEFLECTION_FACTOR,
+                    (384.0 * 25000.0 * 1000.0 * (slabThickness / 12.0).pow(3) * 1000.0) * hotClimateDeflectionFactor,
             allowableDeflection = lx * 1000.0 / 360.0,
             isSafe = slabThickness >= minThicknessSBC,
             message = String.format("SBC 304 Table 8.3.1.1: min h = %.0f mm", minThicknessSBC),
@@ -546,9 +552,11 @@ class SBCAdvancedSlab {
         supportConditions: SlabSupportConditions,
         totalLoad: Double,
         exposure: ExposureClass = ExposureClass.NORMAL,
-        isSeismic: Boolean = false
+        isSeismic: Boolean = false,
+        hotClimateDeflectionFactor: Double
     ): AdvancedSlabResult {
         // ── InputGuard (ADR-010) — SBC 304 ──
+        InputGuard.positive("hotClimateDeflectionFactor", hotClimateDeflectionFactor)
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
         InputGuard.positive("totalThickness", totalThickness)
@@ -680,7 +688,7 @@ class SBCAdvancedSlab {
             SupportCondition.ONE_END_CONTINUOUS -> throw IllegalArgumentException("one-end-continuous slab table row: not implemented")
             SupportCondition.CONTINUOUS -> span / 28.0
             SupportCondition.CANTILEVER -> span / 8.0
-        } * HOT_CLIMATE_DEFLECTION_FACTOR  // Hot climate increase
+        } * hotClimateDeflectionFactor
 
         val deflectionCheck = DeflectionCheckResult(
             immediateDeflection = 0.0,
@@ -688,8 +696,8 @@ class SBCAdvancedSlab {
             calculatedDeflection = 0.0,  // Simplified — span/thickness check used
             allowableDeflection = spanM * 1000.0 / (if (supportType == SupportCondition.CANTILEVER) 180.0 else 250.0),
             isSafe = totalThickness >= minThicknessSBC,
-            message = "SBC min thickness (hot climate factor ×%.2f): %.0f mm"
-                .format(HOT_CLIMATE_DEFLECTION_FACTOR, minThicknessSBC),
+            message = "SBC min thickness (hot-climate multiplier x%.2f, engineer's choice, not a code clause): %.0f mm"
+                .format(hotClimateDeflectionFactor, minThicknessSBC),
             recommendation = if (totalThickness < minThicknessSBC)
                 String.format("Increase total thickness to ≥ %.0f mm", minThicknessSBC)
             else "Hordi slab thickness adequate"
