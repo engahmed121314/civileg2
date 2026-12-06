@@ -218,8 +218,16 @@ class ECPWallOpening : WallOpeningDesign {
                 steps.add("a = d - √(d² - 2Mu/(0.67fcu/γc·b)) ، As = (0.67fcu/γc)·b·a/(fy/γs) = ${fmt1(tr.asReq)} مم² (Eq.4-1, 4-2)، Mu,max = Rmax·fcu·b·d²/γc = ${"%.2f".format(tr.muMax)} ك.ن.م (Eq.4-4، Rmax = ${rMax(fy)} من Table 4-1)")
             }
             steps.add("تسليح سفلي: ${tr.bars.numberOfBars}Φ${tr.barDia.toInt()} = ${fmt1(tr.bars.areaProvidedMm2)} مم² (يشمل الحد الأدنى Eq.4-9)")
-            steps.add("القص: Qu = ${"%.2f".format(tr.qUkn)} ك.ن، qu = Qu/(b·d) = ${"%.3f".format(tr.qu)} MPa، qu,max = ${"%.2f".format(tr.qumax)} MPa (Eq.4-24, 4-27)")
-            steps.add("كانات Φ${tr.stirrupDia.toInt()} ${tr.legs} أفرع @ ${fmt(tr.s)} مم (qsu = ${"%.3f".format(tr.qsu)} MPa، Eq.4-33/4-34، الحد الأدنى Eq.4-40)")
+            if (mode == "DEEP") {
+                // كمرة عميقة: مقطع القص وإجهاد الخرسانة وتصميم التسليح الجانبي من معادلات 4-56،
+                // ويُطبع المقام الذي قُسم عليه الرقم فعلاً: b×g حيث g = min(d, Ln) وليس b×d.
+                val gDeep = min(d, clear)
+                steps.add("القص (كمرة عميقة): Qu = w·0.35·Ln = ${"%.2f".format(tr.qUkn)} ك.ن عند 0.15Ln من الوجه، qu = Qu/(b·g) حيث g = min(d, Ln) = ${"%.2f".format(tr.qUkn)}×1000/(${fmt(b)}×${fmt1(gDeep)}) = ${"%.3f".format(tr.qu)} MPa (Eq.4-56-a)، qu,max = ${"%.2f".format(tr.qumax)} MPa (Eq.4-27 × Eq.4-56-b)")
+                steps.add("كانات Φ${tr.stirrupDia.toInt()} ${tr.legs} أفرع @ ${fmt(tr.s)} مم (qsu = qu − qcu(cracked) = ${"%.3f".format(tr.qsu)} MPa، Eq.4-56-e مع Eq.4-33، الحد الأدنى بند 4-2-2-4-1-6)")
+            } else {
+                steps.add("القص: Qu = ${"%.2f".format(tr.qUkn)} ك.ن، qu = Qu/(b·d) = ${"%.3f".format(tr.qu)} MPa، qu,max = ${"%.2f".format(tr.qumax)} MPa (Eq.4-24, 4-27)")
+                steps.add("كانات Φ${tr.stirrupDia.toInt()} ${tr.legs} أفرع @ ${fmt(tr.s)} مم (qsu = ${"%.3f".format(tr.qsu)} MPa، Eq.4-33/4-34، الحد الأدنى Eq.4-40)")
+            }
         }
 
         codeNotes.add("ECP 203-2025: تصميم العتب فوق الفتحة بالانحناء والقص على البحر الفعال (بند 6-3-1-2)، وتسليح الحائط الأدنى (جدول 6-14)")
@@ -351,22 +359,25 @@ class ECPWallOpening : WallOpeningDesign {
             val deltaDc = min(2.5, max(1.0, dc))                 // Eq.4-56-c
             qumax *= deltaD
             qcuUnc = min(deltaDc * qcuUnc, 0.30 * sqrtF)         // Eq.4-56-d
-            qcuCr = min(deltaDc * qcuCr, 0.23 * sqrtF)           // Eq.4-56-e
+            qcuCr = min(deltaDc * qcuCr, 0.23 * sqrtF)           // حد 0.23*sqrt(fcu): نص البند (و) بلا رقم معادلة
         }
+        // Eq.4-27 is the plain limit; in a deep beam the printed value is that limit times the
+        // 4-56-b factor, so the warning names both.
+        val qumaxRef = if (deep) "Eq.4-27 × Eq.4-56-b" else "Eq.4-27"
         if (qu > qumax) {
             ok = false
-            warn(notes, "إجهاد القص qu = ${"%.2f".format(qu)} MPa أكبر من الحد qu,max = ${"%.2f".format(qumax)} MPa (Eq.4-27): زد سماكة الحائط أو ارتفاع العتب أو fcu.", "Shear stress qu = ${fmt2(qu)} MPa exceeds the limit qu,max = ${fmt2(qumax)} MPa (Eq.4-27): increase the wall thickness, the lintel depth or fcu.")
+            warn(notes, "إجهاد القص qu = ${"%.2f".format(qu)} MPa أكبر من الحد qu,max = ${"%.2f".format(qumax)} MPa ($qumaxRef): زد سماكة الحائط أو ارتفاع العتب أو fcu.", "Shear stress qu = ${fmt2(qu)} MPa exceeds the limit qu,max = ${fmt2(qumax)} MPa ($qumaxRef): increase the wall thickness, the lintel depth or fcu.")
         }
-        val qsu = if (qu > qcuUnc) qu - qcuCr else 0.0           // Eq.4-33
+        val qsu = if (qu > qcuUnc) qu - qcuCr else 0.0           // Eq.4-33، وفي الكمرة العميقة Eq.4-56-e
         // الحد الأدنى للكانات: Eq.4-40، وفي الكمرة العميقة 0.30% / 0.25%
         val rhoMinBeam = max(0.4 / fy, if (fy <= 240.0) 0.0015 else 0.0010)
         val rhoMinDeep = if (fy <= 240.0) 0.0030 else 0.0025
         val rhoMin = if (deep) rhoMinDeep else rhoMinBeam
-        val rho = max(qsu / fyd, rhoMin)                         // Eq.4-34 / 4-56-f
+        val rho = max(qsu / fyd, rhoMin)                         // Eq.4-34؛ الحد الأدنى في الكمرة العميقة بند 4-2-2-4-1-6
         val innerWidth = b - 2.0 * cover
         val legs = max(2, ceil(max(innerWidth, 0.0) / 250.0).toInt() + 1)   // (ب): الأفرع لا تبعد أكثر من 250 مم
         val sCalc = legs * area(sd) / (rho * b)
-        val sMax = 200.0                                          // (و): كانات رأسية لا تتجاوز 200 مم
+        val sMax = 200.0                                          // كانات رأسية لا تتجاوز 200 مم: بند 4-2-2-4-1-6
         val s = max(floorTo5(min(sCalc, sMax)), 0.0)
         // لا يوجد حد أدنى لتباعد الكانات يُفشل التصميم: ما دام qu <= qu,max (فحص حقيقي) فإن
         // qsu <= qu,max - qcu يجعل s = n·As/(ρ·b) >= As·fyd/(250·qsu) ≈ 64 مم لكانة Φ12،
