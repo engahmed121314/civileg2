@@ -466,26 +466,39 @@ fun TankScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
-                                // Only computed checks are listed: a check with an incomplete basis has no row here.
-                                res.safetyChecks.filter { !it.notAssessed }.forEach { check ->
+                                // Every row is listed. A row that could not run shows its reason as a sentence and no value: its value and limit
+                                // are placeholders, and "0.00 / 0.00" would read as a computation.
+                                res.safetyChecks.forEach { check ->
                                     Row(
                                         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         AppText(
-                                            if (check.isSafe) "✓" else "✗",
-                                            color = if (check.isSafe) Color(0xFF2E7D32) else Color(0xFFC62828),
+                                            if (check.notAssessed) "–" else if (check.isSafe) "✓" else "✗",
+                                            color = if (check.notAssessed) MaterialTheme.colorScheme.onSurfaceVariant else if (check.isSafe) Color(0xFF2E7D32) else Color(0xFFC62828),
                                             fontWeight = FontWeight.Bold,
                                             fontSize = AppFontSize.Body
                                         )
                                         Spacer(modifier = Modifier.width(12.dp))
-                                        AppText(localizedCheckName(check.name), modifier = Modifier.weight(1f).padding(end = 12.dp), fontSize = AppFontSize.Medium)
-                                        AppText(
-                                            "\u2066${"%.2f".format(check.value)} / ${"%.2f".format(check.limit)} ${check.unit}\u2069",
-                                            fontSize = AppFontSize.Small,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (check.isSafe) Color(0xFF2E7D32) else Color.Red
-                                        )
+                                        if (check.notAssessed) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                AppText(localizedCheckName(check.name), fontSize = AppFontSize.Medium)
+                                                // A computed number stays visible when only the verdict is withheld.
+                                                if (check.showValue) AppText(
+                                                    "\u2066${"%.2f".format(check.value)} / ${"%.2f".format(check.limit)} ${check.unit}\u2069",
+                                                    fontSize = AppFontSize.Small, fontWeight = FontWeight.Bold
+                                                )
+                                                if (check.reason.isNotBlank()) AppText(check.reason, fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
+                                        } else {
+                                            AppText(localizedCheckName(check.name), modifier = Modifier.weight(1f).padding(end = 12.dp), fontSize = AppFontSize.Medium)
+                                            AppText(
+                                                "\u2066${"%.2f".format(check.value)} / ${"%.2f".format(check.limit)} ${check.unit}\u2069",
+                                                fontSize = AppFontSize.Small,
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (check.isSafe) Color(0xFF2E7D32) else Color.Red
+                                            )
+                                        }
                                     }
                                 }
                             }

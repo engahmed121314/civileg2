@@ -156,7 +156,11 @@ class CalculatorEngine @Inject constructor(
     }
 
     @Parcelize
-    data class DesignSafetyCheck(val name: String, val value: Double, val limit: Double, val unit: String, val isSafe: Boolean, val notAssessed: Boolean = false) : Parcelable
+    data class DesignSafetyCheck(val name: String, val value: Double, val limit: Double, val unit: String, val isSafe: Boolean, val notAssessed: Boolean = false,
+        /** True when value and limit are real numbers although no verdict is drawn: the card prints them beside the reason. */
+        val showValue: Boolean = false,
+        /** For a row that could not run: the sentence that says why (the geometry or condition and what to change). Empty for a row that ran. */
+        val reason: String = "") : Parcelable
 
     @Parcelize
     data class BOQSummary(val concreteM3: Double, val steelKg: Double, val totalCost: Double, val currency: String = "USD") : Parcelable
@@ -3319,7 +3323,7 @@ class CalculatorEngine @Inject constructor(
         )
 
         val checks = res.safetyChecks.map {
-            DesignSafetyCheck(it.name, it.value, it.limit, it.unit, it.isSafe, notAssessed = it.notAssessed)
+            DesignSafetyCheck(it.name, it.value, it.limit, it.unit, it.isSafe, notAssessed = it.notAssessed, showValue = it.showValue, reason = if (it.notAssessed) it.description else "")
         }
 
         val ref = codeNoteRef(code)

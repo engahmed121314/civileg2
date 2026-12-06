@@ -63,5 +63,7 @@ data class TankSafetyCheck(
     val isSafe: Boolean,
     val description: String = "",
     /** True when the check could not be assessed from a sourced method (outside scope). It is neither a pass nor a strength failure. */
-    val notAssessed: Boolean = false
+    val notAssessed: Boolean = false,
+    /** True when value and limit are real numbers even though no verdict is drawn (the card prints them beside the reason). False for placeholders. */
+    val showValue: Boolean = false
 ) : Parcelable
