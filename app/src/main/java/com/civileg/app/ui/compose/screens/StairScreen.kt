@@ -572,26 +572,34 @@ fun StairScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
-                                // Only computed checks are listed: a check with an incomplete basis has no row here.
-                                res.safetyChecks.filter { !it.notAssessed }.forEach { check ->
+                                // Every row is listed. A row that could not run shows its reason as a sentence and no value:
+                                // its value and limit are placeholders, and "0.00 / 0.00" would read as a computation.
+                                res.safetyChecks.forEach { check ->
                                     Row(
                                         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         AppText(
-                                            if (check.isSafe) "✓" else "✗",
-                                            color = if (check.isSafe) Color(0xFF2E7D32) else Color(0xFFC62828),
+                                            if (check.notAssessed) "–" else if (check.isSafe) "✓" else "✗",
+                                            color = if (check.notAssessed) MaterialTheme.colorScheme.onSurfaceVariant else if (check.isSafe) Color(0xFF2E7D32) else Color(0xFFC62828),
                                             fontWeight = FontWeight.Bold,
                                             style = MaterialTheme.typography.bodyMedium
                                         )
                                         Spacer(modifier = Modifier.width(12.dp))
-                                        AppText(localizedCheckName(check.name), modifier = Modifier.weight(1f).padding(end = 12.dp), style = MaterialTheme.typography.bodyMedium)
-                                        AppText(
-                                            "\u2066${"%.2f".format(check.value)} / ${"%.2f".format(check.limit)} ${check.unit}\u2069",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (check.isSafe) Color(0xFF2E7D32) else Color.Red
-                                        )
+                                        if (check.notAssessed) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                AppText(localizedCheckName(check.name), style = MaterialTheme.typography.bodyMedium)
+                                                if (check.reason.isNotBlank()) AppText(check.reason, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
+                                        } else {
+                                            AppText(localizedCheckName(check.name), modifier = Modifier.weight(1f).padding(end = 12.dp), style = MaterialTheme.typography.bodyMedium)
+                                            AppText(
+                                                "\u2066${"%.2f".format(check.value)} / ${"%.2f".format(check.limit)} ${check.unit}\u2069",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (check.isSafe) Color(0xFF2E7D32) else Color.Red
+                                            )
+                                        }
                                     }
                                 }
                             }

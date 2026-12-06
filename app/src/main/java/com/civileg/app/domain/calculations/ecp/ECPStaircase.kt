@@ -235,7 +235,7 @@ class ECPStaircase : StaircaseDesign {
             value = if (caseSupported) 1.0 else 0.0, limit = 1.0, unit = "",
             isSafe = analysisStatus == StairAnalysisStatus.CASE_MODEL_IMPLEMENTED,
             notAssessed = analysisStatus != StairAnalysisStatus.CASE_MODEL_IMPLEMENTED,
-            description = if (caseSupported) "Implemented analysis model for this stair case" else "No analysis model is implemented for ${input.stairType}"
+            description = if (analysisStatus == StairAnalysisStatus.CASE_MODEL_IMPLEMENTED) "Implemented analysis model for this stair case" else caseModelReason(analysisStatus, input.stairType)
         ))
         val momentCoefficient = if (continuousOverLanding) 1.0 / 10.0 else 1.0 / 8.0
         val adjustedMoment = horizontalLoad * span * span * momentCoefficient

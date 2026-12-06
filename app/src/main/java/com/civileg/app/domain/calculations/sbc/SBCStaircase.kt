@@ -181,7 +181,7 @@ class SBCStaircase : StaircaseDesign {
             value = if (caseSupported) 1.0 else 0.0, limit = 1.0, unit = "",
             isSafe = analysisStatus == StairAnalysisStatus.CASE_MODEL_IMPLEMENTED,
             notAssessed = analysisStatus != StairAnalysisStatus.CASE_MODEL_IMPLEMENTED,
-            description = if (caseSupported) "Analysis model available for this stair case (see status for verification level)" else "No implemented analysis model for ${input.stairType}"
+            description = if (analysisStatus == StairAnalysisStatus.CASE_MODEL_IMPLEMENTED) "Analysis model available for this stair case (see status for verification level)" else caseModelReason(analysisStatus, input.stairType)
         ))
         if (input.stairType == StairType.DOG_LEG) {
             codeNotes.add("The landing slab itself and the top steel over the landing are NOT designed by this engine")

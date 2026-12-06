@@ -209,3 +209,15 @@ data class StaircaseResult(
 interface StaircaseDesign {
     fun designStaircase(input: StaircaseInput): StaircaseResult
 }
+
+/**
+ * The sentence for the "Case model support" row when the analysis model does not match the declared stair: what is true of this design
+ * and what to change. Empty for CASE_MODEL_IMPLEMENTED, where the row ran and has nothing to explain.
+ */
+fun caseModelReason(status: StairAnalysisStatus, stairType: StairType): String = when (status) {
+    StairAnalysisStatus.CASE_MODEL_IMPLEMENTED -> ""
+    StairAnalysisStatus.UNSUPPORTED_CASE ->
+        "No analysis model is implemented for the ${stairType.displayName}. The numbers follow a single-flight wL^2/8 strip and do not describe this stair. Use a straight or dog-leg stair"
+    else ->
+        "The declared support is not used in the analysis: the flight is analysed simply supported (M = wL^2/8). That is conservative but is not a model of the declared support. Enter the support and landing dimensions to run the matching model"
+}
