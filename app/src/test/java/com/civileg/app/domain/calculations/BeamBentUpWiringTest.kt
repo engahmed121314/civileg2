@@ -42,9 +42,44 @@ class BeamBentUpWiringTest {
         }
     }
 
-    @Test fun beamsThatAreNotSimplySupportedOrUseCustomActionsGetNoBentBars() {
-        assertEquals(BeamBentUpBars.Status.NOT_APPLICABLE, beam(CalculatorEngine.SupportType.FIXED_FIXED, DesignCode.ECP).bentUp?.status)
+    /**
+     * The bends follow the selected support case, so a fixed-fixed or a propped cantilever span now carries them too: this
+     * is a change of behaviour, not a repair of a wrong expectation. What the old gate gave them was one blanket refusal
+     * ("placed for a simply supported beam under uniform load only"); a cantilever keeps a refusal, and a hand-entered
+     * moment or shear still has no diagram to place the bends against.
+     */
+    @Test fun aCantileverOrAHandEnteredActionGetsNoBentBars() {
         assertEquals(BeamBentUpBars.Status.NOT_APPLICABLE, beam(CalculatorEngine.SupportType.CANTILEVER, DesignCode.ECP).bentUp?.status)
         assertEquals(BeamBentUpBars.Status.NOT_APPLICABLE, beam(CalculatorEngine.SupportType.HINGED_HINGED, DesignCode.ECP, customMoment = 120.0).bentUp?.status)
+    }
+
+    @Test fun aRollerHingedSpanIsTheSimplySupportedOne() {
+        for (code in DesignCode.values()) {
+            val hinged = beam(CalculatorEngine.SupportType.HINGED_HINGED, code).bentUp
+            val roller = beam(CalculatorEngine.SupportType.ROLLER_HINGED, code).bentUp
+            assertNotNull(code.name, roller)
+            assertEquals(code.name, hinged, roller)
+        }
+    }
+
+    @Test fun eachCaseHandsItsOwnDiagramToTheBends() {
+        // wu = 1.4 (25 + 25 x 0.25 x 0.6) + 1.6 x 15 = 64.25 kN/m over 6 m, R = wL/2 = 192.75 kN:
+        //   simply supported:   no support moment, end shear 192.75 kN
+        //   fixed-fixed:        -wL^2/12 = -192.75 kN.m, end shear 192.75 kN
+        //   propped cantilever: -wL^2/8 = -289.125 kN.m, fixed-end shear 5wL/8 = 240.9375 kN
+        //   cantilever:         -wL^2/2 = -1156.5 kN.m, fixed-end shear wL = 385.5 kN
+        val wu = 1.4 * (25.0 + 25.0 * 0.25 * 0.6) + 1.6 * 15.0
+        fun check(t: CalculatorEngine.SupportType, moment: Double, shear: Double, ends: BeamBentUpBars.BentEnds) {
+            val bu = beam(t, DesignCode.ECP).bentUp
+            assertNotNull(t.name, bu)
+            assertEquals(t.name, moment, bu!!.momentAtSupportKnM, 1e-6)
+            assertEquals(t.name, shear, bu.shearAtSupportKn, 1e-6)
+            assertEquals(t.name, ends, bu.ends)
+        }
+        check(CalculatorEngine.SupportType.HINGED_HINGED, 0.0, wu * 3.0, BeamBentUpBars.BentEnds.BOTH)
+        check(CalculatorEngine.SupportType.ROLLER_HINGED, 0.0, wu * 3.0, BeamBentUpBars.BentEnds.BOTH)
+        check(CalculatorEngine.SupportType.FIXED_FIXED, -wu * 36.0 / 12.0, wu * 3.0, BeamBentUpBars.BentEnds.BOTH)
+        check(CalculatorEngine.SupportType.FIXED_HINGED, -wu * 36.0 / 8.0, 5.0 * wu * 6.0 / 8.0, BeamBentUpBars.BentEnds.FIXED_ONLY)
+        check(CalculatorEngine.SupportType.CANTILEVER, -wu * 36.0 / 2.0, wu * 6.0, BeamBentUpBars.BentEnds.NONE)
     }
 }
