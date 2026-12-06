@@ -228,7 +228,9 @@ object CalculationFactory {
         return when (code) {
             DesignCode.ECP -> ECPSeismic()
             DesignCode.ACI -> ACISeismic()
-            DesignCode.SBC -> throw UnsupportedOperationException("SBC 301-CR-2018 defines no seismic zones: use SbcSeismic301 (Ss, S1, TL) instead of a zone engine")
+            // A refusal, not a fallback: SBC 301-CR-2018 has no zone map. Callers that need SBC seismic
+            // must use SbcSeismic301 through SbcSeismic301Adapter; the zone interface cannot express it.
+            DesignCode.SBC -> throw SeismicBasisRefusal(DesignCode.SBC)
         }
     }
 
