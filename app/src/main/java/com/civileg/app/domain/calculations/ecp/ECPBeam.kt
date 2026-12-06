@@ -12,19 +12,14 @@ class ECPBeam : BeamDesign {
     companion object {
         private const val GAMMA_C = 1.5      // معامل أمان الخرسانة
         private const val GAMMA_S = 1.15     // معامل أمان الحديد
-        // ECP 203-2025 Table 4-1: maximum neutral axis depth ratio c_max/d by steel grade (fy, N/mm2), tension steel only.
-        // fy is not tabulated at every grade; values between rows are linearly interpolated (labelled in the notes).
-        private val CMAX_OVER_D_TABLE_4_1 = listOf(240.0 to 0.50, 350.0 to 0.45, 400.0 to 0.42, 420.0 to 0.41, 500.0 to 0.39, 600.0 to 0.36, 700.0 to 0.33)
         // ECP 203-2025 4-1-2-1 item 9: equivalent rectangular block a = 0.8 c
         private const val BLOCK_DEPTH_FACTOR = 0.8
-        fun cMaxOverD(fy: Double): Double {
-            val t = CMAX_OVER_D_TABLE_4_1
-            if (fy <= t.first().first) return t.first().second
-            if (fy >= t.last().first) return t.last().second
-            val i = t.indexOfLast { it.first <= fy }
-            val (f0, c0) = t[i]; val (f1, c1) = t[i + 1]
-            return c0 + (c1 - c0) * (fy - f0) / (f1 - f0)
-        }
+        /**
+         * ECP 203-2025 Table 4-1, c_max/d by steel grade (fy, N/mm2), tension steel only. The rows live in
+         * [ECP2025FlexureLimits] so the beam, the slab, the tank and the hordi slab read one copy; this class
+         * carried a second copy of the same seven rows before. Grades between rows are interpolated there.
+         */
+        fun cMaxOverD(fy: Double): Double = ECP2025FlexureLimits.cMaxOverD(fy)
         /** Rmax / gamma_c of Table 4-1 (Eq 4-4: Mu,max = Rmax fcu b d^2 / gamma_c), derived from c_max/d and the 0.8 c stress block. */
         fun kMax(fy: Double): Double { val u = BLOCK_DEPTH_FACTOR * cMaxOverD(fy); return (0.67 / GAMMA_C) * u * (1.0 - u / 2.0) }
         /** mu_max of Table 4-1 / Eq 4-5: (0.67 fcu / gamma_c)(a_max/d) / (fy / gamma_s). */
@@ -126,13 +121,13 @@ class ECPBeam : BeamDesign {
         val maxSteel = getMaxReinforcementRatioDynamic(fcu, fy) * Ag
         
         if (astRequired < minSteel) {
-            // ECP 203-2025 4-2-1-2-4-c item 1: when the calculated steel is below the minimum, 1.3 x calculated may be provided,
+            // ECP 203-2025 4-2-1-2-4-ح item 1: when the calculated steel is below the minimum, 1.3 x calculated may be provided,
             // not exceeding the Eq 4-9 minimum and not below the 0.25% (mild) / 0.15-0.18% (high-grade) floors. Ratios taken on b x d.
             // (The former cite, 4-1-2-2-h, does not appear in the 2025 text's minimum-steel clause.)
             val floorSteel = muMinFloor(fcu, fy) * Ag
             val relief = max(floorSteel, min(minSteel, 1.3 * astRequired))
             astRequired = relief
-            warnings.add("Minimum reinforcement applied per ECP 203-2025 4-2-1-2-4-c item 1, Eq 4-9 (ratios on b x d)")
+            warnings.add("Minimum reinforcement applied per ECP 203-2025 4-2-1-2-4-ح item 1, Eq 4-9 (ratios on b x d)")
         }
         
         // Bar choice and layout: the design reference and
@@ -360,7 +355,7 @@ class ECPBeam : BeamDesign {
         return ceil(Ld / 50) * 50
     }
 
-    // ECP 203-2025 minimum steel: Eq 4-9 with the percentage floors of 4-2-1-2-4-c item 1,
+    // ECP 203-2025 minimum steel: Eq 4-9 with the percentage floors of 4-2-1-2-4-ح item 1,
     // i.e. max(0.225 √fcu/fy, 1.1/fy, floor). The former comment gave an ACI-style 0.26 √fcu/fy with a 0.13% floor,
     // which is neither the formula this function evaluates nor an ECP value.
     private fun getMinReinforcementRatioDynamic(fcu: Double, fy: Double): Double =
