@@ -256,7 +256,7 @@ class ECPStaircase : StaircaseDesign {
         // Mumax = Rmax·fcu·b·d²/γc (Eq. 4-4) — i.e. K = Mu/(fcu·b·d²) ≤ Rmax/γc.
         // The previous "K_bal" (a/d = 0.9·εcu/(εcu+εy)) allowed K up to ~0.180 for
         // fy=420 where Table 4-1 caps K at 0.186/1.5 = 0.124 — about 45% unconservative.
-        val rMax = rMaxNoRedistribution(input.fy)
+        val rMax = ECP2025FlexureLimits.rMax(input.fy)
         val kMax = rMax / GAMMA_C
 
         val fs = input.fy / GAMMA_S
@@ -580,26 +580,6 @@ class ECPStaircase : StaircaseDesign {
     }
 
     // ========== دوال مساعدة ==========
-
-    /**
-     * ECP 203-2025 جدول (4-1) — بدون إعادة توزيع العزوم (printed 4-6/4-7):
-     * the ductility cap Rmax by steel grade, with Mumax = Rmax·fcu·b·d²/γc (Eq. 4-4).
-     * Linear interpolation between tabulated grades; clamped at the table ends.
-     */
-    private fun rMaxNoRedistribution(fy: Double): Double {
-        val table = listOf(
-            240.0 to 0.214, 350.0 to 0.196, 400.0 to 0.189, 420.0 to 0.186,
-            500.0 to 0.176, 600.0 to 0.165, 700.0 to 0.155
-        )
-        if (fy <= table.first().first) return table.first().second
-        if (fy >= table.last().first) return table.last().second
-        for (i in 1 until table.size) {
-            val (x1, y1) = table[i - 1]
-            val (x2, y2) = table[i]
-            if (fy <= x2) return y1 + (y2 - y1) * (fy - x1) / (x2 - x1)
-        }
-        return table.last().second
-    }
 
     /**
      * ECP 203-2025 6-2-1-3-2 item 1: one-way slab main steel ratio not less

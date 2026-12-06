@@ -1,27 +1,23 @@
 package com.civileg.app.domain.calculations.ecp
 
-import kotlin.math.min
-
 /**
  * Single-reinforcement flexural limit per ECP 203-2025, read on the page images of the supplied edition,
  * Table 4-1 printed 4-6: c_max/d, mu_max and Rmax by steel yield stress fy, compression-side steel only.
  * Eq 4-4: Mu,max = Rmax fcu b d^2 / gamma_c. Item 9 of 4-1-2-1: stress block a = 0.8 c.
  *
  * The table prints three columns and the app uses all three. The derived value from c_max/d through the 0.8 c
- * block does not reproduce the printed Rmax column exactly: it sits above it at 240, 350, 500 and 600 N/mm2 and
- * below it at 400, 420 and 700, by 0.9% at 400 and 1.2% at 420. Eq 4-4 names the printed Rmax, so kMax applies
- * that column as it stands; taking the lower of the two held the app under the tabulated ceiling at the two
- * grades used most here, and the staircase engine already reads the column without that clamp. muMax still
- * takes the lower of the two. Between printed rows both columns are interpolated linearly, and the interpolation
- * is labelled as an interpolation, not as a tabulated value.
+ * block does not reproduce the printed Rmax and mu_max columns: it sits above them at 240, 350, 500 and 600
+ * N/mm2 and below them at 400, 420 and 700, by 0.9% and 1.0% at 400 and 1.2% and 1.7% at 420. Eq 4-4 and Eq 4-5
+ * name the tabulated columns, so both limits are the table as printed; taking the lower of the table and the
+ * derived value applied a limit the clauses do not state and held the app under the ceiling at the two grades
+ * used most here. Between printed rows both columns are interpolated linearly, and the interpolation is labelled
+ * as an interpolation, not as a tabulated value.
  *
  * Replaces the balanced-strain K with the 0.9 factor, which allowed about 45% more moment than the code
  * (fcu 25, fy 360: 0.186 vs 0.130).
  */
 object ECP2025FlexureLimits {
     const val GAMMA_C = 1.5
-    private const val GAMMA_S = 1.15
-    private const val BLOCK_DEPTH_FACTOR = 0.8
 
     /** Table 4-1, c_max/d. */
     private val CMAX_OVER_D = listOf(240.0 to 0.50, 350.0 to 0.45, 400.0 to 0.42, 420.0 to 0.41, 500.0 to 0.39, 600.0 to 0.36, 700.0 to 0.33)
@@ -56,10 +52,6 @@ object ECP2025FlexureLimits {
     /** K,max = Rmax / gamma_c with K = Mu / (fcu b d^2), the tabulated Rmax column of Table 4-1 (Eq 4-4). */
     fun kMax(fy: Double): Double = rMax(fy) / GAMMA_C
 
-    /** mu_max = As,max / (fcu b d) from Eq 4-5, never above the printed mu_max column. */
-    fun muMax(fcu: Double, fy: Double): Double {
-        val u = BLOCK_DEPTH_FACTOR * cMaxOverD(fy)
-        val derived = (0.67 * fcu / GAMMA_C) * u / (fy / GAMMA_S)
-        return min(derived, muMaxCoefficient(fy) * fcu)
-    }
+    /** mu_max = As,max / (fcu b d) from Eq 4-5, the tabulated mu_max column of Table 4-1. */
+    fun muMax(fcu: Double, fy: Double): Double = muMaxCoefficient(fy) * fcu
 }

@@ -30,8 +30,9 @@ class ECPBeam2025FlexureTest {
     @Test fun `mu_max matches the tabulated coefficient times fcu`() {
         // Table 4-1: fy 240 -> 8.56e-4 fcu; fy 420 -> 4.08e-4 fcu; fy 500 -> 3.19e-4 fcu
         assertEquals(8.56e-4 * 25.0, ECPBeam.muMax(25.0, 240.0), 8.56e-4 * 25.0 * 0.025)
-        // fy 420: the printed 4.08e-4 fcu is ABOVE the derived 4.0115e-4 fcu, so the derived value governs here.
-        assertEquals((0.67 * 25.0 / 1.5) * 0.328 / (420.0 / 1.15), ECPBeam.muMax(25.0, 420.0), 1e-12)
+        // fy 420: the printed column governs, Eq 4-5. The derived value 4.0115e-4 fcu is 1.7% under it, and this
+        // assertion used to pin the derived value, which held the As cap under the tabulated coefficient.
+        assertEquals(4.08e-4 * 25.0, ECPBeam.muMax(25.0, 420.0), 1e-12)
         assertEquals(3.19e-4 * 25.0, ECPBeam.muMax(25.0, 500.0), 3.19e-4 * 25.0 * 0.025)
     }
 
