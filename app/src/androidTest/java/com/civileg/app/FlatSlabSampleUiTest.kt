@@ -6,6 +6,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.core.os.LocaleListCompat
 import org.junit.Rule
 import org.junit.Test
+import java.io.File
 
 /** Flat slab owner spec (post drawing-patch): CASE1 ECP/SBC/ACI defaults, CASE2 t=150, CASE3 t 250->300. Frames per case, PDFs for ECP default and ECP failing. */
 class FlatSlabSampleUiTest {
@@ -24,6 +25,109 @@ class FlatSlabSampleUiTest {
         k.shotCard("$case-boq", k.R_("fs_boq_title"))
     }
 
+    /**
+     * The page's own PDF, read back as text with the same iText the app writes it with.
+     *
+     * SampleKit.export copies the file the app wrote to `<name>.pdf` under the sample folder, and this reads that
+     * copy: the text compared below is the report's own text, not a string this test expected it to contain.
+     */
+    private fun pdfText(name: String): String {
+        val f = File(k.out, "$name.pdf")
+        if (!f.isFile || f.length() == 0L) {
+            k.failures += "PDF $name: no file was written, so the page's own report is unverified"
+            return ""
+        }
+        val sb = StringBuilder()
+        runCatching {
+            val doc = com.itextpdf.kernel.pdf.PdfDocument(com.itextpdf.kernel.pdf.PdfReader(f.absolutePath))
+            for (i in 1..doc.numberOfPages) {
+                sb.append(com.itextpdf.kernel.pdf.canvas.parser.PdfTextExtractor.getTextFromPage(doc.getPage(i)))
+                    .append('\n')
+            }
+            doc.close()
+        }.onFailure {
+            k.failures += "PDF $name: could not be read (" + it.javaClass.simpleName + ": " + (it.message ?: "") + ")"
+        }
+        // Whitespace-normalised so a cell that wraps mid-value still reads as one string.
+        val text = sb.toString().replace(Regex("\\s+"), " ")
+        File(k.out, "$name-pdf.txt").writeText(text)
+        return text
+    }
+
+    /** Writes a one-line note beside the case's files; SampleKit keeps failures, not notes, and a lost note is a lost finding. */
+    private fun note(name: String, line: String) {
+        File(k.out, "$name-utilisation.txt").writeText(line + "\n")
+    }
+
+    /**
+     * The page's governing utilisation and the report's own utilisation field: the same number, or neither.
+     *
+     * The page prints the governing ratio inside the gauge, and no other text on it is a bare percentage: every other
+     * percentage sits inside a longer sentence or a table cell (the punching note's "U (governing) = 80%", a steel
+     * area "71.42"). A check that asked "does the report contain any percentage the page shows" therefore passed on a
+     * number from a different row: 80% on the punching row, 99% in the report, two quantities that were never the
+     * same field and never had to agree.
+     *
+     * Three states, no tolerance in any of them:
+     * - the page drew the gauge: its percentage must equal the report's Utilization value, exactly;
+     * - the page drew the reason instead (FlatSlabScreen prints res.notAssessedReason and no gauge when it is set):
+     *   the report must carry no utilisation at all, because a result the page declines to score has no governing
+     *   ratio to report;
+     * - the page shows neither a gauge nor a reason: nothing here can be read as a pass, so it fails by name.
+     *
+     * The comparison is field to field, never a literal like 99 or 80: the headline ratio is res.utilizationRatio on
+     * both surfaces, and which check governs it is allowed to change without breaking this test.
+     */
+    private fun utilisationMatches(name: String, screenDump: String, pdf: String) {
+        // The gauge prints its percentage and, under it, its "Utilization Ratio" label. A dump records each text node
+        // on its own line, so the gauge is the line that is a bare percentage; a merged semantics tree would put the
+        // two on one line, which the second pattern accepts. Nothing else on this page starts with a percentage.
+        val gaugeLine = screenDump.lineSequence().map { it.trim() }.firstOrNull {
+            Regex("^[0-9]+%$").matches(it) || Regex("^[0-9]+%\\s+Utilization").containsMatchIn(it)
+        }
+        val gauge = gaugeLine?.let { Regex("^[0-9]+%").find(it)?.value }
+        val reasonShown = screenDump.lineSequence().any { it.trim().startsWith("Not assessed") }
+        val reported = pdfUtilisation(pdf)
+        if (gauge == null) {
+            if (!reasonShown) {
+                k.failures += "PDF $name: the page shows neither a utilisation gauge nor a reason it has none, so " +
+                    "the report's utilisation cannot be tied to anything"
+                return
+            }
+            if (reported != null) {
+                k.failures += "PDF $name: the page declined to score this result - it printed its reason and no gauge " +
+                    "- but the report prints a utilisation of " + reported + "%"
+            }
+            note(name, "pdf $name: page shows a reason and no gauge; report utilisation=" +
+                (reported?.let { "$it%" } ?: "none"))
+            return
+        }
+        if (reported == null) {
+            k.failures += "PDF $name: the page draws a gauge reading " + gauge + " and the report carries no " +
+                "Utilization row"
+            return
+        }
+        if (gauge != reported.toString() + "%") {
+            k.failures += "PDF $name: the gauge reads " + gauge + " and the report's Utilization row reads " +
+                reported + "%"
+        }
+        note(name, "pdf $name: gauge " + gauge + ", report utilisation " + reported + "%")
+    }
+
+    /**
+     * The report's utilisation, read from its own Utilization row (FlatSlabViewModel builds that row from
+     * res.utilizationRatio). Null when the report carries no such row.
+     *
+     * Deliberately not a scan for "any percentage in the report": that is the defect this replaces.
+     */
+    private fun pdfUtilisation(text: String): Int? {
+        val label = "Utilization"
+        val i = text.indexOf(label)
+        if (i < 0) return null
+        val tail = text.substring(i + label.length, minOf(text.length, i + label.length + 48))
+        return Regex("([0-9]+)%").find(tail)?.groupValues?.get(1)?.toIntOrNull()
+    }
+
     @Test fun flatSlabOwnerCases() {
         k.open("home_flat_slab")
         k.step("1-ecp-default") {
@@ -34,6 +138,7 @@ class FlatSlabSampleUiTest {
                 "جدول حصر حديد البلاطة المسطحة")
             k.tapClickable((k.L("Plan View") or hasText("مسقط أفقي"))); k.shot("1-plan"); k.tapClickable(k.L("View All"))
             k.export("1-ecp-default", k.L("PDF Report"))
+            utilisationMatches("1-ecp-default", k.lastDump, pdfText("1-ecp-default"))
         }
         k.step("1-ar-frames") {
             runCatching {
@@ -63,6 +168,7 @@ class FlatSlabSampleUiTest {
             k.expect("2", "665.0 / 349.1", "FAIL", "238%", "71.42", "30.00")
             k.expectAbsent("2", "the punching section d/2 beyond the reinforced zone")
             k.export("2-ecp-failing", k.L("PDF Report"))
+            utilisationMatches("2-ecp-failing", k.lastDump, pdfText("2-ecp-failing"))
         }
         k.step("2-sbc") { k.tapClickable(hasText("SBC 304")); design("2s"); k.expect("2s", "813.6 / 314.3", "FAIL", "17.96", "20.83") }
         k.step("2-aci") { k.tapClickable(hasText("ACI 318")); design("2a"); k.expect("2a", "813.6 / 314.3", "FAIL", "17.96", "20.83") }
