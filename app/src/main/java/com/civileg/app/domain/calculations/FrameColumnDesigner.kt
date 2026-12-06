@@ -390,7 +390,7 @@ object FrameColumnDesigner {
      * (EI)eff = (0.2 Ec Ig + Es Ise)/(1 + beta_dns) with beta_dns = 1.0 (6.6.4.4.4b, 6.6.4.5.2, 6.6.4.5.3b).
      * Infinite when Pu >= 0.75 Pc: no finite magnifier exists.
      */
-    private fun aciMagnifier(puKn: Double, heMm: Double, fcu: Double, b: Double, h: Double, ast: Double): Double {
+    internal fun aciMagnifier(puKn: Double, heMm: Double, fcu: Double, b: Double, h: Double, ast: Double): Double {
         val ig = b * h.pow(3) / 12.0
         val ec = 4700.0 * sqrt(0.8 * fcu)
         val dPrime = 40.0 + 10.0

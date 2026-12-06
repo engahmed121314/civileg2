@@ -145,7 +145,10 @@ object ColumnDesignEngine {
         val sbcSlenderLimit = 22.0
         val (limitShort, limitLong) = when (code) {
             DesignCode.ECP -> if (isBraced) Pair(15.0, 30.0) else Pair(10.0, 23.0)
-            else -> Pair(sbcSlenderLimit, sbcSlenderLimit)
+            // Nonsway (declared braced): above 22 the column is designed with the 6.6.4.5 magnifier, so there is no
+            // refusal. Sway: the second-order effect is a story magnifier under 6.6.4.6.2, this page has no story, so
+            // above 22 the member is refused with that reason.
+            else -> if (isBraced) Pair(sbcSlenderLimit, Double.MAX_VALUE) else Pair(sbcSlenderLimit, sbcSlenderLimit)
         }
         val classification = when {
             lambdaMax > limitLong -> "Unsafe_Slender"
@@ -161,12 +164,12 @@ object ColumnDesignEngine {
             DesignCode.SBC -> if (isBraced)
                 "limit 22 = 34 + 12(M1/M2) at M1/M2 = -1 (SBC 304-CR-18 6.2.5b, single curvature: the page carries no " +
                     "end-moment sign, so it takes the end of the rule that permits least; a signed M1/M2 input lifts it " +
-                    "towards 46 where the geometry earns it)"
+                    "towards 46 where the geometry earns it; above 22 the column is designed with the 6.6.4.5 magnifier)"
             else "limit 22 (SBC 304-CR-18 6.2.5a, not braced against sidesway)"
             DesignCode.ACI -> if (isBraced)
                 "limit 22 = 34 + 12(M1/M2) at M1/M2 = -1 (ACI 318 6.2.5b, single curvature: the page carries no " +
                     "end-moment sign, so it takes the end of the rule that permits least; a signed M1/M2 input lifts it " +
-                    "towards 46 where the geometry earns it)"
+                    "towards 46 where the geometry earns it; above 22 the column is designed with the 6.6.4.5 magnifier)"
             else "limit 22 (ACI 318 6.2.5a, not braced against sidesway)"
         }
         steps_s.add(CalculationStep(
@@ -200,12 +203,12 @@ object ColumnDesignEngine {
             warnings.add(
                 if (code == DesignCode.ECP) "Slenderness exceeds the ECP 203-2025 Table 6-8 limit. Increase section dimensions."
                 else "kl/r = ${String.format("%.2f", lambdaMax)} is above 22, the limit of " +
-                    "${if (code == DesignCode.SBC) "SBC 304-CR-18" else "ACI 318"} 6.2.5 taken at M1/M2 = -1 (single " +
-                    "curvature). The code does not refuse the column: 6.2.6 requires a second-order check, and this " +
-                    "page does not perform one yet, so the member is not designed here. A column within the 6.2.5 " +
-                    "limit is designed on this page; to bring this one inside it, increase the section or shorten the " +
-                    "effective length, or design the frame on the frames page, which performs the second-order check " +
-                    "for a nonsway member."
+                    "${if (code == DesignCode.SBC) "SBC 304-CR-18" else "ACI 318"} 6.2.5a for a column not braced " +
+                    "against sidesway. The code does not refuse the column: a sway column's second-order effect is a " +
+                    "story magnifier under 6.6.4.6.2, and this page has no story, so it cannot form one and the member " +
+                    "is not designed here. A column within the 6.2.5 limit is designed on this page; to bring this one " +
+                    "inside it, increase the section or shorten the effective length, or design the frame on the " +
+                    "frames page, which models the story and performs the second-order check."
             )
             return ColumnDesignResult(
                 columnWidth = b, columnDepth = t, totalHeight = H,
@@ -231,16 +234,91 @@ object ColumnDesignEngine {
 
         // ===== STEP 3: Additional Moment (Long Columns) =====
         stepNum++
-        val slenderResults = when (classification) {
-            "Short" -> {
+        val slenderResults = when {
+            classification == "Short" -> {
                 steps_s.add(CalculationStep(
                     stepNum, "Additional Moment (Short Column)",
-                    formula = "Short column: M_add = 0 (no P-Delta effect)",
+                    codeReference = when (code) {
+                        DesignCode.ECP -> "ECP 203 6-4-5"
+                        DesignCode.SBC -> "SBC 304-CR-18 6.2.5, 6.2.6"
+                        DesignCode.ACI -> "ACI 318 6.2.5, 6.2.6"
+                    },
+                    formula = if (code == DesignCode.ECP) "Short column: M_add = 0 (no P-Delta effect)"
+                              else "kl/r within the 6.2.5 limit: no second-order check is required (6.2.6)",
                     formulaWithValues = "M_des_in = M_ext_in = ${String.format("%.2f", MextIn)} kN.m\nM_des_out = M_ext_out = ${String.format("%.2f", MextOut)} kN.m",
-                    result = "No additional moment needed for short column.", unit = "kN.m",
+                    result = if (code == DesignCode.ECP) "No additional moment needed for short column."
+                             else "No magnifier applied: kl/r is within the 6.2.5 limit, so 6.2.6 does not require a second-order check.",
+                    unit = "kN.m",
                     status = StepStatus.CALCULATION
                 ))
                 SlenderDesign(0.0, 0.0, 0.0, 0.0, MextIn, MextOut)
+            }
+            code != DesignCode.ECP -> {
+                // SBC 304-CR-18 / ACI 318 6.6.4.5, the nonsway moment magnifier, taken from FrameColumnDesigner so the
+                // two pages cannot hold different versions of it: delta = Cm/(1 - Pu/(0.75 Pc)) >= 1 (6.6.4.5.2),
+                // Mc = delta M2 (6.6.4.5.1), M2 not less than Pu(15 + 0.03h) (6.6.4.5.4), Pc = pi^2 (EI)eff / (k lu)^2
+                // (6.6.4.4.2), (EI)eff per 6.6.4.4.4b.
+                // Two inputs the page does not carry are taken at the clause's own conservative bounds, not at a
+                // convenient value: Cm = 1.0 (6.6.4.5.3b) is the largest factor the clause permits, and beta_dns = 1.0
+                // gives the smallest (EI)eff. Both errors therefore point at more moment, never less. Cm would tighten
+                // with a transverse-load flag or a signed M1/M2, and beta_dns with the sustained share of the axial load.
+                // Ise is formed from 1 percent of Ag, the least steel the code requires, so (EI)eff is the smallest it
+                // can be for this section and delta the largest.
+                val asAssumed = 0.01 * b * t
+                val deltaIn = FrameColumnDesigner.aciMagnifier(Pu, K_in * Ho_in, fcu, b, t, asAssumed)
+                val deltaOut = FrameColumnDesigner.aciMagnifier(Pu, K_out * Ho_out, fcu, t, b, asAssumed)
+                val m2minIn = Pu * (15.0 + 0.03 * t) / 1000.0
+                val m2minOut = Pu * (15.0 + 0.03 * b) / 1000.0
+                val m2In = max(MextIn, m2minIn)
+                val m2Out = max(MextOut, m2minOut)
+                if (!deltaIn.isFinite() || !deltaOut.isFinite()) {
+                    warnings.add(
+                        "Pu = $Pu kN is not below 0.75 Pc for this section and effective length: 6.6.4.5.2 gives no " +
+                            "finite magnifier, so no second-order moment can be formed and the member is not designed here."
+                    )
+                    return ColumnDesignResult(
+                        columnWidth = b, columnDepth = t, totalHeight = H,
+                        clearHeightIn = Ho_in, clearHeightOut = Ho_out,
+                        fcu = fcu, fy = fy, Pu = Pu, MextIn = MextIn, MextOut = MextOut,
+                        isBraced = isBraced, topCond = topCond, botCond = botCond,
+                        beamDepthIn = beamDepthIn, beamDepthOut = beamDepthOut, cover = cover,
+                        designCode = code, KfactorIn = K_in, KfactorOut = K_out,
+                        lambdaIn = lambdaIn, lambdaOut = lambdaOut, lambdaMax = lambdaMax,
+                        lambdaLimitShort = limitShort, lambdaLimitLong = limitLong,
+                        columnClassification = classification,
+                        deflectionIn = 0.0, deflectionOut = 0.0, MaddIn = 0.0, MaddOut = 0.0,
+                        MdesIn = 0.0, MdesOut = 0.0, eccentricityIn = 0.0, eccentricityOut = 0.0,
+                        Phi = 0.0, alphaFactor = 0.0, Pu0 = 0.0, axialCapacity = 0.0,
+                        utilizationRatio = 0.0, AsRequired = 0.0, AsMin = 0.0, AsMax = 0.0,
+                        AsProvided = 0.0, rhoActual = 0.0, rhoMin = 0.0, rhoMax = 0.0,
+                        finalBars = "", finalBarCount = 0, finalBarDia = 0,
+                        tieSpacingMax = 0.0, tieSpacingDense = 0.0, tieSpacingNormal = 0.0,
+                        condensationZoneLength = 0.0,
+                        isSafe = false, calculationSteps = steps_s, warnings = warnings, codeNotes = codeNotes
+                    )
+                }
+                val mDesIn = m2In * deltaIn
+                val mDesOut = m2Out * deltaOut
+                steps_s.add(CalculationStep(
+                    stepNum, "Second-Order Moment (Nonsway Magnifier, 6.6.4.5)",
+                    codeReference = if (code == DesignCode.SBC) "SBC 304-CR-18 6.6.4.5" else "ACI 318 6.6.4.5",
+                    formula = "Mc = delta M2 (6.6.4.5.1); delta = Cm/(1 - Pu/(0.75 Pc)) >= 1 (6.6.4.5.2); " +
+                        "M2 not less than Pu(15 + 0.03h) (6.6.4.5.4); Pc = pi^2 (EI)eff/(k lu)^2 (6.6.4.4.2)",
+                    formulaWithValues = "Cm = 1.0 (6.6.4.5.3b: the largest factor the clause permits), " +
+                        "beta_dns = 1.0 (smallest (EI)eff): both taken at the conservative bound, so the error is towards " +
+                        "more moment. Cm would tighten with a transverse-load flag or a signed M1/M2, beta_dns with the " +
+                        "sustained share of the axial load.\n" +
+                        "M2,min_in = $Pu x (15 + 0.03 x ${String.format("%.0f", t)}) = ${String.format("%.2f", m2minIn)} kN.m, " +
+                        "M2_in = ${String.format("%.2f", m2In)} kN.m; M2,min_out = ${String.format("%.2f", m2minOut)} kN.m, " +
+                        "M2_out = ${String.format("%.2f", m2Out)} kN.m\n" +
+                        "delta_in = ${String.format("%.3f", deltaIn)}, delta_out = ${String.format("%.3f", deltaOut)}\n" +
+                        "M_des_in = ${String.format("%.2f", m2In)} x ${String.format("%.3f", deltaIn)} = ${String.format("%.2f", mDesIn)} kN.m\n" +
+                        "M_des_out = ${String.format("%.2f", m2Out)} x ${String.format("%.3f", deltaOut)} = ${String.format("%.2f", mDesOut)} kN.m",
+                    result = "Second-order moments: M_des_in = ${String.format("%.2f", mDesIn)} kN.m, " +
+                        "M_des_out = ${String.format("%.2f", mDesOut)} kN.m (magnified by 6.6.4.5)",
+                    unit = "kN.m"
+                ))
+                SlenderDesign(0.0, 0.0, mDesIn - MextIn, mDesOut - MextOut, mDesIn, mDesOut)
             }
             else -> {
                 // δ = (λ² * dimension) / 2000  (dimension in meters)
