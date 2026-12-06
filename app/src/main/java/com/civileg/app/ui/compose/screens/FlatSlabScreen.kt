@@ -374,6 +374,9 @@ item {
                     }
                     // Utilization Gauge
                     item {
+                        // The notice stays although the check list below now carries the same sentence: removing a
+                        // card is a layout change nobody has seen on a device, and a sentence printed twice is
+                        // explainable where a missing card is not. The removal is its own change, with a render.
                         if (res.notAssessedReason != null) {
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
@@ -555,11 +558,25 @@ item {
                         )
                     }
 
-                    // Safety Checks
+                    // Safety Checks. The report's table lists the checks the engine produced and, under them, the
+                    // item it could not assess with the reason; the card lists the same rows so the page and the filed
+                    // report cannot disagree about what was checked. The notice above prints the same sentence until
+                    // its removal is rendered and reviewed.
                     item {
-                        SafetyCheckListRows(res.safetyChecks.map {
-                            SafetyCheckRow(localizedCheckName(it.name), String.format("%.1f / %.1f %s", it.calculated, it.limit, it.unit), it.passed, it.informational)
-                        })
+                        SafetyCheckListRows(
+                            res.safetyChecks.map {
+                                SafetyCheckRow(localizedCheckName(it.name), String.format("%.1f / %.1f %s", it.calculated, it.limit, it.unit), it.passed, it.informational)
+                            } + listOfNotNull(
+                                res.notAssessedReason?.let {
+                                    SafetyCheckRow(
+                                        name = stringResource(R.string.check_not_assessed),
+                                        detail = it,
+                                        isSafe = false,
+                                        notAssessed = true
+                                    )
+                                }
+                            )
+                        )
                     }
 
                     // Warnings

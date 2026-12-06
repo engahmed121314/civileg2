@@ -64,6 +64,8 @@ import com.civileg.app.viewmodel.SeismicViewModel
 import com.civileg.app.ui.compose.components.drawings.ProfessionalSeismicDrawing
 import com.civileg.app.ui.compose.components.drawings.FloorForce
 import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
+import com.civileg.app.ui.compose.components.SafetyCheckRow
+import com.civileg.app.ui.compose.components.SafetyCheckRows
 import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
@@ -751,7 +753,24 @@ fun SeismicScreen(
                                 AppText(elf.periodNote, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 AppText(elf.systemNote, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 elf.warnings.forEach { AppText(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error) }
-                                // elf.notAssessed is not listed here: the card states the computed values, not what was left out.
+                                // What this page did not assess, as rows in the third state: each item is the
+                                // engine's own sentence, naming what was left out and why (the clause it comes from).
+                                // Leaving it off made the card read as a complete seismic check.
+                                if (elf.notAssessed.isNotEmpty()) {
+                                    Spacer(Modifier.height(10.dp))
+                                    AppText(
+                                        stringResource(R.string.seismic_not_assessed),
+                                        fontWeight = FontWeight.Bold,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = Color(0xFFEF6C00)
+                                    )
+                                    Spacer(Modifier.height(4.dp))
+                                    SafetyCheckRows(
+                                        elf.notAssessed.map {
+                                            SafetyCheckRow(name = it, detail = "", isSafe = false, notAssessed = true)
+                                        }
+                                    )
+                                }
                             }
                             ResultRow(stringResource(R.string.seismic_importance_factor_val), "${"%.2f".format(res.baseShearResult.importanceFactor)}")
                             ResultRow(stringResource(R.string.seismic_response_mod_val), "${"%.1f".format(res.baseShearResult.responseModification)}")

@@ -258,12 +258,12 @@ class FlatSlabViewModel @Inject constructor(
                         unit = it.unit, passed = it.passed, informational = it.informational
                     )
                 } + listOfNotNull(res.notAssessedReasonEn?.let {
-                    // Spell the unassessed item out in English right under the banner: a NOT ASSESSED
-                    // row with no invented numbers (the table prints "---" for NaN). It never counts
-                    // as a failure or a pass in the banner logic.
+                    // The unassessed item as a row of the same table, with the engine's sentence in the reason
+                    // column: a check that did not run, no invented numbers (the table prints "---"), and never
+                    // counted as a failure or a pass in the banner logic. The card lists the same row.
                     GenericSafetyCheck(
-                        name = it, calculated = Double.NaN, limit = Double.NaN,
-                        unit = "", passed = false, notAssessed = true
+                        name = "Not assessed", calculated = Double.NaN, limit = Double.NaN,
+                        unit = "", passed = false, notAssessed = true, reason = it
                     )
                 })
 
