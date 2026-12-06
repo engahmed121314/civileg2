@@ -87,7 +87,12 @@ class SbcHordiRulesHandCheckTest {
     fun topping_min_by_clearSpacing_over_12() {
         // clear 800 -> topping min = max(50, 800/12 = 66.67) = 66.7 mm (9.8.3.1); topping 60 warns
         val r = design(ribWidth = 100.0, ribSpacing = 900.0, toppingThickness = 60.0)
-        assertTrue(r.warnings.any { it.contains("9.8.3.1") && it.contains("66.7") })
+        // Read with the label and the unit: "66.7" alone is also satisfied by "166.7", and the point of the warning is
+        // that the 60 mm topping is under the computed minimum. 800 / 12 = 66.67, printed to one decimal as 66.7.
+        assertTrue(
+            "the topping warning must state the minimum it computed: ${r.warnings}",
+            r.warnings.any { it.contains("9.8.3.1") && it.contains("minimum 66.7 mm") }
+        )
     }
 
     @Test
