@@ -1649,7 +1649,7 @@
     <string name="tank_analysis_results">نتائج التحليل</string>
     <string name="tank_design_unsafe">تصميم غير آمن</string>
     <string name="tank_scope_banner_sbc">النطاق: كود SBC 304-CR-18 لا ينطبق على تصميم وإنشاء الخزانات والمستودعات المائية (البند 1.4.8). الفحوص أدناه فحوص عناصر عامة وليست تصميم خزان.</string>
-    <string name="tank_scope_banner_aci">النطاق: تُفحص بنود ACI فقط كما هي في SBC 304-CR-18 الذي لا ينطبق على تصميم وإنشاء الخزانات والمستودعات المائية (البند 1.4.8). فحوص عناصر عامة فقط.</string>
+    <string name="tank_scope_banner_aci">النطاق: أحكام ACI 350 للخزانات غير مُنفّذة (لا يوجد مرجع موثّق). تُفحص بنود ACI فقط كما هي في SBC 304-CR-18 الذي لا ينطبق على تصميم وإنشاء الخزانات والمستودعات المائية (البند 1.4.8). فحوص عناصر عامة فقط.</string>
     <string name="tank_floor_support_confirm">أؤكد أن الأرضية بلاطة محمولة على الجدران الأربعة بنفس درجة التقييد في الاتجاهين (خزان مستطيل علوي - ECP)</string>
     <string name="tank_design_ideal">تصميم مثالي</string>
     <string name="tank_wall_thickness">سمك الحائط (مم)</string>
