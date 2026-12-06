@@ -558,7 +558,10 @@ class ECPAdvancedSlab {
             is SlabType.Precast -> if (slab.spanDirection == PrecastSpanDirection.LENGTH) slab.length else slab.width
         }
         
-        val span_m = span / 1000.0
+        // The span fields are in metres (the page labels them "Length (m)" with defaults of 5.0 and 6.0), so the old /1000
+        // turned a 6 m span into 0.006 m. The allowable below is span-derived (L/250), so both sides were wrong together:
+        // correcting the span corrects the demand and the limit at once.
+        val span_m = span
         val d = thickness - 26.0  // cover + bar/2
         
         // عزم القصور للوحدة العرضية (1m × h)
