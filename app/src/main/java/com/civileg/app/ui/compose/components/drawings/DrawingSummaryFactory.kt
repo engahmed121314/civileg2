@@ -31,7 +31,11 @@ fun beamDrawingSummary(result: CalculatorEngine.BeamResult): DrawingResultSummar
         steelWeight = result.steelWeight,
         safetyChecks = result.safetyChecks.asDrawingChecks(),
         codeNotes = result.codeNotes + result.warnings,
-        designCodeLabel = result.shearCodeReview?.basis ?: "Unverified edition"
+        // The design code this result was computed to - the same string the sheet header prints from
+        // ProfessionalBeamDrawing's designCode (= result.code). The shear review basis used to stand here,
+        // so the strip named a different string from the header, and printed "Unverified edition" for any
+        // beam without a shear review. The basis belongs to the review, not to the sheet's CODE line.
+        designCodeLabel = result.code.version
     )
 
 fun columnDrawingSummary(result: CalculatorEngine.ColumnResult): DrawingResultSummary =
