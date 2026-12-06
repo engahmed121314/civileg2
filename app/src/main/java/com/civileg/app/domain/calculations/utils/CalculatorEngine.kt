@@ -353,7 +353,9 @@ class CalculatorEngine @Inject constructor(
         val stirrupSpacingMm: Double = 0.0,
         val col1WidthMm: Double = 0.0, val col1DepthMm: Double = 0.0,
         val col2WidthMm: Double = 0.0, val col2DepthMm: Double = 0.0,
-        val distanceMm: Double = 0.0
+        val distanceMm: Double = 0.0,
+        /** The engine's own findings (spacing below the minimum, a section that cannot hold its steel, etc.), printed on the card. */
+        val warnings: List<String> = emptyList()
     ) : Parcelable
 
     @Parcelize
@@ -2938,6 +2940,7 @@ class CalculatorEngine @Inject constructor(
             stirrupSpacingMm = res.strapBeam.stirrupSpacing,
             col1WidthMm = col1W, col1DepthMm = col1D, col2WidthMm = col2W, col2DepthMm = col2D,
             distanceMm = distance,
+            warnings = res.warnings,
             calculationSteps = res.calculationSteps.mapIndexed { i, line ->
                 CalculationStep(
                     stepNumber = i + 1, title = "Strap Design ${i + 1}",

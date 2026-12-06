@@ -478,6 +478,11 @@ fun StrapFootingResultCard(res: CalculatorEngine.StrapFootingResult) {
             if (!res.isSafe) {
                 AppText(stringResource(R.string.strap_design_unsafe), color = Color.Red, fontWeight = FontWeight.Bold)
             }
+            // The engine's findings, as it wrote them (calculation text stays English): a section that cannot hold its steel
+            // says so here and names the remedy, instead of printing bars that look fine.
+            res.warnings.forEach { w ->
+                AppText(w, color = Color.Red, style = MaterialTheme.typography.bodySmall)
+            }
         }
     }
     
