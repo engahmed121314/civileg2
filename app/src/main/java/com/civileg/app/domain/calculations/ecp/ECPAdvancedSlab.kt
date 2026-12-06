@@ -213,21 +213,26 @@ class ECPAdvancedSlab {
         fy: Double,
         totalLoad: Double
     ): SlabDesignResult {
-        val netLoad = max(0.2 * totalLoad, totalLoad - (slab.prestressForce * 0.1))
-        val maxMoment = netLoad * slab.shortSpan * slab.shortSpan / 12.0
-        
-        val effectiveDepth = slab.thickness - 30.0
-        val astRequired = (maxMoment * 1e6) / ((fy / 1.15) * effectiveDepth * 0.9)
-        
+        // This engine cannot design a post-tensioned slab. It used to report isSafe = true off a net-load shortcut
+        // (totalLoad - 0.1 * prestressForce) with a fixed utilisation of 0.5, which is a verdict with no check behind it.
+        // Nothing here computes the tendon's service stresses (ECP 203 / ACI 24.5), the ultimate flexure with Aps and fpu
+        // (ACI 20.3.2.3), the prestress losses or the shear with the prestress contribution. So it refuses by name and the
+        // verdict stays incomplete. Pe is kN per metre of width, as documented on SlabType.PostTensioned.
+        val reason = "Post-tensioned slab is not implemented in the ECP engine: no service-stress check, no ultimate flexure with the tendon, no prestress losses and no shear check. Use the SBC page, which computes it per ACI 318-14 / SBC 304-CR-2018 / البلاطة مسبقة الإجهاد غير مطبقة في محرك ECP: استخدم صفحة SBC"
         return SlabDesignResult(
-            requiredReinforcement = astRequired,
-            providedReinforcement = astRequired * 1.1,
-            barDiameter = 10.0,
-            barSpacing = 200.0,
+            requiredReinforcement = 0.0,
+            providedReinforcement = 0.0,
+            barDiameter = 0.0,
+            barSpacing = 0.0,
             minThickness = slab.thickness,
             shearCapacity = 0.0,
-            isSafe = true,
-            utilizationRatio = 0.5
+            isSafe = false,
+            utilizationRatio = 0.0,
+            warnings = listOf(reason),
+            codeNotes = listOf("ECP post-tensioned slab: NOT ASSESSED, see the warnings for the reason. Pe is kN per metre of width"),
+            assessedFailure = false,
+            missingInputWarnings = listOf(reason),
+            failedCheckReasons = emptyList()
         )
     }
 
