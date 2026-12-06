@@ -7,10 +7,38 @@ import kotlin.math.sqrt
  * The caller supplies an established analysis span, not an unchecked axis-to-axis dimension.
  * This helper does not model two-way action, ribbed/composite sections, continuous supports or prestress.
  */
-internal object EcpStripServiceability {
+object EcpStripServiceability {
     /** Discrete durations directly stated with Eq 4-73. No invented interpolation between them. */
     enum class Duration(val xi: Double) { THREE_MONTHS(1.0), SIX_MONTHS(1.2), TWELVE_MONTHS(1.4), FIVE_YEARS_OR_MORE(2.0) }
     enum class AttachedElements { NONE, NOT_SENSITIVE, SENSITIVE }
+
+    /**
+     * What the user declares about the slab's serviceability. Every field is nullable so that "nobody has said"
+     * stays representable and can be refused instead of defaulted: a declared 0 for compression steel is a fact,
+     * an absent value is not a fact of the same kind.
+     */
+    data class Declarations(
+        val sustainedLiveFraction: Double? = null,
+        val compressionSteelMm2: Double? = null,
+        val compressionSteelDepthMm: Double? = null,
+        val horizon: Duration? = null,
+        val attachedElements: AttachedElements? = null,
+        val finishesInstalledAt: Duration? = null
+    ) {
+        /** The declarations the calculation cannot run without, named the way the form asks for them. */
+        fun missing(): List<String> {
+            val m = mutableListOf<String>()
+            if (sustainedLiveFraction == null) m.add("sustained live fraction")
+            if (compressionSteelMm2 == null) m.add("compression steel As' (enter 0 when there is none)")
+            if ((compressionSteelMm2 ?: 0.0) > 0.0 && compressionSteelDepthMm == null) m.add("compression steel depth d'")
+            if (horizon == null) m.add("load duration for long-term deflection")
+            if (attachedElements == null) m.add("attached elements")
+            if (attachedElements != null && attachedElements != AttachedElements.NONE && finishesInstalledAt == null) {
+                m.add("finishes installation time")
+            }
+            return m
+        }
+    }
     data class Input(
         val analysisSpanMm: Double,
         val widthMm: Double,

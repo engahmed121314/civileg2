@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.*
+import com.civileg.app.domain.calculations.slab.EcpStripServiceability
 import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.usecases.AnalyzeRebarInventory
 import kotlin.math.*
@@ -20,7 +21,10 @@ class ECPAdvancedSlab {
         deadLoad: Double,     // kN/m²
         liveLoad: Double,     // kN/m²
         inventory: RebarInventory?,
-        loadCombination: LoadCombination
+        loadCombination: LoadCombination,
+        /** What the user declared about serviceability. NULL means nothing was declared, and the simply supported
+         *  strip then refuses by name instead of assuming a live-load fraction, a duration or a steel ratio. */
+        serviceability: EcpStripServiceability.Declarations? = null
     ): AdvancedSlabResult {
         // ── InputGuard (ADR-010) — ECP 203 ──
         InputGuard.positive("fcu", fcu)
@@ -52,8 +56,16 @@ class ECPAdvancedSlab {
         // التحقق من القص العادي (Beam-like Shear)
         val shearCheck = checkSlabShear(slabType, fcu, totalLoad, loadCombination)
         
-        // التحقق من الانحراف (Deflection)
-        val deflectionCheck = checkSlabDeflection(slabType, fy, fcu)
+        // التحقق من الانحراف (Deflection). The simply supported one-way strip is computed from the ECP text;
+        // the shapes whose own model is not implemented keep the old estimate, unchanged, and this function
+        // never reports both for the same member.
+        val deflectionOutcome = checkSlabDeflection(slabType, fcu, fy, deadLoad, liveLoad, flexureResult, serviceability)
+        val deflectionCheck = deflectionOutcome.result
+        // A refusal is not a failed check: it travels in the structured missing-input field the verdict readers
+        // use, so it cannot be read as "the slab failed" and cannot be lost among ordinary warnings.
+        val flexureFinal = if (deflectionOutcome.assessed) flexureResult else flexureResult.copy(
+            missingInputWarnings = (flexureResult.missingInputWarnings ?: emptyList()) + listOf(deflectionCheck.message)
+        )
         
         // التحقق من القص الاختراقي (Punching Shear) للبلاطات المسطحة
         // Punching only exists for a column-supported panel, and only from entered geometry: no default panel, no default column.
@@ -70,7 +82,7 @@ class ECPAdvancedSlab {
         
         // تحليل المخزون
         val inventoryAnalysis = inventory?.let { inv ->
-            analyzeSlabInventory(flexureResult, slabType, inv)
+            analyzeSlabInventory(flexureFinal, slabType, inv)
         }
         
         // حسابات البوست تنشن
@@ -78,9 +90,10 @@ class ECPAdvancedSlab {
             calculatePostTension(slabType, fcu, fy)
         } else null
         
-        if (flexureResult.warnings.isNotEmpty()) warnings.addAll(flexureResult.warnings)
+        if (flexureFinal.warnings.isNotEmpty()) warnings.addAll(flexureFinal.warnings)
         if (!shearCheck.isSafe) warnings.add("⚠️ Slab shear capacity exceeded!")
-        if (!deflectionCheck.isSafe) warnings.add("⚠️ Deflection limit exceeded! Increase thickness.")
+        if (!deflectionOutcome.assessed) warnings.add("⚠️ Deflection NOT ASSESSED: " + deflectionCheck.message)
+        else if (!deflectionCheck.isSafe) warnings.add("⚠️ Deflection limit exceeded! Increase thickness.")
         punchingCheck?.let { p ->
             warnings.addAll(p.warnings)
             // A refusal carries its own reason above; the failure line is only for a real, positive demand.
@@ -91,11 +104,11 @@ class ECPAdvancedSlab {
         
         return AdvancedSlabResult(
             slabType = slabType,
-            flexureResult = flexureResult,
+            flexureResult = flexureFinal,
             shearCheck = shearCheck,
             deflectionCheck = deflectionCheck,
             punchingShearCheck = punchingCheck,
-            reinforcementLayout = createReinforcementLayout(flexureResult, slabType),
+            reinforcementLayout = createReinforcementLayout(flexureFinal, slabType),
             concreteVolume = concreteVolume,
             formworkArea = formworkArea,
             inventoryAnalysis = inventoryAnalysis,
@@ -528,8 +541,136 @@ class ECPAdvancedSlab {
         )
     }
 
-    private fun checkSlabDeflection(slab: SlabType, fy: Double, fcu: Double = 25.0): DeflectionCheckResult {
-        // حساب الانحراف حسب ECP 203 البند 6-3
+    /** Private carrier: [assessed] separates "the calculation ran and it failed" from "it could not run". */
+    private data class DeflectionOutcome(val result: DeflectionCheckResult, val assessed: Boolean)
+
+    private fun checkSlabDeflection(
+        slab: SlabType,
+        fcu: Double,
+        fy: Double,
+        deadLoad: Double,
+        liveLoad: Double,
+        flexure: SlabDesignResult,
+        declarations: EcpStripServiceability.Declarations?
+    ): DeflectionOutcome {
+        // A simply supported one-way strip is the member shape this engine can compute a deflection for from the
+        // ECP text: cracked section, Eq 4-70 to 4-73, live deflection by Eq 4-77, limits 4-78 and 4-79, incremental
+        // 4-80. Every other shape keeps the old estimate until its own model is implemented.
+        if (slab is SlabType.OneWay && slab.endCondition == EdgeCondition.SIMPLY_SUPPORTED) {
+            return checkOneWayStripDeflection(slab, fcu, fy, deadLoad, liveLoad, flexure, declarations)
+        }
+        return DeflectionOutcome(legacyDeflectionEstimate(slab, fcu), true)
+    }
+
+    /**
+     * The simply supported one-way strip, ECP 203-2025 Eqs 4-70 to 4-80, on a 1 m wide strip.
+     *
+     * The old estimate this replaces took a fixed 5 kN/m2 live load, a fixed steel ratio of 0.005, half the gross
+     * inertia as the cracked inertia and a fixed (1 + 2.0) long-term multiplier. None of those four came from the
+     * design or from the code, so the number it produced could not be defended. Every value here comes from the
+     * entered loads, the steel the flexure design chose, or a declaration the user made; when a declaration is
+     * missing the check refuses and names it.
+     */
+    private fun checkOneWayStripDeflection(
+        slab: SlabType.OneWay,
+        fcu: Double,
+        fy: Double,
+        deadLoad: Double,
+        liveLoad: Double,
+        flexure: SlabDesignResult,
+        declarations: EcpStripServiceability.Declarations?
+    ): DeflectionOutcome {
+        val spanMm = slab.span * 1000.0 // the page's span is axis to axis, in metres
+        val allowableTotal = spanMm / 250.0 // Eq 4-78, total deflection after finishes
+
+        fun notAssessed(reason: String) = DeflectionOutcome(
+            DeflectionCheckResult(
+                immediateDeflection = 0.0,
+                longTermDeflection = 0.0,
+                calculatedDeflection = 0.0,
+                allowableDeflection = allowableTotal,
+                ratio = 0.0,
+                isSafe = false,
+                message = "NOT ASSESSED, deflection calculation (ECP 203-2025 4-3-1-3): " + reason,
+                recommendation = "Enter the missing serviceability declaration, or assess the deflection outside this page. " +
+                    "The old 5wL4/(384EI) estimate with a fixed live load and a fixed steel ratio is no longer used for this member."
+            ),
+            assessed = false
+        )
+
+        if (declarations == null) {
+            return notAssessed(
+                "no serviceability declaration for this slab; the calculation needs " +
+                    EcpStripServiceability.Declarations().missing().joinToString(", ")
+            )
+        }
+        val missing = declarations.missing()
+        if (missing.isNotEmpty()) return notAssessed("the calculation needs " + missing.joinToString(", "))
+
+        // providedReinforcement is the steel ECPSlab.designSlabStrip actually provides (astProvided from the bar
+        // spacing it selects), not the required area: the deflection follows the steel that is there.
+        if (flexure.providedReinforcement <= 0.0 || flexure.barDiameter <= 0.0) {
+            return notAssessed("no designed tension steel to run the cracked-section calculation on")
+        }
+        // The cover and the bar are the ones the flexure design used, so the deflection section is the section that
+        // was designed rather than a second one.
+        val effectiveDepth = slab.thickness - 20.0 - flexure.barDiameter / 2.0
+        if (effectiveDepth <= 0.0) return notAssessed("the designed bar does not fit the entered thickness")
+
+        val input = EcpStripServiceability.Input(
+            analysisSpanMm = spanMm,
+            widthMm = 1000.0,
+            thicknessMm = slab.thickness,
+            effectiveDepthMm = effectiveDepth,
+            tensionSteelMm2 = flexure.providedReinforcement,
+            compressionSteelMm2 = requireNotNull(declarations.compressionSteelMm2),
+            compressionSteelDepthMm = declarations.compressionSteelDepthMm,
+            elasticModulusMpa = 4400.0 * sqrt(fcu), // ECP 203-2025 4-1-1-1
+            steelModulusMpa = 200000.0,
+            fcuMpa = fcu,
+            fyMpa = fy,
+            deadLoadKpa = deadLoad,
+            liveLoadKpa = liveLoad,
+            sustainedLiveFraction = requireNotNull(declarations.sustainedLiveFraction),
+            horizon = requireNotNull(declarations.horizon),
+            attachedElements = requireNotNull(declarations.attachedElements),
+            finishesInstalledAt = declarations.finishesInstalledAt
+        )
+        val r = try {
+            EcpStripServiceability.calculate(input)
+        } catch (e: IllegalArgumentException) {
+            return notAssessed(e.message ?: "the declared section is not valid")
+        }
+
+        val parts = mutableListOf("total ${fmt(r.totalMm)} mm vs L/250 = ${fmt(r.totalLimitMm)} mm")
+        r.liveLimitMm?.let { parts.add("live ${fmt(r.liveOnlyMm)} mm vs L/360 = ${fmt(it)} mm") }
+        r.incrementalMm?.let { parts.add("incremental ${fmt(it)} mm vs ${fmt(r.incrementalLimitMm ?: 0.0)} mm") }
+        return DeflectionOutcome(
+            DeflectionCheckResult(
+                immediateDeflection = r.totalImmediate.deflectionMm,
+                longTermDeflection = r.totalMm,
+                calculatedDeflection = r.totalMm,
+                allowableDeflection = r.totalLimitMm,
+                ratio = if (r.totalLimitMm > 0.0) r.totalMm / r.totalLimitMm else 0.0,
+                isSafe = r.passes,
+                message = "ECP 203-2025 Eqs 4-70 to 4-80 on a 1 m strip: " + parts.joinToString("; ") +
+                    "; alpha = ${fmt(r.alpha, 3)}, As = ${fmt(flexure.providedReinforcement, 0)} mm2/m, d = ${fmt(effectiveDepth, 0)} mm",
+                recommendation = if (r.passes) "" else "Increase the thickness or the designed steel, or change the declared duration or attached elements"
+            ),
+            assessed = true
+        )
+    }
+
+    private fun fmt(v: Double, decimals: Int = 1): String = String.format(java.util.Locale.US, "%.${decimals}f", v)
+
+    /**
+     * The estimate the engine used for every slab shape before the strip calculation existed. It stays only for the
+     * shapes whose own model is not implemented yet, and its numbers are unchanged: a fixed 5 kN/m2 live load, a
+     * fixed steel ratio of 0.005, half the gross inertia and a fixed (1 + 2.0) multiplier.
+     */
+    private fun legacyDeflectionEstimate(slab: SlabType, fcu: Double): DeflectionCheckResult {
+
+        // Old estimate, kept only for the shapes not routed yet.
         // δ = 5 × w × L⁴ / (384 × Ec × I)
         // Ec = 4400 × √(fcu) حسب ECP 203 البند 4-1-1-1
         val Ec = 4400.0 * sqrt(fcu)  // MPa

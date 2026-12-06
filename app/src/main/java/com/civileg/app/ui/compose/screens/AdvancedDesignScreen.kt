@@ -325,14 +325,21 @@ private fun AdvancedFormState.columnSignature() = inputSignature(
     colWidth, colDepth, colFcu, colFy, colAxial, colMx, colMy, colLength
 )
 
-private fun AdvancedFormState.slabSignature() = inputSignature(
-    slabCode, slabKind, slabCombo, slFcu, slFy, slDead, slLive, slThickness,
-    slSpan1, slSpan2, slWidth, slRibWidth, slRibSpacing, slRibDepth,
-    slBlockWidth, slBlockHeight, slColumnSize, slDropThickness, slDropSize,
-    slEdge, slDropPanel, slColCapital, slTendon, slPrestressForce,
-    slEccentricity, slTendonArea, slTendonStrength, slTopping, slPrestressType, slPrecastSpan, slWaffleMoment, slWaffleD, slWaffleAs,
-    slSustainedLive, slCompSteel, slCompSteelDepth, slHorizon, slAttached, slFinishesAt
-)
+private fun AdvancedFormState.slabSignature(): String {
+    val base = inputSignature(
+        slabCode, slabKind, slabCombo, slFcu, slFy, slDead, slLive, slThickness,
+        slSpan1, slSpan2, slWidth, slRibWidth, slRibSpacing, slRibDepth,
+        slBlockWidth, slBlockHeight, slColumnSize, slDropThickness, slDropSize,
+        slEdge, slDropPanel, slColCapital, slTendon, slPrestressForce,
+        slEccentricity, slTendonArea, slTendonStrength, slTopping, slPrestressType, slPrecastSpan, slWaffleMoment, slWaffleD, slWaffleAs
+    )
+    // The six serviceability declarations are read by the ECP engine only, so they take part in the signature only
+    // when the code selector is ECP. Otherwise an ACI or SBC result would be invalidated by a field nothing in that
+    // engine reads.
+    return if (slabCode == DesignCode.ECP) {
+        inputSignature(base, slSustainedLive, slCompSteel, slCompSteelDepth, slHorizon, slAttached, slFinishesAt)
+    } else base
+}
 
 private fun AdvancedFormState.settlementSignature() = inputSignature(
     sWidth, sLength, sPressure, sModulus, sPoisson, sInfluence, sLayer, sCc, sCr,
@@ -609,7 +616,17 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
                 "Cantilever slab is implemented for SBC only on this page; choose SBC / الكابولي متاح لكود SBC فقط في هذه الصفحة"
             }
             when (form.slabCode) {
-                DesignCode.ECP -> ECPAdvancedSlab().designSlab(type, fcu, fy, dead, live, null, form.slabCombo)
+                DesignCode.ECP -> ECPAdvancedSlab().designSlab(
+                    type, fcu, fy, dead, live, null, form.slabCombo,
+                    EcpStripServiceability.Declarations(
+                        sustainedLiveFraction = form.slSustainedLive.numOrNull(),
+                        compressionSteelMm2 = form.slCompSteel.numOrNull(),
+                        compressionSteelDepthMm = form.slCompSteelDepth.numOrNull(),
+                        horizon = form.slHorizon,
+                        attachedElements = form.slAttached,
+                        finishesInstalledAt = form.slFinishesAt
+                    )
+                )
                 DesignCode.SBC -> if (form.slabKind == SlabKind.CANTILEVER) {
                     val c = type as SlabType.OneWay
                     SBCAdvancedSlab().designCantileverKind(c.thickness, c.span, form.slSpan2.num("back span"), c.width, fcu, fy, dead, live, form.slabCombo)
@@ -1773,12 +1790,17 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
         }
         item {
             ResultCard("\u2066Deflection / \u2067الترخيم\u2069\u2069") {
-                if (r.deflectionCheck.allowableDeflection > 0.0) {
+                // One deflection number, or the reason there is none. A refused calculation shows its reason here
+                // instead of a ratio, so the card can never read as a check that ran and passed.
+                if (r.deflectionCheck.calculatedDeflection > 0.0) {
                     ResultRow("Calculated", "%.2f mm".format(r.deflectionCheck.calculatedDeflection), bold = true)
                     ResultRow("Allowable", "%.2f mm".format(r.deflectionCheck.allowableDeflection))
+                    ResultRow("Ratio", "%.2f".format(r.deflectionCheck.ratio), bold = true)
+                    ResultRow("Check passed?", if (r.deflectionCheck.isSafe) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
+                } else {
+                    ResultRow("Check passed?", "\u2066No / \u2067لا\u2069\u2069", bold = true)
                 }
-                ResultRow("Ratio", "%.2f".format(r.deflectionCheck.ratio), bold = true)
-                ResultRow("Check passed?", if (r.deflectionCheck.isSafe) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
+                if (r.deflectionCheck.message.isNotBlank()) ResultRow("Note", r.deflectionCheck.message)
             }
         }
         r.punchingShearCheck?.let { p ->
@@ -2017,6 +2039,9 @@ internal fun normalizeNumericText(raw: String): String {
     }
     return t
 }
+
+internal fun String.numOrNull(): Double? =
+    if (normalizeNumericText(this).isEmpty()) null else num("this input")
 
 internal fun String.num(name: String): Double {
     val n = normalizeNumericText(this)
