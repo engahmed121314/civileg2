@@ -403,7 +403,9 @@ fun TankScreen(
                                             tint = ecoColor
                                         )
                                         Spacer(Modifier.width(8.dp))
-                                        // Incomplete basis: no status word here; the ring in this row shows a dash.
+                                        // Incomplete basis: no status word here. The ring below still shows the measured
+                                        // demand/capacity ratio, because that number is computed either way; what the
+                                        // page withholds is the verdict, not the number.
                                         if (tankFailed || res.codeAcceptanceComplete) {
                                             AppText(
                                                 if (tankFailed) stringResource(R.string.tank_design_unsafe)
@@ -424,7 +426,7 @@ fun TankScreen(
 
                                 Box(contentAlignment = Alignment.Center) {
                                     val animatedRatio by animateFloatAsState(
-                                        targetValue = if (res.codeAcceptanceComplete || tankFailed) res.utilizationRatio.toFloat() else 0f,
+                                        targetValue = res.utilizationRatio.toFloat(),
                                         animationSpec = tween(1000), label = ""
                                     )
                                     CircularProgressIndicator(
@@ -434,8 +436,10 @@ fun TankScreen(
                                         color = ecoColor,
                                         trackColor = MaterialTheme.colorScheme.surfaceVariant,
                                     )
+                                    // The ratio is printed whether or not the acceptance basis is complete: a blank gauge
+                                    // showed a card that looked dead while a real number sat behind it.
                                     AppText(
-                                        if (res.codeAcceptanceComplete || tankFailed) "${(res.utilizationRatio * 100).toInt()}%" else "–",
+                                        "${(res.utilizationRatio * 100).toInt()}%",
                                         fontWeight = FontWeight.Bold,
                                         fontSize = AppFontSize.Small
                                     )
