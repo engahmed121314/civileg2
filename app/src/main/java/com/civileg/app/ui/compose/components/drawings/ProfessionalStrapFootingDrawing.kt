@@ -1,7 +1,10 @@
 package com.civileg.app.ui.compose.components.drawings
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -15,6 +18,38 @@ import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.entities.DesignCode
 import androidx.compose.ui.graphics.drawscope.Stroke
 import kotlin.math.*
+
+/**
+ * Detail tab layout: two blocks placed one under the other, top to bottom, each from the block above it.
+ * Nothing is a fraction of a fixed canvas height, so a longer schedule moves the blocks below it down and
+ * grows the canvas; it cannot push the section out of view or draw one block over another.
+ *   section block (strap beam cross-section with its b, h and c labels)
+ *   table block (heading, header row, one row per mark)
+ *   room for the measured result block, which is anchored bottom right
+ */
+internal class StrapDetailLayout(
+    val secTop: Float, val secH: Float,
+    val tblTop: Float, val tblY: Float,
+    val tblText: Float, val rowH: Float, val headH: Float,
+    val neededH: Float
+)
+
+internal fun strapDetailLayout(cfg: DrawingDimensionsConfig, w: Float, rowCount: Int): StrapDetailLayout {
+    val gap = cfg.margin
+    val secTop = cfg.headerHeight + gap
+    val secH = (w * 0.50f).coerceAtLeast(cfg.sectionLabelTextSize * 12f)
+    // the section's c label sits under the beam, so the table heading starts a label line below the section block
+    val tblTop = secTop + secH + cfg.sectionLabelTextSize * 2.2f + gap
+    val tblText = cfg.tableTextSize * 0.8f
+    val rowH = maxOf(cfg.tableRowHeight, tblText * 2.0f)
+    val headH = maxOf(cfg.tableHeaderHeight, tblText * 2.3f)
+    val tblY = tblTop + cfg.sectionLabelTextSize * 1.6f
+    val tblBottom = tblY + headH + rowCount * rowH
+    // the result block has at most 8 text lines, each 1.35 x the small annotation size
+    val blockH = cfg.annotationTextSmall * 1.35f * 8f
+    val needed = tblBottom + gap + blockH + cfg.margin * 0.3f
+    return StrapDetailLayout(secTop, secH, tblTop, tblY, tblText, rowH, headH, needed)
+}
 
 /**
  * Professional Strap Footing Engineering Drawing
@@ -72,11 +107,15 @@ fun ProfessionalStrapFootingDrawing(
     val codeStatus = foundationCodeStatus(designCode)
     // ── Responsive config ──────────────────────────────────────────────────
     val cfg = drawingDimensionsConfig()
+    val detailRowCount = 3 + (if (strapTopCount > 0) 1 else 0)
+    val density = LocalDensity.current
 
+    BoxWithConstraints(modifier = modifier) {
+        // Detail tab with no height given (the page scrolls): the canvas is as tall as its two blocks need.
+        val detailHeight = if (viewMode == 3 && !constraints.hasBoundedHeight)
+            with(density) { strapDetailLayout(cfg, constraints.maxWidth.toFloat(), detailRowCount).neededH.toDp() } else null
     Canvas(
-        modifier = modifier
-            .fillMaxWidth()
-            .fillMaxSize()
+        modifier = (if (detailHeight != null) Modifier.fillMaxWidth().height(detailHeight) else Modifier.fillMaxSize())
     ) {
         // Too small to draw truthfully: omit rather than distort geometry.
         if (isDegenerateForDrawing()) return@Canvas
@@ -127,16 +166,19 @@ fun ProfessionalStrapFootingDrawing(
         val margin = cfg.margin
         val planH = when (viewMode) { 1 -> h * 0.82f; 0 -> h * 0.33f; else -> h * 0.10f }
         val secH = when (viewMode) { 2 -> h * 0.45f; 0 -> h * 0.30f; else -> h * 0.10f }
-        val detailH = when (viewMode) { 3 -> h * 0.40f; 0 -> h * 0.10f; else -> 0f }
-        val tableH = when (viewMode) { 3 -> h * 0.88f; 0 -> h * cfg.tableHeightFraction; else -> h * 0.10f }
+        val detailH0 = when (viewMode) { 0 -> h * 0.10f; else -> 0f }
+        val detailH = if (viewMode == 3) strapDetailLayout(cfg, w, detailRowCount).secH else detailH0
+        val tableH = when (viewMode) { 0 -> h * cfg.tableHeightFraction; else -> h * 0.10f }
 
         val planTop = h * 0.05f
         val planBottom = planTop + planH
         val secTop = planBottom + h * 0.02f
         val secBottom = secTop + secH
-        val detTop = secBottom + h * 0.01f
-        val detBottom = detTop + detailH
-        val tblTop = if (viewMode == 0 && detailH > 0f) detBottom + h * 0.02f else secBottom + h * 0.02f
+        // Detail tab: the two blocks are placed from the block above, not from fractions of h (see StrapDetailLayout).
+        val d3 = if (viewMode == 3) strapDetailLayout(cfg, w, detailRowCount) else null
+        val detTop = d3?.secTop ?: (secBottom + h * 0.01f)
+        val detBottom = detTop + (d3?.secH ?: detailH)
+        val tblTop = d3?.tblTop ?: (if (viewMode == 0 && detailH > 0f) detBottom + h * 0.02f else secBottom + h * 0.02f)
 
         // ══════════════════════════════════════════════════════════
         // HEADER
@@ -155,9 +197,9 @@ fun ProfessionalStrapFootingDrawing(
             drawZoneLabel(margin, planTop + 4f, "PLAN", cfg)
         } else if (viewMode == 2) {
             drawZoneLabel(margin, secTop + 4f, "SECTION", cfg)
-        } else if (viewMode == 3) {
-            drawZoneLabel(margin, tblTop + 4f, "TABLE", cfg)
         }
+        // Detail tab: no zone label. The section and the table each print their own heading, and a third
+        // label at the table's top printed over "REINFORCEMENT TABLE".
 
         // ══════════════════════════════════════════════════════════
         //  PLAN VIEW — Two footings + strap beam
@@ -430,8 +472,8 @@ fun ProfessionalStrapFootingDrawing(
         // ══════════════════════════════════════════════════════════
         if (viewMode == 0 || viewMode == 3) {
             if (detailH > h * 0.05f) {
-                val detLeft = margin + 90f
-                val detRight = w * 0.50f  // keep clear of the result block and compass at the right
+                val detLeft = if (d3 != null) margin else margin + 90f
+                val detRight = if (d3 != null) w - margin else w * 0.50f  // all tab: keep clear of the result block and compass at the right
                 val detW = detRight - detLeft
 
                 drawTextAnnotated("STRAP BEAM X-SECTION", detLeft, detTop + 2f, C.ExtensionGray, cfg.valueLabelTextSize, bold = true)
@@ -509,10 +551,10 @@ fun ProfessionalStrapFootingDrawing(
         if (viewMode == 0 || viewMode == 3) {
             val tblLeft = margin
             // The measured result block sits bottom right, so keep the table left of it.
-            val tblWidth = (w - 2 * margin) * 0.50f  // ends left of the compass beside the result block
+            val tblWidth = if (d3 != null) w - 2 * margin else (w - 2 * margin) * 0.50f  // all tab: ends left of the compass beside the result block
 
             val headers = listOf("Mark", "Location", "Dia", "No.", "Len. mm", "Notes")
-            val colWidths = listOf(
+            var colWidths = listOf(
                 tblWidth * 0.12f, tblWidth * 0.22f, tblWidth * 0.09f,
                 tblWidth * 0.09f, tblWidth * 0.20f, tblWidth * 0.28f
             )
@@ -525,12 +567,34 @@ fun ProfessionalStrapFootingDrawing(
 
             // sizes follow the text size (text is density-scaled, cfg row heights are not)
             val tblText = cfg.tableTextSize * 0.8f
-            val tblRowH = maxOf(cfg.tableRowHeight, tblText * 2.0f)
-            val tblHeadH = maxOf(cfg.tableHeaderHeight, tblText * 2.3f)
+            val tblRowH = d3?.rowH ?: maxOf(cfg.tableRowHeight, tblText * 2.0f)
+            val tblHeadH = d3?.headH ?: maxOf(cfg.tableHeaderHeight, tblText * 2.3f)
+            // Detail tab: each column is at least as wide as its widest header or cell at the table's own text size
+            // (the font is never reduced to fit); the spare width is shared out in the fractions above.
+            if (d3 != null) {
+                val boldPaint = android.graphics.Paint().apply {
+                    textSize = tblText; isAntiAlias = true
+                    typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
+                }
+                val plainPaint = android.graphics.Paint().apply { textSize = tblText; isAntiAlias = true }
+                val pad = tblText * 0.8f
+                val minW = headers.indices.map { c ->
+                    maxOf(boldPaint.measureText(headers[c]), rows.maxOf { plainPaint.measureText(it[c]) }) + 2 * pad
+                }
+                val spare = tblWidth - minW.sum()
+                if (spare >= 0f) {
+                    val frac = colWidths.map { it / colWidths.sum() }
+                    colWidths = minW.indices.map { minW[it] + spare * frac[it] }
+                } else {
+                    // Even the minimum widths do not fit the view: scale them down together. Text stays at its size and
+                    // may touch a cell edge, but every column keeps its own cell and none moves under another.
+                    colWidths = minW.map { it * tblWidth / minW.sum() }
+                }
+            }
             // own heading (the centered separator pill sat on the dashed band and under the result block)
             drawTextAnnotated("REINFORCEMENT TABLE", tblLeft, tblTop + cfg.sectionLabelTextSize * 1.1f, C.ExtensionGray, cfg.sectionLabelTextSize, bold = true)
             drawReinforcementTable(
-                x = tblLeft, y = tblTop + cfg.sectionLabelTextSize * 1.6f,
+                x = tblLeft, y = d3?.tblY ?: (tblTop + cfg.sectionLabelTextSize * 1.6f),
                 colWidths = colWidths,
                 headers = headers,
                 rows = rows,
@@ -557,5 +621,6 @@ fun ProfessionalStrapFootingDrawing(
             y = blockTopLeft.y + cfg.annotationTextSmall * 2.2f,
             size = cfg.annotationTextSmall * 1.4f
         )
+    }
     }
 }
