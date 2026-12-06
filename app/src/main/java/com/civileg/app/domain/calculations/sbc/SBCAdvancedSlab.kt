@@ -537,6 +537,8 @@ class SBCAdvancedSlab {
      * @param blockHeight Hollow block height (mm)
      * @param span Clear span (mm)
      * @param supportConditions Edge support conditions
+     * @param isSeismic Accepted for the API. SBC 304-CR-2018 Chapter 18 adds no bar layer to this
+     *   kind, so it does not change the layout.
      */
     fun designOneWayHordiSlab(
         fcu: Double,
@@ -726,10 +728,10 @@ class SBCAdvancedSlab {
                     span * 1.1, ceil(span / ribSpacing).toInt()),
                 distributionBars = BarLayout(10.0, 300.0, BarDirection.LONG,
                     span * 1.1, ceil(span / 300.0).toInt()),
-                additionalBars = if (isSeismic) listOf(
-                    BarLayout(barSelection.second, SEISMIC_MAX_BAR_SPACING, BarDirection.SHORT,
-                        span * 1.1, ceil(span / SEISMIC_MAX_BAR_SPACING).toInt())
-                ) else emptyList()
+                // SBC 304-CR-2018 Chapter 18 sets a minimum ratio and a spacing limit for a
+                // diaphragm; it sets no additional bar layer. The rib reinforcement above already
+                // carries both, so no extra layer is emitted.
+                additionalBars = emptyList()
             ),
             concreteVolume = span * 1000.0 * (ribAreaPerMeter + toppingAreaPerMeter) / 1e9,
             formworkArea = span * 1000.0 / 1e6,
@@ -831,14 +833,19 @@ class SBCAdvancedSlab {
 
         if (designResult.providedReinforcement < asSeismicMin) {
             // Upgrade to seismic minimum using Saudi bars
+            // The bar and its spacing are recorded as one layout: the area reported is the area that
+            // layout provides per metre. selectSaudiBar returns one bar over its own spacing, so the
+            // bar area alone is not the area per metre.
             val newBar = selectSaudiBar(asSeismicMin, SEISMIC_MAX_BAR_SPACING, 100.0)
-            val newAs = newBar.first * PI * newBar.second * newBar.second / 4.0
-            val newSpacing = min(designResult.barSpacing, SEISMIC_MAX_BAR_SPACING)
+            val newBarArea = PI * newBar.second * newBar.second / 4.0
+            val newSpacing = minOf(1000.0 * newBarArea / asSeismicMin,
+                SEISMIC_MAX_BAR_SPACING, designResult.barSpacing).coerceAtLeast(100.0)
+            val newAs = 1000.0 * newBarArea / newSpacing
 
             warnings.add("SBC 304-CR-2018 18.12.7.1 / 24.4: reinforcement increased to the diaphragm minimum: %.0f → %.0f mm²/m"
                 .format(designResult.providedReinforcement, newAs))
-            codeNotes.add("Seismic upgrade: %d×Φ%.0f mm @ %.0f mm"
-                .format(newBar.first, newBar.second, newSpacing))
+            codeNotes.add("Seismic upgrade: Φ%.0f mm @ %.0f mm"
+                .format(newBar.second, newSpacing))
 
             return designResult.copy(
                 providedReinforcement = newAs,
@@ -872,27 +879,26 @@ class SBCAdvancedSlab {
     }
 
     /**
-     * حساب التسليح الإضافي للزلازل (Additional seismic reinforcement)
-     * Per SBC 304-CR-2018 18.12.7.1 with 24.4 — top reinforcement at supports for moment reversal
+     * حساب الحد الأدنى لتسليح البلاطة العاملة كحجاب (Diaphragm minimum reinforcement)
+     * SBC 304-CR-2018 18.12.7.1 with 24.4 (Table 24.4.3.2): the minimum reinforcement ratio of a
+     * diaphragm is a ratio of the GROSS concrete area, and it is the only seismic reinforcement
+     * quantity the chapter sets for a slab. No clause of 18.12 requires extra top reinforcement at
+     * supports for moment reversal, so none is computed here.
      *
-     * @return Additional reinforcement area (mm²/m) required for seismic
+     * @return SlabDesignResult whose requiredReinforcement is that minimum
      */
-    fun calculateSeismicTopReinforcement(
-        fcPrime: Double,
+    fun calculateDiaphragmMinimumReinforcement(
         fy: Double,
         slabThickness: Double,
-        span: Double,
-        seismicZone: String,
-        exposure: ExposureClass = ExposureClass.NORMAL
+        seismicZone: String
     ): SlabDesignResult {
         // ── InputGuard (ADR-010) — SBC 304 ──
         InputGuard.positive("fy", fy)
         InputGuard.positive("slabThickness", slabThickness)
-        InputGuard.positive("span", span)
 
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
-        codeNotes.add("SBC 304-CR-2018 18.12.7.1 with 24.4: top reinforcement at supports")
+        codeNotes.add("SBC 304-CR-2018 18.12.7.1 with 24.4 (Table 24.4.3.2): diaphragm minimum on the gross area")
 
         // SBC 304-CR-2018 Chapter 18 gates on the seismic design category, not on a zone factor. The
         // A-D label is the user's input and is recorded as such; no factor is derived from it or printed,
@@ -901,31 +907,30 @@ class SBCAdvancedSlab {
             warnings.add(String.format("Unknown seismic zone '%s' — SBC 304-CR-2018 Chapter 18 does not define one, so no zone-dependent value is applied", seismicZone))
         }
 
-        val effectiveDepth = slabThickness - exposure.cover - 8.0
         val b = 1000.0
+        val rhoMin = diaphragmMinRatio(fy)
+        val asRequired = rhoMin * b * slabThickness
 
-        // SBC 304-CR-2018 18.12.7.1 with 24.4: the diaphragm minimum on the gross area. No clause scales
-        // slab reinforcement by a zone factor, so the former zone scaling is gone.
-        val rhoSeismic = diaphragmMinRatio(fy)
-        val asRequired = rhoSeismic * b * slabThickness
+        val bar = selectSaudiBar(asRequired, SEISMIC_MAX_BAR_SPACING, 100.0)
+        val barArea = PI * bar.second * bar.second / 4.0
+        val spacing = min(1000.0 * barArea / asRequired, SEISMIC_MAX_BAR_SPACING).coerceAtLeast(100.0)
+        val asProvided = 1000.0 * barArea / spacing
 
-        // Ensure minimum
-        val asMin = max(asRequired, MIN_REIN_RATIO * b * effectiveDepth)
-
-        val bar = selectSaudiBar(asMin, SEISMIC_MAX_BAR_SPACING, 100.0)
-        val asProvided = bar.first * PI * bar.second * bar.second / 4.0
-
-        codeNotes.add("Zone %s: As_seismic = %.0f mm²/m".format(seismicZone, asMin))
+        codeNotes.add("Zone %s recorded: As_min = %.0f mm²/m on the gross area"
+            .format(seismicZone, asRequired))
+        // SBC 304-CR-2018 18.12.6.1: a slab serving as a diaphragm to transmit earthquake forces is
+        // at least 50 mm thick.
+        codeNotes.add("SBC 304-CR-2018 18.12.6.1: minimum thickness of a slab serving as a diaphragm = 50 mm")
 
         return SlabDesignResult(
             requiredReinforcement = asRequired,
             providedReinforcement = asProvided,
             barDiameter = bar.second,
-            barSpacing = min(SEISMIC_MAX_BAR_SPACING, 1000.0 * PI * bar.second * bar.second / 4.0 / asMin),
-            minThickness = span / 8.0,
+            barSpacing = spacing,
+            minThickness = 50.0,
             shearCapacity = 0.0,
             isSafe = asProvided >= asRequired,
-            utilizationRatio = asRequired / asMin.coerceAtLeast(1.0),
+            utilizationRatio = asRequired / asProvided.coerceAtLeast(1.0),
             warnings = warnings,
             codeNotes = codeNotes
         )
@@ -968,15 +973,20 @@ class SBCAdvancedSlab {
             0.025
         }
 
-        // Minimum reinforcement (SBC 304-8.4; seismic minimum per 18.12.7.1 with 24.4)
-        val rhoMin = if (isSeismic) {
-            diaphragmMinRatio(fy)
-        } else {
-            max(MIN_REIN_RATIO, 0.25 * sqrt(fcPrime) / fy)
-        }
+        // Minimum reinforcement (SBC 304-8.4). A diaphragm minimum (18.12.7.1 with 24.4) is added
+        // beside it, never in place of it: for the same member a seismic minimum below the
+        // non-seismic one is not a clause outcome, so the non-seismic minimum stays a floor.
+        val rhoMin = max(MIN_REIN_RATIO, 0.25 * sqrt(fcPrime) / fy)
 
         val rhoFinal = rho.coerceIn(0.0, 0.025)
-        val asRequired = max(rhoFinal, rhoMin) * b * effectiveDepth
+        // SBC 304-CR-2018 18.12.7.1 with 24.4.3.2: the diaphragm minimum is a ratio of the GROSS
+        // area, so it is compared on b x h; the flexural minimum above is on b x d.
+        val asMinDiaphragm = if (isSeismic) diaphragmMinRatio(fy) * b * slabThickness else 0.0
+        val asRequired = maxOf(
+            rhoFinal * b * effectiveDepth,
+            rhoMin * b * effectiveDepth,
+            asMinDiaphragm
+        )
 
         // Select bar from Saudi market diameters
         val maxSpacing = if (isSeismic) SEISMIC_MAX_BAR_SPACING
