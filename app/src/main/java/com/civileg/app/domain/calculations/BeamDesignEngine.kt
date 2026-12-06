@@ -351,7 +351,11 @@ object BeamDesignEngine {
             deflectionSpanRatio = deflResult.ratioDesc,
             basicSpanDepthRatio = deflResult.basicRatio, modifiedSpanDepthRatio = deflResult.modifiedRatio,
             crackWidthCalculated = crackResult.calculated, crackWidthAllowable = crackResult.allowable,
-            crackIsSafe = crackResult.calculated <= crackResult.allowable,
+            // A crack width that was never computed is not a pass. checkCrackWidth returns a zero width
+            // when there is no provided steel to compute it from, and 0 <= allowable then read as safe.
+            // asProvided is the discriminator: minimum steel keeps it above zero on every beam the flexure
+            // routine actually designs, so a zero here means the check had nothing to work with.
+            crackIsSafe = flexureResult.asProvided > 0.0 && crackResult.calculated <= crackResult.allowable,
             averageStrain = crackResult.avgStrain, surfaceStrain = crackResult.surfaceStrain,
             effectiveModularRatio = alphaE, neutralAxisRatio = if (d > 0) flexureResult.neutralAxisDepth / d else 0.0,
             developmentLengthRequired = devResult.required, developmentLengthProvided = devResult.provided,
