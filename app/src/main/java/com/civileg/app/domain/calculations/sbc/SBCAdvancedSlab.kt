@@ -659,14 +659,25 @@ class SBCAdvancedSlab {
         codeNotes.add(String.format("NA in %s: As_req = %.0f mm² per rib", 
             if (isInFlange) "flange" else "web", asRequired))
 
-        // Select bar per rib using Saudi diameters
-        val barSelection = selectSaudiBar(asRequired, maxSpacing = 200.0, minSpacing = 75.0)
-        codeNotes.add(String.format("Rib reinforcement: %d×Φ%.0f mm", barSelection.first, barSelection.second))
-
         // Minimum reinforcement per rib (SBC 304-8.12)
         val ribConcreteArea = ribWidth * ribDepth
         val asMinPerRib = max(MIN_REIN_RATIO * ribConcreteArea, 2.0 * PI * 10.0 * 10.0 / 4.0)
-        val asFinal = max(barSelection.first * PI * barSelection.second * barSelection.second / 4.0, asMinPerRib)
+        val asRequiredPerRib = max(asRequired, asMinPerRib)
+
+        // One bar per rib, which is what the layout below draws: the smallest market diameter whose own
+        // area covers the rib requirement. selectSaudiBar is not used here, because it answers a per-metre
+        // question (one bar over its own spacing) and a rib quantity is per rib, not per metre.
+        val ribBarDia = SAUDI_BAR_DIAMETERS.firstOrNull { PI * it * it / 4.0 >= asRequiredPerRib }
+        if (ribBarDia == null) {
+            val biggest = SAUDI_BAR_DIAMETERS.last()
+            warnings.add(String.format(
+                "Rib reinforcement: %.0f mm² per rib exceeds one Φ%.0f mm (%.0f mm²), and this layout draws one bar per rib",
+                asRequiredPerRib, biggest, PI * biggest * biggest / 4.0))
+        }
+        val ribBarDiameter = ribBarDia ?: SAUDI_BAR_DIAMETERS.last()
+        val asFinal = PI * ribBarDiameter * ribBarDiameter / 4.0
+        codeNotes.add(String.format("Rib reinforcement: 1×Φ%.0f mm per rib (As = %.0f mm² per rib)",
+            ribBarDiameter, asFinal))
 
         // Shear check per rib
         val Vu = coefficients.shear * loadPerMeter * spanM  // kN per rib
@@ -700,9 +711,9 @@ class SBCAdvancedSlab {
         )
 
         val ribFlexureResult = SlabDesignResult(
-            requiredReinforcement = asRequired,
+            requiredReinforcement = asRequiredPerRib,
             providedReinforcement = asFinal,
-            barDiameter = barSelection.second,
+            barDiameter = ribBarDiameter,
             barSpacing = ribSpacing,
             minThickness = minThicknessSBC,
             shearCapacity = Vc,
@@ -722,9 +733,9 @@ class SBCAdvancedSlab {
             deflectionCheck = deflectionCheck,
             punchingShearCheck = null,
             reinforcementLayout = ReinforcementLayout(
-                topBars = BarLayout(barSelection.second, ribSpacing, BarDirection.SHORT,
+                topBars = BarLayout(ribBarDiameter, ribSpacing, BarDirection.SHORT,
                     span * 1.1, ceil(span / ribSpacing).toInt()),
-                bottomBars = BarLayout(barSelection.second, ribSpacing, BarDirection.SHORT,
+                bottomBars = BarLayout(ribBarDiameter, ribSpacing, BarDirection.SHORT,
                     span * 1.1, ceil(span / ribSpacing).toInt()),
                 distributionBars = BarLayout(10.0, 300.0, BarDirection.LONG,
                     span * 1.1, ceil(span / 300.0).toInt()),
