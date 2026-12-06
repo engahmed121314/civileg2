@@ -828,6 +828,7 @@
     <string name="wo_header_rebar">تسليح الكمر العلوي (mm²)</string>
     <string name="wo_sill_rebar">تسليح العتبة (mm²)</string>
     <string name="wo_vertical_rebar">التسليح الرأسي لكل جانب (mm²)</string>
+    <string name="wo_drawing_needs_result">يُرسم الشكل وتقرير PDF من نتيجة التصميم. هذه النتيجة لا تحمل سجل المدخلات التي حُسبت منها، فلا يُنتج أي منهما؛ أعد الحساب.</string>
     <string name="wo_export_pdf">تصدير تقرير PDF</string>
     <string name="wo_error_number">أدخل رقمًا صحيحًا</string>
     <string name="wo_error_positive">يجب أن تكون القيمة أكبر من صفر</string>

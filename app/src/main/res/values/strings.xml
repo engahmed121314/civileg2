@@ -832,6 +832,7 @@
     <string name="wo_sill_rebar">Sill Reinforcement (mm²)</string>
     <string name="wo_vertical_rebar">Vertical Bars Each Side (mm²)</string>
     <string name="wo_export_pdf">Export PDF Report</string>
+    <string name="wo_drawing_needs_result">The drawing and the PDF report are drawn from the design result. This result carries no record of the inputs it was computed from, so neither is produced; re-run the design.</string>
     <string name="wo_error_number">Enter a valid number</string>
     <string name="wo_error_positive">Must be greater than zero</string>
     <string name="wo_error_opening_width">Opening width exceeds wall length</string>

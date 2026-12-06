@@ -474,66 +474,76 @@ fun WallOpeningScreen(
                 item { DesignSectionHeader(title = stringResource(R.string.wo_section_drawing)) }
 
                 item {
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(350.dp),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                    ) {
-                        ProfessionalWallOpeningDrawing(
-                            wallHeightMm = wallHeightMm.toDoubleOrNull() ?: 3000.0,
-                            wallThicknessMm = wallThicknessMm.toDoubleOrNull() ?: 250.0,
-                            openingWidthMm = openingWidthMm.toDoubleOrNull() ?: 1000.0,
-                            openingHeightMm = openingHeightMm.toDoubleOrNull() ?: 2000.0,
-                            openingFromBaseMm = openingFromBaseMm.toDoubleOrNull() ?: 800.0,
-                            wallLengthMm = wallLengthMm.toDoubleOrNull() ?: 5000.0,
-                            headerBarDia = res.headerBeamReinforcement.barDiameterMm,
-                            headerBarCount = res.headerBeamReinforcement.numberOfBars,
-                            verticalBarDia = res.lintel?.verticalMeshDiaMm ?: 0.0,
-                            cover = coverMm.toDoubleOrNull() ?: 25.0,
-                            openingOffsetLeftMm = res.lintel?.openingOffsetLeftMm ?: openingOffsetLeftMm.trim().toDoubleOrNull(),
-                            stirrupDia = res.lintel?.stirrupDiaMm ?: 0.0,
-                            stirrupLegs = res.lintel?.stirrupLegs ?: 0,
-                            stirrupSpacing = res.lintel?.stirrupSpacingMm ?: 0.0,
-                            verticalMeshSpacing = res.lintel?.verticalMeshSpacingMm ?: 0.0,
-                            horizontalMeshDia = res.lintel?.horizontalMeshDiaMm ?: 0.0,
-                            horizontalMeshSpacing = res.lintel?.horizontalMeshSpacingMm ?: 0.0,
-                            viewMode = 0,
-                            designCode = selectedCode,
-                            modifier = Modifier.fillMaxSize()
-                        )
+                    val drawInputs = res.inputs
+                    val lintel = res.lintel
+                    if (drawInputs == null || lintel == null) {
+                        // Nothing is drawn from defaults: a result that cannot supply its own geometry and
+                        // lintel detail says so here instead of printing a 0 mm lintel with no bars.
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+                            )
+                        ) {
+                            AppText(
+                                text = stringResource(R.string.wo_drawing_needs_result),
+                                modifier = Modifier.padding(12.dp),
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    } else {
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(350.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                        ) {
+                            ProfessionalWallOpeningDrawing(
+                                wallHeightMm = drawInputs.wallHeightMm,
+                                wallThicknessMm = drawInputs.wallThicknessMm,
+                                openingWidthMm = drawInputs.openingWidthMm,
+                                openingHeightMm = drawInputs.openingHeightMm,
+                                openingFromBaseMm = drawInputs.openingFromBaseMm,
+                                wallLengthMm = drawInputs.wallLengthMm,
+                                headerBarDia = res.headerBeamReinforcement.barDiameterMm,
+                                headerBarCount = res.headerBeamReinforcement.numberOfBars,
+                                verticalBarDia = lintel.verticalMeshDiaMm,
+                                cover = drawInputs.coverMm,
+                                openingOffsetLeftMm = lintel.openingOffsetLeftMm,
+                                stirrupDia = lintel.stirrupDiaMm,
+                                stirrupLegs = lintel.stirrupLegs,
+                                stirrupSpacing = lintel.stirrupSpacingMm,
+                                verticalMeshSpacing = lintel.verticalMeshSpacingMm,
+                                horizontalMeshDia = lintel.horizontalMeshDiaMm,
+                                horizontalMeshSpacing = lintel.horizontalMeshSpacingMm,
+                                viewMode = 0,
+                                designCode = selectedCode,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
                     }
                 }
 
                 item {
-                    AppButton(
-                        label = stringResource(R.string.wo_export_pdf),
-                        onClick = {
-                            viewModel.exportToPdf(
-                                context = context,
-                                wallHeightMm = wallHeightMm.toDoubleOrNull() ?: 3000.0,
-                                wallThicknessMm = wallThicknessMm.toDoubleOrNull() ?: 250.0,
-                                openingWidthMm = openingWidthMm.toDoubleOrNull() ?: 1000.0,
-                                openingHeightMm = openingHeightMm.toDoubleOrNull() ?: 2000.0,
-                                openingFromBaseMm = openingFromBaseMm.toDoubleOrNull() ?: 800.0,
-                                wallLengthMm = wallLengthMm.toDoubleOrNull() ?: 5000.0,
-                                fcu = fcu.toDoubleOrNull() ?: 25.0,
-                                fy = fy.toDoubleOrNull() ?: 360.0,
-                                loadAboveOpeningKNm = loadAboveOpeningKNm.toDoubleOrNull() ?: 0.0,
-                                code = selectedCode,
-                                openingOffsetFromLeftMm = openingOffsetLeftMm.trim().toDoubleOrNull(),
-                                coverMm = coverMm.toDoubleOrNull() ?: 25.0
-                            )
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 4.dp),
-                        fontWeight = FontWeight.Bold,
-                        icon = Icons.Default.PictureAsPdf,
-                        containerOverride = MaterialTheme.colorScheme.tertiary,
-                        contentOverride = onColorFor(MaterialTheme.colorScheme.tertiary)
-                    )
+                    // The report carries the same drawing, so it is offered only when the result can
+                    // supply the inputs and the lintel detail it is built from.
+                    if (res.inputs != null && res.lintel != null) {
+                        AppButton(
+                            label = stringResource(R.string.wo_export_pdf),
+                            onClick = {
+                                viewModel.exportToPdf(context = context, code = selectedCode)
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp),
+                            fontWeight = FontWeight.Bold,
+                            icon = Icons.Default.PictureAsPdf,
+                            containerOverride = MaterialTheme.colorScheme.tertiary,
+                            contentOverride = onColorFor(MaterialTheme.colorScheme.tertiary)
+                        )
+                    }
                 }
 
                 item { DesignSectionHeader(title = stringResource(R.string.wo_section_results)) }

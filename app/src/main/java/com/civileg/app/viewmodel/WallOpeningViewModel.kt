@@ -86,86 +86,86 @@ class WallOpeningViewModel @Inject constructor(
         _isLoading.value = false
     }
 
-    /** Export Wall Opening Design report to PDF with 3-view engineering drawings. */
+    /**
+     * Export the Wall Opening Design report to PDF with its 3-view engineering drawing.
+     *
+     * The drawing and the report are built from [result] and from the inputs that produced it: the
+     * geometry, the materials and the load are read from [WallOpeningDesign.Result.inputs], and the
+     * lintel values from [WallOpeningDesign.Result.lintel]. A result that carries neither is not
+     * exported with substituted zeros; the screen does not offer the export for such a row.
+     */
     fun exportToPdf(
         context: android.content.Context,
-        wallHeightMm: Double,
-        wallThicknessMm: Double,
-        openingWidthMm: Double,
-        openingHeightMm: Double,
-        openingFromBaseMm: Double,
-        wallLengthMm: Double,
-        fcu: Double,
-        fy: Double,
-        loadAboveOpeningKNm: Double,
         code: DesignCode,
-        openingOffsetFromLeftMm: Double? = null,
-        coverMm: Double = 25.0,
+        result: WallOpeningDesign.Result? = _result.value,
         onComplete: (java.io.File?) -> Unit = {}
     ) {
-        val res = _result.value ?: return
+        val res = result ?: return
+        val inputs = res.inputs
+        val lintel = res.lintel
+        if (inputs == null || lintel == null) {
+            onComplete(null)
+            return
+        }
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             try {
                 val drawingBitmap = com.civileg.app.shared.reporting.PdfDrawingGenerator.generateWallOpeningDrawing(
-                    wallHeight = wallHeightMm,
-                    wallThickness = wallThicknessMm,
-                    openingWidth = openingWidthMm,
-                    openingHeight = openingHeightMm,
-                    openingFromBase = openingFromBaseMm,
-                    wallLength = wallLengthMm,
-                    fcu = fcu,
-                    fy = fy,
+                    wallHeight = inputs.wallHeightMm,
+                    wallThickness = inputs.wallThicknessMm,
+                    openingWidth = inputs.openingWidthMm,
+                    openingHeight = inputs.openingHeightMm,
+                    openingFromBase = inputs.openingFromBaseMm,
+                    wallLength = inputs.wallLengthMm,
+                    fcu = inputs.fcu,
+                    fy = inputs.fy,
                     isSafe = res.isSafe,
                     verdict = when (res.status) {
                         WallOpeningDesign.Status.PASS -> "Result: PASS"
                         WallOpeningDesign.Status.FAIL -> "Result: FAIL (see warnings in the app)"
                         WallOpeningDesign.Status.NOT_ASSESSED -> "Result: NOT ASSESSED (see warnings in the app)"
                     },
-                    openingOffsetLeft = res.lintel?.openingOffsetLeftMm ?: openingOffsetFromLeftMm,
-                    cover = coverMm,
-                    lintelDepth = res.lintel?.depthMm ?: 0.0,
+                    openingOffsetLeft = lintel.openingOffsetLeftMm,
+                    cover = inputs.coverMm,
+                    lintelDepth = lintel.depthMm,
                     lintelBarDia = res.headerBeamReinforcement.barDiameterMm,
                     lintelBarCount = res.headerBeamReinforcement.numberOfBars,
-                    stirrupDia = res.lintel?.stirrupDiaMm ?: 0.0,
-                    stirrupLegs = res.lintel?.stirrupLegs ?: 0,
-                    stirrupSpacing = res.lintel?.stirrupSpacingMm ?: 0.0,
-                    vMeshDia = res.lintel?.verticalMeshDiaMm ?: 0.0,
-                    vMeshSpacing = res.lintel?.verticalMeshSpacingMm ?: 0.0,
-                    hMeshDia = res.lintel?.horizontalMeshDiaMm ?: 0.0,
-                    hMeshSpacing = res.lintel?.horizontalMeshSpacingMm ?: 0.0,
-                    spanToDepth = res.lintel?.spanToDepth ?: 0.0,
+                    stirrupDia = lintel.stirrupDiaMm,
+                    stirrupLegs = lintel.stirrupLegs,
+                    stirrupSpacing = lintel.stirrupSpacingMm,
+                    vMeshDia = lintel.verticalMeshDiaMm,
+                    vMeshSpacing = lintel.verticalMeshSpacingMm,
+                    hMeshDia = lintel.horizontalMeshDiaMm,
+                    hMeshSpacing = lintel.horizontalMeshSpacingMm,
+                    spanToDepth = lintel.spanToDepth,
                     codeLabel = code.version,
                     // The input is f'cu on ECP and f'c (cylinder) on ACI/SBC; label it honestly.
                     fcLabel = if (code == DesignCode.ECP) "f'cu" else "f'c"
                 )
 
                 val inputsMap = mapOf(
-                    "Wall Height" to "$wallHeightMm mm",
-                    "Wall Thickness" to "$wallThicknessMm mm",
-                    "Wall Length" to "$wallLengthMm mm",
-                    "Opening Width" to "$openingWidthMm mm",
-                    "Opening Height" to "$openingHeightMm mm",
-                    "Opening From Base" to "$openingFromBaseMm mm",
-                    "Load Above Opening (factored)" to "$loadAboveOpeningKNm kN/m",
-                    "Opening Offset From Left" to "${(res.lintel?.openingOffsetLeftMm ?: openingOffsetFromLeftMm)?.let { "%.0f".format(it) } ?: "centered"} mm",
-                    "Clear Cover" to "$coverMm mm",
-                    "fcu" to "$fcu MPa",
-                    "fy" to "$fy MPa",
+                    "Wall Height" to "${inputs.wallHeightMm} mm",
+                    "Wall Thickness" to "${inputs.wallThicknessMm} mm",
+                    "Wall Length" to "${inputs.wallLengthMm} mm",
+                    "Opening Width" to "${inputs.openingWidthMm} mm",
+                    "Opening Height" to "${inputs.openingHeightMm} mm",
+                    "Opening From Base" to "${inputs.openingFromBaseMm} mm",
+                    "Load Above Opening (factored)" to "${inputs.loadAboveOpeningKNm} kN/m",
+                    "Opening Offset From Left" to "${"%.0f".format(lintel.openingOffsetLeftMm)} mm",
+                    "Clear Cover" to "${inputs.coverMm} mm",
+                    "fcu" to "${inputs.fcu} MPa",
+                    "fy" to "${inputs.fy} MPa",
                     "Design Code" to code.displayName
                 )
 
-                val l = res.lintel
                 val resultsMap = linkedMapOf<String, String>()
                 if (res.headerBeamReinforcement.numberOfBars > 0) {
                     resultsMap["Lintel Bottom Bars"] = "${res.headerBeamReinforcement.numberOfBars}T${res.headerBeamReinforcement.barDiameterMm.toInt()}"
                 }
-                if (l != null && l.stirrupSpacingMm > 0.0) {
-                    resultsMap["Lintel Stirrups"] = "T${l.stirrupDiaMm.toInt()} x ${l.stirrupLegs} legs @ ${l.stirrupSpacingMm.toInt()} mm"
+                if (lintel.stirrupSpacingMm > 0.0) {
+                    resultsMap["Lintel Stirrups"] = "T${lintel.stirrupDiaMm.toInt()} x ${lintel.stirrupLegs} legs @ ${lintel.stirrupSpacingMm.toInt()} mm"
                 }
-                if (l != null) {
-                    resultsMap["Wall Vertical Mesh (each face)"] = "T${l.verticalMeshDiaMm.toInt()} @ ${l.verticalMeshSpacingMm.toInt()} mm"
-                    resultsMap["Wall Horizontal Mesh (each face)"] = "T${l.horizontalMeshDiaMm.toInt()} @ ${l.horizontalMeshSpacingMm.toInt()} mm"
-                }
+                resultsMap["Wall Vertical Mesh (each face)"] = "T${lintel.verticalMeshDiaMm.toInt()} @ ${lintel.verticalMeshSpacingMm.toInt()} mm"
+                resultsMap["Wall Horizontal Mesh (each face)"] = "T${lintel.horizontalMeshDiaMm.toInt()} @ ${lintel.horizontalMeshSpacingMm.toInt()} mm"
                 resultsMap["Safety Status"] = when (res.status) {
                     WallOpeningDesign.Status.PASS -> "SAFE (PASS)"
                     WallOpeningDesign.Status.FAIL -> "UNSAFE (FAIL)"
