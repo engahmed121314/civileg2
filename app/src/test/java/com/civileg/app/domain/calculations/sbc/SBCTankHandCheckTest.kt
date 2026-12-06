@@ -47,6 +47,9 @@ class SBCTankHandCheckTest {
         val scope = r.safetyChecks.first { it.name == "Code Scope" }
         assertFalse(scope.isSafe)
         assertTrue(scope.notAssessed)
+        // The row names the exclusion and the tank code it cannot cite, so the page cannot read as an SBC tank design.
+        assertTrue(scope.description.contains("1.4.8"))
+        assertTrue(scope.description.contains("ACI 350-06"))
         assertFalse(r.assessmentComplete)
         assertFalse(r.hasFailedCheck)
         assertTrue(r.isSafe)
