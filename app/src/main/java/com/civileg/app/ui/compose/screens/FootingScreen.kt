@@ -597,7 +597,14 @@ fun FootingScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
-                                res.safetyChecks.filter { !it.notAssessed }.forEach { check ->
+                                // HEURISTIC: the engine does not tie a reason to a row (assessmentIncomplete is a flat list of sentences), so a reason is placed under a row when it
+                                // contains the first word of that row's check name (e.g. "Punching"). A reason that matches no row prints as a plain note below, so the
+                                // failure mode is a repeated or misplaced sentence, never a lost one. Replace with an explicit row-to-reason link in the engine.
+                                // Every other reason is a plain note below, so no reason prints twice and none is dropped.
+                                val reasons = res.assessmentIncomplete.orEmpty()
+                                fun reasonsOf(check: CalculatorEngine.DesignSafetyCheck) = reasons.filter { it.contains(check.name.substringBefore(' '), ignoreCase = true) }
+                                val reasonsUnderRows = res.safetyChecks.filter { it.notAssessed }.flatMap { reasonsOf(it) }.toSet()
+                                res.safetyChecks.forEach { check ->
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -605,29 +612,32 @@ fun FootingScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         AppText(
-                                            if (check.isSafe) "✓" else if (check.notAssessed) "?" else "✗",
-                                            color = if (check.isSafe) Color(0xFF2E7D32) else if (check.notAssessed) Color(0xFFEF6C00) else Color(0xFFC62828),
+                                            if (check.notAssessed) "–" else if (check.isSafe) "✓" else "✗",
+                                            color = if (check.notAssessed) MaterialTheme.colorScheme.onSurfaceVariant else if (check.isSafe) Color(0xFF2E7D32) else Color(0xFFC62828),
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 14.sp
                                         )
                                         Spacer(modifier = Modifier.width(12.dp))
                                         Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
                                             AppText(localizedCheckName(check.name), fontSize = MaterialTheme.typography.bodyMedium.fontSize, fontWeight = FontWeight.Medium)
-                                            AppText(
-                                                if (check.notAssessed) "غير مقيّم / Not assessed" else "\u2066${String.format("%.2f", check.value)} / ${String.format("%.2f", check.limit)} ${check.unit}\u2069",
-                                                fontSize = 11.sp,
-                                                color = if (check.notAssessed) Color(0xFFEF6C00) else MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
+                                            // A row the engine could not run prints the reason as a sentence about this design, never a value:
+                                            // its applied / capacity fields are 0.0 and "0.00 / 0.00" would read as a computation.
                                             if (check.notAssessed) {
-                                                res.assessmentIncomplete.orEmpty().forEach { reason ->
-                                                    AppText(reason, fontSize = MaterialTheme.typography.labelSmall.fontSize, color = Color(0xFFEF6C00))
+                                                reasonsOf(check).forEach { reason ->
+                                                    AppText(reason, fontSize = MaterialTheme.typography.labelSmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                                 }
+                                            } else {
+                                                AppText(
+                                                    "\u2066${String.format("%.2f", check.value)} / ${String.format("%.2f", check.limit)} ${check.unit}\u2069",
+                                                    fontSize = 11.sp,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
                                             }
                                         }
                                     }
                                 }
-                                // Nov 29 rule: not-computed checks get a plain note, no row.
-                                res.assessmentIncomplete.orEmpty().forEach { reason ->
+                                // A reason with no row of its own (nothing was computed, e.g. the rigid-footing condition) is a plain note; reasons a row already printed are not repeated.
+                                reasons.filter { it !in reasonsUnderRows }.forEach { reason ->
                                     AppText(reason, fontSize = MaterialTheme.typography.labelSmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
