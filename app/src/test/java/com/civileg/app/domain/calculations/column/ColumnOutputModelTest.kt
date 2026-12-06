@@ -71,6 +71,8 @@ class ColumnOutputModelTest {
     @Test fun bbsQuotesTheSameNetSteelAndCarriesNoPreliminaryLabel() {
         val text = ColumnOutputModel.from(result()).bbsStatusText
         assertFalse(text.contains("PRELIMINARY"))
-        assertTrue(text.contains("52.3 kg"))
+        // Read with the label and the qualifier that give the number its meaning: "52.3 kg" alone is also satisfied
+        // by "152.3 kg", and the point of this line is that the schedule's steel is net of laps and hooks.
+        assertTrue("the schedule note must state the card's net steel: $text", text.contains("steel quantity 52.3 kg is net"))
     }
 }
