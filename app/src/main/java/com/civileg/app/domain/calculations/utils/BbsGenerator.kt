@@ -689,10 +689,16 @@ object BbsGenerator {
         val noHorizontal = !(result.wallHorizontalBar.diameter > 0 && result.wallHorizontalBar.spacing > 0.0)
         val cover = result.coverMm
         return when {
-            noTopMat -> if (arabic) listOf(
-                "لا يصدر جدول قص وثني حديد لهذا الخزان: التصميم لا يسجل طبقة علوية لحديد القاعدة، فكان الجدول سيصدر قاعدة بطبقة واحدة، وهي نصف حديد القاعدة، فلا يصدر جدول."
-            ) else listOf(
-                "No bar bending schedule is issued for this tank: the design records no top base layer, so the schedule would issue a base with one mat, half its steel."
+            // Where the code is silent, the sheet says the code is silent instead of a rule the app made up: SBC 304-CR-18
+            // 1.4.8 leaves tanks and reservoirs out of the code, so it prints no top reinforcement requirement for a tank
+            // base, and the SBC engine designs a single bottom layer. The schedule stays withheld rather than issued for
+            // half a base.
+            noTopMat -> if (arabic) listOfNotNull(
+                "لا يصدر جدول قص وثني حديد لهذا الخزان: التصميم لا يسجل طبقة علوية لحديد القاعدة، فكان الجدول سيصدر قاعدة بطبقة واحدة، وهي نصف حديد القاعدة، فلا يصدر جدول.",
+                if (result.code == DesignCode.SBC) "SBC 304-CR-18 البند 1.4.8 (مطبوع): الكود لا ينطبق على تصميم وإنشاء الخزانات والمستودعات المائية، فلا يطبع متطلبا لتسليح الوجه العلوي لقاعدة خزان، ولا يشتق التطبيق متطلبا من عنده." else null
+            ) else listOfNotNull(
+                "No bar bending schedule is issued for this tank: the design records no top base layer, so the schedule would issue a base with one mat, half its steel.",
+                if (result.code == DesignCode.SBC) "SBC 304-CR-18 clause 1.4.8 (printed): the code does not apply to the design and construction of tanks and reservoirs, so it prints no top reinforcement requirement for a tank base, and the app derives none of its own." else null
             )
             noHorizontal -> if (arabic) listOf(
                 "لا يصدر جدول قص وثني حديد لهذا الخزان: التصميم لا يسجل حديدا أفقيا للجدار، فكان الجدول سيهمش شبكة الجدار، فلا يصدر جدول."
