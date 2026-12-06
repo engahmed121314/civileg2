@@ -35,7 +35,8 @@ class SBCWaffleSlabDesign : WaffleSlabDesign {
     override fun designRib(fcu: Double, fy: Double, ribWidth: Double, ribHeight: Double, ribSpacing: Double, clearSpan: Double, totalLoad: Double, loadCombination: LoadCombination, clearCover: Double, toppingThickness: Double): WaffleSlabDesign.RibDesignResult {
         com.civileg.app.domain.calculations.InputGuard.positive("ribSpacing", ribSpacing)
         return WaffleSlabDesign.RibDesignResult(RebarResult(0,0,0,0.0,0.0,0.0), ShearReinforcementResult(isSafe = false), false, 0.0,
-            warnings = listOf("Rib flexure check needs the optional advanced waffle moment/d/As group: an area load is not an established two-way rib demand."))
+            warnings = listOf("Rib flexure check needs the optional advanced waffle moment/d/As group: an area load is not an established two-way rib demand."),
+            refusalReason = "Rib flexure and shear need the two-way panel analysis of this ribbed panel: the per-rib moment and shear that the panel load produces. This page does not run that analysis, and an area load divided by the rib spacing is not a rib demand.")
     }
 
     override fun designSolidHead(fcu: Double, fy: Double, solidHeadSize: Double, ribWidth: Double, columnSize: Double, axialLoad: Double, moment: Double, totalDepth: Double): WaffleSlabDesign.SolidHeadDesignResult =

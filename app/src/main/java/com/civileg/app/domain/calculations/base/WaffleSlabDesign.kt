@@ -154,7 +154,9 @@ interface WaffleSlabDesign {
         /** Mu at the designed section, kN.m. NaN when the rib was not designed. */
         val momentKnM: Double = Double.NaN,
         /** Single-reinforcement ceiling of Eq 4-4 at the designed depth, kN.m. NaN when the code gives no ceiling. */
-        val momentLimitKnM: Double = Double.NaN
+        val momentLimitKnM: Double = Double.NaN,
+        /** Set when the rib was refused rather than designed. The sentence names the analysis the rib demand needs. */
+        val refusalReason: String? = null
     )
 
     data class SolidHeadDesignResult(
