@@ -290,7 +290,7 @@ class SBCAdvancedColumn : ColumnDesign {
                     "Pu = ${String.format("%.0f", axialLoad)} kN > 0.30×Ag×fc' = ${String.format("%.0f", maxAxialCapacity)} kN")
         } else {
             val ratio = axialLoad / maxAxialCapacity * 100.0
-            codeNotes.add("Pu/Ag×fc' = ${String.format("%.1f", ratio)}% ≤ 30% ✓")
+            codeNotes.add("Pu / (0.30×Ag×fc') = ${String.format("%.1f", ratio)}% ≤ 100% ✓")
         }
 
         // فح: نسبة التسليح الدنيا في المناطق الزلزالية
