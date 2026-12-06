@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.entities.LoadCombination
+import com.civileg.app.domain.calculations.noteValueAfter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -124,7 +125,9 @@ class ECPHordiRibEstimateTest {
             loadingApplicability = com.civileg.app.domain.calculations.base.DeflectionLoadingApplicability.ORDINARY_NO_SENSITIVE_ELEMENTS
         )
         assertEquals(153.13, r.requiredReinforcement, 0.5)
-        assertTrue(r.codeNotes.any { it.contains("cover 35") })
+        // The geometry note names the cover first; the note prints it as a whole mm, so half a mm is the tolerance.
+        val geom = r.codeNotes.first { it.startsWith("Geometry inputs: cover ") }
+        assertEquals(35.0, noteValueAfter(geom, "Geometry inputs: cover "), 0.5)
     }
 
     @Test
@@ -262,6 +265,12 @@ class ECPHordiRibEstimateTest {
         val ok = com.civileg.app.domain.calculations.base.DeflectionLoadingApplicability.ORDINARY_NO_SENSITIVE_ELEMENTS
         val r = d.ecp(4200.0, 250.0, 400.0, ss, ok, 150.0, 500.0) // 16.8 > 16.47
         assertTrue(r.assessed); assertFalse(r.safe)
-        assertTrue(r.summary.contains("base limit 20.59") && r.summary.contains("delta 0.800") && r.summary.contains("adjusted limit 16.47"))
+        // All three numbers sit in one sentence, so all three are read from that one sentence: three separate
+        // fragments could each be satisfied by a different sentence. base and adjusted print 2 decimals,
+        // delta prints 3, so the tolerances are 0.005 and 0.0005.
+        val sentence = r.summary
+        assertEquals(20.59, noteValueAfter(sentence, "base limit "), 0.005)
+        assertEquals(0.800, noteValueAfter(sentence, "delta "), 0.0005)
+        assertEquals(16.47, noteValueAfter(sentence, "adjusted limit "), 0.005)
     }
 }
