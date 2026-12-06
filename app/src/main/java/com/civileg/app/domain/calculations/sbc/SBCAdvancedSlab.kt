@@ -559,6 +559,20 @@ class SBCAdvancedSlab {
         InputGuard.positive("span", span)
         InputGuard.nonNegative("totalLoad", totalLoad)
 
+        // SBC 304 Table 7.3.1.1 (minimum thickness of solid nonprestressed one-way slabs)
+        // has four rows - l/20 simply supported, l/24 one end continuous, l/28 both ends continuous,
+        // l/10 cantilever - and no fixed-edge row; this path also designs no support negative moment at
+        // all. determineSupportType used to fold FIXED into the simply-supported row, so a condition the
+        // user declared was answered with a different one, silently. Refuse by name.
+        val edges = listOf(supportConditions.edgeA, supportConditions.edgeB, supportConditions.edgeC, supportConditions.edgeD)
+        require(edges.none { it == EdgeCondition.FIXED }) {
+            "fixed edge on a ribbed span: SBC 304 Table 7.3.1.1 (minimum thickness of solid nonprestressed " +
+                "one-way slabs) gives l/20 simply supported, l/24 one end continuous, l/28 both ends continuous " +
+                "and l/10 cantilever, and no fixed-edge row; this path designs no support negative moment either, " +
+                "so a fixed edge cannot be honoured. Declare the edge continuous if the slab is monolithic with " +
+                "its support, or design the fixed-end moments outside the app."
+        }
+
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
         codeNotes.add("SBC 304: One-Way Hordi/Ribbed Slab")
