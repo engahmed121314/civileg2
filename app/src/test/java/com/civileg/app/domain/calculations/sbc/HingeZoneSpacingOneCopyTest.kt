@@ -32,7 +32,8 @@ class HingeZoneSpacingOneCopyTest {
                 mainBarDiameter = db,
                 columnWidth = w,
                 columnDepth = h,
-                isSeismicZone = true
+                isSeismicZone = true,
+                numberOfBars = 8
             ).seismicSpacing
 
             assertEquals(

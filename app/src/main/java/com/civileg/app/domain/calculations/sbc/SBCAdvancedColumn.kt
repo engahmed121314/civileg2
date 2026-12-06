@@ -313,12 +313,39 @@ class SBCAdvancedColumn : ColumnDesign {
     }
 
     /**
-     * تباعد الكانات في منطقة المفصل اللدن: قاعدة واحدة، تُستخدم في فحص الزلازل وفي تفاصيل التسليح.
-     * يعيد المكوّنات الثلاثة حتى يُطبع التفصيل دون حساب ثانٍ.
+     * مكوّنات تباعد الكانات في منطقة المفصل اللدن حسب SBC 304-CR-18 البند 18.7.5.3.
+     * hx أكبر تباعد بين الأسياخ الطولية المسنودة جانبيًا حول المحيط، ويُقدَّر من المحيط وعدد الأسياخ.
      */
-    private fun hingeZoneSpacingParts(columnDepth: Double, mainBarDiameter: Double): Triple<Double, Double, Double> {
-        val d = columnDepth - SBC_COVER_CORROSIVE - mainBarDiameter / 2.0 - 8.0
-        return Triple(d / 4.0, 6.0 * mainBarDiameter, 100.0)
+    data class HingeZoneSpacing(
+        val quarterMinDimension: Double,
+        val sixBarDiameters: Double,
+        val so: Double,
+        val hx: Double,
+        val spacing: Double
+    )
+
+    /**
+     * تباعد الكانات في منطقة المفصل اللدن: قاعدة واحدة، تُستخدم في فحص الزلازل وفي تفاصيل التسليح.
+     * SBC 304-CR-18 البند 18.7.5.3: الأصغر من ربع أصغر بُعد للعمود، وستة أضعاف قطر أصغر سيخ طولي،
+     * و s_o = 100 + (350 − hx)/3، على ألا يزيد s_o عن 150 مم ولا يقل عن 100 مم.
+     */
+    private fun hingeZoneSpacing(
+        columnWidth: Double,
+        columnDepth: Double,
+        smallestLongitudinalBar: Double,
+        numberOfBars: Int
+    ): HingeZoneSpacing {
+        val hx = 2.0 * (columnWidth + columnDepth) / numberOfBars.coerceAtLeast(4)
+        val so = (100.0 + (350.0 - hx) / 3.0).coerceIn(100.0, 150.0)
+        val a = minOf(columnWidth, columnDepth) / 4.0
+        val b = 6.0 * smallestLongitudinalBar
+        return HingeZoneSpacing(
+            quarterMinDimension = a,
+            sixBarDiameters = b,
+            so = so,
+            hx = hx,
+            spacing = minOf(a, b, so)
+        )
     }
 
     /**
@@ -355,8 +382,8 @@ class SBCAdvancedColumn : ColumnDesign {
         val db = mainBarDiameter
 
         // ===== 1. تباعد الكانات في منطقة المفصل اللدن =====
-        val (s1, s2, s3) = hingeZoneSpacingParts(h, mainBarDiameter)
-        val hoopSpacingHingeZone = minOf(s1, s2, s3)
+        val hingeSpacing = hingeZoneSpacing(b, h, mainBarDiameter, numberOfBars)
+        val hoopSpacingHingeZone = hingeSpacing.spacing
 
         // ===== 2. نسبة التسليح العرضي المطلوبة (Ash) =====
         // معادلة تطبيقية، البند غير مُتحقَّق منه:
@@ -372,8 +399,9 @@ class SBCAdvancedColumn : ColumnDesign {
         val ashPerSpacing = 0.3 * bc * (Ag / (bc * bc) - 1.0) * fcPrime / fyt
         codeNotes.add("Ash/s = 0.3×bc×(Ag/bc²-1)×fc'/fyt = ${String.format("%.2f", ashPerSpacing)} mm²/mm — معادلة تطبيقية، البند غير مُتحقَّق منه")
 
-        codeNotes.add("تباعد الكانات في منطقة المفصل اللدن = min(d/4, 6×db, 100mm)")
-        codeNotes.add("s = min(${String.format("%.0f", s1)}, ${String.format("%.0f", s2)}, ${String.format("%.0f", s3)}) = ${String.format("%.0f", hoopSpacingHingeZone)} mm")
+        codeNotes.add("تباعد الكانات في منطقة المفصل اللدن حسب SBC 304-CR-18 البند 18.7.5.3")
+        codeNotes.add("s = min(${String.format("%.0f", hingeSpacing.quarterMinDimension)}, ${String.format("%.0f", hingeSpacing.sixBarDiameters)}, ${String.format("%.0f", hingeSpacing.so)}) = ${String.format("%.0f", hoopSpacingHingeZone)} mm")
+        codeNotes.add("s_o = 100 + (350 − hx)/3 = ${String.format("%.0f", hingeSpacing.so)} mm، حيث hx = ${String.format("%.0f", hingeSpacing.hx)} mm")
 
         // ===== 3. طول منطقة الحصر (Confinement Zone Length) =====
         // طول منطقة الحصر — قيمة تطبيقية، البند غير مُتحقَّق منه:
@@ -966,7 +994,7 @@ class SBCAdvancedColumn : ColumnDesign {
      *
      * التباعد:
      * - min(16×db_longitudinal, 48×db_tie, b, h, 300mm)
-     * - في منطقة المفصل اللدن: min(d/4, 6×db, 100mm)
+     * - في منطقة المفصل اللدن: البند 18.7.5.3 — ربع أصغر بُعد، و6×قطر أصغر سيخ طولي، و s_o
      *
      * @param mainBarDiameter قطر السيخ الرئيسي (mm)
      * @param columnWidth عرض العمود (mm)
@@ -978,7 +1006,8 @@ class SBCAdvancedColumn : ColumnDesign {
         mainBarDiameter: Double,
         columnWidth: Double,
         columnDepth: Double,
-        isSeismicZone: Boolean = false
+        isSeismicZone: Boolean = false,
+        numberOfBars: Int = 4
     ): SBCReinforcementDetails {
         // ===== قطر الكانات (SBC 10.7.6.2) =====
         val tiesDiameter = if (mainBarDiameter <= 32.0) 10.0 else 12.0
@@ -993,8 +1022,7 @@ class SBCAdvancedColumn : ColumnDesign {
 
         // ===== التباعد في منطقة المفصل اللدن (إذا زلزالي) =====
         val seismicSpacing = if (isSeismicZone) {
-            val (s1, s2, s3) = hingeZoneSpacingParts(columnDepth, mainBarDiameter)
-            minOf(s1, s2, s3)
+            hingeZoneSpacing(columnWidth, columnDepth, mainBarDiameter, numberOfBars).spacing
         } else {
             normalSpacing
         }
