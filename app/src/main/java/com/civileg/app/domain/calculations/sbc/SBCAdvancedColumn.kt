@@ -12,7 +12,7 @@ import kotlin.math.*
  *
  * يشمل:
  * - تحقيق النحافة (Slenderness) بمعاملات K معدلة للبناء السعودي
- * - متطلبات الأعمدة الزلزالية (SBC Section 21)
+ * - متطلبات الأعمدة الزلزالية (إرشاد تطبيقي في البرنامج، البند غير مُتحقَّق منه)
  * - منحنى التفاعل (P-M Interaction Diagram)
  * - الانحناء الثنائي المحور (Biaxial Bending)
  * - الاعتبارات البيئية (غطاء corrosive للمناطق الساحلية)
@@ -28,7 +28,7 @@ class SBCAdvancedColumn : ColumnDesign {
         private const val PHI_SPIRAL = 0.75
         private const val SBC_COVER_NORMAL = 40.0       // mm - البيئة العادية
         private const val SBC_COVER_CORROSIVE = 50.0    // mm - المناطق الساحلية (جدة، الدمام)
-        private const val SBC_MIN_DIM_SEISMIC = 300.0   // mm - SBC 21.4.1
+        private const val SBC_MIN_DIM_SEISMIC = 300.0   // mm - قيمة تطبيقية، البند غير مُتحقَّق منه
         private const val SBC_MAX_AXIAL_RATIO_SEISMIC = 0.30  // من Ag×fc'
         private const val BETA_1_DEFAULT = 0.85
         private const val EPSILON_CU = 0.003
@@ -201,7 +201,7 @@ class SBCAdvancedColumn : ColumnDesign {
         codeNotes.add("φ = $phi (${if (isSpiral) "حلزوني" else "مربوط"})")
         codeNotes.add("الغطاء الخرساني = ${String.format("%.0f", cover)} mm")
         if (isSeismicZone) {
-            codeNotes.add("SBC 304 Section 21: متطلبات المنطقة الزلزالية مُطبقة")
+            codeNotes.add("متطلبات المنطقة الزلزالية مُطبقة كإرشاد تطبيقي، البند غير مُتحقَّق منه")
         }
         codeNotes.add("السقف المتصل: ${connectedSlab.displayName}")
         if (hasCap) codeNotes.add("رأس عمود مُقدم — مقاومة قص اختراق محسنة")
@@ -244,11 +244,11 @@ class SBCAdvancedColumn : ColumnDesign {
     }
 
     // =========================================================================
-    // 2. متطلبات الأعمدة الزلزالية (SBC 304 Section 21)
+    // 2. متطلبات الأعمدة الزلزالية (إرشاد تطبيقي، البند غير مُتحقَّق منه)
     // =========================================================================
 
     /**
-     * فحص متطلبات العمود في المناطق الزلزالية حسب SBC 304 Section 21
+     * فحص متطلبات العمود في المناطق الزلزالية (إرشاد تطبيقي، البند غير مُتحقَّق منه)
      * - أقل بُعد للعمود: 300mm
      * - أقصى نسبة حمل محوري: 0.30 × Ag × fc'
      * - قيود وصل التراكب في مناطق المفصل اللدن
@@ -266,57 +266,57 @@ class SBCAdvancedColumn : ColumnDesign {
         val codeNotes = mutableListOf<String>()
 
         if (!isSeismicZone) {
-            codeNotes.add("SBC 304 Section 21: لا تنطبق متطلبات الزلازل (ليس في منطقة زلزالية)")
+            codeNotes.add("لا تنطبق متطلبات الزلازل (ليس في منطقة زلزالية)")
             return SeismicCheckOutput(warnings, codeNotes)
         }
 
-        codeNotes.add("SBC 304 Section 21: متطلبات الأعمدة الزلزالية مُطبقة")
+        codeNotes.add("متطلبات الأعمدة الزلزالية مُطبقة كإرشاد تطبيقي، البند غير مُتحقَّق منه")
 
         val Ag = columnType.getGrossArea()
         val minDim = getMinimumDimension(columnType)
 
-        // فح: أقل بُعد للعمود (SBC 21.4.1)
+        // فح: أقل بُعد للعمود (قيمة تطبيقية، البند غير مُتحقَّق منه)
         if (minDim < SBC_MIN_DIM_SEISMIC) {
             warnings.add("⚠️ البُعد الأقل للعمود (${String.format("%.0f", minDim)} mm) أقل من الحد الأدنى الزلزالي " +
-                    "(${String.format("%.0f", SBC_MIN_DIM_SEISMIC)} mm) — SBC 21.4.1")
+                    "(${String.format("%.0f", SBC_MIN_DIM_SEISMIC)} mm) — القيمة حد تطبيقي في البرنامج، والبند غير مُتحقَّق منه")
         } else {
-            codeNotes.add("SBC 21.4.1: البُعد الأقل = ${String.format("%.0f", minDim)} mm ≥ ${String.format("%.0f", SBC_MIN_DIM_SEISMIC)} mm ✓")
+            codeNotes.add("البُعد الأقل = ${String.format("%.0f", minDim)} mm ≥ ${String.format("%.0f", SBC_MIN_DIM_SEISMIC)} mm ✓ — قيمة تطبيقية، البند غير مُتحقَّق منه")
         }
 
-        // فح: نسبة الحمل المحوري الأقصى (SBC 21.4.1)
+        // فح: نسبة الحمل المحوري الأقصى (قيمة تطبيقية، البند غير مُتحقَّق منه)
         val maxAxialCapacity = SBC_MAX_AXIAL_RATIO_SEISMIC * Ag * fcPrime / 1000.0 // kN
         if (axialLoad > maxAxialCapacity) {
             warnings.add("⚠️ نسبة الحمل المحوري تتجاوز الحد الزلزالي: " +
-                    "Pu = ${String.format("%.0f", axialLoad)} kN > 0.30×Ag×fc' = ${String.format("%.0f", maxAxialCapacity)} kN — SBC 21.4.1")
+                    "Pu = ${String.format("%.0f", axialLoad)} kN > 0.30×Ag×fc' = ${String.format("%.0f", maxAxialCapacity)} kN — القيمة حد تطبيقي، والبند غير مُتحقَّق منه")
         } else {
             val ratio = axialLoad / maxAxialCapacity * 100.0
-            codeNotes.add("SBC 21.4.1: Pu/Ag×fc' = ${String.format("%.1f", ratio)}% ≤ 30% ✓")
+            codeNotes.add("Pu/Ag×fc' = ${String.format("%.1f", ratio)}% ≤ 30% ✓ — قيمة تطبيقية، البند غير مُتحقَّق منه")
         }
 
         // فح: نسبة التسليح الدنيا في المناطق الزلزالية
-        val minReinforcementRatio = 0.01 // 1% per SBC 21
+        val minReinforcementRatio = 0.01 // 1% قيمة تطبيقية، البند غير مُتحقَّق منه
         val minAst = minReinforcementRatio * Ag
-        codeNotes.add("SBC 21.4.3: نسبة التسليح الدنيا في المناطق الزلزالية = 1% (As ≥ ${String.format("%.0f", minAst)} mm²)")
+        codeNotes.add("نسبة التسليح الدنيا في المناطق الزلزالية = 1% (As ≥ ${String.format("%.0f", minAst)} mm²) — قيمة تطبيقية، البند غير مُتحقَّق منه")
 
         // فح: قيود وصل التراكب في مناطق المفصل اللدن
-        codeNotes.add("SBC 21.7.5: يُمنع وصل التراكب في مناطق المفصل اللدن (plastic hinge zone)")
-        codeNotes.add("SBC 21.7.5: يُسمح بالوصل فقط في منتصف الطول بعيداً عن المفصل اللدن")
+        codeNotes.add("يُمنع وصل التراكب في مناطق المفصل اللدن (plastic hinge zone) — إرشاد تطبيقي، البند غير مُتحقَّق منه")
+        codeNotes.add("يُسمح بالوصل فقط في منتصف الطول بعيداً عن المفصل اللدن — إرشاد تطبيقي، البند غير مُتحقَّق منه")
 
         // فح: قيود التسليح العرضي
         if (isSpiral) {
-            codeNotes.add("SBC 21.9.4: تسليح حلزوني في المنطقة الزلزالية — زيادة الحصر")
+            codeNotes.add("تسليح حلزوني في المنطقة الزلزالية — زيادة الحصر (إرشاد تطبيقي، البند غير مُتحقَّق منه)")
         } else {
-            codeNotes.add("SBC 21.6.4: تسليح الكانات في المنطقة الزلزالية — معايير حصر مشددة")
+            codeNotes.add("تسليح الكانات في المنطقة الزلزالية — معايير حصر مشددة (إرشاد تطبيقي، البند غير مُتحقَّق منه)")
         }
 
         return SeismicCheckOutput(warnings, codeNotes)
     }
 
     /**
-     * تصميم حصر التسليح العرضي في المناطق الزلزالية حسب SBC 304 Section 21
+     * تصميم حصر التسليح العرضي في المناطق الزلزالية (إرشاد تطبيقي، البند غير مُتحقَّق منه)
      *
      * - تباعد الكانات في منطقة المفصل اللدن: min(d/4, 6×db, 100mm)
-     * - نسبة التسليح العرضي: Ash per SBC 21.6.4
+     * - نسبة التسليح العرضي: Ash (معادلة تطبيقية، البند غير مُتحقَّق منه)
      * - طول منطقة الحصر: max(L, ld, 450mm)
      *
      * @return تفاصيل حصر التسليح الزلزالي
@@ -348,14 +348,14 @@ class SBCAdvancedColumn : ColumnDesign {
         val db = mainBarDiameter
 
         // ===== 1. تباعد الكانات في منطقة المفصل اللدن =====
-        // SBC 21.6.4.1: s = min(d/4, 6×db, 100mm)
+        // s = min(d/4, 6×db, 100mm) — قيمة تطبيقية، البند غير مُتحقَّق منه
         val s1 = d / 4.0
         val s2 = 6.0 * db
         val s3 = 100.0
         val hoopSpacingHingeZone = minOf(s1, s2, s3)
 
         // ===== 2. نسبة التسليح العرضي المطلوبة (Ash) =====
-        // SBC 21.6.4.2 / ACI 318 Eq. 18.7.5.2-3:
+        // معادلة تطبيقية، البند غير مُتحقَّق منه:
         // Ash = 0.3 × s × bc × (Ag/bc² - 1) × fc' / fy
         // where bc = core dimension (b - 2×cover - 2×stirrup)
         val stirrupDia = if (db <= 25.0) 10.0 else 12.0
@@ -364,30 +364,30 @@ class SBCAdvancedColumn : ColumnDesign {
         val fcPrime = 0.8 * fcu
         val fyt = fy // yield stress of transverse reinforcement
 
-        // SBC 21.6.4.2: Ash/s = 0.3 × bc × (Ag/bc² - 1) × fc' / fyt
+        // Ash/s = 0.3 × bc × (Ag/bc² - 1) × fc' / fyt — قيمة تطبيقية، البند غير مُتحقَّق منه
         val ashPerSpacing = 0.3 * bc * (Ag / (bc * bc) - 1.0) * fcPrime / fyt
-        codeNotes.add("SBC 21.6.4.2: Ash/s = 0.3×bc×(Ag/bc²-1)×fc'/fyt = ${String.format("%.2f", ashPerSpacing)} mm²/mm")
+        codeNotes.add("Ash/s = 0.3×bc×(Ag/bc²-1)×fc'/fyt = ${String.format("%.2f", ashPerSpacing)} mm²/mm — معادلة تطبيقية، البند غير مُتحقَّق منه")
 
-        codeNotes.add("SBC 21.6.4.1: تباعد الكانات في منطقة المفصل اللدن = min(d/4, 6×db, 100mm)")
-        codeNotes.add("SBC 21.6.4.1: s = min(${String.format("%.0f", s1)}, ${String.format("%.0f", s2)}, ${String.format("%.0f", s3)}) = ${String.format("%.0f", hoopSpacingHingeZone)} mm")
+        codeNotes.add("تباعد الكانات في منطقة المفصل اللدن = min(d/4, 6×db, 100mm) — قيمة تطبيقية، البند غير مُتحقَّق منه")
+        codeNotes.add("s = min(${String.format("%.0f", s1)}, ${String.format("%.0f", s2)}, ${String.format("%.0f", s3)}) = ${String.format("%.0f", hoopSpacingHingeZone)} mm")
 
         // ===== 3. طول منطقة الحصر (Confinement Zone Length) =====
-        // SBC 21.6.4 / ACI 318 18.7.5.1:
+        // طول منطقة الحصر — قيمة تطبيقية، البند غير مُتحقَّق منه:
         // L_o = max(L, ld, 450mm)
         // L = أطول بُعد للعمود
         // ld = طول التطوير للسيخ الأطول
         val columnLength = max(b, h)
 
-        // حساب طول التطوير ld (SBC 304 Section 12 / ACI 318 Chapter 25)
+        // حساب طول التطوير ld (معادلة تطبيقية، البند غير مُتحقَّق منه)
         val ld = calculateDevelopmentLength(db, fy, cover, isSeismic = true, fcu = fcu)
 
         val confinementZoneLength = max(columnLength, max(ld, 450.0))
 
-        codeNotes.add("SBC 21.6.4: طول منطقة الحصر L_o = max(L, ld, 450mm)")
+        codeNotes.add("طول منطقة الحصر L_o = max(L, ld, 450mm) — قيمة تطبيقية، البند غير مُتحقَّق منه")
         codeNotes.add("L_o = max(${String.format("%.0f", columnLength)}, ${String.format("%.0f", ld)}, 450) = ${String.format("%.0f", confinementZoneLength)} mm")
 
         // ===== 4. نسبة التسليح العرضي =====
-        // SBC 21.6.4.2: Ash/s = 0.3 × bc × (Ag/bc² - 1) × fc' / fyh
+        // Ash/s = 0.3 × bc × (Ag/bc² - 1) × fc' / fyh — قيمة تطبيقية، البند غير مُتحقَّق منه
         // نستخدم تقدير fc' = 0.8 × fcu ≈ 30 MPa (من fy = 420 MPa → fcu ≈ 40)
         // هذا التقدير سيعاد حسابه في designAdvancedColumn بالقيم الفعلية
         // لكننا نحسبه هنا بشكل مستقل
@@ -396,11 +396,11 @@ class SBCAdvancedColumn : ColumnDesign {
         val numHingeTies = ceil(confinementZoneLength / hoopSpacingHingeZone).toInt()
 
         // ===== 6. تباعد الكانات خارج منطقة المفصل اللدن =====
-        // SBC 21.6.4.3: s_out = min(2×s_hinge, 150mm) — الأكبر
+        // s_out = min(2×s_hinge, 150mm) — الأكبر، قيمة تطبيقية، البند غير مُتحقَّق منه
         val spacingOutsideHinge = minOf(2.0 * hoopSpacingHingeZone, 150.0)
 
         // ===== 7. فحص عدد الأرجل المتقاطعة =====
-        // SBC 21.6.4: يجب أن تكون كل سيخ رئيسي محصور بواسطة كانة
+        // يجب أن تكون كل سيخ رئيسي محصور بواسطة كانة — قيمة تطبيقية، البند غير مُتحقَّق منه
         // أو ركن متقاطع بزاوية لا تزيد عن 135°
         val requiredCrossTies = if (numberOfBars > 4) {
             val barsOnWideFace = ceil(numberOfBars / 4.0).toInt()
@@ -412,7 +412,7 @@ class SBCAdvancedColumn : ColumnDesign {
         }
 
         if (requiredCrossTies > 0) {
-            codeNotes.add("SBC 21.6.4: مطلوب $requiredCrossTies كانات متقاطعة إضافية لضمان حصر كل السيخ")
+            codeNotes.add("مطلوب $requiredCrossTies كانات متقاطعة إضافية لضمان حصر كل السيخ — قيمة تطبيقية، البند غير مُتحقَّق منه")
         }
 
         return SeismicConfinementResult(
@@ -1005,7 +1005,7 @@ class SBCAdvancedColumn : ColumnDesign {
         // ===== هوك الكانات =====
         val hookExtension = 6.0 * tiesDiameter // 6×db للكانات (135° hook)
         val seismicHookExtension = if (isSeismicZone) {
-            max(6.0 * tiesDiameter, 75.0) // SBC 21: max(6db, 75mm)
+            max(6.0 * tiesDiameter, 75.0) // max(6db, 75mm) — قيمة تطبيقية، البند غير مُتحقَّق منه
         } else {
             hookExtension
         }
@@ -1227,7 +1227,7 @@ class SBCAdvancedColumn : ColumnDesign {
 
         val ld = max(ldBasic, ldMin)
 
-        // في المناطق الزلزالية: SBC 21.7.5 / ACI 18.8.5.1
+        // في المناطق الزلزالية — إرشاد تطبيقي، البند غير مُتحقَّق منه
         // ld_seismic = 1.25 × ld (للأسياخ في الضغط في مناطق المفصل اللدن)
         return if (isSeismic) {
             max(ld * 1.25, 16.0 * barDiameter)
