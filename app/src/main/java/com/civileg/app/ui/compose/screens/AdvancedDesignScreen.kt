@@ -1019,7 +1019,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
     result?.let { r ->
         item {
             ResultCard("\u2066Status / \u2067الحالة\u2069\u2069") {
-                ResultRow("Overall", "\u2066NOT ASSESSED - NOT FULLY CHECKED / \u2067لم يتم التقييم: لم يكتمل التحقق\u2069\u2069", bold = true)
+                ResultRow("Overall", "\u2066INCOMPLETE - NOT FULLY CHECKED / \u2067غير مكتمل: لم يكتمل التحقق\u2069\u2069", bold = true)
                 ResultRow("Reinforcement check", if (r.reinforcementResult.isSafe) "\u2066Passes engine check / \u2067يجتاز فحص المحرك\u2069\u2069" else "\u2066Fails engine check / \u2067لا يجتاز فحص المحرك\u2069\u2069")
                 ResultRow("Note", "\u2066Moment capacity is not validated for the actual bar positions / \u2067لم تُراجع قدرة العزم على مواضع الأسياخ الفعلية\u2069\u2069")
             }
@@ -1747,7 +1747,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
         } }
         item { ResultCard("Adopted positive-moment web section") {
             val section = review.section
-            if (section == null) AppTextBlock("NOT ASSESSED: optional analysis moment, d and As have not been supplied.")
+            if (section == null) AppTextBlock("INCOMPLETE: optional analysis moment, d and As have not been supplied.")
             else {
                 ResultRow("Moment demand per rib", "${fmt(section.momentPerRibKnM)} kNm")
                 ResultRow("Adopted d / As", "${fmt(section.effectiveDepthMm)} mm / ${fmt(section.steelAreaMm2)} mm²")
@@ -1915,7 +1915,7 @@ private fun StatusBanner(isSafe: Boolean, incomplete: Boolean = false) {
             AppText(
                 AdvancedLocale.loc(when {
                     incomplete -> "\u2066INCOMPLETE / \u2067غير مكتمل\u2069\u2069"
-                    isSafe -> "\u2066NOT ASSESSED: the checks run passed; assessment not complete / \u2067لم يتم التقييم: الفحوص المنفذة اجتازت والتقييم غير مكتمل\u2069\u2069"
+                    isSafe -> "\u2066INCOMPLETE: the checks run passed; assessment not complete / \u2067غير مكتمل: الفحوص المنفذة اجتازت والتقييم غير مكتمل\u2069\u2069"
                     else -> "\u2066A check did not pass / \u2067أحد الفحوص لم يجتز\u2069\u2069"
                 }),
                 color = color,

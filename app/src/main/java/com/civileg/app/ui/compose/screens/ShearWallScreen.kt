@@ -330,7 +330,7 @@ fun ShearWallScreen(
                             }
                         }
                     } else {
-                        // NOT ASSESSED: no check failed, but something the page needs has not been run. Silence here
+                        // INCOMPLETE: no check failed, but something the page needs has not been run. Silence here
                         // reads as nothing being wrong, so the state and its reasons are printed.
                         Card(
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),

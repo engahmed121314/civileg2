@@ -44,7 +44,7 @@ class SteelMemberPdfStatusTest {
     @Test
     fun incompleteAssessmentNeverReadsAsAllClear() {
         val status = steelMemberPdfStatus(member(isSafe = true, complete = false))
-        assertTrue(status.startsWith("NOT ASSESSED"))
+        assertTrue(status.startsWith("INCOMPLETE"))
         assertTrue(!status.contains("PASSES") && !status.contains("SAFE"))
     }
 

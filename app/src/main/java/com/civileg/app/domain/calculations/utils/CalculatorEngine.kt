@@ -507,7 +507,7 @@ class CalculatorEngine @Inject constructor(
         val capacityM3: Double get() = capacity
         val pressure: Double get() = waterPressure
         /** A real failed check outranks an incomplete assessment: UNSAFE, else NOT ASSESSED, else SAFE. */
-        val safetyCheck: String get() = if (!isSafe) "UNSAFE" else if (!codeAcceptanceComplete) "NOT ASSESSED" else "SAFE"
+        val safetyCheck: String get() = if (!isSafe) "UNSAFE" else if (!codeAcceptanceComplete) "INCOMPLETE" else "SAFE"
         }
 
     @Parcelize
@@ -2091,7 +2091,7 @@ class CalculatorEngine @Inject constructor(
         val warnings = (topRes.warnings + bottomRes.warnings + shearRes.warnings + defCheck.warnings +
             listOfNotNull(defCheck.message.takeIf { it.isNotBlank() }) +
             shearReview.checks.filterNot { it.passed }.map { "${it.name}: ${it.value} ${it.unit}; limit ${it.limit}. ${it.redesign} [${it.clause}]" } +
-            shearReview.unresolved.map { "NOT ASSESSED: $it" }).distinct()
+            shearReview.unresolved.map { "INCOMPLETE: $it" }).distinct()
         val codeNotes = (topRes.codeNotes + bottomRes.codeNotes + shearRes.codeNotes).distinct()
         val ref = when (code) {   // edition text follows the selected code (DesignCode.version), not a hardcoded year
             DesignCode.ECP -> "${code.version} §4"

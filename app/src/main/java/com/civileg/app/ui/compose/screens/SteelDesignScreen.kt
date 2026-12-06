@@ -534,7 +534,7 @@ fun WarehouseResultSummary(res: SteelWarehouseAnalysisResult) {
                 ResultRow(stringResource(R.string.steel_intermediate_floor_beam), res.mainFrame.floorBeamSection.sectionName)
                 ResultRow(stringResource(R.string.steel_floor_beam_moment), "${String.format("%.1f", res.mainFrame.floorBeamMaxMoment)} kN.m")
             }
-            // One verdict. A failing check outranks everything; a pass is only NOT ASSESSED while anything is not designed.
+            // One verdict. A failing check outranks everything; a pass is only INCOMPLETE while anything is not designed.
             ResultRow(stringResource(R.string.steel_status), if (!res.safetyStatus) stringResource(R.string.steel_status_unsafe) else stringResource(R.string.steel_status_not_assessed))
             if (res.notDesigned.isNotEmpty()) {
                 AppText("Not designed or not checked:", fontSize = AppFontSize.Caption, fontWeight = FontWeight.Bold)

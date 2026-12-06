@@ -138,7 +138,7 @@ class SteelWarehouseProPdfExporter(private val context: Context) {
         // A failing check outranks any "preliminary" wording: one verdict only.
         val statusColor = if (result.safetyStatus) DeviceRgb(239, 108, 0) else ERROR
         document.add(Paragraph("\n"))
-        document.add(Paragraph(if (result.safetyStatus) "STATUS: NOT ASSESSED - the checks that were run pass; the structural design is NOT complete (see the list of items not designed)" else "STATUS: REVIEW REQUIRED")
+        document.add(Paragraph(if (result.safetyStatus) "STATUS: INCOMPLETE - the checks that were run pass; the structural design is NOT complete (see the list of items not designed)" else "STATUS: REVIEW REQUIRED")
             .setFont(helvetica(true)).setFontSize(12f).setFontColor(statusColor).setTextAlignment(TextAlignment.CENTER)
             .setPadding(10f).setBorder(SolidBorder(statusColor, 1f)))
         result.notDesigned.forEach { document.add(Paragraph("- $it").setFontSize(8f).setFontColor(MUTED)) }
