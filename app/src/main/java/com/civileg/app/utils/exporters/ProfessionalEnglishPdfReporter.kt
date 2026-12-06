@@ -680,7 +680,7 @@ object ProfessionalEnglishPdfReporter {
     internal fun statusBannerText(safetyChecks: List<SafetyCheck>, isSafe: Boolean, assessmentPending: Boolean): String =
         when (statusBannerKind(safetyChecks, isSafe, assessmentPending)) {
             "FAIL" -> if (assessmentPending) "STATUS: FAIL - a checked limit is not met. Other required checks are also not assessed." else "STATUS: UNSAFE - Design Review Required"
-            "PENDING" -> "STATUS: NOT ASSESSED - NOT FULLY CHECKED. The overall result is not confirmed; individual checks below are shown as calculated."
+            "PENDING" -> "STATUS: INCOMPLETE - NOT FULLY CHECKED. The overall result is not confirmed; individual checks below are shown as calculated."
             "SAFE" -> "STATUS: SAFE - Design Complies with Code"
             else -> "STATUS: UNSAFE - Design Review Required"
         }
@@ -731,7 +731,7 @@ object ProfessionalEnglishPdfReporter {
 
                 table.addCell(dataCell(check.unit, 8f, false, bg))
 
-                val statusStr = if (check.informational) "INFO" else if (check.passed) "PASS" else if (check.notAssessed) "NOT ASSESSED" else "FAIL"
+                val statusStr = if (check.informational) "INFO" else if (check.passed) "PASS" else if (check.notAssessed) "INCOMPLETE" else "FAIL"
                 val statusClr = if (check.informational) SECONDARY else if (check.passed) SUCCESS else if (check.notAssessed) WARNING else ERROR
                 val statusCell = Cell().setPadding(4f)
                     .add(Paragraph().add(text(statusStr, createBoldFont(), 9f, statusClr))

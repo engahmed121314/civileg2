@@ -1,7 +1,7 @@
 <resources>
-    <string name="status_not_assessed">NOT ASSESSED</string>
+    <string name="status_not_assessed">INCOMPLETE</string>
     <string name="wo_not_assessed_note">No verdict is reached for this case: the checks this page runs do not settle it. The warnings below state what is known.</string>
-    <string name="steel_status_not_assessed">NOT ASSESSED: the checks that ran pass; the structural design is not complete</string>
+    <string name="steel_status_not_assessed">INCOMPLETE: the checks that ran pass; the structural design is not complete</string>
     <string name="app_name">Civil Engineer Pro</string>
     <string name="stirrups_distribution">Detailed Stirrup Distribution</string>
     <string name="app_subtitle">Your Structural Engineering Pro</string>
@@ -961,7 +961,7 @@
     <string name="steel_max_shear">Max Shear</string>
     <string name="steel_max_axial">Max Axial</string>
     <string name="steel_deflection">Max Deflection</string>
-    <string name="steel_safety_analysis_safe">ANALYSIS: checks run pass (PRELIMINARY)</string>
+    <string name="steel_safety_analysis_safe">ANALYSIS: checks run pass</string>
     <string name="steel_safety_analysis_unsafe">ANALYSIS STATUS: FAIL ✗</string>
     <string name="steel_structural_perspective">Structural Perspective</string>
     <string name="steel_front_view">Front Elevation</string>
@@ -1551,7 +1551,7 @@
     <string name="steel_block_shear_cap">Block Shear Cap.</string>
     <string name="steel_block_shear_capacity">Block Shear Capacity</string>
     <string name="steel_block_shear_utilization">Block Shear Utilization</string>
-    <string name="steel_weld_result_safe">Weld check passes (PRELIMINARY)</string>
+    <string name="steel_weld_result_safe">Weld check passes</string>
     <string name="steel_weld_result_fail">Weld Failed</string>
     
     <!-- Connection Design - Additional Labels -->

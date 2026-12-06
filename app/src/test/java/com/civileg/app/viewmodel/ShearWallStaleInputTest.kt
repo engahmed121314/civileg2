@@ -91,11 +91,11 @@ class ShearWallPdfRowsTest {
         assertFalse(rows.containsKey("Wall shear"))
         assertFalse(rows.containsKey("Flexure"))
         assertFalse(rows.containsKey("Not assessed"))
-        // An incomplete design states NOT ASSESSED instead of printing no verdict row at all: the page
+        // An incomplete design states INCOMPLETE instead of printing no verdict row at all: the page
         // and the report both say what they do not cover rather than leaving the reader to notice a gap.
-        // The verdict word moved from PRELIMINARY to NOT ASSESSED with the verdict-word patch; the row still
+        // The verdict word moved from PRELIMINARY to INCOMPLETE with the verdict-word patch; the row still
         // exists, still carries no verdict, and still must not read as a softer pass.
-        assertEquals("NOT ASSESSED", rows["Overall verdict"])
+        assertEquals("INCOMPLETE", rows["Overall verdict"])
         assertFalse(rows.values.any { it.contains("PRELIMINARY") })
     }
 }

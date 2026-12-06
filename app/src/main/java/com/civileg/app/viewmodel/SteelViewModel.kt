@@ -29,7 +29,7 @@ import javax.inject.Inject
 internal fun steelMemberPdfStatus(res: SteelMemberResult): String = when {
     res.refusal != null -> "NOT DESIGNED: " + (res.warningsEn.firstOrNull() ?: "the code does not cover this member")
     !res.isSafe -> "CHECK FAILS"
-    !res.assessmentComplete -> "NOT ASSESSED - a governing check is not computed for this section"
+    !res.assessmentComplete -> "INCOMPLETE - a governing check is not computed for this section"
     else -> "CHECK PASSES"
 }
 

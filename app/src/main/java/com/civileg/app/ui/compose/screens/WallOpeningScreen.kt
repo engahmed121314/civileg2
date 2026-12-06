@@ -392,7 +392,7 @@ fun WallOpeningScreen(
             }
 
             uiState?.let { res ->
-                // Every state prints. A case the page cannot verify says NOT ASSESSED and sends the reader to the
+                // Every state prints. A case the page cannot verify says INCOMPLETE and sends the reader to the
                 // warnings; a banner that renders nothing reads as nothing being wrong.
                 item {
                     when (res.status) {
