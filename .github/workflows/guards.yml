@@ -28,7 +28,7 @@ jobs:
         with:
           python-version: '3.10'
 
-      - name: Run Arabic PDF export guard
+      - name: Run export language guard (no Arabic string literals in export code)
         run: python tools/guards/no_arabic_in_exports.py
 
       - name: Run contrast + theme guard
