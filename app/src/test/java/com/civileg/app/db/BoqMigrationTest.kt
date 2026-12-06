@@ -1,0 +1,108 @@
+package com.civileg.app.db
+
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import java.io.File
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/**
+ * The migration proved by Room itself: a database at version 15 is opened at 17 with nothing but
+ * [Migrations.MIGRATION_15_17] to carry it, and Room's own schema validation is the assertion. If
+ * the SQL and the entities ever disagree, this fails here instead of throwing on a phone.
+ *
+ * It starts at 15 because that is where master sits: this branch adds the three BOQ tables and
+ * nothing else, so the only route it owes is 15 to 17. Version 15's schema is committed beside
+ * this test; 17's is written by this branch's own build, which is the build that runs the test.
+ * A missing export fails the test and names the file, because a skip that reads as coverage is
+ * worse than a failure.
+ */
+@Config(sdk = [34]) // CI runs Robolectric offline against the SDK 34 and 35 jars; the app targets 36
+@RunWith(RobolectricTestRunner::class)
+class BoqMigrationTest {
+
+    private val context: Context get() = ApplicationProvider.getApplicationContext()
+
+    /** The exported schema of one version, read from the module's own schema directory. */
+    private fun schema(version: Int): JSONObject {
+        val file = File("schemas/" + AppDatabase::class.java.canonicalName + "/" + version + ".json")
+        assertTrue(
+            "No exported schema for version " + version + " at " + file.absolutePath +
+                ". It is committed beside this test, exported by a build that sat at that version.",
+            file.exists()
+        )
+        return JSONObject(file.readText())
+    }
+
+    /**
+     * A database exactly as version 15 left it: every table, then Room's own bookkeeping rows, both
+     * taken from the exported schema. It is built here rather than by MigrationTestHelper because
+     * that helper reads the schema from the instrumentation's assets, which under Robolectric are
+     * the app's assets and not the unit test's, so a schema committed for the test is invisible to it.
+     */
+    private fun createVersion15(name: String) {
+        context.getDatabasePath(name).also { it.parentFile?.mkdirs(); it.delete() }
+        val database = schema(15).getJSONObject("database")
+        val db = context.openOrCreateDatabase(name, Context.MODE_PRIVATE, null)
+        try {
+            val entities = database.getJSONArray("entities")
+            for (i in 0 until entities.length()) {
+                val entity = entities.getJSONObject(i)
+                // The exported createSql carries ${TABLE_NAME} where Room would put the table's own name,
+                // so the placeholder is filled in here. Without it every statement creates the same
+                // literal table and the database ends up with none of the real ones.
+                val createSql = entity.getString("createSql").replace("\${TABLE_NAME}", entity.getString("tableName"))
+                db.execSQL(createSql)
+                // Room creates an entity's indices with their own statements, not inside createSql, so the
+                // exported schema carries them only in the indices array. Without them the version 15 database
+                // has no index on designs.projectId and Room's validation of the migrated result fails on it.
+                val indices = entity.optJSONArray("indices")
+                if (indices != null) {
+                    for (j in 0 until indices.length()) {
+                        val index = indices.getJSONObject(j)
+                        val names = index.getJSONArray("columnNames")
+                        val columns = (0 until names.length()).joinToString(", ") { names.getString(it) }
+                        val unique = if (index.optBoolean("unique", false)) "UNIQUE " else ""
+                        db.execSQL(
+                            "CREATE " + unique + "INDEX IF NOT EXISTS " + index.getString("name") +
+                                " ON " + entity.getString("tableName") + " (" + columns + ")"
+                        )
+                    }
+                }
+            }
+            val setup = database.getJSONArray("setupQueries")
+            for (i in 0 until setup.length()) db.execSQL(setup.getString(i))
+            db.version = 15
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun aVersion15DatabaseMigratesTo17AndRoomAcceptsIt() {
+        val name = "boq-migration-15-17.db"
+        createVersion15(name)
+        // Only MIGRATION_15_17 is registered, so Room has no other route from 15 to 17. Opening the
+        // database runs it and then validates the result against the entities of the current build.
+        val room = Room.databaseBuilder(context, AppDatabase::class.java, name)
+            .addMigrations(Migrations.MIGRATION_15_17)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val tables = room.openHelper.readableDatabase.query(
+                "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'boq_%' ORDER BY name"
+            ).use { cursor ->
+                buildList { while (cursor.moveToNext()) add(cursor.getString(0)) }
+            }
+            assertEquals(listOf("boq_imports", "boq_lines", "boq_projects"), tables)
+        } finally {
+            room.close()
+        }
+    }
+}
