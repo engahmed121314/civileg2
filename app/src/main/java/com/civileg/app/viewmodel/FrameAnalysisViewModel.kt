@@ -728,6 +728,11 @@ class FrameAnalysisViewModel @Inject constructor(
         _settings.value = (_settings.value ?: FrameAnalysisSettings()).copy(columnBracing = bracing)
     }
 
+    /** The direction perpendicular to the frame. Declared on its own: the plane model braces one axis and says nothing about this one. */
+    fun setColumnBracingMinor(bracing: ColumnBracing) {
+        _settings.value = (_settings.value ?: FrameAnalysisSettings()).copy(columnBracingMinor = bracing)
+    }
+
     fun setJointLoadingType(type: JointLoadingType) {
         _settings.value = (_settings.value ?: FrameAnalysisSettings()).copy(jointLoadingType = type)
     }

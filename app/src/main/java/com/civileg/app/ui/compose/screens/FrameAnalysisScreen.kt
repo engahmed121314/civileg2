@@ -39,6 +39,7 @@ import com.civileg.app.domain.calculations.SteelFrameDesign
 import com.civileg.app.domain.calculations.JointClassifier
 import com.civileg.app.domain.calculations.MemberTypeClassifier
 import com.civileg.app.domain.calculations.SlendernessClassifier
+import com.civileg.app.domain.calculations.ecp.EcpColumnRules
 import com.civileg.app.domain.calculations.steel.SteelCodeEdition
 import com.civileg.app.ui.compose.components.drawings.FrameRebarSectionDrawing
 import com.civileg.app.ui.compose.components.drawings.FrameSteelSectionDrawing
@@ -1459,7 +1460,8 @@ private fun ResultsTab(
         combinations = settings.loadCombinations,
         settings = settings,
         onJointTypeChange = { viewModel.setJointLoadingType(it) },
-        onBracingChange = { viewModel.setColumnBracing(it) }
+        onBracingChange = { viewModel.setColumnBracing(it) },
+        onBracingChangeMinor = { viewModel.setColumnBracingMinor(it) }
     )
 }
 
@@ -1474,7 +1476,8 @@ private fun ResultsTab(
     combinations: List<LoadCombinationFrame> = emptyList(),
     settings: FrameAnalysisSettings = FrameAnalysisSettings(),
     onJointTypeChange: (JointLoadingType) -> Unit = {},
-    onBracingChange: (ColumnBracing) -> Unit = {}
+    onBracingChange: (ColumnBracing) -> Unit = {},
+    onBracingChangeMinor: (ColumnBracing) -> Unit = {}
 ) {
     if (result == null || !result.hasResults) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -1575,7 +1578,7 @@ private fun ResultsTab(
         if (activeSubTab == concreteTabIndex && concreteResults.isNotEmpty()) {
             item {
                 MemberTypeCard(result, nodes, members, settings)
-                SlendernessCard(result, nodes, members, settings, onBracingChange)
+                SlendernessCard(result, nodes, members, settings, onBracingChange, onBracingChangeMinor)
                 JointsCard(result, concreteResults, nodes, members, settings, onJointTypeChange)
             }
             items(concreteResults) { cr ->
@@ -2004,7 +2007,8 @@ private fun SlendernessCard(
     nodes: List<FrameNode>,
     members: List<FrameMember>,
     settings: FrameAnalysisSettings,
-    onBracingChange: (ColumnBracing) -> Unit
+    onBracingChange: (ColumnBracing) -> Unit,
+    onBracingChangeMinor: (ColumnBracing) -> Unit
 ) {
     val checks = SlendernessClassifier.classifyAll(nodes, members, result.loadEnvelopes, settings.columnBracing, settings.designCode)
     if (checks.isEmpty()) return
@@ -2028,6 +2032,21 @@ private fun SlendernessCard(
                     label = { AppText(stringResource(R.string.frame_slender_unbraced), fontSize = 12.sp) }
                 )
             }
+            AppText(stringResource(R.string.frame_slender_bracing_minor_label), fontSize = 12.sp)
+            Row {
+                FilterChip(
+                    selected = settings.columnBracingMinor == ColumnBracing.Braced,
+                    onClick = { onBracingChangeMinor(ColumnBracing.Braced) },
+                    label = { AppText(stringResource(R.string.frame_slender_braced), fontSize = 12.sp) },
+                    modifier = Modifier.padding(end = 4.dp)
+                )
+                FilterChip(
+                    selected = settings.columnBracingMinor == ColumnBracing.Unbraced,
+                    onClick = { onBracingChangeMinor(ColumnBracing.Unbraced) },
+                    label = { AppText(stringResource(R.string.frame_slender_unbraced), fontSize = 12.sp) }
+                )
+            }
+            AppText(stringResource(R.string.frame_slender_bracing_minor_note), fontSize = 11.sp, color = Color.Gray)
             AppText(stringResource(R.string.frame_slender_bracing_note), fontSize = 11.sp, color = Color.Gray)
             AppText(stringResource(R.string.frame_slender_assumptions), fontSize = 11.sp, color = Color.Gray)
             for (c in checks) {
@@ -2065,6 +2084,28 @@ private fun SlendernessCard(
                     SlendernessClass.Slender -> AppText(stringResource(R.string.frame_slender_slender), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE65100))
                     SlendernessClass.NotPermitted -> AppText(stringResource(R.string.frame_slender_not_permitted), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFFC62828))
                     null -> {}
+                }
+                // The other direction, from the same alpha and the same two tables. It is a second axis, so its own
+                // declaration decides its effective length; the in-plane chip above does not stand in for it.
+                val widthMm = members.find { it.id == c.memberId }?.concreteSection?.width ?: 0.0
+                if (settings.designCode == DesignCode.ECP && !c.exemptSmallAxial && c.hoMm > 0.0 && widthMm > 0.0) {
+                    val minorBraced = settings.columnBracingMinor == ColumnBracing.Braced
+                    val heOut = if (minorBraced) EcpColumnRules.effectiveLengthBraced(c.hoMm, c.alphaI, c.alphaJ)
+                                else EcpColumnRules.effectiveLengthUnbraced(c.hoMm, c.alphaI, c.alphaJ)
+                    val lambdaB = heOut / widthMm
+                    val lim = EcpColumnRules.slendernessLimits(minorBraced)
+                    AppText(
+                        stringResource(
+                            R.string.frame_slender_out_of_plane_fmt,
+                            heOut, widthMm, lambdaB, lim.shortLimit, lim.maxLimit
+                        ),
+                        fontSize = 12.sp
+                    )
+                    when {
+                        lambdaB > lim.maxLimit + 1e-9 -> AppText(stringResource(R.string.frame_slender_out_not_permitted), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFFC62828))
+                        lambdaB > lim.shortLimit + 1e-9 -> AppText(stringResource(R.string.frame_slender_out_slender), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE65100))
+                        else -> AppText(stringResource(R.string.frame_slender_out_short), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2E7D32))
+                    }
                 }
             }
         }

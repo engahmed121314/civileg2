@@ -3671,6 +3671,12 @@
     <string name="frame_slender_bracing_label">Braced or unbraced (whole frame)</string>
     <string name="frame_slender_braced">Braced</string>
     <string name="frame_slender_unbraced">Unbraced</string>
+    <string name="frame_slender_bracing_minor_label">Out-of-plane direction: braced or unbraced (perpendicular to the frame)</string>
+    <string name="frame_slender_bracing_minor_note">A plane frame designs the in-plane axis. The other direction is declared here and checked against the same two tables; where it is not evaluated, or is above the limit, the column carries no verdict.</string>
+    <string name="frame_slender_out_of_plane_fmt">Out of plane: He = %1$.0f mm, b = %2$.0f mm, lambda_b = %3$.1f (short limit %4$.0f, Table 6-7; maximum %5$.0f, Table 6-8)</string>
+    <string name="frame_slender_out_short">Out-of-plane direction: short column</string>
+    <string name="frame_slender_out_slender">Out-of-plane direction: slender, so the added moment of Eq 6-36, 6-37 applies about the minor axis; this page designs the in-plane axis only</string>
+    <string name="frame_slender_out_not_permitted">Out-of-plane direction: not permitted, lambda_b is above the maximum of Table 6-8</string>
     <string name="frame_slender_bracing_note">This is an input: the code test (Eq. 6-31a, 6-31b) needs the stiffness of the bracing walls and the number of storeys, which this page does not model. Unbraced gives the larger effective length.</string>
     <string name="frame_slender_assumptions">Ho is the clear length of the column (6-4-5-1): the length along its axis between the faces of the members that restrain it at each end. The model places nodes on member centrelines, so a beam of depth h deducts h/2 measured perpendicular to the beam and projected along the column axis. The face is taken square to the axis; a horizontal soffit makes it an ellipse and the clear length is slightly shorter. alpha is the column to beam stiffness ratio at each end (Eq. 6-35: column Ec Ic / Ho over beam Ec Ib / Lb, gross sections), kept between 1 and 10, with a pinned support at 10 and a fixed support at 1; that range is our reading of the clause. A beam released at the joint counts as zero and a pinned far end is not halved: these are the app\'s rules, not the code\'s. Tables 6-10a and 6-10b are an alternative the page does not use. Buckling in the frame plane only. The added moment and the relief of Tables 6-9a, 6-9b are not part of this card.</string>
     <string name="frame_slender_member_fmt">Column %1$d</string>

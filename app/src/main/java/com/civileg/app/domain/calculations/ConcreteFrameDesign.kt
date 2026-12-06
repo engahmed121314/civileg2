@@ -38,7 +38,8 @@ object ConcreteFrameDesign {
         code: DesignCode,
         envelopes: List<MemberForceEnvelope> = emptyList(),
         nodes: List<FrameNode> = emptyList(),
-        bracing: ColumnBracing = ColumnBracing.Unbraced
+        bracing: ColumnBracing = ColumnBracing.Unbraced,
+        bracingMinor: ColumnBracing = ColumnBracing.Unbraced
     ): List<ConcreteMemberDesignResult> {
         // ── InputGuard (ADR-010) ──
         InputGuard.notEmpty("members", members)
@@ -51,7 +52,7 @@ object ConcreteFrameDesign {
             val diagram = memberDiagrams.find { it.memberId == member.id }
             val envelope = envelopes.find { it.memberId == member.id }
             if (member.memberType == FrameMemberType.Column) {
-                designColumnMember(member, nodes, envelope, slenderness.find { it.memberId == member.id }, code, bracing)
+                designColumnMember(member, nodes, envelope, slenderness.find { it.memberId == member.id }, code, bracing, bracingMinor)
             } else {
                 designSingleMember(member, forces, diagram, code, envelope)
             }
@@ -68,9 +69,10 @@ object ConcreteFrameDesign {
         envelope: MemberForceEnvelope?,
         slenderness: SlendernessCheck?,
         code: DesignCode,
-        bracing: ColumnBracing
+        bracing: ColumnBracing,
+        bracingMinor: ColumnBracing
     ): ConcreteMemberDesignResult {
-        val designed = FrameColumnDesigner.design(member, nodes, envelope, slenderness, code, bracing)
+        val designed = FrameColumnDesigner.design(member, nodes, envelope, slenderness, code, bracing, bracingMinor)
         val column = designed ?: FrameColumnDesign(
             memberId = member.id,
             assessed = false,

@@ -255,6 +255,17 @@ object FrameAnalysisPdfExporter {
                         col.slendernessClass?.let {
                             document.add(styledEnglishParagraph("Slenderness: ${it.name} | lambda = ${fmt(col.lambda)} | ${col.slendernessBasis}", arabicFont, 9f))
                         }
+                        // The other direction, with the declaration it was designed under, or the reason it has none.
+                        if (!col.outOfPlaneEvaluated) {
+                            document.add(styledEnglishParagraph("Out of plane: not evaluated, so no verdict is issued for this column.", arabicFont, 9f))
+                        } else {
+                            if (col.outOfPlaneNote.isNotEmpty())
+                                document.add(styledEnglishParagraph(col.outOfPlaneNote, arabicFont, 9f))
+                            if (col.maddOutOfPlaneKnM > 0.0)
+                                document.add(styledEnglishParagraph(
+                                    "Out of plane: Madd_b = ${fmt(col.maddOutOfPlaneKnM)} kN.m at the governing pair (Eq 6-36, 6-37 on b = ${fmt(col.outOfPlaneSideMm)} mm) | not added to the design moment",
+                                    arabicFont, 9f))
+                        }
                         document.add(styledEnglishParagraph(
                             "Steel: ${col.numBars}T${col.barDia.toInt()} = ${String.format("%.0f", col.asProvidedMm2)} mm^2 (required ${String.format("%.0f", col.asRequiredMm2)} mm^2)",
                             arabicFont, 9f))
