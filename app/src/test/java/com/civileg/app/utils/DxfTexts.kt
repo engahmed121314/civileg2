@@ -64,3 +64,10 @@ internal fun List<DxfText>.sameRow(value: String, other: String): Boolean =
  */
 internal fun List<DxfText>.sameColumn(value: String, other: String): Boolean =
     filter { it.value == value }.any { a -> any { b -> b.value == other && b.x == a.x } }
+
+/**
+ * True when some printed text contains [fragment]. For a value that the sheet prints inside a longer line - a note it
+ * wraps to the sheet width, a label that goes on to name the layer - this is the strongest honest binding: it proves
+ * the number is in a text entity, which a search of the whole file cannot tell apart from a coordinate.
+ */
+internal fun List<DxfText>.printedContaining(fragment: String): Boolean = any { it.value.contains(fragment) }

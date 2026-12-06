@@ -27,8 +27,14 @@ class CombinedFootingDxfTest {
             )
         )
         assertEquals(91, count(r, "CIRCLE"))
-        // L = 5700 - 2*75 = 5550 straight + 12*22 = 264 hook
-        assertTrue(r.contains("5550 + 264 HOOK"))
+        // L = 5700 - 2*75 = 5550 straight + 12*22 = 264 hook. Read as a text entity: the mark note carrying this
+        // length is wrapped to the sheet width, so the line is longer than the value, but the value has to be in a
+        // printed text and not in a coordinate or a line of the drawing.
+        val texts = dxfTexts(r)
+        assertTrue(
+            "no printed text carries the top length 5550 + 264 HOOK. Texts: ${texts.map { it.value }}",
+            texts.printedContaining("5550 + 264 HOOK")
+        )
         assertFalse(r.contains("NOT ASSESSED"))
     }
 
@@ -54,7 +60,12 @@ class CombinedFootingDxfTest {
         // Circles come only from the elevation and the cross-section; the plan uses lines and rectangles.
         assertEquals(91, count(r, "CIRCLE"))
         assertTrue(r.contains("PLAN"))
-        assertTrue(r.contains("TOP MAT (MARK 3): 22 x D22"))
+        // The count is the engine's 22. The label continues with the layer the mat is shown on, so the fragment is
+        // matched inside a text entity rather than against the whole file.
+        assertTrue(
+            "no printed text carries the top mat count. Texts: ${dxfTexts(r).map { it.value }}",
+            dxfTexts(r).printedContaining("TOP MAT (MARK 3): 22 x D22")
+        )
         // Plan adds 20 + 22 horizontal bar lines and 49 transverse lines on top of the elevation's lines.
         val without = region(
             ElementDxfDrawings.combinedFootingSection(
