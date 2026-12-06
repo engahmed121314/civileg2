@@ -83,10 +83,17 @@ class ECPAdvancedSlabDropEdgePunchingTest {
 
     @Test
     fun theSingleSquareDropValueIsStatedAsSuch() {
-        val r = design(flatSlab())
+        // The row must state the drop size the design was GIVEN, not a number that happens to appear in the text.
+        // 2400 mm is used rather than the 2000 default so the printed value cannot be the default or another input:
+        // it is still a valid drop for a 6.0 m panel (>= L/3 = 2000, <= the panel).
+        val dropSize = 2400.0
+        val r = design(flatSlab(dropSize = dropSize))
+        val row = requireNotNull(r.codeNotes.firstOrNull { it.contains("one square value") }) {
+            "the page takes one square drop value and must say so"
+        }
         assertTrue(
-            "the page takes one square drop value and must say so, so a non-square drop is not read as entered",
-            r.codeNotes.any { it.contains("one square value") && it.contains("2000 mm") }
+            "the row states the drop size the design was given (${dropSize.toInt()} mm): $row",
+            row.contains("${dropSize.toInt()} mm")
         )
     }
 
