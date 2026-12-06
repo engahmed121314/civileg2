@@ -37,7 +37,13 @@ import kotlin.math.sqrt
 object RaftFoundationEngine {
     private const val CONCRETE_UNIT_WEIGHT = 25.0 // kN/m3
     private const val ASSUMED_BAR_MM = 20.0       // d is taken with this bar; the result states it
-    private const val LINE_TOLERANCE_MM = 500.0   // columns closer than this in one direction are one column line
+    /**
+     * Two column coordinates are one column line only when they are equal. No clause, table or design note in the supplied references gives a
+     * distance below which two columns are designed as a single line, and a line placed at the mean of two columns 500 mm apart stands where no
+     * column stands. The app therefore does not merge distinct coordinates. (An earlier build merged anything closer than 500 mm: a private
+     * constant with a one-line comment and no source.)
+     */
+    private const val LINE_EQUALITY_EPS_MM = 1e-6
 
     data class Column(
         val xMm: Double, val yMm: Double,
@@ -268,6 +274,14 @@ object RaftFoundationEngine {
             }
         }
 
+        // What went into each column line, so a line is never read as a column count of its own.
+        for (axis in Axis.entries) {
+            val info = groupLinesWithCount(input.columns.map { if (axis == Axis.X) it.yMm else it.xMm })
+            val label = if (axis == Axis.X) "y" else "x"
+            notes += "Column lines for the ${axis.name} strips (positioned by $label): " +
+                info.joinToString(", ") { "${label} = ${it.first.toInt()} mm (${it.second} column${if (it.second == 1) "" else "s"})" } +
+                ". Each band is centred on one line and runs to the midpoint of the lines either side, so two columns at different coordinates are two lines."
+        }
         notes += "Conventional (rigid) method, statics only; the raft is taken as stiff compared with the soil, so the contact pressure under it is linear. Punching is checked without shear reinforcement; edge strips and cantilevers are not part of this model."
         when (input.code) {
             DesignCode.ECP -> notes += "ECP 203-2025 6-7-3: combined footings and rafts follow the relative stiffness of the foundation and the soil (6-7-3-1); the rigid method applies when a 6-7-3-2 condition is met (Kr >= 0.5, Eq 6-60a, or mean column spacing below 1.75/beta, Eq 6-60b), otherwise the raft is flexible and 6-7-3-3 requires an elastic-foundation analysis."
@@ -356,14 +370,17 @@ object RaftFoundationEngine {
 
     private fun barAreaM2(r: ReinforcementResult): Double = Math.PI * r.barDiameter * r.barDiameter / 4.0 / 1e6
 
-    /** Groups coordinates closer than [LINE_TOLERANCE_MM] into lines (mean of each group), sorted ascending. */
-    internal fun groupLines(values: List<Double>): List<Double> {
+    /** Groups equal coordinates into column lines (mean of each group, which is the coordinate itself), sorted ascending. */
+    internal fun groupLines(values: List<Double>): List<Double> = groupLinesWithCount(values).map { it.first }
+
+    /** The column lines of one direction with the number of columns standing on each: (coordinate mm, columns), sorted ascending. */
+    internal fun groupLinesWithCount(values: List<Double>): List<Pair<Double, Int>> {
         val sorted = values.sorted()
         val groups = ArrayList<MutableList<Double>>()
         sorted.forEach { v ->
             val last = groups.lastOrNull()
-            if (last != null && v - last.last() < LINE_TOLERANCE_MM) last += v else groups += mutableListOf(v)
+            if (last != null && v - last.last() <= LINE_EQUALITY_EPS_MM) last += v else groups += mutableListOf(v)
         }
-        return groups.map { it.average() }
+        return groups.map { it.average() to it.size }
     }
 }

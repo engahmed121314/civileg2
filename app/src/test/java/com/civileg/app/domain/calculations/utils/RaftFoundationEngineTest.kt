@@ -112,13 +112,14 @@ class RaftFoundationEngineTest {
         assertThrows(IllegalArgumentException::class.java) { RaftFoundationEngine.design(input(DesignCode.ECP, cols(ps = 0.0))) }
     }
 
-    @Test fun columnLinesAreGroupedWithinTheTolerance() {
-        // Hand check: 1100 - 1000 = 100 < 500 mm and 5000 - 4900 = 100 < 500 mm, so two lines; each line is the mean of its group:
-        // (1000 + 1100) / 2 = 1050 and (4900 + 5000) / 2 = 4950. (The old expectation rounded 1050 and 4950 to 1000 and 5000, which is wrong.)
+    @Test fun onlyEqualCoordinatesShareALine() {
+        // 1000 and 1100 mm are different coordinates, so they are different column lines: a line at their mean (1050) stands where no
+        // column stands, and no reference in the library gives a distance below which two columns are one line. Same for 4900 and 5000.
         val lines = RaftFoundationEngine.groupLines(listOf(1000.0, 1100.0, 5000.0, 4900.0))
-        assertEquals(2, lines.size)
-        assertEquals(1050.0, lines[0], 1e-9)
-        assertEquals(4950.0, lines[1], 1e-9)
+        assertEquals(listOf(1000.0, 1100.0, 4900.0, 5000.0), lines)
+        // Equal coordinates are one line, counted twice.
+        val counted = RaftFoundationEngine.groupLinesWithCount(listOf(1000.0, 1000.0, 3000.0))
+        assertEquals(listOf(1000.0 to 2, 3000.0 to 1), counted)
     }
 
     private fun ecp(esoil: Double? = null, k: Double? = null) =
