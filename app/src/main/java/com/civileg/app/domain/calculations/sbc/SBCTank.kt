@@ -123,7 +123,8 @@ class SBCTank : TankDesign {
             safetyChecks.add(TankSafetyCheck(
                 "Uplift Safety Factor", upliftFS, 1.25, "-",
                 upliftFS >= 1.25, "NOT ASSESSED: weight/buoyancy ratio computed (groundwater at the surface assumed); the 1.25 acceptance limit is an app value, not a located SBC 304 clause",
-                notAssessed = true
+                notAssessed = true,
+                valueComputed = true
             ))
         }
 

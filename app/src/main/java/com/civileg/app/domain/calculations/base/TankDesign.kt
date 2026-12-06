@@ -63,5 +63,9 @@ data class TankSafetyCheck(
     val isSafe: Boolean,
     val description: String = "",
     /** True when the check could not be assessed from a sourced method (outside scope). It is neither a pass nor a strength failure. */
-    val notAssessed: Boolean = false
+    val notAssessed: Boolean = false,
+    /** True when [value] is a quantity the engine computed and only the acceptance limit is unsourced. The row prints
+     *  that number and says the assessment is incomplete; it is not replaced by the reason, because the number is the
+     *  only result the row has. */
+    val valueComputed: Boolean = false
 ) : Parcelable

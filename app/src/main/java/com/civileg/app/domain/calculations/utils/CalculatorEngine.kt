@@ -159,7 +159,10 @@ class CalculatorEngine @Inject constructor(
         val notAssessed: Boolean = false,
         /** The engine's own sentence for a check it could not assess, empty when the engine gave none. A row prints
          *  it only when it is not blank: a row that says a check was not made without saying why is not a report. */
-        val reason: String = ""
+        val reason: String = "",
+        /** True when [value] is a number the engine computed and only the limit behind it is unsourced. The row then
+         *  prints the number and says the assessment is incomplete, instead of printing the reason in its place. */
+        val valueComputed: Boolean = false
     ) : Parcelable
 
     @Parcelize
@@ -4016,7 +4019,7 @@ val DesignCode.localizedName: String
 /** The tank engine's check, carried into the shared row with the sentence that explains an unassessed check. */
 internal fun TankSafetyCheck.toDesignSafetyCheck(): CalculatorEngine.DesignSafetyCheck = CalculatorEngine.DesignSafetyCheck(
     name = name, value = value, limit = limit, unit = unit, isSafe = isSafe,
-    notAssessed = notAssessed, reason = description
+    notAssessed = notAssessed, reason = description, valueComputed = valueComputed
 )
 
 /** The stair engine's check, carried into the shared row the same way; the row name is the engine's display name. */
