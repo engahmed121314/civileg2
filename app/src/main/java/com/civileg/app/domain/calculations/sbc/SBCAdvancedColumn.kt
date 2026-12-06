@@ -313,6 +313,15 @@ class SBCAdvancedColumn : ColumnDesign {
     }
 
     /**
+     * تباعد الكانات في منطقة المفصل اللدن: قاعدة واحدة، تُستخدم في فحص الزلازل وفي تفاصيل التسليح.
+     * يعيد المكوّنات الثلاثة حتى يُطبع التفصيل دون حساب ثانٍ.
+     */
+    private fun hingeZoneSpacingParts(columnDepth: Double, mainBarDiameter: Double): Triple<Double, Double, Double> {
+        val d = columnDepth - SBC_COVER_CORROSIVE - mainBarDiameter / 2.0 - 8.0
+        return Triple(d / 4.0, 6.0 * mainBarDiameter, 100.0)
+    }
+
+    /**
      * تصميم حصر التسليح العرضي في المناطق الزلزالية (إرشاد تطبيقي، البند غير مُتحقَّق منه)
      *
      * - تباعد الكانات في منطقة المفصل اللدن: min(d/4, 6×db, 100mm)
@@ -342,16 +351,11 @@ class SBCAdvancedColumn : ColumnDesign {
         val (b, h) = getColumnDimensions(columnType)
         val Ag = b * h
 
-        // عمق المحور المحايد التقريبي (d)
         val cover = SBC_COVER_CORROSIVE // في المناطق الزلزالية نستخدم الغطاء الأكبر
-        val d = h - cover - mainBarDiameter / 2.0 - 8.0 // خصم الغطاء + نصف قطر السيخ + الكانة
         val db = mainBarDiameter
 
         // ===== 1. تباعد الكانات في منطقة المفصل اللدن =====
-        // s = min(d/4, 6×db, 100mm) — قيمة تطبيقية، البند غير مُتحقَّق منه
-        val s1 = d / 4.0
-        val s2 = 6.0 * db
-        val s3 = 100.0
+        val (s1, s2, s3) = hingeZoneSpacingParts(h, mainBarDiameter)
         val hoopSpacingHingeZone = minOf(s1, s2, s3)
 
         // ===== 2. نسبة التسليح العرضي المطلوبة (Ash) =====
@@ -988,9 +992,9 @@ class SBCAdvancedColumn : ColumnDesign {
         val normalSpacing = minOf(s1, s2, s3, s4, s5)
 
         // ===== التباعد في منطقة المفصل اللدن (إذا زلزالي) =====
-        val d = columnDepth - SBC_COVER_CORROSIVE - mainBarDiameter / 2.0 - 8.0
         val seismicSpacing = if (isSeismicZone) {
-            minOf(d / 4.0, 6.0 * mainBarDiameter, 100.0)
+            val (s1, s2, s3) = hingeZoneSpacingParts(columnDepth, mainBarDiameter)
+            minOf(s1, s2, s3)
         } else {
             normalSpacing
         }
