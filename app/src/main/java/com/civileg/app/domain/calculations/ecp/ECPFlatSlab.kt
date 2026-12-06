@@ -304,7 +304,6 @@ class ECPFlatSlab : FlatSlabDesign {
             // Concrete alone fails (Vu > Vc, Eq 4-46) and the studs below are designed to rescue it, so the comparison is an informational row, never a verdict: the with-studs row is the verdict.
             safetyChecks.add(SafetyCheckItem("Punching, concrete only (Eq 4-46): studs required", punchingResult.vu, punchingResult.vc, "kN", passed = false, informational = true))
             safetyChecks.add(SafetyCheckItem("Punching shear with studs (Eq 4-47)", punchingResult.vu, punchingResult.vsProvided, "kN", punchingResult.isSafe))
-            codeNotes.add(fsT("مقطع الثقب على d/2 بعد منطقة التسليح (4-2-2-3 البند 3-b, Fig 4-14): NOT ASSESSED (غير مُقيَّم)", "Punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14): NOT ASSESSED"))
             if (input.panelType == PanelType.INTERIOR) codeNotes.add(String.format(fsT("عدد صفوف المسامير لعمود داخلي حُدِّد بحيث تقاوم الخرسانة وحدها عند المقطع الخارجي حسب مخطط Fig 4-14 وEq 4-46: الصفوف = %d، المسافة = %.0f mm", "Interior column: stud rows sized so concrete alone resists at the outer section outline of Fig 4-14 (Eq 4-46): rows = %d, spacing = %.0f mm"), punchingResult.studRows, punchingResult.studSpacing))
         } else {
             safetyChecks.add(SafetyCheckItem("Punching Shear", punchingResult.vu, punchingResult.vc, "kN", punchingResult.isSafe))
@@ -505,6 +504,7 @@ class ECPFlatSlab : FlatSlabDesign {
             middleStripBotRebarY = dirY.midBot,
             deflectionAssessed = true,
             notAssessedReason = notAssessedReason,
+            openUnassessed = naParts.isNotEmpty(),
             notAssessedReasonEn = notAssessedReasonEn
         )
     }

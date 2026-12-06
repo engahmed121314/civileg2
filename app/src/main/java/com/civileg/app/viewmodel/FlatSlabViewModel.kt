@@ -294,7 +294,7 @@ class FlatSlabViewModel @Inject constructor(
                     // NOT ASSESSED (reason set, or deflection not computed) must read PRELIMINARY, never SAFE.
                     // Open unassessed items (e.g. punching section d/2 beyond the studs, ECP 203-2025 4-2-2-3 item 3-b) keep the banner PRELIMINARY, never plain SAFE.
                     assessmentPending = res.notAssessedReason != null || !res.deflectionAssessed ||
-                        res.codeNotes.any { it.contains("NOT ASSESSED") },
+                        res.openUnassessed,
                     calculationSteps = res.calculationSteps,
                     bbsEntries = bbsEntries,
                     boqRows = boqRowsWithCost(res, input),

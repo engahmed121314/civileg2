@@ -52,7 +52,9 @@ class ECPFlatSlabPunchingVerdictTest {
         assertEquals(846.1, c.calculated, 846.1 * 0.01)
         assertEquals(1057.0, c.limit, 1057.0 * 0.01)
         assertTrue(c.passed)
-        assertTrue(r.codeNotes.any { it.contains("NOT ASSESSED") && it.contains("item 3-b") })
+        // The open item is a flag on the result; no code note carries the phrase.
+        assertTrue(r.openUnassessed)
+        assertTrue(r.codeNotes.none { it.contains("NOT ASSESSED", ignoreCase = true) })
         assertNotNull(r.punchingReinforcement)
         // ECP 203-2025 4-2-2-3 item 3-b: with shear reinforcement the critical section is also checked d/2 beyond the end of the
         // reinforced zone (Fig 4-14). That section is not implemented, so the verdict stays INCOMPLETE (never SAFE) while nothing else fails.

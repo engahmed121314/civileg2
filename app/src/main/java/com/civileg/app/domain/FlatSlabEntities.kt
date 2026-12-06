@@ -87,6 +87,11 @@ data class FlatSlabResult(
     val deflectionAssessed: Boolean = true,
     /** Non-null = verdict is NOT ASSESSED (method not applicable and no known failure). isSafe is false then; show this text instead of PASS/FAIL. */
     val notAssessedReason: String? = null,
+    /**
+     * True when the engine left a part of the design unchecked, whether or not a known failure outranks the verdict
+     * (then [notAssessedReason] is null). Banners and sheets read this, never the wording of a note.
+     */
+    val openUnassessed: Boolean = false,
     /** English mirror of [notAssessedReason] for the English-only PDF report; null whenever the reason is null. */
     val notAssessedReasonEn: String? = null,
     /**
