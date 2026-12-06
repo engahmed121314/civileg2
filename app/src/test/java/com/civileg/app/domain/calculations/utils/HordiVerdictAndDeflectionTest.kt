@@ -8,6 +8,7 @@ import com.civileg.app.domain.calculations.sbc.SBCJoistSlab
 import com.civileg.app.domain.entities.BarBondClass
 import com.civileg.app.domain.entities.SlabDesignResult
 import com.civileg.app.domain.entities.LoadCombination
+import com.civileg.app.domain.calculations.noteValueAfter
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -57,7 +58,11 @@ class HordiVerdictAndDeflectionTest {
         val r = ecp(10.0, 5.0, 4500.0, ss, ordinary, BarBondClass.DEFORMED)
         val v = HordiVerdict.classify(r)
         assertEquals(HordiVerdict.Kind.FAIL, v.kind)
-        assertTrue(v.failReasons.any { it.contains("adjusted limit 16.47") && it.contains("delta 0.800") })
+        // The verdict must carry the same three numbers as the engine sentence, read from the one reason that
+        // names the adjusted limit, not from two fragments that could come from different reasons.
+        val reason = v.failReasons.first { it.contains("adjusted limit ") && it.contains("delta ") }
+        assertEquals(0.800, noteValueAfter(reason, "delta "), 0.0005)
+        assertEquals(16.47, noteValueAfter(reason, "adjusted limit "), 0.005)
     }
 
     @Test fun `unknown deflection exemption is INCOMPLETE and never safe`() {
@@ -158,7 +163,7 @@ class HordiVerdictAndDeflectionTest {
         assertEquals(HordiVerdict.Kind.FAIL, v.kind)
         assertTrue(r.failedCheckReasons!!.isNotEmpty())
         assertEquals(r.failedCheckReasons!!, v.failReasons)
-        assertTrue(v.failReasons.any { it.contains("adjusted limit 16.47") })
+        assertEquals(16.47, noteValueAfter(v.failReasons.first { it.contains("adjusted limit ") }, "adjusted limit "), 0.005)
     }
 
     @Test fun `a legacy JSON payload that recorded a failure still reads FAIL`() {
