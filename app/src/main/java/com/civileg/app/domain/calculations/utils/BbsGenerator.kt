@@ -299,12 +299,12 @@ object BbsGenerator {
         val rows = mutableListOf<Row>()
         val mainDia = result.reinforcementMain.diameter
         val mainSpacing = result.reinforcementMain.spacing
-        val mainCount = (((lyMm - 2 * coverMm) / mainSpacing).toInt() + 1).coerceAtLeast(1)
+        val mainCount = TieCount.forLength(lyMm - 2 * coverMm, mainSpacing).coerceAtLeast(1)
         rows.add(Row("01", mainDia, mainCount, lxMm - 2 * coverMm, false))
 
         val secDia = result.reinforcementSecondary.diameter
         val secSpacing = result.reinforcementSecondary.spacing
-        val secCount = (((lxMm - 2 * coverMm) / secSpacing).toInt() + 1).coerceAtLeast(1)
+        val secCount = TieCount.forLength(lxMm - 2 * coverMm, secSpacing).coerceAtLeast(1)
         rows.add(Row("02", secDia, secCount, lyMm - 2 * coverMm, false))
 
         // The designed top mesh (ECP 203-2025 6-2-1-2-3 item 9, issued by the engine as topMeshBar for
@@ -313,8 +313,8 @@ object BbsGenerator {
         val topDia = result.topMeshBar.diameter
         val topSpacing = result.topMeshBar.spacing
         if (topDia > 0 && topSpacing > 0.0) {
-            val topCountX = (((lyMm - 2 * coverMm) / topSpacing).toInt() + 1).coerceAtLeast(1)
-            val topCountY = (((lxMm - 2 * coverMm) / topSpacing).toInt() + 1).coerceAtLeast(1)
+            val topCountX = TieCount.forLength(lyMm - 2 * coverMm, topSpacing).coerceAtLeast(1)
+            val topCountY = TieCount.forLength(lxMm - 2 * coverMm, topSpacing).coerceAtLeast(1)
             rows.add(Row("03", topDia, topCountX, lxMm - 2 * coverMm, true))
             rows.add(Row("04", topDia, topCountY, lyMm - 2 * coverMm, true))
         }
@@ -438,7 +438,7 @@ object BbsGenerator {
 
         val mainDia = result.reinforcement.diameter
         val mainSpacing = result.reinforcement.spacing
-        val mainCount = (((stairWidthMm - 2 * coverMm) / mainSpacing).toInt() + 1).coerceAtLeast(1)
+        val mainCount = TieCount.forLength(stairWidthMm - 2 * coverMm, mainSpacing).coerceAtLeast(1)
         val mainLength = inclineMm + 2 * tailMm + 2 * 9 * mainDia
         val entries = mutableListOf(
             BbsEntry(
@@ -454,7 +454,7 @@ object BbsGenerator {
         val distDia = result.distributionReinforcement.diameter
         val distSpacing = result.distributionReinforcement.spacing
         if (distDia > 0 && distSpacing > 0) {
-            val distCount = ((inclineMm / distSpacing).toInt() + 1).coerceAtLeast(1)
+            val distCount = TieCount.forLength(inclineMm, distSpacing).coerceAtLeast(1)
             val distLength = (stairWidthMm - 2 * coverMm) + 2 * 9 * distDia
             entries.add(
                 BbsEntry(
@@ -787,7 +787,7 @@ object BbsGenerator {
         val entries = mutableListOf<BbsEntry>()
 
         // 01 - Stem vertical bars, inner + outer face
-        val vertPerFace = (((lengthMm - 2 * coverMm) / stemSpacing).toInt() + 1).coerceAtLeast(1)
+        val vertPerFace = TieCount.forLength(lengthMm - 2 * coverMm, stemSpacing).coerceAtLeast(1)
         val vertCount = vertPerFace * 2
         // Straight length from top cover to bottom cover of the wall + one 12 phi hook leg at the base end (ECP 203-2025 Table 4-7, printed, L hook:
         // leg 12 phi, bend arc not added). The old "+ 40 d anchorage" was an unsourced constant that also double-counted the base depth already inside H.
@@ -810,7 +810,7 @@ object BbsGenerator {
         val distBar = result.stemDistribution
         if (distBar != null && distBar.diameter > 0 && distBar.spacing > 0.0) {
             val stemHeightMm = heightMm - result.baseThicknessMm
-            val horizLayers = (((stemHeightMm - 2 * coverMm) / distBar.spacing).toInt() + 1).coerceAtLeast(1)
+            val horizLayers = TieCount.forLength(stemHeightMm - 2 * coverMm, distBar.spacing).coerceAtLeast(1)
             val horizLength = lengthMm - 2 * coverMm   // straight, no end hooks: none is required by the calc (one bar length, one source)
             entries.add(
                 BbsEntry(
@@ -827,7 +827,7 @@ object BbsGenerator {
         val baseSpacing = result.baseReinforcement.spacing
 
         // 03 - Base transverse bars (toe to heel)
-        val transverseCount = (((lengthMm - 2 * coverMm) / baseSpacing).toInt() + 1).coerceAtLeast(1)
+        val transverseCount = TieCount.forLength(lengthMm - 2 * coverMm, baseSpacing).coerceAtLeast(1)
         val transverseLength = baseWidthMm - 2 * coverMm   // straight base to base; the old "+ 2 x 40 d" made a 2000 mm base carry 4140 mm bars
         entries.add(
             BbsEntry(
@@ -840,7 +840,7 @@ object BbsGenerator {
         )
 
         // 04 - Base longitudinal distribution bars
-        val distCount = (((baseWidthMm - 2 * coverMm) / baseSpacing).toInt() + 1).coerceAtLeast(1)
+        val distCount = TieCount.forLength(baseWidthMm - 2 * coverMm, baseSpacing).coerceAtLeast(1)
         val distLength = lengthMm - 2 * coverMm
         entries.add(
             BbsEntry(
@@ -862,7 +862,7 @@ object BbsGenerator {
             val heelSpacing = heelBar.spacing
             InputGuard.positive("heelDiameter", heelDia)
             InputGuard.positive("heelSpacing", heelSpacing)
-            val heelCount = (((lengthMm - 2 * coverMm) / heelSpacing).toInt() + 1).coerceAtLeast(1)
+            val heelCount = TieCount.forLength(lengthMm - 2 * coverMm, heelSpacing).coerceAtLeast(1)
             val heelLength = baseWidthMm - 2 * coverMm
             entries.add(
                 BbsEntry(

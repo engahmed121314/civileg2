@@ -345,8 +345,9 @@ class BbsGeneratorTest {
         // (5000 - 2*25) / 150 + 1
         assertEquals(34, main.count)
         assertEquals(10, secondary.diameter)
-        // floor((4000 - 2*25) / 200) + 1
-        assertEquals(20, secondary.count)
+        // ceil((4000 - 2*25) / 200) + 1 = 21, not floor + 1 = 20: a set-out must close on a gap no wider than the
+        // designed 200 mm, and 19 spaces of 3950 mm are 207.9 mm each (detailing/TieCount).
+        assertEquals(21, secondary.count)
         assertTrue(main.totalWeightKg > 0.0)
         assertTrue(secondary.totalWeightKg > 0.0)
     }
@@ -367,9 +368,10 @@ class BbsGeneratorTest {
         val withTop = validSlabResult().copy(topMeshBar = ReinforcementBar(diameter = 8, spacing = 200.0))
         val entries = BbsGenerator.generateSlabBbs("S1", withTop, lxMm = 4000.0, lyMm = 5000.0)
         assertEquals(4, entries.size)
-        // ((5000 - 50) / 200).toInt() + 1 = 25 bars along X; ((4000 - 50) / 200).toInt() + 1 = 20 along Y
-        assertEquals(25, entries.first { it.barMark == "03" }.count)
-        assertEquals(20, entries.first { it.barMark == "04" }.count)
+        // ceil((5000 - 50) / 200) + 1 = 26 bars along X; ceil((4000 - 50) / 200) + 1 = 21 along Y. The old
+        // floor + 1 gave 25 and 20, which spaced the bars at 206.3 mm and 207.9 mm against a designed 200 mm.
+        assertEquals(26, entries.first { it.barMark == "03" }.count)
+        assertEquals(21, entries.first { it.barMark == "04" }.count)
         assertEquals(8, entries.first { it.barMark == "03" }.diameter)
     }
 
@@ -464,7 +466,9 @@ class BbsGeneratorTest {
         val main = entries.first { it.barMark == "01" }
         // run 3000, 10 risers -> rise 1750, incline ~3473 mm plus tails/hooks
         assertTrue(main.totalLengthPerBar > 3470.0)
-        assertEquals(8, main.count) // floor((1200 - 50) / 150) + 1
+        // ceil((1200 - 50) / 150) + 1 = 9: 7 spaces of 1150 mm are 164.3 mm against a designed 150 mm, so the
+        // set-out takes 8 (detailing/TieCount). floor + 1 gave 8, which under-counted the flight by one bar.
+        assertEquals(9, main.count)
         assertTrue(entries.all { it.totalWeightKg > 0.0 })
     }
 
@@ -613,7 +617,8 @@ class BbsGeneratorTest {
         val horiz = entries.first { it.barMark == "02" }
         // Distribution row = the distribution design, one face (as the sheet draws it), layers over the stem
         assertEquals(10, horiz.diameter)
-        assertEquals(((4000.0 - 100.0) / 250.0).toInt() + 1, horiz.count)
+        // ceil((4000 - 100) / 250) + 1 = 17 layers (the wall records no base thickness, so the stem is the full height)
+        assertEquals(17, horiz.count)
         assertEquals((10000.0 - 100.0).toInt(), horiz.totalLengthPerBar.toInt())
         val vertical = entries.first { it.barMark == "01" }
         // ((10000 - 100) / 150) + 1 = 67 per face -> 134 both faces
@@ -621,8 +626,8 @@ class BbsGeneratorTest {
         // (4000 - 2 x 50 cover) straight + one 12 phi hook leg (ECP Table 4-7)
         assertEquals((4000.0 - 100.0 + 12 * 16).toInt(), vertical.totalLengthPerBar.toInt())
         val transverse = entries.first { it.barMark == "03" }
-        // ((10000 - 100) / 200) + 1 = 50
-        assertEquals(50, transverse.count)
+        // ceil((10000 - 100) / 200) + 1 = 51: 49 spaces of 9900 mm are 202 mm against a designed 200 mm
+        assertEquals(51, transverse.count)
         assertEquals((2500.0 - 100.0).toInt(), transverse.totalLengthPerBar.toInt())   // straight, base width - 2 cover
         assertTrue(entries.all { it.count > 0 && it.totalWeightKg > 0.0 })
     }
