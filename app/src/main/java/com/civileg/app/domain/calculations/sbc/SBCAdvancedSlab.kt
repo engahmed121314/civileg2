@@ -24,7 +24,18 @@ import kotlin.math.*
  * - SBC 304 البند 8.6 (الثقب)
  * - SBC 304 الجدول 8.10.2.2 (توزيع العزوم)
  */
-class SBCAdvancedSlab {
+class SBCAdvancedSlab(
+    /**
+     * App hot-climate practice for the Saudi environment, not a code requirement: multiplies the SBC
+     * minimum thickness and the long-term deflection. Set it to 1.0 to design without the increase.
+     */
+    private val hotClimateDeflectionFactor: Double = 1.15,
+    /**
+     * App hot-climate practice for the Saudi environment, not a code requirement: multiplies the
+     * calculated crack width. Set it to 1.0 to design without the increase.
+     */
+    private val hotClimateCrackWidthFactor: Double = 1.25
+) {
 
     companion object {
         // SBC 304 Strength Reduction Factors (Bond 9.3)
@@ -45,10 +56,6 @@ class SBCAdvancedSlab {
 
         // Saudi market bar diameters (mm) — standard in Saudi construction
         val SAUDI_BAR_DIAMETERS = listOf(14.0, 16.0, 20.0, 25.0, 32.0)
-
-        // Hot climate factors — SBC modification for Saudi environment
-        private const val HOT_CLIMATE_DEFLECTION_FACTOR = 1.15    // 15% increase for temp
-        private const val HOT_CLIMATE_CRACK_WIDTH_FACTOR = 1.25  // 25% increase for thermal cycling
 
         // SBC 304 seismic minimum reinforcement ratios, app values with no verified clause
 
@@ -278,7 +285,7 @@ class SBCAdvancedSlab {
             immediateDeflection = 0.0,
             longTermDeflection = 0.0,
             calculatedDeflection = (5.0 * totalLoad * (lx * 1000.0).pow(4)) /
-                    (384.0 * 25000.0 * 1000.0 * (slabThickness / 12.0).pow(3) * 1000.0) * HOT_CLIMATE_DEFLECTION_FACTOR,
+                    (384.0 * 25000.0 * 1000.0 * (slabThickness / 12.0).pow(3) * 1000.0) * hotClimateDeflectionFactor,
             allowableDeflection = lx * 1000.0 / 360.0,
             isSafe = slabThickness >= minThicknessSBC,
             message = String.format("SBC 304 Table 8.3.1.1: min h = %.0f mm", minThicknessSBC),
@@ -666,7 +673,7 @@ class SBCAdvancedSlab {
             SupportCondition.ONE_END_CONTINUOUS -> throw IllegalArgumentException("one-end-continuous slab table row: not implemented")
             SupportCondition.CONTINUOUS -> span / 28.0
             SupportCondition.CANTILEVER -> span / 8.0
-        } * HOT_CLIMATE_DEFLECTION_FACTOR  // Hot climate increase
+        } * hotClimateDeflectionFactor  // Hot climate increase
 
         val deflectionCheck = DeflectionCheckResult(
             immediateDeflection = 0.0,
@@ -675,7 +682,7 @@ class SBCAdvancedSlab {
             allowableDeflection = spanM * 1000.0 / (if (supportType == SupportCondition.CANTILEVER) 180.0 else 250.0),
             isSafe = totalThickness >= minThicknessSBC,
             message = "SBC min thickness (hot climate factor ×%.2f): %.0f mm"
-                .format(HOT_CLIMATE_DEFLECTION_FACTOR, minThicknessSBC),
+                .format(hotClimateDeflectionFactor, minThicknessSBC),
             recommendation = if (totalThickness < minThicknessSBC)
                 String.format("Increase total thickness to ≥ %.0f mm", minThicknessSBC)
             else "Hordi slab thickness adequate"
@@ -869,7 +876,7 @@ class SBCAdvancedSlab {
         val Ig = 1000.0 * slabThickness.pow(3) / 12.0  // mm⁴/m
         val immediateDeflection = effectiveLoad * 1000.0 * (cantileverSpan).pow(4) /
                 (8.0 * Ec * Ig) * 1000.0  // mm (approximate)
-        val longTermDeflection = immediateDeflection * 2.0 * HOT_CLIMATE_DEFLECTION_FACTOR
+        val longTermDeflection = immediateDeflection * 2.0 * hotClimateDeflectionFactor
         val allowableDeflection = cantileverSpan / 180.0  // L/180 for cantilevers
 
         val deflectionCheck = DeflectionCheckResult(
@@ -879,7 +886,7 @@ class SBCAdvancedSlab {
             allowableDeflection = allowableDeflection,
             isSafe = longTermDeflection <= allowableDeflection,
             message = String.format("Hot climate factor ×%.2f applied to long-term deflection", 
-                HOT_CLIMATE_DEFLECTION_FACTOR),
+                hotClimateDeflectionFactor),
             recommendation = if (longTermDeflection > allowableDeflection)
                 "Increase thickness or add top reinforcement"
             else "Deflection OK"
@@ -1339,7 +1346,7 @@ class SBCAdvancedSlab {
         val crackWidthBase = 0.076 * fs * (dc * A).pow(1.0 / 3.0) / (d * 1e5) * 1000.0  // mm
 
         // SBC hot climate modification
-        val crackWidth = crackWidthBase * HOT_CLIMATE_CRACK_WIDTH_FACTOR
+        val crackWidth = crackWidthBase * hotClimateCrackWidthFactor
 
         // Allowable per SBC (more restrictive in coastal/severe)
         val allowable = when (exposure) {
@@ -1358,7 +1365,7 @@ class SBCAdvancedSlab {
             calculatedWidth = crackWidth,
             allowableWidth = allowable,
             isSafe = isSafe,
-            codeReference = String.format("SBC 304 §8.7 (with hot climate factor ×%.2f)", HOT_CLIMATE_CRACK_WIDTH_FACTOR)
+            codeReference = String.format("SBC 304 §8.7 (with hot climate factor ×%.2f)", hotClimateCrackWidthFactor)
         )
     }
 

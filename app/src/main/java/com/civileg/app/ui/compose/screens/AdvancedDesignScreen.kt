@@ -176,6 +176,8 @@ private class AdvancedFormState {
     var slDead by mutableStateOf("6")
     var slLive by mutableStateOf("4")
     var slThickness by mutableStateOf("200")
+    var slHotDefl by mutableStateOf("1.15")
+    var slHotCrack by mutableStateOf("1.25")
     var slSpan1 by mutableStateOf("5.0")
     var slSpan2 by mutableStateOf("6.0")
     var slWidth by mutableStateOf("1.0")
@@ -313,7 +315,8 @@ private fun AdvancedFormState.slabSignature() = inputSignature(
     slSpan1, slSpan2, slWidth, slRibWidth, slRibSpacing, slRibDepth,
     slBlockWidth, slBlockHeight, slColumnSize, slDropThickness, slDropSize,
     slEdge, slDropPanel, slColCapital, slTendon, slPrestressForce,
-    slEccentricity, slTopping, slPrestressType, slWaffleMoment, slWaffleD, slWaffleAs
+    slEccentricity, slTopping, slPrestressType, slWaffleMoment, slWaffleD, slWaffleAs,
+    slHotDefl, slHotCrack
 )
 
 private fun AdvancedFormState.settlementSignature() = inputSignature(
@@ -541,7 +544,10 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
             val live = form.slLive.num("live load")
             when (form.slabCode) {
                 DesignCode.ECP -> ECPAdvancedSlab().designSlab(type, fcu, fy, dead, live, null, form.slabCombo)
-                DesignCode.SBC -> SBCAdvancedSlab().designSlab(type, fcu, fy, dead, live, null, form.slabCombo)
+                DesignCode.SBC -> SBCAdvancedSlab(
+                    hotClimateDeflectionFactor = form.slHotDefl.num("hot climate deflection factor"),
+                    hotClimateCrackWidthFactor = form.slHotCrack.num("hot climate crack width factor")
+                ).designSlab(type, fcu, fy, dead, live, null, form.slabCombo)
                 DesignCode.ACI -> ACIAdvancedSlab().designSlab(type, fcu, fy, dead, live, null, form.slabCombo)
             }
         }.onSuccess {
@@ -1438,6 +1444,15 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             NumField(if (form.slabKind == SlabKind.WAFFLE && form.slabCode != DesignCode.ECP) "f'c cylinder (MPa), entered directly" else "fcu (MPa)", form.slFcu, Modifier.weight(1f)) { form.slFcu = it }
             NumField("fy (MPa)", form.slFy, Modifier.weight(1f)) { form.slFy = it }
+        }
+    }
+    if (form.slabCode == DesignCode.SBC) {
+        item {
+            // App hot-climate practice, not a code requirement. 1.0 designs without the increase.
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                NumField("Hot-climate deflection factor", form.slHotDefl, Modifier.weight(1f)) { form.slHotDefl = it }
+                NumField("Hot-climate crack factor", form.slHotCrack, Modifier.weight(1f)) { form.slHotCrack = it }
+            }
         }
     }
     item {
