@@ -191,31 +191,37 @@ object BeamBentUpBars {
 
     fun notApplicable(reason: String) = Result(status = Status.NOT_APPLICABLE, reason = reason)
 
+    /**
+     * The same result with the diagram it was decided on: a refusal or a no-bar result is read by the drawing and by the
+     * export, which take the moment and the shear off it, so it must not come back with a zero diagram.
+     */
+    private fun Result.carrying(d: MomentDiagram) = copy(
+        ends = d.ends, momentAtSupportKnM = d.momentAtSupportKnM, shearAtSupportKn = d.shearAtSupportKn
+    )
+
     fun design(i: Input): Result {
         val ref = if (i.code == DesignCode.ECP)
             "ECP 203-2025 4-2-2-1-4-1, 4-2-2-1-5 (Eq 4-35 to 4-39), 4-2-2-1-6, 4-2-5-2, 4-2-5-3"
         else
             (if (i.code == DesignCode.SBC) "SBC 304-CR-2018" else "ACI 318") + " 22.5.10.6, 9.7.6.2, 9.7.3.8.1"
-        if (i.angleDeg < 30.0 || i.angleDeg > 90.0) return notApplicable("Bend angle must be 30 to 90 degrees.")
-        if (i.bottomBars < 3) return Result(Status.NONE_POSSIBLE, "Fewer than 3 bottom bars: at least 2 stay straight and one third stay into the support, so no bar is free to bend.", reference = ref)
-        if (i.wu <= 0.0 || i.spanM <= 0.0) return notApplicable("No uniform load to place the bends against.")
-        // A cantilever is in hogging over its whole length: no bottom bar is ever released from a sagging moment, and the
-        // top bars carry the moment. There is nothing here to bend up against.
-        if (i.diagram.ends == BentEnds.NONE) return Result(
-            Status.NOT_APPLICABLE,
-            "Cantilever: the span is in hogging over its whole length, so no bottom bar is released from a sagging moment; the top bars carry the cantilever moment.",
-            ends = BentEnds.NONE, momentAtSupportKnM = i.diagram.momentAtSupportKnM, shearAtSupportKn = i.diagram.shearAtSupportKn,
-            reference = ref
-        )
+        // The case decides before anything else does: a cantilever is in hogging over its whole length, so no bottom bar
+        // is ever released from a sagging moment and the top bars carry the moment. There is nothing here to bend up
+        // against, whatever the bar count or the load.
+        if (i.diagram.ends == BentEnds.NONE) return notApplicable(
+            "Cantilever: the span is in hogging over its whole length, so no bottom bar is released from a sagging moment; the top bars carry the cantilever moment."
+        ).carrying(i.diagram)
+        if (i.angleDeg < 30.0 || i.angleDeg > 90.0) return notApplicable("Bend angle must be 30 to 90 degrees.").carrying(i.diagram)
+        if (i.bottomBars < 3) return Result(Status.NONE_POSSIBLE, "Fewer than 3 bottom bars: at least 2 stay straight and one third stay into the support, so no bar is free to bend.", reference = ref).carrying(i.diagram)
+        if (i.wu <= 0.0 || i.spanM <= 0.0) return notApplicable("No uniform load to place the bends against.").carrying(i.diagram)
 
         val n = i.bottomBars
         val straightMin = max(ceil(n / 3.0).toInt(), 2)
         val maxBent = n - straightMin
-        if (maxBent < 1) return Result(Status.NONE_POSSIBLE, "No bottom bar is free to bend.", straightBars = n, reference = ref)
+        if (maxBent < 1) return Result(Status.NONE_POSSIBLE, "No bottom bar is free to bend.", straightBars = n, reference = ref).carrying(i.diagram)
 
         val alpha = Math.toRadians(i.angleDeg)
         val rise = i.h - 2.0 * (i.cover + i.stirrupDia) - i.barDia
-        if (rise <= 0.0) return Result(Status.NONE_POSSIBLE, "Section too shallow for an inclined bar.", reference = ref)
+        if (rise <= 0.0) return Result(Status.NONE_POSSIBLE, "Section too shallow for an inclined bar.", reference = ref).carrying(i.diagram)
         val run = rise / tan(alpha)
         val ext = max(i.d, 0.3 * i.d + 10.0 * i.barDia)
         // Spacing between bent locations: d; at 45 degrees also the effective-length test of item z (0.75 of the incline, i.e. 0.75 rise along the axis).
@@ -271,10 +277,8 @@ object BeamBentUpBars {
                 Status.NONE_POSSIBLE,
                 "No bar can be bent: the bars left would not carry the moment where the incline would have to start, or the incline would pass the support axis.",
                 barDiaMm = i.barDia, barAreaMm2 = area, angleDeg = i.angleDeg, riseMm = rise, runMm = run,
-                spacingLimitMm = gap, straightBars = n,
-                ends = i.diagram.ends, momentAtSupportKnM = i.diagram.momentAtSupportKnM, shearAtSupportKn = i.diagram.shearAtSupportKn,
-                reference = ref
-            )
+                spacingLimitMm = gap, straightBars = n, reference = ref
+            ).carrying(i.diagram)
         }
 
         val fyd = fyd(i.code, i.fy)

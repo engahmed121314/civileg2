@@ -232,6 +232,28 @@ class BeamBentUpBarsTest {
         assertTrue(BeamNoteArabic.bentBasis(fh), BeamNoteArabic.bentBasis(fh).contains("، \u0648\u0627\u0644\u062a\u0628\u0627\u0639\u062f \u0627\u0644\u0645\u0633\u062a\u062e\u062f\u0645 363"))
     }
 
+    @Test fun everyRefusalCarriesTheDiagramItWasDecidedOn() {
+        // The drawing and the export read the moment and the shear off the result, so a refusal must not come back with a
+        // zero diagram. wu 40 kN/m over 6 m: the cantilever diagram is -wL^2/2 = -720 kN.m with wL = 240 kN at the fixed
+        // end, the simply supported one is 0 and 120 kN.
+        val cant = BeamBentUpBars.design(input(DesignCode.ECP, 4, case = BeamBentUpBars.SupportCase.CANTILEVER))
+        assertEquals(BeamBentUpBars.Status.NOT_APPLICABLE, cant.status)
+        assertEquals(-720.0, cant.momentAtSupportKnM, 1e-9)
+        assertEquals(240.0, cant.shearAtSupportKn, 1e-9)
+        assertEquals(BeamBentUpBars.BentEnds.NONE, cant.ends)
+        // The case decides before the bar count does: a cantilever with two bottom bars is still a cantilever, not a
+        // bar-count refusal.
+        assertEquals(
+            BeamBentUpBars.Status.NOT_APPLICABLE,
+            BeamBentUpBars.design(input(DesignCode.ECP, 2, case = BeamBentUpBars.SupportCase.CANTILEVER)).status
+        )
+        // The bar-count refusal keeps the diagram too.
+        val few = BeamBentUpBars.design(input(DesignCode.ECP, 2))
+        assertEquals(BeamBentUpBars.Status.NONE_POSSIBLE, few.status)
+        assertEquals(0.0, few.momentAtSupportKnM, 1e-9)
+        assertEquals(120.0, few.shearAtSupportKn, 1e-9)
+    }
+
     private fun cut(c: BeamBentUpBars.SupportCase, wu: Double, span: Double, mcap: Double) =
         BeamBentUpBars.cutoffDistanceM(BeamBentUpBars.MomentDiagram.of(c, wu, span), wu, mcap)
 }
