@@ -3491,6 +3491,9 @@
     <string name="raft_rigidity_enter_esoil">أدخل معامل التربة Esoil لاستكمال فحص الجساءة</string>
     <string name="raft_rigidity_enter_k">أدخل معامل الرد K لاستكمال فحص الجساءة</string>
     <string name="raft_rigidity_enter_esoil_k">أدخل معامل التربة Esoil ومعامل الرد K لاستكمال فحص الجساءة</string>
+    <string name="raft_rigidity_note_kr">⁦Kr = %1$s⁩ في اتجاه x و⁦%2$s⁩ في اتجاه y (معادلة 6-60a، المطلوب أكبر من أو يساوي 0.5 في الاتجاهين)</string>
+    <string name="raft_rigidity_note_sp_none">؛ لا توجد مسافة بين أعمدة للفحص (أقل من خطي أعمدة في أي اتجاه)</string>
+    <string name="raft_rigidity_note_not_rigid">: لم يتحقق أي من شرطي 6-7-3-2؛ اللبشة مرنة ويتطلب 6-7-3-3 تحليلًا على أساس مرن؛ ولا يمكن أن يكون الحكم آمنًا.</string>
     <string name="raft_columns_hint">الأعمدة: الإحداثيات من الركن السفلي الأيسر. Pu حمل مُعامَل، Ps حمل خدمة (kN)</string>
     <string name="raft_remove">حذف</string>
     <string name="raft_add_column">إضافة عمود</string>

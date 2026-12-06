@@ -3488,6 +3488,9 @@
     <string name="raft_rigidity_enter_esoil">Enter the soil modulus Esoil to complete the rigidity check</string>
     <string name="raft_rigidity_enter_k">Enter the subgrade modulus K to complete the rigidity check</string>
     <string name="raft_rigidity_enter_esoil_k">Enter the soil modulus Esoil and the subgrade modulus K to complete the rigidity check</string>
+    <string name="raft_rigidity_note_kr">Kr = %1$s along x / %2$s along y (Eq 6-60a, need >= 0.5 in both)</string>
+    <string name="raft_rigidity_note_sp_none">; no column spacing to check (fewer than two column lines)</string>
+    <string name="raft_rigidity_note_not_rigid">: NEITHER 6-7-3-2 condition is met; the raft is flexible and 6-7-3-3 requires an elastic-foundation analysis; the verdict cannot be SAFE.</string>
     <string name="raft_columns_hint">Columns: coordinates from the bottom-left corner. Pu factored, Ps service load (kN)</string>
     <string name="raft_remove">Remove</string>
     <string name="raft_add_column">Add column</string>

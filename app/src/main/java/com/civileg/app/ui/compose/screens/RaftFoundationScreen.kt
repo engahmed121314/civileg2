@@ -246,7 +246,9 @@ fun RaftFoundationScreen(
                 }
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        res.notes.forEach { AppText(it, style = MaterialTheme.typography.bodySmall) }
+                        // Only the ECP clause note is rebuilt; another code's note (no rigidity criterion read) stays as the engine wrote it.
+                        val rigidityNote = if (res.rigidity.status != RaftFoundationEngine.RigidStatus.NOT_REQUIRED) raftRigidityNote(res.rigidity) else res.rigidity.note
+                        res.notes.forEach { AppText(if (it == res.rigidity.note) rigidityNote else it, style = MaterialTheme.typography.bodySmall) }
                     }
                 }
                 item {
@@ -314,4 +316,21 @@ private fun RaftRow(label: String, value: String) {
             modifier = Modifier.weight(1f, fill = false)
         )
     }
+}
+
+/** The 6-7-3-2 note rebuilt from the engine's own numbers in the app language; same parts, same order as the engine's English text. */
+@Composable
+private fun raftRigidityNote(r: RaftFoundationEngine.Rigidity): String {
+    val us = java.util.Locale.US
+    val kr = if (r.krX != null && r.krY != null) stringResource(R.string.raft_rigidity_note_kr, String.format(us, "%.3f", r.krX), String.format(us, "%.3f", r.krY))
+        else stringResource(R.string.rigidity_note_kr_missing)
+    val sp = if (r.needsK && r.beta != null && r.meanSpacingMm != null && r.spacingLimitMm != null)
+        stringResource(R.string.rigidity_note_sp, String.format(us, "%.4f", r.beta), String.format(us, "%.0f", r.meanSpacingMm), String.format(us, "%.0f", r.spacingLimitMm))
+        else if (r.needsK) stringResource(R.string.rigidity_note_sp_needs_k) else stringResource(R.string.raft_rigidity_note_sp_none)
+    val concl = stringResource(when (r.status) {
+        RaftFoundationEngine.RigidStatus.RIGID -> R.string.rigidity_note_rigid
+        RaftFoundationEngine.RigidStatus.NOT_RIGID -> R.string.raft_rigidity_note_not_rigid
+        else -> R.string.rigidity_note_pending
+    })
+    return stringResource(R.string.rigidity_note_head) + kr + sp + concl
 }
