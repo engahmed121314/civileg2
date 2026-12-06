@@ -258,13 +258,13 @@ class CalculateElementBoq @Inject constructor() {
 
         // 3. حديد سفلي اتجاه X (البحر الطولي)
         val wasteFactor = 1.08 // Footings have ~8% waste due to hooks and chair bars
-        val bottomBarsX = (width / rebarSpacingX).toInt() + 1
+        val bottomBarsX = TieCount.forLength(width, rebarSpacingX)
         val barArea = PI * rebarDia * rebarDia / 4.0
         val bottomWeightX = bottomBarsX * barArea * length * 7850.0 / 1e12 * wasteFactor
         items += steelItem("FTG_REINF_X_001", "Footing bars Ø${rebarDia.toInt()}mm @ ${rebarSpacingX.toInt()}mm (X-dir, Incl. 8% waste)", bottomWeightX, prices.steelPerTon)
 
         // 4. حديد سفلي اتجاه Y (البحر العرضي)
-        val bottomBarsY = (length / rebarSpacingY).toInt() + 1
+        val bottomBarsY = TieCount.forLength(length, rebarSpacingY)
         val bottomWeightY = bottomBarsY * barArea * width * 7850.0 / 1e12 * wasteFactor
         items += steelItem("FTG_REINF_Y_001", "Footing bars Ø${rebarDia.toInt()}mm @ ${rebarSpacingY.toInt()}mm (Y-dir)", bottomWeightY, prices.steelPerTon)
 
@@ -381,8 +381,8 @@ class CalculateElementBoq @Inject constructor() {
         // 5. حديد الجدران (تقريبي — طبقتين: داخلية + خارجية)
         val wallBarArea = PI * wallRebarDia * wallRebarDia / 4.0
         // عدد السيخ الأفقي لكل جدار
-        val hBarsPerWall = (hMm / wallRebarSpacingH).toInt() + 1
-        val vBarsPerWall = (lMm / wallRebarSpacingV).toInt() + 1 // تقريبي باستخدام البحر الأطول
+        val hBarsPerWall = TieCount.forLength(hMm, wallRebarSpacingH)
+        val vBarsPerWall = TieCount.forLength(lMm, wallRebarSpacingV) // تقريبي باستخدام البحر الأطول
         val totalWallLength = 2.0 * (lMm + wMm) // محيط الجدران
         val wallWeight = 2.0 * (hBarsPerWall * totalWallLength + vBarsPerWall * totalWallLength) * wallBarArea * 7850.0 / 1e12
         items += steelItem("TNK_REINF_WALL_001", "Wall rebar 2 layers Ø${wallRebarDia.toInt()}mm", wallWeight, prices.steelPerTon)
@@ -534,13 +534,13 @@ class CalculateElementBoq @Inject constructor() {
 
         // 4. حديد سفلي اتجاه X (البحر الطولي)
         val wasteFactor = 1.08 // ~8% waste due to hooks and chair bars
-        val bottomBarsX = (width / rebarSpacingX).toInt() + 1
+        val bottomBarsX = TieCount.forLength(width, rebarSpacingX)
         val barArea = PI * rebarDia * rebarDia / 4.0
         val bottomWeightX = bottomBarsX * barArea * length * 7850.0 / 1e12 * wasteFactor
         items += steelItem("CFTG_REINF_X_001", "Combined footing bars Ø${rebarDia.toInt()}mm @ ${rebarSpacingX.toInt()}mm (X-dir, Incl. 8% waste)", bottomWeightX, prices.steelPerTon)
 
         // 5. حديد سفلي اتجاه Y (البحر العرضي)
-        val bottomBarsY = (length / rebarSpacingY).toInt() + 1
+        val bottomBarsY = TieCount.forLength(length, rebarSpacingY)
         val bottomWeightY = bottomBarsY * barArea * width * 7850.0 / 1e12 * wasteFactor
         items += steelItem("CFTG_REINF_Y_001", "Combined footing bars Ø${rebarDia.toInt()}mm @ ${rebarSpacingY.toInt()}mm (Y-dir)", bottomWeightY, prices.steelPerTon)
 
@@ -598,13 +598,13 @@ class CalculateElementBoq @Inject constructor() {
 
         // 4. حديد سفلي اتجاه X
         val wasteFactor = 1.08
-        val bottomBarsX = (width / rebarSpacingX).toInt() + 1
+        val bottomBarsX = TieCount.forLength(width, rebarSpacingX)
         val barArea = PI * rebarDia * rebarDia / 4.0
         val bottomWeightX = bottomBarsX * barArea * length * 7850.0 / 1e12 * wasteFactor
         items += steelItem("PCAP_REINF_X_001", "Pile cap bars Ø${rebarDia.toInt()}mm @ ${rebarSpacingX.toInt()}mm (X-dir, Incl. 8% waste)", bottomWeightX, prices.steelPerTon)
 
         // 5. حديد سفلي اتجاه Y
-        val bottomBarsY = (length / rebarSpacingY).toInt() + 1
+        val bottomBarsY = TieCount.forLength(length, rebarSpacingY)
         val bottomWeightY = bottomBarsY * barArea * width * 7850.0 / 1e12 * wasteFactor
         items += steelItem("PCAP_REINF_Y_001", "Pile cap bars Ø${rebarDia.toInt()}mm @ ${rebarSpacingY.toInt()}mm (Y-dir)", bottomWeightY, prices.steelPerTon)
 
