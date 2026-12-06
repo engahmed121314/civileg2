@@ -91,7 +91,7 @@ class ECPTank : TankDesign {
         // table does not describe: no section is designed, no limit claimed, no numbers printed beside it.
         InputGuard.require(
             ECP2025FlexureLimits.covers(fy),
-            "fy = ${fy.toInt()} N/mm2 is outside ECP 203-2025 Table 4-1 (240 to 700 N/mm2): the single-reinforcement limit cannot be read"
+            "fy = ${fy.toInt()} N/mm2 is outside ECP 203-2025 Table 4-1 (240 to 700 N/mm2): the single-reinforcement limit cannot be read / الصلب fy = ${fy.toInt()} N/mm2 خارج نطاق الجدول 4-1 من الكود المصري 203-2025 (240 إلى 700 N/mm2): لا يمكن تحديد حد التسليح المفرد"
         )
 
         val warnList = mutableListOf<Warn>()

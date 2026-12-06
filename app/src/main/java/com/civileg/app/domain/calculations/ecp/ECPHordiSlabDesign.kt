@@ -75,7 +75,7 @@ class ECPHordiSlabDesign : HordiSlabDesign {
         // does not describe.
         InputGuard.require(
             ECP2025FlexureLimits.covers(fy),
-            "fy = ${fy.toInt()} N/mm2 is outside ECP 203-2025 Table 4-1 (240 to 700 N/mm2): the ductility neutral-axis limit cannot be read"
+            "fy = ${fy.toInt()} N/mm2 is outside ECP 203-2025 Table 4-1 (240 to 700 N/mm2): the ductility neutral-axis limit cannot be read / الصلب fy = ${fy.toInt()} N/mm2 خارج نطاق الجدول 4-1 من الكود المصري 203-2025 (240 إلى 700 N/mm2): لا يمكن قراءة حد المحور المحايد للامطولية"
         )
         InputGuard.positive("ribWidth", ribWidth)
         InputGuard.positive("ribSpacing", ribSpacing)
