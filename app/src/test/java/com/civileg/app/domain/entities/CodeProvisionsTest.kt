@@ -31,8 +31,12 @@ class CodeProvisionsTest {
         assertEquals("ECP dead factor γg=1.4", 1.4, ecp.loadFactorDead, 1e-9)
         assertEquals("ECP live factor γq=1.6", 1.6, ecp.loadFactorLive, 1e-9)
         assertEquals("ACI dead factor 1.2", 1.2, aci.loadFactorDead, 1e-9)
-        assertEquals("SBC dead factor 1.2", 1.2, sbc.loadFactorDead, 1e-9)
-        assertEquals("SBC live factor 1.6", 1.6, sbc.loadFactorLive, 1e-9)
+        // Re-baselined: SBC dead 1.2 -> 1.4 and live 1.6 -> 1.7. The old pin was wrong because it encoded the note [1]
+        // reduction of SBC 304-CR-2018 Table 5.3.1 as if it were the combination itself: (5.3.1b) is 1.4D + 1.7L, and
+        // 1.2D + 1.6L is permitted only when an approved special inspection professional is employed, which the app
+        // cannot assume. ACI stays at 1.2/1.6 because ACI 318 5.3.1 prints that combination with no such condition.
+        assertEquals("SBC dead factor 1.4", 1.4, sbc.loadFactorDead, 1e-9)
+        assertEquals("SBC live factor 1.7", 1.7, sbc.loadFactorLive, 1e-9)
 
         // الاتساق مع دوال DesignCode الموجودة (منع التباعد بين المصدرين)
         for (code in DesignCode.entries) {

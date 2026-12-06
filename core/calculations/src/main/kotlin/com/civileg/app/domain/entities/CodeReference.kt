@@ -254,7 +254,9 @@ object CodeReference {
 
         // ── P4-4 (§9.38): بنود العناصر المتبقية — SBC 304 يتبع ترقيم ACI 318-14 ──
         // توليفات الأحمال
-        const val LOAD_COMBINATION = "SBC 304: Section 5.3.1 (1.2D + 1.6L) (clause not verified)"
+        // Table 5.3.1: (5.3.1b) U = 1.4D + 1.7L + 0.5(Lr or R). Note [1] permits 1.2D + 1.6L only with an approved
+        // special inspection professional, so the unreduced combination is the one a design may assume.
+        const val LOAD_COMBINATION = "SBC 304-CR-2018: Table 5.3.1 (5.3.1b), U = 1.4D + 1.7L + 0.5(Lr or R); note [1] allows 1.2D + 1.6L only with an approved special inspection professional"
 
         // الأغطية الخرسانية (بيئة السعودية الحارة/المالحة)
         const val BEAM_COVER = "SBC 304: Section 20.5.1 (Beams: 40mm interior / 50mm exterior) (clause not verified)"

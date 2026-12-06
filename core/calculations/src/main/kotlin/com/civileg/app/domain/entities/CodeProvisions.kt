@@ -86,7 +86,9 @@ object CodeProvisions {
             refColumnAxial = CodeReference.ACI.COLUMN_AXIAL
         )
         DesignCode.SBC -> Provisions(
-            loadFactorDead = 1.2, loadFactorLive = 1.6,
+            // SBC 304-CR-2018 Table 5.3.1 (5.3.1b): 1.4D + 1.7L. The 1.2D + 1.6L of note [1] is a permitted reduction that
+            // needs an approved special inspection professional, which is not an input this app holds.
+            loadFactorDead = 1.4, loadFactorLive = 1.7,
             flexureApproach = FlexureApproach.PHI_STRENGTH,
             gammaC = 1.0, gammaS = 1.0,
             phiFlexure = 0.9, phiShear = 0.75,

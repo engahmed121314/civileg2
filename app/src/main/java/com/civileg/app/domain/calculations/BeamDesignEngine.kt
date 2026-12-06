@@ -100,7 +100,11 @@ object BeamDesignEngine {
 
         steps.add(CalculationStep(
             stepNum, "Ultimate Load Calculation",
-            codeReference = when(code) { DesignCode.ECP -> "ECP 203 §4-2-2" else -> "ACI 318 §5.3" },
+            codeReference = when(code) {
+                DesignCode.ECP -> "ECP 203 §4-2-2"
+                DesignCode.SBC -> "SBC 304 Table 5.3.1 (5.3.1b)"
+                else -> "ACI 318 §5.3"
+            },
             formula = "wu = ${dlFactor}×DL + ${llFactor}×LL",
             formulaWithValues = "wu = ${dlFactor}×${String.format("%.2f", totalDead)} + ${llFactor}×${String.format("%.2f", totalLive)} = ${String.format("%.2f", wu)} kN/m",
             result = "wu = ${String.format("%.2f", wu)} kN/m",
