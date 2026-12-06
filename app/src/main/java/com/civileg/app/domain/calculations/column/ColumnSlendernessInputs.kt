@@ -8,7 +8,7 @@ package com.civileg.app.domain.calculations.column
  * This object carries KEYS, never sentences: the words come from the screen's string resources, so the row explains
  * itself in the user's own language instead of printing an English sentence on an Arabic page.
  *
- * alpha is the clause's own range (Eq 6-35, printed p.6-44): 1 at a fully fixed end, 10 at a hinged end. Nothing here is
+ * alpha is the clause's own range (Eq 6-35): 1 at a fully fixed end, 10 at a hinged end. Nothing here is
  * an effective-length factor - He comes from EcpColumnRules.effectiveLengthBraced / effectiveLengthUnbraced.
  *
  * Pure on purpose, so the rule that decides "assessed or not" is testable without a screen.
