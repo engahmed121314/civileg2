@@ -87,7 +87,10 @@ class FrameColumnDesignTest {
     private fun designAll(
         member: FrameMember,
         env: MemberForceEnvelope?,
-        bracing: ColumnBracing = ColumnBracing.Braced
+        bracing: ColumnBracing = ColumnBracing.Braced,
+        // The minor axis is a second input. Tests about the in-plane axis declare it braced so they keep pinning the
+        // in-plane behaviour; the out-of-plane verdicts have their own tests below.
+        bracingMinor: ColumnBracing = ColumnBracing.Braced
     ): ConcreteMemberDesignResult {
         val members = if (member.id == 1) portalMembers().map { if (it.id == 1) member else it } else listOf(member)
         val zero = MemberForceEnvelope(
@@ -108,6 +111,7 @@ class FrameColumnDesignTest {
             code = DesignCode.ECP,
             envelopes = envelopes,
             nodes = nodes(),
+            bracingMinor = bracingMinor,
             bracing = bracing
         ).first { it.memberId == member.id }
     }
@@ -433,7 +437,9 @@ class FrameColumnDesignTest {
 
     @Test
     fun `every code designs the column through its own engine`() {
-        val member = columnMember()
+        // 500 x 500: on a 3 m storey lambda_b = 3000 / (500 / root12) = 20.8, inside the 22 that the American and Saudi
+        // routes allow before the page, which magnifies one axis, refuses to design the other one.
+        val member = columnMember(ConcreteSectionProps(500.0, 500.0, 30.0, 420.0, 50.0))
         val env = envelope(pair("1.2DL + 1.6LL", m = 60.0, compression = 900.0))
         for (code in DesignCode.values()) {
             val col = FrameColumnDesigner.design(
@@ -444,5 +450,57 @@ class FrameColumnDesignTest {
             assertTrue("$code must produce ties", col.tiesDia > 0.0)
             assertTrue("$code must reach a verdict", col.isSafe || col.warnings.isNotEmpty())
         }
+    }
+
+    // ── 4. The out-of-plane direction is declared, checked, or the member carries no verdict ───────────────────
+
+    @Test
+    fun `an unbraced out-of-plane direction makes a short in-plane column not safe`() {
+        val member = columnMember()
+        val env = envelope(pair("1.4DL + 1.6LL", m = 40.0, compression = 800.0))
+        val braced = FrameColumnDesigner.design(
+            member, nodes(), env, slenderness(SlendernessClass.Short, lambda = 9.0, he = 2700.0), DesignCode.ECP,
+            ColumnBracing.Braced, ColumnBracing.Braced
+        )!!
+        val unbracedMinor = FrameColumnDesigner.design(
+            member, nodes(), env, slenderness(SlendernessClass.Short, lambda = 9.0, he = 2700.0), DesignCode.ECP,
+            ColumnBracing.Braced, ColumnBracing.Unbraced
+        )!!
+
+        // Minor axis, unbraced: He = Ho [1.0 + 0.15 (2 + 2)] = 4800 mm (Eq 6-34a), lambda_b = 4800 / 300 = 16.0,
+        // short limit 10 (Table 6-7). The in-plane axis is short at lambda = 9.0, so this is the only slenderness there is.
+        assertEquals(4800.0, unbracedMinor.heOutOfPlaneMm, 1e-6)
+        assertEquals(16.0, unbracedMinor.lambdaOutOfPlane, 1e-6)
+        assertEquals(10.0, unbracedMinor.outOfPlaneShortLimit, 1e-9)
+        assertEquals(23.0, unbracedMinor.outOfPlaneMaxLimit, 1e-9)
+        assertTrue(unbracedMinor.outOfPlaneSlender)
+        // Madd_b = 800 x 16^2 x 300 / 2000 / 1000 = 30.72 kN.m (Eq 6-36 with Eq 6-37 on the section width)
+        assertEquals(30.72, unbracedMinor.maddOutOfPlaneKnM, 0.01)
+        assertEquals(ColumnBracing.Unbraced, unbracedMinor.outOfPlaneBracing)
+        assertEquals(ColumnBracing.Braced, unbracedMinor.inPlaneBracing)
+        assertTrue(unbracedMinor.codeNotes.any { it.contains("6-34") })
+        assertTrue(unbracedMinor.warnings.any { it.contains("Table 6-7") })
+        assertFalse("a slender minor axis may not leave a green card", unbracedMinor.isSafe)
+        assertEquals("the in-plane design moment is not the minor-axis one", unbracedMinor.maddKnM, 0.0, 1e-9)
+
+        // Same column, minor axis braced: He = Ho [0.7 + 0.05 (2 + 2)] = 2700 mm (Eq 6-33a), lambda_b = 9.0, limit 15.
+        assertEquals(2700.0, braced.heOutOfPlaneMm, 1e-6)
+        assertEquals(9.0, braced.lambdaOutOfPlane, 1e-6)
+        assertEquals(15.0, braced.outOfPlaneShortLimit, 1e-9)
+        assertFalse(braced.outOfPlaneSlender)
+        assertEquals(0.0, braced.maddOutOfPlaneKnM, 1e-9)
+        assertEquals("the in-plane axis does not move with the other declaration", braced.lambda, unbracedMinor.lambda, 1e-9)
+    }
+
+    @Test
+    fun `a minor axis above 22 issues no design where the page magnifies one axis`() {
+        val member = columnMember()
+        val env = envelope(pair("1.2DL + 1.6LL", m = 60.0, compression = 900.0))
+        // 3 m storey, 300 x 300: lambda_b = 3000 / (300 / root12) = 34.6, above the 22 of 6.2.5.
+        val col = FrameColumnDesigner.design(member, nodes(), env, null, DesignCode.ACI, ColumnBracing.Braced)!!
+        assertFalse("an uncheckable direction may not read as a passed one", col.assessed)
+        assertTrue(col.reason.contains("22"))
+        assertEquals(0.0, col.asProvidedMm2, 1e-9)
+        assertEquals(0.0, col.maddOutOfPlaneKnM, 1e-9)
     }
 }
