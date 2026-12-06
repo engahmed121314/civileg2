@@ -494,6 +494,8 @@ class CalculatorEngine @Inject constructor(
         /** Wall bars by direction (rectangular: vertical = main, horizontal = distribution; circular: horizontal = hoop). */
         val wallVerticalBar: ReinforcementBar = ReinforcementBar(),
         val wallHorizontalBar: ReinforcementBar = ReinforcementBar(),
+        /** Steel for the top face of the base slab where the engine designs one; empty when it designs a single layer. */
+        val baseTopBar: ReinforcementBar = ReinforcementBar(),
         /** False when part of the tank is outside the sourced scope (NOT ASSESSED). [isSafe] = no supported check failed. */
         val codeAcceptanceComplete: Boolean = true,
         /** Designer confirmed the floor is a slab on four wall lines (ECP rectangular elevated tank only). */
@@ -3408,6 +3410,9 @@ class CalculatorEngine @Inject constructor(
             coverMm = res.coverMm.takeIf { it > 0.0 } ?: 50.0,  // ECP rectangular: Table 4-13; otherwise MIN_COVER of ACITank/SBCTank/circular
             wallVerticalBar = if (isCircularWall) tiesBar else wallBar,
             wallHorizontalBar = if (isCircularWall) wallBar else tiesBar,
+            baseTopBar = res.baseTopReinforcement?.let {
+                ReinforcementBar(diameter = it.barDiameter.toInt(), spacing = it.spacing, numBars = 0)
+            } ?: ReinforcementBar(),
             warnings = res.warnings,
             warningsEn = res.warningsEn
         )
