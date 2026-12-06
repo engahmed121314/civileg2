@@ -429,8 +429,20 @@ fun TankScreen(
                 if (res.calculationSteps.isNotEmpty()) {
                     item { CalculationStepsCard(res.calculationSteps, title = stringResource(R.string.tk_calc_steps)) }
 
-                    // Not issued: generator omits horizontal wall bars and the top base layer (unverified, incomplete).
-                    val bbsEntries = emptyList<com.civileg.app.domain.calculations.utils.BbsEntry>()
+                    // The tank bar schedule, from the bars the design chose and cut with the cover the design used.
+                    // Rectangular only: the circular hoop/radial layout is not modelled, so a circular tank issues no
+                    // schedule rather than a wrong one.
+                    val bbsEntries = if (res.type.name.contains("CIRCULAR")) {
+                        emptyList<com.civileg.app.domain.calculations.utils.BbsEntry>()
+                    } else {
+                        runCatching {
+                            com.civileg.app.domain.calculations.utils.BbsGenerator.generateTankBbs(
+                                mark = "T1",
+                                result = res,
+                                coverMm = res.coverMm.takeIf { it > 0.0 } ?: 50.0
+                            )
+                        }.getOrDefault(emptyList())
+                    }
                     if (bbsEntries.isNotEmpty()) {
                         item { BbsTableCard(bbsEntries, title = stringResource(R.string.tk_bbs_title)) }
                     }
