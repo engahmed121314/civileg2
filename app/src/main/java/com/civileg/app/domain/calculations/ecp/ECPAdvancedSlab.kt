@@ -56,13 +56,17 @@ class ECPAdvancedSlab {
         val deflectionCheck = checkSlabDeflection(slabType, fy, fcu)
         
         // التحقق من القص الاختراقي (Punching Shear) للبلاطات المسطحة
-        val punchingCheck = if (slabType is SlabType.FlatPlate || slabType is SlabType.FlatSlab) {
-            checkPunchingShear(slabType, fcu, totalLoad)
-        } else null
+        // Punching only exists for a column-supported panel, and only from entered geometry: no default panel, no default column.
+        val punchingCheck = when (slabType) {
+            is SlabType.FlatPlate -> checkPunchingShear(slabType.panelLength * slabType.panelWidth, slabType.columnSize, slabType.thickness, fcu, totalLoad)
+            is SlabType.FlatSlab -> checkPunchingShear(slabType.panelLength * slabType.panelWidth, slabType.columnSize, slabType.thickness + slabType.dropPanelThickness, fcu, totalLoad)
+            else -> null
+        }
         
         // حساب الكميات
         val concreteVolume = calculateConcreteVolume(slabType)
         val formworkArea = calculateFormworkArea(slabType)
+        formworkNote(slabType)?.let { codeNotes.add(it) }
         
         // تحليل المخزون
         val inventoryAnalysis = inventory?.let { inv ->
@@ -77,7 +81,11 @@ class ECPAdvancedSlab {
         if (flexureResult.warnings.isNotEmpty()) warnings.addAll(flexureResult.warnings)
         if (!shearCheck.isSafe) warnings.add("⚠️ Slab shear capacity exceeded!")
         if (!deflectionCheck.isSafe) warnings.add("⚠️ Deflection limit exceeded! Increase thickness.")
-        if (punchingCheck?.isSafe == false) warnings.add("⚠️ Punching shear failure! Increase thickness or use shear reinforcement")
+        punchingCheck?.let { p ->
+            warnings.addAll(p.warnings)
+            // A refusal carries its own reason above; the failure line is only for a real, positive demand.
+            if (!p.isSafe && p.appliedShear > 0.0) warnings.add("⚠️ Punching shear failure! Increase thickness or use shear reinforcement")
+        }
         
         codeNotes.add(getCodeReference(slabType))
         
@@ -260,54 +268,74 @@ class ECPAdvancedSlab {
         return (area * thickness) / 1000.0
     }
 
+    /**
+     * Formwork area in m2, from entered geometry only. It reaches the BOQ as a quantity, so a kind whose area cannot be formed
+     * from what the page collects returns 0.0 and [formworkNote] says so instead of the row carrying a number.
+     */
     private fun calculateFormworkArea(slab: SlabType): Double {
-        val baseArea = when (slab) {
+        return when (slab) {
             is SlabType.Solid -> slab.shortSpan * slab.longSpan
             is SlabType.OneWay -> slab.span * slab.width
             is SlabType.TwoWay -> slab.shortSpan * slab.longSpan
-            is SlabType.Hordi -> slab.span * 10.0
-            is SlabType.Waffle -> slab.shortSpan * slab.longSpan * 1.5
-            else -> 100.0
-        }
-        return baseArea
-    }
-
-    private fun checkPunchingShear(slab: SlabType, fcu: Double, totalLoad: Double): PunchingShearCheckResult {
-        val thickness = when (slab) {
-            is SlabType.FlatPlate -> slab.thickness
-            is SlabType.FlatSlab -> slab.thickness + slab.dropPanelThickness
-            else -> 200.0
-        }
-        val d = thickness - 20.0 - 10.0  // effective depth
-        
-        val columnSide = when (slab) {
-            is SlabType.FlatPlate -> slab.columnSize
-            is SlabType.FlatSlab -> slab.columnSize
-            else -> 400.0
-        }
-        
-        // محيط الاختراق عند بعد d/2 من وجه العمود (ECP 203 البند 4-3-2)
-        val criticalPerimeter = 2.0 * (columnSide + columnSide) + 4.0 * d  // bo = 2(c1+c2) + 4d
-        
-        // القوة القاطعة: Vu = qu × (المنطقة - منطقة الاختراق) ≈ qu × panel area
-        val panelArea = when (slab) {
             is SlabType.FlatPlate -> slab.panelLength * slab.panelWidth
             is SlabType.FlatSlab -> slab.panelLength * slab.panelWidth
-            else -> 36.0  // 6m × 6m تقريبي
+            is SlabType.PostTensioned -> slab.shortSpan * slab.longSpan
+            is SlabType.Precast -> slab.length * slab.width
+            is SlabType.Waffle -> slab.shortSpan * slab.longSpan      // soffit area; the old x1.5 had no stated basis
+            is SlabType.Hordi -> 0.0                                  // no width is entered for the Hordi kind
         }
-        val qu = totalLoad  // kN/m² (حمولة التصميم لكل م²)
-        val punchingArea = (columnSide + d) * (columnSide + d) / 1e6  // m²
-        val netArea = panelArea / 1e6 - punchingArea  // m²
-        val Vu = qu * netArea  // kN
-        
-        // ضغط القص المطبق: vp = Vu / (bo × d)
+    }
+
+    /** The formwork row's explanation when the area could not be computed, else null. */
+    private fun formworkNote(slab: SlabType): String? = when (slab) {
+        is SlabType.Hordi -> "Formwork: NOT COMPUTED. The Hordi kind collects the span and the rib geometry but no width, so no formwork area can be formed / الشدات غير محسوبة: نوع الهوردي لا يحتوي على عرض"
+        is SlabType.Waffle -> "Formwork: soffit area, span x span. Waffle pans and edge forms are not included, and the previous x1.5 uplift is removed"
+        else -> null
+    }
+
+    private fun checkPunchingShear(
+        panelAreaM2: Double,
+        columnSideMm: Double,
+        thicknessMm: Double,
+        fcu: Double,
+        qu: Double
+    ): PunchingShearCheckResult {
+        // Every value here is entered: the panel from the page, the column from the page, the thickness of the kind.
+        val d = thicknessMm - 20.0 - 10.0  // effective depth
+        // محيط الاختراق عند بعد d/2 من وجه العمود (ECP 203 البند 4-3-2)
+        val criticalPerimeter = 2.0 * (columnSideMm + columnSideMm) + 4.0 * d  // bo = 2(c1+c2) + 4d
+        val criticalAreaM2 = (columnSideMm + d) * (columnSideMm + d) / 1e6     // m², inside the critical perimeter
+        val reference = "ECP 203: Section 4-3-2 (Punching Shear)"
+
+        // A panel that does not exceed the critical area gives a negative net area, hence a negative demand, and a negative
+        // demand would read as a pass. It is refused by name instead: there is no punching check to make on this geometry.
+        if (panelAreaM2 <= criticalAreaM2) {
+            return PunchingShearCheckResult(
+                appliedShear = 0.0,
+                shearCapacity = 0.0,
+                utilizationRatio = 0.0,
+                isSafe = false,
+                criticalPerimeter = criticalPerimeter,
+                shearHeadsRequired = false,
+                codeReference = reference,
+                warnings = listOf(
+                    String.format(
+                        java.util.Locale.US,
+                        "Punching: the entered panel %.2f m2 does not exceed the critical area %.2f m2 around a %.0f mm column (d = %.0f mm), so no punching demand can be formed and the check is refused / مساحة البلاطة %.2f م2 لا تتجاوز المساحة الحرجة %.2f م2 حول عمود %.0f مم، لذلك لا يمكن تكوين قوة اختراق والفحص مرفوض",
+                        panelAreaM2, criticalAreaM2, columnSideMm, d, panelAreaM2, criticalAreaM2, columnSideMm
+                    )
+                )
+            )
+        }
+
+        val netArea = panelAreaM2 - criticalAreaM2          // m²
+        val Vu = qu * netArea                               // kN
         val shearStress = (Vu * 1000.0) / (criticalPerimeter * d)  // N/mm² = MPa
-        
+
         // قدرة قص الاختراق: qp = 0.316 × √(fcu/γc) (ECP 203 البند 4-3-2)
         val capacity = 0.316 * sqrt(fcu / 1.5)  // MPa
-        
         val isSafe = shearStress <= capacity
-        
+
         return PunchingShearCheckResult(
             appliedShear = Vu,
             shearCapacity = capacity * criticalPerimeter * d / 1000.0,  // kN
@@ -315,7 +343,7 @@ class ECPAdvancedSlab {
             isSafe = isSafe,
             criticalPerimeter = criticalPerimeter,
             shearHeadsRequired = shearStress > capacity,
-            codeReference = "ECP 203: Section 4-3-2 (Punching Shear)",
+            codeReference = reference,
             warnings = if (!isSafe) listOf(String.format("قص الاختراق %.2f MPa > %.2f MPa - زِد السمك أو أضف رأس عمود", shearStress, capacity)) else emptyList()
         )
     }
@@ -389,8 +417,11 @@ class ECPAdvancedSlab {
         val effectiveDepth = totalThickness - 20.0 - 6.0  // cover + bar/2
 
         // عزم الانحناء (بسيط: بسيط الدعم أو مستمر)
-        val span_m = slab.length / 1000.0
-        val width_m = slab.width / 1000.0
+        // The page's dimensions are in metres and the span direction is an entered fact: the plank spans one dimension and is
+        // loaded over the other. Before, the length was always the span and both were divided by 1000, so a 6.0 m x 1.2 m plank
+        // was designed as a 0.006 m span loaded over 0.0012 m.
+        val span_m = if (slab.spanDirection == PrecastSpanDirection.LENGTH) slab.length else slab.width
+        val width_m = if (slab.spanDirection == PrecastSpanDirection.LENGTH) slab.width else slab.length
         val loadPerMeter = totalLoad * width_m  // kN/m
 
         // عزم للبساطة: M = wL²/8
@@ -524,7 +555,7 @@ class ECPAdvancedSlab {
             is SlabType.Hordi -> slab.span
             is SlabType.Waffle -> slab.shortSpan
             is SlabType.PostTensioned -> slab.shortSpan
-            is SlabType.Precast -> slab.length
+            is SlabType.Precast -> if (slab.spanDirection == PrecastSpanDirection.LENGTH) slab.length else slab.width
         }
         
         val span_m = span / 1000.0

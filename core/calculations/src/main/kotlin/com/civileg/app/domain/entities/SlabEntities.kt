@@ -103,7 +103,9 @@ sealed class SlabType(val displayName: String, val codeReference: String) : Parc
         val width: Double,
         val length: Double,
         val toppingThickness: Double,
-        val prestressType: PrestressType
+        val prestressType: PrestressType,
+        /** Which entered dimension the plank spans between bearings; the other one is the loaded width. An entered fact, not an assumption. */
+        val spanDirection: PrecastSpanDirection = PrecastSpanDirection.LENGTH
     ) : SlabType("Precast Slab", "ACI 318-16 / PCI Design Handbook")
 }
 
@@ -112,6 +114,12 @@ enum class TendonType(val displayName: String) : Parcelable { BONDED("Bonded"), 
 
 @Parcelize
 enum class PrestressType(val displayName: String) : Parcelable { PRETENSIONED("Pretensioned"), POSTTENSIONED("Post-tensioned") }
+
+@Parcelize
+enum class PrecastSpanDirection(val displayName: String) : Parcelable {
+    LENGTH("Spans the length, loaded over the width"),
+    WIDTH("Spans the width, loaded over the length")
+}
 
 @Parcelize
 data class SlabSupportConditions(
