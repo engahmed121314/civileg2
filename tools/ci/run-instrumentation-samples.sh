@@ -58,4 +58,13 @@ if [ -z "${SWEEP_SHARD:-}" ]; then
     done
   done
   test -s app/build/drawing-samples/stair/design-page.png && test -s app/build/drawing-samples/stair/exported-report.pdf
+  # Wind load and concrete mix page evidence: these artifacts must exist, or the run fails.
+  for f in \
+    windload/windload-screen.png windload/windload-result.txt windload/windload-inputs.txt \
+    windload/windload-report.pdf windload/windload-report-pdf.txt \
+    concretemix/concretemix-screen.png concretemix/concretemix-result.txt concretemix/concretemix-inputs.txt \
+    concretemix/concretemix-report.pdf concretemix/concretemix-report-pdf.txt
+  do
+    test -s "app/build/drawing-samples/$f" || { echo "missing page evidence: $f"; exit 1; }
+  done
 fi

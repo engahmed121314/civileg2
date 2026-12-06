@@ -1,0 +1,12 @@
+# Wind load and concrete mix page evidence: the artifacts these two pages must produce, or the run fails.
+# Append to tools/ci/run-instrumentation-samples.sh after the flat slab block at the end of the file.
+# The folder is pulled and unpacked before the TEST_EXIT check (tools/ci/run-instrumentation-samples.sh:21-27), so
+# these files are on disk even when another test in the same run fails.
+for f in \
+  windload/windload-screen.png windload/windload-result.txt windload/windload-inputs.txt \
+  windload/windload-report.pdf windload/windload-report-pdf.txt \
+  concretemix/concretemix-screen.png concretemix/concretemix-result.txt concretemix/concretemix-inputs.txt \
+  concretemix/concretemix-report.pdf concretemix/concretemix-report-pdf.txt
+do
+  test -s "app/build/drawing-samples/$f" || { echo "missing page evidence: $f"; exit 1; }
+done
