@@ -2842,7 +2842,7 @@
     <string name="stp_bearing" formatted="false">Bearing Pressure</string>
     <string name="stp_shear_key" formatted="false">Add shear key</string>
     <string name="stp_with_min" formatted="false">with minimum</string>
-    <string name="strap_reactions_label">Reactions (R1, R2)</string>
+    <string name="strap_reactions_label">Reactions R1, R2 (strap-adjusted)</string>
     <string name="strap_design_unsafe">⚠ Design Unsafe - Check dimensions</string>
     <string name="stp_col_strip_m" formatted="false">Column Strip Moment</string>
     <string name="stp_col_strip_s" formatted="false">Column Strip Steel</string>

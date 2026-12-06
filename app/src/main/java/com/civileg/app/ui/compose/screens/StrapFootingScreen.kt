@@ -467,7 +467,11 @@ fun StrapFootingResultCard(res: CalculatorEngine.StrapFootingResult) {
             
             Spacer(Modifier.height(8.dp))
             
-            ResultRow(stringResource(R.string.strap_reactions_label), "${res.reactions.first.toInt()}, ${res.reactions.second.toInt()} kN")
+            // Stated, not truncated: these are the strap-adjusted reactions, not the entered column loads.
+            ResultRow(
+                stringResource(R.string.strap_reactions_label),
+                com.civileg.app.utils.StrapFootingRows.reactions(res.reactions.first, res.reactions.second)
+            )
             
             Spacer(Modifier.height(8.dp))
             
