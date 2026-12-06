@@ -57,9 +57,6 @@ class ECPTank : TankDesign {
 
         private const val GAMMA_Q_WATER = 1.4 // ECP 203-2025 §3-2-1-1 Eq 3-3 note (printed 3-3): للسوائل المحصورة داخل عناصر محددة الأبعاد مثل الخزانات تُستبدل 1.60E بالقيمة 1.40E
 
-        /** الحد الأدنى لتسليح قطاعات الشد — ECP 203-2025 printed 6-61: 0.80% صلب طري / 0.40% عالي المقاومة */
-        internal fun minRhoTension(fy: Double): Double = if (fy <= 300.0) 0.008 else 0.004
-
         /**
          * نسبة تسليح وجه الشد في الانحناء، البند 6-2-5-6-1: 0.25% للصلب الطري، و0.15% عند fcu ≤ 30 و0.18% عند fcu ≥ 40
          * للصلب عالي المقاومة باستيفاء خطي بينهما. درجة بين العمودين تأخذ عمود الصلب الطري (الحد الأحفظ).
@@ -386,8 +383,17 @@ class ECPTank : TankDesign {
             d * 0.7
         }
         var asVerticalRequired = Mu_Nmm / (fs * leverArm)
-        val asMin = minRhoTension(fy) * b * wallThickness
-        asVerticalRequired = max(asVerticalRequired, asMin * 0.6)
+        // الحد الأدنى للتسليح الرأسي: نسبة وجه الشد في الانحناء (البند 6-2-5-6-1)، وحد الجدران الخرسانية في القسم
+        // الثالث لكل وجه واتجاه (البند 4-3-4-7 (هـ)(1))، ولا تقل عن نصف النسبة الكلية 0.40% (البند 6-2-5-6-1)
+        val rhoVertBending = tensionFaceRatio(fy, fcu)
+        val rhoVertSection3 = rhoMinSection3(wallThickness)
+        val rhoMinVertical = maxOf(rhoVertBending, rhoVertSection3, 0.0020)
+        asVerticalRequired = max(asVerticalRequired, rhoMinVertical * b * wallThickness)
+        val verticalMinSource = when {
+            rhoVertSection3 >= maxOf(rhoVertBending, 0.0020) -> "the water-retaining wall minimum of clause 4-3-4-7 (e)(1)"
+            rhoVertBending >= 0.0020 -> "the bending tension-face ratio of clause 6-2-5-6-1"
+            else -> "half the 0.40% total vertical ratio of clause 6-2-5-6-1"
+        }
         val (vertBarDia, vertSpacing) = selectBarsSafeECP(asVerticalRequired)
         val vertBarsPerMeter = ceil(1000.0 / vertSpacing).toInt()
 
@@ -452,7 +458,7 @@ class ECPTank : TankDesign {
         codeNotes.add("Max Hoop Tension T = γw×H×R = ${String.format("%.1f", maxHoopTension)} kN/m")
         codeNotes.add("Hoop minimum ρmin = ${"%.3f".format(rhoMinHoop * 100)}% of b·t per face, from ${if (rhoSection3 >= rhoHalfHorizontal) "the water-retaining wall minimum" else "half the horizontal total"}; ${if (hoopMinGoverned) "the minimum governs the hoop area" else "the hoop tension governs the hoop area"}")
         codeNotes.add("Hoop: ${hoopBarsPerMeter}Ø${hoopBarDia.toInt()} @ ${hoopSpacing.toInt()}mm, service stress ${String.format("%.1f", steelStress)} / ${String.format("%.1f", fsAllowable)} MPa")
-        codeNotes.add("Vertical: ${vertBarsPerMeter}Ø${vertBarDia.toInt()} @ ${vertSpacing.toInt()}mm")
+        codeNotes.add("Vertical: ${vertBarsPerMeter}Ø${vertBarDia.toInt()} @ ${vertSpacing.toInt()}mm, minimum ρmin = ${"%.3f".format(rhoMinVertical * 100)}% of b·t per face from $verticalMinSource")
 
         if (!isCrackSafe) {
             warnList += Warn("التسليح الحلقي الموجود أقل من المطلوب - راجع الاختيار", "Provided hoop reinforcement is less than required - review the selection")
