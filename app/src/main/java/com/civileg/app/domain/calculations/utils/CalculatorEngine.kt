@@ -2491,7 +2491,10 @@ class CalculatorEngine @Inject constructor(
                         "Support condition: not declared. The analysis is the simply-supported one-way strip (M+ = wl²/8, ECP 203-2025 Eq 6-4a); the Table 4-10 deflection waiver is off and the 6-2-1-2-1 minimum thickness keeps its simply-supported value. No support top steel is designed"
                     else "Support condition (declared): ${com.civileg.app.domain.calculations.base.SolidSlabDeemedToSatisfy.label(supportCondition)}. It drives the Table 4-10 deflection waiver (clear span/t 25/28/31, Eq 4-81, printed 4-60), the 6-2-1-2-1 minimum thickness (L/30, L/35, L/40, printed 6-4) and the crank ends. The ANALYSIS is still the simply-supported one-way strip: M+ = wl²/8 (Eq 6-4a) and NO support negative moment is designed (Eq 6-4b/6-4c are not implemented), so no support top steel follows from this selection"
                 )
-                if (defl != null) add("Deflection: " + (if (defl.exempt) "check exempt, " else "check required, NOT ASSESSED, ") + defl.text)
+                // Two whole sentences: what happened to the check, then the engine's own line with its
+                // clause and numbers. The verdict word is gone and the clause is not duplicated here.
+                if (defl != null) add("Deflection: " + (if (defl.exempt) "check exempt. " else "check required. ") +
+                    defl.text.trim().replaceFirstChar { it.uppercase() }.trimEnd('.') + ".")
                 if (crack != null) add("Cracking: " + crack.text)
                 if (sbcAci) {
                     add("Code basis: SBC 304-CR-2018 clause numbers as printed" + (if (domainCode == DesignCode.ACI) ". ACI 318-14 evaluated from SBC 304-CR-18 text (SBC adopts ACI 318-14 clause for clause); anything SBC does not print is NOT ASSESSED" else ""))
@@ -2524,7 +2527,7 @@ class CalculatorEngine @Inject constructor(
                     stepNumber = 3, title = if (sbcAci) "Deflection exemption (Table 7.3.1.1)" else "Minimum Thickness",
                     formula = if (sbcAci) "h ≥ l/20·(0.4 + fy/700) exempts the deflection calculation (7.3.1.1, 7.3.1.1.1)" else "ts ≥ hmin (code deflection limit)",
                     formulaWithValues = "ts = ${"%.0f".format(ts)} mm vs hmin = ${"%.0f".format(declaredMinT)} mm",
-                    result = if (sbcAci) (if (defl.exempt) "exempt" else "NOT ASSESSED (deflection calculation required)") else if (thicknessSafe) "OK" else "Thickness insufficient", unit = "mm",
+                    result = if (sbcAci) (if (defl.exempt) "exempt" else "not exempt: the calculated deflection limits of 7.3.2 apply") else if (thicknessSafe) "OK" else "Thickness insufficient", unit = "mm",
                     codeReference = ref, isPass = thicknessSafe,
                     status = if (sbcAci && !defl.exempt) StepStatus.WARNING else if (thicknessSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
                 ),

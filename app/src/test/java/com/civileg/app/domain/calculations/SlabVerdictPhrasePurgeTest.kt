@@ -1,0 +1,66 @@
+package com.civileg.app.domain.calculations
+
+import com.civileg.app.domain.calculations.utils.CalculatorEngine
+import com.civileg.app.domain.entities.DesignCode
+import io.mockk.mockk
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * The phrase "NOT ASSESSED" is not shown to a user anywhere. On the solid slab it lived in two places
+ * besides the check name: the serviceability note line and step 3's result. Both now state what the
+ * clause says - the check is required and the exemption did not hold, so the calculated deflection
+ * limits apply - instead of a verdict word.
+ */
+class SlabVerdictPhrasePurgeTest {
+
+    private val engine = CalculatorEngine(mockk(relaxed = true))
+
+    private fun slab(code: DesignCode) = engine.designSlab(
+        lx = 6.0, ly = 6.0, deadLoad = 4.0, liveLoad = 3.0,
+        fcu = 30.0, fy = 360.0, ts = 220.0, preferredDiameter = 16,
+        code = code, type = CalculatorEngine.SlabType.SOLID,
+        dropPanelThickness = 280.0, columnSize = 500.0, prestressForce = 1500.0
+    )
+
+    @Test
+    fun noNoteOrStepOnTheSolidSlabCarriesTheBannedPhrase() {
+        listOf(DesignCode.ECP, DesignCode.SBC, DesignCode.ACI).forEach { code ->
+            val result = slab(code)
+            result.suggestions.forEach { note ->
+                assertFalse("$code note carries the banned phrase: $note", note.contains("NOT ASSESSED"))
+            }
+            result.calculationSteps.forEach { step ->
+                assertFalse("$code step ${step.stepNumber} result: ${step.result}", step.result.contains("NOT ASSESSED"))
+                assertFalse("$code step ${step.stepNumber} formula: ${step.formula}", step.formula.contains("NOT ASSESSED"))
+                assertFalse("$code step ${step.stepNumber} title: ${step.title}", step.title.contains("NOT ASSESSED"))
+            }
+        }
+    }
+
+    @Test
+    fun theDeflectionNoteReadsAsWholeSentences() {
+        listOf(DesignCode.ECP, DesignCode.SBC, DesignCode.ACI).forEach { code ->
+            val notes = slab(code).suggestions.filter { it.startsWith("Deflection: ") }
+            assertTrue("$code must print the deflection note", notes.isNotEmpty())
+            notes.forEach { note ->
+                assertTrue(
+                    "$code: the note must be the status sentence plus the engine's own sentence: $note",
+                    Regex("^Deflection: check (required|exempt)\\. .+\\.$").matches(note)
+                )
+            }
+        }
+    }
+
+    @Test
+    fun theClauseTakesThePlaceOfTheVerdict() {
+        listOf(DesignCode.SBC, DesignCode.ACI).forEach { code ->
+            val step = slab(code).calculationSteps.first { it.title.contains("Deflection exemption") }
+            assertTrue("$code step 3 must name the clause that follows: ${step.result}", step.result.contains("7.3.2"))
+        }
+        val ecp = slab(DesignCode.ECP)
+        assertTrue("the ECP note must name its clause",
+            ecp.suggestions.any { it.startsWith("Deflection: ") && it.contains("4-3-1-3-1") })
+    }
+}
