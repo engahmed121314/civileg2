@@ -175,8 +175,29 @@ class TankViewModel @Inject constructor(
             drawing = buildDxfDrawing(),
             baseName = "Tank",
             scope = viewModelScope,
+            // The same schedule and the same disclosure line the page and the PDF carry: the DXF used to be a
+            // drawing with no schedule on it at all.
+            bbsEntries = tankBbsEntries(),
+            bbsNotes = com.civileg.app.domain.calculations.utils.BbsGenerator.tankBbsNotes(false),
             onComplete = onComplete
         )
+    }
+
+    /**
+     * The tank bar schedule, from the bars the design chose and cut with the cover the design used.
+     * Rectangular only: the circular hoop/radial layout is not modelled, so a circular tank issues no schedule
+     * rather than a wrong one. Empty when the design cannot be scheduled (no recorded cover, no horizontal bars).
+     */
+    private fun tankBbsEntries(): List<com.civileg.app.domain.calculations.utils.BbsEntry> {
+        val res = _result.value ?: return emptyList()
+        if (res.type.name.contains("CIRCULAR")) return emptyList()
+        return runCatching {
+            com.civileg.app.domain.calculations.utils.BbsGenerator.generateTankBbs(
+                mark = "T1",
+                result = res,
+                coverMm = res.coverMm
+            )
+        }.getOrDefault(emptyList())
     }
 
     fun exportToPdf(context: Context, onComplete: (File?) -> Unit) {
@@ -267,17 +288,7 @@ class TankViewModel @Inject constructor(
                     // The tank bar schedule, from the bars the design chose and cut with the cover the design used.
                     // Rectangular only: the circular hoop/radial layout is not modelled, so a circular tank issues no
                     // schedule rather than a wrong one.
-                    bbsEntries = if (res.type.name.contains("CIRCULAR")) {
-                        emptyList<com.civileg.app.domain.calculations.utils.BbsEntry>()
-                    } else {
-                        runCatching {
-                            com.civileg.app.domain.calculations.utils.BbsGenerator.generateTankBbs(
-                                mark = "T1",
-                                result = res,
-                                coverMm = res.coverMm
-                            )
-                        }.getOrDefault(emptyList())
-                    },
+                    bbsEntries = tankBbsEntries(),
                     // The same cut line the screen prints under the schedule: the PDF is English-only, so the EN twin.
                     bbsNotes = com.civileg.app.domain.calculations.utils.BbsGenerator.tankBbsNotes(false),
                     boqRows = BoqEstimator.tankRows(
