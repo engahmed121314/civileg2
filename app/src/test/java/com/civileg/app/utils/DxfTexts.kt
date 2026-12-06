@@ -56,3 +56,11 @@ internal fun List<DxfText>.printed(value: String): Boolean = any { it.value == v
  */
 internal fun List<DxfText>.sameRow(value: String, other: String): Boolean =
     filter { it.value == value }.any { a -> any { b -> b.value == other && b.y == a.y } }
+
+/**
+ * True when [value] and [other] are printed in the same column: the same x, so they belong to one vertical
+ * dimension chain. The vertical twin of [sameRow], and the reason both exist is the same: a number has to be
+ * bound to the chain it dimensions, not merely be somewhere on the sheet.
+ */
+internal fun List<DxfText>.sameColumn(value: String, other: String): Boolean =
+    filter { it.value == value }.any { a -> any { b -> b.value == other && b.x == a.x } }

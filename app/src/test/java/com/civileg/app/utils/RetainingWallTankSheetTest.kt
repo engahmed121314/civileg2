@@ -35,9 +35,26 @@ class RetainingWallTankSheetTest {
                 baseThicknessMm = 600.0, baseBars = ElementDxfDrawings.BarsPerM(16.0, 7)
             )
         )
-        assertTrue(s.contains("600"))      // base thickness dim, not the wall thickness
-        assertTrue(s.contains("4100"))     // 600 + 3500
-        assertTrue(s.contains("6250"))     // wall centreline span + one wall thickness
+        // Read as dimension texts, not as substrings: "600" occurs in the coordinates of every entity on the sheet,
+        // so a substring match was true of a sheet whose base thickness was never dimensioned.
+        val dims = dxfTexts(s).filter { it.layer == "DIMENSIONS" }
+        // 600 is the base thickness and 3500 the wall height above it: the two segments of the inner vertical chain,
+        // dimensioned at x0 - dim, so the two are printed in one column.
+        assertTrue(
+            "the base thickness 600 and the wall height 3500 must be dimension texts in one column. " +
+                "Dimension texts: ${dims.map { it.value }}",
+            dims.sameColumn("600", "3500")
+        )
+        // 4100 is that chain's overall dimension, 600 + 3500, drawn one step further out at x0 - dim x 2.4.
+        assertTrue(
+            "4100 must be a dimension text. Dimension texts: ${dims.map { it.value }}",
+            dims.printed("4100")
+        )
+        // 6250 = the 6000 span between wall centrelines plus one wall thickness of 250, on the horizontal chain.
+        assertTrue(
+            "6250 must be a dimension text of the horizontal chain. Dimension texts: ${dims.map { it.value }}",
+            dims.printed("6250")
+        )
     }
 
     @Test
@@ -125,7 +142,13 @@ class RetainingWallTankSheetTest {
         val rein = tank(ElementDxfDrawings.SheetView.REINFORCEMENT)
         assertEquals(3, setOf(all, sec, rein).size)
         assertFalse(sec.contains("BAR SHAPES"))
-        assertTrue(sec.contains("WATER LEVEL h=3200 mm") && sec.contains("FREEBOARD 300 mm") && sec.contains("31.4 kN/m2"))
+        // Three texts the section prints at the water line and the base. Each is asserted as a whole text entity, not
+        // as a substring: "31.4 kN/m2" alone would also be satisfied by "131.4 kN/m2".
+        val texts = dxfTexts(sec)
+        assertTrue("the section must print the water level", texts.printed("WATER LEVEL h=3200 mm"))
+        // Freeboard is the wall height less the water depth: 3500 - 3200 = 300.
+        assertTrue("the section must print the freeboard", texts.printed("FREEBOARD 300 mm"))
+        assertTrue("the section must print the base pressure", texts.printed("P AT BASE = 31.4 kN/m2"))
         assertTrue(sec.contains("WATER-STOP AT WALL-BASE JOINT"))
         assertTrue(rein.contains("BAR SHAPES") && !rein.contains("WATER LEVEL"))
         assertTrue(all.contains("BAR SHAPES") && all.contains("WATER LEVEL"))
