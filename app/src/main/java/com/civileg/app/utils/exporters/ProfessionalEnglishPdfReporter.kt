@@ -210,6 +210,18 @@ object ProfessionalEnglishPdfReporter {
         return dataCell(text, 9f, false, bg = bg, align = TextAlignment.LEFT)
     }
 
+    /**
+     * The section numbers of one report.
+     *
+     * A number is taken when a section is printed, so a report that prints no safety section runs 1, 2, 3, 4 for its
+     * BBS instead of 1, 2, 3, 6 - a gap in a filed sheet reads as a page that lost a section.
+     */
+    internal class SectionCounter {
+        private var last = 0
+        fun take(): Int = ++last
+        fun label(title: String): String = "${take()}. $title"
+    }
+
     private fun sectionTitle(title: String): Paragraph {
         return Paragraph().add(text(title, createBoldFont(), 13f, PRIMARY))
             .setTextAlignment(TextAlignment.LEFT)
@@ -274,8 +286,8 @@ object ProfessionalEnglishPdfReporter {
             .setTextAlignment(TextAlignment.CENTER))
     }
 
-    private fun addDesignParameters(document: Document, inputs: Map<String, String>) {
-        document.add(sectionTitle("1. Design Parameters"))
+    private fun addDesignParameters(document: Document, inputs: Map<String, String>, heading: String) {
+        document.add(sectionTitle(heading))
         document.add(separator())
 
         val table = Table(UnitValue.createPercentArray(floatArrayOf(45f, 55f))).useAllAvailableWidth()
@@ -292,8 +304,9 @@ object ProfessionalEnglishPdfReporter {
 
     private fun addCalculationMethodology(document: Document, designCode: String,
                                           reportType: ReportType,
-                                          steps: List<CalculationStep>) {
-        document.add(sectionTitle("2. Calculation Methodology & Verification"))
+                                          steps: List<CalculationStep>,
+                                          heading: String) {
+        document.add(sectionTitle(heading))
         document.add(separator())
         document.add(Paragraph().add(text("Applicable design basis: $designCode", createPdfFont(), 10f, SECONDARY)))
         document.add(emptyLine())
@@ -649,8 +662,8 @@ object ProfessionalEnglishPdfReporter {
         }
     }
 
-    private fun addResultsSection(document: Document, results: Map<String, String>) {
-        document.add(sectionTitle("3. Design Results"))
+    private fun addResultsSection(document: Document, results: Map<String, String>, heading: String) {
+        document.add(sectionTitle(heading))
         document.add(separator())
 
         // Some reports print every number in section 1 and the steps in section 2 and pass no results.
@@ -800,10 +813,10 @@ object ProfessionalEnglishPdfReporter {
         document.add(emptyLine())
     }
 
-    private fun addBbsSection(document: Document, rows: List<BbsRow>, incompleteReview: Boolean = false, bbsNotes: List<String> = emptyList()) {
+    private fun addBbsSection(document: Document, rows: List<BbsRow>, sectionNumber: Int, incompleteReview: Boolean = false, bbsNotes: List<String> = emptyList()) {
         if (rows.isEmpty()) return
         document.add(AreaBreak())
-        document.add(sectionTitle(if (incompleteReview) "6. Partial Bar Review Schedule" else "6. Bar Bending Schedule"))
+        document.add(sectionTitle(if (incompleteReview) "$sectionNumber. Partial Bar Review Schedule" else "$sectionNumber. Bar Bending Schedule"))
         document.add(separator())
 
         val table = Table(UnitValue.createPercentArray(floatArrayOf(12f, 12f, 9f, 9f, 9f, 20f, 14f, 15f)))
@@ -864,8 +877,8 @@ object ProfessionalEnglishPdfReporter {
         document.add(emptyLine())
     }
 
-    private fun addDrawingSection(document: Document, bitmap: Bitmap?, title: String, diagnostic: Boolean = false) {
-        document.add(sectionTitle(if(diagnostic) "Captured Screen Review" else "5. Engineering Drawing"))
+    private fun addDrawingSection(document: Document, bitmap: Bitmap?, title: String, diagnostic: Boolean = false, heading: String = "5. Engineering Drawing") {
+        document.add(sectionTitle(if (diagnostic) "Captured Screen Review" else heading))
         document.add(separator())
 
         if (bitmap == null) {
@@ -996,18 +1009,21 @@ object ProfessionalEnglishPdfReporter {
             document.add(AreaBreak())  // New page
 
             // 2. Design Parameters
-            addDesignParameters(document, inputs)
+            val sections = SectionCounter()
+            // The incomplete-review report is a different shape with its own numbering; the counter is the normal path's.
+            addDesignParameters(document, inputs, if (config.incompleteReview) "1. Design Parameters" else sections.label("Design Parameters"))
 
             // 3. Calculation Methodology
             if (config.incompleteReview) {
                 document.add(sectionTitle("2. Calculation Scope - Incomplete Review"))
                 document.add(Paragraph("Legacy engine results are not verified to the selected reference edition. No design compliance or construction detailing is issued."))
             } else {
-                addCalculationMethodology(document, designCode, reportType, calculationSteps)
+                addCalculationMethodology(document, designCode, reportType, calculationSteps,
+                    sections.label("Calculation Methodology & Verification"))
             }
 
             // 4. Results
-            addResultsSection(document, results)
+            addResultsSection(document, results, if (config.incompleteReview) "3. Design Results" else sections.label("Design Results"))
 
             // Input warnings sit with the numbers they are about, not in a note at the back.
             addInputWarnings(document, config.inputWarnings)
@@ -1024,10 +1040,12 @@ object ProfessionalEnglishPdfReporter {
                     addSafetyChecks(document, safetyChecks, false, false, "4.1 Failed Safety Checks")
                 }
             } else {
-                addSafetyChecks(document, safetyChecks, isSafe, config.assessmentPending)
+                // A section that will not be printed does not take a number.
+                val safetyHeading = if (printsSafetySection(safetyChecks)) sections.label("Safety Verification") else ""
+                addSafetyChecks(document, safetyChecks, isSafe, config.assessmentPending, safetyHeading)
             }
 
-            // 6. Engineering Drawing
+            // Engineering Drawing
             if (drawingBitmap != null) {
                 document.add(AreaBreak())
             }
@@ -1039,16 +1057,28 @@ object ProfessionalEnglishPdfReporter {
                     addDrawingSection(document,drawingBitmap,"Captured screen review - NOT FOR CONSTRUCTION",diagnostic=true)
                 }
             } else {
-                addDrawingSection(document, drawingBitmap, "$title - Engineering Detail")
+                // The drawing section prints its heading even with no image, so it always takes a number.
+                // The incomplete-review report keeps its own hard-coded numbering, which the counter has not reached.
+                addDrawingSection(
+                    document, drawingBitmap, "$title - Engineering Detail",
+                    heading = if (config.incompleteReview) "5. Engineering Drawing" else sections.label("Engineering Drawing")
+                )
             }
 
-            // 6. Bar Bending Schedule
-            addBbsSection(document, bbsRows, config.incompleteReview, config.bbsNotes)
+            // Bar Bending Schedule
+            addBbsSection(
+                document, bbsRows,
+                if (bbsRows.isEmpty()) 0 else if (config.incompleteReview) 6 else sections.take(),
+                config.incompleteReview, config.bbsNotes
+            )
 
             // Keep the diagnostic capture and quantity table as separate readable pages.
             if(config.includeDiagnosticDrawing && drawingBitmap != null && boqRows.isNotEmpty()) document.add(AreaBreak())
-            // 7. Bill of Quantities
-            addBoqSection(document, boqRows, config.incompleteReview, if (bbsRows.isEmpty()) 6 else 7)
+            // Bill of Quantities
+            addBoqSection(
+                document, boqRows, config.incompleteReview,
+                if (boqRows.isEmpty()) 0 else if (config.incompleteReview) (if (bbsRows.isEmpty()) 6 else 7) else sections.take()
+            )
 
             // 8. Site Photographs (optional)
             addPhotoGallery(document, photos)
