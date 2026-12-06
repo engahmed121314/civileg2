@@ -3546,6 +3546,7 @@
     <string name="strip_err_fields">راجع حقول القاعدة والتربة والخامات: كل حقل رقم أكبر من الصفر</string>
     <string name="strip_err_wall">أكمل بيانات الحائط (السمك، Pu، Ps) أو امسح الثلاثة</string>
     <string name="strip_end_pressure">ضغط الخدمة (الطرفين)</string>
+    <string name="strip_drawing_title">رسم القاعدة الشريطية</string>
     <string name="strip_steel">التسليح</string>
     <string name="strip_long_moments">العزوم الطولية</string>
     <string name="strip_transverse">عرضي (سفلي)</string>

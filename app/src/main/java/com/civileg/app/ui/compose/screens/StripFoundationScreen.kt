@@ -20,6 +20,7 @@ import com.civileg.app.domain.calculations.utils.StripFormParser
 import com.civileg.app.domain.calculations.utils.StripFootingEngine
 import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
 import com.civileg.app.ui.compose.components.drawings.DxfSheetView
+import com.civileg.app.ui.compose.components.drawings.InteractiveDrawingScreen
 import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
@@ -253,9 +254,30 @@ fun StripFoundationScreen(
                     }
                 }
                 item {
-                    val sheet = remember(res) { viewModel.buildDxfDrawing() }
+                    // Same chrome as the other drawing pages: the dark frame, the toolbar and one tab per view the sheet draws.
+                    // Every tab is a block the sheet really contains (plan, section along the strip, section A-A, detailing).
+                    var viewMode by remember { mutableStateOf(0) }
+                    val sheet = remember(res, viewMode) { viewModel.buildDxfDrawing(viewMode) }
                     if (sheet != null) {
-                        Box(modifier = Modifier.fillMaxWidth().height(520.dp)) { DxfSheetView(sheet, Modifier.fillMaxSize()) }
+                        InteractiveDrawingScreen(
+                            onExportDxf = { viewModel.exportToDxf(context) },
+                            title = stringResource(R.string.strip_drawing_title),
+                            subtitle = stringResource(R.string.footing_reinforcement_detail),
+                            drawingHeightDp = 520,
+                            // The detailing tab is last, so leaving it out never shifts another tab's index. It is offered
+                            // only when the schedule has a bar to draw: a tab that opens empty is not offered.
+                            viewModes = listOfNotNull(
+                                stringResource(R.string.drawing_view_all),
+                                stringResource(R.string.drawing_view_plan),
+                                stringResource(R.string.drawing_view_longitudinal),
+                                stringResource(R.string.drawing_view_cross_section),
+                                if (res.longitudinal.bottom.barDiameter > 0.0 || res.transverse.bars.barDiameter > 0.0) stringResource(R.string.view_reinforcement) else null
+                            ),
+                            selectedViewMode = viewMode,
+                            onViewModeChanged = { viewMode = it },
+                            designCode = res.code,
+                            drawingContent = { DxfSheetView(sheet, Modifier.fillMaxSize()) }
+                        )
                     }
                 }
                 item {
