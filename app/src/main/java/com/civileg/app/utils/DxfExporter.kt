@@ -565,9 +565,23 @@ class DxfExporter {
     fun appendBbsTable(entries: List<BbsEntry>) = appendBbsTableToBuffer(entries)
 
     private fun appendBbsTableToBuffer(entries: List<BbsEntry>, notes: List<String> = emptyList()) {
-        if (entries.isEmpty()) return
         val x = 0.0
         val rowHeight = 300.0
+        if (entries.isEmpty()) {
+            // No schedule: write the reason in the band the table would take, so the DXF says what the page says.
+            if (notes.isEmpty()) return
+            var noteY = -2500.0
+            addText(x + 50.0, noteY, "BAR BENDING SCHEDULE - NOT ISSUED", 210.0, "0_BBS_TABLE")
+            noteY -= rowHeight * 0.42
+            for (note in notes) {
+                for (line in wrapBbsNote(note, 90)) {
+                    addText(x + 50.0, noteY, line, 120.0, "0_BBS_TABLE")
+                    noteY -= rowHeight * 0.42
+                }
+                noteY -= rowHeight * 0.18
+            }
+            return
+        }
         var y = -2500.0
         val colWidths = doubleArrayOf(1200.0, 900.0, 900.0, 900.0, 800.0, 1600.0, 1400.0)
         val totalWidth = colWidths.sum()
