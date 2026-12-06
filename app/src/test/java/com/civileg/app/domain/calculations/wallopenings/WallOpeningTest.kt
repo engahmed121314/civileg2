@@ -3,6 +3,7 @@ package com.civileg.app.domain.calculations.wallopenings
 import com.civileg.app.domain.calculations.base.WallOpeningDesign
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -105,7 +106,7 @@ class WallOpeningTest {
     }
 
     // A real failing check outranks the incomplete label: overloaded shallow lintel.
-    // Mu = 200*1.05^2/8 = 27.56 kN.m > Mu,max = 0.196*25*250*161^2/1.5 = 21.17 kN.m (Eq. 4-4, Table 4-1).
+    // Mu = 200*1.05^2/8 = 27.56 kN.m > Mu,max = 0.189*25*250*161^2/1.5 = 20.41 kN.m (Eq. 4-4, Table 4-1).
     @Test
     fun ecpRealFailureOutranksUnconfirmedBasis() {
         val res = ECPWallOpening().design(baseInputs.copy(
@@ -210,5 +211,79 @@ class WallOpeningTest {
         assertTrue("steps must mention lintel depth", stepsText.contains("ارتفاع العتب"))
         assertTrue("steps must mention shear", stepsText.contains("القص"))
         assertTrue("steps must cite the effective-span clause", stepsText.contains("6-3-1-2"))
+    }
+
+    // Table 4-1 Rmax is read row by row from the shared limit: the page used to carry its own copy of the
+    // table whose last branch was `else -> 0.176`, so fy 500, 600 and 700 all took the 500 row and printed
+    // 0.176 as a tabulated value. Same section as the case above (b = 250, h = 200, first trial d = 161).
+    // Eq. 4-4: Mu,max = Rmax*fcu*b*d^2/gamma_c.
+    //   fy 500 -> Rmax 0.176: 0.176*25*250*161^2/1.5 = 19.01 kN.m
+    //   fy 600 -> Rmax 0.165: 0.165*25*250*161^2/1.5 = 17.82 kN.m
+    //   fy 700 -> Rmax 0.155: 0.155*25*250*161^2/1.5 = 16.74 kN.m
+    // The d below is the app's d, not the gross depth: 200 - 25 cover - 8 stirrup - 12/2 = 161 for a 200
+    // wall. A bare b x d check with no cover taken off (200 x 200, fcu 30) gives 28.16 / 26.40 / 24.80
+    // kN.m at the same three grades; that is the same formula on a deeper section, not a disagreement
+    // about Rmax, and the whole gap between the pairs is the cover.
+    @Test
+    fun ecpRmaxIsTheTabulatedRowAtItsOwnGrade() {
+        val beam = baseInputs.copy(wallThicknessMm = 250.0, openingHeightMm = 2000.0,
+            openingFromBaseMm = 800.0, loadAboveOpeningKNm = 200.0, loadBasisConfirmed = true)
+        val rows = listOf(500.0 to "0.176", 600.0 to "0.165", 700.0 to "0.155")
+        for ((fy, rmax) in rows) {
+            val res = ECPWallOpening().design(beam.copy(fy = fy))
+            assertEquals("BEAM", res.lintel!!.mode)
+            assertEquals(161.0, res.lintel!!.effectiveDepthMm, 1e-9)
+            val steps = res.calculationSteps.joinToString(" ")
+            assertTrue("fy $fy must print Rmax = $rmax", steps.contains("Rmax = $rmax"))
+            assertTrue("fy $fy must fail on the moment", res.status == WallOpeningDesign.Status.FAIL)
+        }
+        // The printed Mu,max follows the same row: 0.165*25*250*161^2/1.5 = 17.82 kN.m at fy 600,
+        // not the 19.01 kN.m the 500 row gives.
+        val steps600 = ECPWallOpening().design(beam.copy(fy = 600.0)).calculationSteps.joinToString(" ")
+        assertTrue("Mu,max at fy 600 must be 17.82",
+            steps600.contains("%.2f".format(17.82) + " ك.ن.م (Eq.4-4، Rmax = 0.165"))
+        assertFalse("Mu,max at fy 600 must not be the 500 row",
+            steps600.contains("%.2f".format(19.01) + " ك.ن.م (Eq.4-4، Rmax = 0.176"))
+    }
+
+    // Table 4-1 prints grades 240 to 700. A grade outside them has no Rmax row, so the page refuses it
+    // instead of designing on the nearest row: 0.176 at fy 800 understated the moment limit by 13.5%
+    // against the 700 row (0.155), and 0.214 at fy 200 was the highest row in the table.
+    // The refusal has to read back the grade the user typed and the range the table prints, so a user who
+    // entered 800 is not told about 700.
+    @Test
+    fun ecpGradeOutsideTableIsRefused() {
+        for (fy in listOf(200.0, 800.0, 700.5)) {
+            val typed = fy.toString().removeSuffix(".0")
+            val e = assertThrows(IllegalArgumentException::class.java) {
+                ECPWallOpening().design(baseInputs.copy(fy = fy))
+            }
+            val msg = e.message.orEmpty()
+            assertTrue("fy $typed must be named in the message, got: $msg",
+                msg.contains("fy = $typed N/mm2"))
+            assertTrue("fy $typed must name Table 4-1, got: $msg", msg.contains("Table 4-1"))
+            assertTrue("fy $typed must state the printed range, got: $msg", msg.contains("240 to 700"))
+        }
+        // Both ends of the table are still designed.
+        ECPWallOpening().design(baseInputs.copy(fy = 240.0))
+        ECPWallOpening().design(baseInputs.copy(fy = 700.0))
+    }
+
+    // Mu,max at the app's own d on a 200 wall at fcu 30, where the bare b x d pair above does not apply:
+    //   fy 500: 0.176*30*200*161^2/1.5 = 18.25 kN.m
+    //   fy 600: 0.165*30*200*161^2/1.5 = 17.11 kN.m
+    //   fy 700: 0.155*30*200*161^2/1.5 = 16.07 kN.m
+    @Test
+    fun ecpMuMaxAtFyAbove500UsesTheAppsOwnDepth() {
+        val beam = baseInputs.copy(fcu = 30.0, openingHeightMm = 2000.0, openingFromBaseMm = 800.0,
+            loadAboveOpeningKNm = 200.0, loadBasisConfirmed = true)
+        val expected = listOf(500.0 to 18.25, 600.0 to 17.11, 700.0 to 16.07)
+        for ((fy, muMax) in expected) {
+            val res = ECPWallOpening().design(beam.copy(fy = fy))
+            assertEquals(161.0, res.lintel!!.effectiveDepthMm, 1e-9)
+            val steps = res.calculationSteps.joinToString(" ")
+            assertTrue("Mu,max at fy $fy must be $muMax",
+                steps.contains("%.2f".format(muMax) + " ك.ن.م (Eq.4-4"))
+        }
     }
 }

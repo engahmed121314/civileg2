@@ -4,6 +4,8 @@ import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.Warn
 import com.civileg.app.domain.calculations.warn
 import com.civileg.app.domain.calculations.base.WallOpeningDesign
+import com.civileg.app.domain.calculations.ecp.ECP2025Flexure
+import com.civileg.app.domain.calculations.ecp.ECP2025FlexureLimits
 import kotlin.math.PI
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -51,15 +53,6 @@ class ECPWallOpening : WallOpeningDesign {
 
         private fun area(dia: Double) = PI * dia * dia / 4.0
 
-        /** Table 4-1: Rmax، تُقرّب fy لأعلى قيمة مدرجة (أكثر تحفظاً). */
-        internal fun rMax(fy: Double): Double = when {
-            fy <= 240.0 -> 0.214
-            fy <= 350.0 -> 0.196
-            fy <= 400.0 -> 0.189
-            fy <= 420.0 -> 0.186
-            else -> 0.176
-        }
-
         private val EMPTY = WallOpeningDesign.ReinforcementResult(0.0, 0, 0.0, 0.0, 0.0, true)
     }
 
@@ -94,6 +87,15 @@ class ECPWallOpening : WallOpeningDesign {
         InputGuard.positive("wallLengthMm", inputs.wallLengthMm)
         InputGuard.positive("fcu", inputs.fcu)
         InputGuard.positive("fy", inputs.fy)
+        // ECP 203-2025 Table 4-1 prints grades 240 to 700. Outside them the Rmax column has no row to
+        // read, so the page stops here instead of designing on the nearest row for a steel the table
+        // does not describe: no limit claimed and no numbers printed beside it. The message repeats the
+        // grade the user typed as typed, so a grade such as 700.5 is not read back as the printed 700.
+        val fyTyped = inputs.fy.toString().removeSuffix(".0")
+        InputGuard.require(
+            ECP2025FlexureLimits.covers(inputs.fy),
+            "fy = $fyTyped N/mm2 is outside ECP 203-2025 Table 4-1, which prints grades 240 to 700 N/mm2: the Rmax of Eq.4-4 cannot be read at this grade / الصلب fy = $fyTyped N/mm2 خارج نطاق الجدول 4-1 من الكود المصري 203-2025، وهو يدرج الصلب من 240 إلى 700 N/mm2: لا يمكن قراءة Rmax للمعادلة 4-4 عند هذا الصلب"
+        )
         InputGuard.nonNegative("loadAboveOpeningKNm", inputs.loadAboveOpeningKNm)
         InputGuard.nonNegative("coverMm", inputs.coverMm)
         InputGuard.require(
@@ -215,7 +217,7 @@ class ECPWallOpening : WallOpeningDesign {
                 val ya = min(0.86 * le, 0.87 * d)
                 steps.add("ذراع العزم yα = min(0.86Le, 0.87d) = ${fmt1(ya)} مم (Eq.6-30a) → As = Mu/((fy/γs)·yα) = ${fmt1(tr.asReq)} مم²")
             } else {
-                steps.add("a = d - √(d² - 2Mu/(0.67fcu/γc·b)) ، As = (0.67fcu/γc)·b·a/(fy/γs) = ${fmt1(tr.asReq)} مم² (Eq.4-1, 4-2)، Mu,max = Rmax·fcu·b·d²/γc = ${"%.2f".format(tr.muMax)} ك.ن.م (Eq.4-4، Rmax = ${rMax(fy)} من Table 4-1)")
+                steps.add("a = d - √(d² - 2Mu/(0.67fcu/γc·b)) ، As = (0.67fcu/γc)·b·a/(fy/γs) = ${fmt1(tr.asReq)} مم² (Eq.4-1, 4-2)، Mu,max = Rmax·fcu·b·d²/γc = ${"%.2f".format(tr.muMax)} ك.ن.م (Eq.4-4، Rmax = ${ECP2025Flexure.rMax(fy)} من Table 4-1)")
             }
             steps.add("تسليح سفلي: ${tr.bars.numberOfBars}Φ${tr.barDia.toInt()} = ${fmt1(tr.bars.areaProvidedMm2)} مم² (يشمل الحد الأدنى Eq.4-9)")
             steps.add("القص: Qu = ${"%.2f".format(tr.qUkn)} ك.ن، qu = Qu/(b·d) = ${"%.3f".format(tr.qu)} MPa، qu,max = ${"%.2f".format(tr.qumax)} MPa (Eq.4-24, 4-27)")
@@ -299,7 +301,7 @@ class ECPWallOpening : WallOpeningDesign {
 
         // ───── انحناء ─────
         val asReq: Double
-        val muMax = rMax(fy) * fcu * b * d * d / GAMMA_C / 1e6   // Eq.4-4
+        val muMax = ECP2025Flexure.rMax(fy) * fcu * b * d * d / GAMMA_C / 1e6   // Eq.4-4
         if (deep) {
             val ya = min(0.86 * le, 0.87 * d)              // Eq.6-30a
             asReq = muN / (fyd * ya)
