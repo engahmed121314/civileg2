@@ -150,6 +150,7 @@ class ECPTankHandCheckTest {
         assertEquals(0.75, e.betaCr(16.0, 420.0), 1e-9)   // 16 mm takes the 18 mm row
         assertEquals(0.93, e.betaCr(12.0, 350.0), 1e-9)
         assertEquals(1.00, e.betaCr(16.0, 240.0), 1e-9)
+        assertTrue(e.betaCr(40.0, 420.0).isNaN())   // no row above 32 mm: not tabulated, never the last row
         assertFalse(e.betaCrTabulated(400.0))
         assertEquals(0.0015, e.rhoMinSection3(150.0), 1e-12)
         assertEquals(0.001875, e.rhoMinSection3(300.0), 1e-12)
