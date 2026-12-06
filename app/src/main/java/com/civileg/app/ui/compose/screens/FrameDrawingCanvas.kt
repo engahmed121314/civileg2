@@ -628,15 +628,20 @@ private fun DrawScope.drawColumnSection(
     val cs = member?.concreteSection
     val colW = cs?.width?.toInt() ?: 300
     val colD = cs?.depth?.toInt() ?: 300
-    val cover = cs?.cover?.toInt() ?: 40
+    val cover = cs?.cover?.toInt()
 
     val designRes = result?.concreteDesignResults?.firstOrNull { it.memberId == member?.id }
-    val numBarsBot = designRes?.numBarsBot?.takeIf { it > 0 } ?: 4
-    val numBarsTop = designRes?.numBarsTop?.takeIf { it > 0 } ?: 2
-    val numBars = maxOf(numBarsBot, numBarsTop)
-    val barDia = designRes?.barDia?.takeIf { it > 0 }?.toInt() ?: 16
-    val tieDia = designRes?.stirrupDia?.takeIf { it > 0 }?.toInt() ?: 8
-    val stirrupSpacing = designRes?.stirrupSpacing?.takeIf { it > 0 }?.toInt() ?: 150
+    val numBarsBot = designRes?.numBarsBot?.takeIf { it > 0 }
+    val numBarsTop = designRes?.numBarsTop?.takeIf { it > 0 }
+    val numBars = listOfNotNull(numBarsBot, numBarsTop).maxOrNull()
+    val barDia = designRes?.barDia?.takeIf { it > 0 }?.toInt()
+    val tieDia = designRes?.stirrupDia?.takeIf { it > 0 }?.toInt()
+    val stirrupSpacing = designRes?.stirrupSpacing?.takeIf { it > 0 }?.toInt()
+    // Nothing in the section is defaulted: reinforcement is drawn only where the design produced it.
+    val barsToDraw = numBars ?: 0
+    val barDiaDraw = barDia ?: 0
+    val coverDraw = cover ?: 0
+    val drawReinforcement = barsToDraw > 0 && barDiaDraw > 0 && coverDraw > 0
 
     val maxMm = maxOf(colW, colD)
     val sectionSize = 220f
@@ -657,48 +662,50 @@ private fun DrawScope.drawColumnSection(
     drawRect(Color(0xFFE0E0E0), Offset(left, top), Size(drawW, drawH))
     drawRect(Color(0xFF555555), Offset(left, top), Size(drawW, drawH), style = Stroke(width = 2.5f))
 
-    // Cover boundary (dashed)
-    val coverInset = (cover.toFloat() / maxMm.toFloat()) * sectionSize * 0.6f
-    drawRect(
-        Color(0xFF888888),
-        Offset(left + coverInset, top + coverInset),
-        Size(drawW - 2 * coverInset, drawH - 2 * coverInset),
-        style = Stroke(width = 1f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 4f)))
-    )
+    if (drawReinforcement) {
+        // Cover boundary (dashed)
+        val coverInset = (coverDraw.toFloat() / maxMm.toFloat()) * sectionSize * 0.6f
+        drawRect(
+            Color(0xFF888888),
+            Offset(left + coverInset, top + coverInset),
+            Size(drawW - 2 * coverInset, drawH - 2 * coverInset),
+            style = Stroke(width = 1f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 4f)))
+        )
 
-    // Stirrup
-    val tieInset = coverInset + 4f
-    drawRect(
-        Color(0xFF4CAF50),
-        Offset(left + tieInset, top + tieInset),
-        Size(drawW - 2 * tieInset, drawH - 2 * tieInset),
-        style = Stroke(width = 2f)
-    )
+        // Stirrup
+        val tieInset = coverInset + 4f
+        drawRect(
+            Color(0xFF4CAF50),
+            Offset(left + tieInset, top + tieInset),
+            Size(drawW - 2 * tieInset, drawH - 2 * tieInset),
+            style = Stroke(width = 2f)
+        )
 
-    val barR = (barDia.toFloat() / maxMm.toFloat() * sectionSize * 0.5f).coerceIn(3.5f, 8f)
-    val barPositions = mutableListOf<Offset>()
-    barPositions.add(Offset(left + coverInset + 8f, top + coverInset + 8f))
-    barPositions.add(Offset(left + drawW - coverInset - 8f, top + coverInset + 8f))
-    barPositions.add(Offset(left + coverInset + 8f, top + drawH - coverInset - 8f))
-    barPositions.add(Offset(left + drawW - coverInset - 8f, top + drawH - coverInset - 8f))
-    val remaining = (numBars - 4).coerceAtLeast(0)
-    if (remaining > 0) {
-        val alongW = maxOf(1, remaining / 2)
-        val alongH = remaining - alongW
-        for (i in 1..alongW) {
-            val x = left + drawW * (i.toFloat() / (alongW + 1))
-            barPositions.add(Offset(x, top + coverInset + 8f))
-            barPositions.add(Offset(x, top + drawH - coverInset - 8f))
+        val barR = (barDiaDraw.toFloat() / maxMm.toFloat() * sectionSize * 0.5f).coerceIn(3.5f, 8f)
+        val barPositions = mutableListOf<Offset>()
+        barPositions.add(Offset(left + coverInset + 8f, top + coverInset + 8f))
+        barPositions.add(Offset(left + drawW - coverInset - 8f, top + coverInset + 8f))
+        barPositions.add(Offset(left + coverInset + 8f, top + drawH - coverInset - 8f))
+        barPositions.add(Offset(left + drawW - coverInset - 8f, top + drawH - coverInset - 8f))
+        val remaining = (barsToDraw - 4).coerceAtLeast(0)
+        if (remaining > 0) {
+            val alongW = maxOf(1, remaining / 2)
+            val alongH = remaining - alongW
+            for (i in 1..alongW) {
+                val x = left + drawW * (i.toFloat() / (alongW + 1))
+                barPositions.add(Offset(x, top + coverInset + 8f))
+                barPositions.add(Offset(x, top + drawH - coverInset - 8f))
+            }
+            for (i in 1..alongH) {
+                val y = top + drawH * (i.toFloat() / (alongH + 1))
+                barPositions.add(Offset(left + coverInset + 8f, y))
+                barPositions.add(Offset(left + drawW - coverInset - 8f, y))
+            }
         }
-        for (i in 1..alongH) {
-            val y = top + drawH * (i.toFloat() / (alongH + 1))
-            barPositions.add(Offset(left + coverInset + 8f, y))
-            barPositions.add(Offset(left + drawW - coverInset - 8f, y))
+        barPositions.take(barsToDraw).forEach { p ->
+            drawCircle(Color(0xFF1565C0), barR + 2f, p)
+            drawCircle(Color(0xFF42A5F5), barR, p)
         }
-    }
-    barPositions.take(numBars).forEach { p ->
-        drawCircle(Color(0xFF1565C0), barR + 2f, p)
-        drawCircle(Color(0xFF42A5F5), barR, p)
     }
 
     // Dimensions
@@ -724,10 +731,15 @@ private fun DrawScope.drawColumnSection(
     val labelPaint = android.graphics.Paint().apply {
         color = Color(0xFF333333).toArgb(); textSize = 16f; isFakeBoldText = true; textAlign = android.graphics.Paint.Align.CENTER
     }
-    drawContext.canvas.nativeCanvas.drawText(
-        context.getString(R.string.frame_rebar_column_format, numBars, barDia, tieDia, stirrupSpacing),
-        cx, top + drawH + 35f, labelPaint
-    )
+    val rebarLabel = when {
+        barsToDraw > 0 && barDiaDraw > 0 && tieDia != null && stirrupSpacing != null ->
+            context.getString(R.string.frame_rebar_column_format, barsToDraw, barDiaDraw, tieDia, stirrupSpacing)
+        tieDia != null -> "\u00d8$tieDia"
+        else -> null
+    }
+    rebarLabel?.let { label ->
+        drawContext.canvas.nativeCanvas.drawText(label, cx, top + drawH + 35f, labelPaint)
+    }
 
     designRes?.let { dr ->
         val asProvText = context.getString(R.string.frame_provided_req_format, dr.asProvided, dr.asRequired)
@@ -751,14 +763,20 @@ private fun DrawScope.drawBeamSection(
     val cs = member?.concreteSection
     val beamW = cs?.width?.toInt() ?: 250
     val beamD = cs?.depth?.toInt() ?: 500
-    val cover = cs?.cover?.toInt() ?: 25
+    val cover = cs?.cover?.toInt()
 
     val designRes = result?.concreteDesignResults?.firstOrNull { it.memberId == member?.id }
-    val numBarsBottom = designRes?.numBarsBot?.takeIf { it > 0 } ?: 3
-    val numBarsTop = designRes?.numBarsTop?.takeIf { it > 0 } ?: 2
-    val barDia = designRes?.barDia?.takeIf { it > 0 }?.toInt() ?: 16
-    val stirrupDia = designRes?.stirrupDia?.takeIf { it > 0 }?.toInt() ?: 8
-    val stirrupSpacing = designRes?.stirrupSpacing?.takeIf { it > 0 }?.toInt() ?: 150
+    val numBarsBottom = designRes?.numBarsBot?.takeIf { it > 0 }
+    val numBarsTop = designRes?.numBarsTop?.takeIf { it > 0 }
+    val barDia = designRes?.barDia?.takeIf { it > 0 }?.toInt()
+    val stirrupDia = designRes?.stirrupDia?.takeIf { it > 0 }?.toInt()
+    val stirrupSpacing = designRes?.stirrupSpacing?.takeIf { it > 0 }?.toInt()
+    // Nothing in the section is defaulted: reinforcement is drawn only where the design produced it.
+    val barsBottomDraw = numBarsBottom ?: 0
+    val barsTopDraw = numBarsTop ?: 0
+    val barDiaDraw = barDia ?: 0
+    val coverDraw = cover ?: 0
+    val drawReinforcement = barsBottomDraw > 0 && barDiaDraw > 0 && coverDraw > 0
 
     val maxMm = maxOf(beamW, beamD)
     val drawSize = 220f
@@ -779,48 +797,50 @@ private fun DrawScope.drawBeamSection(
     drawRect(Color(0xFFE0E0E0), Offset(left, top), Size(drawW, drawH))
     drawRect(Color(0xFF555555), Offset(left, top), Size(drawW, drawH), style = Stroke(width = 2.5f))
 
-    val coverInset = (cover.toFloat() / maxMm.toFloat()) * drawSize * 0.6f
-    drawRect(
-        Color(0xFF888888),
-        Offset(left + coverInset, top + coverInset),
-        Size(drawW - 2 * coverInset, drawH - 2 * coverInset),
-        style = Stroke(width = 1f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 4f)))
-    )
+    if (drawReinforcement) {
+        val coverInset = (coverDraw.toFloat() / maxMm.toFloat()) * drawSize * 0.6f
+        drawRect(
+            Color(0xFF888888),
+            Offset(left + coverInset, top + coverInset),
+            Size(drawW - 2 * coverInset, drawH - 2 * coverInset),
+            style = Stroke(width = 1f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 4f)))
+        )
 
-    // Stirrup
-    val tieInset = coverInset + 4f
-    drawRect(
-        Color(0xFF4CAF50),
-        Offset(left + tieInset, top + tieInset),
-        Size(drawW - 2 * tieInset, drawH - 2 * tieInset),
-        style = Stroke(width = 2f)
-    )
+        // Stirrup
+        val tieInset = coverInset + 4f
+        drawRect(
+            Color(0xFF4CAF50),
+            Offset(left + tieInset, top + tieInset),
+            Size(drawW - 2 * tieInset, drawH - 2 * tieInset),
+            style = Stroke(width = 2f)
+        )
 
-    val barR = (barDia.toFloat() / maxMm.toFloat() * drawSize * 0.5f).coerceIn(3.5f, 8f)
+        val barR = (barDiaDraw.toFloat() / maxMm.toFloat() * drawSize * 0.5f).coerceIn(3.5f, 8f)
 
-    // Bottom bars
-    val bottomY = top + drawH - coverInset - 8f
-    if (numBarsBottom > 0) {
-        val bottomSpacing = if (numBarsBottom > 1)
-            (drawW - 2 * (coverInset + 8f)) / (numBarsBottom - 1)
-        else 0f
-        for (i in 0 until numBarsBottom) {
-            val bx = left + coverInset + 8f + i * bottomSpacing
-            drawCircle(Color(0xFF1565C0), barR + 2f, Offset(bx, bottomY))
-            drawCircle(Color(0xFF42A5F5), barR, Offset(bx, bottomY))
+        // Bottom bars
+        val bottomY = top + drawH - coverInset - 8f
+        if (barsBottomDraw > 0) {
+            val bottomSpacing = if (barsBottomDraw > 1)
+                (drawW - 2 * (coverInset + 8f)) / (barsBottomDraw - 1)
+            else 0f
+            for (i in 0 until barsBottomDraw) {
+                val bx = left + coverInset + 8f + i * bottomSpacing
+                drawCircle(Color(0xFF1565C0), barR + 2f, Offset(bx, bottomY))
+                drawCircle(Color(0xFF42A5F5), barR, Offset(bx, bottomY))
+            }
         }
-    }
 
-    // Top bars
-    val topY = top + coverInset + 8f
-    if (numBarsTop > 0) {
-        val topSpacing = if (numBarsTop > 1)
-            (drawW - 2 * (coverInset + 8f)) / (numBarsTop - 1)
-        else 0f
-        for (i in 0 until numBarsTop) {
-            val bx = left + coverInset + 8f + i * topSpacing
-            drawCircle(Color(0xFFE74C3C), barR + 2f, Offset(bx, topY))
-            drawCircle(Color(0xFFFF7043), barR, Offset(bx, topY))
+        // Top bars
+        val topY = top + coverInset + 8f
+        if (barsTopDraw > 0) {
+            val topSpacing = if (barsTopDraw > 1)
+                (drawW - 2 * (coverInset + 8f)) / (barsTopDraw - 1)
+            else 0f
+            for (i in 0 until barsTopDraw) {
+                val bx = left + coverInset + 8f + i * topSpacing
+                drawCircle(Color(0xFFE74C3C), barR + 2f, Offset(bx, topY))
+                drawCircle(Color(0xFFFF7043), barR, Offset(bx, topY))
+            }
         }
     }
 
@@ -847,14 +867,21 @@ private fun DrawScope.drawBeamSection(
     val labelPaint = android.graphics.Paint().apply {
         color = Color(0xFF333333).toArgb(); textSize = 16f; isFakeBoldText = true; textAlign = android.graphics.Paint.Align.CENTER
     }
-    drawContext.canvas.nativeCanvas.drawText(
-        context.getString(R.string.frame_rebar_beam_bot_top_format, numBarsBottom, barDia, numBarsTop, barDia),
-        cx, top + drawH + 35f, labelPaint
-    )
-    drawContext.canvas.nativeCanvas.drawText(
-        context.getString(R.string.frame_rebar_beam_stirrup_format, stirrupDia, stirrupSpacing),
-        cx, top + drawH + 55f, labelPaint
-    )
+    if (numBarsBottom != null && numBarsTop != null && barDia != null) {
+        drawContext.canvas.nativeCanvas.drawText(
+            context.getString(R.string.frame_rebar_beam_bot_top_format, numBarsBottom, barDia, numBarsTop, barDia),
+            cx, top + drawH + 35f, labelPaint
+        )
+    }
+    val stirrupLabel = when {
+        stirrupDia != null && stirrupSpacing != null ->
+            context.getString(R.string.frame_rebar_beam_stirrup_format, stirrupDia, stirrupSpacing)
+        stirrupDia != null -> "\u00d8$stirrupDia"
+        else -> null
+    }
+    stirrupLabel?.let { label ->
+        drawContext.canvas.nativeCanvas.drawText(label, cx, top + drawH + 55f, labelPaint)
+    }
 
     designRes?.let { dr ->
         val asProvText = context.getString(R.string.frame_beam_provided_req_mu_format, dr.asProvided, dr.asRequired, dr.maxMoment)
