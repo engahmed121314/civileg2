@@ -25,6 +25,9 @@ object ECP2025Flexure {
     /** Largest allowed Mu/(fcu b d^2) for single reinforcement: Rmax / gamma_c (Eq 4-4). */
     fun kLimit(fy: Double): Double = rMax(fy) / GAMMA_C
 
-    /** Lever arm z for K = Mu/(fcu b d^2), capped at 0.95 d. */
-    fun leverArm(k: Double, d: Double): Double = min(0.95 * d, d * (0.5 + sqrt(max(0.0, 0.25 - k / 0.893))))
+    /** Cap on the lever arm, z <= 0.95 d (Eq 4-1/4-2). The footing flexure step prints the cap from here, not a copy. */
+    const val LEVER_ARM_CAP = 0.95
+
+    /** Lever arm z for K = Mu/(fcu b d^2), capped at [LEVER_ARM_CAP] x d. */
+    fun leverArm(k: Double, d: Double): Double = min(LEVER_ARM_CAP * d, d * (0.5 + sqrt(max(0.0, 0.25 - k / 0.893))))
 }
