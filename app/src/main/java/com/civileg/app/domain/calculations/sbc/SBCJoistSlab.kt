@@ -30,7 +30,6 @@ class SBCJoistSlab : HordiSlabDesign {
 
     companion object {
         // SBC 304-CR-18 is ACI 318-14 format: phi factors only, no gamma_c/gamma_s
-        private const val PHI_FLEXURE = 0.9  // Table 21.2.2, tension-controlled ("other" transverse reinforcement)
         private const val PHI_SHEAR = 0.75   // Table 21.2.1, shear
 
         // SBC 304 §9.8.1.2: rib width >= 100 mm
@@ -127,70 +126,33 @@ class SBCJoistSlab : HordiSlabDesign {
 
         // ── Flexure Design (SBC 304-4.2) with T-section logic ──
         val bw = ribWidth    // rib (web) width
-        val Mu = designMoment * 1e6  // convert kN·m → N·mm
-
-        // Check if neutral axis is in flange (rectangular section behavior)
-        // Mu_flange = φ × 0.85 × fc × beff × hf × (d - hf/2)
-        val MuFlange = PHI_FLEXURE * 0.85 * fc * beff * hf * (d - hf / 2.0)
-        val isNeutralAxisInFlange = Mu <= MuFlange
-
+        // Flexure with phi from the section's own strain, SBC 304-CR-18 Table 21.2.1 and Table 21.2.2.
+        // SbcFlexure.requiredSteelT returns the rectangular answer over beff unchanged while the compression block
+        // stays inside the flange, and solves the T section - block spanning the overhang and the web together -
+        // once it reaches the web. Sizing at a fixed phi = 0.90 was only right while the section stayed
+        // tension-controlled; where it does not, that phi is above the code's and the rib is given less steel than
+        // it needs.
+        val flexure = SbcFlexure.requiredSteelT(designMoment, beff, bw, hf, d, fc, fsd, rhoMax = MAX_REIN_RATIO)
         val AsReq: Double
         val rho: Double
-
-        if (isNeutralAxisInFlange) {
-            // ── Case 1: Neutral axis in flange → design as rectangular section with beff ──
-            codeNotes.add("SBC 304 §22.2 (Whitney block): neutral axis in flange — rectangular with beff")
-
-            val Rn = Mu / (PHI_FLEXURE * beff * d * d)
-            val m = fsd / (0.85 * fc)
-            val discriminant = 1.0 - 2.0 * m * Rn / fsd
-
-            if (discriminant > 0) {
-                rho = (1.0 - sqrt(discriminant)) / m
-                AsReq = rho * beff * d
-            } else {
-                warnings.add("SBC 304: Compression failure — increase depth or fc")
-                rho = 0.025
-                AsReq = rho * beff * d
-            }
+        if (flexure.hasSolution) {
+            AsReq = flexure.asRequired
+            rho = AsReq / (bw * d)
         } else {
-            // ── Case 2: Neutral axis in web → T-section design (SBC 304 §22.2) ──
-            codeNotes.add("SBC 304 §22.2 (Whitney block): neutral axis in web — T-section design")
-
-            // Moment capacity of flange: M_flange = 0.85 × fc × (beff - bw) × hf × (d - hf/2)
-            val Mflange = 0.85 * fc * (beff - bw) * hf * (d - hf / 2.0)
-            // Remaining moment on web: M_web = Mu/φ - M_flange
-            val MuWeb = Mu / PHI_FLEXURE - Mflange
-
-            if (MuWeb > 0) {
-                // Design web as rectangular section for remaining moment
-                val RnWeb = MuWeb / (bw * d * d)
-                val m = fsd / (0.85 * fc)
-                val discriminant = 1.0 - 2.0 * m * RnWeb / fsd
-
-                if (discriminant > 0) {
-                    val rhoWeb = (1.0 - sqrt(discriminant)) / m
-                    val AsWeb = rhoWeb * bw * d
-
-                    // Steel for flange: As_flange = 0.85 × fc × (beff - bw) × hf / fsd
-                    val AsFlange = 0.85 * fc * (beff - bw) * hf / fsd
-
-                    AsReq = AsWeb + AsFlange
-                    rho = AsReq / (bw * d)
-                } else {
-                    warnings.add("SBC 304 §22.2: Web compression failure — increase rib width or depth")
-                    AsReq = 0.025 * bw * d + 0.85 * fc * (beff - bw) * hf / fsd
-                    rho = AsReq / (bw * d)
-                }
-            } else {
-                // Flange alone can carry the moment (unusual but possible)
-                val Rn = Mu / (PHI_FLEXURE * beff * d * d)
-                val m = fsd / (0.85 * fc)
-                val discriminant = 1.0 - 2.0 * m * Rn / fsd
-                rho = if (discriminant > 0) (1.0 - sqrt(discriminant)) / m else 0.025
-                AsReq = rho * beff * d
-            }
+            warnings.add("SBC 304 §22.2: no section carries this moment at phi >= 0.65 - increase rib width or depth")
+            AsReq = 0.025 * bw * d
+            rho = AsReq / (bw * d)
         }
+        val aBlock = if (fc > 0) AsReq * fsd / (0.85 * fc * beff) else 0.0
+        codeNotes.add(
+            if (aBlock <= hf) "SBC 304 §22.2 (Whitney block): neutral axis in flange - rectangular with beff"
+            else "SBC 304 §22.2 (Whitney block): neutral axis in web - T-section design"
+        )
+        codeNotes.add(
+            "phi = ${String.format("%.3f", flexure.phi)} (Table 21.2.1/21.2.2: eps_t = " +
+                (if (flexure.epsT.isFinite()) String.format("%.4f", flexure.epsT) else "-") +
+                ", ${if (flexure.phi >= 0.8999) "tension-controlled" else "interpolated between 0.65 and 0.90"})"
+        )
 
         // Reinforcement ceiling used by this legacy engine: 0.375*beta1*fc'/fsd is the balanced-ratio
         // fraction of the pre-2014 codes and carries NO clause number in SBC 304-CR-2018, whose

@@ -343,16 +343,22 @@ class SBCAdvancedBeam {
         // إذا كانت a > hf: المحور المحايد في الكورسة (تصميم كمرة تي حقيقي)
 
         // حساب Rn للكمرة تي (على افتراض المحور المحايد داخل الجناح أولاً)
-        val Mu = maxMoment * 1e6  // N.mm
-        val denominator = PHI_FLEXURE * effectiveFlangeWidth * effectiveDepth * effectiveDepth
-        val Rn = if (denominator > 0) Mu / denominator else 0.0
-
-        val m = if (fcPrime > 0) fy / (0.85 * fcPrime) else 0.0
-        val rho = if (m > 0 && (1 - 2 * m * Rn / fy) >= 0) {
-            (1 - sqrt(1 - 2 * m * Rn / fy)) / m
-        } else 0.0
-
-        var astRequired = rho * effectiveFlangeWidth * effectiveDepth
+        // تصميم الانحناء مع φ من انفعال المقطع نفسه: SBC 304-CR-18 جدول 21.2.1 وجدول 21.2.2.
+        // SbcFlexure.requiredSteelT يعيد حل المستطيل بعرض bf كما هو ما دامت كتلة الضغط داخل الجناح، ويحل مقطع T
+        // (كتلة الضغط تمتد في البروز والكورسة معاً) عندما تصل إلى الكورسة. التصميم على φ = 0.90 ثابت كان صحيحاً
+        // فقط ما دام المقطع محكوماً بالشد؛ وحيث لا يكون فمعامل φ أعلى من معامل الكود والتسليح أقل من المطلوب.
+        val flexure = SbcFlexure.requiredSteelT(
+            maxMoment, effectiveFlangeWidth, webWidth, flangeThickness, effectiveDepth, fcPrime, fy
+        )
+        var astRequired = if (flexure.hasSolution) flexure.asRequired else 0.0
+        if (!flexure.hasSolution) {
+            warnings.add("SBC 304 §22.2: no section carries this moment at phi >= 0.65 - increase the section")
+        }
+        codeNotes.add(
+            "phi = ${"%.3f".format(flexure.phi)} (Table 21.2.1/21.2.2: eps_t = " +
+                (if (flexure.epsT.isFinite()) "%.4f".format(flexure.epsT) else "-") +
+                ", ${if (flexure.phi >= 0.8999) "tension-controlled" else "interpolated between 0.65 and 0.90"})"
+        )
 
         // التحقق من المحور المحايد
         val a = if (fcPrime > 0) astRequired * fy / (0.85 * fcPrime * effectiveFlangeWidth) else 0.0
@@ -379,17 +385,9 @@ class SBCAdvancedBeam {
             codeNotes.add("SBC 304 §8.12: Neutral axis in web (a=${"%.1f".format(a)}mm > hf=${flangeThickness}mm) - T-beam analysis required")
 
             val flangeForce = 0.85 * fcPrime * (effectiveFlangeWidth - webWidth) * flangeThickness  // N
-            val flangeMoment = flangeForce * (effectiveDepth - flangeThickness / 2.0)  // N.mm
-            val remainingMoment = Mu / PHI_FLEXURE - flangeMoment  // N.mm
-
-            val webRn = if (webWidth > 0 && effectiveDepth > 0) remainingMoment / (webWidth * effectiveDepth * effectiveDepth) else 0.0
-            val webRho = if (m > 0 && (1 - 2 * m * webRn / fy) >= 0 && webRn > 0) {
-                (1 - sqrt(1 - 2 * m * webRn / fy)) / m
-            } else 0.0
-
-            val webSteel = webRho * webWidth * effectiveDepth
-            val flangeSteel = flangeForce / fy
-            astRequired = webSteel + flangeSteel
+            // astRequired comes from SbcFlexure.requiredSteelT, which solves this T section: the flange overhang and
+            // the web block together. Recomputing the web steel here on a rectangular formula would size it from a
+            // strain the T section does not have.
 
             // التسليح الأدنى
             val minSteel1 = 0.25 * sqrt(fcPrime) / fy * webWidth * effectiveDepth

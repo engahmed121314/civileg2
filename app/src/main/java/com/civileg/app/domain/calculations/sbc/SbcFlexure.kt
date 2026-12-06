@@ -95,20 +95,8 @@ object SbcFlexure {
         val mu = muKnm * 1e6
         val b1 = beta1(fcPrime)
 
-        // rho and eps_t of the section that carries mu at a given phi; null when no tension-steel solution exists.
-        fun sectionAt(phi: Double): Triple<Double, Double, Boolean>? {
-            val rn = mu / (phi * b * d * d)
-            val discriminant = 1.0 - 2.0 * rn / (0.85 * fcPrime)
-            if (discriminant <= 0.0) return null
-            val rhoNeeded = (0.85 * fcPrime / fy) * (1.0 - sqrt(discriminant))
-            val capped = rhoNeeded > rhoMax
-            val rhoUsed = if (capped) rhoMax else rhoNeeded
-            // a = As fy/(0.85 f'c b), c = a/beta_1, eps_t = 0.003 (d - c)/c
-            val a = rhoUsed * fy * d / (0.85 * fcPrime)
-            val c = a / b1
-            val eps = if (c > 0.0) 0.003 * (d - c) / c else Double.POSITIVE_INFINITY
-            return Triple(rhoUsed, eps, capped)
-        }
+        fun sectionAt(phi: Double): Triple<Double, Double, Boolean>? =
+            rectangularAt(phi, mu, b, d, fcPrime, fy, rhoMax, b1)
 
         val at90 = sectionAt(PHI_TENSION_CONTROLLED)
         if (at90 == null) {
@@ -145,5 +133,135 @@ object SbcFlexure {
         }
         val at = sectionAt(phi) ?: sectionAt(lo) ?: at90
         return Steel(at.first * b * d, at.first, phiFor(at.second, fy), at.second, iterations, true, at.third)
+    }
+
+    /**
+     * A rectangular section of width [b] at a given phi: reinforcement ratio, eps_t and whether the steel was held at
+     * [rhoMax]. Null when the moment has no tension-steel solution at that phi.
+     */
+    private fun rectangularAt(
+        phi: Double,
+        mu: Double,
+        b: Double,
+        d: Double,
+        fcPrime: Double,
+        fy: Double,
+        rhoMax: Double,
+        b1: Double
+    ): Triple<Double, Double, Boolean>? {
+        val rn = mu / (phi * b * d * d)
+        val discriminant = 1.0 - 2.0 * rn / (0.85 * fcPrime)
+        if (discriminant <= 0.0) return null
+        val rhoNeeded = (0.85 * fcPrime / fy) * (1.0 - sqrt(discriminant))
+        val capped = rhoNeeded > rhoMax
+        val rhoUsed = if (capped) rhoMax else rhoNeeded
+        // a = As fy/(0.85 f'c b), c = a/beta_1, eps_t = 0.003 (d - c)/c
+        val a = rhoUsed * fy * d / (0.85 * fcPrime)
+        val c = a / b1
+        val eps = if (c > 0.0) 0.003 * (d - c) / c else Double.POSITIVE_INFINITY
+        return Triple(rhoUsed, eps, capped)
+    }
+
+    /**
+     * Required steel for a T section: flange width [bf], web width [bw], flange thickness [hf], effective depth [d].
+     *
+     * While the compression block stays inside the flange the section is a rectangle of width [bf], and this returns
+     * the rectangular answer unchanged, from the same code path, so the two cannot drift apart.
+     *
+     * Once the block runs into the web the section is not a rectangle and must not be sized as one: the block spans
+     * the overhang and the web together, C = 0.85 f'c [(bf - bw) hf + bw a], so eps_t comes from a neutral axis that
+     * only that section has. For a candidate phi the block depth follows from the quadratic in a, eps_t follows from
+     * c = a/beta_1, and the same monotone residual phi(eps_t(phi)) - phi is bisected as in the rectangular case.
+     *
+     * No solution is reported the way the rectangular entry point reports it - asRequired NaN with hasSolution false -
+     * not by saturating at the balanced condition.
+     */
+    fun requiredSteelT(
+        muKnm: Double,
+        bf: Double,
+        bw: Double,
+        hf: Double,
+        d: Double,
+        fcPrime: Double,
+        fy: Double,
+        rhoMax: Double = 0.025
+    ): Steel {
+        if (muKnm <= 0.0 || bf <= 0.0 || bw <= 0.0 || d <= 0.0) {
+            return Steel(0.0, 0.0, PHI_TENSION_CONTROLLED, Double.POSITIVE_INFINITY, 0, true, false)
+        }
+        // A web wider than the flange, or no flange at all, is a rectangle.
+        if (bf <= bw || hf <= 0.0) {
+            return requiredSteel(muKnm, bf, d, fcPrime, fy, rhoMax)
+        }
+        val rect = requiredSteel(muKnm, bf, d, fcPrime, fy, rhoMax)
+        if (rect.hasSolution) {
+            val aRect = rect.asRequired * fy / (0.85 * fcPrime * bf)
+            if (aRect <= hf) return rect
+        }
+
+        val mu = muKnm * 1e6
+        val b1 = beta1(fcPrime)
+        val flangeForce = 0.85 * fcPrime * (bf - bw) * hf      // N, the overhang the web block sits beside
+        val flangeMoment = flangeForce * (d - hf / 2.0)        // N.mm, its lever arm to the tension steel
+
+        // The T section at a given phi; null when the moment cannot be carried at that phi.
+        fun tAt(phi: Double): Triple<Double, Double, Boolean>? {   // a, eps_t, capped
+            val k = mu / phi - flangeMoment
+            if (k <= 0.0) {
+                // The flange alone carries it at this phi: the section is a rectangle of width bf here.
+                val r = rectangularAt(phi, mu, bf, d, fcPrime, fy, rhoMax, b1) ?: return null
+                val aRect = r.first * fy * d / (0.85 * fcPrime)
+                return Triple(aRect, r.second, r.third)
+            }
+            val discriminant = d * d - 2.0 * k / (0.85 * fcPrime * bw)
+            if (discriminant < 0.0) return null
+            val a = d - sqrt(discriminant)
+            if (a <= hf) {
+                val r = rectangularAt(phi, mu, bf, d, fcPrime, fy, rhoMax, b1) ?: return null
+                val aRect = r.first * fy * d / (0.85 * fcPrime)
+                return Triple(aRect, r.second, r.third)
+            }
+            val c = a / b1
+            val eps = if (c > 0.0) 0.003 * (d - c) / c else Double.POSITIVE_INFINITY
+            val asT = 0.85 * fcPrime * ((bf - bw) * hf + bw * a) / fy
+            return Triple(a, eps, asT > rhoMax * bw * d)
+        }
+
+        val at90 = tAt(PHI_TENSION_CONTROLLED)
+        if (at90 == null) {
+            // Not even at phi = 0.90 is there a section that carries this moment.
+            return Steel(Double.NaN, Double.NaN, PHI_TENSION_CONTROLLED, Double.NaN, 0, false, false)
+        }
+        // As from the compression the block carries: 0.85 f'c bf a inside the flange, 0.85 f'c [(bf-bw) hf + bw a] once
+        // it reaches the web.
+        fun steelFor(a: Double): Double =
+            if (a <= hf) 0.85 * fcPrime * bf * a / fy
+            else 0.85 * fcPrime * ((bf - bw) * hf + bw * a) / fy
+
+        if (at90.second >= epsTensionControlled(fy)) {
+            val asArea = steelFor(at90.first)
+            return Steel(asArea, asArea / (bw * d), PHI_TENSION_CONTROLLED, at90.second, 0, true, at90.third)
+        }
+
+        var lo = PHI_COMPRESSION_CONTROLLED
+        var hi = PHI_TENSION_CONTROLLED
+        if (tAt(lo) == null) {
+            return Steel(Double.NaN, Double.NaN, lo, Double.NaN, 0, false, true)
+        }
+        var iterations = 0
+        var phi = hi
+        while (iterations < 80 && hi - lo > 1e-10) {
+            iterations++
+            phi = 0.5 * (lo + hi)
+            val at = tAt(phi)
+            if (at == null) {
+                hi = phi
+                continue
+            }
+            if (phiFor(at.second, fy) > phi) lo = phi else hi = phi
+        }
+        val at = tAt(phi) ?: tAt(lo) ?: at90
+        val asArea = steelFor(at.first)
+        return Steel(asArea, asArea / (bw * d), phiFor(at.second, fy), at.second, iterations, true, at.third)
     }
 }
