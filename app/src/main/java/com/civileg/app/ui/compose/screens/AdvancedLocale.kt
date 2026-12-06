@@ -248,6 +248,20 @@ internal object AdvancedLocale {
     "Ducts" to "قنوات الكابلات",
     "Anchorages" to "أجهزة التثبيت",
     "Grout" to "مونة الحقن",
+    "Sustained live fraction (0 to 1)" to "نسبة الحمل الحي الدائم (0 إلى 1)",
+    "Compression steel As' (mm²/m), 0 = declared none" to "حديد الضغط As' (مم²/م)، 0 = لا يوجد",
+    "Compression steel depth d' (mm)" to "عمق حديد الضغط d' (مم)",
+    "Load duration for long-term deflection" to "مدة الحمل للترخيم طويل الأمد",
+    "Attached elements" to "العناصر المثبتة بالبلاطة",
+    "Finishes installation time" to "زمن تركيب التشطيبات",
+    "Not declared" to "غير محدد",
+    "3 mo" to "3 أشهر",
+    "6 mo" to "6 أشهر",
+    "12 mo" to "12 شهراً",
+    "5 yr or more" to "5 سنوات أو أكثر",
+    "None" to "لا يوجد",
+    "Not sensitive" to "غير حساسة",
+    "Sensitive" to "حساسة",
     )
 
     private val COMBO_EN = mapOf("DEAD_ONLY" to "Dead only", "DEAD_LIVE" to "Dead + Live", "DEAD_LIVE_WIND" to "Dead + Live + Wind")
