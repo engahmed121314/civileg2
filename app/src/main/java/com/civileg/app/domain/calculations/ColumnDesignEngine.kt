@@ -129,24 +129,57 @@ object ColumnDesignEngine {
             }
         }
         val lambdaMax = max(lambdaIn, lambdaOut)
-        // ECP limits: Braced Short≤15, Long≤30; Unbraced Short≤10, Long≤23
-        // ACI/SBC limits: Braced Short≤22, Long≤44; Unbraced Short≤15, Long≤34
-        // (adjusted for K·Lu/r vs Lo/t — r = dim/√12 makes λ √12× larger)
+        // ECP limits: Table 6-7 for a short column, Table 6-8 as the ceiling: Braced 15 / 30, Unbraced 10 / 23.
+        // ACI/SBC: 6.2.5, which has no ceiling at all. A column not braced against sidesway may neglect slenderness at
+        // kl/r not more than 22 (6.2.5a); a braced one at kl/r not more than 34 + 12(M1/M2) and not more than 40
+        // (6.2.5b and 6.2.5c). This page carries no sign for its two end moments, so M1/M2 cannot be formed, and the
+        // limit is taken at M1/M2 = -1, single curvature, the end of the rule that permits least: 34 + 12(-1) = 22.
+        // That 22 is the clause's own number, not one adjusted from another code, and the row says which reading it
+        // took and what input would lift it.
+        //
+        // Above 22 the code does not refuse the column: 6.2.6 requires second-order effects, and this page's
+        // second-order effect is ECP 203's additional-moment formula, not 6.6.4. Until the page performs the code's
+        // own second-order check, a column above the limit is refused with that reason rather than designed with a
+        // magnifier nobody has established is conservative. The refusal is the page's limit, not the code's ceiling,
+        // and the warning says so in those words.
+        val sbcSlenderLimit = 22.0
         val (limitShort, limitLong) = when (code) {
             DesignCode.ECP -> if (isBraced) Pair(15.0, 30.0) else Pair(10.0, 23.0)
-            else -> if (isBraced) Pair(22.0, 44.0) else Pair(15.0, 34.0)
+            else -> Pair(sbcSlenderLimit, sbcSlenderLimit)
         }
         val classification = when {
             lambdaMax > limitLong -> "Unsafe_Slender"
             lambdaMax > limitShort -> "Long"
             else -> "Short"
         }
+        // The limit that decided the row, and the sentence that names where it comes from. One place, so the step text
+        // and the result line cannot disagree.
+        val governingLimit = if (code == DesignCode.ECP) limitLong else limitShort
+        val limitBasis = when (code) {
+            DesignCode.ECP ->
+                "Short<=${String.format("%.0f", limitShort)}, Long<=${String.format("%.0f", limitLong)} (Table 6-7, Table 6-8)"
+            DesignCode.SBC -> if (isBraced)
+                "limit 22 = 34 + 12(M1/M2) at M1/M2 = -1 (SBC 304-CR-18 6.2.5b, single curvature: the page carries no " +
+                    "end-moment sign, so it takes the end of the rule that permits least; a signed M1/M2 input lifts it " +
+                    "towards 46 where the geometry earns it)"
+            else "limit 22 (SBC 304-CR-18 6.2.5a, not braced against sidesway)"
+            DesignCode.ACI -> if (isBraced)
+                "limit 22 = 34 + 12(M1/M2) at M1/M2 = -1 (ACI 318 6.2.5b, single curvature: the page carries no " +
+                    "end-moment sign, so it takes the end of the rule that permits least; a signed M1/M2 input lifts it " +
+                    "towards 46 where the geometry earns it)"
+            else "limit 22 (ACI 318 6.2.5a, not braced against sidesway)"
+        }
         steps_s.add(CalculationStep(
             stepNum, "Slenderness Classification",
-            codeReference = when(code) { DesignCode.ECP -> "ECP 203 §9-4"; else -> "ACI 318 §6.2.5" },
+            codeReference = when(code) {
+                DesignCode.ECP -> "ECP 203 §9-4"
+                DesignCode.SBC -> "SBC 304-CR-18 6.2.5"
+                DesignCode.ACI -> "ACI 318 6.2.5"
+            },
             formula = when(code) {
                 DesignCode.ECP -> if (isBraced) "ECP: λ = K·Ho/t, Braced: Short≤15, Long≤30" else "ECP: λ = K·Ho/t, Unbraced: Short≤10, Long≤23"
-                else -> if (isBraced) "ACI/SBC: λ = K·Lu/r (r=t/√12), Braced: Short≤22, Long≤44" else "ACI/SBC: λ = K·Lu/r, Unbraced: Short≤15, Long≤34"
+                else -> if (isBraced) "λ = K·Lu/r (r=t/√12); 6.2.5b taken at M1/M2 = -1: 34 + 12(-1) = 22"
+                        else "λ = K·Lu/r (r=t/√12); 6.2.5a: 22"
             },
             formulaWithValues = when(code) {
                 DesignCode.ECP -> "λ_in = $K_in × ${String.format("%.0f", Ho_in)} / $t = ${String.format("%.2f", lambdaIn)}\n" +
@@ -154,8 +187,9 @@ object ColumnDesignEngine {
                 else -> "r_in = $t / √12 = ${String.format("%.1f", t/sqrt12)} mm,  r_out = $b / √12 = ${String.format("%.1f", b/sqrt12)} mm\n" +
                     "λ_in = $K_in × ${String.format("%.0f", Ho_in)} / ${String.format("%.1f", t/sqrt12)} = ${String.format("%.2f", lambdaIn)}\n" +
                     "λ_out = $K_out × ${String.format("%.0f", Ho_out)} / ${String.format("%.1f", b/sqrt12)} = ${String.format("%.2f", lambdaOut)}\n"
-            } + "λ_max = ${String.format("%.2f", lambdaMax)} ${if (isBraced) "(Braced)" else "(Unbraced)"}  Limits: Short≤$limitShort, Long≤$limitLong",
-            result = "Classification: $classification (λ_max = ${String.format("%.2f", lambdaMax)}, limit = $limitLong)",
+            } + "λ_max = ${String.format("%.2f", lambdaMax)} ${if (isBraced) "(Braced)" else "(Unbraced)"}  $limitBasis",
+            result = "Classification: $classification (λ_max = ${String.format("%.2f", lambdaMax)}, " +
+                "limit = ${String.format("%.0f", governingLimit)})",
             unit = "-",
             isPass = classification != "Unsafe_Slender",
             status = if (classification == "Unsafe_Slender") StepStatus.CHECK_FAIL
@@ -163,7 +197,16 @@ object ColumnDesignEngine {
         ))
 
         if (classification == "Unsafe_Slender") {
-            warnings.add("Slenderness exceeds code limit. Increase section dimensions.")
+            warnings.add(
+                if (code == DesignCode.ECP) "Slenderness exceeds the ECP 203-2025 Table 6-8 limit. Increase section dimensions."
+                else "kl/r = ${String.format("%.2f", lambdaMax)} is above 22, the limit of " +
+                    "${if (code == DesignCode.SBC) "SBC 304-CR-18" else "ACI 318"} 6.2.5 taken at M1/M2 = -1 (single " +
+                    "curvature). The code does not refuse the column: 6.2.6 requires a second-order check, and this " +
+                    "page does not perform one yet, so the member is not designed here. A column within the 6.2.5 " +
+                    "limit is designed on this page; to bring this one inside it, increase the section or shorten the " +
+                    "effective length, or design the frame on the frames page, which performs the second-order check " +
+                    "for a nonsway member."
+            )
             return ColumnDesignResult(
                 columnWidth = b, columnDepth = t, totalHeight = H,
                 clearHeightIn = Ho_in, clearHeightOut = Ho_out,
