@@ -4,6 +4,7 @@ import com.civileg.app.domain.calculations.aci.ACIColumn
 import com.civileg.app.domain.calculations.column.EcpColumnShear
 import com.civileg.app.domain.calculations.ecp.EcpColumnRules
 import com.civileg.app.domain.calculations.sbc.SBCColumn
+import com.civileg.app.domain.calculations.sbc.SbcColumnSlenderness
 import com.civileg.app.domain.entities.*
 import kotlin.math.*
 
@@ -29,7 +30,8 @@ import kotlin.math.*
  *    6.6.4.5.3b), k = 1.0 for a nonsway frame (6.6.4.4.3). Pu >= 0.75 Pc has no finite delta: the member fails.
  *
  * Slenderness limits: ECP from SlendernessClassifier (Table 6-7 short, Table 6-8 not permitted). ACI/SBC: lambda = He/(t/root12)
- * against 22, which is 34 + 12(M1/M2) at M1/M2 = -1 (6.2.5) and so the conservative end of that rule.
+ * against SbcColumnSlenderness, which is 6.2.5 as written: 22 for a column not braced against sidesway (6.2.5a), and
+ * 34 + 12(M1/M2) with the 40 cap for a braced one (6.2.5b and 6.2.5c), M1/M2 from the governing combination's end moments.
  *
  * Not handled here, deliberately:
  *  - A member that a combination puts in net tension. The column engines take compression only (InputGuard.nonNegative on the
@@ -120,10 +122,30 @@ object FrameColumnDesigner {
             hoMm = lenMm
             heMm = lenMm
             lambda = heMm / (tInPlane / sqrt(12.0))
-            klass = if (lambda <= 22.0 + 1e-9) SlendernessClass.Short else SlendernessClass.Slender
+            // 6.2.5 as written, decided in one place (SbcColumnSlenderness). The end moments are the governing moment
+            // combination's, in the diagram's own sagging-positive convention. A braced column's limit depends on M1/M2,
+            // so when the analysis gives no such pair the member returns with that reason instead of being given the
+            // M1/M2 = 0 answer, which is 34, the most permissive value the clause can take.
+            val govCombo = envelope?.governingMomentCombination
+            val endPair = if (govCombo == null) emptyList() else pairs.filter { it.combinationName == govCombo }
+            val sb = SbcColumnSlenderness.classify(
+                kluMm = heMm,
+                rMm = tInPlane / sqrt(12.0),
+                bracing = bracing,
+                mEndIKnM = endPair.firstOrNull { !it.atEndJ }?.momentKnM,
+                mEndJKnM = endPair.firstOrNull { it.atEndJ }?.momentKnM,
+                combinationName = govCombo
+            )
+            if (!sb.assessed) {
+                return FrameColumnDesign(
+                    memberId = member.id, assessed = false,
+                    reason = "member ${member.id}: " + sb.basis
+                )
+            }
+            klass = if (sb.neglected) SlendernessClass.Short else SlendernessClass.Slender
             exempt = false
             basis = "He = member axis length ${fmt(heMm)} mm, k = 1.0 (nonsway, $codeLabel 6.6.4.4.3); " +
-                "lambda = He/(t/root12) with t = ${fmt(tInPlane)} mm; limit 22 = 34 + 12(M1/M2) at M1/M2 = -1 (6.2.5)" +
+                "lambda = He/(t/root12) with t = ${fmt(tInPlane)} mm; " + sb.basis +
                 if (inclined) "; the member is inclined, so He is its axis length" else ""
         }
 
