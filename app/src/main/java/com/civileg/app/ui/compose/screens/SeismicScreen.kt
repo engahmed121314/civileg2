@@ -750,8 +750,20 @@ fun SeismicScreen(
                                 AppText(elf.periodNote, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 AppText(elf.systemNote, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 elf.warnings.forEach { AppText(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error) }
-                                // elf.notAssessed is not listed here: the card states the computed values, not what was left out.
+
                             }
+                            // What the page did not establish is listed, not dropped: what the engine recorded as not
+                            // assessed, then the checks the page does not run at all, from the one list that also gates
+                            // the verdict. A page that says INCOMPLETE and will not say what is missing is the defect.
+                            com.civileg.app.viewmodel.SeismicExportStatus
+                                .unestablishedItems(res.sbcElf?.notAssessed.orEmpty())
+                                .forEach {
+                                    AppText(
+                                        it,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = Color(0xFFEF6C00)
+                                    )
+                                }
                             ResultRow(stringResource(R.string.seismic_importance_factor_val), "${"%.2f".format(res.baseShearResult.importanceFactor)}")
                             ResultRow(stringResource(R.string.seismic_response_mod_val), "${"%.1f".format(res.baseShearResult.responseModification)}")
                             AppText(
@@ -975,7 +987,9 @@ fun SeismicScreen(
                                                 baseShear = res.baseShearResult.baseShear,
                                                 fundamentalPeriod = res.fundamentalPeriod,
                                                 spectralAccel = res.spectralAccel,
-                                                isSafe = res.sbcElf?.heightLimitOk != false
+                                                isSafe = com.civileg.app.viewmodel.SeismicExportStatus.verdict(
+                                                    res.sbcElf?.heightLimitOk, res.sbcElf?.notAssessed.orEmpty()
+                                                ) != com.civileg.app.viewmodel.SeismicExportStatus.Verdict.FAIL
                                             )
                                         } catch (e: Exception) {
                                             android.util.Log.e("SeismicScreen", "Drawing gen failed", e)
@@ -990,12 +1004,21 @@ fun SeismicScreen(
                                             inputs = details,
                                             results = emptyMap(),
                                             safetyChecks = com.civileg.app.viewmodel.SeismicExportStatus.checks(
-                                                totalHeight, res.sbcElf?.heightLimit, res.sbcElf?.heightLimitOk
+                                                totalHeight, res.sbcElf?.heightLimit, res.sbcElf?.heightLimitOk,
+                                                com.civileg.app.viewmodel.SeismicExportStatus.unestablishedItems(
+                                                    res.sbcElf?.notAssessed.orEmpty()
+                                                )
                                             ),
-                                            isSafe = res.sbcElf?.heightLimitOk != false,
+                                            isSafe = com.civileg.app.viewmodel.SeismicExportStatus.verdict(
+                                                res.sbcElf?.heightLimitOk, res.sbcElf?.notAssessed.orEmpty()
+                                            ) != com.civileg.app.viewmodel.SeismicExportStatus.Verdict.FAIL,
                                             drawingBitmap = drawingBitmap,
                                             fileName = "Seismic_Report_${System.currentTimeMillis()}",
-                                            assessmentPending = com.civileg.app.viewmodel.SeismicExportStatus.assessmentPending(res.baseShearResult)
+                                            assessmentPending = com.civileg.app.viewmodel.SeismicExportStatus.assessmentPending(
+                                                com.civileg.app.viewmodel.SeismicExportStatus.verdict(
+                                                    res.sbcElf?.heightLimitOk, res.sbcElf?.notAssessed.orEmpty()
+                                                )
+                                            )
                                         )
                                         if (filePath == null) {
                                             android.widget.Toast.makeText(context, labelError, android.widget.Toast.LENGTH_LONG).show()
