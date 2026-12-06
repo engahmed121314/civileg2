@@ -553,7 +553,7 @@ internal class FlatSlab318Core(
             }
         }
         if (punchAssessed && !punchRes.isSafe) warn(warnList, "فشل القص الثاقب (22.6): زِد السماكة أو أبعاد العمود، أو أضف لوحة سقوط (وأعد فحص مقطعها الخارجي)، أو عدّل التسليح", "Punching shear FAILED (22.6): increase thickness or column size, add a drop panel (re-check its outer section) or revise reinforcement")
-        if (punchAssessed) codeNotes.add(String.format(fsT("الثقب: Vu (المكافئ شاملًا نقل العزم)=%.1f kN، phi Vc (للخرسانة فقط)=%.1f kN، bo=%.0f mm، d=%.0f mm، U (الحاكم)=%.0f%%", "Punching: Vu(equivalent, incl. moment transfer)=%.1f kN, phi Vc(concrete only)=%.1f kN, bo=%.0f mm, d=%.0f mm, U(governing)=%.0f%%"),
+        if (punchAssessed) codeNotes.add(String.format(fsT("الثقب: Vu (المكافئ شاملًا نقل العزم)=%.1f kN، phi Vc (للخرسانة فقط)=%.1f kN، bo=%.0f mm، d=%.0f mm، U (الثقب)=%.0f%%", "Punching: Vu(equivalent, incl. moment transfer)=%.1f kN, phi Vc(concrete only)=%.1f kN, bo=%.0f mm, d=%.0f mm, U(punching)=%.0f%%"),
             punchRes.vu, punchRes.vc, punchRes.bo, punchRes.d, punchUtil * 100))
         codeNotes.add(fsT("اختيارات متحفظة مقصودة: يُطبَّق الحد 0.66 sqrt(f'c) على مقطعي المسامير معًا (Table 22.6.6.2 كما هو مطبوع يذكر 22.6.4.2 فقط)؛ تستخدم Mo في اللوح الخارجي العرض الكامل l2 (البند 8.10.3.2.3 يسمح بالمسافة من الحافة إلى المحور)؛ رد فعل العمود الداخلي = المساحة المحمّلة × wu.", "Conservative choices, kept on purpose: the 0.66 sqrt(f'c) cap is applied at both stud sections (Table 22.6.6.2 as printed names 22.6.4.2 only); exterior-panel Mo uses the full l2 (8.10.3.2.3 would allow the edge-to-centerline distance); interior reaction = tributary area x wu."))
 

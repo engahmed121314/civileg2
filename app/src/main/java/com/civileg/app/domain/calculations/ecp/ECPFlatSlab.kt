@@ -332,7 +332,7 @@ class ECPFlatSlab : FlatSlabDesign {
             warn(warnList, "فشل القص الثاقب (ECP 203-2025 4-2-2-3): زِد السماكة أو أبعاد العمود، أو أضف لوحة سقوط (وأعد فحص مقطعها الخارجي)، أو عدّل التسليح", "Punching shear FAILED (ECP 203-2025 4-2-2-3): increase thickness or column size, add a drop panel (re-check its outer section), or revise reinforcement")
         }
         codeNotes.add(String.format(
-            fsT("الثقب: Vu=%.1f kN، Vc (للخرسانة فقط)=%.1f kN، bo=%.0f mm، d=%.0f mm، U (الحاكم)=%.0f%%", "Punching: Vu=%.1f kN, Vc(concrete only)=%.1f kN, bo=%.0f mm, d=%.0f mm, U(governing)=%.0f%%"),
+            fsT("الثقب: Vu=%.1f kN، Vc (للخرسانة فقط)=%.1f kN، bo=%.0f mm، d=%.0f mm، U (الثقب)=%.0f%%", "Punching: Vu=%.1f kN, Vc(concrete only)=%.1f kN, bo=%.0f mm, d=%.0f mm, U(punching)=%.0f%%"),
             punchingResult.vu, punchingResult.vc, punchingResult.bo, punchingResult.d, punchUtil * 100))
         if (punchingResult.needsReinforcement && punchingResult.studDia > 0) {
             codeNotes.add(String.format(fsT("مسامير القص (Eq 4-47, fy<=350): phi%d @ %.0f mm، %d خطوط، السعة الكلية %.0f kN", "Shear studs (Eq 4-47, fy<=350): phi%d @ %.0f mm, %d lines, total capacity %.0f kN"),
@@ -381,9 +381,10 @@ class ECPFlatSlab : FlatSlabDesign {
             "Mid-strip top (Y)" to dirY.midTop, "Mid-strip bottom (Y)" to dirY.midBot
         )
         var flexUtil = 0.0
+        var flexGovernLabel = flexGroups.first().first
         flexGroups.forEach { (label, r) ->
             val u = if (r.providedArea > 0) r.requiredArea / r.providedArea else 0.0
-            flexUtil = maxOf(flexUtil, u)
+            if (u > flexUtil) { flexUtil = u; flexGovernLabel = label }
             safetyChecks.add(SafetyCheckItem(label, r.requiredArea, r.providedArea, "mm2", r.providedArea >= r.requiredArea))
         }
         val flexureOk = flexGroups.all { it.second.providedArea >= it.second.requiredArea } && overReinf.isEmpty()
@@ -400,7 +401,22 @@ class ECPFlatSlab : FlatSlabDesign {
         codeNotes.add(fsT("الترخيم تقدير: يقدم ECP 203-2025 معادلات Ie والأحمال المستمرة والحدود لكنه لا يقدم طريقة تحليل للبلاطات المسطحة؛ لذلك يُعامل اللوح كشريط بعزوم الخدمة من Table 6-5 والحديد الموفَّر. الحدود التزايدية (Eq 4-78/4-79) تحتاج بيانات القواطع ولم تُفحص.", "Deflection is an estimate: ECP 203-2025 gives Ie, long-term and limit equations but no flat-slab analysis method; the panel is treated as a strip with the Table 6-5 service moments and the provided steel. Incremental limits (Eq 4-78/4-79) need partition data and are not checked."))
         if (!deflOk) warn(warnList, "تقدير الترخيم يتجاوز حد ECP 203-2025 (Eq 4-74 / 4-76): زِد السماكة", "Deflection estimate exceeds the ECP 203-2025 limit (Eq 4-74 / 4-76): increase thickness")
 
-        val maxUtil = maxOf(defl.total / defl.limitTotal, punchUtil, flexUtil, if (minThk > 0) minThk / input.slabThickness else 0.0)
+        // ── 14. Governing utilisation: computed here, once ────────
+        // Every demand/capacity ratio this result reports is listed here a single time; the largest is the
+        // governing one and its basis travels with the value (utilizationBasis), so the screen row and the report
+        // row print the same number under the same named basis instead of two different "utilisation" numbers.
+        //   punching: Vu / with-studs capacity (Eq 4-47) when studs are designed, else Vu / Vc (Eq 4-46); the
+        //             material factors gamma_c = 1.5 and gamma_s = 1.15 sit inside those capacities, no separate phi.
+        //   flexure:  As,req / As,prov of the most loaded strip, As,req from fyd = fy / gamma_s (ECP 203 §2-3-1).
+        //   deflection: total estimate / L/250 limit (Eq 4-74).
+        //   minimum thickness: required (Table 6-3) / provided slab thickness.
+        val governingUtil = listOf(
+            "flexure, $flexGovernLabel" to flexUtil,
+            "punching shear" to punchUtil,
+            "deflection (estimate)" to defl.total / defl.limitTotal,
+            "minimum thickness (Table 6-3)" to (if (minThk > 0) minThk / input.slabThickness else 0.0)
+        ).maxByOrNull { it.second } ?: ("none" to 0.0)
+        val maxUtil = governingUtil.second
         // Failures that do not depend on the empirical method (punching, minimum thickness) are always known failures.
         // Strip moments, flexure and deflection are only meaningful when the empirical method applies.
         val knownFail = !punchingResult.isSafe || !outerOk || !minThkOk || (applicable && (!flexureOk || !deflOk))
@@ -416,6 +432,11 @@ class ECPFlatSlab : FlatSlabDesign {
         if (!applicable) naPartsEn.add("the empirical method (ECP 203-2025 6-2-5-5-a) does not apply (" + notApplicableReasonsEn.joinToString(", ") + "); strip moments, flexure and deflection are not computed")
         if (item3bOpen) naPartsEn.add("the punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14) is not assessed")
         val notAssessedReasonEn = if (!knownFail && naPartsEn.isNotEmpty()) "Not assessed: " + naPartsEn.joinToString("; ") else null
+        // Wording: a ratio that is the largest of the assessed checks is called "governing" only when every check
+        // in the design was assessed. With item 3-b open (studs) or the empirical method not applicable, one check
+        // is not assessed, so the largest of the rest is named "largest assessed" - the same words on the screen and
+        // in the report, taken from this one string.
+        val utilizationBasis = (if (item3bOpen || !applicable) "Largest assessed: " else "Governing: ") + governingUtil.first
 
         val punchingReinforcement = if (punchingResult.needsReinforcement && punchingResult.studDia > 0) {
             val studArea = PI * punchingResult.studDia * punchingResult.studDia / 4
@@ -433,6 +454,7 @@ class ECPFlatSlab : FlatSlabDesign {
         return FlatSlabResult(
             isSafe = overallSafe,
             utilizationRatio = maxUtil,
+            utilizationBasis = utilizationBasis,
             totalDeadLoad = totalDeadLoad,
             totalFactoredLoad = wu,
             panelMomentX = m0X,
