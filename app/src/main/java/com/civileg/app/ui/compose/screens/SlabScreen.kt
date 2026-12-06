@@ -53,6 +53,10 @@ import com.civileg.app.ui.compose.components.common.BbsTableCard
 import com.civileg.app.ui.compose.components.common.BoqTableCard
 import com.civileg.app.domain.calculations.utils.BoqEstimator
 import com.civileg.app.ui.compose.components.common.CalculationStepsCard
+import com.civileg.app.ui.compose.components.common.SafetyCheckFacts
+import com.civileg.app.ui.compose.components.common.SafetyCheckMark
+import com.civileg.app.ui.compose.components.common.markText
+import com.civileg.app.ui.compose.components.common.safetyCheckRows
 import com.civileg.app.ui.compose.components.drawings.InteractiveDrawingScreen
 import com.civileg.app.ui.compose.components.drawings.ProfessionalSlabDrawing
 import com.civileg.app.ui.compose.components.drawings.slabDrawingSummary
@@ -772,8 +776,11 @@ fun SlabScreen(
                                         }
                                     }
                                 }
-                                // Only computed checks are listed: a check with an incomplete basis has no row here.
-                                res.safetyChecks.filter { !it.notAssessed }.forEach { check ->
+                                // Every check is a row, including the ones the engine could not assess: those carry
+                                // their own name and no value, so the page cannot read as fully checked.
+                                safetyCheckRows(res.safetyChecks.map {
+                                    SafetyCheckFacts(it.name, it.isSafe, it.notAssessed, it.value, it.limit, it.unit)
+                                }).forEach { row ->
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -781,19 +788,29 @@ fun SlabScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Icon(
-                                            if (check.isSafe) Icons.Default.CheckCircle else Icons.Default.Error,
+                                            when (row.mark) {
+                                                SafetyCheckMark.PASS -> Icons.Default.CheckCircle
+                                                SafetyCheckMark.NOT_RUN -> Icons.Default.Warning
+                                                SafetyCheckMark.FAIL -> Icons.Default.Error
+                                            },
                                             contentDescription = null,
-                                            tint = if (check.isSafe) Color(0xFF2E7D32) else Color.Red,
+                                            tint = when (row.mark) {
+                                                SafetyCheckMark.PASS -> Color(0xFF2E7D32)
+                                                SafetyCheckMark.NOT_RUN -> Color(0xFFEF6C00)
+                                                SafetyCheckMark.FAIL -> Color.Red
+                                            },
                                             modifier = Modifier.size(16.dp)
                                         )
                                         Spacer(modifier = Modifier.width(12.dp))
-                                        AppText(localizedCheckName(check.name), modifier = Modifier.weight(1f).padding(end = 12.dp), style = MaterialTheme.typography.bodyMedium)
-                                        AppText(
-                                            "\u2066${"%.2f".format(java.util.Locale.US, check.value)} / ${"%.2f".format(java.util.Locale.US, check.limit)} ${check.unit}\u2069",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (check.isSafe) Color(0xFF2E7D32) else Color.Red
-                                        )
+                                        AppText(localizedCheckName(row.name), modifier = Modifier.weight(1f).padding(end = 12.dp), style = MaterialTheme.typography.bodyMedium)
+                                        if (row.detail.isNotEmpty()) {
+                                            AppText(
+                                                row.detail,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (row.mark == SafetyCheckMark.PASS) Color(0xFF2E7D32) else Color.Red
+                                            )
+                                        }
                                     }
                                 }
                             }

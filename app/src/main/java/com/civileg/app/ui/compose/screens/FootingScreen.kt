@@ -40,6 +40,10 @@ import com.civileg.app.ui.compose.components.common.BoqTableCard
 import com.civileg.app.domain.calculations.utils.BoqEstimator
 import com.civileg.app.ui.compose.components.drawings.footingDrawingSummary
 import com.civileg.app.ui.compose.components.common.CalculationStepsCard
+import com.civileg.app.ui.compose.components.common.SafetyCheckFacts
+import com.civileg.app.ui.compose.components.common.SafetyCheckMark
+import com.civileg.app.ui.compose.components.common.markText
+import com.civileg.app.ui.compose.components.common.safetyCheckRows
 import com.civileg.app.ui.compose.components.drawings.InteractiveDrawingScreen
 import com.civileg.app.ui.compose.components.drawings.ProfessionalFootingDrawing
 import com.civileg.app.ui.compose.components.drawings.ProfessionalCombinedFootingDrawing
@@ -597,7 +601,9 @@ fun FootingScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
-                                res.safetyChecks.filter { !it.notAssessed }.forEach { check ->
+                                safetyCheckRows(res.safetyChecks.map {
+                                    SafetyCheckFacts(it.name, it.isSafe, it.notAssessed, it.value, it.limit, it.unit)
+                                }).forEach { row ->
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -605,28 +611,30 @@ fun FootingScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         AppText(
-                                            if (check.isSafe) "✓" else if (check.notAssessed) "?" else "✗",
-                                            color = if (check.isSafe) Color(0xFF2E7D32) else if (check.notAssessed) Color(0xFFEF6C00) else Color(0xFFC62828),
+                                            row.mark.markText(),
+                                            color = when (row.mark) {
+                                                SafetyCheckMark.PASS -> Color(0xFF2E7D32)
+                                                SafetyCheckMark.NOT_RUN -> Color(0xFFEF6C00)
+                                                SafetyCheckMark.FAIL -> Color(0xFFC62828)
+                                            },
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 14.sp
                                         )
                                         Spacer(modifier = Modifier.width(12.dp))
                                         Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-                                            AppText(localizedCheckName(check.name), fontSize = MaterialTheme.typography.bodyMedium.fontSize, fontWeight = FontWeight.Medium)
-                                            AppText(
-                                                if (check.notAssessed) "غير مقيّم / Not assessed" else "\u2066${String.format("%.2f", check.value)} / ${String.format("%.2f", check.limit)} ${check.unit}\u2069",
-                                                fontSize = 11.sp,
-                                                color = if (check.notAssessed) Color(0xFFEF6C00) else MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                            if (check.notAssessed) {
-                                                res.assessmentIncomplete.orEmpty().forEach { reason ->
-                                                    AppText(reason, fontSize = MaterialTheme.typography.labelSmall.fontSize, color = Color(0xFFEF6C00))
-                                                }
+                                            AppText(localizedCheckName(row.name), fontSize = MaterialTheme.typography.bodyMedium.fontSize, fontWeight = FontWeight.Medium)
+                                            if (row.detail.isNotEmpty()) {
+                                                AppText(
+                                                    row.detail,
+                                                    fontSize = 11.sp,
+                                                    color = if (row.mark == SafetyCheckMark.NOT_RUN) Color(0xFFEF6C00) else MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
                                             }
                                         }
                                     }
                                 }
-                                // Nov 29 rule: not-computed checks get a plain note, no row.
+                                // A check the engine could not compute is now its own row above; the page-level reasons
+                                // are printed once here, not repeated under every row.
                                 res.assessmentIncomplete.orEmpty().forEach { reason ->
                                     AppText(reason, fontSize = MaterialTheme.typography.labelSmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
