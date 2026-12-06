@@ -16,8 +16,8 @@ import org.junit.Test
 /**
  * The ECP slenderness verdict as designColumn produces it, entered through designColumn itself.
  *
- * Every number here is read from the scan: Table 6-7 (short limit, printed p.6-43), Table 6-8 (upper limit, p.6-43),
- * Eq 6-33 / 6-34 with Ho the clear height (6-4-5-1, p.6-44). The point of the class is that the ENGINE owns the verdict:
+ * Every number here is read from the scan: Table 6-7 (short limit), Table 6-8 (upper limit),
+ * Eq 6-33 / 6-34 with Ho the clear height (6-4-5-1). The point of the class is that the ENGINE owns the verdict:
  * the limits, the lambda and the band come from SlendernessClassifier, which takes them from EcpColumnRules, and the
  * assessed flag comes from the two inputs the engine was given, not from a page.
  */
