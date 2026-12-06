@@ -52,6 +52,9 @@ jobs:
       - name: Run duplicate-engine guard (Phase 2 single source of truth)
         run: python tools/guards/no_duplicate_engines.py
 
+      - name: Run test-name guard (a backticked method name may not contain a dot)
+        run: python tools/guards/no_dot_in_test_names.py
+
   # ─── Job 2: Lint Check ────────────────────────────────────────────────
   lint:
     name: Lint Check
