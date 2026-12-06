@@ -111,9 +111,12 @@ class ACIAdvancedSlab {
 
         // فحص قص الاختراق (للبلاطات المسطحة والوافل)
         val punchingCheck = when (slabType) {
+            // The page enters the panel in metres; checkPunchingShear works in millimetres throughout, so the
+            // panel is converted here. Feeding metres made the net loaded area negative for any normal panel,
+            // which turned the demand negative and the check into a silent pass.
             is SlabType.FlatPlate -> checkPunchingShear(
                 slabType.thickness, slabType.columnSize, slabType.columnSize,
-                slabType.panelLength, slabType.panelWidth, fcPrime, totalLoad
+                slabType.panelLength * 1000.0, slabType.panelWidth * 1000.0, fcPrime, totalLoad
             )
             is SlabType.FlatSlab -> checkPunchingShearWithDrop(slabType, fcPrime, totalLoad)
             is SlabType.Waffle -> null // early-returned sourced review has no punching assessment
