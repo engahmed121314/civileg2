@@ -103,4 +103,15 @@ class SBCTwoWaySlabTest {
         assertTrue(runCatching { run(edge = EdgeCondition.FREE) }.exceptionOrNull() is IllegalArgumentException)
         assertTrue(runCatching { run(combo = LoadCombination.DEAD_EARTHQUAKE) }.exceptionOrNull() is IllegalArgumentException)
     }
+
+    @Test
+    fun headlineIsTheGoverningStrip_notTheShortSpanPositiveStrip() {
+        val supports = SlabSupportConditions(EdgeCondition.CONTINUOUS, EdgeCondition.CONTINUOUS, EdgeCondition.CONTINUOUS, EdgeCondition.CONTINUOUS)
+        val r = engine.designSlab(SlabType.TwoWay(250.0, 5.0, 7.0, supports), 30.0, 420.0, 7.0, 4.0, null, LoadCombination.DEAD_LIVE, false)
+        val table = r.codeNotes.filter { it.contains("Mu = ") && it.contains("As,req") && !it.startsWith("Governing strip") }
+        val maxAs = table.mapNotNull { Regex("As,req ([0-9.]+) mm2/m").find(it)?.groupValues?.get(1)?.toDoubleOrNull() }.maxOrNull()!!
+        assertEquals(maxAs, r.flexureResult.requiredReinforcement, 0.5)
+        assertTrue(r.codeNotes.first().startsWith("Governing strip:"))
+        assertTrue(table.size >= 4)
+    }
 }

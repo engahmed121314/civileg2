@@ -115,8 +115,12 @@ internal object SBCTwoWaySlab {
         notes.add("Spacing at most min(2h, 450) = ${f(maxS, 0)} mm (8.7.2.2). Shear 22.5.6.1 at the face with Vu = wu lx/2. Cover ${f(cover, 0)} mm. f'c = ${f(fc, 1)} MPa as entered")
 
         val asSec = SbcSolidSlab.asMin(fy, h)
+        // The card must report the strip that governs the section, not the short-span positive strip by default: a support strip usually needs more steel,
+        // and a headline that understates the governing steel is the defect this replaces. The full strip table stays in the notes.
+        val governing = strips.filter { it.ok }.maxByOrNull { it.asReq } ?: shortPos
+        notes.add(0, "Governing strip: ${governing.label}, Mu = ${f(governing.muKnm, 2)} kN.m/m, As,req ${f(governing.asReq, 0)} mm2/m. The flexure card reports this strip; every strip is listed below")
         val flexure = SBCSlabCommon.flexureResult(
-            shortPos, phiVc, vu, 0.0, false, false, failures, missing, warnings, notes,
+            governing, phiVc, vu, 0.0, false, false, failures, missing, warnings, notes,
             Triple(longPos.bar, longPos.spacing, longPos.asProv), longPos.asReq
         )
         val lxMm = lx * 1000.0
