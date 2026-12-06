@@ -1959,7 +1959,11 @@ class CalculatorEngine @Inject constructor(
             vu = customShear ?: when (supportType) {
                 SupportType.CANTILEVER -> wu * lM
                 SupportType.FIXED_HINGED -> 5.0 * wu * lM / 8.0
-                else -> wu * lM / 2.0
+                // A roller is a vertical restraint: neither a roller-hinged nor a hinged-hinged span
+                // carries a support moment, and a fixed-fixed span has the same end shear as a simply
+                // supported one. Written out so a support type added to the enum cannot fall in here.
+                SupportType.HINGED_HINGED, SupportType.ROLLER_HINGED,
+                SupportType.FIXED_FIXED -> wu * lM / 2.0
             }
         } else {
             when (supportType) {
@@ -1978,7 +1982,10 @@ class CalculatorEngine @Inject constructor(
                     bottomMoment = 9.0 * wu * lM.pow(2) / 128.0
                     vu = 5.0 * wu * lM / 8.0
                 }
-                else -> {
+                // A roller is a vertical restraint: the span carries no support moment, so the
+                // roller-hinged case is the simply-supported one. Both are named here rather than
+                // caught by an else, so a support type added to the enum has to be given an answer.
+                SupportType.HINGED_HINGED, SupportType.ROLLER_HINGED -> {
                     topMoment = 0.0
                     bottomMoment = wu * lM.pow(2) / 8.0
                     vu = wu * lM / 2.0
