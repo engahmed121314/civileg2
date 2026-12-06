@@ -10,6 +10,7 @@ import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
+import com.civileg.app.domain.calculations.ecp.ECP2025Flexure
 
 /**
  * تصميم الكمرة العلوية (العتب) فوق فتحة في حائط خرساني مسلح حسب ECP 203-2025.
@@ -50,15 +51,6 @@ class ECPWallOpening : WallOpeningDesign {
         private const val MIN_PRACTICAL_STIRRUP_S = 100.0  // اختيار تفصيلي، ليس من الكود
 
         private fun area(dia: Double) = PI * dia * dia / 4.0
-
-        /** Table 4-1: Rmax، تُقرّب fy لأعلى قيمة مدرجة (أكثر تحفظاً). */
-        internal fun rMax(fy: Double): Double = when {
-            fy <= 240.0 -> 0.214
-            fy <= 350.0 -> 0.196
-            fy <= 400.0 -> 0.189
-            fy <= 420.0 -> 0.186
-            else -> 0.176
-        }
 
         private val EMPTY = WallOpeningDesign.ReinforcementResult(0.0, 0, 0.0, 0.0, 0.0, true)
     }
@@ -109,6 +101,13 @@ class ECPWallOpening : WallOpeningDesign {
         InputGuard.require(
             offset >= 0.0 && offset + inputs.openingWidthMm <= inputs.wallLengthMm,
             "Opening must fit within wall length / يجب أن تقع الفتحة داخل طول الحائط"
+        )
+
+        // ECP 203-2025 Table 4-1 runs from 240 to 700 N/mm2. Above the last row the table gives no Rmax, and
+        // handing such a grade the 700 row would design with a limit the table does not give for it.
+        InputGuard.require(
+            inputs.fy <= 700.0,
+            "ECP 203-2025 Table 4-1 gives Rmax for 240 to 700 N/mm2 only: fy = ${inputs.fy} N/mm2 is above the last row, so no flexural limit can be applied / الجدول 4-1 يعطي Rmax حتى 700 نيوتن/مم2 فقط"
         )
 
         val warnList = mutableListOf<Warn>()
@@ -215,7 +214,7 @@ class ECPWallOpening : WallOpeningDesign {
                 val ya = min(0.86 * le, 0.87 * d)
                 steps.add("ذراع العزم yα = min(0.86Le, 0.87d) = ${fmt1(ya)} مم (Eq.6-30a) → As = Mu/((fy/γs)·yα) = ${fmt1(tr.asReq)} مم²")
             } else {
-                steps.add("a = d - √(d² - 2Mu/(0.67fcu/γc·b)) ، As = (0.67fcu/γc)·b·a/(fy/γs) = ${fmt1(tr.asReq)} مم² (Eq.4-1, 4-2)، Mu,max = Rmax·fcu·b·d²/γc = ${"%.2f".format(tr.muMax)} ك.ن.م (Eq.4-4، Rmax = ${rMax(fy)} من Table 4-1)")
+                steps.add("a = d - √(d² - 2Mu/(0.67fcu/γc·b)) ، As = (0.67fcu/γc)·b·a/(fy/γs) = ${fmt1(tr.asReq)} مم² (Eq.4-1, 4-2)، Mu,max = Rmax·fcu·b·d²/γc = ${"%.2f".format(tr.muMax)} ك.ن.م (Eq.4-4، Rmax = ${ECP2025Flexure.rMax(fy)} من Table 4-1)")
             }
             steps.add("تسليح سفلي: ${tr.bars.numberOfBars}Φ${tr.barDia.toInt()} = ${fmt1(tr.bars.areaProvidedMm2)} مم² (يشمل الحد الأدنى Eq.4-9)")
             steps.add("القص: Qu = ${"%.2f".format(tr.qUkn)} ك.ن، qu = Qu/(b·d) = ${"%.3f".format(tr.qu)} MPa، qu,max = ${"%.2f".format(tr.qumax)} MPa (Eq.4-24, 4-27)")
@@ -299,7 +298,7 @@ class ECPWallOpening : WallOpeningDesign {
 
         // ───── انحناء ─────
         val asReq: Double
-        val muMax = rMax(fy) * fcu * b * d * d / GAMMA_C / 1e6   // Eq.4-4
+        val muMax = ECP2025Flexure.rMax(fy) * fcu * b * d * d / GAMMA_C / 1e6   // Eq.4-4
         if (deep) {
             val ya = min(0.86 * le, 0.87 * d)              // Eq.6-30a
             asReq = muN / (fyd * ya)
