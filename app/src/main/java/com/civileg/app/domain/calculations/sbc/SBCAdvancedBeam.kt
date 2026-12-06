@@ -1419,8 +1419,9 @@ class SBCAdvancedBeam {
             return CrackWidthCheckResult(
                 calculatedWidth = 0.0,
                 allowableWidth = 0.30,
-                isSafe = true,
-                codeReference = "SBC 304: Section 24.5 (Crack Width Control - Hot/Arid Climate)"
+                isSafe = false,
+                codeReference = "Crack width not checked: provided steel area is not available. " +
+                        "SBC 304: Section 24.5 (Crack Width Control - Hot/Arid Climate)"
             )
         }
 

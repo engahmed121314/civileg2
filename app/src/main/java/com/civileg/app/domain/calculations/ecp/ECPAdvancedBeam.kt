@@ -1324,8 +1324,17 @@ class ECPAdvancedBeam {
     private fun checkCrackWidth(result: ReinforcementResult, fcu: Double, moment: Double, effectiveDepth: Double = 0.0): CrackWidthCheckResult {
         // عرض الشروخ حسب ECP 203 البند 4-4 (مشابه لـ BS 8110 / EC2)
         // wk = 3.3 × εm × acr
+        if (result.astProvided <= 0) {
+            return CrackWidthCheckResult(
+                calculatedWidth = 0.0,
+                allowableWidth = 0.30,
+                isSafe = false,
+                codeReference = "Crack width not checked: provided steel area is not available. " +
+                        "ECP 203: Section 4-4 (Crack Width Control)"
+            )
+        }
         val d_eff = if (effectiveDepth > 0) effectiveDepth else (result.barDiameter * 50)
-        val fs = if (result.astProvided > 0) (moment * 1e6) / (result.astProvided * 0.85 * d_eff) else 0.0
+        val fs = (moment * 1e6) / (result.astProvided * 0.85 * d_eff)
         val Es = 200000.0
         val epsilon_m = fs / Es
 
