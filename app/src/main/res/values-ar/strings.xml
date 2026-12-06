@@ -3700,4 +3700,15 @@
     <string name="qt_tool_plaster_paint_sub">كميات المحارة والدهان</string>
     <string name="qt_group_design_title">حاسبات التصميم السريع</string>
     <string name="qt_group_site_title">حاسبات الموقع والكميات</string>
+    <string name="stp_boundary_element" formatted="false">عنصر الحافة</string>
+    <string name="stp_group_efficiency" formatted="false">كفاءة المجموعة</string>
+    <string name="stp_heel_top_steel" formatted="false">الحديد العلوي للكعب</string>
+    <string name="stp_lateral_cap_pile" formatted="false">القدرة الجانبية (للخازوق)</string>
+    <string name="stp_pile_reinf" formatted="false">تسليح الخازوق</string>
+    <string name="stp_reinforcement" formatted="false">التسليح</string>
+    <string name="stp_service_load_area" formatted="false">حمل الخدمة ومساحة القاعدة</string>
+    <string name="stp_single_pile_cap" formatted="false">قدرة الخازوق المفرد</string>
+    <string name="stp_stem_anchorage" formatted="false">تثبيت حديد الساق في القاعدة</string>
+    <string name="stp_stem_shear" formatted="false">قص الساق</string>
+    <string name="stp_toe_bottom_steel" formatted="false">الحديد السفلي للمقدمة</string>
 </resources>

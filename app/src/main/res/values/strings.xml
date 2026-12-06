@@ -3693,4 +3693,15 @@
     <string name="qt_tool_plaster_paint_sub">Plaster and paint quantities</string>
     <string name="qt_group_design_title">Design quick tools</string>
     <string name="qt_group_site_title">Site and quantity tools</string>
+    <string name="stp_boundary_element" formatted="false">Boundary Element</string>
+    <string name="stp_group_efficiency" formatted="false">Group Efficiency</string>
+    <string name="stp_heel_top_steel" formatted="false">Heel Top Steel</string>
+    <string name="stp_lateral_cap_pile" formatted="false">Lateral Capacity (per pile)</string>
+    <string name="stp_pile_reinf" formatted="false">Pile Reinforcement</string>
+    <string name="stp_reinforcement" formatted="false">Reinforcement</string>
+    <string name="stp_service_load_area" formatted="false">Service Load and Plan Area</string>
+    <string name="stp_single_pile_cap" formatted="false">Single Pile Capacity</string>
+    <string name="stp_stem_anchorage" formatted="false">Stem Bar Anchorage Into Base</string>
+    <string name="stp_stem_shear" formatted="false">Stem Shear</string>
+    <string name="stp_toe_bottom_steel" formatted="false">Toe Bottom Steel</string>
 </resources>

@@ -126,6 +126,19 @@ private fun rememberStepLocalizer(): (String) -> String {
         "mm spacing" to stringResource(R.string.stp_spacing)
     )
     val pairs2 = listOf(
+        // Step titles the engine emits that had no key, so the Arabic UI printed them in English. A title
+        // missing here is a row an Arabic reader still reads in English; the card prints what it cannot match.
+        "Boundary Element" to stringResource(R.string.stp_boundary_element),
+        "Group Efficiency" to stringResource(R.string.stp_group_efficiency),
+        "Heel Top Steel" to stringResource(R.string.stp_heel_top_steel),
+        "Lateral Capacity (per pile)" to stringResource(R.string.stp_lateral_cap_pile),
+        "Pile Reinforcement" to stringResource(R.string.stp_pile_reinf),
+        "Reinforcement" to stringResource(R.string.stp_reinforcement),
+        "Service Load and Plan Area" to stringResource(R.string.stp_service_load_area),
+        "Single Pile Capacity" to stringResource(R.string.stp_single_pile_cap),
+        "Stem Bar Anchorage Into Base" to stringResource(R.string.stp_stem_anchorage),
+        "Stem Shear" to stringResource(R.string.stp_stem_shear),
+        "Toe Bottom Steel" to stringResource(R.string.stp_toe_bottom_steel),
         "Slab Calculation Steps" to stringResource(R.string.stp_slab_title),
         "Column Strip Moment" to stringResource(R.string.stp_col_strip_m),
         "Column Strip Steel" to stringResource(R.string.stp_col_strip_s),
