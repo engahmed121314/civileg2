@@ -205,6 +205,23 @@ class ECPWallOpening : WallOpeningDesign {
             }
         }
 
+        // The page prints a ratio only when one was computed, and says why when none was: a case that was never
+        // computed must not read as 0.0. In this engine two triggers leave util unset - the strut-and-tie band and a
+        // lintel too shallow to section - and one suspends a ratio that WAS computed (load basis unconfirmed).
+        val utilizationComputed = mode != "NO_SECTION" && mode != "STRUT_AND_TIE"
+        val statusReason = when {
+            mode == "STRUT_AND_TIE" -> "لم تُحسب النسبة: Le/d بين 1.25 و4.0 يحتاج نموذج ضغط وشد غير منفذ في هذه الصفحة (ECP 203-2025 6-3-1-1)."
+            mode == "NO_SECTION" -> "لم تُحسب النسبة: ارتفاع العتب فوق الفتحة لا يكفي للغطاء والكانات."
+            status == WallOpeningDesign.Status.NOT_ASSESSED -> "الفحوص الإنشائية نُفِّذت ونجحت (انحناء وقص وتسليح)؛ الحكم معلّق لأن الحمل المدخل غير مؤكد أنه نهائي شامل الوزن الذاتي، والنسبة المعروضة ناتجة عن تلك الفحوص."
+            else -> null
+        }
+        val statusReasonEn = when {
+            mode == "STRUT_AND_TIE" -> "Not computed: Le/d between 1.25 and 4.0 needs a strut-and-tie model, which this page does not implement (ECP 203-2025 6-3-1-1)."
+            mode == "NO_SECTION" -> "Not computed: the lintel depth above the opening cannot fit the cover and the stirrups."
+            status == WallOpeningDesign.Status.NOT_ASSESSED -> "The structural checks ran and passed (flexure, shear, steel); the verdict is suspended because the entered load is not confirmed as factored and inclusive of self-weight, and the ratio shown comes from those checks."
+            else -> null
+        }
+
         if (mode == "DEEP" || mode == "BEAM") {
             steps.add("البحر الفعال (بند 6-3-1-2): Le = min(مراكز الدعامات = ${fmt1(cToC)}، الصافي + d = ${fmt1(clear + d)}، 1.05×الصافي = ${fmt1(1.05 * clear)}) = ${fmt1(le)} مم")
             steps.add("d = ${fmt(h)} - ${fmt(cover)} - ${fmt(tr.stirrupDia)} - ${fmt(tr.barDia)}/2 = ${fmt1(d)} مم، Le/d = ${fmt1(ratio)} → " +
@@ -271,7 +288,10 @@ class ECPWallOpening : WallOpeningDesign {
             warningsEn = warnList.map { it.en },
             codeNotes = codeNotes,
             calculationSteps = steps,
-            lintel = detail
+            lintel = detail,
+            utilization = if (utilizationComputed) util else null,
+            statusReason = statusReason,
+            statusReasonEn = statusReasonEn
         )
     }
 
