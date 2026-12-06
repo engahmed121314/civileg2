@@ -186,7 +186,7 @@ class BbsGeneratorTest {
 
     @Test
     fun `generateFootingBbs should produce entries for valid input`() {
-        val entries = BbsGenerator.generateFootingBbs("F1", validFootingResult())
+        val entries = BbsGenerator.generateFootingBbs("F1", validFootingResult(), 75.0)
         assertEquals("Should produce exactly 2 entries (X + Y bars)", 2, entries.size)
         assertEquals("First entry memberMark should be F1", "F1", entries[0].memberMark)
         assertEquals("X bar mark should be 01", "01", entries[0].barMark)
@@ -198,25 +198,25 @@ class BbsGeneratorTest {
 
     @Test(expected = IllegalArgumentException::class)
     fun `generateFootingBbs should throw for blank mark`() {
-        BbsGenerator.generateFootingBbs("  ", validFootingResult())
+        BbsGenerator.generateFootingBbs("  ", validFootingResult(), 75.0)
     }
 
     @Test(expected = IllegalArgumentException::class)
     fun `generateFootingBbs should throw for zero length`() {
         val badFooting = validFootingResult().copy(length = 0.0)
-        BbsGenerator.generateFootingBbs("F1", badFooting)
+        BbsGenerator.generateFootingBbs("F1", badFooting, 75.0)
     }
 
     @Test(expected = IllegalArgumentException::class)
     fun `generateFootingBbs should throw for zero width`() {
         val badFooting = validFootingResult().copy(width = 0.0)
-        BbsGenerator.generateFootingBbs("F1", badFooting)
+        BbsGenerator.generateFootingBbs("F1", badFooting, 75.0)
     }
 
     @Test(expected = IllegalArgumentException::class)
     fun `generateFootingBbs should throw for zero thickness`() {
         val badFooting = validFootingResult().copy(thickness = 0.0)
-        BbsGenerator.generateFootingBbs("F1", badFooting)
+        BbsGenerator.generateFootingBbs("F1", badFooting, 75.0)
     }
 
     // ─── optimizeCutting ─────────────────────────────────────────────────
@@ -701,7 +701,8 @@ class BbsGeneratorTest {
             isSafe = true,
             concreteVolume = 3.0,
             steelWeight = 250.0,
-            utilizationRatio = 0.7
+            utilizationRatio = 0.7,
+            coverMm = 75.0
         )
 
         val entries = BbsGenerator.generateStrapFootingBbs("SF1", result, distanceMm = 5000.0)
