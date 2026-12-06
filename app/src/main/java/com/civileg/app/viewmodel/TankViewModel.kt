@@ -236,7 +236,7 @@ class TankViewModel @Inject constructor(
                         passed = if (chk.notAssessed) false else chk.isSafe,
                         notAssessed = chk.notAssessed,
                         informational = chk.notAssessed,
-                        reference = if (chk.notAssessed) chk.description.ifBlank { null } else null
+                        reference = if (chk.notAssessed) chk.reference else null
                     )
                 }
 
