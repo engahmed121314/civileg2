@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations.sbc
 
 import com.civileg.app.domain.calculations.base.SeismicBaseShearResult
 import com.civileg.app.domain.calculations.base.SeismicForceDistribution
+import com.civileg.app.domain.calculations.base.SeismicVerticalDistribution
 import com.civileg.app.domain.calculations.base.SpectrumValue
 
 /** Maps the SBC 301-CR-2018 ELF result onto the result types the seismic screen, drawing and PDF already use. No values are added here. */
@@ -22,12 +23,19 @@ object SbcSeismic301Adapter {
         roofDisplacement = 0.0, maxStoryDrift = 0.0, allowableDrift = 0.0, driftRatio = 0.0, driftIsSafe = true
     )
 
-    fun floorForces(input: SbcElfInput, r: SbcElfResult): List<SeismicForceDistribution> =
-        input.storyWeights.indices.map { i ->
+    fun floorForces(input: SbcElfInput, r: SbcElfResult): List<SeismicForceDistribution> {
+        // The exponent this run used and the period it came from travel with the rows, so the screen can state the
+        // basis instead of leaving a reader to assume k = 1.0 (12.8.3).
+        val basis = SeismicVerticalDistribution.basis(r.k, r.t)
+        return input.storyWeights.indices.map { i ->
             var m = 0.0
             for (j in i until r.levelForces.size) m += r.levelForces[j] * (input.storyHeights[j] - input.storyHeights[i])
-            SeismicForceDistribution(i, input.storyWeights[i], input.storyHeights[i], r.levelForces[i], r.storyShears[i], m)
+            SeismicForceDistribution(
+                i, input.storyWeights[i], input.storyHeights[i], r.levelForces[i], r.storyShears[i], m,
+                exponentK = r.k, exponentBasis = basis
+            )
         }
+    }
 
     /** Design spectrum (Eq 11-5 to 11-8) at periods up to 3 s for the curve; the design point uses [SbcElfResult.t]. */
     fun spectrum(input: SbcElfInput, r: SbcElfResult): List<SpectrumValue> = (1..50).map { i ->

@@ -136,7 +136,8 @@ class SeismicViewModel @Inject constructor(
                     designer.distributeSeismicForces(
                         baseShear = baseShearResult.baseShear,
                         floorWeights = state.floorWeights,
-                        floorHeights = state.floorHeights
+                        floorHeights = state.floorHeights,
+                        fundamentalPeriod = baseShearResult.fundamentalPeriod.takeIf { it > 0.0 }
                     )
                 } else {
                     emptyList()

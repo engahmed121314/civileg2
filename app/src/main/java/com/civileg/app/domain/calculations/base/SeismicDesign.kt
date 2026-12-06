@@ -44,7 +44,12 @@ interface SeismicDesign {
     fun distributeSeismicForces(
         baseShear: Double,
         floorWeights: List<Double>,       // kN - وزن كل دور
-        floorHeights: List<Double>        // m - ارتفاع كل دور من الأساس
+        floorHeights: List<Double>,       // m - ارتفاع كل دور من الأساس
+        /**
+         * Fundamental period T1 (s) when the caller has it. The vertical-distribution exponent k is a function of T,
+         * so a distribution computed without it states the period range it assumed instead of asserting k = 1.0.
+         */
+        fundamentalPeriod: Double? = null
     ): List<SeismicForceDistribution>
 
     // معلومات الكود
@@ -91,7 +96,11 @@ data class SeismicForceDistribution(
     val floorHeight: Double,
     val lateralForce: Double,             // kN
     val storyShear: Double,               // kN - القص التراكمي
-    val overturningMoment: Double         // kN.m
+    val overturningMoment: Double,        // kN.m
+    /** The vertical-distribution exponent used, h^k (12.8.3). 1.0 where the code's own form has no exponent. */
+    val exponentK: Double = 1.0,
+    /** What the exponent rests on: the period it was taken from, or the period range assumed when none was supplied. */
+    val exponentBasis: String = ""
 )
 
 enum class SeismicZone(val displayName: String) {

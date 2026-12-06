@@ -176,7 +176,8 @@ class ACISeismic : SeismicDesign {
     override fun distributeSeismicForces(
         baseShear: Double,
         floorWeights: List<Double>,
-        floorHeights: List<Double>
+        floorHeights: List<Double>,
+        fundamentalPeriod: Double?
     ): List<SeismicForceDistribution> {
         // ── Input validation ────────────────────────────────────────
         InputGuard.positive("baseShear", baseShear)
@@ -186,9 +187,12 @@ class ACISeismic : SeismicDesign {
         val n = floorWeights.size
         if (n == 0 || n != floorHeights.size) return emptyList()
 
-        // ASCE 7: Fx = Cvx * V
-        // Cvx = (Wx * hx^k) / Σ(Wi * hi^k)
-        val k = 1.0 // لـ T ≤ 0.5s
+        // Fx = Cvx * V, Cvx = (Wx * hx^k) / Σ(Wi * hi^k), 12.8.3. k is a function of the period: the old code
+        // pinned k = 1.0, which is only the T <= 0.5 s case, and said nothing, so a longer-period building was
+        // distributed with a smaller upper-storey share than the clause gives. Without a period the same value is
+        // used but every row now states that it is an assumption and what it costs.
+        val k = fundamentalPeriod?.let { SeismicVerticalDistribution.kExponent(it) } ?: 1.0
+        val kBasis = SeismicVerticalDistribution.basis(k, fundamentalPeriod)
 
         val wh_sum = floorWeights.zip(floorHeights).sumOf { (w, h) -> w * h.pow(k) }
 
@@ -209,7 +213,9 @@ class ACISeismic : SeismicDesign {
                 floorHeight = floorHeights[i],
                 lateralForce = forces[i],
                 storyShear = storyShear,
-                overturningMoment = otm
+                overturningMoment = otm,
+                exponentK = k,
+                exponentBasis = kBasis
             )
         }
     }
