@@ -339,16 +339,25 @@ class ECPTank : TankDesign {
             notAssessed = !crackAssessed
         ))
 
+        // The bar call above is per face and two faces are built (BbsGenerator counts both). The vertical total the
+        // printed rules limit is the sum of the two faces, so the row reports that sum against both rules that set it:
+        // Table 6-14's bending row (sum of the two faces not less than 0.40%) and 6-2-5-6-1 (0.50% of A_creq, taken
+        // on b·t here, which is not smaller than A_creq for the same section). 0.50% is the greater, so it governs.
         val rho = asProvided / (b * wallThickness)
+        val rhoTotalTwoFaces = 2.0 * rho
+        val rhoTotalMin = maxOf(0.0040, MIN_TOTAL_VERTICAL_RATIO)
         safetyChecks.add(TankSafetyCheck(
-            "Wall Reinforcement Ratio", rho * 100.0, des.rhoMin * 100.0, "%",
-            rho >= des.rhoMin - 1e-9, "ECP 203-2025: ρmin = 0.15% (t<200) to 0.30% (t≥600) of b·t per face"
+            "Wall Reinforcement Ratio", rhoTotalTwoFaces * 100.0, rhoTotalMin * 100.0, "%",
+            rhoTotalTwoFaces >= rhoTotalMin - 1e-9,
+            "Total vertical across the two faces built, each face ${barsPerMeter}Ø${barDiameter.toInt()}@${spacing.toInt()}mm: " +
+                "Table 6-14 bending row requires the sum of the two faces not less than 0.40%, and 6-2-5-6-1 requires " +
+                "0.50% of A_creq (taken on b·t here, which is not smaller than A_creq for the same section), so 0.50% governs"
         ))
 
         codeNotes.add(CodeReference.ECP.TANK_HYDROSTATIC)
         codeNotes.add("Wall: cantilever, M = γw·h³/6, Mu = 1.4·M (the tank design notes; factor ECP 203-2025 Eq 3-3)")
         codeNotes.add("As = Mu/(βcr·fy/γs·z), βcr = ${"%.2f".format(des.beta)} (ECP 203-2025 Table 4-14/4-15); cover ${cover.toInt()} mm (Table 4-13)")
-        codeNotes.add("Vertical: ${barsPerMeter}Ø${barDiameter.toInt()} @ ${spacing.toInt()}mm")
+        codeNotes.add("Vertical: ${barsPerMeter}Ø${barDiameter.toInt()} @ ${spacing.toInt()}mm, each face (two faces built)")
         codeNotes.add("Horizontal (each face, ρmin·b·t): ${hBarsPerMeter}Ø${hBarDia.toInt()} @ ${hSpacing.toInt()}mm")
 
         return ReinforcementResult(
