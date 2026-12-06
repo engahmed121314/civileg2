@@ -283,7 +283,10 @@ class TankViewModel @Inject constructor(
                     "Utilization" to String.format("%.2f", res.utilizationRatio),
                     "Concrete Volume" to "${String.format("%.3f", res.concreteVolume)} m³"
                 )
-                if (bbsTotalKg != null) {
+                if (res.code == DesignCode.SBC) {
+                    // No steel figure in the report for an SBC tank: the code excludes tanks and reservoirs, and the
+                    // schedule's refusal line already carries that clause to the sheet.
+                } else if (bbsTotalKg != null) {
                     resultsMap["Steel (bar bending schedule total)"] = "${String.format("%.1f", bbsTotalKg)} kg"
                     resultsMap["Steel (engine estimate, not the quantity)"] = "${String.format("%.1f", res.steelWeight)} kg"
                 } else {
@@ -315,7 +318,9 @@ class TankViewModel @Inject constructor(
                     bbsEntries = bbsEntries,
                     // The same cut line the screen prints under the schedule: the PDF is English-only, so the EN twin.
                     bbsNotes = tankBbsNotesEn(),
-                    boqRows = BoqEstimator.tankRows(
+                    // No bill of quantities for an SBC tank: SBC 304-CR-18 1.4.8 leaves tanks and reservoirs out of the
+                    // code, so the report carries no quantities from it.
+                    boqRows = if (res.code == DesignCode.SBC) emptyList() else BoqEstimator.tankRows(
                         res.concreteVolume, res.steelWeight, res.length, res.width, res.height,
                         "T1", excavationDepthM, blindingThicknessM,
                         isCircular = res.type.name.contains("CIRCULAR"),

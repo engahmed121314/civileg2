@@ -453,7 +453,11 @@ fun TankScreen(
                             // actually moves were the two it could not show. The base bar belongs beside the wall bar.
                             ResultRow(stringResource(R.string.tank_base_reinforcement), res.baseReinforcement.barString)
                             ResultRow(stringResource(R.string.lbl_concrete_volume), "${"%.3f".format(res.concreteVolume)} m³")
-                            if (bbsTotalKg != null) {
+                            if (res.code == DesignCode.SBC) {
+                                // No steel figure for an SBC tank: SBC 304-CR-18 1.4.8 leaves tanks and reservoirs out of
+                                // the code, so no quantity on this page is a quantity of a designed SBC tank. The note
+                                // where the bill of quantities would be says the same in words.
+                            } else if (bbsTotalKg != null) {
                                 // The bars are the quantity: the schedule's total replaces the ratio estimate, and the
                                 // estimate stays on the page as a record of what the engine assumed.
                                 ResultRow(
@@ -528,7 +532,9 @@ fun TankScreen(
                         }
                     }
 
-                    val boqRows = runCatching {
+                    // No bill of quantities for an SBC tank: SBC 304-CR-18 clause 1.4.8 leaves tanks and reservoirs out
+                    // of the code, so a bill built from it would be numbers nobody can check against a code.
+                    val boqRows = if (res.code == DesignCode.SBC) emptyList() else runCatching {
                         BoqEstimator.tankRows(
                             res.concreteVolume, res.steelWeight, res.length, res.width, res.height,
                             "T1", viewModel.excavationDepthM, viewModel.blindingThicknessM,
@@ -543,7 +549,22 @@ fun TankScreen(
                             } else 0.0
                         )
                     }.getOrDefault(emptyList())
-                    if (boqRows.isNotEmpty()) {
+                    if (res.code == DesignCode.SBC) {
+                        item {
+                            Card(
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)),
+                                shape = RoundedCornerShape(16.dp)
+                            ) {
+                                Column(modifier = Modifier.padding(16.dp)) {
+                                    AppText(
+                                        stringResource(R.string.tank_no_boq_sbc),
+                                        fontSize = AppFontSize.Small,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    } else if (boqRows.isNotEmpty()) {
                         item { BoqTableCard(boqRows, title = stringResource(R.string.tk_boq_title)) }
                     }
                 }

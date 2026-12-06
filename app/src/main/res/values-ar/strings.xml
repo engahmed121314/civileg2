@@ -1652,6 +1652,7 @@
     <string name="tank_design_unsafe">تصميم غير آمن</string>
     <string name="tank_scope_banner_sbc">النطاق: كود SBC 304-CR-18 لا ينطبق على تصميم وإنشاء الخزانات والمستودعات المائية (البند 1.4.8). الفحوص أدناه فحوص عناصر عامة وليست تصميم خزان.</string>
     <string name="tank_scope_banner_aci">النطاق: تُفحص بنود ACI فقط كما هي في SBC 304-CR-18 الذي لا ينطبق على تصميم وإنشاء الخزانات والمستودعات المائية (البند 1.4.8). فحوص عناصر عامة فقط.</string>
+    <string name="tank_no_boq_sbc">لا تصدر مقايسة لهذا الخزان بالكود السعودي: البند 1.4.8 من SBC 304-CR-18 لا ينطبق على تصميم وإنشاء الخزانات والمستودعات المائية، فلا تصدر الصفحة كميات بناء عليه.</string>
     <string name="tank_design_ideal">تصميم مثالي</string>
     <string name="tank_wall_thickness">سمك الحائط (مم)</string>
     <string name="tank_base_thickness">سمك القاعدة (مم)</string>
