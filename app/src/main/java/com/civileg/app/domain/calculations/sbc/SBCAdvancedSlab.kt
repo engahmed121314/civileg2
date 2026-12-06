@@ -13,7 +13,7 @@ import kotlin.math.*
  * - f'c = 0.8 x fcu (cube-to-cylinder, same as ACI 318)
  * - Enhanced cover requirements for hot/arid climate
  * - Saudi market bar diameters: 14, 16, 20, 25, 32 mm
- * - Seismic requirements per SBC 304 Section 21
+ * - Seismic requirements, app guidance with no verified clause
  * - Hot climate crack width and deflection factors
  *
  * المراجع:
@@ -51,7 +51,7 @@ class SBCAdvancedSlab {
         private const val HOT_CLIMATE_CRACK_WIDTH_FACTOR = 1.25  // 25% increase for thermal cycling
         private const val HOT_CLIMATE_SHRINKAGE_FACTOR = 1.20    // 20% increase for shrinkage
 
-        // SBC 304 Seismic (Section 21) minimum reinforcement ratios
+        // SBC 304 seismic minimum reinforcement ratios, app values with no verified clause
         private const val SEISMIC_MIN_REIN_RATIO = 0.0025         // app value, no clause number cited
         private const val SEISMIC_MAX_BAR_SPACING = 200.0         // mm, app value, no clause number cited
 
@@ -68,7 +68,7 @@ class SBCAdvancedSlab {
         private const val FIRE_1HR_MIN_THICKNESS = 150.0
         private const val FIRE_2HR_MIN_THICKNESS = 200.0
 
-        // SBC 304 Section 21 seismic zone classifications (Saudi)
+        // SBC 304 seismic zone classifications (Saudi), app values with no verified clause
         private const val SEISMIC_ZONE_A_FACTOR = 0.10  // Low seismicity
         private const val SEISMIC_ZONE_B_FACTOR = 0.20  // Moderate
         private const val SEISMIC_ZONE_C_FACTOR = 0.30  // High
@@ -951,12 +951,12 @@ class SBCAdvancedSlab {
     }
 
     // ─────────────────────────────────────────────────────────────────────────
-    // 6. SEISMIC PROVISIONS — SBC 304 §21
+    // 6. SEISMIC PROVISIONS — إرشاد تطبيقي، البند غير مُتحقَّق منه
     // ─────────────────────────────────────────────────────────────────────────
 
     /**
      * تطبيق متطلبات الزلازل على البلاطة (Seismic Provisions for Slabs)
-     * SBC 304 Section 21 (equivalent to ACI 18 with Saudi modifications)
+     * إرشاد تطبيقي في البرنامج، البند غير مُتحقَّق منه
      *
      * When seismic load is active:
      * - Minimum reinforcement ratio increases to 0.0025
