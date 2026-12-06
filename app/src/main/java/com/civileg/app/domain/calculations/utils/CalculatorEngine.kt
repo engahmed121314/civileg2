@@ -2860,12 +2860,13 @@ class CalculatorEngine @Inject constructor(
         val totalConcreteVol = vol1 + vol2 + volStrap
 
         // Same quantities as the strap footing bar schedule (BbsGenerator): both pad directions with
-        // 75 mm cover and bend-ups, plus strap bars with 40d anchorage into each pad. Kept in step so
+        // the design cover and bend-ups, plus strap bars with 40d anchorage into each pad. Kept in step so
         // the BOQ steel total and the schedule total agree.
         fun padSteelKg(n: Int, d: Double, length: Double, width: Double, thickness: Double): Double {
-            val bend = (thickness - 75.0).coerceAtLeast(0.0)
-            val lenX = (length - 150.0) + 2 * bend
-            val lenY = (width - 150.0) + 2 * bend
+            // The cover the design ran on, the same one the schedule reads from the record; a literal here only agreed by luck.
+            val bend = (thickness - inputs.cover).coerceAtLeast(0.0)
+            val lenX = (length - 2 * inputs.cover) + 2 * bend
+            val lenY = (width - 2 * inputs.cover) + 2 * bend
             return n * (lenX + lenY) / 1000.0 * (d * d / 162.0)
         }
         fun strapBarsKg(n: Int, d: Double): Double = n * (distance + 2 * 40 * d) / 1000.0 * (d * d / 162.0)

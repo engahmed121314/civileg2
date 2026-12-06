@@ -22,4 +22,13 @@ class StrapFootingSheetCoverTest {
         ).cover
         for (c in DesignCode.entries) assertEquals(c.name, designCover, run(c).coverMm, 1e-9)
     }
+
+    @Test fun padSteelInTheRecordEqualsThePadScheduleWeight() {
+        val r = run(DesignCode.SBC)
+        val sched = com.civileg.app.domain.calculations.utils.BbsGenerator
+        val w1 = sched.generateFootingBbs("F1", r.footing1).sumOf { it.totalWeightKg }
+        val w2 = sched.generateFootingBbs("F2", r.footing2).sumOf { it.totalWeightKg }
+        assertEquals(r.footing1.steelWeight, w1, 1e-6)
+        assertEquals(r.footing2.steelWeight, w2, 1e-6)
+    }
 }
