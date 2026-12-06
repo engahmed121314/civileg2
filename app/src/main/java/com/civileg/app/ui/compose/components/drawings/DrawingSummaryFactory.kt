@@ -167,14 +167,19 @@ fun waffleSlabDrawingSummary(
     result: com.civileg.app.domain.calculations.base.WaffleSlabDesign.WaffleSlabResult
 ): DrawingResultSummary =
     DrawingResultSummary(
-        isSafe = result.isSafe,
+        // The waffle verdict comes from the checks that ran, never from the engine's isSafe on its own: a case the page
+        // refused (refusalReason, assessed false) carries isSafe false and must not read UNSAFE, and a scoped result that
+        // passed every check it ran is not a full design and must not read SAFE. Only hasFailedChecks reads UNSAFE.
+        isSafe = result.isSafe && result.assessed && !result.hasFailedChecks,
+        codeAcceptanceComplete = false,
+        listedChecksFailed = result.hasFailedChecks,
         utilizationRatio = result.utilizationRatio,
         concreteVolume = result.concreteVolume,
         steelWeight = result.steelWeight,
         safetyChecks = result.safetyChecks.map {
             GenericSafetyCheck(it.name, it.calculated, it.limit, it.unit, it.passed)
         },
-        codeNotes = result.warnings + result.codeNotes
+        codeNotes = listOf(result.verdict) + result.warnings + result.codeNotes
     )
 
 fun hordiSlabDrawingSummary(

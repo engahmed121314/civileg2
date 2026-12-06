@@ -148,7 +148,8 @@ object WaffleRibCalc {
             codeNotes.add(reason)
             ShearReinforcementResult(
                 concreteShearCapacity = Double.NaN,
-                isSafe = false,
+                isSafe = true,
+                assessed = false,
                 utilizationRatio = Double.NaN,
                 warnings = listOf(reason),
                 codeNotes = listOf(reason)
@@ -168,7 +169,9 @@ object WaffleRibCalc {
             ShearReinforcementResult(concreteShearCapacity = vc, isSafe = ok, utilizationRatio = util, warnings = w, codeNotes = listOf("Concrete-only rib shear: ${shear.source}; Vc = ${f(vc)} kN, phi = ${shear.phi}, Vu = ${f(vuS)} kN${if (shear.atD) " at d from the support (Mu ${f(muS)} kN.m)" else ""}"))
         } else {
             warnings.add(shearNotComputedNote)
-            ShearReinforcementResult(isSafe = false, utilizationRatio = 2.0, warnings = listOf(shearNotComputedNote))
+            // The shear gate is closed: no shear check ran, so nothing here is reported as passed or failed and no
+            // stand-in ratio is published. 2.0 used to be printed as a 200% utilization and the rib as FAIL.
+            ShearReinforcementResult(concreteShearCapacity = Double.NaN, isSafe = true, assessed = false, utilizationRatio = Double.NaN, warnings = listOf(shearNotComputedNote))
         }
 
         val shearDemandKn = if (shear != null && shear.inadmissible == null) {
@@ -176,7 +179,7 @@ object WaffleRibCalc {
         } else Double.NaN
 
         val flexUtil = if (c.cap > 0) mu / c.cap else Double.POSITIVE_INFINITY
-        val safe = flexOk && sh.isSafe
+        val safe = flexOk && (!sh.assessed || sh.isSafe)
         // The rib reports its real demand over resistance, never a ratio raised to mark failure: the check row and the status carry it.
         // Shear row absent: the clause row carries the failure, so the rib reports its flexure utilization only.
         val combinedUtil = if (sh.utilizationRatio.isNaN()) flexUtil else maxOf(flexUtil, sh.utilizationRatio)
@@ -188,6 +191,7 @@ object WaffleRibCalc {
         )
         return WaffleSlabDesign.RibDesignResult(
             flexure, sh, safe, combinedUtil, warnings.toList(), codeNotes.toList(), c.layout.rows, c.dUsed, shearDemandKn,
+            shearAssessed = sh.assessed,
             utilizationIsFailureMarker = shear == null || !combinedUtil.isFinite(),
             flexureUtilization = flexUtil, flexureIsSafe = flexOk, momentKnM = mu, momentLimitKnM = maxM ?: Double.NaN
         )
@@ -211,7 +215,7 @@ object WaffleRibCalc {
         return WaffleSlabDesign.RibDesignResult(
             RebarResult(bars = 0, diameter = 0, spacing = ribSpacing.toInt(), providedArea = 0.0,
                 requiredArea = Double.POSITIVE_INFINITY, ratio = Double.NaN),
-            ShearReinforcementResult(concreteShearCapacity = Double.NaN, isSafe = false,
+            ShearReinforcementResult(concreteShearCapacity = Double.NaN, isSafe = true, assessed = false,
                 utilizationRatio = Double.NaN, warnings = listOf(reason), codeNotes = listOf(reason)),
             isSafe = false,
             utilizationRatio = Double.POSITIVE_INFINITY,
@@ -220,6 +224,7 @@ object WaffleRibCalc {
             rowsPerRow = emptyList(),
             ribEffectiveDepthMm = 0.0,
             shearDemandKn = shearDemandKn,
+            shearAssessed = false,
             utilizationIsFailureMarker = true,
             flexureUtilization = Double.POSITIVE_INFINITY,
             flexureIsSafe = false,
