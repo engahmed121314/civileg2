@@ -148,12 +148,16 @@ class SBCAdvancedBeam {
 
         // === Shear design - SBC 304-CR-18 22.5; Ag = width x depth for 22.5.6.1 ===
         val shearResult = baseBeam.calculateShearReinforcement(
-            fcu, fy, width, effectiveDepth, maxShear, 0.0, loadCombination, grossAreaMm2 = width * depth
+            fcu, fy, width, effectiveDepth, maxShear, 0.0, loadCombination, grossAreaMm2 = width * depth,
+            smallestFlexuralBarDiaMm = flexureResult.barDiameter
         )
 
         // في المناطق الزلزالية: تطبيق متطلبات الكانات الزلزالية
         val finalShearResult = if (isSeismic) {
-            designSeismicStirrups(shearResult, fcu, fy, width, effectiveDepth, maxShear)
+            designSeismicStirrups(
+                shearResult, fcu, fy, width, effectiveDepth, maxShear,
+                smallestFlexuralBarDiaMm = flexureResult.barDiameter
+            )
         } else {
             shearResult
         }
@@ -1125,7 +1129,7 @@ class SBCAdvancedBeam {
      * تصميم الكانات الزلزالية حسب SBC 304 البند 21.5
      *
      * متطلبات مناطق الحصر الزلزالية (Confinement Zones):
-     * - تباعد الكانات: min(d/4, 100 مم, 8×db) - SBC 304 §21.5.3
+     * - تباعد الكانات: الأقل من d/4 و6db لأصغر سيخ انحناء رئيسي و100 مم - SBC 304 §18.6.4.4
      * - كانات 135° مع امتداد 10×db - SBC 304 §25.7.3
      * - نسبة القص الأدنى: 0.062√fc'×bw/fy - SBC 304 §21.5.4
      * - طول منطقة الحصر: 2×h من وجه الدعامة
@@ -1136,6 +1140,7 @@ class SBCAdvancedBeam {
      * @param width عرض الكمرة (mm)
      * @param effectiveDepth العمق الفعال (mm)
      * @param designShear قوة القص التصميمية (kN)
+     * @param smallestFlexuralBarDiaMm قطر أصغر سيخ انحناء رئيسي (mm) لحد 6db في 18.6.4.4(b)؛ صفر يعني غير معروف
      * @return ShearReinforcementResult مع متطلبات الحصر الزلزالي
      */
     fun designSeismicStirrups(
@@ -1144,7 +1149,8 @@ class SBCAdvancedBeam {
         fy: Double,
         width: Double,
         effectiveDepth: Double,
-        designShear: Double
+        designShear: Double,
+        smallestFlexuralBarDiaMm: Double = 0.0
     ): ShearReinforcementResult {
         val warnings = shearResult.warnings.toMutableList()
         val codeNotes = shearResult.codeNotes.toMutableList()
@@ -1152,12 +1158,10 @@ class SBCAdvancedBeam {
 
         codeNotes.add("SBC 304 §21.5.3: Seismic Confinement Zone - Seismic Stirrup Design")
 
-        // SBC 304 §21.5.3: تباعد الكانات في منطقة الحصر
-        // s = min(d/4, 100mm, 8×db_main)
-        val s1 = effectiveDepth / 4.0
-        val s2 = 100.0
-        val s3 = 8.0 * 25.0  // 8 × قطر السيخ الرئيسي (افتراضي 25مم)
-        val seismicSpacing = minOf(s1, s2, s3)
+        // SBC 304 18.6.4.4: تباعد الكانات في منطقة الحصر هو الأقل من d/4 و6db لأصغر سيخ انحناء رئيسي
+        // و150 mm، والتطبيق يستخدم 100 mm مكان الـ150. الحد في دالة واحدة تقرأها هذه الدالة ودالة القص
+        // معاً، فلا يخرج رقم الصفحة عن رقم التصميم.
+        val seismicSpacing = SBCBeam.hoopSpacingLimit(effectiveDepth, smallestFlexuralBarDiaMm)
 
         // SBC 304 §21.5.4: نسبة القص الأدنى في المناطق الزلزالية
         val Av_min_seismic = 0.062 * sqrt(fcPrime.coerceAtLeast(1.0)) * width / fy * 1000  // mm²/m
@@ -1177,7 +1181,8 @@ class SBCAdvancedBeam {
         // تحقق من طول منطقة الحصر
         // SBC 304 §21.5.3: منطقة الحصر تمتد 2h من وجه الدعامة
         codeNotes.add("Confinement zone length: 2h = ${"%.0f".format(2 * (effectiveDepth + SBC_COVER_CORROSIVE))}mm from support face")
-        codeNotes.add("Seismic stirrup: Ø${seismicStirrupDia.toInt()} @ ${finalSpacing.toInt()}mm c/c (min of d/4=${"%.0f".format(s1)}, 100mm)")
+        val barTermNote = if (smallestFlexuralBarDiaMm > 0.0) "6db=${"%.0f".format(6.0 * smallestFlexuralBarDiaMm)}" else "6db=n/a"
+        codeNotes.add("Seismic stirrup: Ø${seismicStirrupDia.toInt()} @ ${finalSpacing.toInt()}mm c/c (limit ${"%.0f".format(seismicSpacing)}mm = least of d/4=${"%.0f".format(effectiveDepth / 4.0)} and $barTermNote; app cap 100 mm stands in for the 150 mm of 18.6.4.4(c))")
         codeNotes.add("SBC 304 §21.5.3: Hooks = 135° with 10db extension")
 
         if (finalSpacing < shearResult.stirrupSpacing) {
