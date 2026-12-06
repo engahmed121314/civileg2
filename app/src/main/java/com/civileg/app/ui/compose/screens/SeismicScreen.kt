@@ -302,7 +302,8 @@ fun SeismicScreen(
             val floorForces = activeDesigner.distributeSeismicForces(
                 baseShear = baseShearResult.baseShear,
                 floorWeights = floorWeights,
-                floorHeights = floorHeights
+                floorHeights = floorHeights,
+                fundamentalPeriod = baseShearResult.fundamentalPeriod.takeIf { it > 0.0 }
             )
 
             // Sa at T1 (same spectrum the base shear used)
@@ -850,6 +851,12 @@ fun SeismicScreen(
                                     color = MaterialTheme.colorScheme.primary
                                 )
                                 Spacer(Modifier.weight(2f))
+                            }
+
+                            // What the vertical distribution rests on. The exponent k is a function of the period;
+                            // where the page had no period to give, the line says the T <= 0.5 s form was assumed.
+                            res.floorForces.firstOrNull()?.exponentBasis?.takeIf { it.isNotBlank() }?.let { basis ->
+                                AppText(basis, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     }

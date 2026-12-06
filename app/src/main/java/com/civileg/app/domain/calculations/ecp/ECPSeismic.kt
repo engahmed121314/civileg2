@@ -236,7 +236,8 @@ class ECPSeismic(
     override fun distributeSeismicForces(
         baseShear: Double,
         floorWeights: List<Double>,
-        floorHeights: List<Double>
+        floorHeights: List<Double>,
+        fundamentalPeriod: Double?
     ): List<SeismicForceDistribution> {
         val n = floorWeights.size
         if (n == 0 || n != floorHeights.size) return emptyList()
@@ -245,6 +246,10 @@ class ECPSeismic(
         val whSum = floorWeights.zip(floorHeights).sumOf { it.first * it.second }
 
         val results = mutableListOf<SeismicForceDistribution>()
+        // ECP 201's own distribution has no period exponent: Fi = Fb wi Hi / sum(wj Hj) is the h^1 form. The period
+        // is accepted for the shared signature and stated here so the row cannot be read as the 12.8.3 exponent.
+        val kBasis = "ECP 201 distribution Fi = Fb x wi Hi / sum(wj Hj): no period exponent applies" +
+            (fundamentalPeriod?.let { " (T = ${"%.3f".format(it)} s)" } ?: "")
 
         val forces = DoubleArray(n) { i -> if (whSum > 0) (floorWeights[i] * floorHeights[i] / whSum) * baseShear else 0.0 }
         // storyShear[i] = مجموع Fi من i إلى الأعلى, overturningMoment[i] = Σ_{j=i..n-1} Fj*Hj
@@ -263,7 +268,9 @@ class ECPSeismic(
                     floorHeight = floorHeights[i],
                     lateralForce = lateralForce,
                     storyShear = storyShear,
-                    overturningMoment = mot
+                    overturningMoment = mot,
+                    exponentK = 1.0,
+                    exponentBasis = kBasis
                 )
             )
         }
