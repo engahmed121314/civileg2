@@ -321,6 +321,7 @@ class SBCAdvancedColumn : ColumnDesign {
         val sixBarDiameters: Double,
         val so: Double,
         val hx: Double,
+        val hxFromLayout: Boolean,
         val spacing: Double
     )
 
@@ -333,9 +334,14 @@ class SBCAdvancedColumn : ColumnDesign {
         columnWidth: Double,
         columnDepth: Double,
         smallestLongitudinalBar: Double,
-        numberOfBars: Int
+        numberOfBars: Int,
+        hxFromLayout: Double? = null
     ): HingeZoneSpacing {
-        val hx = 2.0 * (columnWidth + columnDepth) / numberOfBars.coerceAtLeast(4)
+        // hx is the largest spacing of longitudinally supported bars around the perimeter. The clause
+        // does not define it, so a real layout is used where the design has one; otherwise it is
+        // estimated from the perimeter and the bar count, and the row says which was used.
+        val hxFromLayoutUsed = hxFromLayout != null
+        val hx = hxFromLayout ?: (2.0 * (columnWidth + columnDepth) / numberOfBars.coerceAtLeast(4))
         val so = (100.0 + (350.0 - hx) / 3.0).coerceIn(100.0, 150.0)
         val a = minOf(columnWidth, columnDepth) / 4.0
         val b = 6.0 * smallestLongitudinalBar
@@ -344,6 +350,7 @@ class SBCAdvancedColumn : ColumnDesign {
             sixBarDiameters = b,
             so = so,
             hx = hx,
+            hxFromLayout = hxFromLayoutUsed,
             spacing = minOf(a, b, so)
         )
     }
@@ -408,7 +415,8 @@ class SBCAdvancedColumn : ColumnDesign {
 
         codeNotes.add("تباعد الكانات في منطقة المفصل اللدن حسب SBC 304-CR-18 البند 18.7.5.3")
         codeNotes.add("s = min(${String.format("%.0f", hingeSpacing.quarterMinDimension)}, ${String.format("%.0f", hingeSpacing.sixBarDiameters)}, ${String.format("%.0f", hingeSpacing.so)}) = ${String.format("%.0f", hoopSpacingHingeZone)} mm")
-        codeNotes.add("s_o = 100 + (350 − hx)/3 = ${String.format("%.0f", hingeSpacing.so)} mm، حيث hx = ${String.format("%.0f", hingeSpacing.hx)} mm")
+        val hxSource = if (hingeSpacing.hxFromLayout) "من توزيع الأسياخ" else "مقدَّر من المحيط وعدد الأسياخ — لا يوجد توزيع أسياخ"
+        codeNotes.add("s_o = 100 + (350 − hx)/3 = ${String.format("%.0f", hingeSpacing.so)} mm، حيث hx = ${String.format("%.0f", hingeSpacing.hx)} mm ($hxSource)")
 
         // ===== 3. طول منطقة الحصر (Confinement Zone Length) =====
         // طول منطقة الحصر — قيمة تطبيقية، البند غير مُتحقَّق منه:
