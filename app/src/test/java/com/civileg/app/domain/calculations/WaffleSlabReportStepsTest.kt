@@ -29,6 +29,18 @@ class WaffleSlabReportStepsTest {
         supportCase = WaffleSlabDesign.SupportCase.ON_BEAMS
     )
 
+    /**
+     * A partial factor can only appear as a multiplier on a load term, "1.4D", "1.6 x LL". A clause number inside a
+     * parenthesised citation, "(8.8.1.4)", is not a factor: matching the bare substring fired on an SBC geometry row
+     * that printed no combination at all. Parenthesised citations are removed first, then the factor is looked for
+     * where it can legitimately stand, so the guard still catches a row that states a combination in any written form
+     * rather than only the one spelling.
+     */
+    private fun printsPartialFactor(text: String): Boolean {
+        val withoutCitations = text.replace(Regex("""\([^)]*\)"""), " ")
+        return Regex("""\b1\.[246]\s*(x|×|\*)?\s*(DL|LL|D|L)\b""").containsMatchIn(withoutCitations)
+    }
+
     private fun text(s: CalculationStep): String =
         listOf(s.title, s.formula, s.formulaWithValues, s.result, s.codeReference).joinToString(" | ")
 
@@ -71,7 +83,7 @@ class WaffleSlabReportStepsTest {
             for (s in steps) {
                 val t = text(s)
                 assertFalse("$code printed a load step it never ran: $t", t.contains("wu", ignoreCase = true))
-                assertFalse("$code printed a partial factor it never used: $t", t.contains("1.4") || t.contains("1.6"))
+                assertFalse("$code printed a partial factor it never used: $t", printsPartialFactor(t))
                 assertFalse("$code printed a moment coefficient: $t", t.contains("moment coefficient", ignoreCase = true))
                 assertFalse("$code printed an effective depth: $t", t.contains("effective depth", ignoreCase = true))
             }
