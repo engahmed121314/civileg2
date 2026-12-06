@@ -82,6 +82,12 @@ fun ProfessionalFlatSlabDrawing(
     panelType: PanelType = PanelType.INTERIOR,
     viewMode: Int = 0,
     designCode: DesignCode = DesignCode.ECP,
+    /**
+     * The method the numbers were computed with, as the page words it (strings.xml flat_slab_method_*).
+     * Required: the sheet printed "Direct Design Method" whatever was selected, so an EFM selection was
+     * drawn as a method that had not been run.
+     */
+    methodLabel: String,
     resultSummary: DrawingResultSummary? = null,
     // Real schedule rows from BbsGenerator.generateFlatSlabBbs (same source as the PDF report);
     // empty = withheld or unavailable, and the BBS view says so instead of drawing estimates.
@@ -299,7 +305,7 @@ private fun DrawScope.drawFlatSlabHeader(
     val statusTxt = if (notAssessed) "STATUS: NOT ASSESSED" else if (isSafe) "STATUS: SAFE ✓" else "STATUS: UNSAFE ✗"
     val statusClr = if (notAssessed) Color(0xFFF57C00) else if (isSafe) safeColor else unsafeColor
     drawTextAnnotated(
-        "Direct Design Method per $clauseRef  •  $statusTxt",
+        "$methodLabel per $clauseRef  •  $statusTxt",
         W / 2f, cfg.headerHeight * 0.94f,
         statusClr, cfg.annotationTextSmall * 0.85f, center = true, bold = true
     )

@@ -3730,4 +3730,6 @@
     <string name="qt_tool_plaster_paint_sub">كميات المحارة والدهان</string>
     <string name="qt_group_design_title">حاسبات التصميم السريع</string>
     <string name="qt_group_site_title">حاسبات الموقع والكميات</string>
+    <string name="flat_slab_method_ddm">طريقة التصميم المباشر</string>
+    <string name="flat_slab_method_efm_not_implemented">طريقة التصميم المباشر - طريقة الإطار المكافئ (EFM) غير مُنفَّذة؛ استُخدمت طريقة التصميم المباشر</string>
 </resources>
