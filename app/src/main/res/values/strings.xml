@@ -1647,7 +1647,7 @@
     <string name="tank_analysis_results">Analysis Results</string>
     <string name="tank_design_unsafe">Unsafe Design</string>
     <string name="tank_scope_banner_sbc">Scope: SBC 304-CR-18 does not apply to the design and construction of tanks and reservoirs (clause 1.4.8). The checks below are generic member checks, not a tank design.</string>
-    <string name="tank_scope_banner_aci">Scope: ACI clauses are checked only as they appear in SBC 304-CR-18, which does not apply to the design and construction of tanks and reservoirs (clause 1.4.8). Generic member checks only.</string>
+    <string name="tank_scope_banner_aci">Scope: ACI 350 tank provisions are not implemented (no verified reference held). ACI clauses are checked only as they appear in SBC 304-CR-18, which does not apply to the design and construction of tanks and reservoirs (clause 1.4.8). Generic member checks only.</string>
     <string name="tank_floor_support_confirm">I confirm the floor is a slab carried on all four walls with equal fixity both ways (ECP elevated rectangular tank)</string>
     <string name="tank_design_ideal">Ideal Design</string>
     <string name="tank_wall_thickness">Wall Thickness (mm)</string>
