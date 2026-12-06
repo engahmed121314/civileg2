@@ -70,12 +70,16 @@ object BoqEstimator {
         result: SlabResult,
         lxM: Double,
         lyM: Double,
-        mark: String = "Slab",
-        designedBasis: String = "designed bars"
+        mark: String = "Slab"
     ): List<BoqRow> {
+        // A waffle result carries no steel weight at all - the engine leaves it at 0 - and 0 kg on a priced row reads as a
+        // take-off. The row says no quantity is issued instead of printing a number nothing backs.
         return listOf(
             item(1, "Concrete - $mark", "m3", result.concreteVolume),
-            item(2, "Reinforcement steel - $mark ($designedBasis)", "kg", result.steelWeight),
+            if (result.type == SlabType.WAFFLE)
+                item(2, "Reinforcement steel - $mark: NOT AVAILABLE (${com.civileg.app.domain.calculations.base.SlabSteelBasis.NOTE_NONE})", "n/a", 0.0)
+            else
+                item(2, "Reinforcement steel - $mark (${com.civileg.app.domain.calculations.base.SlabSteelBasis.NOTE})", "kg", result.steelWeight),
             item(3, "Formwork - $mark (soffit)", "m2", lxM * lyM)
         )
     }
@@ -211,13 +215,12 @@ object BoqEstimator {
         result: WaffleSlabResult,
         lxM: Double,
         lyM: Double,
-        mark: String = "Waffle slab",
-        designedBasis: String = "designed bars"
+        mark: String = "Waffle slab"
     ): List<BoqRow> {
         if (!result.assessed) return emptyList()
         return listOf(
             item(1, "Concrete - $mark", "m3", result.concreteVolume),
-            item(2, "Reinforcement steel - $mark ($designedBasis)", "kg", result.steelWeight),
+            item(2, "Reinforcement steel - $mark: NOT AVAILABLE (${com.civileg.app.domain.calculations.base.SlabSteelBasis.NOTE_NONE})", "n/a", 0.0),
             item(3, "Formwork - $mark (soffit)", "m2", lxM * lyM)
         )
     }

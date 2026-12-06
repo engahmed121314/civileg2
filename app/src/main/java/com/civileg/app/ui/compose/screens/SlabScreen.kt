@@ -50,6 +50,8 @@ import com.civileg.app.domain.calculations.utils.BbsGenerator
 import com.civileg.app.domain.calculations.utils.SlabLapContext
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.ui.compose.components.common.BbsTableCard
+import com.civileg.app.ui.compose.components.common.SteelBasisNote
+import com.civileg.app.domain.calculations.base.SlabSteelBasis
 import com.civileg.app.ui.compose.components.common.BoqTableCard
 import com.civileg.app.domain.calculations.utils.BoqEstimator
 import com.civileg.app.ui.compose.components.common.CalculationStepsCard
@@ -1244,6 +1246,10 @@ private fun SlabResultCard(res: CalculatorEngine.SlabResult) {
                 ResultItem(stringResource(R.string.slab_concrete_volume), "${"%.3f".format(java.util.Locale.US, res.concreteVolume)} m³")
                 ResultItem(stringResource(R.string.slab_steel_weight), "${"%.1f".format(java.util.Locale.US, res.steelWeight)} kg")
             }
+            if (res.type == CalculatorEngine.SlabType.WAFFLE)
+                SteelBasisNote(SlabSteelBasis.NOTE_NONE, R.string.slab_steel_basis_none)
+            else
+                SteelBasisNote(SlabSteelBasis.NOTE, R.string.slab_steel_basis)
 
             // Cost is the user's own number (their unit prices x the quantities above). Without both prices the design is unpriced.
             ResultItem(stringResource(R.string.slab_cost_label), if (res.unitPriceConcrete != null && res.unitPriceSteel != null) "${"%,.2f".format(java.util.Locale.US, res.cost)}" else stringResource(R.string.slab_cost_enter_prices))
