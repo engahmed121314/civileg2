@@ -21,7 +21,9 @@ import org.junit.Test
  *   Mu = 620 kN.m/m: Rn = 620e6/(0.9*1000*415^2) = 4.0 MPa
  *     rho = (0.85*20/400)*(1-sqrt(1-2*4.0/17)) = 0.011576 -> As = 4804 mm2/m
  *     -> 25 mm bars @ 100 mm provide 4909 mm2/m (pre-fix picked 18mm clamped at 100 -> 2545 mm2/m, isSafe=true)
- *   Mu = 900 kN.m/m: As = 7709 mm2/m > 25mm@100 can deliver -> must report unsafe.
+ *   Mu = 900 kN.m/m: at the fixed phi = 0.90 the Rn-rho method gives As = 7709 mm2/m, but eps_t there is 0.0028, so
+ *     the section is not tension-controlled: Table 21.2.1/21.2.2 put phi at 0.72 and the steel the section needs is
+ *     10375 mm2/m, past the 2.5% ceiling -> must report unsafe.
  */
 class SBCFootingMinSteelTest {
     private val footing = SBCFooting()

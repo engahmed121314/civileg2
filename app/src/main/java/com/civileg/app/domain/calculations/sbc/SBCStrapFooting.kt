@@ -64,12 +64,12 @@ class SBCStrapFooting : StrapFootingDesign {
                 val r = sqrt(fcPrime)
                 phiShear * minOf(0.33 * r, 0.17 * (1.0 + 2.0 / beta) * r, 0.083 * (2.0 + alphaS * d / b0) * r)
             },
-            // Rn-rho method with phi = 0.90 and f'c (as SBCFooting.calculateFootingReinforcement); NaN above the balanced section.
+            // Rn-rho method with phi from the section's own strain (Table 21.2.1/21.2.2), the same helper
+            // SBCFooting uses, so the two footings cannot size the same section at different phi. NaN above the
+            // section the engine can carry, which is its existing contract for "increase the depth".
             flexureAs = { mu, b, d, _, fy ->
-                val rn = mu * 1e6 / (phiFlex * b * d * d)
-                val term = 1.0 - 2.0 * rn / (0.85 * fcPrime)
-                if (term <= 0.0 || rn > rnBal / phiFlex) Double.NaN
-                else (0.85 * fcPrime / fy) * (1.0 - sqrt(term)) * b * d
+                val steel = SbcFlexure.requiredSteel(mu, b, d, fcPrime, fy)
+                if (!steel.hasSolution) Double.NaN else steel.asRequired
             },
             // One-way shear, 22.5.5.1: phi*0.17*sqrt(f'c)
             beamQcu = phiShear * 0.17 * sqrt(fcPrime),

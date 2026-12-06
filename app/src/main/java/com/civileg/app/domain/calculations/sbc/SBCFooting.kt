@@ -311,29 +311,27 @@ class SBCFooting : FootingDesign {
         
         // ACI/SBC: K = Mu / (f'c × b × d²) where f'c = 0.8 × fcu
         val fc_prime = fcPrime
-        // FIX: Use proper ACI Rn-ρ method consistently (no hybrid ECP/ACI mixing)
-        // Rn = Mu / (φ × b × d²)   — ACI 318 §22.2
-        val phiFlexure = 0.90  // φ for flexure (tension-controlled)
-        val Rn = Mu / (phiFlexure * b * d * d)
-        
-        // ρ = (0.85×f'c/fy) × (1 - √(1 - 2Rn/(0.85×f'c)))   — ACI equation
+        // Rn-ρ method, with phi taken from the strain of the section it sizes rather than assumed: SBC 304-CR-18
+        // Table 21.2.1 (0.90 tension-controlled, 0.65 compression-controlled) and Table 21.2.2 (boundary at
+        // eps_ty + 0.003, eps_ty = fy/Es). Sizing at a fixed phi = 0.90 was only right while the section stayed
+        // tension-controlled; a footing that does not stay there was sized at a phi above the code's, so it was given
+        // less steel than it needs. SbcFlexure iterates phi against eps_t until the two agree.
         val fc = fcPrime
-        val beta1 = if (fc <= 28.0) 0.85 else max(0.65, 0.85 - 0.05 * (fc - 28.0) / 7.0)
-        val rho_bal = 0.85 * beta1 * (fc / fy) * (0.003 / (0.003 + fy / 200000.0))
-        val Rn_max = 0.85 * beta1 * (fc / fy) * rho_bal * fy * (1.0 - 0.5 * rho_bal * fy / (0.85 * fc)) / phiFlexure
-        
-        if (Rn > 0.85 * beta1 * fc * rho_bal * (1.0 - 0.5 * rho_bal * fy / (0.85 * fc))) {
-            warnings.add(String.format("SBC: Rn=%.3f exceeds max - increase depth", Rn))
-        }
-        
-        // ρ from Rn-ρ method
-        val discriminant = 1.0 - 2.0 * Rn / (0.85 * fc)
-        val rho = if (discriminant > 0.0) {
-            (0.85 * fc / fy) * (1.0 - sqrt(discriminant))
-        } else {
+        val flexure = SbcFlexure.requiredSteel(designMoment, b, d, fc, fy, rhoMax = 0.025)
+        val phiFlexure = flexure.phi
+        val rho = if (flexure.hasSolution) flexure.rho else 0.025
+        val discriminant = if (flexure.hasSolution) 1.0 else -1.0
+        if (!flexure.hasSolution) {
             warnings.add("SBC: Section compression failure - increase effective depth")
-            0.025
         }
+        if (flexure.capped) {
+            warnings.add("SBC: Rn exceeds max at rho = 0.025 - increase depth")
+        }
+        codeNotes.add(
+            "phi = ${String.format("%.3f", flexure.phi)} (Table 21.2.1/21.2.2: eps_t = " +
+                (if (flexure.epsT.isFinite()) String.format("%.4f", flexure.epsT) else "-") +
+                ", ${if (flexure.phi >= 0.8999) "tension-controlled" else "interpolated between 0.65 and 0.90"})"
+        )
         
         // الحد الأدنى للتسليح: SBC 304 البند 13.3.3.1 (ص 96) يحيل القواعد المعزولة إلى الفصلين 7 و8؛
         // جدول 7.6.1.1 (ص 47) وجدول 8.6.1.1 (ص 61): fy<420 -> 0.0020Ag، وfy>=420 -> الأكبر من
