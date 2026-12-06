@@ -3350,10 +3350,13 @@ class CalculatorEngine @Inject constructor(
             ),
             CalculationStep(
                 stepNumber = 3, title = "Wall Thickness",
-                formula = "t ≥ tmin (code crack/serviceability)",
-                formulaWithValues = "t = ${"%.0f".format(res.wallThickness)} mm, base = ${"%.0f".format(res.baseThickness)} mm",
+                // The ECP tank engine sizes the wall and base by an app rule with no located code clause, and this step prints
+                // which rule set the number: a rule applied but not admitted reads as a code rule on the sheet.
+                formula = res.thicknessRule.ifBlank { "t ≥ tmin (code crack/serviceability)" },
+                formulaWithValues = if (res.thicknessBasis.isNotBlank()) res.thicknessBasis
+                    else "t = ${"%.0f".format(res.wallThickness)} mm, base = ${"%.0f".format(res.baseThickness)} mm",
                 result = "${"%.0f".format(res.wallThickness)} mm", unit = "mm",
-                codeReference = ref
+                codeReference = if (res.thicknessRule.isNotBlank()) "APP RULE, NO CODE CLAUSE: THE WALL AND BASE THICKNESS COME FROM THE APP'S SIZING RULE, NOT FROM $ref." else ref
             ),
             CalculationStep(
                 stepNumber = 4, title = "Wall Reinforcement",
