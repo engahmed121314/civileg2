@@ -553,150 +553,6 @@ class ACIAdvancedSlab {
         return com.civileg.app.domain.calculations.base.SBCWaffleReview.advanced(slab, fcPrime, fy, true).flexureResult
     }
 
-    // ============================================================
-    // 5. CANTILEVER SLAB
-    // ============================================================
-
-    /**
-     * تصميم البلاطة الكابولية
-     * ACI 318 البند 8.3.1.1 (الحد الأدنى للسمك)
-     * - عزم الكابولي: Mu = wu × L² / 2 (عند الدعامة - عزم سالب)
-     * - القص: Vu = wu × L (عند الدعامة)
-     * - الانحراف: δ = w × L⁴ / (8 × Ec × Ig) للكابولي
-     * - التسليح الأدنى في أعلى الدعامة (حديد علوي)
-     */
-    fun designCantileverSlab(
-        fcu: Double,
-        fy: Double,
-        thickness: Double,         // مم
-        cantileverLength: Double,   // مم
-        deadLoad: Double,           // kN/m²
-        liveLoad: Double,           // kN/m²
-        loadCombination: LoadCombination
-    ): AdvancedSlabResult {
-        // ── InputGuard: loud failures, no silent zeros (ADR-010) ──
-        InputGuard.positive("fcu", fcu)
-        InputGuard.positive("fy", fy)
-        InputGuard.positive("thickness", thickness)
-        InputGuard.positive("cantileverLength", cantileverLength)
-        InputGuard.nonNegative("deadLoad", deadLoad)
-        InputGuard.nonNegative("liveLoad", liveLoad)
-        InputGuard.notNull("loadCombination", loadCombination)
-
-        val warnings = mutableListOf<String>()
-        val codeNotes = mutableListOf<String>()
-
-        val fcPrime = 0.8 * fcu
-        val totalLoad = (deadLoad + liveLoad) * loadCombination.getFactorForCode(DesignCode.ACI)
-        val L = cantileverLength / 1000.0  // م
-
-        codeNotes.add("=== ACI 8.3.1.1: Cantilever Slab ===")
-        codeNotes.add(String.format("fc'=%.0f MPa, h=%.0f mm, L=%.2f m", fcPrime, thickness, L))
-
-        // فحص الحد الأدنى للسمك - ACI Table 8.3.1.1: L/8 للكابولي
-        val fyFactor = min(1.0, 420.0 / fy.coerceAtLeast(200.0))
-        val hMin = (cantileverLength / 8.0) * fyFactor
-        if (thickness < hMin) {
-            warnings.add(String.format("ACI Table 8.3.1.1: h=%.0f < h_min=%.0f mm (L/8)", thickness, hMin))
-        } else {
-            codeNotes.add(String.format("ACI Table 8.3.1.1: Min thickness OK (%.0f ≥ %.0f mm)", thickness, hMin))
-        }
-
-        // عزم الكابولي عند الدعامة: Mu = wu × L² / 2 (kN.m/m)
-        val Mu = totalLoad * L * L / 2.0
-        // القص عند الدعامة: Vu = wu × L (kN/m)
-        val Vu = totalLoad * L
-
-        codeNotes.add(String.format("Mu = wu×L²/2 = %.1f × %.2f² / 2 = %.1f kN.m/m", totalLoad, L, Mu))
-        codeNotes.add(String.format("Vu = wu×L = %.1f × %.2f = %.1f kN/m", totalLoad, L, Vu))
-
-        // تصميم الانحناء بطريقة Rn-ρ - حديد علوي (عزم سالب)
-        val flexureResult = designFlexureRnRho(Mu, fcPrime, fy, thickness, isTopSteel = true)
-        flexureResult.codeNotes.forEach { codeNotes.add(it) }
-        flexureResult.warnings.forEach { warnings.add(it) }
-
-        // فحص القص: Vc = 0.17λ√fc' × b × d (ACI 22.5.5.1), λ=1.0
-        val d = thickness - 20.0 - 6.0
-        val b = 1000.0
-        val Vc = 0.17 * sqrt(fcPrime) * b * d / 1000.0  // kN/m
-        val phiVc = PHI_SHEAR * Vc
-        val isShearSafe = Vu <= phiVc
-        if (!isShearSafe) {
-            warnings.add(String.format("ACI 22.5.5.1: Vu=%.1f > φVc=%.1f kN/m - increase thickness", Vu, phiVc))
-        }
-        codeNotes.add(String.format("Shear: Vu=%.1f, φVc=%.1f kN/m → %s", 
-            Vu, phiVc, if (isShearSafe) "OK ✓" else "FAIL ✗"))
-
-        // فحص الانحراف: δ = w × L⁴ / (8 × Ec × Ig) للكابولي
-        val Ec = 4700.0 * sqrt(fcPrime)  // ACI 19.2.2.1: Ec = 4700√fc'
-        val Ig = b * thickness.pow(3) / 12.0  // mm⁴/m
-        val wService = deadLoad + liveLoad  // kN/m²
-        // الانحراف الفوري: δ_i = w × L⁴ / (8 × Ec × Ig)
-        val deltaImmediate = wService * L.pow(4) * 1e12 / (8.0 * Ec * Ig)
-        // الانحراف طويل المدى (معامل الكريب والانكماش ≈ 2.0 للبلاطات الداخلية)
-        val deltaLongTerm = deltaImmediate * 2.5
-        // الحد المسموح: L/180 للكابولي (ACI 24.2.2)
-        val deltaAllow = cantileverLength / 180.0
-        val isDeflectionOk = deltaLongTerm <= deltaAllow
-
-        if (!isDeflectionOk) {
-            warnings.add(String.format("ACI 24.2.2: δ_LT=%.1fmm > L/180=%.1fmm - increase thickness", 
-                deltaLongTerm, deltaAllow))
-        }
-        codeNotes.add(String.format("Deflection: δ_i=%.1fmm, δ_LT=%.1fmm, δ_allow=L/180=%.1fmm", 
-            deltaImmediate, deltaLongTerm, deltaAllow))
-
-        val deflectionCheck = DeflectionCheckResult(
-            immediateDeflection = deltaImmediate,
-            longTermDeflection = deltaLongTerm,
-            calculatedDeflection = deltaLongTerm,
-            allowableDeflection = deltaAllow,
-            ratio = deltaLongTerm / deltaAllow.coerceAtLeast(0.1),
-            isSafe = isDeflectionOk,
-            message = String.format("δ_i=%.1fmm, δ_LT=%.1fmm, δ_allow=L/180=%.1fmm", 
-                deltaImmediate, deltaLongTerm, deltaAllow),
-            recommendation = if (!isDeflectionOk) "Increase thickness or reduce cantilever length" else "Deflection OK"
-        )
-
-        val shearCheck = ShearCheckResult(
-            appliedShear = Vu,
-            shearCapacity = Vc,
-            isSafe = isShearSafe,
-            utilizationRatio = Vu / phiVc.coerceAtLeast(0.1),
-            criticalPerimeter = 0.0,
-            criticalSection = d
-        )
-
-        // التسليح: حديد علوي عند الدعامة (سالب) + حديد سفلي أدنى
-        val numTopBars = max(1, (L * 1000.0 / flexureResult.barSpacing).toInt())
-        val numBotBars = max(1, (L * 1000.0 / 200.0).toInt())
-
-        return AdvancedSlabResult(
-            slabType = SlabType.Solid(
-                thickness, cantileverLength, cantileverLength,
-                SlabSupportConditions(EdgeCondition.FIXED, EdgeCondition.FREE,
-                    EdgeCondition.FIXED, EdgeCondition.FREE)
-            ),
-            flexureResult = flexureResult,
-            shearCheck = shearCheck,
-            deflectionCheck = deflectionCheck,
-            punchingShearCheck = null,
-            reinforcementLayout = ReinforcementLayout(
-                topBars = BarLayout(flexureResult.barDiameter, flexureResult.barSpacing,
-                    BarDirection.BOTH, L, numTopBars),
-                bottomBars = BarLayout(flexureResult.barDiameter, 200.0,
-                    BarDirection.BOTH, L, numBotBars),
-                distributionBars = null,
-                additionalBars = emptyList()
-            ),
-            concreteVolume = L * 1.0 * thickness / 1e6,
-            formworkArea = L * 1.0,
-            inventoryAnalysis = null,
-            postTensionCalculations = null,
-            warnings = warnings,
-            codeNotes = codeNotes
-        )
-    }
 
     // ============================================================
     // PUNCHING SHEAR CHECKS (ACI 22.6)
@@ -1160,10 +1016,26 @@ class ACIAdvancedSlab {
         fy: Double,
         totalLoad: Double
     ): SlabDesignResult {
-        val lx = slab.shortSpan / 1000.0
-        val netLoad = max(0.2 * totalLoad, totalLoad - slab.prestressForce * 0.1)
-        val Mu = netLoad * lx * lx / 12.0
-        return designFlexureRnRho(Mu, fcPrime, fy, slab.thickness)
+        // This engine cannot design a post-tensioned slab. It used to size mild steel from a net-load shortcut
+        // (totalLoad - 0.1 * prestressForce) and report a verdict, which is not a post-tensioned design: it ignores
+        // the tendon entirely (Aps, fpu, 20.3.2.3), the service stresses of 24.5, the losses and the secondary moments.
+        // It refuses by name instead. Pe is kN per metre of width, as documented on SlabType.PostTensioned.
+        val reason = "Post-tensioned slab is not implemented in the ACI engine: no tendon data (Aps, fpu), no service stresses (24.5), no losses, no secondary moments. Use the SBC page, which computes it per ACI 318-14 / SBC 304-CR-2018 / البلاطة مسبقة الإجهاد غير مطبقة في محرك ACI: استخدم صفحة SBC"
+        return SlabDesignResult(
+            requiredReinforcement = 0.0,
+            providedReinforcement = 0.0,
+            barDiameter = 0.0,
+            barSpacing = 0.0,
+            minThickness = slab.thickness,
+            shearCapacity = 0.0,
+            isSafe = false,
+            utilizationRatio = 0.0,
+            warnings = listOf(reason),
+            codeNotes = listOf("ACI post-tensioned slab: NOT ASSESSED, see the warnings for the reason. Pe is kN per metre of width"),
+            assessedFailure = false,
+            missingInputWarnings = listOf(reason),
+            failedCheckReasons = emptyList()
+        )
     }
 
     private fun designPrecastSimple(
@@ -1290,7 +1162,7 @@ class ACIAdvancedSlab {
         is SlabType.Solid -> CodeReference.ACI.SLAB_TWO_WAY
         is SlabType.OneWay -> CodeReference.ACI.SLAB_ONE_WAY
         is SlabType.TwoWay -> CodeReference.ACI.SLAB_TWO_WAY
-        is SlabType.PostTensioned -> "ACI 318: Chapter 24 (Post-Tensioned Slab)"
+        is SlabType.PostTensioned -> "ACI 318-14: 8.6, 20.3.2.3, 24.5 (post-tensioned slab)"
         is SlabType.Precast -> "ACI 318: Chapter 16 (Precast Concrete)"
     }
 }
