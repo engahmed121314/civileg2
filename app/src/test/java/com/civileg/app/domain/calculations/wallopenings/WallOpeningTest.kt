@@ -117,14 +117,22 @@ class WallOpeningTest {
         assertTrue(res.warnings.any { it.contains("Mu,max") })
     }
 
-    // A lintel strip too shallow to hold cover + stirrup + bar is a real failure, not "unverified".
+    // A lintel strip too shallow to hold cover + stirrup + bar has no section at all, so it is
+    // refused at the input rather than designed and reported as a failure: a FAIL row carries a
+    // ratio, and there is no ratio for a section that does not exist.
     @Test
-    fun ecpImpossibleSectionFails() {
-        val res = ECPWallOpening().design(baseInputs.copy(
-            openingHeightMm = 2940.0, openingFromBaseMm = 50.0)) // h = 10 mm < cover + stirrup + bar
-        assertEquals("NO_SECTION", res.lintel!!.mode)
-        assertEquals(WallOpeningDesign.Status.FAIL, res.status)
-        assertFalse(res.isSafe)
+    fun ecpImpossibleSectionIsRefusedAtTheInput() {
+        var message: String? = null
+        try {
+            ECPWallOpening().design(baseInputs.copy(
+                openingHeightMm = 2940.0, openingFromBaseMm = 50.0)) // h = 10 mm < cover + stirrup + bar
+        } catch (ex: IllegalArgumentException) {
+            message = ex.message
+        }
+        assertTrue("the impossible section must be refused, not designed", message != null)
+        assertTrue(message!!.contains("No lintel section above the opening"))
+        assertTrue(message.contains("h 10.0 mm"))
+        assertTrue(message.contains("d = -19.0 mm"))
     }
 
     // The ACI/SBC lanes are now sourced implementations (ACI 318M-14 / SBC 304-CR-18,
