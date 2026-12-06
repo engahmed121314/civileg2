@@ -226,7 +226,9 @@ data class AdvancedSlabResult(
     val postTensionCalculations: PostTensionCalculations?,
     val warnings: List<String>,
     val codeNotes: List<String>,
-    val waffleReview: WaffleCodeReview? = null
+    val waffleReview: WaffleCodeReview? = null,
+    /** The second punching section, at d/2 outside a drop panel. NULL when the kind has no drop, or when the page could not form the section (the refusal then travels in missingInputWarnings). */
+    val punchingOutsideDropCheck: PunchingShearCheckResult? = null
 ) : Parcelable
 
 @Parcelize

@@ -1813,6 +1813,16 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
                 }
             }
         }
+        r.punchingOutsideDropCheck?.let { p ->
+            item {
+                ResultCard("\u2066Punching at the drop edge / \u2067القص الاختراقي عند حد لوحة السقوط\u2069\u2069") {
+                    ResultRow("Applied", "%.1f kN".format(p.appliedShear))
+                    ResultRow("Capacity", "%.1f kN".format(p.shearCapacity), bold = true)
+                    ResultRow("Utilization", "%.2f".format(p.utilizationRatio))
+                    ResultRow("Check passed?", if (p.isSafe) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
+                }
+            }
+        }
         item {
             ResultCard("\u2066Quantities / \u2067الكميات\u2069\u2069") {
                 ResultRow("Concrete", "%.2f m³".format(r.concreteVolume))

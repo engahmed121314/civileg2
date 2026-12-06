@@ -61,10 +61,18 @@ class ECPAdvancedSlab {
         // never reports both for the same member.
         val deflectionOutcome = checkSlabDeflection(slabType, fcu, fy, deadLoad, liveLoad, flexureResult, serviceability)
         val deflectionCheck = deflectionOutcome.result
+        // The section at the drop edge is a second critical section, not a detail of the column section: the slab is
+        // thinner there (d from the slab's own depth) and the loaded perimeter is the drop's plan size. The solid-slab
+        // page checks both under ECP 203-2025 4-2-2-3; this page has to as well, or a drop result reads as having
+        // checked a section it never looked at.
+        val dropEdge = if (slabType is SlabType.FlatSlab) checkPunchingOutsideDrop(slabType, fcu, totalLoad) else null
         // A refusal is not a failed check: it travels in the structured missing-input field the verdict readers
         // use, so it cannot be read as "the slab failed" and cannot be lost among ordinary warnings.
-        val flexureFinal = if (deflectionOutcome.assessed) flexureResult else flexureResult.copy(
-            missingInputWarnings = (flexureResult.missingInputWarnings ?: emptyList()) + listOf(deflectionCheck.message)
+        val flexureFinal = if (deflectionOutcome.assessed && dropEdge?.refusal == null) flexureResult else flexureResult.copy(
+            missingInputWarnings = (flexureResult.missingInputWarnings ?: emptyList()) + listOfNotNull(
+                if (!deflectionOutcome.assessed) deflectionCheck.message else null,
+                dropEdge?.refusal
+            )
         )
         
         // التحقق من القص الاختراقي (Punching Shear) للبلاطات المسطحة
@@ -73,6 +81,10 @@ class ECPAdvancedSlab {
             is SlabType.FlatPlate -> checkPunchingShear(slabType.panelLength * slabType.panelWidth, slabType.columnSize, slabType.thickness, fcu, totalLoad)
             is SlabType.FlatSlab -> checkPunchingShear(slabType.panelLength * slabType.panelWidth, slabType.columnSize, slabType.thickness + slabType.dropPanelThickness, fcu, totalLoad)
             else -> null
+        }
+        dropEdge?.let { edge ->
+            codeNotes.addAll(edge.notes)
+            warnings.addAll(edge.result?.warnings ?: emptyList())
         }
         
         // حساب الكميات
@@ -108,6 +120,7 @@ class ECPAdvancedSlab {
             shearCheck = shearCheck,
             deflectionCheck = deflectionCheck,
             punchingShearCheck = punchingCheck,
+            punchingOutsideDropCheck = dropEdge?.result,
             reinforcementLayout = createReinforcementLayout(flexureFinal, slabType),
             concreteVolume = concreteVolume,
             formworkArea = formworkArea,
@@ -304,6 +317,97 @@ class ECPAdvancedSlab {
         is SlabType.Hordi -> "Formwork: NOT COMPUTED. The Hordi kind collects the span and the rib geometry but no width, so no formwork area can be formed / الشدات غير محسوبة: نوع الهوردي لا يحتوي على عرض"
         is SlabType.Waffle -> "Formwork: soffit area, span x span. Waffle pans and edge forms are not included, and the previous x1.5 uplift is removed"
         else -> null
+    }
+
+    /** Result of the drop-edge check plus the note lines it contributes. A refusal carries no result. */
+    private data class DropEdgeCheck(
+        val result: PunchingShearCheckResult?,
+        val refusal: String?,
+        val notes: List<String>
+    )
+
+    /**
+     * The second punching section, at d/2 outside the drop panel (ECP 203-2025 4-2-2-3, the clause the solid-slab page
+     * cites for the same section). d there is the slab's own depth, not the drop's, and the loaded perimeter is the
+     * drop's plan size. dropPanelSize is a single square value on this page, so it is used in both directions.
+     */
+    private fun checkPunchingOutsideDrop(slab: SlabType.FlatSlab, fcu: Double, qu: Double): DropEdgeCheck {
+        val dOut = slab.thickness - 20.0 - 10.0
+        if (dOut <= 0.0) {
+            return DropEdgeCheck(
+                result = null,
+                refusal = String.format(
+                    java.util.Locale.US,
+                    "Punching at the drop edge: the slab depth %.0f mm leaves no effective depth (d = %.0f mm), so the section at the drop edge cannot be formed / الثقب عند حد لوحة السقوط: سماكة البلاطة %.0f mm لا تترك عمقاً فعالاً (d = %.0f mm)، فلا يمكن تكوين المقطع",
+                    slab.thickness, dOut, slab.thickness, dOut
+                ),
+                notes = emptyList()
+            )
+        }
+        if (slab.dropPanelSize <= 0.0) {
+            return DropEdgeCheck(
+                result = null,
+                refusal = "Punching at the drop edge: the drop panel's plan size was not entered, so the second critical section (ECP 203-2025 4-2-2-3) cannot be located / الثقب عند حد لوحة السقوط: لم تُدخَل أبعاد لوحة السقوط، فلا يمكن تحديد المقطع الحرج الثاني (ECP 203-2025 4-2-2-3)",
+                notes = emptyList()
+            )
+        }
+        val panelAreaM2 = slab.panelLength * slab.panelWidth
+        val insideAreaM2 = (slab.dropPanelSize + dOut) * (slab.dropPanelSize + dOut) / 1e6
+        if (panelAreaM2 <= insideAreaM2) {
+            return DropEdgeCheck(
+                result = null,
+                refusal = String.format(
+                    java.util.Locale.US,
+                    "Punching at the drop edge: the entered panel %.2f m2 does not exceed the area inside the drop-edge perimeter %.2f m2 (drop %.0f mm, d = %.0f mm), so no demand can be formed and the check is refused / مساحة البلاطة %.2f م2 لا تتجاوز المساحة داخل محيط حد لوحة السقوط %.2f م2، لذلك لا يمكن تكوين قوة اختراق والفحص مرفوض",
+                    panelAreaM2, insideAreaM2, slab.dropPanelSize, dOut, panelAreaM2, insideAreaM2
+                ),
+                notes = emptyList()
+            )
+        }
+        val vu = qu * (panelAreaM2 - insideAreaM2)                  // kN, panel less the load inside the perimeter
+        val bo = 4.0 * (slab.dropPanelSize + dOut)                  // mm, d/2 outside the drop edge
+        val capacity = 0.316 * sqrt(fcu / 1.5)                      // MPa, same expression as the column section
+        val vc = capacity * bo * dOut / 1000.0                      // kN
+        val util = if (vc > 0.0) vu / vc else Double.POSITIVE_INFINITY
+        val isSafe = vu <= vc
+        val notes = mutableListOf<String>()
+        notes.add(String.format(
+            java.util.Locale.US,
+            "Punching at the drop edge (second critical section, ECP 203-2025 4-2-2-3): d = %.0f mm (the slab's own depth, not the drop's), bo = %.0f mm, Vu = %.1f kN, Vc = %.1f kN, U = %.2f -> %s / الثقب عند حد لوحة السقوط (المقطع الحرج الثاني، ECP 203-2025 4-2-2-3): d = %.0f mm (سماكة البلاطة وحدها)، bo = %.0f mm، Vu = %.1f kN، Vc = %.1f kN، U = %.2f",
+            dOut, bo, vu, vc, util, if (isSafe) "OK" else "FAIL",
+            dOut, bo, vu, vc, util
+        ))
+        notes.add(String.format(
+            java.util.Locale.US,
+            "The drop panel is one square value on this page (%.0f mm), so the same plan size is used in both directions / لوحة السقوط هنا قيمة واحدة مربعة (%.0f mm)، وتُستخدم في الاتجاهين",
+            slab.dropPanelSize, slab.dropPanelSize
+        ))
+        val minExtent = min(slab.panelLength, slab.panelWidth) * 1000.0 / 3.0
+        if (slab.dropPanelSize < minExtent) {
+            notes.add(String.format(
+                java.util.Locale.US,
+                "The drop panel does not meet ECP 203-2025 6-2-5-2-d: its extent %.0f mm is less than L/3 = %.0f mm, so it is not a drop panel under the code; the section above is checked as entered / لوحة السقوط لا تحقق 6-2-5-2-d: الامتداد %.0f mm أقل من L/3 = %.0f mm، فليست لوحة سقوط حسب الكود؛ والمقطع أعلاه محسوب كما هو مُدخل",
+                slab.dropPanelSize, minExtent, slab.dropPanelSize, minExtent
+            ))
+        }
+        return DropEdgeCheck(
+            result = PunchingShearCheckResult(
+                appliedShear = vu,
+                shearCapacity = vc,
+                utilizationRatio = util,
+                isSafe = isSafe,
+                criticalPerimeter = bo,
+                shearHeadsRequired = false,
+                codeReference = "ECP 203-2025 4-2-2-3 (section outside the drop panel)",
+                warnings = if (isSafe) emptyList() else listOf(String.format(
+                    java.util.Locale.US,
+                    "Punching shear FAILED at the drop edge (second critical section, ECP 203-2025 4-2-2-3): %.1f kN > %.1f kN. Enlarge the drop panel or thicken the slab; studs are not provided outside the drop / فشل القص الثاقب عند حد لوحة السقوط (المقطع الحرج الثاني، ECP 203-2025 4-2-2-3): كبّر لوحة السقوط أو زِد سماكة البلاطة؛ لا تُوفَّر مسامير قص خارج لوحة السقوط",
+                    vu, vc, vu, vc
+                ))
+            ),
+            refusal = null,
+            notes = notes
+        )
     }
 
     private fun checkPunchingShear(
