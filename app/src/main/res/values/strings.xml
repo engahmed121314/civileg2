@@ -2626,6 +2626,14 @@
     <string name="column_horizontal_load_label">Horizontal force at the top (kN)</string>
     <string name="column_lean_label">Leans against the frame\'s horizontal direction</string>
     <string name="column_lean_sub">Off: the top moves in the horizontal direction. On: against it. It changes the sign of the shear from the vertical load.</string>
+    <string name="column_assumptions_title">Inclined column assumptions</string>
+    <string name="column_assumption_1">The code has no clause for an inclined column. Chapter 6 covers the vertical column (6-4-4, 6-4-5, 6-4-5-1) and never mentions an inclined axis. Everything below this line is a reading, not the code\'s text.</string>
+    <string name="column_assumption_2">The section is designed for the axial force N and the moment M by the vertical-column clauses of chapter 6, applied to the forces on a section perpendicular to the member axis. Assumption: applying the vertical-column clauses to an inclined member.</string>
+    <string name="column_assumption_3">The shear on the section is the horizontal force at the top times cos(theta), plus N times sin(theta) from the vertical load, combined into one force before q_u is formed. Assumption: combining the two components into one force; 4-2-4-1-1 defines the shear force as the largest shear at the section and does not address two components. A shear taken from the frame analysis is already perpendicular to the member axis and no component is added to it.</string>
+    <string name="column_assumption_4">The effective length He is taken along the member axis. Assumption: 6-4-5-1 defines Ho as the clear height between the restraining members of a vertical column and is silent on an inclined axis, so Ho here is the axis length, not the vertical clear height.</string>
+    <string name="column_assumption_5">Slenderness is evaluated in the direction of the lean. He in the second direction is not established by the code or by any source found, so it is not assumed equal to the first.</string>
+    <string name="column_assumption_6">Lap splices are not permitted in an inclined column: full-length bars. The project requirement, not a code clause.</string>
+    <string name="column_assumption_7">Basis used on this page: the member is checked as a column in axial force and moment interaction. Practice for a steep lean on a short member uses a strut-and-tie model (ACI 318 Chapter 23) instead; this page has no input for a steep lean or a short member, so it always uses the column basis.</string>
     <string name="column_inclination_row">Inclination from vertical</string>
     <string name="column_axis_length_row">Member length along the axis</string>
     <string name="column_shear_on_axis_row">Shear from the vertical load</string>
