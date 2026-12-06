@@ -106,13 +106,20 @@ fun TankScreen(
     var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
     // Floor-support confirmation (ECP rectangular elevated tank only): default unconfirmed, survives rotation, clears the shown result on change
     var floorSupportConfirmed by rememberSaveable { mutableStateOf(false) }
+    // An input change clears the shown result. Clearing it silently left the screen looking unchanged, so the screen
+    // now says the previous result was dropped instead of quietly losing it.
+    var resultClearedByEdit by rememberSaveable { mutableStateOf(false) }
     val floorConfirmApplies = selectedType == CalculatorEngine.TankType.RECTANGULAR_ELEVATED && selectedCode == com.civileg.app.domain.entities.DesignCode.ECP
 
     // Site quantities (pit excavation / blinding)
     var excavationDepth by remember { mutableStateOf("2.0") }
     var blindingThickness by remember { mutableStateOf("0.1") }
     // An edited input makes the shown result stale: drop it so it cannot be read, exported or saved as the new case.
-    LaunchedEffect(selectedType, capacity, height, fcu, fy, selectedCode, excavationDepth, blindingThickness, floorSupportConfirmed) { viewModel.clearResult() }
+    LaunchedEffect(selectedType, capacity, height, fcu, fy, selectedCode, excavationDepth, blindingThickness, floorSupportConfirmed) {
+        val hadResult = viewModel.result.value != null
+        viewModel.clearResult()
+        if (hadResult) resultClearedByEdit = true
+    }
 
     // Input validation states
     var capacityError by remember { mutableStateOf("") }
@@ -295,6 +302,7 @@ fun TankScreen(
                     label = stringResource(R.string.tank_start_design),
                     onClick = {
                         if (!validateInputs()) return@AppButton
+                        resultClearedByEdit = false
                         viewModel.excavationDepthM = excavationDepth.toDoubleOrNull() ?: 0.0
                         viewModel.blindingThicknessM = blindingThickness.toDoubleOrNull() ?: 0.0
                         viewModel.calculateTankPro(
@@ -313,6 +321,23 @@ fun TankScreen(
                     loading = isLoading,
                     icon = Icons.Default.Calculate
                 )
+            }
+
+            if (result == null && resultClearedByEdit) {
+                item {
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)),
+                        shape = RoundedCornerShape(16.dp)
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            AppText(
+                                stringResource(R.string.tank_result_cleared),
+                                fontSize = AppFontSize.Medium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
             }
 
             result?.let { res ->

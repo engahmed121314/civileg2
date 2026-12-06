@@ -1661,6 +1661,7 @@
     <string name="tank_base_reinforcement">Base Steel</string>
     <string name="tank_wall_horizontal">Wall Horizontal Steel</string>
     <string name="tank_check_not_assessed_note">– the app does not judge this check: no acceptance limit is printed in the code text held</string>
+    <string name="tank_result_cleared">An input changed, so the previous result was cleared. Run the design again to see the new one.</string>
 
     <!-- Converter -->
     <string name="converter_length">Length</string>

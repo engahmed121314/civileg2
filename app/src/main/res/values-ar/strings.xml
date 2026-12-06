@@ -1663,6 +1663,7 @@
     <string name="tank_base_reinforcement">حديد القاعدة</string>
     <string name="tank_wall_horizontal">حديد الحائط الأفقي</string>
     <string name="tank_check_not_assessed_note">– لا يحكم التطبيق على هذا البند: لا يوجد حد قبول في النص المتاح</string>
+    <string name="tank_result_cleared">تغيّر أحد المدخلات، فتم مسح النتيجة السابقة. اضغط تصميم مرة أخرى لرؤية النتيجة الجديدة.</string>
 
     <!-- المحول -->
     <string name="converter_length">الطول</string>
