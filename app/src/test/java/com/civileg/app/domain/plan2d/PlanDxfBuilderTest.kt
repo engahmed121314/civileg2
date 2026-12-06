@@ -20,6 +20,66 @@ class PlanDxfBuilderTest {
         return DxfExporter().renderToString(b)
     }
 
+    /** Every TEXT entity in the file as (text, x to y), read the way a viewer reads it. */
+    private fun texts(dxf: String): List<Pair<String, Pair<Double, Double>>> {
+        val lines = dxf.lines()
+        val out = ArrayList<Pair<String, Pair<Double, Double>>>()
+        var i = 0
+        while (i + 1 < lines.size) {
+            if (lines[i] == "0" && lines[i + 1] == "TEXT") {
+                var x = 0.0; var y = 0.0; var t = ""
+                var j = i + 2
+                while (j + 1 < lines.size && lines[j] != "0") {
+                    when (lines[j]) {
+                        "10" -> x = lines[j + 1].toDouble()
+                        "20" -> y = lines[j + 1].toDouble()
+                        "1" -> t = lines[j + 1]
+                    }
+                    j += 2
+                }
+                out += t to (x to y)
+                i = j
+            } else i++
+        }
+        return out
+    }
+
+    private fun threeByThree(): PlanState {
+        val col = ColumnTypeDef("CT1", "CT1", 300.0, 600.0, 1200.0, 30.0, 400.0, DesignCode.ECP)
+        val ftg = FootingTypeDef("FT1", "FT1", 1200.0, 850.0, 150.0, 300.0, 600.0, 30.0, 400.0, DesignCode.ECP)
+        return PlanState(
+            grid = GridSpec(listOf(5000.0, 5000.0), listOf(4000.0, 4000.0)),
+            columnTypes = listOf(col), footingTypes = listOf(ftg)
+        ).fillColumns("CT1").distributeFootings("FT1")
+    }
+
+    @Test fun `every axis label is drawn on both ends of its axis`() {
+        val dxf = DxfExporter().renderToString(
+            PlanDxfBuilder(threeByThree(), mapOf("CT1" to (300.0 to 600.0)), mapOf("FT1" to (1800.0 to 1800.0)))
+        )
+        val all = texts(dxf)
+        for (t in listOf("A", "B", "C", "1", "2", "3")) {
+            assertEquals("axis label $t must appear on both ends", 2, all.count { it.first == t })
+        }
+        // One above the grid top (8000) and one below the grid bottom (0).
+        val letters = all.filter { it.first == "A" }.map { it.second.second }
+        assertEquals(2, letters.size)
+        assertTrue("A must be above and below the grid: $letters", letters.max() > 8000.0 && letters.min() < 0.0)
+        val numbers = all.filter { it.first == "1" }.map { it.second.first }
+        assertEquals(2, numbers.size)
+        assertTrue("1 must be left and right of the grid: $numbers", numbers.max() > 10000.0 && numbers.min() < 0.0)
+    }
+
+    @Test fun `a column standing without a footing is named on the sheet`() {
+        // The base fixture places a footing at (0,0) only, so C2 stands alone.
+        assertTrue(render().contains("COLUMNS WITHOUT A FOOTING: C2"))
+        val complete = state().place(PlanElementKind.FOOTING, "FT1", 1, 1)
+        val dxf = DxfExporter().renderToString(
+            PlanDxfBuilder(complete, mapOf("CT1" to (300.0 to 600.0)), mapOf("FT1" to (1800.0 to 1800.0)))
+        )
+        assertFalse("a fully footed plan needs no such note", dxf.contains("COLUMNS WITHOUT A FOOTING"))
+    }
+
     @Test fun `output has the plan layers and marks`() {
         val dxf = render()
         listOf("GRID", "COLUMNS", "FOOTINGS", "DIMS").forEach { assertTrue("missing layer $it", dxf.contains(it)) }
@@ -109,5 +169,13 @@ class PlanDxfBuilderTest {
         }
         assertEquals(1000.0, textY("F1 1800x1800 NOT CONFIRMED"), 0.001)  // above: 0 + 900 + 100
         assertEquals(2900.0, textY("F2 1800x1800"), 0.001)                // below: 4000 - 900 - 200
+    }
+
+    @Test fun `the sheet counts the footing marks it wrote and says none are left off`() {
+        val dxf = render()
+        assertTrue(
+            "missing the footing marks line",
+            dxf.contains("FOOTING MARKS ON THIS SHEET: 1 WRITTEN, 0 LEFT OFF: EVERY FOOTING CARRIES ITS MARK.")
+        )
     }
 }

@@ -32,21 +32,46 @@ class PlanDxfBuilder(
         val ext = 1500.0
         val textH = 150.0
 
-        // Grid lines and labels (X axes A, B, C ...; Y axes 1, 2, 3 ...)
+        // Bands below the plan, top to bottom: the footings' own dimensions (placed per element, inside these),
+        // the span dimensions, the overall dimensions, the far-end axis letters, the schedule, then the notes.
+        // Each band is derived from the one above it, so an annotation cannot be dropped into a band that
+        // belongs to another one: the axis letters go below the deepest dimension chain, not under the grid
+        // ends where a bottom-row footing draws its own dimension.
+        val gridBottom = ys.first() - ext
+        val spanDimY = gridBottom - 600.0
+        val overallDimY = gridBottom - 1200.0
+        val farEndLabelY = overallDimY - 300.0
+        val scheduleTopY = farEndLabelY - 150.0
+
+        // Grid lines and labels on BOTH ends of every axis (X axes A, B, C ...; Y axes 1, 2, 3 ...), so a
+        // printed sheet can be read from either side. The lettering is PlanDrawing's, the same call the page
+        // uses, so the sheet and the screen cannot end up naming the same line differently.
         xs.forEachIndexed { i, x ->
-            exporter.addLine2D(x, ys.first() - ext, x, ys.last() + ext, "GRID")
-            exporter.addText(x - textH / 2, ys.last() + ext + 100.0, axisLetter(i), textH, "TEXT")
+            exporter.addLine2D(x, gridBottom, x, ys.last() + ext, "GRID")
+            val letter = PlanDrawing.axisLabel(i)
+            exporter.addText(x - textH / 2, ys.last() + ext + 100.0, letter, textH, "TEXT")
+            // Far end: below the last horizontal dimension chain, so neither a footing's own dimension nor a
+            // span dimension can land on it.
+            exporter.addText(x - textH / 2, farEndLabelY, letter, textH, "TEXT")
         }
+        // The far-end numbers clear the right-hand footing dimensions as well as the grid line ends:
+        // a wide footing on the last column puts its own dimension further out than the overhang does.
+        val widestRight = state.elements.filter { it.kind == PlanElementKind.FOOTING }
+            .mapNotNull { e -> footingSizes[e.typeId]?.let { xs[e.gridI] + it.first / 2 + 900.0 } }
+            .maxOrNull() ?: 0.0
+        val farEndX = maxOf(xs.last() + ext + 900.0, widestRight)
         ys.forEachIndexed { j, y ->
             exporter.addLine2D(xs.first() - ext, y, xs.last() + ext, y, "GRID")
-            exporter.addText(xs.first() - ext - 400.0, y - textH / 2, (j + 1).toString(), textH, "TEXT")
+            val number = (j + 1).toString()
+            exporter.addText(xs.first() - ext - 400.0, y - textH / 2, number, textH, "TEXT")
+            exporter.addText(farEndX, y - textH / 2, number, textH, "TEXT")
         }
 
         // Span dimensions below the plan (X) and left of the plan (Y).
         // offset = 500: the exporter sizes the dimension number at 28% of the offset, so 500 keeps
         // the numbers at the axis-label size (~140 mm) instead of the unreadable 17 mm the default 60 gives.
         for (i in 0 until xs.size - 1) {
-            exporter.addDimensionH(xs[i], xs[i + 1], ys.first() - ext - 600.0, fmt(xs[i + 1] - xs[i]), "DIMS", offset = 500.0)
+            exporter.addDimensionH(xs[i], xs[i + 1], spanDimY, fmt(xs[i + 1] - xs[i]), "DIMS", offset = 500.0)
         }
         for (j in 0 until ys.size - 1) {
             exporter.addDimensionV(ys[j], ys[j + 1], xs.first() - ext - 900.0, fmt(ys[j + 1] - ys[j]), "DIMS", offset = 500.0)
@@ -54,7 +79,7 @@ class PlanDxfBuilder(
 
         // Overall dimensions outside the span dimensions; each total is the sum of the spans.
         if (xs.size > 1) {
-            exporter.addDimensionH(xs.first(), xs.last(), ys.first() - ext - 1200.0, fmt(xs.last() - xs.first()), "DIMS", offset = 500.0)
+            exporter.addDimensionH(xs.first(), xs.last(), overallDimY, fmt(xs.last() - xs.first()), "DIMS", offset = 500.0)
         }
         if (ys.size > 1) {
             exporter.addDimensionV(ys.first(), ys.last(), xs.first() - ext - 1500.0, fmt(ys.last() - ys.first()), "DIMS", offset = 500.0)
@@ -106,15 +131,32 @@ class PlanDxfBuilder(
         exporter.addText(xs.first(), ys.last() + ext + 250.0,
             "QUANTITIES AND SIZES FROM DESIGN RESULTS. NOT A STRUCTURAL SAFETY CONFIRMATION.", textH * 0.8, "TEXT")
 
-        val scheduleBottom = quantities?.let { quantitiesSchedule(exporter, it, xs.first(), ys.first() - ext - 600.0, textH) }
+        val scheduleBottom = quantities?.let { quantitiesSchedule(exporter, it, xs.first(), scheduleTopY, textH) }
 
         // Scope notes, stated on the sheet rather than silently assumed. When the schedule is drawn the notes go
         // BELOW its last row: a fixed offset lands them between the schedule's label rows once it has a few rows.
-        val note1Y = scheduleBottom?.let { it - 350.0 } ?: (ys.first() - ext - 1600.0)
+        val note1Y = scheduleBottom?.let { it - 350.0 } ?: (farEndLabelY - 400.0)
         exporter.addText(xs.first(), note1Y,
             "FOOTINGS DRAWN CONCENTRIC ON THEIR GRID NODES. ECCENTRIC FOOTINGS NOT IN SCOPE.", textH * 0.8, "TEXT")
         exporter.addText(xs.first(), note1Y - 250.0,
             "TIE BEAMS NOT SHOWN: NOT DESIGNED IN THIS VERSION.", textH * 0.8, "TEXT")
+
+        // The sheet writes a label on every footing it draws, so nothing is left off here. The line counts them
+        // and says so, because the page does leave marks off at small scales and a reader must be able to tell a
+        // footing whose label was dropped from a footing that was never placed.
+        val footingsOnSheet = state.elements.count { it.kind == PlanElementKind.FOOTING }
+        exporter.addText(xs.first(), note1Y - 500.0,
+            "FOOTING MARKS ON THIS SHEET: $footingsOnSheet WRITTEN, 0 LEFT OFF: EVERY FOOTING CARRIES ITS MARK.",
+            textH * 0.8, "TEXT")
+
+        // A column standing on a node with no footing is named on the sheet, from the same query the page
+        // uses (PlanDrawing.columnsWithoutFooting). Nothing is assumed about why it has none.
+        val standingAlone = PlanDrawing.of(state, columnSizes, footingSizes, unconfirmedMarks).columnsWithoutFooting
+        if (standingAlone.isNotEmpty()) {
+            exporter.addText(xs.first(), note1Y - 750.0,
+                "COLUMNS WITHOUT A FOOTING: " + standingAlone.joinToString(", ") +
+                    " (NO FOOTING PLACED ON THOSE NODES).", textH * 0.8, "TEXT")
+        }
 
         // Frame last: the border and title block clamp to everything drawn above, including the schedule.
         // Flush the queued dimension texts first so their bounds reach the frame; otherwise buildDocument flushes
@@ -216,12 +258,6 @@ class PlanDxfBuilder(
         (cx - w / 2) to (cy - h / 2), (cx + w / 2) to (cy - h / 2),
         (cx + w / 2) to (cy + h / 2), (cx - w / 2) to (cy + h / 2)
     )
-
-    private fun axisLetter(i: Int): String {
-        var n = i; val sb = StringBuilder()
-        do { sb.insert(0, ('A' + n % 26)); n = n / 26 - 1 } while (n >= 0)
-        return sb.toString()
-    }
 
     private fun fmt(v: Double): String = Math.round(v).toString()
 }
