@@ -936,6 +936,27 @@ private fun ColumnResultCard(result: CalculatorEngine.ColumnResult) {
                     modifier = Modifier.padding(top = 2.dp, bottom = 6.dp)
                 )
             }
+            // The lap splice of the longitudinal bar, for every column: the length the code gives with the clause that
+            // gives it, or the reason no length is reported. It replaces a 60 db constant that no clause gives.
+            result.columnLap?.let { lap ->
+                ResultDataRow(
+                    stringResource(R.string.column_lap_splice),
+                    if (lap.assessed)
+                        stringResource(
+                            R.string.column_lap_splice_value,
+                            String.format(java.util.Locale.US, "%.1f", lap.lengthMm),
+                            lap.clause
+                        )
+                    else lap.notAssessedReason
+                )
+                if (lap.note.isNotBlank()) {
+                    AppTextBlock(
+                        "• ${localizedEngineNote(lap.note)}",
+                        fontSize = AppFontSize.Small,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
             // A slanted column's stirrups are the column rules' own; they are not the answer to the shear above them.
             val stirrupCaption = if (result.shearOnAxisKn > 0.0) {
                 stringResource(R.string.column_stirrups_not_shear_designed)

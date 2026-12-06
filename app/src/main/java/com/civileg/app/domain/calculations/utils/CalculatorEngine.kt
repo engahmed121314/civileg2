@@ -247,6 +247,13 @@ class CalculatorEngine @Inject constructor(
          * a rectangular section). Null means the page prints no detailing numbers; it never means they were checked.
          */
         val detailing: com.civileg.app.domain.calculations.column.InclinedColumnDetailing.Result? = null,
+        /**
+         * The lap splice of the longitudinal bar, from ColumnLap: the length the code gives, the clause that gives it,
+         * or the reason no length is reported (a bar above Dia 36, SBC 304-CR-18 25.5.1.1, and the ECP compression lap,
+         * which this app does not hold). Null on a result saved before this field existed: it was not recorded, and the
+         * page must not print a number for it.
+         */
+        val columnLap: com.civileg.app.domain.calculations.column.ColumnLap.Result? = null,
         val punchingSafe: Boolean = true,
         val columnType: String = "RECTANGULAR",
         val reinforcementArea: Double = 0.0,
@@ -1549,6 +1556,42 @@ class CalculatorEngine @Inject constructor(
                 inclined = true
             )
         } else null
+        // ── Lap splice of the longitudinal bar ──
+        // The development length is the input, and it comes from the app's one development-length helper, the same one
+        // the beam and slab engines call, with the app's own cube-to-cylinder conversion f'c = 0.8 fcu (SBCBeam/ACIBeam).
+        // The lap itself is ColumnLap's: SBC 304-CR-18 Table 25.5.2.1 Class B where the code makes the lap a tension
+        // splice (18.7.4.3 for a column of a special moment frame), 25.5.5.1 for a column designed as a compression
+        // member, and ECP 203-2025 4-2-5-4-4-1 (1.3 lb) for the one ECP lap this app holds. ECP's compression lap is
+        // refused there rather than taken from a development-length table: a lap is not a development length.
+        // The tie form and the tie effective area are not inputs on this page, so no 10.7.5.2.1 reduction is taken and
+        // the note says so; that is the longer, safe side for a tied column and for a spiral one alike.
+        val lapBranch = if (domainCode == DesignCode.ECP || isSeismic)
+            com.civileg.app.domain.calculations.column.ColumnLap.Branch.TENSION
+        else com.civileg.app.domain.calculations.column.ColumnLap.Branch.COMPRESSION
+        val lapBarMm = res.barDiameter.toDouble()
+        val lapDevelopment = when (domainCode) {
+            DesignCode.ECP -> com.civileg.app.domain.calculations.beam.RcDevelopmentLength.ecpTension(fcu, fy, lapBarMm)
+            DesignCode.SBC -> com.civileg.app.domain.calculations.beam.RcDevelopmentLength.aciSbcTension(
+                fcPrimeMpa = 0.8 * fcu, fyMpa = fy, dbMm = lapBarMm, smallBarLimitMm = 20.0
+            ).let { it.copy(basis = it.basis + "; f'c = 0.8 fcu, the app's cube-to-cylinder conversion") }
+            DesignCode.ACI -> com.civileg.app.domain.calculations.beam.RcDevelopmentLength.aciSbcTension(
+                fcPrimeMpa = 0.8 * fcu, fyMpa = fy, dbMm = lapBarMm, smallBarLimitMm = 19.0
+            ).let { it.copy(basis = it.basis + "; f'c = 0.8 fcu, the app's cube-to-cylinder conversion") }
+        }
+        val columnLap = com.civileg.app.domain.calculations.column.ColumnLap.design(
+            code = domainCode, branch = lapBranch, barDiameterMm = lapBarMm, fyMpa = fy, fcuMpa = fcu,
+            ldMm = lapDevelopment.length, tiedColumn = true, tieAreaMeetsReduction = false,
+            specialMomentFrame = isSeismic && domainCode != DesignCode.ECP, ldBasis = lapDevelopment.basis
+        ).let { lap ->
+            // ECP holds no compression lap, so the tension lap is what the sheet reports for a column designed as a
+            // compression member. Said on the row itself, because a reader who knows the bar is in compression would
+            // otherwise take the number for the compression lap.
+            if (domainCode == DesignCode.ECP && lap.assessed)
+                lap.copy(note = lap.note + " ECP's compression lap is not held in readable form, so this tension lap is" +
+                    " what the sheet reports for a column designed as a compression member; it is not shorter than a" +
+                    " compression lap would be.")
+            else lap
+        }
         val tiePerimeterMm = if (isCircular) {
             PI * (width - 2.0 * cover).coerceAtLeast(50.0)
         } else {
@@ -1662,6 +1705,7 @@ class CalculatorEngine @Inject constructor(
             horizontalKn = horizontalKn,
             shearDesign = shearDesign,
             detailing = detailing,
+            columnLap = columnLap,
             columnType = when {
                 isCircular -> "CIRCULAR"
                 hasCap -> "RECTANGULAR_WITH_CAP"
