@@ -95,6 +95,12 @@ import kotlinx.coroutines.launch
 import com.civileg.app.ui.defaultDesignCode
 import com.civileg.app.domain.entities.DesignCode
 
+/**
+ * The three chips on this page name the steel editions the page computes, from the one function the steel reports
+ * read, so a chip and the report behind it cannot say two different things. Index-aligned with DesignCode.entries.
+ */
+private val steelCodeChipLabels: List<String> = DesignCode.entries.map { SteelCodeEdition.of(it) }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SteelDesignScreen(
@@ -245,7 +251,8 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     DesignCodeSelectorRow(
                         selectedCode = selectedCode,
-                        onCodeSelected = { selectedCode = it }
+                        onCodeSelected = { selectedCode = it },
+                        labels = steelCodeChipLabels
                     )
                 }
             }
@@ -304,6 +311,15 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
                         SteelInputField(braceFy, stringResource(R.string.steel_brace_fy), { braceFy = it }, Modifier.fillMaxWidth())
                         SteelInputField(braceFu, stringResource(R.string.steel_brace_fu), { braceFu = it }, Modifier.fillMaxWidth())
                         SteelInputField(braceAe, stringResource(R.string.steel_brace_ae), { braceAe = it }, Modifier.fillMaxWidth())
+                    } else {
+                        // The brace tension check runs on ECP 205 and on AISC 360 only. Under the third selection the
+                        // engine has no sourced steel code text, so Fy, Fu and Ae are not taken and the brace is not
+                        // issued; the fields are absent and this line says why, rather than vanishing silently.
+                        AppText(
+                            stringResource(R.string.steel_brace_sbc_not_checked),
+                            fontSize = AppFontSize.Caption,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             }
@@ -810,7 +826,8 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
                         DesignCodeSelectorRow(
                             selectedCode = selectedCode,
                             onCodeSelected = { selectedCode = it },
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth(),
+                            labels = steelCodeChipLabels
                         )
                         Column(modifier = Modifier.fillMaxWidth()) {
                             AppText(stringResource(R.string.steel_grade_label), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small)

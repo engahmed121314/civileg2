@@ -58,6 +58,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.civileg.app.R
+import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.domain.calculations.steel.SteelCodeEdition
 import com.civileg.app.ui.responsive.LocalWindowSize
 import com.civileg.app.ui.responsive.WindowWidthClass
 import com.civileg.app.ui.theme.LocalIsDarkTheme
@@ -149,9 +151,9 @@ private val enhancedDesignModules = listOf(
     DesignModuleItem(AppScreen.TankDesign,      R.string.home_tank,     R.string.home_tank_sub,     listOf("ECP", "ACI", "SBC"),        CardAccentTank,    Icons.Default.WaterDrop),
     DesignModuleItem(AppScreen.RetainingWall,   R.string.home_retaining_wall, R.string.home_retaining_wall_sub, listOf("ECP", "ACI", "SBC"), CardAccentWall, Icons.Default.SensorDoor),
     DesignModuleItem(AppScreen.StairDesign,     R.string.home_stair,    R.string.home_stair_sub,    listOf("ECP", "ACI", "SBC"),        CardAccentStair,   Icons.Default.Stairs),
-    DesignModuleItem(AppScreen.SteelDesign,     R.string.home_steel,    R.string.home_steel_sub,    listOf("ECP 205", "AISC", "SBC 306"),      CardAccentSteel,   Icons.Default.Build),
+    DesignModuleItem(AppScreen.SteelDesign,     R.string.home_steel,    R.string.home_steel_sub,    DesignCode.entries.map { SteelCodeEdition.of(it) },      CardAccentSteel,   Icons.Default.Build),
     DesignModuleItem(AppScreen.SeismicAnalysis, R.string.home_seismic,  R.string.home_seismic_sub,  listOf("ASCE", "SBC"),       CardAccentSeismic, Icons.Default.Warning),
-    DesignModuleItem(AppScreen.FrameAnalysis,  R.string.home_frame,    R.string.home_frame_sub,    listOf("ECP", "ACI", "AISC"), CardAccentFrame, Icons.Default.AccountTree),
+    DesignModuleItem(AppScreen.FrameAnalysis,  R.string.home_frame,    R.string.home_frame_sub,    listOf("ECP", "ACI+AISC", "SBC"), CardAccentFrame, Icons.Default.AccountTree),
     DesignModuleItem(AppScreen.PileFoundation, R.string.home_pile,     R.string.home_pile_sub,     listOf("ECP", "ACI", "SBC"),              StatCardGreen,   Icons.Default.Foundation),
     DesignModuleItem(AppScreen.FlatSlab,      R.string.home_flat_slab, R.string.home_flat_slab_sub, listOf("ECP", "ACI", "SBC"),      CardAccentSlab,    Icons.Default.Dashboard),
     DesignModuleItem(AppScreen.ShearWall,     R.string.home_shear_wall, R.string.home_shear_wall_sub, listOf("ECP", "ACI", "SBC"),    CardAccentWall,    Icons.Default.SensorDoor),

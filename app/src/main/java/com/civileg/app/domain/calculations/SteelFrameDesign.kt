@@ -7,7 +7,7 @@ import kotlin.math.*
 
 /**
  * تصميم العناصر المعدنية في الإطار - اختيار القطاع الأمثل من المكتبة
- * يدعم ECP 205, AISC 360, SBC 304
+ * يدعم ECP 205, AISC 360-16, SBC 306
  */
 object SteelFrameDesign {
 
@@ -118,7 +118,7 @@ object SteelFrameDesign {
         }
 
         // Calculate capacities of selected section
-        // SBC 306/AISC 360-22: φb=φv=φc=0.90 (F1/E3/G1، ص 16.1-52/38/75)
+        // SBC 306/AISC 360-16: φb=φv=φc=0.90 (F1/E3/G1، ص 16.1-52/38/75)
         // ECP 205-LRFD (2008): φb=0.85، φc=0.80 (Al-Azhar CERM جدول 5 ص 254)
         val phiB = if (code == DesignCode.ECP) 0.85 else 0.9
         val phiV = 0.9
