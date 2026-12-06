@@ -60,9 +60,13 @@ class SlabDeadLoadWarningTest {
         val warnings = vm.validationReport.value?.warnings.orEmpty()
         val w = warnings.firstOrNull { it.contains("own weight") }
         assertNotNull("the dead-load comparison must reach validationReport: $warnings", w)
-        assertTrue("the entered dead load must be in the warning: $w", w!!.contains("2.50"))
-        assertTrue("the computed self-weight must be in the warning: $w", w.contains("3.75"))
-        assertTrue("the warning must name the thickness it was computed at: $w", w.contains("150"))
+        // Each number is read with the label and unit that give it its meaning. Bare substrings are interchangeable:
+        // a warning that printed the entered load in the self-weight slot would satisfy "2.50" and "3.75" both, and
+        // "150" would match any other figure in the sentence. The self-weight is the sheet's own arithmetic,
+        // (150 / 1000) x 25 = 3.75 kN/m2, so the thickness and the unit are part of what the number means.
+        assertTrue("the entered dead load must be named as the entered value: $w", w!!.contains("entered 2.50 kN/m2"))
+        assertTrue("the self-weight must be named as the slab's own weight: $w", w.contains("own weight 3.75 kN/m2"))
+        assertTrue("the warning must state the thickness the self-weight was taken at: $w", w.contains("(150 mm x 25 kN/m3)"))
     }
 
     @Test
@@ -82,6 +86,9 @@ class SlabDeadLoadWarningTest {
     fun `the validator states the comparison in units`() {
         val r = CalculationValidator.inspectDeadLoadConsistency("SLAB", mapOf("thickness" to 150.0), 2.5)
         val w = r.warnings.single()
-        assertTrue(w, w.contains("2.50") && w.contains("3.75") && w.contains("kN/m2"))
+        assertTrue(
+            "the validator must name both values with their unit: $w",
+            w.contains("entered 2.50 kN/m2") && w.contains("own weight 3.75 kN/m2")
+        )
     }
 }
