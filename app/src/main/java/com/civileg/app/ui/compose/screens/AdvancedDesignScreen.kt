@@ -1044,14 +1044,28 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
             ResultCard("\u2066Status / \u2067الحالة\u2069\u2069") {
                 ResultRow("Overall", "\u2066PRELIMINARY - NOT FULLY CHECKED / \u2067نتيجة أولية: لم يكتمل التحقق\u2069\u2069", bold = true)
                 ResultRow("Reinforcement check", if (r.reinforcementResult.isSafe) "\u2066Passes engine check / \u2067يجتاز فحص المحرك\u2069\u2069" else "\u2066Fails engine check / \u2067لا يجتاز فحص المحرك\u2069\u2069")
+                val secondOrderDelta = r.secondOrderDelta
+                if (secondOrderDelta != null || !r.secondOrderStable) {
+                    ResultRow(
+                        "Second-order moment (6.2.6)",
+                        when {
+                            !r.secondOrderStable -> "\u2066Design stops: Pu is not below 0.75 Pc, so no finite magnification factor exists and no capacity is shown / \u2067يتوقف التصميم: Pu ليس أقل من 0.75 Pc، فلا يوجد معامل تضخيم منته ولا قدرة تُعرض\u2069\u2069"
+                            r.secondOrderOk -> "\u2066delta = %.2f, not above the 1.4 limit / \u2067معامل التضخيم %.2f لا يزيد عن حد 1.4\u2069\u2069".format(secondOrderDelta, secondOrderDelta)
+                            else -> "\u2066delta = %.2f is above the 1.4 limit: fails / \u2067معامل التضخيم %.2f يزيد عن حد 1.4: لا يجتاز\u2069\u2069".format(secondOrderDelta, secondOrderDelta)
+                        },
+                        bold = true
+                    )
+                }
                 ResultRow("Note", "\u2066Moment capacity is not validated for the actual bar positions / \u2067لم تُراجع قدرة العزم على مواضع الأسياخ الفعلية\u2069\u2069")
             }
         }
-        item {
-            ResultCard("\u2066Capacity / \u2067القدرة\u2069\u2069") {
-                ResultRow("Axial capacity", "%.0f kN".format(r.axialCapacity), bold = true)
-                ResultRow("Moment capacity X", "%.1f kN.m".format(r.momentCapacityX))
-                ResultRow("Moment capacity Y", "%.1f kN.m".format(r.momentCapacityY))
+        if (r.secondOrderStable) {
+            item {
+                ResultCard("\u2066Capacity / \u2067القدرة\u2069\u2069") {
+                    ResultRow("Axial capacity", "%.0f kN".format(r.axialCapacity), bold = true)
+                    ResultRow("Moment capacity X", "%.1f kN.m".format(r.momentCapacityX))
+                    ResultRow("Moment capacity Y", "%.1f kN.m".format(r.momentCapacityY))
+                }
             }
         }
         item {
@@ -1059,6 +1073,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
                 ResultRow("Effective length", "%.2f m".format(r.effectiveLength))
                 ResultRow("Slenderness ratio", "%.1f".format(r.slendernessRatio), bold = true)
                 ResultRow("Slender?", if (r.isSlender) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
+                r.secondOrderDelta?.let { ResultRow("Magnification factor delta (6.6.4.5.2)", "%.3f".format(it)) }
+                r.designMomentX?.let { ResultRow("Design moment X = delta x M2", "%.1f kN.m".format(it), bold = true) }
+                r.designMomentY?.let { ResultRow("Design moment Y = delta x M2", "%.1f kN.m".format(it), bold = true) }
             }
         }
         item {
