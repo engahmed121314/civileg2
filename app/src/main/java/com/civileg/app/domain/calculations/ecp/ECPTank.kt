@@ -86,6 +86,13 @@ class ECPTank : TankDesign {
         InputGuard.positive("waterDepth", waterDepth)
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
+        // ECP 203-2025 Table 4-1 prints grades 240 to 700. Outside them there is no row to read and no
+        // interpolation to make, so the design stops here instead of taking the end row for a steel the
+        // table does not describe: no section is designed, no limit claimed, no numbers printed beside it.
+        InputGuard.require(
+            ECP2025FlexureLimits.covers(fy),
+            "fy = ${fy.toInt()} N/mm2 is outside ECP 203-2025 Table 4-1 (240 to 700 N/mm2): the single-reinforcement limit cannot be read"
+        )
 
         val warnList = mutableListOf<Warn>()
         val recommendations = mutableListOf<String>()
@@ -268,7 +275,7 @@ class ECPTank : TankDesign {
         val Mu = maxMoment * LOAD_FACTOR_RECT
         val des = designWaterFlexure(Mu * 1e6, fcu, fy, wallThickness, cover)
         val d = des.d
-        val K_bal = ECP2025FlexureLimits.kMax(fy)   // ECP 203-2025 Table 4-1
+        val K_bal = ECP2025FlexureLimits.kMax(fy)   // ECP 203-2025 Table 4-1; the grade is gated at the input
         if (des.K > K_bal) warnList += Warn("المقطع مفرط التسليح - يُنصح بزيادة سمك الجدار", "Section is over-reinforced - increase wall thickness")
         if (!betaCrTabulated(fy)) warnList += Warn("fy = ${fy.toInt()} ليس في جداول βcr (240/350/420): التسليح استرشادي (بدون ضبط الشروخ) ولا يُعتمد", "fy = ${fy.toInt()} is not in the beta_cr tables (240/350/420): reinforcement is indicative (no crack control) and not for approval")
         if (des.minGoverned) codeNotes.add("حكم التسليح الأدنى: max(ρmin = ${"%.3f".format(des.rhoMin * 100)}%·b·t (ECP 203-2025), 5Φ12/m (the tank design notes))")

@@ -36,6 +36,13 @@ object ECP2025FlexureLimits {
         return v0 + (v1 - v0) * (fy - f0) / (f1 - f0)
     }
 
+    /** Lowest and highest grade Table 4-1 prints; outside them the table holds no row to read. */
+    const val FY_MIN = 240.0
+    const val FY_MAX = 700.0
+
+    /** True when Table 4-1 prints a row at or around this grade, i.e. the limit can be read or interpolated. */
+    fun covers(fy: Double): Boolean = fy.isFinite() && fy >= FY_MIN && fy <= FY_MAX
+
     fun cMaxOverD(fy: Double): Double = interpolate(CMAX_OVER_D, fy)
 
     /** Table 4-1 Rmax, interpolated between printed rows. */
