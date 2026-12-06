@@ -82,4 +82,10 @@ class BeamBentUpWiringTest {
         check(CalculatorEngine.SupportType.FIXED_HINGED, -wu * 36.0 / 8.0, 5.0 * wu * 6.0 / 8.0, BeamBentUpBars.BentEnds.FIXED_ONLY)
         check(CalculatorEngine.SupportType.CANTILEVER, -wu * 36.0 / 2.0, wu * 6.0, BeamBentUpBars.BentEnds.NONE)
     }
+    @Test fun theHandEnteredRefusalIsWordedInArabic() {
+        // The card prints this reason too, so the boundary layer has to word it.
+        val reason = beam(CalculatorEngine.SupportType.HINGED_HINGED, DesignCode.ECP, customMoment = 120.0).bentUp!!.reason
+        assertTrue(reason, reason.isNotBlank())
+        assertTrue(reason, com.civileg.app.domain.calculations.beam.BeamNoteArabic.note(reason) != reason)
+    }
 }
