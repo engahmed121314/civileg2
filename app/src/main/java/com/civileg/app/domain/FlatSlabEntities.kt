@@ -88,7 +88,14 @@ data class FlatSlabResult(
     /** Non-null = verdict is NOT ASSESSED (method not applicable and no known failure). isSafe is false then; show this text instead of PASS/FAIL. */
     val notAssessedReason: String? = null,
     /** English mirror of [notAssessedReason] for the English-only PDF report; null whenever the reason is null. */
-    val notAssessedReasonEn: String? = null
+    val notAssessedReasonEn: String? = null,
+    /**
+     * The engine's own phrase for what [utilizationRatio] belongs to: "Governing: <check>" when every check in the
+     * design was assessed, "Largest assessed: <check>" when at least one check was not (e.g. "Governing: flexure,
+     * Col-strip bottom (X)"). The screen row and the report row print this one string verbatim. Null on engines
+     * that do not name a basis.
+     */
+    val utilizationBasis: String? = null
 )
 
 data class SafetyCheckItem(

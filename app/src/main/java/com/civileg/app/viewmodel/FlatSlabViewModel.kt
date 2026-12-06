@@ -245,7 +245,11 @@ class FlatSlabViewModel @Inject constructor(
                     "Deflection" to "${"%.2f".format(res.deflection)} mm",
                     "Concrete Vol" to "${"%.3f".format(res.concreteVolumePerPanel)} m³",
                     "Steel Wt (upper bound)" to "${"%.1f".format(res.steelWeightPerPanel)} kg",
-                    "Utilization" to "${(res.utilizationRatio * 100).toInt()}%"
+                    // Same label as the on-screen gauge and the same value the engine computed once; the engine's own
+                    // basis phrase follows verbatim, so the report cannot print a "utilisation" that divides
+                    // something else, nor call a check governing when another check was not assessed.
+                    "Utilization Ratio" to "${(res.utilizationRatio * 100).toInt()}%" +
+                        (res.utilizationBasis?.let { " ($it)" } ?: "")
                 )
 
                 val safetyChecks = res.safetyChecks.map {

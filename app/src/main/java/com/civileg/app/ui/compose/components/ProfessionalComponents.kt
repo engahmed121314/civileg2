@@ -262,6 +262,8 @@ fun SafetyStatusCard(
     utilizationRatio: Double,
     isSafe: Boolean,
     title: String = "",
+    /** The engine's own phrase for what the ratio belongs to ("Governing: ..." or "Largest assessed: ..."); printed verbatim, screen and report. Null = the engine does not name one. */
+    basis: String? = null,
     modifier: Modifier = Modifier
 ) {
     val resolvedTitle = if (title.isEmpty()) "Design Evaluation" else title
@@ -348,6 +350,16 @@ fun SafetyStatusCard(
                     style = MaterialTheme.typography.labelSmall,
                     color = PremiumColorsLight.onSurfaceVariant
                 )
+                if (!basis.isNullOrBlank()) {
+                    // The engine's own phrase, printed verbatim: the report row carries the same words, so the two
+                    // surfaces cannot disagree about which check the number belongs to.
+                    Spacer(modifier = Modifier.height(4.dp))
+                    AppText(
+                        basis,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = PremiumColorsLight.onSurfaceVariant
+                    )
+                }
 
                 // Mini premium progress bar
                 Spacer(modifier = Modifier.height(8.dp))
