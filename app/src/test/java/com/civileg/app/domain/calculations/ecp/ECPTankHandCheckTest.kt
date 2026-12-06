@@ -11,16 +11,16 @@ import org.junit.Test
  * Rectangular ELEVATED tank hand case: L=B=5 m, H=3.0 m, hW=2.7 m, fcu=30, fy=420.
  * Sources: ECP 203-2025 Eq 3-3 (liquid factor 1.4), Tables 4-13, 4-14/4-15, Eq 4-29;
  *          the tank design notes.
- *   Wall: t = max(H/10, 250) = 300 mm; cover 25 mm (Table 4-13, Section 3, fcu > 25)
+ *   Wall: t = max(H/10, 250) = 300 mm; cover 35 mm (Table 21-2 water contact, above Table 4-13 Section 3 = 25)
  *     M = 9.81*2.7^3/6 = 32.18 ; Mu = 1.4*M = 45.05 kNm/m
- *     Φ12: d = 269; K = 45.05e6/(30*1000*269^2) = 0.02075; z = 262.6; betaCr = 0.83 (fy 420, 12 mm)
- *     As = 45.05e6/(0.83*(420/1.15)*262.6) = 566.0 mm2 ; rho_min = 0.1875% -> 562.5 ; 5Φ12 = 565.5
+ *     Φ12: d = 259; K = 45.05e6/(30*1000*259^2) = 0.02239; z = 252.3; betaCr = 0.83 (fy 420, 12 mm)
+ *     As = 45.05e6/(0.83*(420/1.15)*252.3) = 589.0 mm2 ; rho_min = 0.1875% -> 562.5
  *     n = 6 -> spacing 160 -> provided 706.9
  *     horizontal: max(562.5, 5Φ10 = 392.7) = 562.5 -> Φ10 n = 8, spacing 120
- *     shear: Vu = 1.4*9.81*2.7^2/2 = 50.06 ; Vc = 0.16*sqrt(30/1.5)*1000*269/1000 = 192.5
+ *     shear: Vu = 1.4*9.81*2.7^2/2 = 50.06 ; Vc = 0.16*sqrt(30/1.5)*1000*259/1000 = 185.3
  *   Base floor: tf = 5000/16 = 312.5 -> 325 ; wf = 0.325*25 + 9.81*2.7 = 34.61 kN/m2 ; alpha = 0.5 (square)
  *     M_span = 0.5*34.61*25/8 - 32.18 = 21.90 ; M_support = 32.18 -> governs ; Mu = 45.05
- *     d = 325-25-6 = 294 ; As,flex = 515.8 ; rho_min = 0.19688% -> 639.8 governs ; n = 6 -> 160 -> 706.9
+ *     d = 325-35-6 = 284 ; As,flex = 534.7 ; rho_min = 0.19688% -> 639.8 governs ; n = 6 -> 160 -> 706.9
  */
 class ECPTankHandCheckTest {
     private val r = ECPTank().calculateTank(5000.0, 5000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.RECTANGULAR_ELEVATED, floorSupportConfirmed = true)
@@ -29,11 +29,11 @@ class ECPTankHandCheckTest {
     @Test fun thicknessAndCover() {
         assertEquals(300.0, r.wallThickness, 1e-9)
         assertEquals(325.0, r.baseThickness, 1e-9)
-        assertEquals(25.0, r.coverMm, 1e-9)
+        assertEquals(35.0, r.coverMm, 1e-9)
     }
 
     @Test fun wallVerticalSteel() {
-        assertEquals(566.0, r.wallReinforcement.astRequired, 0.5)
+        assertEquals(589.0, r.wallReinforcement.astRequired, 0.5)
         assertEquals(12.0, r.wallReinforcement.barDiameter, 1e-9)
         assertEquals(160.0, r.wallReinforcement.spacing, 1e-9)
         assertEquals(706.9, r.wallReinforcement.astProvided, 0.5)
@@ -47,7 +47,7 @@ class ECPTankHandCheckTest {
     @Test fun wallShear() {
         val shear = check(r, "Wall Shear Capacity")
         assertEquals(50.06, shear.value, 0.05)
-        assertEquals(192.5, shear.limit, 0.1)
+        assertEquals(185.3, shear.limit, 0.1)
         assertTrue(shear.isSafe)
     }
 

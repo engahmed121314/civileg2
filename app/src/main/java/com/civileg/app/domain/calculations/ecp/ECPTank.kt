@@ -25,7 +25,10 @@ class ECPTank : TankDesign {
         private const val GAMMA_S = 1.15      // معامل أمان الحديد
         private const val GAMMA_W = 9.81      // وزن وحدة الحجم للماء kN/m³
         private const val CONCRETE_DENSITY = 25.0 // كثافة الخرسانة kN/m³
-        private const val MIN_COVER = 50.0    // غطاء أدنى للمنشآت المائية mm
+        /**
+         * ECP 203-2025 Table 21-2: min cover for concrete continuously wet or in contact with water, cast in place, 35 mm.
+         */
+        internal const val WATER_CONTACT_COVER = 35.0
         private const val MIN_WALL_THICKNESS = 250.0 // the tank design notes: tw not less than 250 mm (rectangular)
         private const val MIN_BASE_THICKNESS = 250.0 // سمك أدنى للقاعدة mm
         // Rectangular tanks: ECP 203-2025 Eq 3-3: lateral liquid pressure in tanks, 1.60E is replaced by 1.40E.
@@ -204,8 +207,8 @@ class ECPTank : TankDesign {
 
         // 9. التوصيات
         recommendations.add("استخدام SBR أو Water-stop في المفاصل الإنشائية")
-        if (isCircular) recommendations.add("الغطاء المستخدم 50mm (قيمة التطبيق للخزانات الدائرية، غير مرجعية)")
-        else recommendations.add("الغطاء الأدنى ${coverSection3(fcu).toInt()}mm (ECP 203-2025 جدول 4-13، القسم 3)")
+        recommendations.add("الغطاء ${tankCover(fcu).toInt()}mm: يحكمه جدول 21-2 (خرسانة ملامسة للماء) وهو أكبر من غطاء التحكم في الشروخ (جدول 4-13، القسم 3). تطبيق ${tankCover(fcu).toInt()}mm على كل الأوجه قرار من التطبيق (محافظ) لأن النص قُرئ على أنه يخص وجه الماء فقط. القيمة لخزانات المياه العذبة من القسم 3 فقط")
+        codeNotes.add("Cover ${tankCover(fcu).toInt()} mm: governed by Table 21-2 (concrete in contact with water), which exceeds the crack-control cover (Table 4-13, Section 3). ${tankCover(fcu).toInt()} mm on every face is an app decision (conservative): the print was read as applying to the water-side face only. The value covers fresh-water Section 3 tanks only.")
         recommendations.add("معالجة بمياه نظيفة لمدة 7 أيام على الأقل")
         recommendations.add("اختبار التسريب قبل الردم (للخزانات تحت الأرض)")
         if (isUnderground) recommendations.add("توفير طبقة ردم نظيفة حول الخزان")
@@ -244,7 +247,7 @@ class ECPTank : TankDesign {
             recommendations = recommendations,
             safetyChecks = safetyChecks,
             warnings = warnList.map { it.display }, warningsEn = warnList.map { it.en },
-            coverMm = if (isCircular) MIN_COVER else coverSection3(fcu)
+            coverMm = tankCover(fcu)
         )
     }
 
@@ -263,7 +266,7 @@ class ECPTank : TankDesign {
         safetyChecks: MutableList<TankSafetyCheck>
     ): ReinforcementResult {
         val b = 1000.0
-        val cover = coverSection3(fcu)
+        val cover = tankCover(fcu)
         val maxMoment = GAMMA_W * hW * hW * hW / 6.0      // kN.m/m working
         val maxShear = GAMMA_W * hW * hW / 2.0            // kN/m working
         val Mu = maxMoment * LOAD_FACTOR_RECT
@@ -315,7 +318,7 @@ class ECPTank : TankDesign {
 
         codeNotes.add(CodeReference.ECP.TANK_HYDROSTATIC)
         codeNotes.add("Wall: cantilever, M = γw·h³/6, Mu = 1.4·M (the tank design notes; factor ECP 203-2025 Eq 3-3)")
-        codeNotes.add("As = Mu/(βcr·fy/γs·z), βcr = ${"%.2f".format(des.beta)} (ECP 203-2025 Table 4-14/4-15); cover ${cover.toInt()} mm (Table 4-13)")
+        codeNotes.add("As = Mu/(βcr·fy/γs·z), βcr = ${"%.2f".format(des.beta)} (ECP 203-2025 Table 4-14/4-15); cover ${cover.toInt()} mm (Table 21-2 over Table 4-13)")
         codeNotes.add("Vertical: ${barsPerMeter}Ø${barDiameter.toInt()} @ ${spacing.toInt()}mm")
         codeNotes.add("Horizontal (each face, ρmin·b·t): ${hBarsPerMeter}Ø${hBarDia.toInt()} @ ${hSpacing.toInt()}mm")
 
@@ -346,7 +349,7 @@ class ECPTank : TankDesign {
         warnList: MutableList<Warn>, codeNotes: MutableList<String>
     ): ReinforcementResult {
         val radius = min(L, B) / 2.0
-        val d = wallThickness - MIN_COVER - 8.0
+        val d = wallThickness - tankCover(fcu) - 8.0
         val b = 1000.0 // 1m strip
 
         // أقصى إجهاد شد حلقي عند القاعدة
@@ -435,7 +438,7 @@ class ECPTank : TankDesign {
     ): ReinforcementResult {
         val b = 1000.0
         if (!isCircular) return designRectBase(L, B, hW, fcu, fy, baseThickness, wallThickness, warnList, codeNotes)
-        val d = baseThickness - MIN_COVER - 8.0
+        val d = baseThickness - tankCover(fcu) - 8.0
 
         // حمولة القاعدة: وزن الماء + الوزن الذاتي، كناتئ من وجه الجدار (نموذج محافظ؛ قاعدة الخزان الأرضي على التربة
         // لا تتعرض فعليًا لعزم بهذا الحجم). ملاحظة: حمولة التربة والمياه الجوفية للخزانات تحت الأرض غير مضافة (isUnderground
@@ -513,6 +516,13 @@ class ECPTank : TankDesign {
     /** ECP 203-2025 Table 4-13: min cover, Section 3 walls/slabs: 30 mm (fcu <= 25), 25 mm (fcu > 25). */
     internal fun coverSection3(fcu: Double): Double = if (fcu <= 25.0) 30.0 else 25.0
 
+    /**
+     * The one cover every tank path uses (design depth, shear depth, bar schedule, sheet and drawing). The code asks for the
+     * crack-control cover (Table 4-13) and the durability cover (Table 21-2) at once, so the larger governs: 35 mm.
+     * Applying it on every face is an app decision (conservative): the print was read as applying to the water side only.
+     */
+    internal fun tankCover(fcu: Double): Double = max(coverSection3(fcu), WATER_CONTACT_COVER)
+
     /** ECP 203-2025 clause 4-3-2-4 e-1: 0.15% (t < 200) .. 0.30% (t >= 600), linear between, per face, per direction. */
     internal fun rhoMinSection3(t: Double): Double = when {
         t < 200.0 -> 0.0015
@@ -585,7 +595,7 @@ class ECPTank : TankDesign {
         L: Double, B: Double, hW: Double, fcu: Double, fy: Double, baseThickness: Double, wallThickness: Double,
         warnList: MutableList<Warn>, codeNotes: MutableList<String>
     ): ReinforcementResult {
-        val cover = coverSection3(fcu)
+        val cover = tankCover(fcu)
         val ls = min(L, B)
         val r = max(L, B) / ls
         val alpha = if (r >= 2.0) 1.0 else r.pow(4) / (1.0 + r.pow(4))
