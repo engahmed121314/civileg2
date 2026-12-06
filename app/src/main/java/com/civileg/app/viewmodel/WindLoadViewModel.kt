@@ -322,8 +322,7 @@ class WindLoadViewModel @Inject constructor(
                     depth = input.buildingDepth,
                     qzMax = res.designWindPressure,
                     baseShear = res.totalBaseShear,
-                    buildingShape = input.buildingShape.name,
-                    isSafe = true
+                    buildingShape = input.buildingShape.name
                 )
 
                 val inputsMap = mapOf(
@@ -353,7 +352,6 @@ class WindLoadViewModel @Inject constructor(
                     designType = "Wind Analysis",
                     inputs = inputsMap,
                     results = resultsMap,
-                    isSafe = true,
                     drawingBitmap = drawingBitmap,
                     outputPath = file.absolutePath,
                     openPdfOnComplete = true
