@@ -187,18 +187,19 @@ class ACIBeam : BeamDesign {
         val stirrupDiameter = if (Vu / 1000 > 0.5 * phiVc) 10.0 else 8.0
         val stirrupArea = 2 * PI * stirrupDiameter * stirrupDiameter / 4  // 2 legs
         
-        // Calculate spacing
-        var stirrupSpacing = if (requiredStirrups > 0) stirrupArea * 1000 / requiredStirrups else getMaxShearSpacing()
-        
-        // Spacing limits per ACI 9.7.6.2
+        // Spacing limits per ACI 9.7.6.2, Table 9.7.6.2.2
         val maxVsLimit = 0.33 * sqrt(fc_prime) * width * effectiveDepth / 1000
         val VsActual = if (Vu / 1000 > phiVc) (Vu / 1000 - phiVc) / PHI_SHEAR else 0.0
-        
+
         val maxSpacing1 = if (VsActual <= maxVsLimit) {
             minOf(effectiveDepth / 2, 600.0)
         } else {
             minOf(effectiveDepth / 4, 300.0)
         }
+
+        // With no shear reinforcement required the shear stress carried by the stirrups is zero, so the
+        // low-stress row of the table governs: the lesser of d/2 and 600 mm, not a flat 300.
+        var stirrupSpacing = if (requiredStirrups > 0) stirrupArea * 1000 / requiredStirrups else maxSpacing1
         stirrupSpacing = minOf(stirrupSpacing, maxSpacing1)
         stirrupSpacing = max(stirrupSpacing, 50.0)
         
@@ -572,7 +573,12 @@ class ACIBeam : BeamDesign {
     override fun getMinReinforcementRatio(): Double = 0.0033
     override fun getMaxReinforcementRatio(): Double = 0.025
     override fun getMinShearReinforcementRatio(): Double = 0.0015
-    override fun getMaxShearSpacing(): Double = 300.0
+    /**
+     * Ceiling on the spacing of shear reinforcement: the low-stress row of Table 9.7.6.2.2, the lesser of
+     * d/2 and 600 mm. The routine in calculateShearReinforcement applies the table itself, including the
+     * d/4 and 300 mm row above the threshold; this value is the ceiling, not the answer.
+     */
+    override fun getMaxShearSpacing(): Double = 600.0
     override fun getMinCover(): Double = 40.0
     
     override fun getDeflectionLimit(span: Double): Double {
