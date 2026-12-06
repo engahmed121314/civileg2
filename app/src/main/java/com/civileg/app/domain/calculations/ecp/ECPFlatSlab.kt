@@ -301,11 +301,27 @@ class ECPFlatSlab : FlatSlabDesign {
         val studsDesigned = punchingResult.needsReinforcement && punchingResult.vsProvided > 0.0
         // With studs the governing capacity is the reinforced one (Eq 4-47-a: 0.12 ls sqrt(fcu/gc) + qsup, capped at qsup-max Eq 4-47-c); the concrete-only Vc (Eq 4-46) is information.
         val punchUtil = if (studsDesigned) punchingResult.vu / punchingResult.vsProvided else punchingResult.utilizationRatio
+        // Item 3-b: the section d/2 beyond the end of the reinforced zone. It is a real check now for every panel
+        // position, so a studded panel no longer has to stay INCOMPLETE.
+        val outerBo = punchingResult.outerBo
+        val outerVc = punchingResult.outerVc
+        val outerSectionPassed = outerBo != null && outerVc != null && punchingResult.vu <= outerVc
         if (studsDesigned) {
             // Concrete alone fails (Vu > Vc, Eq 4-46) and the studs below are designed to rescue it, so the comparison is an informational row, never a verdict: the with-studs row is the verdict.
             safetyChecks.add(SafetyCheckItem("Punching, concrete only (Eq 4-46): studs required", punchingResult.vu, punchingResult.vc, "kN", passed = false, informational = true))
             safetyChecks.add(SafetyCheckItem("Punching shear with studs (Eq 4-47)", punchingResult.vu, punchingResult.vsProvided, "kN", punchingResult.isSafe))
-            codeNotes.add(fsT("مقطع الثقب على d/2 بعد منطقة التسليح (4-2-2-3 البند 3-b, Fig 4-14): NOT ASSESSED (غير مُقيَّم)", "Punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14): NOT ASSESSED"))
+            if (outerBo != null && outerVc != null) {
+                // The same column load at the outer section, which is how the interior hand calculation has always
+                // taken it; no part of the load inside that outline is deducted.
+                safetyChecks.add(SafetyCheckItem("Punching d/2 beyond the studs (Eq 4-46)", punchingResult.vu, outerVc, "kN", outerSectionPassed))
+                codeNotes.add(String.format(
+                    fsT("المقطع الخارجي على d/2 بعد منطقة التسليح (4-2-2-3 البند 3-b، Fig 4-14): bo = %.0f mm، السعة = %.1f kN مقابل Vu = %.1f kN -> %s",
+                        "Outer section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14): bo = %.0f mm, capacity = %.1f kN against Vu = %.1f kN -> %s"),
+                    outerBo, outerVc, punchingResult.vu,
+                    if (outerSectionPassed) "OK" else fsT("FAIL (زِد عدد صفوف المسامير أو سماكة البلاطة)", "FAIL (increase the stud rows or the slab thickness)")))
+            } else {
+                codeNotes.add(fsT("مقطع الثقب على d/2 بعد منطقة التسليح (4-2-2-3 البند 3-b, Fig 4-14): NOT ASSESSED (غير مُقيَّم)", "Punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14): NOT ASSESSED"))
+            }
             val positionNote = when (input.panelType) {
                 PanelType.INTERIOR -> fsT("عمود داخلي: المقطع الخارجي مضلّع بأربعة رؤوس على d/2 بعد أطراف الأذرع", "Interior column: the outer outline is the four-vertex polygon d/2 beyond the arm ends")
                 PanelType.EDGE -> fsT("عمود طرفي: الحد الحر عمودي على الضلع الأقصر، والرأس المجاور يقع على الحد الحر", "Edge column: the free edge is taken perpendicular to the shorter side and the near vertex sits on it")
@@ -433,7 +449,7 @@ class ECPFlatSlab : FlatSlabDesign {
         // Strip moments, flexure and deflection are only meaningful when the empirical method applies.
         val knownFail = !punchingResult.isSafe || !outerOk || !minThkOk || (applicable && (!flexureOk || !deflOk))
         // Item 3-b (section d/2 beyond the reinforced zone, Fig 4-14) is not implemented: with studs the verdict stays INCOMPLETE, never SAFE.
-        val item3bOpen = studsDesigned
+        val item3bOpen = studsDesigned && !outerSectionPassed
         val overallSafe = !knownFail && applicable && !item3bOpen
         val naParts = mutableListOf<String>()
         if (!applicable) naParts.add(fsT("الطريقة التجريبية (ECP 203-2025 6-2-5-5-a) غير قابلة للتطبيق (", "the empirical method (ECP 203-2025 6-2-5-5-a) does not apply (") + notApplicableReasons.joinToString(", ") + fsT("); لذلك لا تُحسب عزوم الشرائح والانحناء والترخيم", "); strip moments, flexure and deflection are not computed"))
@@ -638,11 +654,15 @@ class ECPFlatSlab : FlatSlabDesign {
     // PUNCHING SHEAR: ECP 203-2025 4-2-2-3
     // ══════════════════════════════════════════════════════════════
 
+    /** The outer section d/2 beyond the reinforced zone at the chosen number of stud rows: perimeter in mm and the
+     *  governing qcup on it in N/mm2 (Eq 4-46-a/b/c). */
+    internal data class OuterSection(val rows: Int, val boMm: Double, val qcupOut: Double)
+
     /** Interior column: [outerSectionRows] with [ColumnPosition.INTERIOR] and no free edge. */
     internal fun outerSectionLines(
         vu: Double, d: Double, s: Double, cx: Double, cy: Double,
         lambdaS: Double, rootF: Double, aSide: Double, bSide: Double
-    ): Int = outerSectionRows(vu, d, s, cx, cy, lambdaS, rootF, aSide, bSide, ColumnPosition.INTERIOR, null)
+    ): Int = outerSectionRows(vu, d, s, cx, cy, lambdaS, rootF, aSide, bSide, ColumnPosition.INTERIOR, null).rows
 
     /**
      * Number of stud rows so that the critical section d/2 beyond the end of the reinforced zone resists on concrete
@@ -669,10 +689,12 @@ class ECPFlatSlab : FlatSlabDesign {
         vu: Double, d: Double, s: Double, cx: Double, cy: Double,
         lambdaS: Double, rootF: Double, aSide: Double, bSide: Double,
         position: ColumnPosition, offsetMm: Double?
-    ): Int {
+    ): OuterSection {
         val shortSide = min(cx, cy)
         val longSide = max(cx, cy)
         val edge = max(offsetMm ?: 0.0, 0.0)
+        var lastBo = 0.0
+        var lastQcup = 0.0
         var n = 2
         while (n < 60) {
             val la = n * s
@@ -698,10 +720,12 @@ class ECPFlatSlab : FlatSlabDesign {
             val qb = 0.316 * lambdaS * (0.5 + aSide / bSide) * rootF
             val qc = 0.316 * lambdaS * rootF
             val qcupOut = min(min(qa, min(qb, qc)), 1.70)
-            if (enclosesCorners && vu * 1000.0 / (boOut * d) <= qcupOut) return n
+            lastBo = boOut
+            lastQcup = qcupOut
+            if (enclosesCorners && vu * 1000.0 / (boOut * d) <= qcupOut) return OuterSection(n, boOut, qcupOut)
             n++
         }
-        return n
+        return OuterSection(n, lastBo, lastQcup)
     }
 
     /** Interface entry: interior column, vu already includes any moment-transfer factor. */
@@ -778,11 +802,15 @@ class ECPFlatSlab : FlatSlabDesign {
             PanelType.EDGE -> ColumnPosition.EDGE
             PanelType.CORNER -> ColumnPosition.CORNER
         }
-        val lines = outerSectionRows(
+        val outer = outerSectionRows(
             vu, d, s, columnWidth, columnDepth, lambdaS, rootF, aSide, bSide, position, edgeOffsetMm
         )
+        val lines = outer.rows
         val cap = min(qConc + qsupProv, qMax) * bo * d / 1000.0
-        return PunchingShearResult(vu, vc, bo, d, true, util, true, dia, s, lines, cap)
+        return PunchingShearResult(
+            vu, vc, bo, d, true, util, true, dia, s, lines, cap,
+            outerBo = outer.boMm, outerVc = outer.qcupOut * outer.boMm * d / 1000.0
+        )
     }
 
     // ══════════════════════════════════════════════════════════════

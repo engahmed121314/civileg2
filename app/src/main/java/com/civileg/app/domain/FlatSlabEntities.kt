@@ -21,10 +21,6 @@ enum class DesignMethod(val displayName: String) {
 
 data class FlatSlabInput(
     val panelType: PanelType = PanelType.INTERIOR,
-    /** Clear distance in mm from the column face to the free edge, for the edge and corner outer punching section
-     *  (ECP 203-2025 4-2-2-3 item 3-b, Fig 4-14). Null when it was not entered: the outline is then taken on the
-     *  column face, the smallest outline and so the most stud rows. */
-    val edgeOffsetMm: Double? = null,
     val designMethod: DesignMethod = DesignMethod.DDM,
     val lx: Double = 6000.0,           // mm (shorter span)
     val ly: Double = 7500.0,           // mm (longer span)
@@ -40,7 +36,12 @@ data class FlatSlabInput(
     val floorFinish: Double = 2.0,     // kN/m2
     val numberOfFloors: Int = 10,
     val clearCover: Double = 25.0,     // mm
-    val storyHeight: Double = 3.0      // m
+    val storyHeight: Double = 3.0,     // m
+    /** Clear distance in mm from the column face to the free edge, for the edge and corner outer punching section
+     *  (ECP 203-2025 4-2-2-3 item 3-b, Fig 4-14). Null when it was not entered: the outline is then taken on the
+     *  column face, the smallest outline and so the most stud rows. Last in the constructor so existing positional
+     *  callers keep their meaning. */
+    val edgeOffsetMm: Double? = null
 )
 
 // ══════════════════════════════════════════════════════════════════
