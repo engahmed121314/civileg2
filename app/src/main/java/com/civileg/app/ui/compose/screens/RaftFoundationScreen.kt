@@ -276,7 +276,12 @@ private fun okText(failLabel: String, ok: Boolean) = if (ok) "OK" else failLabel
 @Composable
 private fun RaftRow(label: String, value: String) {
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        AppText(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-        AppText(value, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
+        // Both cells are weighted. An unweighted value is measured first with the full row width, so a long
+        // value (a sentence) left the weighted label zero width and the label wrapped one glyph per line.
+        AppText(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f).padding(end = 8.dp))
+        AppText(
+            value, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.weight(1f, fill = false)
+        )
     }
 }
