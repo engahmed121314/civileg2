@@ -98,7 +98,8 @@ class QcLimitsTest {
             val ld = QcLimits.developmentLength(16.0, 420.0, 30.0, code)
             assertTrue("ld must be positive for $code", ld.value > 0.0)
             assertTrue(ld.reference.contains(code.version))
-            assertTrue(ld.reference.contains("not modeled"))
+            // The value is the code's own development length now, so the reference names a clause.
+            assertTrue(ld.reference.contains("Eq 4-66") || ld.reference.contains("25.4.2"))
         }
     }
 
