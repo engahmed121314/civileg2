@@ -87,6 +87,7 @@ import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.AdvancedSlabResult
 import com.civileg.app.domain.entities.EdgeCondition
 import com.civileg.app.domain.entities.PrestressType
+import com.civileg.app.domain.entities.PrecastSpanDirection
 import com.civileg.app.domain.entities.SlabSupportConditions
 import com.civileg.app.domain.entities.SlabType
 import com.civileg.app.domain.entities.TendonType
@@ -197,6 +198,7 @@ private class AdvancedFormState {
     var slTendonStrength by mutableStateOf("")
     var slTopping by mutableStateOf("50")
     var slPrestressType by mutableStateOf(PrestressType.POSTTENSIONED)
+    var slPrecastSpan by mutableStateOf(PrecastSpanDirection.LENGTH)
 
     // Composite beam
     var compositeCode by mutableStateOf(CompositeDesignCode.ECP)
@@ -315,7 +317,7 @@ private fun AdvancedFormState.slabSignature() = inputSignature(
     slSpan1, slSpan2, slWidth, slRibWidth, slRibSpacing, slRibDepth,
     slBlockWidth, slBlockHeight, slColumnSize, slDropThickness, slDropSize,
     slEdge, slDropPanel, slColCapital, slTendon, slPrestressForce,
-    slEccentricity, slTendonArea, slTendonStrength, slTopping, slPrestressType, slWaffleMoment, slWaffleD, slWaffleAs
+    slEccentricity, slTendonArea, slTendonStrength, slTopping, slPrestressType, slPrecastSpan, slWaffleMoment, slWaffleD, slWaffleAs
 )
 
 private fun AdvancedFormState.settlementSignature() = inputSignature(
@@ -537,7 +539,8 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
                     width = form.slWidth.num("width"),
                     length = form.slSpan1.num("length"),
                     toppingThickness = form.slTopping.num("topping thickness"),
-                    prestressType = form.slPrestressType
+                    prestressType = form.slPrestressType,
+                    spanDirection = form.slPrecastSpan
                 )
                 // Carrier only: the cantilever has no SlabType of its own. Read by the SBC cantilever engine below, never by ECP or ACI.
                 SlabKind.CANTILEVER -> SlabType.OneWay(
@@ -1472,8 +1475,13 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             NumField("Thickness (mm)", form.slThickness, Modifier.weight(1f)) { form.slThickness = it }
             when (form.slabKind) {
-                SlabKind.ONE_WAY, SlabKind.PRECAST ->
+                SlabKind.ONE_WAY ->
                     NumField("Width (m)", form.slWidth, Modifier.weight(1f)) { form.slWidth = it }
+                SlabKind.PRECAST ->
+                    NumField(
+                        if (form.slPrecastSpan == PrecastSpanDirection.LENGTH) "Width (m), loaded direction" else "Width (m), span direction",
+                        form.slWidth, Modifier.weight(1f)
+                    ) { form.slWidth = it }
                 else ->
                     NumField(
                         if (form.slabKind == SlabKind.FLAT_PLATE || form.slabKind == SlabKind.FLAT_SLAB) "Panel length (m)"
@@ -1494,7 +1502,17 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
     }
     if (form.slabKind == SlabKind.PRECAST) {
         item {
-            NumField("Length (m)", form.slSpan1, Modifier.fillMaxWidth()) { form.slSpan1 = it }
+            NumField(
+                if (form.slPrecastSpan == PrecastSpanDirection.LENGTH) "Length (m), span direction" else "Length (m), loaded direction",
+                form.slSpan1, Modifier.fillMaxWidth()
+            ) { form.slSpan1 = it }
+            Spacer(Modifier.height(8.dp))
+            CodeChips(
+                options = PrecastSpanDirection.entries.toList(),
+                selected = form.slPrecastSpan,
+                label = { it.displayName },
+                onSelected = { form.slPrecastSpan = it }
+            )
         }
     }
     when (form.slabKind) {
@@ -1683,7 +1701,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
         item {
             ResultCard("\u2066Quantities / \u2067الكميات\u2069\u2069") {
                 ResultRow("Concrete", "%.2f m³".format(r.concreteVolume))
-                ResultRow("Formwork", "%.1f m²".format(r.formworkArea))
+                if (r.formworkArea > 0.0) ResultRow("Formwork", "%.1f m²".format(r.formworkArea))
+                else ResultRow("Formwork", "NOT COMPUTED, see the notes")
             }
         }
         item { NotesCard(r.warnings, r.codeNotes) }
