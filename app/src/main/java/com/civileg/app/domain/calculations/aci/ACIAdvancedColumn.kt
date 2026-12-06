@@ -251,17 +251,27 @@ class ACIAdvancedColumn : ColumnDesign {
     // ═══════════════════════════════════════════════════════════════════
 
     /**
-     * Calculate effective length factor K from end conditions.
-     * Uses simplified alignment chart values per ACI 22.4.2.
-     * Returns K factor and whether the frame is considered sway.
+     * Effective length factor k from the end conditions, and whether the frame is treated as sway.
+     *
+     * ACI 318-14 6.6.4.4.3, read from the SBC 304-CR-18 print, which adopts the ACI 318-14 clauses with their
+     * numbering: k shall be calculated using Ec and I; for nonsway members k shall be permitted to be taken as 1.0,
+     * and for sway members k shall be at least 1.0. A nonsway k below 1.0 is not forbidden by that sentence - it is
+     * what a braced-frame alignment chart gives - but this page takes no beam or column stiffnesses, so it cannot
+     * run that calculation and does not pretend to.
+     *
+     * What it does instead: 1.0 for a nonsway member, the value the clause permits, and for a sway member the
+     * larger of 1.0 and the average of the two end factors, which is the clause's floor.
+     *
+     * The clamp this replaces - k averaged from the end factors and then held inside [0.5, 1.0] - was the app's own
+     * rule, not the clause's. It produced 0.65 for a fixed/fixed braced column, an average of an invented
+     * end-factor table with a clamp on top, presented as though the code had supplied it. A number the code permits
+     * beats a number the app made up.
      */
     fun calculateEffectiveLengthFactor(endConditions: ColumnEndConditions): Pair<Double, Boolean> {
         val kTop = endConditions.topCondition.effectiveLengthFactor
         val kBottom = endConditions.bottomCondition.effectiveLengthFactor
 
-        // Use the average of top and bottom, or the more critical value
-        // For braced (non-sway) frames: 0.5 ≤ K ≤ 1.0
-        // For unbraced (sway) frames: 1.0 ≤ K ≤ ∞
+        // Only the sway floor needs the end factors now; a nonsway member takes the permitted 1.0.
         val kAvg = (kTop + kBottom) / 2.0
 
         // Sway determination: if both ends are fixed or partially fixed → non-sway
@@ -274,18 +284,11 @@ class ACIAdvancedColumn : ColumnDesign {
             else -> false
         }
 
-        // For non-sway frames, limit K to [0.5, 1.0]
-        // For sway frames, K ≥ 1.0
-        //
-        // OPEN ITEM: both halves of that sentence are this app's own rule. The clause they are supposed to come from
-        // has not been read - no ACI 318 print is in hand - so the numbers stay exactly as they are until someone
-        // reads it. SBC 304-CR-18 6.6.4.4.3, which follows the ACI 318-14 numbering, permits k = 1.0 for nonsway
-        // members and requires at least 1.0 for sway members; that is not the same statement as the clamp below and
-        // does not license changing it.
+        // ACI 318-14 6.6.4.4.3: 1.0 for a nonsway member, and at least 1.0 for a sway member.
         val kEffective = if (isSway) {
             max(1.0, kAvg)
         } else {
-            kAvg.coerceIn(0.5, 1.0)
+            1.0
         }
 
         return Pair(kEffective, isSway)
