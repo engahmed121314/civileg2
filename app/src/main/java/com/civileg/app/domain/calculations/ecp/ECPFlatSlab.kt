@@ -679,13 +679,16 @@ class ECPFlatSlab : FlatSlabDesign {
 
         val h = slabThickness + max(dropThickness, 0.0)
         val d = h - cover - ASSUMED_BAR_DIA / 2.0
-        val b1 = columnWidth + d
-        val b2 = columnDepth + d
-        // Critical section at d/2 (Fig 4-13). Edge/corner orientation is not an input: smaller perimeter (conservative).
+        // Critical section at d/2 from the loaded area (Fig 4-13). A side that runs out to a free edge stops d/2
+        // from the column face, so it enters as c + d/2; only a side that passes right round the column carries
+        // the full c + d. Interior: bo = 2 (c1 + d) + 2 (c2 + d). Edge, with the free edge taken perpendicular to
+        // the shorter side: bo = 2 c1 + c2 + 2 d. Corner: bo = c1 + c2 + d.
+        val shortSide = min(columnWidth, columnDepth)
+        val longSide = max(columnWidth, columnDepth)
         val bo = when (panelType) {
-            PanelType.INTERIOR -> 2.0 * (b1 + b2)
-            PanelType.EDGE -> min(2.0 * b1 + b2, b1 + 2.0 * b2)
-            PanelType.CORNER -> b1 + b2
+            PanelType.INTERIOR -> 2.0 * (columnWidth + d) + 2.0 * (columnDepth + d)
+            PanelType.EDGE -> 2.0 * shortSide + longSide + 2.0 * d
+            PanelType.CORNER -> columnWidth + columnDepth + d
         }
         val alpha = when (panelType) { PanelType.INTERIOR -> 4.0; PanelType.EDGE -> 3.0; PanelType.CORNER -> 2.0 }
         val lambdaS = min(1.0, (1000.0 / d).pow(0.25))
