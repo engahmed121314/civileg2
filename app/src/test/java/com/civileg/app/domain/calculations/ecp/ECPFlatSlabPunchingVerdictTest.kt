@@ -59,11 +59,17 @@ class ECPFlatSlabPunchingVerdictTest {
         assertTrue(sectionRow, sectionRow.contains("NOT ASSESSED"))
         assertTrue(sectionRow, sectionRow.contains("4-2-2-3 item 3-b"))
         assertNotNull(r.punchingReinforcement)
-        // ECP 203-2025 4-2-2-3 item 3-b: with shear reinforcement the critical section is also checked d/2 beyond the end of the
-        // reinforced zone (Fig 4-14). That section is not implemented, so the verdict stays INCOMPLETE (never SAFE) while nothing else fails.
+        // ECP 203-2025 4-2-2-3 item 3-b: the critical section d/2 beyond the end of the reinforced zone (Fig 4-14) is
+        // computed from the stud layout the engine designed, so it is a stated row with its numbers rather than a bare
+        // NOT ASSESSED label. The verdict stays PRELIMINARY: the perimeter it rests on is this app's own construction
+        // from Fig 4-14 and has not been checked against the printed figure, so the reason names that instead.
+        val outer = check(r, "Punching at d/2 beyond the stud zone (4-2-2-3 item 3-b)")
+        assertTrue("the outer section must pass here: ${outer.calculated} vs ${outer.limit}", outer.passed)
+        assertEquals(836.0, outer.calculated, 836.0 * 0.01)
+        assertEquals(909.5, outer.limit, 909.5 * 0.01)
         assertNotNull(r.notAssessedReason)
-        assertTrue(r.notAssessedReason!!.startsWith("Not assessed:"))
-        assertTrue(r.notAssessedReason!!.contains("item 3-b"))
+        assertTrue("the reason must name the unchecked perimeter: ${r.notAssessedReason}",
+            r.notAssessedReason!!.contains("perimeter") && r.notAssessedReason!!.contains("printed"))
         assertFalse(r.isSafe)
     }
 

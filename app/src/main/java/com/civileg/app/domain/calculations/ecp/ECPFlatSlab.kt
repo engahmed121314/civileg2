@@ -310,10 +310,44 @@ class ECPFlatSlab : FlatSlabDesign {
             // Concrete alone fails (Vu > Vc, Eq 4-46) and the studs below are designed to rescue it, so the comparison is an informational row, never a verdict: the with-studs row is the verdict.
             safetyChecks.add(SafetyCheckItem("Punching, concrete only (Eq 4-46): studs required", punchingResult.vu, punchingResult.vc, "kN", passed = false, informational = true))
             safetyChecks.add(SafetyCheckItem("Punching shear with studs (Eq 4-47)", punchingResult.vu, punchingResult.vsProvided, "kN", punchingResult.isSafe))
-            codeNotes.add(fsT("مقطع الثقب على d/2 بعد منطقة التسليح (4-2-2-3 البند 3-b, Fig 4-14): NOT ASSESSED (غير مُقيَّم)", "Punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14): NOT ASSESSED"))
             if (input.panelType == PanelType.INTERIOR) codeNotes.add(String.format(fsT("عدد صفوف المسامير لعمود داخلي حُدِّد بحيث تقاوم الخرسانة وحدها عند المقطع الخارجي حسب مخطط Fig 4-14 وEq 4-46: الصفوف = %d، المسافة = %.0f mm", "Interior column: stud rows sized so concrete alone resists at the outer section outline of Fig 4-14 (Eq 4-46): rows = %d, spacing = %.0f mm"), punchingResult.studRows, punchingResult.studSpacing))
         } else {
             safetyChecks.add(SafetyCheckItem("Punching Shear", punchingResult.vu, punchingResult.vc, "kN", punchingResult.isSafe))
+        }
+        // 4-2-2-3 item 3-b: the section at d/2 beyond the reinforced zone. For an interior column the stud layout the
+        // engine has already sized gives that outline, so the section is computed instead of declared not assessed.
+        // For an edge or corner column the outer outline is not derived in this engine (the column's orientation is
+        // not an input), so there the item stays not assessed and says so.
+        val dPunch = punchingResult.d
+        val lambdaPunch = min(1.0, (1000.0 / dPunch).pow(0.25))
+        val rootFPunch = sqrt(input.fcu / GAMMA_C)
+        val item3b = if (studsDesigned && input.panelType == PanelType.INTERIOR) {
+            outerSectionBeyondStuds(
+                columnLoad = q, wu = wu, beta = betaM,
+                d = dPunch, studSpacing = punchingResult.studSpacing, rows = punchingResult.studRows,
+                columnWidth = input.columnWidth, columnDepth = input.columnDepth,
+                lambdaS = lambdaPunch, rootF = rootFPunch,
+                aSide = min(input.columnWidth, input.columnDepth),
+                bSide = max(input.columnWidth, input.columnDepth)
+            )
+        } else null
+        if (item3b != null) {
+            safetyChecks.add(SafetyCheckItem(
+                "Punching at d/2 beyond the stud zone (4-2-2-3 item 3-b)",
+                item3b.vu, item3b.vc, "kN", item3b.passes
+            ))
+            codeNotes.add(String.format(
+                fsT("مقطع الثقب على d/2 بعد منطقة التسليح (4-2-2-3 البند 3-b، Fig 4-14): الصفوف=%d، المسافة=%.0f mm، ذراع La=%.0f mm، Vx=%.0f mm، Vy=%.0f mm، bo=%.0f mm، المساحة داخله=%.2f m2، Vu=(Q=%.1f ناقص الحمل الداخلي=%.1f) x beta=%.2f = %.1f kN، qcup=%.3f MPa، Vc=%.1f kN -> %s",
+                    "Punching at d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14): rows=%d, spacing=%.0f mm, arm La=%.0f mm, Vx=%.0f mm, Vy=%.0f mm, bo=%.0f mm, area inside=%.2f m2, Vu=(Q=%.1f less load inside=%.1f) x beta=%.2f = %.1f kN, qcup=%.3f MPa, Vc=%.1f kN -> %s"),
+                item3b.rows, punchingResult.studSpacing, item3b.armLa, item3b.vx, item3b.vy, item3b.bo,
+                item3b.areaInsideM2, q, item3b.loadInside, betaM, item3b.vu, item3b.qcup, item3b.vc,
+                if (item3b.passes) fsT("OK (المحيط مشتق داخل التطبيق من Fig 4-14 ولم يُقابَل بعد على الشكل المطبوع)", "OK (perimeter derived in this app from Fig 4-14, not yet checked against the printed figure)")
+                else fsT("FAIL (زد عدد صفوف المسامير أو سماكة البلاطة)", "FAIL (add stud rows or thicken the slab)")))
+            if (!item3b.passes) {
+                warn(warnList, "فشل المقطع على d/2 بعد منطقة المسامير (ECP 203-2025 4-2-2-3 البند 3-ب): زد عدد صفوف المسامير أو سماكة البلاطة", "Punching FAILED at the section d/2 beyond the stud zone (ECP 203-2025 4-2-2-3 item 3-b): add stud rows or thicken the slab")
+            }
+        } else if (studsDesigned) {
+            codeNotes.add(fsT("مقطع الثقب على d/2 بعد منطقة التسليح (4-2-2-3 البند 3-ب، شكل 4-14): غير مُقيَّم - مخطط المقطع الخارجي لعمود طرفي أو ركني غير مشتق في هذا المحرك (اتجاه العمود ليس مُدخلاً)", "Punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14): not assessed - the outer section outline for an edge or corner column is not derived in this engine (the column's orientation is not an input)"))
         }
         // Second critical section at d/2 outside the drop panel (slab depth only), shear reduced by the load inside it.
         var outerOk = true
@@ -425,18 +459,32 @@ class ECPFlatSlab : FlatSlabDesign {
         val maxUtil = governingUtil.second
         // Failures that do not depend on the empirical method (punching, minimum thickness) are always known failures.
         // Strip moments, flexure and deflection are only meaningful when the empirical method applies.
-        val knownFail = !punchingResult.isSafe || !outerOk || !minThkOk || (applicable && (!flexureOk || !deflOk))
-        // Item 3-b (section d/2 beyond the reinforced zone, Fig 4-14) is not implemented: with studs the verdict stays INCOMPLETE, never SAFE.
+        val knownFail = !punchingResult.isSafe || !outerOk || (item3b != null && !item3b.passes) || !minThkOk || (applicable && (!flexureOk || !deflOk))
+        // Item 3-b (section d/2 beyond the reinforced zone, Fig 4-14) is computed for an interior column, but the
+        // perimeter it rests on is this engine's own construction from Fig 4-14 and has not been checked against the
+        // printed figure. The numbers are stated and the section can fail, but a SAFE verdict would rest on a
+        // perimeter nobody has read: the page stays PRELIMINARY, and the reason says exactly that.
         val item3bOpen = studsDesigned
         val overallSafe = !knownFail && applicable && !item3bOpen
         val naParts = mutableListOf<String>()
         if (!applicable) naParts.add(fsT("الطريقة التجريبية (ECP 203-2025 6-2-5-5-a) غير قابلة للتطبيق (", "the empirical method (ECP 203-2025 6-2-5-5-a) does not apply (") + notApplicableReasons.joinToString(", ") + fsT("); لذلك لا تُحسب عزوم الشرائح والانحناء والترخيم", "); strip moments, flexure and deflection are not computed"))
-        if (item3bOpen) naParts.add(fsT("مقطع الثقب على d/2 بعد منطقة التسليح (4-2-2-3 البند 3-ب، شكل 4-14) غير مُقيَّم (البند 3-ب)", "the punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14) is not assessed"))
+        if (item3b != null) {
+            naParts.add(fsT(
+                "المحيط الذي يقوم عليه مقطع الثقب على d/2 بعد منطقة التسليح (4-2-2-3 البند 3-ب، شكل 4-14) مشتق داخل التطبيق ولم يُقابَل بعد على الشكل المطبوع للبند؛ الأرقام معروضة والمقطع غير مُتحقَّق منه",
+                "the perimeter the punching section d/2 beyond the reinforced zone rests on (4-2-2-3 item 3-b, Fig 4-14) is this app's own construction from the figure and has not been checked against the printed code figure; the numbers are stated, the section is not verified"
+            ))
+        } else if (item3bOpen) {
+            naParts.add(fsT("مقطع الثقب على d/2 بعد منطقة التسليح (4-2-2-3 البند 3-ب، شكل 4-14) غير مُقيَّم (البند 3-ب)", "the punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14) is not assessed"))
+        }
         val notAssessedReason = if (!knownFail && naParts.isNotEmpty()) fsT("غير مُقيَّم: ", "Not assessed: ") + naParts.joinToString("; ") else null
         // English mirror for the English-only PDF report (the string above follows the device locale).
         val naPartsEn = mutableListOf<String>()
         if (!applicable) naPartsEn.add("the empirical method (ECP 203-2025 6-2-5-5-a) does not apply (" + notApplicableReasonsEn.joinToString(", ") + "); strip moments, flexure and deflection are not computed")
-        if (item3bOpen) naPartsEn.add("the punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14) is not assessed")
+        if (item3b != null) {
+            naPartsEn.add("the perimeter the punching section d/2 beyond the reinforced zone rests on (4-2-2-3 item 3-b, Fig 4-14) is this app's own construction from the figure and has not been checked against the printed code figure; the numbers are stated, the section is not verified")
+        } else if (item3bOpen) {
+            naPartsEn.add("the punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14) is not assessed")
+        }
         val notAssessedReasonEn = if (!knownFail && naPartsEn.isNotEmpty()) "Not assessed: " + naPartsEn.joinToString("; ") else null
         // Wording: a ratio that is the largest of the assessed checks is called "governing" only when every check
         // in the design was assessed. With item 3-b open (studs) or the empirical method not applicable, one check
@@ -661,6 +709,54 @@ class ECPFlatSlab : FlatSlabDesign {
             n++
         }
         return n
+    }
+
+    /**
+     * The section at d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14), computed from the stud design the
+     * engine has already made. The outline is the one [outerSectionLines] sizes the rows against: straight lines
+     * joining the points d/2 beyond the arm ends on the column axes, a diamond with half-diagonals
+     * Vx = cx/2 + La + d/2 and Vy = cy/2 + La + d/2, La = rows x spacing. The demand is the column load less the
+     * factored load on the slab inside that outline, amplified by beta as at the column section; the capacity is
+     * concrete alone at the same outline, Eq 4-46 with alpha = 4.
+     */
+    data class OuterSectionResult(
+        val rows: Int,
+        val armLa: Double,          // mm, from the column face
+        val vx: Double,             // mm, half-diagonal along x
+        val vy: Double,             // mm, half-diagonal along y
+        val bo: Double,             // mm, perimeter of the diamond
+        val areaInsideM2: Double,   // m2, the diamond's area = 2 Vx Vy
+        val loadInside: Double,     // kN, wu x areaInside
+        val vu: Double,             // kN, (Q - loadInside) x beta
+        val qcup: Double,           // MPa, Eq 4-46 at this outline
+        val vc: Double,             // kN
+        val passes: Boolean
+    )
+
+    fun outerSectionBeyondStuds(
+        columnLoad: Double, wu: Double, beta: Double,
+        d: Double, studSpacing: Double, rows: Int,
+        columnWidth: Double, columnDepth: Double,
+        lambdaS: Double, rootF: Double, aSide: Double, bSide: Double
+    ): OuterSectionResult {
+        InputGuard.positive("columnLoad", columnLoad)
+        InputGuard.positive("wu", wu)
+        InputGuard.positive("d", d)
+        InputGuard.positive("studSpacing", studSpacing)
+        InputGuard.positive("rows", rows)
+        val la = rows * studSpacing
+        val vx = columnWidth / 2.0 + la + d / 2.0
+        val vy = columnDepth / 2.0 + la + d / 2.0
+        val bo = 4.0 * sqrt(vx * vx + vy * vy)
+        val areaInside = 2.0 * vx * vy / 1e6
+        val loadInside = wu * areaInside
+        val vu = max(0.0, columnLoad - loadInside) * beta
+        val qa = 0.8 * lambdaS * (4.0 * d / bo + 0.2) * rootF
+        val qb = 0.316 * lambdaS * (0.5 + aSide / bSide) * rootF
+        val qc = 0.316 * lambdaS * rootF
+        val qcup = min(min(qa, min(qb, qc)), 1.70)
+        val vc = qcup * bo * d / 1000.0
+        return OuterSectionResult(rows, la, vx, vy, bo, areaInside, loadInside, vu, qcup, vc, vu <= vc)
     }
 
     /** Interface entry: interior column, vu already includes any moment-transfer factor. */
