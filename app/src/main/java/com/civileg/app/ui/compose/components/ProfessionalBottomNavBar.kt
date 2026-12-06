@@ -236,7 +236,12 @@ private fun TabItem(
     }
 
     Column(
+        // One line, the same pattern as the design hub cards: the tab carries a stable handle built from its route, so
+        // a test clicks it through the framework's own performClick - which idles and re-fetches - instead of a
+        // captured action. Navigation is the one tap that must land before anything else, so it takes the framework
+        // path; see SampleKit.open().
         modifier = Modifier
+            .testTag("nav_" + item.route)
             .clip(RoundedCornerShape(20.dp))  // Premium geometric pill radius
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },

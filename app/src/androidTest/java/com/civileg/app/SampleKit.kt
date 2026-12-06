@@ -23,8 +23,19 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
     val out = File(context.filesDir, "drawing-samples/$folder").apply { mkdirs() }
     private val documents: File = context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS)!!.apply { mkdirs() }
     val failures = ArrayList<String>()
-    /** Recorded but not fatal: what a click had to do to reach its target, kept in notes.txt for the artifact. */
-    val notes = ArrayList<String>()
+    /**
+     * Recorded but not fatal: what a click had to do to reach its target, kept in notes.txt for the artifact.
+     *
+     * Every note is also written to logcat under one fixed tag. A crashed run loses the artifact - the samples pull
+     * fails when the process dies - so a note that only lands in a file is lost exactly when it is wanted. Logcat
+     * survives the crash; it is how the nav crash of `2c00b4e3f`, `058e7d1fd` and `e0154198e` was read at all.
+     */
+    val notes: MutableList<String> = object : ArrayList<String>() {
+        override fun add(element: String): Boolean {
+            android.util.Log.i("SAMPLEKIT", element)
+            return super.add(element)
+        }
+    }
     /** When this case started, so a note can say how far into the case a tap happened. */
     private val caseStart = System.currentTimeMillis()
     var lastDump: String = ""
@@ -657,7 +668,22 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         // Everything on screen before a single tap. Every claim about the destination is checked against this set,
         // so a title that was already there can never be read as a page that opened.
         val before = screenTexts()
-        tap(R_("nav_design_hub"))
+        // The nav tap is the one tap that has to land before anything else, so it takes the framework's own click path:
+        // onNodeWithTag().performClick() idles, re-fetches and invokes, and the captured-action path in clickNode does
+        // not, which is what left the design hub entry at INITIALIZED on three runs. The tab carries a tag from its
+        // route (ProfessionalBottomNavBar), the same one-line pattern as the hub cards.
+        val navTag = "nav_design"
+        val navNode = runCatching { rule.onAllNodes(hasTestTag(navTag)).fetchSemanticsNodes() }.getOrDefault(emptyList())
+        if (navNode.isEmpty()) {
+            failures += "OPEN " + homeStringName + ": the design hub nav item (" + navTag + ") is not on screen, so " +
+                "nothing was tapped. Text on screen: [" + screenTexts().take(20).joinToString(" | ") + "]"
+            runCatching { shot("FAILED-open-" + homeStringName) }
+            runCatching { dump("FAILED-open-" + homeStringName) }
+            return
+        }
+        notes += "open: " + homeStringName + " nav tap " + navTag + " at +" +
+            (System.currentTimeMillis() - caseStart) + " ms, chose " + describeNode(navNode[0])
+        rule.onNodeWithTag(navTag).performClick()
         // 1. The hub has to be the screen we are on before its card is looked for. Do not proceed on a screen that
         //    is not the hub: that is the state the false success above came out of.
         var hub = false
