@@ -60,14 +60,27 @@ class ECPTankFixAuditCTest {
     }
 
     @Test
-    fun allowableServiceStress_matchesTable415() {
-        // Table 4-15 (HG), exposure 3&4: db=10->220, db=32->120; db=16 interpolates to 186.67
-        assertEquals(220.0, ECPTank.allowableServiceStress(10.0, 400.0), 0.01)
-        assertEquals(120.0, ECPTank.allowableServiceStress(32.0, 400.0), 0.01)
-        assertEquals(186.67, ECPTank.allowableServiceStress(16.0, 400.0), 0.01)
-        // Table 4-14 (mild), exposure 3&4: db=16->140, db=32->100
+    fun allowableServiceStress_isTabulatedNotInterpolated() {
+        // Table 4-15 (fy 350 / 420), exposure 3&4: db=10->220, 12->200, 18->180, 22->160, 25->140, 32->120.
+        // A diameter between two tabulated ones takes the next larger row: 14 -> the 18 mm row (180, was 193.33
+        // interpolated), 16 -> 180 (was 186.67), 20 -> 160 (was 170).
+        assertEquals(220.0, ECPTank.allowableServiceStress(10.0, 350.0), 0.01)
+        assertEquals(200.0, ECPTank.allowableServiceStress(12.0, 420.0), 0.01)
+        assertEquals(180.0, ECPTank.allowableServiceStress(14.0, 350.0), 0.01)
+        assertEquals(180.0, ECPTank.allowableServiceStress(16.0, 420.0), 0.01)
+        assertEquals(160.0, ECPTank.allowableServiceStress(20.0, 350.0), 0.01)
+        assertEquals(120.0, ECPTank.allowableServiceStress(32.0, 420.0), 0.01)
+        // Table 4-14 (fy 240), exposure 3&4: db=16->140, 20->120, 32->100; 18 -> the 20 mm row (120, was 130
+        // interpolated), 22 -> 100 (was 116.67).
         assertEquals(140.0, ECPTank.allowableServiceStress(16.0, 240.0), 0.01)
+        assertEquals(120.0, ECPTank.allowableServiceStress(18.0, 240.0), 0.01)
+        assertEquals(100.0, ECPTank.allowableServiceStress(22.0, 240.0), 0.01)
         assertEquals(100.0, ECPTank.allowableServiceStress(32.0, 240.0), 0.01)
+        // Not tabulated, never the nearest row: fy 400 and 500 are in neither table (240 / 350 / 420), and there
+        // is no row above 32 mm.
+        assertTrue(ECPTank.allowableServiceStress(10.0, 400.0).isNaN())
+        assertTrue(ECPTank.allowableServiceStress(16.0, 500.0).isNaN())
+        assertTrue(ECPTank.allowableServiceStress(40.0, 420.0).isNaN())
     }
 
     @Test

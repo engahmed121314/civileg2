@@ -33,6 +33,7 @@ private val checkNameResources: Map<String, Int> = mapOf(
     "Code Scope" to R.string.check_code_scope,
     "Crack Width" to R.string.check_crack_width,
     "Crack Control (fs)" to R.string.check_crack_control,
+    "Service Steel Stress (Crack)" to R.string.check_service_steel_stress,
     "Waist Thickness" to R.string.chk_st_waist,
     "Case model support" to R.string.chk_st_case_support,
     "Flexure (K ≤ Rmax/γc, Table 4-1)" to R.string.chk_st_flexure,

@@ -31,8 +31,10 @@ class ECPTank : TankDesign {
         // (the tank design notes use 1.5; the 2025 code governs.)
         private const val LOAD_FACTOR_RECT = 1.4
         private const val MAX_CANTILEVER_WALL_H = 3.0 // m, the tank design notes
-        // ECP 203-2025 Tables 4-14/4-15 (printed 4-74): حد إجهاد تشغيل الحديد للتحكم في التشرخ،
+        // ECP 203-2025 Tables 4-14/4-15: حد إجهاد تشغيل الحديد للتحكم في التشرخ،
         // أسطح شد القسمين الثالث والرابع (خزانات). كل زوج: [أقصى قطر سيخ مم، إجهاد تشغيل مسموح ن/مم²]
+        // Table 4-14 is the fy = 240 table. Table 4-15 is the fy = 350 / 420 table, and its stress column is
+        // shared by both of those grades; only beta_cr is split by grade there.
         private val CRACK_STRESS_HG = arrayOf(
             doubleArrayOf(10.0, 220.0), doubleArrayOf(12.0, 200.0), doubleArrayOf(18.0, 180.0),
             doubleArrayOf(22.0, 160.0), doubleArrayOf(25.0, 140.0), doubleArrayOf(32.0, 120.0)
@@ -41,18 +43,23 @@ class ECPTank : TankDesign {
             doubleArrayOf(16.0, 140.0), doubleArrayOf(20.0, 120.0), doubleArrayOf(32.0, 100.0)
         )
 
-        /** إجهاد التشغيل المسموح (Tables 4-14/4-15, printed 4-74) مع استيفاء خطي بين أقطار الجدول */
+        /**
+         * إجهاد التشغيل المسموح من جدولي 4-14 و4-15 — للدرجات المجدولة فقط.
+         *
+         * Allowable service steel stress, ECP 203-2025 Tables 4-14 / 4-15, for a tabulated grade only: Table 4-14
+         * covers fy = 240 and Table 4-15 covers fy = 350 and 420, and the footnote caps sections 3 and 4 at
+         * fy <= 420. The tabulated diameter is the largest bar that stress is allowed for, so a diameter between
+         * two tabulated ones takes the next larger tabulated row: the table steps on bar diameter, it does not
+         * interpolate. A grade or a diameter the tables do not cover returns NaN, not tabulated: the nearest row
+         * is never carried over to a value the tables do not state.
+         */
         internal fun allowableServiceStress(barDiameter: Double, fy: Double): Double {
-            val table = if (fy <= 300.0) CRACK_STRESS_MILD else CRACK_STRESS_HG
-            if (barDiameter <= table.first()[0]) return table.first()[1]
-            for (i in 1 until table.size) {
-                if (barDiameter <= table[i][0]) {
-                    val d1 = table[i - 1][0]; val s1 = table[i - 1][1]
-                    val d2 = table[i][0]; val s2 = table[i][1]
-                    return s1 + (s2 - s1) * (barDiameter - d1) / (d2 - d1)
-                }
+            val table = when (fy) {
+                240.0 -> CRACK_STRESS_MILD
+                350.0, 420.0 -> CRACK_STRESS_HG
+                else -> return Double.NaN
             }
-            return table.last()[1]
+            return (table.firstOrNull { barDiameter <= it[0] } ?: return Double.NaN)[1]
         }
 
         private const val GAMMA_Q_WATER = 1.4 // ECP 203-2025 §3-2-1-1 Eq 3-3 note (printed 3-3): للسوائل المحصورة داخل عناصر محددة الأبعاد مثل الخزانات تُستبدل 1.60E بالقيمة 1.40E
@@ -307,7 +314,7 @@ class ECPTank : TankDesign {
             shearCheck, "ECP 203-2025 Eq 4-29 (printed 4-19): Vu = 1.4·γw·h²/2 vs Vc = 0.16·√(fcu/γc)·b·d"
         ))
 
-        // Crack control by service steel stress limit, ECP 203-2025 Tables 4-14/4-15 (printed 4-74), unfactored moment
+        // Crack control by service steel stress limit, ECP 203-2025 Tables 4-14/4-15, unfactored moment
         val fsService = maxMoment * 1e6 / (asProvided * des.lever)
         val fsAllowable = allowableServiceStress(barDiameter, fy)
         // Assessed only inside the stack's sourced scope: tabulated grade (fy 240/350/420) and wall height <= 3.0 m;
@@ -316,7 +323,10 @@ class ECPTank : TankDesign {
         val crackSafe = fsService <= fsAllowable || !crackAssessed
         safetyChecks.add(TankSafetyCheck(
             "Service Steel Stress (Crack)", fsService, fsAllowable, "MPa",
-            fsService <= fsAllowable, "ECP 203-2025 Tables 4-14/4-15 (printed 4-74): service fs limit by bar diameter, exposure 3&4",
+            fsService <= fsAllowable,
+            "Service steel stress limit by bar diameter, ECP 203-2025 Tables 4-14 (fy 240) and 4-15 (fy 350/420), " +
+                "exposure 3&4: a diameter between tabulated ones takes the next larger tabulated diameter, and a " +
+                "grade or a diameter the tables do not cover is not tabulated",
             notAssessed = !crackAssessed
         ))
 
