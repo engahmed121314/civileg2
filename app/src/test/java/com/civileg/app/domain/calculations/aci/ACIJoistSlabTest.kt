@@ -3,6 +3,7 @@ package com.civileg.app.domain.calculations.aci
 import com.civileg.app.domain.calculations.HordiPolicyAssertions
 import com.civileg.app.domain.calculations.base.DeflectionLoadingApplicability
 import com.civileg.app.domain.calculations.base.SlabSupportCondition
+import com.civileg.app.domain.calculations.utils.HordiVerdict
 import com.civileg.app.domain.entities.BarBondClass
 import com.civileg.app.domain.entities.LoadCombination
 import org.junit.Assert.*
@@ -51,10 +52,11 @@ class ACIJoistSlabTest {
         assertEquals(false, r.assessedFailure)
         // Hand case: fc' = 0.8 x 30 = 24 MPa, d = 250 - 25 - 12/2 = 219 mm, b = 600 mm, bw = 150 mm.
         // As,min = greater of 0.25*sqrt(24)/420 and 1.4/420, times bw*d = 0.0033333 x 150 x 219 = 109.5 mm2,
-        // and it governs over the flexural 60.7 mm2. 1 phi12 = 113.10 fits the rib (56 + 12 = 68 <= 150).
+        // and it governs over the flexural 60.7 mm2. Two phi12 = 226.19: the layout refuses a
+        // single-bar row, so the smallest arrangement this rib takes is 2 x phi12.
         assertEquals(109.5, r.requiredReinforcement, 0.05)
-        assertEquals(113.10, r.providedReinforcement, 0.05)
-        assertEquals(109.5 / (Math.PI * 6.0 * 6.0), r.utilizationRatio, 1e-6)
+        assertEquals(226.19, r.providedReinforcement, 0.05)
+        assertEquals(109.5 / (2 * Math.PI * 6.0 * 6.0), r.utilizationRatio, 1e-6)
     }
 
     @Test fun `shear boundary sits on the 22-5-5-1 capacity and gates isSafe`() {
@@ -81,22 +83,25 @@ class ACIJoistSlabTest {
     }
 
     // Bar selection and rib minimum steel, ACI 318M-14 9.6.1.2 (SBC 304-CR-2018 twin).
-    // fc' = 0.8 fcu = 24, d = 300 - 25 - 16/2 = 267 mm, b = 500 mm, bw = 120 mm.
-    private fun ribRun(moment: Double) = ACIJoistSlab().designHordiSlab(
+    // fc' = 0.8 fcu = 24, d = 300 - 20 - 16/2 = 272 mm, b = 500 mm, bw = 120 mm. Cover 20 mm is the
+    // Table 20.6.1.3.1 joist minimum: at 25 mm cover the 26.67 mm clear spacing of 25.2.1 (20 mm
+    // aggregate) leaves 54 mm usable and a 120 mm rib holds only 2 x phi12, so the 25 mm case cannot
+    // carry this demand at all and the cover is set at the minimum the code allows.
+    private fun ribRun(moment: Double, bond: BarBondClass = BarBondClass.DEFORMED) = ACIJoistSlab().designHordiSlab(
         fcu = 30.0, fy = 420.0, ribWidth = 120.0, ribSpacing = 500.0,
         totalThickness = 300.0, toppingThickness = 50.0, span = 4000.0,
         designMoment = moment, designShear = 10.0,
         loadCombination = LoadCombination.DEAD_LIVE,
-        coverMm = 25.0, linkDiaMm = 8.0, mainBarDiaMm = 16.0,
-        barBondClass = BarBondClass.DEFORMED,
+        coverMm = 20.0, linkDiaMm = 8.0, mainBarDiaMm = 16.0,
+        barBondClass = bond,
         supportCondition = SlabSupportCondition.SIMPLY_SUPPORTED,
         loadingApplicability = ordinary)
 
     @Test fun `flexure governs and bars are really selected`() {
-        // Mu = 24 kN.m: As = 242.4 mm2; As,min = max(0.25*sqrt(24)/420, 1.4/420)*120*267 = 106.8, so flexure governs.
-        // 2 x phi12 = 226.2 is short; 2 x phi14 = 307.9 fits (50 + 16 + 28 + 25 = 119 <= 120).
+        // Mu = 24 kN.m: As = 237.7 mm2; As,min = max(0.25*sqrt(24)/420, 1.4/420)*120*272 = 108.8, so flexure governs.
+        // 2 x phi12 = 226.2 is short; 2 x phi14 = 307.9 fits (40 + 16 + 28 + 26.67 = 110.67 <= 120).
         val r = ribRun(24.0)
-        assertEquals(242.4, r.requiredReinforcement, 2.0)
+        assertEquals(237.7, r.requiredReinforcement, 2.0)
         assertEquals(14.0, r.barDiameter, 1e-9)
         assertEquals(307.88, r.providedReinforcement, 0.5)
         // geometry, steel area and the declared deflection check all pass; the page stays INCOMPLETE on
@@ -105,10 +110,73 @@ class ACIJoistSlabTest {
     }
 
     @Test fun `minimum steel governs at low moment`() {
-        // Mu = 2 kN.m: As,req = 19.9 mm2, so As,min = 106.8 governs; 1 x phi12 = 113.1.
+        // Mu = 2 kN.m: As,req = 19.5 mm2, so As,min = 108.8 governs; 2 x phi12 = 226.19, because the
+        // layout refuses a single-bar row.
         val r = ribRun(2.0)
-        assertEquals(106.80, r.requiredReinforcement, 0.3)
+        assertEquals(108.80, r.requiredReinforcement, 0.3)
         assertEquals(12.0, r.barDiameter, 1e-9)
-        assertEquals(113.10, r.providedReinforcement, 0.3)
+        assertEquals(226.19, r.providedReinforcement, 0.3)
+    }
+
+    // ── One rule, one place: the bar layout comes from BeamBarLayout ──
+    @Test fun `a single-bar ACI row is refused with the bar-layout reason`() {
+        // 100 mm rib, cover 20 (Table 20.6.1.3.1 minimum), 8 mm link: 100 - 2 x 28 = 44 mm usable, and
+        // at the 26.67 mm clear spacing of 25.2.1 (20 mm aggregate) that holds one 12 mm bar per row.
+        // Nothing else in this section fails: cover 20 and topping 70 meet Table 20.6.1.3.1 and 9.8.3.1,
+        // h 350 is inside 3.5 x 100, the clear 300 mm is inside 9.8.1.4, phi*Vc 22.3 against Vu 5, and
+        // l/h 11.4 against 16. So the refusal can only come from the layout.
+        val r = ACIJoistSlab().designHordiSlab(
+            fcu = 30.0, fy = 420.0, ribWidth = 100.0, ribSpacing = 400.0,
+            totalThickness = 350.0, toppingThickness = 70.0, span = 4000.0,
+            designMoment = 10.0, designShear = 5.0, loadCombination = LoadCombination.DEAD_LIVE,
+            coverMm = 20.0, linkDiaMm = 8.0, mainBarDiaMm = 12.0,
+            barBondClass = BarBondClass.DEFORMED,
+            supportCondition = SlabSupportCondition.SIMPLY_SUPPORTED,
+            loadingApplicability = ordinary)
+        assertTrue("the refusal must be the bar-layout sentence; warnings: ${r.warnings}",
+            r.warnings.any { it.contains("At least two bars per row") })
+        assertEquals(0.0, r.providedReinforcement, 1e-9)
+        assertFalse("a single-bar row is not a designable section, so the verdict must not be safe", r.isSafe)
+        assertEquals(true, r.assessedFailure)
+        assertTrue("the reason the verdict carries must be the layout refusal; reasons: ${r.failedCheckReasons}",
+            r.failedCheckReasons?.any { it.contains("At least two bars per row") } == true)
+        assertEquals(HordiVerdict.Kind.FAIL, HordiVerdict.classify(r).kind)
+    }
+
+    // ── Bar surface: ACI 318M-14 20.2.2.4 with 20.2.1.4 and R20.2.1.4 ──
+    @Test fun `a declared deformed surface is assessed and no longer caps the result`() {
+        val r = ribRun(2.0)
+        assertTrue(r.bondClassAssessed)
+        assertEquals(BarBondClass.DEFORMED, r.barBondClass)
+        assertTrue("a declared surface must not warn; warnings: ${r.warnings}",
+            r.warnings.none { it.contains("Plain bars") || it.contains("not declared") })
+        assertTrue("the surface is no longer an open input; needed: ${HordiVerdict.classify(r).inputsNeeded}",
+            HordiVerdict.classify(r).inputsNeeded.none { it.contains("bar surface") })
+        assertTrue(r.codeNotes.any { it.contains("Table 20.2.2.4a") })
+    }
+
+    @Test fun `an undeclared surface is a missing input, not a failure`() {
+        // design() passes no barBondClass, so the surface is UNKNOWN.
+        val r = design(3000.0, SlabSupportCondition.SIMPLY_SUPPORTED, ordinary)
+        assertFalse(r.bondClassAssessed)
+        assertEquals(false, r.assessedFailure) // missing input, not a failed check
+        assertTrue(r.missingInputWarnings?.any { it.contains("Bar surface/bond class not declared") } == true)
+        val v = HordiVerdict.classify(r)
+        assertEquals(HordiVerdict.Kind.INCOMPLETE, v.kind)
+        assertTrue("the open item must name the surface; needed: ${v.inputsNeeded}",
+            v.inputsNeeded.any { it.contains("bar surface") })
+        assertTrue("a missing input is never a failure reason; reasons: ${v.failReasons}", v.failReasons.isEmpty())
+    }
+
+    @Test fun `a declared plain surface fails, because plain bars are spiral reinforcement only`() {
+        val r = ribRun(2.0, bond = BarBondClass.PLAIN)
+        assertTrue("the declared surface is assessed, and it is the check that fails", r.bondClassAssessed)
+        assertFalse(r.isSafe)
+        assertEquals(true, r.assessedFailure)
+        assertTrue(r.warnings.any { it.contains("Plain bars are not a permitted type") && it.contains("R20.2.1.4") })
+        assertTrue(r.failedCheckReasons?.any { it.contains("Plain bars are not a permitted type") } == true)
+        val v = HordiVerdict.classify(r)
+        assertEquals(HordiVerdict.Kind.FAIL, v.kind)
+        assertTrue(v.failReasons.any { it.contains("R20.2.1.4") })
     }
 }
