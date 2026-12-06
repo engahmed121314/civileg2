@@ -1640,10 +1640,8 @@
     <string name="tank_err_min_fy">أقل fy 240 MPa</string>
     <string name="tank_err_max_fy">أقصى fy 500 MPa</string>
     <string name="tank_type_section">تكوين الخزان</string>
-    <string name="tank_location">الموقع</string>
-    <string name="tank_location_ground">خزان أرضي</string>
-    <string name="tank_location_elevated">خزان علوي</string>
     <string name="tank_location_underground">خزان تحت الأرض</string>
+    <string name="tank_elevated_not_modelled">الخزان العلوي (المحمول على أعمدة) غير ممثل في الحساب: يحتاج إلى تحليل بلاطة الأرضية على الكمرات وإلى حالة استناد الأعمدة، والصفحة لا تصمم أيا منهما.</string>
     <string name="tank_section_shape">الشكل</string>
     <string name="tank_shape_rectangular">مستطيل</string>
     <string name="tank_shape_circular">دائري</string>
@@ -1654,7 +1652,6 @@
     <string name="tank_design_unsafe">تصميم غير آمن</string>
     <string name="tank_scope_banner_sbc">النطاق: كود SBC 304-CR-18 لا ينطبق على تصميم وإنشاء الخزانات والمستودعات المائية (البند 1.4.8). الفحوص أدناه فحوص عناصر عامة وليست تصميم خزان.</string>
     <string name="tank_scope_banner_aci">النطاق: تُفحص بنود ACI فقط كما هي في SBC 304-CR-18 الذي لا ينطبق على تصميم وإنشاء الخزانات والمستودعات المائية (البند 1.4.8). فحوص عناصر عامة فقط.</string>
-    <string name="tank_floor_support_confirm">أؤكد أن الأرضية بلاطة محمولة على الجدران الأربعة بنفس درجة التقييد في الاتجاهين (خزان مستطيل علوي - ECP)</string>
     <string name="tank_design_ideal">تصميم مثالي</string>
     <string name="tank_wall_thickness">سمك الحائط (مم)</string>
     <string name="tank_base_thickness">سمك القاعدة (مم)</string>

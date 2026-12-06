@@ -18,7 +18,7 @@ import org.junit.Test
  */
 class TankSteelEstimateTest {
 
-    private fun ecp() = ECPTank().calculateTank(6000.0, 6000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.RECTANGULAR_GROUND, false)
+    private fun ecp() = ECPTank().calculateTank(6000.0, 6000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.RECTANGULAR_GROUND)
     private fun sbc() = SBCTank().calculateTank(6000.0, 6000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.RECTANGULAR_GROUND)
     private fun aci() = ACITank().calculateTank(6000.0, 6000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.RECTANGULAR_GROUND)
 

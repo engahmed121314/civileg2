@@ -74,24 +74,19 @@ class ECPTank : TankDesign {
         internal fun minRhoTension(fy: Double): Double = if (fy <= 300.0) 0.008 else 0.004
     }
 
-    override fun calculateTank(
-        length: Double, width: Double, height: Double, waterDepth: Double,
-        fcu: Double, fy: Double, type: TankType
-    ): TankResult = calculateTank(length, width, height, waterDepth, fcu, fy, type, floorSupportConfirmed = false)
-
     /**
-     * [floorSupportConfirmed]: the designer confirms the floor is a slab carried on all four wall lines (the tank design notes model).
-     * The app has no input for it yet, so the interface entry point passes false and the base stays NOT ASSESSED.
+     * The design for [type]. The only location the page asks about is whether the tank is underground: that decides the
+     * buoyancy ratio and the backfill recommendation. The elevated case (a tank standing on columns) has no model here,
+     * the page says so in words, and no branch below pretends to design one.
      */
-    fun calculateTank(
+    override fun calculateTank(
         length: Double,     // mm
         width: Double,      // mm
         height: Double,     // mm
         waterDepth: Double, // mm
         fcu: Double,
         fy: Double,
-        type: TankType,
-        floorSupportConfirmed: Boolean
+        type: TankType
     ): TankResult {
         InputGuard.positive("length", length)
         InputGuard.positive("width", width)
@@ -164,16 +159,15 @@ class ECPTank : TankDesign {
                 "NOT ASSESSED for other grades: ECP 203-2025 Tables 4-14/4-15 exist for fy = 240, 350, 420 only; no interpolation; Section 3 needs fy <= 420",
                 notAssessed = !fyTabulated
             ))
-            val elevated = type == TankType.RECTANGULAR_ELEVATED
+            // The base is designed as a floor slab carried on the four wall lines (the tank design notes). That model has a
+            // printed source for a floor spanning between walls; a base bearing on soil has none, and both the ground and
+            // the underground tank sit on soil. So the row names the model that produced the base steel and the app does
+            // not judge the base as a code check. It no longer depends on a location the user picks: the elevated case is
+            // off the page, and the two rows that used to gate on it went with it.
             safetyChecks.add(TankSafetyCheck(
-                "Floor Model (floor on wall supports)", if (elevated) 1.0 else 0.0, 1.0, "-", elevated,
-                "NOT ASSESSED for floors on soil: only the floor slab on wall supports (the tank design notes) is sourced",
-                notAssessed = !elevated
-            ))
-            if (elevated) safetyChecks.add(TankSafetyCheck(
-                "Floor Support Confirmation", if (floorSupportConfirmed) 1.0 else 0.0, 1.0, "-", floorSupportConfirmed,
-                "NOT ASSESSED until the designer confirms the floor is a slab carried on all four wall lines with equal fixity both ways (square plan: alpha = beta = 0.5)",
-                notAssessed = !floorSupportConfirmed
+                "Base Model (floor on wall supports)", 1.0, 1.0, "-", false,
+                "The base is designed as a floor slab carried on the four wall lines, the model the tank design notes print; a base bearing on soil has no sourced model in the references held, so the app does not judge the base",
+                notAssessed = true
             ))
             codeNotes.add("Exposure: water-retaining tank = Section 3 (ECP 203-2025 Table 4-11 item ج); seawater/aggressive exposure (Section 4) is not modelled")
         } else {
@@ -264,8 +258,9 @@ class ECPTank : TankDesign {
             structuralSystem = when(type) {
                 TankType.RECTANGULAR_GROUND -> "Ground Rectangular - Cantilever Wall Analysis"
                 TankType.CIRCULAR_GROUND -> "Ground Circular - Hoop Tension Analysis"
-                TankType.RECTANGULAR_ELEVATED -> "Elevated Rectangular - Cantilever Wall"
-                TankType.CIRCULAR_ELEVATED -> "Elevated Circular - Hoop Tension"
+                // Reachable only from a record saved before the elevated case came off the page: it has no model here.
+                TankType.RECTANGULAR_ELEVATED -> "Elevated Rectangular - floor framing and column support not modelled"
+                TankType.CIRCULAR_ELEVATED -> "Elevated Circular - floor framing and column support not modelled"
                 TankType.RECTANGULAR_UNDERGROUND -> "Underground Rectangular - Soil + Hydrostatic"
                 TankType.CIRCULAR_UNDERGROUND -> "Underground Circular - Soil + Hydrostatic"
                 TankType.RECTANGULAR -> "Rectangular Tank - Cantilever Method"

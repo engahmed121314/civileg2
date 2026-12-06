@@ -212,7 +212,6 @@ class DesignRepository @Inject constructor(
             put("height", result.height)
             put("wallThickness", result.wallThickness)
             put("baseThickness", result.baseThickness)
-            put("floorSupportConfirmed", result.floorSupportConfirmed)
             put("verdict", result.safetyCheck)   // SAFE / UNSAFE / NOT ASSESSED; read by Design.tankAssessment()
             // The saved steel is the figure the sheet prints, and this names its basis: the bar schedule's total when
             // one is issued, the engine's fixed kg/m3 ratio times concrete volume (not designed bars) when it is not.
