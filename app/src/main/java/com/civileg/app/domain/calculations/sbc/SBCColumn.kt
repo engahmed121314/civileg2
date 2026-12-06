@@ -78,7 +78,10 @@ class SBCColumn : ColumnDesign {
     override fun getMinReinforcementRatio(): Double = 0.01
     override fun getMaxReinforcementRatio(): Double = 0.08
     override fun getMinSpacing(): Double = 40.0
-    override fun getMaxSpacing(): Double = 300.0
+    // SBC 25.7.2.1 (b) puts no cap on tie spacing, and nothing in this class reads this value as a limit.
+    // Returning 300 here would keep the invention alive under another name, so the contract says what the
+    // clause says: there is no constant maximum.
+    override fun getMaxSpacing(): Double = Double.MAX_VALUE
     override fun getMinCover(): Double = 40.0
 
     // ── Shear Design per SBC 304 (ACI-based with SBC f'c) ───────────────────

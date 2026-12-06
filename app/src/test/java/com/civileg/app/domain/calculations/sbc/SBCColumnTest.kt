@@ -330,8 +330,10 @@ class SBCColumnTest {
     }
 
     @Test
-    fun `max spacing is 300mm`() {
-        assertEquals("Max spacing should be 300mm", 300.0, engine.getMaxSpacing(), 0.1)
+    fun `max spacing has no constant cap`() {
+        // SBC 25.7.2.1 (b) caps tie spacing by the least of 16db, 48 tie diameters and the smallest dimension,
+        // and prints no constant. This value was 300 and that number was not in the clause.
+        assertTrue("Tie spacing has no constant maximum in 25.7.2.1 (b)", engine.getMaxSpacing() > 1e6)
     }
 
     @Test
