@@ -1098,8 +1098,8 @@ private fun ResultRow(label: String, value: String, valueColor: Color = Color.Un
         modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        AppText(label, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        AppText(value, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = valueColor)
+        AppText(label, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f).padding(end = 8.dp))
+        AppText(value, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = valueColor, modifier = Modifier.weight(1f, fill = false), textAlign = androidx.compose.ui.text.style.TextAlign.End)
     }
 }
 }

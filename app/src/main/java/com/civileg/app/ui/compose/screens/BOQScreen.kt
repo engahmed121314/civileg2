@@ -512,8 +512,8 @@ fun ProfessionalEstimationCard(res: EstimationEngine.EstimationResult, onExport:
 fun ResultSummaryRow(label: String, value: String) {
     com.civileg.app.ui.components.ContentDirection(label) {
     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-        AppText(label, style = MaterialTheme.typography.bodySmall)
-        AppText(value, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
+        AppText(label, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f).padding(end = 8.dp))
+        AppText(value, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f, fill = false), textAlign = androidx.compose.ui.text.style.TextAlign.End)
     }
 }
 }

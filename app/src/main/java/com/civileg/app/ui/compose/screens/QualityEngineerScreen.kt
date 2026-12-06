@@ -3101,8 +3101,8 @@ private fun ResultRow(label: String, value: String) {
             .padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        AppText(label, style = MaterialTheme.typography.bodyMedium)
-        AppText(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+        AppText(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f).padding(end = 8.dp))
+        AppText(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f, fill = false), textAlign = androidx.compose.ui.text.style.TextAlign.End)
     }
 }
 }

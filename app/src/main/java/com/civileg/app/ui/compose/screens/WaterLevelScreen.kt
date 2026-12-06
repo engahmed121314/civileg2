@@ -453,8 +453,8 @@ private fun SummaryRow(label: String, value: String) {
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        AppText(label, color = Color.Gray, fontSize = 13.sp)
-        AppText(value, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+        AppText(label, color = Color.Gray, fontSize = 13.sp, modifier = Modifier.weight(1f).padding(end = 8.dp))
+        AppText(value, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.weight(1f, fill = false), textAlign = androidx.compose.ui.text.style.TextAlign.End)
     }
 }
 }
