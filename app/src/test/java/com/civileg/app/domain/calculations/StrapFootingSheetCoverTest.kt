@@ -8,7 +8,9 @@ import org.junit.Test
 
 /** The cover on the strap footing record is the cover the design ran on, so the sheet and the design agree. */
 class StrapFootingSheetCoverTest {
-    private fun run(code: DesignCode) = CalculatorEngine.calculateStrapFooting(
+    private val engine = CalculatorEngine(io.mockk.mockk(relaxed = true))
+
+    private fun run(code: DesignCode) = engine.calculateStrapFooting(
         col1Load = 800.0, col2Load = 1200.0, distance = 5000.0,
         col1W = 400.0, col1D = 400.0, col2W = 400.0, col2D = 400.0,
         soil = 200.0, fcu = 30.0, fy = 420.0, code = code, preferredDiameter = 16

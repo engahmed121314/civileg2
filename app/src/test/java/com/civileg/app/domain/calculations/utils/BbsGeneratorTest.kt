@@ -796,7 +796,7 @@ class BbsGeneratorFootingCoverTest {
     }
 
     @org.junit.Test fun aStrapPadScheduleAgreesWithTheStrapDesignCover() {
-        val r = CalculatorEngine.calculateStrapFooting(
+        val r = CalculatorEngine(io.mockk.mockk(relaxed = true)).calculateStrapFooting(
             800.0, 1200.0, 5000.0, 400.0, 400.0, 400.0, 400.0, 200.0, 30.0, 420.0,
             com.civileg.app.domain.entities.DesignCode.SBC, 16
         )
