@@ -2526,8 +2526,10 @@ class CalculatorEngine @Inject constructor(
             val crack = if (isEcp) ECPSlab.crackExemption(exposureClass, fy, liveLoad, ts) else null
             val serviceabilityDone = if (isEcp) (defl != null && crack != null && defl.exempt && crack.exempt) else defl.exempt
             val serviceChecks = buildList {
-                if (defl != null) add(DesignSafetyCheck(if (defl.exempt) "Deflection (check exempt)" else "Deflection (required, NOT ASSESSED)", defl.value, defl.limit, defl.unit, defl.exempt, notAssessed = !defl.exempt))
-                if (crack != null) add(DesignSafetyCheck(if (crack.exempt) "Cracking (check exempt)" else "Cracking (required, NOT ASSESSED)", crack.value, crack.limit, crack.unit, crack.exempt, notAssessed = !crack.exempt))
+                // The name names the check. Whether the exemption was met is carried by isSafe/notAssessed
+                // and printed in the status column, never folded into the name.
+                if (defl != null) add(DesignSafetyCheck("Deflection", defl.value, defl.limit, defl.unit, defl.exempt, notAssessed = !defl.exempt))
+                if (crack != null) add(DesignSafetyCheck("Cracking", crack.value, crack.limit, crack.unit, crack.exempt, notAssessed = !crack.exempt))
             }
             val serviceNotes = buildList {
                 add(
