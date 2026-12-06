@@ -15,5 +15,8 @@ data class GenericSafetyCheck(
     /** true = not assessed (not a computed failure); passed is false so it can never count as a pass. */
     val notAssessed: Boolean = false,
     /** true = informational comparison row, not a verdict: excluded from PASS/FAIL banners and tallies. */
-    val informational: Boolean = false
+    val informational: Boolean = false,
+    /** Why a not-assessed check did not run: the clause that could not be read or the input that is missing.
+     *  Null on a check that ran, and on a caller that has no reason to give. */
+    val reason: String? = null
 ) : Parcelable

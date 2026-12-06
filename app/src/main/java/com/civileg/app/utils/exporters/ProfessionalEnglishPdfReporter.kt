@@ -5,6 +5,7 @@ import com.civileg.app.domain.entities.DesignCode
 import android.content.Context
 import android.graphics.Bitmap
 import android.util.Log
+import com.civileg.app.domain.calculations.utils.checkReasonText
 import com.civileg.app.domain.entities.GenericSafetyCheck
 import com.itextpdf.io.font.constants.StandardFonts
 import com.itextpdf.io.image.ImageDataFactory
@@ -58,6 +59,10 @@ object ProfessionalEnglishPdfReporter {
     private val CALC_BG = DeviceRgb(248, 248, 255)
     private val EQUATION_COLOR = DeviceRgb(0, 0, 139)
 
+    /** Printed in the reason column when a check did not run and no engine sentence came with it. */
+    internal val NO_REASON_RECORDED = "no reason is recorded for this check"
+
+
     // ==================== Data Classes ====================
 
     enum class ReportType {
@@ -73,7 +78,9 @@ object ProfessionalEnglishPdfReporter {
         val reference: String? = null,
         val notAssessed: Boolean = false,
         /** true = informational comparison row, not a verdict: prints INFO and never counts as PASS or FAIL. */
-        val informational: Boolean = false
+        val informational: Boolean = false,
+        /** Why a not-assessed check did not run (the clause that could not be read, or the input that is missing). */
+        val reason: String? = null
     )
 
     data class BbsRow(
@@ -679,11 +686,19 @@ object ProfessionalEnglishPdfReporter {
 
     internal fun statusBannerText(safetyChecks: List<SafetyCheck>, isSafe: Boolean, assessmentPending: Boolean): String =
         when (statusBannerKind(safetyChecks, isSafe, assessmentPending)) {
-            "FAIL" -> if (assessmentPending) "STATUS: FAIL - a checked limit is not met. Other required checks are also not assessed." else "STATUS: UNSAFE - Design Review Required"
+            "FAIL" -> if (assessmentPending) "STATUS: FAIL - a checked limit is not met. Other required checks did not run; each one gives its reason below." else "STATUS: UNSAFE - Design Review Required"
             "PENDING" -> "STATUS: PRELIMINARY - NOT FULLY CHECKED. The overall result is not confirmed; individual checks below are shown as calculated."
             "SAFE" -> "STATUS: SAFE - Design Complies with Code"
             else -> "STATUS: UNSAFE - Design Review Required"
         }
+
+    /** The Status cell's word. A check that did not run is its own state: never a pass, never a failure. */
+    internal fun safetyStatusLabel(check: SafetyCheck): String =
+        if (check.informational) "INFO" else if (check.notAssessed) "DID NOT RUN" else if (check.passed) "PASS" else "FAIL"
+
+    /** The Reason cell's text: the engine's sentence for a check that did not run; an assessed row claims nothing. */
+    internal fun safetyReasonLabel(check: SafetyCheck): String =
+        if (check.notAssessed) checkReasonText(check.reason.orEmpty()).ifBlank { NO_REASON_RECORDED } else "---"
 
     private fun addSafetyChecks(document: Document, safetyChecks: List<SafetyCheck>, isSafe: Boolean, assessmentPending: Boolean = false, heading: String = "4. Safety Verification") {
         document.add(sectionTitle(heading))
@@ -700,7 +715,7 @@ object ProfessionalEnglishPdfReporter {
         document.add(emptyLine())
 
         if (safetyChecks.isNotEmpty()) {
-            val table = Table(UnitValue.createPercentArray(floatArrayOf(35f, 18f, 18f, 10f, 19f))).useAllAvailableWidth()
+            val table = Table(UnitValue.createPercentArray(floatArrayOf(29f, 14f, 14f, 8f, 15f, 20f))).useAllAvailableWidth()
 
             // Keep a short check table together instead of orphaning its last rows.
             table.setKeepTogether(true)
@@ -710,6 +725,7 @@ object ProfessionalEnglishPdfReporter {
             table.addHeaderCell(headerCell("Limit"))
             table.addHeaderCell(headerCell("Unit"))
             table.addHeaderCell(headerCell("Status"))
+            table.addHeaderCell(headerCell("Reason"))
 
             // Data Rows
             safetyChecks.forEachIndexed { i, check ->
@@ -721,23 +737,29 @@ object ProfessionalEnglishPdfReporter {
                 }
                 table.addCell(nameCell)
 
-                val calcStr = if (check.calculated.isNaN() || check.calculated.isInfinite()) "---"
+                // A check that did not run compared nothing, so it prints no numbers: the engine's 0.00 / 0.00 flag
+                // beside DID NOT RUN would read as a comparison that was made.
+                val calcStr = if (check.notAssessed || check.calculated.isNaN() || check.calculated.isInfinite()) "---"
                 else String.format(Locale.US, "%.2f", check.calculated)
                 table.addCell(dataCell(calcStr, 9f, false, bg))
 
-                val limitStr = if (check.limit.isNaN() || check.limit.isInfinite()) "---"
+                val limitStr = if (check.notAssessed || check.limit.isNaN() || check.limit.isInfinite()) "---"
                 else String.format(Locale.US, "%.2f", check.limit)
                 table.addCell(dataCell(limitStr, 9f, false, bg))
 
                 table.addCell(dataCell(check.unit, 8f, false, bg))
 
-                val statusStr = if (check.informational) "INFO" else if (check.passed) "PASS" else if (check.notAssessed) "NOT ASSESSED" else "FAIL"
-                val statusClr = if (check.informational) SECONDARY else if (check.passed) SUCCESS else if (check.notAssessed) WARNING else ERROR
+                // A check that did not run is its own state, not a failed one: it says so and gives its reason.
+                val statusStr = safetyStatusLabel(check)
+                val statusClr = if (check.informational) SECONDARY else if (check.notAssessed) WARNING else if (check.passed) SUCCESS else ERROR
                 val statusCell = Cell().setPadding(4f)
                     .add(Paragraph().add(text(statusStr, createBoldFont(), 9f, statusClr))
                         .setTextAlignment(TextAlignment.CENTER))
                 if (bg != null) statusCell.setBackgroundColor(bg)
                 table.addCell(statusCell)
+
+                // The engine's own sentence for why the check did not run. Assessed rows leave the column empty of claim.
+                table.addCell(dataCell(safetyReasonLabel(check), 8f, false, bg, TextAlignment.LEFT))
             }
             document.add(table)
         }
@@ -1056,7 +1078,7 @@ object ProfessionalEnglishPdfReporter {
         assessmentPending: Boolean = false
     ): File? {
         val convertedChecks = safetyChecks.map {
-            SafetyCheck(it.name, it.calculated, it.limit, it.unit, it.passed, it.reference, it.notAssessed, it.informational)
+            SafetyCheck(it.name, it.calculated, it.limit, it.unit, it.passed, it.reference, it.notAssessed, it.informational, it.reason)
         }
 
         // Determine report type from designType string
