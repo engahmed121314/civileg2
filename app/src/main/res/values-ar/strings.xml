@@ -3531,6 +3531,15 @@
     <string name="strip_err_wall">أكمل بيانات الحائط (السمك، Pu، Ps) أو امسح الثلاثة</string>
     <string name="strip_end_pressure">ضغط الخدمة (الطرفين)</string>
     <string name="strip_drawing_title">رسم القاعدة الشريطية</string>
+    <string name="rigidity_note_head">فحص الجساءة (⁦ECP 203-2025⁩ 6-7-3-2): </string>
+    <string name="rigidity_note_kr">⁦Kr = %1$s⁩ (معادلة 6-60a، المطلوب أكبر من أو يساوي 0.5؛ I_B = B h³ / 12 لكل وحدة طول)</string>
+    <string name="rigidity_note_kr_missing">حساب ⁦Kr⁩ يحتاج معامل التربة ⁦Esoil⁩</string>
+    <string name="rigidity_note_sp">؛ ⁦beta = %1$s 1/m⁩، متوسط المسافة بين الأعمدة %2$s مم مقابل ⁦1.75/beta = %3$s⁩ مم (معادلة 6-60b)</string>
+    <string name="rigidity_note_sp_needs_k">؛ فحص المسافات يحتاج معامل رد فعل التربة ⁦K⁩</string>
+    <string name="rigidity_note_sp_none">؛ لا توجد مسافة بين أعمدة للفحص (أقل من عمودين)</string>
+    <string name="rigidity_note_rigid">: تحقق شرط من اشتراطات 6-7-3-2، فتنطبق الطريقة الجاسئة.</string>
+    <string name="rigidity_note_not_rigid">: لم يتحقق أي من شرطي 6-7-3-2؛ الشريط مرن ويتطلب 6-7-3-3 تحليلًا على أساس مرن؛ ولا يمكن أن يكون الحكم آمنًا.</string>
+    <string name="rigidity_note_pending">: الشرط المتحقق لا يكفي بعد؛ أدخل قيمة التربة الناقصة لاستكمال الفحص (تنطبق الطريقة الجاسئة عند تحقق أي من شرطي 6-7-3-2).</string>
     <string name="strip_steel">التسليح</string>
     <string name="strip_long_moments">العزوم الطولية</string>
     <string name="strip_transverse">عرضي (سفلي)</string>
