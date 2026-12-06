@@ -83,6 +83,32 @@ class ECPHordiSlabDesign : HordiSlabDesign {
         InputGuard.positive("linkDiaMm", linkDiaMm)
         InputGuard.positive("mainBarDiaMm", mainBarDiaMm)
 
+        // ECP 203-2025 clause 2-5-2-1 lists the bar grades: plain bars at 240 N/mm2, ribbed bars at 350, 400, 420, 500,
+        // 600 and 700. No grade lies between 240 and 350, so a value in that band is refused here instead of being read
+        // as ordinary mild steel and given a floor no legal bar can receive. An input refusal, not a verdict: no rib is
+        // designed for a grade the code does not list.
+        require(fy == 240.0 || (fy >= 350.0 && fy <= 700.0)) {
+            "ECP 203-2025 clause 2-5-2-1 lists the bar grades as plain 240 and ribbed 350, 400, 420, 500, 600 and 700: " +
+                "fy = $fy N/mm2 is not a code grade"
+        }
+        // ECP 203-2025 Table 2-13: a grade of 420 N/mm2 or more needs fcu >= 30, above 500 it needs 35, above 600 it
+        // needs 40, and above 700 the table permits no concrete grade. A pair in the not-permitted block is refused
+        // rather than designed - the same guard ECPBeam carries, on the same clause.
+        val minFcuForGrade = when {
+            fy > 700.0 -> null
+            fy > 600.0 -> 40.0
+            fy > 500.0 -> 35.0
+            fy >= 420.0 -> 30.0
+            else -> 0.0
+        }
+        require(minFcuForGrade != null) {
+            "ECP 203-2025 Table 2-13 permits no concrete grade with fy above 700 N/mm2 (fy = $fy N/mm2)"
+        }
+        require(fcu >= minFcuForGrade) {
+            "ECP 203-2025 Table 2-13 puts fcu = $fcu N/mm2 with fy = $fy N/mm2 in the not-permitted block: " +
+                "this grade needs fcu >= $minFcuForGrade N/mm2"
+        }
+
         val warnList = mutableListOf<Warn>()
         val missingInputWarnings = mutableListOf<String>()
         // The checks that failed, named as they fail, so the verdict never has to infer a reason from

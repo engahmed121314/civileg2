@@ -86,6 +86,14 @@ class ECPTank : TankDesign {
         InputGuard.positive("waterDepth", waterDepth)
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
+        // ECP 203-2025 clause 2-5-2-1 lists the bar grades: plain 240; ribbed 350, 400, 420, 500, 600 and 700. A grade
+        // outside that list is refused here rather than designed. The Table 4-1 span check further down names such a
+        // grade, but a name beside a full design is not a refusal, and a page must not print a design for a grade the
+        // code does not list.
+        require(fy == 240.0 || (fy >= 350.0 && fy <= 700.0)) {
+            "ECP 203-2025 clause 2-5-2-1 lists the bar grades as plain 240 and ribbed 350, 400, 420, 500, 600 and 700: " +
+                "fy = $fy N/mm2 is not a code grade"
+        }
 
         val warnList = mutableListOf<Warn>()
         val recommendations = mutableListOf<String>()
