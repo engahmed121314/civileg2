@@ -64,7 +64,7 @@ class ECPOuterSectionBeyondStudsTest {
     }
 
     @Test
-    fun `the default flat slab states the row, and the page stays preliminary on an unread perimeter`() {
+    fun `the default flat slab states the row, and the page stays incomplete on an unread perimeter`() {
         val res = ECPFlatSlab().design(FlatSlabInput())
         val row = res.safetyChecks.firstOrNull { it.name.contains("4-2-2-3 item 3-b") }
             ?: error("the outer section must be a stated row: ${res.safetyChecks.map { it.name }}")
@@ -74,10 +74,12 @@ class ECPOuterSectionBeyondStudsTest {
         // The row is computed, but its perimeter is this engine's own construction from Fig 4-14 and has not been
         // checked against the printed figure. The numbers are stated; the verdict is not SAFE on them.
         val reason = requireNotNull(res.notAssessedReason) {
-            "the design must stay PRELIMINARY while the outer perimeter is unchecked"
+            "the design must stay INCOMPLETE while the outer perimeter is unchecked"
         }
         assertTrue("the reason must name the unchecked perimeter: $reason", reason.contains("perimeter"))
         assertTrue("the reason must name the printed figure: $reason", reason.contains("printed"))
+        // The state is the result's own, read off the reason rather than chosen: INCOMPLETE, never COMPLETE or FAIL.
+        assertEquals(com.civileg.app.domain.FlatSlabState.INCOMPLETE, res.assessment)
         assertFalse(res.isSafe)
         // And the row itself says where its perimeter came from, next to the numbers.
         val note = requireNotNull(res.codeNotes.firstOrNull { it.contains("item 3-b") }) {
