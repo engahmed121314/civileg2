@@ -91,10 +91,10 @@ class SeismicExportStatusTest {
         assertFalse(text.contains("PRELIMINARY"))
     }
 
-    @Test fun pdfStatus_noFailure_isPreliminary_neverSafe() {
+    @Test fun pdfStatus_noFailure_isNotAssessed_neverSafe() {
         for (ok in listOf<Boolean?>(true, null)) {
             val text = Reporter.statusBannerText(toReporter(ok, 48.8), isSafe = true, assessmentPending = true)
-            assertTrue(text, text.startsWith("STATUS: PRELIMINARY"))
+            assertTrue(text, text.startsWith("STATUS: NOT ASSESSED"))
         }
     }
 

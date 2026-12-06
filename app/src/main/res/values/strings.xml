@@ -1,4 +1,7 @@
 <resources>
+    <string name="status_not_assessed">NOT ASSESSED</string>
+    <string name="wo_not_assessed_note">No verdict is reached for this case: the checks this page runs do not settle it. The warnings below state what is known.</string>
+    <string name="steel_status_not_assessed">NOT ASSESSED: the checks that ran pass; the structural design is not complete</string>
     <string name="app_name">Civil Engineer Pro</string>
     <string name="stirrups_distribution">Detailed Stirrup Distribution</string>
     <string name="app_subtitle">Your Structural Engineering Pro</string>

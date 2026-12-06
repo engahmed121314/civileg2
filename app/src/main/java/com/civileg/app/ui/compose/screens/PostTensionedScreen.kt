@@ -494,7 +494,7 @@ private fun StatusBanner(isSafe: Boolean) {
                 tint = color
             )
             AppText(
-                AdvancedLocale.loc(if (isSafe) "\u2066PRELIMINARY: checks run passed; assessment not complete / \u2067أولي: الفحوص المنفذة اجتازت والتقييم غير مكتمل\u2069\u2069" else "\u2066A check did not pass / \u2067أحد الفحوص لم يجتز\u2069\u2069"),
+                AdvancedLocale.loc(if (isSafe) "\u2066NOT ASSESSED: checks run passed; assessment not complete / \u2067لم يتم التقييم: الفحوص المنفذة اجتازت والتقييم غير مكتمل\u2069\u2069" else "\u2066A check did not pass / \u2067أحد الفحوص لم يجتز\u2069\u2069"),
                 color = color,
                 fontWeight = FontWeight.Bold
             )
