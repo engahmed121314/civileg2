@@ -779,6 +779,8 @@
     <string name="fs_live_load">Live Load (kN/m²)</string>
     <string name="fs_floor_finish">Finish (kN/m²)</string>
     <string name="fs_clear_cover">Cover (mm)</string>
+    <string name="fs_edge_offset">Free edge (mm)</string>
+    <string name="fs_edge_offset_note">Edge and corner panels: clear distance from the column face to the free edge. Leave it empty to build the outer punching section on the column face; the row then says so.</string>
     <string name="fs_design_button">Design Flat Slab</string>
     <string name="fs_load_summary">Load Summary</string>
     <string name="fs_dead_load">Dead Load</string>
