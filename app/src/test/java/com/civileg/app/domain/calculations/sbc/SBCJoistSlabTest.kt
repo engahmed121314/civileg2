@@ -102,7 +102,8 @@ class SBCJoistSlabTest {
         val notes = r.codeNotes.joinToString("\n")
         assertTrue(notes.contains("neutral axis in flange"))
         assertTrue(notes.contains("fcd="))
-        assertTrue(notes.contains("beff=600 mm"))
+        // The flange-width note starts with the width it computed, so the number cannot come from another note.
+        assertTrue(r.codeNotes.any { it.startsWith("beff=600 mm (SBC 304 Table 6.3.2.1)") })
         assertTrue(notes.contains("Table 21.2.1"))
         assertTrue(notes.contains("Table 6.3.2.1"))
         assertTrue(notes.contains("joist factor="))
@@ -265,12 +266,12 @@ class SBCJoistSlabTest {
     fun `effective flange width uses span over four when smaller than spacing`() {
         // span 1.5 -> beff = min(600, 1500/4+150) = 525
         val shortSpan = design(span = 1.5)
-        assertTrue(shortSpan.codeNotes.any { it.contains("beff=525 mm") })
+        assertTrue(shortSpan.codeNotes.any { it.startsWith("beff=525 mm (SBC 304 Table 6.3.2.1)") })
         // Hand: Rn=45e6/(0.9*525*220^2)=1.9677, rho=4.9359e-3, As=rho*525*220=570.09
         assertEquals(570.0921, shortSpan.requiredReinforcement, 1e-3)
 
         val longSpan = design(span = 6.0)
-        assertTrue(longSpan.codeNotes.any { it.contains("beff=600 mm") })
+        assertTrue(longSpan.codeNotes.any { it.startsWith("beff=600 mm (SBC 304 Table 6.3.2.1)") })
     }
 
     @Test
