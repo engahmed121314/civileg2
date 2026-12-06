@@ -875,6 +875,7 @@ fun SlabScreen(
                                         cover = 25.0,
                                         viewMode = selectedViewMode,
                                         designCode = sol.code,
+                                        resultSummary = slabDrawingSummary(res),
                                         modifier = Modifier.fillMaxWidth()
                                     )
                                 }
@@ -892,6 +893,7 @@ fun SlabScreen(
                                         cover = HordiSlabDesign.DEFAULT_COVER_MM,
                                         viewMode = selectedViewMode,
                                         designCode = sol.code,
+                                        resultSummary = slabDrawingSummary(res),
                                         modifier = Modifier.fillMaxWidth()
                                     )
                                 }
@@ -967,6 +969,7 @@ fun SlabScreen(
                                 cover = 25.0,
                                 viewMode = 0,
                                 designCode = sol.code,
+                                resultSummary = slabDrawingSummary(res),
                                 modifier = Modifier.fillMaxWidth()
                             )
                         }
@@ -984,6 +987,7 @@ fun SlabScreen(
                                 cover = HordiSlabDesign.DEFAULT_COVER_MM,
                                 viewMode = 0,
                                 designCode = sol.code,
+                                resultSummary = slabDrawingSummary(res),
                                 modifier = Modifier.fillMaxWidth()
                             )
                         }
