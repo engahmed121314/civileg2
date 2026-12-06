@@ -36,104 +36,13 @@ import com.civileg.app.domain.calculations.utils.BbsEntry
  * android.graphics.pdf.PdfDocument + Canvas pipeline was removed because it can
  * fail with an uncatchable Skia SIGSEGV; nothing in the app may reintroduce it.
  *
- * Usage:
- * ```kotlin
- * val manager = ExportManager(context)
- * manager.exportPdf(title = "Beam Design Report", outputPath = file.path) { file ->
- *     // handle file
- * }
- * ```
+ * Usage: every report goes through exportReportAndDxf, which requires the caller to state its
+ * verdict and the checks the report prints.
  */
 class ExportManager(private val context: Context) {
 
     companion object {
         private const val TAG = "ExportManager"
-    }
-
-    // ───────────────────────────────────────────────────────────────────────────
-    // PUBLIC API: PDF Export
-    // ───────────────────────────────────────────────────────────────────────────
-
-    /**
-     * Export a structural design result to PDF using the professional reporter (iText).
-     * EN-only per ADR-009. Drawing bitmap is embedded if provided.
-     *
-     * @param title Report title (e.g., "Beam Design Report")
-     * @param subtitle Optional subtitle
-     * @param designType Element type (Beam, Column, Slab, etc.)
-     * @param inputs Map of input parameter name -> value (with units)
-     * @param results Map of result name -> value (with units)
-     * @param safetyChecks List of safety checks (PASS/FAIL with values)
-     * @param isSafe Overall safety status
-     * @param drawingBitmap Optional bitmap of the engineering drawing
-     * @param outputPath Output file path (e.g., "/storage/.../beam_report.pdf")
-     * @param onComplete Callback with File? (null if failed)
-     */
-    fun exportPdf(
-        title: String,
-        subtitle: String = "",
-        designType: String = "",
-        inputs: Map<String, String> = emptyMap(),
-        results: Map<String, String> = emptyMap(),
-        safetyChecks: List<ProfessionalEnglishPdfReporter.SafetyCheck> = emptyList(),
-        isSafe: Boolean = true,
-        drawingBitmap: Bitmap? = null,
-        outputPath: String,
-        onComplete: (File?) -> Unit
-    ) {
-        ProfessionalEnglishPdfReporter.generateReport(
-            reportType = ProfessionalEnglishPdfReporter.ReportType.GENERIC,
-            title = title,
-            subtitle = subtitle,
-            designCode = "",
-            inputs = inputs,
-            results = results,
-            safetyChecks = safetyChecks,
-            isSafe = isSafe,
-            drawingBitmap = drawingBitmap,
-            outputPath = outputPath
-        )?.let { file ->
-            ExportUtils.openFile(context, file, "application/pdf")
-            onComplete(file)
-        } ?: onComplete(null)
-    }
-
-    /**
-     * Export a design-specific PDF using the professional reporter.
-     * Used by Beam, Column, Slab, etc. screens.
-     */
-    fun exportProfessionalPdf(
-        reportType: ProfessionalEnglishPdfReporter.ReportType,
-        title: String,
-        subtitle: String = "",
-        designCode: String = "ECP 203-2025",
-        inputs: Map<String, String> = emptyMap(),
-        results: Map<String, String> = emptyMap(),
-        safetyChecks: List<ProfessionalEnglishPdfReporter.SafetyCheck> = emptyList(),
-        isSafe: Boolean = true,
-        drawingBitmap: Bitmap? = null,
-        calculationSteps: List<ProfessionalEnglishPdfReporter.CalculationStep> = emptyList(),
-        config: ProfessionalEnglishPdfReporter.ReportConfig = ProfessionalEnglishPdfReporter.ReportConfig(),
-        outputPath: String,
-        onComplete: (File?) -> Unit
-    ) {
-        ProfessionalEnglishPdfReporter.generateReport(
-            reportType = reportType,
-            title = title,
-            subtitle = subtitle,
-            designCode = designCode,
-            inputs = inputs,
-            results = results,
-            safetyChecks = safetyChecks,
-            isSafe = isSafe,
-            drawingBitmap = drawingBitmap,
-            calculationSteps = calculationSteps,
-            config = config,
-            outputPath = outputPath
-        )?.let { file ->
-            ExportUtils.openFile(context, file, "application/pdf")
-            onComplete(file)
-        } ?: onComplete(null)
     }
 
     // ───────────────────────────────────────────────────────────────────────────
