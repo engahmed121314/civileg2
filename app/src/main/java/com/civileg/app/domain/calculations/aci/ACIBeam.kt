@@ -214,7 +214,7 @@ class ACIBeam : BeamDesign {
         codeNotes.add(CodeReference.ACI.BEAM_SHEAR)
         codeNotes.add("Vc = ${"%.1f".format(Vc/1000)} kN, φVc = ${"%.1f".format(phiVc)} kN")
         
-        return ShearReinforcementResult(
+        return ShearReinforcementResult(assessed = true,
             concreteShearCapacity = Vc / 1000,
             requiredShearReinforcement = requiredStirrups,
             providedShearReinforcement = stirrupArea * 1000 / stirrupSpacing,

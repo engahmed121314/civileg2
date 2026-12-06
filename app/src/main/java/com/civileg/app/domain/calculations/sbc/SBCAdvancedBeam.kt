@@ -755,7 +755,7 @@ class SBCAdvancedBeam {
             codeNotes = codeNotes
         )
 
-        val shearResult = ShearReinforcementResult(
+        val shearResult = ShearReinforcementResult(assessed = true,
             concreteShearCapacity = VcDeep,
             requiredArea = minVertReinfPerFace,
             providedArea = stirrupArea * 1000.0 / stirrupSpacing,
@@ -1008,7 +1008,7 @@ class SBCAdvancedBeam {
                         beamType = BeamType.Continuous(spans, listOf(EndCondition.FIXED, EndCondition.PINNED)),
                         sectionType = BeamSectionType.RECTANGULAR,
                         flexureResult = rightFlexure,
-                        shearResult = ShearReinforcementResult(),
+                        shearResult = ShearReinforcementResult(assessed = false, ),
                         deflectionCheck = DeflectionCheckResult(assessed = false, isSafe = true),
                         momentDiagram = emptyList(),
                         shearDiagram = emptyList(),
@@ -1185,7 +1185,7 @@ class SBCAdvancedBeam {
         }
 
         val providedArea = seismicStirrupArea * 1000.0 / finalSpacing
-        return ShearReinforcementResult(
+        return ShearReinforcementResult(assessed = shearResult.assessed,
             concreteShearCapacity = shearResult.concreteShearCapacity,
             requiredArea = max(shearResult.requiredArea, Av_min_seismic),
             providedArea = providedArea,

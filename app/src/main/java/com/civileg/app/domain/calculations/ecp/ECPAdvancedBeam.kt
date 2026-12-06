@@ -694,7 +694,7 @@ class ECPAdvancedBeam {
         if (!fitConverged) warnings.add("The bar rows and the effective depth do not settle: more steel needs more rows, which lowers d. The section is too small for this moment; the numbers shown are not a design.")
 
         // ── نتيجة القص المبسطة ──
-        val shearResult = ShearReinforcementResult(
+        val shearResult = ShearReinforcementResult(assessed = true,
             concreteShearCapacity = Vn_concrete / 1000,
             requiredArea = as_v_per_meter,
             providedArea = stirrupArea_v * 1000 / spacing_v,

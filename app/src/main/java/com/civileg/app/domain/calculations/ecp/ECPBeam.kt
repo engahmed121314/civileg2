@@ -267,7 +267,7 @@ class ECPBeam : BeamDesign {
         codeNotes.add("q_cu(uncracked) = ${String.format("%.3f", qcuUncracked)} MPa [Eq.4-29]")
         codeNotes.add("q_cu(cracked) = ${String.format("%.3f", qcuCracked)} MPa [Eq.4-30]")
         
-        return ShearReinforcementResult(
+        return ShearReinforcementResult(assessed = true,
             concreteShearCapacity = concreteShearCapacity,
             requiredShearReinforcement = requiredStirrups,
             providedShearReinforcement = stirrupArea * 1000 / stirrupSpacing,

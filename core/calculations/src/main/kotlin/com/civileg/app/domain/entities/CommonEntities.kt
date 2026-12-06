@@ -68,6 +68,10 @@ data class ShearReinforcementResult(
     val numLegs: Int = 2,
     val zones: List<StirrupZone> = emptyList(),
     val isSafe: Boolean = true,
+
+    /** Whether a shear check actually ran. REQUIRED, no default: a result that was never checked may
+     *  not claim anything, and a default only moves the silence. FALSE means isSafe carries no verdict. */
+    val assessed: Boolean,
     val utilizationRatio: Double = 0.0,
     val warnings: List<String> = emptyList(),
     val codeNotes: List<String> = emptyList()
