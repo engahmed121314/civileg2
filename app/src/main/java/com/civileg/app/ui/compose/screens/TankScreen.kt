@@ -42,6 +42,7 @@ import com.civileg.app.domain.calculations.utils.BoqEstimator
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.calculations.utils.CalculatorEngine.TankType
 import com.civileg.app.ui.compose.components.common.BbsTableCard
+import com.civileg.app.ui.compose.components.common.isArabicUi
 import com.civileg.app.ui.compose.components.common.BoqTableCard
 import com.civileg.app.ui.compose.components.common.CalculationStepsCard
 import com.civileg.app.ui.compose.components.drawings.InteractiveDrawingScreen
@@ -439,12 +440,18 @@ fun TankScreen(
                             com.civileg.app.domain.calculations.utils.BbsGenerator.generateTankBbs(
                                 mark = "T1",
                                 result = res,
-                                coverMm = res.coverMm.takeIf { it > 0.0 } ?: 50.0
+                                coverMm = res.coverMm
                             )
                         }.getOrDefault(emptyList())
                     }
                     if (bbsEntries.isNotEmpty()) {
-                        item { BbsTableCard(bbsEntries, title = stringResource(R.string.tk_bbs_title)) }
+                        item {
+                            BbsTableCard(
+                                bbsEntries,
+                                title = stringResource(R.string.tk_bbs_title),
+                                notes = com.civileg.app.domain.calculations.utils.BbsGenerator.tankBbsNotes(isArabicUi())
+                            )
+                        }
                     }
 
                     val boqRows = runCatching {

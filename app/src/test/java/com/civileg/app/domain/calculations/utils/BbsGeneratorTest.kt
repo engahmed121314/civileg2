@@ -498,30 +498,73 @@ class BbsGeneratorTest {
 
     @Test
     fun `tank bbs counts wall faces and both base directions`() {
+        // The tank engines record wall and base thickness in mm, and the cover the design used.
         val result = TankResult(
             type = TankType.UNDERGROUND,
             length = 4.0,
             width = 3.0,
             height = 2.5,
-            wallThickness = 0.25,
-            baseThickness = 0.30,
+            wallThickness = 250.0,
+            baseThickness = 300.0,
             wallReinforcement = ReinforcementBar(diameter = 12, spacing = 200.0, numBars = 0),
+            wallHorizontalBar = ReinforcementBar(diameter = 10, spacing = 120.0, numBars = 0),
             baseReinforcement = ReinforcementBar(diameter = 12, spacing = 200.0, numBars = 0),
             isSafe = true,
             concreteVolume = 12.0,
             steelWeight = 600.0,
             cost = 0.0,
-            code = DesignCode.ECP
+            code = DesignCode.ECP,
+            coverMm = 25.0
         )
 
-        val entries = BbsGenerator.generateTankBbs("T1", result)
+        val entries = BbsGenerator.generateTankBbs("T1", result, coverMm = result.coverMm)
 
-        assertEquals(3, entries.size)
+        assertEquals(5, entries.size)
         val wall = entries.first { it.barMark == "01" }
         // perimeter 14000 / 200 + 1 = 71 per face, two faces
         assertEquals(142, wall.count)
         assertEquals((2500.0 + 40 * 12).toInt(), wall.totalLengthPerBar.toInt())
-        assertTrue(entries.drop(1).all { it.count > 0 && it.totalWeightKg > 0.0 })
+
+        // Horizontal mat: one loop per face per level, 2500 / 120 + 1 = 21 bars on each face
+        val outer = entries.first { it.barMark == "04" }
+        assertEquals(21, outer.count)
+        // outer face loop = perimeter - 8 x cover, plus the 40d closure lap
+        assertEquals((14000.0 - 8 * 25.0 + 40 * 10.0).toInt(), outer.totalLengthPerBar.toInt())
+        val inner = entries.first { it.barMark == "05" }
+        // the inner face loop is shorter than the outer by the wall thickness on each of the four sides
+        assertEquals((14000.0 - 8 * 250.0 + 8 * 25.0 + 40 * 10.0).toInt(), inner.totalLengthPerBar.toInt())
+        assertTrue(entries.all { it.count > 0 && it.totalWeightKg > 0.0 })
+    }
+
+    @Test
+    fun `tank bbs cuts with the design cover and issues nothing without the wall mat`() {
+        val result = TankResult(
+            type = TankType.UNDERGROUND,
+            length = 4.0,
+            width = 3.0,
+            height = 2.5,
+            wallThickness = 250.0,
+            baseThickness = 300.0,
+            wallReinforcement = ReinforcementBar(diameter = 12, spacing = 200.0, numBars = 0),
+            wallHorizontalBar = ReinforcementBar(diameter = 10, spacing = 120.0, numBars = 0),
+            baseReinforcement = ReinforcementBar(diameter = 12, spacing = 200.0, numBars = 0),
+            isSafe = true,
+            concreteVolume = 12.0,
+            steelWeight = 600.0,
+            cost = 0.0,
+            code = DesignCode.ECP,
+            coverMm = 25.0
+        )
+
+        // The cut follows the cover it is given: 15 mm more cover at each end of a base bar is 30 mm less bar.
+        val at25 = BbsGenerator.generateTankBbs("T1", result, coverMm = 25.0).first { it.barMark == "02" }.totalLengthPerBar
+        val at40 = BbsGenerator.generateTankBbs("T1", result, coverMm = 40.0).first { it.barMark == "02" }.totalLengthPerBar
+        assertEquals(2 * (40.0 - 25.0), at25 - at40, 1e-6)
+
+        // No horizontal bars in the design means no schedule at all, not a schedule missing a wall mat.
+        assertThrows(IllegalArgumentException::class.java) {
+            BbsGenerator.generateTankBbs("T1", result.copy(wallHorizontalBar = ReinforcementBar()), coverMm = 25.0)
+        }
     }
 
     @Test
