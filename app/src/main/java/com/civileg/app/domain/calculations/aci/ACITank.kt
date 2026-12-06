@@ -8,6 +8,7 @@ import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.entities.CodeReference
 import com.civileg.app.domain.entities.ReinforcementResult
 import kotlin.math.*
+import com.civileg.app.domain.entities.CheckDirection
 
 /**
  * تصميم خزانات المياه حسب ACI 318-14 (= SBC 304-CR-18)
@@ -129,7 +130,7 @@ class ACITank : TankDesign {
             // FS >= 1/0.9 = 1.111 replaces the unverifiable "ACI 350" 1.25
             safetyChecks.add(TankSafetyCheck(
                 "Uplift Safety Factor", upliftFS, 1.111, "-",
-                upliftFS >= 1.111, "SBC 304/ACI 318-14: 0.9D vs uplift (5.3.1, 5.3.7(c)) -> FS >= 1.111"
+                upliftFS >= 1.111, "SBC 304/ACI 318-14: 0.9D vs uplift (5.3.1, 5.3.7(c)) -> FS >= 1.111", direction = CheckDirection.MINIMUM
             ))
         }
 
@@ -257,15 +258,18 @@ class ACITank : TankDesign {
 
         // فحص نسبة التسليح
         val rhoActual = asProvided / (b * wallThickness)
+        val rhoMinGross = if (fy >= 420.0) 0.0012 else 0.0015
+        // Printed as a percent, like the ECP twin of this row: the two numbers here are ratios, and the table
+        // formats "%.2f", so they printed 0.00 / 0.00. The verdict still compares the ratios themselves.
         safetyChecks.add(TankSafetyCheck(
-            "Wall Reinforcement Ratio", rhoActual, if (fy >= 420.0) 0.0012 else 0.0015, "-",
-            rhoActual >= (if (fy >= 420.0) 0.0012 else 0.0015), "SBC 304/ACI 318-14 Table 11.6.1 (printed): longitudinal min on gross area"
+            "Wall Reinforcement Ratio", rhoActual * 100.0, rhoMinGross * 100.0, "%",
+            rhoActual >= rhoMinGross, "SBC 304/ACI 318-14 Table 11.6.1 (printed): longitudinal min on gross area", direction = CheckDirection.MINIMUM
         ))
 
         val rhoActualD = asProvided / (b * d)
         safetyChecks.add(TankSafetyCheck(
             "Wall Flexural Minimum", rhoActualD * 100.0, rhoMinFlex * 100.0, "%",
-            rhoActualD >= rhoMinFlex - 1e-9, "ACI 318-14 9.6.1.2 (as printed in SBC 304-CR-18): ρ >= max(0.25√f'c/fy, 1.4/fy) on b×d"
+            rhoActualD >= rhoMinFlex - 1e-9, "ACI 318-14 9.6.1.2 (as printed in SBC 304-CR-18): ρ >= max(0.25√f'c/fy, 1.4/fy) on b×d", direction = CheckDirection.MINIMUM
         ))
 
         codeNotes.add(CodeReference.ACI.TANK_HYDROSTATIC)

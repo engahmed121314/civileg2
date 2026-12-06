@@ -8,6 +8,7 @@ import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.entities.CodeReference
 import com.civileg.app.domain.entities.ReinforcementResult
 import kotlin.math.*
+import com.civileg.app.domain.entities.CheckDirection
 
 /**
  * تصميم خزانات المياه حسب SBC 304
@@ -123,7 +124,7 @@ class SBCTank : TankDesign {
             safetyChecks.add(TankSafetyCheck(
                 "Uplift Safety Factor", upliftFS, 1.25, "-",
                 upliftFS >= 1.25, "NOT ASSESSED: weight/buoyancy ratio computed (groundwater at the surface assumed); the 1.25 acceptance limit is an app value, not a located SBC 304 clause",
-                notAssessed = true
+                notAssessed = true, direction = CheckDirection.MINIMUM
             ))
         }
 
@@ -240,15 +241,18 @@ class SBCTank : TankDesign {
         ))
 
         val rhoActual = asProvided / (b * wallThickness)
+        val rhoMinGross = if (fy >= 420.0) 0.0012 else 0.0015
+        // Printed as a percent, like the ECP twin of this row: the two numbers here are ratios, and the table
+        // formats "%.2f", so they printed 0.00 / 0.00. The verdict still compares the ratios themselves.
         safetyChecks.add(TankSafetyCheck(
-            "Wall Reinforcement Ratio", rhoActual, if (fy >= 420.0) 0.0012 else 0.0015, "-",
-            rhoActual >= (if (fy >= 420.0) 0.0012 else 0.0015), "SBC 304 Table 11.6.1 (printed): longitudinal min on gross area"
+            "Wall Reinforcement Ratio", rhoActual * 100.0, rhoMinGross * 100.0, "%",
+            rhoActual >= rhoMinGross, "SBC 304 Table 11.6.1 (printed): longitudinal min on gross area", direction = CheckDirection.MINIMUM
         ))
 
         val rhoActualD = asProvided / (b * d)
         safetyChecks.add(TankSafetyCheck(
             "Wall Flexural Minimum", rhoActualD * 100.0, rhoMinFlex * 100.0, "%",
-            rhoActualD >= rhoMinFlex - 1e-9, "SBC 304-CR-18 9.6.1.2: ρ >= max(0.25√f'c/fy, 1.4/fy) on b×d"
+            rhoActualD >= rhoMinFlex - 1e-9, "SBC 304-CR-18 9.6.1.2: ρ >= max(0.25√f'c/fy, 1.4/fy) on b×d", direction = CheckDirection.MINIMUM
         ))
 
         codeNotes.add(CodeReference.SBC.TANK_HYDROSTATIC)
