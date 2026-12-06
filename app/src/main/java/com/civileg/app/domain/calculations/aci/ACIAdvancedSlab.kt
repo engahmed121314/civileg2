@@ -37,6 +37,12 @@ class ACIAdvancedSlab {
         // ACI 7.6.1.1: الحد الأدنى للتسليح (للفولاذ ذي إجهاد خضوع ≤ 420 MPa)
         const val MIN_REIN_RATIO = 0.0018
 
+        /** Scope statement for the deflection row, one note per language so each paragraph keeps its own direction. */
+        const val DEFLECTION_SCOPE_NOTE_EN =
+            "ACI 24.2 deflection requires the effective inertia Ie from Mcr and Ma (24.2.3.5) and the long-term multiplier from sustained load and compression steel (24.2.4.1); this page computes neither, so no deflection is reported."
+        const val DEFLECTION_SCOPE_NOTE_AR =
+            "ترخيم ACI 24.2 يحتاج القصور الذاتي الفعال Ie من Mcr و Ma (24.2.3.5) ومعامل الأجل الطويل من الحمل المستمر وحديد الضغط (24.2.4.1)، وهذه الصفحة لا تحسب أيا منهما، لذلك لا يُعرض ترخيم."
+
         // أقطار السيخ المتاحة (مم) - قياس متري
         val BAR_DIAMETERS = listOf(10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0)
     }
@@ -106,8 +112,9 @@ class ACIAdvancedSlab {
         // فحص القص العادي
         val shearCheck = checkSlabShear(slabType, fcPrime, totalLoad)
 
-        // فحص الانحراف
-        val deflectionCheck = checkSlabDeflection(slabType, fy, fcPrime)
+        // Deflection: no sourced calculation exists on this page, so there is no deflection row and no verdict.
+        // The scope is stated in the notes card instead (below), naming the clauses and the quantities the page lacks.
+        val deflectionCheck: DeflectionCheckResult? = null
 
         // فحص قص الاختراق (للبلاطات المسطحة والوافل)
         val punchingCheck = when (slabType) {
@@ -135,12 +142,13 @@ class ACIAdvancedSlab {
         // جمع التحذيرات
         if (flexureResult.warnings.isNotEmpty()) warnings.addAll(flexureResult.warnings)
         if (!shearCheck.isSafe) warnings.add("⚠️ ACI 22.5: Shear capacity exceeded!")
-        if (!deflectionCheck.isSafe) warnings.add("⚠️ ACI 24.2: Deflection limit exceeded! Increase thickness")
         if (punchingCheck?.isSafe == false) {
             warnings.add("⚠️ ACI 22.6: Punching shear failure! Use shear heads or increase thickness")
         }
 
         codeNotes.add(getCodeReference(slabType))
+        codeNotes.add(DEFLECTION_SCOPE_NOTE_EN)
+        codeNotes.add(DEFLECTION_SCOPE_NOTE_AR)
 
         return AdvancedSlabResult(
             slabType = slabType,
@@ -763,83 +771,6 @@ class ACIAdvancedSlab {
             warnings = if (Vu > phiVc) listOf(
                 String.format("ACI 22.5.5.1: Vu=%.1f kN/m > φVc=%.1f kN/m", Vu, phiVc)
             ) else emptyList()
-        )
-    }
-
-    /**
-     * فحص الانحراف - ACI 24.2
-     * δ = 5 × w × L⁴ / (384 × Ec × Icr)
-     * Ec = 4700√fc' (ACI 19.2.2.1)
-     */
-    private fun checkSlabDeflection(
-        slab: SlabType,
-        fy: Double,
-        fcPrime: Double
-    ): DeflectionCheckResult {
-        // Ec = 4700√fc' (ACI 19.2.2.1)
-        val Ec = 4700.0 * sqrt(fcPrime)
-
-        val thickness = when (slab) {
-            is SlabType.OneWay -> slab.thickness
-            is SlabType.Solid -> slab.thickness
-            is SlabType.TwoWay -> slab.thickness
-            is SlabType.FlatPlate -> slab.thickness
-            is SlabType.FlatSlab -> slab.thickness + slab.dropPanelThickness
-            is SlabType.Hordi -> slab.totalThickness
-            is SlabType.Waffle -> slab.totalThickness
-            is SlabType.PostTensioned -> slab.thickness
-            is SlabType.Precast -> slab.thickness + slab.toppingThickness
-        }
-
-        val span = when (slab) {
-            is SlabType.OneWay -> slab.span
-            is SlabType.Solid -> slab.shortSpan
-            is SlabType.TwoWay -> slab.shortSpan
-            is SlabType.FlatPlate -> slab.panelLength
-            is SlabType.FlatSlab -> slab.panelLength
-            is SlabType.Hordi -> slab.span
-            is SlabType.Waffle -> slab.shortSpan
-            is SlabType.PostTensioned -> slab.shortSpan
-            is SlabType.Precast -> slab.length
-        }
-
-        // The span fields on the page are in metres. Dividing by 1000 turned a 6 m span into 0.006 m, so the
-        // demand fell to about 1e-11 mm and the allowable to 0.025 mm: the row passed whatever was entered.
-        val spanM = span
-        val d = thickness - 26.0
-
-        // عزم القصور للمقطع المتشقق (تقريبي)
-        val rho = 0.005
-        val n = 200000.0 / Ec
-        val kd = (2.0 * n * rho + sqrt(4.0 * n * n * rho * rho + 4.0 * n * rho)) / 2.0
-        val Icr = max(
-            1000.0 * (kd * d).pow(3) / 3.0 + n * rho * 1000.0 * d * (d - kd * d).pow(2),
-            1000.0 * thickness.pow(3) / 12.0 * 0.5
-        )
-
-        // الانحراف الفوري تحت الحمل الحي فقط (5 kN/m² تقريبي)
-        val wLL = 5.0  // kN/m²
-        val deltaImmediate = 5.0 * wLL * spanM.pow(4) * 1e12 / (384.0 * Ec * Icr)  // mm
-
-        // الانحراف طويل المدى: δ_LT = δ_i × (1 + λ)
-        val longTermMultiplier = 2.0
-        val deltaLongTerm = deltaImmediate * (1.0 + longTermMultiplier)
-
-        // الحد المسموح: L/240 للانحراف الكلي (ACI 24.2.2)
-        val deltaAllow = spanM * 1000.0 / 240.0  // mm, ACI 24.2.2 L/240 on the span in millimetres
-        val ratio = deltaLongTerm / deltaAllow.coerceAtLeast(0.1)
-
-        return DeflectionCheckResult(
-            immediateDeflection = deltaImmediate,
-            longTermDeflection = deltaLongTerm,
-            calculatedDeflection = deltaLongTerm,
-            allowableDeflection = deltaAllow,
-            ratio = ratio,
-            isSafe = ratio <= 1.0,
-            message = String.format("δ_i=%.1fmm, δ_LT=%.1fmm, δ_allow=L/240=%.1fmm", 
-                deltaImmediate, deltaLongTerm, deltaAllow),
-            recommendation = if (ratio > 1.0)
-                "ACI 24.2: Increase thickness or reduce reinforcement ratio" else "ACI 24.2: Deflection OK"
         )
     }
 
