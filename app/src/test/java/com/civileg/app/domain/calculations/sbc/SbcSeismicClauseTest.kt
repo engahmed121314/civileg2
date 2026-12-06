@@ -69,20 +69,24 @@ class SbcSeismicClauseTest {
     }
 
     @Test
-    fun `spacing is capped at 450 mm per 18-12-7-1, not 200 mm`() {
+    fun `spacing is capped at min(450, 4h, 300), not at 450 alone and not at 200`() {
+        // 18.12.7.1(b) allows 450 mm each way; 24.4.3.3 allows the lesser of 4h and 300 mm for the
+        // shrinkage and temperature bars, which these are. On a 200 mm slab 300 mm governs.
         val out = engine.applySeismicProvisions(
             fcPrime = 30.0, fy = 420.0, seismicZone = "C",
-            designResult = design(provided = 500.0, spacing = 400.0), slabThickness = 200.0, span = 5000.0
+            designResult = design(provided = 500.0, spacing = 250.0), slabThickness = 200.0, span = 5000.0
         )
-        assertEquals("400 mm spacing is inside the 450 mm limit and stays", 400.0, out.barSpacing, 1e-6)
+        assertEquals("250 mm spacing is inside the 300 mm limit and stays", 250.0, out.barSpacing, 1e-6)
 
         val reduced = engine.applySeismicProvisions(
             fcPrime = 30.0, fy = 420.0, seismicZone = "C",
             designResult = design(provided = 500.0, spacing = 500.0), slabThickness = 200.0, span = 5000.0
         )
-        assertEquals("500 mm spacing is cut to the 450 mm limit", 450.0, reduced.barSpacing, 1e-6)
-        assertTrue("the spacing note must name 18.12.7.1: ${reduced.warnings}",
-            reduced.warnings.any { it.contains("18.12.7.1") && it.contains("450") })
+        assertEquals("500 mm spacing is cut to the 300 mm limit for a 200 mm slab", 300.0, reduced.barSpacing, 1e-6)
+        assertTrue("the spacing note must name both clauses: ${reduced.warnings}",
+            reduced.warnings.any { it.contains("18.12.7.1") && it.contains("24.4.3.3") })
+        assertTrue("the note must say what 18.12.7.1 alone would have allowed: ${reduced.warnings}",
+            reduced.warnings.any { it.contains("450") })
     }
 
     @Test
