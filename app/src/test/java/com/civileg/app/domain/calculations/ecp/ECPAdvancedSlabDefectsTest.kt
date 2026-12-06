@@ -65,15 +65,15 @@ class ECPAdvancedSlabDefectsTest {
     fun precastSpanDirection_isAnEnteredFact() {
         val alongLength = design(SlabType.Precast(200.0, 1.2, 6.0, 0.0, PrestressType.PRETENSIONED, PrecastSpanDirection.LENGTH))
         val alongWidth = design(SlabType.Precast(200.0, 1.2, 6.0, 0.0, PrestressType.PRETENSIONED, PrecastSpanDirection.WIDTH))
-        assertTrue(alongLength.flexureResult.requiredReinforcement > alongWidth.flexureResult.requiredReinforcement)
+        assertTrue(alongLength.flexureResult!!.requiredReinforcement > alongWidth.flexureResult!!.requiredReinforcement)
         val byDefault = design(SlabType.Precast(200.0, 1.2, 6.0, 0.0, PrestressType.PRETENSIONED))
-        assertEquals(alongLength.flexureResult.requiredReinforcement, byDefault.flexureResult.requiredReinforcement, 1e-9)
+        assertEquals(alongLength.flexureResult!!.requiredReinforcement, byDefault.flexureResult!!.requiredReinforcement, 1e-9)
     }
 
     @Test
     fun precastSpan_isInMetres_notDividedByAThousand() {
         val r = design(SlabType.Precast(200.0, 1.2, 6.0, 0.0, PrestressType.PRETENSIONED))
-        assertTrue("As must reflect a 6 m span", r.flexureResult.requiredReinforcement > 500.0)
+        assertTrue("As must reflect a 6 m span", r.flexureResult!!.requiredReinforcement > 500.0)
         assertEquals(6.0 * 1.2, r.formworkArea, 1e-9)
     }
 

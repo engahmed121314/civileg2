@@ -50,13 +50,13 @@ class AdvancedSlabCodeDivergenceTest {
         assertNotNull(aciRes)
         assertNotNull(sbcRes)
 
-        assertTrue(ecpRes.flexureResult.requiredReinforcement > 0.0)
-        assertTrue(aciRes.flexureResult.requiredReinforcement > 0.0)
-        assertTrue(sbcRes.flexureResult.requiredReinforcement > 0.0)
+        assertTrue(ecpRes.flexureResult!!.requiredReinforcement > 0.0)
+        assertTrue(aciRes.flexureResult!!.requiredReinforcement > 0.0)
+        assertTrue(sbcRes.flexureResult!!.requiredReinforcement > 0.0)
 
         // Compare required reinforcement across codes
-        val ratioEcpAci = ecpRes.flexureResult.requiredReinforcement / aciRes.flexureResult.requiredReinforcement
-        val ratioSbcAci = sbcRes.flexureResult.requiredReinforcement / aciRes.flexureResult.requiredReinforcement
+        val ratioEcpAci = ecpRes.flexureResult!!.requiredReinforcement / aciRes.flexureResult!!.requiredReinforcement
+        val ratioSbcAci = sbcRes.flexureResult!!.requiredReinforcement / aciRes.flexureResult!!.requiredReinforcement
 
         assertTrue("ECP/ACI required reinforcement ratio within analytical bounds", ratioEcpAci in 0.5..2.0)
         assertTrue("SBC/ACI required reinforcement ratio within analytical bounds", ratioSbcAci in 0.5..2.0)

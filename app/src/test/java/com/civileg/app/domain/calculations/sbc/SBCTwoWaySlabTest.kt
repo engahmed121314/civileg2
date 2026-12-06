@@ -28,16 +28,16 @@ class SBCTwoWaySlabTest {
     fun simplySupported_goldenVector() {
         // wu = 8.0, Mx = 8*4^2/8 = 16.0 kN.m/m, d = 125 mm: Rn = 1.138, rho = 0.002788, As = 349 mm2/m (> As,min 270).
         val r = run()
-        assertEquals(349.0, r.flexureResult.requiredReinforcement, 3.0)
+        assertEquals(349.0, r.flexureResult!!.requiredReinforcement, 3.0)
         // long direction: As,min = 0.0018*1000*150 = 270 mm2/m (Table 8.6.1.1), as on the solid slab page
-        assertEquals(270.0, r.flexureResult.secondaryReinforcement, 0.0)
-        assertTrue(r.flexureResult.codeNotes.any { it.contains("Mu = 16.00") })
+        assertEquals(270.0, r.flexureResult!!.secondaryReinforcement, 0.0)
+        assertTrue(r.flexureResult!!.codeNotes.any { it.contains("Mu = 16.00") })
         // Vu = wu lx/2 = 16 kN/m
         assertEquals(16.0, r.shearCheck.appliedShear, 1e-9)
         assertEquals(4.0 * 5.0 * 0.150, r.concreteVolume, 1e-9)
         assertTrue(r.punchingShearCheck == null)
-        assertTrue(r.flexureResult.isSafe)
-        assertEquals(false, r.flexureResult.serviceabilityAssessed)
+        assertTrue(r.flexureResult!!.isSafe)
+        assertEquals(false, r.flexureResult!!.serviceabilityAssessed)
     }
 
     @Test
@@ -70,16 +70,16 @@ class SBCTwoWaySlabTest {
         // a heavier load must never need less steel in the loaded strip
         val light = run(h = 150.0, dead = 4.0, live = 2.0)
         val heavy = run(h = 150.0, dead = 8.0, live = 6.0)
-        assertTrue(heavy.flexureResult.requiredReinforcement > light.flexureResult.requiredReinforcement)
+        assertTrue(heavy.flexureResult!!.requiredReinforcement > light.flexureResult!!.requiredReinforcement)
     }
 
     @Test
     fun continuous_hasColumnAndMiddleStripsWithNamedNotes() {
         val r = run(h = 200.0, dead = 6.0, live = 4.0, edge = EdgeCondition.CONTINUOUS)
-        assertTrue(r.flexureResult.codeNotes.any { it.contains("Short column strip (support)") })
-        assertTrue(r.flexureResult.codeNotes.any { it.contains("Long middle strip (positive)") })
+        assertTrue(r.flexureResult!!.codeNotes.any { it.contains("Short column strip (support)") })
+        assertTrue(r.flexureResult!!.codeNotes.any { it.contains("Long middle strip (positive)") })
         assertTrue(r.reinforcementLayout.additionalBars.isNotEmpty())
-        assertTrue(r.flexureResult.codeNotes.any { it.contains("8.10.4.2") })
+        assertTrue(r.flexureResult!!.codeNotes.any { it.contains("8.10.4.2") })
     }
 
     @Test
@@ -92,8 +92,8 @@ class SBCTwoWaySlabTest {
     @Test
     fun overloaded_failsWithNamedReason() {
         val r = run(h = 100.0, lx = 6.0, ly = 6.0, dead = 20.0, live = 20.0)
-        assertFalse(r.flexureResult.isSafe)
-        assertTrue(r.flexureResult.failedCheckReasons!!.isNotEmpty())
+        assertFalse(r.flexureResult!!.isSafe)
+        assertTrue(r.flexureResult!!.failedCheckReasons!!.isNotEmpty())
     }
 
     @Test
@@ -110,7 +110,7 @@ class SBCTwoWaySlabTest {
         val r = engine.designSlab(SlabType.TwoWay(250.0, 5.0, 7.0, supports), 30.0, 420.0, 7.0, 4.0, null, LoadCombination.DEAD_LIVE, false)
         val table = r.codeNotes.filter { it.contains("Mu = ") && it.contains("As,req") && !it.startsWith("Governing strip") }
         val maxAs = table.mapNotNull { Regex("As,req ([0-9.]+) mm2/m").find(it)?.groupValues?.get(1)?.toDoubleOrNull() }.maxOrNull()!!
-        assertEquals(maxAs, r.flexureResult.requiredReinforcement, 0.5)
+        assertEquals(maxAs, r.flexureResult!!.requiredReinforcement, 0.5)
         assertTrue(r.codeNotes.first().startsWith("Governing strip:"))
         assertTrue(table.size >= 4)
     }

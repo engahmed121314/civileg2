@@ -44,7 +44,7 @@ class ECPAdvancedSlabStripDeflectionTest {
         assertTrue(d.message, d.message.contains("load duration"))
         assertTrue(d.message, d.message.contains("attached elements"))
         // The refusal travels in the structured field the verdict readers use, not only in prose.
-        assertTrue(r.flexureResult.missingInputWarnings!!.any { it.contains("NOT ASSESSED") })
+        assertTrue(r.flexureResult!!.missingInputWarnings!!.any { it.contains("NOT ASSESSED") })
         assertTrue(r.warnings.any { it.contains("Deflection NOT ASSESSED") })
         assertFalse(r.warnings.any { it.contains("Deflection limit exceeded") })
     }
@@ -62,7 +62,7 @@ class ECPAdvancedSlabStripDeflectionTest {
         assertFalse(d.calculatedDeflection == legacyNumber)
         // The missing-input list only exists when something is refused, so null here means nothing was: reading it with
         // !! crashed the success case instead of asserting it.
-        assertTrue((r.flexureResult.missingInputWarnings ?: emptyList()).none { it.contains("NOT ASSESSED") })
+        assertTrue((r.flexureResult!!.missingInputWarnings ?: emptyList()).none { it.contains("NOT ASSESSED") })
     }
 
     @Test

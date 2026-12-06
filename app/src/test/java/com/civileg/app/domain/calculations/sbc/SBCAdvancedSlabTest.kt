@@ -42,8 +42,8 @@ class SBCAdvancedSlabTest {
         )
 
         assertNotNull(result)
-        assertTrue(result.flexureResult.requiredReinforcement > 0.0)
-        assertTrue(result.flexureResult.providedReinforcement >= result.flexureResult.requiredReinforcement)
+        assertTrue(result.flexureResult!!.requiredReinforcement > 0.0)
+        assertTrue(result.flexureResult!!.providedReinforcement >= result.flexureResult!!.requiredReinforcement)
     }
 
     @Test
@@ -70,7 +70,7 @@ class SBCAdvancedSlabTest {
         )
 
         assertNotNull(result)
-        assertTrue(result.flexureResult.requiredReinforcement > 0.0)
+        assertTrue(result.flexureResult!!.requiredReinforcement > 0.0)
     }
 
     @Test(expected = IllegalArgumentException::class)

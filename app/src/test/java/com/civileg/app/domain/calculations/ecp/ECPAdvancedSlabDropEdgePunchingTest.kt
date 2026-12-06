@@ -93,7 +93,7 @@ class ECPAdvancedSlabDropEdgePunchingTest {
     @Test
     fun aMissingDropPlanSizeIsRefusedByNameAndNotAsAFailure() {
         val r = design(flatSlab(dropSize = 0.0))
-        val refusal = (r.flexureResult.missingInputWarnings ?: emptyList())
+        val refusal = (r.flexureResult!!.missingInputWarnings ?: emptyList())
             .firstOrNull { it.contains("drop edge") && it.contains("4-2-2-3") }
         assertNotNull("a drop with no plan size cannot be located, so the section is refused by name", refusal)
         assertFalse(

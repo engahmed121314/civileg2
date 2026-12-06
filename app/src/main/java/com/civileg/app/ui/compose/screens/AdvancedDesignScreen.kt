@@ -1759,14 +1759,26 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
         return
     }
     result?.let { r ->
-        item { StatusBanner(isSafe = r.flexureResult.isSafe) }
-        item {
-            ResultCard("\u2066Flexure / \u2067الانحناء\u2069\u2069") {
-                ResultRow("As required", "%.0f mm²/m".format(r.flexureResult.requiredReinforcement), bold = true)
-                ResultRow("As provided", "%.0f mm²/m".format(r.flexureResult.providedReinforcement))
-                ResultRow("Bars", "Ø${r.flexureResult.barDiameter.toInt()} @ ${r.flexureResult.barSpacing.toInt()} mm")
-                ResultRow("Min thickness", "%.0f mm".format(r.flexureResult.minThickness))
-                ResultRow("Utilization", "%.2f".format(r.flexureResult.utilizationRatio))
+        // A slab kind whose path issues no flexural design reports none: no banner, no numbers, and a
+        // row that says so. It must not read a placeholder false or zero out of the field and call it a
+        // failure.
+        val flexure = r.flexureResult
+        if (flexure == null) {
+            item {
+                ResultCard("\u2066Flexure / \u2067الانحناء\u2069\u2069") {
+                    ResultRow("Flexural design", "This path issues no flexural design for this slab kind")
+                }
+            }
+        } else {
+            item { StatusBanner(isSafe = flexure.isSafe) }
+            item {
+                ResultCard("\u2066Flexure / \u2067الانحناء\u2069\u2069") {
+                    ResultRow("As required", "%.0f mm²/m".format(flexure.requiredReinforcement), bold = true)
+                    ResultRow("As provided", "%.0f mm²/m".format(flexure.providedReinforcement))
+                    ResultRow("Bars", "Ø${flexure.barDiameter.toInt()} @ ${flexure.barSpacing.toInt()} mm")
+                    ResultRow("Min thickness", "%.0f mm".format(flexure.minThickness))
+                    ResultRow("Utilization", "%.2f".format(flexure.utilizationRatio))
+                }
             }
         }
         item {

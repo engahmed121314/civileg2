@@ -53,10 +53,11 @@ class WaffleSBCSourceTest {
         assertEquals(s.waffleReview!!.section,a.waffleReview!!.section)
         assertEquals(SBCWaffleReview.ACI_LABEL,a.waffleReview!!.referenceLabel)
         listOf(s,a).forEach { r ->
-            assertFalse(r.flexureResult.isSafe)
+            // A path that issues no flexural design reports NONE. It must not hand back a zeroed result
+            // with isSafe=false, which a consumer reads as a failed design.
+            assertNull("no flexural design is issued on this path", r.flexureResult)
             assertFalse(r.shearCheck.assessed)
             assertNull(r.punchingShearCheck)
-            assertFalse(r.deflectionCheck.isSafe)
             assertEquals(0,r.reinforcementLayout.bottomBars.numberOfBars)
             assertEquals(0.0,r.concreteVolume,0.0)
         }
