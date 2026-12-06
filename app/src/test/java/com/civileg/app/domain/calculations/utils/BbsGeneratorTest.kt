@@ -468,6 +468,35 @@ class BbsGeneratorTest {
     }
 
     @Test
+    fun `stair bbs lists the top and landing bars with the drawing marks and hand cut lengths`() {
+        val result = StairResult(
+            type = StairType.DOUBLE_FLIGHT,
+            thickness = 150.0,
+            reinforcement = ReinforcementBar(diameter = 12, spacing = 150.0, numBars = 0),
+            distributionReinforcement = ReinforcementBar(diameter = 10, spacing = 200.0, numBars = 0),
+            isSafe = true, concreteVolume = 0.5, steelWeight = 25.0, cost = 0.0, code = DesignCode.ECP,
+            span = 3.0, tread = 300.0, riser = 175.0,
+            flightTopRebar = "Ø10 @ 200 mm c/c",
+            landingRebar = "Ø12 @ 200 mm c/c",
+            landingLengthMm = 1500.0, landingThicknessMm = 150.0,
+            analysisStatus = com.civileg.app.domain.calculations.base.StairAnalysisStatus.CONSERVATIVE_FALLBACK_RESTRAINT_UNVERIFIED
+        )
+        val entries = BbsGenerator.generateStairBbs("ST1", result, stairWidthMm = 1200.0)
+        assertEquals(listOf("01", "02", "03", "05"), entries.map { it.barMark })
+        // Hand calc. The flight has 10 treads and 11 risers (StairFlightGeometry), so run 3000, rise 11 x 175 = 1925,
+        // incline = hypot(3000, 1925) = 3564.50, hook = 150 - 2x25 = 100.
+        // Top bar: 100 + 3564.50/4 = 991.12, less one 90 degree bend (db 10, bend dia 60): 2x(30+10) - pi/2 x 35 = 25.02 -> 966.10.
+        // Count: 2 x (floor((1200 - 50) / 200) + 1) = 12.
+        val top = entries.first { it.barMark == "02" }
+        assertEquals(966.10, top.totalLengthPerBar, 0.05)
+        assertEquals(12, top.count)
+        // Landing bar: 100 + 1475 + 100 less two bends (db 12, bend dia 72): 2 x (36+12) - pi/2 x 42 = 30.03 each -> 1614.95; count 6.
+        val landing = entries.first { it.barMark == "05" }
+        assertEquals(1614.95, landing.totalLengthPerBar, 0.05)
+        assertEquals(6, landing.count)
+    }
+
+    @Test
     fun `tank bbs counts wall faces and both base directions`() {
         val result = TankResult(
             type = TankType.UNDERGROUND,

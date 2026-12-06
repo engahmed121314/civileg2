@@ -58,6 +58,10 @@ class StairViewModel @Inject constructor(
     @Volatile var cageHeightMm: Double? = null
     @Volatile var cageLengthMm: Double? = null
     @Volatile var cageSpacingMm: Double? = null
+    /** Step bar and cage bar sizes (mm), user inputs; null = blank, so no schedule row and no size label. */
+    @Volatile var stepBarDiaMm: Double? = null
+    @Volatile var stepBarSpacingMm: Double? = null
+    @Volatile var cageDiaMm: Double? = null
 
     fun calculateStairPro(
         type: CalculatorEngine.StairType,
@@ -75,12 +79,16 @@ class StairViewModel @Inject constructor(
         landingLengthMm: Double? = null, landingWidthMm: Double? = null, landingThicknessMm: Double? = null,
         manualMainDia: Int? = null, manualMainSpacing: Double? = null, manualTopDia: Int? = null, manualTopSpacing: Double? = null,
         beam: com.civileg.app.utils.ElementDxfDrawings.StairBeam? = null,
-        cageHeightMm: Double? = null, cageLengthMm: Double? = null, cageSpacingMm: Double? = null
+        cageHeightMm: Double? = null, cageLengthMm: Double? = null, cageSpacingMm: Double? = null,
+        stepBarDiaMm: Double? = null, stepBarSpacingMm: Double? = null, cageDiaMm: Double? = null
     ) {
         beamSupport = beam
         this.cageHeightMm = cageHeightMm
         this.cageLengthMm = cageLengthMm
         this.cageSpacingMm = cageSpacingMm
+        this.stepBarDiaMm = stepBarDiaMm
+        this.stepBarSpacingMm = stepBarSpacingMm
+        this.cageDiaMm = cageDiaMm
         InputGuard.positive("span", span)
         InputGuard.positive("riser", riser)
         InputGuard.positive("tread", tread)
@@ -128,6 +136,12 @@ class StairViewModel @Inject constructor(
         }
     }
 
+    companion object {
+        /** Shown when an export or a save is asked for a result the engine never computed. */
+        const val CALCULATION_FAILED_REFUSAL =
+            "This calculation failed, so there is nothing to export or save."
+    }
+
     /** Drop the current result (inputs changed or a new attempt started). */
     fun clearResult() {
         _result.value = null
@@ -142,7 +156,11 @@ class StairViewModel @Inject constructor(
     }
 
     fun saveStair(projectId: Long, name: String, result: CalculatorEngine.StairResult) {
-        if (!com.civileg.app.utils.StairResultGate.isDesignUsable(result.analysisStatus)) return
+        if (!com.civileg.app.utils.StairResultGate.isDesignUsable(result)) {
+            // Only a failed calculation is told why: a case the lane does not carry is already explained on the page.
+            if (result.calculationFailed) _error.value = CALCULATION_FAILED_REFUSAL
+            return
+        }
         viewModelScope.launch {
             repository.saveStairDesign(projectId, name, result)
         }
@@ -157,7 +175,11 @@ class StairViewModel @Inject constructor(
     /** Standalone DXF sheet for the current stair design (null when no result). */
     fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
         val currentResult = _result.value ?: return null
-        if (!com.civileg.app.utils.StairResultGate.isDesignUsable(currentResult.analysisStatus)) return null
+        if (!com.civileg.app.utils.StairResultGate.isDesignUsable(currentResult)) return null
+        // The cantilever step has no sheet yet: its section is not the flight section, and drawing a
+        // flight for a cantilever would show a member the design does not have.
+        if (currentResult.type == CalculatorEngine.StairType.CANTILEVER ||
+            currentResult.type == CalculatorEngine.StairType.SPIRAL) return null
         // Same geometry as CalculatorEngine.designStaircase: span in metres, riser and tread in mm.
         val geometry = StairFlightGeometry.from(currentResult.span, currentResult.riser, currentResult.tread)
         val pdfCover = when (currentResult.code) {
@@ -188,12 +210,19 @@ class StairViewModel @Inject constructor(
             stepCageHeightMm = cageHeightMm ?: 0.0,
             stepCageLengthMm = cageLengthMm ?: 0.0,
             stepCageSpacingMm = cageSpacingMm ?: 0.0,
+            stepBarDiaMm = stepBarDiaMm ?: 0.0,
+            stepBarSpacingMm = stepBarSpacingMm ?: 0.0,
+            stepCageDiaMm = cageDiaMm ?: 0.0,
+            topExtensionMm = barOf(currentResult.flightTopRebar).first.let { d ->
+                if (d > 0.0) com.civileg.app.domain.calculations.utils.StairTopBar.extensionMm(
+                    kotlin.math.hypot(geometry.runMm, geometry.riseMm), d, currentResult.fcu, currentResult.fy) else 0.0
+            },
             reviewNotes = listOfNotNull(
                 "REVIEW ONLY - NOT A FABRICATION DETAIL",
                 currentResult.documentaryBasisLabel,
                 "Detailing layout after the design reference (practice, not a code requirement)",
-                "Top bars: size from ECP 203-2025 Eq. 6-2, extension L/4 derived (practice)",
-                "Landing bars: preliminary one-way strip, minimum steel ratio per ECP 6-2-1-3-2 item 1. Step bars per the design reference, diameter taken equal to the secondary bar (assumption)", "Hooks, bends, cut lengths: SBC 304-CR-2018 Tables 25.3.1.2 (ECP 203-2025 pages pending); weights PRELIMINARY, steel cost NOT ISSUED",
+                "Top bars: size from ECP 203-2025 Eq. 6-2, extension = larger of L/4 and the ECP 4-2-5-1 development length",
+                "Landing bars: one-way strip per ECP 4-2-1-2 and 6-2-1-3-2. Step bars and stirrup cage: diameter and spacing are user inputs", "Hooks, bends, cut lengths: SBC 304-CR-2018 Tables 25.3.1.2 (ECP 203-2025 pages pending); weights PRELIMINARY, steel cost NOT ISSUED",
                 "Overall height dimension = total rise + waist thickness",
                 beamSupport?.let { "Supporting beam: stirrup size and spacing are user inputs, not designed; stirrup hook per SBC 304-CR-2018 Table 25.3.2; shape after the design reference" },
                 currentResult.barMaterialClassification
@@ -206,6 +235,15 @@ class StairViewModel @Inject constructor(
 
     /** Export just the CAD drawing (no PDF) for the current design. */
     fun exportToDxf(context: android.content.Context, onComplete: (java.io.File?) -> Unit = {}) {
+        val currentResult = _result.value
+        // Refuse here as well as in buildDxfDrawing: the guard at the export call is the one that survives a
+        // change to the builder.
+        if (currentResult != null && !com.civileg.app.utils.StairResultGate.isDesignUsable(currentResult)) {
+            if (currentResult.calculationFailed) _error.value = CALCULATION_FAILED_REFUSAL
+            pendingDrawingBitmap = null
+            onComplete(null)
+            return
+        }
         com.civileg.app.utils.DxfQuickExport.export(
             context = context,
             drawing = buildDxfDrawing(),
@@ -217,7 +255,12 @@ class StairViewModel @Inject constructor(
 
     fun exportToPdf(context: android.content.Context, onComplete: (java.io.File?) -> Unit) {
         val currentResult = _result.value ?: return
-        if (!com.civileg.app.utils.StairResultGate.isDesignUsable(currentResult.analysisStatus)) { onComplete(null); return }
+        if (!com.civileg.app.utils.StairResultGate.isDesignUsable(currentResult)) {
+            if (currentResult.calculationFailed) _error.value = CALCULATION_FAILED_REFUSAL
+            pendingDrawingBitmap = null
+            onComplete(null)
+            return
+        }
         viewModelScope.launch {
             _isExporting.value = true
             try {
@@ -277,7 +320,9 @@ class StairViewModel @Inject constructor(
                     )
                     val resultsMap = mapOf(
                         "Analysis status" to currentResult.analysisStatus.name,
-                        "Code acceptance" to "INCOMPLETE: not an accepted construction design",
+                        "Code acceptance" to if (currentResult.codeAcceptanceComplete)
+                            "COMPLETE: every check this page runs passed and nothing was left out"
+                        else "INCOMPLETE: a check did not pass, or part of the design was not produced",
                         "Qualification notes" to currentResult.qualificationNotes.joinToString("; "),
                         "Top / landing steel" to "Not designed",
                         "Moment Mu" to "${String.format("%.2f", currentResult.mu)} kN.m",
@@ -308,7 +353,9 @@ class StairViewModel @Inject constructor(
                         incompleteReview = !currentResult.codeAcceptanceComplete,
                         includeDiagnosticDrawing = hasCapturedScreenDrawing,
                         calculationSteps = currentResult.calculationSteps,
-                        bbsEntries = BbsGenerator.generateStairBbs("ST1", currentResult, currentResult.stairWidthMm),
+                        bbsEntries = BbsGenerator.generateStairBbs("ST1", currentResult, currentResult.stairWidthMm,
+                            stepBarDiaMm = stepBarDiaMm ?: 0.0, stepBarSpacingMm = stepBarSpacingMm ?: 0.0, cageDiaMm = cageDiaMm ?: 0.0,
+                            cageSpacingMm = cageSpacingMm ?: 0.0, cageHeightMm = cageHeightMm ?: 0.0, cageLengthMm = cageLengthMm ?: 0.0),
                         boqRows = BoqEstimator.stairRows(currentResult, currentResult.stairWidthMm / 1000.0, "ST1"),
                         drawingBitmap = drawingBitmap,
                         outputPath = file.absolutePath

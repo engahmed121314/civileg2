@@ -7,7 +7,7 @@ import org.junit.Test
 
 /**
  * The adopted ECP waist is the smallest 10 mm multiple with Ln/t <= 25 / (0.40 + fy/700)
- * (ECP 203-2025 Table 4-10 with Eq 4-81, note b: the table value is DIVIDED by the factor), so
+ * (Table 4-10 with Eq 4-81, note b: the table value is DIVIDED by the factor), so
  * t = span x (0.40 + fy/700) / 25. A higher fy needs a thicker waist, never a thinner one.
  * Hand values, span 4.0 m: fy 420 -> 4000 x 1.0 / 25 = 160.0 -> 160;
  * fy 360 -> 4000 x 0.914286 / 25 = 146.3 -> 150; fy 500 -> 4000 x 1.114286 / 25 = 178.3 -> 180.

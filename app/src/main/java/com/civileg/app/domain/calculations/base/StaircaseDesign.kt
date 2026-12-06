@@ -9,7 +9,9 @@ enum class StairType(val displayName: String) {
     STRAIGHT("Straight Stair"),
     DOG_LEG("Dog-Leg / Quarter-Turn"),
     SPIRAL("Spiral Stair"),
-    OPEN_WELL("Open Well Stair")
+    OPEN_WELL("Open Well Stair"),
+    /** Steps cantilever from a wall or spine over the stair width. */
+    CANTILEVER("Cantilever Stair")
 }
 
 /**

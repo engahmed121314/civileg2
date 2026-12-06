@@ -130,18 +130,17 @@ fun ProfessionalStairDrawing(
     InputGuard.positive("slabThickness", slabThickness)
     InputGuard.positive("mainRebarDia", mainRebarDia)
 
-    // ── Code-reference annotation ──────────────────────────────────────────
-    // ECP 203-2020: stair waist slab per ECP, load per ECP 201
-    // ACI 318-19:  Chapter 7 — one-way slabs (stair waist slab)
-    // SBC 304-2018: adopts ACI provisions with SBC live load factors
-    val codeLabel = documentaryBasisLabel ?: designCode.version  // e.g. "ECP 203-2020", "ACI 318-19", "SBC 304-2018"
+    // ── Code annotation ────────────────────────────────────────────────────
+    // The waist slab is designed as a one-way slab on the selected code's rules, and the loads use
+    // that code's load factors.
+    val codeLabel = documentaryBasisLabel ?: designCode.version
     // ── Responsive config ──────────────────────────────────────────────────
     val cfg = drawingDimensionsConfig()
 
     val dwgMainFmt = stringResource(R.string.st_dwg_main)
     val dwgDistFmt = stringResource(R.string.st_dwg_dist)
-    // The 10 phi end hook is the ECP 203-2025 Fig 4-24 rule (the design reference). No hook rule is verified for ACI or SBC,
-    // so hooks are drawn and described only on ECP drawings.
+    // The 10 phi end hook is the Fig 4-24 rule. No hook rule is verified for the other codes,
+    // so hooks are drawn and described only where the selected code carries that rule.
     val hooksVerified = designCode == DesignCode.ECP
     val dwgNotBars = stringResource(R.string.st_dwg_not_bars)
     val dwgFooterFmt = stringResource(R.string.st_dwg_footer)
@@ -383,8 +382,8 @@ private fun DrawScope.drawStairFlightSection(
         val off = (cover + mainRebarDia / 2.0).toFloat() * scale.coerceAtLeast(0.01f)
         val offPx = max(off, 4f)
         drawLine(RebarBlue, along(offPx, 0f), along(offPx, 1f), strokeWidth = max(mainRebarDia.toFloat() * scale, 3f), cap = StrokeCap.Round)
-        // End hooks: main bar bent up into both supports (the design reference), 90 deg, extension 10 phi
-        // (ECP 203-2025 Fig 4-24, printed 4-54). Drawn along the slab normal toward the top face, at least 6 px.
+        // End hooks: main bar bent up into both supports, 90 deg, extension 10 phi
+        // (Fig 4-24). Drawn along the slab normal toward the top face, at least 6 px.
         val hookPx = max(10f * mainRebarDia.toFloat() * scale, 6f)
         if (hooksVerified) for (f in floatArrayOf(0f, 1f)) {
             val h0 = along(offPx, f)
@@ -411,7 +410,7 @@ private fun DrawScope.drawStairFlightSection(
     }
     if (topRebarDia > 0 && topRebarSpacing > 0) {
         // Extra (top) bars at the upper support: no extension length is drawn. The engine does not compute it
-        // (ECP 203-2025 4-2-5-3-2, printed 4-56), so the former 22 percent stub was invented. Leader to the support only.
+        // (clause 4-2-5-3-2), so the former 22 percent stub was invented. Leader to the support only.
         val offPx = max(t - (cover + topRebarDia / 2.0).toFloat() * scale, 4f)
         val p1 = along(offPx, 1.0f)
         drawLine(TopRebarBlue, p1, Offset(ex - 4f, ey - 12f), strokeWidth = 1.4f)
@@ -1170,8 +1169,8 @@ private fun DrawScope.drawPlanView(
                 strokeWidth = max(mainRebarDia.toFloat() * planScale * 0.06f, 1.2f),
                 pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 4f), 0f)
             )
-            // End hooks (the design reference: main bar bent into both supports;
-            // ECP 203-2025 Fig 4-24, printed 4-54: hook extension 10 phi). Short tick, scaled, min 4 px.
+            // End hooks (main bar bent into both supports;
+            // Fig 4-24: hook extension 10 phi). Short tick, scaled, min 4 px.
             if (hooksVerified) {
                 val hook = max(10f * mainRebarDia.toFloat() * planScale, 4f)
                 drawLine(color = RebarBlue, start = Offset(planLeft + 4f, by), end = Offset(planLeft + 4f, by + hook), strokeWidth = 1.4f)
@@ -1199,7 +1198,7 @@ private fun DrawScope.drawPlanView(
         }
     }
 
-    // Top bars: extension beyond the inflection point is ECP 203-2025 4-2-5-3-2 (printed 4-56) and is not
+    // Top bars: extension beyond the inflection point is clause 4-2-5-3-2 and is not
     // computed by the engine, so no extension length is drawn (the former L/4 was invented). Top steel is in the schedule.
 
     // ── Arrow indicating direction of ascent ─────────────────────────
@@ -1291,7 +1290,7 @@ private fun DrawScope.drawReinforcementScheduleTable(
         tableW * 0.08f,  // Mark
         tableW * 0.10f,  // Diameter
         tableW * 0.12f,  // Spacing
-        tableW * 0.28f,  // Shape (ECP 203-2025 Fig 4-24, printed 4-54; the design reference)
+        tableW * 0.28f,  // Shape (Fig 4-24)
         tableW * 0.18f,  // Length
         tableW * 0.10f,  // No.
         tableW * 0.14f   // Weight
@@ -1380,7 +1379,7 @@ private fun DrawScope.drawReinforcementScheduleTable(
             topLeft = Offset(tableLeft, currentY),
             size = Size(tableW, rowH)
         )
-        // Extension length of top bars is not computed by the engine (ECP 4-2-5 not implemented): shown as "-", no invented L/4.
+        // Extension length of top bars is not computed by the engine (clause 4-2-5 is not implemented): shown as "-", no invented L/4.
         val topBarCount = (stairWidth / topRebarSpacing).toInt().coerceAtLeast(1)
         val topBarLength = 0.0
         val topBarWeight = topBarCount * topBarLength * (topRebarDia * topRebarDia * 0.006165 / 1000.0)
