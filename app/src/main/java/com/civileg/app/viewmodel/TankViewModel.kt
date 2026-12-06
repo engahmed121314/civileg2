@@ -216,15 +216,27 @@ class TankViewModel @Inject constructor(
                     "Wall Reinforcement" to res.wallReinforcement.barString,
                     "Wall Horizontal Steel (each face)" to res.wallHorizontalBar.barString,
                     "Base Reinforcement" to res.baseReinforcement.barString,
-                    "Status" to res.safetyCheck,
+                    // The report prints this map as its results table. The verdict value carries the phrase
+                    // that is not allowed on a surface, so the row prints the page's status line instead.
+                    "Status" to res.statusLine,
                     "Utilization" to String.format("%.2f", res.utilizationRatio),
                     "Concrete Volume" to "${String.format("%.3f", res.concreteVolume)} m³",
                     "Steel (indicative ratio, not designed bars)" to "${String.format("%.1f", res.steelWeight)} kg"
                 )
                 val safetyChecks = res.safetyChecks.map { chk ->
+                    // A row outside the sourced scope reports its number and the sentence that says where the
+                    // limit comes from, never a verdict: it prints INFO, and it is excluded from the banner
+                    // and the tally. passed is false on such rows so nothing can read them as a pass.
                     GenericSafetyCheck(
-                        name = chk.name, calculated = chk.value,
-                        limit = chk.limit, unit = chk.unit, passed = chk.isSafe, notAssessed = chk.notAssessed
+                        name = chk.name,
+                        // A scope row carries no measurement; 0 / 0 would print as a number.
+                        calculated = if (chk.notAssessed && chk.value == 0.0 && chk.limit == 0.0) Double.NaN else chk.value,
+                        limit = if (chk.notAssessed && chk.value == 0.0 && chk.limit == 0.0) Double.NaN else chk.limit,
+                        unit = chk.unit,
+                        passed = if (chk.notAssessed) false else chk.isSafe,
+                        notAssessed = chk.notAssessed,
+                        informational = chk.notAssessed,
+                        reference = if (chk.notAssessed) chk.description.ifBlank { null } else null
                     )
                 }
 
