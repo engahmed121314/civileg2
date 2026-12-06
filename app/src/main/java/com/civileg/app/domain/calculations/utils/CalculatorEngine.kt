@@ -9,6 +9,7 @@ import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.SlendernessClassifier
 import com.civileg.app.domain.calculations.column.ColumnSlendernessInputs
 import com.civileg.app.domain.calculations.ecp.EcpColumnRules
+import com.civileg.app.domain.calculations.ecp.ECP2025Flexure
 import com.civileg.app.domain.calculations.aci.AISCSteelDesignEngine
 import com.civileg.app.domain.calculations.aci.SteelWindEngine
 import com.civileg.app.domain.calculations.base.RetainingWallInput
@@ -2740,6 +2741,16 @@ class CalculatorEngine @Inject constructor(
 
         val ref = if (domainCode == DesignCode.ECP) "ECP 203-2025 (footing: Eq 4-29 shear, Eq 4-44/4-46 punching on net force, Table 4-1 K limit; plan size and bearing not compared)" else codeNoteRef(domainCode)
         val pService: Double = ps
+        // The flexure step states the method the selected engine actually runs. ECPFooting resolves z from the
+        // K method (ECP2025Flexure.leverArm, capped at LEVER_ARM_CAP x d); ACIFooting and SBCFooting resolve rho
+        // from Rn with f'c = 0.8 fcu. One printed formula for every code described a method none of the three ran.
+        val flexureFormula = when (domainCode) {
+            DesignCode.ECP ->
+                "K = Mu/(fcu·b·d²), z from the K method, z ≤ ${"%.2f".format(ECP2025Flexure.LEVER_ARM_CAP)}d, As = max(Mu/(fy/γs·z), As,min)"
+            DesignCode.ACI, DesignCode.SBC ->
+                "Rn = Mu/(φ·b·d²), ρ = (0.85f'c/fy)·(1 - √(1 - 2Rn/(0.85f'c))), f'c = 0.8fcu, As = max(ρ·b·d, As,min)"
+        }
+
         val steps = listOf(
             CalculationStep(
                 stepNumber = 1, title = "Service Load and Plan Area",
@@ -2773,7 +2784,7 @@ class CalculatorEngine @Inject constructor(
             ),
             CalculationStep(
                 stepNumber = 5, title = "Flexural Steel",
-                formula = "As = M / (0.87fy·j·d)",
+                formula = flexureFormula,
                 formulaWithValues = "As,req = ${"%.0f".format(res.reinforcement.astRequired)} mm² → As,prov = ${"%.0f".format(res.reinforcement.astProvided)} mm²",
                 result = "${numBarsX}Ø${barDia} @ ${"%.0f".format(spacing)} mm", unit = "mm²",
                 codeReference = ref, isPass = res.reinforcement.isSafe,
