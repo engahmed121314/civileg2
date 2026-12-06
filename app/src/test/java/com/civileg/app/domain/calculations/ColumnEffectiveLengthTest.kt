@@ -21,8 +21,11 @@ import org.junit.Test
  *        FREE/FIXED    7000 -> 7000 mm   (k 2.00 unchanged, the end factor stands above the floor)
  *  - ECP: k = max(top, bottom) is the app's own rule - no ECP 203 clause read here tabulates k by end condition -
  *    and it is unchanged, so these pins hold.
- *  - ACI: the average clamped to [0.5, 1.0] when braced and to at least 1.0 when sway is an open item in the
- *    engine: the clause it is supposed to come from has not been read, so the numbers are untouched.
+ *  - ACI: ACI 318-14 6.6.4.4.3, read from the SBC 304-CR-18 print, permits k = 1.0 for a nonsway member and requires
+ *    at least 1.0 for a sway member. The engine takes 1.0 when braced, so one pin moves and two hold:
+ *        FIXED/FIXED   2275 -> 3500 mm   (k 0.65 -> 1.00, the clamp was the app's rule)
+ *        PINNED/PINNED 3500 -> 3500 mm   (sway, floor 1.00)
+ *        FIXED/PINNED  3500 -> 3500 mm   (sway, average 0.825 lifted to the floor)
  */
 class ColumnEffectiveLengthTest {
 
@@ -84,9 +87,11 @@ class ColumnEffectiveLengthTest {
         assertEquals(7000.0, ecp(EndCondition.FREE, EndCondition.FIXED), 1e-6)
     }
 
-    // ── ACI: unchanged, and an open item in the engine ──
-    @Test fun `ACI braced fixed-fixed averages to 0_65`() {
-        assertEquals(2275.0, aci(EndCondition.FIXED, EndCondition.FIXED), 1e-6)
+    // ── ACI: 6.6.4.4.3's permitted 1.0 for a nonsway member ──
+    @Test fun `ACI braced fixed-fixed takes 1_00, was 0_65`() {
+        // The clamp that produced 0.65 was the app's own rule, not the clause's: ACI 318-14 6.6.4.4.3 permits k = 1.0
+        // for a nonsway member, and the computed path needs beam and column stiffnesses this page does not take.
+        assertEquals(3500.0, aci(EndCondition.FIXED, EndCondition.FIXED), 1e-6)
     }
 
     @Test fun `ACI pinned-pinned is sway so k is not below 1_00`() {
