@@ -1873,6 +1873,13 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
                     ResultRow("Capacity", "%.1f kN".format(p.shearCapacity), bold = true)
                     ResultRow("Utilization", "%.2f".format(p.utilizationRatio))
                     ResultRow("Check passed?", if (p.isSafe) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
+                    // SBC 304-CR-2018 18.14.5.1 is a drift-ratio test on a slab-column connection, and this
+                    // page takes no drift ratio. The line names the clause, the threshold and the missing input.
+                    if (form.slabCode == DesignCode.SBC &&
+                        (form.slabKind == SlabKind.FLAT_PLATE || form.slabKind == SlabKind.FLAT_SLAB)) {
+                        AppTextBlock(stringResource(R.string.sbc_slab_18_14_5_1_drift),
+                            style = MaterialTheme.typography.bodySmall)
+                    }
                 }
             }
         }
