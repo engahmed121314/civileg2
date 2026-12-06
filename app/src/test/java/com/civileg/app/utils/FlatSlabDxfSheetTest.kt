@@ -67,8 +67,14 @@ class FlatSlabDxfSheetTest {
         )
         assertTrue("DXF must be ASCII only", dxf.all { it.code < 128 })
         val total = String.format(Locale.US, "%.2f", entries.sumOf { it.totalWeightKg })
-        assertTrue("missing schedule banner", dxf.contains("BAR BENDING SCHEDULE (BBS)"))
-        assertTrue("missing schedule total", dxf.contains("TOTAL STEEL WEIGHT = $total kg"))
+        // The total belongs to the schedule block: it must sit after the banner and be printed once, not appear
+        // anywhere on the sheet where another table could carry it.
+        val banner = "BAR BENDING SCHEDULE (BBS)"
+        val bannerAt = dxf.indexOf(banner)
+        assertTrue("missing schedule banner", bannerAt >= 0)
+        val totalLine = "TOTAL STEEL WEIGHT = $total kg"
+        assertTrue("missing schedule total", dxf.indexOf(totalLine) > bannerAt)
+        assertEquals("the total is printed once", 1, dxf.split(totalLine).size - 1)
         assertEquals("schedule must be drawn once, on the sheet", 1, dxf.split("BAR BENDING SCHEDULE (BBS)").size - 1)
     }
 }

@@ -20,7 +20,15 @@ class FlatSlabWarningExportTest {
         assertEquals("one English string per warning", warnings.size, warningsEn.size)
         val exported = exportWarnings(warnings, warningsEn)
         assertEquals("the export keeps every warning", warnings.size, exported.size)
-        assertTrue("expected the $mustContain warning in $exported", exported.any { it.contains(mustContain) })
+        // The warning that says this must be the same slot in both lists, not any slot: the export is parallel to the
+        // warnings, so a warning that moved to another check's slot satisfied the old any {}.
+        // The slot is looked up in warningsEn, not in warnings: exportWarnings prints warningsEn when the two lists are
+        // the same length, and warnings itself is the localized list (Arabic in the Arabic build), so an English needle
+        // in it finds nothing. The guard below checks the exported list, which is the right scope for its name; it does
+        // not claim anything about the engine's own list.
+        val at = warningsEn.indexOfFirst { it.contains(mustContain) }
+        assertTrue("no English warning carries $mustContain in $warningsEn", at >= 0)
+        assertEquals("the exported warning at the same slot", sheetAscii(warningsEn[at]), exported[at])
         assertFalse("no exported warning may carry Arabic characters: $exported",
             exported.any { w -> w.any { it.code in 0x0600..0x06FF } })
         assertFalse("the sheet is plain ASCII: $exported", exported.any { w -> w.any { it.code > 127 } })
