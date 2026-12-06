@@ -3851,11 +3851,16 @@ class CalculatorEngine @Inject constructor(
                     codeReference = ref, isPass = false, status = StepStatus.WARNING
                 )
             },
+            // Each engine sizes the horizontal steel by a different expression and records the one it used: the
+            // ratio form on ECP (the Eq 6-65 ratio when that check sized the steel, otherwise the minimum ratio),
+            // the Vs form on ordinary SBC and ACI walls, the 18.10.4.1 stress form on special and coupled ones.
+            // The row prints that recorded basis with the required and provided area per metre of wall height and
+            // the layout the engine chose. No expression is composed here.
             CalculationStep(
                 stepNumber = 5, title = "Horizontal Reinforcement",
-                formula = "Ash = Vs·s / (fy·d)",
-                formulaWithValues = "Ash = ${"%.0f".format(res.horizontalReinforcement.requiredArea)} mm² → ${res.horizontalReinforcement.barString}",
-                result = res.horizontalReinforcement.barString, unit = "mm²",
+                formula = res.horizontalBasis ?: "",
+                formulaWithValues = "Ash req = ${"%.0f".format(res.horizontalReinforcement.requiredArea)} mm²/m → ${res.horizontalReinforcement.barString}, provided ${"%.0f".format(res.horizontalReinforcement.providedArea)} mm²/m",
+                result = res.horizontalReinforcement.barString, unit = "mm²/m",
                 codeReference = ref
             ),
             CalculationStep(

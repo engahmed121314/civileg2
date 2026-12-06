@@ -54,6 +54,12 @@ class SBCShearWall : ShearWallDesign {
         private const val RHO_H_MIN = 0.0025
         private const val RHO_V_MAX = 0.06
 
+        /** Basis of the horizontal layout, recorded with it: 11.5.4 Vs form, 18.10.4.1 stress form, or the
+         *  former Vs form that runs only when the sourced in-plane path returns nothing. */
+        internal const val HORZ_BASIS_VS = "Ash = max(\u03c1h,min, Vs,req/(fyt\u00b7d\u00b7h))\u00b7h\u00b71000"
+        internal const val HORZ_BASIS_STRESS = "Ash = \u03c1t\u00b7h\u00b71000, \u03c1t from Vn = Acv(\u03b1c\u00b7\u03bb\u221af'c + \u03c1t\u00b7fyt)"
+        internal const val HORZ_BASIS_FALLBACK = "Ash = max(\u03c1h,min, (Vu \u2212 \u03c6Vc)/(\u03c6\u00b7fyt\u00b7d))\u00b71000"
+
         // Available bar diameters (mm)
         private val BAR_DIAMETERS = listOf(10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0, 28.0, 32.0)
         private val SMALL_BAR_DIAMETERS = listOf(8.0, 10.0, 12.0, 14.0, 16.0)
@@ -140,6 +146,9 @@ class SBCShearWall : ShearWallDesign {
         // Sourced in-plane shear (SBC 304-CR-18 11.5.4 / 18.10.4). Replaces the former Shear row.
         val sbcShear = sbcWallShear(input)
         val horzRebar = sbcShear?.rebar ?: designHorizontalReinforcement(input, VcNominal, d)
+        // Recorded with the layout: the sourced in-plane path sizes the steel (11.5.4 Vs form on ordinary walls,
+        // 18.10.4.1 stress form on special and coupled ones); the former Vs form runs only if that path returns nothing.
+        val horzBasis = sbcShear?.basis ?: HORZ_BASIS_FALLBACK
         val unassessed = mutableListOf<String>()
         sbcFlex.reason?.let { unassessed.add("Flexure and axial: $it") }
         unassessed.add("Slenderness: no SBC 304 slenderness limit is applied on this page")
@@ -209,7 +218,7 @@ class SBCShearWall : ShearWallDesign {
             shearOk = sbcShear?.check?.isSafe ?: false,
             shearCapacity = Double.NaN,
             concreteShearCapacity = Double.NaN, steelShearCapacity = Double.NaN,
-            horizontalReinforcement = horzRebar,
+            horizontalReinforcement = horzRebar, horizontalBasis = horzBasis,
             slendernessOk = slenderOk, slendernessRatio = slendernessRatio,
             couplingBeamResult = couplingResult,
             concreteVolumePerStory = concreteVolPerStory, steelWeightPerStory = totalWeight,
@@ -346,7 +355,9 @@ class SBCShearWall : ShearWallDesign {
     }
 
     internal class SbcShear(
-        val rebar: RebarResult, val check: ShearWallSafetyCheck?, val note: String?, val unassessedNote: String?
+        val rebar: RebarResult, val check: ShearWallSafetyCheck?, val note: String?, val unassessedNote: String?,
+        /** The expression that sized [rebar]. */
+        val basis: String
     )
 
     /**
@@ -402,14 +413,17 @@ class SBCShearWall : ShearWallDesign {
         val note = String.format(
             "Wall shear, %s: d = 0.8 lw = %.0f mm, Vn = %.1f kN (cap %.1f kN), phi*Vn(0.75) = %.1f kN vs Vu = %.1f kN. Entered strength used as f'c, lambda = 1.",
             ref, d, vn, capVn, phiVn, vu)
+        // The expression the layout above was sized with, recorded with the bars.
+        val basis = if (ordinary) HORZ_BASIS_VS else HORZ_BASIS_STRESS
         val fails = vu > phiVn + 1e-9
         return if (ordinary) {
-            SbcShear(rebar, ShearWallSafetyCheck("Wall shear Vu <= phi Vn ($label 11.5.4)", vu, phiVn, "kN", !fails), note, null)
+            SbcShear(rebar, ShearWallSafetyCheck("Wall shear Vu <= phi Vn ($label 11.5.4)", vu, phiVn, "kN", !fails), note, null, basis)
         } else if (fails) {
-            SbcShear(rebar, ShearWallSafetyCheck("Wall shear Vu <= phi Vn ($label 18.10.4)", vu, phiVn, "kN", false), note, null)
+            SbcShear(rebar, ShearWallSafetyCheck("Wall shear Vu <= phi Vn ($label 18.10.4)", vu, phiVn, "kN", false), note, null, basis)
         } else {
             SbcShear(rebar, null, note,
-                "Wall shear (SBC 304 18.10.4 / 21.2.4.1): passes with phi = 0.75 but phi = 0.60 applies if Vn is below the shear at Mn; flexure is not checked here, so no phi is fixed")
+                "Wall shear (SBC 304 18.10.4 / 21.2.4.1): passes with phi = 0.75 but phi = 0.60 applies if Vn is below the shear at Mn; flexure is not checked here, so no phi is fixed",
+                basis)
         }
     }
 
