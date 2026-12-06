@@ -382,7 +382,6 @@ class SBCAdvancedColumn : ColumnDesign {
 
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
-        if (fcu == 40.0) warnings.add("⚠ fcu defaulting to 40 MPa — caller should specify actual value")
 
         val (b, h) = getColumnDimensions(columnType)
         val Ag = b * h
