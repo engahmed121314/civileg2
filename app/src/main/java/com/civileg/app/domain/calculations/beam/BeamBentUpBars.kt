@@ -1,0 +1,245 @@
+package com.civileg.app.domain.calculations.beam
+
+import android.os.Parcelable
+import com.civileg.app.domain.entities.DesignCode
+import kotlinx.parcelize.Parcelize
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
+import kotlin.math.sqrt
+import kotlin.math.tan
+import kotlin.math.ceil
+
+/**
+ * Bent-up (cranked) bars of a simply supported beam under a uniform ultimate load, placed by code rules only.
+ *
+ * What the codes fix:
+ *  - Shear value of a bent bar. ECP 203-2025 4-2-2-1-5: one bent location Vb = Asb fyd sin(a) (Eq 4-38);
+ *    several locations Asb/(b s) = q_sub / [fyd (sin a + cos a)] (Eq 4-35), so Vb = Asb fyd (sin a + cos a) d / s;
+ *    q_sub <= 0.24 sqrt(fcu/gc) (Eq 4-39). ACI 318 / SBC 304-CR-2018 22.5.10.6: one bar or one group bent at the same
+ *    distance Vs = Av fy sin(a) (22.5.10.6.2), several at different distances Vs = Av fy (sin a + cos a) d / s
+ *    (22.5.10.6.3 with 22.5.10.5.4); a >= 30 degrees (22.5.10.6.1). The ACI / SBC value is multiplied by phi = 0.75.
+ *  - Spacing of bent locations not above d (ECP 4-2-2-1-6).
+ *  - ECP 4-2-2-1-5 item z: every 45-degree line from mid-depth to the support face must cross a shear bar within
+ *    the effective 0.75 of its inclined length.
+ *  - Flexure. A bar may leave the bottom layer only past the point where the bars left are enough for the moment,
+ *    by the larger of d and (0.3 d + 10 db) (ECP 4-2-5-3); at least one third of the bottom bars stay straight into a
+ *    simple support (ECP 4-2-5-3 item a, SBC 304-CR-2018 9.7.3.8.1).
+ *  - Anchorage: the bent bar is developed beyond the point where it crosses mid-depth (ECP 4-2-5-2, Eq 4-66).
+ *
+ * What the codes do NOT fix, so these are app choices (stated on the result and in the report):
+ *  - Which end of the allowed range a bend takes. The bends are placed as close to the support as the incline allows
+ *    (greedy from the support), never farther than the flexural cut-off allows.
+ *  - The rise of the incline: centre of the bottom bar to centre of the top bar, h - 2 (cover + stirrup) - db.
+ *  - Angle 45 degrees (the code special case of Eq 4-37), changeable to any angle from 30 to 90.
+ *  - At least two bottom bars stay straight (the stirrup corners need them).
+ *  - Positions are measured from the support axis; no support width is input.
+ *  - Stirrups are NOT reduced for the bent bars. The bent bars are an added capacity, shown separately.
+ * No hook or bend allowance is in any length here.
+ */
+object BeamBentUpBars {
+
+    enum class Status { DESIGNED, NONE_POSSIBLE, NOT_APPLICABLE }
+
+    @Parcelize
+    data class BentBar(
+        /** 1 = nearest the support. */
+        val index: Int,
+        /** Distance of the start of the incline (leaves the bottom layer) from the support axis, mm. */
+        val startMm: Double,
+        /** Distance where the incline crosses mid-depth, mm. */
+        val midDepthMm: Double,
+        /** Distance where the incline reaches the top bar level, mm. */
+        val endMm: Double,
+        /** Farthest the bend may start from the support for the bars left to carry the moment, mm. */
+        val latestStartForFlexureMm: Double
+    ) : Parcelable
+
+    @Parcelize
+    data class Result(
+        val status: Status = Status.NOT_APPLICABLE,
+        /** Plain reason when no bent bar results; empty when designed. */
+        val reason: String = "",
+        val bentBars: List<BentBar> = emptyList(),
+        val barDiaMm: Double = 0.0,
+        val barAreaMm2: Double = 0.0,
+        val angleDeg: Double = 45.0,
+        val riseMm: Double = 0.0,
+        val runMm: Double = 0.0,
+        /** Spacing limit between bent locations used, mm. */
+        val spacingLimitMm: Double = 0.0,
+        /** Largest actual spacing between bent locations, 0 when there is one location. */
+        val spacingUsedMm: Double = 0.0,
+        /** Bars that stay straight into the support. */
+        val straightBars: Int = 0,
+        /** Shear carried by the bent bars at one support, kN (phi included for ACI / SBC). */
+        val shearKn: Double = 0.0,
+        val shearStressMpa: Double = 0.0,
+        val shearCapKn: Double = 0.0,
+        val capGoverned: Boolean = false,
+        val formula: String = "",
+        /** Development length of the bent bar, mm (Ld of the beam engine, top bar). */
+        val anchorageRequiredMm: Double = 0.0,
+        /** Length from the first mid-depth crossing back to the support axis, mm. */
+        val anchorageToAxisMm: Double = 0.0,
+        /** What must still be found past the support axis (bearing or a bend into the support), mm. */
+        val anchorageBeyondAxisMm: Double = 0.0,
+        val stirrupsReduced: Boolean = false,
+        val reference: String = ""
+    ) : Parcelable
+
+    data class Input(
+        val code: DesignCode,
+        val fcu: Double, val fy: Double,
+        val b: Double, val h: Double, val d: Double,
+        val cover: Double, val stirrupDia: Double,
+        val barDia: Double, val bottomBars: Int,
+        /** Ultimate uniform load, kN/m. */
+        val wu: Double,
+        /** Span, m. */
+        val spanM: Double,
+        /** Development length of the bar in tension, mm, from the beam engine of the code. */
+        val developmentLengthMm: Double,
+        val angleDeg: Double = 45.0
+    )
+
+    private const val GAMMA_C = 1.5
+    private const val GAMMA_S = 1.15
+    private const val PHI_ACI = 0.75
+
+    private fun fyd(code: DesignCode, fy: Double) =
+        if (code == DesignCode.ECP) minOf(fy, 420.0) / GAMMA_S else minOf(fy, 420.0)
+
+    /** Moment of resistance of [bars] bars, kN.m: the engine's own rectangular-block capacity (see CalculatorEngine.capacityOf). */
+    internal fun momentCapacityKnM(i: Input, bars: Int): Double {
+        val ast = bars * PI / 4.0 * i.barDia * i.barDia
+        return if (i.code == DesignCode.ECP) {
+            val fs = i.fy / GAMMA_S
+            val a = ast * fs / (0.67 * i.fcu / GAMMA_C * i.b)
+            ast * fs * (i.d - a / 2.0).coerceAtLeast(0.1 * i.d) / 1e6
+        } else {
+            val a = ast * i.fy / (0.85 * 0.8 * i.fcu * i.b)
+            0.9 * ast * i.fy * (i.d - a / 2.0).coerceAtLeast(0.1 * i.d) / 1e6
+        }
+    }
+
+    /**
+     * Distance from the support axis, m, at which M(x) = R x - w x^2 / 2 reaches [mcap] kN.m; the bars that give [mcap]
+     * are enough from this point to the support. At midspan (L/2) when [mcap] covers the maximum moment.
+     */
+    internal fun cutoffDistanceM(wu: Double, spanM: Double, mcap: Double): Double {
+        val r = wu * spanM / 2.0
+        val disc = r * r - 2.0 * wu * mcap
+        return if (disc <= 0.0) spanM / 2.0 else (r - sqrt(disc)) / wu
+    }
+
+    fun notApplicable(reason: String) = Result(status = Status.NOT_APPLICABLE, reason = reason)
+
+    fun design(i: Input): Result {
+        val ref = if (i.code == DesignCode.ECP)
+            "ECP 203-2025 4-2-2-1-4-1, 4-2-2-1-5 (Eq 4-35 to 4-39), 4-2-2-1-6, 4-2-5-2, 4-2-5-3"
+        else
+            (if (i.code == DesignCode.SBC) "SBC 304-CR-2018" else "ACI 318") + " 22.5.10.6, 9.7.6.2, 9.7.3.8.1"
+        if (i.angleDeg < 30.0 || i.angleDeg > 90.0) return notApplicable("Bend angle must be 30 to 90 degrees.")
+        if (i.bottomBars < 3) return Result(Status.NONE_POSSIBLE, "Fewer than 3 bottom bars: at least 2 stay straight and one third stay into the support, so no bar is free to bend.", reference = ref)
+        if (i.wu <= 0.0 || i.spanM <= 0.0) return notApplicable("No uniform load to place the bends against.")
+
+        val n = i.bottomBars
+        val straightMin = max(ceil(n / 3.0).toInt(), 2)
+        val maxBent = n - straightMin
+        if (maxBent < 1) return Result(Status.NONE_POSSIBLE, "No bottom bar is free to bend.", straightBars = n, reference = ref)
+
+        val alpha = Math.toRadians(i.angleDeg)
+        val rise = i.h - 2.0 * (i.cover + i.stirrupDia) - i.barDia
+        if (rise <= 0.0) return Result(Status.NONE_POSSIBLE, "Section too shallow for an inclined bar.", reference = ref)
+        val run = rise / tan(alpha)
+        val ext = max(i.d, 0.3 * i.d + 10.0 * i.barDia)
+        // Spacing between bent locations: d; at 45 degrees also the effective-length test of item z (0.75 of the incline, i.e. 0.75 rise along the axis).
+        val gap = if (i.angleDeg == 45.0) min(i.d, 0.75 * rise) else i.d
+        val firstLimit = i.d
+        val spanMm = i.spanM * 1000.0
+
+        // Farthest crossing of mid-depth allowed by flexure for the bar whose removal leaves [left] bars.
+        fun latestMid(left: Int): Double =
+            cutoffDistanceM(i.wu, i.spanM, momentCapacityKnM(i, left)) * 1000.0 - ext - run / 2.0
+
+        fun place(count: Int): List<Double>? {
+            val mids = ArrayList<Double>()
+            for (j in 1..count) {
+                val left = n - count + j - 1
+                val x = min(if (j == 1) firstLimit else mids.last() + gap, latestMid(left))
+                if (j == 1 && x < run / 2.0) return null
+                if (j > 1 && (x - mids.last() > gap + 1e-9 || x < mids.last())) return null
+                if (x > spanMm / 2.0) return null
+                mids.add(x)
+            }
+            return mids
+        }
+        val area0 = PI / 4.0 * i.barDia * i.barDia
+        val fyd0 = fyd(i.code, i.fy)
+        val phi0 = if (i.code == DesignCode.ECP) 1.0 else PHI_ACI
+        val capKn0 = (if (i.code == DesignCode.ECP) 0.24 * sqrt(i.fcu / GAMMA_C) else phi0 * 0.25 * sqrt(0.8 * i.fcu)) * i.b * i.d / 1000.0
+        fun rawKn(mids: List<Double>): Double {
+            val sa = sin(alpha)
+            if (mids.size == 1) return phi0 * area0 * fyd0 * sa / 1000.0
+            val sp = mids.zipWithNext { p, q -> q - p }.maxOrNull() ?: return 0.0
+            return if (sp <= 0.0) 0.0 else phi0 * area0 * fyd0 * (sa + cos(alpha)) * i.d / sp / 1000.0
+        }
+        // Bend only as many bars as the code value needs: the fewest that reach the Eq 4-39 / 22.5 limit, else the most that fit.
+        var chosenMids: List<Double>? = null
+        for (count in 1..maxBent) {
+            val m = place(count) ?: continue
+            chosenMids = m
+            if (rawKn(m) >= capKn0) break
+        }
+        val chosen: List<BentBar> = chosenMids?.let { mids ->
+            val count = mids.size
+            mids.mapIndexed { idx, x ->
+                val left = n - count + (idx + 1) - 1
+                BentBar(idx + 1, x + run / 2.0, x, x - run / 2.0, latestMid(left) + run / 2.0)
+            }
+        } ?: emptyList()
+        val area = PI / 4.0 * i.barDia * i.barDia
+        if (chosen.isEmpty()) {
+            return Result(
+                Status.NONE_POSSIBLE,
+                "No bar can be bent: the bars left would not carry the moment where the incline would have to start, or the incline would pass the support axis.",
+                barDiaMm = i.barDia, barAreaMm2 = area, angleDeg = i.angleDeg, riseMm = rise, runMm = run,
+                spacingLimitMm = gap, straightBars = n, reference = ref
+            )
+        }
+
+        val fyd = fyd(i.code, i.fy)
+        val sinA = sin(alpha)
+        val cosA = cos(alpha)
+        val spacings = chosen.zipWithNext { a, c -> c.midDepthMm - a.midDepthMm }
+        val sUsed = spacings.maxOrNull() ?: 0.0
+        val phi = if (i.code == DesignCode.ECP) 1.0 else PHI_ACI
+        val vSingle = area * fyd * sinA / 1000.0
+        val vMulti = if (sUsed > 0.0) area * fyd * (sinA + cosA) * i.d / sUsed / 1000.0 else 0.0
+        val vRaw = phi * (if (chosen.size == 1) vSingle else vMulti)
+        val capStress = if (i.code == DesignCode.ECP) 0.24 * sqrt(i.fcu / GAMMA_C) else phi * 0.25 * sqrt(0.8 * i.fcu)
+        val capKn = capStress * i.b * i.d / 1000.0
+        val v = min(vRaw, capKn)
+        val formula = if (i.code == DesignCode.ECP) {
+            if (chosen.size == 1) "Vb = Asb fyd sin a (Eq 4-38), Asb = %.0f mm2, fyd = %.1f MPa, a = %.0f deg".format(area, fyd, i.angleDeg)
+            else "Vb = Asb fyd (sin a + cos a) d / s (Eq 4-35), s = %.0f mm; q_sub <= 0.24 sqrt(fcu/gc) (Eq 4-39)".format(sUsed)
+        } else {
+            if (chosen.size == 1) "phi Vs = phi Av fy sin a (22.5.10.6.2), Av = %.0f mm2, a = %.0f deg".format(area, i.angleDeg)
+            else "phi Vs = phi Av fy (sin a + cos a) d / s (22.5.10.6.3), s = %.0f mm".format(sUsed)
+        }
+        val anchToAxis = chosen.first().midDepthMm
+        return Result(
+            status = Status.DESIGNED, bentBars = chosen,
+            barDiaMm = i.barDia, barAreaMm2 = area, angleDeg = i.angleDeg, riseMm = rise, runMm = run,
+            spacingLimitMm = gap, spacingUsedMm = sUsed, straightBars = n - chosen.size,
+            shearKn = v, shearStressMpa = v * 1000.0 / (i.b * i.d), shearCapKn = capKn, capGoverned = vRaw > capKn,
+            formula = formula,
+            anchorageRequiredMm = i.developmentLengthMm, anchorageToAxisMm = anchToAxis,
+            anchorageBeyondAxisMm = max(0.0, i.developmentLengthMm - anchToAxis),
+            stirrupsReduced = false, reference = ref
+        )
+    }
+}

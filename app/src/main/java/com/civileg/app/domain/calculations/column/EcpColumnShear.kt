@@ -14,17 +14,17 @@ import kotlinx.parcelize.Parcelize
  * says so wherever this result is printed.
  *
  * Every number below carries its clause:
- *  - q_u = Q_u / (b·d)                                        Eq [4-24], p. 4-17
- *  - q_umax = 0.70 √(f_cu/γ_c)                                Eq [4-27], p. 4-18 (Table 4-3)
- *  - q_cu(cracked) = 0.12 √(f_cu/γ_c)                         Eq [4-30], p. 4-21
- *  - δ_c = 1 + 0.07 (P_u/A_c) <= 1.5, compression             Eq [4-31], p. 4-21
- *  - q_su = q_u − q_cu(cracked)                               Eq [4-33], p. 4-21
- *  - A_st/(b·s) = q_su / (f_y/γ_s)                            Eq [4-34], p. 4-22
- *  - μ_min = 0.4/f_y, and not below 0.15% (f_y 240) or 0.10% (high-grade deformed)  Eq [4-40] and its list, p. 4-23
+ *  - q_u = Q_u / (b·d)                                        Eq [4-24]
+ *  - q_umax = 0.70 √(f_cu/γ_c)                                Eq [4-27] (Table 4-3)
+ *  - q_cu(cracked) = 0.12 √(f_cu/γ_c)                         Eq [4-30]
+ *  - δ_c = 1 + 0.07 (P_u/A_c) <= 1.5, compression             Eq [4-31]
+ *  - q_su = q_u − q_cu(cracked)                               Eq [4-33]
+ *  - A_st/(b·s) = q_su / (f_y/γ_s)                            Eq [4-34]
+ *  - μ_min = 0.4/f_y, and not below 0.15% (f_y 240) or 0.10% (high-grade deformed)  Eq [4-40] and its list
  *
  * Q_u is the shear force on the section. A slanted column's vertical load puts Nv·sin(theta) across the section, and an
  * entered horizontal force would put its own component on the same section; they are components of one section shear, so
- * they belong in one force before q_u is formed - not in two separate checks. 4-2-4-1-1 (p. 4-17) says the shear force
+ * they belong in one force before q_u is formed - not in two separate checks. 4-2-4-1-1 says the shear force
  * to design for is the largest shear force at the section, which is that single force; it does not itself address two
  * components, so the vector sum is the reading stated here and on the page.
  */
@@ -84,7 +84,7 @@ object EcpColumnShear {
         val deltaC = minOf(1.5, 1.0 + 0.07 * axialStress)                          // Eq [4-31]
         val qCu = qCuCracked * deltaC
 
-        val ratioFloor = if (fyMpa <= 240.0) 0.0015 else 0.0010                    // 4-2-4-1-6, p. 4-23
+        val ratioFloor = if (fyMpa <= 240.0) 0.0015 else 0.0010                    // 4-2-4-1-6
         val muMin = maxOf(0.4 / fyMpa, ratioFloor)                                 // Eq [4-40]
         val minimum = muMin * widthMm                                              // A_st/s >= μ_min · b
 

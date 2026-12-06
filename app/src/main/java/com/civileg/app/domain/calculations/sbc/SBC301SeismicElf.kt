@@ -1,4 +1,5 @@
 package com.civileg.app.domain.calculations.sbc
+import com.civileg.app.domain.calculations.base.SeismicVerticalDistribution
 
 import kotlin.math.max
 import kotlin.math.min
@@ -181,12 +182,8 @@ object SbcSeismic301 {
         }
     }
 
-    /** Eq 12-23 exponent, 12.8.3. */
-    fun kExponent(t: Double): Double = when {
-        t <= 0.5 -> 1.0
-        t >= 2.5 -> 2.0
-        else -> 1.0 + (t - 0.5) / 2.0
-    }
+    /** Eq 12-23 exponent, 12.8.3. One implementation for every code path: [SeismicVerticalDistribution]. */
+    fun kExponent(t: Double): Double = SeismicVerticalDistribution.kExponent(t)
 
     /** Table 12-8, "all other structures" row. The full table with every row is [SbcDriftStructureType]. */
     fun allowableDriftRatioAllOthers(risk: SbcRiskCategory): Double = when (risk) {

@@ -1,0 +1,47 @@
+name: Export Guard Checks
+
+# The guards stay on every push and every PR, including docs-only ones, which
+# is why they live here and not in android.yml (that workflow ignores docs).
+on:
+  push:
+    branches: [ "master" ]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: guards-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  guards:
+    name: Export Guard Checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.10'
+
+      - name: Install ezdxf
+        run: pip install ezdxf
+
+      - name: Run Arabic PDF export guard
+        run: python tools/guards/no_arabic_in_exports.py
+
+      - name: Run contrast + theme guard
+        run: python -I tools/guards/contrast_check.py .
+
+      - name: Run DXF validator
+        run: python tools/guards/dxf_validate.py tools/
+
+      - name: Run duplicate-engine guard (Phase 2 single source of truth)
+        run: python tools/guards/no_duplicate_engines.py
+
+      - name: Run page-citation guard (no page numbers in the app or the code)
+        run: python tools/guards/no_page_citations.py
