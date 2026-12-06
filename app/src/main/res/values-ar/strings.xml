@@ -792,6 +792,7 @@
     <string name="fs_bot_as">مساحة الحديد السفلي</string>
     <string name="fs_width">العرض</string>
     <string name="fs_punching_shear">قص الثقب</string>
+    <string name="fs_moment_transfer_waiver">نقل العزوم (ECP 203-2025 6-2-5-7-2)</string>
     <string name="fs_perimeter">المحيط الحرج bo</string>
     <string name="fs_shear_reinf">تسليح القص</string>
     <string name="fs_deflection">الترخيم</string>
