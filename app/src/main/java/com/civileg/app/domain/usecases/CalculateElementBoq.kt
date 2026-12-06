@@ -74,6 +74,7 @@ class CalculateElementBoq @Inject constructor() {
         depth: Double,      // mm
         span: Double,       // m
         flexureResult: ReinforcementResult,
+        topFlexureResult: ReinforcementResult,   // the top (hogging / compression) bars: required, so a caller cannot leave them out
         shearResult: ShearReinforcementResult,
         prices: MaterialPrices
     ): List<BoqItem> {
@@ -92,11 +93,15 @@ class CalculateElementBoq @Inject constructor() {
         val concreteVolume = width * depth * spanMm / 1e9
         items += concreteItem("BEAM_CONC_001", "Beam ${width.toInt()}×${depth.toInt()}mm, L=${span}m", concreteVolume, prices.concretePerM3, "V = b × h × L")
 
-        // 2. الحديد الرئيسي (السفلي + العلوي إن وجد)
+        // 2. الحديد الرئيسي: السفلي ثم العلوي، كلٌّ ببنده (the top bars are priced too; a beam's steel is bottom + top)
         val wasteFactor = 1.10 // Beams typically have higher lap waste (10%)
         val mainSteelWeight = flexureResult.astProvided * spanMm * 7850.0 / 1e12 * wasteFactor
         if (flexureResult.numberOfBars > 0) {
-            items += steelItem("BEAM_REINF_001", "Main bars Ø${flexureResult.barDiameter.toInt()}mm (Incl. 10% lap/waste)", mainSteelWeight, prices.steelPerTon)
+            items += steelItem("BEAM_REINF_001", "Bottom bars Ø${flexureResult.barDiameter.toInt()}mm (Incl. 10% lap/waste)", mainSteelWeight, prices.steelPerTon)
+        }
+        val topSteelWeight = topFlexureResult.astProvided * spanMm * 7850.0 / 1e12 * wasteFactor
+        if (topFlexureResult.numberOfBars > 0) {
+            items += steelItem("BEAM_REINF_002", "Top bars Ø${topFlexureResult.barDiameter.toInt()}mm (Incl. 10% lap/waste)", topSteelWeight, prices.steelPerTon)
         }
 
         // 3. الكانات

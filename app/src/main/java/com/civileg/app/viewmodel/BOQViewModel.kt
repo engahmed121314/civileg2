@@ -249,7 +249,12 @@ if (spanX > 0 && spanY > 0 && thickness > 0 && mainDia > 0 && mainSpacing > 0 &&
                                         // Sweep: no invented bars. A branch that substitutes a bar size or spacing when the saved
                     // input has no rebar keys shows steel the engine never designed; missing keys now return
                     // empty and the aggregate fallback (the saved design's own totals) answers instead.
-if (w > 0 && d > 0 && span > 0 && mainDia > 0 && stirDia > 0 && stirSp > 0 && tieDia > 0 && tieSp > 0 && astProvided > 0) {
+// The top bars must be saved too: a saved beam that has no top-steel key is not swept in detail, because a missing key
+                    // would read as "no top bars" and under-report. The saved totals answer instead. (No writer saves these keys today.)
+                    val topDia = input.optDouble("topDia", 0.0)
+                    val topBars = input.optInt("topBars", 0)
+                    val astTopProvided = input.optDouble("astTopProvided", 0.0)
+if (input.has("astTopProvided") && w > 0 && d > 0 && span > 0 && mainDia > 0 && stirDia > 0 && stirSp > 0 && tieDia > 0 && tieSp > 0 && astProvided > 0) {
                         calculateElementBoq.calculateBeamBoq(
                             w, d, span,
                             ReinforcementResult(
@@ -257,6 +262,16 @@ if (w > 0 && d > 0 && span > 0 && mainDia > 0 && stirDia > 0 && stirSp > 0 && ti
                                 astProvided = astProvided,
                                 barDiameter = mainDia,
                                 numberOfBars = mainBars,
+                                tiesDiameter = tieDia,
+                                tiesSpacing = tieSp,
+                                isSafe = true,
+                                utilizationRatio = 0.5
+                            ),
+                            ReinforcementResult(
+                                astRequired = astTopProvided,
+                                astProvided = astTopProvided,
+                                barDiameter = topDia,
+                                numberOfBars = topBars,
                                 tiesDiameter = tieDia,
                                 tiesSpacing = tieSp,
                                 isSafe = true,
@@ -489,6 +504,7 @@ if (length > 0 && width > 0 && thickness > 0 && astX > 0 && astY > 0 && rebarDia
     fun calculateBeamBoq(
         width: Double, depth: Double, span: Double,
         flexureResult: ReinforcementResult,
+        topFlexureResult: ReinforcementResult,
         shearResult: ShearReinforcementResult,
         prices: MaterialPrices = MaterialPrices()
     ) {
@@ -496,7 +512,7 @@ if (length > 0 && width > 0 && thickness > 0 && astX > 0 && astY > 0 && rebarDia
             _isLoading.value = true
             try {
                 val items = calculateElementBoq.calculateBeamBoq(
-                    width, depth, span, flexureResult, shearResult, prices
+                    width, depth, span, flexureResult, topFlexureResult, shearResult, prices
                 )
                 _elementBoqItems.value = items
                 _elementBoqTotal.value = items.sumOf { it.total }
