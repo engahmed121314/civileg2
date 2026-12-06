@@ -80,6 +80,13 @@ class ECPTank : TankDesign {
          * القطاع الفعلي. درجة بين العمودين تأخذ عمود 240 (الحد الأحفظ).
          */
         internal fun rhoHorizontalTotal(fy: Double): Double = if (fy >= 350.0) 0.0025 else 0.0030
+
+    /**
+     * البند 6-2-5-6-1: النسبة الكلية للتسليح الرأسي لا تقل عن 0.50% من مساحة القطاع المطلوبة A_creq، ولا تزيد
+     * على 4% من مساحة القطاع الفعلي، والقطر لا يقل عن 10 مم، والمسافة بين الأسياخ لا تزيد على 250 مم.
+     */
+    internal const val MIN_TOTAL_VERTICAL_RATIO = 0.0050
+    internal const val MAX_VERTICAL_SPACING = 250.0
     }
 
     override fun calculateTank(
@@ -287,12 +294,14 @@ class ECPTank : TankDesign {
         val maxMoment = GAMMA_W * hW * hW * hW / 6.0      // kN.m/m working
         val maxShear = GAMMA_W * hW * hW / 2.0            // kN/m working
         val Mu = maxMoment * LOAD_FACTOR_RECT
-        val des = designWaterFlexure(Mu * 1e6, fcu, fy, wallThickness, cover)
+        val verticalMin = governingVerticalRatio(fy, fcu, wallThickness)
+        val des = designWaterFlexure(Mu * 1e6, fcu, fy, wallThickness, cover, verticalMin, MAX_VERTICAL_SPACING)
         val d = des.d
         val K_bal = ECP2025FlexureLimits.kMax(fy)   // ECP 203-2025 Table 4-1
         if (des.K > K_bal) warnList += Warn("المقطع مفرط التسليح - يُنصح بزيادة سمك الجدار", "Section is over-reinforced - increase wall thickness")
         if (!betaCrTabulated(fy)) warnList += Warn("fy = ${fy.toInt()} ليس في جداول βcr (240/350/420): التسليح استرشادي (بدون ضبط الشروخ) ولا يُعتمد", "fy = ${fy.toInt()} is not in the beta_cr tables (240/350/420): reinforcement is indicative (no crack control) and not for approval")
-        if (des.minGoverned) codeNotes.add("حكم التسليح الأدنى: max(ρmin = ${"%.3f".format(des.rhoMin * 100)}%·b·t (ECP 203-2025), 5Φ12/m (the tank design notes))")
+        codeNotes.add(minSteelNote("الحد الأدنى للتسليح الرأسي للجدار", verticalMin) +
+            if (des.minGoverned) " — governs the design (the other floor is 5Φ12/m, the tank design notes)" else " — flexure governs the design")
 
         val barDiameter = des.dia
         val spacing = des.spacing
@@ -300,8 +309,12 @@ class ECPTank : TankDesign {
         val asProvided = des.asProvided
         val barsPerMeter = ceil(1000.0 / spacing).toInt()
 
-        // Horizontal steel, each face: rho_min*b*t
-        val asHorizontal = max(des.rhoMin * b * wallThickness, 5.0 * PI * 10.0 * 10.0 / 4.0)  // >= 5Φ10/m secondary steel (the tank design notes)
+        // Horizontal steel, each face. Its minimum is not the vertical one: the printed rules that bear on it are
+        // the 4-3-4-7 (e)(1) band, per face and per direction, and half of the 6-2-5-6-2 horizontal total (0.30%
+        // for fy 240, 0.25% for fy >= 350, of the actual section). Reading it off the vertical minimum would carry
+        // the 0.50% floor of 6-2-5-6-1 into the horizontal direction, which that clause does not cover.
+        val rhoMinHorizontal = max(rhoMinSection3(wallThickness), rhoHorizontalTotal(fy) / 2.0)
+        val asHorizontal = max(rhoMinHorizontal * b * wallThickness, 5.0 * PI * 10.0 * 10.0 / 4.0)  // >= 5Φ10/m secondary steel (the tank design notes)
         val (hBarDia, hSpacing) = selectBarsSafeECP(asHorizontal)
         val hBarsPerMeter = ceil(1000.0 / hSpacing).toInt()
 
@@ -609,6 +622,46 @@ class ECPTank : TankDesign {
     internal fun verticalMinPerFace(t: Double, fy: Double, fcu: Double): Double =
         maxOf(tensionFaceRatio(fy, fcu), rhoMinSection3(t), 0.0020)
 
+    /** A minimum-steel ratio together with the printed rule that produced it. */
+    internal class MinSteelRule(val ratio: Double, val source: String)
+
+    /** The governing minimum-steel ratio, the rule that produced it, and every printed rule that bore on it. */
+    internal class MinSteelDecision(val ratio: Double, val source: String, val candidates: List<MinSteelRule>)
+
+    /**
+     * Vertical minimum steel for a wall face. Every printed rule that bears on it is listed and the greatest
+     * governs:
+     *  - 4-3-4-7 (e)(1) (printed 4-75): the thickness band, per face and per direction;
+     *  - 6-2-5-6-1 (printed 6-61): "ألا تقل عن 0.50% من مساحة القطاع الخرساني المطلوبة في التصميم A_creq" - the
+     *    clause's own floor on the TOTAL vertical ratio, so half of it per face when both faces carry the same
+     *    bars. A_creq is not a separate input here; the floors in this file are taken on b*t, which is not
+     *    smaller than A_creq for the same section;
+     *  - Table 4-16 (printed 6-62) bending row: the tension-face ratio, 0.25% for fy 240 and 0.15% / 0.18% for
+     *    fy >= 350 at fcu <= 30 / >= 40, with the sum of the two faces not less than 0.40%.
+     * At every wall thickness this engine assesses the 0.50% floor governs: the band overtakes it only above
+     * t about 467 mm, outside the 3.0 m cantilever scope.
+     */
+    internal fun governingVerticalRatio(fy: Double, fcu: Double, t: Double): MinSteelDecision {
+        val candidates = mutableListOf(
+            MinSteelRule(rhoMinSection3(t), "ECP 203-2025 4-3-4-7 (هـ)(1) (printed 4-75), per face and per direction"),
+            MinSteelRule(MIN_TOTAL_VERTICAL_RATIO / 2.0, "ECP 203-2025 6-2-5-6-1 total 0.50% of A_creq (printed 6-61), half per face"),
+            MinSteelRule(tensionFaceRatio(fy, fcu), "ECP 203-2025 Table 4-16 bending row, tension face (printed 6-62)")
+        )
+        val governing = candidates.maxByOrNull { it.ratio }!!
+        return MinSteelDecision(governing.ratio, governing.source, candidates)
+    }
+
+    /**
+     * Names the rule that produced a minimum-steel ratio and the value every other printed rule gave, so a later
+     * change cannot delete the loser of the comparison on the grounds that the winner already covers it.
+     */
+    private fun minSteelNote(label: String, d: MinSteelDecision): String {
+        val head = "$label: ρmin = ${"%.3f".format(d.ratio * 100)}%·b·t per face — ${d.source} governs"
+        val others = d.candidates.filter { it.ratio < d.ratio - 1e-12 }
+            .joinToString("; ") { "${"%.3f".format(it.ratio * 100)}% (${it.source})" }
+        return if (others.isEmpty()) head else "$head; the other printed rules give $others"
+    }
+
     /** ECP 203-2025 clause 4-3-4-7 (e)(1): 0.15% (t < 200) .. 0.30% (t >= 600), linear between, per face, per direction. */
     internal fun rhoMinSection3(t: Double): Double = when {
         t < 200.0 -> 0.0015
@@ -650,10 +703,13 @@ class ECPTank : TankDesign {
      * betaCr from ECP 203-2025 Tables 4-14/4-15), not less than rho_min * b * t (ECP 203-2025).
      * The bar diameter is chosen first because betaCr and d depend on it.
      */
-    internal fun designWaterFlexure(muNmm: Double, fcu: Double, fy: Double, t: Double, cover: Double): FlexureDesign {
+    internal fun designWaterFlexure(
+        muNmm: Double, fcu: Double, fy: Double, t: Double, cover: Double,
+        minRule: MinSteelDecision, maxSpacing: Double = 300.0
+    ): FlexureDesign {
         val b = 1000.0
         val fs = fy / GAMMA_S
-        val rhoMin = rhoMinSection3(t)
+        val rhoMin = minRule.ratio
         // the tank design notes: tank slabs/walls, 5-10 bars per metre, minimum main steel 5Φ12/m on the tension side
         val asMin = max(rhoMin * b * t, 5.0 * PI * 12.0 * 12.0 / 4.0)
         var last: FlexureDesign? = null
@@ -667,7 +723,8 @@ class ECPTank : TankDesign {
             val area = PI * dia * dia / 4.0
             val n = max(5, ceil(asReq / area).toInt())
             val sp = (1000.0 / n).let { floor(it / 10.0) * 10.0 }
-            val des = FlexureDesign(asReq, dia, min(sp.coerceAtLeast(50.0), 300.0), (1000.0 / min(sp.coerceAtLeast(50.0), 300.0)) * area, d, beta, z, K, rhoMin, asMin >= asFlex)
+            val spc = min(sp.coerceAtLeast(50.0), maxSpacing)
+            val des = FlexureDesign(asReq, dia, spc, (1000.0 / spc) * area, d, beta, z, K, rhoMin, asMin >= asFlex)
             last = des
             if (sp >= 100.0) return des
         }
@@ -694,7 +751,13 @@ class ECPTank : TankDesign {
         val supportM = GAMMA_W * hW * hW * hW / 6.0
         val spanM = alpha * wf * ls * ls / 8.0 - supportM
         val m = max(supportM, spanM)
-        val des = designWaterFlexure(m * LOAD_FACTOR_RECT * 1e6, fcu, fy, baseThickness, cover)
+        // The base slab is not a wall: Table 4-16 and 6-2-5-6-1 are wall rules, so the base keeps the
+        // 4-3-4-7 (e)(1) band on the designed face and nothing else.
+        val baseBand = MinSteelRule(rhoMinSection3(baseThickness), "ECP 203-2025 4-3-4-7 (هـ)(1) (printed 4-75), the base slab rule")
+        val des = designWaterFlexure(
+            m * LOAD_FACTOR_RECT * 1e6, fcu, fy, baseThickness, cover,
+            MinSteelDecision(baseBand.ratio, baseBand.source, listOf(baseBand))
+        )
         val barsPerMeter = ceil(1000.0 / des.spacing).toInt()
         if (des.minGoverned) codeNotes.add("حكم التسليح الأدنى للقاعدة ρmin = ${"%.3f".format(des.rhoMin * 100)}% (ECP 203-2025)")
         codeNotes.add("Base floor: wf = ${"%.2f".format(wf)} kN/m², α = ${"%.2f".format(alpha)}, M_span = ${"%.2f".format(spanM)}, M_support = ${"%.2f".format(supportM)} kN.m/m (the tank design notes)")
