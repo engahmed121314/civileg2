@@ -22,6 +22,7 @@ import com.civileg.app.R
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.StirrupZone
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.pow
@@ -100,11 +101,8 @@ fun ProfessionalColumnDrawing(
     InputGuard.positive("tieDia", tieDia)
     InputGuard.positive("cover", cover)
 
-    // ── Code-reference annotation ──────────────────────────────────────────
-    // ECP 203-2020: φ = 0.87, min ρ = 0.008, γ_c = 1.5
-    // ACI 318-19:  φ = 0.65 (tied), 0.75 (spiral), min ρ = 0.01
-    // SBC 304-2018: adopts ACI φ factors with SBC material safety format
-    val codeLabel = designCode.version  // e.g. "ECP 203-2020", "ACI 318-19", "SBC 304-2018"
+    // ── Code-reference annotation: the header text is DesignCode.version ──
+    val codeLabel = designCode.version
     // ── Responsive config ──────────────────────────────────────────────────
     val cfg = drawingDimensionsConfig()
     val lbl = ColDwgLabels(
@@ -227,7 +225,7 @@ fun ProfessionalColumnDrawing(
             val tRight = if (viewMode == 3) W - margin else divX - margin
             drawTieDetailInset(tLeft, tieTop, tRight - tLeft, tieBottom - tieTop,
                 columnWidth, columnDepth, longitudinalBars, tieDia, tieSpacing, cover,
-                isSpiral, spiralPitch, sectionType, lbl)
+                isSpiral, spiralPitch, sectionType, lbl, designCode)
         }
 
         // 4. Section Dimensions (overlaid on cross-section) — viewMode 0 or 2
@@ -379,16 +377,17 @@ private fun DrawScope.draw3DElevation(
             }
         }
     } else {
-        val numTies = (colH / tieSpacing).toInt().coerceIn(3, 20)
-        val step = h / (numTies + 1)
+        // True spacing: one tie every tieSpacing from the base. Only if the drawn step would fall below 4 px is it widened.
         val covOff = cover.toFloat() * scale * 0.4f
-        for (i in 1..numTies) {
-            val ty = oy + i * step
+        val step = (h * (tieSpacing / colH).toFloat()).coerceAtLeast(4f)
+        var ty = oy + h - step
+        while (ty > oy) {
             drawLine(color = C.Tie, start = Offset(ox + covOff, ty), end = Offset(ox + w - covOff, ty),
                 strokeWidth = (tieDia.toFloat() * scale * 0.18f).coerceIn(1f, 3f))
             drawLine(color = C.Tie.copy(alpha = 0.5f), start = Offset(ox + w, ty),
                 end = Offset(ox + w + d * cosA, ty - d * sinA),
                 strokeWidth = (tieDia.toFloat() * scale * 0.14f).coerceIn(1f, 2.5f))
+            ty -= step
         }
     }
 
@@ -473,13 +472,26 @@ private fun DrawScope.drawCrossSection(
         } else {
             drawRect(color = C.Tie, topLeft = Offset(tieL, tieT), size = Size(tieW, tieH),
                 style = Stroke(width = tieStroke, pathEffect = tieDash))
-            // Crossties for > 8 bars
-            if (bars.size > 8) {
-                val midX = tieL + tieW / 2f
-                val csDash = PathEffect.dashPathEffect(floatArrayOf(6f, 3f))
-                val csStroke = (tieDia.toFloat() * scale * 0.10f).coerceIn(1f, 2.5f)
-                drawLine(C.Tie, Offset(tieL, centerY), Offset(midX, centerY), csStroke, pathEffect = csDash)
-                drawLine(C.Tie, Offset(midX, tieT), Offset(midX, centerY), csStroke, pathEffect = csDash)
+            // Crossties: ECP 203-2025 (bars on the side of a column wider than 300 mm): a bar that is more than 150 mm
+            // from a tied bar needs a tie leg. The same 150 mm rule is applied for all codes here (app drawing rule).
+            val csDash = PathEffect.dashPathEffect(floatArrayOf(6f, 3f))
+            val csStroke = (tieDia.toFloat() * scale * 0.10f).coerceIn(1f, 2.5f)
+            val xs = bars.map { it.x }; val ys = bars.map { it.y }
+            val minX = xs.minOrNull() ?: 0.0; val maxX = xs.maxOrNull() ?: 0.0
+            val minY = ys.minOrNull() ?: 0.0; val maxY = ys.maxOrNull() ?: 0.0
+            fun px(x: Double) = cx + (x.toFloat() / colW.toFloat()) * dw
+            fun py(y: Double) = cy + (y.toFloat() / colD.toFloat()) * dh
+            // Top and bottom rows: tied intermediate bars get a vertical leg across the section.
+            listOf(minY, maxY).forEach { rowY ->
+                columnCrossTieAt(bars.filter { abs(it.y - rowY) < 1.0 }.map { it.x }).forEach { x ->
+                    drawLine(C.Tie, Offset(px(x), py(minY)), Offset(px(x), py(maxY)), csStroke, pathEffect = csDash)
+                }
+            }
+            // Left and right columns: tied intermediate bars get a horizontal leg.
+            listOf(minX, maxX).forEach { colX ->
+                columnCrossTieAt(bars.filter { abs(it.x - colX) < 1.0 }.map { it.y }).forEach { y ->
+                    drawLine(C.Tie, Offset(px(minX), py(y)), Offset(px(maxX), py(y)), csStroke, pathEffect = csDash)
+                }
             }
         }
     }
@@ -557,6 +569,22 @@ private fun DrawScope.drawCrossSection(
     drawLabel(lbl.sectionAA, left + width / 2f, top + height - 8f, 26f, true)
 }
 
+/**
+ * Positions (mm, along one side) of the intermediate bars that need a tie leg: walking from one corner bar, a bar is tied
+ * when it is more than 150 mm (centre to centre) from the last tied bar and from the far corner bar (ECP 203-2025 rule:
+ * an intermediate bar more than 150 mm from a tied bar is tied). Corner bars are always tied by the tie corners.
+ */
+internal fun columnCrossTieAt(positions: List<Double>): List<Double> {
+    val p = positions.sorted()
+    if (p.size < 3) return emptyList()
+    val tied = mutableListOf<Double>()
+    var last = p.first(); val end = p.last()
+    for (i in 1 until p.size - 1) {
+        if (p[i] - last > 150.0 + 1e-6 && end - p[i] > 150.0 + 1e-6) { tied.add(p[i]); last = p[i] }
+    }
+    return tied
+}
+
 // ═══════════════════════════════════════════════════════════════════════════
 // 3. TIE / SPIRAL DETAIL INSET
 // ═══════════════════════════════════════════════════════════════════════════
@@ -565,7 +593,8 @@ private fun DrawScope.drawTieDetailInset(
     left: Float, top: Float, width: Float, height: Float,
     colW: Double, colD: Double, bars: List<BarInfo>, tieDia: Double,
     tieSpacing: Double, cover: Double, isSpiral: Boolean,
-    spiralPitch: Double, sectionType: String, lbl: ColDwgLabels
+    spiralPitch: Double, sectionType: String, lbl: ColDwgLabels,
+    designCode: DesignCode = DesignCode.ECP
 ) {
     drawRect(color = C.BgDarker, topLeft = Offset(left, top), size = Size(width, height))
     drawRect(color = C.TblBorder, topLeft = Offset(left, top), size = Size(width, height), style = Stroke(2f))
@@ -574,7 +603,7 @@ private fun DrawScope.drawTieDetailInset(
     if (isSpiral) drawSpiralDetailZoom(left + ip, top + ip, width - 2 * ip, height - 2 * ip - 20f,
         colW, colD, tieDia, spiralPitch, cover, sectionType)
     else drawTieDetailZoom(left + ip, top + ip, width - 2 * ip, height - 2 * ip - 20f,
-        colW, colD, bars, tieDia, tieSpacing, cover, sectionType)
+        colW, colD, bars, tieDia, tieSpacing, cover, sectionType, designCode)
 
     val spacingLabel = if (isSpiral) "pitch = ${spiralPitch.toInt()} mm" else "s = ${tieSpacing.toInt()} mm"
     drawLabel(spacingLabel, left + width / 2f, top + height - 8f, 20f, true)
@@ -584,7 +613,8 @@ private fun DrawScope.drawTieDetailInset(
 private fun DrawScope.drawTieDetailZoom(
     left: Float, top: Float, width: Float, height: Float,
     colW: Double, colD: Double, bars: List<BarInfo>,
-    tieDia: Double, tieSpacing: Double, cover: Double, sectionType: String
+    tieDia: Double, tieSpacing: Double, cover: Double, sectionType: String,
+    designCode: DesignCode = DesignCode.ECP
 ) {
     val numLoops = 3
     val loopSpacing = height / (numLoops + 1)
@@ -593,7 +623,8 @@ private fun DrawScope.drawTieDetailZoom(
     val dh = colD.toFloat() * scale * 0.3f
     val ox = left + (width - dw) / 2f
     val covPx = cover.toFloat() * scale
-    val hookLen = (tieDia * 6).toFloat() * scale * 0.08f
+    // Inclined (135 degree style) hook extension: ECP 203-2025 Fig 4-24 gives 7 phi for the inclined hook; ACI / SBC use 6 db.
+    val hookLen = (tieDia * (if (designCode == DesignCode.ECP) 7.0 else 6.0)).toFloat() * scale * 0.08f
 
     for (i in 1..numLoops) {
         val oy = top + i * loopSpacing - dh / 2f
@@ -603,15 +634,12 @@ private fun DrawScope.drawTieDetailZoom(
         drawRect(color = C.Tie, topLeft = Offset(tieL, oy), size = Size(tieW, dh),
             style = Stroke((tieDia.toFloat() * scale * 0.15f).coerceIn(1.5f, 3.5f)))
 
-        // 135° hooks at 4 corners
-        val corners = listOf(
-            Offset(tieL, oy) to 135.0, Offset(tieL + tieW, oy) to 225.0,
-            Offset(tieL + tieW, oy + dh) to 315.0, Offset(tieL, oy + dh) to 45.0
-        )
-        corners.forEach { (corner, angle) ->
-            val rad = Math.toRadians(angle)
-            drawLine(C.TieLight, corner,
-                Offset(corner.x + hookLen * cos(rad).toFloat(), corner.y + hookLen * sin(rad).toFloat()),
+        // A closed tie has its two hooks at one corner (top left here), both turned into the core.
+        val corner = Offset(tieL, oy)
+        listOf(-2.5f, 2.5f).forEach { off ->
+            val rad = Math.toRadians(45.0)
+            drawLine(C.TieLight, Offset(corner.x + off, corner.y + off),
+                Offset(corner.x + off + hookLen * cos(rad).toFloat(), corner.y + off + hookLen * sin(rad).toFloat()),
                 (tieDia.toFloat() * scale * 0.12f).coerceIn(1f, 2.5f))
         }
     }
