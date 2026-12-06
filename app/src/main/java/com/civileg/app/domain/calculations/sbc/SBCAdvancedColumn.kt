@@ -117,6 +117,9 @@ class SBCAdvancedColumn : ColumnDesign {
 
         val kFactor = getSBCEffectiveLengthFactor(endConditions)
         val effectiveLength = kFactor * unsupportedLength * 1000.0 // mm
+        codeNotes.add(String.format(
+            "SBC 304-CR-18 6.6.4.4.3: k = %.2f - nonsway members are permitted 1.0, and a sway member's k is at least 1.0 from analysis, which this page does not perform; He = k L = %.0f mm. The 1.0 is the clause's; a factor above it is this app's own end-condition factor (free end 2.0, partially fixed 0.8) - no clause read here tabulates k by end condition",
+            kFactor, effectiveLength))
 
         val radiusOfGyration = calculateRadiusOfGyration(columnType)
         val slendernessRatio = effectiveLength / radiusOfGyration
@@ -1129,31 +1132,23 @@ class SBCAdvancedColumn : ColumnDesign {
     }
 
     /**
-     * حساب معامل الطول الفعال K المُعدل للبناء السعودي
-     * SBC يستخدم نفس قيم K كـ ACI 318 مع تعديلات طفيفة
-     * للبناء السعودي النموذجي (أرضيات صب في الموقع)
+     * SBC 304-CR-18 6.6.4.4.3, read in the code file: "For nonsway members, k shall be permitted to be taken as
+     * 1.0, and for sway members, k shall be at least 1.0." The code tabulates nothing by end condition.
+     *
+     * So k is 1.0 and the end conditions can only raise it: the shared end-condition factor stands above that floor
+     * for a free end (2.0), which is the one case where the app's own factor is larger than the clause's floor. A
+     * free or partly free column is a sway case whose k a frame analysis would give; this engine does not perform
+     * that analysis, so it holds the larger of the floor and the end-condition factor rather than inventing a value.
+     *
+     * What this replaces was the app's own invention, with no clause behind it: FIXED/FIXED 0.65, PINNED/FIXED and
+     * FIXED/PINNED 0.80, the average of the two end factors times 0.95 for a partial fixity. Those numbers were
+     * stated as "SBC adjustments" in a comment; SBC 304-CR-18 carries no such table. They were also the permissive
+     * direction - a k below 1.0 understates the slenderness and so the moment magnification.
      */
     private fun getSBCEffectiveLengthFactor(endConditions: ColumnEndConditions): Double {
         val kTop = endConditions.topCondition.effectiveLengthFactor
         val kBottom = endConditions.bottomCondition.effectiveLengthFactor
-
-        // للبناء السعودي النموذجي: الجسيمات (stiffness) أعلى بسبب الأعمدة الكبيرة
-        // نأخذ متوسط K مُعدل
-        val kAverage = (kTop + kBottom) / 2.0
-
-        // تعديل SBC: في حالة الأرضيات الصلبة (solid slabs) يُمكن تقليل K قليلاً
-        return when {
-            endConditions.topCondition == EndCondition.FIXED &&
-                endConditions.bottomCondition == EndCondition.FIXED -> 0.65
-            endConditions.topCondition == EndCondition.PINNED &&
-                endConditions.bottomCondition == EndCondition.FIXED -> 0.80
-            endConditions.topCondition == EndCondition.FIXED &&
-                endConditions.bottomCondition == EndCondition.PINNED -> 0.80
-            endConditions.topCondition == EndCondition.PINNED &&
-                endConditions.bottomCondition == EndCondition.PINNED -> 1.00
-            endConditions.topCondition == EndCondition.PARTIAL_FIXED -> kAverage * 0.95 // SBC تعديل
-            else -> max(kTop, kBottom)
-        }
+        return max(1.0, max(kTop, kBottom))
     }
 
     /**
