@@ -97,6 +97,6 @@ class PileDrawingSummaryTest {
         val sbc = com.civileg.app.domain.calculations.sbc.SBCPileFoundation().designPile(PileInput())
         assertEquals("SBC 304-CR-2018", pileDrawingSummary(sbc).designCodeLabel)
         val aci = com.civileg.app.domain.calculations.aci.ACIPileFoundation().designPile(PileInput())
-        assertEquals("ACI 318 (edition not verified)", pileDrawingSummary(aci).designCodeLabel)
+        assertEquals("ACI 318-14", pileDrawingSummary(aci).designCodeLabel)
     }
 }

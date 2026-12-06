@@ -128,7 +128,7 @@ class SBCColumn : ColumnDesign {
             (Vu - phiVc) * 1000.0 / (phi * fy * d)  // mm²/mm
         } else 0.0
 
-        // Max spacing per SBC 304 (adopts ACI 318-19 §25.7.2.2): min(b/4, 6×db, 150mm)
+        // Max spacing per SBC 304 (base code ACI 318-14, Preface page iii; §25.7.2.2): min(b/4, 6×db, 150mm)
         val maxSpacing = minOf(min(width, depth) / 4.0, 6.0 * longitudinalBarDia, 150.0)
         val seismicMaxSpacing = minOf(d / 4.0, 100.0)  // seismic zone restriction
 
