@@ -5,6 +5,7 @@ import com.civileg.app.domain.calculations.base.DeflectionLoadingApplicability
 import com.civileg.app.domain.calculations.base.SlabSupportCondition
 import com.civileg.app.domain.entities.BarBondClass
 import com.civileg.app.domain.entities.LoadCombination
+import com.civileg.app.domain.calculations.noteValueAfter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -55,8 +56,13 @@ class SBCHordiSlabFlexurePhiTest {
         // >= 0.005, so phi = 0.90 and phi*Mn = 0.9*226.19*420*(159-15.52)/1e6 = 12.27 kN.m
         val r = design(designMoment = 10.0)
         assertEquals(226.1947, r.providedReinforcement, 1e-3)
-        assertTrue(r.codeNotes.any { it.contains("φ_flex = 0.90") })
-        assertTrue(r.codeNotes.any { it.contains("φMn = 12.3 kN.m against Mu = 10.0 kN.m") })
+        // The strain-state note is the one that starts with "phi_flex = "; the flexure line is the one that
+        // starts with "Flexure format:". Read as numbers: 0.90 and 12.3 as fragments also accept 0.900 and 112.3.
+        val phiNote = r.codeNotes.first { it.startsWith("φ_flex = ") }
+        assertEquals(0.90, noteValueAfter(phiNote, "φ_flex = "), 0.005)
+        val flex = r.codeNotes.first { it.startsWith("Flexure format:") }
+        assertEquals(12.3, noteValueAfter(flex, "φMn = "), 0.05)
+        assertEquals(10.0, noteValueAfter(flex, "against Mu = "), 0.05)
         assertTrue("Unexpected warnings: ${r.warnings}", r.warnings.isEmpty())
         HordiPolicyAssertions.assertIncompleteNotCertified(r, "Mu 10 on the 150 mm rib keeps phi 0.90")
         assertFalse(r.assessedFailure!!)
@@ -73,10 +79,17 @@ class SBCHordiSlabFlexurePhiTest {
         // the assumption used to hide.
         val r = design(designMoment = 20.0)
         assertEquals(452.3893, r.providedReinforcement, 1e-3)
-        assertTrue(r.codeNotes.any { it.contains("φ_flex = 0.77") })
-        assertTrue(r.codeNotes.any { it.contains("εt = 0.00353") })
-        assertTrue(r.codeNotes.any { it.contains("φMn = 18.8 kN.m against Mu = 20.0 kN.m") })
-        assertTrue(r.warnings.any { it.startsWith("Flexure:") && it.contains("18.8 kN.m") })
+        // The strain-state note is the one that starts with "phi_flex = "; the flexure line is the one that
+        // starts with "Flexure format:". Read as numbers: 0.90 and 12.3 as fragments also accept 0.900 and 112.3.
+        val phiNote = r.codeNotes.first { it.startsWith("φ_flex = ") }
+        assertEquals(0.77, noteValueAfter(phiNote, "φ_flex = "), 0.005)
+        assertEquals(0.00353, noteValueAfter(phiNote, "εt = "), 0.000005)
+        val flex = r.codeNotes.first { it.startsWith("Flexure format:") }
+        assertEquals(18.8, noteValueAfter(flex, "φMn = "), 0.05)
+        assertEquals(20.0, noteValueAfter(flex, "against Mu = "), 0.05)
+        // The failure warning is the flexure one and must carry the same phi-Mn as the note, so the two cannot drift.
+        val w = r.warnings.first { it.startsWith("Flexure:") }
+        assertEquals(noteValueAfter(flex, "φMn = "), noteValueAfter(w, "φMn = "), 0.05)
         assertFalse(r.isSafe)
         assertTrue(r.assessedFailure!!)
     }
@@ -90,9 +103,16 @@ class SBCHordiSlabFlexurePhiTest {
         // phi*Mn = 0.65*678.58*420*(159-46.57)/1e6 = 20.83 kN.m < 27.0 kN.m -> FAIL.
         val r = design(designMoment = 27.0)
         assertEquals(678.5840, r.providedReinforcement, 1e-3)
-        assertTrue(r.codeNotes.any { it.contains("φ_flex = 0.65") })
-        assertTrue(r.codeNotes.any { it.contains("φMn = 20.8 kN.m against Mu = 27.0 kN.m") })
-        assertTrue(r.warnings.any { it.startsWith("Flexure:") && it.contains("20.8 kN.m") })
+        // The strain-state note is the one that starts with "phi_flex = "; the flexure line is the one that
+        // starts with "Flexure format:". Read as numbers: 0.90 and 12.3 as fragments also accept 0.900 and 112.3.
+        val phiNote = r.codeNotes.first { it.startsWith("φ_flex = ") }
+        assertEquals(0.65, noteValueAfter(phiNote, "φ_flex = "), 0.005)
+        val flex = r.codeNotes.first { it.startsWith("Flexure format:") }
+        assertEquals(20.8, noteValueAfter(flex, "φMn = "), 0.05)
+        assertEquals(27.0, noteValueAfter(flex, "against Mu = "), 0.05)
+        // The failure warning is the flexure one and must carry the same phi-Mn as the note, so the two cannot drift.
+        val w = r.warnings.first { it.startsWith("Flexure:") }
+        assertEquals(noteValueAfter(flex, "φMn = "), noteValueAfter(w, "φMn = "), 0.05)
         assertFalse(r.isSafe)
         assertTrue(r.assessedFailure!!)
     }
