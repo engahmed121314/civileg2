@@ -206,7 +206,8 @@ class ECPTank : TankDesign {
         }
         val baseArea = L * B * baseThicknessM
         val concreteVolume = wallArea + baseArea // m³
-        val steelWeightKgPerM3 = 120.0 // app estimate (kg/m³)
+        // One app estimate, not a take-off: the tank bar schedule is withheld (see TankSteelEstimate).
+        val steelWeightKgPerM3 = com.civileg.app.domain.calculations.base.TankSteelEstimate.KG_PER_M3
         val steelWeight = concreteVolume * steelWeightKgPerM3 // kg
         val cost = 0.0  // not priced: no verified unit rates; a cost exists only from user-entered prices
 

@@ -65,6 +65,18 @@ data class TankResult(
     val assessmentComplete: Boolean get() = safetyChecks.none { it.notAssessed }
 }
 
+/**
+ * The tank steel quantity this app issues: one blanket ratio of steel per m3 of concrete, applied to the wall and base
+ * volume together. It is an app estimate with no source behind it, and it is not a take-off from the designed bars: the
+ * tank bar schedule is withheld because the generator omits the horizontal wall bars and the top base layer, so this
+ * number must not be read or priced as a sum of bars.
+ */
+object TankSteelEstimate {
+    const val KG_PER_M3 = 120.0
+    /** The sentence the page and the sheet print beside the number, so the basis travels with it. */
+    val NOTE: String = "app estimate ${KG_PER_M3.toInt()} kg/m3 x concrete volume, not a take-off from the designed bars (no tank bar schedule is issued)"
+}
+
 @Parcelize
 data class TankSafetyCheck(
     val name: String,
