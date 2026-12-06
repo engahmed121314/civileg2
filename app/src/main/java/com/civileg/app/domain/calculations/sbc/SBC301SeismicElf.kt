@@ -1,4 +1,5 @@
 package com.civileg.app.domain.calculations.sbc
+import com.civileg.app.domain.calculations.Warn
 import com.civileg.app.domain.calculations.base.SeismicVerticalDistribution
 
 import kotlin.math.max
@@ -103,7 +104,12 @@ data class SbcElfResult(
     val w: Double, val v: Double, val k: Double,
     val levelForces: List<Double>, val storyShears: List<Double>, val overturningAtBase: Double,
     val heightLimit: Double?, val heightLimitOk: Boolean?, val systemNote: String,
-    val notAssessed: List<String>, val warnings: List<String>
+    val notAssessed: List<String>, val warnings: List<String>,
+    /** English twin of [warnings], index-parallel; empty when not migrated, null on a row saved before the field. */
+    val warningsEn: List<String>? = emptyList(),
+    /** Warnings that forbid the system or exceed its height limit: printed next to the base shear. */
+    val governingWarnings: List<String> = emptyList(),
+    val governingWarningsEn: List<String>? = emptyList()
 )
 
 object SbcSeismic301 {
@@ -210,7 +216,10 @@ object SbcSeismic301 {
         require(input.storyHeights.all { it.isFinite() && it > 0.0 }) { "Each level height must be positive / ارتفاع كل منسوب موجب" }
         require(input.storyHeights.zipWithNext().all { (a, b) -> b > a }) { "Level heights must increase from the base / المناسيب تزيد من الأساس" }
 
-        val warnings = mutableListOf<String>()
+        // A warning that changes V or forbids the system prints next to the base shear; a note that changes nothing
+        // prints in the notes card. Each bucket keeps its English twin, index-parallel.
+        val notes = mutableListOf<Warn>()
+        val governing = mutableListOf<Warn>()
         val fa = fa(input.siteClass, input.ss)
         val fv = fv(input.siteClass, input.s1)
         val sms = fa * input.ss
@@ -218,7 +227,10 @@ object SbcSeismic301 {
         val sds = 2.0 / 3.0 * sms
         val sd1 = 2.0 / 3.0 * sm1
         val (sdc, sdcNote) = seismicDesignCategory(input.riskCategory, sds, sd1, input.s1)
-        if (input.ss <= 0.15 && input.s1 <= 0.04) warnings.add("11.4.1: Ss <= 0.15 and S1 <= 0.04, the structure may be assigned SDC A and only needs Section 11.7")
+        if (input.ss <= 0.15 && input.s1 <= 0.04) notes += Warn(
+            "11.4.1: Ss <= 0.15 و S1 <= 0.04، يجوز إسناد المنشأ إلى فئة التصميم الزلزالي A ولا يحتاج إلا البند 11.7",
+            "11.4.1: Ss <= 0.15 and S1 <= 0.04, the structure may be assigned SDC A and only needs Section 11.7"
+        )
 
         val ie = input.riskCategory.ie
         val sys = input.system
@@ -251,7 +263,10 @@ object SbcSeismic301 {
         val sdsForCs = if (input.regularLowRise && input.storyWeights.size <= 5 && t <= 0.5) {
             2.0 / 3.0 * fa * min(input.ss, 1.5)
         } else {
-            if (input.regularLowRise) warnings.add("12.8.1.3.1 not applicable (needs <= 5 stories and T <= 0.5 s), Ss not limited")
+            if (input.regularLowRise) notes += Warn(
+                "12.8.1.3.1 لا ينطبق (يشترط 5 أدوار أو أقل و T <= 0.5 s)، ولم يُحدَّد Ss",
+                "12.8.1.3.1 not applicable (needs <= 5 stories and T <= 0.5 s), Ss not limited"
+            )
             sds
         }
         val csCalc = sdsForCs / rOverIe
@@ -277,8 +292,22 @@ object SbcSeismic301 {
         val sysNote: String
         if (sdc == "A") { limOk = null; sysNote = "SDC A: Table 12-1 limits start at SDC B, 11.7 applies" }
         else if (lim == null) { limOk = true; sysNote = "Table 12-1 row ${sys.code}: no height limit (NL) in SDC $sdc" }
-        else if (lim < 0.0) { limOk = false; sysNote = "Table 12-1 row ${sys.code}: system NOT PERMITTED in SDC $sdc"; warnings.add(sysNote) }
-        else { limOk = input.hn <= lim; sysNote = "Table 12-1 row ${sys.code}: height limit $lim m in SDC $sdc"; if (!limOk) warnings.add("$sysNote, hn = ${input.hn} m exceeds it") }
+        else if (lim < 0.0) {
+            limOk = false
+            sysNote = "Table 12-1 row ${sys.code}: system NOT PERMITTED in SDC $sdc"
+            governing += Warn(
+                "الجدول 12-1 صف ${sys.code}: النظام غير مسموح به في فئة التصميم الزلزالي $sdc",
+                "Table 12-1 row ${sys.code}: system NOT PERMITTED in SDC $sdc"
+            )
+        }
+        else {
+            limOk = input.hn <= lim
+            sysNote = "Table 12-1 row ${sys.code}: height limit $lim m in SDC $sdc"
+            if (!limOk) governing += Warn(
+                "الجدول 12-1 صف ${sys.code}: حد الارتفاع $lim m في فئة التصميم الزلزالي $sdc، و hn = ${input.hn} m يتجاوزه",
+                "Table 12-1 row ${sys.code}: height limit $lim m in SDC $sdc, hn = ${input.hn} m exceeds it"
+            )
+        }
 
         val na = mutableListOf(
             "Irregularity checks (Tables 12-2, 12-3) and the redundancy factor (12.3.4)",
@@ -287,8 +316,13 @@ object SbcSeismic301 {
             "Footnotes of Table 12-1 and the detailing chapter 14 requirements",
             "Site-specific ground motion (Chapter 21)"
         )
-        if (input.siteClass == SbcSiteClass.E) warnings.add("Site Class E: check 11.8 / geotechnical requirements for liquefiable or soft soils")
+        if (input.siteClass == SbcSiteClass.E) notes += Warn(
+            "فئة الموقع E: راجع البند 11.8 والاشتراطات الجيوتقنية للتربة القابلة للسيولة أو الضعيفة",
+            "Site Class E: check 11.8 / geotechnical requirements for liquefiable or soft soils"
+        )
         return SbcElfResult(fa, fv, sms, sm1, sds, sd1, sdc, sdcNote, ie, sys.r, sys.omega0, sys.cd, ta, cu, t, periodNote,
-            csCalc, csUpper, csLower1216, csLower1217, cs, gov, w, v, k, forces, shears, otm, lim, limOk, sysNote, na, warnings)
+            csCalc, csUpper, csLower1216, csLower1217, cs, gov, w, v, k, forces, shears, otm, lim, limOk, sysNote, na,
+            notes.map { it.display }, notes.map { it.en },
+            governing.map { it.display }, governing.map { it.en })
     }
 }

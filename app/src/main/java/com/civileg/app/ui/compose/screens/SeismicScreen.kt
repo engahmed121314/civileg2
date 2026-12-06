@@ -722,6 +722,17 @@ fun SeismicScreen(
                                     AppText("V/W ratio", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     AppText("${"%.3f".format(utilization)}", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = utilColor)
                                 }
+
+                                // A warning that changed this number is printed with it. The notes card at the foot of the
+                                // page keeps only what changes nothing, so nothing that changes a verdict sits below the fold.
+                                res.baseShearResult.governingWarnings.forEach { w ->
+                                    AppTextBlock(
+                                        "⚠ $w",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.error,
+                                        modifier = Modifier.padding(top = 6.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -750,7 +761,8 @@ fun SeismicScreen(
                                 AppText(elf.sdcNote, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 AppText(elf.periodNote, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 AppText(elf.systemNote, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                elf.warnings.forEach { AppText(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error) }
+                                // elf.warnings is not printed here: the notes card under the results prints the same list
+                                // once, so an informational note does not appear twice on the page.
                                 // elf.notAssessed is not listed here: the card states the computed values, not what was left out.
                             }
                             ResultRow(stringResource(R.string.seismic_importance_factor_val), "${"%.2f".format(res.baseShearResult.importanceFactor)}")
@@ -1276,6 +1288,14 @@ fun SeismicStabilityCard(res: SeismicBaseShearResult, totalHeight: Double) {
                         )
                         if (aboveReference) {
                             AppText(stringResource(R.string.seismic_drift_above_reference), fontSize = 12.sp)
+                        }
+                        res.driftWarnings.forEach { w ->
+                            AppTextBlock(
+                                "⚠ $w",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.padding(top = 6.dp)
+                            )
                         }
                     }
                 }
