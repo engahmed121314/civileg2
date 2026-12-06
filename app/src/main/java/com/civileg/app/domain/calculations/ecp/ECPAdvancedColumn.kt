@@ -132,19 +132,25 @@ class ECPAdvancedColumn : ColumnDesign {
         // The additional-moment method of 6-4-5-2, one bending direction at a time. The page takes one moment per
         // axis and no end moments, so M1(end) = M2 (single curvature) in Eq 6-39: the app's own assumption, printed
         // as one below and not as a clause.
+        // The side in the plane of bending is t of 6-37a: the depth for a moment about X, the width for Y. Both the
+        // additional moment and the Table 6-8 ceiling below take it from here, so the two cannot disagree.
+        val sectionDepth = when (columnType) {
+            is ColumnType.Rectangular -> columnType.depth
+            is ColumnType.Circular -> columnType.diameter
+            else -> sqrt(Ag)
+        }
+        val sectionWidth = when (columnType) {
+            is ColumnType.Rectangular -> columnType.width
+            is ColumnType.Circular -> columnType.diameter
+            else -> sqrt(Ag)
+        }
         val (designMomentX, designMomentY) = if (isSlender) {
-            val (w, d) = when (columnType) {
-                is ColumnType.Rectangular -> columnType.width to columnType.depth
-                is ColumnType.Circular -> columnType.diameter to columnType.diameter
-                else -> sqrt(Ag) to sqrt(Ag)
-            }
-            // The side in the plane of bending is t of 6-37a: the depth for a moment about X, the width for Y.
-            val axisX = additionalMomentMethod(axialLoad, momentX, momentX, d, effectiveLength)
-            val axisY = additionalMomentMethod(axialLoad, momentY, momentY, w, effectiveLength)
+            val axisX = additionalMomentMethod(axialLoad, momentX, momentX, sectionDepth, effectiveLength)
+            val axisY = additionalMomentMethod(axialLoad, momentY, momentY, sectionWidth, effectiveLength)
             codeNotes.add(String.format(
                 "ECP 203-2025 6-4-5-2: lambda = H0/t about X = %.0f/%.0f = %.2f and about Y = %.0f/%.0f = %.2f; " +
                     "delta = lambda^2 t/2000 = %.1f mm and %.1f mm (6-37a, 6-37b); Madd = P delta = %.1f and %.1f kN.m (6-36)",
-                effectiveLength, d, axisX.slenderness, effectiveLength, w, axisY.slenderness,
+                effectiveLength, sectionDepth, axisX.slenderness, effectiveLength, sectionWidth, axisY.slenderness,
                 axisX.deflectionMm, axisY.deflectionMm, axisX.additionalMoment, axisY.additionalMoment
             ))
             codeNotes.add(String.format(
@@ -192,6 +198,116 @@ class ECPAdvancedColumn : ColumnDesign {
             }
         }
         
+        // ── ECP 203-2025 6-4-5-أ: the Table 6-8 ceiling, and the 6-4-5-ب relaxation named and not applied ──
+        // The ceiling is the number a design is read against, so it prints first, per shape and per axis. 6-4-5-ب
+        // would relax that ceiling to Table 6-9 for a column meeting four conditions; this page can establish three of
+        // them and not the first, so the relaxation is not applied and the limit stays Table 6-8's. The four are the
+        // same four the columns page prints (CalculatorEngine.designColumn), so one rule has one wording. Nothing here
+        // changes a capacity, and no screen file is touched.
+        if (isSlender) {
+            val circular = columnType is ColumnType.Circular
+            val astProvided = reinforcementResult.astProvided
+            val capacityOnDesignSteel = calculateAxialCapacity(fcu, fy, columnType, Ag, astProvided)
+            val loadRatio = if (capacityOnDesignSteel > 0.0) axialLoad / capacityOnDesignSteel else Double.POSITIVE_INFINITY
+            // e of 6-4-5-ب is the eccentricity of the first-order moment on that axis: e = M/Pu, t the depth there.
+            val eX = if (axialLoad > 0.0) momentX * 1000.0 / axialLoad else Double.POSITIVE_INFINITY
+            val eY = if (axialLoad > 0.0) momentY * 1000.0 / axialLoad else Double.POSITIVE_INFINITY
+            val eOverTX = eX / sectionDepth
+            val eOverTY = eY / sectionWidth
+            val limit = if (circular) EcpColumnRules.maxLambdaD(true) else EcpColumnRules.maxLambdaT(true)
+            val lambdaX = effectiveLength / sectionDepth
+            val lambdaY = effectiveLength / sectionWidth
+            val tableName = if (circular) "6-9-ب" else "6-9-أ"
+            val shapeEn = if (circular) "circular section, lambda_D" else "rectangular section, lambda_t / lambda_b"
+            val shapeAr = if (circular) "مقطع دائري، λD" else "مقطع مستطيل، λt / λb"
+            val aboveX = lambdaX > limit + 1e-12
+            val aboveY = lambdaY > limit + 1e-12
+            val inside = !aboveX && !aboveY
+            val ratioRow = EcpColumnRules.lambdaExtension(circular, braced = true, loadRatio = loadRatio)
+            val topRow = EcpColumnRules.lambdaExtension(circular, braced = true, loadRatio = 0.0)
+            val topRatio = topRow?.maxLoadRatio ?: 0.50
+            val eOverTOk = eOverTX <= EcpColumnRules.extensionEccentricityLimit &&
+                eOverTY <= EcpColumnRules.extensionEccentricityLimit
+            val eTextEn = "%.3f about X (e = %.1f mm on t = %.0f mm) and %.3f about Y (e = %.1f mm on b = %.0f mm)"
+                .format(eOverTX, eX, sectionDepth, eOverTY, eY, sectionWidth)
+            val eTextAr = "%.3f حول X (e = %.1f مم على t = %.0f مم) و%.3f حول Y (e = %.1f مم على b = %.0f مم)"
+                .format(eOverTX, eX, sectionDepth, eOverTY, eY, sectionWidth)
+            val ratioTextEn = "%.2f on %.0f mm2 of steel (Pu = %.0f kN against %.0f kN applied)"
+                .format(loadRatio, astProvided, capacityOnDesignSteel, axialLoad)
+            val ratioTextAr = "%.2f على %.0f مم2 من الحديد (Pu = %.0f كN مقابل %.0f كN مطبقة)"
+                .format(loadRatio, astProvided, capacityOnDesignSteel, axialLoad)
+            val ratioVerdictEn = if (ratioRow == null) "the table has no row at that ratio"
+                else "the table allows lambda up to %.0f there".format(ratioRow.lambda)
+            val ratioVerdictAr = if (ratioRow == null) "لا يوجد في الجدول صف عند هذه النسبة"
+                else "الجدول يسمح هناك بنحافة حتى %.0f".format(ratioRow.lambda)
+
+            codeNotes.add(
+                "ECP 203-2025 6-4-5-أ / Table 6-8: the slenderness limit is %.0f about X and %.0f about Y (%s, braced building); "
+                    .format(limit, limit, shapeEn) +
+                    "lambda = H0/t = %.0f/%.0f = %.2f about X and H0/b = %.0f/%.0f = %.2f about Y, so the column is %s."
+                        .format(effectiveLength, sectionDepth, lambdaX, effectiveLength, sectionWidth, lambdaY,
+                            if (inside) "inside the limit about both axes" else "above the limit on at least one axis") +
+                    " البند 6-4-5-أ / الجدول 6-8: حد النحافة %.0f حول X و%.0f حول Y (%s، مبنى مقيد)؛ "
+                        .format(limit, limit, shapeAr) +
+                    "λ = H0/t = %.0f/%.0f = %.2f حول X وH0/b = %.0f/%.0f = %.2f حول Y، والعمود %s."
+                        .format(effectiveLength, sectionDepth, lambdaX, effectiveLength, sectionWidth, lambdaY,
+                            if (inside) "داخل الحد حول المحورين" else "أعلى من الحد في أحد المحورين على الأقل")
+            )
+
+            codeNotes.add(
+                "ECP 203-2025 6-4-5-ب / Table %s: the relaxation to a limit of %.0f is not applied, so the limit stays the %.0f of Table 6-8. "
+                    .format(tableName, topRow?.lambda ?: limit, limit) +
+                    "It needs four conditions: (1) first-order moments from external loads only - this page cannot establish where the entered moments came from, so that one is not met here; " +
+                    "(2) a moment not increased for the slenderness effect - holds, e is taken from the entered first-order moment; " +
+                    "(3) e/t not above %.2f - here ".format(EcpColumnRules.extensionEccentricityLimit) + eTextEn +
+                    ", so it is " + (if (eOverTOk) "within the gate" else "above the gate") + "; " +
+                    "(4) an axial-load ratio within Table %s - here ".format(tableName) + ratioTextEn + ", and " + ratioVerdictEn + "." +
+                    " البند 6-4-5-ب / الجدول %s: الامتداد إلى حد %.0f غير مطبق، فيبقى الحد %.0f من الجدول 6-8. "
+                        .format(tableName, topRow?.lambda ?: limit, limit) +
+                    "ويحتاج أربعة شروط: (1) عزوم أولية ناتجة عن الأحمال الخارجية فقط - ولا يمكن لهذه الصفحة معرفة مصدر العزوم المُدخلة، فهذا الشرط غير مستوفى هنا؛ " +
+                    "(2) عزم غير مكبَّر لتأثير النحافة - مستوفى، فـ e مأخوذة من العزم الأولي المُدخل؛ " +
+                    "(3) e/t ألا تزيد على %.2f - وهنا ".format(EcpColumnRules.extensionEccentricityLimit) + eTextAr +
+                    "، فهي " + (if (eOverTOk) "داخل الحد" else "أعلى من الحد") + "؛ " +
+                    "(4) نسبة الحمل المحوري داخل الجدول %s - وهنا ".format(tableName) + ratioTextAr + "، و" + ratioVerdictAr + "."
+            )
+
+            codeNotes.add(
+                "App assumptions, not clauses: (1) this page takes no braced/unbraced input, so the limits used are the " +
+                    "braced-building ones (Table 6-8: 30 rectangular, 25 circular; Table 6-9: 35 and 28 at a ratio of 0.50); " +
+                    "(2) Pu is the axial capacity this app computes for this section on the steel designed here, and it is " +
+                    "printed with that steel; the Capacity card prints the same expression on the default 0.8% of Ag, so the " +
+                    "two numbers differ - Eq 4-12-أ itself is not read here. " +
+                    "افتراضات من التطبيق وليست بنوداً: (1) هذه الصفحة لا تأخذ مدخلاً للمبنى المقيد أو غير المقيد، لذلك " +
+                    "تُستخدم حدود المبنى المقيد (الجدول 6-8: 30 مستطيل و25 دائري؛ والجدول 6-9: 35 و28 عند نسبة 0.50)؛ " +
+                    "(2) Pu هي القدرة المحورية التي يحسبها التطبيق لهذا المقطع على الحديد المصمم هنا وتُطبع معه، وكارت " +
+                    "القدرة يطبع نفس التعبير على النسبة الافتراضية 0.8% من Ag فيختلف الرقمان، والمعادلة 4-12-أ نفسها غير " +
+                    "مقروءة هنا."
+            )
+
+            if (!inside) {
+                val aboveEn = listOfNotNull(
+                    if (aboveX) "about X (%.2f against %.0f)".format(lambdaX, limit) else null,
+                    if (aboveY) "about Y (%.2f against %.0f)".format(lambdaY, limit) else null
+                ).joinToString(" and ")
+                val aboveAr = listOfNotNull(
+                    if (aboveX) "حول X (%.2f مقابل %.0f)".format(lambdaX, limit) else null,
+                    if (aboveY) "حول Y (%.2f مقابل %.0f)".format(lambdaY, limit) else null
+                ).joinToString(" و")
+                warnings.add(
+                    "⚠️ ECP 203-2025 6-4-5-أ: lambda is above the %.0f limit for this column - $aboveEn - and the 6-4-5-ب ".format(limit) +
+                        "relaxation is not applied - it needs first-order moments from external loads only, a moment not increased " +
+                        "for the slenderness effect, an e/t not above 0.05 and an axial-load ratio limit, and this page cannot " +
+                        "establish the first - so the additional-moment method of 6-4-5-2 is not permitted for the column as " +
+                        "entered. The capacities on this page are what that method computed, not a design for this slenderness. " +
+                        "⚠️ البند 6-4-5-أ: نسبة النحافة أعلى من الحد %.0f لهذا العمود - $aboveAr - وامتداد البند 6-4-5-ب ".format(limit) +
+                        "غير مطبق، فهو يحتاج عزوم أولية من الأحمال الخارجية فقط، و عزماً غير مكبَّر لتأثير النحافة، و e/t ألا " +
+                        "تزيد على 0.05، ونسبة حمل محوري داخل حد الجدول، ولا يمكن لهذه الصفحة إثبات الأول، لذلك طريقة العزمة " +
+                        "الإضافية في البند 6-4-5-2 غير مسموح بها للعمود كما هو مُدخل. والقدرات المعروضة على هذه الصفحة هي ما " +
+                        "حسبته هذه الطريقة، وليست تصميماً لهذه النحافة."
+                )
+            }
+        }
+
         // فحص القص الاختراقي (Punching Shear Check) - للبلاطات المسطحة فقط
         val punchingResult = if (connectedSlab == ConnectedSlabType.FLAT) {
             checkPunching(columnType, axialLoad, fcu, hasCap, columnPlacement, footingDepth = 200.0)
