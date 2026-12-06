@@ -97,7 +97,7 @@ class TankSampleUiTest {
             k.tapClickable(k.L("Egyptian Code"))
             design("1")
             k.expect("1", "–",
-                "350 mm", "250 mm", "31.4 kN/m²", "8Ø12", "10Ø10/m'",
+                "350 mm", "250 mm", "31.4 kN/m²", "8Ø12", "Ø10 @ 100",
                 "Wall Shear", "70.32 / 228.26", "0.23 / 0.21",
                 "Tank calculation steps", "23.275 m³", "2793.0 kg")
             k.export("1-ecp-ground", k.L("PDF Report"))

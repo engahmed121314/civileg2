@@ -136,7 +136,7 @@ class CalculatorEngine @Inject constructor(
         val barLength: Double = 0.0,
         val shapeCode: Int = 0
     ) : Parcelable {
-        val barString: String get() = if (numBars > 0) "${numBars}Ø${diameter}" else if (spacing > 0) "${(1000/spacing).toInt()}Ø${diameter}/m'" else description
+        val barString: String get() = if (numBars > 0) "${numBars}Ø${diameter}" else if (spacing > 0) "Ø${diameter} @ ${(1000/spacing).toInt()}" else description
         val area: Double get() = if (numBars > 0) numBars * PI * (diameter.toDouble() / 2.0).pow(2.0) else if (spacing > 0) (1000.0/spacing) * PI * (diameter.toDouble() / 2.0).pow(2.0) else 0.0
     }
 
