@@ -392,7 +392,7 @@ fun WallOpeningScreen(
             }
 
             uiState?.let { res ->
-                // Every state prints. A case the page cannot verify says PRELIMINARY and sends the reader to the
+                // Every state prints. A case the page cannot verify says NOT ASSESSED and sends the reader to the
                 // warnings; a banner that renders nothing reads as nothing being wrong.
                 item {
                     when (res.status) {
@@ -406,12 +406,12 @@ fun WallOpeningScreen(
                             ) {
                                 Column(modifier = Modifier.padding(12.dp)) {
                                     AppText(
-                                        text = "PRELIMINARY",
+                                        text = stringResource(R.string.status_not_assessed),
                                         color = MaterialTheme.colorScheme.onSecondaryContainer,
                                         fontWeight = FontWeight.Bold
                                     )
                                     AppText(
-                                        text = "This case is outside the checks this page runs, so no verdict is reached; the warnings below state what is known.",
+                                        text = stringResource(R.string.wo_not_assessed_note),
                                         color = MaterialTheme.colorScheme.onSecondaryContainer
                                     )
                                 }

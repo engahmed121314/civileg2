@@ -532,8 +532,8 @@ fun WarehouseResultSummary(res: SteelWarehouseAnalysisResult) {
                 ResultRow(stringResource(R.string.steel_intermediate_floor_beam), res.mainFrame.floorBeamSection.sectionName)
                 ResultRow(stringResource(R.string.steel_floor_beam_moment), "${String.format("%.1f", res.mainFrame.floorBeamMaxMoment)} kN.m")
             }
-            // One verdict. A failing check outranks everything; a pass is only PRELIMINARY while anything is not designed.
-            ResultRow(stringResource(R.string.steel_status), if (!res.safetyStatus) stringResource(R.string.steel_status_unsafe) else "PRELIMINARY: checks run pass; structural design NOT complete")
+            // One verdict. A failing check outranks everything; a pass is only NOT ASSESSED while anything is not designed.
+            ResultRow(stringResource(R.string.steel_status), if (!res.safetyStatus) stringResource(R.string.steel_status_unsafe) else stringResource(R.string.steel_status_not_assessed))
             if (res.notDesigned.isNotEmpty()) {
                 AppText("Not designed or not checked:", fontSize = AppFontSize.Caption, fontWeight = FontWeight.Bold)
                 res.notDesigned.forEach { AppText("- $it", fontSize = AppFontSize.Caption) }
@@ -2634,7 +2634,7 @@ fun SteelResultCard(res: SteelMemberResult) {
             // never read as an all-clear even when the checks that ran passed.
             when {
                 !res.isSafe -> ResultRow(stringResource(R.string.status), stringResource(R.string.steel_status_unsafe))
-                !res.assessmentComplete -> ResultRow(stringResource(R.string.status), "PRELIMINARY")
+                !res.assessmentComplete -> ResultRow(stringResource(R.string.status), stringResource(R.string.status_not_assessed))
                 else -> ResultRow(stringResource(R.string.status), stringResource(R.string.steel_status_safe))
             }
             if (!res.assessmentComplete) {

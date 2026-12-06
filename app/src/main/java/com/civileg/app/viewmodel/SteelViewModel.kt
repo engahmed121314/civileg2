@@ -29,8 +29,8 @@ import javax.inject.Inject
 internal fun steelMemberPdfStatus(res: SteelMemberResult): String = when {
     res.refusal != null -> "NOT DESIGNED: " + (res.warningsEn.firstOrNull() ?: "the code does not cover this member")
     !res.isSafe -> "CHECK FAILS"
-    !res.assessmentComplete -> "PRELIMINARY - a governing check is not computed for this section"
-    else -> "CHECK PASSES (PRELIMINARY)"
+    !res.assessmentComplete -> "NOT ASSESSED - a governing check is not computed for this section"
+    else -> "CHECK PASSES"
 }
 
 @HiltViewModel
@@ -246,7 +246,7 @@ class SteelViewModel @Inject constructor(
                 "Pu = ${String.format("%.1f", stored.inputs.axialLoad)} kN / ${String.format("%.1f", res.axialCapacity)} kN",
                 "Mu = ${String.format("%.1f", stored.inputs.moment)} kN.m / ${String.format("%.1f", res.flexuralCapacity)} kN.m",
                 "Vu = ${String.format("%.1f", stored.inputs.shear)} kN / ${String.format("%.1f", res.shearCapacity)} kN",
-                "Utilization = ${(res.utilizationRatio * 100).toInt()}% - ${if (res.isSafe) "CHECK PASSES (PRELIMINARY)" else "CHECK FAILS"}"
+                "Utilization = ${(res.utilizationRatio * 100).toInt()}% - ${if (res.isSafe) "CHECK PASSES" else "CHECK FAILS"}"
             ),
             // Warnings change how a reader uses the sheet; the code notes stay in the report.
             warnings = com.civileg.app.domain.calculations.exportWarnings(res.warnings, res.warningsEn)
@@ -583,7 +583,7 @@ class SteelViewModel @Inject constructor(
                     "A2/A1" to String.format("%.2f", result.a2OverA1),
                     "Anchor Bolt Dia" to "${result.anchorBolts.boltDiameter} mm",
                     "Number of Bolts" to "${result.anchorBolts.numberOfBolts}",
-                    "Status" to if (result.isSafe) "CHECK PASSES (PRELIMINARY)" else "CHECK FAILS"
+                    "Status" to if (result.isSafe) "CHECK PASSES" else "CHECK FAILS"
                 )
                 val safetyChecks = listOf(
                     GenericSafetyCheck("Base plate bearing pressure", result.maxBearingPressure, result.concreteCapacity, "MPa", result.maxBearingPressure <= result.concreteCapacity)
