@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import com.civileg.app.R
+import com.civileg.app.domain.calculations.base.BeamSteelBasis
 
 /** True when the screen language is Arabic, so the tables lay out right to left with Arabic text. */
 @Composable
@@ -21,6 +22,8 @@ fun isArabicUi(): Boolean {
 fun localizedBoqText(text: String): String {
     if (!isArabicUi()) return text
     val pairs = listOf(
+        // Each page steel basis, whole sentence first: the shorter fragments below match inside these.
+        BeamSteelBasis.NOTE to stringResource(R.string.beam_steel_basis),
         // Long before short: this fragment contains "designed bars", so it must be replaced before any
         // shorter pair that matches inside it.
         "designed bars from the bar schedule" to stringResource(R.string.bx_rw_schedule_steel),

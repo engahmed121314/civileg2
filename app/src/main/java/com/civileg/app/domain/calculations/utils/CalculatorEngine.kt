@@ -2072,8 +2072,9 @@ class CalculatorEngine @Inject constructor(
         // (same internal-leg rule as CalculateElementBoq.calculateStirrupsWeight). Hooks are not added here.
         // Hand calc, b 600, h 600, cover 40, 4 legs: 2 x (520 + 520) + 2 x 520 + 100 hook = 3220 mm; the old length was 2080 mm.
         val internalLegsMm = (shearRes.numLegs - 2).coerceAtLeast(0) * (height - 2 * cover)
-        // Flat 100 mm hook allowance per stirrup, the same as CalculateElementBoq.calculateStirrupsWeight (one convention for the card and the BOQ).
-        val stirrupPerimeter = (2.0 * ((width - 2 * cover) + (height - 2 * cover)) + internalLegsMm + 100.0) / 1000.0
+        // Flat hook allowance per stirrup, read from BeamSteelBasis so the sentence the page prints names the number used here.
+        val stirrupPerimeter = (2.0 * ((width - 2 * cover) + (height - 2 * cover)) + internalLegsMm +
+            com.civileg.app.domain.calculations.base.BeamSteelBasis.STIRRUP_HOOK_ALLOWANCE_MM) / 1000.0
         val numStirrups = max(5, (span / (stirrupSpacing / 1000.0)).roundToInt() + 1)
         val singleStirrupWeight = stirrupPerimeter * (PI / 4.0 * stirrupDia * stirrupDia) * 7850.0 / 1e6
         val stirrupWeight = numStirrups * singleStirrupWeight
