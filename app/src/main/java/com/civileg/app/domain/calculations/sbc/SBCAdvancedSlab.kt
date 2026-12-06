@@ -62,6 +62,13 @@ class SBCAdvancedSlab {
         fun diaphragmMinRatio(fy: Double): Double =
             if (fy < 420.0) 0.0020 else maxOf(0.0018 * 420.0 / fy, 0.0014)
 
+        /** SBC 304-CR-2018 18.12.7.1(b) allows 450 mm each way in floor and roof systems, and 24.4.3.3
+         *  limits shrinkage and temperature reinforcement spacing to the lesser of 4h and 300 mm. The
+         *  same bars carry both duties, so both limits bind and the smaller governs. On a 200 mm slab
+         *  that is 300 mm, not the 450 mm 18.12.7.1(b) alone would allow. */
+        fun diaphragmMaxSpacing(slabThickness: Double): Double =
+            minOf(SEISMIC_MAX_BAR_SPACING, 4.0 * slabThickness, 300.0)
+
         // SBC 304 Flat plate minimum thickness (mm) — Table 8.3.1.1
         private const val FLAT_PLATE_MIN_THICKNESS = 200.0
         private const val RIB_MIN_WIDTH = 100.0                   // mm, SBC 304-8.12
@@ -843,16 +850,19 @@ class SBCAdvancedSlab {
 
         val b = 1000.0
         val asSeismicMin = seismicMinRatio * b * slabThickness
+        val diaphragmSpacing = diaphragmMaxSpacing(slabThickness)
+        codeNotes.add("SBC 304-CR-2018 18.12.7.1(b) with 24.4.3.3: spacing limit = min(450, 4h, 300) = %.0f mm for h = %.0f mm (18.12.7.1(b) alone would allow 450 mm)"
+            .format(diaphragmSpacing, slabThickness))
 
         if (designResult.providedReinforcement < asSeismicMin) {
             // Upgrade to seismic minimum using Saudi bars
             // The bar and its spacing are recorded as one layout: the area reported is the area that
             // layout provides per metre. selectSaudiBar returns one bar over its own spacing, so the
             // bar area alone is not the area per metre.
-            val newBar = selectSaudiBar(asSeismicMin, SEISMIC_MAX_BAR_SPACING, 100.0)
+            val newBar = selectSaudiBar(asSeismicMin, diaphragmSpacing, 100.0)
             val newBarArea = PI * newBar.second * newBar.second / 4.0
             val newSpacing = minOf(1000.0 * newBarArea / asSeismicMin,
-                SEISMIC_MAX_BAR_SPACING, designResult.barSpacing).coerceAtLeast(100.0)
+                diaphragmSpacing, designResult.barSpacing).coerceAtLeast(100.0)
             val newAs = 1000.0 * newBarArea / newSpacing
 
             warnings.add("SBC 304-CR-2018 18.12.7.1 / 24.4: reinforcement increased to the diaphragm minimum: %.0f → %.0f mm²/m"
@@ -869,14 +879,15 @@ class SBCAdvancedSlab {
             )
         }
 
-        // SBC 304-CR-2018 18.12.7.1: spacing each way in floor or roof systems shall not exceed 450 mm
-        if (designResult.barSpacing > SEISMIC_MAX_BAR_SPACING) {
-            warnings.add("SBC 304-CR-2018 18.12.7.1: spacing reduced from %.0f to %.0f mm (450 mm limit for floor and roof systems)"
-                .format(designResult.barSpacing, SEISMIC_MAX_BAR_SPACING))
+        // SBC 304-CR-2018 18.12.7.1(b) with 24.4.3.3: 450 mm each way, and the lesser of 4h and 300 mm
+        // for the shrinkage and temperature bars, which the same bars are.
+        if (designResult.barSpacing > diaphragmSpacing) {
+            warnings.add("SBC 304-CR-2018 18.12.7.1(b) with 24.4.3.3: spacing reduced from %.0f to %.0f mm (limit min(450, 4h, 300) for h = %.0f mm)"
+                .format(designResult.barSpacing, diaphragmSpacing, slabThickness))
             return designResult.copy(
-                barSpacing = SEISMIC_MAX_BAR_SPACING,
+                barSpacing = diaphragmSpacing,
                 providedReinforcement = PI * designResult.barDiameter * designResult.barDiameter / 4.0 *
-                        1000.0 / SEISMIC_MAX_BAR_SPACING,
+                        1000.0 / diaphragmSpacing,
                 warnings = warnings,
                 codeNotes = codeNotes
             )
@@ -924,13 +935,16 @@ class SBCAdvancedSlab {
         val rhoMin = diaphragmMinRatio(fy)
         val asRequired = rhoMin * b * slabThickness
 
-        val bar = selectSaudiBar(asRequired, SEISMIC_MAX_BAR_SPACING, 100.0)
+        val diaphragmSpacing = diaphragmMaxSpacing(slabThickness)
+        val bar = selectSaudiBar(asRequired, diaphragmSpacing, 100.0)
         val barArea = PI * bar.second * bar.second / 4.0
-        val spacing = min(1000.0 * barArea / asRequired, SEISMIC_MAX_BAR_SPACING).coerceAtLeast(100.0)
+        val spacing = min(1000.0 * barArea / asRequired, diaphragmSpacing).coerceAtLeast(100.0)
         val asProvided = 1000.0 * barArea / spacing
 
         codeNotes.add("Zone %s recorded: As_min = %.0f mm²/m on the gross area"
             .format(seismicZone, asRequired))
+        codeNotes.add("SBC 304-CR-2018 18.12.7.1(b) with 24.4.3.3: spacing limit = min(450, 4h, 300) = %.0f mm for h = %.0f mm (18.12.7.1(b) alone would allow 450 mm)"
+            .format(diaphragmSpacing, slabThickness))
         // SBC 304-CR-2018 18.12.6.1: a slab serving as a diaphragm to transmit earthquake forces is
         // at least 50 mm thick.
         codeNotes.add("SBC 304-CR-2018 18.12.6.1: minimum thickness of a slab serving as a diaphragm = 50 mm")
@@ -1002,7 +1016,7 @@ class SBCAdvancedSlab {
         )
 
         // Select bar from Saudi market diameters
-        val maxSpacing = if (isSeismic) SEISMIC_MAX_BAR_SPACING
+        val maxSpacing = if (isSeismic) diaphragmMaxSpacing(slabThickness)
             else min(3.0 * slabThickness, 450.0)
         val bar = selectSaudiBar(asRequired, maxSpacing, 100.0)
         val barArea = PI * bar.second * bar.second / 4.0
