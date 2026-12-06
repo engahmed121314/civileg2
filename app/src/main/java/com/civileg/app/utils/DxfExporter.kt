@@ -127,6 +127,10 @@ class DxfExporter {
      */
     fun contentMinY(): Double = if (boundsInitialized) minY else 0.0
 
+    /** Highest X the drawing has reached so far; 0 when nothing is drawn. A sheet that sizes its text from its own
+     *  width asks for this, so a label placed past the nominal width still counts as part of the sheet. */
+    fun contentMaxX(): Double = if (boundsInitialized) maxX else 0.0
+
     private val usedLayers = linkedSetOf("0")
     private var currentLayer = "0"
     private var handleCounter = FIRST_ENTITY_HANDLE

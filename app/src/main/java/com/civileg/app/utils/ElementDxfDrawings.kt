@@ -951,11 +951,12 @@ object ElementDxfDrawings {
         val kd = 1.5
         val detBase = planY + lengthMm + 700.0
         val H = planY + lengthMm + 500.0 + (if (detailOn) (thicknessMm + stub) * kd + 900.0 else 0.0)
-        val panelLeft = widthMm + 1600.0
-        // The bar-shapes panel follows the element: a 2400 mm floor next to an 850 mm footing made the sheet
-        // 5.4 m wide for an 850 mm element, which is what shrank every label on the phone page.
-        val panelW = maxOf(1200.0, widthMm * 1.1).coerceAtMost(4200.0)
-        ex.sheetFrame(panelLeft + panelW, H)
+        // The bar shapes key and the schedule moved out of a panel beside the element into the band at the foot of
+        // the sheet: six columns there run the full width, twice the size, with no value changed.
+        // Sheet width: wide enough for the shapes key and the six-column schedule to run at a readable size
+        // (about 3x the element width), and no wider, so the page does not shrink everything again.
+        val sheetW = maxOf(widthMm * 3.0, 2600.0)
+        ex.sheetFrame(sheetW, H)
         // Plan of the bottom mat
         ex.addText(0.0, planY + lengthMm + 150.0, "PLAN - BOTTOM MAT", r * 0.9, "TEXT")
         ex.rect(0.0, planY, widthMm, lengthMm, "FOOTINGS")
@@ -1165,7 +1166,10 @@ object ElementDxfDrawings {
         val shapes = ArrayList<BarShape>()
         shapes += BarShape("1", pathW, barDiaMm, sp, nW, cutMm = wire1.first?.totalCutMm ?: cutW, stock = wire1.first, basis = listOfNotNull(wire1.second))
         shapes += BarShape("2", pathL, barDiaMm, sp, nL, cutMm = wire2.first?.totalCutMm ?: cutL, stock = wire2.first, basis = listOfNotNull(wire2.second))
-        barShapesPanel(ex, panelLeft, H - 100.0, panelW, H - 100.0, shapes, "BAR SHAPES")
+        // The shapes key and the bar schedule sit in the band at the foot of the sheet, full width, next to the
+        // notes: six columns fit twice as large there as in a panel beside an 850 mm element.
+        val bandTop = minOf(0.0, ex.contentMinY()) - 500.0
+        barShapesPanel(ex, 0.0, bandTop, sheetW - 200.0, 1950.0, shapes, "BAR SHAPES")
         val anchorNotes = ArrayList<String>()
         val perM = abar * 1000.0 / sp
         val clear = sp - barDiaMm
@@ -1225,7 +1229,7 @@ object ElementDxfDrawings {
         }
         anchorNotes += if (tiesOk) "Column ties Ø${fmt(cdat.tieDiaMm)} @ ${fmt(cdat.tieSpacingMm)} mm continue through the footing depth down to the dowel foot (spacing from the column data)" else "Column ties in the footing: NOT DEFINED (no tie data entered). Not drawn."
         anchorNotes += if (cdat.heightDefined) "Column height Hc = ${fmt(cdat.columnHeightMm)} mm (stub on the sheet is drawn broken, not to scale)" else "Column height: NOT DEFINED"
-        ex.notes(title, panelLeft + panelW, H, "${fmt(widthMm)} x ${fmt(lengthMm)} x ${fmt(thicknessMm)}", "", (if (codeLabel.isNotBlank()) listOf("DESIGN CODE: $codeLabel (clause numbers on this sheet are those cited in each note)") else emptyList()) + reviewNotes + anchorNotes)
+        ex.notes(title, maxOf(sheetW, ex.contentMaxX() + 60.0), H, "${fmt(widthMm)} x ${fmt(lengthMm)} x ${fmt(thicknessMm)}", "", (if (codeLabel.isNotBlank()) listOf("DESIGN CODE: $codeLabel (clause numbers on this sheet are those cited in each note)") else emptyList()) + reviewNotes + anchorNotes)
     }
 
     /**
@@ -3126,8 +3130,8 @@ object ElementDxfDrawings {
                 val horizontal = kotlin.math.abs(pts[k + 1].first - pts[k].first) >= kotlin.math.abs(pts[k + 1].second - pts[k].second)
                 if (k in sh.noLabel) continue
                 val lab = sh.labels[k] ?: fmt(len)
-                if (horizontal) ex.addText(mx - th * 1.2, my + th * 0.6, lab, th * 0.7, "DIMENSIONS")
-                else ex.addText(mx + th * 0.6, my, lab, th * 0.7, "DIMENSIONS", 90.0)
+                if (horizontal) ex.addText(mx - th * 1.2, my - th * 1.3, lab, th * 0.5, "DIMENSIONS")
+                else ex.addText(mx + th * 1.3, my, lab, th * 0.5, "DIMENSIONS", 90.0)
             }
             basisLines.forEachIndexed { bi, line ->
                 ex.addText(left + width * 0.04, cTop - cellH + th * 0.5 + (basisLines.size - 1 - bi) * th * 0.85, line, th * 0.55, "TEXT")
@@ -3191,7 +3195,7 @@ object ElementDxfDrawings {
         // Text base: the sheet width, not the element height. A tall detail (a footing with its starter detail is
         // 8 m high) used to inflate every label to 120 mm, which grew the notes block to metres of sheet and
         // shrank the whole drawing on a phone page.
-        val th = (widthMm / 75.0).coerceIn(15.0, 150.0)
+        val th = (widthMm / 55.0).coerceIn(15.0, 150.0)
         flushDimensionText(th * 0.85)
         // Three regions, one sheet: the drawing (everything already drawn), the notes band under it, and the
         // title block at the bottom. Each owns its own space, so nothing is laid over anything else.
