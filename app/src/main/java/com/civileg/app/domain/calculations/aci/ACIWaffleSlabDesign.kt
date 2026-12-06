@@ -23,6 +23,21 @@ class ACIWaffleSlabDesign : WaffleSlabDesign {
         require(input.supportWidthMm < input.lx) { "Support width must be smaller than the span it supports" }
         val supports = SlabSupportConditions(EdgeCondition.SIMPLY_SUPPORTED, EdgeCondition.SIMPLY_SUPPORTED, EdgeCondition.SIMPLY_SUPPORTED, EdgeCondition.SIMPLY_SUPPORTED)
         val slab = SlabType.Waffle(input.ribHeight + input.toppingThickness, input.ribWidth, input.ribHeight, input.ribSpacing, input.lx / 1000.0, input.ly / 1000.0, supports)
+        // The same two preconditions, evaluated from the page's own inputs. No clause numbers here: no ACI 318-14
+        // page has been read for this file, and the numbers must not be copied across from SBC.
+        val longToShort = input.ly / input.lx
+        if (longToShort > 2.0) return WaffleSlabDesign.refused(
+            String.format(
+                "The direct design method covers panels whose longer-to-shorter ratio is not more than 2, and this panel is %.2f. Design the panel by another two-way procedure, or bring the ratio within 2.",
+                longToShort
+            )
+        )
+        if (input.liveLoad > 2.0 * input.deadLoad) return WaffleSlabDesign.refused(
+            String.format(
+                "The direct design method covers panels whose unfactored live load is not more than twice the unfactored dead load, and this panel has live %.2f against dead %.2f kN/m2. Reduce the live load, or design the panel by another two-way procedure.",
+                input.liveLoad, input.deadLoad
+            )
+        )
         val r = SBCWaffleReview.evaluate(slab, input.fcu, input.fy, true)
         return WaffleSlabDesign.WaffleSlabResult(
             isSafe = false, utilizationRatio = 0.0, assessed = false, utilizationIsFailureMarker = true,
