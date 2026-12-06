@@ -32,7 +32,9 @@ class DrawingSummaryFactoryTest {
 
         assertFalse(summary.isSafe)
         assertEquals("125.0%", summary.utilizationPercent)
-        assertEquals("Unverified edition", summary.designCodeLabel)
+        // Was "Unverified edition": the strip named the absence of a shear review instead of the design
+        // code, while the sheet header printed result.code.version. The two must agree.
+        assertEquals(DesignCode.ACI.version, summary.designCodeLabel)
         assertEquals(2, summary.safetyChecks.size)
         assertEquals(1, summary.failedCheckCount)
         assertEquals(2.4, summary.concreteVolume, 0.0)
@@ -52,7 +54,9 @@ class DrawingSummaryFactoryTest {
             codeAcceptanceComplete = false, warnings = listOf("Anchorage not verified")
         )
         val summary = beamDrawingSummary(result)
-        assertEquals("ACI318M-14", summary.designCodeLabel)
+        // Was "ACI318M-14", the shear review's basis. The CODE line carries the design code; the basis
+        // is the review's own label and stays in the review.
+        assertEquals(DesignCode.ACI.version, summary.designCodeLabel)
         assertFalse(summary.isSafe)
         assertFalse(summary.listedChecksFailed)
         assertFalse(summary.codeAcceptanceComplete)
