@@ -169,6 +169,17 @@ class CompositeBeamDesignTest {
     }
 
     @Test
+    fun sbcFactoredLoadUsesTable531bCombination() {
+        // Hand arithmetic, span 8 m, spacing 3 m, slab 120 mm: dead = 24 x 0.12 x 3 + 2 x 3 + 0.6 = 15.24 kN/m, live = 5 x 3 = 15 kN/m.
+        // SBC 304-CR-18 Table 5.3.1 b: 1.4 x 15.24 + 1.7 x 15 = 21.336 + 25.5 = 46.836 kN/m, M = 46.836 x 64 / 8 = 374.688 kN.m.
+        val sbc = input(CompositeDesignCode.SBC)
+        assertEquals(46.836, CompositeBeamDesign.factoredLoadKNPerM(sbc), 1e-9)
+        assertEquals(374.688, CompositeBeamDesign.designMomentKNm(sbc), 1e-6)
+        // ACI is unchanged: 1.2 x 15.24 + 1.6 x 15 = 42.288 kN/m.
+        assertEquals(42.288, CompositeBeamDesign.factoredLoadKNPerM(input()), 1e-9)
+    }
+
+    @Test
     fun ecpFactoredMomentExceedsAciForSameDeadLoad() {
         val aciMoment = CompositeBeamDesign.design(input()).designMomentKNm
         val ecpMoment = CompositeBeamDesign.design(input(CompositeDesignCode.ECP)).designMomentKNm

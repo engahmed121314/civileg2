@@ -181,7 +181,10 @@ object CompositeBeamDesign {
         val live = liveLoadKNPerM(input)
         return when (input.code) {
             CompositeDesignCode.ECP -> 1.4 * dead + 1.6 * live
-            CompositeDesignCode.ACI, CompositeDesignCode.SBC -> 1.2 * dead + 1.6 * live
+            CompositeDesignCode.ACI -> 1.2 * dead + 1.6 * live
+            // SBC 304-CR-18 Table 5.3.1 b: U = 1.4D + 1.7L. 1.2D + 1.6L is allowed only when a special inspection
+            // professional is employed (note 1); the input has no such declaration, so it is not assumed.
+            CompositeDesignCode.SBC -> 1.4 * dead + 1.7 * live
         }
     }
 
