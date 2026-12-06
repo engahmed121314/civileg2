@@ -283,7 +283,11 @@ object ProfessionalEnglishPdfReporter {
 
     private fun addCalculationMethodology(document: Document, designCode: String,
                                           reportType: ReportType,
-                                          steps: List<CalculationStep>) {
+                                          steps: List<CalculationStep>,
+                                          allowDefaultSteps: Boolean = true) {
+        // A report whose engine ran none of the default steps gets no methodology section at all,
+        // rather than an empty heading or a list of steps that were never executed.
+        if (steps.isEmpty() && !allowDefaultSteps) return
         document.add(sectionTitle("2. Calculation Methodology & Verification"))
         document.add(separator())
         document.add(Paragraph().add(text("Applicable design basis: $designCode", createPdfFont(), 10f, SECONDARY)))
@@ -294,7 +298,7 @@ object ProfessionalEnglishPdfReporter {
             for (step in steps) {
                 addCalculationStep(document, step)
             }
-        } else {
+        } else if (allowDefaultSteps) {
             // Generate default calculation steps based on report type
             val defaultSteps = getDefaultCalculationSteps(reportType, designCode)
             for (step in defaultSteps) {
@@ -937,6 +941,9 @@ object ProfessionalEnglishPdfReporter {
         drawingBitmap: Bitmap? = null,
         photos: List<Bitmap> = emptyList(),
         calculationSteps: List<CalculationStep> = emptyList(),
+        /** FALSE for a review-only report whose engine runs none of the default slab steps, so the PDF
+         *  prints no calculation methodology rather than a generic list the engine never executed. */
+        defaultCalculationSteps: Boolean = true,
         bbsRows: List<BbsRow> = emptyList(),
         boqRows: List<BoqRow> = emptyList(),
         config: ReportConfig = ReportConfig(),
@@ -960,7 +967,7 @@ object ProfessionalEnglishPdfReporter {
                 document.add(sectionTitle("2. Calculation Scope - Incomplete Review"))
                 document.add(Paragraph("Legacy engine results are not verified to the selected reference edition. No design compliance or construction detailing is issued."))
             } else {
-                addCalculationMethodology(document, designCode, reportType, calculationSteps)
+                addCalculationMethodology(document, designCode, reportType, calculationSteps, defaultCalculationSteps)
             }
 
             // 4. Results
