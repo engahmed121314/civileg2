@@ -55,6 +55,9 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.civileg.app.domain.calculations.slab.EcpStripServiceability
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -199,6 +202,16 @@ private class AdvancedFormState {
     var slTopping by mutableStateOf("50")
     var slPrestressType by mutableStateOf(PrestressType.POSTTENSIONED)
     var slPrecastSpan by mutableStateOf(PrecastSpanDirection.LENGTH)
+    // Serviceability declarations for the ECP deflection calculation (Eqs 4-73, 4-77..4-80).
+    // Empty text and null enums mean NOT DECLARED. A declared zero in the compression-steel
+    // field is a different fact from an undeclared one: zero says there is no compression
+    // steel, undeclared says nobody has said.
+    var slSustainedLive by mutableStateOf("")
+    var slCompSteel by mutableStateOf("")
+    var slCompSteelDepth by mutableStateOf("")
+    var slHorizon by mutableStateOf<EcpStripServiceability.Duration?>(null)
+    var slAttached by mutableStateOf<EcpStripServiceability.AttachedElements?>(null)
+    var slFinishesAt by mutableStateOf<EcpStripServiceability.Duration?>(null)
 
     // Composite beam
     var compositeCode by mutableStateOf(CompositeDesignCode.ECP)
@@ -317,7 +330,8 @@ private fun AdvancedFormState.slabSignature() = inputSignature(
     slSpan1, slSpan2, slWidth, slRibWidth, slRibSpacing, slRibDepth,
     slBlockWidth, slBlockHeight, slColumnSize, slDropThickness, slDropSize,
     slEdge, slDropPanel, slColCapital, slTendon, slPrestressForce,
-    slEccentricity, slTendonArea, slTendonStrength, slTopping, slPrestressType, slPrecastSpan, slWaffleMoment, slWaffleD, slWaffleAs
+    slEccentricity, slTendonArea, slTendonStrength, slTopping, slPrestressType, slPrecastSpan, slWaffleMoment, slWaffleD, slWaffleAs,
+    slSustainedLive, slCompSteel, slCompSteelDepth, slHorizon, slAttached, slFinishesAt
 )
 
 private fun AdvancedFormState.settlementSignature() = inputSignature(
@@ -325,10 +339,47 @@ private fun AdvancedFormState.settlementSignature() = inputSignature(
     sE0, sSigma0, sSigmaP, sCv, sDrainage, sTime, sAllowSettle
 )
 
+private fun durationLabel(d: EcpStripServiceability.Duration): String = when (d) {
+    EcpStripServiceability.Duration.THREE_MONTHS -> "3 mo"
+    EcpStripServiceability.Duration.SIX_MONTHS -> "6 mo"
+    EcpStripServiceability.Duration.TWELVE_MONTHS -> "12 mo"
+    EcpStripServiceability.Duration.FIVE_YEARS_OR_MORE -> "5 yr or more"
+}
+
+private fun attachedLabel(a: EcpStripServiceability.AttachedElements): String = when (a) {
+    EcpStripServiceability.AttachedElements.NONE -> "None"
+    EcpStripServiceability.AttachedElements.NOT_SENSITIVE -> "Not sensitive"
+    EcpStripServiceability.AttachedElements.SENSITIVE -> "Sensitive"
+}
+
+/**
+ * Saves only the serviceability declarations. They are facts about the building that a user
+ * should not have to retype after the process is killed; the rest of this form keeps the
+ * existing non-saved behaviour, which is unchanged by this saver.
+ */
+private val advancedFormSaver = listSaver<AdvancedFormState, String>(
+    save = { f ->
+        listOf(
+            f.slSustainedLive, f.slCompSteel, f.slCompSteelDepth,
+            f.slHorizon?.name ?: "", f.slAttached?.name ?: "", f.slFinishesAt?.name ?: ""
+        )
+    },
+    restore = { v ->
+        AdvancedFormState().apply {
+            slSustainedLive = v[0]
+            slCompSteel = v[1]
+            slCompSteelDepth = v[2]
+            slHorizon = v[3].takeIf { it.isNotEmpty() }?.let { EcpStripServiceability.Duration.valueOf(it) }
+            slAttached = v[4].takeIf { it.isNotEmpty() }?.let { EcpStripServiceability.AttachedElements.valueOf(it) }
+            slFinishesAt = v[5].takeIf { it.isNotEmpty() }?.let { EcpStripServiceability.Duration.valueOf(it) }
+        }
+    }
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
-    val form = remember { AdvancedFormState() }
+    val form = rememberSaveable(saver = advancedFormSaver) { AdvancedFormState() }
     var moduleIndex by remember { mutableIntStateOf(0) }
     val snackbarHostState = remember { SnackbarHostState() }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -1469,6 +1520,48 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             NumField("Dead (kN/m²)", form.slDead, Modifier.weight(1f)) { form.slDead = it }
             NumField("Live (kN/m²)", form.slLive, Modifier.weight(1f)) { form.slLive = it }
+        }
+    }
+    if (form.slabCode == DesignCode.ECP) {
+        item {
+            SectionTitle("Serviceability (deflection)", "الخدمة (الترخيم)")
+            Spacer(Modifier.height(8.dp))
+            NumField("Sustained live fraction (0 to 1)", form.slSustainedLive, Modifier.fillMaxWidth()) { form.slSustainedLive = it }
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                NumField("Compression steel As' (mm²/m), 0 = declared none", form.slCompSteel, Modifier.weight(1f)) { form.slCompSteel = it }
+                NumField("Compression steel depth d' (mm)", form.slCompSteelDepth, Modifier.weight(1f)) { form.slCompSteelDepth = it }
+            }
+            Spacer(Modifier.height(8.dp))
+            AppText(AdvancedLocale.loc("Load duration for long-term deflection"))
+            Spacer(Modifier.height(4.dp))
+            CodeChips(
+                options = listOf<EcpStripServiceability.Duration?>(null) + EcpStripServiceability.Duration.entries,
+                selected = form.slHorizon,
+                label = { if (it == null) AdvancedLocale.loc("Not declared") else AdvancedLocale.loc(durationLabel(it)) },
+                onSelected = { form.slHorizon = it }
+            )
+            Spacer(Modifier.height(8.dp))
+            AppText(AdvancedLocale.loc("Attached elements"))
+            Spacer(Modifier.height(4.dp))
+            CodeChips(
+                options = listOf<EcpStripServiceability.AttachedElements?>(null) + EcpStripServiceability.AttachedElements.entries,
+                selected = form.slAttached,
+                label = { if (it == null) AdvancedLocale.loc("Not declared") else AdvancedLocale.loc(attachedLabel(it)) },
+                onSelected = { form.slAttached = it }
+            )
+            val attached = form.slAttached
+            if (attached != null && attached != EcpStripServiceability.AttachedElements.NONE) {
+                Spacer(Modifier.height(8.dp))
+                AppText(AdvancedLocale.loc("Finishes installation time"))
+                Spacer(Modifier.height(4.dp))
+                CodeChips(
+                    options = listOf<EcpStripServiceability.Duration?>(null) + EcpStripServiceability.Duration.entries,
+                    selected = form.slFinishesAt,
+                    label = { if (it == null) AdvancedLocale.loc("Not declared") else AdvancedLocale.loc(durationLabel(it)) },
+                    onSelected = { form.slFinishesAt = it }
+                )
+            }
         }
     }
     item {
