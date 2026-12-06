@@ -1735,7 +1735,7 @@ class CalculatorEngine @Inject constructor(
             momentCapacity = minOf(mxCapacity, myCapacity),
             utilizationRatio = if (!axialAssessed) biaxialUtilization else maxOf(biaxialUtilization, if (axialCapacity > 0) puDesign / axialCapacity else 2.0),
             isDuctile = isSafe && ratioSafe,
-            // SBC 304-CR-18 18.7.5.1: the confinement length is the greatest of the member depth at the
+            // SBC 304-CR-18 18.7.5.1 (SBC 304 follows ACI 318-14 numbering; ACI text not held, so no ACI number is asserted here): the confinement length is the greatest of the member depth at the
             // joint face, one-sixth of the clear span, and 450 mm. There is no 6db term. The clear span is
             // the member length along the axis, which is the clear height for a vertical column.
             confinementLength = if (isSeismic)
