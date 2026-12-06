@@ -54,6 +54,8 @@ class SBCAdvancedSlab {
         // SBC 304 Seismic (Section 21) minimum reinforcement ratios
         private const val SEISMIC_MIN_REIN_RATIO = 0.0025         // SBC 304-21.5.2
         private const val SEISMIC_MAX_BAR_SPACING = 200.0         // mm, SBC 304-21.5.3
+        /** The spacing floor the bar selection works to; a thickness whose 3t falls below it cannot be detailed. */
+        private const val MIN_BAR_SPACING_MM = 100.0
 
         // SBC 304 Flat plate minimum thickness (mm) — Table 8.3.1.1
         private const val FLAT_PLATE_MIN_THICKNESS = 200.0
@@ -1161,6 +1163,17 @@ class SBCAdvancedSlab {
         // Select bar from Saudi market diameters
         val maxSpacing = if (isSeismic) SEISMIC_MAX_BAR_SPACING
             else min(3.0 * slabThickness, 450.0)
+
+        // A thickness whose largest allowed spacing falls below the 100 mm floor cannot be detailed: selectSaudiBar's
+        // coercion throws an empty-range error that names neither the input nor a minimum. Refused by name here, so every
+        // caller is covered. The cover is not in scope in this function, so the minimum named is the spacing one only;
+        // a caller that knows the cover (the cantilever) refuses earlier with the fuller number.
+        if (maxSpacing < MIN_BAR_SPACING_MM) {
+            throw IllegalArgumentException(String.format(
+                java.util.Locale.US,
+                "SBC 304 §8.7: the slab thickness %.0f mm cannot be detailed — the largest bar spacing it allows is 3t = %.0f mm, below the %.0f mm minimum the bar selection works to. The minimum thickness for this spacing floor is %.0f mm. The cover is not in scope at this call, so that minimum does not include the depth check.",
+                slabThickness, maxSpacing, MIN_BAR_SPACING_MM, ceil(MIN_BAR_SPACING_MM / 3.0)))
+        }
         val bar = selectSaudiBar(asRequired, maxSpacing, 100.0)
         val barArea = PI * bar.second * bar.second / 4.0
         val nominalSpacing = barArea * 1000.0 / asRequired
