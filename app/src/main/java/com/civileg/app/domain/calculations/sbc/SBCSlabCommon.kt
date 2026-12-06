@@ -1,0 +1,161 @@
+package com.civileg.app.domain.calculations.sbc
+
+import com.civileg.app.domain.calculations.slab.SbcSolidSlab
+import com.civileg.app.domain.entities.*
+import java.util.Locale
+import kotlin.math.PI
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sqrt
+
+/**
+ * Shared parts of the SBC 304-CR-2018 advanced slab kinds (one-way, two-way, cantilever, post-tensioned, precast).
+ * Clause numbers follow SBC 304-CR-2018 as printed (the same text the solid slab page uses, see [SbcSolidSlab]); clause numbers marked
+ * "ACI 318-14" are the same clause in ACI 318-14, which SBC 304 adopts, and were not re-read in the SBC print.
+ * Units: mm, N/mm2, kN, strips per metre width. f'c is the cylinder strength entered on the page (no cube conversion), as on the solid slab page.
+ */
+internal object SBCSlabCommon {
+    const val B = SbcSolidSlab.B
+    const val ES = 200000.0
+    val BARS = listOf(10.0, 12.0, 14.0, 16.0, 18.0, 20.0)
+    /** Bar spacing is rounded down to a multiple of this (mm) and never below [MIN_SPACING]. */
+    const val SPACING_STEP = 25.0
+    const val MIN_SPACING = 100.0
+    /** Unit weight used only for the self-weight warning (kN/m3): not a code value, a floor for reinforced concrete. */
+    const val CONCRETE_UNIT_WEIGHT = 24.0
+
+    fun f(v: Double, n: Int = 1): String = String.format(Locale.US, "%.${n}f", v)
+
+    data class Loads(val wu: Double, val ws: Double, val text: String)
+
+    /** SBC 304-CR-2018 Table 5.3.1: 1.4D (Eq a) and 1.2D + 1.6L (Eq b). Other combinations are refused, never averaged. */
+    fun loads(dead: Double, live: Double, combo: LoadCombination): Loads = when (combo) {
+        LoadCombination.DEAD_LIVE -> Loads(1.2 * dead + 1.6 * live, dead + live, "wu = 1.2D + 1.6L = ${f(1.2 * dead + 1.6 * live, 2)} kN/m2 (Table 5.3.1)")
+        LoadCombination.DEAD_ONLY -> Loads(1.4 * dead, dead, "wu = 1.4D = ${f(1.4 * dead, 2)} kN/m2 (Table 5.3.1)")
+        else -> throw IllegalArgumentException(
+            "Load combination ${combo.name} is not implemented for this slab kind: use Dead + Live or Dead only / " +
+                "تركيبة الأحمال غير مدعومة لهذا النوع من البلاطات: استخدم حمل ميت + حي أو حمل ميت فقط"
+        )
+    }
+
+    /** Self-weight floor warning: entered dead load below the slab's own weight is almost always a missing term. */
+    fun selfWeightWarning(dead: Double, h: Double): String? {
+        val sw = CONCRETE_UNIT_WEIGHT * h / 1000.0
+        return if (dead < sw) "Dead load ${f(dead, 2)} kN/m2 is below the slab self-weight ${f(sw, 2)} kN/m2 (h = ${f(h, 0)} mm at ${f(CONCRETE_UNIT_WEIGHT, 0)} kN/m3): confirm that self-weight is included" else null
+    }
+
+    /** Table 7.3.1.1 value, multiplied by (0.4 + fy/700) (7.3.1.1.1). */
+    fun hMin(spanMm: Double, denominator: Double, fy: Double): Double = spanMm / denominator * (0.4 + fy / 700.0)
+
+    data class Strip(
+        val label: String,
+        val muKnm: Double,
+        val bar: Double,
+        val spacing: Double,
+        val asReq: Double,
+        val asProv: Double,
+        val d: Double,
+        val phi: Double,
+        val epsT: Double,
+        val ok: Boolean,
+        val failure: String?
+    )
+
+    /**
+     * One flexural strip per metre: smallest bar of [BARS] whose spacing (rounded down to 25 mm) is at least 100 mm and at most [maxSpacing].
+     * The section is checked with [SbcSolidSlab.flexure] (phi from Table 21.2.2, strain >= 0.004 (7.3.3.1), As >= Table 7.6.1.1).
+     */
+    fun designStrip(label: String, muKnm: Double, fc: Double, fy: Double, h: Double, cover: Double, maxSpacing: Double): Strip {
+        var lastFailure: String? = null
+        var lastD = h - cover - BARS.first() / 2.0
+        for (db in BARS) {
+            val fl = SbcSolidSlab.flexure(muKnm, fc, fy, h, cover, db)
+            lastD = fl.d
+            if (fl.asReq.isNaN() || !fl.ok) {
+                lastFailure = "$label: ${fl.note}"
+                continue
+            }
+            val area = PI * db * db / 4.0
+            val sReq = area * B / fl.asReq
+            val s = floor(min(sReq, maxSpacing) / SPACING_STEP) * SPACING_STEP
+            if (s < MIN_SPACING) {
+                lastFailure = "$label: no bar up to ${f(BARS.last(), 0)} mm fits at 100 mm spacing or more (As,req ${f(fl.asReq, 0)} mm2/m): increase the thickness"
+                continue
+            }
+            return Strip(label, muKnm, db, s, fl.asReq, area * B / s, fl.d, fl.phi, fl.epsT, true, null)
+        }
+        return Strip(label, muKnm, BARS.first(), 0.0, 0.0, 0.0, lastD, 0.0, 0.0, false, lastFailure ?: "$label: no section found")
+    }
+
+    /** Distribution bars for [asReq] mm2/m with spacing at most [maxSpacing]. */
+    fun distribution(asReq: Double, maxSpacing: Double): Triple<Double, Double, Double> {
+        for (db in BARS) {
+            val area = PI * db * db / 4.0
+            val s = floor(min(area * B / asReq, maxSpacing) / SPACING_STEP) * SPACING_STEP
+            if (s >= MIN_SPACING) return Triple(db, s, area * B / s)
+        }
+        val db = BARS.last()
+        val area = PI * db * db / 4.0
+        return Triple(db, MIN_SPACING, area * B / MIN_SPACING)
+    }
+
+    /** ACI 318-14 25.4.2.3 (Eq 25.4.2.3a, SBC 304-CR-18 same number), cb + Ktr taken as cb (no transverse steel), ratio at most 2.5, ld at least 300 mm (25.4.2.1). */
+    fun developmentLength(fc: Double, fy: Double, db: Double, cover: Double, spacing: Double, topBar: Boolean, h: Double): Double {
+        val psiT = if (topBar && h > 300.0) 1.3 else 1.0      // 25.4.2.4: more than 300 mm of fresh concrete below the bar
+        val psiS = if (db <= 19.0) 0.8 else 1.0                // 25.4.2.4: 19 mm bars and smaller
+        val cb = min(cover + db / 2.0, spacing / 2.0)
+        val ratio = min(cb / db, 2.5)
+        val ld = fy / (1.1 * sqrt(fc)) * psiT * psiS / ratio * db
+        return max(ld, 300.0)
+    }
+
+    fun deflectionResult(assessed: Boolean, h: Double, hMin: Double, text: String): DeflectionCheckResult = DeflectionCheckResult(
+        ratio = if (hMin > 0.0) h / hMin else 0.0,
+        isSafe = true,
+        message = (if (assessed) "Deflection check exempt: " else "NOT ASSESSED, deflection calculation (24.2) required: ") + text,
+        recommendation = if (assessed) "" else "Increase the thickness to at least ${f(hMin, 0)} mm or calculate the deflection per 24.2"
+    )
+
+    /** Builds the SlabDesignResult of the governing strip. [failures] decide isSafe; [missing] keep the verdict incomplete. */
+    fun flexureResult(
+        main: Strip, phiVc: Double, vu: Double, minThickness: Double,
+        serviceabilityAssessed: Boolean, codeAcceptance: Boolean,
+        failures: List<String>, missing: List<String>, warnings: List<String>, notes: List<String>,
+        secondary: Triple<Double, Double, Double>?, secondaryAs: Double
+    ): SlabDesignResult {
+        val shearRatio = if (phiVc > 0.0) vu / phiVc else 0.0
+        val steelRatio = if (main.asProv > 0.0) main.asReq / main.asProv else 0.0
+        val failed = failures.isNotEmpty()
+        return SlabDesignResult(
+            requiredReinforcement = main.asReq,
+            providedReinforcement = main.asProv,
+            barDiameter = main.bar,
+            barSpacing = main.spacing,
+            minThickness = minThickness,
+            shearCapacity = phiVc,
+            isSafe = !failed,
+            utilizationRatio = max(shearRatio, steelRatio),
+            warnings = warnings + failures,
+            codeNotes = notes,
+            serviceabilityAssessed = serviceabilityAssessed,
+            serviceabilityCodeAcceptance = codeAcceptance,
+            assessedFailure = failed,
+            secondaryReinforcement = secondaryAs,
+            secondaryBarDiameter = secondary?.first ?: 0.0,
+            secondaryBarSpacing = secondary?.second ?: 0.0,
+            missingInputWarnings = missing,
+            failedCheckReasons = failures
+        )
+    }
+
+    fun shearResult(vu: Double, phiVc: Double, d: Double, failure: Boolean): ShearCheckResult = ShearCheckResult(
+        appliedShear = vu, shearCapacity = phiVc, isSafe = !failure,
+        utilizationRatio = if (phiVc > 0.0) vu / phiVc else 0.0,
+        criticalSection = d, criticalPerimeter = B
+    )
+
+    fun bars(dia: Double, spacing: Double, dir: BarDirection, lengthMm: Double, widthMm: Double): BarLayout =
+        BarLayout(dia, spacing, dir, lengthMm, if (spacing > 0.0) ceil(widthMm / spacing).toInt() else 0)
+}
