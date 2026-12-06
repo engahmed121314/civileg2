@@ -447,8 +447,29 @@ class ColumnViewModel @Inject constructor(
         return DrawingViews(full, res.columnType.contains("CIRCULAR", ignoreCase = true))
     }
 
+    /**
+     * The inclined-column assumption block in English, whatever language the page is in. The sheet, the drawing and the
+     * PDF are English-only (ADR-005/009), so their text is read from the English resources: one text in one place, and no
+     * Arabic in an English export.
+     */
+    private fun englishAssumptionLines(context: Context): List<String> {
+        val config = android.content.res.Configuration(context.resources.configuration).apply {
+            setLocale(java.util.Locale.ENGLISH)
+        }
+        val english = context.createConfigurationContext(config)
+        return listOf(
+            english.getString(com.civileg.app.R.string.column_assumption_1),
+            english.getString(com.civileg.app.R.string.column_assumption_2),
+            english.getString(com.civileg.app.R.string.column_assumption_3),
+            english.getString(com.civileg.app.R.string.column_assumption_4),
+            english.getString(com.civileg.app.R.string.column_assumption_5),
+            english.getString(com.civileg.app.R.string.column_assumption_6),
+            english.getString(com.civileg.app.R.string.column_assumption_7)
+        )
+    }
+
     /** [part]: 0 = the full sheet (also used by export), 1 = elevation, 2 = section, 3 = bar shapes and schedule. Parts 1 and 3 exist only for the full sheet. */
-    fun buildDxfDrawing(part: Int = 0): com.civileg.app.utils.DxfDrawable? {
+    fun buildDxfDrawing(context: Context, part: Int = 0): com.civileg.app.utils.DxfDrawable? {
         if (_uiState.value.resultIsStale) return null
         val res = _uiState.value.result ?: return null
         val cover = com.civileg.app.domain.calculations.column.ColumnCover.mm(res.code)
@@ -480,7 +501,9 @@ class ColumnViewModel @Inject constructor(
                     detailing = detailing,
                     designAxialKn = res.appliedAxial,
                     designMomentKnM = maxOf(res.mx, res.my),
-                    shearDemandKn = res.shearOnAxisKn
+                    shearDemandKn = res.shearOnAxisKn,
+                    // The drawing carries the same approved block as the page and the sheet, from the same resources.
+                    assumptionNotes = englishAssumptionLines(context)
                 ),
                 // A part view is the same elevation without the frame: parts carry no border or title block.
                 withFrame = part == 0
@@ -545,7 +568,7 @@ class ColumnViewModel @Inject constructor(
     fun exportToDxf(context: Context, onComplete: (File?) -> Unit = {}) {
         com.civileg.app.utils.DxfQuickExport.export(
             context = context,
-            drawing = buildDxfDrawing(),
+            drawing = buildDxfDrawing(context),
             baseName = "Column",
             scope = viewModelScope,
             onComplete = onComplete
@@ -575,7 +598,7 @@ class ColumnViewModel @Inject constructor(
                 // Generate drawing for PDF
                 // Use captured Compose drawing bitmap if available, otherwise fallback to PdfDrawingGenerator
                 val isSpiralTies = res.stirrups.description.contains("SPIRAL", ignoreCase = true)
-                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing()) ?: pendingDrawingBitmap ?: try {
+                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing(context)) ?: pendingDrawingBitmap ?: try {
                     PdfDrawingGenerator.generateColumnDrawing(
                         columnWidth = res.width,
                         columnDepth = res.depth,
@@ -705,6 +728,15 @@ class ColumnViewModel @Inject constructor(
                     resultsMap["Lap splice basis"] = lap.note
                 }
                 res.momentBasisNote?.let { resultsMap["Moment capacity basis"] = it }
+                // The same seven lines on the sheet. The PDF is English-only (ADR-005/009), so they are read from the
+                // English resources whatever language the page is in: one text in one place, and no Arabic in an English
+                // export. Line 7 states the basis this page used; the page has no input that defines a steep lean or a
+                // short member, so it is stated unconditionally rather than behind a threshold the code does not have.
+                if (res.inclinationDeg > 0.0) {
+                    englishAssumptionLines(context).forEachIndexed { index, line ->
+                        resultsMap["Inclined column assumption ${index + 1}"] = line
+                    }
+                }
                 val safetyChecks = res.safetyChecks.map { chk ->
                     GenericSafetyCheck(
                         name = chk.name, calculated = chk.value,
