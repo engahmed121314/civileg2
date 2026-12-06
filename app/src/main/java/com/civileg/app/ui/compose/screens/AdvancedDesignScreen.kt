@@ -1649,6 +1649,17 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
                 ResultRow("Check passed?", if (r.shearCheck.isSafe) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
             }
         }
+        r.postTensionCalculations?.takeIf { it.prestressForce > 0.0 }?.let { pt ->
+            item {
+                ResultCard("\u2066Post-tensioning, information only / \u2067الشد المسبق، معلومات فقط\u2069\u2069") {
+                    ResultRow("Effective prestress Pe", "%.0f kN/m".format(pt.prestressForce))
+                    ResultRow("Balanced load 8 Pe e / l²", "%.2f kN/m²".format(pt.equivalentLoad))
+                    ResultRow("Elastic camber, uncracked section", "%.2f mm".format(pt.camber))
+                    ResultRow("Concrete stress at midspan", "%.2f MPa".format(pt.stressAtService))
+                    AppTextBlock("Information only: the balanced load and the camber are not code checks, and the deflection check stays NOT ASSESSED until 24.2 is implemented.")
+                }
+            }
+        }
         item {
             ResultCard("\u2066Deflection / \u2067الترخيم\u2069\u2069") {
                 if (r.deflectionCheck.allowableDeflection > 0.0) {
