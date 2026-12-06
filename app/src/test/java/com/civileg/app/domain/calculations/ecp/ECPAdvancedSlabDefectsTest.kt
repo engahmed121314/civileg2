@@ -92,10 +92,12 @@ class ECPAdvancedSlabDefectsTest {
     }
 
     @Test
-    fun formworkSaysSoWhenItCannotBeComputed() {
+    fun hordiFormworkIsTheSoffitPerMetreOfWidth() {
         val r = design(SlabType.Hordi(250.0, 100.0, 500.0, 400.0, 150.0, 6.0, supports()))
-        assertEquals(0.0, r.formworkArea, 1e-9)
-        assertTrue(r.codeNotes.any { it.contains("Formwork: NOT COMPUTED") })
+        assertEquals(6.0, r.formworkArea, 1e-9)
+        assertEquals(0.78, r.concreteVolume, 1e-9)
+        assertTrue(r.perMetreOfWidth)
+        assertTrue(r.codeNotes.contains("Formwork: soffit per metre of width, span x 1 m. Pans and edge forms are not included"))
     }
 
     // ---------- commit 14: deflection units ----------
