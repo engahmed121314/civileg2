@@ -45,6 +45,10 @@ class ECPShearWall : ShearWallDesign {
         private const val RHO_V_MIN = 0.0025   // min vertical reinforcement ratio
         private const val RHO_H_MIN = 0.0025   // min horizontal reinforcement ratio
 
+        /** Basis of the horizontal layout, recorded with it: Eq 6-65 ratio, or the minimum ratio alone. */
+        internal const val HORZ_BASIS_RATIO = "Ash = max(\u03c1h,min, \u03bcreq)\u00b7bw\u00b71000"
+        internal const val HORZ_BASIS_MIN = "Ash = \u03c1h,min\u00b7bw\u00b71000 (minimum steel, wall shear did not size it)"
+
         // Available bar diameters (mm)
         private val BAR_DIAMETERS = listOf(10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0, 28.0, 32.0)
         // Distributed bars >= 10 mm: ECP 203-2025 6-8-3-3-1 (b) and 6-8-3-3-2 (b)
@@ -140,6 +144,9 @@ class ECPShearWall : ShearWallDesign {
 
         // Horizontal reinforcement (sized for shear when the Eq 6-65 row runs and qu is within the 0.55 sqrt cap)
         val horzRebar = designHorizontalReinforcement(input, ws?.let { if (it.qu <= it.cap) it.muReq else 0.0 } ?: 0.0)
+        // The basis recorded with that layout: Eq 6-65 sizes the steel only when that check ran and qu is inside
+        // the 0.55 sqrt(fcu/gc) cap; otherwise the minimum ratio alone fixes it.
+        val horzBasis = if (ws != null && ws.qu <= ws.cap) HORZ_BASIS_RATIO else HORZ_BASIS_MIN
         ws?.let {
             it.muProv = horzRebar.providedArea / (bw * 1000.0)   // mu_st = Ast/(b s), Eq 4-34
             // qu above 0.55 sqrt(fcu/gc): no steel can raise qumax past the Eq 6-65 cap, so the cap is the limit shown
@@ -284,7 +291,7 @@ class ECPShearWall : ShearWallDesign {
             shearCapacity = Vn,
             concreteShearCapacity = Vc,
             steelShearCapacity = Vs,
-            horizontalReinforcement = horzRebar,
+            horizontalReinforcement = horzRebar, horizontalBasis = horzBasis,
             slendernessOk = slenderOk,
             slendernessRatio = slendernessRatio,
             couplingBeamResult = null,  // invented coupling-beam estimate removed (see unassessed)

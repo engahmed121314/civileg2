@@ -161,6 +161,8 @@ class ACIShearWall : ShearWallDesign {
         // ACI 318-14 evaluated from the SBC 304-CR-18 text (11.5.4 / 18.10.4); the entered strength is f'c.
         val aciShear = SBCShearWall().sbcWallShear(input, "ACI 318-14 via SBC 304")
         val horzRebar = aciShear?.rebar ?: designHorizontalReinforcement(input, Vc, d)
+        // ACI 318-14 is evaluated from the SBC 304-CR-18 text, so the recorded basis is that engine's.
+        val horzBasis = aciShear?.basis ?: SBCShearWall.HORZ_BASIS_FALLBACK
         codeNotes.add(String.format("Horizontal: %dΦ%d @ %d mm (As = %.0f, req = %.0f mm²)",
             horzRebar.bars, horzRebar.diameter, horzRebar.spacing,
             horzRebar.providedArea, horzRebar.requiredArea))
@@ -255,7 +257,7 @@ class ACIShearWall : ShearWallDesign {
             shearCapacity = Double.NaN,
             concreteShearCapacity = Double.NaN,
             steelShearCapacity = Double.NaN,
-            horizontalReinforcement = horzRebar,
+            horizontalReinforcement = horzRebar, horizontalBasis = horzBasis,
             // No slenderness is assessed here, so no pass is claimed and no ratio is reported.
             slendernessOk = false,
             slendernessRatio = Double.NaN,

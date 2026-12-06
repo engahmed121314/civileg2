@@ -86,6 +86,13 @@ data class ShearWallResult(
     val concreteShearCapacity: Double,     // kN
     val steelShearCapacity: Double,        // kN
     val horizontalReinforcement: RebarResult,
+    /**
+     * The expression the engine used to size [horizontalReinforcement], recorded where the bars were chosen:
+     * the ratio form on ECP (Eq 6-65 ratio when that check sized the steel, otherwise the minimum ratio),
+     * the Vs form on ordinary SBC and ACI walls, the 18.10.4.1 stress form on special and coupled ones.
+     * Null on a result saved before this field existed.
+     */
+    val horizontalBasis: String? = null,
     // Stability
     val slendernessOk: Boolean,
     val slendernessRatio: Double,
