@@ -413,6 +413,12 @@ class HordiSlabViewModel @Inject constructor(
                         }
                     ),
                     safetyChecks = safetyChecks,
+                    // Only the steps this review ran. The page takes its moment and shear as entered actions, so the
+                    // reporter's generic slab list (load combination, span ratio, moment coefficients, effective
+                    // depth) states work no engine on this path performs.
+                    calculationSteps = com.civileg.app.domain.calculations.utils.HordiSlabReportSteps.of(
+                        params.designMoment, params.designShear, params.totalThickness, res
+                    ),
                     isSafe = false,
                     incompleteReview = true,
                     bbsEntries = partialPanelEntries.ifEmpty { bbsEntries },
