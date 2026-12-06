@@ -39,7 +39,9 @@ import java.util.Locale
 fun BbsTableCard(
     entries: List<BbsEntry>,
     modifier: Modifier = Modifier,
-    title: String = "Bar Bending Schedule"
+    title: String = "Bar Bending Schedule",
+    /** Lines that must print with the schedule, such as where a cut length or a lap comes from. */
+    notes: List<String> = emptyList()
 ) {
     if (entries.isEmpty()) return
     val totalWeight = entries.sumOf { it.totalWeightKg }
@@ -99,6 +101,16 @@ fun BbsTableCard(
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary
                 )
+            }
+            if (notes.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(6.dp))
+                notes.forEach { note ->
+                    AppText(
+                        text = note,
+                        fontSize = 10.sp,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
+                    )
+                }
             }
         }
     }
