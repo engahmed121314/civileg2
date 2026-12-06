@@ -55,6 +55,9 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.civileg.app.domain.calculations.slab.EcpStripServiceability
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -87,6 +90,7 @@ import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.AdvancedSlabResult
 import com.civileg.app.domain.entities.EdgeCondition
 import com.civileg.app.domain.entities.PrestressType
+import com.civileg.app.domain.entities.PrecastSpanDirection
 import com.civileg.app.domain.entities.SlabSupportConditions
 import com.civileg.app.domain.entities.SlabType
 import com.civileg.app.domain.entities.TendonType
@@ -193,8 +197,21 @@ private class AdvancedFormState {
     var slTendon by mutableStateOf(TendonType.BONDED)
     var slPrestressForce by mutableStateOf("1000")
     var slEccentricity by mutableStateOf("50")
+    var slTendonArea by mutableStateOf("")
+    var slTendonStrength by mutableStateOf("")
     var slTopping by mutableStateOf("50")
     var slPrestressType by mutableStateOf(PrestressType.POSTTENSIONED)
+    var slPrecastSpan by mutableStateOf(PrecastSpanDirection.LENGTH)
+    // Serviceability declarations for the ECP deflection calculation (Eqs 4-73, 4-77..4-80).
+    // Empty text and null enums mean NOT DECLARED. A declared zero in the compression-steel
+    // field is a different fact from an undeclared one: zero says there is no compression
+    // steel, undeclared says nobody has said.
+    var slSustainedLive by mutableStateOf("")
+    var slCompSteel by mutableStateOf("")
+    var slCompSteelDepth by mutableStateOf("")
+    var slHorizon by mutableStateOf<EcpStripServiceability.Duration?>(null)
+    var slAttached by mutableStateOf<EcpStripServiceability.AttachedElements?>(null)
+    var slFinishesAt by mutableStateOf<EcpStripServiceability.Duration?>(null)
 
     // Composite beam
     var compositeCode by mutableStateOf(CompositeDesignCode.ECP)
@@ -308,23 +325,68 @@ private fun AdvancedFormState.columnSignature() = inputSignature(
     colWidth, colDepth, colFcu, colFy, colAxial, colMx, colMy, colLength
 )
 
-private fun AdvancedFormState.slabSignature() = inputSignature(
-    slabCode, slabKind, slabCombo, slFcu, slFy, slDead, slLive, slThickness,
-    slSpan1, slSpan2, slWidth, slRibWidth, slRibSpacing, slRibDepth,
-    slBlockWidth, slBlockHeight, slColumnSize, slDropThickness, slDropSize,
-    slEdge, slDropPanel, slColCapital, slTendon, slPrestressForce,
-    slEccentricity, slTopping, slPrestressType, slWaffleMoment, slWaffleD, slWaffleAs
-)
+private fun AdvancedFormState.slabSignature(): String {
+    val base = inputSignature(
+        slabCode, slabKind, slabCombo, slFcu, slFy, slDead, slLive, slThickness,
+        slSpan1, slSpan2, slWidth, slRibWidth, slRibSpacing, slRibDepth,
+        slBlockWidth, slBlockHeight, slColumnSize, slDropThickness, slDropSize,
+        slEdge, slDropPanel, slColCapital, slTendon, slPrestressForce,
+        slEccentricity, slTendonArea, slTendonStrength, slTopping, slPrestressType, slPrecastSpan, slWaffleMoment, slWaffleD, slWaffleAs
+    )
+    // The six serviceability declarations are read by the ECP engine only, so they take part in the signature only
+    // when the code selector is ECP. Otherwise an ACI or SBC result would be invalidated by a field nothing in that
+    // engine reads.
+    return if (slabCode == DesignCode.ECP) {
+        inputSignature(base, slSustainedLive, slCompSteel, slCompSteelDepth, slHorizon, slAttached, slFinishesAt)
+    } else base
+}
 
 private fun AdvancedFormState.settlementSignature() = inputSignature(
     sWidth, sLength, sPressure, sModulus, sPoisson, sInfluence, sLayer, sCc, sCr,
     sE0, sSigma0, sSigmaP, sCv, sDrainage, sTime, sAllowSettle
 )
 
+private fun durationLabel(d: EcpStripServiceability.Duration): String = when (d) {
+    EcpStripServiceability.Duration.THREE_MONTHS -> "3 mo"
+    EcpStripServiceability.Duration.SIX_MONTHS -> "6 mo"
+    EcpStripServiceability.Duration.TWELVE_MONTHS -> "12 mo"
+    EcpStripServiceability.Duration.FIVE_YEARS_OR_MORE -> "5 yr or more"
+}
+
+private fun attachedLabel(a: EcpStripServiceability.AttachedElements): String = when (a) {
+    EcpStripServiceability.AttachedElements.NONE -> "None"
+    EcpStripServiceability.AttachedElements.NOT_SENSITIVE -> "Not sensitive"
+    EcpStripServiceability.AttachedElements.SENSITIVE -> "Sensitive"
+}
+
+/**
+ * Saves only the serviceability declarations. They are facts about the building that a user
+ * should not have to retype after the process is killed; the rest of this form keeps the
+ * existing non-saved behaviour, which is unchanged by this saver.
+ */
+private val advancedFormSaver = listSaver<AdvancedFormState, String>(
+    save = { f ->
+        listOf(
+            f.slSustainedLive, f.slCompSteel, f.slCompSteelDepth,
+            f.slHorizon?.name ?: "", f.slAttached?.name ?: "", f.slFinishesAt?.name ?: ""
+        )
+    },
+    restore = { v ->
+        AdvancedFormState().apply {
+            slSustainedLive = v[0]
+            slCompSteel = v[1]
+            slCompSteelDepth = v[2]
+            slHorizon = v[3].takeIf { it.isNotEmpty() }?.let { EcpStripServiceability.Duration.valueOf(it) }
+            slAttached = v[4].takeIf { it.isNotEmpty() }?.let { EcpStripServiceability.AttachedElements.valueOf(it) }
+            slFinishesAt = v[5].takeIf { it.isNotEmpty() }?.let { EcpStripServiceability.Duration.valueOf(it) }
+        }
+    }
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
-    val form = remember { AdvancedFormState() }
+    val form = rememberSaveable(saver = advancedFormSaver) { AdvancedFormState() }
     var moduleIndex by remember { mutableIntStateOf(0) }
     val snackbarHostState = remember { SnackbarHostState() }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -473,7 +535,8 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
                 SlabKind.ONE_WAY -> SlabType.OneWay(
                     thickness = form.slThickness.num("thickness"),
                     span = form.slSpan1.num("span"),
-                    width = form.slWidth.num("width")
+                    width = form.slWidth.num("width"),
+                    endCondition = form.slEdge
                 )
                 SlabKind.TWO_WAY -> SlabType.TwoWay(
                     thickness = form.slThickness.num("thickness"),
@@ -509,9 +572,11 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
                     shortSpan = form.slSpan1.num("short span"),
                     longSpan = form.slSpan2.num("long span"),
                     tendonType = form.slTendon,
-                    prestressForce = form.slPrestressForce.num("prestress force"),
+                    prestressForce = form.slPrestressForce.num("effective prestress force Pe per metre"),
                     eccentricity = form.slEccentricity.num("eccentricity"),
-                    supportConditions = supports
+                    supportConditions = supports,
+                    tendonAreaMm2PerM = if (form.slTendonArea.isBlank()) null else form.slTendonArea.num("tendon area mm2/m"),
+                    tendonStrengthMpa = if (form.slTendonStrength.isBlank()) null else form.slTendonStrength.num("tendon strength fpu")
                 )
                 SlabKind.FLAT_PLATE -> SlabType.FlatPlate(
                     thickness = form.slThickness.num("thickness"),
@@ -532,16 +597,40 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
                     width = form.slWidth.num("width"),
                     length = form.slSpan1.num("length"),
                     toppingThickness = form.slTopping.num("topping thickness"),
-                    prestressType = form.slPrestressType
+                    prestressType = form.slPrestressType,
+                    spanDirection = form.slPrecastSpan
+                )
+                // Carrier only: the cantilever has no SlabType of its own. Read by the SBC cantilever engine below, never by ECP or ACI.
+                SlabKind.CANTILEVER -> SlabType.OneWay(
+                    thickness = form.slThickness.num("thickness"),
+                    span = form.slSpan1.num("cantilever length"),
+                    width = form.slWidth.num("width"),
+                    endCondition = EdgeCondition.FREE
                 )
             }
             val fcu = form.slFcu.num("fcu")
             val fy = form.slFy.num("fy")
             val dead = form.slDead.num("dead load")
             val live = form.slLive.num("live load")
+            require(form.slabKind != SlabKind.CANTILEVER || form.slabCode == DesignCode.SBC) {
+                "Cantilever slab is implemented for SBC only on this page; choose SBC / الكابولي متاح لكود SBC فقط في هذه الصفحة"
+            }
             when (form.slabCode) {
-                DesignCode.ECP -> ECPAdvancedSlab().designSlab(type, fcu, fy, dead, live, null, form.slabCombo)
-                DesignCode.SBC -> SBCAdvancedSlab().designSlab(type, fcu, fy, dead, live, null, form.slabCombo)
+                DesignCode.ECP -> ECPAdvancedSlab().designSlab(
+                    type, fcu, fy, dead, live, null, form.slabCombo,
+                    EcpStripServiceability.Declarations(
+                        sustainedLiveFraction = form.slSustainedLive.numOrNull(),
+                        compressionSteelMm2 = form.slCompSteel.numOrNull(),
+                        compressionSteelDepthMm = form.slCompSteelDepth.numOrNull(),
+                        horizon = form.slHorizon,
+                        attachedElements = form.slAttached,
+                        finishesInstalledAt = form.slFinishesAt
+                    )
+                )
+                DesignCode.SBC -> if (form.slabKind == SlabKind.CANTILEVER) {
+                    val c = type as SlabType.OneWay
+                    SBCAdvancedSlab().designCantileverKind(c.thickness, c.span, form.slSpan2.num("back span"), c.width, fcu, fy, dead, live, form.slabCombo)
+                } else SBCAdvancedSlab().designSlab(type, fcu, fy, dead, live, null, form.slabCombo)
                 DesignCode.ACI -> ACIAdvancedSlab().designSlab(type, fcu, fy, dead, live, null, form.slabCombo)
             }
         }.onSuccess {
@@ -1409,8 +1498,12 @@ private enum class SlabKind(val title: String, val titleAr: String) {
     POST_TENSIONED("Post-Tensioned", "لاحقة الإجهاد"),
     FLAT_PLATE("Flat Plate", "لاكمرية"),
     FLAT_SLAB("Flat Slab", "فلات سلاب بإسقاطات"),
-    PRECAST("Precast", "سابقة الصب")
+    PRECAST("Precast", "سابقة الصب"),
+    CANTILEVER("Cantilever", "كابولي")
 }
+
+/** Kinds whose SBC engine reads the entered strength as the f'c cylinder strength (no cube conversion), like the solid slab page. */
+private val sbcCylinderSlabKinds = setOf(SlabKind.ONE_WAY, SlabKind.TWO_WAY, SlabKind.CANTILEVER, SlabKind.POST_TENSIONED, SlabKind.PRECAST)
 
 private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
     form: AdvancedFormState,
@@ -1436,7 +1529,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
     }
     item {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            NumField(if (form.slabKind == SlabKind.WAFFLE && form.slabCode != DesignCode.ECP) "f'c cylinder (MPa), entered directly" else "fcu (MPa)", form.slFcu, Modifier.weight(1f)) { form.slFcu = it }
+            NumField(if ((form.slabKind == SlabKind.WAFFLE && form.slabCode != DesignCode.ECP) || (form.slabCode == DesignCode.SBC && form.slabKind in sbcCylinderSlabKinds)) "f'c cylinder (MPa), entered directly" else "fcu (MPa)", form.slFcu, Modifier.weight(1f)) { form.slFcu = it }
             NumField("fy (MPa)", form.slFy, Modifier.weight(1f)) { form.slFy = it }
         }
     }
@@ -1446,15 +1539,63 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
             NumField("Live (kN/m²)", form.slLive, Modifier.weight(1f)) { form.slLive = it }
         }
     }
+    if (form.slabCode == DesignCode.ECP) {
+        item {
+            SectionTitle("Serviceability (deflection)", "الخدمة (الترخيم)")
+            Spacer(Modifier.height(8.dp))
+            NumField("Sustained live fraction (0 to 1)", form.slSustainedLive, Modifier.fillMaxWidth()) { form.slSustainedLive = it }
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                NumField("Compression steel As' (mm²/m), 0 = declared none", form.slCompSteel, Modifier.weight(1f)) { form.slCompSteel = it }
+                NumField("Compression steel depth d' (mm)", form.slCompSteelDepth, Modifier.weight(1f)) { form.slCompSteelDepth = it }
+            }
+            Spacer(Modifier.height(8.dp))
+            AppText(AdvancedLocale.loc("Load duration for long-term deflection"))
+            Spacer(Modifier.height(4.dp))
+            CodeChips(
+                options = listOf<EcpStripServiceability.Duration?>(null) + EcpStripServiceability.Duration.entries,
+                selected = form.slHorizon,
+                label = { if (it == null) AdvancedLocale.loc("Not declared") else AdvancedLocale.loc(durationLabel(it)) },
+                onSelected = { form.slHorizon = it }
+            )
+            Spacer(Modifier.height(8.dp))
+            AppText(AdvancedLocale.loc("Attached elements"))
+            Spacer(Modifier.height(4.dp))
+            CodeChips(
+                options = listOf<EcpStripServiceability.AttachedElements?>(null) + EcpStripServiceability.AttachedElements.entries,
+                selected = form.slAttached,
+                label = { if (it == null) AdvancedLocale.loc("Not declared") else AdvancedLocale.loc(attachedLabel(it)) },
+                onSelected = { form.slAttached = it }
+            )
+            val attached = form.slAttached
+            if (attached != null && attached != EcpStripServiceability.AttachedElements.NONE) {
+                Spacer(Modifier.height(8.dp))
+                AppText(AdvancedLocale.loc("Finishes installation time"))
+                Spacer(Modifier.height(4.dp))
+                CodeChips(
+                    options = listOf<EcpStripServiceability.Duration?>(null) + EcpStripServiceability.Duration.entries,
+                    selected = form.slFinishesAt,
+                    label = { if (it == null) AdvancedLocale.loc("Not declared") else AdvancedLocale.loc(durationLabel(it)) },
+                    onSelected = { form.slFinishesAt = it }
+                )
+            }
+        }
+    }
     item {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             NumField("Thickness (mm)", form.slThickness, Modifier.weight(1f)) { form.slThickness = it }
             when (form.slabKind) {
-                SlabKind.ONE_WAY, SlabKind.PRECAST ->
+                SlabKind.ONE_WAY ->
                     NumField("Width (m)", form.slWidth, Modifier.weight(1f)) { form.slWidth = it }
+                SlabKind.PRECAST ->
+                    NumField(
+                        if (form.slPrecastSpan == PrecastSpanDirection.LENGTH) "Width (m), loaded direction" else "Width (m), span direction",
+                        form.slWidth, Modifier.weight(1f)
+                    ) { form.slWidth = it }
                 else ->
                     NumField(
-                        if (form.slabKind == SlabKind.FLAT_PLATE || form.slabKind == SlabKind.FLAT_SLAB) "Panel length (m)" else "Short span (m)",
+                        if (form.slabKind == SlabKind.FLAT_PLATE || form.slabKind == SlabKind.FLAT_SLAB) "Panel length (m)"
+                        else if (form.slabKind == SlabKind.CANTILEVER) "Cantilever length (m)" else "Short span (m)",
                         form.slSpan1, Modifier.weight(1f)
                     ) { form.slSpan1 = it }
             }
@@ -1463,14 +1604,25 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
     if (form.slabKind != SlabKind.ONE_WAY && form.slabKind != SlabKind.PRECAST) {
         item {
             NumField(
-                if (form.slabKind == SlabKind.FLAT_PLATE || form.slabKind == SlabKind.FLAT_SLAB) "Panel width (m)" else "Long span (m)",
+                if (form.slabKind == SlabKind.FLAT_PLATE || form.slabKind == SlabKind.FLAT_SLAB) "Panel width (m)"
+                else if (form.slabKind == SlabKind.CANTILEVER) "Back span (m), 0 if unknown" else "Long span (m)",
                 form.slSpan2, Modifier.fillMaxWidth()
             ) { form.slSpan2 = it }
         }
     }
     if (form.slabKind == SlabKind.PRECAST) {
         item {
-            NumField("Length (m)", form.slSpan1, Modifier.fillMaxWidth()) { form.slSpan1 = it }
+            NumField(
+                if (form.slPrecastSpan == PrecastSpanDirection.LENGTH) "Length (m), span direction" else "Length (m), loaded direction",
+                form.slSpan1, Modifier.fillMaxWidth()
+            ) { form.slSpan1 = it }
+            Spacer(Modifier.height(8.dp))
+            CodeChips(
+                options = PrecastSpanDirection.entries.toList(),
+                selected = form.slPrecastSpan,
+                label = { it.displayName },
+                onSelected = { form.slPrecastSpan = it }
+            )
         }
     }
     when (form.slabKind) {
@@ -1521,9 +1673,22 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
             )
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                NumField("Prestress (kN)", form.slPrestressForce, Modifier.weight(1f)) { form.slPrestressForce = it }
-                NumField("Eccentricity (mm)", form.slEccentricity, Modifier.weight(1f)) { form.slEccentricity = it }
+                NumField("Effective prestress Pe (kN/m)", form.slPrestressForce, Modifier.weight(1f)) { form.slPrestressForce = it }
+                NumField("Eccentricity below centroid (mm)", form.slEccentricity, Modifier.weight(1f)) { form.slEccentricity = it }
             }
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                NumField("Tendon area Aps (mm2/m, optional)", form.slTendonArea, Modifier.weight(1f)) { form.slTendonArea = it }
+                NumField("Tendon strength fpu (MPa, optional)", form.slTendonStrength, Modifier.weight(1f)) { form.slTendonStrength = it }
+            }
+            Text(
+                "Pe is the effective force after losses, per metre of width. Without Aps and fpu the ultimate flexure check (20.3.2.3) is not assessed.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        SlabKind.CANTILEVER -> item {
+            NumField("Strip width (m)", form.slWidth, Modifier.fillMaxWidth()) { form.slWidth = it }
         }
         SlabKind.PRECAST -> item {
             CodeChips(
@@ -1537,7 +1702,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
         }
         else -> {}
     }
-    if (form.slabKind == SlabKind.SOLID || form.slabKind == SlabKind.TWO_WAY ||
+    if (form.slabKind == SlabKind.SOLID || form.slabKind == SlabKind.ONE_WAY || form.slabKind == SlabKind.TWO_WAY ||
         form.slabKind == SlabKind.HORDI || form.slabKind == SlabKind.WAFFLE ||
         form.slabKind == SlabKind.POST_TENSIONED
     ) {
@@ -1605,21 +1770,37 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
             }
         }
         item {
-            ResultCard("\u2066Shear / \u2067القص\u2069\u2069") {
-                ResultRow("Applied", "%.1f kN".format(r.shearCheck.appliedShear))
-                ResultRow("Capacity", "%.1f kN".format(r.shearCheck.shearCapacity), bold = true)
+            ResultCard("\u2066Shear per metre strip / \u2067القص لكل متر عرض\u2069\u2069") {
+                ResultRow("Applied", "%.1f kN/m".format(r.shearCheck.appliedShear))
+                ResultRow("Capacity", "%.1f kN/m".format(r.shearCheck.shearCapacity), bold = true)
                 ResultRow("Utilization", "%.2f".format(r.shearCheck.utilizationRatio))
                 ResultRow("Check passed?", if (r.shearCheck.isSafe) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
             }
         }
+        r.postTensionCalculations?.takeIf { it.prestressForce > 0.0 }?.let { pt ->
+            item {
+                ResultCard("\u2066Post-tensioning, information only / \u2067الشد المسبق، معلومات فقط\u2069\u2069") {
+                    ResultRow("Effective prestress Pe", "%.0f kN/m".format(pt.prestressForce))
+                    ResultRow("Balanced load 8 Pe e / l²", "%.2f kN/m²".format(pt.equivalentLoad))
+                    ResultRow("Elastic camber, uncracked section", "%.2f mm".format(pt.camber))
+                    ResultRow("Concrete stress at midspan", "%.2f MPa".format(pt.stressAtService))
+                    AppTextBlock("Information only: the balanced load and the camber are not code checks, and the deflection check stays NOT ASSESSED until 24.2 is implemented.")
+                }
+            }
+        }
         item {
             ResultCard("\u2066Deflection / \u2067الترخيم\u2069\u2069") {
-                if (r.deflectionCheck.allowableDeflection > 0.0) {
+                // One deflection number, or the reason there is none. A refused calculation shows its reason here
+                // instead of a ratio, so the card can never read as a check that ran and passed.
+                if (r.deflectionCheck.calculatedDeflection > 0.0) {
                     ResultRow("Calculated", "%.2f mm".format(r.deflectionCheck.calculatedDeflection), bold = true)
                     ResultRow("Allowable", "%.2f mm".format(r.deflectionCheck.allowableDeflection))
+                    ResultRow("Ratio", "%.2f".format(r.deflectionCheck.ratio), bold = true)
+                    ResultRow("Check passed?", if (r.deflectionCheck.isSafe) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
+                } else {
+                    ResultRow("Check passed?", "\u2066No / \u2067لا\u2069\u2069", bold = true)
                 }
-                ResultRow("Ratio", "%.2f".format(r.deflectionCheck.ratio), bold = true)
-                ResultRow("Check passed?", if (r.deflectionCheck.isSafe) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
+                if (r.deflectionCheck.message.isNotBlank()) ResultRow("Note", r.deflectionCheck.message)
             }
         }
         r.punchingShearCheck?.let { p ->
@@ -1632,10 +1813,21 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
                 }
             }
         }
+        r.punchingOutsideDropCheck?.let { p ->
+            item {
+                ResultCard("\u2066Punching at the drop edge / \u2067القص الاختراقي عند حد لوحة السقوط\u2069\u2069") {
+                    ResultRow("Applied", "%.1f kN".format(p.appliedShear))
+                    ResultRow("Capacity", "%.1f kN".format(p.shearCapacity), bold = true)
+                    ResultRow("Utilization", "%.2f".format(p.utilizationRatio))
+                    ResultRow("Check passed?", if (p.isSafe) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
+                }
+            }
+        }
         item {
             ResultCard("\u2066Quantities / \u2067الكميات\u2069\u2069") {
                 ResultRow("Concrete", "%.2f m³".format(r.concreteVolume))
-                ResultRow("Formwork", "%.1f m²".format(r.formworkArea))
+                if (r.formworkArea > 0.0) ResultRow("Formwork", "%.1f m²".format(r.formworkArea))
+                else ResultRow("Formwork", "NOT COMPUTED, see the notes")
             }
         }
         item { NotesCard(r.warnings, r.codeNotes) }
@@ -1857,6 +2049,9 @@ internal fun normalizeNumericText(raw: String): String {
     }
     return t
 }
+
+internal fun String.numOrNull(): Double? =
+    if (normalizeNumericText(this).isEmpty()) null else num("this input")
 
 internal fun String.num(name: String): Double {
     val n = normalizeNumericText(this)
