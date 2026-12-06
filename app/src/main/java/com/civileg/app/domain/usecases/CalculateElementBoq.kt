@@ -1,6 +1,7 @@
 package com.civileg.app.domain.usecases
 
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.domain.calculations.utils.BeamSteelTakeoff
 import com.civileg.app.domain.entities.*
 import javax.inject.Inject
 import kotlin.math.PI
@@ -70,12 +71,23 @@ class CalculateElementBoq @Inject constructor() {
     // الكمرة
     // ==============================================================
     fun calculateBeamBoq(
-        width: Double,      // mm
-        depth: Double,      // mm
-        span: Double,       // m
-        flexureResult: ReinforcementResult,
-        shearResult: ShearReinforcementResult,
-        prices: MaterialPrices
+        width: Double,          // mm
+        depth: Double,          // mm
+        span: Double,           // m
+        bottomDiaMm: Double,    // mm, the bottom bar set as drawn
+        bottomCount: Int,
+        topDiaMm: Double,       // mm, 0 when the beam has no top set
+        topCount: Int,
+        stirrupDiaMm: Double,   // mm
+        stirrupLegs: Int,
+        stirrupSpacingMm: Double,
+        prices: MaterialPrices,
+        supportSpacingMm: Double = 0.0,   // 0 = the same spacing over the whole span
+        midSpacingMm: Double = 0.0,       // 0 = stirrupSpacingMm
+        supportZoneMm: Double = 0.0,      // 0 = the sheet's L/4 fallback
+        code: String = "",      // only ECP adds lap splices above the 12 m stock
+        fyMpa: Double = 0.0,
+        fcuMpa: Double = 0.0
     ): List<BoqItem> {
         // ── InputGuard: حراس المدخلات ──
         InputGuard.positive("width", width)
@@ -92,16 +104,40 @@ class CalculateElementBoq @Inject constructor() {
         val concreteVolume = width * depth * spanMm / 1e9
         items += concreteItem("BEAM_CONC_001", "Beam ${width.toInt()}×${depth.toInt()}mm, L=${span}m", concreteVolume, prices.concretePerM3, "V = b × h × L")
 
-        // 2. الحديد الرئيسي (السفلي + العلوي إن وجد)
+        // 2 and 3. الحديد: من نفس الـ takeoff الذي يقرأه جدول التقريب و الـ BOQ في التقرير (BeamSteelTakeoff),
+        // لا من صيغة ثانية. الوزن الأساسي هو وزن الأسياخ المرسومة، و الزيادة 10% تُكتب على السطر نفسه.
+        // The three stirrup inputs are optional here: a caller that does not know about a support zone passes nothing,
+        // and nothing must mean the uniform spacing it already gave, not a spacing of zero. The takeoff floors a spacing
+        // at 50 mm, so handing it 0 would invent a 50 mm stirrup spacing and count four times the stirrups the beam has.
+        val sSup = if (supportSpacingMm > 0.0) supportSpacingMm else stirrupSpacingMm
+        val sMid = if (midSpacingMm > 0.0) midSpacingMm else stirrupSpacingMm
+        val zone = supportZoneMm   // 0.0 still means the takeoff's L/4 fallback
+        val takeoff = BeamSteelTakeoff.of(
+            spanMm = spanMm, widthMm = width, depthMm = depth,
+            bottomDiaMm = bottomDiaMm, bottomCount = bottomCount,
+            topDiaMm = topDiaMm, topCount = topCount,
+            stirrupDiaMm = stirrupDiaMm, stirrupLegs = stirrupLegs,
+            supportSpacingMm = sSup, midSpacingMm = sMid, supportZoneMm = zone,
+            code = code, fyMpa = fyMpa, fcuMpa = fcuMpa
+        )
         val wasteFactor = 1.10 // Beams typically have higher lap waste (10%)
-        val mainSteelWeight = flexureResult.astProvided * spanMm * 7850.0 / 1e12 * wasteFactor
-        if (flexureResult.numberOfBars > 0) {
-            items += steelItem("BEAM_REINF_001", "Main bars Ø${flexureResult.barDiameter.toInt()}mm (Incl. 10% lap/waste)", mainSteelWeight, prices.steelPerTon)
+        val uplift = ((wasteFactor - 1.0) * 100.0).toInt()
+
+        val mainBarsKg = takeoff.kg("1") + takeoff.kg("2")
+        if (bottomCount > 0) {
+            val sets = "${bottomCount}Ø${bottomDiaMm.toInt()}mm" +
+                (if (topCount > 0 && topDiaMm > 0.0) " + ${topCount}Ø${topDiaMm.toInt()}mm" else "")
+            items += steelItem("BEAM_REINF_001",
+                "Main bars $sets: takeoff ${oneDp(mainBarsKg)} kg + $uplift% lap/waste = ${oneDp(mainBarsKg * wasteFactor)} kg",
+                mainBarsKg / 1000.0 * wasteFactor, prices.steelPerTon)
         }
 
-        // 3. الكانات
-        val stirrupsWeight = calculateStirrupsWeight(width, depth, shearResult.zones) * wasteFactor
-        items += steelItem("BEAM_STIR_001", "Stirrups Detailed Distribution (Incl. 10% waste)", stirrupsWeight, prices.steelPerTon)
+        val stirrupKg = takeoff.kg("3") + takeoff.kg("4")
+        items += steelItem("BEAM_STIR_001",
+            "Stirrups Ø${stirrupDiaMm.toInt()} @ ${stirrupSpacingMm.toInt()}mm, ${takeoff.line("3")?.count ?: 0} sets" +
+                (if (stirrupLegs > 2) " ($stirrupLegs legs)" else "") +
+                ": takeoff ${oneDp(stirrupKg)} kg + $uplift% lap/waste = ${oneDp(stirrupKg * wasteFactor)} kg",
+            stirrupKg / 1000.0 * wasteFactor, prices.steelPerTon)
 
         // 4. الشدة الخشبية (3 وجوه: جانبين + سفل)
         val formworkArea = (2.0 * depth + width) * spanMm / 1e6
@@ -584,6 +620,9 @@ class CalculateElementBoq @Inject constructor() {
     private fun concreteItem(id: String, desc: String, qty: Double, price: Double?, codeRef: String) =
         // [AUDIT: WASTE FACTOR] Standard 3% concrete spillage/bulging factor for site orders
         BoqItem(id, "$desc (Incl. 3% waste)", BoqCategory.CONCRETE, "m³", qty * 1.03, price, codeReference = codeRef)
+
+    /** One decimal for a printed weight: the label shows the takeoff base and the uplift, not a single figure. */
+    private fun oneDp(v: Double) = String.format(java.util.Locale.US, "%.1f", v)
 
     private fun steelItem(id: String, desc: String, qty: Double, price: Double?) =
         BoqItem(id, desc, BoqCategory.REINFORCEMENT, "ton", qty, price)

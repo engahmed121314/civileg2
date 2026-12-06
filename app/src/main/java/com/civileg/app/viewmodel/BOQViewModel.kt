@@ -246,27 +246,20 @@ if (spanX > 0 && spanY > 0 && thickness > 0 && mainDia > 0 && mainSpacing > 0 &&
                     val stirSp = input.optDouble("stirrupSpacing", input.optDouble("s2", 0.0))
                     val tieDia = input.optDouble("tiesDiameter", input.optDouble("d3", 0.0))
                     val tieSp = input.optDouble("tiesSpacing", input.optDouble("s3", 0.0))
+                    // A saved beam with no stirrup spacing cannot be weighed: say so, never fall back to a default.
+                    if (w > 0 && d > 0 && span > 0 && stirSp <= 0.0) {
+                        _errorMessage.value = com.civileg.app.domain.calculations.utils.BeamSteelTakeoff.Reason.STIRRUP_SPACING.message
+                    }
                                         // Sweep: no invented bars. A branch that substitutes a bar size or spacing when the saved
                     // input has no rebar keys shows steel the engine never designed; missing keys now return
                     // empty and the aggregate fallback (the saved design's own totals) answers instead.
 if (w > 0 && d > 0 && span > 0 && mainDia > 0 && stirDia > 0 && stirSp > 0 && tieDia > 0 && tieSp > 0 && astProvided > 0) {
                         calculateElementBoq.calculateBeamBoq(
-                            w, d, span,
-                            ReinforcementResult(
-                                astRequired = astRequired,
-                                astProvided = astProvided,
-                                barDiameter = mainDia,
-                                numberOfBars = mainBars,
-                                tiesDiameter = tieDia,
-                                tiesSpacing = tieSp,
-                                isSafe = true,
-                                utilizationRatio = 0.5
-                            ),
-                            ShearReinforcementResult(
-                                stirrupDiameter = stirDia,
-                                stirrupSpacing = stirSp
-                            ),
-                            prices
+                            width = w, depth = d, span = span,
+                            bottomDiaMm = mainDia, bottomCount = mainBars,
+                            topDiaMm = input.optDouble("topDia", 0.0), topCount = input.optInt("topBars", 0),
+                            stirrupDiaMm = stirDia, stirrupLegs = input.optInt("stirrupLegs", 2), stirrupSpacingMm = stirSp,
+                            prices = prices
                         )
                     } else emptyList()
                 }
@@ -490,13 +483,24 @@ if (length > 0 && width > 0 && thickness > 0 && astX > 0 && astY > 0 && rebarDia
         width: Double, depth: Double, span: Double,
         flexureResult: ReinforcementResult,
         shearResult: ShearReinforcementResult,
-        prices: MaterialPrices = MaterialPrices()
+        prices: MaterialPrices = MaterialPrices(),
+        topDiaMm: Double = 0.0,
+        topCount: Int = 0,
+        stirrupLegs: Int = 2,
+        supportSpacingMm: Double = 0.0,
+        midSpacingMm: Double = 0.0,
+        supportZoneMm: Double = 0.0
     ) {
         viewModelScope.launch {
             _isLoading.value = true
             try {
                 val items = calculateElementBoq.calculateBeamBoq(
-                    width, depth, span, flexureResult, shearResult, prices
+                    width = width, depth = depth, span = span,
+                    bottomDiaMm = flexureResult.barDiameter, bottomCount = flexureResult.numberOfBars,
+                    topDiaMm = topDiaMm, topCount = topCount,
+                    stirrupDiaMm = shearResult.stirrupDiameter, stirrupLegs = stirrupLegs, stirrupSpacingMm = shearResult.stirrupSpacing,
+                    prices = prices,
+                    supportSpacingMm = supportSpacingMm, midSpacingMm = midSpacingMm, supportZoneMm = supportZoneMm
                 )
                 _elementBoqItems.value = items
                 _elementBoqTotal.value = items.sumOf { it.total }

@@ -1,6 +1,7 @@
 package com.civileg.app.utils
 
 import com.civileg.app.domain.calculations.column.ColumnBarPlacement
+import com.civileg.app.domain.calculations.utils.BeamSteelTakeoff
 
 /**
  * ElementDxfDrawings — data-driven [DxfDrawable] factories for structural elements.
@@ -260,20 +261,33 @@ object ElementDxfDrawings {
         val topBarsEta = depthMm > 300.0
         val split1 = if (ecpLaps) Detailing.stockSplit(barLen, bottomDiaMm, fyMpa, fcuMpa, 0.0, false) else null
         val split2 = if (ecpLaps && topCount > 0 && topDiaMm > 0.0) Detailing.stockSplit(barLen, topDiaMm, fyMpa, fcuMpa, 0.0, topBarsEta) else null
-        shapes += BarShape("1", listOf(0.0 to 0.0, barLen to 0.0), bottomDiaMm, 0.0, bottomCount, cutMm = split1?.totalCutMm ?: barLen, stock = split1)
-        if (topCount > 0 && topDiaMm > 0.0) {
-            shapes += BarShape("2", listOf(0.0 to 0.0, barLen to 0.0), topDiaMm, 0.0, topCount, cutMm = split2?.totalCutMm ?: barLen, stock = split2)
+        // One takeoff for the beam: the rows below, the schedule total, the results card and the BOQ all read
+        // these lines, so a weight can no longer be computed one way here and another way in the BOQ.
+        val takeoff = BeamSteelTakeoff.of(
+            spanMm = spanMm, widthMm = widthMm, depthMm = depthMm, coverMm = coverMm,
+            bottomDiaMm = bottomDiaMm, bottomCount = bottomCount,
+            topDiaMm = topDiaMm, topCount = topCount,
+            stirrupDiaMm = stirrupDiaMm, stirrupLegs = stirrupLegs,
+            supportSpacingMm = supportSpacingMm, midSpacingMm = midSpacingMm, supportZoneMm = supportZoneMm,
+            code = code, fyMpa = fyMpa, fcuMpa = fcuMpa
+        )
+        // The stirrup count is the takeoff's, not a second copy of the rule (BeamSteelTakeoff owns it).
+        val stirrupSets = takeoff.line("3")?.count ?: 0
+        takeoff.line("1")?.let { l ->
+            shapes += BarShape("1", listOf(0.0 to 0.0, barLen to 0.0), bottomDiaMm, 0.0, l.count, cutMm = l.cutMm, stock = l.stock, weightKg = l.kg)
         }
-        val nSup = 2 * kotlin.math.ceil(zone / sSup).toInt()
-        val nMid = kotlin.math.ceil((spanMm - 2.0 * zone) / sMid).toInt()
-        shapes += BarShape("3", closedStirrupPath(widthMm - 2.0 * coverMm, depthMm - 2.0 * coverMm, Detailing.stirrupExt(stirrupDiaMm)), stirrupDiaMm, sSup, nSup + nMid, closedStirrupNoLabel,
-            Detailing.stirrupCut(widthMm - 2.0 * coverMm, depthMm - 2.0 * coverMm, stirrupDiaMm))
+        takeoff.line("2")?.let { l ->
+            shapes += BarShape("2", listOf(0.0 to 0.0, barLen to 0.0), topDiaMm, 0.0, l.count, cutMm = l.cutMm, stock = l.stock, weightKg = l.kg)
+        }
+        takeoff.line("3")?.let { l ->
+            shapes += BarShape("3", closedStirrupPath(widthMm - 2.0 * coverMm, depthMm - 2.0 * coverMm, Detailing.stirrupExt(stirrupDiaMm)), stirrupDiaMm, l.spacingMm, l.count, closedStirrupNoLabel, l.cutMm,
+                weightKg = l.kg)
+        }
         // Internal legs of a multi-leg stirrup are their own mark 4: (legs - 2) straight legs of clear height h - 2 cover per stirrup,
-        // the same length rule as CalculatorEngine.designBeam and CalculateElementBoq.calculateStirrupsWeight. No hook or bend is added.
-        val internalLegCount = ((stirrupLegs - 2).coerceAtLeast(0)) * (nSup + nMid)
-        if (stirrupLegs > 2 && internalLegCount > 0) {
-            val legLen = depthMm - 2.0 * coverMm
-            shapes += BarShape("4", listOf(0.0 to 0.0, legLen to 0.0), stirrupDiaMm, sSup, internalLegCount, cutMm = legLen)
+        // the same length rule as the takeoff and CalculateElementBoq.calculateStirrupsWeight. No hook or bend is added.
+        val internalLegCount = ((stirrupLegs - 2).coerceAtLeast(0)) * stirrupSets
+        takeoff.line("4")?.let { l ->
+            shapes += BarShape("4", listOf(0.0 to 0.0, l.cutMm to 0.0), stirrupDiaMm, l.spacingMm, l.count, cutMm = l.cutMm, weightKg = l.kg)
         }
         val panelW = maxOf(1800.0, spanMm * 0.3)
         val panelLeft = if (part == BeamSheetPart.REBAR) 0.0 else spanMm + 500.0
@@ -292,7 +306,7 @@ object ElementDxfDrawings {
             termNotes += "Bar schedule: lap length not included, cut lengths are the drawn bar length (lap splices NOT COMPUTED)"
         }
         if (topCount > 0) termNotes += "Top bars are drawn full length with no cut-off, so the extension past the cut-off of the greater of d and 12 db (9.7.3.3) does not arise; curtailment over the supports is not drawn, the calc gives one top area (conservative)"
-        if (stirrupLegs > 2) termNotes += "Mark 3 is the outer closed stirrup of a $stirrupLegs-leg stirrup. Mark 4 is the ${stirrupLegs - 2} internal leg(s) of each stirrup, scheduled as straight bars of clear height h - 2 x cover, $internalLegCount in total (${stirrupLegs - 2} x ${nSup + nMid} stirrups); no hooks or bends are included in mark 4, the detailer adds them"
+        if (stirrupLegs > 2) termNotes += "Mark 3 is the outer closed stirrup of a $stirrupLegs-leg stirrup. Mark 4 is the ${stirrupLegs - 2} internal leg(s) of each stirrup, scheduled as straight bars of clear height h - 2 x cover, $internalLegCount in total (${stirrupLegs - 2} x $stirrupSets stirrups); no hooks or bends are included in mark 4, the detailer adds them"
         val frameW = when (part) {
             BeamSheetPart.ALL -> panelLeft + panelW
             BeamSheetPart.ELEVATION -> spanMm

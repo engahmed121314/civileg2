@@ -199,7 +199,7 @@ class BeamViewModel @Inject constructor(
             widthMm = res.width,
             depthMm = res.depth,
             spanMm = res.span * 1000.0,
-            coverMm = 50.0,
+            coverMm = com.civileg.app.domain.calculations.utils.BeamSteelTakeoff.SHEET_COVER_MM,
             bottomDiaMm = res.reinforcementBottom.diameter.toDouble(),
             bottomCount = res.reinforcementBottom.numBars,
             topDiaMm = res.reinforcementTop.diameter.toDouble(),
@@ -312,6 +312,8 @@ class BeamViewModel @Inject constructor(
                         maxShear = maxV,
                         isSafe = res.isSafe
                     )
+                } catch (e: com.civileg.app.domain.calculations.utils.BeamSteelTakeoff.TakeoffInputException) {
+                    throw e // a beam that cannot be weighed says why; it does not fall back to another drawing
                 } catch (e: Exception) { e.printStackTrace(); null }
                 pendingDrawingBitmap = null  // consume after use
 
@@ -386,6 +388,13 @@ class BeamViewModel @Inject constructor(
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
                     generated?.let { com.civileg.app.utils.ExportUtils.openPdf(context, it) }
                     onComplete(generated)
+                    _isExporting.value = false
+                }
+            } catch (e: com.civileg.app.domain.calculations.utils.BeamSteelTakeoff.TakeoffInputException) {
+                // Named reason, in the user's language: the sheet cannot be weighed, and this is what is missing.
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                    _error.value = e.reason.message
+                    _errorMessage.value = e.reason.message
                     _isExporting.value = false
                 }
             } catch (e: Throwable) {
