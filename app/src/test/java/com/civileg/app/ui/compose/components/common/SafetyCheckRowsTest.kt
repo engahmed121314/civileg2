@@ -17,8 +17,9 @@ class SafetyCheckRowsTest {
         value: Double = 0.0,
         limit: Double = 0.0,
         unit: String = "",
-        reason: String = ""
-    ) = SafetyCheckFacts(name, isSafe, notAssessed, value, limit, unit, reason)
+        reason: String = "",
+        valueComputed: Boolean = false
+    ) = SafetyCheckFacts(name, isSafe, notAssessed, value, limit, unit, reason, valueComputed)
 
     @Test fun `a not-assessed check is a row, marked not run, printing the engine's reason`() {
         val rows = safetyCheckRows(listOf(check("Code Scope", isSafe = false, notAssessed = true,
@@ -29,14 +30,24 @@ class SafetyCheckRowsTest {
         assertEquals("?", rows[0].mark.markText())
     }
 
-    @Test fun `a not-assessed check prints no value or limit even when the engine computed one`() {
-        // The tank uplift row computes a factor but its acceptance limit has no printed source: the number must not
-        // stand where a verdict would be read.
+    @Test fun `a computed check with an unsourced limit keeps its number and says the assessment is incomplete`() {
+        // The tank uplift row: the factor is a real computed result and the only output the row has, so it stays;
+        // the words beside it and the not-run mark are what stop it reading as a verdict.
         val rows = safetyCheckRows(listOf(check("Uplift Safety Factor", isSafe = false, notAssessed = true,
-            value = 2.35, limit = 1.25, unit = "-", reason = "NOT ASSESSED: the 1.25 acceptance limit is an app value")))
+            value = 1.42, limit = 1.25, unit = "-",
+            reason = "NOT ASSESSED: the 1.25 acceptance limit is an app value", valueComputed = true)))
         assertEquals(SafetyCheckMark.NOT_RUN, rows[0].mark)
-        assertEquals("NOT ASSESSED: the 1.25 acceptance limit is an app value", rows[0].detail)
-        assertTrue(!rows[0].detail.contains("2.35"))
+        assertEquals("\u20661.42 / 1.25 -\u2069" + COMPUTED_NOT_ASSESSED, rows[0].detail)
+        assertTrue(rows[0].detail.contains("1.42"))
+        assertTrue(rows[0].detail.contains("computed, assessment incomplete"))
+    }
+
+    @Test fun `a not-assessed check whose comparison never ran prints its reason and no numbers`() {
+        val rows = safetyCheckRows(listOf(check("Code Scope", isSafe = false, notAssessed = true,
+            value = 0.0, limit = 0.0, unit = "-", reason = "NOT ASSESSED as a tank: outside the code's scope")))
+        assertEquals(SafetyCheckMark.NOT_RUN, rows[0].mark)
+        assertEquals("NOT ASSESSED as a tank: outside the code's scope", rows[0].detail)
+        assertTrue(!rows[0].detail.contains("0.00"))
     }
 
     @Test fun `a not-assessed check with no reason prints no numbers at all`() {
