@@ -1,5 +1,6 @@
 package com.civileg.app.utils
 
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -16,17 +17,24 @@ class StripSheetTest {
                 listOf("note one")
             )
         )
-        assertTrue(d.contains("C1") && d.contains("C2"))
-        assertTrue(d.contains("SECTION ALONG THE STRIP"))
-        assertTrue(d.contains("SECTION A-A"))
-        assertTrue(d.contains("REINFORCEMENT DETAILING"))
+        val t = dxfTexts(d)
+        assertTrue("the column marks C1 and C2 must be printed as their own text", t.printed("C1") && t.printed("C2"))
+        assertTrue("the strip section heading must be printed", t.printed("SECTION ALONG THE STRIP"))
+        assertTrue("the transverse section heading must be printed", t.printed("SECTION A-A"))
+        assertTrue("the detailing panel heading must be printed", t.printed("REINFORCEMENT DETAILING"))
         // The diameter sign leaves addText as the AutoCAD %%c code.
-        assertTrue(d.contains("BOTTOM BARS %%c16 @ 180"))
-        assertTrue(d.contains("TRANSVERSE BARS %%c12 @ 193"))
-        assertTrue(d.contains("WALL 300 MM"))
-        // Column chain dimensions above the plan: 0 -> 1000 -> 5000 -> 6000.
-        assertTrue(d.contains("1000") && d.contains("4000"))
-        assertTrue(d.contains("note one"))
+        assertTrue("the bottom bar callout must be printed whole", t.printed("BOTTOM BARS %%c16 @ 180"))
+        assertTrue("the transverse bar callout must be printed whole", t.printed("TRANSVERSE BARS %%c12 @ 193"))
+        assertTrue("the wall callout must be printed whole", t.printed("WALL 300 MM"))
+        // Column chain dimensions above the plan: 0 -> 1000 -> 5000 -> 6000, so 1000 and 4000 on one dimension line.
+        // Read as dimension texts, not as substrings: every entity in the file carries coordinates, so "1000" in the
+        // file says nothing about the chain having been drawn.
+        val dims = t.filter { it.layer == "DIMENSIONS" }
+        assertTrue(
+            "the column chain must print 1000 and 4000 on one dimension line. Dimension texts: ${dims.map { it.value }}",
+            dims.sameRow("1000", "4000")
+        )
+        assertTrue("the sheet must carry the note", t.printed("note one"))
     }
 
     @Test fun aWallOnlyStripDrawsTheWallInSectionAAAndSkipsTheChainDims() {
@@ -40,8 +48,16 @@ class StripSheetTest {
                 listOf("note one")
             )
         )
-        assertTrue(d.contains("SECTION A-A"))
-        assertTrue(d.contains("WALL 300 MM"))
-        assertTrue(d.contains("REINFORCEMENT DETAILING"))
+        val t = dxfTexts(d)
+        assertTrue("the transverse section heading must be printed", t.printed("SECTION A-A"))
+        assertTrue("the wall callout must be printed whole", t.printed("WALL 300 MM"))
+        assertTrue("the detailing panel heading must be printed", t.printed("REINFORCEMENT DETAILING"))
+        // The test's name says the chain dimensions are skipped, and nothing checked it. With no columns there is no
+        // segment of the 1000 mm chain to dimension, so 1000 may not appear as a dimension text anywhere on the sheet.
+        assertFalse(
+            "a wall-only strip has no column chain, so 1000 may not be a dimension text. " +
+                "Dimension texts: ${t.filter { it.layer == "DIMENSIONS" }.map { it.value }}",
+            t.filter { it.layer == "DIMENSIONS" }.printed("1000")
+        )
     }
 }
