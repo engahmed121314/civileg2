@@ -1,0 +1,75 @@
+package com.civileg.app.domain.calculations.beam
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * The beam page shows Arabic, and each note names the clause it comes from.
+ *
+ * These cases pin the three things the page depends on: a note keeps its numbers when it is worded in
+ * Arabic, a note that is the app's own says so instead of borrowing a clause, and a line that carries
+ * nothing but a clause number is not shown at all.
+ */
+class BeamNoteArabicTest {
+
+    @Test
+    fun `a clause note keeps its numbers and names the clause`() {
+        val ar = BeamNoteArabic.note(
+            "q_cu(uncracked) = 0.731 MPa [Eq.4-29]"
+        )
+        assertEquals("q_cu (غير متشققة) = 0.731 ميجاباسكال [ECP 203-2025 معادلة 4-29]", ar)
+    }
+
+    @Test
+    fun `the over-reinforced warning keeps both K values and its clause`() {
+        val ar = BeamNoteArabic.note(
+            "Section is over the single-reinforcement limit (K=0.1234 > K_max=0.1111 = Rmax/gamma_c, " +
+                "ECP 203-2025 Table 4-1 and Eq 4-4; fy between table rows interpolated). " +
+                "Compression steel required (Eq 4-6, 4-7) "
+        )!!
+        assertTrue(ar, ar.contains("K=0.1234"))
+        assertTrue(ar, ar.contains("K_max=0.1111"))
+        assertTrue(ar, ar.contains("4-1"))
+    }
+
+    @Test
+    fun `a bar-layout note is worded as an app assumption, not as a code rule`() {
+        val ar = BeamNoteArabic.note(
+            "Bar layout: 3 dia 16: one row of 3 (3 fit per row at 25 mm clear)"
+        )!!
+        assertTrue(ar, ar.contains("افتراض تطبيقي وليس اشتراطاً من الكود"))
+        assertTrue(ar, ar.contains("3"))
+    }
+
+    @Test
+    fun `a clause-only citation line is not shown`() {
+        assertNull(BeamNoteArabic.note("ECP 203: Section 4-2-1 (clause not verified)"))
+        assertNull(BeamNoteArabic.note("ECP 203: Section 4-2-2 (clause not verified)"))
+    }
+
+    @Test
+    fun `a bar alternative with no clause behind it is not shown`() {
+        assertNull(BeamNoteArabic.note("Economical: 4Ø12 (82%)"))
+        assertNull(BeamNoteArabic.note("Safest: 2Ø25 (97%)"))
+    }
+
+    @Test
+    fun `an unrecognised note is kept rather than lost`() {
+        val unknown = "SBC 304-CR-18 22.5.6.1: Vc = 120.0 kN, φVc = 90.0 kN"
+        assertEquals(unknown, BeamNoteArabic.note(unknown))
+    }
+
+    @Test
+    fun `no shown note carries the words not verified`() {
+        val shown = BeamNoteArabic.notes(
+            listOf(
+                "ECP 203: Section 4-2-1 (clause not verified)",
+                "Minimum reinforcement applied per ECP 203-2025 4-2-1-2-4-ح item 1, Eq 4-9 (ratios on b x d)"
+            )
+        )
+        assertEquals(1, shown.size)
+        assertTrue(shown.none { it.contains("not verified") || it.contains("لم يُتحقق") })
+    }
+}
