@@ -433,11 +433,13 @@ class ACIAdvancedBeam {
         isExterior: Boolean
     ): CrackWidthCheckResult {
         if (result.astProvided <= 0 || effectiveDepth <= 0) {
+            val missing = if (result.astProvided <= 0) "provided steel area" else "effective depth"
             return CrackWidthCheckResult(
                 calculatedWidth = 0.0,
                 allowableWidth = 0.41,
-                isSafe = true,
-                codeReference = "ACI 318: Section 24.5 (Crack Width Control)"
+                isSafe = false,
+                codeReference = "Crack width not checked: $missing is not available. " +
+                        "ACI 318: Section 24.5 (Crack Width Control)"
             )
         }
 
