@@ -35,6 +35,19 @@ class SBCTank : TankDesign {
         // fy<420 or bars >16mm: 0.0025 / 0.0015
         private const val FLUID_LOAD_FACTOR = 1.4
         private const val DEFAULT_STEEL_RATIO_KG_M3 = 120.0
+        /** "max(H/12 = 250, 200) = 250 mm", plus ", rounded up to 225 mm" when the 25 mm step moved the number. */
+        private fun thicknessLine(rule: String, raw: Double, floor: Double, applied: Double): String {
+            val nominal = max(raw, floor)
+            val rounded = if (applied > nominal + 1e-9) ", rounded up to ${"%.0f".format(applied)} mm" else ""
+            return "max($rule = ${"%.0f".format(raw)}, ${"%.0f".format(floor)}) = ${"%.0f".format(nominal)} mm$rounded"
+        }
+
+        /** Which branch of the app rule set the thickness: the ratio rule, the minimum, or both the same. */
+        private fun thicknessGoverned(raw: Double, floor: Double, ruleName: String, floorName: String): String = when {
+            raw > floor + 1e-9 -> "the $ruleName governed"
+            raw < floor - 1e-9 -> "the $floorName governed"
+            else -> "the rule and the minimum give the same thickness"
+        }
     }
 
     override fun calculateTank(
@@ -60,7 +73,7 @@ class SBCTank : TankDesign {
         safetyChecks.add(TankSafetyCheck(
             "Code Scope", 0.0, 0.0, "-",
             false,
-            "NOT ASSESSED as a tank: SBC 304-CR-18 1.4.8 excludes tanks and reservoirs. The rows below are generic member checks, not a tank design; tank-specific rules (environmental min steel 0.20%, crack width 0.25 mm, fs limit min(0.6fy, 240), liquid-face cover, H/12 sizing) have no printed source in the supplied references",
+            "NOT ASSESSED as a tank: SBC 304-CR-18 1.4.8 excludes tanks and reservoirs. The rows below are generic member checks, not a tank design; tank-specific rules (environmental min steel 0.20%, crack width 0.25 mm, fs limit min(0.6fy, 240), liquid-face cover) have no printed source in the supplied references. The wall and base thicknesses come from an app rule this page applies, max(H/12, 200 mm) and max(B/10, 250 mm), not from an SBC 304 clause; the Wall Thickness step prints the rule and the branch that set the number",
             notAssessed = true
         ))
 
@@ -75,9 +88,17 @@ class SBCTank : TankDesign {
         // 1. السعة
         val capacityM3 = L * B * hW
 
-        // 2. سمك الجدران والقاعدة
-        val wallThickness = max(H / 12.0 * 1000, MIN_WALL_THICKNESS).let { ceil(it / 25.0) * 25.0 }
-        val baseThickness = max(B / 10.0 * 1000, MIN_BASE_THICKNESS).let { ceil(it / 25.0) * 25.0 }
+        // 2. سمك الجدران والقاعدة — an app rule, not an SBC 304 clause: no clause sizing a tank wall or base was located in
+        // the references held. The page prints the rule and the branch that set the number (see the Code Scope row).
+        val wallRaw = H / 12.0 * 1000
+        val baseRaw = B / 10.0 * 1000
+        val wallThickness = max(wallRaw, MIN_WALL_THICKNESS).let { ceil(it / 25.0) * 25.0 }
+        val baseThickness = max(baseRaw, MIN_BASE_THICKNESS).let { ceil(it / 25.0) * 25.0 }
+        val thicknessRule = "t_w = max(H/12, ${"%.0f".format(MIN_WALL_THICKNESS)} mm); t_f = max(B/10, ${"%.0f".format(MIN_BASE_THICKNESS)} mm)"
+        val thicknessBasis = "t_w = ${thicknessLine("H/12", wallRaw, MIN_WALL_THICKNESS, wallThickness)} " +
+            "(${thicknessGoverned(wallRaw, MIN_WALL_THICKNESS, "H/12 rule", "200 mm minimum")}); " +
+            "t_f = ${thicknessLine("B/10", baseRaw, MIN_BASE_THICKNESS, baseThickness)} " +
+            "(${thicknessGoverned(baseRaw, MIN_BASE_THICKNESS, "B/10 rule", "250 mm minimum")})"
 
         // 3. الضغط الهيدروستاتيكي
         val maxPressure = GAMMA_W * hW
@@ -134,6 +155,8 @@ class SBCTank : TankDesign {
         return TankResult(
             wallThickness = wallThickness,
             baseThickness = baseThickness,
+            thicknessRule = thicknessRule,
+            thicknessBasis = thicknessBasis,
             wallReinforcement = wallDesignResult,
             baseReinforcement = baseDesignResult,
             capacityM3 = capacityM3,
