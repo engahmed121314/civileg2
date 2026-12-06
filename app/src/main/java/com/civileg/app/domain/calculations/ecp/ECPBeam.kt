@@ -20,10 +20,13 @@ class ECPBeam : BeamDesign {
          * carried a second copy of the same seven rows before. Grades between rows are interpolated there.
          */
         fun cMaxOverD(fy: Double): Double = ECP2025FlexureLimits.cMaxOverD(fy)
-        /** Rmax / gamma_c of Table 4-1 (Eq 4-4: Mu,max = Rmax fcu b d^2 / gamma_c), derived from c_max/d and the 0.8 c stress block. */
-        fun kMax(fy: Double): Double { val u = BLOCK_DEPTH_FACTOR * cMaxOverD(fy); return (0.67 / GAMMA_C) * u * (1.0 - u / 2.0) }
-        /** mu_max of Table 4-1 / Eq 4-5: (0.67 fcu / gamma_c)(a_max/d) / (fy / gamma_s). */
-        fun muMax(fcu: Double, fy: Double): Double = (0.67 * fcu / GAMMA_C) * (BLOCK_DEPTH_FACTOR * cMaxOverD(fy)) / (fy / GAMMA_S)
+        /**
+         * K,max = Rmax / gamma_c of Table 4-1 (Eq 4-4: Mu,max = Rmax fcu b d^2 / gamma_c), never above the
+         * table's printed Rmax column; see [ECP2025FlexureLimits.kMax], which holds both limits.
+         */
+        fun kMax(fy: Double): Double = ECP2025FlexureLimits.kMax(fy)
+        /** mu_max of Table 4-1 / Eq 4-5, never above the printed mu_max column; see [ECP2025FlexureLimits.muMax]. */
+        fun muMax(fcu: Double, fy: Double): Double = ECP2025FlexureLimits.muMax(fcu, fy)
         /** Minimum steel ratio, ECP 203-2025 Eq 4-9 with the clause's percentage floors; the rule itself lives in [EcpMinSteel]. */
         fun muMinEq49(fcu: Double, fy: Double): Double = EcpMinSteel.ratioEq49(fcu, fy)
         fun muMinFloor(fcu: Double, fy: Double): Double = EcpMinSteel.floorRatio(fcu, fy)

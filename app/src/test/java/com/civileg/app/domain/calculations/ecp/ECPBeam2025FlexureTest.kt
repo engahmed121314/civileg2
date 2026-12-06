@@ -13,19 +13,24 @@ class ECPBeam2025FlexureTest {
     @Test fun `Table 4-1 rows give Rmax over gamma_c`() {
         // tabulated Rmax / 1.5: 240 -> 0.214, 350 -> 0.196, 400 -> 0.189, 420 -> 0.186, 500 -> 0.176, 600 -> 0.165, 700 -> 0.155
         val rmax = mapOf(240.0 to 0.214, 350.0 to 0.196, 400.0 to 0.189, 420.0 to 0.186, 500.0 to 0.176, 600.0 to 0.165, 700.0 to 0.155)
-        for ((fy, r) in rmax) assertEquals("fy $fy", r / 1.5, ECPBeam.kMax(fy), 0.002)   // derived from c_max/d; the printed Rmax is rounded
+        // At a printed row the limit IS the printed Rmax / gamma_c: the derived value from c_max/d sits above it
+        // at 240, 350, 500 and 600 and below it at 400, 420 and 700, so the lower of the two is the printed column there.
+        for ((fy, r) in rmax) assertEquals("fy $fy", r / 1.5, ECPBeam.kMax(fy), 0.0)
     }
 
     @Test fun `fy 360 interpolates between the 350 and 400 rows`() {
         assertEquals(0.444, ECPBeam.cMaxOverD(360.0), 1e-9)   // 0.45 - 0.03 x 10/50
-        // old app limit for fcu 25, fy 360 was 0.186; the 2025 single-reinforcement limit is about 0.130
-        assertEquals(0.1305, ECPBeam.kMax(360.0), 5e-4)
+        // old app limit for fcu 25, fy 360 was 0.186; the 2025 limit here is the printed Rmax column interpolated
+        // between the 350 and 400 rows, 0.196 - 0.007 x 10/50 = 0.1946, over gamma_c = 0.12973. The derived value
+        // at this grade is 0.13048, above the printed column, so the printed column governs: this moved from 0.1305.
+        assertEquals(0.1946 / 1.5, ECPBeam.kMax(360.0), 1e-12)
     }
 
     @Test fun `mu_max matches the tabulated coefficient times fcu`() {
         // Table 4-1: fy 240 -> 8.56e-4 fcu; fy 420 -> 4.08e-4 fcu; fy 500 -> 3.19e-4 fcu
         assertEquals(8.56e-4 * 25.0, ECPBeam.muMax(25.0, 240.0), 8.56e-4 * 25.0 * 0.025)
-        assertEquals(4.08e-4 * 25.0, ECPBeam.muMax(25.0, 420.0), 4.08e-4 * 25.0 * 0.025)
+        // fy 420: the printed 4.08e-4 fcu is ABOVE the derived 4.0115e-4 fcu, so the derived value governs here.
+        assertEquals((0.67 * 25.0 / 1.5) * 0.328 / (420.0 / 1.15), ECPBeam.muMax(25.0, 420.0), 1e-12)
         assertEquals(3.19e-4 * 25.0, ECPBeam.muMax(25.0, 500.0), 3.19e-4 * 25.0 * 0.025)
     }
 

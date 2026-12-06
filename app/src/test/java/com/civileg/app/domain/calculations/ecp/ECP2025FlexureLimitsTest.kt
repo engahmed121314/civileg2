@@ -11,9 +11,10 @@ class ECP2025FlexureLimitsTest {
         assertEquals(0.444, ECP2025FlexureLimits.cMaxOverD(360.0), 1e-9)
     }
     @Test fun `K max matches Rmax over gamma_c of Table 4-1`() {
-        assertEquals(0.186 / 1.5, ECP2025FlexureLimits.kMax(420.0), 0.002)
-        assertEquals(0.214 / 1.5, ECP2025FlexureLimits.kMax(240.0), 0.002)
-        assertEquals(0.1305, ECP2025FlexureLimits.kMax(360.0), 5e-4)
+        assertEquals(0.186 / 1.5, ECP2025FlexureLimits.kMax(420.0), 0.0)
+        assertEquals(0.214 / 1.5, ECP2025FlexureLimits.kMax(240.0), 0.0)
+        // fy 360 interpolates the printed Rmax column, 0.196 - 0.007 x 10/50 = 0.1946, over gamma_c; moved from 0.1305.
+        assertEquals(0.1946 / 1.5, ECP2025FlexureLimits.kMax(360.0), 1e-12)
         assertTrue("old balanced K of 0.186 at fy 360 was unconservative", ECP2025FlexureLimits.kMax(360.0) < 0.15)
     }
 }

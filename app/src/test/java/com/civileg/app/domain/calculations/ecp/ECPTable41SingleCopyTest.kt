@@ -27,19 +27,21 @@ class ECPTable41SingleCopyTest {
         }
     }
 
-    @Test fun kMaxIsEq4WithTheBlockAt08c() {
-        // fy 350: u = 0.8 x 0.45 = 0.36; K,max = (0.67/1.5) x 0.36 x (1 - 0.18)
-        assertEquals((0.67 / 1.5) * 0.36 * 0.82, ECPBeam.kMax(350.0), 1e-12)
-        // fy 360: u = 0.8 x 0.444 = 0.3552
-        assertEquals((0.67 / 1.5) * 0.3552 * (1.0 - 0.3552 / 2.0), ECPBeam.kMax(360.0), 1e-12)
-        // fy 240: u = 0.8 x 0.50 = 0.40
-        assertEquals((0.67 / 1.5) * 0.40 * 0.80, ECPBeam.kMax(240.0), 1e-12)
+    @Test fun kMaxIsTheLowerOfTheDerivedValueAndThePrintedColumn() {
+        // fy 350: derived (0.67/1.5) x 0.36 x 0.82 = 0.13187, printed 0.196/1.5 = 0.13067 -> printed governs
+        assertEquals(0.196 / 1.5, ECPBeam.kMax(350.0), 1e-12)
+        // fy 400: derived (0.67/1.5) x 0.336 x 0.832 = 0.12487, printed 0.189/1.5 = 0.12600 -> derived governs
+        assertEquals((0.67 / 1.5) * 0.336 * (1.0 - 0.336 / 2.0), ECPBeam.kMax(400.0), 1e-12)
+        // fy 240: derived 0.14293, printed 0.214/1.5 = 0.14267 -> printed governs
+        assertEquals(0.214 / 1.5, ECPBeam.kMax(240.0), 1e-12)
+        // fy 360: printed column interpolated 0.1946/1.5 = 0.12973, derived 0.13048 -> printed governs
+        assertEquals(0.1946 / 1.5, ECPBeam.kMax(360.0), 1e-12)
     }
 
     @Test fun muMaxIsEq5OnTheSameRow() {
-        // fcu 30, fy 350: (0.67 x 30 / 1.5) x 0.36 / (350 / 1.15)
-        assertEquals(13.4 * 0.36 / (350.0 / 1.15), ECPBeam.muMax(30.0, 350.0), 1e-12)
-        // fcu 25, fy 240: (0.67 x 25 / 1.5) x 0.40 / (240 / 1.15)
-        assertEquals((0.67 * 25.0 / 1.5) * 0.40 / (240.0 / 1.15), ECPBeam.muMax(25.0, 240.0), 1e-12)
+        // fcu 30, fy 350: derived 13.4 x 0.36 / (350/1.15) = 0.015850, printed 5.23e-4 x 30 = 0.015690 -> printed governs
+        assertEquals(5.23e-4 * 30.0, ECPBeam.muMax(30.0, 350.0), 1e-12)
+        // fcu 25, fy 420: printed 4.08e-4 x 25 = 0.010200, derived 0.010029 -> derived governs
+        assertEquals((0.67 * 25.0 / 1.5) * 0.328 / (420.0 / 1.15), ECPBeam.muMax(25.0, 420.0), 1e-12)
     }
 }
