@@ -61,7 +61,9 @@ data class CouplingBeamResult(
     val transverseBarsDiameter: Int,
     val transverseBarsSpacing: Int,
     val isSafe: Boolean,
-    val utilizationRatio: Double
+    val utilizationRatio: Double,
+    /** Which limit governed the reported capacity, with its clause; null when the engine does not say. */
+    val governing: String? = null
 )
 
 // ══════════════════════════════════════════════════════════════

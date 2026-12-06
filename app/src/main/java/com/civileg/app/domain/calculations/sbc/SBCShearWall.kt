@@ -733,12 +733,17 @@ class SBCShearWall : ShearWallDesign {
             return CouplingBeamResult(0, 0, 10, 150, true, 0.5)
         }
 
-        // Diagonal reinforcement design (SBC with φ = 0.9)
+        // Diagonal reinforcement design. The factor is the one 21.2.4.3 gives this member: "For beam-column
+        // joints and diagonally reinforced coupling beams, phi for shear shall be 0.85." It was 0.90 here, the
+        // flexure factor borrowed for a shear question, which put the capacity 5.9 percent above the code's and the
+        // diagonal steel 5.6 percent below it. 21.2.1 routes to 21.2.4 for walls resisting earthquake effects, and
+        // 21.2.4.3 is the specific provision for this member, ahead of the 0.75 of Table 21.2.1(b).
+        val phiStrut = 0.85  // SBC 304-CR-18 21.2.4.3
         val theta = atan(hb / Lb)
         val sinT = sin(theta)
         val fsDesign = fy  // no gamma_s in SBC 304 (Table 21.2.1 phi factors only)
         val AsdPerLeg = if (sinT > 0.1) {
-            Vb * 1000.0 / (2.0 * PHI_FLEXURE * fsDesign * sinT)
+            Vb * 1000.0 / (2.0 * phiStrut * fsDesign * sinT)
         } else 0.0
 
         var diagDia = 20.0
@@ -755,15 +760,24 @@ class SBCShearWall : ShearWallDesign {
         val transDia = max(8.0, diagDia / 3.0).coerceAtLeast(10.0)
         val transSpacing = minOf(hb / 4.0, 6 * diagDia, 100.0).toInt().coerceAtLeast(50)
 
-        // Utilization check
+        // Utilization check. 18.10.7.4 gives Vn = 2 Avd fy sin(alpha), and caps it:
+        // "Vn = 2 Avd fy sin alpha <= 0.83 sqrt(f'c) Acw". The cap was missing entirely, so a shallow beam with heavy
+        // diagonal steel could report a capacity the clause forbids. Acw is the concrete area of the beam section.
         val providedAs = diagCount / 2 * PI * diagDia * diagDia / 4
-        val capacityV = 2.0 * PHI_FLEXURE * providedAs * fsDesign * sinT / 1000.0
+        val strutV = 2.0 * phiStrut * providedAs * fsDesign * sinT / 1000.0  // kN
+        val fcPrime = 0.8 * fcu  // SBC 304 cube-to-cylinder, as elsewhere in this file
+        val acw = bw * hb  // mm2
+        val capV = 0.83 * sqrt(fcPrime) * acw / 1000.0  // kN
+        val capacityV = minOf(strutV, capV)
+        val governing = if (capV < strutV) "0.83 sqrt(f'c) Acw cap, SBC 304-CR-18 18.10.7.4"
+                         else "2 Avd fy sin alpha, SBC 304-CR-18 18.10.7.4"
         val utilRatio = if (capacityV > 0) Vb / capacityV else 2.0
 
         return CouplingBeamResult(
             diagonalBars = diagCount, diagonalBarDiameter = diagDia.toInt(),
             transverseBarsDiameter = transDia.toInt(), transverseBarsSpacing = transSpacing,
-            isSafe = utilRatio <= 1.0, utilizationRatio = utilRatio
+            isSafe = utilRatio <= 1.0, utilizationRatio = utilRatio,
+            governing = governing
         )
     }
 
