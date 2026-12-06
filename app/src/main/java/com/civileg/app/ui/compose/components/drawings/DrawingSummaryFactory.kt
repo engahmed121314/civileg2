@@ -168,7 +168,13 @@ fun strapFootingDrawingSummary(result: CalculatorEngine.StrapFootingResult): Dra
     )
 
 fun waffleSlabDrawingSummary(
-    result: com.civileg.app.domain.calculations.base.WaffleSlabDesign.WaffleSlabResult
+    result: com.civileg.app.domain.calculations.base.WaffleSlabDesign.WaffleSlabResult,
+    /**
+     * The code the result was computed with. Required: the waffle result does not carry it, and a default
+     * here is how a strip ends up naming a code the numbers were not computed to. It is the same string the
+     * sheet header prints (ProfessionalWaffleSlabDrawing's designCode.version).
+     */
+    designCode: com.civileg.app.domain.entities.DesignCode
 ): DrawingResultSummary =
     DrawingResultSummary(
         isSafe = result.isSafe,
@@ -178,16 +184,24 @@ fun waffleSlabDrawingSummary(
         safetyChecks = result.safetyChecks.map {
             GenericSafetyCheck(it.name, it.calculated, it.limit, it.unit, it.passed)
         },
-        codeNotes = result.warnings + result.codeNotes
+        codeNotes = result.warnings + result.codeNotes,
+        designCodeLabel = designCode.version
     )
 
 fun hordiSlabDrawingSummary(
-    result: com.civileg.app.domain.entities.SlabDesignResult
+    result: com.civileg.app.domain.entities.SlabDesignResult,
+    /**
+     * The code the result was computed with. Required for the same reason as the waffle summary: the result
+     * does not carry it, and the strip must print what the sheet header prints
+     * (ProfessionalHordiSlabDrawing's designCode.version).
+     */
+    designCode: com.civileg.app.domain.entities.DesignCode
 ): DrawingResultSummary =
     DrawingResultSummary(
         isSafe = result.isSafe,
         utilizationRatio = result.utilizationRatio,
-        codeNotes = result.warnings + result.codeNotes
+        codeNotes = result.warnings + result.codeNotes,
+        designCodeLabel = designCode.version
     )
 
 /**
