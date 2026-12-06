@@ -518,7 +518,12 @@ class DesignRepository @Inject constructor(
         dimensions: List<Any> = emptyList(),
         result: Any,
         designCode: String,
-        steelFy: Double = 355.0
+        steelFy: Double = 355.0,
+        // The record's verdict, derived from the members by the caller (FrameAnalysisResult.frameVerdict): the store
+        // does not invent one. "verdict" in inputData is what DesignAssessment reads back.
+        isSafe: Boolean,
+        utilizationRatio: Double,
+        verdict: String
     ): Long {
         val inputData = JSONObject().apply {
             put("schemaVersion", 2)
@@ -529,13 +534,14 @@ class DesignRepository @Inject constructor(
             put("slabs", gson.toJson(slabs))
             put("dimensions", gson.toJson(dimensions))
             put("steelFy", steelFy)
+            put("verdict", verdict)
         }.toString()
         return saveGeneralDesign(
             projectId = projectId,
             type = DesignType.FRAME_ANALYSIS,
             name = name,
-            isSafe = true, // Frame analysis itself doesn't have a single safe/unsafe flag
-            utilizationRatio = 0.0,
+            isSafe = isSafe,
+            utilizationRatio = utilizationRatio,
             concreteVolume = 0.0,
             steelWeight = 0.0,
             totalCost = 0.0,

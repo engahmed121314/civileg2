@@ -923,7 +923,14 @@ class FrameAnalysisViewModel @Inject constructor(
                     dimensions = dims,
                     result = res,
                     designCode = st.designCode.displayName,
-                    steelFy = _steelFy.value ?: 355.0
+                    steelFy = _steelFy.value ?: 355.0,
+                    // A saved record carries the verdict its members reached, not a constant. An unassessed member
+                    // leaves the record without a verdict rather than green.
+                    isSafe = res.frameVerdict() == FrameVerdict.SAFE,
+                    // Null means no member reported one; the column cannot hold null without a migration, so it
+                    // stores zero and the verdict key carries "not assessed" for any surface that reads it.
+                    utilizationRatio = res.maxMemberUtilization() ?: 0.0,
+                    verdict = res.frameVerdict().name
                 )
                 withContext(Dispatchers.Main) {
                     _errorMessage.value = null
