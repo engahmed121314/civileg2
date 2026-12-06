@@ -1071,17 +1071,17 @@ class SBCAdvancedBeam {
     }
 
     // ========================================================================
-    //  دوال التصميم الزلزالي - SBC 304 البند 21
+    //  دوال التصميم الزلزالي — إرشاد التطبيق، بلا أرقام بنود
     // ========================================================================
 
     /**
-     * فحص متطلبات المناطق الزلزالية حسب SBC 304 البند 21
+     * ملاحظات المناطق الزلزالية على صفحة الكمرة المتقدمة.
      *
-     * يشمل:
-     * - عرض الكمرة الأدنى (250 مم) - SBC 304 §21.4
-     * - نسبة التسليح الأدنى (0.25√fc'/fy) - SBC 304 §21.5
-     * - نسبة التسليح القصوى (0.025) - SBC 304 §21.5
-     * - نسبة الضغط إلى الشد (As'/As ≥ 0.5 عند الدعامات)
+     * ماذا يُصدر الآن: عنوان الباب، وسطر إرشادي لنسبة العمق/العرض، ونص البنود 18.6.2.1 (أ) و(ج)
+     * غير المفحوصة، وملاحظة تسليح الضغط. فحوص العرض ونسب التسليح انتقلت إلى
+     * SBCBeam.calculateFlexureReinforcement، وهي التي تقارن النسبة بالحديد المُوفَّر فعلاً.
+     *
+     * بلا أرقام بنود: نسخة SBC 304 المطبوعة غير متاحة، وما لا يمكن قراءته لا يُنسب إلى بند.
      *
      * @param width عرض الكمرة (mm)
      * @param depth عمق الكمرة (mm)
@@ -1115,20 +1115,21 @@ class SBCAdvancedBeam {
         }
         codeNotes.add("SBC 304-CR-18 18.6.2.1: the dimensional limits for beams of special moment frames are (a) clear span ln at least 4d, (b) width bw at least the lesser of 0.3h and 250 mm, (c) projection of the beam width beyond the supporting column on each side not more than the lesser of c2 and 0.75c1. The h/b line above is app guidance, no code limit cited. (a) and (c) are not checked on this page.")
 
-        // SBC 304 §21.5.3: التسليح المضغوط الأدنى في مناطق العزم العالي
-        codeNotes.add("SBC 304 §21.5.3: Compression reinforcement required at plastic hinge zones")
+        // إرشاد التطبيق، بلا رقم بند: تسليح الضغط في مناطق العزم العالي
+        codeNotes.add("Compression reinforcement at plastic hinge zones: app guidance, no clause number cited")
 
         return warnings to codeNotes
     }
 
     /**
-     * تصميم الكانات الزلزالية حسب SBC 304 البند 21.5
+     * تصميم الكانات الزلزالية لمناطق الحصر — إرشاد التطبيق، بلا أرقام بنود
      *
-     * متطلبات مناطق الحصر الزلزالية (Confinement Zones):
-     * - تباعد الكانات: min(d/4, 100 مم, 8×db) - SBC 304 §21.5.3
-     * - كانات 135° مع امتداد 10×db - SBC 304 §25.7.3
-     * - نسبة القص الأدنى: 0.062√fc'×bw/fy - SBC 304 §21.5.4
+     * متطلبات مناطق الحصر الزلزالية (Confinement Zones)، والقواعد نفسها لم تتغيّر:
+     * - تباعد الكانات: min(d/4, 100 مم, 8×db)
+     * - كانات 135° مع امتداد 10×db
+     * - نسبة القص الأدنى: 0.062√fc'×bw/fy
      * - طول منطقة الحصر: 2×h من وجه الدعامة
+     * الأرقام أُزيلت لأن نسخة SBC 304 المطبوعة غير متاحة، وما لا يمكن قراءته لا يُنسب إلى بند.
      *
      * @param shearResult نتيجة القص العادية
      * @param fcu مقاومة الخرسانة للمكعب (MPa)
@@ -1150,16 +1151,16 @@ class SBCAdvancedBeam {
         val codeNotes = shearResult.codeNotes.toMutableList()
         val fcPrime = 0.8 * fcu
 
-        codeNotes.add("SBC 304 §21.5.3: Seismic Confinement Zone - Seismic Stirrup Design")
+        codeNotes.add("Seismic Confinement Zone: seismic stirrup design (app guidance, no clause number cited)")
 
-        // SBC 304 §21.5.3: تباعد الكانات في منطقة الحصر
+        // تباعد الكانات في منطقة الحصر (إرشاد التطبيق)
         // s = min(d/4, 100mm, 8×db_main)
         val s1 = effectiveDepth / 4.0
         val s2 = 100.0
         val s3 = 8.0 * 25.0  // 8 × قطر السيخ الرئيسي (افتراضي 25مم)
         val seismicSpacing = minOf(s1, s2, s3)
 
-        // SBC 304 §21.5.4: نسبة القص الأدنى في المناطق الزلزالية
+        // نسبة القص الأدنى في المناطق الزلزالية (إرشاد التطبيق)
         val Av_min_seismic = 0.062 * sqrt(fcPrime.coerceAtLeast(1.0)) * width / fy * 1000  // mm²/m
 
         // اختيار قطر الكانات الزلزالية (لا يقل عن 10 مم)
@@ -1175,10 +1176,10 @@ class SBCAdvancedBeam {
         val finalSpacing = minOf(requiredSpacing, seismicSpacing).coerceAtLeast(50.0)
 
         // تحقق من طول منطقة الحصر
-        // SBC 304 §21.5.3: منطقة الحصر تمتد 2h من وجه الدعامة
+        // منطقة الحصر تمتد 2h من وجه الدعامة (إرشاد التطبيق)
         codeNotes.add("Confinement zone length: 2h = ${"%.0f".format(2 * (effectiveDepth + SBC_COVER_CORROSIVE))}mm from support face")
         codeNotes.add("Seismic stirrup: Ø${seismicStirrupDia.toInt()} @ ${finalSpacing.toInt()}mm c/c (min of d/4=${"%.0f".format(s1)}, 100mm)")
-        codeNotes.add("SBC 304 §21.5.3: Hooks = 135° with 10db extension")
+        codeNotes.add("Hooks = 135° with 10db extension (app guidance, no clause number cited)")
 
         if (finalSpacing < shearResult.stirrupSpacing) {
             codeNotes.add("Seismic spacing ${finalSpacing.toInt()}mm < normal spacing ${shearResult.stirrupSpacing.toInt()}mm (governed by seismic)")
