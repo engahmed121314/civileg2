@@ -2675,6 +2675,7 @@
     <string name="design_code_sbc">Saudi Code</string>
     <string name="rw_boq_title">Retaining Wall Bill of Quantities</string>
     <string name="rw_steps_title">Retaining Wall Calculation Steps</string>
+    <string name="sw_calc_steps">Shear Wall Calculation Steps</string>
     <string name="lbl_p1_edge">P1 (Edge) kN</string>
     <string name="lbl_p2_int">P2 (Int) kN</string>
     <string name="lbl_distance_cc">Distance C/C (m)</string>

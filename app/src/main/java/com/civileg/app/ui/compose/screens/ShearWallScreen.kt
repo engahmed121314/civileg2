@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.ui.compose.components.common.CalculationStepsCard
 import com.civileg.app.domain.entities.DesignCode
 
 import androidx.compose.foundation.background
@@ -463,6 +464,12 @@ fun ShearWallScreen(
                             }
                         }
                     }
+                }
+
+                // Calculation steps: the same shared card the other result pages use. A step whose check did not
+                // run carries the engine's own sentence and a warning status, so it is visible here, not dropped.
+                if (result.calculationSteps.isNotEmpty()) {
+                    item { CalculationStepsCard(result.calculationSteps, title = stringResource(R.string.sw_calc_steps)) }
                 }
 
                 // Code Notes
