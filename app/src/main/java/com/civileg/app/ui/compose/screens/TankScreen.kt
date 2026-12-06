@@ -713,6 +713,7 @@ fun TankScreen(
                                 height = res.height,
                                 wallThickness = res.wallThickness,
                                 baseThickness = res.baseThickness,
+                                coverMm = res.coverMm,
                                 waterLevel = res.height - 0.3, // metres: the engine's water depth = height - 300 mm freeboard
                                 verticalRebarDia = res.wallVerticalBar.diameter.toDouble(),
                                 verticalRebarSpacing = res.wallVerticalBar.spacing.toDouble(),
@@ -751,6 +752,7 @@ fun TankScreen(
                         height = res.height,
                         wallThickness = res.wallThickness,
                         baseThickness = res.baseThickness,
+                        coverMm = res.coverMm,
                         waterLevel = res.height - 0.3, // metres: the engine's water depth = height - 300 mm freeboard
                         verticalRebarDia = res.wallVerticalBar.diameter.toDouble(),
                         verticalRebarSpacing = res.wallVerticalBar.spacing.toDouble(),

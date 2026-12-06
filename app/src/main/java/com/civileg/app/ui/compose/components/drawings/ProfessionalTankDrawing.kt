@@ -60,6 +60,10 @@ fun ProfessionalTankDrawing(
     height: Double,
     wallThickness: Double,
     baseThickness: Double,
+    /** The cover the design used (mm). The bars are drawn inside this cover, so the section on the sheet is the
+     *  section the design and the bar schedule were cut for. Defaults to the water-retaining value for callers that
+     *  draw a tank with no design behind it. */
+    coverMm: Double = 50.0,
     waterLevel: Double,
     verticalRebarDia: Double,
     verticalRebarSpacing: Double,
@@ -129,7 +133,10 @@ fun ProfessionalTankDrawing(
         val drawBT = baseThickM.toFloat() * scale
         val drawWL = waterLevelM.toFloat() * scale
         val drawFD = foundationDepthM.toFloat() * scale
-        val cover = (0.05 * scale).toFloat()
+        // The design's own cover, not a fixed 50 mm: a rectangular tank is designed and scheduled at the Table 4-13
+        // Section 3 cover (25 mm above fcu 25), and a drawing that put the bars 50 mm in showed a section the design
+        // never used.
+        val cover = (coverMm / 1000.0 * scale).toFloat()
 
         val tankLeft = mainLeft + (mainRight - mainLeft - drawL) / 2f
         val tankTop = mainTop + 20f + (if (isUnderground) drawFD else 0f)
