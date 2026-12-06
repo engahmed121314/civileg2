@@ -1229,7 +1229,29 @@ object ElementDxfDrawings {
         }
         anchorNotes += if (tiesOk) "Column ties Ø${fmt(cdat.tieDiaMm)} @ ${fmt(cdat.tieSpacingMm)} mm continue through the footing depth down to the dowel foot (spacing from the column data)" else "Column ties in the footing: NOT DEFINED (no tie data entered). Not drawn."
         anchorNotes += if (cdat.heightDefined) "Column height Hc = ${fmt(cdat.columnHeightMm)} mm (stub on the sheet is drawn broken, not to scale)" else "Column height: NOT DEFINED"
-        ex.notes(title, maxOf(sheetW, ex.contentMaxX() + 60.0), H, "${fmt(widthMm)} x ${fmt(lengthMm)} x ${fmt(thicknessMm)}", "", (if (codeLabel.isNotBlank()) listOf("DESIGN CODE: $codeLabel (clause numbers on this sheet are those cited in each note)") else emptyList()) + reviewNotes + anchorNotes)
+        // A verdict on the sheet itself. A note that prints a failure with no verdict anywhere reads as an approved
+        // sheet, so the verdict is derived from the checks this sheet prints (minimum steel, bar fit, anchorage, dowel
+        // embedment) and cannot disagree with them. Bearing, punching and settlement are not assessed by a drawing and
+        // are named as such rather than passed.
+        val failedChecks = anchorNotes.filter {
+            it.contains("BELOW MINIMUM") || it.contains("NOT SATISFIED") || it.contains("DOES NOT FIT")
+        }
+        val verdict = if (failedChecks.isEmpty())
+            "VERDICT: every check printed on this sheet is satisfied (drawing checks only: minimum steel, bar fit, anchorage, dowel embedment; bearing, punching and settlement are on the result page)"
+        else
+            "VERDICT: NOT SATISFIED - ${failedChecks.size} check(s) on this sheet fail: " +
+                failedChecks.joinToString("; ") { it.substringBefore(":").trim() }
+        ex.notes(
+            title,
+            maxOf(sheetW, ex.contentMaxX() + 60.0),
+            H,
+            "${fmt(widthMm)} x ${fmt(lengthMm)} x ${fmt(thicknessMm)}" +
+                (if (failedChecks.isEmpty()) "  |  VERDICT: CHECKS SATISFIED" else "  |  VERDICT: NOT SATISFIED (${failedChecks.size})"),
+            "",
+            listOf(verdict) +
+                (if (codeLabel.isNotBlank()) listOf("DESIGN CODE: $codeLabel (clause numbers on this sheet are those cited in each note)") else emptyList()) +
+                reviewNotes + anchorNotes
+        )
     }
 
     /**
