@@ -1278,9 +1278,13 @@ class SteelConnectionDesign {
                 calculations.append(
                     "حجم ${connectionType.weldSize.toInt()} مم × طول ${connectionType.weldLength.toInt()} مم — ${connectionType.electrodeType.displayName}\n"
                 )
-                calculations.append(
-                    "مقاومة اللحام = ${"%.1f".format(capacity)} kN، المطلوب = ${"%.1f".format(appliedForce)} kN\n"
-                )
+                if (r.sizeBelowMinimum) {
+                    calculations.append("ECP 205 LRFD Table 9.6: minimum weld size = ${r.requiredMinSizeMm} mm. Entered size is below the minimum; capacity withheld.\n")
+                } else {
+                    calculations.append(
+                        "مقاومة اللحام = ${"%.1f".format(capacity)} kN، المطلوب = ${"%.1f".format(appliedForce)} kN\n"
+                    )
+                }
                 warnings.addAll(r.warnings)
                 codeNotes.addAll(r.codeNotes)
             }
@@ -1317,8 +1321,12 @@ class SteelConnectionDesign {
                 if (welded.sizeBelowMinimum) weldSizeRefusedMin = welded.requiredMinSizeMm
                 calculations.append("=== وصلة هجينة (براغي + لحام) — AISC 360-J1.7 ===\n")
                 calculations.append("  الجزء البراغي: ${"%.1f".format(boltTotal)} kN (من 60% من الحمل)\n")
-                calculations.append("  الجزء اللحامي: ${"%.1f".format(welded.capacity)} kN (من 40% من الحمل)\n")
-                calculations.append("  الإجمالي = ${"%.1f".format(capacity)} kN، المطلوب = ${"%.1f".format(appliedForce)} kN\n")
+                if (welded.sizeBelowMinimum) {
+                    calculations.append("ECP 205 LRFD Table 9.6: minimum weld size = ${welded.requiredMinSizeMm} mm. Entered size is below the minimum; weld and total capacities withheld.\n")
+                } else {
+                    calculations.append("  الجزء اللحامي: ${"%.1f".format(welded.capacity)} kN (من 40% من الحمل)\n")
+                    calculations.append("  الإجمالي = ${"%.1f".format(capacity)} kN، المطلوب = ${"%.1f".format(appliedForce)} kN\n")
+                }
                 warnings.addAll(bolted.warnings)
                 warnings.addAll(welded.warnings)
                 codeNotes.addAll(bolted.codeNotes)

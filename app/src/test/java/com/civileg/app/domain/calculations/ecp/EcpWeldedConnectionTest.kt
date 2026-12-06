@@ -1,5 +1,8 @@
 package com.civileg.app.domain.calculations.ecp
 
+import com.civileg.app.domain.entities.BoltConnectionType
+import com.civileg.app.domain.entities.BoltGrade
+import com.civileg.app.domain.entities.BoltPattern
 import com.civileg.app.domain.entities.ConnectionType
 import com.civileg.app.domain.entities.ElectrodeType
 import com.civileg.app.domain.entities.SteelGrade
@@ -119,5 +122,54 @@ class EcpWeldedConnectionTest {
         )
         assertFalse(admitted.weldSizeBelowMinimum)
         assertEquals(0.0, admitted.requiredMinWeldSizeMm, 1e-9)
+    }
+
+    @Test
+    fun `Welded detailed output withholds capacity only for the minimum-size refusal`() {
+        for ((size, length) in listOf(4.0 to 400.0, 6.0 to 400.0, 9.0 to 400.0, 6.0 to 40.0)) {
+            val result = designer.designConnection(
+                ConnectionType.Welded(WeldType.FILLET, size, length, ElectrodeType.E70XX),
+                appliedForce = 100.0, plateThickness = 10.0, grade = SteelGrade.ST37
+            )
+            if (size < 5.0) {
+                assertTrue(result.weldSizeBelowMinimum)
+                assertEquals(5.0, result.requiredMinWeldSizeMm, 1e-9)
+                assertTrue(result.detailedCalculations.contains("minimum weld size = 5.0 mm"))
+                assertTrue(result.detailedCalculations.contains("capacity withheld"))
+                assertFalse(result.detailedCalculations.contains("مقاومة اللحام ="))
+            } else {
+                assertFalse(result.weldSizeBelowMinimum)
+                assertTrue(result.detailedCalculations.contains("مقاومة اللحام ="))
+                assertFalse(result.detailedCalculations.contains("capacity withheld"))
+            }
+        }
+    }
+
+    @Test
+    fun `Hybrid detailed output withholds weld and total capacities on minimum-size refusal`() {
+        val bolts = ConnectionType.Bolted(
+            20.0, BoltGrade.GRADE_8_8, 4, BoltPattern.DOUBLE_ROW, BoltConnectionType.BEARING
+        )
+        for ((size, length) in listOf(4.0 to 400.0, 6.0 to 400.0, 9.0 to 400.0, 6.0 to 40.0)) {
+            val result = designer.designConnection(
+                ConnectionType.Hybrid(ConnectionType.Welded(WeldType.FILLET, size, length, ElectrodeType.E70XX), bolts),
+                appliedForce = 100.0, plateThickness = 10.0, grade = SteelGrade.ST37
+            )
+            // The independent bolt contribution remains visible. The total includes the refused weld and must not.
+            assertTrue(result.detailedCalculations.contains("الجزء البراغي:"))
+            if (size < 5.0) {
+                assertTrue(result.weldSizeBelowMinimum)
+                assertEquals(5.0, result.requiredMinWeldSizeMm, 1e-9)
+                assertTrue(result.detailedCalculations.contains("minimum weld size = 5.0 mm"))
+                assertTrue(result.detailedCalculations.contains("weld and total capacities withheld"))
+                assertFalse(result.detailedCalculations.contains("الجزء اللحامي:"))
+                assertFalse(result.detailedCalculations.contains("الإجمالي ="))
+            } else {
+                assertFalse(result.weldSizeBelowMinimum)
+                assertTrue(result.detailedCalculations.contains("الجزء اللحامي:"))
+                assertTrue(result.detailedCalculations.contains("الإجمالي ="))
+                assertFalse(result.detailedCalculations.contains("capacities withheld"))
+            }
+        }
     }
 }
