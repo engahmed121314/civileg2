@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations
 
 import com.civileg.app.domain.calculations.aci.ACIJoistSlab
+import com.civileg.app.domain.calculations.ecp.ECPHordiSlabWrapper
 import com.civileg.app.domain.calculations.sbc.SBCHordiSlabDesign
 import com.civileg.app.domain.calculations.base.HordiSlabDesign
 import com.civileg.app.domain.entities.LoadCombination
@@ -65,5 +66,21 @@ class HordiSafetyChecksTest {
         val shear = result.safetyChecks.first { it.name.startsWith("Shear (rib") }
         assertEquals("the shear row compares the demand with the capacity", 25.0, shear.calculated, 1e-9)
         assertTrue(shear.reference!!.contains("22.5.5.1"))
+    }
+
+    @Test
+    fun theEcpRibbedEngineReportsTheChecksItCompares() {
+        val result = design(ECPHordiSlabWrapper())
+
+        val names = result.safetyChecks.map { it.name }
+        assertTrue("the shear check must be listed: $names", names.any { it.startsWith("Shear (rib") })
+        assertTrue("the steel-area check must be listed: $names", names.contains("Main steel area (rib)"))
+        result.safetyChecks.forEach { check ->
+            assertFalse("${check.name} must name a clause", check.reference.isNullOrBlank())
+            assertTrue("${check.name} must carry a limit", check.limit > 0.0)
+        }
+        val shear = result.safetyChecks.first { it.name.startsWith("Shear (rib") }
+        assertEquals("the shear row compares the demand with the capacity", 25.0, shear.calculated, 1e-9)
+        assertTrue(shear.reference!!.contains("4-29"))
     }
 }

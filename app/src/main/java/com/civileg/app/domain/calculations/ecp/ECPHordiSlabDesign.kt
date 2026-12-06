@@ -9,6 +9,7 @@ import com.civileg.app.domain.calculations.base.HordiDeemedToSatisfy
 import com.civileg.app.domain.calculations.base.SlabSupportCondition
 import com.civileg.app.domain.calculations.base.DeflectionLoadingApplicability
 import com.civileg.app.domain.entities.LoadCombination
+import com.civileg.app.domain.entities.GenericSafetyCheck
 import com.civileg.app.domain.entities.SlabDesignResult
 import kotlin.math.ceil
 import kotlin.math.max
@@ -258,6 +259,24 @@ class ECPHordiSlabDesign : HordiSlabDesign {
         codeNotes.add("Estimate scope: positive-moment rectangular-web rib section + concrete-only shear. Anchorage, T-flange credit, negative moment and adopted detailing are outside this estimate — see ECP2020JoistCaseReview for declared cases.")
         if (!serv.assessed) codeNotes.add("Deflection: enter the support condition and loading to run the deemed-to-satisfy check; no deflection verdict is issued without them")
 
+        // The two checks this estimate compares as numbers. The flexure result here is a multi-condition
+        // estimate with no single capacity figure, so it is not turned into a row with an invented limit;
+        // it reaches the reader through failedCheckReasons and the utilization marker.
+        val safetyChecks = listOf(
+            GenericSafetyCheck(
+                name = "Shear (rib, concrete only): Vu <= Vc",
+                calculated = designShear, limit = vc, unit = "kN",
+                passed = shearSafe,
+                reference = "ECP 203-2025 Eq. 4-29 under the 4-2-2-1-6-d-2 shallow-rib exception"
+            ),
+            GenericSafetyCheck(
+                name = "Main steel area (rib)",
+                calculated = asProvided, limit = asRequired, unit = "mm2",
+                passed = areaSufficient,
+                reference = "ECP 203-2025 Eq. 4-9 minimum steel and the 4-2-2-1 rib section"
+            )
+        )
+
         return SlabDesignResult(
             requiredReinforcement = if (asRequired.isFinite()) asRequired else Double.POSITIVE_INFINITY,
             providedReinforcement = asProvided,
@@ -276,6 +295,7 @@ class ECPHordiSlabDesign : HordiSlabDesign {
             serviceabilityCodeAcceptance = serv.assessed, // true here: ECP 203-2025 Table 4-10 has a ribbed-slab row
             assessedFailure = !(flexureSafe && shearSafe && areaSufficient) || (serv.assessed && !serv.safe),
             failedCheckReasons = failedCheckReasons,
+            safetyChecks = safetyChecks,
             // the 2.0 at the utilizationRatio line is a marker only when it is the value actually chosen
             utilizationIsFailureMarker = !flexureSafe && maxOf(shearUtilization, areaUtilization) < 2.0,
             utilizationMarkerCheck = if (!flexureSafe && maxOf(shearUtilization, areaUtilization) < 2.0) flexureFailedCheck else null,
