@@ -330,7 +330,7 @@ fun ShearWallScreen(
                             }
                         }
                     } else {
-                        // PRELIMINARY: no check failed, but something the page needs has not been run. Silence here
+                        // NOT ASSESSED: no check failed, but something the page needs has not been run. Silence here
                         // reads as nothing being wrong, so the state and its reasons are printed.
                         Card(
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
@@ -338,7 +338,7 @@ fun ShearWallScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(modifier = Modifier.padding(16.dp)) {
-                                Text("PRELIMINARY",
+                                Text(stringResource(R.string.status_not_assessed),
                                     fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                                 result.unassessed.forEach { reason ->
                                     Text(reason, style = MaterialTheme.typography.bodySmall)

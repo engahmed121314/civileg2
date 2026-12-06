@@ -1,4 +1,7 @@
 <resources>
+    <string name="status_not_assessed">لم يتم التقييم</string>
+    <string name="wo_not_assessed_note">لا يصدر حكم لهذه الحالة: الفحوص التي تنفذها هذه الصفحة لا تحسمها، والتحذيرات أدناه تذكر ما هو معلوم.</string>
+    <string name="steel_status_not_assessed">لم يتم التقييم: الفحوص المنفذة اجتازت والتصميم الإنشائي غير مكتمل</string>
     <string name="app_name">Civil Engineer Pro</string>
     <string name="stirrups_distribution">توزيع الكانات التفصيلي</string>
     <string name="app_subtitle">"مساعدك الإنشائي "</string>
