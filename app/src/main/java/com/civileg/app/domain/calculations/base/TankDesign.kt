@@ -68,15 +68,24 @@ data class TankSafetyCheck(
 
 /**
  * The uplift row for the ACI and SBC lanes. The ratio is statics: tank weight over the buoyancy of the displaced
- * water, groundwater taken at the surface. The acceptance limit is the stability combination the loads code prints:
- * SBC 301 2.3.2 carries the dead load at 0.9 (Eq. 2.3.2-6, -7) against the uplift at its nominal value, so
- * FS >= 1/0.9 = 1.111. Both lanes are SBC designs and both take their combinations from SBC 301.
+ * water, groundwater taken at the surface.
+ *
+ * The limit is what the loads code prints, read as groundwater being H. SBC 301 2.2 defines H as "load due to
+ * lateral earth pressure, ground water pressure, or pressure of bulk materials", so the uplift is H; 2.3.2 prints
+ * 0.9D + 1.6H (Eq. 2.3.2-6, -7) and its only exception zeroes H when it counteracts W or E, not D; and 1.4.5 takes
+ * the dead load resisting uplift at "the minimum dead load likely to be in place". So 0.9D >= 1.6 x uplift, and
+ * FS >= 1.6/0.9 = 1.78. The same code prints the other classification too: as F, 2.3.2-1 is 1.4(D + F), a ratio of
+ * 1.0. Both numbers are printed; which applies is the code's classification of the load, not ours, so the row
+ * names both and judges on the H reading.
  */
+internal const val UPLIFT_LIMIT_GROUNDWATER_AS_H = 1.6 / 0.9
+
 internal fun upliftCheck(ratio: Double): TankSafetyCheck = TankSafetyCheck(
-    "Uplift Safety Factor", ratio, 1.0 / 0.9, "-",
-    isSafe = ratio >= 1.0 / 0.9,
+    "Uplift Safety Factor", ratio, UPLIFT_LIMIT_GROUNDWATER_AS_H, "-",
+    isSafe = ratio >= UPLIFT_LIMIT_GROUNDWATER_AS_H,
     description = "Tank weight over the buoyancy of the displaced water, groundwater at the surface; " +
-        "SBC 301 2.3.2 carries the dead load at 0.9 against the uplift at its nominal value, so FS >= 1/0.9 = 1.111"
+        "SBC 301 2.2 puts ground water pressure in H, 2.3.2 prints 0.9D + 1.6H, and 1.4.5 takes the dead load at its minimum, " +
+        "so the requirement is 1.6/0.9 = 1.78; classified as F instead, 2.3.2-1 is 1.4(D + F) and the printed ratio is 1.0"
 )
 
 /**
