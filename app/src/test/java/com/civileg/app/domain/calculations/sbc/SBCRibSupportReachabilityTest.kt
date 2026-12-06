@@ -1,0 +1,87 @@
+package com.civileg.app.domain.calculations.sbc
+
+import com.civileg.app.domain.entities.*
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * Reachability of the one-end-continuous rib row in [SBCAdvancedSlab].
+ *
+ * determineSupportType maps the four EdgeCondition values onto simply supported, continuous and
+ * cantilever only, so no edge combination any page can produce reaches the one-end-continuous row.
+ * These tests enter through the public designSlab with every edge condition, so a change to that
+ * mapping that starts producing the row fails here instead of crashing a user.
+ *
+ * A fixed edge is refused by name rather than designed: SBC 304 Table 7.3.1.1 has no fixed-edge row
+ * and this path designs no support negative moment. The contract the test pins is that each of the
+ * four conditions either designs or refuses with that named message, and nothing else throws.
+ */
+class SBCRibSupportReachabilityTest {
+
+    private val engine = SBCAdvancedSlab()
+
+    private fun hordi(edge: EdgeCondition) = SlabType.Hordi(
+        totalThickness = 270.0,
+        ribWidth = 150.0,
+        ribSpacing = 550.0,
+        blockWidth = 400.0,
+        blockHeight = 200.0,
+        span = 5.0,
+        supportConditions = SlabSupportConditions(edge, edge, edge, edge)
+    )
+
+    private fun design(edge: EdgeCondition): AdvancedSlabResult = engine.designSlab(
+        slabType = hordi(edge),
+        fcu = 30.0,
+        fy = 420.0,
+        deadLoad = 4.0,
+        liveLoad = 3.0,
+        inventory = null,
+        loadCombination = LoadCombination.DEAD_LIVE,
+        isCorrosiveEnvironment = false
+    )
+
+    @Test
+    fun everyEdgeConditionEitherDesignsOrRefusesByName() {
+        EdgeCondition.entries.forEach { edge ->
+            if (edge == EdgeCondition.FIXED) {
+                val refusal = try {
+                    design(edge)
+                    null
+                } catch (e: IllegalArgumentException) {
+                    e
+                }
+                assertNotNull("a fixed edge must be refused by name, not designed", refusal)
+                val message = refusal!!.message.orEmpty()
+                assertTrue(
+                    "the refusal must name the table it has no row in, was: " + message,
+                    message.contains("Table 7.3.1.1")
+                )
+                assertTrue(
+                    "the refusal must name the condition, was: " + message,
+                    message.contains("fixed edge")
+                )
+            } else {
+                assertNotNull("edge condition $edge must design without a refusal", design(edge))
+            }
+        }
+    }
+
+    @Test
+    fun theEdgeConditionChangesTheMinimumThickness() {
+        val simply = design(EdgeCondition.SIMPLY_SUPPORTED)
+        val continuous = design(EdgeCondition.CONTINUOUS)
+        val cantilever = design(EdgeCondition.FREE)
+
+        // Same span and material: only the support row differs, so the three limits must differ.
+        assertTrue(
+            "continuous (span/28) must be thinner than simply supported (span/20)",
+            continuous.flexureResult.minThickness < simply.flexureResult.minThickness
+        )
+        assertTrue(
+            "cantilever (span/8) must be thicker than simply supported (span/20)",
+            cantilever.flexureResult.minThickness > simply.flexureResult.minThickness
+        )
+    }
+}
