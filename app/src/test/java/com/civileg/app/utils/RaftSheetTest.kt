@@ -24,23 +24,35 @@ class RaftSheetTest {
     )
 
     @Test fun planCarriesColumnsSpacingCalloutsAndChainDimensions() {
-        val d = sheet()
-        assertTrue(d.contains("C1") && d.contains("C2"))
+        val t = dxfTexts(sheet())
+        assertTrue("the column marks C1 and C2 must be printed as their own text", t.printed("C1") && t.printed("C2"))
         // The diameter sign is written as %%c in DXF text.
-        assertTrue(d.contains("X1 BOTTOM %%c16 @ 150"))
-        assertTrue(d.contains("Y2 BOTTOM %%c16 @ 150"))
-        // Column position chains: x 0-1000-5000-6000, y 0-1500-3000.
-        assertTrue(d.contains("1000") && d.contains("4000") && d.contains("1500"))
-        assertTrue(d.contains("note one"))
+        assertTrue("the X1 bottom callout must be printed whole", t.printed("X1 BOTTOM %%c16 @ 150"))
+        assertTrue("the Y2 bottom callout must be printed whole", t.printed("Y2 BOTTOM %%c16 @ 150"))
+        // Column position chains: x 0-1000-5000-6000, y 0-1500-3000. Each number is a dimension text, and the two
+        // numbers of one chain sit on one dimension line. Read as entities, not as substrings: every entity in the
+        // file carries coordinates, so "1000" in the file says nothing about the chain having been drawn.
+        val dims = t.filter { it.layer == "DIMENSIONS" }
+        assertTrue(
+            "the x chain must print 1000 and 4000 on one dimension line. Dimension texts: ${dims.map { it.value }}",
+            dims.sameRow("1000", "4000")
+        )
+        assertTrue("the y chain must print 1500 as a dimension text", dims.printed("1500"))
+        assertTrue("the sheet must carry the note", t.printed("note one"))
     }
 
     @Test fun bothDirectionSectionsAndTheDetailingPanelAreDrawn() {
-        val d = sheet()
-        assertTrue(d.contains("SECTION X1 (ALONG X)"))
-        assertTrue(d.contains("SECTION Y1 (ALONG Y)"))
-        assertTrue(d.contains("REINFORCEMENT DETAILING"))
-        // Six marks: X1 bottom/top, Y1 bottom/top, Y2 bottom/top, scheduled cover to cover (5900 / 2900 cut lengths).
-        assertTrue(d.contains("5900"))
-        assertTrue(d.contains("2900"))
+        val t = dxfTexts(sheet())
+        assertTrue("the X1 section heading must be printed", t.printed("SECTION X1 (ALONG X)"))
+        assertTrue("the Y1 section heading must be printed", t.printed("SECTION Y1 (ALONG Y)"))
+        assertTrue("the detailing panel heading must be printed", t.printed("REINFORCEMENT DETAILING"))
+        // Six marks: X1 bottom/top, Y1 bottom/top, Y2 bottom/top, scheduled cover to cover. The cut length is the
+        // plan dimension less two covers: 6000 - 2 x 50 = 5900 along x, 3000 - 2 x 50 = 2900 along y. Each one must
+        // be on the schedule row of the bar it belongs to, beside that bar's diameter, not merely in the file.
+        assertTrue(
+            "no 5900 cut length is scheduled on a row with a %%c16 bar. Schedule texts: ${t.map { it.value }}",
+            t.sameRow("5900", "%%c16")
+        )
+        assertTrue("no 2900 cut length is scheduled on a row with a %%c16 bar", t.sameRow("2900", "%%c16"))
     }
 }
