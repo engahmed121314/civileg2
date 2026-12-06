@@ -101,7 +101,7 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
             if (exposureClass > 2) why += "exposure class $exposureClass"
             if (liveLoad > 5.0) why += "live load > 5 kN/m2"
             if (thicknessMm > 160.0) why += "t > 160 mm"
-            return Exemption(why.isEmpty(), thicknessMm, 160.0, "mm", if (why.isEmpty()) "ECP 203-2025 4-3-2-4 item a.1: fy <= 420, class 1/2, LL <= 5, t <= 160 mm" else "crack-width check required (" + why.joinToString(", ") + ") and not implemented")
+            return Exemption(why.isEmpty(), thicknessMm, 160.0, "mm", if (why.isEmpty()) "ECP 203-2025 4-3-2-4 item a.1: fy <= 420, class 1/2, LL <= 5, t <= 160 mm" else "crack-width check required (" + why.joinToString(", ") + "): ECP 203-2025 4-3-2-6 sets the width limit and no width calculation is implemented on this page")
         }
     }
 

@@ -156,7 +156,12 @@ class CalculatorEngine @Inject constructor(
     }
 
     @Parcelize
-    data class DesignSafetyCheck(val name: String, val value: Double, val limit: Double, val unit: String, val isSafe: Boolean, val notAssessed: Boolean = false) : Parcelable
+    /**
+     * [reason] is what the page prints when the check did not run: what is missing or which clause could not be read.
+     * Null on a check that ran, on an engine that has no reason to give (the card then says so), and on a result saved
+     * before this field existed (results are stored as JSON, so a record written by an older build has no value here).
+     */
+    data class DesignSafetyCheck(val name: String, val value: Double, val limit: Double, val unit: String, val isSafe: Boolean, val notAssessed: Boolean = false, val reason: String? = null) : Parcelable
 
     @Parcelize
     data class BOQSummary(val concreteM3: Double, val steelKg: Double, val totalCost: Double, val currency: String = "USD") : Parcelable
@@ -2471,8 +2476,10 @@ class CalculatorEngine @Inject constructor(
             val crack = if (isEcp) ECPSlab.crackExemption(exposureClass, fy, liveLoad, ts) else null
             val serviceabilityDone = if (isEcp) (defl != null && crack != null && defl.exempt && crack.exempt) else defl.exempt
             val serviceChecks = buildList {
-                if (defl != null) add(DesignSafetyCheck(if (defl.exempt) "Deflection (check exempt)" else "Deflection (required, NOT ASSESSED)", defl.value, defl.limit, defl.unit, defl.exempt, notAssessed = !defl.exempt))
-                if (crack != null) add(DesignSafetyCheck(if (crack.exempt) "Cracking (check exempt)" else "Cracking (required, NOT ASSESSED)", crack.value, crack.limit, crack.unit, crack.exempt, notAssessed = !crack.exempt))
+                // A check that is required and did not run carries the exemption test's own sentence as its reason: that sentence
+                // names the clause (4-3-1-3-1, 4-3-2-6, Table 4-10) or the input the test was missing, so the page states why.
+                if (defl != null) add(DesignSafetyCheck(if (defl.exempt) "Deflection (check exempt)" else "Deflection (required, NOT ASSESSED)", defl.value, defl.limit, defl.unit, defl.exempt, notAssessed = !defl.exempt, reason = if (defl.exempt) "" else defl.text))
+                if (crack != null) add(DesignSafetyCheck(if (crack.exempt) "Cracking (check exempt)" else "Cracking (required, NOT ASSESSED)", crack.value, crack.limit, crack.unit, crack.exempt, notAssessed = !crack.exempt, reason = if (crack.exempt) "" else crack.text))
             }
             val serviceNotes = buildList {
                 add(
@@ -2681,7 +2688,8 @@ class CalculatorEngine @Inject constructor(
                 // footingListedChecksFailed already understands), never as a failing check.
                 DesignSafetyCheck("Punching Shear", combinedRes.punchingShearCheck.appliedShear, combinedRes.punchingShearCheck.shearCapacity, if (code == DesignCode.ACI) "kN" else "MPa",
                     isSafe = combinedRes.punchingShearCheck.isSafe && combinedRes.punchingShearCheck.assessed,
-                    notAssessed = !combinedRes.punchingShearCheck.assessed),
+                    notAssessed = !combinedRes.punchingShearCheck.assessed,
+                    reason = combinedRes.punchingShearCheck.notAssessedReason.orEmpty()),
                 DesignSafetyCheck("Flexure Steel", combinedRes.reinforcement.astProvided, combinedRes.reinforcement.astRequired, "mm²", combinedRes.reinforcement.isSafe)
             ) + listOfNotNull(
                 // One-way shear is what makes an ECP combined footing unsafe at 600 mm, and it used to be missing from the listed checks, so the card read
@@ -2757,7 +2765,12 @@ class CalculatorEngine @Inject constructor(
 
         val safetyChecks = listOf(
             DesignSafetyCheck("Soil Bearing", res.soilPressure, soil, "kPa", res.soilPressure <= soil),
-            DesignSafetyCheck("Punching Shear", res.punchingShearCheck.appliedShear, res.punchingShearCheck.shearCapacity, if (code == DesignCode.ACI) "kN" else "MPa", res.punchingShearCheck.isSafe),
+            // A punching geometry the engine could not assess is not a pass: it is listed as a check that did not run, with the
+            // engine's reason, so the card never shows a tick for a check nothing computed.
+            DesignSafetyCheck("Punching Shear", res.punchingShearCheck.appliedShear, res.punchingShearCheck.shearCapacity, if (code == DesignCode.ACI) "kN" else "MPa",
+                isSafe = res.punchingShearCheck.isSafe && res.punchingShearCheck.assessed,
+                notAssessed = !res.punchingShearCheck.assessed,
+                reason = res.punchingShearCheck.notAssessedReason.orEmpty()),
             DesignSafetyCheck("Flexure Steel", res.reinforcement.astProvided, res.reinforcement.astRequired, "mm²", res.reinforcement.isSafe)
         )
 
@@ -3167,7 +3180,7 @@ class CalculatorEngine @Inject constructor(
                 cost = cost,
                 code = code,
                 safetyChecks = result.safetyChecks.map {
-                    DesignSafetyCheck(name = it.displayName, value = it.value, limit = it.limit, unit = it.unit, isSafe = it.isSafe, notAssessed = it.notAssessed)
+                    DesignSafetyCheck(name = it.displayName, value = it.value, limit = it.limit, unit = it.unit, isSafe = it.isSafe, notAssessed = it.notAssessed, reason = it.description)
                 },
                 utilizationRatio = utilization,
                 flexureRatio = flexureRatioOf(result.safetyChecks)?.ratio,
@@ -3319,7 +3332,7 @@ class CalculatorEngine @Inject constructor(
         )
 
         val checks = res.safetyChecks.map {
-            DesignSafetyCheck(it.name, it.value, it.limit, it.unit, it.isSafe, notAssessed = it.notAssessed)
+            DesignSafetyCheck(it.name, it.value, it.limit, it.unit, it.isSafe, notAssessed = it.notAssessed, reason = it.description)
         }
 
         val ref = codeNoteRef(code)
