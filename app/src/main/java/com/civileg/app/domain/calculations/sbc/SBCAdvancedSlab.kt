@@ -52,7 +52,6 @@ class SBCAdvancedSlab {
         private const val HOT_CLIMATE_SHRINKAGE_FACTOR = 1.20    // 20% increase for shrinkage
 
         // SBC 304 seismic minimum reinforcement ratios, app values with no verified clause
-        private const val SEISMIC_MIN_REIN_RATIO = 0.0025         // app value, no clause number cited
         private const val SEISMIC_MAX_BAR_SPACING = 200.0         // mm, app value, no clause number cited
 
         // SBC 304 Flat plate minimum thickness (mm) — Table 8.3.1.1
@@ -959,7 +958,9 @@ class SBCAdvancedSlab {
      * إرشاد تطبيقي في البرنامج، البند غير مُتحقَّق منه
      *
      * When seismic load is active:
-     * - Minimum reinforcement ratio increases to 0.0025
+     * - Minimum reinforcement ratio: the flexural minimum, 0.25 sqrt(fc')/fy. No seismic
+     *   increase applies; the diaphragm minimum of 18.12.7.1 points at 24.4, and a slab that is
+     *   not the diaphragm has no such requirement.
      * - Maximum bar spacing reduces to 200 mm
      * - Additional top reinforcement at supports for moment reversal
      * - Bottom reinforcement must extend into supports
@@ -998,7 +999,7 @@ class SBCAdvancedSlab {
         }
 
         // Minimum reinforcement ratio for seismic
-        val seismicMinRatio = max(SEISMIC_MIN_REIN_RATIO, 0.25 * sqrt(fcPrime) / fy)
+        val seismicMinRatio = 0.25 * sqrt(fcPrime) / fy
         codeNotes.add("Seismic min ρ = %.4f (Zone factor = %.2f)"
             .format(seismicMinRatio, zoneFactor))
 
@@ -1085,7 +1086,7 @@ class SBCAdvancedSlab {
         val b = 1000.0
 
         // Min reinforcement for seismic
-        val rhoSeismic = max(SEISMIC_MIN_REIN_RATIO, 0.25 * sqrt(fcPrime) / fy)
+        val rhoSeismic = 0.25 * sqrt(fcPrime) / fy
         val asRequired = rhoSeismic * b * effectiveDepth * zoneFactor / SEISMIC_ZONE_B_FACTOR
 
         // Ensure minimum
@@ -1150,7 +1151,7 @@ class SBCAdvancedSlab {
 
         // Minimum reinforcement (SBC 304-8.4)
         val rhoMin = if (isSeismic) {
-            max(SEISMIC_MIN_REIN_RATIO, 0.25 * sqrt(fcPrime) / fy)
+            0.25 * sqrt(fcPrime) / fy
         } else {
             max(MIN_REIN_RATIO, 0.25 * sqrt(fcPrime) / fy)
         }
