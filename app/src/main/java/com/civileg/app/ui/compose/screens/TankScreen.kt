@@ -883,9 +883,16 @@ private fun TankInputField(value: String, label: String, onValueChange: (String)
 @Composable
 private fun ResultRow(label: String, value: String) {
     com.civileg.app.ui.components.ContentDirection(label) {
-    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-        AppText(label)
-        AppText(value, fontWeight = FontWeight.Bold)
+    // The value is measured first and never wraps: with both children unweighted, a long Arabic label squeezed the
+    // value until it broke between glyphs, which read as a corrupted number rather than a wrapped one. The label
+    // takes what is left.
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        AppText(label, modifier = Modifier.weight(1f).padding(end = 8.dp))
+        AppText(value, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
     }
 }
 }
