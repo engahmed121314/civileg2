@@ -37,17 +37,11 @@ jobs:
         with:
           python-version: '3.10'
 
-      - name: Install ezdxf
-        run: pip install ezdxf
-
       - name: Run Arabic PDF export guard
         run: python tools/guards/no_arabic_in_exports.py
 
       - name: Run contrast + theme guard
         run: python -I tools/guards/contrast_check.py .
-
-      - name: Run DXF validator
-        run: python tools/guards/dxf_validate.py tools/
 
       - name: Run duplicate-engine guard (Phase 2 single source of truth)
         run: python tools/guards/no_duplicate_engines.py
@@ -198,6 +192,23 @@ jobs:
 
       - name: Run unit tests
         run: ./gradlew testFreeDebugUnitTest testPlayDebugUnitTest --no-daemon
+
+      # The sheets exist only after the tests have written them, so the validator runs here and
+      # not in the guards job, which walked tools/ where there is no .dxf at all.
+      - name: Install ezdxf for the DXF validator
+        run: pip install ezdxf
+
+      - name: Run DXF validator on the sheets the tests wrote
+        run: python tools/guards/dxf_validate.py app/build/reports/tests/dxf
+
+      - name: Upload the DXF sheets
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dxf-sheets
+          path: app/build/reports/tests/dxf
+          retention-days: 14
+          if-no-files-found: warn
 
       - name: Generate JaCoCo coverage report
         run: ./gradlew :app:jacocoTestReport --no-daemon

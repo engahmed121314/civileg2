@@ -35,16 +35,22 @@ class HordiNoNotAssessedTest {
             SlabSupportCondition.UNSPECIFIED to ordinary,
             SlabSupportCondition.SIMPLY_SUPPORTED to DeflectionLoadingApplicability.UNDECLARED
         )
+        // Two forEach loops over whatever the engine happened to emit: when it emits nothing they
+        // run zero assertions and the test passes having checked nothing. Count what was inspected
+        // and fail when the count is zero.
+        var inspected = 0
         DesignCode.entries.forEach { code ->
             cases.forEach { (support, loading) ->
                 val res = run(code, support, loading)
                 res.warnings.forEach { warning ->
+                    inspected++
                     assertTrue(
                         "$code $support $loading: $warning",
                         !warning.contains("NOT ASSESSED", ignoreCase = true)
                     )
                 }
                 res.codeNotes.forEach { note ->
+                    inspected++
                     assertTrue(
                         "$code $support $loading: $note",
                         !note.contains("NOT ASSESSED", ignoreCase = true)
@@ -52,5 +58,6 @@ class HordiNoNotAssessedTest {
                 }
             }
         }
+        assertTrue("no warning and no note was inspected, so the assertions above proved nothing", inspected > 0)
     }
 }
