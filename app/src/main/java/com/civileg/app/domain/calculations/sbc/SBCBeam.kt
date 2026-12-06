@@ -295,10 +295,14 @@ class SBCBeam : BeamDesign {
         // ── تحويل المقاومة ──
         val fc = 0.8 * fcu
 
-        // ── Concrete shear — SBC 304-CR-18 22.5.6.1:
-        // Vc = 0.17 (1 + Nu/(14 Ag)) λ sqrt(f'c) bw d, Nu positive in compression. With Nu = 0 this is
-        // the Vc of 22.5.5.1; the supplied copy prints 22.5.5.1 as Vu <= phi (Vc + 0.66 sqrt(f'c) bw d),
-        // which is the 22.5.1.2 limit and a misprint for Vc = 0.17 lambda sqrt(f'c) bw d.
+        // ── Concrete shear — SBC 304-CR-18 22.5.6.1, printed page 182:
+        // Vc = 0.17 (1 + Nu/(14 Ag)) λ sqrt(f'c) bw d, Nu positive in compression. This clause is the method
+        // used here.
+        // 22.5.5.1 is a different method, not this one with Nu = 0. Table 22.5.5.1, same page, gives Vc as the
+        // least of (0.16λ√f'c + 17 ρw Vu d/Mu) bw d, (0.16λ√f'c + 17 ρw) bw d and 0.29λ√f'c bw d, and the page
+        // prints 22.5.5.1's own text as the Vu limit of 22.5.1.2. So the table's Vc for a member without axial
+        // force is not 0.17 λ√f'c bw d, and reading this clause as that row would overstate Vc and understate
+        // the stirrups wherever the table's least value is below it.
         // Ag is the GROSS section area; the previous code divided by bw x d.
         // 22.5.3.1: sqrt(f'c) in Vc is capped at 8.3 MPa unless 22.5.3.2 allows the real value. The sizing below
         // uses the capped value, the conservative reading; the exemption is settled after the stirrups are chosen,
