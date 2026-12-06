@@ -39,6 +39,7 @@ import com.civileg.app.domain.calculations.SteelFrameDesign
 import com.civileg.app.domain.calculations.JointClassifier
 import com.civileg.app.domain.calculations.MemberTypeClassifier
 import com.civileg.app.domain.calculations.SlendernessClassifier
+import com.civileg.app.domain.calculations.steel.SteelCodeEdition
 import com.civileg.app.ui.compose.components.drawings.FrameRebarSectionDrawing
 import com.civileg.app.ui.compose.components.drawings.FrameSteelSectionDrawing
 import com.civileg.app.ui.compose.components.drawings.SteelSectionDrawing
@@ -563,29 +564,47 @@ private fun DrawingTab(
             color = Color(0xFFE3F2FD),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                AppText(stringResource(R.string.frame_design_code_label), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1565C0))
-                Spacer(modifier = Modifier.width(8.dp))
-                for (code in DesignCode.entries) {
-                    FilterChip(
-                        selected = settingsVal.designCode == code,
-                        onClick = { viewModel.updateDesignCode(code) },
-                        label = { AppText(code.displayName, fontSize = 11.sp) },
-                        modifier = Modifier.padding(end = 4.dp),
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = Color(0xFF1565C0),
-                            selectedLabelColor = Color.White
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    AppText(stringResource(R.string.frame_design_code_label), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1565C0))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    for (code in DesignCode.entries) {
+                        FilterChip(
+                            selected = settingsVal.designCode == code,
+                            onClick = { viewModel.updateDesignCode(code) },
+                            label = { AppText(code.displayName, fontSize = 11.sp) },
+                            modifier = Modifier.padding(end = 4.dp),
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = Color(0xFF1565C0),
+                                selectedLabelColor = Color.White
+                            )
                         )
-                    )
+                    }
+                    Spacer(modifier = Modifier.weight(1f))
+                    AppText("fy=${String.format(java.util.Locale.ROOT, "%.0f", steelFyVal)} MPa", fontSize = 11.sp, color = Color.Gray)
                 }
-                Spacer(modifier = Modifier.weight(1f))
-                AppText("fy=${String.format(java.util.Locale.ROOT, "%.0f", steelFyVal)} MPa", fontSize = 11.sp, color = Color.Gray)
+                // One chip, two materials: the selection runs a concrete code and a steel code, so the page names
+                // both instead of leaving the engineer to infer which steel code came with the chip.
+                AppText(
+                    stringResource(
+                        R.string.frame_design_code_pair,
+                        when (settingsVal.designCode) {
+                            DesignCode.ECP -> "ECP 203"
+                            DesignCode.ACI -> "ACI 318"
+                            DesignCode.SBC -> "SBC 304"
+                        },
+                        SteelCodeEdition.of(settingsVal.designCode)
+                    ),
+                    fontSize = 11.sp,
+                    color = Color(0xFF1565C0),
+                    modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 6.dp)
+                )
             }
         }
 

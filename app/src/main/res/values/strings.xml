@@ -1766,6 +1766,7 @@
     <string name="frame_diagram_sfd">SFD / Shear Force</string>
     <string name="frame_diagram_afd">AFD / Axial Force</string>
     <string name="frame_design_code_label">Design Code:</string>
+    <string name="frame_design_code_pair">Concrete: %1$s / Steel: %2$s</string>
     <string name="frame_simple_portal">Simple Portal Frame</string>
     <string name="frame_two_story">Two-Story Frame</string>
     <string name="frame_report_subject">Frame Analysis Report</string>
@@ -2894,6 +2895,7 @@
     <string name="steel_brace_fy" formatted="false">Brace Fy (MPa), tension check</string>
     <string name="steel_brace_fu" formatted="false">Brace Fu (MPa), tension check</string>
     <string name="steel_brace_ae" formatted="false">Brace net area Ae (mm², after bolt holes and shear lag)</string>
+    <string name="steel_brace_sbc_not_checked">Brace capacity is not checked under Saudi Code: the app has no sourced SBC 306 steel text, so Fy, Fu and Ae are not taken and the brace is issued NOT ISSUED. Geometry and statics are still shown.</string>
     <string name="st_status_fallback" formatted="false">Simply supported flight, M = wL²/8; the declared restraint is not used</string>
     <string name="st_steel_auto" formatted="false">Steel: automatic from the calculation (tick to enter bars)</string>
     <string name="st_steel_manual" formatted="false">Steel: entered by the user, checks run on these bars</string>

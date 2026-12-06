@@ -67,12 +67,18 @@ import com.civileg.app.domain.calculations.utils.CalculatorEngine
 /**
  * Professional design code selector chip group.
  * Shows ECP / ACI / SBC as selectable chips.
+ *
+ * [labels] is optional and index-aligned with DesignCode.entries. When it is null (every call site that does
+ * not pass it) the chips read the concrete code vocabulary from strings.xml, exactly as before. A page whose
+ * selection runs another code family (the steel page computes ECP 205, AISC 360 and SBC 306) passes its own
+ * three labels, so the chip names the code that page computes instead of the concrete family name.
  */
 @Composable
 fun DesignCodeSelectorRow(
     selectedCode: DesignCode,
     onCodeSelected: (DesignCode) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    labels: List<String>? = null
 ) {
     Column(modifier = modifier) {
         AppText(
@@ -91,8 +97,10 @@ fun DesignCodeSelectorRow(
                     selected = code == selectedCode,
                     onClick = { onCodeSelected(code) },
                     label = {
+                        // A short or missing label list falls back to the concrete vocabulary chip by chip.
+                        val custom = labels?.getOrNull(DesignCode.entries.indexOf(code))
                         AppText(
-                            stringResource(
+                            custom ?: stringResource(
                                 when (code) {
                                     DesignCode.ECP -> R.string.design_code_ecp
                                     DesignCode.ACI -> R.string.design_code_aci

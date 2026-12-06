@@ -26,6 +26,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.civileg.app.R
+import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.domain.calculations.steel.SteelCodeEdition
 import com.civileg.app.ui.responsive.dimens
 import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
@@ -55,7 +57,7 @@ private val designHubItems = listOf(
     DesignHubItem(AppScreen.RetainingWall,   R.string.home_retaining_wall, R.string.home_retaining_wall_sub, listOf("ECP", "ACI", "SBC"), Color(0xFF558B2F), Icons.Default.SensorDoor),
     DesignHubItem(AppScreen.StairDesign,     R.string.home_stair,    R.string.home_stair_sub,    listOf("ECP", "ACI", "SBC"), Color(0xFFAD1457), Icons.Default.Stairs),
     DesignHubItem(AppScreen.SeismicAnalysis, R.string.home_seismic,  R.string.home_seismic_sub,  listOf("ASCE", "SBC"),       Color(0xFFBF360C), Icons.Default.Warning),
-    DesignHubItem(AppScreen.FrameAnalysis,  R.string.home_frame,    R.string.hub_design_frame_sub, listOf("ECP", "ACI", "AISC"), Color(0xFF1A237E), Icons.Default.AccountTree),
+    DesignHubItem(AppScreen.FrameAnalysis,  R.string.home_frame,    R.string.hub_design_frame_sub, listOf("ECP", "ACI+AISC", "SBC"), Color(0xFF1A237E), Icons.Default.AccountTree),
     DesignHubItem(AppScreen.ColumnDesign,   R.string.home_column_biaxial, R.string.home_column_biaxial_sub, listOf("ECP", "ACI", "SBC"), Color(0xFF7B1FA2), Icons.Default.ViewCompact),
     DesignHubItem(AppScreen.PileFoundation, R.string.home_pile,     R.string.home_pile_sub,     listOf("ECP", "ACI", "SBC"), Color(0xFF33691E), Icons.Default.Foundation),
     DesignHubItem(AppScreen.StrapFooting,   R.string.home_strap_footing, R.string.home_strap_footing_sub, listOf("ECP", "ACI", "SBC"), Color(0xFF5D4037), Icons.Default.VerticalAlignCenter),
@@ -64,7 +66,7 @@ private val designHubItems = listOf(
     DesignHubItem(AppScreen.HordiSlab,     R.string.home_hordi_slab, R.string.home_hordi_slab_sub, listOf("ECP", "ACI", "SBC"), Color(0xFF455A64), Icons.Default.ViewAgenda),
     DesignHubItem(AppScreen.ShearWall,     R.string.home_shear_wall, R.string.home_shear_wall_sub, listOf("ECP", "ACI", "SBC"), Color(0xFF880E4F), Icons.Default.SensorDoor),
     DesignHubItem(AppScreen.WallOpening,   R.string.home_wall_opening, R.string.home_wall_opening_sub, listOf("ECP", "ACI", "SBC"), Color(0xFF880E4F), Icons.Default.DoorFront),
-    DesignHubItem(AppScreen.SteelDesign,   R.string.home_steel, R.string.home_steel_sub, listOf("ECP 205", "AISC", "SBC 306"), Color(0xFF455A64), Icons.Default.Build),
+    DesignHubItem(AppScreen.SteelDesign,   R.string.home_steel, R.string.home_steel_sub, DesignCode.entries.map { SteelCodeEdition.of(it) }, Color(0xFF455A64), Icons.Default.Build),
     DesignHubItem(AppScreen.QualityEngineer, R.string.home_quality_engineer, R.string.home_quality_engineer_sub, listOf("ECP", "ACI", "SBC"), Color(0xFF2E7D32), Icons.Default.Verified),
     DesignHubItem(AppScreen.PostTensioned, R.string.home_post_tensioned, R.string.home_post_tensioned_sub, listOf("ECP", "ACI", "SBC"), Color(0xFF00695C), Icons.Default.LinearScale),
     DesignHubItem(AppScreen.AdvancedDesign, R.string.home_advanced_design, R.string.home_advanced_design_sub, listOf("ECP", "ACI", "SBC"), Color(0xFF37474F), Icons.Default.Architecture),

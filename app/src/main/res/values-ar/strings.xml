@@ -2023,6 +2023,7 @@
     <string name="frame_diagram_sfd">مخطط قوى القص (SFD)</string>
     <string name="frame_diagram_afd">مخطط القوى المحورية (AFD)</string>
     <string name="frame_design_code_label">كود التصميم:</string>
+    <string name="frame_design_code_pair">الخرسانة: %1$s / الصلب: %2$s</string>
     <string name="frame_simple_portal">إطار بوابة بسيط (Portal Frame)</string>
     <string name="frame_two_story">إطار من طابقين</string>
     <string name="frame_report_subject">تقرير تحليل الإطار الإنشائي</string>
@@ -2897,6 +2898,7 @@
     <string name="steel_brace_fy" formatted="false">Fy للشداد (MPa) - فحص الشد</string>
     <string name="steel_brace_fu" formatted="false">Fu للشداد (MPa) - فحص الشد</string>
     <string name="steel_brace_ae" formatted="false">المساحة الصافية Ae للشداد (mm²، بعد الفتحات وتأخر القص)</string>
+    <string name="steel_brace_sbc_not_checked">فحص سعة الشد للدعامة لا يُنفَّذ على الكود السعودي: لا يوجد نص كود SBC 306 للصلب في المصادر المتاحة، لذلك لا تُؤخذ Fy و Fu و Ae وتصدر الدعامة بحالة NOT ISSUED. الأشكال والاستاتيكا تُعرض للعلم فقط.</string>
     <string name="st_status_fallback" formatted="false">بلاطة بسيطة الارتكاز، M = wL²/8، ولا يُستخدم التقييد المُعلن</string>
     <string name="st_steel_auto" formatted="false">الحديد: تلقائي من الحساب (علّم لإدخال الأسياخ بنفسك)</string>
     <string name="st_steel_manual" formatted="false">الحديد: يدوي، والفحص يتم على الأسياخ المُدخلة</string>
