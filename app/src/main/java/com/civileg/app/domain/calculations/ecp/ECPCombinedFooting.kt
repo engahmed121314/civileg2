@@ -80,6 +80,34 @@ class ECPCombinedFooting {
         const val MIN_COVER = 75.0       // mm - app value: SBC 304-CR-18 Table 20.6.1.3.1 cast against ground; ECP 203-2025 footing-cover clause not located
         // Footing min steel: ECP 203-2025 §4-2-1-2-ج Eq 4-9 (printed 4-10) via ECPFooting.minFootingSteelRatio
         private const val STEEL_DENSITY = 7850.0  // kg/m^3
+
+        /**
+         * ONE RULE for a footing bar count across a width: n bars leave n - 1 clear gaps between the cover lines, so the
+         * spacing is (width - 2*cover) / (n - 1). The count that keeps a bar from being spaced wider than [maxSpacing] is
+         * ceil(clear / maxSpacing) + 1, and the count is the larger of that and the count the required area needs. It is
+         * never lowered. Rounding it DOWN to honour [minSpacing] would put the steel below As,required to make the bars
+         * fit (the defect StrapFootingDesignEngine removed the same way); a spacing tighter than [minSpacing] is a
+         * one-layer fit problem, reported by the caller, not designed away by cutting bars.
+         */
+        internal fun barCountForSpacingBand(
+            widthMm: Double,
+            requiredAreaMm2: Double,
+            barAreaMm2: Double,
+            minSpacing: Double,
+            maxSpacing: Double
+        ): Int {
+            require(widthMm > 0.0) { "widthMm must be greater than zero" }
+            require(requiredAreaMm2 > 0.0) { "requiredAreaMm2 must be greater than zero" }
+            require(barAreaMm2 > 0.0) { "barAreaMm2 must be greater than zero" }
+            require(minSpacing > 0.0) { "minSpacing must be greater than zero" }
+            require(maxSpacing > 0.0) { "maxSpacing must be greater than zero" }
+            require(minSpacing <= maxSpacing) { "minSpacing must not exceed maxSpacing" }
+            val clearMm = widthMm - 2.0 * MIN_COVER
+            require(clearMm > 0.0) { "widthMm is narrower than the two covers" }
+            val forArea = ceil(requiredAreaMm2 / barAreaMm2).toInt()
+            val forMaxSpacing = ceil(clearMm / maxSpacing).toInt() + 1
+            return maxOf(forArea, forMaxSpacing, 2)
+        }
     }
 
     /**
@@ -381,6 +409,27 @@ class ECPCombinedFooting {
         val transSpreadingWidthMm = (length * 1000.0).toInt()
         val transBottomBarResult = selectFootingBars(transBottomAsMm2 * length, transSpreadingWidthMm, minSpacing = 100.0, maxSpacing = 200.0)
 
+        // One-layer fit, app value and not a code clause: the count is never lowered to make the bars fit, so a mat whose
+        // area count leaves less than 100 mm between bars is reported here instead of being thinned out silently.
+        // افتراض تطبيقي وليس اشتراطاً من الكود.
+        listOf(
+            Triple("Bottom longitudinal", longBottomBarResult.first, width * 1000.0),
+            Triple("Top longitudinal", longTopBarResult.first, width * 1000.0),
+            Triple("Transverse bottom", transBottomBarResult.first, length * 1000.0)
+        ).forEach { (label, count, spreadMm) ->
+            val clearMm = spreadMm - 2.0 * MIN_COVER
+            if (count > 1 && clearMm > 0.0) {
+                val spacingMm = clearMm / (count - 1)
+                if (spacingMm < 100.0) {
+                    warnings.add(
+                        "$label: $count bars over ${clearMm.toInt()} mm leave ${String.format("%.1f", spacingMm)} mm between bars, " +
+                            "tighter than the 100 mm minimum this app applies to a single-layer mat. The count is not reduced (that would " +
+                            "take the steel below As,required); a larger diameter or two layers is needed. افتراض تطبيقي وليس اشتراطاً من الكود."
+                    )
+                }
+            }
+        }
+
         // ==================== 13. Quantities ====================
         val concreteVolume = length * width * tMeters  // m^3
 
@@ -602,16 +651,17 @@ class ECPCombinedFooting {
         } ?: 16
 
         val barArea = PI * (barDia.toDouble() / 2.0).pow(2)
-        var numBars = ceil(requiredArea / barArea).toInt().coerceAtLeast(3)
-
-        // Verify spacing
-        val spacing = (spreadingWidth - 2 * MIN_COVER) / (numBars - 1).coerceAtLeast(1)
-        if (spacing > maxSpacing) {
-            numBars = ceil((spreadingWidth - 2 * MIN_COVER) / maxSpacing + 1).toInt()
-        }
-        if (spacing < minSpacing && numBars > 1) {
-            numBars = floor((spreadingWidth - 2 * MIN_COVER) / minSpacing + 1).toInt().coerceAtLeast(2)
-        }
+        // One rule for the count, the same one every other footing count in the app follows (barCountForSpacingBand): the area
+        // count, raised to the count that keeps the spacing at or under maxSpacing, and never lowered. The branch this replaces
+        // rounded the count down to floor(clear / minSpacing) + 1 whenever the area count gave a spacing tighter than minSpacing,
+        // which cut the steel below As,required so the bars would fit.
+        val numBars = barCountForSpacingBand(
+            widthMm = spreadingWidth.toDouble(),
+            requiredAreaMm2 = requiredArea,
+            barAreaMm2 = barArea,
+            minSpacing = minSpacing,
+            maxSpacing = maxSpacing
+        )
 
         return Triple(numBars, "${numBars}\u03A6${barDia}", barDia)
     }
