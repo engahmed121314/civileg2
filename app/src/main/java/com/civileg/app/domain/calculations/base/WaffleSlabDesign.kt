@@ -145,6 +145,8 @@ interface WaffleSlabDesign {
         val ribEffectiveDepthMm: Double = 0.0,
         /** Shear demand the rib was checked against, kN. NaN when the rib shear gate is closed. */
         val shearDemandKn: Double = Double.NaN,
+        /** False when rib shear was not computed: the rib verdict then rests on flexure alone and says so, it is not a FAIL. */
+        val shearAssessed: Boolean = true,
         /** True when [utilizationRatio] is a stand-in (shear not computed, or a non-finite value), not a real ratio. Value unchanged. */
         val utilizationIsFailureMarker: Boolean = false,
         /** Flexure alone, demand over capacity. Equal to [utilizationRatio] when shear was computed too. */

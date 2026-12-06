@@ -63,6 +63,8 @@ data class ShearReinforcementResult(
     val numLegs: Int = 2,
     val zones: List<StirrupZone> = emptyList(),
     val isSafe: Boolean = true,
+    /** False when the check was never computed (gate closed, or the case refused): [isSafe] then means nothing and no display may print it as a verdict. */
+    val assessed: Boolean = true,
     val utilizationRatio: Double = 0.0,
     val warnings: List<String> = emptyList(),
     val codeNotes: List<String> = emptyList()

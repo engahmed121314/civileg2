@@ -179,7 +179,7 @@ class WaffleSlabViewModel @Inject constructor(
                 val resultsMap = mutableMapOf("Status" to res.verdict)
                 res.ribDesign?.let { rib ->
                     resultsMap["Internal rib X, calculated flexure only"] = WaffleSlabDesign.ribBarText(rib)
-                    resultsMap["Rib X utilization"] = "${(rib.utilizationRatio * 100).toInt()}%" + if (rib.shearReinforcement.concreteShearCapacity.isFinite()) "" else " (flexure only; the shear gate failure is on its own row)"
+                    resultsMap["Rib X utilization"] = "${((if (rib.shearAssessed) rib.utilizationRatio else rib.flexureUtilization) * 100).toInt()}%" + if (rib.shearAssessed) "" else " (flexure only; rib shear was not computed)"
                     resultsMap["Rib X As provided / required, mm2"] = "${"%.0f".format(rib.flexureReinforcement.providedArea)} / ${"%.0f".format(rib.flexureReinforcement.requiredArea)}"
                     resultsMap["Rib X effective depth d, mm"] = "%.1f".format(rib.ribEffectiveDepthMm)
                     if (rib.shearDemandKn.isFinite()) resultsMap["Rib X shear demand Vu, kN"] = "%.1f".format(rib.shearDemandKn)
@@ -187,7 +187,7 @@ class WaffleSlabViewModel @Inject constructor(
                 }
                 res.ribDesignY?.let { rib ->
                     resultsMap["Internal rib Y, calculated flexure only"] = WaffleSlabDesign.ribBarText(rib)
-                    resultsMap["Rib Y utilization"] = "${(rib.utilizationRatio * 100).toInt()}%" + if (rib.shearReinforcement.concreteShearCapacity.isFinite()) "" else " (flexure only; the shear gate failure is on its own row)"
+                    resultsMap["Rib Y utilization"] = "${((if (rib.shearAssessed) rib.utilizationRatio else rib.flexureUtilization) * 100).toInt()}%" + if (rib.shearAssessed) "" else " (flexure only; rib shear was not computed)"
                     resultsMap["Rib Y As provided / required, mm2"] = "${"%.0f".format(rib.flexureReinforcement.providedArea)} / ${"%.0f".format(rib.flexureReinforcement.requiredArea)}"
                     resultsMap["Rib Y effective depth d, mm"] = "%.1f".format(rib.ribEffectiveDepthMm)
                     if (rib.shearDemandKn.isFinite()) resultsMap["Rib Y shear demand Vu, kN"] = "%.1f".format(rib.shearDemandKn)
@@ -216,7 +216,8 @@ class WaffleSlabViewModel @Inject constructor(
                     inputs = inputsMap,
                     results = resultsMap,
                     safetyChecks = safetyChecks,
-                    isSafe = res.isSafe,
+                    // A refused or scoped case is not a failed design: only a check that ran and failed reads UNSAFE.
+                    isSafe = res.isSafe && res.assessed && !res.hasFailedChecks,
                     incompleteReview = !res.assessed,
                     assessmentPending = !res.assessed && !res.hasFailedChecks,
                     bbsEntries = runCatching {

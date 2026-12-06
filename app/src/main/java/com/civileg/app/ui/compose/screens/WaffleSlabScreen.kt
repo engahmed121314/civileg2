@@ -310,7 +310,7 @@ fun WaffleSlabScreen(
                                 stringResource(R.string.wfs_x),
                                 ribRows(rib),
                                 icon = Icons.Default.ViewColumn,
-                                accentColor = if (rib.isSafe) Color(0xFF546E7A) else Color(0xFFE53935)
+                                accentColor = if (rib.isSafe && rib.shearAssessed) Color(0xFF546E7A) else Color(0xFFE53935)
                             )
                         }
                     }
@@ -320,7 +320,7 @@ fun WaffleSlabScreen(
                     }
 
                     res.ribDesignY?.let { rib -> item {
-                        ResultDataCard(stringResource(R.string.wfs_y), ribRows(rib), icon = Icons.Default.ViewColumn, accentColor = if (rib.isSafe) Color(0xFF546E7A) else Color(0xFFE53935))
+                        ResultDataCard(stringResource(R.string.wfs_y), ribRows(rib), icon = Icons.Default.ViewColumn, accentColor = if (rib.isSafe && rib.shearAssessed) Color(0xFF546E7A) else Color(0xFFE53935))
                     } }
                     // Safety Checks List
                     if (res.safetyChecks.isNotEmpty()) {
@@ -432,7 +432,8 @@ private fun ribRows(rib: WaffleSlabDesign.RibDesignResult): List<Pair<String, St
     stringResource(R.string.wfs_d) to String.format("d = %.1f mm", rib.ribEffectiveDepthMm),
     stringResource(R.string.wfs_vu) to if (rib.shearDemandKn.isFinite()) String.format("Vu = %.1f kN", rib.shearDemandKn) else "-",
     stringResource(R.string.wfs_shear) to if (rib.shearReinforcement.concreteShearCapacity.isFinite()) String.format("Vc = %.1f kN", rib.shearReinforcement.concreteShearCapacity) else stringResource(R.string.wfs_shear_not_assessed),
-    stringResource(R.string.wfs_util) to String.format("%.1f%%", rib.utilizationRatio * 100) +
-        if (rib.shearReinforcement.concreteShearCapacity.isFinite()) "" else " " + stringResource(R.string.wfs_util_flexure_only),
-    stringResource(R.string.wfs_check) to if (rib.isSafe) stringResource(R.string.wfs_pass) else stringResource(R.string.wfs_fail)
+    stringResource(R.string.wfs_util) to String.format("%.1f%%", (if (rib.shearAssessed) rib.utilizationRatio else rib.flexureUtilization) * 100) +
+        if (rib.shearAssessed) "" else " " + stringResource(R.string.wfs_util_flexure_only),
+    // Three-way: a check that never ran is NOT ASSESSED, never FAIL, and never PASS either.
+    stringResource(R.string.wfs_check) to if (!rib.shearAssessed) stringResource(R.string.wfs_shear_not_assessed) else if (rib.isSafe) stringResource(R.string.wfs_pass) else stringResource(R.string.wfs_fail)
 )
