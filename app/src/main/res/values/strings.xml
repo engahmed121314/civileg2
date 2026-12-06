@@ -3544,6 +3544,15 @@
     <string name="strip_err_wall">Complete the wall (thickness, Pu, Ps) or clear all three</string>
     <string name="strip_end_pressure">Service pressure (ends)</string>
     <string name="strip_drawing_title">Strip footing drawing</string>
+    <string name="rigidity_note_head">Rigidity (ECP 203-2025 6-7-3-2): </string>
+    <string name="rigidity_note_kr">Kr = %1$s (Eq 6-60a, need >= 0.5; I_B = B h^3 / 12 per unit length)</string>
+    <string name="rigidity_note_kr_missing">Kr needs the soil modulus Esoil</string>
+    <string name="rigidity_note_sp">; beta = %1$s 1/m, mean column spacing %2$s mm vs 1.75/beta = %3$s mm (Eq 6-60b)</string>
+    <string name="rigidity_note_sp_needs_k">; the spacing check needs the subgrade modulus K</string>
+    <string name="rigidity_note_sp_none">; no column spacing to check (fewer than two columns)</string>
+    <string name="rigidity_note_rigid">: a 6-7-3-2 condition is met, the rigid method applies.</string>
+    <string name="rigidity_note_not_rigid">: NEITHER 6-7-3-2 condition is met; the strip is flexible and 6-7-3-3 requires an elastic-foundation analysis; the verdict cannot be SAFE.</string>
+    <string name="rigidity_note_pending">: the met condition is not enough yet; enter the missing soil value to complete the check (the rigid method applies when EITHER 6-7-3-2 condition is met).</string>
     <string name="strip_steel">Reinforcement</string>
     <string name="strip_long_moments">Longitudinal moments</string>
     <string name="strip_transverse">Transverse (bottom)</string>
