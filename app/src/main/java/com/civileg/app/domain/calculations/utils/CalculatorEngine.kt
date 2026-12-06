@@ -502,6 +502,9 @@ class CalculatorEngine @Inject constructor(
         val pressure: Double get() = waterPressure
         /** A real failed check outranks an incomplete assessment: UNSAFE, else NOT ASSESSED, else SAFE. */
         val safetyCheck: String get() = if (!isSafe) "UNSAFE" else if (!codeAcceptanceComplete) "NOT ASSESSED" else "SAFE"
+        /** The label the tank page and the tank report both print: UNSAFE, PRELIMINARY - NOT FULLY CHECKED, or SAFE.
+         *  A tank whose checks pass while part of it is outside the sourced scope is neither SAFE nor UNSAFE. */
+        val statusLine: String get() = if (!isSafe) "UNSAFE" else if (!codeAcceptanceComplete) "PRELIMINARY - NOT FULLY CHECKED" else "SAFE"
         }
 
     @Parcelize
