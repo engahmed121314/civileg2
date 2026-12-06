@@ -7,6 +7,9 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TestRule
+import org.junit.runner.Description
+import org.junit.runners.model.Statement
 import java.io.File
 
 /**
@@ -22,6 +25,12 @@ class TankSampleUiTest {
     // The share sheet opening proves the export itself worked; this is not "the export is broken". Todo: run this class
     // with ensureAppInFront and re-enable it once a run is green.
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+    /** After any ending, including a JUnit timeout, the steps the harness recorded go to logcat. */
+    @get:Rule val hangGuard: TestRule = TestRule { base: Statement, _: Description ->
+        object : Statement() { override fun evaluate() {
+            try { base.evaluate() } finally { android.util.Log.e("SampleKit", "stepsSeen=" + k.seenSteps.joinToString(",")) }
+        } }
+    }
     private val k by lazy { SampleKit(rule, "tank") }
 
     private fun sh(cmd: String): String = runCatching {
@@ -57,10 +66,11 @@ class TankSampleUiTest {
     }
 
     private fun design(case: String) {
+        k.currentCase = case
         // Same wait-the-screen-moved pattern as FlatSlabSampleUiTest: the previous case's result
         // satisfies any text wait, so capture texts first and wait for a change before dumping.
         val before = k.screenTexts()
-        k.tapClickable(k.L("Design Tank Now"))
+        runCatching { k.tapClickable(k.L("Design Tank Now")) }
         k.waitTextChanged(before)
         k.toTop(); k.shot("$case-viewall"); k.dump("$case-result")
     }
@@ -88,7 +98,7 @@ class TankSampleUiTest {
         f.copyTo(File(k.out, "$name.dxf"), overwrite = true)
     }
 
-    @Test fun tankOwnerCases() {
+    @Test(timeout = 720_000) fun tankOwnerCases() {
         k.open("home_tank")
         k.step("1-ecp-ground-default") {
             // The tank screen renders the code row from R.string.design_code_ecp, so the chip reads "Egyptian Code"

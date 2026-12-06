@@ -6,23 +6,33 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.core.os.LocaleListCompat
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TestRule
+import org.junit.runner.Description
+import org.junit.runners.model.Statement
 
 /** Flat slab owner spec (post drawing-patch): CASE1 ECP/SBC/ACI defaults, CASE2 t=150, CASE3 t 250->300. Frames per case, PDFs for ECP default and ECP failing. */
 class FlatSlabSampleUiTest {
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+    /** After any ending, including a JUnit timeout, the steps the harness recorded go to logcat. */
+    @get:Rule val hangGuard: TestRule = TestRule { base: Statement, _: Description ->
+        object : Statement() { override fun evaluate() {
+            try { base.evaluate() } finally { android.util.Log.e("SampleKit", "stepsSeen=" + k.seenSteps.joinToString(",")) }
+        } }
+    }
     private val k by lazy { SampleKit(rule, "flatslab") }
 
     private fun design(case: String) {
+        k.currentCase = case
         // Waiting on "PDF Report"/"FAIL" is satisfied by the previous case's screen, so the dump
         // could read a page that had not yet replaced the old result. Wait for the screen itself to
         // move, then dump; the dump now walks to the end of the page, safety-check rows included.
         val before = k.screenTexts()
-        k.tapClickable(k.L("Design Flat Slab"))
+        runCatching { k.tapClickable(k.L("Design Flat Slab")) }
         k.waitTextChanged(before)
         k.toTop(); k.shot("$case-viewall"); k.dump("$case-result")
     }
 
-    @Test fun flatSlabOwnerCases() {
+    @Test(timeout = 900_000) fun flatSlabOwnerCases() {
         k.open("home_flat_slab")
         k.step("1-ecp-default") {
             k.tapClickable(hasText("ECP 203")); k.tapClickable(hasText("INTERIOR"))

@@ -49,7 +49,7 @@ class DrawingSampleUiTest {
         if (rule.onAllNodesWithText(ar(R.string.donation_decline)).fetchSemanticsNodes().isNotEmpty())
             rule.onNodeWithText(ar(R.string.donation_decline)).performClick()
     }
-    @Test fun stairActualPageAndExportedPdf_sameCalculatedCase() {
+    @Test(timeout = 360_000) fun stairActualPageAndExportedPdf_sameCalculatedCase() {
         val out = File(context.filesDir, "drawing-samples/stair").apply { mkdirs() }
         val documents = context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS)!!
         documents.mkdirs()

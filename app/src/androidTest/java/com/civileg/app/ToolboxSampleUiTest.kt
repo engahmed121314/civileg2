@@ -56,7 +56,7 @@ class ToolboxSampleUiTest {
         android.os.SystemClock.sleep(600)
         rule.waitForIdle()
     }
-    @Test fun toolboxActualRoutes_portraitAndLandscape() {
+    @Test(timeout = 600_000) fun toolboxActualRoutes_portraitAndLandscape() {
         rule.waitForIdle()
         if (rule.onAllNodesWithText(ar(R.string.donation_decline)).fetchSemanticsNodes().isNotEmpty()) click(R.string.donation_decline)
         val out = File(context.filesDir, "toolbox-samples").apply { mkdirs() }
