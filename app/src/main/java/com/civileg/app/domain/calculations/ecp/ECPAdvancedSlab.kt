@@ -577,7 +577,7 @@ class ECPAdvancedSlab {
         } else 200.0
         val astProvided = barArea * 1000.0 / barSpacing
 
-        // فحص القص - ECP 203 البند 4-3-1-2
+        // فحص القص - ECP 203-2025 البند 4-2-2-4
         val qcu = 0.24 * sqrt(fcu / 1.5)
         val shearCapacity = qcu * b * effectiveDepth / 1000.0  // kN/m
         val Vu = loadPerMeter * span_m / 2.0
@@ -633,7 +633,7 @@ class ECPAdvancedSlab {
         }
         val d = thickness - 20.0 - 6.0  // effective depth (cover 20mm + bar/2)
         val Vu = totalLoad * span / 2.0  // kN/m (القوة القصية التصميمية)
-        // ECP 203 البند 4-3-1-2: qcu = 0.24 × √(fcu/γc) MPa
+        // ECP 203-2025 البند 4-2-2-4: qcu. Eq 4-29 prints 0.16 √(fcu/γc); the 0.24 factor used below is not Eq 4-29
         val qcu = 0.24 * sqrt(fcu / 1.5)
         val capacity = qcu * 1000.0 * d / 1000.0  // kN/m
         return ShearCheckResult(
@@ -695,7 +695,7 @@ class ECPAdvancedSlab {
                 allowableDeflection = allowableTotal,
                 ratio = 0.0,
                 isSafe = false,
-                message = "NOT ASSESSED, deflection calculation (ECP 203-2025 4-3-1-3): " + reason,
+                message = "NOT ASSESSED, deflection calculation (ECP 203-2025 3-4-1): " + reason,
                 recommendation = "Enter the missing serviceability declaration, or assess the deflection outside this page. " +
                     "The old 5wL4/(384EI) estimate with a fixed live load and a fixed steel ratio is no longer used for this member."
             ),

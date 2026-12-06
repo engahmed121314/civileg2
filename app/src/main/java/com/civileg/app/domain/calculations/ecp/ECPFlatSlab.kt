@@ -33,10 +33,10 @@ import kotlin.math.*
  *    through EcpMinSteel.ratioSlab
  *  - Max. bar spacing 200 mm: 6-2-1-3-4-a (p.6-9)
  *  - Flexure: K-method with Kmax from Table 4-1 (via ECPBeam.kMax), z <= 0.95 d (4-2-1-2-4-أ)
- *  - Deflection: section 4-3-1 (printed pp.4-60..4-66): always computed as a labelled estimate (effective inertia Eq 4-70,
- *    Mcr Eq 4-71, long-term Eq 4-73, limit L/250 Eq 4-74 with L the long span for flat slabs, p.4-64; live L/360 Eq 4-76),
+ *  - Deflection: ECP 203-2025 section 3-4-1: always computed as a labelled estimate (effective inertia Eq 4-70,
+ *    Mcr Eq 4-71, long-term Eq 4-73, limit L/250 Eq 4-74 with L the long span for flat slabs, ECP 203-2025 3-4-1-2; live L/360 Eq 4-76),
  *    see estimateDeflection. Table 6-3 is a separate minimum thickness: 6-2-5-2-أ (p.6-18) requires the slab to meet
- *    4-3-1-1 AND the Table 6-3 value, so meeting Table 6-3 does not waive the calculation.
+ *    3-4-1-1 AND the Table 6-3 value, so meeting Table 6-3 does not waive the calculation.
  * Not covered by this calculation (clause not read or not implemented): second
  * punching section outside a drop panel, column-head reinforcement (6-2-5-9),
  * equivalent-frame analysis, edge-beam panels, openings (6-2-5-10).
@@ -390,7 +390,7 @@ class ECPFlatSlab : FlatSlabDesign {
         val flexureOk = flexGroups.all { it.second.providedArea >= it.second.requiredArea } && overReinf.isEmpty()
         if (!flexureOk) warn(warnList, "الانحناء غير محقق في شريط أو أكثر (التسليح غير كافٍ أو K > Kmax: زِد السماكة)", "Flexure not satisfied in one or more strips (reinforcement insufficient or K > Kmax: increase thickness)")
 
-        // ── 13b. Deflection estimate (ECP 203-2025 4-3-1, labelled estimate) ──
+        // ── 13b. Deflection estimate (ECP 203-2025 3-4-1, labelled estimate) ──
         val defl = estimateDeflection(input, wu, totalDeadLoad, m0X, m0Y, t65, dirX, dirY, dPos, dPos - ASSUMED_BAR_DIA, dSlab, dSlab - ASSUMED_BAR_DIA)
         val deflOk = defl.total <= defl.limitTotal && defl.live <= defl.limitLive
         safetyChecks.add(SafetyCheckItem("Deflection (estimate)", defl.total, defl.limitTotal, "mm", defl.total <= defl.limitTotal))
@@ -518,7 +518,7 @@ class ECPFlatSlab : FlatSlabDesign {
 
 
     // ══════════════════════════════════════════════════════════════
-    // DEFLECTION ESTIMATE: ECP 203-2025 4-3-1 (Eq 4-70..4-74, 4-76)
+    // DEFLECTION ESTIMATE: ECP 203-2025 3-4-1 (Eq 4-70..4-74, 4-76)
     // ══════════════════════════════════════════════════════════════
 
     private data class DeflEst(
@@ -551,7 +551,7 @@ class ECPFlatSlab : FlatSlabDesign {
         val wD = wDead
         val wDL = wDead + input.liveLoad
         val fctr = if (input.fy <= 500.0) 0.6 * sqrt(input.fcu) else 0.37 * sqrt(input.fcu)   // Eq 4-71-b/c
-        val limitSpan = max(input.lx, input.ly)           // 4-3-1-2: long span for flat slabs
+        val limitSpan = max(input.lx, input.ly)           // ECP 203-2025 3-4-1-2: L is the long span for flat slabs
         val continuousBothEnds = input.panelType == PanelType.INTERIOR
 
         fun run(dir: String, m0: Double, span: Double, width: Double, r: DirResult, dPos: Double, dNeg: Double): DeflEst {
@@ -821,11 +821,11 @@ class ECPFlatSlab : FlatSlabDesign {
     }
 
     // ══════════════════════════════════════════════════════════════
-    // DEFLECTION (ECP 203-2025 4-3-1, printed pp.4-60..4-66)
+    // DEFLECTION (ECP 203-2025 3-4-1)
     // ══════════════════════════════════════════════════════════════
 
     /**
-     * Effective-inertia deflection per 4-3-1-1: Ie Eq 4-70,
+     * Effective-inertia deflection per 3-4-1-1: Ie Eq 4-70,
      * Mcr = fctr.Ig/yt with fctr = 0.6 sqrt(fcu) (Eqs 4-71-a/b, p.4-61, fy <= 500),
      * long-term alpha = xi/(1+50 mu') with xi = 2.0 (>= 5 years), mu' = 0 (Eq 4-73, p.4-62)
      * applied to the full load (conservative), total limit L/250 (Eq 4-74, p.4-63).
