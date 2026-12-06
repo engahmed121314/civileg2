@@ -1,6 +1,8 @@
 package com.civileg.app.domain.calculations.column
 
+import android.os.Parcelable
 import com.civileg.app.domain.entities.DesignCode
+import kotlinx.parcelize.Parcelize
 
 /**
  * The lap length of a column's longitudinal bar, from the clause that gives it.
@@ -18,9 +20,16 @@ import com.civileg.app.domain.entities.DesignCode
  */
 object ColumnLap {
 
-    /** The bar force the lap is sized for. The caller decides it; nothing here inspects a strain state. */
-    enum class Branch { COMPRESSION, TENSION }
+    /**
+     * The bar force the lap is sized for. The caller decides it; nothing here inspects a strain state.
+     *
+     * Parcelable because a [Result] is stamped on the column result, which is Parcelable and is saved with a
+     * design; a plain type there would compile only with @RawValue and then fail when a saved design carried it.
+     */
+    @Parcelize
+    enum class Branch : Parcelable { COMPRESSION, TENSION }
 
+    @Parcelize
     data class Result(
         /** False means no lap length is reported: [lengthMm] is 0 and [notAssessedReason] says why. */
         val assessed: Boolean,
@@ -33,7 +42,7 @@ object ColumnLap {
         /** What the number means, including every assumption that moved it. Always filled. */
         val note: String,
         val notAssessedReason: String = ""
-    )
+    ) : Parcelable
 
     /** SBC 304-CR-18 25.5.1.1: lap splices shall not be permitted for bars larger than Dia 36. */
     const val MAX_LAP_BAR_MM = 36.0
