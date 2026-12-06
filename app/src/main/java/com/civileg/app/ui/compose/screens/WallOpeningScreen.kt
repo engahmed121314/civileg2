@@ -397,7 +397,17 @@ fun WallOpeningScreen(
                 item {
                     when (res.status) {
                         WallOpeningDesign.Status.PASS ->
-                            DesignStatusBanner(ratio = res.steelUtilization().toFloat(), isSafe = true)
+                            Column {
+                                DesignStatusBanner(ratio = res.steelUtilization().toFloat(), isSafe = true)
+                                if (res.prescribedTrimOnly()) {
+                                    AppText(
+                                        text = stringResource(R.string.wo_utilization_note),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(top = 4.dp, start = 4.dp, end = 4.dp)
+                                    )
+                                }
+                            }
                         WallOpeningDesign.Status.NOT_ASSESSED ->
                             Card(
                                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
@@ -698,21 +708,30 @@ internal fun validateWallOpeningInputs(
 /**
  * Steel utilization of the governing reinforcement set (required / provided).
  * The design result exposes no single utilization ratio, so the worst of the
- * four reinforcement groups is used for the status banner.
+ * reinforcement groups that are actually a demand against a supply is used.
+ *
+ * The opening trim bars are left out on purpose. The code fixes their size (one or two bars of a stated diameter),
+ * so the engine sets required equal to provided: the ratio is 1.0 by construction on every design, passing or not,
+ * and taking a maximum over it made the banner read 100 percent on every ACI and SBC design. A prescribed bar is not
+ * a ratio, and [prescribedTrimOnly] tells the screen to say so instead of printing a number it cannot support.
  */
 private fun WallOpeningDesign.Result.steelUtilization(): Double {
     // ECP engine: worst of flexure, shear and steel demand/capacity (WallOpeningDesign.LintelDetail.utilization).
     lintel?.let { return it.utilization }
     val groups = listOf(
-        openingReinforcement,
         headerBeamReinforcement,
         sillReinforcement,
         verticalReinforcementEachSide
     )
     return groups.maxOfOrNull { group ->
-        if (group.areaProvidedMm2 > 0.0) group.areaRequiredMm2 / group.areaProvidedMm2 else 0.0
+        if (group.areaProvidedMm2 > 0.0 && group.areaRequiredMm2 < group.areaProvidedMm2) {
+            group.areaRequiredMm2 / group.areaProvidedMm2
+        } else 0.0
     } ?: 0.0
 }
+
+/** True when the utilization above is the fallback over demand groups, so the trim row is not in it. */
+private fun WallOpeningDesign.Result.prescribedTrimOnly(): Boolean = lintel == null
 
 // ═══════════════════════════════════════════════════════════════════════
 // Stale-result invalidation

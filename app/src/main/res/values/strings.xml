@@ -809,6 +809,7 @@
 
     <!-- Wall Openings (standalone module) -->
     <string name="wo_title">Wall Opening Design</string>
+    <string name="wo_utilization_note">Utilization excludes the opening trim bars: the code fixes their size, so required equals provided and they are not a ratio.</string>
     <string name="wo_section_inputs">Opening &amp; Wall Data</string>
     <string name="wo_wall_height">Wall Height (mm)</string>
     <string name="wo_wall_thickness">Wall Thickness (mm)</string>

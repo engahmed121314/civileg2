@@ -806,6 +806,7 @@
 
     <!-- Wall Openings (standalone module) -->
     <string name="wo_title">تصميم فتحات الحوائط</string>
+    <string name="wo_utilization_note">النسبة لا تشمل حديد تسليح حدود الفتحة: الكود يحدد قطره وعدده، فيتساوى المطلوب مع المنفذ ولا يمثل نسبة.</string>
     <string name="wo_section_inputs">بيانات الفتحة والحائط</string>
     <string name="wo_wall_height">ارتفاع الحائط (mm)</string>
     <string name="wo_wall_thickness">سماكة الحائط (mm)</string>
