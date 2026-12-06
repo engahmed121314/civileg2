@@ -155,13 +155,13 @@ class CalculateElementBoq @Inject constructor() {
 
         // 2. حديد التسليح الرئيسي (اتجاه Lx — البحر القصير)
         val wasteFactor = 1.05 // Slabs typically have lower waste (5%)
-        val mainBarsCount = (lyMm / mainSpacing).toInt() + 1
+        val mainBarsCount = TieCount.forLength(lyMm, mainSpacing)
         val mainBarArea = PI * mainDia * mainDia / 4.0
         val mainWeight = mainBarsCount * mainBarArea * lxMm * 7850.0 / 1e12 * wasteFactor
         items += steelItem("SLAB_MAIN_001", "Slab main Ø${mainDia.toInt()}mm @ ${mainSpacing.toInt()}mm (Incl. 5% waste)", mainWeight, prices.steelPerTon)
 
         // 3. حديد التوزيع (اتجاه Ly — البحر الطويل)
-        val distBarsCount = (lxMm / distSpacing).toInt() + 1
+        val distBarsCount = TieCount.forLength(lxMm, distSpacing)
         val distBarArea = PI * distDia * distDia / 4.0
         val distWeight = distBarsCount * distBarArea * lyMm * 7850.0 / 1e12 * wasteFactor
         items += steelItem("SLAB_DIST_001", "Slab dist Ø${distDia.toInt()}mm @ ${distSpacing.toInt()}mm", distWeight, prices.steelPerTon)
@@ -335,8 +335,8 @@ class CalculateElementBoq @Inject constructor() {
         items += concreteItem("TNK_WALL_001", "Tank walls, t=${wallThickness.toInt()}mm", wallConc, prices.concretePerM3, "V = Perimeter × H × t_wall")
 
         // 4. حديد القاعدة
-        val baseBarsX = (wMm / baseRebarSpacing).toInt() + 1
-        val baseBarsY = (lMm / baseRebarSpacing).toInt() + 1
+        val baseBarsX = TieCount.forLength(wMm, baseRebarSpacing)
+        val baseBarsY = TieCount.forLength(lMm, baseRebarSpacing)
         val barArea = PI * baseRebarDia * baseRebarDia / 4.0
         // طبقتين (سفلي + علوي)
         val baseWeight = 2.0 * (baseBarsX * lMm + baseBarsY * wMm) * barArea * 7850.0 / 1e12
@@ -424,13 +424,13 @@ class CalculateElementBoq @Inject constructor() {
         } else {
         // 4. حديد التسليح الرئيسي (عمودي — جانب الأرض)
         val mainBarArea = PI * mainRebarDia * mainRebarDia / 4.0
-        val vertBarsCount = (lMm / verticalRebarSpacing).toInt() + 1
+        val vertBarsCount = TieCount.forLength(lMm, verticalRebarSpacing)
         val mainWeight = vertBarsCount * mainBarArea * hMm * 7850.0 / 1e12
         items += steelItem("RW_REINF_V_001", "Vertical main Ø${mainRebarDia.toInt()}mm @ ${verticalRebarSpacing.toInt()}mm", mainWeight, prices.steelPerTon)
 
         // 5. حديد التوزيع الأفقي
         val horBarArea = PI * horizontalRebarDia * horizontalRebarDia / 4.0
-        val horBarsCount = (hMm / horizontalRebarSpacing).toInt() + 1
+        val horBarsCount = TieCount.forLength(hMm, horizontalRebarSpacing)
         val horWeight = horBarsCount * horBarArea * lMm * 7850.0 / 1e12
         items += steelItem("RW_REINF_H_001", "Horizontal dist Ø${horizontalRebarDia.toInt()}mm @ ${horizontalRebarSpacing.toInt()}mm", horWeight, prices.steelPerTon)
         }
