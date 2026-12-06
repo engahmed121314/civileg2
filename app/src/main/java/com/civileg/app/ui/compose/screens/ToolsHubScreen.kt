@@ -186,7 +186,9 @@ private fun ToolHubCard(tool: ToolItem, onClick: () -> Unit) {
                 fontWeight = FontWeight.Bold,
                 fontSize = 14.sp,
                 color = if (isDark) Color.White else Color(0xFF1A1A2E),
-                maxLines = 1
+                // Two lines: a tile whose title is its own full name (the Building Designer carries
+                // "2D Building Designer and Quantities") must not be cut to "2D Building Design...".
+                maxLines = 2
             )
             Spacer(modifier = Modifier.height(2.dp))
             AppText(
