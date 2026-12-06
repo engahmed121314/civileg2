@@ -298,7 +298,10 @@ class FlatSlabViewModel @Inject constructor(
                     inputs = inputsMap, results = resultsMap,
                     safetyChecks = safetyChecks, isSafe = res.isSafe,
                     // NOT ASSESSED (reason set, or deflection not computed) must read PRELIMINARY, never SAFE.
-                    // Open unassessed items (e.g. punching section d/2 beyond the studs, ECP 203-2025 4-2-2-3 item 3-b) keep the banner PRELIMINARY, never plain SAFE.
+                    // Open unassessed items keep the banner PRELIMINARY, never plain SAFE. The example that used to
+                    // be named here - the punching section d/2 beyond the studs, ECP 203-2025 4-2-2-3 item 3-b - is a
+                    // check now, so it no longer sets a reason; what remains is the empirical method not applying,
+                    // which sets notAssessedReason on the result itself.
                     assessmentPending = res.notAssessedReason != null || !res.deflectionAssessed ||
                         res.codeNotes.any { it.contains("NOT ASSESSED") },
                     calculationSteps = res.calculationSteps,
