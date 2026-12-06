@@ -1674,7 +1674,7 @@ class CalculatorEngine @Inject constructor(
             momentCapacity = minOf(mxCapacity, myCapacity),
             utilizationRatio = if (!axialAssessed) biaxialUtilization else maxOf(biaxialUtilization, if (axialCapacity > 0) puDesign / axialCapacity else 2.0),
             isDuctile = isSafe && ratioSafe,
-            // ACI 18.7.5.5 / SBC 304-21: max(6db, 450mm) in seismic zones.
+            // max(6db, 450mm) in seismic zones.
             confinementLength = if (isSeismic) max(6.0 * res.barDiameter, 450.0)
                 else max(6.0 * res.barDiameter, 300.0),
             warnings = warnings,

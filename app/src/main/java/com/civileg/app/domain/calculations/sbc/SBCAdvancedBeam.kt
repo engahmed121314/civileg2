@@ -12,7 +12,7 @@ import kotlin.math.*
  * تصميم متقدم للكمرات بجميع أنواعها حسب الكود السعودي SBC 304
  *
  * SBC 304 مبني على ACI 318-19 مع تعديلات سعودية خاصة تتضمن:
- * - متطلبات المناطق الزلزالية (SBC 304 البند 21)
+ * - متطلبات المناطق الزلزالية (إرشاد التطبيق)
  * - متطلبات البيئة المالحة والتآكل (غطاء 50 مم للمناطق الساحلية)
  * - أقل عرض للكمرات في المناطق الزلزالية (250 مم)
  * - تباعد الكانات الزلزالية (d/4 أو 100 مم)
@@ -24,7 +24,7 @@ import kotlin.math.*
  * - SBC 304 البند 9 (الانحناء)
  * - SBC 304 البند 11 (القص)
  * - SBC 304 البند 12 (أطوال التثبيت)
- * - SBC 304 البند 21 (متطلبات الزلازل)
+ * - إرشاد التطبيق (متطلبات الزلازل)
  * - SBC 304 البند 18.10 (الكمرات العميقة)
  * - SBC 304 البند 8.12 (الكمرات تي الشكل)
  */
@@ -1203,7 +1203,7 @@ class SBCAdvancedBeam {
 
     /**
      * فحص شرط العمود القوي والكمرة الضعيفة (Strong Column - Weak Beam)
-     * حسب SBC 304 البند 21.6
+     * حسب إرشاد التطبيق
      *
      * ΣMnc ≥ (6/5) × ΣMnb
      * حيث:
@@ -1225,7 +1225,7 @@ class SBCAdvancedBeam {
         fy: Double
     ): Triple<Double, Boolean, List<String>> {
         val notes = mutableListOf<String>()
-        notes.add("SBC 304 §21.6: Strong Column - Weak Beam Check")
+        notes.add("Strong Column - Weak Beam Check")
 
         // حساب عزوم الخضوع للكمرات
         // Mnb = As × fy × (d - a/2) / φ
@@ -1234,7 +1234,7 @@ class SBCAdvancedBeam {
         val MnBottom = beamBottomReinforcement * fy * 0.9 * effectiveDepth / 1e6  // kN.m
         val sumMnb = MnTop + MnBottom  // kN.m
 
-        // شرط SBC 304 §21.6: ΣMnc ≥ (6/5) × ΣMnb
+        // شرط ΣMnc ≥ (6/5) × ΣMnb
         val requiredColumnMoment = 1.2 * sumMnb  // (6/5) = 1.2
         val ratio = if (sumMnb > 0) columnSumMoment / requiredColumnMoment else 999.0
         val isSafe = ratio >= 1.0
@@ -1244,7 +1244,7 @@ class SBCAdvancedBeam {
         notes.add("(6/5)×ΣMnb = ${"%.1f".format(requiredColumnMoment)} kN.m")
         notes.add("Ratio ΣMnc/[(6/5)×ΣMnb] = ${"%.2f".format(ratio)} ${if (isSafe) "≥ 1.0 ✓" else "< 1.0 ✗"}")
 
-        // SBC 304 §21.6: إضافة نسب التسليح عند المفصل
+        // إضافة نسب التسليح عند المفصل
         val rhoSum = (beamTopReinforcement + beamBottomReinforcement) / (2 * 250.0 * effectiveDepth) // تقريبي
         notes.add("ρsum at joint face ≈ ${"%.4f".format(rhoSum)}")
 

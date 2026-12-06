@@ -20,7 +20,7 @@ import kotlin.math.*
  * - SBC 304 البند 8 (البلاطات)
  * - SBC 304 البند 8.10 (طريقة التصميم المباشر)
  * - SBC 304 البند 8.4 (البلاطات المقلوبة/البردورية)
- * - SBC 304 البند 21 (متطلبات الزلازل)
+ * - إرشاد التطبيق (متطلبات الزلازل)
  * - SBC 304 البند 8.6 (الثقب)
  * - SBC 304 الجدول 8.10.2.2 (توزيع العزوم)
  */
@@ -52,8 +52,8 @@ class SBCAdvancedSlab {
         private const val HOT_CLIMATE_SHRINKAGE_FACTOR = 1.20    // 20% increase for shrinkage
 
         // SBC 304 Seismic (Section 21) minimum reinforcement ratios
-        private const val SEISMIC_MIN_REIN_RATIO = 0.0025         // SBC 304-21.5.2
-        private const val SEISMIC_MAX_BAR_SPACING = 200.0         // mm, SBC 304-21.5.3
+        private const val SEISMIC_MIN_REIN_RATIO = 0.0025         // app value, no clause number cited
+        private const val SEISMIC_MAX_BAR_SPACING = 200.0         // mm, app value, no clause number cited
 
         // SBC 304 Flat plate minimum thickness (mm) — Table 8.3.1.1
         private const val FLAT_PLATE_MIN_THICKNESS = 200.0
@@ -142,7 +142,7 @@ class SBCAdvancedSlab {
      * @param columnSize Column side dimension (mm) — assumed square
      * @param totalLoad Factored total load (kN/m²)
      * @param exposure Exposure class for cover determination
-     * @param isSeismic Whether seismic provisions apply (SBC §21)
+     * @param isSeismic Whether seismic provisions apply (app guidance, no clause number cited)
      * @param fireRatingHours Fire resistance in hours (0 = not required)
      */
     fun designFlatPlate(
@@ -959,8 +959,8 @@ class SBCAdvancedSlab {
      * SBC 304 Section 21 (equivalent to ACI 18 with Saudi modifications)
      *
      * When seismic load is active:
-     * - Minimum reinforcement ratio increases to 0.0025 (SBC 304-21.5.2)
-     * - Maximum bar spacing reduces to 200 mm (SBC 304-21.5.3)
+     * - Minimum reinforcement ratio increases to 0.0025
+     * - Maximum bar spacing reduces to 200 mm
      * - Additional top reinforcement at supports for moment reversal
      * - Bottom reinforcement must extend into supports
      *
@@ -983,7 +983,7 @@ class SBCAdvancedSlab {
 
         val warnings = designResult.warnings.toMutableList()
         val codeNotes = designResult.codeNotes.toMutableList()
-        codeNotes.add("SBC 304 §21: Seismic Provisions Applied")
+        codeNotes.add("Seismic Provisions Applied")
         codeNotes.add(String.format("Seismic Zone: %s", seismicZone))
 
         val zoneFactor = when (seismicZone.uppercase()) {
@@ -992,14 +992,14 @@ class SBCAdvancedSlab {
             "C" -> SEISMIC_ZONE_C_FACTOR
             "D" -> SEISMIC_ZONE_D_FACTOR
             else -> {
-                warnings.add(String.format("SBC 304 §21: Unknown seismic zone '%s' — defaulting to Zone A", seismicZone))
+                warnings.add(String.format("Unknown seismic zone '%s' — defaulting to Zone A", seismicZone))
                 SEISMIC_ZONE_A_FACTOR
             }
         }
 
-        // SBC 304-21.5.2: Minimum reinforcement ratio for seismic
+        // Minimum reinforcement ratio for seismic
         val seismicMinRatio = max(SEISMIC_MIN_REIN_RATIO, 0.25 * sqrt(fcPrime) / fy)
-        codeNotes.add("SBC 304-21.5.2: Seismic min ρ = %.4f (Zone factor = %.2f)"
+        codeNotes.add("Seismic min ρ = %.4f (Zone factor = %.2f)"
             .format(seismicMinRatio, zoneFactor))
 
         // Check if existing reinforcement meets seismic minimum
@@ -1013,7 +1013,7 @@ class SBCAdvancedSlab {
             val newAs = newBar.first * PI * newBar.second * newBar.second / 4.0
             val newSpacing = min(designResult.barSpacing, SEISMIC_MAX_BAR_SPACING)
 
-            warnings.add("SBC 304-21.5.2: Reinforcement increased for seismic: %.0f → %.0f mm²/m"
+            warnings.add("Reinforcement increased for seismic: %.0f → %.0f mm²/m"
                 .format(designResult.providedReinforcement, newAs))
             codeNotes.add("Seismic upgrade: %d×Φ%.0f mm @ %.0f mm"
                 .format(newBar.first, newBar.second, newSpacing))
@@ -1027,9 +1027,9 @@ class SBCAdvancedSlab {
             )
         }
 
-        // SBC 304-21.5.3: Check maximum spacing
+        // Check maximum spacing
         if (designResult.barSpacing > SEISMIC_MAX_BAR_SPACING) {
-            warnings.add("SBC 304-21.5.3: Spacing reduced from %.0f to %.0f mm for seismic"
+            warnings.add("Spacing reduced from %.0f to %.0f mm for seismic"
                 .format(designResult.barSpacing, SEISMIC_MAX_BAR_SPACING))
             return designResult.copy(
                 barSpacing = SEISMIC_MAX_BAR_SPACING,
@@ -1040,11 +1040,11 @@ class SBCAdvancedSlab {
             )
         }
 
-        // SBC 304-21.5.4: Bottom bars must extend into support by ld
+        // Bottom bars must extend into support by ld
         val db = designResult.barDiameter
         val ldSeismic = max(12.0 * db, (fy * db) / (1.1 * sqrt(fcPrime)) * 20.0 / 25.0)
         val minExtension = max(ldSeismic, span / 4.0)
-        codeNotes.add("SBC 304-21.5.4: Bottom bar min extension into support = %.0f mm"
+        codeNotes.add("Bottom bar min extension into support = %.0f mm"
             .format(minExtension))
 
         return designResult.copy(warnings = warnings, codeNotes = codeNotes)
@@ -1052,7 +1052,7 @@ class SBCAdvancedSlab {
 
     /**
      * حساب التسليح الإضافي للزلازل (Additional seismic reinforcement)
-     * Per SBC 304 §21.5 — top reinforcement at supports for moment reversal
+     * Top reinforcement at supports for moment reversal, app guidance with no clause number cited.
      *
      * @return Additional reinforcement area (mm²/m) required for seismic
      */
@@ -1071,7 +1071,7 @@ class SBCAdvancedSlab {
 
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
-        codeNotes.add("SBC 304 §21.5: Seismic Top Reinforcement Calculation")
+        codeNotes.add("Seismic Top Reinforcement Calculation")
 
         val zoneFactor = when (seismicZone.uppercase()) {
             "A" -> SEISMIC_ZONE_A_FACTOR
@@ -1084,7 +1084,7 @@ class SBCAdvancedSlab {
         val effectiveDepth = slabThickness - exposure.cover - 8.0
         val b = 1000.0
 
-        // SBC 304-21.5.2: Min reinforcement for seismic
+        // Min reinforcement for seismic
         val rhoSeismic = max(SEISMIC_MIN_REIN_RATIO, 0.25 * sqrt(fcPrime) / fy)
         val asRequired = rhoSeismic * b * effectiveDepth * zoneFactor / SEISMIC_ZONE_B_FACTOR
 
