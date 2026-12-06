@@ -426,7 +426,7 @@ fun TankScreen(
                                 ResultRow(stringResource(R.string.tank_wall_reinforcement), res.wallReinforcement.barString)
                             }
                             if (res.wallHorizontalBar.barString.isNotBlank()) {
-                                ResultRow("Wall horizontal / أفقي", res.wallHorizontalBar.barString)
+                                ResultRow(stringResource(R.string.tank_wall_horizontal), res.wallHorizontalBar.barString)
                             }
                             ResultRow(stringResource(R.string.lbl_concrete_volume), "${"%.3f".format(res.concreteVolume)} m³")
                             ResultRow(stringResource(R.string.lbl_steel_indicative), "${"%.1f".format(res.steelWeight)} kg")
@@ -498,8 +498,12 @@ fun TankScreen(
                                         Spacer(Modifier.width(12.dp))
                                         AppText(localizedCheckName(check.name), modifier = Modifier.weight(1f).padding(end = 12.dp), fontSize = AppFontSize.Medium)
                                         if (check.value != 0.0 || check.limit != 0.0) {
+                                            // A row with no located limit carries NaN as its limit: print the value alone, never "NaN".
+                                            val figures = if (check.limit.isNaN()) "%.2f".format(check.value)
+                                                          else "${"%.2f".format(check.value)} / ${"%.2f".format(check.limit)}"
+                                            val withUnit = if (check.unit == "-") figures else "$figures ${check.unit}"
                                             AppText(
-                                                "\u2066${"%.2f".format(check.value)} / ${"%.2f".format(check.limit)} ${check.unit}\u2069",
+                                                "\u2066$withUnit\u2069",
                                                 fontSize = AppFontSize.Small,
                                                 fontWeight = FontWeight.Bold,
                                                 color = markerColor

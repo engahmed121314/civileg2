@@ -7,6 +7,7 @@ import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.TankDesign
 import com.civileg.app.domain.calculations.base.TankResult
 import com.civileg.app.domain.calculations.base.TankSafetyCheck
+import com.civileg.app.domain.calculations.base.upliftRatioNoLimit
 import com.civileg.app.domain.calculations.base.TankType
 import com.civileg.app.domain.entities.CodeReference
 import com.civileg.app.domain.entities.ReinforcementResult
@@ -219,12 +220,7 @@ class ECPTank : TankDesign {
             val tankWeight = concreteVolume * CONCRETE_DENSITY
             val upliftForce = L * B * H * GAMMA_W
             upliftFS = tankWeight / upliftForce
-            // Computed forces stay informational: the 1.25 acceptance limit has no printed source, so no pass/fail is claimed.
-            safetyChecks.add(TankSafetyCheck(
-                "Uplift Safety Factor", upliftFS, 1.25, "-",
-                false, "Weight/buoyancy ratio is computed (groundwater at the surface assumed); the 1.25 acceptance limit is an app value, not a code value",
-                notAssessed = true
-            ))
+            safetyChecks.add(upliftRatioNoLimit(upliftFS))
         }
 
         val isSafe = safetyChecks.none { !it.isSafe && !it.notAssessed }

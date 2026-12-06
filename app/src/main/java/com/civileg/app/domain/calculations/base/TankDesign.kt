@@ -65,3 +65,31 @@ data class TankSafetyCheck(
     /** True when the check could not be assessed from a sourced method (outside scope). It is neither a pass nor a strength failure. */
     val notAssessed: Boolean = false
 ) : Parcelable
+
+/**
+ * The uplift row for the ACI and SBC lanes. The ratio is statics: tank weight over the buoyancy of the displaced
+ * water, groundwater taken at the surface. The acceptance limit is the stability combination the loads code prints:
+ * SBC 301 2.3.2 carries the dead load at 0.9 (Eq. 2.3.2-6, -7) against the uplift at its nominal value, so
+ * FS >= 1/0.9 = 1.111. Both lanes are SBC designs and both take their combinations from SBC 301.
+ */
+internal fun upliftCheck(ratio: Double): TankSafetyCheck = TankSafetyCheck(
+    "Uplift Safety Factor", ratio, 1.0 / 0.9, "-",
+    isSafe = ratio >= 1.0 / 0.9,
+    description = "Tank weight over the buoyancy of the displaced water, groundwater at the surface; " +
+        "SBC 301 2.3.2 carries the dead load at 0.9 against the uplift at its nominal value, so FS >= 1/0.9 = 1.111"
+)
+
+/**
+ * The uplift row for the ECP lane. Same ratio, no limit: the ECP 203-2025 print gives no flotation factor. Its
+ * stability limit state (3-1-4, printed 3-5) requires a sufficient safety factor and prints no value, so the ratio
+ * is shown alone, the limit is NaN, and the row judges nothing. It is not an app value: the row says what the print
+ * does and does not carry.
+ */
+internal fun upliftRatioNoLimit(ratio: Double): TankSafetyCheck = TankSafetyCheck(
+    "Uplift Safety Factor", ratio, Double.NaN, "-",
+    isSafe = false,
+    description = "Tank weight over the buoyancy of the displaced water, groundwater at the surface; " +
+        "the ECP 203-2025 print carries no flotation factor (the stability limit state, 3-1-4 printed 3-5, " +
+        "requires a sufficient safety factor and prints no value)",
+    notAssessed = true
+)
