@@ -56,7 +56,8 @@ class WaffleSBCSourceTest {
             // A path that issues no flexural design reports NONE. It must not hand back a zeroed result
             // with isSafe=false, which a consumer reads as a failed design.
             assertNull("no flexural design is issued on this path", r.flexureResult)
-            assertFalse(r.shearCheck.assessed)
+            assertFalse("no shear check ran, so isSafe carries no verdict", r.shearCheck.assessed)
+            assertFalse("no deflection check ran, so isSafe carries no verdict", r.deflectionCheck.assessed)
             assertNull(r.punchingShearCheck)
             assertEquals(0,r.reinforcementLayout.bottomBars.numberOfBars)
             assertEquals(0.0,r.concreteVolume,0.0)

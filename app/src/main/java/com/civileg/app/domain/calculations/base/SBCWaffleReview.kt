@@ -76,7 +76,7 @@ object SBCWaffleReview {
             slabType = slab,
             flexureResult = null,
             shearCheck = ShearCheckResult(isSafe = false, assessed = false, notAssessedReason = "The shear check needs Mu and Vu at one section from an analysis; none is supplied"),
-            deflectionCheck = DeflectionCheckResult(isSafe = false, message = "The deflection check needs a serviceability analysis; none is supplied"),
+            deflectionCheck = DeflectionCheckResult(isSafe = false, assessed = false, message = "The deflection check needs a serviceability analysis; none is supplied"),
             punchingShearCheck = null,
             reinforcementLayout = ReinforcementLayout(emptyBars, emptyBars, null, emptyList()),
             concreteVolume = 0.0, formworkArea = 0.0, inventoryAnalysis = null, postTensionCalculations = null,

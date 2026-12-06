@@ -1809,9 +1809,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
                     ResultRow("Allowable", "%.2f mm".format(r.deflectionCheck.allowableDeflection))
                     ResultRow("Ratio", "%.2f".format(r.deflectionCheck.ratio), bold = true)
                     ResultRow("Check passed?", if (r.deflectionCheck.isSafe) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
-                } else {
-                    ResultRow("Check passed?", "\u2066No / \u2067لا\u2069\u2069", bold = true)
                 }
+                // No calculated deflection means no check ran, so no verdict is printed: the note below
+                // carries the reason. Reading the placeholder as a failure is the defect this replaces.
                 if (r.deflectionCheck.message.isNotBlank()) ResultRow("Note", r.deflectionCheck.message)
             }
         }
