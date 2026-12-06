@@ -1533,6 +1533,15 @@ private fun androidx.compose.foundation.lazy.LazyListScope.settlementContent(
 
 // ───────────────────────────── Advanced slab (ECP/SBC/ACI) ─────────────────────────────
 
+/**
+ * Edges offered for a ribbed (Hordi) span. A fixed edge is left out because the rib engine cannot
+ * honour one: it refuses the span by name rather than designing a different support condition, and
+ * the refusal stays in the engine as the backstop for any other route into it (a stale selection
+ * carried over when the kind is switched).
+ */
+internal fun edgeOptionsForRibbedSpan(): List<EdgeCondition> =
+    EdgeCondition.entries.filter { it != EdgeCondition.FIXED }
+
 private enum class SlabKind(val title: String, val titleAr: String) {
     SOLID("Solid", "مصمتة"),
     ONE_WAY("One-Way", "أحادية الاتجاه"),
@@ -1753,7 +1762,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
         item {
             AppText(AdvancedLocale.loc("\u2066Edges (all four) / \u2067الأطراف\u2069\u2069"), style = MaterialTheme.typography.bodySmall)
             CodeChips(
-                options = EdgeCondition.entries.toList(),
+                options = if (form.slabKind == SlabKind.HORDI) edgeOptionsForRibbedSpan() else EdgeCondition.entries.toList(),
                 selected = form.slEdge,
                 label = { it.name },
                 onSelected = { form.slEdge = it }
