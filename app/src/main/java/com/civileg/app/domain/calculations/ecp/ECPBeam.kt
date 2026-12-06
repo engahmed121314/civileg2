@@ -320,7 +320,7 @@ class ECPBeam : BeamDesign {
         } else {
             "Ln/t = ${"%.1f".format(actualRatio)} vs Table 4-10 limit ${"%.1f".format(allowableRatio)} (basic $basicRatio, Eq 4-81 factor ${"%.3f".format(eq481)})"
         }
-        return DeflectionCheckResult(
+        return DeflectionCheckResult(assessed = true, 
             calculatedDeflection = 0.0,   // no deflection is computed by the table method
             allowableDeflection = 0.0,
             ratio = ratio,

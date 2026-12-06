@@ -688,7 +688,7 @@ class ECPAdvancedSlab {
         val allowableTotal = spanMm / 250.0 // Eq 4-78, total deflection after finishes
 
         fun notAssessed(reason: String) = DeflectionOutcome(
-            DeflectionCheckResult(
+            DeflectionCheckResult(assessed = false, 
                 immediateDeflection = 0.0,
                 longTermDeflection = 0.0,
                 calculatedDeflection = 0.0,
@@ -750,7 +750,7 @@ class ECPAdvancedSlab {
         r.liveLimitMm?.let { parts.add("live ${fmt(r.liveOnlyMm)} mm vs L/360 = ${fmt(it)} mm") }
         r.incrementalMm?.let { parts.add("incremental ${fmt(it)} mm vs ${fmt(r.incrementalLimitMm ?: 0.0)} mm") }
         return DeflectionOutcome(
-            DeflectionCheckResult(
+            DeflectionCheckResult(assessed = true, 
                 immediateDeflection = r.totalImmediate.deflectionMm,
                 longTermDeflection = r.totalMm,
                 calculatedDeflection = r.totalMm,
@@ -830,7 +830,7 @@ class ECPAdvancedSlab {
         
         val ratio = deltaLongTerm / allowableDeflection
         
-        return DeflectionCheckResult(
+        return DeflectionCheckResult(assessed = true, 
             immediateDeflection = deltaImmediate,
             longTermDeflection = deltaLongTerm,
             calculatedDeflection = deltaLongTerm,

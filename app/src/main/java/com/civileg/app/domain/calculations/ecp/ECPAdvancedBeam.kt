@@ -708,7 +708,7 @@ class ECPAdvancedBeam {
         )
 
         // ── الانحراف غير حرج للكمرات العميقة ──
-        val deflectionResult = DeflectionCheckResult(
+        val deflectionResult = DeflectionCheckResult(assessed = false, 
             immediateDeflection = 0.0,
             longTermDeflection = 0.0,
             calculatedDeflection = 0.0,
@@ -1238,7 +1238,7 @@ class ECPAdvancedBeam {
             deflectionWarnings.add("الانحراف يتجاوز الحد المسموح بنسبة ${"%.0f".format((ratio - 1) * 100)}%")
         }
 
-        return DeflectionCheckResult(
+        return DeflectionCheckResult(assessed = true, 
             immediateDeflection = immediate,
             longTermDeflection = longTerm,
             calculatedDeflection = longTerm,

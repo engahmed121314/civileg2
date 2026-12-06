@@ -164,7 +164,7 @@ internal object SBCPostTensionedSlab {
             slabType = slab,
             flexureResult = flexure,
             shearCheck = SBCSlabCommon.shearResult(vu, phiVc, dShear, shearFail),
-            deflectionCheck = DeflectionCheckResult(
+            deflectionCheck = DeflectionCheckResult(assessed = false, 
                 ratio = 0.0,
                 isSafe = true,
                 message = "NOT ASSESSED, deflection calculation (24.2) required; balanced load ${f(wBal, 2)} kN/m2, elastic camber ${f(camber, 2)} mm",

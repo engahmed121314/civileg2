@@ -1,5 +1,7 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.domain.calculations.utils.deflectionVerdict
+
 import com.civileg.app.ui.responsive.dimens
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.semantics.Role
@@ -1804,11 +1806,12 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
             ResultCard("\u2066Deflection / \u2067الترخيم\u2069\u2069") {
                 // One deflection number, or the reason there is none. A refused calculation shows its reason here
                 // instead of a ratio, so the card can never read as a check that ran and passed.
-                if (r.deflectionCheck.calculatedDeflection > 0.0) {
+                val verdict = deflectionVerdict(r.deflectionCheck)
+                if (verdict != null) {
                     ResultRow("Calculated", "%.2f mm".format(r.deflectionCheck.calculatedDeflection), bold = true)
                     ResultRow("Allowable", "%.2f mm".format(r.deflectionCheck.allowableDeflection))
                     ResultRow("Ratio", "%.2f".format(r.deflectionCheck.ratio), bold = true)
-                    ResultRow("Check passed?", if (r.deflectionCheck.isSafe) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
+                    ResultRow("Check passed?", if (verdict) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
                 }
                 // No calculated deflection means no check ran, so no verdict is printed: the note below
                 // carries the reason. Reading the placeholder as a failure is the defect this replaces.

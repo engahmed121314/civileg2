@@ -828,7 +828,7 @@ class ACIAdvancedSlab {
         val deltaAllow = spanM * 1000.0 / 240.0  // mm, ACI 24.2.2 L/240 on the span in millimetres
         val ratio = deltaLongTerm / deltaAllow.coerceAtLeast(0.1)
 
-        return DeflectionCheckResult(
+        return DeflectionCheckResult(assessed = true, 
             immediateDeflection = deltaImmediate,
             longTermDeflection = deltaLongTerm,
             calculatedDeflection = deltaLongTerm,

@@ -262,7 +262,7 @@ class ACIBeam : BeamDesign {
         
         // No deflection in mm is computed: 9.3.1.1 permits omitting the calculation when the depth limit is met,
         // so the verdict is the span/depth ratio and the calculated field stays 0 instead of an invented number.
-        return DeflectionCheckResult(
+        return DeflectionCheckResult(assessed = true, 
             calculatedDeflection = 0.0,
             allowableDeflection = allowableDeflection,
             ratio = ratio,

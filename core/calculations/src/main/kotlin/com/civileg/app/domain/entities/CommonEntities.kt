@@ -14,10 +14,11 @@ data class DeflectionCheckResult(
     val allowableDeflection: Double = 0.0,
     val ratio: Double = 0.0,
     val isSafe: Boolean = true,
-    /** FALSE when no deflection check ran for this member, so isSafe carries no verdict. A consumer must
-     *  not read isSafe as a failure when this is false; the message says why the check did not run.
-     *  Defaults TRUE so engines that compute a deflection and return it are unchanged. */
-    val assessed: Boolean = true,
+    /** Whether a deflection check actually ran for this member. REQUIRED, with no default: a field that
+     *  claims a check was performed may not answer yes because nobody said anything, and a default of
+     *  false only moves the silence. Every engine states its answer where it builds the result. FALSE
+     *  means isSafe carries no verdict, and the message says why the check did not run. */
+    val assessed: Boolean,
     val message: String = "",
     val recommendation: String = "",
     val warnings: List<String> = emptyList()
