@@ -29,7 +29,7 @@ object BeamShearCodeReview {
         }
         val av=legs*PI*diameterMm*diameterMm/4.0
         val avPerMm=av/spacingMm
-        val basis=when(code){DesignCode.ECP->"ECP203-2020";DesignCode.ACI->"ACI318M-14";DesignCode.SBC->"SBC304-CR-2018"}
+        val basis=when(code){DesignCode.ECP->"ECP203-2025";DesignCode.ACI->"ACI318M-14";DesignCode.SBC->"SBC304-CR-2018"}
         val capacity:Double
         if(code==DesignCode.ECP) {
             val vc=0.12*sqrt(fcu/1.5)*width*effectiveDepth/1000
