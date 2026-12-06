@@ -87,4 +87,16 @@ class PileDrawingSummaryTest {
         //   demand per pile = 513.889 + 445.321 = 959.209 kN; ratio = 959.209 / 207.345 = 4.62615
         assertEquals(4.62615, s.utilizationRatio, 1e-4)
     }
+
+    @Test
+    fun theStripNamesTheCodeTheSheetHeaderNames() {
+        // The header prints foundationCodeTitle(code); the strip's CODE line is printed by
+        // DrawingUtils only when designCodeLabel is not blank, so a blank label meant the sheet said the
+        // edition in one place and nothing in the other.
+        assertEquals("ECP 203-2025", pileDrawingSummary(result).designCodeLabel)
+        val sbc = com.civileg.app.domain.calculations.sbc.SBCPileFoundation().designPile(PileInput())
+        assertEquals("SBC 304-CR-2018", pileDrawingSummary(sbc).designCodeLabel)
+        val aci = com.civileg.app.domain.calculations.aci.ACIPileFoundation().designPile(PileInput())
+        assertEquals("ACI 318 (edition not verified)", pileDrawingSummary(aci).designCodeLabel)
+    }
 }
