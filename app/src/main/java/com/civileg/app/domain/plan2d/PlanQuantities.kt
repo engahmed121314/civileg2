@@ -78,7 +78,9 @@ class PlanQuantities(private val engine: CalculatorEngine) {
                     val res = ftgCache.getOrPut(t.id) { runCatching { designFooting(t) } }
                     res.onFailure { addFailure(failures, t.name, it) }
                     val r = res.getOrNull() ?: continue
-                    val entries = runCatching { BbsGenerator.generateFootingBbs(mark, r) }
+                    // The isolated-footing schedule keeps the 75 mm cover it has always cut to: the cover
+                    // its design actually used is a separate fix, so the bar lengths here do not move.
+                    val entries = runCatching { BbsGenerator.generateFootingBbs(mark, r, 75.0) }
                         .onFailure { addFailure(failures, t.name, it) }.getOrNull() ?: continue
                     val boq = BoqEstimator.footingRows(r, mark)
                     bbs += entries
