@@ -3927,8 +3927,7 @@ object PdfDrawingGenerator {
         devLength: Double,
         lapLength: Double,
         weightPerM: Double,
-        codeName: String,
-        isSafe: Boolean
+        codeName: String
     ): Bitmap {
         val W = 800; val H = 800
         val (bitmap, canvas) = createCanvas(W, H)
