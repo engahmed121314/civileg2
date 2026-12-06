@@ -220,23 +220,31 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
      * The order is fixed: read the root bounds, resolve the target to prove it is there, wait for idle, re-fetch the
      * node, read its bounds and its OnClick from that node, invoke. The node is never held from an earlier fetch: one
      * fetched before a scroll or a recomposition can be a node that has since left the tree, and invoking its OnClick
-     * then drives the screen it was replaced by. The wait for idle is not optional either - the framework's
-     * performSemanticsAction idles before invoking and a captured OnClick does not, so leaving it out taps a screen
-     * that is still settling, which is what the device run of 2c00b4e3f died on.
+     * then drives the screen it was replaced by.
+     *
+     * The invoke goes through the interaction's performSemanticsAction, never the action captured off a node. That is
+     * not a detail of style: performSemanticsAction idles and marshals the action onto the UI thread, and calling a
+     * captured OnClick runs it on the instrumentation test thread. A click handler that only writes snapshot state
+     * survives that; NavController.navigate does not. It created the back stack entry and left it INITIALIZED with the
+     * screen unchanged, which is what killed four device runs - design_hub three times through this path, then column
+     * once the nav tap had been moved to the framework. The nav tap is not enough on its own: every tap that navigates
+     * has to go this way.
      */
-    private fun clickNode(resolve: () -> SemanticsNode?, what: String): Boolean {
+    private fun clickNode(resolve: () -> SemanticsNodeInteraction?, what: String): Boolean {
         val root = runCatching { rule.onRoot().fetchSemanticsNode().boundsInRoot }.getOrNull()
         if (runCatching(resolve).getOrNull() == null) {
             failures += what + ": the target was not on screen when its click was due"
             return false
         }
-        // The wait for idle that the framework used to provide. performSemanticsAction idles before it invokes; calling
-        // a captured OnClick does not, and without this the tap landed on a screen that was still settling - the nav
-        // tap of ColumnSample fired about 200 ms after resume and the run died on a nav lifecycle crash that read like
-        // a race in the app. The node is re-fetched after the wait, so what runs is the node that is there once the
-        // tree is quiet, and its bounds and OnClick are read from that node, not from the one resolved before it.
+        // Idle, then re-resolve, so what runs is the target that is there once the tree is quiet, and its bounds and
+        // OnClick are read from that one and not from the one resolved before the wait.
         rule.waitForIdle()
-        val node = runCatching(resolve).getOrNull()
+        val target = runCatching(resolve).getOrNull()
+        if (target == null) {
+            failures += what + ": the target was not on screen when its click was due"
+            return false
+        }
+        val node = runCatching { target.fetchSemanticsNode() }.getOrNull()
         if (node == null) {
             failures += what + ": the target was not on screen when its click was due"
             return false
@@ -254,12 +262,15 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
                 return false
             }
         }
-        val action = node.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick)?.action
-        if (action == null) {
+        if (node.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick) == null) {
             failures += what + ": node " + describeNode(node) + " carries no OnClick action, so nothing was clicked"
             return false
         }
-        val threw = runCatching { action.invoke() }.exceptionOrNull()
+        // The framework's own click: it idles, re-fetches and invokes on the UI thread. A captured action.invoke()
+        // here ran on the test thread and left every navigation it triggered one state short of CREATED.
+        val threw = runCatching {
+            target.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        }.exceptionOrNull()
         if (threw != null) {
             failures += what + ": the OnClick action on " + describeNode(node) + " threw " +
                 threw.javaClass.simpleName + ": " + (threw.message ?: "no message")
@@ -317,7 +328,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
             notes += what + ": performScrollTo on " + m.description + " failed: " +
                 (scrollProblem.message ?: scrollProblem.javaClass.simpleName)
         }
-        return clickNode({ target.fetchSemanticsNode() }, what + " (" + m.description + ")")
+        return clickNode({ target }, what + " (" + m.description + ")")
     }
     /** Short upward swipe of the page scroller (30% of the viewport) so LazyColumn items are never skipped between two reads. */
     fun smallUp() {
@@ -358,7 +369,11 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         // Resolved once to name the candidates and record the choice, then re-resolved inside clickNode, so the node
         // whose action runs is the node on screen at that moment and not the one this line saw.
         if (pickLabelTarget(m, true) == null) return false
-        return clickNode({ pickLabelTarget(m, false) }, "tap (" + m.description + ")")
+        return clickNode({
+            pickLabelTarget(m, false)?.let { n ->
+                rule.onAllNodes(SemanticsMatcher("the chosen node") { it.id == n.id }).onFirst()
+            }
+        }, "tap (" + m.description + ")")
     }
 
     /**
