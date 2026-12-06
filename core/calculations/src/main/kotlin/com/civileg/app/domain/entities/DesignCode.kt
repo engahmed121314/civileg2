@@ -5,11 +5,12 @@ import kotlinx.parcelize.Parcelize
 
 @Parcelize
 enum class DesignCode(val displayName: String, val version: String) : Parcelable {
-    // The version text is shown in headers and exports. It names the code family only: no edition is claimed
-    // unless a particular check is individually verified against the supplied edition (stated beside that check).
-    ECP("Egyptian Code", "ECP 203 (edition not verified)"),
-    ACI("American Code", "ACI 318 (edition not verified)"),
-    SBC("Saudi Code", "SBC 304 (edition not verified)");
+    // The version text is shown in headers and exports. It names the code family only: editions live in the
+    // per-check citations, which state the verified edition beside each check (a blanket edition here would
+    // claim it for checks that are not verified against it).
+    ECP("Egyptian Code", "ECP 203"),
+    ACI("American Code", "ACI 318"),
+    SBC("Saudi Code", "SBC 304");
 
     fun getDeadLoadFactor(): Double = when(this) {
         ECP -> 1.4

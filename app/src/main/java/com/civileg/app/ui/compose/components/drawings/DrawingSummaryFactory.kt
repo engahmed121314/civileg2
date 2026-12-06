@@ -107,7 +107,7 @@ fun flatSlabDrawingSummary(
         codeAcceptanceComplete = result.notAssessedReason == null && result.codeNotes.none { it.contains("NOT ASSESSED", ignoreCase = true) },
         punchingShearRatio = if (result.punchingShearVc > 0.0) result.punchingShearVu / result.punchingShearVc else 0.0,
         deflectionRatio = if (result.allowableDeflection > 0.0) result.deflection / result.allowableDeflection else 0.0,
-        designCodeLabel = if (designCode == com.civileg.app.domain.entities.DesignCode.ECP) "ECP 203-2025" else designCode.version
+        designCodeLabel = designCode.version
     )
 
 fun stairDrawingSummary(result: CalculatorEngine.StairResult): DrawingResultSummary =
@@ -190,11 +190,7 @@ fun hordiSlabDrawingSummary(
  * Foundation engines (footing, combined, strap, pile) cite ECP 203-2025 and SBC 304-CR-2018 clause by clause on their steps;
  * other clauses are not compared. Other codes keep the shared family label (no edition claimed).
  */
-fun foundationCodeTitle(code: com.civileg.app.domain.entities.DesignCode): String = when (code) {
-    com.civileg.app.domain.entities.DesignCode.ECP -> "ECP 203-2025"
-    com.civileg.app.domain.entities.DesignCode.SBC -> "SBC 304-CR-2018"
-    else -> code.version
-}
+fun foundationCodeTitle(code: com.civileg.app.domain.entities.DesignCode): String = code.version
 
 /** Status-box wording: the edition plus the fact that only the clauses named on the steps are checked. */
 fun foundationCodeStatus(code: com.civileg.app.domain.entities.DesignCode): String = when (code) {
