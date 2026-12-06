@@ -31,6 +31,34 @@ class ECPFlatSlabOuterSectionTest {
     private fun rows(vu: Double, position: ColumnPosition, edge: Double?) =
         engine.outerSectionRows(vu, 219.0, 105.0, 400.0, 400.0, 1.0, rootF, 400.0, 400.0, position, edge).rows
 
+    /**
+     * Item 6 of 4-2-2-3 puts the stud zone's extension on the column axes: at least one-sixth of
+     * the larger bay, at most one-quarter of the smaller. On the DXF panel (6000 x 7500, 400 column, s = 105) the
+     * floor is 7500/6 = 1250 mm from the axis, which is 200 + 10 x 105, so ten rows, and the ceiling of 6000/4 =
+     * 1500 is not binding. The floor is a step, not a fit, so it is pinned either side: at 7400 the floor is 1233 and
+     * ten rows still clear it, at 7600 it is 1267 and the count goes to eleven.
+     */
+    @Test
+    fun `item 6 sets the stud zone on the larger bay and the count steps with the bay length`() {
+        val at7500 = engine.outerSectionRows(
+            846.1, 219.0, 105.0, 400.0, 400.0, 1.0, rootF, 400.0, 400.0, ColumnPosition.INTERIOR, null, 7500.0, 6000.0
+        )
+        assertEquals("ten rows reach the sixth of the larger bay", 10, at7500.rows)
+        assertEquals(200.0 + 10 * 105.0, at7500.reachMm, 1e-9)
+        assertEquals(7500.0 / 6.0, at7500.minReachMm!!, 1e-9)
+        assertEquals(6000.0 / 4.0, at7500.maxReachMm!!, 1e-9)
+
+        val below = engine.outerSectionRows(
+            846.1, 219.0, 105.0, 400.0, 400.0, 1.0, rootF, 400.0, 400.0, ColumnPosition.INTERIOR, null, 7400.0, 6000.0
+        )
+        assertEquals("at 7400 the floor is 1233 and ten rows still clear it", 10, below.rows)
+
+        val above = engine.outerSectionRows(
+            846.1, 219.0, 105.0, 400.0, 400.0, 1.0, rootF, 400.0, 400.0, ColumnPosition.INTERIOR, null, 7600.0, 6000.0
+        )
+        assertEquals("at 7600 the floor is 1267 and the count steps to eleven", 11, above.rows)
+    }
+
     @Test
     fun `interior outline on the same demand needs six rows`() {
         assertEquals(6, engine.outerSectionLines(1500.0, 219.0, 105.0, 400.0, 400.0, 1.0, rootF, 400.0, 400.0))
