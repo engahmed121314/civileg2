@@ -226,7 +226,7 @@ class ECPShearWall : ShearWallDesign {
         } else {
             safetyChecks.add(ShearWallSafetyCheck(
                 "Cross ties not required ($crossTieClause)",
-                rhoVProv * 100.0, 1.0, "%", true))
+                rhoVProv * 100.0, 1.0, "%", rhoVProv * 100.0 <= 1.0))
         }
         if (thicknessRuleApplies(input)) {
             val hu = input.clearHeight

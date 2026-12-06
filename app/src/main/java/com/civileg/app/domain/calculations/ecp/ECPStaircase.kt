@@ -448,7 +448,7 @@ class ECPStaircase : StaircaseDesign {
             safetyChecks.add(StairSafetyCheck(
                 name = "Shear (concrete-only, Eq. 4-29)",
                 value = adjustedShear, limit = concreteShearCapacity, unit = "kN/m",
-                isSafe = true,
+                isSafe = (Vu / 1000.0) <= concreteShearCapacity,
                 description = "ECP 203-2025 Eq. 4-29 + §4-2-2-1-6(د)(1) + §4-2-2-2: slabs designed on concrete-only shear basis"
             ))
         } else {
@@ -461,7 +461,7 @@ class ECPStaircase : StaircaseDesign {
             safetyChecks.add(StairSafetyCheck(
                 name = "Shear (concrete-only, Eq. 4-29)",
                 value = adjustedShear, limit = concreteShearCapacity, unit = "kN/m",
-                isSafe = false,
+                isSafe = (Vu / 1000.0) <= concreteShearCapacity,
                 description = "ECP 203-2025 Eq. 4-29 + §4-2-2-2: Vu exceeds concrete-only capacity — increase waist thickness (links not permitted in slabs)"
             ))
         }

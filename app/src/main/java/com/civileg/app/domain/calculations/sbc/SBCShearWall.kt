@@ -406,7 +406,7 @@ class SBCShearWall : ShearWallDesign {
         return if (ordinary) {
             SbcShear(rebar, ShearWallSafetyCheck("Wall shear Vu <= phi Vn ($label 11.5.4)", vu, phiVn, "kN", !fails), note, null)
         } else if (fails) {
-            SbcShear(rebar, ShearWallSafetyCheck("Wall shear Vu <= phi Vn ($label 18.10.4)", vu, phiVn, "kN", false), note, null)
+            SbcShear(rebar, ShearWallSafetyCheck("Wall shear Vu <= phi Vn ($label 18.10.4)", vu, phiVn, "kN", !fails), note, null)
         } else {
             SbcShear(rebar, null, note,
                 "Wall shear (SBC 304 18.10.4 / 21.2.4.1): passes with phi = 0.75 but phi = 0.60 applies if Vn is below the shear at Mn; flexure is not checked here, so no phi is fixed")
