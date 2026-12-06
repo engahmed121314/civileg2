@@ -85,8 +85,12 @@ class TankSampleUiTest {
             k.setField("Height (m)", "3.5")
             k.setField("Steel fy (MPa)", "400")
             design("3")
+            // The hoop is designed to the water-retaining minimum and to the service-stress limit, so the
+            // wall row moved from 9Ø14 to 9Ø10 and the vertical from 10 per metre to 9, and the three rows
+            // that carry those two rules now print on this page.
             k.expect("3", "Utilization of assessed checks",
-                "300 mm", "450 mm", "31.4 kN/m²", "9Ø14",
+                "300 mm", "450 mm", "31.4 kN/m²", "9Ø10",
+                "Service Steel Stress (Crack)", "Hoop Bar Diameter", "Hoop Bar Spacing",
                 "Base One-Way Shear", "78.38 / 280.49")
             k.expectAbsent("3", "Wall Shear")
         }
