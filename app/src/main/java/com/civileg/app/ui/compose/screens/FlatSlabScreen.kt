@@ -628,6 +628,12 @@ item {
                                     midBotRebar = res.middleStripBotRebar,
                                     isSafe = res.isSafe, notAssessed = res.notAssessedReason != null, panelType = panelType,
                                     designCode = runCatching { DesignCode.valueOf(designCode) }.getOrDefault(DesignCode.ECP),
+                                    // The method the numbers were computed with, in the words strings.xml uses:
+                                    // with EFM selected the sheet says EFM is not implemented and DDM was used.
+                                    methodLabel = stringResource(
+                                        if (designMethod == DesignMethod.EFM) R.string.flat_slab_method_efm_not_implemented
+                                        else R.string.flat_slab_method_ddm
+                                    ),
                                     bbsEntries = flatSlabBbsEntries,
                                     viewMode = selectedViewMode,
                                     resultSummary = flatSlabDrawingSummary(res, runCatching { DesignCode.valueOf(designCode) }.getOrDefault(DesignCode.ECP)).let { sm ->
@@ -680,6 +686,12 @@ item {
                                     midBotRebar = res.middleStripBotRebar,
                                     isSafe = res.isSafe, notAssessed = res.notAssessedReason != null, panelType = panelType,
                                     designCode = runCatching { DesignCode.valueOf(designCode) }.getOrDefault(DesignCode.ECP),
+                                    // The method the numbers were computed with, in the words strings.xml uses:
+                                    // with EFM selected the sheet says EFM is not implemented and DDM was used.
+                                    methodLabel = stringResource(
+                                        if (designMethod == DesignMethod.EFM) R.string.flat_slab_method_efm_not_implemented
+                                        else R.string.flat_slab_method_ddm
+                                    ),
                                     bbsEntries = flatSlabBbsEntries,
                                     resultSummary = flatSlabDrawingSummary(res, runCatching { DesignCode.valueOf(designCode) }.getOrDefault(DesignCode.ECP)).let { sm ->
                                         // On the sheet, STEEL reads as the scheduled total so it matches the BBS

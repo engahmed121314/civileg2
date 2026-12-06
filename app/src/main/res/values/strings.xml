@@ -3723,4 +3723,6 @@
     <string name="qt_tool_plaster_paint_sub">Plaster and paint quantities</string>
     <string name="qt_group_design_title">Design quick tools</string>
     <string name="qt_group_site_title">Site and quantity tools</string>
+    <string name="flat_slab_method_ddm">Direct Design Method</string>
+    <string name="flat_slab_method_efm_not_implemented">Direct Design Method - Equivalent Frame Method (EFM) is not implemented; DDM used</string>
 </resources>
