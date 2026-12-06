@@ -52,8 +52,19 @@ object BeamShearCodeReview {
             maximum("Maximum section shear",demandKn,vmax,"kN","22.5.1/22.5.10","Increase web width/effective depth or concrete strength; do not rely on more links alone")
             val requiredVs=maxOf(0.0,demandKn/0.75-vc)
             val maxSpacing=if(maxOf(requiredVs,vs)<=0.33*sqrt(fc)*width*effectiveDepth/1000)minOf(effectiveDepth/2,600.0) else minOf(effectiveDepth/4,300.0)
-            maximum("Vertical-link longitudinal spacing",spacingMm,maxSpacing,"mm","Table9.7.6.2.2","Reduce adopted spacing to computed maximum")
-            if(demandKn>0.5*0.75*vc) minimum("Web steel per unit length",avPerMm,maxOf(0.062*sqrt(fc),0.35)*width/minOf(fy,420.0),"mm2/mm","Table9.6.3.3","Increase link area/legs or reduce spacing")
+            val linksRequired=demandKn>0.5*0.75*vc
+            if(linksRequired) {
+                maximum("Vertical-link longitudinal spacing",spacingMm,maxSpacing,"mm","Table9.7.6.2.2","Reduce adopted spacing to computed maximum")
+                minimum("Web steel per unit length",avPerMm,maxOf(0.062*sqrt(fc),0.35)*width/minOf(fy,420.0),"mm2/mm","Table9.6.3.3","Increase link area/legs or reduce spacing")
+            } else {
+                // At or below half phiVc no clause requires shear reinforcement, so the links kept on the
+                // drawing are a nominal provision: the spacing is a construction default held under the
+                // ceiling of Table 9.7.6.2.2, not a designed value. Printing it as a designed-spacing row
+                // reads as a computed answer to a question the design never asked.
+                maximum("Link spacing (nominal provision)",spacingMm,maxSpacing,"mm",
+                    "No shear reinforcement is required at this demand, so the links are a nominal provision and this spacing is a construction default, not a designed value",
+                    "Reduce adopted spacing to the ceiling")
+            }
         }
         maximum("Adopted-link shear resistance",demandKn,capacity,"kN",if(code==DesignCode.ECP)"4-30/4-34" else "22.5.10.5.3","Increase links or section within maximum-shear limit, then recalculate")
         val unresolved=buildList {
