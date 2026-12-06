@@ -3788,6 +3788,13 @@ class CalculatorEngine @Inject constructor(
         code: DesignCode
     ): List<CalculationStep> {
         val ref = codeNoteRef(code)
+        // Flexure runs by a different route in each engine (strain compatibility for ECP, a phi-reduced nominal
+        // moment for ACI and SBC). When the engine could not run it, the row says what is missing instead of showing
+        // a capacity of zero and telling the engineer to add steel: a check that did not run is not a failure.
+        val flexureNotRun = res.unassessed.firstOrNull { it.startsWith("Flexure") }
+        val flexureAssessed = res.compressionDepth.isFinite() && flexureNotRun == null
+        val flexureFormula = ShearWallStepText.flexuralDemand(code)
+        val verticalFormula = ShearWallStepText.verticalSteel(code, flexureAssessed)
         return listOf(
             CalculationStep(
                 stepNumber = 1, title = "Slenderness",
@@ -3799,15 +3806,26 @@ class CalculatorEngine @Inject constructor(
             ),
             CalculationStep(
                 stepNumber = 2, title = "Flexural Demand",
-                formula = "Mu ≤ φMn",
-                formulaWithValues = "Mu = ${"%.1f".format(input.bendingMoment)} kN·m vs φMn = ${"%.1f".format(res.momentCapacity)} kN·m",
-                result = if (res.flexuralOk) "OK" else "Increase reinforcement", unit = "kN·m",
+                formula = flexureFormula,
+                formulaWithValues = if (flexureAssessed)
+                    "Mu = ${"%.1f".format(input.bendingMoment)} kN·m vs ${if (code == DesignCode.ECP) "Mn" else "φMn"} = ${"%.1f".format(res.momentCapacity)} kN·m"
+                else
+                    "Mu = ${"%.1f".format(input.bendingMoment)} kN·m; the engine computed no moment capacity for this wall",
+                result = when {
+                    !flexureAssessed -> flexureNotRun ?: "the flexure check did not run"
+                    res.flexuralOk -> "OK"
+                    else -> "Increase reinforcement"
+                }, unit = "kN·m",
                 codeReference = ref, isPass = res.flexuralOk,
-                status = if (res.flexuralOk) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
+                status = when {
+                    !flexureAssessed -> StepStatus.WARNING
+                    res.flexuralOk -> StepStatus.CHECK_PASS
+                    else -> StepStatus.CHECK_FAIL
+                }
             ),
             CalculationStep(
                 stepNumber = 3, title = "Vertical Reinforcement",
-                formula = "As = M / (0.87fy·j·d)",
+                formula = verticalFormula,
                 formulaWithValues = "As = ${"%.0f".format(res.verticalReinforcement.requiredArea)} mm² → ${res.verticalReinforcement.barString}",
                 result = res.verticalReinforcement.barString, unit = "mm²",
                 codeReference = ref
