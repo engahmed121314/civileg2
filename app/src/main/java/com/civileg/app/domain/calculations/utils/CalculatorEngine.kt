@@ -3830,14 +3830,27 @@ class CalculatorEngine @Inject constructor(
                 result = res.verticalReinforcement.barString, unit = "mm²",
                 codeReference = ref
             ),
-            CalculationStep(
-                stepNumber = 4, title = "Shear Demand",
-                formula = "Vu ≤ Vc + Vs",
-                formulaWithValues = "Vu = ${"%.1f".format(input.shearForce)} kN vs Vn = ${"%.1f".format(res.shearCapacity)} kN",
-                result = if (res.shearOk) "OK" else "Increase horizontal steel", unit = "kN",
-                codeReference = ref, isPass = res.shearOk,
-                status = if (res.shearOk) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
-            ),
+            // The wall shear comparison is the engine's own safety check (ECP Eq 6-65 stress, SBC/ACI 11.5.4 or 18.10.4
+            // force). The row prints that check's name, numbers, unit and verdict. When the engine added no such row it
+            // prints no numbers and no verdict, only the reason the engine recorded.
+            run {
+                val shearCheck = res.safetyChecks.firstOrNull { it.name.startsWith("Wall shear") }
+                val shearNotRun = res.unassessed.firstOrNull { it.startsWith("Wall shear") }
+                if (shearCheck != null) CalculationStep(
+                    stepNumber = 4, title = "Shear Demand",
+                    formula = shearCheck.name,
+                    formulaWithValues = "${"%.3f".format(shearCheck.value)} vs ${"%.3f".format(shearCheck.limit)} ${shearCheck.unit}",
+                    result = if (shearCheck.isSafe) "OK" else "Increase horizontal steel", unit = shearCheck.unit,
+                    codeReference = ref, isPass = shearCheck.isSafe,
+                    status = if (shearCheck.isSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
+                ) else CalculationStep(
+                    stepNumber = 4, title = "Shear Demand",
+                    formula = "In-plane wall shear",
+                    formulaWithValues = "no shear comparison was computed for this wall",
+                    result = shearNotRun ?: "the wall shear check did not run", unit = "",
+                    codeReference = ref, isPass = false, status = StepStatus.WARNING
+                )
+            },
             CalculationStep(
                 stepNumber = 5, title = "Horizontal Reinforcement",
                 formula = "Ash = Vs·s / (fy·d)",
