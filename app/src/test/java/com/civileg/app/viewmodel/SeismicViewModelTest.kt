@@ -104,7 +104,8 @@ class SeismicViewModelTest {
     }
 
     // SBC 301-CR-2018 has no seismic zones: the factory refuses the legacy zone engine; the screen uses SbcSeismic301 (Ss, S1, TL).
-    @Test(expected = UnsupportedOperationException::class)
+    // The refusal is typed now, so this pins the type a caller can catch rather than the old bare exception.
+    @Test(expected = com.civileg.app.domain.calculations.SeismicBasisRefusal::class)
     fun `SBC has no zone based seismic engine`() {
         CalculationFactory.getSeismicDesign(DesignCode.SBC)
     }
