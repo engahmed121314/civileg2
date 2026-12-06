@@ -200,7 +200,9 @@ class DrawingCoerceGuardTest {
                     columnWidth = 400.0, columnDepth = 400.0,
                     dropSizeX = 1800.0, dropSizeY = 1800.0, dropThickness = 100.0,
                     colTopRebar = rebar, colBotRebar = rebar,
-                    midTopRebar = rebar, midBotRebar = rebar
+                    midTopRebar = rebar, midBotRebar = rebar,
+                    // Required by the sheet: it states the method the numbers were computed with.
+                    methodLabel = "Direct Design Method"
                 )
             }
             Box(Modifier.size(24.dp)) {
