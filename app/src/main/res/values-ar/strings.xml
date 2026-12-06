@@ -2675,6 +2675,12 @@
     <string name="check_wall_reinf_ratio">نسبة تسليح الجدار</string>
     <string name="check_wall_shear">قص الجدار</string>
     <string name="check_code_scope">نطاق الكود</string>
+    <string name="chk_tank_cantilever_scope">نطاق الحائط الكابولي (h &lt;= 3.0 م)</string>
+    <string name="chk_tank_crack_grade">رتبة الحديد لجدول التحكم في الشروخ (fy 240/350/420)</string>
+    <string name="chk_tank_floor_model">نموذج القاع (قاع مسنود على الحوائط)</string>
+    <string name="chk_tank_floor_support">تأكيد استناد القاع</string>
+    <string name="chk_tank_circular">طريقة الخزان الدائري</string>
+    <string name="chk_tank_uplift_info">عامل أمان الطفو (استرشادي)</string>
     <string name="check_crack_width">عرض الشرخ</string>
     <string name="check_crack_control">التحكم في الشروخ (fs)</string>
     <string name="design_code_ecp">الكود المصري</string>
