@@ -179,15 +179,14 @@ class SBCTank : TankDesign {
         val maxShear = GAMMA_W * hW * hW / 2.0 * FLUID_LOAD_FACTOR
 
         // Rn-ρ method
-        val Mu_Nmm = maxMoment * 1e6
-        val Rn = Mu_Nmm / (PHI_FLEXURE * b * d * d)
-        val disc = 1.0 - 2.0 * Rn / (0.85 * fcPrime)
-        val rho = if (disc > 0) {
-            (0.85 * fcPrime / fy) * (1.0 - sqrt(disc))
-        } else {
-            warnEn(warnList, "SBC 304: Compression failure - increase wall thickness")
-            0.025
+        // φ من انفعال المقطع: SBC 304-CR-18 جدول 21.2.1 وجدول 21.2.2 (0.90 للمحكوم بالشد، 0.65 للمحكوم بالضغط،
+        // وتدريج بينهما). التصميم على φ = 0.90 ثابت كان صحيحاً فقط ما دام المقطع محكوماً بالشد.
+        val flexure = SbcFlexure.requiredSteel(maxMoment, b, d, fcPrime, fy, rhoMax = 0.025)
+        if (!flexure.hasSolution) {
+            warnEn(warnList, "SBC 304 §22.2: no section carries this moment at phi >= 0.65 - increase wall thickness")
         }
+        val rho = if (flexure.hasSolution) flexure.rho else 0.025
+        codeNotes.add(phiNote("vertical", flexure))
 
         // الحد الأدنى الرأسي — Table 11.6.1 (printed) من المساحة الكلية b×t، وحد الانحناء 9.6.1.2 على b×d (الأكبر)
         val rhoMinVert = if (fy >= 420.0) 0.0012 else 0.0015
@@ -275,6 +274,12 @@ class SBCTank : TankDesign {
         )
     }
 
+    /** One sentence per section: which phi it sized at and the strain that earned it (Table 21.2.1/21.2.2). */
+    private fun phiNote(what: String, s: SbcFlexure.Steel): String =
+        "$what: phi = ${"%.3f".format(s.phi)} (Table 21.2.1/21.2.2: eps_t = " +
+            (if (s.epsT.isFinite()) "%.4f".format(s.epsT) else "-") +
+            ", ${if (s.phi >= 0.8999) "tension-controlled" else "interpolated between 0.65 and 0.90"})"
+
     private fun designCircularWall(
         L: Double, B: Double, H: Double, hW: Double,
         fcPrime: Double, fy: Double, wallThickness: Double,
@@ -289,17 +294,21 @@ class SBCTank : TankDesign {
         val maxMoment = GAMMA_W * hW * hW * hW / 15.0 * FLUID_LOAD_FACTOR
 
         // تسليح حلقي
+        // تسليح الحلقة شد مباشر لا انحناء: لا يوجد نطاق انفعال لجدول 21.2.2 هنا، وφ = 0.90 من جدول 21.2.1
+        // للمقاطع المحكومة بالشد هو عامل الشد المباشر أيضاً. لذلك يبقى هذا الموقع على 0.90 عن قصد، لا إغفالاً.
         var asHoopRequired = maxHoopTension * 1000.0 / (PHI_FLEXURE * fy)
         // Table 11.6.1 (printed): transverse minimum on gross area
         val asMin = (if (fy >= 420.0) 0.0020 else 0.0025) * b * wallThickness
         asHoopRequired = max(asHoopRequired, asMin)
 
         // تسليح عمودي (Rn-ρ)
-        val Mu_Nmm = maxMoment * 1e6
-        val Rn = Mu_Nmm / (PHI_FLEXURE * b * d * d)
-        val disc = 1.0 - 2.0 * Rn / (0.85 * fcPrime)
-        val rhoVert = if (disc > 0) (0.85 * fcPrime / fy) * (1.0 - sqrt(disc)) else 0.0
+        val flexureVert = SbcFlexure.requiredSteel(maxMoment, b, d, fcPrime, fy, rhoMax = 0.025)
+        if (!flexureVert.hasSolution) {
+            warnEn(warnList, "SBC 304 §22.2: no section carries this moment at phi >= 0.65 - increase wall thickness")
+        }
+        val rhoVert = if (flexureVert.hasSolution) flexureVert.rho else 0.0
         var asVerticalRequired = max(rhoVert * b * d, asMin * 0.6)
+        codeNotes.add(phiNote("vertical", flexureVert))
 
         // اختيار الأسياخ (أقطار سوقية)
         val (hoopBarDia, hoopSpacing) = selectBarsSafeSBC(asHoopRequired)
@@ -368,10 +377,12 @@ class SBCTank : TankDesign {
         val maxMoment = totalPressure * projection * projection / 2.0
 
         // Rn-ρ method
-        val Mu_Nmm = maxMoment * 1e6
-        val Rn = Mu_Nmm / (PHI_FLEXURE * b * d * d)
-        val disc = 1.0 - 2.0 * Rn / (0.85 * fcPrime)
-        val rho = if (disc > 0) (0.85 * fcPrime / fy) * (1.0 - sqrt(disc)) else 0.0
+        val flexureBase = SbcFlexure.requiredSteel(maxMoment, b, d, fcPrime, fy, rhoMax = 0.025)
+        if (!flexureBase.hasSolution) {
+            warnEn(warnList, "SBC 304 §22.2: no section carries this moment at phi >= 0.65 - increase the base thickness")
+        }
+        val rho = if (flexureBase.hasSolution) flexureBase.rho else 0.0
+        codeNotes.add(phiNote("base slab", flexureBase))
         // الحد الأدنى لبلاطة القاعدة — Table 7.6.1.1 (printed) من المساحة الكلية
         val rhoMinBase = if (fy < 420.0) 0.0020 else max(0.0018 * 420.0 / fy, 0.0014)
         val asMinBase = rhoMinBase * b * baseThickness
