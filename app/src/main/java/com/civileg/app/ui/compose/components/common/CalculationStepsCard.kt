@@ -159,7 +159,11 @@ private fun rememberStepLocalizer(): (String) -> String {
         "Shear Reinforcement" to stringResource(R.string.stp_shear_r),
         "Vertical Reinforcement" to stringResource(R.string.stp_vert_r),
         "Horizontal Reinforcement" to stringResource(R.string.stp_horiz_r),
-        "Flat Slab Calculation Steps" to stringResource(R.string.stp_fs_title)
+        "Flat Slab Calculation Steps" to stringResource(R.string.stp_fs_title),
+        // The staircase used to hand the Arabic UI a separate eight-row card built from the result values; it now
+        // shows the same trace as the other seven pages, so its two unmapped step titles are mapped here.
+        "Implemented Checks (not code acceptance)" to stringResource(R.string.stp_impl_checks),
+        "Geometry" to stringResource(R.string.stp_step_geometry)
     )
     val unsafe = stringResource(R.string.stp_unsafe)
     val safe = stringResource(R.string.stp_safe)

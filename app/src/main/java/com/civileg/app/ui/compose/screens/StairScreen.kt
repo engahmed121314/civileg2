@@ -531,8 +531,7 @@ fun StairScreen(
                 if (designUsable) {
                 if (res.calculationSteps.isNotEmpty()) {
                     item {
-                        if (com.civileg.app.ui.compose.components.common.isArabicUi()) StairStepsArabic(res)
-                        else CalculationStepsCard(res.calculationSteps, title = stringResource(R.string.st_calc_steps))
+                        CalculationStepsCard(res.calculationSteps, title = stringResource(R.string.st_calc_steps))
                     }
 
                     val bbsEntries = runCatching {
@@ -630,12 +629,9 @@ fun StairScreen(
                     }
                 }
 
-                // The formulas trace is English only; the Arabic steps card above replaces it in the Arabic UI.
                 item {
-                    if (!com.civileg.app.ui.compose.components.common.isArabicUi()) {
-                        AppText(stringResource(R.string.stair_equations_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        StairFormulasCard(res)
-                    }
+                    AppText(stringResource(R.string.stair_equations_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    StairFormulasCard(res)
                 }
 
                 item {
@@ -1248,34 +1244,6 @@ private fun SectionHeader(title: String, iconRes: Int) {
     }
 }
 
-
-/** Arabic, right-aligned steps card built from the result values (engine keeps its English keys). */
-@Composable
-private fun StairStepsArabic(res: CalculatorEngine.StairResult) {
-    val failed = res.safetyChecks.count { !it.isSafe && !it.notAssessed }
-    val passed = res.safetyChecks.count { it.isSafe }
-    val lines = listOfNotNull(
-        stringResource(R.string.sta_s1_title) to stringResource(R.string.sta_s1_body, res.riser.toInt(), res.tread.toInt(), res.thickness.toInt()),
-        stringResource(R.string.sta_s2_title) to stringResource(R.string.sta_s2_body, "%.2f".format(java.util.Locale.US, res.wu)),
-        stringResource(R.string.sta_s3_title) to stringResource(R.string.sta_s3_body, "%.1f".format(java.util.Locale.US, res.mu)),
-        stringResource(R.string.sta_s4_title) to stringResource(R.string.sta_s4_body, res.reinforcement.barString),
-        if (res.flightTopRebar.isNotBlank()) stringResource(R.string.sta_s5_title) to stringResource(R.string.sta_s5_body, res.flightTopRebar) else null,
-        stringResource(R.string.sta_s6_title) to stringResource(R.string.sta_s6_body, res.distributionReinforcement.barString),
-        if (res.landingRebar.isNotBlank()) stringResource(R.string.sta_s7_title) to stringResource(R.string.sta_s7_body, res.landingRebar) else null,
-        stringResource(R.string.sta_s8_title) to String.format(java.util.Locale.ENGLISH, stringResource(R.string.sta_s8_body), passed, failed)  // ASCII digits like the rest of the page
-    )
-    CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl) {
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                AppText(stringResource(R.string.st_calc_steps), fontWeight = FontWeight.Bold)
-                lines.forEachIndexed { i, (title, body) ->
-                    AppText("${i + 1}. $title", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Start)
-                    AppText(body, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Start)
-                }
-            }
-        }
-    }
-}
 
 /** Parses "Ø12 @ 150 mm c/c" into (diameter, spacing); (0, 0) when the text holds no bar. */
 private fun stairBarOf(text: String): Pair<Double, Double> {

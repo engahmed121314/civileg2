@@ -2814,6 +2814,8 @@
     <string name="beam_eq_5" formatted="false">5. Check Shear: q_u = Vu / (b * d) &lt; q_cu_limit</string>
     <string name="stp_punching" formatted="false">Base punching shear (surrogate)</string>
     <string name="stp_geometry" formatted="false">Tank Geometry</string>
+    <string name="stp_step_geometry" formatted="false">Geometry</string>
+    <string name="stp_impl_checks" formatted="false">Implemented Checks (not code acceptance)</string>
     <string name="stp_pressure" formatted="false">Water Pressure</string>
     <string name="stp_wall_t" formatted="false">Wall Thickness</string>
     <string name="stp_wall_r" formatted="false">Wall Reinforcement</string>
@@ -2903,22 +2905,6 @@
     <string name="st_bot_sp" formatted="false">Bottom bar spacing (mm)</string>
     <string name="st_top_dia" formatted="false">Top bar diameter (mm)</string>
     <string name="st_top_sp" formatted="false">Top bar spacing (mm)</string>
-    <string name="sta_s1_title">Geometry</string>
-    <string name="sta_s1_body">Riser %1$d mm, tread %2$d mm, waist %3$d mm (chosen by the app)</string>
-    <string name="sta_s2_title">Factored load</string>
-    <string name="sta_s2_body">wu = %1$s kN/m2</string>
-    <string name="sta_s3_title">Design moment</string>
-    <string name="sta_s3_body">Mu = %1$s kN.m/m</string>
-    <string name="sta_s4_title">Bottom main steel</string>
-    <string name="sta_s4_body">%1$s</string>
-    <string name="sta_s5_title">Top steel at supports</string>
-    <string name="sta_s5_body">%1$s</string>
-    <string name="sta_s6_title">Distribution steel</string>
-    <string name="sta_s6_body">%1$s</string>
-    <string name="sta_s7_title">Landing steel</string>
-    <string name="sta_s7_body">%1$s</string>
-    <string name="sta_s8_title">Checks</string>
-    <string name="sta_s8_body">Passed %1$d, failed %2$d.</string>
     <string name="st_dwg_main" formatted="false">Main: %1$d bars, dia %2$s, net length %3$d mm</string>
     <string name="st_dwg_dist" formatted="false">Distribution: %1$d bars, dia %2$s, net length %3$d mm</string>
     <string name="st_dwg_not_bars" formatted="false">End hooks 90 deg, extension 10 dia (main %1$d mm, distribution %2$d mm, ECP 203-2025). Excludes bend arcs, laps, links</string>

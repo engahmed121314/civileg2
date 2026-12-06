@@ -2817,6 +2817,8 @@
     <string name="beam_eq_5" formatted="false">‏5. فحص القص: ⁦q_u = Vu / (b × d) &lt; q_cu_limit⁩</string>
     <string name="stp_punching" formatted="false">قص الثقب للقاعدة (تقريبي)</string>
     <string name="stp_geometry" formatted="false">هندسة الخزان</string>
+    <string name="stp_step_geometry" formatted="false">الهندسة</string>
+    <string name="stp_impl_checks" formatted="false">الفحوص المنفذة (لا تُعد اعتماداً كودياً)</string>
     <string name="stp_pressure" formatted="false">ضغط الماء</string>
     <string name="stp_wall_t" formatted="false">سمك الحائط</string>
     <string name="stp_wall_r" formatted="false">تسليح الحائط</string>
@@ -2906,22 +2908,6 @@
     <string name="st_bot_sp" formatted="false">تباعد الحديد السفلي (مم)</string>
     <string name="st_top_dia" formatted="false">قطر الحديد العلوي (مم)</string>
     <string name="st_top_sp" formatted="false">تباعد الحديد العلوي (مم)</string>
-    <string name="sta_s1_title">الأبعاد</string>
-    <string name="sta_s1_body">ارتفاع القائمة %1$d مم، عرض النائمة %2$d مم، سمك البلاطة المائلة %3$d مم (اختاره البرنامج)</string>
-    <string name="sta_s2_title">الحمل المصعّد</string>
-    <string name="sta_s2_body">‏wu = ‏⁦%1$s⁩ كن/م²</string>
-    <string name="sta_s3_title">عزم التصميم</string>
-    <string name="sta_s3_body">‏Mu = ‏⁦%1$s⁩ كن.م/م</string>
-    <string name="sta_s4_title">الحديد السفلي الرئيسي</string>
-    <string name="sta_s4_body">‏⁦%1$s⁩</string>
-    <string name="sta_s5_title">الحديد العلوي عند الركائز</string>
-    <string name="sta_s5_body">‏⁦%1$s⁩</string>
-    <string name="sta_s6_title">حديد التوزيع</string>
-    <string name="sta_s6_body">‏⁦%1$s⁩</string>
-    <string name="sta_s7_title">حديد البسطة</string>
-    <string name="sta_s7_body">‏⁦%1$s⁩</string>
-    <string name="sta_s8_title">الفحوصات</string>
-    <string name="sta_s8_body">نجح %1$d، فشل %2$d.</string>
     <string name="st_dwg_main" formatted="false">الرئيسي: %1$d سيخ بقطر %2$s، الطول الصافي %3$d مم</string>
     <string name="st_dwg_dist" formatted="false">التوزيع: %1$d سيخ بقطر %2$s، الطول الصافي %3$d مم</string>
     <string name="st_dwg_not_bars" formatted="false">خطاف النهاية 90 درجة بطول 10 أقطار (الرئيسي %1$d مم، التوزيع %2$d مم، ECP 203-2025). لا تشمل أقواس الثني والوصلات والكانات</string>
