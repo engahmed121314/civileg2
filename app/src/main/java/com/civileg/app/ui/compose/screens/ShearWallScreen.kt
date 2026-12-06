@@ -644,6 +644,13 @@ private fun ShearWallSheet(uiState: ShearWallUiState, result: ShearWallResult) {
             axialLoad = inp.axialLoad,
             shearForce = inp.shearForce,
             bendingMoment = inp.bendingMoment,
+            // The code the result was computed with (the snapshot taken at calculation), not the code
+            // selected now: the sheet draws resultInput, so it must name the basis that produced these numbers.
+            designCode = when (snap.designCode) {
+                "ACI" -> DesignCode.ACI
+                "SBC" -> DesignCode.SBC
+                else -> DesignCode.ECP
+            },
             modifier = Modifier.fillMaxWidth()
         )
     }
