@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.ecp
 
+import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.calculations.utils.PileCapStatics
 import com.civileg.app.domain.*
 import com.civileg.app.domain.entities.CodeReference
@@ -336,6 +337,7 @@ class ECPPileFoundation : PileFoundationDesign {
             numberOfPiles = input.numberOfPiles,
             fcu = input.fcu,
             fy = input.fy,
+            code = DesignCode.ECP,
             axialLoad = input.axialLoad,
             lateralLoad = input.lateralLoad,
             columnWidth = input.columnWidth,

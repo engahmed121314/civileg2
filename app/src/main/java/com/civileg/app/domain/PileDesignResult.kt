@@ -1,6 +1,7 @@
 package com.civileg.app.domain
 
 import com.civileg.app.domain.calculations.base.PileCapacityResult
+import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.calculations.base.PileCapResult
 import com.civileg.app.domain.calculations.base.PileSettlementResult
 import com.civileg.app.domain.calculations.base.PileGroupResult
@@ -19,6 +20,12 @@ data class PileDesignResult(
     val numberOfPiles: Int,
     val fcu: Double,
     val fy: Double,
+    /**
+     * The design code this result was computed with. Required, not defaulted: the pile sheet header, the
+     * summary strip and the PDF each print the edition, and a default would let a caller that forgets to
+     * pass it print ECP for an ACI or SBC design.
+     */
+    val code: DesignCode,
     val axialLoad: Double = 0.0,
     val lateralLoad: Double = 0.0,
     val columnWidth: Double = 400.0,
