@@ -559,73 +559,37 @@ class ECPAdvancedSlab {
     }
 
     private fun calculatePostTension(slab: SlabType.PostTensioned, fcu: Double, fy: Double): PostTensionCalculations {
-        // حساب خسائر ما قبل الشد حسب ECP 203 البند 9-5
-        val Pj = slab.prestressForce  // kN - قوة الشد الأولية
-        val fpi = 1400.0  // MPa - إجهاد الشد الأولي (تقريبي لأسلاك 7-طن)
-        val L = slab.shortSpan / 1000.0  // m
-        
-        // 1. خسارة الانضغاط المرن (Elastic Shortening) ≈ 2%
-        val elasticShortening = 0.02 * Pj
-        
-        // 2. خسارة الزحف (Creep) ≈ 3-4%
-        val creep = 0.035 * Pj
-        
-        // 3. خسارة الانكماش (Shrinkage) ≈ 2-3%
-        val shrinkage = 0.025 * Pj
-        
-        // 4. خسارة الاسترخاء (Relaxation) ≈ 3-5%
-        val relaxation = 0.04 * Pj
-        
-        // 5. خسارة الاحتكاك (Friction) = Pj × (KL + μθ)
-        // K = 0.004/m, μ = 0.2, θ ≈ 0.05 rad/m
-        val K_friction = 0.004
-        val mu_friction = 0.20
-        val theta = 0.05 * L
-        val friction = Pj * (1.0 - exp(-(K_friction * L + mu_friction * theta)))
-        
-        // 6. خسارة التثبيت (Anchorage) ≈ 5-10mm × (Ap × Ep / L)
-        val anchorage = 0.005 * Pj
-        
-        // إجمالي الخسائر
-        val totalLoss = elasticShortening + creep + shrinkage + relaxation + friction + anchorage
-        val totalLossPercentage = (totalLoss / Pj) * 100.0
-        
-        // القوة الفعالة بعد الخسائر
-        val Pe = Pj - totalLoss
-        
-        // الحمل المكافئ من الشد المسبق
-        val eccentricity = slab.eccentricity / 1000.0  // m
-        val equivalentLoad = 8.0 * Pe * eccentricity / (L * L)  // kN/m (تحميل مكافئ موزع)
-        
-        // السهم (Camber)
-        val Ec = 4400.0 * sqrt(fcu)  // MPa
-        val I = 1000.0 * (slab.thickness / 1000.0).pow(3) / 12.0 * 1e12  // mm⁴
-        val camber = Pe * 1000.0 * eccentricity * 1000.0 * L * L * 1e6 / (8.0 * Ec * I)  // mm
-        
-        val losses = PrestressLosses(
-            elasticShortening = elasticShortening,
-            creep = creep,
-            shrinkage = shrinkage,
-            relaxation = relaxation,
-            friction = friction,
-            anchorage = anchorage,
-            totalLoss = totalLoss,
-            totalLossPercentage = totalLossPercentage
-        )
-        
-        // إجهاد عند التحميل والخدمة
-        val A = 1000.0 * slab.thickness  // mm²/m
-        val stressAtTransfer = (Pj * 1000.0 / A) + (Pj * 1000.0 * slab.eccentricity / (A * slab.thickness / 6.0))  // MPa
-        val stressAtService = (Pe * 1000.0 / A) + (Pe * 1000.0 * slab.eccentricity / (A * slab.thickness / 6.0))  // MPa
-        
+        // ECP 203 5-4-3 gives a formula for every loss, and every one of them needs an input this page does not
+        // collect: 5-4-3-2-3-b fixes k by duct type, 5-4-3-2-3-c fixes mu and needs the tendon profile for the
+        // cumulative angle, 5-4-3-2-1 needs the anchorage slip, 5-4-3-2-2 the modulus at transfer, 5-4-3-3-3 the
+        // relaxation class, 5-4-3-3-1 and 5-4-3-3-2 the transfer age. The tendon length is not entered either, only
+        // the two spans.
+        //
+        // This block used to answer with percentages and with 0.05 rad of curvature on every tendon: at 7.5 m it
+        // reported 9.97 percent of friction where 5-4-3-2-3-b, for a straight tendon at the normal-case k, gives
+        // 2.44 percent, and the curvature it added was a profile nobody entered. So the losses are reported as not
+        // computed and the reason names what the page has to ask for.
+        val Pj = slab.prestressForce  // kN, entered on the page
+
+        val notComputed = "ECP 5-4-3 losses are not computed on this page. 5-4-3-2-3-b needs the duct type for k " +
+            "and 5-4-3-2-3-c the tendon profile for the cumulative angle, 5-4-3-2-1 the anchorage slip, " +
+            "5-4-3-2-2 the modulus at transfer, 5-4-3-3-3 the relaxation class, 5-4-3-3-1 and 5-4-3-3-2 the " +
+            "transfer age, and the tendon length is not entered either."
+
+        // At transfer the force is the jacking force the page enters, so this stress needs no loss figure.
+        val A = 1000.0 * slab.thickness  // mm2 per metre width
+        val stressAtTransfer =
+            (Pj * 1000.0 / A) + (Pj * 1000.0 * slab.eccentricity / (A * slab.thickness / 6.0))  // MPa
+
         return PostTensionCalculations(
-            prestressForce = Pe,
-            losses = losses,
-            equivalentLoad = equivalentLoad,
-            camber = camber,
+            prestressForce = 0.0,
+            losses = PrestressLosses(notComputedReason = notComputed),
+            equivalentLoad = 0.0,
+            camber = 0.0,
             stressAtTransfer = stressAtTransfer,
-            stressAtService = stressAtService,
-            isSafe = totalLossPercentage < 30.0
+            stressAtService = 0.0,
+            isSafe = false,
+            notComputedReason = notComputed
         )
     }
 }

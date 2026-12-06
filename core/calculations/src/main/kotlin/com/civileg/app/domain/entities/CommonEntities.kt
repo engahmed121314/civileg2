@@ -116,7 +116,9 @@ data class PostTensionCalculations(
     val camber: Double = 0.0,
     val stressAtTransfer: Double = 0.0,
     val stressAtService: Double = 0.0,
-    val isSafe: Boolean = true
+    val isSafe: Boolean = true,
+    /** Set when a number here could not be computed. While it is set, the fields above carry no result. */
+    val notComputedReason: String? = null
 ) : Parcelable
 
 @Parcelize
@@ -128,7 +130,9 @@ data class PrestressLosses(
     val friction: Double = 0.0,
     val anchorage: Double = 0.0,
     val totalLoss: Double = 0.0,
-    val totalLossPercentage: Double = 0.0
+    val totalLossPercentage: Double = 0.0,
+    /** Set when the losses could not be computed. While it is set, the components above carry no result. */
+    val notComputedReason: String? = null
 ) : Parcelable
 
 /**
