@@ -1,7 +1,7 @@
 package com.civileg.app.domain.calculations
 
 import com.civileg.app.domain.calculations.aci.ACIColumn
-import com.civileg.app.domain.calculations.ecp.ECPColumn
+import com.civileg.app.domain.calculations.column.EcpColumnShear
 import com.civileg.app.domain.calculations.ecp.EcpColumnRules
 import com.civileg.app.domain.calculations.sbc.SBCColumn
 import com.civileg.app.domain.entities.*
@@ -234,10 +234,18 @@ object FrameColumnDesigner {
         val axialUtilization = if (axialAssessed && axialCapacity > 0.0) pus[worst] / axialCapacity else 0.0
 
         // ---- Shear ---------------------------------------------------------------------
-        val vuKn = pairs.maxOf { abs(it.shearKn) }
-        val shearComputed = vuKn > 0.0
+        // The pair that carries the largest shear also supplies its axial force, because Eq 4-31's factor is computed
+        // from the axial on the SAME pair, never from another pair's and never pinned at its ceiling.
+        val shearPair = pairs.maxByOrNull { abs(it.shearKn) }
+        val vuKn = shearPair?.let { abs(it.shearKn) } ?: 0.0
+        // axialKn is tension-positive (FrameAnalysisEngine C12); Eq 4-31 takes compression positive.
+        val shearAxialCompressionKn = -(shearPair?.axialKn ?: 0.0)
+        // Eq 4-32 covers a member in tension and is not implemented here, so a tension pair's shear is named, not computed.
+        val shearOnTensionPair = ecp && shearAxialCompressionKn < 0.0
+        val shearComputed = vuKn > 0.0 && !shearOnTensionPair
         val shear = when {
-            ecp -> ECPColumn().calculateShearDesign(vuKn, b, h, fcu, fy, cover)
+            ecp -> ecpShear(vuKn, shearAxialCompressionKn, b, h, fcu, fy, cover,
+                governing.tiesDiameter, governing.numLegs, results[steelAt].barDiameter)
             code == DesignCode.ACI -> ACIColumn(coverMm = cover).calculateShearDesign(vuKn, b, h, fcu, fy, cover)
             else -> SBCColumn().calculateShearDesign(vuKn, b, h, fcu, fy, cover)
         }
@@ -272,6 +280,8 @@ object FrameColumnDesigner {
         val warnings = mutableListOf<String>()
         warnings += governing.warnings
         if (shearComputed && !shear.isSafe) warnings += "V = ${fmt(vuKn)} kN is outside the section's shear capacity"
+        if (shearOnTensionPair) warnings += "The largest shear acts while the member is in net tension; the tension shear " +
+            "factor of Eq 4-32 is not implemented, so shear is not assessed for this member"
         if (!steelOk) warnings += "Provided steel ${fmt(astProvided)} mm2 is outside the ${fmt(steelMin)} to ${fmt(steelMax)} mm2 limits"
         tensionPair?.let {
             warnings += "Combination ${it.combinationName} puts this member in net tension (N = +${fmt(it.axialKn)} kN); " +
@@ -310,6 +320,68 @@ object FrameColumnDesigner {
             codeNotes = notes,
             warnings = warnings,
             isSafe = pmOk && axialOk && steelOk && shearOk
+        )
+    }
+
+    /**
+     * ECP shear for one column section, designed by [EcpColumnShear] (4-2-4 with the column's axial factor, Eq 4-31) and
+     * mapped into the shared shear-result shape so ECP, ACI and SBC feed the same rows downstream.
+     *
+     * d is the effective depth the clause means: h less the cover, the tie and half the main bar, not h less the cover
+     * alone. The concrete term is q_cu(cracked) = 0.12 sqrt(fcu/gamma_c) (Eq 4-30), not the uncracked 0.16. The minimum
+     * tie steel is 0.4/fy (Eq 4-40, 4-2-4-1-6), not 0.0025 b.
+     *
+     * The stirrup spacing reported is the one the column's own tie (its diameter and legs) needs for the required
+     * A_st/s; the caller takes the tighter of it and the confinement spacing. When the concrete carries the shear
+     * alone no spacing is manufactured.
+     */
+    private fun ecpShear(
+        vuKn: Double, puCompressionKn: Double, b: Double, h: Double, fcu: Double, fy: Double, cover: Double,
+        tieDiaMm: Double, tieLegs: Int, mainBarDiaMm: Double
+    ): ColumnShearDesignResult {
+        val d = h - cover - tieDiaMm - mainBarDiaMm / 2.0
+        val r = EcpColumnShear.design(
+            shearKn = vuKn, axialKn = puCompressionKn.coerceAtLeast(0.0),
+            widthMm = b, effectiveDepthMm = d, grossAreaMm2 = b * h, fcuMpa = fcu, fyMpa = fy
+        )
+        val vcKn = r.qCu * b * d / 1000.0
+        val sectionInadequate = r.verdict == EcpColumnShear.Verdict.SECTION_INADEQUATE
+        val needsStirrups = r.verdict == EcpColumnShear.Verdict.REINFORCEMENT_REQUIRED
+        val tieAreaMm2 = tieLegs * PI * tieDiaMm * tieDiaMm / 4.0
+        val spacingForShear = if (needsStirrups) tieAreaMm2 / r.requiredSteelPerSpacingMm2PerMm else 0.0
+        val providedAsvPerS = if (needsStirrups) tieAreaMm2 / spacingForShear else 0.0
+        val stirrupKn = if (needsStirrups) (fy / 1.15) * providedAsvPerS * d / 1000.0 else 0.0
+        val capacityKn = vcKn + stirrupKn
+        val utilization = if (capacityKn > 0.0) vuKn / capacityKn else 2.0
+        val notes = mutableListOf(
+            "ECP 203-2025 4-2-4 (printed pp.4-17 to 4-21) applied to a column section: the code has no column shear " +
+                "clause, so the beam clause is applied with the column's axial factor, and that is a reading",
+            "d = h - cover - tie - bar/2 = ${fmt(d)} mm",
+            "q_u = Qu/(b.d) = ${fmt(r.qU)} MPa (Eq 4-24); q_cu(cracked) = 0.12 sqrt(fcu/1.5) = ${fmt(r.qCuCracked)} MPa (Eq 4-30)",
+            "delta_c = 1 + 0.07 Pu/Ac = ${fmt(r.deltaC)} (Eq 4-31, not above 1.5)"
+        )
+        if (sectionInadequate) {
+            notes += "q_u is above q_umax = 0.70 sqrt(fcu/1.5) = ${fmt(r.qUMax)} MPa (Eq 4-27): the section is too small for the shear"
+        } else if (needsStirrups) {
+            notes += "q_su = q_u - q_cu = ${fmt(r.qSu)} MPa (Eq 4-33); A_st/s = q_su.b/(fy/1.15) = " +
+                "${fmt(r.requiredSteelPerSpacingMm2PerMm)} mm2/mm (Eq 4-34)"
+            notes += "minimum A_st/s = 0.4/fy x b = ${fmt(r.minimumSteelPerSpacingMm2PerMm)} mm2/mm (Eq 4-40, 4-2-4-1-6)"
+        } else {
+            notes += "q_u is not above q_cu, so the concrete carries the shear; only the minimum ties of 4-2-4-1-6 apply"
+        }
+        return ColumnShearDesignResult(
+            Vu = vuKn, Vc = vcKn, phiVc = vcKn,
+            asvPerS = r.requiredSteelPerSpacingMm2PerMm,
+            minAsvPerS = r.minimumSteelPerSpacingMm2PerMm,
+            designAsvPerS = r.requiredSteelPerSpacingMm2PerMm,
+            stirrupDiameter = tieDiaMm,
+            stirrupSpacing = spacingForShear,
+            providedAsvPerS = providedAsvPerS,
+            maxSpacing = spacingForShear,
+            needsStirrups = needsStirrups,
+            isSafe = !sectionInadequate && utilization <= 1.0 + 1e-9,
+            utilizationRatio = utilization,
+            codeNotes = notes
         )
     }
 
