@@ -48,6 +48,16 @@ class PdfSafetyRowLabelsTest {
         assertEquals(reason, ProfessionalEnglishPdfReporter.safetyReasonLabel(check(false, notAssessed = true, reason = reason)))
     }
 
+    @Test fun titleCaseVerdictPhraseIsAlsoStripped() {
+        // The flat-slab engine opens its sentence "Not assessed: ..." while the tank and stair engines use capitals.
+        assertEquals(
+            "punching section d/2 beyond the studs, ECP 203-2025 4-2-2-3 item 3-b",
+            ProfessionalEnglishPdfReporter.safetyReasonLabel(
+                check(false, notAssessed = true, reason = "Not assessed: punching section d/2 beyond the studs, ECP 203-2025 4-2-2-3 item 3-b")
+            )
+        )
+    }
+
     @Test fun missingReasonSaysSoInsteadOfLeavingABlankCell() {
         assertEquals(
             ProfessionalEnglishPdfReporter.NO_REASON_RECORDED,
