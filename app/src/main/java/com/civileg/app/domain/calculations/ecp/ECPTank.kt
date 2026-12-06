@@ -276,7 +276,27 @@ class ECPTank : TankDesign {
             "fy = ${fy.toInt()} N/mm2 خارج مدى جدول 4-1 (${ECP2025FlexureLimits.FY_MIN.toInt()} إلى ${ECP2025FlexureLimits.FY_MAX.toInt()}): لا يُحسب K' لهذه الدرجة ولا تُقارن بها مقاومة المقطع",
             "fy = ${fy.toInt()} N/mm2 is outside Table 4-1 (${ECP2025FlexureLimits.FY_MIN.toInt()} to ${ECP2025FlexureLimits.FY_MAX.toInt()}): no K' is computed for this grade, and the section capacity is not compared against one"
         )
-        if (fyCovered && des.K > K_bal) warnList += Warn("المقطع مفرط التسليح - يُنصح بزيادة سمك الجدار", "Section is over-reinforced - increase wall thickness")
+        // Over the single-reinforcement limit the wall is not designed. Bars, asRequired and asProvided would all be
+        // values for a section that cannot carry the moment, so none of them is produced and the page carries the
+        // refusal instead of a design beside a warning.
+        if (fyCovered && des.K > K_bal) {
+            warnList += Warn(
+                "المقطع مفرط التسليح: K = ${"%.3f".format(des.K)} يتجاوز K' = ${"%.3f".format(K_bal)} عند fy = ${fy.toInt()} (جدول 4-1، ECP 203-2025). الجدار غير مصمم ولا تُختار أسياخ: زد سمك الجدار (الحالي ${wallThickness.toInt()} مم) أو رتبة الخرسانة",
+                "Section over the single-reinforcement limit: K = ${"%.3f".format(des.K)} exceeds K' = ${"%.3f".format(K_bal)} at fy = ${fy.toInt()} (ECP 203-2025 Table 4-1). The wall is not designed and no bars are selected: increase the wall thickness (currently ${wallThickness.toInt()} mm) or the concrete grade"
+            )
+            safetyChecks.add(TankSafetyCheck(
+                "Wall Flexure Section Capacity (K <= K')", des.K, K_bal, "-", false,
+                "ECP 203-2025 Table 4-1 (Eq 4-4): K = Mu/(fcu b d^2) is over K' = Rmax/gamma_c at fy = ${fy.toInt()}, so single reinforcement cannot carry the moment at this thickness. The wall is not designed."
+            ))
+            codeNotes.add("Wall: not designed. The section is over the single-reinforcement limit at ${wallThickness.toInt()} mm; increase the wall thickness or the concrete grade.")
+            return ReinforcementResult(
+                astRequired = 0.0, astProvided = 0.0, barDiameter = 0.0, numberOfBars = 0,
+                tiesDiameter = 0.0, tiesSpacing = 0.0,
+                isSafe = false, utilizationRatio = 0.0,
+                warnings = warnList.map { it.display }, warningsEn = warnList.map { it.en },
+                codeNotes = codeNotes.toList(), description = ""
+            )
+        }
         if (!betaCrTabulated(fy)) warnList += Warn("fy = ${fy.toInt()} ليس في جداول βcr (240/350/420): التسليح استرشادي (بدون ضبط الشروخ) ولا يُعتمد", "fy = ${fy.toInt()} is not in the beta_cr tables (240/350/420): reinforcement is indicative (no crack control) and not for approval")
         if (des.minGoverned) codeNotes.add("حكم التسليح الأدنى: max(ρmin = ${"%.3f".format(des.rhoMin * 100)}%·b·t (ECP 203-2025), 5Φ12/m (the tank design notes))")
 
