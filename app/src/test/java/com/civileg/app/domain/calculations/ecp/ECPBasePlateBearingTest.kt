@@ -59,21 +59,29 @@ class ECPBasePlateBearingTest {
     }
 
     @Test
-    fun `ECP anchor bolt strengths carry the 15 percent reduction`() {
-        // M20, Fu 400 (grade 4.6): tension 0.75 x 0.75 x 400 x 314.159 / 1000 = 70.686 kN
+    fun `ECP anchor bolt strengths are the ECP equations on As, then the 15 percent`() {
+        // AISC basis (ACI/SBC), unchanged: M20, Fu 400 (grade 4.6), Ab 314.159
+        // tension 0.75 x 0.75 x 400 x 314.159 / 1000 = 70.686 kN, shear 0.75 x 0.45 x 400 x 314.159 / 1000 = 42.412 kN
         assertEquals(70.686, designer.calculateBoltTensionCapacity(20.0, 400.0), 0.01)
-        assertEquals(60.083, designer.calculateBoltTensionCapacity(20.0, 400.0, DesignCode.ECP), 0.01)
-        // shear 0.75 x 0.45 x 400 x 314.159 / 1000 = 42.412 kN
         assertEquals(42.412, designer.calculateBoltShearCapacity(20.0, 400.0), 0.01)
-        assertEquals(36.050, designer.calculateBoltShearCapacity(20.0, 400.0, DesignCode.ECP), 0.01)
+        // ECP 205 LRFD 8.5.4 Eq 8.5 on As 244.784 then 8.10.6: 0.70 x 0.66 x 400 x 244.784 x 0.85 / 1000 = 38.451 kN
+        assertEquals(38.451, designer.calculateBoltTensionCapacity(20.0, 400.0, DesignCode.ECP), 0.01)
+        // 8.5.2 Eq 8.2 on As then 8.10.6: 0.60 x 0.60 x 400 x 244.784 x 0.85 / 1000 = 29.962 kN
+        assertEquals(29.962, designer.calculateBoltShearCapacity(20.0, 400.0, DesignCode.ECP), 0.01)
     }
 
     @Test
-    fun `the design result reports the reduced anchor capacity under ECP`() {
+    fun `the design result carries the ECP anchor capacity, not 0_85 of the AISC one`() {
         val ecp = designer.designConcentricBasePlate(input(), DesignCode.ECP)
         val aisc = designer.designConcentricBasePlate(input(), DesignCode.ACI)
-        assertEquals(aisc.anchorBolts.tensionCapacity * 0.85, ecp.anchorBolts.tensionCapacity, 0.01)
-        assertEquals(aisc.anchorBolts.shearCapacity * 0.85, ecp.anchorBolts.shearCapacity, 0.01)
+        // ECP 205 LRFD 8.5.4 Eq 8.5 and 8.10.6 on As: 38.451 kN ; 8.5.2 Eq 8.2: 29.962 kN
+        assertEquals(38.451, ecp.anchorBolts.tensionCapacity, 0.01)
+        assertEquals(29.962, ecp.anchorBolts.shearCapacity, 0.01)
+        // AISC 360-16 J3.2/J3.6 on Ab stays the value for ACI and SBC
+        assertEquals(70.686, aisc.anchorBolts.tensionCapacity, 0.01)
+        assertEquals(42.412, aisc.anchorBolts.shearCapacity, 0.01)
+        // and the page carries the stress area it used
+        assertEquals(244.784, ecp.anchorBolts.tensileStressArea, 0.01)
     }
 
     @Test

@@ -2402,6 +2402,17 @@ private fun BasePlateConcentricResultCard(
     dc: String,
     selectedCode: DesignCode
 ) {
+    // حالة خارج نطاق هذه الصفحة: لا ضغط ولا سماكة ولا براغي تُعرض، الكارت يقول لماذا.
+    res.refusal?.let { reason ->
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                AppText("Base plate not designed / لوح القاعدة غير مُصمَّم", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
+                AppText(reason)
+            }
+        }
+        return
+    }
+
     val urColor = if (res.utilizationRatio <= 1.0) Color(0xFFEF6C00) else Color.Red
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)),
@@ -2415,11 +2426,14 @@ private fun BasePlateConcentricResultCard(
             ResultRow(stringResource(R.string.steel_concrete_capacity), "${String.format("%.2f", res.concreteCapacity)} MPa")
             ResultRow(stringResource(R.string.steel_bolt_count), "${res.anchorBolts.numberOfBolts}")
             ResultRow(stringResource(R.string.steel_bolt_dia), "M${res.anchorBolts.boltDiameter.toInt()}")
-            ResultRow(stringResource(R.string.steel_bolt_spacing_label), "${res.anchorBolts.boltSpacing.toInt()} mm")
-            ResultRow(stringResource(R.string.steel_bolt_edge_distance), "${res.anchorBolts.edgeDistance.toInt()} mm")
-            ResultRow(stringResource(R.string.steel_embedment_length), "${res.anchorBolts.embedmentLength.toInt()} mm")
+            ResultRow("Ab / As (mm²)", "${res.anchorBolts.boltArea.toInt()} / ${res.anchorBolts.tensileStressArea.toInt()}")
             ResultRow(stringResource(R.string.steel_utilization_ratio), "${(res.utilizationRatio * 100).toInt()}%")
             AppText(if (res.isSafe) stringResource(R.string.steel_status_safe) else stringResource(R.string.steel_status_unsafe), color = urColor, fontWeight = FontWeight.Bold)
+            AppText(
+                "Unstiffened plate / لوح غير مُدعَّم: السماكة محسوبة على أن اللوح يعمل وحده، والقواعد المُدعَّمة بمساند جانبية غير مُصمَّمة في هذه الصفحة.",
+                fontSize = AppFontSize.Caption,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
 
             if (res.warnings.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(8.dp))
@@ -2494,8 +2508,12 @@ private fun BasePlateEccentricResultCard(
             ResultRow(stringResource(R.string.steel_effective_bearing_length), "${res.effectiveBearingLength.toInt()} mm")
             ResultRow(stringResource(R.string.steel_bolt_count), "${res.anchorBolts.numberOfBolts}")
             ResultRow(stringResource(R.string.steel_bolt_dia), "M${res.anchorBolts.boltDiameter.toInt()}")
-            ResultRow(stringResource(R.string.steel_embedment_length), "${res.anchorBolts.embedmentLength.toInt()} mm")
             ResultRow(stringResource(R.string.steel_utilization_ratio), "${(res.utilizationRatio * 100).toInt()}%")
+            AppText(
+                "Unstiffened plate / لوح غير مُدعَّم: السماكة محسوبة على أن اللوح يعمل وحده، والقواعد المُدعَّمة بمساند جانبية غير مُصمَّمة في هذه الصفحة.",
+                fontSize = AppFontSize.Caption,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -2535,25 +2553,6 @@ private fun BasePlateEccentricResultCard(
             FormulaText("φPp = φ × 0.85 × f'c × √(A2/A1) ≤ φ × 1.7 × f'c   φ = ${String.format("%.2f", res.bearingPhi)}")
             FormulaText("tp = λ × √(2 × Pu × momentFactor / (0.9 × Fy × B × L))")
 
-            Spacer(modifier = Modifier.height(8.dp))
-            AppButton(
-                label = stringResource(R.string.pdf_report),
-                onClick = {
-                    // For eccentric, we need to cast or create a compatible result for PDF
-                    viewModel.exportBasePlateToPdf(
-                        context = context,
-                        result = res as SteelBasePlateDesign.BasePlateResult,
-                        colSection = colSection,
-                        bf = bf.toDoubleOrNull() ?: 300.0,
-                        dc = dc.toDoubleOrNull() ?: 300.0
-                    ) { }
-                },
-                modifier = Modifier.fillMaxWidth(),
-                icon = Icons.Default.PictureAsPdf,
-                containerOverride = MaterialTheme.colorScheme.secondary,
-                contentOverride = onColorFor(MaterialTheme.colorScheme.secondary),
-                enabled = false
-            )
         }
     }
 }
@@ -2587,6 +2586,11 @@ private fun BasePlatePocketResultCard(
             ResultRow(stringResource(R.string.steel_bolt_dia), "M${res.anchorBolts.boltDiameter.toInt()}")
             ResultRow(stringResource(R.string.steel_utilization_ratio), "${(res.utilizationRatio * 100).toInt()}%")
             AppText(if (res.isSafe) stringResource(R.string.steel_status_safe) else stringResource(R.string.steel_status_unsafe), color = urColor, fontWeight = FontWeight.Bold)
+            AppText(
+                "Unstiffened plate / لوح غير مُدعَّم: السماكة محسوبة على أن اللوح يعمل وحده، والقواعد المُدعَّمة بمساند جانبية غير مُصمَّمة في هذه الصفحة.",
+                fontSize = AppFontSize.Caption,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
 
             if (res.warnings.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(8.dp))
@@ -2611,24 +2615,6 @@ private fun BasePlatePocketResultCard(
             FormulaText("tp = λ × √(2 × Pu / (0.9 × Fy × B × L))")
             FormulaText("Pocket depth = 1.5 × bolt diameter + 50 mm")
 
-            Spacer(modifier = Modifier.height(8.dp))
-            AppButton(
-                label = stringResource(R.string.pdf_report),
-                onClick = {
-                    viewModel.exportBasePlateToPdf(
-                        context = context,
-                        result = res as SteelBasePlateDesign.BasePlateResult,
-                        colSection = colSection,
-                        bf = bf.toDoubleOrNull() ?: 300.0,
-                        dc = dc.toDoubleOrNull() ?: 300.0
-                    ) { }
-                },
-                modifier = Modifier.fillMaxWidth(),
-                icon = Icons.Default.PictureAsPdf,
-                containerOverride = MaterialTheme.colorScheme.secondary,
-                contentOverride = onColorFor(MaterialTheme.colorScheme.secondary),
-                enabled = false
-            )
         }
     }
 }

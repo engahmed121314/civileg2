@@ -564,6 +564,11 @@ class SteelViewModel @Inject constructor(
         dc: Double,
         onComplete: (File?) -> Unit
     ) {
+        // A refused case has no numbers: the sheet would print zeros as if they were a design.
+        if (result.refusal != null) {
+            onComplete(null)
+            return
+        }
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val fileName = "BasePlate_Report_${System.currentTimeMillis()}.pdf"
@@ -594,7 +599,8 @@ class SteelViewModel @Inject constructor(
                     "A2/A1" to String.format("%.2f", result.a2OverA1),
                     "Anchor Bolt Dia" to "${result.anchorBolts.boltDiameter} mm",
                     "Number of Bolts" to "${result.anchorBolts.numberOfBolts}",
-                    "Status" to if (result.isSafe) "CHECK PASSES (PRELIMINARY)" else "CHECK FAILS"
+                    "Status" to if (result.isSafe) "CHECK PASSES (PRELIMINARY)" else "CHECK FAILS",
+                    "Stiffened base" to "Not designed - the plate is taken as unstiffened"
                 )
                 val safetyChecks = listOf(
                     GenericSafetyCheck("Base plate bearing pressure", result.maxBearingPressure, result.concreteCapacity, "MPa", result.maxBearingPressure <= result.concreteCapacity)

@@ -152,12 +152,12 @@ class SteelConnectionDesign {
         // الطول الفعال للقيم في النطاقات: الحد الأدنى ≤ السماكة < الحد الأعلى
         private val MIN_FILLET_WELD_SIZE = arrayOf(
             // زوج: [الحد الأعلى للسماكة (مم)، الحجم الأدنى لللحام (مم)]
+            // AISC 360-16 Table J2.4: إلى 6 مم → 3، إلى 13 → 5، إلى 19 → 6، وأكثر → 8 (5/16 بوصة، وهو الأقصى في الجدول).
+            // كانت هنا صفوف 10 و13 مم فوق 38 مم، وهي ليست في AISC J2.4 ولا في ECP Table 9.6، وحُذفت.
             doubleArrayOf(6.0, 3.0),
             doubleArrayOf(13.0, 5.0),
             doubleArrayOf(19.0, 6.0),
-            doubleArrayOf(38.0, 8.0),
-            doubleArrayOf(57.0, 10.0),
-            doubleArrayOf(Double.MAX_VALUE, 13.0)
+            doubleArrayOf(Double.MAX_VALUE, 8.0)
         )
 
         // ===================== معامل إجهاد القص الاسمي للمسمار (MPa) =====================
@@ -312,8 +312,8 @@ class SteelConnectionDesign {
      */
     fun getMaxFilletWeldSize(plateThickness: Double, isEdgeWeld: Boolean = false): Double {
         return if (isEdgeWeld) {
-            // عند لحام حافة لوح: السماكة ناق مم - AISC J2.2b
-            max(plateThickness - 1.5, 0.0)
+            // AISC 360-16 J2.2b: لألواح أقل من 6 مم الحجم لا يزيد على السماكة، ومن 6 مم لا يزيد على t − 2 مم
+            if (plateThickness < 6.0) plateThickness else max(plateThickness - 2.0, 0.0)
         } else {
             // للحالات العادية: لا يتجاوز سماكة الجزء الأرفق
             plateThickness
@@ -909,16 +909,15 @@ class SteelConnectionDesign {
         // throat = 0.707 × leg size (للحام بزاوية 90 درجة)
         val throat = 0.707 * weldSize
 
-        // معامل تخفيض اللحام الطويل - AISC J2.2b
-        // لللحامات الطويلة (> 300 مم) يُطبق معامل تخفيض
-        val lengthReductionFactor = if (isLongWeld && weldLength > 300.0) {
-            1.0 - 0.002 * (weldLength - 300.0) / weldLength
-        } else {
-            1.0
+        // الطول الفعال - AISC 360-16 J2.2b(d):
+        // (1) حتى 100w: الطول الفعلي؛ (2) فوق 100w للحام محمّل من طرفه: β = 1.2 − 0.002 (l/w) ≤ 1.0؛
+        // (3) فوق 300w: الطول الفعال = 180w.
+        // كان هنا معامل مخترع 1 − 0.002(l−300)/l لا وجود له في AISC J2 ولا في ECP 9.6، وحُذف.
+        val effectiveLength = when {
+            !isLongWeld || weldLength <= 100.0 * weldSize -> weldLength
+            weldLength > 300.0 * weldSize -> 180.0 * weldSize
+            else -> weldLength * aiscEndLoadedBeta(weldLength, weldSize)
         }
-
-        // الطول الفعال مع معامل التخفيض
-        val effectiveLength = weldLength * lengthReductionFactor
 
         // إجهاد اللحام الفعال - AISC J2.4
         // Fw = 0.60 × FEXX
@@ -934,6 +933,10 @@ class SteelConnectionDesign {
         // التحويل من N إلى kN
         return rn / 1000.0
     }
+
+    /** AISC 360-16 J2.2b(d)(2): β = 1.2 − 0.002 (l / w) ≤ 1.0 للحام المحمّل من طرفه بطول يزيد على 100w. */
+    private fun aiscEndLoadedBeta(length: Double, size: Double): Double =
+        min(1.0, 1.2 - 0.002 * (length / size))
 
     /**
      * حساب مساحة الحلق الفعالة لللحام (مم²)
@@ -1006,22 +1009,22 @@ class SteelConnectionDesign {
             warnings.add("⚠️ حجم اللحام (${weldSize.toInt()} مم) يتجاوز الحد الأقصى (${maxWeldSize.toInt()} مم) حسب AISC J2.2b")
         }
 
-        codeNotes.add(CodeReference.ECP.STEEL_WELDED_CONNECTION)
+        // هذا الفرع هو مسار ACI/SBC؛ مسار ECP يستخدم designEcpWeldedConnection على ECP 205 LRFD الفصل 9.
+        codeNotes.add("AISC 360 J2 — أساس مقاومة هذا الفرع (يُستخدم حين لا يكون الكود المختار ECP)")
         codeNotes.add("📌 AISC 360-Table J2.4: الحجم الأدنى لللحام = ${minWeldSize.toInt()} مم (لسماكة ${plateThickness.toInt()} مم)")
         codeNotes.add("📌 AISC 360-J2.2b: الحجم الأقصى لللحام = ${maxWeldSize.toInt()} مم")
 
         // ===================== حساب مقاومة اللحام =====================
 
-        // التحقق من اللحام الطويل
-        val isLongWeld = weldLength > 300.0
-        val lengthReductionFactor = if (isLongWeld) {
-            1.0 - 0.002 * (weldLength - 300.0) / weldLength
-        } else {
-            1.0
-        }
-
+        // AISC 360-16 J2.2b(d): التخفيض يخص اللحام المحمّل من طرفه الذي يزيد طوله على 100w
+        val isLongWeld = weldLength > 100.0 * weldSize
         if (isLongWeld) {
-            codeNotes.add("📌 AISC 360-J2.2b: معامل تخفيض اللحام الطويل = ${"%.3f".format(lengthReductionFactor)}")
+            val beta = if (weldLength > 300.0 * weldSize) {
+                180.0 * weldSize / weldLength
+            } else {
+                aiscEndLoadedBeta(weldLength, weldSize)
+            }
+            codeNotes.add("📌 AISC 360-J2.2b(d): معامل تخفيض الطول للحام المحمّل من طرفه = ${"%.3f".format(beta)}")
         }
 
         // حساب المقاومة - AISC J2.4
