@@ -944,11 +944,17 @@ object ElementDxfDrawings {
         val planY = thicknessMm + stub + 1900.0
         // Enlarged starter detail (same numbers, drawn at kd times the section scale) sits in a band above the plan.
         val detailOn = colW > 0.0 && (dowelsOk || tiesOk)
-        val kd = 2.5
+        // The enlarged starter detail is drawn at 1.5x the section, not 2.5x: at 2.5x it added 3.8 m of sheet above the
+        // plan, which made the sheet 5.4 x 13 m and shrank every label on the phone page. 1.5x still shows the hook
+        // leg, the lap and the tie spacing clearly (the smallest drawn length, the 12 db hook leg, is 192 mm of real
+        // length) and keeps the sheet a sane shape.
+        val kd = 1.5
         val detBase = planY + lengthMm + 700.0
         val H = planY + lengthMm + 500.0 + (if (detailOn) (thicknessMm + stub) * kd + 900.0 else 0.0)
         val panelLeft = widthMm + 1600.0
-        val panelW = maxOf(2400.0, widthMm * 1.1)
+        // The bar-shapes panel follows the element: a 2400 mm floor next to an 850 mm footing made the sheet
+        // 5.4 m wide for an 850 mm element, which is what shrank every label on the phone page.
+        val panelW = maxOf(1200.0, widthMm * 1.1).coerceAtMost(4200.0)
         ex.sheetFrame(panelLeft + panelW, H)
         // Plan of the bottom mat
         ex.addText(0.0, planY + lengthMm + 150.0, "PLAN - BOTTOM MAT", r * 0.9, "TEXT")
@@ -1435,7 +1441,10 @@ object ElementDxfDrawings {
         notes: List<String>
     ): DxfDrawable = DxfDrawable { ex ->
         require(widthMm > 0 && lengthMm > 0 && thicknessMm > 0)
-        val th = (maxOf(widthMm, lengthMm) / 95.0).coerceIn(30.0, 150.0)
+        // Text base follows the sheet, not the element: the sheet is the element plus the detailing panel, and the
+        // labels have to stay a readable share of the page.
+        val panelWGuess = (maxOf(widthMm, lengthMm) * 0.35).coerceIn(1800.0, 4200.0)
+        val th = ((widthMm + panelWGuess) / 75.0).coerceIn(30.0, 150.0)
         val stub = 600.0
         val xBands = bands.filter { it.alongX }
         val yBands = bands.filter { !it.alongX }
