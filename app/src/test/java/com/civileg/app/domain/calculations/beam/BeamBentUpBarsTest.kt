@@ -204,6 +204,34 @@ class BeamBentUpBarsTest {
         assertEquals(708.0, longer.bentBars[1].midDepthMm, 0.1)
     }
 
+    @Test fun everyBentUpRefusalTheCardShowsIsWordedInArabic() {
+        // The card prints the engine's reason when the result is not DESIGNED, so each reason that can reach it has to be
+        // worded in BeamNoteArabic; an unworded one would print English on an Arabic page.
+        val reasons = listOf(
+            BeamBentUpBars.design(input(DesignCode.ECP, 4, angle = 25.0)).reason,
+            BeamBentUpBars.design(input(DesignCode.ECP, 4, case = BeamBentUpBars.SupportCase.CANTILEVER)).reason,
+            BeamBentUpBars.design(input(DesignCode.ECP, 4, wu = 0.0)).reason
+        )
+        for (r in reasons) {
+            assertTrue(r, r.isNotBlank())
+            assertTrue(r, BeamNoteArabic.note(r) != r)
+        }
+    }
+
+    @Test fun theBasisLineCarriesTheClauseAndTheLimitItUsed() {
+        // A bent-up bar is the app's detailing choice, and the line says so; where the code gives the rule it names the
+        // clause and the limit that was used (spacing at 45 degrees: min(d, 0.75 rise) = min(540, 363) = 363 mm).
+        val ss = BeamBentUpBars.design(input(DesignCode.ECP, 4))
+        val basis = BeamNoteArabic.bentBasis(ss)
+        assertTrue(basis, basis.contains("4-2-2-1-6"))
+        assertTrue(basis, basis.contains("363"))
+        assertTrue(basis, basis.contains("\u0627\u062e\u062a\u064a\u0627\u0631 \u062a\u0641\u0635\u064a\u0644\u064a"))
+        assertTrue(basis, basis.contains("\u0627\u0644\u0637\u0631\u0641\u0627\u0646"))
+        val fh = BeamBentUpBars.design(input(DesignCode.ECP, 4, case = BeamBentUpBars.SupportCase.FIXED_HINGED))
+        assertTrue(BeamNoteArabic.bentBasis(fh), BeamNoteArabic.bentBasis(fh).contains("\u0627\u0644\u0637\u0631\u0641 \u0627\u0644\u0645\u062b\u0628"))
+        assertTrue(BeamNoteArabic.bentBasis(fh), BeamNoteArabic.bentBasis(fh).contains("، \u0648\u0627\u0644\u062a\u0628\u0627\u0639\u062f \u0627\u0644\u0645\u0633\u062a\u062e\u062f\u0645 363"))
+    }
+
     private fun cut(c: BeamBentUpBars.SupportCase, wu: Double, span: Double, mcap: Double) =
         BeamBentUpBars.cutoffDistanceM(BeamBentUpBars.MomentDiagram.of(c, wu, span), wu, mcap)
 }

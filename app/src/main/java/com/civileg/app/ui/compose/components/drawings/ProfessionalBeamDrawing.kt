@@ -117,6 +117,8 @@ fun ProfessionalBeamDrawing(
     supportType: CalculatorEngine.SupportType = CalculatorEngine.SupportType.HINGED_HINGED,
     designCode: DesignCode = DesignCode.ECP,
     resultSummary: DrawingResultSummary? = null,
+    /** Mark 4 bent-up bars, drawn where the result puts them and at the ends the result names. */
+    bentUp: com.civileg.app.domain.calculations.beam.BeamBentUpBars.Result? = null,
     modifier: Modifier = Modifier,
     viewMode: Int = 0
 ) {
@@ -232,7 +234,8 @@ fun ProfessionalBeamDrawing(
                 cover = cover,
                 hasTopSteel = hasTopSteel,
                 topRebarDia = topRebarDia, topRebarCount = topRebarCount,
-                zones = zones
+                zones = zones,
+                bentUp = bentUp
             )
 
             drawDevelopmentAndLap(
@@ -565,7 +568,8 @@ private fun DrawScope.drawCutawayReinforcement(
     cover: Double,
     hasTopSteel: Boolean,
     topRebarDia: Double, topRebarCount: Int,
-    zones: List<StirrupZone> = emptyList()
+    zones: List<StirrupZone> = emptyList(),
+    bentUp: com.civileg.app.domain.calculations.beam.BeamBentUpBars.Result? = null
 ) {
     val dimLineW = 1.dp.toPx()
 
@@ -832,6 +836,40 @@ private fun DrawScope.drawCutawayReinforcement(
             text = "Ø${stirrupDia.toInt()} @ ${stirrupSpacing.toInt()}",
             x = cutRight - 80f, y = beamTop + coverPx + 18f,
             color = StirrupPurple, size = 20f
+        )
+    }
+
+    // --- Mark 4: bent-up bars, drawn from the result and nowhere else ---
+    if (bentUp != null && bentUp.status == com.civileg.app.domain.calculations.beam.BeamBentUpBars.Status.DESIGNED &&
+        bentUp.bentBars.isNotEmpty() && bentUp.ends != com.civileg.app.domain.calculations.beam.BeamBentUpBars.BentEnds.NONE
+    ) {
+        val bentRadius = max((bentUp.barDiaMm / 2.0).toFloat() * scale, 2.5f)
+        val yTopBent = beamTop + coverPx + bentRadius
+        val yBotBent = beamBottom - coverPx - bentRadius
+        val spanMm = beamDrawW / scale
+        fun xAt(mm: Double) = beamLeft + mm.toFloat() * scale
+        for (bb in bentUp.bentBars) {
+            val path = Path()
+            path.moveTo(beamLeft + coverPx, yTopBent)
+            path.lineTo(xAt(bb.endMm), yTopBent)
+            path.lineTo(xAt(bb.startMm), yBotBent)
+            if (bentUp.ends == com.civileg.app.domain.calculations.beam.BeamBentUpBars.BentEnds.BOTH) {
+                path.lineTo(xAt(spanMm.toDouble() - bb.startMm), yBotBent)
+                path.lineTo(xAt(spanMm.toDouble() - bb.endMm), yTopBent)
+                path.lineTo(beamRight - coverPx, yTopBent)
+            } else {
+                path.lineTo(beamRight - coverPx, yBotBent)
+            }
+            drawPath(
+                path = path,
+                color = RebarBlue,
+                style = Stroke(width = bentRadius * 1.6f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+            )
+        }
+        drawTextAnnotated(
+            text = "4 Ø${bentUp.barDiaMm.toInt()} @ ${bentUp.angleDeg.toInt()}°",
+            x = xAt(bentUp.bentBars.first().midDepthMm) - 20f, y = beamBottom + 100f,
+            color = RebarBlue, size = 20f
         )
     }
 }

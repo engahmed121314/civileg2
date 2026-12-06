@@ -493,6 +493,7 @@ fun BeamScreen(
                                 zones = res.stirrups.zones.map { com.civileg.app.domain.entities.StirrupZone(it.name, it.startLocation, it.endLocation, it.spacing, it.numLegs, it.diameter, it.description) },
                                 viewMode = selectedViewMode,
                                 resultSummary = beamDrawingSummary(res),
+                                bentUp = res.bentUp,
                                 modifier = Modifier.fillMaxWidth()
                             )
             }
@@ -562,6 +563,7 @@ fun BeamScreen(
                         zones = res.stirrups.zones.map { com.civileg.app.domain.entities.StirrupZone(it.name, it.startLocation, it.endLocation, it.spacing, it.numLegs, it.diameter, it.description) },
                         viewMode = 0,
                         resultSummary = beamDrawingSummary(res),
+                        bentUp = res.bentUp,
                         modifier = Modifier.fillMaxWidth()
                     )
             }
@@ -823,15 +825,24 @@ private fun BentUpRows(bent: com.civileg.app.domain.calculations.beam.BeamBentUp
             bent.bentBars.forEach { bar ->
                 AppText(stringResource(R.string.beam_bent_crossing_format, "%.0f".format(Locale.US, bar.midDepthMm)), fontSize = AppFontSize.Small)
             }
-            ResultRow(stringResource(R.string.beam_bent_shear_label), stringResource(R.string.beam_bent_shear_format, bent.shearKn))
+            // The bars sit at one end of a propped cantilever and at both ends of the other cases, so the label follows the result.
+            ResultRow(
+                stringResource(
+                    if (bent.ends == com.civileg.app.domain.calculations.beam.BeamBentUpBars.BentEnds.FIXED_ONLY) R.string.beam_bent_shear_label_fixed
+                    else R.string.beam_bent_shear_label
+                ),
+                stringResource(R.string.beam_bent_shear_format, bent.shearKn)
+            )
             if (bent.capGoverned) AppText(stringResource(R.string.beam_bent_cap_note), fontSize = AppFontSize.Tiny)
             ResultRow(stringResource(R.string.beam_bent_anchorage_label), stringResource(R.string.beam_bent_anchorage_format, Math.ceil(bent.anchorageBeyondAxisMm).toInt()))
+            AppText(BeamNoteArabic.bentBasis(bent), fontSize = AppFontSize.Tiny)
             AppText(stringResource(R.string.beam_bent_stirrups_note), fontSize = AppFontSize.Tiny)
         }
         com.civileg.app.domain.calculations.beam.BeamBentUpBars.Status.NONE_POSSIBLE ->
             AppText(stringResource(R.string.beam_bent_none), fontSize = AppFontSize.Small)
         com.civileg.app.domain.calculations.beam.BeamBentUpBars.Status.NOT_APPLICABLE ->
-            AppText(stringResource(R.string.beam_bent_not_applicable), fontSize = AppFontSize.Small)
+            // The refusal is the engine's and per case: a cantilever and a hand-entered moment are refused for different reasons.
+            AppText(BeamNoteArabic.note(bent.reason) ?: bent.reason, fontSize = AppFontSize.Small)
     }
 }
 
