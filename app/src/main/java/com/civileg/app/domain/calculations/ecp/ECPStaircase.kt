@@ -369,7 +369,9 @@ class ECPStaircase : StaircaseDesign {
         //      steel is required even with the simply supported positive-moment model.
         //  (b) §6-2-1-3-2 item 9 (printed 6-6): slabs thicker than 160 mm need a top mesh
         //      in each direction ≥ 20% of the main steel and not less than 5Ø8/m.
-        // Extension/anchorage lengths are not computed — no clause for them was located in the supplied scan.
+        // The anchorage rule is ECP 203-2017 4-5-2-4-1 (printed p.49, Eq [4-6G]; جدول 9-1 is the same equation worked
+        // out at eta = 1.0). The length is not printed on this page because the page holds no support bearing width to
+        // compare it with: the inputs carry fcu, fy and the selected bar diameters, not the support dimension.
         val muNeg = horizontalLoad * span * span / 16.0 * 1e6
         val kNeg = muNeg / (input.fcu * b * d * d)
         val leverArmNeg = if (0.25 - kNeg / K_DIVISOR > 0) {
@@ -403,9 +405,9 @@ class ECPStaircase : StaircaseDesign {
             isSafe = topRebarArea >= topRequired,
             description = "ECP 203-2025: negative support moment −w·L²/16 (Eq. 6-2, printed 6-5, partial fixity at monolithic supports)" +
                 (if (topMeshFloor > 0.0) "; waist > 160 mm → mandatory top mesh ≥ max(20% of main, 5Ø8/m) (§6-2-1-3-2 item 9, printed 6-6)" else "") +
-                ". Required ${"%.0f".format(topRequired)} mm²/m, provided ${"%.0f".format(topRebarArea)} mm²/m; anchorage/extension not computed (no clause located in the scan)"
+                ". Required ${"%.0f".format(topRequired)} mm²/m, provided ${"%.0f".format(topRebarArea)} mm²/m; anchorage: Ld from ECP 203-2017 4-5-2-4-1 Eq [4-6G] is not printed on this page, which holds no support bearing width to check it against"
         ))
-        codeNotes.add("Top steel at supports: $topRebar (${"%.0f".format(topRebarArea)} mm²/m) per Eq. 6-2" + (if (topMeshFloor > 0.0) " and the t>160 mm top-mesh rule" else "") + "; extension into the span not computed (no clause located)")
+        codeNotes.add("Top steel at supports: $topRebar (${"%.0f".format(topRebarArea)} mm²/m) per Eq. 6-2" + (if (topMeshFloor > 0.0) " and the t>160 mm top-mesh rule" else "") + "; extension into the span: ECP 203-2017 4-5-2-4-1 Eq [4-6G] gives the anchorage length, not printed here because the page holds no support bearing width")
 
         // ========== 6. تصميم القص ==========
         val Vu = adjustedShear * 1000.0
