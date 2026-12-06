@@ -473,7 +473,8 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
                 SlabKind.ONE_WAY -> SlabType.OneWay(
                     thickness = form.slThickness.num("thickness"),
                     span = form.slSpan1.num("span"),
-                    width = form.slWidth.num("width")
+                    width = form.slWidth.num("width"),
+                    endCondition = form.slEdge
                 )
                 SlabKind.TWO_WAY -> SlabType.TwoWay(
                     thickness = form.slThickness.num("thickness"),
@@ -1412,6 +1413,9 @@ private enum class SlabKind(val title: String, val titleAr: String) {
     PRECAST("Precast", "سابقة الصب")
 }
 
+/** Kinds whose SBC engine reads the entered strength as the f'c cylinder strength (no cube conversion), like the solid slab page. */
+private val sbcCylinderSlabKinds = setOf(SlabKind.ONE_WAY)
+
 private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
     form: AdvancedFormState,
     result: AdvancedSlabResult?,
@@ -1436,7 +1440,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
     }
     item {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            NumField(if (form.slabKind == SlabKind.WAFFLE && form.slabCode != DesignCode.ECP) "f'c cylinder (MPa), entered directly" else "fcu (MPa)", form.slFcu, Modifier.weight(1f)) { form.slFcu = it }
+            NumField(if ((form.slabKind == SlabKind.WAFFLE && form.slabCode != DesignCode.ECP) || (form.slabCode == DesignCode.SBC && form.slabKind in sbcCylinderSlabKinds)) "f'c cylinder (MPa), entered directly" else "fcu (MPa)", form.slFcu, Modifier.weight(1f)) { form.slFcu = it }
             NumField("fy (MPa)", form.slFy, Modifier.weight(1f)) { form.slFy = it }
         }
     }
@@ -1537,7 +1541,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
         }
         else -> {}
     }
-    if (form.slabKind == SlabKind.SOLID || form.slabKind == SlabKind.TWO_WAY ||
+    if (form.slabKind == SlabKind.SOLID || form.slabKind == SlabKind.ONE_WAY || form.slabKind == SlabKind.TWO_WAY ||
         form.slabKind == SlabKind.HORDI || form.slabKind == SlabKind.WAFFLE ||
         form.slabKind == SlabKind.POST_TENSIONED
     ) {

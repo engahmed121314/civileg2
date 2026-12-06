@@ -122,6 +122,8 @@ class SBCAdvancedSlab {
             is SlabType.Hordi -> designOneWayHordiSlab(fcu, fy, slabType.totalThickness, slabType.ribWidth, slabType.ribSpacing, slabType.blockWidth, slabType.blockHeight, slabType.span * 1000.0, slabType.supportConditions, totalLoad, exposure)
             is SlabType.Waffle -> designTwoWayWaffleSlab(fcu, fy, slabType.totalThickness, slabType.ribWidth, slabType.ribDepth, slabType.ribSpacing, slabType.shortSpan * 1000.0, slabType.longSpan * 1000.0, 1500.0, totalLoad, slabType.supportConditions, exposure)
             is SlabType.Solid -> designFlatPlate(fcu, fy, slabType.thickness, slabType.shortSpan * 1000.0, slabType.longSpan * 1000.0, 300.0, totalLoad, exposure)
+            // One-way: the engine reads only the entered inputs. fcu is the f'c cylinder strength for this kind (no cube conversion), as on the solid slab page.
+            is SlabType.OneWay -> SBCOneWaySlab.design(slabType, fcu, fy, deadLoad, liveLoad, loadCombination, exposure.cover)
             else -> designFlatPlate(fcu, fy, 200.0, 5000.0, 5000.0, 400.0, totalLoad, exposure)
         }
     }

@@ -21,7 +21,9 @@ sealed class SlabType(val displayName: String, val codeReference: String) : Parc
     data class OneWay(
         val thickness: Double,
         val span: Double,
-        val width: Double
+        val width: Double,
+        /** Support condition of the span ends; read by the SBC one-way engine only. */
+        val endCondition: EdgeCondition = EdgeCondition.SIMPLY_SUPPORTED
     ) : SlabType("One-Way Slab", "ECP 203-6.2.1 / ACI 318-8.3.1")
     
     @Parcelize
