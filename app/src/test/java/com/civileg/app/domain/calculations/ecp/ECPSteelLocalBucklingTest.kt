@@ -10,19 +10,19 @@ import kotlin.math.sqrt
 
 /**
  * C-65/C-66 regression: ECP steel local buckling, shear kv, and full Lr (F2-6).
- * All values hand-computed (no compiler in the fix environment).
- * Basis: AISC 360-16, adopted basis (ECP 205 text not available).
- *  - Table B4.1b case 10 (flange, flexure): λp = 0.38√(E/Fy), λr = 1.0√(E/Fy), printed p.16.1-18
- *  - Table B4.1b case 15 (web, flexure):    λp = 3.76√(E/Fy), λr = 5.70√(E/Fy), printed p.16.1-19
- *  - F3-1 noncompact flange interpolation, printed p.16.1-49
- *  - F2-5 Lp, F2-6 full Lr with rts per F2-7, printed p.16.1-48
- *  - F2-2 inelastic LTB, printed p.16.1-47
- *  - kv = 5.34 (G2.1(b)(2)(i)), printed p.16.1-71
+ * All values are hand-computed from the formulas written beside each assertion.
+ * Strength: ECP 205 LRFD Table 1.1, St 37, thickness up to 40 mm: Fy = 2.40 t/cm2 x 98.0665 = 235.36 MPa.
+ * Every section below has its thicker element at or under 40 mm, so the thin band applies to all of them.
+ * E = 2100 t/cm2 x 98.0665 = 205,939 MPa, the value ECP 205 LRFD 1.3.2 prints (the code's number, not 200000).
+ * Precision of the hand numbers: carried to 5 or 6 significant figures, so the stated tolerances (0.01 to 0.05 on values of 100 to 600) are
+ * about 1e-4 relative, looser than the arithmetic needs; they are left as they were and are not tuned to any change.
+ * The member formulas (local buckling limits, F3-1, F5, Lp, Lr, kv = 5.34) are the engine's adopted formulas, not read from the ECP
+ * print: the numbers below pin the arithmetic of those formulas on the Table 1.1 strength, they do not certify the formulas.
  *
- * Hand calculations, fy = 240 MPa, E = 200000 MPa:
- *   √(E/fy) = √833.3333 = 28.8675
- *   λpf = 0.38×28.8675 = 10.970; λrf = 28.868
- *   λpw = 3.76×28.8675 = 108.54; λrw = 5.70×28.8675 = 164.54
+ * Hand calculations, Fy = 235.36 MPa, E = 205939 MPa:
+ *   sqrt(E/Fy) = sqrt(875.00) = 29.5804
+ *   lpf = 0.38 x 29.5804 = 11.241; lrf = 29.580
+ *   lpw = 3.76 x 29.5804 = 111.22; lrw = 5.70 x 29.5804 = 168.61
  */
 class ECPSteelLocalBucklingTest {
     private val engine = SteelDesignEngine()
@@ -53,9 +53,9 @@ class ECPSteelLocalBucklingTest {
 
     @Test
     fun `compact IPE300 keeps full plastic capacity`() {
-        // Mp = 240 × 628000 / 1e6 = 150.72 kN.m
+        // Mp = 235.36 × 628000 / 1e6 = 147.81 kN.m
         val mn = engine.localBucklingMn(ipe300, SteelGrade.ST37)
-        assertEquals(150.72, mn, 0.01)
+        assertEquals(147.81, mn, 0.01)
 
         val result = engine.designBeam(
             Mu = 120.0, Vu = 50.0, w_LL = 10.0, span = 6000.0,
@@ -68,18 +68,18 @@ class ECPSteelLocalBucklingTest {
 
     @Test
     fun `noncompact flange uses F3-1 interpolation`() {
-        // t = (14.80 − 10.970)/(28.868 − 10.970) = 3.830/17.898 = 0.21399
-        // Mp = 240×2.0e6/1e6 = 480.0; 0.7FySx = 0.7×240×1.7e6/1e6 = 285.6
-        // Mn = 480 − (480−285.6)×0.21399 = 438.41 kN.m
+        // t = (14.80 − 11.241)/(29.580 − 11.241) = 3.559/18.339 = 0.19408
+        // Mp = 235.36×2.0e6/1e6 = 470.72; 0.7FySx = 0.7×235.36×1.7e6/1e6 = 280.08
+        // Mn = 470.72 − (470.72−280.08)×0.19408 = 433.72 kN.m
         val mn = engine.localBucklingMn(noncompactFlange, SteelGrade.ST37)
-        assertEquals(438.41, mn, 0.05)
+        assertEquals(433.72, mn, 0.05)
 
         val result = engine.designBeam(
             Mu = 300.0, Vu = 50.0, w_LL = 10.0, span = 8000.0,
             section = noncompactFlange, grade = SteelGrade.ST37, Lb = 0.0
         )
         assertTrue(result.localBucklingCheck!!.classification.startsWith("Noncompact"))
-        // φMn = 0.9 × 438.41 = 394.6 ≥ Mu 300 → safe; reduction implemented, so no NOT ASSESSED
+        // φMn = 0.9 × 433.72 = 390.3 ≥ Mu 300 → safe; reduction implemented, so no NOT ASSESSED
         assertTrue(result.momentCheck.isSafe)
         assertTrue(result.assessmentComplete)
         assertTrue(result.codeNotes.any { it.contains("F3-1/F3-2") })
@@ -87,14 +87,14 @@ class ECPSteelLocalBucklingTest {
 
     @Test
     fun `slender web uses F5 with Rpg - no flag`() {
-        // λw = 243.75 > λrw = 164.54 → slender web; λf = 7.84 ≤ λpf → compact flange.
+        // λw = 243.75 > λrw = 168.61 → slender web; λf = 7.84 ≤ λpf → compact flange.
         // aw = (1950×8)/(400×25) = 1.56 ≤ 10
-        // Rpg = 1 − (1.56/(1200 + 300×1.56))×(243.75 − 164.545) = 1 − 0.07407 = 0.92593 (F5-6)
-        // Mn = Rpg×Fy×Sx = 0.92593×240×2.6e6/1e6 = 577.78 kN.m (F5-1)
+        // Rpg = 1 − (1.56/(1200 + 300×1.56))×(243.75 − 168.61) = 1 − 0.07028 = 0.92972 (F5-6)
+        // Mn = Rpg×Fy×Sx = 0.92972×235.36×2.6e6/1e6 = 568.93 kN.m (F5-1)
         val rpg = engine.webRpg(slenderWeb, SteelGrade.ST37)
-        assertEquals(0.92593, rpg, 1e-4)
+        assertEquals(0.92972, rpg, 1e-4)
         val mn = engine.localBucklingMn(slenderWeb, SteelGrade.ST37)
-        assertEquals(577.78, mn, 0.05)
+        assertEquals(568.93, mn, 0.05)
 
         val result = engine.designBeam(
             Mu = 100.0, Vu = 50.0, w_LL = 10.0, span = 10000.0,
@@ -108,28 +108,31 @@ class ECPSteelLocalBucklingTest {
     @Test
     fun `full Lr per F2-6 and inelastic LTB per F2-2`() {
         // rts: Cw = Iy×h0²/4 = 6.038e6×289.3²/4 = 1.2634e11 mm⁶
-        // rts² = √(Iy×Cw)/Sx = √(7.629e17)/557000 = 8.7344e8/557000 = 1568.12 → rts = 39.600 mm
-        // Lp = 1.76×33.5×28.8675 = 1702.0 mm
-        // J/(Sx×h0) = 201000/(557000×289.3) = 1.24736e-3; 0.7Fy/E = 8.4e-4
-        // Lr = 1.95×39.600×1190.476×√(1.24736e-3 + √(1.5559e-6 + 4.7699e-6))
-        //    = 91928.6 × 0.061339 = 5639.6 mm
-        // Lb = 4000 mm: t = (4000−1702.0)/(5639.6−1702.0) = 0.58360
-        // Mn = 1.0×(150.72 − (150.72−93.576)×0.58360) = 117.37 kN.m
+        // rts² = √(Iy×Cw)/Sx = √(7.629e17)/557000 = 8.7344e8/557000 = 1568.12 → rts = 39.598 mm
+        // Lp = 1.76×33.5×29.5804 = 1744.1 mm
+        // J/(Sx×h0) = 201000/(557000×289.3) = 1.24736e-3; 0.7Fy/E = 0.7×235.36/205939 = 8.0000e-4
+        // Lr = 1.95×39.598×(205939/(0.7×235.36))×√(1.24736e-3 + √(1.5559e-6 + 6.76×(8.0000e-4)²))
+        //    = 5849.5 mm
+        // Lb = 4000 mm: t = (4000−1744.1)/(5849.5−1744.1) = 0.54951
+        // Mp = 147.81; 0.7FySx = 0.7×235.36×557000/1e6 = 91.77
+        // Mn = 1.0×(147.81 − (147.81−91.77)×0.54951) = 117.01 kN.m
         // Exercised through the public checkBeamMoment (calculateLtbCapacity is private):
-        // φMn = 0.85 × 117.37 = 99.77 (ECP 205-LRFD φb = 0.85, Al-Azhar CERM Table 5,
+        // φMn = 0.85 × 117.01 = 99.46 (ECP 205-LRFD φb = 0.85, Al-Azhar CERM Table 5,
         // printed p.254; AISC's 0.90 would give 105.6); details carry "Mn = 117.4".
         val moment = engine.checkBeamMoment(
             Mu = 95.0, section = ipe300, grade = SteelGrade.ST37, Lb = 4000.0, Cb = 1.0
         )
-        assertTrue(moment.details.contains("Mn = 117.4"))
-        assertTrue(moment.isSafe) // φMn = 99.8 ≥ Mu = 95
+        assertTrue(moment.details.contains("Mn = 117.0"))
+        assertTrue(moment.isSafe) // φMn = 99.5 ≥ Mu = 95
     }
 
     @Test
     fun `shear uses kv 5_34`() {
-        // web λw = 278.6/3.87 = 72.0; limit1 = 1.10×√(5.34×200000/240) = 1.10×66.708 = 73.379
-        // 72.0 ≤ 73.379 → Cv = 1.000 (with the old k = 5.0 the limit was 71.00 → Cv = 0.986)
-        val slenderShearWeb = ipe300.copy(tw = 3.87)
+        // web λw = 278.6/3.76 = 74.10; limit1 = 1.10×√(5.34×205939/235.36) = 1.10×68.357 = 75.19
+        // 74.10 ≤ 75.19 → Cv = 1.000 (with the old k = 5.0 the limit is 1.10×√(5.0×205939/235.36) = 72.76 < 74.10 → Cv < 1)
+        // tw = 3.76 on purpose, not a rounder number: it gives a web slenderness of 74.10, which sits between the k = 5.0 limit (72.76) and the
+        // k = 5.34 limit (75.19). Any value outside that gap stops separating the two kv values; do not tidy it.
+        val slenderShearWeb = ipe300.copy(tw = 3.76)
         val shear = engine.checkBeamShear(100.0, slenderShearWeb, SteelGrade.ST37)
         assertTrue(shear.details.contains("Cv = 1.000"))
     }

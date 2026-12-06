@@ -46,14 +46,18 @@ class EcpSteelPhiTest {
     @Test
     fun compressionPhiIs080() {
         // λ = K·L/ry = 3000/33.5 = 89.55
-        // Fe = π²E/λ² = 246.14 MPa; Fcr = 0.658^(240/246.14)×240 = 159.58 MPa (inelastic)
-        // φPn = 0.80 × 159.58 × 5380/1000 = 686.8 kN (AISC's 0.90 would give 772.7)
+        // St 37, thickest element 10.7 mm, so ECP 205 LRFD Table 1.1 gives Fy = 2.40 t/cm2 = 235.36 MPa
+        // E = 205,939 MPa (ECP 205 LRFD 1.3.2: 2100 t/cm2, the code's number)
+        // Fe = π²E/λ² = 253.446 MPa; Fcr = 0.658^(235.36/253.446)×235.36 = 159.562 MPa (inelastic)
+        // φPn = 0.80 × 159.562 × 5380/1000 = 686.755 kN (0.90 would give 772.60)
+        // Precision: Fcr and φPn are carried to 6 significant figures, so the ratio is known to a relative 1e-5. The value before the Fy and E patches
+        // (686.818) differs by 9e-5 relative, so this tolerance separates it from the new one.
         val r = SteelDesignEngine().checkColumnCompression(
             Pu = 343.4, section = ipe300, grade = SteelDesignEngine.SteelGrade.ST37,
             K = 1.0, L = 3000.0
         )
-        assertEquals(343.4 / 686.818, r.axialCheck.utilizationRatio, 0.001)
-        assertTrue("φPn must be 0.80×858.5 = 686.8, got: ${r.axialCheck.details}",
+        assertEquals(343.4 / 686.755, r.axialCheck.utilizationRatio, (343.4 / 686.755) * 1e-5)
+        assertTrue("φPn must be 0.80×858.4 = 686.8, got: ${r.axialCheck.details}",
             r.axialCheck.details.contains("φPn=686.8"))
     }
 }

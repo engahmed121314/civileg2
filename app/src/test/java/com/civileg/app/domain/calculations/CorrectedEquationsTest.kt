@@ -43,7 +43,7 @@ class CorrectedEquationsTest {
     fun steelDeflectionUsesEInKNm2_notRawMPa() {
         // BUG BEFORE FIX: E_STEEL (200000 MPa) was used directly without
         // converting to kN/m², producing δ 1000× too small.
-        // FIX: E_kN_m2 = E_STEEL * 1000 = 200_000_000 kN/m²
+        // FIX: E_kN_m2 = E_STEEL * 1000. E_STEEL is 205,939 MPa: ECP 205 LRFD 1.3.2 prints 2100 t/cm2 (x 98.0665), the code's number, not 200000.
 
         val section = ipe300()
         val span = 6000.0 // mm
@@ -55,7 +55,7 @@ class CorrectedEquationsTest {
         // Hand calculation:
         val L_m = span / 1000.0                              // 6.0 m
         val I_m4 = section.Ix / 1e12                         // 8.356e-5 m⁴
-        val E_kN_m2 = 200_000.0 * 1000.0                     // 2.0e8 kN/m²
+        val E_kN_m2 = 205_939.0 * 1000.0                     // 2.05939e8 kN/m²
         val expectedDelta = 5.0 * wLL * L_m.pow(4) / (384.0 * E_kN_m2 * I_m4) * 1000.0 // mm
 
         // Parse actual delta from result details
@@ -63,6 +63,7 @@ class CorrectedEquationsTest {
         assertNotNull("Result details should contain δ", deltaMatch)
         val actualDelta = deltaMatch!!.groupValues[1].toDouble()
 
+        // The engine prints δ with one decimal (rounding +-0.05 mm) and the hand value is computed in double, so 0.1 mm is that print rounding, nothing else.
         assertEquals("Deflection δ should match hand calc", expectedDelta, actualDelta, 0.1)
 
         // CRITICAL: if the fix is reverted, δ would be ~1000× too small.
@@ -146,17 +147,19 @@ class CorrectedEquationsTest {
 
         val section = ipe300()
         val engine = SteelDesignEngine()
-        val grade = SteelDesignEngine.SteelGrade.ST37 // fy=240
+        val grade = SteelDesignEngine.SteelGrade.ST37
+        // ECP 205 LRFD Table 1.1, St 37, thickness up to 40 mm: Fy = 2.40 t/cm2 x 98.0665 = 235.36 MPa
+        val fy = 2.40 * 98.0665
 
-        // Lp = 1.76 * 33.5 * sqrt(200000/240) = 1.76 * 33.5 * 28.87 ≈ 1694 mm
-        val Lp = 1.76 * section.ry * sqrt(200_000.0 / grade.fy)
+        // Lp = 1.76 * 33.5 * sqrt(205939/235.36) = 1.76 * 33.5 * 29.580 = 1744.1 mm (E = 205,939, the code's number)
+        val Lp = 1.76 * section.ry * sqrt(205_939.0 / fy)
 
         // Use Lb = Lp/2 (well within plastic zone)
         val Lb = Lp / 2.0
 
         // Mu just below φMn — φb = 0.85 per ECP 205-LRFD (Al-Azhar CERM Table 5, printed
         // p.254); adopted basis AISC 360-16. The engine used AISC's 0.90 until audit-D #21.
-        val Mn = grade.fy * section.Zx / 1e6 // kN.m
+        val Mn = fy * section.Zx / 1e6 // kN.m
         val phiMn = 0.85 * Mn
         val Mu = phiMn * 0.9 // 90% utilization
 
@@ -164,7 +167,8 @@ class CorrectedEquationsTest {
 
         assertTrue("Beam should be safe at Lb < Lp", result.isSafe)
         // Utilization should match Mu/(0.85*Mn) = 0.9
-        assertEquals(0.9, result.utilizationRatio, 0.05)
+        // Mu is built from the same Mn in the test (Lb below Lp, no reduction), so the ratio is 0.9 to floating point: relative 1e-9.
+        assertEquals(0.9, result.utilizationRatio, 0.9 * 1e-9)
     }
 
     @Test
@@ -174,11 +178,12 @@ class CorrectedEquationsTest {
         val section = ipe300()
         val engine = SteelDesignEngine()
         val grade = SteelDesignEngine.SteelGrade.ST37
+        val fy = 2.40 * 98.0665 // Table 1.1, St 37, t <= 40 mm
 
-        val Lp = 1.76 * section.ry * sqrt(200_000.0 / grade.fy)
+        val Lp = 1.76 * section.ry * sqrt(205_939.0 / fy) // E = 205,939, the code's number
         val Lb = Lp * 3.0 // Well beyond Lp → elastic LTB zone
 
-        val Mn = grade.fy * section.Zx / 1e6
+        val Mn = fy * section.Zx / 1e6
 
         val result = engine.checkBeamMoment(Mn, section, grade, Lb)
 
@@ -210,7 +215,7 @@ class CorrectedEquationsTest {
 
         // Aw should be (450 - 2*14) * 7.6 = 422 * 7.6 = 3207.2 mm²
         val expectedAw = (450.0 - 2 * 14.0) * 7.6
-        val expectedVn = 0.6 * 240.0 * expectedAw / 1000.0 // kN
+        val expectedVn = 0.6 * (2.40 * 98.0665) * expectedAw / 1000.0 // kN, Table 1.1 St 37, t <= 40 mm
         val expectedPhiVn = 0.9 * expectedVn
 
         // Parse from details: "Aw = XXXX mm²"
@@ -242,27 +247,31 @@ class CorrectedEquationsTest {
 
         // Manually compute:
         val lambda = max(3000.0 / section.rx, 3000.0 / section.ry)
-        val Fe = PI * PI * 200_000.0 / (lambda * lambda)
-        val Fcr = if (lambda <= 4.71 * sqrt(200_000.0 / 240.0))
-            0.658.pow(240.0 / Fe) * 240.0 else 0.877 * Fe
+        val Fe = PI * PI * 205_939.0 / (lambda * lambda) // E = 205,939, the code's number
+        val fy = 2.40 * 98.0665 // Table 1.1, St 37, t <= 40 mm: 235.36 MPa
+        val Fcr = if (lambda <= 4.71 * sqrt(205_939.0 / fy))
+            0.658.pow(fy / Fe) * fy else 0.877 * Fe
         val phiPn = 0.80 * Fcr * section.A / 1000.0
         val pr = 200.0 / phiPn
 
         assertTrue("Pu/φPn should be ≥ 0.2 for H1-1a", pr >= 0.2)
 
-        val MnxFull = 240.0 * section.Zx / 1e6
-        val MnyFull = 240.0 * section.Zy / 1e6
-        // Lp = 1.76x33.5x28.868 = 1702.0; full F2-6 Lr = 6383.7 mm (rts = 39.59,
+        val MnxFull = fy * section.Zx / 1e6
+        val MnyFull = fy * section.Zy / 1e6
+        // Lp = 1.76x33.5x29.5804 = 1744.1; full F2-6 Lr = 6648.9 mm (rts = 39.59,
         // J = 3.09e5); Lb = L = 3000 is in the inelastic range (F2-2):
-        // Mn = 133.704 − (133.704−93.593)x(3000−1702)/(6383.7−1702) = 122.58 kN.m
-        val MnxLtb = 122.58  // Cb = 1.0, engine applies LTB at Lb = L (documented)
+        // Mp = 235.36x557100/1e6 = 131.12; 0.7 Fy Sx = 91.78
+        // Mn = 131.12 − (131.12−91.78)x(3000−1744.1)/(6648.9−1744.1) = 121.05 kN.m
+        val MnxLtb = 121.05  // Cb = 1.0, engine applies LTB at Lb = L (documented)
         val phiMnx = 0.85 * MnxLtb
         val phiMny = 0.85 * MnyFull
 
         val expectedInteraction = pr + (8.0 / 9.0) * (30.0 / phiMnx + 5.0 / phiMny)
 
         assertEquals("Interaction ratio should match AISC H1-1a",
-            expectedInteraction, result.flexuralCheck!!.utilizationRatio, 0.02)
+            expectedInteraction, result.flexuralCheck!!.utilizationRatio, expectedInteraction * 1e-3)
+        // Precision of the hand number: MnxLtb = 120.55 is carried to 5 significant figures (rounding +-0.005, 4e-5 relative); Lp, Lr and rts were
+        // rounded to 5 figures in the working. Their effect on the interaction sum is under 1e-4 relative, so 1e-3 relative states what is known.
     }
 
     // =====================================================================
@@ -278,9 +287,9 @@ class CorrectedEquationsTest {
         val engine = SteelDesignEngine()
 
         // IPE 300: λf = (b-tw)/(2*tf) = (150-7.1)/(2*10.7) = 142.9/21.4 = 6.68
-        // λf_limit = 0.38*sqrt(200000/240) = 0.38*28.87 = 10.97 → Compact
+        // λf_limit = 0.38*sqrt(205939/235.36) = 0.38*29.58 = 11.24 → Compact
         // λw = (h-2tf)/tw = (300-21.4)/7.1 = 278.6/7.1 = 39.24
-        // λw_limit = 1.49*sqrt(200000/240) = 1.49*28.87 = 43.01 → Compact
+        // λw_limit = 1.49*sqrt(205939/235.36) = 1.49*29.58 = 44.07 → Compact
 
         val result = engine.designBeam(
             Mu = 50.0, Vu = 30.0, w_LL = 8.0, span = 6000.0,
@@ -300,7 +309,7 @@ class CorrectedEquationsTest {
 
         val slenderSection = SteelDesignEngine.SectionProperties(
             name = "Wide flange",
-            h = 300.0, b = 300.0, tw = 5.0, tf = 5.0,
+            h = 300.0, b = 300.0, tw = 5.0, tf = 4.0,
             Ix = 1.5e8, Iy = 4.5e7,
             Zx = 1.0e6, Zy = 3.0e5,
             Sx = 1.0e6, Sy = 3.0e5,
@@ -310,8 +319,11 @@ class CorrectedEquationsTest {
 
         val engine = SteelDesignEngine()
 
-        // λf = (300-5)/(2*5) = 295/10 = 29.5
-        // λf_limit = 10.97 → far exceeds → Slender
+        // The slender-flange limit is lambda_r = 1.0 * sqrt(E/Fy) (checkLocalBuckling, lambdaRf). Fy = 2.40 x 98.0665 = 235.36 MPa
+        // (ST37, Table 1.1) and E = 205,939 MPa (ECP 205 LRFD 1.3.2), so lambda_r = 29.58. The compact limit 0.38 sqrt(E/Fy) = 11.24 is
+        // not the one this test is against. lambda_f = (300-5)/(2*4) = 295/8 = 36.9, well over 29.58, so it stays Slender if E moves a few
+        // percent. (With tf = 5 the section sat at 29.5, between the old and new E thresholds, and broke when E changed.)
+        // The web is lambda_w = (300-8)/5 = 58.4, under the compact limit 3.76 sqrt(E/Fy) = 111, so only the flange sets the class.
         val result = engine.designBeam(
             Mu = 50.0, Vu = 30.0, w_LL = 8.0, span = 6000.0,
             section = slenderSection,
@@ -1033,11 +1045,13 @@ class CorrectedEquationsTest {
         val engine = SteelDesignEngine()
         val result = engine.checkBeamShear(100.0, section, SteelDesignEngine.SteelGrade.ST37)
 
-        // Vn = 0.6 * Fy * Aw / 1000 = 0.6 * 240 * 3207.2 / 1000 = 461.84 kN
-        // φVn = 0.9 * 461.84 = 415.65 kN
-        // ratio = 100 / 415.65 = 0.2406
+        // Vn = 0.6 * Fy * Aw / 1000 = 0.6 * 235.36 * 3207.2 / 1000 = 452.91 kN (St 37, t <= 40 mm, Table 1.1)
+        // φVn = 0.9 * 452.91 = 407.62 kN
+        // ratio = 100 / (0.9 x 452.91) = 100 / 407.62 = 0.2453
         val Aw = (450.0 - 2*14.0) * 7.6
-        val expectedRatio = 100.0 / (0.9 * 0.6 * 240.0 * Aw / 1000.0)
-        assertEquals("Shear utilization", expectedRatio, result.utilizationRatio, 0.01)
+        val expectedRatio = 100.0 / (0.9 * 0.6 * (2.40 * 98.0665) * Aw / 1000.0)
+        // Expected value is computed in double from exact inputs (Table 1.1 print x 98.0665, Aw from the section), the same product the engine forms:
+        // the difference is floating point only, so a relative 1e-9 holds.
+        assertEquals("Shear utilization", expectedRatio, result.utilizationRatio, expectedRatio * 1e-9)
     }
 }

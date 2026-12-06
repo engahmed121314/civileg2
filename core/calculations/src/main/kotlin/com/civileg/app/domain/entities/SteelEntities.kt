@@ -607,7 +607,9 @@ data class SteelMemberResult(
      * means "the checks that were run passed" and must not be presented as an all-clear.
      */
     val assessmentComplete: Boolean = true,
-    val incompleteReasons: List<String> = emptyList()
+    val incompleteReasons: List<String> = emptyList(),
+    /** Set when the code does not cover this member (for example a plate above the last band of ECP 205 LRFD Table 1.1): nothing was designed, and this says why. */
+    val refusal: String? = null
 ) : Parcelable
 
 @Parcelize

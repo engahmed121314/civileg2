@@ -19,21 +19,56 @@ class SteelDesignEngine {
         private const val PHI_BENDING = 0.85      // معامل المقاومة للانحناء - ECP 205-LRFD
         private const val PHI_COMPRESSION = 0.80  // معامل المقاومة للضغط - ECP 205-LRFD
         private const val PHI_SHEAR = 0.9         // معامل المقاومة للقص - لم يرد في المصادر المفتوحة لـ ECP 205؛ محتفظ بقيمة AISC
-        private const val E_STEEL = 200000.0       // معامل مرونة الصلب MPa
-        private const val G_STEEL = 76923.0        // معامل القص MPa
+        /**
+         * E and G as ECP 205 LRFD section 1.3.2 prints them: E = 2100 t/cm2 and G = 810 t/cm2, at 98.0665 MPa per t/cm2, which is
+         * 205,939.65 and 79,433.87 MPa; taken as 205,939 and 79,434. This is the code's number. It is not 200000 or 77000, and nobody should
+         * "correct" it back to the round figure: results here must match ECP 205, not the textbook value.
+         */
+        private const val E_STEEL = 205939.0       // معامل مرونة الصلب MPa (ECP 205 LRFD 1.3.2: 2100 t/cm2)
+        private const val G_STEEL = 79434.0        // معامل القص MPa (ECP 205 LRFD 1.3.2: 810 t/cm2)
     }
 
-    enum class SteelGrade(val fy: Double, val fu: Double) {
-        ST37(240.0, 360.0),  // S235
-        ST44(280.0, 430.0),  // S275
-        ST52(355.0, 510.0);  // S355
+    /**
+     * A steel grade as this engine carries it: the three grades ECP 205 LRFD Table 1.1 prints (strength read from the table
+     * by thickness band, see [EcpSteelStrength]), or any other grade with its own yield. There is no table of Fy here: a value
+     * nobody can trace to the print has no place in this class.
+     */
+    class SteelGrade private constructor(
+        val name: String,
+        private val printed: EcpSteelStrength.Printed?,
+        private val ownFy: Double,
+        private val ownFu: Double,
+        private val ownSource: String
+    ) {
+        fun strength(thicknessMm: Double?): EcpSteelStrength.Strength =
+            if (printed != null) EcpSteelStrength.printed(printed, thicknessMm)
+            else EcpSteelStrength.own(name, ownFy, ownFu, ownSource)
 
-        fun getGradeName() = when (this) {
-            ST37 -> "ST37 (S235)"
-            ST44 -> "ST44 (S275)"
-            ST52 -> "ST52 (S355)"
+        fun getGradeName() = when (printed) {
+            // The grade is named as Table 1.1 names it. The S235/S275/S355 labels were another standard's grades with different yields.
+            EcpSteelStrength.Printed.ST37 -> EcpSteelStrength.Printed.ST37.label
+            EcpSteelStrength.Printed.ST44 -> EcpSteelStrength.Printed.ST44.label
+            EcpSteelStrength.Printed.ST52 -> EcpSteelStrength.Printed.ST52.label
+            null -> name
+        }
+
+        companion object {
+            fun printed(p: EcpSteelStrength.Printed) = SteelGrade(p.label, p, 0.0, 0.0, "")
+            fun own(name: String, fyMpa: Double, fuMpa: Double, source: String): SteelGrade {
+                require(fyMpa > 0.0 && fuMpa > 0.0) { "Fy and Fu of a grade must be positive" }
+                return SteelGrade(name, null, fyMpa, fuMpa, source)
+            }
+            val ST37 = printed(EcpSteelStrength.Printed.ST37)
+            val ST44 = printed(EcpSteelStrength.Printed.ST44)
+            val ST52 = printed(EcpSteelStrength.Printed.ST52)
         }
     }
+
+    /** The thicker of flange and web: the one that reaches the lower Table 1.1 band first (safe direction). */
+    private fun governingThickness(section: SectionProperties): Double = max(section.tf, section.tw)
+
+    private fun fyOf(section: SectionProperties, grade: SteelGrade): Double =
+        grade.strength(governingThickness(section)).fyMpa
 
     // ===================== نتائج الفحص =====================
     data class SteelCheckResult(
@@ -159,14 +194,14 @@ class SteelDesignEngine {
         // reduces Vn for slender unstiffened webs (h/tw above the inelastic-buckling limit).
         val hOverTw = hw / section.tw.coerceAtLeast(0.001)
         val kShear = 5.34 // kv unstiffened web (AISC 360-16 G2.1(b)(2)(i); adopted basis, ECP 205 text not available)
-        val cvLimit1 = 1.10 * sqrt(kShear * E_STEEL / grade.fy)
-        val cvLimit2 = 1.37 * sqrt(kShear * E_STEEL / grade.fy)
+        val cvLimit1 = 1.10 * sqrt(kShear * E_STEEL / fyOf(section, grade))
+        val cvLimit2 = 1.37 * sqrt(kShear * E_STEEL / fyOf(section, grade))
         val Cv = when {
             hOverTw <= cvLimit1 -> 1.0
             hOverTw <= cvLimit2 -> cvLimit1 / hOverTw
-            else -> 1.51 * kShear * E_STEEL / (hOverTw * hOverTw * grade.fy)
+            else -> 1.51 * kShear * E_STEEL / (hOverTw * hOverTw * fyOf(section, grade))
         }
-        val Vn = 0.6 * grade.fy * Aw * Cv / 1000.0 // kN
+        val Vn = 0.6 * fyOf(section, grade) * Aw * Cv / 1000.0 // kN
         val phiVn = PHI_SHEAR * Vn
         val ratio = Vu / phiVn
 
@@ -248,10 +283,11 @@ class SteelDesignEngine {
         codeNotes.add(CodeReference.ECP.STEEL_BEAM_FLEXURE)
         codeNotes.add("ECP 205 / AISC 360-22: LRFD Method")
         codeNotes.add("Section: ${section.name} (${grade.getGradeName()})")
+        codeNotes.add("Steel strength, ${grade.strength(governingThickness(section)).basis}")
         codeNotes.add("Ag=%.0f mm², Zx=%.0f mm³, Sx=%.0f mm³".format(section.A, section.Zx, section.Sx))
         if (Lb > 0) {
             val ry = section.ry
-            val Lp = 1.76 * ry * sqrt(E_STEEL / grade.fy)
+            val Lp = 1.76 * ry * sqrt(E_STEEL / fyOf(section, grade))
             codeNotes.add("Lb=%.0fmm, Lp=%.0fmm, Lb%s Lp".format(Lb, Lp, if (Lb <= Lp) "≤" else ">"))
         }
 
@@ -264,7 +300,7 @@ class SteelDesignEngine {
         // F3 flange reduction (non-slender web) or F5 with Rpg (slender web).
         // Nothing in this path is left unassessed.
         val incompleteReasons = mutableListOf<String>()
-        val lambdaRw = 5.70 * sqrt(E_STEEL / grade.fy)
+        val lambdaRw = 5.70 * sqrt(E_STEEL / fyOf(section, grade))
         val lambdaWeb = (section.h - 2 * section.tf) / section.tw
         if (lambdaWeb > lambdaRw) {
             codeNotes.add("Slender web: AISC 360-16 F5 adopted basis (ECP 205 text not available) — Mn = Rpg×Fcr×Sx, Rpg=${"%.3f".format(webRpg(section, grade))} (F5-6)")
@@ -315,7 +351,7 @@ class SteelDesignEngine {
         val isSlender = lambda > 100.0 // ECP 205: حد النحافة ~100
 
         // إجهاد الانبعاج الحرج Fcr
-        val Fcr = calculateFcr(lambda, grade)
+        val Fcr = calculateFcr(lambda, fyOf(section, grade))
 
         // القدرة المحورية
         val Pn = Fcr * section.A / 1000.0 // kN
@@ -374,12 +410,12 @@ class SteelDesignEngine {
 
         // 1. فحص الضغط المحوري
         val compressionResult = checkColumnCompression(Pu, section, grade, K, L)
-        val phiPn = PHI_COMPRESSION * calculateFcr(compressionResult.slendernessRatio, grade) * section.A / 1000.0
+        val phiPn = PHI_COMPRESSION * calculateFcr(compressionResult.slendernessRatio, fyOf(section, grade)) * section.A / 1000.0
 
         // 2. فحص الانحناء حول X مع LTB (إن وجد Lb)
         // استخدم LTB capacity إذا كان متاحاً وإلا البلاستيكي
-        val MnxFull = grade.fy * section.Zx / 1e6
-        val MnyFull = grade.fy * section.Zy / 1e6
+        val MnxFull = fyOf(section, grade) * section.Zx / 1e6
+        val MnyFull = fyOf(section, grade) * section.Zy / 1e6
         // للتبسيط: إذا كان العمود طويل غير مدعوم جانبياً، خفّض Mnx بـ LTB
         val MnxLTB = if (L > 0) calculateLtbCapacity(MnxFull, L, section, grade) else MnxFull
         val Mnx = PHI_BENDING * min(MnxFull, MnxLTB)  // kN.m
@@ -443,7 +479,7 @@ class SteelDesignEngine {
     ): Double {
         val ry = section.ry
         // Lp = 1.76 × ry × √(E/Fy) (AISC 360-16 F2-5)
-        val Lp = 1.76 * ry * sqrt(E_STEEL / grade.fy) // mm
+        val Lp = 1.76 * ry * sqrt(E_STEEL / fyOf(section, grade)) // mm
 
         // C-66: full Lr per AISC 360-16 F2-6:
         // Lr = 1.95·rts·(E/0.7Fy)·√( Jc/(Sx·h0) + √( (Jc/(Sx·h0))² + 6.76·(0.7Fy/E)² ) )
@@ -461,8 +497,8 @@ class SteelDesignEngine {
         val rts2 = sqrt(section.Iy * Cw) / section.Sx.coerceAtLeast(1.0)
         val rts = sqrt(rts2)
         val jOverSxh0 = (section.J * 1.0) / (section.Sx * h0).coerceAtLeast(1.0)
-        val fOverE = 0.7 * grade.fy / E_STEEL
-        val Lr = 1.95 * rts * (E_STEEL / (0.7 * grade.fy)) *
+        val fOverE = 0.7 * fyOf(section, grade) / E_STEEL
+        val Lr = 1.95 * rts * (E_STEEL / (0.7 * fyOf(section, grade))) *
             sqrt(jOverSxh0 + sqrt(jOverSxh0 * jOverSxh0 + 6.76 * fOverE * fOverE))
 
         return when {
@@ -472,7 +508,7 @@ class SteelDesignEngine {
                 // Mn = Cb·[Mp − (Mp − 0.7Fy·Sx)·(Lb−Lp)/(Lr−Lp)] ≤ Mp
                 // With rpg < 1 (slender web, F5) this equals F5-3 exactly when
                 // Mn_full = Rpg·Fy·Sx.
-                val Mn_Lr = rpg * 0.7 * grade.fy * section.Sx / 1e6
+                val Mn_Lr = rpg * 0.7 * fyOf(section, grade) * section.Sx / 1e6
                 val t = ((Lb - Lp) / (Lr - Lp).coerceAtLeast(1.0)).coerceIn(0.0, 1.0)
                 (Cb * (Mn_full - (Mn_full - Mn_Lr) * t)).coerceAtMost(Mn_full)
             }
@@ -499,7 +535,7 @@ class SteelDesignEngine {
     fun webRpg(section: SectionProperties, grade: SteelGrade): Double {
         val hc = (section.h - 2.0 * section.tf).coerceAtLeast(0.001)
         val lambdaW = hc / section.tw
-        val lambdaRw = 5.70 * sqrt(E_STEEL / grade.fy)
+        val lambdaRw = 5.70 * sqrt(E_STEEL / fyOf(section, grade))
         if (lambdaW <= lambdaRw) return 1.0
         val aw = (hc * section.tw / (section.b * section.tf).coerceAtLeast(0.001)).coerceAtMost(10.0)
         return (1.0 - (aw / (1200.0 + 300.0 * aw)) * (lambdaW - lambdaRw)).coerceAtMost(1.0)
@@ -522,7 +558,7 @@ class SteelDesignEngine {
      */
     fun localBucklingMn(section: SectionProperties, grade: SteelGrade): Double {
         val E = E_STEEL
-        val fy = grade.fy
+        val fy = fyOf(section, grade)
         val Mp = fy * section.Zx / 1e6            // kN.m
         val Sx = section.Sx
         val lambdaF = (section.b - section.tw) / (2.0 * section.tf)
@@ -555,9 +591,9 @@ class SteelDesignEngine {
      * حساب إجهاد الانبعاج الحرج
      * AISC Table 4-14 / ECP 205
      */
-    private fun calculateFcr(lambda: Double, grade: SteelGrade): Double {
+    private fun calculateFcr(lambda: Double, fy: Double): Double {
         val Fe = PI * PI * E_STEEL / (lambda * lambda) // Euler buckling stress
-        val Fy = grade.fy
+        val Fy = fy
 
         return when {
             lambda <= 4.71 * sqrt(E_STEEL / Fy) -> {
@@ -581,12 +617,12 @@ class SteelDesignEngine {
      */
     private fun checkLocalBuckling(section: SectionProperties, grade: SteelGrade): SteelCheckResult {
         val lambdaFlange = (section.b - section.tw) / (2 * section.tf)
-        val lambdaPf = 0.38 * sqrt(E_STEEL / grade.fy)
-        val lambdaRf = 1.0 * sqrt(E_STEEL / grade.fy)
+        val lambdaPf = 0.38 * sqrt(E_STEEL / fyOf(section, grade))
+        val lambdaRf = 1.0 * sqrt(E_STEEL / fyOf(section, grade))
 
         val lambdaWeb = (section.h - 2 * section.tf) / section.tw
-        val lambdaPw = 3.76 * sqrt(E_STEEL / grade.fy)
-        val lambdaRw = 5.70 * sqrt(E_STEEL / grade.fy)
+        val lambdaPw = 3.76 * sqrt(E_STEEL / fyOf(section, grade))
+        val lambdaRw = 5.70 * sqrt(E_STEEL / fyOf(section, grade))
 
         val flangeClass = when {
             lambdaFlange <= lambdaPf -> 0

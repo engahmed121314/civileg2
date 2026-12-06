@@ -36,4 +36,23 @@ class EcpMemberConnectionWeldTest {
         assertEquals(126.3, w.capacity, 0.05)
         assertEquals(0.792, w.utilizationRatio, 0.001)
     }
+
+    @Test
+    fun `St 37 weld under ECP reads Fu from Table 1-1 by plate thickness`() {
+        // Table 1.1 St 37: Fu 3.70 t/cm2 for t <= 40 mm = 3.70 x 98.0665 = 362.84 MPa (the entity enum's 360 is not the print).
+        // 0.7 x 6 x (0.4 x 362.84) x (200 - 12) / 1000 = 4.2 x 145.14 x 188 / 1000 = 114.6 kN
+        val thin = SteelConnectionDesign().designConnection(weld, 100.0, 10.0, SteelGrade.ST37)
+        assertEquals(114.6, thin.capacity, 0.05)
+        // 40 < t <= 100: Fu 3.40 x 98.0665 = 333.43 MPa -> 4.2 x 133.37 x 188 / 1000 = 105.3 kN
+        val thick = SteelConnectionDesign().designConnection(weld, 100.0, 50.0, SteelGrade.ST37)
+        assertEquals(105.3, thick.capacity, 0.05)
+    }
+
+    @Test
+    fun `the AISC engine keeps the entity Fu for St 37`() {
+        // The AISC call passes ecpWeldRules = false and uses its own J2 form: unchanged by the Table 1.1 lookup.
+        val before = AISCSteelDesignEngine().designConnection(weld, 100.0, 10.0, SteelGrade.ST37).capacity
+        val after = AISCSteelDesignEngine().designConnection(weld, 100.0, 50.0, SteelGrade.ST37).capacity
+        assertEquals("plate thickness must not move the AISC value", before, after, 1e-9)
+    }
 }

@@ -10,22 +10,24 @@ import org.junit.Test
 /**
  * The ECP steel page's labels carry a basis, and the numbers behind them are hand-derivable.
  *
- * Hand case, IPE 300, ST 37 (Fy = 240 MPa, E = 200000 MPa), section values as the other steel tests use them:
+ * Hand case, IPE 300, St 37 (ECP 205 LRFD Table 1.1: Fy = 2.40 t/cm2 for t <= 40 mm, x 98.0665 = 235.36 MPa; E = 2100 t/cm2 = 205,939 MPa, the value ECP 205 LRFD 1.3.2 prints; this is the code's number, not 200000), section values as the other steel tests use them:
  *   Zx = 628000 mm3, Ix = 8.356e7 mm4, h = 300 mm, tw = 7.1 mm, tf = 10.7 mm.
  *
  * 1. Shear:  hw = 300 - 2 x 10.7 = 278.6 mm, Aw = 278.6 x 7.1 = 1978.06 mm2, h/tw = 39.24.
- *    sqrt(E/Fy) = 28.8675; 1.10 sqrt(5.34 E/Fy) = 1.10 x 66.7079 = 73.38 > 39.24, so Cv = 1.
- *    Vn = 0.6 x 240 x 1978.06 / 1000 = 284.84 kN; phiVn = 0.9 x 284.84 = 256.36 kN.
- *    Vu = 200 -> 200 / 256.36 = 0.7802. Vu = 300 -> 1.1703.
+ *    1.10 sqrt(5.34 E/Fy) = 1.10 x sqrt(5.34 x 205939 / 235.36) = 1.10 x 68.35 = 75.19 > 39.24, so Cv = 1.
+ *    Vn = 0.6 x 235.36 x 1978.06 / 1000 = 279.33 kN; phiVn = 0.9 x 279.33 = 251.40 kN.
+ *    Vu = 200 -> 200 / 251.40 = 0.7955. Vu = 300 -> 1.1933.
  *
- * 2. Moment: compact flange and compact web, so Mn = Fy Zx = 240 x 628000 / 1e6 = 150.72 kN.m;
- *    phiMn = 0.85 x 150.72 = 128.11 kN.m. Mu = 50 -> 0.3903; 80 -> 0.6244; 140 -> 1.0928.
+ * 2. Moment: compact flange and compact web, so Mn = Fy Zx = 235.36 x 628000 / 1e6 = 147.81 kN.m;
+ *    phiMn = 0.85 x 147.81 = 125.63 kN.m. Mu = 50 -> 0.3980; 80 -> 0.6368; 140 -> 1.1143.
  *
  * 3. Deflection (live load only): delta = 5 w L^4 / (384 E I), w = 10 kN/m, L = 6 m,
- *    I = 8.356e7 mm4 = 8.356e-5 m4, E = 2e8 kN/m2.
- *    delta = 5 x 10 x 1296 / (384 x 2e8 x 8.356e-5) = 64800 / 6417408 = 0.0100975 m = 10.0975 mm.
- *    The default allowance is the app's L/360 = 6000 / 360 = 16.667 mm, so the ratio is 0.6059.
- *    An explicit allowance of 10 mm gives 10.0975 / 10 = 1.0098, which pins delta without the default.
+ *    I = 8.356e7 mm4 = 8.356e-5 m4, E = 2.05939e8 kN/m2.
+ *    delta = 5 x 10 x 1296 / (384 x 2.05939e8 x 8.356e-5) = 64800 / 6607984 = 0.0098063 m = 9.8063 mm.
+ *    The default allowance is the app's L/360 = 6000 / 360 = 16.667 mm, so the ratio is 0.5884.
+ *    An explicit allowance of 10 mm gives 9.8063 / 10 = 0.9806, which pins delta without the default.
+ *    With E = 200000 this beam read 10.0975 mm, 1.0098, Exceeds limit; with the code's E it is 0.9806, Within limit.
+ *    Precision: delta is hand-computed to 5 significant figures, so the ratios carry a relative 1e-4.
  */
 class SteelDesignLabelBasisTest {
     private val engine = SteelDesignEngine()
@@ -40,12 +42,12 @@ class SteelDesignLabelBasisTest {
     @Test
     fun `shear ratio and label follow the hand capacity`() {
         val passing = engine.checkBeamShear(200.0, ipe300, SteelGrade.ST37)
-        assertEquals(0.7802, passing.utilizationRatio, 0.0005)
+        assertEquals(0.7955, passing.utilizationRatio, 0.0005)
         assertEquals("Within limit", passing.classification)
         assertTrue(passing.isSafe)
 
         val failing = engine.checkBeamShear(300.0, ipe300, SteelGrade.ST37)
-        assertEquals(1.1703, failing.utilizationRatio, 0.0005)
+        assertEquals(1.1933, failing.utilizationRatio, 0.0005)
         assertEquals("Exceeds limit", failing.classification)
         assertFalse(failing.isSafe)
     }
@@ -53,15 +55,15 @@ class SteelDesignLabelBasisTest {
     @Test
     fun `moment bands are stated as utilisation bands, not judgements`() {
         val low = engine.checkBeamMoment(50.0, ipe300, SteelGrade.ST37)
-        assertEquals(0.3903, low.utilizationRatio, 0.0005)
+        assertEquals(0.3980, low.utilizationRatio, 0.0005)
         assertEquals("Utilisation under 0.50", low.classification)
 
         val mid = engine.checkBeamMoment(80.0, ipe300, SteelGrade.ST37)
-        assertEquals(0.6244, mid.utilizationRatio, 0.0005)
+        assertEquals(0.6368, mid.utilizationRatio, 0.0005)
         assertEquals("Utilisation 0.50 to 0.85", mid.classification)
 
         val over = engine.checkBeamMoment(140.0, ipe300, SteelGrade.ST37)
-        assertEquals(1.0928, over.utilizationRatio, 0.0005)
+        assertEquals(1.1143, over.utilizationRatio, 0.0005)
         assertEquals("Unsafe", over.classification)
         assertFalse(over.isSafe)
     }
@@ -69,7 +71,7 @@ class SteelDesignLabelBasisTest {
     @Test
     fun `deflection allowance is labelled as the app default and the ratio follows the hand value`() {
         val onDefault = engine.checkBeamDeflection(10.0, 6000.0, ipe300)
-        assertEquals(0.6059, onDefault.utilizationRatio, 0.0005)
+        assertEquals(0.5884, onDefault.utilizationRatio, 0.5884 * 1e-3)
         assertEquals("Within limit", onDefault.classification)
         assertTrue(onDefault.isSafe)
         assertTrue(
@@ -81,15 +83,16 @@ class SteelDesignLabelBasisTest {
     @Test
     fun `an explicit allowance pins the computed deflection`() {
         val strict = engine.checkBeamDeflection(10.0, 6000.0, ipe300, maxDeflection = 10.0)
-        assertEquals(1.0098, strict.utilizationRatio, 0.0005)
-        assertEquals("Exceeds limit", strict.classification)
-        assertFalse(strict.isSafe)
+        // IPE 300, 6 m simply supported, 10 kN/m live load, allowance 10 mm: 9.8063 / 10. With E = 200000 this case read 1.0098 and failed.
+        assertEquals(0.9806, strict.utilizationRatio, 0.9806 * 1e-3)
+        assertEquals("Within limit", strict.classification)
+        assertTrue(strict.isSafe)
     }
 
     @Test
     fun `a doubled live load doubles the deflection ratio`() {
         val doubled = engine.checkBeamDeflection(20.0, 6000.0, ipe300)
-        assertEquals(1.2117, doubled.utilizationRatio, 0.0005)
+        assertEquals(1.1768, doubled.utilizationRatio, 1.1768 * 1e-3)
         assertEquals("Exceeds limit", doubled.classification)
     }
 
