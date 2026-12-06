@@ -116,13 +116,17 @@ class ECPWallOpening : WallOpeningDesign {
         // قبل هذا كان المقطع المستحيل يعود كنتيجة FAIL بنسبة 0.0، فتطبع الصفحة 0% لحالة
         // لم تُحسب لها نسبة أصلاً - رقم حيث لا رقم.
         val headerDepthMm = inputs.wallHeightMm - inputs.openingFromBaseMm - inputs.openingHeightMm
-        val minSectionLossMm = inputs.coverMm + STIRRUP_DIAS.min() + BAR_DIAS.min() / 2.0
+        val coverMm = inputs.coverMm
+        val stirrupMm = STIRRUP_DIAS.min()
+        val halfBarMm = BAR_DIAS.min() / 2.0
+        val minSectionLossMm = coverMm + stirrupMm + halfBarMm
         InputGuard.require(
             headerDepthMm - minSectionLossMm > 0.0,
             "No lintel section above the opening: wallHeightMm ${"%.1f".format(inputs.wallHeightMm)} - " +
                 "openingFromBaseMm ${"%.1f".format(inputs.openingFromBaseMm)} - openingHeightMm " +
-                "${"%.1f".format(inputs.openingHeightMm)} = h ${"%.1f".format(headerDepthMm)} mm, and cover + stirrup + " +
-                "half bar = ${"%.1f".format(minSectionLossMm)} mm, so d = " +
+                "${"%.1f".format(inputs.openingHeightMm)} = h ${"%.1f".format(headerDepthMm)} mm, and cover " +
+                "${"%.1f".format(coverMm)} + stirrup ${"%.1f".format(stirrupMm)} + half bar " +
+                "${"%.1f".format(halfBarMm)} = ${"%.1f".format(minSectionLossMm)} mm, so d = " +
                 "${"%.1f".format(headerDepthMm - minSectionLossMm)} mm is not positive. Increase the distance between the " +
                 "opening and the top of the wall. / لا يوجد مقطع عتب فوق الفتحة: h = " +
                 "${"%.1f".format(headerDepthMm)} مم لا يكفي للغطاء والكانة ونصف السيخ " +
