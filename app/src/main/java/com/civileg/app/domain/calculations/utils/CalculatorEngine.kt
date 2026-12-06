@@ -1266,7 +1266,7 @@ class CalculatorEngine @Inject constructor(
         // ── Slenderness (ECP 203-2025 6-4-4 / 6-4-5) ──
         // ACI 318 §6.2.5 / SBC 304 keep their own limit, 22, and their own k = 1.0 assumption (see the magnifier below).
         val minDimension = if (isCircular) width else min(width, depth)
-        // ECP is compared on the code's own definitions (6-4-4, printed p.6-42): lambda_t = He/t with t the SMALLER side of
+        // ECP is compared on the code's own definitions (6-4-4): lambda_t = He/t with t the SMALLER side of
         // a rectangular section (the weaker axis governs), lambda_D = He/D for a circular one. lambda_i (He/i, general
         // sections) is not used and nothing is converted between definitions.
         val radiusOfGyration = if (domainCode == DesignCode.ECP) minDimension else minDimension / sqrt(12.0)
@@ -1281,7 +1281,7 @@ class CalculatorEngine @Inject constructor(
         // printed on that basis and the warning says, in plain words, that the bracing condition and the end condition were
         // not entered.
         val bracedAssumed = bracing != ColumnBracing.Unbraced
-        // He from Eq 6-33 (braced) / 6-34 (unbraced), Ho the CLEAR height (6-4-5-1, printed p.6-44), alpha clamped to 1..10.
+        // He from Eq 6-33 (braced) / 6-34 (unbraced), Ho the CLEAR height (6-4-5-1), alpha clamped to 1..10.
         // Without both inputs the design still runs, on He = Ho: the braced end of the range, and the length this engine
         // used when bracing was not an input at all. The warning below states that in plain words.
         val effectiveLengthMm = if (domainCode == DesignCode.ECP && slendernessAssessed) {
@@ -2361,7 +2361,7 @@ class CalculatorEngine @Inject constructor(
             val longSpan = longM * 1000.0
             // kN/m² — D+L factored per code — P4-4: driven by CodeProvisions (§9.38)
             val prov = CodeProvisions.forCode(domainCode)
-            val wu = prov.loadFactorDead * deadLoad + prov.loadFactorLive * liveLoad    // من CodeProvisions — ECP 203-2025 3-2-1-1 (printed p.3-2) / ACI,SBC §5.3.1
+            val wu = prov.loadFactorDead * deadLoad + prov.loadFactorLive * liveLoad    // من CodeProvisions — ECP 203-2025 3-2-1-1 / ACI,SBC §5.3.1
             val isTwoWay = longM <= 2.0 * shortM
 
             val mainRes: SlabDesignResult
