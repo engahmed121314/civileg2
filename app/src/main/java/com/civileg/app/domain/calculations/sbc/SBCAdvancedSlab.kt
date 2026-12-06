@@ -52,7 +52,6 @@ class SBCAdvancedSlab {
         private const val HOT_CLIMATE_SHRINKAGE_FACTOR = 1.20    // 20% increase for shrinkage
 
         // SBC 304 seismic minimum reinforcement ratios, app values with no verified clause
-        private const val SEISMIC_MAX_BAR_SPACING = 200.0         // mm, app value, no clause number cited
 
         // SBC 304 Flat plate minimum thickness (mm) — Table 8.3.1.1
         private const val FLAT_PLATE_MIN_THICKNESS = 200.0
@@ -220,6 +219,7 @@ class SBCAdvancedSlab {
             momentPerMeter = colMomentPerMeter,
             effectiveDepth = effectiveDepth,
             slabThickness = slabThickness,
+            cover = exposure.cover,
             isSeismic = isSeismic,
             warnings = warnings,
             codeNotes = codeNotes,
@@ -236,6 +236,7 @@ class SBCAdvancedSlab {
             momentPerMeter = midMomentPerMeter,
             effectiveDepth = effectiveDepth,
             slabThickness = slabThickness,
+            cover = exposure.cover,
             isSeismic = isSeismic,
             warnings = warnings,
             codeNotes = codeNotes,
@@ -416,6 +417,7 @@ class SBCAdvancedSlab {
             momentPerMeter = colMomentPerMeter,
             effectiveDepth = effectiveDepth,
             slabThickness = totalDepthAtColumn,
+            cover = exposure.cover,
             isSeismic = isSeismic,
             warnings = warnings, codeNotes = codeNotes,
             codeRef = "SBC 304 §8.10"
@@ -841,6 +843,7 @@ class SBCAdvancedSlab {
             momentPerMeter = MuSupport,
             effectiveDepth = effectiveDepthTop,
             slabThickness = slabThickness,
+            cover = exposure.cover,
             isSeismic = isSeismic,
             warnings = warnings, codeNotes = codeNotes,
             codeRef = "SBC 304 §8 (cantilever top)"
@@ -1132,6 +1135,7 @@ class SBCAdvancedSlab {
         momentPerMeter: Double,
         effectiveDepth: Double,
         slabThickness: Double,
+        cover: Double,
         isSeismic: Boolean,
         warnings: MutableList<String>,
         codeNotes: MutableList<String>,
@@ -1160,7 +1164,12 @@ class SBCAdvancedSlab {
         val asRequired = max(rhoFinal, rhoMin) * b * effectiveDepth
 
         // Select bar from Saudi market diameters
-        val maxSpacing = if (isSeismic) SEISMIC_MAX_BAR_SPACING
+        // SBC 304-CR-18 24.3.2 with Table 24.3.2: bonded reinforcement closest to the tension face is
+        // spaced not more than the lesser of 380(280/fs) - 2.5cc and 300(280/fs), where cc is the cover
+        // to that reinforcement, and fs is taken as (2/3)fy under 24.3.2.1.
+        val fs = (2.0 / 3.0) * fy
+        val crackSpacing = min(380.0 * (280.0 / fs) - 2.5 * cover, 300.0 * (280.0 / fs))
+        val maxSpacing = if (isSeismic) crackSpacing
             else min(3.0 * slabThickness, 450.0)
         val bar = selectSaudiBar(asRequired, maxSpacing, 100.0)
         val barArea = PI * bar.second * bar.second / 4.0
@@ -1173,6 +1182,7 @@ class SBCAdvancedSlab {
             providedReinforcement = asProvided,
             barDiameter = bar.second,
             barSpacing = finalSpacing,
+            maxBarSpacing = maxSpacing,
             minThickness = 0.0,
             shearCapacity = 0.0,
             isSafe = discriminant > 0,

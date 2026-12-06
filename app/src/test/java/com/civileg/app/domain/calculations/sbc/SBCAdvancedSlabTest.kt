@@ -92,4 +92,43 @@ class SBCAdvancedSlabTest {
             loadCombination = LoadCombination.DEAD_LIVE
         )
     }
+
+    // SBC 304-CR-18 24.3.2 with Table 24.3.2, fs taken as (2/3)fy per 24.3.2.1.
+    // The limit is the lesser of 380(280/fs) - 2.5cc and 300(280/fs), with cc the cover.
+    // At fy 420, fs = 280 and the terms are (380 - 2.5cc) and 300.
+    private fun seismicSpacingLimit(fy: Double, exposure: ExposureClass): Double =
+        engine.designFlatPlate(
+            fcu = 30.0, fy = fy, slabThickness = 200.0,
+            panelLength = 5000.0, panelWidth = 5000.0, columnSize = 400.0,
+            totalLoad = 12.0, exposure = exposure, isSeismic = true
+        ).flexureResult.maxBarSpacing
+
+    @Test
+    fun seismicSpacingLimit_interiorCover20_is300() {
+        // cover 20: lesser of 330 and 300
+        val limit = seismicSpacingLimit(420.0, ExposureClass.NORMAL)
+        assertTrue("limit should be 300, was $limit", kotlin.math.abs(limit - 300.0) < 0.01)
+    }
+
+    @Test
+    fun seismicSpacingLimit_coastalCover65_is217point5() {
+        // cover 65: lesser of 217.5 and 300
+        val limit = seismicSpacingLimit(420.0, ExposureClass.COASTAL)
+        assertTrue("limit should be 217.5, was $limit", kotlin.math.abs(limit - 217.5) < 0.01)
+    }
+
+    @Test
+    fun seismicSpacingLimit_severeCover75_is192point5() {
+        // cover 75: lesser of 192.5 and 300. The old flat 200 mm was looser than the code here.
+        val limit = seismicSpacingLimit(420.0, ExposureClass.SEVERE)
+        assertTrue("limit should be 192.5, was $limit", kotlin.math.abs(limit - 192.5) < 0.01)
+    }
+
+    @Test
+    fun seismicSpacingLimit_atFy500_scalesByThe280OverFsFactor() {
+        // fy 500: fs = 333.33, 280/fs = 0.84, terms 319.2 - 50 = 269.2 and 252
+        val limit = seismicSpacingLimit(500.0, ExposureClass.NORMAL)
+        assertTrue("limit should be 252, was $limit", kotlin.math.abs(limit - 252.0) < 0.01)
+    }
+
 }
