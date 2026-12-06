@@ -737,7 +737,7 @@ class SBCAdvancedSlab {
                         span * 1.1, ceil(span / SEISMIC_MAX_BAR_SPACING).toInt())
                 ) else emptyList()
             ),
-            concreteVolume = span * 1000.0 * (ribAreaPerMeter + toppingAreaPerMeter) / 1e9,
+            concreteVolume = span * (ribAreaPerMeter + toppingAreaPerMeter) / 1e9,  // m³ per metre width: mm x mm²/m
             formworkArea = span * 1000.0 / 1e6,
             inventoryAnalysis = null,
             postTensionCalculations = null,
