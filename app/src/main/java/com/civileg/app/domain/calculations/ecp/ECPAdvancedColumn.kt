@@ -37,20 +37,6 @@ data class InteractionDiagramPoint(
 )
 
 /**
- * نتيجة تكبير العزم (P-Delta / Moment Magnification)
- * Result of second-order moment magnification analysis
- */
-data class MomentMagnificationResult(
-    val magnifiedMoment: Double,     // kN.m - the design moment after magnification
-    val delta: Double,               // magnification factor δ
-    val EI: Double,                  // N.mm² - effective flexural rigidity
-    val Pc: Double,                  // kN - Euler critical buckling load
-    val isSlender: Boolean,          // whether column is classified as slender
-    val isSwaySensitive: Boolean,    // whether the frame is sway-sensitive
-    val codeNotes: List<String>      // explanatory code references
-)
-
-/**
  * نتيجة تصنيف النحافة (Short vs Long Column)
  * Result of slenderness classification per ECP 203
  */
@@ -142,18 +128,50 @@ class ECPAdvancedColumn : ColumnDesign {
         // حساب القدرة المحورية القصوى
         val axialCapacity = calculateAxialCapacity(fcu, fy, columnType, Ag)
         
-        // ── BUG FIX: حساب تكبير العزوم للأعمدة النحيفة قبل حساب التسليح ──
+        // ── ECP 203-2025 6-4-5-2: العزمة الإضافية من الانبعاج للأعمدة النحيفة ──
+        // The additional-moment method of 6-4-5-2, one bending direction at a time. The page takes one moment per
+        // axis and no end moments, so M1(end) = M2 (single curvature) in Eq 6-39: the app's own assumption, printed
+        // as one below and not as a clause.
         val (designMomentX, designMomentY) = if (isSlender) {
             val (w, d) = when (columnType) {
                 is ColumnType.Rectangular -> columnType.width to columnType.depth
                 is ColumnType.Circular -> columnType.diameter to columnType.diameter
                 else -> sqrt(Ag) to sqrt(Ag)
             }
-            val estAs = 0.01 * Ag
-            val magX = calculateMomentMagnification(axialLoad, momentX, unsupportedLength, k, w, d, fcu, fy, estAs)
-            val magY = calculateMomentMagnification(axialLoad, momentY, unsupportedLength, k, w, d, fcu, fy, estAs)
-            codeNotes.add("Moment magnification applied: δx=${String.format("%.2f", magX.delta)}, δy=${String.format("%.2f", magY.delta)}")
-            magX.magnifiedMoment to magY.magnifiedMoment
+            // The side in the plane of bending is t of 6-37a: the depth for a moment about X, the width for Y.
+            val axisX = additionalMomentMethod(axialLoad, momentX, momentX, d, effectiveLength)
+            val axisY = additionalMomentMethod(axialLoad, momentY, momentY, w, effectiveLength)
+            codeNotes.add(String.format(
+                "ECP 203-2025 6-4-5-2: lambda = H0/t about X = %.0f/%.0f = %.2f and about Y = %.0f/%.0f = %.2f; " +
+                    "delta = lambda^2 t/2000 = %.1f mm and %.1f mm (6-37a, 6-37b); Madd = P delta = %.1f and %.1f kN.m (6-36)",
+                effectiveLength, d, axisX.slenderness, effectiveLength, w, axisY.slenderness,
+                axisX.deflectionMm, axisY.deflectionMm, axisX.additionalMoment, axisY.additionalMoment
+            ))
+            codeNotes.add(String.format(
+                "ECP 203-2025 6-38, the largest of four: M2 = %.1f and %.1f, M1 + Madd = %.1f and %.1f, " +
+                    "M1 + Madd/2 = %.1f and %.1f, P e_min = %.1f and %.1f kN.m; design moment = %.1f and %.1f kN.m, " +
+                    "governed by %s about X and %s about Y",
+                axisX.firstOrderMoment, axisY.firstOrderMoment,
+                axisX.m1Critical + axisX.additionalMoment, axisY.m1Critical + axisY.additionalMoment,
+                axisX.m1Critical + axisX.additionalMoment / 2.0, axisY.m1Critical + axisY.additionalMoment / 2.0,
+                axisX.minEccentricityMoment, axisY.minEccentricityMoment,
+                axisX.designMoment, axisY.designMoment, axisX.governing, axisY.governing
+            ))
+            codeNotes.add(
+                "App assumption, not a clause: this page takes one moment per axis and no end moments, so " +
+                    "M1(end) = M2 (single curvature) in Eq 6-39, and e_min is the minimum eccentricity of 6-4-3. " +
+                    "افتراض من التطبيق وليس من البند: الصفحة تأخذ عزماً واحداً لكل اتجاه ولا تأخذ عزوم الأطراف، " +
+                    "لذلك M1(الطرف) = M2 (انحناء بسيط) في المعادلة 6-39، وe_min هي اللامركزية الدنيا من البند 6-4-3"
+            )
+            codeNotes.add(
+                "ECP 203-2025 6-4-5-2-ب: a column carrying a moment about one axis is designed as a biaxial column " +
+                    "under 6-4-6 with the minor-axis first-order moment taken as zero. This page designs the entered " +
+                    "moment about one axis; the biaxial check of 6-4-6 is a separate row and does not ride on this one. " +
+                    "البند 6-4-5-2-ب: العمود المعرض لعزم حول محور واحد يُصمم كعمود بعزم مزدوج طبقاً للبند 6-4-6 " +
+                    "مع اعتبار العزم الابتدائي حول المحور الثانوي مساوياً للصفر. هذه الصفحة تصمم العزم المُدخل حول " +
+                    "محور واحد، وفحص العزم المزدوج طبقاً للبند 6-4-6 بند منفصل ولا يُحمَّل على هذا البند"
+            )
+            axisX.designMoment to axisY.designMoment
         } else {
             momentX to momentY
         }
@@ -545,144 +563,79 @@ class ECPAdvancedColumn : ColumnDesign {
     }
 
     // ──────────────────────────────────────────────────────────────────────────────
-    // 2) تكبير العزم (P-Delta)  —  ECP 203 البند 4-2-7
-    //    Moment Magnification for Slender Columns
+    // 2) العزمة الإضافية من الانبعاج — ECP 203-2025 6-4-5-2
+    //    Additional moment of a slender column in a side-restrained building
     // ──────────────────────────────────────────────────────────────────────────────
 
     /**
-     * حساب تكبير العزم بسبب النحافة (P-Delta Effects) حسب ECP 203 البند 4-2-7
+     * نتيجة محور واحد من طريقة العزمة الإضافية — ECP 203-2025 6-4-5-2
      *
-     * @param Pu  الحمل المحوري التصميمي (kN)
-     * @param Mu  العزم التصميمي (kN.m)
-     * @param unsupportedLength  الطول غير المدعوم (m)
-     * @param effectiveLengthFactor  معامل الطول الفعال K
-     * @param width  عرض المقطع (mm)
-     * @param depth  عمق المقطع (mm)
-     * @param fcu  مقاومة الخرسانة (MPa)
-     * @param fy  إجهاد خضوع الحديد (MPa)
-     * @param totalAs  مساحة الحديد الكلية (mm²)
-     * @param Cm  معامل العزم المكافئ (default 1.0)
-     * @param isSwayFrame  هل الإطار مقاوم للجانبية؟
-     * @return MomentMagnificationResult
+     * One bending direction of the 6-4-5-2 additional-moment method. [slenderness] is lambda of that direction,
+     * [deflectionMm] is delta of 6-37a/b, [additionalMoment] is Madd of 6-36, and [designMoment] is the largest of
+     * the four quantities of 6-38. [governing] names the one that governed, so the sheet can print it.
      */
-    fun calculateMomentMagnification(
-        Pu: Double,                      // kN
-        Mu: Double,                      // kN.m
-        unsupportedLength: Double,       // m
-        effectiveLengthFactor: Double,   // K
-        width: Double,                   // mm
-        depth: Double,                   // mm
-        fcu: Double,
-        fy: Double,
-        totalAs: Double,                 // mm²
-        Cm: Double = 1.0,                // equivalent moment factor
-        isSwayFrame: Boolean = false
-    ): MomentMagnificationResult {
-        // ── InputGuard (ADR-010) — ECP 203 ──
-        InputGuard.positive("fcu", fcu)
-        InputGuard.positive("fy", fy)
-        InputGuard.positive("unsupportedLength", unsupportedLength)
-        InputGuard.positive("width", width)
-        InputGuard.positive("depth", depth)
+    data class AdditionalMomentAxis(
+        val slenderness: Double,
+        val deflectionMm: Double,
+        val additionalMoment: Double,
+        val firstOrderMoment: Double,
+        val m1Critical: Double,
+        val minEccentricityMoment: Double,
+        val designMoment: Double,
+        val governing: String
+    )
 
-        val codeNotes = mutableListOf<String>()
-        val L = unsupportedLength * 1000.0   // m → mm
-        val K = effectiveLengthFactor
-
-        // ── Section Properties ──
-        val b = width
-        val h = depth
-        val Ig = b * h * h * h / 12.0       // mm⁴ - gross moment of inertia
-
-        // ── Modulus of Elasticity (ECP 203: Ec = 4400 × √fcu) ──
-        val Ec = 4400.0 * sqrt(fcu)          // MPa
-
-        // ── Steel moment of inertia (approximate using gross section) ──
-        // Is ≈ As × (h/2 - d')²  (assuming symmetric reinforcement)
-        val dPrime = COVER + STIRRUP_DIA
-        val leverArm = (h / 2.0 - dPrime).coerceAtLeast(0.0)
-        val Is = totalAs * leverArm * leverArm   // mm⁴
-
-        // ── Effective Flexural Rigidity per ECP 203 (simplified) ──
-        // BUG FIX: ECP uses 0.4×Ec×Ig/(1+βdns) instead of ACI 0.2×Ec×Ig + Es×Is
-        val betaDns = 0.6  // ratio of max sustained axial load to max factored axial load
-        val EI = 0.4 * Ec * Ig / (1.0 + betaDns)   // N.mm²
-
-        // ── Critical Buckling Load (Euler) ──
-        val effectiveLength = K * L             // mm
-        val Pc = PI * PI * EI / (effectiveLength * effectiveLength)  // N
-        val PcKn = Pc / 1000.0                  // kN
-
-        // ── Slenderness check ──
-        val lambda = effectiveLength / min(b, h)  // lambda_t = He/t (6-4-4)
-        val isSlender = lambda > EcpColumnRules.shortLimitLambdaT(true)  // Table 6-7 lambda_t braced 15 (sway not distinguished here)
-
-        codeNotes.add("ECP 203 البند 4-2-7: تكبير العزم بسبب النحافة")
-        codeNotes.add(String.format("Ec = 4400√fcu = %.0f MPa", Ec))
-        codeNotes.add(String.format("Ig = %.2e mm⁴, Is = %.2e mm⁴", Ig, Is))
-        codeNotes.add(String.format("EI = %.2e N.mm²", EI))
-        codeNotes.add(String.format("Pc = π²×EI/(KL)² = %.1f kN", PcKn))
-        codeNotes.add(String.format("نسبة النحافة λ = %.1f, العمود %s", 
-            lambda, if (isSlender) "طويل (Long)" else "قصير (Short)"))
-
-        // ── Magnification Factor ──
-        val delta: Double
-        val magnifiedMoment: Double
-
-        if (!isSwayFrame) {
-            // Non-sway frame: δ = Cm / (1 - Pu/Pc) ≥ 1.0, capped at 2.5
-            val ratio = (Pu * 1000.0) / Pc    // dimensionless
-            if (ratio >= 1.0) {
-                codeNotes.add(String.format("⚠️ Pu/Pc = %.3f ≥ 1.0 → عدم استقرار! يجب زيادة المقطع.", ratio))
-                delta = 2.5  // cap at maximum
-            } else {
-                delta = (Cm / (1.0 - ratio)).coerceIn(1.0, 2.5)
-            }
-            magnifiedMoment = Mu * delta
-
-            codeNotes.add("إطار غير جانبي (Non-Sway): δ = Cm/(1-Pu/Pc)")
-            codeNotes.add(String.format("Cm = %.2f, Pu/Pc = %.3f", Cm, ratio))
-            codeNotes.add(String.format("δ = %.3f (max 2.5), M_design = %.1f kN.m", delta, magnifiedMoment))
-
-            if (delta > 1.05) {
-                codeNotes.add(String.format("⚠️ العزم مكبّر بمعامل δ = %.2f > 1.05 — يُنصح بزيادة المقطع", delta))
-            }
-        } else {
-            // Sway frame: δs = 1 / (1 - ΣPu/ΣPc)
-            // Here we assume this column's Pu/Pc ratio as approximation for ΣPu/ΣPc
-            val ratio = (Pu * 1000.0) / Pc
-            val isSwaySensitive = ratio > 0.05
-
-            if (ratio >= 0.6) {
-                codeNotes.add(String.format("⚠️ ΣPu/ΣPc = %.3f ≥ 0.6 → الإطار حساس جداً للجانبية!", ratio))
-                delta = 1.0 / (1.0 - 0.59)  // use capped ratio
-            } else {
-                delta = 1.0 / (1.0 - ratio)
-            }
-            magnifiedMoment = Mu + (delta - 1.0) * Mu  // M_design = Mu + δs × Msway (≈ δs × Mu if all sway)
-
-            codeNotes.add("إطار جانبي (Sway): δs = 1/(1-ΣPu/ΣPc)")
-            codeNotes.add(String.format("ΣPu/ΣPc ≈ %.3f, δs = %.3f", ratio, delta))
-
-            return MomentMagnificationResult(
-                magnifiedMoment = magnifiedMoment,
-                delta = delta,
-                EI = EI,
-                Pc = PcKn,
-                isSlender = isSlender,
-                isSwaySensitive = isSwaySensitive,
-                codeNotes = codeNotes
-            )
-        }
-
-        return MomentMagnificationResult(
-            magnifiedMoment = magnifiedMoment,
-            delta = delta,
-            EI = EI,
-            Pc = PcKn,
-            isSlender = isSlender,
-            isSwaySensitive = false,
-            codeNotes = codeNotes
+    /**
+     * العزمة الإضافية لعمود نحيف في مبنى مقيد جانبياً — ECP 203-2025 6-4-5-2
+     *
+     * The clause, equation by equation:
+     *  - lambda = H0/t in the direction being designed (6-4-4-a).
+     *  - delta = lambda^2 x t / 2000 for the t direction (6-37a), the same in b (6-37b), and lambda_D^2 x D / 2000
+     *    for a circular section (6-37c). The general case of 6-37d divides by 30000, as printed on page 6-46.
+     *  - Madd = P x delta (6-36).
+     *  - the design moment is the largest of M2, M1 + Madd, M1 + Madd/2 and P x e_min (6-38).
+     *  - M1 is the first-order moment at the critical section near mid-height, from
+     *    M1 = 0.4 M1(end) + 0.6 M2 >= 0.4 M2 (6-39), with M1(end) negative for double curvature.
+     *  - e_min is the minimum eccentricity of 6-4-3, max(0.05 t, 20 mm) (EcpColumnRules.minEccentricity).
+     *
+     * The clause prints no cap on Madd, on delta or on Madd/M2, and none is applied here.
+     *
+     * @param m1EndKnM the end moment that goes into 6-39; this page passes M2 (single curvature, app assumption)
+     * @param sideMm the section side in the plane of bending, which is t of 6-37a
+     * @param effectiveLengthMm H0 for the direction being designed
+     */
+    fun additionalMomentMethod(
+        axialLoadKn: Double,
+        firstOrderMomentKnM: Double,
+        m1EndKnM: Double,
+        sideMm: Double,
+        effectiveLengthMm: Double
+    ): AdditionalMomentAxis {
+        InputGuard.positive("sideMm", sideMm)
+        InputGuard.positive("effectiveLengthMm", effectiveLengthMm)
+        val lambda = effectiveLengthMm / sideMm
+        val delta = lambda * lambda * sideMm / 2000.0                  // Eq 6-37a / 6-37b
+        val madd = axialLoadKn * delta / 1000.0                        // Eq 6-36, kN.m
+        val m2 = firstOrderMomentKnM
+        val m1 = (0.4 * m1EndKnM + 0.6 * m2).coerceAtLeast(0.4 * m2)   // Eq 6-39
+        val eMin = EcpColumnRules.minEccentricity(sideMm)              // 6-4-3
+        val pEMin = axialLoadKn * eMin / 1000.0
+        val candidates = listOf(
+            "M2" to m2,
+            "M1 + Madd" to m1 + madd,
+            "M1 + Madd/2" to m1 + madd / 2.0,
+            "P e_min" to pEMin
+        )
+        val governing = candidates.maxByOrNull { it.second } ?: ("M2" to m2)
+        return AdditionalMomentAxis(
+            slenderness = lambda,
+            deflectionMm = delta,
+            additionalMoment = madd,
+            firstOrderMoment = m2,
+            m1Critical = m1,
+            minEccentricityMoment = pEMin,
+            designMoment = governing.second,
+            governing = governing.first
         )
     }
 
