@@ -1,6 +1,7 @@
 package com.civileg.app.ui.compose.components
 
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.utils.DesignNumberFormat
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -156,7 +157,7 @@ fun UtilizationGauge(
             trackColor = MaterialTheme.colorScheme.surfaceVariant
         )
         AppText(
-            if (ratioAvailable) "${(ratio * 100).toInt()}%" else "--",
+            if (ratioAvailable) DesignNumberFormat.percent(ratio.toDouble(), 1) else "--",
             fontWeight = FontWeight.Bold,
             fontSize = 12.sp,
             color = color
@@ -238,7 +239,8 @@ fun DesignStatusBanner(
     ratio: Float,
     isSafe: Boolean,
     modifier: Modifier = Modifier,
-    ratioAssessed: Boolean = false
+    ratioAssessed: Boolean = false,
+    memberLabel: String? = null
 ) {
     val color = DesignSystem.statusColor(ratio, ratioAssessed)
     // Only a known numerical failure is shown: the caller states the ratio is assessed/applicable (ratioAssessed)
@@ -271,7 +273,7 @@ fun DesignStatusBanner(
                     }
                 }
                 AppText(
-                    stringResource(R.string.lbl_utilization),
+                    memberLabel ?: stringResource(R.string.lbl_utilization),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

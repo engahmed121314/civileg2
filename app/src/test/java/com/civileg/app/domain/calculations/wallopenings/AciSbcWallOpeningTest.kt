@@ -77,7 +77,9 @@ class AciSbcWallOpeningTest {
         assertEquals(1, r.openingReinforcement.numberOfBars)
         assertEquals(16.0, r.openingReinforcement.barDiameterMm, 0.0)
         assertTrue(r.sillReinforcement.numberOfBars == 0)  // no sill formula in ACI: row omitted
-        assertTrue(l.utilization in 0.98..1.0)
+        // Headline is the shear ratio vu/phi*Vn = 91.28 kN / 170.48 kN; the flexure ratio
+        // (mu/phi*Mn = 0.993) is a fit ratio and does not enter the headline.
+        assertEquals(0.535, l.utilization, 0.002)
     }
 
     // 2. ACI deep beam: 9.9.2.1 holds -> NOT ASSESSED (strut-and-tie per 9.9.1.3 not implemented).

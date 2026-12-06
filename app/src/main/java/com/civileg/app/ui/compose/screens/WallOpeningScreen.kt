@@ -64,6 +64,7 @@ import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
+import com.civileg.app.utils.DesignNumberFormat
 import com.civileg.app.viewmodel.WallOpeningViewModel
 
 /**
@@ -397,7 +398,11 @@ fun WallOpeningScreen(
                 item {
                     when (res.status) {
                         WallOpeningDesign.Status.PASS ->
-                            DesignStatusBanner(ratio = res.steelUtilization().toFloat(), isSafe = true)
+                            DesignStatusBanner(
+                                ratio = res.steelUtilization().toFloat(),
+                                isSafe = true,
+                                memberLabel = headlineMemberLabel(res)
+                            )
                         WallOpeningDesign.Status.NOT_ASSESSED ->
                             Card(
                                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
@@ -417,6 +422,7 @@ fun WallOpeningScreen(
                                 }
                             }
                         else ->
+                            Column {
                                 Card(
                                     colors = CardDefaults.cardColors(
                                         containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f)
@@ -431,6 +437,18 @@ fun WallOpeningScreen(
                                         fontWeight = FontWeight.Bold
                                     )
                                 }
+                                // A failure still prints the governing ratio when one is computable, named by
+                                // the member it comes from; no ratio is invented when none exists.
+                                val failRatio = res.steelUtilization()
+                                if (failRatio.isFinite() && failRatio > 0.0) {
+                                    DesignStatusBanner(
+                                        ratio = failRatio.toFloat(),
+                                        isSafe = false,
+                                        ratioAssessed = true,
+                                        memberLabel = headlineMemberLabel(res)
+                                    )
+                                }
+                            }
                         }
                     }
 
@@ -538,6 +556,14 @@ fun WallOpeningScreen(
                                     DesignResultRow(
                                         label = stringResource(R.string.wo_shear_stress),
                                         value = "${"%.2f".format(l.shearStressMpa)} / ${"%.2f".format(l.shearStressLimitMpa)} MPa"
+                                    )
+                                }
+                                // The flexure ratio is shown with the basis it is: mu/phi*Mn against the bars
+                                // this section was sized to carry, not a margin against a code limit.
+                                l.flexureFitRatio?.let { fr ->
+                                    DesignResultRow(
+                                        label = stringResource(R.string.wo_util_member_flexure_bar_fit),
+                                        value = DesignNumberFormat.percent(fr, 1)
                                     )
                                 }
                             }
@@ -713,6 +739,15 @@ private fun WallOpeningDesign.Result.steelUtilization(): Double {
         if (group.areaProvidedMm2 > 0.0) group.areaRequiredMm2 / group.areaProvidedMm2 else 0.0
     } ?: 0.0
 }
+
+/**
+ * Label for the headline ratio when the member that governs it is a fit ratio rather than a
+ * capacity margin; null leaves the shared "Utilization Ratio" label in place.
+ */
+@Composable
+private fun headlineMemberLabel(result: WallOpeningDesign.Result): String? =
+    if (result.lintel?.utilizationMember == "FLEXURE_BAR_FIT")
+        stringResource(R.string.wo_util_member_flexure_bar_fit) else null
 
 // ═══════════════════════════════════════════════════════════════════════
 // Stale-result invalidation

@@ -4,6 +4,7 @@ import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.Warn
 import com.civileg.app.domain.calculations.warnEn
 import com.civileg.app.domain.calculations.base.WallOpeningDesign
+import com.civileg.app.utils.DesignNumberFormat
 import kotlin.math.PI
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -208,6 +209,11 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
 
         val status: WallOpeningDesign.Status
         var util = 0.0
+        // FLEXURE_BAR_FIT when the flexure / bar-fit ratio governs the headline; null when a genuine
+        // code-limit ratio (shear) governs.
+        var utilMember: String? = null
+        // mu/phi*Mn as a row of its own, with its basis named; null when no section was designed.
+        var flexureFitRatio: Double? = null
         if (noSection) {
             warnEn(warnList, "Lintel depth above the opening is too small (h = ${fmt(h)} mm) for cover, stirrup and bar. Increase the distance between the opening and the top of the wall.")
             status = WallOpeningDesign.Status.FAIL
@@ -240,7 +246,21 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
                 warnEn(warnList, "Structural checks pass, but the safety verdict is suspended: confirm that the entered load is the factored (ultimate) linear load including self-weight.")
             }
             status = st
-            util = max(tr.mu / max(tr.phiMnKNm, 1e-9), max(tr.vuKn * 1000.0 / max(tr.phiVnN, 1e-9), tr.asDesign / max(tr.bars.areaProvidedMm2, 1e-9)))
+            // Headline = the largest genuine code-limit ratio. phi*Mn is computed from the bars this
+            // section was sized to carry and As,design is chosen to meet mu, so mu/phiMn and
+            // As,design/provided are fit ratios: they print as rows with their basis named and stay
+            // out of the headline unless they actually fail.
+            val shearRatio = tr.vuKn * 1000.0 / max(tr.phiVnN, 1e-9)
+            val flexureRatio = tr.mu / max(tr.phiMnKNm, 1e-9)
+            val barFitRatio = tr.asDesign / max(tr.bars.areaProvidedMm2, 1e-9)
+            util = max(shearRatio, if (flexureRatio > 1.0) flexureRatio else 0.0)
+            if (flexureRatio > 1.0 || barFitRatio > 1.0) utilMember = "FLEXURE_BAR_FIT"
+            flexureFitRatio = flexureRatio
+            steps.add(
+                "Utilization rows: shear vu/phi*Vn = ${DesignNumberFormat.percent(shearRatio, 1)} (headline); " +
+                    "flexure (bar fit) mu/phi*Mn = ${DesignNumberFormat.percent(flexureRatio, 1)}; " +
+                    "bar fit As,design/provided = ${DesignNumberFormat.percent(barFitRatio, 1)}"
+            )
         }
 
         // ── wall mesh rows ────────────────────────────────────────────────
@@ -288,6 +308,9 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
         if (!deep) {
             codeNotes.add("Wall mesh minima from ${lane.pWallMin}, whose condition (in-plane Vu <= 0.5*phi*Vc, clause 11.6.1) is not computed here; the ratios shown are the table minimums.")
         }
+        if (!deep && utilMember == null) {
+            codeNotes.add("flexure is not in the headline: it is a bar-fit ratio, not a capacity margin")
+        }
         codeNotes.add("Detailing choices, not code requirements: stirrup legs = 2, bar/mesh diameters (T8-T25, mesh T10/T8), up to $MAX_BARS_ONE_LAYER bottom bars in one layer, stirrup spacing not under ${fmt(MIN_PRACTICAL_STIRRUP_S)} mm.")
         codeNotes.add("No sill formula exists in ${lane.codeName} for this configuration; the sill row is omitted rather than invented.")
 
@@ -314,7 +337,9 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
             horizontalMeshSpacingMm = hSpacing,
             openingOffsetLeftMm = offset,
             coverMm = cover,
-            utilization = util
+            utilization = util,
+            utilizationMember = utilMember,
+            flexureFitRatio = flexureFitRatio
         )
 
         val vRes = WallOpeningDesign.ReinforcementResult(

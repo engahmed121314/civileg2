@@ -86,7 +86,9 @@ interface WallOpeningDesign {
         val horizontalMeshSpacingMm: Double,
         val openingOffsetLeftMm: Double,     // بعد الفتحة عن الطرف الأيسر المستخدم فعلاً
         val coverMm: Double,
-        val utilization: Double              // أكبر نسبة طلب/سعة (عزم، قص، فولاذ)
+        val utilization: Double,             // أكبر نسبة طلب/سعة لمعيار من الكود (قص، أو عزم عند فشله فعلاً)
+        val utilizationMember: String? = null, // FLEXURE_BAR_FIT عندما يحكم رقم العنوان نسبة انحناء/مطابقة تسليح
+        val flexureFitRatio: Double? = null  // mu/phi*Mn: نسبة مطابقة انحناء تُعرض كسطر، ولا تدخل رقم العنوان إلا عند فشلها
     )
 
     fun design(inputs: Inputs): Result

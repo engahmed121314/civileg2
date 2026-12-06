@@ -837,6 +837,7 @@
     <string name="wo_error_fix_inputs">صحّح الحقول المظللة قبل الحساب</string>
     <string name="wo_load_basis_confirm">أؤكد أن الحمل المدخل هو الحمل الخطي النهائي (المُعامَل) شاملاً الوزن الذاتي</string>
     <string name="wo_status_fail">غير آمن (فشل): فشل أحد فحوص التصميم؛ راجع التحذيرات أدناه</string>
+    <string name="wo_util_member_flexure_bar_fit">الانحناء (مطابقة التسليح)</string>
     <string name="input_invalid_numbers">أدخل رقمًا صحيحًا في كل حقل، ويجب أن تكون الأبعاد أكبر من صفر</string>
 
     <!-- Shear Wall -->
