@@ -689,18 +689,18 @@ private fun BeamResultCard(result: CalculatorEngine.BeamResult) {
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f))
             result.safetyChecks.forEach { check ->
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    AppText(check.name, fontSize = AppFontSize.Small)
+                    AppText(BeamNoteArabic.checkName(check.name), fontSize = AppFontSize.Small)
                     AppText(if (check.isSafe) stringResource(R.string.safe_check) else stringResource(R.string.unsafe_check), color = if (check.isSafe) Color(0xFF2E7D32) else Color.Red, fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small)
                 }
             }
 
             result.shearCodeReview?.let { review ->
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-                AppText(stringResource(R.string.beam_shear_checks_format, review.basis), fontWeight = FontWeight.Bold)
+                AppText(stringResource(R.string.beam_shear_checks_format, BeamNoteArabic.basis(review.basis)), fontWeight = FontWeight.Bold)
                 review.checks.forEach { check ->
-                    AppText(stringResource(R.string.beam_shear_check_row_format, stringResource(if (check.passed) R.string.pass else R.string.fail), check.name, check.clause), fontSize = AppFontSize.Small,
+                    AppText(stringResource(R.string.beam_shear_check_row_format, stringResource(if (check.passed) R.string.pass else R.string.fail), BeamNoteArabic.checkName(check.name), check.clause), fontSize = AppFontSize.Small,
                         color = if(check.passed) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error)
-                    if (!check.passed) AppText(check.redesign, fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.error)
+                    if (!check.passed) AppText(BeamNoteArabic.redesign(check.redesign), fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.error)
                 }
                 if (!result.codeAcceptanceComplete) AppText(stringResource(R.string.beam_result_not_acceptance), fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.error)
             }
