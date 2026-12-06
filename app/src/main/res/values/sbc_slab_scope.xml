@@ -1,0 +1,3 @@
+<resources>
+    <string name="sbc_slab_18_12_scope">SBC 304-CR-2018 18.12 applies to a slab acting as a diaphragm in seismic design category D, E or F. This page does not compute the seismic design category, so the diaphragm provisions are not applied to this result.</string>
+</resources>

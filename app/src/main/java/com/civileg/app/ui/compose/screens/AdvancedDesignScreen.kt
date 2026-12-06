@@ -1580,6 +1580,16 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
             onSelected = { form.slabKind = it }
         )
     }
+    if (form.slabCode == DesignCode.SBC) {
+        // SBC 304-CR-2018 18.12 governs a slab acting as a diaphragm in SDC D, E or F, and this page has
+        // no seismic design category input. The line names the clause and what would switch it on.
+        item {
+            Card(shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                AppTextBlock(stringResource(R.string.sbc_slab_18_12_scope),
+                    modifier = Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
     item {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             NumField(if ((form.slabKind == SlabKind.WAFFLE && form.slabCode != DesignCode.ECP) || (form.slabCode == DesignCode.SBC && form.slabKind in sbcCylinderSlabKinds)) "f'c cylinder (MPa), entered directly" else "fcu (MPa)", form.slFcu, Modifier.weight(1f)) { form.slFcu = it }
