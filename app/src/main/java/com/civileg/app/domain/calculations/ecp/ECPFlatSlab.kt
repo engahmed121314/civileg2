@@ -486,11 +486,10 @@ class ECPFlatSlab : FlatSlabDesign {
         if (!applicable) naPartsEn.add("the empirical method (ECP 203-2025 6-2-5-5-a) does not apply (" + notApplicableReasonsEn.joinToString(", ") + "); strip moments, flexure and deflection are not computed")
         if (item3bOpen) naPartsEn.add("the punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14) is not assessed")
         val notAssessedReasonEn = if (!knownFail && naPartsEn.isNotEmpty()) "Not assessed: " + naPartsEn.joinToString("; ") else null
-        // Wording: a ratio that is the largest of the assessed checks is called "governing" only when every check
-        // in the design was assessed. With item 3-b open (studs) or the empirical method not applicable, one check
-        // is not assessed, so the largest of the rest is named "largest assessed" - the same words on the screen and
-        // in the report, taken from this one string.
-        val utilizationBasis = (if (item3bOpen || !applicable) "Largest assessed: " else "Governing: ") + governingUtil.first
+        // Wording: the basis names the member that governs, the same string on the screen and in the report.
+        // It never labels the set of checks that ran: a check that cannot be formed is left out of the
+        // comparison rather than named by a prefix on the basis.
+        val utilizationBasis = "Governing: " + governingUtil.first
 
         // Every member of the comparison, each with its own basis, so the headline can be audited from the page
         // without opening the engine. The member that is kept out of the headline while it passes says so.
