@@ -3072,6 +3072,7 @@ class CalculatorEngine @Inject constructor(
                 DesignCode.ACI -> "Reference supplied: ACI 318M-14; equation coverage incomplete"
                 DesignCode.SBC -> "Reference supplied: SBC 304-CR-2018; equation coverage incomplete"
             }
+            val outcome = stairChecksStepOutcome(result.safetyChecks, result.isSafe)
             val steps = listOf(
                 CalculationStep(
                     stepNumber = 1, title = "Geometry",
@@ -3116,20 +3117,21 @@ class CalculatorEngine @Inject constructor(
                     result = distBar.barString, unit = "",
                     codeReference = ref
                 ),
+                // A green tick beside a sentence saying the design is not fully checked is what this row used to
+                // read. Its outcome is decided in one place: a computed failure outranks everything, any check that
+                // could not be assessed keeps the row a warning with its count, and only a clean list passes.
                 CalculationStep(
-                    stepNumber = 6, title = "Implemented Checks (not code acceptance)",
-                    formula = "Flexure · shear · deflection",
+                    stepNumber = 6, title = "Checks Run On This Page",
+                    // No formula: this row counts the checks this page ran, it is not an equation. The counts are
+                    // in the values line and the outcome is in the result line.
+                    formula = "",
                     formulaWithValues = result.safetyChecks.groupBy { it.kind }.toSortedMap().entries.joinToString("; ") { (k, v) ->
                         (when (k) { StairCheckKind.CODE -> "Code checks"; StairCheckKind.GEOMETRY -> "Geometry limits"; StairCheckKind.ASSUMPTION -> "Assumption/model flags" }) +
                             ": ${v.count { it.isSafe }}/${v.size} passed, ${v.count { !it.isSafe && !it.notAssessed }} failed, ${v.count { it.notAssessed }} not assessed"
                     },
-                    result = if (result.safetyChecks.any { !it.isSafe && !it.notAssessed }) "Checks fail"
-                             else if (result.safetyChecks.any { it.notAssessed }) "Not assessed items remain; acceptance incomplete"
-                             else if (result.isSafe) "Checks pass; acceptance incomplete" else "Checks fail", unit = "",
-                    codeReference = ref, isPass = result.isSafe,
-                    status = if (result.safetyChecks.any { !it.isSafe && !it.notAssessed }) StepStatus.CHECK_FAIL
-                             else if (result.safetyChecks.any { it.notAssessed }) StepStatus.WARNING
-                             else if (result.isSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
+                    result = outcome.first, unit = "",
+                    codeReference = ref, isPass = outcome.second == StepStatus.CHECK_PASS,
+                    status = outcome.second
                 )
             )
 
@@ -4008,3 +4010,20 @@ val DesignCode.displayNameEn: String
 /** Locale-aware label for a design code, matching the previous nested-enum text. */
 val DesignCode.localizedName: String
     get() = if (LocaleHelper.isArabic()) displayNameAr else displayNameEn
+
+/**
+ * Outcome line and status for the stair page's "Checks Run On This Page" step. A computed failure outranks every
+ * other case; a check that could not be assessed never reads as a pass, and the row says how many were not
+ * assessed, so a design that is not fully checked cannot show a green tick.
+ */
+internal fun stairChecksStepOutcome(checks: List<StairSafetyCheck>, isSafe: Boolean): Pair<String, StepStatus> {
+    val failed = checks.count { !it.isSafe && !it.notAssessed }
+    val notAssessed = checks.count { it.notAssessed }
+    return when {
+        failed > 0 -> "Checks fail" to StepStatus.CHECK_FAIL
+        notAssessed == 1 -> "All checks run pass, but 1 was not assessed, so this design is not fully checked." to StepStatus.WARNING
+        notAssessed > 1 -> "All checks run pass, but $notAssessed were not assessed, so this design is not fully checked." to StepStatus.WARNING
+        isSafe -> "Checks pass" to StepStatus.CHECK_PASS
+        else -> "Checks fail" to StepStatus.CHECK_FAIL
+    }
+}
