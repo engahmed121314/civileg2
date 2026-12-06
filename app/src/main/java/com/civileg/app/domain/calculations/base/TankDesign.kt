@@ -46,7 +46,18 @@ data class TankResult(
     /** English twin of [warnings], index-parallel; empty when not migrated. */
     val warningsEn: List<String>? = emptyList(), // null when the row predates the field (a restored design)
     /** Cover the engine used (mm); 0 = not recorded. */
-    val coverMm: Double = 0.0
+    val coverMm: Double = 0.0,
+    /**
+     * The app's thickness sizing rule as a formula (English), e.g. "t_w = max(H/10, 250 mm)". Set when the engine sizes the
+     * wall or base by an app rule rather than a code clause, so the page can print the rule it applied. Empty when the
+     * engine states no basis.
+     */
+    val thicknessRule: String = "",
+    /**
+     * That rule evaluated for this tank (English), naming which branch governed, e.g.
+     * "t_w = max(H/10 = 300, 250) = 300 mm (the H/10 rule governed)". Empty when the engine states no basis.
+     */
+    val thicknessBasis: String = ""
 ) : Parcelable {
     /** A supported check actually failed (outranks any incomplete assessment). */
     val hasFailedCheck: Boolean get() = safetyChecks.any { !it.isSafe && !it.notAssessed }

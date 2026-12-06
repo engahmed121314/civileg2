@@ -36,6 +36,19 @@ class ECPTank : TankDesign {
         internal const val BASE_BOTTOM_RHO_MIN = 0.0015
         private const val MIN_WALL_THICKNESS = 250.0 // the tank design notes: tw not less than 250 mm (rectangular)
         private const val MIN_BASE_THICKNESS = 250.0 // سمك أدنى للقاعدة mm
+        /** "max(H/10 = 290, 250) = 290 mm", plus ", rounded up to 300 mm" when the 25 mm step moved the number. */
+        private fun thicknessLine(rule: String, raw: Double, floor: Double, applied: Double): String {
+            val nominal = max(raw, floor)
+            val rounded = if (applied > nominal + 1e-9) ", rounded up to ${"%.0f".format(applied)} mm" else ""
+            return "max($rule = ${"%.0f".format(raw)}, ${"%.0f".format(floor)}) = ${"%.0f".format(nominal)} mm$rounded"
+        }
+
+        /** Which branch of the app rule set the thickness: the ratio rule, the minimum, or both the same. */
+        private fun thicknessGoverned(raw: Double, floor: Double, ruleName: String, floorName: String): String = when {
+            raw > floor + 1e-9 -> "the $ruleName governed"
+            raw < floor - 1e-9 -> "the $floorName governed"
+            else -> "the rule and the minimum give the same thickness"
+        }
         // Rectangular tanks: ECP 203-2025 Eq 3-3: lateral liquid pressure in tanks, 1.60E is replaced by 1.40E.
         // (the tank design notes use 1.5; the 2025 code governs.)
         private const val LOAD_FACTOR_RECT = 1.4
@@ -102,20 +115,34 @@ class ECPTank : TankDesign {
         // 1. حساب السعة
         val capacityM3 = L * B * hW
 
-        // 2. Thickness
+        // 2. Thickness. An app rule, not a code clause: ECP 203-2025 has no located wall or base thickness sizing rule for
+        // tanks, so the rule below is this app's choice and not a code requirement. The page prints the rule it applied and
+        // which branch of it governed the number, because a rule applied but not admitted reads as a code rule on the sheet.
         val isCircular = type == TankType.CIRCULAR || type == TankType.CIRCULAR_GROUND ||
                 type == TankType.CIRCULAR_UNDERGROUND
         val wallThickness: Double
         val baseThickness: Double
+        val thicknessRule: String
+        val thicknessBasis: String
         if (isCircular) {
             // circular: unchanged app rule (the design reference cover rectangular tanks only)
-            wallThickness = max(H / 12.0 * 1000, 200.0).let { ceil(it / 25.0) * 25.0 }
-            baseThickness = max(B / 10.0 * 1000, MIN_BASE_THICKNESS).let { ceil(it / 25.0) * 25.0 }
+            val wallRaw = H / 12.0 * 1000
+            val baseRaw = B / 10.0 * 1000
+            wallThickness = max(wallRaw, 200.0).let { ceil(it / 25.0) * 25.0 }
+            baseThickness = max(baseRaw, MIN_BASE_THICKNESS).let { ceil(it / 25.0) * 25.0 }
+            thicknessRule = "t_w = max(H/12, 200 mm); t_f = max(B/10, 250 mm)"
+            thicknessBasis = "t_w = ${thicknessLine("H/12", wallRaw, 200.0, wallThickness)} (${thicknessGoverned(wallRaw, 200.0, "H/12 rule", "200 mm minimum")}); " +
+                "t_f = ${thicknessLine("B/10", baseRaw, MIN_BASE_THICKNESS, baseThickness)} (${thicknessGoverned(baseRaw, MIN_BASE_THICKNESS, "B/10 rule", "250 mm minimum")})"
         } else {
-            // the tank design notes, printed: cantilever wall tw = H/10, not less than 250 mm (h <= 3.0 m);
-            // printed: floor slab tf = Ls/16, not less than 250 mm (Ls = shorter span).
-            wallThickness = max(H / 10.0 * 1000, MIN_WALL_THICKNESS).let { ceil(it / 25.0) * 25.0 }
-            baseThickness = max(min(L, B) / 16.0 * 1000, MIN_BASE_THICKNESS).let { ceil(it / 25.0) * 25.0 }
+            // cantilever wall tw = H/10, not less than 250 mm (h <= 3.0 m); floor slab tf = Ls/16, not less than 250 mm
+            // (Ls = shorter span). Both are the tank design notes, and neither carries a located ECP 203-2025 clause.
+            val wallRaw = H / 10.0 * 1000
+            val baseRaw = min(L, B) / 16.0 * 1000
+            wallThickness = max(wallRaw, MIN_WALL_THICKNESS).let { ceil(it / 25.0) * 25.0 }
+            baseThickness = max(baseRaw, MIN_BASE_THICKNESS).let { ceil(it / 25.0) * 25.0 }
+            thicknessRule = "t_w = max(H/10, 250 mm); t_f = max(Ls/16, 250 mm)"
+            thicknessBasis = "t_w = ${thicknessLine("H/10", wallRaw, MIN_WALL_THICKNESS, wallThickness)} (${thicknessGoverned(wallRaw, MIN_WALL_THICKNESS, "H/10 rule", "250 mm minimum")}); " +
+                "t_f = ${thicknessLine("Ls/16", baseRaw, MIN_BASE_THICKNESS, baseThickness)} (${thicknessGoverned(baseRaw, MIN_BASE_THICKNESS, "Ls/16 rule", "250 mm minimum")})"
         }
 
         // 3. حساب الإجهادات الهيدروستاتيكية
@@ -213,6 +240,8 @@ class ECPTank : TankDesign {
         return TankResult(
             wallThickness = wallThickness,
             baseThickness = baseThickness,
+            thicknessRule = thicknessRule,
+            thicknessBasis = thicknessBasis,
             wallReinforcement = wallDesignResult,
             baseReinforcement = baseDesignResult,
             capacityM3 = capacityM3,

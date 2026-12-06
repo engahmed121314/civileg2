@@ -121,6 +121,7 @@ class TankViewModel @Inject constructor(
         return when (res.code) {
             com.civileg.app.domain.entities.DesignCode.ECP -> listOfNotNull(
                 "COVER: ECP 203-2025 TABLE 4-13 (SECTION 3, WATER-RETAINING).",
+                "WALL AND BASE THICKNESS: APP RULE (t_w = max(H/10, 250 mm) RECTANGULAR; max(H/12, 200 mm) CIRCULAR), ECP 203-2025 CLAUSE NOT LOCATED.",
                 "LIQUID LOAD FACTOR 1.4: ECP 203-2025 EQ 3-3.".takeIf { rectangular },
                 "MIN STEEL PER FACE AND DIRECTION: APP VALUE, ECP 203-2025 TABLE 6-14 HAS NO THICKNESS RULE.".takeIf { rectangular },
                 "MIN STEEL: APP VALUE, ECP 203-2025 CLAUSE NOT LOCATED.".takeIf { !rectangular },
