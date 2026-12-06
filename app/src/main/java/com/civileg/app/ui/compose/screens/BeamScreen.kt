@@ -6,6 +6,7 @@ import com.civileg.app.ui.theme.AppFontSize
 import com.civileg.app.domain.entities.DesignCode
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -39,6 +40,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.R
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
+import com.civileg.app.domain.calculations.beam.BeamNoteArabic
 import com.civileg.app.domain.calculations.utils.BbsGenerator
 import com.civileg.app.viewmodel.BeamViewModel
 import com.civileg.app.ui.compose.components.common.BbsTableCard
@@ -671,18 +673,18 @@ private fun BeamResultCard(result: CalculatorEngine.BeamResult) {
                     ResultRow("${zone.name} (${String.format(Locale.US, "%.1f", (zone.endLocation - zone.startLocation)/1000.0)}m)", zone.description)
                 }
                 // [NEW] Display Multi-leg info
-                ResultRow(stringResource(R.string.stirrups) + " Legs", "${result.stirrups.numLegs} Branches")
+                ResultRow(stringResource(R.string.beam_stirrup_legs), stringResource(R.string.beam_stirrup_branches, result.stirrups.numLegs))
             } else {
                 ResultRow(stringResource(R.string.stirrups), result.stirrups.description)
             }
             ResultRow(stringResource(R.string.beam_max_moment), "${"%.1f".format(result.appliedMoment)} kN.m")
             ResultRow(stringResource(R.string.beam_max_shear), "${"%.1f".format(result.appliedShear)} kN")
-            ResultRow("Moment Capacity", "${"%.1f".format(result.momentCapacity)} kN.m")
-            ResultRow("Shear Capacity", "${"%.1f".format(result.shearCapacity)} kN")
-            ResultRow("Deflection", "${"%.2f".format(result.deflection)} mm")
-            ResultRow("Allowable Deflection", "${"%.2f".format(result.allowableDeflection)} mm")
+            ResultRow(stringResource(R.string.beam_moment_capacity), "${"%.1f".format(result.momentCapacity)} kN.m")
+            ResultRow(stringResource(R.string.beam_shear_capacity), "${"%.1f".format(result.shearCapacity)} kN")
+            ResultRow(stringResource(R.string.beam_deflection), "${"%.2f".format(result.deflection)} mm")
+            ResultRow(stringResource(R.string.beam_allowable_deflection), "${"%.2f".format(result.allowableDeflection)} mm")
             ResultRow(stringResource(R.string.lbl_concrete_volume), "${"%.3f".format(result.concreteVolume)} m³")
-            ResultRow("Steel Weight", "${"%.1f".format(result.steelWeight)} kg")
+            ResultRow(stringResource(R.string.beam_steel_weight), "${"%.1f".format(result.steelWeight)} kg")
             
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f))
             result.safetyChecks.forEach { check ->
@@ -703,20 +705,75 @@ private fun BeamResultCard(result: CalculatorEngine.BeamResult) {
                 if (!result.codeAcceptanceComplete) AppText(stringResource(R.string.beam_result_not_acceptance), fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.error)
             }
 
-            if (result.warnings.isNotEmpty()) {
-                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f))
-                AppText(stringResource(R.string.warnings), fontSize = AppFontSize.Small, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
-                result.warnings.forEach { warning ->
-                    AppTextBlock("• $warning", fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.error)
-                }
-            }
+            BeamNotesCard(
+                warnings = result.warnings,
+                notes = result.codeNotes,
+                preliminary = !result.codeAcceptanceComplete
+            )
+        }
+    }
+}
 
-            if (result.codeNotes.isNotEmpty()) {
-                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f))
-                AppText(stringResource(R.string.code_notes), fontSize = AppFontSize.Small, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                result.codeNotes.forEach { note ->
-                    AppTextBlock("• $note", fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+/**
+ * The beam page's notes, collapsed.
+ *
+ * The engine's notes are English and belong to the exports; [BeamNoteArabic] turns each one into the
+ * Arabic the page shows and drops the lines that carry nothing but a clause number. Closed, the card
+ * carries the count of unresolved items and whether the result is preliminary, so the page says what is
+ * outstanding without spending half a screen on it. Open, every note is there, in the same order, with
+ * nothing merged and nothing softened.
+ */
+@Composable
+private fun BeamNotesCard(warnings: List<String>, notes: List<String>, preliminary: Boolean) {
+    val warningsAr = remember(warnings) { BeamNoteArabic.notes(warnings) }
+    val notesAr = remember(notes) { BeamNoteArabic.notes(notes) }
+    if (warningsAr.isEmpty() && notesAr.isEmpty() && !preliminary) return
+    var expanded by remember { mutableStateOf(false) }
+    HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f))
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { expanded = !expanded },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            AppText(
+                stringResource(R.string.beam_notes_title),
+                fontSize = AppFontSize.Small,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary
+            )
+            AppText(
+                if (warningsAr.isEmpty()) stringResource(R.string.beam_notes_none)
+                else stringResource(R.string.beam_notes_unresolved, warningsAr.size),
+                fontSize = AppFontSize.Small,
+                color = if (warningsAr.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error
+            )
+            if (preliminary) {
+                AppText(
+                    stringResource(R.string.beam_notes_preliminary),
+                    fontSize = AppFontSize.Small,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+        }
+        Icon(
+            if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+            contentDescription = stringResource(
+                if (expanded) R.string.beam_notes_hide else R.string.beam_notes_show
+            ),
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(20.dp)
+        )
+    }
+    if (expanded) {
+        Column(modifier = Modifier.padding(top = 4.dp)) {
+            warningsAr.forEach { warning ->
+                AppTextBlock("• $warning", fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.error)
+            }
+            notesAr.forEach { note ->
+                AppTextBlock("• $note", fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
