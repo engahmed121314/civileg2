@@ -130,12 +130,12 @@ class TankViewModel @Inject constructor(
             )
             com.civileg.app.domain.entities.DesignCode.SBC -> listOf(
                 "FLUID LOAD FACTOR 1.4: SBC 304-CR-18 5.3.7(a).",
-                "SBC 304-CR-18 1.4.8 EXCLUDES TANKS: TANK-SPECIFIC RULES NOT ASSESSED."
+                "SBC 304-CR-18 1.4.8 EXCLUDES TANKS AND RESERVOIRS: NO TANK-SPECIFIC RULE IS CHECKED."
             )
             else -> listOf(
                 "FLUID LOAD FACTOR 1.4: ACI 318-14 5.3.7(a).",
                 "MIN FLEXURAL STEEL: ACI 318-14 9.6.1.2.",
-                "ACI 350 TANK PROVISIONS NOT ASSESSED (NO VERIFIED REFERENCE)."
+                "NO ACI 350 REFERENCE IS VERIFIED: ACI 350 TANK PROVISIONS ARE NOT CHECKED."
             )
         }
     }
@@ -236,7 +236,7 @@ class TankViewModel @Inject constructor(
                     "Wall Reinforcement" to res.wallReinforcement.barString,
                     "Wall Horizontal Steel (each face)" to res.wallHorizontalBar.barString,
                     "Base Reinforcement" to res.baseReinforcement.barString,
-                    "Status" to res.safetyCheck,
+                    "Status" to tankStatusText(res.safetyCheck),
                     "Utilization" to String.format("%.2f", res.utilizationRatio),
                     "Concrete Volume" to "${String.format("%.3f", res.concreteVolume)} m³",
                     "Steel (indicative ratio, not designed bars)" to "${String.format("%.1f", res.steelWeight)} kg"
@@ -298,3 +298,9 @@ class TankViewModel @Inject constructor(
         }
     }
 }
+
+/**
+ * The "Status" shown in the tank report. TankResult.safetyCheck is also the token saved with the design and read back by Design.tankAssessment()
+ * (SAFE / UNSAFE / NOT ASSESSED), so it stays as it is; only what the engineer reads changes: a check that did not run reads PRELIMINARY.
+ */
+internal fun tankStatusText(verdictToken: String): String = if (verdictToken == "NOT ASSESSED") "PRELIMINARY" else verdictToken
