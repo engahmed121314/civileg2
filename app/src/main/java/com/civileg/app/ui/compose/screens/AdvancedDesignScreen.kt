@@ -1826,8 +1826,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
         item {
             ResultCard("\u2066Quantities / \u2067الكميات\u2069\u2069") {
                 ResultRow("Concrete", "%.2f m³".format(r.concreteVolume))
+                // No pointer row: when the engine reports no area the row is absent and the note carries
+                // the fact and the missing input.
                 if (r.formworkArea > 0.0) ResultRow("Formwork", "%.1f m²".format(r.formworkArea))
-                else ResultRow("Formwork", "NOT COMPUTED, see the notes")
             }
         }
         item { NotesCard(r.warnings, r.codeNotes) }

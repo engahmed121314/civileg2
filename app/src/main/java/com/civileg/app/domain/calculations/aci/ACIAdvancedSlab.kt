@@ -126,6 +126,10 @@ class ACIAdvancedSlab {
         // حساب الكميات
         val concreteVolume = calculateConcreteVolume(slabType)
         val formworkArea = calculateFormworkArea(slabType)
+        if (formworkArea <= 0.0) {
+            // Say the fact and what is missing, so the row can be left off the sheet without a pointer.
+            codeNotes.add("Formwork: no plan area is reported for this slab. A hordi slab carries no width in this app, so its soffit area cannot be computed.")
+        }
 
         // تحليل المخزون
         val inventoryAnalysis = inventory?.let { inv ->
@@ -1125,17 +1129,33 @@ class ACIAdvancedSlab {
         return area * effectiveThickness / 1e6  // m³
     }
 
+    /**
+     * Formwork (soffit) area in m2.
+     *
+     * The slab spans this engine receives are in METRES - the same fields the SBC engines read, whose
+     * formwork areas are already plan areas in m2 (SBCSolidSlabKind.kt:103, SBCTwoWaySlab.kt:156) - so a
+     * plan area needs no unit division. The former /1e6 treated metre spans as millimetres and returned a
+     * ten-thousandth of the area: a 5.0 x 6.0 m panel printed 0.0 m2, and formwork feeds the priced
+     * estimate, so that zero was money.
+     */
     private fun calculateFormworkArea(slab: SlabType): Double {
         return when (slab) {
-            is SlabType.Solid -> slab.shortSpan * slab.longSpan / 1e6
-            is SlabType.OneWay -> slab.span * slab.width / 1e6
-            is SlabType.TwoWay -> slab.shortSpan * slab.longSpan / 1e6
-            is SlabType.Hordi -> slab.span * 10.0 / 1e6
-            is SlabType.Waffle -> slab.shortSpan * slab.longSpan * 1.5 / 1e6
-            is SlabType.PostTensioned -> slab.shortSpan * slab.longSpan / 1e6
-            is SlabType.Precast -> slab.length * slab.width / 1e6
-            is SlabType.FlatPlate -> slab.panelLength * slab.panelWidth / 1e6
-            is SlabType.FlatSlab -> slab.panelLength * slab.panelWidth / 1e6
+            is SlabType.Solid -> slab.shortSpan * slab.longSpan
+            is SlabType.OneWay -> slab.span * slab.width
+            is SlabType.TwoWay -> slab.shortSpan * slab.longSpan
+            // A hordi slab carries no width in this app, so no plan area can be claimed. Returning 0.0
+            // makes the surface refuse (AdvancedDesignScreen prints "NOT COMPUTED, see the notes") rather
+            // than print an area invented from a width nobody entered.
+            is SlabType.Hordi -> 0.0
+            // Soffit plus the two faces of every rib, derived from the rib geometry rather than a
+            // multiplier: the ribs run in both directions on one square grid at ribSpacing, so the side
+            // area is 4 x ribDepth / ribSpacing per m2 of plan. No factor is invented here.
+            is SlabType.Waffle -> slab.shortSpan * slab.longSpan *
+                (1.0 + 4.0 * (slab.ribDepth / 1000.0) / (slab.ribSpacing / 1000.0))
+            is SlabType.PostTensioned -> slab.shortSpan * slab.longSpan
+            is SlabType.Precast -> slab.length * slab.width
+            is SlabType.FlatPlate -> slab.panelLength * slab.panelWidth
+            is SlabType.FlatSlab -> slab.panelLength * slab.panelWidth
         }
     }
 
