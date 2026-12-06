@@ -56,7 +56,7 @@ object SbcSolidSlab {
         if (!confirmed) return Exemption(false, 0.0, 0.0, "", "exemption conditions not confirmed (7.3.1.1: no partitions or other construction likely to be damaged by large deflections)")
         if (!oneWay) return Exemption(false, 0.0, 0.0, "", "two-way slab: Table 8.3.1.2 needs the beam stiffness (alpha_fm) and 8.3.2 a calculated deflection; neither is implemented")
         val hMin = hMinOneWaySimple(spanMm, fy)
-        return Exemption(h >= hMin, h, hMin, "mm", "Table 7.3.1.1 simply supported l/20 x (0.4 + fy/700) (7.3.1.1.1): h = ${"%.0f".format(java.util.Locale.US, h)} mm vs ${"%.1f".format(java.util.Locale.US, hMin)} mm; below the limit means 8.3.2/24.2 deflection must be calculated, not a failure")
+        return Exemption(h >= hMin, h, hMin, "mm", "Table 7.3.1.1 simply supported l/20 x (0.4 + fy/700) (7.3.1.1.1): h = ${"%.0f".format(java.util.Locale.US, h)} mm vs ${"%.1f".format(java.util.Locale.US, hMin)} mm; below the limit means the deflections of 7.3.2 must be calculated per 24.2 and checked against 24.2.2, not a failure")
     }
 
     /** 22.5.6.1 with Nu = 0 (the 22.5.5.1 equation printed in SBC 304-CR-18 shows only the limit Vu <= phi(Vc + 0.66 sqrt(f'c) b d), lambda = 1 (normal weight), phi = 0.75 (Table 21.2.1 b), kN/m. */
