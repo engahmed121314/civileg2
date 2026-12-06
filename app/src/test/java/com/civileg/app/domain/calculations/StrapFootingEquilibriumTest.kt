@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations
 
+import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.core.engineering.StrapFootingDesignEngine
 import io.mockk.mockk
@@ -85,16 +86,31 @@ class StrapFootingEquilibriumTest {
         val r = engine.calculateStrapFooting(
             col1Load = 500.0, col2Load = 800.0, distance = 500.0,
             col1W = 200.0, col1D = 200.0, col2W = 400.0, col2D = 400.0,
-            soil = 150.0, fcu = 25.0, fy = 420.0, cover = 75.0,
+            soil = 150.0, fcu = 25.0, fy = 420.0,
             code = DesignCode.ECP, preferredDiameter = 16
         )
-        assertTrue(r.equilibriumNotSolved)
-        assertEquals("no check ran, so no check row exists", emptyList<Any>(), r.safetyChecks)
-        assertEquals(1, r.assessmentIncomplete.size)
+        // The dispatch result is the object the screen and the report read, so every claim is asserted on it,
+        // not on the engine result that fed it.
+        assertTrue("the dispatch must carry the state, not just the engine", r.equilibriumNotSolved)
+        assertEquals("no check ran, so no check row exists", 0, r.safetyChecks.size)
+        assertTrue("neither pad carries a check row either", r.footing1.safetyChecks.isEmpty() && r.footing2.safetyChecks.isEmpty())
+        assertEquals("one reason, not three warnings", 1, r.assessmentIncomplete.size)
+        assertTrue(r.assessmentIncomplete.single().startsWith("Equilibrium not solved"))
         assertEquals("both pads carry the reason too", r.assessmentIncomplete, r.footing1.assessmentIncomplete)
         assertEquals(r.assessmentIncomplete, r.footing2.assessmentIncomplete)
+        // No invented reaction survives the dispatch, and no pad was sized on one.
+        assertEquals(0.0 to 0.0, r.reactions)
+        assertEquals(0.0, r.footing1.width, 1e-9)
+        assertEquals(0.0, r.footing1.length, 1e-9)
+        assertEquals(0.0, r.footing1.thickness, 1e-9)
+        assertEquals(0.0, r.footing2.width, 1e-9)
+        assertEquals(0.0, r.footing2.thickness, 1e-9)
+        assertEquals(0.0, r.strapBeamDepth, 1e-9)
+        assertEquals(0, r.footing1.barsX)
+        assertEquals(0, r.footing1.barDiameter)
         assertEquals(0.0, r.concreteVolume, 1e-9)
         assertEquals(0.0, r.steelWeight, 1e-9)
-        assertEquals("the verdict stays pending, not unsafe", true, r.isSafe)
+        assertEquals(0.0, r.utilizationRatio, 1e-9)
+        assertTrue("the verdict stays pending, not unsafe", r.isSafe)
     }
 }
