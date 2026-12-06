@@ -39,9 +39,12 @@ class ECPTable41SingleCopyTest {
     }
 
     @Test fun muMaxIsEq5OnTheSameRow() {
-        // fcu 30, fy 350: (0.67 x 30 / 1.5) x 0.36 / (350 / 1.15)
-        assertEquals(13.4 * 0.36 / (350.0 / 1.15), ECPBeam.muMax(30.0, 350.0), 1e-12)
-        // fcu 25, fy 240: (0.67 x 25 / 1.5) x 0.40 / (240 / 1.15)
-        assertEquals((0.67 * 25.0 / 1.5) * 0.40 / (240.0 / 1.15), ECPBeam.muMax(25.0, 240.0), 1e-12)
+        // Eq 4-5 names the tabulated mu_max coefficient, so the printed column governs on every row.
+        // fcu 30, fy 350: 5.23e-4 x 30 = 0.015690
+        assertEquals(5.23e-4 * 30.0, ECPBeam.muMax(30.0, 350.0), 1e-12)
+        // fcu 25, fy 420: 4.08e-4 x 25 = 0.010200, against the derived 0.010029 this assertion used to pin
+        assertEquals(4.08e-4 * 25.0, ECPBeam.muMax(25.0, 420.0), 1e-12)
+        // fcu 25, fy 400: 4.36e-4 x 25 = 0.010900, against the derived 0.010787
+        assertEquals(4.36e-4 * 25.0, ECPBeam.muMax(25.0, 400.0), 1e-12)
     }
 }

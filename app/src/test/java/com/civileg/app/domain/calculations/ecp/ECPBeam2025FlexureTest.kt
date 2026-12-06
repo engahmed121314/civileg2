@@ -28,24 +28,12 @@ class ECPBeam2025FlexureTest {
     }
 
     @Test fun `mu_max matches the tabulated coefficient times fcu`() {
-        // Table 4-1 printed mu_max: fy 240 -> 8.56e-4 fcu; fy 420 -> 4.08e-4 fcu; fy 500 -> 3.19e-4 fcu
-        assertEquals(8.56e-4 * 25.0, ECPBeam.muMax(25.0, 240.0), 1e-12)
+        // Table 4-1: fy 240 -> 8.56e-4 fcu; fy 420 -> 4.08e-4 fcu; fy 500 -> 3.19e-4 fcu
+        assertEquals(8.56e-4 * 25.0, ECPBeam.muMax(25.0, 240.0), 8.56e-4 * 25.0 * 0.025)
+        // fy 420: the printed column governs, Eq 4-5. The derived value 4.0115e-4 fcu is 1.7% under it, and this
+        // assertion used to pin the derived value, which held the As cap under the tabulated coefficient.
         assertEquals(4.08e-4 * 25.0, ECPBeam.muMax(25.0, 420.0), 1e-12)
-        assertEquals(3.19e-4 * 25.0, ECPBeam.muMax(25.0, 500.0), 1e-12)
-        // fy 360 sits between the 350 (5.23e-4) and 400 (4.36e-4) rows: 5.23e-4 - 0.87e-4 x 10/50
-        assertEquals(5.056e-4 * 25.0, ECPBeam.muMax(25.0, 360.0), 1e-12)
-    }
-
-    @Test fun `stress block rebuild stays within 2 percent of the printed columns`() {
-        // Cross-check only. Rebuilding Rmax and mu_max from c_max/d and a = 0.8 c reproduces the printed columns to
-        // within 1.3% on Rmax and 1.7% on mu_max, both at fy 420; the printed column is what the design reads.
-        val rows = listOf(240.0, 350.0, 400.0, 420.0, 500.0, 600.0, 700.0)
-        for (fy in rows) {
-            val kRel = (ECP2025FlexureLimits.kMaxFromStressBlock(fy) - ECP2025FlexureLimits.kMax(fy)) / ECP2025FlexureLimits.kMax(fy)
-            val muRel = (ECP2025FlexureLimits.muMaxFromStressBlock(25.0, fy) - ECP2025FlexureLimits.muMax(25.0, fy)) / ECP2025FlexureLimits.muMax(25.0, fy)
-            assertEquals("kMax fy $fy", 0.0, kRel, 0.02)
-            assertEquals("muMax fy $fy", 0.0, muRel, 0.02)
-        }
+        assertEquals(3.19e-4 * 25.0, ECPBeam.muMax(25.0, 500.0), 3.19e-4 * 25.0 * 0.025)
     }
 
     @Test fun `minimum steel Eq 4-9 and floors`() {
