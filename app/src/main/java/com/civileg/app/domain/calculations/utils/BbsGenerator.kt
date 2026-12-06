@@ -634,10 +634,13 @@ object BbsGenerator {
         } else {
             Double.NaN
         }
-        val wallAnchorageMm = if (tableAnchorageMultiple.isNaN()) 40.0 * wallDia else tableAnchorageMultiple * wallDia
+        // The same multiple anchors the wall into the base and runs the base bars past their supports: the table's
+        // tension value at this grade, or the 40d app value when the table does not cover the pair.
+        val bondMultiple = if (tableAnchorageMultiple.isNaN()) 40.0 else tableAnchorageMultiple
+        val wallAnchorageMm = bondMultiple * wallDia
         val wallBarLength = result.height * 1000.0 + wallAnchorageMm
         // The lap: the cut is only fabrication-ready with one, and the mark states whether it still fits one stock length.
-        val wallLapMm = LAP_FACTOR * (if (tableAnchorageMultiple.isNaN()) 40.0 else tableAnchorageMultiple) * wallDia
+        val wallLapMm = LAP_FACTOR * bondMultiple * wallDia
         val wallLaps = lapsFor(wallBarLength, closedLoop = false)
         val wallCutMm = wallBarLength + wallLaps * wallLapMm
         entries.add(
@@ -658,8 +661,10 @@ object BbsGenerator {
         val baseWidthMm = result.width * 1000.0
         val barsAlongLength = (((baseWidthMm - 2 * coverMm) / baseSpacing).toInt() + 1).coerceAtLeast(1)
         val barsAlongWidth = (((baseLengthMm - 2 * coverMm) / baseSpacing).toInt() + 1).coerceAtLeast(1)
-        val baseLenX = (baseLengthMm - 2 * coverMm) + 2 * 9 * baseDia
-        val baseLenY = (baseWidthMm - 2 * coverMm) + 2 * 9 * baseDia
+        // 9d used to be the allowance at each end, which at this grade is about a fifth of the bond length the code asks
+        // for: a bar that short pulls out rather than develops. Both base mats now run the same bond length as the wall.
+        val baseLenX = (baseLengthMm - 2 * coverMm) + 2 * bondMultiple * baseDia
+        val baseLenY = (baseWidthMm - 2 * coverMm) + 2 * bondMultiple * baseDia
         entries.add(
             BbsEntry(
                 memberMark = mark, barMark = "02",
@@ -688,8 +693,8 @@ object BbsGenerator {
         // Base top mat, both directions, from the top bars the engine designed for the support moment at the wall.
         val topBarsAlongLength = (((baseWidthMm - 2 * coverMm) / topBar.spacing).toInt() + 1).coerceAtLeast(1)
         val topBarsAlongWidth = (((baseLengthMm - 2 * coverMm) / topBar.spacing).toInt() + 1).coerceAtLeast(1)
-        val topLenX = (baseLengthMm - 2 * coverMm) + 2 * 9 * topBar.diameter
-        val topLenY = (baseWidthMm - 2 * coverMm) + 2 * 9 * topBar.diameter
+        val topLenX = (baseLengthMm - 2 * coverMm) + 2 * bondMultiple * topBar.diameter
+        val topLenY = (baseWidthMm - 2 * coverMm) + 2 * bondMultiple * topBar.diameter
         entries.add(
             BbsEntry(
                 memberMark = mark, barMark = "06",
@@ -720,7 +725,7 @@ object BbsGenerator {
         // outer by the wall thickness on each of the four sides.
         val outerLoopMm = wallPerimeterMm - 8 * coverMm
         val innerLoopMm = wallPerimeterMm - 8 * result.wallThickness + 8 * coverMm
-        val hLapMm = LAP_FACTOR * (if (tableAnchorageMultiple.isNaN()) 40.0 else tableAnchorageMultiple) * hBar.diameter
+        val hLapMm = LAP_FACTOR * bondMultiple * hBar.diameter
         for ((barMark, loopMm) in listOf("04" to outerLoopMm, "05" to innerLoopMm)) {
             // A closed loop always laps at its closure, and once more per joint when it is longer than one stock length.
             val hLaps = lapsFor(loopMm, closedLoop = true)
@@ -774,12 +779,22 @@ object BbsGenerator {
             "App assumption: the anchorage rule for wall horizontal steel was not located in the references held, so the horizontal bars are cut straight between faces with no hook and close on a 40d lap, which is an app value and not a code requirement.",
             wallLine,
             "Base: two mats. Marks 02 and 03 are the bottom mat for the span moment and marks 06 and 07 the top mat for the support moment at the wall, each designed on its own tension face (ECP 203-2025 flexure method, minimum steel per face).",
-            "Base bars are cut with 9d at each end: an app value, not the bond length table's value.",
+            baseEndLine(result, bondMultiple),
             stockLineEn(result, cover, bondMultiple),
             loopLineEn(result, cover, bondMultiple),
-            "Lap: ${"%.1f".format(LAP_FACTOR)} x the bond length (ECP 203-2025 clause 4-2-5-2-6 item (ج), printed page 4-58), because the steel provided is not twice the steel required; at a section carrying double the required steel with not more than half of it spliced the lap is the bond length itself (item (ب), printed page 4-57). Stock length ${(STOCK_LENGTH_MM / 1000.0).toInt()} m is an app value.",
+            "Lap: ${"%.1f".format(LAP_FACTOR)} x the bond length (ECP 203-2025 clause 4-2-5-2-6, printed page 4-58, the condition that applies when the steel at the section is less than twice the steel required or more than half of it is spliced), because the tank wall is designed to the required area; where a section carries double the required steel with not more than half of it spliced the lap is the bond length itself (printed page 4-57). Stock length ${(STOCK_LENGTH_MM / 1000.0).toInt()} m is an app value.",
             "Cut with the cover the design used (${cover.toInt()} mm), not with a default."
         )
+    }
+
+    /** The base bars' end allowance: it used to be 9d, and the note says so and why it changed. */
+    private fun baseEndLine(result: TankResult, bondMultiple: Double): String {
+        val where = if (result.code == DesignCode.ECP && !ECPBondLength.tensionMultiple(result.fcu, result.fy).isNaN()) {
+            "the bond length table's value for fcu ${result.fcu.toInt()} with fy ${result.fy.toInt()}"
+        } else {
+            "the 40d app value, because the table prints no row for this grade and concrete strength"
+        }
+        return "Base bars run ${bondMultiple.toInt()} phi past their supports at each end, $where. They used to be cut with 9d: 9 phi is a fifth of that bond length at this grade, so it was a bar that pulls out rather than develops, and every base bar is now ${(2 * (bondMultiple - 9.0)).toInt()} phi longer."
     }
 
     /** Mark 01's stock statement: pieces, laps and whether the cut fits one stock length. */
@@ -791,7 +806,7 @@ object BbsGenerator {
         return if (laps == 0) {
             "Mark 01: one piece per bar and no lap; the ${barLength.toInt()} mm cut fits one ${(STOCK_LENGTH_MM / 1000.0).toInt()} m stock length."
         } else {
-            "Mark 01: $laps lap(s) of ${lap.toInt()} mm per bar, cut ${(barLength + laps * lap).toInt()} mm; the bar does not fit one stock length. Adjacent laps are staggered with their centres at least ${"%.1f".format(LAP_FACTOR)} splice lengths apart (clause 4-2-5-2-6 item (ب), printed page 4-57), and no splice sits in the region of maximum moment (clause 4-2-5-2-5, printed page 4-57)."
+            "Mark 01: $laps lap(s) of ${lap.toInt()} mm per bar, cut ${(barLength + laps * lap).toInt()} mm; the bar does not fit one stock length. Adjacent laps are staggered with their centres at least ${"%.1f".format(LAP_FACTOR)} splice lengths apart (clause 4-2-5-2-6, printed page 4-57), and no splice sits in the region of maximum moment (clause 4-2-5-2-5, printed page 4-57)."
         }
     }
 
@@ -804,7 +819,7 @@ object BbsGenerator {
         val lap = LAP_FACTOR * bondMultiple * dia
         val outerLaps = lapsFor(outer, closedLoop = true)
         val innerLaps = lapsFor(inner, closedLoop = true)
-        return "Marks 04 and 05: loops of ${outer.toInt()} mm and ${inner.toInt()} mm, $outerLaps and $innerLaps laps of ${lap.toInt()} mm (the closure and one per joint past one stock length). Adjacent laps are staggered with their centres at least ${"%.1f".format(LAP_FACTOR)} splice lengths apart (clause 4-2-5-2-6 item (ب), printed page 4-57); the position of each splice is set on site."
+        return "Marks 04 and 05: loops of ${outer.toInt()} mm and ${inner.toInt()} mm, $outerLaps and $innerLaps laps of ${lap.toInt()} mm (the closure and one per joint past one stock length). Adjacent laps are staggered with their centres at least ${"%.1f".format(LAP_FACTOR)} splice lengths apart (clause 4-2-5-2-6, printed page 4-57); the position of each splice is set on site."
     }
 
     /**
