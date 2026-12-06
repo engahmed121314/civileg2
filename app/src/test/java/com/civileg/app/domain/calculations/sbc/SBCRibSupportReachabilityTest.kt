@@ -12,6 +12,10 @@ import org.junit.Test
  * cantilever only, so no edge combination any page can produce reaches the one-end-continuous row.
  * These tests enter through the public designSlab with every edge condition, so a change to that
  * mapping that starts producing the row fails here instead of crashing a user.
+ *
+ * A fixed edge is refused by name rather than designed: SBC 304 Table 7.3.1.1 has no fixed-edge row
+ * and this path designs no support negative moment. The contract the test pins is that each of the
+ * four conditions either designs or refuses with that named message, and nothing else throws.
  */
 class SBCRibSupportReachabilityTest {
 
@@ -39,9 +43,28 @@ class SBCRibSupportReachabilityTest {
     )
 
     @Test
-    fun everyEdgeConditionDesignsWithoutThrowing() {
+    fun everyEdgeConditionEitherDesignsOrRefusesByName() {
         EdgeCondition.entries.forEach { edge ->
-            assertNotNull("edge condition $edge must design without a refusal", design(edge))
+            if (edge == EdgeCondition.FIXED) {
+                val refusal = try {
+                    design(edge)
+                    null
+                } catch (e: IllegalArgumentException) {
+                    e
+                }
+                assertNotNull("a fixed edge must be refused by name, not designed", refusal)
+                val message = refusal!!.message.orEmpty()
+                assertTrue(
+                    "the refusal must name the table it has no row in, was: " + message,
+                    message.contains("Table 7.3.1.1")
+                )
+                assertTrue(
+                    "the refusal must name the condition, was: " + message,
+                    message.contains("fixed edge")
+                )
+            } else {
+                assertNotNull("edge condition $edge must design without a refusal", design(edge))
+            }
         }
     }
 
