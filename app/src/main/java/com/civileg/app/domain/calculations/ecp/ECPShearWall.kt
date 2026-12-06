@@ -5,6 +5,7 @@ import com.civileg.app.domain.entities.CodeReference
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.ShearWallDesign
 import kotlin.math.*
+import com.civileg.app.domain.entities.CheckDirection
 
 /**
  * ECP 203-2025 6-8-3 Shear Wall Design Implementation
@@ -192,7 +193,7 @@ class ECPShearWall : ShearWallDesign {
         }
         if (input.wallType == WallType.ORDINARY) {
             // ECP 203-2025 6-5-1-1 / 6-5-3: wall thickness >= 120 mm.
-            safetyChecks.add(ShearWallSafetyCheck("Minimum wall thickness 120 mm (6-5-1-1)", bw, 120.0, "mm", bw >= 120.0))
+            safetyChecks.add(ShearWallSafetyCheck("Minimum wall thickness 120 mm (6-5-1-1)", bw, 120.0, "mm", bw >= 120.0, direction = CheckDirection.MINIMUM))
             unassessed.add("Wall slenderness He/t (Table 6-13): support conditions and effective length are not established on this page")
             if (input.fy != 240.0 && input.fy < 350.0) {
                 codeNotes.add("Vertical steel minimum (Table 6-14): fy = %.0f MPa is not a grade in the table (240 or >= 350)".format(input.fy))
@@ -256,7 +257,8 @@ class ECPShearWall : ShearWallDesign {
         val beOk = beRebar?.let { it.providedArea >= it.requiredArea } ?: true
         if (beRebar != null) {
             safetyChecks.add(ShearWallSafetyCheck(
-                "End-zone vertical steel (As,req <= As,prov)", beRebar.requiredArea, beRebar.providedArea, "mm2", beOk
+                // provided against the required area, in the order every other row uses: the limit cell is the floor.
+                "End-zone vertical steel (As,req <= As,prov)", beRebar.providedArea, beRebar.requiredArea, "mm2", beOk, direction = CheckDirection.MINIMUM
             ))
         }
         // isSafe means every required check ran and passed; unassessed items keep it false (verdict INCOMPLETE).
