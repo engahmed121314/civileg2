@@ -115,10 +115,13 @@ class ECPAdvancedSlab {
         // K-method حسب ECP 203 البند 4-2-2-1
         val Mu_Nmm = maxMoment * 1e6  // N.mm
         val K = Mu_Nmm / (fcu * slab.ribWidth * effectiveDepth * effectiveDepth)
-        val K_bal = 0.186
+        // The single-reinforcement limit is Rmax/gamma_c from the one Table 4-1 in ECPBeam. The literal 0.186 that
+        // stood here was the raw Rmax for 420 N/mm2 used as a K limit, for every steel grade: 1.5 times the code
+        // limit, and a section between the two was reported safe here and required compression steel on the beam page.
+        val kMax = ECPBeam.kMax(fy)
         
-        if (K > K_bal) {
-            warnings.add(String.format("K=%.3f > K_bal=%.3f - زِد سماكة البلاطة الهوردية", K, K_bal))
+        if (K > kMax) {
+            warnings.add(String.format("K=%.4f > K_max=Rmax/γc=%.4f (ECP 203-2025 Table 4-1, Eq 4-4; fy=%.0f) - زِد سماكة البلاطة الهوردية", K, kMax, fy))
         }
         
         // z = d × (0.5 + √(0.25 - K/0.893))  — 0.893 = γc/(2×0.67) per ECP 203
@@ -147,8 +150,8 @@ class ECPAdvancedSlab {
             barSpacing = ribSpacing * 1000.0,
             minThickness = slab.totalThickness,
             shearCapacity = 0.0,
-            isSafe = K <= K_bal,
-            utilizationRatio = K / K_bal,
+            isSafe = K <= kMax,
+            utilizationRatio = K / kMax,
             warnings = warnings,
             codeNotes = codeNotes
         )
@@ -172,10 +175,10 @@ class ECPAdvancedSlab {
         // K-method حسب ECP 203
         val Mu_Nmm = maxMoment * 1e6
         val K = Mu_Nmm / (fcu * slab.ribWidth * effectiveDepth * effectiveDepth)
-        val K_bal = 0.186
+        val kMax = ECPBeam.kMax(fy)
         
-        if (K > K_bal) {
-            warnings.add(String.format("K=%.3f > K_bal=%.3f", K, K_bal))
+        if (K > kMax) {
+            warnings.add(String.format("K=%.4f > K_max=Rmax/γc=%.4f (ECP 203-2025 Table 4-1, Eq 4-4; fy=%.0f)", K, kMax, fy))
         }
         
         val leverArm = effectiveDepth * (0.5 + sqrt(max(0.001, 0.25 - K / 0.893)))
@@ -200,8 +203,8 @@ class ECPAdvancedSlab {
             barSpacing = ribSpacing * 1000.0,
             minThickness = slab.totalThickness,
             shearCapacity = 0.0,
-            isSafe = K <= K_bal,
-            utilizationRatio = K / K_bal,
+            isSafe = K <= kMax,
+            utilizationRatio = K / kMax,
             warnings = warnings,
             codeNotes = codeNotes
         )
@@ -395,10 +398,10 @@ class ECPAdvancedSlab {
         // K-method حسب ECP 203
         val b = 1000.0  // mm per meter
         val K = Mu_Nmm / (fcu * b * effectiveDepth * effectiveDepth)
-        val K_bal = 0.186
+        val kMax = ECPBeam.kMax(fy)
 
-        if (K > K_bal) {
-            warnings.add(String.format("K=%.3f > K_bal=%.3f - زِد سمك البلاطة المسبقة", K, K_bal))
+        if (K > kMax) {
+            warnings.add(String.format("K=%.4f > K_max=Rmax/γc=%.4f (ECP 203-2025 Table 4-1, Eq 4-4; fy=%.0f) - زِد سمك البلاطة المسبقة", K, kMax, fy))
         }
 
         // ذراع القوة
@@ -452,8 +455,8 @@ class ECPAdvancedSlab {
             barSpacing = barSpacing,
             minThickness = totalThickness,
             shearCapacity = shearCapacity,
-            isSafe = K <= K_bal && Vu <= shearCapacity,
-            utilizationRatio = K / K_bal,
+            isSafe = K <= kMax && Vu <= shearCapacity,
+            utilizationRatio = K / kMax,
             warnings = warnings,
             codeNotes = codeNotes
         )
