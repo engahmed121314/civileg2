@@ -1060,7 +1060,9 @@ object ProfessionalEnglishPdfReporter {
         inputWarnings: List<String> = emptyList(),
         incompleteReview: Boolean = false,
         includeDiagnosticDrawing: Boolean = false,
-        assessmentPending: Boolean = false
+        assessmentPending: Boolean = false,
+        /** FALSE when the engine behind this report runs none of the default slab calculation steps. */
+        defaultCalculationSteps: Boolean = true
     ): File? {
         val convertedChecks = safetyChecks.map {
             SafetyCheck(it.name, it.calculated, it.limit, it.unit, it.passed, it.reference, it.notAssessed, it.informational)
@@ -1097,6 +1099,7 @@ object ProfessionalEnglishPdfReporter {
             isSafe = isSafe,
             drawingBitmap = drawingBitmap,
             calculationSteps = calculationSteps,
+            defaultCalculationSteps = defaultCalculationSteps,
             bbsRows = bbsRows,
             boqRows = boqRows,
             config = ReportConfig(incompleteReview = incompleteReview, includeDiagnosticDrawing=includeDiagnosticDrawing, assessmentPending = assessmentPending, bbsNotes = bbsNotes, inputWarnings = inputWarnings),
