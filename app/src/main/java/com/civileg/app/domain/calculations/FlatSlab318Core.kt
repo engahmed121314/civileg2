@@ -611,8 +611,8 @@ internal class FlatSlab318Core(
 
         // The headline is a demand/capacity margin, taken over the members that are one:
         //   punching: Vu / with-studs capacity when studs are designed, else Vu / phi Vc;
-        //   deflection: live estimate / l/360 (Table 24.2.2);
-        //   minimum thickness: required (Table 8.3.1.1) / provided.
+        //   deflection: live estimate / l/360 (Table 24.2.2), named "deflection (live, l/360)";
+        //   minimum thickness: required (Table 8.3.1.1) over provided, named "minimum thickness (required / provided)".
         // Flexure (As,req / As,prov of the most loaded strip) is a bar-fit ratio, not a demand over a capacity: the
         // spacing search picks the last spacing that satisfies the moment, so it sits just under 1.0 on any panel
         // that passes and would otherwise be the headline on every passing slab, saying nothing about the punching
@@ -622,8 +622,8 @@ internal class FlatSlab318Core(
         val minThkUtil = if (minThk > 0) minThk / h else 0.0
         val capacityMembers = listOfNotNull(
             if (punchAssessed) "punching shear" to punchUtil else null,
-            "deflection (estimate)" to deflUtil,
-            "minimum thickness (Table 8.3.1.1)" to minThkUtil
+            "deflection (live, l/360)" to deflUtil,
+            "minimum thickness (required / provided)" to minThkUtil
         )
         val governingUtil = (if (flexUtil > 1.0) capacityMembers + ("flexure (bar fit), $flexGovernLabel" to flexUtil)
                              else capacityMembers).maxByOrNull { it.second } ?: ("none" to 0.0)
