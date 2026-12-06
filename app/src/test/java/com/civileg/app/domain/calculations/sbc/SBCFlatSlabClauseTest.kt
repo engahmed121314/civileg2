@@ -3,6 +3,8 @@ package com.civileg.app.domain.calculations.sbc
 import com.civileg.app.domain.*
 import org.junit.Assert.*
 import org.junit.Test
+import com.civileg.app.domain.calculations.noteValueAfter
+import com.civileg.app.domain.calculations.fsT
 
 /**
  * Hand checks against SBC 304-CR-2018 (ACI 318-14 clause numbers;
@@ -11,6 +13,9 @@ import org.junit.Test
  */
 class SBCFlatSlabClauseTest {
     private val engine = SBCFlatSlab()
+    /** The edge/corner note's opening in the page language: the engine writes that note with fsT, so an English
+     *  literal would not find it in the Arabic build and the lookup would throw instead of failing on a value. */
+    private val edgeNotePrefix = fsT("الثقب عند عمود طرفي/ركني: ", "Punching at an edge/corner column:")
     private fun check(r: FlatSlabResult, name: String) = r.safetyChecks.first { it.name == name }
 
     @Test
@@ -33,7 +38,12 @@ class SBCFlatSlabClauseTest {
         assertTrue(s.passed)
         assertEquals(1033.7, s.limit, 1033.7 * 0.01)  // phi (vc,stud 0.25 x 5.477 = 1.369 + vs 1.270) x 2452 x 213; studs phi16 x 6 @ 155 (Table 8.7.7.1.2, 22.6.8.2)
         assertEquals(931.6, s.calculated, 931.6 * 0.01)
-        assertTrue(r.codeNotes.any { it.contains("studs phi") })
+        // The studs note belongs to the with-studs row: the two stresses in it are the studs that row's limit was
+        // computed from, so the note is selected by its own prefix and its numbers are read as numbers.
+        val studsNote = r.codeNotes.first { it.startsWith("studs phi") }
+        assertTrue(studsNote.startsWith("studs phi16 x 6 per line @ 155 mm"))
+        assertEquals(1.270, noteValueAfter(studsNote, "vs = "), 0.001)
+        assertEquals(1.369, noteValueAfter(studsNote, "vc(studs) = "), 0.001)
         assertNull(r.notAssessedReason)
     }
 
@@ -55,10 +65,18 @@ class SBCFlatSlabClauseTest {
             assertFalse(r.isSafe)
             assertNotNull(r.notAssessedReason)
             assertTrue(r.notAssessedReason!!.contains("edge/corner"))
-            assertTrue(r.codeNotes.any { it.contains("NOT ASSESSED") && it.contains("Information only") })
+            // Both fragments must come from the same note: two fragments sitting in two different notes satisfied the
+            // old assertion while no single note said both.
+            val naNote = r.codeNotes.first { it.startsWith(edgeNotePrefix) }
+            assertTrue(naNote.contains("NOT ASSESSED"))
+            assertTrue(naNote.contains("Information only"))
         }
         val e = engine.design(FlatSlabInput(panelType = PanelType.EDGE))
-        assertTrue(e.codeNotes.any { it.contains("phi Vc(concrete only)=469.") })
+        // 469.4 as a number, on the edge/corner note: the old fragment "469." also accepts 469.0, 469.9 and 4690.
+        // Tolerance 0.2 = the hand number's own precision (vc is quoted to three decimals, and 0.0005 of vc at
+        // bo = 1626 mm and d = 213 mm is 0.13 kN) plus the print's one decimal (0.05 kN).
+        val edgeNote = e.codeNotes.first { it.startsWith(edgeNotePrefix) }
+        assertEquals(469.4, noteValueAfter(edgeNote, "phi Vc(concrete only)="), 0.2)
     }
 
     @Test
