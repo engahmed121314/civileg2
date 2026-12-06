@@ -16,6 +16,7 @@ import com.civileg.app.domain.calculations.base.FlatSlabDesign.PunchingShearResu
 import com.civileg.app.domain.calculations.base.FlatSlabDesign.ReinforcementDesign
 import com.civileg.app.domain.calculations.base.FlatSlabDesign.DeflectionResult
 import kotlin.math.*
+import com.civileg.app.domain.entities.CheckDirection
 
 /**
  * ECP 203-2025 Flat Slab Design (empirical method, 6-2-5-5)
@@ -345,7 +346,7 @@ class ECPFlatSlab : FlatSlabDesign {
         val exteriorPanel = input.panelType != PanelType.INTERIOR
         val minThk = getMinimumThickness(lnX, lnY, dropOk, input.fcu, input.fy, exteriorPanel)
         val minThkOk = input.slabThickness >= minThk
-        safetyChecks.add(SafetyCheckItem("Min. Thickness", input.slabThickness, minThk, "mm", minThkOk))
+        safetyChecks.add(SafetyCheckItem("Min. Thickness", input.slabThickness, minThk, "mm", minThkOk, direction = CheckDirection.MINIMUM))
         if (!minThkOk) warn(warnList, "سماكة البلاطة أقل من الحد الأدنى في ECP 203-2025 Table 6-3", "Slab thickness below ECP 203-2025 Table 6-3 minimum")
         val divisor = table63Divisor(input.fy, exteriorPanel, dropOk)
         codeNotes.add(String.format(
@@ -385,7 +386,7 @@ class ECPFlatSlab : FlatSlabDesign {
         flexGroups.forEach { (label, r) ->
             val u = if (r.providedArea > 0) r.requiredArea / r.providedArea else 0.0
             if (u > flexUtil) { flexUtil = u; flexGovernLabel = label }
-            safetyChecks.add(SafetyCheckItem(label, r.requiredArea, r.providedArea, "mm2", r.providedArea >= r.requiredArea))
+            safetyChecks.add(SafetyCheckItem(label, r.providedArea, r.requiredArea, "mm2", r.providedArea >= r.requiredArea, direction = CheckDirection.MINIMUM))
         }
         val flexureOk = flexGroups.all { it.second.providedArea >= it.second.requiredArea } && overReinf.isEmpty()
         if (!flexureOk) warn(warnList, "الانحناء غير محقق في شريط أو أكثر (التسليح غير كافٍ أو K > Kmax: زِد السماكة)", "Flexure not satisfied in one or more strips (reinforcement insufficient or K > Kmax: increase thickness)")

@@ -333,7 +333,8 @@ class FootingViewModel @Inject constructor(
                     results = resultsMap,
                     safetyChecks = res.safetyChecks.map {
                         GenericSafetyCheck(
-                            it.name, it.value, it.limit, it.unit, it.isSafe, notAssessed = it.notAssessed
+                            it.name, it.value, it.limit, it.unit, it.isSafe, notAssessed = it.notAssessed,
+                            direction = it.direction
                         )
                     },
                     isSafe = res.isSafe,
