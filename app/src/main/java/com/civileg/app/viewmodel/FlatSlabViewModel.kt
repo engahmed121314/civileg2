@@ -284,12 +284,18 @@ class FlatSlabViewModel @Inject constructor(
                     )
                 }.getOrNull()
 
+                // The same row the page shows. The report prints the moments and the punching demand, so it must
+                // also say whether the clause's waiver was available and what decided it.
+                val resultsWithWaiver = res.momentTransferWaiver?.let {
+                    resultsMap + ("Moment transfer (ECP 203-2025 6-2-5-7-2)" to it)
+                } ?: resultsMap
+
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "تقرير تصميم البلاطة المسطحة",
                     titleEn = "Flat Slab Design Report",
                     subtitle = "${input.panelType.displayName} - ${flatSlabMethodLabel(input.designMethod)}",
                     designType = input.panelType.displayName,
-                    inputs = inputsMap, results = resultsMap,
+                    inputs = inputsMap, results = resultsWithWaiver,
                     safetyChecks = safetyChecks, isSafe = res.isSafe,
                     // NOT ASSESSED (reason set, or deflection not computed) must read PRELIMINARY, never SAFE.
                     // Open unassessed items (e.g. punching section d/2 beyond the studs, ECP 203-2025 4-2-2-3 item 3-b) keep the banner PRELIMINARY, never plain SAFE.
