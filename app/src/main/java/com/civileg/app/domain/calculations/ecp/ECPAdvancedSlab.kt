@@ -124,6 +124,7 @@ class ECPAdvancedSlab {
             reinforcementLayout = createReinforcementLayout(flexureFinal, slabType),
             concreteVolume = concreteVolume,
             formworkArea = formworkArea,
+            perMetreOfWidth = slabType is SlabType.Hordi,
             inventoryAnalysis = inventoryAnalysis,
             postTensionCalculations = postTensionCalc,
             warnings = warnings,
@@ -271,11 +272,20 @@ class ECPAdvancedSlab {
     }
 
     private fun calculateConcreteVolume(slab: SlabType): Double {
+        if (slab is SlabType.Hordi) {
+            // Per metre of width, from the section the page collects: topping (t - blockHeight) plus the rib web
+            // fraction blockHeight x ribWidth / ribSpacing. This replaces an invented 10 m width (span * 10.0),
+            // which printed 7.50 m3 for a 6 m strip on a page where no width is entered, and the t - blockHeight / 2
+            // effective thickness, which had no derivation and read 31% high on a 200/150 section.
+            val ribFraction = if (slab.ribSpacing > 0.0) slab.blockHeight * slab.ribWidth / slab.ribSpacing else 0.0
+            val equivalentThicknessMm = (slab.totalThickness - slab.blockHeight) + ribFraction
+            return slab.span * equivalentThicknessMm / 1000.0
+        }
         val area = when (slab) {
             is SlabType.Solid -> slab.shortSpan * slab.longSpan
             is SlabType.OneWay -> slab.span * slab.width
             is SlabType.TwoWay -> slab.shortSpan * slab.longSpan
-            is SlabType.Hordi -> slab.span * 10.0
+            is SlabType.Hordi -> throw IllegalStateException("Hordi is returned before this when")
             is SlabType.Waffle -> slab.shortSpan * slab.longSpan
             is SlabType.PostTensioned -> slab.shortSpan * slab.longSpan
             is SlabType.Precast -> slab.length * slab.width
@@ -286,7 +296,6 @@ class ECPAdvancedSlab {
             is SlabType.Solid -> slab.thickness
             is SlabType.OneWay -> slab.thickness
             is SlabType.TwoWay -> slab.thickness
-            is SlabType.Hordi -> slab.totalThickness - (slab.blockHeight * 0.5)
             is SlabType.Waffle -> slab.totalThickness * 0.6
             is SlabType.FlatSlab -> slab.thickness + (slab.dropPanelThickness * 0.2)
             else -> 200.0
@@ -308,13 +317,13 @@ class ECPAdvancedSlab {
             is SlabType.PostTensioned -> slab.shortSpan * slab.longSpan
             is SlabType.Precast -> slab.length * slab.width
             is SlabType.Waffle -> slab.shortSpan * slab.longSpan      // soffit area; the old x1.5 had no stated basis
-            is SlabType.Hordi -> 0.0                                  // no width is entered for the Hordi kind
+            is SlabType.Hordi -> slab.span                            // soffit per metre of width
         }
     }
 
     /** The formwork row's explanation when the area could not be computed, else null. */
     private fun formworkNote(slab: SlabType): String? = when (slab) {
-        is SlabType.Hordi -> "Formwork: NOT COMPUTED. The Hordi kind collects the span and the rib geometry but no width, so no formwork area can be formed / الشدات غير محسوبة: نوع الهوردي لا يحتوي على عرض"
+        is SlabType.Hordi -> "Formwork: soffit per metre of width, span x 1 m. Pans and edge forms are not included"
         is SlabType.Waffle -> "Formwork: soffit area, span x span. Waffle pans and edge forms are not included, and the previous x1.5 uplift is removed"
         else -> null
     }
