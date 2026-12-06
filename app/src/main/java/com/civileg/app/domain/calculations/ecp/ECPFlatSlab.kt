@@ -425,9 +425,14 @@ class ECPFlatSlab : FlatSlabDesign {
         )
         var flexUtil = 0.0
         var flexGovernLabel = flexGroups.first().first
+        var flexGovernReq = flexGroups.first().second.requiredArea
+        var flexGovernProv = flexGroups.first().second.providedArea
         flexGroups.forEach { (label, r) ->
             val u = if (r.providedArea > 0) r.requiredArea / r.providedArea else 0.0
-            if (u > flexUtil) { flexUtil = u; flexGovernLabel = label }
+            if (u > flexUtil) {
+                flexUtil = u; flexGovernLabel = label
+                flexGovernReq = r.requiredArea; flexGovernProv = r.providedArea
+            }
             safetyChecks.add(SafetyCheckItem(label, r.providedArea, r.requiredArea, "mm2", r.providedArea >= r.requiredArea, direction = CheckDirection.MINIMUM))
         }
         val flexureOk = flexGroups.all { it.second.providedArea >= it.second.requiredArea } && overReinf.isEmpty()
@@ -445,20 +450,26 @@ class ECPFlatSlab : FlatSlabDesign {
         if (!deflOk) warn(warnList, "تقدير الترخيم يتجاوز حد ECP 203-2025 (Eq 4-74 / 4-76): زِد السماكة", "Deflection estimate exceeds the ECP 203-2025 limit (Eq 4-74 / 4-76): increase thickness")
 
         // ── 14. Governing utilisation: computed here, once ────────
-        // Every demand/capacity ratio this result reports is listed here a single time; the largest is the
-        // governing one and its basis travels with the value (utilizationBasis), so the screen row and the report
-        // row print the same number under the same named basis instead of two different "utilisation" numbers.
+        // The headline is a demand/capacity margin, and it is taken over the members that are one:
         //   punching: Vu / with-studs capacity (Eq 4-47) when studs are designed, else Vu / Vc (Eq 4-46); the
         //             material factors gamma_c = 1.5 and gamma_s = 1.15 sit inside those capacities, no separate phi.
-        //   flexure:  As,req / As,prov of the most loaded strip, As,req from fyd = fy / gamma_s (ECP 203 §2-3-1).
         //   deflection: total estimate / L/250 limit (Eq 4-74).
         //   minimum thickness: required (Table 6-3) / provided slab thickness.
-        val governingUtil = listOf(
-            "flexure, $flexGovernLabel" to flexUtil,
+        // Flexure (As,req / As,prov of the most loaded strip, As,req from fyd = fy / gamma_s, ECP 203 §2-3-1) is a
+        // bar-fit ratio, not a demand over a capacity: the spacing search picks the last spacing that satisfies the
+        // moment, so it lands just under 1.0 on any panel that passes and would otherwise be the headline on every
+        // passing slab while saying nothing about the punching margin. It joins the headline only when it fails
+        // (As,req > As,prov), and it is named "flexure (bar fit)" there so it is not read as a capacity margin.
+        // All four members are printed in the code notes below, so the headline is auditable from the page.
+        val deflUtil = defl.total / defl.limitTotal
+        val minThkUtil = if (minThk > 0) minThk / input.slabThickness else 0.0
+        val capacityMembers = listOf(
             "punching shear" to punchUtil,
-            "deflection (estimate)" to defl.total / defl.limitTotal,
-            "minimum thickness (Table 6-3)" to (if (minThk > 0) minThk / input.slabThickness else 0.0)
-        ).maxByOrNull { it.second } ?: ("none" to 0.0)
+            "deflection (estimate)" to deflUtil,
+            "minimum thickness (Table 6-3)" to minThkUtil
+        )
+        val governingUtil = (if (flexUtil > 1.0) capacityMembers + ("flexure (bar fit), $flexGovernLabel" to flexUtil)
+                             else capacityMembers).maxByOrNull { it.second } ?: ("none" to 0.0)
         val maxUtil = governingUtil.second
         // Failures that do not depend on the empirical method (punching, minimum thickness) are always known failures.
         // Strip moments, flexure and deflection are only meaningful when the empirical method applies.
@@ -480,6 +491,22 @@ class ECPFlatSlab : FlatSlabDesign {
         // is not assessed, so the largest of the rest is named "largest assessed" - the same words on the screen and
         // in the report, taken from this one string.
         val utilizationBasis = (if (item3bOpen || !applicable) "Largest assessed: " else "Governing: ") + governingUtil.first
+
+        // Every member of the comparison, each with its own basis, so the headline can be audited from the page
+        // without opening the engine. The member that is kept out of the headline while it passes says so.
+        val punchCapacity = if (studsDesigned) punchingResult.vsProvided else punchingResult.vc
+        val flexureNote = if (flexUtil > 1.0)
+            fsT("الانحناء داخل النسبة المعروضة لأن As,req > As,prov", "flexure is in the headline because As,req > As,prov")
+        else
+            fsT("الانحناء خارج النسبة المعروضة: نسبة تسليح لا نسبة سعة", "flexure is not in the headline: it is a bar-fit ratio, not a capacity margin")
+        codeNotes.add(String.format(
+            fsT("أعضاء نسبة الاستغلال: الثقب %.1f%% (Vu %.1f / السعة %.1f kN)؛ الترخيم %.1f%% (%.2f / %.2f mm)؛ أدنى سماكة %.1f%% (%.0f / %.0f mm)؛ الانحناء %.1f%% (نسبة تسليح، As,req %.0f / As,prov %.0f mm2، %s)؛ %s؛ النسبة المعروضة %.1f%% (%s)",
+                "Utilisation members: punching %.1f%% (Vu %.1f / capacity %.1f kN); deflection %.1f%% (%.2f / %.2f mm); minimum thickness %.1f%% (%.0f / %.0f mm); flexure %.1f%% (bar fit, As,req %.0f / As,prov %.0f mm2, %s); %s; headline %.1f%% (%s)"),
+            punchUtil * 100, punchingResult.vu, punchCapacity,
+            deflUtil * 100, defl.total, defl.limitTotal,
+            minThkUtil * 100, minThk, input.slabThickness,
+            flexUtil * 100, flexGovernReq, flexGovernProv, flexGovernLabel, flexureNote,
+            maxUtil * 100, utilizationBasis))
 
         val punchingReinforcement = if (punchingResult.needsReinforcement && punchingResult.studDia > 0) {
             val studArea = PI * punchingResult.studDia * punchingResult.studDia / 4

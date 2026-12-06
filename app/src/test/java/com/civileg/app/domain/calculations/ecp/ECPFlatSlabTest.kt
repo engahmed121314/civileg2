@@ -416,4 +416,41 @@ class ECPFlatSlabTest {
         val result = flatSlab.design(defaultInput(lx = 300.0, ly = 300.0, columnWidth = 400.0, columnDepth = 400.0))
         assertFalse("Should be unsafe when column wider than span", result.isSafe)
     }
+
+    // ═══════════════════════════════════════════════════════════════
+    // Headline utilisation: a demand/capacity margin, not the bar fit
+    // ═══════════════════════════════════════════════════════════════
+
+    @Test
+    fun `headline_isCapacityMargin_notTheBarFitRatio`() {
+        // On a passing panel the bar-fit ratio lands at 0.99 by construction (As,req 1733 / As,prov 1745 here), so it
+        // used to be the headline on every slab that passed. The headline is the largest demand/capacity member
+        // instead: minimum thickness 203/250 = 0.81, with punching 846.1/1056.8 = 0.80 just behind it.
+        val r = flatSlab.design(defaultInput())
+        assertTrue(r.isSafe)
+        assertEquals(202.857 / 250.0, r.utilizationRatio, 0.005)
+        assertEquals("Governing: minimum thickness (Table 6-3)", r.utilizationBasis)
+        // every member of the comparison is printed, including the one kept out of the headline
+        assertTrue(
+            "the four members must be printed with their bases",
+            r.codeNotes.any { it.startsWith("Utilisation members:") && it.contains("punching 80.1%") && it.contains("flexure 99.3%") }
+        )
+        assertTrue(
+            "the note must say why flexure is out of the headline",
+            r.codeNotes.any { it.contains("flexure is not in the headline: it is a bar-fit ratio, not a capacity margin") }
+        )
+    }
+
+    @Test
+    fun `headline_flexureJoinsTheComparisonWhenItFails`() {
+        // 120 mm slab with 20 kN/m2 live: As,req > As,prov, so the bar-fit ratio itself is a real fail and is named
+        // in the comparison. Punching is far larger and still governs, which is the point: a flexure shortfall can
+        // never hide behind a bigger punching number, it enters the same max.
+        val r = flatSlab.design(defaultInput(lx = 6000.0, ly = 6000.0, slabThickness = 120.0, liveLoad = 20.0))
+        assertFalse(r.isSafe)
+        assertTrue(r.utilizationBasis!!.endsWith("punching shear"))
+        assertTrue(
+            r.codeNotes.any { it.contains("flexure is in the headline because As,req > As,prov") }
+        )
+    }
 }
