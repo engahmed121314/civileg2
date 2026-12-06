@@ -3,6 +3,7 @@ package com.civileg.app
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Bitmap
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
@@ -198,6 +199,65 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         return if (best >= 0) best else 0
     }
     /**
+     * Checks a resolved node against the window and invokes its own click action.
+     *
+     * Never clicks a raw node: a node with no OnClick action is a failure that names its bounds and its actions,
+     * because a click delivered there reaches no one and the page then looks like a page that passed.
+     */
+    private fun clickNode(node: SemanticsNode, what: String): Boolean {
+        val bounds = node.boundsInRoot
+        val root = runCatching { rule.onRoot().fetchSemanticsNode().boundsInRoot }.getOrNull()
+        if (root == null) {
+            // A root that cannot be resolved is not evidence that the node is off screen, and must never be
+            // reported as an unreachable button: record it and go on to the click.
+            notes += what + ": the root could not be resolved, so the window check was skipped for " + bounds
+        } else {
+            val overlapW = minOf(bounds.right, root.right) - maxOf(bounds.left, root.left)
+            val overlapH = minOf(bounds.bottom, root.bottom) - maxOf(bounds.top, root.top)
+            if (overlapW <= 1f || overlapH <= 1f) {
+                failures += what + ": node " + bounds + " is outside the window " + root + ", so nothing was clicked"
+                return false
+            }
+        }
+        val action = node.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick)?.action
+        if (action == null) {
+            failures += what + ": node " + describeNode(node) + " carries no OnClick action, so nothing was clicked"
+            return false
+        }
+        val threw = runCatching { action.invoke() }.exceptionOrNull()
+        if (threw != null) {
+            failures += what + ": the OnClick action on " + describeNode(node) + " threw " +
+                threw.javaClass.simpleName + ": " + (threw.message ?: "no message")
+            return false
+        }
+        rule.waitForIdle()
+        return true
+    }
+    /** A node's bounds and the actions that matter, so a failure line can be acted on without the tree. */
+    private fun describeNode(n: SemanticsNode): String {
+        val acts = ArrayList<String>()
+        if (n.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick) != null) acts += "OnClick"
+        if (n.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.SetText) != null) acts += "SetText"
+        if (n.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.ScrollBy) != null) acts += "ScrollBy"
+        if (n.config.getOrNull(SemanticsProperties.Text) != null) acts += "Text"
+        if (n.config.getOrNull(SemanticsProperties.EditableText) != null) acts += "EditableText"
+        if (n.config.getOrNull(SemanticsProperties.Role) != null) acts += "Role"
+        val b = n.boundsInRoot
+        return "Rect(" + b.left.toInt() + ", " + b.top.toInt() + ", " + b.right.toInt() + ", " + b.bottom.toInt() +
+            ") actions=" + acts
+    }
+    /** The node itself when it carries OnClick, else its nearest clickable ancestor, else null. */
+    private fun clickableSelfOrAncestor(node: SemanticsNode): Pair<SemanticsNode, Boolean>? {
+        if (node.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick) != null) return node to true
+        var p = node.parent
+        var guard = 0
+        while (p != null && guard++ < 40) {
+            if (p.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick) != null) return p to false
+            p = p.parent
+        }
+        return null
+    }
+    /**
      * Puts a click target on screen, requires it to be in the window, and invokes its own click action.
      *
      * Existence in the tree is not visibility. A LazyColumn item can be composed while its bounds sit outside the
@@ -214,11 +274,6 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
      *    clickable, while a node parked wholly outside the window must not be.
      * 3. Invoke the node's own OnClick action instead of injecting a touch, so a click the page can serve is never
      *    lost to hit-testing, and a target that carries no click action fails here instead of doing nothing.
-     *
-     * A card whose title is not merged under its clickable node cannot be resolved by label: the label lands on a
-     * child carrying text actions and no handler, and a touch injected at its bounds may hit whatever is behind the
-     * card. Such a card is tagged and resolved by its tag (see open()). Never add a fallback that clicks a raw node:
-     * it turns a card nobody can reach into a pass.
      */
     private fun clickInView(m: SemanticsMatcher, target: SemanticsNodeInteraction, what: String = "tap"): Boolean {
         val scrollProblem = runCatching { target.performScrollTo() }.exceptionOrNull()
@@ -232,31 +287,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
             failures += what + ": the node for " + m.description + " is gone before it could be clicked"
             return false
         }
-        val bounds = node.boundsInRoot
-        val root = runCatching { rule.onRoot().fetchSemanticsNode().boundsInRoot }.getOrNull()
-        if (root == null) {
-            // A root that cannot be resolved is not evidence that the node is off screen, and must never be
-            // reported as an unreachable button: record it and go on to the click.
-            notes += what + ": the root could not be resolved, so the window check was skipped for " + m.description
-        } else {
-            val overlapW = minOf(bounds.right, root.right) - maxOf(bounds.left, root.left)
-            val overlapH = minOf(bounds.bottom, root.bottom) - maxOf(bounds.top, root.top)
-            if (overlapW <= 1f || overlapH <= 1f) {
-                failures += what + ": " + m.description + " is outside the window, node " + bounds + " against root " +
-                    root + (if (scrollProblem != null) ", and scrolling it failed: " + scrollProblem.message else "")
-                return false
-            }
-        }
-        val noClick = runCatching {
-            target.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
-        }.exceptionOrNull()
-        if (noClick != null) {
-            failures += what + ": " + m.description + " carries no OnClick action (" +
-                (noClick.message ?: noClick.javaClass.simpleName) + "), so nothing was clicked"
-            return false
-        }
-        rule.waitForIdle()
-        return true
+        return clickNode(node, what + " (" + m.description + ")")
     }
     /** Short upward swipe of the page scroller (30% of the viewport) so LazyColumn items are never skipped between two reads. */
     fun smallUp() {
@@ -270,24 +301,52 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         clickInView(m, rule.onAllNodes(m)[0])
     }
     /**
-     * Taps the clickable node that carries a label.
+     * Taps the node that would receive the click for a label, or for a test tag when one is given.
      *
-     * scrollTo only guarantees the node is composed, not that it is on screen: on the steel connection tab the
-     * design button was composed below the fold, so the click was delivered at bounds outside the window and the
-     * handler never ran, with no error and no state change to show for it. The click itself goes through
-     * clickInView, which scrolls, checks the window and invokes the node's own action.
+     * A label match returns every node carrying that text, and a page can carry the same words in its app bar as on
+     * its button: the flat slab page's own title is "تصميم البلاطات المسطحة" and the sample test's label for the
+     * design button expands to it, so a label-only tap resolved the app-bar title, found no handler there, and
+     * reported a page that was fine as broken. The order here is: a tag wins over a label; among label matches the
+     * one that carries OnClick wins, itself before its clickable ancestor, and the lowest on screen when several
+     * still tie, because an app bar sits above the content. The choice goes to notes.txt. When nothing carries
+     * OnClick the failure names every candidate with its bounds and actions and nothing is clicked.
      */
-    fun tapClickable(m: SemanticsMatcher) {
-        scrollTo(m)
-        val merged = m and hasClickAction()
-        val target = when {
-            exists(merged) -> rule.onAllNodes(merged)[0]
-            else -> {
-                val anc = hasClickAction() and hasAnyDescendant(m)
-                if (exists(anc)) rule.onAllNodes(anc).onLast() else rule.onAllNodes(m)[0]
-            }
+    fun tapClickable(m: SemanticsMatcher, tag: String? = null): Boolean {
+        if (tag != null && exists(hasTestTag(tag))) {
+            val tm = hasTestTag(tag)
+            notes += "tap: " + m.description + " resolved by test tag " + tag
+            scrollTo(tm)
+            return clickInView(tm, rule.onAllNodes(tm)[0])
         }
-        clickInView(m, target)
+        scrollTo(m)
+        val labels = runCatching { rule.onAllNodes(m).fetchSemanticsNodes() }.getOrDefault(emptyList())
+        if (labels.isEmpty()) {
+            failures += "tap: nothing on the page matches " + m.description
+            return false
+        }
+        val resolved = ArrayList<SemanticsNode>()
+        val own = HashMap<Int, Boolean>()
+        for (n in labels) {
+            val r = clickableSelfOrAncestor(n) ?: continue
+            val key = System.identityHashCode(r.first)
+            if (own.containsKey(key)) continue
+            resolved += r.first
+            own[key] = r.second
+        }
+        if (resolved.isEmpty()) {
+            failures += "tap: " + m.description + " matched " + labels.size +
+                " node(s) and none carries a click action: " + labels.joinToString("; ") { describeNode(it) }
+            return false
+        }
+        val chosen = resolved.sortedWith(
+            compareByDescending<SemanticsNode> { if (own[System.identityHashCode(it)] == true) 1 else 0 }
+                .thenByDescending { it.boundsInRoot.top }
+        ).first()
+        if (resolved.size > 1) {
+            notes += "tap: " + m.description + " resolved to " + resolved.size + " clickable nodes; chose " +
+                describeNode(chosen) + " over " + resolved.filter { it !== chosen }.joinToString("; ") { describeNode(it) }
+        }
+        return clickNode(chosen, "tap (" + m.description + ")")
     }
     /** Waits until a node exists, scrolling down while waiting: LazyColumn only composes the visible items. */
     fun waitVisible(m: SemanticsMatcher, timeoutMs: Long = 30000) {
@@ -511,93 +570,107 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
     }
 
     /**
-     * Opens a sample page from the design hub and verifies that it opened.
+     * Opens a design page from the design hub and proves it opened.
      *
-     * The tap on the card is exact. When it throws - a card can merge its title and subtitle into one node,
-     * which defeats an exact match - the exception class and message go into open-failed-<card>.txt beside the
-     * screenshot and the dump, and the tap is retried as a substring match.
-     *
-     * Neither a normal return nor the presence of an open-failed- file says the page opened: the fallback can
-     * match text that is already on screen, so a card that never navigated used to read as a pass. The page
-     * must now show its own title, which is not on the hub, and the hub must no longer be the visible screen,
-     * or the case fails with the page named. Nothing here asserts on engineering content.
+     * This used to report success on a page it never navigated to. The sequence: open() ran while the app was
+     * already on the destination page, the nav tap moved nothing, the exact card match timed out, a substring
+     * fallback then tapped a text node carrying the page's own app-bar title, and open() closed out saying the page
+     * had opened while the screen had never changed. Every result a test produced after that was unverifiable. So
+     * there are three gates, and none of them can be satisfied by what was already on screen.
      */
     fun open(homeStringName: String) {
         val title = destinationTitle(homeStringName)
+        val cardTag = "hub_card_" + homeStringName.removePrefix("home_")
         declineDonation()
+        // Everything on screen before a single tap. Every claim about the destination is checked against this set,
+        // so a title that was already there can never be read as a page that opened.
+        val before = screenTexts()
         tap(R_("nav_design_hub"))
-        val hubTexts = screenTexts()
-        var thrown: Throwable? = null
-        var note: File? = null
-        try {
-            // The hub card for a page carries a stable tag (DesignHubCard in DesignHubScreen). Resolve the card
-            // itself when the tag is there: the title label alone resolves to a child node with no handler on a card
-            // whose title is not merged under its clickable, and a raw-node click there is not a click.
-            val cardTag = "hub_card_" + homeStringName.removePrefix("home_")
-            if (exists(hasTestTag(cardTag))) {
-                notes += "open: " + homeStringName + " resolved by test tag " + cardTag
-                clickInView(hasTestTag(cardTag), rule.onAllNodes(hasTestTag(cardTag))[0], "open")
-            } else {
-                tap(R_(homeStringName))
+        // 1. The hub has to be the screen we are on before its card is looked for. Do not proceed on a screen that
+        //    is not the hub: that is the state the false success above came out of.
+        var hub = false
+        var hubHadCards = false
+        val hubDeadline = System.currentTimeMillis() + 15000
+        while (System.currentTimeMillis() < hubDeadline) {
+            if (hubOnScreen()) {
+                hub = true
+                // What "the hub is gone" will be measured against, taken while the hub is known to be on screen.
+                hubHadCards = runCatching {
+                    rule.onAllNodes(anyHubCard).fetchSemanticsNodes().isNotEmpty()
+                }.getOrDefault(false)
+                break
             }
-        } catch (t: Throwable) {
-            thrown = t
-            runCatching { shot("open-failed-" + homeStringName) }
-            val atFailure = runCatching { dump("open-failed-" + homeStringName) }.getOrDefault(lastDump)
-            note = File(out, "open-failed-" + homeStringName + ".txt")
-            runCatching {
-                note!!.writeText(
-                    "OPEN: exact card match failed: " + homeStringName + "\n" +
-                    "exception: " + t.javaClass.name + "\n" +
-                    "message: " + (t.message ?: "none") + "\n" +
-                    "matcher: " + R_(homeStringName).description + "\n" +
-                    "fallback: substring match on the English label; the page title is verified afterwards\n" +
-                    "--- screen text when the exact match failed ---\n" + atFailure
-                )
-            }
-            // Fallback: the card may merge title and subtitle into one node, defeating exact match.
-            runCatching { tap(L(localized(Locale.ENGLISH).getString(res(homeStringName)), substring = true)) }
-        }
-        rule.waitForIdle()
-        val opened = verifyOpened(homeStringName, title, hubTexts, thrown)
-        if (note != null) {
-            runCatching {
-                note!!.appendText(
-                    "\n--- result ---\n" +
-                    (if (opened) "page opened: title found on the destination, hub gone"
-                    else "page did NOT open: see failures.txt") + "\n"
-                )
-            }
-        }
-    }
-
-    /**
-     * Fails the case, naming the page, unless the destination shows its own title and the hub is gone.
-     * The title is matched in English and in its Arabic translation (the app runs Arabic by default) and by
-     * containment, because a top bar can merge its text into one node; the hub-gone condition is what makes
-     * containment safe - the hub shows card labels, and two of those carry the destination's own title.
-     */
-    private fun verifyOpened(page: String, title: String, hubTexts: Set<String>, thrown: Throwable?): Boolean {
-        val accepted = listOfNotNull(title, enToAr[title]).toSet()
-        fun showsTitle(t: Set<String>) = t.any { line -> accepted.any { line.contains(it) } }
-        fun leftHub(t: Set<String>) = (hubTexts - t).isNotEmpty()
-        val deadline = System.currentTimeMillis() + 20000
-        var now = screenTexts()
-        while (System.currentTimeMillis() < deadline) {
-            now = screenTexts()
-            if (showsTitle(now) && leftHub(now)) return true
             rule.waitForIdle()
             android.os.SystemClock.sleep(150)
         }
-        failures += buildString {
-            append("OPEN ").append(page).append(": the page did not open.")
-            if (!showsTitle(now)) append(" Its own title \"").append(title).append("\" is not on screen.")
-            if (!leftHub(now)) append(" The design hub is still the visible screen.")
-            if (thrown != null) append(" The exact card match threw ").append(thrown.javaClass.name).append(": ").append(thrown.message ?: "none").append(".")
-            append(" See FAILED-open-").append(page).append(".txt and .png.")
+        if (!hub) {
+            failures += "OPEN " + homeStringName + ": the design hub is not on screen after tapping its nav item, so " +
+                "its card was never looked for. Text on screen: [" + screenTexts().take(20).joinToString(" | ") + "]"
+            runCatching { shot("FAILED-open-" + homeStringName) }
+            runCatching { dump("FAILED-open-" + homeStringName) }
+            return
         }
-        runCatching { shot("FAILED-open-" + page) }
-        runCatching { dump("FAILED-open-" + page) }
-        return false
+        // 2. The card is resolved by its tag when it has one, else by an exact card label. Never a substring: the
+        //    substring that used to run here is what matched the current page's own title.
+        val clicked = if (exists(hasTestTag(cardTag))) {
+            notes += "open: " + homeStringName + " resolved by test tag " + cardTag
+            clickInView(hasTestTag(cardTag), rule.onAllNodes(hasTestTag(cardTag))[0], "open")
+        } else {
+            notes += "open: " + homeStringName + " has no hub card tag, resolved by exact label"
+            tapClickable(R_(homeStringName))
+        }
+        if (!clicked) {
+            runCatching { shot("FAILED-open-" + homeStringName) }
+            runCatching { dump("FAILED-open-" + homeStringName) }
+            return
+        }
+        rule.waitForIdle()
+        // 3. The proof is a screen this test was not on: the hub is gone (the same hub step 1 saw) and the destination's
+        // own title is up. Neither can be satisfied by what was already on screen, because the hub was on it.
+        var opened = false
+        var now = screenTexts()
+        var hubGone = false
+        val deadline = System.currentTimeMillis() + 20000
+        while (System.currentTimeMillis() < deadline) {
+            now = screenTexts()
+            hubGone = if (hubHadCards) {
+                runCatching { rule.onAllNodes(anyHubCard).fetchSemanticsNodes().isEmpty() }.getOrDefault(false)
+            } else {
+                !runCatching {
+                    rule.onAllNodes(R_("home_section_design_title")).fetchSemanticsNodes().isNotEmpty()
+                }.getOrDefault(false)
+            }
+            if (hubGone && shows(title, now)) { opened = true; break }
+            rule.waitForIdle()
+            android.os.SystemClock.sleep(150)
+        }
+        if (opened) {
+            notes += "open: " + homeStringName + " opened; title \"" + title + "\" " +
+                (if (shows(title, before)) "was already on the screen it started from" else "is new to this screen") +
+                ", hub gone=" + hubGone
+        } else {
+            failures += "OPEN " + homeStringName + ": the screen did not change after tapping its card. The hub is " +
+                (if (hubGone) "gone but " else "still on screen and ") + "its title \"" + title + "\" is " +
+                (if (shows(title, now)) "on screen" else "not on screen") +
+                ". Text on screen: [" + now.take(20).joinToString(" | ") + "]"
+            runCatching { shot("FAILED-open-" + homeStringName) }
+            runCatching { dump("FAILED-open-" + homeStringName) }
+        }
+    }
+
+    /** A hub card carries this tag prefix (DesignHubCard in DesignHubScreen); its presence is how the hub is known. */
+    private val anyHubCard = SemanticsMatcher("any hub card") { n ->
+        (n.config.getOrNull(SemanticsProperties.TestTag) ?: "").startsWith("hub_card_")
+    }
+    /** True when the design hub is the screen on show: one of its cards, or the hub's own heading. */
+    private fun hubOnScreen(): Boolean =
+        runCatching { rule.onAllNodes(anyHubCard).fetchSemanticsNodes().isNotEmpty() }.getOrDefault(false) ||
+            runCatching {
+                rule.onAllNodes(R_("home_section_design_title")).fetchSemanticsNodes().isNotEmpty()
+            }.getOrDefault(false)
+    /** True when a text set holds a page's own title, in either language. */
+    private fun shows(title: String, texts: Set<String>): Boolean {
+        val accepted = listOfNotNull(title, enToAr[title])
+        return texts.any { line -> accepted.any { line.contains(it) } }
     }
 }
