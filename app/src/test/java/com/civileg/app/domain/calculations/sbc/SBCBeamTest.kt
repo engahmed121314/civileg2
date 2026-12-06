@@ -617,6 +617,20 @@ class SBCBeamTest {
         assertEquals(266.0, r.stirrupSpacing, 1e-9)
     }
 
+
+    @Test fun `shear - above the Vs threshold the spacing comes from the d over 4 row`() {
+        // b 300, d 480, fcu 30 (f'c 24, sqrt 4.899): Vc = 0.17 x 4.899 x 300 x 480 = 119.9 kN, so
+        // phi Vc = 89.9 kN, and 0.33 sqrt(f'c) bw d = 232.8 kN. Vu 280 kN gives
+        // Vs = (280 - 89.9)/0.75 = 253.4 kN, above the threshold, so row 2 of Table 9.7.6.2.2 applies:
+        // the lesser of d/4 = 120 and 300, which is 120. The steel alone allows
+        // 157.1 x 1000 / (253.4e3 / (420 x 480) x 1000) = 125 mm, so the row governs, and the flat 600
+        // the getter returns cannot widen it.
+        val r = engine.calculateShearReinforcement(
+            TYPICAL_FCU, TYPICAL_FY, TYPICAL_WIDTH, 480.0, 280.0, 0.0,
+            LoadCombination.DEAD_LIVE, grossAreaMm2 = TYPICAL_WIDTH * 550.0
+        )
+        assertEquals(120.0, r.stirrupSpacing, 1e-9)
+    }
 }
 
 /**
