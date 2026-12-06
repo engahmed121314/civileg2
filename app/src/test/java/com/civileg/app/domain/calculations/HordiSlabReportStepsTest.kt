@@ -12,6 +12,10 @@ import org.junit.Test
  * The Hordi review page takes its design moment and design shear as entered actions. No engine on that path builds
  * a load combination, a span ratio, a moment coefficient or an effective depth, so the PDF must print none of them:
  * it used to print all four from the reporter's generic slab list.
+ *
+ * The Inputs section prints the entered moment, the entered shear and the user's own load-combination label next to
+ * each other, so the methodology section opens with one line saying the actions are entered and no combination is
+ * applied. That line is not a calculation: no formula, no code reference, no result.
  */
 class HordiSlabReportStepsTest {
 
@@ -33,8 +37,23 @@ class HordiSlabReportStepsTest {
         listOf(s.title, s.formula, s.formulaWithValues, s.result, s.codeReference).joinToString(" | ")
 
     @Test
-    fun noStepClaimsACombinationOrACoefficientTheEngineNeverRan() {
-        for (s in steps()) {
+    fun theOpeningLineSaysTheActionsAreEnteredAndNotDerived() {
+        val s = steps()
+        assertEquals(
+            "Design moment and design shear are entered actions; no load combination is applied on this page.",
+            s[0].title
+        )
+        assertEquals("", s[0].formula)
+        assertEquals("", s[0].formulaWithValues)
+        assertEquals("", s[0].result)
+        assertEquals("", s[0].codeReference)
+        // Those words appear only in that negated line, never as a printed combination.
+        assertEquals(1, s.count { text(it).contains("load combination", ignoreCase = true) })
+    }
+
+    @Test
+    fun noCalculationStepClaimsACombinationOrACoefficientTheEngineNeverRan() {
+        for (s in steps().drop(1)) {
             val t = text(s)
             assertFalse("a load combination is printed: $t", t.contains("load combination", ignoreCase = true))
             assertFalse("a partial factor is printed: $t", t.contains("1.4") || t.contains("1.6"))
@@ -48,19 +67,23 @@ class HordiSlabReportStepsTest {
     @Test
     fun theThreeChecksTheReviewRunsCarryItsOwnNumbers() {
         val s = steps(mu = 45.0, vu = 60.0, t = 300.0)
-        assertEquals(3, s.size)
-        assertEquals("Flexural steel for the entered design moment", s[0].title)
-        assertTrue(s[0].formulaWithValues, s[0].formulaWithValues.contains("Mu = 45.00 kN.m/rib"))
-        assertTrue(s[0].formulaWithValues, s[0].formulaWithValues.contains("As,required = 620 mm2"))
-        assertTrue(s[0].formulaWithValues, s[0].formulaWithValues.contains("As,provided = 679 mm2"))
-        assertEquals("As,required = 620 mm2/rib", s[0].result)
+        assertEquals(4, s.size)
 
-        assertEquals("Concrete-only shear at the entered design shear", s[1].title)
-        assertEquals("Vu = 60.00 kN/rib, Vc = 84.0 kN", s[1].formulaWithValues)
-        assertEquals("Vc = 84.0 kN", s[1].result)
+        assertEquals(2, s[1].stepNumber)
+        assertEquals("Flexural steel for the entered design moment", s[1].title)
+        assertTrue(s[1].formulaWithValues, s[1].formulaWithValues.contains("Mu = 45.00 kN.m/rib"))
+        assertTrue(s[1].formulaWithValues, s[1].formulaWithValues.contains("As,required = 620 mm2"))
+        assertTrue(s[1].formulaWithValues, s[1].formulaWithValues.contains("As,provided = 679 mm2"))
+        assertEquals("As,required = 620 mm2/rib", s[1].result)
 
-        assertEquals("Minimum thickness", s[2].title)
-        assertEquals("t = 300 mm, t,minimum = 250 mm", s[2].formulaWithValues)
+        assertEquals(3, s[2].stepNumber)
+        assertEquals("Concrete-only shear at the entered design shear", s[2].title)
+        assertEquals("Vu = 60.00 kN/rib, Vc = 84.0 kN", s[2].formulaWithValues)
+        assertEquals("Vc = 84.0 kN", s[2].result)
+
+        assertEquals(4, s[3].stepNumber)
+        assertEquals("Minimum thickness", s[3].title)
+        assertEquals("t = 300 mm, t,minimum = 250 mm", s[3].formulaWithValues)
     }
 
     @Test
