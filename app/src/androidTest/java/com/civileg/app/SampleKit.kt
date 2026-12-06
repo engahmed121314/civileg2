@@ -683,22 +683,27 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         // Everything on screen before a single tap. Every claim about the destination is checked against this set,
         // so a title that was already there can never be read as a page that opened.
         val before = screenTexts()
-        // The nav tap is the one tap that has to land before anything else, so it takes the framework's own click path:
-        // onNodeWithTag().performClick() idles, re-fetches and invokes, and the captured-action path in clickNode does
-        // not, which is what left the design hub entry at INITIALIZED on three runs. The tab carries a tag from its
-        // route (ProfessionalBottomNavBar), the same one-line pattern as the hub cards.
-        val navTag = "nav_design"
-        val navNode = runCatching { rule.onAllNodes(hasTestTag(navTag)).fetchSemanticsNodes() }.getOrDefault(emptyList())
-        if (navNode.isEmpty()) {
-            failures += "OPEN " + homeStringName + ": the design hub nav item (" + navTag + ") is not on screen, so " +
-                "nothing was tapped. Text on screen: [" + screenTexts().take(20).joinToString(" | ") + "]"
+        // 0. Start from home. An open must not depend on the screen the case happened to leave behind. The tab's onClick
+        //    navigates to its route and navigating to the tab you are already on is a no-op, so tapping Design while the
+        //    app was already on a design page left the case where it started: the run of 2d67930d5 failed exactly there,
+        //    nav tap at +22309 ms with a design page already up, hub never reached. Home first, then the hub, then the
+        //    card. Both taps go through the framework, which idles and marshals the action onto the UI thread.
+        if (!navTab("nav_home", homeStringName)) return
+        var home = false
+        val homeDeadline = System.currentTimeMillis() + 15000
+        while (System.currentTimeMillis() < homeDeadline) {
+            if (homeOnScreen()) { home = true; break }
+            rule.waitForIdle()
+            android.os.SystemClock.sleep(150)
+        }
+        if (!home) {
+            failures += "OPEN " + homeStringName + ": the home screen is not on screen after tapping its nav item, so " +
+                "the hub was never opened. Text on screen: [" + screenTexts().take(20).joinToString(" | ") + "]"
             runCatching { shot("FAILED-open-" + homeStringName) }
             runCatching { dump("FAILED-open-" + homeStringName) }
             return
         }
-        notes += "open: " + homeStringName + " nav tap " + navTag + " at +" +
-            (System.currentTimeMillis() - caseStart) + " ms, chose " + describeNode(navNode[0])
-        rule.onNodeWithTag(navTag).performClick()
+        if (!navTab("nav_design", homeStringName)) return
         // 1. The hub has to be the screen we are on before its card is looked for. Do not proceed on a screen that
         //    is not the hub: that is the state the false success above came out of.
         var hub = false
@@ -726,7 +731,12 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         // 2. The card is resolved by its tag when it has one, else by an exact card label. Never a substring: the
         //    substring that used to run here is what matched the current page's own title.
         val cardTag = route?.let { "hub_card_" + it }
-        val clicked = if (cardTag != null && exists(hasTestTag(cardTag))) {
+        // The hub composes its cards lazily, so a card below the fold has no tag in the tree at all until the hub is
+        // scrolled to it. The tag lookup used to run against the first screenful only, which is why the cards the route
+        // map now reaches were still never found by tag. Scroll first, then look, and record how far it had to go.
+        val scrolled = if (cardTag == null) -1 else scrollUntil(hasTestTag(cardTag))
+        val clicked = if (cardTag != null && scrolled >= 0) {
+            notes += "open: " + homeStringName + " hub scrolled " + scrolled + " step(s) and found " + cardTag
             // One route can carry two cards: the hub lists "Column Design" and "Column Design, biaxial", and both are
             // AppScreen.ColumnDesign, so both carry hub_card_column. When several nodes share the tag, the one whose
             // own subtree holds this page's card label wins; the choice is recorded either way.
@@ -742,7 +752,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
             notes += "open: " + homeStringName + (if (cardTag == null) {
                 " has no route registered in pageRoutes, so its hub card cannot be found by tag; resolved by exact label"
             } else {
-                " has no hub card tagged " + cardTag + "; resolved by exact label"
+                " hub scrolled to the end without finding " + cardTag + "; resolved by exact label"
             })
             tapClickable(R_(homeStringName))
         }
@@ -788,6 +798,41 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
     /** A hub card carries this tag prefix (DesignHubCard in DesignHubScreen); its presence is how the hub is known. */
     private val anyHubCard = SemanticsMatcher("any hub card") { n ->
         (n.config.getOrNull(SemanticsProperties.TestTag) ?: "").startsWith("hub_card_")
+    }
+    /**
+     * Taps a bottom-nav tab through the framework, after proving the tab is there, and records which node it hit and
+     * how far into the case. Returns false, with a failure already recorded, when the tab is not on screen.
+     */
+    private fun navTab(tag: String, page: String): Boolean {
+        val nodes = runCatching { rule.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes() }.getOrDefault(emptyList())
+        if (nodes.isEmpty()) {
+            failures += "OPEN " + page + ": the " + tag + " nav item is not on screen, so nothing was tapped. Text " +
+                "on screen: [" + screenTexts().take(20).joinToString(" | ") + "]"
+            runCatching { shot("FAILED-open-" + page) }
+            runCatching { dump("FAILED-open-" + page) }
+            return false
+        }
+        notes += "open: " + page + " nav tap " + tag + " at +" + (System.currentTimeMillis() - caseStart) + " ms, " +
+            "chose " + describeNode(nodes[0])
+        rule.onNodeWithTag(tag).performClick()
+        return true
+    }
+    /** True when the home screen is the one on show: its top bar's subtitle belongs to that screen alone. */
+    private fun homeOnScreen(): Boolean = runCatching {
+        shows(localized(Locale.ENGLISH).getString(res("home_topbar_subtitle")), screenTexts())
+    }.getOrDefault(false)
+    /**
+     * Scrolls the page scroller until the matcher is present, one step at a time, and reports how many steps it took:
+     * 0 when it was already there, -1 when it never appeared.
+     */
+    private fun scrollUntil(m: SemanticsMatcher, maxSteps: Int = 12): Int {
+        if (exists(m)) return 0
+        for (step in 1..maxSteps) {
+            smallUp()
+            rule.waitForIdle()
+            if (exists(m)) return step
+        }
+        return -1
     }
     /** True when the design hub is the screen on show: one of its cards, or the hub's own heading. */
     private fun hubOnScreen(): Boolean =
