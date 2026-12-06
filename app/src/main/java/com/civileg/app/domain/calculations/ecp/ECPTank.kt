@@ -631,12 +631,15 @@ class ECPTank : TankDesign {
     /**
      * Vertical minimum steel for a wall face. Every printed rule that bears on it is listed and the greatest
      * governs:
-     *  - 4-3-4-7 (e)(1) (printed 4-75): the thickness band, per face and per direction;
+     *  - 4-3-4-7 (e)(1) (printed 4-75): the thickness band, per face and per direction. That clause opens
+     *    "نؤخذ أقل نسبة تسليح بالقطاعات الخرسانية في منشآت القسم الثالث والرابع", so it covers Section 3 and
+     *    Section 4 alike, and Table 4-11 (printed 4-68) puts خزانات المياه under القسم الثالث item ج: a water
+     *    tank is inside the band whichever section it is read as;
      *  - 6-2-5-6-1 (printed 6-61): "ألا تقل عن 0.50% من مساحة القطاع الخرساني المطلوبة في التصميم A_creq" - the
      *    clause's own floor on the TOTAL vertical ratio, so half of it per face when both faces carry the same
      *    bars. A_creq is not a separate input here; the floors in this file are taken on b*t, which is not
      *    smaller than A_creq for the same section;
-     *  - Table 4-16 (printed 6-62) bending row: the tension-face ratio, 0.25% for fy 240 and 0.15% / 0.18% for
+     *  - Table 6-14 (printed 6-62) bending row: the tension-face ratio, 0.25% for fy 240 and 0.15% / 0.18% for
      *    fy >= 350 at fcu <= 30 / >= 40, with the sum of the two faces not less than 0.40%.
      * At every wall thickness this engine assesses the 0.50% floor governs: the band overtakes it only above
      * t about 467 mm, outside the 3.0 m cantilever scope.
@@ -645,7 +648,7 @@ class ECPTank : TankDesign {
         val candidates = mutableListOf(
             MinSteelRule(rhoMinSection3(t), "ECP 203-2025 4-3-4-7 (هـ)(1) (printed 4-75), per face and per direction"),
             MinSteelRule(MIN_TOTAL_VERTICAL_RATIO / 2.0, "ECP 203-2025 6-2-5-6-1 total 0.50% of A_creq (printed 6-61), half per face"),
-            MinSteelRule(tensionFaceRatio(fy, fcu), "ECP 203-2025 Table 4-16 bending row, tension face (printed 6-62)")
+            MinSteelRule(tensionFaceRatio(fy, fcu), "ECP 203-2025 Table 6-14 bending row, tension face (printed 6-62)")
         )
         val governing = candidates.maxByOrNull { it.ratio }!!
         return MinSteelDecision(governing.ratio, governing.source, candidates)
@@ -751,7 +754,7 @@ class ECPTank : TankDesign {
         val supportM = GAMMA_W * hW * hW * hW / 6.0
         val spanM = alpha * wf * ls * ls / 8.0 - supportM
         val m = max(supportM, spanM)
-        // The base slab is not a wall: Table 4-16 and 6-2-5-6-1 are wall rules, so the base keeps the
+        // The base slab is not a wall: Table 6-14 and 6-2-5-6-1 are wall rules, so the base keeps the
         // 4-3-4-7 (e)(1) band on the designed face and nothing else.
         val baseBand = MinSteelRule(rhoMinSection3(baseThickness), "ECP 203-2025 4-3-4-7 (هـ)(1) (printed 4-75), the base slab rule")
         val des = designWaterFlexure(
