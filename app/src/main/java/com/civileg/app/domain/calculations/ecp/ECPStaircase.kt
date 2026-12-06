@@ -291,7 +291,7 @@ class ECPStaircase : StaircaseDesign {
                 d * 0.7
             }
             val astFlexure = if (fs > 0 && leverArm > 0) Mu / (fs * leverArm) else 0.0
-            minSteelArea = minSteelRatio * b * d
+            minSteelArea = minSteelRatio * b * waistThickness   // 6-2-1-3-2 item 1: a ratio of the actual concrete area, b x h
             astRequired = max(astFlexure, minSteelArea)
             mainRebar = selectBars(astRequired)
             mainRebarArea = parseBarArea(mainRebar)
@@ -318,7 +318,7 @@ class ECPStaircase : StaircaseDesign {
         }
         val dEffective = d
         if (astRequired == minSteelArea) {
-            codeNotes.add("Minimum steel governs: ${String.format("%.0f", minSteelArea)} mm²/m (ECP 203-2025 §6-2-1-3-2 item 1, printed 6-6: ratio ≥ max(0.6/fy, class floor) of b×d)")
+            codeNotes.add("Minimum steel governs: ${String.format("%.0f", minSteelArea)} mm²/m (ECP 203-2025 §6-2-1-3-2 item 1: ratio ≥ max(0.6/fy, class floor) of the actual concrete area b×h)")
         }
 
         codeNotes.add("K = ${String.format("%.4f", K)}, K_max = Rmax/γc = ${String.format("%.4f", kMax)} (Rmax = ${String.format("%.3f", rMax)} for fy = ${"%.0f".format(input.fy)}, ECP 203-2025 Table 4-1, no redistribution)")
@@ -343,7 +343,7 @@ class ECPStaircase : StaircaseDesign {
             name = "Minimum main steel (ECP §6-2-1-3-2)",
             value = mainRebarArea, limit = minSteelArea, unit = "mm²/m",
             isSafe = mainRebarArea >= minSteelArea,
-            description = "ECP 203-2025 §6-2-1-3-2 item 1 (printed 6-6): ratio ≥ max(0.6/fy = ${"%.3f".format(0.6 / input.fy * 100)}%, ${if (input.fy <= 280.0) "0.25% mild" else "0.15/0.18% high-strength by fcu"} floor) of b×d; required ${"%.0f".format(minSteelArea)} mm²/m, provided ${"%.0f".format(mainRebarArea)} mm²/m. Steel class taken from fy = ${"%.0f".format(input.fy)} MPa"
+            description = "ECP 203-2025 §6-2-1-3-2 item 1: ratio ≥ max(0.6/fy = ${"%.3f".format(0.6 / input.fy * 100)}%, ${if (input.fy <= 280.0) "0.25% mild" else "0.15/0.18% high-strength by fcu"} floor) of the actual concrete area b×h; required ${"%.0f".format(minSteelArea)} mm²/m, provided ${"%.0f".format(mainRebarArea)} mm²/m. Steel class taken from fy = ${"%.0f".format(input.fy)} MPa"
         ))
         val rho = mainRebarArea / (b * d)
 

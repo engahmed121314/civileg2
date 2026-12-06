@@ -36,8 +36,17 @@ object EcpMinSteel {
      */
     fun ratioSlab(fcu: Double, fy: Double): Double = max(0.6 / fy, floorRatio(fcu, fy))
 
-    /** As,min for a beam section on b x d (Eq 4-9). */
-    fun beamArea(fcu: Double, fy: Double, b: Double, d: Double): Double = ratioEq49(fcu, fy) * b * d
+    /**
+     * As,min for a beam section, ECP 203-2025 4-2-1-2-4-ح item 1: the larger of Eq 4-9 on b x d and the percentage
+     * floor on the actual concrete section Ac. For a beam Ac is the gross b x h, so the floor is taken on b x h
+     * (the clause writes the floors "of the actual concrete section Ac"; it does not state the area for Eq 4-9, which
+     * stays on b x d as the app has always taken it).
+     */
+    fun beamArea(fcu: Double, fy: Double, b: Double, d: Double, h: Double): Double =
+        max(ratioEq49NoFloor(fcu, fy) * b * d, floorRatio(fcu, fy) * b * h)
+
+    /** Eq 4-9 alone: 0.225 sqrt(fcu)/fy, not less than 1.1/fy, without the percentage floors. */
+    fun ratioEq49NoFloor(fcu: Double, fy: Double): Double = max(0.225 * sqrt(fcu) / fy, 1.1 / fy)
 
     /** As,min for a slab on the actual concrete area b x h (6-2-1-3-2). */
     fun slabArea(fcu: Double, fy: Double, b: Double, h: Double): Double = ratioSlab(fcu, fy) * b * h
