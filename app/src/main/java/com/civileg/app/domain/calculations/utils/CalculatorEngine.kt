@@ -1463,6 +1463,15 @@ class CalculatorEngine @Inject constructor(
             fcu = fcu, fy = fy, width = width, depth = axialDepth,
             reinforcementArea = res.astProvided, loadCombination = LoadCombination.DEAD_LIVE
         )
+        // A capacity that is not above zero cannot give a Pu / phiPn ratio. With fcu, fy, width and depth guarded
+        // positive and the steel area clamped below the gross area this is not reachable, so it refuses with the
+        // cause instead of printing an invented ratio.
+        if (axialAssessed && !(axialCapacity > 0.0)) {
+            throw IllegalArgumentException(
+                "The axial capacity could not be formed from the section and steel given " +
+                    "(fcu, fy, width, depth, steel area), so no axial utilization is reported."
+            )
+        }
 
         // ── Uniaxial moment capacities at the applied axial load ──
         // Computed from a strain-compatibility interaction curve; independent of the
@@ -1727,7 +1736,7 @@ class CalculatorEngine @Inject constructor(
             maxReinforcementArea = maxReinforcement,
             reinforcementRatio = reinforcementPercent,
             momentCapacity = minOf(mxCapacity, myCapacity),
-            utilizationRatio = if (!axialAssessed) biaxialUtilization else maxOf(biaxialUtilization, if (axialCapacity > 0) puDesign / axialCapacity else 2.0),
+            utilizationRatio = if (!axialAssessed) biaxialUtilization else maxOf(biaxialUtilization, puDesign / axialCapacity),
             isDuctile = isSafe && ratioSafe,
             // ACI 18.7.5.5 / SBC 304-21: max(6db, 450mm) in seismic zones.
             confinementLength = if (isSeismic) max(6.0 * res.barDiameter, 450.0)
