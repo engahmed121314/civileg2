@@ -193,6 +193,8 @@ private class AdvancedFormState {
     var slTendon by mutableStateOf(TendonType.BONDED)
     var slPrestressForce by mutableStateOf("1000")
     var slEccentricity by mutableStateOf("50")
+    var slTendonArea by mutableStateOf("")
+    var slTendonStrength by mutableStateOf("")
     var slTopping by mutableStateOf("50")
     var slPrestressType by mutableStateOf(PrestressType.POSTTENSIONED)
 
@@ -313,7 +315,7 @@ private fun AdvancedFormState.slabSignature() = inputSignature(
     slSpan1, slSpan2, slWidth, slRibWidth, slRibSpacing, slRibDepth,
     slBlockWidth, slBlockHeight, slColumnSize, slDropThickness, slDropSize,
     slEdge, slDropPanel, slColCapital, slTendon, slPrestressForce,
-    slEccentricity, slTopping, slPrestressType, slWaffleMoment, slWaffleD, slWaffleAs
+    slEccentricity, slTendonArea, slTendonStrength, slTopping, slPrestressType, slWaffleMoment, slWaffleD, slWaffleAs
 )
 
 private fun AdvancedFormState.settlementSignature() = inputSignature(
@@ -473,7 +475,8 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
                 SlabKind.ONE_WAY -> SlabType.OneWay(
                     thickness = form.slThickness.num("thickness"),
                     span = form.slSpan1.num("span"),
-                    width = form.slWidth.num("width")
+                    width = form.slWidth.num("width"),
+                    endCondition = form.slEdge
                 )
                 SlabKind.TWO_WAY -> SlabType.TwoWay(
                     thickness = form.slThickness.num("thickness"),
@@ -509,9 +512,11 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
                     shortSpan = form.slSpan1.num("short span"),
                     longSpan = form.slSpan2.num("long span"),
                     tendonType = form.slTendon,
-                    prestressForce = form.slPrestressForce.num("prestress force"),
+                    prestressForce = form.slPrestressForce.num("effective prestress force Pe per metre"),
                     eccentricity = form.slEccentricity.num("eccentricity"),
-                    supportConditions = supports
+                    supportConditions = supports,
+                    tendonAreaMm2PerM = if (form.slTendonArea.isBlank()) null else form.slTendonArea.num("tendon area mm2/m"),
+                    tendonStrengthMpa = if (form.slTendonStrength.isBlank()) null else form.slTendonStrength.num("tendon strength fpu")
                 )
                 SlabKind.FLAT_PLATE -> SlabType.FlatPlate(
                     thickness = form.slThickness.num("thickness"),
@@ -534,14 +539,27 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
                     toppingThickness = form.slTopping.num("topping thickness"),
                     prestressType = form.slPrestressType
                 )
+                // Carrier only: the cantilever has no SlabType of its own. Read by the SBC cantilever engine below, never by ECP or ACI.
+                SlabKind.CANTILEVER -> SlabType.OneWay(
+                    thickness = form.slThickness.num("thickness"),
+                    span = form.slSpan1.num("cantilever length"),
+                    width = form.slWidth.num("width"),
+                    endCondition = EdgeCondition.FREE
+                )
             }
             val fcu = form.slFcu.num("fcu")
             val fy = form.slFy.num("fy")
             val dead = form.slDead.num("dead load")
             val live = form.slLive.num("live load")
+            require(form.slabKind != SlabKind.CANTILEVER || form.slabCode == DesignCode.SBC) {
+                "Cantilever slab is implemented for SBC only on this page; choose SBC / الكابولي متاح لكود SBC فقط في هذه الصفحة"
+            }
             when (form.slabCode) {
                 DesignCode.ECP -> ECPAdvancedSlab().designSlab(type, fcu, fy, dead, live, null, form.slabCombo)
-                DesignCode.SBC -> SBCAdvancedSlab().designSlab(type, fcu, fy, dead, live, null, form.slabCombo)
+                DesignCode.SBC -> if (form.slabKind == SlabKind.CANTILEVER) {
+                    val c = type as SlabType.OneWay
+                    SBCAdvancedSlab().designCantileverKind(c.thickness, c.span, form.slSpan2.num("back span"), c.width, fcu, fy, dead, live, form.slabCombo)
+                } else SBCAdvancedSlab().designSlab(type, fcu, fy, dead, live, null, form.slabCombo)
                 DesignCode.ACI -> ACIAdvancedSlab().designSlab(type, fcu, fy, dead, live, null, form.slabCombo)
             }
         }.onSuccess {
@@ -1409,8 +1427,12 @@ private enum class SlabKind(val title: String, val titleAr: String) {
     POST_TENSIONED("Post-Tensioned", "لاحقة الإجهاد"),
     FLAT_PLATE("Flat Plate", "لاكمرية"),
     FLAT_SLAB("Flat Slab", "فلات سلاب بإسقاطات"),
-    PRECAST("Precast", "سابقة الصب")
+    PRECAST("Precast", "سابقة الصب"),
+    CANTILEVER("Cantilever", "كابولي")
 }
+
+/** Kinds whose SBC engine reads the entered strength as the f'c cylinder strength (no cube conversion), like the solid slab page. */
+private val sbcCylinderSlabKinds = setOf(SlabKind.ONE_WAY, SlabKind.TWO_WAY, SlabKind.CANTILEVER, SlabKind.POST_TENSIONED, SlabKind.PRECAST)
 
 private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
     form: AdvancedFormState,
@@ -1436,7 +1458,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
     }
     item {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            NumField(if (form.slabKind == SlabKind.WAFFLE && form.slabCode != DesignCode.ECP) "f'c cylinder (MPa), entered directly" else "fcu (MPa)", form.slFcu, Modifier.weight(1f)) { form.slFcu = it }
+            NumField(if ((form.slabKind == SlabKind.WAFFLE && form.slabCode != DesignCode.ECP) || (form.slabCode == DesignCode.SBC && form.slabKind in sbcCylinderSlabKinds)) "f'c cylinder (MPa), entered directly" else "fcu (MPa)", form.slFcu, Modifier.weight(1f)) { form.slFcu = it }
             NumField("fy (MPa)", form.slFy, Modifier.weight(1f)) { form.slFy = it }
         }
     }
@@ -1454,7 +1476,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
                     NumField("Width (m)", form.slWidth, Modifier.weight(1f)) { form.slWidth = it }
                 else ->
                     NumField(
-                        if (form.slabKind == SlabKind.FLAT_PLATE || form.slabKind == SlabKind.FLAT_SLAB) "Panel length (m)" else "Short span (m)",
+                        if (form.slabKind == SlabKind.FLAT_PLATE || form.slabKind == SlabKind.FLAT_SLAB) "Panel length (m)"
+                        else if (form.slabKind == SlabKind.CANTILEVER) "Cantilever length (m)" else "Short span (m)",
                         form.slSpan1, Modifier.weight(1f)
                     ) { form.slSpan1 = it }
             }
@@ -1463,7 +1486,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
     if (form.slabKind != SlabKind.ONE_WAY && form.slabKind != SlabKind.PRECAST) {
         item {
             NumField(
-                if (form.slabKind == SlabKind.FLAT_PLATE || form.slabKind == SlabKind.FLAT_SLAB) "Panel width (m)" else "Long span (m)",
+                if (form.slabKind == SlabKind.FLAT_PLATE || form.slabKind == SlabKind.FLAT_SLAB) "Panel width (m)"
+                else if (form.slabKind == SlabKind.CANTILEVER) "Back span (m), 0 if unknown" else "Long span (m)",
                 form.slSpan2, Modifier.fillMaxWidth()
             ) { form.slSpan2 = it }
         }
@@ -1521,9 +1545,22 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
             )
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                NumField("Prestress (kN)", form.slPrestressForce, Modifier.weight(1f)) { form.slPrestressForce = it }
-                NumField("Eccentricity (mm)", form.slEccentricity, Modifier.weight(1f)) { form.slEccentricity = it }
+                NumField("Effective prestress Pe (kN/m)", form.slPrestressForce, Modifier.weight(1f)) { form.slPrestressForce = it }
+                NumField("Eccentricity below centroid (mm)", form.slEccentricity, Modifier.weight(1f)) { form.slEccentricity = it }
             }
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                NumField("Tendon area Aps (mm2/m, optional)", form.slTendonArea, Modifier.weight(1f)) { form.slTendonArea = it }
+                NumField("Tendon strength fpu (MPa, optional)", form.slTendonStrength, Modifier.weight(1f)) { form.slTendonStrength = it }
+            }
+            Text(
+                "Pe is the effective force after losses, per metre of width. Without Aps and fpu the ultimate flexure check (20.3.2.3) is not assessed.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        SlabKind.CANTILEVER -> item {
+            NumField("Strip width (m)", form.slWidth, Modifier.fillMaxWidth()) { form.slWidth = it }
         }
         SlabKind.PRECAST -> item {
             CodeChips(
@@ -1537,7 +1574,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
         }
         else -> {}
     }
-    if (form.slabKind == SlabKind.SOLID || form.slabKind == SlabKind.TWO_WAY ||
+    if (form.slabKind == SlabKind.SOLID || form.slabKind == SlabKind.ONE_WAY || form.slabKind == SlabKind.TWO_WAY ||
         form.slabKind == SlabKind.HORDI || form.slabKind == SlabKind.WAFFLE ||
         form.slabKind == SlabKind.POST_TENSIONED
     ) {
@@ -1605,11 +1642,22 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
             }
         }
         item {
-            ResultCard("\u2066Shear / \u2067القص\u2069\u2069") {
-                ResultRow("Applied", "%.1f kN".format(r.shearCheck.appliedShear))
-                ResultRow("Capacity", "%.1f kN".format(r.shearCheck.shearCapacity), bold = true)
+            ResultCard("\u2066Shear per metre strip / \u2067القص لكل متر عرض\u2069\u2069") {
+                ResultRow("Applied", "%.1f kN/m".format(r.shearCheck.appliedShear))
+                ResultRow("Capacity", "%.1f kN/m".format(r.shearCheck.shearCapacity), bold = true)
                 ResultRow("Utilization", "%.2f".format(r.shearCheck.utilizationRatio))
                 ResultRow("Check passed?", if (r.shearCheck.isSafe) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
+            }
+        }
+        r.postTensionCalculations?.takeIf { it.prestressForce > 0.0 }?.let { pt ->
+            item {
+                ResultCard("\u2066Post-tensioning, information only / \u2067الشد المسبق، معلومات فقط\u2069\u2069") {
+                    ResultRow("Effective prestress Pe", "%.0f kN/m".format(pt.prestressForce))
+                    ResultRow("Balanced load 8 Pe e / l²", "%.2f kN/m²".format(pt.equivalentLoad))
+                    ResultRow("Elastic camber, uncracked section", "%.2f mm".format(pt.camber))
+                    ResultRow("Concrete stress at midspan", "%.2f MPa".format(pt.stressAtService))
+                    AppTextBlock("Information only: the balanced load and the camber are not code checks, and the deflection check stays NOT ASSESSED until 24.2 is implemented.")
+                }
             }
         }
         item {

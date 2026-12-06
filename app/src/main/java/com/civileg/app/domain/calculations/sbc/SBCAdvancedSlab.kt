@@ -122,8 +122,26 @@ class SBCAdvancedSlab {
             is SlabType.Hordi -> designOneWayHordiSlab(fcu, fy, slabType.totalThickness, slabType.ribWidth, slabType.ribSpacing, slabType.blockWidth, slabType.blockHeight, slabType.span * 1000.0, slabType.supportConditions, totalLoad, exposure)
             is SlabType.Waffle -> designTwoWayWaffleSlab(fcu, fy, slabType.totalThickness, slabType.ribWidth, slabType.ribDepth, slabType.ribSpacing, slabType.shortSpan * 1000.0, slabType.longSpan * 1000.0, 1500.0, totalLoad, slabType.supportConditions, exposure)
             is SlabType.Solid -> designFlatPlate(fcu, fy, slabType.thickness, slabType.shortSpan * 1000.0, slabType.longSpan * 1000.0, 300.0, totalLoad, exposure)
-            else -> designFlatPlate(fcu, fy, 200.0, 5000.0, 5000.0, 400.0, totalLoad, exposure)
+            // One-way: the engine reads only the entered inputs. fcu is the f'c cylinder strength for this kind (no cube conversion), as on the solid slab page.
+            is SlabType.OneWay -> SBCOneWaySlab.design(slabType, fcu, fy, deadLoad, liveLoad, loadCombination, exposure.cover)
+            is SlabType.TwoWay -> SBCTwoWaySlab.design(slabType, fcu, fy, deadLoad, liveLoad, loadCombination, exposure.cover)
+            is SlabType.PostTensioned -> SBCPostTensionedSlab.design(slabType, fcu, fy, deadLoad, liveLoad, loadCombination, exposure.cover)
+            is SlabType.Precast -> SBCPrecastSlab.design(slabType, fcu, fy, deadLoad, liveLoad, loadCombination, exposure.cover)
         }
+    }
+
+    /**
+     * Cantilever slab kind of the advanced page (there is no SlabType for it, so it has its own entry point). fcu is the f'c cylinder strength as entered.
+     * It replaces the old designCantileverSlab (deleted: L/8 thickness limit instead of L/10, a no-op balcony flag, an invented development length).
+     */
+    fun designCantileverKind(
+        thickness: Double, cantileverLength: Double, backSpan: Double, width: Double,
+        fcu: Double, fy: Double, deadLoad: Double, liveLoad: Double,
+        loadCombination: LoadCombination = LoadCombination.DEAD_LIVE,
+        isCorrosiveEnvironment: Boolean = false
+    ): AdvancedSlabResult {
+        val exposure = if (isCorrosiveEnvironment) ExposureClass.COASTAL else ExposureClass.NORMAL
+        return SBCCantileverSlab.design(thickness, cantileverLength, backSpan, width, fcu, fy, deadLoad, liveLoad, loadCombination, exposure.cover)
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -757,189 +775,6 @@ class SBCAdvancedSlab {
             SlabType.Waffle(totalThickness, ribWidth, ribDepth, ribSpacing, shortSpan / 1000.0, longSpan / 1000.0, supportConditions), fcu, fy)
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
-    // 5. CANTILEVER SLAB — SBC 304 §8
-    // ─────────────────────────────────────────────────────────────────────────
-
-    /**
-     * تصميم البلاطة الكابولية (Cantilever Slab) حسب SBC 304
-     * Full design with hot climate crack width check
-     *
-     * SBC-specific considerations:
-     * - Minimum span/thickness = L/8 per SBC 304 Table 8.3.1.1
-     * - Hot climate crack width factor = 1.25 (SBC modification)
-     * - Top reinforcement is primary (negative moment)
-     *
-     * @param cantileverSpan Cantilever projection length (mm)
-     * @param backSpan Back span length (mm) — for continuity
-     * @param totalLoad Factored load (kN/m²)
-     */
-    fun designCantileverSlab(
-        fcu: Double,
-        fy: Double,
-        slabThickness: Double,
-        cantileverSpan: Double,
-        backSpan: Double,
-        totalLoad: Double,
-        exposure: ExposureClass = ExposureClass.NORMAL,
-        isSeismic: Boolean = false,
-        isBalcony: Boolean = false
-    ): AdvancedSlabResult {
-        // ── InputGuard (ADR-010) — SBC 304 ──
-        InputGuard.positive("fcu", fcu)
-        InputGuard.positive("fy", fy)
-        InputGuard.positive("slabThickness", slabThickness)
-        InputGuard.positive("cantileverSpan", cantileverSpan)
-        InputGuard.nonNegative("totalLoad", totalLoad)
-
-        val warnings = mutableListOf<String>()
-        val codeNotes = mutableListOf<String>()
-        codeNotes.add("SBC 304: Cantilever Slab Design")
-        codeNotes.add("Reference: SBC 304 §8, Table 8.3.1.1")
-
-        val fcPrime = FCU_TO_FC_PRIME_FACTOR * fcu
-        codeNotes.add(String.format("fcu=%.0f MPa → fc'=%.1f MPa (SBC conversion)", fcu, fcPrime))
-
-        val cover = exposure.cover
-        // For cantilever: top bars are main reinforcement
-        val effectiveDepthTop = slabThickness - cover - 8.0
-        val effectiveDepthBottom = slabThickness - cover - 14.0  // bottom bars smaller
-
-        val spanM = cantileverSpan / 1000.0
-        codeNotes.add(String.format("Cantilever span: %.2f m, h = %.0f mm", spanM, slabThickness))
-
-        // SBC minimum thickness for cantilever: L/8
-        val minThicknessSBC = cantileverSpan / 8.0
-        if (slabThickness < minThicknessSBC) {
-            warnings.add("SBC 304 Table 8.3.1.1: Min thickness L/8 = %.0f mm (provided: %.0f mm)"
-                .format(minThicknessSBC, slabThickness))
-        }
-
-        // Balcony live load = 3.0 kN/m² (SBC 301) vs floor = 2.0
-        val effectiveLoad = if (isBalcony) totalLoad else totalLoad
-
-        // Moment at support (negative): M = w × L² / 2
-        val MuSupport = effectiveLoad * spanM * spanM / 2.0  // kN.m/m (negative)
-
-        // Moment at tip: 0 (free end)
-        // Moment at mid-span for deflection: w × (L/2)² / 2
-        val MuMid = effectiveLoad * (spanM / 2.0).pow(2) / 2.0
-
-        codeNotes.add(String.format("M- (support) = %.1f kN.m/m, M+ (mid) = %.1f kN.m/m", MuSupport, MuMid))
-
-        // Design top reinforcement (at support — negative moment)
-        val topResult = designFlexureSection(
-            fcPrime = fcPrime, fy = fy,
-            momentPerMeter = MuSupport,
-            effectiveDepth = effectiveDepthTop,
-            slabThickness = slabThickness,
-            isSeismic = isSeismic,
-            warnings = warnings, codeNotes = codeNotes,
-            codeRef = "SBC 304 §8 (cantilever top)"
-        )
-
-        // Design bottom reinforcement (minimum — distribution steel)
-        val rhoMin = max(MIN_REIN_RATIO, 0.25 * sqrt(fcPrime) / fy)
-        val asMinBottom = rhoMin * 1000.0 * effectiveDepthBottom
-        val bottomBar = selectSaudiBar(asMinBottom, 300.0, 100.0)
-        val asBottom = bottomBar.first * PI * bottomBar.second * bottomBar.second / 4.0
-
-        // Shear at support face: V = w × L
-        val Vu = effectiveLoad * spanM  // kN/m
-        val Vc = PHI_SHEAR * 0.17 * sqrt(fcPrime) * 1000.0 * effectiveDepthTop / 1000.0
-        val isShearSafe = Vu <= Vc
-        if (!isShearSafe) {
-            warnings.add("SBC 304: Cantilever shear at support = %.1f kN/m > φVc = %.1f kN/m"
-                .format(Vu, Vc))
-        }
-
-        // Deflection check — hot climate factor
-        // Tip deflection: δ = w×L⁴ / (8×E×I) with long-term multiplier
-        val Ec = 4700.0 * sqrt(fcPrime)  // MPa
-        val Ig = 1000.0 * slabThickness.pow(3) / 12.0  // mm⁴/m
-        val immediateDeflection = effectiveLoad * 1000.0 * (cantileverSpan).pow(4) /
-                (8.0 * Ec * Ig) * 1000.0  // mm (approximate)
-        val longTermDeflection = immediateDeflection * 2.0 * HOT_CLIMATE_DEFLECTION_FACTOR
-        val allowableDeflection = cantileverSpan / 180.0  // L/180 for cantilevers
-
-        val deflectionCheck = DeflectionCheckResult(
-            immediateDeflection = immediateDeflection,
-            longTermDeflection = longTermDeflection,
-            calculatedDeflection = longTermDeflection,
-            allowableDeflection = allowableDeflection,
-            isSafe = longTermDeflection <= allowableDeflection,
-            message = String.format("Hot climate factor ×%.2f applied to long-term deflection", 
-                HOT_CLIMATE_DEFLECTION_FACTOR),
-            recommendation = if (longTermDeflection > allowableDeflection)
-                "Increase thickness or add top reinforcement"
-            else "Deflection OK"
-        )
-
-        // Crack width check — SBC 304 with hot climate factor
-        val crackWidthCheck = checkCrackWidthSBC(
-            fcPrime = fcPrime,
-            fy = fy,
-            asProvided = topResult.providedReinforcement,
-            effectiveDepth = effectiveDepthTop,
-            slabThickness = slabThickness,
-            momentPerMeter = MuSupport,
-            totalLoad = effectiveLoad,
-            span = cantileverSpan,
-            exposure = exposure,
-            warnings = warnings
-        )
-
-        // Development length check — SBC 304 §25
-        val db = topResult.barDiameter
-        val ld = max(12.0 * db, (fy * db) / (1.1 * sqrt(fcPrime) * 1000.0) * 20.0 / 25.0)
-        val availableLength = cantileverSpan + backSpan * 0.3  // extend into back span
-        if (ld > availableLength) {
-            warnings.add("SBC 304 §25: Development length ld=%.0f mm > available=%.0f mm — use hooks"
-                .format(ld, availableLength))
-        }
-
-        val shearCheck = ShearCheckResult(
-            appliedShear = Vu, shearCapacity = Vc,
-            isSafe = isShearSafe, utilizationRatio = Vu / Vc.coerceAtLeast(0.01),
-            criticalSection = effectiveDepthTop, criticalPerimeter = 1000.0 + 2.0 * effectiveDepthTop
-        )
-
-        val flexureResult = topResult.copy(
-            minThickness = minThicknessSBC,
-            shearCapacity = Vc,
-            isSafe = isShearSafe && longTermDeflection <= allowableDeflection && crackWidthCheck.isSafe,
-            warnings = warnings, codeNotes = codeNotes
-        )
-
-        return AdvancedSlabResult(
-            slabType = SlabType.OneWay(slabThickness, cantileverSpan, 1000.0),
-            flexureResult = flexureResult,
-            shearCheck = shearCheck,
-            deflectionCheck = deflectionCheck,
-            punchingShearCheck = null,
-            reinforcementLayout = ReinforcementLayout(
-                topBars = BarLayout(topResult.barDiameter, topResult.barSpacing,
-                    BarDirection.SHORT, cantileverSpan + backSpan * 0.3,
-                    ceil((cantileverSpan + backSpan * 0.3) / topResult.barSpacing).toInt()),
-                bottomBars = BarLayout(bottomBar.second, 300.0,
-                    BarDirection.SHORT, cantileverSpan,
-                    ceil(cantileverSpan / 300.0).toInt()),
-                distributionBars = BarLayout(10.0, 300.0,
-                    BarDirection.LONG, 1000.0, 4),
-                additionalBars = if (isBalcony) listOf(
-                    BarLayout(topResult.barDiameter, topResult.barSpacing,
-                        BarDirection.SHORT, cantileverSpan * 1.1,
-                        ceil(cantileverSpan * 1.1 / topResult.barSpacing).toInt())
-                ) else emptyList()
-            ),
-            concreteVolume = cantileverSpan * 1000.0 * slabThickness / 1e9,
-            formworkArea = cantileverSpan * 1000.0 / 1e6,
-            inventoryAnalysis = null,
-            postTensionCalculations = null,
-            warnings = warnings,
-            codeNotes = codeNotes
-        )
-    }
 
     // ─────────────────────────────────────────────────────────────────────────
     // 6. SEISMIC PROVISIONS — SBC 304 §21

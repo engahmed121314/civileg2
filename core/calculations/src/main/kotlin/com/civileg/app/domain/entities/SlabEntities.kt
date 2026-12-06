@@ -21,7 +21,9 @@ sealed class SlabType(val displayName: String, val codeReference: String) : Parc
     data class OneWay(
         val thickness: Double,
         val span: Double,
-        val width: Double
+        val width: Double,
+        /** Support condition of the span ends; read by the SBC one-way engine only. */
+        val endCondition: EdgeCondition = EdgeCondition.SIMPLY_SUPPORTED
     ) : SlabType("One-Way Slab", "ECP 203-6.2.1 / ACI 318-8.3.1")
     
     @Parcelize
@@ -66,10 +68,16 @@ sealed class SlabType(val displayName: String, val codeReference: String) : Parc
         val shortSpan: Double,
         val longSpan: Double,
         val tendonType: TendonType,
+        /** Effective prestress force after losses, kN per metre of width. */
         val prestressForce: Double,
+        /** Tendon distance below the section centroid at midspan, mm. */
         val eccentricity: Double,
-        val supportConditions: @RawValue SlabSupportConditions
-    ) : SlabType("Post-Tensioned Slab", "ACI 318-24 / ECP 203-9")
+        val supportConditions: @RawValue SlabSupportConditions,
+        /** Tendon area, mm2 per metre. Null when not entered: ultimate flexure is then NOT ASSESSED. */
+        val tendonAreaMm2PerM: Double? = null,
+        /** Tendon ultimate strength fpu, MPa. Null when not entered. */
+        val tendonStrengthMpa: Double? = null
+    ) : SlabType("Post-Tensioned Slab", "ACI 318-14 / SBC 304-CR-2018")
 
     @Parcelize
     data class FlatPlate(
