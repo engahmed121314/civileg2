@@ -16,7 +16,6 @@ import kotlin.math.*
 class SBCSlab : SlabDesign {
 
     companion object {
-        private const val PHI_FLEXURE = 0.90
         private const val PHI_SHEAR = 0.75
         private const val MIN_REIN_RATIO = 0.0018  // SBC 304 Table 7.6.1.1 at fy=420
         private const val DEFAULT_FY = 420.0  // MPa — Grade 60 السعودي
@@ -48,17 +47,21 @@ class SBCSlab : SlabDesign {
         val effectiveDepth = slabThickness - getMinCover() - 6.0
         val b = 1000.0
 
-        // 1. طريقة Rn-ρ
-        val Mu = designMoment * 1e6
-        val Rn = Mu / (PHI_FLEXURE * b * effectiveDepth * effectiveDepth)
-
-        val discriminant = 1.0 - 2.0 * Rn / (0.85 * fc_prime)
-        val rho = if (discriminant > 0) {
-            (0.85 * fc_prime / fy) * (1.0 - sqrt(discriminant))
-        } else {
+        // 1. طريقة Rn-ρ، وφ من انفعال المقطع لا مفترضاً: SBC 304-CR-18 جدول 21.2.1 (0.90 للمقاطع المحكومة
+        // بالشد، 0.65 للمحكومة بالضغط) وجدول 21.2.2 (الحد عند εt ≥ εty + 0.003، وεty = fy/Es). التصميم على
+        // φ = 0.90 ثابت كان صحيحاً فقط ما دام المقطع محكوماً بالشد؛ وحيث لا يكون، فمعامل φ أعلى من معامل الكود
+        // فتُعطى البلاطة تسليحاً أقل مما تحتاجه. SbcFlexure يعيد φ حتى يتوافق مع انفعال المقطع.
+        val flexure = SbcFlexure.requiredSteel(designMoment, b, effectiveDepth, fc_prime, fy, rhoMax = 0.025)
+        val rho = if (flexure.hasSolution) flexure.rho else 0.025
+        val discriminant = if (flexure.hasSolution) 1.0 else -1.0
+        if (!flexure.hasSolution) {
             warnings.add("SBC: Compression failure - increase depth")
-            0.025
         }
+        codeNotes.add(
+            "phi = ${String.format("%.3f", flexure.phi)} (Table 21.2.1/21.2.2: eps_t = " +
+                (if (flexure.epsT.isFinite()) String.format("%.4f", flexure.epsT) else "-") +
+                ", ${if (flexure.phi >= 0.8999) "tension-controlled" else "interpolated between 0.65 and 0.90"})"
+        )
 
         // الحد الأدنى للتسليح — SBC 304 Table 7.6.1.1: نسبة من المساحة الكلية Ag = b×h
         // fy < 420: 0.0020Ag — fy >= 420: الأكبر من 0.0018×420/fy و 0.0014 من Ag
