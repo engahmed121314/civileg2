@@ -183,6 +183,9 @@ class ConcreteMixViewModel @Inject constructor(
                     // the w/c it dropped to the exposure maximum - are the real content of this report now that a
                     // page with no checks prints no verdict.
                     designNotes = res.notes,
+                    // No check list: this report asserts no verdict, and the reporter prints no safety section when
+                    // the checks are empty. False states "not asserted safe" rather than claiming one.
+                    isSafe = false,
                     drawingBitmap = drawingBitmap,
                     outputPath = file.absolutePath,
                     openPdfOnComplete = true
