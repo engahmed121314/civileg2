@@ -70,7 +70,8 @@ class StripFoundationViewModel @Inject constructor() : ViewModel() {
         r.barDiameter, com.civileg.app.domain.calculations.utils.RaftFoundationEngine.barCount(r, bandMm), r.spacing
     )
 
-    fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
+    /** [view]: 0 all, 1 plan, 2 section along the strip, 3 section A-A, 4 detailing. Export always writes the full sheet. */
+    fun buildDxfDrawing(view: Int = 0): com.civileg.app.utils.DxfDrawable? {
         val res = _result.value ?: return null
         val inp = solved ?: return null
         return ElementDxfDrawings.stripSheet(
@@ -85,6 +86,7 @@ class StripFoundationViewModel @Inject constructor() : ViewModel() {
             fyMpa = inp.fy,
             fcuMpa = if (inp.code == DesignCode.ECP) inp.fcu else 0.0,
             code = inp.code.name,
+            view = view,
             notes = listOf(
                 "REVIEW ONLY - NOT A FABRICATION DETAIL",
                 // The calc is the rigid (linear pressure) method for every code; the sheet must not claim the ECP applicability

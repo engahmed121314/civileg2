@@ -3527,6 +3527,7 @@
     <string name="strip_err_fields">Check the strip, soil and material fields: every one must be a number greater than zero</string>
     <string name="strip_err_wall">Complete the wall (thickness, Pu, Ps) or clear all three</string>
     <string name="strip_end_pressure">Service pressure (ends)</string>
+    <string name="strip_drawing_title">Strip footing drawing</string>
     <string name="strip_steel">Reinforcement</string>
     <string name="strip_long_moments">Longitudinal moments</string>
     <string name="strip_transverse">Transverse (bottom)</string>

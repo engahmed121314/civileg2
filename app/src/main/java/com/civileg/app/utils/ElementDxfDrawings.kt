@@ -1551,7 +1551,13 @@ object ElementDxfDrawings {
         /** Cube strength fcu in MPa (ECP pages). */
         fcuMpa: Double = 0.0,
         /** Selected design code; "ECP" + [fyMpa] > 0 + [fcuMpa] > 0 engages the ECP stock-split laps. Any other value keeps the sheet unchanged. */
-        code: String = "SBC"
+        code: String = "SBC",
+        /**
+         * Which block the sheet draws: 0 all (the full sheet), 1 plan, 2 section along the strip, 3 section A-A,
+         * 4 reinforcement detailing. A single view is laid out from the origin with its own frame and title block,
+         * so it fits the card the same way the full sheet does. Only the full sheet carries the complete notes list.
+         */
+        view: Int = 0
     ): DxfDrawable = DxfDrawable { ex ->
         require(lengthMm > 0 && widthMm > 0 && thicknessMm > 0)
         // An ECP sheet without the real fy/fcu would silently skip the stock-split laps: refuse, never draw it quietly.
@@ -1560,16 +1566,22 @@ object ElementDxfDrawings {
         }
         val th = (lengthMm / 95.0).coerceIn(30.0, 150.0)
         val stub = 600.0
-        val secY = widthMm + th * 8.0
-        val transY = secY + thicknessMm + stub + th * 6.0
+        require(view in 0..4) { "view: 0 all, 1 plan, 2 section along the strip, 3 section A-A, 4 detailing (got $view)" }
+        val secY = if (view == 2) th * 6.0 else widthMm + th * 8.0
+        val transY = if (view == 3) th * 6.0 else secY + thicknessMm + stub + th * 6.0
         val panelLeft = lengthMm + th * 4.0
         val panelW = (lengthMm * 0.35).coerceIn(1800.0, 4200.0)
         val sheetH = transY + thicknessMm + stub + th * 5.0
         val sheetW = panelLeft + panelW
+        val showPlan = view == 0 || view == 1
+        val showSide = view == 0 || view == 2
+        val showCross = view == 0 || view == 3
+        val showPanel = view == 0 || view == 4
         val yb = secY + coverMm
         val yt = secY + thicknessMm - coverMm
 
         // SECTION ALONG THE STRIP: longitudinal bars run with the section (marks 1 bottom, 2 top), transverse bars show as dots (mark 3).
+        if (showSide) {
         ex.addText(0.0, secY + thicknessMm + stub + th * 1.5, "SECTION ALONG THE STRIP", th * 1.1, "TEXT")
         ex.rect(0.0, secY, lengthMm, thicknessMm, "FOOTINGS")
         columns.forEach { (cx, cw, _) -> ex.rect(cx - cw / 2.0, secY + thicknessMm, cw, stub, "COLUMNS") }
@@ -1589,7 +1601,10 @@ object ElementDxfDrawings {
         barMark(ex, lengthMm - coverMm - th * 1.2, yb + th * 1.1, "3", th)
         ex.addDimensionV(secY, secY + thicknessMm, lengthMm + th * 3.0, fmt(thicknessMm), offset = th * 2.0)
 
+        }
+
         // SECTION A-A (transverse): transverse bars run with the section (mark 3), longitudinal bars show as dots (marks 1, 2).
+        if (showCross) {
         ex.addText(0.0, transY + thicknessMm + stub + th * 1.5, "SECTION A-A", th * 1.1, "TEXT")
         ex.rect(0.0, transY, widthMm, thicknessMm, "FOOTINGS")
         if (wallThicknessMm != null) ex.rect(widthMm / 2.0 - wallThicknessMm / 2.0, transY + thicknessMm, wallThicknessMm, stub, "WALLS")
@@ -1610,7 +1625,10 @@ object ElementDxfDrawings {
         ex.addDimensionH(0.0, widthMm, transY - th * 3.0, fmt(widthMm), offset = th * 2.0)
         ex.addDimensionV(transY, transY + thicknessMm, widthMm + th * 3.0, fmt(thicknessMm), offset = th * 2.0)
 
+        }
+
         // PLAN: bottom longitudinal bars and transverse bars at their true spacing, column chain dims above.
+        if (showPlan) {
         ex.rect(0.0, 0.0, lengthMm, widthMm, "FOOTINGS")
         if (wallThicknessMm != null) ex.rect(0.0, widthMm / 2.0 - wallThicknessMm / 2.0, lengthMm, wallThicknessMm, "WALLS")
         columns.forEachIndexed { i, c ->
@@ -1642,6 +1660,7 @@ object ElementDxfDrawings {
                 ex.addDimensionH(pts[i], pts[i + 1], widthMm + th * 3.0, fmt(pts[i + 1] - pts[i]), offset = th * 2.0)
         }
         dimensionOutline(ex, lengthMm, widthMm)
+        }
 
         // REINFORCEMENT DETAILING: straight bars cover to cover, cut lengths as scheduled.
         val longLen = lengthMm - 2 * coverMm
@@ -1655,8 +1674,16 @@ object ElementDxfDrawings {
             BarShape(mark = "2", path = listOf(0.0 to 0.0, longLen to 0.0), diameterMm = topBar.diaMm, spacingMm = topBar.spacingMm, count = topBar.count, cutMm = wire2.first?.totalCutMm ?: 0.0, stock = wire2.first, basis = listOfNotNull(wire2.second)),
             BarShape(mark = "3", path = listOf(0.0 to 0.0, transLen to 0.0), diameterMm = transverseBar.diaMm, spacingMm = transverseBar.spacingMm, count = transverseBar.count, cutMm = wire3.first?.totalCutMm ?: 0.0, stock = wire3.first, basis = listOfNotNull(wire3.second))
         ).filter { it.count > 0 && it.diameterMm > 0.0 }
-        barShapesPanel(ex, panelLeft, sheetH, panelW, sheetH, shapes, "REINFORCEMENT DETAILING")
-        ex.notes(title, sheetW, sheetH, "${fmt(lengthMm)} x ${fmt(widthMm)} x ${fmt(thicknessMm)} mm", "COVER ${fmt(coverMm)} mm", notes)
+        // The detailing panel sits right of the drawings on the full sheet; alone it starts at the origin.
+        if (showPanel) barShapesPanel(ex, if (view == 4) 0.0 else panelLeft, sheetH, panelW, sheetH, shapes, "REINFORCEMENT DETAILING")
+        // Frame and title block per view: the content box is what that view drew, measured from the origin.
+        val frameW = when (view) { 0 -> sheetW; 1, 2 -> lengthMm + th * 4.0; 3 -> widthMm + th * 4.0; else -> panelW }
+        val frameH = when (view) {
+            0, 4 -> sheetH
+            1 -> widthMm + th * 5.0
+            else -> (if (view == 2) secY else transY) + thicknessMm + stub + th * 4.0
+        }
+        ex.notes(title, frameW, frameH, "${fmt(lengthMm)} x ${fmt(widthMm)} x ${fmt(thicknessMm)} mm", "COVER ${fmt(coverMm)} mm", if (view == 0) notes else notes.take(1))
     }
 
     /** Greedy word wrap to [maxChars] per line (a word is never split). */
