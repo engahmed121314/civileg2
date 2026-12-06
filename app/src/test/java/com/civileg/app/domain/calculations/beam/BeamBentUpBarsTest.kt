@@ -12,6 +12,11 @@ import kotlin.math.sqrt
  * Hand-derived pins. Beam b 250, h 600, d 540, cover 40, stirrup 8, bars O20 (A = 314.159 mm2), fcu 25, fy 360,
  * wu 40 kN/m, span 6 m: R = 120 kN, Mmax = 40 x 36 / 8 = 180 kN.m.
  *
+ * The bends are placed against the support case's own moment diagram (MomentDiagram.of), so the cases below differ only
+ * in the diagram: simply supported M(x) = 120x - 20x^2, fixed-fixed M(x) = -120 + 120x - 20x^2,
+ * propped cantilever M(x) = -180 + 150x - 20x^2, cantilever M(x) = -720 + 240x - 20x^2 (kN.m, x in m from the support
+ * the bends are measured from).
+ *
  * Geometry: rise = 600 - 2 (40 + 8) - 20 = 484 mm, run at 45 degrees = 484, half run 242.
  * Extension past the flexural cut-off: max(d, 0.3 d + 10 db) = max(540, 362) = 540 mm.
  * Spacing limit at 45 degrees: min(d, 0.75 rise) = min(540, 363) = 363 mm.
@@ -22,9 +27,15 @@ import kotlin.math.sqrt
  *   Cut-off x0 = (R - sqrt(R^2 - 2 w M)) / w: 3 bars (14400 - 11498.3)^0.5 = 53.87, x0 = 1.6533 m; 2 bars x0 = 0.9911 m.
  */
 class BeamBentUpBarsTest {
-    private fun input(code: DesignCode, bars: Int, dia: Double = 20.0, angle: Double = 45.0) = BeamBentUpBars.Input(
+    private fun input(
+        code: DesignCode, bars: Int, dia: Double = 20.0, angle: Double = 45.0,
+        case: BeamBentUpBars.SupportCase = BeamBentUpBars.SupportCase.SIMPLY_SUPPORTED,
+        wu: Double = 40.0, span: Double = 6.0
+    ) = BeamBentUpBars.Input(
         code = code, fcu = 25.0, fy = 360.0, b = 250.0, h = 600.0, d = 540.0, cover = 40.0, stirrupDia = 8.0,
-        barDia = dia, bottomBars = bars, wu = 40.0, spanM = 6.0, developmentLengthMm = 800.0, angleDeg = angle
+        barDia = dia, bottomBars = bars, wu = wu, spanM = span,
+        diagram = BeamBentUpBars.MomentDiagram.of(case, wu, span),
+        developmentLengthMm = 800.0, angleDeg = angle
     )
 
     @Test fun cutoffDistanceFromMomentCurve() {
@@ -108,4 +119,91 @@ class BeamBentUpBarsTest {
         assertEquals(540.0, r.spacingLimitMm, 1e-9)
         assertEquals(484.0, r.riseMm, 1e-9)
     }
+
+    @Test fun theCutoffSitsOnEachSupportCasesOwnDiagram() {
+        // mcap 135 kN.m lies between the 3-bar capacity 143.73 and the 2-bar 99.28, so the crossing exists wherever the
+        // diagram reaches it. wu 40 kN/m, span 6 m, and the distance is measured from the support the bends come from:
+        //   simply supported    0 + 120x - 20x^2 = 135    ->  14400 - 80 x 135 = 3600, x = (120 - 60) / 40 = 1.5 m
+        //   fixed-fixed      -120 + 120x - 20x^2 = 135    ->  14400 - 80 x 255 < 0: no crossing, so the distance is the
+        //                       point of maximum sagging moment, V / w = 120 / 40 = 3 m
+        //   propped cantilever -180 + 150x - 20x^2 = 135  ->  22500 - 80 x 315 < 0: 150 / 40 = 3.75 m = 5L/8
+        //   cantilever       -720 + 240x - 20x^2 = 135    ->  57600 - 80 x 855 < 0: 240 / 40 = 6 m = the free end
+        assertEquals(1.5, cut(BeamBentUpBars.SupportCase.SIMPLY_SUPPORTED, 40.0, 6.0, 135.0), 1e-9)
+        assertEquals(3.0, cut(BeamBentUpBars.SupportCase.FIXED_FIXED, 40.0, 6.0, 135.0), 1e-9)
+        assertEquals(3.75, cut(BeamBentUpBars.SupportCase.FIXED_HINGED, 40.0, 6.0, 135.0), 1e-9)
+        assertEquals(6.0, cut(BeamBentUpBars.SupportCase.CANTILEVER, 40.0, 6.0, 135.0), 1e-9)
+        // Span 12 m, the same load: the hogging moment at the support falls away faster than the sagging moment rises, so
+        // the crossing does exist on the fixed-ended diagrams.
+        //   fixed-fixed      -480 + 240x - 20x^2 = 135  ->  57600 - 80 x 615 = 8400, x = (240 - 91.6515) / 40 = 3.70871 m
+        //   propped cantilever -720 + 300x - 20x^2 = 135 -> 90000 - 80 x 855 = 21600, x = (300 - 146.9694) / 40 = 3.82577 m
+        assertEquals(3.708712, cut(BeamBentUpBars.SupportCase.FIXED_FIXED, 40.0, 12.0, 135.0), 1e-5)
+        assertEquals(3.825765, cut(BeamBentUpBars.SupportCase.FIXED_HINGED, 40.0, 12.0, 135.0), 1e-5)
+    }
+
+    @Test fun theDiagramMovesWithTheSpanAndTheLoadAtEveryCase() {
+        // Same section, mcap 135 kN.m, from span 6 m at 40 kN/m to span 7 m at 30 kN/m: R = 105 kN on a simply supported
+        // span, 105 / 30 = 3.5 m is the peak of the fixed-fixed diagram and 5 x 7 / 8 = 4.375 m the peak of the propped
+        // cantilever one, and the cantilever peak is its free end, 7 m.
+        //   simply supported: 11025 - 60 x 135 = 2925, x = (105 - 54.0833) / 30 = 1.69722 m
+        for (c in listOf(
+            BeamBentUpBars.SupportCase.SIMPLY_SUPPORTED to 1.697223,
+            BeamBentUpBars.SupportCase.FIXED_FIXED to 3.5,
+            BeamBentUpBars.SupportCase.FIXED_HINGED to 4.375,
+            BeamBentUpBars.SupportCase.CANTILEVER to 7.0
+        )) {
+            val short = cut(c.first, 40.0, 6.0, 135.0)
+            val long = cut(c.first, 30.0, 7.0, 135.0)
+            assertEquals(c.first.name, c.second, long, 1e-5)
+            assertTrue(c.first.name, kotlin.math.abs(long - short) > 0.1)
+        }
+    }
+
+    @Test fun aFixedEndedSpanBendsUpAtBothEnds() {
+        // wu 40 kN/m over 6 m: support moment wL^2/12 = 120 kN.m hogging, end shear wL/2 = 120 kN at each end. The sagging
+        // moment is wL^2/24 = 60 kN.m, under the 3-bar capacity 143.73, so the flexural cut-off does not bind and both
+        // bends sit at the spacing limit: crossings d = 540 and 540 + 363 = 903 mm.
+        val r = BeamBentUpBars.design(input(DesignCode.ECP, 4, case = BeamBentUpBars.SupportCase.FIXED_FIXED))
+        assertEquals(BeamBentUpBars.Status.DESIGNED, r.status)
+        assertEquals(BeamBentUpBars.BentEnds.BOTH, r.ends)
+        assertEquals(-120.0, r.momentAtSupportKnM, 1e-9)
+        assertEquals(120.0, r.shearAtSupportKn, 1e-9)
+        assertEquals(listOf(540.0, 903.0), r.bentBars.map { it.midDepthMm })
+    }
+
+    @Test fun aProppedCantileverBendsUpAtTheFixedEndOnly() {
+        // Support moment wL^2/8 = 180 kN.m hogging, fixed-end shear 5wL/8 = 150 kN, sagging peak 9wL^2/128 = 101.25 kN.m at
+        // 5L/8 = 3.75 m, just above the 99.284 kN.m two bars carry: the cut-off with two bars left is the smaller root of
+        // 20x^2 - 150x + 279.284 = 0, x = (150 - 12.541) / 40 = 3.43647 m, so the latest crossing is 3436.47 - 540 = 2896.47 mm,
+        // still past the spacing limit: the crossings are 540 and 903 mm, at the fixed end only.
+        val r = BeamBentUpBars.design(input(DesignCode.ECP, 4, case = BeamBentUpBars.SupportCase.FIXED_HINGED))
+        assertEquals(BeamBentUpBars.Status.DESIGNED, r.status)
+        assertEquals(BeamBentUpBars.BentEnds.FIXED_ONLY, r.ends)
+        assertEquals(-180.0, r.momentAtSupportKnM, 1e-9)
+        assertEquals(150.0, r.shearAtSupportKn, 1e-9)
+        assertEquals(2896.47, r.bentBars[0].latestStartForFlexureMm, 0.05)
+        assertEquals(listOf(540.0, 903.0), r.bentBars.map { it.midDepthMm })
+    }
+
+    @Test fun aCantileverHasNothingToBendUp() {
+        val r = BeamBentUpBars.design(input(DesignCode.ECP, 4, case = BeamBentUpBars.SupportCase.CANTILEVER))
+        assertEquals(BeamBentUpBars.Status.NOT_APPLICABLE, r.status)
+        assertTrue(r.bentBars.isEmpty())
+        assertEquals(BeamBentUpBars.BentEnds.NONE, r.ends)
+        assertTrue(r.reason.contains("hogging"))
+    }
+
+    @Test fun theSimplySupportedPositionsMoveWithTheSpanAndTheLoad() {
+        // The pinned case above: span 6 m at 40 kN/m, one bar crossing at d = 540 mm.
+        assertEquals(listOf(540.0), BeamBentUpBars.design(input(DesignCode.ECP, 4)).bentBars.map { it.midDepthMm })
+        // Span 7 m at 30 kN/m: R = 105 kN. Two bars carry 99.284 kN.m, so 15x^2 - 105x + 99.284 = 0,
+        // x = (105 - sqrt(11025 - 60 x 99.284)) / 30 = (105 - 71.190) / 30 = 1.12700 m, and the latest crossing is
+        // 1127.0 - 540 - 242 = 345.0 mm; the second bar goes one spacing limit (363 mm) farther.
+        val longer = BeamBentUpBars.design(input(DesignCode.ECP, 4, wu = 30.0, span = 7.0))
+        assertEquals(2, longer.bentBars.size)
+        assertEquals(345.0, longer.bentBars[0].midDepthMm, 0.1)
+        assertEquals(708.0, longer.bentBars[1].midDepthMm, 0.1)
+    }
+
+    private fun cut(c: BeamBentUpBars.SupportCase, wu: Double, span: Double, mcap: Double) =
+        BeamBentUpBars.cutoffDistanceM(BeamBentUpBars.MomentDiagram.of(c, wu, span), wu, mcap)
 }
