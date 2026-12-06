@@ -103,6 +103,9 @@ fun pileDrawingSummary(result: PileDesignResult): DrawingResultSummary {
         steelWeight = cap.steelWeight,
         safetyChecks = checks,
         codeNotes = result.warnings + result.codeNotes,
-        designCodeLabel = ""
+        // The strip's CODE line and the sheet header print the same string: foundationCodeTitle(result.code).
+        // DrawingUtils prints the line only when it is not blank, so an empty label was a strip with no code
+        // at all while the header named the edition.
+        designCodeLabel = foundationCodeTitle(result.code)
     )
 }
