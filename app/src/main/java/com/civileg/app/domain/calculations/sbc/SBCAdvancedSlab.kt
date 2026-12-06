@@ -130,7 +130,6 @@ class SBCAdvancedSlab {
 
     /**
      * Cantilever slab kind of the advanced page (there is no SlabType for it, so it has its own entry point). fcu is the f'c cylinder strength as entered.
-     * It replaces the old designCantileverSlab (deleted: L/8 thickness limit instead of L/10, a no-op balcony flag, an invented development length).
      */
     fun designCantileverKind(
         thickness: Double, cantileverLength: Double, backSpan: Double, width: Double,
@@ -737,7 +736,9 @@ class SBCAdvancedSlab {
                         span * 1.1, ceil(span / SEISMIC_MAX_BAR_SPACING).toInt())
                 ) else emptyList()
             ),
-            concreteVolume = span * 1000.0 * (ribAreaPerMeter + toppingAreaPerMeter) / 1e9,
+            // Per metre of width, the same basis as formworkArea below: span (mm) x area (mm2/m) / 1e9 = m3.
+            // The 1000.0 that used to sit here made this 1000x too large: a 6 m strip printed 450 m3, not 0.45.
+            concreteVolume = span * (ribAreaPerMeter + toppingAreaPerMeter) / 1e9,
             formworkArea = span * 1000.0 / 1e6,
             inventoryAnalysis = null,
             postTensionCalculations = null,

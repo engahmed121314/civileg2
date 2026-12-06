@@ -8,8 +8,7 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * Cantilever slab strip (balcony, canopy), SBC 304-CR-2018. Replaces the unreachable SBCAdvancedSlab.designCantileverSlab, which warned (not failed) on thickness with the
- * wrong limit (l/8), had a no-op balcony flag and an invented development-length formula.
+ * Cantilever slab strip (balcony, canopy), SBC 304-CR-2018. Thickness limit L/10; a thickness failure is reported as a failure.
  *
  * Strip of 1 m, cantilever length l (m), uniform factored load wu (kN/m2):
  *  Mu- = wu l^2/2 and Vu = wu l at the support face, shear taken at d from the face (22.5.6.1, 7.4.3.2 in ACI 318-14).
