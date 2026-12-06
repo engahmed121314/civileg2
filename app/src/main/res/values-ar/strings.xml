@@ -2984,6 +2984,8 @@
     <string name="plan2d_row_element">%1$s %2$s: خرسانة %3$.3f م3، شدات %4$.2f م2، حديد %5$.1f كجم%6$s</string>
     <string name="plan2d_row_dia">قطر %1$d مم: %2$d سيخ، %3$.1f م، %4$.1f كجم</string>
     <string name="plan2d_row_total">الإجمالي: خرسانة %1$.3f م3، شدات %2$.2f م2، حديد %3$.1f كجم</string>
+    <string name="plan2d_marks_omitted">علامات القواعد: %1$d مرسومة و%2$d متروكة عند هذا المقياس؛ والدليل يسرد كل علامة.</string>
+    <string name="plan2d_marks_none_fit">العلامات: لا شيء مرسوم عند هذا المقياس لأن الرسم أصغر من أن يحمل علامة؛ كبّر العرض أو اقرأ كل علامة في الدليل.</string>
     <string name="col_dwg_elevation">الواجهة</string>
     <string name="col_dwg_cross_section">القطاع العرضي</string>
     <string name="col_dwg_section_aa">القطاع A-A</string>

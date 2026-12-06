@@ -2981,6 +2981,8 @@
     <string name="plan2d_row_element">%1$s %2$s: concrete %3$.3f m3, formwork %4$.2f m2, steel %5$.1f kg%6$s</string>
     <string name="plan2d_row_dia">dia %1$d mm: %2$d bars, %3$.1f m, %4$.1f kg</string>
     <string name="plan2d_row_total">Total: concrete %1$.3f m3, formwork %2$.2f m2, steel %3$.1f kg</string>
+    <string name="plan2d_marks_omitted">Footing marks: %1$d drawn, %2$d left off at this scale; the legend lists every mark.</string>
+    <string name="plan2d_marks_none_fit">Marks: none drawn at this scale, the drawing is too small to hold one; zoom in, or read every mark in the legend.</string>
     <string name="col_dwg_elevation">ELEVATION</string>
     <string name="col_dwg_cross_section">CROSS SECTION</string>
     <string name="col_dwg_section_aa">SECTION A-A</string>

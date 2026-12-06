@@ -2,6 +2,7 @@ package com.civileg.app.domain.plan2d
 
 import com.civileg.app.domain.entities.DesignCode
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -63,6 +64,17 @@ class PlanDrawingTest {
         assertEquals(PlanElementKind.COLUMN, c1.kind)
         assertEquals(300.0 to 600.0, c1.sizeMm)
         assertTrue(c1.confirmed)
+    }
+
+    @Test
+    fun `a footing mark is only drawn when its box can hold it clear of the border`() {
+        val textPx = 21f
+        // A 2200 footing on a 7x7 at fit: about 42 px square, which holds "F49" with room at the edge.
+        assertTrue(PlanDrawing.footingMarkFits(42.5f, 42.5f, "F49", textPx))
+        // A 1200 footing at the same fit is about 23 px: the mark would have to touch the border.
+        assertFalse(PlanDrawing.footingMarkFits(23f, 23f, "F49", textPx))
+        // A box wide enough but too shallow for one line of text is refused as well.
+        assertFalse(PlanDrawing.footingMarkFits(80f, 20f, "F7", textPx))
     }
 
     @Test
@@ -171,5 +183,23 @@ class PlanDrawingTest {
         // page puts the mark alone on an element and leaves type and size to the legend.
         val sheetLabel = PlanDrawing.textWidthPx(d.elements.first().label, textPx)
         assertTrue("the sheet label is wider than a bay at fit: $sheetLabel > $bayPx", sheetLabel > bayPx)
+    }
+
+    @Test
+    fun `a footing mark that cannot fit its box is counted as left off`() {
+        // Two footings of different sizes at one scale: the large one holds its mark, the small one does not.
+        val small = FootingTypeDef("FT2", "FTG 700", 700.0, 600.0, 150.0, 300.0, 600.0, 25.0, 400.0, DesignCode.ECP)
+        val state = PlanState(
+            grid = GridSpec(listOf(5000.0), listOf(4000.0)),
+            columnTypes = listOf(col),
+            footingTypes = listOf(ftg, small)
+        )
+            .place(PlanElementKind.FOOTING, "FT1", 0, 0)
+            .place(PlanElementKind.FOOTING, "FT2", 1, 0)
+        val d = PlanDrawing.of(state, colSizes, mapOf("FT1" to (2200.0 to 2200.0), "FT2" to (700.0 to 700.0)))
+        // 0.02 px per mm puts the 2200 box at 44 px and the 700 box at 14 px; the mark needs about 24 px.
+        val fit = PlanDrawing.footingMarkFit(d, 0.02f, 18f)
+        assertEquals("the large footing carries its mark", 1, fit.drawn)
+        assertEquals("the small one is counted, not silently dropped", 1, fit.omitted)
     }
 }

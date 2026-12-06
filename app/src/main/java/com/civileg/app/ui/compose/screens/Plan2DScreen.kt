@@ -258,6 +258,8 @@ private fun PlanCanvas(
     val failedColor = MaterialTheme.colorScheme.error
     val colColor = Color(0xFF1565C0)
     val ftgColor = Color(0xFF2E7D32)
+    val marksFmt = stringResource(R.string.plan2d_marks_omitted)
+    val marksNoneFmt = stringResource(R.string.plan2d_marks_none_fit)
 
     BoxWithConstraints(
         Modifier.fillMaxWidth().height(420.dp).background(MaterialTheme.colorScheme.surface)
@@ -403,15 +405,30 @@ private fun PlanCanvas(
                     val colour = if (e.kind == PlanElementKind.COLUMN) colColor else ftgColor
                     drawRect(colour, Offset(centre.x - w / 2f, centre.y - h / 2f), Size(w, h), style = Stroke(2f))
                     if (drawLabels) {
-                        // A column's mark sits on its own outline; a footing's mark sits inside its box, so no
-                        // mark can reach the axis letters or a neighbour's bay dimension however tight the grid.
+                        // A column's mark sits beside its outline, never on it: at a 7x7 fit the column is about
+                        // 6 px and a mark drawn over it is a blob. A footing's mark sits inside its box, lifted
+                        // clear of the border so it cannot read as part of the outline, and is left off when the
+                        // box is too small to hold it - the legend carries every mark either way.
                         if (e.kind == PlanElementKind.COLUMN) {
-                            text(e.pageLabel, centre.x - w / 2f, centre.y - h / 2f - 3f, dimPx, labelArgb, android.graphics.Paint.Align.LEFT)
-                        } else {
-                            text(e.pageLabel, centre.x - w / 2f + 3f, centre.y + h / 2f - 3f, dimPx, labelArgb, android.graphics.Paint.Align.LEFT)
+                            text(e.pageLabel, centre.x + w / 2f + 3f, centre.y - h / 2f - 3f, dimPx, labelArgb, android.graphics.Paint.Align.LEFT)
+                        } else if (PlanDrawing.footingMarkFits(w, h, e.pageLabel, dimPx)) {
+                            text(e.pageLabel, centre.x - w / 2f + 2f, centre.y + h / 2f - 3f - dimPx * 0.22f, dimPx, labelArgb, android.graphics.Paint.Align.LEFT)
                         }
                     }
                 }
+            }
+
+            // A mark left off has to be counted where the marks are, or a plan of unmarked footings reads as a
+            // plan with no footings. One line per plan, with the reason, at whatever scale it is drawn.
+            if (drawLabels) {
+                val fit = PlanDrawing.footingMarkFit(drawing, scale, dimPx)
+                text(
+                    String.format(java.util.Locale.US, marksFmt, fit.drawn, fit.omitted),
+                    marginPx / 2f, size.height - 6f, dimPx, dimArgb, android.graphics.Paint.Align.LEFT
+                )
+            } else {
+                // Nothing is drawn at all at this size, so the line says that instead of counting to zero.
+                text(marksNoneFmt, marginPx / 2f, size.height - 6f, dimPx, dimArgb, android.graphics.Paint.Align.LEFT)
             }
         }
 
