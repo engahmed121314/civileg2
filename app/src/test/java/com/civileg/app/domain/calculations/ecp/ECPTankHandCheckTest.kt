@@ -105,7 +105,7 @@ class ECPTankHandCheckTest {
     @Test fun upliftIsInformationalNotAFailure() {
         // The 1.25 limit has no printed source: the computed ratio is shown but never passes or fails the tank.
         val res = ECPTank().calculateTank(5000.0, 5000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.RECTANGULAR_UNDERGROUND, true)
-        val up = check(res, "Uplift Safety Factor (informational)")
+        val up = check(res, "Uplift Safety Factor")
         assertTrue(up.notAssessed)
         assertTrue(up.value > 0.0)
         assertFalse(res.hasFailedCheck)
