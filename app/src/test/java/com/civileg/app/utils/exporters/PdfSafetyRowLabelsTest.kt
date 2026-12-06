@@ -18,6 +18,13 @@ class PdfSafetyRowLabelsTest {
         reason: String? = null
     ) = SafetyCheck("c", 1.0, 2.0, "kN", passed, null, notAssessed, informational, reason)
 
+    @Test fun aReportWithNoChecksCarriesNoSafetySection() {
+        // No heading, no banner, no line about what was not assessed: the section exists only when it has checks.
+        assertFalse(ProfessionalEnglishPdfReporter.printsSafetySection(emptyList()))
+        assertEquals(true, ProfessionalEnglishPdfReporter.printsSafetySection(listOf(check(true))))
+        assertEquals(true, ProfessionalEnglishPdfReporter.printsSafetySection(listOf(check(false, notAssessed = true))))
+    }
+
     @Test fun didNotRunIsItsOwnStatusWord() {
         assertEquals("DID NOT RUN", ProfessionalEnglishPdfReporter.safetyStatusLabel(check(false, notAssessed = true)))
     }
