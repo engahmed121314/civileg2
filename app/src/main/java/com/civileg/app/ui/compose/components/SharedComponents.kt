@@ -155,8 +155,11 @@ fun UtilizationGauge(
             color = color,
             trackColor = MaterialTheme.colorScheme.surfaceVariant
         )
+        // A number is printed only when a ratio was actually computed for this case.
+        // ratioAssessed false means the caller has no ratio: the gauge says so in words
+        // instead of printing the caller's fallback zero as "0%".
         AppText(
-            if (ratioAvailable) "${(ratio * 100).toInt()}%" else "--",
+            if (ratioAvailable && ratioAssessed) "${(ratio * 100).toInt()}%" else "--",
             fontWeight = FontWeight.Bold,
             fontSize = 12.sp,
             color = color

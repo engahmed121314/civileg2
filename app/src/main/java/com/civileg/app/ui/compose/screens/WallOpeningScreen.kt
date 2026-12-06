@@ -397,7 +397,7 @@ fun WallOpeningScreen(
                 item {
                     when (res.status) {
                         WallOpeningDesign.Status.PASS ->
-                            DesignStatusBanner(ratio = res.steelUtilization().toFloat(), isSafe = true)
+                            DesignStatusBanner(ratio = res.steelUtilization().toFloat(), isSafe = true, ratioAssessed = true)
                         WallOpeningDesign.Status.NOT_ASSESSED ->
                             Card(
                                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),

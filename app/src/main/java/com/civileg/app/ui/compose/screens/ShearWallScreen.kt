@@ -316,7 +316,8 @@ fun ShearWallScreen(
                     if (result.verdict == com.civileg.app.domain.ShearWallVerdict.PASS) {
                         DesignStatusBanner(
                             ratio = result.utilizationRatio.toFloat(),
-                            isSafe = true
+                            isSafe = true,
+                            ratioAssessed = true
                         )
                     } else if (result.verdict == com.civileg.app.domain.ShearWallVerdict.FAIL) {
                         Card(
