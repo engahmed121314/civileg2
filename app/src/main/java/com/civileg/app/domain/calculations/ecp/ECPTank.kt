@@ -59,6 +59,12 @@ class ECPTank : TankDesign {
 
         /** الحد الأدنى لتسليح قطاعات الشد — ECP 203-2025 printed 6-61: 0.80% صلب طري / 0.40% عالي المقاومة */
         internal fun minRhoTension(fy: Double): Double = if (fy <= 300.0) 0.008 else 0.004
+
+        /**
+         * النسبة الكلية للتسليح الأفقي في الحوائط، البند 6-2-5-6-2: 0.30% للصلب 240 و0.25% للصلب 350 فأكثر من مساحة
+         * القطاع الفعلي. درجة بين العمودين تأخذ عمود 240 (الحد الأحفظ).
+         */
+        internal fun rhoHorizontalTotal(fy: Double): Double = if (fy >= 350.0) 0.0025 else 0.0030
     }
 
     override fun calculateTank(
@@ -157,7 +163,7 @@ class ECPTank : TankDesign {
             ))
         }
         val wallDesignResult = if (isCircular) {
-            designCircularWall(L, B, H, hW, fcu, fy, wallThickness, warnList, codeNotes)
+            designCircularWall(L, B, H, hW, fcu, fy, wallThickness, warnList, codeNotes, safetyChecks)
         } else {
             designRectangularWall(L, B, H, hW, fcu, fy, wallThickness, warnList, codeNotes, safetyChecks)
         }
@@ -342,7 +348,8 @@ class ECPTank : TankDesign {
     private fun designCircularWall(
         L: Double, B: Double, H: Double, hW: Double,
         fcu: Double, fy: Double, wallThickness: Double,
-        warnList: MutableList<Warn>, codeNotes: MutableList<String>
+        warnList: MutableList<Warn>, codeNotes: MutableList<String>,
+        safetyChecks: MutableList<TankSafetyCheck>
     ): ReinforcementResult {
         val radius = min(L, B) / 2.0
         val d = wallThickness - MIN_COVER - 8.0
@@ -356,12 +363,9 @@ class ECPTank : TankDesign {
         // M = γw·h³/15: literature coefficient for fixed-base cylindrical walls (Timoshenko shell solution), not a code value
         val maxMoment = GAMMA_W * hW * hW * hW / 15.0
 
-        // تصميم التسليح الحلقي
         val fs = fy / GAMMA_S
-        // شد حلقي تصميمي: T × γQ = 1.40 (ECP 203-2025 Eq 3-3 note, printed 3-3 — سوائل محصورة/خزانات)
-        var asHoopRequired = maxHoopTension * GAMMA_Q_WATER * 1000.0 / fs // mm²/m
 
-        // تصميم التسليح العمودي (للانحناء) - K-method حسب ECP 203
+        // التسليح العمودي (للانحناء) أولاً: حدّا قطر وتباعد التسليح الحلقي يقاسان على سيخ التسليح الرأسي (البند 6-2-5-6-2)
         val Mu_Nmm = maxMoment * GAMMA_Q_WATER * 1e6
         // K-method حسب ECP 203
         val K = Mu_Nmm / (fcu * b * d * d)
@@ -371,33 +375,72 @@ class ECPTank : TankDesign {
             d * 0.7
         }
         var asVerticalRequired = Mu_Nmm / (fs * leverArm)
-
-        // الحد الأدنى
-        val rhoMin = minRhoTension(fy)
-        val asMin = rhoMin * b * wallThickness
-        asHoopRequired = max(asHoopRequired, asMin)
+        val asMin = minRhoTension(fy) * b * wallThickness
         asVerticalRequired = max(asVerticalRequired, asMin * 0.6)
-
-        // اختيار الأسياخ الحلقية
-        val (hoopBarDia, hoopSpacing) = selectBarsSafeECP(asHoopRequired)
-        val hoopBarArea = PI * hoopBarDia * hoopBarDia / 4
-        val hoopBarsPerMeter = ceil(1000.0 / hoopSpacing).toInt()
-        val asHoopProvided = (1000.0 / hoopSpacing) * hoopBarArea
-
-        // اختيار الأسياخ العمودية
         val (vertBarDia, vertSpacing) = selectBarsSafeECP(asVerticalRequired)
-        val vertBarArea = PI * vertBarDia * vertBarDia / 4
         val vertBarsPerMeter = ceil(1000.0 / vertSpacing).toInt()
 
-        // إجهاد تشغيل الحديد الحلقي (شد خدمة غير مضروب في معاملات) — التحكم في التشرخ Table 4-15 (printed 4-74)
-        val steelStress = maxHoopTension * 1000.0 / asHoopProvided // (kN/m -> N/m) / (mm²/m) = MPa
-        val fsAllowable = allowableServiceStress(hoopBarDia, fy)
+        // التسليح الحلقي: الشد الحلقي المصمم، ثم الحد الأدنى، ثم إجهاد التشغيل
+        // شد حلقي تصميمي: T × γQ = 1.40 (ECP 203-2025 Eq 3-3 note)
+        var asHoopRequired = maxHoopTension * GAMMA_Q_WATER * 1000.0 / fs // mm²/m
+        // الحد الأدنى للحلقة: الأكبر بين حد الجدران الخرسانية في القسم الثالث لكل وجه واتجاه (البند 4-3-4-7 (هـ)(1))
+        // ونصف النسبة الكلية للتسليح الأفقي (البند 6-2-5-6-2)
+        val rhoSection3 = rhoMinSection3(wallThickness)
+        val rhoHalfHorizontal = rhoHorizontalTotal(fy) / 2.0
+        val rhoMinHoop = max(rhoSection3, rhoHalfHorizontal)
+        val asHoopMin = rhoMinHoop * b * wallThickness
+        val hoopMinGoverned = asHoopMin > asHoopRequired + 1e-9
+        asHoopRequired = max(asHoopRequired, asHoopMin)
+
+        // حد تباعد التسليح الأفقي (البند 6-2-5-6-2): لا يزيد على 15 مرة قطر السيخ الرأسي أو 200 مم أيهما أصغر
+        val hoopSpacingCap = min(15.0 * vertBarDia, 200.0)
+
+        // إجهاد التشغيل الحلقي: يُصمم له لا يُبلَّغ عنه فقط — تُرفع المساحة حتى يتحقق حد الجدول، ثم يُقرأ الإجهاد النهائي
+        var hoopBarDia = 10.0
+        var hoopSpacing = 200.0
+        var asHoopProvided = 0.0
+        var steelStress = 0.0
+        var fsAllowable = 0.0
+        var attempt = 0
+        while (true) {
+            val sel = selectHoopBars(asHoopRequired, hoopSpacingCap)
+            hoopBarDia = sel.first
+            hoopSpacing = sel.second
+            asHoopProvided = (1000.0 / hoopSpacing) * (PI * hoopBarDia * hoopBarDia / 4.0)
+            steelStress = maxHoopTension * 1000.0 / asHoopProvided // (kN/m -> N/m) / (mm²/m) = MPa
+            fsAllowable = allowableServiceStress(hoopBarDia, fy)
+            if (steelStress <= fsAllowable || attempt >= 8) break
+            asHoopRequired = max(asHoopRequired * (steelStress / fsAllowable), asHoopRequired + 50.0)
+            attempt++
+        }
+        val hoopBarArea = PI * hoopBarDia * hoopBarDia / 4.0
+        val hoopBarsPerMeter = ceil(1000.0 / hoopSpacing).toInt()
         val isCrackSafe = steelStress <= fsAllowable
 
+        // سطر إجهاد التشغيل: نفس السطر الذي يضيفه المسار المستطيل، فيصل إلى حكم الخزان بدل أن يبقى تحذيراً
+        val crackAssessed = betaCrTabulated(fy)
+        safetyChecks.add(TankSafetyCheck(
+            "Service Steel Stress (Crack)", steelStress, fsAllowable, "MPa",
+            isCrackSafe,
+            "ECP 203-2025 Tables 4-14/4-15: service steel stress limit by bar diameter, tension faces of exposure sections 3 and 4",
+            notAssessed = !crackAssessed
+        ))
+        // حدا قطر وتباعد التسليح الأفقي (البند 6-2-5-6-2) كسطرين حقيقيين
+        val hoopDiaLimit = max(8.0, 0.25 * vertBarDia)
+        safetyChecks.add(TankSafetyCheck(
+            "Hoop Bar Diameter", hoopBarDia, hoopDiaLimit, "mm", hoopBarDia >= hoopDiaLimit - 1e-9,
+            "ECP 203-2025 clause 6-2-5-6-2: horizontal bar diameter not below 8 mm and not below 0.25 of the vertical bar diameter"
+        ))
+        safetyChecks.add(TankSafetyCheck(
+            "Hoop Bar Spacing", hoopSpacing, hoopSpacingCap, "mm", hoopSpacing <= hoopSpacingCap + 1e-9,
+            "ECP 203-2025 clause 6-2-5-6-2: horizontal bar spacing not above 15 vertical bar diameters or 200 mm"
+        ))
+
         codeNotes.add(CodeReference.ECP.TANK_HYDROSTATIC)
-        codeNotes.add("ECP 203-2025: hoop tension, loads per §3-2-1-1 Eq 3-3 note; min steel per the code's tension-member minimum; crack per Table 4-15")
+        codeNotes.add("ECP 203-2025: hoop tension from the liquid pressure of Eq 3-3; hoop minimum per clause 4-3-4-7 (e)(1) per face and direction, not less than half the horizontal total of clause 6-2-5-6-2; service stress against Table 4-15")
         codeNotes.add("Max Hoop Tension T = γw×H×R = ${String.format("%.1f", maxHoopTension)} kN/m")
-        codeNotes.add("Hoop: ${hoopBarsPerMeter}Ø${hoopBarDia.toInt()} @ ${hoopSpacing.toInt()}mm")
+        codeNotes.add("Hoop minimum ρmin = ${"%.3f".format(rhoMinHoop * 100)}% of b·t per face, from ${if (rhoSection3 >= rhoHalfHorizontal) "the water-retaining wall minimum" else "half the horizontal total"}; ${if (hoopMinGoverned) "the minimum governs the hoop area" else "the hoop tension governs the hoop area"}")
+        codeNotes.add("Hoop: ${hoopBarsPerMeter}Ø${hoopBarDia.toInt()} @ ${hoopSpacing.toInt()}mm, service stress ${String.format("%.1f", steelStress)} / ${String.format("%.1f", fsAllowable)} MPa")
         codeNotes.add("Vertical: ${vertBarsPerMeter}Ø${vertBarDia.toInt()} @ ${vertSpacing.toInt()}mm")
 
         if (!isCrackSafe) {
@@ -512,7 +555,7 @@ class ECPTank : TankDesign {
     /** ECP 203-2025 Table 4-13: min cover, Section 3 walls/slabs: 30 mm (fcu <= 25), 25 mm (fcu > 25). */
     internal fun coverSection3(fcu: Double): Double = if (fcu <= 25.0) 30.0 else 25.0
 
-    /** ECP 203-2025 clause 4-3-2-4 e-1: 0.15% (t < 200) .. 0.30% (t >= 600), linear between, per face, per direction. */
+    /** ECP 203-2025 clause 4-3-4-7 (e)(1): 0.15% (t < 200) .. 0.30% (t >= 600), linear between, per face, per direction. */
     internal fun rhoMinSection3(t: Double): Double = when {
         t < 200.0 -> 0.0015
         t >= 600.0 -> 0.0030
@@ -623,6 +666,27 @@ class ECPTank : TankDesign {
      * the thickness-based cap allowed 21-25 bars/m, and the 16mm fallback was
      * unchecked.
      */
+    /**
+     * أسياخ التسليح الحلقي: تُراعى المساحة المطلوبة وحد التباعد معاً. [spacingCap] هو حد البند 6-2-5-6-2
+     * (15 مرة قطر السيخ الرأسي أو 200 مم أيهما أصغر)، فيُختار عدد الأسياخ الذي يحقق المساحة والحد في وقت واحد،
+     * بدل أن يُختار التباعد من المساحة وحدها ثم يخالف الحد.
+     */
+    private fun selectHoopBars(asRequired: Double, spacingCap: Double): Pair<Double, Double> {
+        val availableBars = listOf(10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0)
+        val barsForCap = ceil(1000.0 / spacingCap).toInt()
+        for (dia in availableBars) {
+            val area = PI * dia * dia / 4.0
+            val barsForArea = ceil(asRequired / area).toInt()
+            val n = max(barsForArea, barsForCap)
+            val sp = (1000.0 / n).let { floor(it / 10.0) * 10.0 }
+            if (sp >= 100.0) return dia to min(sp, 300.0)
+        }
+        val dia = availableBars.last()
+        val area = PI * dia * dia / 4.0
+        val n = max(ceil(asRequired / area).toInt(), barsForCap)
+        return dia to max((1000.0 / n).let { floor(it / 10.0) * 10.0 }, 50.0)
+    }
+
     private fun selectBarsSafeECP(asRequired: Double): Pair<Double, Double> {
         val availableBars = listOf(10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0)
         for (dia in availableBars) {
