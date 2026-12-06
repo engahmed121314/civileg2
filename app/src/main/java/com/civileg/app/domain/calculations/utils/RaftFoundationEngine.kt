@@ -219,6 +219,9 @@ object RaftFoundationEngine {
                 val s0 = edges[k]; val s1 = edges[k + 1]
                 val bw = s1 - s0
                 val inBand = input.columns.filter { coord(it) >= s0 && (coord(it) < s1 || (k == edges.size - 2 && coord(it) <= s1)) }
+                // Unreachable under the admission rule in design() (every column sits inside the raft): the edges are 0, the midpoints between
+                // consecutive column lines and the raft extent, so each band holds the columns of its own line. Kept as a guard; RaftBandTilingTest
+                // is its proof, not a claim that a band can go missing.
                 if (inBand.isEmpty()) continue
                 val yc = (s0 + s1) / 2.0
                 fun qAt(s: Double) = if (axis == Axis.X) factored.q(s, yc) else factored.q(yc, s)
