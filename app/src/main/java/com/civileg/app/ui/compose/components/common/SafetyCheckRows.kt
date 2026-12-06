@@ -14,7 +14,9 @@ internal data class SafetyCheckFacts(
     val limit: Double,
     val unit: String,
     /** The engine's own sentence for a check it could not assess; empty on the check types that carry none. */
-    val reason: String = ""
+    val reason: String = "",
+    /** True when the engine computed [value] and only the limit is unsourced: the number is shown, with the row marked. */
+    val valueComputed: Boolean = false
 )
 
 internal enum class SafetyCheckMark { PASS, FAIL, NOT_RUN }
@@ -28,6 +30,10 @@ internal data class SafetyCheckRowView(val name: String, val mark: SafetyCheckMa
  * A not-assessed row prints the engine's own reason and never a value/limit pair, because a number beside a
  * check that was not assessed is read as a result and there is none. Where the check type carries no reason the
  * detail is empty, and the row's name, which the engine wrote, is what says the check was not done.
+ *
+ * The exception is a check the engine did compute where only the acceptance limit is unsourced. There the number
+ * is the row's whole result, so it is printed, and the words beside it say it was computed and the assessment is
+ * incomplete. Hiding it would take away the one fact a user opens that row for.
  */
 internal fun safetyCheckRows(checks: List<SafetyCheckFacts>): List<SafetyCheckRowView> = checks.map { check ->
     SafetyCheckRowView(
@@ -37,9 +43,16 @@ internal fun safetyCheckRows(checks: List<SafetyCheckFacts>): List<SafetyCheckRo
             check.isSafe -> SafetyCheckMark.PASS
             else -> SafetyCheckMark.FAIL
         },
-        detail = if (check.notAssessed) check.reason else checkValueAndLimit(check.value, check.limit, check.unit)
+        detail = when {
+            !check.notAssessed -> checkValueAndLimit(check.value, check.limit, check.unit)
+            check.valueComputed -> checkValueAndLimit(check.value, check.limit, check.unit) + COMPUTED_NOT_ASSESSED
+            else -> check.reason
+        }
     )
 }
+
+/** Said beside a number the engine computed where the acceptance limit behind it has no sourced value. */
+internal const val COMPUTED_NOT_ASSESSED = " \u00b7 computed, assessment incomplete"
 
 /** "value / limit unit", isolated so a right-to-left layout cannot reorder the numbers around the slash. */
 internal fun checkValueAndLimit(value: Double, limit: Double, unit: String): String =

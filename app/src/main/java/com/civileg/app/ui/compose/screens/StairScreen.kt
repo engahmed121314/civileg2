@@ -602,7 +602,11 @@ fun StairScreen(
                                                 row.detail,
                                                 style = MaterialTheme.typography.bodySmall,
                                                 fontWeight = FontWeight.Bold,
-                                                color = if (row.mark == SafetyCheckMark.PASS) Color(0xFF2E7D32) else Color.Red
+                                                color = when (row.mark) {
+                                                    SafetyCheckMark.PASS -> Color(0xFF2E7D32)
+                                                    SafetyCheckMark.NOT_RUN -> Color(0xFFEF6C00)
+                                                    SafetyCheckMark.FAIL -> Color.Red
+                                                }
                                             )
                                         }
                                     }

@@ -473,7 +473,7 @@ fun TankScreen(
                                 // Every check is a row, including the ones the engine could not assess: those carry
                                 // their own reason and no value, so the page cannot read as fully checked.
                                 safetyCheckRows(res.safetyChecks.map {
-                                    SafetyCheckFacts(it.name, it.isSafe, it.notAssessed, it.value, it.limit, it.unit, it.description)
+                                    SafetyCheckFacts(it.name, it.isSafe, it.notAssessed, it.value, it.limit, it.unit, it.description, it.valueComputed)
                                 }).forEach { row ->
                                     Row(
                                         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
@@ -496,7 +496,11 @@ fun TankScreen(
                                                 row.detail,
                                                 fontSize = AppFontSize.Small,
                                                 fontWeight = FontWeight.Bold,
-                                                color = if (row.mark == SafetyCheckMark.PASS) Color(0xFF2E7D32) else Color.Red
+                                                color = when (row.mark) {
+                                                    SafetyCheckMark.PASS -> Color(0xFF2E7D32)
+                                                    SafetyCheckMark.NOT_RUN -> Color(0xFFEF6C00)
+                                                    SafetyCheckMark.FAIL -> Color.Red
+                                                }
                                             )
                                         }
                                     }
