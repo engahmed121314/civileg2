@@ -33,6 +33,18 @@ class HordiSlabReportStepsTest {
     private fun steps(mu: Double = 45.0, vu: Double = 60.0, t: Double = 300.0): List<CalculationStep> =
         HordiSlabReportSteps.of(mu, vu, t, result)
 
+    /**
+     * A partial factor can only appear as a multiplier on a load term, "1.4D", "1.6 x LL". A clause number inside a
+     * parenthesised citation, "(8.8.1.4)", is not a factor: matching the bare substring fired on an SBC geometry row
+     * that printed no combination at all. Parenthesised citations are removed first, then the factor is looked for
+     * where it can legitimately stand, so the guard still catches a row that states a combination in any written form
+     * rather than only the one spelling.
+     */
+    private fun printsPartialFactor(text: String): Boolean {
+        val withoutCitations = text.replace(Regex("""\([^)]*\)"""), " ")
+        return Regex("""\b1\.[246]\s*(x|×|\*)?\s*(DL|LL|D|L)\b""").containsMatchIn(withoutCitations)
+    }
+
     private fun text(s: CalculationStep): String =
         listOf(s.title, s.formula, s.formulaWithValues, s.result, s.codeReference).joinToString(" | ")
 
@@ -56,7 +68,7 @@ class HordiSlabReportStepsTest {
         for (s in steps().drop(1)) {
             val t = text(s)
             assertFalse("a load combination is printed: $t", t.contains("load combination", ignoreCase = true))
-            assertFalse("a partial factor is printed: $t", t.contains("1.4") || t.contains("1.6"))
+            assertFalse("a partial factor is printed: $t", printsPartialFactor(t))
             assertFalse("a factored load is printed: $t", t.contains("wu", ignoreCase = true))
             assertFalse("a span ratio is printed: $t", t.contains("span ratio", ignoreCase = true))
             assertFalse("a moment coefficient is printed: $t", t.contains("moment coefficient", ignoreCase = true))
