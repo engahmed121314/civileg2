@@ -29,7 +29,7 @@ class ECPFlatSlabOuterSectionTest {
     private val rootF = Math.sqrt(20.0)
 
     private fun rows(vu: Double, position: ColumnPosition, edge: Double?) =
-        engine.outerSectionRows(vu, 219.0, 105.0, 400.0, 400.0, 1.0, rootF, 400.0, 400.0, position, edge)
+        engine.outerSectionRows(vu, 219.0, 105.0, 400.0, 400.0, 1.0, rootF, 400.0, 400.0, position, edge).rows
 
     @Test
     fun `interior outline on the same demand needs six rows`() {
