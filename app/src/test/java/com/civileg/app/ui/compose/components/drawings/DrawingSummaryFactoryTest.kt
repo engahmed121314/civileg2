@@ -148,4 +148,34 @@ class DrawingSummaryFactoryTest {
         assertEquals("FLEXURE: n/a", none.utilizationText)
         assertEquals(0.0, none.utilizationRatio, 0.0)
     }
+
+    @Test
+    fun `waffle and hordi summaries name the code the sheet header names`() {
+        // The waffle and hordi results do not carry a code, so both summaries take it as a required
+        // parameter and print designCode.version - the string their drawing headers print. Neither strip
+        // printed a CODE line before: DrawingUtils omits the line when designCodeLabel is blank.
+        val waffle = com.civileg.app.domain.calculations.base.WaffleSlabDesign.WaffleSlabResult(
+            isSafe = true,
+            utilizationRatio = 0.8
+        )
+        val hordi = com.civileg.app.domain.entities.SlabDesignResult(
+            requiredReinforcement = 500.0,
+            providedReinforcement = 600.0,
+            barDiameter = 12.0,
+            barSpacing = 150.0,
+            minThickness = 120.0,
+            shearCapacity = 300.0,
+            isSafe = true,
+            utilizationRatio = 0.7
+        )
+
+        assertEquals(
+            DesignCode.SBC.version,
+            waffleSlabDrawingSummary(waffle, DesignCode.SBC).designCodeLabel
+        )
+        assertEquals(
+            DesignCode.ACI.version,
+            hordiSlabDrawingSummary(hordi, DesignCode.ACI).designCodeLabel
+        )
+    }
 }
