@@ -151,6 +151,7 @@ class ACIAdvancedSlab {
             reinforcementLayout = createReinforcementLayout(flexureResult, slabType),
             concreteVolume = concreteVolume,
             formworkArea = formworkArea,
+            perMetreOfWidth = slabType is SlabType.Hordi,
             inventoryAnalysis = inventoryAnalysis,
             postTensionCalculations = null,
             warnings = warnings,
@@ -1101,11 +1102,19 @@ class ACIAdvancedSlab {
     // ============================================================
 
     private fun calculateConcreteVolume(slab: SlabType): Double {
+        if (slab is SlabType.Hordi) {
+            // Per metre of width, from the section the page collects: topping (t - blockHeight) plus the rib web
+            // fraction blockHeight x ribWidth / ribSpacing. Replaces the invented 10 m width (span * 10.0) and the
+            // t - blockHeight / 2 effective thickness, which had no derivation.
+            val ribFraction = if (slab.ribSpacing > 0.0) slab.blockHeight * slab.ribWidth / slab.ribSpacing else 0.0
+            val equivalentThicknessMm = (slab.totalThickness - slab.blockHeight) + ribFraction
+            return slab.span * equivalentThicknessMm / 1000.0
+        }
         val area = when (slab) {
             is SlabType.Solid -> slab.shortSpan * slab.longSpan
             is SlabType.OneWay -> slab.span * slab.width
             is SlabType.TwoWay -> slab.shortSpan * slab.longSpan
-            is SlabType.Hordi -> slab.span * 10.0
+            is SlabType.Hordi -> throw IllegalStateException("Hordi is returned before this when")
             is SlabType.Waffle -> slab.shortSpan * slab.longSpan
             is SlabType.PostTensioned -> slab.shortSpan * slab.longSpan
             is SlabType.Precast -> slab.length * slab.width
@@ -1116,7 +1125,6 @@ class ACIAdvancedSlab {
             is SlabType.Solid -> slab.thickness
             is SlabType.OneWay -> slab.thickness
             is SlabType.TwoWay -> slab.thickness
-            is SlabType.Hordi -> slab.totalThickness - slab.blockHeight * 0.5
             is SlabType.Waffle -> slab.totalThickness * 0.55
             is SlabType.FlatSlab -> slab.thickness + slab.dropPanelThickness * 0.15
             is SlabType.Precast -> slab.thickness + slab.toppingThickness
@@ -1130,7 +1138,7 @@ class ACIAdvancedSlab {
             is SlabType.Solid -> slab.shortSpan * slab.longSpan / 1e6
             is SlabType.OneWay -> slab.span * slab.width / 1e6
             is SlabType.TwoWay -> slab.shortSpan * slab.longSpan / 1e6
-            is SlabType.Hordi -> slab.span * 10.0 / 1e6
+            is SlabType.Hordi -> slab.span                            // soffit per metre of width
             is SlabType.Waffle -> slab.shortSpan * slab.longSpan * 1.5 / 1e6
             is SlabType.PostTensioned -> slab.shortSpan * slab.longSpan / 1e6
             is SlabType.Precast -> slab.length * slab.width / 1e6

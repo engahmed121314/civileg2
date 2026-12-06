@@ -1869,8 +1869,11 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
         }
         item {
             ResultCard("\u2066Quantities / \u2067الكميات\u2069\u2069") {
-                ResultRow("Concrete", "%.2f m³".format(r.concreteVolume))
-                if (r.formworkArea > 0.0) ResultRow("Formwork", "%.1f m²".format(r.formworkArea))
+                // A strip page has a span and a section but no panel width, so its quantities are per metre of
+                // width: the label says so rather than letting a per-metre number sit under a bare m3.
+                val perM = if (r.perMetreOfWidth) "/m of width" else ""
+                ResultRow("Concrete", "%.2f m³%s".format(r.concreteVolume, perM))
+                if (r.formworkArea > 0.0) ResultRow("Formwork", "%.1f m²%s".format(r.formworkArea, perM))
                 else ResultRow("Formwork", "NOT COMPUTED, see the notes")
             }
         }
