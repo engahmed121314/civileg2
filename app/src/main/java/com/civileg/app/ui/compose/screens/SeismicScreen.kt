@@ -1210,8 +1210,19 @@ fun SeismicStabilityCard(res: SeismicBaseShearResult, totalHeight: Double) {
             Column(modifier = Modifier.padding(16.dp)) {
                 AppText("Story drift and stability", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(8.dp))
+                // The roof displacement the equivalent-SDOF method gives is an estimate of a different quantity from
+                // an interstorey drift ratio, so it is shown as an estimate: no limit, no ratio, no verdict.
+                if (res.roofDisplacement > 0.0) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        AppText("Roof displacement (equivalent-SDOF estimate)", style = MaterialTheme.typography.bodySmall)
+                        AppText("${String.format(java.util.Locale.US, "%.1f", res.roofDisplacement)} mm", fontWeight = FontWeight.Bold)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
                 AppText(
-                    "Story drift (SBC 301 12.8.6, Eq 12-26, Table 12-8) and P-delta (12.8.7) need the elastic deflections from a structural analysis.",
+                    "An interstorey drift check (ECP 201 8-8-3-2; SBC 301 12.8.6, Eq 12-26, Table 12-8) and P-delta " +
+                        "(12.8.7) need the storey-top and storey-bottom displacements from a structural analysis. " +
+                        "No drift limit and no drift verdict is shown here.",
                     style = MaterialTheme.typography.bodySmall
                 )
             }

@@ -360,12 +360,20 @@ class ECPSeismicTest {
     fun `driftEstimate_matchesDesignSpectrumSdofModel`() {
         // Equivalent-SDOF displacement from the DESIGN spectrum (already R-reduced):
         // delta = Sd x g x (T1/2pi)^2. No extra R multiplier.
-        // Golden example: delta = 0.03345 x 9.81 x (1.0091/2pi)^2 = 8.46 mm; H/500 = 64 mm.
+        // Golden example: delta = 0.03345 x 9.81 x (1.0091/2pi)^2 = 8.46 mm.
+        // The H/500 comparison that used to be asserted here is gone: no held clause states a total roof
+        // displacement limit, so the estimate is reported alone, with no allowable drift, no ratio and no verdict.
         val result = seismic.calculateBaseShear(
             28768.0, SeismicZone.ZONE_2, SoilType.D, 1.0, 5.0, 32.0
         )
         assertEquals(8.46, result.roofDisplacement, 0.05)
-        assertEquals(32000.0 / 500.0, result.allowableDrift, 0.5)
-        assertTrue(result.driftIsSafe)
+        assertEquals(0.0, result.maxStoryDrift, 0.0)
+        assertEquals(0.0, result.allowableDrift, 0.0)
+        assertEquals(0.0, result.driftRatio, 0.0)
+        assertFalse("no drift is assessed on this page", result.driftAssessed)
+        assertTrue(
+            "the note must name the clause a real interstorey check follows",
+            result.warnings.any { it.contains("8-8-3-2") }
+        )
     }
 }
