@@ -629,6 +629,7 @@ class BbsGeneratorTest {
             numberOfPiles = 4,
             fcu = 30.0,
             fy = 400.0,
+            code = com.civileg.app.domain.entities.DesignCode.ECP,
             capacityResult = com.civileg.app.domain.calculations.base.PileCapacityResult(
                 ultimateCapacity = 3000.0, allowableCapacity = 1500.0,
                 shaftResistance = 1800.0, endBearingResistance = 1200.0,

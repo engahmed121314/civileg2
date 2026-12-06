@@ -12,6 +12,7 @@ import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.PileFoundationDesign
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.GenericSafetyCheck
+import com.civileg.app.ui.compose.components.drawings.foundationCodeTitle
 import com.civileg.app.shared.reporting.PdfDrawingGenerator
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
@@ -216,18 +217,7 @@ class PileFoundationViewModel @Inject constructor(
                 directory.mkdirs()
                 val file = File(directory, fileName)
 
-                val inputsMap = mapOf(
-                    "Pile Type" to res.pileType,
-                    "Pile Diameter" to "${res.pileDiameterMm.toInt()} mm",
-                    "Pile Length" to "${res.pileLengthM} m",
-                    "Number of Piles" to "${res.numberOfPiles}",
-                    "Soil Type" to res.soilType,
-                    "fcu" to "${res.fcu} MPa",
-                    "fy" to "${res.fy} MPa",
-                    "Excavation Depth" to "$excavationDepthM m",
-                    "Working Space" to "$workingSpaceM m",
-                    "Blinding Thickness" to "$blindingThicknessM m"
-                )
+                val inputsMap = pilePdfInputs(res, excavationDepthM, workingSpaceM, blindingThicknessM)
 
                 val capacity = res.capacityResult
                 val group = res.groupResult
@@ -401,3 +391,30 @@ class PileFoundationViewModel @Inject constructor(
         }
     }
 }
+
+/**
+ * The pile PDF's input rows.
+ *
+ * Extracted from [PileFoundationViewModel.exportToPdf] so the code row can be pinned by a test; inside that
+ * function it was reachable only with an Android Context. The pile sheet header, the sheet's summary strip
+ * and this PDF must all name the same edition, and that edition is the code the result was computed with -
+ * not a default, and not whatever code is selected on the page at export time.
+ */
+internal fun pilePdfInputs(
+    res: PileDesignResult,
+    excavationDepthM: Double,
+    workingSpaceM: Double,
+    blindingThicknessM: Double
+): Map<String, String> = mapOf(
+    "Pile Type" to res.pileType,
+    "Pile Diameter" to "${res.pileDiameterMm.toInt()} mm",
+    "Pile Length" to "${res.pileLengthM} m",
+    "Number of Piles" to "${res.numberOfPiles}",
+    "Soil Type" to res.soilType,
+    "fcu" to "${res.fcu} MPa",
+    "fy" to "${res.fy} MPa",
+    "Design Code" to foundationCodeTitle(res.code),
+    "Excavation Depth" to "$excavationDepthM m",
+    "Working Space" to "$workingSpaceM m",
+    "Blinding Thickness" to "$blindingThicknessM m"
+)
