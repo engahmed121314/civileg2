@@ -63,17 +63,40 @@ object TankSheetNotes {
             "As = M / (phi * fy * (d - a/2)) per meter",
             "$designCode Wall Flexure",
             "Vertical reinforcement for bending"),
-        Step("Crack Width Control",
-            "wk = 3 * epsilon_s * (d - c) / (1 + 2*(d-c)/(h-d))",
-            "$designCode Serviceability",
-            "Max crack width = 0.2mm (water-retaining)"),
+        crackStep(designCode),
         Step("Base Slab Design",
             "M_base = wu * L^2 / 8 or cantilever moment",
             "$designCode Base Design",
             "Base slab bending from soil/water pressure"),
         Step("Waterproofing Requirements",
-            "Min. cover = 40mm ; wk <= 0.2mm",
+            "Min. cover = 40 mm",
             "$designCode Durability",
             "Enhanced durability for water-retaining")
     )
+
+    /**
+     * Crack control as the design actually did it.
+     *
+     * The ECP tank limits the service steel stress and interpolates the allowable for the bar diameter
+     * from its crack-control tables; it computes no crack width. SBC 304-CR-18 excludes tanks from its
+     * scope and no ACI 350 reference is held, so neither of those states a crack width either. A limit
+     * no supplied text carries does not go on the sheet.
+     */
+    private fun crackStep(designCode: String): Step = when {
+        designCode.startsWith("SBC", ignoreCase = true) -> Step(
+            "Crack Control",
+            "Not computed",
+            "$designCode 1.4.8 (tanks excluded)",
+            "No tank crack-control clause is held, so no crack width is stated")
+        designCode.startsWith("ACI", ignoreCase = true) -> Step(
+            "Crack Control",
+            "Not computed",
+            "$designCode 24.3 (bar spacing, not a crack width)",
+            "No ACI 350 reference is held, so no tank crack width is stated")
+        else -> Step(
+            "Crack Control",
+            "fs = service steel stress in the provided bars against the allowable for the bar diameter",
+            "$designCode Table 4-15",
+            "Crack control by limiting the service steel stress; a crack width is not computed")
+    }
 }
