@@ -72,7 +72,6 @@ class ECPSeismic(
         )
 
         /** حد الإزاحة الكلية المسموح = H/500 (الطرف المحافظ من H/500→H/600) — المذكرة */
-        private const val ALLOWABLE_TOTAL_DRIFT_RATIO = 1.0 / 500.0
     }
 
     private fun soilParams(soilType: SoilType): SoilParameters =
@@ -141,14 +140,16 @@ class ECPSeismic(
         val g = 9.81
         val omega = 2.0 * PI / period
         val deltaRoof = sdValue * g / (omega * omega)                                  // m
-        val allowDrift = ALLOWABLE_TOTAL_DRIFT_RATIO * h                               // m
-        val driftRatio = deltaRoof / h
-        if (driftRatio > ALLOWABLE_TOTAL_DRIFT_RATIO) {
-            warnings.add(
-                "Equivalent-SDOF roof displacement estimate exceeds H/500 (indicative; multi-storey drift check not assessed) " +
-                    "(Δ = ${"%.1f".format(deltaRoof * 1000.0)} mm > H/500 = ${"%.1f".format(allowDrift * 1000.0)} mm)"
-            )
-        }
+        // No drift limit is stated here. No held clause gives a total roof displacement limit (H/500 was never in
+        // the ECP 201 text this app has), and 8-8-3-2 limits the DESIGN RELATIVE STOREY DRIFT d_rv = d_r x nu against
+        // 0.0050h / 0.0075h / 0.01h, which is a different quantity and needs storey-top and storey-bottom
+        // displacements from an analysis this page does not run. So the estimate is reported as an estimate, with no
+        // limit, no ratio and no verdict.
+        warnings.add(
+            "Roof displacement Δ = ${"%.1f".format(deltaRoof * 1000.0)} mm is an equivalent-SDOF estimate. An interstorey " +
+                "drift check (ECP 201 8-8-3-2) needs storey-top and storey-bottom displacements from a structural " +
+                "analysis; it is not assessed here and no drift limit is applied."
+        )
 
         return SeismicBaseShearResult(
             baseShear = baseShear,
@@ -161,12 +162,12 @@ class ECPSeismic(
             warnings = warnings,
             fundamentalPeriod = period,
             roofDisplacement = deltaRoof * 1000.0,
-            // ECP 201 limits the TOTAL drift (H/500), not an inter-storey value:
-            // maxStoryDrift carries the roof (total) drift estimate in mm.
-            maxStoryDrift = deltaRoof * 1000.0,
-            allowableDrift = allowDrift * 1000.0,
-            driftRatio = driftRatio,
-            driftIsSafe = driftRatio <= ALLOWABLE_TOTAL_DRIFT_RATIO
+            // No storey drift is computed on this page, so none is reported and no pass flag is set from the roof
+            // estimate. [driftIsSafe] keeps its "no verdict" default.
+            maxStoryDrift = 0.0,
+            allowableDrift = 0.0,
+            driftRatio = 0.0,
+            driftIsSafe = true
         )
     }
 
