@@ -382,7 +382,9 @@ class HordiSlabViewModel @Inject constructor(
                     }
                 } }.orEmpty()
 
-                val safetyChecks = emptyList<GenericSafetyCheck>()
+                // The engine's own checks, named and numbered by the engine that ran them. Empty only when the
+                // selected basis reports none, and then the sheet prints no table rather than an invented one.
+                val safetyChecks = res.safetyChecks
 
                 // No generated substitute for a missing real capture.
                 val drawingBitmap = capturedDrawing

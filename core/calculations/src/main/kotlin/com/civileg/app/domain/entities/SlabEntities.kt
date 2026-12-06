@@ -202,7 +202,11 @@ data class SlabDesignResult(
      *  [assessedFailure]. A verdict reads this and never a warning list, so a failed check cannot lose
      *  its reason by also appearing among the missing-input warnings. NULL on payloads that predate
      *  the field; readers then fall back to the warning list. */
-    val failedCheckReasons: List<String>? = null
+    val failedCheckReasons: List<String>? = null,
+    /** The checks the engine ran, each with the value it compared, the limit it compared against and the
+     *  clause it applied, so a report can print the table instead of an empty one. Empty when the engine
+     *  does not report its checks; a surface must then print no table rather than invent rows. */
+    val safetyChecks: List<GenericSafetyCheck> = emptyList()
 ) : Parcelable {
     /** Engineering acceptance: the numeric aggregate AND every qualification
      * dimension. Derived, never stored — it cannot drift from its components
