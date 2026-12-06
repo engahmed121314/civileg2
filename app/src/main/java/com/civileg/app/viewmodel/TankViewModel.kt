@@ -131,11 +131,13 @@ class TankViewModel @Inject constructor(
             )
             com.civileg.app.domain.entities.DesignCode.SBC -> listOf(
                 "FLUID LOAD FACTOR 1.4: SBC 304-CR-18 5.3.7(a).",
+                "WALL AND BASE THICKNESS: APP RULE (t_w = max(H/12, 200 mm); t_f = max(B/10, 250 mm)), SBC 304 CLAUSE NOT LOCATED.",
                 "SBC 304-CR-18 1.4.8 EXCLUDES TANKS: TANK-SPECIFIC RULES NOT ASSESSED."
             )
             else -> listOf(
                 "FLUID LOAD FACTOR 1.4: ACI 318-14 5.3.7(a).",
                 "MIN FLEXURAL STEEL: ACI 318-14 9.6.1.2.",
+                "WALL AND BASE THICKNESS: APP RULE (t_w = max(H/12, 200 mm); t_f = max(B/10, 250 mm)), ACI CLAUSE NOT LOCATED.",
                 "ACI 350 TANK PROVISIONS NOT ASSESSED (NO VERIFIED REFERENCE)."
             )
         }
