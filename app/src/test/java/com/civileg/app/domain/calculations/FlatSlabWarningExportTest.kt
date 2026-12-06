@@ -20,7 +20,11 @@ class FlatSlabWarningExportTest {
         assertEquals("one English string per warning", warnings.size, warningsEn.size)
         val exported = exportWarnings(warnings, warningsEn)
         assertEquals("the export keeps every warning", warnings.size, exported.size)
-        assertTrue("expected the $mustContain warning in $exported", exported.any { it.contains(mustContain) })
+        // The warning that says this must be the same slot in both lists, not any slot: the export is parallel to the
+        // warnings, so a warning that moved to another check's slot satisfied the old any {}.
+        val at = warnings.indexOfFirst { it.contains(mustContain) }
+        assertTrue("no warning carries $mustContain in $warnings", at >= 0)
+        assertEquals("the exported warning at the same slot", sheetAscii(warningsEn[at]), exported[at])
         assertFalse("no exported warning may carry Arabic characters: $exported",
             exported.any { w -> w.any { it.code in 0x0600..0x06FF } })
         assertFalse("the sheet is plain ASCII: $exported", exported.any { w -> w.any { it.code > 127 } })

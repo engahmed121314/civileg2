@@ -210,7 +210,9 @@ class ECPFlatSlabTest {
     fun `empirical_notApplicable_whenAspectAbove1_3`() {
         val r = flatSlab.design(defaultInput(lx = 5000.0, ly = 8000.0))
         assertFalse(r.isSafe)
-        assertTrue(r.warnings.any { it.contains("aspect ratio") })
+        // The warning is the empirical-method one and carries the ratio it is about: 8000 / 5000 = 1.60.
+        val w = r.warnings.first { it.contains("aspect ratio") }
+        assertTrue(w.startsWith("Empirical method not applicable: aspect ratio 1.60 > 1.3 (ECP 203-2025 6-2-5-5-a)"))
     }
 
     @Test
