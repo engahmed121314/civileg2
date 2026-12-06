@@ -420,7 +420,10 @@ fun TankScreen(
                             ResultRow(stringResource(R.string.tank_wall_reinforcement), res.wallReinforcement.barString)
                             ResultRow("Wall horizontal / أفقي", res.wallHorizontalBar.barString)
                             ResultRow(stringResource(R.string.lbl_concrete_volume), "${"%.3f".format(res.concreteVolume)} m³")
-                            ResultRow(stringResource(R.string.lbl_steel_indicative), "${"%.1f".format(res.steelWeight)} kg")
+                            ResultRow(
+                                stringResource(R.string.lbl_steel_indicative),
+                                "${"%.1f".format(res.steelWeight)} kg (${com.civileg.app.domain.calculations.base.TankSteelEstimate.KG_PER_M3.toInt()} kg/m³ estimate)"
+                            )
                         }
                     }
                 }
