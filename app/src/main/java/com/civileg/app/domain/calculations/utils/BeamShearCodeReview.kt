@@ -17,7 +17,7 @@ object BeamShearCodeReview {
         val codeAcceptanceComplete: Boolean get()=numericChecksPass && unresolved.isEmpty()
     }
     fun review(code: DesignCode,fcu: Double,fy: Double,width: Double,depth: Double,
-        effectiveDepth: Double,demandKn: Double,diameterMm: Double,legs: Int,spacingMm: Double): Review {
+        effectiveDepth: Double,demandKn: Double,diameterMm: Double,legs: Int,spacingMm: Double,minShearExemption: String = ""): Review {
         require(listOf(fcu,fy,width,depth,effectiveDepth,diameterMm,spacingMm).all { it.isFinite() && it>0 })
         require(demandKn.isFinite() && demandKn>=0 && legs>=2 && effectiveDepth<depth)
         val checks=mutableListOf<Check>()
@@ -55,7 +55,8 @@ object BeamShearCodeReview {
             val linksRequired=demandKn>0.5*0.75*vc
             if(linksRequired) {
                 maximum("Vertical-link longitudinal spacing",spacingMm,maxSpacing,"mm","Table9.7.6.2.2","Reduce adopted spacing to computed maximum")
-                minimum("Web steel per unit length",avPerMm,maxOf(0.062*sqrt(fc),0.35)*width/minOf(fy,420.0),"mm2/mm","Table9.6.3.3","Increase link area/legs or reduce spacing")
+                if(minShearExemption.isEmpty()) minimum("Web steel per unit length",avPerMm,maxOf(0.062*sqrt(fc),0.35)*width/minOf(fy,420.0),"mm2/mm","Table9.6.3.3","Increase link area/legs or reduce spacing")
+                else checks.add(Check("Minimum web steel (exempt)",avPerMm,0.0,"mm2/mm",true,minShearExemption,"No action: the table exempts this member"))
             } else {
                 // At or below half phiVc no clause requires shear reinforcement, so the links kept on the
                 // drawing are a nominal provision: the spacing is a construction default held under the

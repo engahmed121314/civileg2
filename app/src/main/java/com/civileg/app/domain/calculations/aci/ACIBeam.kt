@@ -141,6 +141,28 @@ class ACIBeam : BeamDesign {
         designShear: Double,
         axialLoad: Double,
         loadCombination: LoadCombination
+    ): ShearReinforcementResult = calculateShearReinforcement(
+        fcu, fy, width, effectiveDepth, designShear, axialLoad, loadCombination, totalDepth = 0.0
+    )
+
+    /**
+     * The same shear design with the overall depth available, so the shallow-depth exemption of
+     * Table 9.6.3.1 can be decided here, beside the minimum-steel expression it governs. A caller on the
+     * older signature passes no depth and therefore exempts nothing, which is the conservative side.
+     * The other three exemptions of that table (integral with slab, steel fibre concrete, one-way joist)
+     * are not tested: the app holds no input that establishes them, and a default for whether a beam is
+     * cast integral with its slab would be the app guessing at a member's construction, which is the same
+     * defect as a drawing inventing rebar.
+     */
+    fun calculateShearReinforcement(
+        fcu: Double,
+        fy: Double,
+        width: Double,
+        effectiveDepth: Double,
+        designShear: Double,
+        axialLoad: Double,
+        loadCombination: LoadCombination,
+        totalDepth: Double
     ): ShearReinforcementResult {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
@@ -165,6 +187,11 @@ class ACIBeam : BeamDesign {
         if (fy > 420.0) warnings.add("fy ${fy.toInt()} MPa exceeds 420 MPa: the shear design used 420 MPa for the stirrups (ACI 318 / SBC 304 22.5.3.3)")
 
         var requiredStirrups = 0.0
+        // Table 9.6.3.1 exempts a shallow beam from the minimum area of shear reinforcement only in the
+        // band above half phiVc and up to phiVc. Above phiVc the table does not apply and Av,min stands
+        // whatever the depth. An unknown depth (0.0) exempts nothing.
+        val shallowExempt = totalDepth > 0.0 && totalDepth <= 250.0 && Vu / 1000 <= phiVc
+        var minShearExemption = ""
         if (Vu / 1000 > phiVc / 2) {
             // Minimum reinforcement
             val minAv_s = max(
@@ -177,6 +204,9 @@ class ACIBeam : BeamDesign {
                 val Vs = (Vu / 1000 - phiVc) / PHI_SHEAR  // kN
                 requiredStirrups = Vs * 1000 / (fyt * effectiveDepth.coerceAtLeast(1.0)) * 1000  // mm²/m
                 requiredStirrups = max(requiredStirrups, minAv_s)
+            } else if (shallowExempt) {
+                minShearExemption = "h = ${"%.0f".format(totalDepth)} mm <= 250 mm: shallow depth, minimum shear reinforcement is not required"
+                codeNotes.add("Table 9.6.3.1 exemption applied: $minShearExemption")
             } else {
                 requiredStirrups = minAv_s
                 warnings.add("Minimum shear reinforcement applied per ACI 9.6.3")
@@ -221,6 +251,7 @@ class ACIBeam : BeamDesign {
             providedShearReinforcement = stirrupArea * 1000 / stirrupSpacing,
             stirrupDiameter = stirrupDiameter,
             stirrupSpacing = stirrupSpacing,
+            minShearExemption = minShearExemption,
             isSafe = isSafe,
             utilizationRatio = if (maxShearCapacity > 0) (Vu / 1000) / maxShearCapacity else 2.0,
             warnings = warnings,

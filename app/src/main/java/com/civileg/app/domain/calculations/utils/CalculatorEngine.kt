@@ -2007,6 +2007,10 @@ class CalculatorEngine @Inject constructor(
                     fcu, fy, width, d.coerceAtLeast(50.0), vuKn, 0.0, LoadCombination.DEAD_LIVE,
                     grossAreaMm2 = width * height
                 )
+            else if (beamEngine is com.civileg.app.domain.calculations.aci.ACIBeam)
+                beamEngine.calculateShearReinforcement(
+                    fcu, fy, width, d.coerceAtLeast(50.0), vuKn, 0.0, LoadCombination.DEAD_LIVE, totalDepth = height
+                )
             else beamEngine.calculateShearReinforcement(
                 fcu, fy, width, d.coerceAtLeast(50.0), vuKn, 0.0, LoadCombination.DEAD_LIVE
             )
@@ -2044,7 +2048,7 @@ class CalculatorEngine @Inject constructor(
         val vcWithLinks = if(code==DesignCode.ECP) 0.12*sqrt(fcu/1.5)*width*effectiveDepth/1000.0 else shearRes.concreteShearCapacity
         val linkCapacity = shearPhi * (vcWithLinks + vsKn)
         val codeMaximum = if(shearRes.utilizationRatio>0 && vu>0) vu/shearRes.utilizationRatio else Double.POSITIVE_INFINITY
-        val shearReview=BeamShearCodeReview.review(code,fcu,fy,width,height,effectiveDepth,vu,stirrupDia,shearRes.numLegs,stirrupSpacing)
+        val shearReview=BeamShearCodeReview.review(code,fcu,fy,width,height,effectiveDepth,vu,stirrupDia,shearRes.numLegs,stirrupSpacing,shearRes.minShearExemption)
         val totalShearCapacity = minOf(linkCapacity,codeMaximum,shearReview.capacityKn)
         val shearSafe = shearRes.isSafe && shearReview.numericChecksPass && vu <= totalShearCapacity + 1e-6
 

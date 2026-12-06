@@ -65,7 +65,9 @@ data class ShearReinforcementResult(
     val isSafe: Boolean = true,
     val utilizationRatio: Double = 0.0,
     val warnings: List<String> = emptyList(),
-    val codeNotes: List<String> = emptyList()
+    val codeNotes: List<String> = emptyList(),
+    /** Set by the engine when a code exemption actually removed a requirement; empty otherwise. */
+    val minShearExemption: String = ""
 ) : Parcelable
 
 /**
