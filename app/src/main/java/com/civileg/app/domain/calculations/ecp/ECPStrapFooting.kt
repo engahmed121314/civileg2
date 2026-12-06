@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.ecp
 
+import com.civileg.app.domain.calculations.ColumnPosition
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.StrapFootingDesign
 import com.civileg.app.domain.entities.CodeReference
@@ -41,7 +42,7 @@ class ECPStrapFooting : StrapFootingDesign {
             punchingQcup = { fcu, d, b0, colB, colT, edge ->
                 ECP2025ConcreteShear.punchingQcup(
                     fcu, d, b0, colB, colT,
-                    if (edge) ECP2025ConcreteShear.ColumnPosition.EDGE else ECP2025ConcreteShear.ColumnPosition.INTERIOR
+                    if (edge) ColumnPosition.EDGE else ColumnPosition.INTERIOR
                 )
             },
             flexureAs = { mu, b, d, fcu, fy ->

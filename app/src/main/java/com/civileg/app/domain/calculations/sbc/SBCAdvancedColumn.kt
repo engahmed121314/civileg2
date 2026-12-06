@@ -1,6 +1,8 @@
 package com.civileg.app.domain.calculations.sbc
 
 import com.civileg.app.domain.calculations.base.ColumnDesign
+import com.civileg.app.domain.calculations.ColumnPlacement
+import com.civileg.app.domain.calculations.PunchingPerimeter
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.usecases.AnalyzeRebarInventory
@@ -76,6 +78,7 @@ class SBCAdvancedColumn : ColumnDesign {
         hasCap: Boolean,
         inventory: RebarInventory?,
         loadCombination: LoadCombination,
+        columnPlacement: ColumnPlacement,
         isSpiral: Boolean = false,
         isSeismicZone: Boolean = false
     ): AdvancedColumnResult {
@@ -172,12 +175,12 @@ class SBCAdvancedColumn : ColumnDesign {
 
         // ===== 5. فحص القص الاختراقي (للبلاطات المسطحة فقط) =====
         val punchingResult = if (connectedSlab == ConnectedSlabType.FLAT) {
-            checkPunching(columnType, axialLoad, fcPrime, hasCap, isSeismicZone)
+            checkPunching(columnType, axialLoad, fcPrime, hasCap, columnPlacement, isSeismicZone)
         } else {
             null
         }
 
-        if (punchingResult != null && !punchingResult.isSafe) {
+        if (punchingResult != null && punchingResult.assessed && !punchingResult.isSafe) {
             warnings.add("❌ فشل في قص الاختراق! يجب زيادة المقطع أو إضافة رأس عمود.")
         }
 
@@ -869,6 +872,7 @@ class SBCAdvancedColumn : ColumnDesign {
         pu: Double,
         fcPrime: Double,
         hasCap: Boolean,
+        columnPlacement: ColumnPlacement,
         isSeismicZone: Boolean = false,
         slabDepth: Double = 250.0
     ): PunchingCheckResult {
@@ -876,7 +880,22 @@ class SBCAdvancedColumn : ColumnDesign {
         val d = slabDepth - SBC_COVER_NORMAL - 10.0 // d = h - cover - bar/2
 
         // المحيط الحرج عند d/2 من وجه العمود (ACI 22.6.4)
-        val criticalPerimeter = when (type) {
+        // An edge or corner column whose distance to the free edge was not entered has no perimeter to build: the
+        // check is reported as not evaluated with the reason, never run on an assumed geometry.
+        if (columnPlacement.missingOffset) {
+            return PunchingCheckResult(
+                appliedShear = pu, capacity = 0.0, isSafe = false, hasCap = hasCap, criticalPerimeter = 0.0,
+                assessed = false,
+                note = "Not evaluated: this is an " + columnPlacement.position.name.lowercase() +
+                    " column and the clear distance from its face to the free edge was not entered, so the critical perimeter at d/2 cannot be built."
+            )
+        }
+        val (sideA, sideB) = when (type) {
+            is ColumnType.Rectangular -> type.width to type.depth
+            is ColumnType.Circular -> type.diameter to type.diameter
+            else -> sqrt(type.getGrossArea()).let { it to it }
+        }
+        val fullCriticalPerimeter = when (type) {
             is ColumnType.Rectangular -> {
                 val c1 = type.width
                 val c2 = type.depth
@@ -889,6 +908,7 @@ class SBCAdvancedColumn : ColumnDesign {
                 4.0 * (sqrt(type.getGrossArea()) + d)
             }
         }
+        val criticalPerimeter = PunchingPerimeter.truncated(fullCriticalPerimeter, sideA, sideB, d, columnPlacement)
 
         // إجهاد القص المطبق (ACI 22.6.4.2)
         // vu = Vu / (bo × d)
@@ -911,7 +931,7 @@ class SBCAdvancedColumn : ColumnDesign {
         // ACI Eq. 22.6.5.2(b): vc = 0.083 × (αs × d/bo + 2) × λ × √fc'
         // BUG FIX: αs based on column position per ACI 22.6.5.2
         // Interior=40, Edge=30, Corner=20. Default to interior (most common).
-        val alphaS = 40.0  // interior; add columnPosition parameter for edge/corner cases
+        val alphaS = columnPlacement.position.aciAlphaS  // 22.6.5.3: 40 interior, 30 edge, 20 corner
         val vc2 = 0.083 * (alphaS * d / criticalPerimeter + 2.0) * lambda * sqrt(fcPrime)
 
         // ACI Eq. 22.6.5.2(c): vc = 0.33 × λ × √fc'
@@ -945,7 +965,8 @@ class SBCAdvancedColumn : ColumnDesign {
             capacity = capacityForce,
             isSafe = appliedShearStress <= designCapacity,
             hasCap = hasCap,
-            criticalPerimeter = criticalPerimeter
+            criticalPerimeter = criticalPerimeter,
+            note = PunchingPerimeter.note(columnPlacement, d)
         )
     }
 

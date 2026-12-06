@@ -1,6 +1,6 @@
 package com.civileg.app.domain.calculations.ecp
 
-import com.civileg.app.domain.calculations.ecp.ECP2025ConcreteShear.ColumnPosition
+import com.civileg.app.domain.calculations.ColumnPosition
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

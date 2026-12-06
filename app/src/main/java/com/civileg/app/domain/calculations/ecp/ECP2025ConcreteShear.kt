@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.ecp
 
+import com.civileg.app.domain.calculations.ColumnPosition
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
@@ -20,8 +21,6 @@ import kotlin.math.sqrt
 object ECP2025ConcreteShear {
     const val GAMMA_C = 1.5
 
-    enum class ColumnPosition(val alpha: Double) { INTERIOR(4.0), EDGE(3.0), CORNER(2.0) }
-
     /** One-way (beam-type) concrete shear stress of slabs/footings, N/mm2. */
     fun oneWayQcu(fcu: Double, gammaC: Double = GAMMA_C): Double = 0.16 * sqrt(fcu / gammaC)
 
@@ -38,7 +37,7 @@ object ECP2025ConcreteShear {
         val b = min(sideA, sideB)
         val root = sqrt(fcu / gammaC)
         val ls = lambdaS(d)
-        val qa = 0.8 * ls * (position.alpha * d / b0 + 0.2) * root
+        val qa = 0.8 * ls * (position.ecpAlpha * d / b0 + 0.2) * root
         val qb = 0.316 * ls * (0.5 + a / b) * root
         val qc = 0.316 * ls * root
         return minOf(qa, qb, qc, 1.70)
