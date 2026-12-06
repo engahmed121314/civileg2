@@ -227,15 +227,4 @@ class RCStructuralEnginesTest {
     // 3. SBC 304 Engine Tests
     // =========================================================================
 
-    @Test
-    fun testSBC304FactoredLoads() {
-        // SBC 301 Cl. 2.3: U = max(1.4D, 1.2D + 1.6L)
-        val load1 = SBC304Engine.factoredLoad(deadLoad = 10.0, liveLoad = 5.0)
-        // 1.4*10 = 14, 1.2*10 + 1.6*5 = 12 + 8 = 20 -> max is 20.0
-        assertEquals(20.0, load1, 0.001)
-
-        val load2 = SBC304Engine.factoredLoad(deadLoad = 50.0, liveLoad = 2.0)
-        // 1.4*50 = 70, 1.2*50 + 1.6*2 = 60 + 3.2 = 63.2 -> max is 70.0
-        assertEquals(70.0, load2, 0.001)
-    }
 }

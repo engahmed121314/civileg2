@@ -13,17 +13,6 @@ import com.civileg.core.engine.rc.aci.ACI318Engine
 object SBC304Engine {
 
     /**
-     * تراكيب الأحمال المعتمدة بكود البناء السعودي SBC 301 Cl. 2.3:
-     * U = 1.4 D
-     * U = 1.2 D + 1.6 L
-     */
-    fun factoredLoad(deadLoad: Double, liveLoad: Double): Double {
-        val comb1 = 1.4 * deadLoad
-        val comb2 = 1.2 * deadLoad + 1.6 * liveLoad
-        return maxOf(comb1, comb2)
-    }
-
-    /**
      * تصميم الكمرة للانحناء وفق كود البناء السعودي SBC 304:
      * يعتمد على مصفوفة ويتني والانفعال الانتقالي المتطابق مع ACI 318M مع اشتراطات الحد الأدنى.
      */
