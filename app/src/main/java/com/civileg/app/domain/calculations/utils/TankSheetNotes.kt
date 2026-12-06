@@ -33,10 +33,10 @@ object TankSheetNotes {
             DesignCode.ECP -> listOfNotNull(
                 "COVER: ECP 203-2025 TABLE 4-13 (SECTION 3, WATER-RETAINING).",
                 "LIQUID LOAD FACTOR 1.4: ECP 203-2025 EQ 3-3.".takeIf { rectangular },
-                "MIN STEEL PER FACE AND DIRECTION: ECP 203-2025 CL 4-3-2-4 E-1.".takeIf { rectangular },
+                "MIN STEEL PER FACE AND DIRECTION: ECP 203-2025 CL 4-3-4-7 (E-1).".takeIf { rectangular },
                 "MIN STEEL: APP VALUE, ECP 203-2025 CLAUSE NOT LOCATED.".takeIf { !rectangular },
                 "CRACK CONTROL BETA-CR: ECP 203-2025 TABLES 4-14 / 4-15.".takeIf { rectangular },
-                "CRACK WIDTH CHECK NOT COMPUTED (NO LOCATED CLAUSE).".takeIf { !rectangular }
+                "CRACK WIDTH NOT COMPUTED: SERVICE STRESS IS COMPARED WITH THE TABLE 4-15 ALLOWABLE AND A SHORTFALL WARNS ONLY; THE 0.15 mm SECTION 3 WIDTH LIMIT IS NOT EVALUATED.".takeIf { !rectangular }
             )
             DesignCode.SBC -> listOf(
                 "FLUID LOAD FACTOR 1.4: SBC 304-CR-18 5.3.7(a).",
@@ -97,6 +97,6 @@ object TankSheetNotes {
             "Crack Control",
             "fs = service steel stress in the provided bars against the allowable for the bar diameter",
             "$designCode Table 4-15",
-            "Crack control by limiting the service steel stress; a crack width is not computed")
+            "Stress control is the method the design uses: the service steel stress is taken against the Table 4-15 allowable, no crack width is computed, and no crack-width check is claimed. The code's water-retaining limit is 0.15 mm, Table 4-12, exposure section 3, which Table 4-11 lists water reservoirs in.")
     }
 }
