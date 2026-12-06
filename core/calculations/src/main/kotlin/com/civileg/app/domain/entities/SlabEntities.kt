@@ -138,6 +138,8 @@ data class SlabDesignResult(
     val providedReinforcement: Double,
     val barDiameter: Double,
     val barSpacing: Double,
+    /** The spacing limit that barSpacing was held to, mm. */
+    val maxBarSpacing: Double = 0.0,
     val minThickness: Double,
     val shearCapacity: Double,
     val isSafe: Boolean,

@@ -53,10 +53,20 @@ class SBCAdvancedSlab {
 
         // SBC 304 Seismic (Section 21) minimum reinforcement ratios
         private const val SEISMIC_MIN_REIN_RATIO = 0.0025         // SBC 304-21.5.2
-        private const val SEISMIC_MAX_BAR_SPACING = 200.0         // mm, SBC 304-21.5.3
 
         // SBC 304 Flat plate minimum thickness (mm) — Table 8.3.1.1
         private const val FLAT_PLATE_MIN_THICKNESS = 200.0
+
+        /**
+         * SBC 304-CR-18 24.3.2 with Table 24.3.2: the spacing of bonded reinforcement closest to the tension face
+         * is not more than the lesser of 380(280/fs) - 2.5cc and 300(280/fs), where cc is the cover to that
+         * reinforcement and fs is taken as (2/3)fy under 24.3.2.1. One statement of the rule, used by every slab
+         * path that previously used a flat 200 mm seismic spacing with no clause behind it.
+         */
+        private fun crackSpacingLimit(fy: Double, cover: Double): Double {
+            val fs = (2.0 / 3.0) * fy
+            return min(380.0 * (280.0 / fs) - 2.5 * cover, 300.0 * (280.0 / fs))
+        }
         private const val RIB_MIN_WIDTH = 100.0                   // mm, SBC 304-8.12
         private const val RIB_MAX_SPACING = 900.0                 // mm center-to-center
         private const val TOPPING_MIN_THICKNESS = 50.0            // mm
@@ -237,6 +247,7 @@ class SBCAdvancedSlab {
             momentPerMeter = colMomentPerMeter,
             effectiveDepth = effectiveDepth,
             slabThickness = slabThickness,
+            cover = exposure.cover,
             isSeismic = isSeismic,
             warnings = warnings,
             codeNotes = codeNotes,
@@ -253,6 +264,7 @@ class SBCAdvancedSlab {
             momentPerMeter = midMomentPerMeter,
             effectiveDepth = effectiveDepth,
             slabThickness = slabThickness,
+            cover = exposure.cover,
             isSeismic = isSeismic,
             warnings = warnings,
             codeNotes = codeNotes,
@@ -433,6 +445,7 @@ class SBCAdvancedSlab {
             momentPerMeter = colMomentPerMeter,
             effectiveDepth = effectiveDepth,
             slabThickness = totalDepthAtColumn,
+            cover = exposure.cover,
             isSeismic = isSeismic,
             warnings = warnings, codeNotes = codeNotes,
             codeRef = "SBC 304 §8.10"
@@ -550,6 +563,8 @@ class SBCAdvancedSlab {
         exposure: ExposureClass = ExposureClass.NORMAL,
         isSeismic: Boolean = false
     ): AdvancedSlabResult {
+        // SBC 304-CR-18 24.3.2 on the cover this exposure gives: the flat 200 mm seismic spacing had no clause.
+        val seismicSpacing = crackSpacingLimit(fy, exposure.cover)
         // ── InputGuard (ADR-010) — SBC 304 ──
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
@@ -733,8 +748,8 @@ class SBCAdvancedSlab {
                 distributionBars = BarLayout(10.0, 300.0, BarDirection.LONG,
                     span * 1.1, ceil(span / 300.0).toInt()),
                 additionalBars = if (isSeismic) listOf(
-                    BarLayout(barSelection.second, SEISMIC_MAX_BAR_SPACING, BarDirection.SHORT,
-                        span * 1.1, ceil(span / SEISMIC_MAX_BAR_SPACING).toInt())
+                    BarLayout(barSelection.second, seismicSpacing, BarDirection.SHORT,
+                        span * 1.1, ceil(span / seismicSpacing).toInt())
                 ) else emptyList()
             ),
             concreteVolume = span * 1000.0 * (ribAreaPerMeter + toppingAreaPerMeter) / 1e9,
@@ -782,7 +797,6 @@ class SBCAdvancedSlab {
             SlabType.Waffle(totalThickness, ribWidth, ribDepth, ribSpacing, shortSpan / 1000.0, longSpan / 1000.0, supportConditions), fcu, fy)
     }
 
-
     // ─────────────────────────────────────────────────────────────────────────
     // 6. SEISMIC PROVISIONS — SBC 304 §21
     // ─────────────────────────────────────────────────────────────────────────
@@ -808,6 +822,8 @@ class SBCAdvancedSlab {
         slabThickness: Double,
         span: Double
     ): SlabDesignResult {
+        // SBC 304-CR-18 24.3.2 on COVER_NORMAL: this path holds no exposure input.
+        val seismicSpacing = crackSpacingLimit(fy, COVER_NORMAL)
         // ── InputGuard (ADR-010) — SBC 304 ──
         InputGuard.notNull("designResult", designResult)
         InputGuard.positive("fy", fy)
@@ -842,9 +858,9 @@ class SBCAdvancedSlab {
 
         if (designResult.providedReinforcement < asSeismicMin) {
             // Upgrade to seismic minimum using Saudi bars
-            val newBar = selectSaudiBar(asSeismicMin, SEISMIC_MAX_BAR_SPACING, 100.0)
+            val newBar = selectSaudiBar(asSeismicMin, seismicSpacing, 100.0)
             val newAs = newBar.first * PI * newBar.second * newBar.second / 4.0
-            val newSpacing = min(designResult.barSpacing, SEISMIC_MAX_BAR_SPACING)
+            val newSpacing = min(designResult.barSpacing, seismicSpacing)
 
             warnings.add("SBC 304-21.5.2: Reinforcement increased for seismic: %.0f → %.0f mm²/m"
                 .format(designResult.providedReinforcement, newAs))
@@ -860,14 +876,14 @@ class SBCAdvancedSlab {
             )
         }
 
-        // SBC 304-21.5.3: Check maximum spacing
-        if (designResult.barSpacing > SEISMIC_MAX_BAR_SPACING) {
-            warnings.add("SBC 304-21.5.3: Spacing reduced from %.0f to %.0f mm for seismic"
-                .format(designResult.barSpacing, SEISMIC_MAX_BAR_SPACING))
+        // SBC 304-CR-18 24.3.2: Check maximum spacing
+        if (designResult.barSpacing > seismicSpacing) {
+            warnings.add("SBC 304-CR-18 24.3.2: Spacing reduced from %.0f to %.0f mm (the crack-control limit for this cover and fy)"
+                .format(designResult.barSpacing, seismicSpacing))
             return designResult.copy(
-                barSpacing = SEISMIC_MAX_BAR_SPACING,
+                barSpacing = seismicSpacing,
                 providedReinforcement = PI * designResult.barDiameter * designResult.barDiameter / 4.0 *
-                        1000.0 / SEISMIC_MAX_BAR_SPACING,
+                        1000.0 / seismicSpacing,
                 warnings = warnings,
                 codeNotes = codeNotes
             )
@@ -897,6 +913,8 @@ class SBCAdvancedSlab {
         seismicZone: String,
         exposure: ExposureClass = ExposureClass.NORMAL
     ): SlabDesignResult {
+        // SBC 304-CR-18 24.3.2 on the cover this exposure gives.
+        val seismicSpacing = crackSpacingLimit(fy, exposure.cover)
         // ── InputGuard (ADR-010) — SBC 304 ──
         InputGuard.positive("fy", fy)
         InputGuard.positive("slabThickness", slabThickness)
@@ -924,7 +942,7 @@ class SBCAdvancedSlab {
         // Ensure minimum
         val asMin = max(asRequired, MIN_REIN_RATIO * b * effectiveDepth)
 
-        val bar = selectSaudiBar(asMin, SEISMIC_MAX_BAR_SPACING, 100.0)
+        val bar = selectSaudiBar(asMin, seismicSpacing, 100.0)
         val asProvided = bar.first * PI * bar.second * bar.second / 4.0
 
         codeNotes.add("Zone %s (factor=%.2f): As_seismic = %.0f mm²/m"
@@ -934,7 +952,7 @@ class SBCAdvancedSlab {
             requiredReinforcement = asRequired,
             providedReinforcement = asProvided,
             barDiameter = bar.second,
-            barSpacing = min(SEISMIC_MAX_BAR_SPACING, 1000.0 * PI * bar.second * bar.second / 4.0 / asMin),
+            barSpacing = min(seismicSpacing, 1000.0 * PI * bar.second * bar.second / 4.0 / asMin),
             minThickness = span / 8.0,
             shearCapacity = 0.0,
             isSafe = asProvided >= asRequired,
@@ -964,6 +982,7 @@ class SBCAdvancedSlab {
         momentPerMeter: Double,
         effectiveDepth: Double,
         slabThickness: Double,
+        cover: Double,
         isSeismic: Boolean,
         warnings: MutableList<String>,
         codeNotes: MutableList<String>,
@@ -992,7 +1011,10 @@ class SBCAdvancedSlab {
         val asRequired = max(rhoFinal, rhoMin) * b * effectiveDepth
 
         // Select bar from Saudi market diameters
-        val maxSpacing = if (isSeismic) SEISMIC_MAX_BAR_SPACING
+        // SBC 304-CR-18 24.3.2 with Table 24.3.2: bonded reinforcement closest to the tension face is
+        // spaced not more than the lesser of 380(280/fs) - 2.5cc and 300(280/fs), where cc is the cover
+        // to that reinforcement, and fs is taken as (2/3)fy under 24.3.2.1.
+        val maxSpacing = if (isSeismic) crackSpacingLimit(fy, cover)
             else min(3.0 * slabThickness, 450.0)
         val bar = selectSaudiBar(asRequired, maxSpacing, 100.0)
         val barArea = PI * bar.second * bar.second / 4.0
@@ -1005,6 +1027,7 @@ class SBCAdvancedSlab {
             providedReinforcement = asProvided,
             barDiameter = bar.second,
             barSpacing = finalSpacing,
+            maxBarSpacing = maxSpacing,
             minThickness = 0.0,
             shearCapacity = 0.0,
             isSafe = discriminant > 0,
