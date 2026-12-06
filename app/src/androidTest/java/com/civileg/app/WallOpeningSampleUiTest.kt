@@ -12,10 +12,13 @@ import org.junit.Test
  *     factored, so the verdict is NOT_ASSESSED. The ratio those checks produced must be on screen.
  * B = same geometry, heavy factored load confirmed only by the number entered: a check fails, verdict FAIL. The
  *     ratio must be on screen.
- * C = the opening reaches the top of the wall (base 800 + height 2200 = wall 3000), so there is no lintel to
- *     section at all. Nothing is computed, so the page must say that in words and must not print 0% or a dash.
- *     The first run of this class used 2150, which leaves a 50 mm lintel: the engine sectioned it and printed
- *     2681%, so the case never reached the no-section path. 2200 is the input that does.
+ * C = the lintel above the opening is too shallow to hold the cover, the stirrups and half a bar, so the engine
+ *     has no section to design (ECPWallOpening.evaluate returns NO_SECTION when d = h - cover - sd - bd/2 <= 0).
+ *     Nothing is computed, so the page must say that in words and must not print 0% or a dash.
+ *     Two earlier inputs missed this state. 2150 leaves a 50 mm lintel, which the engine sectioned and printed
+ *     2681% for. 2200 is rejected before the engine runs: the guard requires base + height < wall height, and
+ *     800 + 2200 equals 3000, so the page shows "Opening must fit within wall height" instead. 2180 leaves a
+ *     20 mm lintel, and 20 - 25 - 8 - 12/2 = -19, which is the no-section path.
  *
  * This class is evidence, not a gate on the numbers: it dumps what the page shows in each state so the state can be
  * read, and it fails only when a state prints no ratio at all where one exists, or prints a number where none exists.
@@ -58,7 +61,7 @@ class WallOpeningSampleUiTest {
 
         k.step("C-nosection") {
             k.setField("Factored Load Above Opening incl. Self-weight (kN/m)", "20")
-            k.setField("Opening Height (mm)", "2200")
+            k.setField("Opening Height (mm)", "2180")
             design("c-nosection")
             val shown = percentagesIn()
             if (shown.any { it == "0%" }) {
