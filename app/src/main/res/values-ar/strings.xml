@@ -1557,6 +1557,8 @@
     <string name="steel_conn_slip_critical">الوصلة الانزلاقية (Slip-Critical)</string>
     <string name="steel_plate_thickness_hint">سماكة اللوحة (مم)</string>
     <string name="steel_fu_plate_hint">مقاومة الشد للوحة (MPa)</string>
+    <string name="steel_other_part_thickness_hint">سماكة الجزء الآخر المتصل (مم)</string>
+    <string name="steel_weld_joint">نوع الوصلة</string>
     <string name="steel_friction_class">فئة الاحتكاك</string>
     <string name="steel_double_shear">قص مزدوج</string>
     <string name="steel_detailed_checks">الفحوصات التفصيلية</string>
@@ -1566,6 +1568,8 @@
     <string name="steel_code_notes">ملاحظات الكود</string>
     <string name="steel_calculation_formulas">الصيغ الحسابية</string>
     <string name="steel_weld_throat_area">مساحة الحلق</string>
+    <string name="steel_weld_min_size_required">الحد الأدنى لحجم اللحام (Table 9.6)</string>
+    <string name="steel_weld_capacity_withheld">حجم اللحام أقل من الحد الأدنى في Table 9.6، فلا تُطبع مقاومة</string>
     <string name="steel_weld_electrode">نوع القطب</string>
     
     <!-- Stage 1: Structural Visualization -->
@@ -2626,7 +2630,7 @@
     <string name="column_inclination_row">الميل عن الرأسي</string>
     <string name="column_axis_length_row">طول العنصر على محوره</string>
     <string name="column_shear_on_axis_row">القص من الحمل الرأسي</string>
-    <string name="column_shear_not_designed">غير مصمم: الكانات الموضحة أدناه ليست ناتجة عن هذا القص. يحكم البند 4-2-4 حالة حد المقاومة القصوى في القص، مع معامل الضغط المحوري δc بالمعادلة [4-31]، ص 4-21.</string>
+    <string name="column_shear_not_designed">غير مصمم: الكانات الموضحة أدناه ليست ناتجة عن هذا القص. يحكم البند 4-2-4 حالة حد المقاومة القصوى في القص، مع معامل الضغط المحوري δc بالمعادلة [4-31].</string>
     <string name="column_stirrups_not_shear_designed">الكانات - من قواعد الأعمدة، وليست من القص أعلاه</string>
     <string name="column_shear_q_u">q_u = Q_u/(b·d) [4-24]</string>
     <string name="column_shear_q_cu">q_cu للخرسانة مع معامل الضغط [4-30، 4-31]</string>
@@ -2647,7 +2651,7 @@
     <string name="column_detailing_tie_elsewhere">تباعد الكانات في باقي ارتفاع العمود</string>
     <string name="column_detailing_splice">وصلات التراكب</string>
     <string name="column_detailing_splice_none">غير مسموح بها في العمود المائل: الأسياخ كاملة الطول. اشتراط المشروع، وليس بندًا من الكود.</string>
-    <string name="column_detailing_note">قيم L0 وتباعد الكانات مقروءة من صفحة الكود: 6-8-1-3 (و) ص 6-80 و 6-8-2-2-6 (أ) ص 6-84. Ho هو الارتفاع الخالص للعمود (6-4-5-1، ص 6-44)، والكود يعرّفه بين العناصر المقيدة لعمود رأسي ولا ينص على محور مائل، لذلك يؤخذ Ho هنا على محور العنصر، %1$s مم، وليس الارتفاع الرأسي الخالص.</string>
+    <string name="column_detailing_note">قيم L0 وتباعد الكانات مقروءة من صفحة الكود: 6-8-1-3 (و) و 6-8-2-2-6 (أ). Ho هو الارتفاع الخالص للعمود (6-4-5-1)، والكود يعرّفه بين العناصر المقيدة لعمود رأسي ولا ينص على محور مائل، لذلك يؤخذ Ho هنا على محور العنصر، %1$s مم، وليس الارتفاع الرأسي الخالص.</string>
     <string name="column_not_permitted_tag">غير مسموح</string>
     <string name="column_applied_mxmy">العزمان المطبقان Mx / My</string>
     <string name="column_cost_unavailable">غير متاح (لا يوجد أساس سعر)</string>
@@ -3281,6 +3285,18 @@
     <string name="beam_cut_support">قطاع 1-1 (عند الركيزة)</string>
     <string name="beam_cut_mid">قطاع 2-2 (منتصف البحر)</string>
     <string name="beam_cut_same_bars">الحديد الطولي واحد في القطاعين (مجموعة تسليح واحدة)، والاختلاف في مسافة الكانات فقط.</string>
+    <string name="beam_cut_bent_bars">الحديد المكسح (علامة 4) يرتفع من الطبقة السفلية بين المسند ومنتصف البحر، فيظهر في قطاع المسند عدد أقل من الحديد السفلي والمكسح في الأعلى.</string>
+    <string name="beam_bent_title">الحديد المكسح</string>
+    <string name="beam_bent_bars_format">%1$d × Ø%2$d بزاوية %3$d°</string>
+    <string name="beam_bent_crossing_format">يقطع منتصف العمق على بعد %1$s مم من محور المسند</string>
+    <string name="beam_bent_shear_label">القص الذي يتحمله الحديد المكسح (عند كل مسند)</string>
+    <string name="beam_bent_shear_format">%1$.1f kN</string>
+    <string name="beam_bent_cap_note">الحد الأقصى في الكود لقص الحديد المكسح هو الذي يحكم هذه القيمة.</string>
+    <string name="beam_bent_anchorage_label">الإرساء المطلوب بعد محور المسند</string>
+    <string name="beam_bent_anchorage_format">%1$d مم</string>
+    <string name="beam_bent_stirrups_note">لا تُخفَّض الكانات بسبب الحديد المكسح. الزاوية (45°) اختيار التطبيق، والكود يسمح بـ 30° أو أكثر.</string>
+    <string name="beam_bent_none">لا يُكسَّح أي سيخ: وفق الكود لا يوجد سيخ سفلي متاح للتكسيح (يبقى الثلث وسيخان على الأقل مستقيمين، ويجب أن يتحمل الباقي العزم، والمسافة لا تزيد على d).</string>
+    <string name="beam_bent_not_applicable">يُحدَّد الحديد المكسح للكمرة البسيطة الارتكاز تحت حمل منتظم فقط.</string>
     <string name="column_view_all">الكل</string>
     <string name="column_view_side">منظور</string>
     <string name="column_view_section">قطاع</string>

@@ -29,6 +29,7 @@ import com.civileg.app.domain.FlatSlabResult
 import com.civileg.app.domain.PileInput
 import com.civileg.app.domain.PileDesignResult
 import com.civileg.app.domain.calculations.ecp.ECPSlab
+import com.civileg.app.domain.calculations.ecp.EcpWeldJoint
 import com.civileg.app.domain.calculations.ecp.SteelConnectionDesign
 import com.civileg.app.domain.calculations.ecp.SteelDesignEngine
 import com.civileg.app.domain.calculations.sbc.SBCSteelDesignEngine
@@ -64,6 +65,9 @@ class CalculatorEngine @Inject constructor(
             
         fun toDomain(): SupportCondition = when(this) {
             CANTILEVER -> SupportCondition.CANTILEVER
+            // One end fixed and one end hinged is continuous at one end only, which Table 9.3.1.1
+            // gives its own row for. It used to fall into the simply supported row below.
+            FIXED_HINGED -> SupportCondition.ONE_END_CONTINUOUS
             else -> SupportCondition.SIMPLY_SUPPORTED
         }
     }
@@ -188,7 +192,9 @@ class CalculatorEngine @Inject constructor(
         val warnings: List<String> = emptyList(),
         val codeNotes: List<String> = emptyList(),
         val shearCodeReview: @RawValue BeamShearCodeReview.Review? = null,
-        val codeAcceptanceComplete: Boolean = false
+        val codeAcceptanceComplete: Boolean = false,
+        /** Bent-up bars of a simply supported beam, placed by code rules; stirrups above are NOT reduced for them. */
+        val bentUp: com.civileg.app.domain.calculations.beam.BeamBentUpBars.Result? = null
     ) : Parcelable
 
     @Parcelize
@@ -1263,7 +1269,7 @@ class CalculatorEngine @Inject constructor(
         // ── Slenderness (ECP 203-2025 6-4-4 / 6-4-5) ──
         // ACI 318 §6.2.5 / SBC 304 keep their own limit, 22, and their own k = 1.0 assumption (see the magnifier below).
         val minDimension = if (isCircular) width else min(width, depth)
-        // ECP is compared on the code's own definitions (6-4-4, printed p.6-42): lambda_t = He/t with t the SMALLER side of
+        // ECP is compared on the code's own definitions (6-4-4): lambda_t = He/t with t the SMALLER side of
         // a rectangular section (the weaker axis governs), lambda_D = He/D for a circular one. lambda_i (He/i, general
         // sections) is not used and nothing is converted between definitions.
         val radiusOfGyration = if (domainCode == DesignCode.ECP) minDimension else minDimension / sqrt(12.0)
@@ -1278,7 +1284,7 @@ class CalculatorEngine @Inject constructor(
         // printed on that basis and the warning says, in plain words, that the bracing condition and the end condition were
         // not entered.
         val bracedAssumed = bracing != ColumnBracing.Unbraced
-        // He from Eq 6-33 (braced) / 6-34 (unbraced), Ho the CLEAR height (6-4-5-1, printed p.6-44), alpha clamped to 1..10.
+        // He from Eq 6-33 (braced) / 6-34 (unbraced), Ho the CLEAR height (6-4-5-1), alpha clamped to 1..10.
         // Without both inputs the design still runs, on He = Ho: the braced end of the range, and the length this engine
         // used when bracing was not an input at all. The warning below states that in plain words.
         val effectiveLengthMm = if (domainCode == DesignCode.ECP && slendernessAssessed) {
@@ -2094,6 +2100,22 @@ class CalculatorEngine @Inject constructor(
             DesignCode.ACI -> "${code.version} §9"
             DesignCode.SBC -> "${code.version} §9"
         }
+        // Bent-up bars: only a simply supported beam under the uniform load the page itself computed.
+        val bentUp = if (supportType == SupportType.HINGED_HINGED && customMoment == null && customShear == null) {
+            val nBottom = bottomRes.numberOfBars
+            val dBottom = bottomRes.barDiameter
+            if (nBottom >= 1 && dBottom > 0.0) {
+                com.civileg.app.domain.calculations.beam.BeamBentUpBars.design(
+                    com.civileg.app.domain.calculations.beam.BeamBentUpBars.Input(
+                        code = code, fcu = fcu, fy = fy, b = width, h = height, d = effectiveDepth,
+                        cover = cover, stirrupDia = stirrupDia, barDia = dBottom, bottomBars = nBottom,
+                        wu = wu, spanM = span,
+                        developmentLengthMm = beamEngine.calculateDevelopmentLength(dBottom, fy, fcu, BarLocation.TOP, CoatingType.UNCOATED)
+                    )
+                )
+            } else null
+        } else com.civileg.app.domain.calculations.beam.BeamBentUpBars.notApplicable("Bent-up bars are placed for a simply supported beam under uniform load only.")
+
         val steps = listOf(
             CalculationStep(
                 stepNumber = 1, title = "Ultimate Load",
@@ -2190,7 +2212,8 @@ class CalculatorEngine @Inject constructor(
             neutralAxisDepth = if (topMoment >= bottomMoment) topRes.neutralAxisDepth else bottomRes.neutralAxisDepth,
             warnings = warnings,
             codeNotes = codeNotes,
-            calculationSteps = steps
+            calculationSteps = steps,
+            bentUp = bentUp
         )
     }
 
@@ -2341,7 +2364,7 @@ class CalculatorEngine @Inject constructor(
             val longSpan = longM * 1000.0
             // kN/m² — D+L factored per code — P4-4: driven by CodeProvisions (§9.38)
             val prov = CodeProvisions.forCode(domainCode)
-            val wu = prov.loadFactorDead * deadLoad + prov.loadFactorLive * liveLoad    // من CodeProvisions — ECP 203-2025 3-2-1-1 (printed p.3-2) / ACI,SBC §5.3.1
+            val wu = prov.loadFactorDead * deadLoad + prov.loadFactorLive * liveLoad    // من CodeProvisions — ECP 203-2025 3-2-1-1 / ACI,SBC §5.3.1
             val isTwoWay = longM <= 2.0 * shortM
 
             val mainRes: SlabDesignResult
@@ -3726,7 +3749,20 @@ class CalculatorEngine @Inject constructor(
         )
     }
 
-    fun calculateWeldCapacity(size: Double, length: Double, electrode: ElectrodeType, code: DesignCode): Double {
+    /**
+     * Fillet weld capacity in kN for the selected code.
+     *
+     * ACI and SBC use the AISC 360 J2 form. ECP uses ECP 205 LRFD Eq 9.7, which is read on the base metal Fu, so
+     * [baseMetalFuMpa] is required for ECP and the joint type decides whether Eq 9.6 applies (9.6.3 f, g).
+     */
+    fun calculateWeldCapacity(
+        size: Double,
+        length: Double,
+        electrode: ElectrodeType,
+        code: DesignCode,
+        baseMetalFuMpa: Double? = null,
+        joint: EcpWeldJoint = EcpWeldJoint.LAP
+    ): Double {
         InputGuard.positive("size", size)
         InputGuard.positive("length", length)
         InputGuard.notNull("electrode", electrode)
@@ -3734,7 +3770,18 @@ class CalculatorEngine @Inject constructor(
         return when (code) {
             DesignCode.ACI -> AISCSteelDesignEngine().calculateFilletWeldCapacity(size, length, electrode)
             DesignCode.SBC -> SBCSteelDesignEngine().calculateFilletWeldCapacity(size, length, electrode)
-            DesignCode.ECP -> SteelConnectionDesign().calculateFilletWeldCapacity(size, length, electrode)
+            DesignCode.ECP -> {
+                val fu = requireNotNull(baseMetalFuMpa) { "ECP weld capacity needs the base metal Fu of Eq 9.7" }
+                InputGuard.positive("baseMetalFuMpa", fu)
+                SteelConnectionDesign().designEcpWeldedConnection(
+                    weldType = WeldType.FILLET,
+                    weldSize = size,
+                    weldLength = length,
+                    electrodeType = electrode,
+                    baseMetalFuMpa = fu,
+                    joint = joint
+                ).capacity
+            }
         }
     }
 

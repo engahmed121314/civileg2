@@ -7,16 +7,16 @@ import kotlinx.parcelize.Parcelize
  * Seismic detailing of a column's ends, to ECP 203/2025 6-8-1-3 (و) and 6-8-2-2-6 (أ), printed pages 6-80 and 6-84.
  *
  *  - Critical length L0 = the largest of Ho/6, the larger section dimension, and 500 mm, measured from the
- *    beam-column interface at each end of the column.                            6-8-1-3 (و), p. 6-80
+ *    beam-column interface at each end of the column.                            6-8-1-3 (و)
  *  - Tie spacing inside the critical region so = the smallest of
  *      8 x the smallest longitudinal bar (f_y 420) or 6 x it (f_y 500),
  *      24 x the tie diameter,
  *      half the smaller section dimension,
- *      150 mm.                                                                  6-8-2-2-6 (أ), p. 6-84
+ *      150 mm.                                                                  6-8-2-2-6 (أ)
  *  - The first tie sits so/2 from the beam-column interface, and the rest of the column carries ties at not more
- *    than 2·so and not more than 200 mm.                                        6-8-2-2-6 (أ), p. 6-84
+ *    than 2·so and not more than 200 mm.                                        6-8-2-2-6 (أ)
  *
- * Ho is the CLEAR height of the column (6-4-5-1, p. 6-44). For an inclined member the code defines neither Ho nor L0
+ * Ho is the CLEAR height of the column (6-4-5-1). For an inclined member the code defines neither Ho nor L0
  * along an inclined axis; this object takes Ho along the member axis, which is the same assumption the slenderness row
  * prints (CO-12), and the page says so wherever these numbers appear.
  *
@@ -67,7 +67,7 @@ object InclinedColumnDetailing {
         )
         val (basis, criticalLength) = candidates.maxByOrNull { it.second }!!
 
-        // 6-8-2-2-6 (أ), p. 6-84: 8 x the smallest longitudinal bar for a 420 grade, 6 x for a 500 grade. The clause
+        // 6-8-2-2-6 (أ): 8 x the smallest longitudinal bar for a 420 grade, 6 x for a 500 grade. The clause
         // gives no value for a grade between the two; the smaller coefficient is taken there, which is the safe side.
         // That choice is a reading, not a value read off the page.
         val barCoefficient = when {

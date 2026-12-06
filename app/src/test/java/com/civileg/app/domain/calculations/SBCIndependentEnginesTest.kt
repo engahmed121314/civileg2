@@ -47,14 +47,18 @@ class SBCIndependentEnginesTest {
 
     @Test
     fun `SBCBeam flexure - narrow beam in seismic zone triggers warning`() {
+        // 18.6.2.1(b) limits bw to the lesser of 0.3h and 250 mm, so whether 200 mm is narrow depends on the
+        // depth. This case is h 700, where 0.3h = 210 mm, so 200 mm is below the limit and the warning must
+        // fire. The case this test used to carry, 200 mm at h 550, is permitted by the clause (0.3h = 165 mm):
+        // the engine's flat 250 mm check warned there wrongly, and the test was asserting that bug.
         val beam = SBCBeam()
         val result = beam.calculateFlexureReinforcement(
-            fcu = 30.0, fy = 420.0, width = 200.0, effectiveDepth = 500.0,
-            totalDepth = 550.0, designMoment = 150.0,
+            fcu = 30.0, fy = 420.0, width = 200.0, effectiveDepth = 640.0,
+            totalDepth = 700.0, designMoment = 150.0,
             loadCombination = LoadCombination.DEAD_LIVE_EARTHQUAKE
         )
-        val hasWidthWarning = result.warnings.any { it.contains("250") || it.contains("عرض") }
-        assertTrue("Narrow beam in seismic zone should trigger width warning", hasWidthWarning)
+        val hasWidthWarning = result.warnings.any { it.contains("18.6.2.1(b)") }
+        assertTrue("200 mm at h 700 is below the 210 mm limit of 18.6.2.1(b)", hasWidthWarning)
     }
 
     @Test

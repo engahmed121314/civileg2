@@ -455,7 +455,41 @@ data class FrameAnalysisResult(
     val loadEnvelopes: List<MemberForceEnvelope> = emptyList()
 ) : Parcelable {
     val hasResults: Boolean get() = isSolved && errorMessage == null
+
+    /**
+     * The verdict a saved record may carry, derived from the members that were designed. SAFE needs at least one
+     * designed member and every designed member assessed and safe; one unsafe member makes it UNSAFE, and a member with
+     * no design (a column whose direction could not be formed, say) makes it NOT_ASSESSED rather than safe or failed.
+     * Nothing here is a placeholder: a record with no member designs has no verdict.
+     */
+    fun frameVerdict(): FrameVerdict {
+        if (concreteDesignResults.isEmpty() && steelDesignResults.isEmpty()) return FrameVerdict.NOT_ASSESSED
+        // A column with no design carries isSafe = false because nothing was designed, so it is counted as unassessed,
+        // never as a failure: only a member that was assessed and failed makes the record unsafe.
+        val unassessed = concreteDesignResults.any { it.column != null && !it.column.assessed }
+        val unsafe = concreteDesignResults.any { cr -> (cr.column == null || cr.column.assessed) && !cr.isSafe } ||
+            steelDesignResults.any { !it.isSafe }
+        return when {
+            unsafe -> FrameVerdict.UNSAFE
+            unassessed -> FrameVerdict.NOT_ASSESSED
+            else -> FrameVerdict.SAFE
+        }
+    }
+
+    /** The largest utilization any designed member reported, or null when no member reported one. */
+    fun maxMemberUtilization(): Double? {
+        val concrete = concreteDesignResults.flatMap { cr ->
+            val col = cr.column
+            if (col != null && col.assessed) listOf(col.pmUtilization, col.axialUtilization, col.shearUtilization)
+            else listOf(cr.momentUtilization, cr.shearUtilization)
+        }
+        val steel = steelDesignResults.map { it.combinedUtilization }
+        return (concrete + steel).filter { it.isFinite() }.maxOrNull()
+    }
 }
+
+/** The three states a saved frame record can be in. There is no fourth: an unrun check is NOT_ASSESSED, never safe. */
+enum class FrameVerdict { SAFE, UNSAFE, NOT_ASSESSED }
 
 /**
  * مغلف القوى الداخلية لعضو واحد عبر جميع توافيق الأحمال (C9)

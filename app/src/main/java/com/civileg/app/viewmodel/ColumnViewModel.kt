@@ -681,7 +681,7 @@ class ColumnViewModel @Inject constructor(
                 } else {
                     val d = res.shearDesign
                     if (d == null) {
-                        "${String.format("%.1f", res.shearOnAxisKn)} kN - NOT DESIGNED: the stirrups are not checked against it (ECP 203/2025 4-2-4 with the axial compression factor of Eq [4-31], p. 4-21)"
+                        "${String.format("%.1f", res.shearOnAxisKn)} kN - NOT DESIGNED: the stirrups are not checked against it (ECP 203/2025 4-2-4 with the axial compression factor of Eq [4-31])"
                     } else {
                         val verdict = when (d.verdict) {
                             com.civileg.app.domain.calculations.column.EcpColumnShear.Verdict.CONCRETE_ALONE -> "concrete alone carries it, minimum ties of 4-2-4-1-6"
@@ -733,17 +733,17 @@ class ColumnViewModel @Inject constructor(
                         com.civileg.app.domain.calculations.column.InclinedColumnDetailing.CriticalBasis.SECTION_SIDE -> "the larger section side"
                         com.civileg.app.domain.calculations.column.InclinedColumnDetailing.CriticalBasis.FIVE_HUNDRED_MM -> "the 500 mm floor"
                     }
-                    resultsMap["Critical length L0 at each end [6-8-1-3 (w), p. 6-80]"] =
+                    resultsMap["Critical length L0 at each end [6-8-1-3 (w)]"] =
                         "${String.format("%.1f", d.criticalLengthMm)} mm, governed by $basis"
-                    resultsMap["Tie spacing in the critical region [6-8-2-2-6 (a), p. 6-84]"] =
+                    resultsMap["Tie spacing in the critical region [6-8-2-2-6 (a)]"] =
                         "${String.format("%.1f", d.tieSpacingCriticalMm)} mm"
                     resultsMap["First tie from the beam-column face"] = "${String.format("%.1f", d.firstTieFromFaceMm)} mm"
                     resultsMap["Tie spacing over the rest of the member"] = "${String.format("%.1f", d.tieSpacingElsewhereMm)} mm"
                     resultsMap["Lap splices"] = if (d.lapSplicesPermitted) "permitted" else
                         "not permitted in an inclined column: full-length bars (project requirement, no clause number)"
                     resultsMap["Detailing basis"] =
-                        "ECP 203/2025 6-8-1-3 (w) p. 6-80 and 6-8-2-2-6 (a) p. 6-84, read on the page. Ho is taken along the member axis, " +
-                        "${String.format("%.1f", res.axisLengthMm)} mm: 6-4-5-1 (p. 6-44) defines Ho between the restraining members of a vertical column, and the code does not define it for an inclined axis."
+                        "ECP 203/2025 6-8-1-3 (w) and 6-8-2-2-6 (a), read on the page. Ho is taken along the member axis, " +
+                        "${String.format("%.1f", res.axisLengthMm)} mm: 6-4-5-1 defines Ho between the restraining members of a vertical column, and the code does not define it for an inclined axis."
                 }
                 res.momentBasisNote?.let { resultsMap["Moment capacity basis"] = it }
                 val safetyChecks = res.safetyChecks.map { chk ->
