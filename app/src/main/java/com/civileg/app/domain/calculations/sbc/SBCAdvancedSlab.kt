@@ -13,7 +13,8 @@ import kotlin.math.*
  * - f'c = 0.8 x fcu (cube-to-cylinder, same as ACI 318)
  * - Enhanced cover requirements for hot/arid climate
  * - Saudi market bar diameters: 14, 16, 20, 25, 32 mm
- * - Seismic requirements per SBC 304 Section 21
+ * - Seismic requirements per SBC 304-CR-2018 Chapter 18: 18.12 for a slab acting as a diaphragm,
+ *   18.14 for a member not designated as part of the seismic-force-resisting system
  * - Hot climate crack width and deflection factors
  *
  * المراجع:
@@ -51,9 +52,15 @@ class SBCAdvancedSlab {
         private const val HOT_CLIMATE_CRACK_WIDTH_FACTOR = 1.25  // 25% increase for thermal cycling
         private const val HOT_CLIMATE_SHRINKAGE_FACTOR = 1.20    // 20% increase for shrinkage
 
-        // SBC 304 Seismic (Section 21) minimum reinforcement ratios
-        private const val SEISMIC_MIN_REIN_RATIO = 0.0025         // SBC 304-21.5.2
-        private const val SEISMIC_MAX_BAR_SPACING = 200.0         // mm, SBC 304-21.5.3
+        // SBC 304-CR-2018 18.12.7.1: the minimum reinforcement ratio for diaphragms follows 24.4, and
+        // reinforcement spacing each way in floor or roof systems shall not exceed 450 mm.
+        private const val SEISMIC_MAX_BAR_SPACING = 450.0         // mm, SBC 304-CR-2018 18.12.7.1
+
+        /** SBC 304-CR-2018 24.4 (Table 24.4.3.2) shrinkage and temperature ratio of the GROSS area, which
+         *  18.12.7.1 makes the diaphragm minimum: 0.0020 for fy below 420, otherwise the greater of
+         *  0.0018 x 420/fy and 0.0014. */
+        fun diaphragmMinRatio(fy: Double): Double =
+            if (fy < 420.0) 0.0020 else maxOf(0.0018 * 420.0 / fy, 0.0014)
 
         // SBC 304 Flat plate minimum thickness (mm) — Table 8.3.1.1
         private const val FLAT_PLATE_MIN_THICKNESS = 200.0
@@ -68,11 +75,6 @@ class SBCAdvancedSlab {
         private const val FIRE_1HR_MIN_THICKNESS = 150.0
         private const val FIRE_2HR_MIN_THICKNESS = 200.0
 
-        // SBC 304 Section 21 seismic zone classifications (Saudi)
-        private const val SEISMIC_ZONE_A_FACTOR = 0.10  // Low seismicity
-        private const val SEISMIC_ZONE_B_FACTOR = 0.20  // Moderate
-        private const val SEISMIC_ZONE_C_FACTOR = 0.30  // High
-        private const val SEISMIC_ZONE_D_FACTOR = 0.40  // Very high (western Saudi)
     }
 
     /**
@@ -158,7 +160,7 @@ class SBCAdvancedSlab {
      * @param columnSize Column side dimension (mm) — assumed square
      * @param totalLoad Factored total load (kN/m²)
      * @param exposure Exposure class for cover determination
-     * @param isSeismic Whether seismic provisions apply (SBC §21)
+     * @param isSeismic Whether seismic provisions apply (SBC 304-CR-2018 Chapter 18)
      * @param fireRatingHours Fire resistance in hours (0 = not required)
      */
     fun designFlatPlate(
@@ -776,18 +778,17 @@ class SBCAdvancedSlab {
 
 
     // ─────────────────────────────────────────────────────────────────────────
-    // 6. SEISMIC PROVISIONS — SBC 304 §21
+    // 6. SEISMIC PROVISIONS — SBC 304-CR-2018 Chapter 18
     // ─────────────────────────────────────────────────────────────────────────
 
     /**
      * تطبيق متطلبات الزلازل على البلاطة (Seismic Provisions for Slabs)
-     * SBC 304 Section 21 (equivalent to ACI 18 with Saudi modifications)
+     * SBC 304-CR-2018 Chapter 18 (earthquake-resistant structures).
      *
      * When seismic load is active:
-     * - Minimum reinforcement ratio increases to 0.0025 (SBC 304-21.5.2)
-     * - Maximum bar spacing reduces to 200 mm (SBC 304-21.5.3)
-     * - Additional top reinforcement at supports for moment reversal
-     * - Bottom reinforcement must extend into supports
+     * - Minimum reinforcement ratio follows 24.4, on the gross area (18.12.7.1 with Table 24.4.3.2)
+     * - Bar spacing each way in a floor or roof system is limited to 450 mm (18.12.7.1)
+     * - Top reinforcement at supports for moment reversal
      *
      * @param seismicZone SBC seismic zone (A, B, C, D)
      * @param designResult Existing non-seismic design result to modify
@@ -808,29 +809,25 @@ class SBCAdvancedSlab {
 
         val warnings = designResult.warnings.toMutableList()
         val codeNotes = designResult.codeNotes.toMutableList()
-        codeNotes.add("SBC 304 §21: Seismic Provisions Applied")
+        codeNotes.add("SBC 304-CR-2018 Chapter 18: seismic provisions applied (18.12 diaphragm, 18.14 member outside the SFRS)")
         codeNotes.add(String.format("Seismic Zone: %s", seismicZone))
 
-        val zoneFactor = when (seismicZone.uppercase()) {
-            "A" -> SEISMIC_ZONE_A_FACTOR
-            "B" -> SEISMIC_ZONE_B_FACTOR
-            "C" -> SEISMIC_ZONE_C_FACTOR
-            "D" -> SEISMIC_ZONE_D_FACTOR
-            else -> {
-                warnings.add(String.format("SBC 304 §21: Unknown seismic zone '%s' — defaulting to Zone A", seismicZone))
-                SEISMIC_ZONE_A_FACTOR
-            }
+        // SBC 304-CR-2018 Chapter 18 gates on the seismic design category, not on a zone factor. The
+        // A-D label is the user's input and is recorded as such; no factor is derived from it or printed,
+        // because a factor on a sheet that scales nothing reads as load-bearing to whoever checks it.
+        if (seismicZone.uppercase() !in setOf("A", "B", "C", "D")) {
+            warnings.add(String.format("Unknown seismic zone '%s' — SBC 304-CR-2018 Chapter 18 does not define one, so no zone-dependent value is applied", seismicZone))
         }
 
-        // SBC 304-21.5.2: Minimum reinforcement ratio for seismic
-        val seismicMinRatio = max(SEISMIC_MIN_REIN_RATIO, 0.25 * sqrt(fcPrime) / fy)
-        codeNotes.add("SBC 304-21.5.2: Seismic min ρ = %.4f (Zone factor = %.2f)"
-            .format(seismicMinRatio, zoneFactor))
+        // SBC 304-CR-2018 18.12.7.1: the diaphragm minimum reinforcement ratio follows 24.4, on the
+        // GROSS area (Table 24.4.3.2). The beam As,min term of 9.6.1.2 is not a slab-diaphragm rule and
+        // is not applied here.
+        val seismicMinRatio = diaphragmMinRatio(fy)
+        codeNotes.add("SBC 304-CR-2018 18.12.7.1 with 24.4 (Table 24.4.3.2): diaphragm min rho = %.4f on the gross area (zone '%s' recorded, no factor applied)"
+            .format(seismicMinRatio, seismicZone))
 
-        // Check if existing reinforcement meets seismic minimum
         val b = 1000.0
-        val effectiveDepth = slabThickness - COVER_NORMAL - 8.0
-        val asSeismicMin = seismicMinRatio * b * effectiveDepth
+        val asSeismicMin = seismicMinRatio * b * slabThickness
 
         if (designResult.providedReinforcement < asSeismicMin) {
             // Upgrade to seismic minimum using Saudi bars
@@ -838,7 +835,7 @@ class SBCAdvancedSlab {
             val newAs = newBar.first * PI * newBar.second * newBar.second / 4.0
             val newSpacing = min(designResult.barSpacing, SEISMIC_MAX_BAR_SPACING)
 
-            warnings.add("SBC 304-21.5.2: Reinforcement increased for seismic: %.0f → %.0f mm²/m"
+            warnings.add("SBC 304-CR-2018 18.12.7.1 / 24.4: reinforcement increased to the diaphragm minimum: %.0f → %.0f mm²/m"
                 .format(designResult.providedReinforcement, newAs))
             codeNotes.add("Seismic upgrade: %d×Φ%.0f mm @ %.0f mm"
                 .format(newBar.first, newBar.second, newSpacing))
@@ -852,9 +849,9 @@ class SBCAdvancedSlab {
             )
         }
 
-        // SBC 304-21.5.3: Check maximum spacing
+        // SBC 304-CR-2018 18.12.7.1: spacing each way in floor or roof systems shall not exceed 450 mm
         if (designResult.barSpacing > SEISMIC_MAX_BAR_SPACING) {
-            warnings.add("SBC 304-21.5.3: Spacing reduced from %.0f to %.0f mm for seismic"
+            warnings.add("SBC 304-CR-2018 18.12.7.1: spacing reduced from %.0f to %.0f mm (450 mm limit for floor and roof systems)"
                 .format(designResult.barSpacing, SEISMIC_MAX_BAR_SPACING))
             return designResult.copy(
                 barSpacing = SEISMIC_MAX_BAR_SPACING,
@@ -865,19 +862,18 @@ class SBCAdvancedSlab {
             )
         }
 
-        // SBC 304-21.5.4: Bottom bars must extend into support by ld
-        val db = designResult.barDiameter
-        val ldSeismic = max(12.0 * db, (fy * db) / (1.1 * sqrt(fcPrime)) * 20.0 / 25.0)
-        val minExtension = max(ldSeismic, span / 4.0)
-        codeNotes.add("SBC 304-21.5.4: Bottom bar min extension into support = %.0f mm"
-            .format(minExtension))
+        // The 21.5.4 rule this path used to apply - bottom bars extended into the support by at least
+        // span/4 - has no SBC 304-CR-2018 clause behind it. 18.12.8.1 sends diaphragm flexure to Chapter 12
+        // and development is Chapter 25; no seismic clause sets a span/4 extension for a slab. It is
+        // removed rather than left citing a number the code does not contain.
+        codeNotes.add("SBC 304-CR-2018 18.12.8.1: diaphragm flexure is designed per Chapter 12; bar development is Chapter 25. No seismic clause sets a span/4 bottom-bar extension, so none is applied.")
 
         return designResult.copy(warnings = warnings, codeNotes = codeNotes)
     }
 
     /**
      * حساب التسليح الإضافي للزلازل (Additional seismic reinforcement)
-     * Per SBC 304 §21.5 — top reinforcement at supports for moment reversal
+     * Per SBC 304-CR-2018 18.12.7.1 with 24.4 — top reinforcement at supports for moment reversal
      *
      * @return Additional reinforcement area (mm²/m) required for seismic
      */
@@ -896,22 +892,22 @@ class SBCAdvancedSlab {
 
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
-        codeNotes.add("SBC 304 §21.5: Seismic Top Reinforcement Calculation")
+        codeNotes.add("SBC 304-CR-2018 18.12.7.1 with 24.4: top reinforcement at supports")
 
-        val zoneFactor = when (seismicZone.uppercase()) {
-            "A" -> SEISMIC_ZONE_A_FACTOR
-            "B" -> SEISMIC_ZONE_B_FACTOR
-            "C" -> SEISMIC_ZONE_C_FACTOR
-            "D" -> SEISMIC_ZONE_D_FACTOR
-            else -> SEISMIC_ZONE_A_FACTOR
+        // SBC 304-CR-2018 Chapter 18 gates on the seismic design category, not on a zone factor. The
+        // A-D label is the user's input and is recorded as such; no factor is derived from it or printed,
+        // because a factor on a sheet that scales nothing reads as load-bearing to whoever checks it.
+        if (seismicZone.uppercase() !in setOf("A", "B", "C", "D")) {
+            warnings.add(String.format("Unknown seismic zone '%s' — SBC 304-CR-2018 Chapter 18 does not define one, so no zone-dependent value is applied", seismicZone))
         }
 
         val effectiveDepth = slabThickness - exposure.cover - 8.0
         val b = 1000.0
 
-        // SBC 304-21.5.2: Min reinforcement for seismic
-        val rhoSeismic = max(SEISMIC_MIN_REIN_RATIO, 0.25 * sqrt(fcPrime) / fy)
-        val asRequired = rhoSeismic * b * effectiveDepth * zoneFactor / SEISMIC_ZONE_B_FACTOR
+        // SBC 304-CR-2018 18.12.7.1 with 24.4: the diaphragm minimum on the gross area. No clause scales
+        // slab reinforcement by a zone factor, so the former zone scaling is gone.
+        val rhoSeismic = diaphragmMinRatio(fy)
+        val asRequired = rhoSeismic * b * slabThickness
 
         // Ensure minimum
         val asMin = max(asRequired, MIN_REIN_RATIO * b * effectiveDepth)
@@ -919,8 +915,7 @@ class SBCAdvancedSlab {
         val bar = selectSaudiBar(asMin, SEISMIC_MAX_BAR_SPACING, 100.0)
         val asProvided = bar.first * PI * bar.second * bar.second / 4.0
 
-        codeNotes.add("Zone %s (factor=%.2f): As_seismic = %.0f mm²/m"
-            .format(seismicZone, zoneFactor, asMin))
+        codeNotes.add("Zone %s: As_seismic = %.0f mm²/m".format(seismicZone, asMin))
 
         return SlabDesignResult(
             requiredReinforcement = asRequired,
@@ -973,9 +968,9 @@ class SBCAdvancedSlab {
             0.025
         }
 
-        // Minimum reinforcement (SBC 304-8.4)
+        // Minimum reinforcement (SBC 304-8.4; seismic minimum per 18.12.7.1 with 24.4)
         val rhoMin = if (isSeismic) {
-            max(SEISMIC_MIN_REIN_RATIO, 0.25 * sqrt(fcPrime) / fy)
+            diaphragmMinRatio(fy)
         } else {
             max(MIN_REIN_RATIO, 0.25 * sqrt(fcPrime) / fy)
         }
