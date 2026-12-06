@@ -229,7 +229,7 @@ object BeamDesignEngine {
         val safetyChecks = mutableListOf<SafetyCheckItem>()
         safetyChecks.add(SafetyCheckItem("Flexure (MR ≥ Mu)", MR, mu, "kN.m", MR >= mu, when(code) { DesignCode.ECP -> "ECP 203 §4-2-1" else -> "ACI 318 §22.2" }))
         safetyChecks.add(SafetyCheckItem("Shear (qu ≤ qu,max)", shearResult.appliedStress, shearResult.maxStress, "MPa", shearResult.appliedStress <= shearResult.maxStress, when(code) { DesignCode.ECP -> "ECP 203-2025 4-2-4-1" else -> "ACI 318 §22.5" }))
-        if (!shearResult.stirrupsAdequate) safetyChecks.add(SafetyCheckItem("Stirrups (spacing ≥ 75 mm, Ø12 max)", shearResult.avRequired, shearResult.avProvided, "mm²", false, when(code) { DesignCode.ECP -> "ECP 203-2025 4-2-4-1" else -> "ACI 318 §22.5" }))
+        if (!shearResult.stirrupsAdequate) safetyChecks.add(SafetyCheckItem("Stirrups (spacing ≥ 75 mm, Ø12 max)", shearResult.avRequired, shearResult.avProvided, "mm²", shearResult.stirrupsAdequate, when(code) { DesignCode.ECP -> "ECP 203-2025 4-2-4-1" else -> "ACI 318 §22.5" }))
         safetyChecks.add(SafetyCheckItem("Min Reinforcement", flexureResult.asProvided, flexureResult.asMin, "mm²", flexureResult.asProvided >= flexureResult.asMin, when(code) { DesignCode.ECP -> "ECP 203 §4-2-1-1" else -> "ACI 318 §9.6.1" }))
         safetyChecks.add(SafetyCheckItem("Max Reinforcement %", flexureResult.rhoActual * 100, flexureResult.rhoMax * 100, "%", flexureResult.rhoActual <= flexureResult.rhoMax, when(code) { DesignCode.ECP -> "ECP 203 §4-2-1-1" else -> "ACI 318 §9.2.2" }))
         safetyChecks.add(SafetyCheckItem("Deflection", deflResult.longTerm, deflResult.allowable, "mm", deflResult.longTerm <= deflResult.allowable, when(code) { DesignCode.ECP -> "ECP 203 §4-2-3" else -> "ACI 318 §24.2" }))

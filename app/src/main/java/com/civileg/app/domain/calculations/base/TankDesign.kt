@@ -65,3 +65,40 @@ data class TankSafetyCheck(
     /** True when the check could not be assessed from a sourced method (outside scope). It is neither a pass nor a strength failure. */
     val notAssessed: Boolean = false
 ) : Parcelable
+
+/**
+ * The uplift row for the ACI and SBC lanes. The ratio is statics: tank weight over the buoyancy of the displaced
+ * water, groundwater taken at the surface.
+ *
+ * The limit is what the loads code prints, read as groundwater being H. SBC 301 2.2 defines H as "load due to
+ * lateral earth pressure, ground water pressure, or pressure of bulk materials", so the uplift is H; 2.3.2 prints
+ * 0.9D + 1.6H (Eq. 2.3.2-6, -7) and its only exception zeroes H when it counteracts W or E, not D; and 1.4.5 takes
+ * the dead load resisting uplift at "the minimum dead load likely to be in place". So 0.9D >= 1.6 x uplift, and
+ * FS >= 1.6/0.9 = 1.78. The same code prints the other classification too: as F, 2.3.2-1 is 1.4(D + F), a ratio of
+ * 1.0. Both numbers are printed; which applies is the code's classification of the load, not ours, so the row
+ * names both and judges on the H reading.
+ */
+internal const val UPLIFT_LIMIT_GROUNDWATER_AS_H = 1.6 / 0.9
+
+internal fun upliftCheck(ratio: Double): TankSafetyCheck = TankSafetyCheck(
+    "Uplift Safety Factor", ratio, UPLIFT_LIMIT_GROUNDWATER_AS_H, "-",
+    isSafe = ratio >= UPLIFT_LIMIT_GROUNDWATER_AS_H,
+    description = "Tank weight over the buoyancy of the displaced water, groundwater at the surface; " +
+        "SBC 301 2.2 puts ground water pressure in H, 2.3.2 prints 0.9D + 1.6H, and 1.4.5 takes the dead load at its minimum, " +
+        "so the requirement is 1.6/0.9 = 1.78; classified as F instead, 2.3.2-1 is 1.4(D + F) and the printed ratio is 1.0"
+)
+
+/**
+ * The uplift row for the ECP lane. Same ratio, no limit: the ECP 203-2025 print gives no flotation factor. Its
+ * stability limit state (3-1-4, printed 3-5) requires a sufficient safety factor and prints no value, so the ratio
+ * is shown alone, the limit is NaN, and the row judges nothing. It is not an app value: the row says what the print
+ * does and does not carry.
+ */
+internal fun upliftRatioNoLimit(ratio: Double): TankSafetyCheck = TankSafetyCheck(
+    "Uplift Safety Factor", ratio, Double.NaN, "-",
+    isSafe = false,
+    description = "Tank weight over the buoyancy of the displaced water, groundwater at the surface; " +
+        "the ECP 203-2025 print carries no flotation factor (the stability limit state, 3-1-4 printed 3-5, " +
+        "requires a sufficient safety factor and prints no value)",
+    notAssessed = true
+)

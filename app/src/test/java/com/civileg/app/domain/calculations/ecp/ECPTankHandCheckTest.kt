@@ -14,9 +14,10 @@ import org.junit.Test
  *   Wall: t = max(H/10, 250) = 300 mm; cover 25 mm (Table 4-13, Section 3, fcu > 25)
  *     M = 9.81*2.7^3/6 = 32.18 ; Mu = 1.4*M = 45.05 kNm/m
  *     Φ12: d = 269; K = 45.05e6/(30*1000*269^2) = 0.02075; z = 262.6; betaCr = 0.83 (fy 420, 12 mm)
- *     As = 45.05e6/(0.83*(420/1.15)*262.6) = 566.0 mm2 ; rho_min = 0.1875% -> 562.5 ; 5Φ12 = 565.5
- *     n = 6 -> spacing 160 -> provided 706.9
- *     horizontal: max(562.5, 5Φ10 = 392.7) = 562.5 -> Φ10 n = 8, spacing 120
+ *     As,flex = 45.05e6/(0.83*(420/1.15)*262.6) = 566.0 mm2 ; rho_min per face = 0.25% (clause 6-2-5-6-1:
+ *       the total vertical ratio not less than 0.50% of A_creq, halved per face) -> 750.0 governs
+ *     n = 7 -> spacing 140 -> provided 807.9
+ *     horizontal: max(band 562.5, half the 6-2-5-6-2 total = 375, 5Φ10 = 392.7) = 562.5 -> Φ10 n = 8, spacing 120
  *     shear: Vu = 1.4*9.81*2.7^2/2 = 50.06 ; Vc = 0.16*sqrt(30/1.5)*1000*269/1000 = 192.5
  *   Base floor: tf = 5000/16 = 312.5 -> 325 ; wf = 0.325*25 + 9.81*2.7 = 34.61 kN/m2 ; alpha = 0.5 (square)
  *     M_span = 0.5*34.61*25/8 - 32.18 = 21.90 ; M_support = 32.18 -> governs ; Mu = 45.05
@@ -33,10 +34,13 @@ class ECPTankHandCheckTest {
     }
 
     @Test fun wallVerticalSteel() {
-        assertEquals(566.0, r.wallReinforcement.astRequired, 0.5)
+        // As,req 566.0 -> 750.0 mm2/m and the bar set 6 x 12 at 160 -> 7 x 12 at 140 (706.9 -> 807.9 provided):
+        // the minimum rose from the 4-3-4-7 (e)(1) band, 0.1875% at t = 300, to the 0.50% floor of clause
+        // 6-2-5-6-1 halved per face, 0.25%. Flexure still needs 566.0; the minimum now governs.
+        assertEquals(750.0, r.wallReinforcement.astRequired, 0.5)
         assertEquals(12.0, r.wallReinforcement.barDiameter, 1e-9)
-        assertEquals(160.0, r.wallReinforcement.spacing, 1e-9)
-        assertEquals(706.9, r.wallReinforcement.astProvided, 0.5)
+        assertEquals(140.0, r.wallReinforcement.spacing, 1e-9)
+        assertEquals(807.9, r.wallReinforcement.astProvided, 0.5)
     }
 
     @Test fun wallHorizontalSteelIsTheSourcedMinimum() {
@@ -99,11 +103,14 @@ class ECPTankHandCheckTest {
     }
 
     @Test fun upliftIsInformationalNotAFailure() {
-        // The 1.25 limit has no printed source: the computed ratio is shown but never passes or fails the tank.
+        // No uplift acceptance limit is located in a printed clause (the old 1.25 was the app's own value), so the
+        // ratio is shown with no limit and no verdict: limit is NaN, the page prints the value alone.
         val res = ECPTank().calculateTank(5000.0, 5000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.RECTANGULAR_UNDERGROUND, true)
-        val up = check(res, "Uplift Safety Factor (informational)")
+        val up = check(res, "Uplift Safety Factor")
         assertTrue(up.notAssessed)
         assertTrue(up.value > 0.0)
+        assertTrue("uplift row carries no limit", up.limit.isNaN())
+        assertFalse(up.isSafe)
         assertFalse(res.hasFailedCheck)
         assertFalse(res.assessmentComplete)
     }
@@ -150,6 +157,7 @@ class ECPTankHandCheckTest {
         assertEquals(0.75, e.betaCr(16.0, 420.0), 1e-9)   // 16 mm takes the 18 mm row
         assertEquals(0.93, e.betaCr(12.0, 350.0), 1e-9)
         assertEquals(1.00, e.betaCr(16.0, 240.0), 1e-9)
+        assertTrue(e.betaCr(40.0, 420.0).isNaN())   // no row above 32 mm: not tabulated, never the last row
         assertFalse(e.betaCrTabulated(400.0))
         assertEquals(0.0015, e.rhoMinSection3(150.0), 1e-12)
         assertEquals(0.001875, e.rhoMinSection3(300.0), 1e-12)

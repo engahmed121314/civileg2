@@ -366,17 +366,14 @@ fun TankScreen(
                                             tint = ecoColor
                                         )
                                         Spacer(Modifier.width(8.dp))
-                                        // Incomplete basis: no status word here; the ring in this row shows a dash.
-                                        if (tankFailed || res.codeAcceptanceComplete) {
-                                            AppText(
-                                                if (tankFailed) stringResource(R.string.tank_design_unsafe)
-                                                else if (res.utilizationRatio > 0.9) stringResource(R.string.section_high_utilization)
-                                                else if (res.utilizationRatio > 0.4) stringResource(R.string.tank_design_ideal)
-                                                else stringResource(R.string.tank_section_large),
-                                                fontWeight = FontWeight.Bold,
-                                                color = ecoColor
-                                            )
-                                        }
+                                        // The report's own Status sentence, from the field the report's Status row
+                                        // prints: a checked limit not met, all limits met, or the sentence naming the
+                                        // checks that did not run. One vocabulary, both surfaces.
+                                        AppText(
+                                            res.statusLine,
+                                            fontWeight = FontWeight.Bold,
+                                            color = ecoColor
+                                        )
                                     }
                                     AppText(
                                         stringResource(R.string.consultant_ratio),
@@ -387,7 +384,9 @@ fun TankScreen(
 
                                 Box(contentAlignment = Alignment.Center) {
                                     val animatedRatio by animateFloatAsState(
-                                        targetValue = if (res.codeAcceptanceComplete || tankFailed) res.utilizationRatio.toFloat() else 0f,
+                                        // The ring is a fraction; the number beside it is the report's figure and
+                                        // may exceed 1, so only the ring is clamped.
+                                        targetValue = res.utilizationRatio.toFloat().coerceIn(0f, 1f),
                                         animationSpec = tween(1000), label = ""
                                     )
                                     CircularProgressIndicator(
@@ -397,8 +396,11 @@ fun TankScreen(
                                         color = ecoColor,
                                         trackColor = MaterialTheme.colorScheme.surfaceVariant,
                                     )
+                                    // The report's Utilization figure, from the same field and in the same
+                                    // rendering: a dash where the report has a number is the two surfaces
+                                    // disagreeing, not a simplification.
                                     AppText(
-                                        if (res.codeAcceptanceComplete || tankFailed) "${(res.utilizationRatio * 100).toInt()}%" else "–",
+                                        String.format(java.util.Locale.US, "%.2f", res.utilizationRatio),
                                         fontWeight = FontWeight.Bold,
                                         fontSize = AppFontSize.Small
                                     )
@@ -417,8 +419,15 @@ fun TankScreen(
                             ResultRow(stringResource(R.string.tank_wall_thickness), "${res.wallThickness.toInt()} mm")
                             ResultRow(stringResource(R.string.tank_base_thickness), "${res.baseThickness.toInt()} mm")
                             ResultRow(stringResource(R.string.tank_max_water_pressure), "${"%.1f".format(res.waterPressure)} kN/m²")
-                            ResultRow(stringResource(R.string.tank_wall_reinforcement), res.wallReinforcement.barString)
-                            ResultRow("Wall horizontal / أفقي", res.wallHorizontalBar.barString)
+                            // A bar row prints only when it carries a value. A label with nothing beside it reads
+                            // as a check that passed with no number behind it, which is the defect this page keeps
+                            // having to fix; a shape with no such bar simply does not get the row.
+                            if (res.wallReinforcement.barString.isNotBlank()) {
+                                ResultRow(stringResource(R.string.tank_wall_reinforcement), res.wallReinforcement.barString)
+                            }
+                            if (res.wallHorizontalBar.barString.isNotBlank()) {
+                                ResultRow(stringResource(R.string.tank_wall_horizontal), res.wallHorizontalBar.barString)
+                            }
                             ResultRow(stringResource(R.string.lbl_concrete_volume), "${"%.3f".format(res.concreteVolume)} m³")
                             ResultRow(stringResource(R.string.lbl_steel_indicative), "${"%.1f".format(res.steelWeight)} kg")
                         }
@@ -466,26 +475,40 @@ fun TankScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
-                                // Only computed checks are listed: a check with an incomplete basis has no row here.
-                                res.safetyChecks.filter { !it.notAssessed }.forEach { check ->
+                                // Every row is listed, including a row outside the sourced scope: that one reads INFO
+                                // with its number and no verdict, the same as its row on the sheet.
+                                res.safetyChecks.forEach { check ->
+                                    val info = check.notAssessed
+                                    val marker = if (info) "INFO" else if (check.isSafe) "\u2713" else "\u2717"
+                                    val markerColor = when {
+                                        info -> Color(0xFF757575)
+                                        check.isSafe -> Color(0xFF2E7D32)
+                                        else -> Color(0xFFC62828)
+                                    }
                                     Row(
                                         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         AppText(
-                                            if (check.isSafe) "✓" else "✗",
-                                            color = if (check.isSafe) Color(0xFF2E7D32) else Color(0xFFC62828),
+                                            marker,
+                                            color = markerColor,
                                             fontWeight = FontWeight.Bold,
-                                            fontSize = AppFontSize.Body
+                                            fontSize = AppFontSize.Small
                                         )
-                                        Spacer(modifier = Modifier.width(12.dp))
+                                        Spacer(Modifier.width(12.dp))
                                         AppText(localizedCheckName(check.name), modifier = Modifier.weight(1f).padding(end = 12.dp), fontSize = AppFontSize.Medium)
-                                        AppText(
-                                            "\u2066${"%.2f".format(check.value)} / ${"%.2f".format(check.limit)} ${check.unit}\u2069",
-                                            fontSize = AppFontSize.Small,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (check.isSafe) Color(0xFF2E7D32) else Color.Red
-                                        )
+                                        if (check.value != 0.0 || check.limit != 0.0) {
+                                            // A row with no located limit carries NaN as its limit: print the value alone, never "NaN".
+                                            val figures = if (check.limit.isNaN()) "%.2f".format(check.value)
+                                                          else "${"%.2f".format(check.value)} / ${"%.2f".format(check.limit)}"
+                                            val withUnit = if (check.unit == "-") figures else "$figures ${check.unit}"
+                                            AppText(
+                                                "\u2066$withUnit\u2069",
+                                                fontSize = AppFontSize.Small,
+                                                fontWeight = FontWeight.Bold,
+                                                color = markerColor
+                                            )
+                                        }
                                     }
                                 }
                             }

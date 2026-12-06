@@ -68,7 +68,9 @@ class MasterBbsViewModel @Inject constructor(
                             }
                             DesignType.FOOTING -> {
                                 val res = gson.fromJson(design.results, CalculatorEngine.FootingResult::class.java)
-                                BbsGenerator.generateFootingBbs(design.name, res)
+                                // A saved record may predate the cover field, so the schedule keeps the 75 mm
+                                // cover it has always cut to instead of reading a 0 off the record.
+                                BbsGenerator.generateFootingBbs(design.name, res, 75.0)
                             }
                             else -> emptyList()
                         }

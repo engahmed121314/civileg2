@@ -156,7 +156,13 @@ class CalculatorEngine @Inject constructor(
     }
 
     @Parcelize
-    data class DesignSafetyCheck(val name: String, val value: Double, val limit: Double, val unit: String, val isSafe: Boolean, val notAssessed: Boolean = false) : Parcelable
+    data class DesignSafetyCheck(
+        val name: String, val value: Double, val limit: Double, val unit: String, val isSafe: Boolean,
+        val notAssessed: Boolean = false,
+        /** The sentence that says where the limit comes from, carried from the engine's own check row. The report
+         *  prints it beside a row whose basis is outside the sourced scope. Null when the engine wrote none. */
+        val reference: String? = null
+    ) : Parcelable
 
     @Parcelize
     data class BOQSummary(val concreteM3: Double, val steelKg: Double, val totalCost: Double, val currency: String = "USD") : Parcelable
@@ -508,6 +514,9 @@ class CalculatorEngine @Inject constructor(
         val pressure: Double get() = waterPressure
         /** A real failed check outranks an incomplete assessment: UNSAFE, else NOT ASSESSED, else SAFE. */
         val safetyCheck: String get() = if (!isSafe) "UNSAFE" else if (!codeAcceptanceComplete) "NOT ASSESSED" else "SAFE"
+        /** The label the tank page and the tank report both print: UNSAFE, PRELIMINARY - NOT FULLY CHECKED, or SAFE.
+         *  A tank whose checks pass while part of it is outside the sourced scope is neither SAFE nor UNSAFE. */
+        val statusLine: String get() = if (!isSafe) "UNSAFE" else if (!codeAcceptanceComplete) "PRELIMINARY - NOT FULLY CHECKED" else "SAFE"
         }
 
     @Parcelize
@@ -2825,7 +2834,7 @@ class CalculatorEngine @Inject constructor(
     fun calculateStrapFooting(
         col1Load: Double, col2Load: Double, distance: Double,
         col1W: Double, col1D: Double, col2W: Double, col2D: Double,
-        soil: Double, fcu: Double, fy: Double,
+        soil: Double, fcu: Double, fy: Double, cover: Double,
         code: DesignCode, preferredDiameter: Int, strapWidth: Double = 400.0
     ): StrapFootingResult {
         InputGuard.positive("col1Load", col1Load)
@@ -2838,6 +2847,7 @@ class CalculatorEngine @Inject constructor(
         InputGuard.positive("soil", soil)
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
+        InputGuard.positive("cover", cover)
         InputGuard.positive("strapWidth", strapWidth)
         // `preferredDiameter` is deliberately not guarded: this function never reads it.
 
@@ -2847,7 +2857,7 @@ class CalculatorEngine @Inject constructor(
             distanceBetweenColumns = distance,
             column1Width = col1W, column1Depth = col1D,
             column2Width = col2W, column2Depth = col2D,
-            soilBearingCapacity = soil, fcu = fcu, fy = fy,
+            soilBearingCapacity = soil, fcu = fcu, fy = fy, cover = cover,
             strapBeamWidth = strapWidth
         )
         // Route through the selected code engine so code notes/load factors apply (§P1-1).
@@ -2860,12 +2870,12 @@ class CalculatorEngine @Inject constructor(
         val totalConcreteVol = vol1 + vol2 + volStrap
 
         // Same quantities as the strap footing bar schedule (BbsGenerator): both pad directions with
-        // 75 mm cover and bend-ups, plus strap bars with 40d anchorage into each pad. Kept in step so
+        // the design cover and bend-ups, plus strap bars with 40d anchorage into each pad. Kept in step so
         // the BOQ steel total and the schedule total agree.
         fun padSteelKg(n: Int, d: Double, length: Double, width: Double, thickness: Double): Double {
-            val bend = (thickness - 75.0).coerceAtLeast(0.0)
-            val lenX = (length - 150.0) + 2 * bend
-            val lenY = (width - 150.0) + 2 * bend
+            val bend = (thickness - cover).coerceAtLeast(0.0)
+            val lenX = (length - 2 * cover) + 2 * bend
+            val lenY = (width - 2 * cover) + 2 * bend
             return n * (lenX + lenY) / 1000.0 * (d * d / 162.0)
         }
         fun strapBarsKg(n: Int, d: Double): Double = n * (distance + 2 * 40 * d) / 1000.0 * (d * d / 162.0)
@@ -2919,6 +2929,7 @@ class CalculatorEngine @Inject constructor(
                 barsY = res.footing1.reinforcement.numberOfBars,
                 barDiameter = res.footing1.reinforcement.barDiameter.toInt(),
                 utilizationRatio = if (soil > 0) (q1 / soil).coerceIn(0.0, 1.5) else 0.0,
+                coverMm = cover,
                 safetyChecks = safetyChecks
             ),
             footing2 = FootingResult(
@@ -2936,6 +2947,7 @@ class CalculatorEngine @Inject constructor(
                 barsY = res.footing2.reinforcement.numberOfBars,
                 barDiameter = res.footing2.reinforcement.barDiameter.toInt(),
                 utilizationRatio = if (soil > 0) (q2 / soil).coerceIn(0.0, 1.5) else 0.0,
+                coverMm = cover,
                 safetyChecks = safetyChecks
             ),
             strapBeamWidth = res.strapBeam.width,
@@ -2956,7 +2968,7 @@ class CalculatorEngine @Inject constructor(
             steelWeight = totalSteelW,
             utilizationRatio = utilization,
             safetyChecks = safetyChecks,
-            coverMm = 60.0, // StrapFootingDesignEngine COVER const (code value not verified)
+            coverMm = cover, // the cover the engine designed with; the sheet prints this value
             stirrupDiaMm = res.strapBeam.stirrupDiameter,
             stirrupSpacingMm = res.strapBeam.stirrupSpacing,
             col1WidthMm = col1W, col1DepthMm = col1D, col2WidthMm = col2W, col2DepthMm = col2D,
@@ -3319,7 +3331,13 @@ class CalculatorEngine @Inject constructor(
         )
 
         val checks = res.safetyChecks.map {
-            DesignSafetyCheck(it.name, it.value, it.limit, it.unit, it.isSafe, notAssessed = it.notAssessed)
+            // The engine's own sentence travels with the row: the report prints it for a row it could not assess,
+            // and the screen reads the same field. Dropping it here left the report with no reason to show.
+            DesignSafetyCheck(
+                it.name, it.value, it.limit, it.unit, it.isSafe,
+                notAssessed = it.notAssessed,
+                reference = it.description.ifBlank { null }
+            )
         }
 
         val ref = codeNoteRef(code)

@@ -151,12 +151,12 @@ object WaffleBeamDesign {
         var geometryOk = true
         if (input.ribSpacing > spacingLimitMm) {
             geometryOk = false
-            checks.add(SafetyCheckItem("Rib spacing <= 1500 mm (ECP 203-2025 6-2-3 item 1)", input.ribSpacing, spacingLimitMm, "mm", passed = false))
+            checks.add(SafetyCheckItem("Rib spacing <= 1500 mm (ECP 203-2025 6-2-3 item 1)", input.ribSpacing, spacingLimitMm, "mm", passed = input.ribSpacing <= spacingLimitMm))
             warnings.add("Rib spacing ${"%.0f".format(input.ribSpacing)} mm > 1500 mm (ECP 203-2025 6-2-3 item 1): reduce the rib spacing to 1500 mm or less, or design the slab as a solid or flat slab. The ribs are still designed at this spacing; the row is the code's geometry limit, not a strength check.")
         }
         if (bw < ribWidthLimitMm) {
             geometryOk = false
-            checks.add(SafetyCheckItem("Rib width >= max(t/4, 100 mm) (ECP 203-2025 6-2-3 item 3)", bw, ribWidthLimitMm, "mm", passed = false))
+            checks.add(SafetyCheckItem("Rib width >= max(t/4, 100 mm) (ECP 203-2025 6-2-3 item 3)", bw, ribWidthLimitMm, "mm", passed = bw >= ribWidthLimitMm))
             warnings.add("Rib width ${"%.0f".format(bw)} mm < max(t/4 = ${"%.1f".format(tTotal / 4.0)} mm, 100 mm) (ECP 203-2025 6-2-3 item 3): widen the rib to ${"%.1f".format(ribWidthLimitMm)} mm or more, or reduce the slab thickness.")
         }
         notes.add("Rib geometry (ECP 203-2025 6-2-3): spacing ${"%.0f".format(input.ribSpacing)} mm against 1500 mm (item 1); rib width ${"%.0f".format(bw)} mm against max(t/4 = ${"%.1f".format(tTotal / 4.0)} mm, 100 mm) (item 3); topping ${"%.0f".format(input.toppingThickness)} mm against max(e/12 = ${"%.1f".format(e / 12.0)} mm, 50 mm) (item 2, the row above). A limit gets a row only when it fails.")
@@ -193,7 +193,7 @@ object WaffleBeamDesign {
         if (!shearEligible) {
             checks.add(insertAt, SafetyCheckItem(
                 "Rib shear: concrete-only design permitted, h <= max(250, 2.5 ts, stem width/2) (ECP 203-2025 4-2-2-1-6(د)(2))",
-                input.ribHeight, shearLimitMm, "mm", passed = false))
+                input.ribHeight, shearLimitMm, "mm", passed = input.ribHeight <= shearLimitMm))
         }
         val safe = ribX.isSafe && ribY.isSafe && tsOk && thicknessOk && geometryOk
         // Demand over resistance only. Topping and thickness are minimum checks: their ratios are compliance, not demand,

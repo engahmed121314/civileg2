@@ -65,7 +65,7 @@ class StrapFootingViewModel @Inject constructor(
     fun calculate(
         col1Load: Double, col2Load: Double, distance: Double,
         col1W: Double, col1D: Double, col2W: Double, col2D: Double,
-        soil: Double, fcu: Double, fy: Double,
+        soil: Double, fcu: Double, fy: Double, cover: Double,
         code: DesignCode, preferredDiameter: Int, strapWidth: Double
     ) {
         InputGuard.positive("col1Load", col1Load)
@@ -78,6 +78,7 @@ class StrapFootingViewModel @Inject constructor(
         InputGuard.positive("soil", soil)
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
+        InputGuard.positive("cover", cover)
         InputGuard.positive("strapWidth", strapWidth)
 
         lastFcu = fcu
@@ -93,6 +94,7 @@ class StrapFootingViewModel @Inject constructor(
             "Allowable Soil Pressure" to "$soil kN/m2",
             "fcu" to "$fcu MPa",
             "fy" to "$fy MPa",
+            "Cover" to "$cover mm",
             "Preferred Bar Diameter" to "$preferredDiameter mm"
         )
         viewModelScope.launch {
@@ -100,7 +102,7 @@ class StrapFootingViewModel @Inject constructor(
             try {
                 val res = calculatorEngine.calculateStrapFooting(
                     col1Load, col2Load, distance, col1W, col1D, col2W, col2D,
-                    soil, fcu, fy, code, preferredDiameter, strapWidth
+                    soil, fcu, fy, cover, code, preferredDiameter, strapWidth
                 )
                 _result.value = res
                 _error.value = null

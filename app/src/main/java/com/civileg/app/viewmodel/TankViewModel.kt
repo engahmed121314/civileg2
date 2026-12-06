@@ -116,29 +116,9 @@ class TankViewModel @Inject constructor(
     }
 
     /** Standalone DXF sheet for the current tank design (null when no result). */
-    /** Code lines printed in the sheet notes. Each names the clause or table the engine used, or says it is not a located clause. */
-    private fun tankCodeRefs(res: com.civileg.app.domain.calculations.utils.CalculatorEngine.TankResult): List<String> {
-        val rectangular = res.type.name.contains("RECTANGULAR")
-        return when (res.code) {
-            com.civileg.app.domain.entities.DesignCode.ECP -> listOfNotNull(
-                "COVER: ECP 203-2025 TABLE 4-13 (SECTION 3, WATER-RETAINING).",
-                "LIQUID LOAD FACTOR 1.4: ECP 203-2025 EQ 3-3.".takeIf { rectangular },
-                "MIN STEEL PER FACE AND DIRECTION: ECP 203-2025 CL 4-3-2-4 E-1.".takeIf { rectangular },
-                "MIN STEEL: APP VALUE, ECP 203-2025 CLAUSE NOT LOCATED.".takeIf { !rectangular },
-                "CRACK CONTROL BETA-CR: ECP 203-2025 TABLES 4-14 / 4-15.".takeIf { rectangular },
-                "CRACK WIDTH CHECK NOT COMPUTED (NO LOCATED CLAUSE).".takeIf { !rectangular }
-            )
-            com.civileg.app.domain.entities.DesignCode.SBC -> listOf(
-                "FLUID LOAD FACTOR 1.4: SBC 304-CR-18 5.3.7(a).",
-                "SBC 304-CR-18 1.4.8 EXCLUDES TANKS: TANK-SPECIFIC RULES NOT ASSESSED."
-            )
-            else -> listOf(
-                "FLUID LOAD FACTOR 1.4: ACI 318-14 5.3.7(a).",
-                "MIN FLEXURAL STEEL: ACI 318-14 9.6.1.2.",
-                "ACI 350 TANK PROVISIONS NOT ASSESSED (NO VERIFIED REFERENCE)."
-            )
-        }
-    }
+    /** Code lines printed in the sheet notes, from the one list the report's calculation steps also read. */
+    private fun tankCodeRefs(res: com.civileg.app.domain.calculations.utils.CalculatorEngine.TankResult): List<String> =
+        com.civileg.app.domain.calculations.utils.TankSheetNotes.codeRefs(res)
 
     fun buildDxfDrawing(view: com.civileg.app.utils.ElementDxfDrawings.SheetView = com.civileg.app.utils.ElementDxfDrawings.SheetView.ALL): com.civileg.app.utils.DxfDrawable? {
         val res = _result.value ?: return null
@@ -236,15 +216,27 @@ class TankViewModel @Inject constructor(
                     "Wall Reinforcement" to res.wallReinforcement.barString,
                     "Wall Horizontal Steel (each face)" to res.wallHorizontalBar.barString,
                     "Base Reinforcement" to res.baseReinforcement.barString,
-                    "Status" to res.safetyCheck,
+                    // The report prints this map as its results table. The verdict value carries the phrase
+                    // that is not allowed on a surface, so the row prints the page's status line instead.
+                    "Status" to res.statusLine,
                     "Utilization" to String.format("%.2f", res.utilizationRatio),
                     "Concrete Volume" to "${String.format("%.3f", res.concreteVolume)} m³",
                     "Steel (indicative ratio, not designed bars)" to "${String.format("%.1f", res.steelWeight)} kg"
                 )
                 val safetyChecks = res.safetyChecks.map { chk ->
+                    // A row outside the sourced scope reports its number and the sentence that says where the
+                    // limit comes from, never a verdict: it prints INFO, and it is excluded from the banner
+                    // and the tally. passed is false on such rows so nothing can read them as a pass.
                     GenericSafetyCheck(
-                        name = chk.name, calculated = chk.value,
-                        limit = chk.limit, unit = chk.unit, passed = chk.isSafe, notAssessed = chk.notAssessed
+                        name = chk.name,
+                        // A scope row carries no measurement; 0 / 0 would print as a number.
+                        calculated = if (chk.notAssessed && chk.value == 0.0 && chk.limit == 0.0) Double.NaN else chk.value,
+                        limit = if (chk.notAssessed && chk.value == 0.0 && chk.limit == 0.0) Double.NaN else chk.limit,
+                        unit = chk.unit,
+                        passed = if (chk.notAssessed) false else chk.isSafe,
+                        notAssessed = chk.notAssessed,
+                        informational = chk.notAssessed,
+                        reference = if (chk.notAssessed) chk.reference else null
                     )
                 }
 

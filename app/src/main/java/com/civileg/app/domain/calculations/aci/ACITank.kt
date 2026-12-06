@@ -57,12 +57,12 @@ class ACITank : TankDesign {
 
         // Page scope: no ACI tank reference is verified. ACI clauses on this page are checked only as printed
         // in SBC 304-CR-18, whose 1.4.8 excludes tanks and reservoirs, so no result here is a
-        // code tank design. The generic member checks below still run; every tank-specific rule is NOT ASSESSED.
+        // code tank design. The generic member checks below still run; every tank-specific rule is outside the code's scope.
         // This row keeps the page verdict off SAFE.
         safetyChecks.add(TankSafetyCheck(
             "Code Scope", 0.0, 0.0, "-",
             false,
-            "NOT ASSESSED as a tank: ACI clauses are verified only as printed in SBC 304-CR-18, whose 1.4.8 excludes tanks and reservoirs; no ACI 350 reference is verified. The rows below are generic member checks, not a tank design; ACI 350 environmental provisions (min steel 0.20%, crack width 0.25 mm, fs limit min(0.6fy, 240), liquid-face cover, H/12 sizing) are NOT ASSESSED",
+            "ACI clauses are verified only as printed in SBC 304-CR-18, whose 1.4.8 excludes tanks and reservoirs; no ACI 350 reference is held. The rows below are generic member checks, not a tank design; the ACI 350 environmental provisions (min steel 0.20%, crack control, fs limit min(0.6fy, 240), liquid-face cover, H/12 sizing) have no verified source here",
             notAssessed = true
         ))
 
@@ -124,13 +124,7 @@ class ACITank : TankDesign {
             val tankWeight = concreteVolume * CONCRETE_DENSITY
             val upliftForce = L * B * H * GAMMA_W
             upliftFS = tankWeight / upliftForce
-            // Buoyancy: resisting dead load at 0.9 vs uplift at 1.0F —
-            // ACI 318-14/SBC 304 5.3.1 uplift combos (printed) + 5.3.7(c) (printed):
-            // FS >= 1/0.9 = 1.111 replaces the unverifiable "ACI 350" 1.25
-            safetyChecks.add(TankSafetyCheck(
-                "Uplift Safety Factor", upliftFS, 1.111, "-",
-                upliftFS >= 1.111, "SBC 304/ACI 318-14: 0.9D vs uplift (5.3.1, 5.3.7(c)) -> FS >= 1.111"
-            ))
+            safetyChecks.add(upliftCheck(upliftFS))
         }
 
         // isSafe = no SUPPORTED check failed; rows outside the sourced scope carry notAssessed and are not failures

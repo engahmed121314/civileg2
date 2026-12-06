@@ -471,31 +471,10 @@ object ProfessionalEnglishPdfReporter {
                     "$designCode Development",
                     "Bar development in footing")
             )
-            ReportType.TANK -> listOf(
-                CalculationStep(1, "Hydrostatic Pressure",
-                    "p = gamma_w * H (at base of wall)", "$designCode Liquid Pressure",
-                    "Maximum water pressure at base"),
-                CalculationStep(2, "Wall Moment",
-                    "M = (1/6) * gamma_w * H^3 (cantilever wall)",
-                    "$designCode Wall Bending",
-                    "Design moment at wall base"),
-                CalculationStep(3, "Wall Reinforcement",
-                    "As = M / (phi * fy * (d - a/2)) per meter",
-                    "$designCode Wall Flexure",
-                    "Vertical reinforcement for bending"),
-                CalculationStep(4, "Crack Width Control",
-                    "wk = 3 * epsilon_s * (d - c) / (1 + 2*(d-c)/(h-d))",
-                    "$designCode Serviceability",
-                    "Max crack width = 0.2mm (water-retaining)"),
-                CalculationStep(5, "Base Slab Design",
-                    "M_base = wu * L^2 / 8 or cantilever moment",
-                    "$designCode Base Design",
-                    "Base slab bending from soil/water pressure"),
-                CalculationStep(6, "Waterproofing Requirements",
-                    "Min. cover = 40mm ; wk <= 0.2mm",
-                    "$designCode Durability",
-                    "Enhanced durability for water-retaining")
-            )
+            // One list, shared with the DXF notes block (TankSheetNotes): the sheet and this table cannot
+            // disagree about which clause a value came from while there is only one place the lines live.
+            ReportType.TANK -> com.civileg.app.domain.calculations.utils.TankSheetNotes.steps(designCode)
+                .mapIndexed { i, s -> CalculationStep(i + 1, s.title, s.formula, s.reference, s.note) }
             ReportType.RETAINING_WALL -> listOf(
                 CalculationStep(1, "Active Earth Pressure Coefficient",
                     "Ka = (1 - sin(phi)) / (1 + sin(phi)) (Rankine)",

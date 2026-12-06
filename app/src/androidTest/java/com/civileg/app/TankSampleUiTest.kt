@@ -11,7 +11,8 @@ import java.io.File
 
 /**
  * Tank page sample cases for the closure audit: five evidenced states.
- * 1 = ECP ground default: incomplete basis. The page prints no status word for it; the utilization ring shows a dash.
+ * 1 = ECP ground default: incomplete basis. The page prints the report's own status sentence for it, and the
+ * utilization figure the report prints.
  * 2 = ECP elevated + floor-support confirmed: the only fully assessed configuration.
  * 3 = circular. 4 = underground. 5 = stale: an input change after a result clears it.
  * Expected values are the ECP engine's own doubles (JVM run) put through the screen formats.
@@ -96,10 +97,21 @@ class TankSampleUiTest {
             // strip samples already do.
             k.tapClickable(k.L("Egyptian Code"))
             design("1")
-            k.expect("1", "–",
-                "350 mm", "250 mm", "31.4 kN/m²", "8Ø12", "10Ø10/m'",
-                "Wall Shear", "70.32 / 228.26", "0.23 / 0.21",
+            k.expect("1", "0.93",
+                // Wall row 8Ø12 -> 9Ø12 and the ratio row 0.23 / 0.21 -> 0.27 / 0.25: the per-face minimum
+                // rose from the 4-3-4-7 (e)(1) band, 0.2063% at t = 350, to the 0.50% of A_creq floor of
+                // clause 6-2-5-6-1 halved per face, 0.25% (As,req 721.9 -> 875.0 mm2/m). The utilization card
+                // still prints 0.93 because the base slab still carries it, 1050.0 / 1131.0 = 0.928, just over
+                // the wall's 875.0 / 942.5 = 0.928.
+                "350 mm", "250 mm", "31.4 kN/m²", "9Ø12", "10Ø10/m'",
+                "Wall Shear", "70.32 / 228.26", "0.27 / 0.25",
                 "Tank calculation steps", "23.275 m³", "2793.0 kg")
+            // The 3D Perspective tab is the only view drawn on the canvas (every other tab is the DXF sheet),
+            // so this frame is the evidence that the elevation draws the walls outside the clear it dimensions.
+            // Back to View All afterwards: the PDF captures the card, and it must capture the sheet.
+            k.tapClickable(k.L("3D Perspective"))
+            k.shot("1-elevation")
+            k.tapClickable(k.L("View All"))
             k.export("1-ecp-ground", k.L("PDF Report"))
             exportDxf("1-ecp-ground")
         }
@@ -110,8 +122,13 @@ class TankSampleUiTest {
             k.setChecked(k.L("I confirm the floor is a slab carried on all four walls with equal fixity both ways (ECP elevated rectangular tank)"), true)
             design("2")
             k.expect("2", "Utilization of assessed checks",
-                "300 mm", "275 mm", "26.5 kN/m²", "7Ø12", "8Ø10/m'",
-                "Floor Support Confirmation", "50.06 / 192.48", "173.38 / 200.00", "0.24 / 0.19",
+                // Wall row 7Ø12 -> 8Ø12: As,req 606.2 (flexure) -> 750.0 mm2/m, because the 0.25% per-face
+                // floor now exceeds it (the 4-3-4-7 (e)(1) band gives 0.188% = 562.5 at t = 300, under the
+                // flexure demand). "7Ø12" is kept because it is the base slab step of the calculation steps,
+                // 671.9 mm2/m, which did not move. The service stress 173.38 -> 151.70 follows from the wall
+                // provided 706.9 -> 807.8 mm2/m.
+                "300 mm", "275 mm", "26.5 kN/m²", "8Ø12", "7Ø12", "8Ø10/m'",
+                "Floor Support Confirmation", "50.06 / 192.48", "151.70 / 200.00", "0.27 / 0.25",
                 "Tank calculation steps")
             k.export("2-ecp-elevated", k.L("PDF Report"))
         }
@@ -121,17 +138,22 @@ class TankSampleUiTest {
             k.setField("Height (m)", "3.5")
             k.setField("Steel fy (MPa)", "400")
             design("3")
-            k.expect("3", "–",
-                "300 mm", "450 mm", "31.4 kN/m²", "9Ø14",
+            // The hoop is designed to the water-retaining minimum and to the service-stress limit, so the
+            // wall row moved from 9Ø14 to 9Ø10 and the vertical from 10 per metre to 9, and the three rows
+            // that carry those two rules now print on this page.
+            k.expect("3", "Utilization of assessed checks",
+                "300 mm", "450 mm", "31.4 kN/m²", "9Ø10",
+                "Service Steel Stress (Crack)", "Hoop Bar Diameter", "Hoop Bar Spacing",
                 "Base One-Way Shear", "78.38 / 280.49")
             k.expectAbsent("3", "Wall Shear")
         }
         k.step("4-ecp-underground") {
             k.tapClickable(k.L("Underground Tank"))
             design("4")
-            k.expect("4", "–",
-                "350 mm", "250 mm", "31.4 kN/m²", "8Ø12", "Wall Shear")
-            k.expectAbsent("4", "Uplift Safety Factor")
+            k.expect("4", "Utilization of assessed checks",
+                "350 mm", "250 mm", "31.4 kN/m²", "9Ø12", "Wall Shear")
+            // The ratio is shown with INFO: the ECP print carries no flotation factor, so the row reports and does not judge.
+            k.expect("4", "Uplift Safety Factor", "INFO")
         }
         k.step("5-stale-clear") {
             k.tapClickable(k.L("Ground Tank"))
@@ -141,7 +163,7 @@ class TankSampleUiTest {
             k.dump("5-stale")
             k.expectAbsent("5-stale", "Tank calculation steps", "PDF Report")
             design("5b")
-            k.expect("5b", "275 mm", "26.374 m³", "8Ø12")
+            k.expect("5b", "275 mm", "26.374 m³", "9Ø12")
         }
         k.finish()
     }

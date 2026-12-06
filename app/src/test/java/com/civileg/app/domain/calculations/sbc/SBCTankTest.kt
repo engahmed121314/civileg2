@@ -134,6 +134,10 @@ class SBCTankTest {
         )
         assertTrue("Should produce valid result", result.wallThickness > 0)
         assertTrue("Should have uplift safety factor", result.factorOfSafetyUplift > 0)
+        // SBC 301 2.2 puts ground water pressure in H and 2.3.2 prints 0.9D + 1.6H, so the limit is 1.6/0.9.
+        val uplift = result.safetyChecks.first { it.name == "Uplift Safety Factor" }
+        assertEquals(1.6 / 0.9, uplift.limit, 1e-9)
+        assertFalse(uplift.notAssessed)
     }
 
     @Test

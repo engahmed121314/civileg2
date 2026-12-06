@@ -50,4 +50,19 @@ class ACITankHandCheckTest {
         assertFalse(r.hasFailedCheck)
         assertTrue(r.isSafe)
     }
+
+    @Test fun upliftVerdictIsThePrinted09DeadLoadAgainst16H() {
+        // SBC 301 2.2 puts ground water pressure in H, 2.3.2 prints 0.9D + 1.6H and 1.4.5 takes the dead load at
+        // its minimum, so the limit is 1.6/0.9 = 1.78 and the row judges. 5 x 5 x 3 m underground: 0.934, a failure.
+        val u = ACITank().calculateTank(5000.0, 5000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.RECTANGULAR_UNDERGROUND)
+            .safetyChecks.first { it.name == "Uplift Safety Factor" }
+        assertEquals(1.6 / 0.9, u.limit, 1e-9)
+        assertFalse(u.notAssessed)
+        assertFalse(u.isSafe)
+        assertEquals(0.934, u.value, 0.01)
+        assertTrue(u.description.contains("SBC 301 2.2"))
+        // The other printed classification, F, gives 1.4(D + F) and a ratio of 1.0. The row says so.
+        assertTrue(u.description.contains("1.4(D + F)"))
+    }
+
 }
