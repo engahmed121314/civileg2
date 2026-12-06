@@ -1,5 +1,6 @@
 package com.civileg.app.utils.exporters
 
+import com.civileg.app.domain.entities.CodeProvisions
 import com.civileg.app.domain.entities.DesignCode
 
 import android.content.Context
@@ -117,7 +118,10 @@ object ProfessionalEnglishPdfReporter {
         val bbsNotes: List<String> = emptyList(),
         /** Input-consistency warnings printed above the results (EN only). The caller passes the same
          *  text the screen shows, so a warning on the screen is never missing from the filed report. */
-        val inputWarnings: List<String> = emptyList()
+        val inputWarnings: List<String> = emptyList(),
+        /** The code the design was computed with. When set, a default step states that code's own load
+         *  combination from CodeProvisions; when null the report has no code to quote. */
+        val code: DesignCode? = null
     )
 
     // ==================== Font Helpers (English Only) ====================
@@ -283,7 +287,8 @@ object ProfessionalEnglishPdfReporter {
 
     private fun addCalculationMethodology(document: Document, designCode: String,
                                           reportType: ReportType,
-                                          steps: List<CalculationStep>) {
+                                          steps: List<CalculationStep>,
+                                          code: DesignCode? = null) {
         document.add(sectionTitle("2. Calculation Methodology & Verification"))
         document.add(separator())
         document.add(Paragraph().add(text("Applicable design basis: $designCode", createPdfFont(), 10f, SECONDARY)))
@@ -296,7 +301,7 @@ object ProfessionalEnglishPdfReporter {
             }
         } else {
             // Generate default calculation steps based on report type
-            val defaultSteps = getDefaultCalculationSteps(reportType, designCode)
+            val defaultSteps = getDefaultCalculationSteps(reportType, designCode, code)
             for (step in defaultSteps) {
                 addCalculationStep(document, step)
             }
@@ -345,7 +350,22 @@ object ProfessionalEnglishPdfReporter {
         document.add(Paragraph(" "))  // spacing
     }
 
-    private fun getDefaultCalculationSteps(reportType: ReportType, designCode: String): List<CalculationStep> {
+    /**
+     * The slab factored-load equation, built from CodeProvisions, the app's single sourced provision, so the
+     * printed combination cannot drift from the factors the slab engines multiply by. A null code keeps the
+     * old generic text: with no code there is no provision to quote, and quoting one anyway is the defect.
+     */
+    internal fun slabLoadEquation(code: DesignCode?): String {
+        if (code == null) return "Wu = 1.4*DL + 1.6*LL (kN/m^2)"
+        val p = CodeProvisions.forCode(code)
+        return "Wu = %.1f*DL + %.1f*LL (kN/m^2)".format(Locale.US, p.loadFactorDead, p.loadFactorLive)
+    }
+
+    internal fun slabLoadReference(code: DesignCode?, designCode: String): String =
+        code?.let { CodeProvisions.forCode(it).refLoadCombination } ?: "$designCode Load Factors"
+
+    internal fun getDefaultCalculationSteps(reportType: ReportType, designCode: String,
+                                           code: DesignCode? = null): List<CalculationStep> {
         return when (reportType) {
             ReportType.BEAM -> listOf(
                 CalculationStep(1, "Load Combination",
@@ -407,7 +427,7 @@ object ProfessionalEnglishPdfReporter {
             )
             ReportType.SLAB -> listOf(
                 CalculationStep(1, "Load Combination",
-                    "Wu = 1.4*DL + 1.6*LL (kN/m^2)", "$designCode Load Factors",
+                    slabLoadEquation(code), slabLoadReference(code, designCode),
                     "Factored load per unit area"),
                 CalculationStep(2, "Span Ratio & Direction",
                     "Lx/Ly = ratio ; One-Way if < 0.5, Two-Way otherwise",
@@ -960,7 +980,7 @@ object ProfessionalEnglishPdfReporter {
                 document.add(sectionTitle("2. Calculation Scope - Incomplete Review"))
                 document.add(Paragraph("Legacy engine results are not verified to the selected reference edition. No design compliance or construction detailing is issued."))
             } else {
-                addCalculationMethodology(document, designCode, reportType, calculationSteps)
+                addCalculationMethodology(document, designCode, reportType, calculationSteps, config.code)
             }
 
             // 4. Results
@@ -1051,6 +1071,8 @@ object ProfessionalEnglishPdfReporter {
         bbsNotes: List<String> = emptyList(),
         /** Input-consistency warnings printed with the results (the same text the screen shows). */
         inputWarnings: List<String> = emptyList(),
+        /** The code the design was computed with; the default steps state that code's own combination. */
+        code: DesignCode? = null,
         incompleteReview: Boolean = false,
         includeDiagnosticDrawing: Boolean = false,
         assessmentPending: Boolean = false
@@ -1092,7 +1114,7 @@ object ProfessionalEnglishPdfReporter {
             calculationSteps = calculationSteps,
             bbsRows = bbsRows,
             boqRows = boqRows,
-            config = ReportConfig(incompleteReview = incompleteReview, includeDiagnosticDrawing=includeDiagnosticDrawing, assessmentPending = assessmentPending, bbsNotes = bbsNotes, inputWarnings = inputWarnings),
+            config = ReportConfig(incompleteReview = incompleteReview, includeDiagnosticDrawing=includeDiagnosticDrawing, assessmentPending = assessmentPending, bbsNotes = bbsNotes, inputWarnings = inputWarnings, code = code),
             outputPath = outputPath
         )
     }

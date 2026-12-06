@@ -401,6 +401,8 @@ class HordiSlabViewModel @Inject constructor(
                     titleEn = if (verdictFailReasons().isEmpty()) "Hordi Slab Calculation Review - Incomplete Detailing" else "Hordi Slab Calculation Review - FAILED CHECKS",
                     subtitle = "Code: $codeName | Span=${params.span/1000.0}m",
                     designType = "Hordi Slab",
+                    // The review report prints the load combination of the code it designed with.
+                    code = DesignCode.valueOf(params.designCode),
                     inputs = inputsMap + reviewInputRows,
                     results = resultsMap + specificRows + mapOf(
                         "Partial Panel Bottom Steel Status" to (partialPanelBottom?.reasons?.joinToString("; ")?.ifBlank {

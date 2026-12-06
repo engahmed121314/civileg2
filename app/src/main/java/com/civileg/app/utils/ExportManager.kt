@@ -250,6 +250,9 @@ class ExportManager(private val context: Context) {
         /** Input-consistency warnings the screen shows (for example a dead load below the slab's own weight).
          *  Printed with the report's own numbers so the PDF never differs from the screen. */
         inputWarnings: List<String> = emptyList(),
+        /** The code the design was computed with, so a report that falls back to the default steps states that
+         *  code's own load combination. Null keeps the generic text. */
+        code: com.civileg.app.domain.entities.DesignCode? = null,
         boqRows: List<ProfessionalEnglishPdfReporter.BoqRow> = emptyList(),
         outputPath: String,
         openPdfOnComplete: Boolean = false,
@@ -272,6 +275,7 @@ class ExportManager(private val context: Context) {
                 boqRows = boqRows,
                 bbsNotes = bbsNotes,
                 inputWarnings = inputWarnings,
+                code = code,
                 incompleteReview = incompleteReview,
                 includeDiagnosticDrawing=includeDiagnosticDrawing,
                 assessmentPending = assessmentPending,
