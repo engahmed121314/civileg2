@@ -21,8 +21,15 @@ class BeamShearUnitContractTest {
             assertEquals(minOf(phi*(vc+vs),max),r.shearCapacity,1e-8)
             assertTrue(r.shearCapacity<1000.0)
             assertTrue(r.stirrups.description.contains("${r.stirrups.diameter} mm"))
-            val extreme=engine.designBeam(250.0,600.0,5.0,25.0,400.0,1500.0,1000.0,16,code)
-            assertFalse(extreme.isSafe)
+            // ECP: this load needs compression steel, so the page refuses (no design, no bars) instead of returning an unsafe one.
+            // The test was stale: it asserted the unsafe verdict, which the ECP path no longer returns. ACI and SBC are unchanged.
+            if(code==DesignCode.ECP) {
+                val refused=try { engine.designBeam(250.0,600.0,5.0,25.0,400.0,1500.0,1000.0,16,code); null } catch(e: IllegalArgumentException) { e.message }
+                assertTrue("ECP over-limit must refuse with the compression-steel reason, got: $refused", refused != null && refused.contains("needs compression steel"))
+            } else {
+                val extreme=engine.designBeam(250.0,600.0,5.0,25.0,400.0,1500.0,1000.0,16,code)
+                assertFalse(extreme.isSafe)
+            }
         }
     }
 

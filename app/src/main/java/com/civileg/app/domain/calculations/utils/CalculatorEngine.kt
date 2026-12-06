@@ -1994,6 +1994,21 @@ class CalculatorEngine @Inject constructor(
 
         var topRes = designFlexure(topMoment, effectiveDepth)
         var bottomRes = designFlexure(bottomMoment, effectiveDepth)
+        // A section that needs compression steel is not designed here: no bars, drawing or weight are produced for it.
+        // The engine reports the answer with the comparison it already uses for its verdict; the verdict was already
+        // NOT SAFE for this case, this changes what leaves the page, not what it concludes.
+        for ((face, mu, r) in listOf(Triple("top", topMoment, topRes), Triple("bottom", bottomMoment, bottomRes))) {
+            if (r.overSinglyReinforcedLimit) {
+                throw IllegalArgumentException(
+                    "The $face section needs compression steel: Mu = ${"%.1f".format(mu)} kN.m needs As = ${"%.0f".format(r.astRequired)} mm2, " +
+                        "above the singly reinforced limit of ${"%.0f".format(r.astMaxSingly)} mm2 at fy = ${fy.toInt()} and fcu = ${fcu.toInt()} N/mm2. " +
+                        "Enlarge the section or design it as doubly reinforced; no design is shown. / " +
+                        "القطاع ${if (face == "top") "العلوي" else "السفلي"} يحتاج حديد ضغط: Mu = ${"%.1f".format(mu)} kN.m يتطلب As = ${"%.0f".format(r.astRequired)} mm2 " +
+                        "وهو أكبر من حد التسليح المفرد ${"%.0f".format(r.astMaxSingly)} mm2 عند fy = ${fy.toInt()} و fcu = ${fcu.toInt()} N/mm2. " +
+                        "كبّر القطاع أو صمّمه بتسليح مزدوج؛ لا يُعرض تصميم."
+                )
+            }
+        }
         // SBC 304-CR-18 22.5.6.1 needs Ag = width x overall depth for the axial boost on Vc.
         fun designShear(vuKn: Double, d: Double) =
             if (beamEngine is com.civileg.app.domain.calculations.sbc.SBCBeam)

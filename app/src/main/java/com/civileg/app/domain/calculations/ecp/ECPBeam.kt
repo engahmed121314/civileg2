@@ -199,7 +199,10 @@ class ECPBeam : BeamDesign {
             utilizationRatio = utilizationRatio,
             warnings = warnings,
             codeNotes = codeNotes,
-            neutralAxisDepth = neutralAxisDepth
+            neutralAxisDepth = neutralAxisDepth,
+            // The same comparison that decides isSafe above, so a section refused for this reason is exactly one that came back unsafe for it.
+            overSinglyReinforcedLimit = astRequired > maxSteel,
+            astMaxSingly = maxSteel
         )
     }
 

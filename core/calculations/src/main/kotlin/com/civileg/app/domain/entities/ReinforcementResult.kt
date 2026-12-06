@@ -23,7 +23,11 @@ data class ReinforcementResult(
     val codeNotes: List<String> = emptyList(), // ملاحظات خاصة بالكود
     val spacing: Double = 0.0,
     val description: String = "",
-    val neutralAxisDepth: Double = 0.0  // mm - عمق المحور المحايد
+    val neutralAxisDepth: Double = 0.0,  // mm - عمق المحور المحايد
+    /** True when the section needs more than a singly reinforced section can take (As required above [astMaxSingly]). Set by the engine from the same test that decides [isSafe]. */
+    val overSinglyReinforcedLimit: Boolean = false,
+    /** mm2 - the singly reinforced steel limit the engine compared As required with; 0 when the engine does not report one. */
+    val astMaxSingly: Double = 0.0
 ) : Parcelable {
     val barString: String get() = if (numberOfBars > 0) "${numberOfBars}Ø${barDiameter.toInt()}" else if (spacing > 0) "${(1000/spacing).toInt()}Ø${barDiameter.toInt()}/m" else description
 
