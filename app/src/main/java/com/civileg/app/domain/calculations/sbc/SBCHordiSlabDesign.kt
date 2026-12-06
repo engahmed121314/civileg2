@@ -170,13 +170,17 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         val rhoBal = 0.85 * beta1 * (fc / fy) * (EPSILON_CU / (EPSILON_CU + epsilonY))
         val RnBal = rhoBal * fy * (1.0 - 0.5 * rhoBal * fy / (0.85 * fc))
 
-        // Solve for ρ
-        val discriminant = 1.0 - 2.0 * Rn / (0.85 * fc)
-        val rho = if (discriminant > 0) {
-            (0.85 * fc / fy) * (1.0 - sqrt(discriminant))
+        // Solve for ρ at the φ the section earns, not at 0.90 assumed: SbcFlexure sizes at a φ, reads εt back from
+        // the section it just sized, takes the φ Table 21.2.1 and Table 21.2.2 give that εt, and repeats. Sizing at
+        // 0.90 and then judging the result at the true φ reports a verdict on a design that was never performed at
+        // that φ; here the steel and the verdict come from the same factor.
+        val flexure = if (d > 0 && b > 0) SbcFlexure.requiredSteel(designMoment, b, d, fc, fy, rhoMax = 0.025) else null
+        val discriminant = if (flexure?.hasSolution == true) 1.0 else -1.0
+        val rho = if (flexure?.hasSolution == true) {
+            flexure.rho
         } else {
-            warnLtr(warnList, "SBC 304: Compression failure — increase depth or width")
-            rhoBal * 0.9  // fallback to near-balanced
+            warnLtr(warnList, "SBC 304 §22.2: no section carries this moment at phi >= 0.65 — increase depth or width")
+            rhoBal * 0.9  // no solution: near-balanced, and the row fails on discriminant
         }
 
         // SBC 304-CR-2018 9.6.1.2: As,min = the greater of (a) 0.25*sqrt(f'c)/fy
