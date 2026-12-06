@@ -49,7 +49,6 @@ class SBCAdvancedSlab {
         // Hot climate factors — SBC modification for Saudi environment
         private const val HOT_CLIMATE_DEFLECTION_FACTOR = 1.15    // 15% increase for temp
         private const val HOT_CLIMATE_CRACK_WIDTH_FACTOR = 1.25  // 25% increase for thermal cycling
-        private const val HOT_CLIMATE_SHRINKAGE_FACTOR = 1.20    // 20% increase for shrinkage
 
         // SBC 304 seismic minimum reinforcement ratios, app values with no verified clause
 
