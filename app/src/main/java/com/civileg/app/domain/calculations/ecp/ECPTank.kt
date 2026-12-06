@@ -422,12 +422,17 @@ class ECPTank : TankDesign {
         // حد تباعد التسليح الأفقي (البند 6-2-5-6-2): لا يزيد على 15 مرة قطر السيخ الرأسي أو 200 مم أيهما أصغر
         val hoopSpacingCap = min(15.0 * vertBarDia, 200.0)
 
+        // جداول 4-14/4-15 مجدولة للصلب 240 و350 و420 فقط. لدرجة غير مجدولة لا يوجد إجهاد مسموح للمقارنة،
+        // فلا يُصمَّم عليه ولا يُطلق تحذير ولا تُقرأ الحلقة غير آمنة: السطر يقرأ غير مُقيَّم مع سببه.
+        val crackAssessed = betaCrTabulated(fy)
+
         // إجهاد التشغيل الحلقي: يُصمم له لا يُبلَّغ عنه فقط — تُرفع المساحة حتى يتحقق حد الجدول، ثم يُقرأ الإجهاد النهائي
         var hoopBarDia = 10.0
         var hoopSpacing = 200.0
         var asHoopProvided = 0.0
         var steelStress = 0.0
         var fsAllowable = 0.0
+        var limitKnown = false
         var attempt = 0
         while (true) {
             val sel = selectHoopBars(asHoopRequired, hoopSpacingCap)
@@ -435,22 +440,30 @@ class ECPTank : TankDesign {
             hoopSpacing = sel.second
             asHoopProvided = (1000.0 / hoopSpacing) * (PI * hoopBarDia * hoopBarDia / 4.0)
             steelStress = maxHoopTension * 1000.0 / asHoopProvided // (kN/m -> N/m) / (mm²/m) = MPa
+            if (!crackAssessed) break
             fsAllowable = allowableServiceStress(hoopBarDia, fy)
+            // حد غير متاح لهذه الدرجة (NaN): لا مقارنة ولا تصميم عليه، فلا تُضخَّم المساحة بلا سبب.
+            if (!fsAllowable.isFinite()) break
+            limitKnown = true
             if (steelStress <= fsAllowable || attempt >= 8) break
             asHoopRequired = max(asHoopRequired * (steelStress / fsAllowable), asHoopRequired + 50.0)
             attempt++
         }
         val hoopBarArea = PI * hoopBarDia * hoopBarDia / 4.0
         val hoopBarsPerMeter = ceil(1000.0 / hoopSpacing).toInt()
-        val isCrackSafe = steelStress <= fsAllowable
+        val crackCompared = crackAssessed && limitKnown
+        val isCrackSafe = !crackCompared || steelStress <= fsAllowable
 
         // سطر إجهاد التشغيل: نفس السطر الذي يضيفه المسار المستطيل، فيصل إلى حكم الخزان بدل أن يبقى تحذيراً
-        val crackAssessed = betaCrTabulated(fy)
         safetyChecks.add(TankSafetyCheck(
-            "Service Steel Stress (Crack)", steelStress, fsAllowable, "MPa",
-            isCrackSafe,
-            "ECP 203-2025 Tables 4-14/4-15: service steel stress limit by bar diameter, tension faces of exposure sections 3 and 4",
-            notAssessed = !crackAssessed
+            "Service Steel Stress (Crack)",
+            if (crackCompared) steelStress else 0.0,
+            if (crackCompared) fsAllowable else 0.0,
+            "MPa",
+            if (crackCompared) steelStress <= fsAllowable else false,
+            if (crackCompared) "ECP 203-2025 Tables 4-14/4-15: service steel stress limit by bar diameter, tension faces of exposure sections 3 and 4"
+            else "ECP 203-2025 Tables 4-14/4-15 tabulate fy 240, 350 and 420 only; fy = ${"%.0f".format(fy)} has no allowable there, so the hoop service stress of ${String.format("%.1f", steelStress)} MPa is stated in the design notes and not compared",
+            notAssessed = !crackCompared
         ))
         // حدا قطر وتباعد التسليح الأفقي (البند 6-2-5-6-2) كسطرين حقيقيين
         val hoopDiaLimit = max(8.0, 0.25 * vertBarDia)
@@ -470,8 +483,11 @@ class ECPTank : TankDesign {
         codeNotes.add("Hoop: ${hoopBarsPerMeter}Ø${hoopBarDia.toInt()} @ ${hoopSpacing.toInt()}mm, service stress ${String.format("%.1f", steelStress)} / ${String.format("%.1f", fsAllowable)} MPa")
         codeNotes.add("Vertical: ${vertBarsPerMeter}Ø${vertBarDia.toInt()} @ ${vertSpacing.toInt()}mm, minimum ρmin = ${"%.3f".format(rhoMinVertical * 100)}% of b·t per face from $verticalMinSource")
 
-        if (!isCrackSafe) {
+        if (crackCompared && !isCrackSafe) {
             warnList += Warn("التسليح الحلقي الموجود أقل من المطلوب - راجع الاختيار", "Provided hoop reinforcement is less than required - review the selection")
+        }
+        if (!crackCompared) {
+            codeNotes.add("Hoop service stress ${String.format("%.1f", steelStress)} MPa is stated, not compared: ECP 203-2025 Tables 4-14/4-15 cover fy 240, 350 and 420 only")
         }
 
         return ReinforcementResult(

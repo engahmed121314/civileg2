@@ -96,4 +96,18 @@ class CircularTankAcceptanceTest {
         assertEquals(0.0020, engine.verticalMinPerFace(200.0, 420.0, 30.0), 1e-12)
         assertEquals(0.0025, engine.verticalMinPerFace(200.0, 240.0, 30.0), 1e-12)
     }
+    @Test
+    fun `an untabulated grade leaves the service-stress row not assessed and warns nothing`() {
+        // Tables 4-14/4-15 tabulate fy 240, 350 and 420 only. At fy 400 there is no allowable to compare against,
+        // so the row reports and does not judge, and the hoop must not read as an unsafe design or raise the
+        // shortfall warning for a limit that does not exist.
+        val r = engine.calculateTank(6000.0, 6000.0, 4000.0, 3500.0, 35.0, 400.0, TankType.CIRCULAR_ELEVATED)
+        val row = r.safetyChecks.first { it.name == "Service Steel Stress (Crack)" }
+        assertTrue("fy 400 is not a tabulated grade: ${row.description}", row.notAssessed)
+        assertEquals("a row that compared nothing carries no numbers", 0.0, row.value, 0.0)
+        assertEquals(0.0, row.limit, 0.0)
+        assertTrue("a grade with no allowable is not an unsafe hoop", r.wallReinforcement.isSafe)
+        assertEquals("and it must not raise the shortfall warning", 0, r.wallReinforcement.warnings.size)
+        assertTrue("the reason names the grade: ${row.description}", row.description.contains("400"))
+    }
 }
