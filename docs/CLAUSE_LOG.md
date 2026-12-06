@@ -184,18 +184,18 @@ Golden guard: ECPBeamDeflectionFyTest pins MF behavior at fy = 240/360/400
 ## Decision batch - ECPSlab two-way bending coefficients (accessed 2026-11-21)
 
 Replacement of the legacy simplified two-way slab moment table (BS 8110 / IS 456
-family values mislabeled as ECP) with the verified ECP 203-2020 method. Source:
-the official Arabic ECP 203-2020 PDF
+family values mislabeled as ECP) with the verified ECP 203/2025 method. Source:
+the official Arabic ECP 203/2025 PDF
 on 2026-11-21. Every row below was read directly from that PDF and is VERIFIED
 (primary source, first-party code text).
 
 | ID | Clause / value | Source (accessed 2026-11-21) | Status |
 |---|---|---|---|
-| TW-01 | ECP 203-2020 §6-1-2-6-3 (simplified method, two-way solid slabs, uniform loads): `M_a = alpha·w·a²/d`, `M_b = beta·w·b²/d`; d = 8 span simply supported both ends, d = 10 continuous one end, d = 12 continuous both ends [Eq. 6-7a/b/c] | ECP 203-2020 PDF, printed page 6-9 (PDF) | Verified (primary) |
-| TW-02 | Table 6-1 (slabs cast monolithically with beams, LL ≤ 5 kN/m²): alpha = 0.35, 0.40, 0.45, 0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.80, 0.85 and beta = 0.35, 0.29, 0.25, 0.21, 0.18, 0.16, 0.14, 0.12, 0.11, 0.09, 0.08 for r = 1.0..2.0; closed form Eq. 6-8: `alpha = 0.5r − 0.15`, `beta = 0.35/r²` | Same PDF, printed page 6-9 | Verified (primary) |
-| TW-03 | Method scope (§6-1-2-6-3 + §6-2-1-6-1): rectangular panels supported on four sides, cast monolithically with beams, rectangularity ratio r ≤ 2 (r > 2 → design one-way); LL > 5 kN/m² uses Table 6-3 (not yet implemented) | Same PDF, printed pages 6-8/6-9 | Verified (primary) |
-| TW-04 | Wall-supported variant: Table 6-1(2a) alpha 0.396..0.849, beta 0.396..0.053 (not yet implemented; engine assumes monolithic-with-beams) | Same PDF, printed page 6-10 (PDF) | Verified (primary), implementation deferred |
-| TW-05 | Negative support moment between adjacent panels: `M_c = (M1·L1 + M2·L2)/(L1 + L2)` [Eq. 6-9]; single-panel scope: negative coefficient equals the continuous-span positive coefficient, zero for simply supported spans | Same PDF, printed page 6-10 | Verified (primary); single-panel mapping is an engine convention, stated in code comments |
+| TW-01 | ECP 203/2025 §6-2-1-6-3 (simplified method, two-way solid slabs, uniform loads): `M_a = alpha·w·a²/d`, `M_b = beta·w·b²/d`; d = 8 span simply supported both ends, d = 10 continuous one end, d = 12 continuous both ends [Eq. 6-7a/b/c] | ECP 203/2025 PDF, printed page 6-8 | Verified (primary) |
+| TW-02 | Table 6-1 (slabs cast monolithically with beams, LL ≤ 5 kN/m²): alpha = 0.35, 0.40, 0.45, 0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.80, 0.85 and beta = 0.35, 0.29, 0.25, 0.21, 0.18, 0.16, 0.14, 0.12, 0.11, 0.09, 0.08 for r = 1.0..2.0; closed form Eq. 6-8: `alpha = 0.5r − 0.15`, `beta = 0.35/r²`; the printed beta column does not follow Eq. 6-8 at r = 1.2, 1.9 and 2.0 (0.25, 0.09, 0.08 against 0.243056, 0.096953, 0.0875), so the engine takes the larger of the two at every r | Same PDF, printed page 6-8 | Verified (primary) |
+| TW-03 | Method scope (§6-2-1-6-3 + §6-2-1-6-1): rectangular panels supported on four sides, cast monolithically with beams, rectangularity ratio r ≤ 2 (r > 2 → design one-way); LL > 5 kN/m² uses Table 6-3 (not yet implemented) | Same PDF, printed pages 6-8/6-9 | Verified (primary) |
+| TW-04 | Wall-supported variant: Table 6-1(2a) alpha 0.396..0.849, beta 0.396..0.053 (not yet implemented; engine assumes monolithic-with-beams) | Same PDF, printed page 6-9 | Verified (primary), implementation deferred |
+| TW-05 | Negative support moment between adjacent panels: `M_c = (M1·L1 + M2·L2)/(L1 + L2)` [Eq. 6-9]; single-panel scope: negative coefficient equals the continuous-span positive coefficient, zero for simply supported spans | Same PDF, printed page 6-9 | Verified (primary); single-panel mapping is an engine convention, stated in code comments |
 
 Removed provenance: the previous table ("جداول مبسطة من الكود المصري (قريبة من قيم
 ماركوس)") and the advanced-quality-fixes branch's 8-case table labeled "ECP 203

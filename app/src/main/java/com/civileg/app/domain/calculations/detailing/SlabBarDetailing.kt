@@ -14,13 +14,13 @@ import kotlin.math.sqrt
  *  3. how much extra steel a field crank adds to the cut length,
  *  4. what the mark weighs.
  *
- * Sources, read from printed pages of the ECP 203-2025 scan supplied with the project:
+ * Sources: ECP 203-2025, the code supplied with the project:
  *  - Development length lb: Eq. [4-66] with fbu = 0.30*sqrt(fcu/gamma_c) from Eq. [4-67], minimum
- *    max(40 phi, 300 mm) for deformed bars (clause c), printed page 4-51. Table 4-9 (printed 4-53)
+ *    max(40 phi, 300 mm) for deformed bars (clause c). Table 4-9
  *    tabulates the same lb as a multiple of phi (50 phi at fcu = 30, fy = 400/420, deformed) and
  *    clause h on 4-51 permits taking lb from that table with the eta values; this helper uses the
  *    equation value, which is what the rest of the app uses, and states the table value beside it.
- *  - Lap: 4-2-5-4-4-1 (printed 4-57 and 4-58). lb when the splices are staggered, the provided area
+ *  - Lap: 4-2-5-4-4-1. lb when the splices are staggered, the provided area
  *    is at least twice the required and not more than 50% of the bars are spliced at a section;
  *    1.3 lb otherwise (clause c). A straight run cut in two is spliced at one section, so this helper
  *    always takes 1.3 lb. Clause a: spliced bars at a section must be within 150 mm or 20% of the lap
@@ -51,7 +51,7 @@ object SlabBarDetailing {
     const val FIELD_CRANK_DIVISOR_EDGE = 7.0
     const val FIELD_CRANK_DIVISOR_INTERIOR = 5.0
 
-    /** ECP 203-2025 4-2-5-4-4-1 item ح (printed 4-59): above this diameter a lapped splice is not permitted. */
+    /** ECP 203-2025 4-2-5-4-4-1 item ح above this diameter: a lapped splice is not permitted. */
     const val MAX_LAP_DIAMETER_MM_ECP = 32.0
 
     /** ECP 203-2025 4-2-5-4-4-1 clause c: 1.3 lb for the splice case this helper issues. */
@@ -167,7 +167,7 @@ object SlabBarDetailing {
 
     /**
      * Largest centre distance allowed between two bars spliced at the same section, mm: 150 mm or 20%
-     * of the lap, whichever is less (ECP 203-2025 4-2-5-4-4-1 clause a, printed 4-57).
+     * of the lap, whichever is less (ECP 203-2025 4-2-5-4-4-1 clause a).
      */
     fun spliceSpacingLimitMm(lapLengthMm: Double): Double = min(150.0, 0.2 * lapLengthMm)
 
@@ -229,7 +229,7 @@ object SlabBarDetailing {
         require(g.straightLengthMm > 0.0) { "group ${g.mark}: length must be positive" }
         require(g.stockLengthMm > 0.0) { "group ${g.mark}: stock length must be positive" }
 
-        // ECP 203-2025 4-2-5-4-4-1 item ح (printed 4-59): a bar over 32 mm may not be lap spliced; it is
+        // ECP 203-2025 4-2-5-4-4-1 item ح a bar over 32 mm may not be lap spliced; it is
         // welded or mechanically coupled. The sheet refuses it, so the schedule must too: an oversize bar
         // is issued as one piece and the withheld note says a welded or mechanical splice is required.
         val lapRefused = ctx.code == Code.ECP && g.diameterMm > MAX_LAP_DIAMETER_MM_ECP
@@ -308,8 +308,8 @@ object SlabBarDetailing {
 
     /**
      * One line naming the clause and equations the lengths come from, for the note under a schedule.
-     * User-visible strings cite clause and equation numbers only; the printed page numbers this was read
-     * from stay in the class comment above (printed 4-51 for lb, 4-53 for Table 4-9, 4-57/4-58 for the lap).
+     * User-visible strings cite clause and equation numbers only: no page number appears in
+     * code, comments or strings, and the class comment above carries the same clause references.
      */
     fun citationNote(ctx: CodeContext): String = when (ctx.code) {
         Code.ECP ->
