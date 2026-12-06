@@ -199,7 +199,7 @@ class ACIBeam : BeamDesign {
         } else {
             minOf(effectiveDepth / 4, 300.0)
         }
-        stirrupSpacing = minOf(stirrupSpacing, maxSpacing1, getMaxShearSpacing())
+        stirrupSpacing = minOf(stirrupSpacing, maxSpacing1)
         stirrupSpacing = max(stirrupSpacing, 50.0)
         
         // Maximum shear limit
