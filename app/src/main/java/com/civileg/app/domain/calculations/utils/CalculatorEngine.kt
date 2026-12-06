@@ -2105,21 +2105,42 @@ class CalculatorEngine @Inject constructor(
             DesignCode.ACI -> "${code.version} §9"
             DesignCode.SBC -> "${code.version} §9"
         }
-        // Bent-up bars: only a simply supported beam under the uniform load the page itself computed.
-        val bentUp = if (supportType == SupportType.HINGED_HINGED && customMoment == null && customShear == null) {
+        // Bent-up bars: placed against the selected support case's own moment diagram. The diagram is this engine's own
+        // actions for the case, so the bends follow the same statics the reinforcement was designed from: the moment at
+        // the support the bends are measured from (hogging entered negative) and the shear at that support.
+        val bentUp = if (customMoment == null && customShear == null) {
             val nBottom = bottomRes.numberOfBars
             val dBottom = bottomRes.barDiameter
             if (nBottom >= 1 && dBottom > 0.0) {
+                // Which ends of the span take a bend, per case: both for a simply supported or a fixed-fixed span (the
+                // end shear is the same at both), the fixed end only for a propped cantilever (5wL/8 against 3wL/8),
+                // and none for a cantilever. Named rather than caught by an else, so a support type added to the enum
+                // has to be given an answer.
+                val ends = when (supportType) {
+                    SupportType.HINGED_HINGED, SupportType.ROLLER_HINGED ->
+                        com.civileg.app.domain.calculations.beam.BeamBentUpBars.BentEnds.BOTH
+                    SupportType.FIXED_FIXED ->
+                        com.civileg.app.domain.calculations.beam.BeamBentUpBars.BentEnds.BOTH
+                    SupportType.FIXED_HINGED ->
+                        com.civileg.app.domain.calculations.beam.BeamBentUpBars.BentEnds.FIXED_ONLY
+                    SupportType.CANTILEVER ->
+                        com.civileg.app.domain.calculations.beam.BeamBentUpBars.BentEnds.NONE
+                }
                 com.civileg.app.domain.calculations.beam.BeamBentUpBars.design(
                     com.civileg.app.domain.calculations.beam.BeamBentUpBars.Input(
                         code = code, fcu = fcu, fy = fy, b = width, h = height, d = effectiveDepth,
                         cover = cover, stirrupDia = stirrupDia, barDia = dBottom, bottomBars = nBottom,
                         wu = wu, spanM = span,
+                        diagram = com.civileg.app.domain.calculations.beam.BeamBentUpBars.MomentDiagram(
+                            momentAtSupportKnM = -topMoment, shearAtSupportKn = vu, ends = ends
+                        ),
                         developmentLengthMm = beamEngine.calculateDevelopmentLength(dBottom, fy, fcu, BarLocation.TOP, CoatingType.UNCOATED)
                     )
                 )
             } else null
-        } else com.civileg.app.domain.calculations.beam.BeamBentUpBars.notApplicable("Bent-up bars are placed for a simply supported beam under uniform load only.")
+        } else com.civileg.app.domain.calculations.beam.BeamBentUpBars.notApplicable(
+            "A moment or a shear entered by hand replaces the case's own moment diagram, so there is no diagram to place the bends against."
+        )
 
         val steps = listOf(
             CalculationStep(
