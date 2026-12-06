@@ -3723,4 +3723,8 @@
     <string name="qt_tool_plaster_paint_sub">Plaster and paint quantities</string>
     <string name="qt_group_design_title">Design quick tools</string>
     <string name="qt_group_site_title">Site and quantity tools</string>
+
+    <!-- Safety card: a check that did not run states its reason (what is missing or which clause could not be read), never a bare verdict. -->
+    <string name="check_did_not_run">Did not run:</string>
+    <string name="check_no_reason">no reason is recorded for this check, and no clause of the selected code is cited for it</string>
 </resources>
