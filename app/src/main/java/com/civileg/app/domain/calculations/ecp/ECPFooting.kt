@@ -485,12 +485,15 @@ class ECPFooting : FootingDesign {
 
         // The engine exposes bar selections as display strings ("31Φ22" / "None"); parse them back
         // for the ReinforcementResult counts. The format is owned by ECPCombinedFooting.selectFootingBars.
-        fun barsToReinforcement(asTotalCm2: Double, bars: String, note: String): ReinforcementResult {
+        fun barsToReinforcement(asTotalCm2: Double, bars: String, note: String, spanMm: Double): ReinforcementResult {
             val req = asTotalCm2 * 100.0  // cm^2 -> mm^2
             val parts = bars.split("Φ")
             val n = parts.getOrNull(0)?.toIntOrNull() ?: 0
             val dia = parts.getOrNull(1)?.toDoubleOrNull() ?: 0.0
             val prov = if (n > 0 && dia > 0) n * PI * dia * dia / 4.0 else 0.0
+            // The engine chose this count for this span, so the spacing is the engine's own layout: n bars leave n - 1 clear
+            // gaps between the cover lines. The result carries it instead of leaving the consumer to fill in a page default.
+            val spacingMm = if (n > 1) (spanMm - 2.0 * ECPCombinedFooting.MIN_COVER) / (n - 1) else 0.0
             return ReinforcementResult(
                 astRequired = req,
                 astProvided = prov,
@@ -500,22 +503,26 @@ class ECPFooting : FootingDesign {
                 tiesSpacing = 0.0,
                 isSafe = prov + 1e-9 >= req,
                 utilizationRatio = if (prov > 0) req / prov else 0.0,
+                spacing = spacingMm,
                 codeNotes = listOf(note)
             )
         }
 
         val reinfBottom = barsToReinforcement(
             r.longBottomAs, r.longBottomBars,
-            "ECP combined: longitudinal bottom steel (overhang positive moment), spread across footing width"
+            "ECP combined: longitudinal bottom steel (overhang positive moment), spread across footing width",
+            spanMm = r.footingWidth * 1000.0
         )
         val reinfTop = if (r.longTopAs > 0) barsToReinforcement(
             r.longTopAs, r.longTopBars,
-            "ECP combined: top steel between columns (hogging at the zero-shear point)"
+            "ECP combined: top steel between columns (hogging at the zero-shear point)",
+            spanMm = r.footingWidth * 1000.0
         ) else null
         // transBottomAs is per meter width; the total requirement is per-meter x footing length.
         val reinfTrans = barsToReinforcement(
             r.transBottomAs * r.footingLength, r.transBottomBars,
-            "ECP combined: transverse bottom steel (per-meter requirement times footing length)"
+            "ECP combined: transverse bottom steel (per-meter requirement times footing length)",
+            spanMm = r.footingLength * 1000.0
         )
 
         val punch1Util = if (r.punchingCol1Capacity > 0) r.punchingCol1Applied / r.punchingCol1Capacity else Double.POSITIVE_INFINITY
