@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.sbc
 
+import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.calculations.utils.PileCapStatics
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.*
@@ -287,6 +288,7 @@ class SBCPileFoundation : PileFoundationDesign {
             numberOfPiles = input.numberOfPiles,
             fcu = input.fcu,
             fy = input.fy,
+            code = DesignCode.SBC,
             axialLoad = input.axialLoad,
             lateralLoad = input.lateralLoad,
             columnWidth = input.columnWidth,
