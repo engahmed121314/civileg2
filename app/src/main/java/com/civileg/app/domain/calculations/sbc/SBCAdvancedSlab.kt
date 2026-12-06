@@ -717,8 +717,10 @@ class SBCAdvancedSlab {
             barSpacing = ribSpacing,
             minThickness = minThicknessSBC,
             shearCapacity = Vc,
-            isSafe = isShearSafe,
-            utilizationRatio = asRequired / asMinPerRib.coerceAtLeast(1.0),
+            // The flexure card's verdict is the flexure comparison. The shear verdict belongs to the
+            // shear check above it: a rib short on steel must not read safe because shear passed.
+            isSafe = asFinal >= asRequiredPerRib,
+            utilizationRatio = asRequiredPerRib / asFinal.coerceAtLeast(1.0),
             warnings = warnings,
             codeNotes = codeNotes
         )
