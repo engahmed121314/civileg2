@@ -63,8 +63,11 @@ fun FrameRebarSectionDrawing(
             result.numBarsTop,
             barDia
         )
+        // Shear did not set these stirrups (minimum detailing, or none designed and the drawing shows a standard tie):
+        // the label says so instead of presenting the spacing as a design result.
+        val nominalStirrups = result.stirrupsNominal || result.stirrupSpacing <= 0.0 || result.stirrupDia <= 0.0
         val stirrups = stringResource(
-            R.string.frame_rebar_beam_stirrup_format,
+            if (nominalStirrups) R.string.frame_rebar_beam_stirrup_nominal_format else R.string.frame_rebar_beam_stirrup_format,
             tieDia,
             tieSpacing
         )

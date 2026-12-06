@@ -2115,7 +2115,12 @@ private fun ConcreteBeamResultCard(
                             AppText(stringResource(R.string.frame_reinforcement_top, cr.numBarsTop, cr.barDia.toInt(), cr.asTop), fontSize = 11.sp)
                         }
                         if (cr.stirrupDia > 0) {
-                            AppText(stringResource(R.string.frame_stirrups, cr.stirrupDia.toInt(), cr.stirrupSpacing.toInt()), fontSize = 11.sp)
+                            AppText(
+                                stringResource(if (cr.stirrupsNominal) R.string.frame_stirrups_nominal else R.string.frame_stirrups, cr.stirrupDia.toInt(), cr.stirrupSpacing.toInt()),
+                                fontSize = 11.sp
+                            )
+                        } else if (cr.stirrupsNominal) {
+                            AppText(stringResource(R.string.frame_stirrups_none_designed), fontSize = 11.sp)
                         }
                         Spacer(Modifier.height(6.dp))
                         FrameRebarSectionDrawing(

@@ -209,6 +209,7 @@ object ConcreteFrameDesign {
             stirrupDia = stirrupDia,
             stirrupSpacing = stirrupSpacing,
             stirrupLegs = shear.legs,
+            stirrupsNominal = shear.nominal,
             vuCapacity = vuCap,
             momentUtilization = momentUtil,
             shearUtilization = shearUtil,
@@ -316,7 +317,7 @@ object ConcreteFrameDesign {
         code: DesignCode,
         warnings: MutableList<String>, codeNotes: MutableList<String>
     ): ShearDesign {
-        if (Vu <= 0) return ShearDesign(0.0, 0.0, 0.0, 0)
+        if (Vu <= 0) return ShearDesign(0.0, 0.0, 0.0, 0, nominal = true)
 
         // عدد فروع الكانة: ECP 203-2025 البند 4-2-2-1-6 (ب) مطبوع ص 4-23 — إذا كان عرض الكمرة
         // 400 مم أو أكثر أو كان عرضها أكبر من عمقها الكلي: 4 فروع على الأقل والمسافة بين الفروع
@@ -351,7 +352,7 @@ object ConcreteFrameDesign {
         val vuCapacity = if (Vu <= vcUncracked) {
             // Minimum shear reinforcement
             val sMax = min(d / 2.0, if (ecp) 200.0 else 300.0)
-            ShearDesign(8.0, sMax, vcUncracked, legs)
+            ShearDesign(8.0, sMax, vcUncracked, legs, nominal = true)
         } else {
             // Calculate required steel shear reinforcement
             val vsRequired = Vu - vcWithStirrups
@@ -401,7 +402,8 @@ object ConcreteFrameDesign {
     }
 }
 
-private data class ShearDesign(val dia: Double, val spacing: Double, val capacity: Double, val legs: Int)
+/** [nominal]: the stirrups are the code's minimum detailing, or none were designed; shear did not set this spacing. */
+private data class ShearDesign(val dia: Double, val spacing: Double, val capacity: Double, val legs: Int, val nominal: Boolean = false)
 
 /** Helper data class for returning multiple values */
 private data class Tuple4<A, B, C, D, E>(val a: A, val b: B, val c: C, val d: D, val e: E)

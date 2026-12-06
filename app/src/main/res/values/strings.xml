@@ -1145,6 +1145,7 @@
     <string name="frame_rebar_column_format">%1$d Ø%2$d mm + Ø%3$d/@%4$dmm</string>
     <string name="frame_rebar_beam_bot_top_format">%1$d Ø%2$d (bot) + %3$d Ø%4$d (top)</string>
     <string name="frame_rebar_beam_stirrup_format">+ Ø%1$d/@%2$d mm</string>
+    <string name="frame_rebar_beam_stirrup_nominal_format">+ Ø%1$d/@%2$d mm (nominal)</string>
     <string name="frame_unit_kn_m">kN.m</string>
     <string name="frame_unit_kn">kN</string>
 
@@ -1808,6 +1809,8 @@
     <string name="frame_reinforcement_bottom">Bottom: %1$dØ%2$d (As=%3$.0f mm²)</string>
     <string name="frame_reinforcement_top">Top: %1$dØ%2$d (As=%3$.0f mm²)</string>
     <string name="frame_stirrups">Stirrups: Ø%1$d @ %2$d mm</string>
+    <string name="frame_stirrups_nominal">Stirrups: Ø%1$d @ %2$d mm, nominal minimum detailing (shear does not govern)</string>
+    <string name="frame_stirrups_none_designed">Stirrups: none designed (no shear in this member); the drawing shows nominal minimum detailing</string>
     <string name="frame_bending">Bending: </string>
     <string name="frame_shear_label">Shear:   </string>
     <string name="frame_selected_section">Selected: %s</string>

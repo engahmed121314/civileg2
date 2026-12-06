@@ -130,4 +130,20 @@ class ConcreteFrameStirrupLegsTest {
         val r = design(250.0, 500.0, 200.0, DesignCode.ECP)
         assertTrue(r.warnings.none { it.contains("4-27") })
     }
+
+    @Test
+    fun `stirrups the design set are not marked nominal and minimum detailing is`() {
+        // b250 h500, d = 440: Vc alone = 0.16 x 4.0825 x 250 x 440 / 1000 = 71.85 kN.
+        // Vu = 200 is above it, so shear sets the stirrups (spacing 105.3 mm, as in the test above): not nominal.
+        assertEquals(false, design(250.0, 500.0, 200.0, DesignCode.ECP).stirrupsNominal)
+        // Vu = 30 is below 71.85 kN: the code's minimum detailing, Ø8 at min(d/2 = 220, 200) = 200 mm, marked nominal.
+        val minimum = design(250.0, 500.0, 30.0, DesignCode.ECP)
+        assertEquals(true, minimum.stirrupsNominal)
+        assertEquals(8.0, minimum.stirrupDia, 1e-9)
+        assertEquals(200.0, minimum.stirrupSpacing, 1e-9)
+        // No shear at all: nothing is designed (dia 0, spacing 0) and the result says the stirrups are nominal.
+        val none = design(250.0, 500.0, 0.0, DesignCode.ECP)
+        assertEquals(true, none.stirrupsNominal)
+        assertEquals(0.0, none.stirrupSpacing, 1e-9)
+    }
 }

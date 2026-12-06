@@ -1142,6 +1142,7 @@
     <string name="frame_rebar_column_format">%1$d Ø%2$d مم + Ø%3$d/@%4$dمم</string>
     <string name="frame_rebar_beam_bot_top_format">%1$d Ø%2$d (سفلي) + %3$d Ø%4$d (علوي)</string>
     <string name="frame_rebar_beam_stirrup_format">+ Ø%1$d/@%2$d مم</string>
+    <string name="frame_rebar_beam_stirrup_nominal_format">+ Ø%1$d/@%2$d مم (اسمي)</string>
     <string name="frame_unit_kn_m">ك.ن.م</string>
     <string name="frame_unit_kn">ك.ن</string>
 
@@ -2058,6 +2059,8 @@
     <string name="frame_reinforcement_bottom">سفلي: %1$dØ%2$d (As=%3$.0f مم²)</string>
     <string name="frame_reinforcement_top">علوي: %1$dØ%2$d (As=%3$.0f مم²)</string>
     <string name="frame_stirrups">الكانات: Ø%1$d @ %2$d مم</string>
+    <string name="frame_stirrups_nominal">الكانات: Ø%1$d @ %2$d مم، تسليح أدنى اسمي (القص لا يحكم)</string>
+    <string name="frame_stirrups_none_designed">الكانات: لم تُصمَّم (لا قص على العضو)؛ الرسم يعرض تسليحاً أدنى اسمياً</string>
     <string name="frame_bending">الانحناء:</string>
     <string name="frame_shear_label">القص:</string>
     <string name="frame_selected_section">القطاع المختار: %s</string>

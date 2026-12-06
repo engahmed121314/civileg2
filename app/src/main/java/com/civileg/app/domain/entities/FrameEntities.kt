@@ -379,6 +379,8 @@ data class ConcreteMemberDesignResult(
     val stirrupDia: Double = 0.0,        // mm
     val stirrupSpacing: Double = 0.0,    // mm
     val stirrupLegs: Int = 2,            // عدد فروع الكانة (ECP 4-2-2-1-6 ب: 4+ للكمرات العريضة)
+    /** True when shear did not set the stirrups: the code's minimum detailing, or none designed (no shear). Screens and drawings must say so. */
+    val stirrupsNominal: Boolean = false,
     val vuCapacity: Double = 0.0,        // kN
     //checks
     val momentUtilization: Double = 0.0,
