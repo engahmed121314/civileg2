@@ -1024,13 +1024,14 @@ class ACIAdvancedColumn : ColumnDesign {
             val spiralResult = designSpiralReinforcement(fcPrime, fy, ColumnType.Rectangular(b, h), Ag, clearCover)
             spiralResult.first
         } else {
-            // ACI 25.7.2.1: min of 16db, 48dtie, min(b,h), 300mm
+            // ACI 25.7.2.1 (b): min of 16db, 48 tie diameters and the smallest dimension. No 300 mm cap - the
+            // 300s in the book belong to 18.7.5.4 and 18.10.7.2 - and no 40 mm floor, which was the 25.2 bar
+            // clear-spacing minimum rather than a tie spacing.
             minOf(
                 16.0 * selectedBarDia,
                 48.0 * tiesDiameter,
-                min(b, h),
-                300.0
-            ).coerceIn(40.0, 300.0)
+                min(b, h)
+            )
         }
 
         // Safety check: verify capacity
@@ -1180,13 +1181,13 @@ class ACIAdvancedColumn : ColumnDesign {
         // Tie diameter per ACI 25.7.2.2
         val tiesDiameter = if (barDiameter <= 32.0) 10.0 else 12.0
 
-        // Tie spacing per ACI 25.7.2.1
+        // Tie spacing per ACI 25.7.2.1 (b): the least of 16db, 48 tie diameters and the smallest dimension.
+        // No 300 mm cap and no 40 mm floor - see the note in the tied-column path of this file.
         val tiesSpacing = minOf(
             16.0 * barDiameter,     // 16 × longitudinal bar diameter
             48.0 * tiesDiameter,    // 48 × tie bar diameter
-            min(b, h),              // least column dimension
-            300.0                   // 300 mm maximum
-        ).coerceIn(40.0, 300.0)
+            min(b, h)               // least column dimension
+        )
 
         // ACI 25.7.2.3: Every corner and alternate bar must be laterally supported
         // Max clear spacing between laterally supported bars: 150mm

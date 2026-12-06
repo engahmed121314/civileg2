@@ -518,12 +518,17 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
 
         // Ties per ACI 318M-14 §25.7.2.2 (Ø10 for longitudinal bars ≤ Ø32)
         val tiesDiameter = if (barDiameter <= 32.0) 10.0 else 12.0
-        val tiesSpacing = minOf(
-            16 * barDiameter,           // 16 x longitudinal bar diameter
-            48 * tiesDiameter,          // 48 x tie bar diameter
-            width, depth,               // smallest dimension of member
-            300.0                        // 300 mm max
-        ).coerceIn(getMinSpacing(), getMaxSpacing())
+        // Centre-to-centre tie spacing, ACI 318M-14 25.7.2.1 (b): not more than the least of 16 longitudinal bar
+        // diameters, 48 tie bar diameters and the smallest dimension of the member. The clause prints no 300 mm
+        // cap - the 300s in the book are 18.7.5.4 (special moment frames) and 18.10.7.2 (coupling beams), and
+        // neither governs an ordinary column tie. 25.7.2.1 (a) is a clear-spacing minimum of (4/3)dagg, which
+        // needs an aggregate size this app does not take.
+        // The former coerceIn(40, 300) is gone. 40 was the 25.2 bar clear-spacing minimum applied to a tie
+        // spacing, and it never bound: the 48 tie-diameter condition is 480 mm on a Ø10 tie. getMinSpacing()
+        // still governs the bar clear-spacing selection in calculateShearDesign, which is what 25.2 is for.
+        // SBC keeps its 300 until SBC's own chapter 25 is read (its own row).
+        val tiesSpacing = if (sbc) minOf(16 * barDiameter, 48 * tiesDiameter, width, depth, 300.0)
+        else minOf(16 * barDiameter, 48 * tiesDiameter, width, depth)
         
         // Safety check
         val capacity = calculateAxialCapacity(fcu, fy, width, depth, astProvided, loadCombination)
