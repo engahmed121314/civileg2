@@ -101,20 +101,9 @@ class ECPAdvancedSlabDefectsTest {
     // ---------- commit 14: deflection units ----------
 
     @Test
-    fun deflection_spanIsInMetres_soDemandAndAllowableAreBothReal() {
-        // 6.0 x 6.0 m solid slab, h = 200 mm, fcu = 30: a real 6 m span, not 0.006 m.
+    fun deflection_aSolidSlabHasNoInventedRow() {
+        // The fixed-ratio estimate (rho 0.005, 5 kN/m2, x3) is gone: a 6 x 6 m solid slab prints no deflection number.
         val r = design(SlabType.Solid(200.0, 6.0, 6.0, supports()))
-        val d = r.deflectionCheck
-        // Allowable is span-derived (L/250), so it moves with the span: 6000 / 250 = 24 mm.
-        assertEquals(24.0, d.allowableDeflection, 1e-6)
-        // Demand: 5 w L^4 / (384 Ec Icr) with w = 5 N/mm on a 1 m strip, L = 6000 mm, Ec = 4400 sqrt(30) MPa.
-        val ec = 4400.0 * Math.sqrt(30.0)
-        val icr = 1000.0 * 200.0 * 200.0 * 200.0 / 12.0 * 0.5
-        val hand = 5.0 * 5.0 * Math.pow(6000.0, 4.0) / (384.0 * ec * icr)
-        assertEquals(hand, d.immediateDeflection, 1e-6)
-        // Existing engine applies its unchanged (1 + 2.0) long-term multiplier.
-        assertEquals(hand * 3.0, d.calculatedDeflection, 1e-6)
-        assertEquals(31.509607356476174, d.calculatedDeflection, 1e-6)
-        assertFalse(d.isSafe)
+        assertNull(r.deflectionCheck)
     }
 }

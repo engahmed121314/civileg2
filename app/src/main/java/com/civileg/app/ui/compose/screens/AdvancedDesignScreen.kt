@@ -1788,19 +1788,21 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
                 }
             }
         }
-        item {
-            ResultCard("\u2066Deflection / \u2067الترخيم\u2069\u2069") {
-                // One deflection number, or the reason there is none. A refused calculation shows its reason here
-                // instead of a ratio, so the card can never read as a check that ran and passed.
-                if (r.deflectionCheck.calculatedDeflection > 0.0) {
-                    ResultRow("Calculated", "%.2f mm".format(r.deflectionCheck.calculatedDeflection), bold = true)
-                    ResultRow("Allowable", "%.2f mm".format(r.deflectionCheck.allowableDeflection))
-                    ResultRow("Ratio", "%.2f".format(r.deflectionCheck.ratio), bold = true)
-                    ResultRow("Check passed?", if (r.deflectionCheck.isSafe) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
-                } else {
-                    ResultRow("Check passed?", "\u2066No / \u2067لا\u2069\u2069", bold = true)
+        // A member with no sourced deflection calculation has no deflection card at all: no number, no verdict.
+        r.deflectionCheck?.let { defl ->
+            item {
+                ResultCard("\u2066Deflection / \u2067الترخيم\u2069\u2069") {
+                    // Other codes still return a refusal result here: it shows its reason instead of a ratio.
+                    if (defl.calculatedDeflection > 0.0) {
+                        ResultRow("Calculated", "%.2f mm".format(defl.calculatedDeflection), bold = true)
+                        ResultRow("Allowable", "%.2f mm".format(defl.allowableDeflection))
+                        ResultRow("Ratio", "%.2f".format(defl.ratio), bold = true)
+                        ResultRow("Check passed?", if (defl.isSafe) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
+                    } else {
+                        ResultRow("Check passed?", "\u2066No / \u2067لا\u2069\u2069", bold = true)
+                    }
+                    if (defl.message.isNotBlank()) ResultRow("Note", defl.message)
                 }
-                if (r.deflectionCheck.message.isNotBlank()) ResultRow("Note", r.deflectionCheck.message)
             }
         }
         r.punchingShearCheck?.let { p ->
