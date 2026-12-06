@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.sbc
 
+import com.civileg.app.domain.calculations.ColumnPlacement
+import com.civileg.app.domain.calculations.ColumnPosition
 import com.civileg.app.domain.entities.*
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -23,6 +25,7 @@ class SBCAdvancedColumnTest {
     fun testRectangularColumn_goldenVector() {
         val columnType = ColumnType.Rectangular(300.0, 600.0)
         val result = engine.designAdvancedColumn(
+            columnPlacement = ColumnPlacement(ColumnPosition.INTERIOR),
             columnType = columnType,
             fcu = 30.0,
             fy = 420.0,
@@ -49,6 +52,7 @@ class SBCAdvancedColumnTest {
     fun testSeismicZoneColumn_sbcRequirementsApplied() {
         val columnType = ColumnType.Rectangular(350.0, 600.0)
         val result = engine.designAdvancedColumn(
+            columnPlacement = ColumnPlacement(ColumnPosition.INTERIOR),
             columnType = columnType,
             fcu = 35.0,
             fy = 420.0,
@@ -73,6 +77,7 @@ class SBCAdvancedColumnTest {
     fun testZeroUnsupportedLength_rejectedByInputGuard() {
         val columnType = ColumnType.Rectangular(300.0, 600.0)
         engine.designAdvancedColumn(
+            columnPlacement = ColumnPlacement(ColumnPosition.INTERIOR),
             columnType = columnType,
             fcu = 30.0,
             fy = 420.0,
@@ -84,7 +89,7 @@ class SBCAdvancedColumnTest {
             connectedSlab = ConnectedSlabType.SOLID,
             hasCap = false,
             inventory = null,
-            loadCombination = LoadCombination.DEAD_LIVE
+            loadCombination = LoadCombination.DEAD_LIVE,
         )
     }
 }
