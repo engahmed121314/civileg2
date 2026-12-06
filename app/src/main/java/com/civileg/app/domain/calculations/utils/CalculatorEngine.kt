@@ -2956,7 +2956,9 @@ class CalculatorEngine @Inject constructor(
             steelWeight = totalSteelW,
             utilizationRatio = utilization,
             safetyChecks = safetyChecks,
-            coverMm = 60.0, // StrapFootingDesignEngine COVER const (code value not verified)
+            // The cover the design ran on, read from the inputs the engine received. The sheet draws bars and cut lengths from this record, so a
+            // default here that differs from the engine's own would make the sheet disagree with its design.
+            coverMm = inputs.cover,
             stirrupDiaMm = res.strapBeam.stirrupDiameter,
             stirrupSpacingMm = res.strapBeam.stirrupSpacing,
             col1WidthMm = col1W, col1DepthMm = col1D, col2WidthMm = col2W, col2DepthMm = col2D,
