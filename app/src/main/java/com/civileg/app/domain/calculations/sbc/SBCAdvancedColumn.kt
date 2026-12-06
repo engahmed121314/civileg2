@@ -284,14 +284,13 @@ class SBCAdvancedColumn : ColumnDesign {
             codeNotes.add("البُعد الأقل = ${String.format("%.0f", minDim)} mm ≥ ${String.format("%.0f", SBC_MIN_DIM_SEISMIC)} mm ✓")
         }
 
-        // فح: نسبة الحمل المحوري الأقصى (قيمة تطبيقية، البند غير مُتحقَّق منه)
-        val maxAxialCapacity = SBC_MAX_AXIAL_RATIO_SEISMIC * Ag * fcPrime / 1000.0 // kN
-        if (axialLoad > maxAxialCapacity) {
-            warnings.add("⚠️ نسبة الحمل المحوري تتجاوز الحد الزلزالي: " +
-                    "Pu = ${String.format("%.0f", axialLoad)} kN > 0.30×Ag×fc' = ${String.format("%.0f", maxAxialCapacity)} kN")
+        // حمل محوري مرتفع: ليس حدًا يفشل عنده العمود، بل شرط يُشدِّد التفاصيل
+        // SBC 304-CR-18 البند 18.7.5.2(f) والجدول 18.7.5.4: عند Pu > 0.3Ag fc' يُشترط ألا يزيد hx عن 200 مم
+        val highAxialThreshold = SBC_MAX_AXIAL_RATIO_SEISMIC * Ag * fcPrime / 1000.0 // kN
+        if (axialLoad > highAxialThreshold) {
+            codeNotes.add("Pu = ${String.format("%.0f", axialLoad)} kN > 0.3Ag fc' = ${String.format("%.0f", highAxialThreshold)} kN حسب البند 18.7.5.2(f): يُشترط ألا يزيد hx عن 200 مم، ويُطبَّق تعبير Ash الأكبر في الجدول 18.7.5.4")
         } else {
-            val ratio = axialLoad / maxAxialCapacity * 100.0
-            codeNotes.add("Pu / (0.30×Ag×fc') = ${String.format("%.1f", ratio)}% ≤ 100% ✓")
+            codeNotes.add("Pu = ${String.format("%.0f", axialLoad)} kN ≤ 0.3Ag fc' = ${String.format("%.0f", highAxialThreshold)} kN: تعبير Ash حسب الجدول 18.7.5.4")
         }
 
         // فح: نسبة التسليح الدنيا في المناطق الزلزالية
