@@ -20,6 +20,8 @@ class FlatSlabSampleUiTest {
         k.tapClickable(k.L("Design Flat Slab"))
         k.waitTextChanged(before)
         k.toTop(); k.shot("$case-viewall"); k.dump("$case-result")
+        k.shotCard("$case-results", k.L("Utilization Ratio"))
+        k.shotCard("$case-boq", k.R_("fs_boq_title"))
     }
 
     @Test fun flatSlabOwnerCases() {
