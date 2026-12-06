@@ -145,11 +145,17 @@ class ECPHordiSlabDesign : HordiSlabDesign {
         // 0.444 (tighter than the old step's 0.45) and fy 280 reads 0.482 (looser than 0.45, because
         // 280 sits between the 240 and 350 rows). ECPBeam's private copy holds the same rows
         // and the same interpolation, so the rib and the beam read the same limit.
+        // Table 4-1 prints rows for fy 240 to 700. Outside that span there is no c/d limit for the grade, and the
+        // comparisons below are false for NaN, so an uncovered grade would read as a pass. It is not assessed instead.
+        val ductilityCovered = ECP2025FlexureLimits.covers(fy)
         val cMaxOverD = ECP2025FlexureLimits.cMaxOverD(fy)
         val cMaxText = String.format("%.3f", cMaxOverD)
+        if (!ductilityCovered) {
+            warnH(warnList, "fy ${fy.toInt()} N/mm2 is outside Table 4-1 (${ECP2025FlexureLimits.FY_MIN.toInt()} to ${ECP2025FlexureLimits.FY_MAX.toInt()}): no ductility limit c/d is defined for this grade, so the rib ductility is not assessed")
+        }
         if (asRequired.isFinite()) {
             val cOverD = asRequired * fyd / blockK / (0.8 * d)
-            if (cOverD > cMaxOverD) {
+            if (ductilityCovered && cOverD > cMaxOverD) {
                 flexureSafe = false
                 flexureFailedCheck = "ductility c/d ${String.format("%.3f", cOverD)} > $cMaxText, ECP 203-2025 Table 4-1"
                 warnH(warnList, "Rib exceeds the ductility neutral-axis limit: c/d = ${String.format("%.3f", cOverD)} > $cMaxText (ECP 203-2025 Table 4-1) — enlarge rib")
@@ -174,7 +180,7 @@ class ECPHordiSlabDesign : HordiSlabDesign {
         // area just under the c/d limit can round up across it (lead review).
         if (flexureSafe && asRequired.isFinite() && asProvided > 0.0) {
             val cOverDAdopted = asProvided * fyd / blockK / (0.8 * d)
-            if (cOverDAdopted > cMaxOverD) {
+            if (ductilityCovered && cOverDAdopted > cMaxOverD) {
                 flexureSafe = false
                 flexureFailedCheck = "adopted layout ductility c/d ${String.format("%.3f", cOverDAdopted)} > $cMaxText, ECP 203-2025 Table 4-1"
                 warnH(warnList, "Adopted layout $nBars × ${mainBarDiaMm.toInt()} mm raises c/d to ${String.format("%.3f", cOverDAdopted)} > $cMaxText (ECP 203-2025 Table 4-1) although the required area passed — enlarge rib; compression reinforcement not modelled")
@@ -246,7 +252,8 @@ class ECPHordiSlabDesign : HordiSlabDesign {
             codeNotes.add("Deflection deemed-to-satisfy PASS: ${serv.summary}")
         }
 
-        val isSafe = flexureSafe && shearSafe && areaSufficient && bondAssessed && serv.assessed && serv.safe
+        // An uncovered grade has no ductility limit to pass, so it cannot read as safe on that count either.
+        val isSafe = flexureSafe && shearSafe && areaSufficient && bondAssessed && serv.assessed && serv.safe && ductilityCovered
 
         // The remaining failed checks, named from the same booleans that set assessedFailure. The
         // flexure name is the one this engine already builds for the utilisation display.
@@ -274,7 +281,7 @@ class ECPHordiSlabDesign : HordiSlabDesign {
             barBondClass = barBondClass,
             serviceabilityAssessed = serv.evaluated, // the Ln/t ratio was computed
             serviceabilityCodeAcceptance = serv.assessed, // true here: ECP 203-2025 Table 4-10 has a ribbed-slab row
-            assessedFailure = !(flexureSafe && shearSafe && areaSufficient) || (serv.assessed && !serv.safe),
+            assessedFailure = !(flexureSafe && shearSafe && areaSufficient) || (serv.assessed && !serv.safe) || !ductilityCovered,
             failedCheckReasons = failedCheckReasons,
             // the 2.0 at the utilizationRatio line is a marker only when it is the value actually chosen
             utilizationIsFailureMarker = !flexureSafe && maxOf(shearUtilization, areaUtilization) < 2.0,

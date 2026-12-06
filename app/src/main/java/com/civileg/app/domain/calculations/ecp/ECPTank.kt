@@ -268,8 +268,15 @@ class ECPTank : TankDesign {
         val Mu = maxMoment * LOAD_FACTOR_RECT
         val des = designWaterFlexure(Mu * 1e6, fcu, fy, wallThickness, cover)
         val d = des.d
-        val K_bal = ECP2025FlexureLimits.kMax(fy)   // ECP 203-2025 Table 4-1
-        if (des.K > K_bal) warnList += Warn("المقطع مفرط التسليح - يُنصح بزيادة سمك الجدار", "Section is over-reinforced - increase wall thickness")
+        // ECP 203-2025 Table 4-1 prints rows for fy 240 to 700. Outside that span there is no K' for the grade, so no
+        // over-reinforcement comparison is made and the grade is named instead of being given the end row's limit.
+        val fyCovered = ECP2025FlexureLimits.covers(fy)
+        val K_bal = if (fyCovered) ECP2025FlexureLimits.kMax(fy) else Double.NaN
+        if (!fyCovered) warnList += Warn(
+            "fy = ${fy.toInt()} N/mm2 خارج مدى جدول 4-1 (${ECP2025FlexureLimits.FY_MIN.toInt()} إلى ${ECP2025FlexureLimits.FY_MAX.toInt()}): لا يُحسب K' لهذه الدرجة ولا تُقارن بها مقاومة المقطع",
+            "fy = ${fy.toInt()} N/mm2 is outside Table 4-1 (${ECP2025FlexureLimits.FY_MIN.toInt()} to ${ECP2025FlexureLimits.FY_MAX.toInt()}): no K' is computed for this grade, and the section capacity is not compared against one"
+        )
+        if (fyCovered && des.K > K_bal) warnList += Warn("المقطع مفرط التسليح - يُنصح بزيادة سمك الجدار", "Section is over-reinforced - increase wall thickness")
         if (!betaCrTabulated(fy)) warnList += Warn("fy = ${fy.toInt()} ليس في جداول βcr (240/350/420): التسليح استرشادي (بدون ضبط الشروخ) ولا يُعتمد", "fy = ${fy.toInt()} is not in the beta_cr tables (240/350/420): reinforcement is indicative (no crack control) and not for approval")
         if (des.minGoverned) codeNotes.add("حكم التسليح الأدنى: max(ρmin = ${"%.3f".format(des.rhoMin * 100)}%·b·t (ECP 203-2025), 5Φ12/m (the tank design notes))")
 

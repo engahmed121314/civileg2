@@ -17,6 +17,19 @@ class ECP2025FlexureLimitsTest {
         assertEquals(0.1946 / 1.5, ECP2025FlexureLimits.kMax(360.0), 1e-12)
         assertTrue("old balanced K of 0.186 at fy 360 was unconservative", ECP2025FlexureLimits.kMax(360.0) < 0.15)
     }
+    @Test fun `the table covers 240 to 700 and refuses a grade outside it`() {
+        assertTrue(ECP2025FlexureLimits.covers(240.0))
+        assertTrue(ECP2025FlexureLimits.covers(700.0))
+        assertTrue(ECP2025FlexureLimits.covers(360.0))
+        assertTrue(!ECP2025FlexureLimits.covers(230.0))
+        assertTrue(!ECP2025FlexureLimits.covers(800.0))
+        // No row for the grade, and the end row is not it: every value is NaN, never 240's or 700's.
+        assertTrue(ECP2025FlexureLimits.kMax(200.0).isNaN())
+        assertTrue(ECP2025FlexureLimits.kMax(800.0).isNaN())
+        assertTrue(ECP2025FlexureLimits.cMaxOverD(200.0).isNaN())
+        assertTrue(ECP2025FlexureLimits.muMax(25.0, 800.0).isNaN())
+    }
+
     @Test fun `mu max reads the printed column times fcu`() {
         assertEquals(8.56e-4, ECP2025FlexureLimits.muMax(1.0, 240.0), 1e-12)
         assertEquals(4.08e-4, ECP2025FlexureLimits.muMax(1.0, 420.0), 1e-12)

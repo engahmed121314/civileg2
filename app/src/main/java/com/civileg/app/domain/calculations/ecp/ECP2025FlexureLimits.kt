@@ -5,7 +5,9 @@ package com.civileg.app.domain.calculations.ecp
  * Table 4-1 is printed with three columns by steel yield stress fy: c_max/d, Rmax and mu_max (as a fraction of fcu).
  * The printed columns are the source for the design values here: Eq 4-4 gives Mu,max = Rmax fcu b d^2 / gamma_c, so the
  * capacity coefficient is Rmax / gamma_c, and mu_max is read off the same row (Eq 4-5).
- * fy between tabulated rows is interpolated linearly (an interpolation, not a tabulated value). Outside 240..700 N/mm2 the end rows are used.
+ * fy between tabulated rows is interpolated linearly (an interpolation, not a tabulated value).
+ * The table's own span is 240 to 700 N/mm2: outside it the table covers no grade, so every value here is NaN and a
+ * caller must refuse the grade rather than take the end row as if it were that grade's row.
  * Replaces the balanced-strain K with the 0.9 factor, which allowed about 45% more moment than the code (fcu 25, fy 360: 0.186 vs 0.130).
  */
 object ECP2025FlexureLimits {
@@ -26,8 +28,18 @@ object ECP2025FlexureLimits {
         Row(700.0, 0.33, 0.155, 1.96e-4)
     )
 
+    /** Lowest grade Table 4-1 prints a row for. */
+    const val FY_MIN = 240.0
+
+    /** Highest grade Table 4-1 prints a row for. */
+    const val FY_MAX = 700.0
+
+    /** True when Table 4-1 prints a row for this grade, or two rows it can be interpolated between. */
+    fun covers(fy: Double): Boolean = fy >= FY_MIN && fy <= FY_MAX
+
     private fun interpolate(fy: Double, pick: (Row) -> Double): Double {
         val t = TABLE_4_1
+        if (!covers(fy)) return Double.NaN   // no row for this grade, and the end row is not it
         if (fy <= t.first().fy) return pick(t.first())
         if (fy >= t.last().fy) return pick(t.last())
         val i = t.indexOfLast { it.fy <= fy }
