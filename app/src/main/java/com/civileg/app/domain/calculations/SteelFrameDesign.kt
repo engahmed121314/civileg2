@@ -66,12 +66,12 @@ object SteelFrameDesign {
             warnings.add("لم تُطبَّق توافيق أحمال: القوى غير مُعامَلة (حل أساسي) / No load combination applied: forces are unfactored (base solve)")
         }
         // Basis of the capacities below, stated so the page does not imply more than the file knows:
-        //  - ECP phi values (0.85 flexure, 0.80 compression) come from a secondary source (Al-Azhar CERM table), not the code text.
+        //  - ECP phi values (0.85 flexure, 0.80 compression) come from a secondary source, not the code text.
         //  - KL = 3 m is an assumed default, not a clause value. Shear Vn = 0.6 Fy d tw has no clause cited in this file.
         warnings.add(
-            (if (code == DesignCode.ECP) "معاملات φ لكود ECP مأخوذة من مرجع ثانوي (جدول CERM جامعة الأزهر) وليست من نص الكود؛ " else "") +
+            (if (code == DesignCode.ECP) "معاملات φ لكود ECP مأخوذة من مرجع ثانوي وليست من نص الكود؛ " else "") +
                 "طول التحنيب KL=3 م قيمة افتراضية وقص 0.6·Fy·d·tw بلا بند مذكور / " +
-                (if (code == DesignCode.ECP) "ECP phi values come from a secondary source (Al-Azhar CERM table), not the code text; " else "") +
+                (if (code == DesignCode.ECP) "ECP phi values come from a secondary source, not the code text; " else "") +
                 "KL = 3 m is an assumed default and shear 0.6 Fy d tw has no clause cited"
         )
         val codeNotes = mutableListOf<String>()
@@ -118,8 +118,8 @@ object SteelFrameDesign {
         }
 
         // Calculate capacities of selected section
-        // SBC 306/AISC 360-16: φb=φv=φc=0.90 (F1/E3/G1، ص 16.1-52/38/75)
-        // ECP 205-LRFD (2008): φb=0.85، φc=0.80 (Al-Azhar CERM جدول 5 ص 254)
+        // SBC 306/AISC 360-16: φb=φv=φc=0.90 (F1/E3/G1)
+        // ECP 205-LRFD (2008): φb=0.85، φc=0.80
         val phiB = if (code == DesignCode.ECP) 0.85 else 0.9
         val phiV = 0.9
         val phiC = if (code == DesignCode.ECP) 0.80 else 0.9
