@@ -724,13 +724,24 @@ class FrameAnalysisViewModel @Inject constructor(
     // Settings
     // ========================================================================
 
+    /**
+     * Bracing is an input, and a design belongs to the declaration it was computed under. Changing either direction drops
+     * the result instead of leaving a verdict on screen that the current settings no longer support; the results tab
+     * then asks for a solve. The tab emptying is intended.
+     */
     fun setColumnBracing(bracing: ColumnBracing) {
-        _settings.value = (_settings.value ?: FrameAnalysisSettings()).copy(columnBracing = bracing)
+        val current = _settings.value ?: FrameAnalysisSettings()
+        if (current.columnBracing == bracing) return
+        _settings.value = current.copy(columnBracing = bracing)
+        invalidateResults()
     }
 
     /** The direction perpendicular to the frame. Declared on its own: the plane model braces one axis and says nothing about this one. */
     fun setColumnBracingMinor(bracing: ColumnBracing) {
-        _settings.value = (_settings.value ?: FrameAnalysisSettings()).copy(columnBracingMinor = bracing)
+        val current = _settings.value ?: FrameAnalysisSettings()
+        if (current.columnBracingMinor == bracing) return
+        _settings.value = current.copy(columnBracingMinor = bracing)
+        invalidateResults()
     }
 
     fun setJointLoadingType(type: JointLoadingType) {
