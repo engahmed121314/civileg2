@@ -33,3 +33,18 @@ for tool in calculator converter level ruler; do
   done
 done
 test -s app/build/drawing-samples/stair/design-page.png && test -s app/build/drawing-samples/stair/exported-report.pdf
+
+# Flat slab page evidence: the samples this page must produce, or the run fails.
+for f in \
+  flatslab/case1-ecp-result.txt flatslab/case1-ecp-viewall.png flatslab/case1-ecp-defaults.txt \
+  flatslab/case1-ecp.pdf flatslab/case1-ecp-pdf.txt \
+  flatslab/case2-ecp-result.txt flatslab/case2-ecp-viewall.png flatslab/case2-ecp.pdf flatslab/case2-ecp-pdf.txt \
+  flatslab/case3-ecp-250.pdf flatslab/case3-ecp-250-pdf.txt \
+  flatslab/case3-ecp-300.pdf flatslab/case3-ecp-300-pdf.txt \
+  flatslab/case1-sbc-result.txt flatslab/case1-aci-result.txt \
+  flatslab/case2-sbc-result.txt flatslab/case2-aci-result.txt \
+  flatslab/case3-sbc-result.txt flatslab/case3-aci-result.txt \
+  flatslab/case1-ecp-ar-result.txt flatslab/case1-ecp-ar-viewall.png
+do
+  test -s "app/build/drawing-samples/$f" || { echo "missing flat slab sample: $f"; exit 1; }
+done
