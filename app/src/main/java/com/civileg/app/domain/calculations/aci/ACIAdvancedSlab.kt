@@ -775,8 +775,20 @@ class ACIAdvancedSlab {
     }
 
     /**
-     * فحص قص الاختراق مع البلاطة المنخفضة (Drop Panel)
-     * ACI 22.6.4: محيط الاختراق عند d/2 من حافة الـ drop panel
+     * Punching shear for a flat slab with drop panels, ACI 22.6.
+     *
+     * Two sections are checked and both must pass:
+     *  - the column section, at d/2 from the column face (22.6.4.1), built from the column's own size and the
+     *    depth of the drop panel, because the section around the column passes through the drop;
+     *  - the section outside the drop, at d/2 from the drop edge, built from the drop's plan size and the slab's
+     *    own depth, because that section lies in the thin slab outside the drop.
+     *
+     * Neither section may borrow the other's dimensions. Using the drop's depth outside the drop overstates d in
+     * both bo = 2(c1+d)+2(c2+d) and vu = Vu/(bo d), and using the drop's plan size at the column leaves the column
+     * section unchecked altogether. Both errors make the check read more permissive than the clause.
+     *
+     * The headline numbers returned are those of the governing section (the larger utilization); the other
+     * section's numbers are named in the notes, so a row can say which section it reports and at what d.
      */
     private fun checkPunchingShearWithDrop(
         slab: SlabType.FlatSlab,
@@ -784,32 +796,58 @@ class ACIAdvancedSlab {
         wu: Double
     ): PunchingShearCheckResult {
         val hTotal = slab.thickness + slab.dropPanelThickness
-        val dropSize = slab.dropPanelSize  // مم
-        val colSize = slab.columnSize       // مم
+        val dropSize = slab.dropPanelSize
+        val colSize = slab.columnSize
+        val dColumn = hTotal - 20.0 - 6.0
+        val dSlab = slab.thickness - 20.0 - 6.0
+        // The panel is entered in metres on the page and the punching arithmetic below works in millimetres.
+        val panelLmm = slab.panelLength * 1000.0
+        val panelWmm = slab.panelWidth * 1000.0
 
-        // محيط الاختراق عند d/2 من حافة الـ drop panel
-        val d = hTotal - 20.0 - 8.0
+        // A section that does not fit inside the panel has no tributary load to subtract: refuse rather than
+        // return a negative demand that reads as safe.
+        val columnFits = colSize + dColumn < min(panelLmm, panelWmm)
+        val dropFits = dropSize + dSlab < min(panelLmm, panelWmm)
+        if (!columnFits || !dropFits) {
+            val why = if (!columnFits)
+                String.format("the column section (%.0f + %.0f mm) does not fit inside the panel", colSize, dColumn)
+            else
+                String.format("the drop-edge section (%.0f + %.0f mm) does not fit inside the panel", dropSize, dSlab)
+            return PunchingShearCheckResult(
+                appliedShear = 0.0,
+                shearCapacity = 0.0,
+                isSafe = false,
+                utilizationRatio = 0.0,
+                criticalPerimeter = 0.0,
+                shearHeadsRequired = false,
+                codeReference = "ACI 318: Section 22.6 (Punching, drop panel)",
+                warnings = listOf("Punching NOT ASSESSED: $why, so no tributary load can be computed for the section")
+            )
+        }
 
-        // استخدام حجم الـ drop panel كـ "عمود" فعال
-        val c1Eff = dropSize
-        val c2Eff = dropSize
+        val atColumn = checkPunchingShear(hTotal, colSize, colSize, panelLmm, panelWmm, fcPrime, wu)
+        val outsideDrop = checkPunchingShear(slab.thickness, dropSize, dropSize, panelLmm, panelWmm, fcPrime, wu)
 
-        val panelL = slab.panelLength
-        val panelW = slab.panelWidth
+        val columnGoverns = atColumn.utilizationRatio >= outsideDrop.utilizationRatio
+        val headline = if (columnGoverns) atColumn else outsideDrop
+        val safe = atColumn.isSafe && outsideDrop.isSafe
 
-        val result = checkPunchingShear(hTotal, c1Eff, c2Eff, panelL, panelW, fcPrime, wu)
-
-        // إضافة ملاحظات عن الـ drop panel
-        val extraNotes = mutableListOf(
-            "ACI 22.6.4: Punching checked at drop panel edge",
-            String.format("Effective column size (drop): %.0f × %.0f mm", c1Eff, c2Eff),
-            String.format("Total depth at column: %.0f mm (slab %.0f + drop %.0f)", 
-                hTotal, slab.thickness, slab.dropPanelThickness)
+        val notes = mutableListOf(
+            String.format("Section at the column, d/2 from its face (22.6.4.1): c = %.0f mm, d = %.0f mm (slab %.0f + drop %.0f), bo = %.0f mm, Vu = %.1f kN, phiVc = %.1f kN, utilization %.2f",
+                colSize, dColumn, slab.thickness, slab.dropPanelThickness, atColumn.criticalPerimeter,
+                atColumn.appliedShear, atColumn.shearCapacity, atColumn.utilizationRatio),
+            String.format("Section outside the drop, d/2 from the drop edge: loaded area %.0f x %.0f mm, d = %.0f mm (the slab's own depth, not the drop's), bo = %.0f mm, Vu = %.1f kN, phiVc = %.1f kN, utilization %.2f",
+                dropSize, dropSize, dSlab, outsideDrop.criticalPerimeter,
+                outsideDrop.appliedShear, outsideDrop.shearCapacity, outsideDrop.utilizationRatio),
+            String.format("Governing section: %s", if (columnGoverns) "at the column" else "outside the drop")
         )
 
-        return result.copy(
-            codeReference = "ACI 318: Section 22.6 (Punching with Drop Panel)",
-            warnings = result.warnings + extraNotes
+        return headline.copy(
+            isSafe = safe,
+            utilizationRatio = max(atColumn.utilizationRatio, outsideDrop.utilizationRatio),
+            shearHeadsRequired = !safe,
+            codeReference = "ACI 318: Section 22.6 (Punching, column and drop-edge sections)",
+            warnings = atColumn.warnings + outsideDrop.warnings.map { "Outside the drop: $it" } + notes
         )
     }
 
