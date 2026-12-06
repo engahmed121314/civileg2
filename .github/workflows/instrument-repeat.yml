@@ -1,0 +1,109 @@
+# ============================================================================
+# CivilEG2 — repeat one instrumentation class on an emulator
+#
+# Manual only. Runs a single androidTest class N times in a row on the normal
+# runner, so a suspected flake is measured rather than argued about: the count
+# of consecutive greens is the evidence, and on a red the test's own failure
+# message carries the per-step timings.
+#
+# This does not replace the ui-test job in android.yml and does not retry a
+# failure. One red stops the loop.
+# ============================================================================
+
+name: Instrumentation Repeat
+
+on:
+  workflow_dispatch:
+    inputs:
+      test_class:
+        description: 'Fully qualified androidTest class, e.g. com.civileg.app.ReachabilityUiTest'
+        required: true
+        type: string
+      repeats:
+        description: 'How many consecutive runs of that class'
+        required: false
+        default: '10'
+        type: string
+
+concurrency:
+  group: instrument-repeat-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  JAVA_VERSION: '17'
+  JAVA_DISTRIBUTION: 'temurin'
+
+permissions:
+  contents: read
+
+jobs:
+  repeat:
+    name: Repeat one class on the emulator
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up JDK ${{ env.JAVA_VERSION }}
+        uses: actions/setup-java@v6
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: ${{ env.JAVA_DISTRIBUTION }}
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Repeat the class
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          disable-animations: true
+          script: |
+            set -uo pipefail
+            CLASS='${{ inputs.test_class }}'
+            N='${{ inputs.repeats }}'
+            case "$N" in
+              ''|*[!0-9]*) echo "::error::repeats must be a positive integer, got '$N'"; exit 1 ;;
+            esac
+            if [ "$N" -lt 1 ]; then echo "::error::repeats must be at least 1"; exit 1; fi
+            echo "Class: $CLASS"
+            echo "Runs:  $N"
+            pass=0
+            for i in $(seq 1 "$N"); do
+              echo "::group::run $i of $N"
+              if ./gradlew connectedFreeDebugAndroidTest \
+                   -Pandroid.testInstrumentationRunnerArguments.class="$CLASS" --no-daemon; then
+                pass=$((pass + 1))
+                echo "run $i of $N: PASS (consecutive passes so far: $pass)"
+                echo "::endgroup::"
+              else
+                echo "run $i of $N: FAIL (consecutive passes before this run: $pass)"
+                echo "::endgroup::"
+                echo "::error::$CLASS failed on run $i of $N after $pass consecutive passes. The failure message above carries the per-step timings."
+                echo "RESULT: $pass of $N consecutive passes, stopped at run $i"
+                exit 1
+              fi
+            done
+            echo "::notice::$CLASS passed $pass of $N consecutive runs"
+            echo "RESULT: $pass of $N consecutive passes"
+
+      - name: Upload instrumentation results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: instrument-repeat-report
+          path: app/build/reports/androidTests/
+          retention-days: 14
+          if-no-files-found: ignore
