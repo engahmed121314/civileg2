@@ -56,3 +56,37 @@ plugins {
     alias(libs.plugins.google.services) apply false
     alias(libs.plugins.google.firebase.crashlytics) apply false
 }
+
+// Project-level security floors (lint tool, unit-test and app classpaths).
+// The buildscript constraints above only cover the plugin classpath; these
+// raise the same libraries on every project configuration to the patched
+// versions named in the Dependabot alerts. Versions already newer are kept.
+subprojects {
+    configurations.configureEach {
+        resolutionStrategy.eachDependency {
+            val g = requested.group
+            val n = requested.name
+            val v = requested.version ?: return@eachDependency
+            fun older(min: String): Boolean {
+                val a = v.split('.', '-').map { it.toIntOrNull() ?: 0 }
+                val b = min.split('.', '-').map { it.toIntOrNull() ?: 0 }
+                for (i in 0 until maxOf(a.size, b.size)) {
+                    val x = a.getOrElse(i) { 0 }
+                    val y = b.getOrElse(i) { 0 }
+                    if (x != y) return x < y
+                }
+                return false
+            }
+            when {
+                g == "org.bouncycastle" && n in setOf("bcprov-jdk18on", "bcpkix-jdk18on", "bcpg-jdk18on", "bcutil-jdk18on") && older("1.85") ->
+                    useVersion("1.85")
+                g == "org.apache.commons" && n == "commons-lang3" && older("3.18.0") ->
+                    useVersion("3.18.0")
+                g == "org.apache.httpcomponents" && n == "httpclient" && older("4.5.14") ->
+                    useVersion("4.5.14")
+                g == "com.google.guava" && n == "guava" && older("33.8.0") ->
+                    useVersion(if (v.endsWith("-android")) "33.8.0-android" else "33.8.0-jre")
+            }
+        }
+    }
+}
