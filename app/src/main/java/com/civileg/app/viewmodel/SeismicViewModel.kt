@@ -106,9 +106,22 @@ class SeismicViewModel @Inject constructor(
             pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
             _uiState.update { it.copy(isLoading = true) }
             try {
-                val designer: SeismicDesign = CalculationFactory.getSeismicDesign(
-                    DesignCode.valueOf(state.designCode)
-                )
+                // SBC 301 is computed on the page through SbcSeismic301 (Ss, S1, TL), not through this
+                // zone engine. Asking the factory for it would throw; refuse here with the reason instead.
+                val selectedDomainCode = DesignCode.valueOf(state.designCode)
+                if (selectedDomainCode == DesignCode.SBC) {
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            errors = listOf(
+                                "SBC 301-CR-2018 has no seismic zones: this engine computes zones. " +
+                                    "Use the SBC 301 inputs (Ss, S1, TL) on this page."
+                            )
+                        )
+                    }
+                    return@launch
+                }
+                val designer: SeismicDesign = CalculationFactory.getSeismicDesign(selectedDomainCode)
 
                 // Base shear
                 val baseShearResult = designer.calculateBaseShear(
