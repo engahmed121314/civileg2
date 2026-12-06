@@ -11,9 +11,9 @@ import org.junit.Test
  * minimum max(40 phi, 300 mm) for deformed bars. With fcu = 30, fy = 400, phi 12:
  *   fbu = 0.30*sqrt(30/1.5) = 1.34164 MPa
  *   lb  = 1.0 * 0.75 * 1.0 * (400/1.15) / (4 * 1.34164) * 12 = 583.32 mm   (the 480 mm minimum does not govern)
- * Printed page 4-58, 4-2-5-4-4-1 clause c: a splice at one section takes 1.3 lb = 758.32 mm.
- * Printed page 4-53, Table 4-9 (permitted alternative to the equation): 50 phi = 600 mm at fcu = 30, fy = 400,
- * so 1.3 x 600 = 780 mm. The equation value is the one used, and it is the shorter of the two.
+ * The app's one rounding rule (RcDevelopmentLength.ECP_ROUNDING_MM) rounds that up to the next 50 mm: lb = 600 mm,
+ * which is the table's 50 phi at fcu = 30, fy = 400. The rounding is the app's convention, not a code requirement.
+ * Printed page 4-58, 4-2-5-4-4-1 clause c: a splice at one section takes 1.3 lb = 1.3 x 600 = 780 mm.
  * Printed page 4-57, clause a: spliced bars at a section not more than 150 mm or 20% of the lap apart,
  * whichever is less: min(150, 0.2 x 758.32 = 151.66) = 150 mm.
  */
@@ -23,19 +23,19 @@ class SlabBarDetailingTest {
 
     @Test
     fun developmentAndLap_ecp_handCalc() {
-        assertEquals(583.32, SlabBarDetailing.developmentLengthMm(ecp, 12, SlabBarDetailing.Role.BOTTOM), 0.05)
-        assertEquals(758.32, SlabBarDetailing.lapLengthMm(ecp, 12, SlabBarDetailing.Role.BOTTOM), 0.05)
-        // 16 mm: the same equation, linear in phi: 583.32 * 16/12 = 777.76, lap 1011.09
-        assertEquals(1011.09, SlabBarDetailing.lapLengthMm(ecp, 16, SlabBarDetailing.Role.BOTTOM), 0.05)
+        assertEquals(600.0, SlabBarDetailing.developmentLengthMm(ecp, 12, SlabBarDetailing.Role.BOTTOM), 0.05)
+        assertEquals(780.0, SlabBarDetailing.lapLengthMm(ecp, 12, SlabBarDetailing.Role.BOTTOM), 0.05)
+        // 16 mm: the same equation, linear in phi: 583.32 * 16/12 = 777.76, rounded up to 800, lap 1040
+        assertEquals(1040.0, SlabBarDetailing.lapLengthMm(ecp, 16, SlabBarDetailing.Role.BOTTOM), 0.05)
     }
 
     @Test
     fun topBarFactor_appliesOnlyWithMoreThan300mmBelowTheBar() {
         val shallow = SlabBarDetailing.CodeContext(SlabBarDetailing.Code.ECP, 30.0, 400.0, concreteBelowTopBarMm = 250.0)
-        assertEquals(583.32, SlabBarDetailing.developmentLengthMm(shallow, 12, SlabBarDetailing.Role.TOP), 0.05)
+        assertEquals(600.0, SlabBarDetailing.developmentLengthMm(shallow, 12, SlabBarDetailing.Role.TOP), 0.05)
         val deep = SlabBarDetailing.CodeContext(SlabBarDetailing.Code.ECP, 30.0, 400.0, concreteBelowTopBarMm = 400.0)
-        // eta = 1.30: 583.32 * 1.30 = 758.32
-        assertEquals(758.32, SlabBarDetailing.developmentLengthMm(deep, 12, SlabBarDetailing.Role.TOP), 0.05)
+        // eta = 1.30: 583.32 * 1.30 = 758.32, rounded up to 800
+        assertEquals(800.0, SlabBarDetailing.developmentLengthMm(deep, 12, SlabBarDetailing.Role.TOP), 0.05)
     }
 
     @Test
@@ -59,13 +59,13 @@ class SlabBarDetailingTest {
         val s = plan.scheduled.single()
         assertEquals(2, s.pieces.size)
         assertEquals(1, s.lapCount)
-        assertEquals(758.32, s.lapLengthMm, 0.05)
-        // 13000 + 758.32 = 13758.32 per bar, in two equal pieces of 6879.16
-        assertEquals(13758.32, s.totalLengthPerBarMm, 0.05)
-        assertEquals(6879.16, s.pieces[0].cutLengthMm, 0.05)
-        assertEquals(6879.16, s.pieces[1].cutLengthMm, 0.05)
+        assertEquals(780.0, s.lapLengthMm, 0.05)
+        // 13000 + 780 = 13780 per bar, in two equal pieces of 6890
+        assertEquals(13780.0, s.totalLengthPerBarMm, 0.05)
+        assertEquals(6890.0, s.pieces[0].cutLengthMm, 0.05)
+        assertEquals(6890.0, s.pieces[1].cutLengthMm, 0.05)
         assertEquals(s.totalLengthPerBarMm, s.pieces.sumOf { it.cutLengthMm }, 1e-9)
-        assertEquals(10 * 13758.32 / 1000.0 * 144.0 / 162.0, s.weightKg, 0.01)
+        assertEquals(10 * 13780.0 / 1000.0 * 144.0 / 162.0, s.weightKg, 0.01)
     }
 
     @Test
@@ -144,7 +144,7 @@ class SlabBarDetailingTest {
         // equation numbers are what a user-facing note cites.
         assertTrue(plan.notes.none { it.contains("printed") })
         assertTrue(plan.notes.any { it.contains("12") && it.contains("stock") })
-        assertTrue(plan.scheduled.single().notes.any { it.contains("758") })
+        assertTrue(plan.scheduled.single().notes.any { it.contains("780") })
     }
 
     @Test

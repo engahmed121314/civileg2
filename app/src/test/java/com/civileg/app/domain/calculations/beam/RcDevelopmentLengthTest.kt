@@ -18,7 +18,8 @@ class RcDevelopmentLengthTest {
         assertEquals(0.30 * sqrt(20.0), 1.34164, 1e-4)
         assertEquals(48.61 * 16.0, r.formulaLength, 1.0)
         assertEquals(640.0, r.minimum, 1e-9) // 40 phi governs over 300 mm
-        assertEquals(r.formulaLength, r.length, 1e-9)
+        // The app's one rounding rule: the formula length is rounded up to the next 50 mm (777.8 -> 800).
+        assertEquals(800.0, r.length, 1e-9)
     }
 
     @Test
@@ -59,6 +60,7 @@ class RcDevelopmentLengthTest {
         // ld = 420/(1.1*sqrt(30))*25 = 420/(1.1*5.4772)*25 = 1742.7 mm
         val r = RcDevelopmentLength.aciSbcTension(30.0, 420.0, 25.0, smallBarLimitMm = 20.0)
         assertEquals(1742.7, r.formulaLength, 1.0)
+        // SBC/ACI keep the code minimum only; the 50 mm rounding is the ECP path's app rule.
         assertEquals(r.formulaLength, r.length, 1e-9)
     }
 

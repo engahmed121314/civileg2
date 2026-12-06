@@ -24,10 +24,17 @@ object RcDevelopmentLength {
     const val ECP_GAMMA_S = 1.15
     const val ECP_GAMMA_C = 1.5
 
+    /** Rounding step the app applies to an ECP development length, mm. The formula is the requirement; this step is the app's own. */
+    const val ECP_ROUNDING_MM = 50.0
+
+    /** Rounds [x] up to the next multiple of [step]. App convention, not a code requirement. */
+    fun roundUpToMultiple(x: Double, step: Double): Double =
+        if (step <= 0.0) x else kotlin.math.ceil(x / step) * step
+
     data class Result(
         /** Development length from the code formula, before the code minimum. */
         val formulaLength: Double,
-        /** Length to use: formula length not less than the code minimum. */
+        /** Length to use: formula length not less than the code minimum, rounded up to the next 50 mm. */
         val length: Double,
         /** Minimum that governed, mm. */
         val minimum: Double,
@@ -56,10 +63,10 @@ object RcDevelopmentLength {
         val minimum = max(40.0 * dbMm, 300.0)
         return Result(
             formulaLength = formula,
-            length = max(formula, minimum),
+            length = roundUpToMultiple(max(formula, minimum), ECP_ROUNDING_MM),
             minimum = minimum,
             basis = "ECP 203-2020 Eq. 4-66, printed 4-50: alpha=$endShapeAlpha, beta=0.75 (deformed), eta=$eta, " +
-                "fbu=0.30*sqrt(fcu/1.5); minimum max(40 phi, 300 mm)"
+                "fbu=0.30*sqrt(fcu/1.5); minimum max(40 phi, 300 mm); app rounding: the length is rounded up to the next 50 mm (app convention, not a code requirement)"
         )
     }
 

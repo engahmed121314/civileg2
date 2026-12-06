@@ -349,10 +349,15 @@ class ECPBeam : BeamDesign {
             fcu, fy, barDiameter, topBarWithMoreThan300mmBelow = (barLocation == BarLocation.TOP)
         ).length
         // Epoxy factor 1.2 is the app's earlier value; no clause for it was located in the supplied scan.
-        if (coating == CoatingType.EPOXY_COATED) Ld *= 1.2
-
-        // تقريب لأعلى لأقرب 50 مم
-        return ceil(Ld / 50) * 50
+        // The 50 mm round-up is the shared helper's rule (RcDevelopmentLength.ECP_ROUNDING_MM): a coated bar re-applies
+        // that one rule here rather than keeping a second copy of it, so the beam and the slab print the same Ld.
+        if (coating == CoatingType.EPOXY_COATED) {
+            Ld = com.civileg.app.domain.calculations.beam.RcDevelopmentLength.roundUpToMultiple(
+                Ld * 1.2,
+                com.civileg.app.domain.calculations.beam.RcDevelopmentLength.ECP_ROUNDING_MM
+            )
+        }
+        return Ld
     }
 
     // ECP 203-2025 minimum steel: Eq 4-9 with the percentage floors of 4-2-1-2-4-c item 1,
