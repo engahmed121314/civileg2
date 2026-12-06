@@ -250,6 +250,8 @@ class ExportManager(private val context: Context) {
         /** Input-consistency warnings the screen shows (for example a dead load below the slab's own weight).
          *  Printed with the report's own numbers so the PDF never differs from the screen. */
         inputWarnings: List<String> = emptyList(),
+        /** The engine's own design notes (what the procedure adjusted and why), printed under the results. */
+        designNotes: List<String> = emptyList(),
         boqRows: List<ProfessionalEnglishPdfReporter.BoqRow> = emptyList(),
         outputPath: String,
         openPdfOnComplete: Boolean = false,
@@ -272,6 +274,7 @@ class ExportManager(private val context: Context) {
                 boqRows = boqRows,
                 bbsNotes = bbsNotes,
                 inputWarnings = inputWarnings,
+                designNotes = designNotes,
                 incompleteReview = incompleteReview,
                 includeDiagnosticDrawing=includeDiagnosticDrawing,
                 assessmentPending = assessmentPending,
