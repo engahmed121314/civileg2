@@ -2562,7 +2562,7 @@
     <string name="calc_err_limit">Expression too long or nested too deeply</string>
     <string name="toolbox_title">Toolbox</string>
     <string name="toolbox_subtitle">Calculator, converter, ruler and spirit level</string>
-    <string name="building_plan_title">2D Plan</string>
+    <string name="building_plan_title">2D Designer</string>
     <string name="steel_err_bolt_shear">Enter the applied shear Vu (0 or more) before designing the bolted connection.</string>
     <string name="steel_err_bolt_tension">Enter the applied tension Tu (0 or more) before designing the bolted connection.</string>
     <string name="steel_err_bolt_zero_load">The applied bolt load is zero, so there is nothing to check. Enter Vu or Tu above zero.</string>
