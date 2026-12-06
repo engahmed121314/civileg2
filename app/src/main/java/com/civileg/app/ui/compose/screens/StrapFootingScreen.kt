@@ -274,7 +274,9 @@ fun StrapFootingScreen(
                                 viewMode = selectedViewMode,
                                 resultSummary = strapFootingDrawingSummary(res),
                                 designCode = selectedCode,
-                                modifier = Modifier.fillMaxWidth().height(drawingHeight.dp)
+                                // Detail tab (3): no fixed height. The drawing sizes itself to its section block, its schedule
+                                // (one row per mark) and the result block, so a longer schedule makes the page scroll further.
+                                modifier = if (selectedViewMode == 3) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().height(drawingHeight.dp)
                             )
                         }
                     }
