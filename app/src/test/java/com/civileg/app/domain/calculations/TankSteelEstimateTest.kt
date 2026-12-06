@@ -10,9 +10,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The tank steel quantity is one blanket ratio of 120 kg per m3 of concrete, not a take-off from the designed bars, and
- * the tank bar schedule is withheld. Every surface that prints the number has to carry that basis, and the ratio has to
- * be one value so a printed basis cannot drift from the number it describes.
+ * The tank steel estimate is one blanket ratio of 120 kg per m3 of concrete, not a take-off from the designed bars.
+ * Where a tank issues a bar schedule its total is the quantity and this estimate prints beside it as a record; where it
+ * issues none (a circular base, or a base the engine records with one mat) the estimate is the only steel figure, and
+ * the note says so about that tank rather than about tanks in general. The ratio has to be one value so a printed basis
+ * cannot drift from the number it describes.
  */
 class TankSteelEstimateTest {
 
@@ -30,14 +32,16 @@ class TankSteelEstimateTest {
     @Test fun theNoteNamesTheRatioAndSaysItIsNotATakeOff() {
         assertTrue(TankSteelEstimate.NOTE.contains("120 kg/m3"))
         assertTrue(TankSteelEstimate.NOTE.contains("not a take-off from the designed bars"))
-        assertTrue(TankSteelEstimate.NOTE.contains("no tank bar schedule is issued"))
+        // "this tank", not "no tank": the app now issues a schedule for a rectangular tank, so a note claiming no tank
+        // schedule exists would be false on the sheet it is printed on. The note only prints where there is none.
+        assertTrue(TankSteelEstimate.NOTE.contains("this tank issues no bar schedule"))
     }
 
     @Test fun theNoteIsTheOneTheRowPrints() {
         // BoqEstimator.tankRows, the drawing summary and the tank screen all print this same string, so the basis cannot
         // say 120 while the engine uses something else.
         assertEquals(
-            "app estimate 120 kg/m3 x concrete volume, not a take-off from the designed bars (no tank bar schedule is issued)",
+            "app estimate 120 kg/m3 x concrete volume, not a take-off from the designed bars (this tank issues no bar schedule)",
             TankSteelEstimate.NOTE
         )
     }
