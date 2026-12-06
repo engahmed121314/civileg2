@@ -57,5 +57,18 @@ object EcpMomentTransferWaiver {
         PanelType.CORNER -> Result(false, "corner column: the clause prints no waiver for it", "عمود ركني: البند لا ينص على استغناء له")
     }
 
+    /**
+     * The row the page and the report print. It says whether the waiver is taken, what the clause requires, and -
+     * for every condition the page cannot supply - that the page has no such input, so the reader can see which
+     * condition decided it. The beta that follows is named because not taking the waiver is what keeps it.
+     */
+    fun statement(r: Result, beta: Double): String =
+        (if (r.applies) "waiver taken under ECP 203-2025 6-2-5-7-2" else "waiver not taken under ECP 203-2025 6-2-5-7-2") +
+            ": " + r.basis + "; beta = " + "%.2f".format(beta) + " from Eq 6-25 is used"
+
+    fun statementAr(r: Result, beta: Double): String =
+        (if (r.applies) "يُؤخذ بالاستغناء عن البند ECP 203-2025 6-2-5-7-2" else "لا يُؤخذ بالاستغناء عن البند ECP 203-2025 6-2-5-7-2") +
+            ": " + r.basisAr + "؛ يُستخدم β = " + "%.2f".format(beta) + " من Eq 6-25"
+
     private fun fmt(v: Double) = if (v == Math.rint(v)) v.toLong().toString() else "%.2f".format(v)
 }
