@@ -71,8 +71,8 @@ class PositionalFormatArgsTest {
     @Test
     fun `the slump limit row states its start, end and code in that order`() {
         // QualityEngineerScreen passes slumpRange.start, slumpRange.endInclusive, designCode.version.
-        assertEquals(listOf("f", "f", "s"), specs(strings(files[0]).getValue("qc_concrete_check_slump_detail")).map(::conversion))
-        assertEquals(listOf("f", "f", "s"), specs(strings(files[1]).getValue("qc_concrete_check_slump_detail")).map(::conversion))
+        assertEquals(listOf('f', 'f', 's'), specs(strings(files[0]).getValue("qc_concrete_check_slump_detail")).map(::conversion))
+        assertEquals(listOf('f', 'f', 's'), specs(strings(files[1]).getValue("qc_concrete_check_slump_detail")).map(::conversion))
         assertEquals(listOf("1", "2", "3"), specs(strings(files[0]).getValue("qc_concrete_check_slump_detail")).map { it.drop(1).takeWhile { c -> c != '$' } })
         assertEquals(listOf("1", "2", "3"), specs(strings(files[1]).getValue("qc_concrete_check_slump_detail")).map { it.drop(1).takeWhile { c -> c != '$' } })
     }
