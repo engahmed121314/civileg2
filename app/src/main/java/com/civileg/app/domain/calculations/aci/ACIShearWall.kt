@@ -568,7 +568,7 @@ class ACIShearWall : ShearWallDesign {
      *   Vb × ln / (2 × Mn) > 0.5
      *   OR Vb > 0.33 × √f'c × bw × d
      *
-     * Diagonal bars: Asd = Vb / (2 × fy × sin θ)
+     * Diagonal bars: Asd = Vb / (2 phi fy sin θ), phi = 0.85 from 21.2.4.3, and the strut capped per 18.10.7.4
      * θ = arctan(hb / ln)
      */
     override fun designCouplingBeam(input: ShearWallInput): CouplingBeamResult? {
@@ -599,9 +599,13 @@ class ACIShearWall : ShearWallDesign {
         }
 
         // ── Diagonal reinforcement ──────────────────────────────────
+        // The factor is 21.2.4.3's: "For beam-column joints and diagonally reinforced coupling beams, phi for shear
+        // shall be 0.85." This site had no phi at all, which is phi = 1.0 on the strut - 17.6 percent above the
+        // code's factor, so the reported capacity was that much high and the diagonal steel that much low.
+        val phiStrut = 0.85  // ACI 318 21.2.4.3
         val theta = atan(hb / Lb)
         val sinT = sin(theta)
-        val AsdPerLeg = if (sinT > 0.1) Vb * 1000.0 / (2.0 * fy * sinT) else 0.0
+        val AsdPerLeg = if (sinT > 0.1) Vb * 1000.0 / (2.0 * phiStrut * fy * sinT) else 0.0
 
         var diagDia = 20.0
         var diagCount = 4
@@ -615,10 +619,16 @@ class ACIShearWall : ShearWallDesign {
         val transDia = max(10.0, diagDia / 3.0).coerceAtLeast(10.0)
         val transSpacing = minOf(hb / 4.0, 6 * diagDia, 100.0).toInt().coerceAtLeast(50)
 
-        // Utilization
+        // Utilization. 18.10.7.4 gives Vn = 2 Avd fy sin(alpha) and caps it at 0.83 sqrt(f'c) Acw; the cap was
+        // missing here too, so a shallow beam with heavy diagonal steel could report a strength the clause forbids.
+        // Acw is the concrete area of the beam section.
         val provAs = diagCount / 2 * PI * diagDia * diagDia / 4
-        val capV = if (sinT > 0.1) 2.0 * provAs * fy * sinT / 1000.0 else 0.0
-        val utilRatio = if (capV > 0) Vb / capV else 2.0
+        val strutV = if (sinT > 0.1) 2.0 * phiStrut * provAs * fy * sinT / 1000.0 else 0.0
+        val capV = 0.83 * sqrt(fc) * bw * hb / 1000.0  // kN
+        val capacityV = minOf(strutV, capV)
+        val governing = if (capV < strutV) "0.83 sqrt(f'c) Acw cap, ACI 318 18.10.7.4"
+                         else "2 Avd fy sin alpha, ACI 318 18.10.7.4"
+        val utilRatio = if (capacityV > 0) Vb / capacityV else 2.0
 
         return CouplingBeamResult(
             diagonalBars = diagCount,
@@ -626,7 +636,8 @@ class ACIShearWall : ShearWallDesign {
             transverseBarsDiameter = transDia.toInt(),
             transverseBarsSpacing = transSpacing,
             isSafe = utilRatio <= 1.0,
-            utilizationRatio = utilRatio
+            utilizationRatio = utilRatio,
+            governing = governing
         )
     }
 
