@@ -10,7 +10,7 @@ import org.junit.Test
  */
 class BeamSupportTypeRefusalTest {
 
-    private val engine = BeamDesignEngine()
+    private val engine = BeamDesignEngine
 
     @Test
     fun analyzeBeam_unknownSupportType_throwsNamingTheType() {

@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.sbc
 
 import com.civileg.app.domain.entities.*
+import com.civileg.app.domain.calculations.sbc.SBCAdvancedSlab.ExposureClass
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
