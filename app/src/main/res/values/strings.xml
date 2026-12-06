@@ -1555,6 +1555,8 @@
     <string name="steel_conn_slip_critical">Slip-critical connection</string>
     <string name="steel_plate_thickness_hint">Plate thickness (mm)</string>
     <string name="steel_fu_plate_hint">Plate tensile strength (MPa)</string>
+    <string name="steel_other_part_thickness_hint">Other joined part thickness (mm)</string>
+    <string name="steel_weld_joint">Joint type</string>
     <string name="steel_friction_class">Friction class</string>
     <string name="steel_double_shear">Double shear</string>
     <string name="steel_detailed_checks">Detailed Checks</string>
@@ -1564,6 +1566,8 @@
     <string name="steel_code_notes">Code Notes</string>
     <string name="steel_calculation_formulas">Calculation Formulas</string>
     <string name="steel_weld_throat_area">Throat Area</string>
+    <string name="steel_weld_min_size_required">Minimum weld size (Table 9.6)</string>
+    <string name="steel_weld_capacity_withheld">Weld size is below the Table 9.6 minimum, so no capacity is printed</string>
     <string name="steel_weld_electrode">Electrode Type</string>
     
     <!-- Stage 1: Structural Visualization -->
