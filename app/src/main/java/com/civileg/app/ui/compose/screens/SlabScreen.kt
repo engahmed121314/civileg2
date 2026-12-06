@@ -60,6 +60,7 @@ import com.civileg.app.ui.compose.components.drawings.ProfessionalSlabDrawing
 import com.civileg.app.ui.compose.components.drawings.slabDrawingSummary
 import com.civileg.app.ui.compose.components.drawings.ProfessionalWaffleSlabDrawing
 import com.civileg.app.domain.calculations.base.HordiSlabDesign
+import com.civileg.app.domain.calculations.utils.HordiVerdict
 import com.civileg.app.ui.compose.components.drawings.ProfessionalHordiSlabDrawing
 import com.civileg.app.viewmodel.SlabViewModel
 import com.civileg.app.viewmodel.WaffleSlabViewModel
@@ -688,15 +689,47 @@ fun SlabScreen(
                 if (res.safetyChecks.isNotEmpty()) {
                     item {
                         // The three state rows of the hollow-block slab (material bond class, serviceability, engineering acceptance)
-                        // and then every check the engine produced, in its order.
+                        // and then every check the engine produced, in its order. A state row prints whether or not its flag
+                        // holds: the row used to exist only when the news was good, so a missing declaration read as a line the
+                        // page simply did not have. A false flag is a check that did not run, with the reason it did not, or a
+                        // failure - never an absent row.
                         val declaredLabel = stringResource(R.string.slab_status_declared)
                         val assessedLabel = stringResource(R.string.slab_status_assessed)
                         val acceptedLabel = stringResource(R.string.slab_status_accepted)
                         val rows = ArrayList<CheckCardRow>()
                         if (res.type == CalculatorEngine.SlabType.HOLLOW_BLOCK) {
-                            if (res.bondClassAssessed) rows += CheckCardRow(stringResource(R.string.slab_material_assessment), declaredLabel, CheckRowState.PASS)
-                            if (res.serviceabilityAssessed) rows += CheckCardRow(stringResource(R.string.slab_serviceability_deflection), assessedLabel, CheckRowState.PASS)
-                            if (res.engineeringAcceptance) rows += CheckCardRow(stringResource(R.string.slab_engineering_acceptance), acceptedLabel, CheckRowState.PASS)
+                            val bondMissing = !res.bondClassAssessed
+                            val serviceabilityMissing = !res.serviceabilityAssessed
+                            val checkFailed = res.assessedFailure ?: !res.isSafe
+                            rows += CheckCardRow(
+                                stringResource(R.string.slab_material_assessment),
+                                if (bondMissing) HordiVerdict.BOND_NOT_ASSESSED else declaredLabel,
+                                if (bondMissing) CheckRowState.DID_NOT_RUN else CheckRowState.PASS
+                            )
+                            rows += CheckCardRow(
+                                stringResource(R.string.slab_serviceability_deflection),
+                                if (serviceabilityMissing) HordiVerdict.DEFLECTION_NOT_ASSESSED else assessedLabel,
+                                if (serviceabilityMissing) CheckRowState.DID_NOT_RUN else CheckRowState.PASS
+                            )
+                            // Acceptance is not a third flag of its own: it is false when a check failed, or when the two
+                            // states above are still open. Those are two different things and the row says which.
+                            val acceptanceState = when {
+                                res.engineeringAcceptance -> CheckRowState.PASS
+                                checkFailed -> CheckRowState.FAIL
+                                else -> CheckRowState.DID_NOT_RUN
+                            }
+                            rows += CheckCardRow(
+                                stringResource(R.string.slab_engineering_acceptance),
+                                when (acceptanceState) {
+                                    CheckRowState.PASS -> acceptedLabel
+                                    CheckRowState.FAIL -> ""
+                                    CheckRowState.DID_NOT_RUN -> listOfNotNull(
+                                        HordiVerdict.BOND_NOT_ASSESSED.takeIf { bondMissing },
+                                        HordiVerdict.DEFLECTION_NOT_ASSESSED.takeIf { serviceabilityMissing }
+                                    ).joinToString(" ")
+                                },
+                                acceptanceState
+                            )
                         }
                         rows += res.safetyChecks.map { it.cardRow() }
                         SafetyChecksCard(
