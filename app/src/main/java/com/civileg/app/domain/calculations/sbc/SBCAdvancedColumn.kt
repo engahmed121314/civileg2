@@ -1054,12 +1054,10 @@ class SBCAdvancedColumn : ColumnDesign {
         val availableKsaDiameters = KSA_BAR_DIAMETERS.map { it.toInt() }
 
         // ===== هوك الكانات =====
-        val hookExtension = 6.0 * tiesDiameter // 6×db للكانات (135° hook)
-        val seismicHookExtension = if (isSeismicZone) {
-            max(6.0 * tiesDiameter, 75.0) // max(6db, 75mm) — قيمة تطبيقية، البند غير مُتحقَّق منه
-        } else {
-            hookExtension
-        }
+        // SBC 304-CR-18 الجدول 25.3.2: امتداد الهوك المستقيم للكانات والروابط والأطواق (135°) هو الأكبر من 6db و75 مم،
+        // ولا يختلف بين المنطقة الزلزالية وغيرها
+        val hookExtension = maxOf(6.0 * tiesDiameter, 75.0)
+        val seismicHookExtension = hookExtension
 
         return SBCReinforcementDetails(
             tiesDiameter = tiesDiameter,
