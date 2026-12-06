@@ -1,6 +1,7 @@
 package com.civileg.app.ui.compose.screens
 
-import com.civileg.app.ui.compose.components.localizedCheckName
+import com.civileg.app.ui.compose.components.SafetyChecksCard
+import com.civileg.app.ui.compose.components.cardRow
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.toggleable
@@ -560,42 +561,13 @@ fun StairScreen(
 
                 if (res.safetyChecks.isNotEmpty()) {
                     item {
-                        Card(
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)),
-                            shape = RoundedCornerShape(16.dp)
-                        ) {
-                            Column(modifier = Modifier.padding(16.dp)) {
-                                AppText(
-                                    stringResource(R.string.st_safety_checks),
-                                    fontWeight = FontWeight.Bold,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                // Only computed checks are listed: a check with an incomplete basis has no row here.
-                                res.safetyChecks.filter { !it.notAssessed }.forEach { check ->
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        AppText(
-                                            if (check.isSafe) "✓" else "✗",
-                                            color = if (check.isSafe) Color(0xFF2E7D32) else Color(0xFFC62828),
-                                            fontWeight = FontWeight.Bold,
-                                            style = MaterialTheme.typography.bodyMedium
-                                        )
-                                        Spacer(modifier = Modifier.width(12.dp))
-                                        AppText(localizedCheckName(check.name), modifier = Modifier.weight(1f).padding(end = 12.dp), style = MaterialTheme.typography.bodyMedium)
-                                        AppText(
-                                            "\u2066${"%.2f".format(check.value)} / ${"%.2f".format(check.limit)} ${check.unit}\u2069",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (check.isSafe) Color(0xFF2E7D32) else Color.Red
-                                        )
-                                    }
-                                }
-                            }
-                        }
+                        SafetyChecksCard(
+                            title = stringResource(R.string.st_safety_checks),
+                            // Every check the engine produced, in its order, and the row name is the display name so a non-code row
+                            // carries its "Assumption/model flag" or "Geometry limit" kind. The case-model row is the one that matters:
+                            // on a stair type with no implemented model the engine refuses, and this card is where that refusal is read.
+                            rows = res.safetyChecks.map { it.cardRow() }
+                        )
                     }
                 }
 

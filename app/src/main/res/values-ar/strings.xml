@@ -3730,4 +3730,8 @@
     <string name="qt_tool_plaster_paint_sub">كميات المحارة والدهان</string>
     <string name="qt_group_design_title">حاسبات التصميم السريع</string>
     <string name="qt_group_site_title">حاسبات الموقع والكميات</string>
+
+    <!-- بطاقة الأمان: الفحص الذي لم يُحسب يذكر سببه (ما ينقص أو أي بند لم يُقرأ)، ولا يُطبع حكم مجرد. -->
+    <string name="check_did_not_run">لم يُحسب:</string>
+    <string name="check_no_reason">لم يُسجَّل سبب لهذا الفحص، ولا يُذكر له بند من الكود المختار</string>
 </resources>
