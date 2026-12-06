@@ -74,8 +74,20 @@ object SBCWaffleReview {
         val emptyBars = BarLayout(0.0, 0.0, BarDirection.BOTH, 0.0, 0)
         return AdvancedSlabResult(
             slabType = slab,
-            flexureResult = SlabDesignResult(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, false, 0.0,
-                warnings = listOf("Checks produced here: geometry limits, topping temperature steel and, when supplied, rib section flexure. Panel analysis, detailing, quantities and fabrication are not produced on this path"), codeNotes = review.notes, assessedFailure = review.hasFailure),
+            flexureResult = SlabDesignResult(
+                requiredReinforcement = 0.0,
+                providedReinforcement = 0.0,
+                barDiameter = 0.0,
+                barSpacing = 0.0,
+                maxBarSpacing = 0.0,
+                minThickness = 0.0,
+                shearCapacity = 0.0,
+                isSafe = false,
+                utilizationRatio = 0.0,
+                warnings = listOf("Checks produced here: geometry limits, topping temperature steel and, when supplied, rib section flexure. Panel analysis, detailing, quantities and fabrication are not produced on this path"),
+                codeNotes = review.notes,
+                assessedFailure = review.hasFailure
+            ),
             shearCheck = ShearCheckResult(isSafe = false, assessed = false, notAssessedReason = "The shear check needs Mu and Vu at one section from an analysis; none is supplied"),
             deflectionCheck = DeflectionCheckResult(isSafe = false, message = "The deflection check needs a serviceability analysis; none is supplied"),
             punchingShearCheck = null,

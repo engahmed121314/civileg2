@@ -97,6 +97,16 @@ class SBCAdvancedSlab(
     /**
      * تصميم شامل للبلاطة حسب SBC 304
      */
+    /**
+     * SBC 304-CR-18 24.3.2 with Table 24.3.2: the maximum spacing of bonded reinforcement closest to the
+     * tension face, the lesser of 380(280/fs) - 2.5cc and 300(280/fs), with fs taken as (2/3)fy under
+     * 24.3.2.1 and cc the cover to that reinforcement.
+     */
+    private fun crackSpacingLimit(fy: Double, cover: Double): Double {
+        val fs = (2.0 / 3.0) * fy
+        return min(380.0 * (280.0 / fs) - 2.5 * cover, 300.0 * (280.0 / fs))
+    }
+
     fun designSlab(
         slabType: SlabType,
         fcu: Double,
@@ -724,8 +734,8 @@ class SBCAdvancedSlab(
                 distributionBars = BarLayout(10.0, 300.0, BarDirection.LONG,
                     span * 1.1, ceil(span / 300.0).toInt()),
                 additionalBars = if (isSeismic) listOf(
-                    BarLayout(barSelection.second, SEISMIC_MAX_BAR_SPACING, BarDirection.SHORT,
-                        span * 1.1, ceil(span / SEISMIC_MAX_BAR_SPACING).toInt())
+                    BarLayout(barSelection.second, crackSpacingLimit(fy, cover), BarDirection.SHORT,
+                        span * 1.1, ceil(span / crackSpacingLimit(fy, cover)).toInt())
                 ) else emptyList()
             ),
             concreteVolume = span * 1000.0 * (ribAreaPerMeter + toppingAreaPerMeter) / 1e9,
@@ -983,7 +993,8 @@ class SBCAdvancedSlab(
         seismicZone: String,
         designResult: SlabDesignResult,
         slabThickness: Double,
-        span: Double
+        span: Double,
+        exposure: ExposureClass = ExposureClass.NORMAL
     ): SlabDesignResult {
         // ── InputGuard (ADR-010) — SBC 304 ──
         InputGuard.notNull("designResult", designResult)
@@ -993,6 +1004,7 @@ class SBCAdvancedSlab(
 
         val warnings = designResult.warnings.toMutableList()
         val codeNotes = designResult.codeNotes.toMutableList()
+        val cover = exposure.cover
         codeNotes.add("Seismic Provisions Applied")
         codeNotes.add(String.format("Seismic Zone: %s", seismicZone))
 
@@ -1019,9 +1031,9 @@ class SBCAdvancedSlab(
 
         if (designResult.providedReinforcement < asSeismicMin) {
             // Upgrade to seismic minimum using Saudi bars
-            val newBar = selectSaudiBar(asSeismicMin, SEISMIC_MAX_BAR_SPACING, 100.0)
+            val newBar = selectSaudiBar(asSeismicMin, crackSpacingLimit(fy, cover), 100.0)
             val newAs = newBar.first * PI * newBar.second * newBar.second / 4.0
-            val newSpacing = min(designResult.barSpacing, SEISMIC_MAX_BAR_SPACING)
+            val newSpacing = min(designResult.barSpacing, crackSpacingLimit(fy, cover))
 
             warnings.add("Reinforcement increased for seismic: %.0f → %.0f mm²/m"
                 .format(designResult.providedReinforcement, newAs))
@@ -1038,13 +1050,13 @@ class SBCAdvancedSlab(
         }
 
         // Check maximum spacing
-        if (designResult.barSpacing > SEISMIC_MAX_BAR_SPACING) {
+        if (designResult.barSpacing > crackSpacingLimit(fy, cover)) {
             warnings.add("Spacing reduced from %.0f to %.0f mm for seismic"
-                .format(designResult.barSpacing, SEISMIC_MAX_BAR_SPACING))
+                .format(designResult.barSpacing, crackSpacingLimit(fy, cover)))
             return designResult.copy(
-                barSpacing = SEISMIC_MAX_BAR_SPACING,
+                barSpacing = crackSpacingLimit(fy, cover),
                 providedReinforcement = PI * designResult.barDiameter * designResult.barDiameter / 4.0 *
-                        1000.0 / SEISMIC_MAX_BAR_SPACING,
+                        1000.0 / crackSpacingLimit(fy, cover),
                 warnings = warnings,
                 codeNotes = codeNotes
             )
@@ -1091,7 +1103,8 @@ class SBCAdvancedSlab(
             else -> SEISMIC_ZONE_A_FACTOR
         }
 
-        val effectiveDepth = slabThickness - exposure.cover - 8.0
+        val cover = exposure.cover
+        val effectiveDepth = slabThickness - cover - 8.0
         val b = 1000.0
 
         // Min reinforcement for seismic
@@ -1101,7 +1114,7 @@ class SBCAdvancedSlab(
         // Ensure minimum
         val asMin = max(asRequired, MIN_REIN_RATIO * b * effectiveDepth)
 
-        val bar = selectSaudiBar(asMin, SEISMIC_MAX_BAR_SPACING, 100.0)
+        val bar = selectSaudiBar(asMin, crackSpacingLimit(fy, cover), 100.0)
         val asProvided = bar.first * PI * bar.second * bar.second / 4.0
 
         codeNotes.add("Zone %s (factor=%.2f): As_seismic = %.0f mm²/m"
@@ -1111,7 +1124,7 @@ class SBCAdvancedSlab(
             requiredReinforcement = asRequired,
             providedReinforcement = asProvided,
             barDiameter = bar.second,
-            barSpacing = min(SEISMIC_MAX_BAR_SPACING, 1000.0 * PI * bar.second * bar.second / 4.0 / asMin),
+            barSpacing = min(crackSpacingLimit(fy, cover), 1000.0 * PI * bar.second * bar.second / 4.0 / asMin),
             minThickness = span / 8.0,
             shearCapacity = 0.0,
             isSafe = asProvided >= asRequired,
@@ -1173,8 +1186,7 @@ class SBCAdvancedSlab(
         // SBC 304-CR-18 24.3.2 with Table 24.3.2: bonded reinforcement closest to the tension face is
         // spaced not more than the lesser of 380(280/fs) - 2.5cc and 300(280/fs), where cc is the cover
         // to that reinforcement, and fs is taken as (2/3)fy under 24.3.2.1.
-        val fs = (2.0 / 3.0) * fy
-        val crackSpacing = min(380.0 * (280.0 / fs) - 2.5 * cover, 300.0 * (280.0 / fs))
+        val crackSpacing = crackSpacingLimit(fy, cover)
         val maxSpacing = if (isSeismic) crackSpacing
             else min(3.0 * slabThickness, 450.0)
         val bar = selectSaudiBar(asRequired, maxSpacing, 100.0)
