@@ -28,7 +28,6 @@ class SBCAdvancedSlab {
 
     companion object {
         // SBC 304 Strength Reduction Factors (Bond 9.3)
-        private const val PHI_FLEXURE = 0.90
         private const val PHI_SHEAR = 0.75
 
         // SBC 304-8.4: Minimum reinforcement ratio (equals ACI 7.6.1.1)
@@ -1136,17 +1135,20 @@ class SBCAdvancedSlab {
         codeNotes: MutableList<String>,
         codeRef: String
     ): SlabDesignResult {
-        val Mu = momentPerMeter * 1e6  // N.mm/m
         val b = 1000.0
-        val Rn = Mu / (PHI_FLEXURE * b * effectiveDepth * effectiveDepth)
-
-        val discriminant = 1.0 - 2.0 * Rn / (0.85 * fcPrime)
-        val rho = if (discriminant > 0) {
-            (0.85 * fcPrime / fy) * (1.0 - sqrt(discriminant))
-        } else {
+        // phi from the section's own strain, SBC 304-CR-18 Table 21.2.1 and Table 21.2.2, not a fixed 0.90:
+        // 0.90 holds only while the section stays tension-controlled, and above that limit a fixed 0.90 sizes the
+        // slab from a capacity it does not have.
+        val flexure = SbcFlexure.requiredSteel(momentPerMeter, b, effectiveDepth, fcPrime, fy, rhoMax = 0.025)
+        if (!flexure.hasSolution) {
             warnings.add(String.format("%s: Compression failure — increase depth or strength", codeRef))
-            0.025
         }
+        val rho = if (flexure.hasSolution) flexure.rho else 0.025
+        codeNotes.add(
+            "phi = ${"%.3f".format(flexure.phi)} (Table 21.2.1/21.2.2: eps_t = " +
+                (if (flexure.epsT.isFinite()) "%.4f".format(flexure.epsT) else "-") +
+                ", ${if (flexure.phi >= 0.8999) "tension-controlled" else "interpolated between 0.65 and 0.90"})"
+        )
 
         // Minimum reinforcement (SBC 304-8.4)
         val rhoMin = if (isSeismic) {
@@ -1174,7 +1176,7 @@ class SBCAdvancedSlab {
             barSpacing = finalSpacing,
             minThickness = 0.0,
             shearCapacity = 0.0,
-            isSafe = discriminant > 0,
+            isSafe = flexure.hasSolution,
             utilizationRatio = rhoFinal / rhoMin.coerceAtLeast(0.001),
             warnings = warnings,
             codeNotes = codeNotes
@@ -1191,13 +1193,8 @@ class SBCAdvancedSlab {
         b: Double,   // mm
         d: Double    // mm
     ): Double {
-        val Rn = Mu / (PHI_FLEXURE * b * d * d)
-        val discriminant = 1.0 - 2.0 * Rn / (0.85 * fcPrime)
-        val rho = if (discriminant > 0) {
-            (0.85 * fcPrime / fy) * (1.0 - sqrt(discriminant))
-        } else {
-            0.025  // compression failure
-        }
+        val flexure = SbcFlexure.requiredSteel(Mu / 1e6, b, d, fcPrime, fy, rhoMax = 0.025)
+        val rho = if (flexure.hasSolution) flexure.rho else 0.025  // no tension-steel solution: the ceiling
         val rhoMin = max(MIN_REIN_RATIO, 0.25 * sqrt(fcPrime) / fy)
         return max(rho, rhoMin) * b * d
     }
