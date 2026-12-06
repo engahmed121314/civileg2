@@ -2114,6 +2114,10 @@ class CalculatorEngine @Inject constructor(
             } else null
         } else com.civileg.app.domain.calculations.beam.BeamBentUpBars.notApplicable("Bent-up bars are placed for a simply supported beam under uniform load only.")
 
+        // The review marks the spacing row as a nominal provision when no clause requires shear
+        // reinforcement at this demand; the calculation sheet has to say the same thing, because it is
+        // the document a reviewer reads.
+        val linksNominal = shearReview.checks.any { it.name == "Link spacing (nominal provision)" }
         val steps = listOf(
             CalculationStep(
                 stepNumber = 1, title = "Ultimate Load",
@@ -2151,8 +2155,11 @@ class CalculatorEngine @Inject constructor(
             ),
             CalculationStep(
                 stepNumber = 5, title = "Shear Reinforcement",
-                formula = "V = φ(Vc + Vs); Vs = Asv/s·fy·d",
-                formulaWithValues = "Vc = ${"%.1f".format(vcWithLinks)} kN, Vs = ${"%.1f".format(vsKn)} kN, ø${stirrupDia.toInt()}@${"%.0f".format(stirrupSpacing)} mm",
+                formula = if (linksNominal) "Nominal links: no shear reinforcement is required at this demand"
+                          else "V = φ(Vc + Vs); Vs = Asv/s·fy·d",
+                formulaWithValues = if (linksNominal)
+                          "Vc = ${"%.1f".format(vcWithLinks)} kN, Vu = ${"%.1f".format(vu)} kN; ø${stirrupDia.toInt()}@${"%.0f".format(stirrupSpacing)} mm is a construction default, not a designed spacing"
+                          else "Vc = ${"%.1f".format(vcWithLinks)} kN, Vs = ${"%.1f".format(vsKn)} kN, ø${stirrupDia.toInt()}@${"%.0f".format(stirrupSpacing)} mm",
                 result = "V = ${"%.1f".format(totalShearCapacity)} kN vs Vu = ${"%.1f".format(vu)} kN", unit = "kN",
                 codeReference = ref,
                 isPass = shearSafe,
