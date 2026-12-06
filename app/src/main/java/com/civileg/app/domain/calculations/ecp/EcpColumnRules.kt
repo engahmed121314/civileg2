@@ -54,15 +54,15 @@ object EcpColumnRules {
     fun maxLambdaD(braced: Boolean): Double = if (braced) 25.0 else 18.0
 
     /**
-     * Eq 6-33 a/b (braced), printed p.6-44: He = H0 [0.7 + 0.05 (a1 + a2)] or H0 [0.85 + 0.05 a_min], each <= H0; the smaller governs.
-     * alpha = sum(Ec Ic / H0) / sum(Ec Ib / Lb) (Eq 6-35), taken between 1 (fully fixed) and 10 (hinged), p.6-44.
+     * Eq 6-33 a/b (braced): He = H0 [0.7 + 0.05 (a1 + a2)] or H0 [0.85 + 0.05 a_min], each <= H0; the smaller governs.
+     * alpha = sum(Ec Ic / H0) / sum(Ec Ib / Lb) (Eq 6-35), taken between 1 (fully fixed) and 10 (hinged).
      */
     fun effectiveLengthBraced(h0: Double, alpha1: Double, alpha2: Double): Double {
         val a1 = alpha1.coerceIn(1.0, 10.0); val a2 = alpha2.coerceIn(1.0, 10.0)
         return min(h0, min(h0 * (0.7 + 0.05 * (a1 + a2)), h0 * (0.85 + 0.05 * min(a1, a2))))
     }
 
-    /** Eq 6-34 a/b (unbraced), printed p.6-44: He = H0 [1.0 + 0.15 (a1 + a2)] or H0 [2.0 + 0.3 a_min], each >= H0; the smaller governs. */
+    /** Eq 6-34 a/b (unbraced): He = H0 [1.0 + 0.15 (a1 + a2)] or H0 [2.0 + 0.3 a_min], each >= H0; the smaller governs. */
     fun effectiveLengthUnbraced(h0: Double, alpha1: Double, alpha2: Double): Double {
         val a1 = alpha1.coerceIn(1.0, 10.0); val a2 = alpha2.coerceIn(1.0, 10.0)
         return max(h0, min(h0 * (1.0 + 0.15 * (a1 + a2)), h0 * (2.0 + 0.3 * min(a1, a2))))
@@ -71,7 +71,7 @@ object EcpColumnRules {
     /**
      * Table 6-7 (short-column limit) and Table 6-8 (upper limit for a slender column) for ONE section, selected in one
      * place: a rectangular section is compared on lambda_t = He/t with t the smaller side, a circular one on lambda_D =
-     * He/D (6-4-4, printed p.6-42). No caller picks a limit by hand, so a wrong shape or bracing selection is one line
+     * He/D (6-4-4). No caller picks a limit by hand, so a wrong shape or bracing selection is one line
      * here instead of a number copied into a screen or an engine. The numbers are the four functions above, unchanged.
      */
     data class SlendernessLimits(val shortLimit: Double, val maxLimit: Double)
