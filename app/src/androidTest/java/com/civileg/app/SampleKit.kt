@@ -25,6 +25,8 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
     val failures = ArrayList<String>()
     /** Recorded but not fatal: what a click had to do to reach its target, kept in notes.txt for the artifact. */
     val notes = ArrayList<String>()
+    /** When this case started, so a note can say how far into the case a tap happened. */
+    private val caseStart = System.currentTimeMillis()
     var lastDump: String = ""
 
     private fun localized(l: Locale): Context {
@@ -199,14 +201,36 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         return if (best >= 0) best else 0
     }
     /**
-     * Checks a resolved node against the window and invokes its own click action.
+     * Re-resolves the target at the last moment, checks it against the window, and invokes its own click action.
      *
      * Never clicks a raw node: a node with no OnClick action is a failure that names its bounds and its actions,
      * because a click delivered there reaches no one and the page then looks like a page that passed.
+     *
+     * The order is fixed: read the root bounds, resolve the target to prove it is there, wait for idle, re-fetch the
+     * node, read its bounds and its OnClick from that node, invoke. The node is never held from an earlier fetch: one
+     * fetched before a scroll or a recomposition can be a node that has since left the tree, and invoking its OnClick
+     * then drives the screen it was replaced by. The wait for idle is not optional either - the framework's
+     * performSemanticsAction idles before invoking and a captured OnClick does not, so leaving it out taps a screen
+     * that is still settling, which is what the device run of 2c00b4e3f died on.
      */
-    private fun clickNode(node: SemanticsNode, what: String): Boolean {
-        val bounds = node.boundsInRoot
+    private fun clickNode(resolve: () -> SemanticsNode?, what: String): Boolean {
         val root = runCatching { rule.onRoot().fetchSemanticsNode().boundsInRoot }.getOrNull()
+        if (runCatching(resolve).getOrNull() == null) {
+            failures += what + ": the target was not on screen when its click was due"
+            return false
+        }
+        // The wait for idle that the framework used to provide. performSemanticsAction idles before it invokes; calling
+        // a captured OnClick does not, and without this the tap landed on a screen that was still settling - the nav
+        // tap of ColumnSample fired about 200 ms after resume and the run died on a nav lifecycle crash that read like
+        // a race in the app. The node is re-fetched after the wait, so what runs is the node that is there once the
+        // tree is quiet, and its bounds and OnClick are read from that node, not from the one resolved before it.
+        rule.waitForIdle()
+        val node = runCatching(resolve).getOrNull()
+        if (node == null) {
+            failures += what + ": the target was not on screen when its click was due"
+            return false
+        }
+        val bounds = node.boundsInRoot
         if (root == null) {
             // A root that cannot be resolved is not evidence that the node is off screen, and must never be
             // reported as an unreachable button: record it and go on to the click.
@@ -282,12 +306,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
             notes += what + ": performScrollTo on " + m.description + " failed: " +
                 (scrollProblem.message ?: scrollProblem.javaClass.simpleName)
         }
-        val node = runCatching { target.fetchSemanticsNode() }.getOrNull()
-        if (node == null) {
-            failures += what + ": the node for " + m.description + " is gone before it could be clicked"
-            return false
-        }
-        return clickNode(node, what + " (" + m.description + ")")
+        return clickNode({ target.fetchSemanticsNode() }, what + " (" + m.description + ")")
     }
     /** Short upward swipe of the page scroller (30% of the viewport) so LazyColumn items are never skipped between two reads. */
     fun smallUp() {
@@ -298,6 +317,12 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
     fun exists(m: SemanticsMatcher) = rule.onAllNodes(m).fetchSemanticsNodes().isNotEmpty()
     fun tap(m: SemanticsMatcher) {
         scrollTo(m)
+        // Which node this tap is about to hit, and how far into the case it is. A nav item tapped while the screen is
+        // still settling is a different event from one tapped a second later, and the device run of 2c00b4e3f needed
+        // exactly this line to be diagnosable.
+        val node = runCatching { rule.onAllNodes(m)[0].fetchSemanticsNode() }.getOrNull()
+        notes += "tap: " + m.description + " at +" + (System.currentTimeMillis() - caseStart) + " ms, chose " +
+            (if (node == null) "nothing (no node matched)" else describeNode(node))
         clickInView(m, rule.onAllNodes(m)[0])
     }
     /**
@@ -319,10 +344,21 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
             return clickInView(tm, rule.onAllNodes(tm)[0])
         }
         scrollTo(m)
+        // Resolved once to name the candidates and record the choice, then re-resolved inside clickNode, so the node
+        // whose action runs is the node on screen at that moment and not the one this line saw.
+        if (pickLabelTarget(m, true) == null) return false
+        return clickNode({ pickLabelTarget(m, false) }, "tap (" + m.description + ")")
+    }
+
+    /**
+     * The one label-resolution rule in the kit: a node carrying OnClick wins over its clickable ancestor, and the
+     * lowest on screen wins a tie because an app bar sits above the content. Records why when it returns null.
+     */
+    private fun pickLabelTarget(m: SemanticsMatcher, record: Boolean): SemanticsNode? {
         val labels = runCatching { rule.onAllNodes(m).fetchSemanticsNodes() }.getOrDefault(emptyList())
         if (labels.isEmpty()) {
-            failures += "tap: nothing on the page matches " + m.description
-            return false
+            if (record) failures += "tap: nothing on the page matches " + m.description
+            return null
         }
         val resolved = ArrayList<SemanticsNode>()
         val own = HashMap<Int, Boolean>()
@@ -334,19 +370,19 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
             own[key] = r.second
         }
         if (resolved.isEmpty()) {
-            failures += "tap: " + m.description + " matched " + labels.size +
+            if (record) failures += "tap: " + m.description + " matched " + labels.size +
                 " node(s) and none carries a click action: " + labels.joinToString("; ") { describeNode(it) }
-            return false
+            return null
         }
         val chosen = resolved.sortedWith(
             compareByDescending<SemanticsNode> { if (own[System.identityHashCode(it)] == true) 1 else 0 }
                 .thenByDescending { it.boundsInRoot.top }
         ).first()
-        if (resolved.size > 1) {
+        if (record && resolved.size > 1) {
             notes += "tap: " + m.description + " resolved to " + resolved.size + " clickable nodes; chose " +
                 describeNode(chosen) + " over " + resolved.filter { it !== chosen }.joinToString("; ") { describeNode(it) }
         }
-        return clickNode(chosen, "tap (" + m.description + ")")
+        return chosen
     }
     /** Waits until a node exists, scrolling down while waiting: LazyColumn only composes the visible items. */
     fun waitVisible(m: SemanticsMatcher, timeoutMs: Long = 30000) {
@@ -558,6 +594,42 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         "home_steel" to "steel_warehouse_tab"
     )
 
+    /**
+     * The route each test key opens, mirroring the design hub's own item list (DesignHubScreen.kt).
+     *
+     * This exists because the test key is not the route. A hub card is tagged with the route its AppScreen carries -
+     * `hub_card_` plus `Screen.kt`'s first constructor argument - while the test names a page by the string resource
+     * of its card, `home_column_biaxial` or `home_stair`. Stripping `home_` happens to work for flat slab, waffle
+     * slab, shear wall and the rest, and silently fails for the eight keys where it does not, which sent those pages
+     * down the label path and never exercised the tag. So the mapping is written out, once, and open() reads it.
+     * A key missing here is a page whose tag lookup is skipped - never guessed - and the failure text says so.
+     */
+    private val pageRoutes = mapOf(
+        "home_beam" to "beam",
+        "home_column" to "column",
+        "home_column_biaxial" to "column",          // the hub lists both column cards; one screen, route "column"
+        "home_slab" to "slab",
+        "home_footing" to "footing",
+        "strip_title" to "strip_foundation",        // the hub card is titled by this resource, not by a home_ key
+        "raft_title" to "raft_foundation",
+        "home_tank" to "tank",
+        "home_retaining_wall" to "retaining_wall",
+        "home_stair" to "stairs",
+        "home_seismic" to "seismic",
+        "home_frame" to "frame_analysis",
+        "home_pile" to "pile_foundation",
+        "home_strap_footing" to "strap_footing",
+        "home_flat_slab" to "flat_slab",
+        "home_waffle_slab" to "waffle_slab",
+        "home_hordi_slab" to "hordi_slab",
+        "home_shear_wall" to "shear_wall",
+        "home_wall_opening" to "wall_opening",
+        "home_steel" to "steel",
+        "home_quality_engineer" to "quality_engineer",
+        "home_post_tensioned" to "post_tensioned",
+        "home_advanced_design" to "advanced_design"
+    )
+
     /** English value of the page own title; throws with page and resource named when this build lacks it. */
     private fun destinationTitle(page: String): String {
         val name = destinationTitles[page]
@@ -580,7 +652,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
      */
     fun open(homeStringName: String) {
         val title = destinationTitle(homeStringName)
-        val cardTag = "hub_card_" + homeStringName.removePrefix("home_")
+        val route = pageRoutes[homeStringName]
         declineDonation()
         // Everything on screen before a single tap. Every claim about the destination is checked against this set,
         // so a title that was already there can never be read as a page that opened.
@@ -612,11 +684,25 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         }
         // 2. The card is resolved by its tag when it has one, else by an exact card label. Never a substring: the
         //    substring that used to run here is what matched the current page's own title.
-        val clicked = if (exists(hasTestTag(cardTag))) {
-            notes += "open: " + homeStringName + " resolved by test tag " + cardTag
-            clickInView(hasTestTag(cardTag), rule.onAllNodes(hasTestTag(cardTag))[0], "open")
+        val cardTag = route?.let { "hub_card_" + it }
+        val clicked = if (cardTag != null && exists(hasTestTag(cardTag))) {
+            // One route can carry two cards: the hub lists "Column Design" and "Column Design, biaxial", and both are
+            // AppScreen.ColumnDesign, so both carry hub_card_column. When several nodes share the tag, the one whose
+            // own subtree holds this page's card label wins; the choice is recorded either way.
+            val byTag = hasTestTag(cardTag)
+            val withLabel = byTag and hasAnyDescendant(R_(homeStringName))
+            val precise = rule.onAllNodes(withLabel).fetchSemanticsNodes().size
+            val matcher = if (precise == 1) withLabel else byTag
+            notes += "open: " + homeStringName + " resolved by test tag " + cardTag +
+                (if (precise == 1) " and the card label inside it" else "") + " (" +
+                rule.onAllNodes(byTag).fetchSemanticsNodes().size + " card(s) carry that tag)"
+            clickInView(matcher, rule.onAllNodes(matcher)[0], "open")
         } else {
-            notes += "open: " + homeStringName + " has no hub card tag, resolved by exact label"
+            notes += "open: " + homeStringName + (if (cardTag == null) {
+                " has no route registered in pageRoutes, so its hub card cannot be found by tag; resolved by exact label"
+            } else {
+                " has no hub card tagged " + cardTag + "; resolved by exact label"
+            })
             tapClickable(R_(homeStringName))
         }
         if (!clicked) {
