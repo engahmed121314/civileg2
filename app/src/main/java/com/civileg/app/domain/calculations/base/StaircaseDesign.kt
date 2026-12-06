@@ -209,3 +209,14 @@ data class StaircaseResult(
 interface StaircaseDesign {
     fun designStaircase(input: StaircaseInput): StaircaseResult
 }
+
+/**
+ * The stair steel quantity this app issues: the net flight bars only, main along the slope and distribution across
+ * the width, counted over the net length. It is a take-off from the designed bars but not the bar schedule total:
+ * no stair bar schedule is issued (the net flight review has no approved cutting geometry).
+ */
+object StairSteelBasis {
+    /** The sentence the page, the BOQ row and the report print beside the number, so the basis travels with it. */
+    val NOTE: String = "net flight bars only (main along the slope, distribution across the width), not a take-off " +
+        "from the bar schedule (no stair bar schedule is issued)"
+}

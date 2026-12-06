@@ -48,6 +48,8 @@ import com.civileg.app.domain.calculations.utils.CalculatorEngine.StairType
 import com.civileg.app.viewmodel.StairViewModel
 import com.civileg.app.viewmodel.ProjectViewModel
 import com.civileg.app.ui.compose.components.common.BbsTableCard
+import com.civileg.app.ui.compose.components.common.SteelBasisNote
+import com.civileg.app.domain.calculations.base.StairSteelBasis
 import com.civileg.app.ui.compose.components.common.BoqTableCard
 import com.civileg.app.domain.calculations.utils.BoqEstimator
 import com.civileg.app.ui.compose.components.common.CalculationStepsCard
@@ -522,6 +524,7 @@ fun StairScreen(
                             ResultRow("Mu", "${"%.1f".format(res.mu)} kN.m")
                             ResultRow(stringResource(R.string.st_conc_vol), "${"%.3f".format(res.concreteVolume)} m³")
                             ResultRow(stringResource(R.string.st_net_steel), "${"%.1f".format(res.steelWeight)} kg")
+                            SteelBasisNote(StairSteelBasis.NOTE, R.string.stair_steel_basis)
                             if (res.cost > 0.0) ResultRow(stringResource(R.string.st_partial_cost), "${"%.2f".format(res.cost)}")
                             }
                         }

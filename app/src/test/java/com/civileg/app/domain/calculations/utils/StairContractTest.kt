@@ -105,7 +105,8 @@ class StairContractTest {
         val r = design()
         assertTrue(BbsGenerator.generateStairBbs("ST1", r, r.stairWidthMm).isEmpty())
         val steel = BoqEstimator.stairRows(r, r.stairWidthMm / 1000.0, "ST1")[1]
-        assertTrue(steel.description.contains("Net flight steel only"))
+        assertTrue(steel.description.contains("net flight bars only"))
+        assertTrue(steel.description.contains("no stair bar schedule is issued"))
         assertEquals(r.quantityReview!!.netFlightSteelKg, steel.quantity, 1e-8)
     }
     @Test fun persistedResultRetainsGeometryAndPartialQuantityScope() {
