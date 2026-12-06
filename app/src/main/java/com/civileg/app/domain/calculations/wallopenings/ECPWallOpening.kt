@@ -111,6 +111,25 @@ class ECPWallOpening : WallOpeningDesign {
             "Opening must fit within wall length / يجب أن تقع الفتحة داخل طول الحائط"
         )
 
+        // ارتفاع العتب h هو ما يتبقى من الحائط فوق الفتحة. إن لم يكفِ للغطاء والكانة ونصف السيخ
+        // فلا يوجد مقطع يمكن تصميمه، ولا تُحسب له نسبة: الرفض عند المدخل قبل أي معادلة.
+        // قبل هذا كان المقطع المستحيل يعود كنتيجة FAIL بنسبة 0.0، فتطبع الصفحة 0% لحالة
+        // لم تُحسب لها نسبة أصلاً - رقم حيث لا رقم.
+        val headerDepthMm = inputs.wallHeightMm - inputs.openingFromBaseMm - inputs.openingHeightMm
+        val minSectionLossMm = inputs.coverMm + STIRRUP_DIAS.min() + BAR_DIAS.min() / 2.0
+        InputGuard.require(
+            headerDepthMm - minSectionLossMm > 0.0,
+            "No lintel section above the opening: wallHeightMm ${"%.1f".format(inputs.wallHeightMm)} - " +
+                "openingFromBaseMm ${"%.1f".format(inputs.openingFromBaseMm)} - openingHeightMm " +
+                "${"%.1f".format(inputs.openingHeightMm)} = h ${"%.1f".format(headerDepthMm)} mm, and cover + stirrup + " +
+                "half bar = ${"%.1f".format(minSectionLossMm)} mm, so d = " +
+                "${"%.1f".format(headerDepthMm - minSectionLossMm)} mm is not positive. Increase the distance between the " +
+                "opening and the top of the wall. / لا يوجد مقطع عتب فوق الفتحة: h = " +
+                "${"%.1f".format(headerDepthMm)} مم لا يكفي للغطاء والكانة ونصف السيخ " +
+                "(${"%.1f".format(minSectionLossMm)} مم)، فالعمق الفعال d = " +
+                "${"%.1f".format(headerDepthMm - minSectionLossMm)} مم غير موجب. زد المسافة بين الفتحة وقمة الحائط."
+        )
+
         val warnList = mutableListOf<Warn>()
         val steps = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
