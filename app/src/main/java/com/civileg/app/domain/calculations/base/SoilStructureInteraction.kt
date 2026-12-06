@@ -10,17 +10,16 @@ package com.civileg.app.domain.calculations.base
  */
 interface SoilStructureInteraction {
     data class Inputs(
+        // Only what a check on this page reads. Thickness, embedment, unit weight, fcu and fy were collected and
+        // validated here and read by nothing: this page computes bearing pressure and no-tension from statics, and
+        // no concrete design. The drawing and the report still ask for thickness and embedment, because they draw
+        // and print a section; those are page geometry, not design inputs, and they no longer reach the engine.
         val foundationLengthMm: Double,  // طول الأساس (mm)
         val foundationWidthMm: Double,   // عرض الأساس (mm)
-        val foundationThicknessMm: Double, // سماكة الأساس (mm)
         val columnLoadKN: Double,        // حمل العمود المركزي (kN)
         val momentKNm: Double,           // عزم الانقلاب (kN.m)
         val soilBearingCapacityKpa: Double, // سعة التربة المسموحة (kPa)
-        val soilUnitWeightKnm3: Double,  // poids النوعي للتربة (kN/m3)
         val frictionAngleDeg: Double,    // زاوية الاحتكاك الداخلية للتربة (degrees)
-        val fcu: Double,                 // مقاومة الخرسانة (MPa)
-        val fy: Double,                  // إجهاد دخوب الحديد (MPa)
-        val embedmentDepthMm: Double,    // عمق دفن الأساس (mm)
         val horizontalForceKN: Double = 0.0 // القوة الأفقية عند القاعدة (kN)، 0 = لا يوجد فحص انزلاق
     )
 

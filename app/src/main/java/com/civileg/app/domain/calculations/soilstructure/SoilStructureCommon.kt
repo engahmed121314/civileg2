@@ -21,12 +21,8 @@ internal object SoilStructureCommon {
         InputGuard.notNull("inputs", inputs)
         InputGuard.positive("foundationLengthMm", inputs.foundationLengthMm)
         InputGuard.positive("foundationWidthMm", inputs.foundationWidthMm)
-        InputGuard.positive("foundationThicknessMm", inputs.foundationThicknessMm)
         InputGuard.positive("columnLoadKN", inputs.columnLoadKN)
         InputGuard.positive("soilBearingCapacityKpa", inputs.soilBearingCapacityKpa)
-        InputGuard.positive("fcu", inputs.fcu)
-        InputGuard.positive("fy", inputs.fy)
-        InputGuard.positive("embedmentDepthMm", inputs.embedmentDepthMm)
         InputGuard.finite("momentKNm", inputs.momentKNm)
         InputGuard.finite("horizontalForceKN", inputs.horizontalForceKN)
 
@@ -89,7 +85,11 @@ internal object SoilStructureCommon {
         // FS values are information only: no sourced limit exists, so they do not enter the verdict.
         // Overall stability has no sourced acceptance criteria (overturning/sliding), so the
         // engine never reports an unqualified "safe". A known failure outranks "incomplete".
-        val isSafe = false
+        // isSafe answers the question the checks on this page actually answer: bearing pressure and no-tension. It
+        // used to be hardcoded false, so a footing that passed both exported as not safe. Stability has no sourced
+        // acceptance criterion, and that is stated by the verdict line and by StabilityResult.isSafe staying false
+        // rather than by falsifying this flag.
+        val isSafe = bearingOk
         val verdict = if (!bearingOk) {
             "غير آمن: فشل فحص ضغط التربة أو عدم الشد"
         } else {
@@ -103,8 +103,11 @@ internal object SoilStructureCommon {
 
         return SoilStructureInteraction.Result(
             bearing = SoilStructureInteraction.BearingResult(pMax, pMin, pAvg, qAllow, bearingOk),
-            settlement = SoilStructureInteraction.SettlementResult(Double.NaN, Double.NaN, true),
-            stability = SoilStructureInteraction.StabilityResult(overturningFS, slidingFS, bearingFS, true),
+            // Nothing was computed for either: NaN says so, and a pass flag on a value that does not exist is a
+            // fabricated pass. Stability has no sourced limit for overturning or sliding, so it is not reported as
+            // satisfied; the factors themselves are still printed, labelled as information.
+            settlement = SoilStructureInteraction.SettlementResult(Double.NaN, Double.NaN, false),
+            stability = SoilStructureInteraction.StabilityResult(overturningFS, slidingFS, bearingFS, false),
             maxSoilPressureKpa = pMax,
             minSoilPressureKpa = pMin,
             isSafe = isSafe,

@@ -46,10 +46,7 @@ fun SoilStructureScreen(
     var columnLoadKN by remember { mutableStateOf("1200") }
     var momentKNm by remember { mutableStateOf("50") }
     var soilBearingCapacityKpa by remember { mutableStateOf("150") }
-    var soilUnitWeightKNm3 by remember { mutableStateOf("18") }
     var frictionAngleDeg by remember { mutableStateOf("30") }
-    var fcu by remember { mutableStateOf("25") }
-    var fy by remember { mutableStateOf("360") }
     var embedmentDepthMm by remember { mutableStateOf("1500") }
     var horizontalForceKN by remember { mutableStateOf("") }
     var columnWidthMm by remember { mutableStateOf("500") }
@@ -59,7 +56,7 @@ fun SoilStructureScreen(
     var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
     val inputsValid = listOf(
         foundationLengthMm, foundationWidthMm, foundationThicknessMm, columnLoadKN,
-        soilBearingCapacityKpa, soilUnitWeightKNm3, frictionAngleDeg, fcu, fy, embedmentDepthMm,
+        soilBearingCapacityKpa, frictionAngleDeg, embedmentDepthMm,
         columnWidthMm, columnDepthMm
     ).all { it.toDoubleOrNull() != null } &&
         (momentKNm.isBlank() || momentKNm.toDoubleOrNull() != null) &&
@@ -105,7 +102,7 @@ fun SoilStructureScreen(
                 DesignInputField(value = foundationWidthMm, label = "عرض الأساس (mm)", onValueChange = { foundationWidthMm = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
             }
             item {
-                DesignInputField(value = foundationThicknessMm, label = "سماكة الأساس (mm)", onValueChange = { foundationThicknessMm = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+                DesignInputField(value = foundationThicknessMm, label = "سماكة الأساس (mm) - للرسم والتقرير، لا تدخل أي فحص", onValueChange = { foundationThicknessMm = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
             }
             item {
                 DesignInputField(value = columnLoadKN, label = "حمل العمود (kN)", onValueChange = { columnLoadKN = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
@@ -117,16 +114,7 @@ fun SoilStructureScreen(
                 DesignInputField(value = soilBearingCapacityKpa, label = "سعة التربة المسموحة (kPa)", onValueChange = { soilBearingCapacityKpa = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
             }
             item {
-                DesignInputField(value = soilUnitWeightKNm3, label = "الوزن النوعي للتربة (kN/m³)", onValueChange = { soilUnitWeightKNm3 = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
-            }
-            item {
                 DesignInputField(value = frictionAngleDeg, label = "زاوية الاحتكاك (درجة)", onValueChange = { frictionAngleDeg = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
-            }
-            item {
-                DesignInputField(value = fcu, label = "مقاومة الخرسانة fcu (MPa)", onValueChange = { fcu = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
-            }
-            item {
-                DesignInputField(value = fy, label = "إجهاد الخضوع fy (MPa)", onValueChange = { fy = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
             }
             item {
                 DesignInputField(value = horizontalForceKN, label = "القوة الأفقية H (kN) - اختياري، لفحص الانزلاق", onValueChange = { horizontalForceKN = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
@@ -138,7 +126,7 @@ fun SoilStructureScreen(
                 DesignInputField(value = columnDepthMm, label = "عمق العمود للرسم فقط (mm)", onValueChange = { columnDepthMm = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
             }
             item {
-                DesignInputField(value = embedmentDepthMm, label = "عمق الدفن (mm)", onValueChange = { embedmentDepthMm = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+                DesignInputField(value = embedmentDepthMm, label = "عمق الدفن (mm) - للرسم والتقرير، لا تدخل أي فحص", onValueChange = { embedmentDepthMm = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
             }
             item {
                 DesignInputField(value = cohesionKpa, label = "تماسك التربة c (kPa) - اختياري، للرسم فقط", onValueChange = { cohesionKpa = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
@@ -164,15 +152,10 @@ fun SoilStructureScreen(
                                 viewModel.calculate(
                                     foundationLengthMm = foundationLengthMm.toDoubleOrNull()!!,
                                     foundationWidthMm = foundationWidthMm.toDoubleOrNull()!!,
-                                    foundationThicknessMm = foundationThicknessMm.toDoubleOrNull()!!,
                                     columnLoadKN = columnLoadKN.toDoubleOrNull()!!,
                                     momentKNm = (momentKNm.toDoubleOrNull() ?: 0.0),
                                     soilBearingCapacityKpa = soilBearingCapacityKpa.toDoubleOrNull()!!,
-                                    soilUnitWeightKNm3 = soilUnitWeightKNm3.toDoubleOrNull()!!,
                                     frictionAngleDeg = frictionAngleDeg.toDoubleOrNull()!!,
-                                    fcu = fcu.toDoubleOrNull()!!,
-                                    fy = fy.toDoubleOrNull()!!,
-                                    embedmentDepthMm = embedmentDepthMm.toDoubleOrNull()!!,
                                     horizontalForceKN = horizontalForceKN.toDoubleOrNull() ?: 0.0,
                                     code = selectedCode
                                 )
@@ -214,7 +197,6 @@ fun SoilStructureScreen(
                                     columnLoadKN = columnLoadKN.toDoubleOrNull()!!,
                                     momentKNm = (momentKNm.toDoubleOrNull() ?: 0.0),
                                     soilBearingCapacityKpa = soilBearingCapacityKpa.toDoubleOrNull()!!,
-                                    soilUnitWeightKNm3 = soilUnitWeightKNm3.toDoubleOrNull()!!,
                                     frictionAngleDeg = frictionAngleDeg.toDoubleOrNull()!!,
                                     embedmentDepthMm = embedmentDepthMm.toDoubleOrNull()!!,
                                     cohesionKpa = cohesionKpa.toDoubleOrNull(),
@@ -245,7 +227,6 @@ fun SoilStructureScreen(
                                 maxPressureKpa = res.bearing.maxPressureKpa,
                                 minPressureKpa = res.bearing.minPressureKpa,
                                 averagePressureKpa = res.bearing.averagePressureKpa,
-                                settlementMm = 0.0,
                                 overturningFS = res.stability.factorOfSafetyOverturning,
                                 slidingFS = res.stability.factorOfSafetySliding,
                                 bearingFS = res.stability.factorOfSafetyBearing,
@@ -288,6 +269,21 @@ fun SoilStructureScreen(
                                 label = "نسبة الضغط المسموح / الأقصى",
                                 value = "%.2f".format(res.stability.factorOfSafetyBearing)
                             )
+                        }
+
+                        if (res.calculationSteps.isNotEmpty()) {
+                            DesignSectionHeader(title = "خطوات الحساب")
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(12.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
+                            ) {
+                                Column(modifier = Modifier.padding(12.dp)) {
+                                    res.calculationSteps.forEach { step ->
+                                        AppText(step, style = MaterialTheme.typography.bodySmall)
+                                    }
+                                }
+                            }
                         }
 
                         res.codeNotes.forEach { noteText ->

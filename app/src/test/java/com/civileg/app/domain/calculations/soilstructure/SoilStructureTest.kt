@@ -18,15 +18,10 @@ class SoilStructureTest {
     private val baseInputs = SoilStructureInteraction.Inputs(
         foundationLengthMm = 5000.0,
         foundationWidthMm = 4000.0,
-        foundationThicknessMm = 400.0,
         columnLoadKN = 500.0,
         momentKNm = 100.0,
         soilBearingCapacityKpa = 150.0,
-        soilUnitWeightKnm3 = 18.0,
-        frictionAngleDeg = 30.0,
-        fcu = 25.0,
-        fy = 360.0,
-        embedmentDepthMm = 500.0
+        frictionAngleDeg = 30.0
     )
 
     @Test
@@ -35,7 +30,10 @@ class SoilStructureTest {
         engines.forEach { engine ->
             val res = engine.design(baseInputs)
             assertTrue(" bearing checks must pass", res.bearingChecksPass)
-            assertFalse(" never an unqualified safe", res.isSafe)
+            // isSafe follows the checks this page runs. It used to be false on every design, which exported a
+            // footing that passed bearing and no-tension as not safe; stability has no sourced criterion and says so
+            // through StabilityResult.isSafe and the verdict line, not by falsifying this flag.
+            assertEquals("isSafe follows the checks this page runs", res.bearingChecksPass, res.isSafe)
             assertTrue("max pressure > 0", res.maxSoilPressureKpa > 0.0)
             assertTrue("average pressure > 0", res.bearing.averagePressureKpa > 0.0)
             assertTrue("overturning FS > 0", res.stability.factorOfSafetyOverturning > 0.0)

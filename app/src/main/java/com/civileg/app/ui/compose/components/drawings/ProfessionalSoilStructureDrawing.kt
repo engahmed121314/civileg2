@@ -53,7 +53,6 @@ fun ProfessionalSoilStructureDrawing(
     maxPressureKpa: Double,
     minPressureKpa: Double,
     averagePressureKpa: Double,
-    settlementMm: Double,
     overturningFS: Double,
     slidingFS: Double,
     bearingFS: Double,

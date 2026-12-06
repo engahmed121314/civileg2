@@ -28,15 +28,10 @@ class SoilStructureViewModel @Inject constructor() : ViewModel() {
     fun calculate(
         foundationLengthMm: Double,
         foundationWidthMm: Double,
-        foundationThicknessMm: Double,
         columnLoadKN: Double,
         momentKNm: Double,
         soilBearingCapacityKpa: Double,
-        soilUnitWeightKNm3: Double,
         frictionAngleDeg: Double,
-        fcu: Double,
-        fy: Double,
-        embedmentDepthMm: Double,
         horizontalForceKN: Double = 0.0,
         code: DesignCode
     ) {
@@ -48,15 +43,10 @@ class SoilStructureViewModel @Inject constructor() : ViewModel() {
                 val inputs = SoilStructureInteraction.Inputs(
                     foundationLengthMm = foundationLengthMm,
                     foundationWidthMm = foundationWidthMm,
-                    foundationThicknessMm = foundationThicknessMm,
                     columnLoadKN = columnLoadKN,
                     momentKNm = momentKNm,
                     soilBearingCapacityKpa = soilBearingCapacityKpa,
-                    soilUnitWeightKnm3 = soilUnitWeightKNm3,
                     frictionAngleDeg = frictionAngleDeg,
-                    fcu = fcu,
-                    fy = fy,
-                    embedmentDepthMm = embedmentDepthMm,
                     horizontalForceKN = horizontalForceKN
                 )
                 val res = design.design(inputs)
@@ -91,7 +81,6 @@ class SoilStructureViewModel @Inject constructor() : ViewModel() {
         columnLoadKN: Double,
         momentKNm: Double,
         soilBearingCapacityKpa: Double,
-        soilUnitWeightKNm3: Double,
         frictionAngleDeg: Double,
         embedmentDepthMm: Double,
         cohesionKpa: Double? = null,
