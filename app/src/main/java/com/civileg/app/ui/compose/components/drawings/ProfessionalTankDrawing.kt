@@ -118,22 +118,28 @@ fun ProfessionalTankDrawing(
         val foundationDepthM = if (foundationDepth > 50) foundationDepth / 1000.0 else foundationDepth
 
         val effectiveHeight = heightM + baseThickM + foundationDepthM
-        val effectiveLength = lengthM
+        // lengthM is the inner clear, the dimension the engine designs on (V = L x W x water depth between the
+        // inner faces). The concrete is a wall thickness wider on each side, so the outer length is what has to
+        // fit the zone. Drawn the other way round the picture was a tank 700 mm narrower than the numbers on it.
+        val effectiveLength = lengthM + 2.0 * wallThickM
         val scaleX = (mainRight - mainLeft) / effectiveLength.toFloat()
         val scaleY = (mainBottom - mainTop) / effectiveHeight.toFloat()
         val scale = min(scaleX, scaleY) * 0.85f
 
-        val drawL = lengthM.toFloat() * scale
+        val drawL = lengthM.toFloat() * scale        // inner clear
         val drawH = heightM.toFloat() * scale
         val drawWT = wallThickM.toFloat() * scale
+        val drawOuterL = drawL + 2f * drawWT         // outer length, both walls included
         val drawBT = baseThickM.toFloat() * scale
         val drawWL = waterLevelM.toFloat() * scale
         val drawFD = foundationDepthM.toFloat() * scale
         val cover = (0.05 * scale).toFloat()
 
-        val tankLeft = mainLeft + (mainRight - mainLeft - drawL) / 2f
+        val tankLeft = mainLeft + (mainRight - mainLeft - drawOuterL) / 2f
         val tankTop = mainTop + 20f + (if (isUnderground) drawFD else 0f)
-        val tankRight = tankLeft + drawL
+        val tankRight = tankLeft + drawOuterL
+        val innerLeft = tankLeft + drawWT
+        val innerRight = tankRight - drawWT
         val tankBottom = tankTop + drawH
         val baseBottom = tankBottom + drawBT
 
@@ -160,14 +166,14 @@ fun ProfessionalTankDrawing(
             }
 
             if (isCircular) {
-                drawCircularElevation(tankLeft, tankTop, drawL, drawH, drawWT, drawBT, drawWL)
+                drawCircularElevation(innerLeft, tankTop, drawL, drawH, drawWT, drawBT, drawWL)
             } else {
-                drawRectangularElevation(tankLeft, tankTop, drawL, drawH, drawWT, drawBT, drawWL)
+                drawRectangularElevation(tankLeft, tankTop, drawOuterL, drawH, drawWT, drawBT, drawWL)
             }
 
-            // Water fill
+            // Water fill: the inner clear, in both shapes.
             if (drawWL > 0) {
-                drawWaterFill(tankLeft, tankTop, drawL, drawH, drawWT, drawWL, isCircular)
+                drawWaterFill(innerLeft, tankTop, drawL, drawH, drawWT, drawWL, isCircular)
             }
 
             // Ground level line
@@ -186,8 +192,9 @@ fun ProfessionalTankDrawing(
 
             // Dimension lines
             drawTankDimensions(
-                tankLeft, tankTop, tankRight, tankBottom, baseBottom,
-                drawWT, drawBT, drawL, drawH, isCircular, length, height,
+                if (isCircular) innerLeft else tankLeft, tankTop,
+                if (isCircular) innerRight else tankRight, tankBottom, baseBottom,
+                drawWT, drawBT, if (isCircular) drawL else drawOuterL, drawH, isCircular, length, height,
                 wallThickM * 1000.0, baseThickM * 1000.0
             )
 
@@ -208,7 +215,7 @@ fun ProfessionalTankDrawing(
         if (viewMode == 0 || viewMode == 2) {
             drawZoneLabel(mainLeft, mainBottom + cfg.margin * 0.3f, "WATER PRESSURE", cfg)
             val pressureTop = if (viewMode == 2) margin else tankTop
-            drawWaterPressureDiagram(cw, tankLeft, pressureTop, drawL, drawH, drawWL, waterLevel, isElevated)
+            drawWaterPressureDiagram(cw, tankLeft, pressureTop, drawOuterL, drawH, drawWL, waterLevel, isElevated)
         }
 
         if (viewMode == 0) {
@@ -369,8 +376,9 @@ private fun DrawScope.drawWaterFill(
     val waterTop = top + h - wl
     if (wl <= 0) return
 
-    val waterLeft = if (isCircular) left + 10f else left + wt
-    val waterRight = if (isCircular) left + l - 10f else left + l - wt
+    // `l` is the inner clear: the water reaches the inner face on each side.
+    val waterLeft = if (isCircular) left + 10f else left
+    val waterRight = if (isCircular) left + l - 10f else left + l
     val wTop = max(waterTop, top + 20f)
     drawRect(color = WaterBlue, topLeft = Offset(waterLeft, wTop), size = Size(waterRight - waterLeft, top + h - wTop))
     drawLine(color = WaterStroke, start = Offset(waterLeft, waterTop), end = Offset(waterRight, waterTop), strokeWidth = 2f)
@@ -497,7 +505,10 @@ private fun DrawScope.drawTankDimensions(
     drawDimLine(left - dimOffset, top, left - dimOffset, bottom, heightLabel, true)
     // Length dimension (top)
     val label = if (isCircular) "Ø${(length * 1000).toInt()}mm" else "L = ${(length * 1000).toInt()}mm"
-    drawDimLine(left, top - dimOffset, right, top - dimOffset, label, false)
+    // The length is the inner clear, so the dimension runs between the inner faces, not across the walls.
+    val lenFrom = if (isCircular) left else left + wt
+    val lenTo = if (isCircular) right else right - wt
+    drawDimLine(lenFrom, top - dimOffset, lenTo, top - dimOffset, label, false)
     // Wall thickness: leader below the base so it does not cross the height dimension line or its label
     val tY = baseBottom + 22f
     drawLine(color = ExtensionGray, start = Offset(left, tY), end = Offset(left + wt, tY), strokeWidth = 1f)

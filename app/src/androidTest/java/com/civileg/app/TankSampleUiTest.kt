@@ -57,6 +57,12 @@ class TankSampleUiTest {
                 "350 mm", "250 mm", "31.4 kN/m²", "8Ø12", "10Ø10/m'",
                 "Wall Shear", "70.32 / 228.26", "0.23 / 0.21",
                 "Tank calculation steps", "23.275 m³", "2793.0 kg")
+            // The 3D Perspective tab is the only view drawn on the canvas (every other tab is the DXF sheet),
+            // so this frame is the evidence that the elevation draws the walls outside the clear it dimensions.
+            // Back to View All afterwards: the PDF captures the card, and it must capture the sheet.
+            k.tapClickable(k.L("3D Perspective"))
+            k.shot("1-elevation")
+            k.tapClickable(k.L("View All"))
             k.export("1-ecp-ground", k.L("PDF Report"))
             exportDxf("1-ecp-ground")
         }
