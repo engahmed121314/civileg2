@@ -135,7 +135,13 @@ class WaffleScopeRegressionTest {
         val clear = engine.design(beam.copy(spanBasis = WaffleSlabDesign.SpanBasis.CLEAR, supportWidthMm = 250.0))
         assertEquals(5, clear.ribDesign!!.flexureReinforcement.bars)
         assertEquals(4, c2c.ribDesign!!.flexureReinforcement.bars)
-        assertTrue(clear.codeNotes.any { it.contains("effective span") && it.contains("6250.0") })
+        // The effective span is bound to the expression that produces it and to its unit: "6250.0" alone is also
+        // satisfied by a coordinate or by the clear span printed beside it. The note reads "... gives the effective
+        // span min(clear + h, 1.05 clear, centre-to-centre) = 6250.0 / 6250.0 mm", the two spans being x and y.
+        assertTrue(
+            "the clear-span note must state the effective span it computed: ${clear.codeNotes}",
+            clear.codeNotes.any { it.contains("effective span") && it.contains("= 6250.0 / 6250.0 mm") }
+        )
         assertTrue(c2c.codeNotes.any { it.contains("centre-to-centre") })
     }
 
@@ -148,7 +154,12 @@ class WaffleScopeRegressionTest {
         val topping = r.safetyChecks.first { it.name.startsWith("Topping") }
         assertEquals(62.5, topping.limit, 1e-9)
         assertFalse(topping.passed)
-        assertTrue(r.warnings.any { it.contains("e/12 = 62.5") })
+        // With the unit: "e/12 = 62.5" is also satisfied by "e/12 = 62.55", and the warning states the whole
+        // comparison - "Topping 50 mm < max(50 mm, e/12 = 62.5 mm)" - against the row's own limit asserted above.
+        assertTrue(
+            "the topping warning must state e/12 with its unit: ${r.warnings}",
+            r.warnings.any { it.contains("e/12 = 62.5 mm") }
+        )
     }
 
     @Test fun `rib spacing above 1500 mm gets its row with the clause`() {
