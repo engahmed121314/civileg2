@@ -86,7 +86,7 @@ Wrong numbers can end up in real buildings. Correctness and traceability outrank
 | Wind | generic util only | `SteelWindEngine` | (in SBC steel) | see 2.2 |
 | Deep beam · Composite beam · Fire · Settlement | single, not obviously code-aware | | | **verify** |
 
-Engines with **no direct test reference** (name heuristic): `ACI/ECP/SBC AdvancedBeam·AdvancedColumn·AdvancedSlab`, `ACIJoistSlab`, `SBCJoistSlab`, `ECPHordiSlabDesign`, `SBCHordiSlabDesign`, `ACIShearWall`, `SBCShearWall`, `PostTensionedDesign`, `SteelConnectionDesign`, `SteelWindEngine`, `InteractionDiagram`, `TrialRunManager`, `BeamDesignEngine_Part2`, `BuildingLoadDistributionEngine`. Confirm with a coverage report (Batch 1.2).
+Engines with **no direct test reference** (name heuristic): `ACI/ECP/SBC AdvancedBeam·AdvancedColumn·AdvancedSlab`, `ACIJoistSlab`, `SBCJoistSlab`, `ECPHordiSlabDesign`, `SBCHordiSlabDesign`, `ACIShearWall`, `SBCShearWall`, `PostTensionedDesign`, `SteelConnectionDesign`, `SteelWindEngine`, `InteractionDiagram`, `TrialRunManager`, `BuildingLoadDistributionEngine`. Confirm with a coverage report (Batch 1.2).
 
 ### 2.5 Output layer facts
 
@@ -158,7 +158,7 @@ Order: **Beam → Column → Slab → Footing/foundations → Seismic → Wind �
 Legend: ✔ exists · ◐ exists but partial/unverified · ✘ not found (name-based grep) · ? not searched — **investigate first, don't assume**. Every item: research (R4) → engine → trace → tests → UI → drawing → PDF → DXF → BOQ.
 
 ### 5.1 Beams
-- ✘ Torsion — ACI, SBC (✔ ECP `designTorsion`; generic `BeamDesignEngine_Part2.designTorsion` exists, check whether it is wired). Threshold torque, compatibility vs equilibrium, shear+torsion interaction, closed stirrups, longitudinal torsion steel.
+- ✘ Torsion — ACI, SBC (✔ ECP `designTorsion`). Threshold torque, compatibility vs equilibrium, shear+torsion interaction, closed stirrups, longitudinal torsion steel.
 - ✘ Strong-column/weak-beam — ECP, ACI (✔ SBC `checkStrongColumnWeakBeam`; **its `rhoSum` uses a hard-coded 250 mm width — fix while porting**).
 - ? Special-frame beam detailing (hoop zones, bar-splice restrictions, min/max steel at joints).
 - ✘ **Lap splice & development length as first-class results** (Class A/B, tension/compression, spacing/cover/coating factors) feeding drawings and BBS; development length itself exists in several files — consolidate into one `DevelopmentLength` per code.
