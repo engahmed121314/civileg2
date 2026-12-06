@@ -59,7 +59,7 @@ class SBCTank : TankDesign {
         safetyChecks.add(TankSafetyCheck(
             "Code Scope", 0.0, 0.0, "-",
             false,
-            "SBC 304-CR-18 1.4.8 does not apply to the design and construction of tanks and reservoirs, and the tank provisions it refers to (ACI 350) are not held. The rows below are generic member checks, not a tank design; tank-specific rules (environmental min steel 0.20%, crack width 0.25 mm, fs limit min(0.6fy, 240), liquid-face cover, H/12 sizing) have no printed source in the supplied references",
+            "SBC 304-CR-18 1.4.8 does not apply to the design and construction of tanks and reservoirs, and the tank provisions it refers to (ACI 350) are not held. The rows below are generic member checks, not a tank design; tank-specific rules (environmental min steel 0.20%, crack control, fs limit min(0.6fy, 240), liquid-face cover, H/12 sizing) have no printed source in the supplied references",
             notAssessed = true
         ))
 

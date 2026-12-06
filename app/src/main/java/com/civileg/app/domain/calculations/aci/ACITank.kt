@@ -62,7 +62,7 @@ class ACITank : TankDesign {
         safetyChecks.add(TankSafetyCheck(
             "Code Scope", 0.0, 0.0, "-",
             false,
-            "ACI clauses are verified only as printed in SBC 304-CR-18, whose 1.4.8 excludes tanks and reservoirs; no ACI 350 reference is held. The rows below are generic member checks, not a tank design; the ACI 350 environmental provisions (min steel 0.20%, crack width 0.25 mm, fs limit min(0.6fy, 240), liquid-face cover, H/12 sizing) have no verified source here",
+            "ACI clauses are verified only as printed in SBC 304-CR-18, whose 1.4.8 excludes tanks and reservoirs; no ACI 350 reference is held. The rows below are generic member checks, not a tank design; the ACI 350 environmental provisions (min steel 0.20%, crack control, fs limit min(0.6fy, 240), liquid-face cover, H/12 sizing) have no verified source here",
             notAssessed = true
         ))
 
