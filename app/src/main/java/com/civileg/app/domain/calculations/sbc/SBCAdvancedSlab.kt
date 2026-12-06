@@ -740,6 +740,7 @@ class SBCAdvancedSlab {
             // The 1000.0 that used to sit here made this 1000x too large: a 6 m strip printed 450 m3, not 0.45.
             concreteVolume = span * (ribAreaPerMeter + toppingAreaPerMeter) / 1e9,
             formworkArea = span * 1000.0 / 1e6,
+            perMetreOfWidth = true,
             inventoryAnalysis = null,
             postTensionCalculations = null,
             warnings = warnings,
