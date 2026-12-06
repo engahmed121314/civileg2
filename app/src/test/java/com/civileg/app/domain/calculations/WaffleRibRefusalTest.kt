@@ -40,7 +40,17 @@ class WaffleRibRefusalTest {
     }
 
     @Test
-    fun theRefusalCitesNoClauseNumber() {
+    fun sbcRefusalNamesThePermittedProcedures() {
+        // Read on the printed SBC 304-CR-18 pages: 8.2.1 permits 8.10 or 8.11; 8.10.3.2 is the total static moment.
+        val sentence = rib(SBCWaffleSlabDesign()).refusalReason!!
+        assertTrue(sentence, sentence.contains("8.2.1"))
+        assertTrue(sentence, sentence.contains("8.10"))
+        assertTrue(sentence, sentence.contains("8.11"))
+        assertTrue(sentence, sentence.contains("8.10.3.2"))
+    }
+
+    @Test
+    fun aciRefusalCitesNoClauseNumberBecauseNoneWasRead() {
         // No verified page behind a clause number here, so the sentence must not carry one.
         val r = rib(ACIWaffleSlabDesign())
         val sentence = r.refusalReason!!
