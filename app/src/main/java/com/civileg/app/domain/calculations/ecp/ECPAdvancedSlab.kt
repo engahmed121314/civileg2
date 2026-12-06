@@ -103,7 +103,7 @@ class ECPAdvancedSlab {
         } else null
         
         if (flexureFinal.warnings.isNotEmpty()) warnings.addAll(flexureFinal.warnings)
-        if (!shearCheck.isSafe) warnings.add("⚠️ Slab shear capacity exceeded!")
+        if (shearCheck.assessed && !shearCheck.isSafe) warnings.add("⚠️ Slab shear capacity exceeded!")
         if (!deflectionOutcome.assessed) warnings.add("⚠️ Deflection NOT ASSESSED: " + deflectionCheck.message)
         else if (!deflectionCheck.isSafe) warnings.add("⚠️ Deflection limit exceeded! Increase thickness.")
         punchingCheck?.let { p ->

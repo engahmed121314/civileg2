@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.utils
 
 import com.civileg.app.domain.entities.DeflectionCheckResult
+import com.civileg.app.domain.entities.ShearCheckResult
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -56,5 +57,17 @@ class DeflectionVerdictTest {
     @Test
     fun `a check that ran and failed yields false`() {
         assertEquals(false, deflectionVerdict(check(assessed = true, isSafe = false)))
+    }
+
+    @Test
+    fun `a shear check that did not run yields no verdict, on the surface and in the engines`() {
+        val unassessed = ShearCheckResult(
+            appliedShear = 100.0, shearCapacity = 0.0, isSafe = false,
+            assessed = false, notAssessedReason = "no shear check ran on this path"
+        )
+        assertNull("the shear card must print no verdict", shearVerdict(unassessed))
+        val assessedFail = unassessed.copy(isSafe = false, assessed = true)
+        assertEquals(false, shearVerdict(assessedFail))
+        assertEquals(true, shearVerdict(assessedFail.copy(isSafe = true)))
     }
 }

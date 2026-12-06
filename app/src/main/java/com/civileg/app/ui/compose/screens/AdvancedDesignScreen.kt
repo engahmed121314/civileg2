@@ -1,6 +1,7 @@
 package com.civileg.app.ui.compose.screens
 
 import com.civileg.app.domain.calculations.utils.deflectionVerdict
+import com.civileg.app.domain.calculations.utils.shearVerdict
 
 import com.civileg.app.ui.responsive.dimens
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -1788,7 +1789,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
                 ResultRow("Applied", "%.1f kN/m".format(r.shearCheck.appliedShear))
                 ResultRow("Capacity", "%.1f kN/m".format(r.shearCheck.shearCapacity), bold = true)
                 ResultRow("Utilization", "%.2f".format(r.shearCheck.utilizationRatio))
-                ResultRow("Check passed?", if (r.shearCheck.isSafe) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
+                shearVerdict(r.shearCheck)?.let { ok ->
+                    ResultRow("Check passed?", if (ok) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
+                }
             }
         }
         r.postTensionCalculations?.takeIf { it.prestressForce > 0.0 }?.let { pt ->
