@@ -210,11 +210,13 @@ class ECPAdvancedColumn : ColumnDesign {
             else -> sqrt(Ag)
         }
         val Mu_capacity = fs * As * 0.8 * h_eff / 1e6 // kN.m (تقريبي: R=0.8d)
-        // فحص K_bal
+        // The single-reinforcement limit, from the one Table 4-1 implementation: Rmax/gamma_c by steel grade.
+        // The literal 0.186 that stood here was the raw Rmax for 420 N/mm2 used as a K limit, with no fy in it.
+        val kMax = ECPBeam.kMax(fy)
         val K_check = Mu_capacity * 1e6 / (fcu * b * h_eff * h_eff)
-        val momentCapX = if (K_check <= 0.186) Mu_capacity else {
-            // ECP 203 K-method: z = d*(0.5+√(0.25-K/0.893))
-            val z = h_eff * (0.5 + sqrt(max(0.001, 0.25 - 0.186 / 0.893)))
+        val momentCapX = if (K_check <= kMax) Mu_capacity else {
+            // ECP 203 K-method: z = d*(0.5+√(0.25-K/K_max_divisor)) with the code's K limit
+            val z = h_eff * (0.5 + sqrt(max(0.001, 0.25 - kMax / 0.893)))
             As * fs * z / 1e6
         }
 
