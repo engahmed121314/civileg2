@@ -167,7 +167,9 @@ object BbsGenerator {
         val t = result.thickness
 
         // Bottom X (Shape Code 21 - L bar): bar length = lx - 2×cover + 2×(t - cover) bend-up
-        val coverMm = 75.0 // typical footing cover
+        // The cover the design ran on (FootingResult.coverMm), so the schedule agrees with the design and the sheet. 75 mm only when a
+        // result carries none.
+        val coverMm = if (result.coverMm > 0.0) result.coverMm else 75.0
         val bendUpLen = t - coverMm
         InputGuard.require(bendUpLen > 0, "Footing bend-up length must be positive (thickness > cover)")
         val lenX = (lx - 2 * coverMm) + 2 * bendUpLen
