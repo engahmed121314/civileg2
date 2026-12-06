@@ -90,6 +90,7 @@ class BoqEstimatorTest {
             pileType = "BORED", soilType = "SAND",
             pileDiameterMm = 600.0, pileLengthM = 12.0, numberOfPiles = 4,
             fcu = 30.0, fy = 400.0,
+            code = com.civileg.app.domain.entities.DesignCode.ECP,
             capacityResult = com.civileg.app.domain.calculations.base.PileCapacityResult(
                 3000.0, 1500.0, 1800.0, 1200.0, 2.0, 0.8
             ),
