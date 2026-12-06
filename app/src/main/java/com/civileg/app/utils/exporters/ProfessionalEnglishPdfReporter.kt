@@ -124,7 +124,9 @@ object ProfessionalEnglishPdfReporter {
         val bbsNotes: List<String> = emptyList(),
         /** Input-consistency warnings printed above the results (EN only). The caller passes the same
          *  text the screen shows, so a warning on the screen is never missing from the filed report. */
-        val inputWarnings: List<String> = emptyList()
+        val inputWarnings: List<String> = emptyList(),
+        /** The engine's own design notes, printed under the results. */
+        val designNotes: List<String> = emptyList()
     )
 
     // ==================== Font Helpers (English Only) ====================
@@ -692,6 +694,9 @@ object ProfessionalEnglishPdfReporter {
             else -> "STATUS: UNSAFE - Design Review Required"
         }
 
+    /** Whether the report carries a Safety Verification section at all. A page with no checks carries none. */
+    internal fun printsSafetySection(safetyChecks: List<SafetyCheck>): Boolean = safetyChecks.isNotEmpty()
+
     /** The Status cell's word. A check that did not run is its own state: never a pass, never a failure. */
     internal fun safetyStatusLabel(check: SafetyCheck): String =
         if (check.informational) "INFO" else if (check.notAssessed) "DID NOT RUN" else if (check.passed) "PASS" else "FAIL"
@@ -701,6 +706,10 @@ object ProfessionalEnglishPdfReporter {
         if (check.notAssessed) checkReasonText(check.reason.orEmpty()).ifBlank { NO_REASON_RECORDED } else "---"
 
     private fun addSafetyChecks(document: Document, safetyChecks: List<SafetyCheck>, isSafe: Boolean, assessmentPending: Boolean = false, heading: String = "4. Safety Verification") {
+        // A report with no checks has no safety section: no heading, no verdict banner, no line explaining what was
+        // not assessed. The section either carries checks or it does not exist - a banner over an empty table is a
+        // claim nothing produced, and a sentence about what was not assessed is still a hedge on a filed sheet.
+        if (!printsSafetySection(safetyChecks)) return
         document.add(sectionTitle(heading))
         document.add(separator())
 
@@ -775,6 +784,18 @@ object ProfessionalEnglishPdfReporter {
         document.add(Paragraph().add(text("Input Warnings - check these against the numbers above", createBoldFont(), 10f, DeviceRgb(180, 83, 9))))
         warnings.forEach { w ->
             document.add(Paragraph().add(text(w, createPdfFont(), 9f, PRIMARY)))
+        }
+        document.add(emptyLine())
+    }
+
+    /** The engine's own design notes (for example "Exposure requires min cement = 300 kg/m3"): what the procedure
+     *  adjusted and why. Real content, printed unnumbered under the results, so a page with no checks still carries
+     *  the facts its calculation produced. */
+    private fun addDesignNotes(document: Document, notes: List<String>) {
+        if (notes.isEmpty()) return
+        document.add(Paragraph().add(text("Design Notes", createBoldFont(), 10f, PRIMARY)))
+        notes.forEach { n ->
+            document.add(Paragraph().add(text(n, createPdfFont(), 9f, PRIMARY)))
         }
         document.add(emptyLine())
     }
@@ -991,6 +1012,9 @@ object ProfessionalEnglishPdfReporter {
             // Input warnings sit with the numbers they are about, not in a note at the back.
             addInputWarnings(document, config.inputWarnings)
 
+            // The engine's design notes belong with the results too.
+            addDesignNotes(document, config.designNotes)
+
             // 5. Safety Checks
             if (config.incompleteReview) {
                 document.add(sectionTitle("4. Engineering Status: NOT ISSUED"))
@@ -1071,6 +1095,7 @@ object ProfessionalEnglishPdfReporter {
         boqRows: List<BoqRow> = emptyList(),
         /** Disclosure notes printed under the Bar Bending Schedule (the same text the screen shows). */
         bbsNotes: List<String> = emptyList(),
+        designNotes: List<String> = emptyList(),
         /** Input-consistency warnings printed with the results (the same text the screen shows). */
         inputWarnings: List<String> = emptyList(),
         incompleteReview: Boolean = false,
@@ -1114,7 +1139,7 @@ object ProfessionalEnglishPdfReporter {
             calculationSteps = calculationSteps,
             bbsRows = bbsRows,
             boqRows = boqRows,
-            config = ReportConfig(incompleteReview = incompleteReview, includeDiagnosticDrawing=includeDiagnosticDrawing, assessmentPending = assessmentPending, bbsNotes = bbsNotes, inputWarnings = inputWarnings),
+            config = ReportConfig(incompleteReview = incompleteReview, includeDiagnosticDrawing=includeDiagnosticDrawing, assessmentPending = assessmentPending, bbsNotes = bbsNotes, inputWarnings = inputWarnings, designNotes = designNotes),
             outputPath = outputPath
         )
     }
