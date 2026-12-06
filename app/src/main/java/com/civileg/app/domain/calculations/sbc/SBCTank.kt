@@ -143,8 +143,8 @@ class SBCTank : TankDesign {
             val upliftForce = L * B * H * GAMMA_W
             upliftFS = tankWeight / upliftForce
             safetyChecks.add(TankSafetyCheck(
-                "Uplift Safety Factor", upliftFS, 1.25, "-",
-                upliftFS >= 1.25, "NOT ASSESSED: weight/buoyancy ratio computed (groundwater at the surface assumed); the 1.25 acceptance limit is an app value, not a located SBC 304 clause",
+                "Uplift ratio (tank weight / buoyancy)", upliftFS, 0.0, "-", false,
+                "NOT ASSESSED: the ratio of tank weight to buoyancy is computed with groundwater at the surface; no uplift acceptance factor is printed in the code text held, so no pass or fail is claimed",
                 notAssessed = true
             ))
         }
