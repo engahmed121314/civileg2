@@ -38,7 +38,11 @@ class SBCAuditRegressionTest {
     fun `sbc tank - wall min steel check uses Table 11_6_1 gross ratio`() {
         val r = SBCTank().calculateTank(6000.0, 4000.0, 3000.0, 2500.0, 30.0, 420.0, TankType.RECTANGULAR_GROUND)
         val check = r.safetyChecks.first { it.name == "Wall Reinforcement Ratio" }
-        assertEquals(0.0012, check.limit, 1e-9)
+        // The row prints the ratio as a percent, the same scale as its sibling "Wall Flexural Minimum": the
+        // Table 11.6.1 minimum on the gross area is 0.0012 as a ratio and prints as 0.12 %. The unit is asserted
+        // beside the number so a change of scale cannot pass on the number alone.
+        assertEquals(0.12, check.limit, 1e-9)
+        assertEquals("%", check.unit)
     }
 
     @Test
