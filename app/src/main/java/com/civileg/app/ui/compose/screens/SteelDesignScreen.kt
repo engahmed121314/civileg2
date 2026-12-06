@@ -2275,6 +2275,17 @@ private fun BasePlateConcentricResultCard(
     dc: String,
     selectedCode: DesignCode
 ) {
+    // حالة خارج نطاق هذه الصفحة: لا ضغط ولا سماكة ولا براغي تُعرض، الكارت يقول لماذا.
+    res.refusal?.let { reason ->
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                AppText("Base plate not designed / لوح القاعدة غير مُصمَّم", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
+                AppText(reason)
+            }
+        }
+        return
+    }
+
     val urColor = if (res.utilizationRatio <= 1.0) Color(0xFFEF6C00) else Color.Red
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)),
@@ -2408,25 +2419,6 @@ private fun BasePlateEccentricResultCard(
             FormulaText("φPp = φ × 0.85 × f'c × √(A2/A1) ≤ φ × 1.7 × f'c   φ = ${String.format("%.2f", res.bearingPhi)}")
             FormulaText("tp = λ × √(2 × Pu × momentFactor / (0.9 × Fy × B × L))")
 
-            Spacer(modifier = Modifier.height(8.dp))
-            AppButton(
-                label = stringResource(R.string.pdf_report),
-                onClick = {
-                    // For eccentric, we need to cast or create a compatible result for PDF
-                    viewModel.exportBasePlateToPdf(
-                        context = context,
-                        result = res as SteelBasePlateDesign.BasePlateResult,
-                        colSection = colSection,
-                        bf = bf.toDoubleOrNull() ?: 300.0,
-                        dc = dc.toDoubleOrNull() ?: 300.0
-                    ) { }
-                },
-                modifier = Modifier.fillMaxWidth(),
-                icon = Icons.Default.PictureAsPdf,
-                containerOverride = MaterialTheme.colorScheme.secondary,
-                contentOverride = onColorFor(MaterialTheme.colorScheme.secondary),
-                enabled = false
-            )
         }
     }
 }
@@ -2484,24 +2476,6 @@ private fun BasePlatePocketResultCard(
             FormulaText("tp = λ × √(2 × Pu / (0.9 × Fy × B × L))")
             FormulaText("Pocket depth = 1.5 × bolt diameter + 50 mm")
 
-            Spacer(modifier = Modifier.height(8.dp))
-            AppButton(
-                label = stringResource(R.string.pdf_report),
-                onClick = {
-                    viewModel.exportBasePlateToPdf(
-                        context = context,
-                        result = res as SteelBasePlateDesign.BasePlateResult,
-                        colSection = colSection,
-                        bf = bf.toDoubleOrNull() ?: 300.0,
-                        dc = dc.toDoubleOrNull() ?: 300.0
-                    ) { }
-                },
-                modifier = Modifier.fillMaxWidth(),
-                icon = Icons.Default.PictureAsPdf,
-                containerOverride = MaterialTheme.colorScheme.secondary,
-                contentOverride = onColorFor(MaterialTheme.colorScheme.secondary),
-                enabled = false
-            )
         }
     }
 }

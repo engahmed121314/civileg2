@@ -553,6 +553,11 @@ class SteelViewModel @Inject constructor(
         dc: Double,
         onComplete: (File?) -> Unit
     ) {
+        // A refused case has no numbers: the sheet would print zeros as if they were a design.
+        if (result.refusal != null) {
+            onComplete(null)
+            return
+        }
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val fileName = "BasePlate_Report_${System.currentTimeMillis()}.pdf"

@@ -151,7 +151,8 @@ class SteelBasePlateDesign {
         val isSafe: Boolean,              // هل التصميم آمن؟
         val utilizationRatio: Double,     // معامل الاستغلال
         val warnings: List<String>,       // تحذيرات التصميم
-        val codeNotes: List<String>       // ملاحظات الكود
+        val codeNotes: List<String>,      // ملاحظات الكود
+        val refusal: String? = null       // سبب رفض التصميم (null = صُممت)
     )
 
     /**
@@ -286,7 +287,7 @@ class SteelBasePlateDesign {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
-        codeNotes.add(CodeReference.ECP.STEEL_BASE_PLATE)
+        codeNotes.add(basePlateReferenceNote(code))
         codeNotes.add("التصميم حسب AISC 360-16 الفصل 14 و ECP 205")
         codeNotes.add("طريقة التصميم: LRFD (Load and Resistance Factor Design)")
         addBearingBasisNotes(codeNotes, code)
@@ -358,30 +359,18 @@ class SteelBasePlateDesign {
             B, L, A_provided
         ))
 
-        // ==================== 1.4 فحص الانحراف المركزي (Small vs Large Eccentricity) ====================
-        val isSmallEccentricity = e_mm < B / 6.0
-
-        if (!isSmallEccentricity) {
-            warnings.add(String.format(
-                "الانحراف المركزي (e=%.1f mm) أكبر من B/6 (%.1f mm) - يُنصح باستخدام تصميم القاعدة غير المركزية",
-                e_mm, B / 6.0
-            ))
+        // ==================== 1.4 الانحراف المركزي: نطاق هذه الصفحة ====================
+        // AISC DG1 §3.4: توزيع الضغط الخطي (1 + 6e/B) صالح حتى e = B/6 فقط.
+        // بعد ذلك يصبح جزء من اللوح غير ملامس ولا يوجد في هذه الصفحة نموذج له، فتُرفض الحالة
+        // بدل طباعة ضغط تحمل لا تصفه المعادلة. تبويب «غير مركزية (Eccentric)» يصمم هذه الحالة.
+        if (e_mm > B / 6.0) {
+            return refusedConcentric(input, B, L, e_mm, phiBearing, codeNotes, warnings)
         }
 
         // ==================== 1.5 حساب ضغط التحمل الفعلي ====================
-        // للحالة المركزية: f_pu = Pu / (B × L)
-        // للحالة ذات الانحراف الصغير: f_pu = Pu / (B × L) × [1 + 6e/B]
+        // f_pu = Pu / (B × L) × (1 + 6e/B)
         val f_pu_uniform = Pu_N / (B * L) // MPa - ضغط التحمل المنتظم
-
-        val maxBearingPressure = if (isSmallEccentricity) {
-            // معادلة ضغط التحمل مع الانحراف: f_max = P/(BL) × (1 + 6e/B)
-            val e_normalized = if (B > 0) e_mm / B else 0.0
-            f_pu_uniform * (1.0 + 6.0 * e_normalized)
-        } else {
-            // للحالة ذات الانحراف الكبير e>B/6: توزيع مثلثي fmax=2*Pu/(3*B*(L/2 - e))
-            val a = if (B > 0) (B / 2.0 - e_mm).coerceAtLeast(1.0) else 1.0
-            (2.0 * Pu_N) / (3.0 * L * a)
-        }
+        val maxBearingPressure = f_pu_uniform * (1.0 + 6.0 * e_mm / B)
 
         // ==================== 1.6 فحص ضغط التحمل على الخرسانة ====================
         // φ*0.85*f'c*√(A2/A1) ≤ φ*1.7*f'c  - AISC 360-16 §J8 / ECP 205 LRFD 8.11 b-ii
@@ -496,6 +485,56 @@ class SteelBasePlateDesign {
         )
     }
 
+    /**
+     * قاعدة مركزية خارج نطاق هذه الصفحة (e > B/6): تُرفض ولا تُطبع لها أرقام.
+     * الأبعاد B و L هي ما ينتج عن التحميل المحوري فقط، والباقي أصفار لأن التصميم لم يُنجز.
+     */
+    private fun refusedConcentric(
+        input: ConcentricInput,
+        B: Double,
+        L: Double,
+        e: Double,
+        phiBearing: Double,
+        codeNotes: List<String>,
+        warnings: List<String>
+    ): BasePlateResult = BasePlateResult(
+        plateWidth = B,
+        plateLength = L,
+        plateThickness = 0.0,
+        maxBearingPressure = 0.0,
+        concreteCapacity = 0.0,
+        bearingPhi = phiBearing,
+        a2OverA1 = input.a2OverA1.coerceIn(1.0, MAX_A2_OVER_A1),
+        anchorBolts = AnchorBoltResult(
+            numberOfBolts = 0,
+            boltDiameter = 0.0,
+            boltGrade = "",
+            boltSpacing = 0.0,
+            edgeDistance = 0.0,
+            tensionCapacity = 0.0,
+            requiredTension = 0.0,
+            shearCapacity = 0.0,
+            requiredShear = 0.0,
+            embedmentLength = 0.0,
+            boltArea = 0.0,
+            isSafe = false
+        ),
+        grout = GroutResult(
+            thickness = 0.0,
+            requiredStrength = 0.0,
+            providedStrength = 0.0,
+            isAdequate = false
+        ),
+        isSafe = false,
+        utilizationRatio = 0.0,
+        warnings = warnings,
+        codeNotes = codeNotes,
+        refusal = String.format(
+            "الانحراف المركزي e = %.1f mm أكبر من B/6 = %.1f mm: هذه الصفحة تصمم القاعدة المركزية فقط، ولا تصف معادلة الضغط الخطي حالة يخرج فيها جزء من اللوح عن التلامس. استخدم تبويب «غير مركزية (Eccentric)».",
+            e, B / 6.0
+        )
+    )
+
     // ============================================================================
     // ========== 2. القاعدة غير المركزية (Eccentric Base Plate) =================
     // ============================================================================
@@ -528,7 +567,7 @@ class SteelBasePlateDesign {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
-        codeNotes.add(CodeReference.ECP.STEEL_BASE_PLATE)
+        codeNotes.add(basePlateReferenceNote(code))
         codeNotes.add("التصميم حسب AISC 360-16 الفصل 14 و ECP 205 - قاعدة غير مركزية")
         codeNotes.add("طريقة التصميم: LRFD")
         addBearingBasisNotes(codeNotes, code)
@@ -757,6 +796,7 @@ class SteelBasePlateDesign {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
+        codeNotes.add(basePlateReferenceNote(code))
         codeNotes.add("التصميم حسب ECP 205 و PCI Design Handbook - قاعدة جيب")
         codeNotes.add("يُستخدم في وصلات الأعمدة المسبقة الصب")
         addAnchorBasisNotes(codeNotes, code)
@@ -1133,6 +1173,15 @@ class SteelBasePlateDesign {
      */
     private fun anchorStrengthFactor(code: DesignCode): Double =
         if (code == DesignCode.ECP) ECP_ROUND_BAR_STRENGTH_FACTOR else 1.0
+
+    /**
+     * بند الكود الذي يُطبع على الكارت: يتبع الكود المختار، لا ECP في كل الحالات
+     */
+    private fun basePlateReferenceNote(code: DesignCode): String = when (code) {
+        DesignCode.ECP -> CodeReference.ECP.STEEL_BASE_PLATE
+        DesignCode.ACI -> CodeReference.ACI.STEEL_BASE_PLATE
+        DesignCode.SBC -> CodeReference.SBC.STEEL_BASE_PLATE
+    }
 
     /**
      * يسمي أساس التحمل على الخرسانة والبند الذي جاء منه على الكارت
