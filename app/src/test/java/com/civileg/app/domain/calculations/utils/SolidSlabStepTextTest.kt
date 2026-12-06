@@ -12,9 +12,13 @@ import java.util.Locale
 /**
  * The solid slab's own calculation steps must print the arithmetic behind the number beside them.
  *
- * Hand check of the factored load on lx 4.0, ly 5.0, DL 2.5, LL 3.0: ECP 1.4 x 2.5 + 1.6 x 3.0 = 8.30 kN/m2,
- * SBC 1.4 x 2.5 + 1.7 x 3.0 = 8.60 kN/m2, ACI 1.2 x 2.5 + 1.6 x 3.0 = 7.80 kN/m2. The step used to print
- * 1.2DL + 1.6LL for every non-ECP code, so the SBC page showed 1.2/1.6 above a number computed as 1.4/1.7.
+ * Hand check of the factored load on lx 4.0, ly 5.0, DL 2.5, LL 3.0 with the pair CodeProvisions holds today:
+ * ECP 1.4 x 2.5 + 1.6 x 3.0 = 8.30 kN/m2, SBC 1.2 x 2.5 + 1.6 x 3.0 = 7.80 kN/m2, ACI 1.2 x 2.5 + 1.6 x 3.0 = 7.80 kN/m2.
+ * The step used to print a literal instead: 1.4DL + 1.6LL for ECP and 1.2DL + 1.6LL for every other code.
+ *
+ * Which pair is right for SBC is in dispute inside this repo (CodeProvisions 1.2/1.6 against
+ * SBC301LoadCombinations and the flat-slab engines' 1.4/1.7). These tests therefore pin the step to the object the
+ * engine multiplied by and say nothing about which reading the code supports.
  */
 class SolidSlabStepTextTest {
 
@@ -39,10 +43,19 @@ class SolidSlabStepTextTest {
     }
 
     @Test
-    fun theSbcStepNeverPrintsTheAciCombination() {
+    fun theSbcStepPrintsThePairItsProvisionHolds() {
+        val p = CodeProvisions.forCode(DesignCode.SBC)
         val sbc = steps(DesignCode.SBC).first { it.title == "Factored Load" }
-        assertFalse("SBC printed the ACI combination: ${sbc.formula}", sbc.formula.contains("1.2DL"))
-        assertTrue("SBC prints 1.4D + 1.7L: ${sbc.formula}", sbc.formula.contains("1.4DL") && sbc.formula.contains("1.7LL"))
+        assertEquals(
+            "SBC prints the pair the object holds",
+            "wu = %.1fDL + %.1fLL".format(Locale.US, p.loadFactorDead, p.loadFactorLive),
+            sbc.formula
+        )
+        val other = if (p.loadFactorDead == 1.2) 1.4 else 1.2
+        assertFalse(
+            "the step restates a pair its provision does not hold: ${sbc.formula}",
+            sbc.formula.contains("%.1fDL".format(Locale.US, other))
+        )
     }
 
     @Test
