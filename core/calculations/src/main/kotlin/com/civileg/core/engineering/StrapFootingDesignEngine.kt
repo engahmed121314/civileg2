@@ -244,27 +244,29 @@ object StrapFootingDesignEngine {
         val c1 = l1 / 2.0                                    // m, footing 1 centroid
 
         // ── 2. ردود الفعل (توازن العزوم حول العمود الداخلي) ──
+        // Statics, not a factor: moments about the inner column give R1 exactly, and R2 follows from vertical
+        // equilibrium. Strap self-weight is not in this equilibrium (the strap is sized after the plan).
+        // The design refuses, naming the input to change, where no physical reaction exists.
+        require(p1.isFinite() && p1 > 0.0) { "column1Load must be finite and positive, got $p1 / يجب أن يكون column1Load موجباً ومنتهياً" }
+        require(p2.isFinite() && p2 > 0.0) { "column2Load must be finite and positive, got $p2 / يجب أن يكون column2Load موجباً ومنتهياً" }
+        require(dcc.isFinite() && dcc > 0.0) { "distanceBetweenColumns must be finite and positive / يجب أن تكون المسافة بين الأعمدة موجبة ومنتهية" }
         val denom = x2 - c1
-        var r1: Double
-        if (denom > 0.10) {
-            r1 = p1 * dcc / denom
-        } else {
-            warnings.add("تباعد الأعمدة صغير جدًا مقارنة بأبعاد القاعدة الخارجية — تحقق من المدخلات.")
-            r1 = p1 * 3.0
+        require(denom > 0.0) {
+            "No equilibrium: the outer footing centroid reaches the inner column. Increase distanceBetweenColumns or reduce column1Depth. / " +
+                "لا يوجد اتزان: مركز القاعدة الخارجية يصل إلى العمود الداخلي. زِد المسافة بين الأعمدة أو قلّل عمق العمود الأول."
         }
-        if (r1 <= 0.0 || !r1.isFinite()) {
-            warnings.add("ردّ فعل القاعدة الخارجية غير منطقي — تم فرض قيمة حدّية.")
-            r1 = p1
-        }
-        var r2 = (p1 + p2) - r1
-        if (r2 <= 0.0) {
-            warnings.add("ردّ فعل القاعدة الداخلية سالب — راجع أبعاد القاعدة الخارجية.")
-            r2 = kotlin.math.max(p2, 1.0)
-            r1 = (p1 + p2) - r2
+        val r1 = p1 * dcc / denom
+        require(r1.isFinite()) { "Outer footing reaction is not finite. Check distanceBetweenColumns and column1Depth. / ردّ فعل القاعدة الخارجية غير منتهٍ، راجع المسافة بين الأعمدة وعمق العمود الأول." }
+        val r2 = (p1 + p2) - r1
+        require(r2 > 0.0) {
+            "Inner footing would be in uplift (R2 = ${"%.1f".format(r2)} kN). Increase distanceBetweenColumns, reduce column1Depth, or check column2Load. / " +
+                "القاعدة الداخلية في حالة رفع. زِد المسافة بين الأعمدة أو قلّل عمق العمود الأول أو راجع حمل العمود الثاني."
         }
 
         steps.add("R1 = P1·L/(x2−c1) = ${"%.1f".format(p1)}·${"%.2f".format(dcc)}/(${"%.2f".format(x2)}−${"%.2f".format(c1)}) = ${"%.1f".format(r1)} kN")
         steps.add("R2 = (P1+P2) − R1 = ${"%.1f".format(p1 + p2)} − ${"%.1f".format(r1)} = ${"%.1f".format(r2)} kN")
+
+        steps.add("R1 and R2 do not include the self-weight of the strap beam.")
 
         // ── 3. أبعاد القواعد (service) ──
         val a1 = roundUp(max(r1 / qAllow / l1, 1.00), 0.05)   // m width

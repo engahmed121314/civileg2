@@ -2843,6 +2843,7 @@
     <string name="stp_shear_key" formatted="false">Add shear key</string>
     <string name="stp_with_min" formatted="false">with minimum</string>
     <string name="strap_reactions_label">Reactions (R1, R2)</string>
+    <string name="strap_reactions_note">R1 and R2 do not include the self-weight of the strap beam.</string>
     <string name="strap_design_unsafe">⚠ Design Unsafe - Check dimensions</string>
     <string name="stp_col_strip_m" formatted="false">Column Strip Moment</string>
     <string name="stp_col_strip_s" formatted="false">Column Strip Steel</string>

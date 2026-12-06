@@ -2846,6 +2846,7 @@
     <string name="stp_shear_key" formatted="false">أضف مفتاح قص</string>
     <string name="stp_with_min" formatted="false">مع الحد الأدنى</string>
     <string name="strap_reactions_label">ردود الأفعال (R1، R2)</string>
+    <string name="strap_reactions_note">لا يشمل R1 وR2 الوزن الذاتي لكمرة الربط.</string>
     <string name="strap_design_unsafe">⚠ التصميم غير آمن - راجع الأبعاد</string>
     <string name="stp_col_strip_m" formatted="false">عزم شريط العمود</string>
     <string name="stp_col_strip_s" formatted="false">حديد شريط العمود</string>

@@ -468,6 +468,7 @@ fun StrapFootingResultCard(res: CalculatorEngine.StrapFootingResult) {
             Spacer(Modifier.height(8.dp))
             
             ResultRow(stringResource(R.string.strap_reactions_label), "${res.reactions.first.toInt()}, ${res.reactions.second.toInt()} kN")
+            Text(stringResource(R.string.strap_reactions_note), style = MaterialTheme.typography.bodySmall)
             
             Spacer(Modifier.height(8.dp))
             
