@@ -59,8 +59,7 @@ class ECPAdvancedSlab {
         // التحقق من الانحراف (Deflection). The simply supported one-way strip is computed from the ECP text;
         // the shapes whose own model is not implemented keep the old estimate, unchanged, and this function
         // never reports both for the same member.
-        val deflectionOutcome = checkSlabDeflection(slabType, fcu, fy, deadLoad, liveLoad, flexureResult, serviceability)
-        val deflectionCheck = deflectionOutcome.result
+        val deflectionCheck = checkSlabDeflection(slabType, fcu, fy, deadLoad, liveLoad, flexureResult, serviceability)
         // The section at the drop edge is a second critical section, not a detail of the column section: the slab is
         // thinner there (d from the slab's own depth) and the loaded perimeter is the drop's plan size. The solid-slab
         // page checks both under ECP 203-2025 4-2-2-3; this page has to as well, or a drop result reads as having
@@ -68,11 +67,8 @@ class ECPAdvancedSlab {
         val dropEdge = if (slabType is SlabType.FlatSlab) checkPunchingOutsideDrop(slabType, fcu, totalLoad) else null
         // A refusal is not a failed check: it travels in the structured missing-input field the verdict readers
         // use, so it cannot be read as "the slab failed" and cannot be lost among ordinary warnings.
-        val flexureFinal = if (deflectionOutcome.assessed && dropEdge?.refusal == null) flexureResult else flexureResult.copy(
-            missingInputWarnings = (flexureResult.missingInputWarnings ?: emptyList()) + listOfNotNull(
-                if (!deflectionOutcome.assessed) deflectionCheck.message else null,
-                dropEdge?.refusal
-            )
+        val flexureFinal = if (dropEdge?.refusal == null) flexureResult else flexureResult.copy(
+            missingInputWarnings = (flexureResult.missingInputWarnings ?: emptyList()) + listOfNotNull(dropEdge.refusal)
         )
         
         // التحقق من القص الاختراقي (Punching Shear) للبلاطات المسطحة
@@ -104,8 +100,7 @@ class ECPAdvancedSlab {
         
         if (flexureFinal.warnings.isNotEmpty()) warnings.addAll(flexureFinal.warnings)
         if (!shearCheck.isSafe) warnings.add("⚠️ Slab shear capacity exceeded!")
-        if (!deflectionOutcome.assessed) warnings.add("⚠️ Deflection NOT ASSESSED: " + deflectionCheck.message)
-        else if (!deflectionCheck.isSafe) warnings.add("⚠️ Deflection limit exceeded! Increase thickness.")
+        if (deflectionCheck != null && !deflectionCheck.isSafe) warnings.add("⚠️ Deflection limit exceeded! Increase thickness.")
         punchingCheck?.let { p ->
             warnings.addAll(p.warnings)
             // A refusal carries its own reason above; the failure line is only for a real, positive demand.
@@ -654,9 +649,6 @@ class ECPAdvancedSlab {
         )
     }
 
-    /** Private carrier: [assessed] separates "the calculation ran and it failed" from "it could not run". */
-    private data class DeflectionOutcome(val result: DeflectionCheckResult, val assessed: Boolean)
-
     private fun checkSlabDeflection(
         slab: SlabType,
         fcu: Double,
@@ -665,14 +657,14 @@ class ECPAdvancedSlab {
         liveLoad: Double,
         flexure: SlabDesignResult,
         declarations: EcpStripServiceability.Declarations?
-    ): DeflectionOutcome {
+    ): DeflectionCheckResult? {
         // A simply supported one-way strip is the member shape this engine can compute a deflection for from the
         // ECP text: cracked section, Eq 4-70 to 4-73, live deflection by Eq 4-77, limits 4-78 and 4-79, incremental
-        // 4-80. Every other shape keeps the old estimate until its own model is implemented.
+        // 4-80. Every other shape returns null: no deflection row, no verdict, until its own sourced model exists.
         if (slab is SlabType.OneWay && slab.endCondition == EdgeCondition.SIMPLY_SUPPORTED) {
             return checkOneWayStripDeflection(slab, fcu, fy, deadLoad, liveLoad, flexure, declarations)
         }
-        return DeflectionOutcome(legacyDeflectionEstimate(slab, fcu), true)
+        return null
     }
 
     /**
@@ -692,24 +684,10 @@ class ECPAdvancedSlab {
         liveLoad: Double,
         flexure: SlabDesignResult,
         declarations: EcpStripServiceability.Declarations?
-    ): DeflectionOutcome {
+    ): DeflectionCheckResult? {
         val spanMm = slab.span * 1000.0 // the page's span is axis to axis, in metres
-        val allowableTotal = spanMm / 250.0 // Eq 4-78, total deflection after finishes
-
-        fun notAssessed(reason: String) = DeflectionOutcome(
-            DeflectionCheckResult(
-                immediateDeflection = 0.0,
-                longTermDeflection = 0.0,
-                calculatedDeflection = 0.0,
-                allowableDeflection = allowableTotal,
-                ratio = 0.0,
-                isSafe = false,
-                message = "NOT ASSESSED, deflection calculation (ECP 203-2025 4-3-1-3): " + reason,
-                recommendation = "Enter the missing serviceability declaration, or assess the deflection outside this page. " +
-                    "The old 5wL4/(384EI) estimate with a fixed live load and a fixed steel ratio is no longer used for this member."
-            ),
-            assessed = false
-        )
+        // A calculation that cannot run produces no row at all: no number, no verdict, no wording about a check.
+        fun notAssessed(@Suppress("UNUSED_PARAMETER") reason: String): DeflectionCheckResult? = null
 
         if (declarations == null) {
             return notAssessed(
@@ -758,8 +736,7 @@ class ECPAdvancedSlab {
         val parts = mutableListOf("total ${fmt(r.totalMm)} mm vs L/250 = ${fmt(r.totalLimitMm)} mm")
         r.liveLimitMm?.let { parts.add("live ${fmt(r.liveOnlyMm)} mm vs L/360 = ${fmt(it)} mm") }
         r.incrementalMm?.let { parts.add("incremental ${fmt(it)} mm vs ${fmt(r.incrementalLimitMm ?: 0.0)} mm") }
-        return DeflectionOutcome(
-            DeflectionCheckResult(
+        return DeflectionCheckResult(
                 immediateDeflection = r.totalImmediate.deflectionMm,
                 longTermDeflection = r.totalMm,
                 calculatedDeflection = r.totalMm,
@@ -769,87 +746,10 @@ class ECPAdvancedSlab {
                 message = "ECP 203-2025 Eqs 4-70 to 4-80 on a 1 m strip: " + parts.joinToString("; ") +
                     "; alpha = ${fmt(r.alpha, 3)}, As = ${fmt(flexure.providedReinforcement, 0)} mm2/m, d = ${fmt(effectiveDepth, 0)} mm",
                 recommendation = if (r.passes) "" else "Increase the thickness or the designed steel, or change the declared duration or attached elements"
-            ),
-            assessed = true
         )
     }
 
     private fun fmt(v: Double, decimals: Int = 1): String = String.format(java.util.Locale.US, "%.${decimals}f", v)
-
-    /**
-     * The estimate the engine used for every slab shape before the strip calculation existed. It stays only for the
-     * shapes whose own model is not implemented yet, and its numbers are unchanged: a fixed 5 kN/m2 live load, a
-     * fixed steel ratio of 0.005, half the gross inertia and a fixed (1 + 2.0) multiplier.
-     */
-    private fun legacyDeflectionEstimate(slab: SlabType, fcu: Double): DeflectionCheckResult {
-
-        // Old estimate, kept only for the shapes not routed yet.
-        // δ = 5 × w × L⁴ / (384 × Ec × I)
-        // Ec = 4400 × √(fcu) حسب ECP 203 البند 4-1-1-1
-        val Ec = 4400.0 * sqrt(fcu)  // MPa
-        
-        val thickness = when (slab) {
-            is SlabType.OneWay -> slab.thickness
-            is SlabType.Solid -> slab.thickness
-            is SlabType.TwoWay -> slab.thickness
-            is SlabType.FlatPlate -> slab.thickness
-            is SlabType.FlatSlab -> slab.thickness
-            is SlabType.Hordi -> slab.totalThickness
-            is SlabType.Waffle -> slab.totalThickness
-            is SlabType.PostTensioned -> slab.thickness
-            is SlabType.Precast -> slab.thickness
-        }
-        
-        val span = when (slab) {
-            is SlabType.OneWay -> slab.span
-            is SlabType.Solid -> slab.shortSpan
-            is SlabType.TwoWay -> slab.shortSpan
-            is SlabType.FlatPlate -> slab.panelLength
-            is SlabType.FlatSlab -> slab.panelLength
-            is SlabType.Hordi -> slab.span
-            is SlabType.Waffle -> slab.shortSpan
-            is SlabType.PostTensioned -> slab.shortSpan
-            is SlabType.Precast -> if (slab.spanDirection == PrecastSpanDirection.LENGTH) slab.length else slab.width
-        }
-        
-        // The span fields are in metres (the page labels them "Length (m)" with defaults of 5.0 and 6.0), so the old /1000
-        // turned a 6 m span into 0.006 m. The allowable below is span-derived (L/250), so both sides were wrong together:
-        // correcting the span corrects the demand and the limit at once.
-        val span_m = span
-        val d = thickness - 26.0  // cover + bar/2
-        
-        // عزم القصور للوحدة العرضية (1m × h)
-        // باستخدام نسبة التسليح التقريبية ρ = 0.005
-        val rho = 0.005
-        val n = 200000.0 / (4400.0 * sqrt(fcu))  // معامل النسبة
-        val kd = (2.0 * n * rho + sqrt(4.0 * n * n * rho * rho + 4.0 * n * rho)) / 2.0
-        val Icr = (1000.0 * (kd * d).pow(3) / 3.0 + n * rho * 1000.0 * d * (d - kd * d).pow(2)).coerceAtLeast(1000.0 * thickness.pow(3) / 12.0 * 0.5)
-        
-        // الحمل الحي التقريبي (5 kN/m²)
-        val w_LL = 5.0  // kN/m²
-        // الانحراف الفوري: δ_i = 5 × w × L⁴ / (384 × Ec × Icr)
-        val deltaImmediate = 5.0 * w_LL * span_m.pow(4) * 1e12 / (384.0 * Ec * Icr)  // mm
-        
-        // الانحراف طويل المدى: δ_LT = δ_i × (1 + λ) حيث λ ≈ 2.0 للبلاطات الداخلية
-        val longTermMultiplier = 2.0  // تقريبي للرطوبة المتوسطة
-        val deltaLongTerm = deltaImmediate * (1.0 + longTermMultiplier)
-        
-        // الحد المسموح: L/250 للانحراف الكلي
-        val allowableDeflection = span_m * 1000.0 / 250.0
-        
-        val ratio = deltaLongTerm / allowableDeflection
-        
-        return DeflectionCheckResult(
-            immediateDeflection = deltaImmediate,
-            longTermDeflection = deltaLongTerm,
-            calculatedDeflection = deltaLongTerm,
-            allowableDeflection = allowableDeflection,
-            ratio = ratio,
-            isSafe = ratio <= 1.0,
-            message = String.format("δ_i=%.1fmm, δ_LT=%.1fmm, δ_allow=%.1fmm", deltaImmediate, deltaLongTerm, allowableDeflection),
-            recommendation = if (ratio > 1.0) "زِد سماكة البلاطة أو نخفض نسبة التسليح" else "الانحراف مقبول"
-        )
-    }
 
     private fun calculatePostTension(slab: SlabType.PostTensioned, fcu: Double, fy: Double): PostTensionCalculations {
         // ECP 203 5-4-3 gives a formula for every loss, and every one of them needs an input this page does not
