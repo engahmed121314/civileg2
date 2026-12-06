@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.utils
 
+import com.civileg.app.domain.calculations.ecp.ECPBondLength
 import com.civileg.app.domain.entities.DesignCode
 
 import com.civileg.app.domain.entities.StirrupZone
@@ -494,7 +495,11 @@ class BbsGeneratorTest {
         val wall = entries.first { it.barMark == "01" }
         // perimeter 14000 / 200 + 1 = 71 per face, two faces
         assertEquals(142, wall.count)
-        assertEquals((2500.0 + 40 * 12).toInt(), wall.totalLengthPerBar.toInt())
+        // anchorage into the base = the bond length table's tension value for this fcu and fy (fcu 25, fy 400 -> 55 phi)
+        assertEquals(
+            (2500.0 + ECPBondLength.tensionMultiple(result.fcu, result.fy) * 12).toInt(),
+            wall.totalLengthPerBar.toInt()
+        )
 
         // Horizontal mat: one loop per face per level, 2500 / 120 + 1 = 21 bars on each face
         val outer = entries.first { it.barMark == "04" }
@@ -505,6 +510,29 @@ class BbsGeneratorTest {
         // the inner face loop is shorter than the outer by the wall thickness on each of the four sides
         assertEquals((14000.0 - 8 * 250.0 + 8 * 25.0 + 40 * 10.0).toInt(), inner.totalLengthPerBar.toInt())
         assertTrue(entries.all { it.count > 0 && it.totalWeightKg > 0.0 })
+    }
+
+    @Test
+    fun `bond length table gives the printed multiples and no value off the table`() {
+        // ribbed deformed column, read from printed page 4-53: fcu 20 60, 25 55, 30 50, 35 45, 40 42, 45 and above 40
+        assertEquals(60.0, ECPBondLength.tensionMultiple(20.0, 420.0), 1e-9)
+        assertEquals(55.0, ECPBondLength.tensionMultiple(25.0, 420.0), 1e-9)
+        assertEquals(50.0, ECPBondLength.tensionMultiple(30.0, 420.0), 1e-9)
+        assertEquals(45.0, ECPBondLength.tensionMultiple(35.0, 420.0), 1e-9)
+        assertEquals(42.0, ECPBondLength.tensionMultiple(40.0, 420.0), 1e-9)
+        assertEquals(40.0, ECPBondLength.tensionMultiple(45.0, 420.0), 1e-9)
+        assertEquals(40.0, ECPBondLength.tensionMultiple(60.0, 420.0), 1e-9)
+        // the fy 350 column is the same one; the plain and high-strength columns are their own
+        assertEquals(50.0, ECPBondLength.tensionMultiple(30.0, 350.0), 1e-9)
+        assertEquals(35.0, ECPBondLength.tensionMultiple(30.0, 240.0), 1e-9)
+        assertEquals(65.0, ECPBondLength.tensionMultiple(30.0, 500.0), 1e-9)
+        assertEquals(40.0, ECPBondLength.compressionMultiple(30.0, 420.0), 1e-9)
+        // nothing off the table: fy 500 has no fcu 20 row, fy 700 has no column at all, fcu 15 has no row
+        assertTrue(ECPBondLength.tensionMultiple(20.0, 500.0).isNaN())
+        assertTrue(ECPBondLength.tensionMultiple(30.0, 700.0).isNaN())
+        assertTrue(ECPBondLength.tensionMultiple(15.0, 420.0).isNaN())
+        assertTrue(ECPBondLength.covers(30.0, 420.0))
+        assertFalse(ECPBondLength.covers(30.0, 700.0))
     }
 
     @Test

@@ -451,7 +451,7 @@ fun TankScreen(
                             BbsTableCard(
                                 bbsEntries,
                                 title = stringResource(R.string.tk_bbs_title),
-                                notes = com.civileg.app.domain.calculations.utils.BbsGenerator.tankBbsNotes(isArabicUi())
+                                notes = com.civileg.app.domain.calculations.utils.BbsGenerator.tankBbsNotes(res, isArabicUi())
                             )
                         }
                     }
