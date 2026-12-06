@@ -140,8 +140,23 @@ class ECPTankHandCheckTest {
     @Test fun engineVerdictLabels() {
         val eng = com.civileg.app.domain.calculations.utils.CalculatorEngine(io.mockk.mockk(relaxed = true))
         val ground = eng.designTank(com.civileg.app.domain.calculations.utils.CalculatorEngine.TankType.RECTANGULAR_GROUND, capacity = 50.0, heightM = 3.0, fcu = 30.0, fy = 420.0)
-        assertEquals("NOT ASSESSED", ground.safetyCheck)
+        assertEquals("INCOMPLETE", ground.safetyCheck)
         assertFalse(ground.codeAcceptanceComplete)
+    }
+
+    /**
+     * The verdict string renders the two fields the result carries, in one fixed order.
+     * The case that matters is the third: nothing failed but nothing was assessed, which must
+     * never print SAFE, because that is the state where a reader would act on a design the
+     * app never judged.
+     */
+    @Test fun safetyCheckRendersTheThreeStates() {
+        val eng = com.civileg.app.domain.calculations.utils.CalculatorEngine(io.mockk.mockk(relaxed = true))
+        val ground = eng.designTank(com.civileg.app.domain.calculations.utils.CalculatorEngine.TankType.RECTANGULAR_GROUND, capacity = 50.0, heightM = 3.0, fcu = 30.0, fy = 420.0)
+        assertEquals("UNSAFE", ground.copy(isSafe = false, codeAcceptanceComplete = false).safetyCheck)
+        assertEquals("UNSAFE", ground.copy(isSafe = false, codeAcceptanceComplete = true).safetyCheck)
+        assertEquals("INCOMPLETE", ground.copy(isSafe = true, codeAcceptanceComplete = false).safetyCheck)
+        assertEquals("SAFE", ground.copy(isSafe = true, codeAcceptanceComplete = true).safetyCheck)
     }
 
     @Test fun betaCrAndRhoMinTables() {

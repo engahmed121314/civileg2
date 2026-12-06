@@ -494,7 +494,7 @@ class CalculatorEngine @Inject constructor(
         /** Wall bars by direction (rectangular: vertical = main, horizontal = distribution; circular: horizontal = hoop). */
         val wallVerticalBar: ReinforcementBar = ReinforcementBar(),
         val wallHorizontalBar: ReinforcementBar = ReinforcementBar(),
-        /** False when part of the tank is outside the sourced scope (NOT ASSESSED). [isSafe] = no supported check failed. */
+        /** False when part of the tank is outside the sourced scope, which renders as INCOMPLETE. [isSafe] = no supported check failed. */
         val codeAcceptanceComplete: Boolean = true,
         /** Designer confirmed the floor is a slab on four wall lines (ECP rectangular elevated tank only). */
         val floorSupportConfirmed: Boolean = false,
@@ -506,7 +506,7 @@ class CalculatorEngine @Inject constructor(
         val baseThick: Double get() = baseThickness
         val capacityM3: Double get() = capacity
         val pressure: Double get() = waterPressure
-        /** A real failed check outranks an incomplete assessment: UNSAFE, else NOT ASSESSED, else SAFE. */
+        /** A real failed check outranks an incomplete assessment: UNSAFE, else INCOMPLETE, else SAFE. */
         val safetyCheck: String get() = if (!isSafe) "UNSAFE" else if (!codeAcceptanceComplete) "INCOMPLETE" else "SAFE"
         }
 
