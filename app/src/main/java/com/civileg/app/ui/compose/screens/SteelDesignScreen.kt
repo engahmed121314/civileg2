@@ -1574,6 +1574,23 @@ fun BoltDesignTab(viewModel: SteelViewModel) {
     }
 }
 
+/**
+ * Which connection types design bolts and which design welds on the connections tab.
+ *
+ * The chips are one list, and every surface that depends on the answer - the bolt and weld input cards, the
+ * demand check and the design button - reads it from here, so they cannot disagree about a type:
+ * 0 bolted shear, 1 bolted moment, 2 welded, 3 combined (weld plus bolts), 4 slip-critical.
+ * Welded (2) designs welds only. Combined (3) designs both, because its label says weld plus bolts.
+ */
+internal object ConnectionTabRules {
+    fun designsBolts(connectionType: Int): Boolean = when (connectionType) {
+        0, 1, 3, 4 -> true
+        else -> false
+    }
+
+    fun designsWeld(connectionType: Int): Boolean = connectionType >= 2
+}
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun ConnectionDesignTab(viewModel: SteelViewModel) {
@@ -1652,9 +1669,10 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
             }
         }
 
-        // Only the connection types that design bolts show bolt inputs and require them: bolted shear (0), bolted
-        // moment (1) and slip-critical (4). Welded (2) designs welds only, and combined (3) shows no bolt card either.
-        if (connectionType < 2 || connectionType == 4) {
+        // Which types design bolts and which design welds is one rule, in ConnectionTabRules, so the input cards,
+        // the demand check and the design button cannot drift apart: welded (2) designs welds only, combined (3)
+        // designs both because its label says weld plus bolts.
+        if (ConnectionTabRules.designsBolts(connectionType)) {
             item {
                 Card(elevation = CardDefaults.cardElevation(2.dp)) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1792,7 +1810,7 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
             }
         }
 
-        if (connectionType >= 2) {
+        if (ConnectionTabRules.designsWeld(connectionType)) {
             item {
                 Card(elevation = CardDefaults.cardElevation(2.dp)) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1804,8 +1822,8 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                             SteelInputField(weldLength, stringResource(R.string.steel_weld_length_hint), { weldLength = it }, Modifier.weight(1f))
                         }
                         SteelInputField(appliedWeldForce, stringResource(R.string.steel_applied_force_hint), { appliedWeldForce = it }, Modifier.fillMaxWidth())
-                        // The weld design checks the minimum and maximum fillet size against the plate thickness, and no
-                        // weld connection type shows a bolt card, so this is the one field for it.
+                        // The weld design checks the minimum and maximum fillet size against the plate thickness.
+                        // Combined (3) also shows a bolt card that carries this field; both read one state variable.
                         SteelInputField(plateThickness, stringResource(R.string.steel_plate_thickness_hint), { plateThickness = it }, Modifier.fillMaxWidth())
                         if (ecpWeldFields) {
                             // Eq 9.7 takes the base metal Fu, and 9.6.4.2 takes the smaller ultimate strength of the two
@@ -1877,8 +1895,8 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
             AppButton(
                 label = stringResource(R.string.steel_design_connection),
                 onClick = {
-                    val boltActive = connectionType < 2 || connectionType == 4
-                    val weldActive = connectionType >= 2
+                    val boltActive = ConnectionTabRules.designsBolts(connectionType)
+                    val weldActive = ConnectionTabRules.designsWeld(connectionType)
                     val demandProblem = ConnectionDemandInput.problem(
                         boltActive = boltActive,
                         boltGeometryShown = boltActive,
@@ -1928,7 +1946,7 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                             checkBlockShear = true
                         )
                     }
-                    if (connectionType >= 2) {
+                    if (ConnectionTabRules.designsWeld(connectionType)) {
                         // The selected code decides the weld rules: ECP 205 LRFD chapter 9 for ECP, the AISC form for ACI and SBC.
                         weldResult = if (selectedCode == DesignCode.ECP) {
                             // Both connected parts: Table 9.6 reads the thicker one, 9.6.3 c the thinner one.

@@ -3751,6 +3751,11 @@ class CalculatorEngine @Inject constructor(
      *
      * ACI and SBC use the AISC 360 J2 form. ECP uses ECP 205 LRFD Eq 9.7, which is read on the base metal Fu, so
      * [baseMetalFuMpa] is required for ECP and the joint type decides whether Eq 9.6 applies (9.6.3 f, g).
+     *
+     * @throws IllegalArgumentException when [code] is ECP and [baseMetalFuMpa] is null. This is a precondition, not a
+     * refusal: the return type is a bare capacity, so the only alternatives are a throw or a zero that a card would
+     * print as a design result. Every caller supplies the Fu under ECP; a UI that has no Fu field must ask for one
+     * before calling this.
      */
     fun calculateWeldCapacity(
         size: Double,
