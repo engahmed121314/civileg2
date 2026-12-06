@@ -12,8 +12,10 @@ import org.junit.Test
  *     factored, so the verdict is NOT_ASSESSED. The ratio those checks produced must be on screen.
  * B = same geometry, heavy factored load confirmed only by the number entered: a check fails, verdict FAIL. The
  *     ratio must be on screen.
- * C = the opening leaves too shallow a lintel to section. Nothing was computed, so the page must say that in words
- *     and must not print 0% or a dash in place of a number.
+ * C = the opening reaches the top of the wall (base 800 + height 2200 = wall 3000), so there is no lintel to
+ *     section at all. Nothing is computed, so the page must say that in words and must not print 0% or a dash.
+ *     The first run of this class used 2150, which leaves a 50 mm lintel: the engine sectioned it and printed
+ *     2681%, so the case never reached the no-section path. 2200 is the input that does.
  *
  * This class is evidence, not a gate on the numbers: it dumps what the page shows in each state so the state can be
  * read, and it fails only when a state prints no ratio at all where one exists, or prints a number where none exists.
@@ -56,7 +58,7 @@ class WallOpeningSampleUiTest {
 
         k.step("C-nosection") {
             k.setField("Factored Load Above Opening incl. Self-weight (kN/m)", "20")
-            k.setField("Opening Height (mm)", "2150")
+            k.setField("Opening Height (mm)", "2200")
             design("c-nosection")
             val shown = percentagesIn()
             if (shown.any { it == "0%" }) {
