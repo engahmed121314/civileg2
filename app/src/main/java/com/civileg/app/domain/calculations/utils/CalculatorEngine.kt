@@ -1674,8 +1674,11 @@ class CalculatorEngine @Inject constructor(
             momentCapacity = minOf(mxCapacity, myCapacity),
             utilizationRatio = if (!axialAssessed) biaxialUtilization else maxOf(biaxialUtilization, if (axialCapacity > 0) puDesign / axialCapacity else 2.0),
             isDuctile = isSafe && ratioSafe,
-            // max(6db, 450mm) in seismic zones.
-            confinementLength = if (isSeismic) max(6.0 * res.barDiameter, 450.0)
+            // SBC 304-CR-18 18.7.5.1: the confinement length is the greatest of the member depth at the
+            // joint face, one-sixth of the clear span, and 450 mm. There is no 6db term. The old
+            // max(6db, 450) returned 450 on a 600 mm deep column where the clause asks for at least 600.
+            confinementLength = if (isSeismic)
+                maxOf(maxOf(width, depth), clearHeight / 6.0, 450.0)
                 else max(6.0 * res.barDiameter, 300.0),
             warnings = warnings,
             warningsEn = warningsEn,
