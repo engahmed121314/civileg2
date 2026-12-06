@@ -8,6 +8,7 @@ import com.civileg.app.domain.calculations.warnFmt
 import com.civileg.app.domain.entities.CodeReference
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.calculations.fsT
+import com.civileg.app.domain.calculations.ColumnPosition
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.flatSlabCalculationSteps
 import com.civileg.app.domain.calculations.base.FlatSlabDesign
@@ -295,17 +296,44 @@ class ECPFlatSlab : FlatSlabDesign {
             vu = Vu, fcu = input.fcu, fy = input.fy,
             slabThickness = input.slabThickness, dropThickness = if (dropOk) input.dropThickness else 0.0,
             columnWidth = input.columnWidth, columnDepth = input.columnDepth,
-            cover = input.clearCover, panelType = input.panelType
+            cover = input.clearCover, panelType = input.panelType, edgeOffsetMm = input.edgeOffsetMm
         )
         val studsDesigned = punchingResult.needsReinforcement && punchingResult.vsProvided > 0.0
         // With studs the governing capacity is the reinforced one (Eq 4-47-a: 0.12 ls sqrt(fcu/gc) + qsup, capped at qsup-max Eq 4-47-c); the concrete-only Vc (Eq 4-46) is information.
         val punchUtil = if (studsDesigned) punchingResult.vu / punchingResult.vsProvided else punchingResult.utilizationRatio
+        // Item 3-b: the section d/2 beyond the end of the reinforced zone. It is a real check now for every panel
+        // position, so a studded panel no longer has to stay INCOMPLETE.
+        val outerBo = punchingResult.outerBo
+        val outerVc = punchingResult.outerVc
+        val outerSectionPassed = outerBo != null && outerVc != null && punchingResult.vu <= outerVc
         if (studsDesigned) {
             // Concrete alone fails (Vu > Vc, Eq 4-46) and the studs below are designed to rescue it, so the comparison is an informational row, never a verdict: the with-studs row is the verdict.
             safetyChecks.add(SafetyCheckItem("Punching, concrete only (Eq 4-46): studs required", punchingResult.vu, punchingResult.vc, "kN", passed = false, informational = true))
             safetyChecks.add(SafetyCheckItem("Punching shear with studs (Eq 4-47)", punchingResult.vu, punchingResult.vsProvided, "kN", punchingResult.isSafe))
-            codeNotes.add(fsT("مقطع الثقب على d/2 بعد منطقة التسليح (4-2-2-3 البند 3-b, Fig 4-14): NOT ASSESSED (غير مُقيَّم)", "Punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14): NOT ASSESSED"))
-            if (input.panelType == PanelType.INTERIOR) codeNotes.add(String.format(fsT("عدد صفوف المسامير لعمود داخلي حُدِّد بحيث تقاوم الخرسانة وحدها عند المقطع الخارجي حسب مخطط Fig 4-14 وEq 4-46: الصفوف = %d، المسافة = %.0f mm", "Interior column: stud rows sized so concrete alone resists at the outer section outline of Fig 4-14 (Eq 4-46): rows = %d, spacing = %.0f mm"), punchingResult.studRows, punchingResult.studSpacing))
+            if (outerBo != null && outerVc != null) {
+                // The same column load at the outer section, which is how the interior hand calculation has always
+                // taken it; no part of the load inside that outline is deducted.
+                safetyChecks.add(SafetyCheckItem("Punching d/2 beyond the studs (Eq 4-46)", punchingResult.vu, outerVc, "kN", outerSectionPassed))
+                codeNotes.add(String.format(
+                    fsT("المقطع الخارجي على d/2 بعد منطقة التسليح (4-2-2-3 البند 3-b، Fig 4-14): bo = %.0f mm، السعة = %.1f kN مقابل Vu = %.1f kN -> %s",
+                        "Outer section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14): bo = %.0f mm, capacity = %.1f kN against Vu = %.1f kN -> %s"),
+                    outerBo, outerVc, punchingResult.vu,
+                    if (outerSectionPassed) "OK" else fsT("FAIL (زِد عدد صفوف المسامير أو سماكة البلاطة)", "FAIL (increase the stud rows or the slab thickness)")))
+            } else {
+                codeNotes.add(fsT("مقطع الثقب على d/2 بعد منطقة التسليح (4-2-2-3 البند 3-b, Fig 4-14): NOT ASSESSED (غير مُقيَّم)", "Punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14): NOT ASSESSED"))
+            }
+            val positionNote = when (input.panelType) {
+                PanelType.INTERIOR -> fsT("عمود داخلي: المقطع الخارجي مضلّع بأربعة رؤوس على d/2 بعد أطراف الأذرع", "Interior column: the outer outline is the four-vertex polygon d/2 beyond the arm ends")
+                PanelType.EDGE -> fsT("عمود طرفي: الحد الحر عمودي على الضلع الأقصر، والرأس المجاور يقع على الحد الحر", "Edge column: the free edge is taken perpendicular to the shorter side and the near vertex sits on it")
+                PanelType.CORNER -> fsT("عمود ركني: حدّان حرّان على ضلعين، والرأسان المجاوران يقعان عليهما", "Corner column: two free edges on two sides, with the two near vertices on them")
+            }
+            val offsetNote = if (input.panelType != PanelType.INTERIOR && input.edgeOffsetMm == null)
+                fsT("؛ لم تُدخل المسافة إلى الحد الحر فبُني المقطع على وجه العمود (أصغر مقطع وأكثر الصفوف)", "; distance to the free edge not entered, so the outline is taken on the column face (smallest outline, most rows)")
+            else ""
+            codeNotes.add(String.format(
+                fsT("صفوف المسامير: %d بمسافة %.0f mm، بحيث تقاوم الخرسانة وحدها عند المقطع على d/2 بعد منطقة التسليح (4-2-2-3 البند 3-b، Eq 4-46). %s%s",
+                    "Stud rows: %d at %.0f mm, so concrete alone resists at the section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Eq 4-46). %s%s"),
+                punchingResult.studRows, punchingResult.studSpacing, positionNote, offsetNote))
         } else {
             safetyChecks.add(SafetyCheckItem("Punching Shear", punchingResult.vu, punchingResult.vc, "kN", punchingResult.isSafe))
         }
@@ -319,7 +347,7 @@ class ECPFlatSlab : FlatSlabDesign {
                 vu = vuOut, fcu = input.fcu, fy = input.fy,
                 slabThickness = input.slabThickness, dropThickness = 0.0,
                 columnWidth = input.dropSizeX, columnDepth = input.dropSizeY,
-                cover = input.clearCover, panelType = input.panelType
+                cover = input.clearCover, panelType = input.panelType, edgeOffsetMm = input.edgeOffsetMm
             )
             outerOk = outer.isSafe && !outer.needsReinforcement
             safetyChecks.add(SafetyCheckItem("Punching outside drop panel", outer.vu, outer.vc, "kN", outerOk))
@@ -421,7 +449,7 @@ class ECPFlatSlab : FlatSlabDesign {
         // Strip moments, flexure and deflection are only meaningful when the empirical method applies.
         val knownFail = !punchingResult.isSafe || !outerOk || !minThkOk || (applicable && (!flexureOk || !deflOk))
         // Item 3-b (section d/2 beyond the reinforced zone, Fig 4-14) is not implemented: with studs the verdict stays INCOMPLETE, never SAFE.
-        val item3bOpen = studsDesigned
+        val item3bOpen = studsDesigned && !outerSectionPassed
         val overallSafe = !knownFail && applicable && !item3bOpen
         val naParts = mutableListOf<String>()
         if (!applicable) naParts.add(fsT("الطريقة التجريبية (ECP 203-2025 6-2-5-5-a) غير قابلة للتطبيق (", "the empirical method (ECP 203-2025 6-2-5-5-a) does not apply (") + notApplicableReasons.joinToString(", ") + fsT("); لذلك لا تُحسب عزوم الشرائح والانحناء والترخيم", "); strip moments, flexure and deflection are not computed"))
@@ -626,34 +654,78 @@ class ECPFlatSlab : FlatSlabDesign {
     // PUNCHING SHEAR: ECP 203-2025 4-2-2-3
     // ══════════════════════════════════════════════════════════════
 
-    /**
-     * Interior column: number of stud rows so that the critical section outside the stud zone resists on concrete alone
-     * (ECP 203-2025 4-2-2-3 item 6, Fig 4-14, Eq 4-46-a/b/c). Outline read from Fig 4-14: straight lines joining the points
-     * d/2 beyond the arm ends on the column axes, so with arm length La (from the column face, rows at spacing s starting at s):
-     * Vx = cx/2 + La + d/2, Vy = cy/2 + La + d/2, bo_out = 4 sqrt(Vx^2 + Vy^2). The outline must enclose the column corners.
-     * Eq 4-46-a uses alpha = 4 and bo_out; qcup is capped at 1.70 N/mm2 (binds only above fcu = 43.4 MPa). Rows are added until Vu/(bo_out d) <= qcup(bo_out).
-     */
+    /** The outer section d/2 beyond the reinforced zone at the chosen number of stud rows: perimeter in mm and the
+     *  governing qcup on it in N/mm2 (Eq 4-46-a/b/c). */
+    internal data class OuterSection(val rows: Int, val boMm: Double, val qcupOut: Double)
+
+    /** Interior column: [outerSectionRows] with [ColumnPosition.INTERIOR] and no free edge. */
     internal fun outerSectionLines(
         vu: Double, d: Double, s: Double, cx: Double, cy: Double,
         lambdaS: Double, rootF: Double, aSide: Double, bSide: Double
-    ): Int {
+    ): Int = outerSectionRows(vu, d, s, cx, cy, lambdaS, rootF, aSide, bSide, ColumnPosition.INTERIOR, null).rows
+
+    /**
+     * Number of stud rows so that the critical section d/2 beyond the end of the reinforced zone resists on concrete
+     * alone (ECP 203-2025 4-2-2-3 item 3-b, Fig 4-14, Eq 4-46-a/b/c), for the column position given.
+     *
+     * The outline is the Fig 4-14 reading the interior case already used - straight lines joining the points d/2
+     * beyond the arm ends on the column axes - cut by the free edge. With arm length La = n s from the column face,
+     * e the clear distance from the column face to the free edge, Vs = c1/2 + La + d/2, Vl = c2/2 + La + d/2 and
+     * Ns, Nl the same with d/2 replaced by min(La + d/2, e), which puts a vertex that would stand past the free edge
+     * on that edge:
+     *   interior: four vertices,          bo_out = 4 sqrt(Vs^2 + Vl^2)
+     *   edge    : one vertex on the edge, bo_out = 2 sqrt(Vs^2 + Vl^2) + 2 sqrt(Ns^2 + Vl^2)
+     *   corner  : two vertices on the two free edges,
+     *             bo_out = sqrt(Vs^2 + Vl^2) + sqrt(Ns^2 + Vl^2) + sqrt(Ns^2 + Nl^2) + sqrt(Vs^2 + Nl^2)
+     * Eq 4-46-a uses alpha = 4 on that outline and qcup is capped at 1.70 N/mm2 (binds only above fcu = 43.4 MPa).
+     * Rows are added until the outline encloses the column corners and Vu/(bo_out d) <= qcup(bo_out).
+     *
+     * ASSUMPTION, printed with the row rather than left in this comment: the free edge is taken perpendicular to the
+     * shorter side, a corner column's two free edges meet it on its two sides, and an edge or corner panel whose
+     * distance was not entered is built with the outline on the column face, which is the smallest outline and so
+     * the most rows.
+     */
+    internal fun outerSectionRows(
+        vu: Double, d: Double, s: Double, cx: Double, cy: Double,
+        lambdaS: Double, rootF: Double, aSide: Double, bSide: Double,
+        position: ColumnPosition, offsetMm: Double?
+    ): OuterSection {
+        val shortSide = min(cx, cy)
+        val longSide = max(cx, cy)
+        val edge = max(offsetMm ?: 0.0, 0.0)
+        var lastBo = 0.0
+        var lastQcup = 0.0
         var n = 2
         while (n < 60) {
             val la = n * s
-            val tx = cx / 2.0 + la
-            val ty = cy / 2.0 + la
-            val enclosesCorners = (cx / 2.0) / tx + (cy / 2.0) / ty <= 1.0
-            val vx = tx + d / 2.0
-            val vy = ty + d / 2.0
-            val boOut = 4.0 * sqrt(vx * vx + vy * vy)
+            val ts = shortSide / 2.0 + la
+            val tl = longSide / 2.0 + la
+            val vs = ts + d / 2.0
+            val vl = tl + d / 2.0
+            // A vertex that would stand past the free edge is put on that edge instead.
+            val near = min(la + d / 2.0, edge)
+            val ns = shortSide / 2.0 + near
+            val nl = longSide / 2.0 + near
+            val boOut = when (position) {
+                ColumnPosition.INTERIOR -> 4.0 * sqrt(vs * vs + vl * vl)
+                ColumnPosition.EDGE -> 2.0 * sqrt(vs * vs + vl * vl) + 2.0 * sqrt(ns * ns + vl * vl)
+                ColumnPosition.CORNER -> sqrt(vs * vs + vl * vl) + sqrt(ns * ns + vl * vl) +
+                    sqrt(ns * ns + nl * nl) + sqrt(vs * vs + nl * nl)
+            }
+            // The outline must enclose the column corners. The binding one is the corner diagonally opposite the
+            // free edge; the corners on the free-edge side are inside by construction, because the near vertex is
+            // never closer to the column axis than the column half-width.
+            val enclosesCorners = (shortSide / 2.0) / ts + (longSide / 2.0) / tl <= 1.0
             val qa = 0.8 * lambdaS * (4.0 * d / boOut + 0.2) * rootF
             val qb = 0.316 * lambdaS * (0.5 + aSide / bSide) * rootF
             val qc = 0.316 * lambdaS * rootF
             val qcupOut = min(min(qa, min(qb, qc)), 1.70)
-            if (enclosesCorners && vu * 1000.0 / (boOut * d) <= qcupOut) return n
+            lastBo = boOut
+            lastQcup = qcupOut
+            if (enclosesCorners && vu * 1000.0 / (boOut * d) <= qcupOut) return OuterSection(n, boOut, qcupOut)
             n++
         }
-        return n
+        return OuterSection(n, lastBo, lastQcup)
     }
 
     /** Interface entry: interior column, vu already includes any moment-transfer factor. */
@@ -663,13 +735,13 @@ class ECPFlatSlab : FlatSlabDesign {
         columnWidth: Double, columnDepth: Double,
         cover: Double
     ): FlatSlabDesign.PunchingShearResult =
-        punchingCheck(vu, fcu, fy, slabThickness, dropThickness, columnWidth, columnDepth, cover, PanelType.INTERIOR)
+        punchingCheck(vu, fcu, fy, slabThickness, dropThickness, columnWidth, columnDepth, cover, PanelType.INTERIOR, null)
 
     fun punchingCheck(
         vu: Double, fcu: Double, fy: Double,
         slabThickness: Double, dropThickness: Double,
         columnWidth: Double, columnDepth: Double,
-        cover: Double, panelType: PanelType
+        cover: Double, panelType: PanelType, edgeOffsetMm: Double?
     ): FlatSlabDesign.PunchingShearResult {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
@@ -679,13 +751,16 @@ class ECPFlatSlab : FlatSlabDesign {
 
         val h = slabThickness + max(dropThickness, 0.0)
         val d = h - cover - ASSUMED_BAR_DIA / 2.0
-        val b1 = columnWidth + d
-        val b2 = columnDepth + d
-        // Critical section at d/2 (Fig 4-13). Edge/corner orientation is not an input: smaller perimeter (conservative).
+        // Critical section at d/2 from the loaded area (Fig 4-13). A side that runs out to a free edge stops d/2
+        // from the column face, so it enters as c + d/2; only a side that passes right round the column carries
+        // the full c + d. Interior: bo = 2 (c1 + d) + 2 (c2 + d). Edge, with the free edge taken perpendicular to
+        // the shorter side: bo = 2 c1 + c2 + 2 d. Corner: bo = c1 + c2 + d.
+        val shortSide = min(columnWidth, columnDepth)
+        val longSide = max(columnWidth, columnDepth)
         val bo = when (panelType) {
-            PanelType.INTERIOR -> 2.0 * (b1 + b2)
-            PanelType.EDGE -> min(2.0 * b1 + b2, b1 + 2.0 * b2)
-            PanelType.CORNER -> b1 + b2
+            PanelType.INTERIOR -> 2.0 * (columnWidth + d) + 2.0 * (columnDepth + d)
+            PanelType.EDGE -> 2.0 * shortSide + longSide + 2.0 * d
+            PanelType.CORNER -> columnWidth + columnDepth + d
         }
         val alpha = when (panelType) { PanelType.INTERIOR -> 4.0; PanelType.EDGE -> 3.0; PanelType.CORNER -> 2.0 }
         val lambdaS = min(1.0, (1000.0 / d).pow(0.25))
@@ -720,18 +795,22 @@ class ECPFlatSlab : FlatSlabDesign {
             if (qs >= qsupReq) { dia = cand; qsupProv = qs; break }
         }
         if (dia == 0.0) return PunchingShearResult(vu, vc, bo, d, false, util, true, 0.0, 0.0, 0, 0.0)
-        // Reinforced zone must reach the perimeter where concrete alone resists: bo_out = vu/(qcup d)
-        val lines = if (panelType == PanelType.INTERIOR) {
-            outerSectionLines(vu, d, s, columnWidth, columnDepth, lambdaS, rootF, aSide, bSide)
-        } else {
-            // Edge/corner: outer section outline not derived (orientation is not an input); offset-growth approximation kept.
-            val boOut = vu * 1000.0 / (qcup * d)
-            val growth = if (panelType == PanelType.EDGE) 4.0 else 2.0
-            val reach = max(0.0, (boOut - bo) / growth)
-            max(2, ceil(reach / s).toInt())
+        // Reinforced zone must reach the perimeter where concrete alone resists: bo_out = vu/(qcup d). The outline
+        // is the Fig 4-14 polygon for this column position (see [outerSectionRows]).
+        val position = when (panelType) {
+            PanelType.INTERIOR -> ColumnPosition.INTERIOR
+            PanelType.EDGE -> ColumnPosition.EDGE
+            PanelType.CORNER -> ColumnPosition.CORNER
         }
+        val outer = outerSectionRows(
+            vu, d, s, columnWidth, columnDepth, lambdaS, rootF, aSide, bSide, position, edgeOffsetMm
+        )
+        val lines = outer.rows
         val cap = min(qConc + qsupProv, qMax) * bo * d / 1000.0
-        return PunchingShearResult(vu, vc, bo, d, true, util, true, dia, s, lines, cap)
+        return PunchingShearResult(
+            vu, vc, bo, d, true, util, true, dia, s, lines, cap,
+            outerBo = outer.boMm, outerVc = outer.qcupOut * outer.boMm * d / 1000.0
+        )
     }
 
     // ══════════════════════════════════════════════════════════════

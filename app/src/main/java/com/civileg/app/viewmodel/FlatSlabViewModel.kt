@@ -72,7 +72,11 @@ class FlatSlabViewModel @Inject constructor(
         numberOfFloors: Int,
         clearCover: Double,    // mm
         storyHeight: Double,   // m
-        designCode: String = "ECP"
+        designCode: String = "ECP",
+        /** Clear distance from the column face to the free edge, for the edge and corner outer punching section
+         *  (ECP 203-2025 4-2-2-3 item 3-b, Fig 4-14). Null is the engineer's own answer - nothing entered - and the
+         *  engine then builds the outline on the column face and says so on the row. It is never a default value. */
+        edgeOffsetMm: Double? = null
     ) {
         InputGuard.positive("lx", lx)
         InputGuard.positive("ly", ly)
@@ -89,6 +93,7 @@ class FlatSlabViewModel @Inject constructor(
         InputGuard.positive("numberOfFloors", numberOfFloors)
         InputGuard.positive("clearCover", clearCover)
         InputGuard.positive("storyHeight", storyHeight)
+        if (edgeOffsetMm != null) InputGuard.positive("edgeOffsetMm", edgeOffsetMm)
 
         viewModelScope.launch {
             _isLoading.value = true
@@ -107,7 +112,8 @@ class FlatSlabViewModel @Inject constructor(
                     fcu = fcu, fy = fy,
                     liveLoad = liveLoad, floorFinish = floorFinish,
                     numberOfFloors = numberOfFloors,
-                    clearCover = clearCover, storyHeight = storyHeight
+                    clearCover = clearCover, storyHeight = storyHeight,
+                    edgeOffsetMm = edgeOffsetMm
                 )
                 lastInput = input
 
@@ -292,7 +298,10 @@ class FlatSlabViewModel @Inject constructor(
                     inputs = inputsMap, results = resultsMap,
                     safetyChecks = safetyChecks, isSafe = res.isSafe,
                     // NOT ASSESSED (reason set, or deflection not computed) must read PRELIMINARY, never SAFE.
-                    // Open unassessed items (e.g. punching section d/2 beyond the studs, ECP 203-2025 4-2-2-3 item 3-b) keep the banner PRELIMINARY, never plain SAFE.
+                    // Open unassessed items keep the banner PRELIMINARY, never plain SAFE. The example that used to
+                    // be named here - the punching section d/2 beyond the studs, ECP 203-2025 4-2-2-3 item 3-b - is a
+                    // check now, so it no longer sets a reason; what remains is the empirical method not applying,
+                    // which sets notAssessedReason on the result itself.
                     assessmentPending = res.notAssessedReason != null || !res.deflectionAssessed ||
                         res.codeNotes.any { it.contains("NOT ASSESSED") },
                     calculationSteps = res.calculationSteps,

@@ -776,6 +776,8 @@
     <string name="fs_live_load">حمل حي (kN/m²)</string>
     <string name="fs_floor_finish">التشطيب (kN/m²)</string>
     <string name="fs_clear_cover">الغطاء الخرساني (مم)</string>
+    <string name="fs_edge_offset">المسافة إلى الحد الحر (مم)</string>
+    <string name="fs_edge_offset_note">للأعمدة الطرفية والركنية: المسافة الصافية من وجه العمود إلى الحد الحر. اتركها فارغة ليُبنى مقطع الثقب الخارجي على وجه العمود، ويذكر السطر ذلك.</string>
     <string name="fs_design_button">تصميم بلاطة مسطحة</string>
     <string name="fs_load_summary">ملخص الأحمال</string>
     <string name="fs_dead_load">حمل ميت</string>

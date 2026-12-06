@@ -7,6 +7,7 @@ import com.civileg.app.domain.calculations.CalculationFactory
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.calculations.utils.BbsGenerator
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -43,9 +44,35 @@ class FlatSlabDxfSheetTest {
             "CS-Y TOP: 30%%c14@100 (0.30 LN)", "MS-Y TOP: 28%%c8@105 (0.22 LN)",
             "PUNCHING STUDS: 48%%c8@105 (SCHEMATIC)",
             "SECTION A-A (COLUMN STRIP)", "SECTION B-B (MIDDLE STRIP)",
-            "VERDICT: NOT ASSESSED - Not assessed: the punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14) is not assessed",
+            // This panel used to print a verdict line saying the punching section d/2 beyond the reinforced zone
+            // (ECP 203-2025 4-2-2-3 item 3-b, Fig 4-14) had not been assessed. That section is built and checked now
+            // and carries Vu here (909.5 kN against 846.1 kN), so the sheet states a verdict. The incomplete-verdict
+            // line itself is still exercised below, with a reason that carries its clause.
+            "VERDICT: SAFE",
             "NO OPENINGS IN THIS DESIGN. OPENINGS NEAR COLUMNS REQUIRE A PUNCHING RECHECK."
         ).forEach { needle -> assertTrue("missing: $needle", dxf.contains(needle)) }
+    }
+
+    /**
+     * A design that carries a not-assessed reason still prints it on the sheet, in the clause's own words and with
+     * the clause named. The case is built from the same design so only the verdict line differs: the engine no
+     * longer produces this reason for this panel, but the sheet's duty to state what is missing has not gone away.
+     */
+    @Test
+    fun aNotAssessedReasonIsPrintedOnTheSheetWithItsClause() {
+        val input = defaultInput()
+        val res = CalculationFactory.getFlatSlabDesign(DesignCode.ECP).design(input)
+        val reason = "the punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14) is not assessed"
+        val dxf = DxfExporter().renderToString(
+            FlatSlabDxfSheet.typicalPanelSheet(
+                input, res.copy(isSafe = false, notAssessedReason = reason, notAssessedReasonEn = reason),
+                "ECP 203-2025", "fcu = 30.0 MPa (cube)"
+            )
+        )
+        // The concrete line, verbatim: the verdict word, then what did not run in the clause's own words. The sheet
+        // never prints the phrase that used to label these rows, and never a verdict word on its own.
+        assertTrue("missing verdict line", dxf.contains("VERDICT: INCOMPLETE - " + reason))
+        assertFalse("the retired label must not appear on a sheet", dxf.contains("NOT ASSESSED"))
     }
 
     /**

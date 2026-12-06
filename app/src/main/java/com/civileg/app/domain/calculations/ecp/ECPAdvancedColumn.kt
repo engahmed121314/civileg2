@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.ecp
 
+import com.civileg.app.domain.calculations.ColumnPlacement
+import com.civileg.app.domain.calculations.PunchingPerimeter
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.ColumnDesign
 import com.civileg.app.domain.entities.*
@@ -82,7 +84,8 @@ class ECPAdvancedColumn : ColumnDesign {
         connectedSlab: ConnectedSlabType,
         hasCap: Boolean,
         inventory: RebarInventory?,
-        loadCombination: LoadCombination
+        loadCombination: LoadCombination,
+        columnPlacement: ColumnPlacement
     ): AdvancedColumnResult {
         // ── InputGuard (ADR-010) — ECP 203 ──
         InputGuard.positive("fcu", fcu)
@@ -173,10 +176,10 @@ class ECPAdvancedColumn : ColumnDesign {
         
         // فحص القص الاختراقي (Punching Shear Check) - للبلاطات المسطحة فقط
         val punchingResult = if (connectedSlab == ConnectedSlabType.FLAT) {
-            checkPunching(columnType, axialLoad, fcu, hasCap, footingDepth = 200.0)
+            checkPunching(columnType, axialLoad, fcu, hasCap, columnPlacement, footingDepth = 200.0)
         } else null
 
-        if (punchingResult?.isSafe == false) {
+        if (punchingResult != null && punchingResult.assessed && !punchingResult.isSafe) {
             warnings.add("❌ Punching shear failure! Increase section or add column head/cap.")
         }
 
@@ -237,7 +240,10 @@ class ECPAdvancedColumn : ColumnDesign {
         )
     }
     
-    internal fun checkPunching(type: ColumnType, pu: Double, fcu: Double, hasCap: Boolean, footingDepth: Double = 200.0): PunchingCheckResult {
+    internal fun checkPunching(
+        type: ColumnType, pu: Double, fcu: Double, hasCap: Boolean,
+        columnPlacement: ColumnPlacement, footingDepth: Double = 200.0
+    ): PunchingCheckResult {
         // ECP 203-2025 4-2-4-3 (punching shear), Eq 4-45 and 4-46 (printed pp.4-27, 4-28; PDF 107, 108): concrete only.
         // Critical section at d/2 from the loaded area (Fig 4-13).
         val d = footingDepth - 20.0 - 10.0  // d = slab thickness - cover - bar/2
@@ -246,18 +252,28 @@ class ECPAdvancedColumn : ColumnDesign {
             is ColumnType.Circular -> type.diameter to type.diameter
             else -> sqrt(type.getGrossArea()).let { it to it }
         }
-        val perimeter = when (type) {
+        // An edge or corner column whose distance to the free edge was not entered has no perimeter to build: the
+        // check is reported as not evaluated with the reason, never run on an assumed geometry.
+        if (columnPlacement.missingOffset) {
+            return PunchingCheckResult(
+                appliedShear = pu, capacity = 0.0, isSafe = false, hasCap = hasCap, criticalPerimeter = 0.0,
+                assessed = false,
+                note = "Not evaluated: this is an " + columnPlacement.position.name.lowercase() +
+                    " column and the clear distance from its face to the free edge was not entered, so the critical perimeter at d/2 cannot be built."
+            )
+        }
+        val fullPerimeter = when (type) {
             is ColumnType.Rectangular -> 2.0 * (type.width + type.depth) + 4.0 * d
             is ColumnType.Circular -> PI * (type.diameter + d)
             else -> 4.0 * (sqrt(type.getGrossArea()) + d)
         }
+        val perimeter = PunchingPerimeter.truncated(fullPerimeter, aDim, bDim, d, columnPlacement)
 
         val gammaC = 1.5
         val root = sqrt(fcu / gammaC)                 // gamma_c stays inside the root (Eq 4-46)
         val lambdaS = min(1.0, (1000.0 / d).pow(0.25))
-        // alpha: 4 interior, 3 edge, 2 corner column. The column position is not an input here, so the
-        // conservative corner value 2 is used in Eq 4-46-a.
-        val alpha = 2.0
+        // alpha from the position the engineer entered: 4 interior, 3 edge, 2 corner (Eq 4-46-a).
+        val alpha = columnPlacement.position.ecpAlpha
         val qa = 0.8 * lambdaS * (alpha * d / perimeter + 0.2) * root          // Eq 4-46-a
         val qb = 0.316 * lambdaS * (0.5 + aDim / bDim) * root                    // Eq 4-46-b
         val qc = 0.316 * lambdaS * root                                          // Eq 4-46-c
@@ -271,7 +287,8 @@ class ECPAdvancedColumn : ColumnDesign {
             capacity = capacity * perimeter * d / 1000.0,  // kN
             isSafe = punchingStress <= capacity,
             hasCap = hasCap,
-            criticalPerimeter = perimeter
+            criticalPerimeter = perimeter,
+            note = PunchingPerimeter.note(columnPlacement, d)
         )
     }
 
@@ -867,7 +884,10 @@ class ECPAdvancedColumn : ColumnDesign {
             endConditions.topCondition.effectiveLengthFactor,
             endConditions.bottomCondition.effectiveLengthFactor
         )
-        notes.add(String.format("معامل الطول الفعال K = %.2f (max of top=%.2f, bottom=%.2f)", 
+        // No ECP 203 clause read here tabulates k by end condition. Taking the larger of the two end factors is this
+        // app's own rule, not a code value, and the note says so rather than implying a clause behind it.
+        notes.add(String.format(
+            "معامل الطول الفعال K = %.2f (max of top=%.2f, bottom=%.2f) - قاعدة التطبيق: لا يوجد بند في ECP 203 يحدد K بحسب ظروف النهايات / the app's rule: no ECP 203 clause read here tabulates K by end condition",
             kFactor,
             endConditions.topCondition.effectiveLengthFactor,
             endConditions.bottomCondition.effectiveLengthFactor

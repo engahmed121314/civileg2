@@ -1,0 +1,81 @@
+package com.civileg.app.domain.calculations.ecp
+
+import com.civileg.app.domain.FlatSlabInput
+import com.civileg.app.domain.PanelType
+import com.civileg.app.domain.calculations.ColumnPosition
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * The outer critical section d/2 beyond the stud zone (ECP 203-2025 4-2-2-3 item 3-b, Fig 4-14) for edge and
+ * corner columns.
+ *
+ * Section: 400 x 400 column, d = 219 mm, s = floor(219/2/5) x 5 = 105 mm, lambdaS = 1, rootF = sqrt(30/1.5) =
+ * 4.4721. qcup at the outer section is the 0.316 rootF term, 1.4132 N/mm2, for every outline here, so a row count
+ * is decided by Vu/(bo_out d) against that one number.
+ *
+ * Edge column, free edge on the column face (e = 0), Vu = 1500 kN. The outline is the Fig 4-14 diamond cut by the
+ * free edge: Vs = Vl = 200 + La + 109.5, near vertex at 200, so bo = 2 sqrt2 Vs + 2 sqrt(200^2 + Vs^2), and the
+ * governing qcup moves with bo because the alpha term is 0.8 (4d/bo + 0.2) rootF:
+ *   n = 7: La = 735, Vs = 1044.5, bo = 2954.3 + 2127.0 = 5081.3, qa = 1.332, qu = 1.348 (fails)
+ *   n = 8: La = 840, Vs = 1149.5, bo = 3251.2 + 2333.6 = 5584.8, qa = 1.277, qu = 1.226 (passes)
+ * The interior column on the same demand needs 6 rows (5314 mm at n = 6), so the free edge costs two rows here.
+ */
+class ECPFlatSlabOuterSectionTest {
+
+    private val engine = ECPFlatSlab()
+    private val rootF = Math.sqrt(20.0)
+
+    private fun rows(vu: Double, position: ColumnPosition, edge: Double?) =
+        engine.outerSectionRows(vu, 219.0, 105.0, 400.0, 400.0, 1.0, rootF, 400.0, 400.0, position, edge).rows
+
+    @Test
+    fun `interior outline on the same demand needs six rows`() {
+        assertEquals(6, engine.outerSectionLines(1500.0, 219.0, 105.0, 400.0, 400.0, 1.0, rootF, 400.0, 400.0))
+    }
+
+    @Test
+    fun `edge column at the free edge needs eight rows for the same 1500 kN`() {
+        assertEquals(8, rows(1500.0, ColumnPosition.EDGE, 0.0))
+    }
+
+    @Test
+    fun `an edge whose free edge stands beyond the outermost vertex changes nothing`() {
+        // e = 5000 mm: no vertex reaches it, so the outline is the full diamond and the row count is the interior one.
+        assertEquals(6, rows(1500.0, ColumnPosition.EDGE, 5000.0))
+        assertEquals(6, rows(1500.0, ColumnPosition.CORNER, 5000.0))
+    }
+
+    @Test
+    fun `a corner column needs more rows than an edge on the same demand`() {
+        val edge = rows(1500.0, ColumnPosition.EDGE, 0.0)
+        val corner = rows(1500.0, ColumnPosition.CORNER, 0.0)
+        assertTrue("corner $corner must exceed edge $edge", corner > edge)
+    }
+
+    @Test
+    fun `the nearer the free edge the more rows`() {
+        val near = rows(1500.0, ColumnPosition.EDGE, 0.0)
+        val mid = rows(1500.0, ColumnPosition.EDGE, 300.0)
+        val far = rows(1500.0, ColumnPosition.EDGE, 5000.0)
+        assertTrue("near $near, mid $mid, far $far", near >= mid && mid >= far)
+    }
+
+    @Test
+    fun `a low demand keeps the two row minimum in every position`() {
+        assertEquals(2, rows(400.0, ColumnPosition.EDGE, 0.0))
+        assertEquals(2, rows(400.0, ColumnPosition.CORNER, 0.0))
+    }
+
+    @Test
+    fun `an edge panel that needs studs gets an outer section and the assumption printed`() {
+        // 7.5 x 7.5 m panel, 250 mm, 400 mm column: Q = 16.35 x 56.25 x 0.5 = 459.8 kN, beta 1.30 -> Vu = 597.8 kN
+        // against Vc = 1.4132 x 1638 x 219 / 1000 = 506.9 kN, so studs are designed and the outer section is built.
+        val r = engine.design(FlatSlabInput(panelType = PanelType.EDGE, lx = 7500.0, ly = 7500.0, edgeOffsetMm = 50.0))
+        assertNotNull(r.punchingReinforcement)
+        assertTrue("studs ${r.punchingReinforcement!!.bars}", r.punchingReinforcement!!.bars > 0)
+        assertTrue("the outer section is named on the row", r.codeNotes.any { it.contains("4-2-2-3") })
+    }
+}

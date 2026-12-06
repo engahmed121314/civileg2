@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.ecp
 
+import com.civileg.app.domain.calculations.ColumnPosition
 import com.civileg.core.engineering.StrapFootingDesignEngine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -30,7 +31,7 @@ class ECPStrapFootingEcpMethodTest {
         val d = ecp.footing1.thickness - COVER
         val bo = 2.0 * (500.0 + d / 2.0) + (300.0 + d)
         val qcup = ECP2025ConcreteShear.punchingQcup(
-            25.0, d, bo, 300.0, 500.0, ECP2025ConcreteShear.ColumnPosition.EDGE
+            25.0, d, bo, 300.0, 500.0, ColumnPosition.EDGE
         )
         assertEquals(qcup * bo * d / 1000.0, ecp.punchingCapacity1, 1e-6)
         assertTrue(ecp.punchingShear1 <= ecp.punchingCapacity1 + 1e-6)

@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.aci
 
+import com.civileg.app.domain.calculations.ColumnPlacement
+import com.civileg.app.domain.calculations.PunchingPerimeter
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.ColumnDesign
 import com.civileg.app.domain.entities.*
@@ -77,6 +79,7 @@ class ACIAdvancedColumn : ColumnDesign {
         hasCap: Boolean,
         inventory: RebarInventory?,
         loadCombination: LoadCombination,
+        columnPlacement: ColumnPlacement,
         isSpiral: Boolean = false,
         clearCover: Double = CLEAR_COVER,
         slabDepth: Double = 200.0
@@ -193,7 +196,7 @@ class ACIAdvancedColumn : ColumnDesign {
 
         // ── Step 7: Punching shear check (flat slab only) ──
         val punchingCheck = if (connectedSlab == ConnectedSlabType.FLAT) {
-            checkPunchingShear(columnType, Pu, fcPrime, slabDepth, clearCover, hasCap, warnings, codeNotes)
+            checkPunchingShear(columnType, Pu, fcPrime, slabDepth, clearCover, hasCap, columnPlacement, warnings, codeNotes)
         } else null
 
         // ── Step 8: Inventory analysis ──
@@ -273,6 +276,12 @@ class ACIAdvancedColumn : ColumnDesign {
 
         // For non-sway frames, limit K to [0.5, 1.0]
         // For sway frames, K ≥ 1.0
+        //
+        // OPEN ITEM: both halves of that sentence are this app's own rule. The clause they are supposed to come from
+        // has not been read - no ACI 318 print is in hand - so the numbers stay exactly as they are until someone
+        // reads it. SBC 304-CR-18 6.6.4.4.3, which follows the ACI 318-14 numbering, permits k = 1.0 for nonsway
+        // members and requires at least 1.0 for sway members; that is not the same statement as the clamp below and
+        // does not license changing it.
         val kEffective = if (isSway) {
             max(1.0, kAvg)
         } else {
@@ -1092,6 +1101,7 @@ class ACIAdvancedColumn : ColumnDesign {
         slabDepth: Double, // mm - slab effective depth d
         clearCover: Double,
         hasCap: Boolean,
+        columnPlacement: ColumnPlacement,
         warnings: MutableList<String>,
         codeNotes: MutableList<String>
     ): PunchingCheckResult {
@@ -1101,7 +1111,22 @@ class ACIAdvancedColumn : ColumnDesign {
         // Critical section perimeter at d/2 from column face
         val (b, h) = getColumnDimensions(columnType)
 
-        val bo = when (columnType) {
+        // An edge or corner column whose distance to the free edge was not entered has no perimeter to build: the
+        // check is reported as not evaluated with the reason, never run on an assumed geometry.
+        if (columnPlacement.missingOffset) {
+            return PunchingCheckResult(
+                appliedShear = Pu, capacity = 0.0, isSafe = false, hasCap = hasCap, criticalPerimeter = 0.0,
+                assessed = false,
+                note = "Not evaluated: this is an " + columnPlacement.position.name.lowercase() +
+                    " column and the clear distance from its face to the free edge was not entered, so the critical perimeter at d/2 cannot be built."
+            )
+        }
+        val (sideA, sideB) = when (columnType) {
+            is ColumnType.Rectangular -> b to h
+            is ColumnType.Circular -> columnType.diameter to columnType.diameter
+            else -> sqrt(columnType.getGrossArea()).let { it to it }
+        }
+        val fullBo = when (columnType) {
             is ColumnType.Rectangular -> {
                 2.0 * (b + h) + 4.0 * d
             }
@@ -1114,6 +1139,7 @@ class ACIAdvancedColumn : ColumnDesign {
                 4.0 * (side + d)
             }
         }
+        val bo = PunchingPerimeter.truncated(fullBo, sideA, sideB, d, columnPlacement)
 
         // Applied shear stress
         val vu = Pu_N / (bo * d)
@@ -1127,7 +1153,7 @@ class ACIAdvancedColumn : ColumnDesign {
 
         // BUG FIX: αs factor per ACI 22.6.5.2: 40 interior, 30 edge, 20 corner
         // Previously hardcoded to 30 (edge value) — unsafe for interior columns
-        val alphaS = 40.0  // default interior; callers should pass column position for edge/corner
+        val alphaS = columnPlacement.position.aciAlphaS  // 22.6.5.3: 40 interior, 30 edge, 20 corner
 
         // Calculate vc for all cases and take the minimum (most conservative)
         val vcInterior = 0.33 * LAMBDA * sqrt(fcPrime)
@@ -1154,14 +1180,16 @@ class ACIAdvancedColumn : ColumnDesign {
         }
 
         codeNotes.add(String.format("ACI 22.6: Critical perimeter bo=%.0fmm at d/2=%.0fmm", bo, d / 2))
-        codeNotes.add(String.format("ACI 22.6.5.2: vc=%.2f MPa (interior), φ=%.2f", vc, PHI_SHEAR))
+        codeNotes.add(String.format("ACI 22.6.5.2: vc=%.2f MPa (%s column, alpha_s=%.0f), φ=%.2f", vc, columnPlacement.position.name.lowercase(), alphaS, PHI_SHEAR))
+        PunchingPerimeter.note(columnPlacement, d)?.let { codeNotes.add(it) }
 
         return PunchingCheckResult(
             appliedShear = Pu,
             capacity = phiVc / 1000.0, // kN
             isSafe = isSafe,
             hasCap = hasCap,
-            criticalPerimeter = bo
+            criticalPerimeter = bo,
+            note = PunchingPerimeter.note(columnPlacement, d)
         )
     }
 

@@ -3,6 +3,8 @@ package com.civileg.app.domain.calculations
 import com.civileg.app.domain.calculations.aci.ACIAdvancedColumn
 import com.civileg.app.domain.calculations.ecp.ECPAdvancedColumn
 import com.civileg.app.domain.calculations.sbc.SBCAdvancedColumn
+import com.civileg.app.domain.calculations.ColumnPlacement
+import com.civileg.app.domain.calculations.ColumnPosition
 import com.civileg.app.domain.entities.*
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -39,15 +41,18 @@ class AdvancedColumnCodeDivergenceTest {
 
         val ecpRes = ecpEngine.designAdvancedColumn(
             columnType, fcu, fy, pu, mx, my, length, endConditions,
-            ConnectedSlabType.SOLID, false, null, LoadCombination.DEAD_LIVE
+            ConnectedSlabType.SOLID, false, null, LoadCombination.DEAD_LIVE,
+            ColumnPlacement(ColumnPosition.INTERIOR)
         )
         val aciRes = aciEngine.designAdvancedColumn(
             columnType, fcu, fy, pu, mx, my, length, endConditions,
-            ConnectedSlabType.SOLID, false, null, LoadCombination.DEAD_LIVE
+            ConnectedSlabType.SOLID, false, null, LoadCombination.DEAD_LIVE,
+            ColumnPlacement(ColumnPosition.INTERIOR)
         )
         val sbcRes = sbcEngine.designAdvancedColumn(
             columnType, fcu, fy, pu, mx, my, length, endConditions,
-            ConnectedSlabType.SOLID, false, null, LoadCombination.DEAD_LIVE
+            ConnectedSlabType.SOLID, false, null, LoadCombination.DEAD_LIVE,
+            ColumnPlacement(ColumnPosition.INTERIOR)
         )
 
         assertNotNull(ecpRes)

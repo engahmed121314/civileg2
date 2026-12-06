@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.ecp
 
+import com.civileg.app.domain.calculations.ColumnPosition
 import com.civileg.app.domain.calculations.utils.PileCapStatics
 import com.civileg.app.domain.*
 import com.civileg.app.domain.entities.CodeReference
@@ -560,7 +561,7 @@ class ECPPileFoundation : PileFoundationDesign {
             pilePunch = PileCapStatics.pilePunching(layout, reactions, Dp, d, capWidth, capLength) { perim, sides ->
                 ECP2025ConcreteShear.punchingQcup(
                     input.fcu, d, perim, aEq, aEq,
-                    when (sides) { 0 -> ECP2025ConcreteShear.ColumnPosition.INTERIOR; 1 -> ECP2025ConcreteShear.ColumnPosition.EDGE; else -> ECP2025ConcreteShear.ColumnPosition.CORNER }
+                    when (sides) { 0 -> ColumnPosition.INTERIOR; 1 -> ColumnPosition.EDGE; else -> ColumnPosition.CORNER }
                 )
             }
             val pileOk = pilePunch?.ok ?: true

@@ -1,6 +1,8 @@
 package com.civileg.app.domain.calculations.sbc
 
 import com.civileg.app.domain.calculations.base.ColumnDesign
+import com.civileg.app.domain.calculations.ColumnPlacement
+import com.civileg.app.domain.calculations.PunchingPerimeter
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.usecases.AnalyzeRebarInventory
@@ -76,6 +78,7 @@ class SBCAdvancedColumn : ColumnDesign {
         hasCap: Boolean,
         inventory: RebarInventory?,
         loadCombination: LoadCombination,
+        columnPlacement: ColumnPlacement,
         isSpiral: Boolean = false,
         isSeismicZone: Boolean = false
     ): AdvancedColumnResult {
@@ -114,6 +117,9 @@ class SBCAdvancedColumn : ColumnDesign {
 
         val kFactor = getSBCEffectiveLengthFactor(endConditions)
         val effectiveLength = kFactor * unsupportedLength * 1000.0 // mm
+        codeNotes.add(String.format(
+            "SBC 304-CR-18 6.6.4.4.3: k = %.2f - nonsway members are permitted 1.0, and a sway member's k is at least 1.0 from analysis, which this page does not perform; He = k L = %.0f mm. The 1.0 is the clause's; a factor above it is this app's own end-condition factor (free end 2.0, partially fixed 0.8) - no clause read here tabulates k by end condition",
+            kFactor, effectiveLength))
 
         val radiusOfGyration = calculateRadiusOfGyration(columnType)
         val slendernessRatio = effectiveLength / radiusOfGyration
@@ -172,12 +178,12 @@ class SBCAdvancedColumn : ColumnDesign {
 
         // ===== 5. فحص القص الاختراقي (للبلاطات المسطحة فقط) =====
         val punchingResult = if (connectedSlab == ConnectedSlabType.FLAT) {
-            checkPunching(columnType, axialLoad, fcPrime, hasCap, isSeismicZone)
+            checkPunching(columnType, axialLoad, fcPrime, hasCap, columnPlacement, isSeismicZone)
         } else {
             null
         }
 
-        if (punchingResult != null && !punchingResult.isSafe) {
+        if (punchingResult != null && punchingResult.assessed && !punchingResult.isSafe) {
             warnings.add("❌ فشل في قص الاختراق! يجب زيادة المقطع أو إضافة رأس عمود.")
         }
 
@@ -869,6 +875,7 @@ class SBCAdvancedColumn : ColumnDesign {
         pu: Double,
         fcPrime: Double,
         hasCap: Boolean,
+        columnPlacement: ColumnPlacement,
         isSeismicZone: Boolean = false,
         slabDepth: Double = 250.0
     ): PunchingCheckResult {
@@ -876,7 +883,22 @@ class SBCAdvancedColumn : ColumnDesign {
         val d = slabDepth - SBC_COVER_NORMAL - 10.0 // d = h - cover - bar/2
 
         // المحيط الحرج عند d/2 من وجه العمود (ACI 22.6.4)
-        val criticalPerimeter = when (type) {
+        // An edge or corner column whose distance to the free edge was not entered has no perimeter to build: the
+        // check is reported as not evaluated with the reason, never run on an assumed geometry.
+        if (columnPlacement.missingOffset) {
+            return PunchingCheckResult(
+                appliedShear = pu, capacity = 0.0, isSafe = false, hasCap = hasCap, criticalPerimeter = 0.0,
+                assessed = false,
+                note = "Not evaluated: this is an " + columnPlacement.position.name.lowercase() +
+                    " column and the clear distance from its face to the free edge was not entered, so the critical perimeter at d/2 cannot be built."
+            )
+        }
+        val (sideA, sideB) = when (type) {
+            is ColumnType.Rectangular -> type.width to type.depth
+            is ColumnType.Circular -> type.diameter to type.diameter
+            else -> sqrt(type.getGrossArea()).let { it to it }
+        }
+        val fullCriticalPerimeter = when (type) {
             is ColumnType.Rectangular -> {
                 val c1 = type.width
                 val c2 = type.depth
@@ -889,6 +911,7 @@ class SBCAdvancedColumn : ColumnDesign {
                 4.0 * (sqrt(type.getGrossArea()) + d)
             }
         }
+        val criticalPerimeter = PunchingPerimeter.truncated(fullCriticalPerimeter, sideA, sideB, d, columnPlacement)
 
         // إجهاد القص المطبق (ACI 22.6.4.2)
         // vu = Vu / (bo × d)
@@ -911,7 +934,7 @@ class SBCAdvancedColumn : ColumnDesign {
         // ACI Eq. 22.6.5.2(b): vc = 0.083 × (αs × d/bo + 2) × λ × √fc'
         // BUG FIX: αs based on column position per ACI 22.6.5.2
         // Interior=40, Edge=30, Corner=20. Default to interior (most common).
-        val alphaS = 40.0  // interior; add columnPosition parameter for edge/corner cases
+        val alphaS = columnPlacement.position.aciAlphaS  // 22.6.5.3: 40 interior, 30 edge, 20 corner
         val vc2 = 0.083 * (alphaS * d / criticalPerimeter + 2.0) * lambda * sqrt(fcPrime)
 
         // ACI Eq. 22.6.5.2(c): vc = 0.33 × λ × √fc'
@@ -945,7 +968,8 @@ class SBCAdvancedColumn : ColumnDesign {
             capacity = capacityForce,
             isSafe = appliedShearStress <= designCapacity,
             hasCap = hasCap,
-            criticalPerimeter = criticalPerimeter
+            criticalPerimeter = criticalPerimeter,
+            note = PunchingPerimeter.note(columnPlacement, d)
         )
     }
 
@@ -1108,31 +1132,23 @@ class SBCAdvancedColumn : ColumnDesign {
     }
 
     /**
-     * حساب معامل الطول الفعال K المُعدل للبناء السعودي
-     * SBC يستخدم نفس قيم K كـ ACI 318 مع تعديلات طفيفة
-     * للبناء السعودي النموذجي (أرضيات صب في الموقع)
+     * SBC 304-CR-18 6.6.4.4.3, read in the code file: "For nonsway members, k shall be permitted to be taken as
+     * 1.0, and for sway members, k shall be at least 1.0." The code tabulates nothing by end condition.
+     *
+     * So k is 1.0 and the end conditions can only raise it: the shared end-condition factor stands above that floor
+     * for a free end (2.0), which is the one case where the app's own factor is larger than the clause's floor. A
+     * free or partly free column is a sway case whose k a frame analysis would give; this engine does not perform
+     * that analysis, so it holds the larger of the floor and the end-condition factor rather than inventing a value.
+     *
+     * What this replaces was the app's own invention, with no clause behind it: FIXED/FIXED 0.65, PINNED/FIXED and
+     * FIXED/PINNED 0.80, the average of the two end factors times 0.95 for a partial fixity. Those numbers were
+     * stated as "SBC adjustments" in a comment; SBC 304-CR-18 carries no such table. They were also the permissive
+     * direction - a k below 1.0 understates the slenderness and so the moment magnification.
      */
     private fun getSBCEffectiveLengthFactor(endConditions: ColumnEndConditions): Double {
         val kTop = endConditions.topCondition.effectiveLengthFactor
         val kBottom = endConditions.bottomCondition.effectiveLengthFactor
-
-        // للبناء السعودي النموذجي: الجسيمات (stiffness) أعلى بسبب الأعمدة الكبيرة
-        // نأخذ متوسط K مُعدل
-        val kAverage = (kTop + kBottom) / 2.0
-
-        // تعديل SBC: في حالة الأرضيات الصلبة (solid slabs) يُمكن تقليل K قليلاً
-        return when {
-            endConditions.topCondition == EndCondition.FIXED &&
-                endConditions.bottomCondition == EndCondition.FIXED -> 0.65
-            endConditions.topCondition == EndCondition.PINNED &&
-                endConditions.bottomCondition == EndCondition.FIXED -> 0.80
-            endConditions.topCondition == EndCondition.FIXED &&
-                endConditions.bottomCondition == EndCondition.PINNED -> 0.80
-            endConditions.topCondition == EndCondition.PINNED &&
-                endConditions.bottomCondition == EndCondition.PINNED -> 1.00
-            endConditions.topCondition == EndCondition.PARTIAL_FIXED -> kAverage * 0.95 // SBC تعديل
-            else -> max(kTop, kBottom)
-        }
+        return max(1.0, max(kTop, kBottom))
     }
 
     /**
