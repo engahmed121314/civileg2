@@ -25,7 +25,8 @@ class HingeZoneSpacingOneCopyTest {
                 numberOfBars = 8,
                 isSpiral = false,
                 fy = 420.0,
-                fcu = 40.0
+                fcu = 40.0,
+                axialLoadKn = 0.0
             ).hoopSpacingHingeZone
 
             val fromDetails = engine.getReinforcementDetails(

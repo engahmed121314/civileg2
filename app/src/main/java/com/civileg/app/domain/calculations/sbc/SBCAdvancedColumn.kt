@@ -159,7 +159,7 @@ class SBCAdvancedColumn : ColumnDesign {
         val seismicConfinement = if (isSeismicZone) {
             designSeismicConfinement(
                 columnType, reinforcementResult.barDiameter,
-                reinforcementResult.numberOfBars, isSpiral, fy, fcu,
+                reinforcementResult.numberOfBars, isSpiral, fy, fcu, axialLoad,
                 clearSpan = unsupportedLength * 1000.0
             )
         } else {
@@ -288,7 +288,7 @@ class SBCAdvancedColumn : ColumnDesign {
         // SBC 304-CR-18 البند 18.7.5.2(f) والجدول 18.7.5.4: عند Pu > 0.3Ag fc' يُشترط ألا يزيد hx عن 200 مم
         val highAxialThreshold = SBC_MAX_AXIAL_RATIO_SEISMIC * Ag * fcPrime / 1000.0 // kN
         if (axialLoad > highAxialThreshold) {
-            codeNotes.add("Pu = ${String.format("%.0f", axialLoad)} kN > 0.3Ag fc' = ${String.format("%.0f", highAxialThreshold)} kN حسب البند 18.7.5.2(f): يُشترط ألا يزيد hx عن 200 مم، ويُطبَّق تعبير Ash الأكبر في الجدول 18.7.5.4")
+            codeNotes.add("Pu = ${String.format("%.0f", axialLoad)} kN > 0.3Ag fc' = ${String.format("%.0f", highAxialThreshold)} kN حسب البند 18.7.5.2(f): يُشترط ألا يزيد hx عن 200 مم")
         } else {
             codeNotes.add("Pu = ${String.format("%.0f", axialLoad)} kN ≤ 0.3Ag fc' = ${String.format("%.0f", highAxialThreshold)} kN: تعبير Ash حسب الجدول 18.7.5.4")
         }
@@ -370,7 +370,8 @@ class SBCAdvancedColumn : ColumnDesign {
         numberOfBars: Int,
         isSpiral: Boolean,
         fy: Double,
-        fcu: Double = 40.0,
+        fcu: Double,
+        axialLoadKn: Double,
         clearSpan: Double = 0.0
     ): SeismicConfinementResult {
         // ── InputGuard (ADR-010) — SBC 304 ──
@@ -409,10 +410,23 @@ class SBCAdvancedColumn : ColumnDesign {
         val ach = bc * hc
         val ashTermA = 0.3 * (Ag / ach - 1.0) * fcPrime / fyt
         val ashTermB = 0.09 * fcPrime / fyt
-        val ashRatio = maxOf(ashTermA, ashTermB)
+        // The tabulated quantity is Ash/(s·bc), so the bc multiplication below covers every expression.
+        // The third expression applies only where both conditions of the row hold: Pu > 0.3 Ag fc' and
+        // fc' > 70 MPa. Below fc' 70 MPa it is not required whatever the axial load.
+        val kf = maxOf(fcPrime / 175.0 + 0.6, 1.0)
+        // nl is the perimeter longitudinal bars laterally supported by hoop corners or seismic hooks. The
+        // column type carries no bar layout, so nl is not derivable here. A single rectangular hoop
+        // supports four corner bars, which is the floor; it also gives the largest kn and therefore the
+        // most steel, so the assumption errs towards confinement. A real layout improves it later.
+        val nl = 4.0
+        val kn = nl / (nl - 2.0)
+        val ashTermC = 0.2 * kf * kn * (axialLoadKn * 1000.0) / (fyt * ach)
+        val highAxial = axialLoadKn * 1000.0 > 0.3 * Ag * fcPrime && fcPrime > 70.0
+        val ashRatio = if (highAxial) maxOf(ashTermA, ashTermB, ashTermC) else maxOf(ashTermA, ashTermB)
         val ashPerSpacing = bc * ashRatio
-        codeNotes.add("Ash/s = bc × max(0.3(Ag/Ach−1)fc'/fyt, 0.09fc'/fyt) = ${String.format("%.2f", ashPerSpacing)} mm²/mm حسب SBC 304-CR-18 الجدول 18.7.5.4")
+        codeNotes.add("Ash/s = bc × ${if (highAxial) "max((a),(b),(c))" else "max((a),(b))"} = ${String.format("%.2f", ashPerSpacing)} mm²/mm حسب SBC 304-CR-18 الجدول 18.7.5.4")
         codeNotes.add("0.3(Ag/Ach−1)fc'/fyt = ${String.format("%.4f", ashTermA)}، 0.09fc'/fyt = ${String.format("%.4f", ashTermB)}")
+        codeNotes.add("0.2kf·kn·Pu/(fyt·Ach) = ${String.format("%.4f", ashTermC)} حيث kf = ${String.format("%.3f", kf)}، kn = ${String.format("%.3f", kn)}، nl = ${String.format("%.0f", nl)} مفترض (كانة مستطيلة واحدة تحصر أربعة أسياخ أركان)")
 
         codeNotes.add("تباعد الكانات في منطقة المفصل اللدن حسب SBC 304-CR-18 البند 18.7.5.3")
         codeNotes.add("s = min(${String.format("%.0f", hingeSpacing.quarterMinDimension)}, ${String.format("%.0f", hingeSpacing.sixBarDiameters)}, ${String.format("%.0f", hingeSpacing.so)}) = ${String.format("%.0f", hoopSpacingHingeZone)} mm")
@@ -473,6 +487,7 @@ class SBCAdvancedColumn : ColumnDesign {
             spacingOutsideHinge = spacingOutsideHinge,
             requiredCrossTies = requiredCrossTies,
             developmentLength = ld,
+            ashPerSpacing = ashPerSpacing,
             warnings = warnings,
             codeNotes = codeNotes
         )
@@ -1389,6 +1404,7 @@ data class SeismicConfinementResult(
     val spacingOutsideHinge: Double,      // mm — التباعد خارج منطقة المفصل اللدن
     val requiredCrossTies: Int,           // عدد الكانات المتقاطعة المطلوبة
     val developmentLength: Double,        // mm — طول التطوير
+    val ashPerSpacing: Double,            // mm²/mm — Ash/s المطلوب حسب الجدول 18.7.5.4
     val warnings: List<String>,
     val codeNotes: List<String>
 )
