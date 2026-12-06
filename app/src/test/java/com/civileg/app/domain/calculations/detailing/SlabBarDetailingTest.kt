@@ -143,8 +143,19 @@ class SlabBarDetailingTest {
         // Printed page numbers belong in code comments, not in notes the user reads: the clause and
         // equation numbers are what a user-facing note cites.
         assertTrue(plan.notes.none { it.contains("printed") })
-        assertTrue(plan.notes.any { it.contains("12") && it.contains("stock") })
-        assertTrue(plan.scheduled.single().notes.any { it.contains("758") })
+        // Read with the label and the unit, not as bare substrings: "12" and "758" match a piece count, a spacing or
+        // any other figure in the same note. The stock note states the length it means, and the lap note states the lap
+        // with its unit. The lap's decimals are the engine's own - it prints what it computed - so the pattern pins the
+        // integer the row names, the label and the unit, and leaves the decimals to the engine rather than asserting a
+        // decimal I did not read off a run.
+        assertTrue(
+            "the stock note must state the stock length it means: ${plan.notes}",
+            plan.notes.any { it.contains("Stock length 12000 mm") }
+        )
+        assertTrue(
+            "the scheduled note must state the lap length with its label and unit: ${plan.scheduled.single().notes}",
+            plan.scheduled.single().notes.any { Regex("lap\\(s\\) of 758(\\.[0-9]+)? mm").containsMatchIn(it) }
+        )
     }
 
     @Test
