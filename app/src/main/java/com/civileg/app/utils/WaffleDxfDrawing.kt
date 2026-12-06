@@ -57,9 +57,10 @@ object WaffleDxfDrawing {
 
     /** The sheet, or null when there is no result or the rib calculation produced no rib to draw. */
     fun build(input: WaffleSlabDesign.WaffleSlabInput, result: WaffleSlabDesign.WaffleSlabResult): DxfDrawable? {
-        val ribX = result.ribDesign
-        val ribY = result.ribDesignY
-        if (ribX == null && ribY == null) return null
+        // Both rib sections are drawn, so the sheet needs both ribs. The engine sets them together - both or neither,
+        // including the refused result that carries them - so a section with no rib is not a state this sheet has.
+        val ribX = result.ribDesign ?: return null
+        val ribY = result.ribDesignY ?: return null
         return DxfDrawable { ex -> draw(ex, input, result, ribX, ribY) }
     }
 
@@ -70,8 +71,8 @@ object WaffleDxfDrawing {
         ex: DxfExporter,
         input: WaffleSlabDesign.WaffleSlabInput,
         result: WaffleSlabDesign.WaffleSlabResult,
-        ribX: WaffleSlabDesign.RibDesignResult?,
-        ribY: WaffleSlabDesign.RibDesignResult?
+        ribX: WaffleSlabDesign.RibDesignResult,
+        ribY: WaffleSlabDesign.RibDesignResult
     ) {
         val lx = input.lx
         val ly = input.ly
@@ -116,16 +117,17 @@ object WaffleDxfDrawing {
             ex.addDimensionH(xx, xx + e, planTop + dimBand * 0.35, "e ${f0(e)}", "DIMENSIONS", dimBand * 0.25)
             ex.addDimensionH(xx + e, xx + e + bw, planTop + dimBand * 0.35, "${f0(bw)}", "DIMENSIONS", dimBand * 0.25)
         } else {
-            ex.addText(th, planY + ly / 2.0, "RIB AND VOID LAYOUT NOT ASSESSED FOR THIS CASE: NOT DRAWN", th, "TEXT")
+            // No layout means the engine refused it, and its own reason is the only thing that may be printed here.
+            ex.addText(th, planY + ly / 2.0, "RIB AND VOID LAYOUT NOT DRAWN: ${result.refusalReason ?: "no void layout was produced"}", th * 0.7, "TEXT")
         }
         ex.addDimensionH(0.0, lx, planY - dimBand * 0.35, "Lx ${f0(lx)}", "DIMENSIONS", dimBand * 0.25)
         ex.addDimensionV(planY, planTop, lx + w * 0.02, "Ly ${f0(ly)}", "DIMENSIONS", w * 0.02)
-        ex.addText(0.0, planTop + dimBand * 0.75, "PLAN: ${if (layoutDrawn) "$nx x $ny voids of ${f0(e)} mm, ribs ${f0(bw)} mm wide" else "layout not assessed"}", th * 0.8, "TEXT")
+        ex.addText(0.0, planTop + dimBand * 0.75, "PLAN: ${if (layoutDrawn) "$nx x $ny voids of ${f0(e)} mm, ribs ${f0(bw)} mm wide" else "void layout refused, not drawn"}", th * 0.8, "TEXT")
 
         // ── Sections of the internal ribs ──
         val depth = h + ts
         val k = min(secBand * 0.55 / depth, w * 0.26 / sp)
-        data class Sec(val title: String, val rib: WaffleSlabDesign.RibDesignResult?, val ox: Double)
+        data class Sec(val title: String, val rib: WaffleSlabDesign.RibDesignResult, val ox: Double)
         val secs = listOf(Sec("RIB X (ribs along Lx)", ribX, w * 0.03), Sec("RIB Y (ribs along Ly)", ribY, w * 0.36))
         val baseY = secBand * 0.30
         secs.forEach { s ->
@@ -143,9 +145,8 @@ object WaffleDxfDrawing {
             )
             ex.addText(ox, baseY - th * 2.2, s.title, th * 0.8, "TEXT")
             val rib = s.rib
-            if (rib == null) {
-                ex.addText(ox, baseY + depth * k * 0.5, "NOT ASSESSED", th * 0.8, "TEXT")
-            } else {
+            // Every section has a rib: build() produces no sheet unless both ribs exist.
+            run {
                 val dia = rib.flexureReinforcement.diameter
                 val rows = rib.rowsPerRow
                 val centres = rowCentresFromSoffit(h, rib.ribEffectiveDepthMm, dia, rows)
@@ -172,17 +173,18 @@ object WaffleDxfDrawing {
         line("RIB SCHEDULE (calculated)", 0.9)
         secs.forEach { s ->
             val rib = s.rib
-            if (rib == null) {
-                line("${s.title.substringBefore(" (")}: not assessed")
-            } else {
-                val shearDone = rib.shearReinforcement.concreteShearCapacity.isFinite()
-                val ratio = if (rib.utilizationIsFailureMarker) "ratio not assessed"
-                else "${f0(rib.utilizationRatio * 100)}%" + if (shearDone) "" else " flexure only"
-                line("${s.title.substringBefore(" (")}: ${WaffleSlabDesign.ribBarText(rib)}")
-                line("  As ${f0(rib.flexureReinforcement.providedArea)} / ${f0(rib.flexureReinforcement.requiredArea)} mm2, d ${f1(rib.ribEffectiveDepthMm)} mm")
-                line("  ${if (shearDone) "shear Vu ${f1(rib.shearDemandKn)} / Vc ${f1(rib.shearReinforcement.concreteShearCapacity)} kN" else "shear NOT ASSESSED"}, $ratio")
-                if (!bottomRowFits(bw, rib.flexureReinforcement.diameter, rib.rowsPerRow)) line("  BARS DO NOT FIT THE RIB WIDTH")
-            }
+            val shearDone = rib.shearReinforcement.concreteShearCapacity.isFinite()
+            // A stand-in ratio is not a ratio: that rib is not accepted, so the row says the check failed instead of
+            // describing the number as missing.
+            val ratio = if (rib.utilizationIsFailureMarker) "CHECK FAILED"
+            else "${f0(rib.utilizationRatio * 100)}%" + if (shearDone) "" else " flexure only"
+            line("${s.title.substringBefore(" (")}: ${WaffleSlabDesign.ribBarText(rib)}")
+            line("  As ${f0(rib.flexureReinforcement.providedArea)} / ${f0(rib.flexureReinforcement.requiredArea)} mm2, d ${f1(rib.ribEffectiveDepthMm)} mm")
+            line(
+                if (shearDone) "  shear Vu ${f1(rib.shearDemandKn)} / Vc ${f1(rib.shearReinforcement.concreteShearCapacity)} kN, $ratio"
+                else "  shear: no capacity computed, $ratio"
+            )
+            if (!bottomRowFits(bw, rib.flexureReinforcement.diameter, rib.rowsPerRow)) line("  BARS DO NOT FIT THE RIB WIDTH")
         }
 
         // ── Notes below the sheet ──
