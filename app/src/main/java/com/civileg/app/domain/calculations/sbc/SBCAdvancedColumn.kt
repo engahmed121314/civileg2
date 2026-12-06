@@ -360,7 +360,7 @@ class SBCAdvancedColumn : ColumnDesign {
      *
      * - تباعد الكانات في منطقة المفصل اللدن: min(d/4, 6×db, 100mm)
      * - نسبة التسليح العرضي: Ash (معادلة تطبيقية، البند غير مُتحقَّق منه)
-     * - طول منطقة الحصر: max(L, ld, 450mm)
+     * - طول منطقة الحصر: البند 18.7.5.1 — الأكبر من عمق العمود عند وجه الوصلة، وسُدس البحر الصافي، و450 مم
      *
      * @return تفاصيل حصر التسليح الزلزالي
      */
@@ -370,7 +370,8 @@ class SBCAdvancedColumn : ColumnDesign {
         numberOfBars: Int,
         isSpiral: Boolean,
         fy: Double,
-        fcu: Double = 40.0
+        fcu: Double = 40.0,
+        clearSpan: Double = 0.0
     ): SeismicConfinementResult {
         // ── InputGuard (ADR-010) — SBC 304 ──
         InputGuard.positive("mainBarDiameter", mainBarDiameter)
@@ -419,19 +420,22 @@ class SBCAdvancedColumn : ColumnDesign {
         codeNotes.add("s_o = 100 + (350 − hx)/3 = ${String.format("%.0f", hingeSpacing.so)} mm، حيث hx = ${String.format("%.0f", hingeSpacing.hx)} mm ($hxSource)")
 
         // ===== 3. طول منطقة الحصر (Confinement Zone Length) =====
-        // طول منطقة الحصر — قيمة تطبيقية، البند غير مُتحقَّق منه:
-        // L_o = max(L, ld, 450mm)
-        // L = أطول بُعد للعمود
-        // ld = طول التطوير للسيخ الأطول
-        val columnLength = max(b, h)
+        // SBC 304-CR-18 البند 18.7.5.1: l_o هو الأكبر من (أ) عمق العمود عند وجه الوصلة،
+        // (ب) سُدس البحر الصافي للعمود، (ج) 450 مم. يُؤخذ البُعد الأكبر للقطاع كعمق عند وجه الوصلة،
+        // وهو الأكثر تحفظًا في أي اتجاه تحميل.
+        val depthAtJointFace = max(b, h)
+        val clearSpanTerm = if (clearSpan > 0.0) clearSpan / 6.0 else 0.0
+        val confinementZoneLength = maxOf(depthAtJointFace, clearSpanTerm, 450.0)
 
-        // حساب طول التطوير ld (معادلة تطبيقية، البند غير مُتحقَّق منه)
+        codeNotes.add("طول منطقة الحصر l_o حسب SBC 304-CR-18 البند 18.7.5.1")
+        if (clearSpan > 0.0) {
+            codeNotes.add("l_o = max(${String.format("%.0f", depthAtJointFace)}, ${String.format("%.0f", clearSpanTerm)}, 450) = ${String.format("%.0f", confinementZoneLength)} mm")
+        } else {
+            codeNotes.add("l_o = max(${String.format("%.0f", depthAtJointFace)}, 450) = ${String.format("%.0f", confinementZoneLength)} mm، ولم يُطبَّق حد سُدس البحر الصافي لعدم توفر البحر الصافي")
+        }
+
+        // طول التطوير يُعاد في النتيجة، ولم يعد يدخل في l_o
         val ld = calculateDevelopmentLength(db, fy, cover, isSeismic = true, fcu = fcu)
-
-        val confinementZoneLength = max(columnLength, max(ld, 450.0))
-
-        codeNotes.add("طول منطقة الحصر L_o = max(L, ld, 450mm)")
-        codeNotes.add("L_o = max(${String.format("%.0f", columnLength)}, ${String.format("%.0f", ld)}, 450) = ${String.format("%.0f", confinementZoneLength)} mm")
 
         // ===== 4. نسبة التسليح العرضي =====
         // Ash/s = 0.3 × bc × (Ag/bc² - 1) × fc' / fyh — قيمة تطبيقية، البند غير مُتحقَّق منه
