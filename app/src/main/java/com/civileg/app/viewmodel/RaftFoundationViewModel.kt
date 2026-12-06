@@ -65,7 +65,8 @@ class RaftFoundationViewModel @Inject constructor() : ViewModel() {
     private fun barText(r: ReinforcementResult): String =
         if (r.spacing > 0.0) "D${r.barDiameter.toInt()} @ ${r.spacing.toInt()} mm/m" else "${r.barString} /m"
 
-    fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
+    /** [view]: 0 all, 1 plan, 2 section along the first X band, 3 section along the first Y band, 4 detailing. Export always writes the full sheet. */
+    fun buildDxfDrawing(view: Int = 0): com.civileg.app.utils.DxfDrawable? {
         val res = _result.value ?: return null
         val inp = solved ?: return null
         return ElementDxfDrawings.raftSheet(
@@ -81,6 +82,7 @@ class RaftFoundationViewModel @Inject constructor() : ViewModel() {
                     top = ElementDxfDrawings.SheetBar(it.top.barDiameter, RaftFoundationEngine.barCount(it.top, it.bandWidthMm), it.top.spacing)
                 )
             },
+            view = view,
             notes = listOf(
                 "REVIEW ONLY - NOT A FABRICATION DETAIL",
                 "Conventional strip method. X strips: bars along X, outer layer; Y strips: bars along Y, inner layer. Strip tags X1.. (by Y) and Y1.. (by X).",

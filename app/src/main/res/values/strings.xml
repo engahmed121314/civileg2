@@ -3537,6 +3537,9 @@
     <string name="rigidity_note_rigid">: a 6-7-3-2 condition is met, the rigid method applies.</string>
     <string name="rigidity_note_not_rigid">: NEITHER 6-7-3-2 condition is met; the strip is flexible and 6-7-3-3 requires an elastic-foundation analysis; the verdict cannot be SAFE.</string>
     <string name="rigidity_note_pending">: the met condition is not enough yet; enter the missing soil value to complete the check (the rigid method applies when EITHER 6-7-3-2 condition is met).</string>
+    <string name="raft_drawing_title">Raft foundation drawing</string>
+    <string name="raft_view_section_x">Section along X</string>
+    <string name="raft_view_section_y">Section along Y</string>
     <string name="strip_steel">Reinforcement</string>
     <string name="strip_long_moments">Longitudinal moments</string>
     <string name="strip_transverse">Transverse (bottom)</string>
