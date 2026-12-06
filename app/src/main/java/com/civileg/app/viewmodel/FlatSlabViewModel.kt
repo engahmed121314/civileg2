@@ -9,6 +9,7 @@ import com.civileg.app.domain.*
 import com.civileg.app.domain.calculations.CalculationFactory
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.calculations.utils.BoqEstimator
+import com.civileg.app.utils.DesignNumberFormat
 import com.civileg.app.domain.entities.GenericSafetyCheck
 import com.civileg.app.domain.calculations.InputGuard
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -254,7 +255,7 @@ class FlatSlabViewModel @Inject constructor(
                     // Same label as the on-screen gauge and the same value the engine computed once; the engine's own
                     // basis phrase follows verbatim, so the report cannot print a "utilisation" that divides
                     // something else, nor call a check governing when another check was not assessed.
-                    "Utilization Ratio" to "${(res.utilizationRatio * 100).toInt()}%" +
+                    "Utilization Ratio" to DesignNumberFormat.percent(res.utilizationRatio, 1) +
                         (res.utilizationBasis?.let { " ($it)" } ?: "")
                 )
 
