@@ -4,7 +4,7 @@ Run the app test suites on the emulator.
     powershell -File tools\emulator\Run-Tests.ps1
     powershell -File tools\emulator\Run-Tests.ps1 -SkipUnit
     powershell -File tools\emulator\Run-Tests.ps1 -Filter "com.civileg.app.AppSmokeTest"
-    powershell -File tools\emulator\Run-Tests.ps1 -UnitFilter "*ColumnDesignEngine*"
+    powershell -File tools\emulator\Run-Tests.ps1 -UnitFilter "*Column*"
 
 Unit tests run on the JVM; instrumented tests require a booted emulator
 (start it with Start-Emulator.ps1 first). Results are summarized and stored
