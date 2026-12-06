@@ -65,8 +65,22 @@ class ECPFlatSlabOuterSectionTest {
 
     @Test
     fun `a low demand keeps the two row minimum in every position`() {
+        // 4-2-2-3 item 6: the shear reinforcement shall not be fewer than two rows.
         assertEquals(2, rows(400.0, ColumnPosition.EDGE, 0.0))
         assertEquals(2, rows(400.0, ColumnPosition.CORNER, 0.0))
+    }
+
+    @Test
+    fun `a demand no row count can meet returns the cap count with its own perimeter`() {
+        // Vu = 20000 kN is above every outline the loop can build, so it runs to the cap. The count and the outline
+        // must come from the same iteration: 60 rows with the n = 60 perimeter (La = 6300, Vs = 6609.5,
+        // bo = 4 sqrt2 Vs = 37390.6 mm), never 60 rows judged on the n = 59 perimeter (36797.1 mm).
+        val out = engine.outerSectionRows(
+            20000.0, 219.0, 105.0, 400.0, 400.0, 1.0, rootF, 400.0, 400.0, ColumnPosition.INTERIOR, null
+        )
+        assertEquals(60, out.rows)
+        val vs = 200.0 + 60 * 105.0 + 219.0 / 2.0
+        assertEquals(4.0 * Math.sqrt(2.0) * vs, out.boMm, 1e-6)
     }
 
     @Test
