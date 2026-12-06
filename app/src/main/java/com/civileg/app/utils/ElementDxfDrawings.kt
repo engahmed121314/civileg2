@@ -3178,20 +3178,12 @@ object ElementDxfDrawings {
     }
 
     /**
-     * Wrap one note line to [maxChars]. A bulleted line ("- ") hangs its continuation lines under the
-     * bullet text, so a continuation reads as the tail of the warning above and not as a new note.
+     * Wrap one note line to [maxChars], by the one wrap rule every sheet note block uses (SheetText.wrapNote): a bulleted
+     * line ("- ") hangs its continuation lines under the bullet text, so a continuation reads as the tail of the warning
+     * above and not as a new note. Kept as a name here because the sheet notes and SheetNotesWrapTest call it.
      */
-    internal fun wrapNoteLine(line: String, maxChars: Int): List<String> {
-        val out = mutableListOf<String>()
-        val hang = if (line.startsWith("- ")) "    " else ""
-        var cur = ""
-        line.split(' ').forEach { w ->
-            if (cur.isNotEmpty() && cur.length + 1 + w.length > maxChars) { out.add(cur); cur = hang + w }
-            else cur = if (cur.isEmpty()) w else "$cur $w"
-        }
-        if (cur.isNotEmpty()) out.add(cur)
-        return out
-    }
+    internal fun wrapNoteLine(line: String, maxChars: Int): List<String> =
+        com.civileg.app.domain.drawing.SheetText.wrapNote(line, maxChars)
 
     /**
      * [count] points spread at equal arc-length intervals around the perimeter of the

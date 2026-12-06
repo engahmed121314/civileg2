@@ -245,6 +245,33 @@ fun ColumnScreen(
                 }
             }
 
+            // The inclined column is not in the code: chapter 6 is written for the vertical column, so every reading this
+            // page makes to design an inclined member is stated here, under the inclination input and above the results, and
+            // only when the member is inclined. At 0 degrees the block is never composed and the vertical page is unchanged.
+            if ((uiState.inclinationDeg.toDoubleOrNull() ?: 0.0) > 0.0) {
+                item {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            AppText(
+                                stringResource(R.string.column_assumptions_title),
+                                style = MaterialTheme.typography.titleSmall
+                            )
+                            AssumptionLine(1, R.string.column_assumption_1)
+                            AssumptionLine(2, R.string.column_assumption_2)
+                            AssumptionLine(3, R.string.column_assumption_3)
+                            AssumptionLine(4, R.string.column_assumption_4)
+                            AssumptionLine(5, R.string.column_assumption_5)
+                            AssumptionLine(6, R.string.column_assumption_6)
+                            AssumptionLine(7, R.string.column_assumption_7)
+                        }
+                    }
+                }
+            }
+
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     ValidatedNumberField(form, "mxD", uiState.mxD, stringResource(R.string.column_moment_mx_dead), { form.clear("mxD"); viewModel.updateInputs(mxD = it) }, Modifier.weight(1f))
@@ -605,7 +632,7 @@ fun ColumnScreen(
                     // Size the card to the fitted part (or the fitted sheet) so no empty dark area is left below it.
                     val fittedHeight = remember(uiState.result, screenW, selectedViewMode, notDrawn) {
                         if (notDrawn != null) 260
-                        else viewModel.buildDxfDrawing(selectedViewMode)?.let { com.civileg.app.ui.compose.components.drawings.dxfSheetCardHeightDp(it, screenW.value - 32f, 1000) }
+                        else viewModel.buildDxfDrawing(context, selectedViewMode)?.let { com.civileg.app.ui.compose.components.drawings.dxfSheetCardHeightDp(it, screenW.value - 32f, 1000) }
                     }
                     Column {
                     InteractiveDrawingScreen(
@@ -619,7 +646,7 @@ fun ColumnScreen(
                         onViewModeChanged = { selectedViewMode = it },
                         drawingContent = {
                             run {
-                val sheet = androidx.compose.runtime.remember(result, selectedViewMode) { viewModel.buildDxfDrawing(selectedViewMode) }
+                val sheet = androidx.compose.runtime.remember(result, selectedViewMode) { viewModel.buildDxfDrawing(context, selectedViewMode) }
                 if (notDrawn != null) Box(Modifier.fillMaxSize().padding(20.dp), contentAlignment = Alignment.Center) {
                     AppText(notDrawn, color = Color(0xCCFFFFFF), style = MaterialTheme.typography.bodyMedium)
                 }
@@ -667,7 +694,7 @@ fun ColumnScreen(
             ) {
                 Box(modifier = Modifier.background(Color(0xFF1A1A2E))) {
                     run {
-                val sheet = androidx.compose.runtime.remember(result) { viewModel.buildDxfDrawing() }
+                val sheet = androidx.compose.runtime.remember(result) { viewModel.buildDxfDrawing(context) }
                 if (sheet != null) com.civileg.app.ui.compose.components.drawings.DxfSheetView(sheet, Modifier.fillMaxSize())
                 else ProfessionalColumnDrawing(
                         designCode = result.code,
@@ -1059,6 +1086,16 @@ private fun SectionHeader(title: String, iconRes: Int) {
         Spacer(modifier = Modifier.width(8.dp))
         AppText(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurface)
     }
+}
+
+@Composable
+private fun AssumptionLine(number: Int, textRes: Int) {
+    AppText(
+        "$number. ${stringResource(textRes)}",
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 6.dp)
+    )
 }
 
 @Composable
