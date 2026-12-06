@@ -387,7 +387,7 @@ class ECPTank : TankDesign {
         // الثالث لكل وجه واتجاه (البند 4-3-4-7 (هـ)(1))، ولا تقل عن نصف النسبة الكلية 0.40% (البند 6-2-5-6-1)
         val rhoVertBending = tensionFaceRatio(fy, fcu)
         val rhoVertSection3 = rhoMinSection3(wallThickness)
-        val rhoMinVertical = maxOf(rhoVertBending, rhoVertSection3, 0.0020)
+        val rhoMinVertical = verticalMinPerFace(wallThickness, fy, fcu)
         asVerticalRequired = max(asVerticalRequired, rhoMinVertical * b * wallThickness)
         val verticalMinSource = when {
             rhoVertSection3 >= maxOf(rhoVertBending, 0.0020) -> "the water-retaining wall minimum of clause 4-3-4-7 (e)(1)"
@@ -574,6 +574,14 @@ class ECPTank : TankDesign {
 
     /** ECP 203-2025 Table 4-13: min cover, Section 3 walls/slabs: 30 mm (fcu <= 25), 25 mm (fcu > 25). */
     internal fun coverSection3(fcu: Double): Double = if (fcu <= 25.0) 30.0 else 25.0
+
+    /**
+     * الحد الأدنى للتسليح الرأسي في جدار خزان، لكل وجه: الأكبر بين نسبة وجه الشد في الانحناء (البند 6-2-5-6-1)،
+     * وحد الجدران الخرسانية في القسم الثالث لكل وجه واتجاه (البند 4-3-4-7 (هـ)(1))، ونصف النسبة الكلية 0.40%
+     * للتسليح الرأسي (البند 6-2-5-6-1).
+     */
+    internal fun verticalMinPerFace(t: Double, fy: Double, fcu: Double): Double =
+        maxOf(tensionFaceRatio(fy, fcu), rhoMinSection3(t), 0.0020)
 
     /** ECP 203-2025 clause 4-3-4-7 (e)(1): 0.15% (t < 200) .. 0.30% (t >= 600), linear between, per face, per direction. */
     internal fun rhoMinSection3(t: Double): Double = when {

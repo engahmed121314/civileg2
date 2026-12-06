@@ -3,6 +3,7 @@ package com.civileg.app.domain.calculations
 import com.civileg.app.domain.calculations.base.TankType
 import com.civileg.app.domain.calculations.ecp.ECPTank
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.sqrt
@@ -11,7 +12,8 @@ import kotlin.math.sqrt
  * Regression tests for Worker C audit fixes on ECPTank (ECP 203-2025).
  * Hand-computed expectations from printed pages:
  *  - Eq 4-29 (printed 4-19): qcu = 0.16*sqrt(fcu/1.5)
- *  - Printed 6-61: tension min 0.80% mild / 0.40% high-grade of gross area
+ *  - Clause 4-3-4-7 (e)(1): 0.15% (t < 200) to 0.30% (t >= 600) per face and direction, linear between
+ *  - Clause 6-2-5-6-2: horizontal steel 0.30% (fy 240) / 0.25% (fy 350 and above) of the actual section
  *  - Tables 4-14/4-15 (printed 4-74): service stress limits by bar diameter
  */
 class ECPTankFixAuditCTest {
@@ -38,17 +40,23 @@ class ECPTankFixAuditCTest {
     }
 
     @Test
-    fun circularWall_minSteel_highGrade_is40PerMilleOfGross_printed661() {
-        // fy=400 (high-grade), t = ceil25(max(4000/12, 200)) = 350: asMin = 0.004*1000*350 = 1400 mm2/m
+    fun circularWall_hoopMinimum_isTheWaterRetainingPerFaceBand() {
+        // t = ceil25(max(4000/12, 200)) = 350 mm; the band at 350 mm is 0.15 + 0.15*(150/400) = 0.20625% per face
+        // = 721.9 mm2/m, and the hoop tension (103 kN/m, 415 mm2/m) is below it, so the minimum governs.
+        // Re-baselined from 1400 mm2/m: that was 0.40% of b*t, the wholly-in-compression vertical total.
         val r = engine.calculateTank(6000.0, 6000.0, 4000.0, 3500.0, 35.0, 400.0, TankType.CIRCULAR_ELEVATED)
-        assertTrue("asRequired=${r.wallReinforcement.astRequired}", r.wallReinforcement.astRequired >= 1400.0)
+        assertEquals(721.9, r.wallReinforcement.astRequired, 0.5)
     }
 
     @Test
-    fun circularWall_minSteel_mild_is80PerMilleOfGross_printed661() {
-        // fy=240 (mild), t=350: asMin = 0.008*1000*350 = 2800 mm2/m
+    fun circularWall_hoopMinimum_doesNotFollowTheMildSteelTotal() {
+        // fy=240: the horizontal column is 0.30% total, half of it is 0.15%, and the band at 350 mm is 0.20625%,
+        // so the band still governs: 721.9 mm2/m. Re-baselined from 2800 mm2/m, which was the mild wholly-in-tension
+        // vertical total.
         val r = engine.calculateTank(6000.0, 6000.0, 4000.0, 3500.0, 35.0, 240.0, TankType.CIRCULAR_ELEVATED)
-        assertTrue("asRequired=${r.wallReinforcement.astRequired}", r.wallReinforcement.astRequired >= 2800.0)
+        assertEquals(721.9, r.wallReinforcement.astRequired, 0.5)
+        assertEquals(0.0030, ECPTank.rhoHorizontalTotal(240.0), 1e-12)
+        assertEquals(0.0025, ECPTank.rhoHorizontalTotal(420.0), 1e-12)
     }
 
     @Test
@@ -63,9 +71,14 @@ class ECPTankFixAuditCTest {
     }
 
     @Test
-    fun circularWall_minSteelGoverns_andServiceStressCheckPresent() {
-        // fy=400, H=4000 -> t = max(4000/12*1000, 200) = 333.3 -> ceil25 = 350; asMin = 0.004*1000*350 = 1400
-        val r = engine.calculateTank(6000.0, 6000.0, 4000.0, 3500.0, 35.0, 400.0, TankType.CIRCULAR_ELEVATED)
-        assertTrue("asRequired=${r.wallReinforcement.astRequired}", r.wallReinforcement.astRequired >= 1400.0)
+    fun circularWall_serviceStressRowIsPresentAndAssessed() {
+        // The comparison the circular wall computes is a check row now, so it reaches the tank verdict.
+        val assessed = engine.calculateTank(6000.0, 6000.0, 4000.0, 3500.0, 35.0, 420.0, TankType.CIRCULAR_ELEVATED)
+        val row = assessed.safetyChecks.first { it.name == "Service Steel Stress (Crack)" }
+        assertFalse("fy 420 is tabulated, so the row is assessed", row.notAssessed)
+        assertTrue("the design meets the limit: ${row.value} / ${row.limit} MPa", row.isSafe)
+        // Outside the tabulated grades the row reports and does not judge, the same rule as the rectangular wall.
+        val untabulated = engine.calculateTank(6000.0, 6000.0, 4000.0, 3500.0, 35.0, 400.0, TankType.CIRCULAR_ELEVATED)
+        assertTrue(untabulated.safetyChecks.first { it.name == "Service Steel Stress (Crack)" }.notAssessed)
     }
 }
