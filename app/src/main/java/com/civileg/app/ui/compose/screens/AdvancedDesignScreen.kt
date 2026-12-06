@@ -1642,9 +1642,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
             }
         }
         item {
-            ResultCard("\u2066Shear / \u2067القص\u2069\u2069") {
-                ResultRow("Applied", "%.1f kN".format(r.shearCheck.appliedShear))
-                ResultRow("Capacity", "%.1f kN".format(r.shearCheck.shearCapacity), bold = true)
+            ResultCard("\u2066Shear per metre strip / \u2067القص لكل متر عرض\u2069\u2069") {
+                ResultRow("Applied", "%.1f kN/m".format(r.shearCheck.appliedShear))
+                ResultRow("Capacity", "%.1f kN/m".format(r.shearCheck.shearCapacity), bold = true)
                 ResultRow("Utilization", "%.2f".format(r.shearCheck.utilizationRatio))
                 ResultRow("Check passed?", if (r.shearCheck.isSafe) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
             }
