@@ -103,6 +103,8 @@ Every drawing package must satisfy:
 3. **G3:** Provided $A_s \ge \text{Required } A_s$ at all cut stations; clear spacing $\ge$ code minimum.
 4. **G4:** BBS total weight matches $\sum \text{bar weights}$; cut lengths calculated with exact code bend deductions.
 5. **G5:** Screen == PDF == DXF == BBS for identical design inputs.
-6. **G6:** DXF validates clean in `ezdxf` audit with 0 non-ASCII characters.
+6. **G6:** every sheet passes `DxfLayoutLint`: no text overlap, no text off the sheet, no line or
+   leader through text, and no character outside ASCII, either raw or named in a backslash-U escape.
+   Diameters and degrees are spelled as drafting codes (%%c, %%d, %%p) and are ASCII.
 7. **G7:** PDF contains readable section titles, fonts embedded, 0 Arabic glyphs.
 8. **G8:** Legibility contract (R13, R14) satisfied: 0 label overlaps via `LabelPlacer`.
