@@ -93,7 +93,7 @@ private val bottomNavItems = listOf(
     BottomNavItem(R.string.nav_home,      Icons.Default.Home,      "home"),
     BottomNavItem(R.string.nav_design_hub, Icons.Default.AccountBalance, "design"),
     BottomNavItem(R.string.toolbox_title, Icons.Default.Build, "tools"),
-    BottomNavItem(R.string.building_plan_title, Icons.Default.Architecture, "building_designer"),
+    BottomNavItem(R.string.building_plan_tab_title, Icons.Default.Architecture, "building_designer"),
     BottomNavItem(R.string.nav_more,     Icons.Default.MoreHoriz,  "more")
 )
 
