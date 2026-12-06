@@ -49,8 +49,6 @@ class SBCAdvancedSlab {
 
         // Hot climate factors — SBC modification for Saudi environment
         private const val HOT_CLIMATE_DEFLECTION_FACTOR = 1.15    // 15% increase for temp
-        private const val HOT_CLIMATE_CRACK_WIDTH_FACTOR = 1.25  // 25% increase for thermal cycling
-        private const val HOT_CLIMATE_SHRINKAGE_FACTOR = 1.20    // 20% increase for shrinkage
 
         // SBC 304-CR-2018 18.12.7.1: the minimum reinforcement ratio for diaphragms follows 24.4, and
         // reinforcement spacing each way in floor or roof systems shall not exceed 450 mm.
@@ -1185,8 +1183,7 @@ class SBCAdvancedSlab {
         val A = b * dc  // concrete area per bar
         val crackWidthBase = 0.076 * fs * (dc * A).pow(1.0 / 3.0) / (d * 1e5) * 1000.0  // mm
 
-        // SBC hot climate modification
-        val crackWidth = crackWidthBase * HOT_CLIMATE_CRACK_WIDTH_FACTOR
+        val crackWidth = crackWidthBase
 
         // Allowable per SBC (more restrictive in coastal/severe)
         val allowable = when (exposure) {
@@ -1205,7 +1202,7 @@ class SBCAdvancedSlab {
             calculatedWidth = crackWidth,
             allowableWidth = allowable,
             isSafe = isSafe,
-            codeReference = String.format("SBC 304 §8.7 (with hot climate factor ×%.2f)", HOT_CLIMATE_CRACK_WIDTH_FACTOR)
+            codeReference = "SBC 304 §8.7"
         )
     }
 
