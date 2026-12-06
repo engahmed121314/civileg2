@@ -607,8 +607,10 @@ internal class FlatSlab318Core(
         val overallSafe = !knownFail && applicable && punchAssessed
         val naParts = mutableListOf<String>()
         if (!applicable) naParts.add(fsT("طريقة التصميم المباشر (8.10.2) غير قابلة للتطبيق (", "the direct design method (8.10.2) does not apply (") + reasons.joinToString(", ") + fsT("), لذلك لا تُحسب عزوم الشرائح والانحناء والترخيم", "), so strip moments, flexure and deflection are not computed"))
-        if (!punchAssessed) naParts.add(fsT("الثقب عند عمود طرفي/ركني غير مُقيَّم: اصطلاح إشارة نقل العزم غير محدد في نص SBC 304 المتاح", "punching at an edge/corner column is not assessed: the moment-transfer sign convention is not fixed in the supplied SBC 304 text"))
-        val notAssessed = if (!knownFail && naParts.isNotEmpty()) fsT("غير مُقيَّم: ", "Not assessed: ") + naParts.joinToString("; ") else null
+        if (!punchAssessed) naParts.add(fsT("لا يمكن تكوين فحص الثقب عند عمود طرفي أو ركني: اصطلاح إشارة نقل العزم غير محدد في نص SBC 304 المتاح", "the punching check at an edge or corner column cannot be formed: the moment-transfer sign convention is not fixed in the supplied SBC 304 text"))
+        // No label in front of the reason: "not assessed" is banned wording on this app's surfaces. Each item states
+        // the fact instead, and the page's PRELIMINARY state carries the verdict.
+        val notAssessed = if (!knownFail && naParts.isNotEmpty()) naParts.joinToString("; ").replaceFirstChar { it.uppercaseChar() } else null
 
         val punchingReinf = if (punchAssessed && punchRes.needsReinforcement && punchRes.studDia > 0) {
             val n = ceil(punchRes.bo / (2.0 * punchRes.d)).toInt()

@@ -347,7 +347,7 @@ class ECPFlatSlab : FlatSlabDesign {
                 warn(warnList, "فشل المقطع على d/2 بعد منطقة المسامير (ECP 203-2025 4-2-2-3 البند 3-ب): زد عدد صفوف المسامير أو سماكة البلاطة", "Punching FAILED at the section d/2 beyond the stud zone (ECP 203-2025 4-2-2-3 item 3-b): add stud rows or thicken the slab")
             }
         } else if (studsDesigned) {
-            codeNotes.add(fsT("مقطع الثقب على d/2 بعد منطقة التسليح (4-2-2-3 البند 3-ب، شكل 4-14): غير مُقيَّم - مخطط المقطع الخارجي لعمود طرفي أو ركني غير مشتق في هذا المحرك (اتجاه العمود ليس مُدخلاً)", "Punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14): not assessed - the outer section outline for an edge or corner column is not derived in this engine (the column's orientation is not an input)"))
+            codeNotes.add(fsT("مقطع الثقب على d/2 بعد منطقة التسليح (4-2-2-3 البند 3-ب، شكل 4-14) لا يُحسب لعمود طرفي أو ركني: مخطط المقطع الخارجي غير مشتق في هذا المحرك (اتجاه العمود ليس مُدخلاً)", "The punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14) is not computed for an edge or corner column: the outer section outline is not derived in this engine (the column's orientation is not an input)"))
         }
         // Second critical section at d/2 outside the drop panel (slab depth only), shear reduced by the load inside it.
         var outerOk = true
@@ -474,9 +474,14 @@ class ECPFlatSlab : FlatSlabDesign {
                 "the perimeter the punching section d/2 beyond the reinforced zone rests on (4-2-2-3 item 3-b, Fig 4-14) is this app's own construction from the figure and has not been checked against the printed code figure; the numbers are stated, the section is not verified"
             ))
         } else if (item3bOpen) {
-            naParts.add(fsT("مقطع الثقب على d/2 بعد منطقة التسليح (4-2-2-3 البند 3-ب، شكل 4-14) غير مُقيَّم (البند 3-ب)", "the punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14) is not assessed"))
+            naParts.add(fsT(
+                "مقطع الثقب على d/2 بعد منطقة التسليح (4-2-2-3 البند 3-ب، شكل 4-14) لا يُحسب لعمود طرفي أو ركني: هذا المحرك لا يشتق ذلك المحيط (اتجاه العمود ليس مُدخلاً)",
+                "the punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14) is not computed for an edge or corner column: this engine does not derive that outline (the column's orientation is not an input)"
+            ))
         }
-        val notAssessedReason = if (!knownFail && naParts.isNotEmpty()) fsT("غير مُقيَّم: ", "Not assessed: ") + naParts.joinToString("; ") else null
+        // No label in front of the reason: "not assessed" is banned wording on this app's surfaces, and the row above
+        // is computed, so a label saying otherwise would contradict its numbers. Each item states the fact instead.
+        val notAssessedReason = if (!knownFail && naParts.isNotEmpty()) naParts.joinToString("; ").replaceFirstChar { it.uppercaseChar() } else null
         // English mirror for the English-only PDF report (the string above follows the device locale).
         val naPartsEn = mutableListOf<String>()
         if (!applicable) naPartsEn.add("the empirical method (ECP 203-2025 6-2-5-5-a) does not apply (" + notApplicableReasonsEn.joinToString(", ") + "); strip moments, flexure and deflection are not computed")
@@ -485,7 +490,7 @@ class ECPFlatSlab : FlatSlabDesign {
         } else if (item3bOpen) {
             naPartsEn.add("the punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14) is not assessed")
         }
-        val notAssessedReasonEn = if (!knownFail && naPartsEn.isNotEmpty()) "Not assessed: " + naPartsEn.joinToString("; ") else null
+        val notAssessedReasonEn = if (!knownFail && naPartsEn.isNotEmpty()) naPartsEn.joinToString("; ").replaceFirstChar { it.uppercaseChar() } else null
         // Wording: a ratio that is the largest of the assessed checks is called "governing" only when every check
         // in the design was assessed. With item 3-b open (studs) or the empirical method not applicable, one check
         // is not assessed, so the largest of the rest is named "largest assessed" - the same words on the screen and

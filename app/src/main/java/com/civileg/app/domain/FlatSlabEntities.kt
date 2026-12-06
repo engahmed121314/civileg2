@@ -103,6 +103,21 @@ data class FlatSlabResult(
     val utilizationBasis: String? = null
 )
 
+/**
+ * The state a flat slab result holds, read off the result itself and never chosen to read like one: a reason on the
+ * result means a required check was not assessed (INCOMPLETE); otherwise a design whose checks passed is COMPLETE and
+ * a design with a failed check is FAIL. Every surface prints this word, so the sheet, the drawing header and the report
+ * cannot describe the same design two ways. The names match the persisted assessment key (DesignRepository).
+ */
+enum class FlatSlabState { COMPLETE, INCOMPLETE, FAIL }
+
+val FlatSlabResult.assessment: FlatSlabState
+    get() = when {
+        notAssessedReason != null -> FlatSlabState.INCOMPLETE
+        isSafe -> FlatSlabState.COMPLETE
+        else -> FlatSlabState.FAIL
+    }
+
 data class SafetyCheckItem(
     val name: String,
     val calculated: Double,

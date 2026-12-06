@@ -52,25 +52,31 @@ class ECPFlatSlabPunchingVerdictTest {
         assertEquals(846.1, c.calculated, 846.1 * 0.01)
         assertEquals(1057.0, c.limit, 1057.0 * 0.01)
         assertTrue(c.passed)
-        // Row-named: the section at d/2 beyond the reinforced zone, not any note that mentions item 3-b.
-        val sectionRow = requireNotNull(
-            r.codeNotes.firstOrNull { it.contains("Punching section d/2 beyond the reinforced zone") }
-        ) { "the d/2-beyond-the-studs section must be stated as its own row" }
-        assertTrue(sectionRow, sectionRow.contains("NOT ASSESSED"))
-        assertTrue(sectionRow, sectionRow.contains("4-2-2-3 item 3-b"))
+        // Row-named: the note that carries the section's arithmetic opens with the row's own phrase, and the numbers it
+        // prints are the row's numbers, so a note quoting a different row's figures fails here.
+        val sectionNote = requireNotNull(
+            r.codeNotes.firstOrNull { it.startsWith("Punching at d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14): rows=") }
+        ) { "the d/2-beyond-the-studs section must be stated as its own row, with its numbers" }
+        assertFalse(sectionNote, sectionNote.lowercase().contains("not assessed"))
         assertNotNull(r.punchingReinforcement)
         // ECP 203-2025 4-2-2-3 item 3-b: the critical section d/2 beyond the end of the reinforced zone (Fig 4-14) is
         // computed from the stud layout the engine designed, so it is a stated row with its numbers rather than a bare
-        // NOT ASSESSED label. The verdict stays PRELIMINARY: the perimeter it rests on is this app's own construction
-        // from Fig 4-14 and has not been checked against the printed figure, so the reason names that instead.
+        // label. The verdict stays incomplete: the perimeter it rests on is this app's own construction from Fig 4-14
+        // and has not been checked against the printed figure, so the reason states that instead.
         val outer = check(r, "Punching at d/2 beyond the stud zone (4-2-2-3 item 3-b)")
         assertTrue("the outer section must pass here: ${outer.calculated} vs ${outer.limit}", outer.passed)
         assertEquals(836.0, outer.calculated, 836.0 * 0.01)
         assertEquals(909.5, outer.limit, 909.5 * 0.01)
+        // The note prints this row's numbers, formatted the way the note formats them, so a note carrying another
+        // row's figure fails here even though the row itself is right.
+        assertTrue(sectionNote, sectionNote.contains(String.format("= %.1f kN", outer.calculated)))
+        assertTrue(sectionNote, sectionNote.contains(String.format("Vc=%.1f kN", outer.limit)))
         assertNotNull(r.notAssessedReason)
         assertTrue("the reason must name the unchecked perimeter: ${r.notAssessedReason}",
             r.notAssessedReason!!.contains("perimeter") && r.notAssessedReason!!.contains("printed"))
         assertFalse(r.isSafe)
+        // The state is read off the result, not chosen: a reason on it makes it INCOMPLETE.
+        assertEquals(com.civileg.app.domain.FlatSlabState.INCOMPLETE, r.assessment)
     }
 
     @Test
@@ -78,6 +84,8 @@ class ECPFlatSlabPunchingVerdictTest {
         // aspect ratio 1.5 > 1.3 (empirical method not applicable) AND punching fails -> FAIL, never "not assessed"
         val r = engine.design(FlatSlabInput(lx = 6000.0, ly = 9000.0, slabThickness = 150.0, columnWidth = 300.0, columnDepth = 300.0))
         assertFalse(check(r, "Punching Shear").passed)
+        // A known failed check with no reason on the result is FAIL, never INCOMPLETE.
+        assertEquals(com.civileg.app.domain.FlatSlabState.FAIL, r.assessment)
         assertFalse(r.isSafe)
         assertNull(r.notAssessedReason)
     }

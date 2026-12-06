@@ -43,7 +43,7 @@ class FlatSlabDxfSheetTest {
             "CS-Y TOP: 30%%c14@100 (0.30 LN)", "MS-Y TOP: 28%%c8@105 (0.22 LN)",
             "PUNCHING STUDS: 48%%c8@105 (SCHEMATIC)",
             "SECTION A-A (COLUMN STRIP)", "SECTION B-B (MIDDLE STRIP)",
-            "VERDICT: NOT ASSESSED - Not assessed: the punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14) is not assessed",
+            "VERDICT: INCOMPLETE - The perimeter the punching section d/2 beyond the reinforced zone rests on (4-2-2-3 item 3-b, Fig 4-14) is this app's own construction from the figure and has not been checked against the printed code figure; the numbers are stated, the section is not verified",
             "NO OPENINGS IN THIS DESIGN. OPENINGS NEAR COLUMNS REQUIRE A PUNCHING RECHECK."
         ).forEach { needle -> assertTrue("missing: $needle", dxf.contains(needle)) }
     }
