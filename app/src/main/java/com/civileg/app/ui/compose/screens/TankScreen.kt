@@ -430,7 +430,10 @@ fun TankScreen(
                             ResultRow(stringResource(R.string.tank_base_thickness), "${res.baseThickness.toInt()} mm")
                             ResultRow(stringResource(R.string.tank_max_water_pressure), "${"%.1f".format(res.waterPressure)} kN/m²")
                             ResultRow(stringResource(R.string.tank_wall_reinforcement), res.wallReinforcement.barString)
-                            ResultRow("Wall horizontal / أفقي", res.wallHorizontalBar.barString)
+                            ResultRow(stringResource(R.string.tank_wall_horizontal), res.wallHorizontalBar.barString)
+                            // The card printed the wall bars and nothing for the base, so the two numbers a code change
+                            // actually moves were the two it could not show. The base bar belongs beside the wall bar.
+                            ResultRow(stringResource(R.string.tank_base_reinforcement), res.baseReinforcement.barString)
                             ResultRow(stringResource(R.string.lbl_concrete_volume), "${"%.3f".format(res.concreteVolume)} m³")
                             if (bbsTotalKg != null) {
                                 // The bars are the quantity: the schedule's total replaces the ratio estimate, and the
