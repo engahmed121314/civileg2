@@ -3,6 +3,7 @@ package com.civileg.app.ui.compose.components.drawings
 import com.civileg.app.domain.PileInput
 import com.civileg.app.domain.calculations.ecp.ECPPileFoundation
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -71,9 +72,9 @@ class PileDrawingSummaryTest {
     @Test
     fun sheetVerdictFollowsIsSafeAlone() {
         val s = pileDrawingSummary(result)
-        // PILE-02: every listed check is code- or reference-cited, so the acceptance flag is always
-        // complete and the sheet prints NOT SAFE here because the axial check failed.
-        assertTrue(s.codeAcceptanceComplete)
+        // Es was not entered, so settlement did not run: the assessment is incomplete, and the sheet
+        // prints NOT SAFE here because the axial check failed (a failure outranks an incomplete assessment).
+        assertFalse(s.codeAcceptanceComplete)
         assertFalse(s.isSafe)
         assertTrue(s.listedChecksFailed)
         // Hand check of the governing (axial) ratio, bored pile, D 0.6 m, L 15 m, 2x2 at 3D, cu 50, FS 3:
@@ -86,5 +87,54 @@ class PileDrawingSummaryTest {
         //   governing pile load (MS-1) = 2000/4 + 50 x 0.9 / 3.24 = 513.889 kN
         //   demand per pile = 513.889 + 445.321 = 959.209 kN; ratio = 959.209 / 207.345 = 4.62615
         assertEquals(4.62615, s.utilizationRatio, 1e-4)
+    }
+
+    @Test
+    fun settlementThatDidNotRunIsNamedAndTheVerdictIsNeverSafe() {
+        val lanes = listOf(
+            "ECP" to { i: PileInput -> ECPPileFoundation().designPile(i) },
+            "SBC" to { i: PileInput -> com.civileg.app.domain.calculations.sbc.SBCPileFoundation().designPile(i) },
+            "ACI" to { i: PileInput -> com.civileg.app.domain.calculations.aci.ACIPileFoundation().designPile(i) }
+        )
+        for ((name, design) in lanes) {
+            val notRun = pileDrawingSummary(design(PileInput(settlingLayerDepth = 13.5)))
+            assertFalse("$name: settlement never ran, the assessment is incomplete", notRun.codeAcceptanceComplete)
+            assertNotEquals("$name: must not read SAFE", "SAFE", notRun.safetyLabel)
+            assertNotEquals("$name: must not read PASS", "PASS", notRun.safetyLabel)
+            assertEquals(
+                "$name: named once with the reason", 1,
+                notRun.codeNotes.count { it.startsWith("Settlement check did not run: soil modulus Es and allowable settlement are not entered") }
+            )
+            val ran = pileDrawingSummary(design(PileInput(settlingLayerDepth = 13.5, soilModulusEsMpa = 20.0, allowableSettlementMm = 25.0)))
+            assertTrue("$name: with its inputs settlement runs", ran.codeAcceptanceComplete)
+            assertTrue(ran.codeNotes.none { it.startsWith("Settlement check did not run") })
+        }
+    }
+
+    @Test
+    fun rockSocketWithEveryInputEnteredStillNamesTheSettlementThatDidNotRun() {
+        // The inputs are not the reason here: Es and the allowable settlement are both entered. The settlement method
+        // covers friction piles in soil, so a rock socket has no settlement row. That used to leave the sheet SAFE with
+        // neither a row nor a note; the verdict must not be SAFE and the note must say why, once.
+        val lanes = listOf(
+            "ECP" to { i: PileInput -> ECPPileFoundation().designPile(i) },
+            "SBC" to { i: PileInput -> com.civileg.app.domain.calculations.sbc.SBCPileFoundation().designPile(i) },
+            "ACI" to { i: PileInput -> com.civileg.app.domain.calculations.aci.ACIPileFoundation().designPile(i) }
+        )
+        for ((name, design) in lanes) {
+            val r = design(PileInput(soilType = com.civileg.app.domain.SoilType.ROCK, cu = 2000.0, axialLoad = 600.0, soilModulusEsMpa = 20.0, allowableSettlementMm = 25.0))
+            assertFalse("$name: rock has no settlement row", r.settlementResult.computed)
+            val s = pileDrawingSummary(r)
+            assertFalse("$name: incomplete", s.codeAcceptanceComplete)
+            assertNotEquals("$name: must not read SAFE", "SAFE", s.safetyLabel)
+            assertNotEquals("$name: must not read PASS", "PASS", s.safetyLabel)
+            assertEquals(
+                "$name: named once with the rock reason", 1,
+                s.codeNotes.count { it.startsWith("Settlement check did not run: rock socket: the settlement method covers friction piles in soil") }
+            )
+            assertTrue("$name: the table has no settlement row", s.safetyChecks.none { it.name.contains("Settlement") })
+            // A badge never stands alone: whenever the assessment is incomplete, the note that names the check is there.
+            assertTrue("$name: incomplete assessment without its note", !s.acceptanceIncomplete || s.codeNotes.any { it.startsWith("Settlement check did not run") })
+        }
     }
 }

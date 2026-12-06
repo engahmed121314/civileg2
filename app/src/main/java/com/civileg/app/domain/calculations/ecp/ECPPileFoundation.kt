@@ -818,7 +818,13 @@ class ECPPileFoundation : PileFoundationDesign {
             input.soilModulusEsMpa <= 0.0 || input.allowableSettlementMm <= 0.0) {
             return PileSettlementResult(
                 immediateSettlement = 0.0, consolidationSettlement = 0.0, totalSettlement = 0.0,
-                allowableSettlement = input.allowableSettlementMm, isOk = false, computed = false
+                allowableSettlement = input.allowableSettlementMm, isOk = false, computed = false,
+                notRunReason = when {
+                    input.soilType == SoilType.ROCK -> "rock socket: the settlement method covers friction piles in soil"
+                    input.soilModulusEsMpa <= 0.0 && input.allowableSettlementMm <= 0.0 -> "soil modulus Es and allowable settlement are not entered"
+                    input.soilModulusEsMpa <= 0.0 -> "soil modulus Es is not entered"
+                    else -> "allowable settlement is not entered"
+                }
             )
         }
 
