@@ -2672,6 +2672,7 @@
     <string name="check_code_scope">Code scope</string>
     <string name="check_crack_width">Crack Width</string>
     <string name="check_crack_control">Crack Control (fs)</string>
+    <string name="check_service_steel_stress">Service Steel Stress (Crack)</string>
     <string name="design_code_ecp">Egyptian Code</string>
     <string name="design_code_aci">American Code</string>
     <string name="design_code_sbc">Saudi Code</string>
