@@ -2324,8 +2324,12 @@ object ElementDxfDrawings {
         val t = wallThicknessMm
         val tb = baseThicknessMm
         val c = coverMm
-        val x0 = -t / 2.0
-        val x1 = widthMm + t / 2.0
+        // widthMm is the inner clear, which is the dimension the engine designs on (V = L x W x depth
+        // between the inner faces). The walls stand outside it, so the overall width is widthMm + 2t.
+        // Before this the walls were centred on the inner clear: the sheet dimensioned 3602.8 mm of
+        // clear and 4302.8 mm overall for a 3952.8 mm tank, one wall thickness short on each side.
+        val x0 = -t
+        val x1 = widthMm + t
         val totalH = tb + heightMm
         val big = maxOf(x1 - x0, totalH)
         val r = (big * 0.018).coerceIn(25.0, 90.0)
@@ -2373,7 +2377,7 @@ object ElementDxfDrawings {
 
         if (showDims) {
             ex.addDimensionH(x0, x0 + t, -dim, fmt(t), offset = dim)
-            ex.addDimensionH(x0 + t, x1 - t, -dim, fmt(widthMm - t), offset = dim)
+            ex.addDimensionH(x0 + t, x1 - t, -dim, fmt(widthMm), offset = dim)
             ex.addDimensionH(x1 - t, x1, -dim, fmt(t), offset = dim)
             ex.addDimensionH(x0, x1, -dim * 2.4, fmt(x1 - x0), offset = dim * 2.4)
             ex.addDimensionV(0.0, tb, x0 - dim, fmt(tb), offset = dim)
