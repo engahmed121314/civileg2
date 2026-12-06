@@ -32,23 +32,26 @@ class ECPTankFixAuditCTest {
     @Test
     fun rectangularWall_minSteel_isFlexuralMinimumOrFiveBars() {
         // Bending wall: rho_min(t=300) = 0.0015+0.0015*(100/400) = 0.001875 -> 562.5 mm2/m; 5 bars 12 mm = 565.5 mm2/m governs.
-        // (The printed 6-61 tension-member minimum 0.4%/0.8% applies to the hoop steel of the circular wall, tested below.)
+        // (The circular wall takes clause 4-3-2-7 item 1 per face, tested below.)
         val r = engine.calculateTank(6000.0, 4000.0, 3000.0, 2500.0, 30.0, 420.0, TankType.RECTANGULAR_GROUND)
         assertTrue("asRequired=${r.wallReinforcement.astRequired}", r.wallReinforcement.astRequired >= 565.4)
     }
 
     @Test
-    fun circularWall_minSteel_highGrade_is40PerMilleOfGross_printed661() {
-        // fy=400 (high-grade), t = ceil25(max(4000/12, 200)) = 350: asMin = 0.004*1000*350 = 1400 mm2/m
+    fun circularWall_minSteel_isClause4327Item1PerFace() {
+        // t = ceil25(max(4000/12, 200)) = 350: rho_min = 0.0015+0.0015*(150/400) = 0.0020625 -> 721.9 mm2/m per face,
+        // 1443.8 mm2/m for the two faces. Hoop strength for fy=400 is 414.6 mm2/m, so the minimum governs.
         val r = engine.calculateTank(6000.0, 6000.0, 4000.0, 3500.0, 35.0, 400.0, TankType.CIRCULAR_ELEVATED)
-        assertTrue("asRequired=${r.wallReinforcement.astRequired}", r.wallReinforcement.astRequired >= 1400.0)
+        assertTrue("asRequired=${r.wallReinforcement.astRequired}", r.wallReinforcement.astRequired >= 1443.7)
     }
 
     @Test
-    fun circularWall_minSteel_mild_is80PerMilleOfGross_printed661() {
-        // fy=240 (mild), t=350: asMin = 0.008*1000*350 = 2800 mm2/m
+    fun circularWall_minSteel_mild_isTheSameClauseNotTheTensionRule() {
+        // Same thickness, same minimum: the wall minimum is thickness-based now, not the fy-based 0.4%/0.8% tension rule
+        // (that rule was 2800 mm2/m at fy 240; the sourced wall minimum is 1443.8 mm2/m for both faces).
         val r = engine.calculateTank(6000.0, 6000.0, 4000.0, 3500.0, 35.0, 240.0, TankType.CIRCULAR_ELEVATED)
-        assertTrue("asRequired=${r.wallReinforcement.astRequired}", r.wallReinforcement.astRequired >= 2800.0)
+        assertTrue("asRequired=${r.wallReinforcement.astRequired}", r.wallReinforcement.astRequired >= 1443.7)
+        assertTrue("asRequired=${r.wallReinforcement.astRequired}", r.wallReinforcement.astRequired < 2800.0)
     }
 
     @Test
