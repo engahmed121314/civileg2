@@ -262,6 +262,10 @@ class TankViewModel @Inject constructor(
                     "Excavation Depth" to "$excavationDepthM m",
                     "Blinding Thickness" to "$blindingThicknessM m"
                 )
+                // The schedule the export carries, and its total: the steel figure on the PDF is that total, not the
+                // engine's ratio estimate, and the estimate is kept beside it as a record.
+                val bbsEntries = tankBbsEntries()
+                val bbsTotalKg = bbsEntries.sumOf { it.totalWeightKg }.takeIf { bbsEntries.isNotEmpty() }
                 val resultsMap = mutableMapOf(
                     "Capacity" to "${String.format("%.2f", res.capacity)} m³",
                     "Water Pressure" to "${String.format("%.2f", res.waterPressure)} kN/m²",
@@ -271,9 +275,14 @@ class TankViewModel @Inject constructor(
                     "Base Reinforcement" to res.baseReinforcement.barString,
                     "Status" to res.safetyCheck,
                     "Utilization" to String.format("%.2f", res.utilizationRatio),
-                    "Concrete Volume" to "${String.format("%.3f", res.concreteVolume)} m³",
-                    "Steel (indicative ratio, not designed bars)" to "${String.format("%.1f", res.steelWeight)} kg"
+                    "Concrete Volume" to "${String.format("%.3f", res.concreteVolume)} m³"
                 )
+                if (bbsTotalKg != null) {
+                    resultsMap["Steel (bar bending schedule total)"] = "${String.format("%.1f", bbsTotalKg)} kg"
+                    resultsMap["Steel (engine estimate, not the quantity)"] = "${String.format("%.1f", res.steelWeight)} kg"
+                } else {
+                    resultsMap["Steel (indicative ratio, not designed bars)"] = "${String.format("%.1f", res.steelWeight)} kg"
+                }
                 val safetyChecks = res.safetyChecks.map { chk ->
                     GenericSafetyCheck(
                         name = chk.name, calculated = chk.value,
@@ -300,13 +309,14 @@ class TankViewModel @Inject constructor(
                     // The tank bar schedule, from the bars the design chose and cut with the cover the design used.
                     // Rectangular only: the circular hoop/radial layout is not modelled, so a circular tank issues no
                     // schedule rather than a wrong one.
-                    bbsEntries = tankBbsEntries(),
+                    bbsEntries = bbsEntries,
                     // The same cut line the screen prints under the schedule: the PDF is English-only, so the EN twin.
                     bbsNotes = tankBbsNotesEn(),
                     boqRows = BoqEstimator.tankRows(
                         res.concreteVolume, res.steelWeight, res.length, res.width, res.height,
                         "T1", excavationDepthM, blindingThicknessM,
                         isCircular = res.type.name.contains("CIRCULAR"),
+                        scheduleSteelKg = bbsTotalKg,
                         waterproofingAreaM2 = if (res.type.name.contains("UNDERGROUND")) {
                             BoqEstimator.tankWaterproofingArea(
                                 isCircular = res.type.name.contains("CIRCULAR"),
