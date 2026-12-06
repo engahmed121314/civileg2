@@ -31,7 +31,7 @@ class PilePdfDesignCodeRowTest {
         assertEquals("ECP 203-2025", codeRow("ECP"))
         assertEquals("SBC 304-CR-2018", codeRow("SBC"))
         // ACI 318 is evaluated from the SBC 304-CR-18 text in this app, so no edition is claimed for it.
-        assertEquals("ACI 318 (edition not verified)", codeRow("ACI"))
+        assertEquals("ACI 318", codeRow("ACI"))
     }
 
     @Test

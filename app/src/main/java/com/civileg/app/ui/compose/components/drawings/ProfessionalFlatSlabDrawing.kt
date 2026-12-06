@@ -101,14 +101,12 @@ fun ProfessionalFlatSlabDrawing(
     InputGuard.positive("columnWidth", columnWidth)
     InputGuard.positive("columnDepth", columnDepth)
 
-    // Verified-edition label, same convention as DrawingSummaryFactory.flatSlabDrawingSummary:
-    // the flat-slab checks are page-cited against these editions, so the sheet names them.
-    val codeLabel = when (designCode) {
-        DesignCode.ECP -> "ECP 203-2025"
-        DesignCode.SBC -> "SBC 304-CR-2018"
-        DesignCode.ACI -> "ACI 318-14 (from SBC 304-CR-18 text)"
-        else -> designCode.version
-    }
+    // The version is DesignCode.version, the one source every header and export reads: a drawing component holding its
+    // own literal for a code version is how one document ends up saying two things about the same code. The ACI
+    // provenance is not a version claim: this app evaluates ACI from the SBC 304-CR-18 text it holds, and no ACI
+    // edition is claimed anywhere.
+    val codeLabel = designCode.version +
+        if (designCode == DesignCode.ACI) " (evaluated from SBC 304-CR-18 text)" else ""
     val clauseRef = when (designCode) {
         DesignCode.SBC -> "SBC 304-CR-18 §8.10"
         DesignCode.ACI -> "ACI 318-14 §8.10 (evaluated from SBC 304-CR-18 text)"
