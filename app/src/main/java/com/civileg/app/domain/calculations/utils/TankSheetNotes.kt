@@ -34,9 +34,9 @@ object TankSheetNotes {
                 "COVER: ECP 203-2025 TABLE 4-13 (SECTION 3, WATER-RETAINING).",
                 "LIQUID LOAD FACTOR 1.4: ECP 203-2025 EQ 3-3.".takeIf { rectangular },
                 "MIN STEEL PER FACE AND DIRECTION: ECP 203-2025 CL 4-3-4-7 (E-1).".takeIf { rectangular },
-                "MIN STEEL: APP VALUE, ECP 203-2025 CLAUSE NOT LOCATED.".takeIf { !rectangular },
+                "MIN STEEL PER FACE AND DIRECTION: ECP 203-2025 CL 4-3-4-7 (E-1), NOT LESS THAN HALF THE HORIZONTAL TOTAL OF CL 6-2-5-6-2.".takeIf { !rectangular },
                 "CRACK CONTROL BETA-CR: ECP 203-2025 TABLES 4-14 / 4-15.".takeIf { rectangular },
-                "CRACK WIDTH NOT COMPUTED: SERVICE STRESS IS COMPARED WITH THE TABLE 4-15 ALLOWABLE AND A SHORTFALL WARNS ONLY; THE 0.15 mm SECTION 3 WIDTH LIMIT IS NOT EVALUATED.".takeIf { !rectangular }
+                "CRACK WIDTH NOT COMPUTED: THE HOOP IS DESIGNED TO THE TABLE 4-15 SERVICE STRESS ALLOWABLE; THE 0.15 mm SECTION 3 WIDTH LIMIT IS NOT EVALUATED.".takeIf { !rectangular }
             )
             DesignCode.SBC -> listOf(
                 "FLUID LOAD FACTOR 1.4: SBC 304-CR-18 5.3.7(a).",
