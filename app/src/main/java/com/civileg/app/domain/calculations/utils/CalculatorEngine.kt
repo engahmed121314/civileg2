@@ -152,7 +152,13 @@ class CalculatorEngine @Inject constructor(
     }
 
     @Parcelize
-    data class DesignSafetyCheck(val name: String, val value: Double, val limit: Double, val unit: String, val isSafe: Boolean, val notAssessed: Boolean = false) : Parcelable
+    data class DesignSafetyCheck(
+        val name: String, val value: Double, val limit: Double, val unit: String, val isSafe: Boolean,
+        val notAssessed: Boolean = false,
+        /** The sentence that says where the limit comes from, carried from the engine's own check row. The report
+         *  prints it beside a row whose basis is outside the sourced scope. Null when the engine wrote none. */
+        val reference: String? = null
+    ) : Parcelable
 
     @Parcelize
     data class BOQSummary(val concreteM3: Double, val steelKg: Double, val totalCost: Double, val currency: String = "USD") : Parcelable
@@ -3301,7 +3307,13 @@ class CalculatorEngine @Inject constructor(
         )
 
         val checks = res.safetyChecks.map {
-            DesignSafetyCheck(it.name, it.value, it.limit, it.unit, it.isSafe, notAssessed = it.notAssessed)
+            // The engine's own sentence travels with the row: the report prints it for a row it could not assess,
+            // and the screen reads the same field. Dropping it here left the report with no reason to show.
+            DesignSafetyCheck(
+                it.name, it.value, it.limit, it.unit, it.isSafe,
+                notAssessed = it.notAssessed,
+                reference = it.description.ifBlank { null }
+            )
         }
 
         val ref = codeNoteRef(code)
