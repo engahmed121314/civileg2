@@ -391,13 +391,20 @@ class SBCAdvancedColumn : ColumnDesign {
         // where bc = core dimension (b - 2×cover - 2×stirrup)
         val stirrupDia = if (db <= 25.0) 10.0 else 12.0
         val bc = b - 2.0 * cover - 2.0 * stirrupDia // بُعد النواة
+        val hc = h - 2.0 * cover - 2.0 * stirrupDia
         // BUG FIX: compute actual fc' from fcu instead of leaving as 0.0
         val fcPrime = 0.8 * fcu
         val fyt = fy // yield stress of transverse reinforcement
 
-        // Ash/s = 0.3 × bc × (Ag/bc² - 1) × fc' / fyt — قيمة تطبيقية، البند غير مُتحقَّق منه
-        val ashPerSpacing = 0.3 * bc * (Ag / (bc * bc) - 1.0) * fcPrime / fyt
-        codeNotes.add("Ash/s = 0.3×bc×(Ag/bc²-1)×fc'/fyt = ${String.format("%.2f", ashPerSpacing)} mm²/mm — معادلة تطبيقية، البند غير مُتحقَّق منه")
+        // SBC 304-CR-18 الجدول 18.7.5.4، للأعمدة ذات الكانات المستطيلة وعند Pu ≤ 0.3Ag fc' و fc' ≤ 70 MPa:
+        // Ash/sbc هو الأكبر من (أ) 0.3(Ag/Ach − 1)fc'/fyt و (ب) 0.09 fc'/fyt
+        val ach = bc * hc
+        val ashTermA = 0.3 * (Ag / ach - 1.0) * fcPrime / fyt
+        val ashTermB = 0.09 * fcPrime / fyt
+        val ashRatio = maxOf(ashTermA, ashTermB)
+        val ashPerSpacing = bc * ashRatio
+        codeNotes.add("Ash/s = bc × max(0.3(Ag/Ach−1)fc'/fyt, 0.09fc'/fyt) = ${String.format("%.2f", ashPerSpacing)} mm²/mm حسب SBC 304-CR-18 الجدول 18.7.5.4")
+        codeNotes.add("0.3(Ag/Ach−1)fc'/fyt = ${String.format("%.4f", ashTermA)}، 0.09fc'/fyt = ${String.format("%.4f", ashTermB)}")
 
         codeNotes.add("تباعد الكانات في منطقة المفصل اللدن حسب SBC 304-CR-18 البند 18.7.5.3")
         codeNotes.add("s = min(${String.format("%.0f", hingeSpacing.quarterMinDimension)}, ${String.format("%.0f", hingeSpacing.sixBarDiameters)}, ${String.format("%.0f", hingeSpacing.so)}) = ${String.format("%.0f", hoopSpacingHingeZone)} mm")
