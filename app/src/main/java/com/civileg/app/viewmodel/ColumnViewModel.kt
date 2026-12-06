@@ -696,6 +696,14 @@ class ColumnViewModel @Inject constructor(
                         "ECP 203/2025 6-8-1-3 (w) and 6-8-2-2-6 (a), read on the page. Ho is taken along the member axis, " +
                         "${String.format("%.1f", res.axisLengthMm)} mm: 6-4-5-1 defines Ho between the restraining members of a vertical column, and the code does not define it for an inclined axis."
                 }
+                // The lap splice of the longitudinal bar, printed for every column: the length and the clause that
+                // gives it, or the reason no length is reported. It replaces a 60 db constant that no clause gives.
+                res.columnLap?.let { lap ->
+                    resultsMap["Lap splice of the longitudinal bar"] = if (lap.assessed)
+                        "${String.format("%.1f", lap.lengthMm)} mm (${lap.clause})"
+                    else lap.notAssessedReason
+                    resultsMap["Lap splice basis"] = lap.note
+                }
                 res.momentBasisNote?.let { resultsMap["Moment capacity basis"] = it }
                 val safetyChecks = res.safetyChecks.map { chk ->
                     GenericSafetyCheck(
