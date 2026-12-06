@@ -884,7 +884,10 @@ class ECPAdvancedColumn : ColumnDesign {
             endConditions.topCondition.effectiveLengthFactor,
             endConditions.bottomCondition.effectiveLengthFactor
         )
-        notes.add(String.format("معامل الطول الفعال K = %.2f (max of top=%.2f, bottom=%.2f)", 
+        // No ECP 203 clause read here tabulates k by end condition. Taking the larger of the two end factors is this
+        // app's own rule, not a code value, and the note says so rather than implying a clause behind it.
+        notes.add(String.format(
+            "معامل الطول الفعال K = %.2f (max of top=%.2f, bottom=%.2f) - قاعدة التطبيق: لا يوجد بند في ECP 203 يحدد K بحسب ظروف النهايات / the app's rule: no ECP 203 clause read here tabulates K by end condition",
             kFactor,
             endConditions.topCondition.effectiveLengthFactor,
             endConditions.bottomCondition.effectiveLengthFactor

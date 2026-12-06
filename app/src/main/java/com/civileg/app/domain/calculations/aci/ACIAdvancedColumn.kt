@@ -276,6 +276,12 @@ class ACIAdvancedColumn : ColumnDesign {
 
         // For non-sway frames, limit K to [0.5, 1.0]
         // For sway frames, K ≥ 1.0
+        //
+        // OPEN ITEM: both halves of that sentence are this app's own rule. The clause they are supposed to come from
+        // has not been read - no ACI 318 print is in hand - so the numbers stay exactly as they are until someone
+        // reads it. SBC 304-CR-18 6.6.4.4.3, which follows the ACI 318-14 numbering, permits k = 1.0 for nonsway
+        // members and requires at least 1.0 for sway members; that is not the same statement as the clamp below and
+        // does not license changing it.
         val kEffective = if (isSway) {
             max(1.0, kAvg)
         } else {
