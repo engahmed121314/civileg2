@@ -50,4 +50,17 @@ class ACITankHandCheckTest {
         assertFalse(r.hasFailedCheck)
         assertTrue(r.isSafe)
     }
+
+    @Test fun upliftVerdictIsThePrinted09DeadLoad() {
+        // SBC 301 2.3.2 carries the dead load at 0.9 (Eq. 2.3.2-6, -7) against the uplift at its nominal value,
+        // so the limit is 1/0.9 = 1.111 and the row judges. 5 x 5 x 3 m underground: 0.934 < 1.111, a failure.
+        val u = ACITank().calculateTank(5000.0, 5000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.RECTANGULAR_UNDERGROUND)
+            .safetyChecks.first { it.name == "Uplift Safety Factor" }
+        assertEquals(1.0 / 0.9, u.limit, 1e-9)
+        assertFalse(u.notAssessed)
+        assertFalse(u.isSafe)
+        assertEquals(0.934, u.value, 0.01)
+        assertTrue(u.description.contains("SBC 301 2.3.2"))
+    }
+
 }

@@ -103,11 +103,14 @@ class ECPTankHandCheckTest {
     }
 
     @Test fun upliftIsInformationalNotAFailure() {
-        // The 1.25 limit has no printed source: the computed ratio is shown but never passes or fails the tank.
+        // No uplift acceptance limit is located in a printed clause (the old 1.25 was the app's own value), so the
+        // ratio is shown with no limit and no verdict: limit is NaN, the page prints the value alone.
         val res = ECPTank().calculateTank(5000.0, 5000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.RECTANGULAR_UNDERGROUND, true)
         val up = check(res, "Uplift Safety Factor")
         assertTrue(up.notAssessed)
         assertTrue(up.value > 0.0)
+        assertTrue("uplift row carries no limit", up.limit.isNaN())
+        assertFalse(up.isSafe)
         assertFalse(res.hasFailedCheck)
         assertFalse(res.assessmentComplete)
     }

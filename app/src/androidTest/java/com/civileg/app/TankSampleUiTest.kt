@@ -109,7 +109,7 @@ class TankSampleUiTest {
             design("4")
             k.expect("4", "Utilization of assessed checks",
                 "350 mm", "250 mm", "31.4 kN/m²", "9Ø12", "Wall Shear")
-            // The ratio is shown with INFO: its 1.25 limit has no printed source, so the row reports and does not judge.
+            // The ratio is shown with INFO: the ECP print carries no flotation factor, so the row reports and does not judge.
             k.expect("4", "Uplift Safety Factor", "INFO")
         }
         k.step("5-stale-clear") {
