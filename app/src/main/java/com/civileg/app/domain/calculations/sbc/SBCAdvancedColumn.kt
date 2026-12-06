@@ -961,7 +961,7 @@ class SBCAdvancedColumn : ColumnDesign {
      * - ≥ #4 (12mm) للأسياخ #11 (36mm) وأكبر
      *
      * التباعد:
-     * - min(16×db_longitudinal, 48×db_tie, b, h, 300mm)
+     * - min(16×db_longitudinal, 48×db_tie, b, h) — SBC 25.7.2.1 (b) عبر 10.7.6.1.2، بلا حد 300
      * - في منطقة المفصل اللدن: min(d/4, 6×db, 100mm)
      *
      * @param mainBarDiameter قطر السيخ الرئيسي (mm)
@@ -979,13 +979,13 @@ class SBCAdvancedColumn : ColumnDesign {
         // ===== قطر الكانات (SBC 10.7.6.2) =====
         val tiesDiameter = if (mainBarDiameter <= 32.0) 10.0 else 12.0
 
-        // ===== التباعد العادي (SBC 10.7.6.3) =====
+        // ===== التباعد العادي (SBC 25.7.2.1 (b) عبر 10.7.6.1.2) =====
+        // 10.7.6.3 هو موضع أسفل الحلزون وأعلاه، لا تباعد الكانات. البند 25.7.2.1 (b) لا يطبع حدًّا 300.
         val s1 = 16.0 * mainBarDiameter
         val s2 = 48.0 * tiesDiameter
         val s3 = columnWidth
         val s4 = columnDepth
-        val s5 = 300.0
-        val normalSpacing = minOf(s1, s2, s3, s4, s5)
+        val normalSpacing = minOf(s1, s2, s3, s4)
 
         // ===== التباعد في منطقة المفصل اللدن (إذا زلزالي) =====
         val d = columnDepth - SBC_COVER_CORROSIVE - mainBarDiameter / 2.0 - 8.0
@@ -1305,7 +1305,10 @@ class SBCAdvancedColumn : ColumnDesign {
     override fun getMinReinforcementRatio(): Double = 0.01  // SBC 304: 1% (same as ACI 318)
     override fun getMaxReinforcementRatio(): Double = 0.08 // SBC 304: 8%
     override fun getMinSpacing(): Double = 40.0
-    override fun getMaxSpacing(): Double = 300.0            // SBC 10.7.6: min(16db, 48dt, b, h, 300)
+    // SBC 25.7.2.1 (b) puts no cap on tie spacing, and nothing in this class reads this value as a limit.
+    // Returning 300 here would keep the invention alive under another name, so the contract says what the
+    // clause says: there is no constant maximum.
+    override fun getMaxSpacing(): Double = Double.MAX_VALUE
     override fun getMinCover(): Double = SBC_COVER_NORMAL
 }
 

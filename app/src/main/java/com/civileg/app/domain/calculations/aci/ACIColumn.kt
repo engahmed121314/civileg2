@@ -526,9 +526,9 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
         // The former coerceIn(40, 300) is gone. 40 was the 25.2 bar clear-spacing minimum applied to a tie
         // spacing, and it never bound: the 48 tie-diameter condition is 480 mm on a Ø10 tie. getMinSpacing()
         // still governs the bar clear-spacing selection in calculateShearDesign, which is what 25.2 is for.
-        // SBC keeps its 300 until SBC's own chapter 25 is read (its own row).
-        val tiesSpacing = if (sbc) minOf(16 * barDiameter, 48 * tiesDiameter, width, depth, 300.0)
-        else minOf(16 * barDiameter, 48 * tiesDiameter, width, depth)
+        // SBC 304-CR-18 prints the same three conditions in its own 25.7.2.1 (b), reached from 10.7.6.1.2,
+        // and no cap either, so both codes take this one expression.
+        val tiesSpacing = minOf(16 * barDiameter, 48 * tiesDiameter, width, depth)
         
         // Safety check
         val capacity = calculateAxialCapacity(fcu, fy, width, depth, astProvided, loadCombination)
