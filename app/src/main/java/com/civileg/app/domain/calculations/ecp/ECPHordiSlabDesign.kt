@@ -70,6 +70,13 @@ class ECPHordiSlabDesign : HordiSlabDesign {
         // ── InputGuard (ADR-010) — ECP 203 ──
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
+        // ECP 203-2025 Table 4-1 prints grades 240 to 700. Outside them the ductility limit cannot be read,
+        // so the rib is not designed at all: no limit claimed and no verdict printed for a grade the table
+        // does not describe.
+        InputGuard.require(
+            ECP2025FlexureLimits.covers(fy),
+            "fy = ${fy.toInt()} N/mm2 is outside ECP 203-2025 Table 4-1 (240 to 700 N/mm2): the ductility neutral-axis limit cannot be read"
+        )
         InputGuard.positive("ribWidth", ribWidth)
         InputGuard.positive("ribSpacing", ribSpacing)
         InputGuard.positive("totalThickness", totalThickness)
