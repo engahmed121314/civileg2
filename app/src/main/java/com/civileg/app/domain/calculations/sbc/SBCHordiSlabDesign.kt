@@ -306,6 +306,42 @@ class SBCHordiSlabDesign : HordiSlabDesign {
             if (serv.evaluated && !serv.safe) add("Deflection deemed-to-satisfy check failed, SBC 304-CR-2018 Table 9.3.1.1")
         }
 
+        // The checks this engine ran, with their own numbers and clauses, so the review report prints a
+        // table instead of an empty one. A check with no numeric pair (rib geometry against 9.8.1, bar fit)
+        // stays in failedCheckReasons only and is not turned into a row with invented numbers.
+        val safetyChecks = listOf(
+            GenericSafetyCheck(
+                name = "Flexure (rib): Mu <= phi Mn",
+                calculated = designMoment, limit = phiMnFlexure, unit = "kN.m",
+                passed = isFlexureSafe,
+                reference = "SBC 304-CR-2018 21.2.2 and Table 21.2.2 (phi from the strain state)"
+            ),
+            GenericSafetyCheck(
+                name = "Shear (rib, concrete only): Vu <= phi Vc",
+                calculated = designShear, limit = phiVc, unit = "kN",
+                passed = isShearSafe,
+                reference = "SBC 304-CR-2018 22.5.6.1 at Nu = 0 with the 9.8.1.5 joist factor, phi 0.75 (Table 21.2.1 b)"
+            ),
+            GenericSafetyCheck(
+                name = "Main steel area (rib)",
+                calculated = asProvided, limit = asRequired, unit = "mm2",
+                passed = asProvided >= asRequired,
+                reference = "SBC 304-CR-2018 9.6.1.2 minimum steel, 22.2 flexural strength"
+            ),
+            GenericSafetyCheck(
+                name = "Cover to links",
+                calculated = coverMm, limit = COVER_MIN_JOIST, unit = "mm",
+                passed = coverOk,
+                reference = "SBC 304-CR-2018 Table 20.6.1.3.1 joist minimum"
+            ),
+            GenericSafetyCheck(
+                name = "Slab over ribs (topping)",
+                calculated = toppingThickness, limit = minTopping, unit = "mm",
+                passed = toppingOk,
+                reference = "SBC 304-CR-2018 9.8.3.1"
+            )
+        )
+
         return SlabDesignResult(
             requiredReinforcement = asRequired,
             providedReinforcement = asProvided,
@@ -324,6 +360,7 @@ class SBCHordiSlabDesign : HordiSlabDesign {
             serviceabilityCodeAcceptance = serv.assessed, // false here: the beam table applied to a joist is not a code acceptance
             assessedFailure = !(isGeometrySafe && coverOk && toppingOk && ribLayoutOk && discriminant > 0 && isShearSafe && isFlexureSafe && rhoFinal <= rhoBal * 1.5) || (serv.evaluated && !serv.safe),
             failedCheckReasons = failedCheckReasons,
+            safetyChecks = safetyChecks,
             utilizationIsFailureMarker = !(RnBal > 0), // the 2.0 fallback, no measured ratio
             utilizationMarkerCheck = if (!(RnBal > 0)) "balanced-section strength ratio not formed (SBC 304-CR-2018 balanced reinforcement, input outside the computed range)" else null
         )

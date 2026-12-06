@@ -225,6 +225,42 @@ class ACIJoistSlab : HordiSlabDesign {
             if (serv.evaluated && !serv.safe) addAll(servWarnings)
         }
 
+        // The checks this engine ran, with their own numbers and clauses, so the review report prints a
+        // table instead of an empty one. Rib geometry and bar fit have no numeric pair here and stay in
+        // failedCheckReasons only.
+        val safetyChecks = listOf(
+            GenericSafetyCheck(
+                name = "Flexure (rib): Mu <= phi Mn",
+                calculated = designMoment, limit = phiMnFlexure, unit = "kN.m",
+                passed = isFlexureSafe,
+                reference = "ACI 318M-14 21.2.2 and Table 21.2.2 (phi from the strain state)"
+            ),
+            GenericSafetyCheck(
+                name = "Shear (rib, concrete only): Vu <= phi Vc",
+                calculated = designShear, limit = phiVc, unit = "kN",
+                passed = isShearSafe,
+                reference = "ACI 318M-14 22.5.5.1 at Nu = 0 with the 9.8.1.5 joist factor, phi 0.75 (Table 21.2.1 b)"
+            ),
+            GenericSafetyCheck(
+                name = "Main steel area (rib)",
+                calculated = asProvided, limit = astRequired, unit = "mm2",
+                passed = asProvided >= astRequired,
+                reference = "ACI 318M-14 9.6.1.2 minimum steel, 22.2 flexural strength"
+            ),
+            GenericSafetyCheck(
+                name = "Cover to links",
+                calculated = coverMm, limit = COVER_MIN_JOIST, unit = "mm",
+                passed = coverOk,
+                reference = "ACI 318M-14 Table 20.6.1.3.1 joist minimum"
+            ),
+            GenericSafetyCheck(
+                name = "Slab over ribs (topping)",
+                calculated = toppingThickness, limit = minTopping, unit = "mm",
+                passed = toppingOk,
+                reference = "ACI 318M-14 9.8.3.1"
+            )
+        )
+
         return SlabDesignResult(
             requiredReinforcement = astRequired,
             providedReinforcement = asProvided,
@@ -249,7 +285,8 @@ class ACIJoistSlab : HordiSlabDesign {
             serviceabilityAssessed = serv.evaluated, // the l/h ratio was computed
             serviceabilityCodeAcceptance = serv.assessed, // false here: the beam table applied to a joist is not a code acceptance
             assessedFailure = !isGeometrySafe || !coverOk || !toppingOk || asProvided < astRequired || !isFlexureSafe || !isShearSafe || (serv.evaluated && !serv.safe),
-            failedCheckReasons = failedCheckReasons
+            failedCheckReasons = failedCheckReasons,
+            safetyChecks = safetyChecks
         )
     }
 }
