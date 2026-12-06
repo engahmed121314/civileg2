@@ -3179,22 +3179,40 @@ object ElementDxfDrawings {
         topGap: Double = 0.0,
         titleBelowNotes: Boolean = false
     ) {
-        val th = (maxOf(widthMm, heightMm * 1.2) / 95.0).coerceIn(15.0, 150.0)
+        // Text base: the sheet width, not the element height. A tall detail (a footing with its starter detail is
+        // 8 m high) used to inflate every label to 120 mm, which grew the notes block to metres of sheet and
+        // shrank the whole drawing on a phone page.
+        val th = (widthMm / 75.0).coerceIn(15.0, 150.0)
         flushDimensionText(th * 0.85)
-        // Wrap each note to the room left of the title block, not to the sheet width. The title block starts at
-        // addSheetFrame's `right - blockWidth`, and a note that wraps to 60% of the width runs into it on any sheet
-        // whose block is 55% wide: the steel I-section sheet had a warning line printed across the title block and
-        // the "ALL DIMENSIONS IN MILLIMETRES" note printed over a warning. Both come from this number.
+        // Three regions, one sheet: the drawing (everything already drawn), the notes band under it, and the
+        // title block at the bottom. Each owns its own space, so nothing is laid over anything else.
+        //
+        // Notes column: it ends at the title block's real left edge (addSheetFrame puts the block at
+        // widthMm + pad - blockWidth) and wraps at a glyph factor 10% wider than the 0.62 the rest of the sheet
+        // assumes, so a note carrying an ECP or ACI clause number cannot print into the block or past the border.
         val pad = (maxOf(widthMm, heightMm) * 0.08).coerceIn(40.0, 260.0)
         val blockWidth = (widthMm * 0.55).coerceIn(150.0, 2100.0)
-        val notesRight = widthMm + pad - blockWidth   // the title block's left edge, as addSheetFrame places it
-        val maxChars = ((minOf(widthMm * 0.6, notesRight * 0.97)) / (th * 0.7 * 0.62)).toInt().coerceAtLeast(24)
+        val blockH = blockWidth * 0.28
+        val blockLeft = widthMm + pad - blockWidth
+        // The notes sit in their own band above the title block, so they may use the full sheet width; only the
+        // block at the bottom limits them. Wrapping them into the 45% column beside the block is what made the
+        // footing sheet metres tall and its text unreadable on a phone page.
+        val noteTextH = th * 0.78
+        val notePitch = th * 1.45
+        val notesWidth = (widthMm + pad * 0.55).coerceAtLeast(widthMm * 0.5)
+        val maxChars = (notesWidth / (noteTextH * 0.68)).toInt().coerceAtLeast(24)
         val wrapped = summaryLines.flatMap { wrapNoteLine(it, maxChars) }
-        val blockH = (widthMm * 0.55).coerceIn(150.0, 2100.0) * 0.28
-        val room = pad + blockH + 40.0
-        val needed = th * 2.0 + topGap + th * 1.8 + wrapped.size * th * 1.3 + th
-        // titleBelowNotes: the title block and its two small lines (up to 1.35 x block height above its bottom) sit entirely below the notes.
-        val extra = if (titleBelowNotes) maxOf(0.0, needed + blockH * 0.35 - pad - 40.0) else maxOf(0.0, needed - room)
+        // Notes band: it starts under the lowest line already drawn, not under y = 0, because the soil hatch,
+        // the pressure diagram and its label run below the element.
+        val contentBottom = minOf(0.0, contentMinY())
+        val notesTop = contentBottom - th * 2.0 - topGap
+        val notesHeight = (if (line2.isNotBlank()) th * 1.8 else 0.0) + wrapped.size * notePitch + th * 0.5
+        val notesBottom = notesTop - notesHeight
+        // Title block: its own two captions sit up to 1.25 block heights above it, so the block's top edge has to
+        // clear the last note line by one text line. addSheetFrame puts that top edge at -(pad + 40) - extraBottom,
+        // so the frame grows by exactly what the block would otherwise take from the notes.
+        val blockTopLimit = notesBottom - th - blockH * 0.25
+        val extra = maxOf(0.0, -(pad + 40.0) - blockTopLimit) + (if (titleBelowNotes) blockH * 0.35 else 0.0)
         addSheetFrame(
             contentWidth = widthMm,
             contentHeight = heightMm,
@@ -3203,12 +3221,12 @@ object ElementDxfDrawings {
             scaleText = "AS SHOWN",
             extraBottom = extra
         )
-        var y = -th * 2.0 - topGap
+        var y = notesTop
         if (line2.isNotBlank()) addText(widthMm * 0.55, y, line2, th * 0.8, "TEXT")
         y -= th * 1.8
         wrapped.forEach { line ->
-            addText(0.0, y, line, th * 0.7, "TEXT")
-            y -= th * 1.3
+            addText(0.0, y, line, noteTextH, "TEXT")
+            y -= notePitch
         }
     }
 
