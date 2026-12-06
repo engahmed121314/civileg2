@@ -209,6 +209,7 @@ class BeamViewModel @Inject constructor(
             supportSpacingMm = supportSpacing,
             midSpacingMm = res.stirrups.spacing,
             supportZoneMm = res.stirrups.condensationZoneLength,
+            ldRequiredMm = res.developmentLengthRequired,
             fyMpa = lastFy,
             fcuMpa = lastFcu,
             part = part,

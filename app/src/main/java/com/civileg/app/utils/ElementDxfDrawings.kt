@@ -76,7 +76,9 @@ object ElementDxfDrawings {
      * Beam sheet driven by the calc result: elevation with bottom bars (mark 1), top bars (mark 2) and stirrups (mark 3)
      * in the support and mid-span zones, section A-A with the bars placed in layers and the closed stirrup, mark callouts,
      * bar shapes panel and schedule (the design reference beam detailing, same method as the stair sheet).
-     * Support zone length L/4 and the stirrup tail 10 dia are DERIVED (code page pending); bars are drawn straight, hooks and laps not issued.
+     * Support zone length L/4 and the stirrup tail 10 dia are DERIVED (code page pending); bars are drawn straight and no hook is drawn.
+     * The development length the design stamped is dimensioned at each support ([ldRequiredMm]); a lap is issued only where a bar
+     * exceeds the stock length on the ECP path, and the notes say which case applied.
      */
     fun beamSheet(
         title: String,
@@ -92,7 +94,10 @@ object ElementDxfDrawings {
         supportSpacingMm: Double,
         midSpacingMm: Double,
         reviewNotes: List<String> = emptyList(),
+        /** Stirrup condensation zone at each support, mm. It is a stirrup length, not an anchorage: the Ld is [ldRequiredMm]. */
         supportZoneMm: Double = 0.0,
+        /** Development length the design stamped for the bottom bar at each support, mm; 0 draws no Ld dimension. */
+        ldRequiredMm: Double = 0.0,
         fyMpa: Double = 0.0,
         fcuMpa: Double = 0.0,
         part: BeamSheetPart = BeamSheetPart.ALL,
@@ -130,6 +135,14 @@ object ElementDxfDrawings {
         if (topCount > 0 && topDiaMm > 0.0) {
             val yt = elevY + depthMm - inset - topDiaMm / 2.0
             ex.addLine2D(coverMm, yt, spanMm - coverMm, yt, "0_REBAR_TOP")
+        }
+        if (ldRequiredMm > 0.0) {
+            // The design's Ld, dimensioned from each bar end along the bar. It is the design's number, not a length this
+            // writer computes: the sheet states the design, it does not do the design.
+            val ldTo = (coverMm + ldRequiredMm).coerceAtMost(spanMm / 2.0)
+            ex.addDimensionH(coverMm, ldTo, yb - 140.0, "", offset = 60.0)
+            ex.addDimensionH(spanMm - ldTo, spanMm - coverMm, yb - 140.0, "", offset = 60.0)
+            ex.addText(coverMm, yb - 300.0, "Ld = ${fmt(ldRequiredMm)} mm at each support", maxOf(r * 0.75, spanMm / 130.0), "TEXT")
         }
         if (bent != null) {
             // Mark 4: each bent bar leaves the bottom layer, rises at the code angle to the top bar level and runs on over the support.
@@ -316,7 +329,11 @@ object ElementDxfDrawings {
         if (part == BeamSheetPart.ALL || part == BeamSheetPart.REBAR) barShapesPanel(ex, panelLeft, sheetH, panelW, sheetH, shapes, "BAR SHAPES")
         val termNotes = ArrayList<String>()
         termNotes += "Bar termination: all ${bottomCount} bottom bars run the full length into the supports, more than the one third (simple support) or one fourth (other support) of the positive bars that must enter the support at least 150 mm, SBC 304-CR-2018 9.7.3.8.1-2: OK"
-        termNotes += "Anchorage at the support face: required development length NOT COMPUTED on this sheet (the design code is not known here and the concrete input is cube strength fcu" + (if (fcuMpa > 0.0) " = ${fmt(fcuMpa)} MPa" else "") + "); the support must provide the code development length"
+        termNotes += if (ldRequiredMm > 0.0) {
+            "Anchorage at the support face: Ld = ${fmt(ldRequiredMm)} mm, the length the design used (ECP 203-2017 4-5-2-4-1, Eq [4-6G]; the equation value rounded up to the next 50 mm), dimensioned at each support"
+        } else {
+            "Anchorage at the support face: the selected code path stamped no development length, so this sheet states none; the support must provide the code development length"
+        }
         if (ecpLaps) {
             val lap1 = Detailing.lapEcp(bottomDiaMm, fyMpa, fcuMpa, false)
             termNotes += "Bar schedule (ECP 203-2025 4-2-5-4-4-1): lap = 1.3 x lb, bottom dia ${fmt(bottomDiaMm)} = ${fmt(lap1)} mm" +
@@ -324,7 +341,7 @@ object ElementDxfDrawings {
                 (if (split1 == null && split2 == null) "; every bar fits the ${fmt(Detailing.STOCK_MM)} mm stock length, no splice added" else "; bars over ${fmt(Detailing.STOCK_MM)} mm are split with this lap and the cut length includes it")
             if (bottomDiaMm > 32.0 || (topCount > 0 && topDiaMm > 32.0)) termNotes += "ECP: bars over 32 mm may not be lap spliced; use couplers or welding (not drawn)"
         } else {
-            termNotes += "Bar schedule: lap length not included, cut lengths are the drawn bar length (lap splices NOT COMPUTED)"
+            termNotes += "Bar schedule: this code path issues no lap splice, so cut lengths are the drawn bar length and no bar longer than the ${fmt(Detailing.STOCK_MM)} mm stock is scheduled"
         }
         if (topCount > 0) termNotes += "Top bars are drawn full length with no cut-off, so the extension past the cut-off of the greater of d and 12 db (9.7.3.3) does not arise; curtailment over the supports is not drawn, the calc gives one top area (conservative)"
         if (stirrupLegs > 2) termNotes += "Mark 3 is the outer closed stirrup of a $stirrupLegs-leg stirrup. Mark 4 is the ${stirrupLegs - 2} internal leg(s) of each stirrup, scheduled as straight bars of clear height h - 2 x cover, $internalLegCount in total (${stirrupLegs - 2} x ${nSup + nMid} stirrups); no hooks or bends are included in mark 4, the detailer adds them"

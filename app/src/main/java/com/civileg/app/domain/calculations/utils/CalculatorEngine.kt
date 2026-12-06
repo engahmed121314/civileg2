@@ -194,7 +194,9 @@ class CalculatorEngine @Inject constructor(
         val shearCodeReview: @RawValue BeamShearCodeReview.Review? = null,
         val codeAcceptanceComplete: Boolean = false,
         /** Bent-up bars of a simply supported beam, placed by code rules; stirrups above are NOT reduced for them. */
-        val bentUp: com.civileg.app.domain.calculations.beam.BeamBentUpBars.Result? = null
+        val bentUp: com.civileg.app.domain.calculations.beam.BeamBentUpBars.Result? = null,
+        /** Development length the design used for the bottom bar at each support, mm; 0 when the code path stamped none. */
+        val developmentLengthRequired: Double = 0.0
     ) : Parcelable
 
     @Parcelize
@@ -2114,6 +2116,12 @@ class CalculatorEngine @Inject constructor(
             } else null
         } else com.civileg.app.domain.calculations.beam.BeamBentUpBars.notApplicable("Bent-up bars are placed for a simply supported beam under uniform load only.")
 
+        // The design stamps the development length it used for the bottom bar at each support, so the sheet states that
+        // number instead of computing one of its own (ECP 203-2017 4-5-2-4-1, Eq [4-6G], printed p.49).
+        val developmentLengthBottom = beamEngine.calculateDevelopmentLength(
+            bottomRes.barDiameter, fy, fcu, BarLocation.BOTTOM, CoatingType.UNCOATED
+        )
+
         val steps = listOf(
             CalculationStep(
                 stepNumber = 1, title = "Ultimate Load",
@@ -2195,6 +2203,7 @@ class CalculatorEngine @Inject constructor(
             appliedMoment = mu,
             appliedShear = vu,
             supportType = supportType,
+            developmentLengthRequired = developmentLengthBottom,
             span = span,
             momentCapacity = if (topMoment >= bottomMoment) topCapacity else bottomCapacity,
             shearCapacity = totalShearCapacity,
