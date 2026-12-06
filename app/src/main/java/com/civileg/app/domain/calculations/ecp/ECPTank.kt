@@ -624,7 +624,12 @@ class ECPTank : TankDesign {
      */
     internal fun betaCrTabulated(fy: Double): Boolean = fy == 240.0 || fy == 350.0 || fy == 420.0
 
-    /** betaCr for a tabulated fy only. Any other fy returns 1.0 (no crack-control reduction, indicative: the fy applicability check fails). */
+    /**
+     * betaCr for a tabulated fy only. Any other fy returns 1.0 (no crack-control reduction, indicative: the fy
+     * applicability check fails). A diameter above the largest tabulated one returns NaN, not tabulated: the last
+     * row is the ratio for a bar up to 32 mm, so carrying it over would credit a larger bar with a smaller bar's
+     * ratio. That case is latent today only because the bar list this engine selects from stops at 25 mm.
+     */
     internal fun betaCr(dia: Double, fy: Double): Double {
         val rows: List<Pair<Double, Double>> = when (fy) {
             240.0 -> listOf(16.0 to 1.00, 20.0 to 0.84, 32.0 to 0.69)
@@ -632,7 +637,7 @@ class ECPTank : TankDesign {
             420.0 -> listOf(10.0 to 0.92, 12.0 to 0.83, 18.0 to 0.75, 22.0 to 0.67, 25.0 to 0.58, 32.0 to 0.50)
             else -> return 1.0
         }
-        return (rows.firstOrNull { it.first >= dia } ?: rows.last()).second
+        return (rows.firstOrNull { it.first >= dia } ?: return Double.NaN).second
     }
 
     internal class FlexureDesign(
