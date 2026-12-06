@@ -109,7 +109,28 @@ object BeamDesignEngine {
 
         // ===== SECTION 3: STRUCTURAL ANALYSIS (BMD/SFD) =====
         stepNum++
-        val analysis = analyzeBeam(span, wu, supportType)
+        val analysis = try {
+            analyzeBeam(span, wu, supportType)
+        } catch (refusal: IllegalArgumentException) {
+            // No analysis means no design: return the refusal instead of a beam the user does not have.
+            return BeamDesignResult(
+                beamWidth = b,
+                beamDepth = h,
+                span = span,
+                clearSpan = clearSpan,
+                effectiveDepth = d,
+                fcu = fcu,
+                fy = fy,
+                deadLoad = deadLoad,
+                liveLoad = liveLoad,
+                designCode = code,
+                supportType = supportType,
+                sectionType = "RECTANGULAR",
+                isSafe = false,
+                warnings = listOf(refusal.message ?: "Unknown support type '$supportType'"),
+                calculationSteps = steps.toList()
+            )
+        }
         val mu = analysis.maxMoment
         val vu = analysis.maxShear
 
@@ -405,17 +426,10 @@ object BeamDesignEngine {
                     midspanMoment = mu * 0.25
                 )
             }
-            else -> {
-                val mu = wu * span * span / 8.0
-                val vu = wu * span / 2.0
-                AnalysisResult(
-                    maxMoment = mu, maxMomentPos = mu, maxMomentNeg = 0.0,
-                    maxShear = vu, shearLeft = vu, shearRight = -vu,
-                    reactionLeft = vu, reactionRight = vu,
-                    shearAtD = vu, zeroShearLocation = span / 2.0,
-                    midspanMoment = mu
-                )
-            }
+            else -> throw IllegalArgumentException(
+                "Unknown support type '$supportType' - supported: SS, SIMPLY_SUPPORTED, FF, FIXED_FIXED, " +
+                        "FH, FIXED_HINGED, CANTILEVER / نوع استناد غير معروف: '$supportType'"
+            )
         }
     }
 
