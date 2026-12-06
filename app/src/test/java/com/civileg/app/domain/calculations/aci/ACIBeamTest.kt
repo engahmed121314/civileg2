@@ -200,6 +200,56 @@ class ACIBeamTest {
     }
 
     // ══════════════════════════════════════════════════════════════════════
+    // 4b. Shear — Table 9.7.6.2.2, maximum spacing by row
+    // ══════════════════════════════════════════════════════════════════════
+    // SBC 304-CR-18, Table 9.7.6.2.2 (printed page 75), maximum spacing of shear reinforcement for a
+    // nonprestressed beam: Vs <= 0.33 sqrt(fc') bw d gives the lesser of d/2 and 600 mm; above it, the
+    // lesser of d/4 and 300 mm. fc' = 0.8 fcu, so fcu 30 is fc' 24 and sqrt(fc') = 4.899.
+
+    @Test
+    fun calculateShear_table97622Row1_noStirrupsNeededAtDeepDepth_getsThe600Ceiling() {
+        // b = 300, d = 1300, fcu 30: Vc = 0.17 * 4.899 * 300 * 1300 = 324.8 kN, phi*Vc = 243.6 kN.
+        // Vu = 100 kN is under phi*Vc/2 = 121.8 kN, so no stirrups are required and Vs = 0: row 1.
+        // The lesser of d/2 = 650 and 600 is 600. A flat 300 is row 2's number.
+        val result = beam.calculateShearReinforcement(
+            30.0, 420.0, 300.0, 1300.0, 100.0, 0.0, LoadCombination.DEAD_LIVE
+        )
+        assertEquals("row 1 of Table 9.7.6.2.2 permits 600 mm", 600.0, result.stirrupSpacing, 0.5)
+    }
+
+    @Test
+    fun calculateShear_table97622Row1_halfTheDepthBelow600_getsTheDepthLimit() {
+        // b = 300, d = 700, fcu 30: Vc = 174.9 kN, phi*Vc = 131.2 kN, half of it 65.6 kN. Vu = 50 kN needs
+        // no stirrups. Row 1 is the lesser of d/2 = 350 and 600, so the depth governs, not the ceiling.
+        val result = beam.calculateShearReinforcement(
+            30.0, 420.0, 300.0, 700.0, 50.0, 0.0, LoadCombination.DEAD_LIVE
+        )
+        assertEquals("row 1: d/2 governs below the 600 ceiling", 350.0, result.stirrupSpacing, 0.5)
+    }
+
+    @Test
+    fun calculateShear_table97622Row1_minimumStirrupsDeepBeam_isNotHeldAt300() {
+        // b = 300, d = 1300, Vu = 200 kN: above phi*Vc/2 = 121.8 so Av,min applies, still under
+        // phi*Vc = 243.6 so Vs = 0 and the beam is in row 1. Av,min/s = max(0.062*4.899*300/420,
+        // 0.35*300/420) = 250 mm2/m; 2 legs of 10 mm are 157.1 mm2, so the steel allows 628 mm and the
+        // table's 600 is what governs.
+        val result = beam.calculateShearReinforcement(
+            30.0, 420.0, 300.0, 1300.0, 200.0, 0.0, LoadCombination.DEAD_LIVE
+        )
+        assertEquals("row 1 caps the steel's 628 mm at 600", 600.0, result.stirrupSpacing, 0.5)
+    }
+
+    @Test
+    fun calculateShear_table97622Row2_aboveTheThreshold_theSpacingIsAQuarterOfTheDepth() {
+        // b = 300, d = 300, fcu 30: phi*Vc = 56.2 kN, and 0.33*sqrt(fc')*bw*d = 145.5 kN. Vu = 180 kN
+        // gives Vs = (180 - 56.2)/0.75 = 165.0 kN, above the threshold, so row 2 applies: the lesser of
+        // d/4 = 75 and 300, which is 75. The steel alone would allow 120 mm, so the row is what binds.
+        val result = beam.calculateShearReinforcement(
+            30.0, 420.0, 300.0, 300.0, 180.0, 0.0, LoadCombination.DEAD_LIVE
+        )
+        assertEquals("row 2: d/4 governs above the threshold", 75.0, result.stirrupSpacing, 0.5)
+    }
+    // ══════════════════════════════════════════════════════════════════════
     // 5. Shear — InputGuard validation
     // ══════════════════════════════════════════════════════════════════════
 
