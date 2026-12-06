@@ -129,4 +129,32 @@ class DxfLayoutLintTest {
         assertEquals(50.0, box.y0, 1e-9); assertEquals(50.0 + 4 * 0.62 * 20.0, box.y1, 1e-9)
         assertEquals(3, DxfLayoutLint.glyphCount("%%c16"))
     }
+
+    // ---- ASCII-only text: the check the retired Python validator was credited with. ----
+
+    @Test
+    fun nonAsciiGlyphsInSheetTextAreReported() {
+        // DxfExporter spells an Arabic letter it cannot write in ASCII as \U+0645: the file stays
+        // ASCII, the drawing does not. Six escapes are six glyphs a viewer draws as Arabic.
+        val arabic = text(0.0, 0.0, "\\U+0645\\U+0642\\U+0627\\U+0648\\U+0645\\U+0629 30", 50.0)
+        // %%c is the diameter symbol's own spelling and draws one allowed drafting glyph.
+        val diameter = text(0.0, 100.0, "MAIN 4%%c16", 50.0)
+        val issues = DxfLayoutLint.lint(dxf(arabic, diameter))
+        assertEquals(1, issues.size)
+        assertEquals(DxfLayoutLint.Kind.NOT_ASCII, issues[0].kind)
+        assertTrue(issues[0].message.contains("6 character(s) outside ASCII"))
+        assertTrue(issues[0].message.contains("U+0645 at 0"))
+        assertTrue(issues[0].message.contains("U+0629 at 35"))
+    }
+
+    @Test
+    fun aRawNonAsciiCharacterIsReportedAtItsIndex() {
+        // Text that reaches the file without going through DxfExporter.ascii(): the raw character is
+        // reported where it sits, so the message points at the string that produced it.
+        val raw = text(0.0, 0.0, "TIES \u00D816", 50.0)
+        val issues = DxfLayoutLint.lint(dxf(raw))
+        assertEquals(1, issues.size)
+        assertEquals(DxfLayoutLint.Kind.NOT_ASCII, issues[0].kind)
+        assertTrue(issues[0].message.contains("U+00D8 at 5"))
+    }
 }

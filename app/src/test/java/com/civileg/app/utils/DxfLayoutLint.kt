@@ -14,6 +14,10 @@ import kotlin.math.min
  *     title block, title-block text that leaves its block or crosses a title-block line.
  *  3. LINE_CROSSES_TEXT: a dimension line, extension line or callout leader that runs through a
  *     text it does not belong to.
+ *  4. NOT_ASCII: a text that draws a character outside ASCII. DxfExporter spells a drafting symbol
+ *     as %%c / %%d / %%p and anything else it cannot spell as \U+XXXX, so the file's bytes are ASCII
+ *     whatever the input; the escape is what the viewer draws, and \U+0645 draws an Arabic letter.
+ *     The check reads the escapes, and a raw non-ASCII character that reached the file another way.
  *
  * Text size is estimated with the app's own glyph metric: width = characters x 0.62 x height,
  * box height = text height. Rotation 90 turns the box. Boxes are shrunk a little before the tests
@@ -62,7 +66,7 @@ object DxfLayoutLint {
 
     class Parsed(val texts: List<TextItem>, val lines: List<Seg>, val circles: List<Circle>, val polys: List<Poly>)
 
-    enum class Kind { OVERLAP, OUTSIDE_SHEET, TITLE_BLOCK, LINE_CROSSES_TEXT }
+    enum class Kind { OVERLAP, OUTSIDE_SHEET, TITLE_BLOCK, LINE_CROSSES_TEXT, NOT_ASCII }
 
     data class Issue(val kind: Kind, val message: String) {
         override fun toString(): String = "${kind.name}: $message"
@@ -80,6 +84,36 @@ object DxfLayoutLint {
         s = s.replace(Regex("%%[cdpCDP]"), "#")
         s = s.replace(Regex("\\\\U\\+[0-9A-Fa-f]{4}"), "#")
         return s.length
+    }
+
+    private val UNICODE_ESCAPE = Regex("\\\\[Uu]\\+([0-9A-Fa-f]{4})")
+
+    /**
+     * Every glyph of [value] that is not ASCII, as `U+XXXX at N`, N being its index in the entity's
+     * text; empty when the whole text is ASCII. %%c, %%d and %%p each draw one drafting symbol and
+     * pass because their spelling is ASCII. A \U+XXXX escape draws the code point it names: it passes
+     * only when that point is printable ASCII. Any other character is one no ASCII sheet may draw.
+     */
+    fun nonAscii(value: String): List<String> {
+        val out = ArrayList<String>()
+        var i = 0
+        while (i < value.length) {
+            val m = if (value[i] == '\\') UNICODE_ESCAPE.find(value, i) else null
+            if (m != null && m.range.first == i) {
+                val code = m.groupValues[1].toInt(16)
+                if (code < 0x20 || code > 0x7E) {
+                    out += "U+" + m.groupValues[1].uppercase(java.util.Locale.US) + " at " + i
+                }
+                i = m.range.last + 1
+                continue
+            }
+            val c = value[i]
+            if (c.code < 0x20 || c.code > 0x7E) {
+                out += String.format(java.util.Locale.US, "U+%04X at %d", c.code, i)
+            }
+            i++
+        }
+        return out
     }
 
     fun textBox(x: Double, y: Double, text: String, height: Double, rotation: Double): Box {
@@ -283,6 +317,16 @@ object DxfLayoutLint {
                 }
             }
         }
+        // 4. Glyphs the sheet cannot draw. DxfExporter.ascii() keeps the bytes ASCII, so what is left
+        //    to read is the escapes: a \U+XXXX escape is a character the viewer draws, not an ASCII
+        //    string, and a raw character means text reached the file without going through ascii().
+        for (t in texts) {
+            val outside = nonAscii(t.text)
+            if (outside.isNotEmpty()) {
+                issues += Issue(Kind.NOT_ASCII, "${t.describe()} draws ${outside.size} character(s) outside ASCII: ${outside.joinToString(", ")}")
+            }
+        }
+
         return issues
     }
 
