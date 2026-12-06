@@ -200,6 +200,14 @@ android {
         }
     }
 
+    // The sample harness lives in androidTest, which the JVM unit tests cannot compile against. The reach
+    // predicate is shared: one file, compiled into both test compilations, so app/src/test asserts the exact
+    // rule SampleKit applies without a device.
+    sourceSets {
+        getByName("test").java.srcDir("src/harnessTest/java")
+        getByName("androidTest").java.srcDir("src/harnessTest/java")
+    }
+
     // Lint configuration for Play Store compliance
     lint {
         abortOnError = true
