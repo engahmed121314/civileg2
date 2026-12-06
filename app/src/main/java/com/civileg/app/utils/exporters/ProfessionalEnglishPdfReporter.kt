@@ -758,10 +758,18 @@ object ProfessionalEnglishPdfReporter {
     }
 
     private fun addBbsSection(document: Document, rows: List<BbsRow>, incompleteReview: Boolean = false, bbsNotes: List<String> = emptyList()) {
-        if (rows.isEmpty()) return
+        // No rows: print the reason no schedule is issued rather than nothing, so the PDF says what the page says.
+        if (rows.isEmpty() && bbsNotes.isEmpty()) return
         document.add(AreaBreak())
         document.add(sectionTitle(if (incompleteReview) "6. Partial Bar Review Schedule" else "6. Bar Bending Schedule"))
         document.add(separator())
+        if (rows.isEmpty()) {
+            bbsNotes.forEach { note ->
+                document.add(Paragraph().add(text(note, createPdfFont(), 9f, SECONDARY)))
+            }
+            document.add(emptyLine())
+            return
+        }
 
         val table = Table(UnitValue.createPercentArray(floatArrayOf(12f, 12f, 9f, 9f, 9f, 20f, 14f, 15f)))
             .useAllAvailableWidth()
@@ -1002,7 +1010,7 @@ object ProfessionalEnglishPdfReporter {
             // Keep the diagnostic capture and quantity table as separate readable pages.
             if(config.includeDiagnosticDrawing && drawingBitmap != null && boqRows.isNotEmpty()) document.add(AreaBreak())
             // 7. Bill of Quantities
-            addBoqSection(document, boqRows, config.incompleteReview, if (bbsRows.isEmpty()) 6 else 7)
+            addBoqSection(document, boqRows, config.incompleteReview, if (bbsRows.isEmpty() && config.bbsNotes.isEmpty()) 6 else 7)
 
             // 8. Site Photographs (optional)
             addPhotoGallery(document, photos)

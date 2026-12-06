@@ -666,6 +666,33 @@ object BbsGenerator {
         )
     }
 
+    /**
+     * Why this tank issues no bar schedule, as the lines the page, the PDF and the DXF print in the table's place,
+     * or an empty list when a schedule is issued. A tank that shows no schedule and no reason reads as a finished
+     * sheet: the circular base has no two-face model in this app, so its mat cannot be scheduled, and a wall-only
+     * schedule is not issued in its place. The circular cover line is the second: the 50 mm used in that design is an
+     * app value, and no clause fixing it was located in the references held.
+     */
+    fun tankBbsRefusalNotes(result: TankResult, arabic: Boolean): List<String> {
+        if (result.type.name.contains("CIRCULAR")) {
+            return if (arabic) listOf(
+                "لا يصدر جدول قص وثني حديد لهذا الخزان: القاعدة الدائرية ليس لها نموذج بوجهين في هذا التطبيق (عزوم قطرية وشعاعية)، فلا يمكن إعداد جدول لحديد القاعدة، ولا يصدر جدول للجدار وحده بدلا منه.",
+                "غطاء 50 مم المستخدم في تصميم الخزان الدائري قيمة تطبيقية، ولم يُعثر في المراجع المتاحة على بند يحدده."
+            ) else listOf(
+                "No bar bending schedule is issued for this tank: the circular base has no two-face model in this app (radial and circumferential moments), so the base mat cannot be scheduled, and a wall-only schedule is not issued in its place.",
+                "The 50 mm cover used in the circular tank design is an app value; no clause fixing it was located in the references held."
+            )
+        }
+        val failure = runCatching { generateTankBbs("T1", result, result.coverMm) }.exceptionOrNull()
+            ?: return emptyList()
+        val reason = failure.message?.takeIf { it.isNotBlank() } ?: "the bar schedule could not be generated"
+        return if (arabic) {
+            listOf("لم يصدر جدول قص وثني حديد لهذا الخزان، والسبب: $reason")
+        } else {
+            listOf("No bar bending schedule is issued for this tank: $reason")
+        }
+    }
+
     /** The base bars' end allowance: it used to be 9d, and the note says so and why it changed. */
     private fun baseEndLine(result: TankResult, bondMultiple: Double): String {
         val where = if (result.code == DesignCode.ECP && !ECPBondLength.tensionMultiple(result.fcu, result.fy).isNaN()) {
