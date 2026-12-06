@@ -1432,9 +1432,16 @@ object ElementDxfDrawings {
         coverMm: Double,
         columns: List<Triple<Double, Double, Pair<Double, Double>>>, // x, y, (width along x, depth along y)
         bands: List<RaftBand>,
-        notes: List<String>
+        notes: List<String>,
+        /**
+         * Which block the sheet draws: 0 all (the full sheet), 1 plan, 2 section along the first X band, 3 section
+         * along the first Y band, 4 reinforcement detailing. A single view is laid out from the origin with its own
+         * frame, so it fits the card like the full sheet. Only the full sheet carries the complete notes list.
+         */
+        view: Int = 0
     ): DxfDrawable = DxfDrawable { ex ->
         require(widthMm > 0 && lengthMm > 0 && thicknessMm > 0)
+        require(view in 0..4) { "view: 0 all, 1 plan, 2 section X, 3 section Y, 4 detailing (got $view)" }
         val th = (maxOf(widthMm, lengthMm) / 95.0).coerceIn(30.0, 150.0)
         val stub = 600.0
         val xBands = bands.filter { it.alongX }
@@ -1443,16 +1450,26 @@ object ElementDxfDrawings {
         val markOf = HashMap<String, Int>()
         var nextMark = 1
         (xBands + yBands).forEach { b -> markOf[b.tag + "B"] = nextMark++; markOf[b.tag + "T"] = nextMark++ }
-        val secXY = lengthMm + th * 8.0
-        val secYY = secXY + thicknessMm + stub + th * 6.0
+        val secXY = if (view == 2) th * 6.0 else lengthMm + th * 8.0
+        val secYY = if (view == 3) th * 6.0 else secXY + thicknessMm + stub + th * 6.0
         val panelLeft = widthMm + th * 4.0
         val panelW = (maxOf(widthMm, lengthMm) * 0.35).coerceIn(1800.0, 4200.0)
         val sheetH = secYY + thicknessMm + stub + th * 5.0
         val sheetW = panelLeft + panelW
-        ex.sheetFrame(sheetW, sheetH)
+        val showPlan = view == 0 || view == 1
+        val showPanel = view == 0 || view == 4
+        // Frame per view: the content box is what that view draws, measured from the origin.
+        val frameW = when (view) { 0 -> sheetW; 1 -> widthMm + th * 4.0; 2 -> widthMm + th * 4.0; 3 -> lengthMm + th * 4.0; else -> panelW }
+        val frameH = when (view) {
+            0, 4 -> sheetH
+            1 -> lengthMm + th * 5.0
+            2 -> secXY + thicknessMm + stub + th * 4.0
+            else -> secYY + thicknessMm + stub + th * 4.0
+        }
+        ex.sheetFrame(frameW, frameH)
 
         // SECTION along the first X band: its bars run with the section; the Y bands' bottom bars cross it as dots (inner layer).
-        xBands.firstOrNull()?.let { xb ->
+        if (view == 0 || view == 2) xBands.firstOrNull()?.let { xb ->
             ex.addText(0.0, secXY + thicknessMm + stub + th * 1.5, "SECTION ${xb.tag} (ALONG X)", th * 1.1, "TEXT")
             ex.rect(0.0, secXY, widthMm, thicknessMm, "FOOTINGS")
             columns.filter { it.second >= xb.startMm && it.second <= xb.startMm + xb.widthMm }.forEach { c ->
@@ -1476,7 +1493,7 @@ object ElementDxfDrawings {
         }
 
         // SECTION along the first Y band, mirrored.
-        yBands.firstOrNull()?.let { yb ->
+        if (view == 0 || view == 3) yBands.firstOrNull()?.let { yb ->
             ex.addText(0.0, secYY + thicknessMm + stub + th * 1.5, "SECTION ${yb.tag} (ALONG Y)", th * 1.1, "TEXT")
             ex.rect(0.0, secYY, lengthMm, thicknessMm, "FOOTINGS")
             columns.filter { it.first >= yb.startMm && it.first <= yb.startMm + yb.widthMm }.forEach { c ->
@@ -1500,6 +1517,7 @@ object ElementDxfDrawings {
         }
 
         // PLAN: outline, cover, band delimiter lines, numbered columns, bottom bars at true spacing with marks and callouts.
+        if (showPlan) {
         ex.rect(0.0, 0.0, widthMm, lengthMm, "FOOTINGS")
         ex.rect(coverMm, coverMm, widthMm - 2 * coverMm, lengthMm - 2 * coverMm, "REBAR")
         xBands.forEach { b -> if (b.startMm > 0.0) ex.hLine(0.0, b.startMm, widthMm, "AXES") }
@@ -1539,6 +1557,7 @@ object ElementDxfDrawings {
                 ex.addDimensionV(ys[i], ys[i + 1], -dim - th * 4.0, fmt(ys[i + 1] - ys[i]), offset = th * 2.0)
         }
         dimensionOutline(ex, widthMm, lengthMm)
+        }
 
         // REINFORCEMENT DETAILING: straight bars cover to cover, cut lengths as scheduled.
         val xLen = widthMm - 2 * coverMm
@@ -1552,9 +1571,9 @@ object ElementDxfDrawings {
             shapes += BarShape(mark = markOf[b.tag + "B"].toString(), path = listOf(0.0 to 0.0, yLen to 0.0), diameterMm = b.bottom.diaMm, spacingMm = b.bottom.spacingMm, count = b.bottom.count)
             shapes += BarShape(mark = markOf[b.tag + "T"].toString(), path = listOf(0.0 to 0.0, yLen to 0.0), diameterMm = b.top.diaMm, spacingMm = b.top.spacingMm, count = b.top.count)
         }
-        barShapesPanel(ex, panelLeft, sheetH, panelW, sheetH, shapes.filter { it.count > 0 && it.diameterMm > 0.0 }, "REINFORCEMENT DETAILING")
+        if (showPanel) barShapesPanel(ex, if (view == 4) 0.0 else panelLeft, sheetH, panelW, sheetH, shapes.filter { it.count > 0 && it.diameterMm > 0.0 }, "REINFORCEMENT DETAILING")
         // The plan outline dimension hangs below y = 0 with its arrow ticks; the notes start below that band.
-        ex.notes(title, widthMm, sheetH, "${fmt(widthMm)} x ${fmt(lengthMm)} x ${fmt(thicknessMm)} mm", "COVER ${fmt(coverMm)} mm", notes, topGap = (minOf(widthMm, lengthMm) * 0.22).coerceIn(30.0, 180.0))
+        ex.notes(title, if (view == 0) widthMm else frameW, if (view == 0) sheetH else frameH, "${fmt(widthMm)} x ${fmt(lengthMm)} x ${fmt(thicknessMm)} mm", "COVER ${fmt(coverMm)} mm", if (view == 0) notes else notes.take(1), topGap = (minOf(widthMm, lengthMm) * 0.22).coerceIn(30.0, 180.0))
     }
 
     /**

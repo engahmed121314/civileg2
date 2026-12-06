@@ -3556,6 +3556,9 @@
     <string name="rigidity_note_rigid">: تحقق شرط من اشتراطات 6-7-3-2، فتنطبق الطريقة الجاسئة.</string>
     <string name="rigidity_note_not_rigid">: لم يتحقق أي من شرطي 6-7-3-2؛ الشريط مرن ويتطلب 6-7-3-3 تحليلًا على أساس مرن؛ ولا يمكن أن يكون الحكم آمنًا.</string>
     <string name="rigidity_note_pending">: الشرط المتحقق لا يكفي بعد؛ أدخل قيمة التربة الناقصة لاستكمال الفحص (تنطبق الطريقة الجاسئة عند تحقق أي من شرطي 6-7-3-2).</string>
+    <string name="raft_drawing_title">رسم اللبشة</string>
+    <string name="raft_view_section_x">قطاع في اتجاه X</string>
+    <string name="raft_view_section_y">قطاع في اتجاه Y</string>
     <string name="strip_steel">التسليح</string>
     <string name="strip_long_moments">العزوم الطولية</string>
     <string name="strip_transverse">عرضي (سفلي)</string>

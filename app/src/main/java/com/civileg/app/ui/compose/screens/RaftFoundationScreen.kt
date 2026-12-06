@@ -21,6 +21,7 @@ import com.civileg.app.domain.calculations.utils.RaftFormParser
 import com.civileg.app.domain.calculations.utils.RaftFoundationEngine
 import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
 import com.civileg.app.ui.compose.components.drawings.DxfSheetView
+import com.civileg.app.ui.compose.components.drawings.InteractiveDrawingScreen
 import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
@@ -249,9 +250,38 @@ fun RaftFoundationScreen(
                     }
                 }
                 item {
-                    val sheet = remember(res) { viewModel.buildDxfDrawing() }
+                    // Same chrome as the other drawing pages: the dark frame, the toolbar and one tab per view the sheet draws.
+                    // A tab is offered only when the sheet has that block: no X band means no section along X, and so on.
+                    val hasX = res.strips.any { it.axis == RaftFoundationEngine.Axis.X }
+                    val hasY = res.strips.any { it.axis == RaftFoundationEngine.Axis.Y }
+                    val hasBars = res.strips.any { it.bottom.barDiameter > 0.0 || it.top.barDiameter > 0.0 }
+                    val labelAll = stringResource(R.string.drawing_view_all)
+                    val labelPlan = stringResource(R.string.drawing_view_plan)
+                    val labelSecX = stringResource(R.string.raft_view_section_x)
+                    val labelSecY = stringResource(R.string.raft_view_section_y)
+                    val labelBars = stringResource(R.string.view_reinforcement)
+                    // (sheet view id, tab label); ids: 0 all, 1 plan, 2 section X, 3 section Y, 4 detailing
+                    val tabs = listOfNotNull(
+                        0 to labelAll, 1 to labelPlan,
+                        if (hasX) 2 to labelSecX else null,
+                        if (hasY) 3 to labelSecY else null,
+                        if (hasBars) 4 to labelBars else null
+                    )
+                    var tab by remember { mutableStateOf(0) }
+                    val selected = tab.coerceIn(0, tabs.size - 1)
+                    val sheet = remember(res, selected) { viewModel.buildDxfDrawing(tabs[selected].first) }
                     if (sheet != null) {
-                        Box(modifier = Modifier.fillMaxWidth().height(520.dp)) { DxfSheetView(sheet, Modifier.fillMaxSize()) }
+                        InteractiveDrawingScreen(
+                            onExportDxf = { viewModel.exportToDxf(context) },
+                            title = stringResource(R.string.raft_drawing_title),
+                            subtitle = stringResource(R.string.footing_reinforcement_detail),
+                            drawingHeightDp = 520,
+                            viewModes = tabs.map { it.second },
+                            selectedViewMode = selected,
+                            onViewModeChanged = { tab = it },
+                            designCode = res.code,
+                            drawingContent = { DxfSheetView(sheet, Modifier.fillMaxSize()) }
+                        )
                     }
                 }
                 item {
