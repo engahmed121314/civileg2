@@ -2883,6 +2883,8 @@
     <string name="stp_fs_exceeds" formatted="false">Exceeds limit</string>
     <string name="stp_fs_defl_est" formatted="false">Deflection (estimate)</string>
     <string name="lbl_steel_indicative">Steel (indicative ratio, not designed bars)</string>
+    <string name="tank_steel_schedule_total" formatted="false">Steel, bar bending schedule total</string>
+    <string name="tank_steel_estimate_retired" formatted="false">Engine estimate, not the quantity</string>
     <string name="slab_bbs_title">Slab Bar Bending Schedule</string>
     <string name="slab_support_condition">Support system (ECP 203-2025 Table 4-10 and 6-2-1-2-1)</string>
     <string name="slab_sup_unspec">Not declared</string>

@@ -316,6 +316,14 @@ fun TankScreen(
             }
 
             result?.let { res ->
+                // The bar schedule total, or null when this design issues no schedule (a circular base, or a base the
+                // engine records with one mat). The steel row, the BOQ line and the drawing strip read this one number,
+                // so the sheet cannot print two different weights.
+                // Plain Kotlin, no remember: this is the LazyColumn content lambda, which is a LazyListScope receiver
+                // and not a composable scope.
+                val bbsTotalKg = runCatching {
+                    BbsGenerator.generateTankBbs(mark = "T1", result = res, coverMm = res.coverMm)
+                }.getOrDefault(emptyList()).let { e -> e.sumOf { it.totalWeightKg }.takeIf { e.isNotEmpty() } }
                 item { SectionHeader(stringResource(R.string.tank_analysis_results), R.drawable.ic_calculator) }
 
                 // Scope banner: SBC 304-CR-18 1.4.8 excludes tanks/reservoirs, and no ACI 350 reference is verified,
@@ -424,10 +432,23 @@ fun TankScreen(
                             ResultRow(stringResource(R.string.tank_wall_reinforcement), res.wallReinforcement.barString)
                             ResultRow("Wall horizontal / أفقي", res.wallHorizontalBar.barString)
                             ResultRow(stringResource(R.string.lbl_concrete_volume), "${"%.3f".format(res.concreteVolume)} m³")
-                            ResultRow(
-                                stringResource(R.string.lbl_steel_indicative),
-                                "${"%.1f".format(res.steelWeight)} kg (${com.civileg.app.domain.calculations.base.TankSteelEstimate.KG_PER_M3.toInt()} kg/m³ estimate)"
-                            )
+                            if (bbsTotalKg != null) {
+                                // The bars are the quantity: the schedule's total replaces the ratio estimate, and the
+                                // estimate stays on the page as a record of what the engine assumed.
+                                ResultRow(
+                                    stringResource(R.string.tank_steel_schedule_total),
+                                    "${"%.1f".format(bbsTotalKg)} kg"
+                                )
+                                ResultRow(
+                                    stringResource(R.string.tank_steel_estimate_retired),
+                                    "${"%.1f".format(res.steelWeight)} kg (${com.civileg.app.domain.calculations.base.TankSteelEstimate.KG_PER_M3.toInt()} kg/m³ x volume)"
+                                )
+                            } else {
+                                ResultRow(
+                                    stringResource(R.string.lbl_steel_indicative),
+                                    "${"%.1f".format(res.steelWeight)} kg (${com.civileg.app.domain.calculations.base.TankSteelEstimate.KG_PER_M3.toInt()} kg/m³ estimate)"
+                                )
+                            }
                         }
                     }
                 }
@@ -491,6 +512,8 @@ fun TankScreen(
                             res.concreteVolume, res.steelWeight, res.length, res.width, res.height,
                             "T1", viewModel.excavationDepthM, viewModel.blindingThicknessM,
                         isCircular = res.type.name.contains("CIRCULAR"),
+                            // The BOQ steel line is the schedule's total when one is issued, so BOQ and schedule agree.
+                            scheduleSteelKg = bbsTotalKg,
                             waterproofingAreaM2 = if (res.type.name.contains("UNDERGROUND")) {
                                 BoqEstimator.tankWaterproofingArea(
                                     isCircular = res.type.name.contains("CIRCULAR"),
@@ -628,7 +651,7 @@ fun TankScreen(
                                 horizontalRebarSpacing = res.wallHorizontalBar.spacing.toDouble(),
                                 foundationDepth = 0.0, // the old 0.3H soil depth was an invented value the engine never uses
                                 viewMode = selectedViewMode,
-                                resultSummary = tankDrawingSummary(res),
+                                resultSummary = tankDrawingSummary(res, bbsTotalKg),
                                 designCode = res.code,
                                 modifier = Modifier.fillMaxWidth()
                             )
@@ -641,6 +664,11 @@ fun TankScreen(
         }
         // PDF drawing capture area (invisible, renders at viewMode=0)
         result?.let { res ->
+            val bbsTotalKg = remember(res) {
+                runCatching {
+                    BbsGenerator.generateTankBbs(mark = "T1", result = res, coverMm = res.coverMm)
+                }.getOrDefault(emptyList()).let { e -> e.sumOf { it.totalWeightKg }.takeIf { e.isNotEmpty() } }
+            }
             ComposeDrawingCaptureUtil.DrawingCaptureArea(
                 captureLayer = pdfCaptureLayer,
                 widthPx = screenWidthPx,
@@ -661,7 +689,7 @@ fun TankScreen(
                         horizontalRebarSpacing = res.wallHorizontalBar.spacing.toDouble(),
                         foundationDepth = 0.0, // the old 0.3H soil depth was an invented value the engine never uses
                         viewMode = 0,
-                        resultSummary = tankDrawingSummary(res),
+                        resultSummary = tankDrawingSummary(res, bbsTotalKg),
                                 designCode = res.code,
                         modifier = Modifier.fillMaxWidth()
                     )
