@@ -95,7 +95,13 @@ data class FlatSlabResult(
      * Col-strip bottom (X)"). The screen row and the report row print this one string verbatim. Null on engines
      * that do not name a basis.
      */
-    val utilizationBasis: String? = null
+    val utilizationBasis: String? = null,
+    /**
+     * The expression the engine used to size [columnStripTopRebar], written where the bars were chosen: the ECP
+     * K-method lever arm, or the ACI/SBC reinforcement ratio from Rn. The step row prints this instead of composing
+     * a formula. Null on a result saved before this field existed.
+     */
+    val columnStripSteelBasis: String? = null
 )
 
 data class SafetyCheckItem(

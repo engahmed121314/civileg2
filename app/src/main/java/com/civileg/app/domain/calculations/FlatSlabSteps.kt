@@ -25,7 +25,10 @@ fun flatSlabCalculationSteps(
     allowableDeflection: Double,
     deflectionOk: Boolean,
     punchingStuds: Boolean = false,
-    deflectionAssessed: Boolean = true
+    deflectionAssessed: Boolean = true,
+    /** The expression the calling engine sized the column-strip steel with (see FlatSlabResult.columnStripSteelBasis).
+     *  Printed verbatim; null only for a caller that has none, which then prints no formula rather than an invented one. */
+    steelBasis: String? = null
 ): List<CalculationStep> {
     val ref = when (code) {
         DesignCode.ECP -> "ECP 203-2025 (flat slab: Eq 6-18, Table 6-5, punching Eq 4-46/4-47, Table 6-3; deflection §4-3-1)"
@@ -56,7 +59,7 @@ fun flatSlabCalculationSteps(
         ),
         CalculationStep(
             stepNumber = 4, title = "Column Strip Steel",
-            formula = "As = M / (0.87fy·j·d)",
+            formula = steelBasis ?: "",
             formulaWithValues = "As,req,top = ${"%.0f".format(columnStripTopRebar.requiredArea)} mm², As,prov = ${"%.0f".format(columnStripTopRebar.providedArea)} mm²",
             result = "${columnStripTopRebar.bars}Ø${columnStripTopRebar.diameter} @ ${columnStripTopRebar.spacing} mm", unit = "mm²",
             codeReference = ref,

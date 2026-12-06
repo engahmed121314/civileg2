@@ -53,6 +53,11 @@ class ECPFlatSlab : FlatSlabDesign {
         private const val ASSUMED_BAR_DIA = 12.0       // d = h - cover - 6 assumes phi12
         private const val STUD_FY_CAP = 350.0          // ECP 203-2025: fy of shear steel <= 350
 
+        /** Basis of the column-strip steel, recorded with the layout it produced and printed by the step row:
+         *  designReinforcementH sizes As from Mu/(fs z) with fs = fy/gamma_s and the K-method lever arm z, and the
+         *  section minimum ratio (b x h) takes over when it governs. */
+        internal const val STEEL_BASIS = "As = max(Mu/(fs\u00b7z), \u03c1min\u00b7b\u00b7h), fs = fy/\u03b3s, z from K = Mu/(fcu\u00b7b\u00b7d\u00b2)"
+
         /** ECP 203-2025 Table 6-3: rows fy 350/420/500/600/700; Ln/value.
          *  Columns: no drop (ext no edge beam, ext edge beam, interior), with drop (same). */
         private val TABLE_6_3 = listOf(
@@ -484,8 +489,10 @@ class ECPFlatSlab : FlatSlabDesign {
             warnings = warnList.map { it.display }, warningsEn = warnList.map { it.en },
             codeNotes = codeNotes,
             safetyChecks = safetyChecks,
+            columnStripSteelBasis = STEEL_BASIS,
             calculationSteps = flatSlabCalculationSteps(
                 code = DesignCode.ECP,
+                steelBasis = STEEL_BASIS,
                 wu = wu, moX = m0X, moY = m0Y,
                 columnStripMomentNeg = maxOf(colNegExtX, colNegIntX),
                 columnStripMomentPos = colPosX,

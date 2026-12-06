@@ -49,6 +49,11 @@ internal class FlatSlab318Core(
         const val ASSUMED_BAR_DIA = 12.0  // d = h - cover - 6 assumes phi12
         const val FYT_MAX = 550.0         // Table 20.2.2.4a, "other" row
         const val MAX_STUD_LINES = 12
+
+        /** Basis of the column-strip steel, recorded with the layout it produced and printed by the step row:
+         *  flexure sizes As from the reinforcement ratio solved with Rn = Mu/(phi b d^2), and the Table 8.6.1.1
+         *  minimum ratio on b x h takes over when it governs. */
+        internal const val STEEL_BASIS = "As = max(\u03c1\u00b7b\u00b7d, \u03c1min\u00b7b\u00b7h), \u03c1 from Rn = Mu/(\u03c6\u00b7b\u00b7d\u00b2)"
     }
 
     /** SBC / ACI take the cylinder strength f'c directly: the input field carries f'c (no cube conversion). */
@@ -630,8 +635,10 @@ internal class FlatSlab318Core(
             deflectionOk = deflOk, deflection = defl.live, allowableDeflection = defl.limit,
             concreteVolumePerPanel = concreteVolume, steelWeightPerPanel = steelWeight,
             warnings = warnList.map { it.display }, warningsEn = warnList.map { it.en }, codeNotes = codeNotes, safetyChecks = safetyChecks,
+            columnStripSteelBasis = STEEL_BASIS,
             calculationSteps = flatSlabCalculationSteps(
-                code = designCode, wu = wu, moX = m0X, moY = m0Y,
+                code = designCode,
+                steelBasis = STEEL_BASIS, wu = wu, moX = m0X, moY = m0Y,
                 columnStripMomentNeg = max(dirX.cNE, dirX.cNI), columnStripMomentPos = dirX.cP,
                 columnStripTopRebar = dirX.colTop, columnStripBotRebar = dirX.colBot,
                 punchingVu = punchRes.vu, punchingVc = punchRes.vc, punchingOk = punchAssessed && punchRes.isSafe && outerOk,
