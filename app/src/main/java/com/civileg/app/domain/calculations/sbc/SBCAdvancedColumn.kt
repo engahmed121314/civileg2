@@ -36,6 +36,7 @@ class SBCAdvancedColumn : ColumnDesign {
         private const val EPSILON_CU = 0.003
         private const val NS_LIMIT = 22.0              // حد النحافة - non-sway, tied
         private const val NS_LIMIT_SPIRAL = 28.0       // حد النحافة - non-sway, spiral
+        private const val SECOND_ORDER_LIMIT = 1.4     // SBC 304-CR-18 6.2.6: Mu with second-order effects <= 1.4 Mu
         private const val ES = 200000.0                // معامل مرونة الحديد (MPa)
 
         // أقطار الحديد المتاحة في السوق السعودي
@@ -130,23 +131,89 @@ class SBCAdvancedColumn : ColumnDesign {
             codeNotes.add(String.format("SBC 304: Section 6.2.5/6.2.6 — نسبة النحافة λ = %.1f > %.0f", slendernessRatio, slendernessLimit))
         }
 
-        // حساب تأثير النحافة (م magnified moment)
-        val magnifiedMomentX = if (isSlender) {
-            calculateSlendernessEffect(
-                unsupportedLength, effectiveLength, slendernessRatio,
-                columnType, axialLoad, momentX, fcPrime, fy, Ag, isSpiral
-            )
-        } else {
-            momentX
-        }
+        // ===== 2b. العزم من الدرجة الثانية — SBC 304-CR-18 6.6.4.5 =====
+        // The code's own method for a nonsway column: Mc = delta M2 (6.6.4.5.1) with delta = Cm/(1 - Pu/(0.75 Pc))
+        // not below 1 (6.6.4.5.2), Cm = 1.0 (6.6.4.5.3b: this page takes no M1, so the ratio of 6.6.4.5.3a cannot be
+        // formed), and Pc from (EI)eff of 6.6.4.4.4(b), which carries the provided steel. The steel has to exist before
+        // EI can be formed, so one design pass on the first-order moments gives the area that enters it: the order the
+        // columns page uses (CalculatorEngine.designColumn). No reinforcement ratio is assumed anywhere here.
+        val (width, depth) = getColumnDimensions(columnType)
+        var magnifiedMomentX = momentX
+        var magnifiedMomentY = momentY
+        var secondOrderDelta: Double? = null
+        var secondOrderOk = true
+        var secondOrderStable = true
 
-        val magnifiedMomentY = if (isSlender) {
-            calculateSlendernessEffect(
-                unsupportedLength, effectiveLength, slendernessRatio,
-                columnType, axialLoad, momentY, fcPrime, fy, Ag, isSpiral
+        if (isSlender) {
+            val firstPass = baseDesign.calculateReinforcement(
+                fcu, fy, width, depth, axialLoad, momentX, momentY, loadCombination
             )
-        } else {
-            momentY
+            val axisX = calculateSlendernessEffect(
+                axialLoad = axialLoad, moment = momentX,
+                widthMm = width, depthMm = depth,
+                effectiveLengthMm = effectiveLength, fcPrime = fcPrime,
+                reinforcementAreaMm2 = firstPass.astProvided
+            )
+            val axisY = calculateSlendernessEffect(
+                axialLoad = axialLoad, moment = momentY,
+                widthMm = depth, depthMm = width,
+                effectiveLengthMm = effectiveLength, fcPrime = fcPrime,
+                reinforcementAreaMm2 = firstPass.astProvided
+            )
+            if (!axisX.stable || !axisY.stable) {
+                secondOrderStable = false
+                secondOrderOk = false
+                val axisName = if (!axisX.stable) "X" else "Y"
+                warnings.add(
+                    "N = ${String.format("%.0f", axialLoad)} kN is not below 0.75 Pc about $axisName, so 6.6.4.5.2 " +
+                        "has no finite magnification factor: the column is unstable at this section and this effective " +
+                        "length and the design stops here. No design moment and no capacity are reported."
+                )
+                codeNotes.add(
+                    "Second-order moment: Pc about $axisName is not above Pu/0.75, so the factor of 6.6.4.5.2 does " +
+                        "not exist for this column. A larger section or a shorter effective length is needed before a " +
+                        "second-order design moment can be formed."
+                )
+                return AdvancedColumnResult(
+                    columnType = columnType,
+                    axialCapacity = 0.0,
+                    momentCapacityX = 0.0,
+                    momentCapacityY = 0.0,
+                    slendernessRatio = slendernessRatio,
+                    isSlender = isSlender,
+                    effectiveLength = effectiveLength,
+                    reinforcementResult = firstPass,
+                    inventoryAnalysis = null,
+                    biaxialCheck = null,
+                    punchingCheck = null,
+                    warnings = warnings,
+                    codeNotes = codeNotes,
+                    steelWeightPerMeter = 0.0,
+                    concreteVolumePerMeter = Ag / 1e6,
+                    secondOrderStable = false,
+                    secondOrderOk = false
+                )
+            }
+            magnifiedMomentX = axisX.designMoment
+            magnifiedMomentY = axisY.designMoment
+            secondOrderDelta = max(axisX.delta, axisY.delta)
+            // SBC 304-CR-18 6.2.6: Mu with second-order effects shall not exceed 1.4 Mu from first-order effects.
+            secondOrderOk = secondOrderDelta <= SECOND_ORDER_LIMIT + 1e-9
+            codeNotes.add(String.format(
+                "SBC 304-CR-18 6.6.4.5: delta = %.3f about X and %.3f about Y (6.6.4.5.2 with Cm = 1.0 of " +
+                    "6.6.4.5.3b, beta_dns = 1.0 in 6.6.4.4.4b); M2 is not taken below Pu(15 + 0.03h) (6.6.4.5.4), so " +
+                    "M2 = %.1f and %.1f kN.m; design moment Mc = delta M2 = %.1f and %.1f kN.m",
+                axisX.delta, axisY.delta, axisX.firstOrderMoment, axisY.firstOrderMoment,
+                axisX.designMoment, axisY.designMoment
+            ))
+            if (!secondOrderOk) {
+                warnings.add(String.format(
+                    "Second-order delta = %.2f is above the 1.4 limit of SBC 304-CR-18 6.2.6: this section is too " +
+                        "slender for the moment magnification method. Increase the section or shorten the effective " +
+                        "length.",
+                    secondOrderDelta
+                ))
+            }
         }
 
         // ===== 3. حساب القدرة المحورية =====
@@ -155,7 +222,6 @@ class SBCAdvancedColumn : ColumnDesign {
         )
 
         // ===== 4. حساب التسليح =====
-        val (width, depth) = getColumnDimensions(columnType)
         val reinforcementResult = baseDesign.calculateReinforcement(
             fcu, fy, width, depth,
             axialLoad, magnifiedMomentX, magnifiedMomentY, loadCombination
@@ -245,7 +311,12 @@ class SBCAdvancedColumn : ColumnDesign {
             warnings = warnings,
             codeNotes = codeNotes,
             steelWeightPerMeter = steelWeightPerMeter,
-            concreteVolumePerMeter = concreteVolumePerMeter
+            concreteVolumePerMeter = concreteVolumePerMeter,
+            secondOrderDelta = secondOrderDelta,
+            secondOrderOk = secondOrderOk,
+            secondOrderStable = secondOrderStable,
+            designMomentX = if (isSlender) magnifiedMomentX else null,
+            designMomentY = if (isSlender) magnifiedMomentY else null
         )
     }
 
@@ -438,83 +509,77 @@ class SBCAdvancedColumn : ColumnDesign {
     // =========================================================================
 
     /**
-     * حساب تأثير النحافة على الأعمدة حسب SBC 304 (ACI 318-19 Section 6.2.5/6.2.6)
+     * نتيجة محور واحد من معامل تضخيم العزم — SBC 304-CR-18 6.6.4.5
      *
-     * للعمود غير المائع (non-sway):
-     * - إذا λ ≤ 22 (tied) أو 28 (spiral): لا حاجة لحساب P-Delta
-     * - إذا λ > الحد: نستخدم طريقة معامل النحerness (k×δ)
+     * One axis of the SBC 304-CR-18 6.6.4.5 moment magnification. [delta] is the magnification factor of
+     * 6.6.4.5.2, [designMoment] the design moment Mc = delta x M2 of 6.6.4.5.1, and [firstOrderMoment] the M2 that
+     * went into it after the minimum of 6.6.4.5.4 was applied. [stable] is false when Pu is not below 0.75 Pc: the
+     * clause has no finite delta there, so no design moment exists and [designMoment] is NaN.
+     */
+    data class SecondOrderAxis(
+        val firstOrderMoment: Double,
+        val delta: Double,
+        val designMoment: Double,
+        val stable: Boolean
+    )
+
+    /**
+     * معامل تضخيم العزم لعمود غير مائع حسب SBC 304-CR-18 6.6.4.5
      *
-     * حساب EI المُعدل:
-     * EI = 0.4 × Ec × Ig / (1 + βdns)
-     * أو EI = (0.2 + 2×ρg) × Ec × Ig
+     * The code's own method for a nonsway column, clause for clause:
+     *  - 6.6.4.5.1: Mc = delta x M2, the first-order factored moment M2 amplified for member curvature.
+     *  - 6.6.4.5.2: delta = Cm / (1 - Pu/(0.75 Pc)), not below 1.
+     *  - 6.6.4.5.3(b): Cm = 1.0. The page takes no M1, so the ratio of 6.6.4.5.3(a) cannot be formed and its upper
+     *    bound is used, which is the conservative end of that rule.
+     *  - 6.6.4.5.4: M2 is not taken below Pu(15 + 0.03h), h in mm in the plane of bending.
+     *  - 6.6.4.4.2: Pc = pi^2 (EI)eff / (k Lu)^2, with (EI)eff of 6.6.4.4.4(b),
+     *    (0.2 Ec Ig + Es Ise)/(1 + beta_dns), which carries the provided steel.
      *
-     * @return العزم المُضاعف (kN.m)
+     * beta_dns is the sustained share of the factored axial load (6.6.4.4.4). This page takes no sustained-load
+     * input, so it is 1.0, the value the columns page uses: it is the smallest (EI)eff and so the largest delta,
+     * the conservative end of a quantity that is not an input.
+     *
+     * d' = cover + 10 mm with the 50 mm SBC cover, the same allowance the columns page makes for SBC
+     * (CalculatorEngine.columnMomentMagnifier), so one section under one pair returns the same delta on both pages.
+     *
+     * @return [SecondOrderAxis] — the factor, the design moment and whether a finite factor exists at all.
      */
     fun calculateSlendernessEffect(
-        unsupportedLength: Double,    // m
-        effectiveLength: Double,       // mm
-        slendernessRatio: Double,
-        columnType: ColumnType,
-        axialLoad: Double,            // kN
-        moment: Double,               // kN.m
-        fcPrime: Double,              // MPa
-        fy: Double,                   // MPa
-        Ag: Double,                   // mm²
-        isSpiral: Boolean
-    ): Double {
-        val (b, h) = getColumnDimensions(columnType)
-        val Ig = b * h * h * h / 12.0 // عزم القصور الذاتي (mm⁴)
+        axialLoad: Double,             // kN, factored compression
+        moment: Double,                // kN.m, the first-order M2 about this axis
+        widthMm: Double,               // b, the section side perpendicular to the bending axis
+        depthMm: Double,               // h, the section side in the plane of bending
+        effectiveLengthMm: Double,     // k Lu, mm
+        fcPrime: Double,               // MPa
+        reinforcementAreaMm2: Double   // mm², the steel that enters Ise
+    ): SecondOrderAxis {
+        val ig = widthMm * depthMm * depthMm * depthMm / 12.0 // عزم القصور الذاتي (mm⁴)
 
-        // معامل مرونة الخرسانة: Ec = 4700 × √fc' (ACI 19.2.2.1)
-        val Ec = 4700.0 * sqrt(fcPrime)
+        // معامل مرونة الخرسانة: Ec = 4700 × √fc' (SBC 304-CR-18 19.2.2.1)
+        val ec = 4700.0 * sqrt(fcPrime)
 
-        // βdns — نسبة الحمل المحوري الثابت إلى الحمل الكلي (تقدير 0.6)
-        val betaDns = 0.6
+        // Es Ise: the provided steel about the section centroid, bars split equally between the two faces.
+        val dPrime = SBC_COVER_CORROSIVE + 10.0
+        val d = depthMm - dPrime
+        val steelInertia = reinforcementAreaMm2 / 2.0 * ((d - dPrime) / 2.0).pow(2) * 2.0
 
-        // EI بالطريقة الأولى (SBC/ACI 6.6.4.4.2 Eq. a):
-        // EI = 0.4 × Ec × Ig / (1 + βdns)
-        val EI_method1 = 0.4 * Ec * Ig / (1.0 + betaDns)
+        // 6.6.4.4.4(b): (EI)eff = (0.2 Ec Ig + Es Ise)/(1 + beta_dns).
+        val betaDns = 1.0
+        val ei = (0.2 * ec * ig + ES * steelInertia) / (1.0 + betaDns)
 
-        // EI بالطريقة الثانية (SBC/ACI 6.6.4.4.2 Eq. b):
-        // EI = (0.2 + 2×ρg) × Ec × Ig
-        val rhoG = 0.01 // تقدير أولي لنسبة التسليح
-        val EI_method2 = (0.2 + 2.0 * rhoG) * Ec * Ig
+        // 6.6.4.4.2: Pc = pi^2 (EI)eff/(k Lu)^2, in kN.
+        val pcKn = PI * PI * ei / (effectiveLengthMm * effectiveLengthMm) / 1000.0
 
-        // نأخذ القيمة الأقل (أكثر تحفظاً)
-        val EI = min(EI_method1, EI_method2)
+        // 6.6.4.5.4: M2 is not taken below Pu(15 + 0.03h).
+        val m2 = max(moment, axialLoad * 1000.0 * (15.0 + 0.03 * depthMm) / 1e6)
 
-        // عامل الحمل الحرج (Euler buckling load):
-        // Pc = π² × EI / (K×Lu)²
-        val kLu = effectiveLength // mm (K × Lu)
-        val Pc = PI * PI * EI / (kLu * kLu) // N
-
-        // معامل التضخيم (moment magnification factor):
-        // δns = Cm / (1 - Pu / (0.75 × Pc))
-        // حيث Cm = 0.6 + 0.4 × (M1/M2) ≥ 0.4
-        // للعمود المثني باتجاه واحد: Cm = 1.0
-        val Cm = 1.0 // تحفظي — عمود مثني أحادي الانحناء
-        val Pu = axialLoad * 1000.0 // N
-        val denominator = 1.0 - Pu / (0.75 * Pc)
-
-        if (denominator <= 0.0) {
-            // عدم الاستقرار — يعطي تحذير
-            return moment * 10.0 // قيمة كبيرة لتشير إلى الفشل
+        // 6.6.4.5.2 has no finite delta at or above 0.75 Pc: the member is unstable and there is no design moment.
+        if (pcKn <= 0.0 || axialLoad >= 0.75 * pcKn) {
+            return SecondOrderAxis(m2, Double.POSITIVE_INFINITY, Double.NaN, false)
         }
 
-        val delta = Cm / denominator
-
-        // الحد الأقصى لمعامل التضخيم (SBC/ACI 6.6.4.5.3)
-        // δ_max = 2.5 بشرط أن يكون Pu ≤ 0.15×fc'×Ag (أو 0.10 في بعض الحالات)
-        // لكن SBC يسمح بـ δ > 2.5 إذا Pu/Ag ≤ 0.10×fc' لكل عمود
-        val maxDelta = 2.5
-
-        val magnifiedMoment = if (delta > maxDelta) {
-            moment * maxDelta // تطبيق الحد الأقصى مع تحذير
-        } else {
-            moment * delta
-        }
-
-        return magnifiedMoment
+        val delta = max(1.0, 1.0 / (1.0 - axialLoad / (0.75 * pcKn)))
+        return SecondOrderAxis(m2, delta, delta * m2, true)
     }
 
     // =========================================================================
