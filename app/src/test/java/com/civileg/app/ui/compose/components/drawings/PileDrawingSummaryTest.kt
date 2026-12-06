@@ -71,9 +71,10 @@ class PileDrawingSummaryTest {
     @Test
     fun sheetVerdictFollowsIsSafeAlone() {
         val s = pileDrawingSummary(result)
-        // PILE-02: every listed check is code- or reference-cited, so the acceptance flag is always
-        // complete and the sheet prints NOT SAFE here because the axial check failed.
-        assertTrue(s.codeAcceptanceComplete)
+        // PILE-SET-1: Es was not entered, so the settlement check did not run and the acceptance flag reads that
+        // assessment rather than asserting itself true. The sheet prints NOT SAFE here because the axial check
+        // failed, and it also reports the acceptance as incomplete.
+        assertFalse(s.codeAcceptanceComplete)
         assertFalse(s.isSafe)
         assertTrue(s.listedChecksFailed)
         // Hand check of the governing (axial) ratio, bored pile, D 0.6 m, L 15 m, 2x2 at 3D, cu 50, FS 3:

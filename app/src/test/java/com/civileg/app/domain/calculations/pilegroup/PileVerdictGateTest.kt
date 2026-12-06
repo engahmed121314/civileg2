@@ -105,4 +105,20 @@ class PileVerdictGateTest {
             assertTrue(r.lateralCapacity == 0.0)
         }
     }
+
+    @Test
+    fun settlementThatDidNotRunIsNamedAndCannotReadSafe() {
+        // PILE-SET-1: rock has no settlement row and no input prompt, so the page used to read SAFE in silence.
+        for (e in engines) {
+            val r = e.designPile(PileInput(soilType = SoilType.ROCK, cu = 2000.0, axialLoad = 600.0, spacing = 3.5, pileDiameter = 1200.0, embedmentDepth = 15.0))
+            assertFalse(r.settlementResult.computed)
+            assertFalse(r.isSafe)
+            assertTrue(r.warnings.count { it.startsWith("Settlement: not run") } == 1)
+            val s = com.civileg.app.ui.compose.components.drawings.pileDrawingSummary(r)
+            assertFalse(s.codeAcceptanceComplete)
+            assertFalse(s.listedChecksFailed)
+            assertTrue(s.acceptanceIncomplete)
+            assertTrue(s.codeNotes.any { it.startsWith("Settlement: not run") })
+        }
+    }
 }

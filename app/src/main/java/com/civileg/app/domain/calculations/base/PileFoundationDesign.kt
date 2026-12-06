@@ -4,6 +4,7 @@ import com.civileg.app.domain.PileCapInput
 import com.civileg.app.domain.PileDesignResult
 import com.civileg.app.domain.PileGroupInput
 import com.civileg.app.domain.PileInput
+import com.civileg.app.domain.SoilType
 
 /**
  * Unified interface for pile foundation design per any structural code.
@@ -126,8 +127,35 @@ data class PileSettlementResult(
     val isOk: Boolean,
     /** PILE-02: false when an input the method needs is missing (Es, allowable settlement) or the soil
      *  has no settlement row (rock): the page shows a plain input prompt or no row, never a fake number. */
-    val computed: Boolean = true
+    val computed: Boolean = true,
+    /** PILE-SET-1: why the settlement check did not run; null when [computed]. The sheet names the check as not
+     *  run once, with this reason, so a reader can tell "checked and passed" from "never ran". */
+    val notComputedReason: String? = null
 )
+
+/**
+ * PILE-SET-1: why the settlement check did not run. All three code lanes test the same three conditions, so the
+ * wording lives here once instead of three times.
+ */
+fun pileSettlementNotComputedReason(input: PileInput): String = when {
+    input.soilType == SoilType.ROCK ->
+        "Settlement: not run - the elastic settlement formula on this page is for a friction pile in soil, and a rock socket has no settlement row."
+    input.soilModulusEsMpa <= 0.0 ->
+        "Settlement: not run - the soil modulus Es is not entered, and the elastic settlement formula divides by it."
+    else ->
+        "Settlement: not run - the allowable settlement is not entered, so there is nothing to compare a computed settlement against."
+}
+
+/**
+ * PILE-SET-1: the one line that names the settlement check as not run. Null when the check ran, and null when a
+ * missing-input prompt already names it (pileInputPrompts says which input the check waits for). The rock socket is
+ * the case that was otherwise silent: the page read SAFE with no settlement row and no note at all.
+ */
+fun pileSettlementNotRunLine(input: PileInput, settlement: PileSettlementResult): String? {
+    if (settlement.computed) return null
+    if (input.soilType != SoilType.ROCK) return null
+    return settlement.notComputedReason
+}
 
 data class PileGroupResult(
     val efficiencyFactor: Double,
