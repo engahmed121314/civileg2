@@ -558,6 +558,36 @@ object BbsGenerator {
             )
         )
 
+        // The base carries two mats: the span moment is sagging (bottom) and the support moment at the wall is hogging
+        // (top). A schedule with only the bottom mat is a base built with half its steel, so no top layer means no schedule.
+        val topBar = result.baseTopBar
+        require(topBar.diameter > 0 && topBar.spacing > 0.0) {
+            "The design records no top base layer, so the schedule would issue a base with one mat; no schedule is issued."
+        }
+        // Base top mat, both directions, from the top bars the engine designed for the support moment at the wall.
+        val topBarsAlongLength = (((baseWidthMm - 2 * coverMm) / topBar.spacing).toInt() + 1).coerceAtLeast(1)
+        val topBarsAlongWidth = (((baseLengthMm - 2 * coverMm) / topBar.spacing).toInt() + 1).coerceAtLeast(1)
+        val topLenX = (baseLengthMm - 2 * coverMm) + 2 * 9 * topBar.diameter
+        val topLenY = (baseWidthMm - 2 * coverMm) + 2 * 9 * topBar.diameter
+        entries.add(
+            BbsEntry(
+                memberMark = mark, barMark = "06",
+                diameter = topBar.diameter, shapeCode = 0, count = topBarsAlongLength,
+                lengthA = baseLengthMm - 2 * coverMm,
+                totalLengthPerBar = topLenX,
+                totalWeightKg = topBarsAlongLength * topLenX / 1000.0 * (topBar.diameter.toDouble().pow(2) / 162.0)
+            )
+        )
+        entries.add(
+            BbsEntry(
+                memberMark = mark, barMark = "07",
+                diameter = topBar.diameter, shapeCode = 0, count = topBarsAlongWidth,
+                lengthA = baseWidthMm - 2 * coverMm,
+                totalLengthPerBar = topLenY,
+                totalWeightKg = topBarsAlongWidth * topLenY / 1000.0 * (topBar.diameter.toDouble().pow(2) / 162.0)
+            )
+        )
+
         // Wall horizontal mat, one loop per face per level, from the horizontal bars the engine selected. A schedule
         // without this mat was the defect: the wall carries a horizontal mat on both faces and nothing issued it.
         val hBar = result.wallHorizontalBar
@@ -622,6 +652,7 @@ object BbsGenerator {
         ) else listOf(
             "App assumption: the anchorage rule for wall horizontal steel was not located in the references held, so the horizontal bars are cut straight between faces with no hook and close on a 40d lap, which is an app value and not a code requirement.",
             wallLine,
+            "Base: two mats. Marks 02 and 03 are the bottom mat for the span moment and marks 06 and 07 the top mat for the support moment at the wall, each designed on its own tension face (ECP 203-2025 flexure method, minimum steel per face).",
             "Base bars are cut with 9d at each end: an app value, not the bond length table's value.",
             stockLineEn(result, cover, bondMultiple),
             loopLineEn(result, cover, bondMultiple),
@@ -631,11 +662,11 @@ object BbsGenerator {
     }
 
     /** Mark 01's stock statement: pieces, laps and whether the cut fits one stock length. */
-    private fun stockLineEn(result: TankResult, cover: Double, anchorageMultiple: Double): String {
+    private fun stockLineEn(result: TankResult, cover: Double, bondMultiple: Double): String {
         val dia = result.wallReinforcement.diameter
-        val barLength = result.height * 1000.0 + anchorageMultiple * dia
+        val barLength = result.height * 1000.0 + bondMultiple * dia
         val laps = lapsFor(barLength, closedLoop = false)
-        val lap = LAP_FACTOR * anchorageMultiple * dia
+        val lap = LAP_FACTOR * bondMultiple * dia
         return if (laps == 0) {
             "Mark 01: one piece per bar and no lap; the ${barLength.toInt()} mm cut fits one ${(STOCK_LENGTH_MM / 1000.0).toInt()} m stock length."
         } else {
@@ -644,12 +675,12 @@ object BbsGenerator {
     }
 
     /** Marks 04 and 05: the loop length, the closure lap, and where the splice falls. */
-    private fun loopLineEn(result: TankResult, cover: Double, anchorageMultiple: Double): String {
+    private fun loopLineEn(result: TankResult, cover: Double, bondMultiple: Double): String {
         val perimeter = 2 * (result.length + result.width) * 1000.0
         val outer = perimeter - 8 * cover
         val inner = perimeter - 8 * result.wallThickness + 8 * cover
         val dia = result.wallHorizontalBar.diameter
-        val lap = LAP_FACTOR * anchorageMultiple * dia
+        val lap = LAP_FACTOR * bondMultiple * dia
         val outerLaps = lapsFor(outer, closedLoop = true)
         val innerLaps = lapsFor(inner, closedLoop = true)
         return "Marks 04 and 05: loops of ${outer.toInt()} mm and ${inner.toInt()} mm, $outerLaps and $innerLaps laps of ${lap.toInt()} mm (the closure and one per joint past one stock length). Adjacent laps are staggered with their centres at least ${"%.1f".format(LAP_FACTOR)} splice lengths apart (clause 4-2-5-2-6 item (ب), printed page 4-57); the position of each splice is set on site."

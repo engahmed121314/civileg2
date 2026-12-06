@@ -190,7 +190,7 @@ class ECPTank : TankDesign {
         }
 
         // 5. تصميم القاعدة
-        val baseDesignResult = designBase(
+        val baseDesign = designBase(
             L, B, H, hW, fcu, fy, baseThickness, wallThickness,
             isCircular, isUnderground, warnList, codeNotes, safetyChecks
         )
@@ -244,7 +244,8 @@ class ECPTank : TankDesign {
             thicknessRule = thicknessRule,
             thicknessBasis = thicknessBasis,
             wallReinforcement = wallDesignResult,
-            baseReinforcement = baseDesignResult,
+            baseReinforcement = baseDesign.first,
+            baseTopReinforcement = baseDesign.second,
             capacityM3 = capacityM3,
             concreteVolume = concreteVolume,
             steelWeight = steelWeight,
@@ -461,7 +462,7 @@ class ECPTank : TankDesign {
         isCircular: Boolean, isUnderground: Boolean,
         warnList: MutableList<Warn>, codeNotes: MutableList<String>,
         safetyChecks: MutableList<TankSafetyCheck>
-    ): ReinforcementResult {
+    ): Pair<ReinforcementResult, ReinforcementResult?> {
         val b = 1000.0
         if (!isCircular) return designRectBase(L, B, hW, fcu, fy, baseThickness, wallThickness, warnList, codeNotes)
         val d = baseThickness - MIN_COVER - 8.0
@@ -535,7 +536,7 @@ class ECPTank : TankDesign {
             warnings = warnList.map { it.display },
             codeNotes = codeNotes,
             description = "${barsPerMeter}Ø${barDiameter.toInt()} @ ${spacing.toInt()}mm (each way)"
-        )
+        ) to null   // the circular base is modelled with one layer; the schedule for a circular tank is refused anyway
     }
 
 
@@ -606,14 +607,16 @@ class ECPTank : TankDesign {
     /**
      * Rectangular ELEVATED tank floor (the tank design notes, printed and Example 1): wf = tf*gamma_c + gamma_w*h,
      * strip load alpha*wf over the short span Ls (alpha = r^4/(1+r^4), r = L/Ls, one-way alpha = 1 for r >= 2; both ends taken as simple, m = 1).
-     * Support moment = wall base moment (gamma_w h^3/6); span moment = alpha*wf*Ls^2/8 - support moment. Mu = 1.4 M (ECP 203-2025 Eq 3-3),
-     * governing of the two moments designed (one bar set used both ways), betaCr route, cover Table 4-13, rho_min.
+     * Support moment = wall base moment (gamma_w h^3/6); span moment = alpha*wf*Ls^2/8 - support moment. Mu = 1.4 M (ECP 203-2025 Eq 3-3).
+     * The two moments are designed separately, each on its own tension face: the span moment is sagging and its steel sits at
+     * the bottom of the base, the support moment at the wall is hogging and its steel sits at the top. betaCr route, cover
+     * Table 4-13, rho_min per face.
      * Floors on soil have no sourced model: the "Base Model Applicability" check fails and the steel below is indicative only.
      */
     private fun designRectBase(
         L: Double, B: Double, hW: Double, fcu: Double, fy: Double, baseThickness: Double, wallThickness: Double,
         warnList: MutableList<Warn>, codeNotes: MutableList<String>
-    ): ReinforcementResult {
+    ): Pair<ReinforcementResult, ReinforcementResult> {
         val cover = coverSection3(fcu)
         val ls = min(L, B)
         val r = max(L, B) / ls
@@ -621,26 +624,49 @@ class ECPTank : TankDesign {
         val wf = baseThickness / 1000.0 * CONCRETE_DENSITY + GAMMA_W * hW
         val supportM = GAMMA_W * hW * hW * hW / 6.0
         val spanM = alpha * wf * ls * ls / 8.0 - supportM
-        val m = max(supportM, spanM)
-        val des = designWaterFlexure(m * LOAD_FACTOR_RECT * 1e6, fcu, fy, baseThickness, cover)
-        val barsPerMeter = ceil(1000.0 / des.spacing).toInt()
-        if (des.minGoverned) codeNotes.add("حكم التسليح الأدنى للقاعدة ρmin = ${"%.3f".format(des.rhoMin * 100)}% (ECP 203-2025)")
+        // Two moments, two tension faces: the support moment at the wall is hogging, so its steel belongs at the top of the
+        // base, and the span moment is sagging, so its steel belongs at the bottom. The design used to take the larger of the
+        // two and put it in a single layer at the bottom, which left the top face of the base with no steel at all.
+        val bottomM = max(spanM, 1e-6)
+        val topM = max(supportM, 1e-6)
+        val bottom = designWaterFlexure(bottomM * LOAD_FACTOR_RECT * 1e6, fcu, fy, baseThickness, cover)
+        val top = designWaterFlexure(topM * LOAD_FACTOR_RECT * 1e6, fcu, fy, baseThickness, cover)
+        val bottomBars = ceil(1000.0 / bottom.spacing).toInt()
+        val topBars = ceil(1000.0 / top.spacing).toInt()
+        if (bottom.minGoverned) codeNotes.add("حكم التسليح الأدنى للسطح السفلي للقاعدة ρmin = ${"%.3f".format(bottom.rhoMin * 100)}% (ECP 203-2025)")
+        if (top.minGoverned) codeNotes.add("حكم التسليح الأدنى للسطح العلوي للقاعدة ρmin = ${"%.3f".format(top.rhoMin * 100)}% (ECP 203-2025)")
         codeNotes.add("Base floor: wf = ${"%.2f".format(wf)} kN/m², α = ${"%.2f".format(alpha)}, M_span = ${"%.2f".format(spanM)}, M_support = ${"%.2f".format(supportM)} kN.m/m (the tank design notes)")
-        codeNotes.add("Base: ${barsPerMeter}Ø${des.dia.toInt()} @ ${des.spacing.toInt()}mm (each way), βcr = ${"%.2f".format(des.beta)}")
-        return ReinforcementResult(
-            astRequired = des.asRequired,
-            astProvided = des.asProvided,
-            barDiameter = des.dia,
-            numberOfBars = barsPerMeter,
-            tiesDiameter = des.dia,
-            tiesSpacing = des.spacing,
-            isSafe = des.asProvided >= des.asRequired - 1e-6,
-            utilizationRatio = des.asRequired / des.asProvided,
-            spacing = des.spacing,
+        codeNotes.add("Base bottom (span moment): ${bottomBars}Ø${bottom.dia.toInt()} @ ${bottom.spacing.toInt()}mm (each way), βcr = ${"%.2f".format(bottom.beta)}")
+        codeNotes.add("Base top (support moment at the wall): ${topBars}Ø${top.dia.toInt()} @ ${top.spacing.toInt()}mm (each way), βcr = ${"%.2f".format(top.beta)}")
+        val bottomResult = ReinforcementResult(
+            astRequired = bottom.asRequired,
+            astProvided = bottom.asProvided,
+            barDiameter = bottom.dia,
+            numberOfBars = bottomBars,
+            tiesDiameter = bottom.dia,
+            tiesSpacing = bottom.spacing,
+            isSafe = bottom.asProvided >= bottom.asRequired - 1e-6,
+            utilizationRatio = bottom.asRequired / bottom.asProvided,
+            spacing = bottom.spacing,
             warnings = warnList.map { it.display },
             codeNotes = codeNotes,
-            description = "${barsPerMeter}Ø${des.dia.toInt()} @ ${des.spacing.toInt()}mm (each way)"
+            description = "${bottomBars}Ø${bottom.dia.toInt()} @ ${bottom.spacing.toInt()}mm (each way), bottom face"
         )
+        val topResult = ReinforcementResult(
+            astRequired = top.asRequired,
+            astProvided = top.asProvided,
+            barDiameter = top.dia,
+            numberOfBars = topBars,
+            tiesDiameter = top.dia,
+            tiesSpacing = top.spacing,
+            isSafe = top.asProvided >= top.asRequired - 1e-6,
+            utilizationRatio = top.asRequired / top.asProvided,
+            spacing = top.spacing,
+            warnings = warnList.map { it.display },
+            codeNotes = codeNotes,
+            description = "${topBars}Ø${top.dia.toInt()} @ ${top.spacing.toInt()}mm (each way), top face"
+        )
+        return bottomResult to topResult
     }
 
     /**
