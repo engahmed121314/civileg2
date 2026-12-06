@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.detailing
 
+import com.civileg.app.domain.calculations.noteValueAfter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -156,7 +157,11 @@ class SlabBarDetailingTest {
         val over = lap(36, ctx)
         assertEquals(0, over.lapCount)
         assertEquals(1, over.pieces.size)
-        assertTrue(over.notes.any { it.contains("exceeds 32 mm") })
+        // The refusal note names the bar it refused and the limit it broke, both read from that one note;
+        // whole mm, so half a unit is the tolerance.
+        val refusal = over.notes.first { it.startsWith("Bar diameter ") }
+        assertEquals(36.0, noteValueAfter(refusal, "Bar diameter "), 0.5)
+        assertEquals(32.0, noteValueAfter(refusal, " exceeds "), 0.5)
         assertEquals(1, lap(40, SlabBarDetailing.CodeContext(SlabBarDetailing.Code.SBC, 30.0, 420.0)).lapCount)
     }
 
