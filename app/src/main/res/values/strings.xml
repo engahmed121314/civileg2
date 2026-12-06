@@ -1224,6 +1224,8 @@
     <string name="beam_top_reinforcement">Top Reinforcement</string>
     <string name="beam_max_moment">Max Moment (Mu)</string>
     <string name="beam_max_shear">Max Shear (Vu)</string>
+    <string name="beam_stirrup_spacing">Stirrup Spacing</string>
+    <string name="beam_stirrup_spacing_value">adopted %1$.1f ≤ steel-derived max %2$.1f mm</string>
 
     <!-- Column Design -->
     <string name="column_default_name">Column C1</string>

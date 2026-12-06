@@ -146,7 +146,9 @@ class CalculatorEngine @Inject constructor(
         val zones: List<StirrupZone> = emptyList(),
         val condensationZoneLength: Double = 0.0,
         val spacingAtSupport: Double = 0.0,
-        val spacingAtMidspan: Double = 0.0
+        val spacingAtMidspan: Double = 0.0,
+        /** Spacing the stirrup steel needs, before the 50 mm floor and the maximum-spacing cap. 0 when not reported. */
+        val requiredSpacing: Double = 0.0
     ) : Parcelable {
         val area: Double get() = numLegs * PI * (diameter.toDouble() / 2.0).pow(2.0)
     }
@@ -2023,6 +2025,7 @@ class CalculatorEngine @Inject constructor(
 
         // ── Provided shear capacity: Vc + Vs (or φ(Vc + Vs) for ACI/SBC) ──
         val stirrupSpacing = shearRes.stirrupSpacing.takeIf { it > 0.0 } ?: 200.0
+        val spacingRequired = shearRes.requiredSpacing
         val stirrupDia = shearRes.stirrupDiameter.takeIf { it > 0.0 } ?: stirrupDiameter
         // Factory field is mm2/m. Derive mm2/mm from the actual adopted links
         // instead of silently treating that field as1000x larger Av/s.
@@ -2039,7 +2042,12 @@ class CalculatorEngine @Inject constructor(
         val codeMaximum = if(shearRes.utilizationRatio>0 && vu>0) vu/shearRes.utilizationRatio else Double.POSITIVE_INFINITY
         val shearReview=BeamShearCodeReview.review(code,fcu,fy,width,height,effectiveDepth,vu,stirrupDia,shearRes.numLegs,stirrupSpacing)
         val totalShearCapacity = minOf(linkCapacity,codeMaximum,shearReview.capacityKn)
-        val shearSafe = shearRes.isSafe && shearReview.numericChecksPass && vu <= totalShearCapacity + 1e-6
+        // The longitudinal spacing has its own row: a spacing violation must not read as a capacity failure.
+        val spacingChecksPassed = stirrupSpacing <= spacingRequired + 1e-6 &&
+            shearReview.checks.firstOrNull { it.name == "Vertical-link longitudinal spacing" }?.passed != false
+        val shearSafe = shearRes.isSafe &&
+            shearReview.checks.filterNot { it.name == "Vertical-link longitudinal spacing" }.all { it.passed } &&
+            vu <= totalShearCapacity + 1e-6
 
         // ── Moment capacity from the provided steel (engine's own capacity) ──
         fun capacityOf(res: com.civileg.app.domain.entities.ReinforcementResult, moment: Double, d: Double): Double {
@@ -2074,10 +2082,12 @@ class CalculatorEngine @Inject constructor(
         val totalSteelWeight = topBarWeight + bottomBarWeight + stirrupWeight
         val cost = 0.0  // not priced: no verified unit rates; a cost exists only from user-entered prices
 
-        val safetyChecks = listOf(
+        val safetyChecks = listOfNotNull(
             DesignSafetyCheck("Flexure - Top", topMoment, topCapacity, "kN·m", topMoment <= topCapacity + 1e-6),
             DesignSafetyCheck("Flexure - Bottom", bottomMoment, bottomCapacity, "kN·m", bottomMoment <= bottomCapacity + 1e-6),
             DesignSafetyCheck("Shear Capacity", vu, totalShearCapacity, "kN", shearSafe),
+            // Only when the engine reported the spacing its steel needs: with no required value there is no row, not a pass.
+            if (spacingRequired > 0.0) DesignSafetyCheck("Stirrup Spacing", stirrupSpacing, spacingRequired, "mm", spacingChecksPassed) else null,
             DesignSafetyCheck("Deflection Check", defCheck.calculatedDeflection, defCheck.allowableDeflection, "mm", defCheck.isSafe)
         )
 
@@ -2161,10 +2171,11 @@ class CalculatorEngine @Inject constructor(
             stirrups = StirrupReinforcement(
                 diameter = stirrupDia.toInt(), spacing = stirrupSpacing,
                 description = "${shearRes.numLegs}-leg ${stirrupDia.toInt()} mm @ ${stirrupSpacing} mm",
-                numLegs = shearRes.numLegs, weightKg = stirrupWeight
+                numLegs = shearRes.numLegs, weightKg = stirrupWeight,
+                requiredSpacing = shearRes.requiredSpacing
             ),
             safetyChecks = safetyChecks,
-            isSafe = flexureSafe && shearSafe && defCheck.isSafe,
+            isSafe = flexureSafe && shearSafe && spacingChecksPassed && defCheck.isSafe,
             concreteVolume = concreteVolume,
             steelWeight = totalSteelWeight,
             cost = cost,

@@ -260,6 +260,8 @@ class ECPBeam : BeamDesign {
         
         // حساب التباعد
         var stirrupSpacing = if (requiredStirrups > 0) stirrupArea * 1000 / requiredStirrups else getMaxShearSpacing()
+        // What the steel needs, kept before the floor and the cap so the Stirrup Spacing row can print it.
+        val requiredSpacing = stirrupSpacing
         stirrupSpacing = stirrupSpacing.coerceIn(50.0, getMaxShearSpacing())
         
         // الحد الأقصى لإجهاد القص: q_umax = 0.70√(fcu/γc) وبحد أقصى 4.4 ن/مم² — معادلة (٤-٢٧) وجدول (٤-٣)، ص ٤-١٨
@@ -281,6 +283,7 @@ class ECPBeam : BeamDesign {
             providedShearReinforcement = stirrupArea * 1000 / stirrupSpacing,
             stirrupDiameter = stirrupDiameter,
             stirrupSpacing = stirrupSpacing,
+            requiredSpacing = requiredSpacing,
             numLegs = stirrupLegs,
             isSafe = isSafe,
             utilizationRatio = if (maxShearCapacity > 0) (Vu / 1000) / maxShearCapacity else 2.0,

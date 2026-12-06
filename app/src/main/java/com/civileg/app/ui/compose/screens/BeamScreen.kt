@@ -675,6 +675,9 @@ private fun BeamResultCard(result: CalculatorEngine.BeamResult) {
             ResultRow(stringResource(R.string.beam_max_shear), "${"%.1f".format(result.appliedShear)} kN")
             ResultRow("Moment Capacity", "${"%.1f".format(result.momentCapacity)} kN.m")
             ResultRow("Shear Capacity", "${"%.1f".format(result.shearCapacity)} kN")
+            if (result.stirrups.requiredSpacing > 0.0) {
+                ResultRow(stringResource(R.string.beam_stirrup_spacing), stringResource(R.string.beam_stirrup_spacing_value, result.stirrups.spacing, result.stirrups.requiredSpacing))
+            }
             ResultRow("Deflection", "${"%.2f".format(result.deflection)} mm")
             ResultRow("Allowable Deflection", "${"%.2f".format(result.allowableDeflection)} mm")
             ResultRow(stringResource(R.string.lbl_concrete_volume), "${"%.3f".format(result.concreteVolume)} m³")

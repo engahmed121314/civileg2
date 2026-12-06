@@ -189,6 +189,8 @@ class ACIBeam : BeamDesign {
         
         // Calculate spacing
         var stirrupSpacing = if (requiredStirrups > 0) stirrupArea * 1000 / requiredStirrups else getMaxShearSpacing()
+        // What the steel needs, kept before the floor and the caps so the Stirrup Spacing row can print it.
+        val requiredSpacing = stirrupSpacing
         
         // Spacing limits per ACI 9.7.6.2
         val maxVsLimit = 0.33 * sqrt(fc_prime) * width * effectiveDepth / 1000
@@ -220,6 +222,7 @@ class ACIBeam : BeamDesign {
             providedShearReinforcement = stirrupArea * 1000 / stirrupSpacing,
             stirrupDiameter = stirrupDiameter,
             stirrupSpacing = stirrupSpacing,
+            requiredSpacing = requiredSpacing,
             isSafe = isSafe,
             utilizationRatio = if (maxShearCapacity > 0) (Vu / 1000) / maxShearCapacity else 2.0,
             warnings = warnings,

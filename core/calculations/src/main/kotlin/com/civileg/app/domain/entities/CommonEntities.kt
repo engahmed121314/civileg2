@@ -65,7 +65,9 @@ data class ShearReinforcementResult(
     val isSafe: Boolean = true,
     val utilizationRatio: Double = 0.0,
     val warnings: List<String> = emptyList(),
-    val codeNotes: List<String> = emptyList()
+    val codeNotes: List<String> = emptyList(),
+    /** Spacing the stirrup steel needs, before the 50 mm floor and the maximum-spacing cap are applied. */
+    val requiredSpacing: Double = 0.0
 ) : Parcelable
 
 /**

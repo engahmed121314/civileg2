@@ -1220,6 +1220,8 @@
     <string name="beam_top_reinforcement">التسليح العلوي</string>
     <string name="beam_max_moment">أقصى عزم (Mu)</string>
     <string name="beam_max_shear">أقصى قص (Vu)</string>
+    <string name="beam_stirrup_spacing">تباعد الكانات</string>
+    <string name="beam_stirrup_spacing_value">المُستخدم %1$.1f ≤ الأقصى المحسوب من الحديد %2$.1f مم</string>
 
     <!-- تصميم الأعمدة -->
     <string name="column_default_name">عمود C1</string>
