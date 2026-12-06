@@ -3,6 +3,12 @@
 set +e
 ./gradlew connectedFreeDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true --no-daemon
 TEST_EXIT=$?
+# Logcat is the only record of why a run died. The emulator is torn down when this script returns and the
+# workflow uploads no device log, so three failures in a row could not be diagnosed from the artifact set.
+# Capture it first, before any of the pulls below can exit the script.
+mkdir -p app/build/device-logcat
+adb logcat -d -v threadtime > app/build/device-logcat/logcat.txt 2>/dev/null
+adb logcat -d -b crash -v threadtime > app/build/device-logcat/crash.txt 2>/dev/null
 # Read the actual variant application id, never assume a suffix.
 PACKAGE=$(python3 -c 'import json; print(json.load(open("app/build/outputs/apk/free/debug/output-metadata.json"))["applicationId"])')
 if [ -z "$PACKAGE" ]; then exit 1; fi
