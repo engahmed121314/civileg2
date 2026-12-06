@@ -35,6 +35,10 @@ class ResultCardCaptureUiTest {
         Page("retaining-wall", "home_retaining_wall", "rw_analyze",
             anchors = listOf("rw_stem_thickness"),
             tabs = listOf("view_all", "view_section", "rw_view_soil_pressure", "view_reinforcement")),
+        // The strap page's tab strip is the literal English words All / Plan / Section / Detail (no string resource), so those are matched as literals, marked "lit:".
+        Page("strap", "home_strap_footing", "calculate",
+            anchors = listOf("strap_steps_title", "strap_bbs_title"),
+            tabs = listOf("lit:Detail", "lit:All")),
     )
 
     private val log = StringBuilder()
@@ -55,9 +59,10 @@ class ResultCardCaptureUiTest {
     }
 
     private fun tab(page: String, res: String) {
-        val m = k.R_(res)
+        val literal = res.startsWith("lit:")
+        val m = if (literal) hasText(res.removePrefix("lit:")) else k.R_(res)
         k.toTop()
-        if (!k.exists(m)) throw AssertionError("TAB MISSING on page $page: string resource $res (\"${english(res)}\" or its Arabic value) is not on the page")
+        if (!k.exists(m)) throw AssertionError("TAB MISSING on page $page: " + (if (literal) "literal \"${res.removePrefix("lit:")}\"" else "string resource $res (\"${english(res)}\" or its Arabic value)") + " is not on the page")
         k.tapClickable(m)
         rule.waitForIdle(); Thread.sleep(800)
         log.append("$page tab $res: tapped\n")
