@@ -328,7 +328,7 @@ object ElementDxfDrawings {
         // these lines, so a weight can no longer be computed one way here and another way in the BOQ.
         val takeoff = BeamSteelTakeoff.of(
             spanMm = spanMm, widthMm = widthMm, depthMm = depthMm, coverMm = coverMm,
-            bottomDiaMm = bottomDiaMm, bottomCount = bottomCount,
+            bottomDiaMm = bottomDiaMm, bottomCount = (bottomCount - bentN).coerceAtLeast(0),
             topDiaMm = topDiaMm, topCount = topCount,
             stirrupDiaMm = stirrupDiaMm, stirrupLegs = stirrupLegs,
             supportSpacingMm = supportSpacingMm, midSpacingMm = midSpacingMm, supportZoneMm = supportZoneMm,
