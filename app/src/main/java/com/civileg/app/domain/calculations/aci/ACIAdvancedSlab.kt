@@ -106,7 +106,7 @@ class ACIAdvancedSlab {
 
         // التصميم حسب نوع البلاطة
         val flexureResult = when (slabType) {
-            is SlabType.FlatPlate -> designFlatPlate(slabType, fcPrime, fy, totalLoad)
+            is SlabType.FlatPlate -> designFlatPlate(slabType, fcPrime, fy, totalLoad, exposure)
             is SlabType.FlatSlab -> designFlatSlabWithDrop(slabType, fcPrime, fy, totalLoad)
             is SlabType.Hordi -> designRibbedSlab(slabType, fcPrime, fy, totalLoad, exposure)
             is SlabType.Waffle -> designWaffleSlab(slabType, fcPrime, fy, totalLoad)
@@ -188,7 +188,8 @@ class ACIAdvancedSlab {
         slab: SlabType.FlatPlate,
         fcPrime: Double,
         fy: Double,
-        wu: Double
+        wu: Double,
+        exposure: SlabExposure
     ): SlabDesignResult {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
@@ -257,16 +258,29 @@ class ACIAdvancedSlab {
 
         // تصميم التسليح للحالة الحرجة (شريط العمود - سالب عادةً يتحكم)
         val muMax = maxOf(muCsNeg, muCsPos, muMsNeg, muMsPos)
-        val d = h - 20.0 - 6.0  // العمق الفعال (غطاء + نصف قطر السيخ)
 
-        // حساب Rn و ρ بطريقة ACI Rn-ρ
-        val (rho, asRequired, Rn) = computeRnRho(muMax, fcPrime, fy, d)
+        // العمق الفعال من الغطاء المُدخَل ونصف قطر السيخ الذي يختاره التصميم، لا من سيخ مفترض.
+        // التمريرة الأولى تفترض Φ12، والثانية تُعاد بقطر السيخ المختار إذا اختلف.
+        val firstPass = plateFlexure(muMax, fcPrime, fy, h, exposure.cover, 12.0)
+        val flex = if (firstPass.barDia != 12.0) {
+            plateFlexure(muMax, fcPrime, fy, h, exposure.cover, firstPass.barDia)
+        } else {
+            firstPass
+        }
+        val d = flex.d
+        val rho = flex.rho
+        val asRequired = flex.asRequired
+        val Rn = flex.rn
+        val ecoBar = flex.barDia
+        val ecoSpacing = flex.barSpacing
+        val ecoAs = flex.asProvided
 
+        codeNotes.add(String.format("Cover %.0f mm: %s (ACI Table 20.6.1.3.1, bars Dia36 and smaller)", exposure.cover, exposure.labelEn))
+        codeNotes.add(String.format("d=%.0f mm = h %.0f - cover %.0f - Φ%.0f/2 (the bar this design selects)", d, h, exposure.cover, ecoBar))
         codeNotes.add(String.format("Critical: M=%.2f kN.m/m → Rn=%.2f, ρ=%.5f", muMax, Rn, rho))
         codeNotes.add(String.format("As_req = %.1f mm²/m", asRequired))
 
         // اختيار القضبان - بديل اقتصادي وأكثر أماناً
-        val (ecoBar, ecoSpacing, ecoAs) = selectEconomicalBar(asRequired, h)
         val (safeBar, safeSpacing, safeAs) = selectSafestBar(asRequired, h)
 
         codeNotes.add(String.format("Economical: Φ%.0f @ %.0fmm → As=%.0f mm²/m", ecoBar, ecoSpacing, ecoAs))
@@ -526,6 +540,31 @@ class ACIAdvancedSlab {
             warnings = warnings,
             codeNotes = codeNotes
         )
+    }
+
+    /** Flat-plate flexure at a stated bar diameter; d comes from the entered cover and that bar. */
+    private data class PlateFlexure(
+        val d: Double,
+        val rn: Double,
+        val rho: Double,
+        val asRequired: Double,
+        val barDia: Double,
+        val barSpacing: Double,
+        val asProvided: Double
+    )
+
+    private fun plateFlexure(
+        muMax: Double,
+        fcPrime: Double,
+        fy: Double,
+        h: Double,
+        cover: Double,
+        barGuess: Double
+    ): PlateFlexure {
+        val d = h - cover - barGuess / 2.0
+        val (rho, asRequired, rn) = computeRnRho(muMax, fcPrime, fy, d)
+        val (ecoBar, ecoSpacing, ecoAs) = selectEconomicalBar(asRequired, h)
+        return PlateFlexure(d, rn, rho, asRequired, ecoBar, ecoSpacing, ecoAs)
     }
 
     /** Flexure of one rib at a stated bar diameter; d comes from the entered cover and that bar. */
