@@ -57,7 +57,8 @@ class ACIBeam : BeamDesign {
         // ρ_max_tc (tension-controlled): εt ≥ 0.005 → c/d ≤ 0.375
         // ρ_max_tc = 0.85β1(fc'/fy) × 0.375
         val rhoMaxTc = 0.85 * beta1 * (fc / fy) * 0.375
-        if (rho > rhoMaxTc) {
+        val overTc = rho > rhoMaxTc
+        if (overTc) {
             warnings.add("Section exceeds tension-controlled limit (ρ > ρmax_tc) - εt < 0.005")
             codeNotes.add(CodeReference.ACI.BEAM_REINFORCEMENT_MAX)
         }
@@ -91,19 +92,21 @@ class ACIBeam : BeamDesign {
         val astProvided = numberOfBars * barArea
         val barDiameter = selectedBarDia
         val dCap = chosen.dUsed
-        codeNotes.add("Bar layout: ${chosen.layout.sentence}")
-        if (dCap < effectiveDepth - 0.5) codeNotes.add("Effective depth reduced from ${"%.0f".format(effectiveDepth)} to ${"%.0f".format(dCap)} mm because the bars need ${chosen.layout.rows.size} rows; capacity uses the reduced d")
-        chosen.layout.problem?.let { warnings.add(it) }
+        if (!overTc) {
+            codeNotes.add("Bar layout: ${chosen.layout.sentence}")
+            if (dCap < effectiveDepth - 0.5) codeNotes.add("Effective depth reduced from ${"%.0f".format(effectiveDepth)} to ${"%.0f".format(dCap)} mm because the bars need ${chosen.layout.rows.size} rows; capacity uses the reduced d")
+            chosen.layout.problem?.let { warnings.add(it) }
 
-        val alternatives = mutableListOf<String>()
-        for (dia in availableBars) {
-            val alt = cands[availableBars.indexOf(dia)]
-            val util = if (alt.cap > 0) designMoment / alt.cap else 2.0
-            if (alt.layout.ok && util in 0.5..1.0 && dia != selectedBarDia) alternatives.add("${alt.n}Ø${dia.toInt()} (${(util * 100).toInt()}%)")
-        }
-        if (alternatives.size >= 2) {
-            codeNotes.add("Economical: ${alternatives.first()}")
-            codeNotes.add("Safest: ${alternatives.last()}")
+            val alternatives = mutableListOf<String>()
+            for (dia in availableBars) {
+                val alt = cands[availableBars.indexOf(dia)]
+                val util = if (alt.cap > 0) designMoment / alt.cap else 2.0
+                if (alt.layout.ok && util in 0.5..1.0 && dia != selectedBarDia) alternatives.add("${alt.n}Ø${dia.toInt()} (${(util * 100).toInt()}%)")
+            }
+            if (alternatives.size >= 2) {
+                codeNotes.add("Economical: ${alternatives.first()}")
+                codeNotes.add("Safest: ${alternatives.last()}")
+            }
         }
 
         // Calculate actual moment capacity for verification
@@ -119,18 +122,29 @@ class ACIBeam : BeamDesign {
         val beta1ForNA = calculateBeta1(fc)
         val neutralAxisDepth = if (beta1ForNA > 0) a / beta1ForNA else 0.0
         
+        // The steel the moment needs is already past the tension-controlled limit, so this section cannot be designed
+        // as singly reinforced: the layout found above has a compression block deeper than its effective depth, which
+        // is not a design an engineer can build. Withhold the layout and say what the section needs.
+        if (overTc) {
+            warnings.add(
+                "The required steel exceeds the tension-controlled limit (rho = ${"%.4f".format(rho)} against rho_max,tc = ${"%.4f".format(rhoMaxTc)}, ${"%.2f".format(if (rhoMaxTc > 0) rho / rhoMaxTc else 0.0)} times the limit): " +
+                    "this section needs compression steel or a larger section, so no bar layout is given. / " +
+                    "الحديد المطلوب يتجاوز حد المقاطع المحكومة بالشد: يحتاج المقطع إلى حديد ضغط أو مقطع أكبر، ولذلك لا يُعرض توزيع أسياخ."
+            )
+        }
+
         return ReinforcementResult(
             astRequired = astRequired,
-            astProvided = astProvided,
-            barDiameter = barDiameter,
-            numberOfBars = numberOfBars,
+            astProvided = if (overTc) 0.0 else astProvided,
+            barDiameter = if (overTc) 0.0 else barDiameter,
+            numberOfBars = if (overTc) 0 else numberOfBars,
             tiesDiameter = 0.0,
             tiesSpacing = 0.0,
             isSafe = utilizationRatio <= 1.0 && rho <= rhoMaxTc && chosen.layout.ok,
             utilizationRatio = utilizationRatio,
             warnings = warnings,
             codeNotes = codeNotes,
-            neutralAxisDepth = neutralAxisDepth
+            neutralAxisDepth = if (overTc) 0.0 else neutralAxisDepth
         )
     }
 
