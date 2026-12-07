@@ -89,13 +89,13 @@ class RaftFoundationViewModel @Inject constructor() : ViewModel() {
                     // The calc is the rigid (linear pressure) method for every code; the sheet must not claim the ECP applicability
                     // conditions when they are unmet, still waiting for an input, or do not apply to the selected code.
                     when (res.rigidity.status) {
-                        RaftFoundationEngine.RigidStatus.RIGID -> " Rigid method: ECP 203-2025 6-7-3-2 conditions met."
-                        RaftFoundationEngine.RigidStatus.NOT_RIGID -> " Neither ECP 203-2025 6-7-3-2 condition is met: the raft is flexible and 6-7-3-3 requires an elastic-foundation analysis."
+                        RaftFoundationEngine.RigidStatus.RIGID -> " Rigid method: ECP 203-2025 6-7-5-2 conditions met."
+                        RaftFoundationEngine.RigidStatus.NOT_RIGID -> " Neither ECP 203-2025 6-7-5-2 condition is met: the raft is flexible and 6-7-5-3 requires an elastic-foundation analysis."
                         RaftFoundationEngine.RigidStatus.NOT_ASSESSED -> " Enter " + when {
                             res.rigidity.krX == null && res.rigidity.needsK && res.rigidity.beta == null -> "Esoil and K"
                             res.rigidity.krX == null -> "Esoil"
                             else -> "K"
-                        } + " to complete the ECP 203-2025 6-7-3-2 rigidity check (the rigid method applies when either condition is met)."
+                        } + " to complete the ECP 203-2025 6-7-5-2 rigidity check (the rigid method applies when either condition is met)."
                         RaftFoundationEngine.RigidStatus.NOT_REQUIRED -> ""
                     }
             ) + res.notes
@@ -130,7 +130,7 @@ class RaftFoundationViewModel @Inject constructor() : ViewModel() {
                     "Column ${i + 1}" to "x=${c.xMm.toInt()} y=${c.yMm.toInt()} ${c.widthMm.toInt()}x${c.depthMm.toInt()} mm, Pu=${c.puKn} kN, Ps=${c.psKn} kN"
                 }
                 // A verdict is rendered only when one exists: SAFE, or NOT SAFE on a known numeric failure. Checks passing
-                // with the rigid method not shown to apply (blank soil values or 6-7-3-2 unmet) is carried by the notes instead.
+                // with the rigid method not shown to apply (blank soil values or 6-7-5-2 unmet) is carried by the notes instead.
                 val results = linkedMapOf(
                     "Service pressure corners" to res.serviceCornerPressuresKpa.joinToString(" / ") { "%.1f".format(it) } + " kPa",
                     "Allowable net of self-weight" to "%.1f kPa".format(res.allowableNetKpa),
