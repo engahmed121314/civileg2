@@ -324,12 +324,12 @@ object FrameColumnDesigner {
     }
 
     /**
-     * ECP shear for one column section, designed by [EcpColumnShear] (4-2-4 with the column's axial factor, Eq 4-31) and
+     * ECP shear for one column section, designed by [EcpColumnShear] (4-2-2-1 with the column's axial factor, Eq 4-31) and
      * mapped into the shared shear-result shape so ECP, ACI and SBC feed the same rows downstream.
      *
      * d is the effective depth the clause means: h less the cover, the tie and half the main bar, not h less the cover
      * alone. The concrete term is q_cu(cracked) = 0.12 sqrt(fcu/gamma_c) (Eq 4-30), not the uncracked 0.16. The minimum
-     * tie steel is 0.4/fy (Eq 4-40, 4-2-4-1-6), not 0.0025 b.
+     * tie steel is 0.4/fy (Eq 4-40, 4-2-2-1-6), not 0.0025 b.
      *
      * The stirrup spacing reported is the one the column's own tie (its diameter and legs) needs for the required
      * A_st/s; the caller takes the tighter of it and the confinement spacing. When the concrete carries the shear
@@ -354,7 +354,7 @@ object FrameColumnDesigner {
         val capacityKn = vcKn + stirrupKn
         val utilization = if (capacityKn > 0.0) vuKn / capacityKn else 2.0
         val notes = mutableListOf(
-            "ECP 203-2025 4-2-4 applied to a column section: the code has no column shear " +
+            "ECP 203-2025 4-2-2-1 applied to a column section: the code has no column shear " +
                 "clause, so the beam clause is applied with the column's axial factor, and that is a reading",
             "d = h - cover - tie - bar/2 = ${fmt(d)} mm",
             "q_u = Qu/(b.d) = ${fmt(r.qU)} MPa (Eq 4-24); q_cu(cracked) = 0.12 sqrt(fcu/1.5) = ${fmt(r.qCuCracked)} MPa (Eq 4-30)",
@@ -365,9 +365,9 @@ object FrameColumnDesigner {
         } else if (needsStirrups) {
             notes += "q_su = q_u - q_cu = ${fmt(r.qSu)} MPa (Eq 4-33); A_st/s = q_su.b/(fy/1.15) = " +
                 "${fmt(r.requiredSteelPerSpacingMm2PerMm)} mm2/mm (Eq 4-34)"
-            notes += "minimum A_st/s = 0.4/fy x b = ${fmt(r.minimumSteelPerSpacingMm2PerMm)} mm2/mm (Eq 4-40, 4-2-4-1-6)"
+            notes += "minimum A_st/s = 0.4/fy x b = ${fmt(r.minimumSteelPerSpacingMm2PerMm)} mm2/mm (Eq 4-40, 4-2-2-1-6)"
         } else {
-            notes += "q_u is not above q_cu, so the concrete carries the shear; only the minimum ties of 4-2-4-1-6 apply"
+            notes += "q_u is not above q_cu, so the concrete carries the shear; only the minimum ties of 4-2-2-1-6 apply"
         }
         return ColumnShearDesignResult(
             Vu = vuKn, Vc = vcKn, phiVc = vcKn,

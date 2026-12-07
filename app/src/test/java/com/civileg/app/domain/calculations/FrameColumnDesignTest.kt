@@ -393,7 +393,7 @@ class FrameColumnDesignTest {
 
     // ── 6. Each code reaches its own column engine ────────────────────────────────────────────────────────────
 
-    // ── 4e. ECP shear follows 4-2-4 through EcpColumnShear ───────────────────────────────────────────────────────
+    // ── 4e. ECP shear follows 4-2-2-1 through EcpColumnShear ───────────────────────────────────────────────────────
 
     @Test
     fun `ECP shear uses the cracked concrete term and the axial factor of the shear pair`() {
