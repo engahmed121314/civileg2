@@ -86,9 +86,7 @@ class BeamDeflectionTable9311Test {
         assertEquals(SupportCondition.CANTILEVER, CalculatorEngine.SupportType.CANTILEVER.toDomain())
         assertEquals(SupportCondition.SIMPLY_SUPPORTED, CalculatorEngine.SupportType.HINGED_HINGED.toDomain())
         assertEquals(SupportCondition.SIMPLY_SUPPORTED, CalculatorEngine.SupportType.ROLLER_HINGED.toDomain())
-        // Both ends fixed is still read on the simply supported row: the stricter of the two, kept as
-        // it was. Moving it to the both ends continuous row loosens every fixed-fixed beam and is a
-        // separate decision, so this line pins today's mapping rather than blessing it.
-        assertEquals(SupportCondition.SIMPLY_SUPPORTED, CalculatorEngine.SupportType.FIXED_FIXED.toDomain())
+        // Both ends fixed is continuous for the deflection table, so the continuous row applies.
+        assertEquals(SupportCondition.CONTINUOUS, CalculatorEngine.SupportType.FIXED_FIXED.toDomain())
     }
 }
