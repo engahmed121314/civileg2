@@ -75,6 +75,7 @@ import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
 import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
+import com.civileg.app.ui.compose.components.ValidationWarningsCard
 import com.civileg.app.ui.components.AppTextBlock
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
@@ -96,6 +97,7 @@ import kotlin.math.*
 import kotlinx.coroutines.launch
 import com.civileg.app.ui.defaultDesignCode
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.domain.calculations.ValidationNotes
 
 /**
  * The three chips on this page name the steel editions the page computes, from the one function the steel reports
@@ -110,6 +112,8 @@ fun SteelDesignScreen(
     onNavigateBack: () -> Unit
 ) {
     val result by viewModel.result.observeAsState()
+    // The report's findings, in the same words the report prints.
+    val validationReport by viewModel.validationReport.observeAsState()
     val warehouseResult by viewModel.warehouseResult.observeAsState()
     val isLoading by viewModel.isLoading.observeAsState(false)
     val errorMessage by viewModel.errorMessage.observeAsState()
@@ -1189,6 +1193,11 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
                     }
                 }
             }
+            item {
+                val steelNotes = ValidationNotes.of(validationReport)
+                if (!steelNotes.isEmpty) ValidationWarningsCard(steelNotes)
+            }
+
             item { SteelResultCard(res) }
 
             val flexRes = res.detailedResults["flexRes"] as? SteelFlexuralResult
