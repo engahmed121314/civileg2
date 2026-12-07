@@ -83,6 +83,68 @@ class ECPBasePlateAnchorTest {
         assertTrue(r.warnings.any { it.contains("Anchor bolt count not entered") })
     }
 
+    // ── ECP 205 8.5.2 and 8.5.4 on the stress area, against AISC Table J3.2 on the gross area ──
+    // The engine used the AISC coefficients on the gross area for every code. Under ECP the code
+    // gives its own: 8.5.4 a Eq. 8.5 tension 0.70 × 0.66 Fub × As, 8.5.2 Eq. 8.2 or 8.3 shear
+    // 0.60 × (0.6 or 0.5) Fub × As, both on the tensile stress area and both reduced 15 per cent by
+    // 8.10.6 for a rod threaded from round bar. Both bases are now computed and both are printed.
+
+    @Test
+    fun `ECP tension is 0_70 x 0_66 Fub on the stress area, not the AISC coefficients`() {
+        // M20 grade 4.6, Fub = 400 MPa: As = π/4 (20 − 0.9382×2.5)² = 244.79 mm²
+        // 8.5.4 a: 0.70 × 0.66 × 400 × 244.79 / 1000 = 45.24 kN, then 8.10.6 −15% = 38.45 kN
+        assertEquals(244.79, designer.tensileStressArea(20.0), 0.1)
+        assertEquals(
+            38.45,
+            designer.calculateBoltTensionCapacityEcp(20.0, 400.0, SteelBasePlateDesign.Companion.BoltGrade.GRADE_4_6),
+            0.1
+        )
+        // The AISC basis it replaced, on the gross area: 0.75 × 0.75 × 400 × 314.16 = 70.69 kN.
+        assertEquals(70.69, designer.calculateBoltTensionCapacity(20.0, 400.0), 0.1)
+    }
+
+    @Test
+    fun `ECP shear uses 0_6 Fub As for 4_6 and 0_5 Fub As for 10_9`() {
+        // 4.6: 0.60 × 0.60 × 400 × 244.79 / 1000 = 35.25 kN, × 0.85 = 29.96 kN
+        assertEquals(
+            29.96,
+            designer.calculateBoltShearCapacityEcp(20.0, 400.0, SteelBasePlateDesign.Companion.BoltGrade.GRADE_4_6),
+            0.1
+        )
+        // 10.9, Eq. 8.3: 0.60 × 0.50 × 1000 × 244.79 / 1000 = 73.44 kN, × 0.85 = 62.42 kN
+        assertEquals(
+            62.42,
+            designer.calculateBoltShearCapacityEcp(20.0, 1000.0, SteelBasePlateDesign.Companion.BoltGrade.GRADE_10_9),
+            0.1
+        )
+    }
+
+    @Test
+    fun `8_5_4 b prints no tension capacity for grades 8_8 and 10_9`() {
+        assertEquals(
+            0.0,
+            designer.calculateBoltTensionCapacityEcp(20.0, 800.0, SteelBasePlateDesign.Companion.BoltGrade.GRADE_8_8),
+            0.0
+        )
+        assertEquals(
+            0.0,
+            designer.calculateBoltTensionCapacityEcp(20.0, 1000.0, SteelBasePlateDesign.Companion.BoltGrade.GRADE_10_9),
+            0.0
+        )
+        assertTrue(designer.ecpTensionGradeAllowed(SteelBasePlateDesign.Companion.BoltGrade.GRADE_4_6))
+    }
+
+    @Test
+    fun `the design prints both bases with their clauses and checks on the ECP one`() {
+        val r = designer.designConcentricBasePlate(concentricInput(4), DesignCode.ECP)
+
+        // The check runs on the ECP value: M20 grade 4.6 tension = 38.45 kN, not the AISC 70.69 kN.
+        assertEquals(38.45, r.anchorBolts.tensionCapacity, 0.1)
+        assertTrue(r.codeNotes.any { it.contains("8.5.4") && it.contains("J3.2") })
+        assertTrue(r.codeNotes.any { it.contains("8.5.2") && it.contains("J3.2") })
+        assertTrue(r.codeNotes.any { it.contains("8.10.6") })
+    }
+
     @Test
     fun `no anchor bolt count refuses the eccentric and pocket designs too`() {
         val ecc = designer.designEccentricBasePlate(
