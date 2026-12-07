@@ -335,16 +335,14 @@ class SBCBeam : BeamDesign {
         val Vc = vcAt(min(sqrt(fc), MAX_SQRT_FC))
         val phiVc = PHI_SHEAR * Vc / 1000  // kN
 
-        // Yield strength of shear reinforcement: SBC 304-CR-18 22.5.3.3 (book p.173) says the fy and fyt used to
-        // calculate Vs "shall not exceed the limits in 20.2.2.4", and 20.2.2.4 sends that to Table 20.2.2.4a
-        // (book p.161), where the row "lateral support of longitudinal bars; or concrete confinement" permits
-        // 700 MPa in special seismic systems and 550 MPa otherwise. There is no 420 MPa cap on stirrup steel
-        // anywhere in the book; the 420 row is flexure, axial force and shrinkage. This page has no input that
-        // says whether the beam belongs to a special seismic system, so it takes 550, the lower of the two
-        // permitted values, and says so when the entered fy is above it.
-        val FYT_LIMIT = 550.0
+        // Yield strength of shear reinforcement: SBC 304-CR-18 22.5.3.3 says the fy and fyt used to calculate Vs
+        // "shall not exceed the limits in 20.2.2.4", which sends that to Table 20.2.2.4a. In that table's Shear
+        // block, stirrups, ties and hoops are limited to 420 MPa for deformed bars (A615, A706, A955); the 550 MPa
+        // row beside it permits welded deformed wire reinforcement only and reads "Not permitted" for deformed
+        // bars, which is the steel this page designs. So the stirrup steel is capped at 420 MPa.
+        val FYT_LIMIT = 420.0
         val fyt = minOf(fy, FYT_LIMIT)
-        if (fy > FYT_LIMIT) warnings.add("fy ${fy.toInt()} MPa is above the ${FYT_LIMIT.toInt()} MPa that Table 20.2.2.4a permits for stirrups outside special seismic systems, so the shear design used ${FYT_LIMIT.toInt()} MPa (SBC 304-CR-18 22.5.3.3 with Table 20.2.2.4a)")
+        if (fy > FYT_LIMIT) warnings.add("fy ${fy.toInt()} MPa exceeds the ${FYT_LIMIT.toInt()} MPa that Table 20.2.2.4a permits for deformed bar stirrups, so the shear design used ${FYT_LIMIT.toInt()} MPa for the stirrups (SBC 304-CR-18 22.5.3.3 with Table 20.2.2.4a)")
 
         var requiredStirrups = 0.0
         if (Vu / 1000 > phiVc / 2) {

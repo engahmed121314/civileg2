@@ -158,15 +158,14 @@ class ACIBeam : BeamDesign {
         // Check if reinforcement is needed
         val phiVc = PHI_SHEAR * Vc / 1000  // kN
         
-        // Yield strength of shear reinforcement: ACI 318-14 22.5.3.3 sends the limit to 20.2.2.4, whose Table
-        // 20.2.2.4a permits 700 MPa for stirrups in special seismic systems and 550 MPa otherwise. Read in the
-        // SBC 304-CR-2018 text (book pp.161 and 173), which adopts ACI 318-14 clause for clause; the ACI volume
-        // itself was not read here. There is no 420 MPa cap on stirrup steel: the 420 row of that table is
-        // flexure, axial force and shrinkage. No input here says whether the beam is part of a special seismic
-        // system, so the lower permitted value, 550 MPa, is used and the message says so.
-        val FYT_LIMIT = 550.0
+        // Yield strength of shear reinforcement: ACI 318-14 22.5.3.3 sends the limit to 20.2.2.4 and its Table
+        // 20.2.2.4a, whose Shear block limits stirrups, ties and hoops to 420 MPa for deformed bars; the 550 MPa row
+        // permits welded deformed wire reinforcement only and reads "Not permitted" for deformed bars. Read in the
+        // SBC 304-CR-2018 text, which adopts ACI 318-14 clause for clause; the ACI volume itself was not read here,
+        // so the ACI number is the one the SBC text carries rather than one read in the ACI book.
+        val FYT_LIMIT = 420.0
         val fyt = minOf(fy, FYT_LIMIT)
-        if (fy > FYT_LIMIT) warnings.add("fy ${fy.toInt()} MPa is above the ${FYT_LIMIT.toInt()} MPa that Table 20.2.2.4a permits for stirrups outside special seismic systems, so the shear design used ${FYT_LIMIT.toInt()} MPa (ACI 318 22.5.3.3 with Table 20.2.2.4a)")
+        if (fy > FYT_LIMIT) warnings.add("fy ${fy.toInt()} MPa exceeds the ${FYT_LIMIT.toInt()} MPa that Table 20.2.2.4a permits for deformed bar stirrups, so the shear design used ${FYT_LIMIT.toInt()} MPa for the stirrups (ACI 318 22.5.3.3 with Table 20.2.2.4a)")
 
         var requiredStirrups = 0.0
         if (Vu / 1000 > phiVc / 2) {

@@ -260,9 +260,11 @@ class SBCJoistSlabTest {
         val ecpWide = run(ecp, 950.0)
         assertTrue(sbcWide.warnings.any { it.contains("9.8.1.4") })
         assertFalse(sbcWide.isSafe)
-        // ACI wide case: clear spacing 800 mm > 750 mm, so the geometry check fails it; the shear row is still
-        // computed from the same section (bw 150, d 219) and reads 22.5706 kN.
-        assertEquals(22.570640, aciWide.shearCapacity, 1e-5)
+        // ACI wide case: clear spacing 800 mm > 750 mm, so the geometry check fails it and, per 9.8.1.8, the
+        // section is not joist construction, so the 9.8.1.5 1.1 factor does not reach it. Hand: Vc =
+        // 0.17 x sqrt(24) x 150 x 219 = 27.3584 kN, phi 0.75 gives 20.518763 kN without the factor (22.570640
+        // with it, which is what a joist section inside the 9.8.1.2 to 9.8.1.4 limits gets).
+        assertEquals(20.518763, aciWide.shearCapacity, 1e-5)
         assertTrue(aciWide.warnings.none { it.contains("NOT ASSESSED") })
         assertFalse(aciWide.isSafe)
         assertFalse(ecpWide.isSafe)
