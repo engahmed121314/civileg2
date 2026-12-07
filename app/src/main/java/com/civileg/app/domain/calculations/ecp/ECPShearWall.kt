@@ -518,10 +518,14 @@ class ECPShearWall : ShearWallDesign {
         }
         val provAsBe = beBarCount * PI * beBarDia * beBarDia / 4
 
-        // Ties: 6-8-3-3-3 (د) sends the concentrated vertical bars, tied with hoops, to 6-8-2-3-2 (item ي).
-        // The referral this replaces named 6-8-2-2-3, which is the limited-ductility tie rule, and was wrong.
-        // (ي) takes s0 as the least of: a quarter the column depth, the bar-dia term, 24 x the tie diameter,
-        // half the smaller dimension of the section, 150 mm.
+        // Ties: 6-8-3-3-3 (د) sends the concentrated vertical bars, tied with hoops, to 6-8-2-2-3-2.
+        // Six groups, and the sixth is the one that went missing: at 600 dpi two adjacent ٢ merged into one
+        // and the number came out a segment short, at 6-8-2-3-2, which the print does not have. The contents
+        // list and the page carrying the heading both give 6-8-2-2-3-2. The referral this replaces named
+        // 6-8-2-2-3, the parent clause.
+        // The item letter is not stated here: it came from the same read that merged the digits.
+        // s0 is the least of a quarter the column depth, the bar-dia term, 24 x the tie diameter,
+        // half the smaller dimension of the section, and 150 mm.
         // The clause gives the bar-dia term as 8 x the smallest bar dia for 420 steel and 6 x for 500 steel,
         // and states nothing between the two grades. The next-higher grade is used, as elsewhere in this
         // package: 8 up to and including 420, 6 above it. The 6 branch is the smaller, tighter spacing.
