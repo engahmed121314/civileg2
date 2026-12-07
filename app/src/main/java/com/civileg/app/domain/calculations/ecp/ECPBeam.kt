@@ -293,19 +293,16 @@ class ECPBeam : BeamDesign {
         InputGuard.positive("totalDepth", totalDepth)
         InputGuard.positive("fy", fy)
 
-        // ECP 203-2025 Table 4-10: a computed deflection may be
+        // ECP 203-2025 Table 4-10 (printed 4-65): a computed deflection may be
         // skipped when the clear span to total depth ratio does not exceed the tabulated value, for
-        // spans up to 6 m (cantilevers up to 2 m) under ordinary loads. Beams (stiff beams) row:
-        // simply supported 12, continuous one end 14, continuous both ends 16, cantilever 5.
+        // spans up to 6 m (cantilevers up to 2 m) under ordinary loads. The joists row, as printed:
+        // simply supported 12, continuous one side 14, continuous both sides 16, cantilever 5.
         // Note b: for fy other than 420 N/mm2 (not above 500) the table values are divided by
-        // 0.40 + fy/700 (Eq 4-81). A continuous beam is taken as continuous on one end only (14),
-        // the lower of the two continuous values.
+        // 0.40 + fy/700 (Eq 4-81).
         val basicRatio = when (supportCondition) {
             SupportCondition.SIMPLY_SUPPORTED -> 12.0
-            // ECP 203 prints no one-end-continuous row in the table implemented here, so the
-            // stricter simply supported row is used and the check is never looser than the code.
-            SupportCondition.ONE_END_CONTINUOUS -> 12.0
-            SupportCondition.CONTINUOUS -> 14.0
+            SupportCondition.ONE_END_CONTINUOUS -> 14.0
+            SupportCondition.CONTINUOUS -> 16.0
             SupportCondition.CANTILEVER -> 5.0
         }
         val eq481 = 0.40 + fy / 700.0
