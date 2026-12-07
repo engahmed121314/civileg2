@@ -388,4 +388,34 @@ class SteelConnectionDesignTest {
         assertNotNull("an unstated friction class refuses", r.refusal)
         assertEquals("no capacity is computed", 0.0, r.controllingCapacity, 1e-9)
     }
+
+    @Test
+    fun slipCoefficientFollowsTheProvision() {
+        // AISC 360-10 §J3.8 (printed page 16.1-126): Class A 0.30, Class B 0.50. Capacity is proportional to mu.
+        fun slip(cls: String) = designer.calculateSlipCriticalCapacity(
+            boltGrade = BoltGrade.GRADE_8_8,
+            boltDiameter = 20.0,
+            frictionClass = cls,
+            numberOfShearPlanes = 1
+        )
+        val a = slip("CLASS_A")
+        val b = slip("CLASS_B")
+        assertNotNull("Class A is a stated class", a)
+        assertNotNull("Class B is a stated class", b)
+        assertEquals("Class A is 0.30 against Class B 0.50", 0.30 / 0.50, a!! / b!!, 1e-9)
+    }
+
+    @Test
+    fun classCHasNoCoefficient() {
+        // The held provision states Class A and Class B only: there is no Class C coefficient to design on.
+        assertNull(
+            "Class C has no coefficient",
+            designer.calculateSlipCriticalCapacity(
+                boltGrade = BoltGrade.GRADE_8_8,
+                boltDiameter = 20.0,
+                frictionClass = "CLASS_C",
+                numberOfShearPlanes = 1
+            )
+        )
+    }
 }
