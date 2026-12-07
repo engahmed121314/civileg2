@@ -207,7 +207,7 @@ class ACIAdvancedSlab {
         // Locale.US so the printed number is the one the test parses, whatever the machine's default locale.
         codeNotes.add(String.format(java.util.Locale.US, "Mo = wu×l2×ln²/8 = %.1f kN.m", Mo))
 
-        // توزيع العزم - ACI Table 8.10.2.2 (لوحة داخلية)
+        // توزيع العزم - ACI 8.10.4.1 (لوحة داخلية: سالب 0.65، موجب 0.35)
         val Mneg = 0.65 * Mo   // عزم سالب عند الدعامة
         val Mpos = 0.35 * Mo   // عزم موجب في المنتصف
         codeNotes.add(String.format("M- = 0.65×Mo = %.1f kN.m, M+ = 0.35×Mo = %.1f kN.m", Mneg, Mpos))
@@ -218,7 +218,7 @@ class ACIAdvancedSlab {
         codeNotes.add(String.format("Column strip: 2×%.2f=%.2f m, Middle strip: 2×%.2f=%.2f m", 
             columnStripWidth, columnStripWidth * 2, middleStripWidth, middleStripWidth * 2))
 
-        // توزيع العزم بين شريط العمود وشريط الوسط - ACI 8.10.4.2
+        // توزيع العزم بين شريط العمود وشريط الوسط - ACI 8.10.5.1 و جدول 8.10.5.5
         // للبلاطة المسطحة (بدون كمرات، α₁=0):
         // شريط العمود: 75% من السالب، 60% من الموجب
         // شريط الوسط: 25% من السالب، 40% من الموجب
@@ -226,6 +226,9 @@ class ACIAdvancedSlab {
         val msNeg = 0.25 * Mneg  // عزم سالب في شريط الوسط
         val csPos = 0.60 * Mpos  // عزم موجب في شريط العمود
         val msPos = 0.40 * Mpos  // عزم موجب في شريط الوسط
+        codeNotes.add(String.format("Mo shares: column strip %.4f neg / %.2f pos, middle strip %.4f neg / %.2f pos — 8.10.4.1 then 8.10.5.1 + Table 8.10.5.5 at αf1 l2/l1 = 0, sum %.4f Mo",
+            0.65 * 0.75, 0.35 * 0.60, 0.65 * 0.25, 0.35 * 0.40,
+            0.65 * 0.75 + 0.35 * 0.60 + 0.65 * 0.25 + 0.35 * 0.40))
 
         // العزم لكل متر عرض - العزم kN.m مقسوم على العرض بالمتر.
         // A moment in kN.m over a width in millimetres gives kN.m/mm, a thousandth of the kN.m/m that
