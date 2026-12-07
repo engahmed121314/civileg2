@@ -450,40 +450,42 @@ the page). Every row below was read off the page image, not remembered and not q
 
 ## Development length and lap family — ACI 318M-14 / SBC 304-CR-18 (logged 2026-12-07)
 
-Why this section exists: the beam, slab and column sheets all cite the development-length and lap clauses, and until today
-no row in this log carried any of them. Every entry below records what the app implements and where the app says it read
-it. **No ACI or SBC print was held in the workspace this section was written in**, so no row here is an independent read:
-each is transcribed from the implementation's own documentation, and the status says so. Where a page was read by another
-lane, this section does not claim it.
+Why this section exists: the beam, slab and column sheets all cite the development-length and lap clauses. Every entry
+below records what the app implements and where the app read it.
 
-Status vocabulary here: **Transcribed** means the value is what the code implements, and the clause is the one the code
-names; it is not a verification of the clause. **Divergent** means a second implementation in the same app gives a
-different value for the same clause.
+**Correction, same day.** The first version of this section said that no ACI or SBC print was held in the workspace. That
+was wrong: the SBC 304-CR-18 print had been in the workspace since the day before, and that sentence steered lanes away
+from clauses they could have opened. It has now been read, and rows DL-01 to DL-08 name the printed page each one was
+checked against. No ACI 318M-14 copy is held, so the ACI half of each row is still a transcription and says so.
+
+Status vocabulary here: **Verified (primary)** means the clause was read on the held print and its page is named;
+**Transcribed** means the value is what the code implements and the clause is the one the code names, without a page read
+here; **Divergent** means a second implementation in the same app gives a different value for the same clause.
 
 | ID | Clause / value | Source | Status |
 |---|---|---|---|
-| DL-01 | 25.4.2 deformed bars in tension: ld = (fy · psi_t · psi_e · psi_s) / (k · lambda · sqrt(f'c)) · db, with k from Table 25.4.2.2 (2.1 small / 1.7 large where spacing and cover are met, 1.4 / 1.1 in the other cases), psi_t 1.3 for more than 300 mm of concrete cast below the bar, psi_e 1.0 uncoated, lambda 1.0 normalweight, sqrt(f'c) not more than 8.3 MPa, psi_t·psi_e not more than 1.7. Small-bar boundary: SBC "Dia 20 and smaller", ACI "No. 19 and smaller". Implemented in `RcDevelopmentLength.aciSbcTension`, which carries no separate psi_s because the size effect is in k | Not held in this workspace; the helper's KDoc records SBC 304-CR-2018 (text) 25.4.2.1, Table 25.4.2.2, Table 25.4.2.4, 25.4.1.4, and the bilingual ACI 318M-14 volume 4 | **Transcribed**. Column sheet prints it with its case: "straight deformed bar in tension, uncoated, normalweight, spacing and cover not checked" |
-| DL-02 | 25.4.2.1 minimum development length: 300 mm. Implemented as the constant `300.0` in `RcDevelopmentLength.aciSbcTension`. The sub-clause that prints this floor has not been read here, so the column row cites "ACI 318 25.4.2" and no sub-clause | Not held | **Transcribed**, sub-clause unread. **Divergent**: `SBCAdvancedColumn.calculateDevelopmentLength` uses max(300 mm, 12 db) for the same clause, so the app holds two ACI minima |
-| DL-03 | Table 25.5.2.1 tension lap: Class A 1.0 ld, Class B 1.3 ld, both not less than 300 mm. Implemented in `ColumnLap` (Class B always, because the percentage of bars spliced at one section is not an input and 100 % is assumed) and in `RcDevelopmentLength.aciSbcTensionLap` | Not held | **Transcribed** |
-| DL-04 | 25.5.5.1 compression lap: greater of 0.071 fy db and 300 mm for fy not more than 420 MPa, otherwise (0.13 fy - 24) db, not less than 300 mm, increased by one third where f'c is below 21 MPa; then the 10.7.5.2.1 column factors 0.83 tied / 0.75 spiral. Implemented in `ColumnLap` compression branch; the factors are never taken because the page has no tie effective-area input, and the row says so | Not held | **Transcribed**. Read and NOT implemented: the 10.7.5.2.1 reductions |
-| DL-05 | 25.5.1.1 lap splices are not permitted for bars larger than Dia 36, except as 25.5.5.3 provides. Implemented as `ColumnLap.MAX_LAP_BAR_MM = 36.0`, refusing the lap with the clause and the reason | Not held | **Transcribed** |
-| DL-06 | 25.5.1.4 the As provided / As required reduction of 25.4.10.1 is not permitted in a lap splice length. Implemented as a printed sentence on the lap row | Not held | **Transcribed**. Read and NOT implemented: the 25.4.10.1 reduction for a development length (no As-ratio input on any page) |
-| DL-07 | 18.7.4.3 a lap splice in a column of a special moment frame is a tension lap, permitted only within the centre half of the member length and enclosed by transverse reinforcement per 18.7.5.2 and 18.7.5.3. Implemented in `ColumnLap` (specialMomentFrame branch) and reached from the column engine when the column is seismic, for SBC and ACI | Not held | **Transcribed** |
-| DL-08 | 25.4.3.1 standard hook in tension: the greatest of 0.24 fy psi_e psi_c psi_r / (lambda sqrt(f'c)) db, 8 db and 150 mm. Implemented in `RcDevelopmentLength.sbcHookTension` | Not held | **Transcribed, called by nothing but its own test**: no page prints a hook length |
+| DL-01 | 25.4.2 deformed bars in tension: ld = (fy · psi_t · psi_e · psi_s) / (k · lambda · sqrt(f'c)) · db, with k from Table 25.4.2.2 (2.1 small / 1.7 large where spacing and cover are met, 1.4 / 1.1 in the other cases), psi_t 1.3 for more than 300 mm of concrete cast below the bar, psi_e 1.0 uncoated, lambda 1.0 normalweight, sqrt(f'c) not more than 8.3 MPa, psi_t · psi_e not more than 1.7 | SBC 304-CR-18, printed 202 and 212 | **Verified (primary)**. 25.4.2.1 at printed 202 makes ld the greater of the 25.4.2.2 or 25.4.2.3 length and 300 mm. Table 25.4.2.2 at printed 212 carries the four k values and writes its formulas in psi_t and psi_e only, so psi_s is not applied on that route; Table 25.4.2.4 at printed 213 prints psi_s 0.8 for Dia 20 and smaller and 1.0 for Dia 22 and larger, which the 25.4.2.3 equation route does apply, together with the (cb + Ktr)/db term of 25.4.2.3a and Ktr = 40 Atr/(s n) of 25.4.2.3b. 25.4.1.4 at printed 202 caps sqrt(f'c) at 8.3 MPa. The table breaks at Dia 20 and smaller against Dia 22 and larger; ACI's breaks at No. 19, which is the import that made a Dia 20 bar take k = 1.1 in SBC code |
+| DL-02 | 25.4.2.1 minimum development length: 300 mm | SBC 304-CR-18, printed 202 | **Verified (primary)**: 25.4.2.1(b) prints 300 mm. Implemented as the constant `300.0` in `RcDevelopmentLength.aciSbcTension`. The divergence this row recorded is closed: `SBCAdvancedColumn`'s max(300 mm, 12 db) is gone and that engine now calls the helper |
+| DL-03 | Table 25.5.2.1 tension lap: Class A 1.0 ld, Class B 1.3 ld, both not less than 300 mm | SBC 304-CR-18, printed 213 | **Verified (primary)**. Implemented in `ColumnLap` (Class B always, because the percentage of bars spliced at one section is not an input and 100 % is assumed) and in `RcDevelopmentLength.aciSbcTensionLap` |
+| DL-04 | 25.5.5.1 compression lap: the greater of 0.071 fy db and 300 mm for fy not more than 420 MPa, otherwise the greater of (0.13 fy - 24) db and 300 mm, increased by one third where f'c is below 21 MPa | SBC 304-CR-18, printed 205 | **Verified (primary)**. Implemented in `ColumnLap`'s compression branch. The 10.7.5.2.1 column factors (0.83 tied, 0.75 spiral) are still not read here, and the page has no tie effective-area input, so they are not taken |
+| DL-05 | 25.5.1.1 lap splices are not permitted for bars larger than Dia 36, except as 25.5.5.3 provides | SBC 304-CR-18, printed 204 | **Verified (primary)**. Implemented as `ColumnLap.MAX_LAP_BAR_MM = 36.0`, refusing the lap with the clause and the reason |
+| DL-06 | 25.5.1.4 the As provided / As required reduction of 25.4.10.1 is not permitted in a lap splice length | SBC 304-CR-18, printed 203 | **Verified (primary)**. Implemented as a printed sentence on the lap row. Read and NOT implemented: 25.4.10.1 at printed 204 permits the reduction for a development length, not below the 25.4.2.1(b) minimum, and 25.4.10.2 at the same page prohibits it at noncontinuous supports, where anchorage or development for fy is required, where bars are required to be continuous, for headed or mechanically anchored bars, and in seismic-force-resisting systems of SDC D, E or F. No page takes an As-ratio input |
+| DL-07 | 18.7.4.3 a lap splice in a column of a special moment frame is a tension lap, permitted only within the centre half of the member length and enclosed by transverse reinforcement per 18.7.5.2 and 18.7.5.3 | SBC 304-CR-18, printed 137 | **Verified (primary)**. Implemented in `ColumnLap` (specialMomentFrame branch) and reached from the column engine when the column is seismic, for SBC and ACI |
+| DL-08 | 25.4.3.1 standard hook in tension: the greatest of 0.24 fy psi_e psi_c psi_r / (lambda sqrt(f'c)) db, 8 db and 150 mm | SBC 304-CR-18, printed 202 | **Verified (primary)**, and **called by nothing but its own test**: no page prints a hook length |
 
-Divergent implementations of the same family, recorded because each prints or would print a different number for one bar
+Divergent implementations of the same family, recorded because each printed or would print a different number for one bar
 (db 16, fy 400, fcu 25, f'c = 0.8 fcu = 20 MPa):
 
 | Implementation | Value for that bar | Status |
 |---|---|---|
-| `RcDevelopmentLength.aciSbcTension`, "other cases" k = 1.4 (the column, beam and slab path) | 1022.2 mm | The one the sheets print |
+| `RcDevelopmentLength.aciSbcTension`, "other cases" k = 1.4 (the column, beam, slab and rebar-tool path) | 1022.2 mm | The one the sheets print |
 | `ElementDxfDrawings.Detailing.ld`, good-spacing k = 2.1 plus a separate psi_s 0.8 | 545.2 mm | **Divergent**: the double count DL-01 records the reason for |
-| `SBCAdvancedColumn.calculateDevelopmentLength`, fixed k = 1.1, psi_s 0.8, min max(300, 12 db), x1.25 seismic, epoxy x1.5/1.2 | 1040.8 mm | **Divergent**, and its comment cites "SBC 304 Section 12 / ACI 318 Chapter 25", where Section 12 is ACI numbering |
-| `SBCShearWall.calculateDevelopmentLength`, fy / (4 sqrt(fcu)) db, min 20 db, no k at all | 320.0 mm | **Divergent**, and it works from fcu directly where the family works from f'c |
-| ECP side: `RcDevelopmentLength.ecpTension` (Eq. [4-66], printed 4-50, with Eq. [4-67] on 4-51) | 852.0 mm | **Verified (primary)** for the equation and the minimum, see SL-06 |
+| `SBCAdvancedColumn.calculateDevelopmentLength`, fixed k = 1.1, psi_s 0.8, min max(300, 12 db), x1.25 seismic, epoxy x1.5/1.2 | 1040.8 mm, 1301.0 mm with its 1.25 | **Resolved**: the private method is gone and the engine calls the helper. Its 1.25 was not in SBC 304-CR-18 at all; 18.8.5.3 at printed 139 works from the hooked-bar length of 18.8.5.1 instead |
+| `SBCShearWall.calculateDevelopmentLength`, fy / (4 sqrt(fcu)) db, min 20 db, no k at all | 320.0 mm | **Divergent and dead**: no caller in its own file. It works from fcu directly where the family works from f'c |
+| ECP side: `RcDevelopmentLength.ecpTension` (Eq. [4-66], printed 4-50, with Eq. [4-67] on 4-51) | 852.0 mm | **Verified (primary)** for the equation and the minimum, see SL-06. The (ج) minimum is 40 phi or 300 mm deformed, 35 phi or 400 mm plain, and (ز) on 4-51 permits the As-required/As-provided reduction for flexural members, never below that minimum |
 | ECP side: `ECPCombinedFooting.calculateDevelopmentLength`, La = 0.5 (fy/gamma_s) dia / fbd with fbd = 0.6 sqrt(fcu), cited as ECP 203 §5-2-2 | 927.5 mm | **Divergent**, no caller today. The footing lane is reading 4-2-5-1 and 5-2-2 on the print; this row is not a decision |
 
-What could not be opened, listed so the gap is countable: ACI 318M-14 25.4.2, Table 25.4.2.2, 25.4.2.1, Table 25.5.2.1,
-25.5.5.1, 10.7.5.2.1, 25.5.1.1, 25.5.1.4, 18.7.4.3 and 25.4.3.1, and any copy of SBC 304-CR-18 at all. The ECP side of
-this family is on printed pages already logged: SL-06 for Eq. [4-66] and [4-67] with the 40 phi / 300 mm minimum, SL-05
-for the lap rules at 4-57 to 4-59.
+What could not be opened, listed so the gap is countable: no copy of ACI 318M-14 is held, so ACI 318M-14 25.4.2, Table
+25.4.2.2, 25.4.2.1, Table 25.5.2.1, 25.5.5.1, 10.7.5.2.1, 25.5.1.1, 25.5.1.4, 18.7.4.3 and 25.4.3.1 have not been read
+on an ACI page; the SBC 304-CR-18 print was read for the same clauses and its pages are named above. On the ECP side,
+printed 4-50 to 4-53 are held and are cited above; 4-2-5-2 and later are not.

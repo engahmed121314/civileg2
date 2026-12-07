@@ -17,9 +17,10 @@ import kotlinx.parcelize.Parcelize
  *
  * Citations. ECP: section 4-2-5, clause (b) at printed 4-50 prints Ld = alpha beta eta (fy/gamma_s) / (4 fbu) phi as
  * Eq. [4-66], and printed 4-51 prints fbu = 0.30 sqrt(fcu/gamma_c) as Eq. [4-67]; both the clause and the equation number
- * are on the page. SBC: no copy of SBC 304 is held, so the row cites the ACI clause the SBC path follows rather than
- * printing an SBC clause number nobody here can open. No edition year prints on either row: the code is named and the
- * clause follows.
+ * are on the page. SBC: the SBC 304-CR-18 print is held and was read, so the row cites SBC's own 25.4.2.1 and Table
+ * 25.4.2.2 at printed 202 and 212 rather than borrowing ACI's numbering. No copy of ACI 318M-14 is held, so the ACI row
+ * cites the ACI clause the app follows and has not been read on a page here. No edition year prints on either row: the
+ * code is named and the clause follows.
  */
 object ColumnDevelopmentLength {
 
@@ -40,9 +41,8 @@ object ColumnDevelopmentLength {
     fun clause(code: DesignCode): String = when (code) {
         // Clause (b) at printed 4-50 prints Eq. [4-66]; the number is on the page, not in a comment.
         DesignCode.ECP -> "ECP 203 4-2-5-1 (Eq. 4-66)"
-        // No copy of SBC 304 is held, so its clause numbering would be borrowed from ACI. Cite the ACI clause and say the
-        // SBC path follows it, instead of printing an SBC clause number we cannot open.
-        DesignCode.SBC -> "ACI 318 25.4.2 with Table 25.4.2.2; SBC 304 follows this clause"
+        // Read on the held SBC 304-CR-18 print: 25.4.2.1 at printed 202 and Table 25.4.2.2 at printed 212.
+        DesignCode.SBC -> "SBC 304 25.4.2.1 with Table 25.4.2.2"
         DesignCode.ACI -> "ACI 318 25.4.2 with Table 25.4.2.2"
     }
 
@@ -53,12 +53,15 @@ object ColumnDevelopmentLength {
      * designs (12 mm and larger) the 40 phi arm governs, so the 300 mm arm never decides a column: the row names 40 phi
      * rather than inviting a reader to compare two numbers when only one can win.
      *
-     * SBC/ACI: 300 mm, from ACI 318M-14 25.4.2. The sub-clause that prints the floor has not been read on the page here,
-     * so the row cites the clause and no sub-clause.
+     * SBC: 300 mm, from 25.4.2.1(b) at printed 202 of the held SBC 304-CR-18 print. ACI: 300 mm from 25.4.2, whose
+     * sub-clause has not been read on a page here, so the ACI row cites the clause and no sub-clause.
      */
     fun minimumCitation(code: DesignCode): String = when (code) {
         DesignCode.ECP -> "40 phi"
-        DesignCode.SBC, DesignCode.ACI -> "ACI 318 25.4.2"
+        // SBC's floor is 25.4.2.1(b), read at printed 202. ACI's sub-clause has not been read here, so the ACI row names
+        // the clause and no sub-clause.
+        DesignCode.SBC -> "SBC 304 25.4.2.1(b)"
+        DesignCode.ACI -> "ACI 318 25.4.2"
     }
 
     /** Stamp the helper's number with the case and the clause it was computed under. */
