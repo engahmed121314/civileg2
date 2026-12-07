@@ -530,13 +530,17 @@ class SBCFooting : FootingDesign {
         val punching2 = checkPunchingAtFootingEnd(fcu, col2Depth, col2Width, effectiveDepth, axialLoad2, qu,
             (lengthM - a2) * 1000.0 - col2Depth / 2.0, footingWidth)
 
-        // Unassessed punching (assessed = false) is not a failure and not a pass: isSafe covers computed checks only and the
-        // reasons travel in assessmentIncomplete. A computed punching failure at the other column still gives isSafe = false.
+        // A declined punching check (assessed = false) is not a failure, but it is not a pass either: isSafe answers "every check
+        // was performed and passed", so a column whose check was not performed cannot leave isSafe = true. The named state is
+        // assessmentIncomplete, which carries each declined column and its reason; consumers read that before isSafe. Before this,
+        // the declined branch returned isSafe = true for the check and the aggregate took it, so a geometry the engine refused to
+        // check read as a pass on the page.
         val incomplete = listOfNotNull(punching1.notAssessedReason?.let { "Column 1: $it" }, punching2.notAssessedReason?.let { "Column 2: $it" })
         val shownPunching = listOf(punching1, punching2).let { l ->
             l.firstOrNull { it.assessed && !it.isSafe } ?: l.firstOrNull { !it.assessed } ?: l.maxByOrNull { it.utilizationRatio }!!
         }
         val isSafe = maxSoilPressure <= soilBearingCapacity * 1.05 &&  // allow 5% over for rounding
+                     punching1.assessed && punching2.assessed &&
                      punching1.isSafe && punching2.isSafe &&
                      isOneWayShearSafe &&
                      bottomReinf.isSafe &&
@@ -554,6 +558,17 @@ class SBCFooting : FootingDesign {
             maxSoilPressure = maxSoilPressure,
             reinforcement = bottomReinf,
             punchingShearCheck = shownPunching,
+            // One-way shear (SBC 304-CR-18 22.5.5.1, printed): carried so the screen names the check that failed instead of only
+            // printing an unsafe verdict. isSafe already includes it; this row is what makes the reason visible.
+            oneWayShearCheck = ShearCheckResult(
+                appliedShear = vuOneWay,
+                shearCapacity = vcOneWay,
+                isSafe = isOneWayShearSafe,
+                utilizationRatio = if (vcOneWay > 0.0) vuOneWay / vcOneWay else Double.POSITIVE_INFINITY,
+                criticalSection = effectiveDepth / 2.0,
+                warnings = if (isOneWayShearSafe) emptyList()
+                else listOf("SBC 304 22.5.5.1: one-way shear Vu = ${String.format("%.1f", vuOneWay)} kN > phiVc = ${String.format("%.1f", vcOneWay)} kN at d from the column face - increase the thickness")
+            ),
             isSafe = isSafe,
             warnings = warnings,
             codeNotes = codeNotes,
