@@ -275,7 +275,7 @@ class SBCAdvancedColumn : ColumnDesign {
         codeNotes.add("φ = $phi (${if (isSpiral) "حلزوني" else "مربوط"})")
         codeNotes.add("الغطاء الخرساني = ${String.format("%.0f", cover)} mm")
         if (isSeismicZone) {
-            codeNotes.add("SBC 304 Section 21: متطلبات المنطقة الزلزالية مُطبقة")
+            codeNotes.add("SBC 304-CR-18 الباب 18: متطلبات العمود في المناطق الزلزالية مُطبقة")
         }
         codeNotes.add("السقف المتصل: ${connectedSlab.displayName}")
         if (hasCap) codeNotes.add("رأس عمود مُقدم — مقاومة قص اختراق محسنة")
