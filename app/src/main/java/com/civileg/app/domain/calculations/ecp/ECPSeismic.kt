@@ -122,7 +122,7 @@ class ECPSeismic(
         if (!meetsLimitedDuctilityDetailing) {
             governing += Warn(
                 "خُفِّض معامل التصرف R إلى 85% من القيمة المدخلة (${"%.2f".format(responseModificationFactor)} -> " +
-                    "${"%.2f".format(rDesign)}): لم يُثبت تحقق اشتراطات المطاوعة المحدودة بالبند 2-8-6-2 من الكود المصري 203-2025",
+                    "${"%.2f".format(rDesign)}): لم يُثبت تحقق تفاصيل المطاوعة المحدودة بالبند 2-8-6-2 من الكود المصري 203-2025",
                 "R reduced to 85% of the typed value (${"%.2f".format(responseModificationFactor)} -> " +
                     "${"%.2f".format(rDesign)}): the limited-ductility detailing of ECP 203-2025 clause 2-8-6-2 is not confirmed"
             )
@@ -136,7 +136,7 @@ class ECPSeismic(
         if (storeys == null && period < 2.0 * params.tc) {
             governing += Warn(
                 "لم يُدخل عدد الأدوار: λ = 1.00 قيمة احتياطية غير مخفَّضة، وليست إثباتًا لانطباق الشرط (تخفيض 0.85 يشترط T1 < 2TC وأكثر من دورين)",
-                "Number of storeys not supplied: lambda = 1.00 is an unreduced fallback, not a verified applicability finding (0.85 needs T1 < 2TC and more than 2 storeys)"
+                "Number of storeys not supplied: λ = 1.00 is an unreduced fallback, not a verified applicability finding (0.85 needs T1 < 2TC and more than 2 storeys)"
             )
         }
 
@@ -156,12 +156,12 @@ class ECPSeismic(
         // displacements from an analysis this page does not run. So the estimate is reported as an estimate, with no
         // limit, no ratio and no verdict.
         notes += Warn(
-            "الإزاحة المقدرة للقمة Δ = ${"%.1f".format(deltaRoof * 1000.0)} مم تقدير بنموذج المذبذب المكافئ. وفحص " +
-                "الإزاحة النسبية بين الأدوار (ECP 201 8-8-3-2) يحتاج إزاحات قمة الدور وقاعه من تحليل إنشائي؛ وهو غير " +
-                "مُقيَّم هنا ولا يُطبَّق أي حد للإزاحة.",
-            "Roof displacement Δ = ${"%.1f".format(deltaRoof * 1000.0)} mm is an equivalent-SDOF estimate. An interstorey " +
-                "drift check (ECP 201 8-8-3-2) needs storey-top and storey-bottom displacements from a structural " +
-                "analysis; it is not assessed here and no drift limit is applied."
+            "الإزاحة المقدرة للقمة Δ = ${"%.1f".format(deltaRoof * 1000.0)} مم تقدير بنموذج المذبذب المكافئ. هذه " +
+                "الصفحة لا تُكوِّن الإزاحة النسبية بين الأدوار، فحد الإزاحة في البند ECP 201 8-8-3-2 لا يُطبَّق هنا، " +
+                "ولا يُعرض حد ولا نسبة ولا حكم للإزاحة.",
+            "Roof displacement Δ = ${"%.1f".format(deltaRoof * 1000.0)} mm is an equivalent-SDOF estimate. This page " +
+                "does not form the interstorey drift, so the drift limit of ECP 201 8-8-3-2 is not applied here, and " +
+                "no drift limit, ratio or verdict is shown."
         )
 
         return SeismicBaseShearResult(

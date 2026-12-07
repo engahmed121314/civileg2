@@ -264,8 +264,8 @@ object SbcSeismic301 {
             2.0 / 3.0 * fa * min(input.ss, 1.5)
         } else {
             if (input.regularLowRise) notes += Warn(
-                "12.8.1.3.1 لا ينطبق (يشترط 5 أدوار أو أقل و T <= 0.5 s)، ولم يُحدَّد Ss",
-                "12.8.1.3.1 not applicable (needs <= 5 stories and T <= 0.5 s), Ss not limited"
+                "12.8.1.3.1 لا ينطبق (يشترط 5 أدوار أو أقل و T <= 0.5 s)، ولم يُحدَّ Ss عند 1.5",
+                "12.8.1.3.1 not applicable (needs <= 5 stories and T <= 0.5 s), Ss not capped at 1.5"
             )
             sds
         }
