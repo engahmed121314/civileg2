@@ -386,6 +386,7 @@ class CorrectedEquationsTest {
         // The full-contact bearing distribution f = P/(BL)(1 + 6e/B) holds while e <= B/6. The page
         // used to switch to a triangular formula above that limit with the lever arm coerced to at
         // least 1 mm, which printed a bearing pressure in the hundreds of MPa as if it were computed.
+        val basePlate = SteelBasePlateDesign()
         val input = SteelBasePlateDesign.ConcentricInput(
             Pu = 500.0, Mux = 200.0, Muy = 0.0, Vu = 0.0,
             bf = 200.0, dc = 200.0,
