@@ -2,6 +2,9 @@ package com.civileg.app.domain.calculations.sbc
 
 import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.domain.calculations.Warn
+import com.civileg.app.domain.calculations.warn
+import com.civileg.app.domain.calculations.warnFmt
 import com.civileg.app.domain.entities.*
 import kotlin.math.*
 
@@ -195,7 +198,7 @@ class SBCAdvancedSlab {
         InputGuard.positive("panelWidth", panelWidth)
         InputGuard.nonNegative("totalLoad", totalLoad)
 
-        val warnings = mutableListOf<String>()
+        val warnings = mutableListOf<Warn>()
         val codeNotes = mutableListOf<String>()
         codeNotes.add("SBC 304: Flat Plate Design (Direct Design Method)")
         codeNotes.add("Reference: SBC 304 §8.10, Table 8.10.2.2")
@@ -252,7 +255,8 @@ class SBCAdvancedSlab {
             effectiveDepth = effectiveDepth,
             slabThickness = slabThickness,
             isSeismic = isSeismic,
-            warnings = warnings,
+            warnings = warnings.map { it.display },
+            warningsEn = warnings.map { it.en },
             codeNotes = codeNotes,
             codeRef = "SBC 304 §8.10"
         )
@@ -268,7 +272,8 @@ class SBCAdvancedSlab {
             effectiveDepth = effectiveDepth,
             slabThickness = slabThickness,
             isSeismic = isSeismic,
-            warnings = warnings,
+            warnings = warnings.map { it.display },
+            warningsEn = warnings.map { it.en },
             codeNotes = codeNotes,
             codeRef = "SBC 304 §8.10"
         )
@@ -286,7 +291,9 @@ class SBCAdvancedSlab {
         )
 
         if (!punchingCheck.isSafe) {
-            warnings.add("SBC §8.6: Punching shear NOT satisfied — consider drop panels or shear reinforcement")
+            warn(warnings,
+                "SBC §8.6: اختراق القص غير محقق — فكّر في إسقاط البلاطة أو تسليح القص",
+                "SBC §8.6: Punching shear NOT satisfied — consider drop panels or shear reinforcement")
         }
 
         // One-way shear check (at face of column)
@@ -323,8 +330,10 @@ class SBCAdvancedSlab {
         if (fireRatingHours > 0) {
             val fireMin = if (fireRatingHours >= 2.0) FIRE_2HR_MIN_THICKNESS else FIRE_1HR_MIN_THICKNESS
             if (slabThickness < fireMin) {
-                warnings.add("SBC 304: Fire rating %.0fhr requires min thickness %.0f mm (provided: %.0f mm)"
-                    .format(fireRatingHours, fireMin, slabThickness))
+                warnFmt(warnings,
+                    "SBC 304: تصنيف مقاومة الحريق %.0f ساعة يتطلب سماكة لا تقل عن %.0f مم (المتاح: %.0f مم)",
+                    "SBC 304: Fire rating %.0fhr requires min thickness %.0f mm (provided: %.0f mm)",
+                    fireRatingHours, fireMin, slabThickness)
             }
         }
 
@@ -346,7 +355,8 @@ class SBCAdvancedSlab {
 
         val flexureResult = columnStripResult.copy(
             codeNotes = codeNotes,
-            warnings = warnings
+            warnings = warnings.map { it.display },
+            warningsEn = warnings.map { it.en }
         )
 
         return AdvancedSlabResult(
@@ -365,7 +375,8 @@ class SBCAdvancedSlab {
             formworkArea = panelLength * panelWidth / 1e6,
             inventoryAnalysis = null,
             postTensionCalculations = null,
-            warnings = warnings,
+            warnings = warnings.map { it.display },
+            warningsEn = warnings.map { it.en },
             codeNotes = codeNotes
         )
     }
@@ -405,7 +416,7 @@ class SBCAdvancedSlab {
         InputGuard.positive("panelWidth", panelWidth)
         InputGuard.nonNegative("totalLoad", totalLoad)
 
-        val warnings = mutableListOf<String>()
+        val warnings = mutableListOf<Warn>()
         val codeNotes = mutableListOf<String>()
         codeNotes.add("SBC 304: Flat Slab with Drop Panels")
         codeNotes.add("Reference: SBC 304 §8.10, §8.6")
@@ -419,15 +430,19 @@ class SBCAdvancedSlab {
         val minDropExtension = lx / 6.0 * 1000.0
 
         if (dropPanelSize < minDropExtension) {
-            warnings.add("SBC 304 §8.10.4: Drop panel should extend ≥ L/6 = %.0f mm (provided: %.0f mm)"
-                .format(minDropExtension, dropPanelSize))
+            warnFmt(warnings,
+                "SBC 304 §8.10.4: يجب أن يمتد إسقاط البلاطة ≥ L/6 = %.0f مم (المتاح: %.0f مم)",
+                "SBC 304 §8.10.4: Drop panel should extend ≥ L/6 = %.0f mm (provided: %.0f mm)",
+                minDropExtension, dropPanelSize)
         }
 
         // SBC: Drop panel thickness below slab ≥ slab/4
         val minDropThickness = slabThickness / 4.0
         if (dropPanelThickness < minDropThickness) {
-            warnings.add("SBC 304 §8.10.4: Drop panel thickness should be ≥ h/4 = %.0f mm (provided: %.0f mm)"
-                .format(minDropThickness, dropPanelThickness))
+            warnFmt(warnings,
+                "SBC 304 §8.10.4: سماكة إسقاط البلاطة يجب ألا تقل عن h/4 = %.0f مم (المتاح: %.0f مم)",
+                "SBC 304 §8.10.4: Drop panel thickness should be ≥ h/4 = %.0f mm (provided: %.0f mm)",
+                minDropThickness, dropPanelThickness)
         }
 
         val totalDepthAtColumn = slabThickness + dropPanelThickness
@@ -467,7 +482,9 @@ class SBCAdvancedSlab {
         )
 
         if (!punchingCheck.isSafe) {
-            warnings.add("SBC §8.6: Punching shear critical — shear studs or enlarged drop panel required")
+            warn(warnings,
+                "SBC §8.6: القص عند الاختراق حرج — مطلوب سيف قص أو إسقاط بلاطة أكبر",
+                "SBC §8.6: Punching shear critical — shear studs or enlarged drop panel required")
         }
 
         // Shear check
@@ -510,7 +527,7 @@ class SBCAdvancedSlab {
         return AdvancedSlabResult(
             slabType = SlabType.FlatSlab(slabThickness, dropPanelThickness, dropPanelSize,
                 panelLength, panelWidth, columnSize),
-            flexureResult = columnStripResult.copy(codeNotes = codeNotes, warnings = warnings),
+            flexureResult = columnStripResult.copy(codeNotes = codeNotes, warnings = warnings.map { it.display }, warningsEn = warnings.map { it.en }),
             shearCheck = shearCheck,
             deflectionCheck = deflectionCheck,
             punchingShearCheck = punchingCheck,
@@ -524,7 +541,8 @@ class SBCAdvancedSlab {
             formworkArea = panelLength * panelWidth / 1e6,
             inventoryAnalysis = null,
             postTensionCalculations = null,
-            warnings = warnings,
+            warnings = warnings.map { it.display },
+            warningsEn = warnings.map { it.en },
             codeNotes = codeNotes
         )
     }
@@ -592,7 +610,7 @@ class SBCAdvancedSlab {
                 "its support, or design the fixed-end moments outside the app."
         }
 
-        val warnings = mutableListOf<String>()
+        val warnings = mutableListOf<Warn>()
         val codeNotes = mutableListOf<String>()
         codeNotes.add("SBC 304: One-Way Hordi/Ribbed Slab")
         codeNotes.add("Reference: SBC 304 §8.12")
@@ -602,22 +620,30 @@ class SBCAdvancedSlab {
 
         // SBC 304 §8.12: Validate rib dimensions
         if (ribWidth < RIB_MIN_WIDTH) {
-            warnings.add(String.format("SBC 304 §8.12.1: Rib width %.0f mm < minimum %.0f mm", ribWidth, RIB_MIN_WIDTH))
+            warnFmt(warnings,
+                "SBC 304 §8.12.1: عرض الضلع %.0f مم أقل من الحد الأدنى %.0f مم",
+                "SBC 304 §8.12.1: Rib width %.0f mm < minimum %.0f mm", ribWidth, RIB_MIN_WIDTH)
         }
         if (ribSpacing > RIB_MAX_SPACING) {
-            warnings.add(String.format("SBC 304 §8.12.1: Rib spacing %.0f mm > maximum %.0f mm", ribSpacing, RIB_MAX_SPACING))
+            warnFmt(warnings,
+                "SBC 304 §8.12.1: تباعد الأضلاع %.0f مم أكبر من الحد الأقصى %.0f مم",
+                "SBC 304 §8.12.1: Rib spacing %.0f mm > maximum %.0f mm", ribSpacing, RIB_MAX_SPACING)
         }
 
         val ribDepth = totalThickness - blockHeight
         val clearRibDepth = totalThickness - TOPPING_MIN_THICKNESS
         if (ribDepth > 3.5 * ribWidth) {
-            warnings.add(String.format("SBC 304 §8.12.2: Rib depth/h (%.1f) > 3.5 — design as beam", ribDepth / ribWidth))
+            warnFmt(warnings,
+                "SBC 304 §8.12.2: عمق الضلع إلى عرضه (%.1f) > 3.5 — صمّمها ككمرة",
+                "SBC 304 §8.12.2: Rib depth/h (%.1f) > 3.5 — design as beam", ribDepth / ribWidth)
         }
 
         val toppingThickness = totalThickness - blockHeight
         if (toppingThickness < TOPPING_MIN_THICKNESS) {
-            warnings.add("SBC 304 §8.12.1: Topping thickness %.0f mm < minimum %.0f mm"
-                .format(toppingThickness, TOPPING_MIN_THICKNESS))
+            warnFmt(warnings,
+                "SBC 304 §8.12.1: سماكة الطبقية العلوية %.0f مم أقل من الحد الأدنى %.0f مم",
+                "SBC 304 §8.12.1: Topping thickness %.0f mm < minimum %.0f mm",
+                toppingThickness, TOPPING_MIN_THICKNESS)
         }
 
         codeNotes.add(String.format("Rib: %.0f×%.0f mm, spacing: %.0f mm c/c", ribWidth, ribDepth, ribSpacing))
@@ -685,9 +711,10 @@ class SBCAdvancedSlab {
         val ribBarDia = SAUDI_BAR_DIAMETERS.firstOrNull { PI * it * it / 4.0 >= asRequiredPerRib }
         if (ribBarDia == null) {
             val biggest = SAUDI_BAR_DIAMETERS.last()
-            warnings.add(String.format(
+            warnFmt(warnings,
+                "تسليح الضلع: %.0f mm² لكل ضلع يتجاوز قضيبًا واحدًا Φ%.0f مم (%.0f mm²)، وهذا التوزيع يرسم قضيبًا واحدًا لكل ضلع",
                 "Rib reinforcement: %.0f mm² per rib exceeds one Φ%.0f mm (%.0f mm²), and this layout draws one bar per rib",
-                asRequiredPerRib, biggest, PI * biggest * biggest / 4.0))
+                asRequiredPerRib, biggest, PI * biggest * biggest / 4.0)
         }
         val ribBarDiameter = ribBarDia ?: SAUDI_BAR_DIAMETERS.last()
         val asFinal = PI * ribBarDiameter * ribBarDiameter / 4.0
@@ -700,7 +727,9 @@ class SBCAdvancedSlab {
         val isShearSafe = Vu <= Vc
 
         if (!isShearSafe) {
-            warnings.add("SBC 304 §8.12: Shear in rib exceeds Vc — shear reinforcement needed")
+            warn(warnings,
+                "SBC 304 §8.12: القص في الضلع يتجاوز Vc — مطلوب تسليح قص",
+                "SBC 304 §8.12: Shear in rib exceeds Vc — shear reinforcement needed")
         }
 
         // Deflection with hot climate factor — SBC modification
@@ -736,7 +765,8 @@ class SBCAdvancedSlab {
             // shear check above it: a rib short on steel must not read safe because shear passed.
             isSafe = asFinal >= asRequiredPerRib,
             utilizationRatio = asRequiredPerRib / asFinal.coerceAtLeast(1.0),
-            warnings = warnings,
+            warnings = warnings.map { it.display },
+            warningsEn = warnings.map { it.en },
             codeNotes = codeNotes
         )
 
@@ -765,7 +795,8 @@ class SBCAdvancedSlab {
             formworkArea = span * 1000.0 / 1e6,
             inventoryAnalysis = null,
             postTensionCalculations = null,
-            warnings = warnings,
+            warnings = warnings.map { it.display },
+            warningsEn = warnings.map { it.en },
             codeNotes = codeNotes
         )
     }
@@ -846,7 +877,9 @@ class SBCAdvancedSlab {
         // A-D label is the user's input and is recorded as such; no factor is derived from it or printed,
         // because a factor on a sheet that scales nothing reads as load-bearing to whoever checks it.
         if (seismicZone.uppercase() !in setOf("A", "B", "C", "D")) {
-            warnings.add(String.format("Unknown seismic zone '%s' — SBC 304-CR-2018 Chapter 18 does not define one, so no zone-dependent value is applied", seismicZone))
+            warnFmt(warnings,
+                "منطقة زلزالية غير معروفة '%s' — الفصل 18 من SBC 304-CR-2018 لا يعرّفها، فلا تُطبَّق أي قيمة تعتمد على المنطقة",
+                "Unknown seismic zone '%s' — SBC 304-CR-2018 Chapter 18 does not define one, so no zone-dependent value is applied", seismicZone)
         }
 
         // SBC 304-CR-2018 18.12.7.1: the diaphragm minimum reinforcement ratio follows 24.4, on the
@@ -873,8 +906,10 @@ class SBCAdvancedSlab {
                 diaphragmSpacing, designResult.barSpacing).coerceAtLeast(100.0)
             val newAs = 1000.0 * newBarArea / newSpacing
 
-            warnings.add("SBC 304-CR-2018 18.12.7.1 / 24.4: reinforcement increased to the diaphragm minimum: %.0f → %.0f mm²/m"
-                .format(designResult.providedReinforcement, newAs))
+            warnFmt(warnings,
+                "SBC 304-CR-2018 18.12.7.1 / 24.4: رُفع التسليح إلى الحد الأدنى للغشاء: %.0f → %.0f mm²/m",
+                "SBC 304-CR-2018 18.12.7.1 / 24.4: reinforcement increased to the diaphragm minimum: %.0f → %.0f mm²/m",
+                designResult.providedReinforcement, newAs)
             codeNotes.add("Seismic upgrade: Φ%.0f mm @ %.0f mm"
                 .format(newBar.second, newSpacing))
 
@@ -882,7 +917,8 @@ class SBCAdvancedSlab {
                 providedReinforcement = newAs,
                 barDiameter = newBar.second,
                 barSpacing = newSpacing,
-                warnings = warnings,
+                warnings = warnings.map { it.display },
+                warningsEn = warnings.map { it.en },
                 codeNotes = codeNotes
             )
         }
@@ -890,13 +926,16 @@ class SBCAdvancedSlab {
         // SBC 304-CR-2018 18.12.7.1(b) with 24.4.3.3: 450 mm each way, and the lesser of 4h and 300 mm
         // for the shrinkage and temperature bars, which the same bars are.
         if (designResult.barSpacing > diaphragmSpacing) {
-            warnings.add("SBC 304-CR-2018 18.12.7.1(b) with 24.4.3.3: spacing reduced from %.0f to %.0f mm (limit min(450, 4h, 300) for h = %.0f mm)"
-                .format(designResult.barSpacing, diaphragmSpacing, slabThickness))
+            warnFmt(warnings,
+                "SBC 304-CR-2018 18.12.7.1(b) مع 24.4.3.3: خُفِّض التباعد من %.0f إلى %.0f مم (الحد min(450, 4h, 300) عند h = %.0f مم)",
+                "SBC 304-CR-2018 18.12.7.1(b) with 24.4.3.3: spacing reduced from %.0f to %.0f mm (limit min(450, 4h, 300) for h = %.0f mm)",
+                designResult.barSpacing, diaphragmSpacing, slabThickness)
             return designResult.copy(
                 barSpacing = diaphragmSpacing,
                 providedReinforcement = PI * designResult.barDiameter * designResult.barDiameter / 4.0 *
                         1000.0 / diaphragmSpacing,
-                warnings = warnings,
+                warnings = warnings.map { it.display },
+                warningsEn = warnings.map { it.en },
                 codeNotes = codeNotes
             )
         }
@@ -907,7 +946,11 @@ class SBCAdvancedSlab {
         // removed rather than left citing a number the code does not contain.
         codeNotes.add("SBC 304-CR-2018 18.12.8.1: diaphragm flexure is designed per Chapter 12; bar development is Chapter 25. No seismic clause sets a span/4 bottom-bar extension, so none is applied.")
 
-        return designResult.copy(warnings = warnings, codeNotes = codeNotes)
+        return designResult.copy(
+            warnings = warnings.map { it.display },
+            warningsEn = warnings.map { it.en },
+            codeNotes = codeNotes
+        )
     }
 
     /**
@@ -928,7 +971,7 @@ class SBCAdvancedSlab {
         InputGuard.positive("fy", fy)
         InputGuard.positive("slabThickness", slabThickness)
 
-        val warnings = mutableListOf<String>()
+        val warnings = mutableListOf<Warn>()
         val codeNotes = mutableListOf<String>()
         codeNotes.add("SBC 304-CR-2018 18.12.7.1 with 24.4 (Table 24.4.3.2): diaphragm minimum on the gross area")
 
@@ -936,7 +979,9 @@ class SBCAdvancedSlab {
         // A-D label is the user's input and is recorded as such; no factor is derived from it or printed,
         // because a factor on a sheet that scales nothing reads as load-bearing to whoever checks it.
         if (seismicZone.uppercase() !in setOf("A", "B", "C", "D")) {
-            warnings.add(String.format("Unknown seismic zone '%s' — SBC 304-CR-2018 Chapter 18 does not define one, so no zone-dependent value is applied", seismicZone))
+            warnFmt(warnings,
+                "منطقة زلزالية غير معروفة '%s' — الفصل 18 من SBC 304-CR-2018 لا يعرّفها، فلا تُطبَّق أي قيمة تعتمد على المنطقة",
+                "Unknown seismic zone '%s' — SBC 304-CR-2018 Chapter 18 does not define one, so no zone-dependent value is applied", seismicZone)
         }
 
         val b = 1000.0
@@ -966,7 +1011,8 @@ class SBCAdvancedSlab {
             shearCapacity = 0.0,
             isSafe = asProvided >= asRequired,
             utilizationRatio = asRequired / asProvided.coerceAtLeast(1.0),
-            warnings = warnings,
+            warnings = warnings.map { it.display },
+            warningsEn = warnings.map { it.en },
             codeNotes = codeNotes
         )
     }
@@ -992,7 +1038,7 @@ class SBCAdvancedSlab {
         effectiveDepth: Double,
         slabThickness: Double,
         isSeismic: Boolean,
-        warnings: MutableList<String>,
+        warnings: MutableList<Warn>,
         codeNotes: MutableList<String>,
         codeRef: String
     ): SlabDesignResult {
@@ -1004,7 +1050,9 @@ class SBCAdvancedSlab {
         val rho = if (discriminant > 0) {
             (0.85 * fcPrime / fy) * (1.0 - sqrt(discriminant))
         } else {
-            warnings.add(String.format("%s: Compression failure — increase depth or strength", codeRef))
+            warnFmt(warnings,
+                "%s: فشل الانضغاط — زِد العمق أو المقاومة",
+                "%s: Compression failure — increase depth or strength", codeRef)
             0.025
         }
 
@@ -1041,7 +1089,8 @@ class SBCAdvancedSlab {
             shearCapacity = 0.0,
             isSafe = discriminant > 0,
             utilizationRatio = rhoFinal / rhoMin.coerceAtLeast(0.001),
-            warnings = warnings,
+            warnings = warnings.map { it.display },
+            warningsEn = warnings.map { it.en },
             codeNotes = codeNotes
         )
     }
@@ -1135,14 +1184,16 @@ class SBCAdvancedSlab {
         val isSafe = VuNet <= phiVc
         val shearHeadsRequired = VuNet > phiVc && VuNet <= phiVnMax
 
-        val warnings = mutableListOf<String>()
+        val warnings = mutableListOf<Warn>()
         if (shearHeadsRequired) {
-            warnings.add("%s: Shear reinforcement (studs/stirrups) required — Vu=%.0f > φVc=%.0f kN"
-                .format(codeRef, VuNet, phiVc))
+            warnFmt(warnings,
+                "%s: مطلوب تسليح قص (سيف أو كانات) — Vu=%.0f > φVc=%.0f kN",
+                "%s: Shear reinforcement (studs/stirrups) required — Vu=%.0f > φVc=%.0f kN", codeRef, VuNet, phiVc)
         }
         if (VuNet > phiVnMax) {
-            warnings.add("%s: Maximum shear exceeded — redesign slab (increase thickness or drop panel)"
-                .format(codeRef))
+            warnFmt(warnings,
+                "%s: القص الأقصى تم تجاوزه — أعد تصميم البلاطة (زِد السماكة أو أضف إسقاطًا)",
+                "%s: Maximum shear exceeded — redesign slab (increase thickness or drop panel)", codeRef)
         }
 
         return PunchingShearCheckResult(
@@ -1204,8 +1255,9 @@ class SBCAdvancedSlab {
 
         val isSafe = crackWidth <= allowable
         if (!isSafe) {
-            warnings.add("SBC 304: Crack width = %.3f mm > allowable %.2f mm (%s) — increase reinforcement or reduce bar spacing"
-                .format(crackWidth, allowable, exposure.displayNameEn))
+            warn(warnings,
+                String.format("SBC 304: عرض الشرخ = %.3f مم > المسموح %.2f مم (%s) — زِد التسليح أو قلل التباعد", crackWidth, allowable, exposure.displayNameAr),
+                String.format("SBC 304: Crack width = %.3f mm > allowable %.2f mm (%s) — increase reinforcement or reduce bar spacing", crackWidth, allowable, exposure.displayNameEn))
         }
 
         return CrackWidthCheckResult(
