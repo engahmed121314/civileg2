@@ -1,6 +1,8 @@
 package com.civileg.app.ui.compose.components.drawings
 
 import com.civileg.app.domain.entities.AdvancedColumnResult
+import com.civileg.app.domain.entities.CodeReference
+import com.civileg.app.domain.entities.ReinforcementResult
 import com.civileg.app.domain.entities.GenericSafetyCheck
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 
@@ -67,15 +69,14 @@ fun columnDrawingSummary(result: CalculatorEngine.ColumnResult): DrawingResultSu
  * [DrawingResultSummary.isSafe] needs both the reinforcement result and the ceiling: a column above the ceiling
  * has no method in this edition, so a passing reinforcement check cannot make the sheet read PASS.
  */
-fun advancedColumnDrawingSummary(result: AdvancedColumnResult): DrawingResultSummary =
-    DrawingResultSummary(
-        isSafe = result.reinforcementResult.isSafe && result.withinSlendernessCeiling,
-        codeAcceptanceComplete = true,
-        listedChecksFailed = result.safetyChecks.any { !it.isSafe },
-        utilizationRatio = result.reinforcementResult.utilizationRatio,
-        concreteVolume = result.concreteVolumePerMeter,
-        steelWeight = result.steelWeightPerMeter,
-        safetyChecks = result.safetyChecks.map { check ->
+fun advancedColumnDrawingSummary(result: AdvancedColumnResult): DrawingResultSummary {
+    // A short column is read against no 6-4-5 ceiling, so the engine returns no ceiling row and the sheet would
+    // carry no check row at all. The row it gets instead compares two numbers the engine already returns: the
+    // steel the design requires and the steel the chosen bars provide. Nothing is derived for it.
+    val rows = if (result.safetyChecks.isEmpty()) {
+        listOf(reinforcementRow(result.reinforcementResult))
+    } else {
+        result.safetyChecks.map { check ->
             GenericSafetyCheck(
                 name = check.name,
                 calculated = check.calculated,
@@ -84,7 +85,16 @@ fun advancedColumnDrawingSummary(result: AdvancedColumnResult): DrawingResultSum
                 passed = check.isSafe,
                 reference = check.codeRef.ifBlank { null }
             )
-        },
+        }
+    }
+    return DrawingResultSummary(
+        isSafe = result.reinforcementResult.isSafe && result.withinSlendernessCeiling,
+        codeAcceptanceComplete = true,
+        listedChecksFailed = rows.any { !it.passed },
+        utilizationRatio = result.reinforcementResult.utilizationRatio,
+        concreteVolume = result.concreteVolumePerMeter,
+        steelWeight = result.steelWeightPerMeter,
+        safetyChecks = rows,
         codeNotes = listOfNotNull(result.relaxationNote) + result.codeNotes + result.warnings,
         designCodeLabel = "ECP 203-2025" + when {
             !result.withinSlendernessCeiling ->
@@ -92,6 +102,23 @@ fun advancedColumnDrawingSummary(result: AdvancedColumnResult): DrawingResultSum
             result.isSlender -> " (6-4-5-2 additional moment, ceiling Table 6-8)"
             else -> " (short column, Table 6-7 limits)"
         }
+    )
+}
+
+/**
+ * The row a short column's sheet carries in place of the ceiling rows.
+ *
+ * The clause is the one the engine already cites on this page for the required area, so the row names the same
+ * provision the design note beside it names and no new heading is written here.
+ */
+private fun reinforcementRow(r: ReinforcementResult): GenericSafetyCheck =
+    GenericSafetyCheck(
+        name = "Reinforcement: As provided vs As required",
+        calculated = r.astProvided,
+        limit = r.astRequired,
+        unit = "mm2",
+        passed = r.astProvided >= r.astRequired,
+        reference = CodeReference.ECP.COLUMN_AXIAL
     )
 
 /** One rule for the footing verdict: a failing listed check (not "not assessed") always counts as failed, whatever the engine's overall isSafe says. */
