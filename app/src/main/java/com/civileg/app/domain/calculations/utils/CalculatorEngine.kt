@@ -3437,6 +3437,8 @@ class CalculatorEngine @Inject constructor(
 
         val res = tankEngine.calculateTank(sideMm, sideMm, height, waterDepthMm, fcu, fy, baseType)
 
+        // Half of the app steel estimate, not a per-member take-off: nothing sums the designed bars for a tank, so the
+        // only steel number this page holds is the blanket ratio, and an equal split of it is a presentation choice.
         val wallBar = ReinforcementBar(
             numBars = res.wallReinforcement.numberOfBars,
             diameter = res.wallReinforcement.barDiameter.toInt().takeIf { it > 0 } ?: preferredDiameter,
@@ -3450,6 +3452,7 @@ class CalculatorEngine @Inject constructor(
             diameter = res.wallReinforcement.tiesDiameter.toInt().takeIf { it > 0 } ?: preferredDiameter,
             spacing = res.wallReinforcement.tiesSpacing.takeIf { it > 0 } ?: 200.0
         )
+        // The other half of the same estimate, for the same reason (see wallBar above).
         val baseBar = ReinforcementBar(
             numBars = res.baseReinforcement.numberOfBars,
             diameter = res.baseReinforcement.barDiameter.toInt().takeIf { it > 0 } ?: preferredDiameter,
