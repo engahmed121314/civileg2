@@ -38,13 +38,19 @@ object ValidationNotes {
         item.en + " — " + APP_CHECK_EN
     )
 
+    /**
+     * A finding names its clause or says it is an app assumption, never both and never neither: an item that
+     * carries a [Warn.basis] already names its clause in its own text and is left alone.
+     */
+    private fun labelled(item: Warn) = if (item.basis != null) item else appCheck(item)
+
     fun of(report: CalculationValidator.ValidationReport?): Notes {
         if (report == null) return Notes(emptyList(), emptyList(), false)
         // A report that never ran is unvalidated, not inconsistent: "no check exists for this result" is not the
         // result contradicting itself, and the page must not draw it as one.
         return Notes(
-            errors = report.errors.map { appCheck(it) },
-            warnings = report.warnings.map { appCheck(it) },
+            errors = report.errors.map { labelled(it) },
+            warnings = report.warnings.map { labelled(it) },
             inconsistent = report.validated && !report.isConsistent
         )
     }
