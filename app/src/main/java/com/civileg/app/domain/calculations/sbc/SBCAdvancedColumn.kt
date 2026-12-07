@@ -14,7 +14,7 @@ import kotlin.math.*
  *
  * يشمل:
  * - تحقيق النحافة (Slenderness) بمعاملات K معدلة للبناء السعودي
- * - متطلبات الأعمدة الزلزالية (SBC 304-CR-18 الباب 18)
+ * - متطلبات الأعمدة الزلزالية (SBC 304-CR-18 18.7)
  * - منحنى التفاعل (P-M Interaction Diagram)
  * - الانحناء الثنائي المحور (Biaxial Bending)
  * - الاعتبارات البيئية (غطاء corrosive للمناطق الساحلية)
@@ -275,7 +275,7 @@ class SBCAdvancedColumn : ColumnDesign {
         codeNotes.add("φ = $phi (${if (isSpiral) "حلزوني" else "مربوط"})")
         codeNotes.add("الغطاء الخرساني = ${String.format("%.0f", cover)} mm")
         if (isSeismicZone) {
-            codeNotes.add("SBC 304-CR-18 الباب 18: متطلبات العمود في المناطق الزلزالية مُطبقة")
+            codeNotes.add("SBC 304-CR-18 18.7: متطلبات الأعمدة الزلزالية مُطبقة")
         }
         codeNotes.add("السقف المتصل: ${connectedSlab.displayName}")
         if (hasCap) codeNotes.add("رأس عمود مُقدم — مقاومة قص اختراق محسنة")
@@ -323,11 +323,11 @@ class SBCAdvancedColumn : ColumnDesign {
     }
 
     // =========================================================================
-    // 2. متطلبات الأعمدة الزلزالية (SBC 304-CR-18 الباب 18)
+    // 2. متطلبات الأعمدة الزلزالية (SBC 304-CR-18 18.7)
     // =========================================================================
 
     /**
-     * فحص متطلبات العمود في المناطق الزلزالية حسب SBC 304-CR-18 الباب 18
+     * فحص متطلبات العمود في المناطق الزلزالية حسب SBC 304-CR-18 18.7
      * - أقل بُعد للعمود: 300mm
      * - Pu above 0.30 Ag fc' is a detailing trigger (18.7.5.2(f)), not a limit
      * - قيود وصل التراكب في مناطق المفصل اللدن
@@ -412,7 +412,7 @@ class SBCAdvancedColumn : ColumnDesign {
     }
 
     /**
-     * تصميم حصر التسليح العرضي في المناطق الزلزالية حسب SBC 304-CR-18 الباب 18
+     * تصميم حصر التسليح العرضي في المناطق الزلزالية حسب SBC 304-CR-18 18.7
      *
      * - spacing in lo: 18.7.5.3; amount: Table 18.7.5.4; lo: 18.7.5.1; beyond lo: 18.7.5.5 (SBC 304-CR-18)
      *
@@ -1349,8 +1349,7 @@ class SBCAdvancedColumn : ColumnDesign {
 
         val ld = max(ldBasic, ldMin)
 
-        // في المناطق الزلزالية: SBC 304-CR-18 18.7.4.3
-        // ld_seismic = 1.25 × ld (للأسياخ في الضغط في مناطق المفصل اللدن)
+        // في المناطق الزلزالية: ld = max(1.25 × ld, 16 × db) للأسياخ في مناطق المفصل اللدن
         return if (isSeismic) {
             max(ld * 1.25, 16.0 * barDiameter)
         } else {
