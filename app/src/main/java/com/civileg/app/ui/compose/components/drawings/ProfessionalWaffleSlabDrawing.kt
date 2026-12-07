@@ -86,8 +86,12 @@ fun ProfessionalWaffleSlabDrawing(
         val H = size.height
 
         // ── Safe Dimensions (mm) ──────────────────────────────────────────
-        val safeLx = (if (lx < 50.0) lx * 1000.0 else lx).coerceAtLeast(1000.0)
-        val safeLy = (if (ly < 50.0) ly * 1000.0 else ly).coerceAtLeast(1000.0)
+        // The span is drawn as the calc gives it. The 1000 mm floor that used to sit here drew a 900 mm slab
+        // and dimensioned it as 1000, and the engine designs a span under a metre without complaint: its only
+        // refusals on this page are about the support case, so the drawing was the only thing lying. The unit
+        // conversion stays, and the 1 mm guard keeps the geometry finite.
+        val safeLx = (if (lx < 50.0) lx * 1000.0 else lx).coerceAtLeast(1.0)
+        val safeLy = (if (ly < 50.0) ly * 1000.0 else ly).coerceAtLeast(1.0)
         // The rib dimensions and the topping are drawn as the calc gives them. The old floors, 300 for the
         // spacing and 80 / 150 / 40 for the rib and the topping, were the drawing's own idea of a minimum: on a
         // ribbed slab smaller than those the section showed ribs the design does not have. The 1 mm guards only
