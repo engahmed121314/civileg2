@@ -2,7 +2,6 @@ package com.civileg.app.domain.calculations.utils
 
 import com.civileg.app.domain.calculations.Warn
 import com.civileg.app.domain.calculations.warn
-import com.civileg.app.domain.calculations.warnEn
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.SteelMemberResult
 
@@ -147,28 +146,38 @@ object CalculationValidator {
 
         // 1. Geometry checks
         if (result.riser <= 0 || result.tread <= 0) {
-            warnEn(errors, "CRITICAL: Riser and tread must be positive values.")
+            warn(errors,
+                "خطأ: يجب أن تكون قيمة القائمة والنائمة موجبة.",
+                "Error: the riser and the tread must both be positive values.")
         } else {
             // 2*R + G = 600-640mm rule
             val sum = 2 * result.riser + result.tread
             if (sum < 550 || sum > 700) {
-                warnEn(warnings, "Logic Warning: 2R+G = ${String.format(java.util.Locale.US, "%.0f", sum)}mm is outside the typical comfort range (550-700mm).")
+                warn(warnings,
+                    "تنبيه: 2R+G = ${n0(sum)} mm خارج النطاق المريح المعتاد (550-700 mm).",
+                    "2R+G = ${n0(sum)} mm is outside the usual comfortable range (550-700 mm).")
             }
         }
 
         // 2. Thickness reasonableness
         if (result.thickness < 100.0) {
-            warnEn(warnings, "Logic Warning: Stair slab thickness (${result.thickness}mm) is very thin. Minimum 120-150mm recommended.")
+            warn(warnings,
+                "تنبيه: سماكة بلاطة السلم (${n0(result.thickness)} mm) قليلة جدًا. المعتاد ألا تقل عن 120-150 mm.",
+                "Stair slab thickness (${n0(result.thickness)} mm) is very thin. 120-150 mm is the usual minimum.")
         }
 
         // 3. Non-zero concrete volume
         if (result.concreteVolume <= 0) {
-            if (result.isSafe) warnEn(errors, "CRITICAL: Concrete volume is zero or negative but element marked SAFE.")
+            if (result.isSafe) warn(errors,
+                "خطأ: حجم الخرسانة صفر أو سالب والعنصر مُعلَّم آمن.",
+                "Error: the concrete volume is zero or negative but the element is marked safe.")
         }
 
         // 4. Utilization check
         if (result.utilizationRatio > 0.95 && result.isSafe) {
-            warnEn(warnings, "Warning: Stair design is at 95%+ utilization. Consider increasing thickness.")
+            warn(warnings,
+                "تنبيه: تصميم السلم عند استغلال 95% أو أكثر. فكّر في زيادة السماكة.",
+                "The stair design is at 95% utilization or more. Consider increasing the thickness.")
         }
 
         return ValidationReport(errors.isEmpty(), errors, warnings)
@@ -182,24 +191,30 @@ object CalculationValidator {
         val warnings = mutableListOf<Warn>()
 
         // 1. Positive dimensions
-        if (result.length <= 0) warnEn(errors, "CRITICAL: Tank length must be positive.")
-        if (result.width <= 0) warnEn(errors, "CRITICAL: Tank width must be positive.")
-        if (result.height <= 0) warnEn(errors, "CRITICAL: Tank height must be positive.")
+        if (result.length <= 0) warn(errors, "خطأ: يجب أن يكون طول الخزان موجبًا.", "Error: the tank length must be positive.")
+        if (result.width <= 0) warn(errors, "خطأ: يجب أن يكون عرض الخزان موجبًا.", "Error: the tank width must be positive.")
+        if (result.height <= 0) warn(errors, "خطأ: يجب أن يكون ارتفاع الخزان موجبًا.", "Error: the tank height must be positive.")
 
         // 2. Reasonable wall/base thickness ratio
         if (result.wallThickness > 0 && result.baseThickness > 0) {
             val ratio = result.wallThickness / result.baseThickness
             if (ratio > 2.0) {
-                warnEn(warnings, "Logic Warning: Wall-to-base thickness ratio ($ratio) is very high. Consider increasing base thickness.")
+                warn(warnings,
+                    "تنبيه: نسبة سماكة الجدار إلى سماكة القاعدة (${n2(ratio)}) عالية جدًا. فكّر في زيادة سماكة القاعدة.",
+                    "The wall-to-base thickness ratio (${n2(ratio)}) is very high. Consider increasing the base thickness.")
             }
             if (ratio < 0.3) {
-                warnEn(warnings, "Logic Warning: Wall-to-base thickness ratio ($ratio) is very low. Verify design assumptions.")
+                warn(warnings,
+                    "تنبيه: نسبة سماكة الجدار إلى سماكة القاعدة (${n2(ratio)}) منخفضة جدًا. راجع افتراضات التصميم.",
+                    "The wall-to-base thickness ratio (${n2(ratio)}) is very low. Verify the design assumptions.")
             }
         }
 
         // 3. Non-zero concrete volume
         if (result.concreteVolume <= 0) {
-            if (result.isSafe) warnEn(errors, "CRITICAL: Concrete volume is zero or negative but tank is marked SAFE.")
+            if (result.isSafe) warn(errors,
+                "خطأ: حجم الخرسانة صفر أو سالب والخزان مُعلَّم آمن.",
+                "Error: the concrete volume is zero or negative but the tank is marked safe.")
         }
 
         // 4. Reinforcement ratio within 0.1%-4%
@@ -207,26 +222,36 @@ object CalculationValidator {
         val wallSection = result.wallThickness * 1000.0 // mm² per meter (b=1000mm)
         if (wallSection > 0) {
             val rho = (wallReinfArea / wallSection) * 100.0
-            if (rho < 0.1) warnEn(warnings, "Logic Warning: Wall reinforcement ratio (${String.format(java.util.Locale.US, "%.2f", rho)}%) is below 0.1%. Ensure minimum shrinkage/temp reinforcement.")
-            if (rho > 4.0) warnEn(warnings, "Logic Warning: Wall reinforcement ratio (${String.format(java.util.Locale.US, "%.2f", rho)}%) exceeds 4%. Congestion risk.")
+            if (rho < 0.1) warn(warnings,
+                "تنبيه: نسبة حديد الجدار (${n2(rho)}%) أقل من 0.1%. تحقق من الحد الأدنى لحديد الانكماش والحرارة.",
+                "Wall reinforcement ratio (${n2(rho)}%) is below 0.1%. Ensure the minimum shrinkage and temperature reinforcement.")
+            if (rho > 4.0) warn(warnings,
+                "تنبيه: نسبة حديد الجدار (${n2(rho)}%) تتجاوز 4%. خطر تكدس.",
+                "Wall reinforcement ratio (${n2(rho)}%) exceeds 4%. Congestion risk.")
         }
 
         // 5. Water-tightness: minimum wall thickness
         if (result.wallThickness < 200.0) {
-            warnEn(warnings, "Logic Warning: Wall thickness (${result.wallThickness}mm) is less than recommended 200mm for water-tightness.")
+            warn(warnings,
+                "تنبيه: سماكة الجدار (${n0(result.wallThickness)} mm) أقل من 200 mm الموصى بها لضمان الإحكام المائي.",
+                "Wall thickness (${n0(result.wallThickness)} mm) is below the 200 mm usually recommended for water-tightness.")
         }
 
         // 6. Check structural weight vs uplift for underground tanks
         if (result.type == TankType.UNDERGROUND) {
             val upliftCheck = result.suggestions.find { it.contains("Uplift") }
             if (upliftCheck != null && upliftCheck.contains("Unsafe")) {
-                warnEn(errors, "CRITICAL: Underground tank fails uplift check. Needs more weight or mechanical anchors.")
+                warn(errors,
+                    "خطأ: الخزان الأرضي يرسب في فحص الطفو. يلزم وزن إضافي أو تثبيت ميكانيكي.",
+                    "Error: the underground tank fails the uplift check. More weight or mechanical anchors are needed.")
             }
         }
 
         // 7. High utilization audit
         if (result.utilizationRatio > 0.95 && result.isSafe) {
-            warnEn(warnings, "Warning: Section is at 95%+ capacity. Consider increasing thickness for better crack control in water structures.")
+            warn(warnings,
+                "تنبيه: المقطع عند 95% من سعته أو أكثر. فكّر في زيادة السماكة لضبط الشروخ في المنشآت المائية.",
+                "The section is at 95% of its capacity or more. Consider increasing the thickness for better crack control in water structures.")
         }
 
         return ValidationReport(errors.isEmpty(), errors, warnings)
@@ -240,41 +265,53 @@ object CalculationValidator {
         val warnings = mutableListOf<Warn>()
 
         // 1. Positive dimensions
-        if (result.height <= 0) warnEn(errors, "CRITICAL: Wall height must be positive.")
-        if (result.stemThickness <= 0) warnEn(errors, "CRITICAL: Stem thickness must be positive.")
-        if (result.baseWidth <= 0) warnEn(errors, "CRITICAL: Base width must be positive.")
+        if (result.height <= 0) warn(errors, "خطأ: يجب أن يكون ارتفاع الجدار موجبًا.", "Error: the wall height must be positive.")
+        if (result.stemThickness <= 0) warn(errors, "خطأ: يجب أن تكون سماكة الساق موجبة.", "Error: the stem thickness must be positive.")
+        if (result.baseWidth <= 0) warn(errors, "خطأ: يجب أن يكون عرض القاعدة موجبًا.", "Error: the base width must be positive.")
 
         // 2. Base width >= stem thickness
         if (result.baseWidth > 0 && result.stemThickness > 0 && result.baseWidth < result.stemThickness) {
-            warnEn(errors, "CRITICAL: Base width (${result.baseWidth}mm) is less than stem thickness (${result.stemThickness}mm).")
+            warn(errors,
+                "خطأ: عرض القاعدة (${n0(result.baseWidth)} mm) أقل من سماكة الساق (${n0(result.stemThickness)} mm).",
+                "Error: the base width (${n0(result.baseWidth)} mm) is less than the stem thickness (${n0(result.stemThickness)} mm).")
         }
 
         // 3. Overturning stability (FS > 1.5)
         if (result.factorOfSafetyOverturning < 1.5) {
-            if (result.isSafe) warnEn(errors, "CRITICAL: Wall fails overturning check (FS=${String.format(java.util.Locale.US, "%.2f", result.factorOfSafetyOverturning)} < 1.5)")
+            if (result.isSafe) warn(errors,
+                "خطأ: الجدار يرسب في فحص الانقلاب (FS=${n2(result.factorOfSafetyOverturning)} < 1.5).",
+                "Error: the wall fails the overturning check (FS=${n2(result.factorOfSafetyOverturning)} < 1.5).")
         }
 
         // 4. Sliding stability (FS > 1.5)
         if (result.factorOfSafetySliding < 1.5) {
-            if (result.isSafe) warnEn(errors, "CRITICAL: Wall fails sliding check (FS=${String.format(java.util.Locale.US, "%.2f", result.factorOfSafetySliding)} < 1.5)")
+            if (result.isSafe) warn(errors,
+                "خطأ: الجدار يرسب في فحص الانزلاق (FS=${n2(result.factorOfSafetySliding)} < 1.5).",
+                "Error: the wall fails the sliding check (FS=${n2(result.factorOfSafetySliding)} < 1.5).")
         }
 
         // 5. Bearing pressure within allowable
         if (result.bearingFS < 2.5) {
-            warnEn(warnings, "Logic: Bearing safety factor (${String.format(java.util.Locale.US, "%.2f", result.bearingFS)}) is below standard 2.5-3.0 range.")
+            warn(warnings,
+                "تنبيه: معامل أمان التحمل (${n2(result.bearingFS)}) أقل من النطاق المعتاد 2.5-3.0.",
+                "The bearing safety factor (${n2(result.bearingFS)}) is below the usual 2.5-3.0 range.")
         }
         if (result.maxBearingPressure > 0 && result.bearingFS > 0) {
             val allowablePressure = result.maxBearingPressure * result.bearingFS
             // If bearingFS is the actual factor, maxBearingPressure * bearingFS should be the soil capacity
             // The check is indirect via bearingFS, but we also verify no negative (tension) bearing
             if (result.minBearingPressure < 0) {
-                warnEn(errors, "CRITICAL: Negative bearing pressure detected (toe lift-off). Base width may be insufficient.")
+                warn(errors,
+                    "خطأ: ضغط تحمل سالب (انفصال مقدمة القاعدة). قد يكون عرض القاعدة غير كافٍ.",
+                    "Error: negative bearing pressure (toe lift-off). The base width may be insufficient.")
             }
         }
 
         // 6. Geometrical consistency
         if (result.baseWidth < result.height * 0.4) {
-            warnEn(warnings, "Logic: Base width is very narrow compared to wall height (< 0.4H).")
+            warn(warnings,
+                "تنبيه: عرض القاعدة ضيق جدًا بالنسبة لارتفاع الجدار (< 0.4H).",
+                "The base width is very narrow compared with the wall height (< 0.4H).")
         }
 
         return ValidationReport(errors.isEmpty(), errors, warnings)

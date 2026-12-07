@@ -344,6 +344,8 @@ class StairViewModel @Inject constructor(
                     // Professional English PDF Report — English only, no Arabic encoding issues
                     val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                         titleAr = "تقرير تصميم سلم - ${currentResult.type.displayNameEn}",
+                        // The report's findings, in English, in the section the screen's card mirrors.
+                        inputWarnings = _validationReport.value?.warningsEn.orEmpty(),
                         titleEn = "Stair Design Report — ${currentResult.type.displayNameEn}",
                         subtitle = "Code: $codeName  •  Span=${currentResult.span}m",
                         designType = "Stair (${currentResult.type.displayNameEn})",

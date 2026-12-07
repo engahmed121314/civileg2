@@ -2,6 +2,7 @@ package com.civileg.app.ui.compose.screens
 
 import com.civileg.app.ui.compose.components.localizedCheckName
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.domain.calculations.ValidationNotes
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -54,6 +55,7 @@ import com.civileg.app.ui.defaultDesignCode
 import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
+import com.civileg.app.ui.compose.components.ValidationWarningsCard
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
 
@@ -67,6 +69,8 @@ fun RetainingWallScreen(
 ) {
     val context = LocalContext.current
     val result by viewModel.result.observeAsState()
+    // The report's findings, in the same words the report prints.
+    val validationReport by viewModel.validationReport.observeAsState()
     val isLoading by viewModel.isLoading.observeAsState(false)
     val isExporting by viewModel.isExporting.observeAsState(false)
     val projects by projectViewModel.allProjects.observeAsState(emptyList())
@@ -244,6 +248,11 @@ fun RetainingWallScreen(
 
             result?.let { res ->
                 item { Spacer(modifier = Modifier.height(24.dp)) }
+                item {
+                    val wallNotes = ValidationNotes.of(validationReport)
+                    if (!wallNotes.isEmpty) ValidationWarningsCard(wallNotes)
+                }
+
 
                 // One steel total on the page: the bar schedule (whole wall), the same number the BOQ table and the PDF print. res.steelWeight is only
                 // the per-metre stem-main-bar estimate, shown with its own label when no schedule can be built.
