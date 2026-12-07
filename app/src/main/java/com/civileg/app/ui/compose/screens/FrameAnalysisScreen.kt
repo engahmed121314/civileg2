@@ -2008,7 +2008,6 @@ private fun MemberTypeCard(
 // ============================================================================
 // Column slenderness card (6-4-2, 6-4-4, 6-4-5, Tables 6-7, 6-8)
 // ============================================================================
-@Composable
 /**
  * The out-of-plane effective length of one member, in mm. It keeps its own text and commits on focus loss or Done, never on
  * each keystroke: a committed value drops the result it invalidates, which swaps the tab, so committing per character would
@@ -2053,6 +2052,7 @@ private fun OutOfPlaneHeField(
     )
 }
 
+@Composable
 private fun SlendernessCard(
     result: FrameAnalysisResult,
     nodes: List<FrameNode>,
