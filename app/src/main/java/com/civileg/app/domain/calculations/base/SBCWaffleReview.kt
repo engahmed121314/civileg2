@@ -80,7 +80,9 @@ object SBCWaffleReview {
             deflectionCheck = DeflectionCheckResult(isSafe = false, message = "The deflection check needs a serviceability analysis; none is supplied"),
             punchingShearCheck = null,
             reinforcementLayout = ReinforcementLayout(emptyBars, emptyBars, null, emptyList()),
-            concreteVolume = 0.0, formworkArea = 0.0, inventoryAnalysis = null, postTensionCalculations = null,
+            // No quantities on this path: the review issues no design, so it issues no concrete or formwork figure.
+            // The zeros are carried for the result's shape and quantitiesComputed says they are not quantities.
+            concreteVolume = 0.0, formworkArea = 0.0, quantitiesComputed = false, inventoryAnalysis = null, postTensionCalculations = null,
             warnings = listOf("${review.assessment}: full panel design, detailing, quantities and fabrication are not issued"),
             codeNotes = review.notes, waffleReview = review
         )

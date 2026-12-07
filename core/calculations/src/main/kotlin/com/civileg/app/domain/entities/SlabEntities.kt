@@ -233,7 +233,15 @@ data class AdvancedSlabResult(
     val punchingOutsideDropCheck: PunchingShearCheckResult? = null,
     /** True when [concreteVolume] and [formworkArea] are per metre of width: a strip page whose inputs are a span
      *  and a section, with no panel width entered. Every label must then say "/m of width". */
-    val perMetreOfWidth: Boolean = false
+    val perMetreOfWidth: Boolean = false,
+    /**
+     * False when [concreteVolume] and [formworkArea] were not computed at all and are carried as zeros.
+     *
+     * A review path that issues no design issues no quantities either, and a zero there is not a quantity of zero -
+     * it is the absence of one. Default true, so every engine that computes them is unaffected; a reader must check
+     * this before printing or totalling either field.
+     */
+    val quantitiesComputed: Boolean = true
 ) : Parcelable
 
 @Parcelize
