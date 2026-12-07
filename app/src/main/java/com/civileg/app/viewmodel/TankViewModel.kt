@@ -60,8 +60,7 @@ class TankViewModel @Inject constructor(
         fcu: Double,
         fy: Double,
         preferredDiameter: Int,
-        code: DesignCode,
-        floorSupportConfirmed: Boolean = false
+        code: DesignCode
     ) {
         InputGuard.positive("capacity", capacity)
         InputGuard.positive("height", height)
@@ -73,7 +72,7 @@ class TankViewModel @Inject constructor(
             _isLoading.value = true
             pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
             try {
-                val res = calculatorEngine.designTank(type, capacity, height, fcu, fy, preferredDiameter, code, floorSupportConfirmed)
+                val res = calculatorEngine.designTank(type, capacity, height, fcu, fy, preferredDiameter, code)
                 
                 // Validate Tank Design
                 val report = CalculationValidator.validateTank(res)
@@ -123,19 +122,19 @@ class TankViewModel @Inject constructor(
             com.civileg.app.domain.entities.DesignCode.ECP -> listOfNotNull(
                 "COVER: ECP 203-2025 TABLE 4-13 (SECTION 3, WATER-RETAINING).",
                 "LIQUID LOAD FACTOR 1.4: ECP 203-2025 EQ 3-3.".takeIf { rectangular },
-                "MIN STEEL PER FACE AND DIRECTION: ECP 203-2025 CL 4-3-2-4 E-1.".takeIf { rectangular },
+                "MIN STEEL PER FACE AND DIRECTION: APP VALUE, ECP 203-2025 TABLE 6-14 HAS NO THICKNESS RULE.".takeIf { rectangular },
                 "MIN STEEL: APP VALUE, ECP 203-2025 CLAUSE NOT LOCATED.".takeIf { !rectangular },
                 "CRACK CONTROL BETA-CR: ECP 203-2025 TABLES 4-14 / 4-15.".takeIf { rectangular },
                 "CRACK WIDTH CHECK NOT COMPUTED (NO LOCATED CLAUSE).".takeIf { !rectangular }
             )
             com.civileg.app.domain.entities.DesignCode.SBC -> listOf(
                 "FLUID LOAD FACTOR 1.4: SBC 304-CR-18 5.3.7(a).",
-                "SBC 304-CR-18 1.4.8 EXCLUDES TANKS: TANK-SPECIFIC RULES NOT ASSESSED."
+                "MIN STEEL: APP VALUE, NO SBC TANK RULE LOCATED."
             )
             else -> listOf(
                 "FLUID LOAD FACTOR 1.4: ACI 318-14 5.3.7(a).",
                 "MIN FLEXURAL STEEL: ACI 318-14 9.6.1.2.",
-                "ACI 350 TANK PROVISIONS NOT ASSESSED (NO VERIFIED REFERENCE)."
+                "MIN STEEL: APP VALUE, NO ACI 350 TANK RULE LOCATED."
             )
         }
     }
@@ -244,13 +243,16 @@ class TankViewModel @Inject constructor(
                 val safetyChecks = res.safetyChecks.map { chk ->
                     GenericSafetyCheck(
                         name = chk.name, calculated = chk.value,
-                        limit = chk.limit, unit = chk.unit, passed = chk.isSafe, notAssessed = chk.notAssessed
+                        limit = chk.limit, unit = chk.unit, passed = chk.isSafe, notAssessed = chk.notAssessed,
+                        direction = chk.direction
                     )
                 }
 
                 // Professional English PDF Report — English only, no Arabic encoding issues
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "تقرير تصميم خزان - $tankTypeEn",
+                    // The report's findings, in English, in the section the screen's card mirrors.
+                    inputWarnings = _validationReport.value?.warningsEn.orEmpty(),
                     titleEn = "Tank Design Report — $tankTypeEn",
                     subtitle = "Code: $codeName  •  ${String.format("%.2f", res.length)}×${String.format("%.2f", res.width)}×${String.format("%.2f", res.height)}m",
                     designType = "Tank ($tankTypeEn)",

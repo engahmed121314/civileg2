@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.aci
 
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.domain.calculations.Warn
 import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.entities.CodeReference
 import com.civileg.app.domain.entities.DesignCode
@@ -65,7 +66,8 @@ class ACISeismic : SeismicDesign {
         responseModificationFactor: Double,
         buildingHeight: Double
     ): SeismicBaseShearResult {
-        val warnings = mutableListOf<String>()
+        // Governing warnings print next to the base shear; the English twin is index-parallel.
+        val governing = mutableListOf<Warn>()
         
         // في ASCE 7: Cs = SDS / (R / Ie)
         val sds = ZONE_FACTORS[seismicZone] ?: DEFAULT_SDS
@@ -83,28 +85,12 @@ class ACISeismic : SeismicDesign {
         
         val finalCs = if (csMin <= csMax) cs.coerceIn(csMin, csMax) else csMin
         
-        if (cs < csMin) warnings.add("Cs increased to minimum limit per ASCE 7")
-        if (cs > csMax) warnings.add("Cs capped at maximum limit")
+        if (cs < csMin) governing += Warn(
+            "رُفع Cs إلى الحد الأدنى وفق ASCE 7", "Cs increased to minimum limit per ASCE 7")
+        if (cs > csMax) governing += Warn(
+            "خُفِّض Cs إلى الحد الأقصى", "Cs capped at maximum limit")
         
         val baseShear = finalCs * totalWeight
-
-        // ── Story-drift estimate (equivalent SDOF, ASCE 7 §12.8.6) ──
-        val hDrift = buildingHeight
-        val g = 9.81
-        val omega = 2.0 * PI / ta
-        val deltaDesign = if (hDrift > 0.0) {
-            val deltaElastic = finalCs * g / (omega * omega)
-            responseModificationFactor * deltaElastic / importanceFactor
-        } else 0.0
-        val nStories = if (hDrift > 0.0) max(1.0, (hDrift / 3.0).roundToInt().toDouble()) else 1.0
-        val storyH = if (hDrift > 0.0) hDrift / nStories else 0.0
-        val avgDrift = deltaDesign / nStories
-        val allowRatio = 0.020
-        val allowDrift = allowRatio * storyH
-        val driftRatio = if (storyH > 0) avgDrift / storyH else 0.0
-        if (storyH > 0 && driftRatio > allowRatio) {
-            warnings.add("Story drift exceeds ASCE 7 limit (Δ/h = ${"%.4f".format(driftRatio)} > $allowRatio)")
-        }
 
         return SeismicBaseShearResult(
             baseShear = baseShear,
@@ -114,13 +100,8 @@ class ACISeismic : SeismicDesign {
             responseModification = responseModificationFactor,
             calculationFormula = "V = Cs × W where Cs = SDS / (R/Ie)",
             codeReference = CodeReference.ACI.SEISMIC_BASE_SHEAR,
-            warnings = warnings,
-            fundamentalPeriod = ta,
-            roofDisplacement = deltaDesign * 1000.0,
-            maxStoryDrift = avgDrift * 1000.0,
-            allowableDrift = allowDrift * 1000.0,
-            driftRatio = driftRatio,
-            driftIsSafe = driftRatio <= allowRatio
+            governingWarnings = governing.map { it.display }, governingWarningsEn = governing.map { it.en },
+            fundamentalPeriod = ta
         )
     }
 

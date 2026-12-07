@@ -46,8 +46,65 @@ class WallOpeningTest {
         assertEquals(WallOpeningDesign.Status.PASS, res.status)
         assertTrue(res.isSafe)
         assertEquals(2, res.headerBeamReinforcement.numberOfBars)
-        // Table 6-14: vertical 0.40% of 200x1000 = 800 mm2/m total, 400 per face -> phi10 @ 195
+        // Table 6-14, governing row (section wholly in tension, the page cannot know the wall's stress state):
+        // fy = 360 >= 350 -> 0.45% of 200x1000 = 900 mm2/m total, 450 per face -> phi10 @ 170
+        assertEquals(170.0, l.verticalMeshSpacingMm, 1e-9)
+    }
+
+
+    // ── Table 6-14 row selection (ECP 203/2025, printed 6-62) ──────────────────────────
+    // baseInputs: t = 200, fy = 360 (>= 350), fcu = 25. Spacing = floorTo5(78.54 x 1000 / per-face area).
+
+    @Test
+    fun statedCompressionTakesTheCompressionRow() {
+        val res = ECPWallOpening().design(baseInputs.copy(
+            stressState = WallOpeningDesign.WallStressState.WHOLLY_IN_COMPRESSION))
+        val l = res.lintel!!
+        // 0.40% of 200x1000 = 800 mm2/m total, 400 per face -> phi10 @ 195
         assertEquals(195.0, l.verticalMeshSpacingMm, 1e-9)
+        assertTrue(l.verticalRowEn.contains("wholly in compression"))
+    }
+
+    @Test
+    fun statedBendingTakesThePrintedTotalFloor() {
+        val res = ECPWallOpening().design(baseInputs.copy(
+            stressState = WallOpeningDesign.WallStressState.BENDING))
+        val l = res.lintel!!
+        // fy >= 350 with fcu <= 30: tension face 0.15%, but the table requires the total not below
+        // 0.40%, i.e. 0.20% per face -> 400 mm2/m per face -> phi10 @ 195.
+        assertEquals(195.0, l.verticalMeshSpacingMm, 1e-9)
+        assertTrue(l.verticalRowEn.contains("in bending"))
+        assertTrue(l.verticalRowEn.contains("not less than 0.40"))
+    }
+
+    @Test
+    fun statedBendingOnOrdinarySteelTakesTheTensionFace() {
+        val res = ECPWallOpening().design(baseInputs.copy(
+            fy = 240.0, stressState = WallOpeningDesign.WallStressState.BENDING))
+        val l = res.lintel!!
+        // fy = 240: tension face 0.25% governs over the 0.20% floor -> 0.50% total, 500 mm2/m per face
+        // -> 78.54 x 1000 / 500 = 157.1 -> phi10 @ 155
+        assertEquals(155.0, l.verticalMeshSpacingMm, 1e-9)
+    }
+
+    @Test
+    fun statedTensionOnOrdinarySteelTakesThePrintedColumn() {
+        val res = ECPWallOpening().design(baseInputs.copy(
+            fy = 240.0, stressState = WallOpeningDesign.WallStressState.WHOLLY_IN_TENSION))
+        val l = res.lintel!!
+        // 0.80% of 200x1000 = 1600 mm2/m total, 800 per face -> 78.54 x 1000 / 800 = 98.2 -> phi10 @ 95
+        assertEquals(95.0, l.verticalMeshSpacingMm, 1e-9)
+        assertTrue(l.verticalRowEn.contains("wholly in tension"))
+    }
+
+    @Test
+    fun aGradeWithNoColumnTakesTheLargerOneAndSaysSo() {
+        val res = ECPWallOpening().design(baseInputs.copy(fy = 280.0))
+        val l = res.lintel!!
+        // 280 is between the table's 240 and >= 350 columns: the larger column (0.80%) is taken and named.
+        assertEquals(95.0, l.verticalMeshSpacingMm, 1e-9)
+        assertTrue(l.verticalRowEn.contains("no column for fy = 280"))
+        assertTrue(l.verticalRowEn.contains("governing row"))
     }
 
     // Effective span (6-3-1-2): centre-to-centre governs only when the piers are very narrow.
@@ -210,5 +267,21 @@ class WallOpeningTest {
         assertTrue("steps must mention lintel depth", stepsText.contains("ارتفاع العتب"))
         assertTrue("steps must mention shear", stepsText.contains("القص"))
         assertTrue("steps must cite the effective-span clause", stepsText.contains("6-3-1-2"))
+    }
+
+    // Table 4-1 (printed 4-6): Rmax by steel grade, the ladder runs to the table's 700 ceiling.
+    @Test
+    fun rMaxFollowsThePrintedLadderToSevenHundred() {
+        assertEquals(0.214, ECPWallOpening.rMax(240.0), 1e-12)
+        assertEquals(0.196, ECPWallOpening.rMax(350.0), 1e-12)
+        assertEquals(0.189, ECPWallOpening.rMax(400.0), 1e-12)
+        assertEquals(0.186, ECPWallOpening.rMax(420.0), 1e-12)
+        assertEquals(0.176, ECPWallOpening.rMax(500.0), 1e-12)
+        assertEquals(0.165, ECPWallOpening.rMax(600.0), 1e-12)
+        assertEquals(0.155, ECPWallOpening.rMax(700.0), 1e-12)
+        // A grade between rows takes the next higher grade, whose Rmax is lower: the conservative way.
+        assertEquals(0.176, ECPWallOpening.rMax(480.0), 1e-12)
+        assertEquals(0.165, ECPWallOpening.rMax(550.0), 1e-12)
+        assertEquals(0.155, ECPWallOpening.rMax(800.0), 1e-12)
     }
 }

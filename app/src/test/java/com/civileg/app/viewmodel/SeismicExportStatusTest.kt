@@ -41,7 +41,7 @@ class SeismicExportStatusTest {
     @Test fun ecpLambdaFallbackIsLabelledUnreduced() {
         val r = ECPSeismic().calculateBaseShear(10000.0, SeismicZone.ZONE_3, SoilType.D, 1.0, 5.0, 8.0)
         assertTrue(r.calculationFormula.contains("unreduced fallback"))
-        assertTrue(r.warnings.any { it.contains("unreduced fallback") })
+        assertTrue(r.governingWarningsEn.orEmpty().any { it.contains("unreduced fallback") })
         val reduced = ECPSeismic(storeys = 3).calculateBaseShear(10000.0, SeismicZone.ZONE_3, SoilType.D, 1.0, 5.0, 8.0)
         assertFalse(reduced.calculationFormula.contains("unreduced fallback"))
     }

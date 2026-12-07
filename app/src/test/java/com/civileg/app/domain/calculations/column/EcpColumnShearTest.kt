@@ -5,7 +5,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * ECP 203/2025 4-2-4 shear design of a column section. Every expected number here is worked by hand from the printed
+ * ECP 203/2025 4-2-2-1 shear design of a column section. Every expected number here is worked by hand from the printed
  * equations, not from the object's own arithmetic: q_u = Q_u/(b·d) [4-24], q_umax = 0.70√(f_cu/γ_c) [4-27],
  * q_cu(cracked) = 0.12√(f_cu/γ_c) [4-30], δ_c = 1 + 0.07 (P_u/A_c) ≤ 1.5 [4-31], q_su = q_u − q_cu [4-33],
  * A_st/s = q_su·b/(f_y/γ_s) [4-34], μ_min = max(0.4/f_y, 0.10%) [4-40].

@@ -14,7 +14,8 @@ fun CalculatorEngine.DesignSafetyCheck.asDrawingCheck(): GenericSafetyCheck =
         limit = limit,
         unit = unit,
         passed = isSafe,
-        notAssessed = notAssessed
+        notAssessed = notAssessed,
+        direction = direction
     )
 
 private fun List<CalculatorEngine.DesignSafetyCheck>.asDrawingChecks(): List<GenericSafetyCheck> =
@@ -99,7 +100,8 @@ fun flatSlabDrawingSummary(
                 limit = it.limit,
                 unit = it.unit,
                 passed = it.passed,
-                informational = it.informational
+                informational = it.informational,
+                direction = it.direction
             )
         },
         codeNotes = result.codeNotes,
@@ -172,7 +174,7 @@ fun waffleSlabDrawingSummary(
         concreteVolume = result.concreteVolume,
         steelWeight = result.steelWeight,
         safetyChecks = result.safetyChecks.map {
-            GenericSafetyCheck(it.name, it.calculated, it.limit, it.unit, it.passed)
+            GenericSafetyCheck(it.name, it.calculated, it.limit, it.unit, it.passed, direction = it.direction)
         },
         codeNotes = result.warnings + result.codeNotes
     )

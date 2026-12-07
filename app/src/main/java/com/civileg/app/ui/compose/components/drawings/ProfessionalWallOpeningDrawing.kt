@@ -57,6 +57,8 @@ fun ProfessionalWallOpeningDrawing(
     stirrupLegs: Int = 0,
     stirrupSpacing: Double = 0.0,
     verticalMeshSpacing: Double = 0.0,
+    /** اسم صف جدول 6-14 المستخدم (بالإنجليزية) كما يقرره المحرك، يُطبع بجانب رقم الجدول في صف W1. */
+    verticalRowEn: String = "",
     horizontalMeshDia: Double = 0.0,
     horizontalMeshSpacing: Double = 0.0,
     viewMode: Int = 0,
@@ -251,12 +253,15 @@ fun ProfessionalWallOpeningDrawing(
                     src("Eq.4-34, Eq.4-40")))
             }
             if (verticalMeshSpacing > 0.0) {
-                rows.add(listOf("W1", "Wall vertical, each face", "Ø${verticalBarDia.toInt()}", "@ ${verticalMeshSpacing.toInt()}",
+                rows.add(listOf("W1",
+                    if (verticalRowEn.isEmpty()) "Wall vertical, each face"
+                    else "Wall vertical, each face - $verticalRowEn",
+                    "Ø${verticalBarDia.toInt()}", "@ ${verticalMeshSpacing.toInt()}",
                     src("Table 6-14")))
             }
             if (horizontalMeshSpacing > 0.0) {
                 rows.add(listOf("W2", "Wall horizontal, each face", "Ø${horizontalMeshDia.toInt()}", "@ ${horizontalMeshSpacing.toInt()}",
-                    src("Table 6-14")))
+                    src("Clause 6-5-2-2-2")))
             }
             val tblLeft = margin
             val tblW = W - 2 * margin

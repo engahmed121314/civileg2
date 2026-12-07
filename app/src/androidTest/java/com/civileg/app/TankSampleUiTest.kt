@@ -10,10 +10,10 @@ import org.junit.Test
 import java.io.File
 
 /**
- * Tank page sample cases for the closure audit: five evidenced states.
+ * Tank page sample cases for the closure audit: four evidenced states.
  * 1 = ECP ground default: incomplete basis. The page prints no status word for it; the utilization ring shows a dash.
- * 2 = ECP elevated + floor-support confirmed: the only fully assessed configuration.
- * 3 = circular. 4 = underground. 5 = stale: an input change after a result clears it.
+ * 2 = circular. 3 = underground, from the underground switch. 4 = stale: an input change after a result clears it.
+ * The elevated case is off the page: a tank on columns is stated as not modelled, so there is no elevated sample.
  * Expected values are the ECP engine's own doubles (JVM run) put through the screen formats.
  */
 class TankSampleUiTest {
@@ -105,20 +105,8 @@ class TankSampleUiTest {
             k.export("1-ecp-ground", k.L("PDF Report"))
             exportDxf("1-ecp-ground")
         }
-        k.step("2-ecp-elevated-confirmed") {
-            k.tapClickable(k.L("Elevated Tank"))
-            k.setField("Height (m)", "3.0")
-            k.setField("Steel fy (MPa)", "350")
-            k.setChecked(k.L("I confirm the floor is a slab carried on all four walls with equal fixity both ways (ECP elevated rectangular tank)"), true)
-            design("2")
-            k.expect("2", "Utilization of assessed checks",
-                "300 mm", "275 mm", "26.5 kN/m²", "7Ø12", "8Ø10/m'",
-                "Floor Support Confirmation", "50.06 / 192.48", "173.38 / 200.00", "0.24 / 0.19",
-                "Tank calculation steps")
-            k.export("2-ecp-elevated", k.L("PDF Report"))
-        }
         k.step("3-ecp-circular") {
-            k.tapClickable(k.L("Ground Tank"))
+            // The location is one underground switch, off by default: the tank is on the ground without tapping anything.
             k.tapClickable(k.L("Circular"))
             k.setField("Height (m)", "3.5")
             k.setField("Steel fy (MPa)", "400")
@@ -136,7 +124,8 @@ class TankSampleUiTest {
             k.expectAbsent("4", "Uplift Safety Factor")
         }
         k.step("5-stale-clear") {
-            k.tapClickable(k.L("Ground Tank"))
+            // The switch is on from case 4: tapping it again puts the tank back on the ground.
+            k.tapClickable(k.L("Underground Tank"))
             design("5a")
             k.expect("5a", "250 mm", "23.275 m³", "Tank calculation steps")
             k.setField("Capacity (m³)", "60.0")

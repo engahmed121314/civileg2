@@ -181,7 +181,9 @@ class StrapFootingViewModel @Inject constructor(
                     "Utilization" to String.format("%.0f", res.utilizationRatio * 100) + "%",
                     "Is Safe" to if (res.isSafe) "YES" else "NO"
                 )
-                val safetyChecks = res.safetyChecks.map { GenericSafetyCheck(it.name, it.value, it.limit, it.unit, it.isSafe) }
+                val safetyChecks = res.safetyChecks.map {
+                    GenericSafetyCheck(it.name, it.value, it.limit, it.unit, it.isSafe, direction = it.direction)
+                }
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "تقرير تصميم قاعدة شريطية",
                     titleEn = "Strap Footing Design Report",

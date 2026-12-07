@@ -31,7 +31,7 @@ class SBCPostTensionedSlabTest {
         dead: Double = 6.0,
         live: Double = 3.0,
         combo: LoadCombination = LoadCombination.DEAD_LIVE
-    ) = engine.designSlab(s, fc, 420.0, dead, live, null, combo, false)
+    ) = engine.designSlab(s, fc, 420.0, dead, live, null, combo, false, 1.15)
 
     private fun refusal(block: () -> Unit): String {
         try {
@@ -88,8 +88,8 @@ class SBCPostTensionedSlabTest {
     @Test
     fun missingTendonArea_leavesUltimateFlexureNotAssessed_andDeflectionIncomplete() {
         val r = design(slab(aps = null, fpu = null))
-        assertTrue(r.flexureResult.missingInputWarnings.orEmpty().any { it.contains("20.3.2.3") })
-        assertTrue(r.flexureResult.missingInputWarnings.orEmpty().any { it.contains("NOT ASSESSED") })
+        assertTrue(r.flexureResult.warningsEn.orEmpty().any { it.contains("20.3.2.3") })
+        assertTrue(r.flexureResult.warningsEn.orEmpty().any { it.contains("NOT ASSESSED") })
         assertFalse(r.flexureResult.serviceabilityAssessed)
         assertFalse(r.deflectionCheck.message.startsWith("Deflection check exempt"))
         assertTrue(r.deflectionCheck.message.contains("NOT ASSESSED"))

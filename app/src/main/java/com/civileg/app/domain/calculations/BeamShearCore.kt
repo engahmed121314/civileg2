@@ -46,7 +46,7 @@ object BeamShearCore {
                 formulaText = "qcu = 0.16 sqrt(fcu/gc) = 0.16 x sqrt(%.2f) = %.3f MPa (Eq 4-29); with stirrups the concrete share is 0.12 sqrt(fcu/gc) = %.3f MPa (Eq 4-30)"
                     .format(fcu / GAMMA_C_ECP, qcu, 0.12 * root),
                 stirrupFormula = "Av/s = (qu - qcu,cracked) x b / (fy/gs), qcu,cracked = 0.12 sqrt(fcu/gc) (Eq 4-33, 4-34)",
-                reference = "ECP 203-2025 4-2-4-1 (Eq 4-27, 4-29, 4-30, 4-33, 4-34)"
+                reference = "ECP 203-2025 4-2-2-1 (Eq 4-27, 4-29, 4-30, 4-33, 4-34)"
             )
         } else {
             val fc = fcu * 0.8

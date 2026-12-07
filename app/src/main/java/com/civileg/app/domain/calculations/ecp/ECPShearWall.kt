@@ -5,6 +5,7 @@ import com.civileg.app.domain.entities.CodeReference
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.ShearWallDesign
 import kotlin.math.*
+import com.civileg.app.domain.entities.CheckDirection
 
 /**
  * ECP 203-2025 6-8-3 Shear Wall Design Implementation
@@ -12,7 +13,7 @@ import kotlin.math.*
  * References:
  *  - ECP 203-2025 §6-8: Structural walls (general provisions)
  *  - ECP 203-2025 §4-2-1-2: Flexural design (K-method / strain compatibility)
- *  - ECP 203-2025 §4-2-4: Shear limit state
+ *  - ECP 203-2025 §4-2-2: Shear limit state
  *  - No ECP 201 text is held; the special and ordinary wall requirements are ECP 203-2025 6-8-3
  *  - Ties and confinement: no ECP 203-2025 clause located for walls; the spacing limits below are the app's
  *
@@ -169,7 +170,10 @@ class ECPShearWall : ShearWallDesign {
         val unassessed = mutableListOf<String>()
         if (flex == null) unassessed.add("Flexure capacity: " + flexReason)
         if (input.wallType == WallType.ORDINARY) {
-            unassessed.add("Wall shear capacity: the ordinary-wall shear clause is not defined (Eq 6-65 is the ductile-wall rule, 6-8-3-5)")
+            // ECP 203-2025 prints no shear strength clause for a reinforced ordinary wall: 6-5-2 sets
+            // minimum steel only, and the wall shear equation (6-8-3-5) is the seismic shear wall rule.
+            // No row is produced; this note is what says so.
+            unassessed.add("Wall shear capacity: ECP 203-2025 prints no shear strength clause for a reinforced ordinary wall; 6-5-2 gives minimum steel only and the wall shear equation (6-8-3-5) applies to seismic shear walls. No shear row is produced.")
         } else if (ws == null) {
             unassessed.add("Wall shear capacity (ECP Eq 6-65): effective depth d not entered (the code gives no wall d for qu = Q/(bw d), Eq 4-24)")
         } else {
@@ -192,7 +196,7 @@ class ECPShearWall : ShearWallDesign {
         }
         if (input.wallType == WallType.ORDINARY) {
             // ECP 203-2025 6-5-1-1 / 6-5-3: wall thickness >= 120 mm.
-            safetyChecks.add(ShearWallSafetyCheck("Minimum wall thickness 120 mm (6-5-1-1)", bw, 120.0, "mm", bw >= 120.0))
+            safetyChecks.add(ShearWallSafetyCheck("Minimum wall thickness 120 mm (6-5-1-1)", bw, 120.0, "mm", bw >= 120.0, direction = CheckDirection.MINIMUM))
             unassessed.add("Wall slenderness He/t (Table 6-13): support conditions and effective length are not established on this page")
             if (input.fy != 240.0 && input.fy < 350.0) {
                 codeNotes.add("Vertical steel minimum (Table 6-14): fy = %.0f MPa is not a grade in the table (240 or >= 350)".format(input.fy))
@@ -256,7 +260,8 @@ class ECPShearWall : ShearWallDesign {
         val beOk = beRebar?.let { it.providedArea >= it.requiredArea } ?: true
         if (beRebar != null) {
             safetyChecks.add(ShearWallSafetyCheck(
-                "End-zone vertical steel (As,req <= As,prov)", beRebar.requiredArea, beRebar.providedArea, "mm2", beOk
+                // provided against the required area, in the order every other row uses: the limit cell is the floor.
+                "End-zone vertical steel (As,req <= As,prov)", beRebar.providedArea, beRebar.requiredArea, "mm2", beOk, direction = CheckDirection.MINIMUM
             ))
         }
         // isSafe means every required check ran and passed; unassessed items keep it false (verdict INCOMPLETE).
@@ -397,7 +402,7 @@ class ECPShearWall : ShearWallDesign {
     }
 
     // ══════════════════════════════════════════════════════════════════
-    // 3. SHEAR STRENGTH — ECP 203-2025 §4-2-4
+    // 3. SHEAR STRENGTH — ECP 203-2025 §4-2-2
     // ══════════════════════════════════════════════════════════════════
 
     /**
@@ -428,7 +433,7 @@ class ECPShearWall : ShearWallDesign {
         val NuN = Nu * 1000.0           // N
 
         // ── Concrete shear capacity ────────────────────────────────
-        // ECP 203-2025 §4-2-4 for walls with axial load:
+        // ECP 203-2025 §4-2-2 for walls with axial load:
         // Vc = 0.24 × √(fcu + 0.1 × Nu/(b×d)) × b × d / γc
         // ECP 203-2025 6-8-3-5 (Eq 6-65) replaces the former 0.24 formula:
         //  SPECIAL/COUPLED (ductile shear walls): Vc = 0.9 αc √(fcu/γc) bw d, Eq 6-65 concrete term.
@@ -510,12 +515,17 @@ class ECPShearWall : ShearWallDesign {
         }
         val provAsBe = beBarCount * PI * beBarDia * beBarDia / 4
 
-        // Ties: 6-8-3-3-3 (d) refers to the column-tie rule of 6-8-2-2-3 (item ي):
-        // s0 = min(8 x smallest bar dia, 24 x tie dia, half the smaller section dimension, 150 mm).
-        // Tie diameter rule below is the app's (no clause value read): UNVERIFIED, listed in the patch notes.
-        // The 24 x tie-diameter term is not applied (tie diameter undefined): the value is an upper bound on s0.
+        // Ties: 6-8-3-3-3 (d) refers to the column-tie rule of 6-8-2-2-3 (item أ):
+        // s0 = min(bar-dia term, 24 x tie dia, half the smaller section dimension, 150 mm).
+        // The clause gives the bar-dia term as 8 x the smallest bar dia for 420 steel and 6 x for 500 steel,
+        // and states nothing between the two grades. The next-higher grade is used, as elsewhere in this
+        // package: 8 up to and including 420, 6 above it. The 6 branch is the smaller, tighter spacing.
+        // The tie-diameter rule below is the app's: UNVERIFIED, listed in the patch notes.
+        // The 24 x tie-diameter term is in the clause and is not applied because the tie diameter is not an
+        // input: the value is an upper bound on s0.
         val smallerDim = if (input.endZoneLength > 0) min(input.endZoneLength, bw) else bw
-        val tieSpacing = minOf(8.0 * beBarDia, smallerDim / 2.0, 150.0)
+        val barDiaTerm = if (input.fy > 420.0) 6.0 * beBarDia else 8.0 * beBarDia
+        val tieSpacing = minOf(barDiaTerm, smallerDim / 2.0, 150.0)
 
         val rebarResult = RebarResult(
             bars = beBarCount,

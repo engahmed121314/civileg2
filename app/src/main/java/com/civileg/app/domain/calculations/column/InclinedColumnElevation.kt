@@ -6,6 +6,7 @@ import com.civileg.app.domain.drawing.Point2D
 import com.civileg.app.domain.drawing.Primitive
 import com.civileg.app.domain.drawing.Rect2D
 import com.civileg.app.domain.drawing.SheetComposer
+import com.civileg.app.domain.drawing.SheetText
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -48,7 +49,9 @@ data class InclinedColumnElevationInput(
     val detailing: InclinedColumnDetailing.Result? = null,
     val designAxialKn: Double = 0.0,
     val designMomentKnM: Double = 0.0,
-    val shearDemandKn: Double = 0.0
+    val shearDemandKn: Double = 0.0,
+    /** The approved assumption block, one entry per line, drawn in its own words: wrapped to the sheet, never shortened. */
+    val assumptionNotes: List<String> = emptyList()
 )
 
 object InclinedColumnElevation {
@@ -57,6 +60,16 @@ object InclinedColumnElevation {
     private const val VIEW_TARGET_H = 175.0
     private const val BASE_X = 55.0
     private const val BASE_Y = 55.0
+
+    // The note column: where it starts, where the first line sits and how far apart the lines are.
+    private const val NOTE_X_MM = 250.0
+    private const val NOTE_TOP_Y_MM = 250.0
+    private const val NOTE_STEP_MM = 6.0
+
+    // The assumption block is set smaller and tighter than the notes above it: it is prose, not dimensions, and it has to
+    // clear the title block, whose top edge is at MARGIN_MM + 45.
+    private const val ASSUMPTION_TEXT_MM = 2.2
+    private const val ASSUMPTION_STEP_MM = 4.8
 
     // The layer names the DXF layout lint reads (SHEET border, TITLE block, DIMENSIONS lines), so this sheet is
     // inside the lint rather than beside it. DrawingLayer.layerCode falls back to white for names it does not know.
@@ -239,11 +252,17 @@ object InclinedColumnElevation {
         ))
 
         // ── notes: what the drawing is measured on, and the numbers that drive the bars ──
-        val noteX = 250.0
-        var noteY = 250.0
-        fun note(text: String, hMm: Double = 2.6) {
-            primitives.add(Primitive.Text(text, Point2D(noteX, noteY), hMm, DrawingLayer.TEXT))
-            noteY -= 6.0
+        val noteX = NOTE_X_MM
+        var noteY = NOTE_TOP_Y_MM
+        val noteRoomMm = SheetComposer.SHEET_WIDTH_MM - SheetComposer.MARGIN_MM - 2.0 - noteX
+        // Every note is wrapped to the room left of the frame, so none runs past the sheet edge. [wrap] is false only for
+        // the assumption lines, which are wrapped by the caller so the numbering and its hanging indent survive.
+        fun note(text: String, hMm: Double = 2.6, stepMm: Double = NOTE_STEP_MM, wrap: Boolean = true) {
+            val lines = if (wrap) SheetText.wrapNote(text, SheetText.charsFor(noteRoomMm, hMm)) else listOf(text)
+            lines.forEach { line ->
+                primitives.add(Primitive.Text(line, Point2D(noteX, noteY), hMm, DrawingLayer.TEXT))
+                noteY -= stepMm
+            }
         }
         note("INCLINED COLUMN $memberMark", 3.5)
         note("SECTION ${b.toInt()} x ${t.toInt()} mm, COVER ${cover.toInt()} mm", 2.6)
@@ -267,6 +286,17 @@ object InclinedColumnElevation {
         // sheet says so instead of drawing a beam face it does not have.
         if (r.beamDepthBottomMm <= 0.0 && r.beamDepthTopMm <= 0.0) {
             note("BEAM DEPTHS NOT ENTERED: CRITICAL ZONES MEASURED FROM THE MEMBER ENDS", 2.2)
+        }
+        // The approved assumption block, in its own words and in full. Each line is wrapped by the one wrap rule the sheet
+        // notes use, to the room between the note column and the frame, so a long line is continued instead of running off
+        // the sheet and no word is dropped to make it fit.
+        if (r.assumptionNotes.isNotEmpty()) {
+            val maxChars = SheetText.charsFor(noteRoomMm, ASSUMPTION_TEXT_MM)
+            r.assumptionNotes.forEachIndexed { index, raw ->
+                SheetText.wrapNote(raw, maxChars - 3).forEachIndexed { j, line ->
+                    note((if (j == 0) "${index + 1}. " else "   ") + line, ASSUMPTION_TEXT_MM, ASSUMPTION_STEP_MM, wrap = false)
+                }
+            }
         }
         note("THIS VIEW SHOWS THE PLANE OF LEAN ONLY. SECTIONS 1-1, 2-2, 3-3 ARE ON THE COLUMN SHEET.", 2.2)
 

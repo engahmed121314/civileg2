@@ -9,6 +9,7 @@ import com.civileg.app.domain.*
 import com.civileg.app.domain.calculations.CalculationFactory
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.calculations.utils.BoqEstimator
+import com.civileg.app.utils.DesignNumberFormat
 import com.civileg.app.domain.entities.GenericSafetyCheck
 import com.civileg.app.domain.calculations.InputGuard
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -47,8 +48,6 @@ class FlatSlabViewModel @Inject constructor(
     // Pending drawing bitmap for PDF export (set by UI before export)
     var pendingDrawingBitmap: android.graphics.Bitmap? = null
 
-    private val _validationReport = MutableLiveData<String?>()
-    val validationReport: LiveData<String?> = _validationReport
 
     /**
      * Main calculation entry point.
@@ -254,14 +253,17 @@ class FlatSlabViewModel @Inject constructor(
                     // Same label as the on-screen gauge and the same value the engine computed once; the engine's own
                     // basis phrase follows verbatim, so the report cannot print a "utilisation" that divides
                     // something else, nor call a check governing when another check was not assessed.
-                    "Utilization Ratio" to "${(res.utilizationRatio * 100).toInt()}%" +
-                        (res.utilizationBasis?.let { " ($it)" } ?: "")
+                    "Utilization Ratio" to (
+                        com.civileg.app.domain.calculations.utils.UtilizationDisplay.displayRatio(res)?.let { DesignNumberFormat.percent(it, 1) }
+                            ?: ("n/a - a check failed (see Verdict): " + (com.civileg.app.domain.calculations.utils.UtilizationDisplay.markerCheckName(res) ?: "check not named by the engine"))
+                        ) + (res.utilizationBasis?.let { " ($it)" } ?: "")
                 )
 
                 val safetyChecks = res.safetyChecks.map {
                     GenericSafetyCheck(
                         name = it.name, calculated = it.calculated, limit = it.limit,
-                        unit = it.unit, passed = it.passed, informational = it.informational
+                        unit = it.unit, passed = it.passed, informational = it.informational,
+                        direction = it.direction
                     )
                 } + listOfNotNull(res.notAssessedReasonEn?.let {
                     // Spell the unassessed item out in English right under the banner: a NOT ASSESSED

@@ -4,6 +4,7 @@ import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.entities.*
 import kotlin.math.*
+import com.civileg.app.domain.entities.CheckDirection
 
  /**
  * تصميم السلالم حسب الكود الأمريكي ACI 318
@@ -32,10 +33,14 @@ class ACIStaircase : StaircaseDesign {
         private const val COVER_INTERIOR = 38.0  // mm
         private const val COVER_EXTERIOR = 50.0  // mm
         const val MIN_WAIST = 125.0     // mm (5" minimum practical)
-        private const val MAX_RISER = 178.0     // mm (7")
-        private const val MIN_GOING = 279.0     // mm (11")
-        private const val COMFORT_2R_PLUS_G_MIN = 580.0  // mm (IBC)
-        private const val COMFORT_2R_PLUS_G_MAX = 640.0  // mm (IBC)
+        // Riser and going: the app's practice default, one pair for every engine. The old 178 and 279
+        // were IBC's 7 in and 11 in rounded to the millimetre, cited as IBC Section 1011.5.2 - a book this
+        // repo does not hold and cannot check, so the citation goes with the numbers. Neither ECP 203 nor
+        // SBC 304 has a stairs clause to replace it.
+        private const val MAX_RISER = 180.0     // mm
+        private const val MIN_GOING = 250.0     // mm
+        private const val COMFORT_2R_PLUS_G_MIN = 580.0  // mm - same band as every engine, app default
+        private const val COMFORT_2R_PLUS_G_MAX = 640.0  // mm
         private const val E_S = 200000.0       // MPa
     }
 
@@ -141,7 +146,7 @@ class ACIStaircase : StaircaseDesign {
             name = "Waist Thickness",
             value = waistThickness, limit = MIN_WAIST, unit = "mm",
             isSafe = waistThickness >= MIN_WAIST,
-            description = "Minimum practical waist thickness"
+            description = "Minimum practical waist thickness", direction = CheckDirection.MINIMUM
         ))
 
         // ========== 3. الأحمال ==========
@@ -260,6 +265,9 @@ class ACIStaircase : StaircaseDesign {
             val providedRatioAg = mainRebarArea / ag
             safetyChecks.add(StairSafetyCheck(
                 name = "Minimum main steel (ACI Table 7.6.1.1)",
+                // Cells stay (minimum, provided) as they are: this row prints both numbers as ratios under a
+                // "%.2f" format, so it reads 0.00 either way and cannot carry a direction until its units are
+                // fixed. Its two hand-check tests pin value = the Table 7.6.1.1 ratio; that fix is not this change.
                 value = minSteelRatio, limit = providedRatioAg, unit = "",
                 isSafe = providedRatioAg >= minSteelRatio - 1e-9,
                 description = "ACI 318M-14 Table 7.6.1.1: As,min = ${"%.4f".format(minSteelRatio)} Ag for fy ${input.fy.toInt()} MPa. Provided ${"%.3f".format(providedRatioAg * 100)}% of b x h; required ${"%.3f".format(minSteelRatio * 100)}%"
@@ -376,19 +384,19 @@ class ACIStaircase : StaircaseDesign {
             name = "2R + G (Comfort)",
             value = 2 * riserMm + goingMm, limit = COMFORT_2R_PLUS_G_MAX, unit = "mm",
             isSafe = 2 * riserMm + goingMm in COMFORT_2R_PLUS_G_MIN..COMFORT_2R_PLUS_G_MAX,
-            description = "IBC Section 1011.5: 580 ≤ 2R+G ≤ 640 mm (24-25.5 in)"
+            description = "App practice default, not a requirement of ECP 203 or SBC 304: neither code has a stairs clause. The value and the limit are in their own columns."
         ))
         safetyChecks.add(StairSafetyCheck(
-            name = "Riser ≤ 178mm (7\")",
+            name = "Riser limit",
             value = riserMm, limit = MAX_RISER, unit = "mm",
             isSafe = riserMm <= MAX_RISER,
-            description = "IBC Section 1011.5.2: max riser 178mm (7 in)"
+            description = "App practice default, not a requirement of ECP 203 or SBC 304: neither code has a stairs clause. The value and the limit are in their own columns."
         ))
         safetyChecks.add(StairSafetyCheck(
-            name = "Going ≥ 279mm (11\")",
+            name = "Going limit",
             value = goingMm, limit = MIN_GOING, unit = "mm",
             isSafe = goingMm >= MIN_GOING,
-            description = "IBC Section 1011.5.2: min going 279mm (11 in)"
+            description = "App practice default, not a requirement of ECP 203 or SBC 304: neither code has a stairs clause. The value and the limit are in their own columns.", direction = CheckDirection.MINIMUM
         ))
 
         // ========== 9. ملاحظات الكود ==========

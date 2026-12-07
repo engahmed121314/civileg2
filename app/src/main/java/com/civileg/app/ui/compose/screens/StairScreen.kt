@@ -7,6 +7,7 @@ import androidx.compose.foundation.selection.toggleable
 import com.civileg.app.ui.responsive.dimens
 
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.domain.calculations.ValidationNotes
 import com.civileg.app.domain.calculations.base.StairSupportCondition
 
 import androidx.compose.foundation.Canvas
@@ -64,6 +65,7 @@ import com.civileg.app.ui.defaultDesignCode
 import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
+import com.civileg.app.ui.compose.components.ValidationWarningsCard
 import com.civileg.app.ui.components.AppTextBlock
 import com.civileg.app.domain.validation.CrossRule
 import com.civileg.app.domain.validation.FieldKind
@@ -87,6 +89,8 @@ fun StairScreen(
 ) {
     val context = LocalContext.current
     val result by viewModel.result.observeAsState()
+    // The report's findings, in the same words the report prints.
+    val validationReport by viewModel.validationReport.observeAsState()
     val isLoading by viewModel.isLoading.observeAsState(false)
     val isExporting by viewModel.isExporting.observeAsState(false)
     val vmError by viewModel.error.observeAsState()
@@ -441,6 +445,11 @@ fun StairScreen(
                 }
                 val designUsable = com.civileg.app.utils.StairResultGate.isDesignUsable(res)
                 item { SectionHeader(stringResource(R.string.stair_results), R.drawable.ic_calculator) }
+                item {
+                    val stairNotes = ValidationNotes.of(validationReport)
+                    if (!stairNotes.isEmpty) ValidationWarningsCard(stairNotes)
+                }
+
 
                 if (!designUsable) {
                     item {

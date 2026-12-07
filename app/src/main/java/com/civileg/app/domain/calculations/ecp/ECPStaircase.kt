@@ -4,6 +4,7 @@ import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.entities.*
 import kotlin.math.*
+import com.civileg.app.domain.entities.CheckDirection
 
 /**
  * تصميم السلالم: بلاطة مائلة في اتجاه واحد
@@ -15,7 +16,7 @@ import kotlin.math.*
  * - الترخيم: البند 4-3 وجدول 4-10 ومعادلة 4-81
  * - السمك الأدنى للبلاطات: معادلة 6-6a: tmin = a/35 بسيطة الارتكاز
  * - تسليح البلاطات ذات الاتجاه الواحد: البند 6-2-1-3-2
- * - الغطاء الخرساني: جدول 21-2 كربنة: 25 مم عناصر داخلية محمية
+ * - الغطاء الخرساني: جدول 2-21 كربنة: 25 مم عناصر داخلية محمية
  * - الأحمال: حمل حي للسلالم 4 kN/m²
  *
  * السلم يُ Modellled كـ بلاطة باتجاه واحد (شريحة بعرض 1م)
@@ -29,13 +30,16 @@ class ECPStaircase : StaircaseDesign {
         private const val GAMMA_G = 1.4       // معامل حمل الميت
         private const val GAMMA_Q = 1.6       // معامل حمل الحي
         private const val Q_UMAX_CAP_MPA = 4.4  // N/mm² — الحد الأقصى المطلق لإجهاد القص q_umax (معادلة 4-27 وجدول 4-3)
-        private const val COVER_INTERIOR = 25.0  // mm - جدول 21-2 (كربنة، عناصر داخلية محمية من الأمطار)
-        private const val COVER_EXTERIOR = 40.0  // mm - جدول 21-2 (دورات بلل وجفاف) — غير مستعمل: ليس مدخلاً
+        private const val COVER_INTERIOR = 25.0  // mm - جدول 2-21 (كربنة، عناصر داخلية محمية من الأمطار)
+        private const val COVER_EXTERIOR = 40.0  // mm - جدول 2-21 (دورات بلل وجفاف) — غير مستعمل: ليس مدخلاً
         const val MIN_WAIST = 120.0     // mm - أقل سماكة عملية للبلاطة (افتراض عملي، ليس بند كود)
+        // Riser and going: the app's practice default, not a clause of this code - ECP 203 names no
+        // stairs section in any chapter 6 or 7 contents page. Same two values as the SBC engine.
         private const val MAX_RISER = 180.0     // mm - أقصى ارتفاع درجة
         private const val MIN_GOING = 250.0     // mm - أقل عرض درجة
-        private const val COMFORT_2R_PLUS_G_MIN = 550.0  // mm
-        private const val COMFORT_2R_PLUS_G_MAX = 700.0  // mm
+        // Comfort band: one band for every engine, the app's practice default - no code held states it.
+        private const val COMFORT_2R_PLUS_G_MIN = 580.0  // mm
+        private const val COMFORT_2R_PLUS_G_MAX = 640.0  // mm
         private const val E_S = 200000.0       // MPa - معامل مرونة الحديد
     }
 
@@ -121,7 +125,7 @@ class ECPStaircase : StaircaseDesign {
             numTreads = numRisers - 1
             riserMm = input.totalRise * 1000.0 / numRisers
             // Going follows the entered span (no silent clamp): out-of-range values are
-            // flagged by the "Going ≥ 250mm" and comfort checks below.
+            // flagged by the "Going limit" and comfort checks below.
             goingMm = input.span * 1000.0 / numTreads
         }
 
@@ -156,7 +160,7 @@ class ECPStaircase : StaircaseDesign {
             "waistThickness must be a positive thickness in mm (was ${input.waistThickness})"
         }
         val waistThickness = input.waistThickness
-        // Cover 25 mm: Table 21-2 (carbonation) —
+        // Cover 25 mm: Table 2-21 (carbonation) —
         // elements inside buildings protected from rain, moderate humidity. Exterior
         // wet/dry exposure needs 40 mm; exposure is not an app input.
         val cover = COVER_INTERIOR
@@ -165,7 +169,7 @@ class ECPStaircase : StaircaseDesign {
             name = "Waist Thickness",
             value = waistThickness, limit = MIN_WAIST, unit = "mm",
             isSafe = waistThickness >= MIN_WAIST,
-            description = "Practical minimum waist 120 mm (app assumption, not a code clause); code thickness demand comes from the Table 4-10 span/thickness check and Eq. 6-6a below"
+            description = "Practical minimum waist 120 mm (app assumption, not a code clause); code thickness demand comes from the Table 4-10 span/thickness check and Eq. 6-6a below", direction = CheckDirection.MINIMUM
         ))
 
         // Span/thickness is assessed once, in section 7, against Table 4-10.
@@ -351,7 +355,7 @@ class ECPStaircase : StaircaseDesign {
         }
 
         codeNotes.add("K = ${String.format("%.4f", K)}, K_max = Rmax/γc = ${String.format("%.4f", kMax)} (Rmax = ${String.format("%.3f", rMax)} for fy = ${"%.0f".format(input.fy)}, Table 4-1, no redistribution)")
-        codeNotes.add("Effective depth d = ${"%.0f".format(dEffective)} mm (h − 25 mm cover − ${"%.0f".format(mainBarRadiusMm)} mm bar radius; cover per Table 21-2 interior)")
+        codeNotes.add("Effective depth d = ${"%.0f".format(dEffective)} mm (h − 25 mm cover − ${"%.0f".format(mainBarRadiusMm)} mm bar radius; cover per Table 2-21 interior)")
 
         safetyChecks.add(StairSafetyCheck(
             name = "Flexure (K ≤ Rmax/γc, Table 4-1)",
@@ -372,7 +376,7 @@ class ECPStaircase : StaircaseDesign {
             name = "Minimum main steel (§6-2-1-3-2)",
             value = mainRebarArea, limit = minSteelArea, unit = "mm²/m",
             isSafe = mainRebarArea >= minSteelArea,
-            description = "§6-2-1-3-2 item 1: ratio ≥ max(0.6/fy = ${"%.3f".format(0.6 / input.fy * 100)}%, ${if (input.fy <= 280.0) "0.25% mild" else "0.15/0.18% high-strength by fcu"} floor) of b×d; required ${"%.0f".format(minSteelArea)} mm²/m, provided ${"%.0f".format(mainRebarArea)} mm²/m. Steel class taken from fy = ${"%.0f".format(input.fy)} MPa"
+            description = "§6-2-1-3-2 item 1: ratio ≥ max(0.6/fy = ${"%.3f".format(0.6 / input.fy * 100)}%, ${if (input.fy <= 280.0) "0.25% mild" else "0.15/0.18% high-strength by fcu"} floor) of b×d; required ${"%.0f".format(minSteelArea)} mm²/m, provided ${"%.0f".format(mainRebarArea)} mm²/m. Steel class taken from fy = ${"%.0f".format(input.fy)} MPa", direction = CheckDirection.MINIMUM
         ))
         val rho = mainRebarArea / (b * d)
 
@@ -422,7 +426,7 @@ class ECPStaircase : StaircaseDesign {
                 name = "Entered bottom steel vs required flexure steel",
                 value = mainRebarArea, limit = astRequired, unit = "mm²/m",
                 isSafe = mainRebarArea >= astRequired,
-                description = "Entered As = ${"%.0f".format(mainRebarArea)} mm²/m against the required ${"%.0f".format(astRequired)} mm²/m (flexure, K-method as above)"
+                description = "Entered As = ${"%.0f".format(mainRebarArea)} mm²/m against the required ${"%.0f".format(astRequired)} mm²/m (flexure, K-method as above)", direction = CheckDirection.MINIMUM
             ))
         }
 
@@ -432,7 +436,7 @@ class ECPStaircase : StaircaseDesign {
             isSafe = topRebarArea >= topRequired,
             description = "Negative support moment −w·L²/16 (Eq. 6-2, partial fixity at monolithic supports)" +
                 (if (topMeshFloor > 0.0) "; waist > 160 mm → mandatory top mesh ≥ max(20% of main, 5Ø8/m) (§6-2-1-3-2 item 9)" else "") +
-                ". Required ${"%.0f".format(topRequired)} mm²/m, provided ${"%.0f".format(topRebarArea)} mm²/m; anchorage/extension not computed (no clause located)"
+                ". Required ${"%.0f".format(topRequired)} mm²/m, provided ${"%.0f".format(topRebarArea)} mm²/m; anchorage/extension not computed (no clause located)", direction = CheckDirection.MINIMUM
         ))
         codeNotes.add("Top steel at supports: $topRebar (${"%.0f".format(topRebarArea)} mm²/m) per Eq. 6-2" + (if (topMeshFloor > 0.0) " and the t>160 mm top-mesh rule" else "") + "; extension into the span not computed (no clause located)")
 
@@ -542,7 +546,7 @@ class ECPStaircase : StaircaseDesign {
             else "Waist >= a/35 (Eq. 6-6a one-way slab minimum, analogy)",
             value = waistThickness, limit = tMinSlabMm, unit = "mm",
             isSafe = waistThickness >= tMinSlabMm,
-            description = "§6-2-1-6, Eq. 6-6a: t ≥ $slabRatioText one-way slabs; stair waist treated as a slab (analogy); analysis span used as the effective span a (conservative)"
+            description = "§6-2-1-6, Eq. 6-6a: t ≥ $slabRatioText one-way slabs; stair waist treated as a slab (analogy); analysis span used as the effective span a (conservative)", direction = CheckDirection.MINIMUM
         ))
         codeNotes.add("Deflection: Table 4-10 span/depth limit (computed deflection not performed)")
 
@@ -551,19 +555,19 @@ class ECPStaircase : StaircaseDesign {
             name = "2R + G (Comfort)",
             value = 2 * riserMm + goingMm, limit = COMFORT_2R_PLUS_G_MAX, unit = "mm",
             isSafe = 2 * riserMm + goingMm in COMFORT_2R_PLUS_G_MIN..COMFORT_2R_PLUS_G_MAX,
-            description = "Comfort formula: 550 ≤ 2R+G ≤ 700 mm"
+            description = "App practice default, not a requirement of ECP 203 or SBC 304: neither code has a stairs clause. The value and the limit are in their own columns."
         ))
         safetyChecks.add(StairSafetyCheck(
-            name = "Riser ≤ 180mm",
+            name = "Riser limit",
             value = riserMm, limit = MAX_RISER, unit = "mm",
             isSafe = riserMm <= MAX_RISER,
-            description = "Maximum riser height: 180 mm limit"
+            description = "App practice default, not a requirement of ECP 203 or SBC 304: neither code has a stairs clause. The value and the limit are in their own columns."
         ))
         safetyChecks.add(StairSafetyCheck(
-            name = "Going ≥ 250mm",
+            name = "Going limit",
             value = goingMm, limit = MIN_GOING, unit = "mm",
             isSafe = goingMm >= MIN_GOING,
-            description = "Minimum going: 250 mm limit"
+            description = "App practice default, not a requirement of ECP 203 or SBC 304: neither code has a stairs clause. The value and the limit are in their own columns.", direction = CheckDirection.MINIMUM
         ))
 
         // ========== 9. ملاحظات الكود ==========
@@ -700,21 +704,15 @@ class ECPStaircase : StaircaseDesign {
     /**
      * جدول (4-1) — بدون إعادة توزيع العزوم:
      * the ductility cap Rmax by steel grade, with Mumax = Rmax·fcu·b·d²/γc (Eq. 4-4).
-     * Linear interpolation between tabulated grades; clamped at the table ends.
+     * A grade between tabulated rows takes the next HIGHER grade, whose Rmax is the lower one. The printed table has no
+     * note on grades between rows (printed 4-6), so interpolation is not prescribed; a grade above 700 takes the 700 row.
      */
     private fun rMaxNoRedistribution(fy: Double): Double {
         val table = listOf(
             240.0 to 0.214, 350.0 to 0.196, 400.0 to 0.189, 420.0 to 0.186,
             500.0 to 0.176, 600.0 to 0.165, 700.0 to 0.155
         )
-        if (fy <= table.first().first) return table.first().second
-        if (fy >= table.last().first) return table.last().second
-        for (i in 1 until table.size) {
-            val (x1, y1) = table[i - 1]
-            val (x2, y2) = table[i]
-            if (fy <= x2) return y1 + (y2 - y1) * (fy - x1) / (x2 - x1)
-        }
-        return table.last().second
+        return (table.firstOrNull { fy <= it.first } ?: table.last()).second
     }
 
     /**

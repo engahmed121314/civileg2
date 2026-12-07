@@ -190,4 +190,36 @@ class ConcreteFrameDesignTest {
         assertEquals(2, results.size)
         assertTrue(results.all { it.codeNotes.joinToString(" | ").contains("SBC 304") })
     }
+
+    // ── 8. لا يُصدر ترتيب تسليح حين لا يتسع عرض المقطع للمطلوب ──
+
+    @Test
+    fun `a beam whose required steel does not fit the width gets no bar layout`() {
+        // 250 wide, 500 deep, ECP: Mu = 300 kN.m needs 2538 mm2, and no diameter from 12 to 25 mm puts more than three
+        // bars across the 150 mm clear width. The old fallback kept the 16 mm arrangement it started from and printed 13T16.
+        val member = FrameMember(
+            id = 1,
+            nodeI = 1,
+            nodeJ = 2,
+            materialType = FrameMaterialType.Concrete,
+            memberType = FrameMemberType.Beam,
+            concreteSection = ConcreteSectionProps(width = 250.0, depth = 500.0, fcu = 30.0, fy = 420.0, cover = 50.0),
+            name = "B1"
+        )
+        val r = ConcreteFrameDesign.designSingleMember(
+            member = member,
+            forces = MemberEndForces(memberId = 1, mi_z = 300.0),
+            diagram = null,
+            code = DesignCode.ECP
+        )
+        assertEquals(0, r.numBarsBot)
+        assertEquals(0, r.numBarsTop)
+        assertEquals(0.0, r.asBot, 1e-9)
+        assertTrue("the required steel is reported", r.asRequired > 2000.0)
+        assertTrue(
+            "the reason is in words",
+            r.warnings.any { it.contains("fits the 250 mm section width") }
+        )
+        assertTrue("and the member is not passed", !r.isSafe)
+    }
 }

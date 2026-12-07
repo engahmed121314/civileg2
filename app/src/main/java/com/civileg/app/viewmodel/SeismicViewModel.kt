@@ -53,8 +53,6 @@ class SeismicViewModel @Inject constructor(
     @Volatile
     var pendingDrawingBitmap: Bitmap? = null
 
-    private val _validationReport = MutableLiveData<String?>()
-    val validationReport: LiveData<String?> = _validationReport
 
     fun updateDesignCode(code: String) {
         _uiState.update { it.copy(designCode = code) }
@@ -215,7 +213,9 @@ class SeismicViewModel @Inject constructor(
                         baseShear = res.baseShear,
                         fundamentalPeriod = fundPeriod,
                         spectralAccel = spectralAccel,
-                        isSafe = res.warnings.isEmpty()
+                        // Any warning at all means the drawing must not read as a clean pass: the governing and drift
+                        // buckets are warnings too, and they are the ones that changed a number or a verdict.
+                        isSafe = res.warnings.isEmpty() && res.governingWarnings.isEmpty() && res.driftWarnings.isEmpty()
                     )
                 } catch (_: Exception) { null }
                 pendingDrawingBitmap = null  // consume after use

@@ -49,8 +49,14 @@ class SBCWallShearRowTest {
     fun specialWallIsNotPassedBecausePhiDependsOnFlexure() {
         // alpha_c = 0.17 (hw/lw = 7.5); Acv = 1.2e6; Vu = 800 passes with phi 0.75 but phi 0.60 not decidable
         val r = engine.designWall(base.copy(wallType = WallType.SPECIAL))
-        assertTrue(r.safetyChecks.none { it.name.startsWith("Wall shear") })
-        assertTrue(r.unassessed.any { it.startsWith("Wall shear (SBC 304 18.10.4") })
+        assertTrue(
+            "no wall shear row is reported when phi cannot be fixed",
+            r.safetyChecks.none { it.name.startsWith("Wall shear") }
+        )
+        assertTrue(
+            "the unassessed note names the clause the phi depends on",
+            r.unassessed.any { it.contains("SBC 304 18.10.4") }
+        )
         assertNotEquals(ShearWallVerdict.PASS, r.verdict)
     }
 

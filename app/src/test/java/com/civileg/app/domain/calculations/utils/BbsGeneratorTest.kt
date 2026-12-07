@@ -804,3 +804,33 @@ class BbsGeneratorTest {
         assertTrue(entries.all { it.totalWeightKg > 0.0 })
     }
 }
+
+class BbsGeneratorFootingCoverTest {
+    private fun footing(cover: Double) = com.civileg.app.domain.calculations.utils.CalculatorEngine.FootingResult(
+        type = com.civileg.app.domain.calculations.utils.CalculatorEngine.FootingType.ISOLATED,
+        width = 2000.0, length = 2400.0, thickness = 500.0, soilPressure = 150.0, allowablePressure = 200.0,
+        reinforcementBottom = com.civileg.app.domain.calculations.utils.CalculatorEngine.ReinforcementBar(numBars = 10, diameter = 16, spacing = 200.0, type = "Bottom", weightKg = 20.0),
+        isSafe = true, code = com.civileg.app.domain.entities.DesignCode.ECP,
+        concreteVolume = 2.4, steelWeight = 20.0, cost = 0.0, barsX = 10, barsY = 12, barDiameter = 16, coverMm = cover
+    )
+
+    @org.junit.Test fun scheduleUsesTheCoverTheDesignRanOn() {
+        // ECP isolated footing designed on 50 mm: bottom X run = 2400 - 2 x 50 = 2300, bend-up = 500 - 50 = 450
+        val e = BbsGenerator.generateFootingBbs("F1", footing(50.0))
+        org.junit.Assert.assertEquals(2300.0, e[0].lengthA, 1e-9)
+        org.junit.Assert.assertEquals(450.0, e[0].lengthB, 1e-9)
+        org.junit.Assert.assertEquals(2300.0 + 2 * 450.0, e[0].totalLengthPerBar, 1e-9)
+        // Y: 2000 - 100 = 1900
+        org.junit.Assert.assertEquals(1900.0, e[1].lengthA, 1e-9)
+    }
+
+    @org.junit.Test fun aStrapPadScheduleAgreesWithTheStrapDesignCover() {
+        val r = CalculatorEngine(io.mockk.mockk(relaxed = true)).calculateStrapFooting(
+            800.0, 1200.0, 5000.0, 400.0, 400.0, 400.0, 400.0, 200.0, 30.0, 420.0,
+            com.civileg.app.domain.entities.DesignCode.SBC, 16
+        )
+        org.junit.Assert.assertEquals(r.coverMm, r.footing1.coverMm, 1e-9)
+        val e = BbsGenerator.generateFootingBbs("F1", r.footing1)
+        org.junit.Assert.assertEquals(r.footing1.length - 2 * r.coverMm, e[0].lengthA, 1e-9)
+    }
+}

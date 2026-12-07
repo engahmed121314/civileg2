@@ -151,6 +151,7 @@ class ACIAdvancedSlab {
             reinforcementLayout = createReinforcementLayout(flexureResult, slabType),
             concreteVolume = concreteVolume,
             formworkArea = formworkArea,
+            perMetreOfWidth = slabType is SlabType.Hordi,
             inventoryAnalysis = inventoryAnalysis,
             postTensionCalculations = null,
             warnings = warnings,
@@ -178,8 +179,13 @@ class ACIAdvancedSlab {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
-        val ln = slab.panelLength / 1000.0  // م - البحر الصافي في اتجاه التصميم
-        val l2 = slab.panelWidth / 1000.0   // م - البحر في الاتجاه العمودي
+        // The page enters the panel in metres: AdvancedDesignScreen passes the span fields through as
+        // entered, and the strip widths below are metres. Dividing by 1000 here read the panel as
+        // millimetres, so a 6 m panel became 0.006 m and Mo came out nine orders small, while the
+        // concrete volume built from the same object stayed right. Same correction as the punching
+        // call at line 119.
+        val ln = slab.panelLength           // م - البحر الصافي في اتجاه التصميم
+        val l2 = slab.panelWidth            // م - البحر في الاتجاه العمودي
         val h = slab.thickness               // مم
         val c = slab.columnSize / 1000.0     // م - حجم العمود
 
@@ -197,7 +203,8 @@ class ACIAdvancedSlab {
 
         // العزم الساكن الإجمالي: Mo = wu × l2 × ln² / 8 (ACI 8.10.1.2)
         val Mo = wu * l2 * ln * ln / 8.0
-        codeNotes.add(String.format("Mo = wu×l2×ln²/8 = %.1f kN.m", Mo))
+        // Locale.US so the printed number is the one the test parses, whatever the machine's default locale.
+        codeNotes.add(String.format(java.util.Locale.US, "Mo = wu×l2×ln²/8 = %.1f kN.m", Mo))
 
         // توزيع العزم - ACI Table 8.10.2.2 (لوحة داخلية)
         val Mneg = 0.65 * Mo   // عزم سالب عند الدعامة
@@ -219,11 +226,14 @@ class ACIAdvancedSlab {
         val csPos = 0.60 * Mpos  // عزم موجب في شريط العمود
         val msPos = 0.40 * Mpos  // عزم موجب في شريط الوسط
 
-        // العزم لكل متر عرض
-        val muCsNeg = csNeg / (columnStripWidth * 1000.0)
-        val muCsPos = csPos / (columnStripWidth * 1000.0)
-        val muMsNeg = msNeg / (middleStripWidth * 1000.0)
-        val muMsPos = msPos / (middleStripWidth * 1000.0)
+        // العزم لكل متر عرض - العزم kN.m مقسوم على العرض بالمتر.
+        // A moment in kN.m over a width in millimetres gives kN.m/mm, a thousandth of the kN.m/m that
+        // computeRnRho takes (it multiplies by 1e6), so rho never rose above the minimum whatever the
+        // panel. Dividing by the width in metres is the whole of the second correction.
+        val muCsNeg = csNeg / columnStripWidth
+        val muCsPos = csPos / columnStripWidth
+        val muMsNeg = msNeg / middleStripWidth
+        val muMsPos = msPos / middleStripWidth
 
         codeNotes.add(String.format("CS: M-=%.2f, M+=%.2f kN.m/m", muCsNeg, muCsPos))
         codeNotes.add(String.format("MS: M-=%.2f, M+=%.2f kN.m/m", muMsNeg, muMsPos))
@@ -282,8 +292,11 @@ class ACIAdvancedSlab {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
-        val ln = slab.panelLength / 1000.0
-        val l2 = slab.panelWidth / 1000.0
+        // The page enters the panel in metres, the same as the flat plate above, and the strip widths
+        // below are metres. The drop size is millimetres in the type - the page converts its "Drop size
+        // (m)" field on the way in - so it is divided here to compare with ln / 6, which is metres.
+        val ln = slab.panelLength
+        val l2 = slab.panelWidth
         val h = slab.thickness
         val hDrop = slab.dropPanelThickness
         val dropSize = slab.dropPanelSize / 1000.0  // م
@@ -322,11 +335,12 @@ class ACIAdvancedSlab {
         val columnStripWidth = min(ln / 2.0, l2 / 2.0)
         val middleStripWidth = (l2 - columnStripWidth) / 2.0
 
-        // العزم لكل متر عرض
-        val muCsNeg = 0.75 * Mneg / (columnStripWidth * 1000.0)
-        val muCsPos = 0.60 * Mpos / (columnStripWidth * 1000.0)
-        val muMsNeg = 0.25 * Mneg / (middleStripWidth * 1000.0)
-        val muMsPos = 0.40 * Mpos / (middleStripWidth * 1000.0)
+        // العزم لكل متر عرض - العزم kN.m مقسوم على العرض بالمتر.
+        // kN.m over millimetres is kN.m/mm, a thousandth of the kN.m/m that computeRnRho takes.
+        val muCsNeg = 0.75 * Mneg / columnStripWidth
+        val muCsPos = 0.60 * Mpos / columnStripWidth
+        val muMsNeg = 0.25 * Mneg / middleStripWidth
+        val muMsPos = 0.40 * Mpos / middleStripWidth
 
         // العمق الفعال: أكبر في منطقة البلاطة المنخفضة
         val dDrop = hTotal - 20.0 - 8.0  // في منطقة الـ drop panel
@@ -341,7 +355,8 @@ class ACIAdvancedSlab {
         val (rhoPos, asPos, RnPos) = computeRnRho(muPosMax, fcPrime, fy, dSlab)
 
         codeNotes.add(String.format("Mo=%.1f kN.m → M-=%.1f, M+=%.1f", Mo, Mneg, Mpos))
-        codeNotes.add(String.format("Neg (d=%.0f): Rn=%.2f, As=%.1f mm²/m", dDrop, RnNeg, asNeg))
+        // Locale.US so the printed Rn is the number the drop design test parses.
+        codeNotes.add(String.format(java.util.Locale.US, "Neg (d=%.0f): Rn=%.2f, As=%.1f mm²/m", dDrop, RnNeg, asNeg))
         codeNotes.add(String.format("Pos (d=%.0f): Rn=%.2f, As=%.1f mm²/m", dSlab, RnPos, asPos))
 
         // أكبر تسليح مطلوب يحدد النتيجة
@@ -1101,11 +1116,19 @@ class ACIAdvancedSlab {
     // ============================================================
 
     private fun calculateConcreteVolume(slab: SlabType): Double {
+        if (slab is SlabType.Hordi) {
+            // Per metre of width, from the section the page collects: topping (t - blockHeight) plus the rib web
+            // fraction blockHeight x ribWidth / ribSpacing. Replaces the invented 10 m width (span * 10.0) and the
+            // t - blockHeight / 2 effective thickness, which had no derivation.
+            val ribFraction = if (slab.ribSpacing > 0.0) slab.blockHeight * slab.ribWidth / slab.ribSpacing else 0.0
+            val equivalentThicknessMm = (slab.totalThickness - slab.blockHeight) + ribFraction
+            return slab.span * equivalentThicknessMm / 1000.0
+        }
         val area = when (slab) {
             is SlabType.Solid -> slab.shortSpan * slab.longSpan
             is SlabType.OneWay -> slab.span * slab.width
             is SlabType.TwoWay -> slab.shortSpan * slab.longSpan
-            is SlabType.Hordi -> slab.span * 10.0
+            is SlabType.Hordi -> throw IllegalStateException("Hordi is returned before this when")
             is SlabType.Waffle -> slab.shortSpan * slab.longSpan
             is SlabType.PostTensioned -> slab.shortSpan * slab.longSpan
             is SlabType.Precast -> slab.length * slab.width
@@ -1116,26 +1139,27 @@ class ACIAdvancedSlab {
             is SlabType.Solid -> slab.thickness
             is SlabType.OneWay -> slab.thickness
             is SlabType.TwoWay -> slab.thickness
-            is SlabType.Hordi -> slab.totalThickness - slab.blockHeight * 0.5
             is SlabType.Waffle -> slab.totalThickness * 0.55
             is SlabType.FlatSlab -> slab.thickness + slab.dropPanelThickness * 0.15
             is SlabType.Precast -> slab.thickness + slab.toppingThickness
             else -> 200.0
         }
-        return area * effectiveThickness / 1e6  // m³
+        // The page enters plan dimensions in metres and thickness in mm: m² x mm / 1000 = m³.
+        return area * effectiveThickness / 1000.0  // m³
     }
 
     private fun calculateFormworkArea(slab: SlabType): Double {
+        // Plan dimensions are entered in metres, so the product is already m2.
         return when (slab) {
-            is SlabType.Solid -> slab.shortSpan * slab.longSpan / 1e6
-            is SlabType.OneWay -> slab.span * slab.width / 1e6
-            is SlabType.TwoWay -> slab.shortSpan * slab.longSpan / 1e6
-            is SlabType.Hordi -> slab.span * 10.0 / 1e6
-            is SlabType.Waffle -> slab.shortSpan * slab.longSpan * 1.5 / 1e6
-            is SlabType.PostTensioned -> slab.shortSpan * slab.longSpan / 1e6
-            is SlabType.Precast -> slab.length * slab.width / 1e6
-            is SlabType.FlatPlate -> slab.panelLength * slab.panelWidth / 1e6
-            is SlabType.FlatSlab -> slab.panelLength * slab.panelWidth / 1e6
+            is SlabType.Solid -> slab.shortSpan * slab.longSpan
+            is SlabType.OneWay -> slab.span * slab.width
+            is SlabType.TwoWay -> slab.shortSpan * slab.longSpan
+            is SlabType.Hordi -> slab.span                            // soffit per metre of width
+            is SlabType.Waffle -> slab.shortSpan * slab.longSpan * 1.5
+            is SlabType.PostTensioned -> slab.shortSpan * slab.longSpan
+            is SlabType.Precast -> slab.length * slab.width
+            is SlabType.FlatPlate -> slab.panelLength * slab.panelWidth
+            is SlabType.FlatSlab -> slab.panelLength * slab.panelWidth
         }
     }
 

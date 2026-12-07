@@ -58,14 +58,15 @@ class ECPBeam : BeamDesign {
         // تحويل العزم إلى نيوتن.مم (العزم التصميمي المطلق - بدون قسمة على factor)
         val Mu = designMoment * 1e6
 
-        // ECP 203-2025 Table 2-13: a grade of 420 N/mm2 or more needs fcu >= 30; above 500 it needs 35;
-        // above 600 it needs 40; above 700 the table permits no concrete grade. A pair in the not-permitted
-        // block is refused rather than designed.
+        // ECP 203-2025 Table 2-13: the first row covers a grade of 420 N/mm2 or less and permits fcu 20 to 60,
+        // so the band boundary is inclusive at 420. The not-permitted block starts only above it: above 420 the
+        // grade needs fcu >= 30, above 500 it needs 35, above 600 it needs 40, and above 700 the table permits
+        // no concrete grade. A pair in the not-permitted block is refused rather than designed.
         val minFcuForGrade = when {
             fy > 700.0 -> null
             fy > 600.0 -> 40.0
             fy > 500.0 -> 35.0
-            fy >= 420.0 -> 30.0
+            fy > 420.0 -> 30.0
             else -> 0.0
         }
         require(minFcuForGrade != null) {
@@ -216,7 +217,7 @@ class ECPBeam : BeamDesign {
         
         val Vu = abs(designShear) * 1000  // N (القوة القصية التصميمية — always positive)
         
-        // مقاومة الخرسانة للقص — ECP 203-2025 البند ٤-٢-٤-١-٣-١ (مطبوع ص.٤-١٩):
+        // مقاومة الخرسانة للقص — ECP 203-2025 البند ٤-٢-٢-١-٣ (مطبوع ص.٤-١٩):
         // q_cu(uncracked) = 0.16√(fcu/γc) — معادلة (٤-٢٩)، ص ٤-١٩ (عتبة الاكتفاء بالخرسانة + الحد الأدنى)
         // q_cu(cracked)   = 0.12√(fcu/γc) — معادلة (٤-٣٠)، ص ٤-٢١ (نصيب الخرسانة عند وجود كانات)
         val qcuUncracked = 0.16 * sqrt(fcu / GAMMA_C)  // MPa (includes γc)
@@ -224,12 +225,12 @@ class ECPBeam : BeamDesign {
         val concreteShearCapacity = qcuUncracked * width * effectiveDepth / 1000  // kN
         InputGuard.finite("concreteShearCapacity", concreteShearCapacity)
         
-        // الحد الأدنى لنسبة التسليح الجذئي — معادلة (٤-٤٠) والبند ٤-٢-٤-١-٦(أ)، ص ٤-٢٣:
+        // الحد الأدنى لنسبة التسليح الجذئي — معادلة (٤-٤٠) والبند ٤-٢-٢-١-٦(أ)، ص ٤-٢٣:
         // μ_min = 0.4/fy وبحد أدنى 0.15% للصلب الأملس العادي (240) و0.10% لعالي المقاومة
         val muMin = max(0.4 / fy, if (fy <= 280.0) 0.0015 else 0.0010)
         val minStirrups = muMin * width * 1000 // mm²/m
         
-        // إجهاد حديد الكانات لا يتجاوز 420 ن/مم² — البند ٤-٢-٤-١-٦(هـ)، ص ٤-٢٣
+        // إجهاد حديد الكانات لا يتجاوز 420 ن/مم² — البند ٤-٢-٢-١-٦(هـ)، ص ٤-٢٣
         val fydWeb = minOf(fy, 420.0) / GAMMA_S
         
         var requiredStirrups = 0.0
@@ -243,10 +244,10 @@ class ECPBeam : BeamDesign {
             warnings.add("Shear reinforcement at minimum per code")
         }
         
-        // اختيار قطر الكانة (8, 10, 12 مم) — بحد أدنى 8 مم طبقاً للبند ٤-٢-٤-١-٦(أ)، ص ٤-٢٣
+        // اختيار قطر الكانة (8, 10, 12 مم) — بحد أدنى 8 مم طبقاً للبند ٤-٢-٢-١-٦(أ)، ص ٤-٢٣
         val stirrupDiameter = if (width < 250) 8.0 else 10.0
         // الكمرات التي يساوي أو يزيد عرض جانبها عن 400 مم: كانات 4 فروع على الأقل
-        // والمسافة بين الفروع لا تزيد عن 250 مم — البند ٤-٢-٤-١-٦(ب)، ص ٤-٢٣
+        // والمسافة بين الفروع لا تزيد عن 250 مم — البند ٤-٢-٢-١-٦(ب)، ص ٤-٢٣
         val stirrupLegs = if (width >= 400.0) maxOf(4, ceil(width / 250.0).toInt() + 1) else 2
         val stirrupArea = stirrupLegs * PI * stirrupDiameter * stirrupDiameter / 4
         
@@ -292,19 +293,16 @@ class ECPBeam : BeamDesign {
         InputGuard.positive("totalDepth", totalDepth)
         InputGuard.positive("fy", fy)
 
-        // ECP 203-2025 Table 4-10: a computed deflection may be
+        // ECP 203-2025 Table 4-10 (printed 4-65): a computed deflection may be
         // skipped when the clear span to total depth ratio does not exceed the tabulated value, for
-        // spans up to 6 m (cantilevers up to 2 m) under ordinary loads. Beams (stiff beams) row:
-        // simply supported 12, continuous one end 14, continuous both ends 16, cantilever 5.
+        // spans up to 6 m (cantilevers up to 2 m) under ordinary loads. The joists row, as printed:
+        // simply supported 12, continuous one side 14, continuous both sides 16, cantilever 5.
         // Note b: for fy other than 420 N/mm2 (not above 500) the table values are divided by
-        // 0.40 + fy/700 (Eq 4-81). A continuous beam is taken as continuous on one end only (14),
-        // the lower of the two continuous values.
+        // 0.40 + fy/700 (Eq 4-81).
         val basicRatio = when (supportCondition) {
             SupportCondition.SIMPLY_SUPPORTED -> 12.0
-            // ECP 203 prints no one-end-continuous row in the table implemented here, so the
-            // stricter simply supported row is used and the check is never looser than the code.
-            SupportCondition.ONE_END_CONTINUOUS -> 12.0
-            SupportCondition.CONTINUOUS -> 14.0
+            SupportCondition.ONE_END_CONTINUOUS -> 14.0
+            SupportCondition.CONTINUOUS -> 16.0
             SupportCondition.CANTILEVER -> 5.0
         }
         val eq481 = 0.40 + fy / 700.0
@@ -360,9 +358,10 @@ class ECPBeam : BeamDesign {
     // which is neither the formula this function evaluates nor an ECP value.
     private fun getMinReinforcementRatioDynamic(fcu: Double, fy: Double): Double =
         max(muMinEq49(fcu, fy), muMinFloor(fcu, fy))
-    // App rule: as K approaches K_bal, rho is held to ~75% of the balanced ratio.
-    private fun getMaxReinforcementRatioDynamic(fcu: Double, fy: Double): Double =
-        min(muMax(fcu, fy), 0.04)   // Table 4-1 mu_max (Eq 4-5); the 4% ceiling is the app's earlier cap, not verified in the 2025 text
+    // Table 4-1 mu_max (Eq 4-5) is the ceiling the code prints for As/bd (clause 4-2-1-2); the former 4 % app cap was
+    // removed because no 4 % figure appears in the flexure clauses and it only bound above fcu 98 for a 420 grade, so it
+    // never governed a real design.
+    private fun getMaxReinforcementRatioDynamic(fcu: Double, fy: Double): Double = muMax(fcu, fy)
     override fun getMinReinforcementRatio(): Double = 0.0013  // حد أدنى آمن بدون fcu/fy
     override fun getMaxReinforcementRatio(): Double = 0.04   // 4%
     override fun getMinShearReinforcementRatio(): Double = 0.0015  // 0.15%
@@ -558,6 +557,7 @@ class ECPBeam : BeamDesign {
             val fsPr = if (neutralAxisDepth > 0) (E_S * 0.003 * (neutralAxisDepth - dPr) / neutralAxisDepth).coerceIn(0.0, fs) else 0.0
             if (AsPrime > 0 && fsPr < fs / 2.0) {
                 notes.add("Section too small, not a design: compression steel stress ${"%.0f".format(fsPr)} MPa is under half of ${"%.0f".format(fs)} MPa at c = ${"%.0f".format(neutralAxisDepth)} mm (d' = ${"%.0f".format(dPr)} mm). Make the section deeper or d' smaller.")
+                notes.add("Utilization shown is Mu against the capacity of the section without compression steel: ${"%.2f".format(Mu / 1e6)} / ${"%.2f".format(Mu1 / 1e6)} kN.m")
                 return DoublyReinforcedResult(
                     needsCompressionSteel = true,
                     balancedMoment = Mu1 / 1e6,
@@ -569,7 +569,7 @@ class ECPBeam : BeamDesign {
                     leverArm = z1,
                     neutralAxisDepth = neutralAxisDepth,
                     isSafe = false,
-                    utilizationRatio = 2.0,
+                    utilizationRatio = Mu / Mu1,
                     codeNotes = notes.joinToString("\n")
                 )
             }

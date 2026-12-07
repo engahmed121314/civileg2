@@ -4,8 +4,10 @@ import com.civileg.app.ui.responsive.dimens
 import com.civileg.app.ui.theme.AppFontSize
 
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.domain.calculations.ValidationNotes
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -39,6 +41,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.R
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
+import com.civileg.app.domain.calculations.beam.BeamNoteArabic
 import com.civileg.app.domain.calculations.utils.BbsGenerator
 import com.civileg.app.viewmodel.BeamViewModel
 import com.civileg.app.ui.compose.components.common.BbsTableCard
@@ -59,6 +62,7 @@ import com.civileg.app.ui.defaultDesignCode
 import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
+import com.civileg.app.ui.compose.components.ValidationWarningsCard
 import com.civileg.app.ui.components.AppTextBlock
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
@@ -86,6 +90,8 @@ fun BeamScreen(
 ) {
     val context = LocalContext.current
     val result by viewModel.result.observeAsState()
+    // The report's findings, in the same words the report prints.
+    val validationReport by viewModel.validationReport.observeAsState()
     val isLoading by viewModel.isLoading.observeAsState(false)
     val isExporting by viewModel.isExporting.observeAsState(false)
     val error by viewModel.error.observeAsState()
@@ -275,6 +281,11 @@ fun BeamScreen(
 
             result?.let { res ->
                 item { SectionHeader(stringResource(R.string.beam_results_economy), R.drawable.ic_calculator) }
+                item {
+                    val beamNotes = ValidationNotes.of(validationReport)
+                    if (!beamNotes.isEmpty) ValidationWarningsCard(beamNotes)
+                }
+
 
                 val boqRows = runCatching {
                     BoqEstimator.beamRows(res, "B1")
@@ -491,6 +502,7 @@ fun BeamScreen(
                                 zones = res.stirrups.zones.map { com.civileg.app.domain.entities.StirrupZone(it.name, it.startLocation, it.endLocation, it.spacing, it.numLegs, it.diameter, it.description) },
                                 viewMode = selectedViewMode,
                                 resultSummary = beamDrawingSummary(res),
+                                bentUp = res.bentUp,
                                 modifier = Modifier.fillMaxWidth()
                             )
             }
@@ -560,6 +572,7 @@ fun BeamScreen(
                         zones = res.stirrups.zones.map { com.civileg.app.domain.entities.StirrupZone(it.name, it.startLocation, it.endLocation, it.spacing, it.numLegs, it.diameter, it.description) },
                         viewMode = 0,
                         resultSummary = beamDrawingSummary(res),
+                        bentUp = res.bentUp,
                         modifier = Modifier.fillMaxWidth()
                     )
             }
@@ -671,52 +684,107 @@ private fun BeamResultCard(result: CalculatorEngine.BeamResult) {
                     ResultRow("${zone.name} (${String.format(Locale.US, "%.1f", (zone.endLocation - zone.startLocation)/1000.0)}m)", zone.description)
                 }
                 // [NEW] Display Multi-leg info
-                ResultRow(stringResource(R.string.stirrups) + " Legs", "${result.stirrups.numLegs} Branches")
+                ResultRow(stringResource(R.string.beam_stirrup_legs), stringResource(R.string.beam_stirrup_branches, result.stirrups.numLegs))
             } else {
                 ResultRow(stringResource(R.string.stirrups), result.stirrups.description)
             }
             ResultRow(stringResource(R.string.beam_max_moment), "${"%.1f".format(result.appliedMoment)} kN.m")
             ResultRow(stringResource(R.string.beam_max_shear), "${"%.1f".format(result.appliedShear)} kN")
-            ResultRow("Moment Capacity", "${"%.1f".format(result.momentCapacity)} kN.m")
-            ResultRow("Shear Capacity", "${"%.1f".format(result.shearCapacity)} kN")
-            ResultRow("Deflection", "${"%.2f".format(result.deflection)} mm")
-            ResultRow("Allowable Deflection", "${"%.2f".format(result.allowableDeflection)} mm")
+            ResultRow(stringResource(R.string.beam_moment_capacity), "${"%.1f".format(result.momentCapacity)} kN.m")
+            ResultRow(stringResource(R.string.beam_shear_capacity), "${"%.1f".format(result.shearCapacity)} kN")
+            ResultRow(stringResource(R.string.beam_deflection), "${"%.2f".format(result.deflection)} mm")
+            ResultRow(stringResource(R.string.beam_allowable_deflection), "${"%.2f".format(result.allowableDeflection)} mm")
             ResultRow(stringResource(R.string.lbl_concrete_volume), "${"%.3f".format(result.concreteVolume)} m³")
-            ResultRow("Steel Weight", "${"%.1f".format(result.steelWeight)} kg")
+            ResultRow(stringResource(R.string.beam_steel_weight), "${"%.1f".format(result.steelWeight)} kg")
             
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f))
             result.safetyChecks.forEach { check ->
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    AppText(check.name, fontSize = AppFontSize.Small)
+                    AppText(BeamNoteArabic.checkName(check.name), fontSize = AppFontSize.Small)
                     AppText(if (check.isSafe) stringResource(R.string.safe_check) else stringResource(R.string.unsafe_check), color = if (check.isSafe) Color(0xFF2E7D32) else Color.Red, fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small)
                 }
             }
 
             result.shearCodeReview?.let { review ->
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-                AppText(stringResource(R.string.beam_shear_checks_format, review.basis), fontWeight = FontWeight.Bold)
+                AppText(stringResource(R.string.beam_shear_checks_format, BeamNoteArabic.basis(review.basis)), fontWeight = FontWeight.Bold)
                 review.checks.forEach { check ->
-                    AppText(stringResource(R.string.beam_shear_check_row_format, stringResource(if (check.passed) R.string.pass else R.string.fail), check.name, check.clause), fontSize = AppFontSize.Small,
+                    AppText(stringResource(R.string.beam_shear_check_row_format, stringResource(if (check.passed) R.string.pass else R.string.fail), BeamNoteArabic.checkName(check.name), check.clause), fontSize = AppFontSize.Small,
                         color = if(check.passed) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error)
-                    if (!check.passed) AppText(check.redesign, fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.error)
+                    if (!check.passed) AppText(BeamNoteArabic.redesign(check.redesign), fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.error)
                 }
                 if (!result.codeAcceptanceComplete) AppText(stringResource(R.string.beam_result_not_acceptance), fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.error)
             }
 
-            if (result.warnings.isNotEmpty()) {
-                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f))
-                AppText(stringResource(R.string.warnings), fontSize = AppFontSize.Small, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
-                result.warnings.forEach { warning ->
-                    AppTextBlock("• $warning", fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.error)
-                }
-            }
+            BeamNotesCard(
+                warnings = result.warnings,
+                notes = result.codeNotes,
+                preliminary = !result.codeAcceptanceComplete
+            )
+        }
+    }
+}
 
-            if (result.codeNotes.isNotEmpty()) {
-                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f))
-                AppText(stringResource(R.string.code_notes), fontSize = AppFontSize.Small, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                result.codeNotes.forEach { note ->
-                    AppTextBlock("• $note", fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+/**
+ * The beam page's notes, collapsed.
+ *
+ * The engine's notes are English and belong to the exports; [BeamNoteArabic] turns each one into the
+ * Arabic the page shows and drops the lines that carry nothing but a clause number. Closed, the card
+ * carries the count of unresolved items and whether the result is preliminary, so the page says what is
+ * outstanding without spending half a screen on it. Open, every note is there, in the same order, with
+ * nothing merged and nothing softened.
+ */
+@Composable
+private fun BeamNotesCard(warnings: List<String>, notes: List<String>, preliminary: Boolean) {
+    val warningsAr = remember(warnings) { BeamNoteArabic.notes(warnings) }
+    val notesAr = remember(notes) { BeamNoteArabic.notes(notes) }
+    if (warningsAr.isEmpty() && notesAr.isEmpty() && !preliminary) return
+    var expanded by remember { mutableStateOf(false) }
+    HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f))
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { expanded = !expanded },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            AppText(
+                stringResource(R.string.beam_notes_title),
+                fontSize = AppFontSize.Small,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary
+            )
+            AppText(
+                if (warningsAr.isEmpty()) stringResource(R.string.beam_notes_none)
+                else stringResource(R.string.beam_notes_unresolved, warningsAr.size),
+                fontSize = AppFontSize.Small,
+                color = if (warningsAr.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error
+            )
+            if (preliminary) {
+                AppText(
+                    stringResource(R.string.beam_notes_preliminary),
+                    fontSize = AppFontSize.Small,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+        }
+        Icon(
+            if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+            contentDescription = stringResource(
+                if (expanded) R.string.beam_notes_hide else R.string.beam_notes_show
+            ),
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(20.dp)
+        )
+    }
+    if (expanded) {
+        Column(modifier = Modifier.padding(top = 4.dp)) {
+            warningsAr.forEach { warning ->
+                AppTextBlock("• $warning", fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.error)
+            }
+            notesAr.forEach { note ->
+                AppTextBlock("• $note", fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -766,15 +834,26 @@ private fun BentUpRows(bent: com.civileg.app.domain.calculations.beam.BeamBentUp
             bent.bentBars.forEach { bar ->
                 AppText(stringResource(R.string.beam_bent_crossing_format, "%.0f".format(Locale.US, bar.midDepthMm)), fontSize = AppFontSize.Small)
             }
-            ResultRow(stringResource(R.string.beam_bent_shear_label), stringResource(R.string.beam_bent_shear_format, bent.shearKn))
+            // The bars sit at one end of a propped cantilever and at both ends of the other cases, so the label follows the result.
+            ResultRow(
+                stringResource(
+                    if (bent.ends == com.civileg.app.domain.calculations.beam.BeamBentUpBars.BentEnds.FIXED_ONLY) R.string.beam_bent_shear_label_fixed
+                    else R.string.beam_bent_shear_label
+                ),
+                stringResource(R.string.beam_bent_shear_format, bent.shearKn)
+            )
             if (bent.capGoverned) AppText(stringResource(R.string.beam_bent_cap_note), fontSize = AppFontSize.Tiny)
             ResultRow(stringResource(R.string.beam_bent_anchorage_label), stringResource(R.string.beam_bent_anchorage_format, Math.ceil(bent.anchorageBeyondAxisMm).toInt()))
+            AppText(BeamNoteArabic.bentBasis(bent), fontSize = AppFontSize.Tiny)
             AppText(stringResource(R.string.beam_bent_stirrups_note), fontSize = AppFontSize.Tiny)
         }
         com.civileg.app.domain.calculations.beam.BeamBentUpBars.Status.NONE_POSSIBLE ->
-            AppText(stringResource(R.string.beam_bent_none), fontSize = AppFontSize.Small)
+            // The engine's own cause (bar count, bars the moment needs, section depth) says what to change; the
+            // generic rule line is the fallback for a cause nobody has worded yet.
+            AppText(BeamNoteArabic.note(bent.reason) ?: stringResource(R.string.beam_bent_none), fontSize = AppFontSize.Small)
         com.civileg.app.domain.calculations.beam.BeamBentUpBars.Status.NOT_APPLICABLE ->
-            AppText(stringResource(R.string.beam_bent_not_applicable), fontSize = AppFontSize.Small)
+            // The refusal is the engine's and per case: a cantilever and a hand-entered moment are refused for different reasons.
+            AppText(BeamNoteArabic.note(bent.reason) ?: bent.reason, fontSize = AppFontSize.Small)
     }
 }
 

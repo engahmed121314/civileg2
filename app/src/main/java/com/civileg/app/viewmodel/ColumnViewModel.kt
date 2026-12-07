@@ -11,6 +11,7 @@ import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.calculations.utils.BoqEstimator
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter
+import com.civileg.app.domain.calculations.ValidationNotes
 import com.civileg.app.domain.calculations.utils.CalculationValidator
 import com.civileg.app.shared.reporting.PdfDrawingGenerator
 import com.civileg.app.utils.SettingsManager
@@ -447,8 +448,29 @@ class ColumnViewModel @Inject constructor(
         return DrawingViews(full, res.columnType.contains("CIRCULAR", ignoreCase = true))
     }
 
+    /**
+     * The inclined-column assumption block in English, whatever language the page is in. The sheet, the drawing and the
+     * PDF are English-only (ADR-005/009), so their text is read from the English resources: one text in one place, and no
+     * Arabic in an English export.
+     */
+    private fun englishAssumptionLines(context: Context): List<String> {
+        val config = android.content.res.Configuration(context.resources.configuration).apply {
+            setLocale(java.util.Locale.ENGLISH)
+        }
+        val english = context.createConfigurationContext(config)
+        return listOf(
+            english.getString(com.civileg.app.R.string.column_assumption_1),
+            english.getString(com.civileg.app.R.string.column_assumption_2),
+            english.getString(com.civileg.app.R.string.column_assumption_3),
+            english.getString(com.civileg.app.R.string.column_assumption_4),
+            english.getString(com.civileg.app.R.string.column_assumption_5),
+            english.getString(com.civileg.app.R.string.column_assumption_6),
+            english.getString(com.civileg.app.R.string.column_assumption_7)
+        )
+    }
+
     /** [part]: 0 = the full sheet (also used by export), 1 = elevation, 2 = section, 3 = bar shapes and schedule. Parts 1 and 3 exist only for the full sheet. */
-    fun buildDxfDrawing(part: Int = 0): com.civileg.app.utils.DxfDrawable? {
+    fun buildDxfDrawing(context: Context, part: Int = 0): com.civileg.app.utils.DxfDrawable? {
         if (_uiState.value.resultIsStale) return null
         val res = _uiState.value.result ?: return null
         val cover = com.civileg.app.domain.calculations.column.ColumnCover.mm(res.code)
@@ -480,7 +502,9 @@ class ColumnViewModel @Inject constructor(
                     detailing = detailing,
                     designAxialKn = res.appliedAxial,
                     designMomentKnM = maxOf(res.mx, res.my),
-                    shearDemandKn = res.shearOnAxisKn
+                    shearDemandKn = res.shearOnAxisKn,
+                    // The drawing carries the same approved block as the page and the sheet, from the same resources.
+                    assumptionNotes = englishAssumptionLines(context)
                 ),
                 // A part view is the same elevation without the frame: parts carry no border or title block.
                 withFrame = part == 0
@@ -545,7 +569,7 @@ class ColumnViewModel @Inject constructor(
     fun exportToDxf(context: Context, onComplete: (File?) -> Unit = {}) {
         com.civileg.app.utils.DxfQuickExport.export(
             context = context,
-            drawing = buildDxfDrawing(),
+            drawing = buildDxfDrawing(context),
             baseName = "Column",
             scope = viewModelScope,
             onComplete = onComplete
@@ -575,7 +599,7 @@ class ColumnViewModel @Inject constructor(
                 // Generate drawing for PDF
                 // Use captured Compose drawing bitmap if available, otherwise fallback to PdfDrawingGenerator
                 val isSpiralTies = res.stirrups.description.contains("SPIRAL", ignoreCase = true)
-                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing()) ?: pendingDrawingBitmap ?: try {
+                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing(context)) ?: pendingDrawingBitmap ?: try {
                     PdfDrawingGenerator.generateColumnDrawing(
                         columnWidth = res.width,
                         columnDepth = res.depth,
@@ -625,21 +649,21 @@ class ColumnViewModel @Inject constructor(
                     }
                 )
                 val out = com.civileg.app.domain.calculations.column.ColumnOutputModel.from(res)
-                // The shear row says which of the two it is: designed to 4-2-4, or reported and not designed. A number
+                // The shear row says which of the two it is: designed to 4-2-2-1, or reported and not designed. A number
                 // printed without that word reads as a designed section, which is the failure this row exists to prevent.
                 val shearDesignRow = if (res.shearOnAxisKn <= 0.0) {
                     "none (vertical load has no component across the axis)"
                 } else {
                     val d = res.shearDesign
                     if (d == null) {
-                        "${String.format("%.1f", res.shearOnAxisKn)} kN - NOT DESIGNED: the stirrups are not checked against it (ECP 203/2025 4-2-4 with the axial compression factor of Eq [4-31])"
+                        "${String.format("%.1f", res.shearOnAxisKn)} kN - NOT DESIGNED: the stirrups are not checked against it (ECP 203/2025 4-2-2-1 with the axial compression factor of Eq [4-31])"
                     } else {
                         val verdict = when (d.verdict) {
-                            com.civileg.app.domain.calculations.column.EcpColumnShear.Verdict.CONCRETE_ALONE -> "concrete alone carries it, minimum ties of 4-2-4-1-6"
+                            com.civileg.app.domain.calculations.column.EcpColumnShear.Verdict.CONCRETE_ALONE -> "concrete alone carries it, minimum ties of 4-2-2-1-6"
                             com.civileg.app.domain.calculations.column.EcpColumnShear.Verdict.REINFORCEMENT_REQUIRED -> "shear reinforcement required"
                             com.civileg.app.domain.calculations.column.EcpColumnShear.Verdict.SECTION_INADEQUATE -> "section inadequate for this shear (Eq [4-27])"
                         }
-                        "${String.format("%.1f", res.shearOnAxisKn)} kN - designed to ECP 203/2025 4-2-4: q_u = ${String.format("%.2f", d.qU)} N/mm\u00B2, q_cu = ${String.format("%.2f", d.qCu)} N/mm\u00B2 (Eq [4-30] with the axial factor \u03b4c = ${String.format("%.3f", d.deltaC)} of [4-31]), q_su = ${String.format("%.2f", d.qSu)} N/mm\u00B2, A_st/s = ${String.format("%.3f", d.requiredSteelPerSpacingMm2PerMm)} mm\u00B2/mm, $verdict"
+                        "${String.format("%.1f", res.shearOnAxisKn)} kN - designed to ECP 203/2025 4-2-2-1: q_u = ${String.format("%.2f", d.qU)} N/mm\u00B2, q_cu = ${String.format("%.2f", d.qCu)} N/mm\u00B2 (Eq [4-30] with the axial factor \u03b4c = ${String.format("%.3f", d.deltaC)} of [4-31]), q_su = ${String.format("%.2f", d.qSu)} N/mm\u00B2, A_st/s = ${String.format("%.3f", d.requiredSteelPerSpacingMm2PerMm)} mm\u00B2/mm, $verdict"
                     }
                 }
                 val resultsMap = mutableMapOf(
@@ -676,7 +700,7 @@ class ColumnViewModel @Inject constructor(
                     resultsMap["Assessment status"] = "PRELIMINARY - NOT FULLY CHECKED: the moment capacity is not confirmed for this column; the moment capacity basis line gives the reason."
                 }
                 res.shearDesign?.let {
-                    resultsMap["Shear design basis"] = "ECP 203/2025 4-2-4 as written: q_u [4-24], q_umax [4-27], q_cu [4-30] raised by the axial factor \u03b4c of [4-31], q_su [4-33], A_st/s [4-34], \u03bc_min [4-40]. 4-2-4 is written for beams, and the two components of the section shear are combined on the section because the code is silent on an inclined column, not because it says so."
+                    resultsMap["Shear design basis"] = "ECP 203/2025 4-2-2-1 as written: q_u [4-24], q_umax [4-27], q_cu [4-30] raised by the axial factor \u03b4c of [4-31], q_su [4-33], A_st/s [4-34], \u03bc_min [4-40]. 4-2-2-1 is written for beams, and the two components of the section shear are combined on the section because the code is silent on an inclined column, not because it says so."
                 }
                 res.detailing?.let { d ->
                     val basis = when (d.criticalBasis) {
@@ -705,16 +729,30 @@ class ColumnViewModel @Inject constructor(
                     resultsMap["Lap splice basis"] = lap.note
                 }
                 res.momentBasisNote?.let { resultsMap["Moment capacity basis"] = it }
+                // The same seven lines on the sheet. The PDF is English-only (ADR-005/009), so they are read from the
+                // English resources whatever language the page is in: one text in one place, and no Arabic in an English
+                // export. Line 7 states the basis this page used; the page has no input that defines a steep lean or a
+                // short member, so it is stated unconditionally rather than behind a threshold the code does not have.
+                if (res.inclinationDeg > 0.0) {
+                    englishAssumptionLines(context).forEachIndexed { index, line ->
+                        resultsMap["Inclined column assumption ${index + 1}"] = line
+                    }
+                }
                 val safetyChecks = res.safetyChecks.map { chk ->
                     GenericSafetyCheck(
                         name = chk.name, calculated = chk.value,
-                        limit = chk.limit, unit = chk.unit, passed = chk.isSafe
+                        limit = chk.limit, unit = chk.unit, passed = chk.isSafe,
+                        direction = chk.direction
                     )
                 }
 
                 // Professional English PDF Report — English only, no Arabic encoding issues
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "Column Design Report - ${res.columnType}",
+                    // The validator's findings, in English, in the section the screen's card mirrors:
+                    // contradictions first, then the warnings, each with the basis the card prints.
+                    designWarnings = ValidationNotes.of(_uiState.value.validationReport).english(),
+
                     titleEn = "Column Design Report - ${res.columnType}",
                     subtitle = "Code: $codeName    ${res.width}x${res.depth}mm, H=${h}m",
                     designType = "Column (${res.columnType})",

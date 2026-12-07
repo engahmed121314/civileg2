@@ -105,7 +105,17 @@ data class AdvancedColumnResult(
     val warnings: List<String>,
     val codeNotes: List<String>,
     val steelWeightPerMeter: Double = 0.0,
-    val concreteVolumePerMeter: Double = 0.0
+    val concreteVolumePerMeter: Double = 0.0,
+    /**
+     * Second-order moment magnification, SBC 304-CR-18 6.6.4.5: the factor of 6.6.4.5.2 (the larger of the two axes),
+     * the magnified design moments of 6.6.4.5.1, whether 6.2.6 holds (delta not above 1.4) and whether a finite factor
+     * exists at all. Null delta means the engine on this path reports no second-order moment (ACI, ECP).
+     */
+    val secondOrderDelta: Double? = null,
+    val secondOrderOk: Boolean = true,
+    val secondOrderStable: Boolean = true,
+    val designMomentX: Double? = null,
+    val designMomentY: Double? = null
 ) : Parcelable
 
 /**
