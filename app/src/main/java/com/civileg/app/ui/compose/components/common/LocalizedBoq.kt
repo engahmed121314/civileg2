@@ -40,6 +40,8 @@ fun localizedBoqText(text: String): String {
         "sides + soffit" to stringResource(R.string.bx_sides_soffit),
         "four faces" to stringResource(R.string.bx_four_faces),
         "both faces" to stringResource(R.string.bx_both_faces),
+        "inner face" to stringResource(R.string.bx_inner_face),
+        "walls" to stringResource(R.string.bx_walls),
         "base soffit" to stringResource(R.string.bx_base_soffit),
         "inclined soffit" to stringResource(R.string.bx_inclined_soffit),
         "pile shafts" to stringResource(R.string.bx_pile_shafts),

@@ -172,13 +172,27 @@ class ECPTank : TankDesign {
         // 6. حساب الكميات
         val wallThicknessM = wallThickness / 1000.0
         val baseThicknessM = baseThickness / 1000.0
+        // The walls stand outside the clear span the engine sizes (capacity = L*B*depth), so the quantities are taken on the
+        // outer envelope: the wall volume is the difference between the outer and the inner footprint over the height, and the
+        // base slab runs to the outer face of the walls. Measuring the walls along the inner perimeter and the base at the inner
+        // envelope understated the concrete by one wall thickness on every face.
+        // Units: L, B and H are METRES (converted once at the top of this function) and the thicknesses are converted to
+        // metres on the two lines above, so every product below is already m³; there is no unit mixing here. What the block
+        // got wrong before this change was the geometry: it measured the walls on the inner perimeter and the base on the
+        // inner footprint, one wall thickness short on every face (23.275 m³ for the 50 m³ sample case against the 26.4962 m³
+        // the outer envelope gives).
+        val outerL = L + 2.0 * wallThicknessM
+        val outerB = B + 2.0 * wallThicknessM
         val wallArea = if (isCircular) {
-            val radius = min(L, B) / 2.0
-            2 * PI * radius * H * wallThicknessM
+            // Circular: the wall is the annulus between the clear diameter and the outer face, pi/4 ((D+2t)^2 - D^2) * H.
+            PI / 4.0 * (outerL * outerL - L * L) * H
         } else {
-            2 * (L + B) * H * wallThicknessM
+            (outerL * outerB - L * B) * H
         }
-        val baseArea = L * B * baseThicknessM
+        val baseArea = if (isCircular) {
+            // Circular: the base slab is the circle at the outer face, pi/4 (D+2t)^2 * tb, not the square that circumscribes it.
+            PI / 4.0 * outerL * outerL * baseThicknessM
+        } else outerL * outerB * baseThicknessM
         val concreteVolume = wallArea + baseArea // m³
         val steelWeightKgPerM3 = 120.0 // app estimate (kg/m³)
         val steelWeight = concreteVolume * steelWeightKgPerM3 // kg
