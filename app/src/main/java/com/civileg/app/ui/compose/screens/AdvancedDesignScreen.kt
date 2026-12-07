@@ -1,6 +1,9 @@
 package com.civileg.app.ui.compose.screens
 
 import com.civileg.app.ui.responsive.dimens
+import com.civileg.app.ui.compose.components.drawings.designMomentLabel
+import com.civileg.app.ui.compose.components.drawings.ecpSecondOrderValueRows
+import com.civileg.app.ui.compose.components.drawings.secondOrderStatusRow
 import androidx.compose.material3.minimumInteractiveComponentSize
 import kotlinx.coroutines.launch
 import androidx.compose.ui.semantics.Role
@@ -1061,18 +1064,20 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
                     ResultRow("Moment capacity", "\u2066The capacity is the K-method value, not validated against the actual bar positions / \u2067القدرة قيمة بطريقة K ولم تُراجع على مواضع الأسياخ الفعلية\u2069\u2069")
                 }
                 ResultRow("Reinforcement check", if (r.reinforcementResult.isSafe) "\u2066Passes engine check / \u2067يجتاز فحص المحرك\u2069\u2069" else "\u2066Fails engine check / \u2067لا يجتاز فحص المحرك\u2069\u2069")
-                val secondOrderDelta = r.secondOrderDelta
-                if (secondOrderDelta != null || !r.secondOrderStable) {
-                    ResultRow(
-                        "Second-order moment (6.2.6)",
-                        when {
-                            !r.secondOrderStable -> "\u2066Design stops: Pu is not below 0.75 Pc, so no finite magnification factor exists and no capacity is shown / \u2067يتوقف التصميم: Pu ليس أقل من 0.75 Pc، فلا يوجد معامل تضخيم منته ولا قدرة تُعرض\u2069\u2069"
-                            r.secondOrderOk -> "\u2066delta = %.2f, not above the 1.4 limit / \u2067معامل التضخيم %.2f لا يزيد عن حد 1.4\u2069\u2069".format(secondOrderDelta, secondOrderDelta)
-                            else -> "\u2066delta = %.2f is above the 1.4 limit: fails / \u2067معامل التضخيم %.2f يزيد عن حد 1.4: لا يجتاز\u2069\u2069".format(secondOrderDelta, secondOrderDelta)
-                        },
-                        bold = true
-                    )
-                }
+                // Per code, from one pure function: ECP states the additional-moment method and says so when it
+                // does not apply, SBC and ACI state the magnification factor. A branch written here could fall
+                // through to another code's wording; this cannot, and the test feeds each code once.
+                secondOrderStatusRow(
+                    code = form.colCode,
+                    slender = r.isSlender,
+                    delta = r.secondOrderDelta,
+                    ok = r.secondOrderOk,
+                    stable = r.secondOrderStable,
+                    deflectionMm = r.secondOrderDeflectionMm,
+                    addedMoment = r.additionalMoment,
+                    designMomentX = r.designMomentX,
+                    designMomentY = r.designMomentY
+                )?.let { row -> ResultRow(row.label, row.value, bold = true) }
                 // Kept for SBC and ACI. On ECP the Status card carries this in its own row, so printing it here
                 // as well would state it twice on one page.
                 if (form.colCode != DesignCode.ECP) {
@@ -1095,8 +1100,12 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
                 ResultRow("Slenderness ratio", "%.1f".format(r.slendernessRatio), bold = true)
                 ResultRow("Slender?", if (r.isSlender) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
                 r.secondOrderDelta?.let { ResultRow("Magnification factor delta (6.6.4.5.2)", "%.3f".format(it)) }
-                r.designMomentX?.let { ResultRow("Design moment X = delta x M2", "%.1f kN.m".format(it), bold = true) }
-                r.designMomentY?.let { ResultRow("Design moment Y = delta x M2", "%.1f kN.m".format(it), bold = true) }
+                // ECP's pair as rows, on a slender column only: delta of 6-37a/b and Madd of 6-36. The design moment
+                // rows below carry the per-code label, so a short column is never labelled with 6-38.
+                ecpSecondOrderValueRows(r.isSlender, r.secondOrderDeflectionMm, r.additionalMoment)
+                    .forEach { row -> ResultRow(row.label, row.value) }
+                r.designMomentX?.let { ResultRow(designMomentLabel(form.colCode, "X", r.additionalMoment), "%.1f kN.m".format(it), bold = true) }
+                r.designMomentY?.let { ResultRow(designMomentLabel(form.colCode, "Y", r.additionalMoment), "%.1f kN.m".format(it), bold = true) }
             }
         }
         item {
@@ -1119,6 +1128,14 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
                         ResultRow("Not evaluated", p.note ?: "\u2066The check could not be evaluated / \u2067لم يُقيَّم الفحص\u2069\u2069", bold = true)
                     }
                     p.note?.takeIf { p.assessed }?.let { ResultRow("Basis", it) }
+                }
+            }
+        }
+        if (r.punchingCheck == null) {
+            // A card that disappears reads as a page that forgot the check, so the page says there is none and why.
+            item {
+                ResultCard("\u2066Punching shear / \u2067القص الاختراقي\u2069\u2069") {
+                    ResultRow("Not checked", "\u2066This page reads punching shear (4-2-2-3) only for a column on a flat slab, and this column's connection is not a flat slab, so no punching check is made here / \u2067تقرأ هذه الصفحة القص الاختراقي (4-2-2-3) فقط لعمود على بلاطة مسطحة، ووصلة هذا العمود ليست بلاطة مسطحة، فلا يُجرى فحص اختراق هنا\u2069\u2069", bold = true)
                 }
             }
         }

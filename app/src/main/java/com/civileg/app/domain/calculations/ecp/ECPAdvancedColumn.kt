@@ -144,6 +144,10 @@ class ECPAdvancedColumn : ColumnDesign {
             is ColumnType.Circular -> columnType.diameter
             else -> sqrt(Ag)
         }
+        // Published, not thrown away: the design moments and the 6-4-5-2 pair are what the card and the sheet read.
+        // Both stay null below when the path does not use the additional-moment method, which is the short column.
+        var secondOrderDeflectionMm: Double? = null
+        var additionalMoment: Double? = null
         val (designMomentX, designMomentY) = if (isSlender) {
             val axisX = additionalMomentMethod(axialLoad, momentX, momentX, sectionDepth, effectiveLength)
             val axisY = additionalMomentMethod(axialLoad, momentY, momentY, sectionWidth, effectiveLength)
@@ -177,8 +181,13 @@ class ECPAdvancedColumn : ColumnDesign {
                     "مع اعتبار العزم الابتدائي حول المحور الثانوي مساوياً للصفر. هذه الصفحة تصمم العزم المُدخل حول " +
                     "محور واحد، وفحص العزم المزدوج طبقاً للبند 6-4-6 بند منفصل ولا يُحمَّل على هذا البند"
             )
+            // The governing axis, the way the SBC path publishes its factor: the larger of the two.
+            secondOrderDeflectionMm = maxOf(axisX.deflectionMm, axisY.deflectionMm)
+            additionalMoment = maxOf(axisX.additionalMoment, axisY.additionalMoment)
             axisX.designMoment to axisY.designMoment
         } else {
+            // A short column is designed for the entered first-order moment: no added moment is made and none is
+            // published as zero. The design moment is a real number here, not a default standing in for one.
             momentX to momentY
         }
         
@@ -398,6 +407,10 @@ class ECPAdvancedColumn : ColumnDesign {
             withinSlendernessCeiling = withinSlendernessCeiling,
             safetyChecks = safetyChecks,
             relaxationNote = relaxationNote,
+            secondOrderDeflectionMm = secondOrderDeflectionMm,
+            additionalMoment = additionalMoment,
+            designMomentX = designMomentX,
+            designMomentY = designMomentY,
             axialCapacity = axialCapacity,
             momentCapacityX = momentCapX,
             momentCapacityY = momentCapX,

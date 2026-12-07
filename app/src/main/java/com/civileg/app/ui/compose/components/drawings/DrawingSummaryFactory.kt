@@ -97,7 +97,17 @@ fun advancedColumnDrawingSummary(result: AdvancedColumnResult): DrawingResultSum
         concreteVolume = result.concreteVolumePerMeter,
         steelWeight = result.steelWeightPerMeter,
         safetyChecks = rows,
-        codeNotes = listOfNotNull(result.relaxationNote) + result.codeNotes + result.warnings,
+        codeNotes = listOfNotNull(result.relaxationNote) +
+            listOfNotNull(
+                secondOrderSheetNote(
+                    slender = result.isSlender,
+                    addedMoment = result.additionalMoment,
+                    deflectionMm = result.secondOrderDeflectionMm,
+                    designMomentX = result.designMomentX,
+                    designMomentY = result.designMomentY
+                )
+            ) +
+            result.codeNotes + result.warnings,
         designCodeLabel = "ECP 203" + when {
             result.withinSlendernessCeiling == false ->
                 " (6-4-5-a: slenderness above the Table 6-8 ceiling, no method for this column)"
