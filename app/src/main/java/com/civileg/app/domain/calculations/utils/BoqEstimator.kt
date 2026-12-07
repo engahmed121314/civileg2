@@ -277,11 +277,11 @@ object BoqEstimator {
         // schedule at all the row says so instead of disappearing, which would read as steel being zero.
         if (partialPanelBottomWeightKg != null) {
             require(partialPanelBottomWeightKg.isFinite() && partialPanelBottomWeightKg >= 0)
-            add(item(2, "Reinforcement steel - $mark (${com.civileg.app.domain.calculations.base.HordiSlabSteelBasis.PARTIAL_PANEL_NOTE})", "kg", partialPanelBottomWeightKg))
+            add(item(2, "Reinforcement steel (${com.civileg.app.domain.calculations.base.HordiSlabSteelBasis.PARTIAL_PANEL_NOTE})", "kg", partialPanelBottomWeightKg))
         } else if (mainBarBodiesWeightKg != null) {
-            add(item(2, "Reinforcement steel - $mark (${com.civileg.app.domain.calculations.base.HordiSlabSteelBasis.ONE_RIB_NOTE})", "kg", mainBarBodiesWeightKg))
+            add(item(2, "Reinforcement steel (${com.civileg.app.domain.calculations.base.HordiSlabSteelBasis.ONE_RIB_NOTE})", "kg", mainBarBodiesWeightKg))
         } else {
-            add(item(2, "Reinforcement steel - $mark: NOT AVAILABLE (${com.civileg.app.domain.calculations.base.HordiSlabSteelBasis.NONE_NOTE})", "n/a", 0.0))
+            add(item(2, "Reinforcement steel: NOT AVAILABLE (${com.civileg.app.domain.calculations.base.HordiSlabSteelBasis.NONE_NOTE})", "n/a", 0.0))
         }
         add(item(size + 1, "Soffit plan area per 1 m strip; not a shuttering system takeoff", "m2", spanMm / 1000))
     }
