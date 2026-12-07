@@ -1888,6 +1888,16 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
     }
     item { CalculateButton(onCalculate) }
     result?.waffleReview?.let { review ->
+        val refusal = review.refusalReason
+        if (refusal != null) {
+            // A refused review computed nothing: the sentence is the whole result, and no row, card or number follows it.
+            item { StatusBanner(isSafe = false, incomplete = true) }
+            item { ResultCard("Not designed / \u0644\u0645 \u062a\u064f\u0635\u0645\u064e\u0651\u0645 \u0627\u0644\u062d\u0627\u0644\u0629") {
+                AppTextBlock(review.refusalReasonAr ?: refusal)
+                AppTextBlock(refusal)
+            } }
+            return
+        }
         item { StatusBanner(isSafe = false, incomplete = !review.hasFailure) }
         item { NotesCard(listOf(review.referenceLabel), review.notes) }
         item { ResultCard("SBC two-way joist geometry, removable forms") {
