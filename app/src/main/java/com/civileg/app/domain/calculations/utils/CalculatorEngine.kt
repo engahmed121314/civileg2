@@ -1616,7 +1616,9 @@ class CalculatorEngine @Inject constructor(
                 (depth - 2.0 * cover).coerceAtLeast(50.0))
         }
         val tieSpacing = (res.tiesSpacing ?: 200.0).toDouble().coerceIn(75.0, 300.0)
-        val tieCount = (memberLengthMm / tieSpacing).toInt() + 1
+        // Ties per the app-wide rule: ceil(length / spacing) + 1, so the count can never space them wider than the
+        // spacing the design used (floor + 1 can: 3100 mm at 200 mm is 15 gaps of 206.7 mm).
+        val tieCount = com.civileg.app.domain.calculations.detailing.TieCount.forLength(memberLengthMm, tieSpacing)
         val tieWeight = tieCount * tiePerimeterMm *
             (PI / 4.0 * res.tiesDiameter * res.tiesDiameter) * 7850.0 / 1e9
         val mainSteelWeight = res.astProvided * memberLengthMm * 7850.0 / 1e9
