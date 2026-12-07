@@ -205,7 +205,9 @@ class SBCShearWall : ShearWallDesign {
             isSafe = overallSafe, utilizationRatio = maxUtil,
             flexuralOk = flexOk, momentCapacity = phiMn, axialCapacity = phiPn,
             compressionDepth = a, neutralAxisDepth = c, verticalReinforcement = vertRebar,
-            boundaryElementType = BoundaryElementType.NONE, boundaryElementReinforcement = null,
+            // Not designed on this path either: the 18.10.6.3 statement is in unassessed, above. Null rather
+            // than NONE, because "not designed" is not the same claim as "none required".
+            boundaryElementType = null, boundaryElementReinforcement = null,
             shearOk = sbcShear?.check?.isSafe ?: false,
             shearCapacity = Double.NaN,
             concreteShearCapacity = Double.NaN, steelShearCapacity = Double.NaN,
