@@ -3610,8 +3610,8 @@ class CalculatorEngine @Inject constructor(
             CalculationStep(
                 stepNumber = 6, title = "Safety Checks",
                 formula = "Wall shear · steel ratio · uplift (as applicable)",
-                formulaWithValues = "${res.safetyChecks.count { it.isSafe }}/${res.safetyChecks.size} checks passed" + (res.safetyChecks.count { it.notAssessed }.let { n -> if (n > 0) ", $n not assessed" else "" }),
-                result = if (!res.isSafe || res.hasFailedCheck || (res.assessmentComplete && tankUtilization > 1.0 + 1e-9)) "UNSAFE" else if (!res.assessmentComplete) "NOT ASSESSED (outside sourced scope)" else "SAFE", unit = "",
+                formulaWithValues = "${res.safetyChecks.count { it.isSafe }}/${res.safetyChecks.size} checks passed" + (res.safetyChecks.count { it.notAssessed }.let { n -> if (n > 0) ", $n did not run" else "" }),
+                result = if (!res.isSafe || res.hasFailedCheck || (res.assessmentComplete && tankUtilization > 1.0 + 1e-9)) "UNSAFE" else if (!res.assessmentComplete) "INCOMPLETE (part of the tank is outside the sourced scope)" else "SAFE", unit = "",
                 codeReference = ref, isPass = res.isSafe && res.assessmentComplete,
                 status = if (!res.isSafe || res.hasFailedCheck) StepStatus.CHECK_FAIL else if (!res.assessmentComplete) StepStatus.WARNING else StepStatus.CHECK_PASS,
                 // A step that reports how many checks ran is a status report while any of them did not run, so the
@@ -3854,7 +3854,7 @@ class CalculatorEngine @Inject constructor(
                 stepNumber = 7, title = "Stem Bar Anchorage Into Base",
                 formula = "Ld = alpha x beta x eta x (fy / gamma_s) / (4 x fbu) x phi, fbu = 0.30 x sqrt(fcu / gamma_c)",
                 formulaWithValues = "Embedment available: base ${"%.0f".format(baseThick * 1000.0 - (if (code == DesignCode.ECP) 50.0 else 75.0))} mm vertical + 12 phi hook leg. Development length not checked here",
-                result = "NOT ASSESSED", unit = "",
+                result = "Not checked", unit = "",
                 codeReference = ref,
                 status = StepStatus.WARNING,
                 // The development length is stated in the formula line and never evaluated on this path, so the step

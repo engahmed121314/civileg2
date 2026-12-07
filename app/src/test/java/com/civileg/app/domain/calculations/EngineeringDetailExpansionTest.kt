@@ -567,14 +567,16 @@ class EngineeringDetailExpansionTest {
         assertEquals("six design steps; the base punching row is removed (no source), the note stays in codeNotes", 6, r.calculationSteps.size)
         assertTrue("steps must carry code references", r.calculationSteps.all { it.codeReference.isNotBlank() })
 
-        // The verdict step MAY read NOT ASSESSED, but only with the reason attached. For this ground tank the
-        // floor rests on soil and only the wall-supported floor slab is sourced (the tank design notes),
-        // so the page is honestly NOT ASSESSED; forbidding that line would force a fake SAFE.
-        val notAssessedSteps = r.calculationSteps.filter { it.result.contains("NOT ASSESSED") }
-        assertTrue("at most the verdict step may read NOT ASSESSED: $notAssessedSteps", notAssessedSteps.size <= 1)
-        notAssessedSteps.forEach { step ->
-            assertEquals("only the safety-checks verdict step may read NOT ASSESSED", "Safety Checks", step.title)
-            assertTrue("the NOT ASSESSED line must say why: ${step.result}", step.result.contains("outside sourced scope"))
+        // The verdict step may read INCOMPLETE, but only with the reason attached. For this ground tank the floor
+        // rests on soil and only the wall-supported floor slab is sourced (the tank design notes), so the page is
+        // honestly incomplete; a status that hid that would force a fake SAFE. The step is a status report and says
+        // so through its own flag rather than through its wording, which is what the old assertion here searched.
+        val incompleteSteps = r.calculationSteps.filter { !it.assessed }
+        assertTrue("at most the verdict step may report no assessment: $incompleteSteps", incompleteSteps.size <= 1)
+        incompleteSteps.forEach { step ->
+            assertEquals("only the safety-checks verdict step may report no assessment", "Safety Checks", step.title)
+            assertTrue("the status line must say why: ${step.result}", step.result.contains("outside the sourced scope"))
+            assertFalse("and it must not be a verdict word: ${step.result}", step.result.contains("NOT ASSESSED"))
         }
 
         // Every value step (all but the verdict line) must carry real computed values, never a placeholder.
