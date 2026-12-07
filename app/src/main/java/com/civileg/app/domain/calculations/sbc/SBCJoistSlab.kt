@@ -196,7 +196,7 @@ class SBCJoistSlab : HordiSlabDesign {
                     rho = AsReq / (bw * d)
                 } else {
                     warn(warnings,
-                        "SBC 304 §22.2: فشل انضغاط القصبة — زِد عرض الضلع أو عمقه",
+                        "SBC 304 §22.2: فشل انضغاط الجذع — زِد عرض الضلع أو عمقه",
                         "SBC 304 §22.2: Web compression failure — increase rib width or depth")
                     AsReq = 0.025 * bw * d + 0.85 * fc * (beff - bw) * hf / fsd
                     rho = AsReq / (bw * d)

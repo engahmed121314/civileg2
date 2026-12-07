@@ -483,7 +483,7 @@ class SBCAdvancedSlab {
 
         if (!punchingCheck.isSafe) {
             warn(warnings,
-                "SBC §8.6: القص عند الاختراق حرج — مطلوب سيف قص أو إسقاط بلاطة أكبر",
+                "SBC §8.6: القص عند الاختراق حرج — مطلوب أسياخ القص أو إسقاط بلاطة أكبر",
                 "SBC §8.6: Punching shear critical — shear studs or enlarged drop panel required")
         }
 
@@ -634,14 +634,14 @@ class SBCAdvancedSlab {
         val clearRibDepth = totalThickness - TOPPING_MIN_THICKNESS
         if (ribDepth > 3.5 * ribWidth) {
             warnFmt(warnings,
-                "SBC 304 §8.12.2: عمق الضلع إلى عرضه (%.1f) > 3.5 — صمّمها ككمرة",
+                "SBC 304 §8.12.2: عمق الضلع إلى عرضه (%.1f) > 3.5 — صمّمه ككمرة",
                 "SBC 304 §8.12.2: Rib depth/h (%.1f) > 3.5 — design as beam", ribDepth / ribWidth)
         }
 
         val toppingThickness = totalThickness - blockHeight
         if (toppingThickness < TOPPING_MIN_THICKNESS) {
             warnFmt(warnings,
-                "SBC 304 §8.12.1: سماكة الطبقية العلوية %.0f مم أقل من الحد الأدنى %.0f مم",
+                "SBC 304 §8.12.1: سماكة الطبقة العلوية %.0f مم أقل من الحد الأدنى %.0f مم",
                 "SBC 304 §8.12.1: Topping thickness %.0f mm < minimum %.0f mm",
                 toppingThickness, TOPPING_MIN_THICKNESS)
         }
@@ -1187,7 +1187,7 @@ class SBCAdvancedSlab {
         val warnings = mutableListOf<Warn>()
         if (shearHeadsRequired) {
             warnFmt(warnings,
-                "%s: مطلوب تسليح قص (سيف أو كانات) — Vu=%.0f > φVc=%.0f kN",
+                "%s: مطلوب تسليح قص (أسياخ قص أو كانات) — Vu=%.0f > φVc=%.0f kN",
                 "%s: Shear reinforcement (studs/stirrups) required — Vu=%.0f > φVc=%.0f kN", codeRef, VuNet, phiVc)
         }
         if (VuNet > phiVnMax) {
