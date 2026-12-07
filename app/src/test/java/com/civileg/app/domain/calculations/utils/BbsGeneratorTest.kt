@@ -544,11 +544,33 @@ class BbsGeneratorTest {
         assertEquals(listOf("01", "02", "03", "04", "05"), entries.map { it.barMark })
         val outer = entries.first { it.barMark == "04" }
         val inner = entries.first { it.barMark == "05" }
-        // 2500 mm height / 250 = 10 levels, +1 = 11 per face, the rule in force in this commit.
+        // 2500 mm height / 250 = 10 levels exactly, so 11 per face under either rule.
         assertEquals(11, outer.count)
         assertEquals((14000.0 - 8 * 25).toInt(), outer.totalLengthPerBar.toInt())
         assertEquals((14000.0 - 8 * 250 + 8 * 25).toInt(), inner.totalLengthPerBar.toInt())
         assertTrue("the inner face loop is shorter than the outer", inner.totalLengthPerBar < outer.totalLengthPerBar)
+    }
+
+    @Test
+    fun `tank bbs counts ceil plus one, so no bar is spaced wider than the design`() {
+        // 4000 - 2 x 25 = 3950 mm across at a designed 150: floor + 1 gives 27 bars and 26 spaces of 151.9 mm, wider
+        // than the design; ceil + 1 gives 28 bars and 146.3 mm. The exact multiple is the case the rule cannot move:
+        // the wall perimeter 14000 / 200 = 70 exactly, so mark 01 stays at 142 bars.
+        val result = TankResult(
+            type = CalculatorEngine.TankType.RECTANGULAR_GROUND,
+            length = 4.0, width = 3.0, height = 2.5,
+            wallThickness = 250.0, baseThickness = 300.0,
+            wallReinforcement = ReinforcementBar(diameter = 12, spacing = 200.0, numBars = 0),
+            baseReinforcement = ReinforcementBar(diameter = 12, spacing = 150.0, numBars = 0),
+            wallHorizontalBar = ReinforcementBar(diameter = 10, spacing = 250.0, numBars = 0),
+            isSafe = true, concreteVolume = 12.0, steelWeight = 600.0, cost = 0.0, code = DesignCode.ECP,
+            coverMm = 25.0
+        )
+        val entries = BbsGenerator.generateTankBbs("T1", result, 25.0)
+        assertEquals("mark 01: 14000 / 200 is exact, so the rule changes nothing", 142, entries.first { it.barMark == "01" }.count)
+        assertEquals("mark 02 runs along the length and is counted across the width: 2950 / 150 = 19.67, so 20 spaces need 21 bars", 21, entries.first { it.barMark == "02" }.count)
+        assertEquals("mark 03 runs along the width and is counted along the length: 3950 / 150 = 26.33, so 27 spaces need 28 bars", 28, entries.first { it.barMark == "03" }.count)
+        assertEquals("mark 04: 2500 / 250 is exact, so 11 levels either way", 11, entries.first { it.barMark == "04" }.count)
     }
 
     @Test

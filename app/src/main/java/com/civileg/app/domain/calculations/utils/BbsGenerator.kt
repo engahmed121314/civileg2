@@ -593,7 +593,7 @@ object BbsGenerator {
         val wallDia = result.wallReinforcement.diameter
         val wallSpacing = result.wallReinforcement.spacing
         val wallPerimeterMm = 2 * (result.length + result.width) * 1000.0
-        val wallBarsPerFace = ((wallPerimeterMm / wallSpacing).toInt() + 1).coerceAtLeast(1)
+        val wallBarsPerFace = (ceil(wallPerimeterMm / wallSpacing).toInt() + 1).coerceAtLeast(1)
         val wallBarCount = wallBarsPerFace * 2 // inner + outer face
         val wallBarLength = result.height * 1000.0 + 40 * wallDia
         entries.add(
@@ -611,8 +611,8 @@ object BbsGenerator {
         val baseSpacing = result.baseReinforcement.spacing
         val baseLengthMm = result.length * 1000.0
         val baseWidthMm = result.width * 1000.0
-        val barsAlongLength = (((baseWidthMm - 2 * coverMm) / baseSpacing).toInt() + 1).coerceAtLeast(1)
-        val barsAlongWidth = (((baseLengthMm - 2 * coverMm) / baseSpacing).toInt() + 1).coerceAtLeast(1)
+        val barsAlongLength = (ceil((baseWidthMm - 2 * coverMm) / baseSpacing).toInt() + 1).coerceAtLeast(1)
+        val barsAlongWidth = (ceil((baseLengthMm - 2 * coverMm) / baseSpacing).toInt() + 1).coerceAtLeast(1)
         val baseLenX = (baseLengthMm - 2 * coverMm) + 2 * 9 * baseDia
         val baseLenY = (baseWidthMm - 2 * coverMm) + 2 * 9 * baseDia
         entries.add(
@@ -640,7 +640,7 @@ object BbsGenerator {
         // the inner face loop is shorter than the outer by the wall thickness on each of the four sides.
         val hBar = result.wallHorizontalBar
         if (hBar.diameter > 0 && hBar.spacing > 0.0) {
-            val hLevels = (result.height * 1000.0 / hBar.spacing).toInt() + 1
+            val hLevels = ceil(result.height * 1000.0 / hBar.spacing).toInt() + 1
             val outerLoopMm = wallPerimeterMm - 8 * coverMm
             val innerLoopMm = wallPerimeterMm - 8 * result.wallThickness + 8 * coverMm
             for ((barMark, loopMm) in listOf("04" to outerLoopMm, "05" to innerLoopMm)) {
