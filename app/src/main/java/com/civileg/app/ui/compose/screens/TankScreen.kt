@@ -218,6 +218,14 @@ fun TankScreen(
                         fontSize = AppFontSize.Small,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    // The switch's whole effect on the calculation is the buoyancy row: no lateral earth pressure, no
+                    // groundwater load, and no change to a wall or a base. Saying that where the question is asked is
+                    // what stops "underground" reading as "designed for the soil it sits in".
+                    AppText(
+                        stringResource(R.string.tank_underground_water_only),
+                        fontSize = AppFontSize.Small,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
 
                     AppText(stringResource(R.string.tank_section_shape), style = MaterialTheme.typography.labelMedium)
                     FlowRow(

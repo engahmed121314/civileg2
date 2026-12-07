@@ -125,6 +125,12 @@ class SBCTank : TankDesign {
                 upliftFS >= 1.25, "NOT ASSESSED: weight/buoyancy ratio computed (groundwater at the surface assumed); the 1.25 acceptance limit is an app value, not a located SBC 304 clause",
                 notAssessed = true
             ))
+            // The underground answer reaches this engine as the buoyancy row above and nothing else: no lateral earth
+            // pressure, no groundwater load, and no change to any wall or base design.
+            warnList += Warn(
+                "الخزان تحت الأرض: لا يُضاف ضغط التربة ولا المياه الجوفية إلى التصميم - الجدران والقاعدة محسوبتان لحمل الماء فقط، وبند الطفو استرشادي",
+                "Underground tank: lateral earth pressure and groundwater are not added to the design. The walls and base are designed for the water load only, and the buoyancy row is informational"
+            )
         }
 
         // isSafe = no SUPPORTED check failed; rows outside the sourced scope carry notAssessed and are not failures

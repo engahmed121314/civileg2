@@ -1642,6 +1642,7 @@
     <string name="tank_type_section">Tank Configuration</string>
     <string name="tank_location_underground">Underground Tank</string>
     <string name="tank_elevated_not_modelled">A tank on columns (elevated) is not modelled: it would need the floor framing and the support condition at the columns, and this page designs neither.</string>
+    <string name="tank_underground_water_only">Underground adds the buoyancy check only: lateral earth pressure and groundwater are not modelled, and the walls and base are designed for the water load.</string>
     <string name="tank_section_shape">Shape</string>
     <string name="tank_shape_rectangular">Rectangular</string>
     <string name="tank_shape_circular">Circular</string>
