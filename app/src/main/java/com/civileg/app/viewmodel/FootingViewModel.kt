@@ -30,6 +30,12 @@ class FootingViewModel @Inject constructor(
     private val calculatorEngine: CalculatorEngine
 ) : ViewModel() {
 
+    // The rows this page wrote last. A recalculation hands them back so the repository replaces them instead of
+    // appending a second record; saveAsNew() clears them, the one way a second record is made for the same member.
+    private var savedDesignId = 0L
+    private var savedDetailId = 0L
+    fun saveAsNew() { savedDesignId = 0L; savedDetailId = 0L }
+
     private val _result = MutableLiveData<CalculatorEngine.FootingResult?>()
     val result: LiveData<CalculatorEngine.FootingResult?> = _result
 
@@ -163,7 +169,14 @@ class FootingViewModel @Inject constructor(
             return
         }
         viewModelScope.launch {
-            repository.saveFootingDesign(projectId, name, result, solved.fcu, solved.fy)
+            // The id the page wrote last goes back with the design, so a second save replaces that row rather than
+            // appending a second one; the rows that came back are what the next save will replace.
+            val rows = repository.saveFootingDesign(
+                projectId, name, result, solved.fcu, solved.fy,
+                id = savedDesignId, detailId = savedDetailId
+            )
+            savedDesignId = rows.designId
+            savedDetailId = rows.detailId
         }
     }
 
