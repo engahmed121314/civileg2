@@ -107,7 +107,13 @@ class TankViewModel @Inject constructor(
     fun saveTank(projectId: Long, name: String, result: CalculatorEngine.TankResult) {
         viewModelScope.launch {
             try {
-                repository.saveTankDesign(projectId, name, result)
+                // A saved record must carry the steel figure the sheet prints, so the schedule's total goes with it
+                // when one is issued; a tank with no schedule saves the estimate and says so.
+                val scheduleSteelKg = runCatching {
+                    com.civileg.app.domain.calculations.utils.BbsGenerator
+                        .generateTankBbs("T1", result, result.coverMm)
+                }.getOrDefault(emptyList()).sumOf { it.totalWeightKg }.takeIf { it > 0.0 }
+                repository.saveTankDesign(projectId, name, result, scheduleSteelKg = scheduleSteelKg)
             } catch (e: Exception) {
                 _errorMessage.value = "Save failed / فشل الحفظ: ${e.message}"
             }
