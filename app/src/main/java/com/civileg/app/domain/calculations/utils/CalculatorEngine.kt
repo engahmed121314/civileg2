@@ -344,7 +344,7 @@ class CalculatorEngine @Inject constructor(
         /** Entered unfactored column load (kN) the bearing check used. Null on a record saved before this input existed: the basis is unknown, not reinterpreted. */
         val serviceLoadKn: Double? = null,
         /** Checks the engine could not compute (unsupported geometry). Not a failure and not a pass: the verdict stays pending, a computed failure still wins. */
-        val assessmentIncomplete: List<String> = emptyList()
+        val assessmentIncomplete: List<String> = emptyList(),
         /** Engine warnings that belong on the page as sentences under the checks and not as rows: the thickness raise and anything else the engine wrote in warning. */
         val warnings: List<String> = emptyList(),
         /** The engine's calculation-basis lines. Carried so nothing the engine wrote is lost; not printed on the page yet, because how a calculation basis is presented is its own change. */
