@@ -55,6 +55,14 @@ data class TankResult(
      */
     val baseTopReinforcement: ReinforcementResult? = null,
     /**
+     * The base's edge moment at the wall, kN.m/m, SIGNED: negative is hogging (tension at the top face). NaN when the
+     * engine does not record one. The page prints it beside the midspan moment so a reader can see which one the top
+     * mat was designed for.
+     */
+    val baseEdgeMomentKNm: Double = Double.NaN,
+    /** The base's midspan moment, kN.m/m, signed the same way: negative is hogging across the span, positive sagging. */
+    val baseMidspanMomentKNm: Double = Double.NaN,
+    /**
      * The app's thickness sizing rule as a formula (English), e.g. "t_w = max(H/10, 250 mm)". Set when the engine sizes the
      * wall or base by an app rule rather than a code clause, so the page can print the rule it applied. Empty when the
      * engine states no basis.
