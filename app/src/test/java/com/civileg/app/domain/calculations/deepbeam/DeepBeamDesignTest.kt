@@ -75,7 +75,11 @@ class DeepBeamDesignTest {
 
         assertEquals(DeepBeamDesign.spanToDepthLimit(DeepBeamCode.ACI, false),
             DeepBeamDesign.spanToDepthLimit(DeepBeamCode.SBC, false), 1e-9)
-        assertEquals(aci.factoredLoad, sbc.factoredLoad, 1e-9)
+        // This used to assert SBC's factored load equals ACI's exactly. That held only because both codes took
+        // 1.2D + 1.6L; SBC 304 Table 5.3.1 Eq 5.3.1b is 1.4D + 1.7L, so on the same inputs (self-weight 7.5,
+        // dead 10, live 10) SBC is 1.4 x 17.5 + 1.7 x 10 = 41.5 against ACI's 1.2 x 17.5 + 1.6 x 10 = 37.0.
+        assertEquals(37.0, aci.factoredLoad, 1e-9)
+        assertEquals(41.5, sbc.factoredLoad, 1e-9)
         assertEquals(aci.strutCapacity, sbc.strutCapacity, 1e-9)
         assertTrue(sbc.notes.any { it.contains("SBC 304 local amendments are not independently modeled") })
     }

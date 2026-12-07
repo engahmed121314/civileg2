@@ -113,8 +113,18 @@ class DeepBeamDesign {
         validate(input)
 
         val selfWeight = input.width * input.depth * 25.0 / 1e6 // kN/m
-        val deadFactor = if (input.code == DeepBeamCode.ECP) 1.4 else 1.2
-        val liveFactor = 1.6
+        // Gravity pair of the selected code: ECP 203 Eq [3-1] is 1.4D + 1.6L, ACI 318 5.3.1 is 1.2D + 1.6L, and
+        // SBC 304 Table 5.3.1 Eq 5.3.1b is 1.4D + 1.7L. SBC's reduced 1.2D + 1.6L is note 1's exception, allowed only
+        // with an approved special inspection professional, and the page records nothing about that, so it is not
+        // offered for SBC.
+        val deadFactor = when (input.code) {
+            DeepBeamCode.ACI -> 1.2
+            DeepBeamCode.ECP, DeepBeamCode.SBC -> 1.4
+        }
+        val liveFactor = when (input.code) {
+            DeepBeamCode.SBC -> 1.7
+            DeepBeamCode.ECP, DeepBeamCode.ACI -> 1.6
+        }
         val factoredLoad = deadFactor * (input.deadLoad + selfWeight) + liveFactor * input.liveLoad
         val factoredPoint = liveFactor * input.pointLoad
 
