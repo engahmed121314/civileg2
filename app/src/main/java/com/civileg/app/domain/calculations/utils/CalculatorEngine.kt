@@ -3606,7 +3606,11 @@ class CalculatorEngine @Inject constructor(
                 formulaWithValues = "${res.safetyChecks.count { it.isSafe }}/${res.safetyChecks.size} checks passed" + (res.safetyChecks.count { it.notAssessed }.let { n -> if (n > 0) ", $n not assessed" else "" }),
                 result = if (!res.isSafe || res.hasFailedCheck || (res.assessmentComplete && tankUtilization > 1.0 + 1e-9)) "UNSAFE" else if (!res.assessmentComplete) "NOT ASSESSED (outside sourced scope)" else "SAFE", unit = "",
                 codeReference = ref, isPass = res.isSafe && res.assessmentComplete,
-                status = if (!res.isSafe || res.hasFailedCheck) StepStatus.CHECK_FAIL else if (!res.assessmentComplete) StepStatus.WARNING else StepStatus.CHECK_PASS
+                status = if (!res.isSafe || res.hasFailedCheck) StepStatus.CHECK_FAIL else if (!res.assessmentComplete) StepStatus.WARNING else StepStatus.CHECK_PASS,
+                // A step that reports how many checks ran is a status report while any of them did not run, so the
+                // card leaves it out. That decision used to be a substring search for "not assessed" in this step's
+                // own text, which made the wording the gate.
+                assessed = res.assessmentComplete && res.safetyChecks.none { it.notAssessed }
             )
             // Base punching shear has no verified clause: row removed, the engine's codeNotes carry the "not computed" line.
         )
@@ -3845,7 +3849,10 @@ class CalculatorEngine @Inject constructor(
                 formulaWithValues = "Embedment available: base ${"%.0f".format(baseThick * 1000.0 - (if (code == DesignCode.ECP) 50.0 else 75.0))} mm vertical + 12 phi hook leg. Development length not checked here",
                 result = "NOT ASSESSED", unit = "",
                 codeReference = ref,
-                status = StepStatus.WARNING
+                status = StepStatus.WARNING,
+                // The development length is stated in the formula line and never evaluated on this path, so the step
+                // reports the gap rather than a result.
+                assessed = false
             ),
             CalculationStep(
                 stepNumber = 8, title = "Heel Top Steel",

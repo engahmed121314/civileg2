@@ -174,13 +174,14 @@ private fun rememberStepLocalizer(): (String) -> String {
 }
 
 /**
- * True when the step's own text says the check behind it was not assessed. Such a step is a status
- * report, not a result, and the shared steps card leaves it out.
+ * True when the step reports that the check behind it did not run. Such a step is a status report, not a
+ * result, and the shared steps card leaves it out.
+ *
+ * The answer is the step's own [CalculationStep.assessed], which the engine that emitted the step sets. It used
+ * to be a search for "not assessed" inside the step's text, which made the wording the gate: renaming the words
+ * silently changed which steps were shown, and a step that reported a gap in other words was shown as a result.
  */
-private fun CalculationStep.reportsNoAssessment(): Boolean {
-    val text = "$title $subtitle $formula $formulaWithValues $result"
-    return text.contains("not assessed", ignoreCase = true)
-}
+private fun CalculationStep.reportsNoAssessment(): Boolean = !assessed
 
 @Composable
 private fun StepRow(step: CalculationStep) {

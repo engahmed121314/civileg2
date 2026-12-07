@@ -198,7 +198,15 @@ data class CalculationStep(
     val unit: String = "",
     val codeReference: String = "", // e.g. "ECP 203 §4-2-2"
     val isPass: Boolean = true, // for checks
-    val status: StepStatus = StepStatus.CALCULATION
+    val status: StepStatus = StepStatus.CALCULATION,
+    /**
+     * False when this step reports that the check behind it did not run, rather than reporting its result.
+     *
+     * It is a property of the step and not a word in its text: a surface that has to decide whether a step is a
+     * result reads this, and no longer has to look for a phrase inside [title], [formula] or [result]. A step
+     * whose check ran keeps the default, whatever its wording.
+     */
+    val assessed: Boolean = true
 ) : Parcelable
 
 @Parcelize
