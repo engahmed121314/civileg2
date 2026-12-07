@@ -100,7 +100,14 @@ fun FrameAnalysisScreen(
     // The view pill row: the diagram views the canvas can draw today. REACT and CHECK join this row when their surfaces
     // exist, so the row never offers a view that would paint nothing.
     val resultViews = remember {
-        listOf(FrameViewType.BMD, FrameViewType.SHEAR, FrameViewType.AXIAL, FrameViewType.DEFORM)
+        listOf(
+            FrameViewType.BMD,
+            FrameViewType.SHEAR,
+            FrameViewType.AXIAL,
+            FrameViewType.DEFORM,
+            FrameViewType.REACT,
+            FrameViewType.CHECK
+        )
     }
     var activeResultView by remember { mutableStateOf(FrameViewType.BMD) }
     // Hoisted so the BMD/SFD/AFD chips are shown only where diagrams are actually drawn (view tab).
@@ -249,7 +256,9 @@ fun FrameAnalysisScreen(
                                         FrameViewType.BMD -> Color(0xFF2196F3)
                                         FrameViewType.SHEAR -> Color(0xFF4CAF50)
                                         FrameViewType.AXIAL -> Color(0xFFFF9800)
-                                        else -> Color(0xFF7E57C2)
+                                        FrameViewType.DEFORM -> Color(0xFF7E57C2)
+                                        FrameViewType.REACT -> Color(0xFF00897B)
+                                        FrameViewType.CHECK -> Color(0xFF6D4C41)
                                     },
                                     selectedLabelColor = Color.White
                                 ),

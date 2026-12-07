@@ -1,6 +1,7 @@
 package com.civileg.app.domain.frameview
 
 import com.civileg.app.domain.entities.FrameAnalysisResult
+import com.civileg.app.domain.entities.FrameMember
 
 /**
  * The data behind one canvas view on the frames page.
@@ -71,6 +72,11 @@ data class FrameResultView(
     val nodeValues: List<FrameNodeValue> = emptyList(),
     val reactions: List<FrameReactionRow> = emptyList(),
     val utilisations: List<FrameUtilisationRow> = emptyList(),
+    /**
+     * Members the engine produced no ratio for, named so the surface can say which member type is missing instead of
+     * showing the covered members as if the table were complete.
+     */
+    val notEvaluated: List<String> = emptyList(),
     val unavailableReason: String? = null
 ) {
     val drawable: Boolean get() = unavailableReason == null
@@ -88,7 +94,8 @@ object FrameResultViews {
     fun build(
         result: FrameAnalysisResult?,
         type: FrameViewType,
-        combination: String = ""
+        combination: String = "",
+        members: List<FrameMember> = emptyList()
     ): FrameResultView {
         if (result == null || !result.hasResults) {
             return FrameResultView(
@@ -103,7 +110,7 @@ object FrameResultViews {
             FrameViewType.AXIAL -> diagramView(result, type, "kN") { it.axialDiagram }
             FrameViewType.DEFORM -> deformView(result, combination)
             FrameViewType.REACT -> reactionView(result, combination)
-            FrameViewType.CHECK -> checkView(result, combination)
+            FrameViewType.CHECK -> checkView(result, combination, members)
         }
     }
 
@@ -178,7 +185,7 @@ object FrameResultViews {
         return FrameResultView(type = FrameViewType.REACT, combination = combination, reactions = rows)
     }
 
-    private fun checkView(result: FrameAnalysisResult, combination: String): FrameResultView {
+    private fun checkView(result: FrameAnalysisResult, combination: String, members: List<FrameMember>): FrameResultView {
         val rows = mutableListOf<FrameUtilisationRow>()
         for (cr in result.concreteDesignResults) {
             val col = cr.column
@@ -213,7 +220,21 @@ object FrameResultViews {
                 unavailableReason = "no member was designed in this solve: there is no utilisation to show"
             )
         }
-        return FrameResultView(type = FrameViewType.CHECK, combination = combination, utilisations = rows)
+        // A member the engine did not design has no ratio. Say so by name rather than letting a partial table read as the
+        // whole check.
+        val covered = rows.map { it.memberId }.toSet()
+        val notEvaluated = members
+            .filter { it.id !in covered }
+            .map { m ->
+                val label = if (m.name.isNotBlank()) m.name else "${m.memberType}"
+                "member ${m.id} ($label, ${m.memberType}): no design result, no ratio"
+            }
+        return FrameResultView(
+            type = FrameViewType.CHECK,
+            combination = combination,
+            utilisations = rows,
+            notEvaluated = notEvaluated
+        )
     }
 
     /** The legend for a computed range. Bands split that range; they are not chosen values. */

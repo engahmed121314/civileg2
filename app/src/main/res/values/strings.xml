@@ -1156,6 +1156,17 @@
     <string name="frame_result_base_solve">base solve</string>
     <string name="frame_result_no_scale">no computed range for this view</string>
     <string name="frame_result_span_format">%1$s x %2$s m</string>
+    <string name="frame_result_check_title">CHECK — engine verdict per member</string>
+    <string name="frame_result_col_member">Member</string>
+    <string name="frame_result_col_node">Node</string>
+    <string name="frame_result_col_utilisation">Utilisation</string>
+    <string name="frame_result_col_verdict">Verdict</string>
+    <string name="frame_result_verdict_safe">SAFE</string>
+    <string name="frame_result_verdict_unsafe">UNSAFE</string>
+    <string name="frame_result_verdict_none">no verdict</string>
+    <string name="frame_result_not_evaluated">Not evaluated by the engine</string>
+    <string name="frame_result_sum">Σ</string>
+
 
     <string name="pass">PASS</string>
     <string name="fail">FAIL</string>

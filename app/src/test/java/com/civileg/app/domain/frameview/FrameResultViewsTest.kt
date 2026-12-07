@@ -4,6 +4,7 @@ import com.civileg.app.domain.entities.ConcreteMemberDesignResult
 import com.civileg.app.domain.entities.ConcreteSectionProps
 import com.civileg.app.domain.entities.DiagramPoint
 import com.civileg.app.domain.entities.FrameAnalysisResult
+import com.civileg.app.domain.entities.FrameMember
 import com.civileg.app.domain.entities.FrameMemberType
 import com.civileg.app.domain.entities.MemberDiagram
 import com.civileg.app.domain.entities.NodeResult
@@ -147,6 +148,51 @@ class FrameResultViewsTest {
         assertTrue(view.drawable)
         assertEquals(0.87, view.utilisations.single().utilisation, 1e-9)
         assertTrue(view.utilisations.single().safe)
+    }
+
+    @Test
+    fun `a member the engine did not design is named, not dropped from the table`() {
+        val beam = ConcreteMemberDesignResult(
+            memberId = 1,
+            memberName = "B1",
+            memberType = FrameMemberType.Beam,
+            section = ConcreteSectionProps(250.0, 500.0, 30.0, 420.0, 50.0),
+            maxMoment = 100.0,
+            maxShear = 60.0,
+            axialForce = 0.0,
+            momentUtilization = 0.87,
+            shearUtilization = 0.42,
+            isSafe = true
+        )
+        val members = listOf(
+            FrameMember(id = 1, nodeI = 1, nodeJ = 2, memberType = FrameMemberType.Beam),
+            FrameMember(id = 2, nodeI = 2, nodeJ = 3, memberType = FrameMemberType.Column)
+        )
+        val view = FrameResultViews.build(solved(concrete = listOf(beam)), FrameViewType.CHECK, members = members)
+        assertEquals(1, view.utilisations.size)
+        assertEquals(1, view.notEvaluated.size)
+        assertTrue(view.notEvaluated.single().contains("member 2"))
+        assertTrue(view.notEvaluated.single().contains("Column"))
+        assertTrue(view.notEvaluated.single().contains("no ratio"))
+    }
+
+    @Test
+    fun `a fully designed model has nothing listed as not evaluated`() {
+        val beam = ConcreteMemberDesignResult(
+            memberId = 1,
+            memberName = "B1",
+            memberType = FrameMemberType.Beam,
+            section = ConcreteSectionProps(250.0, 500.0, 30.0, 420.0, 50.0),
+            maxMoment = 100.0,
+            maxShear = 60.0,
+            axialForce = 0.0,
+            momentUtilization = 0.87,
+            shearUtilization = 0.42,
+            isSafe = true
+        )
+        val members = listOf(FrameMember(id = 1, nodeI = 1, nodeJ = 2, memberType = FrameMemberType.Beam))
+        val view = FrameResultViews.build(solved(concrete = listOf(beam)), FrameViewType.CHECK, members = members)
+        assertTrue(view.notEvaluated.isEmpty())
     }
 
     @Test
