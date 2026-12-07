@@ -49,7 +49,9 @@ class FlatSlabDxfSheetTest {
             // and carries Vu here (909.5 kN against 846.1 kN), so the sheet states a verdict. The incomplete-verdict
             // line itself is still exercised below, with a reason that carries its clause.
             "VERDICT: SAFE",
-            "NO OPENINGS IN THIS DESIGN. OPENINGS NEAR COLUMNS REQUIRE A PUNCHING RECHECK."
+            // The openings note names the clause and its limits rather than warning in general terms: the
+            // sheet states what the code allows, which is what a reviewer has to check the panel against.
+            "OPENINGS: NONE IN THIS DESIGN. ECP 203-2025 6-2-5-10 LIMITS AN OPENING IN THE AREA SHARED BY TWO MIDDLE STRIPS TO 0.4 OF THE SPAN AND ONE IN THE AREA SHARED BY A COLUMN STRIP AND A MIDDLE STRIP TO A QUARTER OF THE STRIP WIDTH, WITH THE MOMENTS REDISTRIBUTED."
         ).forEach { needle -> assertTrue("missing: $needle", dxf.contains(needle)) }
     }
 
