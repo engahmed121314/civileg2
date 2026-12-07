@@ -1327,6 +1327,8 @@ class SteelConnectionDesign {
         var isSafe = false
         // Table 9.6 minimum size refused by the weld design, carried out so every surface withholds the capacity.
         var weldSizeRefusedMin: Double? = null
+        // ما لم يفحصه هذا المسار: يُطبع تحت الحكم ولا يُستبدل به.
+        val notChecked = mutableListOf<String>()
 
         when (connectionType) {
             is ConnectionType.Bolted -> {
@@ -1343,6 +1345,9 @@ class SteelConnectionDesign {
                     fyPlate = fyPlateUsed,
                     edgeDistance = engineEdgeDistance(connectionType.boltDiameter)
                 )
+                // This entry point has no end distance, so the design used the code minimum: the edge check
+                // compared that minimum against itself and cannot fail. The pass says so instead of implying it.
+                notChecked.add("Minimum edge distance")
                 // controllingCapacity is per bolt (BEARING/SLIP) → total = × n
                 capacity = r.controllingCapacity * connectionType.numberOfBolts
                 isSafe = r.isSafe
@@ -1407,6 +1412,7 @@ class SteelConnectionDesign {
                     fyPlate = fyPlateUsed,
                     edgeDistance = engineEdgeDistance(connectionType.bolted.boltDiameter)
                 )
+                notChecked.add("Minimum edge distance")
                 val welded = weldByRules(
                     ecpWeldRules, connectionType.welded.weldType, connectionType.welded.weldSize, connectionType.welded.weldLength,
                     connectionType.welded.electrodeType, fuPlateUsed, appliedForce * 0.4, plateThickness, ecpJoint
@@ -1448,7 +1454,8 @@ class SteelConnectionDesign {
             codeNotes = codeNotes,
             endPlateThickness = plateThickness,
             requiredMinWeldSizeMm = weldSizeRefusedMin ?: 0.0,
-            weldSizeBelowMinimum = weldSizeRefusedMin != null
+            weldSizeBelowMinimum = weldSizeRefusedMin != null,
+            notChecked = notChecked
         )
     }
 
@@ -1627,8 +1634,11 @@ class SteelConnectionDesign {
                     fyPlate = fyPlate,
                     edgeDistance = engineEdgeDistance(connectionType.boltDiameter)
                 )
-                results["boltResult"] = boltResult
-                results["isSafe"] = boltResult.isSafe
+                // The engine has no end distance here either: the pass carries the rule it did not check.
+                val qualified = boltResult.copy(notChecked = boltResult.notChecked + "Minimum edge distance")
+                results["boltResult"] = qualified
+                results["notChecked"] = qualified.notChecked
+                results["isSafe"] = qualified.isSafe
             }
 
             is ConnectionType.Hybrid -> {
@@ -1661,10 +1671,12 @@ class SteelConnectionDesign {
                     fyPlate = fyPlate,
                     edgeDistance = engineEdgeDistance(connectionType.bolted.boltDiameter)
                 )
-                results["boltResult"] = boltResult
+                val qualifiedBolts = boltResult.copy(notChecked = boltResult.notChecked + "Minimum edge distance")
+                results["boltResult"] = qualifiedBolts
+                results["notChecked"] = qualifiedBolts.notChecked
 
                 // الأمان الكلي: كلا الجزأين يجب أن يكونا آمنين
-                results["isSafe"] = weldResult.isSafe && boltResult.isSafe
+                results["isSafe"] = weldResult.isSafe && qualifiedBolts.isSafe
             }
 
             is ConnectionType.Pressed -> {
