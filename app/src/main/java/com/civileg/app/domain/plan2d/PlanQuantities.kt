@@ -78,6 +78,11 @@ class PlanQuantities(private val engine: CalculatorEngine) {
                     val res = ftgCache.getOrPut(t.id) { runCatching { designFooting(t) } }
                     res.onFailure { addFailure(failures, t.name, it) }
                     val r = res.getOrNull() ?: continue
+                    // A refused footing has no plan quantity either: it is reported as a failure of that footing, not as a number.
+                    if (r.refusalReason != null) {
+                        addFailure(failures, t.name, IllegalArgumentException(r.refusalReason!!))
+                        continue
+                    }
                     val entries = runCatching { BbsGenerator.generateFootingBbs(mark, r) }
                         .onFailure { addFailure(failures, t.name, it) }.getOrNull() ?: continue
                     val boq = BoqEstimator.footingRows(r, mark)

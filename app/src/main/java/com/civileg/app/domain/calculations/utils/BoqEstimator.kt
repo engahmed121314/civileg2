@@ -49,6 +49,9 @@ object BoqEstimator {
         blindingThicknessM: Double = 0.0,
         designedBasis: String = "designed bars"
     ): List<BoqRow> {
+        // A refused design prices nothing: concrete, steel and formwork rows for a member the engine declined to design would put a
+        // quantity in front of a reader with no design behind it.
+        if (result.refusalReason != null) return emptyList()
         val formwork = 2 * (result.width + result.length) * result.thickness / 1_000_000.0
         val rows = mutableListOf(
             item(1, "Concrete - $mark", "m3", result.concreteVolume),

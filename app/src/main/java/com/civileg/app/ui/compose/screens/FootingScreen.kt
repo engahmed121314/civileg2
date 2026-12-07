@@ -802,7 +802,13 @@ fun FootingScreen(
                 heightPx = screenHeightPx
             ) {
                 Box(modifier = Modifier.background(Color(0xFF1A1A2E))) {
-                    if (res.type == CalculatorEngine.FootingType.COMBINED) {
+                    // The second drawing site. A refused design prints the reason here too; guarding one of two sites is the
+                    // defect it was meant to close, one card lower.
+                    if (res.refusalReason != null) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            AppText(res.refusalReason!!, color = MaterialTheme.colorScheme.error)
+                        }
+                    } else if (res.type == CalculatorEngine.FootingType.COMBINED) {
                         ProfessionalCombinedFootingDrawing(
                             footingLength = res.length.toDouble(),
                             footingWidth = res.width.toDouble(),
