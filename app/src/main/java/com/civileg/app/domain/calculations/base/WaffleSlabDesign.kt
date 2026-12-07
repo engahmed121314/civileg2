@@ -155,7 +155,7 @@ interface WaffleSlabDesign {
         val momentKnM: Double = Double.NaN,
         /** Single-reinforcement ceiling of Eq 4-4 at the designed depth, kN.m. NaN when the code gives no ceiling. */
         val momentLimitKnM: Double = Double.NaN
-    )
+    ) : com.civileg.app.domain.entities.UtilizationBearing
 
     data class SolidHeadDesignResult(
         val flexureReinforcement: RebarResult,
