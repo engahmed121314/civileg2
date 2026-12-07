@@ -236,6 +236,8 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
     var roofSlope by rememberSaveable { mutableStateOf("10") }
     var deadLoad by rememberSaveable { mutableStateOf("0.25") }
     var liveLoad by rememberSaveable { mutableStateOf("0.60") }
+    // Which field refused the last press, if any. Cleared by a press that designs.
+    var warehouseRejection by remember { mutableStateOf<WarehouseInputProblem?>(null) }
     var windSpeed by rememberSaveable { mutableStateOf("") } // no default: entered only, not used by any calculation
     var columnPick by rememberSaveable { mutableStateOf("") }
     var purlinPick by rememberSaveable { mutableStateOf("") }
@@ -332,16 +334,12 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
         }
 
         item {
-            val warehouseInputsValid = listOf(span, spacing, eaveHeight, totalLength, roofSlope, deadLoad, liveLoad)
-                .all { it.trim().toDoubleOrNull() != null } &&
-                (windSpeed.isBlank() || windSpeed.trim().toDoubleOrNull() != null) &&
-                (soilBearing.isBlank() || (soilBearing.trim().toDoubleOrNull() ?: 0.0) > 0.0) &&
-                listOf(span, spacing, eaveHeight, totalLength).all { (it.trim().toDoubleOrNull() ?: 0.0) > 0.0 }
-
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (!warehouseInputsValid) {
+                // A press either designs the frame or names the field that refused it. It never does nothing:
+                // the seven parses below used to return@AppButton, so a blank field looked like a missed tap.
+                warehouseRejection?.let { problem ->
                     AppText(
-                        text = stringResource(R.string.input_invalid_numbers),
+                        text = stringResource(problem.messageRes()),
                         color = MaterialTheme.colorScheme.error,
                         fontSize = AppFontSize.Small
                     )
@@ -349,39 +347,48 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
                 AppButton(
                     label = stringResource(R.string.steel_design_warehouse),
                     onClick = {
-                        val s = span.toDoubleOrNull() ?: return@AppButton
-                        val l = totalLength.toDoubleOrNull() ?: return@AppButton
-                        val h = eaveHeight.toDoubleOrNull() ?: return@AppButton
-                        val sl = roofSlope.toDoubleOrNull() ?: return@AppButton
-                        val ridgeH = h + (s / 2.0 * tan(Math.toRadians(sl)))
-
-                        val inputs = SteelWarehouseInputs(
-                            span = s,
-                            length = l,
-                            eaveHeight = h,
-                            ridgeHeight = ridgeH,
-                            baySpacing = spacing.toDoubleOrNull() ?: return@AppButton,
-                            slope = tan(Math.toRadians(sl)),
-                            code = selectedCode,
-                            deadLoad = deadLoad.toDoubleOrNull() ?: return@AppButton,
-                            liveLoad = liveLoad.toDoubleOrNull() ?: return@AppButton,
-                            windSpeedKmh = windSpeed.toDoubleOrNull(), // entered only; wind is not designed
-                            overrideColumnSection = warehouseSection(columnPick, listOf(com.civileg.app.utils.SteelTables.heaSections, com.civileg.app.utils.SteelTables.hebSections).flatten(), 0),
-                            overridePurlinSection = warehouseSection(purlinPick, com.civileg.app.utils.SteelTables.upnSections, 1),
-                            overrideBraceSection = warehouseSection(bracePick, com.civileg.app.utils.SteelTables.angleSections, 2),
-                            numberOfStories = numberOfStories,
-                            allowableSoilBearingKnM2 = soilBearing.trim().toDoubleOrNull(),
-                            bracedBays = bracedBaysText.trim().takeIf { it.isNotEmpty() }
-                                ?.split(",", " ")?.filter { it.isNotBlank() }?.map { it.trim().toIntOrNull() ?: 0 },
-                            bracingLateralLoadKn = bracingLoad.trim().toDoubleOrNull(),
-                            braceFyMpa = braceFy.trim().toDoubleOrNull(),
-                            braceFuMpa = braceFu.trim().toDoubleOrNull(),
-                            braceNetAreaMm2 = braceAe.trim().toDoubleOrNull()
-                        )
-                        viewModel.calculateWarehouse(inputs)
+                        when (val read = WarehouseInput.read(
+                            span = span,
+                            baySpacing = spacing,
+                            eaveHeight = eaveHeight,
+                            totalLength = totalLength,
+                            roofSlope = roofSlope,
+                            deadLoad = deadLoad,
+                            liveLoad = liveLoad
+                        )) {
+                            is WarehouseInput.Read.Rejected -> warehouseRejection = read.problem
+                            is WarehouseInput.Read.Ready -> {
+                                warehouseRejection = null
+                                val v = read.values
+                                val inputs = SteelWarehouseInputs(
+                                    span = v.span,
+                                    length = v.totalLength,
+                                    eaveHeight = v.eaveHeight,
+                                    ridgeHeight = v.eaveHeight + (v.span / 2.0 * tan(Math.toRadians(v.roofSlopeDeg))),
+                                    baySpacing = v.baySpacing,
+                                    slope = tan(Math.toRadians(v.roofSlopeDeg)),
+                                    code = selectedCode,
+                                    deadLoad = v.deadLoad,
+                                    liveLoad = v.liveLoad,
+                                    windSpeedKmh = windSpeed.toDoubleOrNull(), // entered only; wind is not designed
+                                    overrideColumnSection = warehouseSection(columnPick, listOf(com.civileg.app.utils.SteelTables.heaSections, com.civileg.app.utils.SteelTables.hebSections).flatten(), 0),
+                                    overridePurlinSection = warehouseSection(purlinPick, com.civileg.app.utils.SteelTables.upnSections, 1),
+                                    overrideBraceSection = warehouseSection(bracePick, com.civileg.app.utils.SteelTables.angleSections, 2),
+                                    numberOfStories = numberOfStories,
+                                    allowableSoilBearingKnM2 = soilBearing.trim().toDoubleOrNull(),
+                                    bracedBays = bracedBaysText.trim().takeIf { it.isNotEmpty() }
+                                        ?.split(",", " ")?.filter { it.isNotBlank() }?.map { it.trim().toIntOrNull() ?: 0 },
+                                    bracingLateralLoadKn = bracingLoad.trim().toDoubleOrNull(),
+                                    braceFyMpa = braceFy.trim().toDoubleOrNull(),
+                                    braceFuMpa = braceFu.trim().toDoubleOrNull(),
+                                    braceNetAreaMm2 = braceAe.trim().toDoubleOrNull()
+                                )
+                                viewModel.calculateWarehouse(inputs)
+                            }
+                        }
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    enabled = !isLoading && warehouseInputsValid,
+                    enabled = !isLoading,
                     loading = isLoading
                 )
             }
