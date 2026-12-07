@@ -723,14 +723,23 @@ class ECPFooting : FootingDesign {
             fcu, colSize, colSize, d, columnLoads, LoadCombination.DEAD_LIVE
         )
 
-        // 5. فحص قص الركيزة (One-way shear at pile perimeter)
+        // 5. فحص قص الركيزة عند محيط الركيزة (One-way shear at the pile perimeter)
+        // The capacity is the one-way (beam) concrete shear stress of ECP 203 Eq 4-29, 0.16 sqrt(fcu/gc) - the same stress the
+        // isolated footing uses. It carried 0.316 sqrt(fcu/gc), the coefficient of the punching equation (Eq 4-46-c), which is 1.98
+        // times the one-way stress at every fcu: a cap that failed one-way shear passed.
+        // افتراض تطبيقي وليس اشتراطاً من الكود: الطلب على مساحة محيط الركيزة x d
         val pilePerimeter = PI * pileDiameter
         val loadPerPile = columnLoads / numberOfPiles
         val pileShearStress = (loadPerPile * 1000.0) / (pilePerimeter * d)
-        val pileShearCap = 0.316 * sqrt(fcu / GAMMA_C)
+        val pileShearCap = ECP2025ConcreteShear.oneWayQcu(fcu, GAMMA_C)
 
         if (pileShearStress > pileShearCap) {
-            warnings.add("قص الركيزة يتجاوز القدرة - زِد سمك القبعة")
+            warnings.add(
+                String.format(
+                    "قص الركيزة (اتجاه واحد): الإجهاد %.3f N/mm2 يتجاوز مقاومة القص %.3f N/mm2 (ECP 203 Eq 4-29) - زِد سمك القبعة",
+                    pileShearStress, pileShearCap
+                )
+            )
         }
 
         // 6. عزم الانحناء (ناتئ من وجه العمود لوسط الركيزة)
@@ -753,6 +762,12 @@ class ECPFooting : FootingDesign {
         codeNotes.add(String.format("Spacing: %.0f mm (3x pile dia)", spacing))
         codeNotes.add(String.format("Strut angle: %.1f deg (min 40)", strutAngle))
         codeNotes.add(String.format("Load/pile: %.0f kN", loadPerPile))
+        codeNotes.add(
+            String.format(
+                "Pile one-way shear: vu = %.3f vs qcu = %.3f N/mm2 (ECP 203 Eq 4-29, d = %.0f mm)",
+                pileShearStress, pileShearCap, d
+            )
+        )
         codeNotes.add(String.format("Bottom: %s", reinf.barString))
 
         return FootingDesignResult(
