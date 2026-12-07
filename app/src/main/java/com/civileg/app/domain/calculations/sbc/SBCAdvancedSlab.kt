@@ -640,7 +640,11 @@ class SBCAdvancedSlab {
 
         // Effective depth for rib (main reinforcement)
         val cover = exposure.cover
-        val effectiveDepthRib = ribDepth - cover - 10.0  // cover + half bar (estimated ~10mm for d~25)
+        // نصف القطر افتراض مطبوع: هذه الدالة لا تختار أسياخ العصب.
+        val ribBarAssumed = 20.0
+        val effectiveDepthRib = ribDepth - cover - ribBarAssumed / 2.0
+        codeNotes.add(String.format("Rib d=%.0f mm = %.0f - %.0f - %.1f, cover from the entered exposure class (%s) and an assumed Φ%.0f bar; this path selects no rib bar",
+            effectiveDepthRib, ribDepth, cover, ribBarAssumed / 2.0, exposure.displayNameEn, ribBarAssumed))
         // الغطاء من تصنيف التعرض المُدخَل لا ثابتاً، ونصف القطر افتراض مطبوع.
         val toppingBarAssumed = 12.0
         val effectiveDepthTopping = toppingThickness - cover - toppingBarAssumed / 2.0
