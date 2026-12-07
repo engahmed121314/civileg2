@@ -197,7 +197,14 @@ class DesignRepository @Inject constructor(
         stairDao.insertStair(stair)
     }
 
-    suspend fun saveTankDesign(projectId: Long, name: String, result: CalculatorEngine.TankResult) {
+    suspend fun saveTankDesign(
+        projectId: Long,
+        name: String,
+        result: CalculatorEngine.TankResult,
+        // The bar schedule's total, when this design issues one. The saved steel is then that total, the same figure
+        // the page, the PDF and the DXF print; without it the record keeps the engine's ratio estimate.
+        scheduleSteelKg: Double? = null
+    ) {
         // TankResult already contains fcu, fy directly
         val inputData = JSONObject().apply {
             put("fcu", result.fcu)
@@ -208,13 +215,14 @@ class DesignRepository @Inject constructor(
             put("wallThickness", result.wallThickness)
             put("baseThickness", result.baseThickness)
             put("verdict", result.safetyCheck)   // SAFE / UNSAFE / NOT ASSESSED; read by Design.tankAssessment()
-            // Records saved before this flag carry a steel/cost figure of unknown basis. From here on the steel is a
-            // fixed kg/m3 ratio times concrete volume (not designed bars) and the cost uses fixed prices with no
-            // currency or date, so neither is a designed quantity or a current price.
-            put("steelBasis", "indicative_ratio_not_designed_bars")
+            // The saved steel is the figure the sheet prints, and this names its basis: the bar schedule's total when
+            // one is issued, the engine's fixed kg/m3 ratio times concrete volume (not designed bars) when it is not.
+            // Records saved before this flag carry a steel figure of unknown basis. Cost uses fixed prices with no
+            // currency or date, so it is not a current price.
+            put("steelBasis", if (scheduleSteelKg != null) "designed_bars_schedule" else "indicative_ratio_not_designed_bars")
             put("costBasis", "unavailable_fixed_unit_prices_no_basis")
         }.toString()
-        saveGeneralDesign(projectId, DesignType.WATER_TANK, name, result.isSafe && result.codeAcceptanceComplete, result.utilizationRatio, result.concreteVolume, result.steelWeight, result.cost, result, result.code.displayName, inputData)
+        saveGeneralDesign(projectId, DesignType.WATER_TANK, name, result.isSafe && result.codeAcceptanceComplete, result.utilizationRatio, result.concreteVolume, scheduleSteelKg ?: result.steelWeight, result.cost, result, result.code.displayName, inputData)
         
         val tank = Tank(
             projectId = projectId, length = result.length, width = result.width, height = result.height,
