@@ -65,8 +65,8 @@ class SBCAuditRegressionTest {
 
     // ═══ Joist + hordi rib minimum steel (C-31, C-49) ═══
 
-    private fun joistResult(engine: com.civileg.app.domain.calculations.base.HordiSlabDesign) =
-        engine.designHordiSlab(
+    private fun joistResult() =
+        SBCHordiSlabDesign().designHordiSlab(
             fcu = 30.0, fy = 420.0, ribWidth = 150.0, ribSpacing = 650.0,
             totalThickness = 280.0, toppingThickness = 50.0, span = 6.0,
             designMoment = 1.0, designShear = 2.0,
@@ -77,16 +77,11 @@ class SBCAuditRegressionTest {
             loadingApplicability = DeflectionLoadingApplicability.ORDINARY_NO_SENSITIVE_ELEMENTS
         )
 
-    @Test
-    fun `sbc joist - rib min steel 9_6_1_2 governs under tiny moment`() {
-        val r = joistResult(SBCJoistSlab())
-        assertTrue("provided >= 9.6.1.2 minimum 125.0 mm2 (d = 280-20-10 = 250)",
-            r.providedReinforcement >= 125.0)
-    }
-
+    // The SBCJoistSlab twin of this check was deleted with the dead engine (it is unreachable from
+    // CalculationFactory, which routes SBC to SBCHordiSlabDesign). The live engine keeps the check.
     @Test
     fun `sbc hordi - rib min steel 9_6_1_2 governs under tiny moment`() {
-        val r = joistResult(SBCHordiSlabDesign())
+        val r = joistResult()
         assertTrue("provided >= 9.6.1.2 minimum", r.providedReinforcement >= 125.0)
     }
 }
