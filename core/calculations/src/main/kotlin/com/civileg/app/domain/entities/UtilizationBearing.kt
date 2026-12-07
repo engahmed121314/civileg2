@@ -9,17 +9,19 @@ package com.civileg.app.domain.entities
  * existing consumers and must never be printed as a percentage. Displays read this interface
  * through one function, which prints "n/a" and the named check for a marker instead of a number.
  *
- * The three marker members default to "not a marker" so a result type that has not been migrated
- * keeps its current behaviour. The default is flipped to fail-closed only in the commit that
- * follows every site that reaches a display being migrated: until then a forgotten field would
- * silently turn an honest ratio into n/a, and after then a forgotten field cannot print a number.
+ * The marker is fail-closed from this commit on: a result type that reports a ratio through this
+ * interface and does not declare the marker is treated as carrying a placeholder, so it prints n/a
+ * rather than a number. That is the direction the mistake should fail in - a type that forgets the
+ * field looks wrong on the page and gets fixed, where a forgotten field used to print a placeholder as
+ * if it were a measurement. Every type that implements this interface today declares all three
+ * members, so the flip changes nothing observable now; it is the guarantee for the next one.
  */
 interface UtilizationBearing {
     /** The engine's ratio. Meaningless when [utilizationIsFailureMarker] is true. */
     val utilizationRatio: Double
 
-    /** TRUE when [utilizationRatio] is a placeholder, not a measured ratio. */
-    val utilizationIsFailureMarker: Boolean get() = false
+    /** TRUE when [utilizationRatio] is a placeholder, not a measured ratio. TRUE by default: fail-closed. */
+    val utilizationIsFailureMarker: Boolean get() = true
 
     /** With the marker: the real ratio when the engine could still form one (a genuine overload keeps
      *  its percentage), else null. */
