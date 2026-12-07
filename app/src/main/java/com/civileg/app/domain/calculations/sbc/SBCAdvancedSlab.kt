@@ -224,12 +224,21 @@ class SBCAdvancedSlab {
         val columnStripWidth = min(lx / 2.0, ly / 4.0)
         val middleStripWidth = lx - columnStripWidth
 
-        // Moment distribution coefficients — SBC 304 Table 8.10.2.2
-        // Interior panel (fully continuous)
-        val columnStripNegFactor = 0.65   // Negative moment at column face
-        val columnStripPosFactor = 0.35   // Positive moment at midspan
-        val middleStripNegFactor = 0.25   // Remainder of negative to middle strip
-        val middleStripPosFactor = 0.25   // Remainder of positive to middle strip
+        // توزيع العزم على مرحلتين، كما في الكود:
+        // 8.10.4.1 يقسم عزم اللوحة إلى سالب 0.65 وموجب 0.35،
+        // ثم 8.10.5.1 و جدول 8.10.5.5 يقسمان كل جزء بين شريط العمود وشريط الوسط.
+        // لا تُدخَل صلابة كمرات على هذه الصفحة، إذن αf1 l2/l1 = 0: شريط العمود 0.75 من السالب
+        // و 0.60 من الموجب، وشريط الوسط يأخذ الباقي.
+        // Two-step distribution, as the print has it: 8.10.4.1 splits the panel into negative
+        // 0.65 and positive 0.35; 8.10.5.1 and Table 8.10.5.5 then split each part between the
+        // column strip (0.75 of negative, 0.60 of positive at αf1 l2/l1 = 0, no beams entered)
+        // and the middle strip, which takes the remainder. The four shares sum to 1.0 Mo.
+        val panelNegFactor = 0.65
+        val panelPosFactor = 0.35
+        val columnStripNegFactor = panelNegFactor * 0.75   // 0.4875
+        val columnStripPosFactor = panelPosFactor * 0.60   // 0.21
+        val middleStripNegFactor = panelNegFactor * 0.25   // 0.1625
+        val middleStripPosFactor = panelPosFactor * 0.40   // 0.14
 
         // Column strip moments (kN.m)
         val colNegMoment = totalStaticMoment * columnStripNegFactor
@@ -238,6 +247,9 @@ class SBCAdvancedSlab {
         val midNegMoment = totalStaticMoment * middleStripNegFactor
         val midPosMoment = totalStaticMoment * middleStripPosFactor
 
+        codeNotes.add(String.format("Mo shares: column strip %.4f neg / %.2f pos, middle strip %.4f neg / %.2f pos — 8.10.4.1 then 8.10.5.1 + Table 8.10.5.5 at αf1 l2/l1 = 0, sum %.4f Mo",
+            columnStripNegFactor, columnStripPosFactor, middleStripNegFactor, middleStripPosFactor,
+            columnStripNegFactor + columnStripPosFactor + middleStripNegFactor + middleStripPosFactor))
         codeNotes.add(String.format("Column strip: M-=%.1f kN.m, M+=%.1f kN.m", colNegMoment, colPosMoment))
         codeNotes.add(String.format("Middle strip: M-=%.1f kN.m, M+=%.1f kN.m", midNegMoment, midPosMoment))
 
