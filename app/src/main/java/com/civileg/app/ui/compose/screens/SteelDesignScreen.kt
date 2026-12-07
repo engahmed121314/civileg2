@@ -2517,6 +2517,7 @@ private fun BasePlateConcentricResultCard(
         BasePlateRefusalCard(res.warnings)
         return
     }
+    var reportRefused by remember { mutableStateOf(false) }
     val urColor = if (res.utilizationRatio <= 1.0) Color(0xFFEF6C00) else Color.Red
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)),
@@ -2563,16 +2564,29 @@ private fun BasePlateConcentricResultCard(
             FormulaText("f_pu = P/(B×L) × (1 + 6e/B)")
 
             Spacer(modifier = Modifier.height(8.dp))
+            if (reportRefused) {
+                AppText(
+                    stringResource(R.string.steel_report_refused),
+                    fontSize = AppFontSize.Caption,
+                    color = Color(0xFFF57C00)
+                )
+            }
             AppButton(
                 label = stringResource(R.string.pdf_report),
                 onClick = {
-                    viewModel.exportBasePlateToPdf(
-                        context = context,
-                        result = res,
-                        colSection = colSection,
-                        bf = bf.toDoubleOrNull() ?: 300.0,
-                        dc = dc.toDoubleOrNull() ?: 300.0
-                    ) { }
+                    val bfValue = bf.trim().toDoubleOrNull()
+                    val dcValue = dc.trim().toDoubleOrNull()
+                    if (bfValue == null || dcValue == null) {
+                        reportRefused = true
+                    } else {
+                        viewModel.exportBasePlateToPdf(
+                            context = context,
+                            result = res,
+                            colSection = colSection,
+                            bf = bfValue,
+                            dc = dcValue,
+                        ) { }
+                    }
                 },
                 modifier = Modifier.fillMaxWidth(),
                 icon = Icons.Default.PictureAsPdf,
@@ -2599,6 +2613,7 @@ private fun BasePlateEccentricResultCard(
         BasePlateRefusalCard(res.warnings)
         return
     }
+    var reportRefused by remember { mutableStateOf(false) }
     val urColor = if (res.utilizationRatio <= 1.0) Color(0xFFEF6C00) else Color.Red
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)),
@@ -2657,17 +2672,29 @@ private fun BasePlateEccentricResultCard(
             FormulaText("tp = λ × √(2 × Pu × momentFactor / (0.9 × Fy × B × L))")
 
             Spacer(modifier = Modifier.height(8.dp))
+            if (reportRefused) {
+                AppText(
+                    stringResource(R.string.steel_report_refused),
+                    fontSize = AppFontSize.Caption,
+                    color = Color(0xFFF57C00)
+                )
+            }
             AppButton(
                 label = stringResource(R.string.pdf_report),
                 onClick = {
-                    // For eccentric, we need to cast or create a compatible result for PDF
-                    viewModel.exportBasePlateToPdf(
-                        context = context,
-                        result = res as SteelBasePlateDesign.BasePlateResult,
-                        colSection = colSection,
-                        bf = bf.toDoubleOrNull() ?: 300.0,
-                        dc = dc.toDoubleOrNull() ?: 300.0
-                    ) { }
+                    val bfValue = bf.trim().toDoubleOrNull()
+                    val dcValue = dc.trim().toDoubleOrNull()
+                    if (bfValue == null || dcValue == null) {
+                        reportRefused = true
+                    } else {
+                        viewModel.exportBasePlateToPdf(
+                            context = context,
+                            result = res as SteelBasePlateDesign.BasePlateResult,
+                            colSection = colSection,
+                            bf = bfValue,
+                            dc = dcValue,
+                        ) { }
+                    }
                 },
                 modifier = Modifier.fillMaxWidth(),
                 icon = Icons.Default.PictureAsPdf,
@@ -2695,6 +2722,7 @@ private fun BasePlatePocketResultCard(
         BasePlateRefusalCard(res.warnings)
         return
     }
+    var reportRefused by remember { mutableStateOf(false) }
     val urColor = if (res.utilizationRatio <= 1.0) Color(0xFFEF6C00) else Color.Red
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)),
@@ -2738,16 +2766,29 @@ private fun BasePlatePocketResultCard(
             FormulaText("Pocket depth = 1.5 × bolt diameter + 50 mm")
 
             Spacer(modifier = Modifier.height(8.dp))
+            if (reportRefused) {
+                AppText(
+                    stringResource(R.string.steel_report_refused),
+                    fontSize = AppFontSize.Caption,
+                    color = Color(0xFFF57C00)
+                )
+            }
             AppButton(
                 label = stringResource(R.string.pdf_report),
                 onClick = {
-                    viewModel.exportBasePlateToPdf(
-                        context = context,
-                        result = res as SteelBasePlateDesign.BasePlateResult,
-                        colSection = colSection,
-                        bf = bf.toDoubleOrNull() ?: 300.0,
-                        dc = dc.toDoubleOrNull() ?: 300.0
-                    ) { }
+                    val bfValue = bf.trim().toDoubleOrNull()
+                    val dcValue = dc.trim().toDoubleOrNull()
+                    if (bfValue == null || dcValue == null) {
+                        reportRefused = true
+                    } else {
+                        viewModel.exportBasePlateToPdf(
+                            context = context,
+                            result = res as SteelBasePlateDesign.BasePlateResult,
+                            colSection = colSection,
+                            bf = bfValue,
+                            dc = dcValue,
+                        ) { }
+                    }
                 },
                 modifier = Modifier.fillMaxWidth(),
                 icon = Icons.Default.PictureAsPdf,

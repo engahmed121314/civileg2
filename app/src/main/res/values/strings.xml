@@ -1773,6 +1773,7 @@
     <string name="steel_thickness_mm">Plate Thickness (tp)</string>
     <string name="steel_bolt_count">Anchor Bolt Count</string>
     <string name="steel_bolt_interaction">Bolt tension + shear</string>
+    <string name="steel_report_refused">Report not produced: the flange width and the depth are empty. The report is not filled in for you either.</string>
     <string name="steel_bolt_interaction_refused">no ratio: a capacity is zero</string>
     <string name="steel_select_grade">Select the bolt grade</string>
     <string name="steel_bolt_count_required">Required: the engineer types the count. It is never inferred, and no plate check prints until it is entered.</string>

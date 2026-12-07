@@ -2029,6 +2029,7 @@
     <string name="steel_thickness_mm">سُمك اللوح (tp)</string>
     <string name="steel_bolt_count">عدد مسامير التثبيت (Anchor Bolts)</string>
     <string name="steel_bolt_interaction">تفاعل الشد والقص في البرغي</string>
+    <string name="steel_report_refused">لم يُنتج التقرير: عرض الشفة والعمق فارغان. التقرير لا يُملأ نيابة عنك أيضاً.</string>
     <string name="steel_bolt_interaction_refused">لا نسبة: إحدى السعتين صفر</string>
     <string name="steel_select_grade">اختر درجة البراغي</string>
     <string name="steel_bolt_count_required">مطلوب: العدد يُدخله المهندس ولا يُستنتج، ولا يُطبع فحص للوح حتى يُدخل.</string>
