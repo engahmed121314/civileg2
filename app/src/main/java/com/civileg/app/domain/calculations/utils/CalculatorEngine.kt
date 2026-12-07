@@ -2009,7 +2009,11 @@ class CalculatorEngine @Inject constructor(
         width: Double, height: Double, span: Double, fcu: Double, fy: Double,
         deadLoad: Double, liveLoad: Double, preferredDiameter: Int, code: DesignCode,
         supportType: SupportType = SupportType.HINGED_HINGED, customMoment: Double? = null, customShear: Double? = null,
-        autoIncludeSelfWeight: Boolean = true
+        autoIncludeSelfWeight: Boolean = true,
+        // The combination the beam is designed for. It defaults to gravity because every existing caller
+        // designs gravity, and it is threaded to the engine instead of being assumed inside it: a seismic
+        // combination reaches the 18.6.4.4 hoop requirements, and the result says which one was applied.
+        loadCombination: LoadCombination = LoadCombination.DEAD_LIVE
     ): BeamResult {
         InputGuard.positive("width", width)
         InputGuard.positive("height", height)
@@ -2092,7 +2096,7 @@ class CalculatorEngine @Inject constructor(
         var effectiveDepth = height - cover - stirrupDiameter - preferredDiameter / 2.0
         fun designFlexure(moment: Double, d: Double) = beamEngine.calculateFlexureReinforcement(
             fcu = fcu, fy = fy, width = width, effectiveDepth = d.coerceAtLeast(50.0),
-            totalDepth = height, designMoment = moment, loadCombination = LoadCombination.DEAD_LIVE
+            totalDepth = height, designMoment = moment, loadCombination = loadCombination
         )
 
         var topRes = designFlexure(topMoment, effectiveDepth)
@@ -2101,11 +2105,15 @@ class CalculatorEngine @Inject constructor(
         fun designShear(vuKn: Double, d: Double) =
             if (beamEngine is com.civileg.app.domain.calculations.sbc.SBCBeam)
                 beamEngine.calculateShearReinforcement(
-                    fcu, fy, width, d.coerceAtLeast(50.0), vuKn, 0.0, LoadCombination.DEAD_LIVE,
-                    grossAreaMm2 = width * height
+                    fcu, fy, width, d.coerceAtLeast(50.0), vuKn, 0.0, loadCombination,
+                    grossAreaMm2 = width * height,
+                    // 18.6.4.4 caps the hoop spacing at the least of d/4, 6db and 150 mm. Without the bar
+                    // diameter the 6db term cannot be evaluated and the cap falls back to d/4 alone, which is
+                    // wider wherever 6db governs. The two flexural results are already chosen at this point.
+                    smallestFlexuralBarDiaMm = minOf(topRes.barDiameter, bottomRes.barDiameter)
                 )
             else beamEngine.calculateShearReinforcement(
-                fcu, fy, width, d.coerceAtLeast(50.0), vuKn, 0.0, LoadCombination.DEAD_LIVE
+                fcu, fy, width, d.coerceAtLeast(50.0), vuKn, 0.0, loadCombination
             )
         var shearRes = designShear(vu, effectiveDepth)
 
@@ -2306,6 +2314,9 @@ class CalculatorEngine @Inject constructor(
             )
         )
 
+        // The combination the design used is part of the result: a page that designs one combination and
+        // prints a verdict has to say which combination the verdict belongs to.
+
         return BeamResult(
             width = width, depth = height, mu = mu, vu = vu,
             shearCodeReview = shearReview,
@@ -2349,8 +2360,8 @@ class CalculatorEngine @Inject constructor(
                 defCheck.ratio
             ),
             neutralAxisDepth = if (topMoment >= bottomMoment) topRes.neutralAxisDepth else bottomRes.neutralAxisDepth,
-            warnings = warnings,
-            codeNotes = codeNotes,
+            warnings = warnings + "\u062a\u0631\u0643\u064a\u0628 \u0627\u0644\u0623\u062d\u0645\u0627\u0644 \u0627\u0644\u0645\u0633\u062a\u062e\u062f\u0645 \u0641\u064a \u0627\u0644\u062a\u0635\u0645\u064a\u0645: " + loadCombination.description,
+            codeNotes = codeNotes + "Design load combination applied: " + loadCombination.description + " (" + loadCombination.name + ")",
             calculationSteps = steps,
             bentUp = bentUp
         )
