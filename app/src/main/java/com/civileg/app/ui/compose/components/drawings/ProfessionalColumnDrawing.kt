@@ -379,7 +379,10 @@ private fun DrawScope.draw3DElevation(
             }
         }
     } else {
-        val numTies = (colH / tieSpacing).toInt().coerceIn(3, 20)
+        // The elevation draws the tie count the calc gives. The old 3..20 clamp drew 20 ties on a tall column
+        // whose schedule prints more, so the elevation and the schedule disagreed on one sheet. Where the ties
+        // cannot be separated at this scale the elevation says so instead of dropping the rest.
+        val numTies = (colH / tieSpacing).toInt().coerceAtLeast(1)
         val step = h / (numTies + 1)
         val covOff = cover.toFloat() * scale * 0.4f
         for (i in 1..numTies) {
@@ -389,6 +392,9 @@ private fun DrawScope.draw3DElevation(
             drawLine(color = C.Tie.copy(alpha = 0.5f), start = Offset(ox + w, ty),
                 end = Offset(ox + w + d * cosA, ty - d * sinA),
                 strokeWidth = (tieDia.toFloat() * scale * 0.14f).coerceIn(1f, 2.5f))
+        }
+        if (step < 2f) {
+            drawTextAnnotated("$numTies ties, merged at this scale", ox + w / 2f, oy + 12f, C.Tie, 11f, center = true)
         }
     }
 
