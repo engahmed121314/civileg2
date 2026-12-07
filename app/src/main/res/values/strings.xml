@@ -1153,6 +1153,34 @@
     <string name="frame_rebar_beam_stirrup_format">+ Ø%1$d/@%2$d mm</string>
     <string name="frame_unit_kn_m">kN.m</string>
     <string name="frame_unit_kn">kN</string>
+    <string name="frame_result_base_solve">base solve</string>
+    <string name="frame_result_no_scale">no computed range for this view</string>
+    <string name="frame_result_not_drawn">Not drawn: members %1$s have no %2$s points in this solve.</string>
+    <string name="frame_result_span_format">%1$s x %2$s m</string>
+    <string name="frame_result_check_title">CHECK — engine verdict per member</string>
+    <string name="frame_result_check_source_envelope">Read from the load envelope. Each row names the combination that governed it.</string>
+    <string name="frame_result_check_source_base">Read from the base solve: no load combination was applied to these forces.</string>
+    <string name="frame_result_check_source_mixed">Mixed: some rows read the load envelope, some the base solve. Each row says which.</string>
+    <string name="frame_result_col_member">Member</string>
+    <string name="frame_result_col_node">Node</string>
+    <string name="frame_result_col_utilisation">Utilisation</string>
+    <string name="frame_result_col_verdict">Verdict</string>
+    <string name="frame_result_verdict_safe">SAFE</string>
+    <string name="frame_result_verdict_unsafe">UNSAFE</string>
+    <string name="frame_result_verdict_none">no verdict</string>
+    <string name="frame_result_not_evaluated">Not evaluated by the engine</string>
+    <string name="frame_result_sum">Σ</string>
+    <string name="frame_start_title">Start a frame</string>
+    <string name="frame_start_subtitle">Each template states the model it creates. Change anything afterwards on the Nodes and Loads tabs.</string>
+    <string name="frame_start_portal">Single-storey portal</string>
+    <string name="frame_start_portal_format">Span %1$s m, column height %2$s m, %3$s kN/m on the beam.</string>
+    <string name="frame_start_two_story">Two-storey portal</string>
+    <string name="frame_start_two_story_format">Span %1$s m, storeys %2$s m and %3$s m, %4$s kN/m on the beams.</string>
+    <string name="frame_start_use">Create</string>
+    <string name="frame_export_csv">Export CSV</string>
+    <string name="frame_share_csv">Share CSV</string>
+
+
 
     <string name="pass">PASS</string>
     <string name="fail">FAIL</string>
