@@ -584,9 +584,15 @@ internal class FlatSlab318Core(
             "Col-strip top (Y)" to dirY.colTop, "Col-strip bottom (Y)" to dirY.colBot, "Mid-strip top (Y)" to dirY.midTop, "Mid-strip bottom (Y)" to dirY.midBot
         )
         var flexUtil = 0.0
+        var flexGovernLabel = groups.first().first
+        var flexGovernReq = groups.first().second.requiredArea
+        var flexGovernProv = groups.first().second.providedArea
         groups.forEach { (label, r) ->
             val u = if (r.providedArea > 0) r.requiredArea / r.providedArea else 0.0
-            flexUtil = max(flexUtil, u)
+            if (u > flexUtil) {
+                flexUtil = u; flexGovernLabel = label
+                flexGovernReq = r.requiredArea; flexGovernProv = r.providedArea
+            }
             safetyChecks.add(SafetyCheckItem(label, r.providedArea, r.requiredArea, "mm2", r.providedArea >= r.requiredArea, direction = CheckDirection.MINIMUM))
         }
         val flexOk = groups.all { it.second.providedArea >= it.second.requiredArea } && overReinf.isEmpty()
@@ -603,13 +609,60 @@ internal class FlatSlab318Core(
         codeNotes.add(fsT("الترخيم تقدير: يتطلب 24.2.3.3 مراعاة حجم اللوح وشكله وتقييد الحواف، والنص لا يقدم تحليلًا للبلاطات المسطحة؛ لذلك يُعامل اللوح كشريط بعزوم الخدمة من DDM. حدا l/480 وl/240 في Table 24.2.2 يحتاجان بيانات العناصر غير الإنشائية ولم يُفحصا.", "Deflection is an estimate: 24.2.3.3 requires panel size, shape and edge restraint to be considered and the text gives no flat-slab analysis; the panel is treated as a strip with DDM service moments. The l/480 and l/240 limits of Table 24.2.2 need nonstructural-element data and are not checked."))
         if (!deflOk) warn(warnList, "تقدير ترخيم الحمل الحي يتجاوز l/360 (Table 24.2.2): زِد السماكة", "Live-load deflection estimate exceeds l/360 (Table 24.2.2): increase thickness")
 
-        val maxUtil = max(max(defl.live / defl.limit, if (punchAssessed) punchUtil else 0.0), max(flexUtil, if (minThk > 0) minThk / h else 0.0))
+        // The headline is a demand/capacity margin, taken over the members that are one:
+        //   punching: Vu / with-studs capacity when studs are designed, else Vu / phi Vc;
+        //   deflection: live estimate / l/360 (Table 24.2.2), named "deflection (live, l/360)";
+        //   minimum thickness: required (Table 8.3.1.1) over provided, named "minimum thickness (required / provided)".
+        // Flexure (As,req / As,prov of the most loaded strip) is a bar-fit ratio, not a demand over a capacity: the
+        // spacing search picks the last spacing that satisfies the moment, so it sits just under 1.0 on any panel
+        // that passes and would otherwise be the headline on every passing slab, saying nothing about the punching
+        // margin. It joins the max only when it fails (As,req > As,prov), and there it is named "flexure (bar fit)"
+        // so it cannot be read as a capacity margin. No member changes value: selection and display only.
+        val deflUtil = defl.live / defl.limit
+        val minThkUtil = if (minThk > 0) minThk / h else 0.0
+        val capacityMembers = listOfNotNull(
+            if (punchAssessed) "punching shear" to punchUtil else null,
+            "deflection (live, l/360)" to deflUtil,
+            "minimum thickness (required / provided)" to minThkUtil
+        )
+        val governingUtil = (if (flexUtil > 1.0) capacityMembers + ("flexure (bar fit), $flexGovernLabel" to flexUtil)
+                             else capacityMembers).maxByOrNull { it.second } ?: ("none" to 0.0)
+        val maxUtil = governingUtil.second
         val knownFail = (punchAssessed && !punchRes.isSafe) || punchCertainFail || !outerOk || !minThkOk || (applicable && (!flexOk || !deflOk))
         val overallSafe = !knownFail && applicable && punchAssessed
         val naParts = mutableListOf<String>()
         if (!applicable) naParts.add(fsT("طريقة التصميم المباشر (8.10.2) غير قابلة للتطبيق (", "the direct design method (8.10.2) does not apply (") + reasons.joinToString(", ") + fsT("), لذلك لا تُحسب عزوم الشرائح والانحناء والترخيم", "), so strip moments, flexure and deflection are not computed"))
         if (!punchAssessed) naParts.add(fsT("الثقب عند عمود طرفي/ركني غير مُقيَّم: اصطلاح إشارة نقل العزم غير محدد في نص SBC 304 المتاح", "punching at an edge/corner column is not assessed: the moment-transfer sign convention is not fixed in the supplied SBC 304 text"))
         val notAssessed = if (!knownFail && naParts.isNotEmpty()) fsT("غير مُقيَّم: ", "Not assessed: ") + naParts.joinToString("; ") else null
+
+        // The basis travels with the headline into the screen gauge and the report row, so the same number is printed
+        // under the same named basis in both. It names the member that governs; it does not label the set of checks
+        // that ran.
+        val utilizationBasis = "Governing: " + governingUtil.first
+        // Every member of the comparison, each with its own basis, so the headline can be audited from the page
+        // without opening the engine. The member that is kept out of the headline while it passes says why there.
+        // A check that cannot be formed at all is left out of the list rather than listed as a row without a number.
+        val punchCapacity = if (studsDesigned) punchRes.vsProvided else punchRes.vc
+        val flexureNote = if (flexUtil > 1.0)
+            fsT("الانحناء داخل النسبة المعروضة لأن As,req > As,prov", "flexure is in the headline because As,req > As,prov")
+        else
+            fsT("الانحناء خارج النسبة المعروضة: نسبة تسليح لا نسبة سعة", "flexure is not in the headline: it is a bar-fit ratio, not a capacity margin")
+        val punchPart = if (punchAssessed) String.format(
+            fsT("الثقب %.1f%% (Vu %.1f / السعة %.1f kN)؛ ", "punching %.1f%% (Vu %.1f / capacity %.1f kN); "),
+            punchUtil * 100, punchRes.vu, punchCapacity) else ""
+        // When the direct design method does not apply, the condition that stopped it is printed here with the members,
+        // so the numbers are never read as a DDM design of this panel.
+        val ddmPart = if (!applicable)
+            fsT(" (الطريقة التجريبية 8.10.2 غير منطبقة: ", " (the direct design method 8.10.2 does not apply: ") +
+                reasons.joinToString(", ") + ")" else ""
+        codeNotes.add(String.format(
+            fsT("أعضاء نسبة الاستغلال%s: %sالترخيم %.1f%% (%.2f / %.2f mm)؛ أدنى سماكة %.1f%% (%.0f / %.0f mm)؛ الانحناء %.1f%% (نسبة تسليح، As,req %.0f / As,prov %.0f mm2، %s)؛ %s؛ النسبة المعروضة %.1f%% (%s)",
+                "Utilisation members%s: %sdeflection %.1f%% (%.2f / %.2f mm); minimum thickness %.1f%% (%.0f / %.0f mm); flexure %.1f%% (bar fit, As,req %.0f / As,prov %.0f mm2, %s); %s; headline %.1f%% (%s)"),
+            ddmPart, punchPart,
+            deflUtil * 100, defl.live, defl.limit,
+            minThkUtil * 100, minThk, h,
+            flexUtil * 100, flexGovernReq, flexGovernProv, flexGovernLabel, flexureNote,
+            maxUtil * 100, utilizationBasis))
 
         val punchingReinf = if (punchAssessed && punchRes.needsReinforcement && punchRes.studDia > 0) {
             val n = ceil(punchRes.bo / (2.0 * punchRes.d)).toInt()
@@ -618,7 +671,8 @@ internal class FlatSlab318Core(
         } else null
 
         return FlatSlabResult(
-            isSafe = overallSafe, utilizationRatio = maxUtil, totalDeadLoad = dead, totalFactoredLoad = wu,
+            isSafe = overallSafe, utilizationRatio = maxUtil, utilizationBasis = utilizationBasis,
+            totalDeadLoad = dead, totalFactoredLoad = wu,
             panelMomentX = m0X, panelMomentY = m0Y,
             columnStripMomentPos = dirX.cP, columnStripMomentNeg = max(dirX.cNE, dirX.cNI),
             middleStripMomentPos = dirX.mP, middleStripMomentNeg = max(dirX.mNE, dirX.mNI),

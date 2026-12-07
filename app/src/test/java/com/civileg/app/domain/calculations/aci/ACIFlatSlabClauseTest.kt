@@ -105,4 +105,53 @@ class ACIFlatSlabClauseTest {
         assertFalse(check(r, "Min. Thickness").passed)
         assertNull(r.notAssessedReason)
     }
+
+    // ═══════════════════════════════════════════════════════════════
+    // Headline utilisation: a demand/capacity margin, not the bar fit
+    // ═══════════════════════════════════════════════════════════════
+
+    @Test
+    fun headline_isCapacityMargin_notTheBarFitRatio() {
+        // The bar-fit ratio on this panel is 1500/1508 = 0.995, just under 1.0 by construction, so it used to be the
+        // headline on every passing ACI/SBC panel. The headline is the largest demand/capacity member instead:
+        // punching 931.6/1033.7 = 0.901, with minimum thickness 212/250 = 0.850 behind it.
+        val r = engine.design(FlatSlabInput())
+        assertTrue(r.isSafe)
+        assertEquals(931.6 / 1033.7, r.utilizationRatio, 0.005)
+        assertEquals("Governing: punching shear", r.utilizationBasis)
+        val barFit = r.safetyChecks.first { it.name == "Col-strip bottom (X)" }.let { it.calculated / it.limit }
+        assertTrue("the bar-fit ratio stays above the headline", barFit > r.utilizationRatio)
+        assertTrue(
+            "every member must be printed with its own basis",
+            r.codeNotes.any { it.contains("As,req 1500 / As,prov 1508") && it.contains("(Governing: punching shear)") }
+        )
+        assertTrue(
+            "the note must say why flexure is out of the headline",
+            r.codeNotes.any { it.contains("flexure is not in the headline: it is a bar-fit ratio, not a capacity margin") }
+        )
+    }
+
+    @Test
+    fun headline_flexureJoinsTheComparisonWhenItFails() {
+        // 8 m panel, 200 mm, 20 kN/m2 live: As,req > As,prov, so the bar-fit ratio is a real fail and enters the same
+        // max. Punching is far larger here, which is the point: a flexure shortfall is never dropped, it competes.
+        val r = engine.design(FlatSlabInput(lx = 8000.0, ly = 8000.0, slabThickness = 200.0, liveLoad = 20.0))
+        assertFalse(r.isSafe)
+        assertTrue(r.utilizationBasis!!.endsWith("punching shear"))
+        assertTrue(r.codeNotes.any { it.contains("flexure is in the headline because As,req > As,prov") })
+    }
+
+    @Test
+    fun edgeColumn_basisNamesAMember_andTheNoteCarriesNoRowWithoutANumber() {
+        // Punching cannot be formed at an edge column, so it is not one of the members. The note lists the members
+        // that exist and the basis names the one that governs; it never carries a row that says a check is missing,
+        // and the panel is never a pass in that state.
+        val r = engine.design(FlatSlabInput(panelType = PanelType.EDGE))
+        assertFalse("an edge panel is never a pass while punching is not formed", r.isSafe)
+        assertFalse(r.utilizationBasis!!.startsWith("Largest assessed"))
+        assertTrue(r.utilizationBasis!!.startsWith("Governing: "))
+        val note = r.codeNotes.first { it.startsWith("Utilisation members:") }
+        assertFalse(note.contains("assessed", ignoreCase = true))
+        assertTrue(note.contains("deflection") && note.contains("minimum thickness") && note.contains("headline"))
+    }
 }
