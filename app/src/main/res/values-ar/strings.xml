@@ -1166,6 +1166,8 @@
     <string name="frame_start_two_story">بورتال دورين</string>
     <string name="frame_start_two_story_format">البحر %1$s م، الأدوار %2$s م و%3$s م، %4$s كN/م على الكمرات.</string>
     <string name="frame_start_use">إنشاء</string>
+    <string name="frame_export_csv">تصدير CSV</string>
+    <string name="frame_share_csv">مشاركة CSV</string>
 
 
     <string name="frame_dim_b_format">b = %d مم</string>

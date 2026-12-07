@@ -50,6 +50,8 @@ import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
+import com.civileg.app.domain.frameview.FrameResultCsv
+import com.civileg.app.domain.frameview.FrameResultViews
 import com.civileg.app.domain.frameview.FrameTemplates
 import com.civileg.app.domain.frameview.FrameViewType
 import com.civileg.app.viewmodel.DiagramType
@@ -223,6 +225,34 @@ fun FrameAnalysisScreen(
                                         withContext(Dispatchers.Main) { Toast.makeText(context, e.message, Toast.LENGTH_SHORT).show() }
                                     }
                                 }
+                },
+                onExportCsv = {
+                    val scope = pillScope
+                    val inputs = viewModel.getStoredInputs()
+                    val view = activeResultView
+                    scope.launch(Dispatchers.IO) {
+                        try {
+                            // The same values the screen prints, written by the same model the canvas reads.
+                            val csv = FrameResultCsv.of(
+                                FrameResultViews.build(inputs.result, view, members = inputs.members)
+                            )
+                            val file = java.io.File(context.cacheDir, "frames-${view.name.lowercase()}.csv")
+                            file.writeText(csv)
+                            withContext(Dispatchers.Main) {
+                                val uri = androidx.core.content.FileProvider.getUriForFile(
+                                    context, "${context.packageName}.provider", file
+                                )
+                                val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                    type = "text/csv"
+                                    putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                                    addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                }
+                                context.startActivity(Intent.createChooser(intent, context.getString(R.string.frame_share_csv)))
+                            }
+                        } catch (e: Exception) {
+                            withContext(Dispatchers.Main) { Toast.makeText(context, e.message, Toast.LENGTH_SHORT).show() }
+                        }
+                    }
                 }
             )
           }
@@ -1831,7 +1861,8 @@ private fun FramePillBar(
     onTemplatePortal: () -> Unit,
     onTemplateTwoStory: () -> Unit,
     onClearAll: () -> Unit,
-    onExportPdf: () -> Unit
+    onExportPdf: () -> Unit,
+    onExportCsv: () -> Unit
 ) {
     Surface(color = Color(0xFFE3F2FD)) {
         Row(
@@ -1886,6 +1917,11 @@ private fun FramePillBar(
                     onClick = onExportPdf,
                     label = { AppText(stringResource(R.string.frame_export_pdf), fontSize = 12.sp) },
                     leadingIcon = { Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp)) }
+                )
+                AssistChip(
+                    onClick = onExportCsv,
+                    label = { AppText(stringResource(R.string.frame_export_csv), fontSize = 12.sp) },
+                    leadingIcon = { Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp)) }
                 )
             }
         }

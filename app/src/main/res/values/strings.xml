@@ -1176,6 +1176,8 @@
     <string name="frame_start_two_story">Two-storey portal</string>
     <string name="frame_start_two_story_format">Span %1$s m, storeys %2$s m and %3$s m, %4$s kN/m on the beams.</string>
     <string name="frame_start_use">Create</string>
+    <string name="frame_export_csv">Export CSV</string>
+    <string name="frame_share_csv">Share CSV</string>
 
 
 
