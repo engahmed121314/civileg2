@@ -26,7 +26,9 @@ class BeamStirrupLegsWeightTest {
         )
         assertEquals(4, r.stirrups.numLegs)
         val n = max(5, (r.span / (r.stirrups.spacing / 1000.0)).roundToInt() + 1)
-        val expected = n * 3.220 * (PI / 4.0 * r.stirrups.diameter * r.stirrups.diameter) * 7850.0 / 1e6
+        // 3.360 m per stirrup: 2 x (520 + 520) + 2 x 520 + two 12 phi tails on a T10 (240 mm), the app's hook rule
+        // (ECP 203-2025 Table 4-7). The 3.220 m this pinned was the flat 100 mm hook allowance, now removed.
+        val expected = n * 3.360 * (PI / 4.0 * r.stirrups.diameter * r.stirrups.diameter) * 7850.0 / 1e6
         assertEquals(expected, r.stirrups.weightKg, expected * 1e-6)
         assertTrue(r.stirrups.weightKg > n * 2.180 * (PI / 4.0 * r.stirrups.diameter * r.stirrups.diameter) * 7850.0 / 1e6)
     }
