@@ -129,14 +129,14 @@ class ACITank : TankDesign {
         // 7. الكميات والتكلفة
         val wallThicknessM = wallThickness / 1000.0
         val baseThicknessM = baseThickness / 1000.0
-        val wallArea = if (isCircular) {
-            val radius = min(L, B) / 2.0
-            2 * PI * radius * H * wallThicknessM
-        } else {
-            2 * (L + B) * H * wallThicknessM
-        }
-        val baseArea = L * B * baseThicknessM
-        val concreteVolume = wallArea + baseArea
+        // Measured on the members that exist (TankConcrete): base slab on the outer footprint, walls as the outer
+        // envelope minus the inner void (the wall corner is counted once), and a roof slab where the tank is covered.
+        val members = com.civileg.app.domain.calculations.base.TankConcrete.of(
+            lengthM = L, widthM = B, heightM = H,
+            wallThicknessMm = wallThickness, baseThicknessMm = baseThickness,
+            isCircular = isCircular, hasRoof = isUnderground
+        )
+        val concreteVolume = members.totalM3
         val steelWeightKgPerM3 = DEFAULT_STEEL_RATIO_KG_M3
         val steelWeight = concreteVolume * steelWeightKgPerM3
         val cost = 0.0  // not priced: no verified unit rates; a cost exists only from user-entered prices
@@ -169,6 +169,11 @@ class ACITank : TankDesign {
             capacityM3 = capacityM3,
             concreteVolume = concreteVolume,
             steelWeight = steelWeight,
+            baseVolumeM3 = members.baseM3,
+            wallVolumeM3 = members.wallsM3,
+            roofVolumeM3 = members.roofM3,
+            roofThicknessMm = members.roofThicknessMm,
+            steelEstimateKg = steelWeight,
             cost = cost,
             isSafe = isSafe,
             pressure = maxPressure,

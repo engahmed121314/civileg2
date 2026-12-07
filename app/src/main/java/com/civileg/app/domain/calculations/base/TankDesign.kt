@@ -32,6 +32,18 @@ data class TankResult(
     val capacityM3: Double,
     val concreteVolume: Double,
     val steelWeight: Double,
+    /** Concrete by member, m3: the base slab, the walls (outer envelope minus the inner void), and a roof where the
+     *  tank is covered. 0 when the engine recorded no breakdown (a design saved before these fields existed). */
+    val baseVolumeM3: Double = 0.0,
+    val wallVolumeM3: Double = 0.0,
+    val roofVolumeM3: Double = 0.0,
+    /** Roof slab thickness, mm; 0 when the tank has no roof. The app uses the base thickness for it. */
+    val roofThicknessMm: Double = 0.0,
+    /** The 120 kg/m3 estimate the app printed as the quantity before the take-off, kept beside it as a record. */
+    val steelEstimateKg: Double = 0.0,
+    /** What the steel weight covers, when it does not cover every member (circular tanks). English twin of [steelBasisAr]. */
+    val steelBasisEn: String = "",
+    val steelBasisAr: String = "",
     val cost: Double,
     val isSafe: Boolean,
     val pressure: Double, // kN/m²
