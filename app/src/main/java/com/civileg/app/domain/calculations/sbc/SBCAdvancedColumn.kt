@@ -14,7 +14,7 @@ import kotlin.math.*
  *
  * يشمل:
  * - تحقيق النحافة (Slenderness) بمعاملات K معدلة للبناء السعودي
- * - متطلبات الأعمدة الزلزالية (SBC Section 21)
+ * - متطلبات الأعمدة الزلزالية (SBC 304-CR-18 الباب 18)
  * - منحنى التفاعل (P-M Interaction Diagram)
  * - الانحناء الثنائي المحور (Biaxial Bending)
  * - الاعتبارات البيئية (غطاء corrosive للمناطق الساحلية)
@@ -275,7 +275,7 @@ class SBCAdvancedColumn : ColumnDesign {
         codeNotes.add("φ = $phi (${if (isSpiral) "حلزوني" else "مربوط"})")
         codeNotes.add("الغطاء الخرساني = ${String.format("%.0f", cover)} mm")
         if (isSeismicZone) {
-            codeNotes.add("SBC 304 Section 21: متطلبات المنطقة الزلزالية مُطبقة")
+            codeNotes.add("SBC 304-CR-18 الباب 18: متطلبات العمود في المناطق الزلزالية مُطبقة")
         }
         codeNotes.add("السقف المتصل: ${connectedSlab.displayName}")
         if (hasCap) codeNotes.add("رأس عمود مُقدم — مقاومة قص اختراق محسنة")
@@ -323,11 +323,11 @@ class SBCAdvancedColumn : ColumnDesign {
     }
 
     // =========================================================================
-    // 2. متطلبات الأعمدة الزلزالية (SBC 304 Section 21)
+    // 2. متطلبات الأعمدة الزلزالية (SBC 304-CR-18 الباب 18)
     // =========================================================================
 
     /**
-     * فحص متطلبات العمود في المناطق الزلزالية حسب SBC 304 Section 21
+     * فحص متطلبات العمود في المناطق الزلزالية حسب SBC 304-CR-18 الباب 18
      * - أقل بُعد للعمود: 300mm
      * - Pu above 0.30 Ag fc' is a detailing trigger (18.7.5.2(f)), not a limit
      * - قيود وصل التراكب في مناطق المفصل اللدن
@@ -362,6 +362,25 @@ class SBCAdvancedColumn : ColumnDesign {
             codeNotes.add("SBC 304-CR-18 18.7.2.1(a): البُعد الأقل = ${String.format("%.0f", minDim)} mm ≥ ${String.format("%.0f", SBC_MIN_DIM_SEISMIC)} mm ✓")
         }
 
+        // 18.7.2.1(b): the ratio of the shortest cross-sectional dimension to the perpendicular one is at least 0.4.
+        // The ratio is only defined where the section has two dimensions; a circular or tubular section has 1.0 by
+        // geometry, and an L or T section needs a read of which dimensions the clause means, so neither is checked.
+        val perpendicularDim = when (columnType) {
+            is ColumnType.Rectangular -> maxOf(columnType.width, columnType.depth)
+            is ColumnType.Composite -> maxOf(columnType.concreteWidth, columnType.concreteDepth)
+            is ColumnType.Circular -> columnType.diameter
+            else -> 0.0
+        }
+        if (perpendicularDim > 0.0) {
+            val dimRatio = minDim / perpendicularDim
+            if (dimRatio < 0.4) {
+                warnings.add("⚠️ نسبة البُعد الأقل (${String.format("%.0f", minDim)} mm) إلى البُعد العمودي " +
+                        "(${String.format("%.0f", perpendicularDim)} mm) = ${String.format("%.2f", dimRatio)} أقل من 0.4 — SBC 304-CR-18 18.7.2.1(b)")
+            } else {
+                codeNotes.add("SBC 304-CR-18 18.7.2.1(b): ${String.format("%.2f", dimRatio)} ≥ 0.4 ✓")
+            }
+        }
+
         // Pu > 0.3 Ag fc' is not a limit the column fails. In 18.7.5.2(f) and Table 18.7.5.4 it is the point where
         // every perimeter bar needs hoop or seismic-hook support with hx not over 200 mm (rectilinear hoops) and where
         // the Table 18.7.5.4 rows that carry Pu apply. The number stays 0.30; only the wording changes.
@@ -375,7 +394,7 @@ class SBCAdvancedColumn : ColumnDesign {
         }
 
         // فح: نسبة التسليح الدنيا في المناطق الزلزالية
-        val minReinforcementRatio = 0.01 // 1% per SBC 21
+        val minReinforcementRatio = 0.01 // 1% per SBC 304-CR-18 18.7.4.1
         val minAst = minReinforcementRatio * Ag
         codeNotes.add("SBC 304-CR-18 18.7.4.1: longitudinal steel is at least 0.01 Ag (As >= ${String.format("%.0f", minAst)} mm2)")
 
@@ -393,7 +412,7 @@ class SBCAdvancedColumn : ColumnDesign {
     }
 
     /**
-     * تصميم حصر التسليح العرضي في المناطق الزلزالية حسب SBC 304 Section 21
+     * تصميم حصر التسليح العرضي في المناطق الزلزالية حسب SBC 304-CR-18 الباب 18
      *
      * - spacing in lo: 18.7.5.3; amount: Table 18.7.5.4; lo: 18.7.5.1; beyond lo: 18.7.5.5 (SBC 304-CR-18)
      *
@@ -1330,7 +1349,7 @@ class SBCAdvancedColumn : ColumnDesign {
 
         val ld = max(ldBasic, ldMin)
 
-        // في المناطق الزلزالية: SBC 21.7.5 / ACI 18.8.5.1
+        // في المناطق الزلزالية: SBC 304-CR-18 18.7.4.3
         // ld_seismic = 1.25 × ld (للأسياخ في الضغط في مناطق المفصل اللدن)
         return if (isSeismic) {
             max(ld * 1.25, 16.0 * barDiameter)
