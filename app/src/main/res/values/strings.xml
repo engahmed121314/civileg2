@@ -1665,6 +1665,7 @@
     <string name="tank_wall_reinforcement">Wall Steel</string>
     <string name="tank_base_reinforcement">Base Steel</string>
     <string name="tank_wall_horizontal">Wall Horizontal Steel</string>
+    <string name="tank_check_not_assessed_note">– the app does not judge this check: no acceptance limit is printed in the code text held</string>
 
     <!-- Converter -->
     <string name="converter_length">Length</string>
