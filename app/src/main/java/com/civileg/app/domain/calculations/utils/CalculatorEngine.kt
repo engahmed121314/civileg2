@@ -123,8 +123,6 @@ class CalculatorEngine @Inject constructor(
     enum class TankType(val displayNameAr: String, val displayNameEn: String) {
         RECTANGULAR_GROUND("مستطيل - سطحي", "Rectangular Ground"),
         CIRCULAR_GROUND("دائري - سطحي", "Circular Ground"),
-        RECTANGULAR_ELEVATED("مستطيل - علوي", "Rectangular Elevated"),
-        CIRCULAR_ELEVATED("دائري - علوي", "Circular Elevated"),
         UNDERGROUND("مستطيل - تحت الأرض", "Underground"),
         CIRCULAR_UNDERGROUND("دائري - تحت الأرض", "Circular Underground");
 
@@ -524,6 +522,12 @@ class CalculatorEngine @Inject constructor(
         /** Wall bars by direction (rectangular: vertical = main, horizontal = distribution; circular: horizontal = hoop). */
         val wallVerticalBar: ReinforcementBar = ReinforcementBar(),
         val wallHorizontalBar: ReinforcementBar = ReinforcementBar(),
+        /** Steel for the top face of the base slab where the engine designs one; empty when it designs a single layer. */
+        val baseTopBar: ReinforcementBar = ReinforcementBar(),
+        /** Base edge moment at the wall, kN.m/m, negative hogging; NaN when the engine records none. */
+        val baseEdgeMomentKNm: Double = Double.NaN,
+        /** Base midspan moment, kN.m/m, negative hogging; NaN when the engine records none. */
+        val baseMidspanMomentKNm: Double = Double.NaN,
         /** False when part of the tank is outside the sourced scope (NOT ASSESSED). [isSafe] = no supported check failed. */
         val codeAcceptanceComplete: Boolean = true,
         /** Engine warnings (display) and their English twin for the sheet; index-parallel, English twin empty when not migrated. */
@@ -3426,22 +3430,21 @@ class CalculatorEngine @Inject constructor(
         // (water depth = height - 300 mm freeboard). Sizing on the full height delivered less than requested.
         val waterDepthMm = max(100.0, height - 300.0)
         val planAreaM2 = capacity / (waterDepthMm / 1000.0)
-        val isCircularType = type == TankType.CIRCULAR_GROUND || type == TankType.CIRCULAR_ELEVATED ||
-            type == TankType.CIRCULAR_UNDERGROUND
+        val isCircularType = type == TankType.CIRCULAR_GROUND || type == TankType.CIRCULAR_UNDERGROUND
         val sideM = if (isCircularType) sqrt(4.0 * planAreaM2 / PI) else sqrt(planAreaM2)
         val sideMm = sideM * 1000.0
 
         val baseType = when(type) {
             TankType.CIRCULAR_GROUND -> com.civileg.app.domain.calculations.base.TankType.CIRCULAR_GROUND
-            TankType.CIRCULAR_ELEVATED -> com.civileg.app.domain.calculations.base.TankType.CIRCULAR_ELEVATED
             TankType.CIRCULAR_UNDERGROUND -> com.civileg.app.domain.calculations.base.TankType.CIRCULAR_UNDERGROUND
-            TankType.RECTANGULAR_ELEVATED -> com.civileg.app.domain.calculations.base.TankType.RECTANGULAR_ELEVATED
             TankType.UNDERGROUND -> com.civileg.app.domain.calculations.base.TankType.RECTANGULAR_UNDERGROUND
             else -> com.civileg.app.domain.calculations.base.TankType.RECTANGULAR_GROUND
         }
 
         val res = tankEngine.calculateTank(sideMm, sideMm, height, waterDepthMm, fcu, fy, baseType)
 
+        // Half of the app steel estimate, not a per-member take-off: nothing sums the designed bars for a tank, so the
+        // only steel number this page holds is the blanket ratio, and an equal split of it is a presentation choice.
         val wallBar = ReinforcementBar(
             numBars = res.wallReinforcement.numberOfBars,
             diameter = res.wallReinforcement.barDiameter.toInt().takeIf { it > 0 } ?: preferredDiameter,
@@ -3449,13 +3452,13 @@ class CalculatorEngine @Inject constructor(
             weightKg = res.steelWeight * 0.5
         )
 
-        val isCircularWall = type == TankType.CIRCULAR_GROUND || type == TankType.CIRCULAR_ELEVATED ||
-            type == TankType.CIRCULAR_UNDERGROUND
+        val isCircularWall = type == TankType.CIRCULAR_GROUND || type == TankType.CIRCULAR_UNDERGROUND
         // ReinforcementResult.tiesDiameter/tiesSpacing carry the other wall direction (rectangular: horizontal; circular: vertical)
         val tiesBar = ReinforcementBar(
             diameter = res.wallReinforcement.tiesDiameter.toInt().takeIf { it > 0 } ?: preferredDiameter,
             spacing = res.wallReinforcement.tiesSpacing.takeIf { it > 0 } ?: 200.0
         )
+        // The other half of the same estimate, for the same reason (see wallBar above).
         val baseBar = ReinforcementBar(
             numBars = res.baseReinforcement.numberOfBars,
             diameter = res.baseReinforcement.barDiameter.toInt().takeIf { it > 0 } ?: preferredDiameter,
@@ -3495,10 +3498,13 @@ class CalculatorEngine @Inject constructor(
             ),
             CalculationStep(
                 stepNumber = 3, title = "Wall Thickness",
-                formula = "t ≥ tmin (code crack/serviceability)",
-                formulaWithValues = "t = ${"%.0f".format(res.wallThickness)} mm, base = ${"%.0f".format(res.baseThickness)} mm",
+                // The ECP tank engine sizes the wall and base by an app rule with no located code clause, and this step prints
+                // which rule set the number: a rule applied but not admitted reads as a code rule on the sheet.
+                formula = res.thicknessRule.ifBlank { "t ≥ tmin (code crack/serviceability)" },
+                formulaWithValues = if (res.thicknessBasis.isNotBlank()) res.thicknessBasis
+                    else "t = ${"%.0f".format(res.wallThickness)} mm, base = ${"%.0f".format(res.baseThickness)} mm",
                 result = "${"%.0f".format(res.wallThickness)} mm", unit = "mm",
-                codeReference = ref
+                codeReference = if (res.thicknessRule.isNotBlank()) "APP RULE, NO CODE CLAUSE: THE WALL AND BASE THICKNESS COME FROM THE APP'S SIZING RULE, NOT FROM $ref." else ref
             ),
             CalculationStep(
                 stepNumber = 4, title = "Wall Reinforcement",
@@ -3546,6 +3552,11 @@ class CalculatorEngine @Inject constructor(
             coverMm = res.coverMm.takeIf { it > 0.0 } ?: 50.0,  // ECP: the one tank cover (Table 2-21 over Table 4-13); otherwise MIN_COVER of ACITank/SBCTank
             wallVerticalBar = if (isCircularWall) tiesBar else wallBar,
             wallHorizontalBar = if (isCircularWall) wallBar else tiesBar,
+            baseTopBar = res.baseTopReinforcement?.let {
+                ReinforcementBar(diameter = it.barDiameter.toInt(), spacing = it.spacing, numBars = 0)
+            } ?: ReinforcementBar(),
+            baseEdgeMomentKNm = res.baseEdgeMomentKNm,
+            baseMidspanMomentKNm = res.baseMidspanMomentKNm,
             warnings = res.warnings,
             warningsEn = res.warningsEn
         )

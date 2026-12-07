@@ -34,7 +34,21 @@ class SBCTank : TankDesign {
         // transverse (horizontal) 0.0020, longitudinal (vertical) 0.0012 of GROSS area;
         // fy<420 or bars >16mm: 0.0025 / 0.0015
         private const val FLUID_LOAD_FACTOR = 1.4
-        private const val DEFAULT_STEEL_RATIO_KG_M3 = 120.0
+        // The one app steel estimate for tanks, shared so the printed basis cannot drift from the number.
+        private const val DEFAULT_STEEL_RATIO_KG_M3 = TankSteelEstimate.KG_PER_M3
+        /** "max(H/12 = 250, 200) = 250 mm", plus ", rounded up to 225 mm" when the 25 mm step moved the number. */
+        private fun thicknessLine(rule: String, raw: Double, floor: Double, applied: Double): String {
+            val nominal = max(raw, floor)
+            val rounded = if (applied > nominal + 1e-9) ", rounded up to ${"%.0f".format(applied)} mm" else ""
+            return "max($rule = ${"%.0f".format(raw)}, ${"%.0f".format(floor)}) = ${"%.0f".format(nominal)} mm$rounded"
+        }
+
+        /** Which branch of the app rule set the thickness: the ratio rule, the minimum, or both the same. */
+        private fun thicknessGoverned(raw: Double, floor: Double, ruleName: String, floorName: String): String = when {
+            raw > floor + 1e-9 -> "the $ruleName governed"
+            raw < floor - 1e-9 -> "the $floorName governed"
+            else -> "the rule and the minimum give the same thickness"
+        }
     }
 
     override fun calculateTank(
@@ -60,7 +74,7 @@ class SBCTank : TankDesign {
         safetyChecks.add(TankSafetyCheck(
             "Code Scope", 0.0, 0.0, "-",
             false,
-            "NOT ASSESSED as a tank: SBC 304-CR-18 1.4.8 excludes tanks and reservoirs. The rows below are generic member checks, not a tank design; tank-specific rules (environmental min steel 0.20%, crack width 0.25 mm, fs limit min(0.6fy, 240), liquid-face cover, H/12 sizing) have no printed source in the supplied references",
+            "NOT ASSESSED as a tank: SBC 304-CR-18 1.4.8 excludes tanks and reservoirs. The rows below are generic member checks, not a tank design; tank-specific rules (environmental min steel 0.20%, crack width 0.25 mm, fs limit min(0.6fy, 240), liquid-face cover) have no printed source in the supplied references. The wall and base thicknesses come from an app rule this page applies, max(H/12, 200 mm) and max(B/10, 250 mm), not from an SBC 304 clause; the Wall Thickness step prints the rule and the branch that set the number",
             notAssessed = true
         ))
 
@@ -75,16 +89,24 @@ class SBCTank : TankDesign {
         // 1. السعة
         val capacityM3 = L * B * hW
 
-        // 2. سمك الجدران والقاعدة
-        val wallThickness = max(H / 12.0 * 1000, MIN_WALL_THICKNESS).let { ceil(it / 25.0) * 25.0 }
-        val baseThickness = max(B / 10.0 * 1000, MIN_BASE_THICKNESS).let { ceil(it / 25.0) * 25.0 }
+        // 2. سمك الجدران والقاعدة — an app rule, not an SBC 304 clause: no clause sizing a tank wall or base was located in
+        // the references held. The page prints the rule and the branch that set the number (see the Code Scope row).
+        val wallRaw = H / 12.0 * 1000
+        val baseRaw = B / 10.0 * 1000
+        val wallThickness = max(wallRaw, MIN_WALL_THICKNESS).let { ceil(it / 25.0) * 25.0 }
+        val baseThickness = max(baseRaw, MIN_BASE_THICKNESS).let { ceil(it / 25.0) * 25.0 }
+        val thicknessRule = "t_w = max(H/12, ${"%.0f".format(MIN_WALL_THICKNESS)} mm); t_f = max(B/10, ${"%.0f".format(MIN_BASE_THICKNESS)} mm)"
+        val thicknessBasis = "t_w = ${thicknessLine("H/12", wallRaw, MIN_WALL_THICKNESS, wallThickness)} " +
+            "(${thicknessGoverned(wallRaw, MIN_WALL_THICKNESS, "H/12 rule", "200 mm minimum")}); " +
+            "t_f = ${thicknessLine("B/10", baseRaw, MIN_BASE_THICKNESS, baseThickness)} " +
+            "(${thicknessGoverned(baseRaw, MIN_BASE_THICKNESS, "B/10 rule", "250 mm minimum")})"
 
         // 3. الضغط الهيدروستاتيكي
         val maxPressure = GAMMA_W * hW
 
         // 4. نوع الخزان
         val isCircular = type in listOf(TankType.CIRCULAR, TankType.CIRCULAR_GROUND,
-            TankType.CIRCULAR_ELEVATED, TankType.CIRCULAR_UNDERGROUND)
+            TankType.CIRCULAR_UNDERGROUND)
         val isUnderground = type in listOf(TankType.RECTANGULAR_UNDERGROUND, TankType.CIRCULAR_UNDERGROUND)
 
         // 5. تصميم الجدران
@@ -122,9 +144,9 @@ class SBCTank : TankDesign {
             val upliftForce = L * B * H * GAMMA_W
             upliftFS = tankWeight / upliftForce
             safetyChecks.add(TankSafetyCheck(
-                "Uplift Safety Factor", upliftFS, 1.25, "-",
-                upliftFS >= 1.25, "NOT ASSESSED: weight/buoyancy ratio computed (groundwater at the surface assumed); the 1.25 acceptance limit is an app value, not a located SBC 304 clause",
-                notAssessed = true, direction = CheckDirection.MINIMUM
+                "Uplift ratio (tank weight / buoyancy)", upliftFS, 0.0, "-", false,
+                "NOT ASSESSED: the ratio of tank weight to buoyancy is computed with groundwater at the surface; no uplift acceptance factor is printed in the code text held, so no pass or fail is claimed",
+                notAssessed = true
             ))
         }
 
@@ -134,6 +156,8 @@ class SBCTank : TankDesign {
         return TankResult(
             wallThickness = wallThickness,
             baseThickness = baseThickness,
+            thicknessRule = thicknessRule,
+            thicknessBasis = thicknessBasis,
             wallReinforcement = wallDesignResult,
             baseReinforcement = baseDesignResult,
             capacityM3 = capacityM3,
@@ -149,8 +173,6 @@ class SBCTank : TankDesign {
             structuralSystem = when (type) {
                 TankType.RECTANGULAR_GROUND -> "SBC 304-CR-18 (generic member checks; tanks excluded by 1.4.8, NOT ASSESSED): Ground Rectangular - Cantilever Wall"
                 TankType.CIRCULAR_GROUND -> "SBC 304-CR-18 (generic member checks; tanks excluded by 1.4.8, NOT ASSESSED): Ground Circular - Hoop Tension"
-                TankType.RECTANGULAR_ELEVATED -> "SBC 304-CR-18 (generic member checks; tanks excluded by 1.4.8, NOT ASSESSED): Elevated Rectangular"
-                TankType.CIRCULAR_ELEVATED -> "SBC 304-CR-18 (generic member checks; tanks excluded by 1.4.8, NOT ASSESSED): Elevated Circular"
                 TankType.RECTANGULAR_UNDERGROUND -> "SBC 304-CR-18 (generic member checks; tanks excluded by 1.4.8, NOT ASSESSED): Underground Rectangular"
                 TankType.CIRCULAR_UNDERGROUND -> "SBC 304-CR-18 (generic member checks; tanks excluded by 1.4.8, NOT ASSESSED): Underground Circular"
                 TankType.RECTANGULAR -> "SBC 304-CR-18 (generic member checks; tanks excluded by 1.4.8, NOT ASSESSED): Rectangular Tank"
@@ -163,7 +185,11 @@ class SBCTank : TankDesign {
                 "Leak test required before backfill"
             ),
             safetyChecks = safetyChecks,
-            warnings = warnList.map { it.display }, warningsEn = warnList.map { it.en }
+            warnings = warnList.map { it.display }, warningsEn = warnList.map { it.en },
+            // The depth calculations above already deduct MIN_COVER, but the result carried the field's 0.0 default,
+            // so the bar schedule was generated with cover 0 and InputGuard rejected it (cover must be 20..75).
+            // The cover the design used is the one the schedule must use.
+            coverMm = MIN_COVER
         )
     }
 

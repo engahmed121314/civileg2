@@ -42,6 +42,7 @@ import com.civileg.app.domain.calculations.utils.BoqEstimator
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.calculations.utils.CalculatorEngine.TankType
 import com.civileg.app.ui.compose.components.common.BbsTableCard
+import com.civileg.app.ui.compose.components.common.isArabicUi
 import com.civileg.app.ui.compose.components.common.BoqTableCard
 import com.civileg.app.ui.compose.components.common.CalculationStepsCard
 import com.civileg.app.ui.compose.components.drawings.InteractiveDrawingScreen
@@ -184,6 +185,9 @@ fun TankScreen(
         }
     ) { padding ->
         Box(modifier = Modifier.padding(padding)) {
+        // Read once here: the LazyColumn content lambda is a LazyListScope receiver, not a composable scope, so a
+        // composable call made directly in it (the refusal lines are built there) does not compile.
+        val isAr = isArabicUi()
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -305,6 +309,14 @@ fun TankScreen(
             }
 
             result?.let { res ->
+                // The bar schedule total, or null when this design issues no schedule (a circular base, or a base the
+                // engine records with one mat). The steel row, the BOQ line and the drawing strip read this one number,
+                // so the sheet cannot print two different weights.
+                // Plain Kotlin, no remember: this is the LazyColumn content lambda, which is a LazyListScope receiver
+                // and not a composable scope.
+                val bbsTotalKg = runCatching {
+                    BbsGenerator.generateTankBbs(mark = "T1", result = res, coverMm = res.coverMm)
+                }.getOrDefault(emptyList()).let { e -> e.sumOf { it.totalWeightKg }.takeIf { e.isNotEmpty() } }
                 item { SectionHeader(stringResource(R.string.tank_analysis_results), R.drawable.ic_calculator) }
                 item {
                     val tankNotes = ValidationNotes.of(validationReport)
@@ -416,9 +428,49 @@ fun TankScreen(
                             ResultRow(stringResource(R.string.tank_base_thickness), "${res.baseThickness.toInt()} mm")
                             ResultRow(stringResource(R.string.tank_max_water_pressure), "${"%.1f".format(res.waterPressure)} kN/m²")
                             ResultRow(stringResource(R.string.tank_wall_reinforcement), res.wallReinforcement.barString)
-                            ResultRow("Wall horizontal / أفقي", res.wallHorizontalBar.barString)
+                            ResultRow(stringResource(R.string.tank_wall_horizontal), res.wallHorizontalBar.barString)
+                            // The card printed the wall bars and nothing for the base, so the two numbers a code change
+                            // actually moves were the two it could not show. The base bar belongs beside the wall bar.
+                            ResultRow(stringResource(R.string.tank_base_reinforcement), res.baseReinforcement.barString)
+                            // Both base moments with their signs, so a reader can see which one the top mat was designed
+                            // for, and a one-line sentence that follows the number rather than fixed copy: where the model
+                            // returns no sagging moment the bottom mat is the item 2 minimum, and where it does the mat is
+                            // designed for it.
+                            if (!res.baseEdgeMomentKNm.isNaN() && !res.baseMidspanMomentKNm.isNaN()) {
+                                val hogging = stringResource(R.string.tank_base_moment_hogging)
+                                val sagging = stringResource(R.string.tank_base_moment_sagging)
+                                val momentText: (Double) -> String = { v ->
+                                    "${"%.2f".format(kotlin.math.abs(v))} kN·m/m (${if (v < 0.0) hogging else sagging})"
+                                }
+                                ResultRow(stringResource(R.string.tank_base_moment_edge), momentText(res.baseEdgeMomentKNm))
+                                ResultRow(stringResource(R.string.tank_base_moment_midspan), momentText(res.baseMidspanMomentKNm))
+                                AppText(
+                                    stringResource(
+                                        if (res.baseMidspanMomentKNm > 0.0) R.string.tank_base_bottom_designed_note
+                                        else R.string.tank_base_bottom_min_note
+                                    ),
+                                    fontSize = AppFontSize.Small,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                             ResultRow(stringResource(R.string.lbl_concrete_volume), "${"%.3f".format(res.concreteVolume)} m³")
-                            ResultRow(stringResource(R.string.lbl_steel_indicative), "${"%.1f".format(res.steelWeight)} kg")
+                            if (bbsTotalKg != null) {
+                                // The bars are the quantity: the schedule's total replaces the ratio estimate, and the
+                                // estimate stays on the page as a record of what the engine assumed.
+                                ResultRow(
+                                    stringResource(R.string.tank_steel_schedule_total),
+                                    "${"%.1f".format(bbsTotalKg)} kg"
+                                )
+                                ResultRow(
+                                    stringResource(R.string.tank_steel_estimate_retired),
+                                    "${"%.1f".format(res.steelWeight)} kg (${com.civileg.app.domain.calculations.base.TankSteelEstimate.KG_PER_M3.toInt()} kg/m³ x volume)"
+                                )
+                            } else {
+                                ResultRow(
+                                    stringResource(R.string.lbl_steel_indicative),
+                                    "${"%.1f".format(res.steelWeight)} kg (${com.civileg.app.domain.calculations.base.TankSteelEstimate.KG_PER_M3.toInt()} kg/m³ estimate)"
+                                )
+                            }
                         }
                     }
                 }
@@ -426,10 +478,55 @@ fun TankScreen(
                 if (res.calculationSteps.isNotEmpty()) {
                     item { CalculationStepsCard(res.calculationSteps, title = stringResource(R.string.tk_calc_steps)) }
 
-                    // Not issued: generator omits horizontal wall bars and the top base layer (unverified, incomplete).
-                    val bbsEntries = emptyList<com.civileg.app.domain.calculations.utils.BbsEntry>()
+                    // The tank bar schedule, from the bars the design chose and cut with the cover the design used.
+                    // A tank that issues no schedule prints the named reason in the table's place: an empty space on
+                    // the page reads as a finished sheet, and the PDF and the DXF print the same lines.
+                    val bbsEntries = runCatching {
+                        com.civileg.app.domain.calculations.utils.BbsGenerator.generateTankBbs(
+                            mark = "T1",
+                            result = res,
+                            coverMm = res.coverMm
+                        )
+                    }.getOrDefault(emptyList())
                     if (bbsEntries.isNotEmpty()) {
-                        item { BbsTableCard(bbsEntries, title = stringResource(R.string.tk_bbs_title)) }
+                        item {
+                            BbsTableCard(
+                                bbsEntries,
+                                title = stringResource(R.string.tk_bbs_title),
+                                notes = com.civileg.app.domain.calculations.utils.BbsGenerator.tankBbsNotes(res, isAr)
+                            )
+                        }
+                    } else {
+                        val refusal = com.civileg.app.domain.calculations.utils.BbsGenerator
+                            .tankBbsRefusalNotes(res, isAr)
+                        if (refusal.isNotEmpty()) {
+                            item {
+                                Card(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                                    colors = CardDefaults.cardColors(
+                                        containerColor = MaterialTheme.colorScheme.errorContainer
+                                    )
+                                ) {
+                                    Column(modifier = Modifier.padding(12.dp)) {
+                                        AppText(
+                                            text = stringResource(R.string.tk_bbs_refused_title),
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onErrorContainer
+                                        )
+                                        refusal.forEach { line ->
+                                            AppText(
+                                                text = line,
+                                                fontSize = 12.sp,
+                                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                                modifier = Modifier.padding(top = 6.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
 
                     val boqRows = runCatching {
@@ -437,6 +534,8 @@ fun TankScreen(
                             res.concreteVolume, res.steelWeight, res.length, res.width, res.height,
                             "T1", viewModel.excavationDepthM, viewModel.blindingThicknessM,
                         isCircular = res.type.name.contains("CIRCULAR"),
+                            // The BOQ steel line is the schedule's total when one is issued, so BOQ and schedule agree.
+                            scheduleSteelKg = bbsTotalKg,
                             waterproofingAreaM2 = if (res.type.name.contains("UNDERGROUND")) {
                                 BoqEstimator.tankWaterproofingArea(
                                     isCircular = res.type.name.contains("CIRCULAR"),
@@ -464,27 +563,54 @@ fun TankScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
-                                // Only computed checks are listed: a check with an incomplete basis has no row here.
-                                res.safetyChecks.filter { !it.notAssessed }.forEach { check ->
+                                // Every check the engine returns is listed, including the ones it declined to judge: a
+                                // verdict with the declined check hidden is the same hedge as a verdict it did not earn.
+                                res.safetyChecks.forEach { check ->
                                     Row(
                                         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         AppText(
-                                            if (check.isSafe) "✓" else "✗",
-                                            color = if (check.isSafe) Color(0xFF2E7D32) else Color(0xFFC62828),
+                                            when {
+                                                check.notAssessed -> "–"
+                                                check.isSafe -> "✓"
+                                                else -> "✗"
+                                            },
+                                            color = when {
+                                                check.notAssessed -> MaterialTheme.colorScheme.onSurfaceVariant
+                                                check.isSafe -> Color(0xFF2E7D32)
+                                                else -> Color(0xFFC62828)
+                                            },
                                             fontWeight = FontWeight.Bold,
                                             fontSize = AppFontSize.Body
                                         )
                                         Spacer(modifier = Modifier.width(12.dp))
                                         AppText(localizedCheckName(check.name), modifier = Modifier.weight(1f).padding(end = 12.dp), fontSize = AppFontSize.Medium)
+                                        // A declined check has no acceptance limit to show, so it prints the value alone
+                                        // rather than a placeholder limit beside a verdict it never reached.
                                         AppText(
-                                            "\u2066${"%.2f".format(check.value)} / ${"%.2f".format(check.limit)} ${check.unit}\u2069",
+                                            if (check.notAssessed) {
+                                                "\u2066${"%.2f".format(check.value)}\u2069"
+                                            } else {
+                                                "\u2066${"%.2f".format(check.value)} / ${"%.2f".format(check.limit)} ${check.unit}\u2069"
+                                            },
                                             fontSize = AppFontSize.Small,
                                             fontWeight = FontWeight.Bold,
-                                            color = if (check.isSafe) Color(0xFF2E7D32) else Color.Red
+                                            color = when {
+                                                check.notAssessed -> MaterialTheme.colorScheme.onSurfaceVariant
+                                                check.isSafe -> Color(0xFF2E7D32)
+                                                else -> Color.Red
+                                            }
                                         )
                                     }
+                                }
+                                if (res.safetyChecks.any { it.notAssessed }) {
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    AppText(
+                                        stringResource(R.string.tank_check_not_assessed_note),
+                                        fontSize = AppFontSize.Small,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                 }
                             }
                         }
@@ -574,7 +700,7 @@ fun TankScreen(
                                 horizontalRebarSpacing = res.wallHorizontalBar.spacing.toDouble(),
                                 foundationDepth = 0.0, // the old 0.3H soil depth was an invented value the engine never uses
                                 viewMode = selectedViewMode,
-                                resultSummary = tankDrawingSummary(res),
+                                resultSummary = tankDrawingSummary(res, bbsTotalKg),
                                 designCode = res.code,
                                 modifier = Modifier.fillMaxWidth()
                             )
@@ -587,6 +713,11 @@ fun TankScreen(
         }
         // PDF drawing capture area (invisible, renders at viewMode=0)
         result?.let { res ->
+            val bbsTotalKg = remember(res) {
+                runCatching {
+                    BbsGenerator.generateTankBbs(mark = "T1", result = res, coverMm = res.coverMm)
+                }.getOrDefault(emptyList()).let { e -> e.sumOf { it.totalWeightKg }.takeIf { e.isNotEmpty() } }
+            }
             ComposeDrawingCaptureUtil.DrawingCaptureArea(
                 captureLayer = pdfCaptureLayer,
                 widthPx = screenWidthPx,
@@ -607,7 +738,7 @@ fun TankScreen(
                         horizontalRebarSpacing = res.wallHorizontalBar.spacing.toDouble(),
                         foundationDepth = 0.0, // the old 0.3H soil depth was an invented value the engine never uses
                         viewMode = 0,
-                        resultSummary = tankDrawingSummary(res),
+                        resultSummary = tankDrawingSummary(res, bbsTotalKg),
                                 designCode = res.code,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -752,21 +883,18 @@ private fun ResultRow(label: String, value: String) {
 /** The shape of a tank type, for the shape chips. */
 internal fun isCircularTank(type: CalculatorEngine.TankType): Boolean =
     type == CalculatorEngine.TankType.CIRCULAR_GROUND ||
-        type == CalculatorEngine.TankType.CIRCULAR_UNDERGROUND ||
-        type == CalculatorEngine.TankType.CIRCULAR_ELEVATED
+        type == CalculatorEngine.TankType.CIRCULAR_UNDERGROUND
 
 /** The same tank on the ground: the underground switch going off must not change the shape the user chose. */
 internal fun groundTypeOf(type: CalculatorEngine.TankType): CalculatorEngine.TankType = when (type) {
     CalculatorEngine.TankType.CIRCULAR_GROUND,
-    CalculatorEngine.TankType.CIRCULAR_UNDERGROUND,
-    CalculatorEngine.TankType.CIRCULAR_ELEVATED -> CalculatorEngine.TankType.CIRCULAR_GROUND
+    CalculatorEngine.TankType.CIRCULAR_UNDERGROUND -> CalculatorEngine.TankType.CIRCULAR_GROUND
     else -> CalculatorEngine.TankType.RECTANGULAR_GROUND
 }
 
 /** The same tank underground: the switch going on must not change the shape the user chose. */
 internal fun undergroundTypeOf(type: CalculatorEngine.TankType): CalculatorEngine.TankType = when (type) {
     CalculatorEngine.TankType.CIRCULAR_GROUND,
-    CalculatorEngine.TankType.CIRCULAR_UNDERGROUND,
-    CalculatorEngine.TankType.CIRCULAR_ELEVATED -> CalculatorEngine.TankType.CIRCULAR_UNDERGROUND
+    CalculatorEngine.TankType.CIRCULAR_UNDERGROUND -> CalculatorEngine.TankType.CIRCULAR_UNDERGROUND
     else -> CalculatorEngine.TankType.UNDERGROUND
 }

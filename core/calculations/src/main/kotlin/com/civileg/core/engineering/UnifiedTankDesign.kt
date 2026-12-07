@@ -9,7 +9,6 @@ import kotlin.math.*
 
 enum class TankType {
     RECTANGULAR_GROUND, CIRCULAR_GROUND,
-    RECTANGULAR_ELEVATED, CIRCULAR_ELEVATED,
     RECTANGULAR_UNDERGROUND, CIRCULAR_UNDERGROUND,
     RECTANGULAR, CIRCULAR
 }
@@ -88,7 +87,7 @@ class UnifiedTankDesign(
         val hW = waterDepthMm / 1000.0
 
         val isCircular = type == TankType.CIRCULAR || type == TankType.CIRCULAR_GROUND ||
-                type == TankType.CIRCULAR_ELEVATED || type == TankType.CIRCULAR_UNDERGROUND
+                type == TankType.CIRCULAR_UNDERGROUND
         val isUnderground = type == TankType.RECTANGULAR_UNDERGROUND || type == TankType.CIRCULAR_UNDERGROUND
 
         val capacityM3 = L * B * hW

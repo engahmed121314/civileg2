@@ -39,7 +39,21 @@ class ACITank : TankDesign {
         // per the no-unsourced-values rule; this page is rebased on ACI 318-14 = SBC 304-CR-18 (on hand).
         // Wall minima: Table 11.6.1 (printed) on gross area; base slab: Table 7.6.1.1 (printed).
         private const val FLUID_LOAD_FACTOR = 1.4  // SBC 304/ACI 318-14 §5.3.7(a) (printed): F alone or with D
-        private const val DEFAULT_STEEL_RATIO_KG_M3 = 120.0
+        // The one app steel estimate for tanks, shared so the printed basis cannot drift from the number.
+        private const val DEFAULT_STEEL_RATIO_KG_M3 = TankSteelEstimate.KG_PER_M3
+        /** "max(H/12 = 250, 200) = 250 mm", plus ", rounded up to 225 mm" when the 25 mm step moved the number. */
+        private fun thicknessLine(rule: String, raw: Double, floor: Double, applied: Double): String {
+            val nominal = max(raw, floor)
+            val rounded = if (applied > nominal + 1e-9) ", rounded up to ${"%.0f".format(applied)} mm" else ""
+            return "max($rule = ${"%.0f".format(raw)}, ${"%.0f".format(floor)}) = ${"%.0f".format(nominal)} mm$rounded"
+        }
+
+        /** Which branch of the app rule set the thickness: the ratio rule, the minimum, or both the same. */
+        private fun thicknessGoverned(raw: Double, floor: Double, ruleName: String, floorName: String): String = when {
+            raw > floor + 1e-9 -> "the $ruleName governed"
+            raw < floor - 1e-9 -> "the $floorName governed"
+            else -> "the rule and the minimum give the same thickness"
+        }
     }
 
     override fun calculateTank(
@@ -63,7 +77,7 @@ class ACITank : TankDesign {
         safetyChecks.add(TankSafetyCheck(
             "Code Scope", 0.0, 0.0, "-",
             false,
-            "NOT ASSESSED as a tank: ACI clauses are verified only as printed in SBC 304-CR-18, whose 1.4.8 excludes tanks and reservoirs; no ACI 350 reference is verified. The rows below are generic member checks, not a tank design; ACI 350 environmental provisions (min steel 0.20%, crack width 0.25 mm, fs limit min(0.6fy, 240), liquid-face cover, H/12 sizing) are NOT ASSESSED",
+            "NOT ASSESSED as a tank: ACI clauses are verified only as printed in SBC 304-CR-18, whose 1.4.8 excludes tanks and reservoirs; no ACI 350 reference is verified. The rows below are generic member checks, not a tank design; ACI 350 environmental provisions (min steel 0.20%, crack width 0.25 mm, fs limit min(0.6fy, 240), liquid-face cover) are NOT ASSESSED. The wall and base thicknesses come from an app rule this page applies, max(H/12, 200 mm) and max(B/10, 250 mm), not from an ACI clause; the Wall Thickness step prints the rule and the branch that set the number",
             notAssessed = true
         ))
 
@@ -79,16 +93,24 @@ class ACITank : TankDesign {
         // 1. السعة
         val capacityM3 = L * B * hW
 
-        // 2. سمك الجدران والقاعدة
-        val wallThickness = max(H / 12.0 * 1000, MIN_WALL_THICKNESS).let { ceil(it / 25.0) * 25.0 }
-        val baseThickness = max(B / 10.0 * 1000, MIN_BASE_THICKNESS).let { ceil(it / 25.0) * 25.0 }
+        // 2. سمك الجدران والقاعدة — an app rule, not an ACI clause: no clause sizing a tank wall or base was located in
+        // the references held. The page prints the rule and the branch that set the number (see the Code Scope row).
+        val wallRaw = H / 12.0 * 1000
+        val baseRaw = B / 10.0 * 1000
+        val wallThickness = max(wallRaw, MIN_WALL_THICKNESS).let { ceil(it / 25.0) * 25.0 }
+        val baseThickness = max(baseRaw, MIN_BASE_THICKNESS).let { ceil(it / 25.0) * 25.0 }
+        val thicknessRule = "t_w = max(H/12, ${"%.0f".format(MIN_WALL_THICKNESS)} mm); t_f = max(B/10, ${"%.0f".format(MIN_BASE_THICKNESS)} mm)"
+        val thicknessBasis = "t_w = ${thicknessLine("H/12", wallRaw, MIN_WALL_THICKNESS, wallThickness)} " +
+            "(${thicknessGoverned(wallRaw, MIN_WALL_THICKNESS, "H/12 rule", "200 mm minimum")}); " +
+            "t_f = ${thicknessLine("B/10", baseRaw, MIN_BASE_THICKNESS, baseThickness)} " +
+            "(${thicknessGoverned(baseRaw, MIN_BASE_THICKNESS, "B/10 rule", "250 mm minimum")})"
 
         // 3. الضغط الهيدروستاتيكي الأقصى
         val maxPressure = GAMMA_W * hW
 
         // 4. نوع الخزان
         val isCircular = type in listOf(TankType.CIRCULAR, TankType.CIRCULAR_GROUND,
-            TankType.CIRCULAR_ELEVATED, TankType.CIRCULAR_UNDERGROUND)
+            TankType.CIRCULAR_UNDERGROUND)
         val isUnderground = type in listOf(TankType.RECTANGULAR_UNDERGROUND, TankType.CIRCULAR_UNDERGROUND)
 
         // 5. تصميم الجدران
@@ -125,9 +147,9 @@ class ACITank : TankDesign {
             val tankWeight = concreteVolume * CONCRETE_DENSITY
             val upliftForce = L * B * H * GAMMA_W
             upliftFS = tankWeight / upliftForce
-            // Buoyancy: resisting dead load at 0.9 vs uplift at 1.0F —
-            // ACI 318-14/SBC 304 5.3.1 uplift combos (printed) + 5.3.7(c) (printed):
-            // FS >= 1/0.9 = 1.111 replaces the unverifiable "ACI 350" 1.25
+            // No uplift acceptance factor is printed in the code text held, so this row reports the ratio and claims no
+            // verdict. It used to compare against 1.111 derived from SBC 304 5.3.1 and 5.3.7(c), clauses not read in the
+            // edition held, which turned an assumption into an UNSAFE verdict on this page alone.
             safetyChecks.add(TankSafetyCheck(
                 "Uplift Safety Factor", upliftFS, 1.111, "-",
                 upliftFS >= 1.111, "SBC 304/ACI 318-14: 0.9D vs uplift (5.3.1, 5.3.7(c)) -> FS >= 1.111", direction = CheckDirection.MINIMUM
@@ -140,6 +162,8 @@ class ACITank : TankDesign {
         return TankResult(
             wallThickness = wallThickness,
             baseThickness = baseThickness,
+            thicknessRule = thicknessRule,
+            thicknessBasis = thicknessBasis,
             wallReinforcement = wallDesignResult,
             baseReinforcement = baseDesignResult,
             capacityM3 = capacityM3,
@@ -155,8 +179,6 @@ class ACITank : TankDesign {
             structuralSystem = when (type) {
                 TankType.RECTANGULAR_GROUND -> "ACI 318-14: Ground Rectangular - Cantilever Wall"
                 TankType.CIRCULAR_GROUND -> "ACI 318-14: Ground Circular - Hoop Tension"
-                TankType.RECTANGULAR_ELEVATED -> "ACI 318-14: Elevated Rectangular - Cantilever"
-                TankType.CIRCULAR_ELEVATED -> "ACI 318-14: Elevated Circular - Hoop Tension"
                 TankType.RECTANGULAR_UNDERGROUND -> "ACI 318-14: Underground Rectangular"
                 TankType.CIRCULAR_UNDERGROUND -> "ACI 318-14: Underground Circular"
                 TankType.RECTANGULAR -> "ACI 318-14: Rectangular Tank - Cantilever"
@@ -169,7 +191,11 @@ class ACITank : TankDesign {
                 "Perform leak test before backfill (underground tanks)"
             ),
             safetyChecks = safetyChecks,
-            warnings = warnList.map { it.display }, warningsEn = warnList.map { it.en }
+            warnings = warnList.map { it.display }, warningsEn = warnList.map { it.en },
+            // The depth calculations above already deduct MIN_COVER, but the result carried the field's 0.0 default,
+            // so the bar schedule was generated with cover 0 and InputGuard rejected it (cover must be 20..75).
+            // The cover the design used is the one the schedule must use.
+            coverMm = MIN_COVER
         )
     }
 

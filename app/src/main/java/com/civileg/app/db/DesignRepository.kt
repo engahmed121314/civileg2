@@ -197,7 +197,14 @@ class DesignRepository @Inject constructor(
         stairDao.insertStair(stair)
     }
 
-    suspend fun saveTankDesign(projectId: Long, name: String, result: CalculatorEngine.TankResult) {
+    suspend fun saveTankDesign(
+        projectId: Long,
+        name: String,
+        result: CalculatorEngine.TankResult,
+        // The bar schedule's total, when this design issues one. The saved steel is then that total, the same figure
+        // the page, the PDF and the DXF print; without it the record keeps the engine's ratio estimate.
+        scheduleSteelKg: Double? = null
+    ) {
         // TankResult already contains fcu, fy directly
         val inputData = JSONObject().apply {
             put("fcu", result.fcu)
@@ -208,13 +215,23 @@ class DesignRepository @Inject constructor(
             put("wallThickness", result.wallThickness)
             put("baseThickness", result.baseThickness)
             put("verdict", result.safetyCheck)   // SAFE / UNSAFE / NOT ASSESSED; read by Design.tankAssessment()
-            // Records saved before this flag carry a steel/cost figure of unknown basis. From here on the steel is a
-            // fixed kg/m3 ratio times concrete volume (not designed bars) and the cost uses fixed prices with no
-            // currency or date, so neither is a designed quantity or a current price.
-            put("steelBasis", "indicative_ratio_not_designed_bars")
+            // The saved steel is the figure the sheet prints, and this names its basis: the bar schedule's total when
+            // one is issued, the engine's fixed kg/m3 ratio times concrete volume (not designed bars) when it is not.
+            // Records saved before this flag carry a steel figure of unknown basis. Cost uses fixed prices with no
+            // currency or date, so it is not a current price.
+            put("steelBasis", if (scheduleSteelKg != null) "designed_bars_schedule" else "indicative_ratio_not_designed_bars")
             put("costBasis", "unavailable_fixed_unit_prices_no_basis")
         }.toString()
-        saveGeneralDesign(projectId, DesignType.WATER_TANK, name, result.isSafe && result.codeAcceptanceComplete, result.utilizationRatio, result.concreteVolume, result.steelWeight, result.cost, result, result.code.displayName, inputData)
+        // The stored blob is no longer the raw engine output: its steel is the figure the sheet prints and it names the
+        // basis, so a reader of the blob and a reader of the steelWeight column see one number and one source.
+        val storedResult = com.google.gson.JsonParser.parseString(gson.toJson(result)).asJsonObject.apply {
+            addProperty("steelWeight", scheduleSteelKg ?: result.steelWeight)
+            addProperty("steelBasis", if (scheduleSteelKg != null) "designed_bars_schedule" else "indicative_ratio_not_designed_bars")
+            // What the engine itself estimated, kept so a reloaded design can still show the estimate it was compared
+            // against, instead of reading the schedule's total back as if it were the engine's own number.
+            addProperty("engineEstimateKg", result.steelWeight)
+        }
+        saveGeneralDesign(projectId, DesignType.WATER_TANK, name, result.isSafe && result.codeAcceptanceComplete, result.utilizationRatio, result.concreteVolume, scheduleSteelKg ?: result.steelWeight, result.cost, storedResult, result.code.displayName, inputData)
         
         val tank = Tank(
             projectId = projectId, length = result.length, width = result.width, height = result.height,
