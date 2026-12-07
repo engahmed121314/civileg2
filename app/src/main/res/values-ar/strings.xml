@@ -2638,7 +2638,7 @@
     <string name="column_assumptions_title">افتراضات العمود المائل</string>
     <string name="column_assumption_1">لا يوجد في الكود بند للعمود المائل. الفصل 6 يعالج العمود الرأسي (6-4-4، 6-4-5، 6-4-5-1) ولا يذكر محورًا مائلًا. وكل ما يلي هذا السطر قراءة تفسيرية وليس نص الكود.</string>
     <string name="column_assumption_2">يُصمَّم القطاع لقوة الضغط المحورية N والعزم M ببنود الأعمدة الرأسية في الفصل 6، مطبَّقة على القوى المؤثرة في قطاع عمودي على محور العنصر. افتراض: تطبيق بنود العمود الرأسي على عنصر مائل.</string>
-    <string name="column_assumption_3">القص في القطاع هو القوة الأفقية عند القمة مضروبة في cos(theta)، مضافًا إليها N مضروبة في sin(theta) من الحمل الرأسي، ويُجمَعان في قوة واحدة قبل حساب q_u. افتراض: جمع المركبتين في قوة واحدة؛ البند 4-2-4-1-1 يعرّف قوة القص بأنها أكبر قص في القطاع ولا يعالج مركبتين. والقص المأخوذ من تحليل الإطار عمودي أصلًا على محور العنصر ولا تُضاف إليه أي مركبة.</string>
+    <string name="column_assumption_3">القص في القطاع هو القوة الأفقية عند القمة مضروبة في cos(theta)، مضافًا إليها N مضروبة في sin(theta) من الحمل الرأسي، ويُجمَعان في قوة واحدة قبل حساب q_u. افتراض: جمع المركبتين في قوة واحدة؛ البند 4-2-2-1-1 يعرّف قوة القص بأنها أكبر قص في القطاع ولا يعالج مركبتين. والقص المأخوذ من تحليل الإطار عمودي أصلًا على محور العنصر ولا تُضاف إليه أي مركبة.</string>
     <string name="column_assumption_4">يُؤخذ الطول الفعّال He على امتداد محور العنصر. افتراض: البند 6-4-5-1 يعرّف Ho بأنه الارتفاع الصافي بين العناصر المقيّدة لعمود رأسي ويسكت عن المحور المائل، فـ Ho هنا هو طول المحور وليس الارتفاع الصافي الرأسي.</string>
     <string name="column_assumption_5">تُقيَّم النحافة في اتجاه الميل. أما He في الاتجاه الثاني فليس مثبتًا بالكود ولا بأي مرجع تم الوصول إليه، ولذلك لا يُفترض مساويًا للأول.</string>
     <string name="column_assumption_6">لا يُسمح بوصلات التراكب في العمود المائل: الأسياخ كاملة الطول. اشتراط المشروع، وليس بندًا من الكود.</string>
@@ -2646,17 +2646,17 @@
     <string name="column_inclination_row">الميل عن الرأسي</string>
     <string name="column_axis_length_row">طول العنصر على محوره</string>
     <string name="column_shear_on_axis_row">القص من الحمل الرأسي</string>
-    <string name="column_shear_not_designed">غير مصمم: الكانات الموضحة أدناه ليست ناتجة عن هذا القص. يحكم البند 4-2-4 حالة حد المقاومة القصوى في القص، مع معامل الضغط المحوري δc بالمعادلة [4-31].</string>
+    <string name="column_shear_not_designed">غير مصمم: الكانات الموضحة أدناه ليست ناتجة عن هذا القص. يحكم البند 4-2-2-1 حالة حد المقاومة القصوى في القص، مع معامل الضغط المحوري δc بالمعادلة [4-31].</string>
     <string name="column_stirrups_not_shear_designed">الكانات - من قواعد الأعمدة، وليست من القص أعلاه</string>
     <string name="column_shear_q_u">q_u = Q_u/(b·d) [4-24]</string>
     <string name="column_shear_q_cu">q_cu للخرسانة مع معامل الضغط [4-30، 4-31]</string>
     <string name="column_shear_q_su">q_su التي يحملها التسليح [4-33]</string>
     <string name="column_shear_ast_s">A_st/s المطلوبة [4-34، 4-40]</string>
     <string name="column_shear_verdict">حكم القص</string>
-    <string name="column_shear_verdict_concrete">الخرسانة وحدها تحمل القص؛ كانات الحد الأدنى وفق 4-2-4-1-6</string>
+    <string name="column_shear_verdict_concrete">الخرسانة وحدها تحمل القص؛ كانات الحد الأدنى وفق 4-2-2-1-6</string>
     <string name="column_shear_verdict_reinforcement">مطلوب تسليح قص</string>
     <string name="column_shear_verdict_inadequate">القطاع غير كاف لهذا القص [4-27]</string>
-    <string name="column_shear_design_basis">البند 4-2-4 كما هو مكتوب: q_u [4-24]، q_umax [4-27]، q_cu [4-30] مضروبة في معامل الضغط δc بالمعادلة [4-31]، q_su [4-33]، A_st/s [4-34]، μ_min [4-40]. البند 4-2-4 مكتوب للكمرات، ومركبتا القص على القطاع مجموعتان معًا لأن الكود لا ينص على العمود المائل، وليس لأنه يقول ذلك.</string>
+    <string name="column_shear_design_basis">البند 4-2-2-1 كما هو مكتوب: q_u [4-24]، q_umax [4-27]، q_cu [4-30] مضروبة في معامل الضغط δc بالمعادلة [4-31]، q_su [4-33]، A_st/s [4-34]، μ_min [4-40]. البند 4-2-2-1 مكتوب للكمرات، ومركبتا القص على القطاع مجموعتان معًا لأن الكود لا ينص على العمود المائل، وليس لأنه يقول ذلك.</string>
     <string name="column_detailing_l0">طول المنطقة الحرجة L0 عند كل نهاية [6-8-1-3 (و)]</string>
     <string name="column_detailing_l0_basis">يحكم L0</string>
     <string name="column_detailing_basis_ho_six">Ho/6 = %1$s مم</string>
