@@ -185,7 +185,11 @@ class SBCTank : TankDesign {
                 "Leak test required before backfill"
             ),
             safetyChecks = safetyChecks,
-            warnings = warnList.map { it.display }, warningsEn = warnList.map { it.en }
+            warnings = warnList.map { it.display }, warningsEn = warnList.map { it.en },
+            // The depth calculations above already deduct MIN_COVER, but the result carried the field's 0.0 default,
+            // so the bar schedule was generated with cover 0 and InputGuard rejected it (cover must be 20..75).
+            // The cover the design used is the one the schedule must use.
+            coverMm = MIN_COVER
         )
     }
 
