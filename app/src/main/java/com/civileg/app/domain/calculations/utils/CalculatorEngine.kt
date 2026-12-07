@@ -1525,7 +1525,12 @@ class CalculatorEngine @Inject constructor(
         val reinforcementRatio = res.astProvided / grossArea            // fraction
         val reinforcementPercent = reinforcementRatio * 100.0            // %
         val minReinforcement = engine.getMinReinforcementRatio() * grossArea
-        val maxReinforcement = engine.getMaxReinforcementRatio() * grossArea
+        // SBC 304-CR-18 18.7.4.1: a column of a special moment frame carries at most 0.06 Ag; 10.6.1.1 gives 0.08 Ag
+        // for every other column. The seismic switch on this page is what selects the special moment frame branch
+        // (it already selects 18.7.4.3 for the lap), and only for SBC: the 0.06 Ag text was read in SBC 304-CR-18 alone.
+        val specialMomentFrameColumn = isSeismic && domainCode == DesignCode.SBC
+        val maxReinforcementRatio = if (specialMomentFrameColumn) 0.06 else engine.getMaxReinforcementRatio()
+        val maxReinforcement = maxReinforcementRatio * grossArea
         val ratioSafe = res.astProvided >= minReinforcement - 1e-6 &&
             res.astProvided <= maxReinforcement + 1e-6
         val axialSafe = axialAssessed && puDesign <= axialCapacity + 1e-6
@@ -1656,7 +1661,11 @@ class CalculatorEngine @Inject constructor(
             else if (!codeConfirmed) add(codeGateNote)
             if (!momentReview.assessed) add("No biaxial moment verdict is reported: the section has no computed moment capacity to compare the demand against.")
             if (!momentSafe) add("Biaxial moment demand exceeds the section capacity — increase the section or reinforcement")
-            if (!ratioSafe) add("Reinforcement ratio ${"%.2f".format(reinforcementPercent)}% is outside the code limits")
+            if (!ratioSafe) add(
+                if (specialMomentFrameColumn)
+                    "Reinforcement ratio ${"%.2f".format(reinforcementPercent)}% is outside the limits of SBC 304-CR-18 18.7.4.1 for a special moment frame column (0.01 Ag to 0.06 Ag)"
+                else "Reinforcement ratio ${"%.2f".format(reinforcementPercent)}% is outside the code limits"
+            )
         }
         // The engine's own warnings keep their English twin when it has one; every line added above is
         // English already. One pair list, so warnings and warningsEn stay index-parallel by construction.
@@ -1687,7 +1696,7 @@ class CalculatorEngine @Inject constructor(
                 if (axialAssessed) DesignSafetyCheck("Axial Capacity", puDesign, axialCapacity, "kN", axialSafe) else null,
                 DesignSafetyCheck("Biaxial Moment", biaxialUtilization * 100.0, 100.0, "%", momentSafe),
                 DesignSafetyCheck("Reinforcement Ratio", reinforcementPercent,
-                    engine.getMaxReinforcementRatio() * 100.0, "%", ratioSafe, direction = CheckDirection.MINIMUM),
+                    maxReinforcementRatio * 100.0, "%", ratioSafe, direction = CheckDirection.MINIMUM),
                 // Always present: lambda is computed for every ECP column. When the bracing condition or the end condition
                 // was not entered the row is computed as braced with He = the clear length, and the warning says so in
                 // plain words. A row that vanished would leave the reader unable to see what the column was checked against.
