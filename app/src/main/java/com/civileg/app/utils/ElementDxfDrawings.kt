@@ -3139,15 +3139,17 @@ object ElementDxfDrawings {
      */
     fun barShapesPanel(ex: DxfExporter, left: Double, top: Double, width: Double, height: Double, shapes: List<BarShape>, heading: String) {
         if (shapes.isEmpty()) return
+        // A schedule is read by mark, so the rows print in mark order whatever order the take-off produced them in.
+        val rows = shapes.sortedWith(compareBy<BarShape> { it.mark.toIntOrNull() ?: Int.MAX_VALUE }.thenBy { it.mark })
         val th = (width / 28.0).coerceIn(22.0, 150.0)
         ex.addText(left, top - th * 1.2, heading, th, "TEXT")
         ex.addPolyline(listOf(left to top, left + width to top, left + width to top - height, left to top - height), "DIMENSIONS", closed = true)
         val rowH = th * 1.7
-        val tableH = rowH * (shapes.size + 2) + th
+        val tableH = rowH * (rows.size + 2) + th
         val bodyTop = top - th * 2.0
-        val cellsH = (height - th * 2.0 - tableH).coerceAtLeast(shapes.size * th * 4.0)
-        val cellH = cellsH / shapes.size
-        shapes.forEachIndexed { i, sh ->
+        val cellsH = (height - th * 2.0 - tableH).coerceAtLeast(rows.size * th * 4.0)
+        val cellH = cellsH / rows.size
+        rows.forEachIndexed { i, sh ->
             val cTop = bodyTop - i * cellH
             if (i > 0) ex.addLine2D(left, cTop, left + width, cTop, "DIMENSIONS")
             val dp = sh.drawPath ?: sh.path
@@ -3192,7 +3194,7 @@ object ElementDxfDrawings {
         val heads = listOf("MARK", "DIA", "CUT LEN", "SPACING", "COUNT", "KG")
         // Cell texts first, so the column widths follow the longest text in each column (no letters over the next column).
         var totalKg = 0.0
-        val rowsText = shapes.map { sh ->
+        val rowsText = rows.map { sh ->
             var total = 0.0
             for (k in 0 until sh.path.size - 1) total += kotlin.math.hypot(sh.path[k + 1].first - sh.path[k].first, sh.path[k + 1].second - sh.path[k].second)
             val cutShown = if (sh.cutMm > 0.0) sh.cutMm else total
@@ -3218,11 +3220,11 @@ object ElementDxfDrawings {
             vals.forEachIndexed { c, v -> ex.addText(colX[c] + tsz * 0.4, y - rowH * 0.7, v, tsz, "TEXT") }
             ex.addLine2D(left, y - rowH, left + width, y - rowH, "DIMENSIONS")
         }
-        val yTot = tTop - rowH * (shapes.size + 1)
+        val yTot = tTop - rowH * (rows.size + 1)
         ex.addText(colX[0] + tsz * 0.4, yTot - rowH * 0.7, "TOTAL (PRELIMINARY)", tsz, "TEXT")
         ex.addText(colX[5] + tsz * 0.4, yTot - rowH * 0.7, totalText, tsz, "TEXT")
         ex.addLine2D(left, yTot - rowH, left + width, yTot - rowH, "DIMENSIONS")
-        for (c in 1 until colX.size) ex.addLine2D(colX[c], tTop, colX[c], tTop - rowH * (shapes.size + 1), "DIMENSIONS")
+        for (c in 1 until colX.size) ex.addLine2D(colX[c], tTop, colX[c], tTop - rowH * (rows.size + 1), "DIMENSIONS")
     }
 
     /** The WARNINGS block of a sheet's notes: one entry per warning; notes() wraps long lines, never cuts them. */
