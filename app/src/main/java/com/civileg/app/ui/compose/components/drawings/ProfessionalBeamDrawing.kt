@@ -867,7 +867,7 @@ private fun DrawScope.drawCutawayReinforcement(
             )
         }
         drawTextAnnotated(
-            text = "4 Ø${bentUp.barDiaMm.toInt()} @ ${bentUp.angleDeg.toInt()}°",
+            text = "5 Ø${bentUp.barDiaMm.toInt()} @ ${bentUp.angleDeg.toInt()}°",
             x = xAt(bentUp.bentBars.first().midDepthMm) - 20f, y = beamBottom + 100f,
             color = RebarBlue, size = 20f
         )

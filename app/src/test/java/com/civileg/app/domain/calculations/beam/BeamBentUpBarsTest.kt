@@ -35,8 +35,31 @@ class BeamBentUpBarsTest {
         code = code, fcu = 25.0, fy = 360.0, b = 250.0, h = 600.0, d = 540.0, cover = 40.0, stirrupDia = 8.0,
         barDia = dia, bottomBars = bars, wu = wu, spanM = span,
         diagram = BeamBentUpBars.MomentDiagram.of(case, wu, span),
-        developmentLengthMm = 800.0, angleDeg = angle
+        developmentLengthMm = 800.0, angleDeg = angle,
+        // The demand and the shear the concrete carries are passed in; the web shear the bars are placed for is Vu - Vc.
+        // These cases set Vc to zero and the demand above the code ceiling, so the placement geometry is the geometry these
+        // tests hand-derived.
+        vuKn = 200.0, vcKn = 0.0
     )
+
+    @Test fun concreteAloneCarryingTheShearGetsNoBentBar() {
+        // Vu 50 kN against Vc 60: the concrete alone carries it, so the feature does not apply and the result says so
+        // instead of coming back with an empty list that reads like a geometry failure.
+        val r = BeamBentUpBars.design(input(DesignCode.ECP, 5).copy(vuKn = 50.0, vcKn = 60.0))
+        assertEquals(BeamBentUpBars.Status.NOT_APPLICABLE, r.status)
+        assertTrue(r.bentBars.isEmpty())
+        assertEquals(-10.0, r.shortfallKn, 1e-9)
+        assertTrue(r.reason.contains("concrete alone"))
+    }
+
+    @Test fun aLargerShortfallBendsAtLeastAsManyBars() {
+        val small = BeamBentUpBars.design(input(DesignCode.ECP, 8).copy(vuKn = 30.0))
+        val large = BeamBentUpBars.design(input(DesignCode.ECP, 8).copy(vuKn = 130.0))
+        assertTrue(small.bentBars.isNotEmpty())
+        assertTrue(large.bentBars.size >= small.bentBars.size)
+        assertEquals(30.0, small.shortfallKn, 1e-9)
+        assertEquals(130.0, large.shortfallKn, 1e-9)
+    }
 
     @Test fun cutoffDistanceFromMomentCurve() {
         // M = 135 = 0.75 Mmax: 4 xi (1 - xi) = 0.75, xi = 0.25, x = 1.5 m. Check (120 - sqrt(14400 - 10800)) / 40 = (120 - 60) / 40.
@@ -67,7 +90,6 @@ class BeamBentUpBarsTest {
         assertEquals(0.515, r.shearStressMpa, 0.001)
         assertFalse(r.capGoverned)
         assertEquals(132.27, r.shearCapKn, 0.01)
-        assertFalse(r.stirrupsReduced)
         // Anchorage: Ld 800 mm against 540 mm from the crossing to the axis leaves 260 mm to find past the axis.
         assertEquals(260.0, r.anchorageBeyondAxisMm, 1e-6)
     }

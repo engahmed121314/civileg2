@@ -17,9 +17,13 @@ object BeamShearCodeReview {
         val codeAcceptanceComplete: Boolean get()=numericChecksPass && unresolved.isEmpty()
     }
     fun review(code: DesignCode,fcu: Double,fy: Double,width: Double,depth: Double,
-        effectiveDepth: Double,demandKn: Double,diameterMm: Double,legs: Int,spacingMm: Double): Review {
+        effectiveDepth: Double,demandKn: Double,diameterMm: Double,legs: Int,spacingMm: Double,
+        bentShearKn: Double = 0.0): Review {
         require(listOf(fcu,fy,width,depth,effectiveDepth,diameterMm,spacingMm).all { it.isFinite() && it>0 })
         require(demandKn.isFinite() && demandKn>=0 && legs>=2 && effectiveDepth<depth)
+        require(bentShearKn.isFinite() && bentShearKn>=0)
+        // The links answer the demand less the shear the bent-up bars carry; every section limit answers the whole demand.
+        val linkDemandKn=maxOf(0.0,demandKn-bentShearKn)
         val checks=mutableListOf<Check>()
         fun maximum(name:String,value:Double,limit:Double,unit:String,clause:String,fix:String) {
             checks.add(Check(name,value,limit,unit,value<=limit+1e-9,clause,fix))
@@ -50,12 +54,12 @@ object BeamShearCodeReview {
             val vmax=0.75*(vc+0.66*sqrt(fc)*width*effectiveDepth/1000)
             capacity=minOf(0.75*(vc+vs),vmax)
             maximum("Maximum section shear",demandKn,vmax,"kN","22.5.1/22.5.10","Increase web width/effective depth or concrete strength; do not rely on more links alone")
-            val requiredVs=maxOf(0.0,demandKn/0.75-vc)
+            val requiredVs=maxOf(0.0,linkDemandKn/0.75-vc)
             val maxSpacing=if(maxOf(requiredVs,vs)<=0.33*sqrt(fc)*width*effectiveDepth/1000)minOf(effectiveDepth/2,600.0) else minOf(effectiveDepth/4,300.0)
             maximum("Vertical-link longitudinal spacing",spacingMm,maxSpacing,"mm","Table9.7.6.2.2","Reduce adopted spacing to computed maximum")
             if(demandKn>0.5*0.75*vc) minimum("Web steel per unit length",avPerMm,maxOf(0.062*sqrt(fc),0.35)*width/minOf(fy,420.0),"mm2/mm","Table9.6.3.3","Increase link area/legs or reduce spacing")
         }
-        maximum("Adopted-link shear resistance",demandKn,capacity,"kN",if(code==DesignCode.ECP)"4-30/4-34" else "22.5.10.5.3","Increase links or section within maximum-shear limit, then recalculate")
+        maximum("Adopted-link shear resistance",linkDemandKn,capacity,"kN",if(code==DesignCode.ECP)"4-30/4-34" else "22.5.10.5.3","Increase links or section within maximum-shear limit, then recalculate")
         val unresolved=buildList {
             if(code!=DesignCode.ECP) add("Explicit cylinder concrete strength required; existing0.8cube conversion is not verified project material data")
             if(code==DesignCode.ECP) add("Link steel type not entered; minimum ratio conservatively uses plain-steel floor0.0015, not high-grade deformed-steel relaxation")

@@ -371,10 +371,15 @@ class BeamViewModel @Inject constructor(
                             resultsMap["Bent-up bars: shear carried ($bentEnds)"] = "${"%.1f".format(java.util.Locale.US, bu.shearKn)} kN" +
                                 (if (bu.capGoverned) " (code ceiling governs)" else "") + "; ${bu.formula}"
                             resultsMap["Bent-up bars: basis"] = "a detailing choice of this app, not a code requirement (the code asks for shear " +
-                                "reinforcement, which the stirrups provide); positions and the shear value from ${bu.reference}; which end takes " +
+                                "reinforcement, which the stirrups and the bent bars provide together); positions and the shear value from ${bu.reference}; which end takes " +
                                 "the bend is the app's choice"
                             resultsMap["Bent-up bars: anchorage past the support axis"] = "${Math.ceil(bu.anchorageBeyondAxisMm).toInt()} mm still needed (Ld ${"%.0f".format(java.util.Locale.US, bu.anchorageRequiredMm)} mm)"
-                            resultsMap["Bent-up bars: stirrups"] = "not reduced for the bent bars; 45 deg is a choice of this app, positions follow ${bu.reference}"
+                            resultsMap["Bent-up bars: stirrups"] = (if (bu.stirrupsReduced)
+                                "designed for the shear the bent bars leave: " + "%.0f".format(java.util.Locale.US, bu.stirrupSpacingUsedMm) +
+                                    " mm instead of " + "%.0f".format(java.util.Locale.US, bu.stirrupSpacingFullDemandMm) +
+                                    " mm, carrying " + "%.1f".format(java.util.Locale.US, bu.stirrupShearKn) + " kN"
+                                else "not reduced: the stirrups carry the whole demand and the bent bars are capacity on top of them") +
+                                "; 45 deg is a choice of this app, positions follow ${bu.reference}"
                         }
                         com.civileg.app.domain.calculations.beam.BeamBentUpBars.Status.NONE_POSSIBLE ->
                             resultsMap["Bent-up bars"] = "none bent: ${bu.reason}"
