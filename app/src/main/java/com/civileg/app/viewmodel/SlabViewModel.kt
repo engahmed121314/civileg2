@@ -354,6 +354,9 @@ class SlabViewModel @Inject constructor(
                     safetyChecks = safetyChecks,
                     isSafe = res.isSafe,
                     assessmentPending = safetyChecks.any { it.notAssessed },
+                    // A refused case is not unsafe: the report says it was not designed, with the same reason the
+                    // page prints.
+                    notDesignedReason = res.refusalReason,
                     calculationSteps = res.calculationSteps,
                     bbsEntries = runCatching {
                         BbsGenerator.generateSlabBbs(

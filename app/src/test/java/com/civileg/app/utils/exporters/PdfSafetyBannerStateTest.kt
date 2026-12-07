@@ -33,6 +33,19 @@ class PdfSafetyBannerStateTest {
         assertEquals("SAFE", ProfessionalEnglishPdfReporter.statusBannerKind(checks, true, false))
     }
 
+    @Test fun aRefusalIsNotDesignedAndOutranksEveryVerdict() {
+        // A refused case produced no design: no check passed, none failed, and the banner must not read UNSAFE.
+        val failing = listOf(check(false))
+        assertEquals(SafetyBannerState.NOT_DESIGNED,
+            ProfessionalEnglishPdfReporter.safetyBannerState(failing, false, false, notDesignedReason = "carried on columns"))
+        assertEquals("NOT_DESIGNED",
+            ProfessionalEnglishPdfReporter.statusBannerKind(listOf(check(true)), true, false, notDesignedReason = "carried on columns"))
+        val text = ProfessionalEnglishPdfReporter.statusBannerText(listOf(check(true)), true, false, notDesignedReason = "carried on columns")
+        assertEquals("STATUS: NOT DESIGNED - no design was produced. carried on columns", text)
+        // A report of a design that was produced is unchanged.
+        assertEquals("SAFE", ProfessionalEnglishPdfReporter.statusBannerKind(listOf(check(true)), true, false))
+    }
+
     @Test fun failureStillOutranksInformationalRows() {
         val checks = listOf(check(false), check(false, informational = true))
         assertEquals(SafetyBannerState.UNSAFE, ProfessionalEnglishPdfReporter.safetyBannerState(checks, true, true))

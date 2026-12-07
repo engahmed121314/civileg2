@@ -116,6 +116,9 @@ object ProfessionalEnglishPdfReporter {
         val includeDiagnosticDrawing: Boolean = false,
         /** Component checks are shown, but the overall verdict is "not confirmed" (neither SAFE nor UNSAFE). */
         val assessmentPending: Boolean = false,
+        /** Why no design was produced, when the engine refused the case. The banner then reads NOT DESIGNED, not
+         *  UNSAFE: nothing was checked, so nothing failed. Null on every report of a design that was produced. */
+        val notDesignedReason: String? = null,
         /** Disclosure notes printed under the Bar Bending Schedule (EN only). The caller passes the same text the screen shows. */
         val bbsNotes: List<String> = emptyList(),
         /** Input-consistency warnings printed above the results (EN only). The caller passes the same
@@ -674,21 +677,25 @@ object ProfessionalEnglishPdfReporter {
         document.add(emptyLine())
     }
 
-    internal enum class SafetyBannerState { SAFE, UNSAFE, PENDING }
+    internal enum class SafetyBannerState { SAFE, UNSAFE, PENDING, NOT_DESIGNED }
 
     /** Priority: a known failed check (passed=false and not notAssessed) is UNSAFE; then pending; then the isSafe flag. */
-    internal fun safetyBannerState(safetyChecks: List<SafetyCheck>, isSafe: Boolean, assessmentPending: Boolean): SafetyBannerState {
+    internal fun safetyBannerState(safetyChecks: List<SafetyCheck>, isSafe: Boolean, assessmentPending: Boolean, notDesignedReason: String? = null): SafetyBannerState {
+        // A refusal outranks every verdict: no design was produced, so no check passed and none failed.
+        if (notDesignedReason != null) return SafetyBannerState.NOT_DESIGNED
         val knownFailure = safetyChecks.any { !it.passed && !it.notAssessed && !it.informational }
         return if (knownFailure) SafetyBannerState.UNSAFE else if (assessmentPending) SafetyBannerState.PENDING else if (isSafe) SafetyBannerState.SAFE else SafetyBannerState.UNSAFE
     }
 
     /** Same priority as [safetyBannerState]; "FAIL" marks a listed, assessed failure (as opposed to an unqualified UNSAFE flag). */
-    internal fun statusBannerKind(safetyChecks: List<SafetyCheck>, isSafe: Boolean, assessmentPending: Boolean): String =
-        if (safetyChecks.any { !it.passed && !it.notAssessed && !it.informational }) "FAIL"
-        else safetyBannerState(safetyChecks, isSafe, assessmentPending).name
+    internal fun statusBannerKind(safetyChecks: List<SafetyCheck>, isSafe: Boolean, assessmentPending: Boolean, notDesignedReason: String? = null): String =
+        if (notDesignedReason != null) "NOT_DESIGNED"
+        else if (safetyChecks.any { !it.passed && !it.notAssessed && !it.informational }) "FAIL"
+        else safetyBannerState(safetyChecks, isSafe, assessmentPending, notDesignedReason).name
 
-    internal fun statusBannerText(safetyChecks: List<SafetyCheck>, isSafe: Boolean, assessmentPending: Boolean): String =
-        when (statusBannerKind(safetyChecks, isSafe, assessmentPending)) {
+    internal fun statusBannerText(safetyChecks: List<SafetyCheck>, isSafe: Boolean, assessmentPending: Boolean, notDesignedReason: String? = null): String =
+        when (statusBannerKind(safetyChecks, isSafe, assessmentPending, notDesignedReason)) {
+            "NOT_DESIGNED" -> "STATUS: NOT DESIGNED - no design was produced. " + (notDesignedReason ?: "")
             "FAIL" -> if (assessmentPending) "STATUS: FAIL - a checked limit is not met. Other required checks are also not assessed." else "STATUS: UNSAFE - Design Review Required"
             "PENDING" -> "STATUS: PRELIMINARY - NOT FULLY CHECKED. The overall result is not confirmed; individual checks below are shown as calculated."
             "SAFE" -> "STATUS: SAFE - Design Complies with Code"
@@ -704,13 +711,14 @@ object ProfessionalEnglishPdfReporter {
         if (check.limit.isNaN() || check.limit.isInfinite()) "---"
         else check.direction.symbol + String.format(Locale.US, "%.2f", check.limit)
 
-    private fun addSafetyChecks(document: Document, safetyChecks: List<SafetyCheck>, isSafe: Boolean, assessmentPending: Boolean = false, heading: String = "4. Safety Verification") {
+    private fun addSafetyChecks(document: Document, safetyChecks: List<SafetyCheck>, isSafe: Boolean, assessmentPending: Boolean = false, heading: String = "4. Safety Verification", notDesignedReason: String? = null) {
         document.add(sectionTitle(heading))
         document.add(separator())
 
         // Status Banner: one helper decides, a listed failed check outranks pending and safe.
-        val statusText = statusBannerText(safetyChecks, isSafe, assessmentPending)
-        val statusColor = when (statusBannerKind(safetyChecks, isSafe, assessmentPending)) { "PENDING" -> SECONDARY; "SAFE" -> SUCCESS; else -> ERROR }
+        val statusText = statusBannerText(safetyChecks, isSafe, assessmentPending, notDesignedReason)
+        // NOT DESIGNED is a statement, not an alarm: neutral colour, like PRELIMINARY.
+        val statusColor = when (statusBannerKind(safetyChecks, isSafe, assessmentPending, notDesignedReason)) { "PENDING", "NOT_DESIGNED" -> SECONDARY; "SAFE" -> SUCCESS; else -> ERROR }
         val banner = Paragraph().add(text(statusText, createBoldFont(), 11f, statusColor))
             .setTextAlignment(TextAlignment.CENTER)
             .setPadding(8f)
@@ -1018,7 +1026,7 @@ object ProfessionalEnglishPdfReporter {
                     addSafetyChecks(document, safetyChecks, false, false, "4.1 Failed Safety Checks")
                 }
             } else {
-                addSafetyChecks(document, safetyChecks, isSafe, config.assessmentPending)
+                addSafetyChecks(document, safetyChecks, isSafe, config.assessmentPending, notDesignedReason = config.notDesignedReason)
             }
 
             // 6. Engineering Drawing
@@ -1096,6 +1104,8 @@ object ProfessionalEnglishPdfReporter {
         incompleteReview: Boolean = false,
         includeDiagnosticDrawing: Boolean = false,
         assessmentPending: Boolean = false,
+        /** Why no design was produced, when the engine refused the case; the banner then reads NOT DESIGNED. */
+        notDesignedReason: String? = null,
         /** FALSE when the engine behind this report runs none of the default slab calculation steps. */
         defaultCalculationSteps: Boolean = true
     ): File? {
@@ -1137,7 +1147,7 @@ object ProfessionalEnglishPdfReporter {
             defaultCalculationSteps = defaultCalculationSteps,
             bbsRows = bbsRows,
             boqRows = boqRows,
-            config = ReportConfig(incompleteReview = incompleteReview, includeDiagnosticDrawing=includeDiagnosticDrawing, assessmentPending = assessmentPending, bbsNotes = bbsNotes, inputWarnings = inputWarnings, designWarnings = designWarnings),
+            config = ReportConfig(incompleteReview = incompleteReview, includeDiagnosticDrawing=includeDiagnosticDrawing, assessmentPending = assessmentPending, notDesignedReason = notDesignedReason, bbsNotes = bbsNotes, inputWarnings = inputWarnings, designWarnings = designWarnings),
             outputPath = outputPath
         )
     }
