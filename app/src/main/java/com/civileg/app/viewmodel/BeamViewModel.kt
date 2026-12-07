@@ -11,6 +11,7 @@ import com.civileg.app.domain.calculations.utils.BoqEstimator
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter
 import com.civileg.app.shared.reporting.PdfDrawingGenerator
+import com.civileg.app.domain.calculations.ValidationNotes
 import com.civileg.app.domain.calculations.utils.CalculationValidator
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.launch
@@ -388,8 +389,9 @@ class BeamViewModel @Inject constructor(
                 // Professional English PDF Report — English only, no Arabic encoding issues
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "تقرير تصميم الكمرة - ${lastSupportType.displayNameAr}",
-                    // The report's findings, in English, in the section the screen's card mirrors.
-                    inputWarnings = _validationReport.value?.warningsEn.orEmpty(),
+                    // The validator's findings, in English, in the section the screen's card mirrors:
+                    // contradictions first, then the warnings, each with the basis the card prints.
+                    designWarnings = ValidationNotes.of(_validationReport.value).english(),
 
                     titleEn = "Beam Design Report - ${lastSupportType.displayNameEn}",
                     subtitle = "Code: $codeName    Span=${lastSpan}m, ${res.width}x${res.depth}mm",

@@ -11,6 +11,7 @@ import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.calculations.utils.BoqEstimator
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter
+import com.civileg.app.domain.calculations.ValidationNotes
 import com.civileg.app.domain.calculations.utils.CalculationValidator
 import com.civileg.app.shared.reporting.PdfDrawingGenerator
 import com.civileg.app.utils.SettingsManager
@@ -748,8 +749,9 @@ class ColumnViewModel @Inject constructor(
                 // Professional English PDF Report — English only, no Arabic encoding issues
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "Column Design Report - ${res.columnType}",
-                    // The report's findings, in English, in the section the screen's card mirrors.
-                    inputWarnings = _uiState.value.validationReport?.warningsEn.orEmpty(),
+                    // The validator's findings, in English, in the section the screen's card mirrors:
+                    // contradictions first, then the warnings, each with the basis the card prints.
+                    designWarnings = ValidationNotes.of(_uiState.value.validationReport).english(),
 
                     titleEn = "Column Design Report - ${res.columnType}",
                     subtitle = "Code: $codeName    ${res.width}x${res.depth}mm, H=${h}m",

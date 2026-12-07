@@ -120,7 +120,10 @@ object ProfessionalEnglishPdfReporter {
         val bbsNotes: List<String> = emptyList(),
         /** Input-consistency warnings printed above the results (EN only). The caller passes the same
          *  text the screen shows, so a warning on the screen is never missing from the filed report. */
-        val inputWarnings: List<String> = emptyList()
+        val inputWarnings: List<String> = emptyList(),
+        /** The validator's findings on this result (EN only), contradictions first. Its own section, because
+         *  these are findings about the result, not about the inputs, and the two must not be read as one list. */
+        val designWarnings: List<String> = emptyList()
     )
 
     // ==================== Font Helpers (English Only) ====================
@@ -770,6 +773,19 @@ object ProfessionalEnglishPdfReporter {
         document.add(emptyLine())
     }
 
+    /** The validator's findings on the result - the app's own consistency check, not a code check. Unnumbered,
+     *  like the input warnings, so the report's section numbering is unchanged. A result that contradicts itself
+     *  leads the list, because [com.civileg.app.domain.calculations.ValidationNotes.english] puts contradictions
+     *  first; each line already carries its own basis, so this prints the text and labels nothing itself. */
+    private fun addDesignWarnings(document: Document, warnings: List<String>) {
+        if (warnings.isEmpty()) return
+        document.add(Paragraph().add(text("Design warnings", createBoldFont(), 10f, DeviceRgb(180, 83, 9))))
+        warnings.forEach { w ->
+            document.add(Paragraph().add(text(w, createPdfFont(), 9f, PRIMARY)))
+        }
+        document.add(emptyLine())
+    }
+
     private fun addBbsSection(document: Document, rows: List<BbsRow>, incompleteReview: Boolean = false, bbsNotes: List<String> = emptyList()) {
         if (rows.isEmpty()) return
         document.add(AreaBreak())
@@ -982,6 +998,10 @@ object ProfessionalEnglishPdfReporter {
             // Input warnings sit with the numbers they are about, not in a note at the back.
             addInputWarnings(document, config.inputWarnings)
 
+            // The validator's findings sit next to them, in their own section: they are about the result the
+            // numbers above describe, not about the inputs, and merging the two would make one list read as both.
+            addDesignWarnings(document, config.designWarnings)
+
             // 5. Safety Checks
             if (config.incompleteReview) {
                 document.add(sectionTitle("4. Engineering Status: NOT ISSUED"))
@@ -1064,6 +1084,8 @@ object ProfessionalEnglishPdfReporter {
         bbsNotes: List<String> = emptyList(),
         /** Input-consistency warnings printed with the results (the same text the screen shows). */
         inputWarnings: List<String> = emptyList(),
+        /** The validator's findings printed with the results (the same text the screen shows), contradictions first. */
+        designWarnings: List<String> = emptyList(),
         incompleteReview: Boolean = false,
         includeDiagnosticDrawing: Boolean = false,
         assessmentPending: Boolean = false
@@ -1105,7 +1127,7 @@ object ProfessionalEnglishPdfReporter {
             calculationSteps = calculationSteps,
             bbsRows = bbsRows,
             boqRows = boqRows,
-            config = ReportConfig(incompleteReview = incompleteReview, includeDiagnosticDrawing=includeDiagnosticDrawing, assessmentPending = assessmentPending, bbsNotes = bbsNotes, inputWarnings = inputWarnings),
+            config = ReportConfig(incompleteReview = incompleteReview, includeDiagnosticDrawing=includeDiagnosticDrawing, assessmentPending = assessmentPending, bbsNotes = bbsNotes, inputWarnings = inputWarnings, designWarnings = designWarnings),
             outputPath = outputPath
         )
     }
