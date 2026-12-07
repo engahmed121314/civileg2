@@ -13,7 +13,12 @@ import com.civileg.app.domain.entities.CheckDirection
  * فروقات SBC 304 عن ACI 318 في جدران الاستناد:
  * - معاملات أمان مختلفة: FS_OT ≥ 1.5 (SBC) مقابل FS_OT ≥ 2.0 (ACI)
  * - FS_Slide ≥ 1.5 (كلاهما متفق)
- * - الغطاء الخرساني أكبر: 50mm خارجي / 65mm شديد / 75mm ساحلي
+ * - الغطاء الخرساني (SBC 304-CR-18 جدول 20.6.1.3.1، مطبوع ص.165): 75 مم للصب على التربة وملامستها
+ *   الدائمة (وهو ما يُستخدم هنا)، و50 مم للمكشوف للجو أو الملامس للتربة بسيخ Dia 18 حتى Dia 50،
+ *   و40 مم للكمرات والأعمدة غير المكشوفة وبسيخ Dia 16 وأصغر في صف المكشوف، و20 مم للبلاطات
+ *   والجوائز غير المكشوفة بسيخ Dia 36 وأصغر. الجدول لا يحمل بيئة «مالحة» ولا «شديدة التآكل» ولا
+ *   «ساحلية» ولا قيمة 65 مم؛ وتصنيف البيئة في الجدولين 19.3.1.1 و19.3.2.1 (مطبوع ص.155 و156)
+ *   يضبط نسبة الماء/الأسمنت والمقاومة الدنيا ونوع الأسمنت، ولا يضبط الغطاء.
  * - معاملات تحميل مختلفة: γD = 1.2, γL = 1.6, γLateral = 1.6
  * - اعتبارات البيئة المالحة والمناخ الحار السعودية
  * - زيادة ضغط الأرض الزلزالي (0.5×Ka) للمناطق الزلزالية
@@ -22,7 +27,7 @@ import com.civileg.app.domain.entities.CheckDirection
  * المراجع:
  * - SBC 304 البند 13 (القواعد والجدران الاستنادية)
  * - SBC 304 البند 9.3 (معاملات الاختزال)
- * - SBC 304 البند 4 (متطلبات عامة — غطاء خرساني)
+ * - SBC 304 البند 20.6.1.3.1 وجدوله (مطبوع ص.165) — الغطاء الخرساني
  * - SBC 304 البند 18 (متطلبات زلزالية)
  */
 class SBCRetainingWall : RetainingWallDesign {
@@ -37,12 +42,15 @@ class SBCRetainingWall : RetainingWallDesign {
         private const val LF_LIVE = 1.7        // SBC 304 Table 5.3.1 eq (5.3.1b)
         private const val LF_LATERAL = 1.6     // §9.2 — ضغط الأرض
 
-        // ── SBC 304 الغطاء الخرساني (§4 — أكثر تحفظاً من ACI) ──
-        private const val COVER_EARTH = 75.0       // mm — تلامس التربة
-        private const val COVER_INTERIOR = 40.0    // mm — داخلية
-        private const val COVER_EXTERIOR = 50.0    // mm — خارجية
-        private const val COVER_SEVERE = 65.0      // mm — شديد التآكل
-        private const val COVER_COASTAL = 75.0     // mm — مناطق ساحلية
+        // ── SBC 304 الغطاء الخرساني (جدول 20.6.1.3.1، مطبوع ص.165) ──
+        // Table 20.6.1.3.1, printed 165. 75 mm: cast against and permanently in contact with ground,
+        // all members and all reinforcement. 50 mm: exposed to weather or in contact with ground with
+        // Dia 18 through Dia 50 bars (40 mm in that row for Dia 16 and smaller). 40 mm: beams,
+        // columns, pedestals and tension ties not exposed to weather. No saline, severe or coastal
+        // row and no 65 mm in the table.
+        private const val COVER_EARTH = 75.0       // mm — cast against ground, Table 20.6.1.3.1
+        private const val COVER_INTERIOR = 40.0    // mm — not exposed to weather, beams/columns
+        private const val COVER_EXTERIOR = 50.0    // mm — exposed to weather, Dia 18 through Dia 50
 
         // ── معاملات أمان الاستقرار ──
         // ملاحظة: SBC 304 كود خرسانة ولا يحدد معاملات اتزان الحوائط؛ القيم حسب المراجع
@@ -283,7 +291,7 @@ class SBCRetainingWall : RetainingWallDesign {
             "SBC 304 جدول 5.3.1 (ص 32): \u03B3D=${LF_DEAD}, \u03B3L=${LF_LIVE}, \u03B3Lat=${LF_LATERAL}",
             "f'c = 0.8\u00D7fcu = ${"%.0f".format(fc)} MPa",
             "Ka = ${"%.3f".format(Ka)} (Rankine)",
-            "Cover = ${COVER_EARTH}mm (تلامس التربة — SBC §4)",
+            "Cover = ${COVER_EARTH}mm (cast against and permanently in contact with ground — SBC 304-CR-18 Table 20.6.1.3.1, printed 165)",
             "Min \u03C1 = ${MIN_STEEL_RATIO} (مناخ حار — متانة)",
             "FS_OT ≥ ${otLimit}, FS_Slide ≥ ${slideLimit} (${soilLabel}; geotechnical practice values, not code values)"
         )
@@ -300,7 +308,7 @@ class SBCRetainingWall : RetainingWallDesign {
         }
 
         // SBC 304 §4: اعتبارات البيئة المالحة
-        notes.add("بيئة مالحة: غطاء ${COVER_EXTERIOR}mm خارجي / ${COVER_COASTAL}mm ساحلي")
+        notes.add("Cover by exposure (Table 20.6.1.3.1, printed 165): ${COVER_EARTH.toInt()} mm cast against ground, ${COVER_EXTERIOR.toInt()} mm exposed to weather with Dia 18 to Dia 50 bars, ${COVER_INTERIOR.toInt()} mm not exposed. The table has no saline or coastal cover value")
 
         return RetainingWallResult(
             isSafe = isSafe,
