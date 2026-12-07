@@ -104,7 +104,7 @@ class ECPTank : TankDesign {
 
         // 2. Thickness
         val isCircular = type == TankType.CIRCULAR || type == TankType.CIRCULAR_GROUND ||
-                type == TankType.CIRCULAR_ELEVATED || type == TankType.CIRCULAR_UNDERGROUND
+                type == TankType.CIRCULAR_UNDERGROUND
         val wallThickness: Double
         val baseThickness: Double
         if (isCircular) {
@@ -233,9 +233,6 @@ class ECPTank : TankDesign {
             structuralSystem = when(type) {
                 TankType.RECTANGULAR_GROUND -> "Ground Rectangular - Cantilever Wall Analysis"
                 TankType.CIRCULAR_GROUND -> "Ground Circular - Hoop Tension Analysis"
-                // Reachable only from a record saved before the elevated case came off the page: it has no model here.
-                TankType.RECTANGULAR_ELEVATED -> "Elevated Rectangular - floor framing and column support not modelled"
-                TankType.CIRCULAR_ELEVATED -> "Elevated Circular - floor framing and column support not modelled"
                 TankType.RECTANGULAR_UNDERGROUND -> "Underground Rectangular - Soil + Hydrostatic"
                 TankType.CIRCULAR_UNDERGROUND -> "Underground Circular - Soil + Hydrostatic"
                 TankType.RECTANGULAR -> "Rectangular Tank - Cantilever Method"
@@ -596,7 +593,8 @@ class ECPTank : TankDesign {
 
 
     /**
-     * Rectangular ELEVATED tank floor (the tank design notes, printed and Example 1): wf = tf*gamma_c + gamma_w*h,
+     * The tank base, designed as a floor slab carried on the four wall lines (the tank design notes, printed and
+     * Example 1): wf = tf*gamma_c + gamma_w*h,
      * strip load alpha*wf over the short span Ls (alpha = r^4/(1+r^4), r = L/Ls, one-way alpha = 1 for r >= 2; both ends taken as simple, m = 1).
      * Support moment = wall base moment (gamma_w h^3/6); span moment = alpha*wf*Ls^2/8 - support moment. Mu = 1.4 M (ECP 203-2025 Eq 3-3),
      * governing of the two moments designed (one bar set used both ways), betaCr route, cover Table 4-13, rho_min.

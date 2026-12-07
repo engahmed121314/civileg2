@@ -57,12 +57,21 @@ class TankLocationSwitchTest {
     }
 
     @Test
-    fun theSwitchNeverProducesTheElevatedCase() {
-        // The elevated types are no longer produced by the page: a record saved before it came off the page can still
-        // be opened, and moving its switch must land on a type the page can actually design.
+    fun theEnumHoldsOnlyTypesThePageCanDesign() {
+        // The elevated case is gone from the enum, not only off the page: a switch that could produce a type no engine
+        // has a branch for would be the same defect one layer down. Four types, two shapes by two locations.
+        assertEquals(
+            setOf(
+                TankType.RECTANGULAR_GROUND, TankType.CIRCULAR_GROUND,
+                TankType.UNDERGROUND, TankType.CIRCULAR_UNDERGROUND
+            ),
+            TankType.values().toSet()
+        )
         for (type in TankType.values()) {
-            assertFalse("underground switch produced $type", undergroundTypeOf(type) == TankType.RECTANGULAR_ELEVATED || undergroundTypeOf(type) == TankType.CIRCULAR_ELEVATED)
-            assertFalse("ground switch produced $type", groundTypeOf(type) == TankType.RECTANGULAR_ELEVATED || groundTypeOf(type) == TankType.CIRCULAR_ELEVATED)
+            assertTrue(
+                "$type does not come back from a full switch round trip",
+                groundTypeOf(undergroundTypeOf(type)) == groundTypeOf(type)
+            )
         }
     }
 }
