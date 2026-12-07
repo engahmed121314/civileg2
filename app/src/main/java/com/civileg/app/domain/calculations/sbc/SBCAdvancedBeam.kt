@@ -780,6 +780,9 @@ class SBCAdvancedBeam {
             providedShearReinforcement = stirrupArea * 1000.0 / stirrupSpacing,
             stirrupDiameter = stirrupDia,
             stirrupSpacing = stirrupSpacing,
+            // Sized from minVertReinfPerFace (the minimum vertical reinforcement per face noted above), not from
+            // the demand, so the basis is the code minimum.
+            basis = ShearReinforcementBasis.CODE_MINIMUM,
             isSafe = Vu <= PHI_SHEAR * (VcDeep + VsMax),
             utilizationRatio = Vu / (PHI_SHEAR * (VcDeep + VsMax)),
             warnings = listOf(),
@@ -1209,6 +1212,9 @@ class SBCAdvancedBeam {
             providedShearReinforcement = providedArea,
             stirrupDiameter = seismicStirrupDia,
             stirrupSpacing = finalSpacing,
+            // This wrapper applies the seismic confinement limits on top of a shear design; it decides no basis of
+            // its own, so it carries the one it was given.
+            basis = shearResult.basis,
             isSafe = shearResult.isSafe,
             utilizationRatio = shearResult.utilizationRatio,
             warnings = warnings,
