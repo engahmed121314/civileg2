@@ -356,8 +356,12 @@ class SBCShearWall : ShearWallDesign {
      *  ORDINARY: 11.5.4: Vn = Vc + Vs (11.5.4.4), Vc = 0.17 lambda sqrt(f'c) h d, compression (11.5.4.5, Table 11.5.4.6 a),
      *   Vs = Av fyt d / s (11.5.4.8), Vn <= 0.83 sqrt(f'c) h d (11.5.4.3), rho_t >= 0.0025 (11.6.2 b), s <= min(lw/5, 3h, 450) (11.7.3.1).
      *  SPECIAL/COUPLED: 18.10.4.1: Vn = Acv (alpha_c lambda sqrt(f'c) + rho_t fyt) <= 0.66 Acv sqrt(f'c) (18.10.4.4),
-     *   alpha_c = 0.25 (hw/lw <= 1.5), 0.17 (>= 2), linear between. phi is 0.75 or 0.60 (21.2.4.1, needs the shear at Mn,
-     *   which flexure not assessed): FAIL only if it fails with 0.75, otherwise the row is not assessed.
+     *   alpha_c = 0.25 (hw/lw <= 1.5), 0.17 (>= 2), linear between. phi for shear is 0.75 (Table 21.2.1 b).
+     *   21.2.4 covers structures relying on special moment frames, special structural walls or intermediate precast
+     *   structural walls to resist earthquake effects; 21.2.4.1 sets phi = 0.60 for a member designed to resist E
+     *   where the nominal shear strength is less than the shear corresponding to the development of the nominal
+     *   moment strength. That shear is not computed on this page, so a special or coupled wall that passes at 0.75
+     *   returns no row and the note states the limit in words.
      */
     internal fun sbcWallShear(input: ShearWallInput, label: String = "SBC"): SbcShear? {
         val lw = input.wallLength; val h = input.wallThickness
@@ -409,7 +413,7 @@ class SBCShearWall : ShearWallDesign {
             SbcShear(rebar, ShearWallSafetyCheck("Wall shear Vu <= phi Vn ($label 18.10.4)", vu, phiVn, "kN", false), note, null)
         } else {
             SbcShear(rebar, null, note,
-                "Wall shear (SBC 304 18.10.4 / 21.2.4.1): passes with phi = 0.75 but phi = 0.60 applies if Vn is below the shear at Mn; flexure is not checked here, so no phi is fixed")
+                "Special/coupled wall shear (SBC 304 18.10.4, phi per 21.2.4.1): phi = 0.75 used. 21.2.4.1 sets phi = 0.60 where the nominal shear strength is less than the shear at the nominal moment strength; that shear is not computed here, so the 0.60 case is not covered by this result and no row is reported.")
         }
     }
 
