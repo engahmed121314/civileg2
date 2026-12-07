@@ -2413,8 +2413,8 @@ class CalculatorEngine @Inject constructor(
                     safetyChecks = listOf(DesignSafetyCheck("Engine aggregate verdict (flexure + shear + adoption + material)", res.requiredReinforcement, res.providedReinforcement, "mm²", res.isSafe)),
                     warnings = res.warnings + buildList {
                         if (hordiToppingMm == null) {
-                            add("سماكة الـ topping المستخدمة ${hordiTopping.toInt()} mm افتراض تطبيقي وليس اشتراطاً من الكود")
-                            add("ASSUMED INPUT: topping thickness is fixed at ${hordiTopping.toInt()} mm on this screen (not entered by the user). The result is not an engineering acceptance. Use the Hordi slab screen with the real topping.")
+                            addAll(assumedToppingClaim(hordiTopping))
+                            add("The result is not an engineering acceptance. Use the Hordi slab screen with the real topping.")
                         }
                         val clearRibSpacing = ribSpacing - ribWidth
                         if (domainCode == DesignCode.ECP) {
@@ -2492,8 +2492,8 @@ class CalculatorEngine @Inject constructor(
                     serviceabilityAssessed = false,
                     warnings = waffleResult.warnings + buildList {
                         if (waffleToppingMm == null) {
-                            add("سماكة الـ topping المستخدمة ${waffleTopping.toInt()} mm افتراض تطبيقي وليس اشتراطاً من الكود")
-                            add("ASSUMED INPUT: topping thickness is fixed at ${waffleTopping.toInt()} mm on this screen (not entered by the user), and the rib height is taken as total thickness minus it.")
+                            addAll(assumedToppingClaim(waffleTopping))
+                            add("The rib height is taken as total thickness minus the topping.")
                         }
                     },
                     safetyChecks = waffleResult.safetyChecks.map {
@@ -4202,6 +4202,16 @@ class CalculatorEngine @Inject constructor(
     private companion object {
         /** Topping used for a hollow-block slab when no caller supplies one: the app's assumption, not a code value. */
         const val ASSUMED_HORDI_TOPPING_MM = 50.0
+
+        /**
+         * The claim both ribbed branches make when no topping was entered: the number actually used, that it is the
+         * app's assumption and not a code requirement, in both languages. A page appends only what is specific to it,
+         * so the shared fact lives here once and two pages cannot drift into sentences that nearly agree.
+         */
+        fun assumedToppingClaim(toppingMm: Double): List<String> = listOf(
+            "سماكة الـ topping المستخدمة ${toppingMm.toInt()} mm افتراض تطبيقي وليس اشتراطاً من الكود",
+            "ASSUMED INPUT: topping thickness is fixed at ${toppingMm.toInt()} mm on this screen (not entered by the user); it is the app's assumption, not a code requirement."
+        )
 
         /** Topping used for a waffle slab when no caller supplies one: the app's assumption, not a code value. */
         const val ASSUMED_WAFFLE_TOPPING_MM = 50.0
