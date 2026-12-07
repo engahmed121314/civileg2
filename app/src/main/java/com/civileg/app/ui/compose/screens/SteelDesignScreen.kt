@@ -793,10 +793,13 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
     var expandedCategory by remember { mutableStateOf(false) }
     var expandedSection by remember { mutableStateOf(false) }
 
-    var axialLoad by rememberSaveable { mutableStateOf("500") }
-    var moment by rememberSaveable { mutableStateOf("100") }
-    var shear by rememberSaveable { mutableStateOf("50") }
-    var length by rememberSaveable { mutableStateOf("3") }
+    // Nothing here starts with a value. A prefilled demand is not a placeholder, it is an
+    // invented load that the sheet then reports as if the engineer had chosen it.
+    var axialLoad by rememberSaveable { mutableStateOf("") }
+    var moment by rememberSaveable { mutableStateOf("") }
+    var shear by rememberSaveable { mutableStateOf("") }
+    var length by rememberSaveable { mutableStateOf("") }
+    var unbracedLength by rememberSaveable { mutableStateOf("") }
     var selectedMemberType by rememberSaveable { mutableStateOf(SteelMemberType.COLUMN) }
     var selectedCode by rememberSaveable { mutableStateOf(defaultDesignCode()) }
 
@@ -1031,14 +1034,16 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
                             fontSize = AppFontSize.Medium,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
-                        ProfessionalSteelDrawing(
+                        val drawingLengthM = length.trim().toDoubleOrNull()?.takeIf { it > 0.0 }
+                        // No length typed means no length to draw: 3 m was an invented default here.
+                        if (drawingLengthM != null) ProfessionalSteelDrawing(
                             sectionName = section.sectionName,
                             sectionType = section.displayName,
                             depth = section.depth,
                             flangeWidth = section.width,
                             webThickness = section.webThickness,
                             flangeThickness = section.flangeThickness,
-                            memberLength = (length.toDoubleOrNull() ?: 3.0) * 1000.0,
+                            memberLength = drawingLengthM * 1000.0,
                             radius = section.rootRadius,
                             area = section.area,
                             ix = section.ix,
@@ -1067,6 +1072,18 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
                         SteelInputField(shear, stringResource(R.string.steel_shear_vu_kn), { shear = it }, Modifier.weight(1f))
                         SteelInputField(length, stringResource(R.string.steel_length_m_label), { length = it }, Modifier.weight(1f))
                     }
+                    // Lb is a separate input. One field used to feed both lengths, so the engine's
+                    // Lb = 0 (continuously braced) branch could never be reached from this screen.
+                    // Typing 0 here is a choice; an empty field is not.
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SteelInputField(
+                            unbracedLength,
+                            stringResource(R.string.steel_unbraced_length_m_label),
+                            { unbracedLength = it },
+                            Modifier.weight(1f)
+                        )
+                        Spacer(Modifier.weight(1f))
+                    }
                     
                     AppText(stringResource(R.string.steel_member_type_label), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Medium)
                     FlowRow(modifier = Modifier.fillMaxWidth()) {
@@ -1084,8 +1101,16 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
         }
 
         item {
-            val sectionInputsValid = listOf(axialLoad, moment, shear, length).all { it.trim().toDoubleOrNull() != null } &&
-                (length.trim().toDoubleOrNull() ?: 0.0) > 0.0
+            val puValue = axialLoad.trim().toDoubleOrNull()
+            val muValue = moment.trim().toDoubleOrNull()
+            val vuValue = shear.trim().toDoubleOrNull()
+            val lbValue = length.trim().toDoubleOrNull()
+            val lbUnbracedValue = unbracedLength.trim().toDoubleOrNull()
+            // Every field is required, including Lb. Lb = 0 is allowed and means continuously
+            // braced, which is how the engine already reads it.
+            val sectionInputsValid = puValue != null && muValue != null && vuValue != null &&
+                lbValue != null && lbValue > 0.0 &&
+                lbUnbracedValue != null && lbUnbracedValue >= 0.0
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!sectionInputsValid) {
                     AppText(
@@ -1099,20 +1124,18 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
                         label = stringResource(R.string.steel_analyze_section),
                         onClick = {
                             val sec = selectedSection
-                            val pu = axialLoad.trim().toDoubleOrNull()
-                            val mu = moment.trim().toDoubleOrNull()
-                            val vu = shear.trim().toDoubleOrNull()
-                            val lb = length.trim().toDoubleOrNull()
-                            if (sec != null && pu != null && mu != null && vu != null && lb != null) {
+                            if (sec != null && puValue != null && muValue != null && vuValue != null &&
+                                lbValue != null && lbUnbracedValue != null
+                            ) {
                                 viewModel.calculateSteelMember(
                                     section = sec,
                                     memberType = selectedMemberType,
                                     inputs = SteelInputs(
-                                        axialLoad = pu,
-                                        moment = mu,
-                                        shear = vu,
-                                        unbracedLength = lb * 1000.0,
-                                        length = lb * 1000.0,
+                                        axialLoad = puValue,
+                                        moment = muValue,
+                                        shear = vuValue,
+                                        unbracedLength = lbUnbracedValue * 1000.0,
+                                        length = lbValue * 1000.0,
                                         grade = selectedGrade
                                     ),
                                     code = selectedCode
@@ -1221,7 +1244,10 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
             }
 
             // The member drawing is not called for a refused member: the guard is here, once, and the composable stays as it is.
-            if (res.refusal == null) item {
+            // Nor is it called before a length exists. The drawing used to fall back to 3 m, so a blank
+            // length field drew a member nobody had described, and the PDF carried the same 3 m.
+            val drawingLengthMm = length.trim().toDoubleOrNull()?.takeIf { it > 0.0 }?.times(1000.0)
+            if (res.refusal == null && drawingLengthMm != null) item {
                 AppInteractiveDrawingScreen(
                     title = stringResource(R.string.steel_section_drawing),
                     subtitle = stringResource(R.string.steel_member_detail),
@@ -1244,7 +1270,7 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
                             flangeWidth = res.sectionType.width,
                             webThickness = res.sectionType.webThickness,
                             flangeThickness = res.sectionType.flangeThickness,
-                            memberLength = (length.toDoubleOrNull() ?: 3.0) * 1000.0,
+                            memberLength = drawingLengthMm,
                             isSafe = res.isSafe,
                             utilizationRatio = res.utilizationRatio,
                             viewMode = selectedViewMode,
@@ -1276,7 +1302,11 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
     // Invisible duplicate of the on-screen drawing, rendered at the selected view mode, so the
     // exported PDF shows exactly what the user is looking at. The ViewModel still falls back to
     // PdfDrawingGenerator.generateSteelDrawing when no capture is available.
+    val pdfDrawingLengthMm = length.trim().toDoubleOrNull()?.takeIf { it > 0.0 }?.times(1000.0)
     result?.takeIf { it.refusal == null }?.let { res ->
+        // The capture draws the same member as the screen, at the same length; with no length there
+        // is no member to draw, and the PDF keeps the ViewModel's own generator.
+        val drawingLengthMm = pdfDrawingLengthMm ?: return@let
         val connParams = com.civileg.app.utils.SteelConnectionDrawing.from(res.connectionDesign)
         ComposeDrawingCaptureUtil.DrawingCaptureArea(
             captureLayer = pdfCaptureLayer,
@@ -1290,7 +1320,7 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
                     flangeWidth = res.sectionType.width,
                     webThickness = res.sectionType.webThickness,
                     flangeThickness = res.sectionType.flangeThickness,
-                    memberLength = (length.toDoubleOrNull() ?: 3.0) * 1000.0,
+                            memberLength = drawingLengthMm,
                     isSafe = res.isSafe,
                     utilizationRatio = res.utilizationRatio,
                     viewMode = selectedViewMode,
@@ -2192,13 +2222,19 @@ fun SteelConnectionVisualizer(boltRes: BoltDesignResult?, weldRes: WeldDesignRes
 fun BasePlateDesignTab(viewModel: SteelViewModel) {
     val context = LocalContext.current
     var colSection by remember { mutableStateOf("HEB 300") }
-    var bf by remember { mutableStateOf("300") }
-    var dc by remember { mutableStateOf("300") }
-    var axialLoad by remember { mutableStateOf("500") }
-    var momentM by remember { mutableStateOf("0") }
-    var fpc by remember { mutableStateOf("25") }
-    var fy by remember { mutableStateOf("250") }
-    var a2OverA1 by remember { mutableStateOf("2.0") }
+    // Plate and material start empty. A prefilled demand is an invented load; a prefilled plate is
+    // an invented dimension that the design then reports a bearing pressure and a thickness for.
+    var bf by remember { mutableStateOf("") }
+    var dc by remember { mutableStateOf("") }
+    // The two demands start empty. They used to start at 500 kN and 0 kN.m, and a ?: fallback
+    // behind them repeated the same numbers, so the page produced a design for loads nobody entered.
+    var axialLoad by remember { mutableStateOf("") }
+    var momentM by remember { mutableStateOf("") }
+    var fpc by remember { mutableStateOf("") }
+    var fy by remember { mutableStateOf("") }
+    // 1.0 is the no-increase case of the A2/A1 bearing check: it claims nothing, so it cannot
+    // overstate the bearing. It is the one default on this page that is not a guess at the building.
+    var a2OverA1 by remember { mutableStateOf("1.0") }
     var basePlateType by remember { mutableIntStateOf(0) }
     val basePlateTypes = listOf(stringResource(R.string.steel_baseplate_concentric), stringResource(R.string.steel_baseplate_eccentric), stringResource(R.string.steel_baseplate_pocket))
     var expandedBoltGrade by remember { mutableStateOf(false) }
@@ -2313,9 +2349,30 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
         }
 
         item {
+            val demandsValid = axialLoad.trim().toDoubleOrNull()?.let { it >= 0.0 } == true &&
+                momentM.trim().toDoubleOrNull()?.let { it >= 0.0 } == true &&
+                listOf(bf, dc, fpc, fy, a2OverA1).all { it.trim().toDoubleOrNull()?.let { v -> v > 0.0 } == true }
+            if (!demandsValid) {
+                AppText(
+                    text = stringResource(R.string.input_invalid_numbers),
+                    color = MaterialTheme.colorScheme.error,
+                    fontSize = AppFontSize.Small
+                )
+            }
             AppButton(
                 label = stringResource(R.string.steel_design_baseplate),
+                enabled = demandsValid,
                 onClick = {
+                // Both demands are required, and neither has a fallback any more: an empty field
+                // used to become 500 kN or 0 kN.m inside each of the three input builders below.
+                val pu = axialLoad.trim().toDoubleOrNull() ?: return@AppButton
+                val mu = momentM.trim().toDoubleOrNull() ?: return@AppButton
+                // Plate and material have no fallback either: a missing bf used to become 300 mm.
+                val bfV = bf.trim().toDoubleOrNull() ?: return@AppButton
+                val dcV = dc.trim().toDoubleOrNull() ?: return@AppButton
+                val fyV = fy.trim().toDoubleOrNull() ?: return@AppButton
+                val fpcV = fpc.trim().toDoubleOrNull() ?: return@AppButton
+                val a2V = a2OverA1.trim().toDoubleOrNull() ?: return@AppButton
                 val designer = SteelBasePlateDesign()
                 val boltGrade = SteelBasePlateDesign.Companion.BoltGrade.entries.find { it.getGradeName() == selectedBoltGrade }
                     ?: SteelBasePlateDesign.Companion.BoltGrade.GRADE_4_6
@@ -2323,15 +2380,15 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
                     0 -> {
                         // Concentric
                         val input = SteelBasePlateDesign.ConcentricInput(
-                            Pu = axialLoad.toDoubleOrNull() ?: 500.0,
-                            Mux = momentM.toDoubleOrNull() ?: 0.0,
+                            Pu = pu,
+                            Mux = mu,
                             Muy = 0.0,
                             Vu = 0.0,
-                            bf = bf.toDoubleOrNull() ?: 300.0,
-                            dc = dc.toDoubleOrNull() ?: 300.0,
-                            Fy = fy.toDoubleOrNull() ?: 250.0,
-                            fpc = fpc.toDoubleOrNull() ?: 25.0,
-                            a2OverA1 = a2OverA1.toDoubleOrNull() ?: 2.0,
+                            bf = bfV,
+                            dc = dcV,
+                            Fy = fyV,
+                            fpc = fpcV,
+                            a2OverA1 = a2V,
                             boltGrade = boltGrade
                         )
                         bpResult = designer.designConcentricBasePlate(input, selectedCode)
@@ -2339,15 +2396,15 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
                     1 -> {
                         // Eccentric
                         val input = SteelBasePlateDesign.EccentricInput(
-                            Pu = axialLoad.toDoubleOrNull() ?: 500.0,
-                            Mux = momentM.toDoubleOrNull() ?: 0.0,
+                            Pu = pu,
+                            Mux = mu,
                             Muy = 0.0,
                             Vu = 0.0,
-                            bf = bf.toDoubleOrNull() ?: 300.0,
-                            dc = dc.toDoubleOrNull() ?: 300.0,
-                            Fy = fy.toDoubleOrNull() ?: 250.0,
-                            fpc = fpc.toDoubleOrNull() ?: 25.0,
-                            a2OverA1 = a2OverA1.toDoubleOrNull() ?: 2.0,
+                            bf = bfV,
+                            dc = dcV,
+                            Fy = fyV,
+                            fpc = fpcV,
+                            a2OverA1 = a2V,
                             boltGrade = boltGrade
                         )
                         bpResult = designer.designEccentricBasePlate(input, selectedCode)
@@ -2355,14 +2412,14 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
                     2 -> {
                         // Pocket
                         val input = SteelBasePlateDesign.PocketInput(
-                            Pu = axialLoad.toDoubleOrNull() ?: 500.0,
-                            Mux = momentM.toDoubleOrNull() ?: 0.0,
+                            Pu = pu,
+                            Mux = mu,
                             Muy = 0.0,
                             Vu = 0.0,
-                            bf = bf.toDoubleOrNull() ?: 300.0,
-                            dc = dc.toDoubleOrNull() ?: 300.0,
-                            Fy = fy.toDoubleOrNull() ?: 250.0,
-                            fpc = fpc.toDoubleOrNull() ?: 25.0,
+                            bf = bfV,
+                            dc = dcV,
+                            Fy = fyV,
+                            fpc = fpcV,
                             boltGrade = boltGrade
                         )
                         bpResult = designer.designPocketBasePlate(input, selectedCode)
