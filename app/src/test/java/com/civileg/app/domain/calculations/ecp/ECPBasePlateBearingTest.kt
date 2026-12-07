@@ -82,9 +82,11 @@ class ECPBasePlateBearingTest {
 
     @Test
     fun `eccentric bearing capacity carries the 0_85 f'c on both bases`() {
+        // Mux = 40 kN.m on Pu = 500 kN is e = 80 mm on a 640 mm plate, inside L/6 = 106.7 mm. The
+        // fixture used to sit at 60 kN.m, e = 120 mm, which is past the limit and is now refused.
         val ecc = SteelBasePlateDesign.EccentricInput(
             Pu = 500.0,
-            Mux = 60.0,
+            Mux = 40.0,
             Muy = 0.0,
             Vu = 40.0,
             bf = 300.0,
@@ -99,6 +101,30 @@ class ECPBasePlateBearingTest {
         assertEquals(18.031, ecp.concreteCapacity, 0.01)
         assertEquals(19.534, aisc.concreteCapacity, 0.01)
         assertEquals(0.60, ecp.bearingPhi, 1e-9)
+    }
+
+    @Test
+    fun `an eccentricity above L over 6 refuses instead of printing a pressure`() {
+        // Pu = 500 kN on a 300 x 300 column: the plate comes out 640 x 640, so L/6 = 106.7 mm.
+        // Mux = 40 kN.m gives e = 80 mm, inside; Mux = 200 kN.m gives e = 400 mm, outside.
+        fun ecc(mux: Double) = SteelBasePlateDesign.EccentricInput(
+            Pu = 500.0, Mux = mux, Muy = 0.0, Vu = 40.0,
+            bf = 300.0, dc = 300.0, Fy = 250.0, fpc = 25.0,
+            numAnchorBolts = 4
+        )
+
+        val inside = designer.designEccentricBasePlate(ecc(40.0), DesignCode.ECP)
+        val outside = designer.designEccentricBasePlate(ecc(200.0), DesignCode.ECP)
+
+        assertFalse("e = 80 mm is inside L/6 = 106.7 mm", inside.refused)
+        assertTrue("e = 400 mm is outside L/6 = 106.7 mm", outside.refused)
+        assertEquals(0.0, outside.maxBearingPressure, 1e-9)
+        assertEquals(0.0, outside.concreteCapacity, 1e-9)
+        assertEquals(0.0, outside.plateThickness, 1e-9)
+        assertTrue(
+            "the reason names L/6 and says the case is not implemented",
+            outside.warnings.any { it.contains("L/6") && it.contains("not implemented") }
+        )
     }
 
     @Test

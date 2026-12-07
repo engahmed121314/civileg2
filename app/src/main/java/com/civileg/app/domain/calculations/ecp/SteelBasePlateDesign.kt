@@ -312,7 +312,10 @@ class SteelBasePlateDesign {
         refused = true
     )
 
-    private fun refusedEccentric(input: EccentricInput): EccentricBasePlateResult = EccentricBasePlateResult(
+    private fun refusedEccentric(
+        input: EccentricInput,
+        reason: List<String> = refusalBoltCount()
+    ): EccentricBasePlateResult = EccentricBasePlateResult(
         plateWidth = 0.0,
         plateLength = 0.0,
         plateThickness = 0.0,
@@ -327,7 +330,7 @@ class SteelBasePlateDesign {
         isSafe = false,
         tensionSide = false,
         utilizationRatio = 0.0,
-        warnings = refusalBoltCount(),
+        warnings = reason,
         codeNotes = emptyList(),
         refused = true
     )
@@ -689,10 +692,24 @@ class SteelBasePlateDesign {
         val ey = if (input.Pu > 0.01) My_Nmm / Pu_N else 0.0
 
         // نستخدم المحور الأكثر حرجاً
-        val e_critical = maxOf(
-            if (L > 0) ex / L else 0.0,
-            if (B > 0) ey / B else 0.0
-        )
+        val exRatio = if (L > 0) ex / L else 0.0
+        val eyRatio = if (B > 0) ey / B else 0.0
+        val e_critical = maxOf(exRatio, eyRatio)
+        val governingE = if (exRatio >= eyRatio) ex else ey
+        val governingDim = if (exRatio >= eyRatio) L else B
+
+        // ==================== 2.4أ حدّ الانحراف (Limit of the linear distribution) ================
+        // f = P/(BL)(1 ± 6e/L) is the full-contact distribution, valid while e <= L/6 on the
+        // dimension the moment acts about. Above that the plate lifts and only part of it bears.
+        // This page has no method for the reduced bearing area with the anchor bolts in tension, so
+        // it refuses rather than printing a pressure from a formula that no longer applies.
+        if (e_critical > 1.0 / 6.0) {
+            return refusedEccentric(input, listOf(String.format(
+                "الانحراف المركزي e = %.1f mm أكبر من L/6 = %.1f mm: هذه الصفحة تصمم القاعدة غير المركزية حتى e = L/6 فقط (تلامس كامل). فوق ذلك يحتاج التصميم إلى مساحة تحمل مخفضة وشد في البراغي، وهذا غير مطبق، فلا تُطبع سعة ولا سماكة." +
+                    " / Eccentricity e = %.1f mm exceeds L/6 = %.1f mm: this page designs an eccentric base plate up to e = L/6 only, full contact. Above it the design needs a reduced bearing area with the anchor bolts in tension, which is not implemented, so no capacity and no thickness are printed.",
+                governingE, governingDim / 6.0, governingE, governingDim / 6.0
+            )))
+        }
 
         val maxBearingPressure = f_uniform * (1.0 + 6.0 * e_critical)
         val minBearingPressure = f_uniform * (1.0 - 6.0 * e_critical)
@@ -707,18 +724,11 @@ class SteelBasePlateDesign {
 
         // ==================== 2.5 حساب الطول الفعال للتحمل ====================
         // إذا كان يوجد شد (tension side)، نحسب الطول الفعال للضغط
-        val effectiveBearingLength = if (tensionSide && L > 0) {
-            // للعزوم الكبيرة: ضغط على جزء فقط
-            // y = L/2 - e, طول الضغط = 3y
-            val y = L / 2.0 - ex
-            if (y > 0 && y < L / 2.0) {
-                3.0 * y
-            } else {
-                L // ضغط كامل
-            }
-        } else {
-            L // ضغط كامل على كل المساحة
-        }
+        // e <= L/6 was checked above, so the whole plate bears and there is no tension side. The
+        // reduced-length branch that used to live here (y = L/2 - ex, falling back to full bearing
+        // when y came out non-positive) is deleted: it was not a method for the lifted case, and the
+        // fallback printed full bearing for a plate that had lifted off its pedestal.
+        val effectiveBearingLength = L
 
         // ==================== 2.6 فحص ضغط التحمل ====================
         val phiBearing = bearingPhi(code)

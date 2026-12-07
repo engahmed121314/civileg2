@@ -42,7 +42,10 @@ class SteelBasePlateDesignTest {
 
     private fun defaultEccentricInput(
         Pu: Double = 500.0,
-        Mux: Double = 150.0,
+        // 150 kN.m on 500 kN is e = 300 mm on a 640 mm plate, which is past L/6 = 106.7 mm: the
+        // plate lifts and the linear bearing formula does not apply. The tab now refuses that case,
+        // so the fixture sits at Mux = 40, e = 80 mm, inside the full-contact range.
+        Mux: Double = 40.0,
         Muy: Double = 0.0,
         Vu: Double = 100.0,
         bf: Double = 200.0,
@@ -115,6 +118,7 @@ class SteelBasePlateDesignTest {
     @Test
     fun designEccentricBasePlate_validInputs_producesResult() {
         val result = designer.designEccentricBasePlate(defaultEccentricInput(), DesignCode.ACI)
+        assertFalse("the fixture must be a designable eccentricity", result.refused)
         assertNotNull(result)
         assertTrue("Width > 0", result.plateWidth > 0)
         assertTrue("Length > 0", result.plateLength > 0)
