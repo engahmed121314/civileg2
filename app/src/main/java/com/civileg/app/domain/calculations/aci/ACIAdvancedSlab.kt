@@ -62,7 +62,8 @@ class ACIAdvancedSlab {
         deadLoad: Double,
         liveLoad: Double,
         inventory: RebarInventory? = null,
-        loadCombination: LoadCombination
+        loadCombination: LoadCombination,
+        exposure: SlabExposure = SlabExposure.NOT_EXPOSED
     ): AdvancedSlabResult {
         // ── InputGuard: loud failures, no silent zeros (ADR-010) ──
         InputGuard.notNull("slabType", slabType)
@@ -94,7 +95,7 @@ class ACIAdvancedSlab {
         val flexureResult = when (slabType) {
             is SlabType.FlatPlate -> designFlatPlate(slabType, fcPrime, fy, totalLoad)
             is SlabType.FlatSlab -> designFlatSlabWithDrop(slabType, fcPrime, fy, totalLoad)
-            is SlabType.Hordi -> designRibbedSlab(slabType, fcPrime, fy, totalLoad)
+            is SlabType.Hordi -> designRibbedSlab(slabType, fcPrime, fy, totalLoad, exposure)
             is SlabType.Waffle -> designWaffleSlab(slabType, fcPrime, fy, totalLoad)
             is SlabType.Solid -> designSolidSlab(slabType, fcPrime, fy, totalLoad, loadCombination)
             is SlabType.OneWay -> designOneWayAdvanced(slabType, fcPrime, fy, totalLoad, loadCombination)
@@ -402,7 +403,8 @@ class ACIAdvancedSlab {
         slab: SlabType.Hordi,
         fcPrime: Double,
         fy: Double,
-        wu: Double
+        wu: Double,
+        exposure: SlabExposure
     ): SlabDesignResult {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
@@ -414,6 +416,8 @@ class ACIAdvancedSlab {
         val toppingH = totalH - slab.blockHeight.coerceAtMost(slab.blockHeight)  // تقريبي
 
         codeNotes.add("=== ACI 9.8: Nonprestressed One-Way Joist (Ribbed / Hordi) Slab ===")
+        // الغطاء من تصنيف التعرض المُدخَل - ACI Table 20.6.1.3.1 (أسياخ Dia36 وأصغر)
+        codeNotes.add(String.format("Cover %.0f mm: %s (ACI Table 20.6.1.3.1, bars Dia36 and smaller)", exposure.cover, exposure.labelEn))
         codeNotes.add(String.format("Span=%.2f m, Rib spacing=%.0f mm c/c, bw=%.0f mm", span, slab.ribSpacing, bw))
         codeNotes.add(String.format("Total h=%.0f mm, Block h=%.0f mm", totalH, slab.blockHeight))
 
@@ -443,43 +447,34 @@ class ACIAdvancedSlab {
         val Mu = loadPerRib * span * span / 10.0  // kN.m/rib
 
         // تصميم الكمريتة بطريقة Rn-ρ
-        val d = totalH - 30.0  // عمق فعال تقريبي (cover + bar/2)
         val Mu_Nmm = Mu * 1e6
-        val Rn = Mu_Nmm / (PHI_FLEXURE * bw * d * d)
 
         // β₁ حسب ACI 22.2.2.4.1 (للتحقق من الإجهاد عند التشقق)
         val beta1 = computeBeta1(fcPrime)
         codeNotes.add(String.format("β₁=%.3f (ACI 22.2.2.4.1 - strain verification)", beta1))
 
-        // Rn-ρ method: β₁ not in discriminant (Whitney stress block derivation)
-        val discriminant = 1.0 - 2.0 * Rn / (0.85 * fcPrime)
-        val rho = if (discriminant > 0) {
-            (0.85 * fcPrime / fy) * (1.0 - sqrt(discriminant))
+        // العمق الفعال من الغطاء المُدخَل ونصف قطر السيخ الذي يختاره التصميم نفسه، لا من سيخ مفترض.
+        // التمريرة الأولى تفترض Φ12، والثانية تُعاد بقطر السيخ المختار إذا اختلف.
+        val firstPass = ribFlexure(Mu_Nmm, bw, totalH, exposure.cover, fcPrime, fy, 12.0)
+        val flex = if (firstPass.barDia != 12.0) {
+            ribFlexure(Mu_Nmm, bw, totalH, exposure.cover, fcPrime, fy, firstPass.barDia)
         } else {
+            firstPass
+        }
+        val d = flex.d
+        val Rn = flex.rn
+        val rho = flex.rho
+        val asRequired = flex.asRequired
+        val barDia = flex.barDia
+        val numBars = flex.numBars
+        val asProvided = flex.asProvided
+        if (flex.compressionFailure) {
             warnings.add("ACI 22.2: Compression failure - increase rib depth")
-            0.025
         }
 
-        // الحد الأدنى لتسليح الشد للعصب: ACI 9.6.1.2 (العصب يُصمَّم كمرة T)
-        val rhoMin = max(0.25 * sqrt(fcPrime) / fy, 1.4 / fy)
-        val asMinRib = rhoMin * bw * d
-        val asRequired = max(rho * bw * d, asMinRib)
-
         codeNotes.add(String.format("Mu/rib = %.1f kN.m, Rn=%.2f MPa", Mu, Rn))
-        codeNotes.add(String.format("ρ=%.5f, ρ_min=%.5f, As_rib=%.1f mm²", rho, rhoMin, asRequired))
-
-        // اختيار التسليح للكمريتة (عدد أسياخ)
-        val availableBars = listOf(10.0, 12.0, 14.0, 16.0, 18.0, 20.0)
-        val barResult = availableBars.map { dia ->
-            val area = PI * dia * dia / 4.0
-            val numBars = max(ceil(asRequired / area).toInt(), 1)
-            Triple(dia, numBars, numBars * area)
-        }.firstOrNull { (_, _, asProv) -> asProv >= asRequired } ?: Triple(16.0, 2, PI * 64.0)
-
-        val barDia = barResult.first
-        val numBars = barResult.second
-        val asProvided = barResult.third
-
+        codeNotes.add(String.format("d=%.1f mm = h %.0f - cover %.0f - Φ%.0f/2 (the bar this design selects)", d, totalH, exposure.cover, barDia))
+        codeNotes.add(String.format("ρ=%.5f, As_rib=%.1f mm² (ACI 9.6.1.2 minimum governs below ρ)", rho, asRequired))
         codeNotes.add(String.format("Rib steel: %dΦ%.0f → As=%.1f mm²", numBars, barDia, asProvided))
 
         // تصميم طبقة التغطية كبلاطة اتجاه واحد
@@ -503,11 +498,49 @@ class ACIAdvancedSlab {
             barSpacing = slab.ribSpacing,  // spacing = rib spacing for ribbed slabs
             minThickness = totalH,
             shearCapacity = Vc,
-            isSafe = discriminant > 0 && Vu <= phiVc,
+            isSafe = !flex.compressionFailure && Vu <= phiVc,
             utilizationRatio = Rn / (0.85 * fcPrime * 0.375).coerceAtLeast(0.01),
             warnings = warnings,
             codeNotes = codeNotes
         )
+    }
+
+    /** Flexure of one rib at a stated bar diameter; d comes from the entered cover and that bar. */
+    private data class RibFlexure(
+        val d: Double,
+        val rn: Double,
+        val rho: Double,
+        val asRequired: Double,
+        val barDia: Double,
+        val numBars: Int,
+        val asProvided: Double,
+        val compressionFailure: Boolean
+    )
+
+    private fun ribFlexure(
+        muNmm: Double,
+        bw: Double,
+        totalH: Double,
+        cover: Double,
+        fcPrime: Double,
+        fy: Double,
+        barGuess: Double
+    ): RibFlexure {
+        val d = totalH - cover - barGuess / 2.0
+        val rn = muNmm / (PHI_FLEXURE * bw * d * d)
+        val discriminant = 1.0 - 2.0 * rn / (0.85 * fcPrime)
+        val compression = discriminant <= 0.0
+        val rho = if (!compression) (0.85 * fcPrime / fy) * (1.0 - sqrt(discriminant)) else 0.025
+        // الحد الأدنى لتسليح الشد للعصب: ACI 9.6.1.2 (العصب يُصمَّم كمرة T)
+        val rhoMin = max(0.25 * sqrt(fcPrime) / fy, 1.4 / fy)
+        val asRequired = max(rho * bw * d, rhoMin * bw * d)
+        val availableBars = listOf(10.0, 12.0, 14.0, 16.0, 18.0, 20.0)
+        val sel = availableBars.map { dia ->
+            val area = PI * dia * dia / 4.0
+            val n = max(ceil(asRequired / area).toInt(), 1)
+            Triple(dia, n, n * area)
+        }.firstOrNull { (_, _, a) -> a >= asRequired } ?: Triple(16.0, 2, PI * 64.0)
+        return RibFlexure(d, rn, rho, asRequired, sel.first, sel.second, sel.third, compression)
     }
 
     /**
