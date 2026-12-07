@@ -51,6 +51,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.R
 import androidx.compose.ui.res.stringResource
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.domain.calculations.ValidationNotes
 import com.civileg.app.domain.entities.LoadCombination
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.calculations.utils.BbsGenerator
@@ -65,6 +66,7 @@ import com.civileg.app.ui.compose.components.drawings.BarInfo
 import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
+import com.civileg.app.ui.compose.components.ValidationWarningsCard
 import com.civileg.app.ui.components.AppTextBlock
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
@@ -240,6 +242,33 @@ fun ColumnScreen(
                                 AppText(stringResource(R.string.column_lean_sub), style = MaterialTheme.typography.labelSmall)
                             }
                             Switch(checked = uiState.leanAgainstH, onCheckedChange = null)
+                        }
+                    }
+                }
+            }
+
+            // The inclined column is not in the code: chapter 6 is written for the vertical column, so every reading this
+            // page makes to design an inclined member is stated here, under the inclination input and above the results, and
+            // only when the member is inclined. At 0 degrees the block is never composed and the vertical page is unchanged.
+            if ((uiState.inclinationDeg.toDoubleOrNull() ?: 0.0) > 0.0) {
+                item {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            AppText(
+                                stringResource(R.string.column_assumptions_title),
+                                style = MaterialTheme.typography.titleSmall
+                            )
+                            AssumptionLine(1, R.string.column_assumption_1)
+                            AssumptionLine(2, R.string.column_assumption_2)
+                            AssumptionLine(3, R.string.column_assumption_3)
+                            AssumptionLine(4, R.string.column_assumption_4)
+                            AssumptionLine(5, R.string.column_assumption_5)
+                            AssumptionLine(6, R.string.column_assumption_6)
+                            AssumptionLine(7, R.string.column_assumption_7)
                         }
                     }
                 }
@@ -425,6 +454,11 @@ fun ColumnScreen(
                     }
                 }
 
+                item {
+                    val columnNotes = ValidationNotes.of(uiState.validationReport)
+                    if (!columnNotes.isEmpty) ValidationWarningsCard(columnNotes)
+                }
+
                 item { ColumnResultCard(result) }
 
                 item {
@@ -605,7 +639,7 @@ fun ColumnScreen(
                     // Size the card to the fitted part (or the fitted sheet) so no empty dark area is left below it.
                     val fittedHeight = remember(uiState.result, screenW, selectedViewMode, notDrawn) {
                         if (notDrawn != null) 260
-                        else viewModel.buildDxfDrawing(selectedViewMode)?.let { com.civileg.app.ui.compose.components.drawings.dxfSheetCardHeightDp(it, screenW.value - 32f, 1000) }
+                        else viewModel.buildDxfDrawing(context, selectedViewMode)?.let { com.civileg.app.ui.compose.components.drawings.dxfSheetCardHeightDp(it, screenW.value - 32f, 1000) }
                     }
                     Column {
                     InteractiveDrawingScreen(
@@ -619,7 +653,7 @@ fun ColumnScreen(
                         onViewModeChanged = { selectedViewMode = it },
                         drawingContent = {
                             run {
-                val sheet = androidx.compose.runtime.remember(result, selectedViewMode) { viewModel.buildDxfDrawing(selectedViewMode) }
+                val sheet = androidx.compose.runtime.remember(result, selectedViewMode) { viewModel.buildDxfDrawing(context, selectedViewMode) }
                 if (notDrawn != null) Box(Modifier.fillMaxSize().padding(20.dp), contentAlignment = Alignment.Center) {
                     AppText(notDrawn, color = Color(0xCCFFFFFF), style = MaterialTheme.typography.bodyMedium)
                 }
@@ -667,7 +701,7 @@ fun ColumnScreen(
             ) {
                 Box(modifier = Modifier.background(Color(0xFF1A1A2E))) {
                     run {
-                val sheet = androidx.compose.runtime.remember(result) { viewModel.buildDxfDrawing() }
+                val sheet = androidx.compose.runtime.remember(result) { viewModel.buildDxfDrawing(context) }
                 if (sheet != null) com.civileg.app.ui.compose.components.drawings.DxfSheetView(sheet, Modifier.fillMaxSize())
                 else ProfessionalColumnDrawing(
                         designCode = result.code,
@@ -936,6 +970,27 @@ private fun ColumnResultCard(result: CalculatorEngine.ColumnResult) {
                     modifier = Modifier.padding(top = 2.dp, bottom = 6.dp)
                 )
             }
+            // The lap splice of the longitudinal bar, for every column: the length the code gives with the clause that
+            // gives it, or the reason no length is reported. It replaces a 60 db constant that no clause gives.
+            result.columnLap?.let { lap ->
+                ResultDataRow(
+                    stringResource(R.string.column_lap_splice),
+                    if (lap.assessed)
+                        stringResource(
+                            R.string.column_lap_splice_value,
+                            String.format(java.util.Locale.US, "%.1f", lap.lengthMm),
+                            lap.clause
+                        )
+                    else lap.notAssessedReason
+                )
+                if (lap.note.isNotBlank()) {
+                    AppTextBlock(
+                        "• ${localizedEngineNote(lap.note)}",
+                        fontSize = AppFontSize.Small,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
             // A slanted column's stirrups are the column rules' own; they are not the answer to the shear above them.
             val stirrupCaption = if (result.shearOnAxisKn > 0.0) {
                 stringResource(R.string.column_stirrups_not_shear_designed)
@@ -1059,6 +1114,16 @@ private fun SectionHeader(title: String, iconRes: Int) {
         Spacer(modifier = Modifier.width(8.dp))
         AppText(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurface)
     }
+}
+
+@Composable
+private fun AssumptionLine(number: Int, textRes: Int) {
+    AppText(
+        "$number. ${stringResource(textRes)}",
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 6.dp)
+    )
 }
 
 @Composable

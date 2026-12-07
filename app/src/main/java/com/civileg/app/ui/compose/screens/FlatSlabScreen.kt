@@ -36,6 +36,7 @@ import com.civileg.app.ui.compose.components.*
 import com.civileg.app.ui.compose.components.common.BbsTableCard
 import com.civileg.app.ui.compose.components.common.BoqTableCard
 import com.civileg.app.domain.calculations.utils.BoqEstimator
+import com.civileg.app.domain.calculations.utils.UtilizationDisplay
 import com.civileg.app.domain.calculations.utils.FlatSlabDetailing
 import com.civileg.app.ui.compose.components.common.CalculationStepsCard
 import com.civileg.app.ui.compose.components.drawings.InteractiveDrawingScreen
@@ -84,6 +85,9 @@ fun FlatSlabScreen(
     var dropSizeY by remember { mutableStateOf("0") }
     var columnWidth by remember { mutableStateOf("400") }
     var columnDepth by remember { mutableStateOf("400") }
+    // Clear distance from the column face to the free edge. Empty is a real answer: the outer punching section is
+    // then taken on the column face and the row says so. It is never filled with a number that reads as measured.
+    var edgeOffset by remember { mutableStateOf("") }
     var fcu by remember { mutableStateOf("30") }
     var fy by remember { mutableStateOf("400") }
     var liveLoad by remember { mutableStateOf("3.0") }
@@ -91,7 +95,7 @@ fun FlatSlabScreen(
     var clearCover by remember { mutableStateOf("25") }
     var showDropInputs by remember { mutableStateOf(false) }
     // An edited input makes the shown result stale: drop it so it cannot be read, exported or saved as the new case.
-    LaunchedEffect(panelType, designMethod, designCode, lx, ly, slabThickness, dropThickness, dropSizeX, dropSizeY, columnWidth, columnDepth, fcu, fy, liveLoad, floorFinish, clearCover, showDropInputs) { viewModel.clearResult() }
+    LaunchedEffect(panelType, designMethod, designCode, lx, ly, slabThickness, dropThickness, dropSizeX, dropSizeY, columnWidth, columnDepth, edgeOffset, fcu, fy, liveLoad, floorFinish, clearCover, showDropInputs) { viewModel.clearResult() }
 
     val result by viewModel.result.observeAsState()
     val isLoading by viewModel.isLoading.observeAsState(false)
@@ -236,6 +240,23 @@ item {
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
+                // Edge and corner panels only: the distance to the free edge drives the outer punching section
+                // (ECP 203-2025 4-2-2-3 item 3-b, Fig 4-14). Leaving it empty is allowed and is reported on the row.
+                if (panelType != PanelType.INTERIOR) {
+                    item {
+                        PremiumInputField(
+                            edgeOffset, stringResource(R.string.fs_edge_offset), { edgeOffset = it },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    item {
+                        AppText(
+                            stringResource(R.string.fs_edge_offset_note),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = AppFontSize.Caption
+                        )
+                    }
+                }
 
                 // ── Drop Panel Toggle ─────────────────────────────────
                 item {
@@ -317,6 +338,13 @@ item {
                             val nDropT = if (showDropInputs) num(dropThickness) else 0.0
                             val nDropX = if (showDropInputs) num(dropSizeX) else 0.0
                             val nDropY = if (showDropInputs) num(dropSizeY) else 0.0
+                            // Blank is a real answer for the free-edge distance: null means the outline is built on
+                            // the column face and the row states it. A filled field must be a positive number.
+                            val nEdge = if (panelType == PanelType.INTERIOR || edgeOffset.isBlank()) null else num(edgeOffset)
+                            if (panelType != PanelType.INTERIOR && edgeOffset.isNotBlank() && (nEdge == null || nEdge <= 0.0)) {
+                                viewModel.reportInputError("Free edge: enter a number greater than zero, or leave it empty / المسافة إلى الحد الحر: أدخل رقماً أكبر من الصفر أو اتركها فارغة")
+                                return@AppButton
+                            }
                             val positives = listOf(nLx, nLy, nT, nCw, nCd, nFcu, nFy, nCover)
                             val nonNegatives = listOf(nLive, nFin, nDropT, nDropX, nDropY)
                             if (positives.any { it == null || it <= 0.0 } || nonNegatives.any { it == null || it < 0.0 }) {
@@ -338,7 +366,7 @@ item {
                                 liveLoad = nLive!!,
                                 floorFinish = nFin!!,
                                 numberOfFloors = 10, clearCover = nCover!!,
-                                storyHeight = 3.0, designCode = designCode
+                                storyHeight = 3.0, designCode = designCode, edgeOffsetMm = nEdge
                             )
                         },
                         modifier = Modifier.fillMaxWidth().height(52.dp),
@@ -391,8 +419,11 @@ item {
                         // The governing utilisation is shown whether or not the verdict is complete: the notice
                         // above says what is not assessed, this card says which check governs and by how much, and
                         // it is the same value and the same basis the report prints.
+                        // The card reads the display rule, not the raw field: a marked result prints n/a and names the
+                        // check that failed or could not be formed, and never the engine's 2.0 as a percentage.
                         SafetyStatusCard(
-                            utilizationRatio = res.utilizationRatio, isSafe = res.isSafe,
+                            utilizationRatio = UtilizationDisplay.displayRatio(res), isSafe = res.isSafe,
+                            markerCheck = UtilizationDisplay.markerCheckName(res),
                             basis = res.utilizationBasis,
                             title = "${stringResource(R.string.home_flat_slab)} — ${panelType.displayName}"
                         )

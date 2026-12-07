@@ -562,6 +562,75 @@ class SBCBeamTest {
             fcu = -30.0, fy = TYPICAL_FY
         )
     }
+    // ══════════════════════════════════════════════════════════════════════
+    // 18.6.4.4 — hoop spacing inside a confinement zone
+    // ══════════════════════════════════════════════════════════════════════
+    // SBC 304-CR-18 18.6.4.4, printed page 136: spacing of the hoops shall not exceed the least of (a) d/4,
+    // (b) six times the diameter of the smallest primary flexural bar, (c) 150 mm. The app keeps 100 mm in
+    // place of (c), which is stricter.
+
+    @Test fun `hoop spacing limit - 18_6_4_4 takes six bar diameters below the app's 100 cap`() {
+        // d 532: d/4 = 133, so neither the depth term nor the 100 cap governs at 12 or 16 mm bars.
+        assertEquals(72.0, SBCBeam.hoopSpacingLimit(532.0, 12.0), 1e-9)
+        assertEquals(96.0, SBCBeam.hoopSpacingLimit(532.0, 16.0), 1e-9)
+        // 6 x 20 = 120 and 6 x 25 = 150 are both above the app's 100, so the cap governs there.
+        assertEquals(100.0, SBCBeam.hoopSpacingLimit(532.0, 20.0), 1e-9)
+        assertEquals(100.0, SBCBeam.hoopSpacingLimit(532.0, 25.0), 1e-9)
+    }
+
+    @Test fun `hoop spacing limit - d over 4 governs only where it is below six bar diameters`() {
+        // d 360: d/4 = 90. With 25 mm bars 6db = 150, so the depth term governs at 90; with 12 mm bars
+        // 6db = 72 and the bar term governs instead, which is the point of the third term.
+        assertEquals(90.0, SBCBeam.hoopSpacingLimit(360.0, 25.0), 1e-9)
+        assertEquals(72.0, SBCBeam.hoopSpacingLimit(360.0, 12.0), 1e-9)
+    }
+
+    @Test fun `hoop spacing limit - no diameter leaves the 6db term out`() {
+        assertEquals(100.0, SBCBeam.hoopSpacingLimit(532.0, 0.0), 1e-9)
+    }
+
+    @Test fun `shear - a seismic beam with 12 mm flexural bars is hooped at 6db, not 100`() {
+        // The page reaches this through designBeam, which passes the flexural bar diameter. At d 532 with a
+        // small shear the stirrup steel alone would allow d/2 = 266, so 18.6.4.4 governs: 6 x 12.
+        val r = engine.calculateShearReinforcement(
+            TYPICAL_FCU, TYPICAL_FY, TYPICAL_WIDTH, 532.0, 40.0, 0.0,
+            LoadCombination.DEAD_LIVE_EARTHQUAKE, grossAreaMm2 = TYPICAL_WIDTH * 600.0,
+            smallestFlexuralBarDiaMm = 12.0
+        )
+        assertEquals(72.0, r.stirrupSpacing, 1e-9)
+    }
+
+    @Test fun `shear - a seismic beam with no diameter keeps the 100 cap instead of guessing`() {
+        val r = engine.calculateShearReinforcement(
+            TYPICAL_FCU, TYPICAL_FY, TYPICAL_WIDTH, 532.0, 40.0, 0.0,
+            LoadCombination.DEAD_LIVE_EARTHQUAKE, grossAreaMm2 = TYPICAL_WIDTH * 600.0
+        )
+        assertEquals(100.0, r.stirrupSpacing, 1e-9)
+    }
+
+    @Test fun `shear - the same beam outside a seismic combination is unchanged at d over 2`() {
+        val r = engine.calculateShearReinforcement(
+            TYPICAL_FCU, TYPICAL_FY, TYPICAL_WIDTH, 532.0, 40.0, 0.0,
+            LoadCombination.DEAD_LIVE, grossAreaMm2 = TYPICAL_WIDTH * 600.0,
+            smallestFlexuralBarDiaMm = 12.0
+        )
+        assertEquals(266.0, r.stirrupSpacing, 1e-9)
+    }
+
+
+    @Test fun `shear - above the Vs threshold the spacing comes from the d over 4 row`() {
+        // b 300, d 480, fcu 30 (f'c 24, sqrt 4.899): Vc = 0.17 x 4.899 x 300 x 480 = 119.9 kN, so
+        // phi Vc = 89.9 kN, and 0.33 sqrt(f'c) bw d = 232.8 kN. Vu 280 kN gives
+        // Vs = (280 - 89.9)/0.75 = 253.4 kN, above the threshold, so row 2 of Table 9.7.6.2.2 applies:
+        // the lesser of d/4 = 120 and 300, which is 120. The steel alone allows
+        // 157.1 x 1000 / (253.4e3 / (420 x 480) x 1000) = 125 mm, so the row governs, and the flat 600
+        // the getter returns cannot widen it.
+        val r = engine.calculateShearReinforcement(
+            TYPICAL_FCU, TYPICAL_FY, TYPICAL_WIDTH, 480.0, 280.0, 0.0,
+            LoadCombination.DEAD_LIVE, grossAreaMm2 = TYPICAL_WIDTH * 550.0
+        )
+        assertEquals(120.0, r.stirrupSpacing, 1e-9)
+    }
 }
 
 /**

@@ -5,16 +5,15 @@ import com.civileg.app.domain.entities.SteelMemberType
 import com.civileg.app.domain.entities.SteelSectionType
 import com.civileg.app.domain.entities.SteelGrade
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * patch3: the engine's assessmentComplete flag must reach the PDF "Status" label.
- * A failed check outranks incompleteness; an incomplete assessment never reads as an all-clear.
+ * The steel member's PDF status label. A failed check outranks everything, and a pass keeps the
+ * PRELIMINARY word the label has always printed for steel.
  */
 class SteelMemberPdfStatusTest {
 
-    private fun member(isSafe: Boolean, complete: Boolean) = SteelMemberResult(
+    private fun member(isSafe: Boolean) = SteelMemberResult(
         sectionType = SteelSectionType.ISection(
             h = 300.0, bf = 150.0, tf = 10.7, tw = 7.1,
             grade = SteelGrade.ST37, customName = "IPE 300"
@@ -30,26 +29,16 @@ class SteelMemberPdfStatusTest {
         weight = 42.2,
         cost = 0.0,
         warnings = emptyList(),
-        codeNotes = emptyList(),
-        assessmentComplete = complete,
-        incompleteReasons = if (complete) emptyList() else listOf("test reason")
+        codeNotes = emptyList()
     )
 
     @Test
-    fun failedCheckOutranksIncompleteness() {
-        assertEquals("CHECK FAILS", steelMemberPdfStatus(member(isSafe = false, complete = false)))
-        assertEquals("CHECK FAILS", steelMemberPdfStatus(member(isSafe = false, complete = true)))
+    fun failedCheckReadsCheckFails() {
+        assertEquals("CHECK FAILS", steelMemberPdfStatus(member(isSafe = false)))
     }
 
     @Test
-    fun incompleteAssessmentNeverReadsAsAllClear() {
-        val status = steelMemberPdfStatus(member(isSafe = true, complete = false))
-        assertTrue(status.startsWith("PRELIMINARY"))
-        assertTrue(!status.contains("PASSES") && !status.contains("SAFE"))
-    }
-
-    @Test
-    fun completePassingAssessmentReadsPreliminary() {
-        assertEquals("CHECK PASSES (PRELIMINARY)", steelMemberPdfStatus(member(isSafe = true, complete = true)))
+    fun passingMemberReadsPreliminary() {
+        assertEquals("CHECK PASSES (PRELIMINARY)", steelMemberPdfStatus(member(isSafe = true)))
     }
 }

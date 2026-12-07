@@ -114,7 +114,7 @@ class SbcSeismic301Test {
     @Test fun `system not permitted in SDC D is reported`() {
         val r = SbcSeismic301.compute(frameInput(sys = "C6"))
         assertEquals(false, r.heightLimitOk)
-        assertTrue(r.warnings.any { it.contains("NOT PERMITTED") })
+        assertTrue(r.governingWarningsEn.orEmpty().any { it.contains("NOT PERMITTED") })
     }
 
     @Test fun `height limit exceeded is reported`() {

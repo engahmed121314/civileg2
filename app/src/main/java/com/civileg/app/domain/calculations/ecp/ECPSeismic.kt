@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.domain.calculations.Warn
 import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.entities.CodeReference
 import com.civileg.app.domain.entities.DesignCode
@@ -38,10 +39,11 @@ class ECPSeismic(
      */
     private val storeys: Int? = null,
     /**
-     * Whether the frame meets the limited-ductility detailing of ECP 203-2025 clause 2-8-6-2. Where it does
-     * not, clause 2-8-6-1 requires the seismic loads to be computed with 85% of the R value for
-     * limited-ductility frames from ECP 201. false is the conservative default: the reduction applies unless
-     * the detailing is confirmed.
+     * Whether the frame meets the limited-ductility detailing of ECP 203-2025 clause 6-8-2-2. Where it does
+     * not, clause 6-8-2-1 requires the seismic loads to be computed with 85% of the R value for
+     * limited-ductility frames from ECP 201, provided the structure is analysed, designed and detailed to
+     * chapters 3, 4, 6 and 7 for columns and beams. false is the conservative default: the reduction applies
+     * unless the detailing is confirmed.
      */
     private val meetsLimitedDuctilityDetailing: Boolean = false
 ) : SeismicDesign {
@@ -102,7 +104,11 @@ class ECPSeismic(
         InputGuard.positive("buildingHeight", buildingHeight)
         InputGuard.positive("ct", ct)
 
-        val warnings = mutableListOf<String>()
+        // Two buckets, not one list with a flag: a warning that changes the base shear is printed next to the base
+        // shear, and a note that changes nothing is printed in the notes card. Each bucket keeps its English twin, so
+        // the two are index-parallel by construction.
+        val governing = mutableListOf<Warn>()
+        val notes = mutableListOf<Warn>()
 
         val h = buildingHeight
         val ag = ZONE_FACTORS[seismicZone] ?: 0.15
@@ -111,13 +117,15 @@ class ECPSeismic(
         // T1 = Ct × H^0.75 — المذكرة (Ct حسب النظام الإنشائي الممرر من الشاشة)
         val period = ct * h.pow(0.75)
 
-        // ECP 203-2025 clause 2-8-6-1: where the limited-ductility detailing of 2-8-6-2 is not met, the
+        // ECP 203-2025 clause 6-8-2-1: where the limited-ductility detailing of 6-8-2-2 is not met, the
         // seismic loads are computed with 85% of the R value for limited-ductility frames from ECP 201.
         val rDesign = if (meetsLimitedDuctilityDetailing) responseModificationFactor else 0.85 * responseModificationFactor
         if (!meetsLimitedDuctilityDetailing) {
-            warnings.add(
+            governing += Warn(
+                "خُفِّض معامل التصرف R إلى 85% من القيمة المدخلة (${"%.2f".format(responseModificationFactor)} -> " +
+                    "${"%.2f".format(rDesign)}): لم تُثبت اشتراطات المطاوعة المحدودة بالبند 6-8-2-2 من الكود المصري 203-2025، ويشترط البند 6-8-2-1 للسماح بهذا التخفيض أن يكون المنشأ محللاً ومصمماً ومفصلاً وفق الأبواب الثالث والرابع والسادس والسابع (الأعمدة والكمرات)",
                 "R reduced to 85% of the typed value (${"%.2f".format(responseModificationFactor)} -> " +
-                    "${"%.2f".format(rDesign)}): the limited-ductility detailing of ECP 203-2025 clause 2-8-6-2 is not confirmed"
+                    "${"%.2f".format(rDesign)}): the limited-ductility detailing of ECP 203-2025 clause 6-8-2-2 is not confirmed; clause 6-8-2-1 allows this reduction only where the structure is analysed, designed and detailed to chapters 3, 4, 6 and 7 for columns and beams"
             )
         }
 
@@ -127,7 +135,10 @@ class ECPSeismic(
         // معامل التصحيح λ — المذكرة: T1 < 2TC → 0.85، وإلا 1.00
         val lambda = if (period < 2.0 * params.tc && (storeys ?: 0) > 2) 0.85 else 1.00
         if (storeys == null && period < 2.0 * params.tc) {
-            warnings.add("Number of storeys not supplied: lambda = 1.00 is an unreduced fallback, not a verified applicability finding (0.85 needs T1 < 2TC and more than 2 storeys)")
+            governing += Warn(
+                "لم يُدخل عدد الأدوار: λ = 1.00 قيمة احتياطية غير مخفَّضة، وليست إثباتًا لانطباق الشرط (تخفيض 0.85 يشترط T1 < 2TC وأكثر من دورين)",
+                "Number of storeys not supplied: lambda = 1.00 is an unreduced fallback, not a verified applicability finding (0.85 needs T1 < 2TC and more than 2 storeys)"
+            )
         }
 
         // lambda 1.00 with T1 < 2TC means the 0.85 reduction was NOT applied because the storey count
@@ -145,7 +156,10 @@ class ECPSeismic(
         // 0.0050h / 0.0075h / 0.01h, which is a different quantity and needs storey-top and storey-bottom
         // displacements from an analysis this page does not run. So the estimate is reported as an estimate, with no
         // limit, no ratio and no verdict.
-        warnings.add(
+        notes += Warn(
+            "الإزاحة المقدرة للقمة Δ = ${"%.1f".format(deltaRoof * 1000.0)} مم تقدير بنموذج المذبذب المكافئ. وفحص " +
+                "الإزاحة النسبية بين الأدوار (ECP 201 8-8-3-2) يحتاج إزاحات قمة الدور وقاعه من تحليل إنشائي؛ وهو غير " +
+                "مُقيَّم هنا ولا يُطبَّق أي حد للإزاحة.",
             "Roof displacement Δ = ${"%.1f".format(deltaRoof * 1000.0)} mm is an equivalent-SDOF estimate. An interstorey " +
                 "drift check (ECP 201 8-8-3-2) needs storey-top and storey-bottom displacements from a structural " +
                 "analysis; it is not assessed here and no drift limit is applied."
@@ -159,7 +173,8 @@ class ECPSeismic(
             responseModification = rDesign,
             calculationFormula = "V = Sd(T1) × λ × W  (λ = ${"%.2f".format(lambda)}${lambdaNote}, T1 = ${"%.3f".format(period)} s, Ct = ${"%.3f".format(ct)})",
             codeReference = CodeReference.ECP.SEISMIC_BASE_SHEAR,
-            warnings = warnings,
+            warnings = notes.map { it.display }, warningsEn = notes.map { it.en },
+            governingWarnings = governing.map { it.display }, governingWarningsEn = governing.map { it.en },
             fundamentalPeriod = period,
             roofDisplacement = deltaRoof * 1000.0,
             // No storey drift is computed on this page, so none is reported and no pass flag is set from the roof

@@ -18,5 +18,7 @@ data class GenericSafetyCheck(
     val informational: Boolean = false,
     /** Why a not-assessed check did not run: the clause that could not be read or the input that is missing.
      *  Null on a check that ran, and on a caller that has no reason to give. */
-    val reason: String? = null
+    val reason: String? = null,
+    /** Which way this row passes against [limit]. See [CheckDirection]; the default is a ceiling. */
+    val direction: CheckDirection = CheckDirection.CAPACITY
 ) : Parcelable

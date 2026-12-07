@@ -27,15 +27,22 @@ data class ShearCheckResult(
     val appliedShear: Double = 0.0,
     val shearCapacity: Double = 0.0,
     val isSafe: Boolean = true,
-    val utilizationRatio: Double = 0.0,
+    override val utilizationRatio: Double = 0.0,
     val criticalSection: Double = 0.0,
     val criticalPerimeter: Double = 0.0,
     val warnings: List<String> = emptyList(),
     /** false = the check could not be computed for this geometry (no verified method). isSafe is then true only in the sense
      *  that nothing failed; it is NOT a pass. Consumers must show NOT ASSESSED / preliminary, never PASS or FAIL. */
     val assessed: Boolean = true,
-    val notAssessedReason: String? = null
-) : Parcelable
+    val notAssessedReason: String? = null,
+    /** TRUE when [utilizationRatio] is the engine's failure placeholder, not a measured ratio.
+     *  Declared here, not only on the interface, so a shear check can set the state it reports. */
+    override val utilizationIsFailureMarker: Boolean = false,
+    /** With the marker: the real ratio when the engine could still form one, else null. */
+    override val utilizationMeasuredRatio: Double? = null,
+    /** With the marker: the failed or not-formed check by name with its clause, so an n/a is never anonymous. */
+    override val utilizationMarkerCheck: String? = null
+) : Parcelable, UtilizationBearing
 
 @Parcelize
 data class StirrupZone(

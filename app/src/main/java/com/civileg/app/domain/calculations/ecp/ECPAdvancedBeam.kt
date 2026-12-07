@@ -16,6 +16,7 @@ class ECPAdvancedBeam {
         private const val GAMMA_C = 1.5
         private const val GAMMA_S = 1.15
         private const val COVER = 50.0  // mm - غطاء خرساني + كانة
+        private const val MIN_SLAB_ON_SHEAR = 80.0  // mm - ECP 203-2025 clause 6-3-1-8
         private const val E_S = 200000.0  // MPa - معامل مرونة الحديد
     }
 
@@ -141,8 +142,72 @@ class ECPAdvancedBeam {
     //  1. تصميم كمرة T - T-Section Beam Design per ECP 203-2025 4-2-1-2-4 (printed pp.4-4 to 4-8)
     // ═══════════════════════════════════════════════════════════════════
 
+    /** ECP 203-2025 clause 6-3-1-8: which of the two printed equations applies to the section. */
+    enum class FlangeEquation(val divisor: Double, val clauseRef: String) {
+        T_SECTION(5.0, "Eq [6-27a]"),
+        L_SECTION(10.0, "Eq [6-27b]")
+    }
+
+    /** ECP 203-2025 clause 6-3-1-8: the continuity case that sets L2, the distance between contraflexure points. */
+    enum class FlangeContinuity(val l2Factor: Double, val label: String) {
+        SIMPLY_SUPPORTED(1.0, "simply supported, L2 = span"),
+        CONTINUOUS_ONE_END(0.80, "continuous at one end, L2 = 0.80 span"),
+        CONTINUOUS_BOTH_ENDS(0.70, "continuous at both ends, L2 = 0.70 span")
+    }
+
+    /** Effective flange width with the term that governed it, and the note the page prints. */
+    data class FlangeWidth(val value: Double, val governing: String, val note: String)
+
     /**
-     * تصميم كمرة بمقطع T حسب الكود المصري ECP 203-2025 البند 4-2-1-2-4 (مطبوع ص.4-4 إلى 4-8)
+     * Effective flange width of a T- or L-section: ECP 203-2025 clause 6-3-1-8.
+     * The printed clause gives two equations, each the smaller of 16 t_s + b and L2/divisor + b, with b
+     * the web width and t_s the slab thickness; the divisors are 5 in Eq [6-27a] and 10 in Eq [6-27b].
+     * This engine applies Eq [6-27a] to a T section and Eq [6-27b] to an L section, the pairing the sheet
+     * reads as with the divisors in that order.
+     * L2 is the distance between the two points of contraflexure: the span where the beam is simply
+     * supported, 0.80 of the span where it is continuous at one end and 0.70 where it is continuous at both.
+     * The where-block of the clause also caps the width at b plus half the distance between the two adjacent
+     * beams, and requires t_s of at least 80 mm where the slab is counted on shear.
+     */
+    fun effectiveFlangeWidth(
+        flangeWidth: Double,
+        flangeThickness: Double,
+        webWidth: Double,
+        spanMm: Double,
+        equation: FlangeEquation,
+        continuity: FlangeContinuity,
+        adjacentBeamsSpacingMm: Double,
+        slabCountedOnShear: Boolean
+    ): FlangeWidth {
+        require(adjacentBeamsSpacingMm > 0.0) {
+            "adjacent beam spacing is required: ECP 203-2025 clause 6-3-1-8 caps the effective flange width at b plus half that spacing"
+        }
+        if (slabCountedOnShear) {
+            require(flangeThickness >= MIN_SLAB_ON_SHEAR) {
+                "slab counted on shear: ECP 203-2025 clause 6-3-1-8 requires a slab thickness of at least $MIN_SLAB_ON_SHEAR mm"
+            }
+        }
+        val l2 = spanMm * continuity.l2Factor
+        val bySpan = l2 / equation.divisor + webWidth
+        val byFlange = 16.0 * flangeThickness + webWidth
+        val byAdjacent = webWidth + adjacentBeamsSpacingMm / 2.0
+        val candidates = listOf(
+            "b" to flangeWidth,
+            "L2/${equation.divisor.toInt()}+b" to bySpan,
+            "16ts+b" to byFlange,
+            "b+s/2" to byAdjacent
+        )
+        val value = candidates.minOf { it.second }
+        val governing = candidates.filter { it.second == value }.joinToString(" and ") { it.first }
+        val note = "b_eff = min(b, L2/${equation.divisor.toInt()}+b, 16ts+b, b+s/2) = min(" +
+            "%.0f, %.0f, %.0f, %.0f) = %.0f mm (governed by %s)".format(
+                flangeWidth, bySpan, byFlange, byAdjacent, value, governing
+            )
+        return FlangeWidth(value, governing, note)
+    }
+
+    /**
+     * تصميم كمرة بمقطع T حسب الكود المصري ECP 203-2025 البند 4-2-1-2-4
      * 
      * @param beamType نوع الكمرة
      * @param flangeWidth mm - عرض الشفة (b)
@@ -167,6 +232,9 @@ class ECPAdvancedBeam {
         deadLoad: Double, liveLoad: Double,
         inventory: RebarInventory?,
         loadCombination: LoadCombination,
+        continuity: FlangeContinuity,
+        adjacentBeamsSpacingMm: Double,
+        slabCountedOnShear: Boolean = false,
         /** Steel-centroid shift from a multi-row layout (mm); set by the function itself when it runs again. */
         dShiftMm: Double = 0.0,
         fitPass: Int = 0
@@ -193,7 +261,7 @@ class ECPAdvancedBeam {
         val d = totalDepth - COVER - dShiftMm  // العمق الفعال (dShiftMm: steel centroid shift when the bars need >1 row)
         val Mu = maxMoment * 1e6   // kN.m → N.mm
 
-        // ── حساب عرض الشفة الفعال حسب ECP 203 البند 6-2-2 ──
+        // ── عرض الشفة الفعال حسب ECP 203-2025 البند 6-3-1-8، مع.[6-27a] ──
         val span = when (beamType) {
             is BeamType.SimplySupported -> beamType.span
             is BeamType.Fixed -> beamType.span
@@ -202,13 +270,14 @@ class ECPAdvancedBeam {
             else -> 5.0
         }
         val spanMm = span * 1000.0
-        val isEdgeBeam = beamType is BeamType.Cantilever
-        val beffBySpan = if (isEdgeBeam) spanMm / 8.0 else spanMm / 4.0
-        val beffByFlange = 12.0 * flangeThickness + webWidth
-        val beff = min(min(flangeWidth, beffBySpan), beffByFlange)
+        val flange = effectiveFlangeWidth(
+            flangeWidth, flangeThickness, webWidth, spanMm,
+            FlangeEquation.T_SECTION, continuity, adjacentBeamsSpacingMm, slabCountedOnShear
+        )
+        val beff = flange.value
 
-        codeNotes.add("ECP 203: Section 6-2-2 (Effective Flange Width)")
-        codeNotes.add("b_eff = min(b, L/${if (isEdgeBeam) "8" else "4"}, 12hf+bw) = min(${"%.0f".format(flangeWidth)}, ${"%.0f".format(beffBySpan)}, ${"%.0f".format(beffByFlange)}) = ${"%.0f".format(beff)} mm")
+        codeNotes.add("ECP 203-2025: clause 6-3-1-8, ${FlangeEquation.T_SECTION.clauseRef} (effective flange width, ${continuity.label})")
+        codeNotes.add(flange.note)
 
         if (beff < flangeWidth) {
             warnings.add("عرض الشفة الفعال (${beff.toInt()} مم) أقل من العرض الكلي (${flangeWidth.toInt()} مم)")
@@ -304,7 +373,7 @@ class ECPAdvancedBeam {
         val pick = BeamRowFit.select(BeamBarLayout.Code.ECP, webWidth, finalAst, COVER, BeamBarLayout.DIAMETERS, 6)
         val rowShift = BeamRowFit.shiftMm(pick.layout)
         if (abs(rowShift - dShiftMm) > 0.5 && fitPass < 5) {
-            return designTBeam(beamType, flangeWidth, flangeThickness, webWidth, webDepth, fcu, fy, deadLoad, liveLoad, inventory, loadCombination, dShiftMm = rowShift, fitPass = fitPass + 1)
+            return designTBeam(beamType, flangeWidth, flangeThickness, webWidth, webDepth, fcu, fy, deadLoad, liveLoad, inventory, loadCombination, continuity, adjacentBeamsSpacingMm, slabCountedOnShear, dShiftMm = rowShift, fitPass = fitPass + 1)
         }
         val fitConverged = abs(rowShift - dShiftMm) <= 0.5
         val layoutOk = fitConverged && pick.layout.ok
@@ -392,6 +461,9 @@ class ECPAdvancedBeam {
         deadLoad: Double, liveLoad: Double,
         inventory: RebarInventory?,
         loadCombination: LoadCombination,
+        continuity: FlangeContinuity,
+        adjacentBeamsSpacingMm: Double,
+        slabCountedOnShear: Boolean = false,
         /** Steel-centroid shift from a multi-row layout (mm); set by the function itself when it runs again. */
         dShiftMm: Double = 0.0,
         fitPass: Int = 0
@@ -418,8 +490,7 @@ class ECPAdvancedBeam {
         val d = totalDepth - COVER - dShiftMm   // dShiftMm: steel centroid shift when the bars need >1 row
         val Mu = maxMoment * 1e6
 
-        // ── حساب عرض الشفة الفعال لكمرة L ──
-        // حسب ECP 203: للكمرة الطرفية beff = min(L/12, 6×hf + bw)
+        // ── عرض الشفة الفعال لكمرة L حسب ECP 203-2025 البند 6-3-1-8، مع.[6-27a] ──
         val span = when (beamType) {
             is BeamType.SimplySupported -> beamType.span
             is BeamType.Fixed -> beamType.span
@@ -428,12 +499,14 @@ class ECPAdvancedBeam {
             else -> 5.0
         }
         val spanMm = span * 1000.0
-        val beffBySpan = spanMm / 12.0
-        val beffByFlange = 6.0 * flangeThickness + webWidth
-        val beff = min(min(flangeWidth, beffBySpan), beffByFlange)
+        val flange = effectiveFlangeWidth(
+            flangeWidth, flangeThickness, webWidth, spanMm,
+            FlangeEquation.L_SECTION, continuity, adjacentBeamsSpacingMm, slabCountedOnShear
+        )
+        val beff = flange.value
 
-        codeNotes.add("ECP 203: Section 6-2-2 (L-Beam Effective Flange Width)")
-        codeNotes.add("b_eff = min(b, L/12, 6hf+bw) = min(${"%.0f".format(flangeWidth)}, ${"%.0f".format(beffBySpan)}, ${"%.0f".format(beffByFlange)}) = ${"%.0f".format(beff)} mm")
+        codeNotes.add("ECP 203-2025: clause 6-3-1-8, ${FlangeEquation.L_SECTION.clauseRef} (L-section effective flange width, ${continuity.label})")
+        codeNotes.add(flange.note)
 
         if (beff < flangeWidth) {
             warnings.add("عرض الشفة الفعال (${beff.toInt()} مم) أقل من العرض الكلي (${flangeWidth.toInt()} مم)")
@@ -510,7 +583,7 @@ class ECPAdvancedBeam {
         val pick = BeamRowFit.select(BeamBarLayout.Code.ECP, webWidth, finalAst, COVER, BeamBarLayout.DIAMETERS, 6)
         val rowShift = BeamRowFit.shiftMm(pick.layout)
         if (abs(rowShift - dShiftMm) > 0.5 && fitPass < 5) {
-            return designLBeam(beamType, flangeWidth, flangeThickness, webWidth, webDepth, fcu, fy, deadLoad, liveLoad, inventory, loadCombination, dShiftMm = rowShift, fitPass = fitPass + 1)
+            return designLBeam(beamType, flangeWidth, flangeThickness, webWidth, webDepth, fcu, fy, deadLoad, liveLoad, inventory, loadCombination, continuity, adjacentBeamsSpacingMm, slabCountedOnShear, dShiftMm = rowShift, fitPass = fitPass + 1)
         }
         val fitConverged = abs(rowShift - dShiftMm) <= 0.5
         val layoutOk = fitConverged && pick.layout.ok
@@ -570,7 +643,7 @@ class ECPAdvancedBeam {
     // ═══════════════════════════════════════════════════════════════════
 
     /**
-     * تصميم كمرة عميقة حسب الكود المصري ECP 203-2025 البند 6-2-6 (مطبوع ص.6-40)
+     * تصميم كمرة عميقة حسب الكود المصري ECP 203-2025 البند 6-2-6
      * معيار الكمرة العميقة: L/d < 4 (البحر الصافي / العمق الكلي)
      * 
      * @param span m - البحر
@@ -612,6 +685,12 @@ class ECPAdvancedBeam {
         val maxShear = totalLoad * span / 2          // kN
 
         val d = depth - COVER - dShiftMm   // dShiftMm: steel centroid shift when the bars need >1 row
+        if (!(d > 0.0)) {
+            throw IllegalArgumentException(
+                "The deep beam depth of ${"%.0f".format(depth)} mm leaves no effective depth after the cover and the bars " +
+                    "(d = ${"%.1f".format(d)} mm), so no shear capacity can be formed. Enter a larger depth."
+            )
+        }
         val spanToDepthRatio = span * 1000.0 / depth
 
         codeNotes.add("ECP 203-2025 6-2-6 (printed pp.6-40, 6-41): Deep Beam Design")
@@ -630,7 +709,7 @@ class ECPAdvancedBeam {
         val leverArm = d * 0.5
         var astFlexure = Mu / (fsDesign * leverArm)
 
-        // حد أدنى للتسليح الطولي (ECP 203-2025 6-2-6-4-أ، مطبوع ص.6-41: نسبة التسليح الرئيسي لا تقل عما ورد في 4-2-1-2-4-ج)
+        // حد أدنى للتسليح الطولي (ECP 203-2025 6-2-6-4-أ: نسبة التسليح الرئيسي لا تقل عما ورد في 4-2-1-2-4-ج)
         val Ag = width * d
         val minLongSteel = 0.0025 * Ag
         astFlexure = max(astFlexure, minLongSteel)
@@ -703,7 +782,7 @@ class ECPAdvancedBeam {
             stirrupDiameter = stirrupDia_v,
             stirrupSpacing = spacing_v,
             isSafe = isShearSafe,
-            utilizationRatio = if (maxVn > 0) Vu / maxVn else 2.0,
+            utilizationRatio = Vu / maxVn,
             codeNotes = listOf("Deep beam shear per ECP 203-2025 6-2-6 (printed pp.6-40, 6-41)")
         )
 

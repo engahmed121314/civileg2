@@ -6,4 +6,8 @@ import com.civileg.app.domain.calculations.base.StairAnalysisStatus
 object StairResultGate {
     /** A stair result may be presented as a design only when an analysis model exists for the case. */
     fun isDesignUsable(status: StairAnalysisStatus): Boolean = status != StairAnalysisStatus.UNSUPPORTED_CASE
+
+    /** The same gate for a whole result: a failed calculation is never a design, whatever status it carries. */
+    fun isDesignUsable(result: com.civileg.app.domain.calculations.utils.CalculatorEngine.StairResult): Boolean =
+        !result.calculationFailed && isDesignUsable(result.analysisStatus)
 }

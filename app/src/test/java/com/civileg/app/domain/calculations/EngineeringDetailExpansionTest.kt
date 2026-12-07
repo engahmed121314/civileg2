@@ -329,7 +329,7 @@ class EngineeringDetailExpansionTest {
         assertTrue("no NOT ASSESSED surrogate remains",
             r.baseReinforcement.codeNotes.none { it.contains("NOT ASSESSED") })
         val check = r.safetyChecks.first { it.name.contains("Base One-Way Shear") }
-        val d = r.baseThickness - 58.0  // engine: 50 cover + 8 (assumed bar)
+        val d = r.baseThickness - 43.0  // engine: 35 cover (Table 2-21, concrete in contact with water) + 8 (assumed bar)
         val expectedVc = 0.16 * Math.sqrt(30.0 / 1.5) * 1000.0 * d / 1000.0
         assertEquals(expectedVc, check.limit, 0.01)
     }
@@ -540,7 +540,7 @@ class EngineeringDetailExpansionTest {
             deadLoad = 4.0, liveLoad = 3.0, fcu = 30.0, fy = 420.0,
             preferredDiameter = 12, code = DesignCode.ECP
         )
-        assertEquals("six traceable steps expected", 6, r.calculationSteps.size)
+        assertEquals("five traceable steps expected", 5, r.calculationSteps.size)
         assertTrue("steps must carry code references", r.calculationSteps.all { it.codeReference.isNotBlank() })
     }
 

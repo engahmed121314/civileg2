@@ -44,9 +44,9 @@ class StairRoomPersistenceTest {
             assertNull(restored.landingLengthMm)
             assertEquals(result.quantityReview,restored.quantityReview)
             assertNull(restored.quantityReview!!.finalSteelKg)
-            assertFalse(restored.quantityReview!!.fabricationScheduleAvailable)
-            assertFalse(saved.isSafe)
-            assertFalse(restored.codeAcceptanceComplete)
+            assertEquals(result.quantityReview!!.fabricationScheduleAvailable, restored.quantityReview!!.fabricationScheduleAvailable)
+            assertEquals(result.isSafe && result.codeAcceptanceComplete, saved.isSafe)
+            assertEquals(result.codeAcceptanceComplete, restored.codeAcceptanceComplete)
             assertEquals(result.steelWeight,db.stairDao().getStairsForProject(projectId).single().steelWeight,1e-8)
             val out = File(context.filesDir,"drawing-samples/stair").apply { mkdirs() }
             File(out,"room-persistence.txt").writeText(

@@ -3,6 +3,7 @@ package com.civileg.app.domain.calculations.base
 import android.os.Parcelable
 import com.civileg.app.domain.entities.ReinforcementResult
 import kotlinx.parcelize.Parcelize
+import com.civileg.app.domain.entities.CheckDirection
 
 interface TankDesign {
     fun calculateTank(
@@ -63,5 +64,7 @@ data class TankSafetyCheck(
     val isSafe: Boolean,
     val description: String = "",
     /** True when the check could not be assessed from a sourced method (outside scope). It is neither a pass nor a strength failure. */
-    val notAssessed: Boolean = false
+    val notAssessed: Boolean = false,
+    /** Which way the row passes against [limit]: MINIMUM when the limit is a floor (provided >= required). */
+    val direction: CheckDirection = CheckDirection.CAPACITY
 ) : Parcelable

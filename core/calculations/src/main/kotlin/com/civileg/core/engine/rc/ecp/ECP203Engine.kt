@@ -215,7 +215,7 @@ object ECP203Engine {
     }
 
     // =========================================================================
-    // 3. الأعمدة القصيرة (Short Columns) — ECP 203 Cl. 4-2-4
+    // 3. الأعمدة القصيرة (Short Columns)
     // =========================================================================
 
     data class ShortColumnInput(
@@ -227,7 +227,7 @@ object ECP203Engine {
 
     /**
      * حساب الحمل المحوري الأقصى للأعمدة القصيرة المقيدة بالكانات (Tied Columns):
-     * Pu,max = 0.35 * fcu * (Ac - Ast) + 0.67 * fy * Ast (ECP 203 Cl. 4-2-4-1)
+     * Pu,max = 0.35 * fcu * (Ac - Ast) + 0.67 * fy * Ast
      */
     fun calculateShortColumnCapacityKn(input: ShortColumnInput): Double {
         require(input.acMm2 > input.astMm2) { "Ac must be > Ast" }

@@ -1,6 +1,8 @@
 package com.civileg.app.domain.calculations.sbc
 
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.domain.calculations.Warn
+import com.civileg.app.domain.calculations.warn
 import com.civileg.app.domain.calculations.sbc.SBCSlabCommon.f
 import com.civileg.app.domain.calculations.slab.SbcSolidSlab
 import com.civileg.app.domain.entities.*
@@ -39,27 +41,36 @@ internal object SBCSolidSlabKind {
         val vu = wu * lx / 2.0
         val twoWay = ly <= 2.0 * lx
 
-        val failures = mutableListOf<String>()
-        val warnings = mutableListOf<String>()
-        val missing = mutableListOf<String>()
+        val failures = mutableListOf<Warn>()
+        val warnings = mutableListOf<Warn>()
         val notes = mutableListOf<String>()
         notes.add("SBC 304-CR-2018 solid slab, ${if (twoWay) "two-way simply supported panel" else "one-way strip"}: short span ${f(lx, 2)} m, long span ${f(ly, 2)} m, h = ${f(h, 0)} mm")
         notes.add(ld.text)
         notes.add(if (twoWay) "8.2.1 (no SBC coefficient table for a simply supported two-way panel): the short strip carries the whole load, Mu = wu lx^2/8 = ${f(mu, 2)} kN.m/m; the long direction gets the Table 7.6.1.1 minimum" else "One-way (ly/lx = ${f(ly / lx, 2)} > 2): Mu = wu lx^2/8 = ${f(mu, 2)} kN.m/m, Vu = wu lx/2 = ${f(vu, 2)} kN/m")
         notes.add("Same engine as the main slab page for SBC (SbcSolidSlab): f'c = ${f(fc, 1)} MPa as entered, no cube conversion. Cover ${f(cover, 0)} mm")
 
-        val main = SbcSolidSlab.strip(mu, vu, fc, fy, h, lxMm, cover, 10.0, if (twoWay) "Short strip" else "Slab strip")
-        val secondary = if (twoWay) SbcSolidSlab.strip(0.0, 0.0, fc, fy, h, ly * 1000.0, cover, 10.0, "Long strip (minimum steel)") else null
-        main.warnings.forEach { if (!main.isSafe) failures.add(it) else warnings.add(it) }
-        secondary?.warnings?.forEach { warnings.add(it) }
+        val mainLabel = if (twoWay) "Short strip" else "Slab strip"
+        val mainLabelAr = if (twoWay) "الشريط القصير" else "شريط البلاطة"
+        val main = SbcSolidSlab.strip(mu, vu, fc, fy, h, lxMm, cover, 10.0, mainLabel, mainLabelAr)
+        val secondary = if (twoWay) SbcSolidSlab.strip(0.0, 0.0, fc, fy, h, ly * 1000.0, cover, 10.0, "Long strip (minimum steel)", "الشريط الطويل (حد أدنى للحديد)") else null
+        val mainEn = main.warningsEn.orEmpty().takeIf { it.size == main.warnings.size } ?: main.warnings
+        main.warnings.forEachIndexed { i, w -> if (!main.isSafe) failures.add(Warn(w, mainEn[i])) else warn(warnings, w, mainEn[i]) }
+        secondary?.let { sec ->
+            val secEn = sec.warningsEn.orEmpty().takeIf { it.size == sec.warnings.size } ?: sec.warnings
+            sec.warnings.forEachIndexed { i, w -> warn(warnings, w, secEn[i]) }
+        }
         notes.addAll(main.codeNotes)
         secondary?.codeNotes?.forEach { notes.add(it) }
 
         val shearFail = vu > main.shearCapacity + 1e-9
-        if (shearFail && failures.none { it.contains("phi Vc") }) failures.add("Shear: Vu ${f(vu)} kN/m exceeds phi Vc ${f(main.shearCapacity)} kN/m (22.5.6.1, Table 21.2.1): increase the thickness")
+        if (shearFail && failures.none { it.en.contains("phi Vc") }) warn(failures,
+            "القص: Vu ${f(vu)} kN/m يتجاوز phi Vc ${f(main.shearCapacity)} kN/m (22.5.6.1، جدول 21.2.1): زِد السمك",
+            "Shear: Vu ${f(vu)} kN/m exceeds phi Vc ${f(main.shearCapacity)} kN/m (22.5.6.1, Table 21.2.1): increase the thickness")
 
         val hMin = SbcSolidSlab.hMinOneWaySimple(lxMm, fy)
-        missing.add("Deflection: 24.2 is not implemented; the Table 7.3.1.1 minimum thickness ${f(hMin, 0)} mm is reported, not a deflection")
+        warn(warnings,
+            "الترخيم: 24.2 غير منفَّذ؛ يُذكر الحد الأدنى للسمك من جدول 7.3.1.1 (${f(hMin, 0)} مم) وليس ترخيمًا",
+            "Deflection: 24.2 is not implemented; the Table 7.3.1.1 minimum thickness ${f(hMin, 0)} mm is reported, not a deflection")
         SBCSlabCommon.selfWeightWarning(dead, h)?.let { warnings.add(it) }
 
         val d = if (main.barDiameter > 0.0) h - cover - main.barDiameter / 2.0 else h - cover - 5.0
@@ -72,8 +83,7 @@ internal object SBCSolidSlabKind {
                 serviceabilityAssessed = false,
                 serviceabilityCodeAcceptance = false,
                 assessedFailure = failures.isNotEmpty(),
-                failedCheckReasons = failures,
-                missingInputWarnings = missing,
+                failedCheckReasons = failures.map { it.en },
                 secondaryReinforcement = secAs,
                 secondaryBarDiameter = secBar.first,
                 secondaryBarSpacing = secBar.second,
@@ -103,7 +113,8 @@ internal object SBCSolidSlabKind {
             formworkArea = lx * ly,
             inventoryAnalysis = null,
             postTensionCalculations = null,
-            warnings = main.warnings + warnings,
+            warnings = main.warnings + warnings.map { it.display },
+            warningsEn = (main.warningsEn.orEmpty().takeIf { it.size == main.warnings.size } ?: main.warnings) + warnings.map { it.en },
             codeNotes = notes
         )
     }

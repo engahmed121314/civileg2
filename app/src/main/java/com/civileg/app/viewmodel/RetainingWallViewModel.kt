@@ -267,13 +267,16 @@ class RetainingWallViewModel @Inject constructor(
                     val safetyChecks = currentResult.safetyChecks.map { chk ->
                         GenericSafetyCheck(
                             name = chk.name, calculated = chk.value,
-                            limit = chk.limit, unit = chk.unit, passed = chk.isSafe
+                            limit = chk.limit, unit = chk.unit, passed = chk.isSafe,
+                            direction = chk.direction
                         )
                     }
 
                     // Professional English PDF Report — English only, no Arabic encoding issues
                     val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                         titleAr = "تقرير تصميم حائط ساند",
+                        // The report's findings, in English, in the section the screen's card mirrors.
+                        inputWarnings = _validationReport.value?.warningsEn.orEmpty(),
                         titleEn = "Retaining Wall Design Report",
                         subtitle = "Code: $codeName  •  H=${currentResult.height}m",
                         designType = "Retaining Wall",

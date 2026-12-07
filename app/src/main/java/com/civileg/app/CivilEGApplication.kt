@@ -28,6 +28,8 @@ class CivilEGApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // First thing, before any other initialiser can throw: from here on a crash leaves evidence on the device.
+        com.civileg.app.utils.CrashReporter.install(this)
         java.util.Locale.setDefault(java.util.Locale.Category.FORMAT, java.util.Locale.US)
         instance = this
 

@@ -28,7 +28,12 @@ interface WallOpeningDesign {
         /** بعد الفتحة عن طرف الحائط الأيسر (mm). null = الفتحة في منتصف الحائط. */
         val openingOffsetFromLeftMm: Double? = null,
         /** الغطاء الخرساني الصافي (mm)، ECP 203-2025 جدول (2-21). */
-        val coverMm: Double = 25.0
+        val coverMm: Double = 25.0,
+        /**
+         * حالة إجهاد الحائط التي يختار بها جدول 6-14 صف النسبة الرأسية. الافتراضي [WallStressState.UNSTATED]:
+         * تُؤخذ النسبة الحاكمة ويُسمّى الصف على اللوحة، وهو سلوك محافظ لا يترك الصفحة بلا نسبة.
+         */
+        val stressState: WallStressState = WallStressState.UNSTATED
     )
 
     data class ReinforcementResult(
@@ -39,6 +44,12 @@ interface WallOpeningDesign {
         val areaRequiredMm2: Double,
         val isSafe: Boolean
     )
+
+    /**
+     * حالة إجهاد الحائط عند جدول 6-14 (ECP 203/2025، مطبوع 6-62). الجدول ثلاثة صفوف: قطاع معرض بأكمله
+     * لإجهادات شد، قطاع معرض بأكمله لإجهادات ضغط، وقطاع معرض لعزوم انحناء (وجه الشد والمجموع لا يقل عن 0.40%).
+     */
+    enum class WallStressState { UNSTATED, WHOLLY_IN_TENSION, WHOLLY_IN_COMPRESSION, BENDING }
 
     /** الحكم الوحيد للصفحة: ناجح / فاشل / معلّق (لا يوجد حكمان معاً). */
     enum class Status { PASS, FAIL, NOT_ASSESSED }
@@ -82,6 +93,8 @@ interface WallOpeningDesign {
         val stirrupSpacingMm: Double,
         val verticalMeshDiaMm: Double,       // لكل وجه، جدول 6-14
         val verticalMeshSpacingMm: Double,
+        /** اسم صف جدول 6-14 المستخدم بالإنجليزية، يُطبع على اللوحة بجانب رقم الجدول. */
+        val verticalRowEn: String = "",
         val horizontalMeshDiaMm: Double,     // لكل وجه، جدول 6-14
         val horizontalMeshSpacingMm: Double,
         val openingOffsetLeftMm: Double,     // بعد الفتحة عن الطرف الأيسر المستخدم فعلاً

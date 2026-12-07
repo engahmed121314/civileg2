@@ -74,7 +74,22 @@ data class SeismicBaseShearResult(
     val maxStoryDrift: Double = 0.0,      // mm (average per storey)
     val allowableDrift: Double = 0.0,     // mm
     val driftRatio: Double = 0.0,         // Δ/h
-    val driftIsSafe: Boolean = true
+    val driftIsSafe: Boolean = true,
+    /**
+     * English twin of [warnings], index-parallel: the app's warning text is Arabic, and by the time a warning is a
+     * String the English original is gone, so an export cannot force it at the boundary. Empty when the page has no
+     * warnings, null on a row saved before the field existed (see exportWarnings).
+     */
+    val warningsEn: List<String>? = emptyList(),
+    /**
+     * Warnings that change the base shear or forbid the system: printed next to the base shear, not in the notes card
+     * at the foot of the page. [governingWarningsEn] is its English twin, index-parallel.
+     */
+    val governingWarnings: List<String> = emptyList(),
+    val governingWarningsEn: List<String>? = emptyList(),
+    /** Warnings that change the drift verdict: printed with the drift card. [driftWarningsEn] is its twin. */
+    val driftWarnings: List<String> = emptyList(),
+    val driftWarningsEn: List<String>? = emptyList()
 ) {
     /**
      * True only when the engine produced a drift estimate. [driftIsSafe] defaults to true, so on its own it

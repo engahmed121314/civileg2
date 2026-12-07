@@ -1,6 +1,7 @@
 package com.civileg.app.utils
 
 import com.civileg.app.domain.calculations.column.ColumnBarPlacement
+import com.civileg.app.domain.calculations.utils.BeamSteelTakeoff
 
 /**
  * ElementDxfDrawings — data-driven [DxfDrawable] factories for structural elements.
@@ -131,15 +132,18 @@ object ElementDxfDrawings {
             val yt = elevY + depthMm - inset - topDiaMm / 2.0
             ex.addLine2D(coverMm, yt, spanMm - coverMm, yt, "0_REBAR_TOP")
         }
-        if (bent != null) {
-            // Mark 4: each bent bar leaves the bottom layer, rises at the code angle to the top bar level and runs on over the support.
-            // Distances are from the support axis (code rules, not a fabrication cut length: no hook or bend allowance).
+        if (bent != null && bent.ends != com.civileg.app.domain.calculations.beam.BeamBentUpBars.BentEnds.NONE) {
+            // Mark 4: each bent bar leaves the bottom layer, rises at the code angle to the top bar level and runs on over
+            // the support. Which ends carry it is the result's: both ends, or the fixed end alone, which the support
+            // symbols below draw at the left. Distances are from the support axis (code rules, not a fabrication cut
+            // length: no hook or bend allowance).
             val ytBent = elevY + depthMm - inset - (if (topCount > 0 && topDiaMm > 0.0) topDiaMm else bent.barDiaMm) / 2.0
             for (bb in bent.bentBars) {
-                ex.addPolyline(
-                    listOf(coverMm to ytBent, bb.endMm to ytBent, bb.startMm to yb, (spanMm - bb.startMm) to yb, (spanMm - bb.endMm) to ytBent, (spanMm - coverMm) to ytBent),
-                    "0_REBAR_BOTTOM", closed = false
-                )
+                val pts = if (bent.ends == com.civileg.app.domain.calculations.beam.BeamBentUpBars.BentEnds.BOTH)
+                    listOf(coverMm to ytBent, bb.endMm to ytBent, bb.startMm to yb, (spanMm - bb.startMm) to yb, (spanMm - bb.endMm) to ytBent, (spanMm - coverMm) to ytBent)
+                else
+                    listOf(coverMm to ytBent, bb.endMm to ytBent, bb.startMm to yb, (spanMm - coverMm) to yb)
+                ex.addPolyline(pts, "0_REBAR_BOTTOM", closed = false)
             }
         }
         var x = coverMm
@@ -185,7 +189,7 @@ object ElementDxfDrawings {
             val b1 = bent.bentBars.first()
             callout(ex, "4", b1.midDepthMm + r * 1.5, elevY + depthMm + r * 2.2, b1.midDepthMm, elevY + depthMm / 2.0, r)
             if (part != BeamSheetPart.ELEVATION) {
-                ex.addText(0.0, elevY - 310.0, "4 BENT-UP ${bentN}\u00D8${fmt(bent.barDiaMm)} AT ${fmt(bent.angleDeg)} DEG, MID-DEPTH CROSSING ${bent.bentBars.joinToString(", ") { fmt(it.midDepthMm) }} mm FROM THE SUPPORT AXIS (CODE RULES)", r * 0.6, "TEXT")
+                ex.addText(0.0, elevY - 310.0, "MARK 4 - BENT-UP ${bentN}\u00D8${fmt(bent.barDiaMm)} AT ${fmt(bent.angleDeg)} DEG, MID-DEPTH CROSSING ${bent.bentBars.joinToString(", ") { fmt(it.midDepthMm) }} mm FROM THE SUPPORT AXIS (CODE RULES)", r * 0.6, "TEXT")
             }
         }
         if (part == BeamSheetPart.ELEVATION) {
@@ -196,7 +200,7 @@ object ElementDxfDrawings {
             if (topCount > 0 && topDiaMm > 0.0) { ex.addText(0.0, ly, "2 TOP ${topCount}\u00D8${fmt(topDiaMm)} FULL LENGTH", lh, "TEXT"); ly -= lh * 1.8 }
             val stirTxt = if (kotlin.math.abs(sSup - sMid) < 1e-6) "@ ${fmt(sMid)}" else "@ ${fmt(sSup)} SUPPORT ZONE, @ ${fmt(sMid)} MID-SPAN"
             ex.addText(0.0, ly, "3 STIRRUP \u00D8${fmt(stirrupDiaMm)} $stirTxt" + (if (stirrupLegs > 2) " ($stirrupLegs LEGS)" else ""), lh, "TEXT")
-            if (bent != null) { ly -= lh * 1.8; ex.addText(0.0, ly, "4 BENT-UP ${bentN}\u00D8${fmt(bent.barDiaMm)} AT ${fmt(bent.angleDeg)} DEG, MID-DEPTH CROSSING ${bent.bentBars.joinToString(", ") { fmt(it.midDepthMm) }} mm FROM THE SUPPORT AXIS (CODE RULES, STIRRUPS NOT REDUCED)", lh, "TEXT") }
+            if (bent != null) { ly -= lh * 1.8; ex.addText(0.0, ly, "MARK 4 - BENT-UP ${bentN}\u00D8${fmt(bent.barDiaMm)} AT ${fmt(bent.angleDeg)} DEG, MID-DEPTH CROSSING ${bent.bentBars.joinToString(", ") { fmt(it.midDepthMm) }} mm FROM THE SUPPORT AXIS (CODE RULES, STIRRUPS NOT REDUCED)", lh, "TEXT") }
             if (stirrupLegs > 2) { ly -= lh * 1.8; ex.addText(0.0, ly, "${if (bent != null) 5 else 4} INTERNAL LEGS \u00D8${fmt(stirrupDiaMm)} (${stirrupLegs - 2} PER STIRRUP, SAME SPACING)", lh, "TEXT") }
         }
         }
@@ -266,7 +270,7 @@ object ElementDxfDrawings {
             fun leg(t: String) { ex.addText(lx, ly, t, lh, "TEXT"); ly -= lh * 1.9 }
             val shownSpacing = if (sectionCut == BeamSectionCut.SUPPORT) sSup else sMid
             leg("1 BOTTOM ${shownBottom}\u00D8${fmt(bottomDiaMm)}")
-            if (atSupportBent) leg("4 BENT-UP ${bentN}\u00D8${fmt(bent!!.barDiaMm)} ON TOP HERE")
+            if (atSupportBent) leg("MARK 4 - BENT-UP ${bentN}\u00D8${fmt(bent!!.barDiaMm)} ON TOP HERE")
             if (topCount > 0 && topDiaMm > 0.0) leg("2 TOP ${topCount}\u00D8${fmt(topDiaMm)}")
             leg("3 STIRRUP \u00D8${fmt(stirrupDiaMm)} @ ${fmt(shownSpacing)}" + (if (stirrupLegs > 2) " ($stirrupLegs LEGS)" else ""))
             when (sectionCut) {
@@ -291,24 +295,37 @@ object ElementDxfDrawings {
         // Cut lengths are the drawn bar length: no lap splice is added. This sheet does not know the design code and fcu is a cube strength,
         // so no development or lap length is computed here (see the termination notes).
         val ecpLaps = code == "ECP" && fyMpa > 0.0 && fcuMpa > 0.0
-        // ECP only: bars longer than the 12 m stock are split with 1.3 x lb laps (ECP 203-2025 4-2-5-4-4-1). Top bars take eta = 1.3 when the beam is deeper than 300 mm.
+        // ECP only: bars longer than the 12 m stock are split with 1.3 x lb laps (ECP 203-2025 4-2-5-4-1). Top bars take eta = 1.3 when the beam is deeper than 300 mm.
         val topBarsEta = depthMm > 300.0
         val split1 = if (ecpLaps) Detailing.stockSplit(barLen, bottomDiaMm, fyMpa, fcuMpa, 0.0, false) else null
         val split2 = if (ecpLaps && topCount > 0 && topDiaMm > 0.0) Detailing.stockSplit(barLen, topDiaMm, fyMpa, fcuMpa, 0.0, topBarsEta) else null
-        shapes += BarShape("1", listOf(0.0 to 0.0, barLen to 0.0), bottomDiaMm, 0.0, bottomCount, cutMm = split1?.totalCutMm ?: barLen, stock = split1)
-        if (topCount > 0 && topDiaMm > 0.0) {
-            shapes += BarShape("2", listOf(0.0 to 0.0, barLen to 0.0), topDiaMm, 0.0, topCount, cutMm = split2?.totalCutMm ?: barLen, stock = split2)
+        // One takeoff for the beam: the rows below, the schedule total, the results card and the BOQ all read
+        // these lines, so a weight can no longer be computed one way here and another way in the BOQ.
+        val takeoff = BeamSteelTakeoff.of(
+            spanMm = spanMm, widthMm = widthMm, depthMm = depthMm, coverMm = coverMm,
+            bottomDiaMm = bottomDiaMm, bottomCount = bottomCount,
+            topDiaMm = topDiaMm, topCount = topCount,
+            stirrupDiaMm = stirrupDiaMm, stirrupLegs = stirrupLegs,
+            supportSpacingMm = supportSpacingMm, midSpacingMm = midSpacingMm, supportZoneMm = supportZoneMm,
+            code = code, fyMpa = fyMpa, fcuMpa = fcuMpa
+        )
+        // The stirrup count is the takeoff's, not a second copy of the rule (BeamSteelTakeoff owns it).
+        val stirrupSets = takeoff.line("3")?.count ?: 0
+        takeoff.line("1")?.let { l ->
+            shapes += BarShape("1", listOf(0.0 to 0.0, barLen to 0.0), bottomDiaMm, 0.0, l.count, cutMm = l.cutMm, stock = l.stock, weightKg = l.kg)
         }
-        val nSup = 2 * kotlin.math.ceil(zone / sSup).toInt()
-        val nMid = kotlin.math.ceil((spanMm - 2.0 * zone) / sMid).toInt()
-        shapes += BarShape("3", closedStirrupPath(widthMm - 2.0 * coverMm, depthMm - 2.0 * coverMm, Detailing.stirrupExt(stirrupDiaMm)), stirrupDiaMm, sSup, nSup + nMid, closedStirrupNoLabel,
-            Detailing.stirrupCut(widthMm - 2.0 * coverMm, depthMm - 2.0 * coverMm, stirrupDiaMm))
+        takeoff.line("2")?.let { l ->
+            shapes += BarShape("2", listOf(0.0 to 0.0, barLen to 0.0), topDiaMm, 0.0, l.count, cutMm = l.cutMm, stock = l.stock, weightKg = l.kg)
+        }
+        takeoff.line("3")?.let { l ->
+            shapes += BarShape("3", closedStirrupPath(widthMm - 2.0 * coverMm, depthMm - 2.0 * coverMm, Detailing.stirrupExt(stirrupDiaMm)), stirrupDiaMm, l.spacingMm, l.count, closedStirrupNoLabel, l.cutMm,
+                weightKg = l.kg)
+        }
         // Internal legs of a multi-leg stirrup are their own mark 4: (legs - 2) straight legs of clear height h - 2 cover per stirrup,
-        // the same length rule as CalculatorEngine.designBeam and CalculateElementBoq.calculateStirrupsWeight. No hook or bend is added.
-        val internalLegCount = ((stirrupLegs - 2).coerceAtLeast(0)) * (nSup + nMid)
-        if (stirrupLegs > 2 && internalLegCount > 0) {
-            val legLen = depthMm - 2.0 * coverMm
-            shapes += BarShape("4", listOf(0.0 to 0.0, legLen to 0.0), stirrupDiaMm, sSup, internalLegCount, cutMm = legLen)
+        // the same length rule as the takeoff and CalculateElementBoq.calculateStirrupsWeight. No hook or bend is added.
+        val internalLegCount = ((stirrupLegs - 2).coerceAtLeast(0)) * stirrupSets
+        takeoff.line("4")?.let { l ->
+            shapes += BarShape("4", listOf(0.0 to 0.0, l.cutMm to 0.0), stirrupDiaMm, l.spacingMm, l.count, cutMm = l.cutMm, weightKg = l.kg)
         }
         val panelW = maxOf(1800.0, spanMm * 0.3)
         val panelLeft = if (part == BeamSheetPart.REBAR) 0.0 else spanMm + 500.0
@@ -319,7 +336,7 @@ object ElementDxfDrawings {
         termNotes += "Anchorage at the support face: required development length NOT COMPUTED on this sheet (the design code is not known here and the concrete input is cube strength fcu" + (if (fcuMpa > 0.0) " = ${fmt(fcuMpa)} MPa" else "") + "); the support must provide the code development length"
         if (ecpLaps) {
             val lap1 = Detailing.lapEcp(bottomDiaMm, fyMpa, fcuMpa, false)
-            termNotes += "Bar schedule (ECP 203-2025 4-2-5-4-4-1): lap = 1.3 x lb, bottom dia ${fmt(bottomDiaMm)} = ${fmt(lap1)} mm" +
+            termNotes += "Bar schedule (ECP 203-2025 4-2-5-4-1): lap = 1.3 x lb, bottom dia ${fmt(bottomDiaMm)} = ${fmt(lap1)} mm" +
                 (if (topCount > 0 && topDiaMm > 0.0) ", top dia ${fmt(topDiaMm)} = ${fmt(Detailing.lapEcp(topDiaMm, fyMpa, fcuMpa, topBarsEta))} mm" else "") +
                 (if (split1 == null && split2 == null) "; every bar fits the ${fmt(Detailing.STOCK_MM)} mm stock length, no splice added" else "; bars over ${fmt(Detailing.STOCK_MM)} mm are split with this lap and the cut length includes it")
             if (bottomDiaMm > 32.0 || (topCount > 0 && topDiaMm > 32.0)) termNotes += "ECP: bars over 32 mm may not be lap spliced; use couplers or welding (not drawn)"
@@ -327,7 +344,7 @@ object ElementDxfDrawings {
             termNotes += "Bar schedule: lap length not included, cut lengths are the drawn bar length (lap splices NOT COMPUTED)"
         }
         if (topCount > 0) termNotes += "Top bars are drawn full length with no cut-off, so the extension past the cut-off of the greater of d and 12 db (9.7.3.3) does not arise; curtailment over the supports is not drawn, the calc gives one top area (conservative)"
-        if (stirrupLegs > 2) termNotes += "Mark 3 is the outer closed stirrup of a $stirrupLegs-leg stirrup. Mark 4 is the ${stirrupLegs - 2} internal leg(s) of each stirrup, scheduled as straight bars of clear height h - 2 x cover, $internalLegCount in total (${stirrupLegs - 2} x ${nSup + nMid} stirrups); no hooks or bends are included in mark 4, the detailer adds them"
+        if (stirrupLegs > 2) termNotes += "Mark 3 is the outer closed stirrup of a $stirrupLegs-leg stirrup. Mark 4 is the ${stirrupLegs - 2} internal leg(s) of each stirrup, scheduled as straight bars of clear height h - 2 x cover, $internalLegCount in total (${stirrupLegs - 2} x $stirrupSets stirrups); no hooks or bends are included in mark 4, the detailer adds them"
         val frameW = when (part) {
             BeamSheetPart.ALL -> panelLeft + panelW
             BeamSheetPart.ELEVATION -> spanMm
@@ -1145,7 +1162,10 @@ object ElementDxfDrawings {
         ex.addText(widthMm + 550.0, planY + lengthMm * 0.5, "1: $nW Ø${fmt(barDiaMm)}@${fmt(sp)}", r * 0.7, "TEXT")
         ex.addText(widthMm + 550.0, planY + lengthMm * 0.5 - r * 1.2, "2: $nL Ø${fmt(barDiaMm)}@${fmt(sp)}", r * 0.7, "TEXT")
         callout(ex, "1", -r * 2.6, yb + r * 0.5, coverMm, yb, r)
-        callout(ex, "2", widthMm + r * 2.6, yb2 + r * 0.5, widthMm - coverMm - sp, yb2, r)
+        // The mark 2 balloon sits at 4.6r, not 2.6r: at 2.6r it landed on the section thickness dimension text
+        // (a "500" under a "2" balloon on a 2000 mm footing), which reads as a dimension. 4.6r clears the
+        // dimension text box with room to spare and stays well inside the sheet frame.
+        callout(ex, "2", widthMm + r * 4.6, yb2 + r * 0.5, widthMm - coverMm - sp, yb2, r)
         // Shapes and schedule. Bars are bent up at both ends with the full available leg.
         val barLenW = widthMm - 2.0 * coverMm
         val barLenL = lengthMm - 2.0 * coverMm
@@ -2027,8 +2047,14 @@ object ElementDxfDrawings {
         stepCage: Boolean = true,
         stepCageHeightMm: Double = 0.0,
         stepCageLengthMm: Double = 0.0,
-        /** 0 = blank input: label says spacing is not defined. Height and length of 0 = derived from the stair design. */
-        stepCageSpacingMm: Double = 0.0
+        /** 0 = blank input: the label leaves spacing out. Height and length of 0 = derived from the stair design. */
+        stepCageSpacingMm: Double = 0.0,
+        /** Step bar and cage bar diameters and the step bar spacing across the width: user inputs; 0 = blank, so no row and no size label. */
+        stepBarDiaMm: Double = 0.0,
+        stepBarSpacingMm: Double = 0.0,
+        stepCageDiaMm: Double = 0.0,
+        /** Top-bar extension from the support; 0 = use L/4 of the flight length. */
+        topExtensionMm: Double = 0.0
     ): DxfDrawable = DxfDrawable { ex ->
         require(steps > 0 && treadCount > 0 && (steps == treadCount || steps == treadCount + 1))
         // Stirrup cage per step, sized from the stair design: height = waist thickness less cover top and bottom (perpendicular to the slope),
@@ -2074,10 +2100,10 @@ object ElementDxfDrawings {
         val y1 = totalRise + off * ny
         ex.addPolyline(listOf(x0 to (y0 + hook), x0 to y0, x1 to y1, x1 to (y1 + hook)), "0_REBAR_BOTTOM", closed = false)
         // Top bars at both supports (the design reference Sec 1-1: hooked top bar at the support and into the landing).
-        // Size from the calc (ECP 203-2025 Eq. 6-2); extension = L/4 of the flight length is DERIVED, code page 4-2-5 pending.
+        // Size from the calc (ECP 203-2025 Eq. 6-2); extension = max(L/4 of the flight length, development length per ECP 4-2-5-1).
         if (topBarDiaMm > 0.0) {
             val ot = waistThicknessMm * ux - off
-            val ext = (barLen / 4.0).coerceAtMost(barLen / 2.0)
+            val ext = if (topExtensionMm > 0.0) topExtensionMm.coerceAtMost(barLen / 2.0) else (barLen / 4.0).coerceAtMost(barLen / 2.0)
             val tx0 = ot * nx
             val ty0 = ot * ny
             ex.addPolyline(listOf(tx0 to (ty0 - hook), tx0 to ty0, ext * ux + tx0 to ext * uy + ty0), "0_REBAR_TOP", closed = false)
@@ -2086,7 +2112,7 @@ object ElementDxfDrawings {
             ex.addPolyline(listOf(sx to sy, runMm + tx0 to totalRise + ty0, runMm + tx0 to (totalRise + ty0 - hook)), "0_REBAR_TOP", closed = false)
         }
         // Step bar at every step: up the riser and along the tread nose (the design reference: one bar per step with links).
-        if (distBarDiaMm > 0.0) {
+        if (stepBarDiaMm > 0.0) {
             for (i in 0 until steps) {
                 val xs = i * stepRun + coverMm
                 val yTop = waistThicknessMm + (i + 1) * riseMm - coverMm
@@ -2136,7 +2162,7 @@ object ElementDxfDrawings {
             callout(ex, "1", t1 * ux + off * nx + nx * (-r * 3.0), t1 * uy + off * ny + ny * (-r * 3.0), t1 * ux + off * nx, t1 * uy + off * ny, r)
             if (topBarDiaMm > 0.0) {
                 val ot = waistThicknessMm * ux - off
-                val ext = (barLen / 4.0).coerceAtMost(barLen / 2.0)
+                val ext = if (topExtensionMm > 0.0) topExtensionMm.coerceAtMost(barLen / 2.0) else (barLen / 4.0).coerceAtMost(barLen / 2.0)
                 val t2 = ext * 0.5
                 val px = t2 * ux + ot * nx
                 val py = t2 * uy + ot * ny
@@ -2185,7 +2211,7 @@ object ElementDxfDrawings {
                     val cx1 = (cx0 + cageL).coerceAtMost(runMm - coverMm)
                     ex.addPolyline(listOf(cx0 to py0 + coverMm, cx1 to py0 + coverMm, cx1 to py0 + w - coverMm, cx0 to py0 + w - coverMm), "0_STAIR_CAGE", closed = true)
                 }
-                ex.addText(0.0, py0 + w + th * 3.2, "7 = STIRRUP CAGE PER STEP, ${fmt(cageH)} x ${fmt(cageL)} MM | " + (if (stepCageSpacingMm > 0.0) "SPACING ${fmt(stepCageSpacingMm)} MM" else "SPACING: NOT DEFINED"), th * 0.8, "TEXT")
+                ex.addText(0.0, py0 + w + th * 3.2, "7 = STIRRUP CAGE PER STEP, ${fmt(cageH)} x ${fmt(cageL)} MM" + (if (stepCageDiaMm > 0.0) " | Ø${fmt(stepCageDiaMm)}" else "") + (if (stepCageSpacingMm > 0.0) " | SPACING ${fmt(stepCageSpacingMm)} MM" else ""), th * 0.8, "TEXT")
             }
             // Main bars: along the flight, at the calc spacing, across the width.
             if (barSpacingMm > 0.0) {
@@ -2247,16 +2273,17 @@ object ElementDxfDrawings {
             val p1 = listOf(0.0 to hk, 0.0 to 0.0, barLen to 0.0, barLen to hk)
             shapes += BarShape("1", p1, barDiaMm, barSpacingMm, nAcross(barSpacingMm), cutMm = Detailing.cutLength(p1, barDiaMm))
             if (topBarDiaMm > 0.0) {
-                val ext = (barLen / 4.0).coerceAtMost(barLen / 2.0)
+                val ext = if (topExtensionMm > 0.0) topExtensionMm.coerceAtMost(barLen / 2.0) else (barLen / 4.0).coerceAtMost(barLen / 2.0)
                 val p2 = listOf(0.0 to -hk, 0.0 to 0.0, ext to 0.0)
                 shapes += BarShape("2", p2, topBarDiaMm, topBarSpacingMm, 2 * nAcross(topBarSpacingMm), cutMm = Detailing.cutLength(p2, topBarDiaMm))
             }
             if (distBarDiaMm > 0.0 && stairWidthMm > 0.0) {
                 val nd = if (distBarSpacingMm > 0.0) kotlin.math.floor((barLen - 2.0 * coverMm) / distBarSpacingMm).toInt() + 1 else 0
                 shapes += BarShape("3", listOf(0.0 to 0.0, stairWidthMm - 2.0 * coverMm to 0.0), distBarDiaMm, distBarSpacingMm, nd, cutMm = stairWidthMm - 2.0 * coverMm)
-                // Step bars: diameter taken equal to the secondary bar (the design reference shows them without a size), labelled in the notes.
+            }
+            if (stepBarDiaMm > 0.0) {
                 val p4 = listOf(0.0 to 0.0, 0.0 to riseMm - coverMm, stepRun - 2.0 * coverMm to riseMm - coverMm)
-                shapes += BarShape("4", p4, distBarDiaMm, 0.0, steps, cutMm = Detailing.cutLength(p4, distBarDiaMm))
+                shapes += BarShape("4", p4, stepBarDiaMm, stepBarSpacingMm, if (stepBarSpacingMm > 0.0) steps * nAcross(stepBarSpacingMm) else 0, cutMm = Detailing.cutLength(p4, stepBarDiaMm))
             }
             if (landLen > 0.0 && landingThicknessMm > 0.0 && landingBarDiaMm > 0.0) {
                 val lh = hk.coerceAtMost(landingThicknessMm - 2.0 * coverMm)
@@ -2295,8 +2322,10 @@ object ElementDxfDrawings {
                 secRight = sx0 + wStair + 700.0
             }
             if (stepCage) {
-                shapes += BarShape("7", closedStirrupPath(cageL, cageH, STAIR_CAGE_HOOK_MM), 0.0, stepCageSpacingMm, 0, setOf(3, 4, 5), 0.0, mapOf(0 to "hook"),
-                    listOf(if (cageDerivedH && cageDerivedL) "size from waist, cover and step" else "size: user input", if (stepCageSpacingMm > 0.0) "dia: not defined" else "dia, spacing: not defined"))
+                val cageCount = if (stepCageDiaMm > 0.0 && stepCageSpacingMm > 0.0) treadCount * nAcross(stepCageSpacingMm) else 0
+                val cageCut = if (stepCageDiaMm > 0.0) Detailing.stirrupCut(cageL, cageH, stepCageDiaMm) else 0.0
+                shapes += BarShape("7", closedStirrupPath(cageL, cageH, STAIR_CAGE_HOOK_MM), stepCageDiaMm, stepCageSpacingMm, cageCount, setOf(3, 4, 5), cageCut, mapOf(0 to "hook"),
+                    listOf(if (cageDerivedH && cageDerivedL) "size from waist, cover and step" else "size: user input"))
             }
             // Supporting beam section with closed stirrup (the design reference Sec 3-3 Sec 1-1). Stirrup dia and spacing are user inputs.
             if (beam != null && beam.stirrupDiaMm > 0.0 && beam.stirrupSpacingMm > 0.0) {
@@ -2853,12 +2882,11 @@ object ElementDxfDrawings {
      * Bar detailing values and cutting lengths. Bend and hook constants are SBC 304-CR-2018 (Chapter 25).
      * Lap splices: SBC path needs cylinder f'c; the ECP path works from cube fcu directly. ECP 203-2025:
      * development length lb per clause 4-2-5-4-1 (Eq. 4-66/4-67 with Tables 4-7, 4-8 and 4-9), delegated to
-     * RcDevelopmentLength.ecpTension, the single ECP implementation; lap = 1.3 x lb per clause 4-2-5-4-4-1
+     * RcDevelopmentLength.ecpTension, the single ECP implementation; lap = 1.3 x lb per clause 4-2-5-4-1
      * (verified on the code scan, printed eq. 4-57/4-58).
      * PRELIMINARY: the fabricator confirms bend allowances.
      */
     object Detailing {
-        const val SOURCE = "SBC 304-CR-2018 Tables 25.3.1.2.2.1"
         const val STOCK_MM = 12000.0 // 12 m commercial stock bar length, the project owner's rule (Dec 3); not a code value
         /** Minimum inside bend diameter for main bars, Table 25.3.1. */
         fun mainBendDia(db: Double) = db * (if (db <= 25.0) 6.0 else if (db <= 36.0) 8.0 else 10.0)
@@ -2913,11 +2941,11 @@ object ElementDxfDrawings {
         fun ldEcp(db: Double, fyMpa: Double, fcuMpa: Double, top: Boolean): Double =
             com.civileg.app.domain.calculations.beam.RcDevelopmentLength.ecpTension(fcuMpa, fyMpa, db, top).length
 
-        /** Largest bar diameter that may be lap spliced, ECP 203-2025 4-2-5-4-4-1; larger bars take welded or mechanical splices. */
+        /** Largest bar diameter that may be lap spliced, ECP 203-2025 4-2-5-4-1; larger bars take welded or mechanical splices. */
         const val MAX_LAP_DIA_MM = 32.0
 
         /**
-         * ECP lap splice length = 1.3 x lb, ECP 203-2025 4-2-5-4-4-1 (verified on the code scan, printed
+         * ECP lap splice length = 1.3 x lb, ECP 203-2025 4-2-5-4-1 (verified on the code scan, printed
          * eq. 4-57/4-58): every cut lands all splices of the bar at the same section, the case that takes
          * the 1.3 multiplier. Bars over [MAX_LAP_DIA_MM] may not be lap spliced at all (coupler or weld) -
          * [ecpStockWire] turns that case into a printed warning instead of a lapped schedule.
@@ -2928,13 +2956,13 @@ object ElementDxfDrawings {
          * ECP production wiring of one bar to the 12 m stock: the split to schedule, or the warning the sheet
          * prints instead. A null pair for any other code, missing strengths, or a bar that fits the stock, so
          * non-ECP sheets stay byte-identical. A bar over [MAX_LAP_DIA_MM] longer than the stock may not be lap
-         * spliced (ECP 203-2025 4-2-5-4-4-1): no split is computed and the warning sends the fabricator to
+         * spliced (ECP 203-2025 4-2-5-4-1): no split is computed and the warning sends the fabricator to
          * welded or mechanical splices.
          */
         fun ecpStockWire(code: String, mark: String, requiredMm: Double, db: Double, fyMpa: Double, fcuMpa: Double, top: Boolean): Pair<StockSplit?, String?> {
             if (code != "ECP" || fyMpa <= 0.0 || fcuMpa <= 0.0 || requiredMm <= STOCK_MM) return null to null
             if (db > MAX_LAP_DIA_MM) {
-                return null to ("MARK " + mark + " Ø" + Math.round(db) + ": BAR " + Math.round(requiredMm) + " mm LONGER THAN THE 12 m STOCK; LAP SPLICES NOT PERMITTED OVER Ø" + Math.round(MAX_LAP_DIA_MM) + " (ECP 203-2025 4-2-5-4-4-1): WELDED OR MECHANICAL SPLICES, SEGMENTATION NOT COMPUTED")
+                return null to ("MARK " + mark + " Ø" + Math.round(db) + ": BAR " + Math.round(requiredMm) + " mm LONGER THAN THE 12 m STOCK; LAP SPLICES NOT PERMITTED OVER Ø" + Math.round(MAX_LAP_DIA_MM) + " (ECP 203-2025 4-2-5-4-1): WELDED OR MECHANICAL SPLICES, SEGMENTATION NOT COMPUTED")
             }
             return stockSplit(requiredMm, db, fyMpa, fcuMpa, 0.0, top) to null
         }
@@ -2988,7 +3016,7 @@ object ElementDxfDrawings {
      * Bar shapes from the shared slab-detailing plan: one row per scheduled piece, the mark repeated exactly
      * as the screen schedule repeats it. Cranked pieces get the 45 degree side profile whose crank points are
      * SlabBarDetailing.crankPointFromFaceMm from each support face; stock-split pieces print the segment
-     * line. An ECP bar over [Detailing.MAX_LAP_DIA_MM] may not be lap spliced (ECP 203-2025 4-2-5-4-4-1): it
+     * line. An ECP bar over [Detailing.MAX_LAP_DIA_MM] may not be lap spliced (ECP 203-2025 4-2-5-4-1): it
      * keeps its geometric cut and prints the welded/mechanical warning instead of the helper's lapped pieces.
      * Row weights are the helper's (d^2/162), so the sheet equals the screen schedule.
      */
@@ -3179,22 +3207,40 @@ object ElementDxfDrawings {
         topGap: Double = 0.0,
         titleBelowNotes: Boolean = false
     ) {
-        val th = (maxOf(widthMm, heightMm * 1.2) / 95.0).coerceIn(15.0, 150.0)
+        // Text base: the sheet width, not the element height. A tall detail (a footing with its starter detail is
+        // 8 m high) used to inflate every label to 120 mm, which grew the notes block to metres of sheet and
+        // shrank the whole drawing on a phone page.
+        val th = (widthMm / 75.0).coerceIn(15.0, 150.0)
         flushDimensionText(th * 0.85)
-        // Wrap each note to the room left of the title block, not to the sheet width. The title block starts at
-        // addSheetFrame's `right - blockWidth`, and a note that wraps to 60% of the width runs into it on any sheet
-        // whose block is 55% wide: the steel I-section sheet had a warning line printed across the title block and
-        // the "ALL DIMENSIONS IN MILLIMETRES" note printed over a warning. Both come from this number.
+        // Three regions, one sheet: the drawing (everything already drawn), the notes band under it, and the
+        // title block at the bottom. Each owns its own space, so nothing is laid over anything else.
+        //
+        // Notes column: it ends at the title block's real left edge (addSheetFrame puts the block at
+        // widthMm + pad - blockWidth) and wraps at a glyph factor 10% wider than the 0.62 the rest of the sheet
+        // assumes, so a note carrying an ECP or ACI clause number cannot print into the block or past the border.
         val pad = (maxOf(widthMm, heightMm) * 0.08).coerceIn(40.0, 260.0)
         val blockWidth = (widthMm * 0.55).coerceIn(150.0, 2100.0)
-        val notesRight = widthMm + pad - blockWidth   // the title block's left edge, as addSheetFrame places it
-        val maxChars = ((minOf(widthMm * 0.6, notesRight * 0.97)) / (th * 0.7 * 0.62)).toInt().coerceAtLeast(24)
+        val blockH = blockWidth * 0.28
+        val blockLeft = widthMm + pad - blockWidth
+        // The notes sit in their own band above the title block, so they may use the full sheet width; only the
+        // block at the bottom limits them. Wrapping them into the 45% column beside the block is what made the
+        // footing sheet metres tall and its text unreadable on a phone page.
+        val noteTextH = th * 0.78
+        val notePitch = th * 1.45
+        val notesWidth = (widthMm + pad * 0.55).coerceAtLeast(widthMm * 0.5)
+        val maxChars = (notesWidth / (noteTextH * 0.68)).toInt().coerceAtLeast(24)
         val wrapped = summaryLines.flatMap { wrapNoteLine(it, maxChars) }
-        val blockH = (widthMm * 0.55).coerceIn(150.0, 2100.0) * 0.28
-        val room = pad + blockH + 40.0
-        val needed = th * 2.0 + topGap + th * 1.8 + wrapped.size * th * 1.3 + th
-        // titleBelowNotes: the title block and its two small lines (up to 1.35 x block height above its bottom) sit entirely below the notes.
-        val extra = if (titleBelowNotes) maxOf(0.0, needed + blockH * 0.35 - pad - 40.0) else maxOf(0.0, needed - room)
+        // Notes band: it starts under the lowest line already drawn, not under y = 0, because the soil hatch,
+        // the pressure diagram and its label run below the element.
+        val contentBottom = minOf(0.0, contentMinY())
+        val notesTop = contentBottom - th * 2.0 - topGap
+        val notesHeight = (if (line2.isNotBlank()) th * 1.8 else 0.0) + wrapped.size * notePitch + th * 0.5
+        val notesBottom = notesTop - notesHeight
+        // Title block: its own two captions sit up to 1.25 block heights above it, so the block's top edge has to
+        // clear the last note line by one text line. addSheetFrame puts that top edge at -(pad + 40) - extraBottom,
+        // so the frame grows by exactly what the block would otherwise take from the notes.
+        val blockTopLimit = notesBottom - th - blockH * 0.25
+        val extra = maxOf(0.0, -(pad + 40.0) - blockTopLimit) + (if (titleBelowNotes) blockH * 0.35 else 0.0)
         addSheetFrame(
             contentWidth = widthMm,
             contentHeight = heightMm,
@@ -3203,30 +3249,22 @@ object ElementDxfDrawings {
             scaleText = "AS SHOWN",
             extraBottom = extra
         )
-        var y = -th * 2.0 - topGap
+        var y = notesTop
         if (line2.isNotBlank()) addText(widthMm * 0.55, y, line2, th * 0.8, "TEXT")
         y -= th * 1.8
         wrapped.forEach { line ->
-            addText(0.0, y, line, th * 0.7, "TEXT")
-            y -= th * 1.3
+            addText(0.0, y, line, noteTextH, "TEXT")
+            y -= notePitch
         }
     }
 
     /**
-     * Wrap one note line to [maxChars]. A bulleted line ("- ") hangs its continuation lines under the
-     * bullet text, so a continuation reads as the tail of the warning above and not as a new note.
+     * Wrap one note line to [maxChars], by the one wrap rule every sheet note block uses (SheetText.wrapNote): a bulleted
+     * line ("- ") hangs its continuation lines under the bullet text, so a continuation reads as the tail of the warning
+     * above and not as a new note. Kept as a name here because the sheet notes and SheetNotesWrapTest call it.
      */
-    internal fun wrapNoteLine(line: String, maxChars: Int): List<String> {
-        val out = mutableListOf<String>()
-        val hang = if (line.startsWith("- ")) "    " else ""
-        var cur = ""
-        line.split(' ').forEach { w ->
-            if (cur.isNotEmpty() && cur.length + 1 + w.length > maxChars) { out.add(cur); cur = hang + w }
-            else cur = if (cur.isEmpty()) w else "$cur $w"
-        }
-        if (cur.isNotEmpty()) out.add(cur)
-        return out
-    }
+    internal fun wrapNoteLine(line: String, maxChars: Int): List<String> =
+        com.civileg.app.domain.drawing.SheetText.wrapNote(line, maxChars)
 
     /**
      * [count] points spread at equal arc-length intervals around the perimeter of the

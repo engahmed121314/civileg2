@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.ecp
 
+import com.civileg.app.domain.calculations.ColumnPosition
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.utils.CombinedTopBar
 import kotlin.math.*
@@ -21,7 +22,7 @@ import kotlin.math.*
  *
  * Reference:
  * - ECP 203 Clause 7-1 (Foundations)
- * - ECP 203 Clause 4-3-2 (Punching Shear)
+ * - ECP 203 Clause 4-2-2-3 (Punching Shear)
  * - ECP 203 Clause 4-2-1-2 (Minimum Reinforcement)
  */
 data class CombinedFootingResult(
@@ -513,7 +514,7 @@ class ECPCombinedFooting {
     private fun calculateKBalForFooting(fcu: Double, fy: Double): Double = ECP2025Flexure.kLimit(fy)
 
     /**
-     * Check punching shear at a column per ECP 203 Clause 4-3-2.
+     * Check punching shear at a column per ECP 203 Clause 4-2-2-3.
      *
      * Critical perimeter at d/2 from column face.
      * Perimeter bo = 2 * (col_w + col_d) + 4 * d (for rectangular column)
@@ -563,9 +564,9 @@ class ECPCombinedFooting {
         if (marginRightMm < half) cut++
         if (marginSideMm < half) cut += 2
         val position = when {
-            cut <= 0 -> ECP2025ConcreteShear.ColumnPosition.INTERIOR
-            cut == 1 -> ECP2025ConcreteShear.ColumnPosition.EDGE
-            else -> ECP2025ConcreteShear.ColumnPosition.CORNER
+            cut <= 0 -> ColumnPosition.INTERIOR
+            cut == 1 -> ColumnPosition.EDGE
+            else -> ColumnPosition.CORNER
         }
         // Net force: column load minus the factored soil reaction inside the critical perimeter (statics; replaces the flat 0.9).
         val areaM2 = along * across / 1e6

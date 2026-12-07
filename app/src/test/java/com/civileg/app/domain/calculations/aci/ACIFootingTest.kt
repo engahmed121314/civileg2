@@ -172,16 +172,32 @@ class ACIFootingTest {
         val result = footing.checkPunchingShear(
             FCU, COL_W, COL_D, 440.0, 100.0, LoadCombination.DEAD_LIVE
         )
-        assertTrue("Low punching force should be safe", result.isSafe)
+        // Hand check from the engine's own formula, ACI 22.6.5.2, f'c = 0.8 x 25 = 20 MPa,
+        // b0 = 2(300 + 300) + 4 x 440 = 2960 mm, beta = 1:
+        //   vc1 = 0.33 sqrt(20) = 1.4758, vc2 = 0.17 (1 + 2) sqrt(20) = 2.2808,
+        //   vc3 = 0.083 (2 + 40 x 440 / 2960) sqrt(20) = 2.9495, so vn = 1.4758 MPa and
+        //   phi Vn = 0.75 x 1.4758 x 2960 x 440 / 1000 = 1441.6 kN.
+        // The capacity is pinned, not only the verdict: a capacity a thousand times too large still
+        // makes this case safe, so "isSafe" alone cannot tell a right capacity from a wrong one.
+        assertEquals(2960.0, result.criticalPerimeter, 1e-6)
+        assertEquals(1441.6, result.shearCapacity, 0.5)
+        assertEquals(100.0, result.appliedShear, 1e-9)
+        assertEquals(0.0694, result.utilizationRatio, 1e-3)
+        assertTrue("100 kN against 1441.6 kN must be safe", result.isSafe)
     }
 
     @Test
-    fun checkPunchingShear_highForce_mayBeUnsafe() {
+    fun checkPunchingShear_highForce_isUnsafeAtTheSameCapacity() {
         val result = footing.checkPunchingShear(
             FCU, COL_W, COL_D, 440.0, 5000.0, LoadCombination.DEAD_LIVE
         )
-        // Very high force may exceed punching capacity
-        assertFalse("Very high punching force should be unsafe", result.isSafe)
+        // The same section and the same capacity as the low-force case: only the demand moves, so the
+        // pair pins the capacity from both sides. 5000 / 1441.6 = 3.468. A capacity a thousand times
+        // too small would still make this case unsafe, which is why the number is asserted here too.
+        assertEquals(1441.6, result.shearCapacity, 0.5)
+        assertEquals(5000.0, result.appliedShear, 1e-9)
+        assertEquals(3.468, result.utilizationRatio, 1e-3)
+        assertFalse("5000 kN against 1441.6 kN must be unsafe", result.isSafe)
     }
 
     @Test

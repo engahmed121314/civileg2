@@ -8,8 +8,12 @@ import com.civileg.app.ui.compose.components.CheckCardRow
 import com.civileg.app.ui.compose.components.CheckRowState
 import com.civileg.app.ui.compose.components.SafetyChecksCard
 import com.civileg.app.ui.compose.components.cardRow
+import com.civileg.app.ui.compose.components.localizedCheckName
+import com.civileg.app.ui.compose.components.EngineWarningsCard
+import com.civileg.app.ui.compose.components.ValidationWarningsCard
 import com.civileg.app.ui.responsive.dimens
 
+import com.civileg.app.domain.calculations.ValidationNotes
 import com.civileg.app.domain.entities.DesignCode
 
 import androidx.compose.foundation.background
@@ -574,38 +578,21 @@ fun SlabScreen(
                     }
                 }
 
-                // The warning sits on the result it affects and states the comparison itself: the dead
-                // load as entered against the slab's own weight for the thickness that was designed.
-                val inputWarnings = validationReport?.warnings.orEmpty()
-                if (inputWarnings.isNotEmpty()) {
-                    item {
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = CardDefaults.cardColors(containerColor = Color(0x1AFF9800)),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Default.Warning, contentDescription = null, tint = Color(0xFFFF9800))
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    AppText(
-                                        stringResource(R.string.warnings),
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color(0xFFFF9800)
-                                    )
-                                }
-                                Spacer(modifier = Modifier.height(6.dp))
-                                inputWarnings.forEach { w ->
-                                    AppText(
-                                        "• $w",
-                                        fontSize = AppFontSize.Small,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.padding(top = 2.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
+                // The report's findings sit on the result they are about, in the same words the report prints:
+                // the page and the PDF's input-warning section are built from this one list.
+                val notes = ValidationNotes.of(validationReport)
+                if (!notes.isEmpty) {
+                    item { ValidationWarningsCard(notes) }
+                }
+
+                // What the engine found about the result it produced: a failed check, a missing input, a
+                // qualification. Shown only when the engine wrote them as a pair - Arabic on the page, English on
+                // the sheet - so this page never prints English under an Arabic header. A branch whose engine is
+                // still English-only shows nothing here, exactly as it did before, and its findings still reach
+                // the DXF sheet, which reads the English projection.
+                val engineWarnings = res.warnings
+                if (engineWarnings.isNotEmpty() && res.warningsEn.orEmpty().size == engineWarnings.size) {
+                    item { EngineWarningsCard(engineWarnings) }
                 }
 
                 item { SlabResultCard(res) }
@@ -661,7 +648,7 @@ fun SlabScreen(
                                 BbsGenerator.slabBbsWithheld(
                                     lapsApplied = solLapContext != null,
                                     crank = solCrank,
-                                    // ECP 4-2-5-4-4-1 item ح: a bar over 32 mm is welded or coupled, never lapped.
+                                    // ECP 4-2-5-4-1 item ح: a bar over 32 mm is welded or coupled, never lapped.
                                     oversizeEcpBarMm = if (sol.code == DesignCode.ECP) listOf(
                                         res.reinforcementMain.diameter,
                                         res.reinforcementSecondary.diameter,

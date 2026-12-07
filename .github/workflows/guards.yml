@@ -45,3 +45,5 @@ jobs:
 
       - name: Run page-citation guard (no page numbers in the app or the code)
         run: python tools/guards/no_page_citations.py
+      - name: Run resource strings compile guard
+        run: python tools/guards/resource_strings_compile.py

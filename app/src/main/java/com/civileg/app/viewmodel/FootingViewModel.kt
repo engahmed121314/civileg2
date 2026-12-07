@@ -326,6 +326,9 @@ class FootingViewModel @Inject constructor(
                 // Professional English PDF Report — English only, no Arabic encoding issues
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "تقرير تصميم قاعدة - ${res.type.displayName}",
+                    // The report's findings, in English, in the section the screen's card mirrors.
+                    inputWarnings = _validationReport.value?.warningsEn.orEmpty(),
+
                     titleEn = "Footing Design Report — ${res.type.displayNameEn}",
                     subtitle = "Code: $codeName  •  ${res.width}×${res.length}×${res.thickness}mm",
                     designType = "Footing (${res.type.displayNameEn})",
@@ -336,7 +339,8 @@ class FootingViewModel @Inject constructor(
                             it.name, it.value, it.limit, it.unit, it.isSafe,
                             notAssessed = it.notAssessed,
                             // The same sentence the card prints: the report is the copy that gets filed.
-                            reason = it.reason
+                            reason = it.reason,
+                            direction = it.direction
                         )
                     },
                     isSafe = res.isSafe,

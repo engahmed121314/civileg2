@@ -79,7 +79,13 @@ data class FrameMember(
     val steelSectionName: String? = null,
     val name: String = "",
     val releaseI: Boolean = false,
-    val releaseJ: Boolean = false
+    val releaseJ: Boolean = false,
+    /**
+     * The effective buckling length of this member in the direction perpendicular to the frame, in mm. A plane analysis
+     * cannot produce it - its end-stiffness ratios belong to the plane - so it is an input. Blank means the second
+     * direction is not evaluated, and a column with an unevaluated direction carries no verdict.
+     */
+    val outOfPlaneHeMm: Double? = null
 ) : Parcelable {
     /** طول العضو (يُحسب من الإحداثيات) */
     fun getLength(nodes: List<FrameNode>): Double {
@@ -350,6 +356,22 @@ data class FrameColumnDesign(
     val heMm: Double = 0.0,
     val hoMm: Double = 0.0,
     val inPlaneSideMm: Double = 0.0,
+    // ---- Out-of-plane direction -------------------------------------------------------
+    // A plane frame designs one axis. The other direction is declared, evaluated and shown, or the column carries no
+    // verdict at all: an unevaluated direction must never read as a passed one.
+    val outOfPlaneEvaluated: Boolean = false,
+    val outOfPlaneBracing: ColumnBracing? = null,
+    /** The in-plane declaration this result was computed with, so a verdict cannot be read under another one. */
+    val inPlaneBracing: ColumnBracing? = null,
+    val outOfPlaneSideMm: Double = 0.0,
+    val heOutOfPlaneMm: Double = 0.0,
+    val lambdaOutOfPlane: Double = 0.0,
+    val outOfPlaneShortLimit: Double = 0.0,
+    val outOfPlaneMaxLimit: Double = 0.0,
+    val outOfPlaneSlender: Boolean = false,
+    /** ECP Eq 6-36/6-37 with t = the section width: the second-order moment about the minor axis at the governing pair. */
+    val maddOutOfPlaneKnM: Double = 0.0,
+    val outOfPlaneNote: String = "",
     val codeNotes: List<String> = emptyList(),
     val warnings: List<String> = emptyList(),
     val isSafe: Boolean = false
@@ -557,7 +579,11 @@ data class FrameAnalysisSettings(
     val jointLoadingType: JointLoadingType = JointLoadingType.TypeI,
     val jointTransverseBeams: List<JointTransverseBeams> = emptyList(),
     // Braced or unbraced is an input: the ECP test (Eq 6-31a/b) needs bracing-wall stiffness and the storey count, which the plane model does not hold.
-    val columnBracing: ColumnBracing = ColumnBracing.Unbraced
+    val columnBracing: ColumnBracing = ColumnBracing.Unbraced,
+    // The two directions are declared separately. A plane frame braces the in-plane direction and says nothing about the
+    // other one, so a minor axis that was never declared used to read as if it had been checked. Unbraced is the
+    // conservative declaration and the page states which one it used.
+    val columnBracingMinor: ColumnBracing = ColumnBracing.Unbraced
 ) : Parcelable {
     companion object {
         /**

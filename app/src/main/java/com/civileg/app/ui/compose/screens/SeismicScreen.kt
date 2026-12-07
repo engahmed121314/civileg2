@@ -64,8 +64,6 @@ import com.civileg.app.viewmodel.SeismicViewModel
 import com.civileg.app.ui.compose.components.drawings.ProfessionalSeismicDrawing
 import com.civileg.app.ui.compose.components.drawings.FloorForce
 import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
-import com.civileg.app.ui.compose.components.SafetyCheckRow
-import com.civileg.app.ui.compose.components.SafetyCheckRows
 import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
@@ -163,7 +161,7 @@ fun SeismicScreen(
     var reductionFactor by remember { mutableStateOf("5.0") }
     // Ct of T1 = Ct x H^0.75 (ECP 201; ECP 201-2012) - ECP only
     var selectedCt by remember { mutableDoubleStateOf(0.075) }
-    // ECP 203-2025 clause 2-8-6-2 detailing: when it is not confirmed, clause 2-8-6-1 computes the
+    // ECP 203-2025 clause 6-8-2-2 detailing: when it is not confirmed, clause 6-8-2-1 computes the
     // seismic loads with 85% of the R value. Unconfirmed by default.
     var detailingMet by remember { mutableStateOf(false) }
 
@@ -263,7 +261,7 @@ fun SeismicScreen(
                 ECPSeismic(ct = selectedCt, storeys = nFloors, meetsLimitedDuctilityDetailing = detailingMet)
             else null
             // The plotted curve uses the same R as the base shear: 85% of the entered value unless the
-            // clause 2-8-6-2 detailing is confirmed (ECP 203-2025 clause 2-8-6-1).
+            // clause 6-8-2-2 detailing is confirmed (ECP 203-2025 clause 6-8-2-1).
             val ecpDesignR = if (detailingMet) R else 0.85 * R
             val activeDesigner: SeismicDesign = ecpEngine ?: designer
 
@@ -724,6 +722,17 @@ fun SeismicScreen(
                                     AppText("V/W ratio", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     AppText("${"%.3f".format(utilization)}", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = utilColor)
                                 }
+
+                                // A warning that changed this number is printed with it. The notes card at the foot of the
+                                // page keeps only what changes nothing, so nothing that changes a verdict sits below the fold.
+                                res.baseShearResult.governingWarnings.forEach { w ->
+                                    AppTextBlock(
+                                        "⚠ $w",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.error,
+                                        modifier = Modifier.padding(top = 6.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -752,25 +761,9 @@ fun SeismicScreen(
                                 AppText(elf.sdcNote, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 AppText(elf.periodNote, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 AppText(elf.systemNote, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                elf.warnings.forEach { AppText(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error) }
-                                // What this page did not assess, as rows in the third state: each item is the
-                                // engine's own sentence, naming what was left out and why (the clause it comes from).
-                                // Leaving it off made the card read as a complete seismic check.
-                                if (elf.notAssessed.isNotEmpty()) {
-                                    Spacer(Modifier.height(10.dp))
-                                    AppText(
-                                        stringResource(R.string.seismic_not_assessed),
-                                        fontWeight = FontWeight.Bold,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = Color(0xFFEF6C00)
-                                    )
-                                    Spacer(Modifier.height(4.dp))
-                                    SafetyCheckRows(
-                                        elf.notAssessed.map {
-                                            SafetyCheckRow(name = it, detail = "", isSafe = false, notAssessed = true)
-                                        }
-                                    )
-                                }
+                                // elf.warnings is not printed here: the notes card under the results prints the same list
+                                // once, so an informational note does not appear twice on the page.
+                                // elf.notAssessed is not listed here: the card states the computed values, not what was left out.
                             }
                             ResultRow(stringResource(R.string.seismic_importance_factor_val), "${"%.2f".format(res.baseShearResult.importanceFactor)}")
                             ResultRow(stringResource(R.string.seismic_response_mod_val), "${"%.1f".format(res.baseShearResult.responseModification)}")
@@ -1295,6 +1288,14 @@ fun SeismicStabilityCard(res: SeismicBaseShearResult, totalHeight: Double) {
                         )
                         if (aboveReference) {
                             AppText(stringResource(R.string.seismic_drift_above_reference), fontSize = 12.sp)
+                        }
+                        res.driftWarnings.forEach { w ->
+                            AppTextBlock(
+                                "⚠ $w",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.padding(top = 6.dp)
+                            )
                         }
                     }
                 }

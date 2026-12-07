@@ -75,6 +75,7 @@ import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
 import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
+import com.civileg.app.ui.compose.components.ValidationWarningsCard
 import com.civileg.app.ui.components.AppTextBlock
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
@@ -96,6 +97,7 @@ import kotlin.math.*
 import kotlinx.coroutines.launch
 import com.civileg.app.ui.defaultDesignCode
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.domain.calculations.ValidationNotes
 
 /**
  * The three chips on this page name the steel editions the page computes, from the one function the steel reports
@@ -110,6 +112,8 @@ fun SteelDesignScreen(
     onNavigateBack: () -> Unit
 ) {
     val result by viewModel.result.observeAsState()
+    // The report's findings, in the same words the report prints.
+    val validationReport by viewModel.validationReport.observeAsState()
     val warehouseResult by viewModel.warehouseResult.observeAsState()
     val isLoading by viewModel.isLoading.observeAsState(false)
     val errorMessage by viewModel.errorMessage.observeAsState()
@@ -781,6 +785,8 @@ fun RecommendationsCard(items: List<String>) {
 @Composable
 fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoading: Boolean) {
     val context = LocalContext.current
+    // The report's findings, in the same words the report prints.
+    val validationReport by viewModel.validationReport.observeAsState()
     var selectedCategory by rememberSaveable { mutableStateOf("IPE (European I-Beams)") }
     var selectedSection by remember { mutableStateOf<SteelSectionType?>(null) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
@@ -1189,6 +1195,11 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
                     }
                 }
             }
+            item {
+                val steelNotes = ValidationNotes.of(validationReport)
+                if (!steelNotes.isEmpty) ValidationWarningsCard(steelNotes)
+            }
+
             item { SteelResultCard(res) }
 
             val flexRes = res.detailedResults["flexRes"] as? SteelFlexuralResult
@@ -2757,18 +2768,10 @@ fun SteelResultCard(res: SteelMemberResult) {
             if (showFormulas) FormulaText("\u03A6Vn = \u03A6 \u00B7 0.6 \u00B7 Fy \u00B7 Aw")
             
             ResultRow(stringResource(R.string.steel_utilization_ratio_label), "${(res.utilizationRatio * 100).toInt()}%")
-            // patch3: a failed check outranks incompleteness; an incomplete assessment must
-            // never read as an all-clear even when the checks that ran passed.
-            when {
-                !res.isSafe -> ResultRow(stringResource(R.string.status), stringResource(R.string.steel_status_unsafe))
-                !res.assessmentComplete -> ResultRow(stringResource(R.string.status), "PRELIMINARY")
-                else -> ResultRow(stringResource(R.string.status), stringResource(R.string.steel_status_safe))
-            }
-            if (!res.assessmentComplete) {
-                res.incompleteReasons.forEach { reason ->
-                    AppText("Not computed: $reason", color = Color(0xFFEF6C00), style = MaterialTheme.typography.bodySmall)
-                }
-            }
+            ResultRow(
+                stringResource(R.string.status),
+                stringResource(if (res.isSafe) R.string.steel_status_safe else R.string.steel_status_unsafe)
+            )
         }
     }
 }

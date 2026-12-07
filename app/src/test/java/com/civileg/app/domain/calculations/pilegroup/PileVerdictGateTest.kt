@@ -5,8 +5,10 @@ import com.civileg.app.domain.SoilType
 import com.civileg.app.domain.calculations.aci.ACIPileFoundation
 import com.civileg.app.domain.calculations.ecp.ECPPileFoundation
 import com.civileg.app.domain.calculations.sbc.SBCPileFoundation
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 
 /**
@@ -83,6 +85,51 @@ class PileVerdictGateTest {
             assertFalse(r.settlementResult.computed)
             assertTrue(r.warnings.any { it.contains("soil modulus Es") })
             assertTrue(r.warnings.any { it.contains("allowable settlement") })
+            // PILE-SET-1: the prompt says which input the page waits for; it does not say the settlement check did
+            // not run, so the engine names that too, once, and the sheet carries it.
+            assertEquals(1, r.warnings.count { it.startsWith("Settlement: not run") })
+            assertTrue(r.warnings.any { it.startsWith("Settlement: not run") && it.contains("soil modulus Es") })
+            val s = com.civileg.app.ui.compose.components.drawings.pileDrawingSummary(r)
+            assertFalse(s.codeAcceptanceComplete)
+            assertTrue(s.codeNotes.any { it.startsWith("Settlement: not run") })
+        }
+    }
+
+    @Test
+    fun aMissingAllowableSettlementNamesItsOwnReason() {
+        // PILE-SET-1: the third branch of the reason function, reached on its own: Es entered, allowable settlement
+        // not. The line must name the allowable settlement, not Es.
+        for (e in engines) {
+            val r = e.designPile(PileInput(axialLoad = 600.0, spacing = 3.5, pileDiameter = 1200.0, embedmentDepth = 15.0, soilModulusEsMpa = 20.0))
+            assertFalse(r.settlementResult.computed)
+            val line = r.warnings.single { it.startsWith("Settlement: not run") }
+            assertTrue(line, line.contains("allowable settlement"))
+            assertFalse(line, line.contains("soil modulus Es"))
+        }
+    }
+
+    @Test
+    fun aSettlementThatDidNotRunCannotBeBuiltWithoutItsReason() {
+        // PILE-SET-1: the printer prints the reason, so there is no state in which a settlement that did not run has
+        // none. This is the guarantee that keeps a generic sentence from ever being needed at the sheet.
+        try {
+            com.civileg.app.domain.calculations.base.PileSettlementResult(
+                immediateSettlement = 0.0, consolidationSettlement = 0.0, totalSettlement = 0.0,
+                allowableSettlement = 25.0, isOk = false, computed = false
+            )
+            fail("a settlement that did not run must not be buildable without a reason")
+        } catch (e: IllegalArgumentException) {
+            assertTrue(e.message!!, e.message!!.contains("notComputedReason"))
+        }
+        // Blank is not a reason either.
+        try {
+            com.civileg.app.domain.calculations.base.PileSettlementResult(
+                immediateSettlement = 0.0, consolidationSettlement = 0.0, totalSettlement = 0.0,
+                allowableSettlement = 25.0, isOk = false, computed = false, notComputedReason = "  "
+            )
+            fail("a blank reason must be refused")
+        } catch (e: IllegalArgumentException) {
+            assertTrue(e.message!!, e.message!!.contains("notComputedReason"))
         }
     }
 
@@ -103,6 +150,22 @@ class PileVerdictGateTest {
             assertFalse(r.settlementResult.computed)
             assertFalse(r.warnings.any { it.contains("soil modulus Es") })
             assertTrue(r.lateralCapacity == 0.0)
+        }
+    }
+
+    @Test
+    fun settlementThatDidNotRunIsNamedAndCannotReadSafe() {
+        // PILE-SET-1: rock has no settlement row and no input prompt, so the page used to read SAFE in silence.
+        for (e in engines) {
+            val r = e.designPile(PileInput(soilType = SoilType.ROCK, cu = 2000.0, axialLoad = 600.0, spacing = 3.5, pileDiameter = 1200.0, embedmentDepth = 15.0))
+            assertFalse(r.settlementResult.computed)
+            assertFalse(r.isSafe)
+            assertTrue(r.warnings.count { it.startsWith("Settlement: not run") } == 1)
+            val s = com.civileg.app.ui.compose.components.drawings.pileDrawingSummary(r)
+            assertFalse(s.codeAcceptanceComplete)
+            assertFalse(s.listedChecksFailed)
+            assertTrue(s.acceptanceIncomplete)
+            assertTrue(s.codeNotes.any { it.startsWith("Settlement: not run") })
         }
     }
 }

@@ -1,6 +1,9 @@
 package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.domain.calculations.Warn
+import com.civileg.app.domain.calculations.warn
+import com.civileg.app.domain.calculations.warnFmt
 import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.entities.*
 import kotlin.math.*
@@ -56,7 +59,7 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
 
         /**
          * The same waiver for a DECLARED support condition: Table 4-10 solid-slab row 25/28/31/10
-         * (printed 4-60) divided by Eq 4-81. An undeclared condition does not get a row.
+         * (printed 4-65) divided by Eq 4-81. An undeclared condition does not get a row.
          */
         fun deflectionExemption(oneWay: Boolean, shortSpanMm: Double, longSpanMm: Double, thicknessMm: Double, fy: Double, liveLoad: Double, conditionsConfirmed: Boolean, condition: com.civileg.app.domain.calculations.base.SlabSupportCondition): Exemption {
             if (!conditionsConfirmed) return Exemption(false, 0.0, 0.0, "", "exemption conditions not confirmed (normal building, uniform non-heavy loads, no deflection-sensitive elements, 4-3-1-3-1 items c and d)")
@@ -93,7 +96,9 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
 
         /**
          * Crack-width check exemption, ECP 203-2025 4-3-2-4 item a.1: fy <= 420, exposure class 1 or 2 ("sections one and two"),
-         * live load <= 5 kN/m2, solid slab t <= 160 mm. Outside this a crack-width check (4-3-2-6, classes 3 and 4) is required and is not implemented.
+         * live load <= 5 kN/m2, solid slab t <= 160 mm. Outside this the crack limit state has to be satisfied by calculation,
+         * 4-3-2-2 with Eq 4-83 to 4-85, which is not implemented here; a class 3 or 4 tension face never gets the
+         * exemption whatever its thickness.
          */
         fun crackExemption(exposureClass: Int, fy: Double, liveLoad: Double, thicknessMm: Double): Exemption {
             val why = ArrayList<String>()
@@ -101,7 +106,7 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
             if (exposureClass > 2) why += "exposure class $exposureClass"
             if (liveLoad > 5.0) why += "live load > 5 kN/m2"
             if (thicknessMm > 160.0) why += "t > 160 mm"
-            return Exemption(why.isEmpty(), thicknessMm, 160.0, "mm", if (why.isEmpty()) "ECP 203-2025 4-3-2-4 item a.1: fy <= 420, class 1/2, LL <= 5, t <= 160 mm" else "crack-width check required (" + why.joinToString(", ") + "): ECP 203-2025 4-3-2-6 sets the width limit and no width calculation is implemented on this page")
+            return Exemption(why.isEmpty(), thicknessMm, 160.0, "mm", if (why.isEmpty()) "ECP 203-2025 4-3-2-4 item a.1: fy <= 420, class 1/2, LL <= 5, t <= 160 mm" else "crack-width check required per ECP 203-2025 4-3-2-2, Eq 4-83 to 4-85 (" + why.joinToString(", ") + ") and not implemented")
         }
     }
 
@@ -134,7 +139,7 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
         InputGuard.positive("slabThickness", slabThickness)
         InputGuard.positive("clearSpan", clearSpan)
 
-        val warnings = mutableListOf<String>()
+        val warnings = mutableListOf<Warn>()
         val codeNotes = mutableListOf<String>()
         
         // عرض الوحدة = 1 متر = 1000 مم
@@ -154,7 +159,9 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
         
         var overReinforced = false
         if (K > K_bal) {
-            warnings.add(String.format("K=%.3f > Kmax=%.3f (ECP 203-2025 Table 4-1) - compression steel needed, increase slab thickness", K, K_bal))
+            warnFmt(warnings,
+                "K=%.3f > Kmax=%.3f (ECP 203-2025 جدول 4-1) - مطلوب حديد ضغط، زِد سماكة البلاطة",
+                "K=%.3f > Kmax=%.3f (ECP 203-2025 Table 4-1) - compression steel needed, increase slab thickness", K, K_bal)
             overReinforced = true
         }
         
@@ -174,7 +181,9 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
         val minSteel = EcpMinSteel.slabArea(fcu, fy, width, slabThickness)
         if (astRequired < minSteel) {
             astRequired = minSteel
-            warnings.add("Minimum reinforcement applied")
+            warn(warnings,
+                "تم تطبيق الحد الأدنى للتسليح",
+                "Minimum reinforcement applied")
         }
         
         // اختيار قطر وتباعد الحديد
@@ -197,14 +206,18 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
         // designShear بالفعل هو القوة القصية التصميمية (kN/m)
         val isShearSafe = designShear <= shearCapacity
         if (!isShearSafe) {
-            warnings.add("Shear capacity exceeded - increase thickness")
+            warn(warnings,
+                "قدرة القص تم تجاوزها - زِد السماكة",
+                "Shear capacity exceeded - increase thickness")
         }
         
         codeNotes.add(String.format("qcu = %.2f MPa = 0.16 sqrt(fcu/gc), concrete only (ECP 203-2025 4-2-2-2 item 1, Eq 4-29)", qcu))
         
         // التحقق من السمك للانحراف
         if (slabThickness < minThickness) {
-            warnings.add("Thickness below minimum for deflection control")
+            warn(warnings,
+                "السماكة أقل من الحد الأدنى لضبط الترخيم",
+                "Thickness below minimum for deflection control")
         }
         
         codeNotes.add(CodeReference.ECP.SLAB_ONE_WAY)
@@ -232,7 +245,8 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
             shearCapacity = shearCapacity,
             isSafe = isShearSafe && slabThickness >= minThickness && !overReinforced,
             utilizationRatio = if (astProvided > 0) designMoment / (astProvided * fs * leverArm / 1e6) else 2.0,
-            warnings = warnings,
+            warnings = warnings.map { it.display },
+            warningsEn = warnings.map { it.en },
             codeNotes = codeNotes,
             secondaryReinforcement = secProvided,
             secondaryBarDiameter = secDia,

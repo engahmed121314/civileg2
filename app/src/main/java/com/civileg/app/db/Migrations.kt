@@ -472,6 +472,63 @@ object Migrations {
     }
 
     /**
+     * The quantities page's own tables. Nothing here carries a rate: the price table is imported,
+     * the catalogue ships in code, and a line stores only what the user measured and picked.
+     *
+     * One step from 15 to 17, not two. Master sits at 15 and this branch adds these three tables and
+     * nothing else, so there is no 15-to-16 change to describe: a 16-to-17 migration on its own left
+     * a database at 15 with no route to 17 at all, which is what the migration test caught.
+     */
+    val MIGRATION_15_17: Migration = object : Migration(15, 17) {
+        override fun migrate(database: SupportSQLiteDatabase) {
+            database.execSQL(
+                "CREATE TABLE IF NOT EXISTS boq_projects (" +
+                    "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "projectId INTEGER, " +
+                    "name TEXT NOT NULL, " +
+                    "country TEXT NOT NULL, " +
+                    "currency TEXT NOT NULL, " +
+                    "priceBasis TEXT NOT NULL, " +
+                    "createdAt INTEGER NOT NULL, " +
+                    "updatedAt INTEGER NOT NULL, " +
+                    "FOREIGN KEY(projectId) REFERENCES projects(id) ON DELETE CASCADE" +
+                    ")"
+            )
+            database.execSQL("CREATE INDEX IF NOT EXISTS index_boq_projects_projectId ON boq_projects(projectId)")
+
+            database.execSQL(
+                "CREATE TABLE IF NOT EXISTS boq_lines (" +
+                    "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "boqId INTEGER NOT NULL, " +
+                    "itemId TEXT NOT NULL, " +
+                    "quantity REAL, " +
+                    "choice TEXT NOT NULL, " +
+                    "directRowNo INTEGER, " +
+                    "oldRate REAL, " +
+                    "parametersJson TEXT NOT NULL, " +
+                    "note TEXT NOT NULL, " +
+                    "updatedAt INTEGER NOT NULL, " +
+                    "FOREIGN KEY(boqId) REFERENCES boq_projects(id) ON DELETE CASCADE" +
+                    ")"
+            )
+            database.execSQL("CREATE INDEX IF NOT EXISTS index_boq_lines_boqId ON boq_lines(boqId)")
+            database.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_boq_lines_boqId_itemId ON boq_lines(boqId, itemId)")
+
+            database.execSQL(
+                "CREATE TABLE IF NOT EXISTS boq_imports (" +
+                    "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "kind TEXT NOT NULL, " +
+                    "name TEXT NOT NULL, " +
+                    "basis TEXT NOT NULL, " +
+                    "importedAt INTEGER NOT NULL, " +
+                    "payload TEXT NOT NULL" +
+                    ")"
+            )
+            database.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_boq_imports_kind_basis ON boq_imports(kind, basis)")
+        }
+    }
+
+    /**
      * Helper to create a no-op migration between consecutive versions.
      * Use only when no schema changes occurred between versions.
      */

@@ -11,6 +11,10 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
@@ -30,6 +34,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.tooling.preview.Preview
+import kotlin.math.sqrt
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.db.Design
 import com.civileg.app.db.DesignType
@@ -39,6 +44,7 @@ import com.civileg.app.domain.calculations.SteelFrameDesign
 import com.civileg.app.domain.calculations.JointClassifier
 import com.civileg.app.domain.calculations.MemberTypeClassifier
 import com.civileg.app.domain.calculations.SlendernessClassifier
+import com.civileg.app.domain.calculations.ecp.EcpColumnRules
 import com.civileg.app.domain.calculations.steel.SteelCodeEdition
 import com.civileg.app.ui.compose.components.drawings.FrameRebarSectionDrawing
 import com.civileg.app.ui.compose.components.drawings.FrameSteelSectionDrawing
@@ -1459,7 +1465,9 @@ private fun ResultsTab(
         combinations = settings.loadCombinations,
         settings = settings,
         onJointTypeChange = { viewModel.setJointLoadingType(it) },
-        onBracingChange = { viewModel.setColumnBracing(it) }
+        onBracingChange = { viewModel.setColumnBracing(it) },
+        onBracingChangeMinor = { viewModel.setColumnBracingMinor(it) },
+        onOutOfPlaneHeChange = { id, he -> viewModel.setMemberOutOfPlaneHe(id, he) }
     )
 }
 
@@ -1474,7 +1482,9 @@ private fun ResultsTab(
     combinations: List<LoadCombinationFrame> = emptyList(),
     settings: FrameAnalysisSettings = FrameAnalysisSettings(),
     onJointTypeChange: (JointLoadingType) -> Unit = {},
-    onBracingChange: (ColumnBracing) -> Unit = {}
+    onBracingChange: (ColumnBracing) -> Unit = {},
+    onBracingChangeMinor: (ColumnBracing) -> Unit = {},
+    onOutOfPlaneHeChange: (Int, Double?) -> Unit = { _, _ -> }
 ) {
     if (result == null || !result.hasResults) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -1575,7 +1585,7 @@ private fun ResultsTab(
         if (activeSubTab == concreteTabIndex && concreteResults.isNotEmpty()) {
             item {
                 MemberTypeCard(result, nodes, members, settings)
-                SlendernessCard(result, nodes, members, settings, onBracingChange)
+                SlendernessCard(result, nodes, members, settings, onBracingChange, onBracingChangeMinor, onOutOfPlaneHeChange)
                 JointsCard(result, concreteResults, nodes, members, settings, onJointTypeChange)
             }
             items(concreteResults) { cr ->
@@ -1998,13 +2008,59 @@ private fun MemberTypeCard(
 // ============================================================================
 // Column slenderness card (6-4-2, 6-4-4, 6-4-5, Tables 6-7, 6-8)
 // ============================================================================
+/**
+ * The out-of-plane effective length of one member, in mm. It keeps its own text and commits on focus loss or Done, never on
+ * each keystroke: a committed value drops the result it invalidates, which swaps the tab, so committing per character would
+ * take the field out from under the cursor on the first one. Clearing the field and leaving it commits null, which is the
+ * "not entered" state: the in-plane design stays, the column has no pass, and the reason is printed.
+ */
+@Composable
+private fun OutOfPlaneHeField(
+    memberId: Int,
+    declaredHeMm: Double?,
+    onCommit: (Double?) -> Unit
+) {
+    var text by remember(memberId) { mutableStateOf(declaredHeMm?.let { "%.0f".format(it) } ?: "") }
+    var hadFocus by remember(memberId) { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
+    val commit = {
+        val parsed = text.trim().toDoubleOrNull()?.takeIf { it > 0.0 }
+        // Nothing changed: a user tapping through the card must not lose a solved result for nothing.
+        if (parsed != declaredHeMm) onCommit(parsed)
+    }
+    OutlinedTextField(
+        value = text,
+        onValueChange = { text = it },
+        label = { AppText(stringResource(R.string.frame_slender_out_of_plane_he_label), fontSize = 11.sp) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = {
+            commit()
+            focusManager.clearFocus()
+        }),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp)
+            .onFocusChanged { state ->
+                if (state.isFocused) {
+                    hadFocus = true
+                } else if (hadFocus) {
+                    hadFocus = false
+                    commit()
+                }
+            }
+    )
+}
+
 @Composable
 private fun SlendernessCard(
     result: FrameAnalysisResult,
     nodes: List<FrameNode>,
     members: List<FrameMember>,
     settings: FrameAnalysisSettings,
-    onBracingChange: (ColumnBracing) -> Unit
+    onBracingChange: (ColumnBracing) -> Unit,
+    onBracingChangeMinor: (ColumnBracing) -> Unit,
+    onOutOfPlaneHeChange: (Int, Double?) -> Unit
 ) {
     val checks = SlendernessClassifier.classifyAll(nodes, members, result.loadEnvelopes, settings.columnBracing, settings.designCode)
     if (checks.isEmpty()) return
@@ -2028,6 +2084,21 @@ private fun SlendernessCard(
                     label = { AppText(stringResource(R.string.frame_slender_unbraced), fontSize = 12.sp) }
                 )
             }
+            AppText(stringResource(R.string.frame_slender_bracing_minor_label), fontSize = 12.sp)
+            Row {
+                FilterChip(
+                    selected = settings.columnBracingMinor == ColumnBracing.Braced,
+                    onClick = { onBracingChangeMinor(ColumnBracing.Braced) },
+                    label = { AppText(stringResource(R.string.frame_slender_braced), fontSize = 12.sp) },
+                    modifier = Modifier.padding(end = 4.dp)
+                )
+                FilterChip(
+                    selected = settings.columnBracingMinor == ColumnBracing.Unbraced,
+                    onClick = { onBracingChangeMinor(ColumnBracing.Unbraced) },
+                    label = { AppText(stringResource(R.string.frame_slender_unbraced), fontSize = 12.sp) }
+                )
+            }
+            AppText(stringResource(R.string.frame_slender_bracing_minor_note), fontSize = 11.sp, color = Color.Gray)
             AppText(stringResource(R.string.frame_slender_bracing_note), fontSize = 11.sp, color = Color.Gray)
             AppText(stringResource(R.string.frame_slender_assumptions), fontSize = 11.sp, color = Color.Gray)
             for (c in checks) {
@@ -2065,6 +2136,38 @@ private fun SlendernessCard(
                     SlendernessClass.Slender -> AppText(stringResource(R.string.frame_slender_slender), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE65100))
                     SlendernessClass.NotPermitted -> AppText(stringResource(R.string.frame_slender_not_permitted), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFFC62828))
                     null -> {}
+                }
+                // The other direction. Its effective length is entered here: the frame's end-stiffness ratios belong to
+                // the plane, so a length derived from them would be a guess presented as a declaration.
+                val member = members.find { it.id == c.memberId }
+                val widthMm = member?.concreteSection?.width ?: 0.0
+                val declaredHe = member?.outOfPlaneHeMm?.takeIf { it > 0.0 }
+                if (!c.exemptSmallAxial && c.hoMm > 0.0 && widthMm > 0.0) {
+                    OutOfPlaneHeField(
+                        memberId = c.memberId,
+                        declaredHeMm = declaredHe,
+                        onCommit = { onOutOfPlaneHeChange(c.memberId, it) }
+                    )
+                    if (declaredHe == null) {
+                        AppText(stringResource(R.string.frame_slender_out_not_entered), fontSize = 12.sp, color = Color(0xFFE65100))
+                    } else {
+                        val minorBraced = settings.columnBracingMinor == ColumnBracing.Braced
+                        val lambdaB = if (settings.designCode == DesignCode.ECP) declaredHe / widthMm
+                                      else declaredHe / (widthMm / sqrt(12.0))
+                        val lim = EcpColumnRules.slendernessLimits(minorBraced)
+                        AppText(
+                            stringResource(
+                                R.string.frame_slender_out_of_plane_fmt,
+                                declaredHe, widthMm, lambdaB, lim.shortLimit, lim.maxLimit
+                            ),
+                            fontSize = 12.sp
+                        )
+                        when {
+                            lambdaB > lim.maxLimit + 1e-9 -> AppText(stringResource(R.string.frame_slender_out_not_permitted), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFFC62828))
+                            lambdaB > lim.shortLimit + 1e-9 -> AppText(stringResource(R.string.frame_slender_out_slender), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE65100))
+                            else -> AppText(stringResource(R.string.frame_slender_out_short), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2E7D32))
+                        }
+                    }
                 }
             }
         }

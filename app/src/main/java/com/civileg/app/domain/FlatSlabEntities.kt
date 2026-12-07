@@ -1,5 +1,8 @@
 package com.civileg.app.domain
 
+import com.civileg.app.domain.entities.CheckDirection
+import com.civileg.app.domain.entities.UtilizationBearing
+
 // ══════════════════════════════════════════════════════════════════
 // ENUMS
 // ══════════════════════════════════════════════════════════════════
@@ -36,7 +39,12 @@ data class FlatSlabInput(
     val floorFinish: Double = 2.0,     // kN/m2
     val numberOfFloors: Int = 10,
     val clearCover: Double = 25.0,     // mm
-    val storyHeight: Double = 3.0      // m
+    val storyHeight: Double = 3.0,     // m
+    /** Clear distance in mm from the column face to the free edge, for the edge and corner outer punching section
+     *  (ECP 203-2025 4-2-2-3 item 3-b, Fig 4-14). Null when it was not entered: the outline is then taken on the
+     *  column face, the smallest outline and so the most stud rows. Last in the constructor so existing positional
+     *  callers keep their meaning. */
+    val edgeOffsetMm: Double? = null
 )
 
 // ══════════════════════════════════════════════════════════════════
@@ -45,7 +53,7 @@ data class FlatSlabInput(
 
 data class FlatSlabResult(
     val isSafe: Boolean,
-    val utilizationRatio: Double,
+    override val utilizationRatio: Double,
     val totalDeadLoad: Double,
     val totalFactoredLoad: Double,
     val panelMomentX: Double,
@@ -95,8 +103,15 @@ data class FlatSlabResult(
      * Col-strip bottom (X)"). The screen row and the report row print this one string verbatim. Null on engines
      * that do not name a basis.
      */
-    val utilizationBasis: String? = null
-)
+    val utilizationBasis: String? = null,
+    /** TRUE when [utilizationRatio] is the engine's failure placeholder, not a measured ratio.
+     *  Declared here, not only on the interface, so a flat slab engine can set the state it reports. */
+    override val utilizationIsFailureMarker: Boolean = false,
+    /** With the marker: the real ratio when the engine could still form one, else null. */
+    override val utilizationMeasuredRatio: Double? = null,
+    /** With the marker: the failed or not-formed check by name with its clause, so an n/a is never anonymous. */
+    override val utilizationMarkerCheck: String? = null
+) : UtilizationBearing
 
 data class SafetyCheckItem(
     val name: String,
@@ -106,5 +121,7 @@ data class SafetyCheckItem(
     val passed: Boolean,
     /** true = informational comparison row, not a code verdict: it must never count as PASS or FAIL
      *  in any banner, tally or status line. Keep passed=false on such rows so nothing reads them as a pass. */
-    val informational: Boolean = false
+    val informational: Boolean = false,
+    /** Which way the row passes against [limit]: MINIMUM when the limit is a floor (a minimum thickness). */
+    val direction: CheckDirection = CheckDirection.CAPACITY
 )

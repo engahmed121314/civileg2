@@ -38,7 +38,8 @@ object ConcreteFrameDesign {
         code: DesignCode,
         envelopes: List<MemberForceEnvelope> = emptyList(),
         nodes: List<FrameNode> = emptyList(),
-        bracing: ColumnBracing = ColumnBracing.Unbraced
+        bracing: ColumnBracing = ColumnBracing.Unbraced,
+        bracingMinor: ColumnBracing = ColumnBracing.Unbraced
     ): List<ConcreteMemberDesignResult> {
         // ── InputGuard (ADR-010) ──
         InputGuard.notEmpty("members", members)
@@ -51,7 +52,7 @@ object ConcreteFrameDesign {
             val diagram = memberDiagrams.find { it.memberId == member.id }
             val envelope = envelopes.find { it.memberId == member.id }
             if (member.memberType == FrameMemberType.Column) {
-                designColumnMember(member, nodes, envelope, slenderness.find { it.memberId == member.id }, code, bracing)
+                designColumnMember(member, nodes, envelope, slenderness.find { it.memberId == member.id }, code, bracing, bracingMinor)
             } else {
                 designSingleMember(member, forces, diagram, code, envelope)
             }
@@ -68,9 +69,10 @@ object ConcreteFrameDesign {
         envelope: MemberForceEnvelope?,
         slenderness: SlendernessCheck?,
         code: DesignCode,
-        bracing: ColumnBracing
+        bracing: ColumnBracing,
+        bracingMinor: ColumnBracing
     ): ConcreteMemberDesignResult {
-        val designed = FrameColumnDesigner.design(member, nodes, envelope, slenderness, code, bracing)
+        val designed = FrameColumnDesigner.design(member, nodes, envelope, slenderness, code, bracing, bracingMinor)
         val column = designed ?: FrameColumnDesign(
             memberId = member.id,
             assessed = false,
@@ -272,6 +274,7 @@ object ConcreteFrameDesign {
         var selectedDia = 16.0
         var numBars = ceil(targetAs / (areaPerBar[selectedDia] ?: 201.1)).toInt()
         if (numBars < 2) numBars = 2 // minimum 2 bars
+        var fits = false
 
         for (dia in barDias) {
             val areaOne = areaPerBar[dia] ?: continue
@@ -281,8 +284,22 @@ object ConcreteFrameDesign {
             if (n <= maxForDia && n <= 8) {
                 selectedDia = dia
                 numBars = n
+                fits = true
                 break
             }
+        }
+
+        // No diameter in 12..25 mm puts the required steel inside the section width in one layer. The old fallback kept the
+        // 16 mm arrangement it started from, so a 250 mm beam came out as 13T16 - more bars across the width than the width
+        // holds - and the card and the section drawing printed it as a design. Say the section is too small instead.
+        if (!fits) {
+            warnings.add(
+                "لا يوجد ترتيب للأسياخ المطلوبة (${targetAs.toInt()} مم²) داخل عرض ${b.toInt()} مم في صف واحد: " +
+                    "زد عرض المقطع أو عمقه — لم يُصدر ترتيب تسليح لهذا العضو / " +
+                    "No arrangement of the required ${targetAs.toInt()} mm2 fits the ${b.toInt()} mm section width in " +
+                    "one layer: increase the width or the depth. No reinforcement layout is issued for this member"
+            )
+            return Tuple4(0.0, 0, 0, 0.0, 0.0)
         }
 
         val asProvided = numBars * (areaPerBar[selectedDia] ?: 201.1)

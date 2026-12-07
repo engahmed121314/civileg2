@@ -160,6 +160,8 @@ class DesignRepository @Inject constructor(
     }
 
     suspend fun saveStairDesign(projectId: Long, name: String, result: CalculatorEngine.StairResult) {
+        // A run that failed to calculate must never become project data, whatever the caller checked.
+        if (!com.civileg.app.utils.StairResultGate.isDesignUsable(result)) return
         // StairResult already contains fcu, fy, span, riser, tread directly
         val inputData = JSONObject().apply {
             put("fcu", result.fcu)
@@ -182,7 +184,7 @@ class DesignRepository @Inject constructor(
             put("qualificationNotes", org.json.JSONArray(result.qualificationNotes))
             put("quantityScope", "NET_FLIGHT_ONLY_NOT_FINAL")
             put("finalSteelKg", JSONObject.NULL)
-            put("fabricationScheduleAvailable", false)
+            put("fabricationScheduleAvailable", result.quantityReview?.fabricationScheduleAvailable ?: false)
         }.toString()
         saveGeneralDesign(projectId, DesignType.STAIRCASE, name, result.isSafe && result.codeAcceptanceComplete, result.utilizationRatio, result.concreteVolume, result.steelWeight, result.cost, result, result.code.displayName, inputData)
         
@@ -205,7 +207,6 @@ class DesignRepository @Inject constructor(
             put("height", result.height)
             put("wallThickness", result.wallThickness)
             put("baseThickness", result.baseThickness)
-            put("floorSupportConfirmed", result.floorSupportConfirmed)
             put("verdict", result.safetyCheck)   // SAFE / UNSAFE / NOT ASSESSED; read by Design.tankAssessment()
             // Records saved before this flag carry a steel/cost figure of unknown basis. From here on the steel is a
             // fixed kg/m3 ratio times concrete volume (not designed bars) and the cost uses fixed prices with no

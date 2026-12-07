@@ -177,6 +177,13 @@ No production formula was added or changed in this batch.
 |----|-------|--------|--------|
 | E-01 | ECP 203 §6-3-1 deflection modification factor MF = 0.55 + 477 / (fy × ρ%), capped [1.0, 2.5], uses the member's actual design fy. Previously hardcoded fyEff = 360 regardless of the designed steel grade. Interface `BeamDesign.checkDeflection` gained `fy: Double = 360.0` (default preserves prior behavior for unconverted callers); ECP implementation uses the passed fy coerced to [240, 600]; ACI/SBC implementations accept the parameter for parity (their §24.2/§9.5 tables do not use it). | Engine code comments citing ECP 203-2025 §6-3-1; formula shape from salvage branch publish/advanced-quality-fixes | **UNVERIFIED** against the official ECP 203 text (source document not opened); formula unchanged from master's own comment, only the fy source was fixed |
 
+### E-02 - ECP pile cap: strut-and-tie note, the 3D app rule and the thickness floor - 2026-12-04
+
+| ID | Claim | Source | Status |
+|----|-------|--------|--------|
+| E-02 | ECP 203-2025 6-7-2-4 **permits** a pile cap to be designed by a strut-and-tie (space-truss) model (6-7-2-4-1, 6-7-2-4-3), and 6-7-2-4-2 spreads the main tie steel over 1.5 pile diameters about each pile axis where pile centres are more than 3 pile diameters apart. It does not require strut-and-tie at 3D or less. The pile page does not implement strut-and-tie, so at 3D or less it applies an app rule of its own (no code cite): the cap shear and flexure results are not used for the verdict. The ECP clause text is printed on the ECP page only; the ACI and SBC pages print the code-neutral app-rule note. | ECP 203-2025 6-7-2-4 (printed p.6-73, owner read the scan); engine strings PILE_CAP_STRUT_TIE_NOTE and PILE_CAP_APP_RULE_NOTE | Verified (primary, owner's scan read); the 3D threshold is the app's rule, not the code's |
+| E-03 | Cap and footing thickness floor: 300 mm for footings, 400 mm for caps, and not less than the smaller column dimension in both cases (6-7-1 item 5). The pile page starts its thickness iteration at max(spacing/3, 400, min(colW, colL)), so the floor holds by construction. | ECP 203-2025 6-7-1 item 5 (printed p.6-69, owner read the scan); `ECPPileFoundation.designPileCap` | Verified (primary, owner's scan read) |
+
 Golden guard: ECPBeamDeflectionFyTest pins MF behavior at fy = 240/360/400
 (span 6 m, depth 500 mm, ρ = 1.0%): ratio 0.240 / 0.320 / 0.344 respectively.
 ---

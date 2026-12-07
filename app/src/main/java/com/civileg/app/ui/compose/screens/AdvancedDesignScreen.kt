@@ -85,6 +85,8 @@ import com.civileg.app.domain.entities.BeamType
 import com.civileg.app.domain.entities.AdvancedColumnResult
 import com.civileg.app.domain.entities.ColumnEndConditions
 import com.civileg.app.domain.entities.ColumnType
+import com.civileg.app.domain.calculations.ColumnPlacement
+import com.civileg.app.domain.calculations.ColumnPosition
 import com.civileg.app.domain.entities.ConnectedSlabType
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.AdvancedSlabResult
@@ -158,6 +160,8 @@ private class AdvancedFormState {
     var colTop by mutableStateOf(EndCondition.PINNED)
     var colBottom by mutableStateOf(EndCondition.FIXED)
     var colSlab by mutableStateOf(ConnectedSlabType.SOLID)
+    var colPosition by mutableStateOf(ColumnPosition.INTERIOR)
+    var colEdgeOffset by mutableStateOf("")
     var colHasCap by mutableStateOf(true)
     var colWidth by mutableStateOf("300")
     var colDepth by mutableStateOf("600")
@@ -180,6 +184,8 @@ private class AdvancedFormState {
     var slDead by mutableStateOf("6")
     var slLive by mutableStateOf("4")
     var slThickness by mutableStateOf("200")
+    // SBC advanced slab only: multiplier on the deflection result (flat plate) and on the Hordi minimum thickness. Default is the former constant.
+    var slHotDeflection by mutableStateOf(com.civileg.app.domain.calculations.sbc.SBCAdvancedSlab.DEFAULT_HOT_CLIMATE_DEFLECTION_FACTOR.toString())
     var slSpan1 by mutableStateOf("5.0")
     var slSpan2 by mutableStateOf("6.0")
     var slWidth by mutableStateOf("1.0")
@@ -321,7 +327,7 @@ private fun AdvancedFormState.beamSignature() = inputSignature(
 )
 
 private fun AdvancedFormState.columnSignature() = inputSignature(
-    colCode, colCombo, colTop, colBottom, colSlab, colHasCap,
+    colCode, colCombo, colTop, colBottom, colSlab, colHasCap, colPosition, colEdgeOffset,
     colWidth, colDepth, colFcu, colFy, colAxial, colMx, colMy, colLength
 )
 
@@ -338,6 +344,8 @@ private fun AdvancedFormState.slabSignature(): String {
     // engine reads.
     return if (slabCode == DesignCode.ECP) {
         inputSignature(base, slSustainedLive, slCompSteel, slCompSteelDepth, slHorizon, slAttached, slFinishesAt)
+    } else if (slabCode == DesignCode.SBC) {
+        inputSignature(base, slHotDeflection)
     } else base
 }
 
@@ -499,18 +507,25 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
             val my = form.colMy.num("moment Y")
             val length = form.colLength.num("unsupported length")
             val ends = ColumnEndConditions(form.colTop, form.colBottom)
+            // One placement for the three engines: the position the engineer picked here, and, for an edge or corner
+            // column, the distance to the free edge. A blank distance there is an input error, not a default.
+            val placement = ColumnPlacement(
+                form.colPosition,
+                if (form.colPosition == ColumnPosition.INTERIOR) null
+                else form.colEdgeOffset.num("distance from the column face to the free edge")
+            )
             when (form.colCode) {
                 DesignCode.ECP -> ECPAdvancedColumn().designAdvancedColumn(
                     section, fcu, fy, axial, mx, my, length, ends,
-                    form.colSlab, form.colHasCap, null, form.colCombo
+                    form.colSlab, form.colHasCap, null, form.colCombo, placement
                 )
                 DesignCode.SBC -> SBCAdvancedColumn().designAdvancedColumn(
                     section, fcu, fy, axial, mx, my, length, ends,
-                    form.colSlab, form.colHasCap, null, form.colCombo
+                    form.colSlab, form.colHasCap, null, form.colCombo, placement
                 )
                 DesignCode.ACI -> ACIAdvancedColumn().designAdvancedColumn(
                     section, fcu, fy, axial, mx, my, length, ends,
-                    form.colSlab, form.colHasCap, null, form.colCombo
+                    form.colSlab, form.colHasCap, null, form.colCombo, placement
                 )
             }
         }.onSuccess {
@@ -587,7 +602,9 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
                 SlabKind.FLAT_SLAB -> SlabType.FlatSlab(
                     thickness = form.slThickness.num("thickness"),
                     dropPanelThickness = form.slDropThickness.num("drop panel thickness"),
-                    dropPanelSize = form.slDropSize.num("drop panel size"),
+                    // Metres on the page, millimetres in the type. The conversion and its reasons live in
+                    // dropPanelSizeMm, which has a test.
+                    dropPanelSize = dropPanelSizeMm(form.slDropSize),
                     panelLength = form.slSpan1.num("panel length"),
                     panelWidth = form.slSpan2.num("panel width"),
                     columnSize = form.slColumnSize.num("column size")
@@ -630,7 +647,7 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
                 DesignCode.SBC -> if (form.slabKind == SlabKind.CANTILEVER) {
                     val c = type as SlabType.OneWay
                     SBCAdvancedSlab().designCantileverKind(c.thickness, c.span, form.slSpan2.num("back span"), c.width, fcu, fy, dead, live, form.slabCombo)
-                } else SBCAdvancedSlab().designSlab(type, fcu, fy, dead, live, null, form.slabCombo)
+                } else SBCAdvancedSlab().designSlab(type, fcu, fy, dead, live, null, form.slabCombo, hotClimateDeflectionFactor = form.slHotDeflection.num("hot-climate deflection multiplier"))
                 DesignCode.ACI -> ACIAdvancedSlab().designSlab(type, fcu, fy, dead, live, null, form.slabCombo)
             }
         }.onSuccess {
@@ -909,7 +926,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.beamContent(
             ResultCard("\u2066Flexure / \u2067الانحناء\u2069\u2069") {
                 ResultRow("As required", "%.0f mm²".format(r.flexureResult.astRequired), bold = true)
                 ResultRow("As provided", "%.0f mm²".format(r.flexureResult.astProvided))
-                ResultRow("Bars", "${r.flexureResult.numberOfBars}Ø${r.flexureResult.barDiameter.toInt()}")
+                ResultRow("Bars", if (r.flexureResult.numberOfBars > 0) "${r.flexureResult.numberOfBars}Ø${r.flexureResult.barDiameter.toInt()}" else "\u2066No bar layout - see the note / \u2067لا يوجد توزيع - راجع الملاحظات\u2069\u2069")
                 ResultRow("Utilization", "%.2f".format(r.flexureResult.utilizationRatio))
             }
         }
@@ -1002,6 +1019,18 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
             onSelected = { form.colSlab = it }
         )
         Spacer(Modifier.height(4.dp))
+        AppText(AdvancedLocale.loc("Column position"), style = MaterialTheme.typography.bodySmall)
+        CodeChips(
+            options = ColumnPosition.entries.toList(),
+            selected = form.colPosition,
+            label = { AdvancedLocale.loc(columnPositionLabel(it)) },
+            onSelected = { form.colPosition = it }
+        )
+        if (form.colPosition != ColumnPosition.INTERIOR) {
+            Spacer(Modifier.height(4.dp))
+            NumField("Free edge (mm)", form.colEdgeOffset, Modifier.fillMaxWidth()) { form.colEdgeOffset = it }
+        }
+        Spacer(Modifier.height(4.dp))
         Row(modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = form.colHasCap, role = Role.Switch, onValueChange = { form.colHasCap = it }), verticalAlignment = Alignment.CenterVertically) {
             AppText(AdvancedLocale.loc("\u2066Column cap / \u2067تاج عمود\u2069\u2069"), modifier = Modifier.weight(1f))
             Switch(checked = form.colHasCap, onCheckedChange = null)
@@ -1021,14 +1050,28 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
             ResultCard("\u2066Status / \u2067الحالة\u2069\u2069") {
                 ResultRow("Overall", "\u2066PRELIMINARY - NOT FULLY CHECKED / \u2067نتيجة أولية: لم يكتمل التحقق\u2069\u2069", bold = true)
                 ResultRow("Reinforcement check", if (r.reinforcementResult.isSafe) "\u2066Passes engine check / \u2067يجتاز فحص المحرك\u2069\u2069" else "\u2066Fails engine check / \u2067لا يجتاز فحص المحرك\u2069\u2069")
+                val secondOrderDelta = r.secondOrderDelta
+                if (secondOrderDelta != null || !r.secondOrderStable) {
+                    ResultRow(
+                        "Second-order moment (6.2.6)",
+                        when {
+                            !r.secondOrderStable -> "\u2066Design stops: Pu is not below 0.75 Pc, so no finite magnification factor exists and no capacity is shown / \u2067يتوقف التصميم: Pu ليس أقل من 0.75 Pc، فلا يوجد معامل تضخيم منته ولا قدرة تُعرض\u2069\u2069"
+                            r.secondOrderOk -> "\u2066delta = %.2f, not above the 1.4 limit / \u2067معامل التضخيم %.2f لا يزيد عن حد 1.4\u2069\u2069".format(secondOrderDelta, secondOrderDelta)
+                            else -> "\u2066delta = %.2f is above the 1.4 limit: fails / \u2067معامل التضخيم %.2f يزيد عن حد 1.4: لا يجتاز\u2069\u2069".format(secondOrderDelta, secondOrderDelta)
+                        },
+                        bold = true
+                    )
+                }
                 ResultRow("Note", "\u2066Moment capacity is not validated for the actual bar positions / \u2067لم تُراجع قدرة العزم على مواضع الأسياخ الفعلية\u2069\u2069")
             }
         }
-        item {
-            ResultCard("\u2066Capacity / \u2067القدرة\u2069\u2069") {
-                ResultRow("Axial capacity", "%.0f kN".format(r.axialCapacity), bold = true)
-                ResultRow("Moment capacity X", "%.1f kN.m".format(r.momentCapacityX))
-                ResultRow("Moment capacity Y", "%.1f kN.m".format(r.momentCapacityY))
+        if (r.secondOrderStable) {
+            item {
+                ResultCard("\u2066Capacity / \u2067القدرة\u2069\u2069") {
+                    ResultRow("Axial capacity", "%.0f kN".format(r.axialCapacity), bold = true)
+                    ResultRow("Moment capacity X", "%.1f kN.m".format(r.momentCapacityX))
+                    ResultRow("Moment capacity Y", "%.1f kN.m".format(r.momentCapacityY))
+                }
             }
         }
         item {
@@ -1036,18 +1079,42 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
                 ResultRow("Effective length", "%.2f m".format(r.effectiveLength))
                 ResultRow("Slenderness ratio", "%.1f".format(r.slendernessRatio), bold = true)
                 ResultRow("Slender?", if (r.isSlender) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
+                r.secondOrderDelta?.let { ResultRow("Magnification factor delta (6.6.4.5.2)", "%.3f".format(it)) }
+                r.designMomentX?.let { ResultRow("Design moment X = delta x M2", "%.1f kN.m".format(it), bold = true) }
+                r.designMomentY?.let { ResultRow("Design moment Y = delta x M2", "%.1f kN.m".format(it), bold = true) }
             }
         }
         item {
             ResultCard("\u2066Reinforcement / \u2067التسليح\u2069\u2069") {
                 ResultRow("As required", "%.0f mm²".format(r.reinforcementResult.astRequired), bold = true)
                 ResultRow("As provided", "%.0f mm²".format(r.reinforcementResult.astProvided))
-                ResultRow("Bars", "${r.reinforcementResult.numberOfBars}Ø${r.reinforcementResult.barDiameter.toInt()}")
+                ResultRow("Bars", if (r.reinforcementResult.numberOfBars > 0) "${r.reinforcementResult.numberOfBars}Ø${r.reinforcementResult.barDiameter.toInt()}" else "\u2066No bar layout - see the note / \u2067لا يوجد توزيع - راجع الملاحظات\u2069\u2069")
                 ResultRow("Utilization", "%.2f".format(r.reinforcementResult.utilizationRatio))
+            }
+        }
+        r.punchingCheck?.let { p ->
+            item {
+                ResultCard("\u2066Punching shear / \u2067القص الاختراقي\u2069\u2069") {
+                    if (p.assessed) {
+                        ResultRow("Applied", "%.1f kN".format(p.appliedShear))
+                        ResultRow("Capacity", "%.1f kN".format(p.capacity), bold = true)
+                        ResultRow("Critical perimeter", "%.0f mm".format(p.criticalPerimeter))
+                        ResultRow("Check passed?", if (p.isSafe) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
+                    } else {
+                        ResultRow("Not evaluated", p.note ?: "\u2066The check could not be evaluated / \u2067لم يُقيَّم الفحص\u2069\u2069", bold = true)
+                    }
+                    p.note?.takeIf { p.assessed }?.let { ResultRow("Basis", it) }
+                }
             }
         }
         item { NotesCard(r.warnings, r.codeNotes) }
     }
+}
+
+private fun columnPositionLabel(position: ColumnPosition): String = when (position) {
+    ColumnPosition.INTERIOR -> "Interior"
+    ColumnPosition.EDGE -> "Edge"
+    ColumnPosition.CORNER -> "Corner"
 }
 
 // ───────────────────────────── Composite beam ─────────────────────────────
@@ -1489,6 +1556,15 @@ private fun androidx.compose.foundation.lazy.LazyListScope.settlementContent(
 
 // ───────────────────────────── Advanced slab (ECP/SBC/ACI) ─────────────────────────────
 
+/**
+ * Edges offered for a ribbed (Hordi) span. A fixed edge is left out because the rib engine cannot
+ * honour one: it refuses the span by name rather than designing a different support condition, and
+ * the refusal stays in the engine as the backstop for any other route into it (a stale selection
+ * carried over when the kind is switched).
+ */
+internal fun edgeOptionsForRibbedSpan(): List<EdgeCondition> =
+    EdgeCondition.entries.filter { it != EdgeCondition.FIXED }
+
 private enum class SlabKind(val title: String, val titleAr: String) {
     SOLID("Solid", "مصمتة"),
     ONE_WAY("One-Way", "أحادية الاتجاه"),
@@ -1526,6 +1602,16 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
             label = { if (com.civileg.app.utils.LocaleHelper.isArabic()) it.titleAr else it.title },
             onSelected = { form.slabKind = it }
         )
+    }
+    if (form.slabCode == DesignCode.SBC) {
+        // SBC 304-CR-2018 18.12 governs a slab acting as a diaphragm in SDC D, E or F, and this page has
+        // no seismic design category input. The line names the clause and what would switch it on.
+        item {
+            Card(shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                AppTextBlock("\u2066SBC 304-CR-2018 18.12 applies to a slab acting as a diaphragm in seismic design category D, E or F. This page does not compute the seismic design category, so the diaphragm provisions are not applied to this result. / \u2067يطبق البند 18.12 من SBC 304-CR-2018 على البلاطة التي تعمل كحجاب في فئة التصميم الزلزالي D أو E أو F. هذه الصفحة لا تحسب فئة التصميم الزلزالي، ولذلك لا تطبق اشتراطات الحجاب على هذه النتيجة.\u2069\u2069",
+                    modifier = Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall)
+            }
+        }
     }
     item {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1579,6 +1665,12 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
                     onSelected = { form.slFinishesAt = it }
                 )
             }
+        }
+    }
+    if (form.slabCode == DesignCode.SBC && (form.slabKind == SlabKind.FLAT_PLATE || form.slabKind == SlabKind.HORDI)) {
+        item {
+            NumField("\u2066Hot-climate deflection multiplier / \u2067معامل الترخيم للمناخ الحار\u2069\u2069", form.slHotDeflection, Modifier.fillMaxWidth()) { form.slHotDeflection = it }
+            AppText(AdvancedLocale.loc("\u2066This is the engineer's choice for hot climate, not a code clause / \u2067هذا اختيار المهندس للمناخ الحار وليس اشتراطاً من الكود\u2069\u2069"))
         }
     }
     item {
@@ -1709,7 +1801,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
         item {
             AppText(AdvancedLocale.loc("\u2066Edges (all four) / \u2067الأطراف\u2069\u2069"), style = MaterialTheme.typography.bodySmall)
             CodeChips(
-                options = EdgeCondition.entries.toList(),
+                options = if (form.slabKind == SlabKind.HORDI) edgeOptionsForRibbedSpan() else EdgeCondition.entries.toList(),
                 selected = form.slEdge,
                 label = { it.name },
                 onSelected = { form.slEdge = it }
@@ -1810,6 +1902,13 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
                     ResultRow("Capacity", "%.1f kN".format(p.shearCapacity), bold = true)
                     ResultRow("Utilization", "%.2f".format(p.utilizationRatio))
                     ResultRow("Check passed?", if (p.isSafe) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
+                    // SBC 304-CR-2018 18.14.5.1 is a drift-ratio test on a slab-column connection, and this
+                    // page takes no drift ratio. The line names the clause, the threshold and the missing input.
+                    if (form.slabCode == DesignCode.SBC &&
+                        (form.slabKind == SlabKind.FLAT_PLATE || form.slabKind == SlabKind.FLAT_SLAB)) {
+                        AppTextBlock("\u2066SBC 304-CR-2018 18.14.5.1 requires slab shear reinforcement at a slab-column connection of a two-way slab without beams where the drift ratio exceeds 0.035 - (1/20)(vug / phi vc), with vs at least 0.29 sqrt(f'c), extending four slab thicknesses from the face of the support. This page takes no drift ratio, so that test does not run here. / \u2067يشترط البند 18.14.5.1 من SBC 304-CR-2018 تسليح قص عند وصلة البلاطة بالعمود في البلاطات ثنائية الاتجاه بدون كمرات إذا تجاوزت نسبة الإزاحة 0.035 - (1/20)(vug / φvc)، بحيث لا تقل vs عن 0.29√f'c وتمتد أربعة أضعاف سمك البلاطة من وجه الارتكاز. هذه الصفحة لا تأخذ نسبة إزاحة، ولذلك لا ينفذ هذا الفحص هنا.\u2069\u2069",
+                            style = MaterialTheme.typography.bodySmall)
+                    }
                 }
             }
         }
@@ -1825,8 +1924,11 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
         }
         item {
             ResultCard("\u2066Quantities / \u2067الكميات\u2069\u2069") {
-                ResultRow("Concrete", "%.2f m³".format(r.concreteVolume))
-                if (r.formworkArea > 0.0) ResultRow("Formwork", "%.1f m²".format(r.formworkArea))
+                // A strip page has a span and a section but no panel width, so its quantities are per metre of
+                // width: the label says so rather than letting a per-metre number sit under a bare m3.
+                val perM = if (r.perMetreOfWidth) "/m of width" else ""
+                ResultRow("Concrete", "%.2f m³%s".format(r.concreteVolume, perM))
+                if (r.formworkArea > 0.0) ResultRow("Formwork", "%.1f m²%s".format(r.formworkArea, perM))
                 else ResultRow("Formwork", "NOT COMPUTED, see the notes")
             }
         }
@@ -2075,3 +2177,23 @@ internal fun String.intOrNull(name: String): Int? {
     if (value < 0) throw IllegalArgumentException("$name must not be negative")
     return if (value == 0) null else value
 }
+
+/**
+ * The flat slab page collects the drop panel size in metres - the field is labelled "Drop size (m)" and
+ * defaults to 2.0 - and SlabType.FlatSlab carries it in millimetres, which is what every reader divides
+ * by 1000 to get metres back: the ACI drop design, the ACI drop-edge punching section, the ECP drop-edge
+ * section and the slab drawing.
+ *
+ * This is the only place the two units meet, so it is a function with a test rather than an expression
+ * inside the screen's when block. The boundary between what a person types and what the type holds is
+ * where a unit error starts, and this page had one: 2.0 reached the engine as 2 mm, the section outside
+ * the drop was checked on a 2 mm square, and the page reported punching failure at a utilization of 2.83
+ * on a slab that passes at 0.274.
+ *
+ * An empty field throws, like every other number on this page. A drop panel that was not entered is not
+ * a 0 mm drop, and the design has to be refused by name rather than run silently without one.
+ * A value typed in millimetres by mistake - 2000 in a metre field - becomes 2,000,000 mm and is then
+ * refused by the engine's fit check, which is the loud outcome. It is not quietly read as 2 m.
+ */
+internal fun dropPanelSizeMm(typedMetres: String): Double =
+    typedMetres.num("drop panel size") * 1000.0

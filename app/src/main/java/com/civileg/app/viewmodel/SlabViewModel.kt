@@ -200,13 +200,16 @@ class SlabViewModel @Inject constructor(
                 reviewNotes = (if (res.code == DesignCode.ACI) listOf("ACI 318-14 evaluated from SBC 304-CR-18 text") else emptyList()) + listOf(
                     "Bottom mesh of a simply supported slab only, as calculated; support top steel, continuity, curtailment and bent-up bars are not designed or drawn",
                     coverNote,
-                    if (res.code == DesignCode.ECP) "Bars straight, clear length less cover; a bar longer than the 12 m stock length (assumed) splits with ECP lap splices (ECP 203-2025 4-2-5-4-4-1), shown in the schedule"
+                    if (res.code == DesignCode.ECP) "Bars straight, clear length less cover; a bar longer than the 12 m stock length (assumed) splits with ECP lap splices (ECP 203-2025 4-2-5-4-1), shown in the schedule"
                     else "Bars straight, clear length less cover; laps only above the 12 m stock length (assumed), SBC 304-CR-2018 Table 25.5.2.1",
                     // Never claim "not issued" next to a number: with both user unit prices the line is the cost; without them the original wording stays.
                     if (res.unitPriceConcrete != null && res.unitPriceSteel != null)
                         "Cost " + String.format(java.util.Locale.US, "%,.2f", res.cost) + " from user-entered unit prices (concrete " + String.format(java.util.Locale.US, "%,.2f", res.unitPriceConcrete) + " per m3, steel " + String.format(java.util.Locale.US, "%,.2f", res.unitPriceSteel) + " per kg)"
                     else "Steel cost NOT ISSUED"
-                ) + res.warnings   // the engine's warnings change how a reader uses this sheet; the code notes stay in the report
+                // The engine's warnings change how a reader uses this sheet, so they print here; the sheet is
+                // English-only, so it reads the English projection. With no pair list (a branch not migrated, or a
+                // design restored from before the field) exportWarnings prints what this line printed before.
+                ) + com.civileg.app.domain.calculations.exportWarnings(res.warnings, res.warningsEn)
             )
         }
         return com.civileg.app.utils.ElementDxfDrawings.slabSection(
@@ -321,13 +324,14 @@ class SlabViewModel @Inject constructor(
                         unit = chk.unit,
                         passed = chk.isSafe,
                         notAssessed = chk.notAssessed,  // a not-assessed row is not a failure: the PDF banner must say PRELIMINARY, not UNSAFE
-                        reason = chk.reason
+                        reason = chk.reason,
+                        direction = chk.direction
                     )
                 }
 
                 // The dead-load consistency warning is computed when the slab is designed. The PDF is
                 // the artifact the engineer files, so it carries the same comparison the screen shows.
-                val inputWarnings = _validationReport.value?.warnings.orEmpty()
+                val inputWarnings = _validationReport.value?.warningsEn.orEmpty()
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "تقرير تصميم البلاطة - ${inputs.type.displayNameAr}",
                     titleEn = "Slab Design Report - ${inputs.type.displayNameEn}",
@@ -358,6 +362,9 @@ class SlabViewModel @Inject constructor(
                     }.getOrDefault(emptyList()),
                     boqRows = BoqEstimator.slabRows(res, inputs.lx, inputs.ly, "S1"),
                     inputWarnings = inputWarnings,
+                    // The engine's findings, in their English projection: the report is English-only and prints them
+                    // in their own section, so a check that failed on the page is a line in the filed report too.
+                    designWarnings = com.civileg.app.domain.calculations.exportWarnings(res.warnings, res.warningsEn),
                     drawingBitmap = drawingBitmap,
                     outputPath = file.absolutePath
                 ).pdfFile

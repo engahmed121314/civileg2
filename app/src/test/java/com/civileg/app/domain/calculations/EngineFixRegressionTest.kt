@@ -68,8 +68,8 @@ class EngineFixRegressionTest {
         assertTrue("Compression steel area must be positive", doubly.asCompression > 0.0)
         assertTrue("Total steel must exceed balanced portion",
             doubly.asRequired > doubly.asTensionFromConcrete)
-        // Hand values (SBC 304-CR-2018 22.2, Table 21.2.2 p.169): f'c 20. BeamRowFit (25.2.1/25.2.2, printed
-        // p.201): the 7+ bars of 20 mm needed do not fit one row in 300 mm (7 x 20 + 6 x 26.7 = 300 mm of bars
+        // Hand values (SBC 304-CR-2018 22.2, Table 21.2.2): f'c 20. BeamRowFit (25.2.1/25.2.2): the 7+ bars
+        // of 20 mm needed do not fit one row in 300 mm (7 x 20 + 6 x 26.7 = 300 mm of bars
         // and gaps, plus sides), so the design settles at 8 tension bars in two rows of 4: centroid 82.5 mm
         // from the tension face, d = 450 - 82.5 = 367.5, d' = 58, c = 0.375 d = 137.8, a = 117.1,
         // phi Mn,max = 0.9 x 0.85 x 20 x 300 x 117.1 x (367.5 - 58.6) = 166.1 kN.m; at c = 137.8 the
@@ -88,8 +88,8 @@ class EngineFixRegressionTest {
     fun `ECP doubly reinforced does not over-trigger compression steel`() {
         val eng = ECPDoublyReinforcedBeam()
 
-        // K_bal from ECP 203-2025 Table 4-1 at fy 360: c_max/d = 0.444 (interpolated between 350: 0.45 and 400: 0.42),
-        // a/d = 0.8 x 0.444 = 0.355, K_bal = (0.67/1.5) x 0.355 x (1 - 0.1776) = 0.1305.
+        // K_bal from ECP 203-2025 Table 4-1 at fy 360: c_max/d = 0.42 (the 400 row, the next higher grade; the print
+        // prescribes no interpolation), a/d = 0.8 x 0.42 = 0.336, K_bal = (0.67/1.5) x 0.336 x (1 - 0.168) = 0.1249.
         // d = 500 - 50 - 10 = 440 (one row). mu = 170: K = 170e6 / (25 x 300 x 440^2) = 0.117 < 0.1305: singly.
         val singly = eng.design(mu = 170.0, b = 300.0, h = 500.0, fcu = 25.0, fy = 360.0)
         assertFalse("K=0.117 < K_bal=0.1305 must be singly reinforced", singly.needsCompressionSteel)

@@ -724,8 +724,38 @@ class FrameAnalysisViewModel @Inject constructor(
     // Settings
     // ========================================================================
 
+    /**
+     * Bracing is an input, and a design belongs to the declaration it was computed under. Changing either direction drops
+     * the result instead of leaving a verdict on screen that the current settings no longer support; the results tab
+     * then asks for a solve. The tab emptying is intended.
+     */
     fun setColumnBracing(bracing: ColumnBracing) {
-        _settings.value = (_settings.value ?: FrameAnalysisSettings()).copy(columnBracing = bracing)
+        val current = _settings.value ?: FrameAnalysisSettings()
+        if (current.columnBracing == bracing) return
+        _settings.value = current.copy(columnBracing = bracing)
+        invalidateResults()
+    }
+
+    /**
+     * The effective buckling length of one member in the direction perpendicular to the frame, in mm. A plane analysis
+     * cannot produce it, so it is entered per member; blank means the second direction is not evaluated and the column
+     * carries no verdict. Changing it drops the result it invalidates.
+     */
+    fun setMemberOutOfPlaneHe(memberId: Int, heMm: Double?) {
+        val current = _members.value ?: return
+        if (current.none { it.id == memberId }) return
+        val value = heMm?.takeIf { it > 0.0 }
+        if (current.first { it.id == memberId }.outOfPlaneHeMm == value) return
+        _members.value = current.map { if (it.id == memberId) it.copy(outOfPlaneHeMm = value) else it }
+        invalidateResults()
+    }
+
+    /** The direction perpendicular to the frame. Declared on its own: the plane model braces one axis and says nothing about this one. */
+    fun setColumnBracingMinor(bracing: ColumnBracing) {
+        val current = _settings.value ?: FrameAnalysisSettings()
+        if (current.columnBracingMinor == bracing) return
+        _settings.value = current.copy(columnBracingMinor = bracing)
+        invalidateResults()
     }
 
     fun setJointLoadingType(type: JointLoadingType) {

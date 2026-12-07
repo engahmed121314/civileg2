@@ -123,7 +123,11 @@ object DxfBitmapRenderer {
                 }
                 is Prim.Text -> {
                     text.color = colorFor(it.layer)
-                    text.textSize = (it.h * scale).toFloat().coerceAtLeast(20f)
+                    // The glyph size is the DXF text height, scaled with the sheet and nothing else. A pixel floor
+                    // here (20f) grew the smallest strings, notes and table cells, without moving their baselines or
+                    // their columns, so they printed over each other on any page where the sheet was scaled down.
+                    // A sheet that needs bigger text gets a bigger text height in the drawing, not a floor here.
+                    text.textSize = (it.h * scale).toFloat().coerceAtLeast(1f)
                     cv.drawText(it.s, sx(it.x), sy(it.y), text)
                 }
             }

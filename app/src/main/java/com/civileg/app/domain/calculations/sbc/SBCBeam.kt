@@ -18,8 +18,9 @@ import kotlin.math.*
  *   من كمرات الإطارات الخاصة (18.6.3.1)
  * - أطوال التثبيت مع اعتبارات البيئة المالحة السعودية
  * - الغطاء الخرساني: 50mm (مالح) / 65mm (شديد التآكل) / 75mm (ساحلي)
- * - تباعد الكانات الزلزالية: min(d/4, 100mm) — 18.6.4.4 يطلب الأقل من d/4 و6db و150 mm؛ القيمة
- *   100 mm اختيار التطبيق وهي أشد من 150 mm، وحد 6db غير مطبق هنا لأن قطر السيخ غير متاح في دالة القص
+ * - تباعد الكانات الزلزالية: 18.6.4.4 يطلب الأقل من d/4 و6db لأصغر سيخ انحناء رئيسي و150 mm؛
+ *   التطبيق يستخدم 100 mm مكان الـ150 (أشد منها)، ويطبّق حد 6db كلما وصل قطر السيخ، ولا يُخمَّن القطر
+ *   حين لا يصل
  *
  * المراجع:
  * - SBC 304 البند 9 (الانحناء)
@@ -33,9 +34,9 @@ class SBCBeam : BeamDesign {
 
     companion object {
         // ── SBC 304-CR-18 strength reduction factors: Table 21.2.1 / Table 21.2.2 ──
-        private const val PHI_FLEXURE = 0.9       // Table 21.2.2: tension-controlled, eps_t >= 0.005 (p.169)
-        private const val PHI_SHEAR = 0.75        // Table 21.2.1 (b): shear (p.169)
-        private const val PHI_COMPRESSION = 0.65  // Table 21.2.2: compression-controlled, tied ("Other") (p.169)
+        private const val PHI_FLEXURE = 0.9       // Table 21.2.2: tension-controlled, eps_t >= 0.005
+        private const val PHI_SHEAR = 0.75        // Table 21.2.1 (b): shear
+        private const val PHI_COMPRESSION = 0.65  // Table 21.2.2: compression-controlled, tied ("Other")
 
         // ── SBC 304 معاملات الخرسانة ──
         private const val LAMBDA = 1.0            // عامل الوزن للخرسانة العادية
@@ -45,6 +46,22 @@ class SBCBeam : BeamDesign {
         private const val SBC_MIN_WIDTH_SEISMIC = 250.0   // mm — 18.6.2.1(b): bw at least the lesser of 0.3h and 250 mm
         private const val SBC_SEISMIC_MAX_STIRRUP_SPACING_FACTOR = 4.0  // d/4
         private const val SBC_SEISMIC_MAX_STIRRUP_SPACING_MM = 100.0   // mm
+
+        /**
+         * SBC 304-CR-18 18.6.4.4, the most a hoop may be spaced inside a confinement zone: the least of
+         * (a) d/4, (b) six times the diameter of the smallest primary flexural bar, and (c) 150 mm. The app
+         * keeps its own 100 mm in place of the clause's 150, which is stricter and leaves the clause's other
+         * two terms free to govern. The shear design and the seismic stirrup design both read this function,
+         * so the number on the page and the number the design used cannot part company.
+         *
+         * A caller that does not know the flexural bar diameter passes 0 and gets the limit without the 6db
+         * term, rather than a term computed from a bar size nobody chose.
+         */
+        fun hoopSpacingLimit(effectiveDepth: Double, smallestFlexuralBarDiaMm: Double): Double {
+            val depthTerm = effectiveDepth / SBC_SEISMIC_MAX_STIRRUP_SPACING_FACTOR
+            val barTerm = if (smallestFlexuralBarDiaMm > 0.0) 6.0 * smallestFlexuralBarDiaMm else Double.MAX_VALUE
+            return minOf(depthTerm, barTerm, SBC_SEISMIC_MAX_STIRRUP_SPACING_MM)
+        }
 
         // ── الحد الأدنى للتسليح: مصدر واحد لكل موضع ──
         /**
@@ -152,7 +169,7 @@ class SBCBeam : BeamDesign {
 
         if (astRequired < minSteel) {
             astRequired = minSteel
-            codeNotes.add("SBC 304 §9.6.1: التسليح الأدنى مطبق — ρ_min = max(0.25√f'c/fy, 1.4/fy)")
+            codeNotes.add("SBC 304 §9.6.1.2: التسليح الأدنى مطبق — ρ_min = max(0.25√f'c/fy, 1.4/fy)")
         }
 
         // ── اختيار الأسياخ (مقاسات السوق السعودي) ──
@@ -276,7 +293,8 @@ class SBCBeam : BeamDesign {
         designShear: Double,
         axialLoad: Double,
         loadCombination: LoadCombination,
-        grossAreaMm2: Double
+        grossAreaMm2: Double,
+        smallestFlexuralBarDiaMm: Double = 0.0
     ): ShearReinforcementResult {
         // ── InputGuard (ADR-010) — SBC 304 §22.5 ──
         InputGuard.positive("fcu", fcu)
@@ -388,12 +406,10 @@ class SBCBeam : BeamDesign {
         if (loadCombination == LoadCombination.DEAD_LIVE_EARTHQUAKE ||
             loadCombination == LoadCombination.DEAD_EARTHQUAKE) {
 
-            // 18.6.4.4: أقصى تباعد للكانات في الكمرات هو الأقل من d/4 و6db و150 mm. التطبيق يستخدم
-            // d/4 مع سقف 100 mm (أشد من 150 mm)، وحد 6db غير مطبق لأن قطر السيخ الطولي غير متاح هنا
-            val seismicMaxSpacing = min(
-                effectiveDepth / SBC_SEISMIC_MAX_STIRRUP_SPACING_FACTOR,
-                SBC_SEISMIC_MAX_STIRRUP_SPACING_MM
-            )
+            // 18.6.4.4: أقصى تباعد للكانات في الكمرات هو الأقل من d/4 و6db لأصغر سيخ انحناء رئيسي
+            // و150 mm. التطبيق يستخدم 100 mm مكان الـ150 (أشد)، ويطبّق حد 6db كلما وصل قطر السيخ.
+            // من ينادي هذه الدالة بلا قطر لا يُخمَّن له الحد، فيبقى d/4 مع السقف بدل رقم مخترع.
+            val seismicMaxSpacing = hoopSpacingLimit(effectiveDepth, smallestFlexuralBarDiaMm)
             if (stirrupSpacing > seismicMaxSpacing) {
                 stirrupSpacing = seismicMaxSpacing
                 warnings.add("SBC 304-CR-18 18.6.4.4: تباعد الكانات خُفِّض لـ ${String.format("%.0f", seismicMaxSpacing)}mm (زلزالي)")
@@ -667,6 +683,7 @@ class SBCBeam : BeamDesign {
             val fsPr = if (neutralAxisDepth > 0) (200000.0 * 0.003 * (neutralAxisDepth - dPr) / neutralAxisDepth).coerceIn(0.0, fy) else 0.0
             if ((AsPrime > 0 || compForcePerArea <= 0) && fsPr < fy / 2.0) {
                 notes.add("Section too small, not a design: compression steel stress ${"%.0f".format(fsPr)} MPa is under half of ${"%.0f".format(fy)} MPa at c = ${"%.0f".format(neutralAxisDepth)} mm (d' = ${"%.0f".format(dPr)} mm). Make the section deeper or d' smaller.")
+                notes.add("Utilization shown is Mu against the capacity of the section without compression steel: ${"%.2f".format(designMoment)} / ${"%.2f".format(PHI_FLEXURE * RnBal * b * d * d / 1e6)} kN.m")
                 return DoublyReinforcedResult(
                     needsCompressionSteel = true,
                     balancedMoment = PHI_FLEXURE * RnBal * b * d * d / 1e6,
@@ -678,7 +695,7 @@ class SBCBeam : BeamDesign {
                     leverArm = d,
                     neutralAxisDepth = neutralAxisDepth,
                     isSafe = false,
-                    utilizationRatio = 2.0,
+                    utilizationRatio = designMoment / (PHI_FLEXURE * RnBal * b * d * d / 1e6),
                     codeNotes = notes.joinToString("\n")
                 )
             }

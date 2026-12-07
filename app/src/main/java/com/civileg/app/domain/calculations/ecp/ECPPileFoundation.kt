@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.ecp
 
+import com.civileg.app.domain.calculations.ColumnPosition
 import com.civileg.app.domain.calculations.utils.PileCapStatics
 import com.civileg.app.domain.*
 import com.civileg.app.domain.entities.CodeReference
@@ -21,7 +22,7 @@ import kotlin.math.*
  *
  * References:
  *  - ECP 203 (clause unverified) (Pile Foundations)
- *  - ECP 203 Clause 4-3-2 (Punching Shear)
+ *  - ECP 203 Clause 4-2-2-3 (Punching Shear)
  *  - Geotechnical methods (PILE-02): the design reference (clay/sand capacity); FHWA GEC-12 7.2.2
  *    (group), GEC-9 6.5 (lateral), GEC-10 10.3.5.3 (rock socket); settlement Eq 6.92/6.96
  */
@@ -239,6 +240,9 @@ class ECPPileFoundation : PileFoundationDesign {
         // PILE-02: missing inputs are plain prompts and keep the page out of SAFE (no label, no fake number).
         val inputPrompts = com.civileg.app.domain.pileInputPrompts(input)
         warnings.addAll(inputPrompts)
+        // PILE-SET-1: a settlement check that did not run is named once, with the reason, and keeps the page out of
+        // SAFE. Without it a rock socket read SAFE with no settlement row and no note: green and silent.
+        pileSettlementNotRunLine(settlementResult)?.let { warnings.add(it) }
         // PILE-CONC-1: the design reference, Qall(pile) = A_pile x F_co, F_co 4.0 N/mm2 (lower bound of 4.0 to 5.0)
         val concreteUtil = com.civileg.app.domain.pileConcreteWorkingUtil(input.pileDiameter, axialDemandPerPile)
         val settlementUtil = if (settlementResult.computed && settlementResult.allowableSettlement > 0.0)
@@ -273,7 +277,9 @@ class ECPPileFoundation : PileFoundationDesign {
         val utilizationRatio = maxOf(axialUtil, upliftUtil, settlementUtil, punchingUtil, beamShearUtil, lateralUtil, steelUtil, concreteUtil)
         // PILE-02: every listed check must pass, no input prompt may be open, and the spacing must meet the
         // printed minimum (pileSpacingBlocksSafety) for SAFE; anything else is NOT SAFE.
-        val isSafe = utilizationRatio <= 1.0 && inputPrompts.isEmpty() && !capModelNA &&
+        // PILE-SET-1: a settlement check that did not run keeps the page out of SAFE. When it ran, its pass/fail is
+        // already inside utilizationRatio; this gate is for the case where there is no ratio to read.
+        val isSafe = settlementResult.computed && utilizationRatio <= 1.0 && inputPrompts.isEmpty() && !capModelNA &&
             pileReinforcement.isSafe && !capResult.flexureOverReinforced &&
             !com.civileg.app.domain.pileSpacingBlocksSafety(input)
         if (capResult.flexureOverReinforced && !capModelNA) warnings.add(
@@ -560,7 +566,7 @@ class ECPPileFoundation : PileFoundationDesign {
             pilePunch = PileCapStatics.pilePunching(layout, reactions, Dp, d, capWidth, capLength) { perim, sides ->
                 ECP2025ConcreteShear.punchingQcup(
                     input.fcu, d, perim, aEq, aEq,
-                    when (sides) { 0 -> ECP2025ConcreteShear.ColumnPosition.INTERIOR; 1 -> ECP2025ConcreteShear.ColumnPosition.EDGE; else -> ECP2025ConcreteShear.ColumnPosition.CORNER }
+                    when (sides) { 0 -> ColumnPosition.INTERIOR; 1 -> ColumnPosition.EDGE; else -> ColumnPosition.CORNER }
                 )
             }
             val pileOk = pilePunch?.ok ?: true
@@ -818,7 +824,8 @@ class ECPPileFoundation : PileFoundationDesign {
             input.soilModulusEsMpa <= 0.0 || input.allowableSettlementMm <= 0.0) {
             return PileSettlementResult(
                 immediateSettlement = 0.0, consolidationSettlement = 0.0, totalSettlement = 0.0,
-                allowableSettlement = input.allowableSettlementMm, isOk = false, computed = false
+                allowableSettlement = input.allowableSettlementMm, isOk = false, computed = false,
+                notComputedReason = pileSettlementNotComputedReason(input)
             )
         }
 

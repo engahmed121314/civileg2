@@ -330,14 +330,16 @@ object FlatSlabDxfSheet {
             notes.add("PUNCHING: CONCRETE ALONE CARRIES Vu - NO SHEAR REINFORCEMENT REQUIRED")
         }
         if (res.notAssessedReason != null) {
+            // A check that did not run is stated in the clause's own words, never as a label: the reader has to learn
+            // what is missing and where it is written. The verdict word is never left standing alone.
             val reason = res.notAssessedReason
-            notes.add("VERDICT: NOT ASSESSED - " + if (reason.all { it.code < 128 }) reason else "SEE PDF REPORT")
+            notes.add("VERDICT: INCOMPLETE - " + if (reason.all { it.code < 128 }) reason else "SEE PDF REPORT")
         } else {
             notes.add(if (res.isSafe) "VERDICT: SAFE" else "VERDICT: FAIL - SEE PDF REPORT")
         }
         if (res.dropRequired && !hasDrop) notes.add("CALC CALLS FOR A DROP PANEL - NOT DIMENSIONED IN THE INPUTS")
         notes.add("NO OPENINGS IN THIS DESIGN. OPENINGS NEAR COLUMNS REQUIRE A PUNCHING RECHECK.")
-        notes.add("REBAR: 12 m STOCK; A BAR OVER 12 m IS SPLICED, LAP = 1.3 lb (ECP 203-2025 4-2-5-4-4-1). NO FIELD CRANKS IN A FLAT SLAB.")
+        notes.add("REBAR: 12 m STOCK; A BAR OVER 12 m IS SPLICED, LAP = 1.3 lb (ECP 203-2025 4-2-5-4-1). NO FIELD CRANKS IN A FLAT SLAB.")
         // Warnings are wrapped to the notes width, never cut. The schedule band moves down by the lines
         // they add, so the notes and the schedule cannot overlap.
         if (warnings.isNotEmpty()) {

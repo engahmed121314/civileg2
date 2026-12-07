@@ -16,7 +16,7 @@ class SBCTwoWaySlabTest {
         h: Double = 150.0, lx: Double = 4.0, ly: Double = 5.0, edge: EdgeCondition = EdgeCondition.SIMPLY_SUPPORTED,
         dead: Double = 4.0, live: Double = 2.0, fc: Double = 25.0, fy: Double = 420.0,
         drop: Boolean = false, cap: Boolean = false, combo: LoadCombination = LoadCombination.DEAD_LIVE
-    ) = engine.designSlab(SlabType.TwoWay(h, lx, ly, sc(edge), drop, cap), fc, fy, dead, live, null, combo, false)
+    ) = engine.designSlab(SlabType.TwoWay(h, lx, ly, sc(edge), drop, cap), fc, fy, dead, live, null, combo, false, 1.15)
 
     /** Mu printed in the note of the strip with this label: the strips are designed on their own moments, As,min can hide them in As. */
     private fun mu(r: AdvancedSlabResult, label: String): Double {
@@ -85,7 +85,7 @@ class SBCTwoWaySlabTest {
     @Test
     fun longRatioAbove2_isDesignedOneWay() {
         val r = run(h = 200.0, lx = 3.0, ly = 7.0, dead = 6.0, live = 4.0)
-        assertTrue(r.warnings.any { it.contains("one-way") })
+        assertTrue(r.warningsEn.orEmpty().any { it.contains("one-way") })
         assertTrue(r.slabType is SlabType.TwoWay)
     }
 
@@ -107,7 +107,7 @@ class SBCTwoWaySlabTest {
     @Test
     fun headlineIsTheGoverningStrip_notTheShortSpanPositiveStrip() {
         val supports = SlabSupportConditions(EdgeCondition.CONTINUOUS, EdgeCondition.CONTINUOUS, EdgeCondition.CONTINUOUS, EdgeCondition.CONTINUOUS)
-        val r = engine.designSlab(SlabType.TwoWay(250.0, 5.0, 7.0, supports), 30.0, 420.0, 7.0, 4.0, null, LoadCombination.DEAD_LIVE, false)
+        val r = engine.designSlab(SlabType.TwoWay(250.0, 5.0, 7.0, supports), 30.0, 420.0, 7.0, 4.0, null, LoadCombination.DEAD_LIVE, false, 1.15)
         val table = r.codeNotes.filter { it.contains("Mu = ") && it.contains("As,req") && !it.startsWith("Governing strip") }
         val maxAs = table.mapNotNull { Regex("As,req ([0-9.]+) mm2/m").find(it)?.groupValues?.get(1)?.toDoubleOrNull() }.maxOrNull()!!
         assertEquals(maxAs, r.flexureResult.requiredReinforcement, 0.5)

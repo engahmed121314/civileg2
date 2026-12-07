@@ -164,12 +164,17 @@ class ExportManager(private val context: Context) {
         inputWarnings: List<String> = emptyList(),
         /** The engine's own design notes (what the procedure adjusted and why), printed under the results. */
         designNotes: List<String> = emptyList(),
+        /** The validator's findings on this result, in English, contradictions first - the same list the page's
+         *  card draws. Printed in its own section so the PDF never differs from the screen. */
+        designWarnings: List<String> = emptyList(),
         boqRows: List<ProfessionalEnglishPdfReporter.BoqRow> = emptyList(),
         outputPath: String,
         openPdfOnComplete: Boolean = false,
         incompleteReview: Boolean = false,
         includeDiagnosticDrawing: Boolean = false,
-        assessmentPending: Boolean = false
+        assessmentPending: Boolean = false,
+        /** FALSE when the engine behind this report runs none of the default slab calculation steps. */
+        defaultCalculationSteps: Boolean = true
     ): ExportBundle {
         val pdfFile = try {
             ProfessionalEnglishPdfReporter.generateReportLegacy(
@@ -187,9 +192,11 @@ class ExportManager(private val context: Context) {
                 bbsNotes = bbsNotes,
                 inputWarnings = inputWarnings,
                 designNotes = designNotes,
+                designWarnings = designWarnings,
                 incompleteReview = incompleteReview,
                 includeDiagnosticDrawing=includeDiagnosticDrawing,
                 assessmentPending = assessmentPending,
+                defaultCalculationSteps = defaultCalculationSteps,
                 bbsRows = bbsEntries.map { entry ->
                     ProfessionalEnglishPdfReporter.BbsRow(
                         memberMark = entry.memberMark,

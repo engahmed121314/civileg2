@@ -14,14 +14,14 @@ class SBCSolidSlabKindTest {
     private fun supports(e: EdgeCondition = EdgeCondition.SIMPLY_SUPPORTED) = SlabSupportConditions(e, e, e, e)
 
     private fun design(h: Double = 200.0, lx: Double = 5.0, ly: Double = 5.0, fc: Double = 30.0, dead: Double = 7.0, live: Double = 3.0) =
-        engine.designSlab(SlabType.Solid(h, lx, ly, supports()), fc, 420.0, dead, live, null, LoadCombination.DEAD_LIVE, false)
+        engine.designSlab(SlabType.Solid(h, lx, ly, supports()), fc, 420.0, dead, live, null, LoadCombination.DEAD_LIVE, false, 1.15)
 
     @Test
     fun agreesWithTheMainPageEngine() {
         val r = design()
         // The main page's SBC solid path: short strip carries the whole load, f'c as entered.
         val wu = 1.2 * 7.0 + 1.6 * 3.0
-        val mainPage = SbcSolidSlab.strip(wu * 25.0 / 8.0, wu * 5.0 / 2.0, 30.0, 420.0, 200.0, 5000.0, 20.0, 10.0, "Short strip")
+        val mainPage = SbcSolidSlab.strip(wu * 25.0 / 8.0, wu * 5.0 / 2.0, 30.0, 420.0, 200.0, 5000.0, 20.0, 10.0, "Short strip", "الشريط القصير")
         assertEquals(mainPage.requiredReinforcement, r.flexureResult.requiredReinforcement, 1e-6)
         assertEquals(mainPage.shearCapacity, r.shearCheck.shearCapacity, 1e-6)
         assertEquals(25.0, r.formworkArea, 1e-9)
@@ -74,6 +74,8 @@ class SBCSolidSlabKindTest {
         val r = design(h = 150.0, lx = 7.0, ly = 7.0)
         assertTrue(r.deflectionCheck.message.contains("NOT ASSESSED"))
         assertFalse(r.flexureResult.serviceabilityAssessed)
-        assertTrue(r.flexureResult.missingInputWarnings.orEmpty().any { it.contains("24.2") })
+        // The "Deflection: 24.2 is not implemented" pair is written to the result's own warningsEn, not to the
+        // strip's flexure result, which carries only the strip's flexure and shear findings.
+        assertTrue(r.warningsEn.orEmpty().any { it.contains("24.2") })
     }
 }

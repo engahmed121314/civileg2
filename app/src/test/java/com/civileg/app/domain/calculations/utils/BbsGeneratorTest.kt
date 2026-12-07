@@ -468,6 +468,35 @@ class BbsGeneratorTest {
     }
 
     @Test
+    fun `stair bbs lists the top and landing bars with the drawing marks and hand cut lengths`() {
+        val result = StairResult(
+            type = StairType.DOUBLE_FLIGHT,
+            thickness = 150.0,
+            reinforcement = ReinforcementBar(diameter = 12, spacing = 150.0, numBars = 0),
+            distributionReinforcement = ReinforcementBar(diameter = 10, spacing = 200.0, numBars = 0),
+            isSafe = true, concreteVolume = 0.5, steelWeight = 25.0, cost = 0.0, code = DesignCode.ECP,
+            span = 3.0, tread = 300.0, riser = 175.0,
+            flightTopRebar = "Ø10 @ 200 mm c/c",
+            landingRebar = "Ø12 @ 200 mm c/c",
+            landingLengthMm = 1500.0, landingThicknessMm = 150.0,
+            analysisStatus = com.civileg.app.domain.calculations.base.StairAnalysisStatus.CONSERVATIVE_FALLBACK_RESTRAINT_UNVERIFIED
+        )
+        val entries = BbsGenerator.generateStairBbs("ST1", result, stairWidthMm = 1200.0)
+        assertEquals(listOf("01", "02", "03", "05"), entries.map { it.barMark })
+        // Hand calc. The flight has 10 treads and 11 risers (StairFlightGeometry), so run 3000, rise 11 x 175 = 1925,
+        // incline = hypot(3000, 1925) = 3564.50, hook = 150 - 2x25 = 100.
+        // Top bar: 100 + 3564.50/4 = 991.12, less one 90 degree bend (db 10, bend dia 60): 2x(30+10) - pi/2 x 35 = 25.02 -> 966.10.
+        // Count: 2 x (floor((1200 - 50) / 200) + 1) = 12.
+        val top = entries.first { it.barMark == "02" }
+        assertEquals(966.10, top.totalLengthPerBar, 0.05)
+        assertEquals(12, top.count)
+        // Landing bar: 100 + 1475 + 100 less two bends (db 12, bend dia 72): 2 x (36+12) - pi/2 x 42 = 30.03 each -> 1614.95; count 6.
+        val landing = entries.first { it.barMark == "05" }
+        assertEquals(1614.95, landing.totalLengthPerBar, 0.05)
+        assertEquals(6, landing.count)
+    }
+
+    @Test
     fun `tank bbs counts wall faces and both base directions`() {
         val result = TankResult(
             type = TankType.UNDERGROUND,
@@ -773,5 +802,35 @@ class BbsGeneratorTest {
         // transverse: 2400 - 2*75
         assertEquals(2400.0 - 2 * 75.0, entries[2].totalLengthPerBar, 1e-6)
         assertTrue(entries.all { it.totalWeightKg > 0.0 })
+    }
+}
+
+class BbsGeneratorFootingCoverTest {
+    private fun footing(cover: Double) = com.civileg.app.domain.calculations.utils.CalculatorEngine.FootingResult(
+        type = com.civileg.app.domain.calculations.utils.CalculatorEngine.FootingType.ISOLATED,
+        width = 2000.0, length = 2400.0, thickness = 500.0, soilPressure = 150.0, allowablePressure = 200.0,
+        reinforcementBottom = com.civileg.app.domain.calculations.utils.CalculatorEngine.ReinforcementBar(numBars = 10, diameter = 16, spacing = 200.0, type = "Bottom", weightKg = 20.0),
+        isSafe = true, code = com.civileg.app.domain.entities.DesignCode.ECP,
+        concreteVolume = 2.4, steelWeight = 20.0, cost = 0.0, barsX = 10, barsY = 12, barDiameter = 16, coverMm = cover
+    )
+
+    @org.junit.Test fun scheduleUsesTheCoverTheDesignRanOn() {
+        // ECP isolated footing designed on 50 mm: bottom X run = 2400 - 2 x 50 = 2300, bend-up = 500 - 50 = 450
+        val e = BbsGenerator.generateFootingBbs("F1", footing(50.0))
+        org.junit.Assert.assertEquals(2300.0, e[0].lengthA, 1e-9)
+        org.junit.Assert.assertEquals(450.0, e[0].lengthB, 1e-9)
+        org.junit.Assert.assertEquals(2300.0 + 2 * 450.0, e[0].totalLengthPerBar, 1e-9)
+        // Y: 2000 - 100 = 1900
+        org.junit.Assert.assertEquals(1900.0, e[1].lengthA, 1e-9)
+    }
+
+    @org.junit.Test fun aStrapPadScheduleAgreesWithTheStrapDesignCover() {
+        val r = CalculatorEngine(io.mockk.mockk(relaxed = true)).calculateStrapFooting(
+            800.0, 1200.0, 5000.0, 400.0, 400.0, 400.0, 400.0, 200.0, 30.0, 420.0,
+            com.civileg.app.domain.entities.DesignCode.SBC, 16
+        )
+        org.junit.Assert.assertEquals(r.coverMm, r.footing1.coverMm, 1e-9)
+        val e = BbsGenerator.generateFootingBbs("F1", r.footing1)
+        org.junit.Assert.assertEquals(r.footing1.length - 2 * r.coverMm, e[0].lengthA, 1e-9)
     }
 }

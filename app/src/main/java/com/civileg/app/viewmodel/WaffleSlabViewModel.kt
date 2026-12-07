@@ -44,8 +44,6 @@ class WaffleSlabViewModel @Inject constructor(
     @Volatile
     var pendingDrawingBitmap: Bitmap? = null
 
-    private val _validationReport = MutableLiveData<String?>()
-    val validationReport: LiveData<String?> = _validationReport
 
     /**
      * Main calculation entry point for waffle slab design.
@@ -127,8 +125,10 @@ class WaffleSlabViewModel @Inject constructor(
      */
     /** Standalone DXF sheet for the current waffle slab design (null when no result). */
     fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
-        // No supported geometry/anchorage/fabrication schedule for the current page.
-        return null
+        val res = _result.value ?: return null
+        val input = lastInput ?: return null
+        // Review sheet from the calculated layout and ribs only; the sheet states what is not designed.
+        return com.civileg.app.utils.WaffleDxfDrawing.build(input, res)
     }
 
     /** Export just the CAD drawing (no PDF) for the current design. */
@@ -201,13 +201,15 @@ class WaffleSlabViewModel @Inject constructor(
                 val safetyChecks = res.safetyChecks.map {
                     GenericSafetyCheck(
                         name = it.name, calculated = it.calculated,
-                        limit = it.limit, unit = it.unit, passed = it.passed
+                        limit = it.limit, unit = it.unit, passed = it.passed,
+                        direction = it.direction
                     )
                 }
 
                 pendingDrawingBitmap = null
 
                 val codeName = if (input.designCode == DesignCode.ACI) com.civileg.app.domain.calculations.base.SBCWaffleReview.ACI_LABEL else input.designCode.displayName
+                val reviewSheet = buildDxfDrawing()
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "تقرير فحص أعصاب بلاطة وافل",
                     titleEn = "Waffle Slab Design Report",
@@ -219,6 +221,10 @@ class WaffleSlabViewModel @Inject constructor(
                     isSafe = res.isSafe,
                     incompleteReview = !res.assessed,
                     assessmentPending = !res.assessed && !res.hasFailedChecks,
+                    // This review runs geometry limits and topping steel. It runs no factored load, no
+                    // moment coefficient, no shear and no deflection, so the PDF prints no calculation
+                    // methodology instead of the generic slab list.
+                    defaultCalculationSteps = false,
                     bbsEntries = runCatching {
                         com.civileg.app.domain.calculations.utils.BbsGenerator.generateWaffleSlabBbs(
                             "WS1", res, input.lx, input.ly, input.ribSpacing,
@@ -228,7 +234,8 @@ class WaffleSlabViewModel @Inject constructor(
                     boqRows = com.civileg.app.domain.calculations.utils.BoqEstimator.waffleSlabRows(
                         res, input.lx / 1000.0, input.ly / 1000.0, "WS1"
                     ),
-                    drawingBitmap = null,
+                    drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(reviewSheet),
+                    drawing = reviewSheet,
                     outputPath = file.absolutePath
                 ).pdfFile
 
