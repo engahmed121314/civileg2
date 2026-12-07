@@ -269,6 +269,23 @@ class SteelConnectionDesign {
     }
 
     /**
+     * حد أقصى للمسافة بين المسامير، بحسب الكود المختار. null يعني أن نص الكود غير متاح:
+     * لا يُطبَّق حد ولا يُطبع شيء عنه، لأن حداً مستعاراً من كود آخر ليس فحصاً في هذا الكود.
+     *
+     * ECP 205 LRFD 8.4.6 (صفحة مطبوعة 8-6): في أعضاء الضغط لا تزيد المسافة بين المسامير في كل صف
+     * وبين الصفوف عن الأصغر من 14t أو 200 مم، و 8.4.7 يضاعفها للصفوف الداخلية في أعضاء الشد فقط.
+     * AISC 360-10 J3 البند 5(a): للأعضاء المدهونة أو غير المعرضة للتآكل، لا تزيد المسافة عن
+     * الأصغر من 24t أو 305 مم.
+     */
+    private data class SpacingLimit(val limit: Double, val clause: String)
+
+    private fun maxBoltSpacing(code: DesignCode, plateThickness: Double): SpacingLimit? = when (code) {
+        DesignCode.ECP -> SpacingLimit(min(14.0 * plateThickness, 200.0), "ECP 205 LRFD 8.4.6")
+        DesignCode.ACI -> SpacingLimit(min(24.0 * plateThickness, 305.0), "AISC 360-10 J3 (5a)")
+        DesignCode.SBC -> null
+    }
+
+    /**
      * حساب المسافة الدنيا بين مراكز المسامير (مم)
      * حسب AISC 360-J3.3 و ECP 205-5.2
      * المسافة الدنيا = 3 × قطر المسمار (من المركز للمركز)
@@ -647,6 +664,8 @@ class SteelConnectionDesign {
         numberOfBolts: Int,
         boltPattern: BoltPattern,
         boltConnectionType: BoltConnectionType,
+        /** Which code's arrangement rules apply. Required: no default, because the tab serves all three chips. */
+        code: DesignCode,
         appliedShear: Double = 0.0,
         appliedTension: Double = 0.0,
         plateThickness: Double = 10.0,
@@ -686,16 +705,16 @@ class SteelConnectionDesign {
             warnings.add("⚠️ المسافة بين المسامير (${finalSpacing.toInt()} مم) أقل من الحد الأدنى (3×Ø = ${minSpacing.toInt()} مم) حسب AISC J3.3")
         }
 
-        // المسافة العظمى بين المسامير = 24 × سمك أرفع جزء متصل أو 305 مم
-        val maxSpacing = min(24.0 * plateThickness, 305.0)
-        if (finalSpacing > maxSpacing) {
-            warnings.add("⚠️ المسافة بين المسامير (${finalSpacing.toInt()} مم) تتجاوز الحد الأقصى (${maxSpacing.toInt()} مم) حسب AISC J3.5")
+        // المسافة العظمى بين المسامير: الحكم للكود المختار، لا لكود آخر
+        val maxSpacing = maxBoltSpacing(code, plateThickness)
+        if (maxSpacing != null && finalSpacing > maxSpacing.limit) {
+            warnings.add("⚠️ المسافة بين المسامير (${finalSpacing.toInt()} مم) تتجاوز الحد الأقصى (${maxSpacing.limit.toInt()} مم) حسب ${maxSpacing.clause}")
         }
 
         codeNotes.add(CodeReference.ECP.STEEL_BOLTED_CONNECTION)
         codeNotes.add("📌 AISC 360-J3.4: المسافة الدنيا من الحافة = ${minEdgeDist.toInt()} مم")
         codeNotes.add("📌 AISC 360-J3.3: المسافة الدنيا بين المسامير = 3×Ø = ${minSpacing.toInt()} مم")
-        codeNotes.add("📌 AISC 360-J3.5: المسافة القصوى = min(24t, 305) = ${maxSpacing.toInt()} مم")
+        maxSpacing?.let { codeNotes.add("📌 ${it.clause}: المسافة القصوى = ${it.limit.toInt()} مم") }
 
         // ===================== حساب مقاومة القص =====================
 
@@ -1244,6 +1263,7 @@ class SteelConnectionDesign {
                     numberOfBolts = connectionType.numberOfBolts,
                     boltPattern = connectionType.boltPattern,
                     boltConnectionType = connectionType.connectionType,
+                    code = DesignCode.ECP,
                     appliedShear = appliedForce,
                     plateThickness = plateThickness,
                     fuPlate = fuPlateUsed,
@@ -1306,6 +1326,7 @@ class SteelConnectionDesign {
                     numberOfBolts = connectionType.bolted.numberOfBolts,
                     boltPattern = connectionType.bolted.boltPattern,
                     boltConnectionType = connectionType.bolted.connectionType,
+                    code = DesignCode.ECP,
                     appliedShear = appliedForce * 0.6,
                     plateThickness = plateThickness,
                     fuPlate = fuPlateUsed,
@@ -1522,6 +1543,7 @@ class SteelConnectionDesign {
                     numberOfBolts = connectionType.numberOfBolts,
                     boltPattern = connectionType.boltPattern,
                     boltConnectionType = connectionType.connectionType,
+                    code = DesignCode.ECP,
                     appliedShear = appliedShear,
                     appliedTension = appliedTension,
                     plateThickness = plateThickness,
@@ -1555,6 +1577,7 @@ class SteelConnectionDesign {
                     numberOfBolts = connectionType.bolted.numberOfBolts,
                     boltPattern = connectionType.bolted.boltPattern,
                     boltConnectionType = connectionType.bolted.connectionType,
+                    code = DesignCode.ECP,
                     appliedShear = appliedShear * 0.5,
                     appliedTension = appliedTension * 0.5,
                     plateThickness = plateThickness,
