@@ -3893,4 +3893,7 @@
     <string name="note_col_aci_seismic_min_dim_ok">ACI 318M-14 18.7.2.1(a): the shortest cross-sectional dimension = %1$s mm, at or above the 300 mm minimum</string>
     <string name="note_col_aci_seismic_ratio_below">⚠️ ACI 318M-14 18.7.2.1(b): the ratio of the shortest dimension to the perpendicular one (%1$s) is below 0.40</string>
     <string name="note_col_aci_seismic_ratio_ok">ACI 318M-14 18.7.2.1(b): the ratio of the shortest dimension to the perpendicular one = %1$s, at or above 0.40</string>
+    <string name="note_col_ecp_buckling_braced">ECP 203-2025 Table 6-10-أ (braced): end case %1$s over case %2$s, H0/H = %3$s, H0 = %4$s mm</string>
+    <string name="note_col_ecp_buckling_unbraced">ECP 203-2025 Table 6-10-ب (unbraced): end case %1$s over case %2$s, H0/H = %3$s, H0 = %4$s mm</string>
+    <string name="note_col_aci_k">ACI 318M-14 6.6.4.4.3: k = %1$s, where 1.0 is permitted for a nonsway member and is the floor for a sway member; a value above 1.0 here comes from the end conditions entered, which the clause does not tabulate</string>
 </resources>

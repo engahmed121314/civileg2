@@ -485,3 +485,24 @@ on a number they share, and a column of a special moment frame is refused a pass
 The 300 mm figure is the metric print of the 12 in. floor. The 318M-14 printing itself was not held on 2026-12-07 (the
 official preview is a table of contents only), so the ACI page cited here is the 318-14 printing of the same clause, and
 the metric number is cited from the SBC printing of it. Row SC-01 is the same clause in the SBC batch.
+
+## Buckling length of a column — the three K mechanisms, each against its own code (accessed 2026-12-07)
+
+Before this batch three mechanisms computed an effective length factor, each by a different rule and none of them from a
+clause: ECPAdvancedColumn took the larger of two end-condition factors (0.65 fixed, 0.8 partially fixed, 1.0 pinned or
+roller, 2.0 free), ACIAdvancedColumn averaged the two ends and clamped the result to [0.5, 1.0] or at least 1.0, and
+SBCAdvancedColumn took the larger of the two factors with a floor of 1.0. The plain column page is not one of these: ECP
+there takes He from EcpColumnRules.effectiveLengthBraced / effectiveLengthUnbraced on Eq (6-33) and (6-34), and the ACI
+and SBC plain pages use k = 1.0 as a stated assumption. Two further copies of the ECP rule sat in methods nothing
+called (designSpiralColumn, checkShortColumnVsLongColumn); both are deleted in this batch.
+
+| ID | Clause / value | Source | Status |
+|---|---|---|---|
+| EL-01 | ECP 203-2025 6-4-5-1-3 permits Tables 6-10-أ and 6-10-ب in ordinary buildings: H0/H by the end case of 6-4-5-1, braced 0.75 (1/1), 0.80 (1/2), 0.90 (1/3), 0.85 (2/2), 0.95 (2/3), 1.00 (3/3); unbraced 1.20 (1/1), 1.30 (1/2), 1.60 (1/3), 1.50 (2/2), 1.80 (2/3), 2.20 (4/1). Case 3 over 3 and case 4 over 2 or 3 are not printed, and the page refuses those pairs with the reason and the way round rather than filling them in | ECP 203/2025 printed pp. 6-44 to 6-45 (transcription of the scan held here, sha256 prefix 322001330e316b4c) | Verified (primary) |
+| EL-02 | ACI 318M-14 6.6.4.4.3: k calculated from Ec and I of the framing; for nonsway members k permitted to be 1.0, for sway members k at least 1.0. R6.6.4.4.3: braced behaviour ranges 0.5 to 1.0 and 1.0 is recommended; a lower value needs frame analysis with I per 6.6.3.1.1. The code prints no table of k by end condition. The ACI page now uses max(1.0, the two end factors) | ACI 318-14 printed p. 74 (the imperial printing of the same clause) | Verified (primary) |
+| EL-03 | SBC 304-CR-18 6.6.4.4.3, the same wording as EL-02; the SBC page uses the same rule | SBC 304-CR-18 printed p. 35 | Verified (primary) |
+| EL-04 | The mapping from the app's EndCondition to the ECP end cases (fixed to 1, partially fixed to 2, pinned or roller to 3, free to 4) is the app's own: the cases are written around member depths and foundation restraint, which the app does not ask for. Every note prints the two cases it used | n/a | **App assumption, stated** |
+| EL-05 | The ACI page's sway determination from end conditions (a pinned, roller or free end means sway) is the app's own. 6.2.5 keys braced behaviour on the bracing stiffness of the story and 6.6.4.4.1 on the stability index Q; neither is an input here. Left as it is, and flagged | n/a | **App assumption, flagged** |
+
+The ECP page now takes its slenderness limits from the Table 6-7 row that matches the same braced or unbraced state,
+where before it applied the braced row without saying so.

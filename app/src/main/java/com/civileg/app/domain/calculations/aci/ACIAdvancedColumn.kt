@@ -3,6 +3,7 @@ package com.civileg.app.domain.calculations.aci
 import com.civileg.app.domain.calculations.ColumnPlacement
 import com.civileg.app.domain.calculations.PunchingPerimeter
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.domain.calculations.base.ColumnEffectiveLength
 import com.civileg.app.domain.calculations.base.SeismicColumnDimensions
 import com.civileg.app.domain.calculations.base.ColumnDesign
 import com.civileg.app.domain.entities.*
@@ -144,6 +145,7 @@ class ACIAdvancedColumn : ColumnDesign {
 
         // ── Step 1: Slenderness analysis ──
         val (kFactor, isSway) = calculateEffectiveLengthFactor(endConditions)
+        codeNotes.add(ColumnEffectiveLength.codeKNote("ACI 318M-14", kFactor))
         val r = getRadiusOfGyration(columnType)
         val slendernessRatio = calculateSlendernessRatio(kFactor, unsupportedLength, r)
         val short = isShortColumn(slendernessRatio, isSpiral)
@@ -294,10 +296,10 @@ class ACIAdvancedColumn : ColumnDesign {
         val kTop = endConditions.topCondition.effectiveLengthFactor
         val kBottom = endConditions.bottomCondition.effectiveLengthFactor
 
-        // Use the average of top and bottom, or the more critical value
-        // For braced (non-sway) frames: 0.5 ≤ K ≤ 1.0
-        // For unbraced (sway) frames: 1.0 ≤ K ≤ ∞
-        val kAvg = (kTop + kBottom) / 2.0
+        // 6.6.4.4.3: k is calculated from Ec and I of the framing; for nonsway members k is permitted to be 1.0, and for
+        // sway members k is at least 1.0. The clause prints no k by end condition, so the floor is the only value it
+        // gives, and the end conditions the engineer entered can only raise it. The average-and-clamp that stood here
+        // was this app's own rule with no clause behind it.
 
         // Sway determination: if both ends are fixed or partially fixed → non-sway
         val isSway = when {
@@ -309,19 +311,7 @@ class ACIAdvancedColumn : ColumnDesign {
             else -> false
         }
 
-        // For non-sway frames, limit K to [0.5, 1.0]
-        // For sway frames, K ≥ 1.0
-        //
-        // OPEN ITEM: both halves of that sentence are this app's own rule. The clause they are supposed to come from
-        // has not been read - no ACI 318 print is in hand - so the numbers stay exactly as they are until someone
-        // reads it. SBC 304-CR-18 6.6.4.4.3, which follows the ACI 318-14 numbering, permits k = 1.0 for nonsway
-        // members and requires at least 1.0 for sway members; that is not the same statement as the clamp below and
-        // does not license changing it.
-        val kEffective = if (isSway) {
-            max(1.0, kAvg)
-        } else {
-            kAvg.coerceIn(0.5, 1.0)
-        }
+        val kEffective = ColumnEffectiveLength.kNotBelowOne(kTop, kBottom)
 
         return Pair(kEffective, isSway)
     }

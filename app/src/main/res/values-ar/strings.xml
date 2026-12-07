@@ -3900,4 +3900,7 @@
     <string name="note_col_aci_seismic_min_dim_ok">ACI 318M-14 18.7.2.1(a): البُعد الأقل للمقطع = %1$s مم، وليس أقل من 300 مم</string>
     <string name="note_col_aci_seismic_ratio_below">⚠️ ACI 318M-14 18.7.2.1(b): نسبة البُعد الأقل إلى البُعد العمودي (%1$s) أقل من 0.40</string>
     <string name="note_col_aci_seismic_ratio_ok">ACI 318M-14 18.7.2.1(b): نسبة البُعد الأقل إلى البُعد العمودي = %1$s، وليست أقل من 0.40</string>
+    <string name="note_col_ecp_buckling_braced">ECP 203-2025 جدول 6-10-أ (مقيد جانبياً): حالة الطرف %1$s مع الطرف %2$s، H0/H = %3$s، H0 = %4$s مم</string>
+    <string name="note_col_ecp_buckling_unbraced">ECP 203-2025 جدول 6-10-ب (غير مقيد): حالة الطرف %1$s مع الطرف %2$s، H0/H = %3$s، H0 = %4$s مم</string>
+    <string name="note_col_aci_k">ACI 318M-14 6.6.4.4.3: k = %1$s، ويجوز أخذ 1.0 للعمود غير المعرض للانحراف الجانبي وهي الحد الأدنى للعمود المعرض له؛ وأي قيمة أعلى من 1.0 هنا ناتجة عن ظروف النهايات المُدخلة، والبند لا يجدولها</string>
 </resources>

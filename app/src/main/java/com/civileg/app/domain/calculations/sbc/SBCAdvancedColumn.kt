@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.sbc
 
+import com.civileg.app.domain.calculations.base.ColumnEffectiveLength
 import com.civileg.app.domain.calculations.base.SeismicColumnDimensions
 import com.civileg.app.domain.calculations.base.ColumnDesign
 import com.civileg.app.domain.calculations.ColumnPlacement
@@ -1236,11 +1237,11 @@ class SBCAdvancedColumn : ColumnDesign {
      * stated as "SBC adjustments" in a comment; SBC 304-CR-18 carries no such table. They were also the permissive
      * direction - a k below 1.0 understates the slenderness and so the moment magnification.
      */
-    private fun getSBCEffectiveLengthFactor(endConditions: ColumnEndConditions): Double {
-        val kTop = endConditions.topCondition.effectiveLengthFactor
-        val kBottom = endConditions.bottomCondition.effectiveLengthFactor
-        return max(1.0, max(kTop, kBottom))
-    }
+    private fun getSBCEffectiveLengthFactor(endConditions: ColumnEndConditions): Double =
+        ColumnEffectiveLength.kNotBelowOne(
+            endConditions.topCondition.effectiveLengthFactor,
+            endConditions.bottomCondition.effectiveLengthFactor
+        )
 
     /**
      * حساب نصف القطر الدوراني (Radius of Gyration)

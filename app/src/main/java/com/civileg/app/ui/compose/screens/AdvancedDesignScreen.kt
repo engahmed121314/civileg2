@@ -179,6 +179,10 @@ private class AdvancedFormState {
     // parameter no caller set, and the ACI engine had no such check at all, so a 200 mm column of a special moment
     // frame was designed and reported without a word. Off by default: most columns are not in a special moment frame.
     var colSeismicZone by mutableStateOf(false)
+    // ECP 203-2025 6-4-5-1 gives the buckling length of a column from Tables 6-10-أ (braced) or 6-10-ب (unbraced),
+    // and the slenderness limits of Table 6-7 have a braced row and an unbraced row. The page applied the braced
+    // row without saying so and took H0 from a factor table no code prints; the engineer's answer is now an input.
+    var colBraced by mutableStateOf(true)
     var colWidth by mutableStateOf("300")
     var colDepth by mutableStateOf("600")
     var colFcu by mutableStateOf("30")
@@ -347,7 +351,7 @@ private fun AdvancedFormState.beamSignature() = inputSignature(
 )
 
 private fun AdvancedFormState.columnSignature() = inputSignature(
-    colCode, colCombo, colTop, colBottom, colSlab, colHasCap, colSeismicZone, colPosition, colEdgeOffset,
+    colCode, colCombo, colTop, colBottom, colSlab, colHasCap, colSeismicZone, colBraced, colPosition, colEdgeOffset,
     colWidth, colDepth, colFcu, colFy, colAxial, colMx, colMy, colLength
 )
 
@@ -541,7 +545,8 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
             when (form.colCode) {
                 DesignCode.ECP -> ECPAdvancedColumn().designAdvancedColumn(
                     section, fcu, fy, axial, mx, my, length, ends,
-                    form.colSlab, form.colHasCap, null, form.colCombo, placement
+                    form.colSlab, form.colHasCap, null, form.colCombo, placement,
+                    braced = form.colBraced
                 )
                 DesignCode.SBC -> SBCAdvancedColumn().designAdvancedColumn(
                     section, fcu, fy, axial, mx, my, length, ends,
@@ -1073,6 +1078,11 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
         Row(modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = form.colSeismicZone, role = Role.Switch, onValueChange = { form.colSeismicZone = it }), verticalAlignment = Alignment.CenterVertically) {
             AppText(AdvancedLocale.loc("\u2066Special moment frame / \u2067إطار عزوم خاص\u2069\u2069"), modifier = Modifier.weight(1f))
             Switch(checked = form.colSeismicZone, onCheckedChange = null)
+        }
+        Spacer(Modifier.height(4.dp))
+        Row(modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = form.colBraced, role = Role.Switch, onValueChange = { form.colBraced = it }), verticalAlignment = Alignment.CenterVertically) {
+            AppText(AdvancedLocale.loc("\u2066Braced against sidesway / \u2067مقيد جانبياً\u2069\u2069"), modifier = Modifier.weight(1f))
+            Switch(checked = form.colBraced, onCheckedChange = null)
         }
     }
     item {
