@@ -1021,6 +1021,8 @@
     <string name="steel_applied_loads">Applied Factored Loads</string>
     <string name="steel_axial_force_hint">Axial Pu (kN)</string>
     <string name="steel_moment_hint">Moment Mu (kNm)</string>
+    <string name="steel_moment_muy">Moment Muy (kNm)</string>
+    <string name="steel_baseplate_required_note">Enter every field before designing. Nothing is filled in for you: a grey example is only an example, and it never becomes the number the check runs on.</string>
     <string name="steel_fcu_mpa">Concrete fcu (MPa)</string>
     <string name="steel_fy_mpa">Steel fy (MPa)</string>
     <string name="steel_anchor_bolt_grade">Anchor Grade</string>
@@ -1770,6 +1772,11 @@
     <string name="steel_baseplate_dims">Plate Dimensions</string>
     <string name="steel_thickness_mm">Plate Thickness (tp)</string>
     <string name="steel_bolt_count">Anchor Bolt Count</string>
+    <string name="steel_bolt_interaction">Bolt tension + shear</string>
+    <string name="steel_report_refused">Report not produced: the flange width and the depth are empty. The report is not filled in for you either.</string>
+    <string name="steel_bolt_interaction_refused">no ratio: a capacity is zero</string>
+    <string name="steel_select_grade">Select the bolt grade</string>
+    <string name="steel_bolt_count_required">Required: the engineer types the count. It is never inferred, and no plate check prints until it is entered.</string>
     <string name="steel_bolt_dia">Bolt Diameter</string>
     <string name="steel_warehouse_tab">Industrial Warehouse</string>
     <string name="steel_sections_tab">Member Design</string>
