@@ -295,9 +295,9 @@ data class WaffleCodeReview(
 
     /** Topping temperature steel, read only on a review that was computed. A refused review reading this is a programming error, not a zero. */
     val toppingMinMm2PerM: Double
-        get() = toppingTemperatureMinimumMm2PerM ?: error("topping temperature steel read from a refused waffle review")
+        get() = toppingTemperatureMinimumMm2PerM ?: error("topping temperature steel read from a refused waffle review: ${refusalReason ?: "no reason recorded"}")
 
     /** Largest spacing of that steel, read only on a review that was computed. */
     val toppingMaxSpacingMm: Double
-        get() = toppingTemperatureMaxSpacingMm ?: error("topping temperature spacing read from a refused waffle review")
+        get() = toppingTemperatureMaxSpacingMm ?: error("topping temperature spacing read from a refused waffle review: ${refusalReason ?: "no reason recorded"}")
 }

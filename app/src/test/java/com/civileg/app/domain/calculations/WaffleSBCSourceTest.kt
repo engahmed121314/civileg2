@@ -88,7 +88,11 @@ class WaffleSBCSourceTest {
         assertTrue(r.refused)
         assertTrue(r.refusalReason!!.contains("optional section group"))
         assertTrue(r.refusalReasonAr!!.contains("\u0645\u062c\u0645\u0648\u0639\u0629 \u0627\u0644\u0645\u0642\u0637\u0639"))
-        assertNull(r.toppingMinMm2PerM)
+        // A refused review computed nothing, so the accessor is deliberately non-null and throws its reason
+        // rather than returning null or a zero a caller could print as a number.
+        val thrown = assertThrows(IllegalStateException::class.java) { r.toppingMinMm2PerM }
+        assertTrue(thrown.message!!.contains("optional section group"))
+        assertThrows(IllegalStateException::class.java) { r.toppingMaxSpacingMm }
         assertTrue(r.geometryChecks.isEmpty())
     }
     @Test fun `negative moment is outside section scope`() {
