@@ -1,6 +1,10 @@
 package com.civileg.app.domain.calculations.aci
 
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.domain.calculations.Warn
+import com.civileg.app.domain.calculations.warn
+import com.civileg.app.domain.calculations.warnEn
+import com.civileg.app.domain.calculations.warnFmt
 import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.usecases.AnalyzeRebarInventory
@@ -74,7 +78,7 @@ class ACIAdvancedSlab {
 
         if (slabType is SlabType.Waffle) return com.civileg.app.domain.calculations.base.SBCWaffleReview.advanced(slabType, fcu, fy, true)
 
-        val warnings = mutableListOf<String>()
+        val warnings = mutableListOf<Warn>()
         val codeNotes = mutableListOf<String>()
 
         // تحويل مقاومة المكعب لمقاومة الأسطوانة: f'c = 0.8 × fcu
@@ -133,11 +137,18 @@ class ACIAdvancedSlab {
         }
 
         // جمع التحذيرات
-        if (flexureResult.warnings.isNotEmpty()) warnings.addAll(flexureResult.warnings)
-        if (!shearCheck.isSafe) warnings.add("⚠️ ACI 22.5: Shear capacity exceeded!")
-        if (!deflectionCheck.isSafe) warnings.add("⚠️ ACI 24.2: Deflection limit exceeded! Increase thickness")
+        // English on both sides: the engines behind this list are not paired yet, so there is no Arabic to carry.
+        flexureResult.warnings.forEach { warnEn(warnings, it) }
+        if (!shearCheck.isSafe) warn(warnings,
+            "⚠️ ACI 22.5: قوة القص تتجاوز السعة!",
+            "⚠️ ACI 22.5: Shear capacity exceeded!")
+        if (!deflectionCheck.isSafe) warn(warnings,
+            "⚠️ ACI 24.2: الترخيم تجاوز الحد المسموح! زِد السمك",
+            "⚠️ ACI 24.2: Deflection limit exceeded! Increase thickness")
         if (punchingCheck?.isSafe == false) {
-            warnings.add("⚠️ ACI 22.6: Punching shear failure! Use shear heads or increase thickness")
+            warn(warnings,
+                "⚠️ ACI 22.6: فشل قص الاختراق! استخدم رؤوس قص أو زِد السمك",
+                "⚠️ ACI 22.6: Punching shear failure! Use shear heads or increase thickness")
         }
 
         codeNotes.add(getCodeReference(slabType))
@@ -154,7 +165,8 @@ class ACIAdvancedSlab {
             perMetreOfWidth = slabType is SlabType.Hordi,
             inventoryAnalysis = inventoryAnalysis,
             postTensionCalculations = null,
-            warnings = warnings,
+            warnings = warnings.map { it.display },
+            warningsEn = warnings.map { it.en },
             codeNotes = codeNotes
         )
     }
@@ -176,7 +188,7 @@ class ACIAdvancedSlab {
         fy: Double,
         wu: Double
     ): SlabDesignResult {
-        val warnings = mutableListOf<String>()
+        val warnings = mutableListOf<Warn>()
         val codeNotes = mutableListOf<String>()
 
         val ln = slab.panelLength / 1000.0  // م - البحر الصافي في اتجاه التصميم
@@ -191,7 +203,9 @@ class ACIAdvancedSlab {
         // للبلاطة المسطحة (بدون حواف عمود): ln/30 للوحات داخلية
         val hMin = min(ln, l2) * 1000.0 / 30.0
         if (h < hMin) {
-            warnings.add(String.format("ACI Table 8.3.1.1: h=%.0f < h_min=%.0f mm (ln/30)", h, hMin))
+            warnFmt(warnings,
+                "ACI جدول 8.3.1.1: h=%.0f < h_min=%.0f مم (ln/30)",
+                "ACI Table 8.3.1.1: h=%.0f < h_min=%.0f mm (ln/30)", h, hMin)
         } else {
             codeNotes.add(String.format("ACI Table 8.3.1.1: Min thickness OK (%.0f ≥ %.0f)", h, hMin))
         }
@@ -258,7 +272,8 @@ class ACIAdvancedSlab {
             shearCapacity = Vc,
             isSafe = rho <= 0.025,
             utilizationRatio = Rn / (0.85 * fcPrime * 0.375).coerceAtLeast(0.01),
-            warnings = warnings,
+            warnings = warnings.map { it.display },
+            warningsEn = warnings.map { it.en },
             codeNotes = codeNotes
         )
     }
@@ -280,7 +295,7 @@ class ACIAdvancedSlab {
         fy: Double,
         wu: Double
     ): SlabDesignResult {
-        val warnings = mutableListOf<String>()
+        val warnings = mutableListOf<Warn>()
         val codeNotes = mutableListOf<String>()
 
         val ln = slab.panelLength / 1000.0
@@ -298,10 +313,14 @@ class ACIAdvancedSlab {
         val dropThicknessReq = h / 4.0   // سماكة منخفضة مطلوبة
 
         if (dropSize < dropExtensionReq) {
-            warnings.add(String.format("ACI 8.10.3: Drop size %.2fm < L/6=%.2fm", dropSize, dropExtensionReq))
+            warnFmt(warnings,
+                "ACI 8.10.3: مقاس الإسقاط %.2f م < L/6=%.2f م",
+                "ACI 8.10.3: Drop size %.2fm < L/6=%.2fm", dropSize, dropExtensionReq)
         }
         if (hDrop < dropThicknessReq) {
-            warnings.add(String.format("ACI 8.10.3: Drop thickness %.0fmm < h/4=%.0fmm", hDrop, dropThicknessReq))
+            warnFmt(warnings,
+                "ACI 8.10.3: سماكة الإسقاط %.0f مم < h/4=%.0f مم",
+                "ACI 8.10.3: Drop thickness %.0fmm < h/4=%.0fmm", hDrop, dropThicknessReq)
         }
         codeNotes.add(String.format("ACI 8.10.3: Drop extends %.2fm (req ≥ L/6=%.2fm) ✓%s", 
             dropSize, dropExtensionReq, if (dropSize >= dropExtensionReq) "" else " ✗"))
@@ -311,7 +330,9 @@ class ACIAdvancedSlab {
         // الحد الأدنى للسمك - ACI Table 8.3.1.1 (مع drop panel: ln/33)
         val hMin = min(ln, l2) * 1000.0 / 33.0
         if (hTotal < hMin) {
-            warnings.add(String.format("ACI Table 8.3.1.1: h_total=%.0f < h_min=%.0f mm", hTotal, hMin))
+            warnFmt(warnings,
+                "ACI جدول 8.3.1.1: h الكلي=%.0f < h_min=%.0f مم",
+                "ACI Table 8.3.1.1: h_total=%.0f < h_min=%.0f mm", hTotal, hMin)
         }
 
         // العزم الساكن الإجمالي
@@ -366,7 +387,8 @@ class ACIAdvancedSlab {
             shearCapacity = Vc,
             isSafe = rhoNeg <= 0.025 && rhoPos <= 0.025,
             utilizationRatio = max(RnNeg, RnPos) / (0.85 * fcPrime * 0.375).coerceAtLeast(0.01),
-            warnings = warnings,
+            warnings = warnings.map { it.display },
+            warningsEn = warnings.map { it.en },
             codeNotes = codeNotes
         )
     }
@@ -390,7 +412,7 @@ class ACIAdvancedSlab {
         fy: Double,
         wu: Double
     ): SlabDesignResult {
-        val warnings = mutableListOf<String>()
+        val warnings = mutableListOf<Warn>()
         val codeNotes = mutableListOf<String>()
 
         val ribSpacing = slab.ribSpacing / 1000.0  // م - المسافة بين محاور الكمريتات
@@ -406,17 +428,23 @@ class ACIAdvancedSlab {
         // فحص متطلبات ACI 7.6.5
         val clearSpacing = slab.ribSpacing - bw
         if (bw < 100.0) {
-            warnings.add(String.format("ACI 7.6.5: Rib width %.0fmm < 100mm minimum", bw))
+            warnFmt(warnings,
+                "ACI 7.6.5: عرض الضلع %.0f مم أقل من الحد الأدنى 100 مم",
+                "ACI 7.6.5: Rib width %.0fmm < 100mm minimum", bw)
         }
         if (clearSpacing > 750.0) {
-            warnings.add(String.format("ACI 7.6.5: Clear spacing %.0fmm > 750mm maximum", clearSpacing))
+            warnFmt(warnings,
+                "ACI 7.6.5: صافي التباعد %.0f مم يتجاوز الحد الأقصى 750 مم",
+                "ACI 7.6.5: Clear spacing %.0fmm > 750mm maximum", clearSpacing)
         }
         codeNotes.add(String.format("ACI 7.6.5: bw=%.0fmm (≥100), clear=%.0fmm (≤750)", bw, clearSpacing))
 
         // فحص طبقة التغطية (Topping) - ACI 7.6.6: min 50mm
         val minTopping = 50.0
         if (toppingH < minTopping) {
-            warnings.add(String.format("ACI 7.6.6: Topping %.0fmm < 50mm minimum", toppingH))
+            warnFmt(warnings,
+                "ACI 7.6.6: سماكة الطبقة العلوية %.0f مم أقل من الحد الأدنى 50 مم",
+                "ACI 7.6.6: Topping %.0fmm < 50mm minimum", toppingH)
         } else {
             codeNotes.add(String.format("ACI 7.6.6: Topping %.0fmm ≥ 50mm ✓", toppingH))
         }
@@ -441,7 +469,9 @@ class ACIAdvancedSlab {
         val rho = if (discriminant > 0) {
             (0.85 * fcPrime / fy) * (1.0 - sqrt(discriminant))
         } else {
-            warnings.add("ACI 22.2: Compression failure - increase rib depth")
+            warn(warnings,
+                "ACI 22.2: فشل الانضغاط - زِد عمق الضلع",
+                "ACI 22.2: Compression failure - increase rib depth")
             0.025
         }
 
@@ -471,14 +501,17 @@ class ACIAdvancedSlab {
         // تصميم طبقة التغطية كبلاطة اتجاه واحد
         val toppingResult = designToppingSlab(toppingH, fcPrime, fy, wu, slab.ribSpacing)
         toppingResult.codeNotes.forEach { codeNotes.add(it) }
-        toppingResult.warnings.forEach { warnings.add(it) }
+        // English on both sides: ACIRibbedTopping is not paired yet.
+        toppingResult.warnings.forEach { warnEn(warnings, it) }
 
         // فحص القص في الكمريتات - ACI 22.5.5.1
         val Vu = loadPerRib * span / 2.0  // kN (عند الدعامة)
         val Vc = 0.17 * sqrt(fcPrime) * bw * d / 1000.0  // kN
         val phiVc = PHI_SHEAR * Vc
         if (Vu > phiVc) {
-            warnings.add(String.format("ACI 22.5.5.1: Vu=%.1f > φVc=%.1f kN - increase rib width", Vu, phiVc))
+            warnFmt(warnings,
+                "ACI 22.5.5.1: Vu=%.1f > φVc=%.1f kN - زِد عرض الضلع",
+                "ACI 22.5.5.1: Vu=%.1f > φVc=%.1f kN - increase rib width", Vu, phiVc)
         }
         codeNotes.add(String.format("Shear: Vu=%.1f kN, φVc=%.1f kN (bw=%.0f, d=%.0f)", Vu, phiVc, bw, d))
 
@@ -491,7 +524,8 @@ class ACIAdvancedSlab {
             shearCapacity = Vc,
             isSafe = discriminant > 0 && Vu <= phiVc,
             utilizationRatio = Rn / (0.85 * fcPrime * 0.375).coerceAtLeast(0.01),
-            warnings = warnings,
+            warnings = warnings.map { it.display },
+            warningsEn = warnings.map { it.en },
             codeNotes = codeNotes
         )
     }
@@ -578,7 +612,7 @@ class ACIAdvancedSlab {
         fcPrime: Double,     // MPa
         wu: Double           // kN/m² - الحمل التصميمي
     ): PunchingShearCheckResult {
-        val warnings = mutableListOf<String>()
+        val warnings = mutableListOf<Warn>()
         val codeNotes = mutableListOf<String>()
 
         val d = h - 20.0 - 6.0  // عمق فعال
@@ -619,7 +653,9 @@ class ACIAdvancedSlab {
         val isSafe = vu <= PHI_SHEAR * vc
 
         if (!isSafe) {
-            warnings.add(String.format("ACI 22.6.5: vu=%.3f > φvc=%.3f MPa - punching failure!", vu, PHI_SHEAR * vc))
+            warnFmt(warnings,
+                "ACI 22.6.5: vu=%.3f > φvc=%.3f MPa - فشل قص الاختراق!",
+                "ACI 22.6.5: vu=%.3f > φvc=%.3f MPa - punching failure!", vu, PHI_SHEAR * vc)
         }
 
         return PunchingShearCheckResult(
@@ -900,7 +936,7 @@ class ACIAdvancedSlab {
         thickness: Double,
         isTopSteel: Boolean = false
     ): SlabDesignResult {
-        val warnings = mutableListOf<String>()
+        val warnings = mutableListOf<Warn>()
         val codeNotes = mutableListOf<String>()
 
         val d = thickness - 20.0 - 6.0
@@ -920,7 +956,9 @@ class ACIAdvancedSlab {
         val rho = if (discriminant > 0) {
             (0.85 * fcPrime / fy) * (1.0 - sqrt(discriminant))
         } else {
-            warnings.add("ACI 22.2: Compression failure - increase slab depth")
+            warn(warnings,
+                "ACI 22.2: فشل الانضغاط - زِد سمك البلاطة",
+                "ACI 22.2: Compression failure - increase slab depth")
             0.025
         }
 
@@ -955,7 +993,8 @@ class ACIAdvancedSlab {
             shearCapacity = Vc,
             isSafe = discriminant > 0,
             utilizationRatio = Rn / (0.85 * fcPrime * 0.375).coerceAtLeast(0.01),
-            warnings = warnings,
+            warnings = warnings.map { it.display },
+            warningsEn = warnings.map { it.en },
             codeNotes = codeNotes
         )
     }
@@ -1074,7 +1113,8 @@ class ACIAdvancedSlab {
             shearCapacity = 0.0,
             isSafe = false,
             utilizationRatio = 0.0,
-            warnings = listOf(reason),
+            // English on both sides: the reason is composed in English above, there is no Arabic to carry.
+            warnings = listOf(reason), warningsEn = listOf(reason),
             codeNotes = listOf("ACI post-tensioned slab: NOT ASSESSED, see the warnings for the reason. Pe is kN per metre of width"),
             assessedFailure = false,
             missingInputWarnings = listOf(reason),
