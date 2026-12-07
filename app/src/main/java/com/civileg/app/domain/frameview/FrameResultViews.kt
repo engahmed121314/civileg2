@@ -105,9 +105,9 @@ object FrameResultViews {
             )
         }
         return when (type) {
-            FrameViewType.BMD -> diagramView(result, type, "kN.m") { it.momentDiagram }
-            FrameViewType.SHEAR -> diagramView(result, type, "kN") { it.shearDiagram }
-            FrameViewType.AXIAL -> diagramView(result, type, "kN") { it.axialDiagram }
+            FrameViewType.BMD -> diagramView(result, type, "kN.m", combination) { it.momentDiagram }
+            FrameViewType.SHEAR -> diagramView(result, type, "kN", combination) { it.shearDiagram }
+            FrameViewType.AXIAL -> diagramView(result, type, "kN", combination) { it.axialDiagram }
             FrameViewType.DEFORM -> deformView(result, combination)
             FrameViewType.REACT -> reactionView(result, combination)
             FrameViewType.CHECK -> checkView(result, combination, members)
@@ -118,6 +118,7 @@ object FrameResultViews {
         result: FrameAnalysisResult,
         type: FrameViewType,
         unit: String,
+        combination: String,
         points: (com.civileg.app.domain.entities.MemberDiagram) -> List<com.civileg.app.domain.entities.DiagramPoint>
     ): FrameResultView {
         val values = mutableListOf<FrameMemberValue>()
@@ -141,11 +142,13 @@ object FrameResultViews {
         if (values.isEmpty()) {
             return FrameResultView(
                 type = type,
+                combination = combination,
                 unavailableReason = "the analysis produced no ${type.label} points for any member"
             )
         }
         return FrameResultView(
             type = type,
+            combination = combination,
             scale = scaleOf(min, max, unit),
             memberValues = values
         )
@@ -226,8 +229,8 @@ object FrameResultViews {
         val notEvaluated = members
             .filter { it.id !in covered }
             .map { m ->
-                val label = if (m.name.isNotBlank()) m.name else "${m.memberType}"
-                "member ${m.id} ($label, ${m.memberType}): no design result, no ratio"
+                val label = if (m.name.isNotBlank()) "${m.name}, ${m.memberType}" else "${m.memberType}"
+                "member ${m.id} ($label): no design result, no ratio"
             }
         return FrameResultView(
             type = FrameViewType.CHECK,

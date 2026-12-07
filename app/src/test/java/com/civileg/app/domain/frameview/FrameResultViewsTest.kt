@@ -196,6 +196,51 @@ class FrameResultViewsTest {
     }
 
     @Test
+    fun `the csv carries the computed numbers and nothing else`() {
+        val result = solved(
+            diagrams = listOf(diagram(1, listOf(0.0 to 0.0, 2.0 to -40.0)))
+        )
+        val view = FrameResultViews.build(result, FrameViewType.BMD, combination = "COMB1")
+        val csv = FrameResultCsv.of(view)
+        val lines = csv.trim().split("\n")
+        assertEquals("# frames BMD | case COMB1 | unit kN.m", lines[0])
+        assertEquals("member,value,unit,position_fraction", lines[1])
+        assertEquals("1,-40,kN.m,1", lines[2])
+    }
+
+    @Test
+    fun `an unavailable view exports its reason instead of empty rows`() {
+        val view = FrameResultViews.build(null, FrameViewType.SHEAR)
+        val csv = FrameResultCsv.of(view)
+        assertTrue(csv.contains("unavailable,no solved analysis"))
+        assertFalse(csv.contains("member,value"))
+    }
+
+    @Test
+    fun `an unassessed member exports its reason, not a blank verdict`() {
+        val beam = ConcreteMemberDesignResult(
+            memberId = 1,
+            memberName = "B1",
+            memberType = FrameMemberType.Beam,
+            section = ConcreteSectionProps(250.0, 500.0, 30.0, 420.0, 50.0),
+            maxMoment = 100.0,
+            maxShear = 60.0,
+            axialForce = 0.0,
+            momentUtilization = 0.9,
+            shearUtilization = 0.5,
+            isSafe = true
+        )
+        val members = listOf(
+            FrameMember(id = 1, nodeI = 1, nodeJ = 2, memberType = FrameMemberType.Beam),
+            FrameMember(id = 2, nodeI = 2, nodeJ = 3, memberType = FrameMemberType.Column)
+        )
+        val csv = FrameResultCsv.of(FrameResultViews.build(solved(concrete = listOf(beam)), FrameViewType.CHECK, members = members))
+        assertTrue(csv.contains("1,0.9,SAFE,"))
+        assertTrue(csv.contains("not_evaluated"))
+        assertTrue(csv.contains("member 2 (Column): no design result, no ratio"))
+    }
+
+    @Test
     fun `an empty design is a reason, not a green check`() {
         val view = FrameResultViews.build(solved(), FrameViewType.CHECK)
         assertFalse(view.drawable)
