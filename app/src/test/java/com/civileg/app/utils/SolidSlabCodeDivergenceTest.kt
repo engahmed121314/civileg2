@@ -121,8 +121,13 @@ class SolidSlabCodeDivergenceTest {
     @Test
     fun `too-thin slab is never reported complete`() {
         // 4 m simply supported span: ECP 203-2025 needs >=114.3 mm (a/35): 100 mm FAILS.
-        // SBC: Table 7.3.1.1 l/20 = 200 mm is an exemption from the deflection calculation (7.3.1.1), not a pass/fail limit,
-        // so 100 mm is not a numeric failure (strength: d = 74, As = 996 mm2/m, strain 0.0062, phi Vc = 46.2 kN/m vs Vu = 24) but the result is INCOMPLETE (deflection NOT ASSESSED).
+        // SBC at Table 5.3.1 Eq 5.3.1b (1.4D + 1.7L): the short strip carries Mu = 13.5*4^2/8 = 27.0 kN.m/m and needs
+        // As = 1207 mm2/m in d = 74 mm (phi 0.865, net tensile strain 0.0046, shear 27.0 kN/m against phi Vc 46.2).
+        // A 12 mm bar needs 93.7 mm of spacing - under the page's 100 mm drawing preference and well above the code's
+        // 25.2.1 clear-spacing limit (81.7 mm clear against max(25, db, 4/3 dagg) = 26.7 mm at dagg assumed 20 mm), so
+        // the slab is designed at 12 mm @ 94 mm and the row says the drawing is tighter than the page usually draws.
+        // ACI is unchanged at 1.2D + 1.6L (Mu 24.0, As 996 mm2/m, 12 mm @ 113 mm). Both codes are INCOMPLETE on the
+        // unassessed two-way deflection exemption and neither reads complete.
         for (code in designCodes) {
             val r = twoWay(code, ts = 100.0)
             assertFalse("$code: a 100 mm slab over 4 m is never a complete verdict", r.verdictComplete)
@@ -136,6 +141,21 @@ class SolidSlabCodeDivergenceTest {
                 val defl = r.safetyChecks.first { it.name.startsWith("Deflection") }
                 assertTrue("$code deflection NOT ASSESSED", defl.notAssessed)
                 assertEquals("$code assessment", CalculatorEngine.SlabAssessment.INCOMPLETE, r.assessment)
+                if (code == DesignCode.SBC) {
+                    // A slab the page can design must not be reported failed for a drawing choice: the 93.7 mm the
+                    // requirement needs is placed, and the spacing floor is carried as a warning instead of a fail.
+                    assertTrue("$code: a slab the page can design is not failed", r.isSafe)
+                    assertEquals("$code main bar", 12, r.reinforcementMain.diameter)
+                    assertEquals("$code main spacing", 93.7, r.reinforcementMain.spacing, 0.1)
+                    // The row that reports the tighter spacing carries the 25.2.1 check that permits it, with the
+                    // assumed maximum aggregate printed beside the limit it produced.
+                    val spacingRow = r.warningsEn.orEmpty().firstOrNull { it.contains("25.2.1") }
+                    assertNotNull("$code: the tighter spacing is reported with 25.2.1 on the result", spacingRow)
+                    assertTrue("$code: 25.2.1 carries the assumed dagg", spacingRow!!.contains("dagg assumed 20 mm"))
+                    assertTrue("$code: the clear spacing it produces is printed", spacingRow.contains("81.7 mm"))
+                    assertTrue("$code: the code minimum it meets is printed", spacingRow.contains("26.7 mm"))
+                    assertTrue("$code flexure row passes", r.safetyChecks.first { it.name.startsWith("Flexure (main)") }.isSafe)
+                }
             }
         }
     }
@@ -158,7 +178,7 @@ class SolidSlabCodeDivergenceTest {
         val sbc = oneWay(DesignCode.SBC)
         assertEquals("one-way strip has no long-span moment", 0.0, ecp.momentY, 0.0)
         assertEquals("ECP Mu = wu L^2/8", (1.4 * 6.0 + 1.6 * 3.0) * 9.0 / 8.0, ecp.momentX, 1e-9)
-        assertEquals("SBC Mu = wu L^2/8", (1.2 * 6.0 + 1.6 * 3.0) * 9.0 / 8.0, sbc.momentX, 1e-9)
+        assertEquals("SBC Mu = wu L^2/8", (1.4 * 6.0 + 1.7 * 3.0) * 9.0 / 8.0, sbc.momentX, 1e-9)
         // SBC transverse steel: As,min = 0.0018*1000*150 = 270 mm2/m (Table 7.6.1.1, fy 420) needs 12 mm at 113.1*1000/270 = 419 mm,
         // limited to min(4h, 300) = 300 mm (24.4.3.3)
         assertEquals("SBC secondary As,min", 270.0, sbc.safetyChecks.first { it.name.startsWith("Flexure (secondary)") }.limit, 1e-9)

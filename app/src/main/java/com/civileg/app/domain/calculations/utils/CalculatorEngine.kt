@@ -2516,7 +2516,7 @@ class CalculatorEngine @Inject constructor(
             // and fits at or above the floor is the one used. Only when none fits does the design stand as failed.
             val permittedDiameters = listOf(8.0, 10.0, 12.0, 14.0, 16.0, 18.0, 20.0)
             val minSpacing = if (domainCode == DesignCode.ECP) 50.0 else 100.0
-            // SBC 304 25.2.1 (printed p.201): for parallel nonprestressed reinforcement in a horizontal layer the
+            // SBC 304 25.2.1: for parallel nonprestressed reinforcement in a horizontal layer the
             // clear spacing is at least the greatest of 25 mm, db and (4/3) dagg. The code sets no
             // centre-to-centre floor, so the design goes down to that clear minimum converted for the bar being
             // placed, and minSpacing (100 mm for SBC and ACI, 50 mm for ECP) stays what the page DRAWS at: a
