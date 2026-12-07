@@ -145,7 +145,7 @@ internal object SBCTwoWaySlab {
         )
         val shortWidth = if (simple) ly else wcs
         val deflection = DeflectionCheckResult(
-            isSafe = true,
+            state = CheckState.NOT_RUN,
             message = "NOT ASSESSED, deflection calculation (8.3.2) required: Table 8.3.1.2 needs the beam stiffness ratio, which is not entered",
             recommendation = "Calculate the deflection per 24.2"
         )

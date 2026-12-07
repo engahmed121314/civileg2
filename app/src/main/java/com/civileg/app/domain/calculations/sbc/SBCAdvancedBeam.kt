@@ -751,7 +751,7 @@ class SBCAdvancedBeam {
             calculatedDeflection = longTermDeflection,
             allowableDeflection = allowableDeflection,
             ratio = deflectionRatio,
-            isSafe = deflectionRatio <= 1.0,
+            state = CheckState.of(deflectionRatio <= 1.0),
             message = "SBC 304 §18.10 (Deep Beam): δi=%.1fmm, δLT=%.1fmm".format(immediateDeflection, longTermDeflection),
             recommendation = when {
                 deflectionRatio > 1.0 -> "زِد عمق الكمرة العميقة أو قلل البحر"
@@ -922,7 +922,7 @@ class SBCAdvancedBeam {
                         sectionType = BeamSectionType.RECTANGULAR,
                         flexureResult = negFlexure,
                         shearResult = negShear,
-                        deflectionCheck = DeflectionCheckResult(isSafe = true),
+                        deflectionCheck = DeflectionCheckResult(state = CheckState.NOT_RUN),
                         momentDiagram = emptyList(),
                         shearDiagram = emptyList(),
                         inventoryAnalysis = null,
@@ -955,7 +955,7 @@ class SBCAdvancedBeam {
                     sectionType = BeamSectionType.RECTANGULAR,
                     flexureResult = posFlexure,
                     shearResult = posShear,
-                    deflectionCheck = DeflectionCheckResult(isSafe = true),
+                    deflectionCheck = DeflectionCheckResult(state = CheckState.NOT_RUN),
                     momentDiagram = emptyList(),
                     shearDiagram = emptyList(),
                     inventoryAnalysis = null,
@@ -998,7 +998,7 @@ class SBCAdvancedBeam {
                         sectionType = BeamSectionType.RECTANGULAR,
                         flexureResult = intNegFlexure,
                         shearResult = intNegShear,
-                        deflectionCheck = DeflectionCheckResult(isSafe = true),
+                        deflectionCheck = DeflectionCheckResult(state = CheckState.NOT_RUN),
                         momentDiagram = emptyList(),
                         shearDiagram = emptyList(),
                         inventoryAnalysis = null,
@@ -1026,7 +1026,7 @@ class SBCAdvancedBeam {
                         sectionType = BeamSectionType.RECTANGULAR,
                         flexureResult = rightFlexure,
                         shearResult = ShearReinforcementResult(),
-                        deflectionCheck = DeflectionCheckResult(isSafe = true),
+                        deflectionCheck = DeflectionCheckResult(state = CheckState.NOT_RUN),
                         momentDiagram = emptyList(),
                         shearDiagram = emptyList(),
                         inventoryAnalysis = null,
@@ -1396,7 +1396,7 @@ class SBCAdvancedBeam {
             calculatedDeflection = longTermDeflection,
             allowableDeflection = allowableTotal,
             ratio = ratio,
-            isSafe = ratio <= 1.0,
+            state = CheckState.of(ratio <= 1.0),
             message = "SBC 304 §9.5: δi=%.2fmm, δLT=%.2fmm (ξ=%.1f), δ_allow=%.2fmm".format(
                 immediateDeflection, longTermDeflection, SBC_LONG_TERM_MULTIPLIER, allowableTotal
             ),

@@ -191,8 +191,8 @@ internal object SBCPostTensionedSlab {
             shearCheck = SBCSlabCommon.shearResult(vu, phiVc, dShear, shearFail),
             deflectionCheck = DeflectionCheckResult(
                 ratio = 0.0,
-                isSafe = true,
-                message = "NOT ASSESSED, deflection calculation (24.2) required; balanced load ${f(wBal, 2)} kN/m2, elastic camber ${f(camber, 2)} mm",
+                state = CheckState.NOT_RUN,
+                message = "SBC 304 24.2 does not run on this page: it needs the cracked section stiffness and the long-term multiplier, and this page computes neither. Information only: balanced load ${f(wBal, 2)} kN/m2 upward and elastic camber ${f(camber, 2)} mm on the uncracked section.",
                 recommendation = "Calculate the deflection per 24.2 with the cracked section and the long-term multiplier"
             ),
             punchingShearCheck = null,

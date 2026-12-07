@@ -322,7 +322,7 @@ class ECPBeam : BeamDesign {
             calculatedDeflection = 0.0,   // no deflection is computed by the table method
             allowableDeflection = 0.0,
             ratio = ratio,
-            isSafe = ok,
+            state = if (!inScope) CheckState.NOT_RUN else CheckState.of(ok),
             message = msg,
             recommendation = if (ok) "Deflection OK by Table 4-10" else "Total depth of at least $minDepth mm meets Table 4-10, or a computed deflection is required"
         )

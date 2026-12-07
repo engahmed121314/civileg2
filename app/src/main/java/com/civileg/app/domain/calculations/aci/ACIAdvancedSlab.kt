@@ -135,7 +135,7 @@ class ACIAdvancedSlab {
         // جمع التحذيرات
         if (flexureResult.warnings.isNotEmpty()) warnings.addAll(flexureResult.warnings)
         if (!shearCheck.isSafe) warnings.add("⚠️ ACI 22.5: Shear capacity exceeded!")
-        if (!deflectionCheck.isSafe) warnings.add("⚠️ ACI 24.2: Deflection limit exceeded! Increase thickness")
+        if (deflectionCheck.state == CheckState.FAIL) warnings.add("⚠️ ACI 24.2: Deflection limit exceeded! Increase thickness")
         if (punchingCheck?.isSafe == false) {
             warnings.add("⚠️ ACI 22.6: Punching shear failure! Use shear heads or increase thickness")
         }
@@ -849,7 +849,7 @@ class ACIAdvancedSlab {
             calculatedDeflection = deltaLongTerm,
             allowableDeflection = deltaAllow,
             ratio = ratio,
-            isSafe = ratio <= 1.0,
+            state = CheckState.of(ratio <= 1.0),
             message = String.format("δ_i=%.1fmm, δ_LT=%.1fmm, δ_allow=L/240=%.1fmm", 
                 deltaImmediate, deltaLongTerm, deltaAllow),
             recommendation = if (ratio > 1.0)

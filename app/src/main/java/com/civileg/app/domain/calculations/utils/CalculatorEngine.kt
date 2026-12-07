@@ -963,7 +963,7 @@ class CalculatorEngine @Inject constructor(
             calculatedDeflection = beam.deflection,
             allowableDeflection = beam.deflectionAllowable,
             ratio = beam.deflectionRatio,
-            isSafe = beam.deflection <= beam.deflectionAllowable + 1e-9,
+            state = CheckState.of(beam.deflection <= beam.deflectionAllowable + 1e-9),
             message = "SBC 306 deflection check",
             recommendation = if (beam.deflection > beam.deflectionAllowable) "افحص الانحراف أو زد القطاع" else ""
         )

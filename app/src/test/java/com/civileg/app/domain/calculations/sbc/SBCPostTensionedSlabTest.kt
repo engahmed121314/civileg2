@@ -92,7 +92,13 @@ class SBCPostTensionedSlabTest {
         assertTrue(r.flexureResult.warningsEn.orEmpty().any { it.contains("NOT ASSESSED") })
         assertFalse(r.flexureResult.serviceabilityAssessed)
         assertFalse(r.deflectionCheck.message.startsWith("Deflection check exempt"))
-        assertTrue(r.deflectionCheck.message.contains("NOT ASSESSED"))
+        assertTrue(r.deflectionCheck.message.contains("24.2"))
+        assertTrue(r.deflectionCheck.message.contains("does not run on this page"))
+        assertTrue(r.deflectionCheck.message.contains("cracked section"))
+        assertFalse(r.deflectionCheck.message.contains("NOT ASSESSED"))
+        // 24.2 does not run on this page, so the check reports NOT_RUN and cannot read as a pass.
+        assertEquals(CheckState.NOT_RUN, r.deflectionCheck.state)
+        assertFalse(r.deflectionCheck.isSafe)
     }
 
     @Test

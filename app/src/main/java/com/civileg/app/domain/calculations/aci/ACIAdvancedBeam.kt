@@ -380,7 +380,7 @@ class ACIAdvancedBeam {
             calculatedDeflection = longTermDeflection,
             allowableDeflection = allowableDeflection,
             ratio = ratio,
-            isSafe = ratio <= 1.0,
+            state = CheckState.of(ratio <= 1.0),
             message = String.format("ACI 24.2: δi=%.2fmm, δLT=%.2fmm, δ_allow=%.2fmm", 
                 immediateDeflection, longTermDeflection, allowableDeflection
             ),

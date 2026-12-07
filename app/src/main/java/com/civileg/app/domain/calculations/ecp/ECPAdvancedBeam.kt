@@ -720,7 +720,7 @@ class ECPAdvancedBeam {
             calculatedDeflection = 0.0,
             allowableDeflection = span * 1000.0 / 250.0,
             ratio = 0.0,
-            isSafe = true,
+            state = CheckState.NOT_RUN,
             message = "الانحراف غير حرج للكمرة العميقة (L/d < 4)",
             recommendation = "Deflection is not critical for deep beams per ECP 203-2025 6-2-6"
         )
@@ -1250,7 +1250,7 @@ class ECPAdvancedBeam {
             calculatedDeflection = longTerm,
             allowableDeflection = allowable,
             ratio = ratio,
-            isSafe = ratio <= 1.0,
+            state = CheckState.of(ratio <= 1.0),
             message = "δ_i=%.2fmm, δ_LT=%.2fmm, δ_allow=%.1fmm, Ie/Ig=%.3f".format(immediate, longTerm, allowable, Ie / Ig),
             recommendation = recommendation,
             warnings = deflectionWarnings
