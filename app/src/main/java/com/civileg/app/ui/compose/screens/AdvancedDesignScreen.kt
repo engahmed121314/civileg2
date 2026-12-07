@@ -10,6 +10,7 @@ import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.components.AppTextBlock
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
+import com.civileg.app.ui.defaultDesignCode
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -143,7 +144,9 @@ private enum class BeamKind(val title: String) {
 /** حالة إدخال واحدة لكل الوحدات حتى لا تُفقد القيم عند تبديل التبويبات. */
 private class AdvancedFormState {
     // Advanced beam (ECP/SBC/ACI)
-    var beamCode by mutableStateOf(DesignCode.ECP)
+    // Seeded from the user's Default Design Code, like the column and slab pickers below, so the whole advanced tab
+    // opens on the code the user set once instead of on ECP.
+    var beamCode by mutableStateOf(defaultDesignCode())
     var beamKind by mutableStateOf(BeamKind.SIMPLY_SUPPORTED)
     var beamCombo by mutableStateOf(LoadCombination.DEAD_LIVE)
     var bSpan by mutableStateOf("6.0")
@@ -155,7 +158,10 @@ private class AdvancedFormState {
     var bLive by mutableStateOf("10")
 
     // Advanced column (ECP/SBC/ACI)
-    var colCode by mutableStateOf(DesignCode.ECP)
+    // Seeded from the user's Default Design Code, the same value every other advanced screen seeds with, so a user
+    // whose default is SBC or ACI does not open an ECP form and switch it on every visit. A reset returns to the same
+    // setting (ColumnViewModel.reset).
+    var colCode by mutableStateOf(defaultDesignCode())
     var colCombo by mutableStateOf(LoadCombination.DEAD_LIVE)
     var colTop by mutableStateOf(EndCondition.PINNED)
     var colBottom by mutableStateOf(EndCondition.FIXED)
@@ -173,7 +179,8 @@ private class AdvancedFormState {
     var colLength by mutableStateOf("3.0")
 
     // Advanced slab (ECP/SBC/ACI)
-    var slabCode by mutableStateOf(DesignCode.ECP)
+    // Seeded from the user's Default Design Code, like the beam and column pickers above.
+    var slabCode by mutableStateOf(defaultDesignCode())
     var slabKind by mutableStateOf(SlabKind.SOLID)
     var slabCombo by mutableStateOf(LoadCombination.DEAD_LIVE)
     var slWaffleMoment by mutableStateOf("")
