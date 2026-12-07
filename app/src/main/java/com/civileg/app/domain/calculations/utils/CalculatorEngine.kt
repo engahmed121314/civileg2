@@ -353,7 +353,12 @@ class CalculatorEngine @Inject constructor(
         /** Entered unfactored column load (kN) the bearing check used. Null on a record saved before this input existed: the basis is unknown, not reinterpreted. */
         val serviceLoadKn: Double? = null,
         /** Checks the engine could not compute (unsupported geometry). Not a failure and not a pass: the verdict stays pending, a computed failure still wins. */
-        val assessmentIncomplete: List<String> = emptyList()
+        val assessmentIncomplete: List<String> = emptyList(),
+        /**
+         * Set when the design was refused: the numbers do not describe one member, so no sheet, drawing or schedule row is printed
+         * from this record. Both languages in one line, worded once by FootingRefusal. Null = the design stands.
+         */
+        val refusalReason: String? = null
     ) : Parcelable
 
     @Parcelize
@@ -2971,7 +2976,10 @@ class CalculatorEngine @Inject constructor(
             column1Size = Pair(colB, colT),
             calculationSteps = steps,
             coverMm = footingEngine.getMinCover(),
-            serviceLoadKn = ps
+            serviceLoadKn = ps,
+            refusalReason = if (res.barIterationUnsettled) {
+                com.civileg.app.domain.calculations.base.FootingRefusal.barIterationUnsettled(res.reinforcement.barDiameter)
+            } else null
         )
     }
 
