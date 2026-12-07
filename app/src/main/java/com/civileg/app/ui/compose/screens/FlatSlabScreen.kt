@@ -523,7 +523,13 @@ item {
                                 stringResource(R.string.status) to if (res.punchingShearOk) stringResource(R.string.pass) + " ✓" else stringResource(R.string.fail) + " ✗"
                             ),
                             icon = Icons.Default.Shield,
-                            accentColor = if (res.punchingShearOk) Color(0xFF2E7D32) else Color(0xFFE53935)
+                            accentColor = if (res.punchingShearOk) Color(0xFF2E7D32) else Color(0xFFE53935),
+                            // SBC 304-CR-2018 18.14.5.1 is a drift-ratio test on a slab-column connection of a
+                            // two-way slab without beams, and this page takes no drift ratio. The kind condition is
+                            // the page itself: every element this screen designs is such a slab, with or without
+                            // drop panels. The line names the clause, the threshold and the missing input.
+                            note = if (runCatching { DesignCode.valueOf(designCode) }.getOrDefault(DesignCode.ECP) == DesignCode.SBC)
+                                "\u2066SBC 304-CR-2018 18.14.5.1 requires slab shear reinforcement at a slab-column connection of a two-way slab without beams where the drift ratio exceeds 0.035 - (1/20)(vug / phi vc), with vs at least 0.29 sqrt(f'c), extending four slab thicknesses from the face of the support. This page takes no drift ratio, so that test does not run here. / \u2067يشترط البند 18.14.5.1 من SBC 304-CR-2018 تسليح قص عند وصلة البلاطة بالعمود في البلاطات ثنائية الاتجاه بدون كمرات إذا تجاوزت نسبة الإزاحة 0.035 - (1/20)(vug / φvc)، بحيث لا تقل vs عن 0.29√f'c وتمتد أربعة أضعاف سمك البلاطة من وجه الارتكاز. هذه الصفحة لا تأخذ نسبة إزاحة، ولذلك لا ينفذ هذا الفحص هنا.\u2069\u2069" else null
                         )
                     }
 
