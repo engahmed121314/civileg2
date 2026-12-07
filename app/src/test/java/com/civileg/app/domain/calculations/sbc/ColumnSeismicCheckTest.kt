@@ -53,7 +53,8 @@ class ColumnSeismicCheckTest {
             numberOfBars = 8,
             isSpiral = false,
             fy = 420.0,
-            fcu = 30.0
+            fcu = 30.0,
+            clearHeightMm = 3000.0
         )
         assertNotNull(result)
         assertTrue("Hoop spacing in hinge zone > 0", result.hoopSpacingHingeZone > 0)
@@ -69,7 +70,8 @@ class ColumnSeismicCheckTest {
             numberOfBars = 8,
             isSpiral = false,
             fy = 0.0,
-            fcu = 30.0
+            fcu = 30.0,
+            clearHeightMm = 3000.0
         )
     }
 }
