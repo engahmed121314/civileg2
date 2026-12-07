@@ -94,6 +94,25 @@ object RaftFoundationEngine {
         val appliedMpa: Double, val capacityMpa: Double, val ok: Boolean
     )
 
+    /**
+     * What set the thickness this raft was designed at.
+     *
+     * The clause read for a raft sets no minimum thickness for it: ECP 203 6-7-3 has three sub-clauses and none of
+     * them is a thickness rule, and 6-7-1 item 5 writes its 300 mm and its column-dimension bound for isolated and
+     * connected footings and for pile caps, not for a raft. So the thickness is the one entered, and what governs
+     * it is its own punching and one-way shear at that thickness.
+     */
+    enum class ThicknessBasis {
+        /** The entered thickness, with punching and one-way shear both passing at it. */
+        ENTERED_CHECKS_PASS,
+        /** The entered thickness, with punching failing at it. */
+        PUNCHING_FAILS,
+        /** The entered thickness, with one-way shear failing at it. */
+        ONE_WAY_SHEAR_FAILS,
+        /** The entered thickness, with punching and one-way shear both failing at it. */
+        BOTH_FAIL
+    }
+
     data class Result(
         val code: DesignCode,
         val thicknessMm: Double, val coverMm: Double, val effectiveDepthMm: Double,
@@ -103,7 +122,7 @@ object RaftFoundationEngine {
         val bearingOk: Boolean, val contactOk: Boolean,
         val strips: List<StripResult>,
         val punching: List<PunchingResult>,
-        val thicknessOk: Boolean, val minThicknessMm: Double,
+        val thicknessBasis: ThicknessBasis,
         val concreteVolumeM3: Double, val steelWeightKg: Double,
         /** SAFE needs every check and a met rigidity status; otherwise the checks pass but the rigid method is not shown to apply. */
         val isSafe: Boolean,
@@ -274,17 +293,31 @@ object RaftFoundationEngine {
             DesignCode.SBC -> notes += "SBC 304-CR-2018: a mat foundation is designed per 13.3.4 and Chapter 8 (13.3.4.1); the direct design method is not used (13.3.4.2); the bearing-pressure distribution is consistent with the soil and the structure (13.3.4.3, linear here); minimum reinforcement per 8.6.1.1 (13.3.4.4)."
             else -> {}
         }
-        val minT = engine.getMinFootingThickness()
-        val thicknessOk = h >= minT
+        // The footing engine's minimum is not the raft's: the clause read for a raft sets no minimum thickness, so
+        // the thickness here is the one entered and what governs it is its own punching and one-way shear.
+        val punchingFails = punching.any { !it.ok }
+        val oneWayFails = strips.any { !it.oneWayOk }
+        val thicknessBasis = when {
+            punchingFails && oneWayFails -> ThicknessBasis.BOTH_FAIL
+            punchingFails -> ThicknessBasis.PUNCHING_FAILS
+            oneWayFails -> ThicknessBasis.ONE_WAY_SHEAR_FAILS
+            else -> ThicknessBasis.ENTERED_CHECKS_PASS
+        }
+        notes += "Thickness: the clause read sets no minimum for a raft, so the thickness is the one entered, " + when (thicknessBasis) {
+            ThicknessBasis.ENTERED_CHECKS_PASS -> "and punching and one-way shear both pass at it."
+            ThicknessBasis.PUNCHING_FAILS -> "and punching is what governs it: punching fails at this thickness."
+            ThicknessBasis.ONE_WAY_SHEAR_FAILS -> "and one-way shear is what governs it: one-way shear fails at this thickness."
+            ThicknessBasis.BOTH_FAIL -> "and punching and one-way shear both fail at this thickness."
+        }
         val volume = b * l * h / 1e9
-        val checksOk = bearingOk && contactOk && thicknessOk && punching.all { it.ok } && strips.all { it.oneWayOk && it.bottom.isSafe && it.top.isSafe }
+        val checksOk = bearingOk && contactOk && punching.all { it.ok } && strips.all { it.oneWayOk && it.bottom.isSafe && it.top.isSafe }
         val rigidity = rigidityCheck(input)
         if (rigidity.note.isNotBlank()) notes += rigidity.note
         // A known numeric failure is a failure whatever the rigidity status says; the rigid method only gives SAFE when 6-7-3-2 is met (ECP).
         val safe = checksOk && (rigidity.status == RigidStatus.RIGID || rigidity.status == RigidStatus.NOT_REQUIRED)
         return Result(
             input.code, h, cover, dPunch, sc, fc, netAllow, bearingOk, contactOk,
-            strips, punching, thicknessOk, minT, volume, steelKg, safe, notes, rigidity, checksOk
+            strips, punching, thicknessBasis, volume, steelKg, safe, notes, rigidity, checksOk
         )
     }
 
