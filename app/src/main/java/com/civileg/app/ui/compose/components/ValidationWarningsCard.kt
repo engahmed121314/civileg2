@@ -41,7 +41,7 @@ import com.civileg.app.ui.theme.AppFontSize
  */
 @Composable
 fun ValidationWarningsCard(notes: ValidationNotes.Notes, modifier: Modifier = Modifier) {
-    if (notes.errors.isNotEmpty()) {
+    if (notes.inconsistent && notes.errors.isNotEmpty()) {
         NoteBlock(
             items = notes.errors,
             header = stringResource(R.string.result_inconsistent),
