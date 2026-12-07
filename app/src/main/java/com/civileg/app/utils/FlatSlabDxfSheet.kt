@@ -135,6 +135,25 @@ object FlatSlabDxfSheet {
         ex.addLeaderCallout(cx + cw / 2.0, cy, planX0 + lx + 900.0, planY0 + 2600.0,
             "C1: %.0f x %.0f".format(cw, cd), LAYER_TEXT, callH)
 
+        // ── Punching shear perimeter bo, d/2 from the column face ────────────
+        // From the engine's own perimeter: bo = 2(cw + cd) + 8 x offset, so the offset follows from the value
+        // the calculation returned. With no perimeter the rectangle is not drawn - the sheet does not sketch
+        // a perimeter the engine did not compute.
+        if (res.punchingPerimeter > 2.0 * (cw + cd)) {
+            val off = (res.punchingPerimeter - 2.0 * (cw + cd)) / 8.0
+            ex.addPolyline(
+                listOf(
+                    (cx - cw / 2.0 - off) to (cy - cd / 2.0 - off),
+                    (cx + cw / 2.0 + off) to (cy - cd / 2.0 - off),
+                    (cx + cw / 2.0 + off) to (cy + cd / 2.0 + off),
+                    (cx - cw / 2.0 - off) to (cy + cd / 2.0 + off)
+                ),
+                LAYER_STRIP, closed = true
+            )
+            ex.addLeaderCallout(cx - cw / 2.0 - off, cy + cd / 2.0 + off, planX0 + lx + 900.0, planY0 + 1400.0,
+                "bo (d/2) = %.0f".format(res.punchingPerimeter), LAYER_TEXT, callH)
+        }
+
         // ── Drop panel when the input dimensions one ─────────────────────────
         val hasDrop = input.dropThickness > 0.0 && input.dropSizeX > 0.0 && input.dropSizeY > 0.0
         if (hasDrop) {
@@ -285,6 +304,15 @@ object FlatSlabDxfSheet {
                 listOf((colX - cw / 2.0) to (stubTop - stubH), (colX + cw / 2.0) to (stubTop - stubH), (colX + cw / 2.0) to stubTop, (colX - cw / 2.0) to stubTop),
                 LAYER_COL, closed = true
             )
+            // ── Punching shear cone at 45 degrees, from the column face at the soffit ──
+            // The same construction the on-screen section draws: the cone spreads one slab depth outward over
+            // one slab depth of height, which is what 45 degrees means here. Drawn on both faces of the column.
+            ex.addLine2D(colX - cw / 2.0, stubTop, colX - cw / 2.0 - t, stubTop + t, LAYER_STRIP)
+            ex.addLine2D(colX + cw / 2.0, stubTop, colX + cw / 2.0 + t, stubTop + t, LAYER_STRIP)
+            if (withDrop) {
+                ex.addText(colX + cw / 2.0 + t + 120.0, stubTop + t * 0.5, "45 DEG SHEAR CONE", callH, LAYER_TEXT)
+            }
+
             // Bottom bars across the span at true spacing (capped count for readability).
             val botLabel = barCallout(bot)
             if (botLabel != null && bot != null) {
@@ -338,8 +366,16 @@ object FlatSlabDxfSheet {
             notes.add(if (res.isSafe) "VERDICT: SAFE" else "VERDICT: FAIL - SEE PDF REPORT")
         }
         if (res.dropRequired && !hasDrop) notes.add("CALC CALLS FOR A DROP PANEL - NOT DIMENSIONED IN THE INPUTS")
-        notes.add("NO OPENINGS IN THIS DESIGN. OPENINGS NEAR COLUMNS REQUIRE A PUNCHING RECHECK.")
-        notes.add("REBAR: 12 m STOCK; A BAR OVER 12 m IS SPLICED, LAP = 1.3 lb (ECP 203-2025 4-2-5-4-4-1). NO FIELD CRANKS IN A FLAT SLAB.")
+        // Read from 6-2-5-10 (PDF 223, printed page 226): an opening in the area shared by two middle strips is
+        // limited to 0.4 of the span parallel to the axis with the moments redistributed; one in the area shared
+        // by a column strip and a middle strip to a quarter of the strip width in either direction. The line that
+        // stood here said openings near columns need a punching recheck, which is not what the clause says.
+        notes.add("OPENINGS: NONE IN THIS DESIGN. ECP 203-2025 6-2-5-10 LIMITS AN OPENING IN THE AREA SHARED BY TWO MIDDLE STRIPS TO 0.4 OF THE SPAN AND ONE IN THE AREA SHARED BY A COLUMN STRIP AND A MIDDLE STRIP TO A QUARTER OF THE STRIP WIDTH, WITH THE MOMENTS REDISTRIBUTED.")
+        // The lap value and its clause are gone: 4-2-5-4-4-1 is the lap-length clause, but the page that shows a
+        // lap length (PDF 139, printed 4-59) prints 1.3 ld in its figure, not 1.3 lb, and this sheet printed
+        // "1.3 lb". A lap length carrying the wrong quantity is worse than none, so the line keeps only what the
+        // sheet can state: stock length, splicing, and no field cranks.
+        notes.add("REBAR: 12 m STOCK LENGTH; LONGER BARS ARE SPLICED. NO FIELD CRANKS IN A FLAT SLAB.")
         // Warnings are wrapped to the notes width, never cut. The schedule band moves down by the lines
         // they add, so the notes and the schedule cannot overlap.
         if (warnings.isNotEmpty()) {
