@@ -11,7 +11,7 @@ package com.civileg.app.domain.entities
  * ACI 318: 1.2D+1.6L → factor ≈ 1.4, 1.2D → factor = 1.2
  */
 enum class LoadCombination(val factor: Double, val description: String) {
-    DEAD_ONLY(1.4, "Dead Load Only (1.4D / 1.2D)"),
+    DEAD_ONLY(1.4, "Dead Load Only"),
     DEAD_LIVE(1.5, "Dead + Live Load"),
     DEAD_LIVE_WIND(1.5, "Dead + Live + Wind"),
     DEAD_LIVE_EARTHQUAKE(1.4, "Dead + Live + Earthquake"),
