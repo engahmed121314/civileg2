@@ -114,8 +114,17 @@ class SBCTwoWaySlabTest {
         val table = r.codeNotes.filter { it.contains("Mu = ") && it.contains("As,req") && !it.startsWith("Governing strip") }
         val maxAs = table.mapNotNull { Regex("As,req ([0-9.]+) mm2/m").find(it)?.groupValues?.get(1)?.toDoubleOrNull() }.maxOrNull()!!
         assertEquals(maxAs, r.flexureResult.requiredReinforcement, 0.5)
-        // the strength-basis notice is prepended to every SBC slab result, so the governing strip is looked up, not first
-        assertTrue(r.codeNotes.any { it.startsWith("Governing strip:") })
+        // The strength-basis notice is prepended to every SBC slab result, so the headline is the second note. Both
+        // positions are pinned: the notice is the prepend the engine relies on, and the governing strip is the
+        // headline this test is named for, so a later reorder of the notes fails here instead of quietly passing.
+        assertTrue(
+            "first note is the strength-basis notice",
+            r.codeNotes.first().contains("Concrete strength: the entered number is read as the cylinder strength")
+        )
+        assertTrue(
+            "second note is the governing-strip headline",
+            r.codeNotes.drop(1).first().startsWith("Governing strip:")
+        )
         assertTrue(table.size >= 4)
     }
 }
