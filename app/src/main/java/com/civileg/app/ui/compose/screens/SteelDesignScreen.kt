@@ -785,6 +785,9 @@ fun RecommendationsCard(items: List<String>) {
 @Composable
 fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoading: Boolean) {
     val context = LocalContext.current
+    // The report's findings describe this member's result, so this tab reads them itself: the screen-level
+    // read in SteelDesignScreen is not in scope inside a tab composable.
+    val validationReport by viewModel.validationReport.observeAsState()
     var selectedCategory by rememberSaveable { mutableStateOf("IPE (European I-Beams)") }
     var selectedSection by remember { mutableStateOf<SteelSectionType?>(null) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
