@@ -14,6 +14,7 @@ import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.shared.reporting.PdfDrawingGenerator
+import com.civileg.app.domain.calculations.ValidationNotes
 import com.civileg.app.domain.calculations.utils.CalculationValidator
 import com.civileg.app.utils.ExportUtils
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -130,6 +131,9 @@ class SteelViewModel @Inject constructor(
                 
                 _result.value = res
             } catch (e: Exception) {
+                // The report describes the member result, so it goes when the result goes: a reader must never find a
+                // finding about a design that is no longer on the screen.
+                _validationReport.value = null
                 _result.value = null
                 _errorMessage.value = "Error in Steel calculation: ${e.localizedMessage}"
             } finally {
@@ -415,6 +419,9 @@ class SteelViewModel @Inject constructor(
 
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "تقرير تصميم قطاع معدني - ${stored.section.displayName}",
+                    // The validator's findings, in English, in the section the screen's card mirrors:
+                    // contradictions first, then the warnings, each with the basis the card prints.
+                    designWarnings = ValidationNotes.of(_validationReport.value).english(),
                     titleEn = "Steel Member Design Report — ${stored.section.displayName}",
                     subtitle = "Code: $codeName  •  $memberTypeLabel",
                     designType = "Steel — ${stored.section.displayName}",
@@ -447,6 +454,7 @@ class SteelViewModel @Inject constructor(
 
     fun resetResult() {
         _result.value = null
+        _validationReport.value = null   // the report describes the member result; it goes with it
         _warehouseResult.value = null
         _errorMessage.value = null
     }

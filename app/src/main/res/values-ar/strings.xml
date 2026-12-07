@@ -1217,6 +1217,7 @@
     <string name="beam_shear_check_row_format">%1$s: %2$s [%3$s]</string>
     <string name="beam_result_not_acceptance">هذه النتيجة ليست اعتماداً تنفيذياً. استكمل بيانات الحالة والفحوص الموضحة أدناه.</string>
     <string name="warnings">تحذيرات</string>
+    <string name="result_inconsistent">النتيجة غير متسقة</string>
     <string name="code_notes">ملاحظات الكود</string>
     <string name="beam_bottom_reinforcement">التسليح السفلي</string>
     <string name="beam_top_reinforcement">التسليح العلوي</string>

@@ -8,6 +8,7 @@ import com.civileg.app.ui.theme.AppFontSize
 import com.civileg.app.ui.responsive.dimens
 
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.domain.calculations.ValidationNotes
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -58,6 +59,7 @@ import com.civileg.app.ui.defaultDesignCode
 import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
+import com.civileg.app.ui.compose.components.ValidationWarningsCard
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
 
@@ -71,6 +73,8 @@ fun TankScreen(
 ) {
     val context = LocalContext.current
     val result by viewModel.result.observeAsState()
+    // The report's findings, in the same words the report prints.
+    val validationReport by viewModel.validationReport.observeAsState()
     val isLoading by viewModel.isLoading.observeAsState(false)
     val isExporting by viewModel.isExporting.observeAsState(false)
     val projects by projectViewModel.allProjects.observeAsState(emptyList())
@@ -313,6 +317,11 @@ fun TankScreen(
 
             result?.let { res ->
                 item { SectionHeader(stringResource(R.string.tank_analysis_results), R.drawable.ic_calculator) }
+                item {
+                    val tankNotes = ValidationNotes.of(validationReport)
+                    if (!tankNotes.isEmpty) ValidationWarningsCard(tankNotes)
+                }
+
 
                 // Scope banner: SBC 304-CR-18 1.4.8 excludes tanks/reservoirs, and no ACI 350 reference is verified,
                 // so the SBC and ACI pages are generic member checks, never a tank design (never SAFE).

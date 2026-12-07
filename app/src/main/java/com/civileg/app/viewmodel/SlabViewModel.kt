@@ -206,7 +206,10 @@ class SlabViewModel @Inject constructor(
                     if (res.unitPriceConcrete != null && res.unitPriceSteel != null)
                         "Cost " + String.format(java.util.Locale.US, "%,.2f", res.cost) + " from user-entered unit prices (concrete " + String.format(java.util.Locale.US, "%,.2f", res.unitPriceConcrete) + " per m3, steel " + String.format(java.util.Locale.US, "%,.2f", res.unitPriceSteel) + " per kg)"
                     else "Steel cost NOT ISSUED"
-                ) + res.warnings   // the engine's warnings change how a reader uses this sheet; the code notes stay in the report
+                // The engine's warnings change how a reader uses this sheet, so they print here; the sheet is
+                // English-only, so it reads the English projection. With no pair list (a branch not migrated, or a
+                // design restored from before the field) exportWarnings prints what this line printed before.
+                ) + com.civileg.app.domain.calculations.exportWarnings(res.warnings, res.warningsEn)
             )
         }
         return com.civileg.app.utils.ElementDxfDrawings.slabSection(
@@ -327,7 +330,7 @@ class SlabViewModel @Inject constructor(
 
                 // The dead-load consistency warning is computed when the slab is designed. The PDF is
                 // the artifact the engineer files, so it carries the same comparison the screen shows.
-                val inputWarnings = _validationReport.value?.warnings.orEmpty()
+                val inputWarnings = _validationReport.value?.warningsEn.orEmpty()
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "تقرير تصميم البلاطة - ${inputs.type.displayNameAr}",
                     titleEn = "Slab Design Report - ${inputs.type.displayNameEn}",
@@ -358,6 +361,9 @@ class SlabViewModel @Inject constructor(
                     }.getOrDefault(emptyList()),
                     boqRows = BoqEstimator.slabRows(res, inputs.lx, inputs.ly, "S1"),
                     inputWarnings = inputWarnings,
+                    // The engine's findings, in their English projection: the report is English-only and prints them
+                    // in their own section, so a check that failed on the page is a line in the filed report too.
+                    designWarnings = com.civileg.app.domain.calculations.exportWarnings(res.warnings, res.warningsEn),
                     drawingBitmap = drawingBitmap,
                     outputPath = file.absolutePath
                 ).pdfFile

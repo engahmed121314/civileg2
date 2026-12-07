@@ -252,6 +252,8 @@ class TankViewModel @Inject constructor(
                 // Professional English PDF Report — English only, no Arabic encoding issues
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "تقرير تصميم خزان - $tankTypeEn",
+                    // The report's findings, in English, in the section the screen's card mirrors.
+                    inputWarnings = _validationReport.value?.warningsEn.orEmpty(),
                     titleEn = "Tank Design Report — $tankTypeEn",
                     subtitle = "Code: $codeName  •  ${String.format("%.2f", res.length)}×${String.format("%.2f", res.width)}×${String.format("%.2f", res.height)}m",
                     designType = "Tank ($tankTypeEn)",

@@ -57,8 +57,6 @@ class HordiSlabViewModel @Inject constructor(
         return true
     }
 
-    private val _validationReport = MutableLiveData<String?>()
-    val validationReport: LiveData<String?> = _validationReport
 
     /**
      * Main calculation entry point for Hordi/ribbed slab design.

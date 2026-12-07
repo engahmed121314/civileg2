@@ -1,6 +1,9 @@
 package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.domain.calculations.Warn
+import com.civileg.app.domain.calculations.warn
+import com.civileg.app.domain.calculations.warnFmt
 import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.entities.*
 import kotlin.math.*
@@ -134,7 +137,7 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
         InputGuard.positive("slabThickness", slabThickness)
         InputGuard.positive("clearSpan", clearSpan)
 
-        val warnings = mutableListOf<String>()
+        val warnings = mutableListOf<Warn>()
         val codeNotes = mutableListOf<String>()
         
         // عرض الوحدة = 1 متر = 1000 مم
@@ -154,7 +157,9 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
         
         var overReinforced = false
         if (K > K_bal) {
-            warnings.add(String.format("K=%.3f > Kmax=%.3f (ECP 203-2025 Table 4-1) - compression steel needed, increase slab thickness", K, K_bal))
+            warnFmt(warnings,
+                "K=%.3f > Kmax=%.3f (ECP 203-2025 جدول 4-1) - مطلوب حديد ضغط، زِد سماكة البلاطة",
+                "K=%.3f > Kmax=%.3f (ECP 203-2025 Table 4-1) - compression steel needed, increase slab thickness", K, K_bal)
             overReinforced = true
         }
         
@@ -174,7 +179,9 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
         val minSteel = EcpMinSteel.slabArea(fcu, fy, width, slabThickness)
         if (astRequired < minSteel) {
             astRequired = minSteel
-            warnings.add("Minimum reinforcement applied")
+            warn(warnings,
+                "تم تطبيق الحد الأدنى للتسليح",
+                "Minimum reinforcement applied")
         }
         
         // اختيار قطر وتباعد الحديد
@@ -197,14 +204,18 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
         // designShear بالفعل هو القوة القصية التصميمية (kN/m)
         val isShearSafe = designShear <= shearCapacity
         if (!isShearSafe) {
-            warnings.add("Shear capacity exceeded - increase thickness")
+            warn(warnings,
+                "قدرة القص تم تجاوزها - زِد السماكة",
+                "Shear capacity exceeded - increase thickness")
         }
         
         codeNotes.add(String.format("qcu = %.2f MPa = 0.16 sqrt(fcu/gc), concrete only (ECP 203-2025 4-2-2-2 item 1, Eq 4-29)", qcu))
         
         // التحقق من السمك للانحراف
         if (slabThickness < minThickness) {
-            warnings.add("Thickness below minimum for deflection control")
+            warn(warnings,
+                "السماكة أقل من الحد الأدنى لضبط الترخيم",
+                "Thickness below minimum for deflection control")
         }
         
         codeNotes.add(CodeReference.ECP.SLAB_ONE_WAY)
@@ -232,7 +243,8 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
             shearCapacity = shearCapacity,
             isSafe = isShearSafe && slabThickness >= minThickness && !overReinforced,
             utilizationRatio = if (astProvided > 0) designMoment / (astProvided * fs * leverArm / 1e6) else 2.0,
-            warnings = warnings,
+            warnings = warnings.map { it.display },
+            warningsEn = warnings.map { it.en },
             codeNotes = codeNotes,
             secondaryReinforcement = secProvided,
             secondaryBarDiameter = secDia,

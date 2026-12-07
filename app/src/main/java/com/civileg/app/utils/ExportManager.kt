@@ -250,6 +250,9 @@ class ExportManager(private val context: Context) {
         /** Input-consistency warnings the screen shows (for example a dead load below the slab's own weight).
          *  Printed with the report's own numbers so the PDF never differs from the screen. */
         inputWarnings: List<String> = emptyList(),
+        /** The validator's findings on this result, in English, contradictions first - the same list the page's
+         *  card draws. Printed in its own section so the PDF never differs from the screen. */
+        designWarnings: List<String> = emptyList(),
         boqRows: List<ProfessionalEnglishPdfReporter.BoqRow> = emptyList(),
         outputPath: String,
         openPdfOnComplete: Boolean = false,
@@ -272,6 +275,7 @@ class ExportManager(private val context: Context) {
                 boqRows = boqRows,
                 bbsNotes = bbsNotes,
                 inputWarnings = inputWarnings,
+                designWarnings = designWarnings,
                 incompleteReview = incompleteReview,
                 includeDiagnosticDrawing=includeDiagnosticDrawing,
                 assessmentPending = assessmentPending,
