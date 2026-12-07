@@ -56,11 +56,13 @@ class ECPFlatSlabPunchingVerdictTest {
         // ECP 203-2025 4-2-2-3 item 3-b: with shear reinforcement the critical section d/2 beyond the end of the
         // reinforced zone is also checked (Fig 4-14). It used to be unbuilt, which held this panel at INCOMPLETE;
         // it is built now, so the panel reads SAFE.
-        //   old: no outer row, notAssessedReason "item 3-b is not assessed", isSafe false
-        //   new: outer row 846.1 kN against 909.5 kN at bo = 2939 mm and 2 stud rows, no notAssessedReason, SAFE
+        // The row count is set by item 6, not by the outer section alone: the reinforcement must reach
+        // L/6 of the larger bay from the column axis, 7500/6 = 1250 mm, so with s = 105 and c/2 = 200 it is 10 rows
+        // (200 + 10 x 105 = 1250 mm), not the 2 the outer section alone needed. bo_out = 4 sqrt2 (1250 + 109.5) =
+        // 7690.2 mm, qc(a) = 0.8 (4 x 219 / 7690.2 + 0.2) x 4.4721 = 1.123 governs, Vc = 1.123 x 7690.2 x 219 = 1891.5 kN.
         val outer = r.safetyChecks.first { it.name == "Punching d/2 beyond the studs (Eq 4-46)" }
         assertEquals(846.1, outer.calculated, 846.1 * 0.01)
-        assertEquals(909.5, outer.limit, 909.5 * 0.01)
+        assertEquals(1891.5, outer.limit, 1891.5 * 0.01)
         assertTrue(outer.passed)
         assertNull(r.notAssessedReason)
         assertTrue(r.isSafe)
