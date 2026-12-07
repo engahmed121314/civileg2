@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.domain.calculations.ecp.EcpCrackWidth
 import com.civileg.app.ui.responsive.dimens
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.semantics.Role
@@ -154,6 +155,9 @@ private class AdvancedFormState {
     var bFy by mutableStateOf("400")
     var bDead by mutableStateOf("20")
     var bLive by mutableStateOf("10")
+    // ECP beam only: the Table 4-11 exposure class, which carries the Table 4-12 crack-width limit.
+    // Null means none declared, and then the page shows no crack-width result at all.
+    var bExposure by mutableStateOf<EcpCrackWidth.ExposureClass?>(null)
 
     // Advanced column (ECP/SBC/ACI)
     var colCode by mutableStateOf(DesignCode.ECP)
@@ -325,7 +329,9 @@ private fun AdvancedFormState.pileSignature() = inputSignature(
 )
 
 private fun AdvancedFormState.beamSignature() = inputSignature(
-    beamCode, beamKind, beamCombo, bSpan, bWidth, bDepth, bFcu, bFy, bDead, bLive
+    beamCode, beamKind, beamCombo, bSpan, bWidth, bDepth, bFcu, bFy, bDead, bLive,
+    // The exposure class is read by the ECP engine only.
+    if (beamCode == DesignCode.ECP) bExposure else null
 )
 
 private fun AdvancedFormState.columnSignature() = inputSignature(
@@ -476,7 +482,8 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
             when (form.beamCode) {
                 DesignCode.ECP -> ECPAdvancedBeam().designBeam(
                     beamType, BeamSectionType.RECTANGULAR, fcu, fy, dead, live, width, depth,
-                    inventory = null, loadCombination = form.beamCombo
+                    inventory = null, loadCombination = form.beamCombo,
+                    exposureClass = form.bExposure
                 )
                 DesignCode.SBC -> SBCAdvancedBeam().designBeam(
                     beamType, BeamSectionType.RECTANGULAR, fcu, fy, dead, live, width, depth,
@@ -916,6 +923,21 @@ private fun androidx.compose.foundation.lazy.LazyListScope.beamContent(
             onSelected = { form.beamCombo = it }
         )
     }
+    if (form.beamCode == DesignCode.ECP) {
+        item {
+            // ECP 203-2025 Table 4-11 classes; the limit each one carries is Table 4-12.
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AppText("Exposure / التعرض", modifier = Modifier.align(Alignment.CenterVertically))
+                EcpCrackWidth.ExposureClass.entries.forEach { c ->
+                    FilterChip(
+                        selected = form.bExposure == c,
+                        onClick = { form.bExposure = c },
+                        label = { AppText("${c.number} · ${"%.2f".format(c.limitMm)} mm") }
+                    )
+                }
+            }
+        }
+    }
     item { CalculateButton(onCalculate) }
     result?.let { r ->
         item {
@@ -949,8 +971,10 @@ private fun androidx.compose.foundation.lazy.LazyListScope.beamContent(
         r.crackWidthCheck?.let { cw ->
             item {
                 ResultCard("\u2066Crack width / \u2067عرض الشقوق\u2069\u2069") {
-                    ResultRow("Calculated", "%.3f mm".format(cw.calculatedWidth), bold = true)
-                    ResultRow("Allowable", "%.3f mm".format(cw.allowableWidth))
+                    cw.exposureClassNumber?.let { ResultRow("Exposure class", "Class $it", bold = true) }
+                    ResultRow("Calculated wk", "%.3f mm".format(cw.calculatedWidth), bold = true)
+                    ResultRow("Limit (Table 4-12)", "%.3f mm".format(cw.allowableWidth))
+                    ResultRow("ECP 203-2025", "4-3-2, Eq 4-83 to 4-85")
                 }
             }
         }

@@ -93,7 +93,13 @@ data class CrackWidthCheckResult(
     val calculatedWidth: Double = 0.0,
     val allowableWidth: Double = 0.0,
     val isSafe: Boolean = true,
-    val codeReference: String = ""
+    val codeReference: String = "",
+    /** ECP exposure class of Table 4-11 that carried the Table 4-12 limit; null when the code does not use one. */
+    val exposureClassNumber: Int? = null,
+    /** Average crack spacing s_rm, Eq 4-84, mm. */
+    val crackSpacingMm: Double = 0.0,
+    /** Mean strain ε_sm, Eq 4-85. */
+    val meanStrain: Double = 0.0
 ) : Parcelable
 
 /**

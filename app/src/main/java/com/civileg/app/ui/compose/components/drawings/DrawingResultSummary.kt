@@ -29,7 +29,6 @@ data class DrawingResultSummary(
     val punchingShearRatio: Double = 0.0,   // V_ed / V_rd (should be ≤ 1.0)
     val deflectionRatio: Double = 0.0,      // actual / allowable (should be ≤ 1.0)
     val axialLoadRatio: Double = 0.0,       // P_u / φP_n for columns (should be ≤ 1.0)
-    val crackWidth: Double = 0.0,           // mm (serviceability check)
     val codeAcceptanceComplete: Boolean = true,
     val formworkArea: Double = 0.0,         // m² (for BOQ/costing)
     /** When set, the drawing strip shows this instead of the generic "UTIL" percentage (a single named check, or n/a). */
@@ -71,10 +70,4 @@ data class DrawingResultSummary(
         else -> "OVERSTRESSED (%.2f)".format(axialLoadRatio)
     }
 
-    /** Formatted crack width status */
-    val crackWidthStatus: String get() = when {
-        crackWidth <= 0.0 -> "N/A"
-        crackWidth <= 0.3 -> "OK (%.2f mm)".format(crackWidth)
-        else -> "EXCESSIVE (%.2f mm)".format(crackWidth)
-    }
 }

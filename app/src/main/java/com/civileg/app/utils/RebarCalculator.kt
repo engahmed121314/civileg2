@@ -1,6 +1,7 @@
 package com.civileg.app.utils
 
 
+import com.civileg.app.domain.calculations.ecp.EcpCrackWidth
 import kotlin.math.*
 
 /**
@@ -108,7 +109,13 @@ object RebarCalculator {
         val coverToBarCenter: Double,
         val isAcceptable: Boolean,
         val limitingCrackWidth: Double,
-        val notes: List<String>
+        val notes: List<String>,
+        /** ECP exposure class of Table 4-11 that carried the limit. */
+        val exposureClassNumber: Int? = null,
+        /** Average crack spacing s_rm, Eq 4-84, mm. */
+        val crackSpacingMm: Double = 0.0,
+        /** rho_r = A_s / A_cef, printed 4-70. */
+        val rhoR: Double = 0.0
     )
 
     // ══════════════════════════════════════════════════════════════
@@ -715,81 +722,96 @@ object RebarCalculator {
     // ══════════════════════════════════════════════════════════════
 
     /**
-     * Simplified crack width calculation.
-     * wk = 3.4 * εm * acr
+     * ECP 203-2025, البند ٤-٣-٢: عرض الشروخ بالمعادلات (٤-٨٣) و(٤-٨٤) و(٤-٨٥) والجدول (٤-١٢), printed 4-67 to 4-70.
      *
-     * where:
-     *   εm = mean steel strain allowing for tension stiffening
-     *   acr = distance from the point considered to the surface of the nearest longitudinal bar
+     * The three equations are evaluated in [EcpCrackWidth]; this reads a strip of [widthMm] wide and hands it the
+     * quantities the print defines. f_s is the service steel stress the user enters. f_sr is the tension-steel stress
+     * of the cracked section at the moment that causes the first crack, which is how printed 4-70 defines it.
      *
-     * Mean strain: εm = εs - (1 - As,req/As,prov) * (fctm/Es)
-     * Simplified: εm ≈ fs / Es (for design purposes)
+     * The strip and the cracked section are an app assumption, not a condition of the code: a bar at [barSpacing]
+     * repeated across [widthMm] gives the steel area, and the tension zone runs 2.5 × the cover to the steel
+     * centroid (printed 4-70).
      *
-     * Limiting crack width: 0.3mm (normal) or 0.2mm (aggressive)
+     * A null exposure class means no Table 4-12 limit, so there is no result at all.
      */
     fun crackWidth(
-        steelStress: Double,       // N/mm² (service stress in reinforcement)
-        barDiameter: Double,       // mm
-        barSpacing: Double,        // mm (c/c)
-        coverToBarCenter: Double,  // mm (from concrete surface to bar center)
-        es: Double = 200000.0,     // N/mm² (steel modulus)
-        limitingWidth: Double = 0.3 // mm
-    ): CrackWidthResult {
+        steelStress: Double,
+        barDiameter: Double,
+        barSpacing: Double,
+        coverToBarCenter: Double,
+        fcu: Double,
+        widthMm: Double,
+        effectiveDepthMm: Double,
+        exposureClass: EcpCrackWidth.ExposureClass?,
+        es: Double = 200000.0
+    ): CrackWidthResult? {
+        val exposure = exposureClass ?: return null
+        if (barSpacing <= 0.0 || barDiameter <= 0.0) return null
+        if (widthMm <= 0.0 || effectiveDepthMm <= 0.0 || coverToBarCenter <= 0.0) return null
+        if (steelStress <= 0.0 || fcu <= 0.0) return null
+
         val notes = mutableListOf<String>()
 
-        // Mean strain
-        val meanStrain = steelStress / es
-        notes.add("Mean strain εm = fs/Es = $steelStress/$es = ${"%.6f".format(meanStrain)}")
+        // Steel area of one bar repeated at barSpacing across the strip.
+        val barArea = PI * barDiameter * barDiameter / 4.0
+        val steelArea = barArea / barSpacing * widthMm
+        val h = effectiveDepthMm + coverToBarCenter
 
-        // Distance to nearest bar surface (acr)
-        val acr = coverToBarCenter
-        notes.add("Distance to bar center acr = $acr mm")
+        // Cracked section: b·x²/2 = n·As·(d − x)
+        val ec = 4400.0 * sqrt(fcu)
+        val n = es / ec
+        val nAs = n * steelArea
+        val x = (-nAs + sqrt(nAs * nAs + 2.0 * widthMm * nAs * effectiveDepthMm)) / widthMm
+        val icr = widthMm * x.pow(3) / 3.0 + nAs * (effectiveDepthMm - x).pow(2)
+        val lever = effectiveDepthMm - x
+        if (lever <= 0.0) return null
 
-        // Crack width: wk = 3.4 * εm * acr
-        val wk = 3.4 * meanStrain * acr
-        notes.add("Crack width wk = 3.4 × ${"%.6f".format(meanStrain)} × $acr = ${"%.3f".format(wk)} mm")
+        // Moment that causes the first crack, and the steel stress it produces (printed 4-70).
+        val ig = widthMm * h.pow(3) / 12.0
+        val fct = 0.62 * sqrt(fcu)
+        val mcr = fct * ig / (h / 2.0)
+        val fsr = n * mcr * lever / icr
 
-        // Bar spacing check
-        if (barSpacing > 0) {
-            val maxSpacing = when {
-                steelStress > 200 -> 125.0
-                steelStress > 160 -> 150.0
-                steelStress > 120 -> 175.0
-                else -> 200.0
-            }
-            notes.add("Max spacing for fs=${"%.0f".format(steelStress)} N/mm²: ${"%.0f".format(maxSpacing)} mm")
-        }
+        val crack = EcpCrackWidth.compute(
+            EcpCrackWidth.Section(
+                exposureClass = exposure,
+                barDiameterMm = barDiameter,
+                tensionSteelMm2 = steelArea,
+                widthMm = widthMm,
+                tensionFaceToSteelCentroidMm = coverToBarCenter,
+                serviceSteelStressMpa = steelStress,
+                firstCrackSteelStressMpa = fsr,
+                steelModulusMpa = es
+            )
+        ) ?: return null
 
-        // Bar diameter check
-        val maxDia = when {
-            steelStress > 200 -> 10.0
-            steelStress > 160 -> 12.0
-            steelStress > 120 -> 16.0
-            else -> 20.0
-        }
-        if (barDiameter > maxDia) {
-            notes.add("⚠ Bar diameter ${"%.0f".format(barDiameter)}mm > max recommended ${"%.0f".format(maxDia)}mm for this stress level")
-        }
-
-        val isAcceptable = wk <= limitingWidth
+        notes.add("A_s = ${"%.0f".format(steelArea)} mm² per ${"%.0f".format(widthMm)} mm strip (Ø${"%.0f".format(barDiameter)} @ ${"%.0f".format(barSpacing)} mm)")
+        notes.add("h_eff = ${"%.1f".format(crack.effectiveTensionDepthMm)} mm, ρ_r = A_s / (b · h_eff) = ${"%.4f".format(crack.rhoR)}")
+        notes.add("s_rm = 50 + 0.25 · k1 · k2 · φ / ρ_r = ${"%.1f".format(crack.srmMm)} mm (Eq 4-84)")
+        notes.add("ε_sm = (f_s / E_s) · [1 − β1 · β2 · (f_sr / f_s)²] = ${"%.6f".format(crack.epsilonSm)} (Eq 4-85)")
+        notes.add("w_k = β · s_rm · ε_sm = ${"%.3f".format(crack.wkMm)} mm (Eq 4-83)")
+        notes.add("Limit for exposure class ${crack.classNumber}: ${"%.2f".format(crack.limitMm)} mm (Table 4-12)")
         notes.add(
-            if (isAcceptable) {
-                "✓ Crack width ${"%.3f".format(wk)}mm ≤ limit ${limitingWidth}mm — OK"
+            if (crack.withinLimit) {
+                "✓ w_k ${"%.3f".format(crack.wkMm)} mm ≤ ${"%.2f".format(crack.limitMm)} mm — OK"
             } else {
-                "✗ Crack width ${"%.3f".format(wk)}mm > limit ${limitingWidth}mm — NOT OK"
+                "✗ w_k ${"%.3f".format(crack.wkMm)} mm > ${"%.2f".format(crack.limitMm)} mm — NOT OK"
             }
         )
 
         return CrackWidthResult(
-            crackWidth = wk,
-            meanStrain = meanStrain,
-            effectiveModularRatio = es / 30000.0, // assuming Ec for reference
+            crackWidth = crack.wkMm,
+            meanStrain = crack.epsilonSm,
+            effectiveModularRatio = n,
             steelStress = steelStress,
             barSpacing = barSpacing,
             coverToBarCenter = coverToBarCenter,
-            isAcceptable = isAcceptable,
-            limitingCrackWidth = limitingWidth,
-            notes = notes
+            isAcceptable = crack.withinLimit,
+            limitingCrackWidth = crack.limitMm,
+            notes = notes,
+            exposureClassNumber = crack.classNumber,
+            crackSpacingMm = crack.srmMm,
+            rhoR = crack.rhoR
         )
     }
 

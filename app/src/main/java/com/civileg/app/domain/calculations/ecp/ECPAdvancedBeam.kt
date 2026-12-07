@@ -62,7 +62,9 @@ class ECPAdvancedBeam {
         width: Double,        // mm
         depth: Double,        // mm
         inventory: RebarInventory?,
-        loadCombination: LoadCombination
+        loadCombination: LoadCombination,
+        /** Exposure class of Table 4-11. Null means none declared: the crack-width row is absent, not passed. */
+        exposureClass: EcpCrackWidth.ExposureClass? = null
     ): AdvancedBeamResult {
         // ── InputGuard (ADR-010) — ECP 203 ──
         InputGuard.positive("fcu", fcu)
@@ -112,7 +114,10 @@ class ECPAdvancedBeam {
         }
         
         // التحقق من عرض الشروخ (Crack Width)
-        val crackWidth = checkCrackWidth(flexureResult, fcu, maxMoment)
+        // A crack-width check is a serviceability check: it takes the moment at service load, not the factored one.
+        val crackWidth = checkCrackWidth(
+            flexureResult, fcu, beamType.getMaxMoment(deadLoad + liveLoad), width, depth, depth - 50.0, exposureClass
+        )
         
         // التحقق من طول التماسك (Development Length)
         val devLength = checkDevelopmentLength(flexureResult, fcu, fy)
@@ -169,7 +174,9 @@ class ECPAdvancedBeam {
         loadCombination: LoadCombination,
         /** Steel-centroid shift from a multi-row layout (mm); set by the function itself when it runs again. */
         dShiftMm: Double = 0.0,
-        fitPass: Int = 0
+        fitPass: Int = 0,
+        /** Exposure class of Table 4-11. Null means none declared: the crack-width row is absent, not passed. */
+        exposureClass: EcpCrackWidth.ExposureClass? = null
     ): AdvancedBeamResult {
         // ── InputGuard (ADR-010) — ECP 203 ──
         InputGuard.positive("fcu", fcu)
@@ -338,7 +345,9 @@ class ECPAdvancedBeam {
         }
 
         // ── التحقق من الشروخ ──
-        val crackWidth = checkCrackWidth(dummyFlexResult, fcu, maxMoment, d)
+        val crackWidth = checkCrackWidth(
+            dummyFlexResult, fcu, beamType.getMaxMoment(deadLoad + liveLoad), webWidth, totalDepth, d, exposureClass
+        )
         val devLength = checkDevelopmentLength(dummyFlexResult, fcu, fy)
 
         codeNotes.add(CodeReference.ECP.BEAM_FLEXURE)
@@ -394,7 +403,9 @@ class ECPAdvancedBeam {
         loadCombination: LoadCombination,
         /** Steel-centroid shift from a multi-row layout (mm); set by the function itself when it runs again. */
         dShiftMm: Double = 0.0,
-        fitPass: Int = 0
+        fitPass: Int = 0,
+        /** Exposure class of Table 4-11. Null means none declared: the crack-width row is absent, not passed. */
+        exposureClass: EcpCrackWidth.ExposureClass? = null
     ): AdvancedBeamResult {
         // ── InputGuard (ADR-010) — ECP 203 ──
         InputGuard.positive("fcu", fcu)
@@ -541,7 +552,9 @@ class ECPAdvancedBeam {
         val inventoryAnalysis = inventory?.let { inv ->
             analyzeBeamInventory(dummyFlexResult, span, inv)
         }
-        val crackWidth = checkCrackWidth(dummyFlexResult, fcu, maxMoment, d)
+        val crackWidth = checkCrackWidth(
+            dummyFlexResult, fcu, beamType.getMaxMoment(deadLoad + liveLoad), webWidth, totalDepth, d, exposureClass
+        )
         val devLength = checkDevelopmentLength(dummyFlexResult, fcu, fy)
 
         codeNotes.add(CodeReference.ECP.BEAM_FLEXURE)
@@ -782,7 +795,9 @@ class ECPAdvancedBeam {
         deadLoad: Double, liveLoad: Double,
         width: Double, depth: Double,
         inventory: RebarInventory?,
-        loadCombination: LoadCombination
+        loadCombination: LoadCombination,
+        /** Exposure class of Table 4-11. Null means none declared: the crack-width row is absent, not passed. */
+        exposureClass: EcpCrackWidth.ExposureClass? = null
     ): List<AdvancedBeamResult> {
         // ── InputGuard (ADR-010) — ECP 203 ──
         InputGuard.positive("fcu", fcu)
@@ -901,7 +916,10 @@ class ECPAdvancedBeam {
                 val inventoryAnalysis = inventory?.let { inv ->
                     analyzeBeamInventory(flexureResult, spanLength, inv)
                 }
-                val crackWidth = checkCrackWidth(flexureResult, fcu, redistributedMoment, d)
+                val serviceShare = if (totalLoad > 0.0) (deadLoad + liveLoad) / totalLoad else 0.0
+                val crackWidth = checkCrackWidth(
+                    flexureResult, fcu, redistributedMoment * serviceShare, width, depth, d, exposureClass
+                )
                 val devLength = checkDevelopmentLength(flexureResult, fcu, fy)
 
                 val codeNotes = mutableListOf<String>()
@@ -1185,12 +1203,10 @@ class ECPAdvancedBeam {
         // إيجاد المحور المحايد المتشقق من: b×x²/2 = n×As×(d-x)
         // b×x²/2 + n×As×x - n×As×d = 0
         // x = [-n×As + √((n×As)² + 2×b×n×As×d)] / b
-        val nAs = n * As
-        val discriminant = nAs * nAs + 2.0 * b * nAs * d
-        val x_cr = (-nAs + sqrt(discriminant)) / b  // mm
+        val cracked = crackedSection(b, d, As, n)
+        val x_cr = cracked.neutralAxisMm
 
-        // Icr = b×x³/3 + n×As×(d-x)²
-        val Icr = b * x_cr.pow(3) / 3.0 + nAs * (d - x_cr).pow(2)
+        val Icr = cracked.inertiaMm4
 
         // ── 3. عزم التشقق Mcr ──
         // Mcr = fr × Ig / yt
@@ -1321,27 +1337,74 @@ class ECPAdvancedBeam {
         )
     }
     
-    private fun checkCrackWidth(result: ReinforcementResult, fcu: Double, moment: Double, effectiveDepth: Double = 0.0): CrackWidthCheckResult {
-        // عرض الشروخ حسب ECP 203 البند 4-4 (مشابه لـ BS 8110 / EC2)
-        // wk = 3.3 × εm × acr
-        val d_eff = if (effectiveDepth > 0) effectiveDepth else (result.barDiameter * 50)
-        val fs = if (result.astProvided > 0) (moment * 1e6) / (result.astProvided * 0.85 * d_eff) else 0.0
-        val Es = 200000.0
-        val epsilon_m = fs / Es
+    /**
+     * ECP 203-2025, البند ٤-٣-٢: المعادلات (٤-٨٣) و(٤-٨٤) و(٤-٨٥) والجدول (٤-١٢), printed 4-67 to 4-70.
+     * The equations themselves live in [EcpCrackWidth]; this reads the section and hands it the quantities the
+     * print defines, f_s and f_sr being tension-steel stresses of the cracked section (printed 4-70).
+     * No exposure class declared means no limit from Table 4-12, so no result at all.
+     */
+    private fun checkCrackWidth(
+        result: ReinforcementResult,
+        fcu: Double,
+        serviceMomentKnm: Double,
+        width: Double,
+        depth: Double,
+        effectiveDepth: Double,
+        exposureClass: EcpCrackWidth.ExposureClass?
+    ): CrackWidthCheckResult? {
+        val exposure = exposureClass ?: return null
+        val b = width
+        val d = if (effectiveDepth > 0.0) effectiveDepth else depth - COVER
+        val As = result.astProvided
+        if (b <= 0.0 || d <= 0.0 || depth <= d || As <= 0.0 || result.barDiameter <= 0.0) return null
 
-        val acr = 40.0 + if (result.spacing > 0) result.spacing / 2.0 else 75.0
-        val crackWidth = 3.3 * epsilon_m * acr
+        val Ec = 4400.0 * sqrt(fcu)
+        val n = E_S / Ec
+        val cracked = crackedSection(b, d, As, n)
+        val lever = d - cracked.neutralAxisMm
+        if (lever <= 0.0) return null
 
-        val allowable = 0.30
+        val Ig = b * depth.pow(3) / 12.0
+        val fr = 0.62 * sqrt(fcu)
+        val Mcr = fr * Ig / (depth / 2.0)  // N.mm, the moment that causes the first crack
+
+        val fs = n * serviceMomentKnm * 1e6 * lever / cracked.inertiaMm4
+        val fsr = n * Mcr * lever / cracked.inertiaMm4
+
+        val crack = EcpCrackWidth.compute(
+            EcpCrackWidth.Section(
+                exposureClass = exposure,
+                barDiameterMm = result.barDiameter,
+                tensionSteelMm2 = As,
+                widthMm = b,
+                tensionFaceToSteelCentroidMm = depth - d,
+                serviceSteelStressMpa = fs,
+                firstCrackSteelStressMpa = fsr,
+                lesserDimensionMm = min(b, depth)
+            )
+        ) ?: return null
 
         return CrackWidthCheckResult(
-            calculatedWidth = crackWidth,
-            allowableWidth = allowable,
-            isSafe = crackWidth <= allowable,
-            codeReference = "ECP 203: Section 4-4 (Crack Width Control)"
+            calculatedWidth = crack.wkMm,
+            allowableWidth = crack.limitMm,
+            isSafe = crack.withinLimit,
+            codeReference = "ECP 203-2025 4-3-2, Eq 4-83 to 4-85, Table 4-12, exposure class ${crack.classNumber}",
+            exposureClassNumber = crack.classNumber,
+            crackSpacingMm = crack.srmMm,
+            meanStrain = crack.epsilonSm
         )
     }
-    
+
+    private data class CrackedSection(val neutralAxisMm: Double, val inertiaMm4: Double)
+
+    /** Cracked-section neutral axis and inertia: b·x²/2 = n·As·(d − x), Icr = b·x³/3 + n·As·(d − x)². */
+    private fun crackedSection(b: Double, d: Double, As: Double, n: Double): CrackedSection {
+        val nAs = n * As
+        val x = (-nAs + sqrt(nAs * nAs + 2.0 * b * nAs * d)) / b
+        val icr = b * x.pow(3) / 3.0 + nAs * (d - x).pow(2)
+        return CrackedSection(x, icr)
+    }
+
     private fun checkDevelopmentLength(result: ReinforcementResult, fcu: Double, fy: Double, availableLength: Double = 0.0): DevelopmentLengthCheckResult {
         // ECP 203-2025 البند ٤-٢-٥-٤-١، المعادلتان (٤-٦٦) و(٤-٦٧) والجداول ٤-٧ إلى ٤-٩: the shared RcDevelopmentLength.ecpTension.
         // Replaces fbd = 0.3*sqrt(fcu) (no gammaC, no beta, minimum 10 phi) which over-stated Ld.

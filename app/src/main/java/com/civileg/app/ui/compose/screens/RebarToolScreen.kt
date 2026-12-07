@@ -1,6 +1,7 @@
 package com.civileg.app.ui.compose.screens
 
 
+import com.civileg.app.domain.calculations.ecp.EcpCrackWidth
 import androidx.compose.foundation.background
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.semantics.Role
@@ -750,7 +751,10 @@ private fun CrackWidthTab(viewModel: RebarToolViewModel) {
     var barDiameter by remember { mutableStateOf("16") }
     var barSpacing by remember { mutableStateOf("150") }
     var coverToCenter by remember { mutableStateOf("50") }
-    var limitingWidth by remember { mutableStateOf("0.3") }
+    var fcu by remember { mutableStateOf("30") }
+    var stripWidth by remember { mutableStateOf("1000") }
+    var effDepth by remember { mutableStateOf("200") }
+    var exposureClass by remember { mutableStateOf<EcpCrackWidth.ExposureClass?>(null) }
     val result by viewModel.crackResult.collectAsState()
 
     Column(
@@ -763,7 +767,7 @@ private fun CrackWidthTab(viewModel: RebarToolViewModel) {
         Card(shape = RoundedCornerShape(16.dp), elevation = CardDefaults.cardElevation(2.dp)) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 AppText(stringResource(R.string.rebar_crack_title), fontWeight = FontWeight.Bold)
-                AppText("wk = 3.4 × εm × acr", fontSize = 13.sp,
+                AppText("wk = β · s_rm · ε_sm — ECP 203-2025, Eq 4-83 to 4-85, Table 4-12", fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium)
                 Spacer(Modifier.height(4.dp))
 
@@ -771,13 +775,16 @@ private fun CrackWidthTab(viewModel: RebarToolViewModel) {
                 InputField(stringResource(R.string.rebar_dia_label), barDiameter, { barDiameter = it })
                 InputField(stringResource(R.string.rebar_bar_spacing_label), barSpacing, { barSpacing = it })
                 InputField(stringResource(R.string.rebar_cover_center), coverToCenter, { coverToCenter = it })
+                InputField("fcu (MPa)", fcu, { fcu = it })
+                InputField("Strip width (mm)", stripWidth, { stripWidth = it })
+                InputField("Effective depth d (mm)", effDepth, { effDepth = it })
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AppText(stringResource(R.string.rebar_limiting_wk), modifier = Modifier.align(Alignment.CenterVertically))
-                    listOf("0.2", "0.3", "0.4").forEach { w ->
+                    AppText("Exposure", modifier = Modifier.align(Alignment.CenterVertically))
+                    EcpCrackWidth.ExposureClass.entries.forEach { c ->
                         FilterChip(
-                            selected = limitingWidth == w, onClick = { limitingWidth = w },
-                            label = { AppText("$w mm") }
+                            selected = exposureClass == c, onClick = { exposureClass = c },
+                            label = { AppText("${c.number} · ${"%.2f".format(c.limitMm)}") }
                         )
                     }
                 }
@@ -790,7 +797,10 @@ private fun CrackWidthTab(viewModel: RebarToolViewModel) {
                             barDiameter.toDoubleOrNull() ?: return@AppButton,
                             barSpacing.toDoubleOrNull() ?: return@AppButton,
                             coverToCenter.toDoubleOrNull() ?: return@AppButton,
-                            limitingWidth.toDoubleOrNull() ?: return@AppButton
+                            fcu.toDoubleOrNull() ?: return@AppButton,
+                            stripWidth.toDoubleOrNull() ?: return@AppButton,
+                            effDepth.toDoubleOrNull() ?: return@AppButton,
+                            exposureClass
                         )
                     },
                     modifier = Modifier.fillMaxWidth()
@@ -826,8 +836,10 @@ private fun CrackWidthTab(viewModel: RebarToolViewModel) {
                             color = if (r.isAcceptable) Color(0xFF2E7D32) else Color(0xFFD32F2F)
                         )
                     }
+                    r.exposureClassNumber?.let { ResultRow("Exposure class", "Class $it (Table 4-11)") }
                     ResultRow(stringResource(R.string.status), if (r.isAcceptable) stringResource(R.string.pile_ok) else "EXCEEDS LIMIT")
-                    ResultRow(stringResource(R.string.rebar_limiting_wk), "${r.limitingCrackWidth} mm")
+                    ResultRow(stringResource(R.string.rebar_limiting_wk), "${"%.2f".format(r.limitingCrackWidth)} mm (Table 4-12)")
+                    ResultRow("s_rm (Eq 4-84)", "${"%.1f".format(r.crackSpacingMm)} mm")
                     ResultRow(stringResource(R.string.rebar_mean_strain), "${"%.6f".format(r.meanStrain)}")
                     ResultRow(stringResource(R.string.rebar_steel_stress), "${"%.1f".format(r.steelStress)} N/mm²")
                     ResultRow(stringResource(R.string.rebar_bar_spacing_label), "${"%.0f".format(r.barSpacing)} mm")

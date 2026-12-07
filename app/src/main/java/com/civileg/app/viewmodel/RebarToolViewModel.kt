@@ -1,6 +1,7 @@
 package com.civileg.app.viewmodel
 
 
+import com.civileg.app.domain.calculations.ecp.EcpCrackWidth
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
@@ -279,20 +280,31 @@ class RebarToolViewModel : ViewModel() {
         barDiameter: Double,
         barSpacing: Double,
         coverToBarCenter: Double,
-        limitingWidth: Double
+        fcu: Double,
+        widthMm: Double,
+        effectiveDepthMm: Double,
+        exposureClass: EcpCrackWidth.ExposureClass?
     ) {
+        if (exposureClass == null) {
+            // The Table 4-12 limit comes from the class, so with no class there is no verdict to give.
+            _crackResult.value = null
+            _errorMessage.value = "Select the exposure class (ECP 203-2025 Table 4-11) / اختر فئة التعرض"
+            return
+        }
         _isLoading.value = true
         _errorMessage.value = null
         try {
             InputGuard.nonNegative("steelStress", steelStress)
             InputGuard.positive("barDiameter", barDiameter)
             InputGuard.positive("barSpacing", barSpacing)
-            InputGuard.nonNegative("coverToBarCenter", coverToBarCenter)
-            InputGuard.positive("limitingWidth", limitingWidth)
+            InputGuard.positive("coverToBarCenter", coverToBarCenter)
+            InputGuard.positive("fcu", fcu)
+            InputGuard.positive("widthMm", widthMm)
+            InputGuard.positive("effectiveDepthMm", effectiveDepthMm)
 
             _crackResult.value = RebarCalculator.crackWidth(
                 steelStress, barDiameter, barSpacing, coverToBarCenter,
-                limitingWidth = limitingWidth
+                fcu, widthMm, effectiveDepthMm, exposureClass
             )
         } catch (e: IllegalArgumentException) {
             _errorMessage.value = "Invalid input / مدخلات غير صالحة: ${e.message}"
