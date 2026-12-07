@@ -284,10 +284,10 @@ class ECPStaircaseTest {
         val row = stair.designStaircase(defaultInput(fy = 420.0))
             .safetyChecks.single { it.name.startsWith("Flexure") }
         assertEquals(0.186 / 1.5, row.limit, 1e-9)
-        // fy=360: interpolated between 350 (0.196) and 400 (0.189) → 0.1946
+        // fy=360: the next higher grade's row is 400 → Rmax 0.189, no interpolation
         val row360 = stair.designStaircase(defaultInput(fy = 360.0))
             .safetyChecks.single { it.name.startsWith("Flexure") }
-        assertEquals((0.196 + (0.189 - 0.196) * 10.0 / 50.0) / 1.5, row360.limit, 1e-9)
+        assertEquals(0.189 / 1.5, row360.limit, 1e-9)
     }
 
     @Test

@@ -5,7 +5,10 @@ package com.civileg.app.domain.calculations.ecp
  * Table 4-1 is printed with three columns by steel yield stress fy: c_max/d, Rmax and mu_max (as a fraction of fcu).
  * The printed columns are the source for the design values here: Eq 4-4 gives Mu,max = Rmax fcu b d^2 / gamma_c, so the
  * capacity coefficient is Rmax / gamma_c, and mu_max is read off the same row (Eq 4-5).
- * fy between tabulated rows is interpolated linearly (an interpolation, not a tabulated value). Outside 240..700 N/mm2 the end rows are used.
+ * fy between tabulated rows takes the next HIGHER tabulated grade, whose value is the lower one and therefore the
+ * conservative one. The printed table carries no note on grades between rows (printed 4-6: its only footnote attaches
+ * to the steel-grade column and points to the yield/proof-stress tables in Chapter Two), so interpolation is not
+ * prescribed and the step is the honest default. Below 240 N/mm2 the 240 row is used; above 700 the 700 row.
  * Replaces the balanced-strain K with the 0.9 factor, which allowed about 45% more moment than the code (fcu 25, fy 360: 0.186 vs 0.130).
  */
 object ECP2025FlexureLimits {
@@ -26,29 +29,20 @@ object ECP2025FlexureLimits {
         Row(700.0, 0.33, 0.155, 1.96e-4)
     )
 
-    private fun interpolate(fy: Double, pick: (Row) -> Double): Double {
-        val t = TABLE_4_1
-        if (fy <= t.first().fy) return pick(t.first())
-        if (fy >= t.last().fy) return pick(t.last())
-        val i = t.indexOfLast { it.fy <= fy }
-        val r0 = t[i]
-        val r1 = t[i + 1]
-        val v0 = pick(r0)
-        val v1 = pick(r1)
-        return v0 + (v1 - v0) * (fy - r0.fy) / (r1.fy - r0.fy)
-    }
+    /** The row of the next higher tabulated grade; a grade above 700 takes the 700 row. */
+    private fun rowFor(fy: Double): Row = TABLE_4_1.firstOrNull { fy <= it.fy } ?: TABLE_4_1.last()
 
     /** Printed c_max/d of Table 4-1. */
-    fun cMaxOverD(fy: Double): Double = interpolate(fy) { it.cMaxOverD }
+    fun cMaxOverD(fy: Double): Double = rowFor(fy).cMaxOverD
 
     /** Printed Rmax of Table 4-1. */
-    fun rMax(fy: Double): Double = interpolate(fy) { it.rMax }
+    fun rMax(fy: Double): Double = rowFor(fy).rMax
 
     /** K,max = Rmax / gamma_c with K = Mu / (fcu b d^2), Eq 4-4. */
     fun kMax(fy: Double): Double = rMax(fy) / GAMMA_C
 
     /** Printed mu_max of Table 4-1 (Eq 4-5), as a steel ratio: mu_max = (printed coefficient) x fcu. */
-    fun muMax(fcu: Double, fy: Double): Double = interpolate(fy) { it.muMaxPerFcu } * fcu
+    fun muMax(fcu: Double, fy: Double): Double = rowFor(fy).muMaxPerFcu * fcu
 
     // ---- Cross-check only. The two columns rebuilt from c_max/d and the 0.8 c block. Not used for design. ----
 
