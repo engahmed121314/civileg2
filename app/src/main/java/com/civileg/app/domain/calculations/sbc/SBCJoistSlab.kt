@@ -42,7 +42,8 @@ class SBCJoistSlab : HordiSlabDesign {
         // SBC 304 §9.8.1.4: clear spacing between ribs <= 750 mm
         private const val MAX_CLEAR_SPACING = 750.0
 
-        // Cover to reinforcement (mm) — SBC 304-4.4.1
+        // Table 20.6.1.3.1, printed 165: not exposed to weather or in contact with ground, slabs,
+        // joists and walls, Dia 36 and smaller - 20 mm.
         private const val MIN_COVER = 20.0
 
         // Assumed half-bar-diameter for effective depth (mm)

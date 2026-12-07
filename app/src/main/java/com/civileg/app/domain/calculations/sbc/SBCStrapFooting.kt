@@ -16,7 +16,7 @@ import kotlin.math.sqrt
  * - تحقق InputGuard لكل المدخلات قبل الحساب (ADR-010)
  * - مرجع SBC 304 البند 13 (القواعد)
  * - معاملات تحميل سعودية: 1.2D + 1.6L (SBC 304 §9.2)
- * - غطاء خرساني أكبر في البيئات المالحة (75 مم)
+ * - غطاء 75 مم للخرسانة المصبوبة على التربة (SBC 304-CR-18 جدول 20.6.1.3.1، ص 165)
  */
 class SBCStrapFooting : StrapFootingDesign {
 
@@ -26,9 +26,11 @@ class SBCStrapFooting : StrapFootingDesign {
         private const val LF_DEAD = 1.4
         private const val LF_LIVE = 1.7
 
-        // SBC 304 §4: الغطاء الخرساني
-        private const val SBC_COVER_CORROSIVE = 75.0  // mm — البيئة المالحة (السعودية)
-        private const val SBC_COVER_NORMAL = 50.0     // mm — عادي
+        // SBC 304-CR-18 Table 20.6.1.3.1, printed 165: 75 mm cast against and permanently in contact with ground, all
+        // members and all reinforcement. The table prints no saline, severe or coastal row and no 65 mm anywhere; its
+        // other rows give 50 mm and 40 mm for exposed faces by bar size. A strap footing is cast against ground, so the
+        // 75 is the row that selects it, and the cover the design actually ran on is the input the engine received.
+        private const val SBC_COVER_CAST_AGAINST_GROUND = 75.0  // mm
         private const val SBC_MIN_THICKNESS = 300.0   // mm — أقل سماكة للقاعدة
     }
 
@@ -86,7 +88,7 @@ class SBCStrapFooting : StrapFootingDesign {
         notes.add("SBC 304 §13: Strap Footing Design")
         notes.add(CodeReference.SBC.FOOTING_BEARING)
         notes.add(CodeReference.SBC.FOOTING_REINFORCEMENT)
-        notes.add("Cover: ${SBC_COVER_CORROSIVE}mm (بيئة مالحة) / ${SBC_COVER_NORMAL}mm (عادي)")
+        notes.add("Cover: ${SBC_COVER_CAST_AGAINST_GROUND} mm for concrete cast against and permanently in contact with ground (SBC 304-CR-18 Table 20.6.1.3.1, printed 165); the design ran on the cover input, printed above")
         notes.add("Min thickness: ${SBC_MIN_THICKNESS}mm")
 
         return result.copy(codeNotes = notes)

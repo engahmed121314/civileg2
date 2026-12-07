@@ -26,7 +26,12 @@ class SBCTank : TankDesign {
         private const val PHI_SHEAR = 0.75
         private const val GAMMA_W = 9.81
         private const val CONCRETE_DENSITY = 25.0
-        private const val MIN_COVER = 50.0
+        // No printed cover applies: SBC 304-CR-18 1.4.8 excludes tanks and reservoirs from the code,
+        // and Table 20.6.1.3.1 (printed 165) has no liquid-face row. Its nearest rows are 75 mm cast
+        // against and permanently in contact with ground, and 50 mm exposed to weather or in contact
+        // with ground with Dia 18 through Dia 50 bars. 50 mm here is this app's working assumption for
+        // the water face, not a code value.
+        private const val MIN_COVER = 50.0   // mm - app assumption for the water face; no printed source
         private const val MIN_WALL_THICKNESS = 200.0
         private const val MIN_BASE_THICKNESS = 250.0
         private const val CRACK_WIDTH_LIMIT = 0.25
@@ -157,7 +162,7 @@ class SBCTank : TankDesign {
             },
             recommendations = listOf(
                 "Use water-stop at all construction joints",
-                "Min cover: 50mm (water face)",
+                "Min cover: ${MIN_COVER.toInt()}mm (app assumption for the water face; SBC 304-CR-18 1.4.8 excludes tanks, so no printed cover applies - Table 20.6.1.3.1 gives 75 mm cast against ground and 50 mm exposed to weather, printed 165)",
                 "Wet curing minimum 7 days",
                 "Leak test required before backfill"
             ),

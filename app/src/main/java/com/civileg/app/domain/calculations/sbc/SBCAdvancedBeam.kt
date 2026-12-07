@@ -13,7 +13,11 @@ import kotlin.math.*
  *
  * SBC 304 مبني على ACI 318-19 مع تعديلات سعودية خاصة تتضمن:
  * - متطلبات المناطق الزلزالية (SBC 304 البند 21)
- * - متطلبات البيئة المالحة والتآكل (غطاء 50 مم للمناطق الساحلية)
+ * - الغطاء الخرساني (SBC 304-CR-18 جدول 20.6.1.3.1، مطبوع ص.165): 40 مم لعنصر غير مكشوف
+ *   (الكمرات والأعمدة والقواعد وروابط الشد)، و50 مم للمكشوف للجو أو الملامس للتربة بسيخ Dia 18 حتى
+ *   Dia 50، و40 مم في نفس الصف بسيخ Dia 16 وأصغر، و75 مم للصب على التربة وملامستها الدائمة. الجدول
+ *   لا يحمل بيئة «مالحة» ولا قيمة 65 مم؛ وتصنيف البيئة في الجدولين 19.3.1.1 و19.3.2.1 (مطبوع ص.155
+ *   و156) يضبط نسبة الماء/الأسمنت والمقاومة الدنيا ونوع الأسمنت، ولا يضبط الغطاء.
  * - أقل عرض للكمرات في المناطق الزلزالية (250 مم)
  * - تباعد الكانات الزلزالية (d/4 أو 100 مم)
  * - نسب تسليح أدنى مختلفة للمناطق الزلزالية
@@ -37,8 +41,11 @@ class SBCAdvancedBeam {
         private const val PHI_FLEXURE = 0.9        // معامل الاختزال للانحناء - SBC 304 §9.3
         private const val PHI_SHEAR = 0.75         // معامل الاختزال للقص - SBC 304 §21.2
         private const val LAMBDA = 1.0             // عامل الوزن للخرسانة العادية - SBC 304 §19.2.4
-        private const val SBC_COVER_NORMAL = 40.0  // mm - الغطاء العادي - SBC 304 §7.7
-        private const val SBC_COVER_CORROSIVE = 50.0 // mm - غطاء البيئة المالحة (الساحلية)
+        // Table 20.6.1.3.1, printed 165: 40 mm is the not-exposed value for beams, and 50 mm is the
+        // exposed-to-weather value for Dia 18 through Dia 50 main bars (that row gives 40 mm for Dia 16
+        // and smaller, so 50 mm is conservative there). The table has no saline row and no 65 mm.
+        private const val SBC_COVER_NORMAL = 40.0  // mm - not exposed to weather, Table 20.6.1.3.1
+        private const val SBC_COVER_CORROSIVE = 50.0 // mm - exposed to weather, Dia 18 through Dia 50 bars
         private const val SBC_LONG_TERM_MULTIPLIER = 2.5  // معامل الانحراف طويل المدى للمناخ الحار
         private const val EPSILON_CU = 0.003       // إجهاد الخرسانة الأقصى - SBC 304 §22.2.2.1
         private const val EC_COEFFICIENT = 4700.0  // معامل مرونة الخرسانة - SBC 304 §19.2.2.1
@@ -113,10 +120,10 @@ class SBCAdvancedBeam {
         codeNotes.add("fc' = 0.8 × fcu = 0.8 × $fcu = ${"%.1f".format(fcPrime)} MPa (SBC 304 cube-to-cylinder)")
         codeNotes.add("Load Combination: ${loadCombination.description}")
 
-        // === تحديد الغطاء الخرساني حسب البيئة ===
+        // === الغطاء الخرساني حسب حالة التعرض (جدول 20.6.1.3.1، مطبوع ص.165) ===
         // البيئة التآكلية (كما السواحل) معلمة مستقلة عن نوع مجموعة التحميل
         val cover = if (isCorrosiveEnvironment) SBC_COVER_CORROSIVE else SBC_COVER_NORMAL
-        codeNotes.add("Concrete cover: ${cover.toInt()}mm ${if (isCorrosiveEnvironment) "(SBC 304 §7.7 - corrosive/coastal)" else "(SBC 304 §7.7 - normal)"}")
+        codeNotes.add("Concrete cover: ${cover.toInt()}mm ${if (isCorrosiveEnvironment) "(Table 20.6.1.3.1, printed 165 - exposed to weather or in contact with ground, Dia 18 through Dia 50 bars)" else "(Table 20.6.1.3.1, printed 165 - not exposed to weather)"}")
 
         // === حساب معاملات التحميل حسب SBC 304 (يتبع ACI 5.3) ===
         val totalFactor = loadCombination.getFactorForCode(DesignCode.SBC)
