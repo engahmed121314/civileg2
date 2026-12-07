@@ -45,7 +45,7 @@ internal object SBCPrecastSlab {
         warnings.add("Prestress is not credited: this is the reinforced-plank design, so the result does not describe a prestressed member and must not be read as one")
 
         if (slab.toppingThickness > 0.0) {
-            missing.add("Topping ${f(slab.toppingThickness, 0)} mm is excluded from the resisting section: the composite interface horizontal shear and the surface roughness requirement are not implemented (PCI Design Handbook), so composite action is NOT ASSESSED")
+            missing.add("Topping ${f(slab.toppingThickness, 0)} mm is excluded from the resisting section: the composite interface horizontal shear and the surface roughness requirement are not implemented (PCI Design Handbook), so no composite action is taken and that interface check does not run here")
             warnings.add("The ${f(slab.toppingThickness, 0)} mm topping is treated as superimposed load only, not as part of the section")
         }
 
@@ -65,8 +65,8 @@ internal object SBCPrecastSlab {
         val hMin = SbcSolidSlab.hMinOneWaySimple(lMm, fy)
         val deflection = SBCSlabCommon.deflectionResult(false, h, hMin, "Table 7.3.1.1 minimum h = ${f(hMin, 0)} mm for l = ${f(span, 2)} m, provided ${f(h, 0)} mm")
         missing.add("Deflection: 24.2 is not implemented; the Table 7.3.1.1 minimum thickness is reported, not a deflection")
-        missing.add("Lifting and handling: the stresses at stripping and erection (16.2.3, with the PCI Design Handbook dynamic factors) are NOT ASSESSED; a precast plank can be governed by them")
-        missing.add("Strand development (25.4.8.1) and the stresses at transfer (24.5.3) are NOT ASSESSED: no strand data and no transfer strength are entered")
+        missing.add("Lifting and handling: the stresses at stripping and erection (16.2.3, with the PCI Design Handbook dynamic factors) are not computed on this page; a precast plank can be governed by them, and the check needs the lifting points and the stripping strength")
+        missing.add("Strand development (25.4.8.1) and the stresses at transfer (24.5.3) do not run on this page: no strand data and no transfer strength are entered")
 
         SBCSlabCommon.selfWeightWarning(dead, h + slab.toppingThickness)?.let { warnings.add(it) }
 
