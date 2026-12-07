@@ -1631,7 +1631,8 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
     var boltDiameter by remember { mutableStateOf("20") }
     var numBolts by remember { mutableStateOf("4") }
     var boltSpacing by remember { mutableStateOf("75") }
-    var edgeDistance by remember { mutableStateOf("40") }
+    // Empty on purpose: a prefilled end distance is a number the engineer never entered.
+    var edgeDistance by remember { mutableStateOf("") }
     var appliedShear by remember { mutableStateOf("100") }
     var appliedTension by remember { mutableStateOf("0") }
     var expandedBoltGrade by remember { mutableStateOf(false) }
@@ -2021,6 +2022,12 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.2f))) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         AppText(stringResource(R.string.steel_bolted_results), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.tertiary)
+                        if (res.refusal != null) {
+                            // No end distance means no bearing capacity: the reason prints alone, with no capacity
+                            // and no verdict beside it.
+                            AppText(stringResource(R.string.steel_design_refused), fontWeight = FontWeight.Bold, color = Color.Red)
+                            AppTextBlock(res.refusal, fontSize = AppFontSize.Caption, color = Color.Red)
+                        } else {
                         ResultRow(stringResource(R.string.steel_total_capacity), "${String.format("%.1f", res.controllingCapacity)} kN")
                         ResultRow(stringResource(R.string.steel_utilization_ratio), "${(res.utilizationRatio * 100).toInt()}%")
                         AppText(if (res.isSafe) stringResource(R.string.steel_status_safe) else stringResource(R.string.steel_status_unsafe), fontWeight = FontWeight.Bold, color = if (res.isSafe) Color(0xFFEF6C00) else Color.Red)
@@ -2109,6 +2116,7 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                             containerOverride = MaterialTheme.colorScheme.tertiary,
                             contentOverride = onColorFor(MaterialTheme.colorScheme.tertiary)
                         )
+                        }
                     }
                 }
             }
