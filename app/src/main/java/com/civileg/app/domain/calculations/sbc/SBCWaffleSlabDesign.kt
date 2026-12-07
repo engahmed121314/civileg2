@@ -28,7 +28,7 @@ class SBCWaffleSlabDesign : WaffleSlabDesign {
             isSafe = false, utilizationRatio = 0.0, assessed = false, utilizationIsFailureMarker = true,
             safetyChecks = r.geometryChecks.map { SafetyCheckItem(it.name + " (" + it.source + ")", it.actual, it.limit, it.unit, it.passed) },
             warnings = listOf("Checks run: geometry limits and topping temperature steel. Support case " + input.supportCase.name + ": panel analysis, punching, serviceability and fabrication schedule are not produced on this path"),
-            codeNotes = listOf(r.referenceLabel) + r.notes + listOf("Topping temperature minimum only: ${r.toppingTemperatureMinimumMm2PerM} mm2/m; maximum spacing ${r.toppingTemperatureMaxSpacingMm} mm. No mesh selection or quantities.")
+            codeNotes = listOf(r.referenceLabel) + r.notes + listOf("Topping temperature minimum only: ${r.toppingMinMm2PerM} mm2/m; maximum spacing ${r.toppingMaxSpacingMm} mm. No mesh selection or quantities.")
         )
     }
 

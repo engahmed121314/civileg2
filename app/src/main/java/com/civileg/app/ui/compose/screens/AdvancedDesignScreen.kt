@@ -1894,8 +1894,10 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
             review.geometryChecks.forEach { check ->
                 ResultRow(check.name + " (" + check.source + ")", "${fmt(check.actual)} / ${fmt(check.limit)} ${check.unit}: ${if (check.passed) "PASS" else "FAIL"}")
             }
-            ResultRow("Topping temperature minimum only (24.4.3.2)", "${fmt(review.toppingTemperatureMinimumMm2PerM)} mm²/m")
-            ResultRow("Temperature spacing maximum (24.4.3.3)", "${fmt(review.toppingTemperatureMaxSpacingMm)} mm")
+            // A refused review returned above, so these two are computed here; the accessors say so rather than
+            // printing a placeholder for a number that does not exist.
+            ResultRow("Topping temperature minimum only (24.4.3.2)", "${fmt(review.toppingMinMm2PerM)} mm²/m")
+            ResultRow("Temperature spacing maximum (24.4.3.3)", "${fmt(review.toppingMaxSpacingMm)} mm")
         } }
         item { ResultCard("Adopted positive-moment web section") {
             val section = review.section
