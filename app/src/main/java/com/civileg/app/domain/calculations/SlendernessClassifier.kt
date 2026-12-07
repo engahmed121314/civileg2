@@ -71,9 +71,30 @@ object SlendernessClassifier {
         code: DesignCode
     ): SlendernessCheck {
         fun no(r: SlendernessReason) = SlendernessCheck(m.id, assessed = false, reason = r, bracing = bracing)
-        if (code != DesignCode.ECP) return no(SlendernessReason.EcpOnly)
         val s = m.concreteSection
         if (m.materialType != FrameMaterialType.Concrete || s == null) return no(SlendernessReason.NotConcrete)
+        // SBC 304 6.2.5 is its own criterion, so this classifier answers it instead of leaving the card to say nothing was
+        // assessed while the designer applied a limit of its own. One answer, computed in one place.
+        if (code == DesignCode.SBC) {
+            val lenMm = m.getLength(nodes) * 1000.0
+            if (lenMm <= 0.0 || s.depth <= 0.0) return no(SlendernessReason.NoGeometry)
+            val decision = SbcSlenderness.decide(
+                braced = bracing == ColumnBracing.Braced,
+                ends = envelope?.endForceSets.orEmpty().groupBy { it.combinationName }.mapNotNull { (combo, ends) ->
+                    val mi = ends.firstOrNull { !it.atEndJ } ?: return@mapNotNull null
+                    val mj = ends.firstOrNull { it.atEndJ } ?: return@mapNotNull null
+                    SbcEndMoments(combo, mi.momentKnM, mj.momentKnM)
+                }
+            ) ?: return no(SlendernessReason.EndRatioUndefined)
+            val lambda = lenMm / (s.depth / sqrt(12.0))
+            return SlendernessCheck(
+                memberId = m.id, assessed = true, bracing = bracing,
+                hoMm = lenMm, heMm = lenMm, tMm = s.depth, lambda = lambda,
+                shortLimit = decision.limit, maxLimit = decision.limit,
+                slendernessClass = if (lambda <= decision.limit + 1e-9) SlendernessClass.Short else SlendernessClass.Slender
+            )
+        }
+        if (code != DesignCode.ECP) return no(SlendernessReason.EcpOnly)
         val type = MemberTypeClassifier.classify(m, nodes, members, envelope, code)
         if (type.kind == MemberKind.Wall) return no(SlendernessReason.Wall)
         val exempt = type.treatedAsFlexural
