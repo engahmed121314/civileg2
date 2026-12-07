@@ -111,12 +111,13 @@ class SteelConnectionDesign {
         // (معامل الاحتكاك μ مضروب في معامل الثبات Du)
         private const val DU_SLIP_FACTOR = 1.13  // Du = 1.13 for standard holes
 
-        // ===================== جدول معاملات الاحتكاك للوصلات الانزلاقية =====================
-        // حسب AISC 360 الجدول J3.8 - معامل الاحتكاك (μ)
+        // ===================== معاملات الاحتكاك للوصلات الانزلاقية =====================
+        // AISC 360-10 §J3.8, printed page 16.1-126: the coefficients are printed in the provision text, which
+        // states Class A and Class B only. Class A 0.30, Class B 0.50. A class the provision does not state has
+        // no coefficient here: calculateSlipCriticalCapacity returns null and the design refuses.
         private val FRICTION_COEFFICIENTS = mapOf(
-            "CLASS_A" to 0.35,   // سطح فولاذي نظيف (طريقة الشد بالزيت)
-            "CLASS_B" to 0.50,   // سطح فولاذي منزوع الصدأ (طريقة الشد بالرمل)
-            "CLASS_C" to 0.40    // سطح فولاذي مُعالج بالجلفنة
+            "CLASS_A" to 0.30,   // سطح فولاذي نظيف (mill scale / Class A coatings)
+            "CLASS_B" to 0.50    // سطح فولاذي منزوع الصدأ بالرمل (blast-cleaned)
         )
 
         // ===================== جدول أقطار المسامير القياسية (مم) =====================

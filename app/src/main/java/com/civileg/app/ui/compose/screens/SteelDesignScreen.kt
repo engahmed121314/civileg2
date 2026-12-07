@@ -1705,12 +1705,11 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                                         textStyle = MaterialTheme.typography.bodySmall
                                     )
                                     ExposedDropdownMenu(expanded = frictionClassExpanded, onDismissRequest = { frictionClassExpanded = false }) {
-                                        listOf("CLASS_A", "CLASS_B", "CLASS_C").forEach { cls ->
+                                        listOf("CLASS_A", "CLASS_B").forEach { cls ->
                                             DropdownMenuItem(
                                                 text = { AppText(when (cls) {
                                                     "CLASS_A" -> "الفئة أ (سطح نظيف)"
                                                     "CLASS_B" -> "الفئة ب (رملي / منزوع الصدأ)"
-                                                    "CLASS_C" -> "الفئة ج (مجلفن)"
                                                     else -> cls
                                                 }) },
                                                 onClick = { frictionClass = cls; frictionClassExpanded = false }
