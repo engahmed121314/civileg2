@@ -286,8 +286,12 @@ class ECPTank : TankDesign {
         val maxMoment = GAMMA_W * hW * hW * hW / 6.0      // kN.m/m working
         val maxShear = GAMMA_W * hW * hW / 2.0            // kN/m working
         val Mu = maxMoment * LOAD_FACTOR_RECT
-        val des = designWaterFlexure(Mu * 1e6, fcu, fy, wallThickness, cover)
+        val des = designWaterFlexure(Mu * 1e6, fcu, fy, wallThickness, cover) { d ->
+            tankWallVerticalMin(d, wallThickness, fy).area
+        }
         val d = des.d
+        val verticalFloor = tankWallVerticalMin(d, wallThickness, fy)
+        val horizontalFloor = tankWallHorizontalMin(wallThickness, fy)
         val K_bal = ECP2025FlexureLimits.kMax(fy)   // ECP 203-2025 Table 4-1
         if (des.K > K_bal) warnList += Warn("المقطع مفرط التسليح - يُنصح بزيادة سمك الجدار", "Section is over-reinforced - increase wall thickness")
         if (!betaCrTabulated(fy)) warnList += Warn("fy = ${fy.toInt()} ليس في جداول βcr (240/350/420): التسليح استرشادي (بدون ضبط الشروخ) ولا يُعتمد", "fy = ${fy.toInt()} is not in the beta_cr tables (240/350/420): reinforcement is indicative (no crack control) and not for approval")
@@ -300,7 +304,7 @@ class ECPTank : TankDesign {
         val barsPerMeter = ceil(1000.0 / spacing).toInt()
 
         // Horizontal steel, each face: rho_min*b*t
-        val asHorizontal = max(des.rhoMin * b * wallThickness, 5.0 * PI * 10.0 * 10.0 / 4.0)  // >= 5Φ10/m secondary steel (the tank design notes)
+        val asHorizontal = max(horizontalFloor.area, 5.0 * PI * 10.0 * 10.0 / 4.0)  // >= 5Φ10/m secondary steel (the tank design notes)
         val (hBarDia, hSpacing) = selectBarsSafeECP(asHorizontal)
         val hBarsPerMeter = ceil(1000.0 / hSpacing).toInt()
 
@@ -327,16 +331,19 @@ class ECPTank : TankDesign {
         ))
 
         val rho = asProvided / (b * wallThickness)
+        val rhoFloor = verticalFloor.area / (b * wallThickness)
         safetyChecks.add(TankSafetyCheck(
-            "Wall Reinforcement Ratio", rho * 100.0, des.rhoMin * 100.0, "%",
-            rho >= des.rhoMin - 1e-9, "ECP 203-2025: ρmin = 0.15% (t<200) to 0.30% (t≥600) of b·t per face", direction = CheckDirection.MINIMUM
+            "Wall Reinforcement Ratio", rho * 100.0, rhoFloor * 100.0, "%",
+            rho >= rhoFloor - 1e-9, "ECP 203-2025: the governing minimum is the " + verticalFloor.rule, direction = CheckDirection.MINIMUM
         ))
 
         codeNotes.add(CodeReference.ECP.TANK_HYDROSTATIC)
         codeNotes.add("Wall: cantilever, M = γw·h³/6, Mu = 1.4·M (the tank design notes; factor ECP 203-2025 Eq 3-3)")
         codeNotes.add("As = Mu/(βcr·fy/γs·z), βcr = ${"%.2f".format(des.beta)} (ECP 203-2025 Table 4-14/4-15); cover ${cover.toInt()} mm (Table 21-2 over Table 4-13)")
+        codeNotes.add("Vertical minimum " + "%.0f".format(verticalFloor.area) + " mm2/m governed by the " + verticalFloor.rule)
+        codeNotes.add("Horizontal minimum " + "%.0f".format(horizontalFloor.area) + " mm2/m governed by the " + horizontalFloor.rule)
         codeNotes.add("Vertical: ${barsPerMeter}Ø${barDiameter.toInt()} @ ${spacing.toInt()}mm")
-        codeNotes.add("Horizontal (each face, ρmin·b·t): ${hBarsPerMeter}Ø${hBarDia.toInt()} @ ${hSpacing.toInt()}mm")
+        codeNotes.add("Horizontal (each face): ${hBarsPerMeter}Ø${hBarDia.toInt()} @ ${hSpacing.toInt()}mm")
 
         return ReinforcementResult(
             astRequired = asRequired,
@@ -345,7 +352,7 @@ class ECPTank : TankDesign {
             numberOfBars = barsPerMeter,
             tiesDiameter = hBarDia,
             tiesSpacing = hSpacing,
-            isSafe = shearCheck && crackSafe && rho >= des.rhoMin - 1e-9,
+            isSafe = shearCheck && crackSafe && rho >= rhoFloor - 1e-9,
             utilizationRatio = asRequired / asProvided,
             spacing = spacing,
             warnings = warnList.map { it.display },
@@ -392,11 +399,11 @@ class ECPTank : TankDesign {
         }
         var asVerticalRequired = Mu_Nmm / (fs * leverArm)
 
-        // الحد الأدنى
-        val rhoMin = minRhoTension(fy)
-        val asMin = rhoMin * b * wallThickness
-        asHoopRequired = max(asHoopRequired, asMin)
-        asVerticalRequired = max(asVerticalRequired, asMin * 0.6)
+        // الحد الأدنى - the hoop is wholly in tension and the vertical is the bending direction, so they take different rows
+        val hoopFloor = tankWallHoopMin(wallThickness, fy)
+        val vertFloor = tankWallVerticalMin(d, wallThickness, fy)
+        asHoopRequired = max(asHoopRequired, hoopFloor.area)
+        asVerticalRequired = max(asVerticalRequired, vertFloor.area)
 
         // اختيار الأسياخ الحلقية
         val (hoopBarDia, hoopSpacing) = selectBarsSafeECP(asHoopRequired)
@@ -417,6 +424,8 @@ class ECPTank : TankDesign {
         codeNotes.add(CodeReference.ECP.TANK_HYDROSTATIC)
         codeNotes.add("ECP 203-2025: hoop tension, loads per §3-2-1-1 Eq 3-3 note (printed 3-3); min steel printed 6-61; crack per Table 4-15 (printed 4-74)")
         codeNotes.add("Max Hoop Tension T = γw×H×R = ${String.format("%.1f", maxHoopTension)} kN/m")
+        codeNotes.add("Hoop minimum " + "%.0f".format(hoopFloor.area) + " mm2/m governed by the " + hoopFloor.rule)
+        codeNotes.add("Vertical minimum " + "%.0f".format(vertFloor.area) + " mm2/m governed by the " + vertFloor.rule)
         codeNotes.add("Hoop: ${hoopBarsPerMeter}Ø${hoopBarDia.toInt()} @ ${hoopSpacing.toInt()}mm")
         codeNotes.add("Vertical: ${vertBarsPerMeter}Ø${vertBarDia.toInt()} @ ${vertSpacing.toInt()}mm")
 
@@ -565,6 +574,62 @@ class ECPTank : TankDesign {
         return (rows.firstOrNull { it.first >= dia } ?: rows.last()).second
     }
 
+    /** One minimum-steel floor: the area per metre it demands and the rule that demands it, so the sheet can name the winner. */
+    internal class SteelFloor(val area: Double, val rule: String)
+
+    /**
+     * ECP 203-2025 Table 6-14 (printed 6-62), wholly-in-tension row: 0.80% for ordinary steel, 0.45% for high-strength.
+     * This is the row a circular wall's hoop falls under, because internal pressure puts it in pure tension.
+     */
+    internal fun rho614WhollyInTension(fy: Double): Double = if (fy <= 300.0) 0.0080 else 0.0045
+
+    /** Table 6-14 bending row, steel on the tension face: 0.25% / 0.18% / 0.15%. The clause also sets a 0.40% total. */
+    internal fun rho614BendingTensionFace(fy: Double): Double = when {
+        fy <= 300.0 -> 0.0025
+        fy <= 400.0 -> 0.0018
+        else -> 0.0015
+    }
+
+    /**
+     * Total vertical steel per metre in a tank wall, rectangular or circular. The greatest of:
+     *  - the water-retaining band, clause 4-3-2-4 (هـ-1), rhoMinSection3(t) of b.t;
+     *  - 0.50% of A_c,req as clause 6-2-5-6-1 prints it, the concrete area the design requires (b.d);
+     *  - 0.50% of b.t, the app's own conservative addition, kept because dropping it would reduce steel. Not a clause value;
+     *  - Table 6-14's bending row with the clause's 0.40% total floor.
+     * The greatest governs, and the rule that produced it travels with the number.
+     */
+    internal fun tankWallVerticalMin(d: Double, t: Double, fy: Double): SteelFloor {
+        val b = 1000.0
+        return listOf(
+            SteelFloor(rhoMinSection3(t) * b * t, "clause 4-3-2-4 (هـ-1) band, " + "%.3f".format(rhoMinSection3(t) * 100) + "% of b.t"),
+            SteelFloor(0.005 * b * d, "clause 6-2-5-6-1, 0.50% of A_c,req = b.d"),
+            SteelFloor(0.005 * b * t, "app addition, 0.50% of b.t (conservative, not a clause value)"),
+            SteelFloor(max(rho614BendingTensionFace(fy), 0.0040) * b * t, "Table 6-14 bending row with its 0.40% total")
+        ).maxBy { it.area }
+    }
+
+    /**
+     * Hoop steel of a circular wall under internal pressure: the section is wholly in tension, so Table 6-14's
+     * wholly-in-tension row applies, with the band and the same 0.50% floor under it. A_c,req in pure tension is b.t.
+     */
+    internal fun tankWallHoopMin(t: Double, fy: Double): SteelFloor {
+        val b = 1000.0
+        return listOf(
+            SteelFloor(rhoMinSection3(t) * b * t, "clause 4-3-2-4 (هـ-1) band"),
+            SteelFloor(rho614WhollyInTension(fy) * b * t, "Table 6-14 wholly-in-tension row, " + "%.2f".format(rho614WhollyInTension(fy) * 100) + "% of b.t"),
+            SteelFloor(0.005 * b * t, "clause 6-2-5-6-1, 0.50% of A_c,req = b.t in pure tension")
+        ).maxBy { it.area }
+    }
+
+    /** Horizontal steel each face: the band, or clause 6-2-5-6-2 (0.30% at fy 240, 0.25% at fy 350 and above). */
+    internal fun tankWallHorizontalMin(t: Double, fy: Double): SteelFloor {
+        val b = 1000.0
+        return listOf(
+            SteelFloor(rhoMinSection3(t) * b * t, "clause 4-3-2-4 (هـ-1) band"),
+            SteelFloor((if (fy <= 300.0) 0.0030 else 0.0025) * b * t, "clause 6-2-5-6-2")
+        ).maxBy { it.area }
+    }
+
     internal class FlexureDesign(
         val asRequired: Double, val dia: Double, val spacing: Double, val asProvided: Double,
         val d: Double, val beta: Double, val lever: Double, val K: Double, val rhoMin: Double, val minGoverned: Boolean
@@ -575,7 +640,11 @@ class ECPTank : TankDesign {
      * betaCr from ECP 203-2025 Tables 4-14/4-15), not less than rho_min * b * t (ECP 203-2025).
      * The bar diameter is chosen first because betaCr and d depend on it.
      */
-    internal fun designWaterFlexure(muNmm: Double, fcu: Double, fy: Double, t: Double, cover: Double): FlexureDesign {
+    internal fun designWaterFlexure(
+        muNmm: Double, fcu: Double, fy: Double, t: Double, cover: Double,
+        /** A minimum that depends on the effective depth, because the clause it comes from is a share of A_c,req. */
+        minAreaAt: (d: Double) -> Double = { 0.0 }
+    ): FlexureDesign {
         val b = 1000.0
         val fs = fy / GAMMA_S
         val rhoMin = rhoMinSection3(t)
@@ -588,7 +657,7 @@ class ECPTank : TankDesign {
             val z = if (0.25 - K / 0.893 > 0) d * (0.5 + sqrt(0.25 - K / 0.893)) else d * 0.7
             val beta = betaCr(dia, fy)
             val asFlex = muNmm / (beta * fs * z)
-            val asReq = max(asFlex, asMin)
+            val asReq = max(max(asFlex, asMin), minAreaAt(d))
             val area = PI * dia * dia / 4.0
             val n = max(5, ceil(asReq / area).toInt())
             val sp = (1000.0 / n).let { floor(it / 10.0) * 10.0 }
