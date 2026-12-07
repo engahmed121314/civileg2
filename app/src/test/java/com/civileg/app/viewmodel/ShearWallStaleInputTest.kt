@@ -84,8 +84,9 @@ class ShearWallPdfRowsTest {
     }
 
     @Test fun familyWithoutRowPrintsNoRow() {
-        // ECP ordinary wall: no ordinary-wall shear clause is implemented, so no Wall shear row exists,
-        // and nothing stands in for it - no placeholder and no status text.
+        // ECP ordinary wall: the print gives no shear strength clause for a reinforced ordinary wall
+        // (6-5-2 sets minimum steel only; the wall shear equation, 6-8-3-5, is the seismic rule), so no
+        // Wall shear row exists, and nothing stands in for it - no placeholder and no status text.
         val res = com.civileg.app.domain.calculations.ecp.ECPShearWall().designWall(ordinary)
         val rows = shearWallPdfResults(ShearWallUiState(designCode = "ECP"), res)
         assertFalse(rows.containsKey("Wall shear"))

@@ -170,7 +170,10 @@ class ECPShearWall : ShearWallDesign {
         val unassessed = mutableListOf<String>()
         if (flex == null) unassessed.add("Flexure capacity: " + flexReason)
         if (input.wallType == WallType.ORDINARY) {
-            unassessed.add("Wall shear capacity: the ordinary-wall shear clause is not defined (Eq 6-65 is the ductile-wall rule, 6-8-3-5)")
+            // ECP 203-2025 prints no shear strength clause for a reinforced ordinary wall: 6-5-2 sets
+            // minimum steel only, and the wall shear equation (6-8-3-5) is the seismic shear wall rule.
+            // No row is produced; this note is what says so.
+            unassessed.add("Wall shear capacity: ECP 203-2025 prints no shear strength clause for a reinforced ordinary wall; 6-5-2 gives minimum steel only and the wall shear equation (6-8-3-5) applies to seismic shear walls. No shear row is produced.")
         } else if (ws == null) {
             unassessed.add("Wall shear capacity (ECP Eq 6-65): effective depth d not entered (the code gives no wall d for qu = Q/(bw d), Eq 4-24)")
         } else {
