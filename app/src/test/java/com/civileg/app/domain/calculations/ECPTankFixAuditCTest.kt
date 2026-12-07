@@ -43,7 +43,7 @@ class ECPTankFixAuditCTest {
     fun circularWall_minSteel_isClause4327Item1PerFace() {
         // t = ceil25(max(4000/12, 200)) = 350: rho_min = 0.0015+0.0015*(150/400) = 0.0020625 -> 721.9 mm2/m per face,
         // 1443.8 mm2/m for the two faces. Hoop strength for fy=400 is 414.6 mm2/m, so the minimum governs.
-        val r = engine.calculateTank(6000.0, 6000.0, 4000.0, 3500.0, 35.0, 400.0, TankType.CIRCULAR_ELEVATED)
+        val r = engine.calculateTank(6000.0, 6000.0, 4000.0, 3500.0, 35.0, 400.0, TankType.CIRCULAR_GROUND)
         assertTrue("asRequired=${r.wallReinforcement.astRequired}", r.wallReinforcement.astRequired >= 1443.7)
     }
 
@@ -51,7 +51,7 @@ class ECPTankFixAuditCTest {
     fun circularWall_minSteel_mild_isTheSameClauseNotTheTensionRule() {
         // Same thickness, same minimum: the wall minimum is thickness-based now, not the fy-based 0.4%/0.8% tension rule
         // (that rule was 2800 mm2/m at fy 240; the sourced wall minimum is 1443.8 mm2/m for both faces).
-        val r = engine.calculateTank(6000.0, 6000.0, 4000.0, 3500.0, 35.0, 240.0, TankType.CIRCULAR_ELEVATED)
+        val r = engine.calculateTank(6000.0, 6000.0, 4000.0, 3500.0, 35.0, 240.0, TankType.CIRCULAR_GROUND)
         assertTrue("asRequired=${r.wallReinforcement.astRequired}", r.wallReinforcement.astRequired >= 1443.7)
         assertTrue("asRequired=${r.wallReinforcement.astRequired}", r.wallReinforcement.astRequired < 2800.0)
     }
@@ -70,7 +70,7 @@ class ECPTankFixAuditCTest {
     @Test
     fun circularWall_minSteelGoverns_andServiceStressCheckPresent() {
         // fy=400, H=4000 -> t = max(4000/12*1000, 200) = 333.3 -> ceil25 = 350; asMin = 0.004*1000*350 = 1400
-        val r = engine.calculateTank(6000.0, 6000.0, 4000.0, 3500.0, 35.0, 400.0, TankType.CIRCULAR_ELEVATED)
+        val r = engine.calculateTank(6000.0, 6000.0, 4000.0, 3500.0, 35.0, 400.0, TankType.CIRCULAR_GROUND)
         assertTrue("asRequired=${r.wallReinforcement.astRequired}", r.wallReinforcement.astRequired >= 1400.0)
     }
 }

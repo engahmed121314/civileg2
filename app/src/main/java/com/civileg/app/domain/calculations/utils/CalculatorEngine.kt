@@ -123,8 +123,6 @@ class CalculatorEngine @Inject constructor(
     enum class TankType(val displayNameAr: String, val displayNameEn: String) {
         RECTANGULAR_GROUND("مستطيل - سطحي", "Rectangular Ground"),
         CIRCULAR_GROUND("دائري - سطحي", "Circular Ground"),
-        RECTANGULAR_ELEVATED("مستطيل - علوي", "Rectangular Elevated"),
-        CIRCULAR_ELEVATED("دائري - علوي", "Circular Elevated"),
         UNDERGROUND("مستطيل - تحت الأرض", "Underground"),
         CIRCULAR_UNDERGROUND("دائري - تحت الأرض", "Circular Underground");
 
@@ -3426,16 +3424,13 @@ class CalculatorEngine @Inject constructor(
         // (water depth = height - 300 mm freeboard). Sizing on the full height delivered less than requested.
         val waterDepthMm = max(100.0, height - 300.0)
         val planAreaM2 = capacity / (waterDepthMm / 1000.0)
-        val isCircularType = type == TankType.CIRCULAR_GROUND || type == TankType.CIRCULAR_ELEVATED ||
-            type == TankType.CIRCULAR_UNDERGROUND
+        val isCircularType = type == TankType.CIRCULAR_GROUND || type == TankType.CIRCULAR_UNDERGROUND
         val sideM = if (isCircularType) sqrt(4.0 * planAreaM2 / PI) else sqrt(planAreaM2)
         val sideMm = sideM * 1000.0
 
         val baseType = when(type) {
             TankType.CIRCULAR_GROUND -> com.civileg.app.domain.calculations.base.TankType.CIRCULAR_GROUND
-            TankType.CIRCULAR_ELEVATED -> com.civileg.app.domain.calculations.base.TankType.CIRCULAR_ELEVATED
             TankType.CIRCULAR_UNDERGROUND -> com.civileg.app.domain.calculations.base.TankType.CIRCULAR_UNDERGROUND
-            TankType.RECTANGULAR_ELEVATED -> com.civileg.app.domain.calculations.base.TankType.RECTANGULAR_ELEVATED
             TankType.UNDERGROUND -> com.civileg.app.domain.calculations.base.TankType.RECTANGULAR_UNDERGROUND
             else -> com.civileg.app.domain.calculations.base.TankType.RECTANGULAR_GROUND
         }
@@ -3449,8 +3444,7 @@ class CalculatorEngine @Inject constructor(
             weightKg = res.steelWeight * 0.5
         )
 
-        val isCircularWall = type == TankType.CIRCULAR_GROUND || type == TankType.CIRCULAR_ELEVATED ||
-            type == TankType.CIRCULAR_UNDERGROUND
+        val isCircularWall = type == TankType.CIRCULAR_GROUND || type == TankType.CIRCULAR_UNDERGROUND
         // ReinforcementResult.tiesDiameter/tiesSpacing carry the other wall direction (rectangular: horizontal; circular: vertical)
         val tiesBar = ReinforcementBar(
             diameter = res.wallReinforcement.tiesDiameter.toInt().takeIf { it > 0 } ?: preferredDiameter,
