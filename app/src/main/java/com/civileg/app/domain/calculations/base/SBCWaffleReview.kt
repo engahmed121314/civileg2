@@ -63,7 +63,16 @@ object SBCWaffleReview {
         val section = slab.analysisMomentKnMPerM?.let { moment ->
             val d = slab.adoptedEffectiveDepthMm!!
             val steel = slab.adoptedSteelAreaMm2PerRib!!
-            if (!positive(moment)) return positiveRefusal("Analysis positive moment (kNm/m)", "عزم التحليل الموجب (kN·m/m)")
+            if (!moment.isFinite()) {
+                return refuse("Section input magnitude is outside the supported numeric range; the case was not designed.",
+                    "مقدار مدخلات المقطع خارج المدى الرقمي المدعوم؛ لم تُصمَّم الحالة.")
+            }
+            // A moment that is not positive is outside what this check covers, and the sentence says so in
+            // the words the page prints: the check is a positive-moment web section, not a field typo.
+            if (moment <= 0.0) {
+                return refuse("The section check covers positive moment only; a zero or negative moment is outside its scope, so the case was not designed.",
+                    "فحص المقطع يغطي العزم الموجب فقط؛ العزم الصفري أو السالب خارج نطاقه، ولم تُصمَّم الحالة.")
+            }
             if (!positive(d)) return positiveRefusal("Adopted effective depth d", "العمق الفعّال المعتمد d")
             if (!positive(steel)) return positiveRefusal("Adopted As per rib", "مساحة الحديد المعتمدة لكل عصب")
             if (!(d < slab.totalThickness)) {
