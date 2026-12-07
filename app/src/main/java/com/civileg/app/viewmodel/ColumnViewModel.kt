@@ -126,6 +126,12 @@ class ColumnViewModel @Inject constructor(
     private val settingsManager: SettingsManager
 ) : ViewModel() {
 
+    // The rows this page wrote last. A recalculation hands them back so the repository replaces them instead of
+    // appending a second record; saveAsNew() clears them, the one way a second record is made for the same member.
+    private var savedDesignId = 0L
+    private var savedDetailId = 0L
+    fun saveAsNew() { savedDesignId = 0L; savedDetailId = 0L }
+
     private val _uiState = MutableStateFlow(ColumnUiState())
     val uiState: StateFlow<ColumnUiState> = _uiState.asStateFlow()
 
@@ -797,7 +803,14 @@ class ColumnViewModel @Inject constructor(
         }
         viewModelScope.launch {
             try {
-                repository.saveColumnDesign(projectId, name, result, snap.fcu, snap.fy)
+                // The id the page wrote last goes back with the design, so a second save replaces that row rather
+                // than appending a second one; the rows that came back are what the next save will replace.
+                val rows = repository.saveColumnDesign(
+                    projectId, name, result, snap.fcu, snap.fy,
+                    id = savedDesignId, detailId = savedDetailId
+                )
+                savedDesignId = rows.designId
+                savedDetailId = rows.detailId
             } catch (e: Exception) {
                 _errorMessage.value = "Save failed / فشل الحفظ: ${e.message}"
             }
