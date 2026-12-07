@@ -5,6 +5,7 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.toggleable
 import com.civileg.app.ui.compose.components.localizedCheckName
+import com.civileg.app.ui.compose.components.EngineWarningsCard
 import com.civileg.app.ui.compose.components.ValidationWarningsCard
 import com.civileg.app.ui.responsive.dimens
 
@@ -578,6 +579,16 @@ fun SlabScreen(
                 val notes = ValidationNotes.of(validationReport)
                 if (!notes.isEmpty) {
                     item { ValidationWarningsCard(notes) }
+                }
+
+                // What the engine found about the result it produced: a failed check, a missing input, a
+                // qualification. Shown only when the engine wrote them as a pair - Arabic on the page, English on
+                // the sheet - so this page never prints English under an Arabic header. A branch whose engine is
+                // still English-only shows nothing here, exactly as it did before, and its findings still reach
+                // the DXF sheet, which reads the English projection.
+                val engineWarnings = res.warnings
+                if (engineWarnings.isNotEmpty() && res.warningsEn.orEmpty().size == engineWarnings.size) {
+                    item { EngineWarningsCard(engineWarnings) }
                 }
 
                 item { SlabResultCard(res) }

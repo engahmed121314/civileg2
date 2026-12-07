@@ -23,7 +23,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.civileg.app.R
 import com.civileg.app.domain.calculations.ValidationNotes
-import com.civileg.app.domain.calculations.Warn
 import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.theme.AppFontSize
 
@@ -43,7 +42,7 @@ import com.civileg.app.ui.theme.AppFontSize
 fun ValidationWarningsCard(notes: ValidationNotes.Notes, modifier: Modifier = Modifier) {
     if (notes.inconsistent && notes.errors.isNotEmpty()) {
         NoteBlock(
-            items = notes.errors,
+            items = notes.errors.map { it.display },
             header = stringResource(R.string.result_inconsistent),
             accent = Color(0xFFD32F2F),
             container = Color(0x1AD32F2F),
@@ -52,7 +51,7 @@ fun ValidationWarningsCard(notes: ValidationNotes.Notes, modifier: Modifier = Mo
     }
     if (notes.warnings.isNotEmpty()) {
         NoteBlock(
-            items = notes.warnings,
+            items = notes.warnings.map { it.display },
             header = stringResource(R.string.warnings),
             accent = Color(0xFFF57C00),
             container = Color(0x1AFF9800),
@@ -61,9 +60,27 @@ fun ValidationWarningsCard(notes: ValidationNotes.Notes, modifier: Modifier = Mo
     }
 }
 
+/**
+ * The engine's own findings about the result it produced - a failed check, a missing input, a qualification - in
+ * the same block the validator's warnings use, because to the person reading the page they are the same kind of
+ * thing: something about this result they have to see. The caller passes the display side of the engine's pair
+ * list, so an Arabic page shows Arabic; the English twin is what the sheet and the report print.
+ */
+@Composable
+fun EngineWarningsCard(items: List<String>, modifier: Modifier = Modifier) {
+    if (items.isEmpty()) return
+    NoteBlock(
+        items = items,
+        header = stringResource(R.string.warnings),
+        accent = Color(0xFFF57C00),
+        container = Color(0x1AFF9800),
+        modifier = modifier
+    )
+}
+
 @Composable
 private fun NoteBlock(
-    items: List<Warn>,
+    items: List<String>,
     header: String,
     accent: Color,
     container: Color,
@@ -83,7 +100,7 @@ private fun NoteBlock(
             Spacer(modifier = Modifier.height(6.dp))
             items.forEach { item ->
                 AppText(
-                    "• " + item.display,
+                    "• " + item,
                     fontSize = AppFontSize.Small,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.padding(top = 2.dp)
