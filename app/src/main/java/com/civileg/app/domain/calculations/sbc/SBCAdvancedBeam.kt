@@ -1217,15 +1217,19 @@ class SBCAdvancedBeam {
     }
 
     /**
-     * فحص شرط العمود القوي والكمرة الضعيفة (Strong Column - Weak Beam)
-     * حسب SBC 304 البند 21.6
+     * فحص نسبة عزوم المفصل (العمود القوي - الكمرة الضعيفة)
+     * حسب SBC 304 البند 18.7.3.2
      *
      * ΣMnc ≥ (6/5) × ΣMnb
      * حيث:
-     *   ΣMnc = مجموع عزوم الخضوع للأعمدة عند المفصل
-     *   ΣMnb = مجموع عزوم الخضوع للكمرات عند المفصل
+     *   ΣMnc = مجموع العزوم الاسمية للأعمدة عند وجه المفصل
+     *   ΣMnb = مجموع العزوم الاسمية للكمرات عند وجه المفصل
      *
-     * @param columnSumMoment مجموع عزوم الخضوع للأعمدة (kN.m)
+     * ما تحسبه هذه الدالة: ΣMnc يُدخله المستدعي ولا يُحسب من مقطع العمود وقوة الضغط
+     * المحورية، و ΣMnb هو تسليح العلوي والسفلي لكمرة واحدة بذراع داخلي 0.9d.
+     * لا تُضاف الكمرات الأخرى الداخلة في المفصل، ولا مساهمة البلاطة.
+     *
+     * @param columnSumMoment مجموع العزوم الاسمية للأعمدة (kN.m)
      * @param beamTopReinforcement مساحة تسليح الكمرة العلوية (mm²)
      * @param beamBottomReinforcement مساحة تسليح الكمرة السفلية (mm²)
      * @param effectiveDepth العمق الفعال للكمرة (mm)
@@ -1240,18 +1244,22 @@ class SBCAdvancedBeam {
         fy: Double
     ): Triple<Double, Boolean, List<String>> {
         val notes = mutableListOf<String>()
-        notes.add("SBC 304 §21.6: Strong Column - Weak Beam Check")
+        notes.add("SBC 304 18.7.3.2: ΣMnc ≥ (6/5)ΣMnb at the face of the joint")
+        notes.add("Method: ΣMnc is entered; ΣMnb is one beam's top plus bottom bars at a 0.9d lever arm")
 
-        // حساب عزوم الخضوع للكمرات
-        // Mnb = As × fy × (d - a/2) / φ
-        // تقريبي: Mnb ≈ As × fy × 0.9 × d
+        // العزوم الاسمية للكمرة: Mn = As × fy × 0.9d. البند يطلب العزم الاسمي، فلا معامل اختزال.
         val MnTop = beamTopReinforcement * fy * 0.9 * effectiveDepth / 1e6  // kN.m
         val MnBottom = beamBottomReinforcement * fy * 0.9 * effectiveDepth / 1e6  // kN.m
         val sumMnb = MnTop + MnBottom  // kN.m
 
-        // شرط SBC 304 §21.6: ΣMnc ≥ (6/5) × ΣMnb
+        if (sumMnb <= 0.0) {
+            notes.add("ΣMnb = 0: enter the beam reinforcement at the joint face to form the ratio")
+            return Triple(0.0, false, notes)
+        }
+
+        // شرط SBC 304 18.7.3.2: ΣMnc ≥ (6/5) × ΣMnb
         val requiredColumnMoment = 1.2 * sumMnb  // (6/5) = 1.2
-        val ratio = if (sumMnb > 0) columnSumMoment / requiredColumnMoment else 999.0
+        val ratio = columnSumMoment / requiredColumnMoment
         val isSafe = ratio >= 1.0
 
         notes.add("ΣMnc = ${"%.1f".format(columnSumMoment)} kN.m")
@@ -1259,12 +1267,8 @@ class SBCAdvancedBeam {
         notes.add("(6/5)×ΣMnb = ${"%.1f".format(requiredColumnMoment)} kN.m")
         notes.add("Ratio ΣMnc/[(6/5)×ΣMnb] = ${"%.2f".format(ratio)} ${if (isSafe) "≥ 1.0 ✓" else "< 1.0 ✗"}")
 
-        // SBC 304 §21.6: إضافة نسب التسليح عند المفصل
-        val rhoSum = (beamTopReinforcement + beamBottomReinforcement) / (2 * 250.0 * effectiveDepth) // تقريبي
-        notes.add("ρsum at joint face ≈ ${"%.4f".format(rhoSum)}")
-
         if (!isSafe) {
-            notes.add("⚠ العمود لا يحقق شرط القوة - زِد مقطع العمود أو التسليح")
+            notes.add("⚠ العمود لا يحقق شرط 18.7.3.2 - زِد مقطع العمود أو تسليحه، أو طبّق 18.7.3.3")
         }
 
         return Triple(ratio, isSafe, notes)
