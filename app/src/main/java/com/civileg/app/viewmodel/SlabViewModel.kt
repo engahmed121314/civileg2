@@ -268,7 +268,8 @@ class SlabViewModel @Inject constructor(
 
                 // Generate drawing bitmap (bilingual, type-aware)
                 // Use captured Compose drawing bitmap if available, otherwise fallback to PdfDrawingGenerator
-                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing()) ?: pendingDrawingBitmap ?: try {
+                // No drawing in the filed report for a refused design: nothing was designed to draw.
+                val drawingBitmap = if (res.refusalReason != null) null else com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing()) ?: pendingDrawingBitmap ?: try {
                     com.civileg.app.shared.reporting.PdfDrawingGenerator.generateSlabDrawingByType(
                         slabType = inputs.type,
                         spanX = inputs.lx, spanY = inputs.ly, thickness = res.thickness,

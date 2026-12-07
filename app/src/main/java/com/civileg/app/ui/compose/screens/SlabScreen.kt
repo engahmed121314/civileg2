@@ -830,7 +830,9 @@ fun SlabScreen(
                     }
                 }
 
-                item {
+                // A refused design gets no drawing: a sketch under a refusal is the app drawing a slab it has just
+                // said it did not design, and a sketch is the thing someone carries to site.
+                if (res.refusalReason == null) item {
                     var selectedViewMode by remember { mutableStateOf(0) }
                     val drawingHeight = if (configuration.smallestScreenWidthDp >= 600) 580 else 480
                     InteractiveDrawingScreen(
@@ -929,7 +931,8 @@ fun SlabScreen(
             }
         }
         // PDF drawing capture area (invisible, renders at viewMode=0)
-        result?.let { res ->
+        // Same rule for the sheet the PDF captures: a refused design is not drawn there either.
+        result?.takeIf { it.refusalReason == null }?.let { res ->
             val sol = solved ?: return@let
             ComposeDrawingCaptureUtil.DrawingCaptureArea(
                 captureLayer = pdfCaptureLayer,
