@@ -278,7 +278,7 @@ object RaftFoundationEngine {
         // The 300 mm is an app default, not a clause: ECP 203 6-7-1 item 5 binds the cap (not less than 300 mm, not less
         // than the smaller column dimension, not less than 400 mm), a raft is not a cap, and 6-7-3 sets no minimum
         // thickness at all, only how the raft is analysed.
-        notes += "Minimum thickness: the 300 mm is an application assumption and not a code requirement (افتراض تطبيقي وليس اشتراطاً من الكود). ECP 203 6-7-1 item 5 names isolated and connected footings and pile caps, a raft is in none of its items, and 6-7-3 sets no minimum thickness."
+        notes += "Minimum thickness: the 300 mm is an application assumption and not a code requirement. ECP 203 6-7-1 item 5 names isolated and connected footings and pile caps, a raft is in none of its items, and 6-7-3 sets no minimum thickness."
         val minT = engine.getMinFootingThickness()
         val thicknessOk = h >= minT
         val volume = b * l * h / 1e9
