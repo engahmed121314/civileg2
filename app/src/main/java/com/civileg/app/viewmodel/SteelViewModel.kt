@@ -14,6 +14,7 @@ import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.shared.reporting.PdfDrawingGenerator
+import com.civileg.app.domain.calculations.ValidationNotes
 import com.civileg.app.domain.calculations.utils.CalculationValidator
 import com.civileg.app.utils.ExportUtils
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -418,8 +419,9 @@ class SteelViewModel @Inject constructor(
 
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "تقرير تصميم قطاع معدني - ${stored.section.displayName}",
-                    // The report's findings, in English, in the section the screen's card mirrors.
-                    inputWarnings = _validationReport.value?.warningsEn.orEmpty(),
+                    // The validator's findings, in English, in the section the screen's card mirrors:
+                    // contradictions first, then the warnings, each with the basis the card prints.
+                    designWarnings = ValidationNotes.of(_validationReport.value).english(),
                     titleEn = "Steel Member Design Report — ${stored.section.displayName}",
                     subtitle = "Code: $codeName  •  $memberTypeLabel",
                     designType = "Steel — ${stored.section.displayName}",
