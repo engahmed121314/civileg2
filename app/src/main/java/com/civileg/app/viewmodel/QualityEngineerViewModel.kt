@@ -1272,7 +1272,6 @@ class QualityEngineerViewModel @Inject constructor(
                     stats.openNcrCount == 0
                 val photos = loadRecordPhotos(stats.records)
                 val generated = ProfessionalEnglishPdfReporter.generateReport(
-                    reportType = ProfessionalEnglishPdfReporter.ReportType.GENERIC,
                     title = "Site Quality Control Report",
                     subtitle = "Concrete · Soil · Rebar · Steel · Roads · Bridges · Tunnels · Buildings · ITP · NCR",
                     designCode = selectedCodes.joinToString(" / ").ifBlank { "Not specified" },
@@ -1350,7 +1349,6 @@ class QualityEngineerViewModel @Inject constructor(
 
                 val isSafe = outcome?.passed == true && safetyChecks.all { it.passed }
                 val generated = ProfessionalEnglishPdfReporter.generateReport(
-                    reportType = ProfessionalEnglishPdfReporter.ReportType.GENERIC,
                     title = title,
                     subtitle = subtitle,
                     designCode = designCode.version,

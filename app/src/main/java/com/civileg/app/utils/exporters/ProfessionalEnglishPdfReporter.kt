@@ -35,7 +35,7 @@ import java.util.*
  * Reports include:
  * - Professional cover page with project info
  * - Design Parameters section
- * - Calculation Methodology with code-specific equations
+ * - Calculation Methodology, only when the engine supplied the steps it ran
  * - Detailed Results section
  * - Safety Checks (PASS/FAIL) table
  * - Engineering Drawing attachment
@@ -59,10 +59,6 @@ object ProfessionalEnglishPdfReporter {
     private val EQUATION_COLOR = DeviceRgb(0, 0, 139)
 
     // ==================== Data Classes ====================
-
-    enum class ReportType {
-        BEAM, COLUMN, SLAB, FOOTING, TANK, RETAINING_WALL, STAIR, STEEL, FRAME_ANALYSIS, SEISMIC, GENERIC
-    }
 
     data class SafetyCheck(
         val name: String,
@@ -271,8 +267,8 @@ object ProfessionalEnglishPdfReporter {
             .setTextAlignment(TextAlignment.CENTER))
     }
 
-    private fun addDesignParameters(document: Document, inputs: Map<String, String>) {
-        document.add(sectionTitle("1. Design Parameters"))
+    private fun addDesignParameters(document: Document, inputs: Map<String, String>, sectionNumber: Int) {
+        document.add(sectionTitle("$sectionNumber. Design Parameters"))
         document.add(separator())
 
         val table = Table(UnitValue.createPercentArray(floatArrayOf(45f, 55f))).useAllAvailableWidth()
@@ -287,29 +283,22 @@ object ProfessionalEnglishPdfReporter {
         document.add(emptyLine())
     }
 
+    /**
+     * The methodology section, printed only when the engine that produced this report handed over the steps it
+     * actually ran. A report with no steps prints no methodology section at all: an absent section is a fact,
+     * while a canned list would claim a verification no engine performed for this design.
+     */
     private fun addCalculationMethodology(document: Document, designCode: String,
-                                          reportType: ReportType,
                                           steps: List<CalculationStep>,
-                                          allowDefaultSteps: Boolean = true) {
-        // A report whose engine ran none of the default steps gets no methodology section at all,
-        // rather than an empty heading or a list of steps that were never executed.
-        if (steps.isEmpty() && !allowDefaultSteps) return
-        document.add(sectionTitle("2. Calculation Methodology & Verification"))
+                                          sectionNumber: Int) {
+        if (steps.isEmpty()) return
+        document.add(sectionTitle("$sectionNumber. Calculation Methodology & Verification"))
         document.add(separator())
         document.add(Paragraph().add(text("Applicable design basis: $designCode", createPdfFont(), 10f, SECONDARY)))
         document.add(emptyLine())
 
-        if (steps.isNotEmpty()) {
-            // Use provided custom steps
-            for (step in steps) {
-                addCalculationStep(document, step)
-            }
-        } else if (allowDefaultSteps) {
-            // Generate default calculation steps based on report type
-            val defaultSteps = getDefaultCalculationSteps(reportType, designCode)
-            for (step in defaultSteps) {
-                addCalculationStep(document, step)
-            }
+        for (step in steps) {
+            addCalculationStep(document, step)
         }
         document.add(emptyLine())
     }
@@ -355,309 +344,17 @@ object ProfessionalEnglishPdfReporter {
         document.add(Paragraph(" "))  // spacing
     }
 
-    private fun getDefaultCalculationSteps(reportType: ReportType, designCode: String): List<CalculationStep> {
-        return when (reportType) {
-            ReportType.BEAM -> listOf(
-                CalculationStep(1, "Load Combination",
-                    "Wu = 1.4*DL + 1.6*LL", "$designCode Load Factors",
-                    "Factored load per unit length"),
-                CalculationStep(2, "Design Moment",
-                    "Mu = wu * L^2 / 8 (simply supported)", "$designCode Flexure Design",
-                    "Maximum design moment at midspan"),
-                CalculationStep(3, "Effective Depth",
-                    "d = h - cover - stirrup - db/2", "$designCode Section Properties",
-                    "Effective depth for flexure"),
-                CalculationStep(4, "Required Reinforcement",
-                    "As = Mu / (phi * fy * (d - a/2))", "$designCode Eq. for Tension Reinforcement",
-                    "phi = 0.9 for flexure"),
-                CalculationStep(5, "Min. Reinforcement Check",
-                    "As_min = 0.25 * sqrt(f'c) / fy * b * d >= As_req",
-                    "$designCode Min. Steel Requirement",
-                    "Minimum steel ratio check"),
-                CalculationStep(6, "Shear Design",
-                    "Vc = 0.17 * sqrt(f'c) * b * d", "$designCode Shear Provision",
-                    "Concrete shear capacity"),
-                CalculationStep(7, "Shear Reinforcement",
-                    "Vs = Vu - phi*Vc ; Av/s = Vs / (phi * fy * d)",
-                    "$designCode Shear Reinforcement",
-                    "Required stirrup area per spacing"),
-                CalculationStep(8, "Deflection Check",
-                    "delta_L = 5 * w * L^4 / (384 * E * I)", "$designCode Serviceability",
-                    "Immediate deflection under service loads")
-            )
-            ReportType.COLUMN -> listOf(
-                CalculationStep(1, "Effective Length Factor (K)",
-                    "K = f(end conditions) -- from alignment charts or code table",
-                    "$designCode Slenderness Criteria",
-                    "K depends on end restraint conditions"),
-                CalculationStep(2, "Slenderness Ratio",
-                    "lambda = K * Lu / r ; r = sqrt(I / Ag)",
-                    "$designCode Slenderness Limit",
-                    "Short column if lambda < limit"),
-                CalculationStep(3, "Eccentricity",
-                    "e = M / P ; e_min = max(0.6h + 0.03D, 20mm)",
-                    "$designCode Minimum Eccentricity",
-                    "Minimum eccentricity requirement"),
-                CalculationStep(4, "Axial Load Capacity",
-                    "Pn = 0.85 * f'c * Ag + As * (fy - 0.85*f'c)",
-                    "$designCode Axial Strength",
-                    "phi = 0.65 for tied columns"),
-                CalculationStep(5, "Interaction Diagram",
-                    "Plot Pn vs. Mn for combined axial + flexure",
-                    "$designCode Biaxial Bending",
-                    "Check design point within interaction surface"),
-                CalculationStep(6, "Reinforcement Ratio",
-                    "rho = As / Ag ; rho_min = 0.01 ; rho_max = 0.08",
-                    "$designCode Reinforcement Limits",
-                    "Code limits on steel ratio"),
-                CalculationStep(7, "Tie/Stirrup Design",
-                    "s = min(16db, 48dtie, b) ; spacing requirements",
-                    "$designCode Lateral Ties",
-                    "Tie spacing and diameter requirements")
-            )
-            ReportType.SLAB -> listOf(
-                CalculationStep(1, "Load Combination",
-                    "Wu = 1.4*DL + 1.6*LL (kN/m^2)", "$designCode Load Factors",
-                    "Factored load per unit area"),
-                CalculationStep(2, "Span Ratio & Direction",
-                    "Lx/Ly = ratio ; One-Way if < 0.5, Two-Way otherwise",
-                    "$designCode Slab Classification",
-                    "Determine bending direction"),
-                CalculationStep(3, "Moment Coefficients",
-                    "Mx = alpha_x * wu * Lx^2 ; My = alpha_y * wu * Ly^2",
-                    "$designCode Moment Coefficients",
-                    "Coefficients depend on edge conditions"),
-                CalculationStep(4, "Effective Depth",
-                    "d = t - cover - db/2", "$designCode Effective Depth",
-                    "Effective depth for flexure"),
-                CalculationStep(5, "Required Reinforcement",
-                    "As = M / (phi * fy * (d - a/2)) per meter width",
-                    "$designCode Flexural Reinforcement",
-                    "Reinforcement per unit width"),
-                CalculationStep(6, "Min. Steel & Spacing",
-                    "As_min = 0.0018 * b * d (for fy=420 MPa); s_max = min(3h, 450mm)",
-                    "$designCode Shrinkage & Temperature",
-                    "Minimum reinforcement for shrinkage"),
-                CalculationStep(7, "Shear Check",
-                    "Vu = wu * Ly / 2 (one-way) ; Vc = 0.17*sqrt(f'c)*b*d",
-                    "$designCode One-Way Shear",
-                    "Concrete shear capacity check"),
-                CalculationStep(8, "Deflection Check",
-                    "delta = L / (20 to 30) typical limits",
-                    "$designCode Deflection Limits",
-                    "Span-to-depth ratio check")
-            )
-            ReportType.FOOTING -> listOf(
-                CalculationStep(1, "Bearing Pressure Check",
-                    "q = P / A <= q_all (allowable soil pressure)",
-                    "$designCode Bearing Capacity",
-                    "Soil pressure verification"),
-                CalculationStep(2, "Footing Dimensions",
-                    "A_required = P / q_all ; B x L dimensions",
-                    "$designCode Dimensioning",
-                    "Required plan area"),
-                CalculationStep(3, "Net Upward Pressure",
-                    "qu = (P/A) - gamma_c * tf (net soil pressure)",
-                    "$designCode Net Pressure",
-                    "Net pressure for bending calculation"),
-                CalculationStep(4, "Cantilever Moment",
-                    "Mu = qu * (L_col/2)^2 * B (one-way bending)",
-                    "$designCode Bending in Footing",
-                    "Critical section at column face"),
-                CalculationStep(5, "Footing Reinforcement",
-                    "As = Mu / (phi * fy * (df - a/2))",
-                    "$designCode Footing Flexure",
-                    "phi = 0.9 for footing flexure"),
-                CalculationStep(6, "Shear Check (One-Way)",
-                    "Vu = qu * B * (L - L_col) ; Vc = 0.17*sqrt(f'c)*B*d",
-                    "$designCode Footing Shear",
-                    "Critical at distance d from column face"),
-                CalculationStep(7, "Punching Shear Check",
-                    "Vu = Pu - qu * (b_col+2d)^2 ; Vc = 0.33*sqrt(f'c)*bo*d",
-                    "$designCode Two-Way Shear",
-                    "Critical perimeter at d/2 from column"),
-                CalculationStep(8, "Development Length",
-                    "Ld = (0.02 * db * fy) / sqrt(f'c) per code",
-                    "$designCode Development",
-                    "Bar development in footing")
-            )
-            ReportType.TANK -> listOf(
-                CalculationStep(1, "Hydrostatic Pressure",
-                    "p = gamma_w * H (at base of wall)", "$designCode Liquid Pressure",
-                    "Maximum water pressure at base"),
-                CalculationStep(2, "Wall Moment",
-                    "M = (1/6) * gamma_w * H^3 (cantilever wall)",
-                    "$designCode Wall Bending",
-                    "Design moment at wall base"),
-                CalculationStep(3, "Wall Reinforcement",
-                    "As = M / (phi * fy * (d - a/2)) per meter",
-                    "$designCode Wall Flexure",
-                    "Vertical reinforcement for bending"),
-                CalculationStep(4, "Crack Width Control",
-                    "wk = 3 * epsilon_s * (d - c) / (1 + 2*(d-c)/(h-d))",
-                    "$designCode Serviceability",
-                    "Max crack width = 0.2mm (water-retaining)"),
-                CalculationStep(5, "Base Slab Design",
-                    "M_base = wu * L^2 / 8 or cantilever moment",
-                    "$designCode Base Design",
-                    "Base slab bending from soil/water pressure"),
-                CalculationStep(6, "Waterproofing Requirements",
-                    "Min. cover = 40mm ; wk <= 0.2mm",
-                    "$designCode Durability",
-                    "Enhanced durability for water-retaining")
-            )
-            ReportType.RETAINING_WALL -> listOf(
-                CalculationStep(1, "Active Earth Pressure Coefficient",
-                    "Ka = (1 - sin(phi)) / (1 + sin(phi)) (Rankine)",
-                    "$designCode Lateral Earth Pressure",
-                    "Active pressure coefficient"),
-                CalculationStep(2, "Total Active Force",
-                    "Pa = 0.5 * Ka * gamma * H^2 + Ka * q * H",
-                    "$designCode Earth Force",
-                    "Total lateral force including surcharge"),
-                CalculationStep(3, "Overturning Stability",
-                    "FS_OT = Sum(Mresist) / Sum(Moverturn) >= 2.0",
-                    "$designCode Stability Requirements",
-                    "Factor of safety against overturning"),
-                CalculationStep(4, "Sliding Stability",
-                    "FS_SL = (mu * W) / Pa >= 1.5",
-                    "$designCode Sliding Resistance",
-                    "Factor of safety against sliding"),
-                CalculationStep(5, "Bearing Pressure",
-                    "q_max = (W/B)(1 + 6e/B) <= q_all",
-                    "$designCode Bearing Check",
-                    "Maximum soil pressure under toe"),
-                CalculationStep(6, "Stem Design",
-                    "M_stem = Pa * H/3 at base ; As = M / (phi*fy*d)",
-                    "$designCode Stem Reinforcement",
-                    "Main vertical reinforcement in stem"),
-                CalculationStep(7, "Heel & Toe Design",
-                    "M_heel = w_net * L_heel^2 / 2",
-                    "$designCode Base Design",
-                    "Heel slab as cantilever"),
-                CalculationStep(8, "Shear Key Design",
-                    "V_key = Pa_passive - V_active",
-                    "$designCode Shear Key",
-                    "Passive resistance from shear key")
-            )
-            ReportType.STAIR -> listOf(
-                CalculationStep(1, "Geometric Design",
-                    "N = H_total / R ; T = L / N ; 2R + T = 550-700mm",
-                    "$designCode Stair Geometry",
-                    "Rise, tread, and comfort check"),
-                CalculationStep(2, "Factored Load",
-                    "wu = 1.4*DL + 1.6*LL (typical LL = 2-4 kN/m^2)",
-                    "$designCode Load Factors",
-                    "Factored load on stair slab"),
-                CalculationStep(3, "Design Moment",
-                    "Mu = wu * L^2 / 10 (fixed ends) or L^2/8 (simply supported)",
-                    "$designCode Bending",
-                    "Based on end conditions"),
-                CalculationStep(4, "Effective Depth",
-                    "d = t - cover - db/2",
-                    "$designCode Effective Depth",
-                    "Average depth of waist slab"),
-                CalculationStep(5, "Reinforcement",
-                    "As_main = Mu / (phi * fy * d) ; As_dist = 0.12% * b * d",
-                    "$designCode Reinforcement",
-                    "Main + distribution steel"),
-                CalculationStep(6, "Deflection",
-                    "L/d >= 20 (simply supported) or 26 (continuous)",
-                    "$designCode Span-Depth Ratio",
-                    "Serviceability check")
-            )
-            ReportType.STEEL -> listOf(
-                CalculationStep(1, "Section Classification",
-                    "Check flange/web slenderness (compact/noncompact/slender)",
-                    "AISC 360-16 Table B4.1b",
-                    "Section classification for local buckling"),
-                CalculationStep(2, "Flexural Strength",
-                    "Mn = Mp (compact) ; Mn = Fy*Zx (plastic)",
-                    "AISC 360-16 Ch. F",
-                    "phi = 0.9 for flexure"),
-                CalculationStep(3, "Shear Strength",
-                    "Vn = 0.6*Fy*Aw*Cv (web shear)",
-                    "AISC 360-16 Ch. G",
-                    "phi = 1.0 for shear"),
-                CalculationStep(4, "Compression Strength",
-                    "Pn = Fcr * Ag ; Fcr = min(Fy, Fe) based on KL/r",
-                    "AISC 360-16 Ch. E",
-                    "phi = 0.9 for compression"),
-                CalculationStep(5, "Combined Forces",
-                    "Pu/(phi*Pn) + Mu/(phi*Mn) <= 1.0",
-                    "AISC 360-16 H1-1",
-                    "Interaction equation for combined loading"),
-                CalculationStep(6, "Lateral-Torsional Buckling",
-                    "Lp < Lb < Lr (inelastic LTB region)",
-                    "AISC 360-16 F2",
-                    "Unbraced length check for beams"),
-                CalculationStep(7, "Connection Design",
-                    "Based on bolt/weld capacity and eccentricity",
-                    "AISC 360-16 Ch. J",
-                    "Connection verification")
-            )
-            ReportType.FRAME_ANALYSIS -> listOf(
-                CalculationStep(1, "Assembly of Global Stiffness Matrix",
-                    "[K] = sum of [Ke] for each member in global coordinates",
-                    "Matrix Stiffness Method",
-                    "Global stiffness matrix assembly"),
-                CalculationStep(2, "Load Vector Assembly",
-                    "{F} = [T]^T * {fe} (transform member loads to global)",
-                    "Equivalent Nodal Loads",
-                    "Fixed-end forces + direct nodal loads"),
-                CalculationStep(3, "Solution of Equations",
-                    "{U} = [K]^-1 * {F}", "Gauss Elimination / LU Decomposition",
-                    "Displacement at all nodes"),
-                CalculationStep(4, "Member End Forces",
-                    "{fe} = [ke]*{ue} + {fe_fixed} (member forces in local coords)",
-                    "Element Force Recovery",
-                    "Axial, shear, moment at each end"),
-                CalculationStep(5, "Bending Moment Diagram",
-                    "M(x) = M_end + V*x - w*x^2/2",
-                    "Equilibrium Equations",
-                    "Moment distribution along each member"),
-                CalculationStep(6, "Shear Force Diagram",
-                    "V(x) = V_end - w*x",
-                    "Equilibrium Equations",
-                    "Shear distribution along each member")
-            )
-            ReportType.SEISMIC -> listOf(
-                CalculationStep(1, "Design Spectral Acceleration",
-                    "SDS = (2/3) * Sa (design spectral acceleration)",
-                    "Building Code Seismic Provisions",
-                    "Site-adjusted spectral acceleration"),
-                CalculationStep(2, "Seismic Response Coefficient",
-                    "Cs = SDS / (R/I)", "Equivalent Lateral Force Procedure",
-                    "R = Response modification factor"),
-                CalculationStep(3, "Base Shear",
-                    "V = Cs * W", "ELF Method",
-                    "Total design base shear force"),
-                CalculationStep(4, "Vertical Distribution",
-                    "Fx = V * (wi * hi^k) / sum(wj * hj^k)",
-                    "Force Distribution",
-                    "Lateral force at each floor level"),
-                CalculationStep(5, "Story Drift Check",
-                    "delta <= 2.0% * hs (for occupancy category II)",
-                    "Drift Limitation",
-                    "Inter-story drift verification")
-            )
-            else -> listOf(
-                CalculationStep(1, "Design Parameters",
-                    "Verify all input parameters per code requirements",
-                    designCode,
-                    "Parameter verification")
-            )
-        }
-    }
-
-    private fun addResultsSection(document: Document, results: Map<String, String>) {
-        document.add(sectionTitle("3. Design Results"))
+    private fun addResultsSection(document: Document, results: Map<String, String>,
+                                  sectionNumber: Int, methodologySection: Int?) {
+        document.add(sectionTitle("$sectionNumber. Design Results"))
         document.add(separator())
 
-        // Some reports print every number in section 1 and the steps in section 2 and pass no results.
-        // An empty heading reads as missing data, so say where the numbers are.
+        // Some reports print every number in the design parameters section and the steps in the methodology
+        // section and pass no results. An empty heading reads as missing data, so say where the numbers are -
+        // naming the methodology section only when that section was actually printed.
         if (results.isEmpty()) {
-            document.add(Paragraph("The calculated results are listed in section 1 (Design Parameters) and in the calculation steps of section 2."))
+            val stepsClause = methodologySection?.let { " and in the calculation steps of section $it" } ?: ""
+            document.add(Paragraph("The calculated results are listed in section 1 (Design Parameters)$stepsClause."))
             document.add(emptyLine())
             return
         }
@@ -704,7 +401,8 @@ object ProfessionalEnglishPdfReporter {
         if (check.limit.isNaN() || check.limit.isInfinite()) "---"
         else check.direction.symbol + String.format(Locale.US, "%.2f", check.limit)
 
-    private fun addSafetyChecks(document: Document, safetyChecks: List<SafetyCheck>, isSafe: Boolean, assessmentPending: Boolean = false, heading: String = "4. Safety Verification") {
+    /** The heading carries its own number, because a failed-check sub-table is numbered under its parent section. */
+    private fun addSafetyChecks(document: Document, safetyChecks: List<SafetyCheck>, isSafe: Boolean, assessmentPending: Boolean = false, heading: String) {
         document.add(sectionTitle(heading))
         document.add(separator())
 
@@ -790,10 +488,11 @@ object ProfessionalEnglishPdfReporter {
         document.add(emptyLine())
     }
 
-    private fun addBbsSection(document: Document, rows: List<BbsRow>, incompleteReview: Boolean = false, bbsNotes: List<String> = emptyList()) {
-        if (rows.isEmpty()) return
+    /** Prints the schedule only when there are rows, and reports that it printed so the caller can number it. */
+    private fun addBbsSection(document: Document, rows: List<BbsRow>, incompleteReview: Boolean = false, bbsNotes: List<String> = emptyList(), sectionNumber: Int): Boolean {
+        if (rows.isEmpty()) return false
         document.add(AreaBreak())
-        document.add(sectionTitle(if (incompleteReview) "6. Partial Bar Review Schedule" else "6. Bar Bending Schedule"))
+        document.add(sectionTitle(if (incompleteReview) "$sectionNumber. Partial Bar Review Schedule" else "$sectionNumber. Bar Bending Schedule"))
         document.add(separator())
 
         val table = Table(UnitValue.createPercentArray(floatArrayOf(12f, 12f, 9f, 9f, 9f, 20f, 14f, 15f)))
@@ -830,9 +529,10 @@ object ProfessionalEnglishPdfReporter {
             document.add(Paragraph().add(text(note, createPdfFont(), 8f, SECONDARY)))
         }
         document.add(emptyLine())
+        return true
     }
 
-    private fun addBoqSection(document: Document, rows: List<BoqRow>, incompleteReview: Boolean = false, sectionNumber: Int = 7) {
+    private fun addBoqSection(document: Document, rows: List<BoqRow>, incompleteReview: Boolean = false, sectionNumber: Int) {
         if (rows.isEmpty()) return
         document.add(sectionTitle("$sectionNumber. Bill of Quantities").setKeepWithNext(true))
         document.add(separator().setKeepWithNext(true))
@@ -854,8 +554,8 @@ object ProfessionalEnglishPdfReporter {
         document.add(emptyLine())
     }
 
-    private fun addDrawingSection(document: Document, bitmap: Bitmap?, title: String, diagnostic: Boolean = false) {
-        document.add(sectionTitle(if(diagnostic) "Captured Screen Review" else "5. Engineering Drawing"))
+    private fun addDrawingSection(document: Document, bitmap: Bitmap?, title: String, diagnostic: Boolean = false, sectionNumber: Int) {
+        document.add(sectionTitle(if(diagnostic) "Captured Screen Review" else "$sectionNumber. Engineering Drawing"))
         document.add(separator())
 
         if (bitmap == null) {
@@ -944,7 +644,6 @@ object ProfessionalEnglishPdfReporter {
     /**
      * Generate a comprehensive professional PDF report in English.
      *
-     * @param reportType Type of structural element being designed
      * @param title Report title (e.g., "Reinforced Concrete Beam Design Report")
      * @param subtitle Subtitle line
      * @param designCode Design code name (e.g., "ACI 318-19")
@@ -953,13 +652,13 @@ object ProfessionalEnglishPdfReporter {
      * @param safetyChecks List of safety verification checks
      * @param isSafe Overall design safety status
      * @param drawingBitmap Optional engineering drawing bitmap
-     * @param calculationSteps Optional detailed calculation steps (if empty, defaults are used)
+     * @param calculationSteps The steps the engine actually ran. Empty means the report prints no calculation
+     *   methodology section at all: an absent section is a fact, a canned one would be a falsehood.
      * @param config Report configuration (project name, date, etc.)
      * @param outputPath Absolute path for output PDF file
      * @return Generated File or null on failure
      */
     fun generateReport(
-        reportType: ReportType,
         title: String,
         subtitle: String,
         designCode: String,
@@ -970,9 +669,6 @@ object ProfessionalEnglishPdfReporter {
         drawingBitmap: Bitmap? = null,
         photos: List<Bitmap> = emptyList(),
         calculationSteps: List<CalculationStep> = emptyList(),
-        /** FALSE for a review-only report whose engine runs none of the default slab steps, so the PDF
-         *  prints no calculation methodology rather than a generic list the engine never executed. */
-        defaultCalculationSteps: Boolean = true,
         bbsRows: List<BbsRow> = emptyList(),
         boqRows: List<BoqRow> = emptyList(),
         config: ReportConfig = ReportConfig(),
@@ -984,23 +680,33 @@ object ProfessionalEnglishPdfReporter {
             // Add page numbers
             addPageNumbers(pdfDoc)
 
-            // 1. Cover Page
+            // Cover Page
             addCoverPage(document, config, title, subtitle, designCode)
             document.add(AreaBreak())  // New page
 
-            // 2. Design Parameters
-            addDesignParameters(document, inputs)
+            // Section numbers follow what the page actually prints: a report whose engine supplied no calculation
+            // steps has no methodology section, so no number is skipped and none is left without content.
+            var sectionNumber = 1
 
-            // 3. Calculation Methodology
+            // Design Parameters
+            addDesignParameters(document, inputs, sectionNumber)
+            sectionNumber++
+
+            // Calculation Methodology - only when the engine supplied the steps it actually ran
+            var methodologySection: Int? = null
             if (config.incompleteReview) {
-                document.add(sectionTitle("2. Calculation Scope - Incomplete Review"))
+                document.add(sectionTitle("$sectionNumber. Calculation Scope - Incomplete Review"))
                 document.add(Paragraph("Legacy engine results are not verified to the selected reference edition. No design compliance or construction detailing is issued."))
-            } else {
-                addCalculationMethodology(document, designCode, reportType, calculationSteps, defaultCalculationSteps)
+                sectionNumber++
+            } else if (calculationSteps.isNotEmpty()) {
+                methodologySection = sectionNumber
+                addCalculationMethodology(document, designCode, calculationSteps, sectionNumber)
+                sectionNumber++
             }
 
-            // 4. Results
-            addResultsSection(document, results)
+            // Results
+            addResultsSection(document, results, sectionNumber, methodologySection)
+            sectionNumber++
 
             // Input warnings sit with the numbers they are about, not in a note at the back.
             addInputWarnings(document, config.inputWarnings)
@@ -1009,50 +715,54 @@ object ProfessionalEnglishPdfReporter {
             // numbers above describe, not about the inputs, and merging the two would make one list read as both.
             addDesignWarnings(document, config.designWarnings)
 
-            // 5. Safety Checks
+            // Safety Checks
             if (config.incompleteReview) {
-                document.add(sectionTitle("4. Engineering Status: NOT ISSUED"))
+                document.add(sectionTitle("$sectionNumber. Engineering Status: NOT ISSUED"))
                 document.add(Paragraph("Required design, serviceability and detailing checks remain incomplete. Engine PASS/FAIL is not engineering approval."))
                 // A real failed check must never disappear behind the incomplete label: list the checks with the UNSAFE banner.
                 if (safetyChecks.any { !it.passed && !it.notAssessed && !it.informational }) {
-                    addSafetyChecks(document, safetyChecks, false, false, "4.1 Failed Safety Checks")
+                    addSafetyChecks(document, safetyChecks, false, false, "$sectionNumber.1 Failed Safety Checks")
                 }
+                sectionNumber++
             } else {
-                addSafetyChecks(document, safetyChecks, isSafe, config.assessmentPending)
+                addSafetyChecks(document, safetyChecks, isSafe, config.assessmentPending, "$sectionNumber. Safety Verification")
+                sectionNumber++
             }
 
-            // 6. Engineering Drawing
+            // Engineering Drawing
             if (drawingBitmap != null) {
                 document.add(AreaBreak())
             }
             if (config.incompleteReview) {
-                document.add(sectionTitle("5. Construction Drawing: NOT ISSUED"))
+                document.add(sectionTitle("$sectionNumber. Construction Drawing: NOT ISSUED"))
                 document.add(Paragraph("No adopted reinforcement geometry has been verified. No construction design is issued."))
                 if(config.includeDiagnosticDrawing && drawingBitmap != null) {
                     document.add(Paragraph("Captured screen review only. Unverified geometry and reinforcement, not for fabrication or construction."))
-                    addDrawingSection(document,drawingBitmap,"Captured screen review - NOT FOR CONSTRUCTION",diagnostic=true)
+                    addDrawingSection(document,drawingBitmap,"Captured screen review - NOT FOR CONSTRUCTION",diagnostic=true, sectionNumber=sectionNumber)
                 }
+                sectionNumber++
             } else {
-                addDrawingSection(document, drawingBitmap, "$title - Engineering Detail")
+                addDrawingSection(document, drawingBitmap, "$title - Engineering Detail", sectionNumber = sectionNumber)
+                sectionNumber++
             }
 
-            // 6. Bar Bending Schedule
-            addBbsSection(document, bbsRows, config.incompleteReview, config.bbsNotes)
+            // Bar Bending Schedule - printed only when it has rows, so it takes a number only then
+            if (addBbsSection(document, bbsRows, config.incompleteReview, config.bbsNotes, sectionNumber)) sectionNumber++
 
             // Keep the diagnostic capture and quantity table as separate readable pages.
             if(config.includeDiagnosticDrawing && drawingBitmap != null && boqRows.isNotEmpty()) document.add(AreaBreak())
-            // 7. Bill of Quantities
-            addBoqSection(document, boqRows, config.incompleteReview, if (bbsRows.isEmpty()) 6 else 7)
+            // Bill of Quantities
+            addBoqSection(document, boqRows, config.incompleteReview, sectionNumber)
 
-            // 8. Site Photographs (optional)
+            // Site Photographs (optional)
             addPhotoGallery(document, photos)
 
-            // 9. Approval & Signature (optional)
+            // Approval & Signature (optional)
             if (config.showSignature && !config.incompleteReview) {
                 addSignatureBlock(document, config)
             }
 
-            // 9. Footer
+            // Footer
             addFooter(document, config)
 
             document.close()
@@ -1077,7 +787,7 @@ object ProfessionalEnglishPdfReporter {
         titleAr: String,  // Ignored (English only)
         titleEn: String,
         subtitle: String,
-        designType: String,
+        designType: String,  // Kept for the call sites; it no longer selects anything the report prints
         inputs: Map<String, String>,
         results: Map<String, String>,
         safetyChecks: List<GenericSafetyCheck>,
@@ -1095,27 +805,10 @@ object ProfessionalEnglishPdfReporter {
         designWarnings: List<String> = emptyList(),
         incompleteReview: Boolean = false,
         includeDiagnosticDrawing: Boolean = false,
-        assessmentPending: Boolean = false,
-        /** FALSE when the engine behind this report runs none of the default slab calculation steps. */
-        defaultCalculationSteps: Boolean = true
+        assessmentPending: Boolean = false
     ): File? {
         val convertedChecks = safetyChecks.map {
             SafetyCheck(it.name, it.calculated, it.limit, it.unit, it.passed, it.reference, it.notAssessed, it.informational, it.direction)
-        }
-
-        // Determine report type from designType string
-        val reportType = when {
-            designType.contains("Beam", true) -> ReportType.BEAM
-            designType.contains("Column", true) -> ReportType.COLUMN
-            designType.contains("Slab", true) -> ReportType.SLAB
-            designType.contains("Footing", true) -> ReportType.FOOTING
-            designType.contains("Tank", true) -> ReportType.TANK
-            designType.contains("Retaining", true) -> ReportType.RETAINING_WALL
-            designType.contains("Stair", true) -> ReportType.STAIR
-            designType.contains("Steel", true) -> ReportType.STEEL
-            designType.contains("Frame", true) -> ReportType.FRAME_ANALYSIS
-            designType.contains("Seismic", true) -> ReportType.SEISMIC
-            else -> ReportType.GENERIC
         }
 
         // Extract design code from inputs if available
@@ -1124,7 +817,6 @@ object ProfessionalEnglishPdfReporter {
             ?: defaultCode
 
         return generateReport(
-            reportType = reportType,
             title = titleEn,
             subtitle = subtitle,
             designCode = codeStr,
@@ -1134,7 +826,6 @@ object ProfessionalEnglishPdfReporter {
             isSafe = isSafe,
             drawingBitmap = drawingBitmap,
             calculationSteps = calculationSteps,
-            defaultCalculationSteps = defaultCalculationSteps,
             bbsRows = bbsRows,
             boqRows = boqRows,
             config = ReportConfig(incompleteReview = incompleteReview, includeDiagnosticDrawing=includeDiagnosticDrawing, assessmentPending = assessmentPending, bbsNotes = bbsNotes, inputWarnings = inputWarnings, designWarnings = designWarnings),

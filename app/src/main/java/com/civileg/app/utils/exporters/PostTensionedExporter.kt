@@ -12,7 +12,6 @@ import com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter.BbsRow
 import com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter.BoqRow
 import com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter.CalculationStep
 import com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter.ReportConfig
-import com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter.ReportType
 import com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter.SafetyCheck
 import java.io.File
 import java.util.Locale
@@ -200,7 +199,6 @@ object PostTensionedExporter {
         }
 
         return ProfessionalEnglishPdfReporter.generateReport(
-            reportType = ReportType.GENERIC,
             title = "Post-Tensioned ${i.elementType.displayName} Design",
             subtitle = "Prestressed Concrete Member — ${i.designCode.displayName}",
             designCode = i.designCode.version,
