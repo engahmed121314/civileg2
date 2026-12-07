@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.sbc
 
 import com.civileg.app.domain.calculations.base.ColumnDesign
+import com.civileg.app.domain.calculations.beam.RcDevelopmentLength
 import com.civileg.app.domain.calculations.ColumnPlacement
 import com.civileg.app.domain.calculations.PunchingPerimeter
 import com.civileg.app.domain.calculations.InputGuard
@@ -490,8 +491,22 @@ class SBCAdvancedColumn : ColumnDesign {
         val confinementZoneLength = maxOf(columnLength, clearHeightMm / 6.0, 450.0)
         codeNotes.add("SBC 304-CR-18 18.7.5.1: lo = greatest of the larger section dimension ${String.format("%.0f", columnLength)}, clear height / 6 = ${String.format("%.0f", clearHeightMm / 6.0)}, 450 = ${String.format("%.0f", confinementZoneLength)} mm")
 
-        // development length is still reported on the result (it is part of the result type) but does not enter lo
-        val ld = calculateDevelopmentLength(db, fy, cover, isSeismic = true, fcu = fcu)
+        // The development length is still reported on the result (it is part of the result type) but does not enter lo.
+        // It comes from the app's one development-length helper, so this engine and the column sheet carry one number:
+        // SBC 304-CR-18 25.4.2.1 with Table 25.4.2.2, printed pages 202 and 212, the "other cases" row, k = 1.4 for
+        // Dia 20 and smaller and 1.1 above it, because this engine checks neither spacing nor cover. Case: straight
+        // deformed bar in tension, uncoated, normalweight, spacing and cover not checked.
+        // The 1.25 seismic multiplier that stood here is gone, and the code is the reason rather than the absence of a
+        // page: 18.8.5.3, printed page 139, requires a straight tension bar of Dia 10 to Dia 36 to be at least 2.5 times
+        // the hooked-bar length ldh of 18.8.5.1, or 3.25 times it where the concrete cast in one lift beneath the bar
+        // exceeds 300 mm, with 18.8.5.4 adding 1.6 on any portion outside the confined core. This engine takes neither
+        // the lift depth nor the joint termination, so it reports the plain tension length and no seismic length at all.
+        val ld = RcDevelopmentLength.aciSbcTension(
+            fcPrimeMpa = 0.8 * fcu,
+            fyMpa = fy,
+            dbMm = db,
+            smallBarLimitMm = 20.0
+        )
 
         // ===== 5. Number of ties in the confined length =====
         val numHingeTies = ceil(confinementZoneLength / hoopSpacingHingeZone).toInt()
@@ -522,7 +537,7 @@ class SBCAdvancedColumn : ColumnDesign {
             numHingeTies = numHingeTies,
             spacingOutsideHinge = spacingOutsideHinge,
             requiredCrossTies = requiredCrossTies,
-            developmentLength = ld,
+            developmentLength = ld.length,
             warnings = warnings,
             codeNotes = codeNotes
         )
@@ -893,25 +908,23 @@ class SBCAdvancedColumn : ColumnDesign {
     }
 
     /**
-     * حساب طول التطوير المُعدل للبيئة المسببة للتآكل
-     * أسياخ مطلية بالإيبوكسي في المناطق الساحلية تحتاج طول تطوير أكبر
+     * طول التطوير لأسياخ مطلية بالإيبوكسي، من نفس الدالة المشتركة التي يستخدمها كل شيء آخر في التطبيق.
      *
-     * SBC 304 Section 12 / ACI 318 25.4.2.3:
-     * ld_e = 1.5 × ld (للأسياخ المطلية بالإيبوكسي مع غطاء < 3db أو تباعد < 6db)
+     * The number is RcDevelopmentLength's. This wrapper applies only the epoxy factor, which the helper takes as an
+     * input: 1.5 where the cover is less than 3 db and 1.2 otherwise, from Table 25.4.2.4, printed page 213, with the
+     * code's own cap of 1.7 on psi_t x psi_e applied inside the helper. The table's second arm for the 1.5 factor, clear
+     * spacing less than 6 db, has no input here, so a tightly spaced bar with generous cover takes 1.2 where the table
+     * gives 1.5; that is the gap a spacing input would close. This path has no caller in the app today; it is kept as
+     * the coastal-environment entry point.
      *
-     * @param barDiameter قطر السيخ (mm)
-     * @param fy إجهاد الخضوع (MPa)
-     * @param cover الغطاء الخرساني (mm)
-     * @param isEpoxyCoated هل السيخ مطلّي بالإيبوكسي
-     * @param isSeismicZone هل في منطقة زلزالية
-     * @return طول التطوير (mm)
+     * The seismic multiplier this used to carry is gone with the private method it belonged to: SBC 304-CR-18 18.8.5.3
+     * works from the hooked-bar length of 18.8.5.1, not from 1.25 times a straight-bar length.
      */
     fun getEpoxyCoatedDevelopmentLength(
         barDiameter: Double,
         fy: Double,
         cover: Double,
         isEpoxyCoated: Boolean = true,
-        isSeismicZone: Boolean = false,
         fcu: Double = 40.0
     ): Double {
         // ── InputGuard (ADR-010) — SBC 304 ──
@@ -920,20 +933,18 @@ class SBCAdvancedColumn : ColumnDesign {
         InputGuard.positive("cover", cover)
         InputGuard.positive("fcu", fcu)
 
-        val ldBase = calculateDevelopmentLength(barDiameter, fy, cover, isSeismicZone, fcu = fcu)
-
-        if (!isEpoxyCoated) return ldBase
-
-        // ACI 25.4.2.3: معامل التعديل للأسياخ المطلية
-        // α = 1.5 إذا الغطاء < 3db أو التباعد < 6db
-        // α = 1.2 في الحالات الأخرى
-        val coatingFactor = if (cover < 3.0 * barDiameter) {
-            1.5
-        } else {
-            1.2
+        val coatingFactor = when {
+            !isEpoxyCoated -> 1.0
+            cover < 3.0 * barDiameter -> 1.5
+            else -> 1.2
         }
-
-        return ldBase * coatingFactor
+        return RcDevelopmentLength.aciSbcTension(
+            fcPrimeMpa = 0.8 * fcu,
+            fyMpa = fy,
+            dbMm = barDiameter,
+            smallBarLimitMm = 20.0,
+            epoxyFactor = coatingFactor
+        ).length
     }
 
     // =========================================================================
@@ -1286,56 +1297,6 @@ class SBCAdvancedColumn : ColumnDesign {
             is ColumnType.TShaped -> min(columnType.webWidth, columnType.flangeThickness)
             is ColumnType.Composite -> min(columnType.concreteWidth, columnType.concreteDepth)
             is ColumnType.Tubular -> columnType.outerDiameter - columnType.innerDiameter
-        }
-    }
-
-    /**
-     * حساب طول التطوير (Development Length) حسب SBC 304 Section 12 / ACI 318 Chapter 25
-     *
-     * ld = (fy × ψt × ψe × ψs) / (1.1 × λ × √fc') × db
-     *
-     * معاملات التعديل:
-     * - ψt = 1.3 (أسياخ علوية)
-     * - ψe = 1.0 (غير مطلية) أو 1.5/1.2 (مطلية بالإيبوكسي)
-     * - ψs = 0.8 (أسياخ قطر ≤ 19mm)
-     * - λ = 1.0 (خرسانة عادية)
-     *
-     * @param barDiameter قطر السيخ (mm)
-     * @param fy إجهاد الخضوع (MPa)
-     * @param cover الغطاء (mm)
-     * @param isSeismic هل في منطقة زلزالية
-     * @return طول التطوير (mm)
-     */
-    private fun calculateDevelopmentLength(
-        barDiameter: Double,
-        fy: Double,
-        cover: Double,
-        isSeismic: Boolean = false,
-        fcu: Double = 40.0
-    ): Double {
-        // BUG FIX: compute actual fc' from fcu instead of hardcoded 30.0
-        val fcPrime = 0.8 * fcu
-
-        // معاملات التعديل (ACI 25.4.2.4)
-        val psiT = 1.0  // أسياخ سفلية (ليست علوية)
-        val psiE = 1.0  // غير مطلية
-        val psiS = if (barDiameter <= 19.0) 0.8 else 1.0
-        val lambda = 1.0 // خرسانة عادية الوزن
-
-        // ACI 25.4.2.2: ld = (fy × ψt × ψe × ψs) / (1.1 × λ × √fc') × db
-        val ldBasic = (fy * psiT * psiE * psiS) / (1.1 * lambda * sqrt(fcPrime)) * barDiameter
-
-        // حد أدنى (ACI 25.4.2.3)
-        val ldMin = max(300.0, 12.0 * barDiameter)
-
-        val ld = max(ldBasic, ldMin)
-
-        // في المناطق الزلزالية: SBC 21.7.5 / ACI 18.8.5.1
-        // ld_seismic = 1.25 × ld (للأسياخ في الضغط في مناطق المفصل اللدن)
-        return if (isSeismic) {
-            max(ld * 1.25, 16.0 * barDiameter)
-        } else {
-            ld
         }
     }
 
