@@ -72,7 +72,7 @@ internal object SBCPrecastSlab {
             "Shear: Vu ${f(vu)} kN/m at d from the bearing face exceeds phi Vc ${f(phiVc)} kN/m (22.5.6.1, Table 21.2.1): increase the thickness")
 
         val hMin = SbcSolidSlab.hMinOneWaySimple(lMm, fy)
-        val deflection = SBCSlabCommon.deflectionResult(false, h, hMin, "Table 7.3.1.1 minimum h = ${f(hMin, 0)} mm for l = ${f(span, 2)} m, provided ${f(h, 0)} mm")
+        val deflection = SBCSlabCommon.deflectionResult(false, h, hMin, "Table 7.3.1.1 minimum h = ${f(hMin, 0)} mm for l = ${f(span, 2)} m, provided ${f(h, 0)} mm", "جدول 7.3.1.1: أدنى h = ${f(hMin, 0)} mm للبحر l = ${f(span, 2)} m، والمنفذ ${f(h, 0)} mm")
         warn(warnings,
             "الترخيم: 24.2 غير منفَّذ؛ يُذكر الحد الأدنى للسمك من جدول 7.3.1.1 وليس ترخيمًا",
             "Deflection: 24.2 is not implemented; the Table 7.3.1.1 minimum thickness is reported, not a deflection")

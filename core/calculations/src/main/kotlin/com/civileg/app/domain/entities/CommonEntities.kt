@@ -16,7 +16,19 @@ data class DeflectionCheckResult(
     val isSafe: Boolean = true,
     val message: String = "",
     val recommendation: String = "",
-    val warnings: List<String> = emptyList()
+    val warnings: List<String> = emptyList(),
+    /** false = the deflection of this member was not calculated: the deemed-to-satisfy table did not
+     *  reach it and no number was produced. [isSafe] is then true only in the sense that nothing failed;
+     *  it is NOT a pass. Consumers show the reason, never a pass and never a failure.
+     *  Default TRUE so every result written before this field existed keeps the meaning it had: a false
+     *  default would silently turn correctly calculated deflections into incomplete ones. */
+    val assessed: Boolean = true,
+    /** Why the deflection was not calculated, English side - the sheet and the PDF print this.
+     *  NULL when [assessed]. Carried as two projections rather than a pair object because this type
+     *  lives in the core module and the app's [Warn] lives in the app module. */
+    val notAssessedReason: String? = null,
+    /** The same reason in Arabic, for the page. NULL when [assessed]. */
+    val notAssessedReasonAr: String? = null
 ) : Parcelable
 
 /**

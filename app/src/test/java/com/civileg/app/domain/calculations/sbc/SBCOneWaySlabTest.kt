@@ -72,7 +72,8 @@ class SBCOneWaySlabTest {
         val r = run(h = 100.0, span = 5.0, dead = 3.0, live = 2.0)
         assertFalse(r.flexureResult.serviceabilityAssessed)
         assertTrue(r.flexureResult.warningsEn.orEmpty().any { it.contains("Deflection") })
-        assertTrue(r.deflectionCheck.message.contains("NOT ASSESSED"))
+        assertFalse(r.deflectionCheck.assessed)
+        assertTrue(r.deflectionCheck.notAssessedReason.orEmpty().contains("24.2"))
         assertEquals(false, r.flexureResult.serviceabilityCodeAcceptance)
     }
 

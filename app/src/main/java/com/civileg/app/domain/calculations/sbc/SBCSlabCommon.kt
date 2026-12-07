@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.sbc
 
 import com.civileg.app.domain.calculations.Warn
+import com.civileg.app.domain.calculations.fsT
 import com.civileg.app.domain.calculations.slab.SbcSolidSlab
 import com.civileg.app.domain.calculations.warn
 import com.civileg.app.domain.entities.*
@@ -122,11 +123,32 @@ internal object SBCSlabCommon {
         return max(ld, 300.0)
     }
 
-    fun deflectionResult(assessed: Boolean, h: Double, hMin: Double, text: String): DeflectionCheckResult = DeflectionCheckResult(
+    /**
+     * The deflection row for the advanced SBC slab kinds.
+     *
+     * [assessed] = true when the deemed-to-satisfy thickness table covered the member. When it did not, the
+     * result carries no number: [DeflectionCheckResult.assessed] is false and both language sides of the reason
+     * are filled, so the page shows why and the sheet keeps the English. [text] and [textAr] are the same
+     * statement in the two languages, clause and numbers included; the message states what the member needs.
+     */
+    fun deflectionResult(assessed: Boolean, h: Double, hMin: Double, text: String, textAr: String): DeflectionCheckResult = DeflectionCheckResult(
         ratio = if (hMin > 0.0) h / hMin else 0.0,
         isSafe = true,
-        message = (if (assessed) "Deflection check exempt: " else "NOT ASSESSED, deflection calculation (24.2) required: ") + text,
-        recommendation = if (assessed) "" else "Increase the thickness to at least ${f(hMin, 0)} mm or calculate the deflection per 24.2"
+        message = if (assessed) {
+            fsT("لا يلزم حساب الترخيم: $textAr", "Deflection check exempt: $text")
+        } else {
+            fsT(
+                "يلزم حساب الترخيم لهذا العنصر (SBC 304-CR-18 24.2)؛ والسماكة المجدولة معروضة للمقارنة: $textAr",
+                "Deflection by calculation is required for this member (SBC 304-CR-18 24.2); the tabulated thickness is shown for comparison: $text"
+            )
+        },
+        recommendation = if (assessed) "" else fsT(
+            "زد السماكة إلى ${f(hMin, 0)} مم على الأقل، أو احسب الترخيم وفق 24.2",
+            "Increase the thickness to at least ${f(hMin, 0)} mm, or calculate the deflection to 24.2"
+        ),
+        assessed = assessed,
+        notAssessedReason = if (assessed) null else "The tabulated minimum thickness does not cover this member (SBC 304-CR-18 24.2); $text",
+        notAssessedReasonAr = if (assessed) null else "السماكة الدنيا المجدولة لا تغطي هذا العنصر (SBC 304-CR-18 24.2)؛ $textAr"
     )
 
     /** Builds the SlabDesignResult of the governing strip. [failures] decide isSafe.

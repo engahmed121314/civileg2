@@ -80,7 +80,8 @@ class SBCCantileverSlabTest {
     fun thinCantilever_isNotAssessedForDeflection() {
         val r = run(h = 100.0, l = 2.5, dead = 2.4, live = 2.0)
         assertFalse(r.flexureResult.serviceabilityAssessed)
-        assertTrue(r.deflectionCheck.message.contains("NOT ASSESSED"))
+        assertFalse(r.deflectionCheck.assessed)
+        assertTrue(r.deflectionCheck.notAssessedReason.orEmpty().contains("24.2"))
         assertTrue(r.flexureResult.warningsEn.orEmpty().any { it.contains("Deflection") })
     }
 

@@ -917,7 +917,10 @@ private fun androidx.compose.foundation.lazy.LazyListScope.beamContent(
     result?.let { r ->
         item {
             StatusBanner(
-                isSafe = r.flexureResult.isSafe && r.shearResult.isSafe && r.deflectionCheck.isSafe
+                isSafe = r.flexureResult.isSafe && r.shearResult.isSafe && r.deflectionCheck.isSafe,
+                // A deflection that was never calculated keeps the banner off a pass: the member has one
+                // check outstanding, and that is INCOMPLETE, not safe.
+                incomplete = !r.deflectionCheck.assessed
             )
         }
         item {
@@ -1874,7 +1877,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
                     ResultRow("Balanced load 8 Pe e / l²", "%.2f kN/m²".format(pt.equivalentLoad))
                     ResultRow("Elastic camber, uncracked section", "%.2f mm".format(pt.camber))
                     ResultRow("Concrete stress at midspan", "%.2f MPa".format(pt.stressAtService))
-                    AppTextBlock("Information only: the balanced load and the camber are not code checks, and the deflection check stays NOT ASSESSED until 24.2 is implemented.")
+                    AppTextBlock("Information only: the balanced load and the camber are not code checks; the deflection of this member is to be calculated to 24.2.")
                 }
             }
         }
@@ -1886,7 +1889,13 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
                     ResultRow("Calculated", "%.2f mm".format(r.deflectionCheck.calculatedDeflection), bold = true)
                     ResultRow("Allowable", "%.2f mm".format(r.deflectionCheck.allowableDeflection))
                     ResultRow("Ratio", "%.2f".format(r.deflectionCheck.ratio), bold = true)
-                    ResultRow("Check passed?", if (r.deflectionCheck.isSafe) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
+                    if (r.deflectionCheck.assessed) {
+                        ResultRow("Check passed?", if (r.deflectionCheck.isSafe) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
+                    }
+                } else if (!r.deflectionCheck.assessed) {
+                    // No number and no calculation: the row says what the member needs. It must not read
+                    // "No", which would turn a check that never ran into a failed one.
+                    ResultRow("Deflection", "\u2066To be calculated / \u2067يُحسب بالتحليل\u2069\u2069", bold = true)
                 } else {
                     ResultRow("Check passed?", "\u2066No / \u2067لا\u2069\u2069", bold = true)
                 }
