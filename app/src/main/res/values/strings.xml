@@ -3895,4 +3895,5 @@
     <string name="steel_not_checked">Not checked by the selected code</string>
     <string name="steel_design_refused">Design refused</string>
     <string name="steel_hole_type">Hole type</string>
+    <string name="steel_fillers">Fillers between the connected parts</string>
 </resources>

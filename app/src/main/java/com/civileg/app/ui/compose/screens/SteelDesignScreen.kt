@@ -1624,6 +1624,9 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
     // AISC 360-10 §J3.8: the hole type selects the slip resistance factor. Shown, so the choice is visible.
     var holeType by remember { mutableStateOf(BoltHoleType.STANDARD) }
     var holeTypeExpanded by remember { mutableStateOf(false) }
+    // AISC 360-10 Eq. (J3-4): h_f depends on the fillers between the connected parts. Visible, so the choice is seen.
+    var fillers by remember { mutableStateOf(FillerCondition.NONE) }
+    var fillersExpanded by remember { mutableStateOf(false) }
     var frictionClassExpanded by remember { mutableStateOf(false) }
     var isDoubleShear by remember { mutableStateOf(false) }
 
@@ -1723,6 +1726,42 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                                     }
                                 }
                             }
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                AppText(stringResource(R.string.steel_fillers), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small)
+                                ExposedDropdownMenuBox(
+                                    expanded = fillersExpanded,
+                                    onExpandedChange = { fillersExpanded = !fillersExpanded }
+                                ) {
+                                    OutlinedTextField(
+                                        value = when (fillers) {
+                                            FillerCondition.NONE -> "لا حشوات"
+                                            FillerCondition.ONE_FILLER -> "حشوة واحدة بين الأجزاء"
+                                            FillerCondition.TWO_OR_MORE_FILLERS -> "حشوتان أو أكثر بين الأجزاء"
+                                            FillerCondition.BOLTS_DISTRIBUTE_LOAD -> "مسامير موزعة للحمل داخل الحشوة"
+                                        },
+                                        onValueChange = {},
+                                        readOnly = true,
+                                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = fillersExpanded) },
+                                        modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable, true),
+                                        shape = RoundedCornerShape(12.dp),
+                                        textStyle = MaterialTheme.typography.bodySmall
+                                    )
+                                    ExposedDropdownMenu(expanded = fillersExpanded, onDismissRequest = { fillersExpanded = false }) {
+                                        FillerCondition.entries.forEach { fc ->
+                                            DropdownMenuItem(
+                                                text = { AppText(when (fc) {
+                                                    FillerCondition.NONE -> "لا حشوات"
+                                                    FillerCondition.ONE_FILLER -> "حشوة واحدة بين الأجزاء"
+                                                    FillerCondition.TWO_OR_MORE_FILLERS -> "حشوتان أو أكثر بين الأجزاء"
+                                                    FillerCondition.BOLTS_DISTRIBUTE_LOAD -> "مسامير موزعة للحمل داخل الحشوة"
+                                                }) },
+                                                onClick = { fillers = fc; fillersExpanded = false }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
                             Column(modifier = Modifier.fillMaxWidth()) {
                                 AppText(stringResource(R.string.steel_hole_type), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small)
                                 ExposedDropdownMenuBox(
@@ -1981,6 +2020,7 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                             edgeDistance = edgeDistance.toDoubleOrNull(),
                             spacing = boltSpacing.toDoubleOrNull(),
                             holeType = holeType,
+                            fillers = fillers,
                             frictionClass = frictionClass,
                             checkBlockShear = true
                         )
@@ -2112,6 +2152,7 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                                 viewModel.exportBoltToPdf(
                                     context = context,
                                     holeType = "${res.holeType.labelEn} (φ = ${SteelConnectionDesign.slipResistanceFactor(res.holeType)})",
+                                    fillerCondition = "${res.fillers.labelEn} (h_f = ${res.fillers.hf})",
                                     dia = res.boltDiameter,
                                     grade = res.boltGrade,
                                     count = res.numberOfBolts,
