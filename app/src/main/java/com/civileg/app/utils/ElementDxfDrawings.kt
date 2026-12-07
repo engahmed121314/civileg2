@@ -834,7 +834,7 @@ object ElementDxfDrawings {
         }
         barShapesPanel(ex, panelLeft, H - 100.0, panelW, H - 100.0, shapes, "BAR SHAPES")
         val slabNotes = ArrayList<String>()
-        // The helper's schedule notes (citation, stock, splices, cranks) go on the sheet with the schedule.
+        // The helper's schedule notes (citation, stock, splices, cranks) go on the sheet with the panel they describe.
         if (slabPlan != null) slabNotes += slabPlan.notes
         // The SBC ratio is not the ECP ratio; for ECP the minimum is checked by the calc (ECP 203-2025 6-2-1-2-3), not restated here.
         if (sbcMinSteelNote && fyMpa > 0.0) {
@@ -843,7 +843,7 @@ object ElementDxfDrawings {
             val provSec = Math.PI * secDiaMm * secDiaMm / 4.0 * 1000.0 / secSpacingMm
             slabNotes += "Minimum steel (SBC 304 Table 7.6.1.1 for one-way, Table 8.6.1.1 for two-way, same ratios): required ${fmt(reqM)} mm2/m; main provided ${fmt(provMain)}: " + (if (provMain >= reqM) "OK" else "BELOW MINIMUM") + "; secondary provided ${fmt(provSec)}: " + if (provSec >= reqM) "OK" else "BELOW MINIMUM"
         }
-        if (hasTop) slabNotes += "Top mesh marks 3 and 4 (${fmt(topDiaMm)} mm at ${fmt(topSpacingMm)} mm each way, slab thicker than 160 mm, ECP 203 6-2-1-2-3 item 9) are shown in the section and the schedule, not in the plan"
+        if (hasTop) slabNotes += "Top mesh marks 3 and 4 (${fmt(topDiaMm)} mm at ${fmt(topSpacingMm)} mm each way, slab thicker than 160 mm, ECP 203 6-2-1-2-3 item 9) are shown in the section and the BAR SHAPES panel, not in the plan"
         slabNotes += "Bar termination: all bars run full length to the supports, which exceeds the one third / one fourth of the positive bars that must enter the support (7.7.3.8.1-2); no cut-offs are drawn, so the extension rule of 7.7.3.3 (greater of d and 12 db) does not arise"
         ex.notes(title, panelLeft + panelW, H, "${fmt(lxMm)} x ${fmt(lyMm)} x ${fmt(thicknessMm)}", "", reviewNotes + slabNotes)
     }
