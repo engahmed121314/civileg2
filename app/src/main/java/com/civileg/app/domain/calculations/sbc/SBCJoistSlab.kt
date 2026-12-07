@@ -1,6 +1,9 @@
 package com.civileg.app.domain.calculations.sbc
 
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.domain.calculations.Warn
+import com.civileg.app.domain.calculations.warn
+import com.civileg.app.domain.calculations.warnFmt
 import com.civileg.app.domain.entities.BarBondClass
 import com.civileg.app.domain.calculations.base.HordiSlabDesign
 import com.civileg.app.domain.calculations.base.HordiDeemedToSatisfy
@@ -87,7 +90,7 @@ class SBCJoistSlab : HordiSlabDesign {
         InputGuard.nonNegative("designMoment", designMoment)
         InputGuard.nonNegative("designShear", designShear)
 
-        val warnings = mutableListOf<String>()
+        val warnings = mutableListOf<Warn>()
         val missingInputWarnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
@@ -111,18 +114,30 @@ class SBCJoistSlab : HordiSlabDesign {
                              toppingThickness >= minTopping
 
         if (ribWidth < MIN_RIB_WIDTH) {
-            warnings.add("SBC 304 §9.8.1.2: Rib width ${String.format("%.0f", ribWidth)} mm < minimum ${String.format("%.0f", MIN_RIB_WIDTH)} mm")
+            warnFmt(warnings,
+                "SBC 304 §9.8.1.2: عرض الضلع %.0f مم أقل من الحد الأدنى %.0f مم",
+                "SBC 304 §9.8.1.2: Rib width %.0f mm < minimum %.0f mm",
+                ribWidth, MIN_RIB_WIDTH)
         }
         if (totalThickness > MAX_RIB_DEPTH_RATIO * ribWidth) {
-            warnings.add("SBC 304 §9.8.1.3: Overall rib depth ${String.format("%.0f", totalThickness)} mm > ${String.format("%.1f", MAX_RIB_DEPTH_RATIO)} x rib width = ${String.format("%.0f", MAX_RIB_DEPTH_RATIO * ribWidth)} mm — 9.8.1.8 requires slab-and-beam design")
+            warnFmt(warnings,
+                "SBC 304 §9.8.1.3: العمق الكلي للضلع %.0f مم يتجاوز %.1f × عرض الضلع = %.0f مم — البند 9.8.1.8 يوجب التصميم كبلاطات وجسور",
+                "SBC 304 §9.8.1.3: Overall rib depth %.0f mm > %.1f x rib width = %.0f mm — 9.8.1.8 requires slab-and-beam design",
+                totalThickness, MAX_RIB_DEPTH_RATIO, MAX_RIB_DEPTH_RATIO * ribWidth)
         }
         if ((ribSpacing - ribWidth) > MAX_CLEAR_SPACING) {
-            warnings.add("SBC 304 §9.8.1.4: Clear spacing between ribs ${String.format("%.0f", ribSpacing - ribWidth)} mm > maximum ${String.format("%.0f", MAX_CLEAR_SPACING)} mm")
+            warnFmt(warnings,
+                "SBC 304 §9.8.1.4: صافي التباعد بين الضلوع %.0f مم يتجاوز الحد الأقصى %.0f مم",
+                "SBC 304 §9.8.1.4: Clear spacing between ribs %.0f mm > maximum %.0f mm",
+                ribSpacing - ribWidth, MAX_CLEAR_SPACING)
         }
 
         // SBC 304 §9.8.2.1.1: topping >= max(clear/12, 40 mm) over permanent fillers
         if (toppingThickness < minTopping) {
-            warnings.add("SBC 304 §9.8.2.1.1: Topping thickness ${String.format("%.0f", toppingThickness)} mm < minimum ${String.format("%.0f", minTopping)} mm")
+            warnFmt(warnings,
+                "SBC 304 §9.8.2.1.1: سماكة الطبقة العلوية %.0f مم أقل من الحد الأدنى %.0f مم",
+                "SBC 304 §9.8.2.1.1: Topping thickness %.0f mm < minimum %.0f mm",
+                toppingThickness, minTopping)
         }
 
         // ── Flexure Design (SBC 304-4.2) with T-section logic ──
@@ -149,7 +164,9 @@ class SBCJoistSlab : HordiSlabDesign {
                 rho = (1.0 - sqrt(discriminant)) / m
                 AsReq = rho * beff * d
             } else {
-                warnings.add("SBC 304: Compression failure — increase depth or fc")
+                warn(warnings,
+                    "SBC 304: فشل الانضغاط — زِد العمق أو مقاومة الخرسانة fc",
+                    "SBC 304: Compression failure — increase depth or fc")
                 rho = 0.025
                 AsReq = rho * beff * d
             }
@@ -178,7 +195,9 @@ class SBCJoistSlab : HordiSlabDesign {
                     AsReq = AsWeb + AsFlange
                     rho = AsReq / (bw * d)
                 } else {
-                    warnings.add("SBC 304 §22.2: Web compression failure — increase rib width or depth")
+                    warn(warnings,
+                        "SBC 304 §22.2: فشل انضغاط القصبة — زِد عرض الضلع أو عمقه",
+                        "SBC 304 §22.2: Web compression failure — increase rib width or depth")
                     AsReq = 0.025 * bw * d + 0.85 * fc * (beff - bw) * hf / fsd
                     rho = AsReq / (bw * d)
                 }
@@ -199,7 +218,10 @@ class SBCJoistSlab : HordiSlabDesign {
         // ceiling, not a numbered clause.
         val rhoMax = min(MAX_REIN_RATIO, 0.375 * calculateBeta1(fcu) * fc / fsd)
         if (rho > rhoMax) {
-            warnings.add(String.format("Legacy rho ceiling (0.375 beta1 fc'/fsd, no numbered SBC clause): ρ=%.4f > ρ_max=%.4f — section may be over-reinforced", rho, rhoMax))
+            warnFmt(warnings,
+                "سقف نسبة التسليح القديم (0.375 β1 fc'/fsd، بلا بند مرقّم في SBC): ρ=%.4f > ρ_max=%.4f — قد يكون المقطع زائد التسليح",
+                "Legacy rho ceiling (0.375 beta1 fc'/fsd, no numbered SBC clause): ρ=%.4f > ρ_max=%.4f — section may be over-reinforced",
+                rho, rhoMax)
         }
 
         // ── Minimum reinforcement — SBC 304 §9.6.1.2: greater of
@@ -216,7 +238,10 @@ class SBCJoistSlab : HordiSlabDesign {
         val AsProvided = nBars * barArea
         val isAdequatelyProvided = AsProvided >= AsDesign
         if (!isAdequatelyProvided) {
-            warnings.add(String.format("SBC 304: provided reinforcement (%dΦ%.0f = %.0f mm²) < required %.0f mm² — arrangement capped at 4 bars per rib; widen the rib or reduce spacing", nBars, barDia, AsProvided, AsDesign))
+            warnFmt(warnings,
+                "SBC 304: التسليح المتاح (%dΦ%.0f = %.0f مم²) أقل من المطلوب %.0f مم² — الترتيب محدود بأربعة أسياخ لكل ضلع؛ وسّع الضلع أو قلّل التباعد",
+                "SBC 304: provided reinforcement (%dΦ%.0f = %.0f mm²) < required %.0f mm² — arrangement capped at 4 bars per rib; widen the rib or reduce spacing",
+                nBars, barDia, AsProvided, AsDesign)
         }
 
         // ── Shear Design (SBC 304 §22.5) ──
@@ -229,7 +254,10 @@ class SBCJoistSlab : HordiSlabDesign {
 
         val isShearSafe = designShear <= Vc
         if (!isShearSafe) {
-            warnings.add("SBC 304 §22.5.6.1: Design shear ${String.format("%.1f", designShear)} kN exceeds capacity ${String.format("%.1f", Vc)} kN")
+            warnFmt(warnings,
+                "SBC 304 §22.5.6.1: قوة القص التصميمية %.1f kN تتجاوز القدرة %.1f kN",
+                "SBC 304 §22.5.6.1: Design shear %.1f kN exceeds capacity %.1f kN",
+                designShear, Vc)
         }
 
         // ── Serviceability — Table 9.3.1.1 deemed-to-satisfy l/h (joist per §9.8.1) ──
@@ -237,10 +265,14 @@ class SBCJoistSlab : HordiSlabDesign {
         val serv = HordiDeemedToSatisfy.sbc(span * 1000.0, totalThickness, fy, supportCondition, loadingApplicability)
         if (!serv.evaluated) {
             val w = "Deflection check needs the support condition and loading: ${serv.summary}"
-            warnings.add(w)
+            warn(warnings,
+                "فحص الترخيم يحتاج حالة الاستناد ونوع التحميل: ${serv.summary}",
+                w)
             missingInputWarnings.add(w)
         } else if (!serv.safe) {
-            warnings.add("Deflection deemed-to-satisfy FAILED: ${serv.summary} — increase depth or satisfy the calculated deflection limits of SBC 304 9.3.2")
+            warn(warnings,
+                "الترخيم: فشل شرط الجدول المبسّط: ${serv.summary} — زِد العمق أو حقّق حدود الترخيم المحسوبة وفق SBC 304 9.3.2",
+                "Deflection deemed-to-satisfy FAILED: ${serv.summary} — increase depth or satisfy the calculated deflection limits of SBC 304 9.3.2")
         } else {
             codeNotes.add("Deflection deemed-to-satisfy PASS: ${serv.summary}")
         }
@@ -274,7 +306,8 @@ class SBCJoistSlab : HordiSlabDesign {
             shearCapacity = Vc,
             isSafe = isSafe,
             utilizationRatio = utilizationRatio,
-            warnings = warnings,
+            warnings = warnings.map { it.display },
+            warningsEn = warnings.map { it.en },
             missingInputWarnings = missingInputWarnings,
             codeNotes = codeNotes,
             bondClassAssessed = false, // bar surface/bond not assessed by this engine

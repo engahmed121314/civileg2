@@ -44,7 +44,7 @@ class HordiSbcJoistProvidedSteelVerdictTest {
     fun `a steel shortfall under the 4-bar cap is a failed check, not a missing input`() {
         val r = joist()
         assertTrue("Premise: the 4-bar cap must bind here. Warnings: ${r.warnings}",
-            r.warnings.any { it.contains("provided reinforcement") })
+            r.warningsEn.orEmpty().any { it.contains("provided reinforcement") })
         assertFalse("the section is under-reinforced, so it cannot be SAFE", r.isSafe)
         assertTrue("a shortfall is FAIL, not INCOMPLETE", r.assessedFailure == true)
     }
@@ -53,7 +53,7 @@ class HordiSbcJoistProvidedSteelVerdictTest {
     fun `a demand the cap can meet is unaffected`() {
         val r = joist(mu = 20.0)
         assertFalse("Premise: the 4-bar cap must not bind at 20 kN.m. Warnings: ${r.warnings}",
-            r.warnings.any { it.contains("provided reinforcement") })
+            r.warningsEn.orEmpty().any { it.contains("provided reinforcement") })
         assertTrue(r.isSafe)
         assertFalse(r.assessedFailure == true)
     }
