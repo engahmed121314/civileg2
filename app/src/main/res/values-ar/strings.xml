@@ -3841,4 +3841,5 @@
     <string name="beam_steel_weight">وزن الحديد</string>
     <string name="beam_stirrup_legs">عدد فروع الكانة</string>
     <string name="beam_stirrup_branches">%1$d فرع</string>
+    <string name="steel_anchor_fabrication">تصنيع برغي الارتكاز</string>
 </resources>
