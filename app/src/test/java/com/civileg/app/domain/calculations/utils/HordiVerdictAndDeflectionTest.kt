@@ -132,7 +132,7 @@ class HordiVerdictAndDeflectionTest {
         // input, so a real topping failure reached the page as FAIL with nothing under it. The engine
         // now names the checks that failed, and classify() reads that list, so a name survives even
         // when a warning carrying the same text is also listed among the missing inputs.
-        val topping = "SBC 304-CR-2018 9.8.3.1: topping 40 mm is below the 50 mm minimum"
+        val topping = "SBC 304 9.8.3.1: topping 40 mm is below the 50 mm minimum"
         val missing = listOf(
             "Bar surface/bond class UNKNOWN - flexural capacity uses the plain-bar estimate",
             "Deflection not assessed: support condition and loading were not declared"

@@ -22,14 +22,14 @@ class BeamNoteArabicTest {
         val ar = BeamNoteArabic.note(
             "q_cu(uncracked) = 0.731 MPa [Eq.4-29]"
         )
-        assertEquals("q_cu (غير متشققة) = 0.731 ميجاباسكال [ECP 203-2025 معادلة 4-29]", ar)
+        assertEquals("q_cu (غير متشققة) = 0.731 ميجاباسكال [ECP 203 معادلة 4-29]", ar)
     }
 
     @Test
     fun `the over-reinforced warning keeps both K values and its clause`() {
         val ar = BeamNoteArabic.note(
             "Section is over the single-reinforcement limit (K=0.1234 > K_max=0.1111 = Rmax/gamma_c, " +
-                "ECP 203-2025 Table 4-1 and Eq 4-4; fy between table rows interpolated). " +
+                "ECP 203 Table 4-1 and Eq 4-4; fy between table rows interpolated). " +
                 "Compression steel required (Eq 4-6, 4-7) "
         )!!
         assertTrue(ar, ar.contains("K=0.1234"))
@@ -70,7 +70,7 @@ class BeamNoteArabicTest {
         val shown = BeamNoteArabic.notes(
             listOf(
                 "ECP 203: Section 4-2-1 (clause not verified)",
-                "Minimum reinforcement applied per ECP 203-2025 4-2-1-2-4-ح item 1, Eq 4-9 (ratios on b x d)"
+                "Minimum reinforcement applied per ECP 203 4-2-1-2-4-ح item 1, Eq 4-9 (ratios on b x d)"
             )
         )
         assertEquals(1, shown.size)
@@ -103,7 +103,7 @@ class BeamNoteArabicTest {
     fun `a line stating what the page does not do is not shown`() {
         assertNull(
             BeamNoteArabic.note(
-                "SBC 304-CR-18 18.6.3.2: positive moment strength at the joint face at least half the " +
+                "SBC 304 18.6.3.2: positive moment strength at the joint face at least half the " +
                     "negative moment strength. Printed, not checked: the page has no joint-face moments to compare."
             )
         )

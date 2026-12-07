@@ -9,11 +9,11 @@ object CodeReference {
     // === الكود المصري ECP 203 ===
     object ECP {
         // الأعمدة
-        const val COLUMN_AXIAL = "ECP 203-2025 4-2-1-3 (ج), Eq 4-12-a (valid for e <= max(0.05t, 20 mm))"
-        const val COLUMN_REINFORCEMENT_MIN = "ECP 203-2025 Sec. 6-4-7 (a): ρmin = 0.80% of the required area, not below 0.60% of the actual area (applied to the gross area)"
-        const val COLUMN_REINFORCEMENT_MAX = "ECP 203-2025 Sec. 6-4-7 (b): ρmax = 4% middle, 5% edge, 6% corner columns (8% only at laps)"
-        const val COLUMN_TIES = "ECP 203-2025 Sec. 6-4-7 (g, h): tie spacing ≤ min(15 x smallest bar dia, 200 mm); tie dia ≥ max(8 mm, 1/4 largest bar dia)"
-        const val COLUMN_COVER = "ECP 203-2025: Table 2-21 gives minimum cover by exposure (35 mm moderate humidity, 40 mm wet-dry cycles; more with chlorides, Table 2-22). App rule: 40 mm to ties, exposure class is not an input"
+        const val COLUMN_AXIAL = "ECP 203 4-2-1-3 (ج), Eq 4-12-a (valid for e <= max(0.05t, 20 mm))"
+        const val COLUMN_REINFORCEMENT_MIN = "ECP 203 Sec. 6-4-7 (a): ρmin = 0.80% of the required area, not below 0.60% of the actual area (applied to the gross area)"
+        const val COLUMN_REINFORCEMENT_MAX = "ECP 203 Sec. 6-4-7 (b): ρmax = 4% middle, 5% edge, 6% corner columns (8% only at laps)"
+        const val COLUMN_TIES = "ECP 203 Sec. 6-4-7 (g, h): tie spacing ≤ min(15 x smallest bar dia, 200 mm); tie dia ≥ max(8 mm, 1/4 largest bar dia)"
+        const val COLUMN_COVER = "ECP 203: Table 2-21 gives minimum cover by exposure (35 mm moderate humidity, 40 mm wet-dry cycles; more with chlorides, Table 2-22). App rule: 40 mm to ties, exposure class is not an input"
         
         // الكمرات
         const val BEAM_FLEXURE = "ECP 203: Section 4-2-1 (clause not verified)"
@@ -34,8 +34,8 @@ object CodeReference {
         const val FOOTING_REINFORCEMENT = "ECP 203: Section 7-4 (clause not verified)"
         
         // الزلازل
-        const val SEISMIC_BASE_SHEAR = "ECP 201-2012: Fb = Sd(T1) x lambda x W/g (Eq. 8-13; zones Table 8-1, soil Table 8-3, lambda rule) - via ECP 201-2012"
-        const val SEISMIC_RESPONSE_SPECTRUM = "ECP 201-2012: design spectrum Sd(T), Type (1) (Tables 8-1/8-3, Eq. 8-13) - via ECP 201-2012"
+        const val SEISMIC_BASE_SHEAR = "ECP 201: Fb = Sd(T1) x lambda x W/g (Eq. 8-13; zones Table 8-1, soil Table 8-3, lambda rule) - via ECP 201"
+        const val SEISMIC_RESPONSE_SPECTRUM = "ECP 201: design spectrum Sd(T), Type (1) (Tables 8-1/8-3, Eq. 8-13) - via ECP 201"
         
         // الحوائط (السند والقِص)
         const val RW_LATERAL_EARTH = "ECP 203: Section 8-1 (Lateral Earth Pressure) (clause not verified)"
@@ -50,16 +50,16 @@ object CodeReference {
         const val TANK_HYDROSTATIC = "ECP 203: Section 6-4 (Liquid-Retaining Structures) (clause not verified)"
         
         // الهياكل المعدنية
-        const val STEEL_TENSION_MEMBER = "ECP 205-2007: Chapter 5 (Tension Members) (clause not verified)"
-        const val STEEL_BEAM_FLEXURE = "ECP 205-2007: Chapter 6 (Flexural Members) (clause not verified)"
-        const val STEEL_BEAM_SHEAR = "ECP 205-2007: Chapter 6 (Shear) (clause not verified)"
-        const val STEEL_COLUMN_COMPRESSION = "ECP 205-2007: Chapter 7 (Compression Members) (clause not verified)"
-        const val STEEL_COMBINED_STRESS = "ECP 205-2007: Chapter 8 (Combined Forces) (clause not verified)"
-        const val STEEL_DEFLECTION = "ECP 205-2007: Serviceability Limit State (Deflection) (clause not verified)"
-        const val STEEL_BASE_PLATE = "ECP 205-2007: Column Base Plates (clause not verified)"
-        const val STEEL_BOLTED_CONNECTION = "ECP 205-2007: Chapter 10 (Bolted Connections) (clause not verified)"
-        const val STEEL_WELDED_CONNECTION = "ECP 205-2007: Chapter 10 (Welded Connections) (clause not verified)"
-        const val STEEL_BLOCK_SHEAR = "ECP 205-2007: Block Shear Rupture (clause not verified)"
+        const val STEEL_TENSION_MEMBER = "ECP 205: Chapter 5 (Tension Members) (clause not verified)"
+        const val STEEL_BEAM_FLEXURE = "ECP 205: Chapter 6 (Flexural Members) (clause not verified)"
+        const val STEEL_BEAM_SHEAR = "ECP 205: Chapter 6 (Shear) (clause not verified)"
+        const val STEEL_COLUMN_COMPRESSION = "ECP 205: Chapter 7 (Compression Members) (clause not verified)"
+        const val STEEL_COMBINED_STRESS = "ECP 205: Chapter 8 (Combined Forces) (clause not verified)"
+        const val STEEL_DEFLECTION = "ECP 205: Serviceability Limit State (Deflection) (clause not verified)"
+        const val STEEL_BASE_PLATE = "ECP 205: Column Base Plates (clause not verified)"
+        const val STEEL_BOLTED_CONNECTION = "ECP 205: Chapter 10 (Bolted Connections) (clause not verified)"
+        const val STEEL_WELDED_CONNECTION = "ECP 205: Chapter 10 (Welded Connections) (clause not verified)"
+        const val STEEL_BLOCK_SHEAR = "ECP 205: Block Shear Rupture (clause not verified)"
         
         // الإطارات الخرسانية
         const val FRAME_FLEXURE = "ECP 203: Section 4-2-1 (Frame Members) (clause not verified)"
@@ -78,9 +78,9 @@ object CodeReference {
         const val SLAB_MIN_STEEL = "ECP 203: Section 6-1-3 (Shrinkage Reinforcement ≥ 0.15%) (clause not verified)"
 
         // السلالم (بلاطة مائلة أحادية الاتجاه)
-        const val STAIRCASE_FLEXURE = "ECP 203-2025: §4-2-1-2 + Table 4-1 no redistribution (verified, printed 4-6/4-7); stair as inclined one-way slab §6-2-1-2 (verified, printed 6-4..6-7)"
-        const val STAIRCASE_SHEAR = "ECP 203-2025: Eq. 4-27/4-29 + §4-2-2-2-1 slabs concrete-only (verified, printed 4-18/4-19/4-25)"
-        const val STAIRCASE_DEFLECTION = "ECP 203-2025: §4-3 Table 4-10 + Eq. 4-81 (verified, printed 4-65)"
+        const val STAIRCASE_FLEXURE = "ECP 203: §4-2-1-2 + Table 4-1 no redistribution (verified, printed 4-6/4-7); stair as inclined one-way slab §6-2-1-2 (verified, printed 6-4..6-7)"
+        const val STAIRCASE_SHEAR = "ECP 203: Eq. 4-27/4-29 + §4-2-2-2-1 slabs concrete-only (verified, printed 4-18/4-19/4-25)"
+        const val STAIRCASE_DEFLECTION = "ECP 203: §4-3 Table 4-10 + Eq. 4-81 (verified, printed 4-65)"
 
         // البلاطات اللاكمرية (Flat Slabs)
         const val FLAT_SLAB_METHOD = "ECP 203: Section 6-5 (Empirical Method) (clause not verified)"
@@ -138,7 +138,7 @@ object CodeReference {
         const val COMBINED_FOOTING = "ACI 318: Section 13.3 (Combined Footings) (clause not verified)"
         
         // الخزانات
-        const val TANK_HYDROSTATIC = "ACI 350-20: Liquid-Containing Structures (clause not verified)"
+        const val TANK_HYDROSTATIC = "ACI 350: Liquid-Containing Structures (clause not verified)"
         
         // الهياكل المعدنية
         const val STEEL_TENSION_MEMBER = "AISC 360-22: Chapter D (Tension Members) (clause not verified)"
@@ -203,12 +203,12 @@ object CodeReference {
         const val COLUMN_COVER = "SBC 304: Table 20.6.1.3.1 (cover 40 mm not exposed, 50 mm exposed with Dia 18 to 50 bars)"
         
         // الكمرات
-        const val BEAM_FLEXURE = "SBC 304-CR 2018 9 and 22.3 (flexural strength)"
-        const val BEAM_SHEAR = "SBC 304-CR 2018 22.5 (one-way shear strength)"
-        const val BEAM_REINFORCEMENT_MIN = "SBC 304-CR 2018 9.6.1.2 (minimum flexural reinforcement in nonprestressed beams)"
-        const val BEAM_REINFORCEMENT_MAX = "SBC 304-CR 2018 21.2.2 and Table 21.2.2 (φ = 0.90 requires the tension-controlled row, εt ≥ 0.005; the reduced φ below it is not computed here)"
-        const val BEAM_DEVELOPMENT_LENGTH = "SBC 304-CR 2018 25.4 (development of reinforcement)"
-        const val BEAM_DOUBLY_REINFORCED = "SBC 304-CR 2018 22.2 and 22.3 (design assumptions and flexural strength, applied to the compression steel)"
+        const val BEAM_FLEXURE = "SBC 304 9 and 22.3 (flexural strength)"
+        const val BEAM_SHEAR = "SBC 304 22.5 (one-way shear strength)"
+        const val BEAM_REINFORCEMENT_MIN = "SBC 304 9.6.1.2 (minimum flexural reinforcement in nonprestressed beams)"
+        const val BEAM_REINFORCEMENT_MAX = "SBC 304 21.2.2 and Table 21.2.2 (φ = 0.90 requires the tension-controlled row, εt ≥ 0.005; the reduced φ below it is not computed here)"
+        const val BEAM_DEVELOPMENT_LENGTH = "SBC 304 25.4 (development of reinforcement)"
+        const val BEAM_DOUBLY_REINFORCED = "SBC 304 22.2 and 22.3 (design assumptions and flexural strength, applied to the compression steel)"
         
         // البلاطات
         const val SLAB_ONE_WAY = "SBC 304: Chapter 7 one-way slabs"
@@ -237,16 +237,16 @@ object CodeReference {
         const val TANK_HYDROSTATIC = "SBC 304: no liquid-containing structure section in this code; the tank rules applied are ECP"
         
         // الهياكل المعدنية
-        const val STEEL_TENSION_MEMBER = "SBC 306-2018: Chapter D (Tension Members) (clause not verified)"
-        const val STEEL_BEAM_FLEXURE = "SBC 306-2018: Chapter F (Flexure) (clause not verified)"
-        const val STEEL_BEAM_SHEAR = "SBC 306-2018: Chapter G (Shear) (clause not verified)"
-        const val STEEL_COLUMN_COMPRESSION = "SBC 306-2018: Chapter E (Compression) (clause not verified)"
-        const val STEEL_COMBINED_STRESS = "SBC 306-2018: Chapter H (Combined Forces) (clause not verified)"
-        const val STEEL_DEFLECTION = "SBC 306-2018: Chapter L (Serviceability) (clause not verified)"
-        const val STEEL_BASE_PLATE = "SBC 306-2018: Chapter J (Column Base Plates) (clause not verified)"
-        const val STEEL_BOLTED_CONNECTION = "SBC 306-2018: Chapter J3 (Bolted Connections) (clause not verified)"
-        const val STEEL_WELDED_CONNECTION = "SBC 306-2018: Chapter J2 (Welded Connections) (clause not verified)"
-        const val STEEL_BLOCK_SHEAR = "SBC 306-2018: Section J4.3 (Block Shear) (clause not verified)"
+        const val STEEL_TENSION_MEMBER = "SBC 306: Chapter D (Tension Members) (clause not verified)"
+        const val STEEL_BEAM_FLEXURE = "SBC 306: Chapter F (Flexure) (clause not verified)"
+        const val STEEL_BEAM_SHEAR = "SBC 306: Chapter G (Shear) (clause not verified)"
+        const val STEEL_COLUMN_COMPRESSION = "SBC 306: Chapter E (Compression) (clause not verified)"
+        const val STEEL_COMBINED_STRESS = "SBC 306: Chapter H (Combined Forces) (clause not verified)"
+        const val STEEL_DEFLECTION = "SBC 306: Chapter L (Serviceability) (clause not verified)"
+        const val STEEL_BASE_PLATE = "SBC 306: Chapter J (Column Base Plates) (clause not verified)"
+        const val STEEL_BOLTED_CONNECTION = "SBC 306: Chapter J3 (Bolted Connections) (clause not verified)"
+        const val STEEL_WELDED_CONNECTION = "SBC 306: Chapter J2 (Welded Connections) (clause not verified)"
+        const val STEEL_BLOCK_SHEAR = "SBC 306: Section J4.3 (Block Shear) (clause not verified)"
         
         // الإطارات الخرسانية
         const val FRAME_FLEXURE = "SBC 304: 22.3 flexural strength, frame members"
@@ -257,7 +257,7 @@ object CodeReference {
         const val LOAD_COMBINATION = "SBC 304: Section 5.3.1 (1.2D + 1.6L) (clause not verified)"
 
         // الأغطية الخرسانية (بيئة السعودية الحارة/المالحة)
-        const val BEAM_COVER = "SBC 304-CR 2018 Table 20.6.1.3.1 (beams: 40 mm not exposed; 50 mm exposed to weather for Dia 18 to 50, 40 mm for Dia 16 and smaller; 75 mm cast against ground)"
+        const val BEAM_COVER = "SBC 304 Table 20.6.1.3.1 (beams: 40 mm not exposed; 50 mm exposed to weather for Dia 18 to 50, 40 mm for Dia 16 and smaller; 75 mm cast against ground)"
         const val SLAB_COVER = "SBC 304: Section 20.5.1 (Slabs: 30mm interior / 40mm exterior) (clause not verified)"
 
         // السماكات الدنيا والتسليح الأدنى للبلاطات

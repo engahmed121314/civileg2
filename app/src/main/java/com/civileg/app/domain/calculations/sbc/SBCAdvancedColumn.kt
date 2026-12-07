@@ -119,7 +119,7 @@ class SBCAdvancedColumn : ColumnDesign {
         val kFactor = getSBCEffectiveLengthFactor(endConditions)
         val effectiveLength = kFactor * unsupportedLength * 1000.0 // mm
         codeNotes.add(String.format(
-            "SBC 304-CR-18 6.6.4.4.3: k = %.2f - nonsway members are permitted 1.0, and a sway member's k is at least 1.0 from analysis, which this page does not perform; He = k L = %.0f mm. The 1.0 is the clause's; a factor above it is this app's own end-condition factor (free end 2.0, partially fixed 0.8) - no clause read here tabulates k by end condition",
+            "SBC 304 6.6.4.4.3: k = %.2f - nonsway members are permitted 1.0, and a sway member's k is at least 1.0 from analysis, which this page does not perform; He = k L = %.0f mm. The 1.0 is the clause's; a factor above it is this app's own end-condition factor (free end 2.0, partially fixed 0.8) - no clause read here tabulates k by end condition",
             kFactor, effectiveLength))
 
         val radiusOfGyration = calculateRadiusOfGyration(columnType)
@@ -200,7 +200,7 @@ class SBCAdvancedColumn : ColumnDesign {
             // SBC 304-CR-18 6.2.6: Mu with second-order effects shall not exceed 1.4 Mu from first-order effects.
             secondOrderOk = secondOrderDelta <= SECOND_ORDER_LIMIT + 1e-9
             codeNotes.add(String.format(
-                "SBC 304-CR-18 6.6.4.5: delta = %.3f about X and %.3f about Y (6.6.4.5.2 with Cm = 1.0 of " +
+                "SBC 304 6.6.4.5: delta = %.3f about X and %.3f about Y (6.6.4.5.2 with Cm = 1.0 of " +
                     "6.6.4.5.3b, beta_dns = 1.0 in 6.6.4.4.4b); M2 is not taken below Pu(15 + 0.03h) (6.6.4.5.4), so " +
                     "M2 = %.1f and %.1f kN.m; design moment Mc = delta M2 = %.1f and %.1f kN.m",
                 axisX.delta, axisY.delta, axisX.firstOrderMoment, axisY.firstOrderMoment,
@@ -208,7 +208,7 @@ class SBCAdvancedColumn : ColumnDesign {
             ))
             if (!secondOrderOk) {
                 warnings.add(String.format(
-                    "Second-order delta = %.2f is above the 1.4 limit of SBC 304-CR-18 6.2.6: this section is too " +
+                    "Second-order delta = %.2f is above the 1.4 limit of SBC 304 6.2.6: this section is too " +
                         "slender for the moment magnification method. Increase the section or shorten the effective " +
                         "length.",
                     secondOrderDelta
@@ -345,11 +345,11 @@ class SBCAdvancedColumn : ColumnDesign {
         val codeNotes = mutableListOf<String>()
 
         if (!isSeismicZone) {
-            codeNotes.add("SBC 304-CR-18 Chapter 18: the seismic column requirements do not apply (not a seismic zone)")
+            codeNotes.add("SBC 304 Chapter 18: the seismic column requirements do not apply (not a seismic zone)")
             return SeismicCheckOutput(warnings, codeNotes)
         }
 
-        codeNotes.add("SBC 304-CR-18 18.7: the special moment frame column requirements are applied")
+        codeNotes.add("SBC 304 18.7: the special moment frame column requirements are applied")
 
         val Ag = columnType.getGrossArea()
         val minDim = getMinimumDimension(columnType)
@@ -357,9 +357,9 @@ class SBCAdvancedColumn : ColumnDesign {
         // minimum dimension (SBC 304-CR-18 18.7.2.1(a))
         if (minDim < SBC_MIN_DIM_SEISMIC) {
             warnings.add("⚠️ البُعد الأقل للعمود (${String.format("%.0f", minDim)} mm) أقل من الحد الأدنى الزلزالي " +
-                    "(${String.format("%.0f", SBC_MIN_DIM_SEISMIC)} mm) — SBC 304-CR-18 18.7.2.1(a)")
+                    "(${String.format("%.0f", SBC_MIN_DIM_SEISMIC)} mm) — SBC 304 18.7.2.1(a)")
         } else {
-            codeNotes.add("SBC 304-CR-18 18.7.2.1(a): البُعد الأقل = ${String.format("%.0f", minDim)} mm ≥ ${String.format("%.0f", SBC_MIN_DIM_SEISMIC)} mm ✓")
+            codeNotes.add("SBC 304 18.7.2.1(a): البُعد الأقل = ${String.format("%.0f", minDim)} mm ≥ ${String.format("%.0f", SBC_MIN_DIM_SEISMIC)} mm ✓")
         }
 
         // Pu > 0.3 Ag fc' is not a limit the column fails. In 18.7.5.2(f) and Table 18.7.5.4 it is the point where
@@ -367,26 +367,26 @@ class SBCAdvancedColumn : ColumnDesign {
         // the Table 18.7.5.4 rows that carry Pu apply. The number stays 0.30; only the wording changes.
         val axialTrigger = SBC_MAX_AXIAL_RATIO_SEISMIC * Ag * fcPrime / 1000.0 // kN
         if (axialLoad > axialTrigger) {
-            codeNotes.add("SBC 304-CR-18 18.7.5.2(f): Pu = ${String.format("%.0f", axialLoad)} kN is above 0.30 Ag fc' = ${String.format("%.0f", axialTrigger)} kN, " +
+            codeNotes.add("SBC 304 18.7.5.2(f): Pu = ${String.format("%.0f", axialLoad)} kN is above 0.30 Ag fc' = ${String.format("%.0f", axialTrigger)} kN, " +
                     "so with rectilinear hoops every longitudinal bar around the core needs support from a hoop corner or a seismic hook and hx is not over 200 mm; this is a detailing requirement, not a limit on Pu")
         } else {
             val ratio = axialLoad / axialTrigger * 100.0
-            codeNotes.add("SBC 304-CR-18 18.7.5.2(f): Pu is ${String.format("%.1f", ratio)}% of the 0.30 Ag fc' detailing trigger; the trigger is not reached")
+            codeNotes.add("SBC 304 18.7.5.2(f): Pu is ${String.format("%.1f", ratio)}% of the 0.30 Ag fc' detailing trigger; the trigger is not reached")
         }
 
         // فح: نسبة التسليح الدنيا في المناطق الزلزالية
         val minReinforcementRatio = 0.01 // 1% per SBC 21
         val minAst = minReinforcementRatio * Ag
-        codeNotes.add("SBC 304-CR-18 18.7.4.1: longitudinal steel is at least 0.01 Ag (As >= ${String.format("%.0f", minAst)} mm2)")
+        codeNotes.add("SBC 304 18.7.4.1: longitudinal steel is at least 0.01 Ag (As >= ${String.format("%.0f", minAst)} mm2)")
 
         // فح: قيود وصل التراكب في مناطق المفصل اللدن
-        codeNotes.add("SBC 304-CR-18 18.7.4.3: lap splices are permitted only within the center half of the member length, as tension lap splices, enclosed by transverse reinforcement per 18.7.5.2 and 18.7.5.3")
+        codeNotes.add("SBC 304 18.7.4.3: lap splices are permitted only within the center half of the member length, as tension lap splices, enclosed by transverse reinforcement per 18.7.5.2 and 18.7.5.3")
         
         // فح: قيود التسليح العرضي
         if (isSpiral) {
-            codeNotes.add("SBC 304-CR-18 18.7.5 and Table 18.7.5.4: spiral or circular hoop transverse reinforcement")
+            codeNotes.add("SBC 304 18.7.5 and Table 18.7.5.4: spiral or circular hoop transverse reinforcement")
         } else {
-            codeNotes.add("SBC 304-CR-18 18.7.5 and Table 18.7.5.4: rectilinear hoop transverse reinforcement")
+            codeNotes.add("SBC 304 18.7.5 and Table 18.7.5.4: rectilinear hoop transverse reinforcement")
         }
 
         return SeismicCheckOutput(warnings, codeNotes)
@@ -436,8 +436,8 @@ class SBCAdvancedColumn : ColumnDesign {
         val s2 = 6.0 * db
         val s3 = 100.0
         val hoopSpacingHingeZone = minOf(s1, s2, s3)
-        codeNotes.add("SBC 304-CR-18 18.7.5.3: s = least of (a) minimum dimension / 4, (b) 6 x smallest longitudinal bar, (c) so; hx is not entered, so so is taken at its 100 mm floor")
-        codeNotes.add("SBC 304-CR-18 18.7.5.3: s = least of ${String.format("%.0f", s1)}, ${String.format("%.0f", s2)}, ${String.format("%.0f", s3)} = ${String.format("%.0f", hoopSpacingHingeZone)} mm")
+        codeNotes.add("SBC 304 18.7.5.3: s = least of (a) minimum dimension / 4, (b) 6 x smallest longitudinal bar, (c) so; hx is not entered, so so is taken at its 100 mm floor")
+        codeNotes.add("SBC 304 18.7.5.3: s = least of ${String.format("%.0f", s1)}, ${String.format("%.0f", s2)}, ${String.format("%.0f", s3)} = ${String.format("%.0f", hoopSpacingHingeZone)} mm")
 
         // ===== 2. Amount of transverse reinforcement: Table 18.7.5.4 =====
         // bc and Ach are measured to the outside edges of the transverse reinforcement (the clause's notation), so
@@ -456,7 +456,7 @@ class SBCAdvancedColumn : ColumnDesign {
             var rho = max(rhoA, rhoB)
             val rhoC = if (trigger && highStrength) 0.35 * max(1.0, fcPrime / 175.0 + 0.6) * axialLoadKn * 1000.0 / (fyt * ach) else 0.0
             rho = max(rho, rhoC)
-            ashNote = "SBC 304-CR-18 Table 18.7.5.4 (spiral or circular hoop): rho_s = greatest applicable of (d) 0.45(Ag/Ach-1)fc'/fyt = ${String.format("%.4f", rhoA)}, (e) 0.12 fc'/fyt = ${String.format("%.4f", rhoB)}" +
+            ashNote = "SBC 304 Table 18.7.5.4 (spiral or circular hoop): rho_s = greatest applicable of (d) 0.45(Ag/Ach-1)fc'/fyt = ${String.format("%.4f", rhoA)}, (e) 0.12 fc'/fyt = ${String.format("%.4f", rhoB)}" +
                 (if (trigger && highStrength) ", (f) = ${String.format("%.4f", rhoC)}" else "; (f) applies only where Pu > 0.3 Ag fc' and fc' > 70 MPa both hold") +
                 " -> rho_s = ${String.format("%.4f", rho)}"
         } else {
@@ -476,7 +476,7 @@ class SBCAdvancedColumn : ColumnDesign {
             coef = max(coef, coefCfull)
             val ashX = coef * hoopSpacingHingeZone * bcX
             val ashY = coef * hoopSpacingHingeZone * bcY
-            ashNote = "SBC 304-CR-18 Table 18.7.5.4 (rectilinear hoop): Ash/(s bc) = greater of (a) 0.3(Ag/Ach-1)fc'/fyt = ${String.format("%.5f", coefA)} and (b) 0.09 fc'/fyt = ${String.format("%.5f", coefB)}" +
+            ashNote = "SBC 304 Table 18.7.5.4 (rectilinear hoop): Ash/(s bc) = greater of (a) 0.3(Ag/Ach-1)fc'/fyt = ${String.format("%.5f", coefA)} and (b) 0.09 fc'/fyt = ${String.format("%.5f", coefB)}" +
                 (if (trigger && highStrength) "; (c) 0.2 kf kn Pu/(fyt Ach) = ${String.format("%.5f", coefCfull)}" else "; (c) applies only where Pu > 0.3 Ag fc' and fc' > 70 MPa both hold. The table prints 'and' in both rows and gives no case for only one of them; none is assumed here") +
                 " -> Ash at s = ${String.format("%.0f", hoopSpacingHingeZone)} mm: ${String.format("%.0f", ashX)} mm2 across bc = ${String.format("%.0f", bcX)} mm, ${String.format("%.0f", ashY)} mm2 across bc = ${String.format("%.0f", bcY)} mm (Ach = ${String.format("%.0f", ach)} mm2)"
         }
@@ -488,7 +488,7 @@ class SBCAdvancedColumn : ColumnDesign {
         // so a column bent about either axis is covered. There is no development-length term in the clause.
         val columnLength = max(b, h)
         val confinementZoneLength = maxOf(columnLength, clearHeightMm / 6.0, 450.0)
-        codeNotes.add("SBC 304-CR-18 18.7.5.1: lo = greatest of the larger section dimension ${String.format("%.0f", columnLength)}, clear height / 6 = ${String.format("%.0f", clearHeightMm / 6.0)}, 450 = ${String.format("%.0f", confinementZoneLength)} mm")
+        codeNotes.add("SBC 304 18.7.5.1: lo = greatest of the larger section dimension ${String.format("%.0f", columnLength)}, clear height / 6 = ${String.format("%.0f", clearHeightMm / 6.0)}, 450 = ${String.format("%.0f", confinementZoneLength)} mm")
 
         // development length is still reported on the result (it is part of the result type) but does not enter lo
         val ld = calculateDevelopmentLength(db, fy, cover, isSeismic = true, fcu = fcu)
@@ -499,7 +499,7 @@ class SBCAdvancedColumn : ColumnDesign {
         // ===== 6. Spacing beyond lo: SBC 304-CR-18 18.7.5.5 =====
         // the lesser of six times the smallest longitudinal bar and 150 mm, unless 18.7.4.3 or 18.7.6 asks for more
         val spacingOutsideHinge = minOf(6.0 * db, 150.0)
-        codeNotes.add("SBC 304-CR-18 18.7.5.5: beyond lo, s = lesser of 6 x smallest longitudinal bar and 150 mm = ${String.format("%.0f", spacingOutsideHinge)} mm, unless 18.7.4.3 or 18.7.6 requires more")
+        codeNotes.add("SBC 304 18.7.5.5: beyond lo, s = lesser of 6 x smallest longitudinal bar and 150 mm = ${String.format("%.0f", spacingOutsideHinge)} mm, unless 18.7.4.3 or 18.7.6 requires more")
 
         // ===== 7. فحص عدد الأرجل المتقاطعة =====
         // SBC 304-CR-18 18.7.5.2(b) and (e): longitudinal bars are supported by hoop or crosstie legs, hx not over 350 mm
@@ -513,7 +513,7 @@ class SBCAdvancedColumn : ColumnDesign {
         }
 
         if (requiredCrossTies > 0) {
-            codeNotes.add("SBC 304-CR-18 18.7.5.2(b) and (e): $requiredCrossTies additional crossties are needed so that the bars are supported with hx not over 350 mm")
+            codeNotes.add("SBC 304 18.7.5.2(b) and (e): $requiredCrossTies additional crossties are needed so that the bars are supported with hx not over 350 mm")
         }
 
         return SeismicConfinementResult(

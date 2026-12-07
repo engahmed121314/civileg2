@@ -1115,7 +1115,7 @@ class SBCAdvancedBeam {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
-        codeNotes.add("SBC 304-CR-18 18.6: seismic provisions for beams of special moment frames")
+        codeNotes.add("SBC 304 18.6: seismic provisions for beams of special moment frames")
 
         // 18.6.2.1(b) and 18.6.3.1 are checked in SBCBeam.calculateFlexureReinforcement, which this page calls
         // with the same load combination. That is where the check belongs: it compares the ratio against the
@@ -1128,7 +1128,7 @@ class SBCAdvancedBeam {
         if (depthWidthRatio > 4.0) {
             warnings.add("h/b = ${"%.1f".format(depthWidthRatio)} > 4: app guidance, no code limit cited")
         }
-        codeNotes.add("SBC 304-CR-18 18.6.2.1: the dimensional limits for beams of special moment frames are (a) clear span ln at least 4d, (b) width bw at least the lesser of 0.3h and 250 mm, (c) projection of the beam width beyond the supporting column on each side not more than the lesser of c2 and 0.75c1. The h/b line above is app guidance, no code limit cited. (a) and (c) are not checked on this page.")
+        codeNotes.add("SBC 304 18.6.2.1: the dimensional limits for beams of special moment frames are (a) clear span ln at least 4d, (b) width bw at least the lesser of 0.3h and 250 mm, (c) projection of the beam width beyond the supporting column on each side not more than the lesser of c2 and 0.75c1. The h/b line above is app guidance, no code limit cited. (a) and (c) are not checked on this page.")
 
         return warnings to codeNotes
     }
@@ -1166,7 +1166,7 @@ class SBCAdvancedBeam {
         val codeNotes = shearResult.codeNotes.toMutableList()
         val fcPrime = 0.8 * fcu
 
-        codeNotes.add("SBC 304-CR-18 18.6.4: Seismic Confinement Zone - Seismic Stirrup Design")
+        codeNotes.add("SBC 304 18.6.4: Seismic Confinement Zone - Seismic Stirrup Design")
 
         // SBC 304 18.6.4.4: تباعد الكانات في منطقة الحصر هو الأقل من d/4 و6db لأصغر سيخ انحناء رئيسي
         // و150 mm، والتطبيق يستخدم 100 mm مكان الـ150. الحد في دالة واحدة تقرأها هذه الدالة ودالة القص

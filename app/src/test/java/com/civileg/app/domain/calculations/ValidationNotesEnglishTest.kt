@@ -51,15 +51,15 @@ class ValidationNotesEnglishTest {
             warnings = listOf(
                 Warn(
                     display = "نسبة التسليح أقل من الحد الأدنى",
-                    en = "Reinforcement ratio is below the 1% minimum in SBC 304-CR-2018 10.6.1.1",
-                    basis = "SBC 304-CR-2018 10.6.1.1"
+                    en = "Reinforcement ratio is below the 1% minimum in SBC 304 10.6.1.1",
+                    basis = "SBC 304 10.6.1.1"
                 )
             )
         )
 
         assertEquals(
             "an item that names its clause is left exactly as written",
-            listOf("Reinforcement ratio is below the 1% minimum in SBC 304-CR-2018 10.6.1.1"),
+            listOf("Reinforcement ratio is below the 1% minimum in SBC 304 10.6.1.1"),
             ValidationNotes.of(report).english()
         )
     }

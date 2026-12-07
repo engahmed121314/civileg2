@@ -229,13 +229,13 @@ object BeamDesignEngine {
         // ===== BUILD RESULT =====
         val safetyChecks = mutableListOf<SafetyCheckItem>()
         safetyChecks.add(SafetyCheckItem("Flexure (MR ≥ Mu)", MR, mu, "kN.m", MR >= mu, when(code) { DesignCode.ECP -> "ECP 203 §4-2-1" else -> "ACI 318 §22.2" }, direction = CheckDirection.MINIMUM))
-        safetyChecks.add(SafetyCheckItem("Shear (qu ≤ qu,max)", shearResult.appliedStress, shearResult.maxStress, "MPa", shearResult.appliedStress <= shearResult.maxStress, when(code) { DesignCode.ECP -> "ECP 203-2025 4-2-2-1" else -> "ACI 318 §22.5" }))
-        if (!shearResult.stirrupsAdequate) safetyChecks.add(SafetyCheckItem("Stirrups (spacing ≥ 75 mm, Ø12 max)", shearResult.avRequired, shearResult.avProvided, "mm²", false, when(code) { DesignCode.ECP -> "ECP 203-2025 4-2-2-1" else -> "ACI 318 §22.5" }))
+        safetyChecks.add(SafetyCheckItem("Shear (qu ≤ qu,max)", shearResult.appliedStress, shearResult.maxStress, "MPa", shearResult.appliedStress <= shearResult.maxStress, when(code) { DesignCode.ECP -> "ECP 203 4-2-2-1" else -> "ACI 318 §22.5" }))
+        if (!shearResult.stirrupsAdequate) safetyChecks.add(SafetyCheckItem("Stirrups (spacing ≥ 75 mm, Ø12 max)", shearResult.avRequired, shearResult.avProvided, "mm²", false, when(code) { DesignCode.ECP -> "ECP 203 4-2-2-1" else -> "ACI 318 §22.5" }))
         safetyChecks.add(SafetyCheckItem("Min Reinforcement", flexureResult.asProvided, flexureResult.asMin, "mm²", flexureResult.asProvided >= flexureResult.asMin, when(code) { DesignCode.ECP -> "ECP 203 §4-2-1-1" else -> "ACI 318 §9.6.1" }, direction = CheckDirection.MINIMUM))
         safetyChecks.add(SafetyCheckItem("Max Reinforcement %", flexureResult.rhoActual * 100, flexureResult.rhoMax * 100, "%", flexureResult.rhoActual <= flexureResult.rhoMax, when(code) { DesignCode.ECP -> "ECP 203 §4-2-1-1" else -> "ACI 318 §9.2.2" }))
         safetyChecks.add(SafetyCheckItem("Deflection", deflResult.longTerm, deflResult.allowable, "mm", deflResult.longTerm <= deflResult.allowable, when(code) { DesignCode.ECP -> "ECP 203 §4-2-3" else -> "ACI 318 §24.2" }))
         if (crackResult.calculated > 0) {
-            safetyChecks.add(SafetyCheckItem("Crack Width", crackResult.calculated, crackResult.allowable, "mm", crackResult.calculated <= crackResult.allowable, when(code) { DesignCode.ECP -> "ECP 203-2025 4-3-2" else -> "ACI 318 §24.5" }))
+            safetyChecks.add(SafetyCheckItem("Crack Width", crackResult.calculated, crackResult.allowable, "mm", crackResult.calculated <= crackResult.allowable, when(code) { DesignCode.ECP -> "ECP 203 4-3-2" else -> "ACI 318 §24.5" }))
         }
         if (torsionalMoment > 0) {
             safetyChecks.add(SafetyCheckItem("Torsion + Shear", torsionResult.combinedStress, torsionResult.combinedCapacity, "MPa", torsionResult.combinedStress <= torsionResult.combinedCapacity, when(code) { DesignCode.ECP -> "ECP 203 §4-2-7" else -> "ACI 318 §22.7" }))

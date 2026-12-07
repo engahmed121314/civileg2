@@ -124,10 +124,33 @@ class SBCPostTensionedSlabTest {
         assertFalse(r.flexureResult.isSafe)
     }
 
+    /**
+     * The reference names the book, not an edition of it.
+     *
+     * This asserted "318-14" until the edition sweep took the year off the label. The year was never the point:
+     * what the test exists for is that the post-tensioned slab is evaluated against ACI 318 and not against a
+     * newer edition, and that neither ACI 318 nor SBC 304 prints a year we cannot substantiate - we do not hold
+     * either print. The ECP label keeps its year because the ECP print is held and its footer reads 203/2025.
+     *
+     * The invariants are asserted as patterns, so restoring a year fails here rather than passing quietly.
+     */
     @Test
-    fun codeReference_isAci318_14Based_not318_24() {
-        val r = design(slab())
-        assertTrue(r.slabType.codeReference.contains("318-14"))
-        assertFalse(r.slabType.codeReference.contains("318-24"))
+    fun codeReference_namesTheBookNotAnEdition() {
+        val ref = design(slab()).slabType.codeReference
+        assertTrue("reference '$ref' must name ACI 318", ref.contains("ACI 318"))
+        assertFalse("reference '$ref' must not name 318-24: the slab is not evaluated against a newer edition", ref.contains("318-24"))
+        assertFalse(
+            "reference '$ref' must carry no ACI 318 edition year: no ACI 318 print is held",
+            Regex("ACI 318[-\\s]?(19|14|24|25)").containsMatchIn(ref)
+        )
+        assertFalse(
+            "reference '$ref' must carry no SBC 304 edition year: no SBC 304 print is held",
+            Regex("SBC 304[-\\s]?(CR[-\\s]?)?(18|19|20)").containsMatchIn(ref)
+        )
+        // The hedge is the counterpart of the ban: a book with no verified print says so.
+        assertEquals("ACI 318 (edition not verified)", DesignCode.ACI.version)
+        assertEquals("SBC 304 (edition not verified)", DesignCode.SBC.version)
+        // ECP is the one edition verified against the print, and its label keeps the year.
+        assertEquals("ECP 203-2025", DesignCode.ECP.version)
     }
 }

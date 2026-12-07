@@ -99,7 +99,7 @@ class ColumnLapTest {
         val r = ColumnLap.design(DesignCode.ECP, ColumnLap.Branch.COMPRESSION, 25.0, 420.0, 30.0, 1000.0)
         assertFalse(r.assessed)
         assertEquals(0.0, r.lengthMm, 0.0)
-        assertTrue(r.notAssessedReason.contains("ECP 203-2025"))
+        assertTrue(r.notAssessedReason.contains("ECP 203"))
         assertTrue(r.notAssessedReason.contains("not a development"))
         // The refusal must not borrow the SBC clause.
         assertFalse(r.notAssessedReason.contains("SBC"))

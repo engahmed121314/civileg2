@@ -66,7 +66,7 @@ internal object SBCPostTensionedSlab {
         val failures = mutableListOf<Warn>()
         val warnings = mutableListOf<Warn>()
         val notes = mutableListOf<String>()
-        notes.add("SBC 304-CR-2018 (ACI 318-14 numbering) post-tensioned strip, 1 m wide, short span ${f(lx, 2)} m, simply supported")
+        notes.add("SBC 304 (ACI 318 numbering) post-tensioned strip, 1 m wide, short span ${f(lx, 2)} m, simply supported")
         notes.add(ld.text)
         notes.add("Pe = ${f(pe, 0)} kN/m effective after losses (entered, not computed), e = ${f(e, 0)} mm below the centroid, dp = ${f(dp, 1)} mm")
 

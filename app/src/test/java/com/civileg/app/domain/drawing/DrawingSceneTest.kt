@@ -53,7 +53,7 @@ class DrawingSceneTest {
             projectTitle = "Villa Project",
             elementTitle = "Ground Floor Beam",
             memberMark = "B1",
-            codeVersion = "ECP 203-2018",
+            codeVersion = "ECP 203",
             scaleText = "1:50"
         )
         assertTrue(titleBlock.isNotEmpty())

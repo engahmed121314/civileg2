@@ -77,7 +77,7 @@ class ECPShearWall : ShearWallDesign {
         val safetyChecks = mutableListOf<ShearWallSafetyCheck>()
 
         codeNotes.add(CodeReference.ECP.SW_SHEAR)
-        codeNotes.add("ECP 203-2025 §6-8: Shear Wall Design")
+        codeNotes.add("ECP 203 §6-8: Shear Wall Design")
         codeNotes.add("Wall Type: ${input.wallType.displayName}")
         codeNotes.add("γc = $GAMMA_C, γs = $GAMMA_S")
 
@@ -173,14 +173,14 @@ class ECPShearWall : ShearWallDesign {
             // ECP 203-2025 prints no shear strength clause for a reinforced ordinary wall: 6-5-2 sets
             // minimum steel only, and the wall shear equation (6-8-3-5) is the seismic shear wall rule.
             // No row is produced; this note is what says so.
-            unassessed.add("Wall shear capacity: ECP 203-2025 prints no shear strength clause for a reinforced ordinary wall; 6-5-2 gives minimum steel only and the wall shear equation (6-8-3-5) applies to seismic shear walls. No shear row is produced.")
+            unassessed.add("Wall shear capacity: ECP 203 prints no shear strength clause for a reinforced ordinary wall; 6-5-2 gives minimum steel only and the wall shear equation (6-8-3-5) applies to seismic shear walls. No shear row is produced.")
         } else if (ws == null) {
             unassessed.add("Wall shear capacity (ECP Eq 6-65): effective depth d not entered (the code gives no wall d for qu = Q/(bw d), Eq 4-24)")
         } else {
             val ok = ws.qu <= ws.qumax + 1e-9
             safetyChecks.add(ShearWallSafetyCheck("Wall shear qu <= qumax (Eq 6-65)", ws.qu, ws.qumax, "N/mm2", ok))
             codeNotes.add(String.format(
-                "Wall shear (ECP 203-2025 Eq 6-65), critical zone: qu = 1.25 Q/(bw d) = %.3f N/mm2; " +
+                "Wall shear (ECP 203 Eq 6-65), critical zone: qu = 1.25 Q/(bw d) = %.3f N/mm2; " +
                 "concrete term 0.9 ac sqrt(fcu/gc) = %.3f (ac = %.3f, hw/Lw = %.2f%s); mu_st = %.4f; qumax = %.3f N/mm2. " +
                 "Vu entered is taken as the shear from earthquake loads.",
                 ws.qu, ws.qc, ws.alphaC, ws.hwOverLw,
@@ -235,13 +235,13 @@ class ECPShearWall : ShearWallDesign {
         if (thicknessRuleApplies(input)) {
             val hu = input.clearHeight
             if (hu == null || hu <= 0.0) {
-                unassessed.add("Wall thickness bw >= hu/10 (ECP 203-2025 6-8-3-2): clear storey height hu not entered")
+                unassessed.add("Wall thickness bw >= hu/10 (ECP 203 6-8-3-2): clear storey height hu not entered")
             } else {
                 safetyChecks.add(ShearWallSafetyCheck(
                     "Thickness (hu/bw <= 10)", slendernessRatio, 10.0, "ratio", slenderOk
                 ))
                 codeNotes.add(String.format(
-                    "bw >= hu/10 (ECP 203-2025 6-8-3-2): hu = %.0f mm, hu/10 = %.0f mm, bw = %.0f mm",
+                    "bw >= hu/10 (ECP 203 6-8-3-2): hu = %.0f mm, hu/10 = %.0f mm, bw = %.0f mm",
                     hu, hu / 10.0, bw))
             }
         }

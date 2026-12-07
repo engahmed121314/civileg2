@@ -302,7 +302,7 @@ class SBCJoistSlabTest {
         assertFalse("the beam table applied to a joist is not a code acceptance",
             fail.serviceabilityCodeAcceptance == true)
         assertFalse(fail.isSafe)
-        assertTrue(fail.warnings.any { it.contains("ACI 318M-14 Table 9.3.1.1") })
+        assertTrue(fail.warnings.any { it.contains("ACI 318 Table 9.3.1.1") })
         // A ratio that fails is a failed check, not an unassessed one.
         assertEquals(HordiVerdict.Kind.FAIL, HordiVerdict.classify(fail).kind)
         val unselected = aci.designHordiSlab(

@@ -79,7 +79,7 @@ class ECPSeismic(
     private fun soilParams(soilType: SoilType): SoilParameters =
         SOIL_PARAMS[soilType]
             ?: throw IllegalArgumentException(
-                "ECP 201 defines subsoil classes A to D only (Type 1 spectrum, ECP 201-2012); " +
+                "ECP 201 defines subsoil classes A to D only (Type 1 spectrum, ECP 201); " +
                     "class E has no ECP parameters / الكود المصري يعرف فئات التربة A إلى D فقط"
             )
 
@@ -125,7 +125,7 @@ class ECPSeismic(
                 "خُفِّض معامل التصرف R إلى 85% من القيمة المدخلة (${"%.2f".format(responseModificationFactor)} -> " +
                     "${"%.2f".format(rDesign)}): لم تُثبت اشتراطات المطاوعة المحدودة بالبند 6-8-2-2 من الكود المصري 203-2025، ويشترط البند 6-8-2-1 للسماح بهذا التخفيض أن يكون المنشأ محللاً ومصمماً ومفصلاً وفق الأبواب الثالث والرابع والسادس والسابع (الأعمدة والكمرات)",
                 "R reduced to 85% of the typed value (${"%.2f".format(responseModificationFactor)} -> " +
-                    "${"%.2f".format(rDesign)}): the limited-ductility detailing of ECP 203-2025 clause 6-8-2-2 is not confirmed; clause 6-8-2-1 allows this reduction only where the structure is analysed, designed and detailed to chapters 3, 4, 6 and 7 for columns and beams"
+                    "${"%.2f".format(rDesign)}): the limited-ductility detailing of ECP 203 clause 6-8-2-2 is not confirmed; clause 6-8-2-1 allows this reduction only where the structure is analysed, designed and detailed to chapters 3, 4, 6 and 7 for columns and beams"
             )
         }
 
@@ -236,9 +236,9 @@ class ECPSeismic(
 
         val usingDefaults = peakGroundAcceleration <= 0
         val desc = if (usingDefaults) {
-            String.format("ECP 201-2012 elastic spectrum [default ag=0.15, I=%.1f, %s]", i, soilType.displayName)
+            String.format("ECP 201 elastic spectrum [default ag=0.15, I=%.1f, %s]", i, soilType.displayName)
         } else {
-            String.format("ECP 201-2012 elastic spectrum [ag=%.3f, I=%.1f, %s]", ag, i, soilType.displayName)
+            String.format("ECP 201 elastic spectrum [ag=%.3f, I=%.1f, %s]", ag, i, soilType.displayName)
         }
 
         return SpectrumValue(
