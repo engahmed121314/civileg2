@@ -772,8 +772,10 @@ fun SlabScreen(
                                         }
                                     }
                                 }
-                                // Only computed checks are listed: a check with an incomplete basis has no row here.
-                                res.safetyChecks.filter { !it.notAssessed }.forEach { check ->
+                                // A check the engine declined is shown, not dropped: the report already prints it as a
+                                // row, and a screen that hides it is the only surface that pretends the check ran. It is
+                                // not a failure - notAssessed is set together with passed = false, never instead of it.
+                                res.safetyChecks.forEach { check ->
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -781,18 +783,27 @@ fun SlabScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Icon(
-                                            if (check.isSafe) Icons.Default.CheckCircle else Icons.Default.Error,
+                                            when {
+                                                check.notAssessed -> Icons.Default.Info
+                                                check.isSafe -> Icons.Default.CheckCircle
+                                                else -> Icons.Default.Error
+                                            },
                                             contentDescription = null,
-                                            tint = if (check.isSafe) Color(0xFF2E7D32) else Color.Red,
+                                            tint = when {
+                                                check.notAssessed -> Color(0xFFEF6C00)
+                                                check.isSafe -> Color(0xFF2E7D32)
+                                                else -> Color.Red
+                                            },
                                             modifier = Modifier.size(16.dp)
                                         )
                                         Spacer(modifier = Modifier.width(12.dp))
                                         AppText(localizedCheckName(check.name), modifier = Modifier.weight(1f).padding(end = 12.dp), style = MaterialTheme.typography.bodyMedium)
                                         AppText(
-                                            "\u2066${"%.2f".format(java.util.Locale.US, check.value)} / ${"%.2f".format(java.util.Locale.US, check.limit)} ${check.unit}\u2069",
+                                            if (check.notAssessed) stringResource(R.string.stp_not_assessed)
+                                            else "\u2066${"%.2f".format(java.util.Locale.US, check.value)} / ${"%.2f".format(java.util.Locale.US, check.limit)} ${check.unit}\u2069",
                                             style = MaterialTheme.typography.bodySmall,
                                             fontWeight = FontWeight.Bold,
-                                            color = if (check.isSafe) Color(0xFF2E7D32) else Color.Red
+                                            color = if (check.notAssessed) Color(0xFFEF6C00) else if (check.isSafe) Color(0xFF2E7D32) else Color.Red
                                         )
                                     }
                                 }
