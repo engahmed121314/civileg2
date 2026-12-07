@@ -8,11 +8,14 @@ numbers and table numbers stay - they are how a check is traced to its source.
 The shapes a page citation takes in this repo:
 
     (printed p.3-5)      printed pp.6-61/6-62      p.16.1-26
-    PDF page 79          footer 5-3
+    PDF page 79          footer 5-3               p.169
 
-A bare "p." is not a page citation on its own - it matches variable names such
-as p.depth - so a hit needs either the word "printed", the words "PDF page",
-a footer page mark, or a dotted/ranged page number (p.16.1-26, p.3-5).
+The last shape is a bare "p." followed by digits. It was outside the guard
+until Dec 7, and ten files were carrying eighteen of them - the guard was
+teaching the safe phrasings rather than the rule. A bare "p." with a letter
+after it (p.depth, p.weight) is a variable, not a citation, so the pattern
+needs digits; and a dotted or ranged number is left to the pattern below, so
+this one stops at a single number.
 
 Known pre-existing citations live in page_citations_baseline.json and must
 burn down. The guard fails on (a) any citation NOT in the baseline and (b) any
@@ -32,6 +35,7 @@ PATTERNS = [
     re.compile(r"PDF\s+page\s+\d"),
     re.compile(r"footer\s+\d+[-\u2013]\d+"),
     re.compile(r"(?<![\w.])pp?\.\s*\d+(?:\.\d+)*-\d+"),
+    re.compile(r"(?<![\w.])p\.\s?\d{1,3}(?![\d-])"),
 ]
 
 
@@ -66,9 +70,10 @@ def main():
 
     new = {f: c for f, c in found.items() if f not in baseline}
     grown = {f: (baseline[f], c) for f, c in found.items() if f in baseline and c > baseline[f]}
+    shrunk = {f: (baseline[f], c) for f, c in found.items() if f in baseline and c < baseline[f]}
     fixed = {f: c for f, c in baseline.items() if f not in found}
 
-    if new or grown or fixed:
+    if new or grown or shrunk or fixed:
         if new:
             print("Page citations in files with no baseline entry (rule: no page numbers in the app or the code):")
             for f, c in sorted(new.items()):
@@ -76,6 +81,10 @@ def main():
         if grown:
             print("Page citations increased in baselined files:")
             for f, (old, cur) in sorted(grown.items()):
+                print("  %s: %d -> %d" % (f, old, cur))
+        if shrunk:
+            print("Page citations decreased in baselined files - lower the baseline to match:")
+            for f, (old, cur) in sorted(shrunk.items()):
                 print("  %s: %d -> %d" % (f, old, cur))
         if fixed:
             print("Baseline entries now clean - remove them from %s:" % BASELINE)
