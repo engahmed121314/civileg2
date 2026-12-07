@@ -145,9 +145,11 @@ class SBCShearWall : ShearWallDesign {
         sbcFlex.reason?.let { unassessed.add("Flexure and axial: $it") }
         unassessed.add("Slenderness: no SBC 304 slenderness limit is applied on this page")
         if (input.wallType == WallType.COUPLED) unassessed.add("Coupling beam (SBC 304 18.10.7): the beam demand is not computed from the wall analysis")
+        var beSigma = Double.NaN
         if (input.wallType != WallType.ORDINARY) {
             val sigma = if (input.flangeThickness > 0.0) Double.NaN
                 else input.axialLoad * 1000.0 / (bw * Lw) + 6.0 * input.bendingMoment * 1e6 / (bw * Lw * Lw)
+            beSigma = sigma
             unassessed.add(
                 if (sigma.isNaN()) "Boundary elements (SBC 304 18.10.6.3): flanged wall, effective flange stress not modelled"
                 else if (sigma > 0.2 * input.fcu) String.format(
@@ -202,11 +204,21 @@ class SBCShearWall : ShearWallDesign {
         val overallSafe = safetyChecks.none { !it.isSafe } && unassessed.isEmpty()
         val maxUtil = Double.NaN
 
+        // The field the page and the drawing read comes from the 18.10.6.3 test the unassessed line
+        // prints above, not from a constant: a wall that line calls a special boundary element is not
+        // reported as none. A flanged wall leaves the stress unmodelled, so no type is claimed for it.
+        val beType = when {
+            input.wallType == WallType.ORDINARY -> BoundaryElementType.NONE
+            beSigma.isNaN() -> BoundaryElementType.NONE
+            beSigma > 0.2 * input.fcu -> BoundaryElementType.SPECIAL
+            else -> BoundaryElementType.NONE
+        }
+
         return ShearWallResult(
             isSafe = overallSafe, utilizationRatio = maxUtil,
             flexuralOk = flexOk, momentCapacity = phiMn, axialCapacity = phiPn,
             compressionDepth = a, neutralAxisDepth = c, verticalReinforcement = vertRebar,
-            boundaryElementType = BoundaryElementType.NONE, boundaryElementReinforcement = null,
+            boundaryElementType = beType, boundaryElementReinforcement = null,
             shearOk = sbcShear?.check?.isSafe ?: false,
             shearCapacity = Double.NaN,
             concreteShearCapacity = Double.NaN, steelShearCapacity = Double.NaN,

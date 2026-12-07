@@ -248,8 +248,10 @@ class ACIShearWall : ShearWallDesign {
             compressionDepth = fr?.a ?: Double.NaN,
             neutralAxisDepth = fr?.c ?: Double.NaN,
             verticalReinforcement = vertRebar,
-            boundaryElementType = BoundaryElementType.NONE,
-            boundaryElementReinforcement = null,
+            // From the computation at the top of this function, not a constant: a wall the note says
+            // needs a special boundary element is not reported as none.
+            boundaryElementType = beType,
+            boundaryElementReinforcement = beRebar,
             shearOk = aciShear?.check?.isSafe ?: false,
             shearCapacity = Double.NaN,
             concreteShearCapacity = Double.NaN,
