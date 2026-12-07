@@ -1049,6 +1049,15 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
         item {
             ResultCard("\u2066Status / \u2067الحالة\u2069\u2069") {
                 ResultRow("Overall", "\u2066PRELIMINARY - NOT FULLY CHECKED / \u2067نتيجة أولية: لم يكتمل التحقق\u2069\u2069", bold = true)
+                if (form.colCode == DesignCode.ECP) {
+                    // What this page does not check, one line each, so a reader sees a list of four and not a mood.
+                    // The 6-4-5-ب line prints the engine's own sentence: one wording for that rule, and this is the
+                    // only place on the page that says it.
+                    r.relaxationNote?.let { ResultRow("6-4-5-ب", it) }
+                    ResultRow("Lap length", "\u2066No lap is checked on this page / \u2067لا يُفحص التراكب في هذه الصفحة\u2069\u2069")
+                    ResultRow("Effective length", "\u2066H0 is the unsupported length entered, not a computed effective length / \u2067H0 هو الطول غير المدعوم المُدخل، وليس طولاً فعّالاً محسوباً\u2069\u2069")
+                    ResultRow("Moment capacity", "\u2066The capacity is the K-method value, not validated against the actual bar positions / \u2067القدرة قيمة بطريقة K ولم تُراجع على مواضع الأسياخ الفعلية\u2069\u2069")
+                }
                 ResultRow("Reinforcement check", if (r.reinforcementResult.isSafe) "\u2066Passes engine check / \u2067يجتاز فحص المحرك\u2069\u2069" else "\u2066Fails engine check / \u2067لا يجتاز فحص المحرك\u2069\u2069")
                 val secondOrderDelta = r.secondOrderDelta
                 if (secondOrderDelta != null || !r.secondOrderStable) {
@@ -1062,7 +1071,11 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
                         bold = true
                     )
                 }
-                ResultRow("Note", "\u2066Moment capacity is not validated for the actual bar positions / \u2067لم تُراجع قدرة العزم على مواضع الأسياخ الفعلية\u2069\u2069")
+                // Kept for SBC and ACI. On ECP the Status card carries this in its own row, so printing it here
+                // as well would state it twice on one page.
+                if (form.colCode != DesignCode.ECP) {
+                    ResultRow("Note", "\u2066Moment capacity is not validated for the actual bar positions / \u2067لم تُراجع قدرة العزم على مواضع الأسياخ الفعلية\u2069\u2069")
+                }
             }
         }
         if (r.secondOrderStable) {
@@ -1105,6 +1118,13 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
                     }
                     p.note?.takeIf { p.assessed }?.let { ResultRow("Basis", it) }
                 }
+            }
+        }
+        if (r.safetyChecks.isNotEmpty()) {
+            // The 6-4-5 ceiling as check rows: name, calculated, limit, pass, and the red mark when the column is
+            // refused. The refusal itself is already a warning, so no second sentence is added here.
+            item {
+                ChecksCard(r.safetyChecks.map { UiCheck(it.name, it.calculated, it.limit, it.unit, it.isSafe) })
             }
         }
         item { NotesCard(r.warnings, r.codeNotes) }

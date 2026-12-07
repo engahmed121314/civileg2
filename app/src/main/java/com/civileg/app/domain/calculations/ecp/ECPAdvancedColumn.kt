@@ -204,6 +204,13 @@ class ECPAdvancedColumn : ColumnDesign {
         // them and not the first, so the relaxation is not applied and the limit stays Table 6-8's. The four are the
         // same four the columns page prints (CalculatorEngine.designColumn), so one rule has one wording. Nothing here
         // changes a capacity, and no screen file is touched.
+        //
+        // Published as values too, not only as notes: the card and the sheet read the same numbers and the same
+        // sentence the notes are built from, so neither can state the rule a second way.
+        var slendernessCeiling: Double? = null
+        var withinSlendernessCeiling: Boolean? = null
+        val safetyChecks = mutableListOf<SafetyCheckItem>()
+        var relaxationNote: String? = null
         if (isSlender) {
             val circular = columnType is ColumnType.Circular
             val astProvided = reinforcementResult.astProvided
@@ -218,11 +225,32 @@ class ECPAdvancedColumn : ColumnDesign {
             val lambdaX = effectiveLength / sectionDepth
             val lambdaY = effectiveLength / sectionWidth
             val tableName = if (circular) "6-9-ب" else "6-9-أ"
-            val shapeEn = if (circular) "circular section, lambda_D" else "rectangular section, lambda_t / lambda_b"
-            val shapeAr = if (circular) "مقطع دائري، λD" else "مقطع مستطيل، λt / λb"
             val aboveX = lambdaX > limit + 1e-12
             val aboveY = lambdaY > limit + 1e-12
             val inside = !aboveX && !aboveY
+            slendernessCeiling = limit
+            withinSlendernessCeiling = inside
+            // One row per definition the code gives the shape: a rectangular section is read on lambda_t and
+            // lambda_b, a circular one on lambda_D = H0/D, which is one number. The rows carry the numbers above,
+            // not a second computation.
+            if (circular) {
+                safetyChecks.add(SafetyCheckItem(
+                    name = "6-4-5-أ ceiling, circular (lambda_D = H0/D)",
+                    calculated = lambdaX, limit = limit, unit = "", isSafe = inside,
+                    codeRef = "6-4-5-أ / Table 6-8"
+                ))
+            } else {
+                safetyChecks.add(SafetyCheckItem(
+                    name = "6-4-5-أ ceiling, about X (lambda_t)",
+                    calculated = lambdaX, limit = limit, unit = "", isSafe = !aboveX,
+                    codeRef = "6-4-5-أ / Table 6-8"
+                ))
+                safetyChecks.add(SafetyCheckItem(
+                    name = "6-4-5-أ ceiling, about Y (lambda_b)",
+                    calculated = lambdaY, limit = limit, unit = "", isSafe = !aboveY,
+                    codeRef = "6-4-5-أ / Table 6-8"
+                ))
+            }
             val ratioRow = EcpColumnRules.lambdaExtension(circular, braced = true, loadRatio = loadRatio)
             val topRow = EcpColumnRules.lambdaExtension(circular, braced = true, loadRatio = 0.0)
             val topRatio = topRow?.maxLoadRatio ?: 0.50
@@ -241,20 +269,21 @@ class ECPAdvancedColumn : ColumnDesign {
             val ratioVerdictAr = if (ratioRow == null) "لا يوجد في الجدول صف عند هذه النسبة"
                 else "الجدول يسمح هناك بنحافة حتى %.0f".format(ratioRow.lambda)
 
+            // The ceiling row above states the limit and the ratios, so this note does not restate them as a
+            // sentence. It carries only what a row cannot: the braced-building assumption the limit comes from, and
+            // the arithmetic the ratios were read out of.
             codeNotes.add(
-                "ECP 203-2025 6-4-5-أ / Table 6-8: the slenderness limit is %.0f about X and %.0f about Y (%s, braced building); "
-                    .format(limit, limit, shapeEn) +
-                    "lambda = H0/t = %.0f/%.0f = %.2f about X and H0/b = %.0f/%.0f = %.2f about Y, so the column is %s."
-                        .format(effectiveLength, sectionDepth, lambdaX, effectiveLength, sectionWidth, lambdaY,
-                            if (inside) "inside the limit about both axes" else "above the limit on at least one axis") +
-                    " البند 6-4-5-أ / الجدول 6-8: حد النحافة %.0f حول X و%.0f حول Y (%s، مبنى مقيد)؛ "
-                        .format(limit, limit, shapeAr) +
-                    "λ = H0/t = %.0f/%.0f = %.2f حول X وH0/b = %.0f/%.0f = %.2f حول Y، والعمود %s."
+                "ECP 203-2025 6-4-5-أ / Table 6-8, braced building: lambda = H0/t = %.0f/%.0f = %.2f about X and H0/b = %.0f/%.0f = %.2f about Y, read against the limit in the ceiling row, so the column is %s."
+                    .format(effectiveLength, sectionDepth, lambdaX, effectiveLength, sectionWidth, lambdaY,
+                        if (inside) "inside the limit about both axes" else "above the limit on at least one axis") +
+                    " البند 6-4-5-أ / الجدول 6-8، مبنى مقيد: λ = H0/t = %.0f/%.0f = %.2f حول X وH0/b = %.0f/%.0f = %.2f حول Y، مقروءة على الحد في صف الفحص، والعمود %s."
                         .format(effectiveLength, sectionDepth, lambdaX, effectiveLength, sectionWidth, lambdaY,
                             if (inside) "داخل الحد حول المحورين" else "أعلى من الحد في أحد المحورين على الأقل")
             )
 
-            codeNotes.add(
+            // One sentence, printed in one place: the Status card's 6-4-5-ب row reads this. It used to sit in the
+            // notes; a row that repeated it there would print the same rule twice on one page.
+            relaxationNote = (
                 "ECP 203-2025 6-4-5-ب / Table %s: the relaxation to a limit of %.0f is not applied, so the limit stays the %.0f of Table 6-8. "
                     .format(tableName, topRow?.lambda ?: limit, limit) +
                     "It needs four conditions: (1) first-order moments from external loads only - this page cannot establish where the entered moments came from, so that one is not met here; " +
@@ -308,6 +337,14 @@ class ECPAdvancedColumn : ColumnDesign {
             }
         }
 
+        if (!isSlender) {
+            // Below the Table 6-7 short limit there is no 6-4-5 ceiling to read, so the relaxation has nothing to
+            // apply to. Said here, once, so the card's row reads a value and does not invent a second wording.
+            relaxationNote =
+                "6-4-5-ب: below the Table 6-7 short limit no Table 6-8 ceiling is read, so the relaxation has nothing to apply to and its four conditions are not tested on this page. " +
+                    "البند 6-4-5-ب: تحت حد العمود القصير في الجدول 6-7 لا يُقرأ حد من الجدول 6-8، فلا شيء يطبَّق عليه الامتداد، وشروطه الأربعة لا تُختبر في هذه الصفحة."
+        }
+
         // فحص القص الاختراقي (Punching Shear Check) - للبلاطات المسطحة فقط
         val punchingResult = if (connectedSlab == ConnectedSlabType.FLAT) {
             checkPunching(columnType, axialLoad, fcu, hasCap, columnPlacement, footingDepth = 200.0)
@@ -357,6 +394,10 @@ class ECPAdvancedColumn : ColumnDesign {
 
         return AdvancedColumnResult(
             columnType = columnType,
+            slendernessCeiling = slendernessCeiling,
+            withinSlendernessCeiling = withinSlendernessCeiling,
+            safetyChecks = safetyChecks,
+            relaxationNote = relaxationNote,
             axialCapacity = axialCapacity,
             momentCapacityX = momentCapX,
             momentCapacityY = momentCapX,
