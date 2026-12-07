@@ -402,9 +402,12 @@ class ECPFooting : FootingDesign {
         val nominalBars = ceil(asFinal / barArea).toInt()
         val nominalSpacing = floor(1000.0 / nominalBars)
 
-        // 6. المسافة بين القضبان — slab max spacing per ECP 203-2025 §7-3-2-7 (printed 7-7), which defers
-        // slabs to §6-2-1-2-4 (2018 cite §7-1-3-3 superseded)
-        val maxSpacing = min(250.0, min(3.0 * d, 750.0))
+        // 6. المسافة بين القضبان — no clause, because the footing bound is a COUNT and not a spacing. ECP 203-2025 6-7-2-1
+        // item 2 requires at least five Ø12 bars per metre (565.5 mm2), and that floor is enforced upstream through the
+        // minimum steel area (ECP2025FootingRules.MIN_BARS_AS_PER_M), so the bar count here is at least five per metre and
+        // the spacing is at most 200 mm. The 250 below is an app default with no clause number behind it: it can never
+        // bind, and the two terms that used to sit beside it (3d and 750) were removed for the same reason.
+        val maxSpacing = 250.0
         val finalSpacing = nominalSpacing.coerceIn(minSpacing, maxSpacing)
         val actualBars = ceil(1000.0 / finalSpacing).toInt()
         val asProvided = actualBars * barArea
