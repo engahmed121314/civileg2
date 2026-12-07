@@ -81,7 +81,7 @@ class SlabDeadLoadWarningTest {
     @Test
     fun `the validator states the comparison in units`() {
         val r = CalculationValidator.inspectDeadLoadConsistency("SLAB", mapOf("thickness" to 150.0), 2.5)
-        val w = r.warnings.single()
+        val w = r.warnings.single().display
         assertTrue(w, w.contains("2.50") && w.contains("3.75") && w.contains("kN/m2"))
     }
 }
