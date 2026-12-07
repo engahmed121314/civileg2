@@ -2053,7 +2053,6 @@
     <string name="frame_id_label">المعرف</string>
     <string name="frame_b_mm">العرض b (مم)</string>
     <string name="frame_h_mm">الارتفاع h (مم)</string>
-    <string name="frame_fcu_mpa">f\'c (ميجاباسكال)</string>
     <string name="frame_fy_mpa">fy (ميجاباسكال)</string>
     <string name="frame_analyzing">جاري تحليل الإطار…</string>
     <string name="frame_diagram_bmd">مخطط عزوم الانحناء (BMD)</string>
