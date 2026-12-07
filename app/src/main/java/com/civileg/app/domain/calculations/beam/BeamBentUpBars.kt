@@ -29,7 +29,17 @@ import kotlin.math.ceil
  *    simple support (ECP 4-2-5-3 item a, SBC 304-CR-2018 9.7.3.8.1).
  *  - Anchorage: the bent bar is developed beyond the point where it crosses mid-depth (ECP 4-2-5-2, Eq 4-66).
  *
+ * The moment diagram the bends are placed against is the case's own: [MomentDiagram] carries the moment and the shear at
+ * the support the bends are measured from, and the flexural cut-off is the point where M(x) on that diagram equals the
+ * moment capacity of the bars left. A simply supported span uses M(x) = wLx/2 - wx^2/2, a fixed-fixed span
+ * -wL^2/12 + wLx/2 - wx^2/2, a propped cantilever -wL^2/8 + 5wLx/8 - wx^2/2, and a cantilever -wL^2/2 + wLx - wx^2/2.
+ *
  * What the codes do NOT fix, so these are app choices (stated on the result and in the report):
+ *  - That a bent-up bar is placed at all. The code requires shear reinforcement and the stirrups already provide it; a bent
+ *    bar is a detailing choice that adds capacity, shown separately and never counted in the stirrup design.
+ *  - Which ends of the span carry a bend: both ends of a simply supported or a fixed-fixed span (the end shear is the same
+ *    at both), the fixed end only of a propped cantilever (5wL/8 against 3wL/8), and none for a cantilever, whose whole
+ *    span is in hogging and whose top bars carry the moment.
  *  - Which end of the allowed range a bend takes. The bends are placed as close to the support as the incline allows
  *    (greedy from the support), never farther than the flexural cut-off allows.
  *  - The rise of the incline: centre of the bottom bar to centre of the top bar, h - 2 (cover + stirrup) - db.
@@ -42,6 +52,38 @@ import kotlin.math.ceil
 object BeamBentUpBars {
 
     enum class Status { DESIGNED, NONE_POSSIBLE, NOT_APPLICABLE }
+
+    /** The support case the span is analysed as: it fixes the moment diagram the bends are placed against. */
+    enum class SupportCase { SIMPLY_SUPPORTED, FIXED_FIXED, FIXED_HINGED, CANTILEVER }
+
+    /** Which ends of the span carry a bent bar. */
+    enum class BentEnds { BOTH, FIXED_ONLY, NONE }
+
+    /**
+     * The case's own moment diagram under the uniform load, measured from the support the bends are placed from:
+     *
+     *     M(x) = momentAtSupportKnM + shearAtSupportKn * x - wu * x^2 / 2      (kN.m, x in m from that support)
+     *
+     * sagging positive, so a hogging support moment is entered negative. [ends] says which ends of the span carry a bend.
+     */
+    data class MomentDiagram(
+        val momentAtSupportKnM: Double,
+        val shearAtSupportKn: Double,
+        val ends: BentEnds
+    ) {
+        companion object {
+            /**
+             * The diagram of [case] from statics under the uniform ultimate load [wu] kN/m over [spanM] m, with the moment
+             * and the shear at the support the bends are placed from (the fixed end, for a propped cantilever).
+             */
+            fun of(case: SupportCase, wu: Double, spanM: Double): MomentDiagram = when (case) {
+                SupportCase.SIMPLY_SUPPORTED -> MomentDiagram(0.0, wu * spanM / 2.0, BentEnds.BOTH)
+                SupportCase.FIXED_FIXED -> MomentDiagram(-wu * spanM * spanM / 12.0, wu * spanM / 2.0, BentEnds.BOTH)
+                SupportCase.FIXED_HINGED -> MomentDiagram(-wu * spanM * spanM / 8.0, 5.0 * wu * spanM / 8.0, BentEnds.FIXED_ONLY)
+                SupportCase.CANTILEVER -> MomentDiagram(-wu * spanM * spanM / 2.0, wu * spanM, BentEnds.NONE)
+            }
+        }
+    }
 
     @Parcelize
     data class BentBar(
@@ -87,6 +129,12 @@ object BeamBentUpBars {
         /** What must still be found past the support axis (bearing or a bend into the support), mm. */
         val anchorageBeyondAxisMm: Double = 0.0,
         val stirrupsReduced: Boolean = false,
+        /** Which ends of the span the bars are placed at. */
+        val ends: BentEnds = BentEnds.BOTH,
+        /** Moment at the support the bars are placed from on the case's diagram, kN.m, sagging positive. */
+        val momentAtSupportKnM: Double = 0.0,
+        /** Shear at that support, kN: what the bent bars are added against. */
+        val shearAtSupportKn: Double = 0.0,
         val reference: String = ""
     ) : Parcelable
 
@@ -100,6 +148,8 @@ object BeamBentUpBars {
         val wu: Double,
         /** Span, m. */
         val spanM: Double,
+        /** The case's own moment diagram: the moment and the shear at the support the bends are placed from, and the ends that take a bend. */
+        val diagram: MomentDiagram,
         /** Development length of the bar in tension, mm, from the beam engine of the code. */
         val developmentLengthMm: Double,
         val angleDeg: Double = 45.0
@@ -126,14 +176,18 @@ object BeamBentUpBars {
     }
 
     /**
-     * Distance from the support axis, m, at which M(x) = R x - w x^2 / 2 reaches [mcap] kN.m; the bars that give [mcap]
-     * are enough from this point to the support. At midspan (L/2) when [mcap] covers the maximum moment.
+     * Distance from the support axis, m, at which M(x) on [diagram] reaches [mcap] kN.m; the bars that give [mcap] are
+     * enough from this point to the support. At the point of maximum sagging moment, [MomentDiagram.shearAtSupportKn] / [wu],
+     * when [mcap] covers that moment (L/2 for a simply supported or a fixed-fixed span, 5L/8 for a propped cantilever).
      */
-    internal fun cutoffDistanceM(wu: Double, spanM: Double, mcap: Double): Double {
-        val r = wu * spanM / 2.0
-        val disc = r * r - 2.0 * wu * mcap
-        return if (disc <= 0.0) spanM / 2.0 else (r - sqrt(disc)) / wu
+    internal fun cutoffDistanceM(diagram: MomentDiagram, wu: Double, mcap: Double): Double {
+        val disc = diagram.shearAtSupportKn * diagram.shearAtSupportKn - 2.0 * wu * (mcap - diagram.momentAtSupportKnM)
+        return if (disc <= 0.0) diagram.shearAtSupportKn / wu else (diagram.shearAtSupportKn - sqrt(disc)) / wu
     }
+
+    /** The simply supported cut-off, M(x) = R x - w x^2 / 2 with R = w L / 2. */
+    internal fun cutoffDistanceM(wu: Double, spanM: Double, mcap: Double): Double =
+        cutoffDistanceM(MomentDiagram.of(SupportCase.SIMPLY_SUPPORTED, wu, spanM), wu, mcap)
 
     fun notApplicable(reason: String) = Result(status = Status.NOT_APPLICABLE, reason = reason)
 
@@ -145,6 +199,14 @@ object BeamBentUpBars {
         if (i.angleDeg < 30.0 || i.angleDeg > 90.0) return notApplicable("Bend angle must be 30 to 90 degrees.")
         if (i.bottomBars < 3) return Result(Status.NONE_POSSIBLE, "Fewer than 3 bottom bars: at least 2 stay straight and one third stay into the support, so no bar is free to bend.", reference = ref)
         if (i.wu <= 0.0 || i.spanM <= 0.0) return notApplicable("No uniform load to place the bends against.")
+        // A cantilever is in hogging over its whole length: no bottom bar is ever released from a sagging moment, and the
+        // top bars carry the moment. There is nothing here to bend up against.
+        if (i.diagram.ends == BentEnds.NONE) return Result(
+            Status.NOT_APPLICABLE,
+            "Cantilever: the span is in hogging over its whole length, so no bottom bar is released from a sagging moment; the top bars carry the cantilever moment.",
+            ends = BentEnds.NONE, momentAtSupportKnM = i.diagram.momentAtSupportKnM, shearAtSupportKn = i.diagram.shearAtSupportKn,
+            reference = ref
+        )
 
         val n = i.bottomBars
         val straightMin = max(ceil(n / 3.0).toInt(), 2)
@@ -159,11 +221,13 @@ object BeamBentUpBars {
         // Spacing between bent locations: d; at 45 degrees also the effective-length test of item z (0.75 of the incline, i.e. 0.75 rise along the axis).
         val gap = if (i.angleDeg == 45.0) min(i.d, 0.75 * rise) else i.d
         val firstLimit = i.d
-        val spanMm = i.spanM * 1000.0
+        // The zone this support's bends belong to ends at the point of maximum sagging moment on the case's diagram:
+        // L/2 for a simply supported or a fixed-fixed span, 5L/8 for a propped cantilever.
+        val zoneEndMm = i.diagram.shearAtSupportKn / i.wu * 1000.0
 
-        // Farthest crossing of mid-depth allowed by flexure for the bar whose removal leaves [left] bars.
+        // Farthest crossing of mid-depth allowed by flexure for the bar whose removal leaves [left] bars, on the case's own diagram.
         fun latestMid(left: Int): Double =
-            cutoffDistanceM(i.wu, i.spanM, momentCapacityKnM(i, left)) * 1000.0 - ext - run / 2.0
+            cutoffDistanceM(i.diagram, i.wu, momentCapacityKnM(i, left)) * 1000.0 - ext - run / 2.0
 
         fun place(count: Int): List<Double>? {
             val mids = ArrayList<Double>()
@@ -172,7 +236,7 @@ object BeamBentUpBars {
                 val x = min(if (j == 1) firstLimit else mids.last() + gap, latestMid(left))
                 if (j == 1 && x < run / 2.0) return null
                 if (j > 1 && (x - mids.last() > gap + 1e-9 || x < mids.last())) return null
-                if (x > spanMm / 2.0) return null
+                if (x > zoneEndMm) return null
                 mids.add(x)
             }
             return mids
@@ -207,7 +271,9 @@ object BeamBentUpBars {
                 Status.NONE_POSSIBLE,
                 "No bar can be bent: the bars left would not carry the moment where the incline would have to start, or the incline would pass the support axis.",
                 barDiaMm = i.barDia, barAreaMm2 = area, angleDeg = i.angleDeg, riseMm = rise, runMm = run,
-                spacingLimitMm = gap, straightBars = n, reference = ref
+                spacingLimitMm = gap, straightBars = n,
+                ends = i.diagram.ends, momentAtSupportKnM = i.diagram.momentAtSupportKnM, shearAtSupportKn = i.diagram.shearAtSupportKn,
+                reference = ref
             )
         }
 
@@ -239,7 +305,9 @@ object BeamBentUpBars {
             formula = formula,
             anchorageRequiredMm = i.developmentLengthMm, anchorageToAxisMm = anchToAxis,
             anchorageBeyondAxisMm = max(0.0, i.developmentLengthMm - anchToAxis),
-            stirrupsReduced = false, reference = ref
+            stirrupsReduced = false,
+            ends = i.diagram.ends, momentAtSupportKnM = i.diagram.momentAtSupportKnM, shearAtSupportKn = i.diagram.shearAtSupportKn,
+            reference = ref
         )
     }
 }
