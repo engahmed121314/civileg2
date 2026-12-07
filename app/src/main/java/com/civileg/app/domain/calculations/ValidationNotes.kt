@@ -25,11 +25,21 @@ object ValidationNotes {
     private const val APP_CHECK_AR = "افتراض تطبيقي، ليس مطلب كود"
     private const val APP_CHECK_EN = "app assumption, not a code requirement"
 
-    data class Notes(val errors: List<Warn>, val warnings: List<Warn>, val inconsistent: Boolean) {
-        val isEmpty: Boolean get() = errors.isEmpty() && warnings.isEmpty()
+    data class Notes(
+        val errors: List<Warn>,
+        val warnings: List<Warn>,
+        /**
+         * A result no check was run on, in the report's own words. Not a warning: a warning says something about a
+         * result that was checked, and this says the result was not. The page draws it under its own header so a
+         * reader can tell "checked and fine" from "never checked" - which is the whole point of the card.
+         */
+        val unvalidated: List<Warn>,
+        val inconsistent: Boolean
+    ) {
+        val isEmpty: Boolean get() = errors.isEmpty() && warnings.isEmpty() && unvalidated.isEmpty()
 
         /** The English sides, for a PDF or DXF that is English-only. Same order as the page. */
-        fun english(): List<String> = errors.map { it.en } + warnings.map { it.en }
+        fun english(): List<String> = errors.map { it.en } + unvalidated.map { it.en } + warnings.map { it.en }
     }
 
     /** An item with its basis appended: the check is the app's, not the code's. */
@@ -45,12 +55,15 @@ object ValidationNotes {
     private fun labelled(item: Warn) = if (item.basis != null) item else appCheck(item)
 
     fun of(report: CalculationValidator.ValidationReport?): Notes {
-        if (report == null) return Notes(emptyList(), emptyList(), false)
+        if (report == null) return Notes(emptyList(), emptyList(), emptyList(), false)
         // A report that never ran is unvalidated, not inconsistent: "no check exists for this result" is not the
-        // result contradicting itself, and the page must not draw it as one.
+        // result contradicting itself, and the page must not draw it as one. Its own lines are the state of the
+        // result rather than findings about it, so they are carried apart and are not labelled as app checks.
+        val items = report.warnings.map { labelled(it) }
         return Notes(
             errors = report.errors.map { labelled(it) },
-            warnings = report.warnings.map { labelled(it) },
+            warnings = if (report.validated) items else emptyList(),
+            unvalidated = if (report.validated) emptyList() else report.warnings,
             inconsistent = report.validated && !report.isConsistent
         )
     }

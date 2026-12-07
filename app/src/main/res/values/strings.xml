@@ -1226,6 +1226,7 @@
     <string name="beam_result_not_acceptance">This result is not approved for construction. Complete the case data and the checks below.</string>
     <string name="warnings">Warnings</string>
     <string name="result_inconsistent">Result is inconsistent</string>
+    <string name="result_unvalidated">No consistency check ran</string>
     <string name="code_notes">Code Notes</string>
     <string name="beam_bottom_reinforcement">Bottom Reinforcement</string>
     <string name="beam_top_reinforcement">Top Reinforcement</string>
