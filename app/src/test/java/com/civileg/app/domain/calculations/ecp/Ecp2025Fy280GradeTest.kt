@@ -48,4 +48,24 @@ class Ecp2025Fy280GradeTest {
         assertFalse("fy 240 (plain) must design", refusesFlexure(30.0, 240.0))
         assertFalse("fy 350 (ribbed) must design", refusesFlexure(30.0, 350.0))
     }
+
+    @Test
+    fun `a value below the lowest listed grade is refused too`() {
+        // fy <= 240 was the old test, so 200 and anything under it was admitted and designed as ordinary
+        // mild steel. The clause lists 240 and nothing lower.
+        assertTrue("fy 200 is not a bar grade of clause 2-5-2-1", refusesFlexure(30.0, 200.0))
+        assertTrue("fy 235 is not a bar grade of clause 2-5-2-1", refusesFlexure(30.0, 235.0))
+        assertTrue("fy 100 is not a bar grade of clause 2-5-2-1", refusesFlexure(30.0, 100.0))
+    }
+
+    @Test
+    fun `a value above the highest listed grade is refused`() {
+        assertTrue("fy 750 is not a bar grade of clause 2-5-2-1", refusesFlexure(45.0, 750.0))
+    }
+
+    @Test
+    fun `the highest listed grade still designs when the concrete grade it needs is supplied`() {
+        // Table 2-13 pairs fy 700 with fcu 40 at the lowest, so 45 is a legal pair.
+        assertFalse("fy 700 with fcu 45 must design", refusesFlexure(45.0, 700.0))
+    }
 }

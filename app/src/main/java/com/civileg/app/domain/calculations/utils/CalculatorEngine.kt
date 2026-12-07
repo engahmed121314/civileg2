@@ -1616,7 +1616,9 @@ class CalculatorEngine @Inject constructor(
                 (depth - 2.0 * cover).coerceAtLeast(50.0))
         }
         val tieSpacing = (res.tiesSpacing ?: 200.0).toDouble().coerceIn(75.0, 300.0)
-        val tieCount = (memberLengthMm / tieSpacing).toInt() + 1
+        // Ties per the app-wide rule: ceil(length / spacing) + 1, so the count can never space them wider than the
+        // spacing the design used (floor + 1 can: 3100 mm at 200 mm is 15 gaps of 206.7 mm).
+        val tieCount = com.civileg.app.domain.calculations.detailing.TieCount.forLength(memberLengthMm, tieSpacing)
         val tieWeight = tieCount * tiePerimeterMm *
             (PI / 4.0 * res.tiesDiameter * res.tiesDiameter) * 7850.0 / 1e9
         val mainSteelWeight = res.astProvided * memberLengthMm * 7850.0 / 1e9
@@ -2016,7 +2018,11 @@ class CalculatorEngine @Inject constructor(
             vu = customShear ?: when (supportType) {
                 SupportType.CANTILEVER -> wu * lM
                 SupportType.FIXED_HINGED -> 5.0 * wu * lM / 8.0
-                else -> wu * lM / 2.0
+                // A roller is a vertical restraint: neither a roller-hinged nor a hinged-hinged span
+                // carries a support moment, and a fixed-fixed span has the same end shear as a simply
+                // supported one. Written out so a support type added to the enum cannot fall in here.
+                SupportType.HINGED_HINGED, SupportType.ROLLER_HINGED,
+                SupportType.FIXED_FIXED -> wu * lM / 2.0
             }
         } else {
             when (supportType) {
@@ -2035,7 +2041,10 @@ class CalculatorEngine @Inject constructor(
                     bottomMoment = 9.0 * wu * lM.pow(2) / 128.0
                     vu = 5.0 * wu * lM / 8.0
                 }
-                else -> {
+                // A roller is a vertical restraint: the span carries no support moment, so the
+                // roller-hinged case is the simply-supported one. Both are named here rather than
+                // caught by an else, so a support type added to the enum has to be given an answer.
+                SupportType.HINGED_HINGED, SupportType.ROLLER_HINGED -> {
                     topMoment = 0.0
                     bottomMoment = wu * lM.pow(2) / 8.0
                     vu = wu * lM / 2.0
