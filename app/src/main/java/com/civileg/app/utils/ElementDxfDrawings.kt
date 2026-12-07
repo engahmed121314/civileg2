@@ -725,6 +725,9 @@ object ElementDxfDrawings {
         topSpacingMm: Double = 0.0,
         sbcMinSteelNote: Boolean = true,
         reviewNotes: List<String> = emptyList(),
+        /** The code the design is under ("ECP", "SBC", "ACI"), for the notes that cite a clause number. A clause
+         * number is only checkable when the book it belongs to is in front of it, and this sheet serves all three. */
+        codeName: String = "",
         /** Shared slab detailing groups with their code context. When both are set the panel renders the
          * shared helper's scheduled lists (stock splits, laps, cranks); null/null keeps the geometric schedule. */
         slabGroups: List<com.civileg.app.domain.calculations.detailing.SlabBarDetailing.Group>? = null,
@@ -844,7 +847,18 @@ object ElementDxfDrawings {
             slabNotes += "Minimum steel (SBC 304 Table 7.6.1.1 for one-way, Table 8.6.1.1 for two-way, same ratios): required ${fmt(reqM)} mm2/m; main provided ${fmt(provMain)}: " + (if (provMain >= reqM) "OK" else "BELOW MINIMUM") + "; secondary provided ${fmt(provSec)}: " + if (provSec >= reqM) "OK" else "BELOW MINIMUM"
         }
         if (hasTop) slabNotes += "Top mesh marks 3 and 4 (${fmt(topDiaMm)} mm at ${fmt(topSpacingMm)} mm each way, slab thicker than 160 mm, ECP 203 6-2-1-2-3 item 9) are shown in the section and the BAR SHAPES panel, not in the plan"
-        slabNotes += "Bar termination: all bars run full length to the supports, which exceeds the one third / one fourth of the positive bars that must enter the support (7.7.3.8.1-2); no cut-offs are drawn, so the extension rule of 7.7.3.3 (greater of d and 12 db) does not arise"
+        // The termination clauses are SBC 304 numbering: 7.7.3.8.1 (at simple supports at least one-third of the
+        // maximum positive moment reinforcement extends into the support), 7.7.3.8.2 (at other supports at least
+        // one-fourth) and 7.7.3.3 (extend beyond the point where it is no longer required for flexure by the greater
+        // of d and 12 db). The note used to print those numbers with no book in front of them, and this sheet serves
+        // three codes. Only the book whose clause was read is named: under ECP and under ACI the note states the
+        // fact and cites nothing, because no ECP 203 or ACI 318 termination clause has been read for this sheet, and
+        // a number carried over from another book's text is not a citation.
+        val terminationNote = when (codeName) {
+            "SBC" -> "Bar termination: all bars run full length to the supports, which exceeds the one third / one fourth of the positive bars that must enter the support (SBC 304 7.7.3.8.1-2); no cut-offs are drawn, so the extension rule of SBC 304 7.7.3.3 (greater of d and 12 db) does not arise"
+            else -> "Bar termination: all bars run full length to the supports, which exceeds the positive bars that must enter the support; no cut-offs are drawn"
+        }
+        slabNotes += terminationNote
         ex.notes(title, panelLeft + panelW, H, "${fmt(lxMm)} x ${fmt(lyMm)} x ${fmt(thicknessMm)}", "", reviewNotes + slabNotes)
     }
 

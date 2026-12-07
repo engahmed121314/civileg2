@@ -198,6 +198,8 @@ class SlabViewModel @Inject constructor(
                 topDiaMm = if ((res.topMeshBar as CalculatorEngine.ReinforcementBar?)?.let { it.spacing > 0.0 } == true) res.topMeshBar.diameter.toDouble() else 0.0,
                 topSpacingMm = (res.topMeshBar as CalculatorEngine.ReinforcementBar?)?.spacing ?: 0.0,
                 sbcMinSteelNote = res.code != DesignCode.ECP,
+                // The sheet's clause notes name the book they cite; the design's own code is that book.
+                codeName = res.code.name,
                 // The simply-supported claim is not restated here: the engine writes it once and the sheet reads it
                 // from the result's warnings (exportWarnings). This list carries only what the sheet alone knows.
                 reviewNotes = (if (res.code == DesignCode.ACI) listOf("ACI 318 evaluated from SBC 304 text") else emptyList()) + listOf(
