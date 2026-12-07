@@ -2224,8 +2224,10 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
     var colSection by remember { mutableStateOf("HEB 300") }
     var bf by remember { mutableStateOf("300") }
     var dc by remember { mutableStateOf("300") }
-    var axialLoad by remember { mutableStateOf("500") }
-    var momentM by remember { mutableStateOf("0") }
+    // The two demands start empty. They used to start at 500 kN and 0 kN.m, and a ?: fallback
+    // behind them repeated the same numbers, so the page produced a design for loads nobody entered.
+    var axialLoad by remember { mutableStateOf("") }
+    var momentM by remember { mutableStateOf("") }
     var fpc by remember { mutableStateOf("25") }
     var fy by remember { mutableStateOf("250") }
     var a2OverA1 by remember { mutableStateOf("2.0") }
@@ -2343,9 +2345,23 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
         }
 
         item {
+            val demandsValid = axialLoad.trim().toDoubleOrNull()?.let { it >= 0.0 } == true &&
+                momentM.trim().toDoubleOrNull()?.let { it >= 0.0 } == true
+            if (!demandsValid) {
+                AppText(
+                    text = stringResource(R.string.input_invalid_numbers),
+                    color = MaterialTheme.colorScheme.error,
+                    fontSize = AppFontSize.Small
+                )
+            }
             AppButton(
                 label = stringResource(R.string.steel_design_baseplate),
+                enabled = demandsValid,
                 onClick = {
+                // Both demands are required, and neither has a fallback any more: an empty field
+                // used to become 500 kN or 0 kN.m inside each of the three input builders below.
+                val pu = axialLoad.trim().toDoubleOrNull() ?: return@AppButton
+                val mu = momentM.trim().toDoubleOrNull() ?: return@AppButton
                 val designer = SteelBasePlateDesign()
                 val boltGrade = SteelBasePlateDesign.Companion.BoltGrade.entries.find { it.getGradeName() == selectedBoltGrade }
                     ?: SteelBasePlateDesign.Companion.BoltGrade.GRADE_4_6
@@ -2353,8 +2369,8 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
                     0 -> {
                         // Concentric
                         val input = SteelBasePlateDesign.ConcentricInput(
-                            Pu = axialLoad.toDoubleOrNull() ?: 500.0,
-                            Mux = momentM.toDoubleOrNull() ?: 0.0,
+                            Pu = pu,
+                            Mux = mu,
                             Muy = 0.0,
                             Vu = 0.0,
                             bf = bf.toDoubleOrNull() ?: 300.0,
@@ -2369,8 +2385,8 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
                     1 -> {
                         // Eccentric
                         val input = SteelBasePlateDesign.EccentricInput(
-                            Pu = axialLoad.toDoubleOrNull() ?: 500.0,
-                            Mux = momentM.toDoubleOrNull() ?: 0.0,
+                            Pu = pu,
+                            Mux = mu,
                             Muy = 0.0,
                             Vu = 0.0,
                             bf = bf.toDoubleOrNull() ?: 300.0,
@@ -2385,8 +2401,8 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
                     2 -> {
                         // Pocket
                         val input = SteelBasePlateDesign.PocketInput(
-                            Pu = axialLoad.toDoubleOrNull() ?: 500.0,
-                            Mux = momentM.toDoubleOrNull() ?: 0.0,
+                            Pu = pu,
+                            Mux = mu,
                             Muy = 0.0,
                             Vu = 0.0,
                             bf = bf.toDoubleOrNull() ?: 300.0,
