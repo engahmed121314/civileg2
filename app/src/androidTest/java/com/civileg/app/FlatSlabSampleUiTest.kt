@@ -81,7 +81,12 @@ class FlatSlabSampleUiTest {
      */
     private fun utilisationMatches(name: String, screenDump: String, pdf: String) {
         val gauge = gaugePercent(screenDump)
-        val reasonShown = screenDump.lineSequence().any { it.trim().startsWith("Not assessed") }
+        // The engine's reason is bilingual: "Not assessed: ..." in English, "غير مُقيَّم: ..." in Arabic. Reading
+        // only the English prefix would report every Arabic run as "neither a gauge nor a reason".
+        val reasonShown = screenDump.lineSequence().any {
+            val l = it.trim()
+            l.startsWith("Not assessed") || l.contains("غير مُقيَّم")
+        }
         val reported = reportPercent(pdf)
         if (gauge == null) {
             if (!reasonShown) {
@@ -112,16 +117,17 @@ class FlatSlabSampleUiTest {
     /**
      * The gauge's own percentage as printed ("99.3%"), or null when the page drew no gauge.
      *
-     * The gauge prints its percentage and, under it, its "Utilization Ratio" label. A dump records each text node on
-     * its own line, so the gauge is the line that is a bare percentage; a merged semantics tree would put the two on
-     * one line, which the second pattern accepts. Nothing else on this page starts with a percentage.
+     * The gauge prints its percentage and, under it, its "Utilization Ratio" label, and SafetyStatusCard merges the
+     * two into one semantics node: a dump carries them on one line, so the line with that label is the gauge. Nothing
+     * else on the page carries the label, and a bare percentage line is not read as the gauge at all.
      */
     private fun gaugePercent(dump: String): String? {
-        val line = dump.lineSequence().map { it.trim() }.firstOrNull {
-            Regex("^[0-9]+(?:\\.[0-9]+)?%$").matches(it) ||
-                Regex("^[0-9]+(?:\\.[0-9]+)?%\\s+Utilization").containsMatchIn(it)
-        } ?: return null
-        return Regex("^[0-9]+(?:\\.[0-9]+)?%").find(line)?.value
+        // The gauge's number and its "Utilization Ratio" label are one merged semantics node, so the line carrying
+        // that label is the gauge. A bare percentage line is not accepted: accepting one is how this test came to
+        // read the punching row's 80% off the page and compare it with the report's governing 99%.
+        val line = dump.lineSequence().map { it.trim() }
+            .firstOrNull { it.contains("Utilization Ratio") } ?: return null
+        return Regex("[0-9]+(?:\\.[0-9]+)?%").find(line)?.value
     }
 
     /**
