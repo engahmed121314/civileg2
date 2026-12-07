@@ -39,7 +39,12 @@ class SBCCantileverSlabTest {
     fun lengthSensitivity_momentGrowsWithLengthSquared() {
         val a = run(l = 1.5)
         val b = run(l = 3.0)
-        assertEquals(4.0, mu(b) / mu(a), 1e-6)
+        // The engine is exact: wu = 1.4*5 + 1.7*3 = 12.1 is the same for both runs (loads() does not read h) and
+        // Mu- = wu l^2/2, so the true ratio is (3.0/1.5)^2 = 4.0. This test reads the ratio back out of the note,
+        // which prints 2 decimals: 12.1*1.5^2/2 = 13.6125 prints 13.61 and 12.1*3^2/2 = 54.45 prints 54.45, so the
+        // parsed ratio is 54.45/13.61 = 4.000735. 1e-6 could only hold while the old 1.2D + 1.6L printed exact
+        // 2-decimal values (12.15 and 48.6). The tolerance is the print's: 2 x 0.005 / 13.61 = 7.3e-4.
+        assertEquals(4.0, mu(b) / mu(a), 1e-3)
         val heavyA = run(h = 300.0, l = 2.0, dead = 8.0, live = 5.0)
         val heavyB = run(h = 300.0, l = 3.0, dead = 8.0, live = 5.0)
         assertTrue(heavyB.flexureResult.requiredReinforcement > heavyA.flexureResult.requiredReinforcement)
