@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.sp
+import com.civileg.app.utils.DesignNumberFormat
 import com.civileg.app.R
 import com.civileg.app.ui.theme.PremiumTypography
 import com.civileg.app.ui.components.AppButton
@@ -312,7 +313,7 @@ fun SafetyStatusCard(
                 // Percentage text in geometric circle
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     AppText(
-                        "${(utilizationRatio * 100).toInt()}%",
+                        if (utilizationRatio.isFinite()) DesignNumberFormat.percent(utilizationRatio, 1) else "n/a",
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 18.sp,
                         color = statusColor
