@@ -578,6 +578,12 @@ fun SlabScreen(
                     }
                 }
 
+                // A refusal is stated before any result: the design was not produced, and the reason is the one the
+                // card and the report carry, from the same field.
+                res.refusalReason?.let { reason ->
+                    item { SlabRefusalNotice(reason, Modifier.padding(bottom = 8.dp)) }
+                }
+
                 // The report's findings sit on the result they are about, in the same words the report prints:
                 // the page and the PDF's input-warning section are built from this one list.
                 val notes = ValidationNotes.of(validationReport)
@@ -1132,6 +1138,46 @@ fun SlabScreen(
     }
 }
 
+/**
+ * The page's one statement that a design was not produced, and why.
+ *
+ * It reads SlabResult.refusalReason, the field the result card and the report also read, so the banner at the
+ * top of the page and the line inside the card cannot drift apart. A refusal is not a failure and not a
+ * warning: nothing was checked, so the notice carries no verdict colour and no pass or fail word.
+ */
+@Composable
+private fun SlabRefusalNotice(reason: String, modifier: Modifier = Modifier) {
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                Icons.Default.Info,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(16.dp)
+            )
+            Spacer(Modifier.width(8.dp))
+            Column {
+                AppText(
+                    stringResource(R.string.slab_not_designed),
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                AppText(
+                    reason,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun SlabResultCard(res: CalculatorEngine.SlabResult) {
     val utilizationColor = when {
@@ -1206,26 +1252,9 @@ private fun SlabResultCard(res: CalculatorEngine.SlabResult) {
                 }
 
                 // The refusal the engine reported, where the verdict and the ratio would stand: a refused case has
-                // no ratio to show, and printing 0 % would read as a design that is nowhere near its limit.
-                res.refusalReason?.let { reason ->
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                        Icon(
-                            Icons.Default.Warning,
-                            contentDescription = null,
-                            tint = Color.Red,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        Column {
-                            AppText(
-                                stringResource(R.string.slab_not_designed),
-                                fontWeight = FontWeight.Bold,
-                                color = Color.Red
-                            )
-                            AppText(reason, style = MaterialTheme.typography.labelSmall, color = Color.Red)
-                        }
-                    }
-                }
+                // no ratio to show, and printing 0 % would read as a design that is nowhere near its limit. The
+                // banner at the top of the page renders the same notice from the same field.
+                res.refusalReason?.let { reason -> SlabRefusalNotice(reason) }
 
                 if (res.refusalReason == null) Box(contentAlignment = Alignment.Center) {
                     val animatedRatio by animateFloatAsState(
