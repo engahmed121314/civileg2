@@ -23,6 +23,11 @@ class WaffleSlabViewModel @Inject constructor(
     private val repository: DesignRepository
 ) : ViewModel() {
 
+    // The row this page wrote last. A recalculation hands it back so the repository replaces it instead of
+    // appending a second record; saveAsNew() clears it, the one way a second record is made for the same slab.
+    private var savedDesignId = 0L
+    fun saveAsNew() { savedDesignId = 0L }
+
     private val _result = MutableLiveData<WaffleSlabDesign.WaffleSlabResult?>()
     val result: LiveData<WaffleSlabDesign.WaffleSlabResult?> = _result
 
@@ -265,7 +270,8 @@ class WaffleSlabViewModel @Inject constructor(
     fun saveDesign(projectId: Long, name: String) {
         val res = _result.value ?: return
         viewModelScope.launch {
-            repository.saveWaffleSlabDesign(projectId, name, res)
+            val rows = repository.saveWaffleSlabDesign(projectId, name, res, id = savedDesignId)
+            savedDesignId = rows.designId
         }
     }
 }
