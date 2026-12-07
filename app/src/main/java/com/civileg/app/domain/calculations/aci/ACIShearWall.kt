@@ -497,13 +497,11 @@ class ACIShearWall : ShearWallDesign {
                     else -> BoundaryElementType.NONE
                 }
             }
-            WallType.ORDINARY -> {
-                when {
-                    cOverLw > 0.25 -> BoundaryElementType.SPECIAL
-                    cOverLw > 0.15 -> BoundaryElementType.STANDARD
-                    else -> BoundaryElementType.NONE
-                }
-            }
+            // SBC 304-CR-18 18.10.6 is headed "Boundary elements of special structural walls", and
+            // 18.10.6.2 and 18.10.6.3 both sit under it, so the requirement test is a special-wall test.
+            // An ordinary wall is asked for none, which is a result the code gives, not a check that
+            // did not run.
+            WallType.ORDINARY -> BoundaryElementType.NONE
         }
 
         if (beType == BoundaryElementType.NONE) {
