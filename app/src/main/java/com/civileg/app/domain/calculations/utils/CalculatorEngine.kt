@@ -359,6 +359,10 @@ class CalculatorEngine @Inject constructor(
         val serviceLoadKn: Double? = null,
         /** Checks the engine could not compute (unsupported geometry). Not a failure and not a pass: the verdict stays pending, a computed failure still wins. */
         val assessmentIncomplete: List<String> = emptyList()
+        /** Engine warnings that belong on the page as sentences under the checks and not as rows: the thickness raise and anything else the engine wrote in warning. */
+        val warnings: List<String> = emptyList(),
+        /** The engine's calculation-basis lines. Carried so nothing the engine wrote is lost; not printed on the page yet, because how a calculation basis is presented is its own change. */
+        val codeNotes: List<String> = emptyList(),
     ) : Parcelable
 
     @Parcelize
@@ -2967,6 +2971,8 @@ class CalculatorEngine @Inject constructor(
                 barsX = numBarsX, barsY = numBarsY, barDiameter = barDia, transverseBarDiameter = transDia,
                 utilizationRatio = combinedRes.soilPressure / soil,
                 safetyChecks = safetyChecks,
+            warnings = combinedRes.warnings,
+            codeNotes = combinedRes.codeNotes,
                 column1Size = Pair(colB, colT),
                 column2Size = Pair(colB, colT),
                 isCombined = true,
@@ -3086,6 +3092,8 @@ class CalculatorEngine @Inject constructor(
             barsX = numBarsX, barsY = numBarsY, barDiameter = barDia,
             utilizationRatio = res.soilPressure / soil,
             safetyChecks = safetyChecks,
+            warnings = res.warnings,
+            codeNotes = res.codeNotes,
             column1Size = Pair(colB, colT),
             calculationSteps = steps,
             coverMm = footingEngine.getMinCover(),

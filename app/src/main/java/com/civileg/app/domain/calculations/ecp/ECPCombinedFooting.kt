@@ -150,12 +150,12 @@ class ECPCombinedFooting {
         val Lcol = distanceBetweenColumns / 1000.0  // m
 
         // ==================== 2. Minimum Thickness Check ====================
-        // ECP 203-2025 6-7-1 item 5: thickness >= 300 mm and not less than the smaller column dimension; sized, not just warned.
+        // ECP 203-2025 6-7-1-5: thickness >= 300 mm and not less than the smaller column dimension; sized, not just warned.
         val requestedThickness = footingThickness
         @Suppress("NAME_SHADOWING")
         val footingThickness = ECP2025FootingRules.sizedThickness(requestedThickness, min(min(col1Width, col1Depth), min(col2Width, col2Depth)))
         if (footingThickness > requestedThickness) {
-            warnings.add("Thickness raised from ${String.format("%.0f", requestedThickness)} to ${String.format("%.0f", footingThickness)} mm: ECP 203-2025 6-7-1 item 5")
+            warnings.add("Thickness raised from ${String.format("%.0f", requestedThickness)} to ${String.format("%.0f", footingThickness)} mm: ECP 203 6-7-1-5")
         }
 
         // ==================== 3. Footing Area ====================
