@@ -201,6 +201,13 @@ class ECPTank : TankDesign {
                 false, "NOT ASSESSED: weight/buoyancy ratio is computed (groundwater at the surface assumed); the 1.25 acceptance limit is an app value, not a code value",
                 notAssessed = true
             ))
+            // What the underground answer does and does not reach. The engine adds the buoyancy row above and nothing else:
+            // no lateral earth pressure, no groundwater load, no change to any wall or base design. An underground tank
+            // read as designed for the soil it sits in would be a false claim, so the sheet says so in words.
+            warnList += Warn(
+                "الخزان تحت الأرض: لا يُضاف ضغط التربة ولا المياه الجوفية إلى التصميم - الجدران والقاعدة محسوبتان لحمل الماء فقط، وبند الطفو استرشادي",
+                "Underground tank: lateral earth pressure and groundwater are not added to the design. The walls and base are designed for the water load only, and the buoyancy row is informational"
+            )
         }
 
         val isSafe = safetyChecks.none { !it.isSafe && !it.notAssessed }
@@ -239,8 +246,10 @@ class ECPTank : TankDesign {
                 TankType.CIRCULAR_GROUND -> "Ground Circular - Hoop Tension Analysis"
                 TankType.RECTANGULAR_ELEVATED -> "Elevated Rectangular - Cantilever Wall"
                 TankType.CIRCULAR_ELEVATED -> "Elevated Circular - Hoop Tension"
-                TankType.RECTANGULAR_UNDERGROUND -> "Underground Rectangular - Soil + Hydrostatic"
-                TankType.CIRCULAR_UNDERGROUND -> "Underground Circular - Soil + Hydrostatic"
+                // No soil analysis exists in this engine: the underground case adds the buoyancy row only. The string
+                // used to claim "Soil + Hydrostatic" and nothing computed the soil.
+                TankType.RECTANGULAR_UNDERGROUND -> "Underground Rectangular - Water Load Only (no earth-pressure model)"
+                TankType.CIRCULAR_UNDERGROUND -> "Underground Circular - Water Load Only (no earth-pressure model)"
                 TankType.RECTANGULAR -> "Rectangular Tank - Cantilever Method"
                 TankType.CIRCULAR -> "Circular Tank - Hoop Tension Method"
             },

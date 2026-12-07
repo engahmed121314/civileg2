@@ -132,6 +132,12 @@ class ACITank : TankDesign {
                 "Uplift Safety Factor", upliftFS, 1.111, "-",
                 upliftFS >= 1.111, "SBC 304/ACI 318-14: 0.9D vs uplift (5.3.1, 5.3.7(c)) -> FS >= 1.111", direction = CheckDirection.MINIMUM
             ))
+            // The underground answer reaches this engine as the buoyancy row above and nothing else: no lateral earth
+            // pressure, no groundwater load, and no change to any wall or base design.
+            warnList += Warn(
+                "الخزان تحت الأرض: لا يُضاف ضغط التربة ولا المياه الجوفية إلى التصميم - الجدران والقاعدة محسوبتان لحمل الماء فقط، وبند الطفو استرشادي",
+                "Underground tank: lateral earth pressure and groundwater are not added to the design. The walls and base are designed for the water load only, and the buoyancy row is informational"
+            )
         }
 
         // isSafe = no SUPPORTED check failed; rows outside the sourced scope carry notAssessed and are not failures

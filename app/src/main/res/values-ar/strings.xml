@@ -1651,6 +1651,7 @@
     <string name="tank_location_ground">خزان أرضي</string>
     <string name="tank_location_elevated">خزان علوي</string>
     <string name="tank_location_underground">خزان تحت الأرض</string>
+    <string name="tank_underground_water_only">خيار «تحت الأرض» يضيف بند الطفو فقط: ضغط التربة والمياه الجوفية غير ممثلين في الحساب، والجدران والقاعدة مصممتان لحمل الماء.</string>
     <string name="tank_section_shape">الشكل</string>
     <string name="tank_shape_rectangular">مستطيل</string>
     <string name="tank_shape_circular">دائري</string>
