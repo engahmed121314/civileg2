@@ -266,6 +266,12 @@ class CalculatorEngine @Inject constructor(
          * page must not print a number for it.
          */
         val columnLap: com.civileg.app.domain.calculations.column.ColumnLap.Result? = null,
+        /**
+         * The development length the lap above was solved from, from RcDevelopmentLength. Recorded so the sheet can print
+         * it as its own row: the engine computes it for every code, and for SBC and ACI the compression lap does not use it,
+         * so before this field the number was computed and never shown. Null on a result saved before this field existed.
+         */
+        val developmentLength: com.civileg.app.domain.calculations.column.ColumnDevelopmentLength.Result? = null,
         val punchingSafe: Boolean = true,
         val columnType: String = "RECTANGULAR",
         val reinforcementArea: Double = 0.0,
@@ -1765,6 +1771,7 @@ class CalculatorEngine @Inject constructor(
             shearDesign = shearDesign,
             detailing = detailing,
             columnLap = columnLap,
+            developmentLength = com.civileg.app.domain.calculations.column.ColumnDevelopmentLength.of(domainCode, lapDevelopment),
             columnType = when {
                 isCircular -> "CIRCULAR"
                 hasCap -> "RECTANGULAR_WITH_CAP"

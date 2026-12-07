@@ -740,6 +740,14 @@ class ColumnViewModel @Inject constructor(
                     else lap.notAssessedReason
                     resultsMap["Lap splice basis"] = lap.note
                 }
+                // The development length the lap was solved from, as its own row for every code: the engine computes it
+                // for all three, and before this row it appeared only inside the ECP lap's note and never for SBC/ACI,
+                // where the compression lap does not use it. The case prints with the number, because a length without
+                // its case reads as covering bars and conditions it was never computed for.
+                res.developmentLength?.let { ld ->
+                    resultsMap["Development length of the longitudinal bar"] = ld.value()
+                    resultsMap["Development length case"] = ld.caseRow()
+                }
                 res.momentBasisNote?.let { resultsMap["Moment capacity basis"] = it }
                 // The same seven lines on the sheet. The PDF is English-only (ADR-005/009), so they are read from the
                 // English resources whatever language the page is in: one text in one place, and no Arabic in an English
