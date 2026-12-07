@@ -325,7 +325,7 @@ private fun DevelopmentLengthTab(viewModel: RebarToolViewModel) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Checkbox(checked = isConfined, onCheckedChange = null)
-                    AppText(stringResource(R.string.rebar_confined))
+                    AppText(stringResource(R.string.rebar_spacing_cover_met))
                 }
 
                 AppButton(
@@ -460,7 +460,7 @@ private fun LapSpliceTab(viewModel: RebarToolViewModel) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Checkbox(checked = isConfined, onCheckedChange = null)
-                    AppText(stringResource(R.string.rebar_confined))
+                    AppText(stringResource(R.string.rebar_spacing_cover_met))
                 }
 
                 AppButton(
