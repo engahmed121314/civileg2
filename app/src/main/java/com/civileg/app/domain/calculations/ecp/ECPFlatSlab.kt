@@ -298,7 +298,8 @@ class ECPFlatSlab : FlatSlabDesign {
             vu = Vu, fcu = input.fcu, fy = input.fy,
             slabThickness = input.slabThickness, dropThickness = if (dropOk) input.dropThickness else 0.0,
             columnWidth = input.columnWidth, columnDepth = input.columnDepth,
-            cover = input.clearCover, panelType = input.panelType, edgeOffsetMm = input.edgeOffsetMm
+            cover = input.clearCover, panelType = input.panelType, edgeOffsetMm = input.edgeOffsetMm,
+            longSpanMm = max(input.lx, input.ly), shortSpanMm = min(input.lx, input.ly)
         )
         val studsDesigned = punchingResult.needsReinforcement && punchingResult.vsProvided > 0.0
         // With studs the governing capacity is the reinforced one (Eq 4-47-a: 0.12 ls sqrt(fcu/gc) + qsup, capped at qsup-max Eq 4-47-c); the concrete-only Vc (Eq 4-46) is information.
@@ -342,13 +343,36 @@ class ECPFlatSlab : FlatSlabDesign {
             val offsetNote = if (input.panelType != PanelType.INTERIOR && input.edgeOffsetMm == null)
                 fsT("؛ لم تُدخل المسافة إلى الحد الحر فبُني المقطع على وجه العمود (أصغر مقطع وأكثر الصفوف)", "; distance to the free edge not entered, so the outline is taken on the column face (smallest outline, most rows)")
             else ""
+            // 4-2-2-3 item 6 on the datum the clause prints: the extension of the shear reinforcement
+            // is measured from the COLUMN AXES, at least L_larger/6 and at most L_shorter/4. The extension is the
+            // reinforcement's own extent, c/2 + n s; the d/2 beyond the last row belongs to the outer critical section
+            // and is not part of it.
+            val studReach = min(input.columnWidth, input.columnDepth) / 2.0 + punchingResult.studRows * punchingResult.studSpacing
+            val minReach = max(input.lx, input.ly) / 6.0
+            val maxReach = min(input.lx, input.ly) / 4.0
+            if (minReach > maxReach) {
+                // The two printed limits cannot both hold. Neither is preferred: the row names both and the extension.
+                warnFmt(warnList,
+                    "حدود امتداد مسامير القص في 4-2-2-3 البند 6 متعارضة: الحد الأدنى L/6 للباكية الأكبر من محور العمود = %.0f mm أكبر من الحد الأقصى L/4 للباكية الأقصر = %.0f mm؛ لا يُفضَّل أحدهما على الآخر، والامتداد المنفذ %.0f mm من المحور",
+                    "The stud extension limits of 4-2-2-3 item 6 conflict: the minimum, L/6 of the larger bay from the column axis = %.0f mm, exceeds the maximum, L/4 of the shorter bay = %.0f mm; neither is preferred, and the extension provided is %.0f mm from the axis",
+                    minReach, maxReach, studReach)
+            } else if (studReach > maxReach) {
+                warnFmt(warnList,
+                    "امتداد مسامير القص %.0f mm من محور العمود يتجاوز الحد الأقصى L/4 للباكية الأقصر = %.0f mm (4-2-2-3 البند 6)؛ لا تُقلَّم المنطقة لأن الخرسانة تحتاج صفوفها",
+                    "The stud zone reaches %.0f mm from the column axis, beyond the L/4 = %.0f mm maximum of 4-2-2-3 item 6; the zone is not trimmed because the concrete needs its rows",
+                    studReach, maxReach)
+            }
+            val reachNote = String.format(
+                fsT(" الامتداد %.0f mm من محور العمود؛ الحد الأدنى L/6 للباكية الأكبر = %.0f mm والحد الأقصى L/4 للباكية الأقصر = %.0f mm (4-2-2-3 البند 6).",
+                    " The extension is %.0f mm from the column axis; the minimum is L/6 of the larger bay = %.0f mm and the maximum is L/4 of the shorter bay = %.0f mm (4-2-2-3 item 6)."),
+                studReach, minReach, maxReach)
             val rowsNote = if (studRowsCapped)
-                fsT("صفوف المسامير: %d بمسافة %.0f mm، عند الحد الأقصى لعدد الصفوف، والمقطع على d/2 بعدها لا تقاومه الخرسانة وحدها (4-2-2-3 البند 3-b، Eq 4-46). %s%s",
-                    "Stud rows: %d at %.0f mm, at the row limit; concrete alone does not resist at the section d/2 beyond it (4-2-2-3 item 3-b, Eq 4-46). %s%s")
+                fsT("صفوف المسامير: %d بمسافة %.0f mm، عند الحد الأقصى لعدد الصفوف، والمقطع على d/2 بعدها لا تقاومه الخرسانة وحدها (4-2-2-3 البند 3-b، Eq 4-46). %s%s%s",
+                    "Stud rows: %d at %.0f mm, at the row limit; concrete alone does not resist at the section d/2 beyond it (4-2-2-3 item 3-b, Eq 4-46). %s%s%s")
             else
-                fsT("صفوف المسامير: %d بمسافة %.0f mm، بحيث تقاوم الخرسانة وحدها عند المقطع على d/2 بعد منطقة التسليح (4-2-2-3 البند 3-b، Eq 4-46). %s%s",
-                    "Stud rows: %d at %.0f mm, so concrete alone resists at the section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Eq 4-46). %s%s")
-            codeNotes.add(String.format(rowsNote, punchingResult.studRows, punchingResult.studSpacing, positionNote, offsetNote))
+                fsT("صفوف المسامير: %d بمسافة %.0f mm، بحيث تقاوم الخرسانة وحدها عند المقطع على d/2 بعد منطقة التسليح (4-2-2-3 البند 3-b، Eq 4-46). %s%s%s",
+                    "Stud rows: %d at %.0f mm, so concrete alone resists at the section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Eq 4-46). %s%s%s")
+            codeNotes.add(String.format(rowsNote, punchingResult.studRows, punchingResult.studSpacing, positionNote, offsetNote, reachNote))
         } else {
             safetyChecks.add(SafetyCheckItem("Punching Shear", punchingResult.vu, punchingResult.vc, "kN", punchingResult.isSafe))
         }
@@ -671,7 +695,13 @@ class ECPFlatSlab : FlatSlabDesign {
 
     /** The outer section d/2 beyond the reinforced zone at the chosen number of stud rows: perimeter in mm and the
      *  governing qcup on it in N/mm2 (Eq 4-46-a/b/c). */
-    internal data class OuterSection(val rows: Int, val boMm: Double, val qcupOut: Double)
+    internal data class OuterSection(
+        val rows: Int, val boMm: Double, val qcupOut: Double,
+        val enclosesCorners: Boolean = true, val resists: Boolean = true,
+        val reachMm: Double = 0.0,        // reinforcement extent from the column axis, c/2 + rows x s
+        val minReachMm: Double? = null,   // 4-2-2-3 item 6: L_larger / 6 from the axis
+        val maxReachMm: Double? = null    // 4-2-2-3 item 6: L_shorter / 4 from the axis
+    )
 
     /** Interior column: [outerSectionRows] with [ColumnPosition.INTERIOR] and no free edge. */
     internal fun outerSectionLines(
@@ -703,14 +733,18 @@ class ECPFlatSlab : FlatSlabDesign {
     internal fun outerSectionRows(
         vu: Double, d: Double, s: Double, cx: Double, cy: Double,
         lambdaS: Double, rootF: Double, aSide: Double, bSide: Double,
-        position: ColumnPosition, offsetMm: Double?
+        position: ColumnPosition, offsetMm: Double?,
+        longSpanMm: Double? = null, shortSpanMm: Double? = null
     ): OuterSection {
         val shortSide = min(cx, cy)
         val longSide = max(cx, cy)
         val edge = max(offsetMm ?: 0.0, 0.0)
-        var last: OuterSection? = null
-        var n = 2                       // 4-2-2-3 item 6 (printed p.4-39): never fewer than two rows
-        while (n <= MAX_STUD_ROWS) {
+        // 4-2-2-3 item 6 on the datum the clause prints: the extension of the shear reinforcement is
+        // measured from the COLUMN AXES, at least L_larger/6 and at most L_shorter/4.
+        val minReach = longSpanMm?.let { it / 6.0 }
+        val maxReach = shortSpanMm?.let { it / 4.0 }
+
+        fun at(n: Int): OuterSection {
             val la = n * s
             val ts = shortSide / 2.0 + la
             val tl = longSide / 2.0 + la
@@ -734,14 +768,28 @@ class ECPFlatSlab : FlatSlabDesign {
             val qb = 0.316 * lambdaS * (0.5 + aSide / bSide) * rootF
             val qc = 0.316 * lambdaS * rootF
             val qcupOut = min(min(qa, min(qb, qc)), 1.70)
-            // The count and the geometry leave this function together, from the same iteration, so a stud schedule
-            // drawn from studRows is drawn on the perimeter that was actually checked.
-            val row = OuterSection(n, boOut, qcupOut)
-            last = row
-            if (enclosesCorners && vu * 1000.0 / (boOut * d) <= qcupOut) return row
+            return OuterSection(
+                n, boOut, qcupOut, enclosesCorners, vu * 1000.0 / (boOut * d) <= qcupOut,
+                shortSide / 2.0 + la, minReach, maxReach
+            )
+        }
+
+        // Rows the concrete needs at the section d/2 beyond the last one.
+        var n = 2                       // item 6: the shear reinforcement is never fewer than two rows
+        var rows = MAX_STUD_ROWS
+        while (n <= MAX_STUD_ROWS) {
+            val row = at(n)
+            if (row.enclosesCorners && row.resists) { rows = n; break }
             n++
         }
-        return last ?: OuterSection(2, 0.0, 0.0)
+        // The item 6 minimum raises the count; it never removes a row the concrete needs.
+        if (minReach != null) {
+            val needed = ceil((minReach - shortSide / 2.0) / s).toInt()
+            if (needed > rows) rows = min(needed, MAX_STUD_ROWS)
+        }
+        if (rows < 2) rows = 2
+        // One count, one outline: the schedule is drawn on the perimeter that was checked.
+        return at(rows)
     }
 
     /** Interface entry: interior column, vu already includes any moment-transfer factor. */
@@ -757,7 +805,8 @@ class ECPFlatSlab : FlatSlabDesign {
         vu: Double, fcu: Double, fy: Double,
         slabThickness: Double, dropThickness: Double,
         columnWidth: Double, columnDepth: Double,
-        cover: Double, panelType: PanelType, edgeOffsetMm: Double?
+        cover: Double, panelType: PanelType, edgeOffsetMm: Double?,
+        longSpanMm: Double? = null, shortSpanMm: Double? = null
     ): FlatSlabDesign.PunchingShearResult {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
@@ -819,7 +868,8 @@ class ECPFlatSlab : FlatSlabDesign {
             PanelType.CORNER -> ColumnPosition.CORNER
         }
         val outer = outerSectionRows(
-            vu, d, s, columnWidth, columnDepth, lambdaS, rootF, aSide, bSide, position, edgeOffsetMm
+            vu, d, s, columnWidth, columnDepth, lambdaS, rootF, aSide, bSide, position, edgeOffsetMm,
+            longSpanMm, shortSpanMm
         )
         val lines = outer.rows
         val cap = min(qConc + qsupProv, qMax) * bo * d / 1000.0
