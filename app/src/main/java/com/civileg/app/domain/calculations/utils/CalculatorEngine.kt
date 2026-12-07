@@ -10,6 +10,7 @@ import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.SlendernessClassifier
 import com.civileg.app.domain.calculations.column.ColumnSlendernessInputs
 import com.civileg.app.domain.calculations.ecp.EcpColumnRules
+import com.civileg.app.domain.calculations.ecp.ECP2025Flexure
 import com.civileg.app.domain.calculations.aci.AISCSteelDesignEngine
 import com.civileg.app.domain.calculations.aci.SteelWindEngine
 import com.civileg.app.domain.calculations.base.RetainingWallInput
@@ -2908,6 +2909,16 @@ class CalculatorEngine @Inject constructor(
 
         val ref = if (domainCode == DesignCode.ECP) "ECP 203-2025 (footing: Eq 4-29 shear, Eq 4-44/4-46 punching on net force, Table 4-1 K limit; plan size and bearing not compared)" else codeNoteRef(domainCode)
         val pService: Double = ps
+        // The flexure step states the method the selected engine actually runs. ECPFooting resolves z from the
+        // K method (ECP2025Flexure.leverArm, capped at LEVER_ARM_CAP x d); ACIFooting and SBCFooting resolve rho
+        // from Rn with f'c = 0.8 fcu. One printed formula for every code described a method none of the three ran.
+        val flexureFormula = when (domainCode) {
+            DesignCode.ECP ->
+                "K = Mu/(fcu·b·d²), z from the K method, z ≤ ${"%.2f".format(ECP2025Flexure.LEVER_ARM_CAP)}d, As = max(Mu/(fy/γs·z), As,min)"
+            DesignCode.ACI, DesignCode.SBC ->
+                "Rn = Mu/(φ·b·d²), ρ = (0.85f'c/fy)·(1 - √(1 - 2Rn/(0.85f'c))), f'c = 0.8fcu, As = max(ρ·b·d, As,min)"
+        }
+
         val steps = listOf(
             CalculationStep(
                 stepNumber = 1, title = "Service Load and Plan Area",
@@ -2941,7 +2952,7 @@ class CalculatorEngine @Inject constructor(
             ),
             CalculationStep(
                 stepNumber = 5, title = "Flexural Steel",
-                formula = "As = M / (0.87fy·j·d)",
+                formula = flexureFormula,
                 formulaWithValues = "As,req = ${"%.0f".format(res.reinforcement.astRequired)} mm² → As,prov = ${"%.0f".format(res.reinforcement.astProvided)} mm²",
                 result = "${numBarsX}Ø${barDia} @ ${"%.0f".format(spacing)} mm", unit = "mm²",
                 codeReference = ref, isPass = res.reinforcement.isSafe,
@@ -3502,7 +3513,7 @@ class CalculatorEngine @Inject constructor(
             ),
             CalculationStep(
                 stepNumber = 4, title = "Wall Reinforcement",
-                formula = "As = M / (0.87fy·j·d)",
+                formula = TankReinforcementStepText.wall(domainCode, isCircularWall),
                 formulaWithValues = "As,req = ${"%.0f".format(res.wallReinforcement.astRequired)} mm²/m; provided ${"%.0f".format(res.wallReinforcement.astProvided)} mm²/m at ${"%.0f".format(res.wallReinforcement.spacing)} mm spacing (${wallBar.barString})",
                 result = wallBar.barString, unit = "",
                 codeReference = ref, isPass = res.wallReinforcement.astProvided >= res.wallReinforcement.astRequired - 1e-6,
@@ -3510,7 +3521,7 @@ class CalculatorEngine @Inject constructor(
             ),
             CalculationStep(
                 stepNumber = 5, title = "Base Reinforcement",
-                formula = "As = M / (0.87fy·j·d)",
+                formula = TankReinforcementStepText.base(domainCode, isCircularWall),
                 formulaWithValues = "As,req = ${"%.0f".format(res.baseReinforcement.astRequired)} mm²/m; provided ${"%.0f".format(res.baseReinforcement.astProvided)} mm²/m at ${"%.0f".format(res.baseReinforcement.spacing)} mm spacing (${baseBar.barString})",
                 result = baseBar.barString, unit = "",
                 codeReference = ref, isPass = res.baseReinforcement.astProvided >= res.baseReinforcement.astRequired - 1e-6,
@@ -3968,6 +3979,13 @@ class CalculatorEngine @Inject constructor(
         code: DesignCode
     ): List<CalculationStep> {
         val ref = codeNoteRef(code)
+        // Flexure runs by a different route in each engine (strain compatibility for ECP, a phi-reduced nominal
+        // moment for ACI and SBC). When the engine could not run it, the row says what is missing instead of showing
+        // a capacity of zero and telling the engineer to add steel: a check that did not run is not a failure.
+        val flexureNotRun = res.unassessed.firstOrNull { it.startsWith("Flexure") }
+        val flexureAssessed = res.compressionDepth.isFinite() && flexureNotRun == null
+        val flexureFormula = ShearWallStepText.flexuralDemand(code)
+        val verticalFormula = ShearWallStepText.verticalSteel(code, flexureAssessed)
         return listOf(
             CalculationStep(
                 stepNumber = 1, title = "Slenderness",
@@ -3979,32 +3997,61 @@ class CalculatorEngine @Inject constructor(
             ),
             CalculationStep(
                 stepNumber = 2, title = "Flexural Demand",
-                formula = "Mu ≤ φMn",
-                formulaWithValues = "Mu = ${"%.1f".format(input.bendingMoment)} kN·m vs φMn = ${"%.1f".format(res.momentCapacity)} kN·m",
-                result = if (res.flexuralOk) "OK" else "Increase reinforcement", unit = "kN·m",
+                formula = flexureFormula,
+                formulaWithValues = if (flexureAssessed)
+                    "Mu = ${"%.1f".format(input.bendingMoment)} kN·m vs ${if (code == DesignCode.ECP) "Mn" else "φMn"} = ${"%.1f".format(res.momentCapacity)} kN·m"
+                else
+                    "Mu = ${"%.1f".format(input.bendingMoment)} kN·m; the engine computed no moment capacity for this wall",
+                result = when {
+                    !flexureAssessed -> flexureNotRun ?: "the flexure check did not run"
+                    res.flexuralOk -> "OK"
+                    else -> "Increase reinforcement"
+                }, unit = "kN·m",
                 codeReference = ref, isPass = res.flexuralOk,
-                status = if (res.flexuralOk) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
+                status = when {
+                    !flexureAssessed -> StepStatus.WARNING
+                    res.flexuralOk -> StepStatus.CHECK_PASS
+                    else -> StepStatus.CHECK_FAIL
+                }
             ),
             CalculationStep(
                 stepNumber = 3, title = "Vertical Reinforcement",
-                formula = "As = M / (0.87fy·j·d)",
+                formula = verticalFormula,
                 formulaWithValues = "As = ${"%.0f".format(res.verticalReinforcement.requiredArea)} mm² → ${res.verticalReinforcement.barString}",
                 result = res.verticalReinforcement.barString, unit = "mm²",
                 codeReference = ref
             ),
-            CalculationStep(
-                stepNumber = 4, title = "Shear Demand",
-                formula = "Vu ≤ Vc + Vs",
-                formulaWithValues = "Vu = ${"%.1f".format(input.shearForce)} kN vs Vn = ${"%.1f".format(res.shearCapacity)} kN",
-                result = if (res.shearOk) "OK" else "Increase horizontal steel", unit = "kN",
-                codeReference = ref, isPass = res.shearOk,
-                status = if (res.shearOk) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
-            ),
+            // The wall shear comparison is the engine's own safety check (ECP Eq 6-65 stress, SBC/ACI 11.5.4 or 18.10.4
+            // force). The row prints that check's name, numbers, unit and verdict. When the engine added no such row it
+            // prints no numbers and no verdict, only the reason the engine recorded.
+            run {
+                val shearCheck = res.safetyChecks.firstOrNull { it.name.startsWith("Wall shear") }
+                val shearNotRun = res.unassessed.firstOrNull { it.startsWith("Wall shear") }
+                if (shearCheck != null) CalculationStep(
+                    stepNumber = 4, title = "Shear Demand",
+                    formula = shearCheck.name,
+                    formulaWithValues = "${"%.3f".format(shearCheck.value)} vs ${"%.3f".format(shearCheck.limit)} ${shearCheck.unit}",
+                    result = if (shearCheck.isSafe) "OK" else "Increase horizontal steel", unit = shearCheck.unit,
+                    codeReference = ref, isPass = shearCheck.isSafe,
+                    status = if (shearCheck.isSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
+                ) else CalculationStep(
+                    stepNumber = 4, title = "Shear Demand",
+                    formula = "In-plane wall shear",
+                    formulaWithValues = "no shear comparison was computed for this wall",
+                    result = shearNotRun ?: "the wall shear check did not run", unit = "",
+                    codeReference = ref, isPass = false, status = StepStatus.WARNING
+                )
+            },
+            // Each engine sizes the horizontal steel by a different expression and records the one it used: the
+            // ratio form on ECP (the Eq 6-65 ratio when that check sized the steel, otherwise the minimum ratio),
+            // the Vs form on ordinary SBC and ACI walls, the 18.10.4.1 stress form on special and coupled ones.
+            // The row prints that recorded basis with the required and provided area per metre of wall height and
+            // the layout the engine chose. No expression is composed here.
             CalculationStep(
                 stepNumber = 5, title = "Horizontal Reinforcement",
-                formula = "Ash = Vs·s / (fy·d)",
-                formulaWithValues = "Ash = ${"%.0f".format(res.horizontalReinforcement.requiredArea)} mm² → ${res.horizontalReinforcement.barString}",
-                result = res.horizontalReinforcement.barString, unit = "mm²",
+                formula = res.horizontalBasis ?: "",
+                formulaWithValues = "Ash req = ${"%.0f".format(res.horizontalReinforcement.requiredArea)} mm²/m → ${res.horizontalReinforcement.barString}, provided ${"%.0f".format(res.horizontalReinforcement.providedArea)} mm²/m",
+                result = res.horizontalReinforcement.barString, unit = "mm²/m",
                 codeReference = ref
             ),
             CalculationStep(
