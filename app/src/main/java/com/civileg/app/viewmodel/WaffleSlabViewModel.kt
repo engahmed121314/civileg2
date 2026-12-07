@@ -44,8 +44,6 @@ class WaffleSlabViewModel @Inject constructor(
     @Volatile
     var pendingDrawingBitmap: Bitmap? = null
 
-    private val _validationReport = MutableLiveData<String?>()
-    val validationReport: LiveData<String?> = _validationReport
 
     /**
      * Main calculation entry point for waffle slab design.

@@ -47,8 +47,6 @@ class FlatSlabViewModel @Inject constructor(
     // Pending drawing bitmap for PDF export (set by UI before export)
     var pendingDrawingBitmap: android.graphics.Bitmap? = null
 
-    private val _validationReport = MutableLiveData<String?>()
-    val validationReport: LiveData<String?> = _validationReport
 
     /**
      * Main calculation entry point.
