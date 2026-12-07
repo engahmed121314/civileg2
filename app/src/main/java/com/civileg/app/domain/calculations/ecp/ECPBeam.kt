@@ -120,12 +120,13 @@ class ECPBeam : BeamDesign {
         
         if (astRequired < minSteel) {
             // ECP 203-2025 4-2-1-2-4-c item 1: when the calculated steel is below the minimum, 1.3 x calculated may be provided,
-            // not exceeding the Eq 4-9 minimum and not below the 0.25% (mild) / 0.15-0.18% (high-grade) floors. Ratios taken on b x d.
+            // not exceeding the Eq 4-9 minimum and not below the 0.25% (mild) / 0.15-0.18% (high-grade) floors. Eq 4-9 is a
+            // ratio of b x d; the floors are stated on the actual concrete section Ac, which for a beam is the gross b x h.
             // (The former cite, 4-1-2-2-h, does not appear in the 2025 text's minimum-steel clause.)
-            val floorSteel = muMinFloor(fcu, fy) * Ag
+            val floorSteel = muMinFloor(fcu, fy) * width * totalDepth
             val relief = max(floorSteel, min(minSteel, 1.3 * astRequired))
             astRequired = relief
-            warnings.add("Minimum reinforcement applied per ECP 203-2025 4-2-1-2-4-ح item 1, Eq 4-9 (ratios on b x d)")
+            warnings.add("Minimum reinforcement applied per ECP 203-2025 4-2-1-2-4-ح item 1: Eq 4-9 on b x d with the clause's percentage floors on the gross section b x h")
         }
         
         // Bar choice and layout: the design reference and
