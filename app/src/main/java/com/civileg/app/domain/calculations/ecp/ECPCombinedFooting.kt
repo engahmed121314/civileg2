@@ -22,7 +22,7 @@ import kotlin.math.*
  *
  * Reference:
  * - ECP 203 Clause 7-1 (Foundations)
- * - ECP 203 Clause 4-3-2 (Punching Shear)
+ * - ECP 203 Clause 4-2-2-3 (Punching Shear)
  * - ECP 203 Clause 4-2-1-2 (Minimum Reinforcement)
  */
 data class CombinedFootingResult(
@@ -532,7 +532,7 @@ class ECPCombinedFooting {
     private fun calculateKBalForFooting(fcu: Double, fy: Double): Double = ECP2025Flexure.kLimit(fy)
 
     /**
-     * Check punching shear at a column per ECP 203 Clause 4-3-2.
+     * Check punching shear at a column per ECP 203 Clause 4-2-2-3.
      *
      * Critical perimeter at d/2 from column face.
      * Perimeter bo = 2 * (col_w + col_d) + 4 * d (for rectangular column)

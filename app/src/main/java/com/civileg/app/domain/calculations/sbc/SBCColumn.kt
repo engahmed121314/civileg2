@@ -9,6 +9,28 @@ import com.civileg.app.domain.entities.ReinforcementResult
 import kotlin.math.*
 
 class SBCColumn : ColumnDesign {
+
+    companion object {
+        /**
+         * SBC 304-CR-18 18.7.5.3: spacing of hoops in the confined length lo is not over the least of
+         * (a) one-fourth of the minimum column dimension, (b) six times the smallest longitudinal bar, (c) so,
+         * so = 100 + (350 - hx)/3, not over 150 mm and not taken under 100 mm. hx is the spacing of longitudinal bars
+         * supported by a crosstie or hoop leg; null = not known, and so is then taken at its 100 mm floor, which is
+         * never above the so a known hx would give.
+         * No caller can supply hx: no layout in the column result says which bars a crosstie or hoop leg supports, so there
+         * is nothing to pass. Both callers pass null and the printed note states the 100 mm floor for that reason. Do not
+         * derive hx from the bar count: that would be a guess about a layout the engine does not record.
+         */
+        internal fun hoopSpacingLimit(minDimensionMm: Double, smallestBarMm: Double, hxMm: Double? = null): Double =
+            minOf(minDimensionMm / 4.0, 6.0 * smallestBarMm, hoopSo(hxMm))
+
+        internal fun hoopSo(hxMm: Double?): Double =
+            if (hxMm == null) 100.0 else (100.0 + (350.0 - hxMm) / 3.0).coerceIn(100.0, 150.0)
+
+        /** SBC 304-CR-18 18.7.5.1: lo is at least the greatest of the column depth, one-sixth of the clear span, and 450 mm. */
+        internal fun confinedLengthLo(depthMm: Double, clearSpanMm: Double): Double =
+            maxOf(depthMm, clearSpanMm / 6.0, 450.0)
+    }
     
     private val sbcPath = com.civileg.app.domain.calculations.aci.ACIColumn(coverMm = 50.0, sbc = true)
     
@@ -75,8 +97,8 @@ class SBCColumn : ColumnDesign {
         )
     }
 
-    override fun getMinReinforcementRatio(): Double = 0.01
-    override fun getMaxReinforcementRatio(): Double = 0.08
+    override fun getMinReinforcementRatio(): Double = 0.01 // SBC 304-CR-18 10.6.1.1: at least 0.01 Ag
+    override fun getMaxReinforcementRatio(): Double = 0.08 // SBC 304-CR-18 10.6.1.1: not over 0.08 Ag (0.06 Ag in a special moment frame column, 18.7.4.1)
     override fun getMinSpacing(): Double = 40.0
     override fun getMaxSpacing(): Double = 300.0
     override fun getMinCover(): Double = 40.0
@@ -100,7 +122,8 @@ class SBCColumn : ColumnDesign {
         fcu: Double,
         fy: Double,
         cover: Double = 40.0,
-        longitudinalBarDia: Double = 20.0
+        longitudinalBarDia: Double = 20.0,
+        hxMm: Double? = null
     ): ColumnShearDesignResult {
         // ── InputGuard (ADR-010) — SBC 304 ──
         InputGuard.positive("Vu", Vu)
@@ -130,7 +153,9 @@ class SBCColumn : ColumnDesign {
 
         // Max spacing per SBC 304 (adopts ACI 318-19 §25.7.2.2): min(b/4, 6×db, 150mm)
         val maxSpacing = minOf(min(width, depth) / 4.0, 6.0 * longitudinalBarDia, 150.0)
-        val seismicMaxSpacing = minOf(d / 4.0, 100.0)  // seismic zone restriction
+        // 18.7.5.3 confined-length spacing, one shared function (also used by the advanced column path)
+        val seismicMinDim = min(width, depth)
+        val seismicMaxSpacing = hoopSpacingLimit(seismicMinDim, longitudinalBarDia, hxMm)
 
         // Min Asv per ACI 22.5.10.1 (adopted by SBC)
         val minAsvPerS = max(0.062 * sqrt(fc) * b / fy, 0.35 * b / fy)
@@ -174,7 +199,11 @@ class SBCColumn : ColumnDesign {
             codeNotes.add("Vu (${String.format("%.1f", Vu)} kN) > φVc → Stirrups required")
             codeNotes.add("Asv/s = ${String.format("%.3f", designAsvPerS)} mm²/mm")
             codeNotes.add("${selectedDia.toInt()}mm ties @ ${selectedSpacing.toInt()}mm c/c")
-            codeNotes.add("Seismic max spacing: ${seismicMaxSpacing.toInt()}mm (near plastic hinges)")
+            codeNotes.add(String.format(
+                "SBC 304-CR-18 18.7.5.3, confined length: s = least of %.0f (minimum dimension / 4), %.0f (6 x smallest longitudinal bar, %.0f mm), %.0f (so, %s) = %.0f mm",
+                seismicMinDim / 4.0, 6.0 * longitudinalBarDia, longitudinalBarDia, hoopSo(hxMm),
+                if (hxMm == null) "hx not entered, so taken at its 100 mm floor" else String.format("hx = %.0f mm", hxMm),
+                seismicMaxSpacing))
         } else {
             codeNotes.add("Vu (${String.format("%.1f", Vu)} kN) ≤ φVc → Concrete alone sufficient")
         }

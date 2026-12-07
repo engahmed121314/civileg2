@@ -6,7 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * ECP 203-2025 clause 2-8-6-1: where the limited-ductility detailing of clause 2-8-6-2 is not met, the
+ * ECP 203-2025 clause 6-8-2-1: where the limited-ductility detailing of clause 6-8-2-2 is not met, the
  * seismic loads are computed with 85% of the R value for limited-ductility frames from ECP 201. The
  * engine takes the detailing state as an input and reports the R it used.
  */

@@ -43,8 +43,6 @@ class PileFoundationViewModel @Inject constructor(
     @Volatile
     var pendingDrawingBitmap: android.graphics.Bitmap? = null
 
-    private val _validationReport = MutableLiveData<String?>()
-    val validationReport: LiveData<String?> = _validationReport
 
     var excavationDepthM: Double = 0.0
     var workingSpaceM: Double = 0.5

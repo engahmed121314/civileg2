@@ -5,11 +5,11 @@ import kotlin.math.sqrt
 import kotlinx.parcelize.Parcelize
 
 /**
- * Shear design of a column section to ECP 203/2025 4-2-4, printed pages 4-17 to 4-21.
+ * Shear design of a column section to ECP 203/2025 4-2-2-1, printed pages 4-17 to 4-21.
  *
  * The code has no column shear clause: chapter 6 (التحليل الإنشائي) covers axial force, minimum eccentricity, short
  * columns, slenderness (6-4-5) and biaxial bending (6-4-6) and never mentions shear. Shear at the ultimate limit state
- * is 4-2-4, which is written for beams. What reaches a column section is the clause's own axial-force factor, Eq [4-31]:
+ * is 4-2-2-1, which is written for beams. What reaches a column section is the clause's own axial-force factor, Eq [4-31]:
  * δc = 1 + 0.07 (Pu/Ac) <= 1.5 in compression. Applying a beam clause to a column is therefore a reading, and the page
  * says so wherever this result is printed.
  *
@@ -24,7 +24,7 @@ import kotlinx.parcelize.Parcelize
  *
  * Q_u is the shear force on the section. A slanted column's vertical load puts Nv·sin(theta) across the section, and an
  * entered horizontal force would put its own component on the same section; they are components of one section shear, so
- * they belong in one force before q_u is formed - not in two separate checks. 4-2-4-1-1 says the shear force
+ * they belong in one force before q_u is formed - not in two separate checks. 4-2-2-1-1 says the shear force
  * to design for is the largest shear force at the section, which is that single force; it does not itself address two
  * components, so the vector sum is the reading stated here and on the page.
  */
@@ -33,7 +33,7 @@ object EcpColumnShear {
     /** What the section came out as. */
     @Parcelize
     enum class Verdict : Parcelable {
-        /** q_u <= q_cu: the concrete carries the shear; only the minimum ties of 4-2-4-1-6 are required. */
+        /** q_u <= q_cu: the concrete carries the shear; only the minimum ties of 4-2-2-1-6 are required. */
         CONCRETE_ALONE,
         /** q_u > q_cu: shear reinforcement is required and A_st/s below is the requirement. */
         REINFORCEMENT_REQUIRED,
@@ -50,7 +50,7 @@ object EcpColumnShear {
         val deltaC: Double,
         val qCu: Double,
         val qSu: Double,
-        /** A_st/s in mm²/mm; the larger of the computed requirement and the 4-2-4-1-6 minimum. */
+        /** A_st/s in mm²/mm; the larger of the computed requirement and the 4-2-2-1-6 minimum. */
         val requiredSteelPerSpacingMm2PerMm: Double,
         val minimumSteelPerSpacingMm2PerMm: Double,
         val verdict: Verdict
@@ -84,7 +84,7 @@ object EcpColumnShear {
         val deltaC = minOf(1.5, 1.0 + 0.07 * axialStress)                          // Eq [4-31]
         val qCu = qCuCracked * deltaC
 
-        val ratioFloor = if (fyMpa <= 240.0) 0.0015 else 0.0010                    // 4-2-4-1-6
+        val ratioFloor = if (fyMpa <= 240.0) 0.0015 else 0.0010                    // 4-2-2-1-6
         val muMin = maxOf(0.4 / fyMpa, ratioFloor)                                 // Eq [4-40]
         val minimum = muMin * widthMm                                              // A_st/s >= μ_min · b
 

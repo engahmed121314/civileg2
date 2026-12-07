@@ -418,7 +418,7 @@ object BeamDesignEnginePart2 {
 
         val step = CalculationStep(
             1, "Crack Width Check",
-            codeReference = when(code) { DesignCode.ECP -> "ECP 203 §4-2-4" else -> "ACI 318 §24.5" },
+            codeReference = when(code) { DesignCode.ECP -> "ECP 203-2025 4-3-2" else -> "ACI 318 §24.5" },
             formula = "wk = 3.3 × εm × acr",
             formulaWithValues = "εs ≈ ${String.format("%.6f", surfaceStrain)}, εm ≈ ${String.format("%.6f", avgStrain)}\nacr ≈ ${String.format("%.0f", acr)} mm\nwk = 3.3 × ${String.format("%.6f", avgStrain)} × ${String.format("%.0f", acr)} = ${String.format("%.3f", wk)} mm",
             result = "wk = ${String.format("%.3f", wk)} mm ≤ ${allowable} mm → ${if (wk <= allowable) "OK" else "FAIL"}",

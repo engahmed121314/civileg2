@@ -54,6 +54,34 @@ object EcpColumnRules {
     fun maxLambdaD(braced: Boolean): Double = if (braced) 25.0 else 18.0
 
     /**
+     * ECP 203-2025 6-4-5-ب (printed page 6-43): a column under axial load and primary moments whose e/t does not
+     * exceed 0.05 may go past the slenderness of Tables 6-7 and 6-8 up to the lambda of Table 6-9, provided
+     * Pu,applied/Pu is not above the tabulated ratio. e is the eccentricity of the first-order moment on that axis and
+     * t the depth in that axis. The line prints (e/t), read from the scan; it is not lambda/t.
+     */
+    const val extensionEccentricityLimit: Double = 0.05
+
+    /** One row of Table 6-9: the lambda that is allowed, and the largest Pu,applied/Pu at which it is allowed. */
+    data class LambdaExtension(val lambda: Double, val maxLoadRatio: Double)
+
+    /**
+     * Table 6-9-أ (rectangular, printed 6-43) and 6-9-ب (circular): rectangular 35 @ 0.50 braced, 25 @ 0.50 and
+     * 30 @ 0.30 unbraced; circular 28 @ 0.50 braced, 20 @ 0.50 and 23 @ 0.30 unbraced. A lower load ratio buys a
+     * higher lambda, so the row returned is the one with the largest lambda among those whose ratio the column does
+     * not exceed; null when it exceeds every row, which is the case 6-4-5-ب does not cover at all.
+     */
+    fun lambdaExtension(circular: Boolean, braced: Boolean, loadRatio: Double): LambdaExtension? {
+        val rows = if (circular) {
+            if (braced) listOf(28.0 to 0.50) else listOf(20.0 to 0.50, 23.0 to 0.30)
+        } else {
+            if (braced) listOf(35.0 to 0.50) else listOf(25.0 to 0.50, 30.0 to 0.30)
+        }
+        return rows.filter { loadRatio <= it.second + 1e-12 }
+            .maxByOrNull { it.first }
+            ?.let { LambdaExtension(it.first, it.second) }
+    }
+
+    /**
      * Eq 6-33 a/b (braced): He = H0 [0.7 + 0.05 (a1 + a2)] or H0 [0.85 + 0.05 a_min], each <= H0; the smaller governs.
      * alpha = sum(Ec Ic / H0) / sum(Ec Ib / Lb) (Eq 6-35), taken between 1 (fully fixed) and 10 (hinged).
      */
@@ -127,8 +155,8 @@ object EcpColumnRules {
     }
 
     /**
-     * Minimum number of longitudinal bars (PDF 246, clause 6-4-7): six in a circular
-     * section (و), four in a rectangular one (ج: a bar in every corner of the section).
+     * Minimum number of longitudinal bars (ECP 203-2025 clause 6-4-7, item و): six in a
+     * circular section, four in a rectangular one (item ج: a bar in every corner of the section).
      */
     fun minLongitudinalBars(circular: Boolean): Int = if (circular) 6 else 4
 }

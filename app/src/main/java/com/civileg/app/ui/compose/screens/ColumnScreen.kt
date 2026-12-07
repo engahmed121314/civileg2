@@ -51,6 +51,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.R
 import androidx.compose.ui.res.stringResource
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.domain.calculations.ValidationNotes
 import com.civileg.app.domain.entities.LoadCombination
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.calculations.utils.BbsGenerator
@@ -67,6 +68,7 @@ import com.civileg.app.ui.compose.components.drawings.BarInfo
 import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
+import com.civileg.app.ui.compose.components.ValidationWarningsCard
 import com.civileg.app.ui.components.AppTextBlock
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
@@ -452,6 +454,11 @@ fun ColumnScreen(
                             }
                         }
                     }
+                }
+
+                item {
+                    val columnNotes = ValidationNotes.of(uiState.validationReport)
+                    if (!columnNotes.isEmpty) ValidationWarningsCard(columnNotes)
                 }
 
                 item { ColumnResultCard(result) }

@@ -110,7 +110,7 @@ class ColumnLapTest {
         val r = ColumnLap.design(DesignCode.ECP, ColumnLap.Branch.TENSION, 25.0, 420.0, 30.0, 1000.0)
         assertTrue(r.assessed)
         assertEquals(1300.0, r.lengthMm, 0.1)
-        assertTrue(r.clause.contains("4-2-5-4-4-1"))
+        assertTrue(r.clause.contains("4-2-5-4-1"))
     }
 
     @Test

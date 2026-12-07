@@ -12,11 +12,11 @@ import kotlin.math.sqrt
  * unavailable from a free/legal source.
  *
  * Vectors (rectangular, L=6000 W=4000 H=3000 hW=2500, fcu=30, fy=420):
- *   Mu_wall = 9.81 * 2.5^3 / 6 * 1.4 = 35.77 kN.m/m  (fluid factor 5.3.7(a), p.30)
+ *   Mu_wall = 9.81 * 2.5^3 / 6 * 1.4 = 35.77 kN.m/m  (fluid factor 5.3.7(a))
  *   Vu_wall = 9.81 * 2.5^2 / 2 * 1.4 = 42.92 kN/m
- *   wall rho_min limit (Table 11.6.1, p.87, fy>=420) = 0.0012
+ *   wall rho_min limit (Table 11.6.1, fy>=420) = 0.0012
  * Circular (L=W=6000, H=4000, hW=3500, fcu=35): service hoop stress vs
- *   fr = 0.62*sqrt(0.8*35) = 3.28 MPa (19.2.3.1, p.151).
+ *   fr = 0.62*sqrt(0.8*35) = 3.28 MPa (19.2.3.1).
  */
 class ACITankAuditRegressionTest {
 

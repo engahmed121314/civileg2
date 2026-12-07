@@ -5,6 +5,7 @@ import com.civileg.app.ui.compose.components.localizedCheckName
 import com.civileg.app.ui.responsive.dimens
 
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.domain.calculations.ValidationNotes
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -57,6 +58,7 @@ import com.civileg.app.ui.defaultDesignCode
 import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
+import com.civileg.app.ui.compose.components.ValidationWarningsCard
 import com.civileg.app.domain.validation.FieldKind
 import com.civileg.app.domain.validation.FieldSpec
 import com.civileg.app.domain.validation.FormValidator
@@ -83,6 +85,8 @@ fun FootingScreen(
 ) {
     val context = LocalContext.current
     val result by viewModel.result.observeAsState()
+    // The report's findings, in the same words the report prints.
+    val validationReport by viewModel.validationReport.observeAsState()
     val solvedInputs by viewModel.solvedInputs.observeAsState()
     val isLoading by viewModel.isLoading.observeAsState(false)
     val isExporting by viewModel.isExporting.observeAsState(false)
@@ -458,6 +462,10 @@ fun FootingScreen(
 
             result?.let { res ->
                 item { SectionHeader(stringResource(R.string.slab_results), R.drawable.ic_calculator) }
+                item {
+                    val footingNotes = ValidationNotes.of(validationReport)
+                    if (!footingNotes.isEmpty) ValidationWarningsCard(footingNotes)
+                }
                 
                 item {
                     // isOptimal is an unassessed default, never a verdict; the header follows the real safety checks only.

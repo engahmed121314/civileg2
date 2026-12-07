@@ -7,8 +7,23 @@
 #   ./beam-harness.sh closure <repo> <outdir> <seed.kt...>   grow a source list until kotlinc stops reporting unresolved names
 #   ./beam-harness.sh compile <repo> <outdir> <file...>      compile the given files (+ stubs) into outdir
 #   ./beam-harness.sh test    <outdir> <class...>            run JUnit 4 classes from outdir
+#   ./beam-harness.sh resources <repo>                      check every values strings.xml, no Android tooling
 #
 # Paths given to closure/compile are relative to <repo> (e.g. app/src/main/java/.../ACIBeam.kt).
+#
+# Two things this harness cannot prove, and now says so instead of passing:
+#   - @Parcelize. The Parcelize plugin does not run here (see stubs), so a class whose fields
+#     the plugin rejects compiles green here and fails at compileDebugKotlin. parcelize_check.py
+#     refuses that case by class and property name.
+#   - Resource XML. Nothing here compiles resources; `resources` parses them for the three
+#     mistakes that break mergeFreeDebugResources.
+#
+# Two things this harness cannot prove, and now says so instead of passing:
+#   - @Parcelize. The Parcelize plugin does not run here (see stubs), so a class whose fields
+#     the plugin rejects compiles green here and fails at compileDebugKotlin. A slice that
+#     touches such a file is refused, not compiled.
+#   - Resource XML. Nothing here compiles resources; `resources` parses them for the three
+#     mistakes that break mergeFreeDebugResources.
 set -uo pipefail
 
 KC="${KC:-/tmp/kc}"
@@ -65,8 +80,20 @@ annotation class Parcelize
 EOF
 }
 
+# The Parcelize plugin never runs here: the stub below is a bare annotation, so a @Parcelize
+# class whose fields the plugin would reject compiles green and fails in the real build. That
+# silence already happened once - 46 tests green over a class compileDebugKotlin refuses - so
+# the harness refuses that case by name instead of reporting a pass it cannot support.
+# parcelize_check.py decides; its header says what it treats as safe, so a @Parcelize file
+# compiled as a dependency is not refused just for carrying the annotation.
+parcelize_guard() { # repo file...
+  local repo="$1"; shift
+  python3 "$(dirname "$0")/parcelize_check.py" "$repo" "$@" || exit 3
+}
+
 compile() { # repo outdir file...
   local repo="$1" out="$2"; shift 2
+  parcelize_guard "$repo" "$@"
   local sdir="$out/_stubs"
   mkdir -p "$out"; stubs "$sdir"
   local list=()
@@ -78,6 +105,9 @@ compile() { # repo outdir file...
 
 closure() { # repo outdir seed...
   local repo="$1" out="$2"; shift 2
+  local seeds=("$@")
+  parcelize_guard "$repo" "${seeds[@]}"
+  echo "note: closure checks the seeds for Parcelize; dependencies it discovers are not checked" >&2
   local sdir="$out/_stubs"
   mkdir -p "$out"; stubs "$sdir"
   python3 - "$repo" "$out" "$sdir" "$KC" "$JARS" "$@" <<'PY'
@@ -92,6 +122,21 @@ space = [os.path.join(dp, f) for r in roots for dp, _, fs in os.walk(r)
 files = [os.path.join(repo, s) for s in seeds]
 files += [sdir + "/android/os/Parcelable.kt", sdir + "/kotlinx/parcelize/Parcelize.kt"]
 kotlinc = kc + "/kotlinc/bin/kotlinc"
+PARCELIZE = re.compile(r"^[ \t]*@Parcelize\b", re.M)
+def refuse_parcelize(paths):
+    for f in paths:
+        if "/_stubs/" in f:
+            continue
+        try:
+            txt = open(f, encoding="utf-8", errors="ignore").read()
+        except OSError:
+            continue
+        if PARCELIZE.search(txt):
+            print("REFUSED: %s carries @Parcelize. This harness stubs the annotation, so the"
+                  " plugin never runs and a green result would not mean the app compiles."
+                  % f[len(repo)+1:], file=sys.stderr)
+            sys.exit(3)
+refuse_parcelize(files)
 for it in range(6):
     p = subprocess.run([kotlinc, "-J-Xmx1200m", "-nowarn", "-cp", jars, "-d", out] + sorted(set(files)),
                        capture_output=True, text=True)
@@ -110,6 +155,7 @@ for it in range(6):
             if f in files: continue
             if pat.search(open(f, encoding="utf-8", errors="ignore").read()):
                 files.append(f); added += 1; break
+    refuse_parcelize(files)
     if added == 0:
         print("unresolved with no declaring file: %s" % sorted(missing)[:12], file=sys.stderr); break
 for f in sorted(set(files)):
@@ -118,14 +164,24 @@ for f in sorted(set(files)):
 PY
 }
 
+resources() { # repo
+  python3 "$(dirname "$0")/resource_xml_check.py" "$1"
+}
+
 test() { # outdir class...
   local out="$1"; shift
   "$JAVA_BIN" -cp "$out:$STDLIB:$JARS" org.junit.runner.JUnitCore "$@"
 }
 
+resources() { # repo
+  python3 "$(dirname "$0")/resource_xml_check.py" "$1"
+}
+
 beam() { # repo [outdir]
   local repo="$1" out="${2:-/tmp/harness-out/beam}"
   rm -rf "$out"
+  resources "$repo" || exit 3
+  resources "$repo" || exit 3
   # The beam slice: the two engines and what they need, plus the three test classes.
   compile "$repo" "$out" \
     app/src/main/java/com/civileg/app/domain/calculations/InputGuard.kt \
@@ -159,6 +215,8 @@ case "$cmd" in
   compile) compile "$@" ;;
   closure) closure "$@" ;;
   test)    test "$@" ;;
+  resources) resources "$@" ;;
+  resources) resources "$@" ;;
   beam)    beam "$@" ;;
-  *) sed -n '2,16p' "$0"; exit 1 ;;
+  *) sed -n '2,20p' "$0"; exit 1 ;;
 esac

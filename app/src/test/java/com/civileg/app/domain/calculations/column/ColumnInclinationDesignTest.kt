@@ -85,7 +85,7 @@ class ColumnInclinationDesignTest {
 
     @Test
     fun aCircularInclinedColumnIsLeftAsReported() {
-        // 4-2-4 forms q = Q/(b·d) from a rectangular b and d; no circular equivalent is derived, so the shear is
+        // 4-2-2-1 forms q = Q/(b·d) from a rectangular b and d; no circular equivalent is derived, so the shear is
         // reported and marked as not designed rather than designed against a section shape the clause does not describe.
         assertTrue(design(inclinationDeg = 10.0).shearDesign == null)
     }

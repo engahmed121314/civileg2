@@ -120,7 +120,10 @@ object ProfessionalEnglishPdfReporter {
         val bbsNotes: List<String> = emptyList(),
         /** Input-consistency warnings printed above the results (EN only). The caller passes the same
          *  text the screen shows, so a warning on the screen is never missing from the filed report. */
-        val inputWarnings: List<String> = emptyList()
+        val inputWarnings: List<String> = emptyList(),
+        /** The validator's findings on this result (EN only), contradictions first. Its own section, because
+         *  these are findings about the result, not about the inputs, and the two must not be read as one list. */
+        val designWarnings: List<String> = emptyList()
     )
 
     // ==================== Font Helpers (English Only) ====================
@@ -286,7 +289,11 @@ object ProfessionalEnglishPdfReporter {
 
     private fun addCalculationMethodology(document: Document, designCode: String,
                                           reportType: ReportType,
-                                          steps: List<CalculationStep>) {
+                                          steps: List<CalculationStep>,
+                                          allowDefaultSteps: Boolean = true) {
+        // A report whose engine ran none of the default steps gets no methodology section at all,
+        // rather than an empty heading or a list of steps that were never executed.
+        if (steps.isEmpty() && !allowDefaultSteps) return
         document.add(sectionTitle("2. Calculation Methodology & Verification"))
         document.add(separator())
         document.add(Paragraph().add(text("Applicable design basis: $designCode", createPdfFont(), 10f, SECONDARY)))
@@ -297,7 +304,7 @@ object ProfessionalEnglishPdfReporter {
             for (step in steps) {
                 addCalculationStep(document, step)
             }
-        } else {
+        } else if (allowDefaultSteps) {
             // Generate default calculation steps based on report type
             val defaultSteps = getDefaultCalculationSteps(reportType, designCode)
             for (step in defaultSteps) {
@@ -770,6 +777,19 @@ object ProfessionalEnglishPdfReporter {
         document.add(emptyLine())
     }
 
+    /** The validator's findings on the result - the app's own consistency check, not a code check. Unnumbered,
+     *  like the input warnings, so the report's section numbering is unchanged. A result that contradicts itself
+     *  leads the list, because [com.civileg.app.domain.calculations.ValidationNotes.english] puts contradictions
+     *  first; each line already carries its own basis, so this prints the text and labels nothing itself. */
+    private fun addDesignWarnings(document: Document, warnings: List<String>) {
+        if (warnings.isEmpty()) return
+        document.add(Paragraph().add(text("Design warnings", createBoldFont(), 10f, DeviceRgb(180, 83, 9))))
+        warnings.forEach { w ->
+            document.add(Paragraph().add(text(w, createPdfFont(), 9f, PRIMARY)))
+        }
+        document.add(emptyLine())
+    }
+
     private fun addBbsSection(document: Document, rows: List<BbsRow>, incompleteReview: Boolean = false, bbsNotes: List<String> = emptyList()) {
         if (rows.isEmpty()) return
         document.add(AreaBreak())
@@ -950,6 +970,9 @@ object ProfessionalEnglishPdfReporter {
         drawingBitmap: Bitmap? = null,
         photos: List<Bitmap> = emptyList(),
         calculationSteps: List<CalculationStep> = emptyList(),
+        /** FALSE for a review-only report whose engine runs none of the default slab steps, so the PDF
+         *  prints no calculation methodology rather than a generic list the engine never executed. */
+        defaultCalculationSteps: Boolean = true,
         bbsRows: List<BbsRow> = emptyList(),
         boqRows: List<BoqRow> = emptyList(),
         config: ReportConfig = ReportConfig(),
@@ -973,7 +996,7 @@ object ProfessionalEnglishPdfReporter {
                 document.add(sectionTitle("2. Calculation Scope - Incomplete Review"))
                 document.add(Paragraph("Legacy engine results are not verified to the selected reference edition. No design compliance or construction detailing is issued."))
             } else {
-                addCalculationMethodology(document, designCode, reportType, calculationSteps)
+                addCalculationMethodology(document, designCode, reportType, calculationSteps, defaultCalculationSteps)
             }
 
             // 4. Results
@@ -981,6 +1004,10 @@ object ProfessionalEnglishPdfReporter {
 
             // Input warnings sit with the numbers they are about, not in a note at the back.
             addInputWarnings(document, config.inputWarnings)
+
+            // The validator's findings sit next to them, in their own section: they are about the result the
+            // numbers above describe, not about the inputs, and merging the two would make one list read as both.
+            addDesignWarnings(document, config.designWarnings)
 
             // 5. Safety Checks
             if (config.incompleteReview) {
@@ -1064,9 +1091,13 @@ object ProfessionalEnglishPdfReporter {
         bbsNotes: List<String> = emptyList(),
         /** Input-consistency warnings printed with the results (the same text the screen shows). */
         inputWarnings: List<String> = emptyList(),
+        /** The validator's findings printed with the results (the same text the screen shows), contradictions first. */
+        designWarnings: List<String> = emptyList(),
         incompleteReview: Boolean = false,
         includeDiagnosticDrawing: Boolean = false,
-        assessmentPending: Boolean = false
+        assessmentPending: Boolean = false,
+        /** FALSE when the engine behind this report runs none of the default slab calculation steps. */
+        defaultCalculationSteps: Boolean = true
     ): File? {
         val convertedChecks = safetyChecks.map {
             SafetyCheck(it.name, it.calculated, it.limit, it.unit, it.passed, it.reference, it.notAssessed, it.informational, it.direction)
@@ -1103,9 +1134,10 @@ object ProfessionalEnglishPdfReporter {
             isSafe = isSafe,
             drawingBitmap = drawingBitmap,
             calculationSteps = calculationSteps,
+            defaultCalculationSteps = defaultCalculationSteps,
             bbsRows = bbsRows,
             boqRows = boqRows,
-            config = ReportConfig(incompleteReview = incompleteReview, includeDiagnosticDrawing=includeDiagnosticDrawing, assessmentPending = assessmentPending, bbsNotes = bbsNotes, inputWarnings = inputWarnings),
+            config = ReportConfig(incompleteReview = incompleteReview, includeDiagnosticDrawing=includeDiagnosticDrawing, assessmentPending = assessmentPending, bbsNotes = bbsNotes, inputWarnings = inputWarnings, designWarnings = designWarnings),
             outputPath = outputPath
         )
     }

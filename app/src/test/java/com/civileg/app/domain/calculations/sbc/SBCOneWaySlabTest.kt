@@ -71,7 +71,7 @@ class SBCOneWaySlabTest {
     fun thinSlab_isNotAssessedForDeflectionAndNeverAcceptedAsExempt() {
         val r = run(h = 100.0, span = 5.0, dead = 3.0, live = 2.0)
         assertFalse(r.flexureResult.serviceabilityAssessed)
-        assertTrue(r.flexureResult.missingInputWarnings!!.any { it.contains("Deflection") })
+        assertTrue(r.flexureResult.warningsEn.orEmpty().any { it.contains("Deflection") })
         assertTrue(r.deflectionCheck.message.contains("NOT ASSESSED"))
         assertEquals(false, r.flexureResult.serviceabilityCodeAcceptance)
     }
@@ -87,7 +87,7 @@ class SBCOneWaySlabTest {
     @Test
     fun deadLoadBelowSelfWeight_isWarned() {
         val r = run(h = 200.0, dead = 2.0)
-        assertTrue(r.warnings.any { it.contains("self-weight") })
+        assertTrue(r.warningsEn.orEmpty().any { it.contains("self-weight") })
     }
 
     @Test

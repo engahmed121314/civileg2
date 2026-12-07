@@ -4,6 +4,7 @@ import com.civileg.app.domain.PileCapInput
 import com.civileg.app.domain.PileDesignResult
 import com.civileg.app.domain.PileGroupInput
 import com.civileg.app.domain.PileInput
+import com.civileg.app.domain.SoilType
 
 /**
  * Unified interface for pile foundation design per any structural code.
@@ -126,8 +127,49 @@ data class PileSettlementResult(
     val isOk: Boolean,
     /** PILE-02: false when an input the method needs is missing (Es, allowable settlement) or the soil
      *  has no settlement row (rock): the page shows a plain input prompt or no row, never a fake number. */
-    val computed: Boolean = true
-)
+    val computed: Boolean = true,
+    /** PILE-SET-1: why the settlement check did not run; null when [computed]. The sheet names the check as not
+     *  run once, with this reason, so a reader can tell "checked and passed" from "never ran". */
+    val notComputedReason: String? = null
+) {
+    init {
+        // PILE-SET-1: a settlement that did not run must carry its reason, because the sheet prints that reason.
+        // A blank one would put a check with no explanation in front of a reader; that is a bug in the engine, and
+        // it fails here rather than being phrased around at the printer.
+        require(computed || !notComputedReason.isNullOrBlank()) {
+            "A settlement result with computed = false must carry notComputedReason (see pileSettlementNotComputedReason)"
+        }
+    }
+}
+
+/**
+ * PILE-SET-1: why the settlement check did not run. All three code lanes test the same three conditions, so the
+ * wording lives here once instead of three times.
+ */
+fun pileSettlementNotComputedReason(input: PileInput): String = when {
+    input.soilType == SoilType.ROCK ->
+        "Settlement: not run - the elastic settlement formula on this page is for a friction pile in soil, and a rock socket has no settlement row."
+    input.soilModulusEsMpa <= 0.0 ->
+        "Settlement: not run - the soil modulus Es is not entered, and the elastic settlement formula divides by it."
+    input.allowableSettlementMm <= 0.0 ->
+        "Settlement: not run - the allowable settlement is not entered, so there is nothing to compare a computed settlement against."
+    // No fallback sentence. A settlement that was not computed is one of the three cases above, and a caller that
+    // reaches this line skipped the check without saying why. A wrong sentence printed as the reason is worse than
+    // a failure here, so this is an error, not a phrase.
+    else -> error(
+        "Settlement was not computed and no condition explains why: fix the caller (pileSettlementNotComputedReason), do not phrase around it"
+    )
+}
+
+/**
+ * PILE-SET-1: the one line that names the settlement check as not run, in the engine's own words, and null when the
+ * check ran. Every uncomputed settlement is named, not only the rock socket: the missing-Es and missing-allowable
+ * cases print an input prompt for the field, and a prompt says which input the page waits for, but no prompt says
+ * that the settlement check itself did not run. The reason is never blank (PileSettlementResult refuses to be built
+ * without one), so the printer has nothing to phrase around.
+ */
+fun pileSettlementNotRunLine(settlement: PileSettlementResult): String? =
+    if (settlement.computed) null else settlement.notComputedReason
 
 data class PileGroupResult(
     val efficiencyFactor: Double,

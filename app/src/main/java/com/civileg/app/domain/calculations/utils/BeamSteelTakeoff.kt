@@ -1,0 +1,133 @@
+package com.civileg.app.domain.calculations.utils
+
+import com.civileg.app.utils.ElementDxfDrawings.Detailing
+import kotlin.math.ceil
+
+/**
+ * One takeoff for a beam's steel: the single place a steel weight is computed for the beam sheet, its
+ * schedule total, the results card and the BOQ.
+ *
+ * Every line is a length the drawing already uses (a cut length and a count), and every weight follows
+ * from that line's own cut length and bar diameter: kg = d^2 / 162.2 x cut(m) x count. Nothing here
+ * designs, curtails or draws a bar; it only adds up what is drawn.
+ *
+ * Before this existed the sheet summed its own rows (drawn cut lengths, the stirrup cut from the drawn
+ * geometry, the L/4 support zones) while the BOQ and the results card printed BeamResult.steelWeight, an
+ * area x span x density estimate with the design cover, its own stirrup perimeter and its own stirrup
+ * count. On a 5.00 m 250x600 beam with 5Ø16 / 2Ø12 / Ø10@200 the two read 72.2 kg and 72.06 kg for the
+ * same bars: two formulas, not one quantity.
+ */
+object BeamSteelTakeoff {
+
+    /** The cover the beam sheet draws with. The takeoff weighs the drawn bar, so it uses the drawn cover. */
+    const val SHEET_COVER_MM = 50.0
+
+    /**
+     * Why a takeoff could not be produced. A missing input stops the quantity; it never becomes a default.
+     * The page shows [message], which is the user's sentence, not an exception text.
+     */
+    enum class Reason(val message: String) {
+        STIRRUP_SPACING("Stirrup spacing is missing: set it in the design / تباعد الكانات غير محدد: حدده في التصميم"),
+        GEOMETRY("The beam's dimensions are incomplete: set the width, depth and span / أبعاد الكمرة غير مكتملة: حدد العرض والعنق والبحر"),
+        BAR("A scheduled bar has no size: set the bar diameter / قطر سيخ غير محدد: حدد قطر التسليح")
+    }
+
+    /** A takeoff refused because an input it needs is missing or impossible. */
+    class TakeoffInputException(val reason: Reason) : IllegalArgumentException(reason.message)
+
+    /** One scheduled line: a mark, its bar, its cut length and how many of it. */
+    data class Line(
+        val mark: String,
+        val diameterMm: Double,
+        val cutMm: Double,
+        val count: Int,
+        val spacingMm: Double = 0.0,
+        /** Stock split with lap splices when the cut length includes them (drawn and labelled on the sheet). */
+        val stock: Detailing.StockSplit? = null
+    ) {
+        val lengthM: Double get() = cutMm / 1000.0 * count
+        val kg: Double get() = Detailing.kgPerM(diameterMm) * lengthM
+    }
+
+    data class Takeoff(val lines: List<Line>) {
+        /** The one steel number: the sum of the lines, each from its own cut length and diameter. */
+        val totalKg: Double get() = lines.fold(0.0) { acc, line -> acc + line.kg }
+
+        /** Total weight of one mark (mark 4 is the internal legs of a multi-leg stirrup). */
+        fun kg(mark: String): Double = lines.filter { it.mark == mark }.fold(0.0) { acc, line -> acc + line.kg }
+
+        fun line(mark: String): Line? = lines.firstOrNull { it.mark == mark }
+    }
+
+    /**
+     * The takeoff of the beam the sheet draws. The support-zone rule and the cover are the sheet's own, so
+     * the schedule, its total, the results card and the BOQ are one arithmetic: the zone is L/4 when the
+     * design gives none, exactly as the sheet has always drawn it.
+     */
+    fun of(
+        spanMm: Double,
+        widthMm: Double,
+        depthMm: Double,
+        coverMm: Double = SHEET_COVER_MM,
+        bottomDiaMm: Double,
+        bottomCount: Int,
+        topDiaMm: Double = 0.0,
+        topCount: Int = 0,
+        stirrupDiaMm: Double,
+        stirrupLegs: Int = 2,
+        supportSpacingMm: Double,
+        /** null = one spacing over the whole span; 0 is not a spacing and is refused. */
+        midSpacingMm: Double? = null,
+        supportZoneMm: Double = 0.0,
+        code: String = "",
+        fyMpa: Double = 0.0,
+        fcuMpa: Double = 0.0
+    ): Takeoff {
+        // A takeoff weighs what is drawn, so it refuses an input it cannot weigh instead of inventing one.
+        // The zone fallback below is the one default kept here: L/4 is derived from the geometry and printed on
+        // the sheet as derived. A spacing is neither, so it is required.
+        if (!spanMm.isFinite() || spanMm <= 0.0 || !widthMm.isFinite() || widthMm <= 0.0 ||
+            !depthMm.isFinite() || depthMm <= 0.0 || !coverMm.isFinite() || coverMm < 0.0 ||
+            bottomCount < 0 || topCount < 0
+        ) throw TakeoffInputException(Reason.GEOMETRY)
+        if (bottomCount > 0 && !(bottomDiaMm.isFinite() && bottomDiaMm > 0.0)) throw TakeoffInputException(Reason.BAR)
+        if (topCount > 0 && !(topDiaMm.isFinite() && topDiaMm > 0.0)) throw TakeoffInputException(Reason.BAR)
+        if (!stirrupDiaMm.isFinite() || stirrupDiaMm <= 0.0) throw TakeoffInputException(Reason.BAR)
+        if (!supportSpacingMm.isFinite() || supportSpacingMm <= 0.0) throw TakeoffInputException(Reason.STIRRUP_SPACING)
+        val midResolved = midSpacingMm ?: supportSpacingMm
+        if (!midResolved.isFinite() || midResolved <= 0.0) throw TakeoffInputException(Reason.STIRRUP_SPACING)
+
+        val barLen = spanMm - 2.0 * coverMm
+        // ECP only: bars longer than the 12 m stock are split with 1.3 x lb laps (ECP 203-2025 4-2-5-4-4-1),
+        // the same rule the sheet's shapes use. Top bars take eta = 1.3 when the beam is deeper than 300 mm.
+        val ecpLaps = code == "ECP" && fyMpa > 0.0 && fcuMpa > 0.0
+        val topEta = depthMm > 300.0
+        val split1 = if (ecpLaps) Detailing.stockSplit(barLen, bottomDiaMm, fyMpa, fcuMpa, 0.0, false) else null
+        val split2 = if (ecpLaps && topCount > 0 && topDiaMm > 0.0) Detailing.stockSplit(barLen, topDiaMm, fyMpa, fcuMpa, 0.0, topEta) else null
+
+        val sSup = supportSpacingMm
+        val sMid = midResolved
+        val zone = if (supportZoneMm > 0.0) supportZoneMm.coerceAtMost(spanMm / 2.0) else spanMm / 4.0
+        val nSup = 2 * ceil(zone / sSup).toInt()
+        val nMid = ceil((spanMm - 2.0 * zone) / sMid).toInt()
+        val stirrupCount = nSup + nMid
+
+        val lines = ArrayList<Line>()
+        lines += Line("1", bottomDiaMm, split1?.totalCutMm ?: barLen, bottomCount, stock = split1)
+        if (topCount > 0 && topDiaMm > 0.0) {
+            lines += Line("2", topDiaMm, split2?.totalCutMm ?: barLen, topCount, stock = split2)
+        }
+        lines += Line(
+            "3", stirrupDiaMm,
+            Detailing.stirrupCut(widthMm - 2.0 * coverMm, depthMm - 2.0 * coverMm, stirrupDiaMm),
+            stirrupCount, sSup
+        )
+        // Internal legs of a multi-leg stirrup are their own mark 4: (legs - 2) straight legs of clear
+        // height h - 2 cover per stirrup, no hook or bend added (the detailer adds them).
+        val internalLegCount = (stirrupLegs - 2).coerceAtLeast(0) * stirrupCount
+        if (stirrupLegs > 2 && internalLegCount > 0) {
+            lines += Line("4", stirrupDiaMm, depthMm - 2.0 * coverMm, internalLegCount, sSup)
+        }
+        return Takeoff(lines)
+    }
+}

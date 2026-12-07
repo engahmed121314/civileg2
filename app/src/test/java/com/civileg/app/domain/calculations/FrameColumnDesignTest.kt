@@ -44,7 +44,12 @@ class FrameColumnDesignTest {
         FrameMember(3, 3, 4, FrameMaterialType.Concrete, FrameMemberType.Beam, ConcreteSectionProps(250.0, 500.0, 30.0, 420.0, 50.0), name = "B1")
     )
 
-    private fun columnMember(section: ConcreteSectionProps? = ConcreteSectionProps(300.0, 300.0, 30.0, 420.0, 50.0)) =
+    private fun columnMember(
+        section: ConcreteSectionProps? = ConcreteSectionProps(300.0, 300.0, 30.0, 420.0, 50.0),
+        // The out-of-plane effective length is a declared input. Most tests here are about the in-plane axis, so they
+        // declare one; the tests that are about the second direction declare their own or leave it blank on purpose.
+        outOfPlaneHeMm: Double? = 2700.0
+    ) =
         FrameMember(
             id = 1,
             nodeI = 1,
@@ -52,7 +57,8 @@ class FrameColumnDesignTest {
             materialType = FrameMaterialType.Concrete,
             memberType = FrameMemberType.Column,
             concreteSection = section,
-            name = "C1"
+            name = "C1",
+            outOfPlaneHeMm = outOfPlaneHeMm
         )
 
     private fun pair(combo: String, m: Double, compression: Double, v: Double = 20.0, atJ: Boolean = true) =
@@ -87,7 +93,10 @@ class FrameColumnDesignTest {
     private fun designAll(
         member: FrameMember,
         env: MemberForceEnvelope?,
-        bracing: ColumnBracing = ColumnBracing.Braced
+        bracing: ColumnBracing = ColumnBracing.Braced,
+        // The minor axis is a second input. Tests about the in-plane axis declare it braced so they keep pinning the
+        // in-plane behaviour; the out-of-plane verdicts have their own tests below.
+        bracingMinor: ColumnBracing = ColumnBracing.Braced
     ): ConcreteMemberDesignResult {
         val members = if (member.id == 1) portalMembers().map { if (it.id == 1) member else it } else listOf(member)
         val zero = MemberForceEnvelope(
@@ -108,6 +117,7 @@ class FrameColumnDesignTest {
             code = DesignCode.ECP,
             envelopes = envelopes,
             nodes = nodes(),
+            bracingMinor = bracingMinor,
             bracing = bracing
         ).first { it.memberId == member.id }
     }
@@ -247,6 +257,27 @@ class FrameColumnDesignTest {
         assertFalse(col!!.isSafe)
         assertTrue(col.warnings.any { it.contains("tension") })
         assertEquals("1.2DL + 1.0WL", col.governingCombination)
+    }
+
+    @Test
+    fun `a column whose largest shear sits on a tension pair has no pass`() {
+        val member = columnMember()
+        // The compression pair is designed and passes on P-M; the tension pair carries the largest shear, and Eq 4-32 (the
+        // tension shear factor) is not implemented, so that shear is never assessed. A green verdict would state a shear
+        // check the page did not do, which is the same defect as a column designed as a beam.
+        val env = envelope(
+            pair("1.4DL + 1.6LL", m = 10.0, compression = 300.0, v = 12.0),
+            ConcurrentEndForces("1.2DL + 1.0WL", true, 30.0, +150.0, 60.0)
+        )
+        val col = FrameColumnDesigner.design(
+            member, nodes(), env, slenderness(SlendernessClass.Short), DesignCode.ECP, ColumnBracing.Braced
+        )
+        assertNotNull(col)
+        assertTrue(
+            "the largest shear is on a tension pair and was never assessed, so the column cannot pass",
+            !col!!.isSafe
+        )
+        assertTrue(col.warnings.any { it.contains("shear is not assessed") })
     }
 
     // ── 4b. An inclined column runs the same method and keeps the envelope's shear ────────────────────────────
@@ -393,7 +424,7 @@ class FrameColumnDesignTest {
 
     // ── 6. Each code reaches its own column engine ────────────────────────────────────────────────────────────
 
-    // ── 4e. ECP shear follows 4-2-4 through EcpColumnShear ───────────────────────────────────────────────────────
+    // ── 4e. ECP shear follows 4-2-2-1 through EcpColumnShear ───────────────────────────────────────────────────────
 
     @Test
     fun `ECP shear uses the cracked concrete term and the axial factor of the shear pair`() {
@@ -433,7 +464,9 @@ class FrameColumnDesignTest {
 
     @Test
     fun `every code designs the column through its own engine`() {
-        val member = columnMember()
+        // 500 x 500: on a 3 m storey lambda_b = 3000 / (500 / root12) = 20.8, inside the 22 that the American and Saudi
+        // routes allow before the page, which magnifies one axis, refuses to design the other one.
+        val member = columnMember(ConcreteSectionProps(500.0, 500.0, 30.0, 420.0, 50.0))
         val env = envelope(pair("1.2DL + 1.6LL", m = 60.0, compression = 900.0))
         for (code in DesignCode.values()) {
             val col = FrameColumnDesigner.design(
@@ -444,5 +477,76 @@ class FrameColumnDesignTest {
             assertTrue("$code must produce ties", col.tiesDia > 0.0)
             assertTrue("$code must reach a verdict", col.isSafe || col.warnings.isNotEmpty())
         }
+    }
+
+    // ── 4. The out-of-plane direction is declared, checked, or the member carries no verdict ───────────────────
+
+    @Test
+    fun `the out-of-plane direction uses the declared effective length and its own bracing limits`() {
+        val env = envelope(pair("1.4DL + 1.6LL", m = 40.0, compression = 800.0))
+        // He_b is declared, not derived: the frame's end-stiffness ratios are the plane's and say nothing about the other
+        // axis. 4800 mm on a 300 mm width is lambda_b = 16.0; 2700 mm is 9.0.
+        val unbracedMinor = FrameColumnDesigner.design(
+            columnMember(outOfPlaneHeMm = 4800.0), nodes(), env,
+            slenderness(SlendernessClass.Short, lambda = 9.0, he = 2700.0), DesignCode.ECP,
+            ColumnBracing.Braced, ColumnBracing.Unbraced
+        )!!
+        val braced = FrameColumnDesigner.design(
+            columnMember(outOfPlaneHeMm = 2700.0), nodes(), env,
+            slenderness(SlendernessClass.Short, lambda = 9.0, he = 2700.0), DesignCode.ECP,
+            ColumnBracing.Braced, ColumnBracing.Braced
+        )!!
+
+        assertEquals(4800.0, unbracedMinor.heOutOfPlaneMm, 1e-6)
+        assertEquals(16.0, unbracedMinor.lambdaOutOfPlane, 1e-6)
+        assertEquals(10.0, unbracedMinor.outOfPlaneShortLimit, 1e-9)
+        assertEquals(23.0, unbracedMinor.outOfPlaneMaxLimit, 1e-9)
+        assertTrue(unbracedMinor.outOfPlaneSlender)
+        // Madd_b = 800 x 16^2 x 300 / 2000 / 1000 = 30.72 kN.m (Eq 6-36 with Eq 6-37 on the section width)
+        assertEquals(30.72, unbracedMinor.maddOutOfPlaneKnM, 0.01)
+        assertEquals(ColumnBracing.Unbraced, unbracedMinor.outOfPlaneBracing)
+        assertEquals(ColumnBracing.Braced, unbracedMinor.inPlaneBracing)
+        assertTrue(unbracedMinor.warnings.any { it.contains("Table 6-7") })
+        assertFalse("a slender minor axis may not leave a green card", unbracedMinor.isSafe)
+        assertEquals("the in-plane design moment is not the minor-axis one", unbracedMinor.maddKnM, 0.0, 1e-9)
+
+        assertEquals(2700.0, braced.heOutOfPlaneMm, 1e-6)
+        assertEquals(9.0, braced.lambdaOutOfPlane, 1e-6)
+        assertEquals(15.0, braced.outOfPlaneShortLimit, 1e-9)
+        assertFalse(braced.outOfPlaneSlender)
+        assertEquals(0.0, braced.maddOutOfPlaneKnM, 1e-9)
+        assertEquals("the in-plane axis does not move with the other declaration", braced.lambda, unbracedMinor.lambda, 1e-9)
+        assertTrue("the declared length is what the note prints", braced.codeNotes.any { it.contains("He_b") })
+    }
+
+    @Test
+    fun `a column with no declared out-of-plane length keeps its in-plane design and loses the verdict`() {
+        val member = columnMember(outOfPlaneHeMm = null)
+        val env = envelope(pair("1.4DL + 1.6LL", m = 40.0, compression = 800.0))
+        val col = FrameColumnDesigner.design(
+            member, nodes(), env, slenderness(SlendernessClass.Short, lambda = 9.0, he = 2700.0), DesignCode.ECP,
+            ColumnBracing.Braced, ColumnBracing.Unbraced
+        )!!
+        assertTrue("the in-plane design is still issued", col.assessed)
+        assertTrue("and it carries steel", col.asProvidedMm2 > 0.0)
+        assertFalse("but an unevaluated direction is not a passed one", col.outOfPlaneEvaluated)
+        assertFalse(col.isSafe)
+        assertTrue(
+            "the reason names the missing input",
+            col.warnings.any { it.contains("He_b is not entered") }
+        )
+        assertEquals(0.0, col.lambdaOutOfPlane, 1e-9)
+    }
+
+    @Test
+    fun `a minor axis above 22 issues no design where the page magnifies one axis`() {
+        val member = columnMember()
+        val env = envelope(pair("1.2DL + 1.6LL", m = 60.0, compression = 900.0))
+        // 3 m storey, 300 x 300: lambda_b = 3000 / (300 / root12) = 34.6, above the 22 of 6.2.5.
+        val col = FrameColumnDesigner.design(member, nodes(), env, null, DesignCode.ACI, ColumnBracing.Braced)!!
+        assertFalse("an uncheckable direction may not read as a passed one", col.assessed)
+        assertTrue(col.reason.contains("22"))
+        assertEquals(0.0, col.asProvidedMm2, 1e-9)
+        assertEquals(0.0, col.maddOutOfPlaneKnM, 1e-9)
     }
 }

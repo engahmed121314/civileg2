@@ -144,6 +144,13 @@ class ECPFlatSlab : FlatSlabDesign {
         if (input.lx <= input.columnWidth || input.ly <= input.columnDepth) {
             return FlatSlabResult(
                 isSafe = false, utilizationRatio = 2.0,
+                // The geometry gate: nothing was compared to a limit, so the 2.0 is not a calculation. The check name
+                // repeats the words the warning below already prints on this page.
+                utilizationIsFailureMarker = true,
+                utilizationMarkerCheck = fsT("بحور غير صالحة: عرض العمود أكبر من البحر", "Invalid spans — column wider than span"),
+                utilizationBasis = fsT(
+                    "لم يُجرَ أي حساب: بوابة هندسية (عرض العمود ≥ البحر) رفضت المدخلات",
+                    "nothing was computed: the panel geometry gate (column as wide as the span) rejected the input"),
                 totalDeadLoad = 0.0, totalFactoredLoad = 0.0,
                 panelMomentX = 0.0, panelMomentY = 0.0,
                 columnStripMomentPos = 0.0, columnStripMomentNeg = 0.0,
@@ -298,7 +305,8 @@ class ECPFlatSlab : FlatSlabDesign {
             vu = Vu, fcu = input.fcu, fy = input.fy,
             slabThickness = input.slabThickness, dropThickness = if (dropOk) input.dropThickness else 0.0,
             columnWidth = input.columnWidth, columnDepth = input.columnDepth,
-            cover = input.clearCover, panelType = input.panelType, edgeOffsetMm = input.edgeOffsetMm
+            cover = input.clearCover, panelType = input.panelType, edgeOffsetMm = input.edgeOffsetMm,
+            longSpanMm = max(input.lx, input.ly), shortSpanMm = min(input.lx, input.ly)
         )
         val studsDesigned = punchingResult.needsReinforcement && punchingResult.vsProvided > 0.0
         // With studs the governing capacity is the reinforced one (Eq 4-47-a: 0.12 ls sqrt(fcu/gc) + qsup, capped at qsup-max Eq 4-47-c); the concrete-only Vc (Eq 4-46) is information.
@@ -342,13 +350,36 @@ class ECPFlatSlab : FlatSlabDesign {
             val offsetNote = if (input.panelType != PanelType.INTERIOR && input.edgeOffsetMm == null)
                 fsT("؛ لم تُدخل المسافة إلى الحد الحر فبُني المقطع على وجه العمود (أصغر مقطع وأكثر الصفوف)", "; distance to the free edge not entered, so the outline is taken on the column face (smallest outline, most rows)")
             else ""
+            // 4-2-2-3 item 6 on the datum the clause prints: the extension of the shear reinforcement
+            // is measured from the COLUMN AXES, at least L_larger/6 and at most L_shorter/4. The extension is the
+            // reinforcement's own extent, c/2 + n s; the d/2 beyond the last row belongs to the outer critical section
+            // and is not part of it.
+            val studReach = min(input.columnWidth, input.columnDepth) / 2.0 + punchingResult.studRows * punchingResult.studSpacing
+            val minReach = max(input.lx, input.ly) / 6.0
+            val maxReach = min(input.lx, input.ly) / 4.0
+            if (minReach > maxReach) {
+                // The two printed limits cannot both hold. Neither is preferred: the row names both and the extension.
+                warnFmt(warnList,
+                    "حدود امتداد مسامير القص في 4-2-2-3 البند 6 متعارضة: الحد الأدنى L/6 للباكية الأكبر من محور العمود = %.0f mm أكبر من الحد الأقصى L/4 للباكية الأقصر = %.0f mm؛ لا يُفضَّل أحدهما على الآخر، والامتداد المنفذ %.0f mm من المحور",
+                    "The stud extension limits of 4-2-2-3 item 6 conflict: the minimum, L/6 of the larger bay from the column axis = %.0f mm, exceeds the maximum, L/4 of the shorter bay = %.0f mm; neither is preferred, and the extension provided is %.0f mm from the axis",
+                    minReach, maxReach, studReach)
+            } else if (studReach > maxReach) {
+                warnFmt(warnList,
+                    "امتداد مسامير القص %.0f mm من محور العمود يتجاوز الحد الأقصى L/4 للباكية الأقصر = %.0f mm (4-2-2-3 البند 6)؛ لا تُقلَّم المنطقة لأن الخرسانة تحتاج صفوفها",
+                    "The stud zone reaches %.0f mm from the column axis, beyond the L/4 = %.0f mm maximum of 4-2-2-3 item 6; the zone is not trimmed because the concrete needs its rows",
+                    studReach, maxReach)
+            }
+            val reachNote = String.format(
+                fsT(" الامتداد %.0f mm من محور العمود؛ الحد الأدنى L/6 للباكية الأكبر = %.0f mm والحد الأقصى L/4 للباكية الأقصر = %.0f mm (4-2-2-3 البند 6).",
+                    " The extension is %.0f mm from the column axis; the minimum is L/6 of the larger bay = %.0f mm and the maximum is L/4 of the shorter bay = %.0f mm (4-2-2-3 item 6)."),
+                studReach, minReach, maxReach)
             val rowsNote = if (studRowsCapped)
-                fsT("صفوف المسامير: %d بمسافة %.0f mm، عند الحد الأقصى لعدد الصفوف، والمقطع على d/2 بعدها لا تقاومه الخرسانة وحدها (4-2-2-3 البند 3-b، Eq 4-46). %s%s",
-                    "Stud rows: %d at %.0f mm, at the row limit; concrete alone does not resist at the section d/2 beyond it (4-2-2-3 item 3-b, Eq 4-46). %s%s")
+                fsT("صفوف المسامير: %d بمسافة %.0f mm، عند الحد الأقصى لعدد الصفوف، والمقطع على d/2 بعدها لا تقاومه الخرسانة وحدها (4-2-2-3 البند 3-b، Eq 4-46). %s%s%s",
+                    "Stud rows: %d at %.0f mm, at the row limit; concrete alone does not resist at the section d/2 beyond it (4-2-2-3 item 3-b, Eq 4-46). %s%s%s")
             else
-                fsT("صفوف المسامير: %d بمسافة %.0f mm، بحيث تقاوم الخرسانة وحدها عند المقطع على d/2 بعد منطقة التسليح (4-2-2-3 البند 3-b، Eq 4-46). %s%s",
-                    "Stud rows: %d at %.0f mm, so concrete alone resists at the section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Eq 4-46). %s%s")
-            codeNotes.add(String.format(rowsNote, punchingResult.studRows, punchingResult.studSpacing, positionNote, offsetNote))
+                fsT("صفوف المسامير: %d بمسافة %.0f mm، بحيث تقاوم الخرسانة وحدها عند المقطع على d/2 بعد منطقة التسليح (4-2-2-3 البند 3-b، Eq 4-46). %s%s%s",
+                    "Stud rows: %d at %.0f mm, so concrete alone resists at the section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Eq 4-46). %s%s%s")
+            codeNotes.add(String.format(rowsNote, punchingResult.studRows, punchingResult.studSpacing, positionNote, offsetNote, reachNote))
         } else {
             safetyChecks.add(SafetyCheckItem("Punching Shear", punchingResult.vu, punchingResult.vc, "kN", punchingResult.isSafe))
         }
@@ -425,9 +456,14 @@ class ECPFlatSlab : FlatSlabDesign {
         )
         var flexUtil = 0.0
         var flexGovernLabel = flexGroups.first().first
+        var flexGovernReq = flexGroups.first().second.requiredArea
+        var flexGovernProv = flexGroups.first().second.providedArea
         flexGroups.forEach { (label, r) ->
             val u = if (r.providedArea > 0) r.requiredArea / r.providedArea else 0.0
-            if (u > flexUtil) { flexUtil = u; flexGovernLabel = label }
+            if (u > flexUtil) {
+                flexUtil = u; flexGovernLabel = label
+                flexGovernReq = r.requiredArea; flexGovernProv = r.providedArea
+            }
             safetyChecks.add(SafetyCheckItem(label, r.providedArea, r.requiredArea, "mm2", r.providedArea >= r.requiredArea, direction = CheckDirection.MINIMUM))
         }
         val flexureOk = flexGroups.all { it.second.providedArea >= it.second.requiredArea } && overReinf.isEmpty()
@@ -445,21 +481,35 @@ class ECPFlatSlab : FlatSlabDesign {
         if (!deflOk) warn(warnList, "تقدير الترخيم يتجاوز حد ECP 203-2025 (Eq 4-74 / 4-76): زِد السماكة", "Deflection estimate exceeds the ECP 203-2025 limit (Eq 4-74 / 4-76): increase thickness")
 
         // ── 14. Governing utilisation: computed here, once ────────
-        // Every demand/capacity ratio this result reports is listed here a single time; the largest is the
-        // governing one and its basis travels with the value (utilizationBasis), so the screen row and the report
-        // row print the same number under the same named basis instead of two different "utilisation" numbers.
+        // The headline is a demand/capacity margin, and it is taken over the members that are one:
         //   punching: Vu / with-studs capacity (Eq 4-47) when studs are designed, else Vu / Vc (Eq 4-46); the
         //             material factors gamma_c = 1.5 and gamma_s = 1.15 sit inside those capacities, no separate phi.
-        //   flexure:  As,req / As,prov of the most loaded strip, As,req from fyd = fy / gamma_s (ECP 203 §2-3-1).
         //   deflection: total estimate / L/250 limit (Eq 4-74).
         //   minimum thickness: required (Table 6-3) / provided slab thickness.
-        val governingUtil = listOf(
-            "flexure, $flexGovernLabel" to flexUtil,
+        // Flexure (As,req / As,prov of the most loaded strip, As,req from fyd = fy / gamma_s, ECP 203 §2-3-1) is a
+        // bar-fit ratio, not a demand over a capacity: the spacing search picks the last spacing that satisfies the
+        // moment, so it lands just under 1.0 on any panel that passes and would otherwise be the headline on every
+        // passing slab while saying nothing about the punching margin. It joins the headline only when it fails
+        // (As,req > As,prov), and it is named "flexure (bar fit)" there so it is not read as a capacity margin.
+        // All four members are printed in the code notes below, so the headline is auditable from the page.
+        val deflUtil = defl.total / defl.limitTotal
+        val minThkUtil = if (minThk > 0) minThk / input.slabThickness else 0.0
+        val capacityMembers = listOf(
             "punching shear" to punchUtil,
-            "deflection (estimate)" to defl.total / defl.limitTotal,
-            "minimum thickness (Table 6-3)" to (if (minThk > 0) minThk / input.slabThickness else 0.0)
-        ).maxByOrNull { it.second } ?: ("none" to 0.0)
+            "deflection (estimate)" to deflUtil,
+            "minimum thickness (Table 6-3)" to minThkUtil
+        )
+        val governingUtil = (if (flexUtil > 1.0) capacityMembers + ("flexure (bar fit), $flexGovernLabel" to flexUtil)
+                             else capacityMembers).maxByOrNull { it.second } ?: ("none" to 0.0)
         val maxUtil = governingUtil.second
+        // A punching placeholder that governs the max must not travel up as a number: the result says n/a and names the
+        // check, and the largest real ratio rides along so a genuine overload still reads as its percentage.
+        val assessedMaxUtil = listOf(
+            flexUtil,
+            defl.total / defl.limitTotal,
+            if (minThk > 0) minThk / input.slabThickness else 0.0
+        ).maxOrNull() ?: 0.0
+        val punchMarkerGoverns = punchingResult.utilizationIsFailureMarker && governingUtil.first == "punching shear"
         // Failures that do not depend on the empirical method (punching, minimum thickness) are always known failures.
         // Strip moments, flexure and deflection are only meaningful when the empirical method applies.
         val knownFail = !punchingResult.isSafe || !outerOk || !minThkOk || (applicable && (!flexureOk || !deflOk))
@@ -475,11 +525,26 @@ class ECPFlatSlab : FlatSlabDesign {
         if (!applicable) naPartsEn.add("the empirical method (ECP 203-2025 6-2-5-5-a) does not apply (" + notApplicableReasonsEn.joinToString(", ") + "); strip moments, flexure and deflection are not computed")
         if (item3bOpen) naPartsEn.add("the punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14) is not assessed")
         val notAssessedReasonEn = if (!knownFail && naPartsEn.isNotEmpty()) "Not assessed: " + naPartsEn.joinToString("; ") else null
-        // Wording: a ratio that is the largest of the assessed checks is called "governing" only when every check
-        // in the design was assessed. With item 3-b open (studs) or the empirical method not applicable, one check
-        // is not assessed, so the largest of the rest is named "largest assessed" - the same words on the screen and
-        // in the report, taken from this one string.
-        val utilizationBasis = (if (item3bOpen || !applicable) "Largest assessed: " else "Governing: ") + governingUtil.first
+        // Wording: the basis names the member that governs, the same string on the screen and in the report.
+        // It never labels the set of checks that ran: a check that cannot be formed is left out of the
+        // comparison rather than named by a prefix on the basis.
+        val utilizationBasis = "Governing: " + governingUtil.first
+
+        // Every member of the comparison, each with its own basis, so the headline can be audited from the page
+        // without opening the engine. The member that is kept out of the headline while it passes says so.
+        val punchCapacity = if (studsDesigned) punchingResult.vsProvided else punchingResult.vc
+        val flexureNote = if (flexUtil > 1.0)
+            fsT("الانحناء داخل النسبة المعروضة لأن As,req > As,prov", "flexure is in the headline because As,req > As,prov")
+        else
+            fsT("الانحناء خارج النسبة المعروضة: نسبة تسليح لا نسبة سعة", "flexure is not in the headline: it is a bar-fit ratio, not a capacity margin")
+        codeNotes.add(String.format(
+            fsT("أعضاء نسبة الاستغلال: الثقب %.1f%% (Vu %.1f / السعة %.1f kN)؛ الترخيم %.1f%% (%.2f / %.2f mm)؛ أدنى سماكة %.1f%% (%.0f / %.0f mm)؛ الانحناء %.1f%% (نسبة تسليح، As,req %.0f / As,prov %.0f mm2، %s)؛ %s؛ النسبة المعروضة %.1f%% (%s)",
+                "Utilisation members: punching %.1f%% (Vu %.1f / capacity %.1f kN); deflection %.1f%% (%.2f / %.2f mm); minimum thickness %.1f%% (%.0f / %.0f mm); flexure %.1f%% (bar fit, As,req %.0f / As,prov %.0f mm2, %s); %s; headline %.1f%% (%s)"),
+            punchUtil * 100, punchingResult.vu, punchCapacity,
+            deflUtil * 100, defl.total, defl.limitTotal,
+            minThkUtil * 100, minThk, input.slabThickness,
+            flexUtil * 100, flexGovernReq, flexGovernProv, flexGovernLabel, flexureNote,
+            maxUtil * 100, utilizationBasis))
 
         val punchingReinforcement = if (punchingResult.needsReinforcement && punchingResult.studDia > 0) {
             val studArea = PI * punchingResult.studDia * punchingResult.studDia / 4
@@ -498,6 +563,9 @@ class ECPFlatSlab : FlatSlabDesign {
             isSafe = overallSafe,
             utilizationRatio = maxUtil,
             utilizationBasis = utilizationBasis,
+            utilizationIsFailureMarker = punchMarkerGoverns,
+            utilizationMeasuredRatio = if (punchMarkerGoverns) assessedMaxUtil.takeIf { it.isFinite() && it > 0.0 } else null,
+            utilizationMarkerCheck = if (punchMarkerGoverns) punchingResult.utilizationMarkerCheck else null,
             totalDeadLoad = totalDeadLoad,
             totalFactoredLoad = wu,
             panelMomentX = m0X,
@@ -671,7 +739,13 @@ class ECPFlatSlab : FlatSlabDesign {
 
     /** The outer section d/2 beyond the reinforced zone at the chosen number of stud rows: perimeter in mm and the
      *  governing qcup on it in N/mm2 (Eq 4-46-a/b/c). */
-    internal data class OuterSection(val rows: Int, val boMm: Double, val qcupOut: Double)
+    internal data class OuterSection(
+        val rows: Int, val boMm: Double, val qcupOut: Double,
+        val enclosesCorners: Boolean = true, val resists: Boolean = true,
+        val reachMm: Double = 0.0,        // reinforcement extent from the column axis, c/2 + rows x s
+        val minReachMm: Double? = null,   // 4-2-2-3 item 6: L_larger / 6 from the axis
+        val maxReachMm: Double? = null    // 4-2-2-3 item 6: L_shorter / 4 from the axis
+    )
 
     /** Interior column: [outerSectionRows] with [ColumnPosition.INTERIOR] and no free edge. */
     internal fun outerSectionLines(
@@ -703,14 +777,18 @@ class ECPFlatSlab : FlatSlabDesign {
     internal fun outerSectionRows(
         vu: Double, d: Double, s: Double, cx: Double, cy: Double,
         lambdaS: Double, rootF: Double, aSide: Double, bSide: Double,
-        position: ColumnPosition, offsetMm: Double?
+        position: ColumnPosition, offsetMm: Double?,
+        longSpanMm: Double? = null, shortSpanMm: Double? = null
     ): OuterSection {
         val shortSide = min(cx, cy)
         val longSide = max(cx, cy)
         val edge = max(offsetMm ?: 0.0, 0.0)
-        var last: OuterSection? = null
-        var n = 2                       // 4-2-2-3 item 6 (printed p.4-39): never fewer than two rows
-        while (n <= MAX_STUD_ROWS) {
+        // 4-2-2-3 item 6 on the datum the clause prints: the extension of the shear reinforcement is
+        // measured from the COLUMN AXES, at least L_larger/6 and at most L_shorter/4.
+        val minReach = longSpanMm?.let { it / 6.0 }
+        val maxReach = shortSpanMm?.let { it / 4.0 }
+
+        fun at(n: Int): OuterSection {
             val la = n * s
             val ts = shortSide / 2.0 + la
             val tl = longSide / 2.0 + la
@@ -734,14 +812,28 @@ class ECPFlatSlab : FlatSlabDesign {
             val qb = 0.316 * lambdaS * (0.5 + aSide / bSide) * rootF
             val qc = 0.316 * lambdaS * rootF
             val qcupOut = min(min(qa, min(qb, qc)), 1.70)
-            // The count and the geometry leave this function together, from the same iteration, so a stud schedule
-            // drawn from studRows is drawn on the perimeter that was actually checked.
-            val row = OuterSection(n, boOut, qcupOut)
-            last = row
-            if (enclosesCorners && vu * 1000.0 / (boOut * d) <= qcupOut) return row
+            return OuterSection(
+                n, boOut, qcupOut, enclosesCorners, vu * 1000.0 / (boOut * d) <= qcupOut,
+                shortSide / 2.0 + la, minReach, maxReach
+            )
+        }
+
+        // Rows the concrete needs at the section d/2 beyond the last one.
+        var n = 2                       // item 6: the shear reinforcement is never fewer than two rows
+        var rows = MAX_STUD_ROWS
+        while (n <= MAX_STUD_ROWS) {
+            val row = at(n)
+            if (row.enclosesCorners && row.resists) { rows = n; break }
             n++
         }
-        return last ?: OuterSection(2, 0.0, 0.0)
+        // The item 6 minimum raises the count; it never removes a row the concrete needs.
+        if (minReach != null) {
+            val needed = ceil((minReach - shortSide / 2.0) / s).toInt()
+            if (needed > rows) rows = min(needed, MAX_STUD_ROWS)
+        }
+        if (rows < 2) rows = 2
+        // One count, one outline: the schedule is drawn on the perimeter that was checked.
+        return at(rows)
     }
 
     /** Interface entry: interior column, vu already includes any moment-transfer factor. */
@@ -757,7 +849,8 @@ class ECPFlatSlab : FlatSlabDesign {
         vu: Double, fcu: Double, fy: Double,
         slabThickness: Double, dropThickness: Double,
         columnWidth: Double, columnDepth: Double,
-        cover: Double, panelType: PanelType, edgeOffsetMm: Double?
+        cover: Double, panelType: PanelType, edgeOffsetMm: Double?,
+        longSpanMm: Double? = null, shortSpanMm: Double? = null
     ): FlatSlabDesign.PunchingShearResult {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
@@ -790,14 +883,23 @@ class ECPFlatSlab : FlatSlabDesign {
         val vc = qcup * bo * d / 1000.0
         val qu = vu * 1000.0 / (bo * d)                                   // Eq 4-44 (vu includes beta)
         val util = if (vc > 0) vu / vc else 2.0
+        // vc = 0 means no concrete capacity was formed for this section, so the 2.0 above is a placeholder, not a
+        // ratio. The guard cannot fire with the inputs this engine accepts, and it is marked anyway.
+        val vcNotFormed = vc <= 0.0
+        val vcNotFormedCheck = if (vcNotFormed) fsT(
+            "قص الثقب: تعذّر تكوين مقاومة الخرسانة vc لهذا المقطع، فلا توجد نسبة (ECP 203-2025 Eq 4-46)",
+            "punching shear: the concrete capacity vc could not be formed for this section, so there is no ratio (ECP 203-2025 Eq 4-46)"
+        ) else null
         if (qu <= qcup) {
-            return PunchingShearResult(vu, vc, bo, d, true, util, false, 0.0, 0.0, 0, 0.0)
+            return PunchingShearResult(vu, vc, bo, d, true, util, false, 0.0, 0.0, 0, 0.0,
+                utilizationIsFailureMarker = vcNotFormed, utilizationMarkerCheck = vcNotFormedCheck)
         }
         // Reinforced section, Eq 4-47. Needs h >= 250 mm.
         val qMax = 0.45 * rootF                                           // Eq 4-47-c
         val qConc = 0.12 * lambdaS * rootF
         if (h < 250.0 || qu > qMax) {
-            return PunchingShearResult(vu, vc, bo, d, false, util, true, 0.0, 0.0, 0, 0.0)
+            return PunchingShearResult(vu, vc, bo, d, false, util, true, 0.0, 0.0, 0, 0.0,
+                utilizationIsFailureMarker = vcNotFormed, utilizationMarkerCheck = vcNotFormedCheck)
         }
         val s = floor(d / 2.0 / 5.0) * 5.0                                // s <= d/2 (Fig 4-14)
         val fyS = min(fy, STUD_FY_CAP)
@@ -810,7 +912,8 @@ class ECPFlatSlab : FlatSlabDesign {
             val qs = ast * fyS / (s * bo * GAMMA_S)                        // Eq 4-47-b
             if (qs >= qsupReq) { dia = cand; qsupProv = qs; break }
         }
-        if (dia == 0.0) return PunchingShearResult(vu, vc, bo, d, false, util, true, 0.0, 0.0, 0, 0.0)
+        if (dia == 0.0) return PunchingShearResult(vu, vc, bo, d, false, util, true, 0.0, 0.0, 0, 0.0,
+            utilizationIsFailureMarker = vcNotFormed, utilizationMarkerCheck = vcNotFormedCheck)
         // Reinforced zone must reach the perimeter where concrete alone resists: bo_out = vu/(qcup d). The outline
         // is the Fig 4-14 polygon for this column position (see [outerSectionRows]).
         val position = when (panelType) {
@@ -819,13 +922,15 @@ class ECPFlatSlab : FlatSlabDesign {
             PanelType.CORNER -> ColumnPosition.CORNER
         }
         val outer = outerSectionRows(
-            vu, d, s, columnWidth, columnDepth, lambdaS, rootF, aSide, bSide, position, edgeOffsetMm
+            vu, d, s, columnWidth, columnDepth, lambdaS, rootF, aSide, bSide, position, edgeOffsetMm,
+            longSpanMm, shortSpanMm
         )
         val lines = outer.rows
         val cap = min(qConc + qsupProv, qMax) * bo * d / 1000.0
         return PunchingShearResult(
             vu, vc, bo, d, true, util, true, dia, s, lines, cap,
-            outerBo = outer.boMm, outerVc = outer.qcupOut * outer.boMm * d / 1000.0
+            outerBo = outer.boMm, outerVc = outer.qcupOut * outer.boMm * d / 1000.0,
+            utilizationIsFailureMarker = vcNotFormed, utilizationMarkerCheck = vcNotFormedCheck
         )
     }
 

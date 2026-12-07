@@ -53,8 +53,6 @@ class SeismicViewModel @Inject constructor(
     @Volatile
     var pendingDrawingBitmap: Bitmap? = null
 
-    private val _validationReport = MutableLiveData<String?>()
-    val validationReport: LiveData<String?> = _validationReport
 
     fun updateDesignCode(code: String) {
         _uiState.update { it.copy(designCode = code) }

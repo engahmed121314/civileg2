@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.sp
+import com.civileg.app.utils.DesignNumberFormat
 import com.civileg.app.R
 import com.civileg.app.ui.theme.PremiumTypography
 import com.civileg.app.ui.components.AppButton
@@ -259,16 +260,21 @@ fun PremiumInputField(
 
 @Composable
 fun SafetyStatusCard(
-    utilizationRatio: Double,
+    /** Null = there is no ratio to print: the engine declined to compute, and [markerCheck] names the check. */
+    utilizationRatio: Double?,
     isSafe: Boolean,
     title: String = "",
     /** The engine's own phrase for what the ratio belongs to ("Governing: ..." or "Largest assessed: ..."); printed verbatim, screen and report. Null = the engine does not name one. */
     basis: String? = null,
+    /** With a null [utilizationRatio]: the failed or not-formed check by name, printed after the n/a. */
+    markerCheck: String? = null,
     modifier: Modifier = Modifier
 ) {
     val resolvedTitle = if (title.isEmpty()) "Design Evaluation" else title
-    val ratio = utilizationRatio.toFloat()
-    val statusColor = PremiumDesignSystem.statusColor(ratio)
+    val ratioValue = utilizationRatio
+    val ratio = ratioValue?.toFloat() ?: 0f
+    // Amber for a state that was never computed: the same colour the page already uses for a not-assessed notice.
+    val statusColor = if (ratioValue != null) PremiumDesignSystem.statusColor(ratio) else Color(0xFFF57C00)
     val animatedRatio by animateFloatAsState(
         targetValue = ratio.coerceIn(0f, 1.5f),
         animationSpec = tween(1200), label = "ratio"
@@ -312,7 +318,7 @@ fun SafetyStatusCard(
                 // Percentage text in geometric circle
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     AppText(
-                        "${(utilizationRatio * 100).toInt()}%",
+                        if (ratioValue != null) DesignNumberFormat.percent(ratioValue, 1) else "n/a",
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 18.sp,
                         color = statusColor
@@ -331,14 +337,16 @@ fun SafetyStatusCard(
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
-                        PremiumDesignSystem.statusIcon(ratio),
+                        if (ratioValue != null) PremiumDesignSystem.statusIcon(ratio) else Icons.Default.Info,
                         contentDescription = null,
                         tint = statusColor,
                         modifier = Modifier.size(24.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     AppText(
-                        "${PremiumDesignSystem.statusEmoji(ratio)} ${PremiumDesignSystem.statusText(ratio)}",
+                        if (ratioValue != null) "${PremiumDesignSystem.statusEmoji(ratio)} ${PremiumDesignSystem.statusText(ratio)}"
+                        else stringResource(R.string.hordi_val_util_check_failed) +
+                            (markerCheck?.takeIf { it.isNotBlank() }?.let { ": $it" } ?: ""),
                         fontWeight = FontWeight.Bold,
                         color = statusColor,
                         fontSize = 15.sp

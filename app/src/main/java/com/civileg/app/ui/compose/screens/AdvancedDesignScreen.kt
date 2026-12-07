@@ -602,7 +602,9 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
                 SlabKind.FLAT_SLAB -> SlabType.FlatSlab(
                     thickness = form.slThickness.num("thickness"),
                     dropPanelThickness = form.slDropThickness.num("drop panel thickness"),
-                    dropPanelSize = form.slDropSize.num("drop panel size"),
+                    // Metres on the page, millimetres in the type. The conversion and its reasons live in
+                    // dropPanelSizeMm, which has a test.
+                    dropPanelSize = dropPanelSizeMm(form.slDropSize),
                     panelLength = form.slSpan1.num("panel length"),
                     panelWidth = form.slSpan2.num("panel width"),
                     columnSize = form.slColumnSize.num("column size")
@@ -924,7 +926,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.beamContent(
             ResultCard("\u2066Flexure / \u2067الانحناء\u2069\u2069") {
                 ResultRow("As required", "%.0f mm²".format(r.flexureResult.astRequired), bold = true)
                 ResultRow("As provided", "%.0f mm²".format(r.flexureResult.astProvided))
-                ResultRow("Bars", "${r.flexureResult.numberOfBars}Ø${r.flexureResult.barDiameter.toInt()}")
+                ResultRow("Bars", if (r.flexureResult.numberOfBars > 0) "${r.flexureResult.numberOfBars}Ø${r.flexureResult.barDiameter.toInt()}" else "\u2066No bar layout - see the note / \u2067لا يوجد توزيع - راجع الملاحظات\u2069\u2069")
                 ResultRow("Utilization", "%.2f".format(r.flexureResult.utilizationRatio))
             }
         }
@@ -1086,7 +1088,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
             ResultCard("\u2066Reinforcement / \u2067التسليح\u2069\u2069") {
                 ResultRow("As required", "%.0f mm²".format(r.reinforcementResult.astRequired), bold = true)
                 ResultRow("As provided", "%.0f mm²".format(r.reinforcementResult.astProvided))
-                ResultRow("Bars", "${r.reinforcementResult.numberOfBars}Ø${r.reinforcementResult.barDiameter.toInt()}")
+                ResultRow("Bars", if (r.reinforcementResult.numberOfBars > 0) "${r.reinforcementResult.numberOfBars}Ø${r.reinforcementResult.barDiameter.toInt()}" else "\u2066No bar layout - see the note / \u2067لا يوجد توزيع - راجع الملاحظات\u2069\u2069")
                 ResultRow("Utilization", "%.2f".format(r.reinforcementResult.utilizationRatio))
             }
         }
@@ -2175,3 +2177,23 @@ internal fun String.intOrNull(name: String): Int? {
     if (value < 0) throw IllegalArgumentException("$name must not be negative")
     return if (value == 0) null else value
 }
+
+/**
+ * The flat slab page collects the drop panel size in metres - the field is labelled "Drop size (m)" and
+ * defaults to 2.0 - and SlabType.FlatSlab carries it in millimetres, which is what every reader divides
+ * by 1000 to get metres back: the ACI drop design, the ACI drop-edge punching section, the ECP drop-edge
+ * section and the slab drawing.
+ *
+ * This is the only place the two units meet, so it is a function with a test rather than an expression
+ * inside the screen's when block. The boundary between what a person types and what the type holds is
+ * where a unit error starts, and this page had one: 2.0 reached the engine as 2 mm, the section outside
+ * the drop was checked on a 2 mm square, and the page reported punching failure at a utilization of 2.83
+ * on a slab that passes at 0.274.
+ *
+ * An empty field throws, like every other number on this page. A drop panel that was not entered is not
+ * a 0 mm drop, and the design has to be refused by name rather than run silently without one.
+ * A value typed in millimetres by mistake - 2000 in a metre field - becomes 2,000,000 mm and is then
+ * refused by the engine's fit check, which is the loud outcome. It is not quietly read as 2 m.
+ */
+internal fun dropPanelSizeMm(typedMetres: String): Double =
+    typedMetres.num("drop panel size") * 1000.0

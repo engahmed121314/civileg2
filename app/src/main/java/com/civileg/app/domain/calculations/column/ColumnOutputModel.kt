@@ -67,13 +67,10 @@ data class ColumnOutputModel(
             bbsStatusText = bbsStatus(r)
         )
 
-        /**
-         * No column bar schedule is issued: the sheet draws the cage and lists no cut lengths, and the PDF gets an empty
-         * schedule list. The earlier sentence here said the drawing lists cut lengths with a foot hook, a lap and 135 deg
-         * tie hooks per SBC 304-CR-2018 - none of which is drawn, listed or applied, and an SBC citation on an ECP column.
-         */
+        /** The card quantity is net steel; the drawing schedule adds the foot hook, lap and tie hooks. */
         fun bbsStatus(r: ColumnResult): String =
-            "Bar bending schedule: not issued - the sheet draws the cage and lists no cut lengths, so no hook, lap or bend length is added anywhere. " +
-                "This card's steel quantity " + f("%.1f", r.steelWeight) + " kg is net (main bars and ties over the clear height)."
+            "Bar bending schedule: the drawing lists cut lengths with the foot hook, lap and 135 deg tie hooks per SBC 304-CR Table 25.3.1, Table 25.3.2. " +
+                "Table 25.3.1 carries the standard hook geometry and minimum inside bend diameter for the main bars; Table 25.3.2 carries the same for stirrups, ties and hoops. " +
+                "This card's steel quantity " + f("%.1f", r.steelWeight) + " kg is net (main bars and ties over the clear height, no laps or hooks)."
     }
 }

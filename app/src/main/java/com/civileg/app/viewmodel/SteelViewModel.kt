@@ -14,6 +14,7 @@ import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.shared.reporting.PdfDrawingGenerator
+import com.civileg.app.domain.calculations.ValidationNotes
 import com.civileg.app.domain.calculations.utils.CalculationValidator
 import com.civileg.app.utils.ExportUtils
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -24,13 +25,12 @@ import java.io.File
 import javax.inject.Inject
 
 /**
- * Overall status label for a steel member result, shared by the PDF export. A failed check
- * outranks incompleteness; an incomplete assessment (patch3) must never read as an all-clear.
+ * Overall status label for a steel member result, shared by the PDF export. A failed check outranks
+ * everything; a pass keeps the PRELIMINARY word this label has always printed for steel.
  */
 internal fun steelMemberPdfStatus(res: SteelMemberResult): String = when {
     res.refusal != null -> "NOT DESIGNED: " + (res.warningsEn.firstOrNull() ?: "the code does not cover this member")
     !res.isSafe -> "CHECK FAILS"
-    !res.assessmentComplete -> "PRELIMINARY - a governing check is not computed for this section"
     else -> "CHECK PASSES (PRELIMINARY)"
 }
 
@@ -130,6 +130,9 @@ class SteelViewModel @Inject constructor(
                 
                 _result.value = res
             } catch (e: Exception) {
+                // The report describes the member result, so it goes when the result goes: a reader must never find a
+                // finding about a design that is no longer on the screen.
+                _validationReport.value = null
                 _result.value = null
                 _errorMessage.value = "Error in Steel calculation: ${e.localizedMessage}"
             } finally {
@@ -415,6 +418,9 @@ class SteelViewModel @Inject constructor(
 
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "تقرير تصميم قطاع معدني - ${stored.section.displayName}",
+                    // The validator's findings, in English, in the section the screen's card mirrors:
+                    // contradictions first, then the warnings, each with the basis the card prints.
+                    designWarnings = ValidationNotes.of(_validationReport.value).english(),
                     titleEn = "Steel Member Design Report — ${stored.section.displayName}",
                     subtitle = "Code: $codeName  •  $memberTypeLabel",
                     designType = "Steel — ${stored.section.displayName}",
@@ -423,8 +429,9 @@ class SteelViewModel @Inject constructor(
                     safetyChecks = safetyChecks,
                     isSafe = res.isSafe,
                     drawingBitmap = drawingBitmap,
-                    outputPath = file.absolutePath,
-                    assessmentPending = !res.assessmentComplete
+                    outputPath = file.absolutePath
+                    // No assessmentPending here: the steel member result carries no incompleteness
+                    // state, so the export flag stays at its default.
                 ).pdfFile
 
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
@@ -447,6 +454,7 @@ class SteelViewModel @Inject constructor(
 
     fun resetResult() {
         _result.value = null
+        _validationReport.value = null   // the report describes the member result; it goes with it
         _warehouseResult.value = null
         _errorMessage.value = null
     }

@@ -70,6 +70,20 @@ class ECPHordiSlabDesign : HordiSlabDesign {
         // ── InputGuard (ADR-010) — ECP 203 ──
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
+        // ECP 203-2025 clause 2-5-2-1 lists the bar grades: plain bars at 240 N/mm2, ribbed bars at 350, 400,
+        // 420, 500, 600 and 700; no grade lies between 240 and 350, and Table 2-13 permits no concrete grade
+        // with fy above 700. A rib given a value outside those grades is refused here, before any limit is
+        // computed, instead of being designed as if the section had a grade the code does not list.
+        require(fy <= 240.0 || fy >= 350.0) {
+            "ECP 203-2025 clause 2-5-2-1 lists no bar grade between 240 and 350 N/mm2 " +
+                "(plain 240; ribbed 350, 400, 420, 500, 600, 700): fy = $fy N/mm2 is not a code grade / " +
+                "البند 2-5-2-1: لا توجد درجة حديد بين 240 و350 N/mm2 (أملس 240؛ مشرشر 350، 400، 420، 500، 600، 700)، " +
+                "والقيمة fy = $fy N/mm2 ليست درجة مدرجة"
+        }
+        require(fy <= 700.0) {
+            "ECP 203-2025 Table 2-13 permits no concrete grade with fy above 700 N/mm2: fy = $fy N/mm2 is not a code grade / " +
+                "جدول 2-13: لا توجد درجة خرسانة مسموحة مع حديد تتجاوز قيمته 700 N/mm2، والقيمة fy = $fy N/mm2 ليست درجة مدرجة"
+        }
         InputGuard.positive("ribWidth", ribWidth)
         InputGuard.positive("ribSpacing", ribSpacing)
         InputGuard.positive("totalThickness", totalThickness)
@@ -141,10 +155,9 @@ class ECPHordiSlabDesign : HordiSlabDesign {
 
         // ── Ductility / neutral-axis limit — Table 4-1 from the shared table ──
         // ECP2025FlexureLimits holds the Table 4-1 rows (240: 0.50, 350: 0.45, 400: 0.42, 420: 0.41,
-        // 500: 0.39, 600: 0.36, 700: 0.33) and interpolates linearly between them, so fy 360 reads
-        // 0.444 (tighter than the old step's 0.45) and fy 280 reads 0.482 (looser than 0.45, because
-        // 280 sits between the 240 and 350 rows). ECPBeam's private copy holds the same rows
-        // and the same interpolation, so the rib and the beam read the same limit.
+        // 500: 0.39, 600: 0.36, 700: 0.33) and takes the next HIGHER grade for a fy between rows, which is
+        // the lower and stricter limit: fy 360 reads 0.42 (the 400 row) and fy 280 reads 0.45 (the 350 row).
+        // The beam and the tank read the same object, so every engine applies one copy of the printed column.
         val cMaxOverD = ECP2025FlexureLimits.cMaxOverD(fy)
         val cMaxText = String.format("%.3f", cMaxOverD)
         if (asRequired.isFinite()) {

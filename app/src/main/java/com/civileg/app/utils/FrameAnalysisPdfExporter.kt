@@ -255,6 +255,17 @@ object FrameAnalysisPdfExporter {
                         col.slendernessClass?.let {
                             document.add(styledEnglishParagraph("Slenderness: ${it.name} | lambda = ${fmt(col.lambda)} | ${col.slendernessBasis}", arabicFont, 9f))
                         }
+                        // The other direction, with the declaration it was designed under, or the reason it has none.
+                        if (!col.outOfPlaneEvaluated) {
+                            document.add(styledEnglishParagraph("Out of plane: not evaluated, so no verdict is issued for this column.", arabicFont, 9f))
+                        } else {
+                            if (col.outOfPlaneNote.isNotEmpty())
+                                document.add(styledEnglishParagraph(col.outOfPlaneNote, arabicFont, 9f))
+                            if (col.maddOutOfPlaneKnM > 0.0)
+                                document.add(styledEnglishParagraph(
+                                    "Out of plane: Madd_b = ${fmt(col.maddOutOfPlaneKnM)} kN.m at the governing pair (Eq 6-36, 6-37 on b = ${fmt(col.outOfPlaneSideMm)} mm) | not added to the design moment",
+                                    arabicFont, 9f))
+                        }
                         document.add(styledEnglishParagraph(
                             "Steel: ${col.numBars}T${col.barDia.toInt()} = ${String.format("%.0f", col.asProvidedMm2)} mm^2 (required ${String.format("%.0f", col.asRequiredMm2)} mm^2)",
                             arabicFont, 9f))
@@ -278,7 +289,13 @@ object FrameAnalysisPdfExporter {
                         if (cr.governingMomentCombination != cr.governingShearCombination)
                             document.add(styledEnglishParagraph("Moment and shear are governed by different load combinations.", arabicFont, 9f))
                     }
-                    document.add(styledEnglishParagraph("As req = ${String.format("%.0f", cr.asRequired)} mm^2 | Bottom: ${cr.numBarsBot}T${cr.barDia.toInt()} = ${String.format("%.0f", cr.asBot)} mm^2", arabicFont, 9f))
+                    if (cr.numBarsBot > 0) {
+                        document.add(styledEnglishParagraph("As req = ${String.format("%.0f", cr.asRequired)} mm^2 | Bottom: ${cr.numBarsBot}T${cr.barDia.toInt()} = ${String.format("%.0f", cr.asBot)} mm^2", arabicFont, 9f))
+                    } else {
+                        // No layout was issued for this member: the sheet carries the reason, not a bar count of zero.
+                        document.add(styledEnglishParagraph("As req = ${String.format("%.0f", cr.asRequired)} mm^2 | no reinforcement layout: the required steel does not fit the section width in one layer", arabicFont, 9f))
+                        for (w in cr.warnings) document.add(styledEnglishParagraph(w, arabicFont, 8f))
+                    }
                     if (cr.stirrupDia > 0)
                         document.add(styledEnglishParagraph("Stirrups: T${cr.stirrupDia.toInt()} @ ${cr.stirrupSpacing.toInt()} mm", arabicFont, 9f))
                     document.add(styledEnglishParagraph("Utilization - Moment: ${String.format("%.0f", cr.momentUtilization * 100)}% | Shear: ${String.format("%.0f", cr.shearUtilization * 100)}% | ${if (cr.isSafe) "SAFE" else "UNSAFE"}", arabicFont, 9f))

@@ -34,9 +34,9 @@ class SBCBeam : BeamDesign {
 
     companion object {
         // ── SBC 304-CR-18 strength reduction factors: Table 21.2.1 / Table 21.2.2 ──
-        private const val PHI_FLEXURE = 0.9       // Table 21.2.2: tension-controlled, eps_t >= 0.005 (p.169)
-        private const val PHI_SHEAR = 0.75        // Table 21.2.1 (b): shear (p.169)
-        private const val PHI_COMPRESSION = 0.65  // Table 21.2.2: compression-controlled, tied ("Other") (p.169)
+        private const val PHI_FLEXURE = 0.9       // Table 21.2.2: tension-controlled, eps_t >= 0.005
+        private const val PHI_SHEAR = 0.75        // Table 21.2.1 (b): shear
+        private const val PHI_COMPRESSION = 0.65  // Table 21.2.2: compression-controlled, tied ("Other")
 
         // ── SBC 304 معاملات الخرسانة ──
         private const val LAMBDA = 1.0            // عامل الوزن للخرسانة العادية
@@ -169,7 +169,7 @@ class SBCBeam : BeamDesign {
 
         if (astRequired < minSteel) {
             astRequired = minSteel
-            codeNotes.add("SBC 304 §9.6.1: التسليح الأدنى مطبق — ρ_min = max(0.25√f'c/fy, 1.4/fy)")
+            codeNotes.add("SBC 304 §9.6.1.2: التسليح الأدنى مطبق — ρ_min = max(0.25√f'c/fy, 1.4/fy)")
         }
 
         // ── اختيار الأسياخ (مقاسات السوق السعودي) ──
@@ -683,6 +683,7 @@ class SBCBeam : BeamDesign {
             val fsPr = if (neutralAxisDepth > 0) (200000.0 * 0.003 * (neutralAxisDepth - dPr) / neutralAxisDepth).coerceIn(0.0, fy) else 0.0
             if ((AsPrime > 0 || compForcePerArea <= 0) && fsPr < fy / 2.0) {
                 notes.add("Section too small, not a design: compression steel stress ${"%.0f".format(fsPr)} MPa is under half of ${"%.0f".format(fy)} MPa at c = ${"%.0f".format(neutralAxisDepth)} mm (d' = ${"%.0f".format(dPr)} mm). Make the section deeper or d' smaller.")
+                notes.add("Utilization shown is Mu against the capacity of the section without compression steel: ${"%.2f".format(designMoment)} / ${"%.2f".format(PHI_FLEXURE * RnBal * b * d * d / 1e6)} kN.m")
                 return DoublyReinforcedResult(
                     needsCompressionSteel = true,
                     balancedMoment = PHI_FLEXURE * RnBal * b * d * d / 1e6,
@@ -694,7 +695,7 @@ class SBCBeam : BeamDesign {
                     leverArm = d,
                     neutralAxisDepth = neutralAxisDepth,
                     isSafe = false,
-                    utilizationRatio = 2.0,
+                    utilizationRatio = designMoment / (PHI_FLEXURE * RnBal * b * d * d / 1e6),
                     codeNotes = notes.joinToString("\n")
                 )
             }

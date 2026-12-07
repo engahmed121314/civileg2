@@ -11,6 +11,7 @@ import com.civileg.app.domain.calculations.utils.BoqEstimator
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter
 import com.civileg.app.shared.reporting.PdfDrawingGenerator
+import com.civileg.app.domain.calculations.ValidationNotes
 import com.civileg.app.domain.calculations.utils.CalculationValidator
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.launch
@@ -200,7 +201,7 @@ class BeamViewModel @Inject constructor(
             widthMm = res.width,
             depthMm = res.depth,
             spanMm = res.span * 1000.0,
-            coverMm = 50.0,
+            coverMm = com.civileg.app.domain.calculations.utils.BeamSteelTakeoff.SHEET_COVER_MM,
             bottomDiaMm = res.reinforcementBottom.diameter.toDouble(),
             bottomCount = res.reinforcementBottom.numBars,
             topDiaMm = res.reinforcementTop.diameter.toDouble(),
@@ -232,7 +233,7 @@ class BeamViewModel @Inject constructor(
                 *((res.shearCodeReview?.unresolved ?: emptyList()).map { "UNRESOLVED: $it" }.toTypedArray()),
                 "Cover 50 mm is the page default, not a verified exposure class",
                 *(if (res.code == DesignCode.ECP) arrayOf(
-                    "Bar values: hooks and bends SBC 304-CR-2018 Table 25.3.2 and 25.3.1 (stirrup 135 deg hook, 4 db bend, extension max 6 db / 75 mm); laps ECP 203-2025 4-2-5-4-4-1 (1.3 x lb from cube fcu)",
+                    "Bar values: hooks and bends SBC 304-CR-2018 Table 25.3.2 and 25.3.1 (stirrup 135 deg hook, 4 db bend, extension max 6 db / 75 mm); laps ECP 203-2025 4-2-5-4-1 (1.3 x lb from cube fcu)",
                     "Bars drawn straight with the span length less cover; laps added only above the 12 m stock length (assumed)"
                 ) else arrayOf(
                     "Bar values: SBC 304-CR-2018 Table 25.3.2 (stirrup 135 deg hook, 4 db bend, extension max 6 db / 75 mm), Table 25.3.1, Table 25.5.2.1 (lap 1.3 ld)",
@@ -317,6 +318,8 @@ class BeamViewModel @Inject constructor(
                         maxShear = maxV,
                         isSafe = res.isSafe
                     )
+                } catch (e: com.civileg.app.domain.calculations.utils.BeamSteelTakeoff.TakeoffInputException) {
+                    throw e // a beam that cannot be weighed says why; it does not fall back to another drawing
                 } catch (e: Exception) { e.printStackTrace(); null }
                 pendingDrawingBitmap = null  // consume after use
 
@@ -360,8 +363,16 @@ class BeamViewModel @Inject constructor(
                         com.civileg.app.domain.calculations.beam.BeamBentUpBars.Status.DESIGNED -> {
                             resultsMap["Bent-up bars (mark 4)"] = "${bu.bentBars.size} x \u00D8${bu.barDiaMm.toInt()} at ${bu.angleDeg.toInt()} deg; mid-depth crossing " +
                                 bu.bentBars.joinToString(", ") { "%.0f".format(java.util.Locale.US, it.midDepthMm) } + " mm from the support axis"
-                            resultsMap["Bent-up bars: shear carried (each support)"] = "${"%.1f".format(java.util.Locale.US, bu.shearKn)} kN" +
+                            val bentEnds = when (bu.ends) {
+                                com.civileg.app.domain.calculations.beam.BeamBentUpBars.BentEnds.BOTH -> "each end"
+                                com.civileg.app.domain.calculations.beam.BeamBentUpBars.BentEnds.FIXED_ONLY -> "the fixed end"
+                                com.civileg.app.domain.calculations.beam.BeamBentUpBars.BentEnds.NONE -> "no end"
+                            }
+                            resultsMap["Bent-up bars: shear carried ($bentEnds)"] = "${"%.1f".format(java.util.Locale.US, bu.shearKn)} kN" +
                                 (if (bu.capGoverned) " (code ceiling governs)" else "") + "; ${bu.formula}"
+                            resultsMap["Bent-up bars: basis"] = "a detailing choice of this app, not a code requirement (the code asks for shear " +
+                                "reinforcement, which the stirrups provide); positions and the shear value from ${bu.reference}; which end takes " +
+                                "the bend is the app's choice"
                             resultsMap["Bent-up bars: anchorage past the support axis"] = "${Math.ceil(bu.anchorageBeyondAxisMm).toInt()} mm still needed (Ld ${"%.0f".format(java.util.Locale.US, bu.anchorageRequiredMm)} mm)"
                             resultsMap["Bent-up bars: stirrups"] = "not reduced for the bent bars; 45 deg is a choice of this app, positions follow ${bu.reference}"
                         }
@@ -388,6 +399,10 @@ class BeamViewModel @Inject constructor(
                 // Professional English PDF Report — English only, no Arabic encoding issues
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "تقرير تصميم الكمرة - ${lastSupportType.displayNameAr}",
+                    // The validator's findings, in English, in the section the screen's card mirrors:
+                    // contradictions first, then the warnings, each with the basis the card prints.
+                    designWarnings = ValidationNotes.of(_validationReport.value).english(),
+
                     titleEn = "Beam Design Report - ${lastSupportType.displayNameEn}",
                     subtitle = "Code: $codeName    Span=${lastSpan}m, ${res.width}x${res.depth}mm",
                     designType = "Beam (${lastSupportType.displayNameEn})",
@@ -408,6 +423,13 @@ class BeamViewModel @Inject constructor(
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
                     generated?.let { com.civileg.app.utils.ExportUtils.openPdf(context, it) }
                     onComplete(generated)
+                    _isExporting.value = false
+                }
+            } catch (e: com.civileg.app.domain.calculations.utils.BeamSteelTakeoff.TakeoffInputException) {
+                // Named reason, in the user's language: the sheet cannot be weighed, and this is what is missing.
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                    _error.value = e.reason.message
+                    _errorMessage.value = e.reason.message
                     _isExporting.value = false
                 }
             } catch (e: Throwable) {

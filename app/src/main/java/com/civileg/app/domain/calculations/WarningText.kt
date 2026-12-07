@@ -16,8 +16,23 @@ package com.civileg.app.domain.calculations
  *
  * Additive by design: a result type gains `warningsEn` with an empty default, so nothing that builds a
  * result changes, and a screen that has not been migrated keeps reading `warnings`.
+ *
+ * [Warn] is public because [com.civileg.app.domain.calculations.utils.CalculationValidator.ValidationReport]
+ * carries a list of them: the validator's findings are shown on the page and printed in the report, so they
+ * need the same pair the engine's warnings have. The builders below stay internal - a screen reads the two
+ * fields, it does not compose a pair.
  */
-internal data class Warn(val display: String, val en: String)
+data class Warn(
+    val display: String,
+    val en: String,
+    /**
+     * The clause this finding rests on, when it rests on one - "SBC 304-CR-2018 10.6.1.1" and nothing else.
+     *
+     * Null means the finding is the app's own check, and it then says so in its own text. A finding either names
+     * its clause or says it is an app assumption; it never wears a citation it cannot point at.
+     */
+    val basis: String? = null
+)
 
 /**
  * A warning with an Arabic original: [ar] is the display text on every locale, [en] is the export twin.
@@ -26,8 +41,8 @@ internal data class Warn(val display: String, val en: String)
  * warning whose language followed the device would change what the screen shows and what a test reads out
  * of the result for the same inputs. The English side exists only so an export can print it.
  */
-internal fun warn(list: MutableList<Warn>, ar: String, en: String) {
-    list += Warn(ar, en)
+internal fun warn(list: MutableList<Warn>, ar: String, en: String, basis: String? = null) {
+    list += Warn(ar, en, basis)
 }
 
 /** A formatted warning: the same arguments fill the Arabic (screen) and English (export) templates. */

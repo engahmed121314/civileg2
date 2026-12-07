@@ -11,7 +11,7 @@ import org.junit.Test
  * corner pressure (linear pressure statics), not take max(uniaxial X, uniaxial Y).
  *
  * Hand calculation (factored inputs axial=1500 kN, Mx=My=150 kN.m, SBC=200 kPa, t=500 mm,
- * column 400x400, SBC DEAD_LIVE average factor 1.55, SBC 304-CR-2018 Table 5.3.1 p.30):
+ * column 400x400, SBC DEAD_LIVE average factor 1.55, SBC 304-CR-2018 Table 5.3.1):
  *   P_service = 1500/1.55 = 967.742 kN; M_service = 96.774 kN.m
  *   netSBC = 200 - 25*0.5 = 187.5 kPa; area = 967.742*1.1/187.5 = 5.6774 m2
  *   side = 2382.8 mm -> rounded 2400 mm; A = 5.76 m2; q_avg = 168.011 kPa
