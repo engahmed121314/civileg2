@@ -20,11 +20,13 @@ class ECPTankFixAuditCTest {
 
     @Test
     fun wallShearCapacity_usesEq429_notBentUpCap() {
-        // Rectangular wall design (cantilever, stack sizing): H=3000 -> t = max(H/10, 250) = 300; cover 25 (Table 4-13, fcu>25);
-        // first bar tried is 12 mm -> d = 300-25-6 = 269 (steel 5 bars/m governs, spacing 200 >= 100, so 12 mm is kept)
+        // Rectangular wall design (cantilever, stack sizing): H=3000 -> t = max(H/10, 250) = 300; cover 35, the tank
+        // cover from Table 2-21 (concrete in contact with water), which the engine applies to every face and which is
+        // above the crack-control cover of Table 4-13 for fcu > 25;
+        // first bar tried is 12 mm -> d = 300-35-6 = 259 (steel 5 bars/m governs, spacing 200 >= 100, so 12 mm is kept)
         val r = engine.calculateTank(6000.0, 4000.0, 3000.0, 2500.0, 30.0, 400.0, TankType.RECTANGULAR_GROUND)
         val check = r.safetyChecks.first { it.name == "Wall Shear Capacity" }
-        val expected = 0.16 * sqrt(30.0 / 1.5) * 1000.0 * 269.0 / 1000.0 // 192.5 kN/m (Eq 4-29)
+        val expected = 0.16 * sqrt(30.0 / 1.5) * 1000.0 * 259.0 / 1000.0 // 185.3 kN/m (Eq 4-29)
         assertEquals(expected, check.limit, 0.5)
         assertTrue(check.description.contains("Eq 4-29 (printed 4-19)"))
     }
