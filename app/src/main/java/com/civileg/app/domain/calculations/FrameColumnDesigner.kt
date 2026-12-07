@@ -51,7 +51,8 @@ object FrameColumnDesigner {
         envelope: MemberForceEnvelope?,
         slenderness: SlendernessCheck?,
         code: DesignCode,
-        bracing: ColumnBracing
+        bracing: ColumnBracing,
+        bracingMinor: ColumnBracing = ColumnBracing.Unbraced
     ): FrameColumnDesign? {
         val section = member.concreteSection ?: return null
         val pairs = envelope?.endForceSets.orEmpty()
@@ -127,19 +128,77 @@ object FrameColumnDesigner {
                 if (inclined) "; the member is inclined, so He is its axis length" else ""
         }
 
+        // ---- Out-of-plane direction ------------------------------------------------------
+        // The frame plane designs one axis. The minor axis is declared separately, evaluated with the same limits, and
+        // reported; when it cannot be evaluated the member carries no verdict, because an unchecked direction that reads
+        // as a passed one is the defect this block exists to close.
+        // He_b is declared on the member: the frame's end-stiffness ratios are the plane's, and reusing them for the other
+        // axis would present a guess as a declaration. While it is blank the direction is not evaluated, and a column with
+        // an unevaluated direction carries no verdict - the in-plane design is still issued, with the reason printed.
+        val outSide = b
+        val declaredHeOutMm = member.outOfPlaneHeMm
+        val outEvaluated = outSide > 0.0 && declaredHeOutMm != null && declaredHeOutMm > 0.0
+        val heOutMm = if (outEvaluated) declaredHeOutMm!! else 0.0
+        val lambdaOut = when {
+            !outEvaluated -> 0.0
+            ecp -> heOutMm / outSide
+            else -> heOutMm / (outSide / sqrt(12.0))
+        }
+        val outShortLimit: Double
+        val outMaxLimit: Double
+        if (ecp) {
+            val lim = EcpColumnRules.slendernessLimits(bracingMinor == ColumnBracing.Braced)
+            outShortLimit = lim.shortLimit
+            outMaxLimit = lim.maxLimit
+        } else {
+            outShortLimit = 22.0
+            outMaxLimit = 22.0
+        }
+        val outSlender = outEvaluated && lambdaOut > outShortLimit + 1e-9
+        val outNotPermitted = outEvaluated && lambdaOut > outMaxLimit + 1e-9
+        val outNote = when {
+            !outEvaluated ->
+                "out-of-plane: not evaluated - the out-of-plane effective length He_b is not entered for this member"
+            !ecp ->
+                "out-of-plane: He_b = ${fmt(heOutMm)} mm declared, lambda_b = He_b/(b/root12) with b = " +
+                    "${fmt(outSide)} mm against 22"
+            else ->
+                "out-of-plane: He_b = ${fmt(heOutMm)} mm declared, lambda_b = He_b/b with b = ${fmt(outSide)} mm; " +
+                    "Table 6-7 short limit ${fmt(outShortLimit)}, Table 6-8 limit ${fmt(outMaxLimit)} " +
+                    "(${bracingMinor.name.lowercase()} minor axis)"
+        }
+        if (outNotPermitted && !ecp) {
+            return FrameColumnDesign(
+                memberId = member.id, assessed = false,
+                reason = "member ${member.id}: out-of-plane lambda_b = ${fmt(lambdaOut)} is above 22, and this page " +
+                    "magnifies one axis only, so the out-of-plane direction is not designed here"
+            )
+        }
+
         val engine = CalculationFactory.getColumnDesign(code)
         val steelMin = engine.getMinReinforcementRatio() * b * h
         val steelMax = engine.getMaxReinforcementRatio() * b * h
 
-        if (klass == SlendernessClass.NotPermitted) {
+        if (klass == SlendernessClass.NotPermitted || (ecp && outNotPermitted)) {
+            val warn = buildList {
+                if (klass == SlendernessClass.NotPermitted) add(
+                    "lambda = ${fmt(lambda)} is above the Table 6-8 limit of ${fmt(slenderness?.maxLimit ?: 0.0)}: " +
+                        "the column is not permitted at this section and this effective length"
+                )
+                if (ecp && outNotPermitted) add(
+                    "out-of-plane lambda_b = ${fmt(lambdaOut)} is above the Table 6-8 limit of ${fmt(outMaxLimit)}: " +
+                        "the column is not permitted at this section and this minor-axis effective length"
+                )
+            }
             return FrameColumnDesign(
                 memberId = member.id, assessed = true,
                 slendernessClass = klass, slendernessBasis = basis, lambda = lambda, heMm = heMm, hoMm = hoMm,
                 inPlaneSideMm = tInPlane,
-                warnings = listOf(
-                    "lambda = ${fmt(lambda)} is above the Table 6-8 limit of ${fmt(slenderness?.maxLimit ?: 0.0)}: " +
-                        "the column is not permitted at this section and this effective length"
-                ),
+                inPlaneBracing = bracing, outOfPlaneEvaluated = outEvaluated, outOfPlaneBracing = bracingMinor,
+                outOfPlaneSideMm = outSide,
+                heOutOfPlaneMm = heOutMm, lambdaOutOfPlane = lambdaOut, outOfPlaneShortLimit = outShortLimit,
+                outOfPlaneMaxLimit = outMaxLimit, outOfPlaneSlender = outSlender, outOfPlaneNote = outNote,
+                warnings = warn,
                 isSafe = false
             )
         }
@@ -254,6 +313,11 @@ object FrameColumnDesigner {
         val tieSpacing = if (shearComputed && shear.needsStirrups)
             minOf(governing.tiesSpacing, shear.stirrupSpacing) else governing.tiesSpacing
 
+        // Out-of-plane second-order moment at the governing pair: Eq 6-36 with Eq 6-37 formed on the section width.
+        // It is reported beside the design moment, never folded into a number the page then calls designed, because the
+        // page designs one axis and a minor-axis moment is not a strong-axis moment.
+        val maddOut = if (ecp && outSlender) pus[worst] * (lambdaOut * lambdaOut * outSide / 2000.0) / 1e3 else 0.0
+
         val steelOk = astProvided >= steelMin - 1e-6 && astProvided <= steelMax + 1e-6
         val pmOk = governing.isSafe
         val axialOk = !axialAssessed || axialUtilization <= 1.0 + 1e-9
@@ -271,6 +335,7 @@ object FrameColumnDesigner {
         notes += "Steel limits ${fmt(steelMin)} to ${fmt(steelMax)} mm2 " +
             "(${fmt(engine.getMinReinforcementRatio() * 100)}% to ${fmt(engine.getMaxReinforcementRatio() * 100)}% of Ag)"
         notes += "My = 0: a plane frame gives one bending direction"
+        notes += outNote
         if (shearComputed) notes += shear.codeNotes
         tensionPair?.let {
             notes += "Combination ${it.combinationName} also puts this member in net tension (N = +${fmt(it.axialKn)} kN); " +
@@ -279,6 +344,18 @@ object FrameColumnDesigner {
 
         val warnings = mutableListOf<String>()
         warnings += governing.warnings
+        if (!outEvaluated) {
+            warnings += "The out-of-plane direction is not evaluated: He_b is not entered for this member, so this column " +
+                "has no pass. Enter its out-of-plane effective length to complete the check"
+        } else if (outSlender) {
+            warnings += if (ecp)
+                "Out-of-plane slenderness lambda_b = ${fmt(lambdaOut)} is above the Table 6-7 short limit of " +
+                    "${fmt(outShortLimit)}: the minor-axis second-order moment is Madd_b = ${fmt(maddOut)} kN.m at the " +
+                    "governing pair, and this page designs one axis only, so the column is not safe until the " +
+                    "out-of-plane direction is designed"
+            else
+                "Out-of-plane slenderness lambda_b = ${fmt(lambdaOut)} is above 22 and this page magnifies one axis only"
+        }
         if (shearComputed && !shear.isSafe) warnings += "V = ${fmt(vuKn)} kN is outside the section's shear capacity"
         if (shearOnTensionPair) warnings += "The largest shear acts while the member is in net tension; the tension shear " +
             "factor of Eq 4-32 is not implemented, so shear is not assessed for this member"
@@ -317,9 +394,20 @@ object FrameColumnDesigner {
             heMm = heMm,
             hoMm = hoMm,
             inPlaneSideMm = tInPlane,
+            inPlaneBracing = bracing,
+            outOfPlaneEvaluated = outEvaluated,
+            outOfPlaneBracing = bracingMinor,
+            outOfPlaneSideMm = outSide,
+            heOutOfPlaneMm = heOutMm,
+            lambdaOutOfPlane = lambdaOut,
+            outOfPlaneShortLimit = outShortLimit,
+            outOfPlaneMaxLimit = outMaxLimit,
+            outOfPlaneSlender = outSlender,
+            maddOutOfPlaneKnM = maddOut,
+            outOfPlaneNote = outNote,
             codeNotes = notes,
             warnings = warnings,
-            isSafe = pmOk && axialOk && steelOk && shearOk
+            isSafe = pmOk && axialOk && steelOk && shearOk && outEvaluated && !outSlender
         )
     }
 
