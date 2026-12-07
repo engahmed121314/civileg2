@@ -2167,7 +2167,11 @@ class CalculatorEngine @Inject constructor(
             DesignCode.SBC -> "${code.version} §9"
         }
         // Bent-up bars: only a simply supported beam under the uniform load the page itself computed.
-        val bentUp = if (supportType == SupportType.HINGED_HINGED && customMoment == null && customShear == null) {
+        // Both simply supported values take this path. They carry identical actions, so detailing one and not
+        // the other was decided by which of two synonyms the user picked, not by the beam. Nothing here feeds
+        // a capacity: the bent-up result is reported and drawn, and no shear or flexure check reads it.
+        val simplySupported = supportType == SupportType.HINGED_HINGED || supportType == SupportType.ROLLER_HINGED
+        val bentUp = if (simplySupported && customMoment == null && customShear == null) {
             val nBottom = bottomRes.numberOfBars
             val dBottom = bottomRes.barDiameter
             if (nBottom >= 1 && dBottom > 0.0) {
