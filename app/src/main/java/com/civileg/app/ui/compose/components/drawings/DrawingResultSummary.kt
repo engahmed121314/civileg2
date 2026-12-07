@@ -24,11 +24,32 @@ enum class SheetStatus(val text: String) {
  * - Crack width for serviceability checks
  * - Formwork area for BOQ integration
  */
+/**
+ * What [DrawingResultSummary.steelWeight] actually is.
+ *
+ * A title block reads as fact and is where a price gets quoted from, so the figure is printed only with the
+ * basis it was computed on. [UNKNOWN] prints nothing: an unlabelled figure is the defect this enum exists to
+ * stop, and a basis nobody can source gets no line at all.
+ */
+enum class SteelBasis {
+    /** Sum of designed bars for this member. */
+    TAKE_OFF,
+    /** Designed stem main bars, per metre run; the whole-wall total is the bar schedule. */
+    STEM_BARS_PER_M,
+    /** A kg/m3 ratio times the concrete volume: not designed bars. */
+    RATIO_NOT_DESIGNED,
+    /** One panel's take-off on a sheet that does not say how many panels there are. */
+    PER_PANEL,
+    /** Nothing sourced: print no steel line. */
+    UNKNOWN
+}
+
 data class DrawingResultSummary(
     val isSafe: Boolean = true,
     val utilizationRatio: Double = 0.0,
     val concreteVolume: Double = 0.0,       // m³
     val steelWeight: Double = 0.0,          // kg
+    val steelBasis: SteelBasis = SteelBasis.UNKNOWN, // what steelWeight is; UNKNOWN prints no line
     val safetyChecks: List<GenericSafetyCheck> = emptyList(),
     val codeNotes: List<String> = emptyList(),
     val designCodeLabel: String = "",        // e.g. "ECP 203", "ACI 318", "SBC 304"
@@ -44,6 +65,24 @@ data class DrawingResultSummary(
     /** A listed check actually failed. Independent of [codeAcceptanceComplete]: a failure outranks an incomplete assessment on the label. */
     val listedChecksFailed: Boolean = false
 ) {
+    /**
+     * The title block's steel line, with its basis, or null when the sheet must print no steel.
+     *
+     * Null is a deliberate answer: a ratio or a per-panel figure printed as a total is indistinguishable
+     * from a take-off, and a title block is the one place on the sheet a price gets quoted from.
+     */
+    val steelStripText: String? get() = when (steelBasis) {
+        SteelBasis.TAKE_OFF ->
+            String.format(java.util.Locale.US, "STEEL: %.1f kg (TAKE-OFF)", steelWeight)
+        SteelBasis.STEM_BARS_PER_M ->
+            String.format(java.util.Locale.US, "STEEL: %.1f kg/m (STEM BARS/m, WALL TOTAL IN SCHEDULE)", steelWeight)
+        SteelBasis.RATIO_NOT_DESIGNED ->
+            if (concreteVolume > 0.0) String.format(java.util.Locale.US, "STEEL: RATIO %.0f kg/m3, NOT DESIGNED", steelWeight / concreteVolume) else null
+        SteelBasis.PER_PANEL ->
+            String.format(java.util.Locale.US, "STEEL: %.1f kg (PER PANEL)", steelWeight)
+        SteelBasis.UNKNOWN -> null
+    }
+
     /** Formatted utilization percentage, e.g. "65.3%" */
     val utilizationPercent: String get() = "%.1f%%".format(utilizationRatio * 100.0)
 

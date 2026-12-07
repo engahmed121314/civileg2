@@ -709,7 +709,7 @@ item {
                                         // On the sheet, STEEL reads as the scheduled total so it matches the BBS
                                         // table beside it and the PDF BOQ. When the schedule is withheld the
                                         // engine upper bound stays, as in the PDF's "(upper bound)" row.
-                                        if (flatSlabBbsEntries.isNotEmpty()) sm.copy(steelWeight = flatSlabBbsEntries.sumOf { it.totalWeightKg }) else sm
+                                        if (flatSlabBbsEntries.isNotEmpty()) sm.copy(steelWeight = flatSlabBbsEntries.sumOf { it.totalWeightKg }, steelBasis = com.civileg.app.ui.compose.components.drawings.SteelBasis.TAKE_OFF) else sm
                                     },
                                     modifier = Modifier.fillMaxSize()
                                 )
@@ -761,7 +761,7 @@ item {
                                         // On the sheet, STEEL reads as the scheduled total so it matches the BBS
                                         // table beside it and the PDF BOQ. When the schedule is withheld the
                                         // engine upper bound stays, as in the PDF's "(upper bound)" row.
-                                        if (flatSlabBbsEntries.isNotEmpty()) sm.copy(steelWeight = flatSlabBbsEntries.sumOf { it.totalWeightKg }) else sm
+                                        if (flatSlabBbsEntries.isNotEmpty()) sm.copy(steelWeight = flatSlabBbsEntries.sumOf { it.totalWeightKg }, steelBasis = com.civileg.app.ui.compose.components.drawings.SteelBasis.TAKE_OFF) else sm
                                     },
                                     modifier = Modifier.fillMaxSize()
                                 )
