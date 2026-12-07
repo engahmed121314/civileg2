@@ -35,8 +35,12 @@ class SBCAdvancedSlab {
         // SBC 304-8.4: Minimum reinforcement ratio (equals ACI 7.6.1.1)
         private const val MIN_REIN_RATIO = 0.0018
 
+        /** Said on every result: the typed strength is f'c under SBC and fcu under ECP. */
+        private const val STRENGTH_BASIS_NOTICE =
+            "قوة الخرسانة: الرقم المدخل يُقرأ كقوة أسطوانية f'c كما هو في الكود السعودي، وكقوة مكعبة fcu في الكود المصري — تغيير الكود يعيد تفسير نفس الرقم / " +
+                "Concrete strength: the entered number is read as the cylinder strength f'c as entered under SBC, and as the cube strength fcu under ECP - switching the code reinterprets the same number"
+
         // SBC 304 Material Conversion: f'c = 0.67 x fcu / gamma_c
-        private const val FCU_TO_FC_PRIME_FACTOR = 0.8  // SBC 304 follows ACI 318: f'c = 0.8 x fcu
         private const val GAMMA_C = 1.5
 
         // SBC 304 Cover requirements (mm) — البند 8.2, Table 8.2
@@ -139,22 +143,30 @@ class SBCAdvancedSlab {
         val defaultSupports = SlabSupportConditions(EdgeCondition.SIMPLY_SUPPORTED, EdgeCondition.SIMPLY_SUPPORTED, EdgeCondition.SIMPLY_SUPPORTED, EdgeCondition.SIMPLY_SUPPORTED)
 
         return when (slabType) {
-            is SlabType.FlatPlate -> designFlatPlate(fcu, fy, slabType.thickness, slabType.panelLength * 1000.0, slabType.panelWidth * 1000.0, slabType.columnSize, totalLoad, exposure, hotClimateDeflectionFactor = hotClimateDeflectionFactor).withLoadRow(ld.text)
-            is SlabType.FlatSlab -> designFlatSlabWithDropPanels(fcu, fy, slabType.thickness, slabType.dropPanelThickness, slabType.dropPanelSize, slabType.panelLength * 1000.0, slabType.panelWidth * 1000.0, slabType.columnSize, totalLoad, exposure).withLoadRow(ld.text)
-            is SlabType.Hordi -> designOneWayHordiSlab(fcu, fy, slabType.totalThickness, slabType.ribWidth, slabType.ribSpacing, slabType.blockWidth, slabType.blockHeight, slabType.span * 1000.0, slabType.supportConditions, totalLoad, exposure, hotClimateDeflectionFactor = hotClimateDeflectionFactor).withLoadRow(ld.text)
+            is SlabType.FlatPlate -> designFlatPlate(fcu, fy, slabType.thickness, slabType.panelLength * 1000.0, slabType.panelWidth * 1000.0, slabType.columnSize, totalLoad, exposure, hotClimateDeflectionFactor = hotClimateDeflectionFactor).withLoadRow(ld.text).withStrengthNotice()
+            is SlabType.FlatSlab -> designFlatSlabWithDropPanels(fcu, fy, slabType.thickness, slabType.dropPanelThickness, slabType.dropPanelSize, slabType.panelLength * 1000.0, slabType.panelWidth * 1000.0, slabType.columnSize, totalLoad, exposure).withLoadRow(ld.text).withStrengthNotice()
+            is SlabType.Hordi -> designOneWayHordiSlab(fcu, fy, slabType.totalThickness, slabType.ribWidth, slabType.ribSpacing, slabType.blockWidth, slabType.blockHeight, slabType.span * 1000.0, slabType.supportConditions, totalLoad, exposure, hotClimateDeflectionFactor = hotClimateDeflectionFactor).withLoadRow(ld.text).withStrengthNotice()
             is SlabType.Waffle -> com.civileg.app.domain.calculations.base.SBCWaffleReview.advanced(slabType, fcu, fy, false)
-            is SlabType.Solid -> SBCSolidSlabKind.design(slabType, fcu, fy, deadLoad, liveLoad, loadCombination, exposure.cover, specialInspection)
+            is SlabType.Solid -> SBCSolidSlabKind.design(slabType, fcu, fy, deadLoad, liveLoad, loadCombination, exposure.cover, specialInspection).withStrengthNotice()
             // One-way: the engine reads only the entered inputs. fcu is the f'c cylinder strength for this kind (no cube conversion), as on the solid slab page.
-            is SlabType.OneWay -> SBCOneWaySlab.design(slabType, fcu, fy, deadLoad, liveLoad, loadCombination, exposure.cover, specialInspection)
-            is SlabType.TwoWay -> SBCTwoWaySlab.design(slabType, fcu, fy, deadLoad, liveLoad, loadCombination, exposure.cover, specialInspection)
-            is SlabType.PostTensioned -> SBCPostTensionedSlab.design(slabType, fcu, fy, deadLoad, liveLoad, loadCombination, exposure.cover, specialInspection)
-            is SlabType.Precast -> SBCPrecastSlab.design(slabType, fcu, fy, deadLoad, liveLoad, loadCombination, exposure.cover, specialInspection)
+            is SlabType.OneWay -> SBCOneWaySlab.design(slabType, fcu, fy, deadLoad, liveLoad, loadCombination, exposure.cover, specialInspection).withStrengthNotice()
+            is SlabType.TwoWay -> SBCTwoWaySlab.design(slabType, fcu, fy, deadLoad, liveLoad, loadCombination, exposure.cover, specialInspection).withStrengthNotice()
+            is SlabType.PostTensioned -> SBCPostTensionedSlab.design(slabType, fcu, fy, deadLoad, liveLoad, loadCombination, exposure.cover, specialInspection).withStrengthNotice()
+            is SlabType.Precast -> SBCPrecastSlab.design(slabType, fcu, fy, deadLoad, liveLoad, loadCombination, exposure.cover, specialInspection).withStrengthNotice()
         }
     }
 
     /** The factored-load row, first in the notes: the same sentence the six kinds print. */
     private fun AdvancedSlabResult.withLoadRow(row: String): AdvancedSlabResult =
         copy(codeNotes = listOf(row) + codeNotes)
+
+    /**
+     * The strength-basis notice, first in the notes: the same field is read as the cylinder strength f'c
+     * under SBC and as the cube strength fcu under ECP, so switching the code reinterprets the number the
+     * user already typed. Said on every SBC slab result, because nothing else on the page says it.
+     */
+    private fun AdvancedSlabResult.withStrengthNotice(): AdvancedSlabResult =
+        copy(codeNotes = listOf(STRENGTH_BASIS_NOTICE) + codeNotes)
 
     /**
      * Cantilever slab kind of the advanced page (there is no SlabType for it, so it has its own entry point). fcu is the f'c cylinder strength as entered.
@@ -168,7 +180,7 @@ class SBCAdvancedSlab {
         specialInspection: Boolean = false
     ): AdvancedSlabResult {
         val exposure = if (isCorrosiveEnvironment) ExposureClass.COASTAL else ExposureClass.NORMAL
-        return SBCCantileverSlab.design(thickness, cantileverLength, backSpan, width, fcu, fy, deadLoad, liveLoad, loadCombination, exposure.cover, specialInspection)
+        return SBCCantileverSlab.design(thickness, cantileverLength, backSpan, width, fcu, fy, deadLoad, liveLoad, loadCombination, exposure.cover, specialInspection).withStrengthNotice()
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -218,8 +230,11 @@ class SBCAdvancedSlab {
         codeNotes.add("Reference: SBC 304 §8.10, Table 8.10.2.2")
 
         // SBC material conversion
-        val fcPrime = FCU_TO_FC_PRIME_FACTOR * fcu
-        codeNotes.add(String.format("fcu=%.0f MPa → fc'=%.1f MPa (SBC: 0.8×fcu)", fcu, fcPrime))
+        // The five SBC kinds this engine designs are labelled "f'c cylinder (MPa), entered directly" on the
+        // page, so the typed number IS f'c: multiplying it by 0.8 designed 24 MPa concrete for a user who
+        // typed 30 and told the sheet nothing. SBC 304 takes f'c as entered here; there is no cube conversion.
+        val fcPrime = fcu
+        codeNotes.add(String.format("fc' = %.0f MPa (the cylinder strength entered on this page; SBC takes it as entered, no cube conversion)", fcPrime))
 
         val cover = exposure.cover
         val effectiveDepth = slabThickness - cover - 8.0  // cover + bar radius (estimated)
@@ -427,8 +442,11 @@ class SBCAdvancedSlab {
         codeNotes.add("SBC 304: Flat Slab with Drop Panels")
         codeNotes.add("Reference: SBC 304 §8.10, §8.6")
 
-        val fcPrime = FCU_TO_FC_PRIME_FACTOR * fcu
-        codeNotes.add(String.format("fcu=%.0f MPa → fc'=%.1f MPa (SBC conversion)", fcu, fcPrime))
+        // The five SBC kinds this engine designs are labelled "f'c cylinder (MPa), entered directly" on the
+        // page, so the typed number IS f'c: multiplying it by 0.8 designed 24 MPa concrete for a user who
+        // typed 30 and told the sheet nothing. SBC 304 takes f'c as entered here; there is no cube conversion.
+        val fcPrime = fcu
+        codeNotes.add(String.format("fc' = %.0f MPa (the cylinder strength entered on this page; SBC takes it as entered, no cube conversion)", fcPrime))
 
         // SBC 304: Drop panel must extend at least 1/6 span each direction
         val lx = min(panelLength, panelWidth) / 1000.0
@@ -614,8 +632,11 @@ class SBCAdvancedSlab {
         codeNotes.add("SBC 304: One-Way Hordi/Ribbed Slab")
         codeNotes.add("Reference: SBC 304 §8.12")
 
-        val fcPrime = FCU_TO_FC_PRIME_FACTOR * fcu
-        codeNotes.add(String.format("fcu=%.0f MPa → fc'=%.1f MPa (SBC conversion)", fcu, fcPrime))
+        // The five SBC kinds this engine designs are labelled "f'c cylinder (MPa), entered directly" on the
+        // page, so the typed number IS f'c: multiplying it by 0.8 designed 24 MPa concrete for a user who
+        // typed 30 and told the sheet nothing. SBC 304 takes f'c as entered here; there is no cube conversion.
+        val fcPrime = fcu
+        codeNotes.add(String.format("fc' = %.0f MPa (the cylinder strength entered on this page; SBC takes it as entered, no cube conversion)", fcPrime))
 
         // SBC 304 §8.12: Validate rib dimensions
         if (ribWidth < RIB_MIN_WIDTH) {
@@ -1011,12 +1032,6 @@ class SBCAdvancedSlab {
     // ═══════════════════════════════════════════════════════════════════════
     // PRIVATE HELPER METHODS
     // ═══════════════════════════════════════════════════════════════════════
-
-    /**
-     * SBC cylinder conversion: fc' = 0.67 × fcu / γc
-     * This is the KEY DIFFERENCE from ACI (which uses 0.8 × fcu)
-     */
-    private fun sbcFcPrime(fcu: Double): Double = FCU_TO_FC_PRIME_FACTOR * fcu
 
     /**
      * Flexure section design using Rn-ρ method (SBC 304 / ACI 318)

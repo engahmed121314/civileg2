@@ -114,7 +114,8 @@ class SBCTwoWaySlabTest {
         val table = r.codeNotes.filter { it.contains("Mu = ") && it.contains("As,req") && !it.startsWith("Governing strip") }
         val maxAs = table.mapNotNull { Regex("As,req ([0-9.]+) mm2/m").find(it)?.groupValues?.get(1)?.toDoubleOrNull() }.maxOrNull()!!
         assertEquals(maxAs, r.flexureResult.requiredReinforcement, 0.5)
-        assertTrue(r.codeNotes.first().startsWith("Governing strip:"))
+        // the strength-basis notice is prepended to every SBC slab result, so the governing strip is looked up, not first
+        assertTrue(r.codeNotes.any { it.startsWith("Governing strip:") })
         assertTrue(table.size >= 4)
     }
 }
