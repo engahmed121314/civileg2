@@ -1667,6 +1667,12 @@
     <string name="tank_wall_reinforcement">حديد الحائط</string>
     <string name="tank_base_reinforcement">حديد القاعدة</string>
     <string name="tank_wall_horizontal">حديد الحائط الأفقي</string>
+    <string name="tank_base_moment_edge">عزم القاعدة عند الحائط</string>
+    <string name="tank_base_moment_midspan">عزم القاعدة في منتصف البحر</string>
+    <string name="tank_base_moment_hogging">شد علوي</string>
+    <string name="tank_base_moment_sagging">شد سفلي</string>
+    <string name="tank_base_bottom_min_note">حديد السطح السفلي للقاعدة هو الحد الأدنى بالبند 4-3-2-7 فقرة 2: نموذج القاعدة لا ينتج عزما موجبا في هذه الحالة، فلا يوجد ما يحمله.</string>
+    <string name="tank_base_bottom_designed_note">حديد السطح السفلي للقاعدة مصمم على عزم البحر.</string>
     <string name="tank_check_not_assessed_note">– لا يحكم التطبيق على هذا البند: لا يوجد حد قبول في النص المتاح</string>
 
     <!-- المحول -->

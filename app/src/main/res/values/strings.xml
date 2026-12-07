@@ -1665,6 +1665,12 @@
     <string name="tank_wall_reinforcement">Wall Steel</string>
     <string name="tank_base_reinforcement">Base Steel</string>
     <string name="tank_wall_horizontal">Wall Horizontal Steel</string>
+    <string name="tank_base_moment_edge">Base moment at the wall</string>
+    <string name="tank_base_moment_midspan">Base moment at midspan</string>
+    <string name="tank_base_moment_hogging">hogging</string>
+    <string name="tank_base_moment_sagging">sagging</string>
+    <string name="tank_base_bottom_min_note">Base bottom mat is the clause 4-3-2-7 item 2 minimum: the base model returns no sagging moment on this case, so there is nothing for it to carry.</string>
+    <string name="tank_base_bottom_designed_note">Base bottom mat is designed for the span moment.</string>
     <string name="tank_check_not_assessed_note">– the app does not judge this check: no acceptance limit is printed in the code text held</string>
 
     <!-- Converter -->
