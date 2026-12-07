@@ -502,8 +502,7 @@ class SBCAdvancedColumn : ColumnDesign {
         codeNotes.add("SBC 304-CR-18 18.7.5.5: beyond lo, s = lesser of 6 x smallest longitudinal bar and 150 mm = ${String.format("%.0f", spacingOutsideHinge)} mm, unless 18.7.4.3 or 18.7.6 requires more")
 
         // ===== 7. فحص عدد الأرجل المتقاطعة =====
-        // SBC 21.6.4: يجب أن تكون كل سيخ رئيسي محصور بواسطة كانة
-        // أو ركن متقاطع بزاوية لا تزيد عن 135°
+        // SBC 304-CR-18 18.7.5.2(b) and (e): longitudinal bars are supported by hoop or crosstie legs, hx not over 350 mm
         val requiredCrossTies = if (numberOfBars > 4) {
             val barsOnWideFace = ceil(numberOfBars / 4.0).toInt()
             val maxBarsBetweenTies = 2 // SBC: لا أكثر من سيخين بين كانتين متقابلتين
