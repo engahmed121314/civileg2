@@ -11,7 +11,7 @@ import com.civileg.app.domain.entities.DesignCode
  * engine uses that value instead.
  *
  * None of the three values below is a printed code value for a footing:
- *  - ECP 203-2025 gives no separate cover for concrete cast against ground. Its only cover rule is
+ *  - ECP 203 gives no separate cover for concrete cast against ground. Its only cover rule is
  *    Table 4-13 by exposure class, floored at the largest bar diameter, and the code
  *    does not assign an exposure class to a footing. 50 mm is an app rule for a member cast in
  *    ground, not a clause value.
