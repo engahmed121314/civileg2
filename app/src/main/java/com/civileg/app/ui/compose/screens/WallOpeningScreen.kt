@@ -351,19 +351,23 @@ fun WallOpeningScreen(
                     AppButton(
                         label = stringResource(R.string.wo_calculate),
                         onClick = {
+                            // The button is enabled only when every field validated, and the validator
+                            // returns the numbers it parsed: nothing is re-parsed here, so a press cannot
+                            // come out as silence. A bad field shows its own message under the field.
+                            val v = validation.values ?: return@AppButton
                             viewModel.calculate(
-                                wallHeightMm = wallHeightMm.toDoubleOrNull() ?: return@AppButton,
-                                wallThicknessMm = wallThicknessMm.toDoubleOrNull() ?: return@AppButton,
-                                openingWidthMm = openingWidthMm.toDoubleOrNull() ?: return@AppButton,
-                                openingHeightMm = openingHeightMm.toDoubleOrNull() ?: return@AppButton,
-                                openingFromBaseMm = openingFromBaseMm.toDoubleOrNull() ?: return@AppButton,
-                                wallLengthMm = wallLengthMm.toDoubleOrNull() ?: return@AppButton,
-                                fcu = fcu.toDoubleOrNull() ?: return@AppButton,
-                                fy = fy.toDoubleOrNull() ?: return@AppButton,
-                                loadAboveOpeningKNm = loadAboveOpeningKNm.toDoubleOrNull() ?: return@AppButton,
+                                wallHeightMm = v.wallHeightMm,
+                                wallThicknessMm = v.wallThicknessMm,
+                                openingWidthMm = v.openingWidthMm,
+                                openingHeightMm = v.openingHeightMm,
+                                openingFromBaseMm = v.openingFromBaseMm,
+                                wallLengthMm = v.wallLengthMm,
+                                fcu = v.fcu,
+                                fy = v.fy,
+                                loadAboveOpeningKNm = v.loadAboveOpeningKNm,
                                 code = selectedCode,
-                                openingOffsetFromLeftMm = openingOffsetLeftMm.trim().toDoubleOrNull(),
-                                coverMm = coverMm.toDoubleOrNull() ?: return@AppButton,
+                                openingOffsetFromLeftMm = v.openingOffsetFromLeftMm,
+                                coverMm = v.coverMm,
                                 loadBasisConfirmed = loadBasisConfirmed,
                                 stressState = wallStressState
                             )
@@ -632,7 +636,24 @@ internal enum class Field {
 
 internal data class WallOpeningValidation(
     val errors: Map<Field, String>,
-    val isValid: Boolean
+    val isValid: Boolean,
+    /** The parsed numbers, present only when there are no errors. Null means the messages above say why. */
+    val values: WallOpeningValues?
+)
+
+/** Every number the design takes, parsed once by the validator. */
+internal data class WallOpeningValues(
+    val wallHeightMm: Double,
+    val wallThicknessMm: Double,
+    val openingWidthMm: Double,
+    val openingHeightMm: Double,
+    val openingFromBaseMm: Double,
+    val wallLengthMm: Double,
+    val fcu: Double,
+    val fy: Double,
+    val loadAboveOpeningKNm: Double,
+    val coverMm: Double,
+    val openingOffsetFromLeftMm: Double?
 )
 
 internal fun validateWallOpeningInputs(
@@ -668,12 +689,12 @@ internal fun validateWallOpeningInputs(
     }
 
     val wallHeight = requirePositive(Field.WALL_HEIGHT, wallHeightMm)
-    requirePositive(Field.WALL_THICKNESS, wallThicknessMm)
+    val wallThickness = requirePositive(Field.WALL_THICKNESS, wallThicknessMm)
     val wallLength = requirePositive(Field.WALL_LENGTH, wallLengthMm)
     val openingWidth = requirePositive(Field.OPENING_WIDTH, openingWidthMm)
     val openingHeight = requirePositive(Field.OPENING_HEIGHT, openingHeightMm)
-    requirePositive(Field.FCU, fcu)
-    requirePositive(Field.FY, fy)
+    val fcuValue = requirePositive(Field.FCU, fcu)
+    val fyValue = requirePositive(Field.FY, fy)
 
     // Offset from base may legitimately be zero (opening sitting on the wall base).
     val openingFromBase = openingFromBaseMm.trim().toDoubleOrNull()
@@ -692,6 +713,7 @@ internal fun validateWallOpeningInputs(
 
     // Offset from the left wall end: optional (blank = centered), must keep the opening inside the wall.
     val offsetRaw = openingOffsetLeftMm.trim()
+    var offsetLeftValue: Double? = null
     if (offsetRaw.isNotEmpty()) {
         val offsetLeft = offsetRaw.toDoubleOrNull()
         if (offsetLeft == null) {
@@ -700,9 +722,11 @@ internal fun validateWallOpeningInputs(
             errors[Field.OFFSET_LEFT] = positiveMessage
         } else if (openingWidth != null && wallLength != null && offsetLeft + openingWidth > wallLength) {
             errors[Field.OFFSET_LEFT] = openingWidthMessage
+        } else {
+            offsetLeftValue = offsetLeft
         }
     }
-    requirePositive(Field.COVER, coverMm)
+    val cover = requirePositive(Field.COVER, coverMm)
 
     if (openingWidth != null && wallLength != null && openingWidth >= wallLength) {
         errors[Field.OPENING_WIDTH] = openingWidthMessage
@@ -713,7 +737,27 @@ internal fun validateWallOpeningInputs(
         errors[Field.OPENING_HEIGHT] = openingHeightMessage
     }
 
-    return WallOpeningValidation(errors = errors, isValid = errors.isEmpty())
+    val values = if (errors.isEmpty() && wallHeight != null && wallThickness != null &&
+        wallLength != null && openingWidth != null && openingHeight != null &&
+        fcuValue != null && fyValue != null && openingFromBase != null &&
+        loadAbove != null && cover != null
+    ) {
+        WallOpeningValues(
+            wallHeightMm = wallHeight,
+            wallThicknessMm = wallThickness,
+            openingWidthMm = openingWidth,
+            openingHeightMm = openingHeight,
+            openingFromBaseMm = openingFromBase,
+            wallLengthMm = wallLength,
+            fcu = fcuValue,
+            fy = fyValue,
+            loadAboveOpeningKNm = loadAbove,
+            coverMm = cover,
+            openingOffsetFromLeftMm = offsetLeftValue
+        )
+    } else null
+
+    return WallOpeningValidation(errors = errors, isValid = errors.isEmpty(), values = values)
 }
 
 /**
