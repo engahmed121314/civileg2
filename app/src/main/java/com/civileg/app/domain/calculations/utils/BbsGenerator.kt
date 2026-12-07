@@ -1002,8 +1002,9 @@ object BbsGenerator {
         entries.addAll(generateFootingBbs("$mark-F2", result.footing2).mapIndexed { i, e -> e.copy(barMark = "2${i + 1}") })
 
         // Strap bars span the distance between the pads, straight. The 2 x 40d end anchorage this schedule used to add
-        // is removed with the footing bend-up: a number with no clause behind it. The quantity table still carries it,
-        // and the strap basis sentence says so, so the two do not read as each other.
+        // is removed with the footing bend-up: a number with no clause behind it. The priced figure this app stores
+        // (CalculatorEngine.padSteelKg and strapBarsKg) measures these same bars, so the strap basis sentence printed
+        // beside that figure - that it is this schedule's total - is true.
         val strapLength = distanceMm
         val bottom = result.strapBottomReinforcement
         if (bottom.numBars > 0) {

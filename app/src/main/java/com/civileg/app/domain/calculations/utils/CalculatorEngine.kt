@@ -3004,21 +3004,22 @@ class CalculatorEngine @Inject constructor(
         val volStrap = (res.strapBeam.width * res.strapBeam.depth * distance) / 1e9
         val totalConcreteVol = vol1 + vol2 + volStrap
 
-        // Same quantities as the strap footing bar schedule (BbsGenerator): both pad directions with
-        // the design cover and bend-ups, plus strap bars with 40d anchorage into each pad. Kept in step so
-        // the BOQ steel total and the schedule total agree.
-        fun padSteelKg(n: Int, d: Double, length: Double, width: Double, thickness: Double): Double {
+        // The same quantities the strap footing bar schedule issues (BbsGenerator): both pad directions cover to cover,
+        // straight, and the strap bars straight between the pads. The bend-up and the 40d end anchorage that used to be
+        // here are gone with the schedule's: neither had a clause behind it, and the priced figure and the cutting list
+        // have to measure the same bars, or the basis sentence printed beside this number is false. These two expressions
+        // are the schedule's own; when either side moves, both move.
+        fun padSteelKg(n: Int, d: Double, length: Double, width: Double): Double {
             // The cover the design ran on, the same one the schedule reads from the record; a literal here only agreed by luck.
-            val bend = (thickness - inputs.cover).coerceAtLeast(0.0)
-            val lenX = (length - 2 * inputs.cover) + 2 * bend
-            val lenY = (width - 2 * inputs.cover) + 2 * bend
+            val lenX = (length - 2 * inputs.cover).coerceAtLeast(0.0)
+            val lenY = (width - 2 * inputs.cover).coerceAtLeast(0.0)
             return n * (lenX + lenY) / 1000.0 * (d * d / 162.0)
         }
-        fun strapBarsKg(n: Int, d: Double): Double = n * (distance + 2 * 40 * d) / 1000.0 * (d * d / 162.0)
+        fun strapBarsKg(n: Int, d: Double): Double = n * distance / 1000.0 * (d * d / 162.0)
         val r1 = res.footing1.reinforcement
         val r2 = res.footing2.reinforcement
-        val steel1 = padSteelKg(r1.numberOfBars, r1.barDiameter.toInt().toDouble(), res.footing1.length, res.footing1.width, res.footing1.thickness)
-        val steel2 = padSteelKg(r2.numberOfBars, r2.barDiameter.toInt().toDouble(), res.footing2.length, res.footing2.width, res.footing2.thickness)
+        val steel1 = padSteelKg(r1.numberOfBars, r1.barDiameter.toInt().toDouble(), res.footing1.length, res.footing1.width)
+        val steel2 = padSteelKg(r2.numberOfBars, r2.barDiameter.toInt().toDouble(), res.footing2.length, res.footing2.width)
         val steelStrap = strapBarsKg(res.strapBeam.topReinforcement.numberOfBars, res.strapBeam.topReinforcement.barDiameter.toInt().toDouble()) +
             strapBarsKg(res.strapBeam.bottomReinforcement.numberOfBars, res.strapBeam.bottomReinforcement.barDiameter.toInt().toDouble())
         val totalSteelW = steel1 + steel2 + steelStrap
