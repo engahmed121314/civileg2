@@ -3634,6 +3634,8 @@
     <string name="strip_section">القاعدة والتربة</string>
     <string name="strip_width">العرض B (مم، عرضي)</string>
     <string name="strip_length">الطول L (مم، طولي)</string>
+    <string name="strip_fc_cylinder">f\'c (أسطوانة) (ميجاباسكال)</string>
+    <string name="strip_fcu">f\'cu (ميجاباسكال)</string>
     <string name="strip_columns_hint">الأعمدة على محور القاعدة: x من الطرف الأيسر. Pu محمل مضروب، Ps حمل خدمة (kN)</string>
     <string name="strip_wall_hint">حائط على كامل الطول (اترك الثلاثة فارغة إن لم يوجد): أحمال خطية kN/م</string>
     <string name="strip_esoil">معامل مرونة التربة Esoil (MPa، اختياري)</string>

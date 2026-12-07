@@ -114,7 +114,18 @@ fun StripFoundationScreen(
             }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    StrapInputField(fcu, "fcu (MPa)", { fcu = it }, Modifier.weight(1f))
+                    // The strength field is labeled per code family: ECP designs on f'cu (cube), ACI/SBC on
+                    // f'c (cylinder). StripFootingEngine reads the entered number as f'c on the ACI/SBC lane and
+                    // as f'cu on the ECP lane, so the label follows the code; no conversion is applied either way.
+                    StrapInputField(
+                        fcu,
+                        stringResource(
+                            if (selectedCode == com.civileg.app.domain.entities.DesignCode.ECP)
+                                R.string.strip_fcu else R.string.strip_fc_cylinder
+                        ),
+                        { fcu = it },
+                        Modifier.weight(1f)
+                    )
                     StrapInputField(fy, "fy (MPa)", { fy = it }, Modifier.weight(1f))
                     StrapInputField(cover, stringResource(R.string.raft_cover_optional), { cover = it }, Modifier.weight(1f))
                 }
