@@ -2790,8 +2790,12 @@ class CalculatorEngine @Inject constructor(
                 // The engine's findings about the result it produced go in the warnings list, not in the suggestions:
                 // the page and the sheet both read this field, and a failed check filed under "suggestions" is how a
                 // slab that failed shear reached the DXF sheet with no warning on it at all.
-                warnings = mainRes.warnings,
-                warningsEn = mainRes.warningsEn,
+                // The simply-supported claim is written once, here, as a pair: the page reads the Arabic, the sheet
+                // and the PDF read the English projection (exportWarnings). The sheet used to carry its own copy of
+                // this sentence, which could drift from the analysis the engine actually ran.
+                warnings = mainRes.warnings + SIMPLY_SUPPORTED_CLAIM_AR,
+                warningsEn = (mainRes.warningsEn?.takeIf { it.size == mainRes.warnings.size }
+                    ?: mainRes.warnings) + SIMPLY_SUPPORTED_CLAIM_EN,
                 serviceabilityAssessed = serviceabilityDone,
                 coverMm = slabCover,
                 exposureClass = if (isEcp) exposureClassUsed else 0,
@@ -4283,6 +4287,14 @@ class CalculatorEngine @Inject constructor(
 
         /** Topping used for a waffle slab when no caller supplies one: the app's assumption, not a code value. */
         const val ASSUMED_WAFFLE_TOPPING_MM = 50.0
+
+        /**
+         * What the solid slab analysis is, and what therefore is not designed. One source, both languages: the page
+         * shows the Arabic, the sheet and the PDF print the English projection. Kept code-neutral because all three
+         * codes run the same simply supported strip on this page.
+         */
+        const val SIMPLY_SUPPORTED_CLAIM_AR = "التحليل: شريط بسيط الارتكاز. الحديد السفلي هو الحديد المصمَّم؛ ولا يُصمَّم أو يُرسم حديد علوي عند الركائز، ولا استمرارية، ولا تقصير، ولا حديد ثني."
+        const val SIMPLY_SUPPORTED_CLAIM_EN = "Analysis: a simply supported strip. The bottom mesh is the designed steel; support top steel, continuity, curtailment and bent-up bars are not designed or drawn."
     }
 
     private fun t(ar: String, en: String): String = if (LocaleHelper.isArabic()) ar else en

@@ -198,8 +198,9 @@ class SlabViewModel @Inject constructor(
                 topDiaMm = if ((res.topMeshBar as CalculatorEngine.ReinforcementBar?)?.let { it.spacing > 0.0 } == true) res.topMeshBar.diameter.toDouble() else 0.0,
                 topSpacingMm = (res.topMeshBar as CalculatorEngine.ReinforcementBar?)?.spacing ?: 0.0,
                 sbcMinSteelNote = res.code != DesignCode.ECP,
+                // The simply-supported claim is not restated here: the engine writes it once and the sheet reads it
+                // from the result's warnings (exportWarnings). This list carries only what the sheet alone knows.
                 reviewNotes = (if (res.code == DesignCode.ACI) listOf("ACI 318 evaluated from SBC 304 text") else emptyList()) + listOf(
-                    "Bottom mesh of a simply supported slab only, as calculated; support top steel, continuity, curtailment and bent-up bars are not designed or drawn",
                     coverNote,
                     if (res.code == DesignCode.ECP) "Bars straight, clear length less cover; a bar longer than the 12 m stock length (assumed) splits with ECP lap splices (ECP 203 4-2-5-4-1), shown in the schedule"
                     else "Bars straight, clear length less cover; laps only above the 12 m stock length (assumed), SBC 304 Table 25.5.2.1",
