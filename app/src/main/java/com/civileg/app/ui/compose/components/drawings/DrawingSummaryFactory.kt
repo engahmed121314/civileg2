@@ -147,7 +147,9 @@ fun tankDrawingSummary(result: CalculatorEngine.TankResult, scheduleSteelKg: Dou
             } else {
                 "Steel weight is the take-off of the designed wall bars; this tank issues no base schedule; cost unavailable"
             }
-        ),
+        ) + (if (com.civileg.app.domain.calculations.utils.TankConcreteStrength.appliesTo(result))
+            listOf(com.civileg.app.domain.calculations.utils.TankConcreteStrength.en(result.code, result.fcu))
+        else emptyList()),
         designCodeLabel = result.code.version
     )
 

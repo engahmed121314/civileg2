@@ -466,6 +466,16 @@ fun TankScreen(
                                     "${"%.3f".format(res.roofVolumeM3)} m³ (${"%.0f".format(res.roofThicknessMm)} mm)"
                                 )
                             }
+                            // The strength the checks actually ran on: the page asks for a cube strength and the ACI
+                            // path converts it, so a reader must not have to assume the printed fcu is what was used.
+                            if (com.civileg.app.domain.calculations.utils.TankConcreteStrength.appliesTo(res)) {
+                                Text(
+                                    if (isAr) com.civileg.app.domain.calculations.utils.TankConcreteStrength.ar(res.code, res.fcu)
+                                    else com.civileg.app.domain.calculations.utils.TankConcreteStrength.en(res.code, res.fcu),
+                                    fontSize = AppFontSize.Small,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                             if (bbsTotalKg != null) {
                                 // The bars are the quantity: the schedule's total replaces the ratio estimate, and the
                                 // estimate stays on the page as a record of what the engine assumed.
