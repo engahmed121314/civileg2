@@ -283,8 +283,11 @@ class ACIAdvancedSlab {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
-        val ln = slab.panelLength / 1000.0
-        val l2 = slab.panelWidth / 1000.0
+        // The page enters the panel in metres, the same as the flat plate above, and the strip widths
+        // below are metres. The drop size is millimetres in the type - the page converts its "Drop size
+        // (m)" field on the way in - so it is divided here to compare with ln / 6, which is metres.
+        val ln = slab.panelLength
+        val l2 = slab.panelWidth
         val h = slab.thickness
         val hDrop = slab.dropPanelThickness
         val dropSize = slab.dropPanelSize / 1000.0  // م
@@ -323,11 +326,12 @@ class ACIAdvancedSlab {
         val columnStripWidth = min(ln / 2.0, l2 / 2.0)
         val middleStripWidth = (l2 - columnStripWidth) / 2.0
 
-        // العزم لكل متر عرض
-        val muCsNeg = 0.75 * Mneg / (columnStripWidth * 1000.0)
-        val muCsPos = 0.60 * Mpos / (columnStripWidth * 1000.0)
-        val muMsNeg = 0.25 * Mneg / (middleStripWidth * 1000.0)
-        val muMsPos = 0.40 * Mpos / (middleStripWidth * 1000.0)
+        // العزم لكل متر عرض - العزم kN.m مقسوم على العرض بالمتر.
+        // kN.m over millimetres is kN.m/mm, a thousandth of the kN.m/m that computeRnRho takes.
+        val muCsNeg = 0.75 * Mneg / columnStripWidth
+        val muCsPos = 0.60 * Mpos / columnStripWidth
+        val muMsNeg = 0.25 * Mneg / middleStripWidth
+        val muMsPos = 0.40 * Mpos / middleStripWidth
 
         // العمق الفعال: أكبر في منطقة البلاطة المنخفضة
         val dDrop = hTotal - 20.0 - 8.0  // في منطقة الـ drop panel
@@ -342,7 +346,8 @@ class ACIAdvancedSlab {
         val (rhoPos, asPos, RnPos) = computeRnRho(muPosMax, fcPrime, fy, dSlab)
 
         codeNotes.add(String.format("Mo=%.1f kN.m → M-=%.1f, M+=%.1f", Mo, Mneg, Mpos))
-        codeNotes.add(String.format("Neg (d=%.0f): Rn=%.2f, As=%.1f mm²/m", dDrop, RnNeg, asNeg))
+        // Locale.US so the printed Rn is the number the drop design test parses.
+        codeNotes.add(String.format(java.util.Locale.US, "Neg (d=%.0f): Rn=%.2f, As=%.1f mm²/m", dDrop, RnNeg, asNeg))
         codeNotes.add(String.format("Pos (d=%.0f): Rn=%.2f, As=%.1f mm²/m", dSlab, RnPos, asPos))
 
         // أكبر تسليح مطلوب يحدد النتيجة

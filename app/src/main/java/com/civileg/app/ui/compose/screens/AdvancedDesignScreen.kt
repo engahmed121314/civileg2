@@ -602,7 +602,12 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
                 SlabKind.FLAT_SLAB -> SlabType.FlatSlab(
                     thickness = form.slThickness.num("thickness"),
                     dropPanelThickness = form.slDropThickness.num("drop panel thickness"),
-                    dropPanelSize = form.slDropSize.num("drop panel size"),
+                    // "Drop size (m)" with a 2.0 default, so the page collects metres. SlabType carries the
+                    // drop size in millimetres, which is what every reader divides by 1000 to get metres
+                    // back: the ACI drop design, the ACI drop-edge punching section, the ECP drop-edge
+                    // section and the slab drawing. Without this conversion a 2 m drop reached them as
+                    // 2 mm, and the ACI page reported punching failure on a slab that passes.
+                    dropPanelSize = form.slDropSize.num("drop panel size") * 1000.0,
                     panelLength = form.slSpan1.num("panel length"),
                     panelWidth = form.slSpan2.num("panel width"),
                     columnSize = form.slColumnSize.num("column size")
