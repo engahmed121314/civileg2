@@ -2658,7 +2658,11 @@ class CalculatorEngine @Inject constructor(
         /** Explicit unfactored (service) column load, kN. Required for the single-column plan/bearing design; never derived from [p]. */
         ps: Double? = null,
         /** Requested depth of the COMBINED footing, mm, from the screen's thickness field. The engine may raise it to its code minimum. */
-        combinedThickness: Double = 600.0
+        combinedThickness: Double = 600.0,
+        /** Soil modulus Esoil, MPa, from the page. Blank (null) = not entered; feeds only the ECP 203-2025 6-7-3-2 rigidity check. */
+        esoilMpa: Double? = null,
+        /** Subgrade modulus K, kN/m^3, from the page. Blank = not entered; feeds only the Eq 6-60b spacing alternative. */
+        subgradeKnM3: Double? = null
     ): FootingResult {
         InputGuard.positive("p", p)
         InputGuard.positive("fcu", fcu)
@@ -2702,7 +2706,8 @@ class CalculatorEngine @Inject constructor(
                 footingDepth = initialDepth,
                 loadCombination = LoadCombination.DEAD_LIVE,
                 columnWidth = colB, columnDepth = colT,
-                col2Width = colB, col2Depth = colT
+                col2Width = colB, col2Depth = colT,
+                esoilMpa = esoilMpa, subgradeKnM3 = subgradeKnM3
             )
             val widthM = combinedRes.requiredWidth / 1000.0
             val lengthM = combinedRes.requiredLength / 1000.0
@@ -2741,6 +2746,22 @@ class CalculatorEngine @Inject constructor(
             val transAreaSingle = PI / 4.0 * transDia * transDia
             val steelWeight = (totalLengthX * barAreaSingle + totalLengthY * transAreaSingle + totalLengthTop * topAreaSingle) * 7850.0 / 1e6
             val cost = 0.0  // not priced: no verified unit rates; a cost exists only from user-entered prices
+            // ECP 203-2025 6-7-3-2: the linear-pressure statics above is permitted only on a rigid footing, so the clause is
+            // listed as its own check. Blank modulus = not assessed, and an unassessed row is excluded from the aggregate,
+            // which is what keeps a pending clause from reading PASS. Neither condition met = a failing row, not a pending one.
+            val rigidNotAssessed = combinedRes.assessmentIncomplete.contains(
+                com.civileg.app.domain.calculations.ecp.ECPCombinedFooting.RIGIDITY_NOT_ASSESSED)
+            val rigidFlexible = combinedRes.assessmentIncomplete.contains(
+                com.civileg.app.domain.calculations.ecp.ECPCombinedFooting.RIGIDITY_FLEXIBLE)
+            val rigidityChecks = if (code == DesignCode.ECP) listOf(
+                DesignSafetyCheck(
+                    "Rigidity (ECP 203-2025 6-7-3-2)",
+                    combinedRes.rigidityKr.firstOrNull() ?: 0.0, combinedRes.rigidityLimit, "",
+                    isSafe = !rigidNotAssessed && !rigidFlexible,
+                    notAssessed = rigidNotAssessed,
+                    direction = CheckDirection.MINIMUM
+                )
+            ) else emptyList()
             val safetyChecks = listOf(
                 DesignSafetyCheck("Soil Bearing", combinedRes.soilPressure, soil, "kPa", combinedRes.soilPressure <= soil),
                 // An unsupported punching geometry is listed as not assessed (isSafe false + notAssessed true, the convention
@@ -2755,7 +2776,7 @@ class CalculatorEngine @Inject constructor(
                 combinedRes.oneWayShearCheck?.let {
                     DesignSafetyCheck("One-way Shear", it.appliedShear, it.shearCapacity, "kN", it.isSafe)
                 }
-            )
+            ) + rigidityChecks
             return FootingResult(
                 type = type, width = combinedRes.requiredWidth, length = combinedRes.requiredLength, thickness = combinedRes.requiredThickness,
                 soilPressure = combinedRes.soilPressure, allowablePressure = soil,
@@ -4066,7 +4087,11 @@ class CalculatorEngine @Inject constructor(
         columnWidth: Double = 400.0,
         columnDepth: Double = 400.0,
         col2Width: Double = 400.0,
-        col2Depth: Double = 400.0
+        col2Depth: Double = 400.0,
+        /** Soil modulus Esoil, MPa: feeds only the ECP 203-2025 6-7-3-2 rigidity check. Blank = not entered. */
+        esoilMpa: Double? = null,
+        /** Subgrade modulus K, kN/m^3: feeds only the Eq 6-60b spacing alternative. Blank = not entered. */
+        subgradeKnM3: Double? = null
     ): FootingDesignResult {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
@@ -4085,7 +4110,8 @@ class CalculatorEngine @Inject constructor(
             footingDepth = footingDepth,
             loadCombination = LoadCombination.DEAD_LIVE,
             columnWidth = columnWidth, columnDepth = columnDepth,
-            col2Width = col2Width, col2Depth = col2Depth
+            col2Width = col2Width, col2Depth = col2Depth,
+            esoilMpa = esoilMpa, subgradeKnM3 = subgradeKnM3
         )
     }
 

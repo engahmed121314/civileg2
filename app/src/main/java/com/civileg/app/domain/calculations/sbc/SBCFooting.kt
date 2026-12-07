@@ -403,7 +403,11 @@ class SBCFooting : FootingDesign {
         columnWidth: Double,
         columnDepth: Double,
         col2Width: Double,   // col2 width passed from ViewModel
-        col2Depth: Double    // col2 depth passed from ViewModel
+        col2Depth: Double,   // col2 depth passed from ViewModel
+        // ECP 203-2025 6-7-3-2 does not exist in SBC 304: the soil modulus is accepted from the shared page
+        // contract and not read on this lane.
+        esoilMpa: Double?,
+        subgradeKnM3: Double?
     ): FootingDesignResult {
         // ── InputGuard (ADR-010) — SBC 304 ──
         InputGuard.positive("fcu", fcu)

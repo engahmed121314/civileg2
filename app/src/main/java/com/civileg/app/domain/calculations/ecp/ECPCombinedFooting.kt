@@ -64,14 +64,18 @@ data class CombinedFootingResult(
     val topBarLength: Double = 0.0,
     /** Tail of the single 90 deg hook per top bar, mm (12 phi). 0 = no hook included. */
     val topBarHookLength: Double = 0.0,
-    val topLengthSource: String = ""
+    val topLengthSource: String = "",
+    /** ECP 203-2025 6-7-3-2 rigidity evaluation (shared EcpRigidity6732). Null only when the clause was not run. */
+    val rigidity: EcpRigidity6732.Result? = null
 )
 
 class ECPCombinedFooting {
 
     companion object {
-        /** ECP 203-2025 printed: 6-7-3-1 forbids slab/beam-analysis of combined footings (the strip statics used here is a rigid-footing, linear-pressure model); 6-7-3-2 allows linear pressure only if Kr = Ec*Ib/(Esoil*b^3) >= 0.5 or the average column spacing < 1.75/beta (Eq 6-60a, 6-60b); otherwise 6-7-3-3 requires an elastic-foundation analysis. Both tests need the soil modulus, which is not an input. */
+        /** ECP 203-2025 printed: 6-7-3-1 forbids slab/beam-analysis of combined footings (the strip statics used here is a rigid-footing, linear-pressure model); 6-7-3-2 allows linear pressure only if Kr = Ec*Ib/(Esoil*b^3) >= 0.5 or the average column spacing < 1.75/beta (Eq 6-60a, 6-60b); otherwise 6-7-3-3 requires an elastic-foundation analysis. Both tests need the soil modulus, which the page now collects (Esoil; K for the spacing alternative). Blank stays not computed. */
         const val RIGIDITY_NOT_ASSESSED = "Rigid-footing condition not verified (ECP 203-2025 6-7-3-2, printed: relative rigidity Kr >= 0.5 or column spacing < 1.75/beta needs the soil modulus, not entered). Moments and shears assume linear soil pressure; if the footing is flexible, 6-7-3-3 needs an elastic-foundation analysis."
+        /** ECP 203-2025 printed: 6-7-3-3 - neither 6-7-3-2 condition is met, so the linear-pressure statics used here is not permitted and the footing needs an elastic-foundation analysis. */
+        const val RIGIDITY_FLEXIBLE = "Flexible footing (ECP 203-2025 6-7-3-2, printed): NEITHER condition is met with the entered soil modulus, so 6-7-3-3 requires an elastic-foundation analysis; the linear-pressure moments and shears below do not apply and the verdict cannot be SAFE."
         const val GAMMA_C = 1.5       // ECP 203 concrete safety factor
         const val GAMMA_S = 1.15      // ECP 203 steel safety factor
         const val GAMMA_CONCRETE = 25.0  // kN/m^3 - unit weight of concrete
@@ -113,7 +117,11 @@ class ECPCombinedFooting {
         footingThickness: Double = 500.0,
         fcu: Double = 25.0,
         fy: Double = 360.0,
-        serviceLoadFactor: Double = (GAMMA_G + GAMMA_Q) / 2.0
+        serviceLoadFactor: Double = (GAMMA_G + GAMMA_Q) / 2.0,
+        /** Soil modulus Esoil, MPa, from the page. Blank (null) = not entered: the ECP 6-7-3-2 rigidity row is then not computed. */
+        esoilMpa: Double? = null,
+        /** Subgrade modulus K, kN/m^3, from the page. Blank (null) = the Eq 6-60b spacing alternative cannot be computed. */
+        subgradeKnM3: Double? = null
     ): CombinedFootingResult {
         // ── InputGuard (ADR-010) — ECP 203 ──
         InputGuard.positive("fcu", fcu)
@@ -411,6 +419,31 @@ class ECPCombinedFooting {
         val isSafe = oneWayShearSafe && punchingCol1Safe && punchingCol2Safe
                 && qMin >= 0 && longBottomAsMm2 > 0 && !overReinforced && bearingSafe
 
+        // ECP 203-2025 6-7-3-2: the linear-pressure statics above is permitted only on a rigid footing. The clause is read
+        // by the shared EcpRigidity6732, the same reading the strip and raft lanes use: condition (a) Kr >= 0.5 in both
+        // directions (Eq 6-60a), or (b) the column spacing below 1.75/beta (Eq 6-60b). The soil modulus is the input,
+        // never Kr; its absence leaves the row not computed instead of passing it. The page's own geometry can settle (b)
+        // only when K is entered as well, and the note says which condition settled the answer.
+        val lengthMm = length * 1000.0
+        val rigidity = EcpRigidity6732.evaluate(
+            code = com.civileg.app.domain.entities.DesignCode.ECP, fcu = fcu,
+            esoilMpa = esoilMpa, subgradeKnM3 = subgradeKnM3,
+            directions = listOf(
+                EcpRigidity6732.Direction(widthMm = lengthMm, spanMm = widthMm, inertiaMm4 = lengthMm * footingThickness * footingThickness * footingThickness / 12.0),
+                EcpRigidity6732.Direction(widthMm = widthMm, spanMm = lengthMm, inertiaMm4 = widthMm * footingThickness * footingThickness * footingThickness / 12.0)
+            ),
+            // One spacing: the two columns along the length. Across the width there is a single column line.
+            spacingsMm = listOf(Lcol * 1000.0),
+            flexibleWhat = "combined footing",
+            noSpacingNote = "; no column spacing to check across the width (one column line)"
+        )
+        val rigidityFlexible = rigidity.status == EcpRigidity6732.Status.NOT_RIGID
+        val incomplete = when (rigidity.status) {
+            EcpRigidity6732.Status.NOT_ASSESSED -> listOf(RIGIDITY_NOT_ASSESSED)
+            EcpRigidity6732.Status.NOT_RIGID -> listOf(RIGIDITY_FLEXIBLE)
+            else -> emptyList()
+        }
+
         return CombinedFootingResult(
             footingLength = length,
             footingWidth = width,
@@ -438,12 +471,13 @@ class ECPCombinedFooting {
             punchingCol2Perimeter = punchingPerimeter(col2Width, col2Depth, d, Double.MAX_VALUE, (length - col2X - col2Depth / 2000.0) * 1000.0, (widthMm - col2Width) / 2.0),
             concreteVolume = concreteVolume,
             steelWeight = steelWeight,
-            isSafe = isSafe,
+            isSafe = isSafe && !rigidityFlexible,
             warnings = warnings,
-            assessmentIncomplete = listOf(RIGIDITY_NOT_ASSESSED),
+            assessmentIncomplete = incomplete,
             topBarLength = topStraightMm,
             topBarHookLength = topHookMm,
-            topLengthSource = if (longTopBarResult.first > 0) CombinedTopBar.source(topDia, footingThickness, MIN_COVER) else ""
+            topLengthSource = if (longTopBarResult.first > 0) CombinedTopBar.source(topDia, footingThickness, MIN_COVER) else "",
+            rigidity = rigidity
         )
     }
 

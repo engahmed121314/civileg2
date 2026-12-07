@@ -70,7 +70,11 @@ interface FootingDesign {
         columnWidth: Double = 400.0,   // mm (col1)
         columnDepth: Double = 400.0,   // mm (col1)
         col2Width: Double = 400.0,     // mm (col2) — FIX: support different col2 size
-        col2Depth: Double = 400.0      // mm (col2) — FIX: support different col2 size
+        col2Depth: Double = 400.0,     // mm (col2) — FIX: support different col2 size
+        /** Soil modulus Esoil, MPa, from the page. Blank = not entered; feeds only the ECP 203-2025 6-7-3-2 rigidity check. */
+        esoilMpa: Double? = null,
+        /** Subgrade modulus K, kN/m^3, from the page. Blank = not entered; feeds only the Eq 6-60b spacing alternative. */
+        subgradeKnM3: Double? = null
     ): FootingDesignResult
 
     /**
@@ -135,7 +139,12 @@ data class FootingDesignResult(
     val assessmentIncomplete: List<String> = emptyList(),
     /** The design code this result was computed under, set by the engine that computed it and never by a
      *  screen selection: a drawing or a report reads this field instead of being told the code by its caller. */
-    val code: DesignCode
+    val code: DesignCode,
+    /** ECP 203-2025 6-7-3-2: Kr per direction and the 0.5 limit, when the clause was run. Empty = not run on this lane. */
+    val rigidityKr: List<Double?> = emptyList(),
+    val rigidityLimit: Double = 0.5,
+    /** The clause's own note: which condition settled it with its numbers, or why it was not computed. */
+    val rigidityNote: String = ""
 )
 
 enum class FootingDirection { SHORT, LONG }

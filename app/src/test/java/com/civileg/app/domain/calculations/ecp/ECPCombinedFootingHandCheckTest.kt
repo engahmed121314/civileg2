@@ -1,5 +1,8 @@
 package com.civileg.app.domain.calculations.ecp
 
+import com.civileg.app.domain.calculations.testCalculatorEngine
+import com.civileg.app.domain.calculations.utils.CalculatorEngine
+import com.civileg.app.domain.entities.DesignCode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -76,9 +79,57 @@ class ECPCombinedFootingHandCheckTest {
     }
 
     @Test fun rigidFootingConditionIsGatedNotHidden() {
-        // ECP 203-2025 6-7-3-2: linear pressure needs Kr >= 0.5 or spacing < 1.75/beta, both need the soil modulus (not an input).
+        // ECP 203-2025 6-7-3-2: linear pressure needs Kr >= 0.5 or spacing < 1.75/beta. The soil modulus is now a page
+        // input (Esoil, and K for the spacing alternative); blank is still not an input, so the row stays not computed.
         assertEquals(listOf(ECPCombinedFooting.RIGIDITY_NOT_ASSESSED), r.assessmentIncomplete)
         // The gate never turns a computed failure into pending: the one-way shear failure above still gives isSafe = false.
         assertFalse(r.isSafe)
+    }
+
+    // ── ECP 203-2025 6-7-3-2 on this lane: three states, one test each, and each one names the condition that settled it. ──
+
+    @Test fun rigidityRigidWhenKrMeetsTheClause() {
+        // Esoil = 5 MPa: condition (a), Kr >= 0.5 (Eq 6-60a), settles the clause before (b) is reachable. The note says so.
+        val rigid = ECPCombinedFooting().design(
+            1500.0, 1800.0, 400.0, 500.0, 400.0, 500.0, 4000.0, 200.0, 500.0, 25.0, 360.0, esoilMpa = 5.0
+        )
+        assertEquals(EcpRigidity6732.Status.RIGID, rigid.rigidity?.status)
+        assertEquals(emptyList<String>(), rigid.assessmentIncomplete)
+        assertTrue(rigid.rigidity!!.kr.all { it != null && it >= 0.5 })
+        assertTrue(rigid.rigidity!!.note.contains("6-60a"))
+        assertFalse(rigid.rigidity!!.note.contains("NEITHER"))
+    }
+
+    @Test fun rigidityFlexibleWhenNeitherConditionIsMet() {
+        // Esoil = 2000 MPa with K = 2,000,000 kN/m^3: Kr is far below 0.5 and 1.75/beta far below the 4.0 m spacing, so
+        // neither 6-7-3-2 condition is met and 6-7-3-3 governs. That is a finding, not a pending row, and it cannot read SAFE.
+        val flexible = ECPCombinedFooting().design(
+            1500.0, 1800.0, 400.0, 500.0, 400.0, 500.0, 4000.0, 200.0, 500.0, 25.0, 360.0,
+            esoilMpa = 2000.0, subgradeKnM3 = 2_000_000.0
+        )
+        assertEquals(EcpRigidity6732.Status.NOT_RIGID, flexible.rigidity?.status)
+        assertEquals(listOf(ECPCombinedFooting.RIGIDITY_FLEXIBLE), flexible.assessmentIncomplete)
+        assertFalse(flexible.isSafe)
+        assertTrue(flexible.rigidity!!.note.contains("NEITHER"))
+    }
+
+    @Test fun blankRigidityIsNotAssessedAndCannotReadPassInTheAggregate() {
+        // The guard the clause needs: with the modulus blank the listed row is not assessed, an unassessed row is what the
+        // aggregate excludes, and the result carries the pending list, so the card cannot read PASS while 6-7-3-2 is unverified.
+        val engine = testCalculatorEngine()
+        fun run(esoil: Double?) = engine.calculateFooting(
+            type = CalculatorEngine.FootingType.COMBINED, p = 1500.0, fcu = 25.0, fy = 360.0, soil = 200.0,
+            colB = 400.0, colT = 500.0, code = DesignCode.ECP, p2 = 1800.0, distance = 4000.0,
+            combinedThickness = 500.0, esoilMpa = esoil
+        )
+        val blank = run(null)
+        val blankRow = blank.safetyChecks.first { it.name.startsWith("Rigidity") }
+        assertTrue(blankRow.notAssessed)
+        assertFalse(blankRow.isSafe)
+        assertTrue(blank.assessmentIncomplete.isNotEmpty())
+        // Same call with the modulus entered: the row is assessed, not silently dropped.
+        val entered = run(5.0)
+        val enteredRow = entered.safetyChecks.first { it.name.startsWith("Rigidity") }
+        assertFalse(enteredRow.notAssessed)
     }
 }

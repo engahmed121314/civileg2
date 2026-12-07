@@ -454,7 +454,9 @@ class ECPFooting : FootingDesign {
         columnWidth: Double,
         columnDepth: Double,
         col2Width: Double,   // col2 width passed from ViewModel
-        col2Depth: Double    // col2 depth passed from ViewModel
+        col2Depth: Double,   // col2 depth passed from ViewModel
+        esoilMpa: Double?,   // soil modulus, MPa: feeds only the ECP 203-2025 6-7-3-2 rigidity check
+        subgradeKnM3: Double? // subgrade modulus, kN/m^3: feeds only the Eq 6-60b spacing alternative
     ): FootingDesignResult {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
@@ -480,7 +482,9 @@ class ECPFooting : FootingDesign {
             footingThickness = footingDepth,
             fcu = fcu,
             fy = fy,
-            serviceLoadFactor = factor
+            serviceLoadFactor = factor,
+            esoilMpa = esoilMpa,
+            subgradeKnM3 = subgradeKnM3
         )
 
         // The engine exposes bar selections as display strings ("31Φ22" / "None"); parse them back
@@ -567,7 +571,10 @@ class ECPFooting : FootingDesign {
             codeNotes = codeNotes,
             topReinforcement = reinfTop,
             transverseReinforcement = listOf(reinfTrans),
-            assessmentIncomplete = r.assessmentIncomplete
+            assessmentIncomplete = r.assessmentIncomplete,
+            rigidityKr = r.rigidity?.kr ?: emptyList(),
+            rigidityLimit = 0.5,
+            rigidityNote = r.rigidity?.note ?: ""
         )
     }
 
