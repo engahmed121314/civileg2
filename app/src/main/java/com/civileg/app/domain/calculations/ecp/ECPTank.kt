@@ -58,8 +58,12 @@ class ECPTank : TankDesign {
 
         private const val GAMMA_Q_WATER = 1.4 // ECP 203-2025 §3-2-1-1 Eq 3-3 note (printed 3-3): للسوائل المحصورة داخل عناصر محددة الأبعاد مثل الخزانات تُستبدل 1.60E بالقيمة 1.40E
 
-        /** الحد الأدنى لتسليح قطاعات الشد — ECP 203-2025 printed 6-61: 0.80% صلب طري / 0.40% عالي المقاومة */
-        internal fun minRhoTension(fy: Double): Double = if (fy <= 300.0) 0.008 else 0.004
+        /**
+         * الحد الأدنى لنسبة التسليح الرأسي للقطاع المعرَّض بالكامل لإجهادات شد —
+         * ECP 203-2025 §6-2-5-6-1 مع الجدول 6-14: 0.80% للصلب الطري و0.45% للصلب عالي المقاومة.
+         * 0.40% هو حد القطاع المعرَّض بالكامل للضغط، وهو أيضاً الحد المطلق في نهاية البند، وليس قيمة حالة الشد.
+         */
+        internal fun minRhoTension(fy: Double): Double = if (fy <= 300.0) 0.008 else 0.0045
     }
 
     override fun calculateTank(
@@ -466,10 +470,10 @@ class ECPTank : TankDesign {
         }
 
         var asRequired = Mu_Nmm / (fs * leverArm)
-        val asMin = minRhoTension(fy) * b * baseThickness  // ECP 203-2025 printed 6-61, gross area (same rule as the wall)
+        val asMin = minRhoTension(fy) * b * baseThickness  // ECP 203-2025 §6-2-5-6-1 / Table 6-14, gross area (same rule as the wall)
         if (asRequired < asMin) {
             asRequired = asMin
-            codeNotes.add("تم تطبيق التسليح الأدنى للقاعدة (ECP 203-2025 printed 6-61)")
+            codeNotes.add("تم تطبيق التسليح الأدنى للقاعدة (ECP 203-2025 §6-2-5-6-1 مع الجدول 6-14 — حالة القطاع المعرَّض بالكامل لإجهادات شد: 0.80% للصلب الطري و0.45% للصلب عالي المقاومة)")
         }
 
         // اختيار التسليح

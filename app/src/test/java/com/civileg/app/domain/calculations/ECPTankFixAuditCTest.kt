@@ -32,20 +32,20 @@ class ECPTankFixAuditCTest {
     @Test
     fun rectangularWall_minSteel_isFlexuralMinimumOrFiveBars() {
         // Bending wall: rho_min(t=300) = 0.0015+0.0015*(100/400) = 0.001875 -> 562.5 mm2/m; 5 bars 12 mm = 565.5 mm2/m governs.
-        // (The printed 6-61 tension-member minimum 0.4%/0.8% applies to the hoop steel of the circular wall, tested below.)
+        // (The §6-2-5-6-1 / Table 6-14 tension minimum 0.45%/0.80% applies to the hoop steel of the circular wall, tested below.)
         val r = engine.calculateTank(6000.0, 4000.0, 3000.0, 2500.0, 30.0, 420.0, TankType.RECTANGULAR_GROUND)
         assertTrue("asRequired=${r.wallReinforcement.astRequired}", r.wallReinforcement.astRequired >= 565.4)
     }
 
     @Test
-    fun circularWall_minSteel_highGrade_is40PerMilleOfGross_printed661() {
-        // fy=400 (high-grade), t = ceil25(max(4000/12, 200)) = 350: asMin = 0.004*1000*350 = 1400 mm2/m
+    fun circularWall_minSteel_highGrade_is45PerMilleOfGross_6_2_5_6_1() {
+        // fy=400 (high-grade), t = ceil25(max(4000/12, 200)) = 350: asMin = 0.0045*1000*350 = 1575 mm2/m
         val r = engine.calculateTank(6000.0, 6000.0, 4000.0, 3500.0, 35.0, 400.0, TankType.CIRCULAR_ELEVATED)
-        assertTrue("asRequired=${r.wallReinforcement.astRequired}", r.wallReinforcement.astRequired >= 1400.0)
+        assertTrue("asRequired=${r.wallReinforcement.astRequired}", r.wallReinforcement.astRequired >= 1575.0)
     }
 
     @Test
-    fun circularWall_minSteel_mild_is80PerMilleOfGross_printed661() {
+    fun circularWall_minSteel_mild_is80PerMilleOfGross_6_2_5_6_1() {
         // fy=240 (mild), t=350: asMin = 0.008*1000*350 = 2800 mm2/m
         val r = engine.calculateTank(6000.0, 6000.0, 4000.0, 3500.0, 35.0, 240.0, TankType.CIRCULAR_ELEVATED)
         assertTrue("asRequired=${r.wallReinforcement.astRequired}", r.wallReinforcement.astRequired >= 2800.0)
@@ -64,8 +64,8 @@ class ECPTankFixAuditCTest {
 
     @Test
     fun circularWall_minSteelGoverns_andServiceStressCheckPresent() {
-        // fy=400, H=4000 -> t = max(4000/12*1000, 200) = 333.3 -> ceil25 = 350; asMin = 0.004*1000*350 = 1400
+        // fy=400, H=4000 -> t = max(4000/12*1000, 200) = 333.3 -> ceil25 = 350; asMin = 0.0045*1000*350 = 1575
         val r = engine.calculateTank(6000.0, 6000.0, 4000.0, 3500.0, 35.0, 400.0, TankType.CIRCULAR_ELEVATED)
-        assertTrue("asRequired=${r.wallReinforcement.astRequired}", r.wallReinforcement.astRequired >= 1400.0)
+        assertTrue("asRequired=${r.wallReinforcement.astRequired}", r.wallReinforcement.astRequired >= 1575.0)
     }
 }
