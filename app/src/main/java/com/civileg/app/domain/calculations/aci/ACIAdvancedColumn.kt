@@ -388,18 +388,6 @@ class ACIAdvancedColumn : ColumnDesign {
     }
 
     /**
-     * Calculate sway moment magnification factor δs
-     * ACI 22.4.4: δs = 1 / (1 - ΣPu / (0.75 × ΣPc))
-     *
-     * For a single column: δs = 1 / (1 - Pu / (0.75 × Pc))
-     */
-    fun calculateSwayMomentMagnification(Pu: Double, Pc: Double): Double {
-        val ratio = Pu * 1000.0 / (0.75 * Pc)
-        if (ratio >= 1.0) return 10.0
-        return (1.0 / (1.0 - ratio)).coerceIn(1.0, 10.0)
-    }
-
-    /**
      * Calculate effective flexural stiffness EI per ACI 22.4.2.4
      * EI = 0.4 × Ec × Ig / (1 + βdns)
      *
