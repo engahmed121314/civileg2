@@ -380,13 +380,19 @@ private val advancedFormSaver = listSaver<AdvancedFormState, String>(
         )
     },
     restore = { v ->
+        // A bundle can come back from a build that saved a different shape: shorter than this one, or holding an enum
+        // constant that has since been renamed or dropped. Each field falls back to its own default on its own, so a
+        // stale bundle costs one declaration and never the page.
         AdvancedFormState().apply {
-            slSustainedLive = v[0]
-            slCompSteel = v[1]
-            slCompSteelDepth = v[2]
-            slHorizon = v[3].takeIf { it.isNotEmpty() }?.let { EcpStripServiceability.Duration.valueOf(it) }
-            slAttached = v[4].takeIf { it.isNotEmpty() }?.let { EcpStripServiceability.AttachedElements.valueOf(it) }
-            slFinishesAt = v[5].takeIf { it.isNotEmpty() }?.let { EcpStripServiceability.Duration.valueOf(it) }
+            slSustainedLive = v.getOrNull(0) ?: slSustainedLive
+            slCompSteel = v.getOrNull(1) ?: slCompSteel
+            slCompSteelDepth = v.getOrNull(2) ?: slCompSteelDepth
+            slHorizon = v.getOrNull(3)?.takeIf { it.isNotEmpty() }
+                ?.let { runCatching { EcpStripServiceability.Duration.valueOf(it) }.getOrNull() }
+            slAttached = v.getOrNull(4)?.takeIf { it.isNotEmpty() }
+                ?.let { runCatching { EcpStripServiceability.AttachedElements.valueOf(it) }.getOrNull() }
+            slFinishesAt = v.getOrNull(5)?.takeIf { it.isNotEmpty() }
+                ?.let { runCatching { EcpStripServiceability.Duration.valueOf(it) }.getOrNull() }
         }
     }
 )
