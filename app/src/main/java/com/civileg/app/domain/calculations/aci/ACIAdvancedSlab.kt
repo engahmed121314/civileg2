@@ -63,7 +63,8 @@ class ACIAdvancedSlab {
         liveLoad: Double,
         inventory: RebarInventory? = null,
         loadCombination: LoadCombination,
-        exposure: SlabExposure = SlabExposure.NOT_EXPOSED
+        exposure: SlabExposure = SlabExposure.NOT_EXPOSED,
+        strengthBasis: ConcreteStrengthBasis = ConcreteStrengthBasis.CUBE_FCU
     ): AdvancedSlabResult {
         // ── InputGuard: loud failures, no silent zeros (ADR-010) ──
         InputGuard.notNull("slabType", slabType)
@@ -78,9 +79,21 @@ class ACIAdvancedSlab {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
-        // تحويل مقاومة المكعب لمقاومة الأسطوانة: f'c = 0.8 × fcu
-        val fcPrime = 0.8 * fcu
-        codeNotes.add(String.format("ACI 318: fcu=%.0f MPa → fc'=0.8×fcu=%.0f MPa", fcu, fcPrime))
+        // مقاومة الأسطوانة: إما fcu محوّلة بمعامل 0.8 (اصطلاح التطبيق وليس بنداً)، أو f'c مُدخَلة مباشرة.
+        // The 0.8 is the app's convention and not a clause, so the user says which number he entered
+        // and the sheet prints both. ACI designs on f'c either way.
+        val fcPrime = when (strengthBasis) {
+            ConcreteStrengthBasis.CUBE_FCU -> 0.8 * fcu
+            ConcreteStrengthBasis.CYLINDER_FC -> fcu
+        }
+        codeNotes.add(
+            when (strengthBasis) {
+                ConcreteStrengthBasis.CUBE_FCU ->
+                    String.format("ACI 318: fcu=%.0f MPa entered → fc'=0.8×fcu=%.1f MPa (0.8 is the app's convention, not a clause)", fcu, fcPrime)
+                ConcreteStrengthBasis.CYLINDER_FC ->
+                    String.format("ACI 318: fc'=%.0f MPa entered directly, no conversion applied", fcPrime)
+            }
+        )
         codeNotes.add(String.format("φ_flexure=%.1f, φ_shear=%.1f (ACI 21.2.1)", PHI_FLEXURE, PHI_SHEAR))
 
         // الحمل التصميمي: ACI 5.3.1 → U = 1.2D + 1.6L
