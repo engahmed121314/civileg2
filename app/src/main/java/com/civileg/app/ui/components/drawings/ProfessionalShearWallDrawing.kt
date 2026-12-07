@@ -58,7 +58,7 @@ fun ProfessionalShearWallDrawing(
     storyHeight: Double,
     verticalRebar: RebarResult,
     horizontalRebar: RebarResult,
-    boundaryElementType: BoundaryElementType,
+    boundaryElementType: BoundaryElementType?,
     boundaryRebar: RebarResult?,
     couplingBeamResult: CouplingBeamResult?,
     wallType: WallType,
@@ -281,7 +281,7 @@ private fun DrawScope.drawWallSection(
     wallLength: Double, wallThickness: Double,
     verticalRebar: RebarResult,
     horizontalRebar: RebarResult,
-    boundaryElementType: BoundaryElementType,
+    boundaryElementType: BoundaryElementType?,
     boundaryRebar: RebarResult?,
     wallShape: String
 ) {
@@ -343,7 +343,7 @@ private fun DrawScope.drawWallSection(
     }
 
     // ── Boundary element zones ───────────────────────────────────
-    val beLen = if (boundaryElementType != BoundaryElementType.NONE) {
+    val beLen = if (boundaryElementType != null && boundaryElementType != BoundaryElementType.NONE) {
         max(drawLw * 0.12f, 30f)
     } else 0f
 
@@ -438,7 +438,7 @@ private fun DrawScope.drawWallSection(
     drawTextAnnotated("Horz: Φ${horizontalRebar.diameter}@${horizontalRebar.spacing}mm",
         ox + drawLw / 2f - 70f, legY - 5f, C.HorzBar, 14f)
 
-    if (boundaryElementType != BoundaryElementType.NONE) {
+    if (boundaryElementType != null && boundaryElementType != BoundaryElementType.NONE) {
         drawCircle(C.Tie, radius = 3f, center = Offset(ox + drawLw - 110f, legY))
         drawTextAnnotated("BE: ${boundaryElementType.name}",
             ox + drawLw - 100f, legY - 5f, C.Tie, 14f)
