@@ -62,7 +62,10 @@ class ECPSlabServiceabilityTest {
     @Test fun crack_exemption_boundaries() {
         assertTrue(ECPSlab.crackExemption(1, 420.0, 5.0, 160.0).exempt)
         assertTrue(ECPSlab.crackExemption(2, 420.0, 5.0, 160.0).exempt)
-        assertFalse(ECPSlab.crackExemption(3, 420.0, 5.0, 160.0).exempt)
+        val classThree = ECPSlab.crackExemption(3, 420.0, 5.0, 160.0)
+        assertFalse(classThree.exempt)
+        // The check it defers to is 4-3-2-2 (Eq 4-83 to 4-85); the exemption itself is 4-3-2-4 item a.1.
+        assertTrue(classThree.text.contains("4-3-2-2"))
         assertFalse(ECPSlab.crackExemption(1, 420.0, 5.0, 161.0).exempt)
         assertFalse(ECPSlab.crackExemption(1, 420.0, 5.01, 160.0).exempt)
         assertFalse(ECPSlab.crackExemption(1, 421.0, 5.0, 160.0).exempt)
