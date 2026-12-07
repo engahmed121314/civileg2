@@ -1770,6 +1770,7 @@
     <string name="steel_baseplate_dims">Plate Dimensions</string>
     <string name="steel_thickness_mm">Plate Thickness (tp)</string>
     <string name="steel_bolt_count">Anchor Bolt Count</string>
+    <string name="steel_bolt_count_required">Required: the engineer types the count. It is never inferred, and no plate check prints until it is entered.</string>
     <string name="steel_bolt_dia">Bolt Diameter</string>
     <string name="steel_warehouse_tab">Industrial Warehouse</string>
     <string name="steel_sections_tab">Member Design</string>

@@ -26,7 +26,8 @@ class SteelBasePlateDesignTest {
         bf: Double = 200.0,
         dc: Double = 250.0,
         Fy: Double = 240.0,
-        fpc: Double = 25.0
+        fpc: Double = 25.0,
+        numAnchorBolts: Int = 4
     ) = SteelBasePlateDesign.ConcentricInput(
         Pu = Pu,
         Mux = Mux,
@@ -35,7 +36,8 @@ class SteelBasePlateDesignTest {
         bf = bf,
         dc = dc,
         Fy = Fy,
-        fpc = fpc
+        fpc = fpc,
+        numAnchorBolts = numAnchorBolts
     )
 
     private fun defaultEccentricInput(
@@ -46,7 +48,8 @@ class SteelBasePlateDesignTest {
         bf: Double = 200.0,
         dc: Double = 300.0,
         Fy: Double = 240.0,
-        fpc: Double = 25.0
+        fpc: Double = 25.0,
+        numAnchorBolts: Int = 4
     ) = SteelBasePlateDesign.EccentricInput(
         Pu = Pu,
         Mux = Mux,
@@ -55,7 +58,8 @@ class SteelBasePlateDesignTest {
         bf = bf,
         dc = dc,
         Fy = Fy,
-        fpc = fpc
+        fpc = fpc,
+        numAnchorBolts = numAnchorBolts
     )
 
     private fun defaultPocketInput(
@@ -66,7 +70,8 @@ class SteelBasePlateDesignTest {
         bf: Double = 200.0,
         dc: Double = 250.0,
         Fy: Double = 240.0,
-        fpc: Double = 25.0
+        fpc: Double = 25.0,
+        numAnchorBolts: Int = 4
     ) = SteelBasePlateDesign.PocketInput(
         Pu = Pu,
         Mux = Mux,
@@ -75,7 +80,8 @@ class SteelBasePlateDesignTest {
         bf = bf,
         dc = dc,
         Fy = Fy,
-        fpc = fpc
+        fpc = fpc,
+        numAnchorBolts = numAnchorBolts
     )
 
     // ═══════════════════════════════════════════════════════════════

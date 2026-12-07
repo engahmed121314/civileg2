@@ -151,7 +151,8 @@ class SteelBasePlateDesign {
         val isSafe: Boolean,              // هل التصميم آمن؟
         val utilizationRatio: Double,     // معامل الاستغلال
         val warnings: List<String>,       // تحذيرات التصميم
-        val codeNotes: List<String>       // ملاحظات الكود
+        val codeNotes: List<String>,      // ملاحظات الكود
+        val refused: Boolean = false      // C-xxx: العدد غير مُدخل — لا لوح ولا سعة ولا حكم
     )
 
     /**
@@ -174,7 +175,8 @@ class SteelBasePlateDesign {
         val tensionSide: Boolean,         // هل يوجد شد في أحد الجانبين؟
         val utilizationRatio: Double,     // معامل الاستغلال
         val warnings: List<String>,       // تحذيرات التصميم
-        val codeNotes: List<String>       // ملاحظات الكود
+        val codeNotes: List<String>,      // ملاحظات الكود
+        val refused: Boolean = false      // C-xxx: العدد غير مُدخل — لا لوح ولا سعة ولا حكم
     )
 
     /**
@@ -191,7 +193,8 @@ class SteelBasePlateDesign {
         val isSafe: Boolean,              // هل التصميم آمن؟
         val utilizationRatio: Double,     // معامل الاستغلال
         val warnings: List<String>,       // تحذيرات التصميم
-        val codeNotes: List<String>       // ملاحظات الكود
+        val codeNotes: List<String>,      // ملاحظات الكود
+        val refused: Boolean = false      // C-xxx: العدد غير مُدخل — لا لوح ولا سعة ولا حكم
     )
 
     /**
@@ -210,7 +213,7 @@ class SteelBasePlateDesign {
         val a2OverA1: Double = 2.0, // نسبة مساحة سطح الخرسانة المساندة إلى مساحة اللوح A2/A1 (تُحد ب 4)
         val groutStrength: Double = 0.0, // مقاومة المونة (MPa) - إذا صفر = تساوي الخرسانة
         val overhangC: Double = DEFAULT_OVERHANG_C, // التبريز (mm)
-        val numAnchorBolts: Int = 4,       // عدد البراغي
+        val numAnchorBolts: Int? = null,   // عدد البراغي — مُدخل مطلوب، لا قيمة افتراضية
         val boltGrade: BoltGrade = BoltGrade.GRADE_4_6, // درجة البراغي
         val boltDiameter: Double = 20.0,   // قطر البرغي (mm)
         val isHookedBolt: Boolean = true   // هل البرغي معقوف؟
@@ -232,6 +235,7 @@ class SteelBasePlateDesign {
         val a2OverA1: Double = 2.0, // نسبة مساحة سطح الخرسانة المساندة إلى مساحة اللوح A2/A1 (تُحد ب 4)
         val groutStrength: Double = 0.0, // مقاومة المونة (MPa)
         val overhangC: Double = DEFAULT_OVERHANG_C, // التبريز (mm)
+        val numAnchorBolts: Int? = null,   // عدد البراغي — مُدخل مطلوب، لا قيمة افتراضية
         val boltGrade: BoltGrade = BoltGrade.GRADE_4_6, // درجة البراغي
         val boltDiameter: Double = 24.0,   // قطر البرغي (mm)
         val isHookedBolt: Boolean = true   // هل البرغي معقوف؟
@@ -250,9 +254,100 @@ class SteelBasePlateDesign {
         val dc: Double,             // عمق العمود (mm)
         val Fy: Double,             // إجهاد الخضوع للصلب (MPa)
         val fpc: Double,            // مقاومة ضغط الخرسانة (MPa)
+        val numAnchorBolts: Int? = null,   // عدد البراغي — مُدخل مطلوب، لا قيمة افتراضية
         val boltGrade: BoltGrade = BoltGrade.GRADE_4_6, // درجة البراغي
         val boltDiameter: Double = 20.0,   // قطر البرغي (mm)
         val concreteCover: Double = 50.0   // غطاء الخرسانة (mm)
+    )
+
+    // ============================================================================
+    // ==================== 0. رفض عند غياب عدد البراغي ==========================
+    // ============================================================================
+    // C-xxx: the anchor bolt count is an input the engineer types. It is not designed, and it is not
+    // inferred from the eccentricity. With no count entered the result carries no plate, no capacity
+    // and no verdict, so no sheet and no bill-of-quantities row can be produced from it.
+    // ECP 205 LRFD 8.10.6 gives the strength of an anchor bolt or a threaded tie rod; the number of
+    // them is a design input, not a code quantity.
+
+    private val REFUSAL_BOLT_COUNT_AR =
+        "عدد براغي الارتكاز غير مُدخل: اكتب عدد البراغي. لا يُطبع فحص للوح ولا ورقة ولا بند جدول كميات حتى يُدخل."
+    private val REFUSAL_BOLT_COUNT_EN =
+        "Anchor bolt count not entered: type the number of anchor bolts. No plate check, sheet or BOQ row is printed until it is entered."
+
+    private fun refusalBoltCount(): List<String> =
+        listOf("$REFUSAL_BOLT_COUNT_AR / $REFUSAL_BOLT_COUNT_EN")
+
+    private fun refusedAnchorBolts(boltDiameter: Double, boltGrade: String): AnchorBoltResult = AnchorBoltResult(
+        numberOfBolts = 0,
+        boltDiameter = boltDiameter,
+        boltGrade = boltGrade,
+        boltSpacing = 0.0,
+        edgeDistance = 0.0,
+        tensionCapacity = 0.0,
+        requiredTension = 0.0,
+        shearCapacity = 0.0,
+        requiredShear = 0.0,
+        embedmentLength = 0.0,
+        boltArea = 0.0,
+        isSafe = false
+    )
+
+    private fun refusedConcentric(input: ConcentricInput): BasePlateResult = BasePlateResult(
+        plateWidth = 0.0,
+        plateLength = 0.0,
+        plateThickness = 0.0,
+        maxBearingPressure = 0.0,
+        concreteCapacity = 0.0,
+        bearingPhi = 0.0,
+        a2OverA1 = input.a2OverA1,
+        anchorBolts = refusedAnchorBolts(input.boltDiameter, input.boltGrade.getGradeName()),
+        grout = GroutResult(0.0, 0.0, 0.0, false),
+        isSafe = false,
+        utilizationRatio = 0.0,
+        warnings = refusalBoltCount(),
+        codeNotes = emptyList(),
+        refused = true
+    )
+
+    private fun refusedEccentric(input: EccentricInput): EccentricBasePlateResult = EccentricBasePlateResult(
+        plateWidth = 0.0,
+        plateLength = 0.0,
+        plateThickness = 0.0,
+        maxBearingPressure = 0.0,
+        minBearingPressure = 0.0,
+        effectiveBearingLength = 0.0,
+        concreteCapacity = 0.0,
+        bearingPhi = 0.0,
+        a2OverA1 = input.a2OverA1,
+        anchorBolts = refusedAnchorBolts(input.boltDiameter, input.boltGrade.getGradeName()),
+        grout = GroutResult(0.0, 0.0, 0.0, false),
+        isSafe = false,
+        tensionSide = false,
+        utilizationRatio = 0.0,
+        warnings = refusalBoltCount(),
+        codeNotes = emptyList(),
+        refused = true
+    )
+
+    private fun refusedPocket(input: PocketInput): PocketBasePlateResult = PocketBasePlateResult(
+        plateWidth = 0.0,
+        plateLength = 0.0,
+        plateThickness = 0.0,
+        pocket = PocketResult(
+            pocketDepth = 0.0,
+            pocketWidth = 0.0,
+            pocketLength = 0.0,
+            boltDiameter = input.boltDiameter,
+            concreteCover = input.concreteCover,
+            isSafe = false
+        ),
+        anchorBolts = refusedAnchorBolts(input.boltDiameter, input.boltGrade.getGradeName()),
+        grout = GroutResult(0.0, 0.0, 0.0, false),
+        isSafe = false,
+        utilizationRatio = 0.0,
+        warnings = refusalBoltCount(),
+        codeNotes = emptyList(),
+        refused = true
     )
 
     // ============================================================================
@@ -285,6 +380,9 @@ class SteelBasePlateDesign {
 
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
+
+        val numBolts = input.numAnchorBolts
+        if (numBolts == null || numBolts <= 0) return refusedConcentric(input)
 
         codeNotes.add(CodeReference.ECP.STEEL_BASE_PLATE)
         codeNotes.add("التصميم حسب AISC 360-16 الفصل 14 و ECP 205")
@@ -454,7 +552,7 @@ class SteelBasePlateDesign {
             dc = input.dc,
             boltGrade = input.boltGrade,
             boltDiameter = input.boltDiameter,
-            numBolts = input.numAnchorBolts,
+            numBolts = numBolts,
             isHookedBolt = input.isHookedBolt,
             code = code
         )
@@ -528,6 +626,9 @@ class SteelBasePlateDesign {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
+        val numBolts = input.numAnchorBolts
+        if (numBolts == null || numBolts <= 0) return refusedEccentric(input)
+
         codeNotes.add(CodeReference.ECP.STEEL_BASE_PLATE)
         codeNotes.add("التصميم حسب AISC 360-16 الفصل 14 و ECP 205 - قاعدة غير مركزية")
         codeNotes.add("طريقة التصميم: LRFD")
@@ -543,19 +644,12 @@ class SteelBasePlateDesign {
         val My_Nmm = input.Muy * 1e6  // kN.m → N.mm
         val Mu_Nmm = sqrt(Mx_Nmm.pow(2) + My_Nmm.pow(2)) // العزم المحصلة
 
-        // ==================== 2.2 تحديد عدد البراغي حسب حجم العزوم ====================
-        // 4 براغي للعزوم الصغيرة، 6 أو 8 للعزوم الكبيرة
+        // ==================== 2.2 عدد البراغي ====================
+        // C-xxx: the count is the engineer's input on this path too. It was inferred from the
+        // eccentricity (8 above 200 mm, 6 above 100 mm, otherwise 4), which put a number on the
+        // drawing that nobody chose and nothing designed.
         val e_total = if (input.Pu > 0.01) Mu_Nmm / Pu_N else 0.0
-        val numBolts = when {
-            e_total > 200.0 -> 8  // عزوم كبيرة جداً
-            e_total > 100.0 -> 6  // عزوم متوسطة
-            else -> 4             // عزوم صغيرة
-        }
-
-        codeNotes.add(String.format(
-            "الانحراف المركزي الكلي e = %.1f mm → عدد البراغي = %d",
-            e_total, numBolts
-        ))
+        codeNotes.add(String.format("الانحراف المركزي الكلي e = %.1f mm", e_total))
 
         // ==================== 2.3 حساب الأبعاد الأولية ====================
         // أبعاد أكبر للتعامل مع العزوم
@@ -754,6 +848,9 @@ class SteelBasePlateDesign {
         InputGuard.positive("fpc", input.fpc)
         InputGuard.positive("dc", input.dc)
 
+        val numBolts = input.numAnchorBolts
+        if (numBolts == null || numBolts <= 0) return refusedPocket(input)
+
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
@@ -791,7 +888,7 @@ class SteelBasePlateDesign {
         // طول الجيب يعتمد على عدد البراغي وتباعدها
         val boltSpacing = input.boltDiameter * BOLT_SPACING_FACTOR
         val pocketLength = if (boltSpacing > 0) {
-            input.boltDiameter + 2 * 75.0 + (4 - 1) * boltSpacing
+            input.boltDiameter + 2 * 75.0 + (numBolts - 1) * boltSpacing
         } else {
             pocketWidth
         }
@@ -826,7 +923,7 @@ class SteelBasePlateDesign {
             dc = input.dc,
             boltGrade = input.boltGrade,
             boltDiameter = input.boltDiameter,
-            numBolts = 4,
+            numBolts = numBolts,
             isHookedBolt = true,
             code = code
         )

@@ -2203,6 +2203,7 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
     val basePlateTypes = listOf(stringResource(R.string.steel_baseplate_concentric), stringResource(R.string.steel_baseplate_eccentric), stringResource(R.string.steel_baseplate_pocket))
     var expandedBoltGrade by remember { mutableStateOf(false) }
     var selectedBoltGrade by remember { mutableStateOf("4.6") }
+    var anchorBoltCount by remember { mutableStateOf("") }
     var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
     var bpResult by remember { mutableStateOf<Any?>(null) }
 
@@ -2281,6 +2282,21 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SteelInputField(a2OverA1, "A2/A1", { a2OverA1 = it }, Modifier.weight(1f))
                     }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SteelInputField(
+                            anchorBoltCount,
+                            stringResource(R.string.steel_bolt_count) + " *",
+                            { anchorBoltCount = it },
+                            Modifier.weight(1f)
+                        )
+                    }
+                    if (anchorBoltCount.trim().toIntOrNull() == null) {
+                        AppText(
+                            stringResource(R.string.steel_bolt_count_required),
+                            fontSize = AppFontSize.Caption,
+                            color = Color(0xFFF57C00)
+                        )
+                    }
 
                     AppText(stringResource(R.string.steel_anchor_bolt_grade), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Medium)
                     ExposedDropdownMenuBox(
@@ -2331,6 +2347,7 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
                             dc = dc.toDoubleOrNull() ?: 300.0,
                             Fy = fy.toDoubleOrNull() ?: 250.0,
                             fpc = fpc.toDoubleOrNull() ?: 25.0,
+                            numAnchorBolts = anchorBoltCount.trim().toIntOrNull(),
                             a2OverA1 = a2OverA1.toDoubleOrNull() ?: 2.0,
                             boltGrade = boltGrade
                         )
@@ -2347,6 +2364,7 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
                             dc = dc.toDoubleOrNull() ?: 300.0,
                             Fy = fy.toDoubleOrNull() ?: 250.0,
                             fpc = fpc.toDoubleOrNull() ?: 25.0,
+                            numAnchorBolts = anchorBoltCount.trim().toIntOrNull(),
                             a2OverA1 = a2OverA1.toDoubleOrNull() ?: 2.0,
                             boltGrade = boltGrade
                         )
@@ -2363,6 +2381,7 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
                             dc = dc.toDoubleOrNull() ?: 300.0,
                             Fy = fy.toDoubleOrNull() ?: 250.0,
                             fpc = fpc.toDoubleOrNull() ?: 25.0,
+                            numAnchorBolts = anchorBoltCount.trim().toIntOrNull(),
                             boltGrade = boltGrade
                         )
                         bpResult = designer.designPocketBasePlate(input, selectedCode)
@@ -2401,6 +2420,27 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
     }
 }
 
+// ===================== Refused: no anchor bolt count =====================
+
+@Composable
+private fun BasePlateRefusalCard(warnings: List<String>) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF3E0)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            AppText(
+                stringResource(R.string.steel_bolt_count),
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFFF57C00)
+            )
+            warnings.forEach { warning ->
+                AppTextBlock(warning, fontSize = AppFontSize.Caption, color = Color(0xFFF57C00))
+            }
+        }
+    }
+}
+
 // ===================== Concentric Base Plate Result Card =====================
 
 @Composable
@@ -2413,6 +2453,10 @@ private fun BasePlateConcentricResultCard(
     dc: String,
     selectedCode: DesignCode
 ) {
+    if (res.refused) {
+        BasePlateRefusalCard(res.warnings)
+        return
+    }
     val urColor = if (res.utilizationRatio <= 1.0) Color(0xFFEF6C00) else Color.Red
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)),
@@ -2490,6 +2534,10 @@ private fun BasePlateEccentricResultCard(
     dc: String,
     selectedCode: DesignCode
 ) {
+    if (res.refused) {
+        BasePlateRefusalCard(res.warnings)
+        return
+    }
     val urColor = if (res.utilizationRatio <= 1.0) Color(0xFFEF6C00) else Color.Red
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)),
@@ -2581,6 +2629,10 @@ private fun BasePlatePocketResultCard(
     dc: String,
     selectedCode: DesignCode
 ) {
+    if (res.refused) {
+        BasePlateRefusalCard(res.warnings)
+        return
+    }
     val urColor = if (res.utilizationRatio <= 1.0) Color(0xFFEF6C00) else Color.Red
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)),
