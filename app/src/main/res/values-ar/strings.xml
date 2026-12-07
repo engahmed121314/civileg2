@@ -2949,6 +2949,9 @@
     <string name="lbl_steel_indicative">الحديد (نسبة تقريبية، ليست أسياخًا مصممة)</string>
     <string name="tank_steel_schedule_total" formatted="false">الحديد، إجمالي جدول القص والثني</string>
     <string name="tank_steel_estimate_retired" formatted="false">تقدير المحرك، لم يعد هو الكمية</string>
+    <string name="tank_steel_takeoff_walls_only" formatted="false">الحديد، حصر أسياخ الحائط (قاعدة الخزان الدائري بلا جدول)</string>
+    <string name="tank_concrete_members_note" formatted="false">الخرسانة من العناصر: القاعدة والحوائط والسقف إن وجد؛ تقاطع الحوائط محسوب مرة واحدة</string>
+    <string name="tank_concrete_roof" formatted="false">بلاطة السقف (خزان مغطى، بسماكة القاعدة)</string>
     <string name="slab_bbs_title">جدول ثني حديد البلاطة</string>
     <string name="slab_support_condition">نظام الارتكاز (ECP 203-2025 جدول 4-10 والبند 6-2-1-2-1)</string>
     <string name="slab_sup_unspec">غير محدد</string>
