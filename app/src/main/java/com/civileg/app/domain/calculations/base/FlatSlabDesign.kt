@@ -172,3 +172,19 @@ interface FlatSlabDesign {
     fun getCodeName(): String
     fun getFactoredLoad(deadLoad: Double, liveLoad: Double): Double
 }
+
+/**
+ * The flat slab steel quantity this app issues: the bar schedule total, and nothing else. The engine value
+ * steelWeightPerPanel is an upper bound and is never printed as a quantity - the BOQ, the card and the report all
+ * read the schedule, and when no schedule can be issued for the code or the input they print that instead.
+ */
+object FlatSlabSteelBasis {
+    /** A schedule was issued: this is what its total is and what it leaves out. */
+    val SCHEDULE_NOTE: String = "bar schedule total (ECP 203-2025 Figure 7-4-b lengths; bars over 12 m stock " +
+        "spliced with lap = 1.3 lb; no hooks or edge anchorage)"
+    /** No schedule for this code or input: no quantity is printed. */
+    val NONE_NOTE: String = "no bar schedule for this code or input; no steel quantity is issued (the engine upper " +
+        "bound is not used)"
+    /** The sentence that matches the figure: the schedule total, or the fact that there is none. */
+    fun note(scheduleSteelKg: Double?): String = if (scheduleSteelKg != null) SCHEDULE_NOTE else NONE_NOTE
+}

@@ -40,11 +40,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.R
+import com.civileg.app.domain.calculations.base.BeamSteelBasis
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.calculations.beam.BeamNoteArabic
 import com.civileg.app.domain.calculations.utils.BbsGenerator
 import com.civileg.app.viewmodel.BeamViewModel
 import com.civileg.app.ui.compose.components.common.BbsTableCard
+import com.civileg.app.ui.compose.components.common.SteelBasisNote
 import com.civileg.app.ui.compose.components.common.BoqTableCard
 import com.civileg.app.domain.calculations.utils.BoqEstimator
 import com.civileg.app.ui.compose.components.drawings.beamDrawingSummary
@@ -696,6 +698,7 @@ private fun BeamResultCard(result: CalculatorEngine.BeamResult) {
             ResultRow(stringResource(R.string.beam_allowable_deflection), "${"%.2f".format(result.allowableDeflection)} mm")
             ResultRow(stringResource(R.string.lbl_concrete_volume), "${"%.3f".format(result.concreteVolume)} m³")
             ResultRow(stringResource(R.string.beam_steel_weight), "${"%.1f".format(result.steelWeight)} kg")
+            SteelBasisNote(BeamSteelBasis.NOTE, R.string.beam_steel_basis)
             
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f))
             result.safetyChecks.forEach { check ->

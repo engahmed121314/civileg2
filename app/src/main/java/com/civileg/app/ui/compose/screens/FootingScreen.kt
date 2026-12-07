@@ -38,6 +38,8 @@ import com.civileg.app.R
 import androidx.compose.ui.res.stringResource
 import com.civileg.app.viewmodel.FootingViewModel
 import com.civileg.app.ui.compose.components.common.BbsTableCard
+import com.civileg.app.ui.compose.components.common.SteelBasisNote
+import com.civileg.app.domain.calculations.base.FootingSteelBasis
 import com.civileg.app.ui.compose.components.common.BoqTableCard
 import com.civileg.app.domain.calculations.utils.BoqEstimator
 import com.civileg.app.ui.compose.components.drawings.footingDrawingSummary
@@ -528,6 +530,7 @@ fun FootingScreen(
                             ResultRow(stringResource(R.string.footing_thickness_label2), "${res.thickness.toInt()} mm")
                             ResultRow(stringResource(R.string.column_concrete_vol), "${"%.2f".format(res.concreteVolume)} m³")
                             ResultRow(stringResource(R.string.column_steel_weight), "${"%.2f".format(res.steelWeight)} kg")
+                            SteelBasisNote(FootingSteelBasis.NOTE, R.string.footing_steel_basis)
                             ResultRow(stringResource(R.string.footing_allowable_pressure), "${"%.1f".format(res.allowablePressure)} kN/m²")
                             ResultRow(stringResource(R.string.column_estimated_cost), "Unavailable (no price basis)")
                             if (selectedType == CalculatorEngine.FootingType.COMBINED) {

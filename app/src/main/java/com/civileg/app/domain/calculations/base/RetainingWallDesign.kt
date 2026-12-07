@@ -84,3 +84,19 @@ interface RetainingWallDesign {
         fun formatRebar(count: Int, dia: Int): String = "${count}\u03A6${dia}"
     }
 }
+
+/**
+ * The retaining wall steel quantity this app issues, which has exactly two states, both decided where the row is
+ * built: the bar schedule total for the whole wall when a schedule could be built, otherwise the stem main bars per
+ * metre run times the wall length. The second is an estimate and is not the schedule total.
+ */
+object RetainingWallSteelBasis {
+    /** A schedule was built: the figure is its whole-wall total. */
+    val SCHEDULE_NOTE: String = "bar schedule total for the whole wall (designed bars from that schedule), not a " +
+        "designed-bar area product"
+    /** No schedule: the figure is the per-metre stem estimate times the wall length. */
+    val ESTIMATE_NOTE: String = "stem main bars per metre run x wall length, not the bar schedule total (no schedule " +
+        "could be built for this wall)"
+    /** The sentence that matches the figure that is printed. */
+    fun note(scheduleSteelKg: Double?): String = if (scheduleSteelKg != null) SCHEDULE_NOTE else ESTIMATE_NOTE
+}

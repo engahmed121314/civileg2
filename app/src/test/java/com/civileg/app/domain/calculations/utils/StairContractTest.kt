@@ -227,7 +227,8 @@ class StairContractTest {
         assertEquals(r.stairWidthMm - 2 * 25.0, row3.totalLengthPerBar, 0.05)
         // The quantity row stays the net flight figure, which is not the schedule total.
         val steel = BoqEstimator.stairRows(r, r.stairWidthMm / 1000.0, "ST1")[1]
-        assertTrue(steel.description.contains("Net flight steel only"))
+        assertTrue(steel.description.contains("net flight bars only"))
+        assertTrue(steel.description.contains("no stair bar schedule is issued"))
         assertEquals(r.quantityReview!!.netFlightSteelKg, steel.quantity, 1e-8)
     }
     @Test fun persistedResultRetainsGeometryAndPartialQuantityScope() {

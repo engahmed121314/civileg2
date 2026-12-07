@@ -30,6 +30,17 @@ class MasterBbsViewModel @Inject constructor(
     private val _beamsWithoutSchedule = MutableLiveData(0)
     val beamsWithoutSchedule: LiveData<Int> = _beamsWithoutSchedule
 
+    /**
+     * Saved column designs whose schedule is issued without a lap splice.
+     *
+     * A column's lap needs the fcu and fy it was designed with, and the live saver writes both into Design.inputData
+     * (db/DesignRepository.saveColumnDesign takes them from the column page's snapshot). A row saved before those keys
+     * existed carries neither, so [BbsGenerator.generateColumnBbs] issues no lap for it and this count is what the screen
+     * reports. No strength is ever defaulted here: a lap from a strength nobody chose is the defect this series removes.
+     */
+    private val _columnsWithoutLap = MutableLiveData(0)
+    val columnsWithoutLap: LiveData<Int> = _columnsWithoutLap
+
     /** Saved designs of any kind in the project. */
     private val _designCount = MutableLiveData(0)
     val designCount: LiveData<Int> = _designCount
@@ -54,6 +65,7 @@ class MasterBbsViewModel @Inject constructor(
                     _beamsWithoutSchedule.value = designs.count { it.type == DesignType.BEAM }
                 }
                 val allEntries = mutableListOf<List<BbsEntry>>()
+                var columnsWithoutLap = 0
                 
                 designs.forEach { design ->
                     try {
@@ -64,7 +76,11 @@ class MasterBbsViewModel @Inject constructor(
                             }
                             DesignType.COLUMN -> {
                                 val res = gson.fromJson(design.results, CalculatorEngine.ColumnResult::class.java)
-                                BbsGenerator.generateColumnBbs(design.name, res)
+                                // The strengths the column was designed with, so its lap is the app's lap length and
+                                // not a constant. A row that does not carry them issues no lap and is counted below.
+                                val (fcu, fy) = savedStrengths(design.inputData)
+                                if (!BbsGenerator.columnLapIssued(fcu, fy)) columnsWithoutLap++
+                                BbsGenerator.generateColumnBbs(design.name, res, fcuMpa = fcu, fyMpa = fy)
                             }
                             DesignType.FOOTING -> {
                                 val res = gson.fromJson(design.results, CalculatorEngine.FootingResult::class.java)
@@ -82,6 +98,7 @@ class MasterBbsViewModel @Inject constructor(
                 val combined = BbsGenerator.combineProjectBbs(allEntries)
                 withContext(Dispatchers.Main) {
                     _bbsEntries.value = combined
+                    _columnsWithoutLap.value = columnsWithoutLap
                 }
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {
@@ -92,4 +109,16 @@ class MasterBbsViewModel @Inject constructor(
             }
         }
     }
+
+    /**
+     * The fcu and fy a saved column was designed with, read from Design.inputData, which
+     * db/DesignRepository.saveColumnDesign writes from the column page. Null when the row predates those keys: the
+     * schedule then issues no lap rather than taking a strength nobody chose.
+     */
+    private fun savedStrengths(inputData: String): Pair<Double?, Double?> = runCatching {
+        val o = com.google.gson.JsonParser.parseString(inputData).asJsonObject
+        val fcu = o.get("fcu")?.takeIf { !it.isJsonNull }?.asDouble?.takeIf { it > 0.0 }
+        val fy = o.get("fy")?.takeIf { !it.isJsonNull }?.asDouble?.takeIf { it > 0.0 }
+        fcu to fy
+    }.getOrDefault(null to null)
 }

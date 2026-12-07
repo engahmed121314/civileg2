@@ -35,6 +35,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.R
 import com.civileg.app.ui.compose.components.common.BbsTableCard
 import com.civileg.app.ui.compose.components.common.BoqTableCard
+import com.civileg.app.ui.compose.components.common.SteelBasisNote
+import com.civileg.app.domain.calculations.base.StrapFootingSteelBasis
 import com.civileg.app.domain.calculations.utils.BoqEstimator
 import com.civileg.app.ui.compose.components.common.CalculationStepsCard
 import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
@@ -474,6 +476,7 @@ fun StrapFootingResultCard(res: CalculatorEngine.StrapFootingResult) {
             ResultRow(stringResource(R.string.lbl_utilization), "${"%.1f".format(res.utilizationRatio * 100)}%")
             ResultRow(stringResource(R.string.lbl_concrete_volume), "${"%.3f".format(res.concreteVolume)} m³")
             ResultRow(stringResource(R.string.lbl_steel_weight), "${"%.1f".format(res.steelWeight)} kg")
+            SteelBasisNote(StrapFootingSteelBasis.NOTE, R.string.strap_steel_basis)
             
             if (!res.isSafe) {
                 AppText(stringResource(R.string.strap_design_unsafe), color = Color.Red, fontWeight = FontWeight.Bold)

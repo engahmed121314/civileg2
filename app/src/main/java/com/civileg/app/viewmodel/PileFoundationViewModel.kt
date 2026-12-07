@@ -244,7 +244,7 @@ class PileFoundationViewModel @Inject constructor(
                     "Lateral Capacity (per pile)" to "${"%.1f".format(res.lateralCapacity)} kN",
                     "Cap Size" to "${cap.capWidth.toInt()}×${cap.capLength.toInt()}×${cap.capThickness.toInt()} mm",
                     "Cap Concrete" to "${"%.2f".format(cap.concreteVolume)} m³",
-                    "Cap Steel" to "${"%.1f".format(cap.steelWeight)} kg",
+                    "Cap Steel (${com.civileg.app.domain.calculations.base.PileSteelBasis.CAP_NOTE})" to "${"%.1f".format(cap.steelWeight)} kg",
                     "Pile Rebar" to reinf.barString,
                     "Warnings" to (if (res.warnings.isEmpty()) "none" else res.warnings.joinToString("; "))
                 )

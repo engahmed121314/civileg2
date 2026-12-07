@@ -238,6 +238,9 @@ class FlatSlabViewModel @Inject constructor(
                     }   // the app names the code family; no edition is claimed beyond what each cited check states
                 )
 
+                // The schedule total, the same figure the BOQ row prints: the engine value is an upper bound and is not reported.
+                val scheduleSteelKg = if (lastCode == DesignCode.ECP)
+                    com.civileg.app.domain.calculations.utils.FlatSlabDetailing.scheduleSteelKg(res, input.lx, input.ly, input.clearCover, input.columnWidth, input.columnDepth, lapContext(input)) else null
                 val resultsMap = mapOf(
                     "MoX" to "${"%.1f".format(res.panelMomentX)} kN.m",
                     "MoY" to "${"%.1f".format(res.panelMomentY)} kN.m",
@@ -249,7 +252,7 @@ class FlatSlabViewModel @Inject constructor(
                     "Punching Vc (concrete only)" to "${"%.1f".format(res.punchingShearVc)} kN",
                     "Deflection" to "${"%.2f".format(res.deflection)} mm",
                     "Concrete Vol" to "${"%.3f".format(res.concreteVolumePerPanel)} m³",
-                    "Steel Wt (upper bound)" to "${"%.1f".format(res.steelWeightPerPanel)} kg",
+                    "Steel Wt (${com.civileg.app.domain.calculations.base.FlatSlabSteelBasis.note(scheduleSteelKg)})" to (scheduleSteelKg?.let { "${"%.1f".format(it)} kg" } ?: "not issued"),
                     // Same label as the on-screen gauge and the same value the engine computed once; the engine's own
                     // basis phrase follows verbatim, so the report cannot print a "utilisation" that divides
                     // something else, nor call a check governing when another check was not assessed.

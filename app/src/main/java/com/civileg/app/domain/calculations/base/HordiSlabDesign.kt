@@ -38,3 +38,32 @@ interface HordiSlabDesign {
         loadingApplicability: DeflectionLoadingApplicability = DeflectionLoadingApplicability.UNDECLARED
     ): SlabDesignResult
 }
+
+/**
+ * The hordi slab steel quantities this app issues, and what each one covers. Every one of them is a strip or partial
+ * figure, never a panel or member total: the concrete row beside them is a 1 m periodic strip over the net ribs and
+ * topping, a different basis, so a steel row and the concrete row are not addends of one another. A reader who prices
+ * a building from a per-metre figure is wrong by the number of ribs, so each sentence says which bars and which strip.
+ */
+object HordiSlabSteelBasis {
+    /** Partial panel bottom bars, taken from that partial panel's own schedule. */
+    val PARTIAL_PANEL_NOTE: String = "bottom straight bars of ONE PARTIAL PANEL at their developed lengths, from that " +
+        "partial panel schedule; no other steel is included, and the concrete row is a 1 m periodic strip on a " +
+        "different basis"
+    /** Main bar bodies of a single rib. */
+    val ONE_RIB_NOTE: String = "main straight bar bodies of ONE RIB ONLY (no distribution, topping or other steel): " +
+        "an incomplete steel take-off, not a panel or member quantity, and the concrete row is a 1 m periodic strip " +
+        "on a different basis"
+    /** No schedule for this design: no steel figure is issued. */
+    val NONE_NOTE: String = "no steel quantity is issued (no bar schedule for this design); the concrete row is a " +
+        "1 m periodic strip on a different basis"
+    /** A per-metre strip figure supplied by the caller. */
+    val STRIP_NOTE: String = "steel per 1 m width of the strip, not a panel or member total (the concrete row is the " +
+        "same strip)"
+    /** The sentence that matches the figure that is actually printed. */
+    fun note(partialPanelKg: Double?, oneRibKg: Double?): String = when {
+        partialPanelKg != null -> PARTIAL_PANEL_NOTE
+        oneRibKg != null -> ONE_RIB_NOTE
+        else -> NONE_NOTE
+    }
+}

@@ -229,7 +229,7 @@ class CombinedFootingViewModel @Inject constructor(
                         "Punching Col 1" to if (ecpRes.punchingCol1Safe) "PASS" else "FAIL",
                         "Punching Col 2" to if (ecpRes.punchingCol2Safe) "PASS" else "FAIL",
                         "Concrete Volume" to "${"%.2f".format(ecpRes.concreteVolume)} m³",
-                        "Steel Weight" to "${"%.1f".format(ecpRes.steelWeight)} kg",
+                        "Steel Weight" to "${"%.1f".format(ecpRes.steelWeight)} kg - ${com.civileg.app.domain.calculations.base.CombinedFootingSteelBasis.NOTE}",
                         "Is Safe" to if (ecpRes.isSafe) "YES" else "NO"
                     ) + (if (ecpRes.assessmentIncomplete.isNotEmpty()) mapOf("Not assessed" to ecpRes.assessmentIncomplete.joinToString("; ")) else emptyMap())
                 } else {
@@ -355,6 +355,11 @@ class CombinedFootingViewModel @Inject constructor(
                         runCatching {
                             com.civileg.app.domain.calculations.utils.BbsGenerator.generateCombinedFootingBbs("CF1", r)
                         }.getOrDefault(emptyList())
+                    } ?: emptyList(),
+                    // A bar group the design holds no count and diameter for is printed here, so the PDF never shows a
+                    // shorter schedule with no reason beside it.
+                    bbsNotes = eR?.let {
+                        com.civileg.app.domain.calculations.utils.BbsGenerator.combinedFootingBbsWithheld(it)
                     } ?: emptyList(),
                     boqRows = eR?.let { r ->
                         com.civileg.app.domain.calculations.utils.BoqEstimator.combinedFootingRows(r, "CF1", excavationDepthM, workingSpaceM, blindingThicknessM)

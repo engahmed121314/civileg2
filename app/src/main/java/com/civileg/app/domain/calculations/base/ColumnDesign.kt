@@ -57,3 +57,14 @@ interface ColumnDesign {
      */
     fun getMinCover(): Double = 40.0
 }
+
+/**
+ * The column steel quantity this app issues: the provided bar area x the clear height, plus the ties at their
+ * designed spacing and perimeter. It is a take-off from the designed bars, net of laps and hooks, and no column
+ * bar schedule is issued, so it is not a schedule total.
+ */
+object ColumnSteelBasis {
+    /** The sentence the page, the BOQ row and the report print beside the number, so the basis travels with it. */
+    val NOTE: String = "designed bars x clear height plus ties, no laps or hooks, not a take-off from the bar " +
+        "schedule (the column bar schedule is issued separately and is a different figure)"
+}

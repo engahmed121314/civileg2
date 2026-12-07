@@ -26,17 +26,16 @@ object BoqEstimator {
         val formwork = result.span * (2 * result.depth + result.width) / 1000.0
         return listOf(
             item(1, "Concrete - $mark", "m3", result.concreteVolume),
-            item(2, "Reinforcement steel (rough estimate, not for procurement: no hooks, anchorage, laps or bends; uniform stirrups; full-span top steel) - $mark", "kg", result.steelWeight),
+            item(2, "Reinforcement steel - $mark (${com.civileg.app.domain.calculations.base.BeamSteelBasis.NOTE})", "kg", result.steelWeight),
             item(3, "Formwork - $mark (sides + soffit)", "m2", formwork)
         )
     }
 
-    fun columnRows(result: ColumnResult, heightM: Double, mark: String = "Column",
-        designedBasis: String = "designed bars"): List<BoqRow> {
+    fun columnRows(result: ColumnResult, heightM: Double, mark: String = "Column"): List<BoqRow> {
         val formwork = 2 * (result.width + result.depth) * heightM / 1000.0
         return listOf(
             item(1, "Concrete - $mark", "m3", result.concreteVolume),
-            item(2, "Reinforcement steel - $mark ($designedBasis)", "kg", result.steelWeight),
+            item(2, "Reinforcement steel - $mark (${com.civileg.app.domain.calculations.base.ColumnSteelBasis.NOTE})", "kg", result.steelWeight),
             item(3, "Formwork - $mark (four faces)", "m2", formwork)
         )
     }
@@ -46,13 +45,12 @@ object BoqEstimator {
         mark: String = "Footing",
         excavationDepthM: Double = 0.0,
         workingSpaceM: Double = 0.5,
-        blindingThicknessM: Double = 0.0,
-        designedBasis: String = "designed bars"
+        blindingThicknessM: Double = 0.0
     ): List<BoqRow> {
         val formwork = 2 * (result.width + result.length) * result.thickness / 1_000_000.0
         val rows = mutableListOf(
             item(1, "Concrete - $mark", "m3", result.concreteVolume),
-            item(2, "Reinforcement steel - $mark ($designedBasis)", "kg", result.steelWeight),
+            item(2, "Reinforcement steel - $mark (${com.civileg.app.domain.calculations.base.FootingSteelBasis.NOTE})", "kg", result.steelWeight),
             item(3, "Formwork - $mark (perimeter)", "m2", formwork)
         )
         if (blindingThicknessM > 0.0) {
@@ -72,12 +70,16 @@ object BoqEstimator {
         result: SlabResult,
         lxM: Double,
         lyM: Double,
-        mark: String = "Slab",
-        designedBasis: String = "designed bars"
+        mark: String = "Slab"
     ): List<BoqRow> {
+        // A waffle result carries no steel weight at all - the engine leaves it at 0 - and 0 kg on a priced row reads as a
+        // take-off. The row says no quantity is issued instead of printing a number nothing backs.
         return listOf(
             item(1, "Concrete - $mark", "m3", result.concreteVolume),
-            item(2, "Reinforcement steel - $mark ($designedBasis)", "kg", result.steelWeight),
+            if (result.type == SlabType.WAFFLE)
+                item(2, "Reinforcement steel - $mark: NOT AVAILABLE (${com.civileg.app.domain.calculations.base.SlabSteelBasis.NOTE_NONE})", "n/a", 0.0)
+            else
+                item(2, "Reinforcement steel - $mark (${com.civileg.app.domain.calculations.base.SlabSteelBasis.NOTE})", "kg", result.steelWeight),
             item(3, "Formwork - $mark (soffit)", "m2", lxM * lyM)
         )
     }
@@ -95,7 +97,7 @@ object BoqEstimator {
         val inclinedLengthM = sqrt(runM * runM + riseM * riseM)
         return listOf(
             item(1, "Concrete - $mark", "m3", result.concreteVolume),
-            item(2, "Net flight steel only - $mark (excludes anchorage, bends, laps, top and landing steel)", "kg", result.quantityReview?.netFlightSteelKg ?: result.steelWeight),
+            item(2, "Reinforcement steel - $mark (${com.civileg.app.domain.calculations.base.StairSteelBasis.NOTE})", "kg", result.quantityReview?.netFlightSteelKg ?: result.steelWeight),
             item(3, "Formwork - $mark (inclined soffit)", "m2", inclinedLengthM * widthM)
         )
     }
@@ -117,7 +119,7 @@ object BoqEstimator {
     ): List<BoqRow> {
         val rows = mutableListOf(
             item(1, "Concrete - $mark", "m3", result.concreteVolume * wallLengthM),
-            item(2, "Reinforcement steel - $mark (${if (scheduleSteelKg != null) "designed bars from the bar schedule" else "stem main bars x length, not the bar schedule"})", "kg", scheduleSteelKg ?: (result.steelWeight * wallLengthM)),
+            item(2, "Reinforcement steel - $mark (${com.civileg.app.domain.calculations.base.RetainingWallSteelBasis.note(scheduleSteelKg)})", "kg", scheduleSteelKg ?: (result.steelWeight * wallLengthM)),
             item(3, "Formwork - $mark (both faces)", "m2", 2 * result.height * wallLengthM),
             item(4, "Formwork - $mark (base soffit)", "m2", result.baseWidth / 1000.0 * wallLengthM)
         )
@@ -135,15 +137,14 @@ object BoqEstimator {
         mark: String = "Combined footing",
         excavationDepthM: Double = 0.0,
         workingSpaceM: Double = 0.5,
-        blindingThicknessM: Double = 0.0,
-        designedBasis: String = "designed bars"
+        blindingThicknessM: Double = 0.0
     ): List<BoqRow> {
         val lengthM = result.footingLength
         val widthM = result.footingWidth
         val formwork = 2 * (lengthM + widthM) * result.footingThickness / 1000.0
         val rows = mutableListOf(
             item(1, "Concrete - $mark", "m3", result.concreteVolume),
-            item(2, "Reinforcement steel - $mark ($designedBasis)", "kg", result.steelWeight),
+            item(2, "Reinforcement steel - $mark (${com.civileg.app.domain.calculations.base.CombinedFootingSteelBasis.NOTE})", "kg", result.steelWeight),
             item(3, "Formwork - $mark (perimeter)", "m2", formwork)
         )
         if (blindingThicknessM > 0.0) {
@@ -174,7 +175,7 @@ object BoqEstimator {
         val cap = result.capResult
         val rows = mutableListOf(
             item(1, "Concrete - $mark (piles + cap)", "m3", pileConcrete + cap.concreteVolume),
-            item(2, "Reinforcement steel - $mark (net pile longitudinal + cap only; excludes ties, laps, hooks and development; not a bar schedule total)", "kg", pileSteel + cap.steelWeight),
+            item(2, "Reinforcement steel - $mark (${com.civileg.app.domain.calculations.base.PileSteelBasis.NOTE})", "kg", pileSteel + cap.steelWeight),
             item(3, "Formwork - $mark (pile shafts)", "m2", n * Math.PI * d * pileLengthMm / 1_000_000.0),
             item(4, "Formwork - cap sides", "m2", 2 * (cap.capWidth + cap.capLength) * cap.capThickness / 1_000_000.0)
         )
@@ -194,8 +195,7 @@ object BoqEstimator {
     fun strapFootingRows(
         result: StrapFootingResult,
         distanceM: Double,
-        mark: String = "Strap footing",
-        designedBasis: String = "designed bars"
+        mark: String = "Strap footing"
     ): List<BoqRow> {
         val f1 = result.footing1
         val f2 = result.footing2
@@ -204,7 +204,7 @@ object BoqEstimator {
         val strapFormwork = 2 * result.strapBeamDepth * distanceM / 1000.0
         return listOf(
             item(1, "Concrete - $mark", "m3", result.concreteVolume),
-            item(2, "Reinforcement steel - $mark ($designedBasis)", "kg", result.steelWeight),
+            item(2, "Reinforcement steel - $mark (${com.civileg.app.domain.calculations.base.StrapFootingSteelBasis.NOTE})", "kg", result.steelWeight),
             item(3, "Formwork - pads + strap sides", "m2", padFormwork + strapFormwork)
         )
     }
@@ -213,13 +213,12 @@ object BoqEstimator {
         result: WaffleSlabResult,
         lxM: Double,
         lyM: Double,
-        mark: String = "Waffle slab",
-        designedBasis: String = "designed bars"
+        mark: String = "Waffle slab"
     ): List<BoqRow> {
         if (!result.assessed) return emptyList()
         return listOf(
             item(1, "Concrete - $mark", "m3", result.concreteVolume),
-            item(2, "Reinforcement steel - $mark ($designedBasis)", "kg", result.steelWeight),
+            item(2, "Reinforcement steel - $mark: NOT AVAILABLE (${com.civileg.app.domain.calculations.base.SlabSteelBasis.NOTE_NONE})", "n/a", 0.0),
             item(3, "Formwork - $mark (soffit)", "m2", lxM * lyM)
         )
     }
@@ -250,7 +249,7 @@ object BoqEstimator {
         val pitArea = if (isCircular) Math.PI * (lengthM + 0.5) * (lengthM + 0.5) / 4.0 else (lengthM + 0.5) * (widthM + 0.5)
         val rows = mutableListOf(
             item(1, "Concrete - $mark", "m3", concreteVolumeM3),
-            item(2, "Reinforcement steel - $mark (indicative ratio, not designed bars)", "kg", steelWeightKg),
+            item(2, "Reinforcement steel - $mark (${com.civileg.app.domain.calculations.base.TankSteelBasis.NOTE})", "kg", steelWeightKg),
             item(3, "Formwork - $mark (walls)", "m2", wallFormArea),
             item(4, "Formwork - $mark (base)", "m2", baseArea)
         )
@@ -274,11 +273,15 @@ object BoqEstimator {
     ): List<BoqRow> = buildList {
         add(item(1, "Net ribs+topping concrete per 1 m periodic strip; excludes support/cross-rib zones", "m3",
             HordiReviewTakeoff.concreteM3(spanMm, totalMm, toppingMm, ribWidthMm, spacingMm)))
+        // One sentence per figure, from HordiSlabSteelBasis, so the strip basis cannot drift from the number. With no
+        // schedule at all the row says so instead of disappearing, which would read as steel being zero.
         if (partialPanelBottomWeightKg != null) {
             require(partialPanelBottomWeightKg.isFinite() && partialPanelBottomWeightKg >= 0)
-            add(item(2, "Partial PANEL bottom straight bars incl development; same as partial schedule; NOT same basis as concrete; other steel excluded", "kg", partialPanelBottomWeightKg))
-        } else mainBarBodiesWeightKg?.let {
-            add(item(2, "Main straight bar bodies for ONE RIB ONLY; NOT same basis as concrete; incomplete steel takeoff", "kg", it))
+            add(item(2, "Reinforcement steel (${com.civileg.app.domain.calculations.base.HordiSlabSteelBasis.PARTIAL_PANEL_NOTE})", "kg", partialPanelBottomWeightKg))
+        } else if (mainBarBodiesWeightKg != null) {
+            add(item(2, "Reinforcement steel (${com.civileg.app.domain.calculations.base.HordiSlabSteelBasis.ONE_RIB_NOTE})", "kg", mainBarBodiesWeightKg))
+        } else {
+            add(item(2, "Reinforcement steel: NOT AVAILABLE (${com.civileg.app.domain.calculations.base.HordiSlabSteelBasis.NONE_NOTE})", "n/a", 0.0))
         }
         add(item(size + 1, "Soffit plan area per 1 m strip; not a shuttering system takeoff", "m2", spanMm / 1000))
     }
@@ -287,10 +290,12 @@ object BoqEstimator {
         spanM: Double,
         totalThicknessM: Double,
         steelWeightKgPerMetre: Double,
-        mark: String = "Hordi slab"
+        mark: String = "Hordi slab",
+        /** The basis sentence for the figure, from HordiSlabSteelBasis: no default, so it cannot go unstated. */
+        steelBasis: String
     ): List<BoqRow> = listOf(
         item(1, "Concrete - $mark (per 1 m width)", "m3", spanM * totalThicknessM),
-        item(2, "Reinforcement steel - $mark (per 1 m width)", "kg", steelWeightKgPerMetre),
+        item(2, "Reinforcement steel - $mark (per 1 m width; $steelBasis)", "kg", steelWeightKgPerMetre),
         item(3, "Formwork - $mark soffit (per 1 m width)", "m2", spanM)
     )
 
@@ -312,9 +317,9 @@ object BoqEstimator {
         item(1, "Concrete - $mark", "m3", result.concreteVolumePerPanel),
         // The engine value steelWeightPerPanel is an upper bound and is never used. Steel is the bar-schedule total only.
         if (scheduleSteelKg != null)
-            item(2, "Reinforcement steel - $mark (bar schedule, ECP 203-2025 Figure 7-4-b lengths; bars over 12 m stock spliced with lap = 1.3 lb; no hooks or edge anchorage)", "kg", scheduleSteelKg)
+            item(2, "Reinforcement steel - $mark (${com.civileg.app.domain.calculations.base.FlatSlabSteelBasis.SCHEDULE_NOTE})", "kg", scheduleSteelKg)
         else
-            item(2, "Reinforcement steel - $mark: NOT AVAILABLE (no bar schedule for this code or input; engine upper bound not used)", "n/a", 0.0),
+            item(2, "Reinforcement steel - $mark: NOT AVAILABLE (${com.civileg.app.domain.calculations.base.FlatSlabSteelBasis.NONE_NOTE})", "n/a", 0.0),
         item(3, "Formwork - $mark (soffit)", "m2", lxM * lyM)
     )
 }

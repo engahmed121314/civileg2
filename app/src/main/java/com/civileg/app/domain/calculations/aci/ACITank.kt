@@ -39,7 +39,6 @@ class ACITank : TankDesign {
         // per the no-unsourced-values rule; this page is rebased on ACI 318-14 = SBC 304-CR-18 (on hand).
         // Wall minima: Table 11.6.1 (printed) on gross area; base slab: Table 7.6.1.1 (printed).
         private const val FLUID_LOAD_FACTOR = 1.4  // SBC 304/ACI 318-14 §5.3.7(a) (printed): F alone or with D
-        private const val DEFAULT_STEEL_RATIO_KG_M3 = 120.0
     }
 
     override fun calculateTank(
@@ -115,7 +114,7 @@ class ACITank : TankDesign {
         }
         val baseArea = L * B * baseThicknessM
         val concreteVolume = wallArea + baseArea
-        val steelWeightKgPerM3 = DEFAULT_STEEL_RATIO_KG_M3
+        val steelWeightKgPerM3 = TankSteelBasis.KG_PER_M3 // the one home of the ratio (base/TankDesign.kt)
         val steelWeight = concreteVolume * steelWeightKgPerM3
         val cost = 0.0  // not priced: no verified unit rates; a cost exists only from user-entered prices
 

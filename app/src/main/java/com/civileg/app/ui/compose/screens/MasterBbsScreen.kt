@@ -40,6 +40,7 @@ fun MasterBbsScreen(
     val allEntries by viewModel.bbsEntries.observeAsState(emptyList())
     val isLoading by viewModel.isLoading.observeAsState(false)
     val beamsWithoutSchedule by viewModel.beamsWithoutSchedule.observeAsState(0)
+    val columnsWithoutLap by viewModel.columnsWithoutLap.observeAsState(0)
     val designCount by viewModel.designCount.observeAsState(0)
     val errorMessage by viewModel.errorMessage.observeAsState()
 
@@ -92,6 +93,17 @@ fun MasterBbsScreen(
                             Column(modifier = Modifier.padding(16.dp)) {
                                 AppText(stringResource(R.string.beam_bbs_unavailable_title), fontWeight = FontWeight.Bold)
                                 AppText(stringResource(R.string.beam_bbs_unavailable_body), style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                }
+
+                if (columnsWithoutLap > 0) {
+                    item {
+                        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f))) {
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                AppText(stringResource(R.string.column_bbs_lap_not_issued_title), fontWeight = FontWeight.Bold)
+                                AppText(stringResource(R.string.column_bbs_lap_not_issued_body), style = MaterialTheme.typography.bodySmall)
                             }
                         }
                     }

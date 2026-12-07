@@ -61,7 +61,7 @@ class PlanQuantities(private val engine: CalculatorEngine) {
                     val res = colCache.getOrPut(t.id) { runCatching { designColumn(t) } }
                     res.onFailure { addFailure(failures, t.name, it) }
                     val r = res.getOrNull() ?: continue
-                    val entries = runCatching { BbsGenerator.generateColumnBbs(mark, r, t.clearHeightMm) }
+                    val entries = runCatching { BbsGenerator.generateColumnBbs(mark, r, t.clearHeightMm, fcuMpa = t.fcuMpa, fyMpa = t.fyMpa) }
                         .onFailure { addFailure(failures, t.name, it) }.getOrNull() ?: continue
                     val boq = BoqEstimator.columnRows(r, t.clearHeightMm / 1000.0, mark)
                     bbs += entries
