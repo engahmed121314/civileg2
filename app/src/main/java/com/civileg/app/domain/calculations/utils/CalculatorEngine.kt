@@ -1030,21 +1030,20 @@ class CalculatorEngine @Inject constructor(
         InputGuard.nonNegative("purlinSpacing", inputs.purlinSpacing)
 
         // Dead and live factors by code. ECP uses 1.4D + 1.6L and ACI 1.2D + 1.6L. SBC Table 5.3.1 gives
-        // 1.4D + 1.7L as equation (5.3.1b); 1.2D + 1.6L is footnote 1's exception, allowed only under an approved
-        // special inspection professional, so it is a switch and it is off unless it is asked for. Before this the
-        // frame was factored 1.2D + 1.6L whatever code was selected, and nothing on the page said so.
-        val sbcSpecialInspection = inputs.sbcSpecialInspection
+        // 1.4D + 1.7L as equation (5.3.1b); 1.2D + 1.6L is footnote 1's exception, and that footnote permits it
+        // only where a special inspection professional is employed and approved by the authority having
+        // jurisdiction. This page has no input for that condition, so the exception is not offered and SBC is
+        // factored 1.4D + 1.7L always. Before this the frame was factored 1.2D + 1.6L whatever code was selected,
+        // and nothing on the page said so.
         val (gammaD, gammaL) = when (inputs.code) {
             DesignCode.ECP -> 1.4 to 1.6
             DesignCode.ACI -> 1.2 to 1.6
-            DesignCode.SBC -> if (sbcSpecialInspection) 1.2 to 1.6 else 1.4 to 1.7
+            DesignCode.SBC -> 1.4 to 1.7
         }
         val combinationBasis = when (inputs.code) {
             DesignCode.ECP -> "ECP dead and live factors"
             DesignCode.ACI -> "ACI dead and live factors"
-            DesignCode.SBC -> if (sbcSpecialInspection)
-                "SBC footnote 1 to Table 5.3.1, permitted where a special inspection professional is employed and approved"
-            else "SBC load combination 5.3.1(b)"
+            DesignCode.SBC -> "SBC load combination 5.3.1(b)"
         }
 
         val span = inputs.span
@@ -2026,11 +2025,7 @@ class CalculatorEngine @Inject constructor(
         width: Double, height: Double, span: Double, fcu: Double, fy: Double,
         deadLoad: Double, liveLoad: Double, preferredDiameter: Int, code: DesignCode,
         supportType: SupportType = SupportType.HINGED_HINGED, customMoment: Double? = null, customShear: Double? = null,
-        autoIncludeSelfWeight: Boolean = true,
-        // SBC takes its dead+live factors from Table 5.3.1 equation (5.3.1b), 1.4D + 1.7L. Footnote 1 to that
-        // table permits 1.2D + 1.6L only where a special inspection professional is employed and approved by the
-        // authority having jurisdiction, so the exception is a switch and it is off unless it is asked for.
-        sbcSpecialInspection: Boolean = false
+        autoIncludeSelfWeight: Boolean = true
     ): BeamResult {
         InputGuard.positive("width", width)
         InputGuard.positive("height", height)
@@ -2049,20 +2044,15 @@ class CalculatorEngine @Inject constructor(
         val wu = when (code) {
             DesignCode.ECP -> 1.4 * wDl + 1.6 * wLl
             DesignCode.ACI -> 1.2 * wDl + 1.6 * wLl
-            // SBC 304-CR-18 Table 5.3.1: (5.3.1b) is 1.4D + 1.7L, and 1.2D + 1.6L is the exception footnote 1
-            // allows only under an approved special inspection professional.
-            DesignCode.SBC -> if (sbcSpecialInspection) 1.2 * wDl + 1.6 * wLl else 1.4 * wDl + 1.7 * wLl
+            // SBC 304-CR-18 Table 5.3.1: (5.3.1b) is 1.4D + 1.7L. Footnote 1 to that table permits 1.2D + 1.6L
+            // only where a special inspection professional is employed and approved by the authority having
+            // jurisdiction, and this app has no input for that, so the exception is not offered.
+            DesignCode.SBC -> 1.4 * wDl + 1.7 * wLl
         }
         // The combination the beam was actually designed on, named by its equation, so the sheet says which row
         // of the table the number came from.
-        val sbcCombinationNote = if (code == DesignCode.SBC) {
-            if (sbcSpecialInspection)
-                "; SBC load combination from footnote 1 to Table 5.3.1: U = 1.2D + 1.6L, permitted where a special inspection professional is employed and approved by the authority having jurisdiction"
-            else
-                "; SBC load combination 5.3.1(b): U = 1.4D + 1.7L, a beam design carrying no roof live or rain load"
-        } else ""
-        val sbcExceptionWarning = if (code == DesignCode.SBC && sbcSpecialInspection)
-            "تركيب أحمال SBC من الحاشية [1] لجدول 5.3.1: U = 1.2D + 1.6L، ولا يجوز إلا بمهندس فحص خاص معتمد من الجهة المختصة"
+        val sbcCombinationNote = if (code == DesignCode.SBC)
+            "SBC load combination 5.3.1(b): U = 1.4D + 1.7L, a beam design carrying no roof live or rain load"
         else ""
 
         val lM = span
@@ -2384,8 +2374,8 @@ class CalculatorEngine @Inject constructor(
                 defCheck.ratio
             ),
             neutralAxisDepth = if (topMoment >= bottomMoment) topRes.neutralAxisDepth else bottomRes.neutralAxisDepth,
-            warnings = if (sbcExceptionWarning.isNotEmpty()) warnings + sbcExceptionWarning else warnings,
-            codeNotes = if (sbcCombinationNote.isNotEmpty()) codeNotes + sbcCombinationNote.removePrefix("; ") else codeNotes,
+            warnings = warnings,
+            codeNotes = if (sbcCombinationNote.isNotEmpty()) codeNotes + sbcCombinationNote else codeNotes,
             calculationSteps = steps,
             bentUp = bentUp
         )
