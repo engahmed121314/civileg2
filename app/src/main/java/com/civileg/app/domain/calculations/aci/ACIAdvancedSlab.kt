@@ -394,7 +394,7 @@ class ACIAdvancedSlab {
      * ACI 318 البند 7.6 (أبعاد البلاطات المنفذة جزئياً)
      * - تصميم الكمريتات كعناصر انحناء بطريقة Rn-ρ
      * - تصميم طبقة التغطية (Topping) كبلاطة اتجاه واحد
-     * - الحد الأدنى لعرض الكمريتة: 100 مم (ACI 7.6.5)
+     * - الحد الأدنى لعرض الكمريتة: 100 مم (ACI 9.8.1.2)
      * - المسافة الخالية بين الكمريتات: ≤ 750 مم
      * - فحص القص في الكمريتات
      */
@@ -413,26 +413,27 @@ class ACIAdvancedSlab {
         val totalH = slab.totalThickness            // مم - السمك الكلي
         val toppingH = totalH - slab.blockHeight.coerceAtMost(slab.blockHeight)  // تقريبي
 
-        codeNotes.add("=== ACI 7.6: One-Way Ribbed / Hordi Slab ===")
+        codeNotes.add("=== ACI 9.8: Nonprestressed One-Way Joist (Ribbed / Hordi) Slab ===")
         codeNotes.add(String.format("Span=%.2f m, Rib spacing=%.0f mm c/c, bw=%.0f mm", span, slab.ribSpacing, bw))
         codeNotes.add(String.format("Total h=%.0f mm, Block h=%.0f mm", totalH, slab.blockHeight))
 
-        // فحص متطلبات ACI 7.6.5
+        // فحص متطلبات ACI 9.8.1.2 (أقل عرض للعصب) و 9.8.1.4 (أقصى مسافة صافية بين الأعصاب)
         val clearSpacing = slab.ribSpacing - bw
         if (bw < 100.0) {
-            warnings.add(String.format("ACI 7.6.5: Rib width %.0fmm < 100mm minimum", bw))
+            warnings.add(String.format("ACI 9.8.1.2: Rib width %.0fmm < 100mm minimum", bw))
         }
         if (clearSpacing > 750.0) {
-            warnings.add(String.format("ACI 7.6.5: Clear spacing %.0fmm > 750mm maximum", clearSpacing))
+            warnings.add(String.format("ACI 9.8.1.4: Clear spacing %.0fmm > 750mm maximum", clearSpacing))
         }
-        codeNotes.add(String.format("ACI 7.6.5: bw=%.0fmm (≥100), clear=%.0fmm (≤750)", bw, clearSpacing))
+        codeNotes.add(String.format("ACI 9.8.1.2/9.8.1.4: bw=%.0fmm (≥100), clear=%.0fmm (≤750)", bw, clearSpacing))
 
-        // فحص طبقة التغطية (Topping) - ACI 7.6.6: min 50mm
-        val minTopping = 50.0
+        // فحص طبقة التغطية (Topping) - ACI 9.8.2.1.1: سمك طبقة التغطية لا يقل عن أكبر من سُدس المسافة الصافية بين الأعصاب و 40 مم
+        val clearBetweenRibs = slab.ribSpacing - bw
+        val minTopping = max(clearBetweenRibs / 12.0, 40.0)
         if (toppingH < minTopping) {
-            warnings.add(String.format("ACI 7.6.6: Topping %.0fmm < 50mm minimum", toppingH))
+            warnings.add(String.format("ACI 9.8.2.1.1: Topping %.0fmm < %.0fmm minimum = max(clear/12, 40)", toppingH, minTopping))
         } else {
-            codeNotes.add(String.format("ACI 7.6.6: Topping %.0fmm ≥ 50mm ✓", toppingH))
+            codeNotes.add(String.format("ACI 9.8.2.1.1: Topping %.0fmm ≥ %.0fmm ✓", toppingH, minTopping))
         }
 
         // الحمل على كل كمريتة (kN/m)
@@ -459,10 +460,9 @@ class ACIAdvancedSlab {
             0.025
         }
 
-        // الحد الأدنى للتسليح للكمريتات: ACI 7.6.1.1
-        val rhoMin = max(MIN_REIN_RATIO, 0.25 * sqrt(fcPrime) / fy)
-        val Ac = bw * totalH  // مساحة الخرسانة
-        val asMinRib = max(rhoMin * bw * d, 0.0015 * Ac)  // أكبر الحدين
+        // الحد الأدنى لتسليح الشد للعصب: ACI 9.6.1.2 (العصب يُصمَّم كمرة T)
+        val rhoMin = max(0.25 * sqrt(fcPrime) / fy, 1.4 / fy)
+        val asMinRib = rhoMin * bw * d
         val asRequired = max(rho * bw * d, asMinRib)
 
         codeNotes.add(String.format("Mu/rib = %.1f kN.m, Rn=%.2f MPa", Mu, Rn))
