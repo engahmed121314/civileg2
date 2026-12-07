@@ -225,8 +225,8 @@ object CodeReference {
         const val SEISMIC_RESPONSE_SPECTRUM = "SBC seismic method: governing seismic code not supplied, indicative only"
         
         // الحوائط (السند والقِص)
-        const val RW_LATERAL_EARTH = "Retaining wall: lateral earth pressure"
-        const val RW_STABILITY = "Retaining wall: stability checks"
+        const val RW_LATERAL_EARTH = "SBC 304 11.5: retaining wall lateral earth pressure"
+        const val RW_STABILITY = "SBC 304 11.5: retaining wall stability checks"
         const val SW_SHEAR = "SBC 304: 11.5.4 in-plane shear of walls"
         
         // الأساسات الخازوقية والقواعد المشتركة
@@ -234,7 +234,7 @@ object CodeReference {
         const val COMBINED_FOOTING = "SBC 304: 13.3.2 one-way combined footings and 13.3.4 two-way combined footings and mat foundations"
         
         // الخزانات
-        const val TANK_HYDROSTATIC = "Liquid-containing structure: hydrostatic load"
+        const val TANK_HYDROSTATIC = "SBC 304 350: liquid-containing structure hydrostatic load"
         
         // الهياكل المعدنية
         const val STEEL_TENSION_MEMBER = "SBC 306-2018: Chapter D (Tension Members)"
