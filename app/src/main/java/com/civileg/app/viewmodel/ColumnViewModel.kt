@@ -678,6 +678,11 @@ class ColumnViewModel @Inject constructor(
                 val resultsMap = mutableMapOf(
                     "Status" to out.status.label,
                     "Axial Capacity" to out.axialCapacityText,
+                    "Steel Ratio Limit" to (out.reinforcementLimit?.let {
+                        "provided ${String.format("%.2f", it.percent)} % of the gross area against the " +
+                            "${String.format("%.1f", it.limitPercent)} % maximum of ${it.clause}: the section fails the " +
+                            "ratio check and the capacity is computed for the steel shown"
+                    } ?: "within the code maximum"),
                     "Reinforcement" to res.reinforcement.barString,
                     "Stirrups" to if (res.shearOnAxisKn > 0.0) "${res.stirrups.description} (from the column rules, not from the shear above)" else res.stirrups.description,
                     // The number is always printed: it is computed for every ECP column. When the bracing condition or the
