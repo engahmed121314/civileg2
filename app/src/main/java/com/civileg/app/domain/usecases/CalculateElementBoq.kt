@@ -1,5 +1,6 @@
 package com.civileg.app.domain.usecases
 
+import com.civileg.app.domain.calculations.detailing.TieCount
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.utils.BeamSteelTakeoff
 import com.civileg.app.domain.entities.*
@@ -658,7 +659,7 @@ class CalculateElementBoq @Inject constructor() {
             } else 0.0
             
             val tieLength = (outerPerimeter + internalLegsLength) / 1000.0 // m
-            val numberOfTies = (zoneHeight / zone.spacing).toInt() + 1
+            val numberOfTies = TieCount.forLength(zoneHeight, zone.spacing)
             val barArea = PI * zone.diameter * zone.diameter / 4.0 // mm²
             totalWeightKg += numberOfTies * (barArea / 1e6) * tieLength * 7850.0
         }
@@ -686,7 +687,7 @@ class CalculateElementBoq @Inject constructor() {
             } else 0.0
             
             val stirrupLength = (outerPerimeter + internalLegsLength) / 1000.0 // m
-            val numberOfStirrups = (zoneLen / zone.spacing).toInt() + 1
+            val numberOfStirrups = TieCount.forLength(zoneLen, zone.spacing)
             val barArea = PI * zone.diameter * zone.diameter / 4.0 // mm²
             totalWeightKg += numberOfStirrups * (barArea / 1e6) * stirrupLength * 7850.0
         }
