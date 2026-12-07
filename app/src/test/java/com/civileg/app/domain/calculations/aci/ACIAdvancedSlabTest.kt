@@ -94,10 +94,13 @@ class ACIAdvancedSlabTest {
         val moNote = result.flexureResult.codeNotes.single { it.startsWith("Mo = wu") }
         assertEquals(302.4, moNote.substringAfterLast("= ").removeSuffix(" kN.m").toDouble(), 0.05)
 
-        // ACI 8.10.2.2 and 8.10.4.2: M- = 0.65 Mo = 196.56 kN.m, and 75% of it sits in the column
-        // strip, which is min(ln/2, l2/2) = 3.0 m wide, so 49.14 kN.m/m. With d = 200 - 20 - 6 = 174 mm,
-        // fc' = 24 MPa and fy = 420: Rn = 1.8034, rho = 0.004503, As = 783.4 mm2/m. Minimum steel is
-        // 507.4 mm2/m, so the moment governs, and either defect alone drops this number to 507.4.
-        assertEquals(783.4, result.flexureResult.requiredReinforcement, 0.1)
+        // 8.10.4.1 gives M- = 0.65 Mo = 196.56 kN.m, and 8.10.5.1 with Table 8.10.5.5 put 75% of it in
+        // the column strip, which is min(ln/2, l2/2) = 3.0 m wide, so 49.14 kN.m/m. The depth is
+        // 200 - 20 - 10/2 = 175 mm: the design selects Φ10 @ 101 mm, and d follows the bar it selects,
+        // not a Φ12 nobody chose. At fc' = 24 MPa and fy = 420 that gives Rn = 1.7829,
+        // rho = 0.004449 and As = 778.5 mm2/m. Minimum steel at this d is 510.3 mm2/m, so the moment
+        // governs. Before the depth followed the selected bar this read 783.4 at d = 174; the four and
+        // a half mm2 are the Φ12 that used to be assumed.
+        assertEquals(778.5, result.flexureResult.requiredReinforcement, 0.1)
     }
 }
