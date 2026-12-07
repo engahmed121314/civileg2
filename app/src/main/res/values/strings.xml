@@ -2752,6 +2752,8 @@
     <string name="beam_steel_basis" formatted="false">designed bars x span plus stirrups at one spacing with a flat 100 mm hook allowance, not a take-off from the bar schedule (no beam bar schedule is issued; no anchorage, laps or bends; full-span top steel)</string>
     <string name="column_steel_basis" formatted="false">designed bars x clear height plus ties, no laps or hooks, not a take-off from the bar schedule (no column bar schedule is issued)</string>
     <string name="stair_steel_basis" formatted="false">net flight bars only (main along the slope, distribution across the width), not a take-off from the bar schedule (no stair bar schedule is issued)</string>
+    <string name="rw_steel_basis_schedule" formatted="false">bar schedule total for the whole wall (designed bars from that schedule), not a designed-bar area product</string>
+    <string name="rw_steel_basis_estimate" formatted="false">stem main bars per metre run x wall length, not the bar schedule total (no schedule could be built for this wall)</string>
     <string name="tank_steel_basis" formatted="false">indicative ratio of 120 kg/m3 of concrete volume, not designed bars and not a take-off from a bar schedule</string>
     <string name="hordi_steel_partial_panel" formatted="false">bottom straight bars of ONE PARTIAL PANEL at their developed lengths, from that partial panel schedule; no other steel is included, and the concrete row is a 1 m periodic strip on a different basis</string>
     <string name="hordi_steel_one_rib" formatted="false">main straight bar bodies of ONE RIB ONLY (no distribution, topping or other steel): an incomplete steel take-off, not a panel or member quantity, and the concrete row is a 1 m periodic strip on a different basis</string>

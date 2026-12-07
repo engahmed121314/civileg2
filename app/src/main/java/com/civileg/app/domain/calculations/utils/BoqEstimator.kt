@@ -119,7 +119,7 @@ object BoqEstimator {
     ): List<BoqRow> {
         val rows = mutableListOf(
             item(1, "Concrete - $mark", "m3", result.concreteVolume * wallLengthM),
-            item(2, "Reinforcement steel - $mark (${if (scheduleSteelKg != null) "designed bars from the bar schedule" else "stem main bars x length, not the bar schedule"})", "kg", scheduleSteelKg ?: (result.steelWeight * wallLengthM)),
+            item(2, "Reinforcement steel - $mark (${com.civileg.app.domain.calculations.base.RetainingWallSteelBasis.note(scheduleSteelKg)})", "kg", scheduleSteelKg ?: (result.steelWeight * wallLengthM)),
             item(3, "Formwork - $mark (both faces)", "m2", 2 * result.height * wallLengthM),
             item(4, "Formwork - $mark (base soffit)", "m2", result.baseWidth / 1000.0 * wallLengthM)
         )

@@ -262,7 +262,8 @@ class RetainingWallViewModel @Inject constructor(
                         "Utilization (governing check, demand / capacity)" to String.format("%.2f", currentResult.utilizationRatio),
                         "Concrete Volume" to "${String.format("%.3f", currentResult.concreteVolume)} m³",
                         (if (scheduleSteelKg != null) "Steel Weight (designed bars, bar schedule, whole $wallLengthM m wall)" else "Steel Weight (designed stem main bars, per m run)") to
-                            "${String.format(if (scheduleSteelKg != null) "%.2f" else "%.1f", scheduleSteelKg ?: currentResult.steelWeight)} kg"
+                            "${String.format(if (scheduleSteelKg != null) "%.2f" else "%.1f", scheduleSteelKg ?: currentResult.steelWeight)} kg - " +
+                                com.civileg.app.domain.calculations.base.RetainingWallSteelBasis.note(scheduleSteelKg)
                     )
                     val safetyChecks = currentResult.safetyChecks.map { chk ->
                         GenericSafetyCheck(

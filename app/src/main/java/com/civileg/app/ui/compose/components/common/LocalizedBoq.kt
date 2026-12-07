@@ -15,6 +15,7 @@ import com.civileg.app.domain.calculations.base.CombinedFootingSteelBasis
 import com.civileg.app.domain.calculations.base.StrapFootingSteelBasis
 import com.civileg.app.domain.calculations.base.HordiSlabSteelBasis
 import com.civileg.app.domain.calculations.base.TankSteelBasis
+import com.civileg.app.domain.calculations.base.RetainingWallSteelBasis
 
 /** True when the screen language is Arabic, so the tables lay out right to left with Arabic text. */
 @Composable
@@ -51,6 +52,8 @@ fun localizedBoqText(text: String): String {
         StairSteelBasis.NOTE to stringResource(R.string.stair_steel_basis),
         ColumnSteelBasis.NOTE to stringResource(R.string.column_steel_basis),
         BeamSteelBasis.NOTE to stringResource(R.string.beam_steel_basis),
+        RetainingWallSteelBasis.SCHEDULE_NOTE to stringResource(R.string.rw_steel_basis_schedule),
+        RetainingWallSteelBasis.ESTIMATE_NOTE to stringResource(R.string.rw_steel_basis_estimate),
         // Long before short: this fragment contains "designed bars", so it must be replaced before any
         // shorter pair that matches inside it.
         "designed bars from the bar schedule" to stringResource(R.string.bx_rw_schedule_steel),
