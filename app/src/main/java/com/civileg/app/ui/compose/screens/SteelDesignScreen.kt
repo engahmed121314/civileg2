@@ -2232,7 +2232,9 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
     var momentM by remember { mutableStateOf("") }
     var fpc by remember { mutableStateOf("") }
     var fy by remember { mutableStateOf("") }
-    var a2OverA1 by remember { mutableStateOf("2.0") }
+    // 1.0 is the no-increase case of the A2/A1 bearing check: it claims nothing, so it cannot
+    // overstate the bearing. It is the one default on this page that is not a guess at the building.
+    var a2OverA1 by remember { mutableStateOf("1.0") }
     var basePlateType by remember { mutableIntStateOf(0) }
     val basePlateTypes = listOf(stringResource(R.string.steel_baseplate_concentric), stringResource(R.string.steel_baseplate_eccentric), stringResource(R.string.steel_baseplate_pocket))
     var expandedBoltGrade by remember { mutableStateOf(false) }
@@ -2349,7 +2351,7 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
         item {
             val demandsValid = axialLoad.trim().toDoubleOrNull()?.let { it >= 0.0 } == true &&
                 momentM.trim().toDoubleOrNull()?.let { it >= 0.0 } == true &&
-                listOf(bf, dc, fpc, fy).all { it.trim().toDoubleOrNull()?.let { v -> v > 0.0 } == true }
+                listOf(bf, dc, fpc, fy, a2OverA1).all { it.trim().toDoubleOrNull()?.let { v -> v > 0.0 } == true }
             if (!demandsValid) {
                 AppText(
                     text = stringResource(R.string.input_invalid_numbers),
@@ -2370,6 +2372,7 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
                 val dcV = dc.trim().toDoubleOrNull() ?: return@AppButton
                 val fyV = fy.trim().toDoubleOrNull() ?: return@AppButton
                 val fpcV = fpc.trim().toDoubleOrNull() ?: return@AppButton
+                val a2V = a2OverA1.trim().toDoubleOrNull() ?: return@AppButton
                 val designer = SteelBasePlateDesign()
                 val boltGrade = SteelBasePlateDesign.Companion.BoltGrade.entries.find { it.getGradeName() == selectedBoltGrade }
                     ?: SteelBasePlateDesign.Companion.BoltGrade.GRADE_4_6
@@ -2385,7 +2388,7 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
                             dc = dcV,
                             Fy = fyV,
                             fpc = fpcV,
-                            a2OverA1 = a2OverA1.toDoubleOrNull() ?: 2.0,
+                            a2OverA1 = a2V,
                             boltGrade = boltGrade
                         )
                         bpResult = designer.designConcentricBasePlate(input, selectedCode)
@@ -2401,7 +2404,7 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
                             dc = dcV,
                             Fy = fyV,
                             fpc = fpcV,
-                            a2OverA1 = a2OverA1.toDoubleOrNull() ?: 2.0,
+                            a2OverA1 = a2V,
                             boltGrade = boltGrade
                         )
                         bpResult = designer.designEccentricBasePlate(input, selectedCode)
