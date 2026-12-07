@@ -120,6 +120,11 @@ data class FootingDesignResult(
     val soilPressure: Double,           // kPa
     val maxSoilPressure: Double,        // kPa (مع العزم)
     val reinforcement: ReinforcementResult,
+    /**
+     * The second direction of an isolated footing: its own bar selection, designed on its own moment and effective depth, not a
+     * fraction of [reinforcement]. Null = the engine designs one direction only, and no surface may print a second.
+     */
+    val reinforcementSecondary: ReinforcementResult? = null,
     val punchingShearCheck: ShearCheckResult,
     /** One-way shear at d/2 from the column face, when the engine computes it (ECP combined today). Null = the engine does not expose it,
      *  and the screen must not invent a row for it. */

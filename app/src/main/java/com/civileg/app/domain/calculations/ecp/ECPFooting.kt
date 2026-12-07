@@ -219,20 +219,13 @@ class ECPFooting : FootingDesign {
         val netPunchForce = (axialLoad - q_factored * punchArea_m2).coerceAtLeast(0.001)
         val punchingCheck = checkPunchingShear(fcu, columnWidth, columnDepth, dSafe, netPunchForce, loadCombination)
 
-        // 13. التسليح التوزيعي (distribution steel) - 20% من التسليح الرئيسي
-        val mainAs = max(reinfX.astRequired, reinfY.astRequired)
-        val distAs = 0.20 * mainAs
-        val distBar = selectBarDiameter(distAs.coerceAtLeast(0.0))
-        val distBarArea = PI * distBar * distBar / 4.0
-        val distBarsPerMeter = if (distAs > 0) ceil(distAs / distBarArea).toInt() else 0
-        val distSpacing = if (distBarsPerMeter > 0) {
-            floor(1000.0 / distBarsPerMeter).coerceIn(100.0, 250.0)
-        } else {
-            200.0
-        }
-
-        // 14. التسليح الرئيسي = الأكبر
+        // 13. التسليح الرئيسي = الأكبر، والاتجاه الثاني كما صُمِّم
+        // Both directions are designed above, each on its own moment and effective depth, and both are in the verdict. The result
+        // carries both: the larger as the main reinforcement and the other as the second direction. The 20%-of-main "distribution
+        // steel" note that used to be printed here had no clause behind it and named less steel than 6-7-1 item 2 requires in that
+        // direction, on a sheet that read safe.
         val mainReinf = if (reinfX.astRequired >= reinfY.astRequired) reinfX else reinfY
+        val secondaryReinf = if (mainReinf === reinfX) reinfY else reinfX
 
         codeNotes.add("ECP 203: Isolated Footing Design")
         codeNotes.add(CodeReference.ECP.FOOTING_BEARING)
@@ -242,11 +235,7 @@ class ECPFooting : FootingDesign {
         codeNotes.add(String.format("q_avg=%.1f, q_max=%.1f, q_min=%.1f kPa", q_avg, q_max, q_min))
         codeNotes.add(String.format("Mu_x=%.1f, Mu_y=%.1f kN.m", Mu_x, Mu_y))
         codeNotes.add(String.format("Main: %s", mainReinf.barString))
-        if (distBarsPerMeter > 0) {
-            codeNotes.add(String.format("Distribution: %d dia %d @ %dmm", 
-                distBarsPerMeter, distBar.toInt(), distSpacing.toInt()
-            ))
-        }
+        codeNotes.add(String.format("Second direction: %s", secondaryReinf.barString))
         codeNotes.add(String.format("One-way shear capacity: %.2f MPa", qcu))
 
         return FootingDesignResult(
@@ -257,6 +246,7 @@ class ECPFooting : FootingDesign {
             soilPressure = q_avg,
             maxSoilPressure = q_max,
             reinforcement = mainReinf,
+            reinforcementSecondary = secondaryReinf,
             punchingShearCheck = punchingCheck,
             isSafe = q_max <= soilBearingCapacity
                 && q_min >= 0
