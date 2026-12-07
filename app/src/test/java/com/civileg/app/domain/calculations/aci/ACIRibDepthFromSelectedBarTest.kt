@@ -54,8 +54,8 @@ class ACIRibDepthFromSelectedBarTest {
         val interior = design(SlabExposure.NOT_EXPOSED)
         val exposed = design(SlabExposure.EXPOSED_TO_WEATHER)
         assertTrue(
-            "exposed ${exposed.requiredReinforcement} not above interior ${interior.requiredReinforcement}",
-            exposed.requiredReinforcement > interior.requiredReinforcement
+            "exposed ${exposed.flexureResult.requiredReinforcement} not above interior ${interior.flexureResult.requiredReinforcement}",
+            exposed.flexureResult.requiredReinforcement > interior.flexureResult.requiredReinforcement
         )
     }
 
