@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.utils
 
+import com.civileg.app.domain.calculations.sbc.SBCColumn
 import com.civileg.app.utils.LocaleHelper
 import com.civileg.app.utils.SettingsManager
 import com.civileg.app.utils.SteelTables
@@ -1735,9 +1736,11 @@ class CalculatorEngine @Inject constructor(
             momentCapacity = minOf(mxCapacity, myCapacity),
             utilizationRatio = if (!axialAssessed) biaxialUtilization else maxOf(biaxialUtilization, if (axialCapacity > 0) puDesign / axialCapacity else 2.0),
             isDuctile = isSafe && ratioSafe,
-            // ACI 18.7.5.5 / SBC 304-21: max(6db, 450mm) in seismic zones.
-            confinementLength = if (isSeismic) max(6.0 * res.barDiameter, 450.0)
-                else max(6.0 * res.barDiameter, 300.0),
+            // Seismic: SBC 304-CR-18 18.7.5.1, the greatest of the depth, one-sixth of the clear span and 450 mm.
+            // No other code's value is held, so ACI and ECP leave it at 0.0 (not computed). Nothing reads this field.
+            confinementLength = if (isSeismic) {
+                if (domainCode == DesignCode.SBC) SBCColumn.confinedLengthLo(max(width, depth), memberLengthMm) else 0.0
+            } else max(6.0 * res.barDiameter, 300.0),
             warnings = warnings,
             warningsEn = warningsEn,
             axialAssessed = axialAssessed,
