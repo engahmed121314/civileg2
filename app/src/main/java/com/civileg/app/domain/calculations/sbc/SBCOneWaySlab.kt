@@ -83,7 +83,7 @@ internal object SBCOneWaySlab {
             add("Analysis, $condText")
             add("Mu+ = ${f(mPos, 2)} kN.m/m" + (if (neg != null) ", Mu- = ${f(mNeg, 2)} kN.m/m" else "") + ", Vu at the face = ${f(vFace, 1)} kN/m, at d = ${f(vu, 1)} kN/m")
             add("Positive strip: Ø${f(pos.bar, 0)}@${f(pos.spacing, 0)} mm, d = ${f(pos.d, 1)} mm, phi = ${f(pos.phi, 3)}, net tensile strain ${f(pos.epsT, 4)}; As,min ${f(SbcSolidSlab.asMin(fy, h), 0)} mm2/m (Table 7.6.1.1)")
-            if (neg != null) add("Support strip (top): Ø${f(neg.bar, 0)}@${f(neg.spacing, 0)} mm, As,req ${f(neg.asReq, 0)} mm2/m, extends l/3 into the span plus ld (7.7.3, ACI 318-14), bar length ${f(topLen, 0)} mm")
+            if (neg != null) add("Support strip (top): Ø${f(neg.bar, 0)}@${f(neg.spacing, 0)} mm, As,req ${f(neg.asReq, 0)} mm2/m, extends l/3 into the span plus ld, an app rule that exceeds SBC 304 7.7.3.8.4 (one-third of the support bars embedded beyond the point of inflection at least the greatest of d, 12db and ln/16), bar length ${f(topLen, 0)} mm")
             add("Bar spacing at most min(3h, 450) (7.7.2.3) and the Table 24.3.2 crack-control limit with fs = 2/3 fy: ${f(maxSpacing, 0)} mm")
             add("Secondary steel As,min ${f(asSec, 0)} mm2/m, Ø${f(sec.first, 0)}@${f(sec.second, 0)} mm, spacing at most min(4h, 300) (24.4.3.2, 24.4.3.3)")
             add("Cover ${f(cover, 0)} mm. f'c = ${f(fc, 1)} MPa is the cylinder strength as entered; hot-climate multipliers are not applied (no SBC clause located)")
