@@ -559,7 +559,14 @@ class CalculatorEngine @Inject constructor(
         val baseThick: Double get() = baseThickness
         val capacityM3: Double get() = capacity
         val pressure: Double get() = waterPressure
-        /** A real failed check outranks an incomplete assessment: UNSAFE, else NOT ASSESSED, else SAFE. */
+        /**
+         * A real failed check outranks an incomplete assessment: UNSAFE, else NOT ASSESSED, else SAFE.
+         *
+         * The three strings are a PERSISTED TOKEN, not display text: DesignRepository writes this value under the
+         * "verdict" key and Design.tankAssessment reads it back to classify a saved row, so rows on users' devices
+         * already carry them and changing a literal here would orphan every one of them. Surfaces map the token;
+         * TankViewModel prints INCOMPLETE with the checks that did not run instead of printing "NOT ASSESSED".
+         */
         val safetyCheck: String get() = if (!isSafe) "UNSAFE" else if (!codeAcceptanceComplete) "NOT ASSESSED" else "SAFE"
         }
 
