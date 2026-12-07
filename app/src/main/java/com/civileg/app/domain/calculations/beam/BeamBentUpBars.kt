@@ -35,8 +35,10 @@ import kotlin.math.ceil
  * -wL^2/12 + wLx/2 - wx^2/2, a propped cantilever -wL^2/8 + 5wLx/8 - wx^2/2, and a cantilever -wL^2/2 + wLx - wx^2/2.
  *
  * What the codes do NOT fix, so these are app choices (stated on the result and in the report):
- *  - That a bent-up bar is placed at all. The code requires shear reinforcement and the stirrups already provide it; a bent
- *    bar is a detailing choice that adds capacity, shown separately and never counted in the stirrup design.
+ *  - That a bent-up bar is placed at all, once the stirrups leave a shortfall. The code requires shear reinforcement, and the
+ *    stirrup design answers it up to its own capacity; the bent bars are added only for the shear the stirrups leave
+ *    uncovered, V - (Vc + Vs), and none are placed when that is zero or negative. They are shown separately and never
+ *    counted in the stirrup design, which is passed in and never reduced here.
  *  - Which ends of the span carry a bend: both ends of a simply supported or a fixed-fixed span (the end shear is the same
  *    at both), the fixed end only of a propped cantilever (5wL/8 against 3wL/8), and none for a cantilever, whose whole
  *    span is in hogging and whose top bars carry the moment.
@@ -128,7 +130,8 @@ object BeamBentUpBars {
         val anchorageToAxisMm: Double = 0.0,
         /** What must still be found past the support axis (bearing or a bend into the support), mm. */
         val anchorageBeyondAxisMm: Double = 0.0,
-        val stirrupsReduced: Boolean = false,
+        /** Shear the stirrups and the concrete did not carry at that section, kN: what the bent bars had to answer. Zero or less means the feature did not apply. */
+        val shortfallKn: Double = 0.0,
         /** Which ends of the span the bars are placed at. */
         val ends: BentEnds = BentEnds.BOTH,
         /** Moment at the support the bars are placed from on the case's diagram, kN.m, sagging positive. */
@@ -152,6 +155,12 @@ object BeamBentUpBars {
         val diagram: MomentDiagram,
         /** Development length of the bar in tension, mm, from the beam engine of the code. */
         val developmentLengthMm: Double,
+        /** Factored shear at the support the bends are placed from, kN: the demand the stirrups and the bent bars answer together. */
+        val vuKn: Double,
+        /** Shear the concrete carries at that section, kN, as the beam engine computed it. Passed in, never recomputed here, so this cannot disagree with the sheet about what the stirrups carry. */
+        val vcKn: Double,
+        /** Shear the designed stirrups carry at that section, kN, as the beam engine computed it. Passed in for the same reason. */
+        val vsStirrupsKn: Double,
         val angleDeg: Double = 45.0
     )
 
@@ -213,6 +222,15 @@ object BeamBentUpBars {
         if (i.angleDeg < 30.0 || i.angleDeg > 90.0) return notApplicable("Bend angle must be 30 to 90 degrees.").carrying(i.diagram)
         if (i.bottomBars < 3) return Result(Status.NONE_POSSIBLE, "Fewer than 3 bottom bars: at least 2 stay straight and one third stay into the support, so no bar is free to bend.", reference = ref).carrying(i.diagram)
         if (i.wu <= 0.0 || i.spanM <= 0.0) return notApplicable("No uniform load to place the bends against.").carrying(i.diagram)
+        // The gate: bent bars answer a shear the stirrups leave uncovered, and nothing else. The stirrup design is the
+        // one the beam uses, passed in, so this engine cannot disagree with the sheet about what the stirrups carry.
+        val stirrupCarriedKn = i.vcKn + i.vsStirrupsKn
+        val shortfallKn = i.vuKn - stirrupCarriedKn
+        if (shortfallKn <= 0.0) return Result(
+            Status.NOT_APPLICABLE,
+            "The stirrups and the concrete already carry the shear at the support (Vu %.1f kN against Vc + Vs %.1f kN), so no bent bar is added.".format(i.vuKn, stirrupCarriedKn),
+            shortfallKn = shortfallKn, reference = ref
+        ).carrying(i.diagram)
 
         val n = i.bottomBars
         val straightMin = max(ceil(n / 3.0).toInt(), 2)
@@ -257,12 +275,14 @@ object BeamBentUpBars {
             val sp = mids.zipWithNext { p, q -> q - p }.maxOrNull() ?: return 0.0
             return if (sp <= 0.0) 0.0 else phi0 * area0 * fyd0 * (sa + cos(alpha)) * i.d / sp / 1000.0
         }
-        // Bend only as many bars as the code value needs: the fewest that reach the Eq 4-39 / 22.5 limit, else the most that fit.
+        // Bend only as many bars as the shortfall needs, and never more than the code value of inclined bars allows:
+        // the fewest that cover min(shortfall, cap), else the most that fit.
+        val targetKn = min(shortfallKn, capKn0)
         var chosenMids: List<Double>? = null
         for (count in 1..maxBent) {
             val m = place(count) ?: continue
             chosenMids = m
-            if (rawKn(m) >= capKn0) break
+            if (rawKn(m) >= targetKn) break
         }
         val chosen: List<BentBar> = chosenMids?.let { mids ->
             val count = mids.size
@@ -277,7 +297,7 @@ object BeamBentUpBars {
                 Status.NONE_POSSIBLE,
                 "No bar can be bent: the bars left would not carry the moment where the incline would have to start, or the incline would pass the support axis.",
                 barDiaMm = i.barDia, barAreaMm2 = area, angleDeg = i.angleDeg, riseMm = rise, runMm = run,
-                spacingLimitMm = gap, straightBars = n, reference = ref
+                spacingLimitMm = gap, straightBars = n, reference = ref, shortfallKn = shortfallKn
             ).carrying(i.diagram)
         }
 
@@ -309,7 +329,7 @@ object BeamBentUpBars {
             formula = formula,
             anchorageRequiredMm = i.developmentLengthMm, anchorageToAxisMm = anchToAxis,
             anchorageBeyondAxisMm = max(0.0, i.developmentLengthMm - anchToAxis),
-            stirrupsReduced = false,
+            shortfallKn = shortfallKn,
             ends = i.diagram.ends, momentAtSupportKnM = i.diagram.momentAtSupportKnM, shearAtSupportKn = i.diagram.shearAtSupportKn,
             reference = ref
         )

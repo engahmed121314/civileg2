@@ -35,7 +35,6 @@ class BeamBentUpWiringTest {
                 assertTrue(code.name, bu.bentBars.all { it.startMm <= it.latestStartForFlexureMm + 1e-6 && it.endMm >= 0.0 })
                 assertTrue(code.name, bu.bentBars.first().midDepthMm <= r.depth)
                 assertTrue(code.name, bu.shearKn > 0.0 && bu.shearKn <= bu.shearCapKn + 1e-9)
-                assertEquals(false, bu.stirrupsReduced)
             } else {
                 assertTrue(code.name, bu.bentBars.isEmpty())
             }
