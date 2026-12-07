@@ -880,16 +880,13 @@ private fun DrawScope.drawCutawayReinforcement(
             x = bentLabelX, y = bentLabelY,
             color = RebarBlue, size = 20f
         )
-        // The clause follows the label on the same baseline at a smaller size, so the pair still fits the
-        // sheet. The label's width is measured with the typeface drawTextAnnotated uses for a Latin run.
-        val bentLabelW = android.graphics.Paint().apply {
-            textSize = 20f
-            typeface = android.graphics.Typeface.SANS_SERIF
-            isAntiAlias = true
-        }.measureText(bentLabel)
+        // The clause sits on its own line under the label, at the label's x, in the same words the sheet
+        // prints: one line of about seventy characters from the support axis is a run that can leave the
+        // sheet, two lines cannot. +132 is the free band here: the La/Lap note is drawn on 112 and the span
+        // dimension line on 155, so the clause goes below the note and above the dimension.
         drawTextAnnotated(
             text = bentClause,
-            x = bentLabelX + bentLabelW + 10f, y = bentLabelY,
+            x = bentLabelX, y = beamBottom + 132f,
             color = RebarBlue, size = 15f
         )
     }
