@@ -117,17 +117,26 @@ class FlatSlabSampleUiTest {
     /**
      * The gauge's own percentage as printed ("99.3%"), or null when the page drew no gauge.
      *
-     * The gauge prints its percentage and, under it, its "Utilization Ratio" label, and SafetyStatusCard merges the
-     * two into one semantics node: a dump carries them on one line, so the line with that label is the gauge. Nothing
-     * else on the page carries the label, and a bare percentage line is not read as the gauge at all.
+     * The dump is one entry per text node, not one line per drawn row: SampleKit.allTexts reads each node's Text
+     * list and joins the entries with newlines, so the gauge arrives as two entries - the number, then its
+     * "Utilization Ratio" label - even though SafetyStatusCard draws them as one unit inside the ring. Assuming one
+     * merged line is what failed on CI: the label was there, the number was on the entry before it, and the matcher
+     * found neither.
+     *
+     * So the label is the anchor that proves a gauge is on the page, and the number is the bare percentage entry
+     * drawn beside it. The label is the part that matters for correctness: nothing else on this page carries it, so
+     * the punching row's "U (governing) = 80%" cannot be read as the gauge.
      */
     private fun gaugePercent(dump: String): String? {
-        // The gauge's number and its "Utilization Ratio" label are one merged semantics node, so the line carrying
-        // that label is the gauge. A bare percentage line is not accepted: accepting one is how this test came to
-        // read the punching row's 80% off the page and compare it with the report's governing 99%.
-        val line = dump.lineSequence().map { it.trim() }
-            .firstOrNull { it.contains("Utilization Ratio") } ?: return null
-        return Regex("[0-9]+(?:\\.[0-9]+)?%").find(line)?.value
+        val lines = dump.lineSequence().map { it.trim() }.toList()
+        val bare = Regex("^[0-9]+(?:\\.[0-9]+)?%$")
+        val labelAt = lines.indexOfFirst { it.contains("Utilization Ratio") }
+        if (labelAt < 0) return null
+        // The number is drawn above its label, so it is the nearest bare percentage entry within a few of them.
+        for (i in labelAt - 1 downTo maxOf(0, labelAt - 3)) {
+            if (bare.matches(lines[i])) return lines[i]
+        }
+        return null
     }
 
     /**
