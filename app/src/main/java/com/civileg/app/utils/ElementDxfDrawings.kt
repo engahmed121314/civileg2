@@ -299,6 +299,24 @@ object ElementDxfDrawings {
         val topBarsEta = depthMm > 300.0
         val split1 = if (ecpLaps) Detailing.stockSplit(barLen, bottomDiaMm, fyMpa, fcuMpa, 0.0, false) else null
         val split2 = if (ecpLaps && topCount > 0 && topDiaMm > 0.0) Detailing.stockSplit(barLen, topDiaMm, fyMpa, fcuMpa, 0.0, topBarsEta) else null
+        // The bent-up bars are drawn first: the takeoff weighs them as their own mark 5, and the extra length it
+        // needs is the drawn path over a straight bar of the same span, so the sheet, the schedule total, the
+        // results card and the BOQ all read one arithmetic.
+        val bentTopDia = if (topCount > 0 && topDiaMm > 0.0) topDiaMm else (bent?.barDiaMm ?: 0.0)
+        val bentInset = coverMm + stirrupDiaMm
+        val dyBent = (bentInset + bottomDiaMm / 2.0) - (depthMm - bentInset - bentTopDia / 2.0)
+        val rawPath = if (bent == null) emptyList() else {
+            val bb = bent.bentBars.first()
+            if (bent.ends == com.civileg.app.domain.calculations.beam.BeamBentUpBars.BentEnds.BOTH)
+                listOf(coverMm to 0.0, bb.endMm to 0.0, bb.startMm to dyBent, (spanMm - bb.startMm) to dyBent, (spanMm - bb.endMm) to 0.0, (spanMm - coverMm) to 0.0)
+            else
+                listOf(coverMm to 0.0, bb.endMm to 0.0, bb.startMm to dyBent, (spanMm - coverMm) to dyBent)
+        }
+        val bentX0 = rawPath.firstOrNull()?.first ?: 0.0
+        val bentY0 = rawPath.firstOrNull()?.second ?: 0.0
+        val pathBent = rawPath.map { (it.first - bentX0) to (it.second - bentY0) }
+        val developedMm = pathBent.zipWithNext { p1, p2 -> kotlin.math.hypot(p2.first - p1.first, p2.second - p1.second) }.sum()
+        val bentExtraMm = (developedMm - barLen).coerceAtLeast(0.0)
         // One takeoff for the beam: the rows below, the schedule total, the results card and the BOQ all read
         // these lines, so a weight can no longer be computed one way here and another way in the BOQ.
         val takeoff = BeamSteelTakeoff.of(
@@ -307,13 +325,32 @@ object ElementDxfDrawings {
             topDiaMm = topDiaMm, topCount = topCount,
             stirrupDiaMm = stirrupDiaMm, stirrupLegs = stirrupLegs,
             supportSpacingMm = supportSpacingMm, midSpacingMm = midSpacingMm, supportZoneMm = supportZoneMm,
-            code = code, fyMpa = fyMpa, fcuMpa = fcuMpa
+            code = code, fyMpa = fyMpa, fcuMpa = fcuMpa,
+            bentUpCount = if (bent != null) bentN else 0,
+            bentUpDiaMm = if (bent != null) bent.barDiaMm else 0.0,
+            bentUpExtraMm = if (bent != null && bentN > 0) bentExtraMm else 0.0
         )
         // The stirrup count is the takeoff's, not a second copy of the rule (BeamSteelTakeoff owns it).
         val stirrupSets = takeoff.line("3")?.count ?: 0
-        takeoff.line("1")?.let { l ->
-            shapes += BarShape("1", listOf(0.0 to 0.0, barLen to 0.0), bottomDiaMm, 0.0, l.count, cutMm = l.cutMm, stock = l.stock, weightKg = l.kg)
+        // The bent-up bars leave the bottom layer, so mark 1 schedules only the bars that stay there and mark 5
+        // carries the ones that left. Both rows are weighed from the takeoff's own kg, so the schedule total is
+        // the sum of the rows and the bars are neither counted twice nor lost.
+        val bottomLine = takeoff.line("1")
+        bottomLine?.let { l ->
+            shapes += BarShape("1", listOf(0.0 to 0.0, barLen to 0.0), bottomDiaMm, 0.0, l.count,
+                cutMm = l.cutMm, stock = l.stock, weightKg = l.kg,
+                basis = if (bentN > 0) listOf("$bentN OF THESE BARS LEFT THE BOTTOM LAYER: SCHEDULED AS MARK 5") else emptyList())
         }
+        // Mark 5: the bent-up bars, drawn as the side profile the elevation draws and weighed by the takeoff from
+        // that same drawn length. The number under the row is the drawn developed length from the support axis
+        // geometry, not a fabrication cut length: no bend allowance and no hook extension is added, so the bar to
+        // be cut is longer. App value, no code length.
+        if (bentN > 0 && bent != null) {
+            shapes += BarShape("5", pathBent, bent.barDiaMm, 0.0, bentN, cutMm = developedMm,
+                weightKg = takeoff.kg("5"),
+                basis = listOf("DRAWN DEVELOPED LENGTH ${fmt(developedMm)} mm: NO BEND ALLOWANCE AND NO HOOK EXTENSION, SO THE CUT BAR IS LONGER (APP VALUE, NOT A CODE LENGTH)"))
+        }
+
         takeoff.line("2")?.let { l ->
             shapes += BarShape("2", listOf(0.0 to 0.0, barLen to 0.0), topDiaMm, 0.0, l.count, cutMm = l.cutMm, stock = l.stock, weightKg = l.kg)
         }
@@ -325,7 +362,8 @@ object ElementDxfDrawings {
         // the same length rule as the takeoff and CalculateElementBoq.calculateStirrupsWeight. No hook or bend is added.
         val internalLegCount = ((stirrupLegs - 2).coerceAtLeast(0)) * stirrupSets
         takeoff.line("4")?.let { l ->
-            shapes += BarShape("4", listOf(0.0 to 0.0, l.cutMm to 0.0), stirrupDiaMm, l.spacingMm, l.count, cutMm = l.cutMm, weightKg = l.kg)
+            shapes += BarShape("4", listOf(0.0 to 0.0, l.cutMm to 0.0), stirrupDiaMm, l.spacingMm, l.count, cutMm = l.cutMm, weightKg = l.kg,
+                basis = listOf("INTERNAL LEGS OF THE MULTI-LEG STIRRUP"))
         }
         val panelW = maxOf(1800.0, spanMm * 0.3)
         val panelLeft = if (part == BeamSheetPart.REBAR) 0.0 else spanMm + 500.0
