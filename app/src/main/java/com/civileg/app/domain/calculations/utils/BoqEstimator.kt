@@ -242,7 +242,12 @@ object BoqEstimator {
         excavationDepthM: Double = 0.0,
         blindingThicknessM: Double = 0.0,
         waterproofingAreaM2: Double = 0.0,
-        isCircular: Boolean = false
+        isCircular: Boolean = false,
+        // Whole-tank steel from the bar schedule. When given, the row IS that total, so the BOQ and the schedule print one
+        // number. There is no fallback to the volume ratio: an estimate printed as steel is what this row exists to stop.
+        scheduleSteelKg: Double? = null,
+        // Circular wall take-off (hoop + vertical only) for a tank whose schedule is not issued. Never added to the row above.
+        circularWallSteelKg: Double? = null
     ): List<BoqRow> {
         // Circular tank: lengthM is the diameter.
         val wallFormArea = if (isCircular) Math.PI * lengthM * heightM else 2 * (lengthM + widthM) * heightM
@@ -250,10 +255,32 @@ object BoqEstimator {
         val pitArea = if (isCircular) Math.PI * (lengthM + 0.5) * (lengthM + 0.5) / 4.0 else (lengthM + 0.5) * (widthM + 0.5)
         val rows = mutableListOf(
             item(1, "Concrete - $mark", "m3", concreteVolumeM3),
-            item(2, "Reinforcement steel - $mark (indicative ratio, not designed bars)", "kg", steelWeightKg),
+            item(2, "Reinforcement steel - $mark", "kg", 0.0),   // replaced below: the row is the take-off, never the volume ratio
             item(3, "Formwork - $mark (walls)", "m2", wallFormArea),
             item(4, "Formwork - $mark (base)", "m2", baseArea)
         )
+        // The steel row is the take-off, never the volume ratio. Three cases, and each one says which it is.
+        rows[1] = when {
+            scheduleSteelKg != null -> item(
+                2,
+                "Reinforcement steel - $mark (designed bars from the bar schedule: wall vertical and horizontal, both faces; " +
+                    "base mat each way; anchorage 40d on the wall bars, 9d on the base bars; laps not counted)",
+                "kg", scheduleSteelKg
+            )
+            circularWallSteelKg != null -> item(
+                2,
+                "Reinforcement steel - $mark (designed wall bars only: hoop and vertical, both faces; no bar schedule is " +
+                    "issued for a circular tank and its base mat is not modelled, so it is not in this row; when that layout " +
+                    "is modelled this row switches to the schedule and does not add to it)",
+                "kg", circularWallSteelKg
+            )
+            else -> item(
+                2,
+                "Reinforcement steel - $mark: NOT AVAILABLE (no bar schedule and no modelled layout for this shape; " +
+                    "the app's volume ratio is not printed as steel)",
+                "n/a", 0.0
+            )
+        }
         if (blindingThicknessM > 0.0) {
             rows.add(item(rows.size + 1, "Blinding concrete - $mark", "m3", pitArea * blindingThicknessM))
         }

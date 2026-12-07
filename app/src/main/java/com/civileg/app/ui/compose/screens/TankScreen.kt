@@ -439,7 +439,19 @@ fun TankScreen(
                             ResultRow(stringResource(R.string.tank_wall_reinforcement), res.wallReinforcement.barString)
                             ResultRow("Wall horizontal / أفقي", res.wallHorizontalBar.barString)
                             ResultRow(stringResource(R.string.lbl_concrete_volume), "${"%.3f".format(res.concreteVolume)} m³")
-                            ResultRow(stringResource(R.string.lbl_steel_indicative), "${"%.1f".format(res.steelWeight)} kg")
+                            // The volume ratio is not printed as steel: this row is the take-off, and when there is none it
+                            // says so rather than showing a number nothing computed.
+                            val cardScheduleKg = if (res.coverMm > 0.0) runCatching {
+                                BbsGenerator.generateTankBbs("T1", res, res.coverMm).sumOf { it.totalWeightKg }
+                            }.getOrNull()?.takeIf { it > 0.0 } else null
+                            val cardWallOnlyKg = if (cardScheduleKg == null && res.type.name.contains("CIRCULAR")) {
+                                runCatching { com.civileg.app.domain.calculations.utils.TankSteelTakeoff.circularWallKg(res) }.getOrNull()
+                            } else null
+                            when {
+                                cardScheduleKg != null -> ResultRow(stringResource(R.string.tank_steel_designed), "${"%.1f".format(cardScheduleKg)} kg")
+                                cardWallOnlyKg != null -> ResultRow(stringResource(R.string.tank_steel_wall_only), "${"%.1f".format(cardWallOnlyKg)} kg")
+                                else -> Unit
+                            }
                         }
                         // The cover's condition sits next to the number, not in a code note nothing renders: the ECP value is
                         // Table 21-2's water-contact cover, which assumes water without a high chloride concentration, and
@@ -479,11 +491,17 @@ fun TankScreen(
                         }
                     }
 
+                    val scheduleSteelKg = bbsEntries.takeIf { it.isNotEmpty() }?.sumOf { it.totalWeightKg }
+                    val circularWallKg = if (bbsEntries.isEmpty() && res.type.name.contains("CIRCULAR")) {
+                        runCatching { com.civileg.app.domain.calculations.utils.TankSteelTakeoff.circularWallKg(res) }.getOrNull()
+                    } else null
                     val boqRows = runCatching {
                         BoqEstimator.tankRows(
                             res.concreteVolume, res.steelWeight, res.length, res.width, res.height,
                             "T1", viewModel.excavationDepthM, viewModel.blindingThicknessM,
                         isCircular = res.type.name.contains("CIRCULAR"),
+                            scheduleSteelKg = scheduleSteelKg,
+                            circularWallSteelKg = circularWallKg,
                             waterproofingAreaM2 = if (res.type.name.contains("UNDERGROUND")) {
                                 BoqEstimator.tankWaterproofingArea(
                                     isCircular = res.type.name.contains("CIRCULAR"),

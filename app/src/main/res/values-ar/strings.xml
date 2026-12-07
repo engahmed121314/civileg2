@@ -1652,6 +1652,8 @@
     <string name="tank_location_elevated">خزان علوي</string>
     <string name="tank_location_underground">خزان تحت الأرض</string>
     <string name="tank_underground_water_only">خيار «تحت الأرض» يضيف بند الطفو فقط: ضغط التربة والمياه الجوفية غير ممثلين في الحساب، والجدران والقاعدة مصممتان لحمل الماء.</string>
+    <string name="tank_steel_designed">الحديد: أسياخ مصممة (جدول التسليح)</string>
+    <string name="tank_steel_wall_only">الحديد: أسياخ الجدار فقط - شبكة القاعدة الدائرية غير ممثلة</string>
     <string name="tank_cover">الغطاء</string>
     <string name="tank_cover_fresh_water_only">لمياه عذبة فقط: هذه قيمة الغطاء في الجدول 21-2 للخرسانة الملامسة للماء، وصف الماء فيه يفترض ماءً بلا تركيزات عالية من الكلوريدات. ومع التركيزات العالية يحكم الجدولان 22-2 و24-2 والغطاء أكبر؛ والصفحة لا تسأل عن كيمياء الماء.</string>
     <string name="tank_cover_app_value">قيمة من التطبيق وليست حداً من الكود: لا يوجد بند مقروء يحدد غطاء وجه الماء للخزان تحت هذا الكود، ولذلك يصمم المحرك على ثابته الخاص.</string>
