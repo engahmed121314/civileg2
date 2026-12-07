@@ -25,6 +25,20 @@ import kotlin.math.*
  * - SBC 304 البند 8.6 (الثقب)
  * - SBC 304 الجدول 8.10.2.2 (توزيع العزوم)
  */
+/**
+ * SBC 304-CR-18 18.2.1.1: every structure is assigned to a seismic design category, and the category - not a
+ * seismic flag - is what puts chapter 18 in or out of scope (18.2.1.2, 18.2.1.5, 18.12.1.1). A boolean cannot
+ * carry it: SDC C is a seismic category and 18.12 does not reach it, so a true flag would put a chapter-18.12
+ * requirement on a category-C slab, which the book does not ask for.
+ */
+enum class SeismicDesignCategory(val label: String) {
+    A("A"), B("B"), C("C"), D("D"), E("E"), F("F");
+
+    /** True where 18.12.1.1 applies: diaphragms and collectors in SDC D, E or F. */
+    val reachesDiaphragmProvisions: Boolean
+        get() = this == D || this == E || this == F
+}
+
 class SBCAdvancedSlab {
 
     companion object {
@@ -112,7 +126,11 @@ class SBCAdvancedSlab {
         inventory: RebarInventory? = null,
         loadCombination: LoadCombination = LoadCombination.DEAD_LIVE,
         isCorrosiveEnvironment: Boolean = false,
-        hotClimateDeflectionFactor: Double = DEFAULT_HOT_CLIMATE_DEFLECTION_FACTOR
+        hotClimateDeflectionFactor: Double = DEFAULT_HOT_CLIMATE_DEFLECTION_FACTOR,
+        // The default is "not given", never a category: an unset input is a state the result reports, and the
+        // refusal names it. No value is chosen for the caller.
+        seismicDesignCategory: SeismicDesignCategory? = null,
+        isSfrsDiaphragm: Boolean? = null
     ): AdvancedSlabResult {
         InputGuard.positive("hotClimateDeflectionFactor", hotClimateDeflectionFactor)
         InputGuard.positive("fcu", fcu)
@@ -127,7 +145,7 @@ class SBCAdvancedSlab {
         val defaultSupports = SlabSupportConditions(EdgeCondition.SIMPLY_SUPPORTED, EdgeCondition.SIMPLY_SUPPORTED, EdgeCondition.SIMPLY_SUPPORTED, EdgeCondition.SIMPLY_SUPPORTED)
 
         return when (slabType) {
-            is SlabType.FlatPlate -> designFlatPlate(fcu, fy, slabType.thickness, slabType.panelLength * 1000.0, slabType.panelWidth * 1000.0, slabType.columnSize, totalLoad, exposure, hotClimateDeflectionFactor = hotClimateDeflectionFactor)
+            is SlabType.FlatPlate -> designFlatPlate(fcu, fy, slabType.thickness, slabType.panelLength * 1000.0, slabType.panelWidth * 1000.0, slabType.columnSize, totalLoad, exposure, hotClimateDeflectionFactor = hotClimateDeflectionFactor, seismicDesignCategory = seismicDesignCategory, isSfrsDiaphragm = isSfrsDiaphragm)
             is SlabType.FlatSlab -> designFlatSlabWithDropPanels(fcu, fy, slabType.thickness, slabType.dropPanelThickness, slabType.dropPanelSize, slabType.panelLength * 1000.0, slabType.panelWidth * 1000.0, slabType.columnSize, totalLoad, exposure)
             is SlabType.Hordi -> designOneWayHordiSlab(fcu, fy, slabType.totalThickness, slabType.ribWidth, slabType.ribSpacing, slabType.blockWidth, slabType.blockHeight, slabType.span * 1000.0, slabType.supportConditions, totalLoad, exposure, hotClimateDeflectionFactor = hotClimateDeflectionFactor)
             is SlabType.Waffle -> com.civileg.app.domain.calculations.base.SBCWaffleReview.advanced(slabType, fcu, fy, false)
@@ -184,7 +202,10 @@ class SBCAdvancedSlab {
         exposure: ExposureClass = ExposureClass.NORMAL,
         isSeismic: Boolean = false,
         fireRatingHours: Double = 0.0,
-        hotClimateDeflectionFactor: Double = DEFAULT_HOT_CLIMATE_DEFLECTION_FACTOR
+        hotClimateDeflectionFactor: Double = DEFAULT_HOT_CLIMATE_DEFLECTION_FACTOR,
+        // See designSlab: the default is "not given", and the result says so rather than assuming a category.
+        seismicDesignCategory: SeismicDesignCategory? = null,
+        isSfrsDiaphragm: Boolean? = null
     ): AdvancedSlabResult {
         // ── InputGuard (ADR-010) — SBC 304 ──
         InputGuard.positive("hotClimateDeflectionFactor", hotClimateDeflectionFactor)
@@ -349,6 +370,45 @@ class SBCAdvancedSlab {
             warnings = warnings
         )
 
+        // SBC 304-CR-18 18.12.1.1 reaches a diaphragm or collector forming part of the seismic-force-resisting
+        // system in SDC D, E or F; 18.2.1.2 puts chapter 18 out of reach at SDC A. Two checks of the section are
+        // not implemented in this engine - 18.12.9 diaphragm shear strength and the 18.12.7.2 cap on bonded tendon
+        // stress - so a seismic case names those two and what they need rather than returning a result a reader
+        // would take as meeting the section. The 18.12.7.1 minimum ratio and the spacing limit ARE computed, by
+        // applySeismicProvisions; what was missing was any way to reach them from a page.
+        // Stable locals so the compiler can see the null checks hold in the branches that follow.
+        val sdc = seismicDesignCategory
+        val sfrs = isSfrsDiaphragm
+        val seismicRefusal: String? = when {
+            sdc == null ->
+                "\u2066SBC 304 18.12.1.1 applies by seismic design category, and this result was computed " +
+                    "without one. Enter the category (A to F) and this page can say whether 18.12 reaches the slab. / " +
+                    "\u2067يطبق البند 18.12.1.1 من SBC 304 حسب فئة التصميم الزلزالي، وهذه النتيجة محسوبة بدون " +
+                    "فئة. أدخل الفئة (A إلى F) لتبين الصفحة ما إذا كان البند 18.12 ينطبق على البلاطة.\u2069\u2069"
+            !sdc.reachesDiaphragmProvisions -> null
+            sfrs == null ->
+                "\u2066SBC 304 18.12.1.1 reaches a diaphragm or collector forming part of the " +
+                    "seismic-force-resisting system. Say whether this slab is one, and the page can say whether " +
+                    "18.12 applies. / \u2067يطبق البند 18.12.1.1 من SBC 304 على الحجاب أو الجامع الذي يشكل " +
+                    "جزءاً من نظام مقاومة القوى الزلزالية. حدد ما إذا كانت هذه البلاطة كذلك لتبين الصفحة ما إذا كان " +
+                    "البند 18.12 ينطبق.\u2069\u2069"
+            !sfrs -> null
+            else ->
+                "\u2066SBC 304 18.12 applies to this slab: category " + sdc.label +
+                    ", part of the seismic-force-resisting system. Two checks of the section are not implemented " +
+                    "here - 18.12.9 diaphragm shear strength, Vn = Acv(0.17 lambda sqrt f'c + rho_t fy), and the " +
+                    "18.12.7.2 cap of 420 MPa on bonded tendon stress - so this result carries no seismic verdict. " +
+                    "18.12.9 needs Acv from this slab and the diaphragm design force from the seismic analysis, " +
+                    "which SBC 304 18.12.2.1 takes from SBC 201 and SBC 301. The 18.12.7.1 minimum " +
+                    "reinforcement ratio and the spacing limit of 18.12.7.1(b) are computed. / " +
+                    "\u2067يطبق البند 18.12 من SBC 304 على هذه البلاطة: الفئة " + sdc.label +
+                    " وجزء من نظام مقاومة القوى الزلزالية. فحصان من هذا البند غير منفذين هنا - مقاومة القص للحجاب " +
+                    "18.12.9، وحد 420 ميجاباسكال لإجهاد القطع المسبق الملتصق 18.12.7.2 - ولذلك لا تحمل هذه النتيجة " +
+                    "حكماً زلزالياً. يحتاج 18.12.9 إلى Acv من هذه البلاطة وإلى قوة تصميم الحجاب من التحليل " +
+                    "الزلزالي، وهي عند البند 18.12.2.1 من SBC 201 و SBC 301. الحد الأدنى لنسبة التسليح 18.12.7.1 " +
+                    "وحد التباعد 18.12.7.1(b) محسوبان.\u2069\u2069"
+        }
+
         return AdvancedSlabResult(
             slabType = SlabType.FlatPlate(slabThickness, panelLength, panelWidth, columnSize),
             flexureResult = flexureResult,
@@ -366,7 +426,8 @@ class SBCAdvancedSlab {
             inventoryAnalysis = null,
             postTensionCalculations = null,
             warnings = warnings,
-            codeNotes = codeNotes
+            codeNotes = codeNotes,
+            seismicRefusal = seismicRefusal
         )
     }
 
