@@ -572,7 +572,6 @@ class ACIBeam : BeamDesign {
 
     override fun getMinReinforcementRatio(): Double = 0.0033
     override fun getMaxReinforcementRatio(): Double = 0.025
-    override fun getMinShearReinforcementRatio(): Double = 0.0015
     override fun getMaxShearSpacing(): Double = 300.0
     override fun getMinCover(): Double = 40.0
     

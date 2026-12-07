@@ -61,7 +61,6 @@ interface BeamDesign {
     // حدود الكود
     fun getMinReinforcementRatio(): Double
     fun getMaxReinforcementRatio(): Double
-    fun getMinShearReinforcementRatio(): Double
     fun getMaxShearSpacing(): Double
     fun getMinCover(): Double
     fun getDeflectionLimit(span: Double): Double  // mm
