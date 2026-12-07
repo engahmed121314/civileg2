@@ -131,11 +131,10 @@ class SteelConnectionDesign {
         )
 
         // ===================== جدول المسافات الدنيا من الحافة (مم) =====================
-        // حسب AISC 360 الجدول J3.4 و ECP 205 جدول (5.1)
+        // AISC 360-16 Table J3.4M, the AISC path only. The ECP path takes 1.5d from ECP 205 LRFD 8.4.3
+        // (printed 8-6) and the SBC path takes no minimum, because its steel text is not held.
+        // See minEdgeDistanceFor. The ECP text is held now, so the old note that it was not has gone.
         // القيمة: المسافة الدنيا من حافة القطاع لمركز المسمار
-        // C-72: AISC 360-16 Table J3.4M, adopted basis
-        // (ECP 205 text not available). Values below were unsourced and too large
-        // (e.g. 16→28 vs 22, 30→47 vs 38).
         private val MIN_EDGE_DISTANCE = mapOf(
             16.0 to 22.0,
             20.0 to 26.0,
@@ -277,6 +276,21 @@ class SteelConnectionDesign {
      * AISC 360-10 J3 البند 5(a): للأعضاء المدهونة أو غير المعرضة للتآكل، لا تزيد المسافة عن
      * الأصغر من 24t أو 305 مم.
      */
+    private data class EdgeLimit(val min: Double, val clause: String)
+
+    /**
+     * الحد الأدنى للمسافة من الحافة، بحسب الكود المختار. null يعني أن نص الكود غير متاح.
+     *
+     * ECP 205 LRFD 8.4.3 (صفحة مطبوعة 8-6): المسافة من مركز المسمار إلى الحافة المجاورة، مقاسة عمودية
+     * على اتجاه نقل القوة، لا تقل عن 1.5d.
+     * AISC 360-10 J3 البند 4: لا تقل عن القيمة من الجدول J3.4M.
+     */
+    private fun minEdgeDistanceFor(code: DesignCode, boltDiameter: Double): EdgeLimit? = when (code) {
+        DesignCode.ECP -> EdgeLimit(1.5 * boltDiameter, "ECP 205 LRFD 8.4.3")
+        DesignCode.ACI -> EdgeLimit(getMinEdgeDistance(boltDiameter), "AISC 360-10 Table J3.4M")
+        DesignCode.SBC -> null
+    }
+
     private data class SpacingLimit(val limit: Double, val clause: String)
 
     private fun maxBoltSpacing(code: DesignCode, plateThickness: Double): SpacingLimit? = when (code) {
@@ -687,17 +701,17 @@ class SteelConnectionDesign {
 
         // ===================== التحقق من المسافات =====================
 
-        // حساب المسافات الدنيا
-        val minEdgeDist = getMinEdgeDistance(boltDiameter)
+        // حساب المسافات الدنيا: الحكم للكود المختار، لا لكود آخر
+        val minEdge = minEdgeDistanceFor(code, boltDiameter)
         val minSpacing = getMinBoltSpacing(boltDiameter)
 
         // استخدام المسافات المُدخلة أو القيم الدنيا
-        val finalEdgeDistance = edgeDistance ?: max(minEdgeDist, 1.5 * boltDiameter)
+        val finalEdgeDistance = edgeDistance ?: (minEdge?.min ?: (1.5 * boltDiameter))
         val finalSpacing = spacing ?: minSpacing
 
-        // التحقق من المسافة من الحافة - AISC J3.4 / ECP 205 جدول (5.1)
-        if (finalEdgeDistance < minEdgeDist) {
-            warnings.add("⚠️ المسافة من الحافة (${finalEdgeDistance.toInt()} مم) أقل من الحد الأدنى (${minEdgeDist.toInt()} مم) حسب AISC J3.4")
+        // التحقق من المسافة من الحافة
+        if (minEdge != null && finalEdgeDistance < minEdge.min) {
+            warnings.add("⚠️ المسافة من الحافة (${finalEdgeDistance.toInt()} مم) أقل من الحد الأدنى (${minEdge.min.toInt()} مم) حسب ${minEdge.clause}")
         }
 
         // التحقق من المسافة بين المسامير - AISC J3.3 / ECP 205-5.2
@@ -712,7 +726,7 @@ class SteelConnectionDesign {
         }
 
         codeNotes.add(CodeReference.ECP.STEEL_BOLTED_CONNECTION)
-        codeNotes.add("📌 AISC 360-J3.4: المسافة الدنيا من الحافة = ${minEdgeDist.toInt()} مم")
+        minEdge?.let { codeNotes.add("📌 ${it.clause}: المسافة الدنيا من الحافة = ${it.min.toInt()} مم") }
         codeNotes.add("📌 AISC 360-J3.3: المسافة الدنيا بين المسامير = 3×Ø = ${minSpacing.toInt()} مم")
         maxSpacing?.let { codeNotes.add("📌 ${it.clause}: المسافة القصوى = ${it.limit.toInt()} مم") }
 
