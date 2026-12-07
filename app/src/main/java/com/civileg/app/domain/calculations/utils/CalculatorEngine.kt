@@ -2091,7 +2091,11 @@ class CalculatorEngine @Inject constructor(
             if (beamEngine is com.civileg.app.domain.calculations.sbc.SBCBeam)
                 beamEngine.calculateShearReinforcement(
                     fcu, fy, width, d.coerceAtLeast(50.0), vuKn, 0.0, loadCombination,
-                    grossAreaMm2 = width * height
+                    grossAreaMm2 = width * height,
+                    // 18.6.4.4 caps the hoop spacing at the least of d/4, 6db and 150 mm. Without the bar
+                    // diameter the 6db term cannot be evaluated and the cap falls back to d/4 alone, which is
+                    // wider wherever 6db governs. The two flexural results are already chosen at this point.
+                    smallestFlexuralBarDiaMm = minOf(topRes.barDiameter, bottomRes.barDiameter)
                 )
             else beamEngine.calculateShearReinforcement(
                 fcu, fy, width, d.coerceAtLeast(50.0), vuKn, 0.0, loadCombination
