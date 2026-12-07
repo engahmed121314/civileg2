@@ -50,8 +50,9 @@ class ECPBeamShearTest {
     @Test
     fun `below uncracked threshold - minimum reinforcement only`() {
         val r = shear(30.0, 400.0, 250.0, 550.0, 90.0)
-        // 90 kN ≤ 98.387 kN → min: μ_min = 0.4/400 = 0.001 → 0.001×250×1000 = 250 mm²/m
-        assertEquals(250.0, r.requiredShearReinforcement, 0.01)
+        // 90 kN ≤ 98.387 kN → min: μ_min = 0.4/400 = 0.001 → 0.001×250×1000 = 250 mm²/m, and the printed
+        // floor 5Ø8/m = 5 × 50.27 = 251.33 mm²/m governs because it is the greater of the two.
+        assertEquals(251.33, r.requiredShearReinforcement, 0.01)
         assertEquals(200.0, r.stirrupSpacing, 0.001)
     }
 
