@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.civileg.app.R
 import com.civileg.app.domain.calculations.SteelFrameDesign
+import com.civileg.app.domain.frameview.FrameResultViews
 import com.civileg.app.domain.entities.*
 import com.civileg.app.ui.compose.components.drawings.drawSteelSectionViews
 import com.civileg.app.viewmodel.DiagramType
@@ -58,6 +59,10 @@ fun FrameDrawingCanvas(
     val showDiagrams = result?.hasResults == true && viewMode == 0
     val colorScheme = MaterialTheme.colorScheme
     val context = LocalContext.current
+    // The legend reads the same computed model the diagram is drawn from; it never picks a scale of its own.
+    val resultView = remember(result, diagramType) {
+        FrameResultViews.build(result, diagramType.toFrameViewType())
+    }
 
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
 
@@ -140,6 +145,17 @@ fun FrameDrawingCanvas(
                     nodes, members, scale, canvasW, canvasH, textMeasurer, context
                 )
             }
+        }
+
+        // A legend explains a drawn diagram. Before Analyze there is no diagram, so there is nothing to explain and the
+        // card stays off the canvas.
+        if (viewMode == 0 && result?.hasResults == true) {
+            FrameResultLegend(
+                view = resultView,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(8.dp)
+            )
         }
     }
 }
