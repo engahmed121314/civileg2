@@ -496,43 +496,25 @@ class ECPTank : TankDesign {
         }
         val maxMomentBase = totalPressure * projection * projection / 2.0
 
-        // تصميم الانحناء بطريقة K حسب ECP 203 البند 4-2-2-1
-        val fs = fy / GAMMA_S
-        val Mu_Nmm = maxMomentBase * GAMMA_Q_WATER * 1e6 // ECP 203-2025 Eq 3-3 note (printed 3-3): 1.40 for tanks
+        // ---- The edge moment. The circular base is a disc fixed at the wall, so the cantilever's tension face is the TOP
+        // of the slab, not the bottom. The model is the cantilever strip of the tank design notes - the same model the
+        // rectangular base takes its edge moment from - taken here over the full radius. No printed clause covers a
+        // circular base's plate moments, so the page prints the moment and says the model is the app's.
+        val cover = tankCover(fcu)
+        val edgeMoment = maxMomentBase // kN.m/m, hogging: tension at the top face
+        val topDesign = designWaterFlexure(
+            edgeMoment * GAMMA_Q_WATER * 1e6, fcu, fy, baseThickness, cover, rhoMinSection3(baseThickness)
+        )
+        // ---- The bottom face. A cantilever strip produces no sagging moment, so the bottom face carries the clause
+        // 4-3-2-7 item 2 minimum, and the page says the model gives it no moment to design for.
+        val bottomDesign = designWaterFlexure(0.0, fcu, fy, baseThickness, cover, BASE_BOTTOM_RHO_MIN)
 
-        // K-method حسب ECP 203 البند 4-2-2-1
-        val K = Mu_Nmm / (fcu * b * d * d)
-        val leverArm = if (0.25 - K / 0.893 > 0) {
-            d * (0.5 + sqrt(0.25 - K / 0.893))
-        } else {
-            d * 0.7
-        }
-
-        var asRequired = Mu_Nmm / (fs * leverArm)
-        // Clause 4-3-2-7 item 1: the tension face of the cantilever base (the top face) takes rho_min of b.t per face,
-        // never less than the tank notes' 5 bars of 12 mm per metre.
-        val rhoTop = rhoMinSection3(baseThickness)
-        val asMin = max(rhoTop * b * baseThickness, 5.0 * PI * 12.0 * 12.0 / 4.0)
-        if (asRequired < asMin) {
-            asRequired = asMin
-            codeNotes.add("تم تطبيق التسليح الأدنى للسطح العلوي للقاعدة ρmin = ${"%.3f".format(rhoTop * 100)}% (ECP 203-2025 البند 4-3-2-7)")
-        }
-        val asBottomMin = max(BASE_BOTTOM_RHO_MIN * b * baseThickness, 5.0 * PI * 12.0 * 12.0 / 4.0)
-        codeNotes.add("Circular base bottom face: minimum ${"%.0f".format(asBottomMin)} mm²/m each way (0.15% of b·t, ECP 203-2025 clause 4-3-2-7 item 2). The circular base is modelled with one layer, so this bottom layer is a stated value and is not in the bar schedule.")
-        codeNotes.add("السطح السفلي للقاعدة الدائرية: التسليح الأدنى ${"%.0f".format(asBottomMin)} مم²/م في كل اتجاه (0.15% من b·t، ECP 203-2025 البند 4-3-2-7 فقرة 2). القاعدة الدائرية مصممة بطبقة واحدة، لذلك هذه الطبقة السفلية قيمة مذكورة وليست في جدول التسليح")
-
-        // اختيار التسليح
-        val (barDiameter, spacing) = selectBarsSafeECP(asRequired)
-        val barArea = PI * barDiameter * barDiameter / 4
-        val barsPerMeter = ceil(1000.0 / spacing).toInt()
-        val asProvided = (1000.0 / spacing) * barArea
-
-        // فحص القص في اتجاه واحد للقاعدة عند مسافة d من وجه الحائط —
-        // نفس معادلة قص البلاطات بالكود (Eq 4-29, printed 4-19): qsu = 0.16*sqrt(fcu/gamma_c)
+        // One-way shear at d from the wall face: ECP 203-2025 Eq 4-29 (printed 4-19). d is the one declared above for
+        // this branch, from the same cover; the shear and the flexure must use the same effective depth.
         val shearArm = (projection - d / 1000.0).coerceAtLeast(0.0)
-        val baseVu = totalPressure * shearArm  // kN/m
-        val qsu = 0.16 * sqrt(fcu / GAMMA_C)   // MPa
-        val baseVc = qsu * 1000.0 * d / 1000.0 // kN/m (b = 1000 mm)
+        val baseVu = totalPressure * shearArm
+        val qsu = 0.16 * sqrt(fcu / GAMMA_C)
+        val baseVc = qsu * 1000.0 * d / 1000.0
         val baseShearSafe = baseVu <= baseVc
         safetyChecks.add(TankSafetyCheck(
             "Base One-Way Shear", baseVu, baseVc, "kN/m",
@@ -540,27 +522,37 @@ class ECPTank : TankDesign {
         ))
         if (!baseShearSafe) warnEn(warnList, "ECP 203: Base one-way shear FAILED — increase base thickness")
 
-        codeNotes.add("Base: ${barsPerMeter}Ø${barDiameter.toInt()} @ ${spacing.toInt()}mm (each way)")
+        codeNotes.add("Circular base: modelled as a cantilever strip fixed at the wall over the full radius ${"%.2f".format(projection)} m under ${"%.2f".format(totalPressure)} kN/m2; edge moment ${"%.2f".format(edgeMoment)} kN.m/m, hogging, tension at the TOP face. No printed clause covers a circular base's plate moments: the model is the app's, and it is the same cantilever the rectangular base takes its edge moment from.")
+        codeNotes.add("قاعدة دائرية: تُحسب كشريط ناتئ مثبت في الحائط على نصف القطر الكامل ${"%.2f".format(projection)} م تحت ${"%.2f".format(totalPressure)} كيلونيوتن/م²؛ عزم الحافة ${"%.2f".format(edgeMoment)} كيلونيوتن.م/م سالب (شد في السطح العلوي). لا يوجد بند مطبوع يغطي عزوم بلاطة قاعدة دائرية: النموذج من التطبيق، وهو نفس الناتئ الذي تؤخذ منه قاعدة الخزان المستطيلة عزم حافتها.")
+        codeNotes.add("Circular base bottom face: the cantilever model produces no sagging moment, so this face carries the clause 4-3-2-7 item 2 minimum (0.15% of b.t each way) and no designed moment. The page prints it as the minimum it is.")
+        codeNotes.add("السطح السفلي للقاعدة الدائرية: نموذج الناتئ لا ينتج عزماً موجباً، لذلك تحمل هذه الطبقة الحد الأدنى للبند 4-3-2-7 فقرة 2 (0.15% من b·t في كل اتجاه) ولا عزم مصمماً. تعرض الصفحة أنها الحد الأدنى.")
 
+        fun face(des: FlexureDesign, faceName: String): ReinforcementResult {
+            val barsPerMeter = ceil(1000.0 / des.spacing).toInt()
+            return ReinforcementResult(
+                astRequired = des.asRequired,
+                astProvided = des.asProvided,
+                barDiameter = des.dia,
+                numberOfBars = barsPerMeter,
+                tiesDiameter = des.dia,
+                tiesSpacing = des.spacing,
+                isSafe = des.asProvided >= des.asRequired - 1e-6 && baseShearSafe,
+                utilizationRatio = des.asRequired / des.asProvided,
+                spacing = des.spacing,
+                warnings = warnList.map { it.display },
+                codeNotes = codeNotes,
+                description = "${barsPerMeter}Ø${des.dia.toInt()} @ ${des.spacing.toInt()}mm (each way), $faceName"
+            )
+        }
+
+        // Two faces, as the rectangular base has: the top takes the edge moment, the bottom takes the minimum. Both are
+        // recorded so the page, the sheet and the drawing print the moment each mat was designed for.
         return BaseDesign(
-            bottom = ReinforcementResult(
-            astRequired = asRequired,
-            astProvided = asProvided,
-            barDiameter = barDiameter,
-            numberOfBars = barsPerMeter,
-            tiesDiameter = barDiameter, // same both ways
-            tiesSpacing = spacing,
-            isSafe = asProvided >= asRequired - 1e-6 && baseShearSafe,
-            utilizationRatio = asRequired / asProvided,
-            spacing = spacing,
-            warnings = warnList.map { it.display },
-            codeNotes = codeNotes,
-            description = "${barsPerMeter}Ø${barDiameter.toInt()} @ ${spacing.toInt()}mm (each way)"
-            ),
-            top = null,
-            edgeMomentKNm = Double.NaN,
-            midspanMomentKNm = Double.NaN
-        )   // the circular base is modelled with one layer; the schedule for a circular tank is refused anyway
+            bottom = face(bottomDesign, "bottom face"),
+            top = face(topDesign, "top face"),
+            edgeMomentKNm = -edgeMoment,
+            midspanMomentKNm = 0.0
+        )
     }
 
 
