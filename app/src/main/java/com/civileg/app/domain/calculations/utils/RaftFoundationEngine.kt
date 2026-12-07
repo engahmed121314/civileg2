@@ -276,6 +276,9 @@ object RaftFoundationEngine {
             else -> {}
         }
         val minT = engine.getMinFootingThickness()
+        // The 300 mm is an app default, not a clause: 6-7-1-5 names isolated and connected footings and pile caps, a raft
+        // is in none of its items, and 6-7-3 sets no minimum thickness.
+        notes += "Minimum thickness: the 300 mm is an app default and not a code requirement. ECP 203 6-7-1-5 names isolated and connected footings and pile caps, a raft is in none of its items, and 6-7-3 sets no minimum thickness."
         val thicknessOk = h >= minT
         val volume = b * l * h / 1e9
         val checksOk = bearingOk && contactOk && thicknessOk && punching.all { it.ok } && strips.all { it.oneWayOk && it.bottom.isSafe && it.top.isSafe }
