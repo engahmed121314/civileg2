@@ -125,7 +125,15 @@ data class AdvancedColumnResult(
     val slendernessCeiling: Double? = null,
     val withinSlendernessCeiling: Boolean? = null,
     val safetyChecks: List<SafetyCheckItem> = emptyList(),
-    val relaxationNote: String? = null
+    val relaxationNote: String? = null,
+    /**
+     * The ECP 6-4-5-2 pair, published rather than thrown away: [secondOrderDeflectionMm] is delta of 6-37a/b in
+     * millimetres, [additionalMoment] is Madd = Pu x delta of 6-36 in kN.m, both for the governing axis. Null on a
+     * short column, where no added moment is made, and null on a code whose path reports the magnification factor
+     * instead - these are not SBC's delta, which is a factor and lives in [secondOrderDelta].
+     */
+    val secondOrderDeflectionMm: Double? = null,
+    val additionalMoment: Double? = null
 ) : Parcelable
 
 /**
