@@ -5,6 +5,17 @@ edition, 2008, decree 359/2007), §8.8 Prying Force, printed pages 8-19 to 8-24.
 Page images: PDF pages 104 to 109 of the held volume. Every number below is read
 from those pages. Nothing here is taken from another code.
 
+The title, the code number, the decree and the edition are read from the volume's
+own cover, PDF page 1, which prints: "ARAB REPUBLIC OF EGYPT / Ministry of Housing,
+Utilities and Urban Development / Housing and Building National Research Center";
+"EGYPTIAN CODE OF PRACTICE FOR STEEL CONSTRUCTION (LOAD AND RESISTANCE FACTOR
+DESIGN) (LRFD)"; "(205)"; "Ministerial Decree No 359 - 2007"; "Permanent Committee
+for the Code of Practice for Steel Construction and Bridges"; "First Edition /
+2008". The decree itself is PDF page 2, in Arabic: "قرار وزاري رقم (٣٥٩) لسنة ٢٠٠٧",
+dated 5/9/2007. The volume therefore carries two dates that are not the same year:
+the decree is 2007, the edition is 2008. It is the first edition of 2008, issued by
+ministerial decree 359 of 2007 - "2007" names the decree, not the edition.
+
 ## What the clause covers
 
 §8.8.1 defines prying as a tension force produced by differential deformation of
