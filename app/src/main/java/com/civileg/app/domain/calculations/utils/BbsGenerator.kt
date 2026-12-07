@@ -7,6 +7,8 @@ import com.civileg.app.domain.PileDesignResult
 import com.civileg.app.domain.RebarResult
 import com.civileg.app.domain.calculations.base.WaffleSlabDesign.WaffleSlabResult
 import com.civileg.app.domain.calculations.ecp.CombinedFootingResult
+import com.civileg.app.domain.calculations.ecp.ECPBondLength
+import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.SlabDesignResult
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.entities.DesignCode
@@ -602,13 +604,21 @@ object BbsGenerator {
         val wallPerimeterMm = 2 * (result.length + result.width) * 1000.0
         val wallBarsPerFace = ((wallPerimeterMm / wallSpacing).toInt() + 1).coerceAtLeast(1)
         val wallBarCount = wallBarsPerFace * 2 // inner + outer face
-        val wallBarLength = result.height * 1000.0 + 40 * wallDia
+        // Anchorage into the base: the bond length table's tension value at the design's grade for an ECP design, and the
+        // app value of 40d only where the table prints no row for that grade and concrete strength (or for another code).
+        val tableAnchorageMultiple = if (result.code == DesignCode.ECP) {
+            ECPBondLength.tensionMultiple(result.fcu, result.fy)
+        } else {
+            Double.NaN
+        }
+        val wallAnchorageMm = if (tableAnchorageMultiple.isNaN()) 40.0 * wallDia else tableAnchorageMultiple * wallDia
+        val wallBarLength = result.height * 1000.0 + wallAnchorageMm
         entries.add(
             BbsEntry(
                 memberMark = mark, barMark = "01",
                 diameter = wallDia, shapeCode = 0, count = wallBarCount,
                 lengthA = result.height * 1000.0,
-                lengthB = 40.0 * wallDia,
+                lengthB = wallAnchorageMm,
                 totalLengthPerBar = wallBarLength,
                 totalWeightKg = wallBarCount * wallBarLength / 1000.0 * (wallDia.toDouble().pow(2) / 162.0)
             )
@@ -673,13 +683,37 @@ object BbsGenerator {
      * The first line is the horizontal anchorage: an app assumption, because no clause for it was located in the
      * references held. The second is the cover the cuts were made with.
      */
-    fun tankBbsNotes(arabic: Boolean): List<String> = if (arabic) listOf(
-        "فرض تطبيقي: لم يُعثر في المراجع المتاحة على بند تثبيت تسليح الجدار الأفقي، لذا يُقطع السيخ مستقيماً بين الوجهين بلا خطاف ويُغلق بتراكب 40d، وهو قيمة تطبيقية وليست متطلب كود.",
-        "القطع بالغطاء المستخدم في التصميم، لا بقيمة افتراضية."
-    ) else listOf(
-        "App assumption: the anchorage rule for wall horizontal steel was not located in the references held, so the horizontal bars are cut straight between faces with no hook and close on a 40d lap, which is an app value and not a code requirement.",
-        "Cut with the cover the design used, not with a default."
-    )
+    fun tankBbsNotes(result: TankResult, arabic: Boolean): List<String> {
+        val cover = result.coverMm
+        val tableMultiple = if (result.code == DesignCode.ECP) {
+            ECPBondLength.tensionMultiple(result.fcu, result.fy)
+        } else {
+            Double.NaN
+        }
+        val fcu = result.fcu.toInt()
+        val fy = result.fy.toInt()
+        val wallLine = if (tableMultiple.isNaN()) {
+            "Wall vertical anchorage: an app value of 40d, because the bond length table prints no row for fcu $fcu with fy $fy (or the design is not an ECP design)."
+        } else {
+            "Wall vertical anchorage: ${tableMultiple.toInt()} phi in tension, the bond length table's value for fcu $fcu with fy $fy (ECP 203-2025, printed page 4-53, straight bars with projections column)."
+        }
+        val wallLineAr = if (tableMultiple.isNaN()) {
+            "تثبيت تسليح الجدار الرأسي: قيمة تطبيقية 40d، لأن جدول أطوال التماسك لا يعرض صفا لـ fcu $fcu مع fy $fy (أو أن التصميم ليس بالكود المصري)."
+        } else {
+            "تثبيت تسليح الجدار الرأسي: ${tableMultiple.toInt()} مرة القطر في الشد، وهي قيمة جدول أطوال التماسك لـ fcu $fcu مع fy $fy (ECP 203-2025، صفحة مطبوعة 4-53، عمود الأسياخ المستقيمة ذات النتوءات)."
+        }
+        return if (arabic) listOf(
+            "فرض تطبيقي: لم يُعثر في المراجع المتاحة على بند تثبيت تسليح الجدار الأفقي، لذا يُقطع السيخ مستقيما بين الوجهين بلا خطاف ويُغلق بتراكب 40d، وهو قيمة تطبيقية وليست متطلب كود.",
+            wallLineAr,
+            "أسياخ القاعدة تُقطع بامتداد 9d من كل طرف: قيمة تطبيقية، وليست قيمة جدول أطوال التماسك.",
+            "القطع بالغطاء المستخدم في التصميم (${cover.toInt()} مم)، لا بقيمة افتراضية."
+        ) else listOf(
+            "App assumption: the anchorage rule for wall horizontal steel was not located in the references held, so the horizontal bars are cut straight between faces with no hook and close on a 40d lap, which is an app value and not a code requirement.",
+            wallLine,
+            "Base bars are cut with 9d at each end: an app value, not the bond length table's value.",
+            "Cut with the cover the design used (${cover.toInt()} mm), not with a default."
+        )
+    }
 
     /**
      * Generates a Bar Bending Schedule for a cantilever retaining wall.

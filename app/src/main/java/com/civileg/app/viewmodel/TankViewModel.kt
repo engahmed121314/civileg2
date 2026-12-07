@@ -177,9 +177,15 @@ class TankViewModel @Inject constructor(
             // The same schedule and the same disclosure line the page and the PDF carry: the DXF used to be a
             // drawing with no schedule on it at all.
             bbsEntries = tankBbsEntries(),
-            bbsNotes = com.civileg.app.domain.calculations.utils.BbsGenerator.tankBbsNotes(false),
+            bbsNotes = tankBbsNotesEn(),
             onComplete = onComplete
         )
+    }
+
+    /** The disclosure lines the page prints under the schedule, English twin, for the PDF and the DXF. */
+    private fun tankBbsNotesEn(): List<String> {
+        val res = _result.value ?: return emptyList()
+        return com.civileg.app.domain.calculations.utils.BbsGenerator.tankBbsNotes(res, false)
     }
 
     /**
@@ -292,7 +298,7 @@ class TankViewModel @Inject constructor(
                     // schedule rather than a wrong one.
                     bbsEntries = tankBbsEntries(),
                     // The same cut line the screen prints under the schedule: the PDF is English-only, so the EN twin.
-                    bbsNotes = com.civileg.app.domain.calculations.utils.BbsGenerator.tankBbsNotes(false),
+                    bbsNotes = tankBbsNotesEn(),
                     boqRows = BoqEstimator.tankRows(
                         res.concreteVolume, res.steelWeight, res.length, res.width, res.height,
                         "T1", excavationDepthM, blindingThicknessM,
