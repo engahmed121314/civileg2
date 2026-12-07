@@ -63,6 +63,7 @@ class SBCCombinedFootingHandCheckTest {
 
     // Geometry around d/2 = 257.5 (d = 515, qu = 276.85, 400x400 column), 22.6.4.1 printed. A cut edge removes its side of the perimeter
     // and the area inside the section is along*across; interior alpha_s 40, one cut edge 30; two or more cut edges are not assessed (assessed = false).
+    // The unassessed reason is page copy and its wording is deliberately not pinned here: the rule is that the page states the check that did not run, not a verdict word. Only the clause it names is pinned.
     @Test fun sectionGeometryAroundHalfD() {
         val f = SBCFooting()
         // end overhang 300 >= d/2, width 2100: 4 sides, bo 3660, Vu 768.2 kN, 0.408 MPa
@@ -75,11 +76,17 @@ class SBCCombinedFootingHandCheckTest {
         }
         // width 800: both side margins 200 < d/2: no verified method -> assessed = false, reason given (neither PASS nor FAIL)
         f.checkPunchingAtFootingEnd(30.0, 400.0, 400.0, 515.0, 1500.0, 276.85, 750.0, 800.0).let {
-            assertEquals(false, it.assessed); assertEquals(true, it.isSafe); assertEquals(true, it.notAssessedReason!!.contains("not assessed"))
+            assertEquals(false, it.assessed)
+            // isSafe is not pinned: SBC footing punching answers isSafe = true for a case it declined to check, which is an open row
+            // in its own right, and a test that pins today's answer would break the moment that row is settled.
+            val reason = it.notAssessedReason.orEmpty()
+            assertTrue(reason.isNotBlank() && reason.contains("SBC 304 22.6.5.3"))
         }
         // end overhang 150 on that narrow strip: also unsupported
         f.checkPunchingAtFootingEnd(30.0, 400.0, 400.0, 515.0, 1000.0, 276.85, 150.0, 800.0).let {
-            assertEquals(false, it.assessed); assertEquals(true, it.isSafe); assertEquals(true, it.notAssessedReason!!.contains("not assessed"))
+            assertEquals(false, it.assessed)
+            // same reason as above: the wording is page copy, the clause number is the load-bearing part.
+            assertTrue(it.notAssessedReason.orEmpty().contains("SBC 304 22.6.5.3"))
         }
         // width 915 (margin 257.5 = d/2): not cut, full section
         f.checkPunchingAtFootingEnd(30.0, 400.0, 400.0, 515.0, 1500.0, 276.85, 750.0, 915.0).let {
