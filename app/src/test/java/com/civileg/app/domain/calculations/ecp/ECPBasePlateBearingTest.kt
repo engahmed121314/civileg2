@@ -102,6 +102,26 @@ class ECPBasePlateBearingTest {
     }
 
     @Test
+    fun `a moment above B over 6 refuses instead of printing a pressure`() {
+        // The fixture is a 450 x 450 plate on Pu = 500 kN, so B/6 = 75 mm and e = Mux / Pu in metres.
+        // Mux = 35 kN.m gives e = 70 mm, inside the limit; Mux = 50 kN.m gives e = 100 mm, outside it.
+        val inside = designer.designConcentricBasePlate(input().copy(Mux = 35.0), DesignCode.ECP)
+        val outside = designer.designConcentricBasePlate(input().copy(Mux = 50.0), DesignCode.ECP)
+
+        assertFalse("e = 70 mm is inside B/6 = 75 mm", inside.refused)
+        assertTrue("e = 100 mm is outside B/6 = 75 mm", outside.refused)
+        // Nothing that looks like a result comes out of the refusal.
+        assertEquals(0.0, outside.maxBearingPressure, 1e-9)
+        assertEquals(0.0, outside.concreteCapacity, 1e-9)
+        assertEquals(0.0, outside.plateWidth, 1e-9)
+        assertEquals(0.0, outside.plateThickness, 1e-9)
+        assertTrue(
+            "the reason names B/6 and the eccentric tab",
+            outside.warnings.any { it.contains("B/6") && it.contains("eccentric") }
+        )
+    }
+
+    @Test
     fun `the bearing fixture carries a count so the design runs`() {
         // Without this guard the assertions below compare zeros: a refused design returns no
         // capacity at all, so every expectation here would fail for a reason that has nothing to

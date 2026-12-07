@@ -292,7 +292,10 @@ class SteelBasePlateDesign {
         isSafe = false
     )
 
-    private fun refusedConcentric(input: ConcentricInput): BasePlateResult = BasePlateResult(
+    private fun refusedConcentric(
+        input: ConcentricInput,
+        reason: List<String> = refusalBoltCount()
+    ): BasePlateResult = BasePlateResult(
         plateWidth = 0.0,
         plateLength = 0.0,
         plateThickness = 0.0,
@@ -304,7 +307,7 @@ class SteelBasePlateDesign {
         grout = GroutResult(0.0, 0.0, 0.0, false),
         isSafe = false,
         utilizationRatio = 0.0,
-        warnings = refusalBoltCount(),
+        warnings = reason,
         codeNotes = emptyList(),
         refused = true
     )
@@ -456,14 +459,18 @@ class SteelBasePlateDesign {
             B, L, A_provided
         ))
 
-        // ==================== 1.4 فحص الانحراف المركزي (Small vs Large Eccentricity) ====================
-        val isSmallEccentricity = e_mm < B / 6.0
-
-        if (!isSmallEccentricity) {
-            warnings.add(String.format(
-                "الانحراف المركزي (e=%.1f mm) أكبر من B/6 (%.1f mm) - يُنصح باستخدام تصميم القاعدة غير المركزية",
-                e_mm, B / 6.0
-            ))
+        // ==================== 1.4 حدّ الانحراف المركزي (Limit of the full-contact formula) ========
+        // f = P/(BL)(1 + 6e/B) is the full-contact distribution and it holds while e <= B/6. Above
+        // that the plate lifts, the bearing sits on a reduced area, and the same expression keeps
+        // returning a number that means nothing. This page does not design that case, so it refuses
+        // instead of printing it. The previous code switched to a triangular formula with the lever
+        // arm coerced to at least 1 mm, which turned a division into a plausible number.
+        if (e_mm > B / 6.0) {
+            return refusedConcentric(input, listOf(String.format(
+                "الانحراف المركزي e = %.1f mm أكبر من B/6 = %.1f mm: هذه الصفحة تصمم قاعدة مركزية حتى e = B/6 فقط، وفوق ذلك لا تُطبع سعة ولا سماكة. استخدم صفحة القاعدة غير المركزية للعمود المعرض لعزم." +
+                    " / Eccentricity e = %.1f mm exceeds B/6 = %.1f mm: this page designs a concentric base plate up to e = B/6 only and prints no capacity and no thickness above it. Use the eccentric base plate tab for a column carrying moment.",
+                e_mm, B / 6.0, e_mm, B / 6.0
+            )))
         }
 
         // ==================== 1.5 حساب ضغط التحمل الفعلي ====================
@@ -471,15 +478,8 @@ class SteelBasePlateDesign {
         // للحالة ذات الانحراف الصغير: f_pu = Pu / (B × L) × [1 + 6e/B]
         val f_pu_uniform = Pu_N / (B * L) // MPa - ضغط التحمل المنتظم
 
-        val maxBearingPressure = if (isSmallEccentricity) {
-            // معادلة ضغط التحمل مع الانحراف: f_max = P/(BL) × (1 + 6e/B)
-            val e_normalized = if (B > 0) e_mm / B else 0.0
-            f_pu_uniform * (1.0 + 6.0 * e_normalized)
-        } else {
-            // للحالة ذات الانحراف الكبير e>B/6: توزيع مثلثي fmax=2*Pu/(3*B*(L/2 - e))
-            val a = if (B > 0) (B / 2.0 - e_mm).coerceAtLeast(1.0) else 1.0
-            (2.0 * Pu_N) / (3.0 * L * a)
-        }
+        // e <= B/6 was checked in 1.4, so the pressure is the full-contact distribution.
+        val maxBearingPressure = f_pu_uniform * (1.0 + 6.0 * (e_mm / B))
 
         // ==================== 1.6 فحص ضغط التحمل على الخرسانة ====================
         // φ*0.85*f'c*√(A2/A1) ≤ φ*1.7*f'c  - AISC 360-16 §J8 / ECP 205 LRFD 8.11 b-ii

@@ -99,7 +99,10 @@ class SteelBasePlateDesignTest {
 
     @Test
     fun designConcentricBasePlate_largerLoad_requiresThickerPlate() {
-        val light = designer.designConcentricBasePlate(defaultConcentricInput(Pu = 300.0), DesignCode.ACI)
+        // Pu = 400 keeps e = 20/400 = 50 mm inside B/6 = 58.3 mm on the 350 x 400 plate this
+        // fixture produces. At Pu = 300 the same moment gives e = 66.7 mm and the design now
+        // refuses, which is a different case and is covered by its own test.
+        val light = designer.designConcentricBasePlate(defaultConcentricInput(Pu = 400.0), DesignCode.ACI)
         val heavy = designer.designConcentricBasePlate(defaultConcentricInput(Pu = 2000.0), DesignCode.ACI)
         assertTrue("Heavy load should require larger dimensions or thickness",
             heavy.plateThickness >= light.plateThickness || heavy.plateWidth >= light.plateWidth)
