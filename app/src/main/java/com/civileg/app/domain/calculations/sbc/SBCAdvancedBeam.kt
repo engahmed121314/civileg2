@@ -1139,7 +1139,7 @@ class SBCAdvancedBeam {
      * متطلبات مناطق الحصر الزلزالية (Confinement Zones):
      * - تباعد الكانات: الأقل من d/4 و6db لأصغر سيخ انحناء رئيسي و100 مم - SBC 304 §18.6.4.4
      * - كانات 135° مع امتداد 6db وبحد أدنى 75 مم - SBC 304 §25.3.4 وجدول 25.3.2
-     * - نسبة القص الأدنى: 0.062√fc'×bw/fy — حد يفرضه التطبيق، بلا بند مُقتبس
+     * - أقل نسبة لتسليح القص: الأكبر من 0.062√f'c×bw/fyt و0.35×bw/fyt، وfyt لا يزيد عن 420 — البند 9.6.3.3 وجدول 9.6.3.3
      * - طول منطقة الحصر: 2×h من وجه الدعامة
      *
      * @param shearResult نتيجة القص العادية
@@ -1173,9 +1173,11 @@ class SBCAdvancedBeam {
         // معاً، فلا يخرج رقم الصفحة عن رقم التصميم.
         val seismicSpacing = SBCBeam.hoopSpacingLimit(effectiveDepth, smallestFlexuralBarDiaMm)
 
-        // حد أدنى لقص الكانات يفرضه التطبيق: لا بند مُقتبس. البند 18.6.4.5 يحيل تصميم الكانات إلى 18.6.5،
-        // ولا يضع 18.6.4 ولا 18.6.5 حداً أدنى زلزالياً مستقلاً للقص في الكمرات.
-        val Av_min_seismic = 0.062 * sqrt(fcPrime.coerceAtLeast(1.0)) * width / fy * 1000  // mm²/m
+        // 9.6.3.3 مع جدول 9.6.3.3: أقل نسبة لتسليح القص هي الأكبر من 0.062√f'c×bw/fyt و0.35×bw/fyt. الحد الثاني
+        // كان غائباً هنا، وكان fy الخام يُستخدم مكان fyt رغم أن 22.5.3.3 مع 20.2.2.4 تحدّ إجهاد خضوع حديد القص
+        // بـ420 ميجاباسكال. الدالة نفسها التي يقرأها تصميم القص، فلا يخرج رقمان.
+        val fytSeismic = minOf(fy, 420.0)
+        val Av_min_seismic = SBCBeam.avMinPerSpacing(fcPrime, fytSeismic, width) * 1000  // mm²/m
 
         // اختيار قطر الكانات الزلزالية (لا يقل عن 10 مم)
         val seismicStirrupDia = maxOf(shearResult.stirrupDiameter, 10.0)
