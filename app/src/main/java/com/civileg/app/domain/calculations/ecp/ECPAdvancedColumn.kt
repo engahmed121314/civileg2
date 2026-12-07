@@ -573,7 +573,19 @@ class ECPAdvancedColumn : ColumnDesign {
         const val EPS_CU  = 0.003       // إنفعال الخرسانة الأقصى عند الضغط
         const val ES      = 200_000.0   // معامل مرونة الحديد (MPa)
         const val COVER   = 40.0        // الغطاء الخرساني (mm)
-        const val STIRRUP_DIA = 10.0    // قطر الكانة الافتراضي (mm)
+
+        /**
+         * Tie diameter for a column with a given largest longitudinal bar.
+         *
+         * ECP 203-2025 6-4-7 item (ح), printed page 6-50 (PDF page 246): the tie diameter is at least a quarter of
+         * the largest longitudinal bar and not less than 8 mm, so max(8, d_b / 4). The app keeps a 10 mm floor,
+         * stricter than the code's 8 mm - the same floor ECPColumn applies to the bars it designs - so nothing this
+         * page already prints moves for a bar at or below 40 mm; above that the clause governs and the tie grows.
+         *
+         * @param largestBarDia the largest longitudinal bar in the set being detailed, mm; 0.0 when the caller has
+         *   no bar set in hand, which leaves the 10 mm floor in force.
+         */
+        fun tieDia(largestBarDia: Double): Double = max(10.0, EcpColumnRules.tieMinDia(largestBarDia))
     }
 
     // ──────────────────────────────────────────────────────────────────────────────
@@ -602,11 +614,12 @@ class ECPAdvancedColumn : ColumnDesign {
         width: Double,
         depth: Double,
         totalAs: Double,
-        barConfiguration: BarConfiguration = BarConfiguration.SYMMETRIC
+        barConfiguration: BarConfiguration = BarConfiguration.SYMMETRIC,
+        largestBarDia: Double = 0.0
     ): List<InteractionDiagramPoint> {
         val h = depth
         val b = width
-        val dPrime = COVER + STIRRUP_DIA                            // mm
+        val dPrime = COVER + tieDia(largestBarDia)                   // mm
         val d = h - dPrime                                         // mm to extreme tension steel
         val fsYield = fy / GAMMA_S                                  // MPa
 
@@ -940,7 +953,7 @@ class ECPAdvancedColumn : ColumnDesign {
         val axialCapacity = calculateAxialCapacityWithPhi(fcu, fy, Ag, reinforcementResult.astProvided, ALPHA_SPIRAL)
 
         // ── Moment capacity (approximate for circular) ──
-        val dEff = diameter - cover - STIRRUP_DIA
+        val dEff = diameter - cover - tieDia(reinforcementResult.barDiameter)
         val muCap = reinforcementResult.astProvided * (fy / GAMMA_S) * 0.8 * dEff / 1e6
 
         codeNotes.add(String.format("القدرة المحورية (مع α=%.2f) = %.1f kN", ALPHA_SPIRAL, axialCapacity))
@@ -1326,7 +1339,8 @@ class ECPAdvancedColumn : ColumnDesign {
         fcu: Double,
         fy: Double,
         totalAs: Double,
-        endConditions: ColumnEndConditions
+        endConditions: ColumnEndConditions,
+        largestBarDia: Double = 0.0
     ): Double {
         // ── InputGuard (ADR-010) — ECP 203 ──
         InputGuard.positive("width", width)
@@ -1342,7 +1356,7 @@ class ECPAdvancedColumn : ColumnDesign {
         val h = depth
         val Ig = b * h * h * h / 12.0
         val Ec = 4400.0 * sqrt(fcu)
-        val dPrime = COVER + STIRRUP_DIA
+        val dPrime = COVER + tieDia(largestBarDia)
         val leverArm = (h / 2.0 - dPrime).coerceAtLeast(0.0)
         val Is = totalAs * leverArm * leverArm
 
