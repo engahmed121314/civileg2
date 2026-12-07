@@ -553,8 +553,51 @@ fun FootingScreen(
                     }
                 }
 
-                if (res.calculationSteps.isNotEmpty()) {
-                    item { CalculationStepsCard(res.calculationSteps, title = stringResource(R.string.footing_calc_steps)) }
+                item {
+                    // The calculation basis: collapsed, under the check card, in the order the calculation ran. Built from the
+                    // record and the inputs, never from the engine's note strings, so it cannot say anything the result does not
+                    // hold. A refused design shows the reason where the section would be, so the page never goes quiet.
+                    val basis = footingBasisRows(res, solvedInputs)
+                    when {
+                        res.refusalReason != null -> Card(
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)),
+                            shape = RoundedCornerShape(16.dp)
+                        ) {
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                AppText(res.refusalReason!!, color = MaterialTheme.colorScheme.error)
+                            }
+                        }
+                        basis.isNotEmpty() -> {
+                            val arabic = com.civileg.app.ui.compose.components.common.isArabicUi()
+                            com.civileg.app.ui.compose.components.CollapsibleCard(
+                                title = stringResource(R.string.footing_calc_steps),
+                                icon = Icons.Default.Functions,
+                                initiallyExpanded = false
+                            ) {
+                                AppText(
+                                    footingBasisHead(res.code),
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontSize = MaterialTheme.typography.labelLarge.fontSize
+                                )
+                                basis.forEach { row ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        AppText(
+                                            if (arabic) row.labelAr else row.labelEn,
+                                            fontSize = MaterialTheme.typography.bodySmall.fontSize,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        AppText(row.value, fontSize = MaterialTheme.typography.bodySmall.fontSize)
+                                    }
+                                    row.clause?.let {
+                                        AppText(it, fontSize = MaterialTheme.typography.labelSmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
 
                 // BBS/BOQ are heavy pure functions: remember them so recomposition
@@ -697,7 +740,7 @@ fun FootingScreen(
                         Pair(0.0, 0.0)
                     }
                     InteractiveDrawingScreen(
-                        onExportDxf = { viewModel.exportToDxf(context) },
+                        onExportDxf = { if (res.refusalReason == null) viewModel.exportToDxf(context) },
                         title = stringResource(R.string.footing_drawing_title),
                         subtitle = stringResource(R.string.footing_reinforcement_detail),
                         drawingHeightDp = drawingHeight,
@@ -705,7 +748,13 @@ fun FootingScreen(
                         selectedViewMode = selectedViewMode,
                         onViewModeChanged = { selectedViewMode = it },
                         drawingContent = {
-                            if (res.type == CalculatorEngine.FootingType.COMBINED) {
+                            // A refused design prints no sheet: the reason in both languages, and nothing drawn from numbers that
+                            // describe two different members.
+                            if (res.refusalReason != null) {
+                                Column(modifier = Modifier.padding(16.dp)) {
+                                    AppText(res.refusalReason!!, color = MaterialTheme.colorScheme.error)
+                                }
+                            } else if (res.type == CalculatorEngine.FootingType.COMBINED) {
                                 ProfessionalCombinedFootingDrawing(
                                     footingLength = res.length.toDouble(),
                                     footingWidth = res.width.toDouble(),
@@ -750,11 +799,17 @@ fun FootingScreen(
                                     columnDepth = res.column1Size.second,
                                     rebarXDia = res.barDiameter.toDouble(),
                                     rebarXCount = res.barsX,
-                                    rebarYDia = res.barDiameter.toDouble(),
+                                    // Y steel, in the order the record states it: the second direction's own selection, else the
+                                    // combined footing's transverse strip, else the one selection this record has for both
+                                    // directions (a strap pad, or a record saved before these fields existed). Null never means
+                                    // "repeat the main direction": that is what the old 20% note was, one coat down.
+                                    rebarYDia = (res.barDiameterY.takeIf { it > 0 }
+                                        ?: res.transverseBarDiameter.takeIf { it > 0 }
+                                        ?: res.barDiameter).toDouble(),
                                     rebarYCount = res.barsY,
                                     cover = res.coverMm,
                                     rebarXSpacingMm = res.reinforcementBottom.spacing.toDouble(),
-                                    rebarYSpacingMm = res.reinforcementBottom.spacing.toDouble(),
+                                    rebarYSpacingMm = (res.barSpacingY.takeIf { it > 0.0 } ?: res.reinforcementBottom.spacing),
                                     col1X = col1XPos,
                                     col2X = col2XPos,
                                     soilPressureMax = res.soilPressure,
@@ -790,7 +845,13 @@ fun FootingScreen(
                 heightPx = screenHeightPx
             ) {
                 Box(modifier = Modifier.background(Color(0xFF1A1A2E))) {
-                    if (res.type == CalculatorEngine.FootingType.COMBINED) {
+                    // The second drawing site. A refused design prints the reason here too; guarding one of two sites is the
+                    // defect it was meant to close, one card lower.
+                    if (res.refusalReason != null) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            AppText(res.refusalReason!!, color = MaterialTheme.colorScheme.error)
+                        }
+                    } else if (res.type == CalculatorEngine.FootingType.COMBINED) {
                         ProfessionalCombinedFootingDrawing(
                             footingLength = res.length.toDouble(),
                             footingWidth = res.width.toDouble(),
@@ -830,11 +891,14 @@ fun FootingScreen(
                             columnDepth = res.column1Size.second,
                             rebarXDia = res.barDiameter.toDouble(),
                             rebarXCount = res.barsX,
-                            rebarYDia = res.barDiameter.toDouble(),
+                            // As above: the record's own Y selection, then the transverse strip, then its single selection.
+                            rebarYDia = (res.barDiameterY.takeIf { it > 0 }
+                                ?: res.transverseBarDiameter.takeIf { it > 0 }
+                                ?: res.barDiameter).toDouble(),
                             rebarYCount = res.barsY,
                             cover = res.coverMm,
                             rebarXSpacingMm = res.reinforcementBottom.spacing.toDouble(),
-                            rebarYSpacingMm = res.reinforcementBottom.spacing.toDouble(),
+                            rebarYSpacingMm = (res.barSpacingY.takeIf { it > 0.0 } ?: res.reinforcementBottom.spacing),
                             col1X = col1XPos,
                             col2X = col2XPos,
                             soilPressureMax = res.soilPressure,

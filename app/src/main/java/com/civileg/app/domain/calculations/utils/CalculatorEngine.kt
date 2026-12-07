@@ -330,6 +330,8 @@ class CalculatorEngine @Inject constructor(
         val isOptimal: Boolean = true,
         val efficiencyScore: Double = 100.0,
         val barsX: Int = 10, val barsY: Int = 10, val barDiameter: Int = 16,
+        /** Second-direction bar diameter (mm) and spacing (mm) when the design selects them separately; 0 = same as [barDiameter]. */
+        val barDiameterY: Int = 0, val barSpacingY: Double = 0.0,
         val utilizationRatio: Double = 0.0,
         val safetyChecks: List<DesignSafetyCheck> = emptyList(),
         val column1Size: Pair<Double, Double> = Pair(300.0, 600.0),
@@ -351,7 +353,12 @@ class CalculatorEngine @Inject constructor(
         /** Entered unfactored column load (kN) the bearing check used. Null on a record saved before this input existed: the basis is unknown, not reinterpreted. */
         val serviceLoadKn: Double? = null,
         /** Checks the engine could not compute (unsupported geometry). Not a failure and not a pass: the verdict stays pending, a computed failure still wins. */
-        val assessmentIncomplete: List<String> = emptyList()
+        val assessmentIncomplete: List<String> = emptyList(),
+        /**
+         * Set when the design was refused: the numbers do not describe one member, so no sheet, drawing or schedule row is printed
+         * from this record. Both languages in one line, worded once by FootingRefusal. Null = the design stands.
+         */
+        val refusalReason: String? = null
     ) : Parcelable
 
     @Parcelize
@@ -2892,7 +2899,12 @@ class CalculatorEngine @Inject constructor(
         val spacing = res.reinforcement.spacing.takeIf { it > 0 } ?: preferredSpacing
 
         val numBarsX = max(5, ceil((res.requiredWidth - 100.0) / spacing).toInt())
-        val numBarsY = max(5, ceil((res.requiredLength - 100.0) / spacing).toInt())
+        // The second direction has its own bar selection when the engine designs one (FootingDesignResult.reinforcementSecondary):
+        // its diameter and spacing, not the first direction's. 0 = the engine designs one direction only.
+        val secReinf = res.reinforcementSecondary
+        val barDiaY = secReinf?.barDiameter?.toInt()?.takeIf { it > 0 } ?: barDia
+        val spacingY = secReinf?.spacing?.takeIf { it > 0.0 } ?: spacing
+        val numBarsY = max(5, ceil((res.requiredLength - 100.0) / spacingY).toInt())
 
         val barAreaSingle = PI / 4.0 * barDia * barDia
         val totalLengthX = numBarsX * lengthM
@@ -2958,12 +2970,18 @@ class CalculatorEngine @Inject constructor(
             isSafe = res.isSafe, code = res.code,
             concreteVolume = concreteVolume, steelWeight = steelWeight, cost = cost,
             barsX = numBarsX, barsY = numBarsY, barDiameter = barDia,
+            barDiameterY = barDiaY, barSpacingY = spacingY,
             utilizationRatio = res.soilPressure / soil,
             safetyChecks = safetyChecks,
             column1Size = Pair(colB, colT),
-            calculationSteps = steps,
+            // The engine publishes its own basis when it has one; the five steps above stay as the fallback for the codes that do
+            // not publish yet, so no screen loses its steps and no row is invented here for a code that publishes.
+            calculationSteps = res.calculationSteps.ifEmpty { steps },
             coverMm = footingEngine.getMinCover(),
-            serviceLoadKn = ps
+            serviceLoadKn = ps,
+            refusalReason = if (res.barIterationUnsettled) {
+                com.civileg.app.domain.calculations.base.FootingRefusal.barIterationUnsettled(res.reinforcement.barDiameter)
+            } else null
         )
     }
 

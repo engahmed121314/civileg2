@@ -120,12 +120,23 @@ data class FootingDesignResult(
     val soilPressure: Double,           // kPa
     val maxSoilPressure: Double,        // kPa (مع العزم)
     val reinforcement: ReinforcementResult,
+    /**
+     * The second direction of an isolated footing: its own bar selection, designed on its own moment and effective depth, not a
+     * fraction of [reinforcement]. Null = the engine designs one direction only, and no surface may print a second.
+     */
+    val reinforcementSecondary: ReinforcementResult? = null,
     val punchingShearCheck: ShearCheckResult,
     /** One-way shear at d/2 from the column face, when the engine computes it (ECP combined today). Null = the engine does not expose it,
      *  and the screen must not invent a row for it. */
     val oneWayShearCheck: ShearCheckResult? = null,
     val isSafe: Boolean,
     val warnings: List<String> = emptyList(),
+    /**
+     * Set when the design is refused because the bar diameter and the effective depth did not settle against each other: the layout
+     * and the flexure result would describe two different bars. No sheet, drawing or schedule row is printed from such a result.
+     * The wording is not stored here: [FootingRefusal] builds it once, and the record the screens hold carries it.
+     */
+    val barIterationUnsettled: Boolean = false,
     val codeNotes: List<String> = emptyList(),
     // Combined footings: hogging (top) steel at columns and per-column transverse strips
     val topReinforcement: ReinforcementResult? = null,
@@ -135,7 +146,35 @@ data class FootingDesignResult(
     val assessmentIncomplete: List<String> = emptyList(),
     /** The design code this result was computed under, set by the engine that computed it and never by a
      *  screen selection: a drawing or a report reads this field instead of being told the code by its caller. */
-    val code: DesignCode
+    val code: DesignCode,
+    /**
+     * The engine's own calculation steps, in the order it computed them, when the engine publishes them. Empty = this code's engine
+     * does not publish a basis yet, and the caller must not build one from the engine's note strings.
+     */
+    val calculationSteps: List<com.civileg.app.domain.entities.CalculationStep> = emptyList()
 )
 
 enum class FootingDirection { SHORT, LONG }
+
+/**
+ * The refusal reasons, worded once. English first and the Arabic after a separator, the shape the waffle refusals use, so a refusal
+ * reads the same on the screen, in the report and in the schedule that declines to print it. The bar-iteration refusal names no
+ * clause because no clause governs that iteration: the layout convention (the short direction in the lower layer) is this app's, and
+ * the reason says so instead of borrowing a number.
+ */
+object FootingRefusal {
+    const val BAR_ITERATION_PASSES = 5
+
+    fun barIterationUnsettled(lastDiameterMm: Double): String {
+        val phi = lastDiameterMm.toInt()
+        val en = "The bar diameter did not settle against the effective depth in $BAR_ITERATION_PASSES passes: the last pass " +
+            "selected phi$phi for an effective depth computed from a different diameter, so the layout and the flexure result " +
+            "describe two different bars. Change the footing thickness or the bar diameter input. " +
+            "افتراض تطبيقي وليس اشتراطاً من الكود"
+        val ar = "قطر التسليح لم يستقر مقابل العمق الفعال بعد $BAR_ITERATION_PASSES محاولات: " +
+            "آخر محاولة اختارت φ$phi لعمق فعال محسوب من قطر آخر، فالتوزيع ونتيجة الانحناء يصفان قضيبين مختلفين. " +
+            "غيّر سماكة القاعدة أو قطر التسليح المدخل. " +
+            "افتراض تطبيقي وليس اشتراطاً من الكود"
+        return "$en / $ar"
+    }
+}

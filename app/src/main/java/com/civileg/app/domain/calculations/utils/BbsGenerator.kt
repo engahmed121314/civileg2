@@ -164,6 +164,9 @@ object BbsGenerator {
     fun generateFootingBbs(mark: String, result: FootingResult): List<BbsEntry> {
         // ── InputGuard: حراس المدخلات — لا حساب على مدخلات غير صالحة ──
         InputGuard.notBlank("memberMark", mark)
+        // A refused design has no schedule: the rows would price a member the engine declined to design. Empty, not a throw - the
+        // sheet is empty and the reason is the engine's.
+        if (result.refusalReason != null) return emptyList()
         InputGuard.positive("length", result.length)              // mm
         InputGuard.positive("width", result.width)               // mm
         InputGuard.positive("thickness", result.thickness)       // mm
@@ -192,15 +195,21 @@ object BbsGenerator {
             totalWeightKg = result.barsX * lenX / 1000.0 * (result.barDiameter.toDouble().pow(2)/162.0)
         ))
 
-        // Bottom Y
+        // Bottom Y: the second direction's own bar selection when the design has one (an isolated footing), the governing
+        // transverse strip on a combined footing, the bottom diameter when the record carries neither.
+        val transDia = when {
+            result.transverseBarDiameter > 0 -> result.transverseBarDiameter
+            result.barDiameterY > 0 -> result.barDiameterY
+            else -> result.barDiameter
+        }
         val lenY = (ly - 2 * coverMm) + 2 * bendUpLen
         entries.add(BbsEntry(
             memberMark = mark, barMark = "02",
-            diameter = result.barDiameter,
+            diameter = transDia,
             shapeCode = 21, count = result.barsY,
             lengthA = ly - 2 * coverMm, lengthB = bendUpLen,
             totalLengthPerBar = lenY,
-            totalWeightKg = result.barsY * lenY / 1000.0 * (result.barDiameter.toDouble().pow(2)/162.0)
+            totalWeightKg = result.barsY * lenY / 1000.0 * (transDia.toDouble().pow(2)/162.0)
         ))
         return entries
     }

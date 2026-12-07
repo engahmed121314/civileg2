@@ -142,6 +142,7 @@ class SBCFooting : FootingDesign {
 
         // 10. التسليح الرئيسي والتوزيعي
         val mainReinf = if (reinfX.astRequired >= reinfY.astRequired) reinfX else reinfY
+        val secondaryReinf = if (mainReinf === reinfX) reinfY else reinfX
         val mainAs = max(reinfX.astRequired, reinfY.astRequired)
         val distAs = 0.20 * mainAs
         // DIST-STEEL-1: spacing is never clamped below what distAs needs (see DistributionSteel)
@@ -174,6 +175,7 @@ class SBCFooting : FootingDesign {
             soilPressure = q_avg,
             maxSoilPressure = q_max,
             reinforcement = mainReinf,
+            reinforcementSecondary = secondaryReinf,
             punchingShearCheck = punchingCheck,
             isSafe = q_max <= soilBearingCapacity && q_min >= 0
                 && Vu_x <= Vc_x && Vu_y <= Vc_y

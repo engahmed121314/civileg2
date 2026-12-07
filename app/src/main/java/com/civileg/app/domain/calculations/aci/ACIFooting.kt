@@ -145,6 +145,7 @@ class ACIFooting : FootingDesign {
 
         // 13. التسليح الرئيسي = الأكبر
         val mainReinf = if (reinfX.astRequired >= reinfY.astRequired) reinfX else reinfY
+        val secondaryReinf = if (mainReinf === reinfX) reinfY else reinfX
 
         // 14. التسليح التوزيعي - ACI 318-13.3.4: لا يقل عن 20% من التسليح الرئيسي
         // في الاتجاه الطويل يتم وضع تسليح توزيعي = 20% من As الرئيسي
@@ -179,6 +180,7 @@ class ACIFooting : FootingDesign {
             soilPressure = q_avg,
             maxSoilPressure = q_max,
             reinforcement = mainReinf,
+            reinforcementSecondary = secondaryReinf,
             punchingShearCheck = punchingCheck,
             isSafe = q_max <= soilBearingCapacity
                 && q_min >= 0

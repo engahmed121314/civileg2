@@ -187,7 +187,9 @@ class ECPFooting : FootingDesign {
             reinfX = calculateFootingReinforcement(fcu, fy, B, L, (footingDepth - cover - barDia / 2.0).coerceAtLeast(50.0), Mu_x_per_m, FootingDirection.SHORT, footingDepth)
             reinfY = calculateFootingReinforcement(fcu, fy, B, L, (footingDepth - cover - 1.5 * barDia).coerceAtLeast(50.0), Mu_y_per_m, FootingDirection.LONG, footingDepth)
         }
-        if (!stable) warnings.add("Bar diameter did not settle with the effective depth; flexure result is not consistent with the layout")
+        // A diameter that does not settle after the passes is a refusal, not a warning: the layout and the flexure result would
+        // describe two different bars, and every number after this one would inherit the disagreement. The record carries the fact;
+        // FootingRefusal words it once, on the result the screens hold.
         val d = footingDepth - cover - 0.75 * barDia
         if (d <= 0) {
             warnings.add("Effective depth ≤ 0 — increase footing thickness")
@@ -219,20 +221,95 @@ class ECPFooting : FootingDesign {
         val netPunchForce = (axialLoad - q_factored * punchArea_m2).coerceAtLeast(0.001)
         val punchingCheck = checkPunchingShear(fcu, columnWidth, columnDepth, dSafe, netPunchForce, loadCombination)
 
-        // 13. التسليح التوزيعي (distribution steel) - 20% من التسليح الرئيسي
-        val mainAs = max(reinfX.astRequired, reinfY.astRequired)
-        val distAs = 0.20 * mainAs
-        val distBar = selectBarDiameter(distAs.coerceAtLeast(0.0))
-        val distBarArea = PI * distBar * distBar / 4.0
-        val distBarsPerMeter = if (distAs > 0) ceil(distAs / distBarArea).toInt() else 0
-        val distSpacing = if (distBarsPerMeter > 0) {
-            floor(1000.0 / distBarsPerMeter).coerceIn(100.0, 250.0)
-        } else {
-            200.0
-        }
-
-        // 14. التسليح الرئيسي = الأكبر
+        // 13. التسليح الرئيسي = الأكبر، والاتجاه الثاني كما صُمِّم
+        // Both directions are designed above, each on its own moment and effective depth, and both are in the verdict. The result
+        // carries both: the larger as the main reinforcement and the other as the second direction. The 20%-of-main "distribution
+        // steel" note that used to be printed here had no clause behind it and named less steel than 6-7-1 item 2 requires in that
+        // direction, on a sheet that read safe.
         val mainReinf = if (reinfX.astRequired >= reinfY.astRequired) reinfX else reinfY
+        val secondaryReinf = if (mainReinf === reinfX) reinfY else reinfX
+
+        // ── Calculation basis: the steps below are the engine's own numbers, in the order it computed them. A step whose
+        // intermediate the engine does not keep states its result and no invented middle.
+        val steps = mutableListOf<com.civileg.app.domain.entities.CalculationStep>()
+        var stepNo = 0
+        fun step(
+            title: String, formula: String, withValues: String, result: String,
+            unit: String = "", ref: String = "", status: com.civileg.app.domain.entities.StepStatus = com.civileg.app.domain.entities.StepStatus.CALCULATION
+        ) = steps.add(
+            com.civileg.app.domain.entities.CalculationStep(
+                stepNumber = ++stepNo, title = title, formula = formula, formulaWithValues = withValues,
+                result = result, unit = unit, codeReference = ref, status = status,
+                isPass = status != com.civileg.app.domain.entities.StepStatus.CHECK_FAIL
+            )
+        )
+        val us = java.util.Locale.US
+        step(
+            "Service load", "P_service = P_u / factor", String.format(us, "P_service = %.0f / %.2f", axialLoad, factor),
+            String.format(us, "P_service = %.1f kN", P_service), "kN"
+        )
+        step(
+            "Thickness", "t >= 300 mm and >= smaller column side", String.format(us, "max(300, %.0f)", min(columnWidth, columnDepth)),
+            String.format(us, "t = %.0f mm", footingDepth), "mm", "ECP 203 6-7-1 item 5",
+            if (footingDepth > requestedDepth) com.civileg.app.domain.entities.StepStatus.INFO
+            else com.civileg.app.domain.entities.StepStatus.CALCULATION
+        )
+        step(
+            "Net bearing pressure", "q_net = q_allow - gamma_c t", String.format(us, "q_net = %.1f - 25 x %.3f", soilBearingCapacity, t_m),
+            String.format(us, "q_net = %.1f kPa", netSBC), "kPa", "ECP 203 7-1"
+        )
+        step(
+            "Required plan area", "A_req = P_service / q_net", String.format(us, "A_req = %.1f / %.1f", P_service, netSBC),
+            String.format(us, "A_req = %.2f m2", A_req), "m2", "ECP 203 7-1"
+        )
+        step(
+            "Plan dimensions", "L/B from the column sides, rounded up to 50 mm",
+            String.format(us, "B = %.0f mm, L = %.0f mm (A = %.2f m2)", B, L, A_actual),
+            String.format(us, "B = %.0f x L = %.0f mm", B, L), "mm"
+        )
+        step(
+            "Service pressures", "q_avg = P_service / A; q = q_avg (1 +/- 6e_x/B +/- 6e_y/L)",
+            String.format(us, "q_avg = %.1f, q_max = %.1f, q_min = %.1f", q_avg, q_max, q_min),
+            String.format(us, "q_max = %.1f kPa", q_max), "kPa", "ECP 203 7-1"
+        )
+        step(
+            "Cantilever moments", "M_u = q_u L cant^2 / 2",
+            String.format(us, "cant_x = %.3f m, cant_y = %.3f m; M_u,x = %.1f, M_u,y = %.1f kN.m", cantX, cantY, Mu_x, Mu_y),
+            String.format(us, "M_u,x = %.1f kN.m/m, M_u,y = %.1f kN.m/m", Mu_x_per_m, Mu_y_per_m), "kN.m/m"
+        )
+        step(
+            "Effective depth", "d = t - cover - bar allowance",
+            String.format(us, "d = %.0f - %.0f - 0.75 x %.0f", footingDepth, cover, barDia),
+            String.format(us, "d = %.0f mm", d), "mm"
+        )
+        for ((name, dir) in listOf("short" to reinfX, "long" to reinfY)) {
+            step(
+                "Minimum steel, $name direction", "A_s,min = max(ratio x b x d, ratio_section x b x t, 5 phi 12/m)",
+                String.format(us, "%s: required %.1f, provided %.1f mm2/m", name, dir.astRequired, dir.astProvided),
+                String.format(us, "%s: %s", name, dir.barString), "mm2/m", "ECP 203 Eq 4-9, 6-7-1 item 2"
+            )
+        }
+        step(
+            "One-way shear", "V_u = q_u L (cant - d/2); V_c = q_cu b d, q_cu = 0.16 sqrt(fcu/gc)",
+            String.format(us, "q_cu = 0.16 sqrt(%.0f/1.5) = %.3f MPa; V_u,x = %.1f vs %.1f kN, V_u,y = %.1f vs %.1f kN",
+                fcu, qcu, Vu_x, Vc_x, Vu_y, Vc_y),
+            String.format(us, "V_u/V_c = %.2f x, %.2f y", if (Vc_x > 0) Vu_x / Vc_x else 0.0, if (Vc_y > 0) Vu_y / Vc_y else 0.0),
+            "kN", "ECP 203 Eq 4-29",
+            if (Vu_x <= Vc_x && Vu_y <= Vc_y) com.civileg.app.domain.entities.StepStatus.CHECK_PASS
+            else com.civileg.app.domain.entities.StepStatus.CHECK_FAIL
+        )
+        step(
+            "Punching shear", "v_u = Q_up / (b0 d); q_cup per the punching equation",
+            String.format(us, "b0 = %.0f mm, d = %.0f mm", punchingCheck.criticalPerimeter, dSafe),
+            String.format(us, "v_u = %.3f vs q_cup = %.3f N/mm2", punchingCheck.appliedShear, punchingCheck.shearCapacity),
+            "N/mm2", "ECP 203 Eq 4-44 / 4-46",
+            // An unassessed punching check is neither a pass nor a fail: the step is listed as information.
+            when {
+                !punchingCheck.assessed -> com.civileg.app.domain.entities.StepStatus.INFO
+                punchingCheck.isSafe -> com.civileg.app.domain.entities.StepStatus.CHECK_PASS
+                else -> com.civileg.app.domain.entities.StepStatus.CHECK_FAIL
+            }
+        )
 
         codeNotes.add("ECP 203: Isolated Footing Design")
         codeNotes.add(CodeReference.ECP.FOOTING_BEARING)
@@ -242,11 +319,8 @@ class ECPFooting : FootingDesign {
         codeNotes.add(String.format("q_avg=%.1f, q_max=%.1f, q_min=%.1f kPa", q_avg, q_max, q_min))
         codeNotes.add(String.format("Mu_x=%.1f, Mu_y=%.1f kN.m", Mu_x, Mu_y))
         codeNotes.add(String.format("Main: %s", mainReinf.barString))
-        if (distBarsPerMeter > 0) {
-            codeNotes.add(String.format("Distribution: %d dia %d @ %dmm", 
-                distBarsPerMeter, distBar.toInt(), distSpacing.toInt()
-            ))
-        }
+        // Printed only when the result carries a second direction; a null must print nothing rather than repeat the main one.
+        secondaryReinf?.let { codeNotes.add(String.format("Second direction: %s", it.barString)) }
         codeNotes.add(String.format("One-way shear capacity: %.2f MPa", qcu))
 
         return FootingDesignResult(
@@ -257,16 +331,20 @@ class ECPFooting : FootingDesign {
             soilPressure = q_avg,
             maxSoilPressure = q_max,
             reinforcement = mainReinf,
+            reinforcementSecondary = secondaryReinf,
             punchingShearCheck = punchingCheck,
-            isSafe = q_max <= soilBearingCapacity
+            isSafe = stable
+                && q_max <= soilBearingCapacity
                 && q_min >= 0
                 && Vu_x <= Vc_x
                 && Vu_y <= Vc_y
                 && punchingCheck.isSafe
                 && reinfX.isSafe
                 && reinfY.isSafe,
+            barIterationUnsettled = !stable,
             warnings = warnings,
-            codeNotes = codeNotes
+            codeNotes = codeNotes,
+            calculationSteps = steps
         )
     }
 
