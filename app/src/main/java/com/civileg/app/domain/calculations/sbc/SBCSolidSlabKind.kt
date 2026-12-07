@@ -44,7 +44,7 @@ internal object SBCSolidSlabKind {
         val failures = mutableListOf<Warn>()
         val warnings = mutableListOf<Warn>()
         val notes = mutableListOf<String>()
-        notes.add("SBC 304-CR-2018 solid slab, ${if (twoWay) "two-way simply supported panel" else "one-way strip"}: short span ${f(lx, 2)} m, long span ${f(ly, 2)} m, h = ${f(h, 0)} mm")
+        notes.add("SBC 304 solid slab, ${if (twoWay) "two-way simply supported panel" else "one-way strip"}: short span ${f(lx, 2)} m, long span ${f(ly, 2)} m, h = ${f(h, 0)} mm")
         notes.add(ld.text)
         notes.add(if (twoWay) "8.2.1 (no SBC coefficient table for a simply supported two-way panel): the short strip carries the whole load, Mu = wu lx^2/8 = ${f(mu, 2)} kN.m/m; the long direction gets the Table 7.6.1.1 minimum" else "One-way (ly/lx = ${f(ly / lx, 2)} > 2): Mu = wu lx^2/8 = ${f(mu, 2)} kN.m/m, Vu = wu lx/2 = ${f(vu, 2)} kN/m")
         notes.add("Same engine as the main slab page for SBC (SbcSolidSlab): f'c = ${f(fc, 1)} MPa as entered, no cube conversion. Cover ${f(cover, 0)} mm")

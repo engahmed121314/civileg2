@@ -77,7 +77,7 @@ sealed class SlabType(val displayName: String, val codeReference: String) : Parc
         val tendonAreaMm2PerM: Double? = null,
         /** Tendon ultimate strength fpu, MPa. Null when not entered. */
         val tendonStrengthMpa: Double? = null
-    ) : SlabType("Post-Tensioned Slab", "ACI 318-14 / SBC 304-CR-2018")
+    ) : SlabType("Post-Tensioned Slab", "ACI 318 / SBC 304")
 
     @Parcelize
     data class FlatPlate(
@@ -106,7 +106,7 @@ sealed class SlabType(val displayName: String, val codeReference: String) : Parc
         val prestressType: PrestressType,
         /** Which entered dimension the plank spans between bearings; the other one is the loaded width. An entered fact, not an assumption. */
         val spanDirection: PrecastSpanDirection = PrecastSpanDirection.LENGTH
-    ) : SlabType("Precast Slab", "ACI 318-16 / PCI Design Handbook")
+    ) : SlabType("Precast Slab", "ACI 318 / PCI Design Handbook")
 }
 
 @Parcelize

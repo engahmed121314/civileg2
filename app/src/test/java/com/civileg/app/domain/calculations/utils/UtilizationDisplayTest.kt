@@ -39,8 +39,8 @@ class UtilizationDisplayTest {
         assertEquals(0.72, UtilizationDisplay.displayRatio(r(0.72, 244.8, 339.3, 20.67, false))!!, 1e-9)
     }
     @Test fun `marker check name is carried and blank is dropped`() {
-        val named = r(2.0, 244.8, 339.3, 20.67, true, marker = true).copy(utilizationMarkerCheck = "ductility c/d 0.420 > 0.42, ECP 203-2025 Table 4-1")
-        assertEquals("ductility c/d 0.420 > 0.42, ECP 203-2025 Table 4-1", UtilizationDisplay.markerCheckName(named))
+        val named = r(2.0, 244.8, 339.3, 20.67, true, marker = true).copy(utilizationMarkerCheck = "ductility c/d 0.420 > 0.42, ECP 203 Table 4-1")
+        assertEquals("ductility c/d 0.420 > 0.42, ECP 203 Table 4-1", UtilizationDisplay.markerCheckName(named))
         assertNull(UtilizationDisplay.markerCheckName(named.copy(utilizationMarkerCheck = " ")))
         assertNull(UtilizationDisplay.markerCheckName(named.copy(utilizationMarkerCheck = null)))
     }
@@ -83,18 +83,18 @@ class UtilizationDisplayTest {
         val shear = ShearCheckResult(
             appliedShear = 0.0, shearCapacity = 0.0, isSafe = true, utilizationRatio = 2.0,
             utilizationIsFailureMarker = true,
-            utilizationMarkerCheck = "punching shear capacity not formed, ECP 203-2025 6-4-2-1"
+            utilizationMarkerCheck = "punching shear capacity not formed, ECP 203 6-4-2-1"
         )
         assertTrue(UtilizationDisplay.isFailureMarker(shear))
         assertNull(UtilizationDisplay.displayRatio(shear))
-        assertEquals("punching shear capacity not formed, ECP 203-2025 6-4-2-1", UtilizationDisplay.markerCheckName(shear))
+        assertEquals("punching shear capacity not formed, ECP 203 6-4-2-1", UtilizationDisplay.markerCheckName(shear))
     }
 
     @Test fun `a marked result keeps a genuine overload as its measured ratio`() {
         val shear = ShearCheckResult(
             appliedShear = 150.0, shearCapacity = 100.0, isSafe = false, utilizationRatio = 2.0,
             utilizationIsFailureMarker = true, utilizationMeasuredRatio = 1.5,
-            utilizationMarkerCheck = "shear demand over capacity, ECP 203-2025 6-4-2-1"
+            utilizationMarkerCheck = "shear demand over capacity, ECP 203 6-4-2-1"
         )
         assertEquals(1.5, UtilizationDisplay.displayRatio(shear)!!, 1e-9)
     }

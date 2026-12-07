@@ -145,8 +145,8 @@ object ColumnDrawingPackageBuilder {
                     startLocationMm = 0.0,
                     endLocationMm = h,
                     clause = if (result.designCode == DesignCode.SBC)
-                        "SBC 304-CR-18 25.7.2.3"
-                    else "ECP 203-2025 6-4-7 (و)"
+                        "SBC 304 25.7.2.3"
+                    else "ECP 203 6-4-7 (و)"
                 )
             )
         }

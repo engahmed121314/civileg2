@@ -281,7 +281,7 @@ class ACIDoublyReinforcedBeam {
             else -> 0.65 + 0.25 * (epsT - epsTy) / (0.005 - epsTy)
         }
         val mnSection = 0.85 * fcPrime * b * beta1 * cSol * (d - beta1 * cSol / 2.0) + asCompProvided * (fsC(cSol) - 0.85 * fcPrime) * (d - dPrime)
-        if (epsT < 0.005) warnings.add("Net tensile strain ${"%.4f".format(epsT)} < 0.005: not tension-controlled, phi = ${"%.2f".format(phiSection)} (ACI 318-19 Table 21.2.2)")
+        if (epsT < 0.005) warnings.add("Net tensile strain ${"%.4f".format(epsT)} < 0.005: not tension-controlled, phi = ${"%.2f".format(phiSection)} (ACI 318 Table 21.2.2)")
         val capacityNmm = phiSection * mnSection
         val capacity = capacityNmm / 1e6  // kN.m
         val utilizationRatio = if (capacity > 0) mu / capacity else 2.0

@@ -283,7 +283,7 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
         codeNotes.add("Analysis model (not a code provision): simply supported lintel strip over the opening, span L = min(pier c/c, Ln + d), uniform factored load; the user confirms the factored load basis on screen.")
         codeNotes.add("lambda = 1.0 (normalweight concrete), ${lane.pLambda}. phi = 0.90 flexure / 0.75 shear, ${lane.pPhi}.")
         if (lane.sbcShear) {
-            codeNotes.add("SBC 22.5.5.1 as printed: \"Vu <= phi(Vc + 0.66*sqrt(fc')*bw*d)\"; the 0.17*sqrt(fc') equation is not printed in SBC 304-CR-18 and is not used. Vc here is computed by the detailed Table 22.5.5.1, least of rows (a)-(c).")
+            codeNotes.add("SBC 22.5.5.1 as printed: \"Vu <= phi(Vc + 0.66*sqrt(fc')*bw*d)\"; the 0.17*sqrt(fc') equation is not printed in SBC 304 and is not used. Vc here is computed by the detailed Table 22.5.5.1, least of rows (a)-(c).")
         }
         if (!deep) {
             codeNotes.add("Wall mesh minima from ${lane.pWallMin}, whose condition (in-plane Vu <= 0.5*phi*Vc, clause 11.6.1) is not computed here; the ratios shown are the table minimums.")

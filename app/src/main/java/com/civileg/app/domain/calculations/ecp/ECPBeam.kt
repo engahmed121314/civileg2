@@ -48,7 +48,7 @@ class ECPBeam : BeamDesign {
         // 420, 500, 600 and 700. No grade lies between 240 and 350, so a value in that band is refused here
         // instead of being classified as ordinary mild steel and given a floor no legal bar can receive.
         require(fy <= 240.0 || fy >= 350.0) {
-            "ECP 203-2025 clause 2-5-2-1 lists no bar grade between 240 and 350 N/mm2 " +
+            "ECP 203 clause 2-5-2-1 lists no bar grade between 240 and 350 N/mm2 " +
                 "(plain 240; ribbed 350, 400, 420, 500, 600, 700): fy = $fy N/mm2 is not a code grade"
         }
 
@@ -70,10 +70,10 @@ class ECPBeam : BeamDesign {
             else -> 0.0
         }
         require(minFcuForGrade != null) {
-            "ECP 203-2025 Table 2-13 permits no concrete grade with fy above 700 N/mm2 (fy = $fy N/mm2)"
+            "ECP 203 Table 2-13 permits no concrete grade with fy above 700 N/mm2 (fy = $fy N/mm2)"
         }
         require(fcu >= minFcuForGrade) {
-            "ECP 203-2025 Table 2-13 puts fcu = $fcu N/mm2 with fy = $fy N/mm2 in the not-permitted block: " +
+            "ECP 203 Table 2-13 puts fcu = $fcu N/mm2 with fy = $fy N/mm2 in the not-permitted block: " +
                 "this grade needs fcu >= $minFcuForGrade N/mm2"
         }
         
@@ -88,7 +88,7 @@ class ECPBeam : BeamDesign {
         // التحقق من أن المقطع غير مفرط التسليح
         // ECP 203-2025 4-2-1-2-4-د: when K > K_bal, doubly-reinforced design is required
         if (K > K_bal) {
-            warnings.add("Section is over the single-reinforcement limit (K=${"%.4f".format(K)} > K_max=${"%.4f".format(K_bal)} = Rmax/gamma_c, ECP 203-2025 Table 4-1 and Eq 4-4; fy between table rows interpolated). Compression steel required (Eq 4-6, 4-7) ")
+            warnings.add("Section is over the single-reinforcement limit (K=${"%.4f".format(K)} > K_max=${"%.4f".format(K_bal)} = Rmax/gamma_c, ECP 203 Table 4-1 and Eq 4-4; fy between table rows interpolated). Compression steel required (Eq 4-6, 4-7) ")
             codeNotes.add(CodeReference.ECP.BEAM_REINFORCEMENT_MAX)
         }
         
@@ -125,7 +125,7 @@ class ECPBeam : BeamDesign {
             val floorSteel = muMinFloor(fcu, fy) * Ag
             val relief = max(floorSteel, min(minSteel, 1.3 * astRequired))
             astRequired = relief
-            warnings.add("Minimum reinforcement applied per ECP 203-2025 4-2-1-2-4-ح item 1, Eq 4-9 (ratios on b x d)")
+            warnings.add("Minimum reinforcement applied per ECP 203 4-2-1-2-4-ح item 1, Eq 4-9 (ratios on b x d)")
         }
         
         // Bar choice and layout: the design reference and
@@ -621,7 +621,7 @@ class ECPBeam : BeamDesign {
         notes.add("As' (compression) = ${String.format("%.0f", AsPrime)} mm²")
         notes.add("Neutral axis depth c = ${String.format("%.1f", neutralAxisDepth)} mm")
         notes.add(CodeReference.ECP.BEAM_FLEXURE)
-        notes.add("ECP 203-2025 4-2-1-2-4-د: doubly reinforced")
+        notes.add("ECP 203 4-2-1-2-4-د: doubly reinforced")
         
         return DoublyReinforcedResult(
             needsCompressionSteel = true,

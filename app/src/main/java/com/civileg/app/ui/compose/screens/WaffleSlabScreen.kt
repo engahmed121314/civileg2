@@ -123,7 +123,7 @@ fun WaffleSlabScreen(
                 item {
                     CodeSelectorChips(
                         selectedCode = designCode,
-                        codes = listOf("ECP" to "ECP 203", "ACI" to "ACI 318-14 (SBC 304-CR-18 text)", "SBC" to "SBC 304-CR-18"),
+                        codes = listOf("ECP" to "ECP 203", "ACI" to "ACI 318 (SBC 304 text)", "SBC" to "SBC 304"),
                         onCodeSelected = { designCode = it }
                     )
                 }
