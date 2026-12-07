@@ -2884,7 +2884,6 @@ object ElementDxfDrawings {
      * PRELIMINARY: the fabricator confirms bend allowances.
      */
     object Detailing {
-        const val SOURCE = "SBC 304-CR-2018 Tables 25.3.1.2.2.1"
         const val STOCK_MM = 12000.0 // 12 m commercial stock bar length, the project owner's rule (Dec 3); not a code value
         /** Minimum inside bend diameter for main bars, Table 25.3.1. */
         fun mainBendDia(db: Double) = db * (if (db <= 25.0) 6.0 else if (db <= 36.0) 8.0 else 10.0)

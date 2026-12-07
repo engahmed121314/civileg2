@@ -3212,7 +3212,7 @@ class CalculatorEngine @Inject constructor(
 
             val concreteVolume = result.inclinedLength * (stairWidthMm / 1000.0) * defaultThickness / 1000.0
             // The schedule is issued: every row's cut geometry is the shape the stair sheet draws in its bar
-            // shapes panel, cut by the same Detailing rules (SBC 304-CR-2018 Tables 25.3.1.2 and 25.3.2).
+            // shapes panel, cut by the same Detailing rules (SBC 304-CR-2018 Tables 25.3.1 and 25.3.2).
             val quantityReview = StairQuantityReviewer.review(
                 stairWidthMm, geometry.runMm, geometry.riseMm,
                 when (code) { DesignCode.ACI -> 38.0; DesignCode.SBC -> 40.0; else -> 25.0 },
