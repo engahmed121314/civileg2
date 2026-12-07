@@ -3404,6 +3404,7 @@
     <string name="column_view_side_not_drawn">The side view is not drawn for this design. It needs a rectangular column without a capital and with 4 or more bars. The section chip shows the section only.</string>
     <string name="column_view_rebar_not_drawn">The bar shapes and schedule are not drawn for this design. They need a rectangular column without a capital and with 4 or more bars.</string>
     <string name="column_view_circular_not_drawn">The elevation and the bar schedule are not drawn for a circular column. Only the circular section (قطاع and الكل) is drawn: bar count, diameters and ties come from the design.</string>
+    <string name="column_calc_steps">Column calculation steps</string>
     <string name="column_view_part_note">This shows one part of the sheet. The review notes and checks are on the All view and in the DXF and PDF.</string>
     <string name="pile_ratio_ok_overall_failed">Steel ratio within limits, but the overall design check FAILED (see the status card above)</string>
     <string name="fs_view_sec_a">Sec A-A</string>

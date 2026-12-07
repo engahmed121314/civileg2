@@ -60,6 +60,7 @@ import com.civileg.app.ui.compose.components.common.BbsTableCard
 import com.civileg.app.ui.compose.components.common.SteelBasisNote
 import com.civileg.app.domain.calculations.base.ColumnSteelBasis
 import com.civileg.app.ui.compose.components.common.BoqTableCard
+import com.civileg.app.ui.compose.components.common.CalculationStepsCard
 import com.civileg.app.domain.calculations.utils.BoqEstimator
 import com.civileg.app.ui.compose.components.drawings.columnDrawingSummary
 import com.civileg.app.ui.compose.components.drawings.ProfessionalColumnDrawing
@@ -108,7 +109,7 @@ fun ColumnScreen(
     val form = rememberFormValidationState()
     val listState = rememberLazyListState()
     // Item index of each field's row. Result items follow the Design button: header 11, economy card 12,
-    // result card 13, options 14, custom-rebar card 15.
+    // result card 13, steps card 14, options 15, custom-rebar card 16.
     val fieldItemIndex = mapOf(
         "width" to 2, "depth" to 2, "fcu" to 3, "fy" to 3,
         "deadLoad" to 5, "liveLoad" to 5, "height" to 6, "mxD" to 7, "mxL" to 7, "myD" to 8, "myL" to 8,
@@ -116,7 +117,7 @@ fun ColumnScreen(
     )
     // The custom-rebar card sits after the conditional BBS / BOQ / biaxial items; the list builder
     // below records its real index each time it runs.
-    val rebarCardIndex = remember { intArrayOf(15) }
+    val rebarCardIndex = remember { intArrayOf(16) }
     // Every failed Design attempt (button, economy/safe, code, load combination, rebar update)
     // arrives here: show the reasons, scroll the first bad field to the middle and focus it.
     LaunchedEffect(uiState.validationTick) {
@@ -487,6 +488,12 @@ fun ColumnScreen(
 
                 item { ColumnResultCard(result) }
 
+                // Calculation steps: the shared card the other result pages use, fed from the same list the PDF's
+                // methodology section prints, so the page cannot show less than the report or more than it.
+                if (result.calculationSteps.isNotEmpty()) {
+                    item { CalculationStepsCard(result.calculationSteps, title = stringResource(R.string.column_calc_steps)) }
+                }
+
                 item {
                     AppText(
                         com.civileg.app.domain.calculations.column.ColumnOutputModel.bbsStatus(result),
@@ -515,7 +522,7 @@ fun ColumnScreen(
                     }
                 }
 
-                rebarCardIndex[0] = 15 + /* BBS card is not issued for columns */ 0 +
+                rebarCardIndex[0] = 16 + /* BBS card is not issued for columns */ 0 +
                     (if (boqRows.isNotEmpty()) 1 else 0) + (if (result.mx != 0.0 || result.my != 0.0) 1 else 0)
                 item {
                     Row(
