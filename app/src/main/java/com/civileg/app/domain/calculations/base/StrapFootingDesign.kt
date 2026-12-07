@@ -10,15 +10,15 @@ interface StrapFootingDesign {
 }
 
 /**
- * The strap footing steel quantity this app issues: both pads at 75 mm cover with a bend-up of (thickness - 75 mm) on
- * every pad bar, plus the strap top and bottom bars with 40d anchorage into each pad, and no laps. It is a take-off
- * from the designed bars and it is computed the same way as the strap footing bar schedule, so it is not an
- * independent check of that schedule, and it is not a schedule total either: the bend-up and the 40d have no clause
- * behind them yet.
+ * The strap footing steel quantity this app issues: both pads cover to cover, straight, plus the strap top and bottom
+ * bars straight between the pads, and no laps. It is a take-off from the designed bars and it is computed the same way
+ * as the strap footing bar schedule, so it is that schedule's total and it is not an independent check of it. The
+ * bend-up and the 40d anchorage it used to add are gone: neither had a clause behind it, and they are out of the
+ * schedule too, so the priced figure and the cutting list agree again.
  */
 object StrapFootingSteelBasis {
     /** The sentence the page, the BOQ row and the report print beside the number, so the basis travels with it. */
-    val NOTE: String = "both pads at 75 mm cover with a bend-up of (thickness - 75 mm) plus the strap bars with 40d " +
-        "anchorage into each pad, no laps; the bar schedule no longer adds those two allowances, so this figure is " +
-        "the larger of the two and neither is a schedule total (the bend-up and the 40d are not yet sourced)"
+    val NOTE: String = "both pads cover to cover, straight, plus the strap bars straight between the pads, no bend-up, " +
+        "no end anchorage and no laps; this is the strap footing bar schedule total, computed the same way as the " +
+        "schedule, so it is not an independent check of it"
 }
