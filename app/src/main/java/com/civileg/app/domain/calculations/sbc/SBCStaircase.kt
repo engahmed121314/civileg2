@@ -12,14 +12,19 @@ import com.civileg.app.domain.entities.CheckDirection
  * SBC 304 يعتمد على ACI 318 مع تعديلات سعودية محددة:
  * - معاملات تحميل: 1.4D + 1.7L (SBC 304-CR-2018 Table 5.3.1b)
  * - ρmin = 0.0020 (SBC 304-CR-2018 Table 7.6.1.1 for fy < 420); not a climate-based rule
- * - غطاء خرساني أكبر: 40mm داخلي، 65mm خارجي (بيئة مالحة/تآكل)
- * - في المناطق الساحلية: زيادة الغطاء 10mm، مراعاة أسياك مطليمة بالإيبوكسي
+ * - الغطاء الخرساني: هذا المحرك بلا مُدخل بيئة ويُبلّغ 40 مم. جدول SBC 304-CR-18 رقم 20.6.1.3.1
+ *   (مطبوع ص.165) يعطي 75 مم للصب على التربة وملامستها الدائمة، و50 مم للمكشوف للجو أو الملامس
+ *   للتربة بسيخ Dia 18 حتى Dia 50، و40 مم في نفس الصف بسيخ Dia 16 وأصغر، و40 مم للكمرات والأعمدة
+ *   والقواعد وروابط الشد غير المكشوفة، و20 مم للبلاطات والجوائز والحيطان غير المكشوفة بسيخ Dia 36
+ *   وأصغر. لا يحمل الجدول بيئة «مالحة» ولا «شديدة التآكل» ولا «ساحلية» ولا قيمة 65 مم.
+ * - تصنيف البيئة في SBC 304 في الجدولين 19.3.1.1 (مطبوع ص.155) و19.3.2.1 (مطبوع ص.156)، ويضبطان
+ *   نسبة الماء/الأسمنت والمقاومة الدنيا ونوع الأسمنت، ولا يضبطان الغطاء.
  * - فحص زلزالي إضافي إن وجد
  *
  * المراجع:
  * - SBC 304 البند 9 (الانحناء)
  * - SBC 304 البند 11 (القص)
- * - SBC 304 البند 7.7 (الغطاء الخرساني)
+ * - SBC 304 البند 20.6.1.3.1 وجدوله 20.6.1.3.1 (مطبوع ص.165) — الغطاء الخرساني
  * - SBC 304 البند 21 (متطلبات زلزالية)
  */
 class SBCStaircase : StaircaseDesign {
@@ -29,9 +34,11 @@ class SBCStaircase : StaircaseDesign {
         private const val PHI_SHEAR = 0.75
         private const val GAMMA_D = 1.4       // SBC 304-CR-2018 Table 5.3.1, Eq 5.3.1b
         private const val GAMMA_L = 1.7       // SBC 304-CR-2018 Table 5.3.1, Eq 5.3.1b
-        private const val COVER_INTERIOR = 40.0   // mm - SBC (أعلى من ACI)
-        private const val COVER_EXTERIOR = 65.0   // mm - بيئة مالحة
-        private const val COVER_COASTAL = 75.0    // mm - مناطق ساحلية
+        // Table 20.6.1.3.1, printed 165: 40 mm is the not-exposed value for beams, columns, pedestals
+        // and tension ties, and the exposed value for Dia 16 and smaller bars. A slab-type member not
+        // exposed takes 20 mm and one exposed to weather with Dia 18 or larger takes 50 mm; this engine
+        // has no exposure input and reports 40 mm. The table has no saline, severe or coastal row.
+        private const val COVER_INTERIOR = 40.0   // mm - Table 20.6.1.3.1, printed 165
         const val MIN_WAIST = 130.0        // mm (SBC أقل سماكة أعلى)
         // Riser and going: the app's practice default. SBC 304-CR-18 does not contain the word stair
         // anywhere in its 265 printed pages, so these are not SBC numbers; the old 178 and 279 were 7 in
@@ -127,7 +134,7 @@ class SBCStaircase : StaircaseDesign {
             "waistThickness must be a positive thickness in mm (was ${input.waistThickness})"
         }
         val waistThickness = input.waistThickness
-        val cover = COVER_INTERIOR // SBC: 40mm interior
+        val cover = COVER_INTERIOR // Table 20.6.1.3.1, printed 165 (see the constant's comment)
         val stirrupEstimate = 10.0
         val effectiveDepth = waistThickness - cover - stirrupEstimate / 2 - 6.0
         require(effectiveDepth > 0.0) {
