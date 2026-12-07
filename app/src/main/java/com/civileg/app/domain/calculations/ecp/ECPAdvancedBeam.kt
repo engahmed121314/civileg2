@@ -809,6 +809,8 @@ class ECPAdvancedBeam {
         if (!fitConverged) warnings.add("The bar rows and the effective depth do not settle: more steel needs more rows, which lowers d. The section is too small for this moment; the numbers shown are not a design.")
 
         // ── نتيجة القص المبسطة ──
+        // The vertical stirrups on this path come from the deep-beam minimum vertical reinforcement
+        // (as_v_per_meter = 0.0015 b above), not from the shear demand, so the basis is the code minimum.
         val shearResult = ShearReinforcementResult(
             concreteShearCapacity = Vn_concrete / 1000,
             requiredArea = as_v_per_meter,
@@ -817,6 +819,7 @@ class ECPAdvancedBeam {
             providedShearReinforcement = stirrupArea_v * 1000 / spacing_v,
             stirrupDiameter = stirrupDia_v,
             stirrupSpacing = spacing_v,
+            basis = ShearReinforcementBasis.CODE_MINIMUM,
             isSafe = isShearSafe,
             utilizationRatio = Vu / maxVn,
             codeNotes = listOf("Deep beam shear per ECP 203 6-2-6 (printed pp.6-40, 6-41)")
