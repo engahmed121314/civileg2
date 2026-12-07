@@ -201,6 +201,15 @@ class ACIBeam : BeamDesign {
         }
         stirrupSpacing = minOf(stirrupSpacing, maxSpacing1, getMaxShearSpacing())
         stirrupSpacing = max(stirrupSpacing, 50.0)
+
+        // Which state the spacing is in, from the same Vu thresholds that chose the steel above. ACI 318 is not
+        // held in this repository's code library, so the state travels with no clause number rather than with an
+        // unread one.
+        val spacingBasis = when {
+            Vu / 1000 > phiVc -> StirrupSpacingBasis.DESIGN_GOVERNED
+            Vu / 1000 > phiVc / 2 -> StirrupSpacingBasis.CODE_MINIMUM
+            else -> StirrupSpacingBasis.NOMINAL
+        }
         
         // Maximum shear limit
         val maxVs = 0.66 * sqrt(fc_prime) * width * effectiveDepth / 1000  // kN
@@ -220,6 +229,8 @@ class ACIBeam : BeamDesign {
             providedShearReinforcement = stirrupArea * 1000 / stirrupSpacing,
             stirrupDiameter = stirrupDiameter,
             stirrupSpacing = stirrupSpacing,
+            spacingBasis = spacingBasis,
+            spacingBasisClause = "",
             isSafe = isSafe,
             utilizationRatio = if (maxShearCapacity > 0) (Vu / 1000) / maxShearCapacity else 2.0,
             warnings = warnings,

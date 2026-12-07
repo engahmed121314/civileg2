@@ -186,6 +186,12 @@ class CalculatorEngine @Inject constructor(
         val isSafe: Boolean = false, val concreteVolume: Double = 0.0, val steelWeight: Double = 0.0,
         val cost: Double = 0.0, val code: DesignCode = DesignCode.ECP, 
         val appliedMoment: Double = 0.0, val appliedShear: Double = 0.0,
+        /**
+         * Which state the stirrup spacing is in, carried from the engine so no surface has to infer it from the
+         * numbers. The defaults make no claim: a result built without a basis is not a stirrup design.
+         */
+        val stirrupSpacingBasis: StirrupSpacingBasis = StirrupSpacingBasis.NOT_A_STIRRUP_DESIGN,
+        val stirrupSpacingBasisClause: String = "",
         val supportType: SupportType = SupportType.HINGED_HINGED,
         val span: Double = 0.0,
         val momentCapacity: Double = 0.0, val shearCapacity: Double = 0.0, val steelRatio: Double = 0.0,
@@ -2140,6 +2146,17 @@ class CalculatorEngine @Inject constructor(
         val stirrupWeight = numStirrups * singleStirrupWeight
 
         val totalSteelWeight = topBarWeight + bottomBarWeight + stirrupWeight
+
+        // The state the spacing is in, in words: a row that prints a spacing must not let a nominal one read as a
+        // designed one. The clause travels from the engine that set the state, so label and rule cannot drift.
+        val phiVcForBasis = shearPhi * shearRes.concreteShearCapacity
+        val stirrupBasisNote = when (shearRes.spacingBasis) {
+            StirrupSpacingBasis.NOMINAL ->
+                "nominal minimum detailing: Vu = ${"%.1f".format(vu)} kN is at or below 0.5 phiVc = ${"%.1f".format(0.5 * phiVcForBasis)} kN, so ${if (shearRes.spacingBasisClause.isBlank()) "the code" else shearRes.spacingBasisClause} requires no Av,min"
+            StirrupSpacingBasis.CODE_MINIMUM ->
+                "Av,min governs the spacing at Vu = ${"%.1f".format(vu)} kN (phiVc = ${"%.1f".format(phiVcForBasis)} kN), per ${if (shearRes.spacingBasisClause.isBlank()) "the code minimum" else shearRes.spacingBasisClause}"
+            StirrupSpacingBasis.DESIGN_GOVERNED, StirrupSpacingBasis.NOT_A_STIRRUP_DESIGN -> ""
+        }
         val cost = 0.0  // not priced: no verified unit rates; a cost exists only from user-entered prices
 
         val safetyChecks = listOf(
@@ -2213,7 +2230,8 @@ class CalculatorEngine @Inject constructor(
             CalculationStep(
                 stepNumber = 5, title = "Shear Reinforcement",
                 formula = "V = φ(Vc + Vs); Vs = Asv/s·fy·d",
-                formulaWithValues = "Vc = ${"%.1f".format(vcWithLinks)} kN, Vs = ${"%.1f".format(vsKn)} kN, ø${stirrupDia.toInt()}@${"%.0f".format(stirrupSpacing)} mm",
+                formulaWithValues = "Vc = ${"%.1f".format(vcWithLinks)} kN, Vs = ${"%.1f".format(vsKn)} kN, ø${stirrupDia.toInt()}@${"%.0f".format(stirrupSpacing)} mm" +
+                    if (stirrupBasisNote.isEmpty()) "" else " - $stirrupBasisNote",
                 result = "V = ${"%.1f".format(totalShearCapacity)} kN vs Vu = ${"%.1f".format(vu)} kN", unit = "kN",
                 codeReference = ref,
                 isPass = shearSafe,
@@ -2242,9 +2260,12 @@ class CalculatorEngine @Inject constructor(
                 numBars = topRes.numberOfBars, diameter = topRes.barDiameter.toInt(),
                 weightKg = topBarWeight
             ),
+            stirrupSpacingBasis = shearRes.spacingBasis,
+            stirrupSpacingBasisClause = shearRes.spacingBasisClause,
             stirrups = StirrupReinforcement(
                 diameter = stirrupDia.toInt(), spacing = stirrupSpacing,
-                description = "${shearRes.numLegs}-leg ${stirrupDia.toInt()} mm @ ${stirrupSpacing} mm",
+                description = "${shearRes.numLegs}-leg ${stirrupDia.toInt()} mm @ ${stirrupSpacing} mm" +
+                    if (stirrupBasisNote.isEmpty()) "" else " - $stirrupBasisNote",
                 numLegs = shearRes.numLegs, weightKg = stirrupWeight
             ),
             safetyChecks = safetyChecks,

@@ -767,10 +767,13 @@ class SBCAdvancedBeam {
             providedShearReinforcement = stirrupArea * 1000.0 / stirrupSpacing,
             stirrupDiameter = stirrupDia,
             stirrupSpacing = stirrupSpacing,
+            // The number here is a required minimum per face (SBC 304-CR-18 9.9 deep beams), not a stirrup Av/s.
+            spacingBasis = StirrupSpacingBasis.CODE_MINIMUM,
+            spacingBasisClause = "SBC 304-CR-18 9.9",
             isSafe = Vu <= PHI_SHEAR * (VcDeep + VsMax),
             utilizationRatio = if ((VcDeep + VsMax) > 0) Vu / (PHI_SHEAR * (VcDeep + VsMax)) else 2.0,
             warnings = listOf(),
-            codeNotes = listOf("SBC 304 §18.10: Deep Beam Shear Provisions")
+            codeNotes = listOf("SBC 304 §9.9: Deep Beam Shear Provisions")
         )
 
         return AdvancedBeamResult(
@@ -1012,7 +1015,11 @@ class SBCAdvancedBeam {
                         beamType = BeamType.Continuous(spans, listOf(EndCondition.FIXED, EndCondition.PINNED)),
                         sectionType = BeamSectionType.RECTANGULAR,
                         flexureResult = rightFlexure,
-                        shearResult = ShearReinforcementResult(),
+                        // This branch designs nothing, so it carries no basis and no clause.
+                        shearResult = ShearReinforcementResult(
+                            spacingBasis = StirrupSpacingBasis.NOT_A_STIRRUP_DESIGN,
+                            spacingBasisClause = ""
+                        ),
                         deflectionCheck = DeflectionCheckResult(isSafe = true),
                         momentDiagram = emptyList(),
                         shearDiagram = emptyList(),
@@ -1079,13 +1086,13 @@ class SBCAdvancedBeam {
     // ========================================================================
 
     /**
-     * فحص متطلبات المناطق الزلزالية حسب SBC 304 البند 21
+     * فحص متطلبات المناطق الزلزالية حسب SBC 304 البند 18
      *
      * يشمل:
-     * - عرض الكمرة الأدنى (250 مم) - SBC 304 §21.4
-     * - نسبة التسليح الأدنى (0.25√fc'/fy) - SBC 304 §21.5
-     * - نسبة التسليح القصوى (0.025) - SBC 304 §21.5
-     * - نسبة الضغط إلى الشد (As'/As ≥ 0.5 عند الدعامات)
+     * - عرض الكمرة الأدنى (250 مم) - SBC 304 §18.6.2.1(b)
+     * - نسبة التسليح الأدنى (0.25√fc'/fy، بند 9.6.1.2) - SBC 304 §18.6.3.1
+     * - نسبة التسليح القصوى (0.025) - SBC 304 §18.6.3.1
+     * - نسبة الضغط إلى الشد (As'/As ≥ 0.5 عند الدعامات) - SBC 304 §18.6.3.2
      *
      * @param width عرض الكمرة (mm)
      * @param depth عمق الكمرة (mm)
@@ -1190,6 +1197,22 @@ class SBCAdvancedBeam {
         }
 
         val providedArea = seismicStirrupArea * 1000.0 / finalSpacing
+
+        // The seismic path either tightens the spacing or takes the minimum as max against the design, so the
+        // state follows whichever of the two set the number and inherits the incoming state when neither did. The
+        // clause follows the state: 18.6.4.4 caps the spacing, Table 9.6.3.3 sets Av,min.
+        val seismicCapGoverns = finalSpacing < shearResult.stirrupSpacing
+        val seismicMinGoverns = Av_min_seismic > shearResult.requiredShearReinforcement
+        val spacingBasis = if (seismicCapGoverns || seismicMinGoverns) {
+            StirrupSpacingBasis.CODE_MINIMUM
+        } else {
+            shearResult.spacingBasis
+        }
+        val spacingBasisClause = when {
+            seismicCapGoverns -> "SBC 304-CR-18 18.6.4.4"
+            seismicMinGoverns -> "SBC 304-CR-18 9.6.3.3"
+            else -> shearResult.spacingBasisClause
+        }
         return ShearReinforcementResult(
             concreteShearCapacity = shearResult.concreteShearCapacity,
             requiredArea = max(shearResult.requiredArea, Av_min_seismic),
@@ -1198,6 +1221,8 @@ class SBCAdvancedBeam {
             providedShearReinforcement = providedArea,
             stirrupDiameter = seismicStirrupDia,
             stirrupSpacing = finalSpacing,
+            spacingBasis = spacingBasis,
+            spacingBasisClause = spacingBasisClause,
             isSafe = shearResult.isSafe,
             utilizationRatio = shearResult.utilizationRatio,
             warnings = warnings,

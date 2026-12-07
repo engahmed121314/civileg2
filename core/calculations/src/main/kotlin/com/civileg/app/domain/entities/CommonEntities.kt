@@ -51,6 +51,23 @@ data class StirrupZone(
 /**
  * نتائج تسليح القص (للكمرات)
  */
+/**
+ * Which state the stirrup spacing in a shear result is in. The value says only what the spacing is; the
+ * clause that puts it in that state travels beside it in [ShearReinforcementResult.spacingBasisClause],
+ * because the same state is reached from more than one rule - a deep beam's own minimum is not a beam
+ * stirrup's Av,min - and a label and its clause must not be able to drift apart.
+ */
+enum class StirrupSpacingBasis {
+    /** The design's required Av/s sets the spacing. */
+    DESIGN_GOVERNED,
+    /** A code minimum sets the spacing: Av,min, or the member's own minimum vertical reinforcement. */
+    CODE_MINIMUM,
+    /** No minimum is required and the spacing is the maximum permitted, carried as nominal detailing. */
+    NOMINAL,
+    /** Not a stirrup design at all: a refusal, a rib check that designs no stirrups, or a stored record. */
+    NOT_A_STIRRUP_DESIGN
+}
+
 @Parcelize
 data class ShearReinforcementResult(
     val concreteShearCapacity: Double = 0.0,
@@ -60,6 +77,10 @@ data class ShearReinforcementResult(
     val providedShearReinforcement: Double = 0.0,
     val stirrupDiameter: Double = 0.0,
     val stirrupSpacing: Double = 0.0,
+    /** Which of the states above the spacing is in. No default: every construction site has to say. */
+    val spacingBasis: StirrupSpacingBasis,
+    /** The clause that puts the spacing in [spacingBasis]. Empty where no clause is asserted. */
+    val spacingBasisClause: String,
     val numLegs: Int = 2,
     val zones: List<StirrupZone> = emptyList(),
     val isSafe: Boolean = true,

@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.domain.entities.StirrupSpacingBasis
 import com.civileg.app.domain.entities.StirrupZone
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import kotlin.math.max
@@ -106,6 +107,7 @@ fun ProfessionalBeamDrawing(
     mainRebarCount: Int,       // n
     stirrupDia: Double,        // mm
     stirrupSpacing: Double,    // mm
+    stirrupBasis: StirrupSpacingBasis,  // which state the spacing is in, carried from the engine
     cover: Double,             // mm
     developmentLength: Double, // mm  (La)
     lapLength: Double,         // mm  (Lap)
@@ -120,6 +122,12 @@ fun ProfessionalBeamDrawing(
     modifier: Modifier = Modifier,
     viewMode: Int = 0
 ) {
+    // A spacing that no design set is labelled as such on the drawing: the number stays, the claim does not.
+    val stirrupBasisSuffix = when (stirrupBasis) {
+        StirrupSpacingBasis.CODE_MINIMUM -> " (Av,min)"
+        StirrupSpacingBasis.NOMINAL -> " (nominal)"
+        StirrupSpacingBasis.DESIGN_GOVERNED, StirrupSpacingBasis.NOT_A_STIRRUP_DESIGN -> ""
+    }
     // ── InputGuard: validate key dimensions before drawing ─────────────────
     // All structural dimensions must be positive to produce a valid drawing.
     // InputGuard raises IllegalArgumentException on invalid input (ADR-010).
@@ -229,6 +237,7 @@ fun ProfessionalBeamDrawing(
                 angleX = angleX, angleY = angleY,
                 mainRebarDia = mainRebarDia, mainRebarCount = mainRebarCount,
                 stirrupDia = stirrupDia, stirrupSpacing = stirrupSpacing,
+                basisSuffix = stirrupBasisSuffix,
                 cover = cover,
                 hasTopSteel = hasTopSteel,
                 topRebarDia = topRebarDia, topRebarCount = topRebarCount,
@@ -562,6 +571,7 @@ private fun DrawScope.drawCutawayReinforcement(
     angleX: Float, angleY: Float,
     mainRebarDia: Double, mainRebarCount: Int,
     stirrupDia: Double, stirrupSpacing: Double,
+    basisSuffix: String = "",
     cover: Double,
     hasTopSteel: Boolean,
     topRebarDia: Double, topRebarCount: Int,
@@ -829,7 +839,7 @@ private fun DrawScope.drawCutawayReinforcement(
     // Stirrup label (only if zones empty)
     if (zones.isEmpty()) {
         drawTextAnnotated(
-            text = "Ø${stirrupDia.toInt()} @ ${stirrupSpacing.toInt()}",
+            text = "Ø${stirrupDia.toInt()} @ ${stirrupSpacing.toInt()}$basisSuffix",
             x = cutRight - 80f, y = beamTop + coverPx + 18f,
             color = StirrupPurple, size = 20f
         )

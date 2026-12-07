@@ -702,6 +702,10 @@ class ECPAdvancedBeam {
             providedShearReinforcement = stirrupArea_v * 1000 / spacing_v,
             stirrupDiameter = stirrupDia_v,
             stirrupSpacing = spacing_v,
+            // A required minimum of vertical shear reinforcement per face, not a stirrup Av/s. The ECP text is not
+            // held here, so the state travels with no clause number rather than with an unread one.
+            spacingBasis = StirrupSpacingBasis.CODE_MINIMUM,
+            spacingBasisClause = "",
             isSafe = isShearSafe,
             utilizationRatio = if (maxVn > 0) Vu / maxVn else 2.0,
             codeNotes = listOf("Deep beam shear per ECP 203-2025 6-2-6 (printed pp.6-40, 6-41)")
