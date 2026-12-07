@@ -170,6 +170,8 @@ class FootingViewModel @Inject constructor(
     /** Standalone DXF sheet for the current footing design (null when no result). */
     fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
         val res = _result.value ?: return null
+        // A refused design has no DXF sheet. This is the one place the screen's two DXF views and the export all come through.
+        if (res.refusalReason != null) return null
         if (res.type == CalculatorEngine.FootingType.ISOLATED && res.length > 0.0 && res.reinforcementBottom.spacing > 0.0) {
             val solved = _solvedInputs.value
             return com.civileg.app.utils.ElementDxfDrawings.footingSheet(
@@ -245,6 +247,8 @@ class FootingViewModel @Inject constructor(
 
     fun exportToPdf(context: Context, onComplete: (File?) -> Unit) {
         val res = _result.value ?: return
+        // No report for a refused design: the sheet would print numbers the engine declined to stand behind.
+        if (res.refusalReason != null) return
         val solved = _solvedInputs.value ?: return
         viewModelScope.launch(Dispatchers.IO) {
             withContext(Dispatchers.Main) { _error.value = null; _isExporting.value = true }

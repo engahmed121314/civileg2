@@ -39,4 +39,13 @@ class RefusedFootingScheduleTest {
         assertTrue("a refused design produced ${rows.size} schedule rows", rows.isEmpty())
         assertFalse("a refused design is reported safe", refused.isSafe && refused.refusalReason == null)
     }
+
+    @Test
+    fun `a refused record prices nothing in the BOQ`() {
+        val refused = settled().copy(
+            refusalReason = com.civileg.app.domain.calculations.base.FootingRefusal.barIterationUnsettled(16.0)
+        )
+        val rows = BoqEstimator.footingRows(refused)
+        assertTrue("a refused design produced ${rows.size} BOQ rows", rows.isEmpty())
+    }
 }
