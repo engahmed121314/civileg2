@@ -1638,8 +1638,13 @@ class CalculatorEngine @Inject constructor(
         // Table 6-9-a only for a column whose first-order moments come from external loads alone, whose moment is not
         // increased for slenderness, whose e/t is not above 0.05 and whose axial ratio is within the table's limit. None of
         // that is computed here: the warning and the row below say so in one statement.
-        val ecpMaxSlenderness = ecpCheck?.maxLimit ?: Double.MAX_VALUE
-        val withinEcpMaxSlenderness = !(isSlender && domainCode == DesignCode.ECP) || slenderness <= ecpMaxSlenderness + 1e-9
+        val ecpCeiling = EcpColumnRules.ceilingVerdict(
+            slenderness = slenderness,
+            maxLimit = if (domainCode == DesignCode.ECP) ecpCheck?.maxLimit else null,
+            isSlender = isSlender
+        )
+        val ecpMaxSlenderness = ecpCeiling.maxLimit ?: Double.MAX_VALUE
+        val withinEcpMaxSlenderness = ecpCeiling.withinCeiling
         val secondOrderWithinLimit = secondOrderStable && withinSecondOrderLimit && withinEcpMaxSlenderness
         val extraWarnings = buildList {
             if (isSlender) {
