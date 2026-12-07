@@ -11,6 +11,10 @@ class ECP2025FlexureLimitsTest {
         // fy 360 sits between the 350 and 400 rows: the print prescribes no interpolation, so the 400 row is used.
         assertEquals(0.42, ECP2025FlexureLimits.cMaxOverD(360.0), 1e-9)
         assertEquals(0.45, ECP2025FlexureLimits.cMaxOverD(280.0), 1e-9)
+        // A grade between the 500 and 600 rows takes the 600 row, not an interpolation of the two.
+        assertEquals(0.36, ECP2025FlexureLimits.cMaxOverD(550.0), 1e-9)
+        assertEquals(0.165 / 1.5, ECP2025FlexureLimits.kMax(550.0), 1e-12)
+        assertEquals(2.46e-4, ECP2025FlexureLimits.muMax(1.0, 550.0), 1e-12)
     }
     @Test fun `K max matches Rmax over gamma_c of Table 4-1`() {
         assertEquals(0.186 / 1.5, ECP2025FlexureLimits.kMax(420.0), 1e-12)
