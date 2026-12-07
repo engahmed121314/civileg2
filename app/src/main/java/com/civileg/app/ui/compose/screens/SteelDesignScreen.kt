@@ -2222,14 +2222,16 @@ fun SteelConnectionVisualizer(boltRes: BoltDesignResult?, weldRes: WeldDesignRes
 fun BasePlateDesignTab(viewModel: SteelViewModel) {
     val context = LocalContext.current
     var colSection by remember { mutableStateOf("HEB 300") }
-    var bf by remember { mutableStateOf("300") }
-    var dc by remember { mutableStateOf("300") }
+    // Plate and material start empty. A prefilled demand is an invented load; a prefilled plate is
+    // an invented dimension that the design then reports a bearing pressure and a thickness for.
+    var bf by remember { mutableStateOf("") }
+    var dc by remember { mutableStateOf("") }
     // The two demands start empty. They used to start at 500 kN and 0 kN.m, and a ?: fallback
     // behind them repeated the same numbers, so the page produced a design for loads nobody entered.
     var axialLoad by remember { mutableStateOf("") }
     var momentM by remember { mutableStateOf("") }
-    var fpc by remember { mutableStateOf("25") }
-    var fy by remember { mutableStateOf("250") }
+    var fpc by remember { mutableStateOf("") }
+    var fy by remember { mutableStateOf("") }
     var a2OverA1 by remember { mutableStateOf("2.0") }
     var basePlateType by remember { mutableIntStateOf(0) }
     val basePlateTypes = listOf(stringResource(R.string.steel_baseplate_concentric), stringResource(R.string.steel_baseplate_eccentric), stringResource(R.string.steel_baseplate_pocket))
@@ -2346,7 +2348,8 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
 
         item {
             val demandsValid = axialLoad.trim().toDoubleOrNull()?.let { it >= 0.0 } == true &&
-                momentM.trim().toDoubleOrNull()?.let { it >= 0.0 } == true
+                momentM.trim().toDoubleOrNull()?.let { it >= 0.0 } == true &&
+                listOf(bf, dc, fpc, fy).all { it.trim().toDoubleOrNull()?.let { v -> v > 0.0 } == true }
             if (!demandsValid) {
                 AppText(
                     text = stringResource(R.string.input_invalid_numbers),
@@ -2362,6 +2365,11 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
                 // used to become 500 kN or 0 kN.m inside each of the three input builders below.
                 val pu = axialLoad.trim().toDoubleOrNull() ?: return@AppButton
                 val mu = momentM.trim().toDoubleOrNull() ?: return@AppButton
+                // Plate and material have no fallback either: a missing bf used to become 300 mm.
+                val bfV = bf.trim().toDoubleOrNull() ?: return@AppButton
+                val dcV = dc.trim().toDoubleOrNull() ?: return@AppButton
+                val fyV = fy.trim().toDoubleOrNull() ?: return@AppButton
+                val fpcV = fpc.trim().toDoubleOrNull() ?: return@AppButton
                 val designer = SteelBasePlateDesign()
                 val boltGrade = SteelBasePlateDesign.Companion.BoltGrade.entries.find { it.getGradeName() == selectedBoltGrade }
                     ?: SteelBasePlateDesign.Companion.BoltGrade.GRADE_4_6
@@ -2373,10 +2381,10 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
                             Mux = mu,
                             Muy = 0.0,
                             Vu = 0.0,
-                            bf = bf.toDoubleOrNull() ?: 300.0,
-                            dc = dc.toDoubleOrNull() ?: 300.0,
-                            Fy = fy.toDoubleOrNull() ?: 250.0,
-                            fpc = fpc.toDoubleOrNull() ?: 25.0,
+                            bf = bfV,
+                            dc = dcV,
+                            Fy = fyV,
+                            fpc = fpcV,
                             a2OverA1 = a2OverA1.toDoubleOrNull() ?: 2.0,
                             boltGrade = boltGrade
                         )
@@ -2389,10 +2397,10 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
                             Mux = mu,
                             Muy = 0.0,
                             Vu = 0.0,
-                            bf = bf.toDoubleOrNull() ?: 300.0,
-                            dc = dc.toDoubleOrNull() ?: 300.0,
-                            Fy = fy.toDoubleOrNull() ?: 250.0,
-                            fpc = fpc.toDoubleOrNull() ?: 25.0,
+                            bf = bfV,
+                            dc = dcV,
+                            Fy = fyV,
+                            fpc = fpcV,
                             a2OverA1 = a2OverA1.toDoubleOrNull() ?: 2.0,
                             boltGrade = boltGrade
                         )
@@ -2405,10 +2413,10 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
                             Mux = mu,
                             Muy = 0.0,
                             Vu = 0.0,
-                            bf = bf.toDoubleOrNull() ?: 300.0,
-                            dc = dc.toDoubleOrNull() ?: 300.0,
-                            Fy = fy.toDoubleOrNull() ?: 250.0,
-                            fpc = fpc.toDoubleOrNull() ?: 25.0,
+                            bf = bfV,
+                            dc = dcV,
+                            Fy = fyV,
+                            fpc = fpcV,
                             boltGrade = boltGrade
                         )
                         bpResult = designer.designPocketBasePlate(input, selectedCode)
