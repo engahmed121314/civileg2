@@ -4,7 +4,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 /**
- * Hand-checked boundaries, ECP 203-2025 Table 4-10, Eq 4-81, Eq 4-82, 4-3-2-4, Table 4-13.
+ * Hand-checked boundaries, ECP 203-2025 Table 4-10, Eq 4-81, Eq 4-82, 4-3-4-4 item a.1, Table 4-13.
  */
 class ECPSlabServiceabilityTest {
 
@@ -60,7 +60,9 @@ class ECPSlabServiceabilityTest {
     }
 
     @Test fun crack_exemption_boundaries() {
-        assertTrue(ECPSlab.crackExemption(1, 420.0, 5.0, 160.0).exempt)
+        val exempt = ECPSlab.crackExemption(1, 420.0, 5.0, 160.0)
+        assertTrue(exempt.exempt)
+        assertTrue(exempt.text.contains("4-3-4-4"))
         assertTrue(ECPSlab.crackExemption(2, 420.0, 5.0, 160.0).exempt)
         assertFalse(ECPSlab.crackExemption(3, 420.0, 5.0, 160.0).exempt)
         assertFalse(ECPSlab.crackExemption(1, 420.0, 5.0, 161.0).exempt)

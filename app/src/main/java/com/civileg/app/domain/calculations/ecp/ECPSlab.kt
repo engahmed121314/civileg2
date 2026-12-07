@@ -92,8 +92,10 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
         }
 
         /**
-         * Crack-width check exemption, ECP 203-2025 4-3-2-4 item a.1: fy <= 420, exposure class 1 or 2 ("sections one and two"),
-         * live load <= 5 kN/m2, solid slab t <= 160 mm. Outside this a crack-width check (4-3-2-6, classes 3 and 4) is required and is not implemented.
+         * Crack-width check exemption, ECP 203-2025 4-3-4-4 item a.1: with every limit state checked at
+         * fy <= 420, the crack limit state of 4-3-4-2 is met for a solid slab of thickness at or below 160 mm in a building
+         * of exposure class one or two ("sections one and two") whose live load does not exceed 5 kN/m2. Outside this a
+         * crack-width check is required: 4-3-4-1 and 4-3-4-2, Eq 4-83 to 4-85, which is not implemented.
          */
         fun crackExemption(exposureClass: Int, fy: Double, liveLoad: Double, thicknessMm: Double): Exemption {
             val why = ArrayList<String>()
@@ -101,7 +103,7 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
             if (exposureClass > 2) why += "exposure class $exposureClass"
             if (liveLoad > 5.0) why += "live load > 5 kN/m2"
             if (thicknessMm > 160.0) why += "t > 160 mm"
-            return Exemption(why.isEmpty(), thicknessMm, 160.0, "mm", if (why.isEmpty()) "ECP 203-2025 4-3-2-4 item a.1: fy <= 420, class 1/2, LL <= 5, t <= 160 mm" else "crack-width check required (" + why.joinToString(", ") + ") and not implemented")
+            return Exemption(why.isEmpty(), thicknessMm, 160.0, "mm", if (why.isEmpty()) "ECP 203-2025 4-3-4-4 item a.1: fy <= 420, class 1/2, LL <= 5, t <= 160 mm" else "crack-width check required (" + why.joinToString(", ") + ") and not implemented")
         }
     }
 
