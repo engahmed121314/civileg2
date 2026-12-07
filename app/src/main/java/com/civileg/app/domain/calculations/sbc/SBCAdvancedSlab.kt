@@ -641,7 +641,11 @@ class SBCAdvancedSlab {
         // Effective depth for rib (main reinforcement)
         val cover = exposure.cover
         val effectiveDepthRib = ribDepth - cover - 10.0  // cover + half bar (estimated ~10mm for d~25)
-        val effectiveDepthTopping = toppingThickness - 20.0 - 6.0  // top bars in topping
+        // الغطاء من تصنيف التعرض المُدخَل لا ثابتاً، ونصف القطر افتراض مطبوع.
+        val toppingBarAssumed = 12.0
+        val effectiveDepthTopping = toppingThickness - cover - toppingBarAssumed / 2.0
+        codeNotes.add(String.format("Topping d=%.0f mm = %.0f - %.0f - %.1f, cover from the entered exposure class (%s) and an assumed Φ%.0f bar; this path selects no topping bar",
+            effectiveDepthTopping, toppingThickness, cover, toppingBarAssumed / 2.0, exposure.displayNameEn, toppingBarAssumed))
 
         // Self-weight of ribbed slab (per m²)
         val ribAreaPerMeter = ribWidth * ribDepth * 1000.0 / ribSpacing  // mm²/m of rib concrete
