@@ -1581,7 +1581,6 @@ private enum class SlabKind(val title: String, val titleAr: String) {
 }
 
 /** Kinds whose SBC engine reads the entered strength as the f'c cylinder strength (no cube conversion), like the solid slab page. */
-private val sbcCylinderSlabKinds = setOf(SlabKind.ONE_WAY, SlabKind.TWO_WAY, SlabKind.CANTILEVER, SlabKind.POST_TENSIONED, SlabKind.PRECAST)
 
 private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
     form: AdvancedFormState,
@@ -1617,7 +1616,17 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
     }
     item {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            NumField(if ((form.slabKind == SlabKind.WAFFLE && form.slabCode != DesignCode.ECP) || (form.slabCode == DesignCode.SBC && form.slabKind in sbcCylinderSlabKinds)) "f'c cylinder (MPa), entered directly" else "fcu (MPa)", form.slFcu, Modifier.weight(1f)) { form.slFcu = it }
+            // اسم الحقل يقول أي مقاومة يُدخِلها المستخدم، لا الشيت وحده.
+            // The field itself names the strength it takes, so a user who never opens the sheet
+            // still knows whether the number he types is a cube or a cylinder strength.
+            val strengthFieldLabel = when {
+                form.slabCode == DesignCode.ECP -> "fcu cube strength (MPa) / مقاومة المكعب fcu"
+                form.slabKind == SlabKind.WAFFLE -> "f'c cylinder (MPa), entered directly / مقاومة الأسطوانة f'c"
+                form.slabStrengthBasis == com.civileg.app.domain.calculations.base.ConcreteStrengthBasis.CYLINDER_FC ->
+                    "f'c cylinder strength (MPa), entered directly / مقاومة الأسطوانة f'c"
+                else -> "fcu cube strength (MPa), converted to f'c = 0.8 fcu / مقاومة المكعب fcu"
+            }
+            NumField(strengthFieldLabel, form.slFcu, Modifier.weight(1f)) { form.slFcu = it }
             NumField("fy (MPa)", form.slFy, Modifier.weight(1f)) { form.slFy = it }
         }
     }
