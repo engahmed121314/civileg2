@@ -135,7 +135,12 @@ data class FootingDesignResult(
     val assessmentIncomplete: List<String> = emptyList(),
     /** The design code this result was computed under, set by the engine that computed it and never by a
      *  screen selection: a drawing or a report reads this field instead of being told the code by its caller. */
-    val code: DesignCode
+    val code: DesignCode,
+    /** Steel running along the LENGTH of the footing (the app's X, the sheet's mark 2). Null = the engine designs one
+     *  reinforcement for both directions, and [reinforcement] is what both use. */
+    val reinforcementX: ReinforcementResult? = null,
+    /** Steel running across the WIDTH (the app's Y, the sheet's mark 1). Null as above. */
+    val reinforcementY: ReinforcementResult? = null
 )
 
 enum class FootingDirection { SHORT, LONG }

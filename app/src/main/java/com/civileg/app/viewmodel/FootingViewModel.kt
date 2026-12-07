@@ -179,7 +179,10 @@ class FootingViewModel @Inject constructor(
                 thicknessMm = res.thickness,
                 coverMm = res.coverMm,
                 barDiaMm = res.barDiameter.toDouble(),
-                barSpacingMm = res.reinforcementBottom.spacing,
+                // X = the bars running along the length, Y = the bars running across the width: two spacings when the engine
+                // designed the two directions separately, one (the same value) when it did not.
+                barSpacingMm = res.barSpacingX.takeIf { it > 0.0 } ?: res.reinforcementBottom.spacing,
+                barSpacingAcrossMm = res.barSpacingY.takeIf { it > 0.0 } ?: res.reinforcementBottom.spacing,
                 columnWidthMm = res.column1Size.first,
                 columnDepthMm = res.column1Size.second,
                 fyMpa = solved?.fy ?: 0.0,
@@ -192,7 +195,7 @@ class FootingViewModel @Inject constructor(
                     "REVIEW ONLY - NOT A FABRICATION DETAIL",
                     "Cover ${res.coverMm.toInt()} mm from the calc",
                     "Bar values: SBC 304-CR-2018 Table 25.3.1 (90 deg hook 12 db, bend 6 db)",
-                    "Same bars both directions (the calc gives one spacing)",
+                    "Two directions, two spacings: X (along the length) and Y (across the width) as drawn on this sheet",
                     "Pile and footing calcs, bearing and punching are assessed on the result page, not by this drawing. Cut lengths PRELIMINARY; steel cost NOT ISSUED"
                 )
             )

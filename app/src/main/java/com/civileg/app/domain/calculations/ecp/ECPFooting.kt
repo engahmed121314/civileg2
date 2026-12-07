@@ -257,6 +257,14 @@ class ECPFooting : FootingDesign {
             soilPressure = q_avg,
             maxSoilPressure = q_max,
             reinforcement = mainReinf,
+            // DIRECTION MAPPING, deliberate: the engine names its steel by the section it resists (reinfX is the SHORT
+            // direction, bars running across the width), while the app, the screen drawing and the DXF sheet name it by the
+            // axis the bars RUN along (X = along the length = the sheet's mark 2; Y = across the width = mark 1). The two
+            // conventions are opposite, so the pair is swapped here on purpose: X gets reinfY (LONG), Y gets reinfX (SHORT).
+            // The authority is the sheet (ElementDxfDrawings footingSheet, mark 1 / mark 2) and the drawing call in
+            // FootingScreen, not these field names. A test pins the swap; removing it has to turn that test red.
+            reinforcementX = reinfY,
+            reinforcementY = reinfX,
             punchingShearCheck = punchingCheck,
             isSafe = q_max <= soilBearingCapacity
                 && q_min >= 0

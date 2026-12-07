@@ -323,6 +323,9 @@ class CalculatorEngine @Inject constructor(
         val isOptimal: Boolean = true,
         val efficiencyScore: Double = 100.0,
         val barsX: Int = 10, val barsY: Int = 10, val barDiameter: Int = 16,
+        /** Isolated footing, two directions: the placed spacing of the bars running along the LENGTH (X) and across the
+         *  WIDTH (Y), mm. 0 = this lane did not carry a second spacing (one spacing served both directions). */
+        val barSpacingX: Double = 0.0, val barSpacingY: Double = 0.0,
         val utilizationRatio: Double = 0.0,
         val safetyChecks: List<DesignSafetyCheck> = emptyList(),
         val column1Size: Pair<Double, Double> = Pair(300.0, 600.0),
@@ -2811,9 +2814,14 @@ class CalculatorEngine @Inject constructor(
 
         val barDia = res.reinforcement.barDiameter.toInt().takeIf { it > 0 } ?: preferredDiameter
         val spacing = res.reinforcement.spacing.takeIf { it > 0 } ?: preferredSpacing
+        // Two directions. X = the bars running along the length (counted across the width, the sheet's mark 2); Y = the bars
+        // running across the width (the sheet's mark 1). The engine returns both when it designed them separately; SBC and ACI
+        // still design one reinforcement for both, so there both directions fall back to that single spacing.
+        val spacingX = res.reinforcementX?.spacing?.takeIf { it > 0 } ?: spacing
+        val spacingY = res.reinforcementY?.spacing?.takeIf { it > 0 } ?: spacing
 
-        val numBarsX = max(5, ceil((res.requiredWidth - 100.0) / spacing).toInt())
-        val numBarsY = max(5, ceil((res.requiredLength - 100.0) / spacing).toInt())
+        val numBarsX = max(5, ceil((res.requiredWidth - 100.0) / spacingX).toInt())
+        val numBarsY = max(5, ceil((res.requiredLength - 100.0) / spacingY).toInt())
 
         val barAreaSingle = PI / 4.0 * barDia * barDia
         val totalLengthX = numBarsX * lengthM
@@ -2864,7 +2872,7 @@ class CalculatorEngine @Inject constructor(
                 stepNumber = 5, title = "Flexural Steel",
                 formula = "As = M / (0.87fy·j·d)",
                 formulaWithValues = "As,req = ${"%.0f".format(res.reinforcement.astRequired)} mm² → As,prov = ${"%.0f".format(res.reinforcement.astProvided)} mm²",
-                result = "${numBarsX}Ø${barDia} @ ${"%.0f".format(spacing)} mm", unit = "mm²",
+                result = "X: ${numBarsX}Ø${barDia} @ ${"%.0f".format(spacingX)} mm; Y: ${numBarsY}Ø${barDia} @ ${"%.0f".format(spacingY)} mm", unit = "mm²",
                 codeReference = ref, isPass = res.reinforcement.isSafe,
                 status = if (res.reinforcement.isSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
             )
@@ -2879,6 +2887,7 @@ class CalculatorEngine @Inject constructor(
             isSafe = res.isSafe, code = res.code,
             concreteVolume = concreteVolume, steelWeight = steelWeight, cost = cost,
             barsX = numBarsX, barsY = numBarsY, barDiameter = barDia,
+            barSpacingX = spacingX, barSpacingY = spacingY,
             utilizationRatio = res.soilPressure / soil,
             safetyChecks = safetyChecks,
             column1Size = Pair(colB, colT),

@@ -745,8 +745,10 @@ fun FootingScreen(
                                     rebarYDia = res.barDiameter.toDouble(),
                                     rebarYCount = res.barsY,
                                     cover = res.coverMm,
-                                    rebarXSpacingMm = res.reinforcementBottom.spacing.toDouble(),
-                                    rebarYSpacingMm = res.reinforcementBottom.spacing.toDouble(),
+                                    // Two directions: each carries its own placed spacing (X along the length, Y across the
+                                    // width). A lane that designs one reinforcement for both falls back to that one spacing.
+                                    rebarXSpacingMm = res.barSpacingX.takeIf { it > 0.0 } ?: res.reinforcementBottom.spacing.toDouble(),
+                                    rebarYSpacingMm = res.barSpacingY.takeIf { it > 0.0 } ?: res.reinforcementBottom.spacing.toDouble(),
                                     col1X = col1XPos,
                                     col2X = col2XPos,
                                     soilPressureMax = res.soilPressure,

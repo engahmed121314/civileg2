@@ -921,14 +921,18 @@ object ElementDxfDrawings {
         /** Uniform soil pressure from the calc, kPa; > 0 draws the pressure diagram under the section. 0 = not drawn. */
         soilPressureKpa: Double = 0.0,
         /** Selected design code as the user sees it (ECP, ACI, SBC); printed on the sheet. Blank = no line. */
-        codeLabel: String = ""
+        codeLabel: String = "",
+        /** Spacing of the bars that run ACROSS the width (mark 1, spaced along the length), mm. Omitted = [barSpacingMm],
+         *  which is what a lane that designs one reinforcement for both directions gives. */
+        barSpacingAcrossMm: Double = barSpacingMm
     ): DxfDrawable = DxfDrawable { ex ->
-        require(widthMm > 0 && lengthMm > 0 && thicknessMm > 0 && barDiaMm > 0 && barSpacingMm > 0)
+        require(widthMm > 0 && lengthMm > 0 && thicknessMm > 0 && barDiaMm > 0 && barSpacingMm > 0 && barSpacingAcrossMm > 0)
         val r = (minOf(widthMm, lengthMm) / 14.0).coerceIn(50.0, 110.0)
-        val sp = barSpacingMm  // exactly the calc spacing; the fit note below flags a spacing that violates 25.2.1
+        val sp = barSpacingMm  // the bars running along the length (mark 2), spaced across the width; the fit note below flags a spacing that violates 25.2.1
+        val spAcross = barSpacingAcrossMm  // the bars running across the width (mark 1), spaced along the length
         val hookLeg = (thicknessMm - 2.0 * coverMm).coerceAtLeast(0.0)
         // Mark 1 bars run along the width and are spaced across the length; mark 2 along the length, spaced across the width.
-        val nW = kotlin.math.floor((lengthMm - 2.0 * coverMm) / sp).toInt() + 1
+        val nW = kotlin.math.floor((lengthMm - 2.0 * coverMm) / spAcross).toInt() + 1
         val nL = kotlin.math.floor((widthMm - 2.0 * coverMm) / sp).toInt() + 1
         val colW = columnWidthMm.coerceAtLeast(0.0)
         val colD = columnDepthMm.coerceAtLeast(0.0)
@@ -1142,7 +1146,7 @@ object ElementDxfDrawings {
             }
         }
         // Bar count and spacing per mark beside the plan, taken from the same values that cut the bars.
-        ex.addText(widthMm + 550.0, planY + lengthMm * 0.5, "1: $nW Ø${fmt(barDiaMm)}@${fmt(sp)}", r * 0.7, "TEXT")
+        ex.addText(widthMm + 550.0, planY + lengthMm * 0.5, "1: $nW Ø${fmt(barDiaMm)}@${fmt(spAcross)}", r * 0.7, "TEXT")
         ex.addText(widthMm + 550.0, planY + lengthMm * 0.5 - r * 1.2, "2: $nL Ø${fmt(barDiaMm)}@${fmt(sp)}", r * 0.7, "TEXT")
         callout(ex, "1", -r * 2.6, yb + r * 0.5, coverMm, yb, r)
         callout(ex, "2", widthMm + r * 2.6, yb2 + r * 0.5, widthMm - coverMm - sp, yb2, r)
@@ -1157,7 +1161,7 @@ object ElementDxfDrawings {
         val wire1 = Detailing.ecpStockWire(code, "1", cutW, barDiaMm, fyMpa, fcuMpa, false)
         val wire2 = Detailing.ecpStockWire(code, "2", cutL, barDiaMm, fyMpa, fcuMpa, false)
         val shapes = ArrayList<BarShape>()
-        shapes += BarShape("1", pathW, barDiaMm, sp, nW, cutMm = wire1.first?.totalCutMm ?: cutW, stock = wire1.first, basis = listOfNotNull(wire1.second))
+        shapes += BarShape("1", pathW, barDiaMm, spAcross, nW, cutMm = wire1.first?.totalCutMm ?: cutW, stock = wire1.first, basis = listOfNotNull(wire1.second))
         shapes += BarShape("2", pathL, barDiaMm, sp, nL, cutMm = wire2.first?.totalCutMm ?: cutL, stock = wire2.first, basis = listOfNotNull(wire2.second))
         barShapesPanel(ex, panelLeft, H - 100.0, panelW, H - 100.0, shapes, "BAR SHAPES")
         val anchorNotes = ArrayList<String>()
