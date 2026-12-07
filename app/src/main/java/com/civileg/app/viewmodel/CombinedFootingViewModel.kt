@@ -54,6 +54,12 @@ class CombinedFootingViewModel @Inject constructor(
     private val repository: DesignRepository
 ) : ViewModel() {
 
+    // The rows this page wrote last. A recalculation hands them back so the repository replaces them instead of
+    // appending a second record; saveAsNew() clears them, the one way a second record is made for the same member.
+    private var savedDesignId = 0L
+    private var savedDetailId = 0L
+    fun saveAsNew() { savedDesignId = 0L; savedDetailId = 0L }
+
     private val _uiState = MutableStateFlow(CombinedFootingUiState())
     val uiState: StateFlow<CombinedFootingUiState> = _uiState.asStateFlow()
 
@@ -396,7 +402,7 @@ class CombinedFootingViewModel @Inject constructor(
         val ecpRes = _uiState.value.result ?: return
         viewModelScope.launch {
             val engineCode = DesignCode.valueOf(_uiState.value.designCode)
-            repository.saveFootingDesign(projectId, name, com.civileg.app.domain.calculations.utils.CalculatorEngine.FootingResult(
+            val rows = repository.saveFootingDesign(projectId, name, com.civileg.app.domain.calculations.utils.CalculatorEngine.FootingResult(
                 type = com.civileg.app.domain.calculations.utils.CalculatorEngine.FootingType.COMBINED,
                 width = ecpRes.footingWidth * 1000, // m to mm
                 length = ecpRes.footingLength * 1000,
@@ -410,7 +416,9 @@ class CombinedFootingViewModel @Inject constructor(
                 steelWeight = ecpRes.steelWeight,
                 cost = 0.0,
                 assessmentIncomplete = ecpRes.assessmentIncomplete
-            ))
+            ), id = savedDesignId, detailId = savedDetailId)
+            savedDesignId = rows.designId
+            savedDetailId = rows.detailId
         }
     }
 }
