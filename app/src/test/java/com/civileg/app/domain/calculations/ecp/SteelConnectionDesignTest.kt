@@ -418,4 +418,22 @@ class SteelConnectionDesignTest {
             )
         )
     }
+
+    @Test
+    fun slipResistanceFactorFollowsTheHoleType() {
+        // AISC 360-10 §J3.8 (printed page 16.1-126): 1.00 standard and short-slotted perpendicular,
+        // 0.85 oversized and short-slotted parallel, 0.70 long-slotted.
+        fun cap(hole: BoltHoleType) = designer.calculateSlipCriticalCapacity(
+            boltGrade = BoltGrade.GRADE_8_8,
+            boltDiameter = 20.0,
+            frictionClass = "CLASS_A",
+            numberOfShearPlanes = 1,
+            holeType = hole
+        )
+        val std = cap(BoltHoleType.STANDARD)!!
+        assertEquals("short-slotted perpendicular carries the same factor", std, cap(BoltHoleType.SHORT_SLOT_PERPENDICULAR)!!, 1e-9)
+        assertEquals("oversized is 0.85 of standard", 0.85, cap(BoltHoleType.OVERSIZED)!! / std, 1e-9)
+        assertEquals("short-slotted parallel is 0.85 of standard", 0.85, cap(BoltHoleType.SHORT_SLOT_PARALLEL)!! / std, 1e-9)
+        assertEquals("long-slotted is 0.70 of standard", 0.70, cap(BoltHoleType.LONG_SLOT)!! / std, 1e-9)
+    }
 }

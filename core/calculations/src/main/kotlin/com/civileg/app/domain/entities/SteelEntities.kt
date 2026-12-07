@@ -610,6 +610,19 @@ enum class SteelMemberType : Parcelable {
     COLUMN, BEAM, BRACING, TRUSS_MEMBER, GIRDERS
 }
 
+/**
+ * Hole type, which AISC 360-10 §J3.8 (printed page 16.1-126) makes part of the slip-critical resistance factor:
+ * standard and short-slotted perpendicular phi = 1.00, oversized and short-slotted parallel phi = 0.85,
+ * long-slotted phi = 0.70.
+ */
+enum class BoltHoleType(val labelEn: String) {
+    STANDARD("Standard hole"),
+    OVERSIZED("Oversized hole"),
+    SHORT_SLOT_PERPENDICULAR("Short-slotted hole, perpendicular to the load"),
+    SHORT_SLOT_PARALLEL("Short-slotted hole, parallel to the load"),
+    LONG_SLOT("Long-slotted hole")
+}
+
 @Parcelize
 data class ConnectionDesignResult(
     val connectionType: ConnectionType,

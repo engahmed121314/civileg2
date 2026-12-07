@@ -3894,4 +3894,5 @@
     <string name="steel_anchor_hole_dia">Hole diameter (mm)</string>
     <string name="steel_not_checked">Not checked by the selected code</string>
     <string name="steel_design_refused">Design refused</string>
+    <string name="steel_hole_type">Hole type</string>
 </resources>
