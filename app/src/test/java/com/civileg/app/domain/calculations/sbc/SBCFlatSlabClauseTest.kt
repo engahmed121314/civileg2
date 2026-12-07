@@ -55,7 +55,7 @@ class SBCFlatSlabClauseTest {
             assertFalse(r.isSafe)
             assertNotNull(r.notAssessedReason)
             assertTrue(r.notAssessedReason!!.contains("edge/corner"))
-            assertTrue(r.codeNotes.any { it.contains("NOT ASSESSED") && it.contains("Information only") })
+            assertTrue(r.codeNotes.any { it.contains("cannot be checked") && it.contains("Information only") })
         }
         val e = engine.design(FlatSlabInput(panelType = PanelType.EDGE))
         assertTrue(e.codeNotes.any { it.contains("phi Vc(concrete only)=469.") })
