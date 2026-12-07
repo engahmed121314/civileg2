@@ -12,6 +12,7 @@ import com.civileg.app.domain.calculations.column.ColumnSlendernessInputs
 import com.civileg.app.domain.calculations.ecp.EcpColumnRules
 import com.civileg.app.domain.calculations.aci.AISCSteelDesignEngine
 import com.civileg.app.domain.calculations.aci.SteelWindEngine
+import com.civileg.app.domain.calculations.base.FootingMomentSupport
 import com.civileg.app.domain.calculations.base.RetainingWallInput
 import com.civileg.app.domain.calculations.base.StairSupportCondition
 import com.civileg.app.domain.calculations.base.StairAnalysisStatus
@@ -2845,6 +2846,12 @@ class CalculatorEngine @Inject constructor(
         numPiles: Int = 4, pileDia: Double = 500.0, pileCapacity: Double = 500.0,
         /** Explicit unfactored (service) column load, kN. Required for the single-column plan/bearing design; never derived from [p]. */
         ps: Double? = null,
+        /** Entered factored moments about the two plan axes, kN.m. Both zero with [ps] entered is the concentric design. */
+        mx: Double = 0.0,
+        my: Double = 0.0,
+        /** Entered service moments, kN.m, as a set with [ps]. Null keeps the legacy conversion of the factored pair. */
+        serviceMx: Double? = null,
+        serviceMy: Double? = null,
         /** Requested depth of the COMBINED footing, mm, from the screen's thickness field. The engine may raise it to its code minimum. */
         combinedThickness: Double = 600.0
     ): FootingResult {
@@ -2855,6 +2862,10 @@ class CalculatorEngine @Inject constructor(
         InputGuard.positive("colB", colB)
         InputGuard.positive("colT", colT)
         InputGuard.positive("combinedThickness", combinedThickness)
+        InputGuard.nonNegative("mx", mx)
+        InputGuard.nonNegative("my", my)
+        serviceMx?.let { InputGuard.nonNegative("serviceMx", it) }
+        serviceMy?.let { InputGuard.nonNegative("serviceMy", it) }
         // Only two footing types have a real design path here. Any other type must not be answered with an isolated-pad result under its name.
         require(type == FootingType.ISOLATED || type == FootingType.COMBINED) {
             when (type) {
@@ -2984,12 +2995,22 @@ class CalculatorEngine @Inject constructor(
         require(ps != null && ps > 0.0) {
             "Service load Ps (kN, unfactored) is required to design the plan and check bearing. Enter Ps; it is not derived from Pu."
         }
+        // A moment pair is designed on by the ECP engine only, which takes the factored pressure at the loaded edge
+        // (ECPFooting: q_design = q_factored x q_max / q_avg). The rule and the words of the refusal live once, in
+        // FootingMomentSupport, so the limit cannot drift between callers and can be tested without this class.
+        FootingMomentSupport.requireDesignable(
+            hasMomentPair = mx != 0.0 || my != 0.0,
+            designsOnLoadedEdge = FootingMomentSupport.designsOnTheLoadedEdge(domainCode.name),
+            codeLabel = domainCode.name
+        )
         val res = footingEngine.designIsolatedFooting(
             fcu = fcu, fy = fy, columnWidth = colB, columnDepth = colT,
-            axialLoad = p, momentX = 0.0, momentY = 0.0,
+            axialLoad = p, momentX = mx, momentY = my,
             soilBearingCapacity = soil, footingDepth = initialDepth,
             loadCombination = LoadCombination.DEAD_LIVE,
-            serviceAxialLoad = ps
+            serviceAxialLoad = ps,
+            serviceMomentX = serviceMx,
+            serviceMomentY = serviceMy
         )
 
         val widthM = res.requiredWidth / 1000.0

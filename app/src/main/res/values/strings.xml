@@ -1393,6 +1393,10 @@
     <string name="footing_fcu_label">Concrete fcu (MPa)</string>
     <string name="footing_fy_label">Steel fy (MPa)</string>
     <string name="footing_ps_label">Service Load Ps (kN, unfactored)</string>
+    <string name="footing_moment_mx_factored">Moment Mx (factored, kN.m)</string>
+    <string name="footing_moment_my_factored">Moment My (factored, kN.m)</string>
+    <string name="footing_moment_mx_service">Moment Mx (service, kN.m)</string>
+    <string name="footing_moment_my_service">Moment My (service, kN.m)</string>
     <string name="footing_pu1_label">Axial Load Pu1 (kN)</string>
     <string name="footing_soil_label">Soil Capacity (kN/m²)</string>
     <string name="footing_pu2_label">Axial Load Pu2 (kN)</string>
