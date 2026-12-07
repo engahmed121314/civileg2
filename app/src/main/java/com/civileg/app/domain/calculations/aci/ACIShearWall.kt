@@ -29,7 +29,8 @@ import kotlin.math.*
  *  - Shear: Vn = Acv × (αc × √fc' + ρt × fy) for special walls
  *  - Boundary elements: when c ≥ hw/6 or c ≥ 400mm (compression-controlled)
  *  - Coupling beam: 18.10.7 is not implemented; no coupling beam result is produced
- *  - fcu (cube) converted to f'c (cylinder) via f'c = 0.8 × fcu
+ *  - The strength field is f'c (cylinder) on this page and is used as entered: the input is labelled
+ *    "f'c cylinder (MPa)" for this code, so no cube-to-cylinder conversion is applied.
  */
 class ACIShearWall : ShearWallDesign {
 
@@ -56,7 +57,6 @@ class ACIShearWall : ShearWallDesign {
         private val SMALL_BAR_DIAMETERS = listOf(8.0, 10.0, 12.0, 14.0, 16.0)
 
         // Cube to cylinder conversion
-        private const val CUBE_TO_CYLINDER = 0.8
     }
 
     // ══════════════════════════════════════════════════════════════════
@@ -82,8 +82,8 @@ class ACIShearWall : ShearWallDesign {
         codeNotes.add("Wall Type: ${input.wallType.displayName}")
         codeNotes.add("φ_flex = $PHI_FLEXURE, φ_comp = $PHI_COMPRESSION, φ_shear = $PHI_SHEAR")
 
-        // Convert fcu (cube) to f'c (cylinder)
-        val fc = input.fcu * CUBE_TO_CYLINDER
+        // The entered strength is f'c on this page (the field is labelled "f'c cylinder (MPa)"), used as entered.
+        val fc = input.fcu
         val fy = input.fy
         val fyv = input.fyv
 
@@ -111,7 +111,6 @@ class ACIShearWall : ShearWallDesign {
             warnings.add("ACI 18.10.1.1: Special wall min thickness = 150mm (seismic)")
         }
 
-        codeNotes.add(String.format("f'c = %.1f MPa (entered value; the legacy 0.8 fcu conversion is not used by the shear row)", input.fcu))
         codeNotes.add(String.format("Lw = %.0f mm, bw = %.0f mm, Hw = %.0f mm (%d stories)",
             Lw, bw, Hw, input.numberOfStories))
 
@@ -249,8 +248,10 @@ class ACIShearWall : ShearWallDesign {
             compressionDepth = fr?.a ?: Double.NaN,
             neutralAxisDepth = fr?.c ?: Double.NaN,
             verticalReinforcement = vertRebar,
-            boundaryElementType = BoundaryElementType.NONE,
-            boundaryElementReinforcement = null,
+            // From the computation at the top of this function, not a constant: a wall the note says
+            // needs a special boundary element is not reported as none.
+            boundaryElementType = beType,
+            boundaryElementReinforcement = beRebar,
             shearOk = aciShear?.check?.isSafe ?: false,
             shearCapacity = Double.NaN,
             concreteShearCapacity = Double.NaN,
@@ -289,7 +290,7 @@ class ACIShearWall : ShearWallDesign {
      * @return Pair<Mn_kN_m, Pn_kN>
      */
     override fun calculateFlexuralStrength(input: ShearWallInput): Pair<Double, Double> {
-        val fc = input.fcu * CUBE_TO_CYLINDER
+        val fc = input.fcu
         val fy = input.fy
         val Lw = input.wallLength
         val bw = input.wallThickness
@@ -379,7 +380,7 @@ class ACIShearWall : ShearWallDesign {
      * @return Pair<Vc_kN, Vs_kN>
      */
     override fun calculateShearStrength(input: ShearWallInput): Pair<Double, Double> {
-        val fc = input.fcu * CUBE_TO_CYLINDER
+        val fc = input.fcu
         val fyv = input.fyv
         val Lw = input.wallLength
         val bw = input.wallThickness
@@ -467,7 +468,7 @@ class ACIShearWall : ShearWallDesign {
      *  - Tie spacing: min(hc/4, 6db, 100mm) for special
      */
     override fun designBoundaryElements(input: ShearWallInput): Pair<BoundaryElementType, RebarResult?> {
-        val fc = input.fcu * CUBE_TO_CYLINDER
+        val fc = input.fcu
         val fy = input.fy
         val Lw = input.wallLength
         val bw = input.wallThickness
@@ -496,13 +497,11 @@ class ACIShearWall : ShearWallDesign {
                     else -> BoundaryElementType.NONE
                 }
             }
-            WallType.ORDINARY -> {
-                when {
-                    cOverLw > 0.25 -> BoundaryElementType.SPECIAL
-                    cOverLw > 0.15 -> BoundaryElementType.STANDARD
-                    else -> BoundaryElementType.NONE
-                }
-            }
+            // SBC 304-CR-18 18.10.6 is headed "Boundary elements of special structural walls", and
+            // 18.10.6.2 and 18.10.6.3 both sit under it, so the requirement test is a special-wall test.
+            // An ordinary wall is asked for none, which is a result the code gives, not a check that
+            // did not run.
+            WallType.ORDINARY -> BoundaryElementType.NONE
         }
 
         if (beType == BoundaryElementType.NONE) {
@@ -587,7 +586,7 @@ class ACIShearWall : ShearWallDesign {
         if (input.wallType != WallType.COUPLED) return null
         if (input.couplingBeamLength <= 0 || input.couplingBeamHeight <= 0) return null
 
-        val fc = input.fcu * CUBE_TO_CYLINDER
+        val fc = input.fcu
         val fy = input.fy
         val Lb = input.couplingBeamClearSpan.let { if (it > 0) it else input.couplingBeamLength }
         val hb = input.couplingBeamHeight
@@ -672,7 +671,7 @@ class ACIShearWall : ShearWallDesign {
     // ══════════════════════════════════════════════════════════════════
 
     private fun calculateNeutralAxisDepth(input: ShearWallInput): Double {
-        val fc = input.fcu * CUBE_TO_CYLINDER
+        val fc = input.fcu
         val fy = input.fy
         val Lw = input.wallLength
         val bw = input.wallThickness

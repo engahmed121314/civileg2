@@ -1796,7 +1796,6 @@
     <string name="frame_id_label">ID</string>
     <string name="frame_b_mm">b (mm)</string>
     <string name="frame_h_mm">h (mm)</string>
-    <string name="frame_fcu_mpa">f\'c (MPa)</string>
     <string name="frame_fy_mpa">fy (MPa)</string>
     <string name="frame_analyzing">Analyzing frame…</string>
     <string name="frame_diagram_bmd">BMD / Bending Moment</string>

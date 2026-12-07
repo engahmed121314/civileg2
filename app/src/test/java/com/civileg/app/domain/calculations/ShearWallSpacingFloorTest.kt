@@ -17,7 +17,11 @@ import kotlin.math.PI
  * Every expected number here is derived from the engine's own formula and its own returned Vc, not from
  * what the engine currently returns: the wall is ACIShearWallTest's default input (Lw 4000, bw 300,
  * fcu 30, fyv 250, Nu 5000), Vu 800 for the case where a diameter can meet the minimum at a buildable
- * spacing, and Vu 3000 for the case where none can.
+ * spacing, and a Vu high enough that none can. That Vu is not the same on both engines once each reads the
+ * strength the page asks for: the SBC wall takes Vc = 1159.9 kN here and reaches the floor at Vu 3000, while
+ * the ACI wall takes Vc = 2057.8 kN and needs Vu above 0.75 x (2.68 x 250 x 3200 / 1000 + 2057.8) = 3151.3 kN
+ * before the floor is the answer. The ACI case therefore uses 3600 kN, where the requirement is
+ * (3600 / 0.75 - 2057.8) x 1000 / (250 x 3200) = 3.4278 mm2/mm, well above the largest bar at the floor.
  */
 class ShearWallSpacingFloorTest {
 
@@ -82,8 +86,8 @@ class ShearWallSpacingFloorTest {
 
     @Test
     fun aci_noDiameterMeetsTheMinimum_largestBarAtTheFloorIsReported() {
-        val (vc, vs) = ACIShearWall().calculateShearStrength(input(3000.0))
-        val required = maxOf((3000.0 / 0.75 - vc) * 1000.0 / (fyv * d), minRatio)
+        val (vc, vs) = ACIShearWall().calculateShearStrength(input(3600.0))
+        val required = maxOf((3600.0 / 0.75 - vc) * 1000.0 / (fyv * d), minRatio)
         assertTrue("this wall needs more than the largest bar at the floor provides", required > 2.68)
 
         val provided = vs * 1000.0 / (fyv * d)
