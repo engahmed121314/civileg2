@@ -689,33 +689,6 @@ class ECPCombinedFooting {
     }
 
     /**
-     * Calculate development (anchorage) length per ECP 203.
-     * La = 0.5 * fy * dia / fbd
-     * fbd = 0.6 * sqrt(fcu) for deformed bars
-     * fbd = 0.3 * sqrt(fcu) for plain bars
-     *
-     * @param fy Steel yield strength (MPa)
-     * @param dia Bar diameter (mm)
-     * @param fcu Concrete strength (MPa)
-     * @param isDeformed True for deformed bars (default)
-     * @return Development length (mm)
-     */
-    fun calculateDevelopmentLength(
-        fy: Double,
-        dia: Double,
-        fcu: Double,
-        isDeformed: Boolean = true
-    ): Double {
-        // ── InputGuard (ADR-010) — ECP 203 ──
-        InputGuard.positive("fy", fy)
-        InputGuard.positive("dia", dia)
-        InputGuard.positive("fcu", fcu)
-        val fbd = if (isDeformed) 0.6 * sqrt(fcu) else 0.3 * sqrt(fcu)
-        // ECP 203 §5-2-2: Ld = (fy/γs) × φ / (4 × fbd)
-        return 0.5 * (fy / GAMMA_S) * dia / fbd.coerceAtLeast(0.1)
-    }
-
-    /**
      * Quick check: estimate required footing thickness for given loads.
      * Iterates to find minimum thickness satisfying one-way and punching shear.
      *

@@ -358,8 +358,20 @@ class CombinedFootingViewModel @Inject constructor(
                     } ?: emptyList(),
                     // A bar group the design holds no count and diameter for is printed here, so the PDF never shows a
                     // shorter schedule with no reason beside it.
-                    bbsNotes = eR?.let {
-                        com.civileg.app.domain.calculations.utils.BbsGenerator.combinedFootingBbsWithheld(it)
+                    bbsNotes = eR?.let { r ->
+                        // The schedule's withheld rows first, then the anchorage line the sheet prints: one length from
+                        // the app's single development-length implementation, with the factors it used. The cover here
+                        // is the one generateCombinedFootingBbs cuts to; the cover rule itself is a separate row.
+                        com.civileg.app.domain.calculations.utils.BbsGenerator.combinedFootingBbsWithheld(r) +
+                            listOfNotNull(
+                                com.civileg.app.domain.calculations.utils.AnchorageNote.ecp(
+                                    fcuMpa = state.fcu.toDoubleOrNull() ?: 25.0,
+                                    fyMpa = state.fy.toDoubleOrNull() ?: 360.0,
+                                    bottomBarsMm = listOf(r.longBottomBarDia),
+                                    topBarsMm = listOf(r.longTopBarDia),
+                                    concreteBelowTopBarMm = r.footingThickness - 75.0 - r.longTopBarDia
+                                )
+                            )
                     } ?: emptyList(),
                     boqRows = eR?.let { r ->
                         com.civileg.app.domain.calculations.utils.BoqEstimator.combinedFootingRows(r, "CF1", excavationDepthM, workingSpaceM, blindingThicknessM)
