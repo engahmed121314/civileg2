@@ -77,8 +77,9 @@ fun ProfessionalFlatSlabDrawing(
     colBotRebar: RebarResult,
     midTopRebar: RebarResult,
     midBotRebar: RebarResult,
-    isSafe: Boolean = true,
-    notAssessed: Boolean = false, // verdict state: method not applicable and no known failure (FlatSlabResult.notAssessedReason)
+    // The sheet's one verdict, from the same summary the status strip reads. Required: a sheet with no status
+    // is a sheet nobody assessed, and a default here would print a verdict nothing computed.
+    sheetStatus: SheetStatus,
     panelType: PanelType = PanelType.INTERIOR,
     viewMode: Int = 0,
     designCode: DesignCode = DesignCode.ECP,
@@ -131,8 +132,6 @@ fun ProfessionalFlatSlabDrawing(
         val botBarColor     = C.RebarBlue
         val dimColor        = C.DimensionWhite
         val textColor       = C.DimensionWhite
-        val safeColor       = C.SafeGreen
-        val unsafeColor     = C.UnsafeRed
         val shearPerimColor = C.WarningOrange
         val gridColor       = C.GridLine
 
@@ -142,7 +141,7 @@ fun ProfessionalFlatSlabDrawing(
         val headerH = cfg.headerHeight + 10f
 
         // ── Header band ────────────────────────────────────────────────────
-        drawFlatSlabHeader(W, cfg, codeLabel, clauseRef, panelType, isSafe, notAssessed, textColor, safeColor, unsafeColor)
+        drawFlatSlabHeader(W, cfg, codeLabel, panelType, sheetStatus, textColor)
 
         // ── Routing by viewMode ────────────────────────────────────────────
         when (viewMode) {
@@ -283,8 +282,8 @@ fun ProfessionalFlatSlabDrawing(
 
 private fun DrawScope.drawFlatSlabHeader(
     W: Float, cfg: DrawingDimensionsConfig,
-    codeLabel: String, clauseRef: String, panelType: PanelType, isSafe: Boolean, notAssessed: Boolean,
-    textColor: Color, safeColor: Color, unsafeColor: Color
+    codeLabel: String, panelType: PanelType, sheetStatus: SheetStatus,
+    textColor: Color
 ) {
     val hBg = Color(0xFF263238)
     drawRect(color = hBg, topLeft = Offset(0f, 0f), size = Size(W, cfg.headerHeight))
@@ -296,10 +295,11 @@ private fun DrawScope.drawFlatSlabHeader(
     }
     drawTextAnnotated(title, W / 2f, cfg.headerHeight * 0.45f, textColor, titleSize, center = true, bold = true)
     // Subtitle
-    val statusTxt = if (notAssessed) "STATUS: NOT ASSESSED" else if (isSafe) "STATUS: SAFE ✓" else "STATUS: UNSAFE ✗"
-    val statusClr = if (notAssessed) Color(0xFFF57C00) else if (isSafe) safeColor else unsafeColor
+    // One statement of the sheet's state, from the summary. The method line lives in the design notes block,
+    // where it names the empirical method the engine implements and its clause; the header carries the verdict.
+    val statusClr = DrawingColorDefaults.forStatus(sheetStatus)
     drawTextAnnotated(
-        "Direct Design Method per $clauseRef  •  $statusTxt",
+        "STATUS: ${sheetStatus.text}",
         W / 2f, cfg.headerHeight * 0.94f,
         statusClr, cfg.annotationTextSmall * 0.85f, center = true, bold = true
     )
