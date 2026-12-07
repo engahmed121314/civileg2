@@ -46,6 +46,7 @@ import com.civileg.app.ui.compose.components.common.BbsTableCard
 import com.civileg.app.ui.compose.components.common.BoqTableCard
 import com.civileg.app.domain.calculations.utils.BoqEstimator
 import com.civileg.app.ui.compose.components.drawings.beamDrawingSummary
+import com.civileg.app.ui.compose.components.drawings.codeFamilyLabel
 import com.civileg.app.ui.compose.components.drawings.ProfessionalBeamDrawing
 import androidx.compose.foundation.layout.fillMaxSize
 import com.civileg.app.ui.compose.components.drawings.InteractiveDrawingScreen
@@ -703,7 +704,7 @@ private fun BeamResultCard(result: CalculatorEngine.BeamResult) {
 
             result.shearCodeReview?.let { review ->
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-                AppText(stringResource(R.string.beam_shear_checks_format, review.basis), fontWeight = FontWeight.Bold)
+                AppText(stringResource(R.string.beam_shear_checks_format, codeFamilyLabel(result.code)), fontWeight = FontWeight.Bold)
                 review.checks.forEach { check ->
                     AppText(stringResource(R.string.beam_shear_check_row_format, stringResource(if (check.passed) R.string.pass else R.string.fail), check.name, check.clause), fontSize = AppFontSize.Small,
                         color = if(check.passed) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error)
