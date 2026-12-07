@@ -21,7 +21,7 @@ import kotlin.math.min
  * shear 22.5.6.1 at d from the support face (7.4.3.2, ACI 318-14), secondary steel 24.4.3.2 with spacing at most min(4h, 300) (24.4.3.3).
  */
 internal object SBCOneWaySlab {
-    fun design(slab: SlabType.OneWay, fc: Double, fy: Double, dead: Double, live: Double, combo: LoadCombination, cover: Double): AdvancedSlabResult {
+    fun design(slab: SlabType.OneWay, fc: Double, fy: Double, dead: Double, live: Double, combo: LoadCombination, cover: Double, specialInspection: Boolean = false): AdvancedSlabResult {
         InputGuard.positive("f'c", fc)
         InputGuard.positive("fy", fy)
         InputGuard.positive("thickness", slab.thickness)
@@ -37,7 +37,7 @@ internal object SBCOneWaySlab {
         val spanMm = slab.span * 1000.0
         val widthMm = slab.width * 1000.0
         val l = slab.span
-        val ld = SBCSlabCommon.loads(dead, live, combo)
+        val ld = SBCSlabCommon.loads(dead, live, combo, specialInspection)
         val wu = ld.wu
 
         val (mPos, mNeg, vFace, denom, condText) = when (slab.endCondition) {

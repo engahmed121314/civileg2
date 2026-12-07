@@ -26,14 +26,14 @@ class SBCTwoWaySlabTest {
 
     @Test
     fun simplySupported_goldenVector() {
-        // wu = 8.0, Mx = 8*4^2/8 = 16.0 kN.m/m, d = 125 mm: Rn = 1.138, rho = 0.002788, As = 349 mm2/m (> As,min 270).
+        // wu = 1.4*4 + 1.7*2 = 9.0 (SBC 304 Table 5.3.1 Eq 5.3.1b), Mx = 9*4^2/8 = 18.0 kN.m/m, d = 125 mm: Rn = 1.280, rho = 0.003145, As = 393 mm2/m (> As,min 270).
         val r = run()
-        assertEquals(349.0, r.flexureResult.requiredReinforcement, 3.0)
+        assertEquals(393.2, r.flexureResult.requiredReinforcement, 3.0)
         // long direction: As,min = 0.0018*1000*150 = 270 mm2/m (Table 8.6.1.1), as on the solid slab page
         assertEquals(270.0, r.flexureResult.secondaryReinforcement, 0.0)
-        assertTrue(r.flexureResult.codeNotes.any { it.contains("Mu = 16.00") })
-        // Vu = wu lx/2 = 16 kN/m
-        assertEquals(16.0, r.shearCheck.appliedShear, 1e-9)
+        assertTrue(r.flexureResult.codeNotes.any { it.contains("Mu = 18.00") })
+        // Vu = wu lx/2 = 18 kN/m
+        assertEquals(18.0, r.shearCheck.appliedShear, 1e-9)
         assertEquals(4.0 * 5.0 * 0.150, r.concreteVolume, 1e-9)
         assertTrue(r.punchingShearCheck == null)
         assertTrue(r.flexureResult.isSafe)
@@ -44,7 +44,7 @@ class SBCTwoWaySlabTest {
     fun spanSensitivity_bothSimpleAndContinuous() {
         val a = run(h = 250.0, lx = 4.0, ly = 5.0, dead = 8.0, live = 5.0)
         val b = run(h = 250.0, lx = 5.0, ly = 5.0, dead = 8.0, live = 5.0)
-        assertEquals((1.2 * 8.0 + 1.6 * 5.0) * 16.0 / 8.0, mu(a, "Short strip (positive)"), 1e-6)
+        assertEquals((1.4 * 8.0 + 1.7 * 5.0) * 16.0 / 8.0, mu(a, "Short strip (positive)"), 1e-6)
         assertTrue(mu(b, "Short strip (positive)") > mu(a, "Short strip (positive)"))
         val c = run(h = 250.0, lx = 4.0, ly = 5.0, edge = EdgeCondition.CONTINUOUS, dead = 8.0, live = 5.0)
         val d = run(h = 250.0, lx = 5.0, ly = 5.0, edge = EdgeCondition.CONTINUOUS, dead = 8.0, live = 5.0)
@@ -52,9 +52,9 @@ class SBCTwoWaySlabTest {
         // each direction is designed on its own span: the long strips respond to ly, the short strips do not
         val e = run(h = 250.0, lx = 4.0, ly = 6.0, edge = EdgeCondition.CONTINUOUS, dead = 8.0, live = 5.0)
         assertTrue(mu(e, "Long column strip (support)") > mu(c, "Long column strip (support)"))
-        // DDM hand check: wu = 1.2*8 + 1.6*5 = 17.6, Mo,short = wu*ly*lx^2/8 = 176.0 kN.m, strip width 0.5*lx = 2.0 m
-        // support, column strip: 0.75*0.65*176/2.0 = 42.9 kN.m/m
-        assertEquals(42.9, mu(c, "Short column strip (support)"), 0.01)
+        // DDM hand check: wu = 1.4*8 + 1.7*5 = 19.7, Mo,short = wu*ly*lx^2/8 = 197.0 kN.m, strip width 0.5*lx = 2.0 m
+        // support, column strip: 0.75*0.65*197/2.0 = 48.02 kN.m/m
+        assertEquals(48.02, mu(c, "Short column strip (support)"), 0.01)
     }
 
     @Test

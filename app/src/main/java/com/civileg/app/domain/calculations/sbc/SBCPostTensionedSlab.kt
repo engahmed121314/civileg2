@@ -34,7 +34,7 @@ import kotlin.math.sqrt
  *  - Balanced load 8 Pe e / l^2 and the elastic camber are reported as information. Deflection acceptance is NOT ASSESSED (24.2 not implemented).
  */
 internal object SBCPostTensionedSlab {
-    fun design(slab: SlabType.PostTensioned, fc: Double, fy: Double, dead: Double, live: Double, combo: LoadCombination, cover: Double): AdvancedSlabResult {
+    fun design(slab: SlabType.PostTensioned, fc: Double, fy: Double, dead: Double, live: Double, combo: LoadCombination, cover: Double, specialInspection: Boolean = false): AdvancedSlabResult {
         InputGuard.positive("f'c", fc)
         InputGuard.positive("fy", fy)
         InputGuard.positive("thickness", slab.thickness)
@@ -54,7 +54,7 @@ internal object SBCPostTensionedSlab {
         val h = slab.thickness
         val lx = min(slab.shortSpan, slab.longSpan)
         val lMm = lx * 1000.0
-        val ld = SBCSlabCommon.loads(dead, live, combo)
+        val ld = SBCSlabCommon.loads(dead, live, combo, specialInspection)
         val wu = ld.wu
         val wService = dead + live
         val pe = slab.prestressForce                  // kN/m, effective
