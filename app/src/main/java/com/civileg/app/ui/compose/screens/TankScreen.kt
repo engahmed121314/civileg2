@@ -107,15 +107,12 @@ fun TankScreen(
     var fcu by remember { mutableStateOf("30") }
     var fy by remember { mutableStateOf("400") }
     var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
-    // Floor-support confirmation (ECP rectangular elevated tank only): default unconfirmed, survives rotation, clears the shown result on change
-    var floorSupportConfirmed by rememberSaveable { mutableStateOf(false) }
-    val floorConfirmApplies = selectedType == CalculatorEngine.TankType.RECTANGULAR_ELEVATED && selectedCode == com.civileg.app.domain.entities.DesignCode.ECP
 
     // Site quantities (pit excavation / blinding)
     var excavationDepth by remember { mutableStateOf("2.0") }
     var blindingThickness by remember { mutableStateOf("0.1") }
     // An edited input makes the shown result stale: drop it so it cannot be read, exported or saved as the new case.
-    LaunchedEffect(selectedType, capacity, height, fcu, fy, selectedCode, excavationDepth, blindingThickness, floorSupportConfirmed) { viewModel.clearResult() }
+    LaunchedEffect(selectedType, capacity, height, fcu, fy, selectedCode, excavationDepth, blindingThickness) { viewModel.clearResult() }
 
     // Input validation states
     var capacityError by remember { mutableStateOf("") }
@@ -198,51 +195,56 @@ fun TankScreen(
 
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AppText(stringResource(R.string.tank_location), style = MaterialTheme.typography.labelMedium)
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    // One question, one answer: is the tank underground. A location selector that changed no number was
+                    // the defect; what is left is the one thing location decides, and a tank on columns is not silently
+                    // designed as a tank on the ground - the line under the switch says it is not modelled.
+                    val isUnderground = selectedType == CalculatorEngine.TankType.UNDERGROUND ||
+                        selectedType == CalculatorEngine.TankType.CIRCULAR_UNDERGROUND
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .minimumInteractiveComponentSize()
+                            .toggleable(
+                                value = isUnderground,
+                                role = Role.Switch,
+                                onValueChange = { under ->
+                                    selectedType = if (under) undergroundTypeOf(selectedType) else groundTypeOf(selectedType)
+                                }
+                            ),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        val isGround = selectedType == CalculatorEngine.TankType.RECTANGULAR_GROUND || selectedType == CalculatorEngine.TankType.CIRCULAR_GROUND
-                        val isElevated = selectedType == CalculatorEngine.TankType.RECTANGULAR_ELEVATED || selectedType == CalculatorEngine.TankType.CIRCULAR_ELEVATED
-                        val isUnderground = selectedType == CalculatorEngine.TankType.UNDERGROUND || selectedType == CalculatorEngine.TankType.CIRCULAR_UNDERGROUND
-
-                        FilterChip(selected = isGround, onClick = { selectedType = CalculatorEngine.TankType.RECTANGULAR_GROUND }, label = { AppText(stringResource(R.string.tank_location_ground), fontSize = AppFontSize.Caption) })
-                        FilterChip(selected = isElevated, onClick = { selectedType = CalculatorEngine.TankType.RECTANGULAR_ELEVATED }, label = { AppText(stringResource(R.string.tank_location_elevated), fontSize = AppFontSize.Caption) })
-                        FilterChip(selected = isUnderground, onClick = { selectedType = CalculatorEngine.TankType.UNDERGROUND }, label = { AppText(stringResource(R.string.tank_location_underground), fontSize = AppFontSize.Caption) })
+                        AppText(stringResource(R.string.tank_location_underground), style = MaterialTheme.typography.labelMedium)
+                        Switch(checked = isUnderground, onCheckedChange = null)
                     }
-                    
+                    AppText(
+                        stringResource(R.string.tank_elevated_not_modelled),
+                        fontSize = AppFontSize.Small,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
                     AppText(stringResource(R.string.tank_section_shape), style = MaterialTheme.typography.labelMedium)
                     FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        val isRect = selectedType == CalculatorEngine.TankType.RECTANGULAR_GROUND || selectedType == CalculatorEngine.TankType.RECTANGULAR_ELEVATED || selectedType == CalculatorEngine.TankType.UNDERGROUND
-                        
+                        // Shape stays because it changes the model: rectangular and circular are different designs.
+                        val isRect = !isCircularTank(selectedType)
                         FilterChip(
-                            selected = isRect, 
-                            onClick = { 
-                                selectedType = when(selectedType) {
-                                    CalculatorEngine.TankType.CIRCULAR_GROUND -> CalculatorEngine.TankType.RECTANGULAR_GROUND
-                                    CalculatorEngine.TankType.CIRCULAR_ELEVATED -> CalculatorEngine.TankType.RECTANGULAR_ELEVATED
-                                    CalculatorEngine.TankType.CIRCULAR_UNDERGROUND -> CalculatorEngine.TankType.UNDERGROUND
-                                    else -> selectedType
-                                }
-                            }, 
+                            selected = isRect,
+                            onClick = {
+                                selectedType = if (isUnderground) CalculatorEngine.TankType.UNDERGROUND
+                                else CalculatorEngine.TankType.RECTANGULAR_GROUND
+                            },
                             label = { AppText(stringResource(R.string.tank_shape_rectangular), fontSize = AppFontSize.Caption) }
                         )
                         FilterChip(
-                            selected = !isRect, 
-                            onClick = { 
-                                selectedType = when(selectedType) {
-                                    CalculatorEngine.TankType.RECTANGULAR_GROUND -> CalculatorEngine.TankType.CIRCULAR_GROUND
-                                    CalculatorEngine.TankType.RECTANGULAR_ELEVATED -> CalculatorEngine.TankType.CIRCULAR_ELEVATED
-                                    CalculatorEngine.TankType.UNDERGROUND -> CalculatorEngine.TankType.CIRCULAR_UNDERGROUND
-                                    else -> selectedType
-                                }
-                            }, 
+                            selected = !isRect,
+                            onClick = {
+                                selectedType = if (isUnderground) CalculatorEngine.TankType.CIRCULAR_UNDERGROUND
+                                else CalculatorEngine.TankType.CIRCULAR_GROUND
+                            },
                             label = { AppText(stringResource(R.string.tank_shape_circular), fontSize = AppFontSize.Caption) }
                         )
                     }
@@ -270,18 +272,6 @@ fun TankScreen(
                 )
             }
 
-            if (floorConfirmApplies) {
-                item {
-                    Row(
-                        modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = floorSupportConfirmed, role = Role.Checkbox, onValueChange = { floorSupportConfirmed = it }),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Checkbox(checked = floorSupportConfirmed, onCheckedChange = null)
-                        AppText(stringResource(R.string.tank_floor_support_confirm), fontSize = AppFontSize.Small)
-                    }
-                }
-            }
-
             item {
                 AppText(stringResource(R.string.boq_site_title), fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -304,8 +294,7 @@ fun TankScreen(
                             fcu = fcu.toDoubleOrNull() ?: 30.0,
                             fy = fy.toDoubleOrNull() ?: 400.0,
                             preferredDiameter = 12,
-                            code = selectedCode,
-                            floorSupportConfirmed = floorConfirmApplies && floorSupportConfirmed
+                            code = selectedCode
                         )
                     },
                     modifier = Modifier.fillMaxWidth(),
@@ -758,4 +747,26 @@ private fun ResultRow(label: String, value: String) {
         AppText(value, fontWeight = FontWeight.Bold)
     }
 }
+}
+
+/** The shape of a tank type, for the shape chips. */
+internal fun isCircularTank(type: CalculatorEngine.TankType): Boolean =
+    type == CalculatorEngine.TankType.CIRCULAR_GROUND ||
+        type == CalculatorEngine.TankType.CIRCULAR_UNDERGROUND ||
+        type == CalculatorEngine.TankType.CIRCULAR_ELEVATED
+
+/** The same tank on the ground: the underground switch going off must not change the shape the user chose. */
+internal fun groundTypeOf(type: CalculatorEngine.TankType): CalculatorEngine.TankType = when (type) {
+    CalculatorEngine.TankType.CIRCULAR_GROUND,
+    CalculatorEngine.TankType.CIRCULAR_UNDERGROUND,
+    CalculatorEngine.TankType.CIRCULAR_ELEVATED -> CalculatorEngine.TankType.CIRCULAR_GROUND
+    else -> CalculatorEngine.TankType.RECTANGULAR_GROUND
+}
+
+/** The same tank underground: the switch going on must not change the shape the user chose. */
+internal fun undergroundTypeOf(type: CalculatorEngine.TankType): CalculatorEngine.TankType = when (type) {
+    CalculatorEngine.TankType.CIRCULAR_GROUND,
+    CalculatorEngine.TankType.CIRCULAR_UNDERGROUND,
+    CalculatorEngine.TankType.CIRCULAR_ELEVATED -> CalculatorEngine.TankType.CIRCULAR_UNDERGROUND
+    else -> CalculatorEngine.TankType.UNDERGROUND
 }
