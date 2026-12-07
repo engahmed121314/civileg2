@@ -157,8 +157,8 @@ class CorrectedEquationsTest {
         // Use Lb = Lp/2 (well within plastic zone)
         val Lb = Lp / 2.0
 
-        // Mu just below φMn — φb = 0.85 per ECP 205-LRFD (Al-Azhar CERM Table 5, printed
-        // p.254); adopted basis AISC 360-16. The engine used AISC's 0.90 until audit-D #21.
+        // Mu just below φMn — φb = 0.85 per ECP 205-LRFD (Al-Azhar CERM Table 5); adopted
+        // basis AISC 360-16. The engine used AISC's 0.90 until audit-D #21.
         val Mn = fy * section.Zx / 1e6 // kN.m
         val phiMn = 0.85 * Mn
         val Mu = phiMn * 0.9 // 90% utilization
