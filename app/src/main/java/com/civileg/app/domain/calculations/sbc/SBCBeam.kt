@@ -497,12 +497,17 @@ class SBCBeam : BeamDesign {
     // ══════════════════════════════════════════════════════════════════════
     // 4. أطوال التثبيت — SBC 304 §12
     // ══════════════════════════════════════════════════════════════════════
+    @Suppress("UNUSED_PARAMETER")
     override fun calculateDevelopmentLength(
         barDiameter: Double,
         fy: Double,
         fcu: Double,
         barLocation: BarLocation,
-        coating: CoatingType
+        coating: CoatingType,
+        // ECP only: the bar surface sets beta and the minimum (ECP Table 4-8, printed 4-53). SBC 304-CR-18
+        // 25.4.2 is written for deformed bars, so a plain bar is not covered here and this is ignored rather
+        // than guessed at.
+        barSurface: com.civileg.app.domain.calculations.beam.RcDevelopmentLength.BarSurface
     ): Double {
         // ── InputGuard — SBC 304 §12 ──
         InputGuard.positive("barDiameter", barDiameter)

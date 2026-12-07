@@ -55,19 +55,26 @@ class BeamViewModel @Inject constructor(
     private var lastLiveLoad: Double = 10.0
     private var lastFcu: Double = 25.0
     private var lastFy: Double = 360.0
+    /** Bar surface the last solved design used, ECP only. The drawing and the engine both read this one field. */
+    private var lastBarSurface: com.civileg.app.domain.calculations.beam.RcDevelopmentLength.BarSurface = com.civileg.app.domain.calculations.beam.RcDevelopmentLength.BarSurface.DEFORMED
     val solvedFcu: Double get() = lastFcu
     val solvedFy: Double get() = lastFy
 
     /**
-     * Development length (mm) of the bottom bar for the drawing bracket. ECP only: Eq. 4-66/4-67 for a straight
-     * deformed bottom bar (eta = 1.0, alpha = 1.0, beta = 0.75), no coating, normalweight concrete, not bundled.
+     * Development length (mm) of the bottom bar for the drawing bracket. ECP only: Eq. 4-66/4-67 at eta = 1.0, no
+     * coating, normalweight concrete, not bundled, for the bar surface the last design was solved on: deformed
+     * straight (beta 0.75, minimum max(40 phi, 300 mm)) or plain hooked (beta 1.00, alpha 0.75, minimum
+     * max(35 phi, 400 mm)), Table 4-8 printed 4-53 and item (c) printed 4-51.
      * Returns 0.0 ("not computed") for SBC/ACI: their formulas need the cylinder strength fc' and the app input is
      * not confirmed to be fc' (the repo's 0.8 x fcu conversion is not from either code).
      */
     fun drawingDevelopmentLengthMm(code: com.civileg.app.domain.entities.DesignCode, dbMm: Double): Double =
         if (code == com.civileg.app.domain.entities.DesignCode.ECP)
             com.civileg.app.domain.calculations.beam.RcDevelopmentLength.ecpTension(
-                lastFcu, lastFy, dbMm, topBarWithMoreThan300mmBelow = false
+                lastFcu, lastFy, dbMm,
+                topBarWithMoreThan300mmBelow = false,
+                endShape = com.civileg.app.domain.calculations.beam.RcDevelopmentLength.tensionEndShapeFor(lastBarSurface),
+                barSurface = lastBarSurface
             ).length
         else 0.0
 
@@ -96,7 +103,8 @@ class BeamViewModel @Inject constructor(
         fy: Double,
         preferredDiameter: Int,
         code: DesignCode,
-        supportType: CalculatorEngine.SupportType
+        supportType: CalculatorEngine.SupportType,
+        barSurface: com.civileg.app.domain.calculations.beam.RcDevelopmentLength.BarSurface = com.civileg.app.domain.calculations.beam.RcDevelopmentLength.BarSurface.DEFORMED
     ) {
         InputGuard.positive("width", width)
         InputGuard.positive("height", height)
@@ -120,6 +128,7 @@ class BeamViewModel @Inject constructor(
                 lastLiveLoad = liveLoad
                 lastFcu = fcu
                 lastFy = fy
+                lastBarSurface = barSurface
                 lastSupportType = supportType
 
                 val res = calculatorEngine.designBeam(
@@ -133,7 +142,8 @@ class BeamViewModel @Inject constructor(
                     preferredDiameter = preferredDiameter,
                     code = code,
                     supportType = supportType,
-                    autoIncludeSelfWeight = true
+                    autoIncludeSelfWeight = true,
+                    barSurface = barSurface
                 )
                 
                 // Validate results for consistency & dead load logic

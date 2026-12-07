@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.base
 
 import com.civileg.app.domain.entities.*
+import com.civileg.app.domain.calculations.beam.RcDevelopmentLength
 
 /**
  * واجهة موحدة لتصميم الكمرات حسب أي كود إنشائي
@@ -55,7 +56,11 @@ interface BeamDesign {
         fy: Double,               // MPa
         fcu: Double,              // MPa
         barLocation: BarLocation, // موقع السيخ (علوي/سفلي)
-        coating: CoatingType      // نوع طلاء الحديد
+        coating: CoatingType,     // نوع طلاء الحديد
+        // ECP only: the bar surface sets beta (Table 4-8, printed 4-53) and the minimum (item (ج), printed
+        // 4-51). SBC 304-CR-18 25.4.2 and ACI 318M-14 25.4.2 are written for deformed bars, so those codes
+        // ignore it and keep their current numbers.
+        barSurface: RcDevelopmentLength.BarSurface = RcDevelopmentLength.BarSurface.DEFORMED
     ): Double
 
     // حدود الكود

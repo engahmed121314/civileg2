@@ -5,6 +5,7 @@ import com.civileg.app.domain.entities.*
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
+import com.civileg.app.domain.calculations.beam.RcDevelopmentLength.BarSurface
 
 /**
  * Unit tests for ACIBeam — ACI 318-19 beam design engine.
@@ -300,35 +301,35 @@ class ACIBeamTest {
 
     @Test
     fun calculateDevelopmentLength_validInputs_returnsPositive() {
-        val Ld = beam.calculateDevelopmentLength(20.0, FY, FCU, BarLocation.BOTTOM, CoatingType.UNCOATED)
+        val Ld = beam.calculateDevelopmentLength(20.0, FY, FCU, BarLocation.BOTTOM, CoatingType.UNCOATED, BarSurface.DEFORMED)
         assertTrue("Development length must be positive", Ld > 0)
     }
 
     @Test
     fun calculateDevelopmentLength_topBars_longerThanBottom() {
-        val LdBottom = beam.calculateDevelopmentLength(20.0, FY, FCU, BarLocation.BOTTOM, CoatingType.UNCOATED)
-        val LdTop = beam.calculateDevelopmentLength(20.0, FY, FCU, BarLocation.TOP, CoatingType.UNCOATED)
+        val LdBottom = beam.calculateDevelopmentLength(20.0, FY, FCU, BarLocation.BOTTOM, CoatingType.UNCOATED, BarSurface.DEFORMED)
+        val LdTop = beam.calculateDevelopmentLength(20.0, FY, FCU, BarLocation.TOP, CoatingType.UNCOATED, BarSurface.DEFORMED)
         // Top bars have ψt = 1.3, so Ld should be longer
         assertTrue("Top bar development length should be >= bottom", LdTop >= LdBottom)
     }
 
     @Test
     fun calculateDevelopmentLength_epoxyCoated_longerThanUncoated() {
-        val LdUncoated = beam.calculateDevelopmentLength(20.0, FY, FCU, BarLocation.BOTTOM, CoatingType.UNCOATED)
-        val LdEpoxy = beam.calculateDevelopmentLength(20.0, FY, FCU, BarLocation.BOTTOM, CoatingType.EPOXY_COATED)
+        val LdUncoated = beam.calculateDevelopmentLength(20.0, FY, FCU, BarLocation.BOTTOM, CoatingType.UNCOATED, BarSurface.DEFORMED)
+        val LdEpoxy = beam.calculateDevelopmentLength(20.0, FY, FCU, BarLocation.BOTTOM, CoatingType.EPOXY_COATED, BarSurface.DEFORMED)
         assertTrue("Epoxy coated should have >= development length", LdEpoxy >= LdUncoated)
     }
 
     @Test
     fun calculateDevelopmentLength_largerBar_longerDevelopment() {
-        val Ld16 = beam.calculateDevelopmentLength(16.0, FY, FCU, BarLocation.BOTTOM, CoatingType.UNCOATED)
-        val Ld25 = beam.calculateDevelopmentLength(25.0, FY, FCU, BarLocation.BOTTOM, CoatingType.UNCOATED)
+        val Ld16 = beam.calculateDevelopmentLength(16.0, FY, FCU, BarLocation.BOTTOM, CoatingType.UNCOATED, BarSurface.DEFORMED)
+        val Ld25 = beam.calculateDevelopmentLength(25.0, FY, FCU, BarLocation.BOTTOM, CoatingType.UNCOATED, BarSurface.DEFORMED)
         assertTrue("Larger bar diameter should have longer development length", Ld25 > Ld16)
     }
 
     @Test
     fun calculateDevelopmentLength_meetsMinimum300mm() {
-        val Ld = beam.calculateDevelopmentLength(10.0, FY, FCU, BarLocation.BOTTOM, CoatingType.UNCOATED)
+        val Ld = beam.calculateDevelopmentLength(10.0, FY, FCU, BarLocation.BOTTOM, CoatingType.UNCOATED, BarSurface.DEFORMED)
         assertTrue("Development length must be at least 300mm per ACI", Ld >= 300.0)
     }
 
@@ -338,17 +339,17 @@ class ACIBeamTest {
 
     @Test(expected = IllegalArgumentException::class)
     fun calculateDevelopmentLength_zeroBarDiameter_throwsException() {
-        beam.calculateDevelopmentLength(0.0, FY, FCU, BarLocation.BOTTOM, CoatingType.UNCOATED)
+        beam.calculateDevelopmentLength(0.0, FY, FCU, BarLocation.BOTTOM, CoatingType.UNCOATED, BarSurface.DEFORMED)
     }
 
     @Test(expected = IllegalArgumentException::class)
     fun calculateDevelopmentLength_negativeFy_throwsException() {
-        beam.calculateDevelopmentLength(20.0, -400.0, FCU, BarLocation.BOTTOM, CoatingType.UNCOATED)
+        beam.calculateDevelopmentLength(20.0, -400.0, FCU, BarLocation.BOTTOM, CoatingType.UNCOATED, BarSurface.DEFORMED)
     }
 
     @Test(expected = IllegalArgumentException::class)
     fun calculateDevelopmentLength_zeroFcu_throwsException() {
-        beam.calculateDevelopmentLength(20.0, FY, 0.0, BarLocation.BOTTOM, CoatingType.UNCOATED)
+        beam.calculateDevelopmentLength(20.0, FY, 0.0, BarLocation.BOTTOM, CoatingType.UNCOATED, BarSurface.DEFORMED)
     }
 
     // ══════════════════════════════════════════════════════════════════════

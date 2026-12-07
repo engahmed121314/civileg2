@@ -44,6 +44,14 @@ object RcDevelopmentLength {
         HOOKED(0.75, "hooked")
     }
 
+    /**
+     * End shape a tension bar of this surface must take. A plain bar in tension must be hooked: the footnote
+     * under Table 4-9 on printed 4-53 does not permit a plain bar without one, and item (c) on printed 4-51
+     * prints the plain minimum for a plain bar with a hook.
+     */
+    fun tensionEndShapeFor(surface: BarSurface): EndShape =
+        if (surface == BarSurface.PLAIN) EndShape.HOOKED else EndShape.STRAIGHT
+
     data class Result(
         /** Development length from the code formula, before the code minimum. */
         val formulaLength: Double,
