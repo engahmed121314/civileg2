@@ -763,19 +763,36 @@ class ACIShearWall : ShearWallDesign {
         val reqAreaPerMeter = designAsvPerS * 1000.0
 
         val maxSpacing = minOf(Lw / 5.0, 3 * bw, 450.0)
-        var selDia = 10.0
-        var selSpacing = 200.0
-        var selCount = 5
+        // Buildability floor: 75 mm is a typed default, not a code minimum - neither code states it as a
+        // minimum spacing for wall reinforcement, so nothing here may cite it as one. It exists because a
+        // spacing tighter than this cannot be built, and a bar that needs one is the wrong bar.
+        val minSpacing = 75.0
 
+        // A diameter provides designAsvPerS at barArea / designAsvPerS mm. When that is below the floor the
+        // bar cannot provide the ratio at a spacing anyone can build, so the loop moves to the next
+        // diameter. It used to coerce the required spacing up to the floor and then accept the bar, which
+        // reported the floor as the spacing while under-providing the minimum this function had just
+        // computed: the acceptance test read a spacing it had already clamped into the accepted range.
+        var selDia = SMALL_BAR_DIAMETERS.last()
+        var selSpacing = minSpacing
+        var met = false
         for (dia in SMALL_BAR_DIAMETERS) {
             val barArea = PI * dia * dia / 4
-            val spacing = (barArea / designAsvPerS).coerceIn(75.0, maxSpacing)
-            if (spacing >= 75.0 && spacing <= maxSpacing) {
-                selDia = dia; selSpacing = spacing
-                selCount = (1000.0 / spacing).toInt().coerceAtLeast(2)
-                break
-            }
+            val required = barArea / designAsvPerS
+            if (required < minSpacing) continue
+            selDia = dia
+            selSpacing = minOf(required, maxSpacing)
+            met = true
+            break
         }
+        // No diameter meets the ratio at a buildable spacing: the largest bar at the floor is the most
+        // steel a buildable wall takes, and the provided area below reports what that steel gives, not
+        // what the section needs.
+        if (!met) {
+            selDia = SMALL_BAR_DIAMETERS.last()
+            selSpacing = minSpacing
+        }
+        val selCount = (1000.0 / selSpacing).toInt().coerceAtLeast(2)
         val provAreaPerMeter = PI * selDia * selDia / 4 * 1000.0 / selSpacing
 
         return RebarResult(
