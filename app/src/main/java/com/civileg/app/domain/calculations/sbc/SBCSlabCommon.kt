@@ -123,7 +123,14 @@ internal object SBCSlabCommon {
         main: Strip, phiVc: Double, vu: Double, minThickness: Double,
         serviceabilityAssessed: Boolean, codeAcceptance: Boolean,
         failures: List<String>, missing: List<String>, warnings: List<String>, notes: List<String>,
-        secondary: Triple<Double, Double, Double>?, secondaryAs: Double
+        secondary: Triple<Double, Double, Double>?, secondaryAs: Double,
+        /**
+         * English twin of [warnings], one string per warning at the same position, for the exports.
+         * Null when the caller cannot supply one: the result then carries null rather than a list that is
+         * shorter than its warnings, so an export falls back to the page's own text instead of printing a
+         * shifted list. The [failures] are composed in English by the engines, so their twin is themselves.
+         */
+        warningsEn: List<String>? = null
     ): SlabDesignResult {
         val shearRatio = if (phiVc > 0.0) vu / phiVc else 0.0
         val steelRatio = if (main.asProv > 0.0) main.asReq / main.asProv else 0.0
@@ -138,6 +145,7 @@ internal object SBCSlabCommon {
             isSafe = !failed,
             utilizationRatio = max(shearRatio, steelRatio),
             warnings = warnings + failures,
+            warningsEn = if (warningsEn != null && warningsEn.size == warnings.size) warningsEn + failures else null,
             codeNotes = notes,
             serviceabilityAssessed = serviceabilityAssessed,
             serviceabilityCodeAcceptance = codeAcceptance,

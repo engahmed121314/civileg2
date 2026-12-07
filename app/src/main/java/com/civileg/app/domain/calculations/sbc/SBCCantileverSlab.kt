@@ -93,7 +93,7 @@ internal object SBCCantileverSlab {
             add("Cover ${f(cover, 0)} mm. f'c = ${f(fc, 1)} MPa as entered; hot-climate multipliers are not applied (no SBC clause located)")
         }
 
-        val flexure = SBCSlabCommon.flexureResult(top, phiVc, vu, hMin, serviceOk, false, failures, missing, warnings, notes, sec, asSec)
+        val flexure = SBCSlabCommon.flexureResult(top, phiVc, vu, hMin, serviceOk, false, failures, missing, warnings, notes, sec, asSec, warningsEn = warnings)
         val carrier = SlabType.OneWay(h, cantileverM, widthM, EdgeCondition.FREE)
         return AdvancedSlabResult(
             slabType = carrier,

@@ -71,7 +71,8 @@ internal object SBCPrecastSlab {
         SBCSlabCommon.selfWeightWarning(dead, h + slab.toppingThickness)?.let { warnings.add(it) }
 
         val flexure = SBCSlabCommon.flexureResult(
-            main, phiVc, vu, h, false, false, failures, missing, warnings, notes, sec, asMin
+            main, phiVc, vu, h, false, false, failures, missing, warnings, notes, sec, asMin,
+            warningsEn = warnings
         )
         return AdvancedSlabResult(
             slabType = slab,

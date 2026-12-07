@@ -194,8 +194,11 @@ data class SlabDesignResult(
     val secondaryReinforcement: Double = 0.0,
     val secondaryBarDiameter: Double = 0.0,
     val secondaryBarSpacing: Double = 0.0,
-    /** English twin of [warnings], index-parallel; empty when the engine is not migrated (the sheet then prints [warnings]). */
-    val warningsEn: List<String>? = emptyList(), // null when the row predates the field (a restored design)
+    /** English twin of [warnings], index-parallel. Null means there is no English projection: the engine has
+     *  not been migrated, or it could not supply a twin for every warning. The sheet then prints [warnings].
+     *  It defaults to null, not to an empty list, because an empty list is indistinguishable from a migrated
+     *  page that has no warnings, and that ambiguity is what let a shorter English list read as complete. */
+    val warningsEn: List<String>? = null,
     /** Warnings that mean an input or condition is missing, so they can never be read as a failed
      *  check. The engine that produced the result fills this list; readers classify from it and never
      *  from warning text. NULL on payloads that predate the field. */
@@ -228,6 +231,9 @@ data class AdvancedSlabResult(
     val postTensionCalculations: PostTensionCalculations?,
     val warnings: List<String>,
     val codeNotes: List<String>,
+    /** English twin of [warnings], index-parallel, for the exports. Null means no English projection; see
+     *  [SlabDesignResult.warningsEn] for why the absence is null rather than an empty list. */
+    val warningsEn: List<String>? = null,
     val waffleReview: WaffleCodeReview? = null,
     /** The second punching section, at d/2 outside a drop panel. NULL when the kind has no drop, or when the page could not form the section (the refusal then travels in missingInputWarnings). */
     val punchingOutsideDropCheck: PunchingShearCheckResult? = null,

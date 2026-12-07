@@ -181,7 +181,8 @@ internal object SBCPostTensionedSlab {
 
         val main = SBCSlabCommon.designStrip("Bonded steel at the tension face", 0.0, fc, fy, h, cover, min(3.0 * h, 450.0))
         val flexure = SBCSlabCommon.flexureResult(
-            main, phiVc, vu, h, false, false, failures, missing, warnings, notes, sec, asSec
+            main, phiVc, vu, h, false, false, failures, missing, warnings, notes, sec, asSec,
+            warningsEn = warnings
         )
         return AdvancedSlabResult(
             slabType = slab,

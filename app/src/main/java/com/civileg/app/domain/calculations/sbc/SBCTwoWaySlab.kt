@@ -121,7 +121,7 @@ internal object SBCTwoWaySlab {
         notes.add(0, "Governing strip: ${governing.label}, Mu = ${f(governing.muKnm, 2)} kN.m/m, As,req ${f(governing.asReq, 0)} mm2/m. The flexure card reports this strip; every strip is listed below")
         val flexure = SBCSlabCommon.flexureResult(
             governing, phiVc, vu, 0.0, false, false, failures, missing, warnings, notes,
-            Triple(longPos.bar, longPos.spacing, longPos.asProv), longPos.asReq
+            Triple(longPos.bar, longPos.spacing, longPos.asProv), longPos.asReq, warningsEn = warnings
         )
         val lxMm = lx * 1000.0
         val lyMm = ly * 1000.0
@@ -157,7 +157,8 @@ internal object SBCTwoWaySlab {
             inventoryAnalysis = null,
             postTensionCalculations = null,
             warnings = flexure.warnings,
-            codeNotes = notes
+            codeNotes = notes,
+            warningsEn = flexure.warningsEn
         )
     }
 }

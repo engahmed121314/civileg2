@@ -83,7 +83,7 @@ internal object SBCOneWaySlab {
             add("Deflection: Table 7.3.1.1 minimum h = ${f(hMin, 0)} mm (l/${f(denom, 0)} x (0.4 + fy/700)), provided ${f(h, 0)} mm")
         }
 
-        val flexure = SBCSlabCommon.flexureResult(pos, phiVc, vu, hMin, serviceOk, false, failures, missing, warnings, notes, sec, asSec)
+        val flexure = SBCSlabCommon.flexureResult(pos, phiVc, vu, hMin, serviceOk, false, failures, missing, warnings, notes, sec, asSec, warningsEn = warnings)
         return AdvancedSlabResult(
             slabType = slab,
             flexureResult = flexure,
