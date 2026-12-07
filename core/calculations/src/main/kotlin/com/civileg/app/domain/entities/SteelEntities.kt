@@ -623,6 +623,18 @@ enum class BoltHoleType(val labelEn: String) {
     LONG_SLOT("Long-slotted hole")
 }
 
+/**
+ * Filler condition between the connected parts. AISC 360-10 §J3.8 (printed page 16.1-126) puts h_f in Eq. (J3-4):
+ * 1.0 where there are no fillers or where bolts have been added to distribute the load in the filler, 1.0 for one
+ * filler between the connected parts, 0.85 for two or more fillers between the connected parts.
+ */
+enum class FillerCondition(val labelEn: String, val hf: Double) {
+    NONE("No fillers", 1.0),
+    ONE_FILLER("One filler between the connected parts", 1.0),
+    TWO_OR_MORE_FILLERS("Two or more fillers between the connected parts", 0.85),
+    BOLTS_DISTRIBUTE_LOAD("Bolts added to distribute the load in the filler", 1.0)
+}
+
 @Parcelize
 data class ConnectionDesignResult(
     val connectionType: ConnectionType,
