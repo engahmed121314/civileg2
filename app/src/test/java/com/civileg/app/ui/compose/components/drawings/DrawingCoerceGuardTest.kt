@@ -203,6 +203,7 @@ class DrawingCoerceGuardTest {
                     midTopRebar = rebar, midBotRebar = rebar,
                     colTopRebarY = rebar, colBotRebarY = rebar,
                     midTopRebarY = rebar, midBotRebarY = rebar,
+                    punchingReinforcement = null,
                     sheetStatus = SheetStatus.PASS,
                     fcu = null, fy = null, cover = null
                 )

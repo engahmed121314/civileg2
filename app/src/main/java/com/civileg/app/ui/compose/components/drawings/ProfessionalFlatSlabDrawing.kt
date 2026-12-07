@@ -83,6 +83,8 @@ fun ProfessionalFlatSlabDrawing(
     colBotRebarY: RebarResult?,
     midTopRebarY: RebarResult?,
     midBotRebarY: RebarResult?,
+    // The punching studs the engine designed, when it designed any. Null = none designed, and the plan shows none.
+    punchingReinforcement: RebarResult?,
     // The sheet's one verdict, from the same summary the status strip reads. Required: a sheet with no status
     // is a sheet nobody assessed, and a default here would print a verdict nothing computed.
     sheetStatus: SheetStatus,
@@ -159,7 +161,7 @@ fun ProfessionalFlatSlabDrawing(
                     lx, ly, slabThickness, columnWidth, columnDepth,
                     dropSizeX, dropSizeY, colStripWidthX, colStripWidthY, punchingPerimeter, panelType,
                     colTopRebar, colBotRebar, midTopRebar, midBotRebar,
-                    colTopRebarY, colBotRebarY, midTopRebarY, midBotRebarY,
+                    colTopRebarY, colBotRebarY, midTopRebarY, midBotRebarY, punchingReinforcement,
                     panelFill, panelStroke, columnFill, columnStroke,
                     dropFill, dropStroke, colStripColor, midStripColor,
                     topBarColor, botBarColor, shearPerimColor, dimColor, textColor, gridColor,
@@ -233,7 +235,7 @@ fun ProfessionalFlatSlabDrawing(
                     lx, ly, slabThickness, columnWidth, columnDepth,
                     dropSizeX, dropSizeY, colStripWidthX, colStripWidthY, punchingPerimeter, panelType,
                     colTopRebar, colBotRebar, midTopRebar, midBotRebar,
-                    colTopRebarY, colBotRebarY, midTopRebarY, midBotRebarY,
+                    colTopRebarY, colBotRebarY, midTopRebarY, midBotRebarY, punchingReinforcement,
                     panelFill, panelStroke, columnFill, columnStroke,
                     dropFill, dropStroke, colStripColor, midStripColor,
                     topBarColor, botBarColor, shearPerimColor, dimColor, textColor, gridColor,
@@ -423,6 +425,7 @@ private fun DrawScope.drawFlatSlabPlanView(
     midTopRebar: RebarResult, midBotRebar: RebarResult,
     colTopRebarY: RebarResult?, colBotRebarY: RebarResult?,
     midTopRebarY: RebarResult?, midBotRebarY: RebarResult?,
+    punchingReinforcement: RebarResult?,
     panelFill: Color, panelStroke: Color, columnFill: Color, columnStroke: Color,
     dropFill: Color, dropStroke: Color, colStripColor: Color, midStripColor: Color,
     topBarColor: Color, botBarColor: Color, shearPerimColor: Color,
@@ -538,6 +541,43 @@ private fun DrawScope.drawFlatSlabPlanView(
         columnStroke, cfg.annotationTextSmall * 0.8f, center = true, bold = true
     )
 
+    // ── Axes through the column, with the edge distances they leave ───────
+    val axisDash = PathEffect.dashPathEffect(floatArrayOf(12f, 4f, 3f, 4f), 0f)
+    drawLine(gridColor, Offset(colCx, panelY), Offset(colCx, panelY + panelH), 1f, pathEffect = axisDash)
+    drawLine(gridColor, Offset(panelX, colCy), Offset(panelX + panelW, colCy), 1f, pathEffect = axisDash)
+    // Edge distance is column face to panel edge: arithmetic on the inputs, printed at each axis end.
+    val edgeX = (lx * 1000.0 - columnWidth) / 2.0
+    val edgeY = (ly * 1000.0 - columnDepth) / 2.0
+    drawTextAnnotated(String.format(java.util.Locale.US, "%.0f", edgeX), colCx, panelY - 3f,
+        dimColor, cfg.annotationTextSmall * 0.75f, center = true)
+    drawTextAnnotated(String.format(java.util.Locale.US, "%.0f", edgeY), panelX + 14f, colCy - 4f,
+        dimColor, cfg.annotationTextSmall * 0.75f, center = false)
+
+    // ── Punching studs, schematic ring at the perimeter ───────────────────
+    // Count, diameter and spacing come from the engine; the positions are an even distribution round the bo
+    // rectangle, which is schematic and its callout says so rather than claiming to be the real layout.
+    val studs = punchingReinforcement
+    if (studs != null && studs.bars > 0 && studs.diameter > 0 && studs.spacing > 0) {
+        val n = studs.bars.coerceAtMost(60)
+        val r = (studs.diameter / 1000.0 * scaleX).toFloat().coerceIn(1.5f, 4f)
+        val ringX = punchX - r * 2f
+        val ringY = punchY - r * 2f
+        val ringW = punchW + r * 4f
+        val ringH = punchH + r * 4f
+        for (i in 0 until n) {
+            val t2 = i.toFloat() / n * 4f
+            val sx: Float
+            val sy: Float
+            when {
+                t2 < 1f -> { sx = ringX + ringW * t2; sy = ringY }
+                t2 < 2f -> { sx = ringX + ringW; sy = ringY + ringH * (t2 - 1f) }
+                t2 < 3f -> { sx = ringX + ringW - ringW * (t2 - 2f); sy = ringY + ringH }
+                else -> { sx = ringX; sy = ringY + ringH - ringH * (t2 - 3f) }
+            }
+            drawCircle(shearPerimColor, radius = r, center = Offset(sx, sy))
+        }
+    }
+
     // ── One callout per strip, direction and face: eight in all ─────────────
     // The three that were here named one direction only and left the reader to assume the other matched it.
     // The two directions carry different moments, so each gets its own line, and a strip the engine did not
@@ -572,6 +612,16 @@ private fun DrawScope.drawFlatSlabPlanView(
     ).filterNotNull()
     yTags.forEachIndexed { i, (t, c) ->
         drawTextAnnotated(t, panelX + panelW - 8f - t.length * tagSz * 0.55f, panelY + panelH - 10f - i * tagLineH, c, tagSz, center = false, bold = true)
+    }
+
+    // The studs callout sits here rather than beside the ring: it needs the callout size and the number of Y
+    // callouts above it, and a local cannot be read before it is declared. The ring itself is drawn above.
+    if (studs != null && studs.bars > 0 && studs.diameter > 0 && studs.spacing > 0) {
+        drawTextAnnotated(
+            String.format(java.util.Locale.US, "STUDS (SCHEMATIC): %d bars phi %.0f @ %.0f", studs.bars, studs.diameter, studs.spacing),
+            panelX + 8f, panelY + panelH - 10f - (yTags.size + 1) * tagLineH,
+            shearPerimColor, tagSz, center = false, bold = true
+        )
     }
 
     // ── Dimensions ────────────────────────────────────────────────────────
