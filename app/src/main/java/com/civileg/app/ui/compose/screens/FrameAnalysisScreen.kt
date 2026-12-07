@@ -56,6 +56,10 @@ import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
+import com.civileg.app.domain.frameview.FrameResultCsv
+import com.civileg.app.domain.frameview.FrameResultViews
+import com.civileg.app.domain.frameview.FrameTemplates
+import com.civileg.app.domain.frameview.FrameViewType
 import com.civileg.app.viewmodel.DiagramType
 import com.civileg.app.viewmodel.FrameAnalysisViewModel
 import com.civileg.app.viewmodel.FrameDesignNotice
@@ -102,6 +106,19 @@ fun FrameAnalysisScreen(
     val designNotice by viewModel.designNotice.observeAsState()
     val modelLoadVersion by viewModel.modelLoadVersion.observeAsState(0)
     val diagramType by viewModel.activeDiagramType.observeAsState(DiagramType.BMD)
+    // The view pill row: the diagram views the canvas can draw today. REACT and CHECK join this row when their surfaces
+    // exist, so the row never offers a view that would paint nothing.
+    val resultViews = remember {
+        listOf(
+            FrameViewType.BMD,
+            FrameViewType.SHEAR,
+            FrameViewType.AXIAL,
+            FrameViewType.DEFORM,
+            FrameViewType.REACT,
+            FrameViewType.CHECK
+        )
+    }
+    var activeResultView by remember { mutableStateOf(FrameViewType.BMD) }
     // Hoisted so the BMD/SFD/AFD chips are shown only where diagrams are actually drawn (view tab).
     var editorMode by rememberSaveable { mutableIntStateOf(0) }
     val selectedMemberId by viewModel.selectedMemberId.observeAsState()
@@ -173,8 +190,21 @@ fun FrameAnalysisScreen(
                 onRun = { viewModel.solveFrame() },
                 onSave = { showSaveDesignDialog = true },
                 onOpen = { showOpenDesignDialog = true },
-                onTemplatePortal = { viewModel.loadSimplePortalFrame(6.0, 4.0, 20.0) },
-                onTemplateTwoStory = { viewModel.loadTwoStoryFrame(6.0, 4.0, 3.5, 15.0) },
+                onTemplatePortal = {
+                    viewModel.loadSimplePortalFrame(
+                        FrameTemplates.PORTAL_SPAN_M,
+                        FrameTemplates.PORTAL_HEIGHT_M,
+                        FrameTemplates.PORTAL_UDL_KN_M
+                    )
+                },
+                onTemplateTwoStory = {
+                    viewModel.loadTwoStoryFrame(
+                        FrameTemplates.TWO_STORY_SPAN_M,
+                        FrameTemplates.TWO_STORY_LOWER_HEIGHT_M,
+                        FrameTemplates.TWO_STORY_UPPER_HEIGHT_M,
+                        FrameTemplates.TWO_STORY_UDL_KN_M
+                    )
+                },
                 onClearAll = { viewModel.clearAll() },
                 onExportPdf = {
                     val scope = pillScope
@@ -201,6 +231,34 @@ fun FrameAnalysisScreen(
                                         withContext(Dispatchers.Main) { Toast.makeText(context, e.message, Toast.LENGTH_SHORT).show() }
                                     }
                                 }
+                },
+                onExportCsv = {
+                    val scope = pillScope
+                    val inputs = viewModel.getStoredInputs()
+                    val view = activeResultView
+                    scope.launch(Dispatchers.IO) {
+                        try {
+                            // The same values the screen prints, written by the same model the canvas reads.
+                            val csv = FrameResultCsv.of(
+                                FrameResultViews.build(inputs.result, view, members = inputs.members)
+                            )
+                            val file = java.io.File(context.cacheDir, "frames-${view.name.lowercase()}.csv")
+                            file.writeText(csv)
+                            withContext(Dispatchers.Main) {
+                                val uri = androidx.core.content.FileProvider.getUriForFile(
+                                    context, "${context.packageName}.provider", file
+                                )
+                                val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                    type = "text/csv"
+                                    putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                                    addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                }
+                                context.startActivity(Intent.createChooser(intent, context.getString(R.string.frame_share_csv)))
+                            }
+                        } catch (e: Exception) {
+                            withContext(Dispatchers.Main) { Toast.makeText(context, e.message, Toast.LENGTH_SHORT).show() }
+                        }
+                    }
                 }
             )
           }
@@ -220,11 +278,20 @@ fun FrameAnalysisScreen(
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        for (type in DiagramType.entries) {
-                            val isSelected = diagramType == type
+                        for (type in resultViews) {
+                            val isSelected = activeResultView == type
                             FilterChip(
                                 selected = isSelected,
-                                onClick = { viewModel.setDiagramType(type) },
+                                onClick = {
+                                    activeResultView = type
+                                    // Keep the view model's diagram selection in step so the PDF and the sheet agree.
+                                    when (type) {
+                                        FrameViewType.BMD -> viewModel.setDiagramType(DiagramType.BMD)
+                                        FrameViewType.SHEAR -> viewModel.setDiagramType(DiagramType.SFD)
+                                        FrameViewType.AXIAL -> viewModel.setDiagramType(DiagramType.AFD)
+                                        else -> Unit
+                                    }
+                                },
                                 label = {
                                     AppText(
                                         text = type.name,
@@ -236,9 +303,12 @@ fun FrameAnalysisScreen(
                                 },
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = when (type) {
-                                        DiagramType.BMD -> Color(0xFF2196F3)
-                                        DiagramType.SFD -> Color(0xFF4CAF50)
-                                        DiagramType.AFD -> Color(0xFFFF9800)
+                                        FrameViewType.BMD -> Color(0xFF2196F3)
+                                        FrameViewType.SHEAR -> Color(0xFF4CAF50)
+                                        FrameViewType.AXIAL -> Color(0xFFFF9800)
+                                        FrameViewType.DEFORM -> Color(0xFF7E57C2)
+                                        FrameViewType.REACT -> Color(0xFF00897B)
+                                        FrameViewType.CHECK -> Color(0xFF6D4C41)
                                     },
                                     selectedLabelColor = Color.White
                                 ),
@@ -273,6 +343,7 @@ fun FrameAnalysisScreen(
                     0 -> DrawingTab(
                         modifier = Modifier.fillMaxSize(),
                         nodes, members, memberLoads, nodalLoads, result, diagramType, selectedMemberId, modelLoadVersion, viewModel,
+                        activeResultView = activeResultView,
                         editorMode = editorMode, onEditorModeChange = { editorMode = it }
                     )
                     1 -> NodesTab(nodes, members, viewModel)
@@ -495,6 +566,7 @@ private fun DrawingTab(
     selectedMemberId: Int?,
     modelLoadVersion: Int,
     viewModel: FrameAnalysisViewModel,
+    activeResultView: FrameViewType = FrameViewType.BMD,
     editorMode: Int,
     onEditorModeChange: (Int) -> Unit
 ) {
@@ -655,8 +727,31 @@ private fun DrawingTab(
                 diagramType = diagramType,
                 selectedMemberId = selectedMemberId,
                 onMemberTap = { viewModel.setSelectedMember(it) },
-                viewMode = viewMode
+                viewMode = viewMode,
+                frameView = activeResultView
             )
+
+            // Before a model exists the canvas has nothing to draw, so the start screen is what the user meets there.
+            if (nodes.isEmpty()) {
+                FrameStartPanel(
+                    onPortal = {
+                        viewModel.loadSimplePortalFrame(
+                            FrameTemplates.PORTAL_SPAN_M,
+                            FrameTemplates.PORTAL_HEIGHT_M,
+                            FrameTemplates.PORTAL_UDL_KN_M
+                        )
+                    },
+                    onTwoStory = {
+                        viewModel.loadTwoStoryFrame(
+                            FrameTemplates.TWO_STORY_SPAN_M,
+                            FrameTemplates.TWO_STORY_LOWER_HEIGHT_M,
+                            FrameTemplates.TWO_STORY_UPPER_HEIGHT_M,
+                            FrameTemplates.TWO_STORY_UDL_KN_M
+                        )
+                    },
+                    modifier = Modifier.align(Alignment.Center)
+                )
+            }
 
             // Info card
             Card(
@@ -1776,7 +1871,8 @@ private fun FramePillBar(
     onTemplatePortal: () -> Unit,
     onTemplateTwoStory: () -> Unit,
     onClearAll: () -> Unit,
-    onExportPdf: () -> Unit
+    onExportPdf: () -> Unit,
+    onExportCsv: () -> Unit
 ) {
     Surface(color = Color(0xFFE3F2FD)) {
         Row(
@@ -1831,6 +1927,11 @@ private fun FramePillBar(
                     onClick = onExportPdf,
                     label = { AppText(stringResource(R.string.frame_export_pdf), fontSize = 12.sp) },
                     leadingIcon = { Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp)) }
+                )
+                AssistChip(
+                    onClick = onExportCsv,
+                    label = { AppText(stringResource(R.string.frame_export_csv), fontSize = 12.sp) },
+                    leadingIcon = { Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp)) }
                 )
             }
         }

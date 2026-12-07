@@ -101,7 +101,7 @@ object BeamNoteArabic {
 
         // ── Shear, ECP 203-2025 ──
         if (text.startsWith("Shear reinforcement at minimum per code")) {
-            return "تسليح القص عند الحد الأدنى (ECP 203-2025 البند 4-2-4-1-6 ومعادلة 4-40)"
+            return "تسليح القص عند الحد الأدنى (ECP 203-2025 البند 4-2-2-1-6 ومعادلة 4-40)"
         }
         if (text.startsWith("WARNING: Shear stress exceeds maximum limit")) {
             return "تحذير: إجهاد القص يتجاوز الحد الأقصى — كبِّر المقطع أو زد مقاومة الخرسانة " +

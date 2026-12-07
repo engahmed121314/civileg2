@@ -15,13 +15,15 @@ import org.junit.Test
  * dividing a moment in kN.m by a strip width in millimetres made the moment per metre a thousandth of itself.
  *
  * Hand check at wu = (6 + 4) x 1.4 = 14.0 kN/m2, fc' = 0.8 x 30 = 24 MPa:
- *  - Mo = 14 x 6 x 5^2 / 8 = 262.5 kN.m, M- = 0.65 Mo = 170.625, M+ = 0.35 Mo = 91.875.
+ *  - Mo = 14 x 6 x 5^2 / 8 = 262.5 kN.m. ACI 8.10.4 gives M- = 0.70 Mo = 183.75 and M+ = 0.57 Mo = 149.625: the
+ *    governing shares of Table 8.10.4.2 for a slab without beams, because the page states neither the span position
+ *    nor the edge restraint. 8.10.4.1's interior-span pair, 0.65 and 0.35, would give 170.625 and 91.875.
  *  - column strip = min(5/2, 6/2) = 2.5 m, middle strip = (6 - 2.5)/2 = 1.75 m.
- *  - 75% of M- in the column strip = 127.97 kN.m over 2.5 m = 51.19 kN.m/m, which governs the negative side.
- *  - d at the drop = 200 + 300 - 20 - 8 = 472 mm, so Rn = 51.19e6 / (0.9 x 1000 x 472^2) = 0.2553 and
- *    rho = 0.00061, under rho_min = 0.002916: As_neg = 0.002916 x 1000 x 472 = 1376.4 mm2/m.
- *  - d in the slab = 200 - 20 - 6 = 174 mm, Rn = 0.809 on 22.05 kN.m/m, rho = 0.00197, also under rho_min:
- *    As_pos = 507.4 mm2/m. The drop region governs at 1376.4.
+ *  - 75% of M- in the column strip = 137.81 kN.m over 2.5 m = 55.13 kN.m/m, which governs the negative side.
+ *  - d at the drop = 200 + 300 - 20 - 8 = 472 mm, so Rn = 55.13e6 / (0.9 x 1000 x 472^2) = 0.2749 and
+ *    rho = 0.00066, under rho_min = 0.002916: As_neg = 0.002916 x 1000 x 472 = 1376.4 mm2/m.
+ *  - d in the slab = 200 - 20 - 6 = 174 mm, and 60% of M+ in the column strip is 35.91 kN.m/m: Rn = 1.3179,
+ *    rho = 0.003246, above rho_min, so As_pos = 564.9 mm2/m. The drop region governs at 1376.4.
  */
 class ACIAdvancedSlabDropDesignTest {
     private val engine = ACIAdvancedSlab()
@@ -47,10 +49,10 @@ class ACIAdvancedSlabDropDesignTest {
 
     @Test
     fun theMomentPerMetreIsAMomentOverMetres() {
-        // Rn printed on the sheet for the drop region: 0.26. Dividing by the strip width in millimetres
-        // gave 2.6e-10, which printed as 0.00.
+        // Rn printed on the sheet for the drop region: 0.27. Dividing by the strip width in millimetres
+        // gave 2.7e-10, which printed as 0.00.
         val note = design().flexureResult.codeNotes.single { it.startsWith("Neg (d=") }
-        assertEquals(0.26, note.substringAfter("Rn=").substringBefore(",").toDouble(), 0.005)
+        assertEquals(0.27, note.substringAfter("Rn=").substringBefore(",").toDouble(), 0.005)
     }
 
     @Test
