@@ -770,42 +770,6 @@ class SBCAdvancedSlab {
         )
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
-    // 4. TWO-WAY WAFFLE SLAB — SBC 304 §8.12
-    // ─────────────────────────────────────────────────────────────────────────
-
-    /**
-     * تصميم البلاطة الوافل ذات الاتجاهين (Two-Way Waffle Slab)
-     * Ribs in both directions with solid heads at columns
-     *
-     * SBC 304 §8.12 extended for two-way:
-     * - Both direction ribs
-     * - Solid head at columns (for punching resistance)
-     * - SBC punching shear with enlarged perimeter
-     *
-     * @param ribDepth Depth of rib below topping (mm)
-     */
-    fun designTwoWayWaffleSlab(
-        fcu: Double,
-        fy: Double,
-        totalThickness: Double,
-        ribWidth: Double,
-        ribDepth: Double,
-        ribSpacing: Double,
-        shortSpan: Double,
-        longSpan: Double,
-        solidHeadSize: Double,
-        totalLoad: Double,
-        supportConditions: SlabSupportConditions,
-        exposure: ExposureClass = ExposureClass.NORMAL,
-        isSeismic: Boolean = false
-    ): AdvancedSlabResult {
-        InputGuard.nonNegative("totalLoad", totalLoad)
-        // Direct legacy API keeps mm spans; solidHeadSize is not an analysis input.
-        return com.civileg.app.domain.calculations.base.SBCWaffleReview.advanced(
-            SlabType.Waffle(totalThickness, ribWidth, ribDepth, ribSpacing, shortSpan / 1000.0, longSpan / 1000.0, supportConditions), fcu, fy)
-    }
-
 
     // ─────────────────────────────────────────────────────────────────────────
     // 6. SEISMIC PROVISIONS — SBC 304-CR-2018 Chapter 18
@@ -1157,64 +1121,6 @@ class SBCAdvancedSlab {
         )
     }
 
-    /**
-     * Crack width check per SBC 304 with hot climate factor
-     * Uses Gergely-Lutz equation with SBC modification for Saudi climate
-     *
-     * SBC modification: wk × 1.25 for hot/arid climate (thermal cycling)
-     * Allowable crack width: 0.30 mm (interior), 0.20 mm (exterior/coastal)
-     */
-    private fun checkCrackWidthSBC(
-        fcPrime: Double,
-        fy: Double,
-        asProvided: Double,
-        effectiveDepth: Double,
-        slabThickness: Double,
-        momentPerMeter: Double,
-        totalLoad: Double,
-        span: Double,
-        exposure: ExposureClass,
-        warnings: MutableList<String>
-    ): CrackWidthCheckResult {
-        val d = effectiveDepth
-        val h = slabThickness
-        val b = 1000.0
-        val As = asProvided
-
-        // Service moment (approximate: factored / 1.5)
-        val Ms = momentPerMeter / 1.5
-        val n = 200000.0 / (4700.0 * sqrt(fcPrime))  // Es / Ec
-        val rho = As / (b * d)
-        val fs = max(Ms * 1e6 / (As * d * 0.85), fy * 0.5)  // Service stress in steel (N/mm²)
-
-        // Gergely-Lutz equation: w = 0.076 × fs × (dc × A)^(1/3) / (d × 1e5)
-        // Simplified for slabs:
-        val dc = h - d  // distance from extreme tension fiber to steel center
-        val A = b * dc  // concrete area per bar
-        val crackWidthBase = 0.076 * fs * (dc * A).pow(1.0 / 3.0) / (d * 1e5) * 1000.0  // mm
-
-        val crackWidth = crackWidthBase
-
-        // Allowable per SBC (more restrictive in coastal/severe)
-        val allowable = when (exposure) {
-            ExposureClass.NORMAL -> 0.30
-            ExposureClass.COASTAL -> 0.20
-            ExposureClass.SEVERE -> 0.15
-        }
-
-        val isSafe = crackWidth <= allowable
-        if (!isSafe) {
-            warnings.add("SBC 304: Crack width = %.3f mm > allowable %.2f mm (%s) — increase reinforcement or reduce bar spacing"
-                .format(crackWidth, allowable, exposure.displayNameEn))
-        }
-
-        return CrackWidthCheckResult(
-            calculatedWidth = crackWidth,
-            allowableWidth = allowable,
-            isSafe = isSafe,
-            codeReference = "SBC 304 §8.7"
-        )
-    }
 
     /**
      * SBC 304 minimum flat plate thickness — Table 8.3.1.1

@@ -1597,7 +1597,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
         )
         Spacer(Modifier.height(8.dp))
         CodeChips(
-            options = SlabKind.entries,
+            // The cantilever kind is SBC only: the require below refuses it for the other two codes, so offering it
+            // there would be a choice the page will not take.
+            options = SlabKind.entries.filter { it != SlabKind.CANTILEVER || form.slabCode == DesignCode.SBC },
             selected = form.slabKind,
             label = { if (com.civileg.app.utils.LocaleHelper.isArabic()) it.titleAr else it.title },
             onSelected = { form.slabKind = it }

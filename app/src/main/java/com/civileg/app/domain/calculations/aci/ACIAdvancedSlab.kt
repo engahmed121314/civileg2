@@ -13,7 +13,6 @@ import kotlin.math.*
  * - بلاطة مسطحة مع بلاطة منخفضة (Flat Slab with Drop Panels) - ACI 8.10 + 8.10.3
  * - بلاطة بلكات مجوفة / كمريتات (One-Way Ribbed/Hordi) - ACI 7.6
  * - بلاطة وافل اتجاهين (Two-Way Waffle) - ACI 8.10 + 7.6
- * - بلاطة كابولية (Cantilever Slab) - ACI 8.3.1.1
  *
  * المراجع:
  * - ACI 318 البند 7 (أبعاد البلاطات)
