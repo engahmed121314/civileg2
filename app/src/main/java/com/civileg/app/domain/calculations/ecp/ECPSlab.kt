@@ -220,7 +220,7 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
             val secArea = PI * secDia * secDia / 4
             secSpacing = min(250.0, secArea * 1000 / secRequired).coerceAtLeast(50.0)
             secProvided = secArea * 1000 / secSpacing
-            codeNotes.add(String.format("Distribution steel >= As/5 = %.0f mm²/m, >= 4 bars/m (item 7): phi%d @ %.0f mm", secRequired, secDia.toInt, secSpacing))
+            codeNotes.add(String.format("Distribution steel >= As/5 = %.0f mm²/m, >= 4 bars/m (item 7): phi%d @ %.0f mm", secRequired, secDia.toInt(), secSpacing))
         }
 
         return SlabDesignResult(
