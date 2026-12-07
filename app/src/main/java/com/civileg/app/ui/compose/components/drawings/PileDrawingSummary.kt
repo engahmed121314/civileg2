@@ -13,6 +13,9 @@ import com.civileg.app.domain.entities.GenericSafetyCheck
  * PILE-02: the PRELIMINARY/NOT ASSESSED model is gone. Every listed check has a cited method; a check whose
  * input is missing is left out of the list (its plain prompt sits in the warnings the sheet prints), and the
  * verdict is SAFE or NOT SAFE from isSafe alone.
+ * PILE-SET-1: the acceptance flag used to be asserted true, so a design whose settlement never ran printed SAFE
+ * with no settlement row and no note. It now reads the settlement assessment, the engine names the skipped check
+ * once with its reason, and the engine verdict cannot be SAFE while that check is missing.
  */
 fun pileDrawingSummary(result: PileDesignResult): DrawingResultSummary {
     val cap = result.capResult
@@ -95,9 +98,13 @@ fun pileDrawingSummary(result: PileDesignResult): DrawingResultSummary {
     }
     return DrawingResultSummary(
         isSafe = result.isSafe,
-        // PILE-02: every listed check is code- or reference-cited, so the sheet prints SAFE/UNSAFE from isSafe.
-        codeAcceptanceComplete = true,
-        listedChecksFailed = !result.isSafe,
+        // PILE-SET-1: settlement is the one row this page can leave out, so the flag reads that assessment instead
+        // of asserting itself true. A sheet that says SAFE over a check that never ran is green and silent: the
+        // reader cannot tell "settlement passed" from "settlement was never run".
+        codeAcceptanceComplete = result.settlementResult.computed,
+        // PILE-SET-1: FAIL only when a listed check failed. isSafe is also false for an open prompt, a skipped
+        // settlement or a stocky cap, and none of those is a failed check; those read UNVERIFIED, with the reason in the notes.
+        listedChecksFailed = checks.any { !it.passed },
         utilizationRatio = result.utilizationRatio,
         concreteVolume = cap.concreteVolume,
         steelWeight = cap.steelWeight,
