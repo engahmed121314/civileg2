@@ -20,6 +20,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.civileg.app.R
+import com.civileg.app.domain.entities.FrameNode
 import com.civileg.app.domain.frameview.FrameResultView
 import com.civileg.app.domain.frameview.FrameViewScale
 import com.civileg.app.viewmodel.DiagramType
@@ -115,6 +116,43 @@ fun FrameResultLegend(view: FrameResultView, modifier: Modifier = Modifier) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+    }
+}
+
+/**
+ * The strip along the bottom of the canvas: which view is showing, the unit its numbers are in, the load case they belong
+ * to, and the model extents the drawing is scaled to. Every field is a fact the page holds - the unit comes from the
+ * computed scale, the extents from the nodes - so nothing here can disagree with the drawing above it.
+ */
+@Composable
+fun FrameStatusStrip(view: FrameResultView, nodes: List<FrameNode>, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val span = if (nodes.isEmpty()) {
+        null
+    } else {
+        val w = nodes.maxOf { it.x } - nodes.minOf { it.x }
+        val h = nodes.maxOf { it.y } - nodes.minOf { it.y }
+        context.getString(R.string.frame_result_span_format, formatComputed(w), formatComputed(h))
+    }
+    val parts = mutableListOf(view.type.label)
+    view.scale?.unit?.let { parts.add(it) }
+    parts.add(
+        if (view.combination.isBlank()) context.getString(R.string.frame_result_base_solve) else view.combination
+    )
+    span?.let { parts.add(it) }
+    Surface(
+        modifier = modifier.widthIn(max = 320.dp),
+        shape = RoundedCornerShape(6.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+        tonalElevation = 2.dp
+    ) {
+        Text(
+            text = parts.joinToString("  ·  "),
+            fontSize = 9.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+            maxLines = 1
+        )
     }
 }
 
