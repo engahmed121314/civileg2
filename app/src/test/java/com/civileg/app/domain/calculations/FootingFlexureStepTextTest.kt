@@ -39,7 +39,16 @@ class FootingFlexureStepTextTest {
         val step = res.calculationSteps.firstOrNull { it.stepNumber == 5 }
             ?: error("$code: the footing page prints no step 5")
         assertEquals("$code: step 5 is the flexure step", "Flexural Steel", step.title)
-        assertTrue("$code: the engine chose no bottom bars", res.reinforcementBottom.numBars > 0 && res.reinforcementBottom.diameter > 0)
+        // The required area is a field on the result, not only text. calculateFooting builds
+        // DesignSafetyCheck("Flexure Steel", astProvided, astRequired, "mm2", ...) for every code, so on this row
+        // value is the provided area and limit is the required one. A strap's inner FootingResult carries rows
+        // named "Flexure Steel - Footing 1/2" instead, so this name is unique on the isolated path and the count
+        // assertion below pins that rather than taking the first match.
+        val flexureRows = res.safetyChecks.filter { it.name == "Flexure Steel" }
+        assertEquals("$code: the result carries one flexure-steel row", 1, flexureRows.size)
+        val flexure = flexureRows.single()
+        assertTrue("$code: the flexure row records no provided steel", flexure.value > 0.0)
+        assertTrue("$code: the flexure row records no required steel", flexure.limit > 0.0)
         return res.code to step.formula
     }
 
