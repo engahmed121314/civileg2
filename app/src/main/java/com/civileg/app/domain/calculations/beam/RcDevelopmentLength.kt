@@ -15,7 +15,9 @@ import kotlin.math.sqrt
  *    coefficients, with "No. 19 and smaller" where SBC says "Dia 20 and smaller".
  *
  * Scope limits (the caller must say so wherever a result is shown):
- *  - Straight deformed bars in tension. No bundled bars, no epoxy coating, no lightweight concrete, no headed bars.
+ *  - Deformed bars in tension, straight or hooked; plain bars in tension only with a hook, because printed 4-53
+ *    does not permit a plain bar in tension without one. No bundled bars, no epoxy coating, no lightweight
+ *    concrete, no headed bars.
  *  - It is a length from the code formula. It does not check available anchorage, curtailment, or detailing.
  */
 object RcDevelopmentLength {
@@ -23,6 +25,24 @@ object RcDevelopmentLength {
     /** ECP 203-2020 material factors used by the development-length equation, section 4-2-5-1 printed 4-50. */
     const val ECP_GAMMA_S = 1.15
     const val ECP_GAMMA_C = 1.5
+
+    /**
+     * Bar surface, ECP 203-2025 Table 4-8, printed 4-53: beta is 1.00 for a plain bar and 0.75 for a deformed
+     * bar in tension (0.70 and 0.45 in compression, not used by the tension function).
+     */
+    enum class BarSurface(val betaTension: Double, val label: String) {
+        DEFORMED(0.75, "deformed"),
+        PLAIN(1.00, "plain")
+    }
+
+    /**
+     * Bar end shape, ECP 203-2025 Table 4-7, printed 4-52: alpha is 1.00 for a straight end and 0.75 for a hook
+     * or bend in tension (1.00 in compression).
+     */
+    enum class EndShape(val alphaTension: Double, val label: String) {
+        STRAIGHT(1.00, "straight"),
+        HOOKED(0.75, "hooked")
+    }
 
     data class Result(
         /** Development length from the code formula, before the code minimum. */
@@ -38,28 +58,41 @@ object RcDevelopmentLength {
     /**
      * ECP 203-2020 Eq. [4-66], section 4-2-5-1, printed 4-50: Ld = alpha*beta*eta*(fy/gammaS) / (4*fbu) * phi, with the companion equation
      * fbu = 0.30*sqrt(fcu/gammaC).
-     *  alpha: Table 4-7, 1.0 for a straight end (0.75 for the hook/bend shapes, tension).
-     *  beta: Table 4-8 in tension, 1.00 plain bar, 0.75 deformed bar.
+     *  alpha: Table 4-7, printed 4-52, 1.00 for a straight end, 0.75 for a hook or bend, in tension.
+     *  beta: Table 4-8, printed 4-53, 1.00 for a plain bar and 0.75 for a deformed bar, in tension.
      *  eta: 1.30 for horizontal tension bars with more than 300 mm of concrete cast below them, else 1.00.
-     * Minimum (item c): 40 phi or 300 mm, whichever is larger, for deformed bars.
+     * Minimum, item (c) on printed 4-51: 40 phi or 300 mm, whichever is larger, for a deformed bar; 35 phi or
+     * 400 mm, whichever is larger, for a plain bar with a hook.
+     * A plain bar in tension must carry a hook: the footnote under Table 4-9, printed 4-53, does not permit a
+     * plain bar without one, and the plain minimum above is printed for a plain bar with a hook. Plain with a
+     * straight end is refused rather than developed as if it were deformed.
      */
     fun ecpTension(
         fcuMpa: Double, fyMpa: Double, dbMm: Double,
         topBarWithMoreThan300mmBelow: Boolean = false,
-        endShapeAlpha: Double = 1.0
+        endShape: EndShape = EndShape.STRAIGHT,
+        barSurface: BarSurface = BarSurface.DEFORMED
     ): Result {
         require(fcuMpa > 0 && fyMpa > 0 && dbMm > 0) { "fcu, fy and db must be positive" }
+        require(!(barSurface == BarSurface.PLAIN && endShape == EndShape.STRAIGHT)) {
+            "ECP 203-2025 printed 4-53: a plain bar in tension without a hook is not permitted. " +
+                "Give the bar a hook (Table 4-7, printed 4-52, alpha 0.75) or use a deformed bar."
+        }
         val fbu = 0.30 * sqrt(fcuMpa / ECP_GAMMA_C)
         val eta = if (topBarWithMoreThan300mmBelow) 1.30 else 1.00
-        val beta = 0.75
-        val formula = endShapeAlpha * beta * eta * (fyMpa / ECP_GAMMA_S) / (4.0 * fbu) * dbMm
-        val minimum = max(40.0 * dbMm, 300.0)
+        val alpha = endShape.alphaTension
+        val beta = barSurface.betaTension
+        val formula = alpha * beta * eta * (fyMpa / ECP_GAMMA_S) / (4.0 * fbu) * dbMm
+        val minimum = if (barSurface == BarSurface.PLAIN) max(35.0 * dbMm, 400.0) else max(40.0 * dbMm, 300.0)
+        val minimumText = if (barSurface == BarSurface.PLAIN) "max(35 phi, 400 mm), plain bar with a hook"
+        else "max(40 phi, 300 mm), deformed bar"
         return Result(
             formulaLength = formula,
             length = max(formula, minimum),
             minimum = minimum,
-            basis = "ECP 203-2020 Eq. 4-66, printed 4-50: alpha=$endShapeAlpha, beta=0.75 (deformed), eta=$eta, " +
-                "fbu=0.30*sqrt(fcu/1.5); minimum max(40 phi, 300 mm)"
+            basis = "ECP 203-2025 Eq. 4-66, printed 4-50: alpha=$alpha (${endShape.label} end, Table 4-7 printed 4-52), " +
+                "beta=$beta (${barSurface.label} bar, Table 4-8 printed 4-53), eta=$eta, " +
+                "fbu=0.30*sqrt(fcu/1.5) (Eq 4-67, printed 4-51); minimum $minimumText (item (c), printed 4-51)"
         )
     }
 
