@@ -233,7 +233,12 @@ Result envelope ──► XDrawingBuilder (pure Kotlin, JVM-testable)
 - Keep AC1027 and the existing layer naming (e.g. `0_REBAR_BOTTOM`); document the full layer list in `docs/DXF_LAYERS.md`.
 - Add: real `DIMENSION` entities (verify whether `addDimensionH/V` already emit them), `BLOCK/INSERT` for repeated symbols (no INSERT usage found), paper-space layouts with scaled viewports, text styles, and an `$EXTMIN/$EXTMAX` that match content.
 - Fill the DXF gap list from §2.5 (strap footing, flat slab, waffle, hordi, wall opening, post-tensioned, seismic, soil-structure, shear wall, deep beam, composite beam) — via `DxfRenderer`, not new hand-written code.
-- Validation (Skill 6): every exported sample must load with `ezdxf`, pass `audit()`, have expected layers, non-empty entity counts, a bounding box inside the sheet frame, and **zero non-ASCII text**.
+- Validation (Skill 6): the sample sheets in `DxfLintCases` are checked by `DxfLayoutLint` in the unit
+  test suite (`app/src/test/java/com/civileg/app/utils/DxfLayoutLintTest.kt`): text over text, text
+  outside the sheet border or in a title block that is not its own, dimension lines and leaders through
+  text, and no character outside ASCII (a `\U+XXXX` escape the viewer draws as a non-ASCII glyph, or a
+  raw non-ASCII character). A new sheet gets a `LintCase`. There is no separate DXF script: no `.dxf`
+  file is committed, so a validator run over a directory of them examined nothing.
 
 ### 6.4 PDF/report
 - **One PDF engine:** keep `ProfessionalEnglishPdfReporter` as the path; port `FrameAnalysisPdfExporter`, `SteelWarehouseProPdfExporter`, `PostTensionedExporter`, `PdfGenerator` onto it; delete the rest once nothing references them. iText 8.0.5 is in use (verify no AGPL implications for your distribution model — see D6).
@@ -278,7 +283,7 @@ Create under `.claude/skills/<name>/SKILL.md` (frontmatter `name`, `description`
 | 3 | `civileg-engine-batch` | Any calculation work | Runs §9 loop: engine + trace + tests + wiring + verification + batch report. Contains templates for engine class, golden-vector test, divergence test, ViewModel wiring. |
 | 4 | `civileg-golden-vectors` | Writing tests | Procedure to build a vector from a cited worked example; tolerance policy; where to store (`src/test/resources/vectors/*.json` with source field). |
 | 5 | `civileg-drawing-scene` | Drawing work | Builder skeleton, layer registry, renderer parity test, "delete old drawing code" checklist. |
-| 6 | `civileg-dxf-validate` | After any DXF change; CI | `python -I tools/guards/dxf_validate.py <dir>` using `ezdxf`: load, `audit()`, layer inventory, entity counts, bbox vs frame, ASCII-only text; optional PNG render for visual diff. |
+| 6 | `civileg-dxf-validate` | After any DXF change; CI | `DxfLayoutLint` over `DxfLintCases` inside `:app:testDebugUnitTest` (no standalone script: no `.dxf` file is committed): text overlap, text off the sheet or inside a title block, lines and leaders through text, ASCII-only glyphs. Add a `LintCase` for every new sheet. |
 | 7 | `civileg-pdf-english-guard` | After any PDF/DXF/export text change; CI | `tools/guards/no_arabic_in_exports.py` (scans export sources for Arabic in string literals) + `pdftotext`/`pdffonts` on generated sample PDFs. |
 | 8 | `civileg-release-check` | Before tagging a release | Checks: targetSdk 36, merged manifest of `free` flavor (no BILLING/ads/FGS/READ_MEDIA), signing config, versionCode bump, R8/ProGuard rules, Data Safety answers match merged dependencies (Crashlytics/Firebase!), privacy policy URL, screenshots, `bundleRelease` ok. |
 
@@ -288,7 +293,6 @@ Create under `.claude/skills/<name>/SKILL.md` (frontmatter `name`, `description`
 |---|---|
 | Gradle: `./gradlew :app:testDebugUnitTest :core:calculations:test lintDebug assembleDebug bundleRelease` | build/test truth; run before claiming anything |
 | `tools/emulator/*.ps1` | UI verification on Windows. Add bash equivalents (or a GitHub Actions emulator job) so cloud agents can verify UI too (D4) |
-| Python 3 + `ezdxf` | DXF validation/preview (Skill 6) |
 | poppler-utils (`pdftotext`, `pdffonts`) | PDF language/font checks (Skill 7) |
 | jacoco | coverage gate on `domain/calculations` |
 | Robolectric (already 4.14.1) | JVM Canvas/PDF smoke tests; evaluate native graphics mode for snapshot-style drawing tests |

@@ -10,9 +10,9 @@ import org.junit.Test
  * The positive side of the sheet-language guard: a page that is supposed to warn must still warn after
  * the pair refactor, and what it exports must be English.
  *
- * The negative sweep in SheetLanguageGuardTest proves no sheet prints Arabic; on its own it passes
- * trivially on a sheet whose warnings all vanished, so each migrated family adds a case here that names
- * the warning it expects.
+ * The negative sweep is DxfLayoutLint.Kind.NOT_ASCII in DxfLayoutLintTest: any sheet whose text draws a
+ * character outside ASCII fails there. That sweep passes trivially on a sheet whose warnings all
+ * vanished, so each migrated family adds a case here that names the warning it expects.
  */
 class WarningExportTest {
 

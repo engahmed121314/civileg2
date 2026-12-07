@@ -1,0 +1,6 @@
+{
+  "files": [
+    "core/calculations/src/main/kotlin/com/civileg/core/output/StructuralReportExporter.kt",
+    "core/calculations/src/main/kotlin/com/civileg/core/output/dxf/DxfEngine.kt"
+  ]
+}
