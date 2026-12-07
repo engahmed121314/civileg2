@@ -306,7 +306,7 @@ object FrameColumnDesigner {
             ecp -> ecpShear(vuKn, shearAxialCompressionKn, b, h, fcu, fy, cover,
                 governing.tiesDiameter, governing.numLegs, results[steelAt].barDiameter)
             code == DesignCode.ACI -> ACIColumn(coverMm = cover).calculateShearDesign(vuKn, b, h, fcu, fy, cover)
-            else -> SBCColumn().calculateShearDesign(vuKn, b, h, fcu, fy, cover)
+            else -> SBCColumn().calculateShearDesign(vuKn, b, h, fcu, fy, cover, longitudinalBarDia = results[steelAt].barDiameter)
         }
         val shearCapacity = if (shearComputed && shear.utilizationRatio > 0.0) vuKn / shear.utilizationRatio else 0.0
         // Ties: the column engine's confinement spacing, tightened to the shear design's spacing where shear needs stirrups.
