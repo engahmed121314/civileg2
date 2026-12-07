@@ -78,6 +78,25 @@ class ECPColumn : ColumnDesign {
         momentY: Double,
         loadCombination: LoadCombination,
         circular: Boolean
+    ): ReinforcementResult =
+        calculateReinforcement(fcu, fy, width, depth, axialLoad, momentX, momentY, loadCombination, circular, null)
+
+    /**
+     * @param minSteelAreaMm2 the minimum longitudinal steel of ECP 203-2025 6-4-7 (أ) for this member, computed by the
+     *        caller that holds its slenderness (EcpColumnRules.minSteelAreaFor); null falls back to the short-column
+     *        0.80% of [getMinReinforcementRatio], which is what this entry can know on its own.
+     */
+    fun calculateReinforcement(
+        fcu: Double,
+        fy: Double,
+        width: Double,
+        depth: Double,
+        axialLoad: Double,
+        momentX: Double,
+        momentY: Double,
+        loadCombination: LoadCombination,
+        circular: Boolean,
+        minSteelAreaMm2: Double?
     ): ReinforcementResult {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
@@ -118,7 +137,10 @@ class ECPColumn : ColumnDesign {
         // Steel is sized from the P-M interaction diagram of the actual section (ECP 203-2025 4-1,
         // Table 4-1 stress block 0.67 fcu/gc over a = 0.8 c, eps_cu 0.003, steel stress fy/gs), at the
         // design moment Pu x max(e, e_min). The previous moment factor 1 + Mu/(Pu 0.1 h) had no source.
-        val minSteel = getMinReinforcementRatio() * Ag
+        // ECP 203-2025 6-4-7 (أ): the minimum the caller computed for this member - the short-column 0.80% or the
+        // slender-column percentage of Eq 6-48 / 6-49 - or, when this entry is called without a slenderness, the
+        // short-column value of getMinReinforcementRatio(). See EcpColumnRules.minSteelAreaFor.
+        val minSteel = minSteelAreaMm2 ?: (getMinReinforcementRatio() * Ag)
         val maxSteel = getMaxReinforcementRatio() * Ag
         // bending dimension t is the depth of the diagram, the other side is the width
         val diagramDepth = bendDim
@@ -432,6 +454,8 @@ class ECPColumn : ColumnDesign {
         return points
     }
 
+    // 6-4-7 (أ) short-column minimum. A member's slenderness is not an input at this entry, so a member-level caller
+    // passes the figure it computed (EcpColumnRules.minSteelAreaFor) into calculateReinforcement instead.
     override fun getMinReinforcementRatio(): Double = 0.008  // 0.8%
     override fun getMaxReinforcementRatio(): Double = EcpColumnRules.maxSteelRatio(EcpColumnRules.Position.MIDDLE) // 4% middle; edge 5%, corner 6%, 8% at laps
     override fun getMinSpacing(): Double = 100.0
