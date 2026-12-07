@@ -222,4 +222,35 @@ class ConcreteFrameDesignTest {
         )
         assertTrue("and the member is not passed", !r.isSafe)
     }
+
+    /**
+     * A member the analysis returned no forces for is refused by name, not designed against zero load. Measured on the
+     * pre-guard code: isSafe false, asRequired 0.0, moment utilization 0.0, shear utilization 999.0, four T12 bottom bars
+     * and no stirrups, so the page painted a red card with a 999% shear against a zero demand and a bar selection
+     * nothing chose, for a member nothing had loaded.
+     */
+    @Test
+    fun `no forces is a refusal, not a design at zero load`() {
+        val refused = ConcreteFrameDesign.designSingleMember(
+            member = beamMember(),
+            forces = null,
+            diagram = null,
+            code = DesignCode.ECP
+        )
+        assertTrue("refusal must name the reason", refused.unassessed != null)
+        assertTrue("refusal must say no forces", refused.unassessed!!.contains("no forces"))
+        assertEquals("a refusal claims no verdict", false, refused.isSafe)
+        assertEquals("a refusal carries no steel", 0.0, refused.asRequired, 0.0)
+        assertEquals("a refusal carries no bar layout", 0, refused.numBarsBot)
+
+        // Control: the same member with forces is designed, so the refusal above is the missing-forces branch and not the member.
+        val designed = ConcreteFrameDesign.designSingleMember(
+            member = beamMember(),
+            forces = forces(),
+            diagram = null,
+            code = DesignCode.ECP
+        )
+        assertEquals("a designed member has no refusal line", null, designed.unassessed)
+        assertTrue("a designed member carries steel", designed.asRequired > 0.0)
+    }
 }
