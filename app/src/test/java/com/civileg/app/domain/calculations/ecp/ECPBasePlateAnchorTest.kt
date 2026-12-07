@@ -52,7 +52,9 @@ class ECPBasePlateAnchorTest {
     private fun concentricInput(count: Int?) = SteelBasePlateDesign.ConcentricInput(
         Pu = 100.0, Mux = 0.0, Muy = 0.0, Vu = 50.0,
         bf = 300.0, dc = 300.0, Fy = 275.0, fpc = 30.0,
-        numAnchorBolts = count
+        numAnchorBolts = count,
+        boltDiameter = 20.0,
+        holeDiameter = 22.0
     )
 
     @Test
@@ -90,7 +92,9 @@ class ECPBasePlateAnchorTest {
                 Pu = 100.0, Mux = 40.0, Muy = 0.0, Vu = 30.0,
                 bf = 300.0, dc = 300.0, Fy = 275.0, fpc = 30.0,
                 // null on purpose: this test is the refusal
-                numAnchorBolts = null
+                numAnchorBolts = null,
+                boltDiameter = 20.0,
+                holeDiameter = 22.0
             ), DesignCode.ECP
         )
         assertTrue(ecc.refused)
@@ -102,10 +106,50 @@ class ECPBasePlateAnchorTest {
                 Pu = 100.0, Mux = 40.0, Muy = 0.0, Vu = 30.0,
                 bf = 300.0, dc = 300.0, Fy = 275.0, fpc = 30.0,
                 // null on purpose: this test is the refusal
-                numAnchorBolts = null
+                numAnchorBolts = null,
+                boltDiameter = 20.0,
+                holeDiameter = 22.0
             ), DesignCode.ECP
         )
         assertTrue(pocket.refused)
         assertEquals(0, pocket.anchorBolts.numberOfBolts)
+    }
+
+    // ── The anchor diameter and the hole are inputs, and both are printed ───────
+    // The Fachwerk detail Ahmed sent shows an M36 anchor in a Ø37 hole. The page used to fix the
+    // diameter at 20 mm inside the engine and had no hole at all, so neither number could be
+    // entered or printed. The hole is not derived from the bolt: Ø37 for M36 is 1 mm of clearance,
+    // and a rule that added a fixed 2 or 3 mm would print a hole the detail does not have.
+
+    private fun m36(hole: Double) = SteelBasePlateDesign.ConcentricInput(
+        Pu = 800.0, Mux = 0.0, Muy = 0.0, Vu = 60.0,
+        bf = 250.0, dc = 250.0, Fy = 275.0, fpc = 30.0,
+        numAnchorBolts = 4,
+        boltDiameter = 36.0,
+        holeDiameter = hole
+    )
+
+    @Test
+    fun `M36 in a 37 mm hole is carried into the result and printed`() {
+        val r = designer.designConcentricBasePlate(m36(37.0), DesignCode.ECP)
+
+        assertFalse(r.refused)
+        assertEquals(36.0, r.anchorBolts.boltDiameter, 1e-9)
+        assertEquals(37.0, r.anchorBolts.holeDiameter, 1e-9)
+        // The strength is the bolt's, not the hole's: opening the hole changes nothing in it.
+        val wider = designer.designConcentricBasePlate(m36(40.0), DesignCode.ECP)
+        assertEquals(r.anchorBolts.tensionCapacity, wider.anchorBolts.tensionCapacity, 1e-9)
+        assertEquals(r.anchorBolts.shearCapacity, wider.anchorBolts.shearCapacity, 1e-9)
+    }
+
+    @Test
+    fun `a hole smaller than the bolt refuses`() {
+        val r = designer.designConcentricBasePlate(m36(30.0), DesignCode.ECP)
+
+        assertTrue(r.refused)
+        assertEquals(0, r.anchorBolts.numberOfBolts)
+        assertEquals(0.0, r.concreteCapacity, 1e-9)
+        assertTrue("the reason says the hole is smaller than the bolt",
+            r.warnings.any { it.contains("Hole diameter") })
     }
 }

@@ -2204,6 +2204,8 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
     var expandedBoltGrade by remember { mutableStateOf(false) }
     var selectedBoltGrade by remember { mutableStateOf("4.6") }
     var anchorBoltCount by remember { mutableStateOf("") }
+    var anchorBoltDia by remember { mutableStateOf("") }
+    var anchorHoleDia by remember { mutableStateOf("") }
     var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
     var bpResult by remember { mutableStateOf<Any?>(null) }
 
@@ -2290,6 +2292,20 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
                             Modifier.weight(1f)
                         )
                     }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SteelInputField(
+                            anchorBoltDia,
+                            stringResource(R.string.steel_anchor_bolt_dia) + " *",
+                            { anchorBoltDia = it },
+                            Modifier.weight(1f)
+                        )
+                        SteelInputField(
+                            anchorHoleDia,
+                            stringResource(R.string.steel_anchor_hole_dia) + " *",
+                            { anchorHoleDia = it },
+                            Modifier.weight(1f)
+                        )
+                    }
                     if (anchorBoltCount.trim().toIntOrNull() == null) {
                         AppText(
                             stringResource(R.string.steel_bolt_count_required),
@@ -2333,6 +2349,14 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
                 label = stringResource(R.string.steel_design_baseplate),
                 onClick = {
                 val designer = SteelBasePlateDesign()
+                // The diameter and the hole are typed. An empty one stops the design here rather
+                // than being replaced by a typical bolt the engineer did not choose.
+                val boltDiav = anchorBoltDia.trim().toDoubleOrNull()
+                val holeDiav = anchorHoleDia.trim().toDoubleOrNull()
+                if (boltDiav == null || holeDiav == null) {
+                    bpResult = null
+                    return@AppButton
+                }
                 val boltGrade = SteelBasePlateDesign.Companion.BoltGrade.entries.find { it.getGradeName() == selectedBoltGrade }
                     ?: SteelBasePlateDesign.Companion.BoltGrade.GRADE_4_6
                 when (basePlateType) {
@@ -2349,6 +2373,8 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
                             fpc = fpc.toDoubleOrNull() ?: 25.0,
                             numAnchorBolts = anchorBoltCount.trim().toIntOrNull(),
                             a2OverA1 = a2OverA1.toDoubleOrNull() ?: 2.0,
+                            boltDiameter = boltDiav,
+                            holeDiameter = holeDiav,
                             boltGrade = boltGrade
                         )
                         bpResult = designer.designConcentricBasePlate(input, selectedCode)
@@ -2366,6 +2392,8 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
                             fpc = fpc.toDoubleOrNull() ?: 25.0,
                             numAnchorBolts = anchorBoltCount.trim().toIntOrNull(),
                             a2OverA1 = a2OverA1.toDoubleOrNull() ?: 2.0,
+                            boltDiameter = boltDiav,
+                            holeDiameter = holeDiav,
                             boltGrade = boltGrade
                         )
                         bpResult = designer.designEccentricBasePlate(input, selectedCode)
@@ -2382,6 +2410,8 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
                             Fy = fy.toDoubleOrNull() ?: 250.0,
                             fpc = fpc.toDoubleOrNull() ?: 25.0,
                             numAnchorBolts = anchorBoltCount.trim().toIntOrNull(),
+                            boltDiameter = boltDiav,
+                            holeDiameter = holeDiav,
                             boltGrade = boltGrade
                         )
                         bpResult = designer.designPocketBasePlate(input, selectedCode)
@@ -2470,6 +2500,7 @@ private fun BasePlateConcentricResultCard(
             ResultRow(stringResource(R.string.steel_concrete_capacity), "${String.format("%.2f", res.concreteCapacity)} MPa")
             ResultRow(stringResource(R.string.steel_bolt_count), "${res.anchorBolts.numberOfBolts}")
             ResultRow(stringResource(R.string.steel_bolt_dia), "M${res.anchorBolts.boltDiameter.toInt()}")
+            ResultRow(stringResource(R.string.steel_anchor_hole_dia), "Ø${res.anchorBolts.holeDiameter.toInt()} mm")
             ResultRow(stringResource(R.string.steel_bolt_spacing_label), "${res.anchorBolts.boltSpacing.toInt()} mm")
             ResultRow(stringResource(R.string.steel_bolt_edge_distance), "${res.anchorBolts.edgeDistance.toInt()} mm")
             ResultRow(stringResource(R.string.steel_embedment_length), "${res.anchorBolts.embedmentLength.toInt()} mm")
@@ -2553,6 +2584,7 @@ private fun BasePlateEccentricResultCard(
             ResultRow(stringResource(R.string.steel_effective_bearing_length), "${res.effectiveBearingLength.toInt()} mm")
             ResultRow(stringResource(R.string.steel_bolt_count), "${res.anchorBolts.numberOfBolts}")
             ResultRow(stringResource(R.string.steel_bolt_dia), "M${res.anchorBolts.boltDiameter.toInt()}")
+            ResultRow(stringResource(R.string.steel_anchor_hole_dia), "Ø${res.anchorBolts.holeDiameter.toInt()} mm")
             ResultRow(stringResource(R.string.steel_embedment_length), "${res.anchorBolts.embedmentLength.toInt()} mm")
             ResultRow(stringResource(R.string.steel_utilization_ratio), "${(res.utilizationRatio * 100).toInt()}%")
             Row(
@@ -2648,6 +2680,7 @@ private fun BasePlatePocketResultCard(
             ResultRow(stringResource(R.string.steel_concrete_cover), "${res.pocket.concreteCover.toInt()} mm")
             ResultRow(stringResource(R.string.steel_bolt_count), "${res.anchorBolts.numberOfBolts}")
             ResultRow(stringResource(R.string.steel_bolt_dia), "M${res.anchorBolts.boltDiameter.toInt()}")
+            ResultRow(stringResource(R.string.steel_anchor_hole_dia), "Ø${res.anchorBolts.holeDiameter.toInt()} mm")
             ResultRow(stringResource(R.string.steel_utilization_ratio), "${(res.utilizationRatio * 100).toInt()}%")
             AppText(if (res.isSafe) stringResource(R.string.steel_status_safe) else stringResource(R.string.steel_status_unsafe), color = urColor, fontWeight = FontWeight.Bold)
 

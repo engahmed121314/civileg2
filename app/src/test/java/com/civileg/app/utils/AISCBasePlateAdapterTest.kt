@@ -24,6 +24,8 @@ class AISCBasePlateAdapterTest {
         dc = 300.0,
         Fy = 250.0,
         fpc = 25.0,
+        boltDiameter = 20.0,
+        holeDiameter = 22.0,
         numAnchorBolts = 4,
         boltGrade = SteelBasePlateDesign.Companion.BoltGrade.GRADE_4_6
     )

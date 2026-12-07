@@ -393,7 +393,7 @@ class CorrectedEquationsTest {
             overhangC = 75.0,
             numAnchorBolts = 4,
             boltGrade = SteelBasePlateDesign.Companion.BoltGrade.GRADE_4_6,
-            boltDiameter = 20.0, isHookedBolt = true
+            boltDiameter = 20.0, holeDiameter = 22.0, isHookedBolt = true
         )
 
         val result = basePlate.designConcentricBasePlate(input, DesignCode.ACI)

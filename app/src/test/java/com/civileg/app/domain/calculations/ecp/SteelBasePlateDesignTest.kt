@@ -37,6 +37,8 @@ class SteelBasePlateDesignTest {
         dc = dc,
         Fy = Fy,
         fpc = fpc,
+        boltDiameter = 20.0,
+        holeDiameter = 22.0,
         numAnchorBolts = numAnchorBolts
     )
 
@@ -62,6 +64,8 @@ class SteelBasePlateDesignTest {
         dc = dc,
         Fy = Fy,
         fpc = fpc,
+        boltDiameter = 20.0,
+        holeDiameter = 22.0,
         numAnchorBolts = numAnchorBolts
     )
 
@@ -84,6 +88,8 @@ class SteelBasePlateDesignTest {
         dc = dc,
         Fy = Fy,
         fpc = fpc,
+        boltDiameter = 20.0,
+        holeDiameter = 22.0,
         numAnchorBolts = numAnchorBolts
     )
 

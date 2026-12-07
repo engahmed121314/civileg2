@@ -28,6 +28,8 @@ class ECPBasePlateBearingTest {
         dc = 300.0,
         Fy = 250.0,
         fpc = 25.0,
+        boltDiameter = 20.0,
+        holeDiameter = 22.0,
         a2OverA1 = a2OverA1,
         // The count is a required input now that the design refuses without one. Bearing capacity
         // does not depend on it, and 4 is the value this fixture used when the parameter defaulted.
@@ -93,6 +95,8 @@ class ECPBasePlateBearingTest {
             dc = 300.0,
             Fy = 250.0,
             fpc = 25.0,
+            boltDiameter = 20.0,
+            holeDiameter = 22.0,
             numAnchorBolts = 4
         )
         val ecp = designer.designEccentricBasePlate(ecc, DesignCode.ECP)
@@ -110,7 +114,9 @@ class ECPBasePlateBearingTest {
         fun ecc(mux: Double) = SteelBasePlateDesign.EccentricInput(
             Pu = 500.0, Mux = mux, Muy = 0.0, Vu = 40.0,
             bf = 300.0, dc = 300.0, Fy = 250.0, fpc = 25.0,
-            numAnchorBolts = 4
+            numAnchorBolts = 4,
+            boltDiameter = 20.0,
+            holeDiameter = 22.0
         )
 
         val inside = designer.designEccentricBasePlate(ecc(40.0), DesignCode.ECP)

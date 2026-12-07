@@ -3835,4 +3835,6 @@
     <string name="beam_steel_weight">Steel weight</string>
     <string name="beam_stirrup_legs">Stirrup legs</string>
     <string name="beam_stirrup_branches">%1$d branches</string>
+    <string name="steel_anchor_bolt_dia">Bolt diameter (mm)</string>
+    <string name="steel_anchor_hole_dia">Hole diameter (mm)</string>
 </resources>
