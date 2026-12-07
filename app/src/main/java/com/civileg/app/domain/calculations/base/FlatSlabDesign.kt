@@ -4,6 +4,7 @@ import com.civileg.app.domain.FlatSlabInput
 import com.civileg.app.domain.FlatSlabResult
 import com.civileg.app.domain.PanelType
 import com.civileg.app.domain.SafetyCheckItem
+import com.civileg.app.domain.entities.UtilizationBearing
 
 /**
  * Interface for flat slab design per any design code.
@@ -85,7 +86,7 @@ interface FlatSlabDesign {
         val bo: Double,         // mm (critical perimeter)
         val d: Double,          // mm (effective depth)
         val isSafe: Boolean,
-        val utilizationRatio: Double,
+        override val utilizationRatio: Double,
         val needsReinforcement: Boolean,
         val studDia: Double = 0.0,
         val studSpacing: Double = 0.0,
@@ -94,8 +95,15 @@ interface FlatSlabDesign {
         /** Outer section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14): its perimeter in mm and the
          *  concrete capacity on it in kN. Null when no studs were designed, so there is no outer section to check. */
         val outerBo: Double? = null,
-        val outerVc: Double? = null
-    )
+        val outerVc: Double? = null,
+        /** TRUE when [utilizationRatio] is a placeholder because the concrete capacity could not be formed
+         *  (vc = 0 for this section), not a measured demand over capacity. */
+        override val utilizationIsFailureMarker: Boolean = false,
+        /** With the marker: the real ratio when one could still be formed, else null. */
+        override val utilizationMeasuredRatio: Double? = null,
+        /** With the marker: the check that could not be formed, with its clause. */
+        override val utilizationMarkerCheck: String? = null
+    ) : UtilizationBearing
 
     /**
      * Design reinforcement for a strip given moment.
