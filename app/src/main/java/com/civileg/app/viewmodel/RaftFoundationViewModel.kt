@@ -145,7 +145,9 @@ class RaftFoundationViewModel @Inject constructor() : ViewModel() {
                 checks += GenericSafetyCheck("Contact (q min >= 0)", res.serviceCornerPressuresKpa.min(), 0.0, "kPa", res.contactOk, direction = CheckDirection.MINIMUM)
                 res.punching.forEach { checks += GenericSafetyCheck("Punching C${it.columnIndex}", it.appliedMpa, it.capacityMpa, "MPa", it.ok) }
                 res.strips.forEach { checks += GenericSafetyCheck("One-way shear ${it.axis.name}${it.index}", it.vMaxKn, it.oneWayCapacityKn, "kN", it.oneWayOk) }
-                checks += GenericSafetyCheck("Thickness", res.thicknessMm, res.minThicknessMm, "mm", res.thicknessOk, direction = CheckDirection.MINIMUM)
+                // No thickness row: the clause read sets no minimum for a raft, so there is no limit to put beside
+                // the entered value, and a check row would be a comparison against nothing. Its adequacy is the
+                // punching and one-way shear rows above, and the note the engine adds names which of them governs.
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "تقرير تصميم لبشة", titleEn = "Raft Foundation Design Report",
                     subtitle = "Code: $codeName", designType = "Raft Foundation",

@@ -214,7 +214,7 @@ fun RaftFoundationScreen(
                             RaftRow(stringResource(R.string.raft_allow_net), "%.1f kPa".format(res.allowableNetKpa))
                             RaftRow(stringResource(R.string.raft_soil_bearing), okText(failLabel, res.bearingOk))
                             RaftRow(stringResource(R.string.raft_contact), okText(failLabel, res.contactOk))
-                            RaftRow(stringResource(R.string.raft_min_thickness), "${res.thicknessMm.toInt()} / ${res.minThicknessMm.toInt()} mm " + okText(failLabel, res.thicknessOk))
+                            RaftRow(stringResource(R.string.raft_thickness), "${res.thicknessMm.toInt()} mm, " + thicknessBasisText(res.thicknessBasis))
                             RaftRow(stringResource(R.string.raft_concrete_volume), "%.2f m3".format(res.concreteVolumeM3))
                             RaftRow(stringResource(R.string.raft_steel_weight), "%.0f kg".format(res.steelWeightKg))
                         }
@@ -272,6 +272,18 @@ fun RaftFoundationScreen(
 
 
 private fun okText(failLabel: String, ok: Boolean) = if (ok) "OK" else failLabel
+
+@Composable
+private fun thicknessBasisText(basis: RaftFoundationEngine.ThicknessBasis): String {
+    val punching = stringResource(R.string.raft_punching)
+    val oneWay = stringResource(R.string.raft_oneway)
+    return when (basis) {
+        RaftFoundationEngine.ThicknessBasis.ENTERED_CHECKS_PASS -> stringResource(R.string.raft_thickness_basis_passes)
+        RaftFoundationEngine.ThicknessBasis.PUNCHING_FAILS -> stringResource(R.string.raft_thickness_basis_fails, punching)
+        RaftFoundationEngine.ThicknessBasis.ONE_WAY_SHEAR_FAILS -> stringResource(R.string.raft_thickness_basis_fails, oneWay)
+        RaftFoundationEngine.ThicknessBasis.BOTH_FAIL -> stringResource(R.string.raft_thickness_basis_fails, "$punching + $oneWay")
+    }
+}
 
 @Composable
 private fun RaftRow(label: String, value: String) {
