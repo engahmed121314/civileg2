@@ -11,7 +11,6 @@ import com.civileg.app.domain.calculations.ecp.ECPBondLength
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.SlabDesignResult
 import com.civileg.app.domain.calculations.InputGuard
-import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.calculations.detailing.SlabBarDetailing
 import com.civileg.app.domain.calculations.detailing.TieCount
 import com.civileg.app.domain.calculations.utils.CalculatorEngine.*
