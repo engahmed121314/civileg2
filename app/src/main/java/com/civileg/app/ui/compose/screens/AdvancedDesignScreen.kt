@@ -205,6 +205,7 @@ private class AdvancedFormState {
     var slEccentricity by mutableStateOf("50")
     var slTendonArea by mutableStateOf("")
     var slTendonStrength by mutableStateOf("")
+    var slFci by mutableStateOf("")
     var slTopping by mutableStateOf("50")
     var slPrestressType by mutableStateOf(PrestressType.POSTTENSIONED)
     var slPrecastSpan by mutableStateOf(PrecastSpanDirection.LENGTH)
@@ -337,7 +338,7 @@ private fun AdvancedFormState.slabSignature(): String {
         slSpan1, slSpan2, slWidth, slRibWidth, slRibSpacing, slRibDepth,
         slBlockWidth, slBlockHeight, slColumnSize, slDropThickness, slDropSize,
         slEdge, slDropPanel, slColCapital, slTendon, slPrestressForce,
-        slEccentricity, slTendonArea, slTendonStrength, slTopping, slPrestressType, slPrecastSpan, slWaffleMoment, slWaffleD, slWaffleAs
+        slEccentricity, slTendonArea, slTendonStrength, slFci, slTopping, slPrestressType, slPrecastSpan, slWaffleMoment, slWaffleD, slWaffleAs
     )
     // The six serviceability declarations are read by the ECP engine only, so they take part in the signature only
     // when the code selector is ECP. Otherwise an ACI or SBC result would be invalidated by a field nothing in that
@@ -591,7 +592,8 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
                     eccentricity = form.slEccentricity.num("eccentricity"),
                     supportConditions = supports,
                     tendonAreaMm2PerM = if (form.slTendonArea.isBlank()) null else form.slTendonArea.num("tendon area mm2/m"),
-                    tendonStrengthMpa = if (form.slTendonStrength.isBlank()) null else form.slTendonStrength.num("tendon strength fpu")
+                    tendonStrengthMpa = if (form.slTendonStrength.isBlank()) null else form.slTendonStrength.num("tendon strength fpu"),
+                    fciMpa = if (form.slFci.isBlank()) null else form.slFci.num("strength at transfer f'ci")
                 )
                 SlabKind.FLAT_PLATE -> SlabType.FlatPlate(
                     thickness = form.slThickness.num("thickness"),
@@ -1771,8 +1773,10 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
                 NumField("Tendon area Aps (mm2/m, optional)", form.slTendonArea, Modifier.weight(1f)) { form.slTendonArea = it }
                 NumField("Tendon strength fpu (MPa, optional)", form.slTendonStrength, Modifier.weight(1f)) { form.slTendonStrength = it }
             }
+            Spacer(Modifier.height(8.dp))
+            NumField("Strength at transfer f'ci (MPa)", form.slFci, Modifier.fillMaxWidth()) { form.slFci = it }
             Text(
-                "Pe is the effective force after losses, per metre of width. Without Aps and fpu the ultimate flexure check (20.3.2.3) is not assessed.",
+                "Pe is the effective force after losses, per metre of width. Without Aps and fpu the ultimate flexure check (20.3.2.3) does not run. Without f'ci the Table 24.5.4.1 compression limits do not run.",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

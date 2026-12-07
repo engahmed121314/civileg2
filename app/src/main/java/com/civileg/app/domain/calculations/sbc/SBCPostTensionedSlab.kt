@@ -21,9 +21,9 @@ import kotlin.math.sqrt
  * Checks, all from the entered values:
  *  - Geometry: the tendon must fit inside the section (h/2 - cover - 10 mm).
  *  - Average prestress Pe/A >= 0.9 MPa (8.6.2.1, the two-way slab minimum, applied here as a floor with its source named).
- *  - Service at midspan under D+L: bottom fibre tension <= 0.5 sqrt(f'c) (stricter than the Class U limit of 24.5.2.1, so a pass passes either limit);
- *    top fibre compression <= 0.60 f'c (24.5.4.1, total load).
- *  - Service under dead load only: top fibre compression <= 0.45 f'c (24.5.4.1, sustained load).
+ *  - Service at midspan under D+L: bottom fibre tension <= 0.5 sqrt(f'c) (Table 24.5.2.1 footnote 1, the limit that clause sets for a prestressed two-way slab).
+ *  - Compression, Table 24.5.4.1: <= 0.60 f'ci under prestress plus total load and <= 0.45 f'ci under prestress plus sustained load.
+ *    f'ci is an input ([SlabType.PostTensioned.fciMpa]); without it these two limits are not applied and the result says so.
  *  - Ultimate flexure (20.3.2.3) with the tendon: fps per 20.3.2.3.1 (bonded, gamma_p = 0.55, the conservative value for strand other than low-relaxation)
  *    or 20.3.2.3.2 (unbonded, with the span/dp branches and the fpe + 420 and 0.90 fpu caps), phi from the tendon strain (Table 21.2.2), phi Mn >= Mu.
  *    Without the tendon area and fpu this is NOT ASSESSED and the verdict stays incomplete.
@@ -93,8 +93,20 @@ internal object SBCPostTensionedSlab {
         val fcTopDead = sigmaAxial - sigmaBend + sigmaDead
         val ftAllow = 0.5 * sqrt(fc)
         if (ftBottom > ftAllow) failures.add("Service: bottom fibre tension at midspan ${f(ftBottom, 2)} MPa exceeds ${f(ftAllow, 2)} MPa (0.5 sqrt(f'c), which Table 24.5.2.1 footnote 1 requires of a prestressed two-way slab): increase Pe, e or the thickness")
-        if (fcTop > 0.60 * fc) failures.add("Service: top fibre compression under total load ${f(fcTop, 2)} MPa exceeds ${f(0.60 * fc, 2)} MPa (0.60 f'c, 24.5.4.1)")
-        if (fcTopDead > 0.45 * fc) failures.add("Service: top fibre compression under dead load only ${f(fcTopDead, 2)} MPa exceeds ${f(0.45 * fc, 2)} MPa (0.45 f'c, 24.5.4.1)")
+        // SBC 304-CR-2018 Table 24.5.4.1 caps concrete compression at 0.60 f'ci under prestress plus total
+        // load and 0.45 f'ci under prestress plus sustained load. f'ci is the strength at transfer, not f'c,
+        // and the two are not interchangeable: f'ci is the lower of them, so applying these limits to f'c
+        // would let through compression the table forbids. The engine takes f'ci as an input and applies
+        // nothing when it is not entered.
+        val fci = slab.fciMpa
+        if (fci == null) {
+            missing.add("SBC 304-CR-2018 Table 24.5.4.1 caps concrete compression at 0.60 f'ci under prestress plus total load and 0.45 f'ci under prestress plus sustained load; this page takes no strength at transfer f'ci, so that check does not run here. Enter f'ci to run it.")
+        } else {
+            InputGuard.positive("f'ci", fci)
+            if (fci > fc) warnings.add("f'ci ${f(fci, 1)} MPa is above f'c ${f(fc, 1)} MPa: strength at transfer cannot exceed the 28-day strength, check both inputs")
+            if (fcTop > 0.60 * fci) failures.add("Service: top fibre compression under total load ${f(fcTop, 2)} MPa exceeds ${f(0.60 * fci, 2)} MPa (0.60 f'ci, Table 24.5.4.1)")
+            if (fcTopDead > 0.45 * fci) failures.add("Service: top fibre compression under dead load only ${f(fcTopDead, 2)} MPa exceeds ${f(0.45 * fci, 2)} MPa (0.45 f'ci, Table 24.5.4.1)")
+        }
         if (ftTop > ftAllow) missing.add("Top fibre tension under dead load ${f(ftTop, 2)} MPa exceeds the Table 24.5.2.1 limit of ${f(ftAllow, 2)} MPa at the midspan section; this page computes that one section per strip, so the same limit at the support region does not run here")
 
         // 4. Ultimate flexure, 20.3.2.3
