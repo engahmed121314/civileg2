@@ -2665,6 +2665,10 @@
     <string name="column_inclination_label">الميل عن الرأسي (درجة)</string>
     <string name="column_horizontal_load_label">قوة أفقية عند القمة (kN)</string>
     <string name="column_lean_label">الميل عكس الاتجاه الأفقي للإطار</string>
+    <string name="column_footing_title">القاعدة عند أسفل العمود</string>
+    <string name="column_footing_length">طول القاعدة في المسقط (مم)</string>
+    <string name="column_footing_width">عرض القاعدة في المسقط (مم)</string>
+    <string name="column_footing_thickness">سماكة القاعدة (مم)</string>
     <string name="column_lean_sub">مغلق: القمة تتحرك في الاتجاه الأفقي. مفتوح: عكسه. يغيّر إشارة القص الناتج عن الحمل الرأسي.</string>
     <string name="column_assumptions_title">افتراضات العمود المائل</string>
     <string name="column_assumption_1">لا يوجد في الكود بند للعمود المائل. الفصل 6 يعالج العمود الرأسي (6-4-4، 6-4-5، 6-4-5-1) ولا يذكر محورًا مائلًا. وكل ما يلي هذا السطر قراءة تفسيرية وليس نص الكود.</string>
