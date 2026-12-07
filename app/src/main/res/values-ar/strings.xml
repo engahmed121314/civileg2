@@ -1461,6 +1461,7 @@
     <string name="frame_result_concrete_design">تصميم الخرسانة</string>
     <string name="frame_result_steel_design">تصميم المنشآت المعدنية</string>
     <string name="frame_node_displacements">إزاحات العقد</string>
+    <string name="frame_reactions_left_out">%1$d من المساند رد فعلها 0.01 كيلونيوتن أو أقل وغير مدرجة هنا.</string>
     <string name="frame_reactions">ردود أفعال الركائز</string>
     <string name="frame_internal_forces">القوى الداخلية</string>
     <string name="frame_load_nodal_title">إضافة حمولة عقدية</string>
