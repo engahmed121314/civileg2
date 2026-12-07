@@ -155,7 +155,7 @@ private class AdvancedFormState {
     var bLive by mutableStateOf("10")
 
     // Advanced column (ECP/SBC/ACI)
-    var colCode by mutableStateOf(DesignCode.ECP)
+    var colCode by mutableStateOf(com.civileg.app.ui.defaultDesignCode())
     var colCombo by mutableStateOf(LoadCombination.DEAD_LIVE)
     var colTop by mutableStateOf(EndCondition.PINNED)
     var colBottom by mutableStateOf(EndCondition.FIXED)

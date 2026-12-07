@@ -35,7 +35,9 @@ class SettingsManager internal constructor(private val prefs: SharedPreferences)
         set(value) = prefs.edit().putString(KEY_USER_NAME, value).apply()
 
     var defaultDesignCode: DesignCode
-        get() = DesignCode.valueOf(prefs.getString(KEY_DESIGN_CODE, DesignCode.ECP.name) ?: DesignCode.ECP.name)
+        get() = runCatching {
+            DesignCode.valueOf(prefs.getString(KEY_DESIGN_CODE, DesignCode.ECP.name) ?: DesignCode.ECP.name)
+        }.getOrDefault(DesignCode.ECP)
         set(value) = prefs.edit().putString(KEY_DESIGN_CODE, value.name).apply()
 
     var steelPrice: Double
