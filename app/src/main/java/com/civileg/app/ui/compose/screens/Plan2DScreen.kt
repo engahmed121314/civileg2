@@ -10,6 +10,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -66,7 +67,7 @@ fun Plan2DScreen(
         )
     }) { padding ->
         Column(
-            Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
+            Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp).testTag("plan2d_screen"),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(stringResource(R.string.plan2d_disclaimer), style = MaterialTheme.typography.bodySmall)
@@ -96,7 +97,7 @@ fun Plan2DScreen(
             )
 
             // Type picker: tap a chip, then tap a grid node to place (tap again to remove).
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth().testTag("plan2d_type_picker")) {
                 state.columnTypes.forEach { t ->
                     FilterChip(
                         selected = kind == PlanElementKind.COLUMN && selectedId == t.id,
@@ -248,7 +249,7 @@ private fun PlanCanvas(
     val margin = 24f
 
     Canvas(
-        Modifier.fillMaxWidth().height(320.dp).background(MaterialTheme.colorScheme.surface)
+        Modifier.fillMaxWidth().height(320.dp).testTag("plan2d_canvas").background(MaterialTheme.colorScheme.surface)
             .pointerInput(xs, ys, minX, minY, extentX, extentY) {
                 detectTapGestures { tap ->
                     val scale = min((size.width - 2 * margin) / extentX.toFloat(), (size.height - 2 * margin) / extentY.toFloat())

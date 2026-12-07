@@ -2610,7 +2610,7 @@
     <string name="calc_err_limit">العبارة طويلة جداً أو متداخلة بعمق</string>
     <string name="toolbox_title">صندوق الأدوات</string>
     <string name="toolbox_subtitle">آلة حاسبة ومحول وحدات ومسطرة وميزان مياه</string>
-    <string name="building_plan_title">مخطط 2D</string>
+    <string name="building_plan_title">المصمم 2D</string>
     <string name="steel_err_bolt_shear">أدخل قوة القص المؤثرة Vu (صفر أو أكثر) قبل تصميم الوصلة المسمارية.</string>
     <string name="steel_err_bolt_tension">أدخل قوة الشد المؤثرة Tu (صفر أو أكثر) قبل تصميم الوصلة المسمارية.</string>
     <string name="steel_err_bolt_zero_load">حمل المسامير المؤثر يساوي صفرًا فلا يوجد ما يُفحص. أدخل Vu أو Tu أكبر من الصفر.</string>

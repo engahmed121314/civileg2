@@ -14,6 +14,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,7 +57,7 @@ private val toolsList = listOf(
     ToolItem(R.string.home_concrete_mix, R.string.home_concrete_mix_sub,  Icons.Default.Science, Color(0xFF004D40).copy(alpha = 0.12f), Color(0xFF00695C), AppScreen.ConcreteMix.route),
     ToolItem(R.string.home_quality_engineer, R.string.home_quality_engineer_sub, Icons.Default.Landscape, Color(0xFF4E342E).copy(alpha = 0.12f), Color(0xFF6D4C41), AppScreen.QualityEngineer.route),
     ToolItem(R.string.home_wind_load,    R.string.home_wind_load_sub,     Icons.Default.Air, Color(0xFF0D47A1).copy(alpha = 0.12f), Color(0xFF1565C0), AppScreen.WindLoad.route),
-    ToolItem(R.string.building_plan_title, R.string.home_site_layout_sub, Icons.Default.Architecture, Color(0xFFC2185B).copy(alpha = 0.12f), Color(0xFFC2185B), AppScreen.BuildingDesigner.route)
+    ToolItem(R.string.bd_title, R.string.home_site_layout_sub, Icons.Default.Architecture, Color(0xFFC2185B).copy(alpha = 0.12f), Color(0xFFC2185B), AppScreen.BuildingDesigner.route)
 )
 
 private val designQuickTools = listOf(
@@ -152,7 +153,8 @@ private fun ToolHubCard(tool: ToolItem, onClick: () -> Unit) {
 
     Card(
         onClick = onClick,
-        modifier = Modifier.heightIn(min = MaterialTheme.dimens.hubCardMinHeight),
+        // One tag per destination, so a test taps the tile for a route and cannot land on another screen that shares a label.
+        modifier = Modifier.heightIn(min = MaterialTheme.dimens.hubCardMinHeight).testTag("tool_tile_" + tool.route),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = cardBg),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
