@@ -314,7 +314,8 @@ class ECPBeam : BeamDesign {
         val ok = inScope && ratio <= 1.0
         val minDepth = ((span * 1000) / allowableRatio).toInt()
         val msg = if (!inScope) {
-            "Table 4-10 applies to spans up to ${spanCap.toInt()} m and fy up to 500 N/mm2 (note b, p.4-65); beyond that a computed deflection per 4-3 is required"
+            "Table 4-10 applies to spans up to ${spanCap.toInt()} m and fy up to 500 N/mm2 (note b, p.4-65); beyond that " +
+                EcpDeflectionLimits.requiredStatement(span * 1000.0, supportCondition == SupportCondition.CANTILEVER)
         } else {
             "Ln/t = ${"%.1f".format(actualRatio)} vs Table 4-10 limit ${"%.1f".format(allowableRatio)} (basic $basicRatio, Eq 4-81 factor ${"%.3f".format(eq481)})"
         }
@@ -324,7 +325,9 @@ class ECPBeam : BeamDesign {
             ratio = ratio,
             isSafe = ok,
             message = msg,
-            recommendation = if (ok) "Deflection OK by Table 4-10" else "Total depth of at least $minDepth mm meets Table 4-10, or a computed deflection is required"
+            recommendation = if (ok) "Deflection OK by Table 4-10"
+            else "Total depth of at least $minDepth mm meets Table 4-10, or " +
+                EcpDeflectionLimits.requiredStatement(span * 1000.0, supportCondition == SupportCondition.CANTILEVER)
         )
     }
 

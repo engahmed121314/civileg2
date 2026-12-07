@@ -62,8 +62,8 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
          * (printed 4-65) divided by Eq 4-81. An undeclared condition does not get a row.
          */
         fun deflectionExemption(oneWay: Boolean, shortSpanMm: Double, longSpanMm: Double, thicknessMm: Double, fy: Double, liveLoad: Double, conditionsConfirmed: Boolean, condition: com.civileg.app.domain.calculations.base.SlabSupportCondition): Exemption {
-            if (!conditionsConfirmed) return Exemption(false, 0.0, 0.0, "", "exemption conditions not confirmed (normal building, uniform non-heavy loads, no deflection-sensitive elements, 4-3-1-3-1 items c and d)")
-            if (liveLoad > 5.0) return Exemption(false, 0.0, 0.0, "", "live load > 5 kN/m2 (4-3-1-3-1 item a)")
+            if (!conditionsConfirmed) return Exemption(false, 0.0, 0.0, "", "exemption conditions not confirmed (normal building, uniform non-heavy loads, no deflection-sensitive elements, 4-3-1-3-1 items c and d); " + EcpDeflectionLimits.requiredStatement(shortSpanMm, condition == com.civileg.app.domain.calculations.base.SlabSupportCondition.CANTILEVER))
+            if (liveLoad > 5.0) return Exemption(false, 0.0, 0.0, "", "live load > 5 kN/m2 (4-3-1-3-1 item a); " + EcpDeflectionLimits.requiredStatement(shortSpanMm, condition == com.civileg.app.domain.calculations.base.SlabSupportCondition.CANTILEVER))
             if (fy > 500.0) return Exemption(false, 0.0, 0.0, "", "fy > 500 N/mm2 (Table 4-10 note b)")
             if (!oneWay) return deflectionExemption(false, shortSpanMm, longSpanMm, thicknessMm, fy, liveLoad, conditionsConfirmed)
             val deemed = com.civileg.app.domain.calculations.base.SolidSlabDeemedToSatisfy.ecp(
@@ -73,7 +73,7 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
                 else com.civileg.app.domain.calculations.base.DeflectionLoadingApplicability.ORDINARY_NO_SENSITIVE_ELEMENTS
             )
             val spanCap = if (condition == com.civileg.app.domain.calculations.base.SlabSupportCondition.CANTILEVER) 2000.0 else 6000.0
-            if (shortSpanMm > spanCap) return Exemption(false, 0.0, 0.0, "", "span > ${"%.0f".format(spanCap / 1000.0)} m (Table 4-10 note d)")
+            if (shortSpanMm > spanCap) return Exemption(false, 0.0, 0.0, "", "span > ${"%.0f".format(spanCap / 1000.0)} m (Table 4-10 note d); " + EcpDeflectionLimits.requiredStatement(shortSpanMm, condition == com.civileg.app.domain.calculations.base.SlabSupportCondition.CANTILEVER))
             return Exemption(deemed.safe, shortSpanMm / thicknessMm, 0.0, "L/t", deemed.summary)
         }
 
