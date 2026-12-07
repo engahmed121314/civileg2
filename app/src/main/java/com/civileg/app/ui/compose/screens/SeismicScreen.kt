@@ -161,7 +161,7 @@ fun SeismicScreen(
     var reductionFactor by remember { mutableStateOf("5.0") }
     // Ct of T1 = Ct x H^0.75 (ECP 201; ECP 201-2012) - ECP only
     var selectedCt by remember { mutableDoubleStateOf(0.075) }
-    // ECP 203-2025 clause 2-8-6-2 detailing: when it is not confirmed, clause 2-8-6-1 computes the
+    // ECP 203-2025 clause 6-8-2-2 detailing: when it is not confirmed, clause 6-8-2-1 computes the
     // seismic loads with 85% of the R value. Unconfirmed by default.
     var detailingMet by remember { mutableStateOf(false) }
 
@@ -261,7 +261,7 @@ fun SeismicScreen(
                 ECPSeismic(ct = selectedCt, storeys = nFloors, meetsLimitedDuctilityDetailing = detailingMet)
             else null
             // The plotted curve uses the same R as the base shear: 85% of the entered value unless the
-            // clause 2-8-6-2 detailing is confirmed (ECP 203-2025 clause 2-8-6-1).
+            // clause 6-8-2-2 detailing is confirmed (ECP 203-2025 clause 6-8-2-1).
             val ecpDesignR = if (detailingMet) R else 0.85 * R
             val activeDesigner: SeismicDesign = ecpEngine ?: designer
 
