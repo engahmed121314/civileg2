@@ -2,6 +2,13 @@ package com.civileg.app.ui.compose.components.drawings
 
 import com.civileg.app.domain.entities.GenericSafetyCheck
 
+/** A sheet's verdict, in the three states the app has. See [DrawingResultSummary.sheetStatus]. */
+enum class SheetStatus(val text: String) {
+    FAIL("FAIL"),
+    PRELIMINARY("PRELIMINARY"),
+    PASS("PASS")
+}
+
 /**
  * Comprehensive summary of calculation results that drawings can render.
  * Bridges the architectural gap where drawings received only geometric primitives
@@ -43,8 +50,23 @@ data class DrawingResultSummary(
     /** True when the code review is incomplete or any listed check has no result: the badge can never read PASS. */
     val acceptanceIncomplete: Boolean get() = !codeAcceptanceComplete || safetyChecks.any { it.notAssessed }
 
-    /** PASS/FAIL label for safety status */
-    val safetyLabel: String get() = if (listedChecksFailed) "FAIL" else if (acceptanceIncomplete) "UNVERIFIED" else if (isSafe) "PASS" else "FAIL"
+    /**
+     * The sheet's one three-way state. Precedence is a listed failure, then an incomplete assessment, then safe:
+     * a failed check outranks a gap, and a gap can never read PASS.
+     *
+     * PRELIMINARY is not a failure. It says the assessment is incomplete, and it is painted amber, not red, so a
+     * reader is not told a sheet failed when nothing failed.
+     */
+    val sheetStatus: SheetStatus
+        get() = when {
+            listedChecksFailed -> SheetStatus.FAIL
+            acceptanceIncomplete -> SheetStatus.PRELIMINARY
+            isSafe -> SheetStatus.PASS
+            else -> SheetStatus.FAIL
+        }
+
+    /** The word printed for [sheetStatus]. One mapping, so no surface can print a word of its own. */
+    val safetyLabel: String get() = sheetStatus.text
 
     /** Number of failed safety checks */
     val failedCheckCount: Int get() = safetyChecks.count { !it.passed && !it.notAssessed && !it.informational }

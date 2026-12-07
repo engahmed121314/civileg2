@@ -237,6 +237,16 @@ fun drawingDimensionsConfig(): DrawingDimensionsConfig {
 
 /** Static color defaults used by non-theme-aware drawings (Beam, Column, etc.). */
 object DrawingColorDefaults {
+    /**
+     * The one mapping from a sheet's state to its colour. PRELIMINARY is amber: an incomplete assessment is not
+     * a failure, and painting it red is the reading a person takes first.
+     */
+    fun forStatus(status: SheetStatus): Color = when (status) {
+        SheetStatus.FAIL -> UnsafeRed
+        SheetStatus.PRELIMINARY -> WarningOrange
+        SheetStatus.PASS -> SafeGreen
+    }
+
     val RebarBlue = Color(0xFF4A90D9)
     val TopRebarBlue = Color(0xFF7EC8E3)
     val StirrupPurple = Color(0xFF9B59B6)
@@ -1488,14 +1498,14 @@ fun DrawScope.drawResultSummaryStrip(
     if (stacked) { drawStackedResultSummaryStrip(summary, x, y, width, cfg, color, borderColor); return }
     val rowHeight = small * 1.35f
     val height = rowHeight * 2f
-    val statusColor = if (summary.listedChecksFailed || !summary.codeAcceptanceComplete) DrawingColorDefaults.UnsafeRed else if (summary.isSafe) DrawingColorDefaults.SafeGreen else DrawingColorDefaults.UnsafeRed
+    val statusColor = sheetStatusColor(summary)
     val pad = small * 0.4f
 
     drawRect(Color(0x22FFFFFF), Offset(x, y), Size(width, height))
     drawRect(borderColor, Offset(x, y), Size(width, height), style = Stroke(cfg.strokeTable))
     drawLine(borderColor, Offset(x, y + rowHeight), Offset(x + width, y + rowHeight), cfg.strokeDefault)
 
-    val status = if (summary.listedChecksFailed) "UNSAFE" else if (summary.acceptanceIncomplete) "UNVERIFIED" else if (summary.isSafe) "SAFE" else "UNSAFE"
+    val status = sheetStatusWord(summary)
     drawTextAnnotated("STATUS: $status", x + pad, y + small * 1.05f, statusColor, small, bold = true)
     drawTextAnnotated(
         summary.utilizationText ?: "UTIL: ${summary.utilizationPercent}",
@@ -1512,7 +1522,7 @@ fun DrawScope.drawResultSummaryStrip(
     val total = summary.safetyChecks.size - summary.notAssessedCheckCount
     val passed = total - summary.failedCheckCount
     val checks = if (total == 0) "CHECKS: N/A"
-        else if (!summary.codeAcceptanceComplete) "CHECKS: $passed/$total PASS (LISTED ONLY)" else "CHECKS: $passed/$total PASS"
+        else if (summary.acceptanceIncomplete) "CHECKS: $passed/$total PASS (LISTED ONLY)" else "CHECKS: $passed/$total PASS"
     drawTextAnnotated(checks, x + pad, y + rowHeight + small * 1.05f, color, small)
     drawTextAnnotated(
         "CONC: %.2f m3".format(summary.concreteVolume),
@@ -1578,18 +1588,18 @@ private fun DrawScope.drawStackedResultSummaryStrip(
     val small = cfg.annotationTextSmall
     val rowHeight = small * 1.35f
     val height = rowHeight * SUMMARY_STRIP_ROWS
-    val statusColor = if (summary.listedChecksFailed || !summary.codeAcceptanceComplete) DrawingColorDefaults.UnsafeRed else if (summary.isSafe) DrawingColorDefaults.SafeGreen else DrawingColorDefaults.UnsafeRed
+    val statusColor = sheetStatusColor(summary)
     val pad = small * 0.4f
 
     drawRect(Color(0x22FFFFFF), Offset(x, y), Size(width, height))
     drawRect(borderColor, Offset(x, y), Size(width, height), style = Stroke(cfg.strokeTable))
 
-    val status = if (summary.listedChecksFailed) "UNSAFE" else if (!summary.codeAcceptanceComplete) "UNVERIFIED" else if (summary.isSafe) "SAFE" else "UNSAFE"
+    val status = sheetStatusWord(summary)
     // Nov 29 rule: a check that is not computed is not counted or named on the sheet; the plain note carries it.
     val total = summary.safetyChecks.size - summary.notAssessedCheckCount
     val passed = total - summary.failedCheckCount
     val checks = if (total == 0) "CHECKS: N/A"
-        else if (!summary.codeAcceptanceComplete) "CHECKS: $passed/$total PASS (LISTED ONLY)" else "CHECKS: $passed/$total PASS"
+        else if (summary.acceptanceIncomplete) "CHECKS: $passed/$total PASS (LISTED ONLY)" else "CHECKS: $passed/$total PASS"
     // One short line per row: the old two-row layout put STATUS, UTIL and CODE side by side and they overprinted each other.
     val lines = listOf(
         "STATUS: $status",
@@ -1634,15 +1644,14 @@ fun DrawScope.drawMeasuredSheetBlock(
     val lines = mutableListOf<Pair<String, Boolean>>() // text, bold/status row
     var statusColor = color
     if (summary != null) {
-        val status = if (summary.listedChecksFailed) "UNSAFE" else if (summary.acceptanceIncomplete) "UNVERIFIED" else if (summary.isSafe) "SAFE" else "UNSAFE"
-        statusColor = if (summary.listedChecksFailed || !summary.codeAcceptanceComplete) DrawingColorDefaults.UnsafeRed
-            else if (summary.isSafe) DrawingColorDefaults.SafeGreen else DrawingColorDefaults.UnsafeRed
+        val status = sheetStatusWord(summary)
+        statusColor = sheetStatusColor(summary)
         // Nov 29 rule: a check that is not computed is not counted or named on the sheet; the plain note carries it.
     val total = summary.safetyChecks.size - summary.notAssessedCheckCount
         val passed = total - summary.failedCheckCount
         lines += "STATUS: $status" to true
         lines += (if (total == 0) "CHECKS: N/A"
-            else if (!summary.codeAcceptanceComplete) "CHECKS: $passed/$total PASS (LISTED ONLY)" else "CHECKS: $passed/$total PASS") to false
+            else if (summary.acceptanceIncomplete) "CHECKS: $passed/$total PASS (LISTED ONLY)" else "CHECKS: $passed/$total PASS") to false
         lines += (summary.utilizationText ?: String.format(us, "UTIL: %.1f%%", summary.utilizationRatio * 100.0)) to false
         lines += String.format(us, "CONC: %.2f m3", summary.concreteVolume) to false
         lines += String.format(us, "STEEL: %.1f kg", summary.steelWeight) to false
@@ -1682,3 +1691,16 @@ fun DrawScope.drawTextBidi(
     bold: Boolean = false,
     rotation: Float = 0f
 ) = drawTextAnnotated(text, x, y, color, size, center, bold, rotation)
+
+/**
+ * One place for a sheet's status. The word and the colour both read the summary's own label, so they cannot
+ * describe different fields, and the three renderers cannot drift apart again.
+ *
+ * PRELIMINARY is an incomplete assessment, not a failure: it is amber, and red is reserved for a sheet that
+ * has a failed check. Before this, `listedChecksFailed || !codeAcceptanceComplete` painted an incomplete
+ * sheet the same red as a failed one, which is the reading a person takes first.
+ */
+private fun sheetStatusWord(summary: DrawingResultSummary): String = summary.safetyLabel
+
+private fun sheetStatusColor(summary: DrawingResultSummary): Color =
+    DrawingColorDefaults.forStatus(summary.sheetStatus)
