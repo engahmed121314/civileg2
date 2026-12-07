@@ -86,7 +86,9 @@ object ProfessionalEnglishPdfReporter {
         val shapeCode: Int,
         val count: Int,
         val totalLengthMm: Double,
-        val weightKg: Double
+        val weightKg: Double,
+        /** Printed on its own line directly under the row; empty on an ordinary row. */
+        val note: String = ""
     )
 
     data class BoqRow(
@@ -816,6 +818,14 @@ object ProfessionalEnglishPdfReporter {
             val perBar = if (row.count > 0) row.weightKg / row.count else row.weightKg
             table.addCell(dataCell(String.format(Locale.US, "%.2f", perBar), 8f, false, bg))
             table.addCell(dataCell(String.format(Locale.US, "%.2f", row.weightKg), 8f, false, bg))
+            // A row whose columns cannot carry the whole statement prints it directly under itself, so the note stays with
+            // the row it is about instead of collecting at the foot of the table.
+            if (row.note.isNotBlank()) {
+                table.addCell(
+                    Cell(1, 8).setPadding(4f).setTextAlignment(TextAlignment.LEFT)
+                        .add(Paragraph().add(text(row.note, createPdfFont(), 7.5f, SECONDARY)))
+                )
+            }
         }
         document.add(table)
         document.add(Paragraph().add(

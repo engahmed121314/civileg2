@@ -608,6 +608,10 @@ class DxfExporter {
             cells.forEachIndexed { i, cell ->
                 addText(colX[i] + 30.0, y + 60.0, cell, 130.0, "0_BBS_TABLE")
             }
+            // A row whose columns cannot carry the whole statement prints it inside the row, in smaller text.
+            if (entry.note.isNotBlank()) {
+                addText(x + 50.0, y + 20.0, "NOTE: ${entry.note}", 90.0, "0_BBS_TABLE")
+            }
             // Row divider line
             addLine2D(x, y, x + totalWidth, y, "0_BBS_TABLE")
             y -= rowHeight

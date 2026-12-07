@@ -26,7 +26,12 @@ data class BbsEntry(
     val lengthB: Double = 0.0,
     val lengthC: Double = 0.0,
     val totalLengthPerBar: Double,
-    val totalWeightKg: Double
+    val totalWeightKg: Double,
+    /**
+     * One line printed with this row, for a row whose columns cannot carry the whole statement: a group the design left
+     * empty, or a group whose numbers the result did not carry. Empty on an ordinary row.
+     */
+    val note: String = ""
 ) : Parcelable
 
 /** Top-bar extension of a stair flight: the larger of L/4 of the flight length and the ECP 4-2-5-1 development length. */
@@ -146,7 +151,8 @@ object BbsGenerator {
 
     /**
      * Comparison note only, not detailing: net straight bar lengths between the cover lines (no bends, hooks, anchorage or laps),
-     * with the cover the design used. The footing bar bending schedule itself is NOT ISSUED because those allowances have no verified basis.
+     * with the cover the design used. It is printed beside the issued schedule and is not that schedule: [generateFootingBbs]
+     * issues the footing rows, and this note is the net-length comparison shown next to them.
      */
     fun footingNetLengthNote(result: FootingResult): String {
         val c = result.coverMm
@@ -1082,12 +1088,14 @@ object BbsGenerator {
     }
 
     /**
-     * Generates a Bar Bending Schedule for a combined footing from its bar
-     * designation strings (for example `8O16`).
+     * Generates a Bar Bending Schedule for a combined footing.
+     *
+     * Rows are built from the bar counts and diameters the design carries ([CombinedFootingResult.longBottomBarCount] and its
+     * siblings). The designation strings (for example `8O16`) are display text: they are not parsed here, so a formatting
+     * change cannot drop a row, and a group the design left empty keeps its row with a note stating the zero.
      *
      * Longitudinal bottom bars run the full footing length; transverse bottom bars run the footing width. Bottom and transverse bars are straight, L or B minus 2 cover (no hooks).
-     * The top mat (mark after the longitudinal bottom bars) is cover to cover plus ONE hook per bar, no 9d end hooks: see [CombinedTopBar] (the design reference
-     * the design reference, ECP 203-2025 Table 4-7). lengthA = straight length, lengthB = hook tail.
+     * The top mat (mark after the longitudinal bottom bars) is cover to cover plus ONE hook per bar, no 9d end hooks: see [CombinedTopBar] (ECP 203-2025 Table 4-7). lengthA = straight length, lengthB = hook tail.
      */
     fun generateCombinedFootingBbs(
         mark: String,
@@ -1104,46 +1112,58 @@ object BbsGenerator {
         val entries = mutableListOf<BbsEntry>()
         var barMark = 1
 
-        fun addRow(designation: String, barLengthMm: Double) {
-            val match = Regex("(\\d+)\\s*[ØOΦφ]?\\s*(\\d+)").find(designation) ?: return
-            val count = match.groupValues[1].toIntOrNull() ?: return
-            val dia = match.groupValues[2].toIntOrNull() ?: return
-            if (count <= 0 || dia <= 0 || barLengthMm <= 0.0) return
-            val total = barLengthMm  // straight bar as placed (L or B minus 2 cover); no hook: the design reference draws these bars without one
+        // One row per bar group, built from the numbers the design carries. The designation strings are display text here,
+        // never a source: a count parsed back out of "8O16" disappears the moment the format changes (a spacing suffix, a
+        // diameter written "16mm", another separator), and the schedule then prints a smaller total that still looks like a
+        // total. A group the design left empty keeps its row and states the zero, so the reader sees the group rather than a gap.
+        fun addRow(label: String, count: Int, dia: Int, designation: String, lengthA: Double, lengthB: Double, emptyReason: String) {
+            val total = lengthA + lengthB
+            val hasNumbers = count > 0 && dia > 0
+            val note = when {
+                hasNumbers && total > 0.0 -> ""
+                hasNumbers -> "$label: the design carries $count bars but the scheduled length is zero, so this row carries no weight"
+                count == 0 && dia == 0 && (designation.isBlank() || designation.equals("None", ignoreCase = true)) ->
+                    "$label: no bars in this group, the design selected none ($emptyReason); the quantity is zero by design, not dropped"
+                else -> "$label: this result does not carry both the bar count and the diameter for the group " +
+                    "(count $count, diameter $dia mm, designation \"$designation\"); the designation string is deliberately not " +
+                    "parsed for quantities, so read this row as not known, not as none"
+            }
             entries.add(
                 BbsEntry(
                     memberMark = mark,
                     barMark = String.format(java.util.Locale.US, "%02d", barMark++),
                     diameter = dia, shapeCode = 0, count = count,
-                    lengthA = barLengthMm,
+                    lengthA = lengthA, lengthB = lengthB,
                     totalLengthPerBar = total,
-                    totalWeightKg = count * total / 1000.0 * (dia.toDouble().pow(2) / 162.0)
+                    totalWeightKg = count * total / 1000.0 * (dia.toDouble().pow(2) / 162.0),
+                    note = note
                 )
             )
         }
 
-        addRow(result.longBottomBars, CombinedTopBar.straightMm(lengthMm, coverMm))
-        run {
-            val match = Regex("(\\d+)\\s*[ØOΦφ]?\\s*(\\d+)").find(result.longTopBars) ?: return@run
-            val count = match.groupValues[1].toIntOrNull() ?: return@run
-            val dia = match.groupValues[2].toIntOrNull() ?: return@run
-            if (count <= 0 || dia <= 0) return@run
-            val straight = CombinedTopBar.straightMm(lengthMm, coverMm)
-            val hook = CombinedTopBar.hookMm(dia.toDouble(), result.footingThickness, coverMm)
-            if (straight <= 0.0) return@run
-            val total = straight + hook
-            entries.add(
-                BbsEntry(
-                    memberMark = mark,
-                    barMark = String.format(java.util.Locale.US, "%02d", barMark++),
-                    diameter = dia, shapeCode = 0, count = count,
-                    lengthA = straight, lengthB = hook,
-                    totalLengthPerBar = total,
-                    totalWeightKg = count * total / 1000.0 * (dia.toDouble().pow(2) / 162.0)
-                )
-            )
-        }
-        addRow(result.transBottomBars, CombinedTopBar.straightMm(widthMm, coverMm))
+        addRow(
+            label = "Bottom bars along the footing length",
+            count = result.longBottomBarCount, dia = result.longBottomBarDia,
+            designation = result.longBottomBars,
+            lengthA = CombinedTopBar.straightMm(lengthMm, coverMm), lengthB = 0.0,
+            emptyReason = String.format(java.util.Locale.US, "longBottomAs = %.2f cm2", result.longBottomAs)
+        )
+        // Top mat: cover to cover plus ONE hook per bar, no 9d end hooks (see [CombinedTopBar], ECP 203-2025 Table 4-7).
+        addRow(
+            label = "Top bars between the columns",
+            count = result.longTopBarCount, dia = result.longTopBarDia,
+            designation = result.longTopBars,
+            lengthA = if (result.longTopBarCount > 0) CombinedTopBar.straightMm(lengthMm, coverMm) else 0.0,
+            lengthB = if (result.longTopBarCount > 0) CombinedTopBar.hookMm(result.longTopBarDia.toDouble(), result.footingThickness, coverMm) else 0.0,
+            emptyReason = String.format(java.util.Locale.US, "longTopAs = %.2f cm2", result.longTopAs)
+        )
+        addRow(
+            label = "Transverse bottom bars under each column",
+            count = result.transBottomBarCount, dia = result.transBottomBarDia,
+            designation = result.transBottomBars,
+            lengthA = CombinedTopBar.straightMm(widthMm, coverMm), lengthB = 0.0,
+            emptyReason = String.format(java.util.Locale.US, "transBottomAs = %.2f cm2", result.transBottomAs)
+        )
         return entries
     }
 

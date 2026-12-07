@@ -287,7 +287,8 @@ class ExportManager(private val context: Context) {
                         shapeCode = entry.shapeCode,
                         count = entry.count,
                         totalLengthMm = entry.totalLengthPerBar,
-                        weightKg = entry.totalWeightKg
+                        weightKg = entry.totalWeightKg,
+                        note = entry.note
                     )
                 },
                 calculationSteps = calculationSteps.map { step ->

@@ -773,7 +773,7 @@ class BbsGeneratorTest {
     }
 
     @Test
-    fun `combined footing bbs parses bar designations`() {
+    fun `combined footing bbs takes the bars from the design, not the designation string`() {
         val result = com.civileg.app.domain.calculations.ecp.CombinedFootingResult(
             footingLength = 5.2, footingWidth = 2.4, footingThickness = 600.0,
             effectiveDepth = 515.0, qMax = 220.0, qMin = 150.0,
@@ -783,7 +783,10 @@ class BbsGeneratorTest {
             oneWayShearVu = 300.0, oneWayShearVc = 450.0,
             oneWayShearSafe = true, punchingCol1Safe = true, punchingCol2Safe = true,
             concreteVolume = 7.5, steelWeight = 380.0, isSafe = true,
-            warnings = emptyList()
+            warnings = emptyList(),
+            longBottomBarCount = 8, longBottomBarDia = 16,
+            longTopBarCount = 6, longTopBarDia = 16,
+            transBottomBarCount = 12, transBottomBarDia = 16
         )
 
         val entries = BbsGenerator.generateCombinedFootingBbs("CF1", result)
@@ -802,6 +805,63 @@ class BbsGeneratorTest {
         // transverse: 2400 - 2*75
         assertEquals(2400.0 - 2 * 75.0, entries[2].totalLengthPerBar, 1e-6)
         assertTrue(entries.all { it.totalWeightKg > 0.0 })
+        assertTrue(entries.all { it.note.isBlank() })
+    }
+
+    @Test
+    fun `a reformatted bar designation does not change the combined footing rows`() {
+        // The same design with every designation written differently: a spacing suffix, a diameter written 16mm, a dash. The
+        // rows come from the design's numbers, so none of them can drop a row and quietly shrink the total.
+        val result = com.civileg.app.domain.calculations.ecp.CombinedFootingResult(
+            footingLength = 5.2, footingWidth = 2.4, footingThickness = 600.0,
+            effectiveDepth = 515.0, qMax = 220.0, qMin = 150.0,
+            centroidFromCol1 = 2.6, longBottomAs = 18.0, longTopAs = 12.0,
+            longBottomBars = "8 Ø16 @ 150", longTopBars = "6-16mm",
+            transBottomAs = 14.0, transBottomBars = "12 x 16",
+            oneWayShearVu = 300.0, oneWayShearVc = 450.0,
+            oneWayShearSafe = true, punchingCol1Safe = true, punchingCol2Safe = true,
+            concreteVolume = 7.5, steelWeight = 380.0, isSafe = true,
+            warnings = emptyList(),
+            longBottomBarCount = 8, longBottomBarDia = 16,
+            longTopBarCount = 6, longTopBarDia = 16,
+            transBottomBarCount = 12, transBottomBarDia = 16
+        )
+
+        val entries = BbsGenerator.generateCombinedFootingBbs("CF1", result)
+
+        assertEquals(3, entries.size)
+        assertEquals(listOf(8, 6, 12), entries.map { it.count })
+        assertEquals(listOf(16, 16, 16), entries.map { it.diameter })
+        assertTrue(entries.all { it.note.isBlank() })
+        assertTrue(entries.all { it.totalWeightKg > 0.0 })
+    }
+
+    @Test
+    fun `a combined footing with no top mat keeps the row and states the zero`() {
+        val result = com.civileg.app.domain.calculations.ecp.CombinedFootingResult(
+            footingLength = 5.2, footingWidth = 2.4, footingThickness = 600.0,
+            effectiveDepth = 515.0, qMax = 220.0, qMin = 150.0,
+            centroidFromCol1 = 2.6, longBottomAs = 18.0, longTopAs = 0.0,
+            longBottomBars = "8Ø16", longTopBars = "None",
+            transBottomAs = 14.0, transBottomBars = "12Ø16",
+            oneWayShearVu = 300.0, oneWayShearVc = 450.0,
+            oneWayShearSafe = true, punchingCol1Safe = true, punchingCol2Safe = true,
+            concreteVolume = 7.5, steelWeight = 380.0, isSafe = true,
+            warnings = emptyList(),
+            longBottomBarCount = 8, longBottomBarDia = 16,
+            longTopBarCount = 0, longTopBarDia = 0,
+            transBottomBarCount = 12, transBottomBarDia = 16
+        )
+
+        val entries = BbsGenerator.generateCombinedFootingBbs("CF1", result)
+
+        // The empty group keeps its row instead of disappearing from the schedule.
+        assertEquals(3, entries.size)
+        val top = entries.first { it.barMark == "02" }
+        assertEquals(0, top.count)
+        assertEquals(0.0, top.totalWeightKg, 1e-9)
+        assertTrue(top.note.contains("by design"))
+        assertEquals(2, entries.count { it.note.isBlank() })
     }
 }
 

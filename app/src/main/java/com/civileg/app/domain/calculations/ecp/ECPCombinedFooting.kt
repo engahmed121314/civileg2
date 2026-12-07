@@ -64,7 +64,19 @@ data class CombinedFootingResult(
     val topBarLength: Double = 0.0,
     /** Tail of the single 90 deg hook per top bar, mm (12 phi). 0 = no hook included. */
     val topBarHookLength: Double = 0.0,
-    val topLengthSource: String = ""
+    val topLengthSource: String = "",
+    /**
+     * Bars the design selected, as the numbers the selector returned: count and diameter (mm) per bar group.
+     * These numbers are what the bar bending schedule reads. The designation strings ([longBottomBars], [longTopBars],
+     * [transBottomBars]) are for display only: a count read back out of a formatted string can be dropped by a format
+     * change, and a dropped row leaves a total that still looks like a total. 0 count = the design selected no bars there.
+     */
+    val longBottomBarCount: Int = 0,
+    val longBottomBarDia: Int = 0,
+    val longTopBarCount: Int = 0,
+    val longTopBarDia: Int = 0,
+    val transBottomBarCount: Int = 0,
+    val transBottomBarDia: Int = 0
 )
 
 class ECPCombinedFooting {
@@ -443,7 +455,13 @@ class ECPCombinedFooting {
             assessmentIncomplete = listOf(RIGIDITY_NOT_ASSESSED),
             topBarLength = topStraightMm,
             topBarHookLength = topHookMm,
-            topLengthSource = if (longTopBarResult.first > 0) CombinedTopBar.source(topDia, footingThickness, MIN_COVER) else ""
+            topLengthSource = if (longTopBarResult.first > 0) CombinedTopBar.source(topDia, footingThickness, MIN_COVER) else "",
+            longBottomBarCount = longBottomBarResult.first,
+            longBottomBarDia = longBottomBarResult.third,
+            longTopBarCount = longTopBarResult.first,
+            longTopBarDia = longTopBarResult.third,
+            transBottomBarCount = transBottomBarResult.first,
+            transBottomBarDia = transBottomBarResult.third
         )
     }
 
