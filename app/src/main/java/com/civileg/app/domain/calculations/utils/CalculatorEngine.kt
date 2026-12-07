@@ -524,6 +524,10 @@ class CalculatorEngine @Inject constructor(
         val wallHorizontalBar: ReinforcementBar = ReinforcementBar(),
         /** Steel for the top face of the base slab where the engine designs one; empty when it designs a single layer. */
         val baseTopBar: ReinforcementBar = ReinforcementBar(),
+        /** Base edge moment at the wall, kN.m/m, negative hogging; NaN when the engine records none. */
+        val baseEdgeMomentKNm: Double = Double.NaN,
+        /** Base midspan moment, kN.m/m, negative hogging; NaN when the engine records none. */
+        val baseMidspanMomentKNm: Double = Double.NaN,
         /** False when part of the tank is outside the sourced scope (NOT ASSESSED). [isSafe] = no supported check failed. */
         val codeAcceptanceComplete: Boolean = true,
         /** Engine warnings (display) and their English twin for the sheet; index-parallel, English twin empty when not migrated. */
@@ -3551,6 +3555,8 @@ class CalculatorEngine @Inject constructor(
             baseTopBar = res.baseTopReinforcement?.let {
                 ReinforcementBar(diameter = it.barDiameter.toInt(), spacing = it.spacing, numBars = 0)
             } ?: ReinforcementBar(),
+            baseEdgeMomentKNm = res.baseEdgeMomentKNm,
+            baseMidspanMomentKNm = res.baseMidspanMomentKNm,
             warnings = res.warnings,
             warningsEn = res.warningsEn
         )

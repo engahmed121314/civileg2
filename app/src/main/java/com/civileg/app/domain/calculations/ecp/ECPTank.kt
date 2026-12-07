@@ -244,8 +244,10 @@ class ECPTank : TankDesign {
             thicknessRule = thicknessRule,
             thicknessBasis = thicknessBasis,
             wallReinforcement = wallDesignResult,
-            baseReinforcement = baseDesign.first,
-            baseTopReinforcement = baseDesign.second,
+            baseReinforcement = baseDesign.bottom,
+            baseTopReinforcement = baseDesign.top,
+            baseEdgeMomentKNm = baseDesign.edgeMomentKNm,
+            baseMidspanMomentKNm = baseDesign.midspanMomentKNm,
             capacityM3 = capacityM3,
             concreteVolume = concreteVolume,
             steelWeight = steelWeight,
@@ -466,7 +468,7 @@ class ECPTank : TankDesign {
         isCircular: Boolean, isUnderground: Boolean,
         warnList: MutableList<Warn>, codeNotes: MutableList<String>,
         safetyChecks: MutableList<TankSafetyCheck>
-    ): Pair<ReinforcementResult, ReinforcementResult?> {
+    ): BaseDesign {
         val b = 1000.0
         if (!isCircular) return designRectBase(L, B, hW, fcu, fy, baseThickness, wallThickness, warnList, codeNotes)
         val d = baseThickness - tankCover(fcu) - 8.0
@@ -533,7 +535,8 @@ class ECPTank : TankDesign {
 
         codeNotes.add("Base: ${barsPerMeter}Ø${barDiameter.toInt()} @ ${spacing.toInt()}mm (each way)")
 
-        return ReinforcementResult(
+        return BaseDesign(
+            bottom = ReinforcementResult(
             astRequired = asRequired,
             astProvided = asProvided,
             barDiameter = barDiameter,
@@ -546,7 +549,11 @@ class ECPTank : TankDesign {
             warnings = warnList.map { it.display },
             codeNotes = codeNotes,
             description = "${barsPerMeter}Ø${barDiameter.toInt()} @ ${spacing.toInt()}mm (each way)"
-        ) to null   // the circular base is modelled with one layer; the schedule for a circular tank is refused anyway
+            ),
+            top = null,
+            edgeMomentKNm = Double.NaN,
+            midspanMomentKNm = Double.NaN
+        )   // the circular base is modelled with one layer; the schedule for a circular tank is refused anyway
     }
 
 
@@ -637,7 +644,7 @@ class ECPTank : TankDesign {
     private fun designRectBase(
         L: Double, B: Double, hW: Double, fcu: Double, fy: Double, baseThickness: Double, wallThickness: Double,
         warnList: MutableList<Warn>, codeNotes: MutableList<String>
-    ): Pair<ReinforcementResult, ReinforcementResult> {
+    ): BaseDesign {
         val cover = tankCover(fcu)
         val ls = min(L, B)
         val r = max(L, B) / ls
@@ -648,8 +655,14 @@ class ECPTank : TankDesign {
         // Two moments, two tension faces: the support moment at the wall is hogging, so its steel belongs at the top of the
         // base, and the span moment is sagging, so its steel belongs at the bottom. Each face takes the minimum that applies
         // to it: clause 4-3-2-7 item 1 on the top face, item 2 (0.15% of b.t) on the bottom face of a slab on the ground.
-        val bottomM = max(spanM, 1e-6)
-        val topM = max(supportM, 1e-6)
+        // Both moments are recorded signed (negative hogging) and printed on the page. The top mat is designed on the
+        // larger of the two hogging values: the edge moment, or the midspan moment when the model makes the span hogging
+        // too (a square base where the edge moment exceeds the simple-span moment). The bottom mat carries the sagging
+        // moment, and where the model returns none it is the item 2 minimum and the page says so.
+        val edgeMoment = -supportM
+        val midspanMoment = spanM
+        val bottomM = max(spanM, 0.0)
+        val topM = max(supportM, max(-spanM, 0.0))
         val bottom = designWaterFlexure(bottomM * LOAD_FACTOR_RECT * 1e6, fcu, fy, baseThickness, cover, BASE_BOTTOM_RHO_MIN)
         val top = designWaterFlexure(topM * LOAD_FACTOR_RECT * 1e6, fcu, fy, baseThickness, cover, rhoMinSection3(baseThickness))
         val bottomBars = ceil(1000.0 / bottom.spacing).toInt()
@@ -658,7 +671,7 @@ class ECPTank : TankDesign {
         if (top.minGoverned) codeNotes.add("حكم التسليح الأدنى للسطح العلوي للقاعدة ρmin = ${"%.3f".format(top.rhoMin * 100)}% (ECP 203-2025 البند 4-3-2-7 فقرة 1)")
         codeNotes.add("Base floor: wf = ${"%.2f".format(wf)} kN/m², α = ${"%.2f".format(alpha)}, M_span = ${"%.2f".format(spanM)}, M_support = ${"%.2f".format(supportM)} kN.m/m (the tank design notes)")
         codeNotes.add("Base bottom (span moment): ${bottomBars}Ø${bottom.dia.toInt()} @ ${bottom.spacing.toInt()}mm (each way), βcr = ${"%.2f".format(bottom.beta)}; minimum clause 4-3-2-7 item 2, 0.15% of b.t")
-        codeNotes.add("Base top (support moment at the wall): ${topBars}Ø${top.dia.toInt()} @ ${top.spacing.toInt()}mm (each way), βcr = ${"%.2f".format(top.beta)}; minimum clause 4-3-2-7 item 1, ${"%.3f".format(rhoMinSection3(baseThickness) * 100)}% of b.t")
+        codeNotes.add("Base top (larger hogging: edge ${"%.2f".format(edgeMoment)} / midspan ${"%.2f".format(midspanMoment)} kN.m/m): ${topBars}Ø${top.dia.toInt()} @ ${top.spacing.toInt()}mm (each way), βcr = ${"%.2f".format(top.beta)}; minimum clause 4-3-2-7 item 1, ${"%.3f".format(rhoMinSection3(baseThickness) * 100)}% of b.t")
         val bottomResult = ReinforcementResult(
             astRequired = bottom.asRequired,
             astProvided = bottom.asProvided,
@@ -687,8 +700,16 @@ class ECPTank : TankDesign {
             codeNotes = codeNotes,
             description = "${topBars}Ø${top.dia.toInt()} @ ${top.spacing.toInt()}mm (each way), top face"
         )
-        return bottomResult to topResult
+        return BaseDesign(bottom = bottomResult, top = topResult, edgeMomentKNm = edgeMoment, midspanMomentKNm = midspanMoment)
     }
+
+    /** The base as the engine designed it: one mat per tension face, and the two model moments (kN.m/m, negative hogging). */
+    private data class BaseDesign(
+        val bottom: ReinforcementResult,
+        val top: ReinforcementResult?,
+        val edgeMomentKNm: Double,
+        val midspanMomentKNm: Double
+    )
 
     /**
      * اختيار قطر السيخ المناسب

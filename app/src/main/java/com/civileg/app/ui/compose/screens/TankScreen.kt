@@ -432,6 +432,27 @@ fun TankScreen(
                             // The card printed the wall bars and nothing for the base, so the two numbers a code change
                             // actually moves were the two it could not show. The base bar belongs beside the wall bar.
                             ResultRow(stringResource(R.string.tank_base_reinforcement), res.baseReinforcement.barString)
+                            // Both base moments with their signs, so a reader can see which one the top mat was designed
+                            // for, and a one-line sentence that follows the number rather than fixed copy: where the model
+                            // returns no sagging moment the bottom mat is the item 2 minimum, and where it does the mat is
+                            // designed for it.
+                            if (!res.baseEdgeMomentKNm.isNaN() && !res.baseMidspanMomentKNm.isNaN()) {
+                                val hogging = stringResource(R.string.tank_base_moment_hogging)
+                                val sagging = stringResource(R.string.tank_base_moment_sagging)
+                                val momentText: (Double) -> String = { v ->
+                                    "${"%.2f".format(kotlin.math.abs(v))} kN·m/m (${if (v < 0.0) hogging else sagging})"
+                                }
+                                ResultRow(stringResource(R.string.tank_base_moment_edge), momentText(res.baseEdgeMomentKNm))
+                                ResultRow(stringResource(R.string.tank_base_moment_midspan), momentText(res.baseMidspanMomentKNm))
+                                AppText(
+                                    stringResource(
+                                        if (res.baseMidspanMomentKNm > 0.0) R.string.tank_base_bottom_designed_note
+                                        else R.string.tank_base_bottom_min_note
+                                    ),
+                                    fontSize = AppFontSize.Small,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                             ResultRow(stringResource(R.string.lbl_concrete_volume), "${"%.3f".format(res.concreteVolume)} m³")
                             if (bbsTotalKg != null) {
                                 // The bars are the quantity: the schedule's total replaces the ratio estimate, and the
