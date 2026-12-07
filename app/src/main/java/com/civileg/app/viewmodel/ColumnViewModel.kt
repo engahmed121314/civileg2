@@ -86,8 +86,17 @@ data class ColumnUiState(
 ) {
     val rebarDraftKey: String get() = "$autoOptimize|$manualNumBars|$preferredDiameter"
     val solvedHeightM: Double? get() = snapshot?.heightM
-    /** True while the rebar draft differs from the adopted result: design/export/save must not use it. */
-    val resultIsStale: Boolean get() = result != null && (snapshot == null || snapshot.rebarKey != rebarDraftKey)
+    /** The inputs, code and combination the screen holds now, keyed the way the snapshot keys them (ColumnInputKey). */
+    val inputsKey: List<Any?> get() = com.civileg.app.domain.calculations.column.ColumnInputKey.of(
+        width, depth, height, fcu, fy, deadLoad, liveLoad, mxD, mxL, myD, myL,
+        isSeismic, bracing, endCondition, inclinationDeg, leanAgainstH, horizontalKn,
+        isCircular, connectedSlab, hasCap, designCode, loadCombination)
+    /**
+     * True while the shown result does not belong to what the screen holds: an input, the code or the combination
+     * moved on, the snapshot is gone, or the rebar draft has not been adopted. Design/export/save must not use it.
+     */
+    val resultIsStale: Boolean get() = com.civileg.app.domain.calculations.column.ColumnInputKey.stale(
+        result != null, snapshot?.inputsKey, snapshot?.rebarKey, rebarDraftKey, inputsKey)
 }
 
 /** Everything the shown ColumnResult was computed from. Exports, BBS/BOQ and save read this, never live UI state. */
@@ -110,7 +119,9 @@ data class ColumnCalcSnapshot(
     val gammaD: Double, val gammaL: Double,
     val adjustedPu: Double,
     val autoOptimize: Boolean, val manualNumBars: Int?, val preferredDiameter: Int,
-    val rebarKey: String
+    val rebarKey: String,
+    /** The inputs, code and combination above, keyed the way ColumnInputKey keys the screen's own text. */
+    val inputsKey: List<Any?>
 )
 
 @HiltViewModel
@@ -324,7 +335,8 @@ class ColumnViewModel @Inject constructor(
             designCode = state.designCode, loadCombination = state.loadCombination,
             gammaD = gammaD, gammaL = gammaL, adjustedPu = adjustedPu,
             autoOptimize = state.autoOptimize, manualNumBars = manualBars, preferredDiameter = dia,
-            rebarKey = state.rebarDraftKey
+            rebarKey = state.rebarDraftKey,
+            inputsKey = state.inputsKey
         )
 
         // The page's two slenderness choices, as the engine's inputs. A blank choice stays null: the engine then reports
