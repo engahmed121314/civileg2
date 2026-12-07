@@ -155,7 +155,7 @@ class SBCAdvancedBeam {
         // في المناطق الزلزالية: تطبيق متطلبات الكانات الزلزالية
         val finalShearResult = if (isSeismic) {
             designSeismicStirrups(
-                shearResult, fcu, fy, width, effectiveDepth, maxShear,
+                shearResult, fcu, fy, width, effectiveDepth, depth, maxShear,
                 smallestFlexuralBarDiaMm = flexureResult.barDiameter
             )
         } else {
@@ -1134,6 +1134,7 @@ class SBCAdvancedBeam {
      * @param fy إجهاد خضوع الحديد (MPa)
      * @param width عرض الكمرة (mm)
      * @param effectiveDepth العمق الفعال (mm)
+     * @param depth عمق المقطع الكلي h (mm)؛ منه طول منطقة الحصر 2h في 18.6.4.1(a)
      * @param designShear قوة القص التصميمية (kN)
      * @param smallestFlexuralBarDiaMm قطر أصغر سيخ انحناء رئيسي (mm) لحد 6db في 18.6.4.4(b)؛ صفر يعني غير معروف
      * @return ShearReinforcementResult مع متطلبات الحصر الزلزالي
@@ -1144,6 +1145,7 @@ class SBCAdvancedBeam {
         fy: Double,
         width: Double,
         effectiveDepth: Double,
+        depth: Double,
         designShear: Double,
         smallestFlexuralBarDiaMm: Double = 0.0
     ): ShearReinforcementResult {
@@ -1176,7 +1178,7 @@ class SBCAdvancedBeam {
 
         // تحقق من طول منطقة الحصر
         // SBC 304-CR-18 18.6.4.1(a): منطقة الحصر تمتد ضعف عمق الكمرة من وجه العمود الداعم
-        codeNotes.add("Confinement zone length: 2h = ${"%.0f".format(2 * (effectiveDepth + SBC_COVER_CORROSIVE))}mm from support face, per 18.6.4.1(a); the app takes 2h as 2(d + cover)")
+        codeNotes.add("Confinement zone length: 2h = ${"%.0f".format(2 * depth)}mm from the face of the supporting column, 18.6.4.1(a)")
         val barTermNote = if (smallestFlexuralBarDiaMm > 0.0) "6db=${"%.0f".format(6.0 * smallestFlexuralBarDiaMm)}" else "6db=n/a"
         codeNotes.add("Seismic stirrup: Ø${seismicStirrupDia.toInt()} @ ${finalSpacing.toInt()}mm c/c (limit ${"%.0f".format(seismicSpacing)}mm = least of d/4=${"%.0f".format(effectiveDepth / 4.0)} and $barTermNote; app cap 100 mm stands in for the 150 mm of 18.6.4.4(c))")
         codeNotes.add("SBC 304 §25.3.4 with Table 25.3.2: 135-degree hook, extension greater of 6db and 75 mm")
