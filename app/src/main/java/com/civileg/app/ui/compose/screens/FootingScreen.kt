@@ -125,6 +125,10 @@ fun FootingScreen(
     // Combined only. 600 mm is the depth the combined design has always used; it is now an input so a failing shear check can be answered by
     // thickening instead of by the app silently changing a dimension the engineer signs.
     var combinedThickness by remember { mutableStateOf("600") }
+    // ECP 203-2025 6-7-3-2 inputs for the combined footing. Blank = not entered, and the rigidity row is then not
+    // computed; they never fill a result of their own.
+    var esoil by remember { mutableStateOf("") } // blank = not entered; feeds only the ECP 6-7-3-2 rigidity check
+    var subgradeK by remember { mutableStateOf("") } // blank = not entered; feeds only the Eq 6-60b spacing alternative
     var colDistance by remember { mutableStateOf("3.5") }
     var maxLeft by remember { mutableStateOf("") }
     var maxRight by remember { mutableStateOf("") }
@@ -268,6 +272,12 @@ fun FootingScreen(
                     // Requested depth. The engine may raise it to its code minimum (ECP 203-2025 6-7-1 item 5, printed) and says so in the report.
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         ValidatedNumberField(form, "combinedThickness", combinedThickness, stringResource(R.string.footing_thickness_label2), { combinedThickness = it; touch("combinedThickness") }, Modifier.weight(1f))
+                    }
+                    // ECP 203-2025 6-7-3-2: the linear-pressure statics is permitted only on a rigid footing. Esoil is the
+                    // input the clause needs (never Kr); blank leaves the rigidity row not computed. Same label as the raft page.
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        ValidatedNumberField(form, "esoil", esoil, stringResource(R.string.raft_esoil_optional), { esoil = it }, Modifier.weight(1f))
+                        ValidatedNumberField(form, "subgradeK", subgradeK, stringResource(R.string.raft_subgrade_optional), { subgradeK = it }, Modifier.weight(1f))
                     }
                 }
             }
@@ -435,6 +445,9 @@ fun FootingScreen(
                             // Only what was typed; a blank field stays 0 = NOT DEFINED on the drawing.
                             // Absent for the single footing (the field is combined-only), where 600.0 is what the engine already used.
                             combinedThickness = checked.valueOrNull("combinedThickness") ?: 600.0,
+                            // Optional: blank = not entered, and the ECP 6-7-3-2 rigidity row is then not computed.
+                            esoilMpa = esoil.toDoubleOrNull(),
+                            subgradeKnM3 = subgradeK.toDoubleOrNull(),
                             column = if (selectedType == CalculatorEngine.FootingType.ISOLATED &&
                                 listOf("colBarDia", "colBarCount", "colTieDia", "colTieSpacing", "colHeight").any { checked.valueOrNull(it) != null }
                             ) com.civileg.app.utils.ColumnStarterData(
