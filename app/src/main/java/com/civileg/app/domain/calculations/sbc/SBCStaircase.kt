@@ -369,7 +369,7 @@ class SBCStaircase : StaircaseDesign {
             name = "2R + G (Comfort)",
             value = 2 * riserMm + goingMm, limit = COMFORT_2R_PLUS_G_MAX, unit = "mm",
             isSafe = 2 * riserMm + goingMm in COMFORT_2R_PLUS_G_MIN..COMFORT_2R_PLUS_G_MAX,
-            description = "SBC comfort formula: 580 ≤ 2R+G ≤ 640 mm"
+            description = "App practice default, not a requirement of ECP 203 or SBC 304: neither code has a stairs clause. The value and the limit are in their own columns."
         ))
         safetyChecks.add(StairSafetyCheck(
             name = "Riser limit",

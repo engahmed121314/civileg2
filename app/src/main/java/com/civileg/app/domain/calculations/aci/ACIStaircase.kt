@@ -39,8 +39,8 @@ class ACIStaircase : StaircaseDesign {
         // SBC 304 has a stairs clause to replace it.
         private const val MAX_RISER = 180.0     // mm
         private const val MIN_GOING = 250.0     // mm
-        private const val COMFORT_2R_PLUS_G_MIN = 580.0  // mm (IBC)
-        private const val COMFORT_2R_PLUS_G_MAX = 640.0  // mm (IBC)
+        private const val COMFORT_2R_PLUS_G_MIN = 580.0  // mm - same band as every engine, app default
+        private const val COMFORT_2R_PLUS_G_MAX = 640.0  // mm
         private const val E_S = 200000.0       // MPa
     }
 
@@ -384,7 +384,7 @@ class ACIStaircase : StaircaseDesign {
             name = "2R + G (Comfort)",
             value = 2 * riserMm + goingMm, limit = COMFORT_2R_PLUS_G_MAX, unit = "mm",
             isSafe = 2 * riserMm + goingMm in COMFORT_2R_PLUS_G_MIN..COMFORT_2R_PLUS_G_MAX,
-            description = "IBC Section 1011.5: 580 ≤ 2R+G ≤ 640 mm (24-25.5 in)"
+            description = "App practice default, not a requirement of ECP 203 or SBC 304: neither code has a stairs clause. The value and the limit are in their own columns."
         ))
         safetyChecks.add(StairSafetyCheck(
             name = "Riser limit",
