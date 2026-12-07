@@ -19,6 +19,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import javax.inject.Inject
+import com.civileg.app.ui.compose.components.drawings.ConcreteBasis
 
 @HiltViewModel
 class PileFoundationViewModel @Inject constructor(
@@ -243,7 +244,7 @@ class PileFoundationViewModel @Inject constructor(
                     "Settlement" to "${"%.2f".format(settlement.totalSettlement)} mm",
                     "Lateral Capacity (per pile)" to "${"%.1f".format(res.lateralCapacity)} kN",
                     "Cap Size" to "${cap.capWidth.toInt()}×${cap.capLength.toInt()}×${cap.capThickness.toInt()} mm",
-                    "Cap Concrete" to "${"%.2f".format(cap.concreteVolume)} m³",
+                    "Cap Concrete" to "${"%.2f".format(cap.concreteVolume)} m³ " + ConcreteBasis.TAKE_OFF.token,
                     "Cap Steel" to "${"%.1f".format(cap.steelWeight)} kg",
                     "Pile Rebar" to reinf.barString,
                     "Warnings" to (if (res.warnings.isEmpty()) "none" else res.warnings.joinToString("; "))

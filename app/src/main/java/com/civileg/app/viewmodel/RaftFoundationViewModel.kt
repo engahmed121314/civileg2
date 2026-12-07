@@ -18,6 +18,7 @@ import kotlinx.coroutines.launch
 import java.io.File
 import javax.inject.Inject
 import com.civileg.app.domain.entities.CheckDirection
+import com.civileg.app.ui.compose.components.drawings.ConcreteBasis
 
 @HiltViewModel
 class RaftFoundationViewModel @Inject constructor() : ViewModel() {
@@ -134,7 +135,7 @@ class RaftFoundationViewModel @Inject constructor() : ViewModel() {
                 val results = linkedMapOf(
                     "Service pressure corners" to res.serviceCornerPressuresKpa.joinToString(" / ") { "%.1f".format(it) } + " kPa",
                     "Allowable net of self-weight" to "%.1f kPa".format(res.allowableNetKpa),
-                    "Concrete Volume" to "%.2f m3".format(res.concreteVolumeM3),
+                    "Concrete Volume" to "%.2f m3".format(res.concreteVolumeM3) + " " + ConcreteBasis.TAKE_OFF.token,
                     "Steel Weight (estimate)" to "%.0f kg".format(res.steelWeightKg)
                 ) + (if (res.isSafe || !res.checksOk) mapOf("Verdict" to (if (res.isSafe) "SAFE" else "NOT SAFE")) else emptyMap<String, String>()
                 ) + res.strips.map {

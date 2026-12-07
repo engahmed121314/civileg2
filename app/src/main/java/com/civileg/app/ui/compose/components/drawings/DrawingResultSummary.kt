@@ -24,17 +24,20 @@ import com.civileg.app.domain.entities.GenericSafetyCheck
  * basis it was computed on. [UNKNOWN] prints nothing: an unlabelled figure is the defect this enum exists to
  * stop, and a basis nobody can source gets no line at all.
  */
-enum class SteelBasis {
+enum class SteelBasis(
+    /** The token printed beside the figure, or null when no token may be printed. */
+    val token: String?
+) {
     /** Sum of designed bars for this member. */
-    TAKE_OFF,
+    TAKE_OFF("(TAKE-OFF)"),
     /** Designed stem main bars, per metre run; the whole-wall total is the bar schedule. */
-    STEM_BARS_PER_M,
+    STEM_BARS_PER_M("(STEM BARS/m, WALL TOTAL IN SCHEDULE)"),
     /** A kg/m3 ratio times the concrete volume: not designed bars. */
-    RATIO_NOT_DESIGNED,
+    RATIO_NOT_DESIGNED("(RATIO, NOT DESIGNED)"),
     /** One panel's take-off on a sheet that does not say how many panels there are. */
-    PER_PANEL,
+    PER_PANEL("(PER PANEL)"),
     /** Nothing sourced: print no steel line. */
-    UNKNOWN
+    UNKNOWN(null)
 }
 
 /**
@@ -43,13 +46,16 @@ enum class SteelBasis {
  * Same rule as [SteelBasis]: a volume printed as a total when it is one panel's volume is a concrete order
  * twenty times short on a twenty-panel job, so the figure goes out with its basis or not at all.
  */
-enum class ConcreteBasis {
+enum class ConcreteBasis(
+    /** The token printed beside the figure, or null when no token may be printed. */
+    val token: String?
+) {
     /** The volume of the member or element this sheet draws. */
-    TAKE_OFF,
+    TAKE_OFF("(TAKE-OFF)"),
     /** One panel's volume on a sheet that does not say how many panels there are. */
-    PER_PANEL,
+    PER_PANEL("(PER PANEL)"),
     /** Nothing sourced: print no concrete line. */
-    UNKNOWN
+    UNKNOWN(null)
 }
 
 data class DrawingResultSummary(
@@ -82,22 +88,18 @@ data class DrawingResultSummary(
      */
     /** The title block's concrete line, with its basis, or null when the sheet must print none. */
     val concreteStripText: String? get() = when (concreteBasis) {
-        ConcreteBasis.TAKE_OFF ->
-            String.format(java.util.Locale.US, "CONC: %.2f m3 (TAKE-OFF)", concreteVolume)
-        ConcreteBasis.PER_PANEL ->
-            String.format(java.util.Locale.US, "CONC: %.2f m3 (PER PANEL)", concreteVolume)
+        ConcreteBasis.TAKE_OFF, ConcreteBasis.PER_PANEL ->
+            String.format(java.util.Locale.US, "CONC: %.2f m3 %s", concreteVolume, concreteBasis.token)
         ConcreteBasis.UNKNOWN -> null
     }
 
     val steelStripText: String? get() = when (steelBasis) {
-        SteelBasis.TAKE_OFF ->
-            String.format(java.util.Locale.US, "STEEL: %.1f kg (TAKE-OFF)", steelWeight)
-        SteelBasis.STEM_BARS_PER_M ->
-            String.format(java.util.Locale.US, "STEEL: %.1f kg/m (STEM BARS/m, WALL TOTAL IN SCHEDULE)", steelWeight)
         SteelBasis.RATIO_NOT_DESIGNED ->
             if (concreteVolume > 0.0) String.format(java.util.Locale.US, "STEEL: RATIO %.0f kg/m3, NOT DESIGNED", steelWeight / concreteVolume) else null
-        SteelBasis.PER_PANEL ->
-            String.format(java.util.Locale.US, "STEEL: %.1f kg (PER PANEL)", steelWeight)
+        SteelBasis.STEM_BARS_PER_M ->
+            String.format(java.util.Locale.US, "STEEL: %.1f kg/m %s", steelWeight, steelBasis.token)
+        SteelBasis.TAKE_OFF, SteelBasis.PER_PANEL ->
+            String.format(java.util.Locale.US, "STEEL: %.1f kg %s", steelWeight, steelBasis.token)
         SteelBasis.UNKNOWN -> null
     }
 

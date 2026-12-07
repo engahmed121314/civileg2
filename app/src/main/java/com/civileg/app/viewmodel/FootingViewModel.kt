@@ -23,6 +23,7 @@ import android.graphics.Bitmap
 import com.civileg.app.domain.entities.GenericSafetyCheck
 import com.civileg.app.domain.calculations.InputGuard
 import javax.inject.Inject
+import com.civileg.app.ui.compose.components.drawings.ConcreteBasis
 
 @HiltViewModel
 class FootingViewModel @Inject constructor(
@@ -317,7 +318,7 @@ class FootingViewModel @Inject constructor(
                     "Reinforcement" to res.reinforcementBottom.barString,
                     "Bars X" to "${res.barsX} Ø${res.barDiameter}",
                     "Bars Y" to "${res.barsY} Ø${res.barDiameter}",
-                    "Concrete Volume" to "${String.format("%.3f", res.concreteVolume)} m³",
+                    "Concrete Volume" to "${String.format("%.3f", res.concreteVolume)} m³ " + ConcreteBasis.TAKE_OFF.token,
                     "Bar bending schedule" to "NOT ISSUED - cutting lengths (bends, hooks, anchorage, laps) have no verified code basis",
                     "Net bar lengths" to com.civileg.app.domain.calculations.utils.BbsGenerator.footingNetLengthNote(res),
                     "Steel Weight (plan dimensions, no cover, laps, hooks or bends)" to "${String.format("%.1f", res.steelWeight)} kg",

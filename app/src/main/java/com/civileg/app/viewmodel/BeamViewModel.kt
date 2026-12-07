@@ -19,6 +19,7 @@ import android.graphics.Bitmap
 import com.civileg.app.domain.entities.GenericSafetyCheck
 import com.civileg.app.domain.calculations.InputGuard
 import javax.inject.Inject
+import com.civileg.app.ui.compose.components.drawings.ConcreteBasis
 
 @HiltViewModel
 class BeamViewModel @Inject constructor(
@@ -353,7 +354,7 @@ class BeamViewModel @Inject constructor(
                     "Deflection" to "${String.format("%.2f", res.deflection)} mm",
                     "Allowable Deflection" to "${String.format("%.2f", res.allowableDeflection)} mm",
                     "Utilization" to "${(res.utilizationRatio * 100).toInt()}%",
-                    "Concrete Volume" to "${String.format("%.3f", res.concreteVolume)} m³",
+                    "Concrete Volume" to "${String.format("%.3f", res.concreteVolume)} m³ " + ConcreteBasis.TAKE_OFF.token,
                     "Steel Weight (rough estimate, not for procurement: no hooks, anchorage, laps or bends; uniform stirrups; full-span top steel)" to "${String.format("%.1f", res.steelWeight)} kg",
                     "Bar Bending Schedule" to com.civileg.app.domain.calculations.utils.BbsGenerator.BEAM_BBS_UNAVAILABLE_REASON
                 )
