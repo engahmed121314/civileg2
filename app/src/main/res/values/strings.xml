@@ -1221,6 +1221,7 @@
     <string name="beam_shear_check_row_format">%1$s: %2$s [%3$s]</string>
     <string name="beam_result_not_acceptance">This result is not approved for construction. Complete the case data and the checks below.</string>
     <string name="warnings">Warnings</string>
+    <string name="result_inconsistent">Result is inconsistent</string>
     <string name="code_notes">Code Notes</string>
     <string name="beam_bottom_reinforcement">Bottom Reinforcement</string>
     <string name="beam_top_reinforcement">Top Reinforcement</string>

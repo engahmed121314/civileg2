@@ -18,7 +18,7 @@ class CalculationValidatorUnrecognisedTest {
         val r = CalculationValidator.validate("not a calculation result")
         assertFalse(r.isConsistent)
         assertFalse(r.validated)
-        assertTrue(r.warnings.single(), r.warnings.single().contains("no validator exists for String"))
+        assertTrue(r.warnings.single().display, r.warnings.single().display.contains("no validator exists for String"))
     }
 
     @Test
@@ -30,7 +30,7 @@ class CalculationValidatorUnrecognisedTest {
         val r = CalculationValidator.validate(res)
         assertFalse(r.isConsistent)
         assertTrue(r.validated)
-        assertEquals(listOf(res.refusal!!), r.errors)
+        assertEquals(listOf(res.refusal!!), r.errors.map { it.en })
     }
 
     @Test
@@ -41,6 +41,6 @@ class CalculationValidatorUnrecognisedTest {
             SteelInputs(axialLoad = 300.0, moment = 40.0, shear = 20.0, unbracedLength = 3000.0, length = 3000.0, grade = SteelGrade.ST37), DesignCode.ECP)
         val r = CalculationValidator.validate(res)
         assertFalse(r.validated)
-        assertTrue(r.warnings.single().contains("SteelMemberResult"))
+        assertTrue(r.warnings.single().display.contains("SteelMemberResult"))
     }
 }

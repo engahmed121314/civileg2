@@ -57,7 +57,7 @@ class SlabDeadLoadWarningTest {
         calculate(vm, 2.5)
         shadowOf(Looper.getMainLooper()).idle()
 
-        val warnings = vm.validationReport.value?.warnings.orEmpty()
+        val warnings = vm.validationReport.value?.warnings?.map { it.en }.orEmpty()
         val w = warnings.firstOrNull { it.contains("own weight") }
         assertNotNull("the dead-load comparison must reach validationReport: $warnings", w)
         assertTrue("the entered dead load must be in the warning: $w", w!!.contains("2.50"))
@@ -71,7 +71,7 @@ class SlabDeadLoadWarningTest {
         calculate(vm, 3.75)
         shadowOf(Looper.getMainLooper()).idle()
 
-        val warnings = vm.validationReport.value?.warnings.orEmpty()
+        val warnings = vm.validationReport.value?.warnings?.map { it.en }.orEmpty()
         assertTrue(
             "3.75 entered against a 3.75 self-weight is not a defect: $warnings",
             warnings.none { it.contains("own weight") }
