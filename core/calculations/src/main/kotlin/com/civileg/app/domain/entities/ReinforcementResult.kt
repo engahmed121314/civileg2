@@ -16,7 +16,7 @@ data class ReinforcementResult(
     val isSafe: Boolean,            // هل التصميم آمن؟
     val isSeismic: Boolean = false, // تصميم زلزالي
     val lo: Double = 0.0,           // طول منطقة التكثيف
-    val utilizationRatio: Double,   // نسبة الاستغلال
+    override val utilizationRatio: Double,   // نسبة الاستغلال
     val warnings: List<String> = emptyList(), // تحذيرات إن وجدت
     /** English twin of [warnings], one string per warning at the same position; every export reads this. */
     val warningsEn: List<String> = emptyList(),
@@ -24,7 +24,7 @@ data class ReinforcementResult(
     val spacing: Double = 0.0,
     val description: String = "",
     val neutralAxisDepth: Double = 0.0  // mm - عمق المحور المحايد
-) : Parcelable {
+) : Parcelable, UtilizationBearing {
     val barString: String get() = if (numberOfBars > 0) "${numberOfBars}Ø${barDiameter.toInt()}" else if (spacing > 0) "${(1000/spacing).toInt()}Ø${barDiameter.toInt()}/m" else description
 
     val safetyStatus: String

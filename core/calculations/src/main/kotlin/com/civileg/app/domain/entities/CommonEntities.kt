@@ -27,7 +27,7 @@ data class ShearCheckResult(
     val appliedShear: Double = 0.0,
     val shearCapacity: Double = 0.0,
     val isSafe: Boolean = true,
-    val utilizationRatio: Double = 0.0,
+    override val utilizationRatio: Double = 0.0,
     val criticalSection: Double = 0.0,
     val criticalPerimeter: Double = 0.0,
     val warnings: List<String> = emptyList(),
@@ -35,7 +35,7 @@ data class ShearCheckResult(
      *  that nothing failed; it is NOT a pass. Consumers must show NOT ASSESSED / preliminary, never PASS or FAIL. */
     val assessed: Boolean = true,
     val notAssessedReason: String? = null
-) : Parcelable
+) : Parcelable, UtilizationBearing
 
 @Parcelize
 data class StirrupZone(
