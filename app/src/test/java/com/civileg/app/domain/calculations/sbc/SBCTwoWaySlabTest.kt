@@ -52,8 +52,11 @@ class SBCTwoWaySlabTest {
         // each direction is designed on its own span: the long strips respond to ly, the short strips do not
         val e = run(h = 250.0, lx = 4.0, ly = 6.0, edge = EdgeCondition.CONTINUOUS, dead = 8.0, live = 5.0)
         assertTrue(mu(e, "Long column strip (support)") > mu(c, "Long column strip (support)"))
-        // DDM hand check: wu = 1.4*8 + 1.7*5 = 19.7, Mo,short = wu*ly*lx^2/8 = 197.0 kN.m, strip width 0.5*lx = 2.0 m
-        // support, column strip: 0.75*0.65*197/2.0 = 48.02 kN.m/m
+        // HAND CHECK, not a second engine: wu = 1.4*8 + 1.7*5 = 19.7, Mo,short = wu*ly*lx^2/8 = 197.0 kN.m,
+        // strip width 0.5*lx = 2.0 m, and the engine's own shares for a continuous edge (0.65 Mo to the support,
+        // 75% of that to the column strip, SBCTwoWaySlab lines 97 and 94) give 0.75*0.65*197/2.0 = 48.02 kN.m/m.
+        // The engine must reproduce this number; the 18.00 above is a different strip (the simply supported
+        // short strip of the golden vector), not this one.
         assertEquals(48.02, mu(c, "Short column strip (support)"), 0.01)
     }
 
