@@ -47,7 +47,16 @@ class ECPBeamDeflectionFyTest {
         assertFalse(check(6.5, 1000.0, 420.0).isSafe)
     }
 
-    @Test fun `incremental deflection limit is L over 480`() {
-        assertEquals(12.5, beam.getDeflectionLimit(6.0), 1e-9)
+    @Test fun `incremental deflection limit follows the element sensitivity the project states`() {
+        // 4-3-1-2-2 item (c) as printed on 4-63/4-64: L/480 (Eq. 4-78) for elements affected by deflection,
+        // L/240 (Eq. 4-79) for those that are not. 6.0 m: 12.5 mm and 25.0 mm.
+        assertEquals(12.5, ECPBeam(finishesDeflectionSensitiveElements = true).getDeflectionLimit(6.0), 1e-9)
+        assertEquals(25.0, ECPBeam(finishesDeflectionSensitiveElements = false).getDeflectionLimit(6.0), 1e-9)
+        // The former limit was L/480 for every beam, which is the stricter branch printed as the project's own
+        // limit. Without an answer the engine now refuses instead of choosing that branch.
+        val refused = runCatching { ECPBeam().getDeflectionLimit(6.0) }
+        assertTrue(refused.isFailure)
+        assertTrue(refused.exceptionOrNull()!!.message!!.contains("Eq. 4-78"))
+        assertTrue(refused.exceptionOrNull()!!.message!!.contains("Eq. 4-79"))
     }
 }

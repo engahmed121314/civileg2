@@ -7,7 +7,15 @@ import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.entities.*
 import kotlin.math.*
 
-class ECPBeam : BeamDesign {
+/**
+ * ECP 203 beam design.
+ *
+ * [finishesDeflectionSensitiveElements] is the project's answer to whether the non-structural elements it will
+ * carry are affected by deflection. It only reaches the limit on the additional deflection after those elements
+ * are installed (4-3-1-2-2 item c, L/480 Eq. 4-78 or L/240 Eq. 4-79), and it is null when nobody has said,
+ * because neither the geometry nor the loads carry that answer.
+ */
+class ECPBeam(private val finishesDeflectionSensitiveElements: Boolean? = null) : BeamDesign {
     
     companion object {
         private const val GAMMA_C = 1.5      // معامل أمان الخرسانة
@@ -372,10 +380,15 @@ class ECPBeam : BeamDesign {
     override fun getMinCover(): Double = 40.0
     
     override fun getDeflectionLimit(span: Double): Double {
-        // ECP 203-2025 Eq 4-78 / 4-79: incremental deflection after finishes
-        // L/480 when finishes are deflection sensitive, otherwise L/240. The sensitive-finishes
-        // limit is the stricter one and is returned here.
-        return (span * 1000) / 480.0
+        // ECP 203 4-3-1-2-2 item (c) prints two limits for the additional deflection after the non-structural
+        // elements are installed: L/480 (Eq. 4-78) where those elements are affected by deflection and L/240
+        // (Eq. 4-79) where they are not. This interface passes the span and nothing else, so the branch cannot be
+        // read here. Returning L/480 for every beam - which is what this used to do - hands a project whose
+        // elements tolerate deflection half the limit the code gives it, and prints that as the project's limit.
+        // The sensitivity is carried on the instance; with no answer there is no limit, and this refuses.
+        val sensitive = finishesDeflectionSensitiveElements
+            ?: throw IllegalStateException(EcpDeflectionLimits.AFTER_FINISHES_UNSTATED)
+        return EcpDeflectionLimits.afterFinishes(span * 1000.0, sensitive).mm
     }
     
     /**
