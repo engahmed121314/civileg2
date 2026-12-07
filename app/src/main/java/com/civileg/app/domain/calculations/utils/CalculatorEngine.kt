@@ -539,7 +539,12 @@ class CalculatorEngine @Inject constructor(
         val wallVolumeM3: Double = 0.0,
         val roofVolumeM3: Double = 0.0,
         /** Roof slab thickness, mm; 0 when the tank has no roof. The app uses the base thickness for it. */
-        val roofThicknessMm: Double = 0.0
+        val roofThicknessMm: Double = 0.0,
+        /** The 120 kg/m3 estimate the engine used before the take-off, kept beside it as a record. */
+        val steelEstimateKg: Double = 0.0,
+        /** What the steel weight covers when it does not cover every member (a circular tank). */
+        val steelBasisEn: String = "",
+        val steelBasisAr: String = ""
     ) : Parcelable {
         val wallThick: Double get() = wallThickness
         val baseThick: Double get() = baseThickness
@@ -3540,7 +3545,7 @@ class CalculatorEngine @Inject constructor(
             // Base punching shear has no verified clause: row removed, the engine's codeNotes carry the "not computed" line.
         )
 
-        return TankResult(
+        val mapped = TankResult(
             type = type, length = sideM, width = sideM, height = heightM,
             wallThickness = res.wallThickness, baseThickness = res.baseThickness,
             wallReinforcement = wallBar, baseReinforcement = baseBar,
@@ -3570,6 +3575,17 @@ class CalculatorEngine @Inject constructor(
             wallVolumeM3 = res.wallVolumeM3,
             roofVolumeM3 = res.roofVolumeM3,
             roofThicknessMm = res.roofThicknessMm
+        )
+
+        // Steel is the take-off of the bars the design produced (TankSteelTakeoff): every mark, its cut length and how
+        // many of it, at the unit mass of its diameter. It is taken off the mapped result, which is the very object the
+        // page hands to BbsGenerator.generateTankBbs, so the quantity and the printed schedule are one arithmetic.
+        val takeoff = com.civileg.app.domain.calculations.utils.TankSteelTakeoff.of(mapped, mapped.coverMm)
+        return mapped.copy(
+            steelWeight = takeoff.totalKg,
+            steelEstimateKg = res.steelWeight,
+            steelBasisEn = takeoff.basisEn,
+            steelBasisAr = takeoff.basisAr
         )
     }
 

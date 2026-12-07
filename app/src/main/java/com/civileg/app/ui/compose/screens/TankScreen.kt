@@ -454,6 +454,18 @@ fun TankScreen(
                                 )
                             }
                             ResultRow(stringResource(R.string.lbl_concrete_volume), "${"%.3f".format(res.concreteVolume)} m³")
+                            // What the volume is made of: the members the engine measured, not a perimeter times a thickness.
+                            Text(
+                                stringResource(R.string.tank_concrete_members_note),
+                                fontSize = AppFontSize.Small,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            if (res.roofVolumeM3 > 0.0) {
+                                ResultRow(
+                                    stringResource(R.string.tank_concrete_roof),
+                                    "${"%.3f".format(res.roofVolumeM3)} m³ (${"%.0f".format(res.roofThicknessMm)} mm)"
+                                )
+                            }
                             if (bbsTotalKg != null) {
                                 // The bars are the quantity: the schedule's total replaces the ratio estimate, and the
                                 // estimate stays on the page as a record of what the engine assumed.
@@ -463,12 +475,26 @@ fun TankScreen(
                                 )
                                 ResultRow(
                                     stringResource(R.string.tank_steel_estimate_retired),
-                                    "${"%.1f".format(res.steelWeight)} kg (${com.civileg.app.domain.calculations.base.TankSteelEstimate.KG_PER_M3.toInt()} kg/m³ x volume)"
+                                    "${"%.1f".format(res.steelEstimateKg)} kg (${com.civileg.app.domain.calculations.base.TankSteelEstimate.KG_PER_M3.toInt()} kg/m³ x volume)"
                                 )
                             } else {
+                                // No schedule is issued for this shape, but the steel is still a take-off of the bars the
+                                // design chose, so it is printed as one and the line below says what it covers.
                                 ResultRow(
-                                    stringResource(R.string.lbl_steel_indicative),
-                                    "${"%.1f".format(res.steelWeight)} kg (${com.civileg.app.domain.calculations.base.TankSteelEstimate.KG_PER_M3.toInt()} kg/m³ estimate)"
+                                    stringResource(R.string.tank_steel_takeoff_walls_only),
+                                    "${"%.1f".format(res.steelWeight)} kg"
+                                )
+                                val basis = if (isAr) res.steelBasisAr else res.steelBasisEn
+                                if (basis.isNotEmpty()) {
+                                    Text(
+                                        basis,
+                                        fontSize = AppFontSize.Small,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                ResultRow(
+                                    stringResource(R.string.tank_steel_estimate_retired),
+                                    "${"%.1f".format(res.steelEstimateKg)} kg (${com.civileg.app.domain.calculations.base.TankSteelEstimate.KG_PER_M3.toInt()} kg/m³ estimate)"
                                 )
                             }
                         }
