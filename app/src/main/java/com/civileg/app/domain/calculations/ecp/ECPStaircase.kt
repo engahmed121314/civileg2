@@ -33,6 +33,8 @@ class ECPStaircase : StaircaseDesign {
         private const val COVER_INTERIOR = 25.0  // mm - جدول 21-2 (كربنة، عناصر داخلية محمية من الأمطار)
         private const val COVER_EXTERIOR = 40.0  // mm - جدول 21-2 (دورات بلل وجفاف) — غير مستعمل: ليس مدخلاً
         const val MIN_WAIST = 120.0     // mm - أقل سماكة عملية للبلاطة (افتراض عملي، ليس بند كود)
+        // Riser and going: the app's practice default, not a clause of this code - ECP 203 names no
+        // stairs section in any chapter 6 or 7 contents page. Same two values as the SBC engine.
         private const val MAX_RISER = 180.0     // mm - أقصى ارتفاع درجة
         private const val MIN_GOING = 250.0     // mm - أقل عرض درجة
         private const val COMFORT_2R_PLUS_G_MIN = 550.0  // mm
@@ -122,7 +124,7 @@ class ECPStaircase : StaircaseDesign {
             numTreads = numRisers - 1
             riserMm = input.totalRise * 1000.0 / numRisers
             // Going follows the entered span (no silent clamp): out-of-range values are
-            // flagged by the "Going ≥ 250mm" and comfort checks below.
+            // flagged by the "Going limit" and comfort checks below.
             goingMm = input.span * 1000.0 / numTreads
         }
 
@@ -555,16 +557,16 @@ class ECPStaircase : StaircaseDesign {
             description = "Comfort formula: 550 ≤ 2R+G ≤ 700 mm"
         ))
         safetyChecks.add(StairSafetyCheck(
-            name = "Riser ≤ 180mm",
+            name = "Riser limit",
             value = riserMm, limit = MAX_RISER, unit = "mm",
             isSafe = riserMm <= MAX_RISER,
-            description = "Maximum riser height: 180 mm limit"
+            description = "App practice default, not a requirement of ECP 203 or SBC 304: neither code has a stairs clause. The value and the limit are in their own columns."
         ))
         safetyChecks.add(StairSafetyCheck(
-            name = "Going ≥ 250mm",
+            name = "Going limit",
             value = goingMm, limit = MIN_GOING, unit = "mm",
             isSafe = goingMm >= MIN_GOING,
-            description = "Minimum going: 250 mm limit", direction = CheckDirection.MINIMUM
+            description = "App practice default, not a requirement of ECP 203 or SBC 304: neither code has a stairs clause. The value and the limit are in their own columns.", direction = CheckDirection.MINIMUM
         ))
 
         // ========== 9. ملاحظات الكود ==========
