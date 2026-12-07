@@ -1645,8 +1645,15 @@ private fun ResultsTab(
                 Card(modifier = Modifier.fillMaxWidth().padding(4.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFFE8F5E9))) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         AppText(stringResource(R.string.frame_reactions), fontWeight = FontWeight.Bold)
+                        // The threshold keeps noise out of the table. A filter with no record of what it dropped is how a
+                        // reader concludes a support carries nothing, so the count is printed whenever it is not zero.
+                        val reactionRows = result.nodeResults.filter { abs(it.reactionFx) > 0.01 || abs(it.reactionFy) > 0.01 || abs(it.reactionMz) > 0.01 }
+                        val reactionsLeftOut = result.nodeResults.size - reactionRows.size
+                        if (reactionsLeftOut > 0) {
+                            AppText(stringResource(R.string.frame_reactions_left_out, reactionsLeftOut), fontSize = 10.sp, color = Color.Gray)
+                        }
                         Spacer(Modifier.height(4.dp))
-                        for (nr in result.nodeResults.filter { abs(it.reactionFx) > 0.01 || abs(it.reactionFy) > 0.01 || abs(it.reactionMz) > 0.01 }) {
+                        for (nr in reactionRows) {
                             AppText(
                                 stringResource(R.string.frame_reaction_format, nr.nodeId, nr.reactionFx, nr.reactionFy, nr.reactionMz),
                                 fontSize = 11.sp
@@ -2286,24 +2293,43 @@ private fun ConcreteBeamResultCard(
     cr: ConcreteMemberDesignResult,
     combinations: List<LoadCombinationFrame>
 ) {
+                // No design ran: neutral card, no verdict colour and no rows. Only a member that was designed can pass or fail.
+                val notDesigned = cr.unassessed != null
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(4.dp),
                     colors = CardDefaults.cardColors(
-                        containerColor = if (cr.isSafe) Color(0xFFE8F5E9) else Color(0xFFFFEBEE)
+                        containerColor = when {
+                            notDesigned -> Color(0xFFFFF3E0)
+                            cr.isSafe -> Color(0xFFE8F5E9)
+                            else -> Color(0xFFFFEBEE)
+                        }
                     )
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
-                                if (cr.isSafe) Icons.Default.CheckCircle else Icons.Default.Warning,
+                                when {
+                                    notDesigned -> Icons.Default.Info
+                                    cr.isSafe -> Icons.Default.CheckCircle
+                                    else -> Icons.Default.Warning
+                                },
                                 contentDescription = null,
-                                tint = if (cr.isSafe) Color(0xFF4CAF50) else Color(0xFFF44336),
+                                tint = when {
+                                    notDesigned -> Color(0xFFE65100)
+                                    cr.isSafe -> Color(0xFF4CAF50)
+                                    else -> Color(0xFFF44336)
+                                },
                                 modifier = Modifier.size(20.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                         AppText(stringResource(R.string.frame_result_member_id, cr.memberName, cr.memberId), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        }
+                        if (notDesigned) {
+                            // The check could not run: name the input, print no row and no verdict.
+                            AppText(cr.unassessed!!, fontSize = 12.sp, color = Color(0xFFE65100))
+                            return@Column
                         }
                         Spacer(Modifier.height(4.dp))
                         AppText(stringResource(R.string.frame_concrete_section_info, cr.section.width, cr.section.depth, cr.section.fcu), fontSize = 11.sp, color = Color.Gray)
@@ -2358,18 +2384,32 @@ private fun ColumnResultCard(
     combinations: List<LoadCombinationFrame>
 ) {
     val arabic = com.civileg.app.utils.LocaleHelper.isArabic()
+    // Nothing was designed: neutral card, no verdict colour. Only a column that was designed can pass or fail.
+    val notDesigned = !col.assessed
     Card(
         modifier = Modifier.fillMaxWidth().padding(4.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (col.isSafe) Color(0xFFE8F5E9) else Color(0xFFFFEBEE)
+            containerColor = when {
+                notDesigned -> Color(0xFFFFF3E0)
+                col.isSafe -> Color(0xFFE8F5E9)
+                else -> Color(0xFFFFEBEE)
+            }
         )
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
-                    if (col.isSafe) Icons.Default.CheckCircle else Icons.Default.Warning,
+                    when {
+                        notDesigned -> Icons.Default.Info
+                        col.isSafe -> Icons.Default.CheckCircle
+                        else -> Icons.Default.Warning
+                    },
                     contentDescription = null,
-                    tint = if (col.isSafe) Color(0xFF4CAF50) else Color(0xFFF44336),
+                    tint = when {
+                        notDesigned -> Color(0xFFE65100)
+                        col.isSafe -> Color(0xFF4CAF50)
+                        else -> Color(0xFFF44336)
+                    },
                     modifier = Modifier.size(20.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))

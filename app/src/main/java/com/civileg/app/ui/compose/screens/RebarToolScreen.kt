@@ -282,6 +282,9 @@ private fun DevelopmentLengthTab(viewModel: RebarToolViewModel) {
     var isTopBar by remember { mutableStateOf(false) }
     var isConfined by remember { mutableStateOf(false) }
     var excessRatio by remember { mutableStateOf("1.0") }
+    // Clause (ز) of 4-2-5-1 applies the As provided / As required reduction to flexural members only, and never below
+    // the (ج) minimum. This is the user's assertion of that condition, not a modifier.
+    var flexuralMember by remember { mutableStateOf(false) }
     var code by remember { mutableStateOf("ECP 203") }
     val result by viewModel.devLengthResult.collectAsState()
 
@@ -325,7 +328,14 @@ private fun DevelopmentLengthTab(viewModel: RebarToolViewModel) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Checkbox(checked = isConfined, onCheckedChange = null)
-                    AppText(stringResource(R.string.rebar_confined))
+                    AppText(stringResource(R.string.rebar_spacing_cover_met))
+                }
+                Row(
+                    modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = flexuralMember, role = Role.Checkbox, onValueChange = { flexuralMember = it }),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Checkbox(checked = flexuralMember, onCheckedChange = null)
+                    AppText(stringResource(R.string.rebar_flexural_member))
                 }
 
                 AppButton(
@@ -340,7 +350,7 @@ private fun DevelopmentLengthTab(viewModel: RebarToolViewModel) {
                             "SBC 304" -> DesignCode.SBC_304
                             else -> DesignCode.ACI_318
                         }
-                        viewModel.calculateDevelopmentLength(d, f1, f2, isTopBar, isConfined, er, c)
+                        viewModel.calculateDevelopmentLength(d, f1, f2, isTopBar, isConfined, er, c, flexuralMember)
                     },
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -460,7 +470,7 @@ private fun LapSpliceTab(viewModel: RebarToolViewModel) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Checkbox(checked = isConfined, onCheckedChange = null)
-                    AppText(stringResource(R.string.rebar_confined))
+                    AppText(stringResource(R.string.rebar_spacing_cover_met))
                 }
 
                 AppButton(

@@ -266,6 +266,12 @@ class CalculatorEngine @Inject constructor(
          * page must not print a number for it.
          */
         val columnLap: com.civileg.app.domain.calculations.column.ColumnLap.Result? = null,
+        /**
+         * The development length the lap above was solved from, from RcDevelopmentLength. Recorded so the sheet can print
+         * it as its own row: the engine computes it for every code, and for SBC and ACI the compression lap does not use it,
+         * so before this field the number was computed and never shown. Null on a result saved before this field existed.
+         */
+        val developmentLength: com.civileg.app.domain.calculations.column.ColumnDevelopmentLength.Result? = null,
         val punchingSafe: Boolean = true,
         val columnType: String = "RECTANGULAR",
         val reinforcementArea: Double = 0.0,
@@ -297,7 +303,14 @@ class CalculatorEngine @Inject constructor(
         /** As required by the engine for the applied loads (mm2), before bar selection. */
         val astRequiredMm2: Double = 0.0,
         /** How the column moment capacity was computed: real bar positions, or the simplified half-steel-per-face model and why. */
-        val momentBasisNote: String? = null
+        val momentBasisNote: String? = null,
+        /** The design moment about each axis the steel was actually designed for, kN.m, after any second-order addition
+         *  or magnifier. Null only on a result a caller built by hand; designColumn fills both. */
+        val designMomentX: Double? = null,
+        val designMomentY: Double? = null,
+        /** The added moment that entered the governing axis, kN.m (ECP 203-2025 6-4-5-2, Eq 6-36). Null when no added
+         *  moment was formed: a short column, or a code whose slender method is a magnifier rather than an addition. */
+        val addedMomentKnM: Double? = null
     ) : Parcelable {
         /** Text for any consumer that prints the axial capacity. */
         val axialCapacityLabel: String get() =
@@ -1335,6 +1348,14 @@ class CalculatorEngine @Inject constructor(
             else -> SlendernessClass.Short
         }
         val isSlender = slendernessClass != SlendernessClass.Short
+        /**
+         * ECP 203-2025 6-4-5-3 is the unbraced-frame method: Madd = Pu x delta_av (Eq 6-40) with delta_av = sum(delta)/n
+         * (Eq 6-41), n the number of columns in the storey. This engine is given neither n nor the other columns'
+         * deflections, so for a sway column it forms Madd from this member's own deflection (Eq 6-36/6-37, 6-4-5-2).
+         * The design stands and its numbers are unchanged; the verdict must not claim the code's sway method was
+         * computed, so the result carries the note and reads preliminary.
+         */
+        val swayMethodNotComputed = domainCode == DesignCode.ECP && !bracedAssumed && isSlender && slendernessAssessed
         // One statement of where He came from, used by the warnings and by the page's basis line.
         val heBasis = when {
             domainCode != DesignCode.ECP -> ""
@@ -1348,6 +1369,10 @@ class CalculatorEngine @Inject constructor(
         // First pass with the un-magnified moments.
         var designMx = mx
         var designMy = my
+        // The added moment that entered the governing axis, and whether any was formed at all (a slender ECP column
+        // whose every axis is gated on Table 6-7 forms none, and the page then shows no added-moment row).
+        var maddGoverning = 0.0
+        var addedMomentFormed = false
         // The ECP engine takes the section shape: a circular section needs at least six longitudinal
         // bars (ECP 203-2025 6-4-7 (و)), a rectangular one four (6-4-7 (ج)).
         fun designSteel(mxKnM: Double, myKnM: Double) =
@@ -1395,10 +1420,12 @@ class CalculatorEngine @Inject constructor(
             if (applyX) {
                 val (m2, mt) = additional(designMx, tx)
                 designMx = mt; ratio = max(ratio, mt / m2)
+                maddGoverning = max(maddGoverning, mt - m2); addedMomentFormed = addedMomentFormed || mt > m2
             }
             if (applyY) {
                 val (m2, mt) = additional(designMy, ty)
                 designMy = mt; ratio = max(ratio, mt / m2)
+                maddGoverning = max(maddGoverning, mt - m2); addedMomentFormed = addedMomentFormed || mt > m2
             }
             // Equivalent factor (design moment / M2) for reporting only.
             momentMagnifier = ratio
@@ -1744,6 +1771,7 @@ class CalculatorEngine @Inject constructor(
             shearDesign = shearDesign,
             detailing = detailing,
             columnLap = columnLap,
+            developmentLength = com.civileg.app.domain.calculations.column.ColumnDevelopmentLength.of(domainCode, lapDevelopment),
             columnType = when {
                 isCircular -> "CIRCULAR"
                 hasCap -> "RECTANGULAR_WITH_CAP"
@@ -1766,10 +1794,17 @@ class CalculatorEngine @Inject constructor(
             axialAssessed = axialAssessed,
             axialEccentricityMm = ecpEccentricityMm,
             axialEccentricityLimitMm = ecpEccentricityLimitMm,
-            assessmentComplete = placement.placed && codeConfirmed && momentReview.assessed,
+            assessmentComplete = placement.placed && codeConfirmed && momentReview.assessed && !swayMethodNotComputed,
             momentBasisNote = momentBasisNote,
             astRequiredMm2 = res.astRequired,
+            designMomentX = designMx,
+            designMomentY = designMy,
+            addedMomentKnM = if (addedMomentFormed) maddGoverning else null,
             codeNotes = res.codeNotes + (
+                if (swayMethodNotComputed) listOf(
+                    "ECP 203-2025 6-4-5-3 (the unbraced-frame method, Eq 6-40 and Eq 6-41) is not computed: Eq 6-41 needs the number of columns in the storey and each column's deflection (deltav = sum(delta) / n), which this page does not take. The design moment uses this member's own deflection, Eq 6-36 and Eq 6-37 - the braced-frame method of 6-4-5-2 applied to a sway column: an app assumption, so this result reads PRELIMINARY - UNVERIFIED.""
+                ) else emptyList()
+            ) + (
                 if (placement.placed)
                     "Limitation: the moment capacity is a strain-compatibility screening check on the bars at their layout positions, not a full interaction-diagram check. Treat the safe/unsafe label as a screening result."
                 else

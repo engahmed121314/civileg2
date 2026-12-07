@@ -144,9 +144,16 @@ class ECPAdvancedColumn : ColumnDesign {
             is ColumnType.Circular -> columnType.diameter
             else -> sqrt(Ag)
         }
+        // Published, not thrown away: the design moments and the 6-4-5-2 pair are what the card and the sheet read.
+        // Both stay null below when the path does not use the additional-moment method, which is the short column.
+        var secondOrderDeflectionMm: Double? = null
+        var additionalMoment: Double? = null
         val (designMomentX, designMomentY) = if (isSlender) {
-            val axisX = additionalMomentMethod(axialLoad, momentX, momentX, sectionDepth, effectiveLength)
-            val axisY = additionalMomentMethod(axialLoad, momentY, momentY, sectionWidth, effectiveLength)
+            // Table 6-7's short limit for this shape, read about each axis: 15 rectangular, 12 circular.
+            val shortLimitLambda = if (columnType is ColumnType.Circular) EcpColumnRules.shortLimitLambdaD(true)
+            else EcpColumnRules.shortLimitLambdaT(true)
+            val axisX = additionalMomentMethod(axialLoad, momentX, momentX, sectionDepth, effectiveLength, shortLimitLambda)
+            val axisY = additionalMomentMethod(axialLoad, momentY, momentY, sectionWidth, effectiveLength, shortLimitLambda)
             codeNotes.add(String.format(
                 "ECP 203-2025 6-4-5-2: lambda = H0/t about X = %.0f/%.0f = %.2f and about Y = %.0f/%.0f = %.2f; " +
                     "delta = lambda^2 t/2000 = %.1f mm and %.1f mm (6-37a, 6-37b); Madd = P delta = %.1f and %.1f kN.m (6-36)",
@@ -177,8 +184,13 @@ class ECPAdvancedColumn : ColumnDesign {
                     "مع اعتبار العزم الابتدائي حول المحور الثانوي مساوياً للصفر. هذه الصفحة تصمم العزم المُدخل حول " +
                     "محور واحد، وفحص العزم المزدوج طبقاً للبند 6-4-6 بند منفصل ولا يُحمَّل على هذا البند"
             )
+            // The governing axis, the way the SBC path publishes its factor: the larger of the two.
+            secondOrderDeflectionMm = maxOf(axisX.deflectionMm, axisY.deflectionMm)
+            additionalMoment = maxOf(axisX.additionalMoment, axisY.additionalMoment)
             axisX.designMoment to axisY.designMoment
         } else {
+            // A short column is designed for the entered first-order moment: no added moment is made and none is
+            // published as zero. The design moment is a real number here, not a default standing in for one.
             momentX to momentY
         }
         
@@ -204,6 +216,13 @@ class ECPAdvancedColumn : ColumnDesign {
         // them and not the first, so the relaxation is not applied and the limit stays Table 6-8's. The four are the
         // same four the columns page prints (CalculatorEngine.designColumn), so one rule has one wording. Nothing here
         // changes a capacity, and no screen file is touched.
+        //
+        // Published as values too, not only as notes: the card and the sheet read the same numbers and the same
+        // sentence the notes are built from, so neither can state the rule a second way.
+        var slendernessCeiling: Double? = null
+        var withinSlendernessCeiling: Boolean? = null
+        val safetyChecks = mutableListOf<SafetyCheckItem>()
+        var relaxationNote: String? = null
         if (isSlender) {
             val circular = columnType is ColumnType.Circular
             val astProvided = reinforcementResult.astProvided
@@ -218,11 +237,32 @@ class ECPAdvancedColumn : ColumnDesign {
             val lambdaX = effectiveLength / sectionDepth
             val lambdaY = effectiveLength / sectionWidth
             val tableName = if (circular) "6-9-ب" else "6-9-أ"
-            val shapeEn = if (circular) "circular section, lambda_D" else "rectangular section, lambda_t / lambda_b"
-            val shapeAr = if (circular) "مقطع دائري، λD" else "مقطع مستطيل، λt / λb"
             val aboveX = lambdaX > limit + 1e-12
             val aboveY = lambdaY > limit + 1e-12
             val inside = !aboveX && !aboveY
+            slendernessCeiling = limit
+            withinSlendernessCeiling = inside
+            // One row per definition the code gives the shape: a rectangular section is read on lambda_t and
+            // lambda_b, a circular one on lambda_D = H0/D, which is one number. The rows carry the numbers above,
+            // not a second computation.
+            if (circular) {
+                safetyChecks.add(SafetyCheckItem(
+                    name = "6-4-5-أ ceiling, circular (lambda_D = H0/D)",
+                    calculated = lambdaX, limit = limit, unit = "", isSafe = inside,
+                    codeRef = "6-4-5-أ / Table 6-8"
+                ))
+            } else {
+                safetyChecks.add(SafetyCheckItem(
+                    name = "6-4-5-أ ceiling, about X (lambda_t)",
+                    calculated = lambdaX, limit = limit, unit = "", isSafe = !aboveX,
+                    codeRef = "6-4-5-أ / Table 6-8"
+                ))
+                safetyChecks.add(SafetyCheckItem(
+                    name = "6-4-5-أ ceiling, about Y (lambda_b)",
+                    calculated = lambdaY, limit = limit, unit = "", isSafe = !aboveY,
+                    codeRef = "6-4-5-أ / Table 6-8"
+                ))
+            }
             val ratioRow = EcpColumnRules.lambdaExtension(circular, braced = true, loadRatio = loadRatio)
             val topRow = EcpColumnRules.lambdaExtension(circular, braced = true, loadRatio = 0.0)
             val topRatio = topRow?.maxLoadRatio ?: 0.50
@@ -241,20 +281,21 @@ class ECPAdvancedColumn : ColumnDesign {
             val ratioVerdictAr = if (ratioRow == null) "لا يوجد في الجدول صف عند هذه النسبة"
                 else "الجدول يسمح هناك بنحافة حتى %.0f".format(ratioRow.lambda)
 
+            // The ceiling row above states the limit and the ratios, so this note does not restate them as a
+            // sentence. It carries only what a row cannot: the braced-building assumption the limit comes from, and
+            // the arithmetic the ratios were read out of.
             codeNotes.add(
-                "ECP 203-2025 6-4-5-أ / Table 6-8: the slenderness limit is %.0f about X and %.0f about Y (%s, braced building); "
-                    .format(limit, limit, shapeEn) +
-                    "lambda = H0/t = %.0f/%.0f = %.2f about X and H0/b = %.0f/%.0f = %.2f about Y, so the column is %s."
-                        .format(effectiveLength, sectionDepth, lambdaX, effectiveLength, sectionWidth, lambdaY,
-                            if (inside) "inside the limit about both axes" else "above the limit on at least one axis") +
-                    " البند 6-4-5-أ / الجدول 6-8: حد النحافة %.0f حول X و%.0f حول Y (%s، مبنى مقيد)؛ "
-                        .format(limit, limit, shapeAr) +
-                    "λ = H0/t = %.0f/%.0f = %.2f حول X وH0/b = %.0f/%.0f = %.2f حول Y، والعمود %s."
+                "ECP 203 6-4-5-أ / Table 6-8, braced building: lambda = H0/t = %.0f/%.0f = %.2f about X and H0/b = %.0f/%.0f = %.2f about Y, read against the limit in the ceiling row, so the column is %s."
+                    .format(effectiveLength, sectionDepth, lambdaX, effectiveLength, sectionWidth, lambdaY,
+                        if (inside) "inside the limit about both axes" else "above the limit on at least one axis") +
+                    " البند 6-4-5-أ / الجدول 6-8، مبنى مقيد: λ = H0/t = %.0f/%.0f = %.2f حول X وH0/b = %.0f/%.0f = %.2f حول Y، مقروءة على الحد في صف الفحص، والعمود %s."
                         .format(effectiveLength, sectionDepth, lambdaX, effectiveLength, sectionWidth, lambdaY,
                             if (inside) "داخل الحد حول المحورين" else "أعلى من الحد في أحد المحورين على الأقل")
             )
 
-            codeNotes.add(
+            // One sentence, printed in one place: the Status card's 6-4-5-ب row reads this. It used to sit in the
+            // notes; a row that repeated it there would print the same rule twice on one page.
+            relaxationNote = (
                 "ECP 203-2025 6-4-5-ب / Table %s: the relaxation to a limit of %.0f is not applied, so the limit stays the %.0f of Table 6-8. "
                     .format(tableName, topRow?.lambda ?: limit, limit) +
                     "It needs four conditions: (1) first-order moments from external loads only - this page cannot establish where the entered moments came from, so that one is not met here; " +
@@ -308,6 +349,14 @@ class ECPAdvancedColumn : ColumnDesign {
             }
         }
 
+        if (!isSlender) {
+            // Below the Table 6-7 short limit there is no 6-4-5 ceiling to read, so the relaxation has nothing to
+            // apply to. Said here, once, so the card's row reads a value and does not invent a second wording.
+            relaxationNote =
+                "6-4-5-ب: below the Table 6-7 short limit no Table 6-8 ceiling is read, so the relaxation has nothing to apply to and its four conditions are not tested on this page. " +
+                    "البند 6-4-5-ب: تحت حد العمود القصير في الجدول 6-7 لا يُقرأ حد من الجدول 6-8، فلا شيء يطبَّق عليه الامتداد، وشروطه الأربعة لا تُختبر في هذه الصفحة."
+        }
+
         // فحص القص الاختراقي (Punching Shear Check) - للبلاطات المسطحة فقط
         val punchingResult = if (connectedSlab == ConnectedSlabType.FLAT) {
             checkPunching(columnType, axialLoad, fcu, hasCap, columnPlacement, footingDepth = 200.0)
@@ -357,6 +406,14 @@ class ECPAdvancedColumn : ColumnDesign {
 
         return AdvancedColumnResult(
             columnType = columnType,
+            slendernessCeiling = slendernessCeiling,
+            withinSlendernessCeiling = withinSlendernessCeiling,
+            safetyChecks = safetyChecks,
+            relaxationNote = relaxationNote,
+            secondOrderDeflectionMm = secondOrderDeflectionMm,
+            additionalMoment = additionalMoment,
+            designMomentX = designMomentX,
+            designMomentY = designMomentY,
             axialCapacity = axialCapacity,
             momentCapacityX = momentCapX,
             momentCapacityY = momentCapX,
@@ -514,7 +571,19 @@ class ECPAdvancedColumn : ColumnDesign {
         const val EPS_CU  = 0.003       // إنفعال الخرسانة الأقصى عند الضغط
         const val ES      = 200_000.0   // معامل مرونة الحديد (MPa)
         const val COVER   = 40.0        // الغطاء الخرساني (mm)
-        const val STIRRUP_DIA = 10.0    // قطر الكانة الافتراضي (mm)
+
+        /**
+         * Tie diameter for a column with a given largest longitudinal bar.
+         *
+         * ECP 203-2025 6-4-7 item (ح): the tie diameter is at least a quarter of the largest longitudinal bar and not
+         * less than 8 mm, so max(8, d_b / 4). The app keeps a 10 mm floor, stricter than the code's 8 mm - the same
+         * floor ECPColumn applies to the bars it designs - so nothing this page already prints moves for a bar at or
+         * below 40 mm; above that the clause governs and the tie grows.
+         *
+         * @param largestBarDia the largest longitudinal bar in the set being detailed, mm; 0.0 when the caller has
+         *   no bar set in hand, which leaves the 10 mm floor in force.
+         */
+        fun tieDia(largestBarDia: Double): Double = max(10.0, EcpColumnRules.tieMinDia(largestBarDia))
     }
 
     // ──────────────────────────────────────────────────────────────────────────────
@@ -543,11 +612,12 @@ class ECPAdvancedColumn : ColumnDesign {
         width: Double,
         depth: Double,
         totalAs: Double,
-        barConfiguration: BarConfiguration = BarConfiguration.SYMMETRIC
+        barConfiguration: BarConfiguration = BarConfiguration.SYMMETRIC,
+        largestBarDia: Double = 0.0
     ): List<InteractionDiagramPoint> {
         val h = depth
         val b = width
-        val dPrime = COVER + STIRRUP_DIA                            // mm
+        val dPrime = COVER + tieDia(largestBarDia)                   // mm
         val d = h - dPrime                                         // mm to extreme tension steel
         val fsYield = fy / GAMMA_S                                  // MPa
 
@@ -719,19 +789,25 @@ class ECPAdvancedColumn : ColumnDesign {
      * @param m1EndKnM the end moment that goes into 6-39; this page passes M2 (single curvature, app assumption)
      * @param sideMm the section side in the plane of bending, which is t of 6-37a
      * @param effectiveLengthMm H0 for the direction being designed
+     * @param shortLimitLambda the Table 6-7 short limit for this section's shape, read about THIS axis. 6-4-5-2 is a
+     *   second-order effect about a slender direction; an axis whose lambda is at or below that limit has none, so no
+     *   added moment is formed about it. Without this gate the method adds Madd about the stiff axis of a column that
+     *   is slender about the other one, which is 6-4-5-2 applied where the code does not apply it.
      */
     fun additionalMomentMethod(
         axialLoadKn: Double,
         firstOrderMomentKnM: Double,
         m1EndKnM: Double,
         sideMm: Double,
-        effectiveLengthMm: Double
+        effectiveLengthMm: Double,
+        shortLimitLambda: Double
     ): AdditionalMomentAxis {
         InputGuard.positive("sideMm", sideMm)
         InputGuard.positive("effectiveLengthMm", effectiveLengthMm)
         val lambda = effectiveLengthMm / sideMm
         val delta = lambda * lambda * sideMm / 2000.0                  // Eq 6-37a / 6-37b
-        val madd = axialLoadKn * delta / 1000.0                        // Eq 6-36, kN.m
+        val madd = if (lambda <= shortLimitLambda) 0.0                 // no second-order effect about a short direction
+        else axialLoadKn * delta / 1000.0                              // Eq 6-36, kN.m
         val m2 = firstOrderMomentKnM
         val m1 = (0.4 * m1EndKnM + 0.6 * m2).coerceAtLeast(0.4 * m2)   // Eq 6-39
         val eMin = EcpColumnRules.minEccentricity(sideMm)              // 6-4-3
@@ -872,7 +948,7 @@ class ECPAdvancedColumn : ColumnDesign {
         val axialCapacity = calculateAxialCapacityWithPhi(fcu, fy, Ag, reinforcementResult.astProvided, ALPHA_SPIRAL)
 
         // ── Moment capacity (approximate for circular) ──
-        val dEff = diameter - cover - STIRRUP_DIA
+        val dEff = diameter - cover - tieDia(reinforcementResult.barDiameter)
         val muCap = reinforcementResult.astProvided * (fy / GAMMA_S) * 0.8 * dEff / 1e6
 
         codeNotes.add(String.format("القدرة المحورية (مع α=%.2f) = %.1f kN", ALPHA_SPIRAL, axialCapacity))
@@ -1253,7 +1329,8 @@ class ECPAdvancedColumn : ColumnDesign {
         fcu: Double,
         fy: Double,
         totalAs: Double,
-        endConditions: ColumnEndConditions
+        endConditions: ColumnEndConditions,
+        largestBarDia: Double = 0.0
     ): Double {
         // ── InputGuard (ADR-010) — ECP 203 ──
         InputGuard.positive("width", width)
@@ -1269,7 +1346,7 @@ class ECPAdvancedColumn : ColumnDesign {
         val h = depth
         val Ig = b * h * h * h / 12.0
         val Ec = 4400.0 * sqrt(fcu)
-        val dPrime = COVER + STIRRUP_DIA
+        val dPrime = COVER + tieDia(largestBarDia)
         val leverArm = (h / 2.0 - dPrime).coerceAtLeast(0.0)
         val Is = totalAs * leverArm * leverArm
 

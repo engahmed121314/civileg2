@@ -128,6 +128,20 @@ object ConcreteFrameDesign {
     ): ConcreteMemberDesignResult {
         // ── InputGuard (ADR-010) ──
         InputGuard.notNull("member", member)
+        // A member the analysis returned no forces for has nothing to design against. Designing M = 0 gave a 999% shear
+        // utilization against a zero demand and four T12 bars nothing chose, so refuse it by name: no row, no verdict.
+        if (forces == null && diagram == null && envelope == null) {
+            return ConcreteMemberDesignResult(
+                memberId = member.id,
+                memberName = member.name.ifEmpty { "عضو ${member.id}" },
+                memberType = member.memberType,
+                section = member.concreteSection ?: ConcreteSectionProps(0.0, 0.0, cover = 0.0),
+                maxMoment = 0.0,
+                maxShear = 0.0,
+                axialForce = 0.0,
+                unassessed = "member ${member.id}: the analysis returned no forces for it, so no beam design runs"
+            )
+        }
         val p = CodeProvisions.forCode(code)
         // A concrete member without a section has nothing to design against: refuse it instead of inventing a default section.
         val section = InputGuard.notNull("concreteSection", member.concreteSection)

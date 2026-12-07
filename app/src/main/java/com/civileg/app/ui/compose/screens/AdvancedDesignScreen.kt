@@ -1,7 +1,11 @@
 package com.civileg.app.ui.compose.screens
 
 import com.civileg.app.ui.responsive.dimens
+import com.civileg.app.ui.compose.components.drawings.designMomentLabel
+import com.civileg.app.ui.compose.components.drawings.ecpSecondOrderValueRows
+import com.civileg.app.ui.compose.components.drawings.secondOrderStatusRow
 import androidx.compose.material3.minimumInteractiveComponentSize
+import kotlinx.coroutines.launch
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.toggleable
 import com.civileg.app.ui.components.AppButton
@@ -54,6 +58,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -1049,20 +1054,35 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
         item {
             ResultCard("\u2066Status / \u2067الحالة\u2069\u2069") {
                 ResultRow("Overall", "\u2066PRELIMINARY - NOT FULLY CHECKED / \u2067نتيجة أولية: لم يكتمل التحقق\u2069\u2069", bold = true)
-                ResultRow("Reinforcement check", if (r.reinforcementResult.isSafe) "\u2066Passes engine check / \u2067يجتاز فحص المحرك\u2069\u2069" else "\u2066Fails engine check / \u2067لا يجتاز فحص المحرك\u2069\u2069")
-                val secondOrderDelta = r.secondOrderDelta
-                if (secondOrderDelta != null || !r.secondOrderStable) {
-                    ResultRow(
-                        "Second-order moment (6.2.6)",
-                        when {
-                            !r.secondOrderStable -> "\u2066Design stops: Pu is not below 0.75 Pc, so no finite magnification factor exists and no capacity is shown / \u2067يتوقف التصميم: Pu ليس أقل من 0.75 Pc، فلا يوجد معامل تضخيم منته ولا قدرة تُعرض\u2069\u2069"
-                            r.secondOrderOk -> "\u2066delta = %.2f, not above the 1.4 limit / \u2067معامل التضخيم %.2f لا يزيد عن حد 1.4\u2069\u2069".format(secondOrderDelta, secondOrderDelta)
-                            else -> "\u2066delta = %.2f is above the 1.4 limit: fails / \u2067معامل التضخيم %.2f يزيد عن حد 1.4: لا يجتاز\u2069\u2069".format(secondOrderDelta, secondOrderDelta)
-                        },
-                        bold = true
-                    )
+                if (form.colCode == DesignCode.ECP) {
+                    // What this page does not check, one line each, so a reader sees a list of four and not a mood.
+                    // The 6-4-5-ب line prints the engine's own sentence: one wording for that rule, and this is the
+                    // only place on the page that says it.
+                    r.relaxationNote?.let { ResultRow("6-4-5-ب", it) }
+                    ResultRow("Lap length", "\u2066No lap is checked on this page / \u2067لا يُفحص التراكب في هذه الصفحة\u2069\u2069")
+                    ResultRow("Effective length", "\u2066H0 is the unsupported length entered, not a computed effective length / \u2067H0 هو الطول غير المدعوم المُدخل، وليس طولاً فعّالاً محسوباً\u2069\u2069")
+                    ResultRow("Moment capacity", "\u2066The capacity is the K-method value, not validated against the actual bar positions / \u2067القدرة قيمة بطريقة K ولم تُراجع على مواضع الأسياخ الفعلية\u2069\u2069")
                 }
-                ResultRow("Note", "\u2066Moment capacity is not validated for the actual bar positions / \u2067لم تُراجع قدرة العزم على مواضع الأسياخ الفعلية\u2069\u2069")
+                ResultRow("Reinforcement check", if (r.reinforcementResult.isSafe) "\u2066Passes engine check / \u2067يجتاز فحص المحرك\u2069\u2069" else "\u2066Fails engine check / \u2067لا يجتاز فحص المحرك\u2069\u2069")
+                // Per code, from one pure function: ECP states the additional-moment method and says so when it
+                // does not apply, SBC and ACI state the magnification factor. A branch written here could fall
+                // through to another code's wording; this cannot, and the test feeds each code once.
+                secondOrderStatusRow(
+                    code = form.colCode,
+                    slender = r.isSlender,
+                    delta = r.secondOrderDelta,
+                    ok = r.secondOrderOk,
+                    stable = r.secondOrderStable,
+                    deflectionMm = r.secondOrderDeflectionMm,
+                    addedMoment = r.additionalMoment,
+                    designMomentX = r.designMomentX,
+                    designMomentY = r.designMomentY
+                )?.let { row -> ResultRow(row.label, row.value, bold = true) }
+                // Kept for SBC and ACI. On ECP the Status card carries this in its own row, so printing it here
+                // as well would state it twice on one page.
+                if (form.colCode != DesignCode.ECP) {
+                    ResultRow("Note", "\u2066Moment capacity is not validated for the actual bar positions / \u2067لم تُراجع قدرة العزم على مواضع الأسياخ الفعلية\u2069\u2069")
+                }
             }
         }
         if (r.secondOrderStable) {
@@ -1080,8 +1100,12 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
                 ResultRow("Slenderness ratio", "%.1f".format(r.slendernessRatio), bold = true)
                 ResultRow("Slender?", if (r.isSlender) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
                 r.secondOrderDelta?.let { ResultRow("Magnification factor delta (6.6.4.5.2)", "%.3f".format(it)) }
-                r.designMomentX?.let { ResultRow("Design moment X = delta x M2", "%.1f kN.m".format(it), bold = true) }
-                r.designMomentY?.let { ResultRow("Design moment Y = delta x M2", "%.1f kN.m".format(it), bold = true) }
+                // ECP's pair as rows, on a slender column only: delta of 6-37a/b and Madd of 6-36. The design moment
+                // rows below carry the per-code label, so a short column is never labelled with 6-38.
+                ecpSecondOrderValueRows(r.isSlender, r.secondOrderDeflectionMm, r.additionalMoment)
+                    .forEach { row -> ResultRow(row.label, row.value) }
+                r.designMomentX?.let { ResultRow(designMomentLabel(form.colCode, "X", r.additionalMoment), "%.1f kN.m".format(it), bold = true) }
+                r.designMomentY?.let { ResultRow(designMomentLabel(form.colCode, "Y", r.additionalMoment), "%.1f kN.m".format(it), bold = true) }
             }
         }
         item {
@@ -1107,7 +1131,112 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
                 }
             }
         }
+        if (r.punchingCheck == null) {
+            // A card that disappears reads as a page that forgot the check, so the page says there is none and why.
+            item {
+                ResultCard("\u2066Punching shear / \u2067القص الاختراقي\u2069\u2069") {
+                    ResultRow("Not checked", "\u2066This page reads punching shear (4-2-2-3) only for a column on a flat slab, and this column's connection is not a flat slab, so no punching check is made here / \u2067تقرأ هذه الصفحة القص الاختراقي (4-2-2-3) فقط لعمود على بلاطة مسطحة، ووصلة هذا العمود ليست بلاطة مسطحة، فلا يُجرى فحص اختراق هنا\u2069\u2069", bold = true)
+                }
+            }
+        }
+        if (r.safetyChecks.isNotEmpty()) {
+            // The 6-4-5 ceiling as check rows: name, calculated, limit, pass, and the red mark when the column is
+            // refused. The refusal itself is already a warning, so no second sentence is added here.
+            item {
+                ChecksCard(r.safetyChecks.map { UiCheck(it.name, it.calculated, it.limit, it.unit, it.isSafe) })
+            }
+        }
         item { NotesCard(r.warnings, r.codeNotes) }
+        if (form.colCode == DesignCode.ECP) {
+            // The sheet for this page, through the same export path the seismic screen uses. The rows are the ones
+            // the card above prints, from the same summary the drawing layer would render. The 6-4-5-b relaxation
+            // stays a sentence in the results block: it is a permission this page cannot establish, so it is never
+            // written as a value against a limit.
+            item {
+                val context = androidx.compose.ui.platform.LocalContext.current
+                val scope = rememberCoroutineScope()
+                var exporting by remember { mutableStateOf(false) }
+                Button(
+                    onClick = {
+                        if (!exporting) {
+                            exporting = true
+                            scope.launch {
+                                try {
+                                    val summary = com.civileg.app.ui.compose.components.drawings
+                                        .advancedColumnDrawingSummary(r)
+                                    val drawing = try {
+                                        com.civileg.app.shared.reporting.PdfDrawingGenerator.generateColumnDrawing(
+                                            columnWidth = form.colWidth.toDoubleOrNull() ?: 0.0,
+                                            columnDepth = form.colDepth.toDoubleOrNull() ?: 0.0,
+                                            columnHeight = (form.colLength.toDoubleOrNull() ?: 0.0) * 1000.0,
+                                            numBars = r.reinforcementResult.numberOfBars,
+                                            barDia = r.reinforcementResult.barDiameter,
+                                            tieDia = r.reinforcementResult.tiesDiameter,
+                                            tieSpacing = r.reinforcementResult.tiesSpacing,
+                                            isSpiral = r.columnType is ColumnType.Circular,
+                                            sectionType = if (r.columnType is ColumnType.Circular) "Circular" else "Rectangular"
+                                        )
+                                    } catch (e: Exception) {
+                                        null
+                                    }
+                                    val path = com.civileg.app.utils.PdfExportHelper.exportDesignReportAsync(
+                                        context = context,
+                                        title = "Advanced Column Design",
+                                        subtitle = "ECP 203: ${r.columnType.displayName}",
+                                        designType = "Column Design - ECP 203",
+                                        inputs = linkedMapOf(
+                                            "Section" to "${form.colWidth} x ${form.colDepth} mm",
+                                            "Length" to "${form.colLength} m",
+                                            "fcu" to "${form.colFcu} MPa",
+                                            "fy" to "${form.colFy} MPa",
+                                            "Pu" to "${form.colAxial} kN",
+                                            "Mx" to "${form.colMx} kN.m",
+                                            "My" to "${form.colMy} kN.m",
+                                            "Top end" to form.colTop.displayName,
+                                            "Bottom end" to form.colBottom.displayName,
+                                            "Position" to form.colPosition.name
+                                        ),
+                                        results = linkedMapOf(
+                                            "Axial capacity" to "%.0f kN".format(r.axialCapacity),
+                                            "Moment capacity X" to "%.1f kN.m".format(r.momentCapacityX),
+                                            "Moment capacity Y" to "%.1f kN.m".format(r.momentCapacityY),
+                                            "Slenderness ratio" to "%.1f".format(r.slendernessRatio),
+                                            "Slender" to if (r.isSlender) "Yes" else "No",
+                                            "Table 6-8 ceiling" to (r.slendernessCeiling?.let { "%.1f".format(it) }
+                                                ?: "not read: below the Table 6-7 short limit"),
+                                            "Reinforcement" to "${r.reinforcementResult.numberOfBars} T${r.reinforcementResult.barDiameter.toInt()}",
+                                            "Ties" to "T${r.reinforcementResult.tiesDiameter.toInt()} @ ${r.reinforcementResult.tiesSpacing.toInt()} mm",
+                                            "ECP 6-4-5-b" to (r.relaxationNote ?: "")
+                                        ),
+                                        safetyChecks = summary.safetyChecks,
+                                        isSafe = summary.isSafe,
+                                        drawingBitmap = drawing,
+                                        fileName = "Column_Report_${System.currentTimeMillis()}",
+                                        assessmentPending = false
+                                    )
+                                    if (path == null) {
+                                        android.widget.Toast.makeText(
+                                            context,
+                                            "\u2066The report could not be generated / \u2067تعذر إنشاء التقرير\u2069\u2069",
+                                            android.widget.Toast.LENGTH_LONG
+                                        ).show()
+                                    }
+                                } finally {
+                                    exporting = false
+                                }
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !exporting
+                ) {
+                    AppText(
+                        if (exporting) "\u2066Generating the report... / \u2067جارٍ إنشاء التقرير\u2069\u2069"
+                        else "\u2066Export PDF / \u2067تصدير PDF\u2069\u2069"
+                    )
+                }
+            }
+        }
     }
 }
 

@@ -863,13 +863,22 @@ private fun ColumnResultCard(result: CalculatorEngine.ColumnResult) {
                 // composable lambda, so a stringResource inside it would not compile.
                 val bracingLabel = stringResource(R.string.column_slenderness_missing_bracing)
                 val endConditionLabel = stringResource(R.string.column_slenderness_missing_end_condition)
-                val text = inputs.describe(
-                    keys = keys,
-                    label = { if (it == inputs.KEY_BRACING) bracingLabel else endConditionLabel },
-                    joiner = stringResource(R.string.column_slenderness_missing_join),
-                    prefix = stringResource(R.string.column_slenderness_missing_prefix),
-                    suffix = stringResource(R.string.column_slenderness_missing_suffix)
-                ).ifBlank { stringResource(R.string.column_slenderness_not_assessed) }
+                // The row states the fact: which input the check needs and did not get. No prefix and no state
+                // word - a state word tells the engineer nothing to enter, and the row exists to tell them.
+                val joiner = stringResource(R.string.column_slenderness_missing_join)
+                val text = if (keys.isEmpty()) {
+                    // The engine clears slendernessAssessed only when an input is missing, so this branch should be
+                    // unreachable. If it is reached, the row names both inputs rather than a state.
+                    listOf(bracingLabel, endConditionLabel).joinToString(joiner)
+                } else {
+                    inputs.describe(
+                        keys = keys,
+                        label = { if (it == inputs.KEY_BRACING) bracingLabel else endConditionLabel },
+                        joiner = joiner,
+                        prefix = "",
+                        suffix = stringResource(R.string.column_slenderness_missing_suffix)
+                    )
+                }
                 ResultDataRow(stringResource(R.string.column_slenderness), text)
             } else {
                 // The band is the classifier's own word - Short, Slender or NotPermitted - resolved through a string, not a
@@ -883,6 +892,21 @@ private fun ColumnResultCard(result: CalculatorEngine.ColumnResult) {
                     null -> if (result.isSlender) stringResource(R.string.column_slender_tag) else stringResource(R.string.column_short_tag)
                 }
                 ResultDataRow(stringResource(R.string.column_slenderness), "${String.format("%.1f", result.slenderness)} ($band)")
+            }
+            // What the steel was designed for, read from the result and recomputed nowhere: the design moment the
+            // engine used on each axis and the added moment that entered the governing one (ECP 203-2025 6-4-5-2,
+            // Eq 6-36). Both are null when no second-order moment was formed - a short column shows no row.
+            if (result.designMomentX != null || result.designMomentY != null || result.addedMomentKnM != null) {
+                val fmt = java.util.Locale.US
+                result.designMomentX?.let {
+                    ResultDataRow(stringResource(R.string.column_design_moment_x), "${String.format(fmt, "%.1f", it)} kN.m")
+                }
+                result.designMomentY?.let {
+                    ResultDataRow(stringResource(R.string.column_design_moment_y), "${String.format(fmt, "%.1f", it)} kN.m")
+                }
+                result.addedMomentKnM?.let {
+                    ResultDataRow(stringResource(R.string.column_added_moment), "${String.format(fmt, "%.1f", it)} kN.m")
+                }
             }
             if (result.inclinationDeg > 0.0) {
                 ResultDataRow(stringResource(R.string.column_inclination_row), "${String.format("%.2f", result.inclinationDeg)}\u00B0")

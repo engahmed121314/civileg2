@@ -115,7 +115,25 @@ data class AdvancedColumnResult(
     val secondOrderOk: Boolean = true,
     val secondOrderStable: Boolean = true,
     val designMomentX: Double? = null,
-    val designMomentY: Double? = null
+    val designMomentY: Double? = null,
+    /**
+     * The 6-4-5 slenderness ceiling as values, ECP only: the limit the column was read against (Table 6-8's, since
+     * this page applies no relaxation), whether the column is inside it about every axis the code reads, the rows
+     * the card prints, and the one sentence the card's 6-4-5-ب line reads. Null or empty on a code that has no such
+     * ceiling, and null rather than a zero standing in for a limit.
+     */
+    val slendernessCeiling: Double? = null,
+    val withinSlendernessCeiling: Boolean? = null,
+    val safetyChecks: List<SafetyCheckItem> = emptyList(),
+    val relaxationNote: String? = null,
+    /**
+     * The ECP 6-4-5-2 pair, published rather than thrown away: [secondOrderDeflectionMm] is delta of 6-37a/b in
+     * millimetres, [additionalMoment] is Madd = Pu x delta of 6-36 in kN.m, both for the governing axis. Null on a
+     * short column, where no added moment is made, and null on a code whose path reports the magnification factor
+     * instead - these are not SBC's delta, which is a factor and lives in [secondOrderDelta].
+     */
+    val secondOrderDeflectionMm: Double? = null,
+    val additionalMoment: Double? = null
 ) : Parcelable
 
 /**

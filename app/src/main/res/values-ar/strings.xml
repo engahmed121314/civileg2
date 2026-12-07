@@ -1351,7 +1351,8 @@
     <string name="rebar_fcu_label">مقاومة الخرسانة fcu (MPa)</string>
     <string name="rebar_excess_ratio">نسبة الزيادة</string>
     <string name="rebar_top_bar">سيخ علوي؟</string>
-    <string name="rebar_confined">محزم؟</string>
+        <string name="rebar_flexural_member">عنصر معرض لعزوم انحناء (تخفيض 4-2-5-1 (ز))</string>
+<string name="rebar_spacing_cover_met">التباعد والغطاء محققان (جدول 25.4.2.2)</string>
     <string name="rebar_dev_len_res">نتيجة Ld</string>
     <string name="rebar_basic_ld">Ld الأساسي</string>
     <string name="rebar_modified_ld">Ld المعدل</string>
@@ -1453,6 +1454,7 @@
     <string name="frame_result_concrete_design">تصميم الخرسانة</string>
     <string name="frame_result_steel_design">تصميم المنشآت المعدنية</string>
     <string name="frame_node_displacements">إزاحات العقد</string>
+    <string name="frame_reactions_left_out">%1$d من المساند رد فعلها 0.01 كيلونيوتن أو أقل وغير مدرجة هنا.</string>
     <string name="frame_reactions">ردود أفعال الركائز</string>
     <string name="frame_internal_forces">القوى الداخلية</string>
     <string name="frame_load_nodal_title">إضافة حمولة عقدية</string>
@@ -2653,6 +2655,10 @@
     <string name="column_moment_my">العزم My (kN.m)</string>
     <string name="column_applied_pu">الحمل المحوري المطبق Pu</string>
     <string name="column_axial_capacity">قدرة التحمل المحورية</string>
+    <string name="column_design_moment_x">عزم التصميم حول X (6-38، بعد إضافة 6-4-5-2)</string>
+    <string name="column_design_moment_y">عزم التصميم حول Y (6-38، بعد إضافة 6-4-5-2)</string>
+    <string name="column_added_moment">العزم المضاف Madd = Pu × delta (6-36)</string>
+    <string name="note_col_sway_method">البند 6-4-5-3 (طريقة الإطار غير المقيد جانبياً، المعادلتان 6-40 و 6-41) غير محسوب: المعادلة 6-41 تحتاج عدد أعمدة الطابق وانبعاج كل عمود (δav = Σδ / n)، وهذه الصفحة لا تأخذهما. العزم التصميمي يستخدم انبعاج هذا العمود وحده، المعادلتان 6-36 و 6-37 - طريقة الإطار المقيد 6-4-5-2 مطبقة على عمود متحرك جانبياً: فرض من التطبيق، ولذلك هذه النتيجة تُعرض PRELIMINARY - UNVERIFIED.</string>
     <string name="column_slenderness">النحافة</string>
     <string name="column_slender_tag">نحيف</string>
     <string name="column_short_tag">قصير</string>
