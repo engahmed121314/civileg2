@@ -1,7 +1,9 @@
 package com.civileg.app.domain.calculations.posttensioned
 
 import com.civileg.app.domain.calculations.aci.ACIPostTensioned
+import com.civileg.app.domain.calculations.base.posttensioned.ACI_PT_PARAMS
 import com.civileg.app.domain.calculations.base.posttensioned.ECP_PT_PARAMS
+import com.civileg.app.domain.calculations.base.posttensioned.SBC_PT_PARAMS
 import com.civileg.app.domain.calculations.base.posttensioned.PTDesignEngine
 import com.civileg.app.domain.calculations.base.posttensioned.PTExposureClass
 import com.civileg.app.domain.calculations.base.posttensioned.PTSupportType
@@ -603,5 +605,22 @@ class PostTensionedTest {
             // ...and no other line of its notes is promoted by matching text.
             assertTrue(result.warnings.filter { it in notes }.all { it in own })
         }
+    }
+
+    @Test
+    fun `SBC post-tensioned demand is Table 5.3.1's pair, not ACI's`() {
+        // SBC 304 Table 5.3.1 Eq (5.3.1b): 1.4D + 1.7L, with no roof live or rain term on this page. Footnote 1's
+        // 1.2D + 1.6L needs a special inspection professional the page records nothing about, so it is not offered.
+        assertEquals(1.40, SBC_PT_PARAMS.deadFactor, 1e-9)
+        assertEquals(1.70, SBC_PT_PARAMS.liveFactor, 1e-9)
+        // ACI keeps its own pair: the two rows differ on the factors, not on the text they share.
+        assertEquals(1.20, ACI_PT_PARAMS.deadFactor, 1e-9)
+        assertEquals(1.60, ACI_PT_PARAMS.liveFactor, 1e-9)
+        // 6 m strip, D = 6, L = 3 kN/m2: mDead = 6*36/8 = 27.0 and mLive = 3*36/8 = 13.5 kN.m/m, so the demand
+        // the engine compares phiMn against (muReq = deadFactor*mDead + liveFactor*mLive) is 60.75, not 54.0.
+        val mDead = 6.0 * 36.0 / 8.0
+        val mLive = 3.0 * 36.0 / 8.0
+        assertEquals(60.75, SBC_PT_PARAMS.deadFactor * mDead + SBC_PT_PARAMS.liveFactor * mLive, 1e-9)
+        assertEquals(54.0, ACI_PT_PARAMS.deadFactor * mDead + ACI_PT_PARAMS.liveFactor * mLive, 1e-9)
     }
 }
