@@ -839,7 +839,7 @@ private fun DrawScope.drawCutawayReinforcement(
         )
     }
 
-    // --- Mark 4: bent-up bars, drawn from the result and nowhere else ---
+    // --- Mark 5: bent-up bars, drawn from the result and nowhere else ---
     if (bentUp != null && bentUp.status == com.civileg.app.domain.calculations.beam.BeamBentUpBars.Status.DESIGNED &&
         bentUp.bentBars.isNotEmpty() && bentUp.ends != com.civileg.app.domain.calculations.beam.BeamBentUpBars.BentEnds.NONE
     ) {
@@ -866,10 +866,31 @@ private fun DrawScope.drawCutawayReinforcement(
                 style = Stroke(width = bentRadius * 1.6f, cap = StrokeCap.Round, join = StrokeJoin.Round)
             )
         }
+        // The label carries the same stirrup-basis clause the DXF sheet prints, gated on the engine's own
+        // flag and not on the presence of the bars: a design can place bars and keep the full-demand spacing,
+        // and then the bars are extra steel. Same words as ElementDxfDrawings.beamSheet, so the sheet and the
+        // screen cannot describe one member differently.
+        val bentLabel = "5 Ø${bentUp.barDiaMm.toInt()} @ ${bentUp.angleDeg.toInt()}°"
+        val bentClause = if (bentUp.stirrupsReduced) "(CODE RULES; STIRRUPS SIZED FOR THE REMAINDER AFTER Vb)"
+                         else "(CODE RULES; STIRRUPS AT THE FULL DEMAND, THE BENT BARS ARE EXTRA SHEAR STEEL)"
+        val bentLabelX = xAt(bentUp.bentBars.first().midDepthMm) - 20f
+        val bentLabelY = beamBottom + 100f
         drawTextAnnotated(
-            text = "5 Ø${bentUp.barDiaMm.toInt()} @ ${bentUp.angleDeg.toInt()}°",
-            x = xAt(bentUp.bentBars.first().midDepthMm) - 20f, y = beamBottom + 100f,
+            text = bentLabel,
+            x = bentLabelX, y = bentLabelY,
             color = RebarBlue, size = 20f
+        )
+        // The clause follows the label on the same baseline at a smaller size, so the pair still fits the
+        // sheet. The label's width is measured with the typeface drawTextAnnotated uses for a Latin run.
+        val bentLabelW = android.graphics.Paint().apply {
+            textSize = 20f
+            typeface = android.graphics.Typeface.SANS_SERIF
+            isAntiAlias = true
+        }.measureText(bentLabel)
+        drawTextAnnotated(
+            text = bentClause,
+            x = bentLabelX + bentLabelW + 10f, y = bentLabelY,
+            color = RebarBlue, size = 15f
         )
     }
 }
