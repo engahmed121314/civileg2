@@ -412,14 +412,18 @@ item {
                             }
                             Spacer(modifier = Modifier.height(10.dp))
                         }
-                        // The governing utilisation is shown whether or not the verdict is complete: the notice
-                        // above says what is not assessed, this card says which check governs and by how much, and
-                        // it is the same value and the same basis the report prints.
-                        SafetyStatusCard(
-                            utilizationRatio = res.utilizationRatio, isSafe = res.isSafe,
-                            basis = res.utilizationBasis,
-                            title = "${stringResource(R.string.home_flat_slab)} — ${panelType.displayName}"
-                        )
+                        // A result that carries a reason has no governing ratio to draw. The notice above says
+                        // which check did not run; a gauge beside it would print a percentage the reader takes as
+                        // the verdict on a result the engine declined to score. So the gauge is drawn only for a
+                        // result the engine assessed. A warning on an assessed result keeps its gauge - the reason
+                        // field is the not-assessed signal, and nothing else on this page sets it.
+                        if (res.notAssessedReason == null) {
+                            SafetyStatusCard(
+                                utilizationRatio = res.utilizationRatio, isSafe = res.isSafe,
+                                basis = res.utilizationBasis,
+                                title = "${stringResource(R.string.home_flat_slab)} — ${panelType.displayName}"
+                            )
+                        }
                     }
 
                     // Calculation Steps

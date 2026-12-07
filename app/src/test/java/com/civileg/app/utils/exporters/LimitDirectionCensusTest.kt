@@ -47,7 +47,7 @@ class LimitDirectionCensusTest {
         "domain/calculations/sbc/SBCRetainingWall.kt" to 2,
         "domain/calculations/sbc/SBCStaircase.kt" to 2,
         "domain/calculations/sbc/SBCTank.kt" to 3,
-        "domain/calculations/utils/CalculatorEngine.kt" to 11,
+        "domain/calculations/utils/CalculatorEngine.kt" to 12,
         "utils/QualityControlEngine.kt" to 14,
         "utils/QualityControlEngineNew.kt" to 53,
         "viewmodel/RaftFoundationViewModel.kt" to 2,

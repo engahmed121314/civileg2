@@ -252,9 +252,12 @@ class FlatSlabViewModel @Inject constructor(
                     // Same label as the on-screen gauge and the same value the engine computed once; the engine's own
                     // basis phrase follows verbatim, so the report cannot print a "utilisation" that divides
                     // something else, nor call a check governing when another check was not assessed.
+                ) + (if (res.notAssessedReason == null) mapOf(
                     "Utilization Ratio" to "${(res.utilizationRatio * 100).toInt()}%" +
                         (res.utilizationBasis?.let { " ($it)" } ?: "")
-                )
+                ) else emptyMap())
+                // A result the engine declined to score carries no governing ratio, so the report omits the row
+                // rather than print a percentage the page does not show.
 
                 val safetyChecks = res.safetyChecks.map {
                     GenericSafetyCheck(

@@ -81,7 +81,12 @@ class FlatSlabSampleUiTest {
      */
     private fun utilisationMatches(name: String, screenDump: String, pdf: String) {
         val gauge = gaugePercent(screenDump)
-        val reasonShown = screenDump.lineSequence().any { it.trim().startsWith("Not assessed") }
+        // The engine's reason is bilingual: "Not assessed: ..." in English, "غير مُقيَّم: ..." in Arabic. Reading
+        // only the English prefix would report every Arabic run as "neither a gauge nor a reason".
+        val reasonShown = screenDump.lineSequence().any {
+            val l = it.trim()
+            l.startsWith("Not assessed") || l.contains("غير مُقيَّم")
+        }
         val reported = reportPercent(pdf)
         if (gauge == null) {
             if (!reasonShown) {
@@ -112,16 +117,26 @@ class FlatSlabSampleUiTest {
     /**
      * The gauge's own percentage as printed ("99.3%"), or null when the page drew no gauge.
      *
-     * The gauge prints its percentage and, under it, its "Utilization Ratio" label. A dump records each text node on
-     * its own line, so the gauge is the line that is a bare percentage; a merged semantics tree would put the two on
-     * one line, which the second pattern accepts. Nothing else on this page starts with a percentage.
+     * The dump is one entry per text node, not one line per drawn row: SampleKit.allTexts reads each node's Text
+     * list and joins the entries with newlines, so the gauge arrives as two entries - the number, then its
+     * "Utilization Ratio" label - even though SafetyStatusCard draws them as one unit inside the ring. Assuming one
+     * merged line is what failed on CI: the label was there, the number was on the entry before it, and the matcher
+     * found neither.
+     *
+     * So the label is the anchor that proves a gauge is on the page, and the number is the bare percentage entry
+     * drawn beside it. The label is the part that matters for correctness: nothing else on this page carries it, so
+     * the punching row's "U (governing) = 80%" cannot be read as the gauge.
      */
     private fun gaugePercent(dump: String): String? {
-        val line = dump.lineSequence().map { it.trim() }.firstOrNull {
-            Regex("^[0-9]+(?:\\.[0-9]+)?%$").matches(it) ||
-                Regex("^[0-9]+(?:\\.[0-9]+)?%\\s+Utilization").containsMatchIn(it)
-        } ?: return null
-        return Regex("^[0-9]+(?:\\.[0-9]+)?%").find(line)?.value
+        val lines = dump.lineSequence().map { it.trim() }.toList()
+        val bare = Regex("^[0-9]+(?:\\.[0-9]+)?%$")
+        val labelAt = lines.indexOfFirst { it.contains("Utilization Ratio") }
+        if (labelAt < 0) return null
+        // The number is drawn above its label, so it is the nearest bare percentage entry within a few of them.
+        for (i in labelAt - 1 downTo maxOf(0, labelAt - 3)) {
+            if (bare.matches(lines[i])) return lines[i]
+        }
+        return null
     }
 
     /**
