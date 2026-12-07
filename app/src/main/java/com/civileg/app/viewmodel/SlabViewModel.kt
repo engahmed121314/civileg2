@@ -19,6 +19,8 @@ import android.graphics.Bitmap
 import com.civileg.app.domain.entities.GenericSafetyCheck
 import com.civileg.app.domain.calculations.InputGuard
 import javax.inject.Inject
+import com.civileg.app.ui.compose.components.drawings.SteelBasis
+import com.civileg.app.ui.compose.components.drawings.ConcreteBasis
 
 @HiltViewModel
 class SlabViewModel @Inject constructor(
@@ -310,8 +312,8 @@ class SlabViewModel @Inject constructor(
                     "Min Thickness" to "${String.format("%.0f", res.minThickness)} mm",
                     "Punching Safe" to if (res.punchingSafe) "PASS" else "FAIL",
                     "Utilization" to com.civileg.app.utils.DesignNumberFormat.percent(res.utilizationRatio),
-                    "Concrete Volume" to "${String.format("%.2f", res.concreteVolume)} m³",
-                    "Steel Weight" to "${String.format("%.1f", res.steelWeight)} kg"
+                    "Concrete Volume" to "${String.format("%.2f", res.concreteVolume)} m³ " + ConcreteBasis.TAKE_OFF.token,
+                    "Steel Weight" to "${String.format("%.1f", res.steelWeight)} kg " + SteelBasis.TAKE_OFF.token
                 )
                 if (res.punchingStressAtDrop > 0.0) {
                     resultsMap["Punching Stress at Drop"] = "${String.format("%.2f", res.punchingStressAtDrop)} MPa"

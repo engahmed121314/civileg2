@@ -19,6 +19,7 @@ import android.graphics.Bitmap
 import com.civileg.app.domain.entities.GenericSafetyCheck
 import com.civileg.app.domain.calculations.InputGuard
 import javax.inject.Inject
+import com.civileg.app.ui.compose.components.drawings.ConcreteBasis
 
 @HiltViewModel
 class RetainingWallViewModel @Inject constructor(
@@ -260,7 +261,7 @@ class RetainingWallViewModel @Inject constructor(
                         "Min Bearing Pressure" to "${String.format("%.1f", currentResult.minBearingPressure)} kPa",
                         "Bearing FS" to String.format("%.2f", currentResult.bearingFS),
                         "Utilization (governing check, demand / capacity)" to String.format("%.2f", currentResult.utilizationRatio),
-                        "Concrete Volume" to "${String.format("%.3f", currentResult.concreteVolume)} m³",
+                        "Concrete Volume" to "${String.format("%.3f", currentResult.concreteVolume)} m³ " + ConcreteBasis.TAKE_OFF.token,
                         (if (scheduleSteelKg != null) "Steel Weight (designed bars, bar schedule, whole $wallLengthM m wall)" else "Steel Weight (designed stem main bars, per m run)") to
                             "${String.format(if (scheduleSteelKg != null) "%.2f" else "%.1f", scheduleSteelKg ?: currentResult.steelWeight)} kg"
                     )

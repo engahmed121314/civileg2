@@ -16,6 +16,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.civileg.app.ui.compose.components.drawings.ConcreteBasis
 
 @HiltViewModel
 class FlatSlabViewModel @Inject constructor(
@@ -248,7 +249,7 @@ class FlatSlabViewModel @Inject constructor(
                     "Punching Vu" to "${"%.1f".format(res.punchingShearVu)} kN",
                     "Punching Vc (concrete only)" to "${"%.1f".format(res.punchingShearVc)} kN",
                     "Deflection" to "${"%.2f".format(res.deflection)} mm",
-                    "Concrete Vol" to "${"%.3f".format(res.concreteVolumePerPanel)} m³",
+                    "Concrete Vol" to "${"%.3f".format(res.concreteVolumePerPanel)} m³ " + ConcreteBasis.PER_PANEL.token,
                     "Steel Wt (upper bound)" to "${"%.1f".format(res.steelWeightPerPanel)} kg",
                     // Same label as the on-screen gauge and the same value the engine computed once; the engine's own
                     // basis phrase follows verbatim, so the report cannot print a "utilisation" that divides

@@ -21,6 +21,8 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import java.io.File
 import javax.inject.Inject
+import com.civileg.app.ui.compose.components.drawings.SteelBasis
+import com.civileg.app.ui.compose.components.drawings.ConcreteBasis
 
 data class CombinedFootingUiState(
     // Column loads
@@ -228,8 +230,8 @@ class CombinedFootingViewModel @Inject constructor(
                         "One-Way Shear" to if (ecpRes.oneWayShearSafe) "PASS" else "FAIL",
                         "Punching Col 1" to if (ecpRes.punchingCol1Safe) "PASS" else "FAIL",
                         "Punching Col 2" to if (ecpRes.punchingCol2Safe) "PASS" else "FAIL",
-                        "Concrete Volume" to "${"%.2f".format(ecpRes.concreteVolume)} m³",
-                        "Steel Weight" to "${"%.1f".format(ecpRes.steelWeight)} kg",
+                        "Concrete Volume" to "${"%.2f".format(ecpRes.concreteVolume)} m³ " + ConcreteBasis.TAKE_OFF.token,
+                        "Steel Weight" to "${"%.1f".format(ecpRes.steelWeight)} kg " + SteelBasis.TAKE_OFF.token,
                         "Is Safe" to if (ecpRes.isSafe) "YES" else "NO"
                     ) + (if (ecpRes.assessmentIncomplete.isNotEmpty()) mapOf("Not assessed" to ecpRes.assessmentIncomplete.joinToString("; ")) else emptyMap())
                 } else {
