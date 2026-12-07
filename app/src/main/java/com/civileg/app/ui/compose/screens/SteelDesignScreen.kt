@@ -1244,7 +1244,10 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
             }
 
             // The member drawing is not called for a refused member: the guard is here, once, and the composable stays as it is.
-            if (res.refusal == null) item {
+            // Nor is it called before a length exists. The drawing used to fall back to 3 m, so a blank
+            // length field drew a member nobody had described, and the PDF carried the same 3 m.
+            val drawingLengthMm = length.trim().toDoubleOrNull()?.takeIf { it > 0.0 }?.times(1000.0)
+            if (res.refusal == null && drawingLengthMm != null) item {
                 AppInteractiveDrawingScreen(
                     title = stringResource(R.string.steel_section_drawing),
                     subtitle = stringResource(R.string.steel_member_detail),
@@ -1267,7 +1270,7 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
                             flangeWidth = res.sectionType.width,
                             webThickness = res.sectionType.webThickness,
                             flangeThickness = res.sectionType.flangeThickness,
-                            memberLength = (length.toDoubleOrNull() ?: 3.0) * 1000.0,
+                            memberLength = drawingLengthMm,
                             isSafe = res.isSafe,
                             utilizationRatio = res.utilizationRatio,
                             viewMode = selectedViewMode,
@@ -1299,7 +1302,11 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
     // Invisible duplicate of the on-screen drawing, rendered at the selected view mode, so the
     // exported PDF shows exactly what the user is looking at. The ViewModel still falls back to
     // PdfDrawingGenerator.generateSteelDrawing when no capture is available.
+    val pdfDrawingLengthMm = length.trim().toDoubleOrNull()?.takeIf { it > 0.0 }?.times(1000.0)
     result?.takeIf { it.refusal == null }?.let { res ->
+        // The capture draws the same member as the screen, at the same length; with no length there
+        // is no member to draw, and the PDF keeps the ViewModel's own generator.
+        val drawingLengthMm = pdfDrawingLengthMm ?: return@let
         val connParams = com.civileg.app.utils.SteelConnectionDrawing.from(res.connectionDesign)
         ComposeDrawingCaptureUtil.DrawingCaptureArea(
             captureLayer = pdfCaptureLayer,
@@ -1313,7 +1320,7 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
                     flangeWidth = res.sectionType.width,
                     webThickness = res.sectionType.webThickness,
                     flangeThickness = res.sectionType.flangeThickness,
-                    memberLength = (length.toDoubleOrNull() ?: 3.0) * 1000.0,
+                            memberLength = drawingLengthMm,
                     isSafe = res.isSafe,
                     utilizationRatio = res.utilizationRatio,
                     viewMode = selectedViewMode,
