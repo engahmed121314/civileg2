@@ -44,7 +44,7 @@ fun columnDrawingSummary(result: CalculatorEngine.ColumnResult): DrawingResultSu
         steelWeight = result.steelWeight,
         safetyChecks = result.safetyChecks.asDrawingChecks(),
         codeNotes = (if (!result.axialAssessed)
-            listOf("AXIAL CAPACITY: e = ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityMm)} mm > max(0.05t, 20 mm) = ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityLimitMm)} mm, outside the ECP 203-2025 4-2-1-3, Eq 4-12-a domain - no axial capacity is derived / اللامركزية = ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityMm)} مم > الحد ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityLimitMm)} مم: خارج نطاق المعادلة 4-12-أ، لا تُشتق قدرة محورية")
+            listOf("AXIAL CAPACITY: e = ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityMm)} mm > max(0.05t, 20 mm) = ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityLimitMm)} mm, outside the ECP 203 4-2-1-3, Eq 4-12-a domain - no axial capacity is derived / اللامركزية = ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityMm)} مم > الحد ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityLimitMm)} مم: خارج نطاق المعادلة 4-12-أ، لا تُشتق قدرة محورية")
             else emptyList()) + (if (result.isSafe && !result.assessmentComplete)
             listOf("PRELIMINARY - NOT FULLY CHECKED / نتيجة أولية لم يكتمل التحقق منها: the moment capacity is not confirmed for this column, and the moment capacity basis note gives the reason / لم تُعتمد قدرة العزم لهذا العمود، وملاحظة أساس حساب العزم تذكر السبب")
             else emptyList()) + result.codeNotes,
@@ -120,7 +120,7 @@ fun flatSlabDrawingSummary(
         codeAcceptanceComplete = result.notAssessedReason == null,
         punchingShearRatio = if (result.punchingShearVc > 0.0) result.punchingShearVu / result.punchingShearVc else 0.0,
         deflectionRatio = if (result.allowableDeflection > 0.0) result.deflection / result.allowableDeflection else 0.0,
-        designCodeLabel = if (designCode == com.civileg.app.domain.entities.DesignCode.ECP) "ECP 203-2025" else designCode.version
+        designCodeLabel = if (designCode == com.civileg.app.domain.entities.DesignCode.ECP) "ECP 203" else designCode.version
     )
 
 fun stairDrawingSummary(result: CalculatorEngine.StairResult): DrawingResultSummary =
@@ -200,16 +200,20 @@ fun hordiSlabDrawingSummary(
     )
 
 /**
- * Foundation engines (footing, combined, strap, pile) cite ECP 203-2025 and SBC 304-CR-2018 clause by clause on their steps;
- * other clauses are not compared. Other codes keep the shared family label (no edition claimed).
+ * Foundation engines (footing, combined, strap, pile) cite ECP 203 and SBC 304 clause by clause on their steps;
+ * other clauses are not compared. Other codes keep the shared family label.
+ *
+ * No edition year is printed: the book's name and the clause numbers are what the sheet cites, and an app cannot
+ * claim a year it does not check against. SBC 304's own print carries CR-18 in its title and is printed here as
+ * SBC 304 for the same reason.
  */
 fun foundationCodeTitle(code: com.civileg.app.domain.entities.DesignCode): String = when (code) {
-    com.civileg.app.domain.entities.DesignCode.ECP -> "ECP 203-2025"
-    com.civileg.app.domain.entities.DesignCode.SBC -> "SBC 304-CR-2018"
+    com.civileg.app.domain.entities.DesignCode.ECP -> "ECP 203"
+    com.civileg.app.domain.entities.DesignCode.SBC -> "SBC 304"
     else -> code.version
 }
 
-/** Status-box wording: the edition plus the fact that only the clauses named on the steps are checked. */
+/** Status-box wording: the book plus the fact that only the clauses named on the steps are checked. */
 fun foundationCodeStatus(code: com.civileg.app.domain.entities.DesignCode): String = when (code) {
     com.civileg.app.domain.entities.DesignCode.ECP, com.civileg.app.domain.entities.DesignCode.SBC ->
         foundationCodeTitle(code) + " (partial)"
