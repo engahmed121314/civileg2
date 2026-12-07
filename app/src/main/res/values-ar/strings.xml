@@ -2938,6 +2938,8 @@
     <string name="stp_fs_exceeds" formatted="false">يتجاوز الحد</string>
     <string name="stp_fs_defl_est" formatted="false">الترخيم (تقدير)</string>
     <string name="lbl_steel_indicative">الحديد (نسبة تقريبية، ليست أسياخًا مصممة)</string>
+    <string name="tank_steel_schedule_total" formatted="false">الحديد، إجمالي جدول القص والثني</string>
+    <string name="tank_steel_estimate_retired" formatted="false">تقدير المحرك، لم يعد هو الكمية</string>
     <string name="slab_bbs_title">جدول ثني حديد البلاطة</string>
     <string name="slab_support_condition">نظام الارتكاز (ECP 203-2025 جدول 4-10 والبند 6-2-1-2-1)</string>
     <string name="slab_sup_unspec">غير محدد</string>
