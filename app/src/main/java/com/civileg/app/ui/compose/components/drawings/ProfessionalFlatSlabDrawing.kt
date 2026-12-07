@@ -24,7 +24,8 @@ import kotlin.math.*
 // ============================================================================
 // PROFESSIONAL FLAT SLAB ENGINEERING DRAWING
 // v2.0 — Comprehensive Multi-View Flat Slab Detailing
-// Codes: ECP 203-2020 Ch. 6, ACI 318-19 Ch. 8 & 13, SBC 304-2018
+// Codes: ECP 203 Ch. 6, ACI 318 Ch. 8 and 13, SBC 304. No edition year is stated here or printed on the
+// sheet: the clause numbers on the sheet are the ones read from the pages we hold.
 // ============================================================================
 
 /**
@@ -77,8 +78,22 @@ fun ProfessionalFlatSlabDrawing(
     colBotRebar: RebarResult,
     midTopRebar: RebarResult,
     midBotRebar: RebarResult,
-    isSafe: Boolean = true,
-    notAssessed: Boolean = false, // verdict state: method not applicable and no known failure (FlatSlabResult.notAssessedReason)
+    // Y-direction strips. Null when the engine computed nothing for that strip: the callout is then absent,
+    // never a repeat of the X-direction bars, because the two directions carry different moments.
+    colTopRebarY: RebarResult?,
+    colBotRebarY: RebarResult?,
+    midTopRebarY: RebarResult?,
+    midBotRebarY: RebarResult?,
+    // The punching studs the engine designed, when it designed any. Null = none designed, and the plan shows none.
+    punchingReinforcement: RebarResult?,
+    // The sheet's one verdict, from the same summary the status strip reads. Required: a sheet with no status
+    // is a sheet nobody assessed, and a default here would print a verdict nothing computed.
+    sheetStatus: SheetStatus,
+    // Design notes values. Null means the case has no value for that line, and the line is left out rather than
+    // filled with a default: a note is a statement about this design, not a form with blanks.
+    fcu: Double?,
+    fy: Double?,
+    cover: Double?,
     panelType: PanelType = PanelType.INTERIOR,
     viewMode: Int = 0,
     designCode: DesignCode = DesignCode.ECP,
@@ -95,18 +110,13 @@ fun ProfessionalFlatSlabDrawing(
     InputGuard.positive("columnWidth", columnWidth)
     InputGuard.positive("columnDepth", columnDepth)
 
-    // Verified-edition label, same convention as DrawingSummaryFactory.flatSlabDrawingSummary:
-    // the flat-slab checks are page-cited against these editions, so the sheet names them.
+    // Code label: the code, and no year. Ahmed's rule for every sheet in the app is that no year is printed;
+    // what a clause number needs is a page behind it, not an edition in front of it.
     val codeLabel = when (designCode) {
-        DesignCode.ECP -> "ECP 203-2025"
-        DesignCode.SBC -> "SBC 304-CR-2018"
-        DesignCode.ACI -> "ACI 318-14 (from SBC 304-CR-18 text)"
+        DesignCode.ECP -> "ECP 203"
+        DesignCode.SBC -> "SBC 304"
+        DesignCode.ACI -> "ACI 318 (from SBC 304 text)"
         else -> designCode.version
-    }
-    val clauseRef = when (designCode) {
-        DesignCode.SBC -> "SBC 304-CR-18 §8.10"
-        DesignCode.ACI -> "ACI 318-14 §8.10 (evaluated from SBC 304-CR-18 text)"
-        else -> "ECP 203-2025 §6-2-5"
     }
     val cfg = drawingDimensionsConfig()
 
@@ -131,8 +141,6 @@ fun ProfessionalFlatSlabDrawing(
         val botBarColor     = C.RebarBlue
         val dimColor        = C.DimensionWhite
         val textColor       = C.DimensionWhite
-        val safeColor       = C.SafeGreen
-        val unsafeColor     = C.UnsafeRed
         val shearPerimColor = C.WarningOrange
         val gridColor       = C.GridLine
 
@@ -142,7 +150,7 @@ fun ProfessionalFlatSlabDrawing(
         val headerH = cfg.headerHeight + 10f
 
         // ── Header band ────────────────────────────────────────────────────
-        drawFlatSlabHeader(W, cfg, codeLabel, clauseRef, panelType, isSafe, notAssessed, textColor, safeColor, unsafeColor)
+        drawFlatSlabHeader(W, cfg, codeLabel, panelType, sheetStatus, textColor)
 
         // ── Routing by viewMode ────────────────────────────────────────────
         when (viewMode) {
@@ -154,6 +162,7 @@ fun ProfessionalFlatSlabDrawing(
                     lx, ly, slabThickness, columnWidth, columnDepth,
                     dropSizeX, dropSizeY, colStripWidthX, colStripWidthY, punchingPerimeter, panelType,
                     colTopRebar, colBotRebar, midTopRebar, midBotRebar,
+                    colTopRebarY, colBotRebarY, midTopRebarY, midBotRebarY, punchingReinforcement,
                     panelFill, panelStroke, columnFill, columnStroke,
                     dropFill, dropStroke, colStripColor, midStripColor,
                     topBarColor, botBarColor, shearPerimColor, dimColor, textColor, gridColor,
@@ -196,6 +205,20 @@ fun ProfessionalFlatSlabDrawing(
                     topBarColor, botBarColor, dimColor, textColor, cfg, bbsEntries
                 )
             }
+            5 -> {
+                // Design notes: method, materials, geometry and the punching statement, all read from the inputs
+                // and the result. Its own view rather than a band across the plan: adding a band would move the
+                // plan, the sections and the schedule, and this sheet's geometry is not what this row is fixing.
+                drawZoneLabel(margin, headerH + 6f, "DESIGN NOTES", cfg)
+                val notesTop = headerH + 16f
+                drawFlatSlabDesignNotes(
+                    margin, notesTop, W - 2 * margin, H - notesTop - margin * 2.5f,
+                    codeLabel, designCode, panelType, fcu, fy, cover,
+                    slabThickness, safeDropThick.toDouble(),
+                    colStripWidthX, colStripWidthY,
+                    textColor, cfg
+                )
+            }
             else -> {
                 // viewMode 0 (All): Multi-view layout
                 val topH = (H - headerH - margin) * 0.46f
@@ -213,6 +236,7 @@ fun ProfessionalFlatSlabDrawing(
                     lx, ly, slabThickness, columnWidth, columnDepth,
                     dropSizeX, dropSizeY, colStripWidthX, colStripWidthY, punchingPerimeter, panelType,
                     colTopRebar, colBotRebar, midTopRebar, midBotRebar,
+                    colTopRebarY, colBotRebarY, midTopRebarY, midBotRebarY, punchingReinforcement,
                     panelFill, panelStroke, columnFill, columnStroke,
                     dropFill, dropStroke, colStripColor, midStripColor,
                     topBarColor, botBarColor, shearPerimColor, dimColor, textColor, gridColor,
@@ -278,13 +302,96 @@ fun ProfessionalFlatSlabDrawing(
 }
 
 // ============================================================================
+// 1b. DESIGN NOTES
+// ============================================================================
+
+/**
+ * The method line names the method the engine implements and the clause it implements it under.
+ *
+ * ECP: read from the page. The clause 6-2-5-5 heading in the book reads
+ * "التحليل الفرضي (Empirical analysis) للبلاطات المسطحة المعرضة لأحمال منتظمة التوزيع" - the empirical analysis of
+ * flat slabs under uniformly distributed loads - and the clauses either side of it on the following page are
+ * 6-2-5-6 and 6-2-5-7, which fixes its place in the sequence. The method the engine computes and the number the
+ * book prints agree. The line carries no edition: no year is printed on a sheet.
+ *
+ * SBC 304-CR-18 and ACI 318-14: both engines implement 318-14 8.10, which the held SBC text prints as
+ * "8.10 - Direct design method" (sbc304.txt, chapter 8 contents and the clause heading). On 318-14 the name is
+ * accurate, so the line prints the name and the clause together.
+ *
+ * No designMethod input appears here: the screen's DDM/EFM selector does not change what the engine computes,
+ * and a line that echoed the selector would describe a choice the calculation did not take.
+ */
+private fun flatSlabMethodLine(designCode: DesignCode): String? = when (designCode) {
+    DesignCode.ECP -> "EMPIRICAL METHOD (6-2-5-5)"
+    DesignCode.SBC -> "DIRECT DESIGN METHOD (ACI 318 8.10, AS REPRODUCED IN SBC 304)"
+    DesignCode.ACI -> "DIRECT DESIGN METHOD (ACI 318 8.10)"
+    else -> null
+}
+
+/**
+ * The design notes block. Every value comes from the inputs or the result; a value that does not exist for this
+ * case removes its line instead of printing a default.
+ */
+private fun DrawScope.drawFlatSlabDesignNotes(
+    left: Float, top: Float, width: Float, height: Float,
+    codeLabel: String,
+    designCode: DesignCode,
+    panelType: PanelType,
+    fcu: Double?, fy: Double?, cover: Double?,
+    slabThickness: Double, dropThickness: Double,
+    stripWidthX: Double, stripWidthY: Double,
+    textColor: Color,
+    cfg: DrawingDimensionsConfig
+) {
+    val us = java.util.Locale.US
+    val notes = mutableListOf<String>()
+    notes += "CODE: $codeLabel"
+    flatSlabMethodLine(designCode)?.let { notes += "METHOD: $it" }
+    if (fcu != null && fy != null && cover != null) {
+        notes += String.format(us, "MATERIALS: fcu = %.0f MPa; fy = %.0f MPa; COVER = %.0f mm", fcu, fy, cover)
+    } else if (fcu != null && fy != null) {
+        notes += String.format(us, "MATERIALS: fcu = %.0f MPa; fy = %.0f MPa", fcu, fy)
+    } else if (fcu != null) {
+        notes += String.format(us, "MATERIALS: fcu = %.0f MPa", fcu)
+    } else if (fy != null) {
+        notes += String.format(us, "MATERIALS: fy = %.0f MPa", fy)
+    }
+    notes += if (dropThickness > 0.0) {
+        String.format(us, "SLAB: %.0f mm; DROP PANEL: %.0f mm", slabThickness, dropThickness)
+    } else {
+        String.format(us, "SLAB: %.0f mm; NO DROP PANEL IN THIS DESIGN", slabThickness)
+    }
+    notes += "PANEL: ${panelType.displayName}"
+    if (stripWidthX > 0.0 && stripWidthY > 0.0) {
+        notes += String.format(us, "COLUMN STRIP WIDTHS: X = %.0f mm, Y = %.0f mm", stripWidthX, stripWidthY)
+    }
+
+    val lineH = cfg.annotationTextSmall * 1.45f
+    val maxChars = (width / (cfg.annotationTextSmall * 0.58f)).toInt().coerceAtLeast(24)
+    val wrapped = mutableListOf<String>()
+    notes.forEach { n ->
+        var cur = ""
+        n.split(' ').forEach { w ->
+            if (cur.isNotEmpty() && cur.length + 1 + w.length > maxChars) { wrapped += cur; cur = w }
+            else cur = if (cur.isEmpty()) w else "$cur $w"
+        }
+        if (cur.isNotEmpty()) wrapped += cur
+    }
+    val shown = wrapped.take((height / lineH).toInt().coerceAtLeast(0))
+    shown.forEachIndexed { i, line ->
+        drawTextAnnotated(line, left, top + lineH * (i + 1), textColor, cfg.annotationTextSmall,
+            center = false, bold = i == 0 || line.startsWith("METHOD:"))
+    }
+}
+
+// ============================================================================
 // 1. HEADER BAND
 // ============================================================================
 
 private fun DrawScope.drawFlatSlabHeader(
     W: Float, cfg: DrawingDimensionsConfig,
-    codeLabel: String, clauseRef: String, panelType: PanelType, isSafe: Boolean, notAssessed: Boolean,
-    textColor: Color, safeColor: Color, unsafeColor: Color
+    codeLabel: String, panelType: PanelType, sheetStatus: SheetStatus,
+    textColor: Color
 ) {
     val hBg = Color(0xFF263238)
     drawRect(color = hBg, topLeft = Offset(0f, 0f), size = Size(W, cfg.headerHeight))
@@ -296,10 +403,11 @@ private fun DrawScope.drawFlatSlabHeader(
     }
     drawTextAnnotated(title, W / 2f, cfg.headerHeight * 0.45f, textColor, titleSize, center = true, bold = true)
     // Subtitle
-    val statusTxt = if (notAssessed) "STATUS: NOT ASSESSED" else if (isSafe) "STATUS: SAFE ✓" else "STATUS: UNSAFE ✗"
-    val statusClr = if (notAssessed) Color(0xFFF57C00) else if (isSafe) safeColor else unsafeColor
+    // One statement of the sheet's state, from the summary. The method line lives in the design notes block,
+    // where it names the empirical method the engine implements and its clause; the header carries the verdict.
+    val statusClr = DrawingColorDefaults.forStatus(sheetStatus)
     drawTextAnnotated(
-        "Direct Design Method per $clauseRef  •  $statusTxt",
+        "STATUS: ${sheetStatus.text}",
         W / 2f, cfg.headerHeight * 0.94f,
         statusClr, cfg.annotationTextSmall * 0.85f, center = true, bold = true
     )
@@ -316,6 +424,9 @@ private fun DrawScope.drawFlatSlabPlanView(
     punchingPerimeter: Double, panelType: PanelType,
     colTopRebar: RebarResult, colBotRebar: RebarResult,
     midTopRebar: RebarResult, midBotRebar: RebarResult,
+    colTopRebarY: RebarResult?, colBotRebarY: RebarResult?,
+    midTopRebarY: RebarResult?, midBotRebarY: RebarResult?,
+    punchingReinforcement: RebarResult?,
     panelFill: Color, panelStroke: Color, columnFill: Color, columnStroke: Color,
     dropFill: Color, dropStroke: Color, colStripColor: Color, midStripColor: Color,
     topBarColor: Color, botBarColor: Color, shearPerimColor: Color,
@@ -382,10 +493,12 @@ private fun DrawScope.drawFlatSlabPlanView(
     if (csLeftX > panelX + 1f) drawLine(colStripColor, Offset(csLeftX, panelY), Offset(csLeftX, panelY + panelH), 1.5f, pathEffect = dash)
     if (csRightX < panelX + panelW - 1f) drawLine(colStripColor, Offset(csRightX, panelY), Offset(csRightX, panelY + panelH), 1.5f, pathEffect = dash)
 
-    // Strip labels, inside their bands
-    drawTextAnnotated("Column Strip X", panelX + 6f, csTopY + 12f,
+    // Strip labels, inside their bands. The width comes from the engine; with no width there is no number.
+    val csxLabel = if (colStripWidthX > 0) String.format(java.util.Locale.US, "Column Strip X (%.0f)", colStripWidthX) else "Column Strip X"
+    val csyLabel = if (colStripWidthY > 0) String.format(java.util.Locale.US, "Column Strip Y (%.0f)", colStripWidthY) else "Column Strip Y"
+    drawTextAnnotated(csxLabel, panelX + 6f, csTopY + 12f,
         colStripColor, cfg.annotationTextSmall * 0.85f, center = false, bold = true)
-    drawTextAnnotated("Column Strip Y", csLeftX + 4f, panelY + 14f,
+    drawTextAnnotated(csyLabel, csLeftX + 4f, panelY + 14f,
         colStripColor, cfg.annotationTextSmall * 0.85f, center = false, bold = true)
     drawTextAnnotated("Mid Strip", panelX + panelW - 30f, panelY + panelH - 10f,
         midStripColor, cfg.annotationTextSmall * 0.85f, center = true)
@@ -423,18 +536,93 @@ private fun DrawScope.drawFlatSlabPlanView(
     drawRect(color = columnStroke, topLeft = colPos, size = Size(colWPx, colDPx), style = Stroke(1.5f))
     drawLine(columnStroke, Offset(colPos.x, colPos.y), Offset(colPos.x + colWPx, colPos.y + colDPx), 1f)
     drawLine(columnStroke, Offset(colPos.x + colWPx, colPos.y), Offset(colPos.x, colPos.y + colDPx), 1f)
+    drawTextAnnotated(
+        String.format(java.util.Locale.US, "C1: %.0f x %.0f", columnWidth, columnDepth),
+        colPos.x + colWPx / 2f, colPos.y + colDPx + 12f,
+        columnStroke, cfg.annotationTextSmall * 0.8f, center = true, bold = true
+    )
 
-    // ── Reinforcement callouts: column strip in its band, middle strip outside it ──
-    val cy = (csTopY + csBotY) / 2f
-    drawTextAnnotated("Top: ${colTopRebar.barString}", colCx, punchY - 8f,
-        topBarColor, cfg.annotationTextSmall, center = true, bold = true)
-    drawTextAnnotated("Bot: ${colBotRebar.barString}", colCx, punchY + punchH + 16f,
-        botBarColor, cfg.annotationTextSmall, center = true, bold = true)
+    // ── Axes through the column, with the edge distances they leave ───────
+    val axisDash = PathEffect.dashPathEffect(floatArrayOf(12f, 4f, 3f, 4f), 0f)
+    drawLine(gridColor, Offset(colCx, panelY), Offset(colCx, panelY + panelH), 1f, pathEffect = axisDash)
+    drawLine(gridColor, Offset(panelX, colCy), Offset(panelX + panelW, colCy), 1f, pathEffect = axisDash)
+    // Edge distance is column face to panel edge: arithmetic on the inputs, printed at each axis end.
+    val edgeX = (lx * 1000.0 - columnWidth) / 2.0
+    val edgeY = (ly * 1000.0 - columnDepth) / 2.0
+    drawTextAnnotated(String.format(java.util.Locale.US, "%.0f", edgeX), colCx, panelY - 3f,
+        dimColor, cfg.annotationTextSmall * 0.75f, center = true)
+    drawTextAnnotated(String.format(java.util.Locale.US, "%.0f", edgeY), panelX + 14f, colCy - 4f,
+        dimColor, cfg.annotationTextSmall * 0.75f, center = false)
 
-    if (midBotRebar.spacing > 0) {
-        val my = if (colCy - cStripXBandPx / 2f > panelY + 20f) (panelY + csTopY) / 2f else (csBotY + panelY + panelH) / 2f
-        drawTextAnnotated("B: ${midBotRebar.barString}", panelX + panelW / 2f, my,
-            botBarColor.copy(alpha = 0.8f), cfg.annotationTextSmall * 0.85f, center = true)
+    // ── Punching studs, schematic ring at the perimeter ───────────────────
+    // Count, diameter and spacing come from the engine; the positions are an even distribution round the bo
+    // rectangle, which is schematic and its callout says so rather than claiming to be the real layout.
+    val studs = punchingReinforcement
+    if (studs != null && studs.bars > 0 && studs.diameter > 0 && studs.spacing > 0) {
+        val n = studs.bars.coerceAtMost(60)
+        val r = (studs.diameter / 1000.0 * scaleX).toFloat().coerceIn(1.5f, 4f)
+        val ringX = punchX - r * 2f
+        val ringY = punchY - r * 2f
+        val ringW = punchW + r * 4f
+        val ringH = punchH + r * 4f
+        for (i in 0 until n) {
+            val t2 = i.toFloat() / n * 4f
+            val sx: Float
+            val sy: Float
+            when {
+                t2 < 1f -> { sx = ringX + ringW * t2; sy = ringY }
+                t2 < 2f -> { sx = ringX + ringW; sy = ringY + ringH * (t2 - 1f) }
+                t2 < 3f -> { sx = ringX + ringW - ringW * (t2 - 2f); sy = ringY + ringH }
+                else -> { sx = ringX; sy = ringY + ringH - ringH * (t2 - 3f) }
+            }
+            drawCircle(shearPerimColor, radius = r, center = Offset(sx, sy))
+        }
+    }
+
+    // ── One callout per strip, direction and face: eight in all ─────────────
+    // The three that were here named one direction only and left the reader to assume the other matched it.
+    // The two directions carry different moments, so each gets its own line, and a strip the engine did not
+    // design simply has no callout.
+    fun barTag(r: RebarResult?): String? =
+        if (r == null || r.bars <= 0 || r.diameter <= 0) null else r.barString
+
+    // Clear spans, the distance a bottom bar runs between column faces. Arithmetic on the inputs, the same
+    // quantity the dimension lines print.
+    val clearX = lx * 1000.0 - columnWidth
+    val clearY = ly * 1000.0 - columnDepth
+    fun over(f: Double) = if (f > 0) String.format(java.util.Locale.US, " OVER %.0f mm", f) else ""
+
+    val tagSz = cfg.annotationTextSmall * 0.78f
+    val tagLineH = tagSz * 1.35f
+
+    val xTags = listOf(
+        barTag(colTopRebar)?.let { "CS-X TOP: $it" to topBarColor },
+        barTag(colBotRebar)?.let { "CS-X BOT: $it${over(clearX)}" to botBarColor },
+        barTag(midTopRebar)?.let { "MS-X TOP: $it" to topBarColor },
+        barTag(midBotRebar)?.let { "MS-X BOT: $it${over(clearX)}" to botBarColor }
+    ).filterNotNull()
+    xTags.forEachIndexed { i, (t, c) ->
+        drawTextAnnotated(t, panelX + 8f, panelY + 12f + i * tagLineH, c, tagSz, center = false, bold = true)
+    }
+
+    val yTags = listOf(
+        barTag(colTopRebarY)?.let { "CS-Y TOP: $it" to topBarColor },
+        barTag(colBotRebarY)?.let { "CS-Y BOT: $it${over(clearY)}" to botBarColor },
+        barTag(midTopRebarY)?.let { "MS-Y TOP: $it" to topBarColor },
+        barTag(midBotRebarY)?.let { "MS-Y BOT: $it${over(clearY)}" to botBarColor }
+    ).filterNotNull()
+    yTags.forEachIndexed { i, (t, c) ->
+        drawTextAnnotated(t, panelX + panelW - 8f - t.length * tagSz * 0.55f, panelY + panelH - 10f - i * tagLineH, c, tagSz, center = false, bold = true)
+    }
+
+    // The studs callout sits here rather than beside the ring: it needs the callout size and the number of Y
+    // callouts above it, and a local cannot be read before it is declared. The ring itself is drawn above.
+    if (studs != null && studs.bars > 0 && studs.diameter > 0 && studs.spacing > 0) {
+        drawTextAnnotated(
+            String.format(java.util.Locale.US, "STUDS (SCHEMATIC): %d bars phi %.0f @ %.0f", studs.bars, studs.diameter, studs.spacing),
+            panelX + 8f, panelY + panelH - 10f - (yTags.size + 1) * tagLineH,
+            shearPerimColor, tagSz, center = false, bold = true
+        )
     }
 
     // ── Dimensions ────────────────────────────────────────────────────────
@@ -724,7 +912,7 @@ private fun DrawScope.drawFlatSlabBBSTable(
         textColor = textColor
     )
 
-    val sumTxt = "Total Steel: ${String.format(us, "%.1f", grandTotal)} kg (ECP 203-2025 Fig 7-4-b lengths; 12 m stock, bars over 12 m spliced with lap = 1.3 lb; no hooks or edge anchorage)"
+    val sumTxt = "Total Steel: ${String.format(us, "%.1f", grandTotal)} kg (12 m stock, bars over 12 m spliced; no hooks or edge anchorage)"
     val sumY = top + tcfg.tableHeaderHeight + tcfg.tableRowHeight * rows.size + 14f
     drawTextAnnotated(sumTxt, left + width / 2f, sumY,
         DrawingColorDefaults.SafeGreen, fitTextSize(sumTxt, cfg.annotationTextSmall, width), center = true, bold = true)
