@@ -123,7 +123,7 @@ Engines with **no direct test reference** (name heuristic): `ACI/ECP/SBC Advance
 | C1 | P1 | Torsion ACI/SBC; SCWB ECP/ACI; confinement ECP/ACI; lap splice all codes | §5 catalogue, one element per batch | parity matrix cells flip to ✔ with tests |
 | C2 | P1 | Wind not per-code | Per-code wind strategies in `domain/calculations/wind/` | §5.7 |
 | D1 | P1 | 3 drawing implementations, DXF coverage gaps | `DrawingScene` + 3 renderers (§6) | parity test: same scene → same entity counts/labels across backends |
-| R1 | P1 | No unified result/trace model | `ResultEnvelope` + `CalcStep` trace (§7.2) | PDF shows step-by-step with clause refs |
+| R1 | P1 | No unified result/trace model | No shared envelope: each result type carries its own verdict fields and its own assessment, and converging them to one assessment shape for every result type that reaches a verdict surface is open as its own row (§7.2) | every verdict surface reads its result's assessment instead of re-deriving a verdict from note strings |
 | Q1 | P2 | Dead legacy views, god files | Delete `views/` after build; split `PdfDrawingGenerator` only after §6 migration | build green; files < 1,500 lines |
 | Q2 | P2 | CI weak | Blocking lint on new code, jacoco, DXF/PDF validation job | CI red on any guard failure |
 | Q3 | P2 | Stale Compose stack | Isolated PR: BOM ≥ 2026.08.00 (check for newer), compileSdk 37, align `navigation 2.9.6` vs `compose-navigation 2.7.7` | full test + emulator run green |
@@ -139,7 +139,7 @@ Engines with **no direct test reference** (name heuristic): `ACI/ECP/SBC Advance
 1.1 Guard scripts + CI (Skills 6–7) · 1.2 jacoco report + gap list · 1.3 golden vectors for every untested engine in §2.4 (one engine family per batch) · 1.4 parity/divergence tests per element (pattern already used in `*CodeDivergenceTest`).
 
 **Phase 2 — One source of truth**
-2.1 D1 decision executed (`core` vs `app`) · 2.2 `ResultEnvelope` + `CalcStep` introduced via adapters over existing result types (no rewrite) · 2.3 ViewModels expose the envelope · 2.4 screen/PDF/DXF read only the envelope.
+2.1 D1 decision executed (`core` vs `app`) · 2.2 each result type carries its own assessment, converged to one shape across the types that reach a verdict surface (open row: "One assessment shape for every result type that reaches a verdict surface") · 2.3 ViewModels expose that assessment · 2.4 screen/PDF/DXF read the result type and its assessment, with no shared envelope in between.
 
 **Phase 3 — Calculation depth** (§5; one element per batch, three codes each)
 Order: **Beam → Column → Slab → Footing/foundations → Seismic → Wind → Retaining wall/Tank/Stair → Shear wall/Wall opening/PT → Steel → Frame analysis → BOQ/BBS.**
@@ -208,7 +208,7 @@ Legend: ✔ exists · ◐ exists but partial/unverified · ✘ not found (name-b
 
 ### 6.1 Architecture: `DrawingScene`
 ```
-Result envelope ──► XDrawingBuilder (pure Kotlin, JVM-testable)
+Design result type ──► XDrawingBuilder (pure Kotlin, JVM-testable)
                           │
                     DrawingScene  (sheet, views, layers, primitives, tables, notes)
                           │
@@ -219,7 +219,7 @@ Result envelope ──► XDrawingBuilder (pure Kotlin, JVM-testable)
 - Primitives: Line, Polyline, Circle, Arc, Text(**English only**), Hatch, Dimension, RebarDot, Stirrup(hooks), Leader, Table, SymbolRef.
 - `Layer(name, aciColor, lineweight, linetype)` defined once; DXF uses it directly; Compose/PDF map to colors/strokes.
 - Migrate **one element per batch**, beam first (most mature). After migration the old per-backend drawing function is deleted, not kept in parallel.
-- Parity test: for the same envelope, entity counts per layer and the set of text labels are identical across the three renderers (renderer-specific styling excluded).
+- Parity test: for the same design result, entity counts per layer and the set of text labels are identical across the three renderers (renderer-specific styling excluded).
 
 ### 6.2 Rebar-drawing standard (every RC element)
 - **Three integrated views:** plan, section(s), elevation; section cuts labelled and cross-referenced.
@@ -227,7 +227,7 @@ Result envelope ──► XDrawingBuilder (pure Kotlin, JVM-testable)
 - **Congestion highlighting:** flag bar groups whose clear spacing violates the governing code minimum (min spacing, aggregate size) and splice zones with doubled steel.
 - **Splice and development lengths drawn** (from §5.1) and listed; confinement zones (seismic) hatched/colored with spacing callouts.
 - Title block: project, element, code **+ version**, date, scale, app version; notes; BBS table; units mm.
-- Same numbers as the screen (R1) — drawings take values from the envelope only.
+- Same numbers as the screen (R1) — drawings take values from the design result only.
 
 ### 6.3 DXF specifics
 - Keep AC1027 and the existing layer naming (e.g. `0_REBAR_BOTTOM`); document the full layer list in `docs/DXF_LAYERS.md`.
@@ -237,7 +237,7 @@ Result envelope ──► XDrawingBuilder (pure Kotlin, JVM-testable)
 
 ### 6.4 PDF/report
 - **One PDF engine:** keep `ProfessionalEnglishPdfReporter` as the path; port `FrameAnalysisPdfExporter`, `SteelWarehouseProPdfExporter`, `PostTensionedExporter`, `PdfGenerator` onto it; delete the rest once nothing references them. iText 8.0.5 is in use (verify no AGPL implications for your distribution model — see D6).
-- Sections per element: inputs (echo), assumptions, step-by-step calculation (`CalcStep` list with clause refs), checks table with utilization ratios, reinforcement summary, drawings (from `DrawingScene`), BBS/BOQ extract, warnings, disclaimer, code + version, app version, date.
+- Sections per element: inputs (echo), assumptions, step-by-step calculation (each step with its formula, substitution and clause reference), checks table with utilization ratios, reinforcement summary, drawings (from `DrawingScene`), BBS/BOQ extract, warnings, disclaimer, code + version, app version, date.
 - Pagination and fonts: embed fonts; verify with `pdffonts`; no Arabic glyphs (R5).
 
 ---
@@ -247,23 +247,13 @@ Result envelope ──► XDrawingBuilder (pure Kotlin, JVM-testable)
 ### 7.1 Rules
 Rounding only at render time. One utilization definition (demand/capacity, ≤ 1.00 passes) everywhere. Every check carries its clause. Warnings are structured (severity, code, text), not free strings.
 
-### 7.2 Proposed shape (adapt names to the repo; build via adapters over today's `CalculatorEngine.*Result` and `GenericSafetyCheck`)
-```kotlin
-data class DesignCheck(
-    val name: String, val demand: Double, val capacity: Double, val unit: String,
-    val utilization: Double, val passed: Boolean, val clause: String?
-)
-data class CalcStep(
-    val symbol: String, val formula: String, val substitution: String,
-    val value: Double, val unit: String, val clause: String?
-)
-data class ResultEnvelope<T>(
-    val element: ElementType, val code: DesignCode, val codeVersion: String,
-    val inputs: Map<String, String>, val result: T,
-    val checks: List<DesignCheck>, val assumptions: List<String>,
-    val warnings: List<Warning>, val trace: List<CalcStep>
-)
-```
+### 7.2 Proposed shape (withdrawn)
+
+The `ResultEnvelope` / `CalcStep` sketch that stood here is gone. The type was never wired to anything, and the one copy in the tree, `core.output.ResultEnvelope`, was deleted as unreferenced. Nothing replaces it as a shared container for results.
+
+What the code does today: each result type carries its own verdict fields, and each says how far its assessment got in its own way - a completeness flag, a list of reasons, a per-element assessment enum. No two of those shapes are the same, and at least one surface still re-derives a verdict by scanning note strings instead of reading the field.
+
+The intent behind this section survives as its own row of work: "One assessment shape for every result type that reaches a verdict surface". That row, not this sketch, is where the shape gets decided.
 
 ---
 
@@ -305,7 +295,7 @@ Create under `.claude/skills/<name>/SKILL.md` (frontmatter `name`, `description`
 1. **DISCOVER** — run Skill 1 for the element; read the existing engine, result entity, ViewModel, screen, drawing, PDF/DXF, tests, `git log -- <files>`. Write what already exists.
 2. **RESEARCH** — Skill 2. No clause, no formula.
 3. **PLAN** — ≤ 15 lines: files to touch, new types, test vectors, what will *not* be touched.
-4. **IMPLEMENT** — engine first, with `CalcStep` trace; then adapters/ViewModel; then screen; then drawing/PDF/DXF via the shared model; then BOQ.
+4. **IMPLEMENT** — engine first, with a step-by-step calculation trace; then adapters/ViewModel; then screen; then drawing/PDF/DXF via the shared model; then BOQ.
 5. **TEST** — golden vectors, boundaries, input guards, cross-code divergence, parity (screen=PDF=DXF values).
 6. **VERIFY** — run Gradle tasks (§8). Record exact commands and outcomes. Emulator run if available; otherwise say "UI not verified".
 7. **REPORT + GATE** — post the report (§10) and **stop**. Do not start the next batch without "go".

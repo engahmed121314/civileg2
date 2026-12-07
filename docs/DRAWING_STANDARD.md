@@ -12,7 +12,7 @@
   * **Cross-Sections (1-1, 2-2, 3-3):** `1:10`, `1:20`, or `1:25`.
   * **Detail Views:** `1:10` or `1:20`.
 * **Language (R5):** All exported CAD entities, text callouts, dimensions, titles, notes, and BBS tables in PDF/DXF are strictly **English-only**. The interactive Android UI screen remains bilingual (Arabic/English).
-* **Single Source of Truth (R1):** All renderers (Compose on-screen, PDF export, DXF export, BBS, and BOQ) consume the exact same `ReinforcementLayout` generated from the design `ResultEnvelope`.
+* **Single Source of Truth (R1):** There is no shared layout type and none is planned as a container for results. Each page builds its own bar list from its own result type and hands it to its own drawing, and the app exports through its own per-page path. What the renderers do share is the bar-string format and the drawing conventions in this document, not a common type.
 
 ---
 
@@ -90,7 +90,7 @@ Each element drawing package includes case-specific enlarged detail drawings tri
   * Produce a **Diagram Package**: Bending Moment Diagrams (BMD), Shear Force Diagrams (SFD), Deflection curves, Story Drift, Mass Eccentricity, and Load Combination Envelopes.
   * Transfer governing internal forces automatically to member design engines (Beams/Columns/Footings) to generate structural rebar packages.
 * **Execution Workflow Order:**
-  1. **Phase 3 (Calculation Depth):** Complete calculation engines, clause research, golden vectors, and `ResultEnvelope` for the element.
+  1. **Phase 3 (Calculation Depth):** Complete calculation engines, clause research, golden vectors, and the element's own result type carrying its assessment.
   2. **Phase 4 (Drawing Package):** Implement `ReinforcementLayout` -> `DrawingScene` -> Compose / PDF / DXF renderers for that element.
 
 ---

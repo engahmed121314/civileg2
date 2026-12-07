@@ -1646,10 +1646,8 @@
     <string name="tank_err_min_fy">Min fy 240 MPa</string>
     <string name="tank_err_max_fy">Max fy 500 MPa</string>
     <string name="tank_type_section">Tank Configuration</string>
-    <string name="tank_location">Location</string>
-    <string name="tank_location_ground">Ground Tank</string>
-    <string name="tank_location_elevated">Elevated Tank</string>
     <string name="tank_location_underground">Underground Tank</string>
+    <string name="tank_elevated_not_modelled">A tank on columns (elevated) is not modelled: it would need the floor framing and the support condition at the columns, and this page designs neither.</string>
     <string name="tank_section_shape">Shape</string>
     <string name="tank_shape_rectangular">Rectangular</string>
     <string name="tank_shape_circular">Circular</string>
@@ -1660,7 +1658,6 @@
     <string name="tank_design_unsafe">Unsafe Design</string>
     <string name="tank_scope_banner_sbc">Scope: SBC 304-CR-18 does not apply to the design and construction of tanks and reservoirs (clause 1.4.8). The checks below are generic member checks, not a tank design.</string>
     <string name="tank_scope_banner_aci">Scope: ACI clauses are checked only as they appear in SBC 304-CR-18, which does not apply to the design and construction of tanks and reservoirs (clause 1.4.8). Generic member checks only.</string>
-    <string name="tank_floor_support_confirm">I confirm the floor is a slab carried on all four walls with equal fixity both ways (ECP elevated rectangular tank)</string>
     <string name="tank_design_ideal">Ideal Design</string>
     <string name="tank_wall_thickness">Wall Thickness (mm)</string>
     <string name="tank_base_thickness">Base Thickness (mm)</string>
@@ -2827,8 +2824,8 @@
     <string name="chk_st_waist_a10" formatted="false">Waist >= a/10 (Eq. 6-6a cantilever slab minimum, analogy)</string>
     <string name="chk_st_defl" formatted="false">Deflection (Table 4-10 Ln/t limit)</string>
     <string name="chk_st_comfort" formatted="false">2R + G (Comfort)</string>
-    <string name="chk_st_riser" formatted="false">Riser ≤ 180mm</string>
-    <string name="chk_st_going" formatted="false">Going ≥ 250mm</string>
+    <string name="chk_st_riser" formatted="false">Riser limit</string>
+    <string name="chk_st_going" formatted="false">Going limit</string>
     <string name="chk_st_flag_prefix" formatted="false">Assumption/model flag:</string>
     <string name="st_safety_checks" formatted="false">Safety checks</string>
     <string name="bx_net_flight" formatted="false">Net flight steel only</string>

@@ -526,8 +526,6 @@ class CalculatorEngine @Inject constructor(
         val wallHorizontalBar: ReinforcementBar = ReinforcementBar(),
         /** False when part of the tank is outside the sourced scope (NOT ASSESSED). [isSafe] = no supported check failed. */
         val codeAcceptanceComplete: Boolean = true,
-        /** Designer confirmed the floor is a slab on four wall lines (ECP rectangular elevated tank only). */
-        val floorSupportConfirmed: Boolean = false,
         /** Engine warnings (display) and their English twin for the sheet; index-parallel, English twin empty when not migrated. */
         val warnings: List<String> = emptyList(),
         val warningsEn: List<String>? = emptyList() // null when the row predates the field (a restored design)
@@ -2041,7 +2039,9 @@ class CalculatorEngine @Inject constructor(
             vu = customShear ?: when (supportType) {
                 SupportType.CANTILEVER -> wu * lM
                 SupportType.FIXED_HINGED -> 5.0 * wu * lM / 8.0
-                else -> wu * lM / 2.0
+                SupportType.FIXED_FIXED -> wu * lM / 2.0
+                SupportType.HINGED_HINGED -> wu * lM / 2.0
+                SupportType.ROLLER_HINGED -> wu * lM / 2.0
             }
         } else {
             when (supportType) {
@@ -2060,7 +2060,12 @@ class CalculatorEngine @Inject constructor(
                     bottomMoment = 9.0 * wu * lM.pow(2) / 128.0
                     vu = 5.0 * wu * lM / 8.0
                 }
-                else -> {
+                SupportType.HINGED_HINGED -> {
+                    topMoment = 0.0
+                    bottomMoment = wu * lM.pow(2) / 8.0
+                    vu = wu * lM / 2.0
+                }
+                SupportType.ROLLER_HINGED -> {
                     topMoment = 0.0
                     bottomMoment = wu * lM.pow(2) / 8.0
                     vu = wu * lM / 2.0
@@ -2258,7 +2263,9 @@ class CalculatorEngine @Inject constructor(
                 formula = when (supportType) {
                     SupportType.CANTILEVER -> "Vu = wu·L"
                     SupportType.FIXED_HINGED -> "Vu = 5·wu·L/8"
-                    else -> "Vu = wu·L/2"
+                    SupportType.FIXED_FIXED -> "Vu = wu·L/2"
+                    SupportType.HINGED_HINGED -> "Vu = wu·L/2"
+                    SupportType.ROLLER_HINGED -> "Vu = wu·L/2"
                 },
                 formulaWithValues = "Vu = ${"%.2f".format(wu)} × ${"%.2f".format(span)} × coeff = ${"%.1f".format(vu)} kN",
                 result = "Vu = ${"%.1f".format(vu)} kN", unit = "kN",
@@ -3403,7 +3410,7 @@ class CalculatorEngine @Inject constructor(
     }
 
     /** [heightM] is the wall height in METRES (as entered on the screen); the result length/width/height are metres too. */
-    fun designTank(type: TankType, capacity: Double, heightM: Double, fcu: Double, fy: Double, preferredDiameter: Int = 12, code: DesignCode = DesignCode.ECP, floorSupportConfirmed: Boolean = false): TankResult {
+    fun designTank(type: TankType, capacity: Double, heightM: Double, fcu: Double, fy: Double, preferredDiameter: Int = 12, code: DesignCode = DesignCode.ECP): TankResult {
         InputGuard.positive("height", heightM)
         InputGuard.positive("capacity", capacity)
         InputGuard.positive("fcu", fcu)
@@ -3433,12 +3440,7 @@ class CalculatorEngine @Inject constructor(
             else -> com.civileg.app.domain.calculations.base.TankType.RECTANGULAR_GROUND
         }
 
-        val res = if (tankEngine is com.civileg.app.domain.calculations.ecp.ECPTank) {
-            tankEngine.calculateTank(sideMm, sideMm, height, waterDepthMm, fcu, fy, baseType, floorSupportConfirmed)
-        } else tankEngine.calculateTank(
-            length = sideMm, width = sideMm, height = height, waterDepth = waterDepthMm,
-            fcu = fcu, fy = fy, type = baseType
-        )
+        val res = tankEngine.calculateTank(sideMm, sideMm, height, waterDepthMm, fcu, fy, baseType)
 
         val wallBar = ReinforcementBar(
             numBars = res.wallReinforcement.numberOfBars,
@@ -3532,7 +3534,6 @@ class CalculatorEngine @Inject constructor(
             isSafe = res.isSafe && !res.hasFailedCheck && !steelShortfall, concreteVolume = res.concreteVolume, steelWeight = res.steelWeight,
             cost = res.cost, code = code, waterPressure = res.pressure,
             codeAcceptanceComplete = res.assessmentComplete,
-            floorSupportConfirmed = floorSupportConfirmed && baseType == com.civileg.app.domain.calculations.base.TankType.RECTANGULAR_ELEVATED && tankEngine is com.civileg.app.domain.calculations.ecp.ECPTank,
             capacity = planAreaM2 * waterDepthMm / 1000.0, safetyChecks = checks, fcu = fcu, fy = fy,
             // Factored wall design moment for the PDF "Design Moment" row. ECP engines store the
             // working moment (gamma_w*h^3/6, the tank design notes), so the 1.4 fluid factor (ECP 203-2025
@@ -3542,7 +3543,7 @@ class CalculatorEngine @Inject constructor(
             mu = if (tankEngine is com.civileg.app.domain.calculations.ecp.ECPTank) res.maxMomentWall * 1.4 else res.maxMomentWall,
             calculationSteps = steps,
             utilizationRatio = tankUtilization,
-            coverMm = res.coverMm.takeIf { it > 0.0 } ?: 50.0,  // ECP rectangular: Table 4-13; otherwise MIN_COVER of ACITank/SBCTank/circular
+            coverMm = res.coverMm.takeIf { it > 0.0 } ?: 50.0,  // ECP: the one tank cover (Table 2-21 over Table 4-13); otherwise MIN_COVER of ACITank/SBCTank
             wallVerticalBar = if (isCircularWall) tiesBar else wallBar,
             wallHorizontalBar = if (isCircularWall) wallBar else tiesBar,
             warnings = res.warnings,
