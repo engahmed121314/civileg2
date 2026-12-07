@@ -37,12 +37,12 @@ class ACIRibToppingClauseTest {
         // ribSpacing 700, bw 120 -> clear 580 -> 580/12 = 48.3 mm, which is above 40
         // totalH 300, block 200 -> topping 100 mm passes
         val ok = design(300.0, 700.0)
-        assertTrue(ok.codeNotes.any { it.startsWith("ACI 9.8.2.1.1: Topping 100mm ≥ 48mm") })
-        assertTrue(ok.warnings.none { it.startsWith("ACI 9.8.2.1.1") })
+        assertTrue(ok.flexureResult.codeNotes.any { it.startsWith("ACI 9.8.2.1.1: Topping 100mm ≥ 48mm") })
+        assertTrue(ok.flexureResult.warnings.none { it.startsWith("ACI 9.8.2.1.1") })
 
         // totalH 240, block 200 -> topping 40 mm, which clears 40 but not 48.3
         val thin = design(240.0, 700.0)
-        assertTrue(thin.warnings.any { it.startsWith("ACI 9.8.2.1.1: Topping 40mm < 48mm") })
+        assertTrue(thin.flexureResult.warnings.any { it.startsWith("ACI 9.8.2.1.1: Topping 40mm < 48mm") })
     }
 
     @Test
@@ -50,8 +50,8 @@ class ACIRibToppingClauseTest {
         // ribSpacing 500, bw 120 -> clear 380 -> 380/12 = 31.7, so the 40 mm floor governs
         // totalH 240, block 200 -> topping 40 mm passes
         val r = design(240.0, 500.0)
-        assertTrue(r.codeNotes.any { it.startsWith("ACI 9.8.2.1.1: Topping 40mm ≥ 40mm") })
-        assertTrue(r.warnings.none { it.startsWith("ACI 9.8.2.1.1") })
+        assertTrue(r.flexureResult.codeNotes.any { it.startsWith("ACI 9.8.2.1.1: Topping 40mm ≥ 40mm") })
+        assertTrue(r.flexureResult.warnings.none { it.startsWith("ACI 9.8.2.1.1") })
     }
 
     @Test
@@ -72,7 +72,7 @@ class ACIRibToppingClauseTest {
     @Test
     fun `no rib note or warning cites a clause the print does not carry`() {
         val r = design(300.0, 700.0)
-        val text = (r.codeNotes + r.warnings).joinToString("\n")
+        val text = (r.flexureResult.codeNotes + r.flexureResult.warnings).joinToString("\n")
         assertFalse("still cites 7.6.5", text.contains("7.6.5"))
         assertFalse("still cites 7.6.6", text.contains("7.6.6"))
         assertTrue(text.contains("9.8.1.2"))

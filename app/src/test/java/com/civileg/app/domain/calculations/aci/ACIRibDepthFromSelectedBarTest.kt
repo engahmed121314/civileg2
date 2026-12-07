@@ -34,13 +34,13 @@ class ACIRibDepthFromSelectedBarTest {
     @Test
     fun `the applied exposure class and its cover are printed`() {
         val r = design(SlabExposure.EXPOSED_TO_WEATHER)
-        assertTrue(r.codeNotes.any { it.startsWith("Cover 40 mm: Exposed to weather") })
+        assertTrue(r.flexureResult.codeNotes.any { it.startsWith("Cover 40 mm: Exposed to weather") })
     }
 
     @Test
     fun `depth is the entered cover plus half the selected bar, not a constant`() {
         val r = design(SlabExposure.NOT_EXPOSED)
-        val dNote = r.codeNotes.first { it.startsWith("d=") }
+        val dNote = r.flexureResult.codeNotes.first { it.startsWith("d=") }
         // h 300, cover 20: d must be 280 minus half the bar the design selected
         assertTrue(dNote, dNote.contains("cover 20"))
         assertTrue(dNote, dNote.contains("Φ"))
@@ -50,18 +50,21 @@ class ACIRibDepthFromSelectedBarTest {
     }
 
     @Test
-    fun `an exposed slab is designed on a smaller depth and takes more steel`() {
-        val interior = design(SlabExposure.NOT_EXPOSED)
-        val exposed = design(SlabExposure.EXPOSED_TO_WEATHER)
-        assertTrue(
-            "exposed ${exposed.flexureResult.requiredReinforcement} not above interior ${interior.flexureResult.requiredReinforcement}",
-            exposed.flexureResult.requiredReinforcement > interior.flexureResult.requiredReinforcement
-        )
+    fun `an exposed slab is designed on a depth twenty millimetres shallower`() {
+        // The claim is the depth, not the steel: a rib this lightly loaded is on the 9.6.1.2
+        // minimum, and minimum steel is rhoMin x bw x d, so a shallower rib takes less of it. What
+        // must move is d, by exactly the cover difference the two classes carry.
+        fun dOf(exposure: SlabExposure): Double =
+            design(exposure).flexureResult.codeNotes.first { it.startsWith("d=") }
+                .removePrefix("d=").substringBefore(" mm").toDouble()
+        val interior = dOf(SlabExposure.NOT_EXPOSED)
+        val exposed = dOf(SlabExposure.EXPOSED_TO_WEATHER)
+        assertEquals(20.0, interior - exposed, 1e-6)
     }
 
     @Test
     fun `cast on ground takes the table's 75 mm cover`() {
         val r = design(SlabExposure.CAST_ON_GROUND)
-        assertTrue(r.codeNotes.any { it.startsWith("Cover 75 mm: Cast on ground") })
+        assertTrue(r.flexureResult.codeNotes.any { it.startsWith("Cover 75 mm: Cast on ground") })
     }
 }
