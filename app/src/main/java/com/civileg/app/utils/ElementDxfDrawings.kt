@@ -104,7 +104,7 @@ object ElementDxfDrawings {
         stirrupLegs: Int = 2,
         /** The design code the page selected ("ECP", "SBC" or "ACI"). Only ECP engages the cube-fcu lap path here; anything else keeps the unchanged no-lap output. */
         code: String = "SBC",
-        /** Bent-up bars placed by code rules (mark 4); null or a non-designed result draws none. */
+        /** Bent-up bars placed by code rules (mark 5); null or a non-designed result draws none. */
         bentUp: com.civileg.app.domain.calculations.beam.BeamBentUpBars.Result? = null
     ): DxfDrawable = DxfDrawable { ex ->
         require(widthMm > 0 && depthMm > 0 && spanMm > 0 && bottomCount > 0 && bottomDiaMm > 0)
@@ -189,18 +189,18 @@ object ElementDxfDrawings {
             val b1 = bent.bentBars.first()
             callout(ex, "4", b1.midDepthMm + r * 1.5, elevY + depthMm + r * 2.2, b1.midDepthMm, elevY + depthMm / 2.0, r)
             if (part != BeamSheetPart.ELEVATION) {
-                ex.addText(0.0, elevY - 310.0, "MARK 4 - BENT-UP ${bentN}\u00D8${fmt(bent.barDiaMm)} AT ${fmt(bent.angleDeg)} DEG, MID-DEPTH CROSSING ${bent.bentBars.joinToString(", ") { fmt(it.midDepthMm) }} mm FROM THE SUPPORT AXIS (CODE RULES)", r * 0.6, "TEXT")
+                ex.addText(0.0, elevY - 310.0, "MARK 5 - BENT-UP ${bentN}\u00D8${fmt(bent.barDiaMm)} AT ${fmt(bent.angleDeg)} DEG, MID-DEPTH CROSSING ${bent.bentBars.joinToString(", ") { fmt(it.midDepthMm) }} mm FROM THE SUPPORT AXIS (CODE RULES)", r * 0.6, "TEXT")
             }
         }
         if (part == BeamSheetPart.ELEVATION) {
             // Marks 1 to 3 need their meaning on the sheet when the schedule panel is not part of this view.
             val lh = r * 0.7
             var ly = elevY - 700.0
-            ex.addText(0.0, ly, "1 BOTTOM ${bottomCount}\u00D8${fmt(bottomDiaMm)} FULL LENGTH", lh, "TEXT"); ly -= lh * 1.8
+            ex.addText(0.0, ly, "1 BOTTOM ${(bottomCount - bentN).coerceAtLeast(0)}\u00D8${fmt(bottomDiaMm)} FULL LENGTH" + (if (bentN > 0) " (+${bentN} BENT UP, MARK 5)" else ""), lh, "TEXT"); ly -= lh * 1.8
             if (topCount > 0 && topDiaMm > 0.0) { ex.addText(0.0, ly, "2 TOP ${topCount}\u00D8${fmt(topDiaMm)} FULL LENGTH", lh, "TEXT"); ly -= lh * 1.8 }
             val stirTxt = if (kotlin.math.abs(sSup - sMid) < 1e-6) "@ ${fmt(sMid)}" else "@ ${fmt(sSup)} SUPPORT ZONE, @ ${fmt(sMid)} MID-SPAN"
             ex.addText(0.0, ly, "3 STIRRUP \u00D8${fmt(stirrupDiaMm)} $stirTxt" + (if (stirrupLegs > 2) " ($stirrupLegs LEGS)" else ""), lh, "TEXT")
-            if (bent != null) { ly -= lh * 1.8; ex.addText(0.0, ly, "MARK 4 - BENT-UP ${bentN}\u00D8${fmt(bent.barDiaMm)} AT ${fmt(bent.angleDeg)} DEG, MID-DEPTH CROSSING ${bent.bentBars.joinToString(", ") { fmt(it.midDepthMm) }} mm FROM THE SUPPORT AXIS (CODE RULES, STIRRUPS NOT REDUCED)", lh, "TEXT") }
+            if (bent != null) { ly -= lh * 1.8; ex.addText(0.0, ly, "MARK 5 - BENT-UP ${bentN}\u00D8${fmt(bent.barDiaMm)} AT ${fmt(bent.angleDeg)} DEG, MID-DEPTH CROSSING ${bent.bentBars.joinToString(", ") { fmt(it.midDepthMm) }} mm FROM THE SUPPORT AXIS (CODE RULES, STIRRUPS NOT REDUCED)", lh, "TEXT") }
             if (stirrupLegs > 2) { ly -= lh * 1.8; ex.addText(0.0, ly, "${if (bent != null) 5 else 4} INTERNAL LEGS \u00D8${fmt(stirrupDiaMm)} (${stirrupLegs - 2} PER STIRRUP, SAME SPACING)", lh, "TEXT") }
         }
         }
@@ -270,7 +270,7 @@ object ElementDxfDrawings {
             fun leg(t: String) { ex.addText(lx, ly, t, lh, "TEXT"); ly -= lh * 1.9 }
             val shownSpacing = if (sectionCut == BeamSectionCut.SUPPORT) sSup else sMid
             leg("1 BOTTOM ${shownBottom}\u00D8${fmt(bottomDiaMm)}")
-            if (atSupportBent) leg("MARK 4 - BENT-UP ${bentN}\u00D8${fmt(bent!!.barDiaMm)} ON TOP HERE")
+            if (atSupportBent) leg("MARK 5 - BENT-UP ${bentN}\u00D8${fmt(bent!!.barDiaMm)} ON TOP HERE")
             if (topCount > 0 && topDiaMm > 0.0) leg("2 TOP ${topCount}\u00D8${fmt(topDiaMm)}")
             leg("3 STIRRUP \u00D8${fmt(stirrupDiaMm)} @ ${fmt(shownSpacing)}" + (if (stirrupLegs > 2) " ($stirrupLegs LEGS)" else ""))
             when (sectionCut) {
@@ -280,7 +280,7 @@ object ElementDxfDrawings {
             }
             if (sectionCut != BeamSectionCut.A) {
                 if (bent != null) {
-                    leg("MARK 4 BENT BARS LEAVE THE BOTTOM")
+                    leg("MARK 5 BENT BARS LEAVE THE BOTTOM")
                     leg("ONLY BETWEEN THE SUPPORT AND MID-SPAN")
                 } else {
                     leg("BARS 1 AND 2 ARE THE SAME AT BOTH")

@@ -2250,12 +2250,29 @@ class CalculatorEngine @Inject constructor(
         // results card, the schedule total and the BOQ print one number (BeamSteelTakeoff). It weighs what is
         // drawn: the sheet's cover (50 mm) and its support-zone rule, not the design cover, because the cut
         // lengths on the drawing are span - 2 x 50 and the schedule must add up the bars that are drawn.
+        // The bent-up bars leave the bottom layer, so mark 1 schedules only the bars that stay there and mark 5 the ones
+        // that are cranked, the same split the DXF legend prints. The drawn extra of a cranked end is the incline less the
+        // straight run it replaces: rise / sin(a) - rise / tan(a), one per end the drawing cranks.
+        val bentUpScheduled = bentUp?.takeIf {
+            it.status == com.civileg.app.domain.calculations.beam.BeamBentUpBars.Status.DESIGNED &&
+                it.bentBars.isNotEmpty() && it.ends != com.civileg.app.domain.calculations.beam.BeamBentUpBars.BentEnds.NONE
+        }
+        val bentUpCount = bentUpScheduled?.bentBars?.size ?: 0
+        val bentUpInclines = when (bentUpScheduled?.ends) {
+            com.civileg.app.domain.calculations.beam.BeamBentUpBars.BentEnds.BOTH -> 2
+            com.civileg.app.domain.calculations.beam.BeamBentUpBars.BentEnds.FIXED_ONLY -> 1
+            else -> 0
+        }
+        val bentUpExtraMm = if (bentUpCount > 0 && bentUpInclines > 0) {
+            val bentAngle = Math.toRadians(bentUpScheduled!!.angleDeg)
+            bentUpInclines * bentUpScheduled.riseMm * (1.0 / kotlin.math.sin(bentAngle) - 1.0 / kotlin.math.tan(bentAngle))
+        } else 0.0
         val steelTakeoff = BeamSteelTakeoff.of(
             spanMm = span * 1000.0,
             widthMm = width,
             depthMm = height,
             bottomDiaMm = bottomRes.barDiameter,
-            bottomCount = bottomRes.numberOfBars,
+            bottomCount = (bottomRes.numberOfBars - bentUpCount).coerceAtLeast(0),
             topDiaMm = topRes.barDiameter,
             topCount = topRes.numberOfBars,
             stirrupDiaMm = stirrupDia,
@@ -2265,9 +2282,12 @@ class CalculatorEngine @Inject constructor(
             supportZoneMm = supportZoneMm,
             code = code.name,
             fyMpa = fy,
-            fcuMpa = fcu
+            fcuMpa = fcu,
+            bentUpCount = bentUpCount,
+            bentUpDiaMm = bentUpScheduled?.barDiaMm ?: 0.0,
+            bentUpExtraMm = bentUpExtraMm
         )
-        val bottomBarWeight = steelTakeoff.kg("1")
+        val bottomBarWeight = steelTakeoff.kg("1") + steelTakeoff.kg("5")
         val topBarWeight = steelTakeoff.kg("2")
         val stirrupWeight = steelTakeoff.kg("3") + steelTakeoff.kg("4")
         val totalSteelWeight = steelTakeoff.totalKg
