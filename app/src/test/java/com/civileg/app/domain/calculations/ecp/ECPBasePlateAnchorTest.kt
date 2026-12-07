@@ -40,4 +40,25 @@ class ECPBasePlateAnchorTest {
         assertEquals(120.16, designer.calculateBoltTensionCapacity(20.0, 800.0, DesignCode.ECP), 0.05)
         assertEquals(72.10, designer.calculateBoltShearCapacity(20.0, 800.0, DesignCode.ECP), 0.05)
     }
+
+    @Test
+    fun boltGradeAnchorKeepsTheFullStrengthOnEcp() {
+        // 8.10.6 sends bolts of different grades to 8.5.2 and 8.5.4 with no reduction; the 15% decrease is for
+        // threaded parts fabricated from round steel bars. The fabrication is an input, so both bases are reachable.
+        assertEquals(
+            141.37,
+            designer.calculateBoltTensionCapacity(20.0, 800.0, DesignCode.ECP, SteelBasePlateDesign.AnchorFabrication.BOLT_GRADE),
+            0.05
+        )
+        assertEquals(
+            84.82,
+            designer.calculateBoltShearCapacity(20.0, 800.0, DesignCode.ECP, SteelBasePlateDesign.AnchorFabrication.BOLT_GRADE),
+            0.05
+        )
+        assertEquals(
+            120.16,
+            designer.calculateBoltTensionCapacity(20.0, 800.0, DesignCode.ECP, SteelBasePlateDesign.AnchorFabrication.THREADED_ROUND_BAR),
+            0.05
+        )
+    }
 }
