@@ -88,10 +88,14 @@ fun ProfessionalWaffleSlabDrawing(
         // ── Safe Dimensions (mm) ──────────────────────────────────────────
         val safeLx = (if (lx < 50.0) lx * 1000.0 else lx).coerceAtLeast(1000.0)
         val safeLy = (if (ly < 50.0) ly * 1000.0 else ly).coerceAtLeast(1000.0)
-        val safeRibSpacing = ribSpacing.coerceAtLeast(300.0)
-        val safeRibWidth = ribWidth.coerceAtLeast(80.0)
-        val safeRibHeight = ribHeight.coerceAtLeast(150.0)
-        val safeTopping = toppingThickness.coerceAtLeast(40.0)
+        // The rib dimensions and the topping are drawn as the calc gives them. The old floors, 300 for the
+        // spacing and 80 / 150 / 40 for the rib and the topping, were the drawing's own idea of a minimum: on a
+        // ribbed slab smaller than those the section showed ribs the design does not have. The 1 mm guards only
+        // keep the geometry finite.
+        val safeRibSpacing = ribSpacing.coerceAtLeast(1.0)
+        val safeRibWidth = ribWidth.coerceAtLeast(1.0)
+        val safeRibHeight = ribHeight.coerceAtLeast(1.0)
+        val safeTopping = toppingThickness.coerceAtLeast(1.0)
         // The engine sizes the solid head and floors it at 400 mm. This drawing used to cap it at 0.45 of the
         // short span as well, so on a short span it shrank a head the engine had designed and the plan showed
         // the smaller one with no note. The head is drawn as designed; where the sheet cannot hold it at this
@@ -99,7 +103,9 @@ fun ProfessionalWaffleSlabDrawing(
         val solidHeadDesigned = solidHeadSize.coerceAtLeast(400.0)
         val solidHeadFitsSheet = min(safeLx, safeLy) * 0.45
         val safeSolidHead = minOf(solidHeadDesigned, maxOf(solidHeadFitsSheet, 1.0))
-        val safeColW = columnWidth.coerceInMin(200.0, safeSolidHead * 0.7)
+        // Same for the column inside the head: no 200 mm floor and no cap tied to the head, both of which could
+        // only make the column look bigger or the head look better supported than the calc says.
+        val safeColW = columnWidth.coerceAtLeast(1.0)
         val totalDepth = safeRibHeight + safeTopping
 
         // ── Color Palette ──────────────────────────────────────────────────
