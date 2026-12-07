@@ -194,6 +194,17 @@ class StrapFootingViewModel @Inject constructor(
                     safetyChecks = safetyChecks,
                     isSafe = res.isSafe,
                     calculationSteps = res.calculationSteps,
+                    // The strap bars' anchorage, on the same shared line the combined sheet prints. ECP only: the clause
+                    // is ECP 203 4-2-5-1 and no other code's line is composed here.
+                    bbsNotes = if (res.code == DesignCode.ECP) listOfNotNull(
+                        com.civileg.app.domain.calculations.utils.AnchorageNote.ecp(
+                            fcuMpa = lastFcu,
+                            fyMpa = lastFy,
+                            bottomBarsMm = listOf(res.strapBottomReinforcement.diameter),
+                            topBarsMm = listOf(res.strapTopReinforcement.diameter),
+                            concreteBelowTopBarMm = res.strapBeamDepth - res.coverMm - res.strapTopReinforcement.diameter
+                        )
+                    ) else emptyList(),
                     bbsEntries = runCatching {
                         com.civileg.app.domain.calculations.utils.BbsGenerator.generateStrapFootingBbs("SF1", res, lastDistanceMm)
                     }.getOrDefault(emptyList()),
