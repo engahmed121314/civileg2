@@ -98,7 +98,9 @@ class BOQViewModel @Inject constructor(
         if (design.steelWeight > 0) {
             items += BoqItem(
                 itemId = "${typeLabel}_REINF_001",
-                description = "${design.name} — Reinforcement Steel$perScope",
+                // The stored total is not a take-off; the row says what it is instead of reading as a quantity.
+                description = "${design.name} — Reinforcement Steel$perScope. " +
+                    com.civileg.app.domain.calculations.base.AggregateSteelBasis.note(design.type.name),
                 category = BoqCategory.REINFORCEMENT,
                 unit = "ton",
                 quantity = steelKgToTons(design.steelWeight),

@@ -15,6 +15,7 @@ import com.civileg.app.domain.calculations.base.CombinedFootingSteelBasis
 import com.civileg.app.domain.calculations.base.StrapFootingSteelBasis
 import com.civileg.app.domain.calculations.base.HordiSlabSteelBasis
 import com.civileg.app.domain.calculations.base.TankSteelBasis
+import com.civileg.app.domain.calculations.base.AggregateSteelBasis
 import com.civileg.app.domain.calculations.base.RetainingWallSteelBasis
 
 /** True when the screen language is Arabic, so the tables lay out right to left with Arabic text. */
@@ -51,6 +52,12 @@ fun localizedBoqText(text: String): String {
         TankSteelBasis.NOTE to stringResource(R.string.tank_steel_basis),
         StairSteelBasis.NOTE to stringResource(R.string.stair_steel_basis),
         ColumnSteelBasis.NOTE to stringResource(R.string.column_steel_basis),
+        // The project BOQ's stored-aggregate sentences: whole sentences, before the short fragments below them.
+        AggregateSteelBasis.FOOTING to stringResource(R.string.agg_steel_footing),
+        AggregateSteelBasis.COLUMN to stringResource(R.string.agg_steel_column),
+        AggregateSteelBasis.BEAM to stringResource(R.string.agg_steel_beam),
+        AggregateSteelBasis.SLAB to stringResource(R.string.agg_steel_slab),
+        AggregateSteelBasis.OTHER to stringResource(R.string.agg_steel_other),
         BeamSteelBasis.NOTE to stringResource(R.string.beam_steel_basis),
         RetainingWallSteelBasis.SCHEDULE_NOTE to stringResource(R.string.rw_steel_basis_schedule),
         RetainingWallSteelBasis.ESTIMATE_NOTE to stringResource(R.string.rw_steel_basis_estimate),

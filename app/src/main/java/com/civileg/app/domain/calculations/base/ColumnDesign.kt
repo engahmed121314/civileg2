@@ -66,5 +66,5 @@ interface ColumnDesign {
 object ColumnSteelBasis {
     /** The sentence the page, the BOQ row and the report print beside the number, so the basis travels with it. */
     val NOTE: String = "designed bars x clear height plus ties, no laps or hooks, not a take-off from the bar " +
-        "schedule (no column bar schedule is issued)"
+        "schedule (the column bar schedule is issued separately and is a different figure)"
 }
