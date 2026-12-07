@@ -1367,6 +1367,10 @@ private fun androidx.compose.foundation.lazy.LazyListScope.deepContent(
         item { StatusBanner(result.isSafe) }
         item {
             ResultCard("\u2066Analysis / \u2067التحليل\u2069\u2069") {
+                ResultRow(
+                    "\u2066Factored load wu / \u2067الحمل المصمم wu\u2069\u2069",
+                    "${result.loadPair} = ${fmt(result.factoredLoad)} kN/m"
+                )
                 ResultRow("Classification ln/h", fmt(result.spanToDepthRatio, 2))
                 ResultRow("Limit", fmt(result.spanToDepthLimit, 2))
                 ResultRow("Deep beam", yesNo(result.isDeepBeam))

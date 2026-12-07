@@ -82,6 +82,20 @@ class DeepBeamDesignTest {
         assertEquals(41.5, sbc.factoredLoad, 1e-9)
         assertEquals(aci.strutCapacity, sbc.strutCapacity, 1e-9)
         assertTrue(sbc.notes.any { it.contains("SBC 304 local amendments are not independently modeled") })
+
+        // The card prints the pair and the clause behind factoredLoad. Without this the number on the sheet has no
+        // visible source, and the pair is the one fact that moved when SBC stopped taking ACI's factors.
+        assertEquals("1.4D + 1.7L", sbc.loadPair)
+        assertEquals("1.2D + 1.6L", aci.loadPair)
+        val loadNote = sbc.notes.first { it.startsWith("Factored load") }
+        assertTrue(loadNote.contains("1.4D + 1.7L = 41.50 kN/m"))
+        assertTrue(loadNote.contains("SBC 304 Table 5.3.1, Eq 5.3.1b"))
+        assertTrue(loadNote.contains("المعادلة 5.3.1ب"))
+        // The note names the clause and no edition: the pair is what the row is for, and an edition year on a
+        // printed line is a separate rule this note must not break.
+        assertFalse(loadNote.contains("2018"))
+        assertFalse(loadNote.contains("2025"))
+        assertFalse(loadNote.contains("304-CR"))
     }
 
     @Test
