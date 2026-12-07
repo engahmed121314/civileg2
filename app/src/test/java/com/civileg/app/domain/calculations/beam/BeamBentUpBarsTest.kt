@@ -36,19 +36,20 @@ class BeamBentUpBarsTest {
         barDia = dia, bottomBars = bars, wu = wu, spanM = span,
         diagram = BeamBentUpBars.MomentDiagram.of(case, wu, span),
         developmentLengthMm = 800.0, angleDeg = angle,
-        // The demand and the stirrup design are passed in. These cases set the stirrups to carry nothing and the demand
-        // above the code cap, so the cap is the target and the placement geometry is the geometry these tests hand-derived.
-        vuKn = 200.0, vcKn = 0.0, vsStirrupsKn = 0.0
+        // The demand and the shear the concrete carries are passed in; the web shear the bars are placed for is Vu - Vc.
+        // These cases set Vc to zero and the demand above the code ceiling, so the placement geometry is the geometry these
+        // tests hand-derived.
+        vuKn = 200.0, vcKn = 0.0
     )
 
-    @Test fun stirrupsThatAlreadyCarryTheShearGetNoBentBar() {
-        // Vu 100 kN against Vc 60 + Vs 50: the stirrups leave nothing uncovered, so the feature does not apply and the
-        // result says so instead of coming back with an empty list that reads like a geometry failure.
-        val r = BeamBentUpBars.design(input(DesignCode.ECP, 5).copy(vuKn = 100.0, vcKn = 60.0, vsStirrupsKn = 50.0))
+    @Test fun concreteAloneCarryingTheShearGetsNoBentBar() {
+        // Vu 50 kN against Vc 60: the concrete alone carries it, so the feature does not apply and the result says so
+        // instead of coming back with an empty list that reads like a geometry failure.
+        val r = BeamBentUpBars.design(input(DesignCode.ECP, 5).copy(vuKn = 50.0, vcKn = 60.0))
         assertEquals(BeamBentUpBars.Status.NOT_APPLICABLE, r.status)
         assertTrue(r.bentBars.isEmpty())
         assertEquals(-10.0, r.shortfallKn, 1e-9)
-        assertTrue(r.reason.contains("already carry"))
+        assertTrue(r.reason.contains("concrete alone"))
     }
 
     @Test fun aLargerShortfallBendsAtLeastAsManyBars() {

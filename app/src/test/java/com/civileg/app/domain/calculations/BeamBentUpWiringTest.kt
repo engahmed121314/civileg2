@@ -81,6 +81,31 @@ class BeamBentUpWiringTest {
         check(CalculatorEngine.SupportType.FIXED_HINGED, -wu * 36.0 / 8.0, 5.0 * wu * 6.0 / 8.0, BeamBentUpBars.BentEnds.FIXED_ONLY)
         check(CalculatorEngine.SupportType.CANTILEVER, -wu * 36.0 / 2.0, wu * 6.0, BeamBentUpBars.BentEnds.NONE)
     }
+    /**
+     * The co-design, end to end: a beam whose stirrups would be closer than the code maximum gets them relaxed by the shear
+     * the bent bars carry, and the spacing the sheet, the card and the takeoff read is the relaxed one. Relationships only:
+     * the placement numbers are pinned in BeamBentUpBarsTest.
+     */
+    @Test fun theBentBarsRelaxTheStirrupsAndOneSpacingReachesEverySurface() {
+        val r = engine.designBeam(
+            width = 250.0, height = 600.0, span = 6.0, fcu = 30.0, fy = 420.0,
+            deadLoad = 30.0, liveLoad = 20.0, preferredDiameter = 16,
+            code = DesignCode.ECP, supportType = CalculatorEngine.SupportType.HINGED_HINGED
+        )
+        val bu = r.bentUp!!
+        assertEquals(BeamBentUpBars.Status.DESIGNED, bu.status)
+        assertTrue("relaxed", bu.stirrupsReduced)
+        assertTrue("full demand spacing ${bu.stirrupSpacingFullDemandMm} vs used ${bu.stirrupSpacingUsedMm}",
+            bu.stirrupSpacingFullDemandMm < bu.stirrupSpacingUsedMm)
+        assertTrue("stirrups carry a share: ${bu.stirrupShearKn} kN", bu.stirrupShearKn > 0.0)
+        // The one spacing: the result the sheet, the card and the takeoff all read.
+        assertEquals(bu.stirrupSpacingUsedMm, r.stirrups.spacing, 1e-9)
+        assertEquals(bu.stirrupSpacingUsedMm, r.stirrups.spacingAtMidspan, 1e-9)
+        // The capacity the card prints is the links plus the bars, and the links' own check is against the reduced demand.
+        assertTrue("capacity ${r.shearCapacity} against Vu ${r.vu}", r.shearCapacity >= r.vu - 1e-6)
+        assertTrue(r.shearCodeReview!!.numericChecksPass)
+    }
+
     @Test fun theHandEnteredRefusalIsWordedInArabic() {
         // The card prints this reason too, so the boundary layer has to word it.
         val reason = beam(CalculatorEngine.SupportType.HINGED_HINGED, DesignCode.ECP, customMoment = 120.0).bentUp!!.reason
