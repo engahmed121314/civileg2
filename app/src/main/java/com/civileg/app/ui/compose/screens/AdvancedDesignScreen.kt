@@ -14,6 +14,8 @@ import com.civileg.app.ui.defaultDesignCode
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -1990,13 +1992,20 @@ private fun SectionTitle(english: String, arabic: String) {
 }
 
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 private fun <T> CodeChips(
     options: List<T>,
     selected: T,
     label: (T) -> String,
     onSelected: (T) -> Unit
 ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    // Wrapping, not a plain Row: a Row that runs out of width pushes its last chips past the card edge and their
+    // labels are cut mid-string. This is the same combination-chip defect the column page's chip row had.
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
         options.forEach { option ->
             FilterChip(
                 selected = option == selected,
