@@ -121,11 +121,50 @@ object FrameColumnDesigner {
             hoMm = lenMm
             heMm = lenMm
             lambda = heMm / (tInPlane / sqrt(12.0))
-            klass = if (lambda <= 22.0 + 1e-9) SlendernessClass.Short else SlendernessClass.Slender
+            // SBC 304 6.2.5 is a criterion on the end-moment ratio, not one number: a sway frame takes 22, a braced frame
+            // takes 34 + 12(M1/M2) capped at 40, governed over the combinations from the frame's own end moments.
+            val sbcLimit = if (code == DesignCode.SBC) {
+                SbcSlenderness.decide(
+                    braced = bracing == ColumnBracing.Braced,
+                    ends = pairs.groupBy { it.combinationName }.mapNotNull { (combo, ends) ->
+                        val mi = ends.firstOrNull { !it.atEndJ } ?: return@mapNotNull null
+                        val mj = ends.firstOrNull { it.atEndJ } ?: return@mapNotNull null
+                        SbcEndMoments(combo, mi.momentKnM, mj.momentKnM)
+                    }
+                )
+            } else {
+                null
+            }
+            val limit = sbcLimit?.limit ?: 22.0
+            klass = if (lambda <= limit + 1e-9) SlendernessClass.Short else SlendernessClass.Slender
             exempt = false
-            basis = "He = member axis length ${fmt(heMm)} mm, k = 1.0 (nonsway, $codeLabel 6.6.4.4.3); " +
-                "lambda = He/(t/root12) with t = ${fmt(tInPlane)} mm; limit 22 = 34 + 12(M1/M2) at M1/M2 = -1 (6.2.5)" +
-                if (inclined) "; the member is inclined, so He is its axis length" else ""
+            basis = buildString {
+                append("He = member axis length ")
+                append(fmt(heMm))
+                append(" mm, k = 1.0 (nonsway, ")
+                append(codeLabel)
+                append(" 6.6.4.4.3); lambda = He/(t/root12) with t = ")
+                append(fmt(tInPlane))
+                append(" mm; ")
+                if (sbcLimit != null) {
+                    append("SBC 304 6.2.5 limit ")
+                    append(fmt(limit))
+                    append(" (")
+                    append(sbcLimit.criterion)
+                    if (sbcLimit.combination.isNotEmpty()) {
+                        append(", M1/M2 = ")
+                        append(fmt(sbcLimit.ratio))
+                        append(" at ")
+                        append(sbcLimit.combination)
+                    }
+                    append(")")
+                } else {
+                    append("limit ")
+                    append(fmt(limit))
+                    append(" = 34 + 12(M1/M2) at M1/M2 = -1 (6.2.5)")
+                }
+                if (inclined) append("; the member is inclined, so He is its axis length")
+            }
         }
 
         // ---- Out-of-plane direction ------------------------------------------------------
