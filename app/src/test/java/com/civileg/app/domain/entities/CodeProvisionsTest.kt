@@ -20,7 +20,7 @@ class CodeProvisionsTest {
     private val fcu = 25.0
     private val fy = 400.0
 
-    // ── توليفات الأحمال: ECP ≠ ACI/SBC ──
+    // ── توليفات الأحمال: ECP و SBC ≠ ACI ──
 
     @Test
     fun `load factors follow the selected code`() {
@@ -31,8 +31,8 @@ class CodeProvisionsTest {
         assertEquals("ECP dead factor γg=1.4", 1.4, ecp.loadFactorDead, 1e-9)
         assertEquals("ECP live factor γq=1.6", 1.6, ecp.loadFactorLive, 1e-9)
         assertEquals("ACI dead factor 1.2", 1.2, aci.loadFactorDead, 1e-9)
-        assertEquals("SBC dead factor 1.2", 1.2, sbc.loadFactorDead, 1e-9)
-        assertEquals("SBC live factor 1.6", 1.6, sbc.loadFactorLive, 1e-9)
+        assertEquals("SBC dead factor 1.4 (Table 5.3.1 Eq 5.3.1b)", 1.4, sbc.loadFactorDead, 1e-9)
+        assertEquals("SBC live factor 1.7 (Table 5.3.1 Eq 5.3.1b)", 1.7, sbc.loadFactorLive, 1e-9)
 
         // الاتساق مع دوال DesignCode الموجودة (منع التباعد بين المصدرين)
         for (code in DesignCode.entries) {
@@ -50,9 +50,12 @@ class CodeProvisionsTest {
         val live = 5.0
         val ecp = CodeProvisions.forCode(DesignCode.ECP)
         val aci = CodeProvisions.forCode(DesignCode.ACI)
+        val sbc = CodeProvisions.forCode(DesignCode.SBC)
         // 1.4×10 + 1.6×5 = 22 vs 1.2×10 + 1.6×5 = 20 — اختيار الكود يغير الحمل المصمم عليه
         assertEquals(22.0, ecp.loadFactorDead * dead + ecp.loadFactorLive * live, 1e-9)
         assertEquals(20.0, aci.loadFactorDead * dead + aci.loadFactorLive * live, 1e-9)
+        // SBC 304 Table 5.3.1 Eq 5.3.1b: 1.4×10 + 1.7×5 = 22.5, not the 20 this row used to return on note 1's exception
+        assertEquals(22.5, sbc.loadFactorDead * dead + sbc.loadFactorLive * live, 1e-9)
     }
 
     // ── منهجية المقاومة: معاملات جزئية ضد معامل اختزال ──

@@ -1288,7 +1288,10 @@ class CalculatorEngine @Inject constructor(
         // The screen input is the load delivered by the superstructure; the column's own
         // weight is a dead action and must be factored by the code's dead-load factor.
         val selfWeightKn = 25.0 * grossArea * memberLengthMm / 1e9
-        val deadFactor = if (domainCode == DesignCode.ECP) 1.4 else 1.2
+        val deadFactor = when (domainCode) {   // self-weight is dead: 1.4D for ECP 203 Eq [3-1] and SBC 304 Eq 5.3.1b, 1.2D for ACI 318 5.3.1
+            DesignCode.ACI -> 1.2
+            DesignCode.ECP, DesignCode.SBC -> 1.4
+        }
         val puDesign = axialOnAxisKn + if (autoIncludeSelfWeight) deadFactor * selfWeightKn else 0.0
 
         // ── Slenderness (ECP 203-2025 6-4-4 / 6-4-5) ──
@@ -1933,7 +1936,10 @@ class CalculatorEngine @Inject constructor(
             DesignCode.ACI -> "φPn = 0.65·0.80·(0.85f'c·Ac + fy·As)"
             DesignCode.SBC -> "φPn = 0.65·0.80·(0.85f'c·Ac + fy·As)"
         }
-        val deadFactor = if (code == DesignCode.ECP) 1.4 else 1.2
+        val deadFactor = when (code) {   // self-weight is dead: 1.4D for ECP 203 Eq [3-1] and SBC 304 Eq 5.3.1b, 1.2D for ACI 318 5.3.1
+            DesignCode.ACI -> 1.2
+            DesignCode.ECP, DesignCode.SBC -> 1.4
+        }
         return listOf(
             CalculationStep(
                 stepNumber = 1, title = "Ultimate Loads", subtitle = "Factored actions",
@@ -2021,7 +2027,10 @@ class CalculatorEngine @Inject constructor(
         val wLl = liveLoad
         val wu = when (code) {
             DesignCode.ECP -> 1.4 * wDl + 1.6 * wLl
-            DesignCode.ACI, DesignCode.SBC -> 1.2 * wDl + 1.6 * wLl
+            DesignCode.ACI -> 1.2 * wDl + 1.6 * wLl
+            // SBC 304 Table 5.3.1 Eq 5.3.1b: 1.4D + 1.7L. The 1.2D + 1.6L of note 1 is allowed only with an approved
+            // special inspection professional, which no page records, so it is not offered for SBC.
+            DesignCode.SBC -> 1.4 * wDl + 1.7 * wLl
         }
 
         val lM = span
@@ -2637,7 +2646,11 @@ class CalculatorEngine @Inject constructor(
             val steps = listOf(
                 CalculationStep(
                     stepNumber = 1, title = "Factored Load",
-                    formula = if (domainCode == DesignCode.ECP) "wu = 1.4DL + 1.6LL" else "wu = 1.2DL + 1.6LL",
+                    formula = when (domainCode) {
+                        DesignCode.ECP -> "wu = 1.4DL + 1.6LL"
+                        DesignCode.ACI -> "wu = 1.2DL + 1.6LL"
+                        DesignCode.SBC -> "wu = 1.4DL + 1.7LL"
+                    },
                     formulaWithValues = "wu = ${"%.2f".format(wu)} kN/m²",
                     result = "wu = ${"%.2f".format(wu)} kN/m²", unit = "kN/m²",
                     codeReference = ref

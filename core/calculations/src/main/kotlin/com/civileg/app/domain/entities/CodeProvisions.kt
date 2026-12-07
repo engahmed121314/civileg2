@@ -32,8 +32,8 @@ object CodeProvisions {
      */
     data class Provisions(
         // ── توليفات الأحمال (D + L) ──
-        val loadFactorDead: Double,          // ECP 1.4 / ACI,SBC 1.2
-        val loadFactorLive: Double,          // 1.6 للجميع
+        val loadFactorDead: Double,          // ECP 1.4 / ACI 1.2 / SBC 1.4 (Table 5.3.1 Eq 5.3.1b)
+        val loadFactorLive: Double,          // ECP, ACI 1.6 / SBC 1.7
         // ── منهجية المقاومة ──
         val flexureApproach: FlexureApproach,
         val gammaC: Double,                  // ECP 1.5 / ACI,SBC 1.0 (لا تُطبق)
@@ -86,7 +86,10 @@ object CodeProvisions {
             refColumnAxial = CodeReference.ACI.COLUMN_AXIAL
         )
         DesignCode.SBC -> Provisions(
-            loadFactorDead = 1.2, loadFactorLive = 1.6,
+            // SBC 304 Table 5.3.1: gravity is Eq 5.3.1b, U = 1.4D + 1.7L + 0.5(Lr or R). The reduced 1.2D + 1.6L is
+            // note 1's exception, allowed only when a special inspection professional is employed and approved by the
+            // authority having jurisdiction, and no page records that, so it is not offered at all.
+            loadFactorDead = 1.4, loadFactorLive = 1.7,
             flexureApproach = FlexureApproach.PHI_STRENGTH,
             gammaC = 1.0, gammaS = 1.0,
             phiFlexure = 0.9, phiShear = 0.75,
