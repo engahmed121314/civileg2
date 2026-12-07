@@ -2003,7 +2003,11 @@ class CalculatorEngine @Inject constructor(
         width: Double, height: Double, span: Double, fcu: Double, fy: Double,
         deadLoad: Double, liveLoad: Double, preferredDiameter: Int, code: DesignCode,
         supportType: SupportType = SupportType.HINGED_HINGED, customMoment: Double? = null, customShear: Double? = null,
-        autoIncludeSelfWeight: Boolean = true
+        autoIncludeSelfWeight: Boolean = true,
+        // The combination the beam is designed for. It defaults to gravity because every existing caller designs
+        // gravity, and it is threaded into the engine instead of assumed inside it: an earthquake combination
+        // reaches the 18.6.4.4 hoop requirements, and the result says which combination the verdict belongs to.
+        loadCombination: LoadCombination = LoadCombination.DEAD_LIVE
     ): BeamResult {
         InputGuard.positive("width", width)
         InputGuard.positive("height", height)
@@ -2086,7 +2090,7 @@ class CalculatorEngine @Inject constructor(
         var effectiveDepth = height - cover - stirrupDiameter - preferredDiameter / 2.0
         fun designFlexure(moment: Double, d: Double) = beamEngine.calculateFlexureReinforcement(
             fcu = fcu, fy = fy, width = width, effectiveDepth = d.coerceAtLeast(50.0),
-            totalDepth = height, designMoment = moment, loadCombination = LoadCombination.DEAD_LIVE
+            totalDepth = height, designMoment = moment, loadCombination = loadCombination
         )
 
         var topRes = designFlexure(topMoment, effectiveDepth)
@@ -2095,11 +2099,11 @@ class CalculatorEngine @Inject constructor(
         fun designShear(vuKn: Double, d: Double) =
             if (beamEngine is com.civileg.app.domain.calculations.sbc.SBCBeam)
                 beamEngine.calculateShearReinforcement(
-                    fcu, fy, width, d.coerceAtLeast(50.0), vuKn, 0.0, LoadCombination.DEAD_LIVE,
+                    fcu, fy, width, d.coerceAtLeast(50.0), vuKn, 0.0, loadCombination,
                     grossAreaMm2 = width * height
                 )
             else beamEngine.calculateShearReinforcement(
-                fcu, fy, width, d.coerceAtLeast(50.0), vuKn, 0.0, LoadCombination.DEAD_LIVE
+                fcu, fy, width, d.coerceAtLeast(50.0), vuKn, 0.0, loadCombination
             )
         var shearRes = designShear(vu, effectiveDepth)
 
@@ -2343,8 +2347,10 @@ class CalculatorEngine @Inject constructor(
                 defCheck.ratio
             ),
             neutralAxisDepth = if (topMoment >= bottomMoment) topRes.neutralAxisDepth else bottomRes.neutralAxisDepth,
-            warnings = warnings,
-            codeNotes = codeNotes,
+            // Which combination the verdict belongs to, in the shape this function builds its lists (the two
+            // lists are immutable here, so the line is appended at the return, not added to them).
+            warnings = warnings + "تركيب الأحمال المستخدم في التصميم: " + loadCombination.description,
+            codeNotes = codeNotes + "Design load combination applied: " + loadCombination.description + " (" + loadCombination.name + ")",
             calculationSteps = steps,
             bentUp = bentUp
         )
