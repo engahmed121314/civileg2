@@ -2191,18 +2191,20 @@ fun SteelConnectionVisualizer(boltRes: BoltDesignResult?, weldRes: WeldDesignRes
 @Composable
 fun BasePlateDesignTab(viewModel: SteelViewModel) {
     val context = LocalContext.current
-    var colSection by remember { mutableStateOf("HEB 300") }
-    var bf by remember { mutableStateOf("300") }
-    var dc by remember { mutableStateOf("300") }
-    var axialLoad by remember { mutableStateOf("500") }
-    var momentM by remember { mutableStateOf("0") }
-    var fpc by remember { mutableStateOf("25") }
-    var fy by remember { mutableStateOf("250") }
-    var a2OverA1 by remember { mutableStateOf("2.0") }
+    var colSection by remember { mutableStateOf("") }
+    var bf by remember { mutableStateOf("") }
+    var dc by remember { mutableStateOf("") }
+    var axialLoad by remember { mutableStateOf("") }
+    var momentM by remember { mutableStateOf("") }
+    var momentMuy by remember { mutableStateOf("") }
+    var shearVu by remember { mutableStateOf("") }
+    var fpc by remember { mutableStateOf("") }
+    var fy by remember { mutableStateOf("") }
+    var a2OverA1 by remember { mutableStateOf("") }
     var basePlateType by remember { mutableIntStateOf(0) }
     val basePlateTypes = listOf(stringResource(R.string.steel_baseplate_concentric), stringResource(R.string.steel_baseplate_eccentric), stringResource(R.string.steel_baseplate_pocket))
     var expandedBoltGrade by remember { mutableStateOf(false) }
-    var selectedBoltGrade by remember { mutableStateOf("4.6") }
+    var selectedBoltGrade by remember { mutableStateOf("") }
     var anchorBoltCount by remember { mutableStateOf("") }
     var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
     var bpResult by remember { mutableStateOf<Any?>(null) }
@@ -2249,11 +2251,11 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     AppText(stringResource(R.string.steel_column_data), fontWeight = FontWeight.Bold)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SteelInputField(colSection, stringResource(R.string.steel_section_hint), { colSection = it }, Modifier.weight(1f))
+                        SteelInputField(colSection, stringResource(R.string.steel_section_hint), { colSection = it }, Modifier.weight(1f), placeholder = "HEB 300")
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SteelInputField(bf, stringResource(R.string.steel_flange_width_hint), { bf = it }, Modifier.weight(1f))
-                        SteelInputField(dc, stringResource(R.string.steel_column_depth_hint), { dc = it }, Modifier.weight(1f))
+                        SteelInputField(bf, stringResource(R.string.steel_flange_width_hint), { bf = it }, Modifier.weight(1f), placeholder = "300")
+                        SteelInputField(dc, stringResource(R.string.steel_column_depth_hint), { dc = it }, Modifier.weight(1f), placeholder = "300")
                     }
                 }
             }
@@ -2264,8 +2266,12 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     AppText(stringResource(R.string.steel_applied_loads), fontWeight = FontWeight.Bold)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SteelInputField(axialLoad, stringResource(R.string.steel_axial_force_hint), { axialLoad = it }, Modifier.weight(1f))
-                        SteelInputField(momentM, stringResource(R.string.steel_moment_hint), { momentM = it }, Modifier.weight(1f))
+                        SteelInputField(axialLoad, stringResource(R.string.steel_axial_force_hint), { axialLoad = it }, Modifier.weight(1f), placeholder = "500")
+                        SteelInputField(momentM, stringResource(R.string.steel_moment_hint), { momentM = it }, Modifier.weight(1f), placeholder = "0")
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SteelInputField(momentMuy, stringResource(R.string.steel_moment_muy), { momentMuy = it }, Modifier.weight(1f), placeholder = "0")
+                        SteelInputField(shearVu, stringResource(R.string.steel_shear_vu_kn), { shearVu = it }, Modifier.weight(1f), placeholder = "0")
                     }
                 }
             }
@@ -2276,18 +2282,19 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     AppText(stringResource(R.string.material_properties), fontWeight = FontWeight.Bold)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SteelInputField(fpc, stringResource(R.string.steel_fcu_mpa), { fpc = it }, Modifier.weight(1f))
-                        SteelInputField(fy, stringResource(R.string.steel_fy_mpa), { fy = it }, Modifier.weight(1f))
+                        SteelInputField(fpc, stringResource(R.string.steel_fcu_mpa), { fpc = it }, Modifier.weight(1f), placeholder = "25")
+                        SteelInputField(fy, stringResource(R.string.steel_fy_mpa), { fy = it }, Modifier.weight(1f), placeholder = "250")
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SteelInputField(a2OverA1, "A2/A1", { a2OverA1 = it }, Modifier.weight(1f))
+                        SteelInputField(a2OverA1, "A2/A1", { a2OverA1 = it }, Modifier.weight(1f), placeholder = "2.0")
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SteelInputField(
                             anchorBoltCount,
                             stringResource(R.string.steel_bolt_count) + " *",
                             { anchorBoltCount = it },
-                            Modifier.weight(1f)
+                            Modifier.weight(1f),
+                            placeholder = "4"
                         )
                     }
                     if (anchorBoltCount.trim().toIntOrNull() == null) {
@@ -2304,9 +2311,16 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
                         onExpandedChange = { expandedBoltGrade = !expandedBoltGrade }
                     ) {
                         OutlinedTextField(
-                            value = "Grade $selectedBoltGrade",
+                            value = if (selectedBoltGrade.isEmpty()) "" else "Grade $selectedBoltGrade",
                             onValueChange = {},
                             readOnly = true,
+                            placeholder = {
+                                AppText(
+                                    stringResource(R.string.steel_select_grade),
+                                    fontSize = AppFontSize.Small,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                                )
+                            },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedBoltGrade) },
                             modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable, true),
                             shape = RoundedCornerShape(12.dp),
@@ -2329,26 +2343,59 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
         }
 
         item {
+            val requiredNumeric = listOf(axialLoad, momentM, momentMuy, shearVu, bf, dc, fpc, fy, a2OverA1)
+            val missingInputs = requiredNumeric.any { it.trim().toDoubleOrNull() == null } ||
+                (anchorBoltCount.trim().toIntOrNull() ?: 0) <= 0 ||
+                selectedBoltGrade.isEmpty()
+            if (missingInputs) {
+                AppText(
+                    stringResource(R.string.steel_baseplate_required_note),
+                    fontSize = AppFontSize.Caption,
+                    color = Color(0xFFF57C00)
+                )
+            }
             AppButton(
                 label = stringResource(R.string.steel_design_baseplate),
                 onClick = {
                 val designer = SteelBasePlateDesign()
+                // Every number below is one the engineer typed. A field that is empty is not
+                // replaced by a typical value here: the button does nothing until all of them parse.
+                val pu = axialLoad.trim().toDoubleOrNull()
+                val mux = momentM.trim().toDoubleOrNull()
+                val muy = momentMuy.trim().toDoubleOrNull()
+                val vu = shearVu.trim().toDoubleOrNull()
+                val bfv = bf.trim().toDoubleOrNull()
+                val dcv = dc.trim().toDoubleOrNull()
+                val fyv = fy.trim().toDoubleOrNull()
+                val fpcv = fpc.trim().toDoubleOrNull()
+                val a2v = a2OverA1.trim().toDoubleOrNull()
+                val bolts = anchorBoltCount.trim().toIntOrNull()
+                if (pu == null || mux == null || muy == null || vu == null || bfv == null || dcv == null ||
+                    fyv == null || fpcv == null || a2v == null || bolts == null || bolts <= 0
+                ) {
+                    bpResult = null
+                    return@AppButton
+                }
+                // No fallback grade: an unselected dropdown refuses rather than checking 4.6 on his behalf.
                 val boltGrade = SteelBasePlateDesign.Companion.BoltGrade.entries.find { it.getGradeName() == selectedBoltGrade }
-                    ?: SteelBasePlateDesign.Companion.BoltGrade.GRADE_4_6
+                if (boltGrade == null) {
+                    bpResult = null
+                    return@AppButton
+                }
                 when (basePlateType) {
                     0 -> {
                         // Concentric
                         val input = SteelBasePlateDesign.ConcentricInput(
-                            Pu = axialLoad.toDoubleOrNull() ?: 500.0,
-                            Mux = momentM.toDoubleOrNull() ?: 0.0,
-                            Muy = 0.0,
-                            Vu = 0.0,
-                            bf = bf.toDoubleOrNull() ?: 300.0,
-                            dc = dc.toDoubleOrNull() ?: 300.0,
-                            Fy = fy.toDoubleOrNull() ?: 250.0,
-                            fpc = fpc.toDoubleOrNull() ?: 25.0,
-                            numAnchorBolts = anchorBoltCount.trim().toIntOrNull(),
-                            a2OverA1 = a2OverA1.toDoubleOrNull() ?: 2.0,
+                            Pu = pu,
+                            Mux = mux,
+                            Muy = muy,
+                            Vu = vu,
+                            bf = bfv,
+                            dc = dcv,
+                            Fy = fyv,
+                            fpc = fpcv,
+                            numAnchorBolts = bolts,
+                            a2OverA1 = a2v,
                             boltGrade = boltGrade
                         )
                         bpResult = designer.designConcentricBasePlate(input, selectedCode)
@@ -2356,16 +2403,16 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
                     1 -> {
                         // Eccentric
                         val input = SteelBasePlateDesign.EccentricInput(
-                            Pu = axialLoad.toDoubleOrNull() ?: 500.0,
-                            Mux = momentM.toDoubleOrNull() ?: 0.0,
-                            Muy = 0.0,
-                            Vu = 0.0,
-                            bf = bf.toDoubleOrNull() ?: 300.0,
-                            dc = dc.toDoubleOrNull() ?: 300.0,
-                            Fy = fy.toDoubleOrNull() ?: 250.0,
-                            fpc = fpc.toDoubleOrNull() ?: 25.0,
-                            numAnchorBolts = anchorBoltCount.trim().toIntOrNull(),
-                            a2OverA1 = a2OverA1.toDoubleOrNull() ?: 2.0,
+                            Pu = pu,
+                            Mux = mux,
+                            Muy = muy,
+                            Vu = vu,
+                            bf = bfv,
+                            dc = dcv,
+                            Fy = fyv,
+                            fpc = fpcv,
+                            numAnchorBolts = bolts,
+                            a2OverA1 = a2v,
                             boltGrade = boltGrade
                         )
                         bpResult = designer.designEccentricBasePlate(input, selectedCode)
@@ -2373,15 +2420,15 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
                     2 -> {
                         // Pocket
                         val input = SteelBasePlateDesign.PocketInput(
-                            Pu = axialLoad.toDoubleOrNull() ?: 500.0,
-                            Mux = momentM.toDoubleOrNull() ?: 0.0,
-                            Muy = 0.0,
-                            Vu = 0.0,
-                            bf = bf.toDoubleOrNull() ?: 300.0,
-                            dc = dc.toDoubleOrNull() ?: 300.0,
-                            Fy = fy.toDoubleOrNull() ?: 250.0,
-                            fpc = fpc.toDoubleOrNull() ?: 25.0,
-                            numAnchorBolts = anchorBoltCount.trim().toIntOrNull(),
+                            Pu = pu,
+                            Mux = mux,
+                            Muy = muy,
+                            Vu = vu,
+                            bf = bfv,
+                            dc = dcv,
+                            Fy = fyv,
+                            fpc = fpcv,
+                            numAnchorBolts = bolts,
                             boltGrade = boltGrade
                         )
                         bpResult = designer.designPocketBasePlate(input, selectedCode)
@@ -2850,7 +2897,7 @@ private fun SteelModuleSectionHeader(title: String, iconRes: Int) {
 }
 
 @Composable
-fun SteelInputField(value: String, label: String, onValueChange: (String) -> Unit, modifier: Modifier) {
+fun SteelInputField(value: String, label: String, onValueChange: (String) -> Unit, modifier: Modifier, placeholder: String? = null) {
     // An English label reads left-to-right and sits on the left even inside the Arabic (RTL) screen; Arabic labels keep the screen direction.
     val latinLabel = (label.firstOrNull { it.isLetter() }?.code ?: 0x600) < 0x590
     val direction = if (latinLabel) androidx.compose.ui.unit.LayoutDirection.Ltr else androidx.compose.ui.platform.LocalLayoutDirection.current
@@ -2859,6 +2906,16 @@ fun SteelInputField(value: String, label: String, onValueChange: (String) -> Uni
             value = value,
             onValueChange = onValueChange,
             label = { AppText(label, fontSize = AppFontSize.Small) },
+            // A placeholder is a grey example that never becomes the value. The field starts empty.
+            placeholder = {
+                if (placeholder != null) {
+                    AppText(
+                        placeholder,
+                        fontSize = AppFontSize.Small,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                    )
+                }
+            },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             modifier = modifier,
             shape = RoundedCornerShape(12.dp),

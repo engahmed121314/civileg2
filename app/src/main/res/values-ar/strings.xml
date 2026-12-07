@@ -1018,6 +1018,8 @@
     <string name="steel_applied_loads">الأحمال التصميمية المؤثرة</string>
     <string name="steel_axial_force_hint">حمل محوري Pu (kN)</string>
     <string name="steel_moment_hint">عزم Mu (kNm)</string>
+    <string name="steel_moment_muy">عزم Muy (kNm)</string>
+    <string name="steel_baseplate_required_note">أدخل كل الحقول قبل التصميم. لا شيء يُملأ نيابة عنك: المثال الرمادي مثال فقط ولا يصبح الرقم الذي يُحسب عليه الفحص.</string>
     <string name="steel_fcu_mpa">fcu للخرسانة (MPa)</string>
     <string name="steel_fy_mpa">fy للحديد (MPa)</string>
     <string name="steel_anchor_bolt_grade">رتبة الجوايط</string>
@@ -2026,6 +2028,7 @@
     <string name="steel_baseplate_dims">أبعاد لوح القاعدة</string>
     <string name="steel_thickness_mm">سُمك اللوح (tp)</string>
     <string name="steel_bolt_count">عدد مسامير التثبيت (Anchor Bolts)</string>
+    <string name="steel_select_grade">اختر درجة البراغي</string>
     <string name="steel_bolt_count_required">مطلوب: العدد يُدخله المهندس ولا يُستنتج، ولا يُطبع فحص للوح حتى يُدخل.</string>
     <string name="steel_bolt_dia">قطر المسمار</string>
     <string name="steel_warehouse_tab">الهناجر الصناعية</string>
