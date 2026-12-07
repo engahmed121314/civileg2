@@ -94,13 +94,15 @@ class ACIAdvancedSlabTest {
         val moNote = result.flexureResult.codeNotes.single { it.startsWith("Mo = wu") }
         assertEquals(302.4, moNote.substringAfterLast("= ").removeSuffix(" kN.m").toDouble(), 0.05)
 
-        // 8.10.4.1 gives M- = 0.65 Mo = 196.56 kN.m, and 8.10.5.1 with Table 8.10.5.5 put 75% of it in
-        // the column strip, which is min(ln/2, l2/2) = 3.0 m wide, so 49.14 kN.m/m. The depth is
-        // 200 - 20 - 10/2 = 175 mm: the design selects Φ10 @ 101 mm, and d follows the bar it selects,
-        // not a Φ12 nobody chose. At fc' = 24 MPa and fy = 420 that gives Rn = 1.7829,
-        // rho = 0.004449 and As = 778.5 mm2/m. Minimum steel at this d is 510.3 mm2/m, so the moment
-        // governs. Before the depth followed the selected bar this read 783.4 at d = 174; the four and
-        // a half mm2 are the Φ12 that used to be assumed.
-        assertEquals(778.5, result.flexureResult.requiredReinforcement, 0.1)
+        // The interior negative share is 0.70 Mo = 0.70 x 302.4 = 211.68 kN.m (flatPlateMomentShares,
+        // ACI 318 8.10.4.1 interior panel), and 8.10.5.1 with Table 8.10.5.5 put 75% of it in the
+        // column strip, which is min(ln/2, l2/2) = 3.0 m wide: 0.75 x 211.68 = 158.76 kN.m over 3.0 m
+        // is 52.92 kN.m/m. The depth is 200 - 20 - 10/2 = 175 mm: the design selects Φ10 @ 101 mm, and
+        // d follows the bar it selects, not a Φ12 nobody chose. At fc' = 0.8 x 30 = 24 MPa and fy = 420,
+        // Rn = 52.92e6 / (0.9 x 1000 x 175^2) = 1.9200 MPa, rho = (0.85 x 24 / 420) x
+        // (1 - sqrt(1 - 2 x 1.9200 / (0.85 x 24))) = 0.004810, and As = 0.004810 x 1000 x 175 =
+        // 841.7 mm2/m. Minimum steel at this d is 510.3 mm2/m, so the moment governs.
+        // The same steps at the 0.65 share gave 778.5, and at d = 174 with the assumed Φ12 gave 783.4.
+        assertEquals(841.7, result.flexureResult.requiredReinforcement, 0.1)
     }
 }
