@@ -2350,7 +2350,7 @@ class CalculatorEngine @Inject constructor(
         )
     }
 
-    fun designSlab(lx: Double, ly: Double, deadLoad: Double, liveLoad: Double, fcu: Double, fy: Double, ts: Double, preferredDiameter: Int, code: DesignCode, type: SlabType = SlabType.SOLID, prestressForce: Double = 0.0, dropPanelThickness: Double = 0.0, columnSize: Double = 400.0, openingWidth: Double = 0.0, openingLength: Double = 0.0, ribWidth: Double = 100.0, ribSpacing: Double = 500.0, exposureClass: Int = 1, deflectionConditionsConfirmed: Boolean = false, hordiToppingMm: Double? = null, unitPriceConcrete: Double? = null, unitPriceSteel: Double? = null, supportCondition: com.civileg.app.domain.calculations.base.SlabSupportCondition = com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED): SlabResult {
+    fun designSlab(lx: Double, ly: Double, deadLoad: Double, liveLoad: Double, fcu: Double, fy: Double, ts: Double, preferredDiameter: Int, code: DesignCode, type: SlabType = SlabType.SOLID, prestressForce: Double = 0.0, dropPanelThickness: Double = 0.0, columnSize: Double = 400.0, openingWidth: Double = 0.0, openingLength: Double = 0.0, ribWidth: Double = 100.0, ribSpacing: Double = 500.0, exposureClass: Int = 1, deflectionConditionsConfirmed: Boolean = false, hordiToppingMm: Double? = null, waffleToppingMm: Double? = null, unitPriceConcrete: Double? = null, unitPriceSteel: Double? = null, supportCondition: com.civileg.app.domain.calculations.base.SlabSupportCondition = com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED): SlabResult {
         InputGuard.positive("lx", lx)
         InputGuard.positive("ly", ly)
         InputGuard.positive("fcu", fcu)
@@ -2439,13 +2439,22 @@ class CalculatorEngine @Inject constructor(
             if (type == SlabType.WAFFLE) {
                 val waffleDesign = CalculationFactory.getWaffleSlabDesign(domainCode)
 
+                // The same topping the hollow-block branch above takes: not collected on this page, 50 mm when
+                // nothing is passed and stated as the app's assumption, the caller's number when one is given.
+                // The rib height and the topping the engine designs both read this one value.
+                val waffleTopping = waffleToppingMm ?: ASSUMED_WAFFLE_TOPPING_MM
+                require(waffleTopping > 0.0 && waffleTopping < ts) {
+                    "waffle topping ${waffleTopping} mm must be greater than zero and less than the total thickness ${ts} mm: " +
+                        "the rib height is the total thickness minus the topping, so a topping that thick leaves no rib. " +
+                        "سماكة الـ topping يجب أن تكون أكبر من صفر وأقل من السماكة الكلية، لأن ارتفاع العصب = السماكة الكلية - سماكة الـ topping"
+                }
                 val waffleInput = WaffleSlabDesign.WaffleSlabInput(
                     lx = lx * 1000.0,
                     ly = ly * 1000.0,
                     ribSpacing = ribSpacing,
                     ribWidth = ribWidth,
-                    ribHeight = ts - 50.0,
-                    toppingThickness = 50.0,
+                    ribHeight = ts - waffleTopping,
+                    toppingThickness = waffleTopping,
                     solidHeadSize = columnSize.coerceAtLeast(400.0),
                     columnWidth = columnSize,
                     columnDepth = columnSize,
@@ -2481,7 +2490,12 @@ class CalculatorEngine @Inject constructor(
                     steelWeight = steelW,
                     cost = costVal,
                     serviceabilityAssessed = false,
-                    warnings = waffleResult.warnings,
+                    warnings = waffleResult.warnings + buildList {
+                        if (waffleToppingMm == null) {
+                            add("سماكة الـ topping المستخدمة ${waffleTopping.toInt()} mm افتراض تطبيقي وليس اشتراطاً من الكود")
+                            add("ASSUMED INPUT: topping thickness is fixed at ${waffleTopping.toInt()} mm on this screen (not entered by the user), and the rib height is taken as total thickness minus it.")
+                        }
+                    },
                     safetyChecks = waffleResult.safetyChecks.map {
                         DesignSafetyCheck(it.name, it.calculated, it.limit, it.unit, it.passed, direction = it.direction)
                     }
@@ -4188,6 +4202,9 @@ class CalculatorEngine @Inject constructor(
     private companion object {
         /** Topping used for a hollow-block slab when no caller supplies one: the app's assumption, not a code value. */
         const val ASSUMED_HORDI_TOPPING_MM = 50.0
+
+        /** Topping used for a waffle slab when no caller supplies one: the app's assumption, not a code value. */
+        const val ASSUMED_WAFFLE_TOPPING_MM = 50.0
     }
 
     private fun t(ar: String, en: String): String = if (LocaleHelper.isArabic()) ar else en
