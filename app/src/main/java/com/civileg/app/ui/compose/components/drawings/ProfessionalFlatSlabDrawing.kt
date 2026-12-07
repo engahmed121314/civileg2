@@ -77,6 +77,12 @@ fun ProfessionalFlatSlabDrawing(
     colBotRebar: RebarResult,
     midTopRebar: RebarResult,
     midBotRebar: RebarResult,
+    // Y-direction strips. Null when the engine computed nothing for that strip: the callout is then absent,
+    // never a repeat of the X-direction bars, because the two directions carry different moments.
+    colTopRebarY: RebarResult?,
+    colBotRebarY: RebarResult?,
+    midTopRebarY: RebarResult?,
+    midBotRebarY: RebarResult?,
     // The sheet's one verdict, from the same summary the status strip reads. Required: a sheet with no status
     // is a sheet nobody assessed, and a default here would print a verdict nothing computed.
     sheetStatus: SheetStatus,
@@ -153,6 +159,7 @@ fun ProfessionalFlatSlabDrawing(
                     lx, ly, slabThickness, columnWidth, columnDepth,
                     dropSizeX, dropSizeY, colStripWidthX, colStripWidthY, punchingPerimeter, panelType,
                     colTopRebar, colBotRebar, midTopRebar, midBotRebar,
+                    colTopRebarY, colBotRebarY, midTopRebarY, midBotRebarY,
                     panelFill, panelStroke, columnFill, columnStroke,
                     dropFill, dropStroke, colStripColor, midStripColor,
                     topBarColor, botBarColor, shearPerimColor, dimColor, textColor, gridColor,
@@ -226,6 +233,7 @@ fun ProfessionalFlatSlabDrawing(
                     lx, ly, slabThickness, columnWidth, columnDepth,
                     dropSizeX, dropSizeY, colStripWidthX, colStripWidthY, punchingPerimeter, panelType,
                     colTopRebar, colBotRebar, midTopRebar, midBotRebar,
+                    colTopRebarY, colBotRebarY, midTopRebarY, midBotRebarY,
                     panelFill, panelStroke, columnFill, columnStroke,
                     dropFill, dropStroke, colStripColor, midStripColor,
                     topBarColor, botBarColor, shearPerimColor, dimColor, textColor, gridColor,
@@ -413,6 +421,8 @@ private fun DrawScope.drawFlatSlabPlanView(
     punchingPerimeter: Double, panelType: PanelType,
     colTopRebar: RebarResult, colBotRebar: RebarResult,
     midTopRebar: RebarResult, midBotRebar: RebarResult,
+    colTopRebarY: RebarResult?, colBotRebarY: RebarResult?,
+    midTopRebarY: RebarResult?, midBotRebarY: RebarResult?,
     panelFill: Color, panelStroke: Color, columnFill: Color, columnStroke: Color,
     dropFill: Color, dropStroke: Color, colStripColor: Color, midStripColor: Color,
     topBarColor: Color, botBarColor: Color, shearPerimColor: Color,
@@ -479,10 +489,12 @@ private fun DrawScope.drawFlatSlabPlanView(
     if (csLeftX > panelX + 1f) drawLine(colStripColor, Offset(csLeftX, panelY), Offset(csLeftX, panelY + panelH), 1.5f, pathEffect = dash)
     if (csRightX < panelX + panelW - 1f) drawLine(colStripColor, Offset(csRightX, panelY), Offset(csRightX, panelY + panelH), 1.5f, pathEffect = dash)
 
-    // Strip labels, inside their bands
-    drawTextAnnotated("Column Strip X", panelX + 6f, csTopY + 12f,
+    // Strip labels, inside their bands. The width comes from the engine; with no width there is no number.
+    val csxLabel = if (colStripWidthX > 0) String.format(java.util.Locale.US, "Column Strip X (%.0f)", colStripWidthX) else "Column Strip X"
+    val csyLabel = if (colStripWidthY > 0) String.format(java.util.Locale.US, "Column Strip Y (%.0f)", colStripWidthY) else "Column Strip Y"
+    drawTextAnnotated(csxLabel, panelX + 6f, csTopY + 12f,
         colStripColor, cfg.annotationTextSmall * 0.85f, center = false, bold = true)
-    drawTextAnnotated("Column Strip Y", csLeftX + 4f, panelY + 14f,
+    drawTextAnnotated(csyLabel, csLeftX + 4f, panelY + 14f,
         colStripColor, cfg.annotationTextSmall * 0.85f, center = false, bold = true)
     drawTextAnnotated("Mid Strip", panelX + panelW - 30f, panelY + panelH - 10f,
         midStripColor, cfg.annotationTextSmall * 0.85f, center = true)
@@ -520,18 +532,46 @@ private fun DrawScope.drawFlatSlabPlanView(
     drawRect(color = columnStroke, topLeft = colPos, size = Size(colWPx, colDPx), style = Stroke(1.5f))
     drawLine(columnStroke, Offset(colPos.x, colPos.y), Offset(colPos.x + colWPx, colPos.y + colDPx), 1f)
     drawLine(columnStroke, Offset(colPos.x + colWPx, colPos.y), Offset(colPos.x, colPos.y + colDPx), 1f)
+    drawTextAnnotated(
+        String.format(java.util.Locale.US, "C1: %.0f x %.0f", columnWidth, columnDepth),
+        colPos.x + colWPx / 2f, colPos.y + colDPx + 12f,
+        columnStroke, cfg.annotationTextSmall * 0.8f, center = true, bold = true
+    )
 
-    // ── Reinforcement callouts: column strip in its band, middle strip outside it ──
-    val cy = (csTopY + csBotY) / 2f
-    drawTextAnnotated("Top: ${colTopRebar.barString}", colCx, punchY - 8f,
-        topBarColor, cfg.annotationTextSmall, center = true, bold = true)
-    drawTextAnnotated("Bot: ${colBotRebar.barString}", colCx, punchY + punchH + 16f,
-        botBarColor, cfg.annotationTextSmall, center = true, bold = true)
+    // ── One callout per strip, direction and face: eight in all ─────────────
+    // The three that were here named one direction only and left the reader to assume the other matched it.
+    // The two directions carry different moments, so each gets its own line, and a strip the engine did not
+    // design simply has no callout.
+    fun barTag(r: RebarResult?): String? =
+        if (r == null || r.bars <= 0 || r.diameter <= 0) null else r.barString
 
-    if (midBotRebar.spacing > 0) {
-        val my = if (colCy - cStripXBandPx / 2f > panelY + 20f) (panelY + csTopY) / 2f else (csBotY + panelY + panelH) / 2f
-        drawTextAnnotated("B: ${midBotRebar.barString}", panelX + panelW / 2f, my,
-            botBarColor.copy(alpha = 0.8f), cfg.annotationTextSmall * 0.85f, center = true)
+    // Clear spans, the distance a bottom bar runs between column faces. Arithmetic on the inputs, the same
+    // quantity the dimension lines print.
+    val clearX = lx * 1000.0 - columnWidth
+    val clearY = ly * 1000.0 - columnDepth
+    fun over(f: Double) = if (f > 0) String.format(java.util.Locale.US, " OVER %.0f mm", f) else ""
+
+    val tagSz = cfg.annotationTextSmall * 0.78f
+    val tagLineH = tagSz * 1.35f
+
+    val xTags = listOf(
+        barTag(colTopRebar)?.let { "CS-X TOP: $it" to topBarColor },
+        barTag(colBotRebar)?.let { "CS-X BOT: $it${over(clearX)}" to botBarColor },
+        barTag(midTopRebar)?.let { "MS-X TOP: $it" to topBarColor },
+        barTag(midBotRebar)?.let { "MS-X BOT: $it${over(clearX)}" to botBarColor }
+    ).filterNotNull()
+    xTags.forEachIndexed { i, (t, c) ->
+        drawTextAnnotated(t, panelX + 8f, panelY + 12f + i * tagLineH, c, tagSz, center = false, bold = true)
+    }
+
+    val yTags = listOf(
+        barTag(colTopRebarY)?.let { "CS-Y TOP: $it" to topBarColor },
+        barTag(colBotRebarY)?.let { "CS-Y BOT: $it${over(clearY)}" to botBarColor },
+        barTag(midTopRebarY)?.let { "MS-Y TOP: $it" to topBarColor },
+        barTag(midBotRebarY)?.let { "MS-Y BOT: $it${over(clearY)}" to botBarColor }
+    ).filterNotNull()
+    yTags.forEachIndexed { i, (t, c) ->
+        drawTextAnnotated(t, panelX + panelW - 8f - t.length * tagSz * 0.55f, panelY + panelH - 10f - i * tagLineH, c, tagSz, center = false, bold = true)
     }
 
     // ── Dimensions ────────────────────────────────────────────────────────
