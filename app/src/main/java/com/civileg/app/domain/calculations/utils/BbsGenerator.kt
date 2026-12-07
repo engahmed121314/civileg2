@@ -86,13 +86,29 @@ object BbsGenerator {
 
     /**
      * What the column schedule's allowances are, for any surface that prints it beside the table. The tie hooks are
-     * sourced (CombinedTopBar.HOOK_TAIL_FACTOR, 12 phi, ECP 203-2025 Table 4-7). The longitudinal lap is NOT yet the
-     * app's lap-length function: a lap length needs fcu and fy, and ColumnResult carries neither, so the schedule still
-     * carries one 60 phi lap per bar. That is stated rather than hidden until those inputs are threaded through.
+     * sourced (CombinedTopBar.HOOK_TAIL_FACTOR, 12 phi, ECP 203-2025 Table 4-7). The longitudinal lap is the app's own
+     * lap-length function when the caller passes the strengths the column was designed with, and no lap at all when it
+     * does not: a 60 phi constant is not a substitute for a length the code gives.
      */
-    const val COLUMN_BBS_ALLOWANCES =
-        "Ties: two 12 phi hooks per tie (ECP 203-2025 Table 4-7). Longitudinal bars: one 60 phi lap per bar, not yet " +
-            "the app's lap-length function (the design record carries no fcu or fy)."
+    fun columnBbsAllowances(lapIssued: Boolean): String = if (lapIssued)
+        "Ties: two 12 phi hooks per tie (ECP 203-2025 Table 4-7). Longitudinal bars: one lap per bar, from the app's " +
+            "lap-length function at the strengths this column was designed with."
+    else
+        "Ties: two 12 phi hooks per tie (ECP 203-2025 Table 4-7). Longitudinal bars: no lap splice is issued, so each " +
+            "main bar is one story height."
+
+    /**
+     * What the column schedule does not cover, shown next to the table. A non-empty list is a withheld allowance, not a
+     * quantity: the bars are real and their count is right, and the steel is short by one lap per bar.
+     */
+    fun columnBbsWithheld(lapIssued: Boolean): List<String> = if (lapIssued) emptyList() else listOf(
+        "Longitudinal lap not issued: a lap length needs fcu and fy, and this design record carries neither. Each main " +
+            "bar is one story height, so the steel shown is short of one lap per bar."
+    )
+
+    /** Whether a lap can be issued for these strengths. False is the state [columnBbsWithheld] explains in words. */
+    fun columnLapIssued(fcuMpa: Double?, fyMpa: Double?): Boolean =
+        fcuMpa != null && fyMpa != null && fcuMpa > 0.0 && fyMpa > 0.0
 
     /** Why [generateBeamBbs] returns no schedule; shown to the user next to the missing table. */
     const val BEAM_BBS_UNAVAILABLE_REASON =
@@ -101,8 +117,18 @@ object BbsGenerator {
     /**
      * Generates a Bar Bending Schedule for a designed Column.
      * @param storyHeight_mm Column story height in mm (default 3000mm = 3m)
+     * @param fcuMpa concrete strength the column was designed with, MPa. With [fyMpa] this gives the main bar's lap
+     *   from the app's lap-length function. Null means the lap is not issued: the schedule says so rather than carrying
+     *   a constant, because a lap length is a function of these two strengths and nothing else.
+     * @param fyMpa steel yield strength the column was designed with, MPa.
      */
-    fun generateColumnBbs(mark: String, result: ColumnResult, storyHeight_mm: Double = 3000.0): List<BbsEntry> {
+    fun generateColumnBbs(
+        mark: String,
+        result: ColumnResult,
+        storyHeight_mm: Double = 3000.0,
+        fcuMpa: Double? = null,
+        fyMpa: Double? = null
+    ): List<BbsEntry> {
         // ── InputGuard: حراس المدخلات — لا حساب على مدخلات غير صالحة ──
         InputGuard.notBlank("memberMark", mark)
         InputGuard.positive("width", result.width)               // mm
@@ -120,8 +146,9 @@ object BbsGenerator {
         }
         InputGuard.inRange("columnHeight", h, 500.0, 30000.0)  // mm
 
-        // Longitudinal Bars — full height + 60φ lap splice
-        val mainLen = h + 60 * result.reinforcement.diameter
+        // Longitudinal Bars — one story height plus one lap per bar, when the strengths that give the lap are known.
+        val lapMm = columnLapMm(result, fcuMpa, fyMpa)
+        val mainLen = h + lapMm
         entries.add(BbsEntry(
             memberMark = mark, barMark = "01",
             diameter = result.reinforcement.diameter,
@@ -155,6 +182,28 @@ object BbsGenerator {
             totalWeightKg = tieCount * tieLen / 1000.0 * (result.stirrups.diameter.toDouble().pow(2)/162.0)
         ))
         return entries
+    }
+
+    /**
+     * One lap length for a column main bar, mm, from the app's lap-length function: 1.3 lb under ECP and Class B under
+     * SBC 304 / ACI 318, the same rule the slab and flat slab schedules use. Zero when the caller has no strengths, which
+     * is the withheld state [columnBbsWithheld] reports in words.
+     *
+     * A column bar is vertical, so the top-bar factor does not apply: it needs more than 300 mm of fresh concrete below
+     * the bar, which a column bar never has. Role.BOTTOM is how that is said here.
+     */
+    private fun columnLapMm(result: ColumnResult, fcuMpa: Double?, fyMpa: Double?): Double {
+        if (!columnLapIssued(fcuMpa, fyMpa)) return 0.0
+        val ctx = SlabBarDetailing.CodeContext(
+            code = when (result.code) {
+                DesignCode.ECP -> SlabBarDetailing.Code.ECP
+                DesignCode.SBC -> SlabBarDetailing.Code.SBC
+                DesignCode.ACI -> SlabBarDetailing.Code.ACI
+            },
+            fcuMpa = fcuMpa!!,
+            fyMpa = fyMpa!!
+        )
+        return SlabBarDetailing.lapLengthMm(ctx, result.reinforcement.diameter.toInt(), SlabBarDetailing.Role.BOTTOM)
     }
 
     /**

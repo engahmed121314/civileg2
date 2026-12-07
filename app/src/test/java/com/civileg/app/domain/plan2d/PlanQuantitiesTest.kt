@@ -34,7 +34,9 @@ class PlanQuantitiesTest {
     @Test fun `steel equals the BbsGenerator weight of the engine result`() {
         val r = engine.designColumn(width = 300.0, depth = 600.0, pu = 1200.0, fcu = 30.0, fy = 400.0,
             code = DesignCode.ECP, clearHeight = 3000.0)
-        val expected = BbsGenerator.generateColumnBbs("C1", r, 3000.0).sumOf { it.totalWeightKg }
+        // The plan passes the strengths its column type carries, so the lap is issued here too.
+        val expected = BbsGenerator.generateColumnBbs("C1", r, 3000.0, fcuMpa = col.fcuMpa, fyMpa = col.fyMpa)
+            .sumOf { it.totalWeightKg }
         assertEquals(expected, q.compute(state(0 to 0)).totalBbsSteelKg, 1e-9)
     }
 

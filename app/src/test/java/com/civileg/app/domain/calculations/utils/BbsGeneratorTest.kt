@@ -173,13 +173,25 @@ class BbsGeneratorTest {
     }
 
     @Test
-    fun `generateColumnBbs main bar includes lap splice`() {
+    fun `generateColumnBbs main bar carries the app's lap when the strengths are given`() {
         val col = validColumnResult()
-        val entries = BbsGenerator.generateColumnBbs("C1", col, storyHeight_mm = 3000.0)
-        // h = 3000.0, mainLen = h + 60 * diameter = 3000 + 60*20 = 4200.0
-        val expectedMainLen = 3000.0 + 60 * col.reinforcement.diameter
-        assertEquals("Main bar length should include 60φ lap splice",
-            expectedMainLen, entries[0].totalLengthPerBar, 1e-6)
+        val ctx = SlabBarDetailing.CodeContext(SlabBarDetailing.Code.ECP, 30.0, 400.0)
+        val lap = SlabBarDetailing.lapLengthMm(ctx, col.reinforcement.diameter.toInt(), SlabBarDetailing.Role.BOTTOM)
+        val entries = BbsGenerator.generateColumnBbs("C1", col, 3000.0, fcuMpa = 30.0, fyMpa = 400.0)
+        assertEquals("Main bar length is the story height plus the lap-length function's lap",
+            3000.0 + lap, entries[0].totalLengthPerBar, 1e-6)
+        assertTrue("A lap was issued, so nothing is withheld", BbsGenerator.columnBbsWithheld(true).isEmpty())
+    }
+
+    @Test
+    fun `generateColumnBbs issues no lap and says so when the strengths are missing`() {
+        val col = validColumnResult()
+        val entries = BbsGenerator.generateColumnBbs("C1", col, 3000.0)
+        assertEquals("Without fcu and fy the main bar is one story height",
+            3000.0, entries[0].totalLengthPerBar, 1e-6)
+        assertFalse("No lap is issued", BbsGenerator.columnLapIssued(null, null))
+        assertTrue("The withheld state names the missing inputs",
+            BbsGenerator.columnBbsWithheld(false).single().contains("fcu"))
     }
 
     // ─── generateFootingBbs ──────────────────────────────────────────────

@@ -30,6 +30,15 @@ class MasterBbsViewModel @Inject constructor(
     private val _beamsWithoutSchedule = MutableLiveData(0)
     val beamsWithoutSchedule: LiveData<Int> = _beamsWithoutSchedule
 
+    /**
+     * Saved column designs whose schedule is issued without a lap splice. A saved column does not record the fcu and fy
+     * it was designed with (Design.inputData is "{}" for a column, and ColumnEntity carries a hardcoded 25 / 360 that the
+     * design did not use), so [BbsGenerator.generateColumnBbs] issues no lap and the screen says why. Reading those
+     * hardcoded strengths would put a lap on the schedule that the code never gave for this column.
+     */
+    private val _columnsWithoutLap = MutableLiveData(0)
+    val columnsWithoutLap: LiveData<Int> = _columnsWithoutLap
+
     /** Saved designs of any kind in the project. */
     private val _designCount = MutableLiveData(0)
     val designCount: LiveData<Int> = _designCount
@@ -52,6 +61,7 @@ class MasterBbsViewModel @Inject constructor(
                 withContext(Dispatchers.Main) {
                     _designCount.value = designs.size
                     _beamsWithoutSchedule.value = designs.count { it.type == DesignType.BEAM }
+                    _columnsWithoutLap.value = designs.count { it.type == DesignType.COLUMN }
                 }
                 val allEntries = mutableListOf<List<BbsEntry>>()
                 
