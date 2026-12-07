@@ -17,8 +17,15 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.launch
 import android.graphics.Bitmap
 import com.civileg.app.domain.entities.GenericSafetyCheck
+import com.civileg.app.domain.entities.CalculationStep
 import com.civileg.app.domain.calculations.InputGuard
 import javax.inject.Inject
+
+/**
+ * Steps for the PDF methodology section: the same list the screen's steps card shows, so the report and the page
+ * can never disagree about what was computed or which check did not run.
+ */
+internal fun beamPdfSteps(res: CalculatorEngine.BeamResult): List<CalculationStep> = res.calculationSteps
 
 @HiltViewModel
 class BeamViewModel @Inject constructor(
@@ -403,7 +410,7 @@ class BeamViewModel @Inject constructor(
                     safetyChecks = safetyChecks,
                     isSafe = res.isSafe,
                     assessmentPending = !res.codeAcceptanceComplete,
-                    calculationSteps = res.calculationSteps,
+                    calculationSteps = beamPdfSteps(res),
                     bbsEntries = runCatching {
                         com.civileg.app.domain.calculations.utils.BbsGenerator.generateBeamBbs("B1", res, res.span * 1000.0)
                     }.getOrDefault(emptyList()),
