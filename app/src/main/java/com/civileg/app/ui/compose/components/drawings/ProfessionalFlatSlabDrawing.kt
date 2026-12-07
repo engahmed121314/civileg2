@@ -24,7 +24,8 @@ import kotlin.math.*
 // ============================================================================
 // PROFESSIONAL FLAT SLAB ENGINEERING DRAWING
 // v2.0 — Comprehensive Multi-View Flat Slab Detailing
-// Codes: ECP 203-2020 Ch. 6, ACI 318-19 Ch. 8 & 13, SBC 304-2018
+// Codes: ECP 203 Ch. 6, ACI 318 Ch. 8 and 13, SBC 304. No edition year is stated here or printed on the
+// sheet: the clause numbers on the sheet are the ones read from the pages we hold.
 // ============================================================================
 
 /**
@@ -911,7 +912,7 @@ private fun DrawScope.drawFlatSlabBBSTable(
         textColor = textColor
     )
 
-    val sumTxt = "Total Steel: ${String.format(us, "%.1f", grandTotal)} kg (ECP 203-2025 Fig 7-4-b lengths; 12 m stock, bars over 12 m spliced with lap = 1.3 lb; no hooks or edge anchorage)"
+    val sumTxt = "Total Steel: ${String.format(us, "%.1f", grandTotal)} kg (12 m stock, bars over 12 m spliced; no hooks or edge anchorage)"
     val sumY = top + tcfg.tableHeaderHeight + tcfg.tableRowHeight * rows.size + 14f
     drawTextAnnotated(sumTxt, left + width / 2f, sumY,
         DrawingColorDefaults.SafeGreen, fitTextSize(sumTxt, cfg.annotationTextSmall, width), center = true, bold = true)
