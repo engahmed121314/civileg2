@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.aci
 
 import com.civileg.app.domain.entities.*
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -85,6 +86,18 @@ class ACIAdvancedSlabTest {
         )
 
         assertNotNull(result)
-        assertTrue(result.flexureResult.requiredReinforcement > 0.0)
+
+        // The panel is entered in metres. 6 x 6 m at wu = (5 + 3) x 1.4 = 11.2 kN/m2 gives
+        // Mo = 11.2 x 6 x 6^2 / 8 = 302.4 kN.m, and ACI Table 8.3.1.1 gives h_min = 6000 / 30 = 200 mm.
+        // Reading the panel as millimetres made those 3.02e-7 kN.m and 0.2 mm.
+        assertEquals(200.0, result.flexureResult.minThickness, 1e-6)
+        val moNote = result.flexureResult.codeNotes.single { it.startsWith("Mo = wu") }
+        assertEquals(302.4, moNote.substringAfterLast("= ").removeSuffix(" kN.m").toDouble(), 0.05)
+
+        // ACI 8.10.2.2 and 8.10.4.2: M- = 0.65 Mo = 196.56 kN.m, and 75% of it sits in the column
+        // strip, which is min(ln/2, l2/2) = 3.0 m wide, so 49.14 kN.m/m. With d = 200 - 20 - 6 = 174 mm,
+        // fc' = 24 MPa and fy = 420: Rn = 1.8034, rho = 0.004503, As = 783.4 mm2/m. Minimum steel is
+        // 507.4 mm2/m, so the moment governs, and either defect alone drops this number to 507.4.
+        assertEquals(783.4, result.flexureResult.requiredReinforcement, 0.1)
     }
 }
