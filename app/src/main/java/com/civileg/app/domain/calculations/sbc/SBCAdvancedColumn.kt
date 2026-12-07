@@ -1383,8 +1383,8 @@ class SBCAdvancedColumn : ColumnDesign {
         return baseDesign.calculateReinforcement(fcu, fy, width, depth, axialLoad, momentX, momentY, loadCombination)
     }
 
-    override fun getMinReinforcementRatio(): Double = 0.01  // SBC 304: 1% (same as ACI 318)
-    override fun getMaxReinforcementRatio(): Double = 0.08 // SBC 304: 8%
+    override fun getMinReinforcementRatio(): Double = 0.01  // SBC 304-CR-18 10.6.1.1: at least 0.01 Ag
+    override fun getMaxReinforcementRatio(): Double = 0.08 // SBC 304-CR-18 10.6.1.1: not over 0.08 Ag (0.06 Ag in a special moment frame column, 18.7.4.1)
     override fun getMinSpacing(): Double = 40.0
     override fun getMaxSpacing(): Double = 300.0            // SBC 10.7.6: min(16db, 48dt, b, h, 300)
     override fun getMinCover(): Double = SBC_COVER_NORMAL
