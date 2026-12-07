@@ -436,4 +436,22 @@ class SteelConnectionDesignTest {
         assertEquals("short-slotted parallel is 0.85 of standard", 0.85, cap(BoltHoleType.SHORT_SLOT_PARALLEL)!! / std, 1e-9)
         assertEquals("long-slotted is 0.70 of standard", 0.70, cap(BoltHoleType.LONG_SLOT)!! / std, 1e-9)
     }
+
+    @Test
+    fun fillerFactorFollowsTheProvision() {
+        // AISC 360-10 Eq. (J3-4) with §J3.8: h_f = 1.0 with no fillers or one filler between the connected parts,
+        // 0.85 for two or more fillers. Before this the term was absent, so a two-filler connection was designed
+        // at 1.0 by omission.
+        fun cap(f: FillerCondition) = designer.calculateSlipCriticalCapacity(
+            boltGrade = BoltGrade.GRADE_8_8,
+            boltDiameter = 20.0,
+            frictionClass = "CLASS_A",
+            numberOfShearPlanes = 1,
+            fillers = f
+        )
+        val none = cap(FillerCondition.NONE)!!
+        assertEquals("one filler keeps h_f at 1.0", none, cap(FillerCondition.ONE_FILLER)!!, 1e-9)
+        assertEquals("bolts distributing the load keep h_f at 1.0", none, cap(FillerCondition.BOLTS_DISTRIBUTE_LOAD)!!, 1e-9)
+        assertEquals("two or more fillers is 0.85 of none", 0.85, cap(FillerCondition.TWO_OR_MORE_FILLERS)!! / none, 1e-9)
+    }
 }

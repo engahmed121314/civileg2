@@ -55,7 +55,9 @@ data class BoltDesignResult(
      */
     val refusal: String? = null,
     /** نوع الثقب الذي استُخدم في معامل مقاومة الانزلاق، ليُطبع في التقرير. */
-    val holeType: BoltHoleType = BoltHoleType.STANDARD
+    val holeType: BoltHoleType = BoltHoleType.STANDARD,
+    /** شرط الحشوات الذي استُخدم في h_f، ليُطبع في التقرير. */
+    val fillers: FillerCondition = FillerCondition.NONE
 )
 
 /**
@@ -577,7 +579,8 @@ class SteelConnectionDesign {
         boltDiameter: Double,
         frictionClass: String = "CLASS_A",
         numberOfShearPlanes: Int = 1,
-        holeType: BoltHoleType = BoltHoleType.STANDARD
+        holeType: BoltHoleType = BoltHoleType.STANDARD,
+        fillers: FillerCondition = FillerCondition.NONE
     ): Double? {
         // ── InputGuard (ADR-010) — ECP 205 ──
         InputGuard.notNull("boltGrade", boltGrade)
@@ -592,7 +595,9 @@ class SteelConnectionDesign {
 
         // حساب مقاومة الوصلة الانزلاقية - AISC J3.8
         // φRn = φ × μ × Du × Ns × Tb
-        val rn = slipResistanceFactor(holeType) * mu * DU_SLIP_FACTOR * numberOfShearPlanes * tb
+        // AISC 360-10 Eq. (J3-4): Rn = Du · hf · μ · Tb · ns. hf was missing, so a two-filler connection was
+        // designed at 1.0 by omission.
+        val rn = slipResistanceFactor(holeType) * fillers.hf * mu * DU_SLIP_FACTOR * numberOfShearPlanes * tb
 
         return rn
     }
@@ -761,6 +766,8 @@ class SteelConnectionDesign {
         spacing: Double?,
         /** Hole type: it selects the slip resistance factor in AISC 360-10 §J3.8. */
         holeType: BoltHoleType = BoltHoleType.STANDARD,
+        /** Fillers between the connected parts: Eq. (J3-4) carries h_f for them. */
+        fillers: FillerCondition = FillerCondition.NONE,
         gaugeDistance: Double = 0.0,
         frictionClass: String = "CLASS_A",
         checkBlockShear: Boolean = true,
@@ -869,7 +876,8 @@ class SteelConnectionDesign {
                     boltDiameter = boltDiameter,
                     frictionClass = frictionClass,
                     numberOfShearPlanes = if (isDoubleShear) 2 else 1,
-                    holeType = holeType
+                    holeType = holeType,
+                    fillers = fillers
                 ) ?: return refusedBoltedConnection(
                     boltDiameter, boltGrade, numberOfBolts, boltPattern, frictionClassUnknown(frictionClass)
                 )
@@ -878,7 +886,7 @@ class SteelConnectionDesign {
                     utilizationRatio = appliedShear / (slipCapacity * numberOfBolts)
                     isSafe = utilizationRatio <= 1.0
                 }
-                codeNotes.add("📌 AISC 360-10 §J3.8: φ = ${slipResistanceFactor(holeType)} للثقب ${holeType.labelEn} — مقاومة الانزلاق = φ × μ × Du × Ns × Tb = ${slipCapacity * 1000} N/مسمار")
+                codeNotes.add("📌 AISC 360-10 §J3.8: φ = ${slipResistanceFactor(holeType)} للثقب ${holeType.labelEn}، h_f = ${fillers.hf} (${fillers.labelEn}) — مقاومة الانزلاق = φ × Du × h_f × μ × Ns × Tb = ${slipCapacity * 1000} N/مسمار")
             }
 
             BoltConnectionType.TENSION -> {
@@ -999,7 +1007,8 @@ class SteelConnectionDesign {
             warnings = warnings,
             codeNotes = codeNotes,
             notChecked = notChecked,
-            holeType = holeType
+            holeType = holeType,
+            fillers = fillers
         )
     }
 
