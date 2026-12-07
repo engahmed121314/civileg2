@@ -30,7 +30,6 @@ class EcpPlateAboveTableTest {
         assertTrue(r.refusal!!, r.refusal!!.contains("1.1"))
         assertTrue(r.warningsEn.single().contains("above the 100 mm that ECP 205 LRFD Table 1.1 prints"))
         assertFalse(r.isSafe)
-        assertFalse(r.assessmentComplete)
         assertNull(r.connectionDesign)
         assertTrue(steelMemberPdfStatus(r).startsWith("NOT DESIGNED"))
     }

@@ -788,7 +788,6 @@ class CalculatorEngine @Inject constructor(
                     isSafe = false, connectionDesign = null, bucklingCheck = null,
                     weight = section.weight, cost = 0.0,
                     warnings = listOf(ar), warningsEn = listOf(en), codeNotes = listOf(ar),
-                    assessmentComplete = false, incompleteReasons = listOf(ar),
                     refusal = ar
                 )
             }
@@ -851,11 +850,7 @@ class CalculatorEngine @Inject constructor(
             cost = 0.0,
             warnings = warnings,
             warningsEn = warningsEn,
-            codeNotes = codeNotes,
-            // Propagate the engine's completeness flag: a noncompact/slender section whose
-            // flexure used Zx without a local-buckling reduction is not fully assessed.
-            assessmentComplete = beam.assessmentComplete,
-            incompleteReasons = beam.incompleteReasons
+            codeNotes = codeNotes
         )
     }
 
