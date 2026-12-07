@@ -862,6 +862,21 @@ private fun ColumnResultCard(result: CalculatorEngine.ColumnResult) {
             
             ResultDataRow(stringResource(R.string.column_applied_pu), "${String.format("%.1f", result.appliedAxial)} kN")
             ResultDataRow(stringResource(R.string.column_axial_capacity), result.axialCapacityLabel)
+            // An over-reinforced section says so where its capacity is printed. The numbers are the ratio row's own, read
+            // through the output model, so this sentence and the row above it cannot disagree; the words come from string
+            // resources, so they are in the language the screen is in.
+            val steelLimit = com.civileg.app.domain.calculations.column.ColumnOutputModel.reinforcementLimit(result)
+            if (steelLimit != null) {
+                ResultDataRow(
+                    stringResource(R.string.column_steel_limit_label),
+                    stringResource(
+                        R.string.column_steel_limit_note,
+                        String.format("%.2f", steelLimit.percent) + " %",
+                        String.format("%.1f", steelLimit.limitPercent) + " %",
+                        steelLimit.clause
+                    )
+                )
+            }
             if (!result.slendernessAssessed) {
                 // Not assessed is a state of its own: printing a lambda and a "short" tag from a result that was never
                 // checked is the failure this row exists to prevent. The sentence is built from string resources, so it
