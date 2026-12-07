@@ -56,6 +56,13 @@ data class StirrupZone(
 ) : Parcelable
 
 /**
+ * Which of the three answers a shear design gave: no shear reinforcement issued at all, the code
+ * minimum, or the design's own size for the demand. A result that states none of them is null, and
+ * a surface must then print the spacing without claiming a basis.
+ */
+enum class ShearReinforcementBasis { NONE, CODE_MINIMUM, DESIGN }
+
+/**
  * نتائج تسليح القص (للكمرات)
  */
 @Parcelize
@@ -72,7 +79,8 @@ data class ShearReinforcementResult(
     val isSafe: Boolean = true,
     val utilizationRatio: Double = 0.0,
     val warnings: List<String> = emptyList(),
-    val codeNotes: List<String> = emptyList()
+    val codeNotes: List<String> = emptyList(),
+    val basis: ShearReinforcementBasis? = null
 ) : Parcelable
 
 /**

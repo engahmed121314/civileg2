@@ -307,6 +307,14 @@ class ECPBeam : BeamDesign {
             warnings.add("WARNING: Shear stress exceeds maximum limit! Increase section or concrete strength")
         }
         
+        // Which of the three answers this shear design gave: the concrete alone is sufficient but the
+        // code still requires the minimum, or the demand itself sized the stirrups.
+        val shearBasis = if (Vu / 1000 > concreteShearCapacity) {
+            ShearReinforcementBasis.DESIGN
+        } else {
+            ShearReinforcementBasis.CODE_MINIMUM
+        }
+
         codeNotes.add(CodeReference.ECP.BEAM_SHEAR)
         codeNotes.add("q_cu(uncracked) = ${String.format("%.3f", qcuUncracked)} MPa [Eq.4-29]")
         codeNotes.add("q_cu(cracked) = ${String.format("%.3f", qcuCracked)} MPa [Eq.4-30]")
@@ -318,6 +326,7 @@ class ECPBeam : BeamDesign {
             stirrupDiameter = stirrupDiameter,
             stirrupSpacing = stirrupSpacing,
             numLegs = stirrupLegs,
+            basis = shearBasis,
             isSafe = isSafe,
             utilizationRatio = if (maxShearCapacity > 0) (Vu / 1000) / maxShearCapacity else 2.0,
             warnings = warnings,

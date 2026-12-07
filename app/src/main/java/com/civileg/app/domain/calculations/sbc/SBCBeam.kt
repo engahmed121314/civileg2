@@ -442,6 +442,14 @@ class SBCBeam : BeamDesign {
             codeNotes.add("SBC 304 18.6.4.4: متطلبات كانات الكمرات الزلزالية مطبقة")
         }
 
+        // Which of the three answers this shear design gave: no steel where the demand is at most half
+        // the concrete capacity, the code minimum above that, or the design's own size.
+        val shearBasis = when {
+            Vu / 1000 <= phiVc / 2 -> ShearReinforcementBasis.NONE
+            Vu / 1000 <= phiVc -> ShearReinforcementBasis.CODE_MINIMUM
+            else -> ShearReinforcementBasis.DESIGN
+        }
+
         codeNotes.add(CodeReference.SBC.BEAM_SHEAR)
         codeNotes.add("SBC 304 22.5.6.1: Vc = ${String.format("%.1f", VcForVerdict / 1000)} kN, φVc = ${String.format("%.1f", phiVcForVerdict)} kN")
 
@@ -451,6 +459,7 @@ class SBCBeam : BeamDesign {
             providedShearReinforcement = stirrupArea * 1000 / stirrupSpacing,
             stirrupDiameter = stirrupDiameter,
             stirrupSpacing = stirrupSpacing,
+            basis = shearBasis,
             isSafe = isSafe,
             utilizationRatio = if (maxShearCapacity > 0) (Vu / 1000) / maxShearCapacity else 2.0,
             warnings = warnings,

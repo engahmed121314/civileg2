@@ -212,6 +212,14 @@ class ACIBeam : BeamDesign {
             warnings.add("WARNING: Shear exceeds ACI limits - increase section or fc'")
         }
         
+        // Which of the three answers this shear design gave: no steel where the demand is at most half
+        // the concrete capacity, the code minimum above that, or the design's own size.
+        val shearBasis = when {
+            Vu / 1000 <= phiVc / 2 -> ShearReinforcementBasis.NONE
+            Vu / 1000 <= phiVc -> ShearReinforcementBasis.CODE_MINIMUM
+            else -> ShearReinforcementBasis.DESIGN
+        }
+
         codeNotes.add(CodeReference.ACI.BEAM_SHEAR)
         codeNotes.add("Vc = ${"%.1f".format(Vc/1000)} kN, φVc = ${"%.1f".format(phiVc)} kN")
         
@@ -221,6 +229,7 @@ class ACIBeam : BeamDesign {
             providedShearReinforcement = stirrupArea * 1000 / stirrupSpacing,
             stirrupDiameter = stirrupDiameter,
             stirrupSpacing = stirrupSpacing,
+            basis = shearBasis,
             isSafe = isSafe,
             utilizationRatio = if (maxShearCapacity > 0) (Vu / 1000) / maxShearCapacity else 2.0,
             warnings = warnings,
