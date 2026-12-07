@@ -804,13 +804,34 @@ object BbsGenerator {
                 "The 50 mm cover used in the circular tank design is an app value; no clause fixing it was located in the references held."
             )
         }
-        val failure = runCatching { generateTankBbs("T1", result, result.coverMm) }.exceptionOrNull()
-            ?: return emptyList()
-        val reason = failure.message?.takeIf { it.isNotBlank() } ?: "the bar schedule could not be generated"
-        return if (arabic) {
-            listOf("لم يصدر جدول قص وثني حديد لهذا الخزان، والسبب: $reason")
-        } else {
-            listOf("No bar bending schedule is issued for this tank: $reason")
+        // Each guard the generator raises has a sentence in both languages, so the Arabic page carries no English line.
+        val noTopMat = !(result.baseTopBar.diameter > 0 && result.baseTopBar.spacing > 0.0)
+        val noHorizontal = !(result.wallHorizontalBar.diameter > 0 && result.wallHorizontalBar.spacing > 0.0)
+        val cover = result.coverMm
+        return when {
+            noTopMat -> if (arabic) listOf(
+                "لا يصدر جدول قص وثني حديد لهذا الخزان: التصميم لا يسجل طبقة علوية لحديد القاعدة، فكان الجدول سيصدر قاعدة بطبقة واحدة، وهي نصف حديد القاعدة، فلا يصدر جدول."
+            ) else listOf(
+                "No bar bending schedule is issued for this tank: the design records no top base layer, so the schedule would issue a base with one mat, half its steel."
+            )
+            noHorizontal -> if (arabic) listOf(
+                "لا يصدر جدول قص وثني حديد لهذا الخزان: التصميم لا يسجل حديدا أفقيا للجدار، فكان الجدول سيهمش شبكة الجدار، فلا يصدر جدول."
+            ) else listOf(
+                "No bar bending schedule is issued for this tank: the design records no wall horizontal steel, so the schedule would omit the wall mat."
+            )
+            cover < 20.0 || cover > 75.0 -> if (arabic) listOf(
+                "لا يصدر جدول قص وثني حديد لهذا الخزان: التصميم لا يسجل غطاء صالحا (${cover.toInt()} مم)، فلا يمكن قص الأسياخ."
+            ) else listOf(
+                "No bar bending schedule is issued for this tank: the design records no usable cover (${cover.toInt()} mm), so the bars cannot be cut."
+            )
+            else -> {
+                // Anything else the generator refuses: the guard's own sentence, after an Arabic lead-in on the Arabic page.
+                val failure = runCatching { generateTankBbs("T1", result, cover) }.exceptionOrNull()
+                    ?: return emptyList()
+                val reason = failure.message?.takeIf { it.isNotBlank() } ?: "the bar schedule could not be generated"
+                if (arabic) listOf("لم يصدر جدول قص وثني حديد لهذا الخزان لبيانات تصميم غير مكتملة: $reason")
+                else listOf("No bar bending schedule is issued for this tank: $reason")
+            }
         }
     }
 
