@@ -379,6 +379,22 @@ class SBCBeam : BeamDesign {
         stirrupSpacing = minOf(stirrupSpacing, maxSpacing1, getMaxShearSpacing())
         stirrupSpacing = max(stirrupSpacing, 50.0)
 
+        // Which state the spacing is in, from the same Vu thresholds that chose the steel above: the design's own
+        // Av/s above phiVc, the Av,min of 9.6.3.3 between 0.5 phiVc and phiVc, and nominal detailing at or below
+        // 0.5 phiVc, where 9.6.3.1 requires no Av,min. The clause travels with the state so no surface has to
+        // re-derive which rule produced the number.
+        val spacingBasis = when {
+            Vu / 1000 > phiVc -> StirrupSpacingBasis.DESIGN_GOVERNED
+            Vu / 1000 > phiVc / 2 -> StirrupSpacingBasis.CODE_MINIMUM
+            else -> StirrupSpacingBasis.NOMINAL
+        }
+        val spacingBasisClause = when (spacingBasis) {
+            StirrupSpacingBasis.DESIGN_GOVERNED -> "SBC 304-CR-18 22.5.10"
+            StirrupSpacingBasis.CODE_MINIMUM -> "SBC 304-CR-18 9.6.3.3"
+            StirrupSpacingBasis.NOMINAL -> "SBC 304-CR-18 9.6.3.1"
+            StirrupSpacingBasis.NOT_A_STIRRUP_DESIGN -> ""
+        }
+
         // 22.5.3.2: a beam having minimum web reinforcement in accordance with 9.6.3.3 may use sqrt(f'c) above
         // 8.3 MPa in Vc. The stirrups just chosen are at least Av,min wherever the design had to size them, so
         // where the provided Av reaches Av,min the exemption holds. The seismic spacing cap further down can only
@@ -435,6 +451,8 @@ class SBCBeam : BeamDesign {
             providedShearReinforcement = stirrupArea * 1000 / stirrupSpacing,
             stirrupDiameter = stirrupDiameter,
             stirrupSpacing = stirrupSpacing,
+            spacingBasis = spacingBasis,
+            spacingBasisClause = spacingBasisClause,
             isSafe = isSafe,
             utilizationRatio = if (maxShearCapacity > 0) (Vu / 1000) / maxShearCapacity else 2.0,
             warnings = warnings,

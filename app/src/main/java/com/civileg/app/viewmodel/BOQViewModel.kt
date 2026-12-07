@@ -262,7 +262,11 @@ if (w > 0 && d > 0 && span > 0 && mainDia > 0 && stirDia > 0 && stirSp > 0 && ti
                                 isSafe = true,
                                 utilizationRatio = 0.5
                             ),
+                            // Pricing a stored diameter and spacing is not a design: the saved record carries no
+                            // design state, so this result carries none rather than deriving one from the numbers.
                             ShearReinforcementResult(
+                                spacingBasis = StirrupSpacingBasis.NOT_A_STIRRUP_DESIGN,
+                                spacingBasisClause = "",
                                 stirrupDiameter = stirDia,
                                 stirrupSpacing = stirSp
                             ),

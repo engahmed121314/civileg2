@@ -253,6 +253,15 @@ class ECPBeam : BeamDesign {
         // حساب التباعد
         var stirrupSpacing = if (requiredStirrups > 0) stirrupArea * 1000 / requiredStirrups else getMaxShearSpacing()
         stirrupSpacing = stirrupSpacing.coerceIn(50.0, getMaxShearSpacing())
+
+        // Which state the spacing is in. ECP has two, not three: the else branch above assigns minStirrups
+        // unconditionally, so this code has no band where no minimum is required. That is a difference between the
+        // books, not an app shortcut. The ECP text is not held here, so no clause number is asserted.
+        val spacingBasis = if (Vu / 1000 > concreteShearCapacity) {
+            StirrupSpacingBasis.DESIGN_GOVERNED
+        } else {
+            StirrupSpacingBasis.CODE_MINIMUM
+        }
         
         // الحد الأقصى لإجهاد القص: q_umax = 0.70√(fcu/γc) وبحد أقصى 4.4 ن/مم² — معادلة (٤-٢٧) وجدول (٤-٣)، ص ٤-١٨
         val maxShearStress = minOf(0.7 * sqrt(fcu / GAMMA_C), 4.4)  // MPa (includes γc)
@@ -273,6 +282,8 @@ class ECPBeam : BeamDesign {
             providedShearReinforcement = stirrupArea * 1000 / stirrupSpacing,
             stirrupDiameter = stirrupDiameter,
             stirrupSpacing = stirrupSpacing,
+            spacingBasis = spacingBasis,
+            spacingBasisClause = "",
             numLegs = stirrupLegs,
             isSafe = isSafe,
             utilizationRatio = if (maxShearCapacity > 0) (Vu / 1000) / maxShearCapacity else 2.0,
