@@ -1090,7 +1090,9 @@ class ECPFlatSlab : FlatSlabDesign {
 
     override fun getMinReinforcementRatio(fy: Double): Double = max(0.6 / fy, 0.0015)
 
-    override fun getCodeName(): String = "ECP 203-2025"
+    // The book, not an edition: no year is printed anywhere in this app, and a code name is the last place it
+    // should survive.
+    override fun getCodeName(): String = "ECP 203"
 
     override fun getFactoredLoad(deadLoad: Double, liveLoad: Double): Double {
         // ECP 203 §2-3: Wu = 1.4 × DL + 1.6 × LL
