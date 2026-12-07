@@ -187,6 +187,16 @@ private fun WeightCalculatorTab(viewModel: RebarToolViewModel) {
                         )
                     }
                 }
+                // What the standard says about the chosen diameter: the table's own area and mass for the
+                // twelve diameters it prints, and the by-agreement wording for 18, 22, 36 and anything else.
+                diameter.toIntOrNull()?.let { d ->
+                    Spacer(Modifier.height(8.dp))
+                    AppText(
+                        com.civileg.app.utils.Es262RebarTable.rowLabel(d),
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
 
