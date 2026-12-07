@@ -729,10 +729,13 @@ class ECPFooting : FootingDesign {
         )
 
         // 5. فحص قص الركيزة (One-way shear at pile perimeter)
+        // One-way shear, so the capacity is Eq 4-29 (0.16 sqrt(fcu/gamma_c)), the same helper the isolated footing uses at
+        // the one-way check above. It was 0.316 sqrt(fcu/gamma_c), which is the punching stress of Eq 4-46-c: a one-way
+        // check running on a punching formula, unconservative by about a factor of two on the stress.
         val pilePerimeter = PI * pileDiameter
         val loadPerPile = columnLoads / numberOfPiles
         val pileShearStress = (loadPerPile * 1000.0) / (pilePerimeter * d)
-        val pileShearCap = 0.316 * sqrt(fcu / GAMMA_C)
+        val pileShearCap = ECP2025ConcreteShear.oneWayQcu(fcu, GAMMA_C)
 
         if (pileShearStress > pileShearCap) {
             warnings.add("قص الركيزة يتجاوز القدرة - زِد سمك القبعة")
