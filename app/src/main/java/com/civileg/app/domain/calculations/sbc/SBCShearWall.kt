@@ -16,7 +16,8 @@ import kotlin.math.*
  *  - SBC 304 §4-2-6: Ties and confinement
  *
  * Key SBC differences from ACI 318:
- *  - Uses fcu directly (cube strength), not f'c = 0.8×fcu
+ *  - Uses the entered strength as f'c: the shear wall page labels this field f'c cylinder for SBC,
+ *    so no cube-to-cylinder factor is applied anywhere in this engine
  *  - Material safety factors: γc = 1.5, γs = 1.15
  *  - Strength reduction: φ_flexure = 0.9, φ_shear = 0.75, φ_axial = 0.65
  *  - Load factors: 1.4DL + 1.6LL
@@ -656,8 +657,8 @@ class SBCShearWall : ShearWallDesign {
         // Longitudinal reinforcement in BE
         val beArea = beLength * bw
         val minLongitAs = 0.01 * beArea
-        // No gamma factors in SBC 304: block stress 0.85.f'c on f'c = 0.8.fcu, steel at fy.
-        val fcDesign = 0.85 * 0.8 * input.fcu
+        // No gamma factors in SBC 304: block stress 0.85.f'c on the entered f'c, steel at fy.
+        val fcDesign = 0.85 * input.fcu
         val fsDesign = input.fy
 
         val PuBe = input.axialLoad * 1000.0 * (beLength / Lw)
@@ -690,7 +691,7 @@ class SBCShearWall : ShearWallDesign {
         // rho_s = max(0.3.(Ag/Ach - 1), 0.09) . f'c/fyt. The previous 0.12.fcu/fy.(Ag/Ach - 1)
         // mixed the spiral coefficient with cube strength and no 0.09 floor.
         val requiredVolRatio = if (Ach > 0) {
-            maxOf(0.3 * (beArea / Ach - 1.0), 0.09) * (0.8 * input.fcu) / input.fy
+            maxOf(0.3 * (beArea / Ach - 1.0), 0.09) * input.fcu / input.fy
         } else 0.0
 
         val tieDia = max(8.0, beBarDia / 4.0).coerceAtLeast(10.0)
