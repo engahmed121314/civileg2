@@ -1157,19 +1157,23 @@ private fun SlabResultCard(res: CalculatorEngine.SlabResult) {
                     // One verdict, and only where the result supports one: a failing check is FAIL; SAFE only when the
                     // deflection check has run too. A hollow-block result carries no verdict word at all.
                     val hollow = res.type == CalculatorEngine.SlabType.HOLLOW_BLOCK
+                    // A refusal is not a verdict: no SAFE, no FAIL, no ratio. The reason prints on its own below.
                     val verdictText: String? = when {
+                        res.refusalReason != null -> null
                         hollow -> null
                         !res.isSafe -> stringResource(R.string.slab_unsafe)
                         !res.serviceabilityAssessed -> null
                         else -> stringResource(R.string.slab_verdict_safe)
                     }
                     val verdictDetail: String? = when {
+                        res.refusalReason != null -> null
                         hollow -> null
                         !res.isSafe -> null
                         !res.serviceabilityAssessed -> null
                         else -> "SAFE - all checks pass (simply supported edges)"
                     }
                     val verdictColor = when {
+                        res.refusalReason != null -> Color.Red
                         hollow -> if (res.engineeringAcceptance) Color(0xFFE65100) else Color.Red
                         !res.isSafe -> Color.Red
                         !res.serviceabilityAssessed -> Color(0xFFE65100)
@@ -1198,7 +1202,29 @@ private fun SlabResultCard(res: CalculatorEngine.SlabResult) {
                     }
                 }
 
-                Box(contentAlignment = Alignment.Center) {
+                // The refusal the engine reported, where the verdict and the ratio would stand: a refused case has
+                // no ratio to show, and printing 0 % would read as a design that is nowhere near its limit.
+                res.refusalReason?.let { reason ->
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        Icon(
+                            Icons.Default.Warning,
+                            contentDescription = null,
+                            tint = Color.Red,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Column {
+                            AppText(
+                                stringResource(R.string.slab_not_designed),
+                                fontWeight = FontWeight.Bold,
+                                color = Color.Red
+                            )
+                            AppText(reason, style = MaterialTheme.typography.labelSmall, color = Color.Red)
+                        }
+                    }
+                }
+
+                if (res.refusalReason == null) Box(contentAlignment = Alignment.Center) {
                     val animatedRatio by animateFloatAsState(
                         targetValue = com.civileg.app.utils.DesignNumberFormat.progress(res.utilizationRatio),
                         animationSpec = tween(1000), label = ""
@@ -1239,13 +1265,17 @@ private fun SlabResultCard(res: CalculatorEngine.SlabResult) {
                 }
             }
 
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                ResultItem(stringResource(R.string.slab_concrete_volume), "${"%.3f".format(java.util.Locale.US, res.concreteVolume)} m³")
-                ResultItem(stringResource(R.string.slab_steel_weight), "${"%.1f".format(java.util.Locale.US, res.steelWeight)} kg")
-            }
+            // Quantities belong to a design that was produced. A refused case has none, and 0.000 m³ / 0.0 kg
+            // would be numbers the engine never computed.
+            if (res.refusalReason == null) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    ResultItem(stringResource(R.string.slab_concrete_volume), "${"%.3f".format(java.util.Locale.US, res.concreteVolume)} m³")
+                    ResultItem(stringResource(R.string.slab_steel_weight), "${"%.1f".format(java.util.Locale.US, res.steelWeight)} kg")
+                }
 
-            // Cost is the user's own number (their unit prices x the quantities above). Without both prices the design is unpriced.
-            ResultItem(stringResource(R.string.slab_cost_label), if (res.unitPriceConcrete != null && res.unitPriceSteel != null) "${"%,.2f".format(java.util.Locale.US, res.cost)}" else stringResource(R.string.slab_cost_enter_prices))
+                // Cost is the user's own number (their unit prices x the quantities above). Without both prices the design is unpriced.
+                ResultItem(stringResource(R.string.slab_cost_label), if (res.unitPriceConcrete != null && res.unitPriceSteel != null) "${"%,.2f".format(java.util.Locale.US, res.cost)}" else stringResource(R.string.slab_cost_enter_prices))
+            }
 
             if (res.trimmerReinforcement.isNotEmpty()) {
                 Spacer(Modifier.height(8.dp))

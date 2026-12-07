@@ -398,6 +398,13 @@ class CalculatorEngine @Inject constructor(
         val unitPriceConcrete: Double? = null, val unitPriceSteel: Double? = null,
         val momentX: Double = 0.0, val momentY: Double = 0.0, val totalLoad: Double = 0.0,
         /**
+         * Why this result is not a design: the engine refused the case (an unsupported support case, an input the
+         * code does not cover) or the calculation failed. NULL when the engine produced a design. The page prints
+         * this as a refusal, in place of the verdict and the quantities, so a refusal cannot read as a design with
+         * zero quantities in it.
+         */
+        val refusalReason: String? = null,
+        /**
          * The punching verdict at the column, or NULL when this result carries no punching check: the solid, hollow
          * block and SBC/ACI waffle paths compute no punching shear, and the waffle head check exists only where the
          * rib design produced one. Null means the page prints no punching row; it never means the slab passed.
@@ -2517,6 +2524,9 @@ class CalculatorEngine @Inject constructor(
                         diameter = ribSteelY.diameter,
                         spacing = ribSteelY.spacing.toDouble()
                     ) else ReinforcementBar(),
+                    // A waffle design can come back refused (this page carries the slab on columns, which the ECP
+                    // waffle design refuses). The reason travels as a refusal, not only as a warning string.
+                    refusalReason = waffleResult.refusalReason,
                     // The rib's own design moment, kN.m, in each direction; NaN (never a number) when that rib was
                     // not designed, and the page then prints no moment row.
                     momentX = waffleResult.ribDesign?.momentKnM ?: Double.NaN,
@@ -2788,7 +2798,8 @@ class CalculatorEngine @Inject constructor(
         } catch (e: Exception) {
             // ADR-010: لا تُرجع isSafe=true عند الفشل — loud failure, no silent safe
             SlabResult(thickness = ts, isSafe = false, code = code, type = type,
-                suggestions = listOf("Calculation failed: ${e.message?.take(200) ?: "Unknown error"} / فشل الحساب"))
+                // A failed calculation is a refusal, not a suggestion: it goes where the page reads a refusal.
+                refusalReason = "Calculation failed: ${e.message?.take(200) ?: "Unknown error"} / فشل الحساب")
         }
     }
 

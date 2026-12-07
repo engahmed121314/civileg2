@@ -304,7 +304,12 @@ class SlabViewModel @Inject constructor(
                     "Thickness" to "${res.thickness} mm",
                     "Bar Diameter" to "${inputs.preferredDiameter} mm"
                 )
-                val resultsMap = mutableMapOf(
+                // A refused case reports the refusal and no design numbers: volume, steel and utilization were never
+                // computed, and a 0.00 in the filed report is a number the engineer would read as a result.
+                val resultsMap: MutableMap<String, String> = if (res.refusalReason != null) mutableMapOf(
+                    "Not designed" to res.refusalReason,
+                    "Thickness" to "${res.thickness} mm"
+                ) else mutableMapOf(
                     // A moment the result does not carry is left out of the report rather than printed as 0.00 or NaN.
                     *listOfNotNull(
                         res.momentX.takeIf { it.isFinite() }?.let { "Moment Mx" to "${String.format("%.2f", it)} kN.m" },
