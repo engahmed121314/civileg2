@@ -2350,7 +2350,7 @@ class CalculatorEngine @Inject constructor(
         )
     }
 
-    fun designSlab(lx: Double, ly: Double, deadLoad: Double, liveLoad: Double, fcu: Double, fy: Double, ts: Double, preferredDiameter: Int, code: DesignCode, type: SlabType = SlabType.SOLID, prestressForce: Double = 0.0, dropPanelThickness: Double = 0.0, columnSize: Double = 400.0, openingWidth: Double = 0.0, openingLength: Double = 0.0, ribWidth: Double = 100.0, ribSpacing: Double = 500.0, exposureClass: Int = 1, deflectionConditionsConfirmed: Boolean = false, hordiToppingMm: Double? = null, waffleToppingMm: Double? = null, unitPriceConcrete: Double? = null, unitPriceSteel: Double? = null, supportCondition: com.civileg.app.domain.calculations.base.SlabSupportCondition = com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED): SlabResult {
+    fun designSlab(lx: Double, ly: Double, deadLoad: Double, liveLoad: Double, fcu: Double, fy: Double, ts: Double, preferredDiameter: Int, code: DesignCode, type: SlabType = SlabType.SOLID, prestressForce: Double = 0.0, dropPanelThickness: Double = 0.0, columnSize: Double = 400.0, openingWidth: Double = 0.0, openingLength: Double = 0.0, ribWidth: Double = 100.0, ribSpacing: Double = 500.0, exposureClass: Int = 1, deflectionConditionsConfirmed: Boolean = false, hordiToppingMm: Double? = null, waffleToppingMm: Double? = null, waffleSolidHeadMm: Double? = null, unitPriceConcrete: Double? = null, unitPriceSteel: Double? = null, supportCondition: com.civileg.app.domain.calculations.base.SlabSupportCondition = com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED): SlabResult {
         InputGuard.positive("lx", lx)
         InputGuard.positive("ly", ly)
         InputGuard.positive("fcu", fcu)
@@ -2443,6 +2443,11 @@ class CalculatorEngine @Inject constructor(
                 // nothing is passed and stated as the app's assumption, the caller's number when one is given.
                 // The rib height and the topping the engine designs both read this one value.
                 val waffleTopping = waffleToppingMm ?: ASSUMED_WAFFLE_TOPPING_MM
+                // The solid head is a widening of the slab at the column; the punching check at the head uses
+                // its size as the critical perimeter. This page collects no head, so the head is the column
+                // footprint - not a 400 mm head nobody entered, which would widen the perimeter and make the
+                // punching check easier than the slab is.
+                val waffleSolidHead = waffleSolidHeadMm ?: columnSize
                 require(waffleTopping > 0.0 && waffleTopping < ts) {
                     "waffle topping ${waffleTopping} mm must be greater than zero and less than the total thickness ${ts} mm: " +
                         "the rib height is the total thickness minus the topping, so a topping that thick leaves no rib. " +
@@ -2455,7 +2460,7 @@ class CalculatorEngine @Inject constructor(
                     ribWidth = ribWidth,
                     ribHeight = ts - waffleTopping,
                     toppingThickness = waffleTopping,
-                    solidHeadSize = columnSize.coerceAtLeast(400.0),
+                    solidHeadSize = waffleSolidHead,
                     columnWidth = columnSize,
                     columnDepth = columnSize,
                     fcu = fcu,
@@ -2494,6 +2499,10 @@ class CalculatorEngine @Inject constructor(
                         if (waffleToppingMm == null) {
                             addAll(assumedToppingClaim(waffleTopping))
                             add("The rib height is taken as total thickness minus the topping.")
+                        }
+                        if (waffleSolidHeadMm == null) {
+                            add("قطاع صلب عند العمود (solid head) غير مُدخل: يُستخدم مقاس العمود ${waffleSolidHead.toInt()} mm افتراض تطبيقي وليس اشتراطاً من الكود")
+                            add("ASSUMED INPUT: no solid head is entered, so the punching check at the column uses the column footprint (${waffleSolidHead.toInt()} mm) rather than a wider head.")
                         }
                     },
                     safetyChecks = waffleResult.safetyChecks.map {
