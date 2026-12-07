@@ -221,6 +221,9 @@ private class AdvancedFormState {
     // Empty text and null enums mean NOT DECLARED. A declared zero in the compression-steel
     // field is a different fact from an undeclared one: zero says there is no compression
     // steel, undeclared says nobody has said.
+    /** Deflection is optional and on by default: the page computes it where the code supports it, and the switch
+     *  turns it off. Off means nothing is declared, so nothing is reported. */
+    var slDeflectionOn by mutableStateOf(true)
     var slSustainedLive by mutableStateOf("")
     var slCompSteel by mutableStateOf("")
     var slCompSteelDepth by mutableStateOf("")
@@ -352,7 +355,7 @@ private fun AdvancedFormState.slabSignature(): String {
     // when the code selector is ECP. Otherwise an ACI or SBC result would be invalidated by a field nothing in that
     // engine reads.
     return if (slabCode == DesignCode.ECP) {
-        inputSignature(base, slSustainedLive, slCompSteel, slCompSteelDepth, slHorizon, slAttached, slFinishesAt)
+        inputSignature(base, slDeflectionOn, slSustainedLive, slCompSteel, slCompSteelDepth, slHorizon, slAttached, slFinishesAt)
     } else if (slabCode == DesignCode.SBC) {
         inputSignature(base, slHotDeflection)
     } else base
@@ -385,7 +388,8 @@ private val advancedFormSaver = listSaver<AdvancedFormState, String>(
     save = { f ->
         listOf(
             f.slSustainedLive, f.slCompSteel, f.slCompSteelDepth,
-            f.slHorizon?.name ?: "", f.slAttached?.name ?: "", f.slFinishesAt?.name ?: ""
+            f.slHorizon?.name ?: "", f.slAttached?.name ?: "", f.slFinishesAt?.name ?: "",
+            if (f.slDeflectionOn) "1" else "0"
         )
     },
     restore = { v ->
@@ -396,6 +400,7 @@ private val advancedFormSaver = listSaver<AdvancedFormState, String>(
             slHorizon = v[3].takeIf { it.isNotEmpty() }?.let { EcpStripServiceability.Duration.valueOf(it) }
             slAttached = v[4].takeIf { it.isNotEmpty() }?.let { EcpStripServiceability.AttachedElements.valueOf(it) }
             slFinishesAt = v[5].takeIf { it.isNotEmpty() }?.let { EcpStripServiceability.Duration.valueOf(it) }
+            slDeflectionOn = v.getOrNull(6) == "1"
         }
     }
 )
@@ -646,14 +651,16 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
             when (form.slabCode) {
                 DesignCode.ECP -> ECPAdvancedSlab().designSlab(
                     type, fcu, fy, dead, live, null, form.slabCombo,
-                    EcpStripServiceability.Declarations(
+                    // Deflection is optional: with the switch off nothing is declared, so the check does not run,
+                    // prints no verdict, and the page is complete without it.
+                    if (form.slDeflectionOn) EcpStripServiceability.Declarations(
                         sustainedLiveFraction = form.slSustainedLive.numOrNull(),
                         compressionSteelMm2 = form.slCompSteel.numOrNull(),
                         compressionSteelDepthMm = form.slCompSteelDepth.numOrNull(),
                         horizon = form.slHorizon,
                         attachedElements = form.slAttached,
                         finishesInstalledAt = form.slFinishesAt
-                    )
+                    ) else null
                 )
                 DesignCode.SBC -> if (form.slabKind == SlabKind.CANTILEVER) {
                     val c = type as SlabType.OneWay
@@ -1644,43 +1651,65 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
     }
     if (form.slabCode == DesignCode.ECP) {
         item {
-            SectionTitle("Serviceability (deflection)", "الخدمة (الترخيم)")
+            SectionTitle("Serviceability (deflection, optional)", "الخدمة (الترخيم، اختياري)")
             Spacer(Modifier.height(8.dp))
-            NumField("Sustained live fraction (0 to 1)", form.slSustainedLive, Modifier.fillMaxWidth()) { form.slSustainedLive = it }
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                NumField("Compression steel As' (mm²/m), 0 = declared none", form.slCompSteel, Modifier.weight(1f)) { form.slCompSteel = it }
-                NumField("Compression steel depth d' (mm)", form.slCompSteelDepth, Modifier.weight(1f)) { form.slCompSteelDepth = it }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .minimumInteractiveComponentSize()
+                    .toggleable(
+                        value = form.slDeflectionOn,
+                        role = Role.Switch,
+                        onValueChange = { form.slDeflectionOn = it }
+                    ),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Switch(checked = form.slDeflectionOn, onCheckedChange = null)
+                AppText(AdvancedLocale.loc("Compute the deflection check"))
             }
-            Spacer(Modifier.height(8.dp))
-            AppText(AdvancedLocale.loc("Load duration for long-term deflection"))
-            Spacer(Modifier.height(4.dp))
-            CodeChips(
-                options = listOf<EcpStripServiceability.Duration?>(null) + EcpStripServiceability.Duration.entries,
-                selected = form.slHorizon,
-                label = { if (it == null) AdvancedLocale.loc("Not declared") else AdvancedLocale.loc(durationLabel(it)) },
-                onSelected = { form.slHorizon = it }
-            )
-            Spacer(Modifier.height(8.dp))
-            AppText(AdvancedLocale.loc("Attached elements"))
-            Spacer(Modifier.height(4.dp))
-            CodeChips(
-                options = listOf<EcpStripServiceability.AttachedElements?>(null) + EcpStripServiceability.AttachedElements.entries,
-                selected = form.slAttached,
-                label = { if (it == null) AdvancedLocale.loc("Not declared") else AdvancedLocale.loc(attachedLabel(it)) },
-                onSelected = { form.slAttached = it }
-            )
-            val attached = form.slAttached
-            if (attached != null && attached != EcpStripServiceability.AttachedElements.NONE) {
+        }
+        // The declaration fields only exist while the optional check is on, so a page that leaves it off asks for
+        // nothing and reports nothing.
+        if (form.slDeflectionOn) {
+            item {
                 Spacer(Modifier.height(8.dp))
-                AppText(AdvancedLocale.loc("Finishes installation time"))
+                NumField("Sustained live fraction (0 to 1)", form.slSustainedLive, Modifier.fillMaxWidth()) { form.slSustainedLive = it }
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    NumField("Compression steel As' (mm²/m), 0 = declared none", form.slCompSteel, Modifier.weight(1f)) { form.slCompSteel = it }
+                    NumField("Compression steel depth d' (mm)", form.slCompSteelDepth, Modifier.weight(1f)) { form.slCompSteelDepth = it }
+                }
+                Spacer(Modifier.height(8.dp))
+                AppText(AdvancedLocale.loc("Load duration for long-term deflection"))
                 Spacer(Modifier.height(4.dp))
                 CodeChips(
                     options = listOf<EcpStripServiceability.Duration?>(null) + EcpStripServiceability.Duration.entries,
-                    selected = form.slFinishesAt,
+                    selected = form.slHorizon,
                     label = { if (it == null) AdvancedLocale.loc("Not declared") else AdvancedLocale.loc(durationLabel(it)) },
-                    onSelected = { form.slFinishesAt = it }
+                    onSelected = { form.slHorizon = it }
                 )
+                Spacer(Modifier.height(8.dp))
+                AppText(AdvancedLocale.loc("Attached elements"))
+                Spacer(Modifier.height(4.dp))
+                CodeChips(
+                    options = listOf<EcpStripServiceability.AttachedElements?>(null) + EcpStripServiceability.AttachedElements.entries,
+                    selected = form.slAttached,
+                    label = { if (it == null) AdvancedLocale.loc("Not declared") else AdvancedLocale.loc(attachedLabel(it)) },
+                    onSelected = { form.slAttached = it }
+                )
+                val attached = form.slAttached
+                if (attached != null && attached != EcpStripServiceability.AttachedElements.NONE) {
+                    Spacer(Modifier.height(8.dp))
+                    AppText(AdvancedLocale.loc("Finishes installation time"))
+                    Spacer(Modifier.height(4.dp))
+                    CodeChips(
+                        options = listOf<EcpStripServiceability.Duration?>(null) + EcpStripServiceability.Duration.entries,
+                        selected = form.slFinishesAt,
+                        label = { if (it == null) AdvancedLocale.loc("Not declared") else AdvancedLocale.loc(durationLabel(it)) },
+                        onSelected = { form.slFinishesAt = it }
+                    )
+                }
             }
         }
     }
@@ -1898,18 +1927,15 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
             }
         }
         item {
+            // The check is optional. A member it did not run for has no deflection card at all, so no row here can
+            // read as a verdict on a check that never ran.
+            val defl = r.deflectionCheck ?: return@item
             ResultCard("\u2066Deflection / \u2067الترخيم\u2069\u2069") {
-                // One deflection number, or the reason there is none. A refused calculation shows its reason here
-                // instead of a ratio, so the card can never read as a check that ran and passed.
-                if (r.deflectionCheck.calculatedDeflection > 0.0) {
-                    ResultRow("Calculated", "%.2f mm".format(r.deflectionCheck.calculatedDeflection), bold = true)
-                    ResultRow("Allowable", "%.2f mm".format(r.deflectionCheck.allowableDeflection))
-                    ResultRow("Ratio", "%.2f".format(r.deflectionCheck.ratio), bold = true)
-                    ResultRow("Check passed?", if (r.deflectionCheck.isSafe) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
-                } else {
-                    ResultRow("Check passed?", "\u2066No / \u2067لا\u2069\u2069", bold = true)
-                }
-                if (r.deflectionCheck.message.isNotBlank()) ResultRow("Note", r.deflectionCheck.message)
+                ResultRow("Calculated", "%.2f mm".format(defl.calculatedDeflection), bold = true)
+                ResultRow("Allowable", "%.2f mm".format(defl.allowableDeflection))
+                ResultRow("Ratio", "%.2f".format(defl.ratio), bold = true)
+                ResultRow("Check passed?", yesNo(defl.isSafe))
+                if (defl.message.isNotBlank()) ResultRow("Note", defl.message)
             }
         }
         r.punchingShearCheck?.let { p ->

@@ -217,7 +217,9 @@ data class AdvancedSlabResult(
     val slabType: SlabType,
     val flexureResult: SlabDesignResult,
     val shearCheck: ShearCheckResult,
-    val deflectionCheck: DeflectionCheckResult,
+    /** The deflection check is optional. NULL means it did not run: no row, no verdict, and it never holds the
+     *  result back, because an optional check the user did not ask for is not a missing input. */
+    val deflectionCheck: DeflectionCheckResult?,
     val punchingShearCheck: PunchingShearCheckResult?,
     val reinforcementLayout: ReinforcementLayout,
     val concreteVolume: Double,
