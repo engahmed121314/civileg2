@@ -96,7 +96,7 @@ fun advancedColumnDrawingSummary(result: AdvancedColumnResult): DrawingResultSum
         steelWeight = result.steelWeightPerMeter,
         safetyChecks = rows,
         codeNotes = listOfNotNull(result.relaxationNote) + result.codeNotes + result.warnings,
-        designCodeLabel = "ECP 203-2025" + when {
+        designCodeLabel = "ECP" + when {
             !result.withinSlendernessCeiling ->
                 " (6-4-5-a: slenderness above the Table 6-8 ceiling, no method for this column)"
             result.isSlender -> " (6-4-5-2 additional moment, ceiling Table 6-8)"
@@ -118,7 +118,8 @@ private fun reinforcementRow(r: ReinforcementResult): GenericSafetyCheck =
         limit = r.astRequired,
         unit = "mm2",
         passed = r.astProvided >= r.astRequired,
-        reference = CodeReference.ECP.COLUMN_AXIAL
+        reference = com.civileg.app.domain.calculations.ecp.EcpColumnRules
+            .withoutEditionYear(CodeReference.ECP.COLUMN_AXIAL)
     )
 
 /** One rule for the footing verdict: a failing listed check (not "not assessed") always counts as failed, whatever the engine's overall isSafe says. */

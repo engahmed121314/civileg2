@@ -89,7 +89,7 @@ class ECPAdvancedColumn : ColumnDesign {
 
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
-        codeNotes.add(CodeReference.ECP.COLUMN_AXIAL)
+        codeNotes.add(EcpColumnRules.withoutEditionYear(CodeReference.ECP.COLUMN_AXIAL))
         codeNotes.add(CodeReference.ECP.COLUMN_REINFORCEMENT_MIN)
         
         // المساحة الكلية
@@ -123,7 +123,7 @@ class ECPAdvancedColumn : ColumnDesign {
         val isSlender = slendernessRatio > limit
         if (isSlender) {
             warnings.add("⚠️ Slender column! Second-order effects (P-Delta) must be considered")
-            codeNotes.add("ECP 203-2025 6-4 / Table 6-7: Slenderness ratio λ=$slendernessRatio > $limit")
+            codeNotes.add("6-4 / Table 6-7: Slenderness ratio λ=$slendernessRatio > $limit")
         }
         
         // حساب القدرة المحورية القصوى
@@ -149,13 +149,13 @@ class ECPAdvancedColumn : ColumnDesign {
             val axisX = additionalMomentMethod(axialLoad, momentX, momentX, sectionDepth, effectiveLength)
             val axisY = additionalMomentMethod(axialLoad, momentY, momentY, sectionWidth, effectiveLength)
             codeNotes.add(String.format(
-                "ECP 203-2025 6-4-5-2: lambda = H0/t about X = %.0f/%.0f = %.2f and about Y = %.0f/%.0f = %.2f; " +
+                "6-4-5-2: lambda = H0/t about X = %.0f/%.0f = %.2f and about Y = %.0f/%.0f = %.2f; " +
                     "delta = lambda^2 t/2000 = %.1f mm and %.1f mm (6-37a, 6-37b); Madd = P delta = %.1f and %.1f kN.m (6-36)",
                 effectiveLength, sectionDepth, axisX.slenderness, effectiveLength, sectionWidth, axisY.slenderness,
                 axisX.deflectionMm, axisY.deflectionMm, axisX.additionalMoment, axisY.additionalMoment
             ))
             codeNotes.add(String.format(
-                "ECP 203-2025 6-38, the largest of four: M2 = %.1f and %.1f, M1 + Madd = %.1f and %.1f, " +
+                "6-38, the largest of four: M2 = %.1f and %.1f, M1 + Madd = %.1f and %.1f, " +
                     "M1 + Madd/2 = %.1f and %.1f, P e_min = %.1f and %.1f kN.m; design moment = %.1f and %.1f kN.m, " +
                     "governed by %s about X and %s about Y",
                 axisX.firstOrderMoment, axisY.firstOrderMoment,
@@ -171,7 +171,7 @@ class ECPAdvancedColumn : ColumnDesign {
                     "لذلك M1(الطرف) = M2 (انحناء بسيط) في المعادلة 6-39، وe_min هي اللامركزية الدنيا من البند 6-4-3"
             )
             codeNotes.add(
-                "ECP 203-2025 6-4-5-2-ب: a column carrying a moment about one axis is designed as a biaxial column " +
+                "6-4-5-2-ب: a column carrying a moment about one axis is designed as a biaxial column " +
                     "under 6-4-6 with the minor-axis first-order moment taken as zero. This page designs the entered " +
                     "moment about one axis; the biaxial check of 6-4-6 is a separate row and does not ride on this one. " +
                     "البند 6-4-5-2-ب: العمود المعرض لعزم حول محور واحد يُصمم كعمود بعزم مزدوج طبقاً للبند 6-4-6 " +
@@ -238,22 +238,22 @@ class ECPAdvancedColumn : ColumnDesign {
                 safetyChecks.add(SafetyCheckItem(
                     name = "ECP 6-4-5-a ceiling, circular (lambda_D = H0/D)",
                     calculated = lambdaX, limit = limit, unit = "",
-                    isSafe = inside, codeRef = "ECP 203-2025 6-4-5-a / Table 6-8"
+                    isSafe = inside, codeRef = "6-4-5-a / Table 6-8"
                 ))
             } else {
                 safetyChecks.add(SafetyCheckItem(
                     name = "ECP 6-4-5-a ceiling, about X (lambda_t)",
                     calculated = lambdaX, limit = limit, unit = "",
-                    isSafe = verdictX.withinCeiling, codeRef = "ECP 203-2025 6-4-5-a / Table 6-8"
+                    isSafe = verdictX.withinCeiling, codeRef = "6-4-5-a / Table 6-8"
                 ))
                 safetyChecks.add(SafetyCheckItem(
                     name = "ECP 6-4-5-a ceiling, about Y (lambda_b)",
                     calculated = lambdaY, limit = limit, unit = "",
-                    isSafe = verdictY.withinCeiling, codeRef = "ECP 203-2025 6-4-5-a / Table 6-8"
+                    isSafe = verdictY.withinCeiling, codeRef = "6-4-5-a / Table 6-8"
                 ))
             }
             relaxationNote =
-                "ECP 203-2025 6-4-5-b: the relaxation to Table 6-9-a is not applied, and its four conditions are not " +
+                "6-4-5-b: the relaxation to Table 6-9-a is not applied, and its four conditions are not " +
                     "tested on this page. " +
                     "البند 6-4-5-ب: الامتداد إلى الجدول 6-9-أ غير مطبق، وشروطه الأربعة لا تُختبر في هذه الصفحة."
             val ratioRow = EcpColumnRules.lambdaExtension(circular, braced = true, loadRatio = loadRatio)
@@ -275,7 +275,7 @@ class ECPAdvancedColumn : ColumnDesign {
                 else "الجدول يسمح هناك بنحافة حتى %.0f".format(ratioRow.lambda)
 
             codeNotes.add(
-                "ECP 203-2025 6-4-5-أ / Table 6-8: the slenderness limit is %.0f about X and %.0f about Y (%s, braced building); "
+                "6-4-5-أ / Table 6-8: the slenderness limit is %.0f about X and %.0f about Y (%s, braced building); "
                     .format(limit, limit, shapeEn) +
                     "lambda = H0/t = %.0f/%.0f = %.2f about X and H0/b = %.0f/%.0f = %.2f about Y, so the column is %s."
                         .format(effectiveLength, sectionDepth, lambdaX, effectiveLength, sectionWidth, lambdaY,
@@ -288,7 +288,7 @@ class ECPAdvancedColumn : ColumnDesign {
             )
 
             codeNotes.add(
-                "ECP 203-2025 6-4-5-ب / Table %s: the relaxation to a limit of %.0f is not applied, so the limit stays the %.0f of Table 6-8. "
+                "6-4-5-ب / Table %s: the relaxation to a limit of %.0f is not applied, so the limit stays the %.0f of Table 6-8. "
                     .format(tableName, topRow?.lambda ?: limit, limit) +
                     "It needs four conditions: (1) first-order moments from external loads only - this page cannot establish where the entered moments came from, so that one is not met here; " +
                     "(2) a moment not increased for the slenderness effect - holds, e is taken from the entered first-order moment; " +
@@ -327,7 +327,7 @@ class ECPAdvancedColumn : ColumnDesign {
                     if (aboveY) "حول Y (%.2f مقابل %.0f)".format(lambdaY, limit) else null
                 ).joinToString(" و")
                 warnings.add(
-                    "⚠️ ECP 203-2025 6-4-5-أ: lambda is above the %.0f limit for this column - $aboveEn - and the 6-4-5-ب ".format(limit) +
+                    "⚠️ 6-4-5-أ: lambda is above the %.0f limit for this column - $aboveEn - and the 6-4-5-ب ".format(limit) +
                         "relaxation is not applied - it needs first-order moments from external loads only, a moment not increased " +
                         "for the slenderness effect, an e/t not above 0.05 and an axial-load ratio limit, and this page cannot " +
                         "establish the first - so the additional-moment method of 6-4-5-2 is not permitted for the column as " +
@@ -359,7 +359,7 @@ class ECPAdvancedColumn : ColumnDesign {
             checkBiaxialAtActualSteel(columnType, axialLoad, momentX, momentY, fcu, fy, reinforcementResult.astProvided)
         } else null
         
-        codeNotes.add("ECP 203-2025 6-4: Design of Compression Members")
+        codeNotes.add("6-4: Design of Compression Members")
         codeNotes.add("Slab Connection: ${connectedSlab.displayName}")
         if (hasCap) codeNotes.add("Column Cap provided - improved punching resistance")
         
@@ -505,7 +505,7 @@ class ECPAdvancedColumn : ColumnDesign {
         return BiaxialCheckResult(
             abs(Mx), abs(My), factor,
             factor <= 1.0,
-            String.format("ECP 203-2025 Eq 6-47 with Table 6-12-c, alpha=%.2f, Mux0 %.1f, Muy0 %.1f kN.m at Pu %.0f kN, steel provided %.0f mm2; Eq 3-16-a/b gamma_c %.3f / %.3f, gamma_s %.3f / %.3f (x / y axis)", alpha, mx0, my0, Pu, astProvided, fx.gammaC, fy2.gammaC, fx.gammaS, fy2.gammaS)
+            String.format("Eq 6-47 with Table 6-12-c, alpha=%.2f, Mux0 %.1f, Muy0 %.1f kN.m at Pu %.0f kN, steel provided %.0f mm2; Eq 3-16-a/b gamma_c %.3f / %.3f, gamma_s %.3f / %.3f (x / y axis)", alpha, mx0, my0, Pu, astProvided, fx.gammaC, fy2.gammaC, fx.gammaS, fy2.gammaS)
         )
     }
 
@@ -1052,7 +1052,7 @@ class ECPAdvancedColumn : ColumnDesign {
                 "⚠️ العمود طويل (Long Column): نسبة النحافة أعلى من حد الجدول 6-7، فتُطبق طريقة العزمة الإضافية في البند " +
                     "6-4-5-2 (الجدول 6-8 هو حدها الأعلى). " +
                     "⚠️ Long column: lambda is above the Table 6-7 short-column limit, so the additional-moment method of " +
-                    "ECP 203-2025 6-4-5-2 applies, with Table 6-8 as its upper limit."
+                    "6-4-5-2 applies, with Table 6-8 as its upper limit."
             )
         }
 

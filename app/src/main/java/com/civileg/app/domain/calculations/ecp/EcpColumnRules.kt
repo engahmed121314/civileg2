@@ -11,11 +11,19 @@ object EcpColumnRules {
     enum class Position { MIDDLE, EDGE, CORNER }
 
     /** Eq 4-11 / 6-4-3: e_min = max(0.05 x dimension in bending direction, 20 mm). */
+    /**
+     * No edition year is printed on a sheet. A clause number may be printed, but not the edition in front of it:
+     * this code cannot claim, clause by clause, which edition it follows, and no year is always true. The shared
+     * constants still carry the year for code-side clarity, so it comes off here, where a string goes to a reader.
+     */
+    fun withoutEditionYear(text: String): String =
+        text.replace("ECP 203-2025 ", "").replace("ECP 203-2025", "ECP")
+
     /** Material factors of ECP 203-2025 3-2-1-2 for one bending check. */
     data class MaterialFactors(val gammaC: Double, val gammaS: Double, val eMm: Double, val tMm: Double, val eOverT: Double, val brace: Double) {
         val applied: Boolean get() = brace > 1.0 + 1e-12
         fun note(): String =
-            "ECP 203-2025 3-2-1-2, Eq 3-16-a/b (bending with axial compression, e/t >= 0.05): design e = max(Mu, Pu e_min)/Pu = " +
+            "3-2-1-2, Eq 3-16-a/b (bending with axial compression, e/t >= 0.05): design e = max(Mu, Pu e_min)/Pu = " +
                 "${"%.1f".format(eMm)} mm, t = ${"%.0f".format(tMm)} mm, e/t = ${"%.3f".format(eOverT)}, gamma_c = ${"%.3f".format(gammaC)}, gamma_s = ${"%.3f".format(gammaS)}"
     }
 
