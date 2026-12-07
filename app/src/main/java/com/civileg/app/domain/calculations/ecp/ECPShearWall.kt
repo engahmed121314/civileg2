@@ -512,12 +512,16 @@ class ECPShearWall : ShearWallDesign {
         }
         val provAsBe = beBarCount * PI * beBarDia * beBarDia / 4
 
-        // Ties: 6-8-3-3-3 (d) refers to the column-tie rule of 6-8-2-2-3 (item ي):
-        // s0 = min(8 x smallest bar dia, 24 x tie dia, half the smaller section dimension, 150 mm).
+        // Ties: 6-8-3-3-3 (d) refers to the column-tie rule of 6-8-2-2-3 (item أ):
+        // s0 = min(bar-dia term, 24 x tie dia, half the smaller section dimension, 150 mm).
+        // The clause gives the bar-dia term as 8 x the smallest bar dia for 420 steel and 6 x for 500 steel,
+        // and states nothing between the two grades. The next-higher grade is used, as elsewhere in this
+        // package: 8 up to and including 420, 6 above it. The 6 branch is the smaller, tighter spacing.
         // Tie diameter rule below is the app's (no clause value read): UNVERIFIED, listed in the patch notes.
         // The 24 x tie-diameter term is not applied (tie diameter undefined): the value is an upper bound on s0.
         val smallerDim = if (input.endZoneLength > 0) min(input.endZoneLength, bw) else bw
-        val tieSpacing = minOf(8.0 * beBarDia, smallerDim / 2.0, 150.0)
+        val barDiaTerm = if (input.fy > 420.0) 6.0 * beBarDia else 8.0 * beBarDia
+        val tieSpacing = minOf(barDiaTerm, smallerDim / 2.0, 150.0)
 
         val rebarResult = RebarResult(
             bars = beBarCount,
