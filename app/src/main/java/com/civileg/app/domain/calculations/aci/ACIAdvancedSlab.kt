@@ -728,8 +728,12 @@ class ACIAdvancedSlab {
         val hTotal = slab.thickness + slab.dropPanelThickness
         val dropSize = slab.dropPanelSize
         val colSize = slab.columnSize
-        val dColumn = hTotal - 20.0 - 6.0
-        val dSlab = slab.thickness - 20.0 - 6.0
+        // هذه الدالة لا تختار أسياخاً: العمق مبني على افتراض مطبوع. This check selects no bar, so the
+        // assumption is printed instead of a selection implied. Cover 20 mm is Table 20.6.1.3.1's
+        // value for a slab not exposed to weather, bars Dia36 and smaller.
+        val punchingBarAssumed = 12.0
+        val dColumn = hTotal - 20.0 - punchingBarAssumed / 2.0
+        val dSlab = slab.thickness - 20.0 - punchingBarAssumed / 2.0
         // The panel is entered in metres on the page and the punching arithmetic below works in millimetres.
         val panelLmm = slab.panelLength * 1000.0
         val panelWmm = slab.panelWidth * 1000.0
@@ -777,7 +781,11 @@ class ACIAdvancedSlab {
             utilizationRatio = max(atColumn.utilizationRatio, outsideDrop.utilizationRatio),
             shearHeadsRequired = !safe,
             codeReference = "ACI 318: Section 22.6 (Punching, column and drop-edge sections)",
-            warnings = atColumn.warnings + outsideDrop.warnings.map { "Outside the drop: $it" } + notes
+            warnings = atColumn.warnings + outsideDrop.warnings.map { "Outside the drop: $it" } + notes +
+                String.format(
+                    "d(drop)=%.0f mm and d(slab)=%.0f mm formed on an assumed Φ%.0f bar (cover from Table 20.6.1.3.1); this check selects no bar",
+                    dColumn, dSlab, punchingBarAssumed
+                )
         )
     }
 
@@ -818,7 +826,9 @@ class ACIAdvancedSlab {
             is SlabType.Precast -> slab.thickness + slab.toppingThickness
         }
 
-        val d = thickness - 26.0
+        // الغطاء 20 مم من جدول 20.6.1.3.1 ونصف قطر سيخ مفترض: هذه الدالة لا تختار أسياخاً.
+        val shearBarAssumed = 12.0
+        val d = thickness - 20.0 - shearBarAssumed / 2.0
         val Vu = totalLoad * span / 2.0  // kN/m
         val Vc = 0.17 * sqrt(fcPrime) * 1000.0 * d / 1000.0  // kN/m (ACI 22.5.5.1, λ=1)
         val phiVc = PHI_SHEAR * Vc
@@ -830,9 +840,12 @@ class ACIAdvancedSlab {
             utilizationRatio = Vu / phiVc.coerceAtLeast(0.1),
             criticalSection = d,
             criticalPerimeter = 0.0,
-            warnings = if (Vu > phiVc) listOf(
+            warnings = (if (Vu > phiVc) listOf(
                 String.format("ACI 22.5.5.1: Vu=%.1f kN/m > φVc=%.1f kN/m", Vu, phiVc)
-            ) else emptyList()
+            ) else emptyList()) + String.format(
+                "d=%.0f mm = %.0f - 20 - %.1f, formed on an assumed Φ%.0f bar (cover from Table 20.6.1.3.1); this check selects no bar",
+                d, thickness, shearBarAssumed / 2.0, shearBarAssumed
+            )
         )
     }
 
