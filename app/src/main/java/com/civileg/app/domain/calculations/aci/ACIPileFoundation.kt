@@ -81,7 +81,9 @@ class ACIPileFoundation : PileFoundationDesign {
         val fc = input.fcu  // f'c used as entered
         codeNotes.add("ACI 318 Chapter 13: Deep Foundation Design")
         codeNotes.add(CodeReference.ACI.PILE_CAPACITY)
-        codeNotes.add("f'c = 0.8 × fcu = %.1f MPa (cylinder) | ${CodeReference.ACI.FOOTING_REINFORCEMENT}".format(fc))
+        // The engine uses the typed number as f'c. The field is labelled f'c under ACI, so no conversion happens and the
+        // note states the basis it used instead of printing a conversion that never took place.
+        codeNotes.add("f'c = %.1f MPa (cylinder strength, taken as entered) | ${CodeReference.ACI.FOOTING_REINFORCEMENT}".format(fc))
         codeNotes.add("φ_flex = $PHI_FLEXURE, φ_shear = $PHI_SHEAR, φ_tied = $PHI_TIED (ACI 318 §21.2.1)")
         codeNotes.add("Load combos: 1.2D+1.6L governing, 1.4D checked (ACI 318 §5.3.1)")
         codeNotes.add("Pile Type: ${input.pileType.displayName}, Soil: ${input.soilType.displayName}")
