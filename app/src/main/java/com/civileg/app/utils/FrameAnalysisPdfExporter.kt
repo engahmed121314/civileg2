@@ -289,7 +289,13 @@ object FrameAnalysisPdfExporter {
                         if (cr.governingMomentCombination != cr.governingShearCombination)
                             document.add(styledEnglishParagraph("Moment and shear are governed by different load combinations.", arabicFont, 9f))
                     }
-                    document.add(styledEnglishParagraph("As req = ${String.format("%.0f", cr.asRequired)} mm^2 | Bottom: ${cr.numBarsBot}T${cr.barDia.toInt()} = ${String.format("%.0f", cr.asBot)} mm^2", arabicFont, 9f))
+                    if (cr.numBarsBot > 0) {
+                        document.add(styledEnglishParagraph("As req = ${String.format("%.0f", cr.asRequired)} mm^2 | Bottom: ${cr.numBarsBot}T${cr.barDia.toInt()} = ${String.format("%.0f", cr.asBot)} mm^2", arabicFont, 9f))
+                    } else {
+                        // No layout was issued for this member: the sheet carries the reason, not a bar count of zero.
+                        document.add(styledEnglishParagraph("As req = ${String.format("%.0f", cr.asRequired)} mm^2 | no reinforcement layout: the required steel does not fit the section width in one layer", arabicFont, 9f))
+                        for (w in cr.warnings) document.add(styledEnglishParagraph(w, arabicFont, 8f))
+                    }
                     if (cr.stirrupDia > 0)
                         document.add(styledEnglishParagraph("Stirrups: T${cr.stirrupDia.toInt()} @ ${cr.stirrupSpacing.toInt()} mm", arabicFont, 9f))
                     document.add(styledEnglishParagraph("Utilization - Moment: ${String.format("%.0f", cr.momentUtilization * 100)}% | Shear: ${String.format("%.0f", cr.shearUtilization * 100)}% | ${if (cr.isSafe) "SAFE" else "UNSAFE"}", arabicFont, 9f))
