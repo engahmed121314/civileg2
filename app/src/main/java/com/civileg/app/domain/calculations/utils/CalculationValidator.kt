@@ -47,22 +47,32 @@ object CalculationValidator {
 
         // 1. Capacity vs Demand Logic
         if (result.appliedMoment > result.momentCapacity + 0.05) {
-            if (result.isSafe) warnEn(errors, "CRITICAL: Beam marked SAFE but Mu (${result.appliedMoment}) > Capacity Mn (${result.momentCapacity})")
+            if (result.isSafe) warn(errors,
+                "تعارض: العتبة مُعلَّمة آمنة لكن عزم التشغيل ${n2(result.appliedMoment)} أكبر من مقاومة العزم ${n2(result.momentCapacity)}",
+                "Inconsistency: beam marked safe but the applied moment ${n2(result.appliedMoment)} exceeds the moment capacity ${n2(result.momentCapacity)}")
         }
 
         // 2. Deflection logic for professional aesthetics
         if (result.deflection > result.allowableDeflection + 0.01) {
-            if (result.isSafe) warnEn(errors, "CRITICAL: Deflection limit exceeded (${result.deflection} > ${result.allowableDeflection}) but element is marked SAFE")
+            if (result.isSafe) warn(errors,
+                "تعارض: الترخيم ${n2(result.deflection)} يتجاوز الحد المسموح ${n2(result.allowableDeflection)} والعنصر مُعلَّم آمن",
+                "Inconsistency: deflection ${n2(result.deflection)} exceeds the allowable ${n2(result.allowableDeflection)} but the element is marked safe")
         }
 
         // 3. Reinforcement Limits (General)
         val rho = result.steelRatio
-        if (rho < 0.1) warnEn(warnings, "Logic: Steel ratio is very low ($rho%). Ensure minimum shrinkage reinforcement is met.")
-        if (rho > 4.0) warnEn(warnings, "Logic: Steel ratio is high ($rho%). Congestion might occur during casting.")
+        if (rho < 0.1) warn(warnings,
+            "نسبة حديد التسليح منخفضة جدًا ($rho%). تحقق من تحقيق الحد الأدنى لحديد الانكماش.",
+            "Steel ratio is very low ($rho%). Ensure the minimum shrinkage reinforcement is met.")
+        if (rho > 4.0) warn(warnings,
+            "نسبة حديد التسليح عالية ($rho%). قد يحدث تكدس أثناء الصب.",
+            "Steel ratio is high ($rho%). Congestion may occur during casting.")
         
         // 4. Professional Audit: Utilization > 90%
         if (result.utilizationRatio > 0.90 && result.isSafe) {
-            warnEn(warnings, "Audit: Design is highly efficient (90%+). Verify site execution tolerances.")
+            warn(warnings,
+                "التصميم عالي الكفاءة (90%+). تحقق من تفاوتات التنفيذ بالموقع.",
+                "The design is highly efficient (90%+). Verify site execution tolerances.")
         }
 
         return ValidationReport(errors.isEmpty(), errors, warnings)
@@ -77,17 +87,23 @@ object CalculationValidator {
 
         // 1. Axial Capacity Consistency
         if (result.appliedAxial > result.axialCapacity + 1.0) {
-            if (result.isSafe) warnEn(errors, "CRITICAL: Column marked SAFE but Pu (${result.appliedAxial}) > Capacity Pn (${result.axialCapacity})")
+            if (result.isSafe) warn(errors,
+                "تعارض: العمود مُعلَّم آمن لكن الحمل المحوري ${n2(result.appliedAxial)} أكبر من مقاومة الحمل المحوري ${n2(result.axialCapacity)}",
+                "Inconsistency: column marked safe but the applied axial load ${n2(result.appliedAxial)} exceeds the axial capacity ${n2(result.axialCapacity)}")
         }
 
         // 2. Reinforcement Ratio Audit
         val rho = result.reinforcementRatio
         val minRho = if (result.code == DesignCode.ECP) 0.8 else 1.0
         if (rho < minRho - 0.01) {
-            warnEn(warnings, "Logic: Reinforcement ratio ($rho%) is below code minimum ($minRho%)")
+            warn(warnings,
+                "نسبة حديد التسليح ($rho%) أقل من الحد الأدنى الذي يطبّقه التطبيق ($minRho%)",
+                "Reinforcement ratio ($rho%) is below the minimum this app applies ($minRho%)")
         }
         if (rho > 8.0) {
-            warnEn(errors, "CRITICAL: Reinforcement ratio ($rho%) exceeds maximum allowable (8%)")
+            warn(errors,
+                "نسبة حديد التسليح ($rho%) تتجاوز الحد الأقصى الذي يطبّقه التطبيق (8%)",
+                "Reinforcement ratio ($rho%) exceeds the maximum this app applies (8%)")
         }
 
         return ValidationReport(errors.isEmpty(), errors, warnings)
@@ -304,12 +320,26 @@ object CalculationValidator {
                     "Dead load entered ${n2(reportedDL)} kN/m2 is below this slab's own weight ${n2(selfWeight)} kN/m2 " +
                         "(${n0(slabThicknessMm)} mm x 25 kN/m3). The design uses the dead load as entered, so add the " +
                         "self-weight to it unless the input already includes it.")
-                "BEAM" -> warnEn(warnings,
-                    "Logic Warning: Input Dead Load ($reportedDL) is less than calculated self-weight ($selfWeight). " +
-                        "Self-weight should be included in the input or handled by the engine.")
-                else -> warnEn(warnings,
-                    "Logic Warning: Input Axial Dead Load ($reportedDL) is less than estimated column self-weight " +
-                        "($selfWeight). Check load path.")
+                "BEAM" -> warn(warnings,
+                    "الحمل الميت المُدخل (${n2(reportedDL)}) أقل من الوزن الذاتي المحسوب (${n2(selfWeight)}). " +
+                        "يجب أن يتضمن المُدخل الوزن الذاتي أو يتولاه المحرك.",
+                    "Input dead load (${n2(reportedDL)}) is less than the calculated self-weight (${n2(selfWeight)}). " +
+                        "The self-weight should be included in the input or handled by the engine.")
+                // A footing gets no comparison at all: the value the page passes is the footing's service axial
+                // load, not a dead load on a member, and there is no footing definition for this check. Saying so
+                // is the honest answer; the column wording that used to fall through here compared a footing's
+                // load against a 3 m column's own weight, which is neither the right member nor the right quantity.
+                "FOOTING" -> warn(warnings,
+                    "لا يُقارن الحمل الميت بوزن الأساس الذاتي هنا: القيمة المُدخلة حمولة خدمة محورية للأساس وليست " +
+                        "حملًا ميتًا على عنصر، وليس لهذا الفحص تعريف للأساس. لم يُجرَ هذا الفحص.",
+                    "The dead load is not compared with the footing's own weight here: the entered value is the " +
+                        "footing's service axial load, not a dead load on a member, and this check has no definition " +
+                        "for a footing. This check did not run.")
+                else -> warn(warnings,
+                    "الحمل الميت المحوري المُدخل (${n2(reportedDL)}) أقل من الوزن الذاتي التقديري للعمود " +
+                        "(${n2(selfWeight)}). راجع مسار الأحمال.",
+                    "Input axial dead load (${n2(reportedDL)}) is less than the estimated column self-weight " +
+                        "(${n2(selfWeight)}). Check the load path.")
             }
         }
 
@@ -336,6 +366,12 @@ object CalculationValidator {
             // A member the code does not cover has nothing to check: the report says why it is not valid, in the reason's own words.
             is SteelMemberResult -> result.refusal?.let { ValidationReport(false, listOf(Warn(it, it)), emptyList()) }
                 ?: notValidated("SteelMemberResult")
+            // No consistency check exists for a footing result. It is unvalidated, not inconsistent, and the report
+            // says so in the page's own words rather than naming a Kotlin class to an engineer.
+            is FootingResult -> ValidationReport(false, emptyList(), listOf(Warn(
+                "لم يُجرَ فحص اتساق داخلي لنتيجة الأساس: فحوص المحرك هي الوحيدة التي جرت.",
+                "No internal consistency check ran for this footing result: the engine's own checks are the only ones that ran."
+            )), validated = false)
             // Everything else has no validator. It is not valid: it is unvalidated, and the report says which type.
             else -> notValidated(result::class.java.simpleName ?: "unknown result type")
         }

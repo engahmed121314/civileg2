@@ -25,7 +25,7 @@ object ValidationNotes {
     private const val APP_CHECK_AR = "افتراض تطبيقي، ليس مطلب كود"
     private const val APP_CHECK_EN = "app assumption, not a code requirement"
 
-    data class Notes(val errors: List<Warn>, val warnings: List<Warn>) {
+    data class Notes(val errors: List<Warn>, val warnings: List<Warn>, val inconsistent: Boolean) {
         val isEmpty: Boolean get() = errors.isEmpty() && warnings.isEmpty()
 
         /** The English sides, for a PDF or DXF that is English-only. Same order as the page. */
@@ -39,7 +39,13 @@ object ValidationNotes {
     )
 
     fun of(report: CalculationValidator.ValidationReport?): Notes {
-        if (report == null) return Notes(emptyList(), emptyList())
-        return Notes(report.errors.map { appCheck(it) }, report.warnings.map { appCheck(it) })
+        if (report == null) return Notes(emptyList(), emptyList(), false)
+        // A report that never ran is unvalidated, not inconsistent: "no check exists for this result" is not the
+        // result contradicting itself, and the page must not draw it as one.
+        return Notes(
+            errors = report.errors.map { appCheck(it) },
+            warnings = report.warnings.map { appCheck(it) },
+            inconsistent = report.validated && !report.isConsistent
+        )
     }
 }

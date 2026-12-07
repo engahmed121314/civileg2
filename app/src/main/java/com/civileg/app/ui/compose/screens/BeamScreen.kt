@@ -4,6 +4,7 @@ import com.civileg.app.ui.responsive.dimens
 import com.civileg.app.ui.theme.AppFontSize
 
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.domain.calculations.ValidationNotes
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
@@ -59,6 +60,7 @@ import com.civileg.app.ui.defaultDesignCode
 import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
+import com.civileg.app.ui.compose.components.ValidationWarningsCard
 import com.civileg.app.ui.components.AppTextBlock
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
@@ -86,6 +88,8 @@ fun BeamScreen(
 ) {
     val context = LocalContext.current
     val result by viewModel.result.observeAsState()
+    // The report's findings, in the same words the report prints.
+    val validationReport by viewModel.validationReport.observeAsState()
     val isLoading by viewModel.isLoading.observeAsState(false)
     val isExporting by viewModel.isExporting.observeAsState(false)
     val error by viewModel.error.observeAsState()
@@ -275,6 +279,11 @@ fun BeamScreen(
 
             result?.let { res ->
                 item { SectionHeader(stringResource(R.string.beam_results_economy), R.drawable.ic_calculator) }
+                item {
+                    val beamNotes = ValidationNotes.of(validationReport)
+                    if (!beamNotes.isEmpty) ValidationWarningsCard(beamNotes)
+                }
+
 
                 val boqRows = runCatching {
                     BoqEstimator.beamRows(res, "B1")

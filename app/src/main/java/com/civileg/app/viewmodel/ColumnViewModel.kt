@@ -748,6 +748,9 @@ class ColumnViewModel @Inject constructor(
                 // Professional English PDF Report — English only, no Arabic encoding issues
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "Column Design Report - ${res.columnType}",
+                    // The report's findings, in English, in the section the screen's card mirrors.
+                    inputWarnings = _uiState.value.validationReport?.warningsEn.orEmpty(),
+
                     titleEn = "Column Design Report - ${res.columnType}",
                     subtitle = "Code: $codeName    ${res.width}x${res.depth}mm, H=${h}m",
                     designType = "Column (${res.columnType})",
