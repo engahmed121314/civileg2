@@ -1,6 +1,8 @@
 package com.civileg.app.domain.calculations.sbc
 
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.domain.calculations.Warn
+import com.civileg.app.domain.calculations.warn
 import com.civileg.app.domain.calculations.sbc.SBCSlabCommon.f
 import com.civileg.app.domain.calculations.slab.SbcSolidSlab
 import com.civileg.app.domain.entities.*
@@ -62,8 +64,7 @@ internal object SBCPostTensionedSlab {
         val dp = h / 2.0 + e                          // mm from the compression face
 
         val failures = mutableListOf<String>()
-        val warnings = mutableListOf<String>()
-        val missing = mutableListOf<String>()
+        val warnings = mutableListOf<Warn>()
         val notes = mutableListOf<String>()
         notes.add("SBC 304-CR-2018 (ACI 318-14 numbering) post-tensioned strip, 1 m wide, short span ${f(lx, 2)} m, simply supported")
         notes.add(ld.text)
@@ -72,7 +73,9 @@ internal object SBCPostTensionedSlab {
         // 1. Tendon fits in the section
         val eMax = h / 2.0 - cover - 10.0
         if (e > eMax) failures.add("Tendon eccentricity ${f(e, 0)} mm exceeds h/2 - cover - 10 = ${f(eMax, 0)} mm: the tendon does not fit in the section")
-        if (e < 0.0) warnings.add("Negative eccentricity: the tendon sits above the centroid, which reverses the balanced load and the midspan stresses")
+        if (e < 0.0) warn(warnings,
+            "لا مركزية سالبة: الوتَر أعلى مركز المقطع، وهذا يعكس الحمل الموازن وإجهادات منتصف البحر",
+            "Negative eccentricity: the tendon sits above the centroid, which reverses the balanced load and the midspan stresses")
 
         // 2. Average prestress, 8.6.2.1
         val fpc = pe * 1000.0 / a
@@ -95,7 +98,9 @@ internal object SBCPostTensionedSlab {
         if (ftBottom > ftAllow) failures.add("Service: bottom fibre tension at midspan ${f(ftBottom, 2)} MPa exceeds ${f(ftAllow, 2)} MPa (0.5 sqrt(f'c), stricter than the Class U limit of 24.5.2.1): increase Pe, e or the thickness")
         if (fcTop > 0.60 * fc) failures.add("Service: top fibre compression under total load ${f(fcTop, 2)} MPa exceeds ${f(0.60 * fc, 2)} MPa (0.60 f'c, 24.5.4.1)")
         if (fcTopDead > 0.45 * fc) failures.add("Service: top fibre compression under dead load only ${f(fcTopDead, 2)} MPa exceeds ${f(0.45 * fc, 2)} MPa (0.45 f'c, 24.5.4.1)")
-        if (ftTop > ftAllow) missing.add("Top fibre tension under dead load ${f(ftTop, 2)} MPa exceeds ${f(ftAllow, 2)} MPa: the 24.5.2.2 tension limits at the support region are not assessed")
+        if (ftTop > ftAllow) warn(warnings,
+            "شد الألياف العلوية تحت الحمل الميت ${f(ftTop, 2)} MPa يتجاوز ${f(ftAllow, 2)} MPa: حدود الشد 24.5.2.2 عند منطقة الركيزة غير محسوبة",
+            "Top fibre tension under dead load ${f(ftTop, 2)} MPa exceeds ${f(ftAllow, 2)} MPa: the 24.5.2.2 tension limits at the support region are not assessed")
 
         // 4. Ultimate flexure, 20.3.2.3
         val aps = slab.tendonAreaMm2PerM
@@ -104,7 +109,9 @@ internal object SBCPostTensionedSlab {
         var phiMn: Double? = null
         val mu = wu * lx * lx / 8.0
         if (aps == null || fpu == null || aps <= 0.0 || fpu <= 0.0) {
-            missing.add("Ultimate flexure: tendon area (mm2/m) and fpu (MPa) are not entered, so fps, Mn and phi Mn (20.3.2.3) are NOT ASSESSED and the verdict stays incomplete")
+            warn(warnings,
+                "العزم الأقصى: مساحة الأوتار (mm2/m) و fpu (MPa) غير مُدخلة، فـ fps و Mn و phi Mn (20.3.2.3) غير محسوبة والحكم يبقى غير مكتمل",
+                "Ultimate flexure: tendon area (mm2/m) and fpu (MPa) are not entered, so fps, Mn and phi Mn (20.3.2.3) are NOT ASSESSED and the verdict stays incomplete")
         } else {
             val fpe = pN / aps
             if (fpe > 0.80 * fpu) failures.add("Effective tendon stress ${f(fpe, 1)} MPa exceeds 0.80 fpu = ${f(0.80 * fpu, 1)} MPa: check Pe and the tendon area")
@@ -153,12 +160,14 @@ internal object SBCPostTensionedSlab {
         // 1 kN/m2 on a 1 m strip is 1 N/mm: wBal is used directly as N/mm.
         val camber = 5.0 * wBal * Math.pow(lMm, 4.0) / (384.0 * ecMod * ig)
         notes.add("Balanced load 8 Pe e / l^2 = ${f(wBal, 2)} kN/m2 upward; elastic camber ${f(camber, 2)} mm on the uncracked section, Ec = ${f(ecMod, 0)} MPa")
-        missing.add("Deflection: 24.2 is not implemented; balanced load and camber are information only")
+        warn(warnings,
+            "الترخيم: 24.2 غير منفَّذ؛ الحمل الموازن والتقوس معلومات فقط",
+            "Deflection: 24.2 is not implemented; balanced load and camber are information only")
         SBCSlabCommon.selfWeightWarning(dead, h)?.let { warnings.add(it) }
 
         val main = SBCSlabCommon.designStrip("Bonded steel at the tension face", 0.0, fc, fy, h, cover, min(3.0 * h, 450.0))
         val flexure = SBCSlabCommon.flexureResult(
-            main, phiVc, vu, h, false, false, failures, missing, warnings, notes, sec, asSec
+            main, phiVc, vu, h, false, false, failures, warnings, notes, sec, asSec
         )
         return AdvancedSlabResult(
             slabType = slab,
@@ -189,6 +198,7 @@ internal object SBCPostTensionedSlab {
                 isSafe = failures.isEmpty()
             ),
             warnings = flexure.warnings,
+            warningsEn = flexure.warningsEn,
             codeNotes = notes
         )
     }

@@ -1,6 +1,8 @@
 package com.civileg.app.domain.calculations.sbc
 
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.domain.calculations.Warn
+import com.civileg.app.domain.calculations.warn
 import com.civileg.app.domain.calculations.slab.SbcSolidSlab
 import com.civileg.app.domain.calculations.sbc.SBCSlabCommon.f
 import com.civileg.app.domain.entities.*
@@ -107,11 +109,11 @@ internal object SBCTwoWaySlab {
         val shearFail = vu > phiVc + 1e-9
         if (shearFail) failures.add("Shear: Vu ${f(vu)} kN/m exceeds phi Vc ${f(phiVc)} kN/m (22.5.6.1, Table 21.2.1): increase the thickness")
 
-        val warnings = mutableListOf<String>()
+        val warnings = mutableListOf<Warn>()
         SBCSlabCommon.selfWeightWarning(dead, h)?.let { warnings.add(it) }
-        val missing = listOf(
-            "Deflection: Table 8.3.1.2 needs the beam stiffness ratio alpha_fm and 8.3.2 a calculated deflection; neither is implemented, so serviceability is NOT ASSESSED"
-        )
+        warn(warnings,
+            "الترخيم: جدول 8.3.1.2 يحتاج نسبة جساءة الكمرات alpha_fm، والبند 8.3.2 يحتاج حساب ترخيم؛ لا هذا ولا ذاك منفَّذ، فالخدمة غير محسوبة",
+            "Deflection: Table 8.3.1.2 needs the beam stiffness ratio alpha_fm and 8.3.2 a calculated deflection; neither is implemented, so serviceability is NOT ASSESSED")
         notes.add("Spacing at most min(2h, 450) = ${f(maxS, 0)} mm (8.7.2.2). Shear 22.5.6.1 at the face with Vu = wu lx/2. Cover ${f(cover, 0)} mm. f'c = ${f(fc, 1)} MPa as entered")
 
         val asSec = SbcSolidSlab.asMin(fy, h)
@@ -120,7 +122,7 @@ internal object SBCTwoWaySlab {
         val governing = strips.filter { it.ok }.maxByOrNull { it.asReq } ?: shortPos
         notes.add(0, "Governing strip: ${governing.label}, Mu = ${f(governing.muKnm, 2)} kN.m/m, As,req ${f(governing.asReq, 0)} mm2/m. The flexure card reports this strip; every strip is listed below")
         val flexure = SBCSlabCommon.flexureResult(
-            governing, phiVc, vu, 0.0, false, false, failures, missing, warnings, notes,
+            governing, phiVc, vu, 0.0, false, false, failures, warnings, notes,
             Triple(longPos.bar, longPos.spacing, longPos.asProv), longPos.asReq
         )
         val lxMm = lx * 1000.0
@@ -157,6 +159,7 @@ internal object SBCTwoWaySlab {
             inventoryAnalysis = null,
             postTensionCalculations = null,
             warnings = flexure.warnings,
+            warningsEn = flexure.warningsEn,
             codeNotes = notes
         )
     }

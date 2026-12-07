@@ -1,6 +1,8 @@
 package com.civileg.app.domain.calculations.sbc
 
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.domain.calculations.Warn
+import com.civileg.app.domain.calculations.warn
 import com.civileg.app.domain.calculations.slab.SbcSolidSlab
 import com.civileg.app.domain.calculations.sbc.SBCSlabCommon.f
 import com.civileg.app.domain.entities.*
@@ -46,8 +48,7 @@ internal object SBCCantileverSlab {
         val maxSpacing = min(SbcSolidSlab.maxSpacingOneWay(h), SbcSolidSlab.crackSpacingLimit(fy, cover))
         val top = SBCSlabCommon.designStrip("Top strip at the support", mu, fc, fy, h, cover, maxSpacing)
         val failures = mutableListOf<String>()
-        val warnings = mutableListOf<String>()
-        val missing = mutableListOf<String>()
+        val warnings = mutableListOf<Warn>()
         if (!top.ok) failures.add(top.failure ?: "Top strip failed")
 
         val phiVc = SbcSolidSlab.phiVc(fc, top.d)
@@ -60,16 +61,24 @@ internal object SBCCantileverSlab {
 
         val hMin = SBCSlabCommon.hMin(lMm, 10.0, fy)
         val serviceOk = h >= hMin
-        if (!serviceOk) missing.add("Deflection: h ${f(h, 0)} mm is below Table 7.3.1.1 l/10 x (0.4 + fy/700) = ${f(hMin, 0)} mm, so the 24.2 deflection calculation is required and is not implemented here")
-        missing.add("Table 7.3.1.1 applies only to a slab that does not support or attach to construction likely to be damaged by large deflections (a balcony facade or finishes are such construction); this page does not ask, so the deflection acceptance stays unconfirmed")
-        missing.add("Back span: the slab behind the support must be designed for the negative moment Mu- = ${f(mu, 2)} kN.m/m and the support reaction; that check is not part of this strip")
+        if (!serviceOk) warn(warnings,
+            "الترخيم: h ${f(h, 0)} مم أقل من جدول 7.3.1.1 l/10 × (0.4 + fy/700) = ${f(hMin, 0)} مم، فحساب الترخيم 24.2 مطلوب وغير منفَّذ هنا",
+            "Deflection: h ${f(h, 0)} mm is below Table 7.3.1.1 l/10 x (0.4 + fy/700) = ${f(hMin, 0)} mm, so the 24.2 deflection calculation is required and is not implemented here")
+        warn(warnings,
+            "جدول 7.3.1.1 ينطبق فقط على بلاطة لا تحمل أو تتصل بإنشاءات يضرها الترخيم الكبير (واجهة البلكونة أو التشطيبات من هذا النوع)؛ الصفحة لا تسأل عن ذلك، فقبول الترخيم يبقى غير مؤكد",
+            "Table 7.3.1.1 applies only to a slab that does not support or attach to construction likely to be damaged by large deflections (a balcony facade or finishes are such construction); this page does not ask, so the deflection acceptance stays unconfirmed")
+        warn(warnings,
+            "البحر الخلفي: البلاطة خلف الركيزة يجب أن تُصمَّم للعزم السالب Mu- = ${f(mu, 2)} kN.m/m ولرد فعل الركيزة؛ هذا الفحص ليس جزءًا من هذا الشريط",
+            "Back span: the slab behind the support must be designed for the negative moment Mu- = ${f(mu, 2)} kN.m/m and the support reaction; that check is not part of this strip")
 
         // Anchorage of the top bars in the back span
         val ldReq = SBCSlabCommon.developmentLength(fc, fy, top.bar, cover, top.spacing, true, h)
         val anchorage: String
         var embed = ldReq
         if (backSpanM <= 0.0) {
-            missing.add("Anchorage: no back span entered, so the straight development length ld = ${f(ldReq, 0)} mm (25.4.2.3) in the support is NOT ASSESSED")
+            warn(warnings,
+                "التثبيت: لا بحر خلفي مُدخل، فطول التماسك المستقيم ld = ${f(ldReq, 0)} مم (25.4.2.3) داخل الركيزة غير محسوب",
+                "Anchorage: no back span entered, so the straight development length ld = ${f(ldReq, 0)} mm (25.4.2.3) in the support is NOT ASSESSED")
             anchorage = "NOT ASSESSED (back span 0): ld = ${f(ldReq, 0)} mm"
         } else if (ldReq > backMm + 1e-9) {
             failures.add("Anchorage: straight ld = ${f(ldReq, 0)} mm (25.4.2.3) exceeds the back span ${f(backMm, 0)} mm: lengthen the back span, use smaller bars or a standard hook")
@@ -77,7 +86,9 @@ internal object SBCCantileverSlab {
         } else {
             embed = min(max(ldReq, lMm), backMm)
             anchorage = "OK: ld = ${f(ldReq, 0)} mm <= back span ${f(backMm, 0)} mm; bars extend ${f(embed, 0)} mm into the back span"
-            if (embed < lMm - 1e-9) warnings.add("Practice: top bars extend ${f(embed, 0)} mm into the back span, less than the cantilever length ${f(lMm, 0)} mm (the back span is shorter than the cantilever)")
+            if (embed < lMm - 1e-9) warn(warnings,
+                "تنفيذ: حديد الأعلى يمتد ${f(embed, 0)} مم داخل البحر الخلفي، أقل من طول البروز ${f(lMm, 0)} مم (البحر الخلفي أقصر من البروز)",
+                "Practice: top bars extend ${f(embed, 0)} mm into the back span, less than the cantilever length ${f(lMm, 0)} mm (the back span is shorter than the cantilever)")
         }
         SBCSlabCommon.selfWeightWarning(dead, h)?.let { warnings.add(it) }
 
@@ -93,7 +104,7 @@ internal object SBCCantileverSlab {
             add("Cover ${f(cover, 0)} mm. f'c = ${f(fc, 1)} MPa as entered; hot-climate multipliers are not applied (no SBC clause located)")
         }
 
-        val flexure = SBCSlabCommon.flexureResult(top, phiVc, vu, hMin, serviceOk, false, failures, missing, warnings, notes, sec, asSec)
+        val flexure = SBCSlabCommon.flexureResult(top, phiVc, vu, hMin, serviceOk, false, failures, warnings, notes, sec, asSec)
         val carrier = SlabType.OneWay(h, cantileverM, widthM, EdgeCondition.FREE)
         return AdvancedSlabResult(
             slabType = carrier,
@@ -112,6 +123,7 @@ internal object SBCCantileverSlab {
             inventoryAnalysis = null,
             postTensionCalculations = null,
             warnings = flexure.warnings,
+            warningsEn = flexure.warningsEn,
             codeNotes = notes
         )
     }
