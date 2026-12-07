@@ -42,11 +42,17 @@ class FlatSlabDxfSheetTest {
             "CS-Y BOT: 30%%c10@100", "MS-Y BOT: 28%%c8@105",
             "CS-X TOP: 28%%c12@105 (0.30 LN)", "MS-X TOP: 34%%c8@130 (0.22 LN)",
             "CS-Y TOP: 30%%c14@100 (0.30 LN)", "MS-Y TOP: 28%%c8@105 (0.22 LN)",
-            "PUNCHING STUDS: 48%%c8@105 (SCHEMATIC)",
+            // Item 6 of 4-2-2-3 sets the stud extension from the column axes: at least one-sixth
+            // of the larger bay, at most one-quarter of the smaller. On this panel the larger bay is 7500, so the
+            // floor is 7500/6 = 1250 mm from the axis; the stud lines sit at k x 105 from the column face, so the
+            // zone reaches 200 + 105k and ten lines give 200 + 1050 = 1250 exactly. The capacity basis of the same
+            // item, concrete alone per Eq 4-46 at d/2 beyond the zone, is met with three lines - that is where the
+            // old 48 came from - so the floor, not the capacity, sets this count.
+            "PUNCHING STUDS: 240%%c8@105 (SCHEMATIC)",
             "SECTION A-A (COLUMN STRIP)", "SECTION B-B (MIDDLE STRIP)",
             // This panel used to print a verdict line saying the punching section d/2 beyond the reinforced zone
             // (ECP 203-2025 4-2-2-3 item 3-b, Fig 4-14) had not been assessed. That section is built and checked now
-            // and carries Vu here (909.5 kN against 846.1 kN), so the sheet states a verdict. The incomplete-verdict
+            // and carries Vu here (846.1 kN against 1891.5 kN), so the sheet states a verdict. The incomplete-verdict
             // line itself is still exercised below, with a reason that carries its clause.
             "VERDICT: SAFE",
             "NO OPENINGS IN THIS DESIGN. OPENINGS NEAR COLUMNS REQUIRE A PUNCHING RECHECK."

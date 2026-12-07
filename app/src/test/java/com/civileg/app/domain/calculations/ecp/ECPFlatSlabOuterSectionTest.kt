@@ -31,6 +31,34 @@ class ECPFlatSlabOuterSectionTest {
     private fun rows(vu: Double, position: ColumnPosition, edge: Double?) =
         engine.outerSectionRows(vu, 219.0, 105.0, 400.0, 400.0, 1.0, rootF, 400.0, 400.0, position, edge).rows
 
+    /**
+     * Item 6 of 4-2-2-3 puts the stud zone's extension on the column axes: at least one-sixth of
+     * the larger bay, at most one-quarter of the smaller. On the DXF panel (6000 x 7500, 400 column, s = 105) the
+     * floor is 7500/6 = 1250 mm from the axis, which is 200 + 10 x 105, so ten rows, and the ceiling of 6000/4 =
+     * 1500 is not binding. The floor is a step, not a fit, so it is pinned either side: at 7400 the floor is 1233 and
+     * ten rows still clear it, at 7600 it is 1267 and the count goes to eleven.
+     */
+    @Test
+    fun `item 6 sets the stud zone on the larger bay and the count steps with the bay length`() {
+        val at7500 = engine.outerSectionRows(
+            846.1, 219.0, 105.0, 400.0, 400.0, 1.0, rootF, 400.0, 400.0, ColumnPosition.INTERIOR, null, 7500.0, 6000.0
+        )
+        assertEquals("ten rows reach the sixth of the larger bay", 10, at7500.rows)
+        assertEquals(200.0 + 10 * 105.0, at7500.reachMm, 1e-9)
+        assertEquals(7500.0 / 6.0, at7500.minReachMm!!, 1e-9)
+        assertEquals(6000.0 / 4.0, at7500.maxReachMm!!, 1e-9)
+
+        val below = engine.outerSectionRows(
+            846.1, 219.0, 105.0, 400.0, 400.0, 1.0, rootF, 400.0, 400.0, ColumnPosition.INTERIOR, null, 7400.0, 6000.0
+        )
+        assertEquals("at 7400 the floor is 1233 and ten rows still clear it", 10, below.rows)
+
+        val above = engine.outerSectionRows(
+            846.1, 219.0, 105.0, 400.0, 400.0, 1.0, rootF, 400.0, 400.0, ColumnPosition.INTERIOR, null, 7600.0, 6000.0
+        )
+        assertEquals("at 7600 the floor is 1267 and the count steps to eleven", 11, above.rows)
+    }
+
     @Test
     fun `interior outline on the same demand needs six rows`() {
         assertEquals(6, engine.outerSectionLines(1500.0, 219.0, 105.0, 400.0, 400.0, 1.0, rootF, 400.0, 400.0))
@@ -61,6 +89,54 @@ class ECPFlatSlabOuterSectionTest {
         val mid = rows(1500.0, ColumnPosition.EDGE, 300.0)
         val far = rows(1500.0, ColumnPosition.EDGE, 5000.0)
         assertTrue("near $near, mid $mid, far $far", near >= mid && mid >= far)
+    }
+
+    @Test
+    fun `the item 6 minimum raises the count above what the concrete needs`() {
+        // 8000 x 8000 bays, 400 x 400 column, s = 105: the minimum is 8000/6 = 1333.3 mm from the column axis, and
+        // the reinforcement reaches 200 + n 105 from it, so n = 11 (1355 mm). The concrete alone is satisfied at 6.
+        val withoutSpans = engine.outerSectionRows(
+            1500.0, 219.0, 105.0, 400.0, 400.0, 1.0, rootF, 400.0, 400.0, ColumnPosition.INTERIOR, null
+        )
+        val withSpans = engine.outerSectionRows(
+            1500.0, 219.0, 105.0, 400.0, 400.0, 1.0, rootF, 400.0, 400.0, ColumnPosition.INTERIOR, null, 8000.0, 8000.0
+        )
+        assertEquals(6, withoutSpans.rows)
+        assertEquals(11, withSpans.rows)
+    }
+
+    @Test
+    fun `the item 6 limits are measured from the column axis`() {
+        val out = engine.outerSectionRows(
+            1500.0, 219.0, 105.0, 400.0, 400.0, 1.0, rootF, 400.0, 400.0, ColumnPosition.INTERIOR, null, 8000.0, 8000.0
+        )
+        assertEquals(8000.0 / 6.0, out.minReachMm!!, 1e-9)
+        assertEquals(8000.0 / 4.0, out.maxReachMm!!, 1e-9)
+        assertEquals(200.0 + 11 * 105.0, out.reachMm, 1e-9)
+    }
+
+    @Test
+    fun `a panel where L over 6 of the long bay exceeds L over 4 of the short bay still reports both`() {
+        // 13000 x 8000: the minimum is 2166.7 mm from the axis, the maximum is 2000 mm, so the printed limits cannot
+        // both hold. The count follows the minimum, n = 19 (2195 mm), and both numbers stay on the object.
+        val out = engine.outerSectionRows(
+            1500.0, 219.0, 105.0, 400.0, 400.0, 1.0, rootF, 400.0, 400.0, ColumnPosition.INTERIOR, null, 13000.0, 8000.0
+        )
+        assertTrue("minimum ${out.minReachMm} must exceed maximum ${out.maxReachMm}", out.minReachMm!! > out.maxReachMm!!)
+        assertEquals(19, out.rows)
+        assertEquals(200.0 + 19 * 105.0, out.reachMm, 1e-9)
+        assertTrue("the provided extension must be past the maximum here", out.reachMm > out.maxReachMm!!)
+    }
+
+    @Test
+    fun `the stud row carries the item 6 datum and both limits`() {
+        val r = engine.design(FlatSlabInput(panelType = PanelType.EDGE, lx = 7500.0, ly = 7500.0, edgeOffsetMm = 50.0))
+        val line = r.codeNotes.firstOrNull { it.contains("L/6") }
+        assertNotNull("the stud row carries the item 6 limits", line)
+        assertTrue("minimum and maximum on the row: $line", line!!.contains("L/6") && line.contains("L/4"))
+        assertTrue("the datum is printed on the row: $line",
+            line.contains("column axis") || line.contains("محور العمود"))
+        assertTrue("the clause is named on the row: $line", line.contains("4-2-2-3"))
     }
 
     @Test
