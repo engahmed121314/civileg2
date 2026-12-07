@@ -105,7 +105,7 @@ class ECPAdvancedSlab {
         if (flexureFinal.warnings.isNotEmpty()) warnings.addAll(flexureFinal.warnings)
         if (!shearCheck.isSafe) warnings.add("⚠️ Slab shear capacity exceeded!")
         if (!deflectionOutcome.assessed) warnings.add("⚠️ Deflection NOT ASSESSED: " + deflectionCheck.message)
-        else if (!deflectionCheck.isSafe) warnings.add("⚠️ Deflection limit exceeded! Increase thickness.")
+        else if (deflectionCheck.state == CheckState.FAIL) warnings.add("⚠️ Deflection limit exceeded! Increase thickness.")
         punchingCheck?.let { p ->
             warnings.addAll(p.warnings)
             // A refusal carries its own reason above; the failure line is only for a real, positive demand.
@@ -703,7 +703,7 @@ class ECPAdvancedSlab {
                 calculatedDeflection = 0.0,
                 allowableDeflection = allowableTotal,
                 ratio = 0.0,
-                isSafe = false,
+                state = CheckState.NOT_RUN,
                 message = "NOT ASSESSED, deflection calculation (ECP 203-2025 4-3-1-3): " + reason,
                 recommendation = "Enter the missing serviceability declaration, or assess the deflection outside this page. " +
                     "The old 5wL4/(384EI) estimate with a fixed live load and a fixed steel ratio is no longer used for this member."
@@ -765,7 +765,7 @@ class ECPAdvancedSlab {
                 calculatedDeflection = r.totalMm,
                 allowableDeflection = r.totalLimitMm,
                 ratio = if (r.totalLimitMm > 0.0) r.totalMm / r.totalLimitMm else 0.0,
-                isSafe = r.passes,
+                state = CheckState.of(r.passes),
                 message = "ECP 203-2025 Eqs 4-70 to 4-80 on a 1 m strip: " + parts.joinToString("; ") +
                     "; alpha = ${fmt(r.alpha, 3)}, As = ${fmt(flexure.providedReinforcement, 0)} mm2/m, d = ${fmt(effectiveDepth, 0)} mm",
                 recommendation = if (r.passes) "" else "Increase the thickness or the designed steel, or change the declared duration or attached elements"
@@ -845,7 +845,7 @@ class ECPAdvancedSlab {
             calculatedDeflection = deltaLongTerm,
             allowableDeflection = allowableDeflection,
             ratio = ratio,
-            isSafe = ratio <= 1.0,
+            state = CheckState.of(ratio <= 1.0),
             message = String.format("δ_i=%.1fmm, δ_LT=%.1fmm, δ_allow=%.1fmm", deltaImmediate, deltaLongTerm, allowableDeflection),
             recommendation = if (ratio > 1.0) "زِد سماكة البلاطة أو نخفض نسبة التسليح" else "الانحراف مقبول"
         )

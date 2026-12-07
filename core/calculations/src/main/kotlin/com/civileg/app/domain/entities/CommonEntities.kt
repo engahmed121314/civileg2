@@ -6,6 +6,19 @@ import kotlinx.parcelize.Parcelize
 /**
  * نتائج التحقق من الترخيم (Deflection)
  */
+/** The three outcomes a check can have. NOT_RUN means the check did not run: it is neither a pass nor a failure,
+ *  and nothing about the member follows from it. */
+enum class CheckState {
+    PASS,
+    FAIL,
+    NOT_RUN;
+
+    companion object {
+        /** A comparison that did run: true is PASS, false is FAIL. */
+        fun of(passed: Boolean): CheckState = if (passed) PASS else FAIL
+    }
+}
+
 @Parcelize
 data class DeflectionCheckResult(
     val immediateDeflection: Double = 0.0,
@@ -13,11 +26,15 @@ data class DeflectionCheckResult(
     val calculatedDeflection: Double = 0.0,
     val allowableDeflection: Double = 0.0,
     val ratio: Double = 0.0,
-    val isSafe: Boolean = true,
+    /** PASS, FAIL or NOT_RUN. The default is NOT_RUN: a caller that does not state the outcome is not claiming a pass. */
+    val state: CheckState = CheckState.NOT_RUN,
     val message: String = "",
     val recommendation: String = "",
     val warnings: List<String> = emptyList()
-) : Parcelable
+) : Parcelable {
+    /** True only when the check ran and passed. A check that did not run is not a pass. */
+    val isSafe: Boolean get() = state == CheckState.PASS
+}
 
 /**
  * نتائج التحقق من القص (Shear)

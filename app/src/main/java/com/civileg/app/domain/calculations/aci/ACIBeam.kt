@@ -158,11 +158,14 @@ class ACIBeam : BeamDesign {
         // Check if reinforcement is needed
         val phiVc = PHI_SHEAR * Vc / 1000  // kN
         
-        // Yield strength of shear reinforcement is capped at 420 MPa: SBC 304-CR-18 22.5.3.3 with 20.2.2.4 and Table 20.2.2.4a (verified
-        // on the SBC text; the ACI 318 numbering is the same but was not read here). The raw fy was used before, which designed
-        // 16% too little steel at fy 500 and then failed the review's own capacity check (which already caps at 420).
-        val fyt = minOf(fy, 420.0)
-        if (fy > 420.0) warnings.add("fy ${fy.toInt()} MPa exceeds 420 MPa: the shear design used 420 MPa for the stirrups (ACI 318 / SBC 304 22.5.3.3)")
+        // Yield strength of shear reinforcement: ACI 318-14 22.5.3.3 sends the limit to 20.2.2.4 and its Table
+        // 20.2.2.4a, whose Shear block limits stirrups, ties and hoops to 420 MPa for deformed bars; the 550 MPa row
+        // permits welded deformed wire reinforcement only and reads "Not permitted" for deformed bars. Read in the
+        // SBC 304-CR-2018 text, which adopts ACI 318-14 clause for clause; the ACI volume itself was not read here,
+        // so the ACI number is the one the SBC text carries rather than one read in the ACI book.
+        val FYT_LIMIT = 420.0
+        val fyt = minOf(fy, FYT_LIMIT)
+        if (fy > FYT_LIMIT) warnings.add("fy ${fy.toInt()} MPa exceeds the ${FYT_LIMIT.toInt()} MPa that Table 20.2.2.4a permits for deformed bar stirrups, so the shear design used ${FYT_LIMIT.toInt()} MPa for the stirrups (ACI 318 22.5.3.3 with Table 20.2.2.4a)")
 
         var requiredStirrups = 0.0
         if (Vu / 1000 > phiVc / 2) {
@@ -266,7 +269,7 @@ class ACIBeam : BeamDesign {
             calculatedDeflection = 0.0,
             allowableDeflection = allowableDeflection,
             ratio = ratio,
-            isSafe = ratio <= 1.0,
+            state = CheckState.of(ratio <= 1.0),
             message = "Deflection not computed: ACI 318 9.3.1.1 checks the span/depth ratio against Table 9.3.1.1 (0 mm means not calculated)",
             recommendation = if (ratio > 1.0) 
                 "Increase depth or perform detailed deflection analysis per ACI 24.2"

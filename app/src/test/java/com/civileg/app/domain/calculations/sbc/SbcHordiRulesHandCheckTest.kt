@@ -58,6 +58,20 @@ class SbcHordiRulesHandCheckTest {
     )
 
     @Test
+    fun joistShearFactor_appliesInsideThe981LimitsAndNotOutsideThem() {
+        // Hand check, 9.8.1.5 ("Vc shall be permitted to be taken as 1.1 times the value calculated in 22.5"),
+        // with f'c = 0.8 x 30 = 24 MPa, bw = 120 mm, d = (300 - 60) - 25 - 12/2 = 209 mm:
+        //   Vc = 0.17 x sqrt(24) x 120 x 209 / 1000 = 20.887 kN, x1.1 = 22.976 kN, phi 0.75 -> 17.232 kN.
+        val inside = design(ribSpacing = 500.0)   // 380 mm clear, inside the 750 mm of 9.8.1.4
+        assertEquals(17.232, inside.shearCapacity, 0.005)
+
+        // 900 mm pitch with 120 mm ribs is 780 mm clear: outside 9.8.1.4, so 9.8.1.8 applies and 9.8.1.5 does
+        // not reach the section. Same Vc before the factor, so phi Vc = 20.887 x 0.75 = 15.665 kN.
+        val outside = design(ribSpacing = 900.0)
+        assertEquals(15.665, outside.shearCapacity, 0.005)
+    }
+
+    @Test
     fun minSteel_legB_governs_fy400_fc24() {
         val r = design()
         assertEquals(0.0035 * 120.0 * 209.0, r.requiredReinforcement, 1e-9)

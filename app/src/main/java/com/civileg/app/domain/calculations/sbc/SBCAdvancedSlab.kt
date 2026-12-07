@@ -72,8 +72,12 @@ class SBCAdvancedSlab {
 
         // SBC 304 Flat plate minimum thickness (mm) — Table 8.3.1.1
         private const val FLAT_PLATE_MIN_THICKNESS = 200.0
-        private const val RIB_MIN_WIDTH = 100.0                   // mm, SBC 304-8.12
-        private const val RIB_MAX_SPACING = 900.0                 // mm center-to-center
+        private const val RIB_MIN_WIDTH = 100.0                   // mm, SBC 304-CR-2018 9.8.1.2 (minimum rib width)
+        // 9.8.1.4 limits the CLEAR spacing between ribs to 750 mm, not the centre-to-centre pitch; the check below
+        // subtracts the rib width from the pitch before comparing it with this value.
+        private const val MAX_CLEAR_RIB_SPACING = 750.0           // mm clear, SBC 304-CR-2018 9.8.1.4
+        // 9.8.1.5, permitted rather than required, and only for the joist construction 9.8.1 defines.
+        private const val JOIST_SHEAR_FACTOR = 1.1
         private const val TOPPING_MIN_THICKNESS = 50.0            // mm
 
         // SBC 304-8.6: Punching shear
@@ -312,7 +316,7 @@ class SBCAdvancedSlab {
             calculatedDeflection = (5.0 * totalLoad * (lx * 1000.0).pow(4)) /
                     (384.0 * 25000.0 * 1000.0 * (slabThickness / 12.0).pow(3) * 1000.0) * hotClimateDeflectionFactor,
             allowableDeflection = lx * 1000.0 / 360.0,
-            isSafe = slabThickness >= minThicknessSBC,
+            state = CheckState.of(slabThickness >= minThicknessSBC),
             message = String.format("SBC 304 Table 8.3.1.1: min h = %.0f mm", minThicknessSBC),
             recommendation = if (slabThickness < minThicknessSBC)
                 String.format("Increase thickness to %.0f mm per SBC 304 Table 8.3.1.1", minThicknessSBC)
@@ -487,7 +491,7 @@ class SBCAdvancedSlab {
         val deflectionCheck = DeflectionCheckResult(
             calculatedDeflection = 0.0,
             allowableDeflection = lx * 1000.0 / 360.0,
-            isSafe = slabThickness >= minThicknessSBC,
+            state = CheckState.of(slabThickness >= minThicknessSBC),
             message = String.format("Min h = %.0f mm per SBC 304 Table 8.3.1.1", minThicknessSBC),
             recommendation = "Drop panel improves deflection significantly"
         )
@@ -600,19 +604,28 @@ class SBCAdvancedSlab {
         val fcPrime = FCU_TO_FC_PRIME_FACTOR * fcu
         codeNotes.add(String.format("fcu=%.0f MPa → fc'=%.1f MPa (SBC conversion)", fcu, fcPrime))
 
-        // SBC 304 §8.12: Validate rib dimensions
-        if (ribWidth < RIB_MIN_WIDTH) {
-            warnings.add(String.format("SBC 304 §8.12.1: Rib width %.0f mm < minimum %.0f mm", ribWidth, RIB_MIN_WIDTH))
+        // SBC 304-CR-2018 9.8.1: the three limits that make this a joist system. Chapter 8 ends at 8.11, so the
+        // citations here are 9.8.1.2, 9.8.1.3 and 9.8.1.4 - the clauses that actually set these limits - and the
+        // same three booleans gate the 9.8.1.5 shear allowance below, because 9.8.1.8 sends a section outside them
+        // to slab-and-beam design.
+        val clearRibSpacing = ribSpacing - ribWidth  // 9.8.1.4 limits the clear spacing, not the c/c pitch
+        val ribWidthOk = ribWidth >= RIB_MIN_WIDTH
+        if (!ribWidthOk) {
+            warnings.add(String.format("SBC 304-CR-2018 9.8.1.2: Rib width %.0f mm < minimum %.0f mm", ribWidth, RIB_MIN_WIDTH))
         }
-        if (ribSpacing > RIB_MAX_SPACING) {
-            warnings.add(String.format("SBC 304 §8.12.1: Rib spacing %.0f mm > maximum %.0f mm", ribSpacing, RIB_MAX_SPACING))
+        val clearSpacingOk = clearRibSpacing <= MAX_CLEAR_RIB_SPACING
+        if (!clearSpacingOk) {
+            warnings.add(String.format("SBC 304-CR-2018 9.8.1.4: clear rib spacing %.0f mm > maximum %.0f mm — outside the 9.8.1 limits, so 9.8.1.8 sends the section to slab-and-beam design", clearRibSpacing, MAX_CLEAR_RIB_SPACING))
         }
 
         val ribDepth = totalThickness - blockHeight
-        val clearRibDepth = totalThickness - TOPPING_MIN_THICKNESS
-        if (ribDepth > 3.5 * ribWidth) {
-            warnings.add(String.format("SBC 304 §8.12.2: Rib depth/h (%.1f) > 3.5 — design as beam", ribDepth / ribWidth))
+        // 9.8.1.3 is on the overall depth of the rib, which is the full section depth (the sense 9.3.1.1 uses for
+        // "overall beam depth h"), not the stem below the blocks.
+        val ribDepthOk = totalThickness <= 3.5 * ribWidth
+        if (!ribDepthOk) {
+            warnings.add(String.format("SBC 304-CR-2018 9.8.1.3: overall rib depth %.0f mm > 3.5 x %.0f mm rib width — outside the 9.8.1 limits, so 9.8.1.8 sends the section to slab-and-beam design", totalThickness, ribWidth))
         }
+        val isJoistGeometry = ribWidthOk && clearSpacingOk && ribDepthOk
 
         val toppingThickness = totalThickness - blockHeight
         if (toppingThickness < TOPPING_MIN_THICKNESS) {
@@ -694,13 +707,26 @@ class SBCAdvancedSlab {
         codeNotes.add(String.format("Rib reinforcement: 1×Φ%.0f mm per rib (As = %.0f mm² per rib)",
             ribBarDiameter, asFinal))
 
-        // Shear check per rib
+        // Shear check per rib. 9.8.1.5: "Vc shall be permitted to be taken as 1.1 times the value calculated in
+        // 22.5." It is an allowance written for the joist construction 9.8.1 defines, so it is taken only where the
+        // 9.8.1.2, 9.8.1.3 and 9.8.1.4 limits hold; a section outside them is a slab-and-beam design per 9.8.1.8 and
+        // the 1.1 does not reach it. SBCHordiSlabDesign applies the same factor under the same gate, so the two
+        // pages report the same capacity for the same rib.
         val Vu = coefficients.shear * loadPerMeter * spanM  // kN per rib
-        val Vc = PHI_SHEAR * 0.17 * sqrt(fcPrime) * bw * d / 1000.0
+        val joistFactor = if (isJoistGeometry) JOIST_SHEAR_FACTOR else 1.0
+        val Vc = PHI_SHEAR * 0.17 * sqrt(fcPrime) * bw * d / 1000.0 * joistFactor
         val isShearSafe = Vu <= Vc
+        codeNotes.add(String.format(
+            "Shear: phi Vc = %.1f kN per rib (0.17 sqrt(f'c) bw d per 22.5.5.1 with phi 0.75 from Table 21.2.1, x%.2f for 9.8.1.5 - the factor applies only inside the 9.8.1.2 to 9.8.1.4 limits, which this rib %s) vs Vu = %.1f kN",
+            Vc, joistFactor, if (isJoistGeometry) "meets" else "does not meet, so 9.8.1.8 sends it to slab-and-beam design", Vu))
 
         if (!isShearSafe) {
-            warnings.add("SBC 304 §8.12: Shear in rib exceeds Vc — shear reinforcement needed")
+            // Chapter 8 of SBC 304-CR-2018 ends at 8.11; there is no 8.12 (the only 8.12 in the book is
+            // 18.12, diaphragms). Rib shear is ordinary one-way shear: 22.5.5.1 for Vc with phi from 21.2.1.
+            // Do not "correct" this back to 8.12.
+            warnings.add(String.format(
+                "SBC 304-CR-2018 22.5.5.1 with phi from 21.2.1: shear in the rib %.1f kN exceeds phi Vc %.1f kN — shear reinforcement is needed",
+                Vu, Vc))
         }
 
         // Deflection with hot climate factor — SBC modification
@@ -711,7 +737,7 @@ class SBCAdvancedSlab {
             longTermDeflection = 0.0,
             calculatedDeflection = 0.0,  // Simplified — span/thickness check used
             allowableDeflection = spanM * 1000.0 / (if (supportType == SupportCondition.CANTILEVER) 180.0 else 250.0),
-            isSafe = totalThickness >= minThicknessSBC,
+            state = CheckState.of(totalThickness >= minThicknessSBC),
             message = "SBC min thickness (hot-climate multiplier x%.2f, engineer's choice, not a code clause): %.0f mm"
                 .format(hotClimateDeflectionFactor, minThicknessSBC),
             recommendation = if (totalThickness < minThicknessSBC)

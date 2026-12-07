@@ -82,6 +82,7 @@ import com.civileg.app.domain.calculations.sbc.SBCAdvancedSlab
 import com.civileg.app.domain.entities.AdvancedBeamResult
 import com.civileg.app.domain.entities.BeamSectionType
 import com.civileg.app.domain.entities.BeamType
+import com.civileg.app.domain.entities.CheckState
 import com.civileg.app.domain.entities.AdvancedColumnResult
 import com.civileg.app.domain.entities.ColumnEndConditions
 import com.civileg.app.domain.entities.ColumnType
@@ -205,6 +206,7 @@ private class AdvancedFormState {
     var slEccentricity by mutableStateOf("50")
     var slTendonArea by mutableStateOf("")
     var slTendonStrength by mutableStateOf("")
+    var slFci by mutableStateOf("")
     var slTopping by mutableStateOf("50")
     var slPrestressType by mutableStateOf(PrestressType.POSTTENSIONED)
     var slPrecastSpan by mutableStateOf(PrecastSpanDirection.LENGTH)
@@ -337,7 +339,7 @@ private fun AdvancedFormState.slabSignature(): String {
         slSpan1, slSpan2, slWidth, slRibWidth, slRibSpacing, slRibDepth,
         slBlockWidth, slBlockHeight, slColumnSize, slDropThickness, slDropSize,
         slEdge, slDropPanel, slColCapital, slTendon, slPrestressForce,
-        slEccentricity, slTendonArea, slTendonStrength, slTopping, slPrestressType, slPrecastSpan, slWaffleMoment, slWaffleD, slWaffleAs
+        slEccentricity, slTendonArea, slTendonStrength, slFci, slTopping, slPrestressType, slPrecastSpan, slWaffleMoment, slWaffleD, slWaffleAs
     )
     // The six serviceability declarations are read by the ECP engine only, so they take part in the signature only
     // when the code selector is ECP. Otherwise an ACI or SBC result would be invalidated by a field nothing in that
@@ -591,7 +593,8 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
                     eccentricity = form.slEccentricity.num("eccentricity"),
                     supportConditions = supports,
                     tendonAreaMm2PerM = if (form.slTendonArea.isBlank()) null else form.slTendonArea.num("tendon area mm2/m"),
-                    tendonStrengthMpa = if (form.slTendonStrength.isBlank()) null else form.slTendonStrength.num("tendon strength fpu")
+                    tendonStrengthMpa = if (form.slTendonStrength.isBlank()) null else form.slTendonStrength.num("tendon strength fpu"),
+                    fciMpa = if (form.slFci.isBlank()) null else form.slFci.num("strength at transfer f'ci")
                 )
                 SlabKind.FLAT_PLATE -> SlabType.FlatPlate(
                     thickness = form.slThickness.num("thickness"),
@@ -1771,8 +1774,10 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
                 NumField("Tendon area Aps (mm2/m, optional)", form.slTendonArea, Modifier.weight(1f)) { form.slTendonArea = it }
                 NumField("Tendon strength fpu (MPa, optional)", form.slTendonStrength, Modifier.weight(1f)) { form.slTendonStrength = it }
             }
+            Spacer(Modifier.height(8.dp))
+            NumField("Strength at transfer f'ci (MPa)", form.slFci, Modifier.fillMaxWidth()) { form.slFci = it }
             Text(
-                "Pe is the effective force after losses, per metre of width. Without Aps and fpu the ultimate flexure check (20.3.2.3) is not assessed.",
+                "Pe is the effective force after losses, per metre of width. Without Aps and fpu the ultimate flexure check (20.3.2.3) does not run. Without f'ci the Table 24.5.4.1 compression limits do not run.",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -1874,7 +1879,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
                     ResultRow("Balanced load 8 Pe e / l²", "%.2f kN/m²".format(pt.equivalentLoad))
                     ResultRow("Elastic camber, uncracked section", "%.2f mm".format(pt.camber))
                     ResultRow("Concrete stress at midspan", "%.2f MPa".format(pt.stressAtService))
-                    AppTextBlock("Information only: the balanced load and the camber are not code checks, and the deflection check stays NOT ASSESSED until 24.2 is implemented.")
+                    AppTextBlock("Information only: the balanced load and the camber are not code checks. Deflection to 24.2 does not run on this page: it needs the cracked section stiffness and the long-term multiplier.")
                 }
             }
         }
@@ -1882,13 +1887,20 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
             ResultCard("\u2066Deflection / \u2067الترخيم\u2069\u2069") {
                 // One deflection number, or the reason there is none. A refused calculation shows its reason here
                 // instead of a ratio, so the card can never read as a check that ran and passed.
+                // The verdict follows the three-state outcome, not the presence of a number: a check that did not
+                // run prints as not run instead of reading as a failure it never found.
+                val deflectionVerdict = when (r.deflectionCheck.state) {
+                    CheckState.PASS -> "\u2066Yes / \u2067نعم\u2069\u2069"
+                    CheckState.FAIL -> "\u2066No / \u2067لا\u2069\u2069"
+                    CheckState.NOT_RUN -> "\u2066Not run / \u2067لم تُنفَّذ\u2069\u2069"
+                }
                 if (r.deflectionCheck.calculatedDeflection > 0.0) {
                     ResultRow("Calculated", "%.2f mm".format(r.deflectionCheck.calculatedDeflection), bold = true)
                     ResultRow("Allowable", "%.2f mm".format(r.deflectionCheck.allowableDeflection))
                     ResultRow("Ratio", "%.2f".format(r.deflectionCheck.ratio), bold = true)
-                    ResultRow("Check passed?", if (r.deflectionCheck.isSafe) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
+                    ResultRow("Check passed?", deflectionVerdict)
                 } else {
-                    ResultRow("Check passed?", "\u2066No / \u2067لا\u2069\u2069", bold = true)
+                    ResultRow("Check passed?", deflectionVerdict, bold = true)
                 }
                 if (r.deflectionCheck.message.isNotBlank()) ResultRow("Note", r.deflectionCheck.message)
             }

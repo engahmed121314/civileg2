@@ -21,15 +21,16 @@ import kotlin.math.sqrt
  * Checks, all from the entered values:
  *  - Geometry: the tendon must fit inside the section (h/2 - cover - 10 mm).
  *  - Average prestress Pe/A >= 0.9 MPa (8.6.2.1, the two-way slab minimum, applied here as a floor with its source named).
- *  - Service at midspan under D+L: bottom fibre tension <= 0.5 sqrt(f'c) (stricter than the Class U limit of 24.5.2.1, so a pass passes either limit);
- *    top fibre compression <= 0.60 f'c (24.5.4.1, total load).
- *  - Service under dead load only: top fibre compression <= 0.45 f'c (24.5.4.1, sustained load).
+ *  - Service at midspan under D+L: bottom fibre tension <= 0.5 sqrt(f'c) (Table 24.5.2.1 footnote 1, the limit that clause sets for a prestressed two-way slab).
+ *  - Compression, Table 24.5.4.1: <= 0.60 f'ci under prestress plus total load and <= 0.45 f'ci under prestress plus sustained load.
+ *    f'ci is an input ([SlabType.PostTensioned.fciMpa]); without it these two limits are not applied and the result says so.
  *  - Ultimate flexure (20.3.2.3) with the tendon: fps per 20.3.2.3.1 (bonded, gamma_p = 0.55, the conservative value for strand other than low-relaxation)
  *    or 20.3.2.3.2 (unbonded, with the span/dp branches and the fpe + 420 and 0.90 fpu caps), phi from the tendon strain (Table 21.2.2), phi Mn >= Mu.
- *    Without the tendon area and fpu this is NOT ASSESSED and the verdict stays incomplete.
+ *    Without the tendon area and fpu that check does not run here and no flexure verdict is issued.
  *  - Bonded reinforcement for unbonded tendons: As = Table 7.6.1.1 minimum (24.4.3.2), designed as ordinary bars.
  *  - Shear: 22.5.6.1 for nonprestressed members with d = max(0.8h, dp); the prestress contribution of 22.5.5.2 is not taken (conservative).
- *  - Balanced load 8 Pe e / l^2 and the elastic camber are reported as information. Deflection acceptance is NOT ASSESSED (24.2 not implemented).
+ *  - Balanced load 8 Pe e / l^2 and the elastic camber are reported as information. Deflection to 24.2 does not run here: it needs
+ *    the cracked section stiffness and the long-term multiplier, and this page computes neither.
  */
 internal object SBCPostTensionedSlab {
     fun design(slab: SlabType.PostTensioned, fc: Double, fy: Double, dead: Double, live: Double, combo: LoadCombination, cover: Double): AdvancedSlabResult {
@@ -92,10 +93,28 @@ internal object SBCPostTensionedSlab {
         val ftTop = -fcTop
         val fcTopDead = sigmaAxial - sigmaBend + sigmaDead
         val ftAllow = 0.5 * sqrt(fc)
-        if (ftBottom > ftAllow) failures.add("Service: bottom fibre tension at midspan ${f(ftBottom, 2)} MPa exceeds ${f(ftAllow, 2)} MPa (0.5 sqrt(f'c), stricter than the Class U limit of 24.5.2.1): increase Pe, e or the thickness")
-        if (fcTop > 0.60 * fc) failures.add("Service: top fibre compression under total load ${f(fcTop, 2)} MPa exceeds ${f(0.60 * fc, 2)} MPa (0.60 f'c, 24.5.4.1)")
-        if (fcTopDead > 0.45 * fc) failures.add("Service: top fibre compression under dead load only ${f(fcTopDead, 2)} MPa exceeds ${f(0.45 * fc, 2)} MPa (0.45 f'c, 24.5.4.1)")
-        if (ftTop > ftAllow) missing.add("Top fibre tension under dead load ${f(ftTop, 2)} MPa exceeds ${f(ftAllow, 2)} MPa: the 24.5.2.2 tension limits at the support region are not assessed")
+        if (ftBottom > ftAllow) failures.add("Service: bottom fibre tension at midspan ${f(ftBottom, 2)} MPa exceeds ${f(ftAllow, 2)} MPa (0.5 sqrt(f'c), which Table 24.5.2.1 footnote 1 requires of a prestressed two-way slab): increase Pe, e or the thickness")
+        // SBC 304-CR-2018 Table 24.5.4.1 caps concrete compression at 0.60 f'ci under prestress plus total
+        // load and 0.45 f'ci under prestress plus sustained load. f'ci is the strength at transfer, not f'c,
+        // and the two are not interchangeable: f'ci is the lower of them, so applying these limits to f'c
+        // would let through compression the table forbids. The engine takes f'ci as an input and applies
+        // nothing when it is not entered.
+        val fci = slab.fciMpa
+        if (fci == null) {
+            missing.add("SBC 304-CR-2018 Table 24.5.4.1 caps concrete compression at 0.60 f'ci under prestress plus total load and 0.45 f'ci under prestress plus sustained load; this page takes no strength at transfer f'ci, so that check does not run here. Enter f'ci to run it.")
+        } else {
+            InputGuard.positive("f'ci", fci)
+            if (fci > fc) warnings.add("f'ci ${f(fci, 1)} MPa is above f'c ${f(fc, 1)} MPa: strength at transfer cannot exceed the 28-day strength, check both inputs")
+            if (fcTop > 0.60 * fci) failures.add("Service: top fibre compression under total load ${f(fcTop, 2)} MPa exceeds ${f(0.60 * fci, 2)} MPa (0.60 f'ci, Table 24.5.4.1)")
+            if (fcTopDead > 0.45 * fci) failures.add("Service: top fibre compression under dead load only ${f(fcTopDead, 2)} MPa exceeds ${f(0.45 * fci, 2)} MPa (0.45 f'ci, Table 24.5.4.1)")
+        }
+        // A tension the engine computes and compares is a failure, not a missing input: it was filed under
+        // missing before, so a midspan section over the Table 24.5.2.1 limit did not fail the design.
+        if (ftTop > ftAllow) failures.add("Service: top fibre tension at midspan under dead load ${f(ftTop, 2)} MPa exceeds the Table 24.5.2.1 limit of ${f(ftAllow, 2)} MPa: increase Pe, e or the thickness")
+        // The support region is a different section of the same strip and this engine designs the midspan
+        // section only. That is a scope statement, not an absent input: the page holds every value the support
+        // section would need, it simply does not compute it.
+        notes.add("SBC 304-CR-2018 Table 24.5.2.1 also limits tension at the support region; this page designs the midspan section of a simply supported strip, so that section does not run here")
 
         // 4. Ultimate flexure, 20.3.2.3
         val aps = slab.tendonAreaMm2PerM
@@ -104,10 +123,14 @@ internal object SBCPostTensionedSlab {
         var phiMn: Double? = null
         val mu = wu * lx * lx / 8.0
         if (aps == null || fpu == null || aps <= 0.0 || fpu <= 0.0) {
-            missing.add("Ultimate flexure: tendon area (mm2/m) and fpu (MPa) are not entered, so fps, Mn and phi Mn (20.3.2.3) are NOT ASSESSED and the verdict stays incomplete")
+            missing.add("Ultimate flexure: SBC 304-CR-2018 20.3.2.3 runs on the tendon area Aps (mm2/m) and the tendon strength fpu (MPa) to get fps, Mn and phi Mn; neither is entered on this page, so that check does not run here. Enter Aps and fpu to run it.")
         } else {
+            // fpe is computed for fps below and is not compared with 0.80 fpu. Table 20.3.2.5.1 sets 0.80 fpu
+            // as the least of the limits at the jacking end during stressing, and 0.70 fpu immediately after
+            // force transfer; neither is a limit on the effective stress after all losses, which is what this
+            // value is. No clause caps that stress, so nothing stands in the row's place: the service limits
+            // of Table 24.5.2.1 and Table 24.5.4.1 govern the result, and both are checked above.
             val fpe = pN / aps
-            if (fpe > 0.80 * fpu) failures.add("Effective tendon stress ${f(fpe, 1)} MPa exceeds 0.80 fpu = ${f(0.80 * fpu, 1)} MPa: check Pe and the tendon area")
             val rhoP = aps / (1000.0 * dp)
             val b1 = SbcSolidSlab.beta1(fc)
             val fps = when (slab.tendonType) {
@@ -166,8 +189,8 @@ internal object SBCPostTensionedSlab {
             shearCheck = SBCSlabCommon.shearResult(vu, phiVc, dShear, shearFail),
             deflectionCheck = DeflectionCheckResult(
                 ratio = 0.0,
-                isSafe = true,
-                message = "NOT ASSESSED, deflection calculation (24.2) required; balanced load ${f(wBal, 2)} kN/m2, elastic camber ${f(camber, 2)} mm",
+                state = CheckState.NOT_RUN,
+                message = "SBC 304-CR-2018 24.2 does not run on this page: it needs the cracked section stiffness and the long-term multiplier, and this page computes neither. Information only: balanced load ${f(wBal, 2)} kN/m2 upward and elastic camber ${f(camber, 2)} mm on the uncracked section.",
                 recommendation = "Calculate the deflection per 24.2 with the cracked section and the long-term multiplier"
             ),
             punchingShearCheck = null,

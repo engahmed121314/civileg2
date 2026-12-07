@@ -293,6 +293,8 @@ class SteelDesignEngine {
 
         if (!momentCheck.isSafe) warn(warn, "العزم يتجاوز القدرة - اختر مقطع أكبر", "Moment exceeds the capacity - choose a larger section")
         if (!shearCheck.isSafe) warn(warn, "القص يتجاوز القدرة - زِد سماكة الجذع", "Shear exceeds the capacity - increase the web thickness")
+        // deflectionCheck here is a SteelCheckResult (checkBeamDeflection always computes a ratio), not a
+        // DeflectionCheckResult, so there is no three-state to read: the boolean is the verdict.
         if (!deflectionCheck.isSafe) warn(warn, "الانحراف يتجاوز الحد المسموح", "Deflection exceeds the allowable limit")
         if (ltbCheck != null && !ltbCheck.isSafe) warn(warn, "الالتواء الجانبي يتجاوز القدرة - قلّل طول الدعم الجانبي أو اختر مقطعاً أكبر", "Lateral-torsional buckling exceeds the capacity - shorten the unbraced length or choose a larger section")
 

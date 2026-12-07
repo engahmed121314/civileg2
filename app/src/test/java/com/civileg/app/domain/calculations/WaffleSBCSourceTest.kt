@@ -57,6 +57,7 @@ class WaffleSBCSourceTest {
             assertFalse(r.shearCheck.assessed)
             assertNull(r.punchingShearCheck)
             assertFalse(r.deflectionCheck.isSafe)
+            assertEquals(CheckState.NOT_RUN, r.deflectionCheck.state)
             assertEquals(0,r.reinforcementLayout.bottomBars.numberOfBars)
             assertEquals(0.0,r.concreteVolume,0.0)
         }

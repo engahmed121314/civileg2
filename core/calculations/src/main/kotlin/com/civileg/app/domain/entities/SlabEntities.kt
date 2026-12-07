@@ -76,7 +76,9 @@ sealed class SlabType(val displayName: String, val codeReference: String) : Parc
         /** Tendon area, mm2 per metre. Null when not entered: ultimate flexure is then NOT ASSESSED. */
         val tendonAreaMm2PerM: Double? = null,
         /** Tendon ultimate strength fpu, MPa. Null when not entered. */
-        val tendonStrengthMpa: Double? = null
+        val tendonStrengthMpa: Double? = null,
+        /** Concrete strength at transfer f'ci, MPa. Null when not entered: the Table 24.5.4.1 compression limits then do not run. */
+        val fciMpa: Double? = null
     ) : SlabType("Post-Tensioned Slab", "ACI 318-14 / SBC 304-CR-2018")
 
     @Parcelize

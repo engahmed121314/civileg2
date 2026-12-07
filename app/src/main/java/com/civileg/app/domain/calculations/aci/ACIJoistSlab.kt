@@ -188,7 +188,9 @@ class ACIJoistSlab : HordiSlabDesign {
         // to the tension steel, the same d the flexure above uses.
         val lambda = 1.0
         val vcRaw = SHEAR_COEFF * lambda * min(sqrt(fc), MAX_SQRT_FC) * bw * d / 1000.0 // kN
-        val vcJoist = vcRaw * JOIST_SHEAR_FACTOR
+        // 9.8.1.5 is permitted, and only for the joist construction 9.8.1 defines: taken where the 9.8.1.2 to
+        // 9.8.1.4 limits hold, and not outside them, where 9.8.1.8 requires slab-and-beam design.
+        val vcJoist = vcRaw * (if (isGeometrySafe) JOIST_SHEAR_FACTOR else 1.0)
         val phiVc = PHI_SHEAR * vcJoist
         val isShearSafe = designShear <= phiVc
         val shearWarnings = mutableListOf<String>()
@@ -240,7 +242,7 @@ class ACIJoistSlab : HordiSlabDesign {
                 "As,min (ACI 318M-14 9.6.1.2) = ${asMin.toInt()} mm2/rib ${if (minGoverns) "GOVERNS" else "(flexure governs)"}",
                 "Flexure: φ = ${String.format("%.2f", phiFlexure)} at εt = ${String.format("%.5f", epsilonT)} (Table 21.2.2 strain state, εty = fy/Es per 21.2.2.1), φMn = ${String.format("%.1f", phiMnFlexure)} kN.m against Mu = ${String.format("%.1f", designMoment)} kN.m",
                 if (chosenCount > 0) "Bars: $chosenCount x phi${chosenDia.toInt()} per rib = ${asProvided.toInt()} mm2 (req ${astRequired.toInt()})" else "Bars: none fit (see warnings)",
-                "Shear: Vc = 0.17 λ √f'c bw d = ${String.format("%.1f", vcRaw)} kN (ACI 318M-14 22.5.5.1 at Nu = 0, λ = 1.0), x1.1 joist factor (9.8.1.5) = ${String.format("%.1f", vcJoist)} kN, φ 0.75 (Table 21.2.1) → φVc = ${String.format("%.1f", phiVc)} kN against Vu = ${String.format("%.1f", designShear)} kN; √f'c capped at 8.3 MPa per 22.5.3.1 (the 22.5.3.2 minimum web reinforcement exception is not designed on this page)",
+                "Shear: Vc = 0.17 λ √f'c bw d = ${String.format("%.1f", vcRaw)} kN (ACI 318M-14 22.5.5.1 at Nu = 0, λ = 1.0), ${if (isGeometrySafe) "x1.1 joist factor (9.8.1.5)" else "no 1.1 joist factor: 9.8.1.5 does not reach a section outside the 9.8.1.2 to 9.8.1.4 limits (9.8.1.8)"} = ${String.format("%.1f", vcJoist)} kN, φ 0.75 (Table 21.2.1) → φVc = ${String.format("%.1f", phiVc)} kN against Vu = ${String.format("%.1f", designShear)} kN; √f'c capped at 8.3 MPa per 22.5.3.1 (the 22.5.3.2 minimum web reinforcement exception is not designed on this page)",
                 "Slab over ribs: designed to the 9.8.3 case (removable forms or fillers not meeting 9.8.2.1) — no filler-shell credit is taken and the filler type and strength are not inputs, so the 40 mm allowance of 9.8.2.1.1 for permanent burned clay or concrete tile fillers is not assumed; minimum ${String.format("%.1f", minTopping)} mm, provided ${toppingThickness.toInt()} mm",
                 "Scope: flexure (9.6.1.2 minimum steel, real bar selection inside the rib), one-way shear (22.5.5.1 at Nu = 0 with the 9.8.1.5 joist factor) and the 9.3.1.1 deemed-to-satisfy deflection. Bond, anchorage and detailing are outside this engine."
             ) + servNotes,

@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations.sbc
 
 import com.civileg.app.domain.entities.LoadCombination
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -24,6 +25,23 @@ class SBCBeamShearAxialTest {
             loadCombination = LoadCombination.DEAD_LIVE, grossAreaMm2 = 300.0 * 550.0
         )
         assertEquals(122.166, r.concreteShearCapacity, 0.01)
+    }
+
+    @Test
+    fun `stirrup yield strength is the 420 MPa row for deformed bars`() {
+        // 22.5.3.3 sends the limit to 20.2.2.4, and Table 20.2.2.4a has two rows under "Stirrups, ties, hoops".
+        // The 550 MPa row says "Not permitted" in its deformed-bar cell: it is the value for welded deformed
+        // wire reinforcement (A1064, A1022). A stirrup sized by bar diameter is a deformed bar and sits on the
+        // 420 MPa row. fcu 30 -> f'c 24, Vc = 0.17 sqrt(24) x 300 x 450 = 112.432 kN, phi Vc = 84.324 kN at
+        // phi 0.75. Vu 200 kN: Vs = (200 - 84.324)/0.75 = 154.235 kN, required = 154235/(420 x 450) x 1000 =
+        // 816.06 mm2/m.
+        val r = SBCBeam().calculateShearReinforcement(
+            fcu = 30.0, fy = 600.0, width = 300.0, effectiveDepth = 450.0,
+            designShear = 200.0, axialLoad = 0.0,
+            loadCombination = LoadCombination.DEAD_LIVE, grossAreaMm2 = 300.0 * 550.0
+        )
+        assertEquals(816.06, r.requiredShearReinforcement, 0.5)
+        assertTrue("the message must name the 420 MPa row: ${r.warnings}", r.warnings.any { it.contains("420 MPa") })
     }
 
     @Test

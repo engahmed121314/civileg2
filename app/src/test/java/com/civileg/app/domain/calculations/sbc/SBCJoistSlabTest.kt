@@ -182,6 +182,16 @@ class SBCJoistSlabTest {
     }
 
     @Test
+    fun `joist factor is not taken outside the 981 limits`() {
+        // 200 mm ribs at 1000 mm pitch are 800 mm clear, outside the 750 mm of 9.8.1.4, so 9.8.1.8 sends the
+        // section to slab-and-beam design and 9.8.1.5 does not reach it: the same section reports Vc without the
+        // 1.1, 30.231602 / 1.1 = 27.483274 kN, and the note records the factor it used.
+        val outOfLimits = design(ribWidth = 200.0, ribSpacing = 1000.0, designMoment = 30.0, designShear = 10.0)
+        assertEquals(30.231602 / 1.1, outOfLimits.shearCapacity, 1e-4)
+        assertTrue(outOfLimits.codeNotes.any { it.contains("joist factor=1.00") })
+    }
+
+    @Test
     fun `input guards reject zero negative and non finite values`() {
         expectGuard("fcu") { design(fcu = 0.0) }
         expectGuard("fcu") { design(fcu = Double.NaN) }
@@ -250,9 +260,11 @@ class SBCJoistSlabTest {
         val ecpWide = run(ecp, 950.0)
         assertTrue(sbcWide.warnings.any { it.contains("9.8.1.4") })
         assertFalse(sbcWide.isSafe)
-        // ACI wide case: clear spacing 800 mm > 750 mm, so the geometry check fails it; the shear row is still
-        // computed from the same section (bw 150, d 219) and reads 22.5706 kN.
-        assertEquals(22.570640, aciWide.shearCapacity, 1e-5)
+        // ACI wide case: clear spacing 800 mm > 750 mm, so the geometry check fails it and, per 9.8.1.8, the
+        // section is not joist construction, so the 9.8.1.5 1.1 factor does not reach it. Hand: Vc =
+        // 0.17 x sqrt(24) x 150 x 219 = 27.3584 kN, phi 0.75 gives 20.518763 kN without the factor (22.570640
+        // with it, which is what a joist section inside the 9.8.1.2 to 9.8.1.4 limits gets).
+        assertEquals(20.518763, aciWide.shearCapacity, 1e-5)
         assertTrue(aciWide.warnings.none { it.contains("NOT ASSESSED") })
         assertFalse(aciWide.isSafe)
         assertFalse(ecpWide.isSafe)

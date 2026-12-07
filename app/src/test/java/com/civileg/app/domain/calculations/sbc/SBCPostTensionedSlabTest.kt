@@ -22,8 +22,9 @@ class SBCPostTensionedSlabTest {
         tendon: TendonType = TendonType.BONDED,
         aps: Double? = 700.0,
         fpu: Double? = 1860.0,
+        fci: Double? = null,
         sup: SlabSupportConditions = supports()
-    ) = SlabType.PostTensioned(h, lx, ly, tendon, pe, e, sup, aps, fpu)
+    ) = SlabType.PostTensioned(h, lx, ly, tendon, pe, e, sup, aps, fpu, fci)
 
     private fun design(
         s: SlabType.PostTensioned,
@@ -86,13 +87,22 @@ class SBCPostTensionedSlabTest {
     }
 
     @Test
-    fun missingTendonArea_leavesUltimateFlexureNotAssessed_andDeflectionIncomplete() {
+    fun missingTendonArea_namesTheClauseAndTheMissingInput_andDeflectionNamesItsOwnClause() {
         val r = design(slab(aps = null, fpu = null))
-        assertTrue(r.flexureResult.missingInputWarnings.orEmpty().any { it.contains("20.3.2.3") })
-        assertTrue(r.flexureResult.missingInputWarnings.orEmpty().any { it.contains("NOT ASSESSED") })
+        val flexureMissing = r.flexureResult.missingInputWarnings.orEmpty()
+        assertTrue(flexureMissing.any { it.contains("20.3.2.3") })
+        // The clause, the condition it runs on, and the missing input - not a verdict word.
+        assertTrue(flexureMissing.any { it.contains("Aps") && it.contains("fpu") && it.contains("does not run here") })
+        assertTrue(flexureMissing.none { it.contains("NOT ASSESSED") })
         assertFalse(r.flexureResult.serviceabilityAssessed)
         assertFalse(r.deflectionCheck.message.startsWith("Deflection check exempt"))
-        assertTrue(r.deflectionCheck.message.contains("NOT ASSESSED"))
+        assertTrue(r.deflectionCheck.message.contains("24.2"))
+        assertTrue(r.deflectionCheck.message.contains("does not run on this page"))
+        assertTrue(r.deflectionCheck.message.contains("cracked section"))
+        assertFalse(r.deflectionCheck.message.contains("NOT ASSESSED"))
+        // 24.2 does not run on this page, so the check reports NOT_RUN and cannot read as a pass.
+        assertEquals(CheckState.NOT_RUN, r.deflectionCheck.state)
+        assertFalse(r.deflectionCheck.isSafe)
     }
 
     @Test
@@ -122,6 +132,36 @@ class SBCPostTensionedSlabTest {
         val r = design(slab(aps = 150.0, fpu = 1860.0, pe = 300.0))
         assertTrue(r.flexureResult.failedCheckReasons.orEmpty().any { it.contains("Ultimate flexure") })
         assertFalse(r.flexureResult.isSafe)
+    }
+
+    @Test
+    fun withoutTransferStrength_theCompressionLimitsDoNotRun_andTheLineSaysWhy() {
+        val r = design(slab(fci = null))
+        val missing = r.flexureResult.missingInputWarnings.orEmpty()
+        assertTrue("the line must name the table and the missing input: $missing",
+            missing.any { it.contains("Table 24.5.4.1") && it.contains("f'ci") })
+        assertFalse("no compression verdict may be issued without f'ci",
+            r.flexureResult.failedCheckReasons.orEmpty().any { it.contains("compression") })
+        assertTrue("the page must say the check does not run, in its own voice: $missing",
+            missing.any { it.contains("does not run here") })
+    }
+
+    @Test
+    fun withTransferStrength_theCompressionLimitsUseFci_notFc() {
+        // Midspan top fibre compression under total load is 4.08 MPa at the defaults. 0.60 f'ci is 3.6 MPa at
+        // f'ci = 6, so the check must fail there; at f'ci = 25 the limit is 15 MPa and it must pass. Applied to
+        // f'c = 35 the limit would be 21 MPa and the failing case would pass, which is the defect this pins.
+        val low = design(slab(fci = 6.0))
+        assertTrue(low.flexureResult.failedCheckReasons.orEmpty().any { it.contains("0.60 f'ci") })
+        assertFalse(low.flexureResult.isSafe)
+        val normal = design(slab(fci = 25.0))
+        assertFalse(normal.flexureResult.failedCheckReasons.orEmpty().any { it.contains("compression") })
+    }
+
+    @Test
+    fun transferStrengthAboveThe28DayStrength_isFlagged() {
+        val r = design(slab(fci = 45.0), fc = 35.0)
+        assertTrue(r.flexureResult.warnings.orEmpty().any { it.contains("above f'c") })
     }
 
     @Test

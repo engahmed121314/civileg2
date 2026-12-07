@@ -221,9 +221,11 @@ class SBCJoistSlab : HordiSlabDesign {
 
         // ── Shear Design (SBC 304 §22.5) ──
         // Vc = 0.17*sqrt(fc')*bw*d (22.5.6.1) x phi 0.75 (Table 21.2.1)
-        // SBC 304 §9.8.1.5: for joist construction Vc may be 1.1x the 22.5 value (flat,
-        // not the engine's invented spacing-gated interpolation, which had no code basis)
-        val joistShearFactor = 1.1
+        // SBC 304 §9.8.1.5: "Vc shall be permitted to be taken as 1.1 times the value calculated in 22.5." The
+        // allowance belongs to the joist construction 9.8.1 defines, so it is taken only where the 9.8.1.2 to
+        // 9.8.1.4 limits hold; 9.8.1.8 sends a section outside them to slab-and-beam design, where the 1.1 does
+        // not reach. Inside the limits the factor is flat (the old spacing-gated interpolation had no code basis).
+        val joistShearFactor = if (isGeometrySafe) 1.1 else 1.0
 
         val Vc = SBC_SHEAR_COEFF * sqrt(fc) * bw * d / 1000.0 * PHI_SHEAR * joistShearFactor
 
@@ -250,7 +252,7 @@ class SBCJoistSlab : HordiSlabDesign {
         // Named failures, from the same booleans that set assessedFailure below.
         val failedCheckReasons = buildList {
             if (!isGeometrySafe) add("Joist geometry outside the SBC 304 §9.8.1 limits (rib width, overall depth against 3.5 x width, clear spacing, slab over ribs)")
-            if (!isShearSafe) add("Design shear exceeds the concrete capacity, SBC 304 §22.5.6.1 with the §9.8.1.5 joist factor")
+            if (!isShearSafe) add("Design shear exceeds the concrete capacity, SBC 304 §22.5.6.1 with the §9.8.1.5 joist factor where the §9.8.1.2 to §9.8.1.4 limits hold")
             if (!isAdequatelyProvided) add("Provided reinforcement is below the required area, capped at 4 bars per rib")
             if (rho > rhoMax) add("Reinforcement ratio above the engine's ceiling (0.375 β1 f'c/fsd, which carries no numbered SBC clause)")
             if (serv.evaluated && !serv.safe) add("Deflection deemed-to-satisfy check failed, SBC 304 Table 9.3.1.1")
