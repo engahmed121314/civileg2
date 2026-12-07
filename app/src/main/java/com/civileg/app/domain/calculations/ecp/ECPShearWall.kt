@@ -46,6 +46,11 @@ class ECPShearWall : ShearWallDesign {
         private const val RHO_V_MIN = 0.0025   // min vertical reinforcement ratio
         private const val RHO_H_MIN = 0.0025   // min horizontal reinforcement ratio
 
+        // ECP 203-2025 4-2-2-1-6 item (هـ), printed page 4-23: "يجب ألا تؤخذ قيمة إجهاد الخضوع لصلب
+        // التسليح الجذعي أكبر من ٤٢٠ ن/مم2" - the yield stress of web reinforcement steel shall not be taken
+        // greater than 420 N/mm2. One value, with no bar-type condition in that item.
+        private const val FY_WEB_MAX = 420.0
+
         // Available bar diameters (mm)
         private val BAR_DIAMETERS = listOf(10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0, 28.0, 32.0)
         // Distributed bars >= 10 mm: ECP 203-2025 6-8-3-3-1 (b) and 6-8-3-3-2 (b)
@@ -146,7 +151,7 @@ class ECPShearWall : ShearWallDesign {
             // qu above 0.55 sqrt(fcu/gc): no steel can raise qumax past the Eq 6-65 cap, so the cap is the limit shown
             // (steel is not enlarged in that case, a minimum-steel qumax would wrongly suggest more steel helps).
             it.qumax = if (it.qu > it.cap) it.cap
-                else ECP2025WallShear.wallQumax(it.qc, it.muProv, input.fyv, GAMMA_S, input.fcu, GAMMA_C)
+                else ECP2025WallShear.wallQumax(it.qc, it.muProv, minOf(input.fyv, FY_WEB_MAX), GAMMA_S, input.fcu, GAMMA_C)
         }
         // shearOk follows the assessed check only: Eq 6-65 with the entered effective depth. No row ran, no pass.
         val shearOk = ws != null && ws.qu <= ws.qumax + 1e-9
@@ -426,7 +431,9 @@ class ECPShearWall : ShearWallDesign {
         val Lw = input.wallLength
         val bw = input.wallThickness
         val fcu = input.fcu
-        val fyv = input.fyv
+        // Capped at 420 N/mm2 for the shear steel only: ECP 203-2025 4-2-2-1-6 item (هـ), printed page 4-23.
+        // The flexural and vertical steel of the wall keep the entered fyv.
+        val fyv = minOf(input.fyv, FY_WEB_MAX)
         val Vu = input.shearForce       // kN
         val Nu = input.axialLoad         // kN (compression positive)
         val d = 0.8 * Lw
@@ -663,7 +670,7 @@ class ECPShearWall : ShearWallDesign {
         val ac = input.wallLength * input.wallThickness
         val qu = ECP2025WallShear.ductileDesignStress(input.shearForce, input.wallThickness, d)
         val qc = ECP2025WallShear.ductileConcreteStress(input.fcu, hw, input.wallLength, input.axialLoad * 1000.0, ac, GAMMA_C)
-        val muReq = ECP2025WallShear.requiredShearSteelRatio(qu, qc, input.fyv, GAMMA_S)
+        val muReq = ECP2025WallShear.requiredShearSteelRatio(qu, qc, minOf(input.fyv, FY_WEB_MAX), GAMMA_S)
         val cap = ECP2025WallShear.maxShearStress(input.fcu, GAMMA_C)
         return WallShearEval(qu, qc, ECP2025WallShear.alphaC(hw, input.wallLength), hw / input.wallLength, muReq, cap)
     }
