@@ -436,17 +436,3 @@ private fun interpolate(data: List<Pair<Float, Float>>, xRatio: Float): Float {
 private fun DrawScope.annotateValue(x: Float, y: Float, text: String, color: Color) {
     drawTextAnnotated(text, x, y, color, 14f, center = true)
 }
-
-private fun DrawScope.drawTextAnnotated(
-    text: String, x: Float, y: Float, color: Color, size: Float, center: Boolean = false
-) {
-    drawContext.canvas.nativeCanvas.apply {
-        val paint = android.graphics.Paint().apply {
-            this.color = color.toArgb()
-            this.textSize = size
-            isAntiAlias = true
-            textAlign = if (center) android.graphics.Paint.Align.CENTER else android.graphics.Paint.Align.LEFT
-        }
-        drawText(text, x, y, paint)
-    }
-}
