@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations.sbc
 
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.Warn
+import com.civileg.app.domain.calculations.fsT
 import com.civileg.app.domain.calculations.warn
 import com.civileg.app.domain.calculations.sbc.SBCSlabCommon.f
 import com.civileg.app.domain.calculations.slab.SbcSolidSlab
@@ -192,8 +193,17 @@ internal object SBCPostTensionedSlab {
             deflectionCheck = DeflectionCheckResult(
                 ratio = 0.0,
                 isSafe = true,
-                message = "NOT ASSESSED, deflection calculation (24.2) required; balanced load ${f(wBal, 2)} kN/m2, elastic camber ${f(camber, 2)} mm",
-                recommendation = "Calculate the deflection per 24.2 with the cracked section and the long-term multiplier"
+                message = fsT(
+                    "يلزم حساب الترخيم لهذا العنصر (SBC 304-CR-18 24.2)؛ الحمل المتوازن ${f(wBal, 2)} kN/m2، والتقوس المرن ${f(camber, 2)} mm",
+                    "Deflection by calculation is required for this member (SBC 304-CR-18 24.2); balanced load ${f(wBal, 2)} kN/m2, elastic camber ${f(camber, 2)} mm"
+                ),
+                recommendation = fsT(
+                    "احسب الترخيم وفق 24.2 على المقطع المتشقق ومعامل الزمن الطويل",
+                    "Calculate the deflection to 24.2 with the cracked section and the long-term multiplier"
+                ),
+                assessed = false,
+                notAssessedReason = "A post-tensioned member has no deemed-to-satisfy thickness in 24.2: the deflection has to be calculated with the cracked section and the long-term multiplier",
+                notAssessedReasonAr = "العنصر السابق الإجهاد ليس له سماكة مقبولة بالجدول في 24.2: يلزم حساب الترخيم على المقطع المتشقق ومعامل الزمن الطويل"
             ),
             punchingShearCheck = null,
             reinforcementLayout = ReinforcementLayout(

@@ -92,7 +92,8 @@ class SBCPostTensionedSlabTest {
         assertTrue(r.flexureResult.warningsEn.orEmpty().any { it.contains("NOT ASSESSED") })
         assertFalse(r.flexureResult.serviceabilityAssessed)
         assertFalse(r.deflectionCheck.message.startsWith("Deflection check exempt"))
-        assertTrue(r.deflectionCheck.message.contains("NOT ASSESSED"))
+        assertFalse(r.deflectionCheck.assessed)
+        assertTrue(r.deflectionCheck.notAssessedReason.orEmpty().contains("24.2"))
     }
 
     @Test

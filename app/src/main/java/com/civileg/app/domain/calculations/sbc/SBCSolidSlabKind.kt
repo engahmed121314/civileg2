@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations.sbc
 
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.Warn
+import com.civileg.app.domain.calculations.fsT
 import com.civileg.app.domain.calculations.warn
 import com.civileg.app.domain.calculations.sbc.SBCSlabCommon.f
 import com.civileg.app.domain.calculations.slab.SbcSolidSlab
@@ -99,8 +100,17 @@ internal object SBCSolidSlabKind {
             ),
             deflectionCheck = DeflectionCheckResult(
                 isSafe = true,
-                message = "NOT ASSESSED, deflection calculation (24.2) required; Table 7.3.1.1 minimum h = ${f(hMin, 0)} mm, provided ${f(h, 0)} mm",
-                recommendation = "Calculate the deflection per 24.2 or increase the thickness to ${f(hMin, 0)} mm"
+                message = fsT(
+                    "يلزم حساب الترخيم لهذا العنصر (SBC 304-CR-18 24.2)؛ جدول 7.3.1.1: أدنى h = ${f(hMin, 0)} mm، والمنفذ ${f(h, 0)} mm",
+                    "Deflection by calculation is required for this member (SBC 304-CR-18 24.2); Table 7.3.1.1 minimum h = ${f(hMin, 0)} mm, provided ${f(h, 0)} mm"
+                ),
+                recommendation = fsT(
+                    "احسب الترخيم وفق 24.2، أو زد السماكة إلى ${f(hMin, 0)} mm",
+                    "Calculate the deflection to 24.2, or increase the thickness to ${f(hMin, 0)} mm"
+                ),
+                assessed = false,
+                notAssessedReason = "Table 7.3.1.1 gives a minimum h of ${f(hMin, 0)} mm and the member is ${f(h, 0)} mm, so the thickness table does not cover it and the deflection has to be calculated to 24.2",
+                notAssessedReasonAr = "جدول 7.3.1.1 يعطي أدنى h = ${f(hMin, 0)} mm والعنصر ${f(h, 0)} mm، أي أن جدول السماكات لا يغطيه ويلزم حساب الترخيم وفق 24.2"
             ),
             punchingShearCheck = null,
             reinforcementLayout = ReinforcementLayout(
