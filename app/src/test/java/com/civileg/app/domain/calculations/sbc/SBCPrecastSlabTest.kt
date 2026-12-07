@@ -58,7 +58,7 @@ class SBCPrecastSlabTest {
     @Test
     fun deflection_isNeverAcceptedAsExempt() {
         val r = design(slab(h = 150.0, length = 8.0))
-        assertTrue(r.deflectionCheck.message.contains("NOT ASSESSED"))
+        assertTrue(r.deflectionCheck.message.contains("Deflection was not checked"))
         assertFalse(r.flexureResult.serviceabilityAssessed)
     }
 

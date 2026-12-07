@@ -62,7 +62,7 @@ class SBCCantileverSlabTest {
         assertFalse(short.flexureResult.isSafe)
         assertTrue(short.flexureResult.failedCheckReasons!!.any { it.contains("Anchorage") })
         val none = run(back = 0.0)
-        assertTrue(none.flexureResult.warningsEn.orEmpty().any { it.contains("Anchorage") && it.contains("NOT ASSESSED") })
+        assertTrue(none.flexureResult.warningsEn.orEmpty().any { it.contains("Anchorage") && it.contains("were not checked") })
         assertTrue(none.flexureResult.isSafe)
         // a longer back span can only help: it never turns a pass into a fail
         assertTrue(run(back = 6.0).flexureResult.isSafe)
@@ -80,7 +80,7 @@ class SBCCantileverSlabTest {
     fun thinCantilever_isNotAssessedForDeflection() {
         val r = run(h = 100.0, l = 2.5, dead = 2.4, live = 2.0)
         assertFalse(r.flexureResult.serviceabilityAssessed)
-        assertTrue(r.deflectionCheck.message.contains("NOT ASSESSED"))
+        assertTrue(r.deflectionCheck.message.contains("Deflection was not checked"))
         assertTrue(r.flexureResult.warningsEn.orEmpty().any { it.contains("Deflection") })
     }
 

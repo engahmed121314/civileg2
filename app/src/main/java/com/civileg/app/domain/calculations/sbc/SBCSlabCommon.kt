@@ -146,7 +146,7 @@ internal object SBCSlabCommon {
     fun deflectionResult(assessed: Boolean, h: Double, hMin: Double, text: String): DeflectionCheckResult = DeflectionCheckResult(
         ratio = if (hMin > 0.0) h / hMin else 0.0,
         isSafe = true,
-        message = (if (assessed) "Deflection check exempt: " else "NOT ASSESSED, deflection calculation (24.2) required: ") + text,
+        message = (if (assessed) "Deflection check exempt: " else "Deflection was not checked; 24.2 requires a calculation: ") + text,
         recommendation = if (assessed) "" else "Increase the thickness to at least ${f(hMin, 0)} mm or calculate the deflection per 24.2"
     )
 

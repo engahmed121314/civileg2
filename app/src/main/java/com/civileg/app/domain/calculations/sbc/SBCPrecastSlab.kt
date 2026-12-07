@@ -16,9 +16,9 @@ import kotlin.math.min
  *  - The plank is designed as a REINFORCED precast plank carrying the whole factored load: flexure with As,min and phi Mn, shear by 22.5.6.1. That design is complete
  *    on its own and is stated on the result. The entered prestress is NOT credited and NOT designed: crediting it needs Aps, fpu and f'ci, which the page does not ask for.
  *  - A cast-in-place topping is excluded from the resisting section (conservative) because composite action needs the interface horizontal shear check, which is not
- *    implemented. Reported as NOT ASSESSED with the reason.
+ *    implemented. Reported as not checked, with the reason.
  *  - Lifting and handling stresses (16.2.3, with the dynamic factors of the PCI Design Handbook), strand development (25.4.8.1), transfer stresses (24.5.3) and
- *    deflection (24.2) are NOT ASSESSED and the verdict stays incomplete.
+ *    deflection (24.2) are not checked and the verdict stays incomplete.
  */
 internal object SBCPrecastSlab {
     fun design(slab: SlabType.Precast, fc: Double, fy: Double, dead: Double, live: Double, combo: LoadCombination, cover: Double, specialInspection: Boolean = false): AdvancedSlabResult {
@@ -81,7 +81,7 @@ internal object SBCPrecastSlab {
             "Lifting and handling: the stresses at stripping and erection (16.2.3, with the PCI Design Handbook dynamic factors) are NOT ASSESSED; a precast plank can be governed by them")
         warn(warnings,
             "تماسك الأوتار (25.4.8.1) والإجهادات عند النقل (24.5.3) غير محسوبة: لا مساحة أوتار ولا مقاومة نقل مُدخلة",
-            "Strand development (25.4.8.1) and the stresses at transfer (24.5.3) are NOT ASSESSED: no strand data and no transfer strength are entered")
+            "Strand development (25.4.8.1) and the stresses at transfer (24.5.3) were not checked: no strand data and no transfer strength are entered")
 
         SBCSlabCommon.selfWeightWarning(dead, h + slab.toppingThickness)?.let { warnings.add(it) }
 

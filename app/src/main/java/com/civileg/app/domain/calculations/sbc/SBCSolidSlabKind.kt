@@ -19,7 +19,7 @@ import kotlin.math.min
  * ly > 2 lx is designed one-way, as the main page does. 8.10 direct design needs column-supported continuous panels, so a
  * simply supported solid slab is not routed there.
  *
- * Deflection stays NOT ASSESSED (24.2 not implemented) and the Table 7.3.1.1 minimum thickness is reported, not accepted.
+ * Deflection is not checked (24.2 not implemented) and the Table 7.3.1.1 minimum thickness is reported, not accepted.
  */
 internal object SBCSolidSlabKind {
     fun design(slab: SlabType.Solid, fc: Double, fy: Double, dead: Double, live: Double, combo: LoadCombination, cover: Double, specialInspection: Boolean = false): AdvancedSlabResult {
@@ -99,7 +99,7 @@ internal object SBCSolidSlabKind {
             ),
             deflectionCheck = DeflectionCheckResult(
                 isSafe = true,
-                message = "NOT ASSESSED, deflection calculation (24.2) required; Table 7.3.1.1 minimum h = ${f(hMin, 0)} mm, provided ${f(h, 0)} mm",
+                message = "Deflection was not checked; 24.2 requires a calculation. Table 7.3.1.1 minimum h = ${f(hMin, 0)} mm, provided ${f(h, 0)} mm",
                 recommendation = "Calculate the deflection per 24.2 or increase the thickness to ${f(hMin, 0)} mm"
             ),
             punchingShearCheck = null,
