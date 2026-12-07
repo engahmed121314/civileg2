@@ -7,7 +7,7 @@ import org.junit.Test
 
 /**
  * The 12 m stock rule: bars longer than the stock are cut into segments with code lap splices.
- * ECP 203-2025 4-2-5-4-4-1 (cube fcu, lap 1.3 x lb); SBC 304-CR-2018 Table 25.5.2.1 for f'c.
+ * ECP 203-2025 4-2-5-4-1 (cube fcu, lap 1.3 x lb); SBC 304-CR-2018 Table 25.5.2.1 for f'c.
  */
 class DetailingStockTest {
 
@@ -96,7 +96,7 @@ class DetailingStockTest {
         val (sp, warn) = ElementDxfDrawings.Detailing.ecpStockWire("ECP", "2", 13000.0, 40.0, 400.0, 30.0, false)
         // No lapped schedule for Ø40: the warning sends the fabricator to welded or mechanical splices.
         assertNull(sp)
-        assertTrue(warn!!.contains("4-2-5-4-4-1"))
+        assertTrue(warn!!.contains("4-2-5-4-1"))
         assertTrue(warn.contains("NOT COMPUTED"))
         assertTrue(warn.contains("MARK 2"))
         // Ø32 itself still laps: the limit is OVER 32 mm.
