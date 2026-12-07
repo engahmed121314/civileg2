@@ -15,7 +15,7 @@ import kotlin.math.*
  *
  * المراجع:
  * - ECP 203 البند 7-1 (الأساسات)
- * - ECP 203 البند 4-3-2 (قص الاختراق)
+ * - ECP 203 البند 4-2-2-3 (قص الاختراق)
  * - ECP 203 البند 4-2-1-2 (الحد الأدنى للتسليح)
  */
 class ECPFooting : FootingDesign {
@@ -285,7 +285,7 @@ class ECPFooting : FootingDesign {
         InputGuard.positive("effectiveDepth", effectiveDepth)
         InputGuard.positive("punchingShearForce", punchingShearForce)
 
-        // محيط الاختراق عند بعد d/2 من وجه العمود (ECP 203 البند 4-3-2)
+        // محيط الاختراق عند بعد d/2 من وجه العمود (ECP 203 البند 4-2-2-3)
         // bo = 2(c1 + c2) + 4d for interior column
         // For edge column: bo = (c1 + 2d) + 2(c2 + d)  — three-sided perimeter
         // For corner column: bo = 2(c1 + d) + 2(c2 + d) — but only 2 sides
@@ -802,7 +802,7 @@ class ECPFooting : FootingDesign {
 
     /**
      * Calculate punching shear critical perimeter for different column positions
-     * per ECP 203 §4-3-2
+     * per ECP 203 §4-2-2-3
      *
      * @param columnWidth column dimension c1 (mm)
      * @param columnDepth column dimension c2 (mm)
@@ -822,7 +822,7 @@ class ECPFooting : FootingDesign {
         InputGuard.positive("columnDepth", columnDepth)
         InputGuard.positive("effectiveDepth", effectiveDepth)
 
-        // ECP 203 §4-3-2: Critical section at d/2 from column face
+        // ECP 203 §4-2-2-3: Critical section at d/2 from column face
         val c1 = columnWidth
         val c2 = columnDepth
         val d = effectiveDepth

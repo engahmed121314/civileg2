@@ -22,7 +22,7 @@ import kotlin.math.*
  *
  * References:
  *  - ECP 203 (clause unverified) (Pile Foundations)
- *  - ECP 203 Clause 4-3-2 (Punching Shear)
+ *  - ECP 203 Clause 4-2-2-3 (Punching Shear)
  *  - Geotechnical methods (PILE-02): the design reference (clay/sand capacity); FHWA GEC-12 7.2.2
  *    (group), GEC-9 6.5 (lateral), GEC-10 10.3.5.3 (rock socket); settlement Eq 6.92/6.96
  */
