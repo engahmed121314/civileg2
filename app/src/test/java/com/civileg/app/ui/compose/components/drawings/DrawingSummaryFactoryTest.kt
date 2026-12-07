@@ -56,7 +56,7 @@ class DrawingSummaryFactoryTest {
         assertFalse(summary.isSafe)
         assertFalse(summary.listedChecksFailed)
         assertFalse(summary.codeAcceptanceComplete)
-        assertEquals("UNVERIFIED", summary.safetyLabel)
+        assertEquals("PRELIMINARY", summary.safetyLabel)
         assertTrue(summary.codeNotes.contains("Anchorage not verified"))
     }
 

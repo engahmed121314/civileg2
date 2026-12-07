@@ -200,7 +200,12 @@ class DrawingCoerceGuardTest {
                     columnWidth = 400.0, columnDepth = 400.0,
                     dropSizeX = 1800.0, dropSizeY = 1800.0, dropThickness = 100.0,
                     colTopRebar = rebar, colBotRebar = rebar,
-                    midTopRebar = rebar, midBotRebar = rebar
+                    midTopRebar = rebar, midBotRebar = rebar,
+                    colTopRebarY = rebar, colBotRebarY = rebar,
+                    midTopRebarY = rebar, midBotRebarY = rebar,
+                    punchingReinforcement = null,
+                    sheetStatus = SheetStatus.PASS,
+                    fcu = null, fy = null, cover = null
                 )
             }
             Box(Modifier.size(24.dp)) {
