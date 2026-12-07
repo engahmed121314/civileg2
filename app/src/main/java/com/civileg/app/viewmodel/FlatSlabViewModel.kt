@@ -21,6 +21,11 @@ class FlatSlabViewModel @Inject constructor(
     private val repository: DesignRepository
 ) : ViewModel() {
 
+    // The row this page wrote last. A recalculation hands it back so the repository replaces it instead of
+    // appending a second record; saveAsNew() clears it, the one way a second record is made for the same slab.
+    private var savedDesignId = 0L
+    fun saveAsNew() { savedDesignId = 0L }
+
     private val _result = MutableLiveData<FlatSlabResult?>()
     val result: LiveData<FlatSlabResult?> = _result
 
@@ -359,8 +364,10 @@ class FlatSlabViewModel @Inject constructor(
                 val kg = if (li != null && lastCode == DesignCode.ECP)
                     com.civileg.app.domain.calculations.utils.FlatSlabDetailing.scheduleSteelKg(res, li.lx, li.ly, li.clearCover, li.columnWidth, li.columnDepth, lapContext(li)) else null
                 val cost = BoqEstimator.flatSlabCost(res.concreteVolumePerPanel, kg, unitPriceConcrete, unitPriceSteel)
-                repository.saveFlatSlabDesign(projectId, name, res, lastCode.name, kg,
-                    if (cost != null) unitPriceConcrete else null, if (cost != null) unitPriceSteel else null, cost ?: 0.0)
+                val rows = repository.saveFlatSlabDesign(projectId, name, res, lastCode.name, kg,
+                    if (cost != null) unitPriceConcrete else null, if (cost != null) unitPriceSteel else null, cost ?: 0.0,
+                    id = savedDesignId)
+                savedDesignId = rows.designId
             } catch (e: Exception) {
                 _errorMessage.value = "Save failed / فشل الحفظ: ${e.message}"
             }
