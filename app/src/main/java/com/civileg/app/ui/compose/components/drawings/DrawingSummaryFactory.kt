@@ -80,7 +80,11 @@ fun slabDrawingSummary(result: CalculatorEngine.SlabResult): DrawingResultSummar
         designCodeLabel = result.code.version,
         // A pass with checks that the notes mark unverified or not assessed reads UNVERIFIED, as on the footing drawing.
         // Acceptance needs serviceability assessed (verdictComplete); a listed failure (isSafe false) still outranks it on the label.
-        codeAcceptanceComplete = result.verdictComplete && result.codeNotes.none { it.contains("NOT ASSESSED", ignoreCase = true) || it.contains("unverified", ignoreCase = true) },
+        // A note that says a check does not run is the same open item as the old wording: match both.
+        codeAcceptanceComplete = result.verdictComplete && result.codeNotes.none {
+            it.contains("NOT ASSESSED", ignoreCase = true) || it.contains("does not run", ignoreCase = true) ||
+                it.contains("unverified", ignoreCase = true)
+        },
         listedChecksFailed = !result.isSafe
     )
 
@@ -106,7 +110,9 @@ fun flatSlabDrawingSummary(
         },
         codeNotes = result.codeNotes,
         // The engine lists the clauses it did not assess; with any of them open the sheet must not read SAFE.
-        codeAcceptanceComplete = result.notAssessedReason == null && result.codeNotes.none { it.contains("NOT ASSESSED", ignoreCase = true) },
+        codeAcceptanceComplete = result.notAssessedReason == null && result.codeNotes.none {
+            it.contains("NOT ASSESSED", ignoreCase = true) || it.contains("does not run", ignoreCase = true)
+        },
         punchingShearRatio = if (result.punchingShearVc > 0.0) result.punchingShearVu / result.punchingShearVc else 0.0,
         deflectionRatio = if (result.allowableDeflection > 0.0) result.deflection / result.allowableDeflection else 0.0,
         designCodeLabel = if (designCode == com.civileg.app.domain.entities.DesignCode.ECP) "ECP 203-2025" else designCode.version

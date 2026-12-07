@@ -58,8 +58,12 @@ class ECPTank : TankDesign {
 
         private const val GAMMA_Q_WATER = 1.4 // ECP 203-2025 §3-2-1-1 Eq 3-3 note (printed 3-3): للسوائل المحصورة داخل عناصر محددة الأبعاد مثل الخزانات تُستبدل 1.60E بالقيمة 1.40E
 
-        /** الحد الأدنى لتسليح قطاعات الشد — ECP 203-2025 printed 6-61: 0.80% صلب طري / 0.40% عالي المقاومة */
-        internal fun minRhoTension(fy: Double): Double = if (fy <= 300.0) 0.008 else 0.004
+        /**
+         * الحد الأدنى لنسبة التسليح الرأسي للقطاع المعرَّض بالكامل لإجهادات شد —
+         * ECP 203-2025 الجدول 6-14: 0.80% للصلب الطري و0.45% للصلب عالي المقاومة.
+         * 0.40% هو حد القطاع المعرَّض بالكامل للضغط، وهو أيضاً الحد المطلق في نهاية البند، وليس قيمة حالة الشد.
+         */
+        internal fun minRhoTension(fy: Double): Double = if (fy <= 300.0) 0.008 else 0.0045
     }
 
     override fun calculateTank(
@@ -129,31 +133,31 @@ class ECPTank : TankDesign {
             val inHeight = hMax <= MAX_CANTILEVER_WALL_H + 1e-9
             safetyChecks.add(TankSafetyCheck(
                 "Cantilever Wall Scope (h <= 3.0 m)", hMax, MAX_CANTILEVER_WALL_H, "m", inHeight,
-                "NOT ASSESSED above 3.0 m: an open-top tank has no roof/top beam, only the cantilever wall (the tank design notes) is sourced",
+                "Above 3.0 m the open-top tank check does not run: an open-top tank has no roof or top beam, and only the cantilever wall is sourced (tank design notes)",
                 notAssessed = !inHeight
             ))
             val fyTabulated = betaCrTabulated(fy)
             safetyChecks.add(TankSafetyCheck(
                 "Crack-Control Table Grade (fy 240/350/420)", fy, 420.0, "N/mm2", fyTabulated,
-                "NOT ASSESSED for other grades: ECP 203-2025 Tables 4-14/4-15 exist for fy = 240, 350, 420 only; no interpolation; Section 3 needs fy <= 420",
+                "Other grades do not run: ECP 203-2025 Tables 4-14/4-15 are printed for fy = 240, 350 and 420 only, with no interpolation, and Section 3 needs fy <= 420",
                 notAssessed = !fyTabulated
             ))
             val elevated = type == TankType.RECTANGULAR_ELEVATED
             safetyChecks.add(TankSafetyCheck(
                 "Floor Model (floor on wall supports)", if (elevated) 1.0 else 0.0, 1.0, "-", elevated,
-                "NOT ASSESSED for floors on soil: only the floor slab on wall supports (the tank design notes) is sourced",
+                "Floors on soil do not run: only the floor slab carried on wall supports is sourced (tank design notes)",
                 notAssessed = !elevated
             ))
             if (elevated) safetyChecks.add(TankSafetyCheck(
                 "Floor Support Confirmation", if (floorSupportConfirmed) 1.0 else 0.0, 1.0, "-", floorSupportConfirmed,
-                "NOT ASSESSED until the designer confirms the floor is a slab carried on all four wall lines with equal fixity both ways (square plan: alpha = beta = 0.5)",
+                "The floor check runs only after the designer confirms the floor is a slab carried on all four wall lines with equal fixity both ways (square plan: alpha = beta = 0.5)",
                 notAssessed = !floorSupportConfirmed
             ))
             codeNotes.add("Exposure: water-retaining tank = Section 3 (ECP 203-2025 Table 4-11 item ج); seawater/aggressive exposure (Section 4) is not modelled")
         } else {
             safetyChecks.add(TankSafetyCheck(
                 "Circular Tank Method", 0.0, 1.0, "-", false,
-                "NOT ASSESSED: circular wall/base model (hoop M = γh³/15, H/12 thickness) has no printed source; factor 1.40 (Eq 3-3) and min steel (printed 6-61) are applied",
+                "Circular wall and base: the model (hoop M = γh³/15, H/12 thickness) has no printed source, so it does not run; factor 1.40 (Eq 3-3) and min steel (Table 6-14) are applied",
                 notAssessed = true
             ))
         }
@@ -195,7 +199,7 @@ class ECPTank : TankDesign {
             // Computed forces stay informational: the 1.25 acceptance limit has no printed source, so no pass/fail is claimed.
             safetyChecks.add(TankSafetyCheck(
                 "Uplift Safety Factor (informational)", upliftFS, 1.25, "-",
-                false, "NOT ASSESSED: weight/buoyancy ratio is computed (groundwater at the surface assumed); the 1.25 acceptance limit is an app value, not a code value",
+                false, "Weight/buoyancy: the ratio is computed (groundwater at the surface assumed) but no acceptance is issued, because the 1.25 limit is an app value, not a code value",
                 notAssessed = true
             ))
         }
@@ -396,7 +400,7 @@ class ECPTank : TankDesign {
         val isCrackSafe = steelStress <= fsAllowable
 
         codeNotes.add(CodeReference.ECP.TANK_HYDROSTATIC)
-        codeNotes.add("ECP 203-2025: hoop tension, loads per §3-2-1-1 Eq 3-3 note (printed 3-3); min steel printed 6-61; crack per Table 4-15 (printed 4-74)")
+        codeNotes.add("ECP 203-2025: hoop tension, loads per §3-2-1-1 Eq 3-3 note (printed 3-3); min steel Table 6-14; crack per Table 4-15")
         codeNotes.add("Max Hoop Tension T = γw×H×R = ${String.format("%.1f", maxHoopTension)} kN/m")
         codeNotes.add("Hoop: ${hoopBarsPerMeter}Ø${hoopBarDia.toInt()} @ ${hoopSpacing.toInt()}mm")
         codeNotes.add("Vertical: ${vertBarsPerMeter}Ø${vertBarDia.toInt()} @ ${vertSpacing.toInt()}mm")
@@ -466,10 +470,10 @@ class ECPTank : TankDesign {
         }
 
         var asRequired = Mu_Nmm / (fs * leverArm)
-        val asMin = minRhoTension(fy) * b * baseThickness  // ECP 203-2025 printed 6-61, gross area (same rule as the wall)
+        val asMin = minRhoTension(fy) * b * baseThickness  // ECP 203-2025 Table 6-14, gross area (same rule as the wall)
         if (asRequired < asMin) {
             asRequired = asMin
-            codeNotes.add("تم تطبيق التسليح الأدنى للقاعدة (ECP 203-2025 printed 6-61)")
+            codeNotes.add("تم تطبيق التسليح الأدنى للقاعدة (ECP 203-2025 الجدول 6-14 — حالة القطاع المعرَّض بالكامل لإجهادات شد: 0.80% للصلب الطري و0.45% للصلب عالي المقاومة)")
         }
 
         // اختيار التسليح

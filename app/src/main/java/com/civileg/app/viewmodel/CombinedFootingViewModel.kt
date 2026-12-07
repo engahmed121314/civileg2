@@ -243,7 +243,7 @@ class CombinedFootingViewModel @Inject constructor(
                         "Max Soil Pressure" to "${"%.1f".format(fr.maxSoilPressure)} kPa",
                         "Is Safe" to if (fr.isSafe) "YES" else "NO",
                         "Punching Col1" to when {
-                            !fr.punchingShearCheck.assessed -> "NOT ASSESSED"
+                            !fr.punchingShearCheck.assessed -> "NOT CHECKED: " + (fr.punchingShearCheck.notAssessedReason ?: "no punching check for this column")
                             fr.punchingShearCheck.isSafe -> "PASS"
                             else -> "FAIL"
                         },

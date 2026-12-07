@@ -530,7 +530,7 @@ internal class FlatSlab318Core(
             }
             pd.notes.forEach { codeNotes.add(fsT("الثقب: $it", "Punching: $it")) }
         } else {
-            codeNotes.add(String.format(fsT("الثقب عند عمود طرفي/ركني: NOT ASSESSED (غير مُقيَّم). اصطلاح إشارة نقل العزم غير محدد في نص SBC 304 المتاح (0.3 Mo بالقيمة المطلقة، مع Vu x g). للمعلومة فقط: Vu (المكافئ)=%.1f kN مقابل phi Vc (للخرسانة فقط)=%.1f kN، bo=%.0f mm، d=%.0f mm. إجهاد الأحمال الثقالية فقط %.2f MPa مقابل 0.66 sqrt(f'c) = %.2f MPa.", "Punching at an edge/corner column: NOT ASSESSED. The moment-transfer sign convention is not fixed in the supplied SBC 304 text (0.3 Mo taken in absolute value, plus Vu x g). Information only: Vu(equivalent)=%.1f kN vs phi Vc(concrete only)=%.1f kN, bo=%.0f mm, d=%.0f mm. Gravity-only stress %.2f MPa vs 0.66 sqrt(f'c) = %.2f MPa."),
+            codeNotes.add(String.format(fsT("الثقب عند عمود طرفي/ركني: لا يُنفَّذ. اصطلاح إشارة نقل العزم غير محدد في نص SBC 304 المتاح (0.3 Mo بالقيمة المطلقة، مع Vu x g). للمعلومة فقط: Vu (المكافئ)=%.1f kN مقابل phi Vc (للخرسانة فقط)=%.1f kN، bo=%.0f mm، d=%.0f mm. إجهاد الأحمال الثقالية فقط %.2f MPa مقابل 0.66 sqrt(f'c) = %.2f MPa.", "Punching at an edge/corner column: does not run. The moment-transfer sign convention is not fixed in the supplied SBC 304 text (0.3 Mo taken in absolute value, plus Vu x g). Information only: Vu(equivalent)=%.1f kN vs phi Vc(concrete only)=%.1f kN, bo=%.0f mm, d=%.0f mm. Gravity-only stress %.2f MPa vs 0.66 sqrt(f'c) = %.2f MPa."),
                 punchRes.vu, punchRes.vc, punchRes.bo, punchRes.d, gravityStress, 0.66 * min(sqrt(fc), 8.3)))
             if (punchCertainFail) warn(warnList, "فشل القص الثاقب عند العمود الطرفي/الركني: قص الأحمال الثقالية وحده يتجاوز 0.66 sqrt(f'c) (Table 22.6.6.2)", "Punching shear FAILED at the edge/corner column: gravity shear alone exceeds 0.66 sqrt(f'c) (Table 22.6.6.2)")
         }
@@ -549,7 +549,7 @@ internal class FlatSlab318Core(
                 if (!outerOk) warn(warnList, "فشل القص الثاقب خارج لوحة السقوط (22.6.4.1 b): كبّر لوحة السقوط أو زِد سماكة البلاطة", "Punching shear FAILED outside the drop panel (22.6.4.1 b): enlarge the drop or thicken the slab")
             } else {
                 outerAssessed = false
-                codeNotes.add(String.format(fsT("الثقب خارج لوحة السقوط عند عمود طرفي/ركني: NOT ASSESSED (غير مُقيَّم) للسبب نفسه (نقل العزم)؛ وتُؤخذ لوحة السقوط متطابقة مع حافة البلاطة. للمعلومة فقط: Vu=%.1f kN، phi Vc=%.1f kN، bo=%.0f mm.", "Punching outside the drop at an edge/corner column: NOT ASSESSED (same moment-transfer reason; the drop is also taken flush with the slab edge). Information only: Vu=%.1f kN, phi Vc=%.1f kN, bo=%.0f mm."),
+                codeNotes.add(String.format(fsT("الثقب خارج لوحة السقوط عند عمود طرفي/ركني: لا يُنفَّذ للسبب نفسه (نقل العزم)؛ وتُؤخذ لوحة السقوط متطابقة مع حافة البلاطة. للمعلومة فقط: Vu=%.1f kN، phi Vc=%.1f kN، bo=%.0f mm.", "Punching outside the drop at an edge/corner column: does not run for the same moment-transfer reason; the drop is also taken flush with the slab edge). Information only: Vu=%.1f kN, phi Vc=%.1f kN, bo=%.0f mm."),
                     od.result.vu, od.result.vc, od.result.bo))
             }
         }

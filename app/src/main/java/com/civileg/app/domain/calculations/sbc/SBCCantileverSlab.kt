@@ -69,8 +69,8 @@ internal object SBCCantileverSlab {
         val anchorage: String
         var embed = ldReq
         if (backSpanM <= 0.0) {
-            missing.add("Anchorage: no back span entered, so the straight development length ld = ${f(ldReq, 0)} mm (25.4.2.3) in the support is NOT ASSESSED")
-            anchorage = "NOT ASSESSED (back span 0): ld = ${f(ldReq, 0)} mm"
+            missing.add("Anchorage: no back span is entered, so the straight development length ld = ${f(ldReq, 0)} mm (25.4.2.3) cannot be compared with the embedment the support offers; enter the back span to run the check")
+            anchorage = "Not checked (back span 0): ld = ${f(ldReq, 0)} mm"
         } else if (ldReq > backMm + 1e-9) {
             failures.add("Anchorage: straight ld = ${f(ldReq, 0)} mm (25.4.2.3) exceeds the back span ${f(backMm, 0)} mm: lengthen the back span, use smaller bars or a standard hook")
             anchorage = "FAILS: ld ${f(ldReq, 0)} mm > back span ${f(backMm, 0)} mm"

@@ -116,7 +116,7 @@ object WaffleDxfDrawing {
             ex.addDimensionH(xx, xx + e, planTop + dimBand * 0.35, "e ${f0(e)}", "DIMENSIONS", dimBand * 0.25)
             ex.addDimensionH(xx + e, xx + e + bw, planTop + dimBand * 0.35, "${f0(bw)}", "DIMENSIONS", dimBand * 0.25)
         } else {
-            ex.addText(th, planY + ly / 2.0, "RIB AND VOID LAYOUT NOT ASSESSED FOR THIS CASE: NOT DRAWN", th, "TEXT")
+            ex.addText(th, planY + ly / 2.0, "RIB AND VOID LAYOUT NOT DRAWN: NO VOID LAYOUT WAS CALCULATED FOR THIS PANEL", th, "TEXT")
         }
         ex.addDimensionH(0.0, lx, planY - dimBand * 0.35, "Lx ${f0(lx)}", "DIMENSIONS", dimBand * 0.25)
         ex.addDimensionV(planY, planTop, lx + w * 0.02, "Ly ${f0(ly)}", "DIMENSIONS", w * 0.02)
@@ -144,7 +144,7 @@ object WaffleDxfDrawing {
             ex.addText(ox, baseY - th * 2.2, s.title, th * 0.8, "TEXT")
             val rib = s.rib
             if (rib == null) {
-                ex.addText(ox, baseY + depth * k * 0.5, "NOT ASSESSED", th * 0.8, "TEXT")
+                ex.addText(ox, baseY + depth * k * 0.5, "NO RIB DESIGN FOR THIS STRIP", th * 0.8, "TEXT")
             } else {
                 val dia = rib.flexureReinforcement.diameter
                 val rows = rib.rowsPerRow
@@ -180,7 +180,7 @@ object WaffleDxfDrawing {
                 else "${f0(rib.utilizationRatio * 100)}%" + if (shearDone) "" else " flexure only"
                 line("${s.title.substringBefore(" (")}: ${WaffleSlabDesign.ribBarText(rib)}")
                 line("  As ${f0(rib.flexureReinforcement.providedArea)} / ${f0(rib.flexureReinforcement.requiredArea)} mm2, d ${f1(rib.ribEffectiveDepthMm)} mm")
-                line("  ${if (shearDone) "shear Vu ${f1(rib.shearDemandKn)} / Vc ${f1(rib.shearReinforcement.concreteShearCapacity)} kN" else "shear NOT ASSESSED"}, $ratio")
+                line("  ${if (shearDone) "shear Vu ${f1(rib.shearDemandKn)} / Vc ${f1(rib.shearReinforcement.concreteShearCapacity)} kN" else "shear not computed for this strip"}, $ratio")
                 if (!bottomRowFits(bw, rib.flexureReinforcement.diameter, rib.rowsPerRow)) line("  BARS DO NOT FIT THE RIB WIDTH")
             }
         }

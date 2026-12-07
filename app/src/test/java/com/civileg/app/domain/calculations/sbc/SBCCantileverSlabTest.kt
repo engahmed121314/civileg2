@@ -62,7 +62,12 @@ class SBCCantileverSlabTest {
         assertFalse(short.flexureResult.isSafe)
         assertTrue(short.flexureResult.failedCheckReasons!!.any { it.contains("Anchorage") })
         val none = run(back = 0.0)
-        assertTrue(none.flexureResult.missingInputWarnings!!.any { it.contains("Anchorage") && it.contains("NOT ASSESSED") })
+        // The clause, the condition and the missing input, in place of a verdict word: no back span means the
+        // development length cannot be compared with the embedment the support offers.
+        assertTrue(none.flexureResult.missingInputWarnings!!.any {
+            it.contains("Anchorage") && it.contains("25.4.2.3") && it.contains("enter the back span")
+        })
+        assertTrue(none.flexureResult.missingInputWarnings!!.none { it.contains("NOT ASSESSED") })
         assertTrue(none.flexureResult.isSafe)
         // a longer back span can only help: it never turns a pass into a fail
         assertTrue(run(back = 6.0).flexureResult.isSafe)

@@ -304,7 +304,7 @@ class FlatSlabViewModel @Inject constructor(
                     // check now, so it no longer sets a reason; what remains is the empirical method not applying,
                     // which sets notAssessedReason on the result itself.
                     assessmentPending = res.notAssessedReason != null || !res.deflectionAssessed ||
-                        res.codeNotes.any { it.contains("NOT ASSESSED") },
+                        res.codeNotes.any { it.contains("NOT ASSESSED") || it.contains("does not run") || it.contains("لا يُنفَّذ") },
                     calculationSteps = res.calculationSteps,
                     bbsEntries = bbsEntries,
                     boqRows = boqRowsWithCost(res, input),
