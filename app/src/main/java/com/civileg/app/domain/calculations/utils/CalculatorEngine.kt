@@ -1546,9 +1546,12 @@ class CalculatorEngine @Inject constructor(
         // With no assessed axial capacity the ratio is taken as zero, the most conservative tabulated exponent (1.20);
         // ACI and SBC keep the flat 1.5 the check was written with, because neither print has been read to an
         // exponent table.
+        val axialRatioKnown = axialCapacity > 0.0
         val contourAlpha = if (domainCode == DesignCode.ECP)
-            com.civileg.app.domain.calculations.ecp.EcpColumnRules.alphaN(if (axialCapacity > 0.0) puDesign / axialCapacity else 0.0)
+            com.civileg.app.domain.calculations.ecp.EcpColumnRules.alphaN(if (axialRatioKnown) puDesign / axialCapacity else 0.0)
         else 1.5
+        // True where the ECP exponent is the table's floor because the ratio was not available, not because it was zero.
+        val contourAlphaAtFloor = domainCode == DesignCode.ECP && !axialRatioKnown
         val momentReview = ColumnMomentReview.assess(designMx,designMy,mxCapacity,myCapacity,contourAlpha)
         val biaxialUtilization = momentReview.utilization
         val momentSafe = momentReview.passed
@@ -1691,6 +1694,7 @@ class CalculatorEngine @Inject constructor(
             if (!placement.placed) add("Moment capacity is not computed at the real bar positions: ${placement.reason}")
             else if (!codeConfirmed) add(codeGateNote)
             if (!momentReview.assessed) add("No biaxial moment verdict is reported: the section has no computed moment capacity to compare the demand against.")
+            if (contourAlphaAtFloor) add("Biaxial contour: the axial ratio Pu/pu was not available because no axial capacity was derived for this column, so the exponent of ECP 203-2025 Eq 6-47 was taken at the Table 6-12-ج floor of 1.20. That is the conservative end, but it is a floor, not the value the table gives for this column's ratio.")
             if (!momentSafe) add("Biaxial moment demand exceeds the section capacity — increase the section or reinforcement")
             if (!ratioSafe) add(
                 if (specialMomentFrameColumn)
