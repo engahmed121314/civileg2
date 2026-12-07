@@ -1851,22 +1851,34 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
         return
     }
     result?.let { r ->
+        // A refused design renders the refusal sentence and no numbers. Zero is a number and an engineer
+        // reads it as computed, so a card reached by a refused result says why there is no result instead.
+        val refusal = r.flexureResult.missingInputWarnings?.firstOrNull()
         item { StatusBanner(isSafe = r.flexureResult.isSafe) }
         item {
             ResultCard("\u2066Flexure / \u2067الانحناء\u2069\u2069") {
-                ResultRow("As required", "%.0f mm²/m".format(r.flexureResult.requiredReinforcement), bold = true)
-                ResultRow("As provided", "%.0f mm²/m".format(r.flexureResult.providedReinforcement))
-                ResultRow("Bars", "Ø${r.flexureResult.barDiameter.toInt()} @ ${r.flexureResult.barSpacing.toInt()} mm")
-                ResultRow("Min thickness", "%.0f mm".format(r.flexureResult.minThickness))
-                ResultRow("Utilization", "%.2f".format(r.flexureResult.utilizationRatio))
+                if (refusal != null) {
+                    ResultRow("Design refused", refusal, bold = true)
+                } else {
+                    ResultRow("As required", "%.0f mm²/m".format(r.flexureResult.requiredReinforcement), bold = true)
+                    ResultRow("As provided", "%.0f mm²/m".format(r.flexureResult.providedReinforcement))
+                    ResultRow("Bars", if (r.flexureResult.barDiameter > 0.0) "Ø${r.flexureResult.barDiameter.toInt()} @ ${r.flexureResult.barSpacing.toInt()} mm" else "\u2066No bar layout - see the note / \u2067لا يوجد توزيع - راجع الملاحظات\u2069\u2069")
+                    ResultRow("Min thickness", "%.0f mm".format(r.flexureResult.minThickness))
+                    ResultRow("Utilization", "%.2f".format(r.flexureResult.utilizationRatio))
+                }
             }
         }
         item {
             ResultCard("\u2066Shear per metre strip / \u2067القص لكل متر عرض\u2069\u2069") {
-                ResultRow("Applied", "%.1f kN/m".format(r.shearCheck.appliedShear))
-                ResultRow("Capacity", "%.1f kN/m".format(r.shearCheck.shearCapacity), bold = true)
-                ResultRow("Utilization", "%.2f".format(r.shearCheck.utilizationRatio))
-                ResultRow("Check passed?", if (r.shearCheck.isSafe) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
+                val shearRefusal = refusal ?: r.shearCheck.notAssessedReason
+                if (refusal != null || !r.shearCheck.assessed) {
+                    ResultRow("Check not computed", shearRefusal ?: "\u2066The shear check did not run on this result / \u2067لم ينفذ فحص القص على هذه النتيجة\u2069\u2069", bold = true)
+                } else {
+                    ResultRow("Applied", "%.1f kN/m".format(r.shearCheck.appliedShear))
+                    ResultRow("Capacity", "%.1f kN/m".format(r.shearCheck.shearCapacity), bold = true)
+                    ResultRow("Utilization", "%.2f".format(r.shearCheck.utilizationRatio))
+                    ResultRow("Check passed?", if (r.shearCheck.isSafe) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
+                }
             }
         }
         r.postTensionCalculations?.takeIf { it.prestressForce > 0.0 }?.let { pt ->
@@ -1927,9 +1939,13 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
                 // A strip page has a span and a section but no panel width, so its quantities are per metre of
                 // width: the label says so rather than letting a per-metre number sit under a bare m3.
                 val perM = if (r.perMetreOfWidth) "/m of width" else ""
-                ResultRow("Concrete", "%.2f m³%s".format(r.concreteVolume, perM))
-                if (r.formworkArea > 0.0) ResultRow("Formwork", "%.1f m²%s".format(r.formworkArea, perM))
-                else ResultRow("Formwork", "NOT COMPUTED, see the notes")
+                if (refusal != null) {
+                    ResultRow("Design refused", refusal, bold = true)
+                } else {
+                    ResultRow("Concrete", "%.2f m³%s".format(r.concreteVolume, perM))
+                    if (r.formworkArea > 0.0) ResultRow("Formwork", "%.1f m²%s".format(r.formworkArea, perM))
+                    else ResultRow("Formwork", "NOT COMPUTED, see the notes")
+                }
             }
         }
         item { NotesCard(r.warnings, r.codeNotes) }
