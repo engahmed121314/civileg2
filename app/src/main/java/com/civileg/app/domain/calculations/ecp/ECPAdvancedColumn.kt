@@ -918,7 +918,7 @@ class ECPAdvancedColumn : ColumnDesign {
     }
 
     // ──────────────────────────────────────────────────────────────────────────────
-    // 4) تصنيف العمود: قصير أم طويل  —  ECP 203 البند 4-2-7
+    // 4) تصنيف العمود: قصير أم طويل  —  ECP 203-2025 6-4-4 / 6-4-5 (Tables 6-7 and 6-8)
     //    Short Column vs Long Column Classification
     // ──────────────────────────────────────────────────────────────────────────────
 
@@ -999,11 +999,24 @@ class ECPAdvancedColumn : ColumnDesign {
             shortColumnLimit,
             if (columnType is ColumnType.Circular) "دائري" else "مستطيل"
         ))
+        // The limit above is the braced-building one of Table 6-7 (lambda_t / lambda_b 15, lambda_D 12, lambda_i 50). This
+        // page takes no braced/unbraced input, so the braced limit is the app's assumption and not the clause's selection.
+        notes.add(
+            "حد العمود القصير المستخدم هو حد المبنى المقيد (الجدول 6-7): هذه الصفحة لا تأخذ مدخلاً للمبنى المقيد أو غير " +
+                "المقيد، فاختيار الحد المقيد افتراض من التطبيق وليس اختياراً من البند. " +
+                "The short-column limit used is the braced-building one of Table 6-7: this page takes no braced/unbraced " +
+                "input, so choosing the braced limit is the app's assumption, not the clause's selection."
+        )
 
         if (isShortColumn) {
-            notes.add("✅ العمود قصير (Short Column) — لا حاجة لتكبير العزم")
+            notes.add("✅ العمود قصير (Short Column) — لا حاجة للعزمة الإضافية / Short column: the additional moment of 6-4-5-2 does not apply")
         } else {
-            notes.add("⚠️ العمود طويل (Long Column) — يجب تطبيق البند 4-2-7 لتكبير العزم (P-Delta)")
+            notes.add(
+                "⚠️ العمود طويل (Long Column): نسبة النحافة أعلى من حد الجدول 6-7، فتُطبق طريقة العزمة الإضافية في البند " +
+                    "6-4-5-2 (الجدول 6-8 هو حدها الأعلى). " +
+                    "⚠️ Long column: lambda is above the Table 6-7 short-column limit, so the additional-moment method of " +
+                    "ECP 203-2025 6-4-5-2 applies, with Table 6-8 as its upper limit."
+            )
         }
 
         // ── Additional checks ──
