@@ -84,6 +84,20 @@ object BeamNoteArabic {
         if (text.startsWith("No uniform load to place the bends against")) {
             return "لا يوجد حمل منتظم تُوضع عليه التكسية."
         }
+        // The causes a NONE_POSSIBLE result names: each says what to change, so the card prints it in place of the
+        // generic rule line. The generic line stays as the fallback for a cause nobody has worded yet.
+        if (text.startsWith("Fewer than 3 bottom bars")) {
+            return "أقل من ثلاثة أسياخ سفلية: يبقى سيخان على الأقل مستقيمين ويبقى الثلث داخل المسند، فلا يوجد سيخ متاح للتكسيح."
+        }
+        if (text.startsWith("No bottom bar is free to bend")) {
+            return "لا يوجد سيخ سفلي متاح للتكسيح: الأسياخ الباقية كلها لازمة لعزم المقطع."
+        }
+        if (text.startsWith("Section too shallow for an inclined bar")) {
+            return "عمق المقطع لا يكفي لسيخ مائل: صافي الارتفاع بعد الغطاء والكانة أقل من قطر السيخ."
+        }
+        if (text.startsWith("No bar can be bent")) {
+            return "لا يمكن تكسيح أي سيخ: الأسياخ الباقية لا تتحمل العزم عند نقطة بداية الميل، أو أن الميل يتجاوز محور المسند."
+        }
 
         // ── Shear, ECP 203-2025 ──
         if (text.startsWith("Shear reinforcement at minimum per code")) {

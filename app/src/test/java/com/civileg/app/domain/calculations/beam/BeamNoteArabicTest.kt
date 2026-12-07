@@ -1,9 +1,12 @@
 package com.civileg.app.domain.calculations.beam
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 /**
  * The beam page shows Arabic, and each note names the clause it comes from.
@@ -111,5 +114,26 @@ class BeamNoteArabicTest {
         assertEquals("العزم — علوي", BeamNoteArabic.checkName("Flexure - Top"))
         assertEquals("سعة القص", BeamNoteArabic.checkName("Shear Capacity"))
         assertEquals("فحص الترخيم", BeamNoteArabic.checkName("Deflection Check"))
+    }
+
+    /**
+     * The card prints a NONE_POSSIBLE result's own cause, so every cause [BeamBentUpBars] can produce has to be
+     * worded. The reasons are read from the engine source rather than copied here, so a cause added to the engine
+     * cannot arrive unworded and print in English on an Arabic page.
+     */
+    @Test
+    fun `every no-bent-bar cause is worded`() {
+        val root = generateSequence(File(System.getProperty("user.dir"))) { it.parentFile }
+            .firstOrNull { File(it, "app/src/main/java").isDirectory }
+            ?: error("run from the repository: app/src/main/java not found above ${System.getProperty("user.dir")}")
+        val src = File(root, "app/src/main/java/com/civileg/app/domain/calculations/beam/BeamBentUpBars.kt").readText()
+        val reasons = Regex("Status\\.NONE_POSSIBLE,\\s*\"([^\"]+)\"")
+            .findAll(src).map { it.groupValues[1] }.toList()
+        assertTrue("no NONE_POSSIBLE reason found in BeamBentUpBars", reasons.isNotEmpty())
+        for (r in reasons) {
+            val ar = BeamNoteArabic.note(r)
+            assertNotNull("no Arabic for: " + r, ar)
+            assertNotEquals("still English: " + r, r, ar)
+        }
     }
 }

@@ -839,7 +839,9 @@ private fun BentUpRows(bent: com.civileg.app.domain.calculations.beam.BeamBentUp
             AppText(stringResource(R.string.beam_bent_stirrups_note), fontSize = AppFontSize.Tiny)
         }
         com.civileg.app.domain.calculations.beam.BeamBentUpBars.Status.NONE_POSSIBLE ->
-            AppText(stringResource(R.string.beam_bent_none), fontSize = AppFontSize.Small)
+            // The engine's own cause (bar count, bars the moment needs, section depth) says what to change; the
+            // generic rule line is the fallback for a cause nobody has worded yet.
+            AppText(BeamNoteArabic.note(bent.reason) ?: stringResource(R.string.beam_bent_none), fontSize = AppFontSize.Small)
         com.civileg.app.domain.calculations.beam.BeamBentUpBars.Status.NOT_APPLICABLE ->
             // The refusal is the engine's and per case: a cantilever and a hand-entered moment are refused for different reasons.
             AppText(BeamNoteArabic.note(bent.reason) ?: bent.reason, fontSize = AppFontSize.Small)
