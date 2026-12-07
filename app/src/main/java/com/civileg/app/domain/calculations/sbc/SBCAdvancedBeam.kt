@@ -1272,7 +1272,7 @@ class SBCAdvancedBeam {
         // تحقق من طول منطقة الحصر
         // SBC 304 §21.5.3: منطقة الحصر تمتد 2h من وجه الدعامة
         codeNotes.add("Confinement zone length: 2h = ${"%.0f".format(2 * (effectiveDepth + SBC_COVER_CORROSIVE))}mm from support face")
-        val barTermNote = if (smallestFlexuralBarDiaMm > 0.0) "6db=${"%.0f".format(6.0 * smallestFlexuralBarDiaMm)}" else "6db=n/a"
+        val barTermNote = if (smallestFlexuralBarDiaMm > 0.0) "6db=${"%.0f".format(6.0 * smallestFlexuralBarDiaMm)}" else "6db not applied, no flexural bar diameter supplied"
         codeNotes.add("Seismic stirrup: Ø${seismicStirrupDia.toInt()} @ ${finalSpacing.toInt()}mm c/c (limit ${"%.0f".format(seismicSpacing)}mm = least of d/4=${"%.0f".format(effectiveDepth / 4.0)} and $barTermNote; app cap 100 mm stands in for the 150 mm of 18.6.4.4(c))")
         codeNotes.add("SBC 304 §21.5.3: Hooks = 135° with 10db extension")
 
