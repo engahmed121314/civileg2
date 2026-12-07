@@ -44,12 +44,12 @@ data class ShearWallInput(
     val couplingBeamLength: Double = 0.0, // mm (for coupled walls)
     val couplingBeamHeight: Double = 0.0, // mm
     val couplingBeamClearSpan: Double = 0.0, // mm
-    /** Clear storey height hu (mm), ECP 203-2025 6-8-3-2. null = not entered (check not assessed). */
+    /** Clear storey height hu (mm), ECP 203-2025 6-8-3-2. null = not entered, and the checks that need it do not run. */
     val clearHeight: Double? = null,
-    /** Coupling-beam design shear (kN). null = not entered (coupling beam not assessed). */
+    /** Coupling-beam design shear (kN). null = not entered, so no coupling-beam check runs. */
     val couplingBeamShear: Double? = null,
     /** Effective depth d (mm) of the wall section for the shear stress qu = Q/(bw d), ECP 203-2025 Eq 4-24
-     *. The code gives no wall-specific d, so the user enters it. null = wall shear not assessed. */
+     *. The code gives no wall-specific d, so the user enters it. null = the wall shear check does not run. */
     val shearDepth: Double? = null
 )
 
@@ -77,8 +77,11 @@ data class ShearWallResult(
     val flexuralOk: Boolean,
     val momentCapacity: Double,            // kN.m
     val axialCapacity: Double,             // kN
-    val compressionDepth: Double,          // mm (a = 0.8c, NaN if flexure not assessed)
-    val neutralAxisDepth: Double = Double.NaN, // mm (c, NaN if flexure not assessed)
+    // Flexure: the depths are NaN when the flexure check did not run, because hu or the reinforcement the check needs was
+    // not entered. The reason is carried as a result in [unassessed] below, so nothing downstream has to test a number for
+    // NaN to learn that a check did not run.
+    val compressionDepth: Double,          // mm, a = 0.8c
+    val neutralAxisDepth: Double = Double.NaN, // mm, c
     val verticalReinforcement: RebarResult,
     val boundaryElementType: BoundaryElementType,
     val boundaryElementReinforcement: RebarResult?,

@@ -281,7 +281,8 @@ object FrameColumnDesigner {
         warnings += governing.warnings
         if (shearComputed && !shear.isSafe) warnings += "V = ${fmt(vuKn)} kN is outside the section's shear capacity"
         if (shearOnTensionPair) warnings += "The largest shear acts while the member is in net tension; the tension shear " +
-            "factor of Eq 4-32 is not implemented, so shear is not assessed for this member"
+            "factor of Eq 4-32 is not implemented, so no shear capacity is computed for this member and the shear check " +
+            "does not run"
         if (!steelOk) warnings += "Provided steel ${fmt(astProvided)} mm2 is outside the ${fmt(steelMin)} to ${fmt(steelMax)} mm2 limits"
         tensionPair?.let {
             warnings += "Combination ${it.combinationName} puts this member in net tension (N = +${fmt(it.axialKn)} kN); " +
