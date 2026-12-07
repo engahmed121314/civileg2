@@ -60,7 +60,7 @@ class ECPTank : TankDesign {
 
         /**
          * الحد الأدنى لنسبة التسليح الرأسي للقطاع المعرَّض بالكامل لإجهادات شد —
-         * ECP 203-2025 §6-2-5-6-1 مع الجدول 6-14: 0.80% للصلب الطري و0.45% للصلب عالي المقاومة.
+         * ECP 203-2025 الجدول 6-14: 0.80% للصلب الطري و0.45% للصلب عالي المقاومة.
          * 0.40% هو حد القطاع المعرَّض بالكامل للضغط، وهو أيضاً الحد المطلق في نهاية البند، وليس قيمة حالة الشد.
          */
         internal fun minRhoTension(fy: Double): Double = if (fy <= 300.0) 0.008 else 0.0045
@@ -157,7 +157,7 @@ class ECPTank : TankDesign {
         } else {
             safetyChecks.add(TankSafetyCheck(
                 "Circular Tank Method", 0.0, 1.0, "-", false,
-                "Circular wall and base: the model (hoop M = γh³/15, H/12 thickness) has no printed source, so it does not run; factor 1.40 (Eq 3-3) and min steel (printed 6-61) are applied",
+                "Circular wall and base: the model (hoop M = γh³/15, H/12 thickness) has no printed source, so it does not run; factor 1.40 (Eq 3-3) and min steel (Table 6-14) are applied",
                 notAssessed = true
             ))
         }
@@ -400,7 +400,7 @@ class ECPTank : TankDesign {
         val isCrackSafe = steelStress <= fsAllowable
 
         codeNotes.add(CodeReference.ECP.TANK_HYDROSTATIC)
-        codeNotes.add("ECP 203-2025: hoop tension, loads per §3-2-1-1 Eq 3-3 note (printed 3-3); min steel printed 6-61; crack per Table 4-15 (printed 4-74)")
+        codeNotes.add("ECP 203-2025: hoop tension, loads per §3-2-1-1 Eq 3-3 note (printed 3-3); min steel Table 6-14; crack per Table 4-15")
         codeNotes.add("Max Hoop Tension T = γw×H×R = ${String.format("%.1f", maxHoopTension)} kN/m")
         codeNotes.add("Hoop: ${hoopBarsPerMeter}Ø${hoopBarDia.toInt()} @ ${hoopSpacing.toInt()}mm")
         codeNotes.add("Vertical: ${vertBarsPerMeter}Ø${vertBarDia.toInt()} @ ${vertSpacing.toInt()}mm")
@@ -470,10 +470,10 @@ class ECPTank : TankDesign {
         }
 
         var asRequired = Mu_Nmm / (fs * leverArm)
-        val asMin = minRhoTension(fy) * b * baseThickness  // ECP 203-2025 §6-2-5-6-1 / Table 6-14, gross area (same rule as the wall)
+        val asMin = minRhoTension(fy) * b * baseThickness  // ECP 203-2025 Table 6-14, gross area (same rule as the wall)
         if (asRequired < asMin) {
             asRequired = asMin
-            codeNotes.add("تم تطبيق التسليح الأدنى للقاعدة (ECP 203-2025 §6-2-5-6-1 مع الجدول 6-14 — حالة القطاع المعرَّض بالكامل لإجهادات شد: 0.80% للصلب الطري و0.45% للصلب عالي المقاومة)")
+            codeNotes.add("تم تطبيق التسليح الأدنى للقاعدة (ECP 203-2025 الجدول 6-14 — حالة القطاع المعرَّض بالكامل لإجهادات شد: 0.80% للصلب الطري و0.45% للصلب عالي المقاومة)")
         }
 
         // اختيار التسليح
