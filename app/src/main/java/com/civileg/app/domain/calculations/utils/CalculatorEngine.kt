@@ -2350,7 +2350,7 @@ class CalculatorEngine @Inject constructor(
         )
     }
 
-    fun designSlab(lx: Double, ly: Double, deadLoad: Double, liveLoad: Double, fcu: Double, fy: Double, ts: Double, preferredDiameter: Int, code: DesignCode, type: SlabType = SlabType.SOLID, prestressForce: Double = 0.0, dropPanelThickness: Double = 0.0, columnSize: Double = 400.0, openingWidth: Double = 0.0, openingLength: Double = 0.0, ribWidth: Double = 100.0, ribSpacing: Double = 500.0, exposureClass: Int = 1, deflectionConditionsConfirmed: Boolean = false, unitPriceConcrete: Double? = null, unitPriceSteel: Double? = null, supportCondition: com.civileg.app.domain.calculations.base.SlabSupportCondition = com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED): SlabResult {
+    fun designSlab(lx: Double, ly: Double, deadLoad: Double, liveLoad: Double, fcu: Double, fy: Double, ts: Double, preferredDiameter: Int, code: DesignCode, type: SlabType = SlabType.SOLID, prestressForce: Double = 0.0, dropPanelThickness: Double = 0.0, columnSize: Double = 400.0, openingWidth: Double = 0.0, openingLength: Double = 0.0, ribWidth: Double = 100.0, ribSpacing: Double = 500.0, exposureClass: Int = 1, deflectionConditionsConfirmed: Boolean = false, hordiToppingMm: Double? = null, unitPriceConcrete: Double? = null, unitPriceSteel: Double? = null, supportCondition: com.civileg.app.domain.calculations.base.SlabSupportCondition = com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED): SlabResult {
         InputGuard.positive("lx", lx)
         InputGuard.positive("ly", ly)
         InputGuard.positive("fcu", fcu)
@@ -2385,15 +2385,19 @@ class CalculatorEngine @Inject constructor(
                 val muRib = wuRib * span.pow(2) / 8.0
                 val vuRib = wuRib * span / 2.0
                 
+                // The topping of a hollow-block slab is not collected on this page. When no caller supplies one,
+                // 50 mm is the app's assumption and the notes say exactly that; a caller that knows the topping
+                // passes it and the note stops calling it an assumption.
+                val hordiTopping = hordiToppingMm ?: ASSUMED_HORDI_TOPPING_MM
                 val res = hordiDesign.designHordiSlab(
                     fcu = fcu, fy = fy, ribWidth = ribWidth, ribSpacing = ribSpacing,
-                    totalThickness = ts, toppingThickness = 50.0, span = span * 1000.0,
+                    totalThickness = ts, toppingThickness = hordiTopping, span = span * 1000.0,
                     designMoment = muRib, designShear = vuRib, loadCombination = LoadCombination.DEAD_LIVE
                 )
                 
                 // Structured, topping-independent ECP geometry failures (clear width, rib width): real, not assumed.
-                val hordiGeometryFailed = domainCode == DesignCode.ECP && ribWidth > 0 && ribSpacing > 0 && ts > 50.0 &&
-                    com.civileg.app.domain.calculations.ecp.ECP2020JoistRules.geometry(ribWidth, ribSpacing, ts, 50.0)
+                val hordiGeometryFailed = domainCode == DesignCode.ECP && ribWidth > 0 && ribSpacing > 0 && ts > hordiTopping &&
+                    com.civileg.app.domain.calculations.ecp.ECP2020JoistRules.geometry(ribWidth, ribSpacing, ts, hordiTopping)
                         .take(2).any { !it.passed }
                 val concreteVol = lx * ly * ts / 1000.0
                 val steelW = res.providedReinforcement * lx * ly * 7850.0 / 1e6
@@ -2408,22 +2412,26 @@ class CalculatorEngine @Inject constructor(
                     concreteVolume = concreteVol, steelWeight = steelW, cost = costVal,
                     safetyChecks = listOf(DesignSafetyCheck("Engine aggregate verdict (flexure + shear + adoption + material)", res.requiredReinforcement, res.providedReinforcement, "mm²", res.isSafe)),
                     warnings = res.warnings + buildList {
-                        add("ASSUMED INPUT: topping thickness is fixed at 50 mm on this screen (not entered by the user). The result is not an engineering acceptance. Use the Hordi slab screen with the real topping.")
+                        if (hordiToppingMm == null) {
+                            add("سماكة الـ topping المستخدمة ${hordiTopping.toInt()} mm افتراض تطبيقي وليس اشتراطاً من الكود")
+                            add("ASSUMED INPUT: topping thickness is fixed at ${hordiTopping.toInt()} mm on this screen (not entered by the user). The result is not an engineering acceptance. Use the Hordi slab screen with the real topping.")
+                        }
                         val clearRibSpacing = ribSpacing - ribWidth
                         if (domainCode == DesignCode.ECP) {
                             // ECP 203-2025 6-2-2-1: the same rules the dedicated Hordi screen enforces.
-                            if (ribWidth > 0 && ribSpacing > 0 && ts > 50.0) {
-                                com.civileg.app.domain.calculations.ecp.ECP2020JoistRules.geometry(ribWidth, ribSpacing, ts, 50.0)
+                            if (ribWidth > 0 && ribSpacing > 0 && ts > hordiTopping) {
+                                com.civileg.app.domain.calculations.ecp.ECP2020JoistRules.geometry(ribWidth, ribSpacing, ts, hordiTopping)
                                     .filterNot { it.passed }
-                                    .forEach { add("${it.clause} NOT MET with the assumed 50 mm topping: ${it.requirement}") }
+                                    .forEach { add("${it.clause} NOT MET with the ${hordiTopping.toInt()} mm topping: ${it.requirement}") }
                             }
-                        } else if (clearRibSpacing / 12.0 > 50.0) add("The assumed 50 mm topping is below clear rib spacing/12 = ${"%.1f".format(clearRibSpacing / 12.0)} mm (SBC 304 9.8.2.1.1, applies only if permanent fillers are used; filler type not declared).")
+                        } else if (clearRibSpacing / 12.0 > hordiTopping) add("The ${hordiTopping.toInt()} mm topping is below clear rib spacing/12 = ${"%.1f".format(clearRibSpacing / 12.0)} mm (SBC 304 9.8.2.1.1, applies only if permanent fillers are used; filler type not declared).")
                     },
                     codeNotes = res.codeNotes,
                     bondClassAssessed = res.bondClassAssessed,
                     barBondClass = res.barBondClass,
-                    // Topping is assumed, so no qualification can be complete on this path.
-                    serviceabilityAssessed = false,
+                    // With the topping assumed, no qualification can be complete on this path; a caller that
+                    // supplies the topping leaves the engine's own answer standing.
+                    serviceabilityAssessed = if (hordiToppingMm == null) false else res.serviceabilityAssessed,
                     assessedFailure = if (hordiGeometryFailed) true else res.assessedFailure
                 )
             }
@@ -4175,6 +4183,11 @@ class CalculatorEngine @Inject constructor(
         val domainCode = code
         val engine = CalculationFactory.getWaffleSlabDesign(domainCode)
         return engine.design(input)
+    }
+
+    private companion object {
+        /** Topping used for a hollow-block slab when no caller supplies one: the app's assumption, not a code value. */
+        const val ASSUMED_HORDI_TOPPING_MM = 50.0
     }
 
     private fun t(ar: String, en: String): String = if (LocaleHelper.isArabic()) ar else en

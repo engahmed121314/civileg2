@@ -439,7 +439,10 @@ class ACIAdvancedSlab {
         val span = slab.span / 1000.0              // م - البحر
         val bw = slab.ribWidth                      // مم - عرض الكمريتة
         val totalH = slab.totalThickness            // مم - السمك الكلي
-        val toppingH = totalH - slab.blockHeight.coerceAtMost(slab.blockHeight)  // تقريبي
+        // The topping is what sits above the block and the web is the block depth, the same section
+        // ECPAdvancedSlab and SBCAdvancedSlab take. This read blockHeight.coerceAtMost(blockHeight), which is
+        // blockHeight, and called the result approximate; the section is exact, not approximate.
+        val toppingH = totalH - slab.blockHeight
 
         codeNotes.add("=== ACI 7.6: One-Way Ribbed / Hordi Slab ===")
         codeNotes.add(String.format("Span=%.2f m, Rib spacing=%.0f mm c/c, bw=%.0f mm", span, slab.ribSpacing, bw))
