@@ -3322,6 +3322,7 @@
     <string name="beam_bent_anchorage_format">%1$d مم</string>
     <string name="beam_bent_stirrups_note">لا تُخفَّض الكانات بسبب الحديد المكسح. الزاوية (45°) اختيار التطبيق، والكود يسمح بـ 30° أو أكثر.</string>
     <string name="beam_bent_none">لا يُكسَّح أي سيخ: وفق الكود لا يوجد سيخ سفلي متاح للتكسيح (يبقى الثلث وسيخان على الأقل مستقيمين، ويجب أن يتحمل الباقي العزم، والمسافة لا تزيد على d).</string>
+    <string name="beam_calc_steps">خطوات حساب الكمرة</string>
     <string name="beam_bent_not_applicable">يُحدَّد الحديد المكسح للكمرة البسيطة الارتكاز تحت حمل منتظم فقط.</string>
     <string name="column_view_all">الكل</string>
     <string name="column_view_side">منظور</string>
