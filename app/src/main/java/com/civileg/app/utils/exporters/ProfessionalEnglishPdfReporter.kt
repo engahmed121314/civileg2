@@ -355,7 +355,47 @@ object ProfessionalEnglishPdfReporter {
         document.add(Paragraph(" "))  // spacing
     }
 
-    private fun getDefaultCalculationSteps(reportType: ReportType, designCode: String): List<CalculationStep> {
+    /**
+     * The default methodology steps, with the factored-load row set from the code this report is for. That row used to
+     * print 1.4D+1.6L under a "<code> Load Factors" heading whatever the code was, so an SBC or ACI report stated
+     * another code's factors as the basis of a number the engine had computed correctly.
+     */
+    private fun getDefaultCalculationSteps(reportType: ReportType, designCode: String): List<CalculationStep> =
+        loadCombinationSteps(defaultStepsFor(reportType, designCode), designCode, reportType)
+
+    private fun loadCombinationSteps(
+        steps: List<CalculationStep>, designCode: String, reportType: ReportType
+    ): List<CalculationStep> {
+        val index = steps.indexOfFirst {
+            it.description.contains("Load Combination") || it.description.contains("Factored Load")
+        }
+        if (index < 0) return steps
+        val row = factoredLoadRow(designCode, reportType) ?: return steps
+            .filterIndexed { i, _ -> i != index }
+            .mapIndexed { i, step -> step.copy(stepNumber = i + 1) }
+        return steps.mapIndexed { i, step -> if (i == index) step.copy(equation = row) else step }
+    }
+
+    /**
+     * The dead and live factors of the code this report is for, as the engine applies them: ECP 1.4D + 1.6L, ACI
+     * 1.2D + 1.6L, SBC Table 5.3.1 equation (5.3.1b) 1.4D + 1.7L. Null when the report names none of the three, so
+     * the row is dropped rather than filled with another code's factors.
+     */
+    private fun factoredLoadRow(designCode: String, reportType: ReportType): String? {
+        val unit = when (reportType) {
+            ReportType.SLAB -> " (kN/m^2)"
+            ReportType.STAIR -> " (typical LL = 2-4 kN/m^2)"
+            else -> ""
+        }
+        return when {
+            designCode.contains("SBC", ignoreCase = true) -> "Wu = 1.4*DL + 1.7*LL$unit (SBC load combination 5.3.1(b))"
+            designCode.contains("ACI", ignoreCase = true) -> "Wu = 1.2*DL + 1.6*LL$unit (ACI dead and live factors)"
+            designCode.contains("ECP", ignoreCase = true) -> "Wu = 1.4*DL + 1.6*LL$unit (ECP dead and live factors)"
+            else -> null
+        }
+    }
+
+    private fun defaultStepsFor(reportType: ReportType, designCode: String): List<CalculationStep> {
         return when (reportType) {
             ReportType.BEAM -> listOf(
                 CalculationStep(1, "Load Combination",
