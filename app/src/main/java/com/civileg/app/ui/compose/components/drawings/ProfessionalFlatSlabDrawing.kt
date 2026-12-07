@@ -619,7 +619,7 @@ private fun DrawScope.drawFlatSlabPlanView(
     // callouts above it, and a local cannot be read before it is declared. The ring itself is drawn above.
     if (studs != null && studs.bars > 0 && studs.diameter > 0 && studs.spacing > 0) {
         drawTextAnnotated(
-            String.format(java.util.Locale.US, "STUDS (SCHEMATIC): %d bars phi %.0f @ %.0f", studs.bars, studs.diameter, studs.spacing),
+            String.format(java.util.Locale.US, "STUDS (SCHEMATIC): %d bars phi %d @ %d", studs.bars, studs.diameter, studs.spacing),
             panelX + 8f, panelY + panelH - 10f - (yTags.size + 1) * tagLineH,
             shearPerimColor, tagSz, center = false, bold = true
         )
