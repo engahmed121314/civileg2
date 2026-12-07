@@ -274,6 +274,28 @@ fun ColumnScreen(
                         }
                     }
                 }
+                // The footing at the base: three of his own numbers, blank until he enters them. The page prints them
+                // back in the report's inputs section and derives nothing from them. The base moment is his as well: the
+                // Mx and My entered above, which the footing is designed on. No moment is inferred from the footing and
+                // the base is not taken as fixed.
+                item {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            AppText(stringResource(R.string.column_footing_title), style = MaterialTheme.typography.labelLarge)
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                ValidatedNumberField(form, "footingLength", uiState.footingLengthMm, stringResource(R.string.column_footing_length), { form.clear("footingLength"); viewModel.updateInputs(footingLengthMm = it) }, Modifier.weight(1f))
+                                ValidatedNumberField(form, "footingWidth", uiState.footingWidthMm, stringResource(R.string.column_footing_width), { form.clear("footingWidth"); viewModel.updateInputs(footingWidthMm = it) }, Modifier.weight(1f))
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                ValidatedNumberField(form, "footingThickness", uiState.footingThicknessMm, stringResource(R.string.column_footing_thickness), { form.clear("footingThickness"); viewModel.updateInputs(footingThicknessMm = it) }, Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
             }
 
             item {

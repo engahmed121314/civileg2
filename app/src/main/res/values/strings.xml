@@ -2663,6 +2663,10 @@
     <string name="column_inclination_label">Inclination from vertical (deg)</string>
     <string name="column_horizontal_load_label">Horizontal force at the top (kN)</string>
     <string name="column_lean_label">Leans against the frame\'s horizontal direction</string>
+    <string name="column_footing_title">Footing at the base</string>
+    <string name="column_footing_length">Footing plan length (mm)</string>
+    <string name="column_footing_width">Footing plan width (mm)</string>
+    <string name="column_footing_thickness">Footing thickness (mm)</string>
     <string name="column_lean_sub">Off: the top moves in the horizontal direction. On: against it. It changes the sign of the shear from the vertical load.</string>
     <string name="column_assumptions_title">Inclined column assumptions</string>
     <string name="column_assumption_1">The code has no clause for an inclined column. Chapter 6 covers the vertical column (6-4-4, 6-4-5, 6-4-5-1) and never mentions an inclined axis. Everything below this line is a reading, not the code\'s text.</string>

@@ -60,6 +60,15 @@ data class ColumnUiState(
      * H·cos(theta) into the section shear and s·H·sin(theta) off the axial force. "0" leaves the design as it was.
      */
     val horizontalKn: String = "0",
+    /**
+     * Footing at the base of the member, mm: plan length, plan width and thickness. Blank means the page has not been
+     * told, and nothing is assumed in its place. The footing derives no moment here either: the base moment is the Mx
+     * and My he enters above, factored from the dead and live moment fields, and the footing is designed on those.
+     * Nothing infers a moment from the footing and nothing takes the base as fixed.
+     */
+    val footingLengthMm: String = "",
+    val footingWidthMm: String = "",
+    val footingThicknessMm: String = "",
     val isCircular: Boolean = false,              // FIX: support circular columns
     val connectedSlab: String = "SOLID",          // FIX: slab type for K-factor
     val hasCap: Boolean = false,                  // FIX: column capital
@@ -104,6 +113,8 @@ data class ColumnCalcSnapshot(
     val inclinationDeg: Double, val leanAgainstH: Boolean,
     /** Horizontal force at the top the result was computed with, kN. */
     val horizontalKn: Double = 0.0,
+    /** Footing at the base as entered, mm; null when the page was not told. Carried so exports and save print his numbers. */
+    val footingLengthMm: Double? = null, val footingWidthMm: Double? = null, val footingThicknessMm: Double? = null,
     val connectedSlab: String, val hasCap: Boolean,
     val designCode: DesignCode, val loadCombination: LoadCombination,
     /** Pu sent to the engine = gammaD x D + gammaL x L, the factors of the selected code and combination. */
@@ -158,13 +169,17 @@ class ColumnViewModel @Inject constructor(
         manualNumBars: String? = null,
         inclinationDeg: String? = null,
         leanAgainstH: Boolean? = null,
-        horizontalKn: String? = null
+        horizontalKn: String? = null,
+        footingLengthMm: String? = null,
+        footingWidthMm: String? = null,
+        footingThicknessMm: String? = null
     ) {
         // Rebar-card edits (manualNumBars / preferredDiameter) keep the shown result until the
         // "update rebar" action; every other edit makes the old result stale.
         val invalidates = width != null || depth != null || height != null || fcu != null || fy != null ||
             deadLoad != null || liveLoad != null || mxD != null || mxL != null || myD != null || myL != null || isSeismic != null || isCircular != null ||
-            connectedSlab != null || hasCap != null || inclinationDeg != null || leanAgainstH != null || horizontalKn != null
+            connectedSlab != null || hasCap != null || inclinationDeg != null || leanAgainstH != null || horizontalKn != null ||
+            footingLengthMm != null || footingWidthMm != null || footingThicknessMm != null
         _uiState.update { state ->
             val newManualNumBars = manualNumBars ?: state.manualNumBars
             val newPreferredDiameter = preferredDiameter ?: state.preferredDiameter
@@ -191,6 +206,9 @@ class ColumnViewModel @Inject constructor(
                 inclinationDeg = inclinationDeg ?: state.inclinationDeg,
                 leanAgainstH = leanAgainstH ?: state.leanAgainstH,
                 horizontalKn = horizontalKn ?: state.horizontalKn,
+                footingLengthMm = footingLengthMm ?: state.footingLengthMm,
+                footingWidthMm = footingWidthMm ?: state.footingWidthMm,
+                footingThicknessMm = footingThicknessMm ?: state.footingThicknessMm,
                 preferredDiameter = newPreferredDiameter,
                 manualNumBars = newManualNumBars,
                 autoOptimize = if (shouldDisableAuto) false else state.autoOptimize,
@@ -320,6 +338,9 @@ class ColumnViewModel @Inject constructor(
             bracing = state.bracing, endCondition = state.endCondition,
             inclinationDeg = inclinationDegVal, leanAgainstH = state.leanAgainstH,
             horizontalKn = horizontalKnVal,
+            footingLengthMm = state.footingLengthMm.toDoubleOrNull(),
+            footingWidthMm = state.footingWidthMm.toDoubleOrNull(),
+            footingThicknessMm = state.footingThicknessMm.toDoubleOrNull(),
             connectedSlab = state.connectedSlab, hasCap = state.hasCap,
             designCode = state.designCode, loadCombination = state.loadCombination,
             gammaD = gammaD, gammaL = gammaL, adjustedPu = adjustedPu,
@@ -648,6 +669,13 @@ class ColumnViewModel @Inject constructor(
                         else -> "Selected combination of the code: U = ${snap.gammaD} D + ${snap.gammaL} L"
                     }
                 )
+                // The footing at the base, printed only when he entered it: his numbers, in the inputs section of the
+                // report beside the member's own dimensions. No capacity and no base moment is derived from them here.
+                if (snap.footingLengthMm != null || snap.footingWidthMm != null || snap.footingThicknessMm != null) {
+                    inputsMap["Footing plan length"] = snap.footingLengthMm?.let { String.format("%.0f mm", it) } ?: ""
+                    inputsMap["Footing plan width"] = snap.footingWidthMm?.let { String.format("%.0f mm", it) } ?: ""
+                    inputsMap["Footing thickness"] = snap.footingThicknessMm?.let { String.format("%.0f mm", it) } ?: ""
+                }
                 val out = com.civileg.app.domain.calculations.column.ColumnOutputModel.from(res)
                 // The shear row says which of the two it is: designed to 4-2-2-1, or reported and not designed. A number
                 // printed without that word reads as a designed section, which is the failure this row exists to prevent.
