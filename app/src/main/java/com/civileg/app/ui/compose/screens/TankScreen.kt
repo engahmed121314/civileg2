@@ -752,21 +752,18 @@ private fun ResultRow(label: String, value: String) {
 /** The shape of a tank type, for the shape chips. */
 internal fun isCircularTank(type: CalculatorEngine.TankType): Boolean =
     type == CalculatorEngine.TankType.CIRCULAR_GROUND ||
-        type == CalculatorEngine.TankType.CIRCULAR_UNDERGROUND ||
-        type == CalculatorEngine.TankType.CIRCULAR_ELEVATED
+        type == CalculatorEngine.TankType.CIRCULAR_UNDERGROUND
 
 /** The same tank on the ground: the underground switch going off must not change the shape the user chose. */
 internal fun groundTypeOf(type: CalculatorEngine.TankType): CalculatorEngine.TankType = when (type) {
     CalculatorEngine.TankType.CIRCULAR_GROUND,
-    CalculatorEngine.TankType.CIRCULAR_UNDERGROUND,
-    CalculatorEngine.TankType.CIRCULAR_ELEVATED -> CalculatorEngine.TankType.CIRCULAR_GROUND
+    CalculatorEngine.TankType.CIRCULAR_UNDERGROUND -> CalculatorEngine.TankType.CIRCULAR_GROUND
     else -> CalculatorEngine.TankType.RECTANGULAR_GROUND
 }
 
 /** The same tank underground: the switch going on must not change the shape the user chose. */
 internal fun undergroundTypeOf(type: CalculatorEngine.TankType): CalculatorEngine.TankType = when (type) {
     CalculatorEngine.TankType.CIRCULAR_GROUND,
-    CalculatorEngine.TankType.CIRCULAR_UNDERGROUND,
-    CalculatorEngine.TankType.CIRCULAR_ELEVATED -> CalculatorEngine.TankType.CIRCULAR_UNDERGROUND
+    CalculatorEngine.TankType.CIRCULAR_UNDERGROUND -> CalculatorEngine.TankType.CIRCULAR_UNDERGROUND
     else -> CalculatorEngine.TankType.UNDERGROUND
 }

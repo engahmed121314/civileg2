@@ -88,7 +88,7 @@ class ACITank : TankDesign {
 
         // 4. نوع الخزان
         val isCircular = type in listOf(TankType.CIRCULAR, TankType.CIRCULAR_GROUND,
-            TankType.CIRCULAR_ELEVATED, TankType.CIRCULAR_UNDERGROUND)
+            TankType.CIRCULAR_UNDERGROUND)
         val isUnderground = type in listOf(TankType.RECTANGULAR_UNDERGROUND, TankType.CIRCULAR_UNDERGROUND)
 
         // 5. تصميم الجدران
@@ -155,8 +155,6 @@ class ACITank : TankDesign {
             structuralSystem = when (type) {
                 TankType.RECTANGULAR_GROUND -> "ACI 318-14: Ground Rectangular - Cantilever Wall"
                 TankType.CIRCULAR_GROUND -> "ACI 318-14: Ground Circular - Hoop Tension"
-                TankType.RECTANGULAR_ELEVATED -> "ACI 318-14: Elevated Rectangular - Cantilever"
-                TankType.CIRCULAR_ELEVATED -> "ACI 318-14: Elevated Circular - Hoop Tension"
                 TankType.RECTANGULAR_UNDERGROUND -> "ACI 318-14: Underground Rectangular"
                 TankType.CIRCULAR_UNDERGROUND -> "ACI 318-14: Underground Circular"
                 TankType.RECTANGULAR -> "ACI 318-14: Rectangular Tank - Cantilever"
