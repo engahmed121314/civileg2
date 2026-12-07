@@ -1029,6 +1029,23 @@ class CalculatorEngine @Inject constructor(
         InputGuard.nonNegative("liveLoad", inputs.liveLoad)
         InputGuard.nonNegative("purlinSpacing", inputs.purlinSpacing)
 
+        // Dead and live factors by code. ECP uses 1.4D + 1.6L and ACI 1.2D + 1.6L. SBC Table 5.3.1 gives
+        // 1.4D + 1.7L as equation (5.3.1b); 1.2D + 1.6L is footnote 1's exception, and that footnote permits it
+        // only where a special inspection professional is employed and approved by the authority having
+        // jurisdiction. This page has no input for that condition, so the exception is not offered and SBC is
+        // factored 1.4D + 1.7L always. Before this the frame was factored 1.2D + 1.6L whatever code was selected,
+        // and nothing on the page said so.
+        val (gammaD, gammaL) = when (inputs.code) {
+            DesignCode.ECP -> 1.4 to 1.6
+            DesignCode.ACI -> 1.2 to 1.6
+            DesignCode.SBC -> 1.4 to 1.7
+        }
+        val combinationBasis = when (inputs.code) {
+            DesignCode.ECP -> "ECP dead and live factors"
+            DesignCode.ACI -> "ACI dead and live factors"
+            DesignCode.SBC -> "SBC load combination 5.3.1(b)"
+        }
+
         val span = inputs.span
         val eave = inputs.eaveHeight
         val ridge = inputs.ridgeHeight.takeIf { it > eave } ?: (eave + span * inputs.slope)
@@ -1043,7 +1060,7 @@ class CalculatorEngine @Inject constructor(
         val rafSection = inputs.overrideRafterSection ?: run {
             fun ipe(sp: com.civileg.app.utils.SteelTables.SectionProperties) = SteelSectionType.ISection(
                 h = sp.depth, bf = sp.width, tf = sp.tf, tw = sp.tw, grade = SteelGrade.ST37, customName = sp.name)
-            val wuSel = (1.2 * inputs.deadLoad + 1.6 * inputs.liveLoad) * inputs.baySpacing
+            val wuSel = (gammaD * inputs.deadLoad + gammaL * inputs.liveLoad) * inputs.baySpacing
             val mSel = wuSel * inputs.span.pow(2) / 8.0
             val vSel = wuSel * inputs.span / 2.0
             val allowSel = inputs.span * 1000.0 / 250.0
@@ -1058,7 +1075,7 @@ class CalculatorEngine @Inject constructor(
         // No default purlin: none entered means purlins are not designed.
         val purlinSection: SteelSectionType? = inputs.overridePurlinSection
 
-        val wu = (1.2 * inputs.deadLoad + 1.6 * inputs.liveLoad) * bay
+        val wu = (gammaD * inputs.deadLoad + gammaL * inputs.liveLoad) * bay
         val rafterLen = sqrt((span / 2.0).pow(2) + (ridge - eave).pow(2))
         val maxMoment = wu * span.pow(2) / 8.0
         val maxShear = wu * span / 2.0
@@ -1168,6 +1185,11 @@ class CalculatorEngine @Inject constructor(
                 put("Rafters (${rafSection.sectionName})", rafterWeightTons)
                 if (purlinSection != null && inputs.usePurlins) put("Purlins (${purlinSection.sectionName})", purlinWeightTons)
             },
+            calculationTrace = listOf(
+                "Load combination for the frame: wu = ${"%.2f".format(gammaD)}D + ${"%.2f".format(gammaL)}L = " +
+                    "${"%.2f".format(wu)} kN/m over a ${"%.2f".format(bay)} m bay, from ${"%.2f".format(inputs.deadLoad)} kN/m2 dead " +
+                    "and ${"%.2f".format(inputs.liveLoad)} kN/m2 live, $combinationBasis"
+            ),
             notDesigned = notDesigned,
             weightBasis = listOfNotNull(if (colSection != null) "columns" else null, "rafters", if (purlinSection != null && inputs.usePurlins) "purlins" else null).joinToString(", ") + " only",
             estimatedTotalCost = null, costPerM2 = null
@@ -2021,8 +2043,17 @@ class CalculatorEngine @Inject constructor(
         val wLl = liveLoad
         val wu = when (code) {
             DesignCode.ECP -> 1.4 * wDl + 1.6 * wLl
-            DesignCode.ACI, DesignCode.SBC -> 1.2 * wDl + 1.6 * wLl
+            DesignCode.ACI -> 1.2 * wDl + 1.6 * wLl
+            // SBC 304-CR-18 Table 5.3.1: (5.3.1b) is 1.4D + 1.7L. Footnote 1 to that table permits 1.2D + 1.6L
+            // only where a special inspection professional is employed and approved by the authority having
+            // jurisdiction, and this app has no input for that, so the exception is not offered.
+            DesignCode.SBC -> 1.4 * wDl + 1.7 * wLl
         }
+        // The combination the beam was actually designed on, named by its equation, so the sheet says which row
+        // of the table the number came from.
+        val sbcCombinationNote = if (code == DesignCode.SBC)
+            "SBC load combination 5.3.1(b): U = 1.4D + 1.7L, a beam design carrying no roof live or rain load"
+        else ""
 
         val lM = span
 
@@ -2344,7 +2375,7 @@ class CalculatorEngine @Inject constructor(
             ),
             neutralAxisDepth = if (topMoment >= bottomMoment) topRes.neutralAxisDepth else bottomRes.neutralAxisDepth,
             warnings = warnings,
-            codeNotes = codeNotes,
+            codeNotes = if (sbcCombinationNote.isNotEmpty()) codeNotes + sbcCombinationNote else codeNotes,
             calculationSteps = steps,
             bentUp = bentUp
         )

@@ -181,7 +181,11 @@ object CompositeBeamDesign {
         val live = liveLoadKNPerM(input)
         return when (input.code) {
             CompositeDesignCode.ECP -> 1.4 * dead + 1.6 * live
-            CompositeDesignCode.ACI, CompositeDesignCode.SBC -> 1.2 * dead + 1.6 * live
+            CompositeDesignCode.ACI -> 1.2 * dead + 1.6 * live
+            // SBC Table 5.3.1 gives 1.4D + 1.7L as equation (5.3.1b). The 1.2D + 1.6L that used to sit here with ACI
+            // is footnote 1's exception, allowed only under an approved special inspection professional, and this
+            // page has no switch for it, so the table's own row is the one it designs on.
+            CompositeDesignCode.SBC -> 1.4 * dead + 1.7 * live
         }
     }
 
@@ -293,6 +297,14 @@ object CompositeBeamDesign {
         if (requiredStuds == Int.MAX_VALUE) {
             warnings.add("Shear stud capacity is not positive; check stud properties.")
         }
+        // Which combination the factored load, and so the design moment, came from.
+        notes.add(
+            when (input.code) {
+                CompositeDesignCode.ECP -> "Design load wu = 1.4D + 1.6L (ECP dead and live factors)"
+                CompositeDesignCode.ACI -> "Design load wu = 1.2D + 1.6L (ACI dead and live factors)"
+                CompositeDesignCode.SBC -> "Design load wu = 1.4D + 1.7L, SBC load combination 5.3.1(b)"
+            }
+        )
 
         return CompositeBeamDesignResult(
             effectiveWidthMm = effectiveWidth,
