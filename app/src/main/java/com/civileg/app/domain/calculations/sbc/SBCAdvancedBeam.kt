@@ -26,7 +26,7 @@ import kotlin.math.*
  * - SBC 304 البند 12 (أطوال التثبيت)
  * - SBC 304 البند 21 (متطلبات الزلازل)
  * - SBC 304 البند 18.10 (الكمرات العميقة)
- * - SBC 304 البند 8.12 (الكمرات تي الشكل)
+ * - SBC 304 البند 6.3.2.1 (الكمرات تي الشكل)
  */
 class SBCAdvancedBeam {
 
@@ -256,13 +256,13 @@ class SBCAdvancedBeam {
     }
 
     // ========================================================================
-    //  تصميم كمرة تي الشكل (T-Beam) - SBC 304 البند 8.12
+    //  تصميم كمرة تي الشكل (T-Beam) - SBC 304 البند 6.3.2.1
     // ========================================================================
 
     /**
-     * تصميم كمرة تي الشكل حسب SBC 304 البند 8.12
+     * تصميم كمرة تي الشكل حسب SBC 304 البند 6.3.2.1
      *
-     * قواعد عرض الجناح الفعال حسب SBC 304 §8.12 (مطابق لـ ACI §6.3):
+     * قواعد عرض الجناح الفعال حسب SBC 304 §6.3.2.1 (مطابق لـ ACI §6.3):
      *   bf ≤ bw + 16×hf (لكل جانب)
      *   bf ≤ bw + L/2 (لكل جانب)
      *   bf ≤ bw + سد البحر المجاور/2
@@ -311,7 +311,7 @@ class SBCAdvancedBeam {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
-        // === التحقق من العرض الفعال للجناح - SBC 304 §8.12 ===
+        // === التحقق من العرض الفعال للجناح - SBC 304 §6.3.2.1 ===
         val flangeCheck = checkTBeamFlange(
             flangeWidth = flangeWidth,
             flangeThickness = flangeThickness,
@@ -364,7 +364,7 @@ class SBCAdvancedBeam {
         val flexureResult: ReinforcementResult
         if (a <= flangeThickness) {
             // المحور المحايد داخل الجناح - تصميم كمرة مستطيلة بعرض bf
-            codeNotes.add("SBC 304 §8.12: Neutral axis within flange (a=${"%.1f".format(a)}mm ≤ hf=${flangeThickness}mm)")
+            codeNotes.add("SBC 304 §6.3.2.1: Neutral axis within flange (a=${"%.1f".format(a)}mm ≤ hf=${flangeThickness}mm)")
 
             flexureResult = designTBeamAsRectangular(
                 fcu = fcu,
@@ -380,7 +380,7 @@ class SBCAdvancedBeam {
         } else {
             // المحور المحايد في الكورسة - تصميم كمرة تي حقيقي
             // As = (Mu/φ + 0.85×fc'×(bf-bw)×hf×(d-hf/2)) / (fy×(d-hf/2))
-            codeNotes.add("SBC 304 §8.12: Neutral axis in web (a=${"%.1f".format(a)}mm > hf=${flangeThickness}mm) - T-beam analysis required")
+            codeNotes.add("SBC 304 §6.3.2.1: Neutral axis in web (a=${"%.1f".format(a)}mm > hf=${flangeThickness}mm) - T-beam analysis required")
 
             val flangeForce = 0.85 * fcPrime * (effectiveFlangeWidth - webWidth) * flangeThickness  // N
             val flangeMoment = flangeForce * (effectiveDepth - flangeThickness / 2.0)  // N.mm
@@ -471,7 +471,7 @@ class SBCAdvancedBeam {
 
         codeNotes.add(CodeReference.SBC.BEAM_FLEXURE)
         codeNotes.add(CodeReference.SBC.BEAM_SHEAR)
-        codeNotes.add("T-Beam Design: SBC 304 §8.12")
+        codeNotes.add("T-Beam Design: SBC 304 §6.3.2.1")
 
         return AdvancedBeamResult(
             beamType = BeamType.SimplySupported(span),
@@ -1561,11 +1561,11 @@ class SBCAdvancedBeam {
     }
 
     // ========================================================================
-    //  فحص عرض الجناح الفعال لكمرة تي - SBC 304 البند 8.12
+    //  فحص عرض الجناح الفعال لكمرة تي - SBC 304 البند 6.3.2.1
     // ========================================================================
 
     /**
-     * فحص العرض الفعال للجناح حسب SBC 304 البند 8.12
+     * فحص العرض الفعال للجناح حسب SBC 304 البند 6.3.2.1
      *
      * bf لا يتجاوز:
      *   1. bw + 16 × hf (لكل جانب)
@@ -1586,7 +1586,7 @@ class SBCAdvancedBeam {
         span: Double
     ): Pair<Double, List<String>> {
         val notes = mutableListOf<String>()
-        notes.add("SBC 304 §8.12: Effective Flange Width Check")
+        notes.add("SBC 304 §6.3.2.1: Effective Flange Width Check")
 
         val Ln = span * 1000.0  // mm
 
