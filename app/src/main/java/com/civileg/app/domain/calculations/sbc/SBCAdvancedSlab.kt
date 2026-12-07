@@ -700,7 +700,12 @@ class SBCAdvancedSlab {
         val isShearSafe = Vu <= Vc
 
         if (!isShearSafe) {
-            warnings.add("SBC 304 §8.12: Shear in rib exceeds Vc — shear reinforcement needed")
+            // Chapter 8 of SBC 304-CR-2018 ends at 8.11; there is no 8.12 (the only 8.12 in the book is
+            // 18.12, diaphragms). Rib shear is ordinary one-way shear: 22.5.5.1 for Vc with phi from 21.2.1.
+            // Do not "correct" this back to 8.12.
+            warnings.add(String.format(
+                "SBC 304-CR-2018 22.5.5.1 with phi from 21.2.1: shear in the rib %.1f kN exceeds phi Vc %.1f kN — shear reinforcement is needed",
+                Vu, Vc))
         }
 
         // Deflection with hot climate factor — SBC modification

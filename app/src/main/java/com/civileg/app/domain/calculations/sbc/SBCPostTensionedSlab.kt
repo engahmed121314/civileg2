@@ -92,10 +92,10 @@ internal object SBCPostTensionedSlab {
         val ftTop = -fcTop
         val fcTopDead = sigmaAxial - sigmaBend + sigmaDead
         val ftAllow = 0.5 * sqrt(fc)
-        if (ftBottom > ftAllow) failures.add("Service: bottom fibre tension at midspan ${f(ftBottom, 2)} MPa exceeds ${f(ftAllow, 2)} MPa (0.5 sqrt(f'c), stricter than the Class U limit of 24.5.2.1): increase Pe, e or the thickness")
+        if (ftBottom > ftAllow) failures.add("Service: bottom fibre tension at midspan ${f(ftBottom, 2)} MPa exceeds ${f(ftAllow, 2)} MPa (0.5 sqrt(f'c), which Table 24.5.2.1 footnote 1 requires of a prestressed two-way slab): increase Pe, e or the thickness")
         if (fcTop > 0.60 * fc) failures.add("Service: top fibre compression under total load ${f(fcTop, 2)} MPa exceeds ${f(0.60 * fc, 2)} MPa (0.60 f'c, 24.5.4.1)")
         if (fcTopDead > 0.45 * fc) failures.add("Service: top fibre compression under dead load only ${f(fcTopDead, 2)} MPa exceeds ${f(0.45 * fc, 2)} MPa (0.45 f'c, 24.5.4.1)")
-        if (ftTop > ftAllow) missing.add("Top fibre tension under dead load ${f(ftTop, 2)} MPa exceeds ${f(ftAllow, 2)} MPa: the 24.5.2.2 tension limits at the support region are not assessed")
+        if (ftTop > ftAllow) missing.add("Top fibre tension under dead load ${f(ftTop, 2)} MPa exceeds the Table 24.5.2.1 limit of ${f(ftAllow, 2)} MPa at the midspan section; this page computes that one section per strip, so the same limit at the support region does not run here")
 
         // 4. Ultimate flexure, 20.3.2.3
         val aps = slab.tendonAreaMm2PerM
