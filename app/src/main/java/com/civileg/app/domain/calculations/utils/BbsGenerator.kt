@@ -625,7 +625,7 @@ object BbsGenerator {
         val wallDia = result.wallReinforcement.diameter
         val wallSpacing = result.wallReinforcement.spacing
         val wallPerimeterMm = 2 * (result.length + result.width) * 1000.0
-        val wallBarsPerFace = ((wallPerimeterMm / wallSpacing).toInt() + 1).coerceAtLeast(1)
+        val wallBarsPerFace = (ceil(wallPerimeterMm / wallSpacing).toInt() + 1).coerceAtLeast(1)
         val wallBarCount = wallBarsPerFace * 2 // inner + outer face
         // Anchorage into the base: the bond length table's tension value at the design's grade for an ECP design, and the
         // app value of 40d only where the table prints no row for that grade and concrete strength (or for another code).
@@ -659,8 +659,8 @@ object BbsGenerator {
         val baseSpacing = result.baseReinforcement.spacing
         val baseLengthMm = result.length * 1000.0
         val baseWidthMm = result.width * 1000.0
-        val barsAlongLength = (((baseWidthMm - 2 * coverMm) / baseSpacing).toInt() + 1).coerceAtLeast(1)
-        val barsAlongWidth = (((baseLengthMm - 2 * coverMm) / baseSpacing).toInt() + 1).coerceAtLeast(1)
+        val barsAlongLength = (ceil((baseWidthMm - 2 * coverMm) / baseSpacing).toInt() + 1).coerceAtLeast(1)
+        val barsAlongWidth = (ceil((baseLengthMm - 2 * coverMm) / baseSpacing).toInt() + 1).coerceAtLeast(1)
         // 9d used to be the allowance at each end, which at this grade is about a fifth of the bond length the code asks
         // for: a bar that short pulls out rather than develops. Both base mats now run the same bond length as the wall.
         val baseLenX = (baseLengthMm - 2 * coverMm) + 2 * bondMultiple * baseDia
@@ -691,8 +691,8 @@ object BbsGenerator {
             "The design records no top base layer, so the schedule would issue a base with one mat; no schedule is issued."
         }
         // Base top mat, both directions, from the top bars the engine designed for the support moment at the wall.
-        val topBarsAlongLength = (((baseWidthMm - 2 * coverMm) / topBar.spacing).toInt() + 1).coerceAtLeast(1)
-        val topBarsAlongWidth = (((baseLengthMm - 2 * coverMm) / topBar.spacing).toInt() + 1).coerceAtLeast(1)
+        val topBarsAlongLength = (ceil((baseWidthMm - 2 * coverMm) / topBar.spacing).toInt() + 1).coerceAtLeast(1)
+        val topBarsAlongWidth = (ceil((baseLengthMm - 2 * coverMm) / topBar.spacing).toInt() + 1).coerceAtLeast(1)
         val topLenX = (baseLengthMm - 2 * coverMm) + 2 * bondMultiple * topBar.diameter
         val topLenY = (baseWidthMm - 2 * coverMm) + 2 * bondMultiple * topBar.diameter
         entries.add(
@@ -720,7 +720,7 @@ object BbsGenerator {
         require(hBar.diameter > 0 && hBar.spacing > 0.0) {
             "The design records no wall horizontal steel, so the schedule would omit the wall mat; no schedule is issued."
         }
-        val hBarsPerFace = (result.height * 1000.0 / hBar.spacing).toInt() + 1
+        val hBarsPerFace = ceil(result.height * 1000.0 / hBar.spacing).toInt() + 1
         // Each face's loop is measured to that face and inset by the cover. The inner face loop is shorter than the
         // outer by the wall thickness on each of the four sides.
         val outerLoopMm = wallPerimeterMm - 8 * coverMm

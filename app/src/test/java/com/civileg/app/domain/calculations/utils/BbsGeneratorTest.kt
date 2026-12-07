@@ -531,9 +531,10 @@ class BbsGeneratorTest {
             wall.totalLengthPerBar.toInt()
         )
 
-        // Horizontal mat: one loop per face per level, 2500 / 120 + 1 = 21 bars on each face
+        // Horizontal mat: one loop per face per level. A level count is a set-out, so it is ceil(2500 / 120) + 1 = 22,
+        // never floor + 1: floor would put the top level more than 120 mm below the top of the wall.
         val outer = entries.first { it.barMark == "04" }
-        assertEquals(21, outer.count)
+        assertEquals(22, outer.count)
         // the loop is longer than one 12 m stock length, so it is two pieces: a closure lap and one joint lap
         val lapMm = BbsGenerator.LAP_FACTOR * ECPBondLength.tensionMultiple(result.fcu, result.fy) * 10.0
         val outerLoop = 14000.0 - 8 * 25.0
@@ -544,13 +545,16 @@ class BbsGeneratorTest {
         assertEquals((innerLoop + 2 * lapMm).toInt(), inner.totalLengthPerBar.toInt())
         assertTrue(entries.all { it.count > 0 && it.totalWeightKg > 0.0 })
 
-        // The base top mat: 4.0 m / 150 + 1 = 27 bars one way, 3.0 m / 150 + 1 = 21 the other, cut span + 2 x 9d
+        // The base top mat, counted with the set-out rule ceil(clear / spacing) + 1, so no delivered spacing exceeds the
+        // designed 150 mm. Mark 06 runs along the 4.0 m length and is counted across the 3.0 m width: ceil(2950 / 150) + 1
+        // = 21. Mark 07 runs along the 3.0 m width and is counted across the 4.0 m length: ceil(3950 / 150) + 1 = 28.
+        // With floor + 1 they were 20 and 27, which spaced the bars 155.3 and 151.9 mm apart against a design of 150.
         val topX = entries.first { it.barMark == "06" }
-        assertEquals((4000.0 - 2 * 25.0) / 150.0 + 1, topX.count.toDouble(), 0.0)
+        assertEquals(21, topX.count)
         val bond = ECPBondLength.tensionMultiple(result.fcu, result.fy)
         assertEquals(((4000.0 - 50.0) + 2 * bond * 12.0).toInt(), topX.totalLengthPerBar.toInt())
         val topY = entries.first { it.barMark == "07" }
-        assertEquals((3000.0 - 2 * 25.0) / 150.0 + 1, topY.count.toDouble(), 0.0)
+        assertEquals(28, topY.count)
 
         // The vertical bar fits one stock length, so it carries no lap; the loops do not fit, so they do.
         assertEquals(0.0, wall.lengthC, 1e-9)
