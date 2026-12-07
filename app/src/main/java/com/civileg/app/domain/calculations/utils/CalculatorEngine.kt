@@ -532,7 +532,14 @@ class CalculatorEngine @Inject constructor(
         val codeAcceptanceComplete: Boolean = true,
         /** Engine warnings (display) and their English twin for the sheet; index-parallel, English twin empty when not migrated. */
         val warnings: List<String> = emptyList(),
-        val warningsEn: List<String>? = emptyList() // null when the row predates the field (a restored design)
+        val warningsEn: List<String>? = emptyList(), // null when the row predates the field (a restored design)
+        /** Concrete by member, m3: the base slab, the walls (outer envelope minus the inner void), and a roof where the
+         *  tank is covered. 0 when the engine recorded no breakdown. */
+        val baseVolumeM3: Double = 0.0,
+        val wallVolumeM3: Double = 0.0,
+        val roofVolumeM3: Double = 0.0,
+        /** Roof slab thickness, mm; 0 when the tank has no roof. The app uses the base thickness for it. */
+        val roofThicknessMm: Double = 0.0
     ) : Parcelable {
         val wallThick: Double get() = wallThickness
         val baseThick: Double get() = baseThickness
@@ -3558,7 +3565,11 @@ class CalculatorEngine @Inject constructor(
             baseEdgeMomentKNm = res.baseEdgeMomentKNm,
             baseMidspanMomentKNm = res.baseMidspanMomentKNm,
             warnings = res.warnings,
-            warningsEn = res.warningsEn
+            warningsEn = res.warningsEn,
+            baseVolumeM3 = res.baseVolumeM3,
+            wallVolumeM3 = res.wallVolumeM3,
+            roofVolumeM3 = res.roofVolumeM3,
+            roofThicknessMm = res.roofThicknessMm
         )
     }
 
