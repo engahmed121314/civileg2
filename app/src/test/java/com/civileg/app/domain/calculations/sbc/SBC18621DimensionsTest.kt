@@ -1,0 +1,53 @@
+package com.civileg.app.domain.calculations.sbc
+
+import com.civileg.app.domain.entities.BeamSectionType
+import com.civileg.app.domain.entities.BeamType
+import com.civileg.app.domain.entities.LoadCombination
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * SBC 304-CR-18 18.6.2.1 (a) and (c). Boundaries are worked by hand from the clause:
+ * d = 500 mm gives 4d = 2000 mm, so ln = span - c1 passes at exactly 2000 and fails below it.
+ * (c) projection = (bw - c2) / 2 against min(c2, 0.75 c1).
+ */
+class SBC18621DimensionsTest {
+    private val engine = SBCAdvancedBeam()
+
+    private fun check(spanMm: Double, c1: Double?, c2: Double?, bw: Double = 300.0) =
+        engine.checkSpecialMomentFrameDimensions(bw, 500.0, spanMm, c1, c2).first
+
+    private fun has(w: List<String>, tag: String) = w.any { it.contains(tag) }
+
+    @Test fun a_passes_at_ln_equal_4d() = assertTrue(!has(check(2500.0, 500.0, 300.0), "18.6.2.1(a)"))
+    @Test fun a_fails_just_below_4d() = assertTrue(has(check(2499.0, 500.0, 300.0), "18.6.2.1(a)"))
+    @Test fun a_passes_just_above_4d() = assertTrue(!has(check(2501.0, 500.0, 300.0), "18.6.2.1(a)"))
+
+    // c2 limit: c2 = 200, c1 = 400 (0.75 c1 = 300), limit = 200. bw 600 -> projection 200.
+    @Test fun c_passes_at_c2_limit() = assertTrue(!has(check(9000.0, 400.0, 200.0, bw = 600.0), "18.6.2.1(c)"))
+    @Test fun c_fails_just_over_c2_limit() = assertTrue(has(check(9000.0, 400.0, 200.0, bw = 602.0), "18.6.2.1(c)"))
+
+    // 0.75 c1 limit: c2 = 300, c1 = 200 (0.75 c1 = 150), limit = 150. bw 600 -> projection 150.
+    @Test fun c_passes_at_075c1_limit() = assertTrue(!has(check(9000.0, 200.0, 300.0, bw = 600.0), "18.6.2.1(c)"))
+    @Test fun c_fails_just_over_075c1_limit() = assertTrue(has(check(9000.0, 199.0, 300.0, bw = 600.0), "18.6.2.1(c)"))
+
+    @Test fun missing_columns_are_stated_on_the_page() {
+        val notes = engine.checkSpecialMomentFrameDimensions(300.0, 500.0, 6000.0, null, null).second
+        assertTrue(notes.any { it.contains("c1 and c2 not entered, taken as the beam width 300.0 mm") })
+    }
+
+    private fun design(combo: LoadCombination, c1: Double?) = engine.designBeam(
+        BeamType.SimplySupported(2.5), BeamSectionType.RECTANGULAR, 30.0, 420.0, 20.0, 10.0, 300.0, 600.0,
+        null, combo, supportC1Mm = c1, supportC2Mm = 300.0
+    )
+
+    @Test fun gated_on_special_moment_frame_combination() {
+        // span 2500, c1 600: ln = 1900 against 4d = 4 x (600 - cover - 22), well under it for any cover
+        val seismic = design(LoadCombination.DEAD_LIVE_EARTHQUAKE, 600.0)
+        assertTrue(has(seismic.warnings, "18.6.2.1(a)"))
+        val gravity = design(LoadCombination.DEAD_LIVE, 600.0)
+        assertTrue(!gravity.codeNotes.any { it.contains("18.6.2.1(a): ln") })
+        assertEquals(false, has(gravity.warnings, "18.6.2.1(a)"))
+    }
+}

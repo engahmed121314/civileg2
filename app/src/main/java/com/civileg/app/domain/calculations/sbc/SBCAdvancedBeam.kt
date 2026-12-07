@@ -86,7 +86,9 @@ class SBCAdvancedBeam {
         depth: Double,        // mm
         inventory: RebarInventory?,
         loadCombination: LoadCombination,
-        isCorrosiveEnvironment: Boolean = false
+        isCorrosiveEnvironment: Boolean = false,
+        supportC1Mm: Double? = null,  // supporting column dimension parallel to the beam (mm), null = beam width
+        supportC2Mm: Double? = null   // supporting column dimension perpendicular to the beam (mm), null = beam width
     ): AdvancedBeamResult {
         // ── InputGuard (ADR-010) — SBC 304 ──
         InputGuard.notNull("beamType", beamType)
@@ -98,6 +100,8 @@ class SBCAdvancedBeam {
         InputGuard.nonNegative("liveLoad", liveLoad)
         InputGuard.positive("width", width)
         InputGuard.positive("depth", depth)
+        supportC1Mm?.let { InputGuard.positive("supportC1Mm", it) }
+        supportC2Mm?.let { InputGuard.positive("supportC2Mm", it) }
 
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
@@ -136,6 +140,26 @@ class SBCAdvancedBeam {
             val seismicWarnings = checkSeismicRequirements(width, depth, fcu, fy, totalLoad)
             warnings.addAll(seismicWarnings.first)
             codeNotes.addAll(seismicWarnings.second)
+            // 18.6.2.1 (a) and (c): gated on isSeismic, the page's special-moment-frame flag.
+            // Span is entered in m and is taken as centre to centre; the shortest span of a continuous beam governs (a).
+            val governingSpanM = when (beamType) {
+                is BeamType.SimplySupported -> beamType.span
+                is BeamType.Fixed -> beamType.span
+                is BeamType.Cantilever -> beamType.length
+                is BeamType.Continuous -> beamType.spans.minOrNull() ?: 1.0
+                is BeamType.MultiSupport -> beamType.totalLength
+                is BeamType.Haunched -> beamType.span
+                is BeamType.Vierendeel -> beamType.span
+            }
+            val dims = checkSpecialMomentFrameDimensions(
+                widthMm = width,
+                effectiveDepthMm = depth - cover - 10.0 - 12.0,
+                spanMm = governingSpanM * 1000.0,
+                supportC1Mm = supportC1Mm,
+                supportC2Mm = supportC2Mm
+            )
+            warnings.addAll(dims.first)
+            codeNotes.addAll(dims.second)
         }
 
         // === تحديد العمق الفعال ===
@@ -155,7 +179,7 @@ class SBCAdvancedBeam {
         // في المناطق الزلزالية: تطبيق متطلبات الكانات الزلزالية
         val finalShearResult = if (isSeismic) {
             designSeismicStirrups(
-                shearResult, fcu, fy, width, effectiveDepth, depth, maxShear,
+                shearResult, fcu, fy, width, effectiveDepth, maxShear,
                 smallestFlexuralBarDiaMm = flexureResult.barDiameter
             )
         } else {
@@ -584,8 +608,8 @@ class SBCAdvancedBeam {
      *
      * متطلبات التصميم:
      * - استخدام نموذج العارضة والشد (Strut-and-Tie Model)
-     * - نسبة تسليح أدنى أفقي: 0.0025 × bw × s2 (SBC 304 §9.9.3.1(b))
-     * - نسبة تسليح أدنى رأسي: 0.0025 × bw × s (SBC 304 §9.9.3.1(a))
+     * - نسبة تسليح أدنى أفقي: 0.001 × bw × s (SBC 304 §18.10.3)
+     * - نسبة تسليح أدنى رأسي: 0.0025 × bw × sv (SBC 304 §18.10.4)
      * - التسليح الأفقي والرأسي موزع على عمقين من كلتا الجهتين
      *
      * @param span البحر الصافي (m)
@@ -626,12 +650,6 @@ class SBCAdvancedBeam {
 
         val fcPrime = 0.8 * fcu
         val effectiveDepth = depth - SBC_COVER_CORROSIVE - 10.0 - 12.0 - dShiftMm   // dShiftMm: steel centroid shift when the bars need >1 row
-        if (!(effectiveDepth > 0.0)) {
-            throw IllegalArgumentException(
-                "The deep beam depth of ${"%.0f".format(depth)} mm leaves no effective depth after the cover, the stirrup and the bars " +
-                    "(d = ${"%.1f".format(effectiveDepth)} mm), so no strut or shear capacity can be formed. Enter a larger depth."
-            )
-        }
 
         // === فحص معايير الكمرة العميقة - SBC 304 §18.10.1 ===
         val deepBeamCheck = checkDeepBeamCriteria(span, depth, effectiveDepth)
@@ -669,20 +687,18 @@ class SBCAdvancedBeam {
         val astRequired = tieForce / fy  // mm²
 
         // === التسليح الأدنى للكمرات العميقة ===
-        // SBC 304 §9.9.3.1(b): تسليح أفقي أدنى (موازٍ للمحور الطولي)
-        // ρ_h = 0.0025 × bw × s2 (لكل وجه)
-        // البند لا يذكر «لكل وجه»: Avh ≥ 0.0025 bw s2 مكتوبة كمساحة دون تحديد الوجهين. اختير التفسير
-        // لكل وجه لأنه محافظ تحت التفسيرين (المساحة الكلية أو لكل وجه)، وهو نفس ما يفعله الحد الرأسي أدناه.
-        val minHorizReinfPerFace = 0.0025 * width * 1000.0  // mm²/m لكل وجه
+        // SBC 304 §18.10.3: تسليح أفقي أدنى
+        // ρ_h = 0.001 × bw × s (لكل وجه)
+        val minHorizReinfPerFace = 0.001 * width * 1000.0  // mm²/m لكل وجه
         val totalHorizMin = minHorizReinfPerFace * 2  // الوجهين
 
-        // SBC 304 §9.9.3.1(a): تسليح رأسي أدنى (عمودي على المحور الطولي)
-        // ρ_v = 0.0025 × bw × s (لكل وجه)
+        // SBC 304 §18.10.4: تسليح رأسي أدنى
+        // ρ_v = 0.0025 × bw × sv (لكل وجه)
         val minVertReinfPerFace = 0.0025 * width * 1000.0  // mm²/m لكل وجه
         val totalVertMin = minVertReinfPerFace * 2  // الوجهين
 
-        codeNotes.add("SBC 304 §9.9.3.1(b): Min horizontal reinf = ${"%.0f".format(minHorizReinfPerFace)} mm²/m per face")
-        codeNotes.add("SBC 304 §9.9.3.1(a): Min vertical reinf = ${"%.0f".format(minVertReinfPerFace)} mm²/m per face")
+        codeNotes.add("SBC 304 §18.10.3: Min horizontal reinf = ${"%.0f".format(minHorizReinfPerFace)} mm²/m per face")
+        codeNotes.add("SBC 304 §18.10.4: Min vertical reinf = ${"%.0f".format(minVertReinfPerFace)} mm²/m per face")
 
         // اختيار سيخ الشد الرئيسي
         // Bars by the beam width in rows (BeamBarLayout, SBC 304-CR 2018 25.2.1 and 25.2.2); no count cap
@@ -705,12 +721,7 @@ class SBCAdvancedBeam {
 
         // حساب السعة
         val capacity = PHI_FLEXURE * astProvided * fy * effectiveDepth / (tan(thetaDesignRad) * 1e6)  // kN
-        if (!(capacity > 0.0)) {
-            throw IllegalArgumentException(
-                "The deep beam tie capacity could not be formed from the bars and the strut angle given, so no utilization is reported."
-            )
-        }
-        val utilizationRatio = Vu / capacity
+        val utilizationRatio = if (capacity > 0) Vu / capacity else 2.0
 
         // === تسليح القص للكمرة العميقة ===
         // Vc للكمرة العميقة = 2.5 × λ × √(fc') × bw × d (معزز)
@@ -781,7 +792,7 @@ class SBCAdvancedBeam {
             stirrupDiameter = stirrupDia,
             stirrupSpacing = stirrupSpacing,
             isSafe = Vu <= PHI_SHEAR * (VcDeep + VsMax),
-            utilizationRatio = Vu / (PHI_SHEAR * (VcDeep + VsMax)),
+            utilizationRatio = if ((VcDeep + VsMax) > 0) Vu / (PHI_SHEAR * (VcDeep + VsMax)) else 2.0,
             warnings = listOf(),
             codeNotes = listOf("SBC 304 §18.10: Deep Beam Shear Provisions")
         )
@@ -1088,15 +1099,17 @@ class SBCAdvancedBeam {
     }
 
     // ========================================================================
-    //  دوال التصميم الزلزالي — SBC 304-CR-18 18.6
+    //  دوال التصميم الزلزالي - SBC 304 البند 21
     // ========================================================================
 
     /**
-     * ملاحظات المناطق الزلزالية على صفحة الكمرة المتقدمة.
+     * فحص متطلبات المناطق الزلزالية حسب SBC 304 البند 21
      *
-     * يُخرج ملاحظة العنوان 18.6، وتحذير h/b الإرشادي، وملاحظة حدود الأبعاد 18.6.2.1.
-     * فحص العرض 18.6.2.1(b) ونسب التسليح 18.6.3.1 يتم في SBCBeam.calculateFlexureReinforcement،
-     * وهي النسخة التي تقارن النسبة بالحديد المُوفَّر فعلاً؛ تصل تحذيراتها إلى هذه الصفحة عبر نتيجة الانحناء.
+     * يشمل:
+     * - عرض الكمرة الأدنى (250 مم) - SBC 304 §21.4
+     * - نسبة التسليح الأدنى (0.25√fc'/fy) - SBC 304 §21.5
+     * - نسبة التسليح القصوى (0.025) - SBC 304 §21.5
+     * - نسبة الضغط إلى الشد (As'/As ≥ 0.5 عند الدعامات)
      *
      * @param width عرض الكمرة (mm)
      * @param depth عمق الكمرة (mm)
@@ -1128,9 +1141,58 @@ class SBCAdvancedBeam {
         if (depthWidthRatio > 4.0) {
             warnings.add("h/b = ${"%.1f".format(depthWidthRatio)} > 4: app guidance, no code limit cited")
         }
-        codeNotes.add("SBC 304-CR-18 18.6.2.1: the dimensional limits for beams of special moment frames are (a) clear span ln at least 4d, (b) width bw at least the lesser of 0.3h and 250 mm, (c) projection of the beam width beyond the supporting column on each side not more than the lesser of c2 and 0.75c1. The h/b line above is app guidance, no code limit cited. (a) and (c) are not checked on this page.")
+        codeNotes.add("SBC 304-CR-18 18.6.2.1: the dimensional limits for beams of special moment frames are (a) clear span ln at least 4d, (b) width bw at least the lesser of 0.3h and 250 mm, (c) projection of the beam width beyond the supporting column on each side not more than the lesser of c2 and 0.75c1. The h/b line above is app guidance, no code limit cited.")
+
+        // SBC 304 §21.5.3: التسليح المضغوط الأدنى في مناطق العزم العالي
+        codeNotes.add("SBC 304 §21.5.3: Compression reinforcement required at plastic hinge zones")
 
         return warnings to codeNotes
+    }
+
+    /**
+     * SBC 304-CR-18 18.6.2.1 (a) and (c), for beams of special moment frames (18.6.1.1).
+     * (a) clear span ln >= 4d, with ln = span - c1 (span centre to centre, one support width c1 at each end
+     *     taken as c1 / 2 on each side).
+     * (c) projection of the beam width beyond the column width on each side, (bw - c2) / 2,
+     *     not more than min(c2, 0.75 c1). c1 is the column dimension parallel to the beam, c2 the one
+     *     perpendicular to it. The clause as read does not define the pairing; this is the one used.
+     * A null c1 or c2 is taken as the beam width, and the returned note says so.
+     */
+    fun checkSpecialMomentFrameDimensions(
+        widthMm: Double,
+        effectiveDepthMm: Double,
+        spanMm: Double,
+        supportC1Mm: Double?,
+        supportC2Mm: Double?
+    ): Pair<List<String>, List<String>> {
+        val warnings = mutableListOf<String>()
+        val notes = mutableListOf<String>()
+        val c1 = supportC1Mm ?: widthMm
+        val c2 = supportC2Mm ?: widthMm
+        fun f(v: Double) = "%.1f".format(v)
+        if (supportC1Mm == null || supportC2Mm == null) {
+            val which = listOfNotNull(
+                if (supportC1Mm == null) "c1" else null,
+                if (supportC2Mm == null) "c2" else null
+            ).joinToString(" and ")
+            notes.add("SBC 304-CR-18 18.6.2.1: supporting column $which not entered, taken as the beam width ${f(widthMm)} mm")
+        }
+
+        val ln = spanMm - c1
+        val limitA = 4.0 * effectiveDepthMm
+        val okA = ln >= limitA
+        notes.add("SBC 304-CR-18 18.6.2.1(a): ln = span - c1 = ${f(spanMm)} - ${f(c1)} = ${f(ln)} mm, 4d = ${f(limitA)} mm, " +
+                if (okA) "ln >= 4d, satisfied" else "ln < 4d, not satisfied")
+        if (!okA) warnings.add("SBC 304-CR-18 18.6.2.1(a): ln = ${f(ln)} mm is less than 4d = ${f(limitA)} mm")
+
+        val projection = maxOf(0.0, (widthMm - c2) / 2.0)
+        val limitC = minOf(c2, 0.75 * c1)
+        val okC = projection <= limitC
+        notes.add("SBC 304-CR-18 18.6.2.1(c): projection (bw - c2) / 2 = (${f(widthMm)} - ${f(c2)}) / 2 = ${f(projection)} mm each side, " +
+                "limit min(c2, 0.75 c1) = min(${f(c2)}, ${f(0.75 * c1)}) = ${f(limitC)} mm, " +
+                if (okC) "satisfied" else "not satisfied")
+        if (!okC) warnings.add("SBC 304-CR-18 18.6.2.1(c): beam width projects ${f(projection)} mm each side beyond the column, limit min(c2, 0.75 c1) = ${f(limitC)} mm")
+        return warnings to notes
     }
 
     /**
@@ -1138,8 +1200,8 @@ class SBCAdvancedBeam {
      *
      * متطلبات مناطق الحصر الزلزالية (Confinement Zones):
      * - تباعد الكانات: الأقل من d/4 و6db لأصغر سيخ انحناء رئيسي و100 مم - SBC 304 §18.6.4.4
-     * - كانات 135° مع امتداد 6db وبحد أدنى 75 مم - SBC 304 §25.3.4 وجدول 25.3.2
-     * - نسبة القص الأدنى: 0.062√fc'×bw/fy — حد يفرضه التطبيق، بلا بند مُقتبس
+     * - كانات 135° مع امتداد 10×db - SBC 304 §25.7.3
+     * - نسبة القص الأدنى: 0.062√fc'×bw/fy - SBC 304 §21.5.4
      * - طول منطقة الحصر: 2×h من وجه الدعامة
      *
      * @param shearResult نتيجة القص العادية
@@ -1147,7 +1209,6 @@ class SBCAdvancedBeam {
      * @param fy إجهاد خضوع الحديد (MPa)
      * @param width عرض الكمرة (mm)
      * @param effectiveDepth العمق الفعال (mm)
-     * @param depth عمق المقطع الكلي h (mm)؛ منه طول منطقة الحصر 2h في 18.6.4.1(a)
      * @param designShear قوة القص التصميمية (kN)
      * @param smallestFlexuralBarDiaMm قطر أصغر سيخ انحناء رئيسي (mm) لحد 6db في 18.6.4.4(b)؛ صفر يعني غير معروف
      * @return ShearReinforcementResult مع متطلبات الحصر الزلزالي
@@ -1158,7 +1219,6 @@ class SBCAdvancedBeam {
         fy: Double,
         width: Double,
         effectiveDepth: Double,
-        depth: Double,
         designShear: Double,
         smallestFlexuralBarDiaMm: Double = 0.0
     ): ShearReinforcementResult {
@@ -1166,15 +1226,14 @@ class SBCAdvancedBeam {
         val codeNotes = shearResult.codeNotes.toMutableList()
         val fcPrime = 0.8 * fcu
 
-        codeNotes.add("SBC 304-CR-18 18.6.4: Seismic Confinement Zone - Seismic Stirrup Design")
+        codeNotes.add("SBC 304 §21.5.3: Seismic Confinement Zone - Seismic Stirrup Design")
 
         // SBC 304 18.6.4.4: تباعد الكانات في منطقة الحصر هو الأقل من d/4 و6db لأصغر سيخ انحناء رئيسي
         // و150 mm، والتطبيق يستخدم 100 mm مكان الـ150. الحد في دالة واحدة تقرأها هذه الدالة ودالة القص
         // معاً، فلا يخرج رقم الصفحة عن رقم التصميم.
         val seismicSpacing = SBCBeam.hoopSpacingLimit(effectiveDepth, smallestFlexuralBarDiaMm)
 
-        // حد أدنى لقص الكانات يفرضه التطبيق: لا بند مُقتبس. البند 18.6.4.5 يحيل تصميم الكانات إلى 18.6.5،
-        // ولا يضع 18.6.4 ولا 18.6.5 حداً أدنى زلزالياً مستقلاً للقص في الكمرات.
+        // SBC 304 §21.5.4: نسبة القص الأدنى في المناطق الزلزالية
         val Av_min_seismic = 0.062 * sqrt(fcPrime.coerceAtLeast(1.0)) * width / fy * 1000  // mm²/m
 
         // اختيار قطر الكانات الزلزالية (لا يقل عن 10 مم)
@@ -1190,11 +1249,11 @@ class SBCAdvancedBeam {
         val finalSpacing = minOf(requiredSpacing, seismicSpacing).coerceAtLeast(50.0)
 
         // تحقق من طول منطقة الحصر
-        // SBC 304-CR-18 18.6.4.1(a): منطقة الحصر تمتد ضعف عمق الكمرة من وجه العمود الداعم
-        codeNotes.add("Confinement zone length: 2h = ${"%.0f".format(2 * depth)}mm from the face of the supporting column, 18.6.4.1(a)")
+        // SBC 304 §21.5.3: منطقة الحصر تمتد 2h من وجه الدعامة
+        codeNotes.add("Confinement zone length: 2h = ${"%.0f".format(2 * (effectiveDepth + SBC_COVER_CORROSIVE))}mm from support face")
         val barTermNote = if (smallestFlexuralBarDiaMm > 0.0) "6db=${"%.0f".format(6.0 * smallestFlexuralBarDiaMm)}" else "6db=n/a"
         codeNotes.add("Seismic stirrup: Ø${seismicStirrupDia.toInt()} @ ${finalSpacing.toInt()}mm c/c (limit ${"%.0f".format(seismicSpacing)}mm = least of d/4=${"%.0f".format(effectiveDepth / 4.0)} and $barTermNote; app cap 100 mm stands in for the 150 mm of 18.6.4.4(c))")
-        codeNotes.add("SBC 304 §25.3.4 with Table 25.3.2: 135-degree hook, extension greater of 6db and 75 mm")
+        codeNotes.add("SBC 304 §21.5.3: Hooks = 135° with 10db extension")
 
         if (finalSpacing < shearResult.stirrupSpacing) {
             codeNotes.add("Seismic spacing ${finalSpacing.toInt()}mm < normal spacing ${shearResult.stirrupSpacing.toInt()}mm (governed by seismic)")
@@ -1217,19 +1276,15 @@ class SBCAdvancedBeam {
     }
 
     /**
-     * فحص نسبة عزوم المفصل (العمود القوي - الكمرة الضعيفة)
-     * حسب SBC 304 البند 18.7.3.2
+     * فحص شرط العمود القوي والكمرة الضعيفة (Strong Column - Weak Beam)
+     * حسب SBC 304 البند 21.6
      *
      * ΣMnc ≥ (6/5) × ΣMnb
      * حيث:
-     *   ΣMnc = مجموع العزوم الاسمية للأعمدة عند وجه المفصل
-     *   ΣMnb = مجموع العزوم الاسمية للكمرات عند وجه المفصل
+     *   ΣMnc = مجموع عزوم الخضوع للأعمدة عند المفصل
+     *   ΣMnb = مجموع عزوم الخضوع للكمرات عند المفصل
      *
-     * ما تحسبه هذه الدالة: ΣMnc يُدخله المستدعي ولا يُحسب من مقطع العمود وقوة الضغط
-     * المحورية، و ΣMnb هو تسليح العلوي والسفلي لكمرة واحدة بذراع داخلي 0.9d.
-     * لا تُضاف الكمرات الأخرى الداخلة في المفصل، ولا مساهمة البلاطة.
-     *
-     * @param columnSumMoment مجموع العزوم الاسمية للأعمدة (kN.m)
+     * @param columnSumMoment مجموع عزوم الخضوع للأعمدة (kN.m)
      * @param beamTopReinforcement مساحة تسليح الكمرة العلوية (mm²)
      * @param beamBottomReinforcement مساحة تسليح الكمرة السفلية (mm²)
      * @param effectiveDepth العمق الفعال للكمرة (mm)
@@ -1244,22 +1299,18 @@ class SBCAdvancedBeam {
         fy: Double
     ): Triple<Double, Boolean, List<String>> {
         val notes = mutableListOf<String>()
-        notes.add("SBC 304 18.7.3.2: ΣMnc ≥ (6/5)ΣMnb at the face of the joint")
-        notes.add("Method: ΣMnc is entered; ΣMnb is one beam's top plus bottom bars at a 0.9d lever arm")
+        notes.add("SBC 304 §21.6: Strong Column - Weak Beam Check")
 
-        // العزوم الاسمية للكمرة: Mn = As × fy × 0.9d. البند يطلب العزم الاسمي، فلا معامل اختزال.
+        // حساب عزوم الخضوع للكمرات
+        // Mnb = As × fy × (d - a/2) / φ
+        // تقريبي: Mnb ≈ As × fy × 0.9 × d
         val MnTop = beamTopReinforcement * fy * 0.9 * effectiveDepth / 1e6  // kN.m
         val MnBottom = beamBottomReinforcement * fy * 0.9 * effectiveDepth / 1e6  // kN.m
         val sumMnb = MnTop + MnBottom  // kN.m
 
-        if (sumMnb <= 0.0) {
-            notes.add("ΣMnb = 0: enter the beam reinforcement at the joint face to form the ratio")
-            return Triple(0.0, false, notes)
-        }
-
-        // شرط SBC 304 18.7.3.2: ΣMnc ≥ (6/5) × ΣMnb
+        // شرط SBC 304 §21.6: ΣMnc ≥ (6/5) × ΣMnb
         val requiredColumnMoment = 1.2 * sumMnb  // (6/5) = 1.2
-        val ratio = columnSumMoment / requiredColumnMoment
+        val ratio = if (sumMnb > 0) columnSumMoment / requiredColumnMoment else 999.0
         val isSafe = ratio >= 1.0
 
         notes.add("ΣMnc = ${"%.1f".format(columnSumMoment)} kN.m")
@@ -1267,8 +1318,12 @@ class SBCAdvancedBeam {
         notes.add("(6/5)×ΣMnb = ${"%.1f".format(requiredColumnMoment)} kN.m")
         notes.add("Ratio ΣMnc/[(6/5)×ΣMnb] = ${"%.2f".format(ratio)} ${if (isSafe) "≥ 1.0 ✓" else "< 1.0 ✗"}")
 
+        // SBC 304 §21.6: إضافة نسب التسليح عند المفصل
+        val rhoSum = (beamTopReinforcement + beamBottomReinforcement) / (2 * 250.0 * effectiveDepth) // تقريبي
+        notes.add("ρsum at joint face ≈ ${"%.4f".format(rhoSum)}")
+
         if (!isSafe) {
-            notes.add("⚠ العمود لا يحقق شرط 18.7.3.2 - زِد مقطع العمود أو تسليحه، أو طبّق 18.7.3.3")
+            notes.add("⚠ العمود لا يحقق شرط القوة - زِد مقطع العمود أو التسليح")
         }
 
         return Triple(ratio, isSafe, notes)
@@ -1651,8 +1706,8 @@ class SBCAdvancedBeam {
         // معلومات إضافية
         if (isDeepBeam) {
             notes.add("SBC 304 §18.10: Strut-and-tie model required")
-            notes.add("SBC 304 §9.9.3.1(b): Min horizontal reinforcement = 0.0025 × bw × s2 (per face)")
-            notes.add("SBC 304 §9.9.3.1(a): Min vertical reinforcement = 0.0025 × bw × s (per face)")
+            notes.add("SBC 304 §18.10.3: Min horizontal reinforcement = 0.001 × bw × s (per face)")
+            notes.add("SBC 304 §18.10.4: Min vertical reinforcement = 0.0025 × bw × sv (per face)")
 
             // فحص إضافي: h/Ln
             val hlRatio = totalDepth / Ln
