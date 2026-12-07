@@ -202,7 +202,12 @@ data class SlabDesignResult(
      *  [assessedFailure]. A verdict reads this and never a warning list, so a failed check cannot lose
      *  its reason by also appearing among the missing-input warnings. NULL on payloads that predate
      *  the field; readers then fall back to the warning list. */
-    val failedCheckReasons: List<String>? = null
+    val failedCheckReasons: List<String>? = null,
+    /** The topping mesh an engine actually designed, in square millimetres per metre of width IN EACH
+     * DIRECTION (a mesh is two layers crossing, so the weight counts it twice). NULL when the engine
+     * designs no topping mesh - the ECP and ACI hordi engines do not - so a weight that needs it can
+     * tell "no mesh designed" from "a mesh of zero area", and neither is a number invented here. */
+    val toppingMeshAreaPerMetre: Double? = null,
 ) : Parcelable, UtilizationBearing {
     /** Engineering acceptance: the numeric aggregate AND every qualification
      * dimension. Derived, never stored — it cannot drift from its components
