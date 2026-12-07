@@ -40,8 +40,10 @@ class ACISlab : SlabDesign {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
-        // f'c = 0.8 × fcu (تحويل مقاومة المكعب لمقاومة الأسطوانة)
-        val fc_prime = 0.8 * fcu
+        // The entered value is f'c on this page: the field is labelled "f'c (cylinder) (MPa)" for this code, so it
+        // is used as entered. The cube-to-cylinder conversion that stood here belonged to a cube-labelled field and
+        // designed concrete 20% weaker than the number the user entered.
+        val fc_prime = fcu
         val effectiveDepth = slabThickness - getMinCover() - 6.0  // cover + bar/2
         val b = 1000.0  // mm/م
 
@@ -132,7 +134,10 @@ class ACISlab : SlabDesign {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
-        val fc_prime = 0.8 * fcu
+        // The entered value is f'c on this page: the field is labelled "f'c (cylinder) (MPa)" for this code, so it
+        // is used as entered. The cube-to-cylinder conversion that stood here belonged to a cube-labelled field and
+        // designed concrete 20% weaker than the number the user entered.
+        val fc_prime = fcu
         val effectiveDepth = slabThickness - getMinCover() - 6.0
         val ly = longSpan / 1000.0  // m
         val lx = shortSpan / 1000.0  // m
