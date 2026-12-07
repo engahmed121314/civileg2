@@ -170,6 +170,29 @@ class ACIAdvancedSlab {
      * - معاملات العزم من الجدول 8.10.2.2
      * - فحص قص الاختراق ACI 22.6
      */
+    /** The shares of the total static moment the page designs with, and the basis it prints for them. */
+    internal data class MomentShares(val negative: Double, val positive: Double, val basis: String)
+
+    /**
+     * ACI 8.10.4's distribution of the total static moment Mo, for a flat plate or a flat slab with drops.
+     *
+     * 8.10.4.1 gives an interior span 0.65 Mo to negative moment and 0.35 Mo to positive. 8.10.4.2 gives an end span
+     * the shares of Table 8.10.4.2, and they turn on the edge restraint: for a slab without beams the negative share
+     * is 0.70 in every row, while the positive share is 0.57 with the exterior edge unrestrained, 0.52 without an edge
+     * beam, 0.50 with one, and 0.35 only when the exterior edge is fully restrained.
+     *
+     * The page states neither the span position nor the edge restraint, so no single row is the right one for it and
+     * the interior-span pair is the one pair it cannot justify: applied to an end span it understates the positive
+     * moment by 39% (0.35 against 0.57). It designs for the largest negative and the largest positive share any row of
+     * that table gives, 0.70 and 0.57, and prints which shares it used and why.
+     */
+    internal fun flatPlateMomentShares(): MomentShares = MomentShares(
+        negative = 0.70,
+        positive = 0.57,
+        basis = "ACI 8.10.4.2 Table 8.10.4.2: the span position and the edge restraint are not inputs on this page, " +
+            "so the governing shares for a slab without beams are used, -0.70 and +0.57"
+    )
+
     private fun designFlatPlate(
         slab: SlabType.FlatPlate,
         fcPrime: Double,
@@ -206,10 +229,12 @@ class ACIAdvancedSlab {
         // Locale.US so the printed number is the one the test parses, whatever the machine's default locale.
         codeNotes.add(String.format(java.util.Locale.US, "Mo = wu×l2×ln²/8 = %.1f kN.m", Mo))
 
-        // توزيع العزم - ACI Table 8.10.2.2 (لوحة داخلية)
-        val Mneg = 0.65 * Mo   // عزم سالب عند الدعامة
-        val Mpos = 0.35 * Mo   // عزم موجب في المنتصف
-        codeNotes.add(String.format("M- = 0.65×Mo = %.1f kN.m, M+ = 0.35×Mo = %.1f kN.m", Mneg, Mpos))
+        // توزيع العزم - ACI 8.10.4 (8.10.4.1 للبحر الداخلي، 8.10.4.2 وجدول 8.10.4.2 للبحر الطرفي)
+        val shares = flatPlateMomentShares()
+        val Mneg = shares.negative * Mo   // عزم سالب عند الدعامة
+        val Mpos = shares.positive * Mo   // عزم موجب في المنتصف
+        codeNotes.add(String.format(java.util.Locale.US, "M- = %.2f×Mo = %.1f kN.m, M+ = %.2f×Mo = %.1f kN.m (%s)",
+            shares.negative, Mneg, shares.positive, Mpos, shares.basis))
 
         // عرض شريط العمود - ACI 8.4.1.5
         val columnStripWidth = min(ln / 2.0, l2 / 2.0)
@@ -217,8 +242,8 @@ class ACIAdvancedSlab {
         codeNotes.add(String.format("Column strip: 2×%.2f=%.2f m, Middle strip: 2×%.2f=%.2f m", 
             columnStripWidth, columnStripWidth * 2, middleStripWidth, middleStripWidth * 2))
 
-        // توزيع العزم بين شريط العمود وشريط الوسط - ACI 8.10.4.2
-        // للبلاطة المسطحة (بدون كمرات، α₁=0):
+        // توزيع العزم بين شريط العمود وشريط الوسط - ACI 8.10.5.1 (السالب) و 8.10.5.5 (الموجب)
+        // للبلاطة المسطحة (بدون كمرات، α₁=0): جدول 8.10.5.1 يعطي شريط العمود 0.75 من السالب عند αf1 l2/l1 = 0
         // شريط العمود: 75% من السالب، 60% من الموجب
         // شريط الوسط: 25% من السالب، 40% من الموجب
         val csNeg = 0.75 * Mneg  // عزم سالب في شريط العمود
@@ -328,8 +353,11 @@ class ACIAdvancedSlab {
 
         // العزم الساكن الإجمالي
         val Mo = wu * l2 * ln * ln / 8.0
-        val Mneg = 0.65 * Mo
-        val Mpos = 0.35 * Mo
+        val shares = flatPlateMomentShares()
+        val Mneg = shares.negative * Mo
+        val Mpos = shares.positive * Mo
+        codeNotes.add(String.format(java.util.Locale.US, "M- = %.2f×Mo = %.1f kN.m, M+ = %.2f×Mo = %.1f kN.m (%s)",
+            shares.negative, Mneg, shares.positive, Mpos, shares.basis))
 
         // عرض شريط العمود
         val columnStripWidth = min(ln / 2.0, l2 / 2.0)

@@ -94,10 +94,12 @@ class ACIAdvancedSlabTest {
         val moNote = result.flexureResult.codeNotes.single { it.startsWith("Mo = wu") }
         assertEquals(302.4, moNote.substringAfterLast("= ").removeSuffix(" kN.m").toDouble(), 0.05)
 
-        // ACI 8.10.2.2 and 8.10.4.2: M- = 0.65 Mo = 196.56 kN.m, and 75% of it sits in the column
-        // strip, which is min(ln/2, l2/2) = 3.0 m wide, so 49.14 kN.m/m. With d = 200 - 20 - 6 = 174 mm,
-        // fc' = 24 MPa and fy = 420: Rn = 1.8034, rho = 0.004503, As = 783.4 mm2/m. Minimum steel is
-        // 507.4 mm2/m, so the moment governs, and either defect alone drops this number to 507.4.
-        assertEquals(783.4, result.flexureResult.requiredReinforcement, 0.1)
+        // ACI 8.10.4: M- = 0.70 Mo = 211.68 kN.m, the governing negative share of Table 8.10.4.2 for a slab
+        // without beams, because the page states neither the span position nor the edge restraint. 75% of it sits
+        // in the column strip (8.10.5.1 at alpha_f1 l2/l1 = 0), which is min(ln/2, l2/2) = 3.0 m wide, so
+        // 52.92 kN.m/m. With d = 200 - 20 - 6 = 174 mm, fc' = 24 MPa and fy = 420: Rn = 1.9421, rho = 0.004868,
+        // As = 847.0 mm2/m. The positive side is 45.97 kN.m/m in the middle strip, below that, so the negative
+        // governs. The interior-span pair of 8.10.4.1 would give 783.4 and understate the support moment.
+        assertEquals(847.0, result.flexureResult.requiredReinforcement, 0.1)
     }
 }
