@@ -381,27 +381,27 @@ class SBCAdvancedSlab {
         val sfrs = isSfrsDiaphragm
         val seismicRefusal: String? = when {
             sdc == null ->
-                "\u2066SBC 304-CR-18 18.12.1.1 applies by seismic design category, and this result was computed " +
+                "\u2066SBC 304 18.12.1.1 applies by seismic design category, and this result was computed " +
                     "without one. Enter the category (A to F) and this page can say whether 18.12 reaches the slab. / " +
-                    "\u2067يطبق البند 18.12.1.1 من SBC 304-CR-18 حسب فئة التصميم الزلزالي، وهذه النتيجة محسوبة بدون " +
+                    "\u2067يطبق البند 18.12.1.1 من SBC 304 حسب فئة التصميم الزلزالي، وهذه النتيجة محسوبة بدون " +
                     "فئة. أدخل الفئة (A إلى F) لتبين الصفحة ما إذا كان البند 18.12 ينطبق على البلاطة.\u2069\u2069"
             !sdc.reachesDiaphragmProvisions -> null
             sfrs == null ->
-                "\u2066SBC 304-CR-18 18.12.1.1 reaches a diaphragm or collector forming part of the " +
+                "\u2066SBC 304 18.12.1.1 reaches a diaphragm or collector forming part of the " +
                     "seismic-force-resisting system. Say whether this slab is one, and the page can say whether " +
-                    "18.12 applies. / \u2067يطبق البند 18.12.1.1 من SBC 304-CR-18 على الحجاب أو الجامع الذي يشكل " +
+                    "18.12 applies. / \u2067يطبق البند 18.12.1.1 من SBC 304 على الحجاب أو الجامع الذي يشكل " +
                     "جزءاً من نظام مقاومة القوى الزلزالية. حدد ما إذا كانت هذه البلاطة كذلك لتبين الصفحة ما إذا كان " +
                     "البند 18.12 ينطبق.\u2069\u2069"
             !sfrs -> null
             else ->
-                "\u2066SBC 304-CR-18 18.12 applies to this slab: category " + sdc.label +
+                "\u2066SBC 304 18.12 applies to this slab: category " + sdc.label +
                     ", part of the seismic-force-resisting system. Two checks of the section are not implemented " +
                     "here - 18.12.9 diaphragm shear strength, Vn = Acv(0.17 lambda sqrt f'c + rho_t fy), and the " +
                     "18.12.7.2 cap of 420 MPa on bonded tendon stress - so this result carries no seismic verdict. " +
                     "18.12.9 needs Acv from this slab and the diaphragm design force from the seismic analysis, " +
-                    "which SBC 304-CR-18 18.12.2.1 takes from SBC 201 and SBC 301. The 18.12.7.1 minimum " +
+                    "which SBC 304 18.12.2.1 takes from SBC 201 and SBC 301. The 18.12.7.1 minimum " +
                     "reinforcement ratio and the spacing limit of 18.12.7.1(b) are computed. / " +
-                    "\u2067يطبق البند 18.12 من SBC 304-CR-18 على هذه البلاطة: الفئة " + sdc.label +
+                    "\u2067يطبق البند 18.12 من SBC 304 على هذه البلاطة: الفئة " + sdc.label +
                     " وجزء من نظام مقاومة القوى الزلزالية. فحصان من هذا البند غير منفذين هنا - مقاومة القص للحجاب " +
                     "18.12.9، وحد 420 ميجاباسكال لإجهاد القطع المسبق الملتصق 18.12.7.2 - ولذلك لا تحمل هذه النتيجة " +
                     "حكماً زلزالياً. يحتاج 18.12.9 إلى Acv من هذه البلاطة وإلى قوة تصميم الحجاب من التحليل " +
