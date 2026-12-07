@@ -1657,8 +1657,8 @@
     <string name="tank_start_design">Design Tank Now</string>
     <string name="tank_analysis_results">Analysis Results</string>
     <string name="tank_design_unsafe">Unsafe Design</string>
-    <string name="tank_scope_banner_sbc">Scope: SBC 304-CR-18 does not apply to the design and construction of tanks and reservoirs (clause 1.4.8). The checks below are generic member checks, not a tank design.</string>
-    <string name="tank_scope_banner_aci">Scope: ACI clauses are checked only as they appear in SBC 304-CR-18, which does not apply to the design and construction of tanks and reservoirs (clause 1.4.8). Generic member checks only.</string>
+    <string name="tank_scope_banner_sbc">Scope: SBC 304 does not apply to the design and construction of tanks and reservoirs (clause 1.4.8). The checks below are generic member checks, not a tank design.</string>
+    <string name="tank_scope_banner_aci">Scope: ACI clauses are checked only as they appear in SBC 304, which does not apply to the design and construction of tanks and reservoirs (clause 1.4.8). Generic member checks only.</string>
     <string name="tank_floor_support_confirm">I confirm the floor is a slab carried on all four walls with equal fixity both ways (ECP elevated rectangular tank)</string>
     <string name="tank_design_ideal">Ideal Design</string>
     <string name="tank_wall_thickness">Wall Thickness (mm)</string>
@@ -2596,10 +2596,10 @@
     <string name="seismic_sbc_site_class">Site class (SBC 301 Ch. 20)</string>
     <string name="seismic_sbc_risk">Risk category (Table 1-3)</string>
     <string name="seismic_sbc_system">Seismic force-resisting system (Table 12-1)</string>
-    <string name="seismic_sbc_inputs_note">Ss, S1 and TL are read from SBC 301-CR-2018 Figures 22-1, 22-2 and 22-4 for the site; Site Class D applies where soil data are not known (11.4.2.2). Equal story weights are assumed.</string>
+    <string name="seismic_sbc_inputs_note">Ss, S1 and TL are read from SBC 301 Figures 22-1, 22-2 and 22-4 for the site; Site Class D applies where soil data are not known (11.4.2.2). Equal story weights are assumed.</string>
     <string name="column_seismic_confinement_title">Seismic Confinement</string>
     <string name="column_seismic_confinement_sub">Enable special detailing for earthquake zones</string>
-    <string name="column_slenderness_title">Slenderness (ECP 203-2025 6-4-5)</string>
+    <string name="column_slenderness_title">Slenderness (ECP 203 6-4-5)</string>
     <string name="column_slenderness_required">Required: without these two choices the slenderness row is not assessed; the rest of the design still runs</string>
     <string name="column_bracing">Frame bracing</string>
     <string name="column_bracing_braced">Braced</string>
@@ -2749,11 +2749,11 @@
     <string name="note_col_concrete_alone">Vu (%1$s kN) ≤ Vc → Concrete alone sufficient</string>
     <string name="note_min_reinf_applied">Minimum reinforcement applied</string>
     <string name="note_reinf_exceeds_max">WARNING: Reinforcement exceeds maximum limit! Consider increasing section size.</string>
-    <string name="note_col_outside_domain">OUTSIDE FORMULA DOMAIN: e=%1$s mm exceeds max(0.05t, 20 mm)=%2$s mm. ECP 203-2025 Eq 4-12-a does not apply; the reinforcement shown is the minimum. Design by the full P-M check.</string>
-    <string name="note_col_axial_ref">ECP 203-2025 4-2-1-3 (ج), Eq 4-12-a (valid for e &lt;= max(0.05t, 20 mm))</string>
-    <string name="note_col_rho_min_ref" formatted="false">ECP 203-2025 Sec. 6-4-7 (a): ρmin = 0.80% of the required area, not below 0.60% of the actual area (applied to the gross area)</string>
-    <string name="note_col_rho_max_ref" formatted="false">ECP 203-2025 Sec. 6-4-7 (b): ρmax = 4% middle, 5% edge, 6% corner columns (8% only at laps)</string>
-    <string name="note_col_ties_ref" formatted="false">ECP 203-2025 Sec. 6-4-7 (g, h): tie spacing ≤ min(15 x smallest bar dia, 200 mm); tie dia ≥ max(8 mm, 1/4 largest bar dia)</string>
+    <string name="note_col_outside_domain">OUTSIDE FORMULA DOMAIN: e=%1$s mm exceeds max(0.05t, 20 mm)=%2$s mm. ECP 203 Eq 4-12-a does not apply; the reinforcement shown is the minimum. Design by the full P-M check.</string>
+    <string name="note_col_axial_ref">ECP 203 4-2-1-3 (ج), Eq 4-12-a (valid for e &lt;= max(0.05t, 20 mm))</string>
+    <string name="note_col_rho_min_ref" formatted="false">ECP 203 Sec. 6-4-7 (a): ρmin = 0.80% of the required area, not below 0.60% of the actual area (applied to the gross area)</string>
+    <string name="note_col_rho_max_ref" formatted="false">ECP 203 Sec. 6-4-7 (b): ρmax = 4% middle, 5% edge, 6% corner columns (8% only at laps)</string>
+    <string name="note_col_ties_ref" formatted="false">ECP 203 Sec. 6-4-7 (g, h): tie spacing ≤ min(15 x smallest bar dia, 200 mm); tie dia ≥ max(8 mm, 1/4 largest bar dia)</string>
     <string name="bx_steel_rough" formatted="false">Reinforcement steel (rough estimate, not for procurement: no hooks, anchorage, laps or bends; uniform stirrups; full-span top steel)</string>
     <string name="bx_steel" formatted="false">Reinforcement steel</string>
     <string name="bx_blinding" formatted="false">Blinding concrete</string>
@@ -2909,7 +2909,7 @@
     <string name="stp_fs_defl_est" formatted="false">Deflection (estimate)</string>
     <string name="lbl_steel_indicative">Steel (indicative ratio, not designed bars)</string>
     <string name="slab_bbs_title">Slab Bar Bending Schedule</string>
-    <string name="slab_support_condition">Support system (ECP 203-2025 Table 4-10 and 6-2-1-2-1)</string>
+    <string name="slab_support_condition">Support system (ECP 203 Table 4-10 and 6-2-1-2-1)</string>
     <string name="slab_sup_unspec">Not declared</string>
     <string name="slab_sup_simple">Simply supported</string>
     <string name="slab_sup_one_end">Continuous one end</string>
@@ -2951,17 +2951,17 @@
     <string name="sta_s8_body">Passed %1$d, failed %2$d.</string>
     <string name="st_dwg_main" formatted="false">Main: %1$d bars, dia %2$s, net length %3$d mm</string>
     <string name="st_dwg_dist" formatted="false">Distribution: %1$d bars, dia %2$s, net length %3$d mm</string>
-    <string name="st_dwg_not_bars" formatted="false">End hooks 90 deg, extension 10 dia (main %1$d mm, distribution %2$d mm, ECP 203-2025). Excludes bend arcs, laps, links</string>
+    <string name="st_dwg_not_bars" formatted="false">End hooks 90 deg, extension 10 dia (main %1$d mm, distribution %2$d mm, ECP 203). Excludes bend arcs, laps, links</string>
     <string name="st_dwg_not_bars_nohook" formatted="false">Hooks, bend arcs, laps and links are not shown (main bar dia %1$d mm, distribution dia %2$d mm)</string>
     <string name="st_dwg_footer" formatted="false">Stair | %1$s | NTS</string>
     <string name="st_dwg_checks" formatted="false">Checks: %1$s</string>
     <string name="col_eq_1" formatted="false">1. Pu = 0.35 fcu (Ac - Asc) + 0.67 fy Asc >= Pu applied</string>
-    <string name="col_eq_1n" formatted="false">fy not above 420 N/mm2 (ECP 203-2025 Eq 4-12-a)</string>
+    <string name="col_eq_1n" formatted="false">fy not above 420 N/mm2 (ECP 203 Eq 4-12-a)</string>
     <string name="col_eq_1_na" formatted="false">1. The axial formula does not apply: e is above max(0.05 t, 20 mm)</string>
     <string name="col_eq_2" formatted="false">2. e min = Mu / Pu, not less than max(0.05 t, 20 mm)</string>
-    <string name="col_eq_2n" formatted="false">Minimum eccentricity (ECP 203-2025 Eq 4-11)</string>
-    <string name="col_eq_3" formatted="false">3. Longitudinal steel: min 0.8% of the required area and not below 0.6% of Ag; max 4% middle, 5% edge, 6% corner, 8% only at laps (ECP 203-2025)</string>
-    <string name="col_eq_4" formatted="false">4. Ties: spacing at most the smaller of 15 x smallest bar dia and 200 mm; tie dia at least the larger of 8 mm and 1/4 x largest bar (ECP 203-2025)</string>
+    <string name="col_eq_2n" formatted="false">Minimum eccentricity (ECP 203 Eq 4-11)</string>
+    <string name="col_eq_3" formatted="false">3. Longitudinal steel: min 0.8% of the required area and not below 0.6% of Ag; max 4% middle, 5% edge, 6% corner, 8% only at laps (ECP 203)</string>
+    <string name="col_eq_4" formatted="false">4. Ties: spacing at most the smaller of 15 x smallest bar dia and 200 mm; tie dia at least the larger of 8 mm and 1/4 x largest bar (ECP 203)</string>
 
     <!-- Plan2D (slice0) -->
     <string name="plan2d_title">2D Plan</string>
@@ -3238,8 +3238,8 @@
     <string name="ed_tool_erase">Erase</string>
     <string name="ed_status_zoom">Zoom: %1$s× | Grid: %2$s</string>
     <string name="ed_status_counts">Joints: %1$s | Members: %2$s | %3$s</string>
-    <string name="slab_exposure_cover">Exposure class (ECP 203-2025 Table 4-13): cover %1$s mm</string>
-    <string name="slab_deflection_condition_note">Deflection check can be skipped only if (ECP 203-2025 4-3-1-3-1): normal building, uniform non-heavy loads, nothing carried by the slab that deflection can damage (brittle partitions, finishes)</string>
+    <string name="slab_exposure_cover">Exposure class (ECP 203 Table 4-13): cover %1$s mm</string>
+    <string name="slab_deflection_condition_note">Deflection check can be skipped only if (ECP 203 4-3-1-3-1): normal building, uniform non-heavy loads, nothing carried by the slab that deflection can damage (brittle partitions, finishes)</string>
     <string name="slab_not_confirmed">Not confirmed</string>
     <string name="slab_confirmed">Confirmed</string>
     <string name="slab_material_assessment">Material assessment (bar surface/bond)</string>
@@ -3296,10 +3296,10 @@
     <string name="hordi_val_not_resolved">Not resolved</string>
     <string name="hordi_row_reason">Reason</string>
     <string name="hordi_row_limitations">Limitations</string>
-    <string name="hordi_review_card_title">ECP 203-2025 partial case review</string>
+    <string name="hordi_review_card_title">ECP 203 partial case review</string>
     <string name="slab_fc_cylinder_label">f\'c (cylinder) (MPa)</string>
     <string name="slab_asmin_governs">As,min governs</string>
-    <string name="slab_deflection_condition_note_sbc">The deflection calculation can be skipped for a one-way slab only if (SBC 304-CR-18 7.3.1.1): the slab does not support and is not attached to partitions or other construction likely to be damaged by large deflections. A two-way slab always needs the deflection calculation.</string>
+    <string name="slab_deflection_condition_note_sbc">The deflection calculation can be skipped for a one-way slab only if (SBC 304 7.3.1.1): the slab does not support and is not attached to partitions or other construction likely to be damaged by large deflections. A two-way slab always needs the deflection calculation.</string>
     <string name="slab_price_concrete">Concrete price per m³ (optional)</string>
     <string name="slab_price_steel">Steel price per kg (optional)</string>
     <string name="slab_cost_enter_prices">Enter unit prices</string>
@@ -3373,7 +3373,7 @@
     <string name="fs_calculating">Calculating...</string>
     <string name="fs_bbs_not_issued">Bar bending schedule and steel quantity NOT ISSUED: %1$s</string>
     <string name="fs_bbs_incomplete_exclusions">INCOMPLETE schedule, totals exclude: %1$s</string>
-    <string name="fs_aci_from_sbc_note">ACI 318-14 evaluated from SBC 304-CR-18 text</string>
+    <string name="fs_aci_from_sbc_note">ACI 318 evaluated from SBC 304 text</string>
     <string name="fs_warnings_title">Warnings</string>
     <string name="pile_calc_steps_title">Pile Calculation Steps</string>
     <string name="pile_bbs_title">Pile Bar Bending Schedule</string>
