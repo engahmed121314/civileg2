@@ -785,6 +785,8 @@ fun RecommendationsCard(items: List<String>) {
 @Composable
 fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoading: Boolean) {
     val context = LocalContext.current
+    // The report's findings, in the same words the report prints.
+    val validationReport by viewModel.validationReport.observeAsState()
     var selectedCategory by rememberSaveable { mutableStateOf("IPE (European I-Beams)") }
     var selectedSection by remember { mutableStateOf<SteelSectionType?>(null) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
