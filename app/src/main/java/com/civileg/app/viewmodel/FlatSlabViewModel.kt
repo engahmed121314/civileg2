@@ -299,13 +299,15 @@ class FlatSlabViewModel @Inject constructor(
                     designType = input.panelType.displayName,
                     inputs = inputsMap, results = resultsMap,
                     safetyChecks = safetyChecks, isSafe = res.isSafe,
-                    // NOT ASSESSED (reason set, or deflection not computed) must read PRELIMINARY, never SAFE.
-                    // Open unassessed items keep the banner PRELIMINARY, never plain SAFE. The example that used to
-                    // be named here - the punching section d/2 beyond the studs, ECP 203-2025 4-2-2-3 item 3-b - is a
-                    // check now, so it no longer sets a reason; what remains is the empirical method not applying,
-                    // which sets notAssessedReason on the result itself.
-                    assessmentPending = res.notAssessedReason != null || !res.deflectionAssessed ||
-                        res.codeNotes.any { it.contains("NOT ASSESSED") },
+                    // An open verdict (reason set, or deflection not computed) reads PRELIMINARY, never SAFE. The
+                    // example that used to be named here - the punching section d/2 beyond the studs, ECP 203 4-2-2-3
+                    // item 3-b - is a check now, so it no longer sets a reason; what remains is the empirical method
+                    // not applying, which sets notAssessedReason on the result itself.
+                    //
+                    // The gate reads those two fields. It also searched codeNotes for "NOT ASSESSED"; the flat-slab
+                    // engines write facts into those notes with no such wording, so the search could only fire on a
+                    // future note and would have decided the banner on wording rather than on the engine's answer.
+                    assessmentPending = res.notAssessedReason != null || !res.deflectionAssessed,
                     calculationSteps = res.calculationSteps,
                     bbsEntries = bbsEntries,
                     boqRows = boqRowsWithCost(res, input),
