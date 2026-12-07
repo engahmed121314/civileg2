@@ -156,7 +156,7 @@ object BbsGenerator {
         val kg = (result.barsX * netX + result.barsY * netY) / 1000.0 * (result.barDiameter.toDouble().pow(2) / 162.0)
         return "Net straight lengths only (comparison, not a cutting schedule): X ${result.barsX} x ${"%.0f".format(netX)} mm, " +
             "Y ${result.barsY} x ${"%.0f".format(netY)} mm, cover ${"%.0f".format(c)} mm; net steel ${"%.1f".format(kg)} kg. " +
-            "The quantity table steel uses the plan dimensions without cover, bends, hooks or laps, so the two figures are not expected to match."
+            "The quantity table steel runs the same bars over the plan dimensions without deducting the cover, so it is the larger of the two."
     }
 
     /**
@@ -175,31 +175,32 @@ object BbsGenerator {
         val entries = mutableListOf<BbsEntry>()
         val lx = result.length
         val ly = result.width
-        val t = result.thickness
 
-        // Bottom X (Shape Code 21 - L bar): bar length = lx - 2×cover + 2×(t - cover) bend-up
-        // The cover the design ran on (FootingResult.coverMm), so the schedule agrees with the design and the sheet. 75 mm only when a
-        // result carries none.
+        // Bottom bars, both directions: cover to cover, straight. The cover is the one the design ran on
+        // (FootingResult.coverMm), so the schedule agrees with the design and the sheet; 75 mm only when a result
+        // carries none.
+        //
+        // The bend-up this schedule used to add - 2 x (t - cover) on every bar - is removed until a clause is behind it.
+        // It was an unsourced allowance that made the schedule 35 per cent heavier than the quantity table on a
+        // 2000 x 2000 x 500 footing. The bent-up-bar row brings it back from a sourced rule; an under-stated schedule
+        // is honest, an invented allowance is not.
         val coverMm = if (result.coverMm > 0.0) result.coverMm else 75.0
-        val bendUpLen = t - coverMm
-        InputGuard.require(bendUpLen > 0, "Footing bend-up length must be positive (thickness > cover)")
-        val lenX = (lx - 2 * coverMm) + 2 * bendUpLen
+        val lenX = (lx - 2 * coverMm).coerceAtLeast(0.0)
+        val lenY = (ly - 2 * coverMm).coerceAtLeast(0.0)
+        InputGuard.require(lenX > 0.0 && lenY > 0.0, "Footing bar length must be positive (plan dimension > 2 x cover)")
         entries.add(BbsEntry(
             memberMark = mark, barMark = "01",
             diameter = result.barDiameter,
-            shapeCode = 21, count = result.barsX,
-            lengthA = lx - 2 * coverMm, lengthB = bendUpLen,
+            shapeCode = 0, count = result.barsX,
+            lengthA = lenX,
             totalLengthPerBar = lenX,
             totalWeightKg = result.barsX * lenX / 1000.0 * (result.barDiameter.toDouble().pow(2)/162.0)
         ))
-
-        // Bottom Y
-        val lenY = (ly - 2 * coverMm) + 2 * bendUpLen
         entries.add(BbsEntry(
             memberMark = mark, barMark = "02",
             diameter = result.barDiameter,
-            shapeCode = 21, count = result.barsY,
-            lengthA = ly - 2 * coverMm, lengthB = bendUpLen,
+            shapeCode = 0, count = result.barsY,
+            lengthA = lenY,
             totalLengthPerBar = lenY,
             totalWeightKg = result.barsY * lenY / 1000.0 * (result.barDiameter.toDouble().pow(2)/162.0)
         ))
@@ -938,8 +939,10 @@ object BbsGenerator {
         entries.addAll(generateFootingBbs("$mark-F1", result.footing1).mapIndexed { i, e -> e.copy(barMark = "1${i + 1}") })
         entries.addAll(generateFootingBbs("$mark-F2", result.footing2).mapIndexed { i, e -> e.copy(barMark = "2${i + 1}") })
 
-        val strapLength = distanceMm +
-            2 * 40 * result.strapBottomReinforcement.diameter
+        // Strap bars span the distance between the pads, straight. The 2 x 40d end anchorage this schedule used to add
+        // is removed with the footing bend-up: a number with no clause behind it. The quantity table still carries it,
+        // and the strap basis sentence says so, so the two do not read as each other.
+        val strapLength = distanceMm
         val bottom = result.strapBottomReinforcement
         if (bottom.numBars > 0) {
             entries.add(
@@ -954,7 +957,7 @@ object BbsGenerator {
             )
         }
         val top = result.strapTopReinforcement
-        val topLength = distanceMm + 2 * 40 * top.diameter
+        val topLength = distanceMm
         if (top.numBars > 0) {
             entries.add(
                 BbsEntry(
