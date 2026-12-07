@@ -145,6 +145,33 @@ class ECPBasePlateAnchorTest {
         assertTrue(r.codeNotes.any { it.contains("8.10.6") })
     }
 
+    // ── ECP 205 8.5.5, Eq. 8.6: the interaction is circular, not the AISC linear sum ──
+
+    @Test
+    fun `8_5_5 is circular and passes a combination the linear sum fails`() {
+        // Rut 20 kN over 38.45 kN, Ruv 15 kN over 29.96 kN.
+        // Linear (AISC J3-3a): 0.520 + 0.501 = 1.021, fails.
+        // Circular (ECP Eq. 8.6): 0.520² + 0.501² = 0.521, passes.
+        val linear = 20.0 / 38.45 + 15.0 / 29.96
+        val circular = designer.ecpInteractionRatio(20.0, 38.45, 15.0, 29.96)
+        assertTrue(linear > 1.0)
+        assertTrue(circular < 1.0)
+        assertEquals(0.521, circular, 0.01)
+    }
+
+    @Test
+    fun `8_5_5 forms no ratio when a capacity is zero`() {
+        assertTrue(designer.ecpInteractionRatio(10.0, 0.0, 10.0, 29.96).isInfinite())
+        assertTrue(designer.ecpInteractionRatio(0.0, 0.0, 0.0, 29.96).isInfinite())
+    }
+
+    @Test
+    fun `the ECP verdict carries Eq 8_6 and the note names both forms`() {
+        val r = designer.designConcentricBasePlate(concentricInput(4), DesignCode.ECP)
+        assertEquals("ECP 205 LRFD 8.5.5 Eq. 8.6", r.anchorBolts.interactionBasis)
+        assertTrue(r.codeNotes.any { it.contains("8.6") && it.contains("J3-3a") })
+    }
+
     @Test
     fun `no anchor bolt count refuses the eccentric and pocket designs too`() {
         val ecc = designer.designEccentricBasePlate(

@@ -117,7 +117,10 @@ class SteelBasePlateDesign {
         val embedmentLength: Double,     // طول التثبيت (mm)
         val boltArea: Double,            // مساحة البرغي (mm²)
         val isSafe: Boolean,             // هل التصميم آمن؟
-        val leverArm: Double = 0.0       // C-73: ذراع العزم المفترض (mm) — تقدير 0.4×min(B,L)
+        val leverArm: Double = 0.0,      // C-73: ذراع العزم المفترض (mm) — تقدير 0.4×min(B,L)
+        val interactionRatio: Double = 0.0,     // نسبة تفاعل الشد والقص
+        val interactionBasis: String = "",      // البند الذي جاءت منه النسبة
+        val interactionRefused: Boolean = false // المعادلة لا تُكوَّن (سعة صفر)، فلا نسبة تُطبع
     )
 
     /**
@@ -1077,11 +1080,26 @@ class SteelBasePlateDesign {
         val requiredShear = Vu / numBolts // kN (توزيع متساوٍ)
 
         // ==================== 4.6 فحص التفاعل بين الشد والقص ====================
-        // AISC 360-16 Eq. J3-3a:
-        // (Tu / φTn) + (Vu / φVn) ≤ 1.0
-        val interactionRatio = if (tensionCapacity > 0 && shearCapacity > 0) {
-            (requiredTension / tensionCapacity) + (requiredShear / shearCapacity)
-        } else 0.0
+        // ECP 205 LRFD 8.5.5, Eq. 8.6: [Rut/(φt Rnt)]² + [Ruv/(φv Rnv)]² ≤ 1.0 — circular.
+        // AISC 360-16 J3-3a, the basis this engine was built on, is the linear sum. They are not
+        // the same verdict: the circular form passes combinations the linear one fails. Under ECP
+        // the circular form is the verdict and AISC is not kept as a fallback; where a capacity is
+        // zero (8.5.4 b bars 8.8 and 10.9 in tension) the equation cannot be formed and the bolt
+        // refuses instead of falling back to the other book's expression.
+        val interactionRatio: Double
+        val interactionBasis: String
+        val interactionRefused: Boolean
+        if (code == DesignCode.ECP) {
+            interactionBasis = "ECP 205 LRFD 8.5.5 Eq. 8.6"
+            interactionRatio = ecpInteractionRatio(requiredTension, tensionCapacity, requiredShear, shearCapacity)
+            interactionRefused = interactionRatio.isInfinite()
+        } else {
+            interactionBasis = "AISC 360-16 J3-3a"
+            interactionRatio = if (tensionCapacity > 0 && shearCapacity > 0) {
+                (requiredTension / tensionCapacity) + (requiredShear / shearCapacity)
+            } else 0.0
+            interactionRefused = false
+        }
 
         // ==================== 4.7 حساب المسافات ====================
         // المسافة بين البراغي: 3×db (الحد الأدنى)
@@ -1115,7 +1133,10 @@ class SteelBasePlateDesign {
             embedmentLength = embedmentLength,
             boltArea = Ab,
             isSafe = isSafe,
-            leverArm = arm
+            leverArm = arm,
+            interactionRatio = interactionRatio,
+            interactionBasis = interactionBasis,
+            interactionRefused = interactionRefused
         )
     }
 
@@ -1261,6 +1282,25 @@ class SteelBasePlateDesign {
     }
 
     /**
+     * تفاعل الشد والقص حسب ECP 205 LRFD 8.5.5، Eq. 8.6:
+     * [Rut / (φt Rnt)]² + [Ruv / (φv Rnv)]² ≤ 1.0
+     * حيث Rut الحمل المفروض في الشد، Ruv الحمل المفروض في القص، والمقامان سعة الشد وحدها (Eq. 8.5)
+     * وسعة القص وحدها (Eq. 8.2 أو 8.3). كل الكميات التي تحتاجها المعادلة موجودة في الصفحة.
+     * إذا كانت إحدى السعتين صفراً فالمعادلة لا تُكوَّن، والناتج لانهائي بدل الرجوع إلى صيغة أخرى.
+     */
+    fun ecpInteractionRatio(
+        requiredTension: Double,
+        tensionCapacity: Double,
+        requiredShear: Double,
+        shearCapacity: Double
+    ): Double {
+        if (tensionCapacity <= 0.0 || shearCapacity <= 0.0) return Double.POSITIVE_INFINITY
+        val t = requiredTension / tensionCapacity
+        val s = requiredShear / shearCapacity
+        return t * t + s * s
+    }
+
+    /**
      * سعة شد برغي واحد حسب ECP 205 LRFD 8.5.4 a، Eq. 8.5: φt Rnt = φt (0.66 Fub) As، φt = 0.70،
      * على مساحة الشد A_s، ثم 8.10.6: −15% لبراغي الارتكاز والأسياخ الملولبة من أسياخ مستديرة.
      */
@@ -1327,6 +1367,9 @@ class SteelBasePlateDesign {
                 if (shearCoefficient == 0.5) "8.3" else "8.2", shearCoefficient, grade.fu, asArea,
                 sEcp / ECP_ROUND_BAR_STRENGTH_FACTOR, sEcp, grade.fu, grossArea, sAisc
             )
+        )
+        notes.add(
+            "تفاعل الشد والقص: ECP 205 LRFD 8.5.5 Eq. 8.6 = [Rut/(φt Rnt)]² + [Ruv/(φv Rnv)]² ≤ 1.0 (دائري) | AISC 360-16 J3-3a = Rut/(φt Rnt) + Ruv/(φv Rnv) ≤ 1.0 (خطي). تحت ECP تُطبع النسبة بالبند 8.6 وهي التي تحكم."
         )
         anchorGradeWarning(grade, code)?.let { notes.add(it) }
         return notes

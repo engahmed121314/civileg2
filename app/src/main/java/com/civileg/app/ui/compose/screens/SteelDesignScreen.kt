@@ -2488,6 +2488,19 @@ private fun BasePlateRefusalCard(warnings: List<String>) {
     }
 }
 
+// ===================== Bolt tension + shear, with its clause =====================
+
+@Composable
+private fun BoltInteractionRow(ab: SteelBasePlateDesign.AnchorBoltResult) {
+    if (ab.interactionBasis.isEmpty()) return
+    val label = stringResource(R.string.steel_bolt_interaction) + " — " + ab.interactionBasis
+    if (ab.interactionRefused) {
+        ResultRow(label, stringResource(R.string.steel_bolt_interaction_refused))
+    } else {
+        ResultRow(label, String.format("%.2f", ab.interactionRatio))
+    }
+}
+
 // ===================== Concentric Base Plate Result Card =====================
 
 @Composable
@@ -2520,6 +2533,7 @@ private fun BasePlateConcentricResultCard(
             ResultRow(stringResource(R.string.steel_bolt_spacing_label), "${res.anchorBolts.boltSpacing.toInt()} mm")
             ResultRow(stringResource(R.string.steel_bolt_edge_distance), "${res.anchorBolts.edgeDistance.toInt()} mm")
             ResultRow(stringResource(R.string.steel_embedment_length), "${res.anchorBolts.embedmentLength.toInt()} mm")
+            BoltInteractionRow(res.anchorBolts)
             ResultRow(stringResource(R.string.steel_utilization_ratio), "${(res.utilizationRatio * 100).toInt()}%")
             AppText(if (res.isSafe) stringResource(R.string.steel_status_safe) else stringResource(R.string.steel_status_unsafe), color = urColor, fontWeight = FontWeight.Bold)
 
@@ -2601,6 +2615,7 @@ private fun BasePlateEccentricResultCard(
             ResultRow(stringResource(R.string.steel_bolt_count), "${res.anchorBolts.numberOfBolts}")
             ResultRow(stringResource(R.string.steel_bolt_dia), "M${res.anchorBolts.boltDiameter.toInt()}")
             ResultRow(stringResource(R.string.steel_embedment_length), "${res.anchorBolts.embedmentLength.toInt()} mm")
+            BoltInteractionRow(res.anchorBolts)
             ResultRow(stringResource(R.string.steel_utilization_ratio), "${(res.utilizationRatio * 100).toInt()}%")
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -2692,6 +2707,7 @@ private fun BasePlatePocketResultCard(
             ResultRow(stringResource(R.string.steel_pocket_depth), "${res.pocket.pocketDepth.toInt()} mm")
             ResultRow(stringResource(R.string.steel_pocket_width), "${res.pocket.pocketWidth.toInt()} mm")
             ResultRow(stringResource(R.string.steel_pocket_length), "${res.pocket.pocketLength.toInt()} mm")
+            BoltInteractionRow(res.anchorBolts)
             ResultRow(stringResource(R.string.steel_concrete_cover), "${res.pocket.concreteCover.toInt()} mm")
             ResultRow(stringResource(R.string.steel_bolt_count), "${res.anchorBolts.numberOfBolts}")
             ResultRow(stringResource(R.string.steel_bolt_dia), "M${res.anchorBolts.boltDiameter.toInt()}")
