@@ -70,8 +70,58 @@ class SBCWallShearRowTest {
         assertTrue(r.safetyChecks.any { it.name.startsWith("Flexure Mu <= phi Mn") && it.name.contains("22.4") })
         assertTrue(r.safetyChecks.any { it.name.startsWith("Axial Pu <= phi Pn,max") && it.name.contains("22.4.2.1") })
         assertTrue(r.safetyChecks.none { it.name.startsWith("Slenderness") || it.name.startsWith("Coupling") || it.name.startsWith("Flexure (") || it.name.startsWith("Axial (") })
-        assertTrue(r.unassessed.any { it.startsWith("Slenderness") })
-        assertTrue(r.unassessed.isNotEmpty())
-        assertNotEquals(ShearWallVerdict.PASS, r.verdict)
+        assertTrue(r.unassessed.none { it.startsWith("Slenderness") })
+    }
+
+    /**
+     * Second order, 6.6.4.5 with beta_dns 1, k 1, Cm 1. Lw 4000, bw 300, lu 3000, entered strength used as f'c = 30.
+     * Ec = 4700 x sqrt(30) = 25743.0; Ig = 4000 x 300^3 / 12 = 9.0e9; (EI)eff = 0.4 Ec Ig / 2 = 4.63373e13 N.mm2
+     * Pc = pi^2 x 4.63373e13 / 3000^2 = 50815 kN; 0.75 Pc = 38111 kN.
+     * Pu 5000: delta = 1 / (1 - 5000/38111) = 1.1510 <= 1.4.
+     */
+    @Test
+    fun secondOrderRowsPassAndOrdinaryWallCanPass() {
+        val r = engine.designWall(base)
+        val pc = r.safetyChecks.first { it.name.startsWith("Second order Pu") }
+        val dl = r.safetyChecks.first { it.name.startsWith("Second order delta") }
+        assertEquals(38111.0, pc.limit, 40.0)
+        assertEquals(1.1510, dl.value, 0.002)
+        assertTrue(pc.isSafe && dl.isSafe)
+        assertTrue(r.utilizationRatio.isFinite())
+        // Flexure holds for the default input (phi Mn about 9790 kN.m vs Mu 3000, hand-simulated), shear holds, so PASS.
+        assertTrue(r.unassessed.isEmpty())
+        assertTrue(r.safetyChecks.all { it.isSafe })
+        assertEquals(ShearWallVerdict.PASS, r.verdict)
+    }
+
+    @Test
+    fun deltaAboveOnePointFourFails() {
+        // delta 1.4 at Pu = 0.75 Pc x (1 - 1/1.4) = 38111 x 0.285714 = 10889 kN; 12000 kN gives delta = 1.4596 (flexure still holds there)
+        val r = engine.designWall(base.copy(axialLoad = 12000.0))
+        assertFalse(r.safetyChecks.first { it.name.startsWith("Second order delta") }.isSafe)
+        assertEquals(ShearWallVerdict.FAIL, r.verdict)
+    }
+
+    @Test
+    fun puAboveThreeQuartersPcFailsWithoutDelta() {
+        val r = engine.designWall(base.copy(axialLoad = 40000.0))
+        assertFalse(r.safetyChecks.first { it.name.startsWith("Second order Pu") }.isSafe)
+        assertTrue(r.safetyChecks.none { it.name.startsWith("Second order delta") })
+        assertEquals(ShearWallVerdict.FAIL, r.verdict)
+    }
+
+    @Test
+    fun specialWallBoundaryWidthRowOnlyWhereElementRequired() {
+        // Special wall, Pu 5000 kN, Mu 3000: sigma = 5000e3/(300x4000) + 6 x 3000e6/(300 x 4000^2) = 4.167 + 3.75 = 7.917 MPa
+        // > 0.2 x 30 = 6 -> special boundary element required (18.10.6.3); hu/16 = 3000/16 = 187.5 <= bw 300 -> row passes.
+        val sp = engine.designWall(base.copy(wallType = WallType.SPECIAL))
+        val row = sp.safetyChecks.first { it.name.startsWith("Boundary element width") }
+        assertEquals(187.5, row.limit, 1e-9)
+        assertTrue(row.isSafe)
+        // Thin wall: bw 150 < 187.5 -> FAIL
+        val thin = engine.designWall(base.copy(wallType = WallType.SPECIAL, wallThickness = 150.0))
+        assertFalse(thin.safetyChecks.first { it.name.startsWith("Boundary element width") }.isSafe)
+        // Ordinary wall: the special-wall limit does not apply.
+        assertTrue(engine.designWall(base).safetyChecks.none { it.name.startsWith("Boundary element width") })
     }
 }
