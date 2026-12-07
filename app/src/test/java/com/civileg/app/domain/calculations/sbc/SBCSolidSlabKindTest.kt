@@ -20,7 +20,7 @@ class SBCSolidSlabKindTest {
     fun agreesWithTheMainPageEngine() {
         val r = design()
         // The main page's SBC solid path: short strip carries the whole load, f'c as entered.
-        val wu = 1.2 * 7.0 + 1.6 * 3.0
+        val wu = 1.4 * 7.0 + 1.7 * 3.0
         val mainPage = SbcSolidSlab.strip(wu * 25.0 / 8.0, wu * 5.0 / 2.0, 30.0, 420.0, 200.0, 5000.0, 20.0, 10.0, "Short strip", "الشريط القصير")
         assertEquals(mainPage.requiredReinforcement, r.flexureResult.requiredReinforcement, 1e-6)
         assertEquals(mainPage.shearCapacity, r.shearCheck.shearCapacity, 1e-6)
