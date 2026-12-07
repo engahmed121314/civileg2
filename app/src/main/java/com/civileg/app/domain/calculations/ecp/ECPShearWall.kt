@@ -162,6 +162,9 @@ class ECPShearWall : ShearWallDesign {
             codeNotes.add(String.format("Boundary element: %s", beType.displayName))
             beRebar?.let {
                 codeNotes.add(String.format("  BE rebar: %dΦ%d @ %d mm", it.bars, it.diameter, it.spacing))
+                codeNotes.add(String.format(
+                    "  BE hoops: first hoop at %.0f mm from the joint face, then at not more than %.0f mm and not more than 200 mm",
+                    it.spacing / 2.0, 2.0 * it.spacing))
             }
         }
 
@@ -512,12 +515,18 @@ class ECPShearWall : ShearWallDesign {
         }
         val provAsBe = beBarCount * PI * beBarDia * beBarDia / 4
 
-        // Ties: 6-8-3-3-3 (d) refers to the column-tie rule of 6-8-2-2-3 (item ي):
-        // s0 = min(8 x smallest bar dia, 24 x tie dia, half the smaller section dimension, 150 mm).
-        // Tie diameter rule below is the app's (no clause value read): UNVERIFIED, listed in the patch notes.
-        // The 24 x tie-diameter term is not applied (tie diameter undefined): the value is an upper bound on s0.
-        val smallerDim = if (input.endZoneLength > 0) min(input.endZoneLength, bw) else bw
-        val tieSpacing = minOf(8.0 * beBarDia, smallerDim / 2.0, 150.0)
+        // Ties: 6-8-3-3-3 (د) sends the concentrated vertical bars, tied with hoops, to 6-8-2-3-2 (item ي).
+        // The referral this replaces named 6-8-2-2-3, which is the limited-ductility tie rule, and was wrong.
+        // (ي) takes s0 as the least of: a quarter the column depth, 8 x the smallest longitudinal bar,
+        // 24 x the tie diameter, half the smaller dimension of the section, 150 mm.
+        // Mapped to a wall end zone, the depth is the end-zone length along the wall and the smaller dimension
+        // is the lesser of that length and the wall thickness. When the end-zone length is left to auto it is
+        // not known here, so the wall thickness stands in for the depth, which is the tighter of the two.
+        // Not applied: 24 x the tie diameter, because the tie diameter is not an input. That term only
+        // tightens, so the value returned is an upper bound on s0.
+        val endZoneDepth = if (input.endZoneLength > 0) input.endZoneLength else bw
+        val smallerDim = min(endZoneDepth, bw)
+        val tieSpacing = minOf(endZoneDepth / 4.0, 8.0 * beBarDia, smallerDim / 2.0, 150.0)
 
         val rebarResult = RebarResult(
             bars = beBarCount,
