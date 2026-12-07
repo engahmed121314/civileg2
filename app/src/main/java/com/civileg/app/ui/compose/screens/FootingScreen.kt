@@ -553,8 +553,51 @@ fun FootingScreen(
                     }
                 }
 
-                if (res.calculationSteps.isNotEmpty()) {
-                    item { CalculationStepsCard(res.calculationSteps, title = stringResource(R.string.footing_calc_steps)) }
+                item {
+                    // The calculation basis: collapsed, under the check card, in the order the calculation ran. Built from the
+                    // record and the inputs, never from the engine's note strings, so it cannot say anything the result does not
+                    // hold. A refused design shows the reason where the section would be, so the page never goes quiet.
+                    val basis = footingBasisRows(res, solvedInputs)
+                    when {
+                        res.refusalReason != null -> Card(
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)),
+                            shape = RoundedCornerShape(16.dp)
+                        ) {
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                AppText(res.refusalReason!!, color = MaterialTheme.colorScheme.error)
+                            }
+                        }
+                        basis.isNotEmpty() -> {
+                            val arabic = com.civileg.app.ui.compose.components.common.isArabicUi()
+                            com.civileg.app.ui.compose.components.CollapsibleCard(
+                                title = stringResource(R.string.footing_calc_steps),
+                                icon = Icons.Default.Functions,
+                                initiallyExpanded = false
+                            ) {
+                                AppText(
+                                    footingBasisHead(res.code),
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontSize = MaterialTheme.typography.labelLarge.fontSize
+                                )
+                                basis.forEach { row ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        AppText(
+                                            if (arabic) row.labelAr else row.labelEn,
+                                            fontSize = MaterialTheme.typography.bodySmall.fontSize,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        AppText(row.value, fontSize = MaterialTheme.typography.bodySmall.fontSize)
+                                    }
+                                    row.clause?.let {
+                                        AppText(it, fontSize = MaterialTheme.typography.labelSmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
 
                 // BBS/BOQ are heavy pure functions: remember them so recomposition
