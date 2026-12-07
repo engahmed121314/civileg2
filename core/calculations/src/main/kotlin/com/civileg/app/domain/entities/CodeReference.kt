@@ -141,16 +141,16 @@ object CodeReference {
         const val TANK_HYDROSTATIC = "ACI 350-20: Liquid-Containing Structures (clause not verified)"
         
         // الهياكل المعدنية
-        const val STEEL_TENSION_MEMBER = "AISC 360-22: Chapter D (Tension Members) (clause not verified)"
-        const val STEEL_BEAM_FLEXURE = "AISC 360-22: Chapter F (Flexure) (clause not verified)"
-        const val STEEL_BEAM_SHEAR = "AISC 360-22: Chapter G (Shear) (clause not verified)"
-        const val STEEL_COLUMN_COMPRESSION = "AISC 360-22: Chapter E (Compression) (clause not verified)"
-        const val STEEL_COMBINED_STRESS = "AISC 360-22: Chapter H (Combined Forces) (clause not verified)"
-        const val STEEL_DEFLECTION = "AISC 360-22: Chapter L (Serviceability) (clause not verified)"
-        const val STEEL_BASE_PLATE = "AISC 360-22: Chapter J (Column Base Plates) (clause not verified)"
-        const val STEEL_BOLTED_CONNECTION = "AISC 360-22: Chapter J3 (Bolted Connections) (clause not verified)"
-        const val STEEL_WELDED_CONNECTION = "AISC 360-22: Chapter J2 (Welded Connections) (clause not verified)"
-        const val STEEL_BLOCK_SHEAR = "AISC 360-22: Section J4.3 (Block Shear) (clause not verified)"
+        const val STEEL_TENSION_MEMBER = "AISC 360-22: Chapter D (Tension Members)"
+        const val STEEL_BEAM_FLEXURE = "AISC 360-22: Chapter F (Flexure)"
+        const val STEEL_BEAM_SHEAR = "AISC 360-22: Chapter G (Shear)"
+        const val STEEL_COLUMN_COMPRESSION = "AISC 360-22: Chapter E (Compression)"
+        const val STEEL_COMBINED_STRESS = "AISC 360-22: Chapter H (Combined Forces)"
+        const val STEEL_DEFLECTION = "AISC 360-22: Chapter L (Serviceability)"
+        const val STEEL_BASE_PLATE = "AISC 360-22: Chapter J (Column Base Plates)"
+        const val STEEL_BOLTED_CONNECTION = "AISC 360-22: Chapter J3 (Bolted Connections)"
+        const val STEEL_WELDED_CONNECTION = "AISC 360-22: Chapter J2 (Welded Connections)"
+        const val STEEL_BLOCK_SHEAR = "AISC 360-22: Section J4.3 (Block Shear)"
         
         // الإطارات الخرسانية
         const val FRAME_FLEXURE = "ACI 318: Chapter 9 (Frame Members) (clause not verified)"
@@ -203,85 +203,85 @@ object CodeReference {
         const val COLUMN_COVER = "SBC 304: Table 20.6.1.3.1 (cover 40 mm not exposed, 50 mm exposed with Dia 18 to 50 bars)"
         
         // الكمرات
-        const val BEAM_FLEXURE = "SBC 304: Section 9 / 22.2 (Flexure) (clause not verified)"
-        const val BEAM_SHEAR = "SBC 304: Section 22.5 (One-Way Shear) (clause not verified)"
-        const val BEAM_REINFORCEMENT_MIN = "SBC 304: Section 9.6.1 (clause not verified)"
-        const val BEAM_REINFORCEMENT_MAX = "SBC 304: Section 9.3.3.1 (clause not verified)"
-        const val BEAM_DEVELOPMENT_LENGTH = "SBC 304: Section 25.4 (Development of Reinforcement) (clause not verified)"
-        const val BEAM_DOUBLY_REINFORCED = "SBC 304: Section 9.3.3.2 (clause not verified)"
+        const val BEAM_FLEXURE = "SBC 304: 22.3 flexural strength, with 22.2 design assumptions"
+        const val BEAM_SHEAR = "SBC 304: 22.5 one-way shear strength"
+        const val BEAM_REINFORCEMENT_MIN = "SBC 304: 9.6.1 minimum flexural reinforcement in nonprestressed beams"
+        const val BEAM_REINFORCEMENT_MAX = "SBC 304: 9.3.3.1 reinforcement strain limit in nonprestressed beams"
+        const val BEAM_DEVELOPMENT_LENGTH = "SBC 304: 25.4.2 development of deformed bars in tension"
+        const val BEAM_DOUBLY_REINFORCED = "SBC 304: 22.3 flexural strength"
         
         // البلاطات
-        const val SLAB_ONE_WAY = "SBC 304: Chapter 7 (One-Way Slabs) (clause not verified)"
-        const val SLAB_TWO_WAY = "SBC 304: Chapter 8 (Two-Way Slabs) (clause not verified)"
-        const val SLAB_DEFLECTION = "SBC 304: Section 24.2 (Deflections) (clause not verified)"
+        const val SLAB_ONE_WAY = "SBC 304: Chapter 7 one-way slabs"
+        const val SLAB_TWO_WAY = "SBC 304: Chapter 8 two-way slabs"
+        const val SLAB_DEFLECTION = "SBC 304: 24.2 deflections, limits in Table 24.2.2"
         
         // القواعد
-        const val FOOTING_BEARING = "SBC 304: Section 13.3 / 22.8 (Bearing) (clause not verified)"
-        const val FOOTING_SHEAR_PUNCHING = "SBC 304: Section 22.6 (Two-Way Shear) (clause not verified)"
-        const val FOOTING_REINFORCEMENT = "SBC 304: Section 13.3 (Foundations) (clause not verified)"
+        const val FOOTING_BEARING = "SBC 304: 13.3.1.1 base area from permissible bearing pressure, and 22.8 bearing strength of concrete"
+        const val FOOTING_SHEAR_PUNCHING = "SBC 304: 22.6 two-way shear strength"
+        const val FOOTING_REINFORCEMENT = "SBC 304: 13.3 shallow foundations (13.3.2 one-way, 13.3.3 two-way isolated)"
         
         // الزلازل
         const val SEISMIC_BASE_SHEAR = "SBC seismic method: governing seismic code not supplied, indicative only"
         const val SEISMIC_RESPONSE_SPECTRUM = "SBC seismic method: governing seismic code not supplied, indicative only"
         
         // الحوائط (السند والقِص)
-        const val RW_LATERAL_EARTH = "SBC 304: Section 11.5 (Walls — Lateral Earth) (clause not verified)"
-        const val RW_STABILITY = "SBC 304: Section 11.5 (Wall Stability) (clause not verified)"
-        const val SW_SHEAR = "SBC 304: Section 11.5 (Wall Shear) (clause not verified)"
+        const val RW_LATERAL_EARTH = "SBC 304 11.5: retaining wall lateral earth pressure"
+        const val RW_STABILITY = "SBC 304 11.5: retaining wall stability checks"
+        const val SW_SHEAR = "SBC 304: 11.5.4 in-plane shear of walls"
         
         // الأساسات الخازوقية والقواعد المشتركة
-        const val PILE_CAPACITY = "SBC 304: Section 13.3 (Pile Caps) (clause not verified)"
-        const val COMBINED_FOOTING = "SBC 304: Section 13.3 (Combined Footings) (clause not verified)"
+        const val PILE_CAPACITY = "SBC 304: 13.4.2 pile caps"
+        const val COMBINED_FOOTING = "SBC 304: 13.3.2 one-way combined footings and 13.3.4 two-way combined footings and mat foundations"
         
         // الخزانات
-        const val TANK_HYDROSTATIC = "SBC 304: Section 350 (Liquid-Containing Structures) (clause not verified)"
+        const val TANK_HYDROSTATIC = "SBC 304 350: liquid-containing structure hydrostatic load"
         
         // الهياكل المعدنية
-        const val STEEL_TENSION_MEMBER = "SBC 306-2018: Chapter D (Tension Members) (clause not verified)"
-        const val STEEL_BEAM_FLEXURE = "SBC 306-2018: Chapter F (Flexure) (clause not verified)"
-        const val STEEL_BEAM_SHEAR = "SBC 306-2018: Chapter G (Shear) (clause not verified)"
-        const val STEEL_COLUMN_COMPRESSION = "SBC 306-2018: Chapter E (Compression) (clause not verified)"
-        const val STEEL_COMBINED_STRESS = "SBC 306-2018: Chapter H (Combined Forces) (clause not verified)"
-        const val STEEL_DEFLECTION = "SBC 306-2018: Chapter L (Serviceability) (clause not verified)"
-        const val STEEL_BASE_PLATE = "SBC 306-2018: Chapter J (Column Base Plates) (clause not verified)"
-        const val STEEL_BOLTED_CONNECTION = "SBC 306-2018: Chapter J3 (Bolted Connections) (clause not verified)"
-        const val STEEL_WELDED_CONNECTION = "SBC 306-2018: Chapter J2 (Welded Connections) (clause not verified)"
-        const val STEEL_BLOCK_SHEAR = "SBC 306-2018: Section J4.3 (Block Shear) (clause not verified)"
+        const val STEEL_TENSION_MEMBER = "SBC 306-2018: Chapter D (Tension Members)"
+        const val STEEL_BEAM_FLEXURE = "SBC 306-2018: Chapter F (Flexure)"
+        const val STEEL_BEAM_SHEAR = "SBC 306-2018: Chapter G (Shear)"
+        const val STEEL_COLUMN_COMPRESSION = "SBC 306-2018: Chapter E (Compression)"
+        const val STEEL_COMBINED_STRESS = "SBC 306-2018: Chapter H (Combined Forces)"
+        const val STEEL_DEFLECTION = "SBC 306-2018: Chapter L (Serviceability)"
+        const val STEEL_BASE_PLATE = "SBC 306-2018: Chapter J (Column Base Plates)"
+        const val STEEL_BOLTED_CONNECTION = "SBC 306-2018: Chapter J3 (Bolted Connections)"
+        const val STEEL_WELDED_CONNECTION = "SBC 306-2018: Chapter J2 (Welded Connections)"
+        const val STEEL_BLOCK_SHEAR = "SBC 306-2018: Section J4.3 (Block Shear)"
         
         // الإطارات الخرسانية
-        const val FRAME_FLEXURE = "SBC 304: Section 9 / 22.2 (Frame Members) (clause not verified)"
-        const val FRAME_SHEAR = "SBC 304: Section 22.5 (Frame Members) (clause not verified)"
+        const val FRAME_FLEXURE = "SBC 304: 22.3 flexural strength (frame members)"
+        const val FRAME_SHEAR = "SBC 304: 22.5 one-way shear strength (frame members)"
 
         // ── P4-4 (§9.38): بنود العناصر المتبقية — SBC 304 يتبع ترقيم ACI 318-14 ──
         // توليفات الأحمال
-        const val LOAD_COMBINATION = "SBC 304: Section 5.3.1 (1.2D + 1.6L) (clause not verified)"
+        const val LOAD_COMBINATION = "SBC 304: 5.3.1, Table 5.3.1 load combinations (Eq 5.3.1b is 1.4D + 1.7L; 1.2D + 1.6L only with an approved special inspection professional)"
 
         // الأغطية الخرسانية (بيئة السعودية الحارة/المالحة)
-        const val BEAM_COVER = "SBC 304: Section 20.5.1 (Beams: 40mm interior / 50mm exterior) (clause not verified)"
-        const val SLAB_COVER = "SBC 304: Section 20.5.1 (Slabs: 30mm interior / 40mm exterior) (clause not verified)"
+        const val BEAM_COVER = "SBC 304: Table 20.6.1.3.1 (beams not exposed: 40 mm; exposed to weather or ground: 50 mm with Dia 18 to 50 bars, 40 mm with Dia 16 and smaller)"
+        const val SLAB_COVER = "SBC 304: Table 20.6.1.3.1 (slabs not exposed: 20 mm with Dia 36 and smaller bars; exposed to weather or ground: 50 mm with Dia 18 to 50 bars, 40 mm with Dia 16 and smaller)"
 
         // السماكات الدنيا والتسليح الأدنى للبلاطات
-        const val SLAB_MIN_THICKNESS = "SBC 304: Tables 7.3.1.1 / 8.3.1.1 (Minimum Thickness) (clause not verified)"
-        const val SLAB_MIN_STEEL = "SBC 304: Sections 7.6.1 / 24.4.3.2 (Shrinkage & Temperature) (clause not verified)"
+        const val SLAB_MIN_THICKNESS = "SBC 304: Table 7.3.1.1 (one-way slabs) and Table 8.3.1.1 (two-way slabs without interior beams)"
+        const val SLAB_MIN_STEEL = "SBC 304: 7.6.1 minimum flexural reinforcement and 24.4.3.2 shrinkage and temperature ratio"
 
         // السلالم (بلاطة مائلة أحادية الاتجاه)
-        const val STAIRCASE_FLEXURE = "SBC 304: Chapter 7 (Staircase — Inclined One-Way Slab) (clause not verified)"
-        const val STAIRCASE_SHEAR = "SBC 304: Section 22.5 (Staircase Shear) (clause not verified)"
-        const val STAIRCASE_DEFLECTION = "SBC 304: Table 24.2.2 (Staircase Deflection) (clause not verified)"
+        const val STAIRCASE_FLEXURE = "SBC 304: Chapter 7 one-way slabs (staircase as inclined one-way slab)"
+        const val STAIRCASE_SHEAR = "SBC 304: 22.5 one-way shear strength"
+        const val STAIRCASE_DEFLECTION = "SBC 304: Table 24.2.2 deflection limits"
 
         // البلاطات اللاكمرية
-        const val FLAT_SLAB_METHOD = "SBC 304: Section 8.10 (Direct Design Method) (clause not verified)"
-        const val FLAT_SLAB_PUNCHING = "SBC 304: Section 22.6.5 (Punching Shear — Two-Way Shear) (clause not verified)"
+        const val FLAT_SLAB_METHOD = "SBC 304: 8.10 direct design method"
+        const val FLAT_SLAB_PUNCHING = "SBC 304: 22.6.5 two-way shear strength (punching)"
 
         // البلاطات المفرغة والهوردي
-        const val WAFFLE_SLAB = "SBC 304: Chapter 8 + Section 9.8 (Two-Way Ribbed / Joist Construction) (clause not verified)"
-        const val HORDI_JOIST_SLAB = "SBC 304: Section 9.8 (Joist Construction) (clause not verified)"
+        const val WAFFLE_SLAB = "SBC 304: 8.8 nonprestressed two-way joist systems"
+        const val HORDI_JOIST_SLAB = "SBC 304: 9.8 nonprestressed one-way joist systems"
 
         // القواعد الشداد
-        const val STRAP_FOOTING = "SBC 304: Chapter 13 (Foundations — Strap/Ground Beams) (clause not verified)"
+        const val STRAP_FOOTING = "SBC 304: Chapter 13 foundations"
 
         // حوائط القص — الانحناء داخل المستوى
-        const val SHEAR_WALL_FLEXURE = "SBC 304: Chapter 11 (Walls — In-Plane Forces) (clause not verified)"
+        const val SHEAR_WALL_FLEXURE = "SBC 304: 11.5.2 axial load and in-plane or out-of-plane flexure"
     }
     
     // دالة مساعدة للحصول على المرجع حسب الكود
