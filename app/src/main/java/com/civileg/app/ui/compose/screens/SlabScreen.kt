@@ -5,8 +5,10 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.toggleable
 import com.civileg.app.ui.compose.components.localizedCheckName
+import com.civileg.app.ui.compose.components.ValidationWarningsCard
 import com.civileg.app.ui.responsive.dimens
 
+import com.civileg.app.domain.calculations.ValidationNotes
 import com.civileg.app.domain.entities.DesignCode
 
 import androidx.compose.foundation.background
@@ -571,38 +573,11 @@ fun SlabScreen(
                     }
                 }
 
-                // The warning sits on the result it affects and states the comparison itself: the dead
-                // load as entered against the slab's own weight for the thickness that was designed.
-                val inputWarnings = validationReport?.warnings.orEmpty()
-                if (inputWarnings.isNotEmpty()) {
-                    item {
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = CardDefaults.cardColors(containerColor = Color(0x1AFF9800)),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Default.Warning, contentDescription = null, tint = Color(0xFFFF9800))
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    AppText(
-                                        stringResource(R.string.warnings),
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color(0xFFFF9800)
-                                    )
-                                }
-                                Spacer(modifier = Modifier.height(6.dp))
-                                inputWarnings.forEach { w ->
-                                    AppText(
-                                        "• $w",
-                                        fontSize = AppFontSize.Small,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.padding(top = 2.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
+                // The report's findings sit on the result they are about, in the same words the report prints:
+                // the page and the PDF's input-warning section are built from this one list.
+                val notes = ValidationNotes.of(validationReport)
+                if (!notes.isEmpty) {
+                    item { ValidationWarningsCard(notes) }
                 }
 
                 item { SlabResultCard(res) }

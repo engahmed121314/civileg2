@@ -327,7 +327,7 @@ class SlabViewModel @Inject constructor(
 
                 // The dead-load consistency warning is computed when the slab is designed. The PDF is
                 // the artifact the engineer files, so it carries the same comparison the screen shows.
-                val inputWarnings = _validationReport.value?.warnings.orEmpty()
+                val inputWarnings = _validationReport.value?.warningsEn.orEmpty()
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "تقرير تصميم البلاطة - ${inputs.type.displayNameAr}",
                     titleEn = "Slab Design Report - ${inputs.type.displayNameEn}",

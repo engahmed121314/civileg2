@@ -16,8 +16,13 @@ package com.civileg.app.domain.calculations
  *
  * Additive by design: a result type gains `warningsEn` with an empty default, so nothing that builds a
  * result changes, and a screen that has not been migrated keeps reading `warnings`.
+ *
+ * [Warn] is public because [com.civileg.app.domain.calculations.utils.CalculationValidator.ValidationReport]
+ * carries a list of them: the validator's findings are shown on the page and printed in the report, so they
+ * need the same pair the engine's warnings have. The builders below stay internal - a screen reads the two
+ * fields, it does not compose a pair.
  */
-internal data class Warn(val display: String, val en: String)
+data class Warn(val display: String, val en: String)
 
 /**
  * A warning with an Arabic original: [ar] is the display text on every locale, [en] is the export twin.
