@@ -93,7 +93,8 @@ internal fun shearWallPdfResults(state: ShearWallUiState, res: ShearWallResult):
     resultsMap["Vertical Rebar"] = "${res.verticalReinforcement.bars}Φ${res.verticalReinforcement.diameter} @ ${res.verticalReinforcement.spacing}mm"
     resultsMap["Horizontal Rebar"] = "${res.horizontalReinforcement.bars}Φ${res.horizontalReinforcement.diameter} @ ${res.horizontalReinforcement.spacing}mm"
     when {
-        res.boundaryElementReinforcement != null -> resultsMap["Boundary Element"] = res.boundaryElementType.displayName
+        res.boundaryElementReinforcement != null -> resultsMap["Boundary Element"] =
+            res.boundaryElementType?.displayName ?: "not designed"
         state.wallType == WallType.ORDINARY -> resultsMap["Boundary Element"] = "n/a (ordinary wall)"
     }
     resultsMap["Concrete/Story"] = "${"%.3f".format(res.concreteVolumePerStory)} m³"
