@@ -448,9 +448,9 @@ class SBCShearWall : ShearWallDesign {
         val PuN = input.axialLoad * 1000.0
 
         // SBC 304 = ACI 318-14 format: no gamma_c/gamma_s. Concrete uses the Whitney block
-        // stress 0.85.f'c on cylinder f'c = 0.8.fcu (22.2.2.4); steel works at fy under phi
+        // stress 0.85.f'c on the cylinder strength entered on this page (22.2.2.4); steel works at fy under phi
         // (Table 21.2.1).
-        val fcDesign = 0.85 * 0.8 * fcu
+        val fcDesign = 0.85 * fcu
         val fsDesign = fy
         val Ag = Lw * bw
 
@@ -463,7 +463,7 @@ class SBCShearWall : ShearWallDesign {
             a = if (bw > 0 && fcDesign > 0) {
                 (AsTension * fsDesign + PuN) / (fcDesign * bw)
             } else a
-            val beta1 = calculateBeta1(0.8 * fcu)
+            val beta1 = calculateBeta1(fcu)
             a = (a / beta1).coerceAtMost(0.3 * d) * beta1
         }
 
@@ -542,9 +542,9 @@ class SBCShearWall : ShearWallDesign {
         val NuN = Nu * 1000.0
 
         // Nominal concrete shear — SBC 304 البندان 22.5.5.1 و22.5.6.1:
-        // Vc = 0.17×(1 + Nu/(14×Ag))×√f'c×bw×d للضغط المحوري، f'c = 0.8×fcu.
+        // Vc = 0.17×(1 + Nu/(14×Ag))×√f'c×bw×d للضغط المحوري، وf'c هي المقاومة الأسطوانية المُدخلة على الصفحة.
         // الصيغة السابقة 0.24×√(fcu + 0.1Nu/bd) ليست من الكود وتبالغ ~58%؛ وVcMax المحذوف كان سطراً ميتاً.
-        val fc = 0.8 * fcu
+        val fc = fcu
         val Ag = Lw * bw
         val axialBoost = if (NuN > 0.0 && Ag > 0.0) 1.0 + NuN / (14.0 * Ag) else 1.0
         val Vc = 0.17 * sqrt(fc) * axialBoost * bw * d / 1000.0  // kN (nominal)
@@ -816,10 +816,10 @@ class SBCShearWall : ShearWallDesign {
         val d = 0.8 * Lw
         val MuNmm = Mu * 1e6
         val PuN = Pu * 1000.0
-        // Block stress 0.85.f'c on f'c = 0.8.fcu; steel at fy (no gamma factors in SBC 304).
-        val fcDesign = 0.85 * 0.8 * fcu
+        // Block stress 0.85.f'c on the entered cylinder strength; steel at fy (no gamma factors in SBC 304).
+        val fcDesign = 0.85 * fcu
         val fsDesign = fy
-        val beta1 = calculateBeta1(0.8 * fcu)
+        val beta1 = calculateBeta1(fcu)
 
         var c = 50.0
         for (i in 1..60) {
