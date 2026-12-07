@@ -93,8 +93,11 @@ internal fun shearWallPdfResults(state: ShearWallUiState, res: ShearWallResult):
     resultsMap["Vertical Rebar"] = "${res.verticalReinforcement.bars}Φ${res.verticalReinforcement.diameter} @ ${res.verticalReinforcement.spacing}mm"
     resultsMap["Horizontal Rebar"] = "${res.horizontalReinforcement.bars}Φ${res.horizontalReinforcement.diameter} @ ${res.horizontalReinforcement.spacing}mm"
     when {
-        res.boundaryElementReinforcement != null -> resultsMap["Boundary Element"] = res.boundaryElementType.displayName
-        state.wallType == WallType.ORDINARY -> resultsMap["Boundary Element"] = "n/a (ordinary wall)"
+        res.boundaryElementReinforcement != null -> res.boundaryElementType?.let {
+            resultsMap["Boundary Element"] = it.displayName
+        }
+        res.boundaryElementType == com.civileg.app.domain.BoundaryElementType.NONE &&
+            state.wallType == WallType.ORDINARY -> resultsMap["Boundary Element"] = "n/a (ordinary wall)"
     }
     resultsMap["Concrete/Story"] = "${"%.3f".format(res.concreteVolumePerStory)} m³"
     // The engine lays out minimum steel; it never designs a bar schedule. The row says so every time, because

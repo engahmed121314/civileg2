@@ -62,6 +62,12 @@ class ACIShearWallTest {
     }
 
     @Test
+    fun designWall_doesNotAssertBoundaryElementTypeWithoutHeldText() {
+        val result = wall.designWall(defaultInput(wallType = WallType.SPECIAL))
+        assertNull("Boundary-element type is undecided without held ACI text", result.boundaryElementType)
+    }
+
+    @Test
     fun designWall_reinforcementResultsAreValid() {
         val result = wall.designWall(defaultInput())
         assertTrue("Vertical bars > 0", result.verticalReinforcement.bars > 0)
