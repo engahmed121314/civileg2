@@ -218,6 +218,7 @@ class BeamViewModel @Inject constructor(
             stirrupLegs = res.stirrups.numLegs,
             code = res.code.name,
             bentUp = res.bentUp,
+            stirrupsReduced = res.bentUp?.stirrupsReduced == true,
             reviewNotes = listOf(
                 "REVIEW ONLY - NOT A FABRICATION DETAIL",
                 *(if (res.isSafe) emptyArray<String>() else arrayOf(
@@ -240,7 +241,9 @@ class BeamViewModel @Inject constructor(
                     "Bars drawn straight with the span length less cover; laps added only above the 12 m stock length (assumed); cylinder strength taken as 0.8 fcu (assumption)"
                 )),
                 *(if (res.bentUp?.status == com.civileg.app.domain.calculations.beam.BeamBentUpBars.Status.DESIGNED) arrayOf(
-                    "Mark 4 bent-up bars: positions from code rules (flexural cut-off, spacing not above d, 45-degree rule); no hook or bend allowance; not in the cut lengths or weights; stirrups not reduced for them"
+                    "Mark 5 bent-up bars: positions from code rules (flexural cut-off, spacing not above d, 45-degree rule); no hook or bend allowance; scheduled and weighed as mark 5 from their own drawn length" +
+                        (if (res.bentUp?.stirrupsReduced == true) "; stirrups sized for the remainder after Vb"
+                         else "; stirrups at the full demand, the bent bars are extra shear steel")
                 ) else emptyArray<String>()),
                 "Support zone length from the calc when given, else L/4 (derived)",
                 "Cut lengths are PRELIMINARY: bend allowances to be confirmed by the fabricator. Steel cost NOT ISSUED"

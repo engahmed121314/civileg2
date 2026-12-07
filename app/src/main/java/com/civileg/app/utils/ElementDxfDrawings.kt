@@ -105,11 +105,18 @@ object ElementDxfDrawings {
         /** The design code the page selected ("ECP", "SBC" or "ACI"). Only ECP engages the cube-fcu lap path here; anything else keeps the unchanged no-lap output. */
         code: String = "SBC",
         /** Bent-up bars placed by code rules (mark 5); null or a non-designed result draws none. */
-        bentUp: com.civileg.app.domain.calculations.beam.BeamBentUpBars.Result? = null
+        bentUp: com.civileg.app.domain.calculations.beam.BeamBentUpBars.Result? = null,
+        stirrupsReduced: Boolean = false
     ): DxfDrawable = DxfDrawable { ex ->
         require(widthMm > 0 && depthMm > 0 && spanMm > 0 && bottomCount > 0 && bottomDiaMm > 0)
         val bent = bentUp?.takeIf { it.status == com.civileg.app.domain.calculations.beam.BeamBentUpBars.Status.DESIGNED && it.bentBars.isNotEmpty() }
         val bentN = bent?.bentBars?.size ?: 0
+        // Why the stirrup spacing reads wider than a full-demand check would give. The clause follows the
+        // engine's own flag, not the presence of the bars: bars can be placed with the reduced spacing not
+        // adopted, and then the spacing is the full-demand one and the bars are extra steel.
+        val bentStirrupClause = if (bentN <= 0) "" else if (stirrupsReduced)
+            "; STIRRUPS SIZED FOR THE REMAINDER AFTER Vb"
+        else "; STIRRUPS AT THE FULL DEMAND, THE BENT BARS ARE EXTRA SHEAR STEEL"
         val showElev = part == BeamSheetPart.ALL || part == BeamSheetPart.ELEVATION
         val showSec = part == BeamSheetPart.ALL || part == BeamSheetPart.SECTION
         val r = (depthMm / 9.0).coerceIn(50.0, 110.0)
@@ -187,9 +194,9 @@ object ElementDxfDrawings {
         callout(ex, "3", sx + r * 1.5, elevY + depthMm + r * 2.2, sx, elevY + depthMm - coverMm - 10.0, r)
         if (bent != null) {
             val b1 = bent.bentBars.first()
-            callout(ex, "4", b1.midDepthMm + r * 1.5, elevY + depthMm + r * 2.2, b1.midDepthMm, elevY + depthMm / 2.0, r)
+            callout(ex, "5", b1.midDepthMm + r * 1.5, elevY + depthMm + r * 2.2, b1.midDepthMm, elevY + depthMm / 2.0, r)
             if (part != BeamSheetPart.ELEVATION) {
-                ex.addText(0.0, elevY - 310.0, "MARK 5 - BENT-UP ${bentN}\u00D8${fmt(bent.barDiaMm)} AT ${fmt(bent.angleDeg)} DEG, MID-DEPTH CROSSING ${bent.bentBars.joinToString(", ") { fmt(it.midDepthMm) }} mm FROM THE SUPPORT AXIS (CODE RULES)", r * 0.6, "TEXT")
+                ex.addText(0.0, elevY - 310.0, "MARK 5 - BENT-UP ${bentN}\u00D8${fmt(bent.barDiaMm)} AT ${fmt(bent.angleDeg)} DEG, MID-DEPTH CROSSING ${bent.bentBars.joinToString(", ") { fmt(it.midDepthMm) }} mm FROM THE SUPPORT AXIS (CODE RULES${bentStirrupClause})", r * 0.6, "TEXT")
             }
         }
         if (part == BeamSheetPart.ELEVATION) {
@@ -200,8 +207,8 @@ object ElementDxfDrawings {
             if (topCount > 0 && topDiaMm > 0.0) { ex.addText(0.0, ly, "2 TOP ${topCount}\u00D8${fmt(topDiaMm)} FULL LENGTH", lh, "TEXT"); ly -= lh * 1.8 }
             val stirTxt = if (kotlin.math.abs(sSup - sMid) < 1e-6) "@ ${fmt(sMid)}" else "@ ${fmt(sSup)} SUPPORT ZONE, @ ${fmt(sMid)} MID-SPAN"
             ex.addText(0.0, ly, "3 STIRRUP \u00D8${fmt(stirrupDiaMm)} $stirTxt" + (if (stirrupLegs > 2) " ($stirrupLegs LEGS)" else ""), lh, "TEXT")
-            if (bent != null) { ly -= lh * 1.8; ex.addText(0.0, ly, "MARK 5 - BENT-UP ${bentN}\u00D8${fmt(bent.barDiaMm)} AT ${fmt(bent.angleDeg)} DEG, MID-DEPTH CROSSING ${bent.bentBars.joinToString(", ") { fmt(it.midDepthMm) }} mm FROM THE SUPPORT AXIS (CODE RULES, STIRRUPS NOT REDUCED)", lh, "TEXT") }
-            if (stirrupLegs > 2) { ly -= lh * 1.8; ex.addText(0.0, ly, "${if (bent != null) 5 else 4} INTERNAL LEGS \u00D8${fmt(stirrupDiaMm)} (${stirrupLegs - 2} PER STIRRUP, SAME SPACING)", lh, "TEXT") }
+            if (bent != null) { ly -= lh * 1.8; ex.addText(0.0, ly, "MARK 5 - BENT-UP ${bentN}\u00D8${fmt(bent.barDiaMm)} AT ${fmt(bent.angleDeg)} DEG, MID-DEPTH CROSSING ${bent.bentBars.joinToString(", ") { fmt(it.midDepthMm) }} mm FROM THE SUPPORT AXIS (CODE RULES${bentStirrupClause})", lh, "TEXT") }
+            if (stirrupLegs > 2) { ly -= lh * 1.8; ex.addText(0.0, ly, "4 INTERNAL LEGS \u00D8${fmt(stirrupDiaMm)} (${stirrupLegs - 2} PER STIRRUP, SAME SPACING)", lh, "TEXT") }
         }
         }
         // Section A-A (3:1): layers for bars that do not fit one row
