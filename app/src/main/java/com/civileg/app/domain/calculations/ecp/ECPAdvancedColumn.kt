@@ -145,6 +145,10 @@ class ECPAdvancedColumn : ColumnDesign {
             is ColumnType.Circular -> columnType.diameter
             else -> sqrt(Ag)
         }
+        // Published, not thrown away: the design moments and the 6-4-5-2 pair are what the card and the sheet
+        // read. Null below means the path does not use the additional-moment method, which is the short column.
+        var secondOrderDeflectionMm: Double? = null
+        var additionalMoment: Double? = null
         val (designMomentX, designMomentY) = if (isSlender) {
             val axisX = additionalMomentMethod(axialLoad, momentX, momentX, sectionDepth, effectiveLength)
             val axisY = additionalMomentMethod(axialLoad, momentY, momentY, sectionWidth, effectiveLength)
@@ -178,6 +182,9 @@ class ECPAdvancedColumn : ColumnDesign {
                     "مع اعتبار العزم الابتدائي حول المحور الثانوي مساوياً للصفر. هذه الصفحة تصمم العزم المُدخل حول " +
                     "محور واحد، وفحص العزم المزدوج طبقاً للبند 6-4-6 بند منفصل ولا يُحمَّل على هذا البند"
             )
+            // The governing axis, the way the SBC path publishes its factor: the larger of the two.
+            secondOrderDeflectionMm = maxOf(axisX.deflectionMm, axisY.deflectionMm)
+            additionalMoment = maxOf(axisX.additionalMoment, axisY.additionalMoment)
             axisX.designMoment to axisY.designMoment
         } else {
             momentX to momentY
@@ -396,6 +403,10 @@ class ECPAdvancedColumn : ColumnDesign {
             slendernessRatio = slendernessRatio,
             isSlender = isSlender,
             effectiveLength = effectiveLength,
+            designMomentX = designMomentX,
+            designMomentY = designMomentY,
+            secondOrderDeflectionMm = secondOrderDeflectionMm,
+            additionalMoment = additionalMoment,
             slendernessCeiling = slendernessCeiling,
             withinSlendernessCeiling = withinSlendernessCeiling,
             safetyChecks = safetyChecks,

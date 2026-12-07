@@ -100,6 +100,9 @@ import com.civileg.app.domain.entities.SlabType
 import com.civileg.app.domain.entities.TendonType
 import com.civileg.app.domain.entities.EndCondition
 import com.civileg.app.domain.entities.LoadCombination
+import com.civileg.app.ui.compose.components.drawings.designMomentLabel
+import com.civileg.app.ui.compose.components.drawings.secondOrderSheetNote
+import com.civileg.app.ui.compose.components.drawings.secondOrderStatusRow
 import com.civileg.app.domain.calculations.deepbeam.DeepBeamCode
 import com.civileg.app.domain.calculations.deepbeam.DeepBeamDesign
 import com.civileg.app.domain.calculations.deepbeam.DeepBeamInput
@@ -1054,25 +1057,32 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
                     ResultRow("6-4-5-ب", "\u2066The relaxation to Table 6-9-أ is not applied: its four conditions are not tested on this page / \u2067الامتداد إلى الجدول 6-9-أ غير مطبق: شروطه الأربعة لا تُختبر في هذه الصفحة\u2069\u2069")
                     ResultRow("Lap length", "\u2066Lap length is not computed on this page / \u2067طول التراكب لا يُحسب في هذه الصفحة\u2069\u2069")
                     ResultRow("Effective length", "\u2066The effective length uses the end-condition factors entered; no ECP clause read here tabulates k by end condition / \u2067الطول الفعال يستخدم معاملي نهاية العنصر المُدخلين؛ ولا يوجد بند مقروء هنا يجدول k حسب حالة النهاية\u2069\u2069")
-                    ResultRow("Moment capacity", "\u2066Computed on the section, not on the actual bar positions / \u2067محسوبة على المقطع وليس على مواضع الأسياخ الفعلية\u2069\u2069")
+                    ResultRow("Moment capacity", "\u2066Computed on the section, not on the actual bar positions, and not validated against them / \u2067محسوبة على المقطع وليس على مواضع الأسياخ الفعلية ولم تُراجع عليها\u2069\u2069")
                 }
                 ResultRow("Reinforcement check", if (r.reinforcementResult.isSafe) "\u2066Passes engine check / \u2067يجتاز فحص المحرك\u2069\u2069" else "\u2066Fails engine check / \u2067لا يجتاز فحص المحرك\u2069\u2069")
-                val secondOrderDelta = r.secondOrderDelta
-                if (secondOrderDelta != null || !r.secondOrderStable) {
-                    ResultRow(
-                        "Second-order moment (6.2.6)",
-                        when {
-                            !r.secondOrderStable -> "\u2066Design stops: Pu is not below 0.75 Pc, so no finite magnification factor exists and no capacity is shown / \u2067يتوقف التصميم: Pu ليس أقل من 0.75 Pc، فلا يوجد معامل تضخيم منته ولا قدرة تُعرض\u2069\u2069"
-                            r.secondOrderOk -> "\u2066delta = %.2f, not above the 1.4 limit / \u2067معامل التضخيم %.2f لا يزيد عن حد 1.4\u2069\u2069".format(secondOrderDelta, secondOrderDelta)
-                            else -> "\u2066delta = %.2f is above the 1.4 limit: fails / \u2067معامل التضخيم %.2f يزيد عن حد 1.4: لا يجتاز\u2069\u2069".format(secondOrderDelta, secondOrderDelta)
-                        },
-                        bold = true
-                    )
+                // Per code, from one pure function: ECP states the additional-moment method, SBC and ACI state the
+                // magnification factor. A branch here could fall through to the wrong wording; this cannot.
+                secondOrderStatusRow(
+                    code = form.colCode,
+                    delta = r.secondOrderDelta,
+                    ok = r.secondOrderOk,
+                    stable = r.secondOrderStable,
+                    deflectionMm = r.secondOrderDeflectionMm,
+                    addedMoment = r.additionalMoment,
+                    designMomentX = r.designMomentX,
+                    designMomentY = r.designMomentY
+                )?.let { row -> ResultRow(row.label, row.value, bold = true) }
+                // On the ECP branch the Moment capacity row above carries both halves of the limitation - computed
+                // on the section, and not validated against the actual bar positions - so this second hedge is not
+                // printed twice. It stays for SBC and ACI, where it is the only statement of the gap.
+                if (form.colCode != DesignCode.ECP) {
+                    ResultRow("Note", "\u2066Moment capacity is not validated for the actual bar positions / \u2067لم تُراجع قدرة العزم على مواضع الأسياخ الفعلية\u2069\u2069")
                 }
-                ResultRow("Note", "\u2066Moment capacity is not validated for the actual bar positions / \u2067لم تُراجع قدرة العزم على مواضع الأسياخ الفعلية\u2069\u2069")
             }
         }
-        if (r.secondOrderStable) {
+        // The gate stops capacities on a design that stopped. The ECP path has no such stop: its capacities are
+        // computed and its refusal is the Table 6-8 ceiling row, so a default-true flag must not gate them.
+        if (form.colCode == DesignCode.ECP || r.secondOrderStable) {
             item {
                 ResultCard("\u2066Capacity / \u2067القدرة\u2069\u2069") {
                     ResultRow("Axial capacity", "%.0f kN".format(r.axialCapacity), bold = true)
@@ -1087,8 +1097,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
                 ResultRow("Slenderness ratio", "%.1f".format(r.slendernessRatio), bold = true)
                 ResultRow("Slender?", if (r.isSlender) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
                 r.secondOrderDelta?.let { ResultRow("Magnification factor delta (6.6.4.5.2)", "%.3f".format(it)) }
-                r.designMomentX?.let { ResultRow("Design moment X = delta x M2", "%.1f kN.m".format(it), bold = true) }
-                r.designMomentY?.let { ResultRow("Design moment Y = delta x M2", "%.1f kN.m".format(it), bold = true) }
+                r.designMomentX?.let { ResultRow(designMomentLabel(form.colCode, "X", r.additionalMoment), "%.1f kN.m".format(it), bold = true) }
+                r.designMomentY?.let { ResultRow(designMomentLabel(form.colCode, "Y", r.additionalMoment), "%.1f kN.m".format(it), bold = true) }
             }
         }
         item {
@@ -1185,7 +1195,16 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
                                             "Reinforcement" to "${r.reinforcementResult.numberOfBars} T${r.reinforcementResult.barDiameter.toInt()}",
                                             "Ties" to "T${r.reinforcementResult.tiesDiameter.toInt()} @ ${r.reinforcementResult.tiesSpacing.toInt()} mm",
                                             "ECP 6-4-5-b" to (r.relaxationNote ?: "")
-                                        ),
+                                        ).apply {
+                                            // The sheet states the second-order effect the same way the card does, and
+                                            // prints nothing at all when the numbers were not published.
+                                            secondOrderSheetNote(
+                                                addedMoment = r.additionalMoment,
+                                                deflectionMm = r.secondOrderDeflectionMm,
+                                                designMomentX = r.designMomentX,
+                                                designMomentY = r.designMomentY
+                                            )?.let { put("Second-order moment (6-4-5-2)", it) }
+                                        },
                                         safetyChecks = summary.safetyChecks,
                                         isSafe = summary.isSafe,
                                         drawingBitmap = drawing,
