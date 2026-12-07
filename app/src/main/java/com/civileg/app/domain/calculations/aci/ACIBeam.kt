@@ -71,7 +71,9 @@ class ACIBeam : BeamDesign {
         
         if (astRequired < minSteel) {
             astRequired = minSteel
-            warnings.add("Minimum reinforcement applied per ${CodeReference.ACI.BEAM_REINFORCEMENT_MIN}")
+            // One event, one channel, one sentence: the minimum-steel substitution reads the same
+            // whichever code is selected, with the clause that code gives.
+            warnings.add("Minimum reinforcement applied per ACI 318 §9.6.1.2 — ρ_min = max(0.25√f'c/fy, 1.4/fy)")
         }
         
         // Choose bar diameter مع بدائل اقتصادية وآمنة

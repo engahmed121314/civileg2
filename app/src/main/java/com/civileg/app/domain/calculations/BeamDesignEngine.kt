@@ -358,7 +358,10 @@ object BeamDesignEngine {
     fun analyzeBeam(span: Double, wu: Double, supportType: String): AnalysisResult {
         InputGuard.positive("span", span)
         return when (supportType) {
-            "SS", "SIMPLY_SUPPORTED" -> {
+            // A roller is a vertical restraint, so a roller-hinged span is simply supported: no support
+            // moment enters the span. Named here rather than caught below, so a support type added to
+            // CalculatorEngine.SupportType cannot be analysed as simply supported without saying so.
+            "SS", "SIMPLY_SUPPORTED", "HINGED_HINGED", "ROLLER_HINGED" -> {
                 val mu = wu * span * span / 8.0
                 val vu = wu * span / 2.0
                 val shearAtD = wu * (span / 2.0 - 0.0) // at face of support (simplified)
@@ -392,7 +395,12 @@ object BeamDesignEngine {
                     maxShear = vLeft, shearLeft = vLeft, shearRight = -vRight,
                     reactionLeft = vLeft, reactionRight = vRight,
                     shearAtD = vLeft, zeroShearLocation = 5.0 * span / 8.0,
-                    midspanMoment = muPos * 0.85 // approximate at midspan
+                    // Midspan moment, not the maximum positive moment. With R_left = 5wL/8 and
+                    // M_fixed = wL^2/8, M(x) = 5wLx/8 - wx^2/2 - wL^2/8, so at x = L/2
+                    // M = 5wL^2/16 - wL^2/8 - wL^2/8 = wL^2/16. The maximum positive moment is
+                    // 9wL^2/128 at x = 5L/8, which is what maxMomentPos carries; the 0.85 factor that
+                    // used to sit here was neither, and printed 0.044 wL^2 low at midspan.
+                    midspanMoment = wu * span * span / 16.0
                 )
             }
             "CANTILEVER" -> {
@@ -403,20 +411,16 @@ object BeamDesignEngine {
                     maxShear = vu, shearLeft = vu, shearRight = 0.0,
                     reactionLeft = vu, reactionRight = 0.0,
                     shearAtD = vu, zeroShearLocation = 0.0,
-                    midspanMoment = mu * 0.25
+                    // Cantilever: M(x) = w x^2/2, so at x = L/2 the moment is wL^2/8, exactly a quarter
+                    // of the wL^2/2 at the root.
+                    midspanMoment = wu * span * span / 8.0
                 )
             }
-            else -> {
-                val mu = wu * span * span / 8.0
-                val vu = wu * span / 2.0
-                AnalysisResult(
-                    maxMoment = mu, maxMomentPos = mu, maxMomentNeg = 0.0,
-                    maxShear = vu, shearLeft = vu, shearRight = -vu,
-                    reactionLeft = vu, reactionRight = vu,
-                    shearAtD = vu, zeroShearLocation = span / 2.0,
-                    midspanMoment = mu
-                )
-            }
+            else -> throw IllegalArgumentException(
+                "Unknown support type '$supportType': no analysis is defined for it. Known values: " +
+                    "SS / SIMPLY_SUPPORTED / HINGED_HINGED / ROLLER_HINGED, FF / FIXED_FIXED, " +
+                    "FH / FIXED_HINGED, CANTILEVER"
+            )
         }
     }
 
