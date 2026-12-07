@@ -19,12 +19,12 @@ class WaffleSBCSourceTest {
         assertEquals(450.0,r.geometryChecks[2].actual,0.0)
         assertEquals(525.0,r.geometryChecks[1].limit,0.0)
         assertEquals(50.0,r.geometryChecks[3].limit,0.0)
-        assertEquals(100.0,r.toppingTemperatureMinimumMm2PerM,1e-9)
-        assertEquals(200.0,r.toppingTemperatureMaxSpacingMm,0.0)
+        assertEquals(100.0,r.toppingMinMm2PerM,1e-9)
+        assertEquals(200.0,r.toppingMaxSpacingMm,0.0)
         assertNull(r.section)
         assertEquals("INCOMPLETE",r.assessment)
         listOf(420.0 to 90.0,500.0 to 75.6,600.0 to 70.0).forEach { (fy,a) ->
-            assertEquals(a,SBCWaffleReview.evaluate(slab,30.0,fy).toppingTemperatureMinimumMm2PerM,1e-8)
+            assertEquals(a,SBCWaffleReview.evaluate(slab,30.0,fy).toppingMinMm2PerM,1e-8)
         }
     }
 
@@ -83,16 +83,28 @@ class WaffleSBCSourceTest {
         com.civileg.app.domain.calculations.slab.SlabDrawingPackageBuilder.buildPackage(r)
     }
 
-    @Test(expected = IllegalArgumentException::class) fun `partial optional group is not silently filled`() {
-        SBCWaffleReview.evaluate(slab.copy(analysisMomentKnMPerM = 50.0),30.0,420.0)
+    @Test fun `partial optional group is not silently filled`() {
+        val r = SBCWaffleReview.evaluate(slab.copy(analysisMomentKnMPerM = 50.0),30.0,420.0)
+        assertTrue(r.refused)
+        assertTrue(r.refusalReason!!.contains("optional section group"))
+        assertTrue(r.refusalReasonAr!!.contains("\u0645\u062c\u0645\u0648\u0639\u0629 \u0627\u0644\u0645\u0642\u0637\u0639"))
+        assertNull(r.toppingMinMm2PerM)
+        assertTrue(r.geometryChecks.isEmpty())
     }
-    @Test(expected = IllegalArgumentException::class) fun `negative moment is outside section scope`() {
-        SBCWaffleReview.evaluate(adopted.copy(analysisMomentKnMPerM = -1.0),30.0,420.0)
+    @Test fun `negative moment is outside section scope`() {
+        val r = SBCWaffleReview.evaluate(adopted.copy(analysisMomentKnMPerM = -1.0),30.0,420.0)
+        assertTrue(r.refused)
+        assertTrue(r.refusalReason!!.contains("positive moment"))
+        assertTrue(r.refusalReasonAr!!.contains("\u0627\u0644\u0639\u0632\u0645 \u0627\u0644\u0645\u0648\u062c\u0628"))
     }
-    @Test(expected = IllegalArgumentException::class) fun `effective depth outside section is rejected`() {
-        SBCWaffleReview.evaluate(adopted.copy(adoptedEffectiveDepthMm = 350.0),30.0,420.0)
+    @Test fun `effective depth outside section is rejected`() {
+        val r = SBCWaffleReview.evaluate(adopted.copy(adoptedEffectiveDepthMm = 350.0),30.0,420.0)
+        assertTrue(r.refused)
+        assertTrue(r.refusalReason!!.contains("inside the total slab depth"))
     }
-    @Test(expected = IllegalArgumentException::class) fun `compression controlled trial is not accepted by rho cap`() {
-        SBCWaffleReview.evaluate(adopted.copy(adoptedSteelAreaMm2PerRib = 4000.0),30.0,420.0)
+    @Test fun `compression controlled trial is not accepted by rho cap`() {
+        val r = SBCWaffleReview.evaluate(adopted.copy(adoptedSteelAreaMm2PerRib = 4000.0),30.0,420.0)
+        assertTrue(r.refused)
+        assertTrue(r.refusalReason!!.contains("yielded tensile-steel model"))
     }
 }
