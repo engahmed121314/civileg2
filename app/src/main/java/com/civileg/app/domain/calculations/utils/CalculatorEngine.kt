@@ -1597,7 +1597,7 @@ class CalculatorEngine @Inject constructor(
         // the beam and slab engines call, with the app's own cube-to-cylinder conversion f'c = 0.8 fcu (SBCBeam/ACIBeam).
         // The lap itself is ColumnLap's: SBC 304-CR-18 Table 25.5.2.1 Class B where the code makes the lap a tension
         // splice (18.7.4.3 for a column of a special moment frame), 25.5.5.1 for a column designed as a compression
-        // member, and ECP 203-2025 4-2-5-4-4-1 (1.3 lb) for the one ECP lap this app holds. ECP's compression lap is
+        // member, and ECP 203-2025 4-2-5-4-1 (1.3 lb) for the one ECP lap this app holds. ECP's compression lap is
         // refused there rather than taken from a development-length table: a lap is not a development length.
         // The tie form and the tie effective area are not inputs on this page, so no 10.7.5.2.1 reduction is taken and
         // the note says so; that is the longer, safe side for a tied column and for a spiral one alike.

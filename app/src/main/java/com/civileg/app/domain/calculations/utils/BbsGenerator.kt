@@ -359,8 +359,8 @@ object BbsGenerator {
         ),
         if (lapsApplied)
             fsT(
-                "الوصلات بالتراكب محسوبة: القضيب الأطول من 12 م يُقص إلى أطوال المخزون ويُوصل بوصلة 1.3 lb حسب ECP 203-2025 بند 4-2-5-4-4-1؛ أماكن الوصلات متروكة للمفصِّل",
-                "Laps are in the schedule: a bar longer than 12 m stock is cut and spliced with lap = 1.3 lb (ECP 203-2025 4-2-5-4-4-1); splice positions are left to the detailer"
+                "الوصلات بالتراكب محسوبة: القضيب الأطول من 12 م يُقص إلى أطوال المخزون ويُوصل بوصلة 1.3 lb حسب ECP 203-2025 بند 4-2-5-4-1؛ أماكن الوصلات متروكة للمفصِّل",
+                "Laps are in the schedule: a bar longer than 12 m stock is cut and spliced with lap = 1.3 lb (ECP 203-2025 4-2-5-4-1); splice positions are left to the detailer"
             )
         else
             fsT(
@@ -369,8 +369,8 @@ object BbsGenerator {
             ),
         if (oversizeEcpBarMm != null)
             fsT(
-                "لا يُسمح بوصلة تراكب في الأسياخ التي يزيد قطرها على 32 مم (هذه البلاطة: قطر $oversizeEcpBarMm مم) طبقاً للبند ECP 203-2025 4-2-5-4-4-1؛ تُوصل باللحام أو بوصلة ميكانيكية، ولا يحد طول السيخ 12 م هذا القضيب",
-                "A bar over 32 mm may not be lapped (this slab: $oversizeEcpBarMm mm) per ECP 203-2025 4-2-5-4-4-1; it is welded or mechanically coupled, and the 12 m stock length no longer bounds it"
+                "لا يُسمح بوصلة تراكب في الأسياخ التي يزيد قطرها على 32 مم (هذه البلاطة: قطر $oversizeEcpBarMm مم) طبقاً للبند ECP 203-2025 4-2-5-4-1؛ تُوصل باللحام أو بوصلة ميكانيكية، ولا يحد طول السيخ 12 م هذا القضيب",
+                "A bar over 32 mm may not be lapped (this slab: $oversizeEcpBarMm mm) per ECP 203-2025 4-2-5-4-1; it is welded or mechanically coupled, and the 12 m stock length no longer bounds it"
             )
         else null,
         if (crank != null)
@@ -816,7 +816,7 @@ object BbsGenerator {
             fsT("تثبيت الحافة الخارجية (خطاطيف) غير مُدرج", "Exterior-edge anchorage (hooks) not included"),
             fsT("لا ترخيم في الفلات سلاب: كل القضبان مستقيمة بلا كسحات؛ قاعدة الترخيم للفرش والغطاء في البلاطات المصمتة والهوردي", "No field cranks in a flat slab: all bars are straight; cranking is the farmat/ghata rule of the solid and hordi/waffle families"),
             if (lapsApplied)
-                fsT("الوصلات بالتراكب محسوبة: قصيرة القضبان تُقصّر إلى طول المخزون 12 م وتُوصل بوصلة 1.3 lb حسب ECP 203-2025 بند 4-2-5-4-4-1؛ أماكن الوصلات وتوزيعها على مراحل متروكة للمفصِّل", "Laps are in the schedule: a bar longer than 12 m stock is cut and spliced with lap = 1.3 lb (ECP 203-2025 4-2-5-4-4-1); splice positions and staggering are left to the detailer")
+                fsT("الوصلات بالتراكب محسوبة: قصيرة القضبان تُقصّر إلى طول المخزون 12 م وتُوصل بوصلة 1.3 lb حسب ECP 203-2025 بند 4-2-5-4-1؛ أماكن الوصلات وتوزيعها على مراحل متروكة للمفصِّل", "Laps are in the schedule: a bar longer than 12 m stock is cut and spliced with lap = 1.3 lb (ECP 203-2025 4-2-5-4-1); splice positions and staggering are left to the detailer")
             else
                 fsT("لا وصلات في الأوزان: حد طول السيخ 12 م وأطوال الوصلات غير مطبقين (مقاومة الخرسانة والحديد غير معروفة)", "No laps in the weights: the 12 m stock limit and the splice lengths are not applied (concrete and steel grades were not supplied)")
         )

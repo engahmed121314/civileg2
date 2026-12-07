@@ -12,7 +12,7 @@ import kotlinx.parcelize.Parcelize
  * only turns it into the lap the code requires, or refuses to.
  *
  * SBC 304-CR-18 is ACI 318-14 clause for clause, so the SBC and ACI branches are one rule read from
- * the SBC print. ECP is its own rule: the app holds the tension lap (ECP 203-2025 4-2-5-4-4-1,
+ * the SBC print. ECP is its own rule: the app holds the tension lap (ECP 203-2025 4-2-5-4-1,
  * 1.3 lb) but not the compression lap, and the compression case is refused here rather than filled
  * from another code or from a development-length table.
  *
@@ -96,7 +96,7 @@ object ColumnLap {
                     lengthMm = 1.3 * ldMm,
                     branch = Branch.TENSION,
                     spliceClass = "B",
-                    clause = "ECP 203-2025 4-2-5-4-4-1",
+                    clause = "ECP 203-2025 4-2-5-4-1",
                     note = "$classNote. Tension lap 1.3 lb = 1.3 x ${fmt(ldMm)} = ${fmt(1.3 * ldMm)} mm.$ldNote"
                 )
             }
