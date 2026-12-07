@@ -115,6 +115,20 @@ fun FrameResultLegend(view: FrameResultView, modifier: Modifier = Modifier) {
                 fontSize = 9.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            // Not an error state: a member with no points in this view is a fact about the solve, stated plainly beside the
+            // diagram that leaves it out, and it names them so the reader knows which ones are missing.
+            if (view.notDrawn.isNotEmpty()) {
+                Text(
+                    text = context.getString(
+                        R.string.frame_result_not_drawn,
+                        view.notDrawn.joinToString(", "),
+                        view.type.label
+                    ),
+                    fontSize = 9.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp)
+                )
+            }
         }
     }
 }

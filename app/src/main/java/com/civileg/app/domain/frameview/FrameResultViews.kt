@@ -79,6 +79,11 @@ data class FrameResultView(
      * showing the covered members as if the table were complete.
      */
     val notEvaluated: List<String> = emptyList(),
+    /**
+     * Members the active view has no computed points for, so nothing was drawn for them. Named rather than counted: a
+     * diagram of five of seven members with no marker reads as if the other two had nothing to show.
+     */
+    val notDrawn: List<Int> = emptyList(),
     val unavailableReason: String? = null
 ) {
     val drawable: Boolean get() = unavailableReason == null
@@ -124,11 +129,15 @@ object FrameResultViews {
         points: (com.civileg.app.domain.entities.MemberDiagram) -> List<com.civileg.app.domain.entities.DiagramPoint>
     ): FrameResultView {
         val values = mutableListOf<FrameMemberValue>()
+        val skipped = mutableListOf<Int>()
         var min = Double.POSITIVE_INFINITY
         var max = Double.NEGATIVE_INFINITY
         for (diagram in result.memberDiagrams) {
             val series = points(diagram)
-            if (series.isEmpty()) continue                      // no computed points: the member carries no label
+            if (series.isEmpty()) {                             // no computed points: nothing is drawn for this member
+                skipped += diagram.memberId
+                continue
+            }
             val lastX = series.maxOf { it.x }
             val extreme = series.maxByOrNull { kotlin.math.abs(it.value) } ?: continue
             values += FrameMemberValue(
@@ -152,7 +161,8 @@ object FrameResultViews {
             type = type,
             combination = combination,
             scale = scaleOf(min, max, unit),
-            memberValues = values
+            memberValues = values,
+            notDrawn = skipped
         )
     }
 

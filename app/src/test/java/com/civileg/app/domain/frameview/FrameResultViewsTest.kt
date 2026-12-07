@@ -94,6 +94,27 @@ class FrameResultViewsTest {
     }
 
     @Test
+    fun `members skipped by the active view are named, not counted`() {
+        val result = solved(
+            diagrams = listOf(
+                diagram(1, listOf(0.0 to 0.0, 1.0 to 9.0)),
+                MemberDiagram(memberId = 2),
+                MemberDiagram(memberId = 3)
+            )
+        )
+        val view = FrameResultViews.build(result, FrameViewType.BMD)
+        assertTrue(view.drawable)
+        assertEquals(listOf(2, 3), view.notDrawn)
+        assertTrue(FrameResultCsv.of(view).contains("not_drawn,member 2: no BMD points in this solve"))
+    }
+
+    @Test
+    fun `a view that draws every member has nothing to report`() {
+        val result = solved(diagrams = listOf(diagram(1, listOf(0.0 to 0.0, 1.0 to 9.0))))
+        assertTrue(FrameResultViews.build(result, FrameViewType.BMD).notDrawn.isEmpty())
+    }
+
+    @Test
     fun `a view with no computed points for any member says so`() {
         val view = FrameResultViews.build(solved(diagrams = listOf(MemberDiagram(memberId = 1))), FrameViewType.AXIAL)
         assertFalse(view.drawable)

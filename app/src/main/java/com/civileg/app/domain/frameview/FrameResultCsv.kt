@@ -29,6 +29,9 @@ object FrameResultCsv {
                         .append(unit).append(',')
                         .append(num(row.positionFraction)).append('\n')
                 }
+                for (id in view.notDrawn) {
+                    sb.append("not_drawn,member ").append(id).append(": no ${view.type.label} points in this solve\n")
+                }
             }
             FrameViewType.DEFORM -> {
                 sb.append("node,dx_mm,dy_mm,magnitude_mm\n")
