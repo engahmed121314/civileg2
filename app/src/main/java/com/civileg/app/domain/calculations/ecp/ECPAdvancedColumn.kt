@@ -204,6 +204,8 @@ class ECPAdvancedColumn : ColumnDesign {
         // them and not the first, so the relaxation is not applied and the limit stays Table 6-8's. The four are the
         // same four the columns page prints (CalculatorEngine.designColumn), so one rule has one wording. Nothing here
         // changes a capacity, and no screen file is touched.
+        var slendernessCeiling: Double? = null
+        var withinSlendernessCeiling = true
         if (isSlender) {
             val circular = columnType is ColumnType.Circular
             val astProvided = reinforcementResult.astProvided
@@ -214,15 +216,19 @@ class ECPAdvancedColumn : ColumnDesign {
             val eY = if (axialLoad > 0.0) momentY * 1000.0 / axialLoad else Double.POSITIVE_INFINITY
             val eOverTX = eX / sectionDepth
             val eOverTY = eY / sectionWidth
-            val limit = if (circular) EcpColumnRules.maxLambdaD(true) else EcpColumnRules.maxLambdaT(true)
+            val limit = EcpColumnRules.slendernessLimits(braced = true, circular = circular).maxLimit
             val lambdaX = effectiveLength / sectionDepth
             val lambdaY = effectiveLength / sectionWidth
             val tableName = if (circular) "6-9-ب" else "6-9-أ"
             val shapeEn = if (circular) "circular section, lambda_D" else "rectangular section, lambda_t / lambda_b"
             val shapeAr = if (circular) "مقطع دائري، λD" else "مقطع مستطيل، λt / λb"
-            val aboveX = lambdaX > limit + 1e-12
-            val aboveY = lambdaY > limit + 1e-12
-            val inside = !aboveX && !aboveY
+            val verdictX = EcpColumnRules.ceilingVerdict(lambdaX, limit, isSlender)
+            val verdictY = EcpColumnRules.ceilingVerdict(lambdaY, limit, isSlender)
+            val aboveX = !verdictX.withinCeiling
+            val aboveY = !verdictY.withinCeiling
+            val inside = verdictX.withinCeiling && verdictY.withinCeiling
+            slendernessCeiling = limit
+            withinSlendernessCeiling = inside
             val ratioRow = EcpColumnRules.lambdaExtension(circular, braced = true, loadRatio = loadRatio)
             val topRow = EcpColumnRules.lambdaExtension(circular, braced = true, loadRatio = 0.0)
             val topRatio = topRow?.maxLoadRatio ?: 0.50
@@ -363,6 +369,8 @@ class ECPAdvancedColumn : ColumnDesign {
             slendernessRatio = slendernessRatio,
             isSlender = isSlender,
             effectiveLength = effectiveLength,
+            slendernessCeiling = slendernessCeiling,
+            withinSlendernessCeiling = withinSlendernessCeiling,
             reinforcementResult = reinforcementResult,
             inventoryAnalysis = inventoryAnalysis,
             biaxialCheck = biaxialCheck,

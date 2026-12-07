@@ -110,12 +110,17 @@ data class AdvancedColumnResult(
      * Second-order moment magnification, SBC 304-CR-18 6.6.4.5: the factor of 6.6.4.5.2 (the larger of the two axes),
      * the magnified design moments of 6.6.4.5.1, whether 6.2.6 holds (delta not above 1.4) and whether a finite factor
      * exists at all. Null delta means the engine on this path reports no second-order moment (ACI, ECP).
+     * The Table 6-8 upper limit this page read the column against (ECP 203-2025 6-4-5-a), for the shape and the
+     * bracing condition it used. Null when the path applies no ceiling. [withinSlendernessCeiling] is false when the
+     * column is above that limit on any axis, which is the state in which the code gives no method for the column.
      */
     val secondOrderDelta: Double? = null,
     val secondOrderOk: Boolean = true,
     val secondOrderStable: Boolean = true,
     val designMomentX: Double? = null,
-    val designMomentY: Double? = null
+    val designMomentY: Double? = null,
+    val slendernessCeiling: Double? = null,
+    val withinSlendernessCeiling: Boolean = true
 ) : Parcelable
 
 /**
