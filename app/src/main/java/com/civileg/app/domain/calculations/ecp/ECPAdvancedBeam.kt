@@ -357,7 +357,8 @@ class ECPAdvancedBeam {
 
         // ── تطبيق الحدود الدنيا والعليا ──
         val Ag = webWidth * d
-        val minSteel = max(0.26 * sqrt(fcu) / fy, 0.0013) * Ag
+        // The floor is the percentage floor of ECP 203-2025 4-2-1-2-4-c item 1 via EcpMinSteel, not a 0.0013 literal.
+        val minSteel = max(0.26 * sqrt(fcu) / fy, EcpMinSteel.floorRatio(fcu, fy)) * Ag
         val maxSteel = 0.04 * Ag   // 4%
         val finalAst = astRequired.coerceIn(minSteel, maxSteel)
         if (astRequired > maxSteel) warnings.add("Required steel ${"%.0f".format(astRequired)} mm² exceeds the 4% maximum ${"%.0f".format(maxSteel)} mm²: over-reinforced section, enlarge it. The steel shown is limited to the maximum and is not a design.")
@@ -567,7 +568,8 @@ class ECPAdvancedBeam {
 
         // حدود التسليح
         val Ag = webWidth * d
-        val minSteel = max(0.26 * sqrt(fcu) / fy, 0.0013) * Ag
+        // The floor is the percentage floor of ECP 203-2025 4-2-1-2-4-c item 1 via EcpMinSteel, not a 0.0013 literal.
+        val minSteel = max(0.26 * sqrt(fcu) / fy, EcpMinSteel.floorRatio(fcu, fy)) * Ag
         val maxSteel = 0.04 * Ag
         val finalAst = astRequired.coerceIn(minSteel, maxSteel)
         if (astRequired > maxSteel) warnings.add("Required steel ${"%.0f".format(astRequired)} mm² exceeds the 4% maximum ${"%.0f".format(maxSteel)} mm²: over-reinforced section, enlarge it. The steel shown is limited to the maximum and is not a design.")

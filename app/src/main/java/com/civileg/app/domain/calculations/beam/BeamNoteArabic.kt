@@ -131,8 +131,8 @@ object BeamNoteArabic {
         }
         if (text.startsWith("Minimum reinforcement applied per ")) return null
         if (text.startsWith("Empirical method - As min")) {
-            return "أقل حديد بطريقة تقريبية: max(0.26√f'cu/fy, 0.0013)×b×d " +
-                "(افتراض تطبيقي وليس اشتراطاً من الكود)"
+            return "أقل حديد بطريقة تقريبية: max(0.26√f'cu/fy, الحد الأدنى لنسبة التسليح في البند 4-2-1-2-4-c)×b×d " +
+                "(صيغة 0.26√f'cu/fy تطبيقية وليست من الكود)"
         }
         if (text.startsWith("Doubly reinforced section - compression steel required")) {
             return "مقطع بتسليح مزدوج — مطلوب حديد ضغط (ECP 203-2025 البند 4-2-1-1 (د))"
