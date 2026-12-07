@@ -2755,6 +2755,8 @@
     <string name="footing_steel_basis" formatted="false">designed bars x plan length (cover not deducted, no hooks, bends or laps), not a bar schedule total (this page prints net straight bar lengths beside it as a comparison only)</string>
     <string name="pile_steel_basis" formatted="false">net pile longitudinal bars plus the cap mesh weighed at the largest cap bar diameter, not the bar schedule total (the schedule adds the ties and 40d anchorage)</string>
     <string name="pile_cap_steel_basis" formatted="false">cap mesh weighed at the largest cap bar diameter, not the bar schedule total (the schedule adds the ties and 40d anchorage)</string>
+    <string name="slab_steel_basis" formatted="false">designed bars x panel area at the designed spacing, not the bar schedule total (no cover deduction, laps or trims)</string>
+    <string name="slab_steel_basis_none" formatted="false">no steel quantity is issued (the waffle engine computes no steel weight)</string>
     <string name="bx_steel_rough" formatted="false">Reinforcement steel (rough estimate, not for procurement: no hooks, anchorage, laps or bends; uniform stirrups; full-span top steel)</string>
     <string name="bx_steel" formatted="false">Reinforcement steel</string>
     <string name="bx_blinding" formatted="false">Blinding concrete</string>

@@ -308,7 +308,7 @@ class SlabViewModel @Inject constructor(
                     "Punching Safe" to if (res.punchingSafe) "PASS" else "FAIL",
                     "Utilization" to com.civileg.app.utils.DesignNumberFormat.percent(res.utilizationRatio),
                     "Concrete Volume" to "${String.format("%.2f", res.concreteVolume)} m³",
-                    "Steel Weight" to "${String.format("%.1f", res.steelWeight)} kg"
+                    "Steel Weight (${if (res.type == com.civileg.app.domain.calculations.utils.CalculatorEngine.SlabType.WAFFLE) com.civileg.app.domain.calculations.base.SlabSteelBasis.NOTE_NONE else com.civileg.app.domain.calculations.base.SlabSteelBasis.NOTE})" to "${String.format("%.1f", res.steelWeight)} kg"
                 )
                 if (res.punchingStressAtDrop > 0.0) {
                     resultsMap["Punching Stress at Drop"] = "${String.format("%.2f", res.punchingStressAtDrop)} MPa"
