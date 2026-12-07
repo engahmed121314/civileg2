@@ -87,9 +87,12 @@ class ACIAdvancedSlab {
         codeNotes.add(String.format("ACI 318: fcu=%.0f MPa → fc'=0.8×fcu=%.0f MPa", fcu, fcPrime))
         codeNotes.add(String.format("φ_flexure=%.1f, φ_shear=%.1f (ACI 21.2.1)", PHI_FLEXURE, PHI_SHEAR))
 
-        // الحمل التصميمي: ACI 5.3.1 → U = 1.2D + 1.6L
-        val totalLoad = (deadLoad + liveLoad) * loadCombination.getFactorForCode(DesignCode.ACI)
-        codeNotes.add(String.format("wu = 1.2D + 1.6L = %.1f kN/m²", totalLoad))
+        // الحمل التصميمي: معامل واحد متوسط على مجموع D + L، وليس 1.2D + 1.6L
+        val loadFactor = loadCombination.getFactorForCode(DesignCode.ACI)
+        val totalLoad = (deadLoad + liveLoad) * loadFactor
+        // The note states the factor this page applied, so the formula and the number agree. The note that
+        // stood here attributed the number to 1.2D + 1.6L, which this page never applied.
+        codeNotes.add(String.format("wu = %.2f × (D + L) = %.2f kN/m²", loadFactor, totalLoad))
 
         // β₁ حسب ACI 22.2.2.4.1
         val beta1 = computeBeta1(fcPrime)

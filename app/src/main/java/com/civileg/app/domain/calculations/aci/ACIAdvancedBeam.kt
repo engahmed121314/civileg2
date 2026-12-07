@@ -100,12 +100,12 @@ class ACIAdvancedBeam {
 
         // === حساب معاملات التحميل حسب ACI 318 القسم 5.3 ===
         val totalFactor = loadCombination.getFactorForCode(DesignCode.ACI)
-        // ACI 318: 1.2D + 1.6L (معامل موحد تقريبي)
-        val gammaD = 1.2
-        val gammaL = 1.6
         val totalLoad = (deadLoad + liveLoad) * totalFactor  // kN/m
 
-        codeNotes.add("ACI 318 §5.3: Wu = ${gammaD}D + ${gammaL}L = ${gammaD}×$deadLoad + ${gammaL}×$liveLoad = ${String.format("%.2f", totalLoad)} kN/m")
+        // The note states the factor this page applied, so the formula and the number agree. The note that
+        // stood here claimed 1.2D + 1.6L and printed a result that did not follow from it (1.2 x 20 +
+        // 1.6 x 15 = 48.00 against the 49.00 it showed). The averaged factor itself is unchanged.
+        codeNotes.add("Wu = ${String.format("%.2f", totalFactor)} × (D + L) = ${String.format("%.2f", totalFactor)} × ($deadLoad + $liveLoad) = ${String.format("%.2f", totalLoad)} kN/m")
 
         // === حساب القوى القصوى بناءً على نوع الكمرة ===
         val maxMoment = beamType.getMaxMoment(totalLoad)  // kN.m
