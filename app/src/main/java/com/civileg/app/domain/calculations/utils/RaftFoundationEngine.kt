@@ -4,6 +4,7 @@ import com.civileg.app.domain.calculations.ColumnPosition
 import com.civileg.app.domain.calculations.CalculationFactory
 import com.civileg.app.domain.calculations.base.FootingDirection
 import com.civileg.app.domain.calculations.ecp.ECP2025ConcreteShear
+import com.civileg.app.domain.calculations.ecp.EcpRigidity6732
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.ReinforcementResult
 import kotlin.math.abs
@@ -297,55 +298,31 @@ object RaftFoundationEngine {
      * input exists (Kr needs Esoil, the spacing needs K). Other codes: no rigidity criterion is read for them here.
      */
     internal fun rigidityCheck(input: Input): Rigidity {
-        if (input.code != DesignCode.ECP) {
-            return Rigidity(RigidStatus.NOT_REQUIRED, null, null, null, null, null, null, null, false, "")
-        }
         val b = input.raftWidthMm; val l = input.raftLengthMm; val h = input.thicknessMm
         val linesX = groupLines(input.columns.map { it.xMm })
         val linesY = groupLines(input.columns.map { it.yMm })
-        val needK = linesX.size >= 2 || linesY.size >= 2
-        val ec = 4400.0 * sqrt(input.fcu)                                        // MPa
-        var krX: Double? = null; var krY: Double? = null; var krOk: Boolean? = null
-        if (input.esoilMpa != null) {
-            val iBx = (l * h * h * h / 12.0) / b                                   // mm3 per unit length, x direction
-            val iBy = (b * h * h * h / 12.0) / l                                   // y direction
-            krX = ec * iBx / (input.esoilMpa * l * l * l)
-            krY = ec * iBy / (input.esoilMpa * b * b * b)
-            krOk = krX >= 0.5 && krY >= 0.5
-        }
-        var beta: Double? = null; var mean: Double? = null; var limit: Double? = null; var spOk: Boolean? = null
-        if (needK && input.subgradeKnM3 != null) {
-            val kSoil = input.subgradeKnM3 * 1000.0                                // N/m3
-            // beta per direction (Eq 6-60b), b in m and I in m4; the limit is the smaller of the two directions
-            val ecI = { iMm4: Double -> ec * 1e6 * (iMm4 / 1e12) }                 // N.m2
-            val betaX = Math.pow(kSoil * (l / 1000.0) / (4.0 * ecI(l * h * h * h / 12.0)), 0.25)
-            val betaY = Math.pow(kSoil * (b / 1000.0) / (4.0 * ecI(b * h * h * h / 12.0)), 0.25)
-            beta = max(betaX, betaY)
-            limit = 1.75 / beta * 1000.0
-            val spacings = ArrayList<Double>()
-            if (linesX.size >= 2) spacings += (linesX.last() - linesX.first()) / (linesX.size - 1)
-            if (linesY.size >= 2) spacings += (linesY.last() - linesY.first()) / (linesY.size - 1)
-            mean = spacings.average()
-            spOk = mean < limit
-        }
-        val rigid = krOk == true || spOk == true
-        val notRigidProven = (krOk == false && spOk == false) || (krOk == false && !needK)
-        val status = when {
-            rigid -> RigidStatus.RIGID
-            notRigidProven -> RigidStatus.NOT_RIGID
-            else -> RigidStatus.NOT_ASSESSED          // what could be computed failed; the other condition needs its input
-        }
-        val krPart = if (krX != null) String.format(java.util.Locale.US, "Kr = %.3f along x / %.3f along y (Eq 6-60a, need >= 0.5 in both)", krX, krY)
-            else "Kr needs the soil modulus Esoil"
-        val spPart = if (needK && beta != null) String.format(java.util.Locale.US, "; beta = %.4f 1/m, mean column spacing %.0f mm vs 1.75/beta = %.0f mm (Eq 6-60b)", beta, mean, limit)
-            else if (needK) "; the spacing check needs the subgrade modulus K" else "; no column spacing to check (fewer than two column lines)"
-        val concl = when (status) {
-            RigidStatus.RIGID -> ": a 6-7-3-2 condition is met, the rigid method applies."
-            RigidStatus.NOT_RIGID -> ": NEITHER 6-7-3-2 condition is met; the raft is flexible and 6-7-3-3 requires an elastic-foundation analysis; the verdict cannot be SAFE."
-            else -> ": the met condition is not enough yet; enter the missing soil value to complete the check (the rigid method applies when EITHER 6-7-3-2 condition is met)."
-        }
-        val msg = String.format(java.util.Locale.US, "Rigidity (ECP 203-2025 6-7-3-2): %s%s%s", krPart, spPart, concl)
-        return Rigidity(status, krX, krY, krOk, beta, mean, limit, spOk, needK, msg)
+        val spacings = ArrayList<Double>()
+        if (linesX.size >= 2) spacings += (linesX.last() - linesX.first()) / (linesX.size - 1)
+        if (linesY.size >= 2) spacings += (linesY.last() - linesY.first()) / (linesY.size - 1)
+        // The clause reading lives in EcpRigidity6732, shared with the strip and combined-footing lanes. Along x the
+        // clause's b is the span L and the direction's inertia is L h^3/12; along y it is mirrored.
+        val r = EcpRigidity6732.evaluate(
+            code = input.code, fcu = input.fcu, esoilMpa = input.esoilMpa, subgradeKnM3 = input.subgradeKnM3,
+            directions = listOf(
+                EcpRigidity6732.Direction(widthMm = l, spanMm = b, inertiaMm4 = l * h * h * h / 12.0),
+                EcpRigidity6732.Direction(widthMm = b, spanMm = l, inertiaMm4 = b * h * h * h / 12.0)
+            ),
+            spacingsMm = spacings,
+            flexibleWhat = "raft",
+            noSpacingNote = "; no column spacing to check (fewer than two column lines)"
+        )
+        return Rigidity(
+            status = RigidStatus.valueOf(r.status.name),
+            krX = r.kr.getOrNull(0), krY = r.kr.getOrNull(1), krOk = r.krOk,
+            beta = r.beta, meanSpacingMm = r.meanSpacingMm, spacingLimitMm = r.spacingLimitMm, spacingOk = r.spacingOk,
+            needsK = r.needsK,
+            note = r.note
+        )
     }
 
     /** Number of bars of one layer across a band of [bandWidthMm]: the per-metre bar count scaled to the band, or from the spacing. */

@@ -4,6 +4,7 @@ import com.civileg.app.domain.calculations.ColumnPosition
 import com.civileg.app.domain.calculations.CalculationFactory
 import com.civileg.app.domain.calculations.base.FootingDirection
 import com.civileg.app.domain.calculations.ecp.ECP2025ConcreteShear
+import com.civileg.app.domain.calculations.ecp.EcpRigidity6732
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.ReinforcementResult
 import kotlin.math.abs
@@ -323,54 +324,28 @@ object StripFootingEngine {
      * Other codes: no rigidity criterion is read for them here (status NOT_REQUIRED, stated in the note).
      */
     internal fun rigidityCheck(input: Input): Rigidity {
-        if (input.code != DesignCode.ECP) {
-            // No rigidity criterion exists in the ACI/SBC text to cite, so nothing is written: empty note, no gate.
-            return Rigidity(RigidStatus.NOT_REQUIRED, null, null, null, null, null, null, false, "")
-        }
-        val esoil = input.esoilMpa
         val cols = input.columns.sortedBy { it.xMm }
-        val needK = cols.size >= 2
-        // 6-7-3-2 makes the strip rigid when EITHER condition is met: (a) Kr >= 0.5 (needs Esoil),
-        // (b) mean column spacing < 1.75 / beta (needs K and at least two columns).
-        // Each condition is checked only when its own input exists; Kr is left uncomputed when Esoil is blank.
-        var kr: Double? = null; var krOk: Boolean? = null
-        if (esoil != null) {
-            val ec = 4400.0 * sqrt(input.fcu)                                        // MPa
-            val iTotal = input.widthMm * input.thicknessMm * input.thicknessMm * input.thicknessMm / 12.0   // mm4
-            val iB = iTotal / input.lengthMm                                         // mm3 per unit length
-            kr = ec * iB / (esoil * input.widthMm * input.widthMm * input.widthMm)
-            krOk = kr >= 0.5
-        }
-        var beta: Double? = null; var mean: Double? = null; var limit: Double? = null; var spOk: Boolean? = null
-        if (needK && input.subgradeKnM3 != null) {
-            val ec = 4400.0 * sqrt(input.fcu)
-            val iTotal = input.widthMm * input.thicknessMm * input.thicknessMm * input.thicknessMm / 12.0
-            val kSoil = input.subgradeKnM3 * 1000.0                              // N/m3
-            val bM = input.widthMm / 1000.0
-            val ecI = ec * 1e6 * (iTotal / 1e12)                                 // N.m2
-            val bt = Math.pow(kSoil * bM / (4.0 * ecI), 0.25)                    // 1/m
-            beta = bt
-            mean = (cols.last().xMm - cols.first().xMm) / (cols.size - 1)
-            limit = 1.75 / bt * 1000.0
-            spOk = mean < limit
-        }
-        val rigid = krOk == true || spOk == true
-        val notRigidProven = (!needK && krOk == false) || (krOk == false && spOk == false)
-        val status = when {
-            rigid -> RigidStatus.RIGID
-            notRigidProven -> RigidStatus.NOT_RIGID
-            else -> RigidStatus.NOT_ASSESSED          // what could be computed failed; the other condition needs its input
-        }
-        val krPart = if (kr != null) String.format(java.util.Locale.US, "Kr = %.3f (Eq 6-60a, need >= 0.5; I_B = B h^3 / 12 per unit length, as read from the clause text)", kr)
-            else "Kr needs the soil modulus Esoil"
-        val spPart = if (needK && beta != null) String.format(java.util.Locale.US, "; beta = %.4f 1/m, mean column spacing %.0f mm vs 1.75/beta = %.0f mm (Eq 6-60b)", beta, mean, limit)
-            else if (needK) "; the spacing check needs the subgrade modulus K" else "; no column spacing to check (fewer than two columns)"
-        val concl = when (status) {
-            RigidStatus.RIGID -> ": a 6-7-3-2 condition is met, the rigid method applies."
-            RigidStatus.NOT_RIGID -> ": NEITHER 6-7-3-2 condition is met; the strip is flexible and 6-7-3-3 requires an elastic-foundation analysis; the verdict cannot be SAFE."
-            else -> ": the met condition is not enough yet; enter the missing soil value to complete the check (the rigid method applies when EITHER 6-7-3-2 condition is met)."
-        }
-        val msg = String.format(java.util.Locale.US, "Rigidity (ECP 203-2025 6-7-3-2): %s%s%s", krPart, spPart, concl)
-        return Rigidity(status, kr, krOk, beta, mean, limit, spOk, needK, msg)
+        val spacings = if (cols.size >= 2) listOf((cols.last().xMm - cols.first().xMm) / (cols.size - 1)) else emptyList()
+        val h = input.thicknessMm
+        // The clause reading lives in EcpRigidity6732, shared with the raft and combined-footing lanes.
+        val r = EcpRigidity6732.evaluate(
+            code = input.code, fcu = input.fcu, esoilMpa = input.esoilMpa, subgradeKnM3 = input.subgradeKnM3,
+            directions = listOf(
+                EcpRigidity6732.Direction(
+                    widthMm = input.widthMm, spanMm = input.lengthMm,
+                    inertiaMm4 = input.widthMm * h * h * h / 12.0
+                )
+            ),
+            spacingsMm = spacings,
+            flexibleWhat = "strip",
+            noSpacingNote = "; no column spacing to check (fewer than two columns)"
+        )
+        return Rigidity(
+            status = RigidStatus.valueOf(r.status.name),
+            kr = r.kr.firstOrNull(), krOk = r.krOk,
+            beta = r.beta, meanSpacingMm = r.meanSpacingMm, spacingLimitMm = r.spacingLimitMm, spacingOk = r.spacingOk,
+            needsK = r.needsK,
+            note = r.note
+        )
     }
 }
