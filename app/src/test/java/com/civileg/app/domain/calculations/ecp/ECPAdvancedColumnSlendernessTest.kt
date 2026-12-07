@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.calculations.ColumnPlacement
 import com.civileg.app.domain.calculations.ColumnPosition
+import com.civileg.app.domain.entities.AdvancedColumnResult
 import com.civileg.app.domain.entities.ColumnEndConditions
 import com.civileg.app.domain.entities.ColumnType
 import com.civileg.app.domain.entities.ConnectedSlabType
@@ -37,6 +38,16 @@ class ECPAdvancedColumnSlendernessTest {
     private val rectangle = ColumnType.Rectangular(300.0, 600.0)
     private val circle = ColumnType.Circular(600.0)
 
+    /**
+     * The ceiling verdict as a non-null Boolean. The engine reports null when the column is short: there is no
+     * ceiling to be read against, which is what belowTheShortLimitThereIsNoCeilingAndNoCeilingRow asserts. So a
+     * null here means the run was treated as a short column when the case under test says it is slender, and the
+     * assertion should say that rather than fail on a Kotlin type mismatch.
+     */
+    private fun ceilingVerdict(r: AdvancedColumnResult): Boolean =
+        r.withinSlendernessCeiling
+            ?: throw AssertionError("no ceiling verdict: this run was treated as a short column")
+
     @Test
     fun belowTheShortLimitThereIsNoCeilingAndNoCeilingRow() {
         for (length in listOf(2.0, 3.0)) {
@@ -67,19 +78,19 @@ class ECPAdvancedColumnSlendernessTest {
     fun theRectangleGetsTwoCeilingRowsAndTheCircleGetsOne() {
         val rect = run(rectangle, 6.0)
         assertEquals("a rectangular section is read on two axes", 2, rect.safetyChecks.size)
-        assertTrue(rect.withinSlendernessCeiling)
+        assertTrue(ceilingVerdict(rect))
         assertEquals(30.0, rect.slendernessCeiling!!, 1e-6)
 
         val circ = run(circle, 12.0)
         assertEquals("a circular section is read on lambda_D alone", 1, circ.safetyChecks.size)
-        assertTrue(circ.withinSlendernessCeiling)
+        assertTrue(ceilingVerdict(circ))
         assertEquals(25.0, circ.slendernessCeiling!!, 1e-6)
     }
 
     @Test
     fun theFailingRowIsTheAxisThatWentOver() {
         val r = run(rectangle, 10.0)
-        assertFalse(r.withinSlendernessCeiling)
+        assertFalse(ceilingVerdict(r))
         val failed = r.safetyChecks.filter { !it.isSafe }
         assertEquals("exactly one row fails", 1, failed.size)
         val row = failed.single()
@@ -94,7 +105,7 @@ class ECPAdvancedColumnSlendernessTest {
     @Test
     fun theCircleFailsOnLambdaDWhileTheReinforcementStillPasses() {
         val r = run(circle, 18.0)
-        assertFalse(r.withinSlendernessCeiling)
+        assertFalse(ceilingVerdict(r))
         assertTrue("the reinforcement check still passes: this is the case a reinforcement-only sheet would pass", r.reinforcementResult.isSafe)
         val row = r.safetyChecks.single()
         assertFalse(row.isSafe)
@@ -107,7 +118,8 @@ class ECPAdvancedColumnSlendernessTest {
         val circleRuns = listOf(3.0, 6.0, 12.0, 18.0).map { run(circle, it) }
 
         for (r in rectangleRuns + circleRuns) {
-            if (!r.withinSlendernessCeiling) {
+            // A short run has no ceiling verdict at all (null), and this loop only asserts on refused runs.
+            if (r.withinSlendernessCeiling == false) {
                 val sheet = advancedColumnDrawingSummary(r)
                 assertEquals("above the ceiling the sheet reads FAIL", "FAIL", sheet.safetyLabel)
                 assertFalse(sheet.isSafe)
