@@ -63,7 +63,7 @@ fun ProfessionalSeismicDrawing(
     val codeLabel = when (designCode) {
         DesignCode.ECP -> "ECP 201-2012"
         DesignCode.ACI -> "ASCE 7-16"
-        DesignCode.SBC -> "SBC 301-CR-2018"
+        DesignCode.SBC -> "SBC 301"
     }
     // ── Responsive config ──────────────────────────────────────────────────
     val cfg = drawingDimensionsConfig()
