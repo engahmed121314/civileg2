@@ -459,28 +459,62 @@ class ECPShearWall : ShearWallDesign {
         val designAsvPerS = max(VsRequired * 1000.0 / (fyvDesign * d).coerceAtLeast(1.0), minAsvPerS)
 
         // Select bar diameter and spacing
-        var selDia = 10.0
-        var selSpacing = 200.0
         // Max spacing: min(L/5, 3t, 450mm) per ECP
         // ECP 203-2025 6-8-3-3-2: distributed steel spacing <= 200 mm in shear walls.
         val maxSpacing = if (input.wallType == WallType.ORDINARY) minOf(Lw / 5.0, 3 * bw, 450.0)
                          else minOf(Lw / 5.0, 3 * bw, 200.0)
 
+        // A spacing that was never achieved is not a spacing: when no diameter provides designAsvPerS
+        // between the buildability floor and the maximum, this returns no value and the reason, rather
+        // than an initialised pair. The floor is 75 mm, a typed buildability default with no clause
+        // behind it (neither ECP 203 nor ACI states it as a minimum spacing for wall reinforcement).
+        val (Vs, _) = horizontalShearSteel(designAsvPerS, fyvDesign, d, maxSpacing)
+
+        return Pair(Vc, Vs)
+    }
+
+    /**
+     * Horizontal shear steel for a required [designAsvPerS] (mm²/mm), as (Vs in kN, null) or
+     * (NaN, the reason nothing was selected). No spacing is clamped: a required spacing below the floor
+     * means that bar cannot provide the ratio at a buildable spacing, so the next diameter is tried, and
+     * if none fits nothing is reported.
+     */
+    private fun horizontalShearSteel(
+        designAsvPerS: Double, fyvDesign: Double, d: Double, maxSpacing: Double
+    ): Pair<Double, String?> {
+        val minSpacing = 75.0
         for (dia in SMALL_BAR_DIAMETERS) {
             val asBar = PI * dia * dia / 4
             val spacing = asBar / designAsvPerS
-            if (spacing >= 75.0 && spacing <= maxSpacing) {
-                selDia = dia; selSpacing = spacing; break
+            if (spacing >= minSpacing && spacing <= maxSpacing) {
+                val vs = asBar / spacing * fyvDesign * d / 1000.0
+                return Pair(vs, null)
             }
         }
-        selSpacing = selSpacing.coerceAtMost(maxSpacing)
+        val largest = SMALL_BAR_DIAMETERS.last()
+        val largestSpacing = PI * largest * largest / 4 / designAsvPerS
+        return Pair(
+            Double.NaN,
+            "No bar diameter provides ${"%.4f".format(designAsvPerS)} mm2/mm between " +
+                "${"%.0f".format(minSpacing)} mm and ${"%.0f".format(maxSpacing)} mm for this wall: " +
+                "the largest bar, ${"%.0f".format(largest)} mm, needs ${"%.1f".format(largestSpacing)} mm. " +
+                "No spacing is reported and Vs is not assessed."
+        )
+    }
 
-        // Eq 6-65 caps the total: qumax <= 0.55 √(fcu/γc)
-        // Provided Vs
-        val asProvided = PI * selDia * selDia / 4 / selSpacing  // mm²/mm
-        val Vs = asProvided * fyvDesign * d / 1000.0  // kN
-
-        return Pair(Vc, Vs)
+    /** The refusal sentence for the horizontal bar selection, or null when a bar was selected. */
+    fun horizontalBarRefusal(input: ShearWallInput): String? {
+        val bw = input.wallThickness
+        val Lw = input.wallLength
+        val d = 0.8 * Lw
+        val Vc = wallConcreteShearStress(input) * bw * d / 1000.0
+        val fyvDesign = input.fyv / GAMMA_S
+        val VsRequired = max(0.0, input.shearForce - Vc)
+        val minAsvPerS = RHO_H_MIN * bw
+        val designAsvPerS = max(VsRequired * 1000.0 / (fyvDesign * d).coerceAtLeast(1.0), minAsvPerS)
+        val maxSpacing = if (input.wallType == WallType.ORDINARY) minOf(Lw / 5.0, 3 * bw, 450.0)
+                         else minOf(Lw / 5.0, 3 * bw, 200.0)
+        return horizontalShearSteel(designAsvPerS, fyvDesign, d, maxSpacing).second
     }
 
     // ══════════════════════════════════════════════════════════════════
