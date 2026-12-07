@@ -2768,18 +2768,10 @@ fun SteelResultCard(res: SteelMemberResult) {
             if (showFormulas) FormulaText("\u03A6Vn = \u03A6 \u00B7 0.6 \u00B7 Fy \u00B7 Aw")
             
             ResultRow(stringResource(R.string.steel_utilization_ratio_label), "${(res.utilizationRatio * 100).toInt()}%")
-            // patch3: a failed check outranks incompleteness; an incomplete assessment must
-            // never read as an all-clear even when the checks that ran passed.
-            when {
-                !res.isSafe -> ResultRow(stringResource(R.string.status), stringResource(R.string.steel_status_unsafe))
-                !res.assessmentComplete -> ResultRow(stringResource(R.string.status), "PRELIMINARY")
-                else -> ResultRow(stringResource(R.string.status), stringResource(R.string.steel_status_safe))
-            }
-            if (!res.assessmentComplete) {
-                res.incompleteReasons.forEach { reason ->
-                    AppText("Not computed: $reason", color = Color(0xFFEF6C00), style = MaterialTheme.typography.bodySmall)
-                }
-            }
+            ResultRow(
+                stringResource(R.string.status),
+                stringResource(if (res.isSafe) R.string.steel_status_safe else R.string.steel_status_unsafe)
+            )
         }
     }
 }

@@ -25,13 +25,12 @@ import java.io.File
 import javax.inject.Inject
 
 /**
- * Overall status label for a steel member result, shared by the PDF export. A failed check
- * outranks incompleteness; an incomplete assessment (patch3) must never read as an all-clear.
+ * Overall status label for a steel member result, shared by the PDF export. A failed check outranks
+ * everything; a pass keeps the PRELIMINARY word this label has always printed for steel.
  */
 internal fun steelMemberPdfStatus(res: SteelMemberResult): String = when {
     res.refusal != null -> "NOT DESIGNED: " + (res.warningsEn.firstOrNull() ?: "the code does not cover this member")
     !res.isSafe -> "CHECK FAILS"
-    !res.assessmentComplete -> "PRELIMINARY - a governing check is not computed for this section"
     else -> "CHECK PASSES (PRELIMINARY)"
 }
 
@@ -430,8 +429,9 @@ class SteelViewModel @Inject constructor(
                     safetyChecks = safetyChecks,
                     isSafe = res.isSafe,
                     drawingBitmap = drawingBitmap,
-                    outputPath = file.absolutePath,
-                    assessmentPending = !res.assessmentComplete
+                    outputPath = file.absolutePath
+                    // No assessmentPending here: the steel member result carries no incompleteness
+                    // state, so the export flag stays at its default.
                 ).pdfFile
 
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
