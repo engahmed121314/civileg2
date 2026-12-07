@@ -31,7 +31,7 @@ class SBCPostTensionedSlabTest {
         dead: Double = 6.0,
         live: Double = 3.0,
         combo: LoadCombination = LoadCombination.DEAD_LIVE
-    ) = engine.designSlab(s, fc, 420.0, dead, live, null, combo, false)
+    ) = engine.designSlab(s, fc, 420.0, dead, live, null, combo, false, 1.15)
 
     private fun refusal(block: () -> Unit): String {
         try {
