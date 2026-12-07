@@ -223,6 +223,10 @@ class WaffleSlabViewModel @Inject constructor(
                     isSafe = res.isSafe,
                     incompleteReview = !res.assessed,
                     assessmentPending = !res.assessed && !res.hasFailedChecks,
+                    // This review runs geometry limits and topping steel. It runs no factored load, no
+                    // moment coefficient, no shear and no deflection, so the PDF prints no calculation
+                    // methodology instead of the generic slab list.
+                    defaultCalculationSteps = false,
                     bbsEntries = runCatching {
                         com.civileg.app.domain.calculations.utils.BbsGenerator.generateWaffleSlabBbs(
                             "WS1", res, input.lx, input.ly, input.ribSpacing,
