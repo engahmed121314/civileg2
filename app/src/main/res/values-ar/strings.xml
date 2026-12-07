@@ -1143,6 +1143,8 @@
     <string name="frame_nodal_load_format">%.1f ك.ن</string>
     <string name="frame_moment_load_format">M=%.1f ك.ن.م</string>
     <string name="frame_scale_bar_format">%d م</string>
+    <string name="frame_result_base_solve">الحل الأساسي</string>
+    <string name="frame_result_no_scale">لا يوجد مدى محسوب لهذا العرض</string>
     <string name="frame_dim_b_format">b = %d مم</string>
     <string name="frame_dim_h_format">h = %d مم</string>
     <string name="frame_rebar_column_format">%1$d Ø%2$d مم + Ø%3$d/@%4$dمم</string>
