@@ -154,12 +154,12 @@ class ACIShearWallTest {
     fun calculateShearStrength_returnsPositiveValues() {
         val (Vc, Vs) = wall.calculateShearStrength(defaultInput())
         // Hand check from ACIShearWall.calculateShearStrength, ACI 18.10.4.1 form as the engine writes it,
-        // f'c = 0.8 x 30 = 24 MPa, Lw = 4000 mm, bw = 300 mm, d = 0.8 Lw = 3200 mm, Nu = 5000 kN:
+        // f'c = 30 MPa, the entered value, Lw = 4000 mm, bw = 300 mm, d = 0.8 Lw = 3200 mm, Nu = 5000 kN:
         //   Acv = 300 x 3200 = 960,000 mm2, axialFactor = 1 + 5,000,000 / (4 x 960,000) = 2.30208,
-        //   Vc = 0.17 x sqrt(24) x 960,000 x 2.30208 / 1000 = 1840.55 kN, and phiVc = 1380.41 kN.
+        //   Vc = 0.17 x sqrt(30) x 960,000 x 2.30208 / 1000 = 2057.79 kN, and phiVc = 1543.34 kN.
         // The assertions here used to be Vc >= 0 and Vs >= 0, which a shear capacity of zero passes, and a
         // zero shear capacity is the failure this test is named after.
-        assertEquals(1840.55, Vc, 0.5)
+        assertEquals(2057.79, Vc, 0.5)
 
         // phiVc alone covers the demand of 800 kN, so the wall needs no shear steel for strength and the
         // bars the engine selects are the minimum ratio. Pinning that relation is what makes the two
