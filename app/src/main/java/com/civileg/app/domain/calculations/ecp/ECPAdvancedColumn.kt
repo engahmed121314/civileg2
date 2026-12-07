@@ -149,8 +149,11 @@ class ECPAdvancedColumn : ColumnDesign {
         var secondOrderDeflectionMm: Double? = null
         var additionalMoment: Double? = null
         val (designMomentX, designMomentY) = if (isSlender) {
-            val axisX = additionalMomentMethod(axialLoad, momentX, momentX, sectionDepth, effectiveLength)
-            val axisY = additionalMomentMethod(axialLoad, momentY, momentY, sectionWidth, effectiveLength)
+            // Table 6-7's short limit for this shape, read about each axis: 15 rectangular, 12 circular.
+            val shortLimitLambda = if (columnType is ColumnType.Circular) EcpColumnRules.shortLimitLambdaD(true)
+            else EcpColumnRules.shortLimitLambdaT(true)
+            val axisX = additionalMomentMethod(axialLoad, momentX, momentX, sectionDepth, effectiveLength, shortLimitLambda)
+            val axisY = additionalMomentMethod(axialLoad, momentY, momentY, sectionWidth, effectiveLength, shortLimitLambda)
             codeNotes.add(String.format(
                 "ECP 203-2025 6-4-5-2: lambda = H0/t about X = %.0f/%.0f = %.2f and about Y = %.0f/%.0f = %.2f; " +
                     "delta = lambda^2 t/2000 = %.1f mm and %.1f mm (6-37a, 6-37b); Madd = P delta = %.1f and %.1f kN.m (6-36)",
@@ -773,19 +776,25 @@ class ECPAdvancedColumn : ColumnDesign {
      * @param m1EndKnM the end moment that goes into 6-39; this page passes M2 (single curvature, app assumption)
      * @param sideMm the section side in the plane of bending, which is t of 6-37a
      * @param effectiveLengthMm H0 for the direction being designed
+     * @param shortLimitLambda the Table 6-7 short limit for this section's shape, read about THIS axis. 6-4-5-2 is a
+     *   second-order effect about a slender direction; an axis whose lambda is at or below that limit has none, so no
+     *   added moment is formed about it. Without this gate the method adds Madd about the stiff axis of a column that
+     *   is slender about the other one, which is 6-4-5-2 applied where the code does not apply it.
      */
     fun additionalMomentMethod(
         axialLoadKn: Double,
         firstOrderMomentKnM: Double,
         m1EndKnM: Double,
         sideMm: Double,
-        effectiveLengthMm: Double
+        effectiveLengthMm: Double,
+        shortLimitLambda: Double
     ): AdditionalMomentAxis {
         InputGuard.positive("sideMm", sideMm)
         InputGuard.positive("effectiveLengthMm", effectiveLengthMm)
         val lambda = effectiveLengthMm / sideMm
         val delta = lambda * lambda * sideMm / 2000.0                  // Eq 6-37a / 6-37b
-        val madd = axialLoadKn * delta / 1000.0                        // Eq 6-36, kN.m
+        val madd = if (lambda <= shortLimitLambda) 0.0                 // no second-order effect about a short direction
+        else axialLoadKn * delta / 1000.0                              // Eq 6-36, kN.m
         val m2 = firstOrderMomentKnM
         val m1 = (0.4 * m1EndKnM + 0.6 * m2).coerceAtLeast(0.4 * m2)   // Eq 6-39
         val eMin = EcpColumnRules.minEccentricity(sideMm)              // 6-4-3
