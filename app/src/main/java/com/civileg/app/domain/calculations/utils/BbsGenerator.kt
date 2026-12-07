@@ -146,7 +146,8 @@ object BbsGenerator {
 
     /**
      * Comparison note only, not detailing: net straight bar lengths between the cover lines (no bends, hooks, anchorage or laps),
-     * with the cover the design used. The footing bar bending schedule itself is NOT ISSUED because those allowances have no verified basis.
+     * with the cover the design used. The footing bar schedule is issued separately by [generateFootingBbs] and carries its own
+     * allowances, so this figure is not that schedule and the two are not expected to match.
      */
     fun footingNetLengthNote(result: FootingResult): String {
         val c = result.coverMm
@@ -1104,47 +1105,55 @@ object BbsGenerator {
         val entries = mutableListOf<BbsEntry>()
         var barMark = 1
 
-        fun addRow(designation: String, barLengthMm: Double) {
-            val match = Regex("(\\d+)\\s*[ØOΦφ]?\\s*(\\d+)").find(designation) ?: return
-            val count = match.groupValues[1].toIntOrNull() ?: return
-            val dia = match.groupValues[2].toIntOrNull() ?: return
-            if (count <= 0 || dia <= 0 || barLengthMm <= 0.0) return
-            val total = barLengthMm  // straight bar as placed (L or B minus 2 cover); no hook: the design reference draws these bars without one
+        // The bars come from the design (count and diameter), never out of the designation string: that string is a
+        // display artefact this app writes, and reading a quantity back out of it meant a wording change could drop a
+        // row and print a smaller total with no warning. A group the design holds no bars for is reported by
+        // [combinedFootingBbsWithheld], never dropped in silence.
+        fun addRow(count: Int, dia: Int, barLengthMm: Double, hookMm: Double = 0.0) {
+            if (count <= 0 || dia <= 0) return
+            val total = barLengthMm + hookMm
+            if (total <= 0.0) return
             entries.add(
                 BbsEntry(
                     memberMark = mark,
                     barMark = String.format(java.util.Locale.US, "%02d", barMark++),
                     diameter = dia, shapeCode = 0, count = count,
-                    lengthA = barLengthMm,
+                    lengthA = barLengthMm, lengthB = hookMm,
                     totalLengthPerBar = total,
                     totalWeightKg = count * total / 1000.0 * (dia.toDouble().pow(2) / 162.0)
                 )
             )
         }
 
-        addRow(result.longBottomBars, CombinedTopBar.straightMm(lengthMm, coverMm))
-        run {
-            val match = Regex("(\\d+)\\s*[ØOΦφ]?\\s*(\\d+)").find(result.longTopBars) ?: return@run
-            val count = match.groupValues[1].toIntOrNull() ?: return@run
-            val dia = match.groupValues[2].toIntOrNull() ?: return@run
-            if (count <= 0 || dia <= 0) return@run
-            val straight = CombinedTopBar.straightMm(lengthMm, coverMm)
-            val hook = CombinedTopBar.hookMm(dia.toDouble(), result.footingThickness, coverMm)
-            if (straight <= 0.0) return@run
-            val total = straight + hook
-            entries.add(
-                BbsEntry(
-                    memberMark = mark,
-                    barMark = String.format(java.util.Locale.US, "%02d", barMark++),
-                    diameter = dia, shapeCode = 0, count = count,
-                    lengthA = straight, lengthB = hook,
-                    totalLengthPerBar = total,
-                    totalWeightKg = count * total / 1000.0 * (dia.toDouble().pow(2) / 162.0)
-                )
+        // Bottom longitudinal: cover to cover, straight (the design reference draws these bars without a hook).
+        addRow(result.longBottomBarCount, result.longBottomBarDia, CombinedTopBar.straightMm(lengthMm, coverMm))
+        // Top (hogging): cover to cover plus one 90 deg hook per bar when it fits between the cover layers.
+        val topDia = result.longTopBarDia
+        if (result.longTopBarCount > 0 && topDia > 0) {
+            addRow(
+                result.longTopBarCount, topDia,
+                CombinedTopBar.straightMm(lengthMm, coverMm),
+                CombinedTopBar.hookMm(topDia.toDouble(), result.footingThickness, coverMm)
             )
         }
-        addRow(result.transBottomBars, CombinedTopBar.straightMm(widthMm, coverMm))
+        // Transverse bottom: cover to cover across the width, straight.
+        addRow(result.transBottomBarCount, result.transBottomBarDia, CombinedTopBar.straightMm(widthMm, coverMm))
         return entries
+    }
+
+    /**
+     * Bar groups the design holds no count and diameter for, so the combined footing schedule cannot issue that row.
+     * The caller prints these where the schedule is shown: a missing group must read as missing, never as a shorter
+     * total. A top mat the design does not require (longTopAs = 0) is not a missing group and is not reported.
+     */
+    fun combinedFootingBbsWithheld(result: CombinedFootingResult): List<String> = buildList {
+        val partial = "the schedule total is partial"
+        if (result.longBottomAs > 0.0 && (result.longBottomBarCount <= 0 || result.longBottomBarDia <= 0))
+            add("Combined footing bottom longitudinal bars: the design holds no bar count or diameter for this group, so the row is not issued ($partial)")
+        if (result.longTopAs > 0.0 && (result.longTopBarCount <= 0 || result.longTopBarDia <= 0))
+            add("Combined footing top bars: the design holds no bar count or diameter for this group, so the row is not issued ($partial)")
+        if (result.transBottomAs > 0.0 && (result.transBottomBarCount <= 0 || result.transBottomBarDia <= 0))
+            add("Combined footing transverse bottom bars: the design holds no bar count or diameter for this group, so the row is not issued ($partial)")
     }
 
     /**

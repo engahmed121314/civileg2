@@ -358,6 +358,11 @@ class CombinedFootingViewModel @Inject constructor(
                             com.civileg.app.domain.calculations.utils.BbsGenerator.generateCombinedFootingBbs("CF1", r)
                         }.getOrDefault(emptyList())
                     } ?: emptyList(),
+                    // A bar group the design holds no count and diameter for is printed here, so the PDF never shows a
+                    // shorter schedule with no reason beside it.
+                    bbsNotes = eR?.let {
+                        com.civileg.app.domain.calculations.utils.BbsGenerator.combinedFootingBbsWithheld(it)
+                    } ?: emptyList(),
                     boqRows = eR?.let { r ->
                         com.civileg.app.domain.calculations.utils.BoqEstimator.combinedFootingRows(r, "CF1", excavationDepthM, workingSpaceM, blindingThicknessM)
                     } ?: emptyList(),
