@@ -1663,6 +1663,8 @@
     <string name="tank_base_thickness">Base Thickness (mm)</string>
     <string name="tank_max_water_pressure">Max Pressure</string>
     <string name="tank_wall_reinforcement">Wall Steel</string>
+    <string name="tank_base_reinforcement">Base Steel</string>
+    <string name="tank_wall_horizontal">Wall Horizontal Steel</string>
 
     <!-- Converter -->
     <string name="converter_length">Length</string>
