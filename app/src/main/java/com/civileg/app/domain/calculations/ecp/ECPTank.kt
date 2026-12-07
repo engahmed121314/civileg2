@@ -198,15 +198,17 @@ class ECPTank : TankDesign {
         // 6. حساب الكميات
         val wallThicknessM = wallThickness / 1000.0
         val baseThicknessM = baseThickness / 1000.0
-        val wallArea = if (isCircular) {
-            val radius = min(L, B) / 2.0
-            2 * PI * radius * H * wallThicknessM
-        } else {
-            2 * (L + B) * H * wallThicknessM
-        }
-        val baseArea = L * B * baseThicknessM
-        val concreteVolume = wallArea + baseArea // m³
-        // One app estimate, not a take-off: the tank bar schedule is withheld (see TankSteelEstimate).
+        // The concrete is measured on the members that exist (TankConcrete): the base slab on the outer footprint, the
+        // walls as the outer envelope minus the inner void so the corner where two walls meet is counted once, and a
+        // roof slab where the tank is covered. The old form (inner perimeter x height x thickness + inner footprint x
+        // base thickness) under-counted the walls, counted each corner twice and had no roof at all.
+        val members = com.civileg.app.domain.calculations.base.TankConcrete.of(
+            lengthM = L, widthM = B, heightM = H,
+            wallThicknessMm = wallThickness, baseThicknessMm = baseThickness,
+            isCircular = isCircular, hasRoof = isUnderground
+        )
+        val concreteVolume = members.totalM3 // m³
+        // One app estimate, not a take-off: kept as a record beside the take-off, never printed as the quantity.
         val steelWeightKgPerM3 = com.civileg.app.domain.calculations.base.TankSteelEstimate.KG_PER_M3
         val steelWeight = concreteVolume * steelWeightKgPerM3 // kg
         val cost = 0.0  // not priced: no verified unit rates; a cost exists only from user-entered prices
@@ -251,6 +253,11 @@ class ECPTank : TankDesign {
             capacityM3 = capacityM3,
             concreteVolume = concreteVolume,
             steelWeight = steelWeight,
+            baseVolumeM3 = members.baseM3,
+            wallVolumeM3 = members.wallsM3,
+            roofVolumeM3 = members.roofM3,
+            roofThicknessMm = members.roofThicknessMm,
+            steelEstimateKg = steelWeight,
             cost = cost,
             isSafe = isSafe,
             pressure = maxPressure,
