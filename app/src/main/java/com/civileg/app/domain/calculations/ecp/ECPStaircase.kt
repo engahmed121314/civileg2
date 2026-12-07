@@ -37,8 +37,9 @@ class ECPStaircase : StaircaseDesign {
         // stairs section in any chapter 6 or 7 contents page. Same two values as the SBC engine.
         private const val MAX_RISER = 180.0     // mm - أقصى ارتفاع درجة
         private const val MIN_GOING = 250.0     // mm - أقل عرض درجة
-        private const val COMFORT_2R_PLUS_G_MIN = 550.0  // mm
-        private const val COMFORT_2R_PLUS_G_MAX = 700.0  // mm
+        // Comfort band: one band for every engine, the app's practice default - no code held states it.
+        private const val COMFORT_2R_PLUS_G_MIN = 580.0  // mm
+        private const val COMFORT_2R_PLUS_G_MAX = 640.0  // mm
         private const val E_S = 200000.0       // MPa - معامل مرونة الحديد
     }
 
@@ -554,7 +555,7 @@ class ECPStaircase : StaircaseDesign {
             name = "2R + G (Comfort)",
             value = 2 * riserMm + goingMm, limit = COMFORT_2R_PLUS_G_MAX, unit = "mm",
             isSafe = 2 * riserMm + goingMm in COMFORT_2R_PLUS_G_MIN..COMFORT_2R_PLUS_G_MAX,
-            description = "Comfort formula: 550 ≤ 2R+G ≤ 700 mm"
+            description = "App practice default, not a requirement of ECP 203 or SBC 304: neither code has a stairs clause. The value and the limit are in their own columns."
         ))
         safetyChecks.add(StairSafetyCheck(
             name = "Riser limit",
