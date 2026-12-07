@@ -2,6 +2,7 @@ package com.civileg.app.ui.compose.screens
 
 import com.civileg.app.ui.responsive.dimens
 import androidx.compose.material3.minimumInteractiveComponentSize
+import kotlinx.coroutines.launch
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.toggleable
 import com.civileg.app.ui.components.AppButton
@@ -54,6 +55,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -1128,6 +1130,96 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
             }
         }
         item { NotesCard(r.warnings, r.codeNotes) }
+        if (form.colCode == DesignCode.ECP) {
+            // The sheet for this page, through the same export path the seismic screen uses. The rows are the ones
+            // the card above prints, from the same summary the drawing layer would render. The 6-4-5-b relaxation
+            // stays a sentence in the results block: it is a permission this page cannot establish, so it is never
+            // written as a value against a limit.
+            item {
+                val context = androidx.compose.ui.platform.LocalContext.current
+                val scope = rememberCoroutineScope()
+                var exporting by remember { mutableStateOf(false) }
+                Button(
+                    onClick = {
+                        if (!exporting) {
+                            exporting = true
+                            scope.launch {
+                                try {
+                                    val summary = com.civileg.app.ui.compose.components.drawings
+                                        .advancedColumnDrawingSummary(r)
+                                    val drawing = try {
+                                        com.civileg.app.shared.reporting.PdfDrawingGenerator.generateColumnDrawing(
+                                            columnWidth = form.colWidth.toDoubleOrNull() ?: 0.0,
+                                            columnDepth = form.colDepth.toDoubleOrNull() ?: 0.0,
+                                            columnHeight = (form.colLength.toDoubleOrNull() ?: 0.0) * 1000.0,
+                                            numBars = r.reinforcementResult.numberOfBars,
+                                            barDia = r.reinforcementResult.barDiameter,
+                                            tieDia = r.reinforcementResult.tiesDiameter,
+                                            tieSpacing = r.reinforcementResult.tiesSpacing,
+                                            isSpiral = r.columnType is ColumnType.Circular,
+                                            sectionType = if (r.columnType is ColumnType.Circular) "Circular" else "Rectangular"
+                                        )
+                                    } catch (e: Exception) {
+                                        null
+                                    }
+                                    val path = com.civileg.app.utils.PdfExportHelper.exportDesignReportAsync(
+                                        context = context,
+                                        title = "Advanced Column Design",
+                                        subtitle = "ECP 203-2025: ${r.columnType.displayName}",
+                                        designType = "Column Design - ECP 203-2025",
+                                        inputs = linkedMapOf(
+                                            "Section" to "${form.colWidth} x ${form.colDepth} mm",
+                                            "Length" to "${form.colLength} m",
+                                            "fcu" to "${form.colFcu} MPa",
+                                            "fy" to "${form.colFy} MPa",
+                                            "Pu" to "${form.colAxial} kN",
+                                            "Mx" to "${form.colMx} kN.m",
+                                            "My" to "${form.colMy} kN.m",
+                                            "Top end" to form.colTop.displayName,
+                                            "Bottom end" to form.colBottom.displayName,
+                                            "Position" to form.colPosition.name
+                                        ),
+                                        results = linkedMapOf(
+                                            "Axial capacity" to "%.0f kN".format(r.axialCapacity),
+                                            "Moment capacity X" to "%.1f kN.m".format(r.momentCapacityX),
+                                            "Moment capacity Y" to "%.1f kN.m".format(r.momentCapacityY),
+                                            "Slenderness ratio" to "%.1f".format(r.slendernessRatio),
+                                            "Slender" to if (r.isSlender) "Yes" else "No",
+                                            "Table 6-8 ceiling" to (r.slendernessCeiling?.let { "%.1f".format(it) }
+                                                ?: "not read: below the Table 6-7 short limit"),
+                                            "Reinforcement" to "${r.reinforcementResult.numberOfBars} T${r.reinforcementResult.barDiameter.toInt()}",
+                                            "Ties" to "T${r.reinforcementResult.tiesDiameter.toInt()} @ ${r.reinforcementResult.tiesSpacing.toInt()} mm",
+                                            "ECP 6-4-5-b" to (r.relaxationNote ?: "")
+                                        ),
+                                        safetyChecks = summary.safetyChecks,
+                                        isSafe = summary.isSafe,
+                                        drawingBitmap = drawing,
+                                        fileName = "Column_Report_${System.currentTimeMillis()}",
+                                        assessmentPending = false
+                                    )
+                                    if (path == null) {
+                                        android.widget.Toast.makeText(
+                                            context,
+                                            "\u2066The report could not be generated / \u2067تعذر إنشاء التقرير\u2069\u2069",
+                                            android.widget.Toast.LENGTH_LONG
+                                        ).show()
+                                    }
+                                } finally {
+                                    exporting = false
+                                }
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !exporting
+                ) {
+                    AppText(
+                        if (exporting) "\u2066Generating the report... / \u2067جارٍ إنشاء التقرير\u2069\u2069"
+                        else "\u2066Export PDF / \u2067تصدير PDF\u2069\u2069"
+                    )
+                }
+            }
+        }
     }
 }
 
