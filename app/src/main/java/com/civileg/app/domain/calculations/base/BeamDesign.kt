@@ -64,5 +64,14 @@ interface BeamDesign {
     fun getMinShearReinforcementRatio(): Double
     fun getMaxShearSpacing(): Double
     fun getMinCover(): Double
-    fun getDeflectionLimit(span: Double): Double  // mm
+    /**
+     * The limit on the additional deflection after the non-structural elements are installed, in mm.
+     *
+     * [finishesDeflectionSensitiveElements] is the project's answer to whether those elements are affected by
+     * deflection. Codes that print one limit for this item ignore it; ECP prints two, and a null there means the
+     * project has not said which, so the implementation refuses instead of choosing a branch. It is a parameter
+     * and not a property of the engine: an engine whose answer depends on what was set on it earlier is state
+     * that the page has to remember to set, and the refusal is cheaper to notice than a stale branch.
+     */
+    fun getDeflectionLimit(span: Double, finishesDeflectionSensitiveElements: Boolean? = null): Double  // mm
 }
