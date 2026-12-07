@@ -72,6 +72,11 @@ data class ColumnUiState(
     val isLoading: Boolean = false,
     val isExporting: Boolean = false,
     val errors: List<String> = emptyList(),
+    /**
+     * The class name and the first line of the message of a throw that stopped a calculation. Not a stack trace: this
+     * is the one line the engineer can read and send, and the page says what happened instead of closing.
+     */
+    val failure: String? = null,
     val validationReport: CalculationValidator.ValidationReport? = null,
     /** Outcome of the last Design attempt; the screen anchors each issue to its field. */
     val validation: com.civileg.app.domain.validation.ValidationResult? = null,
@@ -278,7 +283,23 @@ class ColumnViewModel @Inject constructor(
     }
 
     private fun calculate(mode: RebarMode = RebarMode.CURRENT) {
+        // A throw in here used to close the app with no message, whether it came from the part that runs on the
+        // caller's thread or from the coroutine below. It now lands on the page as a name.
+        try {
+            calculateBody(mode)
+        } catch (c: kotlinx.coroutines.CancellationException) {
+            // A cancelled calculation is not a failure, and this guard's only job is to name failures. Nothing cancels
+            // this scope today, so this cannot fire yet; it is here so that the day someone adds a cancel, the page
+            // does not report a cancellation as a crash. Do not delete it as unreachable.
+            throw c
+        } catch (t: Throwable) {
+            reportFailure(t)
+        }
+    }
+
+    private fun calculateBody(mode: RebarMode) {
         pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
+        _uiState.update { it.copy(failure = null) }  // a new attempt clears the last failure
         val state = _uiState.value
         // Economic / Safer choose their own bars, so the custom-bar fields are not required for them.
         val checked = validateInputs(if (mode == RebarMode.CURRENT) state else state.copy(autoOptimize = true))
@@ -424,9 +445,16 @@ class ColumnViewModel @Inject constructor(
                         rebarFit = fit, rebarChoiceNote = note
                     )
                 }
-            } catch (e: Exception) {
-                _uiState.update { it.copy(result = null, snapshot = null, validationReport = null, errors = listOf(e.message ?: "Error")) }
-                _errorMessage.value = "Column calculation error / خطأ في حساب العمود: ${e.message}"
+            } catch (c: kotlinx.coroutines.CancellationException) {
+                // Same reason as the guard around this function: a cancellation is not a crash, so it is rethrown
+                // rather than reported. Unreachable today, and it stays.
+                throw c
+            } catch (t: Throwable) {
+                // Throwable, not Exception: an Error used to escape this coroutine on the main dispatcher and close the
+                // app with nothing on screen. The page still stops, it just says why.
+                _uiState.update { it.copy(result = null, snapshot = null, validationReport = null, errors = listOf(t.message ?: "Error")) }
+                _errorMessage.value = "Column calculation error / خطأ في حساب العمود: ${t.message}"
+                reportFailure(t)
             }
         }
     }
@@ -802,6 +830,16 @@ class ColumnViewModel @Inject constructor(
         DesignCode.ECP -> DesignCode.ECP
         DesignCode.ACI -> DesignCode.ACI
         DesignCode.SBC -> DesignCode.SBC
+    }
+
+    /**
+     * The class name and the first line of the message, nothing more: that is the line the engineer can paste, and it
+     * names the throw. The full trace belongs in the crash reporter's file, not on the page.
+     */
+    private fun reportFailure(t: Throwable) {
+        val first = t.message?.lineSequence()?.firstOrNull()?.trim()?.take(200).orEmpty()
+        val line = if (first.isEmpty()) t.javaClass.name else t.javaClass.name + ": " + first
+        _uiState.update { it.copy(failure = line) }
     }
 
     fun reset() {

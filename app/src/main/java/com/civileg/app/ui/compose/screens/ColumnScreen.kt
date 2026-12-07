@@ -159,6 +159,32 @@ fun ColumnScreen(
                 .padding(horizontal = MaterialTheme.dimens.screenHorizontalPadding),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            // A throw that used to close the app now lands here: the class and the first line, readable and copyable.
+            uiState.failure?.let { failure ->
+                item {
+                    val arabic = com.civileg.app.ui.compose.components.common.isArabicUi()
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+                        shape = RoundedCornerShape(16.dp)
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            AppText(
+                                if (arabic) "توقف الحساب" else "Calculation stopped",
+                                style = MaterialTheme.typography.titleSmall
+                            )
+                            AppText(failure, fontSize = AppFontSize.Small)
+                            AppText(
+                                if (arabic) "نسخ" else "Copy",
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.clickable {
+                                    context.getSystemService(android.content.ClipboardManager::class.java)
+                                        ?.setPrimaryClip(android.content.ClipData.newPlainText("column_failure", failure))
+                                }
+                            )
+                        }
+                    }
+                }
+            }
             item {
                 Card(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
