@@ -2377,18 +2377,32 @@ private fun ColumnResultCard(
     combinations: List<LoadCombinationFrame>
 ) {
     val arabic = com.civileg.app.utils.LocaleHelper.isArabic()
+    // Nothing was designed: neutral card, no verdict colour. Only a column that was designed can pass or fail.
+    val notDesigned = !col.assessed
     Card(
         modifier = Modifier.fillMaxWidth().padding(4.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (col.isSafe) Color(0xFFE8F5E9) else Color(0xFFFFEBEE)
+            containerColor = when {
+                notDesigned -> Color(0xFFFFF3E0)
+                col.isSafe -> Color(0xFFE8F5E9)
+                else -> Color(0xFFFFEBEE)
+            }
         )
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
-                    if (col.isSafe) Icons.Default.CheckCircle else Icons.Default.Warning,
+                    when {
+                        notDesigned -> Icons.Default.Info
+                        col.isSafe -> Icons.Default.CheckCircle
+                        else -> Icons.Default.Warning
+                    },
                     contentDescription = null,
-                    tint = if (col.isSafe) Color(0xFF4CAF50) else Color(0xFFF44336),
+                    tint = when {
+                        notDesigned -> Color(0xFFE65100)
+                        col.isSafe -> Color(0xFF4CAF50)
+                        else -> Color(0xFFF44336)
+                    },
                     modifier = Modifier.size(20.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
