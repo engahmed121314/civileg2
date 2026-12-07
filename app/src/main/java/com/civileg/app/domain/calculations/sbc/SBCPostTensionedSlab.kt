@@ -26,10 +26,11 @@ import kotlin.math.sqrt
  *    f'ci is an input ([SlabType.PostTensioned.fciMpa]); without it these two limits are not applied and the result says so.
  *  - Ultimate flexure (20.3.2.3) with the tendon: fps per 20.3.2.3.1 (bonded, gamma_p = 0.55, the conservative value for strand other than low-relaxation)
  *    or 20.3.2.3.2 (unbonded, with the span/dp branches and the fpe + 420 and 0.90 fpu caps), phi from the tendon strain (Table 21.2.2), phi Mn >= Mu.
- *    Without the tendon area and fpu this is NOT ASSESSED and the verdict stays incomplete.
+ *    Without the tendon area and fpu that check does not run here and no flexure verdict is issued.
  *  - Bonded reinforcement for unbonded tendons: As = Table 7.6.1.1 minimum (24.4.3.2), designed as ordinary bars.
  *  - Shear: 22.5.6.1 for nonprestressed members with d = max(0.8h, dp); the prestress contribution of 22.5.5.2 is not taken (conservative).
- *  - Balanced load 8 Pe e / l^2 and the elastic camber are reported as information. Deflection acceptance is NOT ASSESSED (24.2 not implemented).
+ *  - Balanced load 8 Pe e / l^2 and the elastic camber are reported as information. Deflection to 24.2 does not run here: it needs
+ *    the cracked section stiffness and the long-term multiplier, and this page computes neither.
  */
 internal object SBCPostTensionedSlab {
     fun design(slab: SlabType.PostTensioned, fc: Double, fy: Double, dead: Double, live: Double, combo: LoadCombination, cover: Double): AdvancedSlabResult {
@@ -122,7 +123,7 @@ internal object SBCPostTensionedSlab {
         var phiMn: Double? = null
         val mu = wu * lx * lx / 8.0
         if (aps == null || fpu == null || aps <= 0.0 || fpu <= 0.0) {
-            missing.add("Ultimate flexure: tendon area (mm2/m) and fpu (MPa) are not entered, so fps, Mn and phi Mn (20.3.2.3) are NOT ASSESSED and the verdict stays incomplete")
+            missing.add("Ultimate flexure: SBC 304-CR-2018 20.3.2.3 runs on the tendon area Aps (mm2/m) and the tendon strength fpu (MPa) to get fps, Mn and phi Mn; neither is entered on this page, so that check does not run here. Enter Aps and fpu to run it.")
         } else {
             // fpe is computed for fps below and is not compared with 0.80 fpu. Table 20.3.2.5.1 sets 0.80 fpu
             // as the least of the limits at the jacking end during stressing, and 0.70 fpu immediately after
@@ -189,7 +190,7 @@ internal object SBCPostTensionedSlab {
             deflectionCheck = DeflectionCheckResult(
                 ratio = 0.0,
                 isSafe = true,
-                message = "NOT ASSESSED, deflection calculation (24.2) required; balanced load ${f(wBal, 2)} kN/m2, elastic camber ${f(camber, 2)} mm",
+                message = "SBC 304-CR-2018 24.2 does not run on this page: it needs the cracked section stiffness and the long-term multiplier, and this page computes neither. Information only: balanced load ${f(wBal, 2)} kN/m2 upward and elastic camber ${f(camber, 2)} mm on the uncracked section.",
                 recommendation = "Calculate the deflection per 24.2 with the cracked section and the long-term multiplier"
             ),
             punchingShearCheck = null,

@@ -1878,7 +1878,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
                     ResultRow("Balanced load 8 Pe e / l²", "%.2f kN/m²".format(pt.equivalentLoad))
                     ResultRow("Elastic camber, uncracked section", "%.2f mm".format(pt.camber))
                     ResultRow("Concrete stress at midspan", "%.2f MPa".format(pt.stressAtService))
-                    AppTextBlock("Information only: the balanced load and the camber are not code checks, and the deflection check stays NOT ASSESSED until 24.2 is implemented.")
+                    AppTextBlock("Information only: the balanced load and the camber are not code checks. Deflection to 24.2 does not run on this page: it needs the cracked section stiffness and the long-term multiplier.")
                 }
             }
         }

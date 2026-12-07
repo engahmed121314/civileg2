@@ -87,13 +87,19 @@ class SBCPostTensionedSlabTest {
     }
 
     @Test
-    fun missingTendonArea_leavesUltimateFlexureNotAssessed_andDeflectionIncomplete() {
+    fun missingTendonArea_namesTheClauseAndTheMissingInput_andDeflectionNamesItsOwnClause() {
         val r = design(slab(aps = null, fpu = null))
-        assertTrue(r.flexureResult.missingInputWarnings.orEmpty().any { it.contains("20.3.2.3") })
-        assertTrue(r.flexureResult.missingInputWarnings.orEmpty().any { it.contains("NOT ASSESSED") })
+        val flexureMissing = r.flexureResult.missingInputWarnings.orEmpty()
+        assertTrue(flexureMissing.any { it.contains("20.3.2.3") })
+        // The clause, the condition it runs on, and the missing input - not a verdict word.
+        assertTrue(flexureMissing.any { it.contains("Aps") && it.contains("fpu") && it.contains("does not run here") })
+        assertTrue(flexureMissing.none { it.contains("NOT ASSESSED") })
         assertFalse(r.flexureResult.serviceabilityAssessed)
         assertFalse(r.deflectionCheck.message.startsWith("Deflection check exempt"))
-        assertTrue(r.deflectionCheck.message.contains("NOT ASSESSED"))
+        assertTrue(r.deflectionCheck.message.contains("24.2"))
+        assertTrue(r.deflectionCheck.message.contains("does not run on this page"))
+        assertTrue(r.deflectionCheck.message.contains("cracked section"))
+        assertFalse(r.deflectionCheck.message.contains("NOT ASSESSED"))
     }
 
     @Test
