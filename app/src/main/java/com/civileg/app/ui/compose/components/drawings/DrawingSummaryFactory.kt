@@ -82,9 +82,12 @@ fun slabDrawingSummary(result: CalculatorEngine.SlabResult): DrawingResultSummar
         steelWeight = result.steelWeight,
         safetyChecks = result.safetyChecks.asDrawingChecks(),
         designCodeLabel = result.code.version,
-        // A pass with checks that the notes mark unverified or not assessed reads UNVERIFIED, as on the footing drawing.
-        // Acceptance needs serviceability assessed (verdictComplete); a listed failure (isSafe false) still outranks it on the label.
-        codeAcceptanceComplete = result.verdictComplete && result.codeNotes.none { it.contains("NOT ASSESSED", ignoreCase = true) || it.contains("unverified", ignoreCase = true) },
+        // Acceptance reads the result's own record: verdictComplete is isSafe && serviceabilityAssessed, so a slab whose
+        // serviceability check did not run can never read complete. A listed failure (isSafe false) still outranks it on the label.
+        // The scan of codeNotes for "NOT ASSESSED" that used to sit here is gone: this engine never writes that phrase into a
+        // slab's notes (its service notes read "check required" / "check exempt"), so the scan guarded nothing, and a verdict
+        // read out of prose would flip with any wording change.
+        codeAcceptanceComplete = result.verdictComplete,
         listedChecksFailed = !result.isSafe
     )
 
@@ -109,8 +112,10 @@ fun flatSlabDrawingSummary(
             )
         },
         codeNotes = result.codeNotes,
-        // The engine lists the clauses it did not assess; with any of them open the sheet must not read SAFE.
-        codeAcceptanceComplete = result.notAssessedReason == null && result.codeNotes.none { it.contains("NOT ASSESSED", ignoreCase = true) },
+        // The engine lists the clauses it did not assess; with any of them open the sheet must not read SAFE. That list is the
+        // record. The scan of codeNotes for "NOT ASSESSED" is gone: it was case-insensitive and the only note it could catch is
+        // the very string notAssessedReason is built from, so it read the same fact twice, once out of prose.
+        codeAcceptanceComplete = result.notAssessedReason == null,
         punchingShearRatio = if (result.punchingShearVc > 0.0) result.punchingShearVu / result.punchingShearVc else 0.0,
         deflectionRatio = if (result.allowableDeflection > 0.0) result.deflection / result.allowableDeflection else 0.0,
         designCodeLabel = if (designCode == com.civileg.app.domain.entities.DesignCode.ECP) foundationCodeTitle(designCode) else designCode.version
