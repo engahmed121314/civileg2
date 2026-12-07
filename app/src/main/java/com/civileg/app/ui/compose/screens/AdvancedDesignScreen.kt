@@ -1199,8 +1199,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
                                     val path = com.civileg.app.utils.PdfExportHelper.exportDesignReportAsync(
                                         context = context,
                                         title = "Advanced Column Design",
-                                        subtitle = "ECP 203-2025: ${r.columnType.displayName}",
-                                        designType = "Column Design - ECP 203-2025",
+                                        subtitle = "ECP 203: ${r.columnType.displayName}",
+                                        designType = "Column Design - ECP 203",
                                         inputs = linkedMapOf(
                                             "Section" to "${form.colWidth} x ${form.colDepth} mm",
                                             "Length" to "${form.colLength} m",

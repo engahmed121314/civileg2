@@ -58,7 +58,7 @@ fun columnDrawingSummary(result: CalculatorEngine.ColumnResult): DrawingResultSu
     )
 
 /**
- * The advanced column page's sheet (ECP 203-2025 6-4-5).
+ * The advanced column page's sheet (ECP 203 6-4-5).
  *
  * What travels as a check row: only what this page computes as a comparison, which is the Table 6-8 ceiling -
  * lambda_t / lambda_b for a rectangular section, lambda_D for a circular one, against the limit for that shape.
@@ -100,7 +100,7 @@ fun advancedColumnDrawingSummary(result: AdvancedColumnResult): DrawingResultSum
         steelWeight = result.steelWeightPerMeter,
         safetyChecks = rows,
         codeNotes = listOfNotNull(result.relaxationNote) + result.codeNotes + result.warnings,
-        designCodeLabel = "ECP 203-2025" + when {
+        designCodeLabel = "ECP 203" + when {
             result.withinSlendernessCeiling == false ->
                 " (6-4-5-a: slenderness above the Table 6-8 ceiling, no method for this column)"
             result.isSlender -> " (6-4-5-2 additional moment, ceiling Table 6-8)"
