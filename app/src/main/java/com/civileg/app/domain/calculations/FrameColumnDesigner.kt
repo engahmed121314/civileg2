@@ -329,7 +329,7 @@ object FrameColumnDesigner {
      *
      * d is the effective depth the clause means: h less the cover, the tie and half the main bar, not h less the cover
      * alone. The concrete term is q_cu(cracked) = 0.12 sqrt(fcu/gamma_c) (Eq 4-30), not the uncracked 0.16. The minimum
-     * tie steel is 0.4/fy (Eq 4-40, 4-2-4-1-6), not 0.0025 b.
+     * tie steel is 0.4/fy (Eq 4-40, 4-2-2-1-6), not 0.0025 b.
      *
      * The stirrup spacing reported is the one the column's own tie (its diameter and legs) needs for the required
      * A_st/s; the caller takes the tighter of it and the confinement spacing. When the concrete carries the shear
@@ -365,9 +365,9 @@ object FrameColumnDesigner {
         } else if (needsStirrups) {
             notes += "q_su = q_u - q_cu = ${fmt(r.qSu)} MPa (Eq 4-33); A_st/s = q_su.b/(fy/1.15) = " +
                 "${fmt(r.requiredSteelPerSpacingMm2PerMm)} mm2/mm (Eq 4-34)"
-            notes += "minimum A_st/s = 0.4/fy x b = ${fmt(r.minimumSteelPerSpacingMm2PerMm)} mm2/mm (Eq 4-40, 4-2-4-1-6)"
+            notes += "minimum A_st/s = 0.4/fy x b = ${fmt(r.minimumSteelPerSpacingMm2PerMm)} mm2/mm (Eq 4-40, 4-2-2-1-6)"
         } else {
-            notes += "q_u is not above q_cu, so the concrete carries the shear; only the minimum ties of 4-2-4-1-6 apply"
+            notes += "q_u is not above q_cu, so the concrete carries the shear; only the minimum ties of 4-2-2-1-6 apply"
         }
         return ColumnShearDesignResult(
             Vu = vuKn, Vc = vcKn, phiVc = vcKn,
