@@ -18,7 +18,6 @@ import kotlin.math.*
  *  - Fb = Sd(T1) × λ × W/g والدور T1 = Ct H^(3/4) وجدول Ct: المذكرة
  *  - معامل التصحيح λ = 0.85 عند T1 < 2TC وعدد الأدوار > 2 وإلا 1.00 (شرط الأدوار من مصدر ثانوي: 17WCEE 2b-0064 §4.2؛ المذكرة تذكر شرط الدور فقط)
  *  - توزيع القوى Fi = Fb × wiHi / ΣwiHi: المذكرة
- *  - حد الإزاحة الكلية المسموح H/500 إلى H/600 (اشتراطات الاستعمالية): المذكرة
  *  - المثال المحلول (أسوان، 8 أدوار، Fb = 960.85 kN): المذكرة — متجه اختبار ذهبي
  *
  * ملاحظات النطاق:
@@ -27,7 +26,7 @@ import kotlin.math.*
  *    0.085 إطارات فولاذية) — المذكرة.
  *  - الإزاحة المقدرة هي إزاحة القمة من الطيف التصميمي بنموذج المذبذب المكافئ (تقدير إرشادي فقط، وليس تحققاً من الانحراف الطابقي لإطار متعدد الأدوار) (نفس نموذج
  *    الطريقة الاستاتيكية المكافئة): Δ = Sd(T1) × g × (T1/2π)². لا يوجد ضرب إضافي في R لأن
- *    الطيف التصميمي Sd يتضمن الاختزال بـ R أصلاً. الحد هو H/500 (الطرف المحافظ من H/500→H/600).
+ *    الطيف التصميمي Sd يتضمن الاختزال بـ R أصلاً. ولا يُطبَّق على هذا التقدير حد إزاحة: الحد في الكود يخص الإزاحة النسبية بين الأدوار، لا إزاحة القمة.
  */
 class ECPSeismic(
     /** Ct of T1 = Ct × H^0.75 by structural system (ECP 201-2012). Default: RC moment frames. */
@@ -73,7 +72,6 @@ class ECPSeismic(
             SoilType.D to SoilParameters(1.8, 0.10, 0.30, 1.2)
         )
 
-        /** حد الإزاحة الكلية المسموح = H/500 (الطرف المحافظ من H/500→H/600) — المذكرة */
     }
 
     private fun soilParams(soilType: SoilType): SoilParameters =
@@ -151,11 +149,11 @@ class ECPSeismic(
         val g = 9.81
         val omega = 2.0 * PI / period
         val deltaRoof = sdValue * g / (omega * omega)                                  // m
-        // No drift limit is stated here. No held clause gives a total roof displacement limit (H/500 was never in
-        // the ECP 201 text this app has), and 8-8-3-2 limits the DESIGN RELATIVE STOREY DRIFT d_rv = d_r x nu against
-        // 0.0050h / 0.0075h / 0.01h, which is a different quantity and needs storey-top and storey-bottom
-        // displacements from an analysis this page does not run. So the estimate is reported as an estimate, with no
-        // limit, no ratio and no verdict.
+        // No drift limit is stated here. No held clause gives a total roof displacement limit for this estimate (H/500
+        // was never in the ECP 201 text this app has). The drift the code limits is the relative storey drift, which
+        // needs storey-top and storey-bottom displacements from an analysis this page does not run, so the estimate is
+        // reported as an estimate: no limit, no ratio, no verdict. No number for that limit is written here either.
+        // ECP 201 is not held in this workspace, and a number recalled from the lecture notes is not a clause.
         notes += Warn(
             "الإزاحة المقدرة للقمة Δ = ${"%.1f".format(deltaRoof * 1000.0)} مم تقدير بنموذج المذبذب المكافئ. وفحص " +
                 "الإزاحة النسبية بين الأدوار (ECP 201 8-8-3-2) يحتاج إزاحات قمة الدور وقاعه من تحليل إنشائي؛ وهو غير " +
