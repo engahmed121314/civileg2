@@ -36,8 +36,12 @@ class ECPColumn : ColumnDesign {
         InputGuard.positive("depth", depth)
 
         val Ag = width * depth                          // مساحة المقطع الكلية (mm²)
-        // ECP 203-2025: max 4% middle / 5% edge / 6% corner / 8% only at laps. No position input yet: MIDDLE (4%) used. UNTESTED.
-        val Ast = reinforcementArea.coerceAtMost(Ag * EcpColumnRules.maxSteelRatio(EcpColumnRules.Position.MIDDLE))
+        // The capacity is formed for the steel the caller provides, not for a clamped area: a capacity computed on less
+        // steel than the sheet reports is a number the engineer cannot reproduce, and it describes a section that is not
+        // on the drawing. The 4% maximum of ECP 203-2025 6-4-7 (MIDDLE position; the 5% edge, 6% corner and 8%-at-laps
+        // cases have no input yet) is a limit on the SECTION, and it is checked where the steel is chosen: the
+        // "Reinforcement Ratio" row and the "Provided steel ... exceeds" warning. The only guard here is physical.
+        val Ast = reinforcementArea.coerceAtMost(Ag)
         
         // ECP 203-2025 Eq 4-12-a, tied columns with e <= max(0.05t, 20 mm) (Eq 4-11, same page):
         // Pu = 0.35 fcu (Ac - Asc) + 0.67 fy Asc >= Pu(applied).
