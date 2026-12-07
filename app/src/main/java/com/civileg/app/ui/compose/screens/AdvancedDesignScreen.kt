@@ -2,6 +2,7 @@ package com.civileg.app.ui.compose.screens
 
 import com.civileg.app.ui.responsive.dimens
 import androidx.compose.material3.minimumInteractiveComponentSize
+import kotlinx.coroutines.launch
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.toggleable
 import com.civileg.app.ui.components.AppButton
@@ -54,6 +55,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -1047,6 +1049,13 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
         item {
             ResultCard("\u2066Status / \u2067الحالة\u2069\u2069") {
                 ResultRow("Overall", "\u2066PRELIMINARY - NOT FULLY CHECKED / \u2067نتيجة أولية: لم يكتمل التحقق\u2069\u2069", bold = true)
+                if (form.colCode == DesignCode.ECP) {
+                    // What this page does not check, one line each, so a reader sees a list of four and not a mood.
+                    ResultRow("6-4-5-ب", "\u2066The relaxation to Table 6-9-أ is not applied: its four conditions are not tested on this page / \u2067الامتداد إلى الجدول 6-9-أ غير مطبق: شروطه الأربعة لا تُختبر في هذه الصفحة\u2069\u2069")
+                    ResultRow("Lap length", "\u2066Lap length is not computed on this page / \u2067طول التراكب لا يُحسب في هذه الصفحة\u2069\u2069")
+                    ResultRow("Effective length", "\u2066The effective length uses the end-condition factors entered; no ECP clause read here tabulates k by end condition / \u2067الطول الفعال يستخدم معاملي نهاية العنصر المُدخلين؛ ولا يوجد بند مقروء هنا يجدول k حسب حالة النهاية\u2069\u2069")
+                    ResultRow("Moment capacity", "\u2066Computed on the section, not on the actual bar positions / \u2067محسوبة على المقطع وليس على مواضع الأسياخ الفعلية\u2069\u2069")
+                }
                 ResultRow("Reinforcement check", if (r.reinforcementResult.isSafe) "\u2066Passes engine check / \u2067يجتاز فحص المحرك\u2069\u2069" else "\u2066Fails engine check / \u2067لا يجتاز فحص المحرك\u2069\u2069")
                 val secondOrderDelta = r.secondOrderDelta
                 if (secondOrderDelta != null || !r.secondOrderStable) {
@@ -1105,7 +1114,107 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
                 }
             }
         }
+        if (r.safetyChecks.isNotEmpty()) {
+            // The ceiling and the 6-4-5-(b) state as check rows: name, calculated, limit, pass, and the red mark
+            // when the column is refused. Same card the column, shear-wall and footing pages use.
+            item {
+                ChecksCard(
+                    r.safetyChecks.map { UiCheck(it.name, it.calculated, it.limit, it.unit, it.isSafe) },
+                    notes = listOfNotNull(r.relaxationNote)
+                )
+            }
+        }
         item { NotesCard(r.warnings, r.codeNotes) }
+        if (form.colCode == DesignCode.ECP) {
+            // The sheet for this page, through the same export path the seismic screen uses. The rows are the ones
+            // the card above prints, from the same summary the drawing layer would render. The 6-4-5-b relaxation
+            // stays a sentence in the results block: it is a permission this page cannot establish, so it is never
+            // written as a value against a limit.
+            item {
+                val context = androidx.compose.ui.platform.LocalContext.current
+                val scope = rememberCoroutineScope()
+                var exporting by remember { mutableStateOf(false) }
+                Button(
+                    onClick = {
+                        if (!exporting) {
+                            exporting = true
+                            scope.launch {
+                                try {
+                                    val summary = com.civileg.app.ui.compose.components.drawings
+                                        .advancedColumnDrawingSummary(r)
+                                    val drawing = try {
+                                        com.civileg.app.shared.reporting.PdfDrawingGenerator.generateColumnDrawing(
+                                            columnWidth = form.colWidth.toDoubleOrNull() ?: 0.0,
+                                            columnDepth = form.colDepth.toDoubleOrNull() ?: 0.0,
+                                            columnHeight = (form.colLength.toDoubleOrNull() ?: 0.0) * 1000.0,
+                                            numBars = r.reinforcementResult.numberOfBars,
+                                            barDia = r.reinforcementResult.barDiameter,
+                                            tieDia = r.reinforcementResult.tiesDiameter,
+                                            tieSpacing = r.reinforcementResult.tiesSpacing,
+                                            isSpiral = r.columnType is ColumnType.Circular,
+                                            sectionType = if (r.columnType is ColumnType.Circular) "Circular" else "Rectangular"
+                                        )
+                                    } catch (e: Exception) {
+                                        null
+                                    }
+                                    val path = com.civileg.app.utils.PdfExportHelper.exportDesignReportAsync(
+                                        context = context,
+                                        title = "Advanced Column Design",
+                                        subtitle = "ECP 203-2025: ${r.columnType.displayName}",
+                                        designType = "Column Design - ECP 203-2025",
+                                        inputs = linkedMapOf(
+                                            "Section" to "${form.colWidth} x ${form.colDepth} mm",
+                                            "Length" to "${form.colLength} m",
+                                            "fcu" to "${form.colFcu} MPa",
+                                            "fy" to "${form.colFy} MPa",
+                                            "Pu" to "${form.colAxial} kN",
+                                            "Mx" to "${form.colMx} kN.m",
+                                            "My" to "${form.colMy} kN.m",
+                                            "Top end" to form.colTop.displayName,
+                                            "Bottom end" to form.colBottom.displayName,
+                                            "Position" to form.colPosition.name
+                                        ),
+                                        results = linkedMapOf(
+                                            "Axial capacity" to "%.0f kN".format(r.axialCapacity),
+                                            "Moment capacity X" to "%.1f kN.m".format(r.momentCapacityX),
+                                            "Moment capacity Y" to "%.1f kN.m".format(r.momentCapacityY),
+                                            "Slenderness ratio" to "%.1f".format(r.slendernessRatio),
+                                            "Slender" to if (r.isSlender) "Yes" else "No",
+                                            "Table 6-8 ceiling" to (r.slendernessCeiling?.let { "%.1f".format(it) }
+                                                ?: "not read: below the Table 6-7 short limit"),
+                                            "Reinforcement" to "${r.reinforcementResult.numberOfBars} T${r.reinforcementResult.barDiameter.toInt()}",
+                                            "Ties" to "T${r.reinforcementResult.tiesDiameter.toInt()} @ ${r.reinforcementResult.tiesSpacing.toInt()} mm",
+                                            "ECP 6-4-5-b" to (r.relaxationNote ?: "")
+                                        ),
+                                        safetyChecks = summary.safetyChecks,
+                                        isSafe = summary.isSafe,
+                                        drawingBitmap = drawing,
+                                        fileName = "Column_Report_${System.currentTimeMillis()}",
+                                        assessmentPending = false
+                                    )
+                                    if (path == null) {
+                                        android.widget.Toast.makeText(
+                                            context,
+                                            "\u2066The report could not be generated / \u2067تعذر إنشاء التقرير\u2069\u2069",
+                                            android.widget.Toast.LENGTH_LONG
+                                        ).show()
+                                    }
+                                } finally {
+                                    exporting = false
+                                }
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !exporting
+                ) {
+                    AppText(
+                        if (exporting) "\u2066Generating the report... / \u2067جارٍ إنشاء التقرير\u2069\u2069"
+                        else "\u2066Export PDF / \u2067تصدير PDF\u2069\u2069"
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -2058,8 +2167,8 @@ private fun ResultRow(rawLabel: String, rawValue: String, bold: Boolean = false)
 }
 
 @Composable
-private fun ChecksCard(checks: List<UiCheck>) {
-    if (checks.isEmpty()) return
+private fun ChecksCard(checks: List<UiCheck>, notes: List<String> = emptyList()) {
+    if (checks.isEmpty() && notes.isEmpty()) return
     Card(shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             AppText(AdvancedLocale.loc("\u2066Design checks / \u2067فحوصات التصميم\u2069\u2069"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
@@ -2077,6 +2186,14 @@ private fun ChecksCard(checks: List<UiCheck>) {
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
+            }
+            notes.forEach { note ->
+                HorizontalDivider()
+                AppText(
+                    "\u2066$note\u2069",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }
