@@ -188,12 +188,22 @@ internal class FlatSlab318Core(
         val bod = s1.bo * d / 1000.0
         val veq = bestStress * bod
         val util = if (phiVc > 0) bestStress / phiVc else 2.0
+        // phiVc = 0 means no concrete capacity was formed for this section, so the 2.0 above is a placeholder, not a
+        // ratio. InputGuard.positive("fcu") keeps fc > 0, so this is a guard rather than a live case; it is marked
+        // anyway, because a guard that prints 200% is the thing this row exists to remove.
+        val vcNotFormed = phiVc <= 0.0
+        val vcNotFormedCheck = if (vcNotFormed) fsT(
+            "قص الثقب: تعذّر تكوين مقاومة الخرسانة vc لهذا المقطع، فلا توجد نسبة (ACI 318 Table 22.6.5.2)",
+            "punching shear: the concrete capacity vc could not be formed for this section, so there is no ratio (ACI 318 Table 22.6.5.2)"
+        ) else null
         val notes = mutableListOf<String>()
         if (bestStress <= phiVc + 1e-9) {
-            return PunchDetail(PunchingShearResult(veq, phiVc * bod, s1.bo, d, true, util, false, 0.0, 0.0, 0, 0.0), bestStress, phiVc, bestAxis, notes)
+            return PunchDetail(PunchingShearResult(veq, phiVc * bod, s1.bo, d, true, util, false, 0.0, 0.0, 0, 0.0,
+                utilizationIsFailureMarker = vcNotFormed, utilizationMarkerCheck = vcNotFormedCheck), bestStress, phiVc, bestAxis, notes)
         }
         val rf = min(sqrt(fc), 8.3)
-        val fail = PunchDetail(PunchingShearResult(veq, phiVc * bod, s1.bo, d, false, util, true, 0.0, 0.0, 0, 0.0), bestStress, phiVc, bestAxis, notes)
+        val fail = PunchDetail(PunchingShearResult(veq, phiVc * bod, s1.bo, d, false, util, true, 0.0, 0.0, 0, 0.0,
+            utilizationIsFailureMarker = vcNotFormed, utilizationMarkerCheck = vcNotFormedCheck), bestStress, phiVc, bestAxis, notes)
         if (!studsAllowed) return fail
         // Headed studs: Table 22.6.6.1 (c) vc <= 0.25 sqrt(f'c) at the 22.6.4.1 section; Table 22.6.6.2 vu <= 0.66 sqrt(f'c)
         // (applied here to both sections: the table as printed names the 22.6.4.2 section only, this reading is conservative).
@@ -227,7 +237,8 @@ internal class FlatSlab318Core(
         val cap = phiVn * bod
         val ok = bestStress <= phiVn + 1e-9
         notes.add(fsT("مسامير phi${dia.toInt()} × $nLine في الخط @ ${s.toInt()} mm، $lines خطوط؛ vs = ${"%.3f".format(vsProv)} MPa, vc(studs) = ${"%.3f".format(vcStud)} MPa", "studs phi${dia.toInt()} x $nLine per line @ ${s.toInt()} mm, $lines lines; vs = ${"%.3f".format(vsProv)} MPa, vc(studs) = ${"%.3f".format(vcStud)} MPa"))
-        return PunchDetail(PunchingShearResult(veq, phiVc * bod, s1.bo, d, ok, util, true, dia, s, lines, cap), bestStress, phiVc, bestAxis, notes)
+        return PunchDetail(PunchingShearResult(veq, phiVc * bod, s1.bo, d, ok, util, true, dia, s, lines, cap,
+            utilizationIsFailureMarker = vcNotFormed, utilizationMarkerCheck = vcNotFormedCheck), bestStress, phiVc, bestAxis, notes)
     }
 
     // ══════════════════════════════════════════════════════════════
@@ -419,6 +430,14 @@ internal class FlatSlab318Core(
         if (input.lx <= input.columnWidth || input.ly <= input.columnDepth) {
             return FlatSlabResult(
                 isSafe = false, utilizationRatio = 2.0, totalDeadLoad = 0.0, totalFactoredLoad = 0.0,
+                // The geometry gate: nothing was compared to a limit, so the 2.0 is not a calculation. The check name
+                // repeats the words the warning below already prints on this page, and the basis says what the ratio
+                // stands for, so the n/a on the card cannot read as a comparison that was made.
+                utilizationIsFailureMarker = true,
+                utilizationMarkerCheck = fsT("بحور غير صالحة: عرض العمود أكبر من البحر", "Invalid spans: column wider than span"),
+                utilizationBasis = fsT(
+                    "لم يُجرَ أي حساب: بوابة هندسية (عرض العمود ≥ البحر) رفضت المدخلات",
+                    "nothing was computed: the panel geometry gate (column as wide as the span) rejected the input"),
                 panelMomentX = 0.0, panelMomentY = 0.0, columnStripMomentPos = 0.0, columnStripMomentNeg = 0.0,
                 middleStripMomentPos = 0.0, middleStripMomentNeg = 0.0, columnStripWidthX = 0.0, columnStripWidthY = 0.0,
                 columnStripTopRebar = RebarResult(0, 0, 0, 0.0, 0.0, 0.0), columnStripBotRebar = RebarResult(0, 0, 0, 0.0, 0.0, 0.0),
@@ -603,7 +622,11 @@ internal class FlatSlab318Core(
         codeNotes.add(fsT("الترخيم تقدير: يتطلب 24.2.3.3 مراعاة حجم اللوح وشكله وتقييد الحواف، والنص لا يقدم تحليلًا للبلاطات المسطحة؛ لذلك يُعامل اللوح كشريط بعزوم الخدمة من DDM. حدا l/480 وl/240 في Table 24.2.2 يحتاجان بيانات العناصر غير الإنشائية ولم يُفحصا.", "Deflection is an estimate: 24.2.3.3 requires panel size, shape and edge restraint to be considered and the text gives no flat-slab analysis; the panel is treated as a strip with DDM service moments. The l/480 and l/240 limits of Table 24.2.2 need nonstructural-element data and are not checked."))
         if (!deflOk) warn(warnList, "تقدير ترخيم الحمل الحي يتجاوز l/360 (Table 24.2.2): زِد السماكة", "Live-load deflection estimate exceeds l/360 (Table 24.2.2): increase thickness")
 
-        val maxUtil = max(max(defl.live / defl.limit, if (punchAssessed) punchUtil else 0.0), max(flexUtil, if (minThk > 0) minThk / h else 0.0))
+        val assessedMaxUtil = max(defl.live / defl.limit, max(flexUtil, if (minThk > 0) minThk / h else 0.0))
+        val maxUtil = max(assessedMaxUtil, if (punchAssessed) punchUtil else 0.0)
+        // A punching placeholder that governs the max must not travel up as a number: the result says n/a and names the
+        // check, and the largest real ratio rides along so a genuine overload still reads as its percentage.
+        val punchMarkerGoverns = punchAssessed && punchRes.utilizationIsFailureMarker && punchUtil >= assessedMaxUtil
         val knownFail = (punchAssessed && !punchRes.isSafe) || punchCertainFail || !outerOk || !minThkOk || (applicable && (!flexOk || !deflOk))
         val overallSafe = !knownFail && applicable && punchAssessed
         val naParts = mutableListOf<String>()
@@ -619,6 +642,9 @@ internal class FlatSlab318Core(
 
         return FlatSlabResult(
             isSafe = overallSafe, utilizationRatio = maxUtil, totalDeadLoad = dead, totalFactoredLoad = wu,
+            utilizationIsFailureMarker = punchMarkerGoverns,
+            utilizationMeasuredRatio = if (punchMarkerGoverns) assessedMaxUtil.takeIf { it.isFinite() && it > 0.0 } else null,
+            utilizationMarkerCheck = if (punchMarkerGoverns) punchRes.utilizationMarkerCheck else null,
             panelMomentX = m0X, panelMomentY = m0Y,
             columnStripMomentPos = dirX.cP, columnStripMomentNeg = max(dirX.cNE, dirX.cNI),
             middleStripMomentPos = dirX.mP, middleStripMomentNeg = max(dirX.mNE, dirX.mNI),
