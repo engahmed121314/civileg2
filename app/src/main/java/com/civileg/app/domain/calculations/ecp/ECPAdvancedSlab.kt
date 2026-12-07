@@ -1,6 +1,10 @@
 package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.domain.calculations.Warn
+import com.civileg.app.domain.calculations.warn
+import com.civileg.app.domain.calculations.warnEn
+import com.civileg.app.domain.calculations.warnFmt
 import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.calculations.slab.EcpStripServiceability
 import com.civileg.app.domain.entities.*
@@ -34,7 +38,7 @@ class ECPAdvancedSlab {
         InputGuard.notNull("slabType", slabType)
         InputGuard.notNull("loadCombination", loadCombination)
 
-        val warnings = mutableListOf<String>()
+        val warnings = mutableListOf<Warn>()
         val codeNotes = mutableListOf<String>()
         
         // الحمل الكلي (Ultimate Load)
@@ -84,7 +88,8 @@ class ECPAdvancedSlab {
         }
         dropEdge?.let { edge ->
             codeNotes.addAll(edge.notes)
-            warnings.addAll(edge.result?.warnings ?: emptyList())
+            // English on both sides: the drop-edge engine is not paired yet, so there is no Arabic to carry.
+            (edge.result?.warnings ?: emptyList()).forEach { warnEn(warnings, it) }
         }
         
         // حساب الكميات
@@ -102,14 +107,24 @@ class ECPAdvancedSlab {
             calculatePostTension(slabType, fcu, fy)
         } else null
         
-        if (flexureFinal.warnings.isNotEmpty()) warnings.addAll(flexureFinal.warnings)
-        if (!shearCheck.isSafe) warnings.add("⚠️ Slab shear capacity exceeded!")
-        if (!deflectionOutcome.assessed) warnings.add("⚠️ Deflection NOT ASSESSED: " + deflectionCheck.message)
-        else if (!deflectionCheck.isSafe) warnings.add("⚠️ Deflection limit exceeded! Increase thickness.")
+        // English on both sides: the engines behind this list are not paired yet.
+        flexureFinal.warnings.forEach { warnEn(warnings, it) }
+        if (!shearCheck.isSafe) warn(warnings,
+            "⚠️ سعة قص البلاطة تم تجاوزها!",
+            "⚠️ Slab shear capacity exceeded!")
+        // English on both sides: the sentence is the deflection engine's own English message, and half
+        // translating it would produce a hybrid line rather than a translation.
+        if (!deflectionOutcome.assessed) warnEn(warnings, "⚠️ Deflection NOT ASSESSED: " + deflectionCheck.message)
+        else if (!deflectionCheck.isSafe) warn(warnings,
+            "⚠️ الترخيم تجاوز الحد المسموح! زِد السمك.",
+            "⚠️ Deflection limit exceeded! Increase thickness.")
         punchingCheck?.let { p ->
-            warnings.addAll(p.warnings)
+            // English on both sides: PunchingShearCheckResult carries no English twin yet.
+            p.warnings.forEach { warnEn(warnings, it) }
             // A refusal carries its own reason above; the failure line is only for a real, positive demand.
-            if (!p.isSafe && p.appliedShear > 0.0) warnings.add("⚠️ Punching shear failure! Increase thickness or use shear reinforcement")
+            if (!p.isSafe && p.appliedShear > 0.0) warn(warnings,
+                "⚠️ فشل قص الاختراق! زِد السمك أو استخدم تسليح القص",
+                "⚠️ Punching shear failure! Increase thickness or use shear reinforcement")
         }
         
         codeNotes.add(getCodeReference(slabType))
@@ -127,7 +142,8 @@ class ECPAdvancedSlab {
             perMetreOfWidth = slabType is SlabType.Hordi,
             inventoryAnalysis = inventoryAnalysis,
             postTensionCalculations = postTensionCalc,
-            warnings = warnings,
+            warnings = warnings.map { it.display },
+            warningsEn = warnings.map { it.en },
             codeNotes = codeNotes
         )
     }
@@ -138,7 +154,7 @@ class ECPAdvancedSlab {
         fy: Double,
         totalLoad: Double
     ): SlabDesignResult {
-        val warnings = mutableListOf<String>()
+        val warnings = mutableListOf<Warn>()
         val codeNotes = mutableListOf<String>()
         val ribSpacing = slab.ribSpacing / 1000.0  // m
         val loadPerRib = totalLoad * ribSpacing     // kN/m (الحمولة التصميمية لكل كمرتة)
@@ -153,7 +169,9 @@ class ECPAdvancedSlab {
         val K_bal = 0.186
         
         if (K > K_bal) {
-            warnings.add(String.format("K=%.3f > K_bal=%.3f - زِد سماكة البلاطة الهوردية", K, K_bal))
+            warnFmt(warnings,
+                "K=%.3f > K_bal=%.3f - زِد سماكة البلاطة الهوردية",
+                "K=%.3f > K_bal=%.3f - increase the hordi slab thickness", K, K_bal)
         }
         
         // z = d × (0.5 + √(0.25 - K/0.893))  — 0.893 = γc/(2×0.67) per ECP 203
@@ -184,7 +202,8 @@ class ECPAdvancedSlab {
             shearCapacity = 0.0,
             isSafe = K <= K_bal,
             utilizationRatio = K / K_bal,
-            warnings = warnings,
+            warnings = warnings.map { it.display },
+            warningsEn = warnings.map { it.en },
             codeNotes = codeNotes
         )
     }
@@ -195,7 +214,7 @@ class ECPAdvancedSlab {
         fy: Double,
         totalLoad: Double
     ): SlabDesignResult {
-        val warnings = mutableListOf<String>()
+        val warnings = mutableListOf<Warn>()
         val codeNotes = mutableListOf<String>()
         val ribSpacing = slab.ribSpacing / 1000.0
         val loadPerRib = totalLoad * ribSpacing
@@ -210,7 +229,9 @@ class ECPAdvancedSlab {
         val K_bal = 0.186
         
         if (K > K_bal) {
-            warnings.add(String.format("K=%.3f > K_bal=%.3f", K, K_bal))
+            warnFmt(warnings,
+                "K=%.3f > K_bal=%.3f",
+                "K=%.3f > K_bal=%.3f", K, K_bal)
         }
         
         val leverArm = effectiveDepth * (0.5 + sqrt(max(0.001, 0.25 - K / 0.893)))
@@ -237,7 +258,8 @@ class ECPAdvancedSlab {
             shearCapacity = 0.0,
             isSafe = K <= K_bal,
             utilizationRatio = K / K_bal,
-            warnings = warnings,
+            warnings = warnings.map { it.display },
+            warningsEn = warnings.map { it.en },
             codeNotes = codeNotes
         )
     }
@@ -263,7 +285,8 @@ class ECPAdvancedSlab {
             shearCapacity = 0.0,
             isSafe = false,
             utilizationRatio = 0.0,
-            warnings = listOf(reason),
+            // English on both sides: the reason is composed in English above, there is no Arabic to carry.
+            warnings = listOf(reason), warningsEn = listOf(reason),
             codeNotes = listOf("ECP post-tensioned slab: NOT ASSESSED, see the warnings for the reason. Pe is kN per metre of width"),
             assessedFailure = false,
             missingInputWarnings = listOf(reason),
@@ -534,7 +557,7 @@ class ECPAdvancedSlab {
     }
 
     private fun designPrecastSlab(slab: SlabType.Precast, fcu: Double, fy: Double, totalLoad: Double): SlabDesignResult {
-        val warnings = mutableListOf<String>()
+        val warnings = mutableListOf<Warn>()
         val codeNotes = mutableListOf<String>()
 
         // تصميم البلاطة المسبقة الصب - ECP 203 البند 8 (العناصر المسبقة الصب)
@@ -560,7 +583,9 @@ class ECPAdvancedSlab {
         val K_bal = 0.186
 
         if (K > K_bal) {
-            warnings.add(String.format("K=%.3f > K_bal=%.3f - زِد سمك البلاطة المسبقة", K, K_bal))
+            warnFmt(warnings,
+                "K=%.3f > K_bal=%.3f - زِد سمك البلاطة المسبقة",
+                "K=%.3f > K_bal=%.3f - increase the precast slab thickness", K, K_bal)
         }
 
         // ذراع القوة
@@ -592,7 +617,9 @@ class ECPAdvancedSlab {
         val Vu = loadPerMeter * span_m / 2.0
 
         if (Vu > shearCapacity) {
-            warnings.add("قص الخرسانة يتجاوز القدرة - زِد السمك")
+            warn(warnings,
+                "قص الخرسانة يتجاوز القدرة - زِد السمك",
+                "Concrete shear exceeds the capacity - increase the thickness")
         }
 
         // فحص طول التماسك للعناصر المسبقة (أهم من البلاطات المصبوبة موقعياً)
@@ -604,7 +631,9 @@ class ECPAdvancedSlab {
         codeNotes.add(String.format("Mu = %.1f kN.m, K = %.3f", maxMoment, K))
         codeNotes.add(String.format("Ld = %.0f mm, Available = %.0f mm", Ld, availableLength))
         if (Ld > availableLength) {
-            warnings.add(String.format("طول التماسك المطلوب %.0f مم يتجاوز المتاح - استخدم هوك أو تعشيقة", Ld))
+            warnFmt(warnings,
+                "طول التماسك المطلوب %.0f مم يتجاوز المتاح - استخدم هوك أو تعشيقة",
+                "Required development length %.0f mm exceeds the available - use a hook or a lap", Ld)
         }
 
         return SlabDesignResult(
@@ -616,7 +645,8 @@ class ECPAdvancedSlab {
             shearCapacity = shearCapacity,
             isSafe = K <= K_bal && Vu <= shearCapacity,
             utilizationRatio = K / K_bal,
-            warnings = warnings,
+            warnings = warnings.map { it.display },
+            warningsEn = warnings.map { it.en },
             codeNotes = codeNotes
         )
     }
