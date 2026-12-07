@@ -351,7 +351,7 @@ class SBCShearWall : ShearWallDesign {
 
     /**
      * In-plane wall shear, SBC 304-CR-18. The entered strength is used as f'c (SBC 304 is cylinder based and gives
-     * no cube conversion); normal weight concrete, lambda = 1; fyt = fyv (no gamma_s in SBC 304); d = 0.8 lw (11.5.4.2);
+     * no cube conversion); normal weight concrete, lambda = 1; fyt = fyv capped at 420 MPa (22.5.3.3 with Table 20.2.2.4a, printed 174 and 162), no gamma_s in SBC 304; d = 0.8 lw (11.5.4.2);
      * phi = 0.75 (Table 21.2.1 b); h = wall thickness; Av = both curtains per spacing.
      *  ORDINARY: 11.5.4: Vn = Vc + Vs (11.5.4.4), Vc = 0.17 lambda sqrt(f'c) h d, compression (11.5.4.5, Table 11.5.4.6 a),
      *   Vs = Av fyt d / s (11.5.4.8), Vn <= 0.83 sqrt(f'c) h d (11.5.4.3), rho_t >= 0.0025 (11.6.2 b), s <= min(lw/5, 3h, 450) (11.7.3.1).
@@ -377,7 +377,10 @@ class SBCShearWall : ShearWallDesign {
         val alphaC = when { r <= 1.5 -> 0.25; r >= 2.0 -> 0.17; else -> 0.25 + (0.17 - 0.25) * (r - 1.5) / 0.5 }
         val vc = 0.17 * rootFc * h * d / 1000.0
         val capVn = if (ordinary) 0.83 * rootFc * h * d / 1000.0 else 0.66 * rootFc * acv / 1000.0
-        val fyt = input.fyv
+        // Capped at 420 MPa: SBC 304-CR-18 22.5.3.3 (printed page 174) sends the fy and fyt used to calculate Vs to
+        // 20.2.2.4, and Table 20.2.2.4a (printed page 162) permits 420 MPa for stirrups, ties and hoops in deformed
+        // bars. The flexural steel of the wall keeps the entered fy.
+        val fyt = minOf(input.fyv, 420.0)
         val minRatio = 0.0025
         // Required total horizontal steel ratio (Av/(h s)) so that phi Vn >= Vu with phi = 0.75
         val needVn = vu / PHI_SHEAR
@@ -553,7 +556,10 @@ class SBCShearWall : ShearWallDesign {
         val VcFactored = PHI_SHEAR * Vc
         val VsRequired = max(0.0, Vu - VcFactored)
         // SBC 304 لا يستخدم معاملات تخفيض للمواد (γc/γs)؛ معامل المقاومة φ وحده (جدول 21.2.1)
-        val fyvDesign = fyv
+        // Shear steel yield strength capped at 420 MPa: SBC 304-CR-18 22.5.3.3 (printed page 174) sends the fy
+        // and fyt used to calculate Vs to 20.2.2.4, and Table 20.2.2.4a (printed page 162) permits 420 MPa for
+        // stirrups, ties and hoops in deformed bars.
+        val fyvDesign = minOf(fyv, 420.0)
 
         // Select horizontal reinforcement
         val minAsvPerS = RHO_H_MIN * bw
@@ -916,7 +922,9 @@ class SBCShearWall : ShearWallDesign {
         val Lw = input.wallLength
         val bw = input.wallThickness
         val fyv = input.fyv
-        val fyvDesign = fyv  // no gamma_s in SBC 304 (Table 21.2.1)
+        // Horizontal (shear) steel yield strength capped at 420 MPa: SBC 304-CR-18 22.5.3.3 (printed page 174)
+        // and Table 20.2.2.4a (printed page 162), 420 MPa for stirrups, ties and hoops in deformed bars.
+        val fyvDesign = minOf(fyv, 420.0)  // no gamma_s in SBC 304 (Table 21.2.1)
         val Vu = input.shearForce
 
         // Vs required against factored Vc
