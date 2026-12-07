@@ -386,6 +386,12 @@ object CalculationValidator {
         return ValidationReport(true, emptyList(), warnings)
     }
 
+    /** A steel member has no consistency check of its own: the engine's checks are the ones that ran, and it says so. */
+    private fun steelNotValidated() = ValidationReport(false, emptyList(), listOf(Warn(
+        "لم يُجرَ فحص اتساق داخلي لعضو الصلب: فحوص المحرك هي الوحيدة التي جرت.",
+        "No internal consistency check ran for this steel member: the engine's own checks are the only ones that ran."
+    )), validated = false)
+
     private fun notValidated(type: String) =
         ValidationReport(false, emptyList(), listOf(Warn("Not validated: no validator exists for $type", "Not validated: no validator exists for $type")), validated = false)
 
@@ -401,8 +407,11 @@ object CalculationValidator {
             is TankResult -> validateTank(result)
             is RetainingWallResult -> validateRetainingWall(result)
             // A member the code does not cover has nothing to check: the report says why it is not valid, in the reason's own words.
-            is SteelMemberResult -> result.refusal?.let { ValidationReport(false, listOf(Warn(it, it)), emptyList()) }
-                ?: notValidated("SteelMemberResult")
+            // The refusal is the Arabic original and its English twin is the first of the result's own pairs, which the
+            // engine writes index-parallel. Passing the refusal in both slots would print Arabic in an English PDF.
+            is SteelMemberResult -> result.refusal?.let { refusal ->
+                ValidationReport(false, listOf(Warn(refusal, result.warningsEn.firstOrNull() ?: refusal)), emptyList())
+            } ?: steelNotValidated()
             // No consistency check exists for a footing result. It is unvalidated, not inconsistent, and the report
             // says so in the page's own words rather than naming a Kotlin class to an engineer.
             is FootingResult -> ValidationReport(false, emptyList(), listOf(Warn(
