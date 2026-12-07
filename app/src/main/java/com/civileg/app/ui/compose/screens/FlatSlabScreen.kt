@@ -34,6 +34,8 @@ import com.civileg.app.ui.responsive.dimens
 import com.civileg.app.domain.*
 import com.civileg.app.ui.compose.components.*
 import com.civileg.app.ui.compose.components.common.BbsTableCard
+import com.civileg.app.ui.compose.components.common.SteelBasisNote
+import com.civileg.app.domain.calculations.base.FlatSlabSteelBasis
 import com.civileg.app.ui.compose.components.common.BoqTableCard
 import com.civileg.app.domain.calculations.utils.BoqEstimator
 import com.civileg.app.domain.calculations.utils.FlatSlabDetailing
@@ -572,13 +574,31 @@ item {
 
                     // Quantities
                     item {
+                        // The schedule total, the same figure the BOQ row prints. The engine value is an upper bound that no
+                        // report uses, so it is not shown here as a quantity either: without a schedule the row says so.
+                        val scheduleSteelKg = remember(res, designCode, lx, ly, clearCover, columnWidth, columnDepth, slabLapContext) {
+                            if (designCode == "ECP") runCatching {
+                                com.civileg.app.domain.calculations.utils.FlatSlabDetailing.scheduleSteelKg(
+                                    res,
+                                    (lx.toDoubleOrNull() ?: 6.0) * 1000.0, (ly.toDoubleOrNull() ?: 7.5) * 1000.0,
+                                    clearCover.toDoubleOrNull() ?: 25.0,
+                                    columnWidth.toDoubleOrNull() ?: 400.0, columnDepth.toDoubleOrNull() ?: 400.0,
+                                    slabLapContext
+                                )
+                            }.getOrNull() else null
+                        }
                         ResultDataCard(
                             stringResource(R.string.fs_quantities),
                             listOf(
                                 stringResource(R.string.fs_concrete) to String.format("%.3f m³/panel", res.concreteVolumePerPanel),
-                                stringResource(R.string.fs_steel) to String.format("%.1f kg/panel", res.steelWeightPerPanel)
+                                stringResource(R.string.fs_steel) to (scheduleSteelKg?.let { String.format("%.1f kg/panel", it) }
+                                    ?: stringResource(R.string.fs_steel_not_issued))
                             ),
                             icon = Icons.Default.Inventory2, accentColor = Color(0xFF6A1B9A)
+                        )
+                        SteelBasisNote(
+                            FlatSlabSteelBasis.note(scheduleSteelKg),
+                            if (scheduleSteelKg != null) R.string.fs_steel_basis else R.string.fs_steel_basis_none
                         )
                     }
 
