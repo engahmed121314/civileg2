@@ -1075,17 +1075,15 @@ class SBCAdvancedBeam {
     }
 
     // ========================================================================
-    //  دوال التصميم الزلزالي - SBC 304 البند 21
+    //  دوال التصميم الزلزالي — SBC 304-CR-18 18.6
     // ========================================================================
 
     /**
-     * فحص متطلبات المناطق الزلزالية حسب SBC 304 البند 21
+     * ملاحظات المناطق الزلزالية على صفحة الكمرة المتقدمة.
      *
-     * يشمل:
-     * - عرض الكمرة الأدنى (250 مم) - SBC 304 §21.4
-     * - نسبة التسليح الأدنى (0.25√fc'/fy) - SBC 304 §21.5
-     * - نسبة التسليح القصوى (0.025) - SBC 304 §21.5
-     * - نسبة الضغط إلى الشد (As'/As ≥ 0.5 عند الدعامات)
+     * يُخرج ملاحظة العنوان 18.6، وتحذير h/b الإرشادي، وملاحظة حدود الأبعاد 18.6.2.1.
+     * فحص العرض 18.6.2.1(b) ونسب التسليح 18.6.3.1 يتم في SBCBeam.calculateFlexureReinforcement،
+     * وهي النسخة التي تقارن النسبة بالحديد المُوفَّر فعلاً؛ تصل تحذيراتها إلى هذه الصفحة عبر نتيجة الانحناء.
      *
      * @param width عرض الكمرة (mm)
      * @param depth عمق الكمرة (mm)
@@ -1119,19 +1117,16 @@ class SBCAdvancedBeam {
         }
         codeNotes.add("SBC 304-CR-18 18.6.2.1: the dimensional limits for beams of special moment frames are (a) clear span ln at least 4d, (b) width bw at least the lesser of 0.3h and 250 mm, (c) projection of the beam width beyond the supporting column on each side not more than the lesser of c2 and 0.75c1. The h/b line above is app guidance, no code limit cited. (a) and (c) are not checked on this page.")
 
-        // SBC 304 §21.5.3: التسليح المضغوط الأدنى في مناطق العزم العالي
-        codeNotes.add("SBC 304 §21.5.3: Compression reinforcement required at plastic hinge zones")
-
         return warnings to codeNotes
     }
 
     /**
-     * تصميم الكانات الزلزالية حسب SBC 304 البند 21.5
+     * تصميم الكانات الزلزالية حسب SBC 304-CR-18 18.6.4
      *
      * متطلبات مناطق الحصر الزلزالية (Confinement Zones):
      * - تباعد الكانات: الأقل من d/4 و6db لأصغر سيخ انحناء رئيسي و100 مم - SBC 304 §18.6.4.4
      * - كانات 135° مع امتداد 6db وبحد أدنى 75 مم - SBC 304 §25.3.4 وجدول 25.3.2
-     * - نسبة القص الأدنى: 0.062√fc'×bw/fy - SBC 304 §21.5.4
+     * - نسبة القص الأدنى: 0.062√fc'×bw/fy — حد يفرضه التطبيق، بلا بند مُقتبس
      * - طول منطقة الحصر: 2×h من وجه الدعامة
      *
      * @param shearResult نتيجة القص العادية
@@ -1156,14 +1151,15 @@ class SBCAdvancedBeam {
         val codeNotes = shearResult.codeNotes.toMutableList()
         val fcPrime = 0.8 * fcu
 
-        codeNotes.add("SBC 304 §21.5.3: Seismic Confinement Zone - Seismic Stirrup Design")
+        codeNotes.add("SBC 304-CR-18 18.6.4: Seismic Confinement Zone - Seismic Stirrup Design")
 
         // SBC 304 18.6.4.4: تباعد الكانات في منطقة الحصر هو الأقل من d/4 و6db لأصغر سيخ انحناء رئيسي
         // و150 mm، والتطبيق يستخدم 100 mm مكان الـ150. الحد في دالة واحدة تقرأها هذه الدالة ودالة القص
         // معاً، فلا يخرج رقم الصفحة عن رقم التصميم.
         val seismicSpacing = SBCBeam.hoopSpacingLimit(effectiveDepth, smallestFlexuralBarDiaMm)
 
-        // SBC 304 §21.5.4: نسبة القص الأدنى في المناطق الزلزالية
+        // حد أدنى لقص الكانات يفرضه التطبيق: لا بند مُقتبس. البند 18.6.4.5 يحيل تصميم الكانات إلى 18.6.5،
+        // ولا يضع 18.6.4 ولا 18.6.5 حداً أدنى زلزالياً مستقلاً للقص في الكمرات.
         val Av_min_seismic = 0.062 * sqrt(fcPrime.coerceAtLeast(1.0)) * width / fy * 1000  // mm²/m
 
         // اختيار قطر الكانات الزلزالية (لا يقل عن 10 مم)
@@ -1179,8 +1175,8 @@ class SBCAdvancedBeam {
         val finalSpacing = minOf(requiredSpacing, seismicSpacing).coerceAtLeast(50.0)
 
         // تحقق من طول منطقة الحصر
-        // SBC 304 §21.5.3: منطقة الحصر تمتد 2h من وجه الدعامة
-        codeNotes.add("Confinement zone length: 2h = ${"%.0f".format(2 * (effectiveDepth + SBC_COVER_CORROSIVE))}mm from support face")
+        // SBC 304-CR-18 18.6.4.1(a): منطقة الحصر تمتد ضعف عمق الكمرة من وجه العمود الداعم
+        codeNotes.add("Confinement zone length: 2h = ${"%.0f".format(2 * (effectiveDepth + SBC_COVER_CORROSIVE))}mm from support face, per 18.6.4.1(a); the app takes 2h as 2(d + cover)")
         val barTermNote = if (smallestFlexuralBarDiaMm > 0.0) "6db=${"%.0f".format(6.0 * smallestFlexuralBarDiaMm)}" else "6db=n/a"
         codeNotes.add("Seismic stirrup: Ø${seismicStirrupDia.toInt()} @ ${finalSpacing.toInt()}mm c/c (limit ${"%.0f".format(seismicSpacing)}mm = least of d/4=${"%.0f".format(effectiveDepth / 4.0)} and $barTermNote; app cap 100 mm stands in for the 150 mm of 18.6.4.4(c))")
         codeNotes.add("SBC 304 §25.3.4 with Table 25.3.2: 135-degree hook, extension greater of 6db and 75 mm")
