@@ -3146,24 +3146,35 @@ class CalculatorEngine @Inject constructor(
 
         val q1 = res.soilPressure1
         val q2 = res.soilPressure2
-        val safetyChecks = listOf(
-            DesignSafetyCheck("Soil Bearing - Footing 1", q1, soil, "kPa", q1 <= soil * 1.001),
-            DesignSafetyCheck("Soil Bearing - Footing 2", q2, soil, "kPa", q2 <= soil * 1.001),
-            DesignSafetyCheck("Punching Shear - Footing 1", res.punchingShear1, res.punchingCapacity1, "kN", res.punchingShear1 <= res.punchingCapacity1),
-            DesignSafetyCheck("Punching Shear - Footing 2", res.punchingShear2, res.punchingCapacity2, "kN", res.punchingShear2 <= res.punchingCapacity2),
-            DesignSafetyCheck("Strap Beam Shear", res.strapShear, res.strapShearCapacity, "kN", res.strapShear <= res.strapShearCapacity)
-        ) + buildList {
-            // A section that failed has no required area to put in a row: a NaN limit would read as a number and a zero
-            // would read as a pass. The group's absence is carried by res.unquantified, printed with the schedule, and
-            // the verdict is already false through res.isSafe.
-            if (res.strapAsRequired.isFinite())
-                add(DesignSafetyCheck("Strap Beam Flexure (As)", res.strapAsRequired, res.strapAsProvided, "mm²", res.strapAsRequired <= res.strapAsProvided))
-            if (res.footing1.reinforcement.areaRequired.isFinite())
-                add(DesignSafetyCheck("Flexure Steel - Footing 1", res.footing1.reinforcement.areaProvided, res.footing1.reinforcement.areaRequired, "mm²", res.footing1.reinforcement.isSafe, direction = CheckDirection.MINIMUM))
-            if (res.footing2.reinforcement.areaRequired.isFinite())
-                add(DesignSafetyCheck("Flexure Steel - Footing 2", res.footing2.reinforcement.areaProvided, res.footing2.reinforcement.areaRequired, "mm²", res.footing2.reinforcement.isSafe, direction = CheckDirection.MINIMUM))
-        }
-        val isSafe = safetyChecks.all { it.isSafe } && res.isSafe
+        // One check object per fact, read where it belongs. This list used to be built once and handed to BOTH pads and
+        // to the strap beam, so a pad's own checks contained the other pad's punching and the strap beam's flexure and
+        // shear, and the screen and the PDF showed them as its own.
+        val bearing1 = DesignSafetyCheck("Soil Bearing - Footing 1", q1, soil, "kPa", q1 <= soil * 1.001)
+        val bearing2 = DesignSafetyCheck("Soil Bearing - Footing 2", q2, soil, "kPa", q2 <= soil * 1.001)
+        val punching1 = DesignSafetyCheck("Punching Shear - Footing 1", res.punchingShear1, res.punchingCapacity1, "kN", res.punchingShear1 <= res.punchingCapacity1)
+        val punching2 = DesignSafetyCheck("Punching Shear - Footing 2", res.punchingShear2, res.punchingCapacity2, "kN", res.punchingShear2 <= res.punchingCapacity2)
+        val strapShearCheck = DesignSafetyCheck("Strap Beam Shear", res.strapShear, res.strapShearCapacity, "kN", res.strapShear <= res.strapShearCapacity)
+        // A section that failed has no required area to put in a row: a NaN limit would read as a number and a zero would
+        // read as a pass. The group's absence is carried by res.unquantified, printed with the schedule.
+        val strapFlexureCheck = if (res.strapAsRequired.isFinite())
+            DesignSafetyCheck("Strap Beam Flexure (As)", res.strapAsRequired, res.strapAsProvided, "mm²", res.strapAsRequired <= res.strapAsProvided) else null
+        val flexureCheck1 = if (res.footing1.reinforcement.areaRequired.isFinite())
+            DesignSafetyCheck("Flexure Steel - Footing 1", res.footing1.reinforcement.areaProvided, res.footing1.reinforcement.areaRequired, "mm²", res.footing1.reinforcement.isSafe, direction = CheckDirection.MINIMUM) else null
+        val flexureCheck2 = if (res.footing2.reinforcement.areaRequired.isFinite())
+            DesignSafetyCheck("Flexure Steel - Footing 2", res.footing2.reinforcement.areaProvided, res.footing2.reinforcement.areaRequired, "mm²", res.footing2.reinforcement.isSafe, direction = CheckDirection.MINIMUM) else null
+
+        // Each pad's verdict is its own rows, and its own flexure row is among them: a pad used to read safe off bearing
+        // and punching alone while its own flexure row failed. A group whose flexure was not issued cannot be safe.
+        val footing1Checks = listOfNotNull(bearing1, punching1, flexureCheck1)
+        val footing2Checks = listOfNotNull(bearing2, punching2, flexureCheck2)
+        val strapChecks = listOfNotNull(strapShearCheck, strapFlexureCheck)
+        val footing1Safe = res.footing1.reinforcement.areaRequired.isFinite() && footing1Checks.all { it.isSafe }
+        val footing2Safe = res.footing2.reinforcement.areaRequired.isFinite() && footing2Checks.all { it.isSafe }
+        val strapSafe = res.strapAsRequired.isFinite() && strapChecks.all { it.isSafe }
+        // One verdict for the design, read from the three group verdicts above. The engine's own isSafe rests on the same
+        // three facts; it is not recomputed here a third time.
+        val safetyChecks = footing1Checks + footing2Checks + strapChecks
+        val isSafe = footing1Safe && footing2Safe && strapSafe
         val utilization = maxOf(
             if (soil > 0) maxOf(q1, q2) / soil else 0.0,
             if (res.punchingCapacity1 > 0) res.punchingShear1 / res.punchingCapacity1 else 0.0,
@@ -3171,9 +3182,6 @@ class CalculatorEngine @Inject constructor(
             if (res.strapAsProvided > 0) res.strapAsRequired / res.strapAsProvided else 0.0,
             if (res.strapShearCapacity > 0) res.strapShear / res.strapShearCapacity else 0.0
         ).coerceAtLeast(0.0) // not capped: a ratio above 1.0 is a failure and is shown as computed
-
-        val footing1Safe = q1 <= soil * 1.001 && res.punchingShear1 <= res.punchingCapacity1
-        val footing2Safe = q2 <= soil * 1.001 && res.punchingShear2 <= res.punchingCapacity2
 
         return StrapFootingResult(
             code = code,
@@ -3192,7 +3200,7 @@ class CalculatorEngine @Inject constructor(
                 barsY = res.footing1.reinforcement.numberOfBars,
                 barDiameter = res.footing1.reinforcement.barDiameter.toInt(),
                 utilizationRatio = if (soil > 0) (q1 / soil).coerceIn(0.0, 1.5) else 0.0,
-                safetyChecks = safetyChecks
+                safetyChecks = footing1Checks
             ),
             footing2 = FootingResult(
                 type = FootingType.ISOLATED, width = res.footing2.width, length = res.footing2.length, thickness = res.footing2.thickness,
@@ -3209,7 +3217,7 @@ class CalculatorEngine @Inject constructor(
                 barsY = res.footing2.reinforcement.numberOfBars,
                 barDiameter = res.footing2.reinforcement.barDiameter.toInt(),
                 utilizationRatio = if (soil > 0) (q2 / soil).coerceIn(0.0, 1.5) else 0.0,
-                safetyChecks = safetyChecks
+                safetyChecks = footing2Checks
             ),
             strapBeamWidth = res.strapBeam.width,
             strapBeamDepth = res.strapBeam.depth,
