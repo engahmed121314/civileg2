@@ -10,6 +10,7 @@ import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.components.AppTextBlock
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
+import com.civileg.app.ui.defaultDesignCode
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -155,7 +156,10 @@ private class AdvancedFormState {
     var bLive by mutableStateOf("10")
 
     // Advanced column (ECP/SBC/ACI)
-    var colCode by mutableStateOf(DesignCode.ECP)
+    // Seeded from the user's Default Design Code, the same value every other advanced screen seeds with, so a user
+    // whose default is SBC or ACI does not open an ECP form and switch it on every visit. A reset returns to the same
+    // setting (ColumnViewModel.reset).
+    var colCode by mutableStateOf(defaultDesignCode())
     var colCombo by mutableStateOf(LoadCombination.DEAD_LIVE)
     var colTop by mutableStateOf(EndCondition.PINNED)
     var colBottom by mutableStateOf(EndCondition.FIXED)
