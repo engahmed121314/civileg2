@@ -2654,6 +2654,9 @@
     <string name="column_moment_my">العزم My (kN.m)</string>
     <string name="column_applied_pu">الحمل المحوري المطبق Pu</string>
     <string name="column_axial_capacity">قدرة التحمل المحورية</string>
+    <string name="column_design_moment_x">عزم التصميم حول X (6-38، بعد إضافة 6-4-5-2)</string>
+    <string name="column_design_moment_y">عزم التصميم حول Y (6-38، بعد إضافة 6-4-5-2)</string>
+    <string name="column_added_moment">العزم المضاف Madd = Pu × delta (6-36)</string>
     <string name="column_slenderness">النحافة</string>
     <string name="column_slender_tag">نحيف</string>
     <string name="column_short_tag">قصير</string>
