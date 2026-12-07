@@ -17,7 +17,13 @@ import kotlin.math.*
  * - نسبة التسليح الأدنى: ρ_min = max(0.25√f'c/fy, 1.4/fy) وفق 9.6.1.2، ومطلوبة في أي مقطع
  *   من كمرات الإطارات الخاصة (18.6.3.1)
  * - أطوال التثبيت مع اعتبارات البيئة المالحة السعودية
- * - الغطاء الخرساني: 50mm (مالح) / 65mm (شديد التآكل) / 75mm (ساحلي)
+ * - الغطاء الخرساني (SBC 304-CR-18 البند 20.6.1.3.1 وجدوله، مطبوع ص.165): 75 مم للصب على التربة وملامستها
+ *   الدائمة لكل العناصر، و50 مم للمكشوف للجو أو الملامس للتربة بسيخ Dia 18 حتى Dia 50، و40 مم بسيخ Dia 16
+ *   والأسلاك الأصغر، و40 مم لعناصر غير المكشوفة (الكمرات والأعمدة والقواعد وروابط الشد)، و20 مم للبلاطات
+ *   والجوائز والحيطان غير المكشوفة بسيخ Dia 36 وأصغر. الجدول لا يحمل بيئات «مالحة» أو «شديدة التآكل» أو
+ *   «ساحلية» ولا قيمة 65 مم.
+ * - تصنيف البيئة في SBC 304 في الجدولين 19.3.1.1 (مطبوع ص.155) و19.3.2.1 (مطبوع ص.156)، ويضبطان نسبة
+ *   الماء/الأسمنت والمقاومة الدنيا ونوع الأسمنت، ولا يضبطان الغطاء الخرساني.
  * - تباعد الكانات الزلزالية: 18.6.4.4 يطلب الأقل من d/4 و6db لأصغر سيخ انحناء رئيسي و150 mm؛
  *   التطبيق يستخدم 100 mm مكان الـ150 (أشد منها)، ويطبّق حد 6db كلما وصل قطر السيخ، ولا يُخمَّن القطر
  *   حين لا يصل
@@ -94,10 +100,12 @@ class SBCBeam : BeamDesign {
         }
 
         // ── SBC 304 الغطاء الخرساني (Section 4) ──
-        private const val SBC_COVER_INTERIOR = 40.0      // mm — داخلية
-        private const val SBC_COVER_EXTERIOR = 50.0      // mm — خارجية (بيئة مالحة شائعة في المملكة)
-        private const val SBC_COVER_SEVERE = 65.0        // mm — بيئة شديدة التآكل
-        private const val SBC_COVER_COASTAL = 75.0       // mm — مناطق ساحلية
+        // Table 20.6.1.3.1, printed 165. Not exposed to weather: beams 40 mm. Exposed to weather or in
+        // contact with ground: 50 mm for Dia 18 through Dia 50 bars, 40 mm for Dia 16 and smaller.
+        // Cast against and permanently in contact with ground: 75 mm. The table carries no saline,
+        // severe or coastal row and no 65 mm value.
+        private const val SBC_COVER_INTERIOR = 40.0      // mm — not exposed to weather (beams, Table 20.6.1.3.1)
+        private const val SBC_COVER_EXTERIOR = 50.0      // mm — exposed to weather, Dia 18 through Dia 50 bars
 
         // ── SBC 304 أطوال التثبيت (Section 12) ──
         private const val SBC_MIN_DEVELOPMENT_LENGTH = 300.0  // mm
@@ -802,7 +810,12 @@ class SBCBeam : BeamDesign {
     }
 
     override fun getMinCover(): Double {
-        // SBC 304 §20.6.1.3: cover; 50 mm is the app's exterior-exposure value
+        // SBC 304-CR-18 Table 20.6.1.3.1, printed page 165. 50 mm is the value for a member exposed to
+        // weather or in contact with ground with Dia 18 through Dia 50 main bars. The same row gives
+        // 40 mm for Dia 16 and smaller, so 50 is conservative for smaller bars; a beam not exposed to
+        // weather takes 40 mm and a member cast against ground 75 mm. There is no exposure input on this
+        // engine, so the exposed-weather value is the one reported. Tables 19.3.1.1 and 19.3.2.1 set
+        // w/cm, minimum f'c and cement type by exposure class; neither sets cover.
         return SBC_COVER_EXTERIOR
     }
 
