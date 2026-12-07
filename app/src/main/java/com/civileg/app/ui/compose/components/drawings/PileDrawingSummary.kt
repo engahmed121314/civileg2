@@ -107,6 +107,7 @@ fun pileDrawingSummary(result: PileDesignResult): DrawingResultSummary {
         listedChecksFailed = checks.any { !it.passed },
         utilizationRatio = result.utilizationRatio,
         concreteVolume = cap.concreteVolume,
+        concreteBasis = ConcreteBasis.TAKE_OFF,
         steelWeight = cap.steelWeight,
         steelBasis = SteelBasis.TAKE_OFF, // designed cap bars: area x length x unit weight
         safetyChecks = checks,

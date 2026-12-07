@@ -44,10 +44,26 @@ enum class SteelBasis {
     UNKNOWN
 }
 
+/**
+ * What [DrawingResultSummary.concreteVolume] actually is.
+ *
+ * Same rule as [SteelBasis]: a volume printed as a total when it is one panel's volume is a concrete order
+ * twenty times short on a twenty-panel job, so the figure goes out with its basis or not at all.
+ */
+enum class ConcreteBasis {
+    /** The volume of the member or element this sheet draws. */
+    TAKE_OFF,
+    /** One panel's volume on a sheet that does not say how many panels there are. */
+    PER_PANEL,
+    /** Nothing sourced: print no concrete line. */
+    UNKNOWN
+}
+
 data class DrawingResultSummary(
     val isSafe: Boolean = true,
     val utilizationRatio: Double = 0.0,
     val concreteVolume: Double = 0.0,       // m³
+    val concreteBasis: ConcreteBasis = ConcreteBasis.UNKNOWN, // what concreteVolume is; UNKNOWN prints no line
     val steelWeight: Double = 0.0,          // kg
     val steelBasis: SteelBasis = SteelBasis.UNKNOWN, // what steelWeight is; UNKNOWN prints no line
     val safetyChecks: List<GenericSafetyCheck> = emptyList(),
@@ -71,6 +87,15 @@ data class DrawingResultSummary(
      * Null is a deliberate answer: a ratio or a per-panel figure printed as a total is indistinguishable
      * from a take-off, and a title block is the one place on the sheet a price gets quoted from.
      */
+    /** The title block's concrete line, with its basis, or null when the sheet must print none. */
+    val concreteStripText: String? get() = when (concreteBasis) {
+        ConcreteBasis.TAKE_OFF ->
+            String.format(java.util.Locale.US, "CONC: %.2f m3 (TAKE-OFF)", concreteVolume)
+        ConcreteBasis.PER_PANEL ->
+            String.format(java.util.Locale.US, "CONC: %.2f m3 (PER PANEL)", concreteVolume)
+        ConcreteBasis.UNKNOWN -> null
+    }
+
     val steelStripText: String? get() = when (steelBasis) {
         SteelBasis.TAKE_OFF ->
             String.format(java.util.Locale.US, "STEEL: %.1f kg (TAKE-OFF)", steelWeight)
