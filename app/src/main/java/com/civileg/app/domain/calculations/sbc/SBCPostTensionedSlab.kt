@@ -118,8 +118,12 @@ internal object SBCPostTensionedSlab {
         if (aps == null || fpu == null || aps <= 0.0 || fpu <= 0.0) {
             missing.add("Ultimate flexure: tendon area (mm2/m) and fpu (MPa) are not entered, so fps, Mn and phi Mn (20.3.2.3) are NOT ASSESSED and the verdict stays incomplete")
         } else {
+            // fpe is computed for fps below and is not compared with 0.80 fpu. Table 20.3.2.5.1 sets 0.80 fpu
+            // as the least of the limits at the jacking end during stressing, and 0.70 fpu immediately after
+            // force transfer; neither is a limit on the effective stress after all losses, which is what this
+            // value is. No clause caps that stress, so nothing stands in the row's place: the service limits
+            // of Table 24.5.2.1 and Table 24.5.4.1 govern the result, and both are checked above.
             val fpe = pN / aps
-            if (fpe > 0.80 * fpu) failures.add("Effective tendon stress ${f(fpe, 1)} MPa exceeds 0.80 fpu = ${f(0.80 * fpu, 1)} MPa: check Pe and the tendon area")
             val rhoP = aps / (1000.0 * dp)
             val b1 = SbcSolidSlab.beta1(fc)
             val fps = when (slab.tendonType) {
