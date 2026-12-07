@@ -309,57 +309,6 @@ class ECPColumn : ColumnDesign {
     }
 
     /**
-     * Moment magnification factor for slender columns: δ = 1 / (1 - Pu/Pcr) with Pcr = π²EI/(KL)².
-     * This closed form is the app's (ACI-style) simplification. ECP 203-2025 magnifies through
-     * Eqs 6-46 and 6-47 with αc from Table 6-12-c (printed pp.6-53, 6-54); that form is not implemented here.
-     *
-     * @param Pu factored axial load (kN)
-     * @param effectiveLength K×L in mm
-     * @param fcu concrete cube strength (MPa)
-     * @param width column width (mm)
-     * @param depth column depth (mm)
-     * @param reinforcementArea total steel area (mm²)
-     * @return magnification factor δ (≥ 1.0)
-     */
-    fun calculateMomentMagnification(
-        Pu: Double,
-        effectiveLength: Double,
-        fcu: Double,
-        width: Double,
-        depth: Double,
-        reinforcementArea: Double = 0.0
-    ): Double {
-        InputGuard.positive("effectiveLength", effectiveLength)
-        InputGuard.positive("fcu", fcu)
-
-        // EI ≈ 0.4 × Ec × Ig + Es × Is is the app's simplification; the 2025 text gives no such expression.
-        // Simplified: EI ≈ 0.4 × (4400√fcu) × (b×h³/12) + Es × [Ast/2 × (d-d')²/2]
-        val Ec = 4400.0 * sqrt(fcu)  // MPa per ECP 203
-        val Ig = width * depth.pow(3) / 12.0  // mm⁴
-        val Es = 200000.0  // MPa
-        // Approximate Is for symmetric reinforcement
-        val dPrime = 40.0 + 10.0  // cover + half bar ~ 50mm
-        val d = depth - dPrime
-        val AsHalf = reinforcementArea / 2.0  // steel in one face
-        val Is = 2.0 * AsHalf * ((d - dPrime) / 2.0).pow(2)  // mm⁴
-
-        val EI = 0.4 * Ec * Ig + Es * Is  // N·mm²
-        val Lmm = effectiveLength  // mm
-        val Pcr = (PI.pow(2) * EI) / (Lmm * Lmm) / 1000.0  // kN
-
-        if (Pcr <= 0) return 2.0  // Safety fallback
-
-        val ratio = Pu / Pcr
-        // App criterion: Pu/Pcr >= 1.0 is treated as unstable.
-        val delta = if (ratio >= 1.0) {
-            2.0  // Cap at 2.0 — flag as critical
-        } else {
-            1.0 / (1.0 - ratio)
-        }
-        return delta.coerceIn(1.0, 2.5)  // Cap at 2.5 for safety
-    }
-
-    /**
      * Generate interaction diagram points by strain compatibility with the ECP 203-2025 stress block
      * (4-2-1-2-4, printed pp.4-4 to 4-6) and steel design stress fy/γs (Eq 4-1);
      * εy = fy/Es per Eq 4-3.
