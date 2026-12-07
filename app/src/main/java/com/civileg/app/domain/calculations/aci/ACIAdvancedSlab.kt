@@ -179,8 +179,13 @@ class ACIAdvancedSlab {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
-        val ln = slab.panelLength / 1000.0  // م - البحر الصافي في اتجاه التصميم
-        val l2 = slab.panelWidth / 1000.0   // م - البحر في الاتجاه العمودي
+        // The page enters the panel in metres: AdvancedDesignScreen passes the span fields through as
+        // entered, and the strip widths below are metres. Dividing by 1000 here read the panel as
+        // millimetres, so a 6 m panel became 0.006 m and Mo came out nine orders small, while the
+        // concrete volume built from the same object stayed right. Same correction as the punching
+        // call at line 119.
+        val ln = slab.panelLength           // م - البحر الصافي في اتجاه التصميم
+        val l2 = slab.panelWidth            // م - البحر في الاتجاه العمودي
         val h = slab.thickness               // مم
         val c = slab.columnSize / 1000.0     // م - حجم العمود
 
@@ -198,7 +203,8 @@ class ACIAdvancedSlab {
 
         // العزم الساكن الإجمالي: Mo = wu × l2 × ln² / 8 (ACI 8.10.1.2)
         val Mo = wu * l2 * ln * ln / 8.0
-        codeNotes.add(String.format("Mo = wu×l2×ln²/8 = %.1f kN.m", Mo))
+        // Locale.US so the printed number is the one the test parses, whatever the machine's default locale.
+        codeNotes.add(String.format(java.util.Locale.US, "Mo = wu×l2×ln²/8 = %.1f kN.m", Mo))
 
         // توزيع العزم - ACI Table 8.10.2.2 (لوحة داخلية)
         val Mneg = 0.65 * Mo   // عزم سالب عند الدعامة
@@ -220,11 +226,14 @@ class ACIAdvancedSlab {
         val csPos = 0.60 * Mpos  // عزم موجب في شريط العمود
         val msPos = 0.40 * Mpos  // عزم موجب في شريط الوسط
 
-        // العزم لكل متر عرض
-        val muCsNeg = csNeg / (columnStripWidth * 1000.0)
-        val muCsPos = csPos / (columnStripWidth * 1000.0)
-        val muMsNeg = msNeg / (middleStripWidth * 1000.0)
-        val muMsPos = msPos / (middleStripWidth * 1000.0)
+        // العزم لكل متر عرض - العزم kN.m مقسوم على العرض بالمتر.
+        // A moment in kN.m over a width in millimetres gives kN.m/mm, a thousandth of the kN.m/m that
+        // computeRnRho takes (it multiplies by 1e6), so rho never rose above the minimum whatever the
+        // panel. Dividing by the width in metres is the whole of the second correction.
+        val muCsNeg = csNeg / columnStripWidth
+        val muCsPos = csPos / columnStripWidth
+        val muMsNeg = msNeg / middleStripWidth
+        val muMsPos = msPos / middleStripWidth
 
         codeNotes.add(String.format("CS: M-=%.2f, M+=%.2f kN.m/m", muCsNeg, muCsPos))
         codeNotes.add(String.format("MS: M-=%.2f, M+=%.2f kN.m/m", muMsNeg, muMsPos))
