@@ -198,7 +198,7 @@ class SBCAdvancedSlab {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
         codeNotes.add("SBC 304: Flat Plate Design (Direct Design Method)")
-        codeNotes.add("Reference: SBC 304 §8.10, Table 8.10.2.2")
+        codeNotes.add("Reference: SBC 304 §8.10; distribution 8.10.4.1 then 8.10.5.1 with Table 8.10.5.5")
 
         // SBC material conversion
         val fcPrime = FCU_TO_FC_PRIME_FACTOR * fcu
