@@ -175,33 +175,57 @@ object BbsGenerator {
         val lx = result.length
         val ly = result.width
         val t = result.thickness
-
-        // Bottom X (Shape Code 21 - L bar): bar length = lx - 2×cover + 2×(t - cover) bend-up
         // The cover the design ran on (FootingResult.coverMm), so the schedule agrees with the design and the sheet. 75 mm only when a
         // result carries none.
         val coverMm = if (result.coverMm > 0.0) result.coverMm else 75.0
+        // The length the design priced, when the record carries it. Only a result built before that field existed falls back to this
+        // function's own cover-and-bend-up length, which is the strap pad's basis and not every path's.
+        val recordedX = result.bottomBarLengthXMm > 0.0
+        val recordedY = result.bottomBarLengthYMm > 0.0
         val bendUpLen = t - coverMm
         InputGuard.require(bendUpLen > 0, "Footing bend-up length must be positive (thickness > cover)")
-        val lenX = (lx - 2 * coverMm) + 2 * bendUpLen
+        val lenX = if (recordedX) result.bottomBarLengthXMm else (lx - 2 * coverMm) + 2 * bendUpLen
+        val lenY = if (recordedY) result.bottomBarLengthYMm else (ly - 2 * coverMm) + 2 * bendUpLen
+        InputGuard.require(lenX > 0 && lenY > 0, "Footing bar length must be positive")
+
+        // Every bar group the design's steelWeight is computed from gets a row. It used to emit the two bottom rows only, so the top
+        // mat between the columns of a combined footing was priced at zero, and the transverse row carried the bottom diameter rather
+        // than the transverse one.
         entries.add(BbsEntry(
             memberMark = mark, barMark = "01",
             diameter = result.barDiameter,
-            shapeCode = 21, count = result.barsX,
-            lengthA = lx - 2 * coverMm, lengthB = bendUpLen,
+            shapeCode = if (recordedX) 0 else 21, count = result.barsX,
+            lengthA = if (recordedX) lenX else lx - 2 * coverMm,
+            lengthB = if (recordedX) 0.0 else bendUpLen,
             totalLengthPerBar = lenX,
             totalWeightKg = result.barsX * lenX / 1000.0 * (result.barDiameter.toDouble().pow(2)/162.0)
         ))
 
-        // Bottom Y
-        val lenY = (ly - 2 * coverMm) + 2 * bendUpLen
+        val transDia = if (result.transverseBarDiameter > 0) result.transverseBarDiameter else result.barDiameter
         entries.add(BbsEntry(
             memberMark = mark, barMark = "02",
-            diameter = result.barDiameter,
-            shapeCode = 21, count = result.barsY,
-            lengthA = ly - 2 * coverMm, lengthB = bendUpLen,
+            diameter = transDia,
+            shapeCode = if (recordedY) 0 else 21, count = result.barsY,
+            lengthA = if (recordedY) lenY else ly - 2 * coverMm,
+            lengthB = if (recordedY) 0.0 else bendUpLen,
             totalLengthPerBar = lenY,
-            totalWeightKg = result.barsY * lenY / 1000.0 * (result.barDiameter.toDouble().pow(2)/162.0)
+            totalWeightKg = result.barsY * lenY / 1000.0 * (transDia.toDouble().pow(2)/162.0)
         ))
+
+        // Top mat between the columns: present only when the design carries it (reinforcementTopX 0 = no hogging, no top mat).
+        if (result.reinforcementTopX > 0 && result.topBarLength > 0.0) {
+            val topDia = if (result.topBarDiameter > 0) result.topBarDiameter else result.barDiameter
+            val hookMm = result.topBarHookLength.coerceAtLeast(0.0)
+            val lenTop = result.topBarLength + hookMm
+            entries.add(BbsEntry(
+                memberMark = mark, barMark = "03",
+                diameter = topDia,
+                shapeCode = if (hookMm > 0.0) 21 else 0, count = result.reinforcementTopX,
+                lengthA = result.topBarLength, lengthB = hookMm,
+                totalLengthPerBar = lenTop,
+                totalWeightKg = result.reinforcementTopX * lenTop / 1000.0 * (topDia.toDouble().pow(2)/162.0)
+            ))
+        }
         return entries
     }
 
