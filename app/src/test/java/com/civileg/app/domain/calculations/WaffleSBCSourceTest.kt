@@ -56,7 +56,7 @@ class WaffleSBCSourceTest {
             assertFalse(r.flexureResult.isSafe)
             assertFalse(r.shearCheck.assessed)
             assertNull(r.punchingShearCheck)
-            assertFalse(r.deflectionCheck.isSafe)
+            assertFalse(r.deflectionCheck.assessed)   // no serviceability analysis: nothing failed, nothing passed
             assertEquals(0,r.reinforcementLayout.bottomBars.numberOfBars)
             assertEquals(0.0,r.concreteVolume,0.0)
         }

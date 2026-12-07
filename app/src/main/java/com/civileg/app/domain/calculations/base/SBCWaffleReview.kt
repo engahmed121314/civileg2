@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.base
 
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.domain.calculations.fsT
 import com.civileg.app.domain.entities.*
 import kotlin.math.max
 import kotlin.math.min
@@ -77,7 +78,18 @@ object SBCWaffleReview {
             flexureResult = SlabDesignResult(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, false, 0.0,
                 warnings = listOf("Checks produced here: geometry limits, topping temperature steel and, when supplied, rib section flexure. Panel analysis, detailing, quantities and fabrication are not produced on this path"), codeNotes = review.notes, assessedFailure = review.hasFailure),
             shearCheck = ShearCheckResult(isSafe = false, assessed = false, notAssessedReason = "The shear check needs Mu and Vu at one section from an analysis; none is supplied"),
-            deflectionCheck = DeflectionCheckResult(isSafe = false, message = "The deflection check needs a serviceability analysis; none is supplied"),
+            // Third state, the same shape the shear line above uses: nothing failed and nothing passed, so the
+            // row must not read as a failed check. The reason names the missing input and what it is for.
+            deflectionCheck = DeflectionCheckResult(
+                isSafe = true,
+                message = fsT(
+                    "يلزم تحليل قابلية خدمة لفحص الترخيم؛ لم يُقدَّم أي تحليل",
+                    "The deflection check needs a serviceability analysis; none is supplied"
+                ),
+                assessed = false,
+                notAssessedReason = "The deflection check needs a serviceability analysis for this ribbed panel; none was supplied",
+                notAssessedReasonAr = "يلزم تحليل قابلية خدمة لهذه البلاطة المعصبة لفحص الترخيم؛ لم يُقدَّم أي تحليل"
+            ),
             punchingShearCheck = null,
             reinforcementLayout = ReinforcementLayout(emptyBars, emptyBars, null, emptyList()),
             concreteVolume = 0.0, formworkArea = 0.0, inventoryAnalysis = null, postTensionCalculations = null,
