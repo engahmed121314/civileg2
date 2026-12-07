@@ -24,6 +24,12 @@ import javax.inject.Inject
 import com.civileg.app.domain.validation.FieldKind
 import com.civileg.app.domain.validation.FieldSpec
 
+/**
+ * Steps for the PDF methodology section: the same list the screen's steps card shows, so the report and the page
+ * can never disagree about what was computed or which check did not run.
+ */
+internal fun columnPdfSteps(res: CalculatorEngine.ColumnResult): List<CalculationStep> = res.calculationSteps
+
 data class ColumnUiState(
     val width: String = "300",
     val depth: String = "300",
@@ -761,7 +767,7 @@ class ColumnViewModel @Inject constructor(
                     safetyChecks = safetyChecks,
                     isSafe = res.isSafe,
                     assessmentPending = !res.assessmentComplete,
-                    calculationSteps = res.calculationSteps,
+                    calculationSteps = columnPdfSteps(res),
                     bbsEntries = emptyList(),
                     boqRows = BoqEstimator.columnRows(res, h, "C1"),
                     drawingBitmap = drawingBitmap,
