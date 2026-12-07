@@ -45,7 +45,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.sp
 import com.civileg.app.R
 import com.civileg.app.ui.theme.PremiumTypography
@@ -309,8 +311,15 @@ fun SafetyStatusCard(
                         style = Stroke(width = 8.dp.toPx())
                     )
                 }
-                // Percentage text in geometric circle
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                // Percentage text in geometric circle. The number and its label are merged into one semantics
+                // node, so a UI dump carries them on one line: whoever finds "Utilization Ratio" has found this
+                // gauge, and a bare percentage printed anywhere else on the page cannot be read as this one.
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier
+                        .semantics(mergeDescendants = true) {}
+                        .testTag("utilisation-gauge")
+                ) {
                     AppText(
                         "${(utilizationRatio * 100).toInt()}%",
                         fontWeight = FontWeight.ExtraBold,
