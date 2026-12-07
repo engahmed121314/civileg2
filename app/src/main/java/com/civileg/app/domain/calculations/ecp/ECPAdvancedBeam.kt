@@ -80,7 +80,8 @@ class ECPAdvancedBeam {
         val codeNotes = mutableListOf<String>()
         
         // الحمل الكلي الموزع (Ultimate Load)
-        val totalLoad = (deadLoad + liveLoad) * loadCombination.getFactorForCode(DesignCode.ECP)
+        val (gammaDead, gammaLive) = loadCombination.appliedLoadFactors(DesignCode.ECP)
+        val totalLoad = gammaDead * deadLoad + gammaLive * liveLoad
         
         // حساب القوى القصوى بناءً على نوع الكمرة
         val maxMoment = beamType.getMaxMoment(totalLoad)
@@ -185,7 +186,8 @@ class ECPAdvancedBeam {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
-        val totalLoad = (deadLoad + liveLoad) * loadCombination.getFactorForCode(DesignCode.ECP)
+        val (gammaDead, gammaLive) = loadCombination.appliedLoadFactors(DesignCode.ECP)
+        val totalLoad = gammaDead * deadLoad + gammaLive * liveLoad
         val maxMoment = beamType.getMaxMoment(totalLoad)
         val maxShear = beamType.getMaxShear(totalLoad)
 
@@ -410,7 +412,8 @@ class ECPAdvancedBeam {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
-        val totalLoad = (deadLoad + liveLoad) * loadCombination.getFactorForCode(DesignCode.ECP)
+        val (gammaDead, gammaLive) = loadCombination.appliedLoadFactors(DesignCode.ECP)
+        val totalLoad = gammaDead * deadLoad + gammaLive * liveLoad
         val maxMoment = beamType.getMaxMoment(totalLoad)
         val maxShear = beamType.getMaxShear(totalLoad)
 
@@ -607,7 +610,8 @@ class ECPAdvancedBeam {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
-        val totalLoad = (deadLoad + liveLoad) * loadCombination.getFactorForCode(DesignCode.ECP)
+        val (gammaDead, gammaLive) = loadCombination.appliedLoadFactors(DesignCode.ECP)
+        val totalLoad = gammaDead * deadLoad + gammaLive * liveLoad
         val maxMoment = totalLoad * span * span / 8  // kN.m (بسيطة الدعم)
         val maxShear = totalLoad * span / 2          // kN
 
@@ -795,7 +799,8 @@ class ECPAdvancedBeam {
         InputGuard.notNull("loadCombination", loadCombination)
 
         val results = mutableListOf<AdvancedBeamResult>()
-        val totalLoad = (deadLoad + liveLoad) * loadCombination.getFactorForCode(DesignCode.ECP)
+        val (gammaDead, gammaLive) = loadCombination.appliedLoadFactors(DesignCode.ECP)
+        val totalLoad = gammaDead * deadLoad + gammaLive * liveLoad
         val d = depth - COVER
 
         code_notes@ for (i in spans.indices) {

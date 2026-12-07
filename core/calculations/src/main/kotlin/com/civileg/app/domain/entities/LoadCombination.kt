@@ -7,12 +7,13 @@ package com.civileg.app.domain.entities
  * معاملات التحويل (factor) تُستخدم لتحويل الحمل التصميمي (Factored) إلى حمل الخدمة (Service):
  *   P_service = P_factored / factor
  *
- * ECP 203: 1.4D+1.6L → factor ≈ 1.5, 1.4D → factor = 1.4
- * ACI 318: 1.2D+1.6L → factor ≈ 1.4, 1.2D → factor = 1.2
+ * The factor is an average, and an average is not a combination: it is the number this app divides a
+ * factored load by to recover a service load, and it is exact only where the dead-to-live ratio is the
+ * one the average was taken at. Design pages apply the code's own pair through appliedLoadFactors below.
  */
 enum class LoadCombination(val factor: Double, val description: String) {
     DEAD_ONLY(1.4, "Dead Load Only (1.4D / 1.2D)"),
-    DEAD_LIVE(1.5, "Dead + Live Load (1.4D+1.6L / 1.2D+1.6L)"),
+    DEAD_LIVE(1.5, "Dead + Live Load"),
     DEAD_LIVE_WIND(1.5, "Dead + Live + Wind"),
     DEAD_LIVE_EARTHQUAKE(1.4, "Dead + Live + Earthquake"),
     DEAD_EARTHQUAKE(1.2, "Dead + Earthquake");
@@ -81,6 +82,19 @@ enum class LoadCombination(val factor: Double, val description: String) {
             DEAD_EARTHQUAKE -> 0.9 to 0.0        // 0.9D+1.0E
         }
     }
+
+    /**
+     * معاملا الميت والحي التي تطبقها الصفحة على الحملين المدخلين.
+     *
+     * DEAD_LIVE takes the code's own pair: ECP 203-2025 Eq[3-1] (printed 3-2), SBC 304-CR-2018 Table
+     * 5.3.1(b), and ACI 318 §5.3 (that one rests on the repo comment, not on a page we hold). Every other
+     * combination keeps the averaged factor this app has always applied: none of those pages takes a wind
+     * or seismic load to form the real expression with, and DEAD_ONLY must not silently drop a live load
+     * the reader typed. The averaged factor and this pair both stay until each of those is reviewed.
+     */
+    fun appliedLoadFactors(code: DesignCode): Pair<Double, Double> =
+        if (this == DEAD_LIVE) getLoadFactors(code)
+        else getFactorForCode(code).let { it to it }
 
     companion object {
         fun getByCode(code: DesignCode): List<LoadCombination> = when(code) {
