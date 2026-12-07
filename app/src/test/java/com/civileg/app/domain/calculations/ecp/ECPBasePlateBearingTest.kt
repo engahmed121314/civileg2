@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.entities.DesignCode
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -27,7 +28,12 @@ class ECPBasePlateBearingTest {
         dc = 300.0,
         Fy = 250.0,
         fpc = 25.0,
-        a2OverA1 = a2OverA1
+        boltDiameter = 20.0,
+        holeDiameter = 22.0,
+        a2OverA1 = a2OverA1,
+        // The count is a required input now that the design refuses without one. Bearing capacity
+        // does not depend on it, and 4 is the value this fixture used when the parameter defaulted.
+        numAnchorBolts = 4
     )
 
     @Test
@@ -78,15 +84,20 @@ class ECPBasePlateBearingTest {
 
     @Test
     fun `eccentric bearing capacity carries the 0_85 f'c on both bases`() {
+        // Mux = 40 kN.m on Pu = 500 kN is e = 80 mm on a 640 mm plate, inside L/6 = 106.7 mm. The
+        // fixture used to sit at 60 kN.m, e = 120 mm, which is past the limit and is now refused.
         val ecc = SteelBasePlateDesign.EccentricInput(
             Pu = 500.0,
-            Mux = 60.0,
+            Mux = 40.0,
             Muy = 0.0,
             Vu = 40.0,
             bf = 300.0,
             dc = 300.0,
             Fy = 250.0,
-            fpc = 25.0
+            fpc = 25.0,
+            boltDiameter = 20.0,
+            holeDiameter = 22.0,
+            numAnchorBolts = 4
         )
         val ecp = designer.designEccentricBasePlate(ecc, DesignCode.ECP)
         val aisc = designer.designEccentricBasePlate(ecc, DesignCode.ACI)
@@ -94,6 +105,61 @@ class ECPBasePlateBearingTest {
         assertEquals(18.031, ecp.concreteCapacity, 0.01)
         assertEquals(19.534, aisc.concreteCapacity, 0.01)
         assertEquals(0.60, ecp.bearingPhi, 1e-9)
+    }
+
+    @Test
+    fun `an eccentricity above L over 6 refuses instead of printing a pressure`() {
+        // Pu = 500 kN on a 300 x 300 column: the plate comes out 640 x 640, so L/6 = 106.7 mm.
+        // Mux = 40 kN.m gives e = 80 mm, inside; Mux = 200 kN.m gives e = 400 mm, outside.
+        fun ecc(mux: Double) = SteelBasePlateDesign.EccentricInput(
+            Pu = 500.0, Mux = mux, Muy = 0.0, Vu = 40.0,
+            bf = 300.0, dc = 300.0, Fy = 250.0, fpc = 25.0,
+            numAnchorBolts = 4,
+            boltDiameter = 20.0,
+            holeDiameter = 22.0
+        )
+
+        val inside = designer.designEccentricBasePlate(ecc(40.0), DesignCode.ECP)
+        val outside = designer.designEccentricBasePlate(ecc(200.0), DesignCode.ECP)
+
+        assertFalse("e = 80 mm is inside L/6 = 106.7 mm", inside.refused)
+        assertTrue("e = 400 mm is outside L/6 = 106.7 mm", outside.refused)
+        assertEquals(0.0, outside.maxBearingPressure, 1e-9)
+        assertEquals(0.0, outside.concreteCapacity, 1e-9)
+        assertEquals(0.0, outside.plateThickness, 1e-9)
+        assertTrue(
+            "the reason names L/6 and says the case is not implemented",
+            outside.warnings.any { it.contains("L/6") && it.contains("not implemented") }
+        )
+    }
+
+    @Test
+    fun `a moment above B over 6 refuses instead of printing a pressure`() {
+        // The fixture is a 450 x 450 plate on Pu = 500 kN, so B/6 = 75 mm and e = Mux / Pu in metres.
+        // Mux = 35 kN.m gives e = 70 mm, inside the limit; Mux = 50 kN.m gives e = 100 mm, outside it.
+        val inside = designer.designConcentricBasePlate(input().copy(Mux = 35.0), DesignCode.ECP)
+        val outside = designer.designConcentricBasePlate(input().copy(Mux = 50.0), DesignCode.ECP)
+
+        assertFalse("e = 70 mm is inside B/6 = 75 mm", inside.refused)
+        assertTrue("e = 100 mm is outside B/6 = 75 mm", outside.refused)
+        // Nothing that looks like a result comes out of the refusal.
+        assertEquals(0.0, outside.maxBearingPressure, 1e-9)
+        assertEquals(0.0, outside.concreteCapacity, 1e-9)
+        assertEquals(0.0, outside.plateWidth, 1e-9)
+        assertEquals(0.0, outside.plateThickness, 1e-9)
+        assertTrue(
+            "the reason names B/6 and the eccentric tab",
+            outside.warnings.any { it.contains("B/6") && it.contains("eccentric") }
+        )
+    }
+
+    @Test
+    fun `the bearing fixture carries a count so the design runs`() {
+        // Without this guard the assertions below compare zeros: a refused design returns no
+        // capacity at all, so every expectation here would fail for a reason that has nothing to
+        // do with bearing, or worse, pass if it were written as equality against a refusal.
+        val r = designer.designConcentricBasePlate(input(), DesignCode.ECP)
+        assertFalse("the fixture must carry a bolt count", r.refused)
     }
 
     @Test

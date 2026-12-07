@@ -26,7 +26,8 @@ class SteelBasePlateDesignTest {
         bf: Double = 200.0,
         dc: Double = 250.0,
         Fy: Double = 240.0,
-        fpc: Double = 25.0
+        fpc: Double = 25.0,
+        numAnchorBolts: Int = 4
     ) = SteelBasePlateDesign.ConcentricInput(
         Pu = Pu,
         Mux = Mux,
@@ -35,18 +36,25 @@ class SteelBasePlateDesignTest {
         bf = bf,
         dc = dc,
         Fy = Fy,
-        fpc = fpc
+        fpc = fpc,
+        boltDiameter = 20.0,
+        holeDiameter = 22.0,
+        numAnchorBolts = numAnchorBolts
     )
 
     private fun defaultEccentricInput(
         Pu: Double = 500.0,
-        Mux: Double = 150.0,
+        // 150 kN.m on 500 kN is e = 300 mm on a 640 mm plate, which is past L/6 = 106.7 mm: the
+        // plate lifts and the linear bearing formula does not apply. The tab now refuses that case,
+        // so the fixture sits at Mux = 40, e = 80 mm, inside the full-contact range.
+        Mux: Double = 40.0,
         Muy: Double = 0.0,
         Vu: Double = 100.0,
         bf: Double = 200.0,
         dc: Double = 300.0,
         Fy: Double = 240.0,
-        fpc: Double = 25.0
+        fpc: Double = 25.0,
+        numAnchorBolts: Int = 4
     ) = SteelBasePlateDesign.EccentricInput(
         Pu = Pu,
         Mux = Mux,
@@ -55,7 +63,10 @@ class SteelBasePlateDesignTest {
         bf = bf,
         dc = dc,
         Fy = Fy,
-        fpc = fpc
+        fpc = fpc,
+        boltDiameter = 20.0,
+        holeDiameter = 22.0,
+        numAnchorBolts = numAnchorBolts
     )
 
     private fun defaultPocketInput(
@@ -66,7 +77,8 @@ class SteelBasePlateDesignTest {
         bf: Double = 200.0,
         dc: Double = 250.0,
         Fy: Double = 240.0,
-        fpc: Double = 25.0
+        fpc: Double = 25.0,
+        numAnchorBolts: Int = 4
     ) = SteelBasePlateDesign.PocketInput(
         Pu = Pu,
         Mux = Mux,
@@ -75,7 +87,10 @@ class SteelBasePlateDesignTest {
         bf = bf,
         dc = dc,
         Fy = Fy,
-        fpc = fpc
+        fpc = fpc,
+        boltDiameter = 20.0,
+        holeDiameter = 22.0,
+        numAnchorBolts = numAnchorBolts
     )
 
     // ═══════════════════════════════════════════════════════════════
@@ -93,7 +108,10 @@ class SteelBasePlateDesignTest {
 
     @Test
     fun designConcentricBasePlate_largerLoad_requiresThickerPlate() {
-        val light = designer.designConcentricBasePlate(defaultConcentricInput(Pu = 300.0), DesignCode.ACI)
+        // Pu = 400 keeps e = 20/400 = 50 mm inside B/6 = 58.3 mm on the 350 x 400 plate this
+        // fixture produces. At Pu = 300 the same moment gives e = 66.7 mm and the design now
+        // refuses, which is a different case and is covered by its own test.
+        val light = designer.designConcentricBasePlate(defaultConcentricInput(Pu = 400.0), DesignCode.ACI)
         val heavy = designer.designConcentricBasePlate(defaultConcentricInput(Pu = 2000.0), DesignCode.ACI)
         assertTrue("Heavy load should require larger dimensions or thickness",
             heavy.plateThickness >= light.plateThickness || heavy.plateWidth >= light.plateWidth)
@@ -106,6 +124,7 @@ class SteelBasePlateDesignTest {
     @Test
     fun designEccentricBasePlate_validInputs_producesResult() {
         val result = designer.designEccentricBasePlate(defaultEccentricInput(), DesignCode.ACI)
+        assertFalse("the fixture must be a designable eccentricity", result.refused)
         assertNotNull(result)
         assertTrue("Width > 0", result.plateWidth > 0)
         assertTrue("Length > 0", result.plateLength > 0)

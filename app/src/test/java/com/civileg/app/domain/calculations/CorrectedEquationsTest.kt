@@ -382,41 +382,11 @@ class CorrectedEquationsTest {
     // =====================================================================
 
     @Test
-    fun triangularBearingForLargeEccentricity() {
-        // FIX: When e > B/6, use triangular distribution:
-        // fmax = 2*Pu / (3 * L * a) where a = (B/2 - e)
-
+    fun `concentric base plate refuses above e equals B over 6`() {
+        // The full-contact bearing distribution f = P/(BL)(1 + 6e/B) holds while e <= B/6. The page
+        // used to switch to a triangular formula above that limit with the lever arm coerced to at
+        // least 1 mm, which printed a bearing pressure in the hundreds of MPa as if it were computed.
         val basePlate = SteelBasePlateDesign()
-
-        // Calculate maxBearingPressure with large eccentricity
-        val Pu = 1000.0 // kN
-        val Mu = 400.0  // kN.m → e = 400000/1000000 = 0.4 m = 400 mm
-        val B = 300.0   // mm
-        val L = 300.0   // mm
-        // e = 400 mm >> B/6 = 50 mm → triangular
-
-        val maxBP = basePlate.calculateMaxBearingPressure(Pu, Mu, B, L)
-
-        // a = B/2 - e = 150 - 400 = -250, but coerced to ≥ 1 → a = 1
-        // Wait — the calculateMaxBearingPressure method uses a different formula:
-        // For e >= dimension/2, returns Double.MAX_VALUE (loss of contact)
-        // Let me test with a moderate eccentricity where e > B/6 but e < B/2
-
-        val Mu2 = 30.0 // kN.m → e = 30000/1000000 * 1000 = 30 mm
-        // e = 30mm, B/6 = 50mm → e < B/6 → uniform+moment, not triangular
-
-        val Mu3 = 100.0 // kN.m → e = 100000/1000000 * 1000 = 100 mm
-        // e = 100mm, B/6 = 50mm → e > B/6 → but in calculateMaxBearingPressure
-        // it uses f_uniform*(1+6e/B) which is the correct linear distribution
-
-        // Actually the calculateMaxBearingPressure uses:
-        // f = (Pu/(B*L)) * (1 + 6*e/dim) for e < dim/2
-        // This is the standard formula and doesn't distinguish triangular vs rectangular.
-        // The triangular branch is in designConcentricBasePlate. Let me test that instead.
-
-        // For the triangular formula, I need to call designConcentricBasePlate with
-        // large eccentricity. Let me use Mux=200 kN.m on a small column.
-
         val input = SteelBasePlateDesign.ConcentricInput(
             Pu = 500.0, Mux = 200.0, Muy = 0.0, Vu = 0.0,
             bf = 200.0, dc = 200.0,
@@ -424,21 +394,20 @@ class CorrectedEquationsTest {
             overhangC = 75.0,
             numAnchorBolts = 4,
             boltGrade = SteelBasePlateDesign.Companion.BoltGrade.GRADE_4_6,
-            boltDiameter = 20.0, isHookedBolt = true
+            boltDiameter = 20.0, holeDiameter = 22.0, isHookedBolt = true
         )
 
         val result = basePlate.designConcentricBasePlate(input, DesignCode.ACI)
 
-        // e = (200 * 1000) / 500 = 400 mm
-        // B ≈ 200 + 2*75 = 350 (or larger if area scaled)
-        // e = 400 > B/6 ≈ 58 → triangular branch should be used
-
-        // The triangular formula: fmax = 2*Pu*1000 / (3 * L * max(B/2 - e, 1))
-        // This is verified through the result: maxBearingPressure should be large
-        assertTrue("Large eccentricity should produce high bearing pressure",
-            result.maxBearingPressure > 0)
-        assertTrue("Should trigger large eccentricity warning",
-            result.warnings.any { it.contains("الانحراف المركزي") || it.contains("eccentricity") })
+        // e = (200 * 1000) / 500 = 400 mm on a 350 x 350 plate, so B/6 = 58.3 mm.
+        assertTrue("the design must refuse, not print a pressure", result.refused)
+        assertEquals("no pressure is produced", 0.0, result.maxBearingPressure, 1e-9)
+        assertEquals("no capacity is produced", 0.0, result.concreteCapacity, 1e-9)
+        assertEquals("no plate thickness is produced", 0.0, result.plateThickness, 1e-9)
+        assertTrue(
+            "the reason names the limit and where to go",
+            result.warnings.any { it.contains("B/6") && it.contains("eccentric") }
+        )
     }
 
     // =====================================================================

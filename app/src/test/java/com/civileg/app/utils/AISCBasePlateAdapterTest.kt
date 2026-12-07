@@ -4,6 +4,7 @@ import com.civileg.app.domain.calculations.aci.AISCSteelDesignEngine
 import com.civileg.app.domain.calculations.ecp.SteelBasePlateDesign
 import com.civileg.app.domain.entities.DesignCode
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -23,6 +24,9 @@ class AISCBasePlateAdapterTest {
         dc = 300.0,
         Fy = 250.0,
         fpc = 25.0,
+        boltDiameter = 20.0,
+        holeDiameter = 22.0,
+        numAnchorBolts = 4,
         boltGrade = SteelBasePlateDesign.Companion.BoltGrade.GRADE_4_6
     )
 
@@ -30,6 +34,10 @@ class AISCBasePlateAdapterTest {
     fun `AISC base plate delegates to the shared AISC DG1 implementation`() {
         val direct = SteelBasePlateDesign().designConcentricBasePlate(input, DesignCode.ACI)
         val viaEngine = AISCSteelDesignEngine().designConcentricBasePlate(input)
+
+        // Two refusals are equal to each other, so the comparisons below would pass while proving
+        // nothing. A refused design returns no plate at all.
+        assertFalse("the fixture must produce a design, not a refusal", direct.refused)
 
         assertEquals("plate length must match", direct.plateLength, viaEngine.plateLength, 1e-9)
         assertEquals("plate width must match", direct.plateWidth, viaEngine.plateWidth, 1e-9)

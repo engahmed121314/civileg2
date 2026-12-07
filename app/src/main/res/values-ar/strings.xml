@@ -2028,6 +2028,7 @@
     <string name="steel_baseplate_dims">أبعاد لوح القاعدة</string>
     <string name="steel_thickness_mm">سُمك اللوح (tp)</string>
     <string name="steel_bolt_count">عدد مسامير التثبيت (Anchor Bolts)</string>
+    <string name="steel_bolt_count_required">مطلوب: العدد يُدخله المهندس ولا يُستنتج، ولا يُطبع فحص للوح حتى يُدخل.</string>
     <string name="steel_bolt_dia">قطر المسمار</string>
     <string name="steel_warehouse_tab">الهناجر الصناعية</string>
     <string name="steel_sections_tab">تصميم القطاعات</string>
@@ -3883,4 +3884,6 @@
     <string name="beam_steel_weight">وزن الحديد</string>
     <string name="beam_stirrup_legs">عدد فروع الكانة</string>
     <string name="beam_stirrup_branches">%1$d فرع</string>
+    <string name="steel_anchor_bolt_dia">قطر البرغي (mm)</string>
+    <string name="steel_anchor_hole_dia">قطر الخرم (mm)</string>
 </resources>

@@ -601,6 +601,7 @@ class SteelViewModel @Inject constructor(
                     "Bearing phi" to String.format("%.2f", result.bearingPhi),
                     "A2/A1" to String.format("%.2f", result.a2OverA1),
                     "Anchor Bolt Dia" to "${result.anchorBolts.boltDiameter} mm",
+                    "Anchor Hole Dia" to "Ø${result.anchorBolts.holeDiameter} mm",
                     "Number of Bolts" to "${result.anchorBolts.numberOfBolts}",
                     "Status" to if (result.isSafe) "CHECK PASSES (PRELIMINARY)" else "CHECK FAILS"
                 )
