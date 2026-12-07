@@ -2849,12 +2849,31 @@ class CalculatorEngine @Inject constructor(
         val totalLengthY = numBarsY * widthM
         val steelWeight = (totalLengthX + totalLengthY) * barAreaSingle * 7850.0 / 1e6
         val cost = 0.0  // not priced: no verified unit rates; a cost exists only from user-entered prices
+        // ECP 203-2025 6-7-1-5: an isolated footing is not less than 300 mm AND not less than the
+        // smaller column dimension. The engine has already raised the requested depth to that minimum
+        // (ECPFooting -> ECP2025FootingRules.sizedThickness), so this row is not where the rule is applied: it is where the
+        // page says WHICH of the two bounds set the thickness, so a 300 is never read as a chosen value, and the placed
+        // thickness is checked against that minimum here.
+        val minThicknessRow = if (code == DesignCode.ECP) {
+            val smallerColumn = min(colB, colT)
+            val minT = com.civileg.app.domain.calculations.ecp.ECP2025FootingRules.minThickness(smallerColumn)
+            listOf(
+                DesignSafetyCheck(
+                    if (smallerColumn > com.civileg.app.domain.calculations.ecp.ECP2025FootingRules.MIN_THICKNESS_MM)
+                        "Minimum Thickness - smaller column dimension"
+                    else "Minimum Thickness - 300 mm floor",
+                    res.requiredThickness, minT, "mm",
+                    res.requiredThickness + 1e-9 >= minT,
+                    direction = CheckDirection.MINIMUM
+                )
+            )
+        } else emptyList()
 
         val safetyChecks = listOf(
             DesignSafetyCheck("Soil Bearing", res.soilPressure, soil, "kPa", res.soilPressure <= soil),
             DesignSafetyCheck("Punching Shear", res.punchingShearCheck.appliedShear, res.punchingShearCheck.shearCapacity, if (code == DesignCode.ACI) "kN" else "MPa", res.punchingShearCheck.isSafe),
             DesignSafetyCheck("Flexure Steel", res.reinforcement.astProvided, res.reinforcement.astRequired, "mm²", res.reinforcement.isSafe, direction = CheckDirection.MINIMUM)
-        )
+        ) + minThicknessRow
 
         val ref = if (domainCode == DesignCode.ECP) "ECP 203-2025 (footing: Eq 4-29 shear, Eq 4-44/4-46 punching on net force, Table 4-1 K limit; plan size and bearing not compared)" else codeNoteRef(domainCode)
         val pService: Double = ps
