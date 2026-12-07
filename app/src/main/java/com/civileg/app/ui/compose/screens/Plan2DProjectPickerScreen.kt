@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.screens
 
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -48,7 +49,7 @@ fun Plan2DProjectPickerScreen(
         }
     ) { padding ->
         Column(
-            Modifier.padding(padding).fillMaxSize().padding(12.dp),
+            Modifier.padding(padding).fillMaxSize().padding(12.dp).testTag("plan2d_picker"),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(stringResource(R.string.plan2d_pick_hint), style = MaterialTheme.typography.bodySmall)
