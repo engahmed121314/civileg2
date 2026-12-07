@@ -2831,8 +2831,8 @@
     <string name="chk_st_waist_a10" formatted="false">سمك البلاطة المائلة ≥ a/10 (معادلة 6-6a، حد أدنى للبلاطة الكابولية، بالقياس)</string>
     <string name="chk_st_defl" formatted="false">الترخيم (جدول 4-10، حد النسبة Ln/t)</string>
     <string name="chk_st_comfort" formatted="false">2R + G (الراحة)</string>
-    <string name="chk_st_riser" formatted="false">ارتفاع القائمة ≤ 180 مم</string>
-    <string name="chk_st_going" formatted="false">عرض النائمة ≥ 250 مم</string>
+    <string name="chk_st_riser" formatted="false">حد ارتفاع القائمة</string>
+    <string name="chk_st_going" formatted="false">حد عرض النائمة</string>
     <string name="chk_st_flag_prefix" formatted="false">فرضية/نموذج:</string>
     <string name="st_safety_checks" formatted="false">فحوصات الأمان</string>
     <string name="bx_net_flight" formatted="false">حديد الدرجة الصافي فقط</string>
