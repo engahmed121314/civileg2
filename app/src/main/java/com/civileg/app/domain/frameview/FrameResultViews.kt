@@ -55,7 +55,9 @@ data class FrameUtilisationRow(
     val memberId: Int,
     val utilisation: Double,
     val safe: Boolean,
-    val basis: String
+    val basis: String,
+    /** True when the row's forces came from the load envelope, false when from the base solve. */
+    val fromEnvelope: Boolean = false
 )
 
 /**
@@ -194,11 +196,12 @@ object FrameResultViews {
             val col = cr.column
             if (col != null) {
                 if (!col.assessed) {
-                    rows += FrameUtilisationRow(cr.memberId, Double.NaN, false, "no verdict: ${col.reason}")
+                    rows += FrameUtilisationRow(cr.memberId, Double.NaN, false, "no verdict: ${col.reason}", cr.forcesFromEnvelope)
                 } else {
                     rows += FrameUtilisationRow(
                         cr.memberId, col.pmUtilization, col.isSafe,
-                        "P-M ${col.axialKn} kN / ${col.momentKnM} kN.m at ${col.governingCombination} end ${col.governingEnd}"
+                        "P-M ${col.axialKn} kN / ${col.momentKnM} kN.m at ${col.governingCombination} end ${col.governingEnd}",
+                        cr.forcesFromEnvelope
                     )
                 }
             } else {
@@ -206,14 +209,16 @@ object FrameResultViews {
                     cr.memberId,
                     maxOf(cr.momentUtilization, cr.shearUtilization),
                     cr.isSafe,
-                    "flexure ${cr.momentUtilization} / shear ${cr.shearUtilization}"
+                    "flexure ${cr.momentUtilization} / shear ${cr.shearUtilization}",
+                    cr.forcesFromEnvelope
                 )
             }
         }
         for (sr in result.steelDesignResults) {
             rows += FrameUtilisationRow(
                 sr.memberId, sr.combinedUtilization, sr.isSafe,
-                "flexure ${sr.flexuralUtilization} / shear ${sr.shearUtilization} / combined ${sr.combinedUtilization}"
+                "flexure ${sr.flexuralUtilization} / shear ${sr.shearUtilization} / combined ${sr.combinedUtilization}",
+                sr.forcesFromEnvelope
             )
         }
         if (rows.isEmpty()) {

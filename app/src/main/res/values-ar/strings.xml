@@ -1147,6 +1147,9 @@
     <string name="frame_result_no_scale">لا يوجد مدى محسوب لهذا العرض</string>
     <string name="frame_result_span_format">%1$s × %2$s م</string>
     <string name="frame_result_check_title">التحقق — حكم المحرك لكل عضو</string>
+    <string name="frame_result_check_source_envelope">مقروءة من مغلف الأحمال. كل سطر يذكر التوفيق الحاكم له.</string>
+    <string name="frame_result_check_source_base">مقروءة من الحل الأساسي: لم يُطبَّق توفيق أحمال على هذه القوى.</string>
+    <string name="frame_result_check_source_mixed">مختلطة: بعض السطور من مغلف الأحمال وبعضها من الحل الأساسي، وكل سطر يوضح ذلك.</string>
     <string name="frame_result_col_member">العضو</string>
     <string name="frame_result_col_node">العقدة</string>
     <string name="frame_result_col_utilisation">نسبة الاستغلال</string>

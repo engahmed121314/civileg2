@@ -119,6 +119,21 @@ fun FrameCheckTable(view: FrameResultView, modifier: Modifier = Modifier) {
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold
             )
+            // The diagrams are the solve's own forces; these rows are read from the load envelope, and each row names the
+            // combination that governed it. Saying which is which is the whole point of the line.
+            // Where the numbers came from, stated per table rather than assumed: envelope, base solve, or a mix.
+            val fromEnvelope = view.utilisations.count { it.fromEnvelope }
+            val sourceLine = when {
+                view.utilisations.isEmpty() -> R.string.frame_result_check_source_base
+                fromEnvelope == view.utilisations.size -> R.string.frame_result_check_source_envelope
+                fromEnvelope == 0 -> R.string.frame_result_check_source_base
+                else -> R.string.frame_result_check_source_mixed
+            }
+            Text(
+                text = context.getString(sourceLine),
+                fontSize = 9.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             Text(
                 text = if (view.combination.isBlank()) {
                     context.getString(R.string.frame_result_base_solve)

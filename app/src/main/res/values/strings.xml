@@ -1157,6 +1157,9 @@
     <string name="frame_result_no_scale">no computed range for this view</string>
     <string name="frame_result_span_format">%1$s x %2$s m</string>
     <string name="frame_result_check_title">CHECK — engine verdict per member</string>
+    <string name="frame_result_check_source_envelope">Read from the load envelope. Each row names the combination that governed it.</string>
+    <string name="frame_result_check_source_base">Read from the base solve: no load combination was applied to these forces.</string>
+    <string name="frame_result_check_source_mixed">Mixed: some rows read the load envelope, some the base solve. Each row says which.</string>
     <string name="frame_result_col_member">Member</string>
     <string name="frame_result_col_node">Node</string>
     <string name="frame_result_col_utilisation">Utilisation</string>
