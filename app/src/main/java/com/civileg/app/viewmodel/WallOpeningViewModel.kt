@@ -45,7 +45,8 @@ class WallOpeningViewModel @Inject constructor(
         code: DesignCode,
         openingOffsetFromLeftMm: Double? = null,
         coverMm: Double = 25.0,
-        loadBasisConfirmed: Boolean = false
+        loadBasisConfirmed: Boolean = false,
+        stressState: WallOpeningDesign.WallStressState = WallOpeningDesign.WallStressState.UNSTATED
     ) {
         lastCode = code
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.Default) {
@@ -64,7 +65,8 @@ class WallOpeningViewModel @Inject constructor(
                     loadAboveOpeningKNm = loadAboveOpeningKNm,
                     openingOffsetFromLeftMm = openingOffsetFromLeftMm,
                     coverMm = coverMm,
-                    loadBasisConfirmed = loadBasisConfirmed
+                    loadBasisConfirmed = loadBasisConfirmed,
+                    stressState = stressState
                 )
                 val res = design.design(inputs)
                 _result.postValue(res)
