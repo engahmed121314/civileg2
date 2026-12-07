@@ -2305,6 +2305,10 @@
     <string name="qc_reports_all_categories">كل الفئات</string>
     <string name="qc_reports_status">الحالة</string>
     <string name="qc_reports_all_statuses">كل الحالات</string>
+    <string name="qc_reports_no_result_only">بانتظار النتيجة</string>
+    <string name="qc_reports_awaiting_result">بانتظار النتيجة</string>
+    <string name="qc_reports_status_no_result">مستورد · بانتظار النتيجة</string>
+    <string name="qc_reports_no_result_reason">هذا السجل مستورد بدون نتيجة. لم يتم تشغيل أي فحص له بعد، لذلك ليس ناجحاً ولا فاشلاً.</string>
     <string name="qc_reports_passed_only">ناجح فقط</string>
     <string name="qc_reports_failed_only">فاشل فقط</string>
     <string name="qc_reports_export_csv">تصدير CSV</string>

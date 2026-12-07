@@ -529,6 +529,22 @@ object Migrations {
     }
 
     /**
+     * 17 -> 18: `quality_records` gains a `status` column.
+     *
+     * Before this, the table could only say passed or failed, so a record imported without a
+     * result was stored as a failure. Existing rows keep the meaning they already have:
+     * `passed = 1` becomes 'passed' and `passed = 0` becomes 'failed'. No existing row is
+     * turned into 'no_result', because every one of them was written by a check that ran.
+     */
+    val MIGRATION_17_18: Migration = object : Migration(17, 18) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE quality_records ADD COLUMN status TEXT NOT NULL DEFAULT 'no_result'")
+            db.execSQL("UPDATE quality_records SET status = CASE WHEN passed = 1 THEN 'passed' ELSE 'failed' END")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_quality_records_status ON quality_records(status)")
+        }
+    }
+
+    /**
      * Helper to create a no-op migration between consecutive versions.
      * Use only when no schema changes occurred between versions.
      */
