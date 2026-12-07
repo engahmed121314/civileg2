@@ -68,7 +68,13 @@ class CalculatorEngine @Inject constructor(
             // One end fixed and one end hinged is continuous at one end only, which Table 9.3.1.1
             // gives its own row for. It used to fall into the simply supported row below.
             FIXED_HINGED -> SupportCondition.ONE_END_CONTINUOUS
-            else -> SupportCondition.SIMPLY_SUPPORTED
+            // Fixed at both ends is continuous at both ends, and every deflection table gives that its own
+            // row: ECP 203-2025 Table 4-10 prints 16 for a stiff beam where it prints 12
+            // for a simply supported one, and SBC 304 and ACI 318 Table 9.3.1.1 print the same shape of row.
+            // It used to fall through to the simply supported row below, so a beam the user declared fixed
+            // at both ends was checked as a beam simply supported at both ends.
+            FIXED_FIXED -> SupportCondition.CONTINUOUS
+            HINGED_HINGED, ROLLER_HINGED -> SupportCondition.SIMPLY_SUPPORTED
         }
     }
 
