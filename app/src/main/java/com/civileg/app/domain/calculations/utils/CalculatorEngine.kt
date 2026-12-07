@@ -3022,6 +3022,31 @@ class CalculatorEngine @Inject constructor(
         val totalLengthY = numBarsY * widthM
         val steelWeight = (totalLengthX + totalLengthY) * barAreaSingle * 7850.0 / 1e6
         val cost = 0.0  // not priced: no verified unit rates; a cost exists only from user-entered prices
+        // ECP 203-2025 6-7-1-5: an isolated footing is not less than 300 mm AND not less than the
+        // smaller column dimension. The engine has already raised the requested depth to that minimum
+        // (ECPFooting -> ECP2025FootingRules.sizedThickness), so this row is not where the rule is applied: it is where the
+        // page says WHICH of the two bounds set the thickness, so a 300 is never read as a chosen value, and the placed
+        // thickness is checked against that minimum here.
+        val minThicknessRow = if (code == DesignCode.ECP) {
+            val smallerColumn = min(colB, colT)
+            val minT = com.civileg.app.domain.calculations.ecp.ECP2025FootingRules.minThickness(smallerColumn)
+            listOf(
+                DesignSafetyCheck(
+                    if (smallerColumn > com.civileg.app.domain.calculations.ecp.ECP2025FootingRules.MIN_THICKNESS_MM)
+                        "Minimum Thickness - smaller column dimension"
+                    else "Minimum Thickness - 300 mm floor",
+                    res.requiredThickness, minT, "mm",
+                    res.requiredThickness + 1e-9 >= minT,
+                    direction = CheckDirection.MINIMUM,
+                    // The Reason cell of a row that ran prints this, so the row states the comparison it made and the
+                    // bound behind the number. No page number: a page number in a string is a claim nobody re-checks.
+                    basis = if (smallerColumn > com.civileg.app.domain.calculations.ecp.ECP2025FootingRules.MIN_THICKNESS_MM)
+                        "Placed thickness ${"%.0f".format(res.requiredThickness)} mm against the ${"%.0f".format(minT)} mm set by the smaller column dimension (ECP 203 6-7-1 item 5)"
+                    else
+                        "Placed thickness ${"%.0f".format(res.requiredThickness)} mm against the ${"%.0f".format(minT)} mm floor (ECP 203 6-7-1 item 5)"
+                )
+            )
+        } else emptyList()
 
         val safetyChecks = listOf(
             DesignSafetyCheck("Soil Bearing", res.soilPressure, soil, "kPa", res.soilPressure <= soil,
@@ -3038,7 +3063,7 @@ class CalculatorEngine @Inject constructor(
                     "Applied ${"%.2f".format(res.punchingShearCheck.appliedShear)} against capacity ${"%.2f".format(res.punchingShearCheck.shearCapacity)} ${if (code == DesignCode.ACI) "kN" else "MPa"}"),
             DesignSafetyCheck("Flexure Steel", res.reinforcement.astProvided, res.reinforcement.astRequired, "mm²", res.reinforcement.isSafe, direction = CheckDirection.MINIMUM,
                 basis = "Provided steel ${"%.2f".format(res.reinforcement.astProvided)} mm² against required ${"%.2f".format(res.reinforcement.astRequired)} mm²")
-        )
+        ) + minThicknessRow
 
         // Per-step references. An ECP footing used to stamp one string on all five steps, so the plan-area step
         // cited the shear equation and the bearing step cited the K limit. Now each step carries only what it
