@@ -23,7 +23,7 @@ import kotlin.math.min
  * Shear: 22.5.6.1 for the short span at the face, wu lx/2 (as the solid slab page). Spacing at most min(2h, 450) (8.7.2.2).
  */
 internal object SBCTwoWaySlab {
-    fun design(slab: SlabType.TwoWay, fc: Double, fy: Double, dead: Double, live: Double, combo: LoadCombination, cover: Double): AdvancedSlabResult {
+    fun design(slab: SlabType.TwoWay, fc: Double, fy: Double, dead: Double, live: Double, combo: LoadCombination, cover: Double, specialInspection: Boolean = false): AdvancedSlabResult {
         InputGuard.positive("f'c", fc)
         InputGuard.positive("fy", fy)
         InputGuard.positive("thickness", slab.thickness)
@@ -61,7 +61,7 @@ internal object SBCTwoWaySlab {
         }
 
         val h = slab.thickness
-        val ld = SBCSlabCommon.loads(dead, live, combo)
+        val ld = SBCSlabCommon.loads(dead, live, combo, specialInspection)
         val wu = ld.wu
         val maxS = SbcSolidSlab.maxSpacingTwoWay(h)
         val simple = edge == EdgeCondition.SIMPLY_SUPPORTED
@@ -146,7 +146,7 @@ internal object SBCTwoWaySlab {
         val shortWidth = if (simple) ly else wcs
         val deflection = DeflectionCheckResult(
             isSafe = true,
-            message = "NOT ASSESSED, deflection calculation (8.3.2) required: Table 8.3.1.2 needs the beam stiffness ratio, which is not entered",
+            message = "Deflection was not checked; 8.3.2 requires a calculation. Table 8.3.1.2 needs the beam stiffness ratio, which is not entered",
             recommendation = "Calculate the deflection per 24.2"
         )
         return AdvancedSlabResult(

@@ -235,7 +235,7 @@ class TankViewModel @Inject constructor(
                     "Wall Reinforcement" to res.wallReinforcement.barString,
                     "Wall Horizontal Steel (each face)" to res.wallHorizontalBar.barString,
                     "Base Reinforcement" to res.baseReinforcement.barString,
-                    "Status" to res.safetyCheck,
+                    "Status" to tankStatusText(res),
                     "Utilization" to String.format("%.2f", res.utilizationRatio),
                     "Concrete Volume" to "${String.format("%.3f", res.concreteVolume)} m³",
                     "Steel (indicative ratio, not designed bars)" to "${String.format("%.1f", res.steelWeight)} kg"
@@ -299,4 +299,22 @@ class TankViewModel @Inject constructor(
             }
         }
     }
+}
+
+/**
+ * The tank status as a reader sees it.
+ *
+ * The result's own [CalculatorEngine.TankResult.safetyCheck] is a persisted token (SAFE / UNSAFE / NOT ASSESSED,
+ * stored under "verdict" and read back by Design.tankAssessment), so it is not printed. An incomplete assessment
+ * reads INCOMPLETE with how many checks did not run and which ones: a reader can close a named gap, and cannot act
+ * on being told a status word.
+ */
+private fun tankStatusText(res: CalculatorEngine.TankResult): String {
+    if (!res.isSafe) return "UNSAFE"
+    val didNotRun = res.safetyChecks.filter { it.notAssessed }
+    if (res.codeAcceptanceComplete && didNotRun.isEmpty()) return "SAFE"
+    if (didNotRun.isEmpty()) return "INCOMPLETE: the assessment is not complete; no listed check failed"
+    val total = res.safetyChecks.size
+    val plural = if (didNotRun.size == 1) "check did not run" else "checks did not run"
+    return "INCOMPLETE: ${didNotRun.size} of $total $plural (" + didNotRun.joinToString(", ") { it.name } + ")"
 }

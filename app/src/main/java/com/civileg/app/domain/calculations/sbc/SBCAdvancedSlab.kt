@@ -35,8 +35,12 @@ class SBCAdvancedSlab {
         // SBC 304-8.4: Minimum reinforcement ratio (equals ACI 7.6.1.1)
         private const val MIN_REIN_RATIO = 0.0018
 
+        /** Said on every result: the typed strength is f'c under SBC and fcu under ECP. */
+        private const val STRENGTH_BASIS_NOTICE =
+            "قوة الخرسانة: الرقم المدخل يُقرأ كقوة أسطوانية f'c كما هو في الكود السعودي، وكقوة مكعبة fcu في الكود المصري — تغيير الكود يعيد تفسير نفس الرقم / " +
+                "Concrete strength: the entered number is read as the cylinder strength f'c as entered under SBC, and as the cube strength fcu under ECP - switching the code reinterprets the same number"
+
         // SBC 304 Material Conversion: f'c = 0.67 x fcu / gamma_c
-        private const val FCU_TO_FC_PRIME_FACTOR = 0.8  // SBC 304 follows ACI 318: f'c = 0.8 x fcu
         private const val GAMMA_C = 1.5
 
         // SBC 304 Cover requirements (mm) — البند 8.2, Table 8.2
@@ -112,7 +116,15 @@ class SBCAdvancedSlab {
         inventory: RebarInventory? = null,
         loadCombination: LoadCombination = LoadCombination.DEAD_LIVE,
         isCorrosiveEnvironment: Boolean = false,
-        hotClimateDeflectionFactor: Double = DEFAULT_HOT_CLIMATE_DEFLECTION_FACTOR
+        hotClimateDeflectionFactor: Double = DEFAULT_HOT_CLIMATE_DEFLECTION_FACTOR,
+        /**
+         * SBC 304 Table 5.3.1 note 1 to Eq 5.3.1b: use 1.2D + 1.6L instead of 1.4D + 1.7L. Off by default,
+         * because the note applies only when a special inspection professional is employed and approved by
+         * the authority having jurisdiction, and nothing on the page records that. Turning it on prints the
+         * note and its condition with the load row. No screen offers it, by design: the app cannot verify that
+         * fact about the project, and a UI for it would have to record who approved it, not a tick box.
+         */
+        specialInspection: Boolean = false
     ): AdvancedSlabResult {
         InputGuard.positive("hotClimateDeflectionFactor", hotClimateDeflectionFactor)
         InputGuard.positive("fcu", fcu)
@@ -121,24 +133,40 @@ class SBCAdvancedSlab {
         InputGuard.nonNegative("liveLoad", liveLoad)
         InputGuard.notNull("slabType", slabType)
 
-        val totalLoad = (deadLoad + liveLoad) * loadCombination.getFactorForCode(DesignCode.SBC)
+        // SBC 304 Table 5.3.1 per load, not one averaged factor: (dead + live) x 1.55 was neither Eq 5.3.1a
+        // nor 5.3.1b, it was over on a dead-heavy slab and under on a live-heavy one, because the right
+        // combined factor depends on the D/L ratio. The same row the six kinds print is prepended to the notes.
+        val ld = SBCSlabCommon.loads(deadLoad, liveLoad, loadCombination, specialInspection)
+        val totalLoad = ld.wu
         val exposure = if (isCorrosiveEnvironment) ExposureClass.COASTAL else ExposureClass.NORMAL
 
         val defaultSupports = SlabSupportConditions(EdgeCondition.SIMPLY_SUPPORTED, EdgeCondition.SIMPLY_SUPPORTED, EdgeCondition.SIMPLY_SUPPORTED, EdgeCondition.SIMPLY_SUPPORTED)
 
         return when (slabType) {
-            is SlabType.FlatPlate -> designFlatPlate(fcu, fy, slabType.thickness, slabType.panelLength * 1000.0, slabType.panelWidth * 1000.0, slabType.columnSize, totalLoad, exposure, hotClimateDeflectionFactor = hotClimateDeflectionFactor)
-            is SlabType.FlatSlab -> designFlatSlabWithDropPanels(fcu, fy, slabType.thickness, slabType.dropPanelThickness, slabType.dropPanelSize, slabType.panelLength * 1000.0, slabType.panelWidth * 1000.0, slabType.columnSize, totalLoad, exposure)
-            is SlabType.Hordi -> designOneWayHordiSlab(fcu, fy, slabType.totalThickness, slabType.ribWidth, slabType.ribSpacing, slabType.blockWidth, slabType.blockHeight, slabType.span * 1000.0, slabType.supportConditions, totalLoad, exposure, hotClimateDeflectionFactor = hotClimateDeflectionFactor)
+            is SlabType.FlatPlate -> designFlatPlate(fcu, fy, slabType.thickness, slabType.panelLength * 1000.0, slabType.panelWidth * 1000.0, slabType.columnSize, totalLoad, exposure, hotClimateDeflectionFactor = hotClimateDeflectionFactor).withLoadRow(ld.text).withStrengthNotice()
+            is SlabType.FlatSlab -> designFlatSlabWithDropPanels(fcu, fy, slabType.thickness, slabType.dropPanelThickness, slabType.dropPanelSize, slabType.panelLength * 1000.0, slabType.panelWidth * 1000.0, slabType.columnSize, totalLoad, exposure).withLoadRow(ld.text).withStrengthNotice()
+            is SlabType.Hordi -> designOneWayHordiSlab(fcu, fy, slabType.totalThickness, slabType.ribWidth, slabType.ribSpacing, slabType.blockWidth, slabType.blockHeight, slabType.span * 1000.0, slabType.supportConditions, totalLoad, exposure, hotClimateDeflectionFactor = hotClimateDeflectionFactor).withLoadRow(ld.text).withStrengthNotice()
             is SlabType.Waffle -> com.civileg.app.domain.calculations.base.SBCWaffleReview.advanced(slabType, fcu, fy, false)
-            is SlabType.Solid -> SBCSolidSlabKind.design(slabType, fcu, fy, deadLoad, liveLoad, loadCombination, exposure.cover)
+            is SlabType.Solid -> SBCSolidSlabKind.design(slabType, fcu, fy, deadLoad, liveLoad, loadCombination, exposure.cover, specialInspection).withStrengthNotice()
             // One-way: the engine reads only the entered inputs. fcu is the f'c cylinder strength for this kind (no cube conversion), as on the solid slab page.
-            is SlabType.OneWay -> SBCOneWaySlab.design(slabType, fcu, fy, deadLoad, liveLoad, loadCombination, exposure.cover)
-            is SlabType.TwoWay -> SBCTwoWaySlab.design(slabType, fcu, fy, deadLoad, liveLoad, loadCombination, exposure.cover)
-            is SlabType.PostTensioned -> SBCPostTensionedSlab.design(slabType, fcu, fy, deadLoad, liveLoad, loadCombination, exposure.cover)
-            is SlabType.Precast -> SBCPrecastSlab.design(slabType, fcu, fy, deadLoad, liveLoad, loadCombination, exposure.cover)
+            is SlabType.OneWay -> SBCOneWaySlab.design(slabType, fcu, fy, deadLoad, liveLoad, loadCombination, exposure.cover, specialInspection).withStrengthNotice()
+            is SlabType.TwoWay -> SBCTwoWaySlab.design(slabType, fcu, fy, deadLoad, liveLoad, loadCombination, exposure.cover, specialInspection).withStrengthNotice()
+            is SlabType.PostTensioned -> SBCPostTensionedSlab.design(slabType, fcu, fy, deadLoad, liveLoad, loadCombination, exposure.cover, specialInspection).withStrengthNotice()
+            is SlabType.Precast -> SBCPrecastSlab.design(slabType, fcu, fy, deadLoad, liveLoad, loadCombination, exposure.cover, specialInspection).withStrengthNotice()
         }
     }
+
+    /** The factored-load row, first in the notes: the same sentence the six kinds print. */
+    private fun AdvancedSlabResult.withLoadRow(row: String): AdvancedSlabResult =
+        copy(codeNotes = listOf(row) + codeNotes)
+
+    /**
+     * The strength-basis notice, first in the notes: the same field is read as the cylinder strength f'c
+     * under SBC and as the cube strength fcu under ECP, so switching the code reinterprets the number the
+     * user already typed. Said on every SBC slab result, because nothing else on the page says it.
+     */
+    private fun AdvancedSlabResult.withStrengthNotice(): AdvancedSlabResult =
+        copy(codeNotes = listOf(STRENGTH_BASIS_NOTICE) + codeNotes)
 
     /**
      * Cantilever slab kind of the advanced page (there is no SlabType for it, so it has its own entry point). fcu is the f'c cylinder strength as entered.
@@ -148,10 +176,11 @@ class SBCAdvancedSlab {
         thickness: Double, cantileverLength: Double, backSpan: Double, width: Double,
         fcu: Double, fy: Double, deadLoad: Double, liveLoad: Double,
         loadCombination: LoadCombination = LoadCombination.DEAD_LIVE,
-        isCorrosiveEnvironment: Boolean = false
+        isCorrosiveEnvironment: Boolean = false,
+        specialInspection: Boolean = false
     ): AdvancedSlabResult {
         val exposure = if (isCorrosiveEnvironment) ExposureClass.COASTAL else ExposureClass.NORMAL
-        return SBCCantileverSlab.design(thickness, cantileverLength, backSpan, width, fcu, fy, deadLoad, liveLoad, loadCombination, exposure.cover)
+        return SBCCantileverSlab.design(thickness, cantileverLength, backSpan, width, fcu, fy, deadLoad, liveLoad, loadCombination, exposure.cover, specialInspection).withStrengthNotice()
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -201,8 +230,11 @@ class SBCAdvancedSlab {
         codeNotes.add("Reference: SBC 304 §8.10, Table 8.10.2.2")
 
         // SBC material conversion
-        val fcPrime = FCU_TO_FC_PRIME_FACTOR * fcu
-        codeNotes.add(String.format("fcu=%.0f MPa → fc'=%.1f MPa (SBC: 0.8×fcu)", fcu, fcPrime))
+        // The five SBC kinds this engine designs are labelled "f'c cylinder (MPa), entered directly" on the
+        // page, so the typed number IS f'c: multiplying it by 0.8 designed 24 MPa concrete for a user who
+        // typed 30 and told the sheet nothing. SBC 304 takes f'c as entered here; there is no cube conversion.
+        val fcPrime = fcu
+        codeNotes.add(String.format("fc' = %.0f MPa (the cylinder strength entered on this page; SBC takes it as entered, no cube conversion)", fcPrime))
 
         val cover = exposure.cover
         val effectiveDepth = slabThickness - cover - 8.0  // cover + bar radius (estimated)
@@ -410,8 +442,11 @@ class SBCAdvancedSlab {
         codeNotes.add("SBC 304: Flat Slab with Drop Panels")
         codeNotes.add("Reference: SBC 304 §8.10, §8.6")
 
-        val fcPrime = FCU_TO_FC_PRIME_FACTOR * fcu
-        codeNotes.add(String.format("fcu=%.0f MPa → fc'=%.1f MPa (SBC conversion)", fcu, fcPrime))
+        // The five SBC kinds this engine designs are labelled "f'c cylinder (MPa), entered directly" on the
+        // page, so the typed number IS f'c: multiplying it by 0.8 designed 24 MPa concrete for a user who
+        // typed 30 and told the sheet nothing. SBC 304 takes f'c as entered here; there is no cube conversion.
+        val fcPrime = fcu
+        codeNotes.add(String.format("fc' = %.0f MPa (the cylinder strength entered on this page; SBC takes it as entered, no cube conversion)", fcPrime))
 
         // SBC 304: Drop panel must extend at least 1/6 span each direction
         val lx = min(panelLength, panelWidth) / 1000.0
@@ -597,8 +632,11 @@ class SBCAdvancedSlab {
         codeNotes.add("SBC 304: One-Way Hordi/Ribbed Slab")
         codeNotes.add("Reference: SBC 304 §8.12")
 
-        val fcPrime = FCU_TO_FC_PRIME_FACTOR * fcu
-        codeNotes.add(String.format("fcu=%.0f MPa → fc'=%.1f MPa (SBC conversion)", fcu, fcPrime))
+        // The five SBC kinds this engine designs are labelled "f'c cylinder (MPa), entered directly" on the
+        // page, so the typed number IS f'c: multiplying it by 0.8 designed 24 MPa concrete for a user who
+        // typed 30 and told the sheet nothing. SBC 304 takes f'c as entered here; there is no cube conversion.
+        val fcPrime = fcu
+        codeNotes.add(String.format("fc' = %.0f MPa (the cylinder strength entered on this page; SBC takes it as entered, no cube conversion)", fcPrime))
 
         // SBC 304 §8.12: Validate rib dimensions
         if (ribWidth < RIB_MIN_WIDTH) {
@@ -608,8 +646,11 @@ class SBCAdvancedSlab {
             warnings.add(String.format("SBC 304 §8.12.1: Rib spacing %.0f mm > maximum %.0f mm", ribSpacing, RIB_MAX_SPACING))
         }
 
-        val ribDepth = totalThickness - blockHeight
-        val clearRibDepth = totalThickness - TOPPING_MIN_THICKNESS
+        // The rib web is the depth the block occupies; the topping is what sits above it. This read
+        // totalThickness - blockHeight, the topping depth, so a 270 mm slab with 200 mm blocks designed a
+        // 70 mm rib. ECPAdvancedSlab and ACIAdvancedSlab take the same section the other way round
+        // (topping = t - blockHeight, web = blockHeight).
+        val ribDepth = blockHeight
         if (ribDepth > 3.5 * ribWidth) {
             warnings.add(String.format("SBC 304 §8.12.2: Rib depth/h (%.1f) > 3.5 — design as beam", ribDepth / ribWidth))
         }
@@ -623,10 +664,7 @@ class SBCAdvancedSlab {
         codeNotes.add(String.format("Rib: %.0f×%.0f mm, spacing: %.0f mm c/c", ribWidth, ribDepth, ribSpacing))
         codeNotes.add(String.format("Topping: %.0f mm, Block: %.0f×%.0f mm", toppingThickness, blockWidth, blockHeight))
 
-        // Effective depth for rib (main reinforcement)
         val cover = exposure.cover
-        val effectiveDepthRib = ribDepth - cover - 10.0  // cover + half bar (estimated ~10mm for d~25)
-        val effectiveDepthTopping = toppingThickness - 20.0 - 6.0  // top bars in topping
 
         // Self-weight of ribbed slab (per m²)
         val ribAreaPerMeter = ribWidth * ribDepth * 1000.0 / ribSpacing  // mm²/m of rib concrete
@@ -643,54 +681,74 @@ class SBCAdvancedSlab {
         val spanM = span / 1000.0
         val loadPerMeter = totalLoad * ribSpacing / 1000.0  // kN/m per rib
         val supportType = determineSupportType(supportConditions)
-        val coefficients = ribCoefficients(supportType) ?: throw oneEndContinuousRefusal()
+        val coefficients = ribCoefficients(supportType)
         val Mu = coefficients.moment * loadPerMeter * spanM * spanM  // kN.m per rib
 
         codeNotes.add(String.format("Mu = %.1f kN.m per rib (w=%.1f kN/m, L=%.1f m)", Mu, loadPerMeter, spanM))
 
-        // Flexure design for rib (treated as T-beam)
+        // Flexure design for rib (treated as T-beam). The effective depth follows the bar this design
+        // selects, not an assumed half bar: the section is designed with the smallest market bar first, the
+        // requirement that produces selects the bar, and the section is designed once more at that bar's own
+        // depth. One repeat, and if the repeat still asks for more steel than the bar carries, the next bar up
+        // is taken and the section designed once at its depth; the note says when that happened, so the page
+        // never claims a depth the design did not use.
         val bw = ribWidth  // mm
         val bf = ribSpacing  // mm (flange width = rib spacing)
         val hf = toppingThickness  // mm (flange depth = topping)
-        val d = effectiveDepthRib
-
-        // Check if neutral axis is in flange: Mu < 0.85*fc'*bf*hf*(d-hf/2)
-        val flangeMomentCapacity = 0.85 * fcPrime * bf * hf * (d - hf / 2.0) / 1e6
-        val isInFlange = Mu <= flangeMomentCapacity
-
-        val asRequired: Double
-        if (isInFlange) {
-            // Design as rectangular section with b = bf
-            asRequired = calculateRequiredAs(fcPrime, fy, Mu * 1e6, bf, d)
-        } else {
-            // T-beam design: flange contribution + web contribution
-            val MuFlange = 0.85 * fcPrime * (bf - bw) * hf * (d - hf / 2.0) / 1e6  // kN.m
-            val MuWeb = Mu - MuFlange  // remaining moment for web
-            val asWeb = calculateRequiredAs(fcPrime, fy, MuWeb * 1e6, bw, d)
-            val asFlange = 0.85 * fcPrime * (bf - bw) * hf / fy  // kN to mm²
-            asRequired = asFlange + asWeb
-        }
-
-        codeNotes.add(String.format("NA in %s: As_req = %.0f mm² per rib", 
-            if (isInFlange) "flange" else "web", asRequired))
-
-        // Minimum reinforcement per rib (SBC 304-8.12)
         val ribConcreteArea = ribWidth * ribDepth
         val asMinPerRib = max(MIN_REIN_RATIO * ribConcreteArea, 2.0 * PI * 10.0 * 10.0 / 4.0)
-        val asRequiredPerRib = max(asRequired, asMinPerRib)
+        fun barArea(dia: Double) = PI * dia * dia / 4.0
+
+        fun sectionAt(barDia: Double): RibSection {
+            val depth = ribDepth - cover - barDia / 2.0
+            // Check if neutral axis is in flange: Mu < 0.85*fc'*bf*hf*(d-hf/2)
+            val flangeMomentCapacity = 0.85 * fcPrime * bf * hf * (depth - hf / 2.0) / 1e6
+            val inFlange = Mu <= flangeMomentCapacity
+            val asReq = if (inFlange) {
+                // Design as rectangular section with b = bf
+                calculateRequiredAs(fcPrime, fy, Mu * 1e6, bf, depth)
+            } else {
+                // T-beam design: flange contribution + web contribution
+                val muFlange = 0.85 * fcPrime * (bf - bw) * hf * (depth - hf / 2.0) / 1e6  // kN.m
+                val muWeb = Mu - muFlange  // remaining moment for web
+                val asWeb = calculateRequiredAs(fcPrime, fy, muWeb * 1e6, bw, depth)
+                val asFlange = 0.85 * fcPrime * (bf - bw) * hf / fy  // kN to mm²
+                asFlange + asWeb
+            }
+            return RibSection(depth, inFlange, asReq, max(asReq, asMinPerRib))
+        }
 
         // One bar per rib, which is what the layout below draws: the smallest market diameter whose own
         // area covers the rib requirement. selectSaudiBar is not used here, because it answers a per-metre
         // question (one bar over its own spacing) and a rib quantity is per rib, not per metre.
-        val ribBarDia = SAUDI_BAR_DIAMETERS.firstOrNull { PI * it * it / 4.0 >= asRequiredPerRib }
-        if (ribBarDia == null) {
-            val biggest = SAUDI_BAR_DIAMETERS.last()
+        val smallestBar = SAUDI_BAR_DIAMETERS.first()
+        val biggestBar = SAUDI_BAR_DIAMETERS.last()
+        val firstPass = sectionAt(smallestBar)
+        var ribBarDiameter = SAUDI_BAR_DIAMETERS.firstOrNull { barArea(it) >= firstPass.asRequiredPerRib } ?: biggestBar
+        var finalPass = if (ribBarDiameter == smallestBar) firstPass else sectionAt(ribBarDiameter)
+        if (finalPass.asRequiredPerRib > barArea(ribBarDiameter)) {
+            // The depth that bar sets asks for more steel than the bar carries: take the next bar that covers
+            // it and design once at that depth. Reported, never iterated silently.
+            val escalated = SAUDI_BAR_DIAMETERS.firstOrNull { barArea(it) >= finalPass.asRequiredPerRib } ?: biggestBar
+            codeNotes.add(String.format(
+                "Rib depth second pass: Φ%.0f mm at its own depth asked for %.0f mm², so Φ%.0f mm is adopted and the section redesigned at its depth",
+                ribBarDiameter, finalPass.asRequiredPerRib, escalated))
+            ribBarDiameter = escalated
+            finalPass = sectionAt(ribBarDiameter)
+        }
+        if (firstPass.asRequiredPerRib > barArea(biggestBar)) {
             warnings.add(String.format(
                 "Rib reinforcement: %.0f mm² per rib exceeds one Φ%.0f mm (%.0f mm²), and this layout draws one bar per rib",
-                asRequiredPerRib, biggest, PI * biggest * biggest / 4.0))
+                firstPass.asRequiredPerRib, biggestBar, barArea(biggestBar)))
         }
-        val ribBarDiameter = ribBarDia ?: SAUDI_BAR_DIAMETERS.last()
-        val asFinal = PI * ribBarDiameter * ribBarDiameter / 4.0
+        val d = finalPass.depth
+        val isInFlange = finalPass.inFlange
+        val asRequiredPerRib = finalPass.asRequiredPerRib
+        val asFinal = barArea(ribBarDiameter)
+        codeNotes.add(String.format("NA in %s: As_req = %.0f mm² per rib",
+            if (isInFlange) "flange" else "web", finalPass.asRequired))
+        codeNotes.add(String.format("d = %.0f - %.0f - Φ%.0f/2 = %.0f mm (the bar this design selects)",
+            ribDepth, cover, ribBarDiameter, d))
         codeNotes.add(String.format("Rib reinforcement: 1×Φ%.0f mm per rib (As = %.0f mm² per rib)",
             ribBarDiameter, asFinal))
 
@@ -710,7 +768,7 @@ class SBCAdvancedSlab {
             immediateDeflection = 0.0,
             longTermDeflection = 0.0,
             calculatedDeflection = 0.0,  // Simplified — span/thickness check used
-            allowableDeflection = spanM * 1000.0 / (if (supportType == SupportCondition.CANTILEVER) 180.0 else 250.0),
+            allowableDeflection = spanM * 1000.0 / (if (supportType == RibSupport.CANTILEVER) 180.0 else 250.0),
             isSafe = totalThickness >= minThicknessSBC,
             message = "SBC min thickness (hot-climate multiplier x%.2f, engineer's choice, not a code clause): %.0f mm"
                 .format(hotClimateDeflectionFactor, minThicknessSBC),
@@ -976,12 +1034,6 @@ class SBCAdvancedSlab {
     // ═══════════════════════════════════════════════════════════════════════
 
     /**
-     * SBC cylinder conversion: fc' = 0.67 × fcu / γc
-     * This is the KEY DIFFERENCE from ACI (which uses 0.8 × fcu)
-     */
-    private fun sbcFcPrime(fcu: Double): Double = FCU_TO_FC_PRIME_FACTOR * fcu
-
-    /**
      * Flexure section design using Rn-ρ method (SBC 304 / ACI 318)
      * Returns SlabDesignResult with bar selection from Saudi market diameters
      */
@@ -1240,41 +1292,46 @@ class SBCAdvancedSlab {
     }
 
     /**
+     * The three ribbed-slab rows this engine implements. Its own type, not the shared SupportCondition, so the
+     * table lookup below has no row for a support type this engine cannot form and needs no refusal for one.
+     */
+    private enum class RibSupport { SIMPLE, CONTINUOUS, CANTILEVER }
+
+    /**
      * Moment, shear and minimum-thickness coefficients for one ribbed span, by support type, from the
-     * SBC 304 §8.12 ribbed-slab table this engine cites. Null means the row exists in the table but this
-     * engine does not implement it, and the caller refuses once, by name.
+     * SBC 304 §8.12 ribbed-slab table this engine cites.
      */
     private data class RibSupportCoefficients(val moment: Double, val shear: Double, val thicknessDivisor: Double)
 
-    private fun ribCoefficients(supportType: SupportCondition): RibSupportCoefficients? = when (supportType) {
-        SupportCondition.SIMPLY_SUPPORTED -> RibSupportCoefficients(1.0 / 8.0, 0.5, 20.0)
-        SupportCondition.CONTINUOUS -> RibSupportCoefficients(1.0 / 10.0, 0.6, 28.0)
-        SupportCondition.CANTILEVER -> RibSupportCoefficients(1.0 / 2.0, 1.0, 8.0)
-        SupportCondition.ONE_END_CONTINUOUS -> null
-    }
-
-    /** The one refusal for the one ribbed-span row this engine does not implement. */
-    private fun oneEndContinuousRefusal() = IllegalArgumentException(
-        "one-end-continuous ribbed span: the SBC 304 §8.12 table this engine cites gives that support type " +
-            "its own moment, shear and thickness row, and only simply supported, continuous and cantilever are " +
-            "implemented. No design is issued. No page can reach this: determineSupportType maps the four edge " +
-            "conditions onto those three rows only."
+    /** One ribbed section designed at the depth of a named bar: the depth, the NA location, and the steel. */
+    private data class RibSection(
+        val depth: Double,
+        val inFlange: Boolean,
+        val asRequired: Double,
+        val asRequiredPerRib: Double
     )
 
+    private fun ribCoefficients(supportType: RibSupport): RibSupportCoefficients = when (supportType) {
+        RibSupport.SIMPLE -> RibSupportCoefficients(1.0 / 8.0, 0.5, 20.0)
+        RibSupport.CONTINUOUS -> RibSupportCoefficients(1.0 / 10.0, 0.6, 28.0)
+        RibSupport.CANTILEVER -> RibSupportCoefficients(1.0 / 2.0, 1.0, 8.0)
+    }
+
     /**
-     * Determine support type from SlabSupportConditions
+     * Determine support type from SlabSupportConditions. It can form only the three rows above: a FREE edge
+     * is a cantilever, any CONTINUOUS edge is continuous, and everything else is simply supported.
      */
-    private fun determineSupportType(conditions: SlabSupportConditions): SupportCondition {
+    private fun determineSupportType(conditions: SlabSupportConditions): RibSupport {
         return when {
             conditions.edgeA == EdgeCondition.FREE || conditions.edgeC == EdgeCondition.FREE
                     || conditions.edgeB == EdgeCondition.FREE || conditions.edgeD == EdgeCondition.FREE
-            -> SupportCondition.CANTILEVER
+            -> RibSupport.CANTILEVER
 
             conditions.edgeA == EdgeCondition.CONTINUOUS || conditions.edgeC == EdgeCondition.CONTINUOUS
                     || conditions.edgeB == EdgeCondition.CONTINUOUS || conditions.edgeD == EdgeCondition.CONTINUOUS
-            -> SupportCondition.CONTINUOUS
+            -> RibSupport.CONTINUOUS
 
-            else -> SupportCondition.SIMPLY_SUPPORTED
+            else -> RibSupport.SIMPLE
         }
     }
 

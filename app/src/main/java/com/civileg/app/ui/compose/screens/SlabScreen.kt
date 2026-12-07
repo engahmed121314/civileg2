@@ -52,6 +52,7 @@ import com.civileg.app.domain.calculations.base.SlabSupportCondition
 import com.civileg.app.domain.calculations.utils.BbsGenerator
 import com.civileg.app.domain.calculations.utils.SlabLapContext
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
+import com.civileg.app.domain.calculations.utils.DEFAULT_EXPOSURE_CLASS
 import com.civileg.app.ui.compose.components.common.BbsTableCard
 import com.civileg.app.ui.compose.components.common.BoqTableCard
 import com.civileg.app.domain.calculations.utils.BoqEstimator
@@ -100,7 +101,10 @@ fun SlabScreen(
     var priceSteel by remember { mutableStateOf("") }
     var preferredDiameter by remember { mutableStateOf("12") }
     // ECP 203-2025 Table 4-13 exposure class (1 to 4); sets the cover. Class 1 is the previous implicit assumption (20 mm).
-    var exposureClass by remember { mutableStateOf(1) }
+    // ECP 203 Table 4-13 class. 2 is the engine's documented default (the less favourable of the two classes a
+    // slab in a building can plausibly be in); the result says the class is assumed until the user picks one.
+    var exposureClass by remember { mutableStateOf(DEFAULT_EXPOSURE_CLASS) }
+    var exposureClassTouched by remember { mutableStateOf(false) }
     // User confirmation of the ECP 4-3-1-3-1 conditions for skipping the deflection check; unconfirmed leaves the deflection check out of the verdict.
     var deflectionConditionsConfirmed by remember { mutableStateOf(false) }
 
@@ -373,7 +377,7 @@ fun SlabScreen(
                                 (1..4).forEach { c ->
                                     FilterChip(
                                         selected = exposureClass == c,
-                                        onClick = { exposureClass = c; viewModel.clearResult() },
+                                        onClick = { exposureClass = c; exposureClassTouched = true; viewModel.clearResult() },
                                         label = { AppText("$c") }
                                     )
                                 }
@@ -548,7 +552,7 @@ fun SlabScreen(
                             openingLength = checked.valueOrNull("openingLength") ?: 0.0,
                             ribWidth = checked.valueOrNull("ribWidth") ?: 0.0,
                             ribSpacing = checked.valueOrNull("ribSpacing") ?: 0.0,
-                            exposureClass = exposureClass,
+                            exposureClass = if (exposureClassTouched) exposureClass else null,
                             deflectionConditionsConfirmed = deflectionConditionsConfirmed,
                             unitPriceConcrete = checked.valueOrNull("priceConcrete"),
                             unitPriceSteel = checked.valueOrNull("priceSteel"),
@@ -569,9 +573,15 @@ fun SlabScreen(
                 if (res.code == DesignCode.ACI) {
                     item {
                         Card(modifier = Modifier.fillMaxWidth()) {
-                            AppText("ACI 318-14 evaluated from SBC 304-CR-18 text", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(12.dp))
+                            AppText("ACI 318 evaluated from SBC 304 text", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(12.dp))
                         }
                     }
+                }
+
+                // A refusal is stated before any result: the design was not produced, and the reason is the one the
+                // card and the report carry, from the same field.
+                res.refusalReason?.let { reason ->
+                    item { SlabRefusalNotice(reason, res.refusalReasonAr, Modifier.padding(bottom = 8.dp)) }
                 }
 
                 // The report's findings sit on the result they are about, in the same words the report prints:
@@ -826,7 +836,9 @@ fun SlabScreen(
                     }
                 }
 
-                item {
+                // A refused design gets no drawing: a sketch under a refusal is the app drawing a slab it has just
+                // said it did not design, and a sketch is the thing someone carries to site.
+                if (res.refusalReason == null) item {
                     var selectedViewMode by remember { mutableStateOf(0) }
                     val drawingHeight = if (configuration.smallestScreenWidthDp >= 600) 580 else 480
                     InteractiveDrawingScreen(
@@ -925,7 +937,8 @@ fun SlabScreen(
             }
         }
         // PDF drawing capture area (invisible, renders at viewMode=0)
-        result?.let { res ->
+        // Same rule for the sheet the PDF captures: a refused design is not drawn there either.
+        result?.takeIf { it.refusalReason == null }?.let { res ->
             val sol = solved ?: return@let
             ComposeDrawingCaptureUtil.DrawingCaptureArea(
                 captureLayer = pdfCaptureLayer,
@@ -1125,6 +1138,48 @@ fun SlabScreen(
     }
 }
 
+/**
+ * The page's one statement that a design was not produced, and why.
+ *
+ * It reads SlabResult.refusalReason, the field the result card and the report also read, so the banner at the
+ * top of the page and the line inside the card cannot drift apart. A refusal is not a failure and not a
+ * warning: nothing was checked, so the notice carries no verdict colour and no pass or fail word.
+ */
+@Composable
+private fun SlabRefusalNotice(reason: String, reasonAr: String? = null, modifier: Modifier = Modifier) {
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                Icons.Default.Info,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(16.dp)
+            )
+            Spacer(Modifier.width(8.dp))
+            Column {
+                AppText(
+                    stringResource(R.string.slab_not_designed),
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                // The Arabic sentence the refusing engine wrote, when it wrote one. No twin means the English
+                // prints as it is: readable, and the missing translation stays visible instead of being papered over.
+                AppText(
+                    reasonAr ?: reason,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun SlabResultCard(res: CalculatorEngine.SlabResult) {
     val utilizationColor = when {
@@ -1153,19 +1208,23 @@ private fun SlabResultCard(res: CalculatorEngine.SlabResult) {
                     // One verdict, and only where the result supports one: a failing check is FAIL; SAFE only when the
                     // deflection check has run too. A hollow-block result carries no verdict word at all.
                     val hollow = res.type == CalculatorEngine.SlabType.HOLLOW_BLOCK
+                    // A refusal is not a verdict: no SAFE, no FAIL, no ratio. The reason prints on its own below.
                     val verdictText: String? = when {
+                        res.refusalReason != null -> null
                         hollow -> null
                         !res.isSafe -> stringResource(R.string.slab_unsafe)
                         !res.serviceabilityAssessed -> null
                         else -> stringResource(R.string.slab_verdict_safe)
                     }
                     val verdictDetail: String? = when {
+                        res.refusalReason != null -> null
                         hollow -> null
                         !res.isSafe -> null
                         !res.serviceabilityAssessed -> null
                         else -> "SAFE - all checks pass (simply supported edges)"
                     }
                     val verdictColor = when {
+                        res.refusalReason != null -> Color.Red
                         hollow -> if (res.engineeringAcceptance) Color(0xFFE65100) else Color.Red
                         !res.isSafe -> Color.Red
                         !res.serviceabilityAssessed -> Color(0xFFE65100)
@@ -1194,7 +1253,12 @@ private fun SlabResultCard(res: CalculatorEngine.SlabResult) {
                     }
                 }
 
-                Box(contentAlignment = Alignment.Center) {
+                // The refusal the engine reported, where the verdict and the ratio would stand: a refused case has
+                // no ratio to show, and printing 0 % would read as a design that is nowhere near its limit. The
+                // banner at the top of the page renders the same notice from the same field.
+                res.refusalReason?.let { reason -> SlabRefusalNotice(reason, res.refusalReasonAr) }
+
+                if (res.refusalReason == null) Box(contentAlignment = Alignment.Center) {
                     val animatedRatio by animateFloatAsState(
                         targetValue = com.civileg.app.utils.DesignNumberFormat.progress(res.utilizationRatio),
                         animationSpec = tween(1000), label = ""
@@ -1216,23 +1280,36 @@ private fun SlabResultCard(res: CalculatorEngine.SlabResult) {
 
             HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
 
+            // A moment the result does not carry prints no row: a ribbed slab whose ribs were not designed has no
+            // moment, and a 0.0 or a NaN standing in the Mx slot would be a number the design never produced.
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 ResultItem(stringResource(R.string.slab_thickness_label2), "${res.thickness} mm")
-                ResultItem(stringResource(R.string.slab_moment_mx), "${"%.1f".format(java.util.Locale.US, res.momentX)} kN.m")
+                res.momentX.takeIf { it.isFinite() }?.let {
+                    ResultItem(stringResource(R.string.slab_moment_mx), "${"%.1f".format(java.util.Locale.US, it)} kN.m")
+                }
             }
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                ResultItem(stringResource(R.string.slab_moment_my), if (res.longAsMinGoverns) stringResource(R.string.slab_asmin_governs) else if (res.momentY <= 0.0) "\u2014" else "${"%.1f".format(java.util.Locale.US, res.momentY)} kN.m")
-                ResultItem(stringResource(R.string.slab_punching_label), if (res.punchingSafe) stringResource(R.string.slab_punching_safe) else stringResource(R.string.slab_punching_unsafe))
+                res.momentY.takeIf { it.isFinite() }?.let {
+                    ResultItem(stringResource(R.string.slab_moment_my), if (res.longAsMinGoverns) stringResource(R.string.slab_asmin_governs) else if (it <= 0.0) "\u2014" else "${"%.1f".format(java.util.Locale.US, it)} kN.m")
+                }
+                // Only a verdict the engine wrote: a slab path with no punching check prints no punching row.
+                res.punchingSafe?.let {
+                    ResultItem(stringResource(R.string.slab_punching_label), if (it) stringResource(R.string.slab_punching_safe) else stringResource(R.string.slab_punching_unsafe))
+                }
             }
 
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                ResultItem(stringResource(R.string.slab_concrete_volume), "${"%.3f".format(java.util.Locale.US, res.concreteVolume)} m³")
-                ResultItem(stringResource(R.string.slab_steel_weight), "${"%.1f".format(java.util.Locale.US, res.steelWeight)} kg")
-            }
+            // Quantities belong to a design that was produced. A refused case has none, and 0.000 m³ / 0.0 kg
+            // would be numbers the engine never computed.
+            if (res.refusalReason == null) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    ResultItem(stringResource(R.string.slab_concrete_volume), "${"%.3f".format(java.util.Locale.US, res.concreteVolume)} m³")
+                    ResultItem(stringResource(R.string.slab_steel_weight), "${"%.1f".format(java.util.Locale.US, res.steelWeight)} kg")
+                }
 
-            // Cost is the user's own number (their unit prices x the quantities above). Without both prices the design is unpriced.
-            ResultItem(stringResource(R.string.slab_cost_label), if (res.unitPriceConcrete != null && res.unitPriceSteel != null) "${"%,.2f".format(java.util.Locale.US, res.cost)}" else stringResource(R.string.slab_cost_enter_prices))
+                // Cost is the user's own number (their unit prices x the quantities above). Without both prices the design is unpriced.
+                ResultItem(stringResource(R.string.slab_cost_label), if (res.unitPriceConcrete != null && res.unitPriceSteel != null) "${"%,.2f".format(java.util.Locale.US, res.cost)}" else stringResource(R.string.slab_cost_enter_prices))
+            }
 
             if (res.trimmerReinforcement.isNotEmpty()) {
                 Spacer(Modifier.height(8.dp))
@@ -1244,13 +1321,19 @@ private fun SlabResultCard(res: CalculatorEngine.SlabResult) {
                 Spacer(Modifier.height(8.dp))
                 AppText(stringResource(R.string.slab_rib_reinforcement), style = MaterialTheme.typography.labelMedium)
                 AppText(stringResource(R.string.slab_per_rib, "\u2066${res.reinforcementMain.numBars} Ø ${res.reinforcementMain.diameter}\u2069"), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-            } else {
+            } else if (res.reinforcementMain.barString.isNotEmpty() || res.reinforcementSecondary.barString.isNotEmpty()) {
+                // No bars in the result, no steel block: the rib engine refusing the section is answered by the
+                // refusal it reports, not by a blank bar under a label.
                 Spacer(Modifier.height(8.dp))
-                AppText(stringResource(R.string.slab_main_steel_lx), style = MaterialTheme.typography.labelMedium)
-                AppText(res.reinforcementMain.barString, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                
-                AppText(stringResource(R.string.slab_secondary_steel_ly), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 4.dp))
-                AppText(res.reinforcementSecondary.barString, fontWeight = FontWeight.Bold)
+                if (res.reinforcementMain.barString.isNotEmpty()) {
+                    AppText(stringResource(R.string.slab_main_steel_lx), style = MaterialTheme.typography.labelMedium)
+                    AppText(res.reinforcementMain.barString, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                }
+
+                if (res.reinforcementSecondary.barString.isNotEmpty()) {
+                    AppText(stringResource(R.string.slab_secondary_steel_ly), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 4.dp))
+                    AppText(res.reinforcementSecondary.barString, fontWeight = FontWeight.Bold)
+                }
             }
         }
     }

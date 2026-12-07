@@ -88,7 +88,10 @@ class ACIFlatSlab : FlatSlabDesign {
 
     override fun getMinReinforcementRatio(fy: Double): Double = core.minSteelRatio(fy)
 
-    override fun getCodeName(): String = "ACI 318 (rows from SBC 304-CR-18 text)"
+    // The code name is the book. That these rows were evaluated from the SBC 304 text is provenance, not a label:
+    // it is recorded in this class's header and carried into the notes by the core's codeRef, which is where a
+    // reader meets it next to the clauses it applies to.
+    override fun getCodeName(): String = "ACI 318"
 
     override fun getFactoredLoad(deadLoad: Double, liveLoad: Double): Double = core.factoredLoad(deadLoad, liveLoad)
 }

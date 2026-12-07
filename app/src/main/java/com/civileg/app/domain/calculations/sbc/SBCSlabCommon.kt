@@ -32,10 +32,31 @@ internal object SBCSlabCommon {
 
     data class Loads(val wu: Double, val ws: Double, val text: String)
 
-    /** SBC 304-CR-2018 Table 5.3.1: 1.4D (Eq a) and 1.2D + 1.6L (Eq b). Other combinations are refused, never averaged. */
-    fun loads(dead: Double, live: Double, combo: LoadCombination): Loads = when (combo) {
-        LoadCombination.DEAD_LIVE -> Loads(1.2 * dead + 1.6 * live, dead + live, "wu = 1.2D + 1.6L = ${f(1.2 * dead + 1.6 * live, 2)} kN/m2 (Table 5.3.1)")
-        LoadCombination.DEAD_ONLY -> Loads(1.4 * dead, dead, "wu = 1.4D = ${f(1.4 * dead, 2)} kN/m2 (Table 5.3.1)")
+    /**
+     * SBC 304 Table 5.3.1. Dead + live is Eq (5.3.1b), U = 1.4D + 1.7L + 0.5(Lr or R); this page has no roof
+     * live or rain input, so the last term is zero. The reduced 1.2D + 1.6L of note [1] to (5.3.1b) may be used
+     * only when a special inspection professional is employed and approved by the authority having jurisdiction,
+     * and the page records nothing about that condition, so it is off unless a caller asks for it by name.
+     * There is no screen checkbox for it, deliberately: whether a special inspection professional is employed
+     * and approved by the authority having jurisdiction is a fact about the project that this app cannot verify.
+     * If it ever gets a UI, it has to be an input that records who approved it, not a tick box.
+     * Other combinations are refused, never averaged.
+     */
+    fun loads(dead: Double, live: Double, combo: LoadCombination, specialInspection: Boolean = false): Loads = when (combo) {
+        LoadCombination.DEAD_LIVE -> if (!specialInspection) {
+            Loads(
+                1.4 * dead + 1.7 * live, dead + live,
+                "wu = 1.4D + 1.7L = ${f(1.4 * dead + 1.7 * live, 2)} kN/m2 (SBC 304 Table 5.3.1, Eq 5.3.1b; no Lr or R on this page)"
+            )
+        } else {
+            Loads(
+                1.2 * dead + 1.6 * live, dead + live,
+                "wu = 1.2D + 1.6L = ${f(1.2 * dead + 1.6 * live, 2)} kN/m2 (SBC 304 Table 5.3.1, note 1 to Eq 5.3.1b: " +
+                    "allowed only when a special inspection professional is employed and approved by the authority having jurisdiction / " +
+                    "ملاحظة 1 على المعادلة 5.3.1ب: لا يجوز استخدام 1.2D + 1.6L إلا عند وجود مهندس فحص خاص معتمد من الجهة المختصة)"
+            )
+        }
+        LoadCombination.DEAD_ONLY -> Loads(1.4 * dead, dead, "wu = 1.4D = ${f(1.4 * dead, 2)} kN/m2 (SBC 304 Table 5.3.1, Eq 5.3.1a)")
         else -> throw IllegalArgumentException(
             "Load combination ${combo.name} is not implemented for this slab kind: use Dead + Live or Dead only / " +
                 "تركيبة الأحمال غير مدعومة لهذا النوع من البلاطات: استخدم حمل ميت + حي أو حمل ميت فقط"
@@ -125,7 +146,7 @@ internal object SBCSlabCommon {
     fun deflectionResult(assessed: Boolean, h: Double, hMin: Double, text: String): DeflectionCheckResult = DeflectionCheckResult(
         ratio = if (hMin > 0.0) h / hMin else 0.0,
         isSafe = true,
-        message = (if (assessed) "Deflection check exempt: " else "NOT ASSESSED, deflection calculation (24.2) required: ") + text,
+        message = (if (assessed) "Deflection check exempt: " else "Deflection was not checked; 24.2 requires a calculation: ") + text,
         recommendation = if (assessed) "" else "Increase the thickness to at least ${f(hMin, 0)} mm or calculate the deflection per 24.2"
     )
 

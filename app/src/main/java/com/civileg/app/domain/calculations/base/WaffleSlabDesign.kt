@@ -136,7 +136,7 @@ interface WaffleSlabDesign {
         val flexureReinforcement: RebarResult,
         val shearReinforcement: ShearReinforcementResult,
         val isSafe: Boolean,
-        val utilizationRatio: Double,
+        override val utilizationRatio: Double,
         val warnings: List<String> = emptyList(),
         val codeNotes: List<String> = emptyList(),
         /** Bars per row, bottom row first, as laid out in the rib (the design reference). Empty when no layout was made. */
@@ -146,7 +146,13 @@ interface WaffleSlabDesign {
         /** Shear demand the rib was checked against, kN. NaN when the rib shear gate is closed. */
         val shearDemandKn: Double = Double.NaN,
         /** True when [utilizationRatio] is a stand-in (shear not computed, or a non-finite value), not a real ratio. Value unchanged. */
-        val utilizationIsFailureMarker: Boolean = false,
+        override val utilizationIsFailureMarker: Boolean = false,
+        /**
+         * With the marker: the gate that closed, by name. The engine knows which one it was - the rib shear capacity
+         * it could not form, or the reason it refused the section - so an n/a on the page or the sheet says what
+         * stopped instead of only that something did.
+         */
+        override val utilizationMarkerCheck: String? = null,
         /** Flexure alone, demand over capacity. Equal to [utilizationRatio] when shear was computed too. */
         val flexureUtilization: Double = utilizationRatio,
         /** Flexure alone, so a row named for flexure passes or fails on flexure and not on the shear gate. */
@@ -155,7 +161,7 @@ interface WaffleSlabDesign {
         val momentKnM: Double = Double.NaN,
         /** Single-reinforcement ceiling of Eq 4-4 at the designed depth, kN.m. NaN when the code gives no ceiling. */
         val momentLimitKnM: Double = Double.NaN
-    )
+    ) : com.civileg.app.domain.entities.UtilizationBearing
 
     data class SolidHeadDesignResult(
         val flexureReinforcement: RebarResult,

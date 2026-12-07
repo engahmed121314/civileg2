@@ -1533,6 +1533,7 @@
     <string name="slab_name_hint">اسم البلاطة</string>
     <string name="slab_safe">البلاطة آمنة</string>
     <string name="slab_unsafe">البلاطة غير آمنة</string>
+    <string name="slab_not_designed">لم يتم التصميم</string>
     <string name="slab_thickness_label2">السمك (t) مم</string>
     <string name="slab_moment_mx">عزم Mx</string>
     <string name="slab_main_steel_lx">الحديد الرئيسي Lx</string>
@@ -2938,7 +2939,7 @@
     <string name="stp_fs_defl_est" formatted="false">الترخيم (تقدير)</string>
     <string name="lbl_steel_indicative">الحديد (نسبة تقريبية، ليست أسياخًا مصممة)</string>
     <string name="slab_bbs_title">جدول ثني حديد البلاطة</string>
-    <string name="slab_support_condition">نظام الارتكاز (ECP 203-2025 جدول 4-10 والبند 6-2-1-2-1)</string>
+    <string name="slab_support_condition">نظام الارتكاز (ECP 203 جدول 4-10 والبند 6-2-1-2-1)</string>
     <string name="slab_sup_unspec">غير محدد</string>
     <string name="slab_sup_simple">بسيط الارتكاز</string>
     <string name="slab_sup_one_end">مستمرة من ناحية واحدة</string>
@@ -3267,8 +3268,8 @@
     <string name="ed_tool_erase">مسح</string>
     <string name="ed_status_zoom">التكبير: %1$s× | الشبكة: %2$s</string>
     <string name="ed_status_counts">العقد: %1$s | الأعضاء: %2$s | %3$s</string>
-    <string name="slab_exposure_cover">فئة التعرض (ECP 203-2025 جدول 4-13): الغطاء الخرساني %1$s مم</string>
-    <string name="slab_deflection_condition_note">يمكن تخطي فحص الترخيم فقط إذا (ECP 203-2025 بند 4-3-1-3-1): مبنى عادي، أحمال منتظمة غير ثقيلة، ولا يوجد ما تحمله البلاطة ويتضرر من الترخيم (حوائط فاصلة هشة، تشطيبات)</string>
+    <string name="slab_exposure_cover">فئة التعرض (ECP 203 جدول 4-13): الغطاء الخرساني %1$s مم</string>
+    <string name="slab_deflection_condition_note">يمكن تخطي فحص الترخيم فقط إذا (ECP 203 بند 4-3-1-3-1): مبنى عادي، أحمال منتظمة غير ثقيلة، ولا يوجد ما تحمله البلاطة ويتضرر من الترخيم (حوائط فاصلة هشة، تشطيبات)</string>
     <string name="slab_not_confirmed">غير مؤكد</string>
     <string name="slab_confirmed">مؤكد</string>
     <string name="slab_material_assessment">تقييم المواد (سطح الحديد/الترابط)</string>
@@ -3325,10 +3326,10 @@
     <string name="hordi_val_not_resolved">غير محسوم</string>
     <string name="hordi_row_reason">السبب</string>
     <string name="hordi_row_limitations">القيود</string>
-    <string name="hordi_review_card_title">مراجعة الحالة الجزئية وفق ‎ECP 203-2025‎</string>
+    <string name="hordi_review_card_title">مراجعة الحالة الجزئية وفق ‎ECP 203‎</string>
     <string name="slab_fc_cylinder_label">f\'c (أسطوانة) (ميجاباسكال)</string>
     <string name="slab_asmin_governs">يتحكم الحد الأدنى للتسليح</string>
-    <string name="slab_deflection_condition_note_sbc">يمكن إهمال حساب الترخيم للبلاطة في اتجاه واحد فقط إذا كانت البلاطة لا تحمل ولا ترتبط بحوائط فاصلة أو أعمال أخرى قد تتضرر من الترخيم الكبير (SBC 304-CR-18 البند 7.3.1.1). البلاطة في اتجاهين تحتاج دائما إلى حساب الترخيم.</string>
+    <string name="slab_deflection_condition_note_sbc">يمكن إهمال حساب الترخيم للبلاطة في اتجاه واحد فقط إذا كانت البلاطة لا تحمل ولا ترتبط بحوائط فاصلة أو أعمال أخرى قد تتضرر من الترخيم الكبير (SBC 304 البند 7.3.1.1). البلاطة في اتجاهين تحتاج دائما إلى حساب الترخيم.</string>
     <string name="slab_price_concrete">سعر المتر المكعب من الخرسانة (اختياري)</string>
     <string name="slab_price_steel">سعر الكيلوجرام من الحديد (اختياري)</string>
     <string name="slab_cost_enter_prices">أدخل أسعار الوحدات</string>

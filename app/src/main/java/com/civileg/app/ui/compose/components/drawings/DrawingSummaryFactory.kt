@@ -44,7 +44,7 @@ fun columnDrawingSummary(result: CalculatorEngine.ColumnResult): DrawingResultSu
         steelWeight = result.steelWeight,
         safetyChecks = result.safetyChecks.asDrawingChecks(),
         codeNotes = (if (!result.axialAssessed)
-            listOf("AXIAL CAPACITY: e = ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityMm)} mm > max(0.05t, 20 mm) = ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityLimitMm)} mm, outside the ECP 203-2025 4-2-1-3, Eq 4-12-a domain - no axial capacity is derived / اللامركزية = ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityMm)} مم > الحد ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityLimitMm)} مم: خارج نطاق المعادلة 4-12-أ، لا تُشتق قدرة محورية")
+            listOf("AXIAL CAPACITY: e = ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityMm)} mm > max(0.05t, 20 mm) = ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityLimitMm)} mm, outside the ECP 203 4-2-1-3, Eq 4-12-a domain - no axial capacity is derived / اللامركزية = ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityMm)} مم > الحد ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityLimitMm)} مم: خارج نطاق المعادلة 4-12-أ، لا تُشتق قدرة محورية")
             else emptyList()) + (if (result.isSafe && !result.assessmentComplete)
             listOf("PRELIMINARY - NOT FULLY CHECKED / نتيجة أولية لم يكتمل التحقق منها: the moment capacity is not confirmed for this column, and the moment capacity basis note gives the reason / لم تُعتمد قدرة العزم لهذا العمود، وملاحظة أساس حساب العزم تذكر السبب")
             else emptyList()) + result.codeNotes,
@@ -78,9 +78,17 @@ fun slabDrawingSummary(result: CalculatorEngine.SlabResult): DrawingResultSummar
         steelWeight = result.steelWeight,
         safetyChecks = result.safetyChecks.asDrawingChecks(),
         designCodeLabel = result.code.version,
-        // A pass with checks that the notes mark unverified or not assessed reads UNVERIFIED, as on the footing drawing.
-        // Acceptance needs serviceability assessed (verdictComplete); a listed failure (isSafe false) still outranks it on the label.
-        codeAcceptanceComplete = result.verdictComplete && result.codeNotes.none { it.contains("NOT ASSESSED", ignoreCase = true) || it.contains("unverified", ignoreCase = true) },
+        // A pass with checks that did not run reads UNVERIFIED, as on the footing drawing. Acceptance needs
+        // serviceability assessed, and verdictComplete is that fact (isSafe && serviceabilityAssessed); a listed
+        // failure (isSafe false) still outranks it on the label.
+        //
+        // The second half of this gate used to search result.codeNotes for "NOT ASSESSED" or "unverified". Neither
+        // word reaches codeNotes on this path: the ECP solid slab adds five notes and none of them is a status (the
+        // shear formula, the clause reference, K and z, As required and provided, the distribution-steel rule); the
+        // SBC engines put the unassessed deflection in the deflection check's own message and in a warning and set
+        // serviceabilityAssessed = false, and "unverified" appears nowhere in the slab engines. A gate that can only
+        // fire on wording added later is not a gate on the engine's answer, so it is gone and the field decides.
+        codeAcceptanceComplete = result.verdictComplete,
         listedChecksFailed = !result.isSafe
     )
 
@@ -105,11 +113,14 @@ fun flatSlabDrawingSummary(
             )
         },
         codeNotes = result.codeNotes,
-        // The engine lists the clauses it did not assess; with any of them open the sheet must not read SAFE.
-        codeAcceptanceComplete = result.notAssessedReason == null && result.codeNotes.none { it.contains("NOT ASSESSED", ignoreCase = true) },
+        // The engine says in one field whether the verdict is open, and with it open the sheet must not read SAFE.
+        // The note search that used to sit beside it matched a prefix the flat-slab engines no longer write: their
+        // notes are facts about the input with no "not assessed" opening, and the reason they used to prefix now
+        // lives in notAssessedReason, which is the field above.
+        codeAcceptanceComplete = result.notAssessedReason == null,
         punchingShearRatio = if (result.punchingShearVc > 0.0) result.punchingShearVu / result.punchingShearVc else 0.0,
         deflectionRatio = if (result.allowableDeflection > 0.0) result.deflection / result.allowableDeflection else 0.0,
-        designCodeLabel = if (designCode == com.civileg.app.domain.entities.DesignCode.ECP) "ECP 203-2025" else designCode.version
+        designCodeLabel = if (designCode == com.civileg.app.domain.entities.DesignCode.ECP) "ECP 203" else designCode.version
     )
 
 fun stairDrawingSummary(result: CalculatorEngine.StairResult): DrawingResultSummary =
@@ -189,16 +200,20 @@ fun hordiSlabDrawingSummary(
     )
 
 /**
- * Foundation engines (footing, combined, strap, pile) cite ECP 203-2025 and SBC 304-CR-2018 clause by clause on their steps;
- * other clauses are not compared. Other codes keep the shared family label (no edition claimed).
+ * Foundation engines (footing, combined, strap, pile) cite ECP 203 and SBC 304 clause by clause on their steps;
+ * other clauses are not compared. Other codes keep the shared family label.
+ *
+ * No edition year is printed: the book's name and the clause numbers are what the sheet cites, and an app cannot
+ * claim a year it does not check against. SBC 304's own print carries CR-18 in its title and is printed here as
+ * SBC 304 for the same reason.
  */
 fun foundationCodeTitle(code: com.civileg.app.domain.entities.DesignCode): String = when (code) {
-    com.civileg.app.domain.entities.DesignCode.ECP -> "ECP 203-2025"
-    com.civileg.app.domain.entities.DesignCode.SBC -> "SBC 304-CR-2018"
+    com.civileg.app.domain.entities.DesignCode.ECP -> "ECP 203"
+    com.civileg.app.domain.entities.DesignCode.SBC -> "SBC 304"
     else -> code.version
 }
 
-/** Status-box wording: the edition plus the fact that only the clauses named on the steps are checked. */
+/** Status-box wording: the book plus the fact that only the clauses named on the steps are checked. */
 fun foundationCodeStatus(code: com.civileg.app.domain.entities.DesignCode): String = when (code) {
     com.civileg.app.domain.entities.DesignCode.ECP, com.civileg.app.domain.entities.DesignCode.SBC ->
         foundationCodeTitle(code) + " (partial)"

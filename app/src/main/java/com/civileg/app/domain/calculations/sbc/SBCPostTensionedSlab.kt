@@ -28,13 +28,13 @@ import kotlin.math.sqrt
  *  - Service under dead load only: top fibre compression <= 0.45 f'c (24.5.4.1, sustained load).
  *  - Ultimate flexure (20.3.2.3) with the tendon: fps per 20.3.2.3.1 (bonded, gamma_p = 0.55, the conservative value for strand other than low-relaxation)
  *    or 20.3.2.3.2 (unbonded, with the span/dp branches and the fpe + 420 and 0.90 fpu caps), phi from the tendon strain (Table 21.2.2), phi Mn >= Mu.
- *    Without the tendon area and fpu this is NOT ASSESSED and the verdict stays incomplete.
+ *    Without the tendon area and fpu this is not checked and the verdict stays incomplete.
  *  - Bonded reinforcement for unbonded tendons: As = Table 7.6.1.1 minimum (24.4.3.2), designed as ordinary bars.
  *  - Shear: 22.5.6.1 for nonprestressed members with d = max(0.8h, dp); the prestress contribution of 22.5.5.2 is not taken (conservative).
  *  - Balanced load 8 Pe e / l^2 and the elastic camber are reported as information. Deflection acceptance is NOT ASSESSED (24.2 not implemented).
  */
 internal object SBCPostTensionedSlab {
-    fun design(slab: SlabType.PostTensioned, fc: Double, fy: Double, dead: Double, live: Double, combo: LoadCombination, cover: Double): AdvancedSlabResult {
+    fun design(slab: SlabType.PostTensioned, fc: Double, fy: Double, dead: Double, live: Double, combo: LoadCombination, cover: Double, specialInspection: Boolean = false): AdvancedSlabResult {
         InputGuard.positive("f'c", fc)
         InputGuard.positive("fy", fy)
         InputGuard.positive("thickness", slab.thickness)
@@ -54,7 +54,7 @@ internal object SBCPostTensionedSlab {
         val h = slab.thickness
         val lx = min(slab.shortSpan, slab.longSpan)
         val lMm = lx * 1000.0
-        val ld = SBCSlabCommon.loads(dead, live, combo)
+        val ld = SBCSlabCommon.loads(dead, live, combo, specialInspection)
         val wu = ld.wu
         val wService = dead + live
         val pe = slab.prestressForce                  // kN/m, effective
@@ -121,7 +121,7 @@ internal object SBCPostTensionedSlab {
         if (aps == null || fpu == null || aps <= 0.0 || fpu <= 0.0) {
             warn(warnings,
                 "العزم الأقصى: مساحة الأوتار (mm2/m) و fpu (MPa) غير مُدخلة، فـ fps و Mn و phi Mn (20.3.2.3) غير محسوبة والحكم يبقى غير مكتمل",
-                "Ultimate flexure: tendon area (mm2/m) and fpu (MPa) are not entered, so fps, Mn and phi Mn (20.3.2.3) are NOT ASSESSED and the verdict stays incomplete")
+                "Ultimate flexure: tendon area (mm2/m) and fpu (MPa) are not entered, so fps, Mn and phi Mn (20.3.2.3) were not checked and the verdict stays incomplete")
         } else {
             val fpe = pN / aps
             if (fpe > 0.80 * fpu) warn(failures,
@@ -192,7 +192,7 @@ internal object SBCPostTensionedSlab {
             deflectionCheck = DeflectionCheckResult(
                 ratio = 0.0,
                 isSafe = true,
-                message = "NOT ASSESSED, deflection calculation (24.2) required; balanced load ${f(wBal, 2)} kN/m2, elastic camber ${f(camber, 2)} mm",
+                message = "Deflection was not checked; 24.2 requires a calculation. Balanced load ${f(wBal, 2)} kN/m2, elastic camber ${f(camber, 2)} mm",
                 recommendation = "Calculate the deflection per 24.2 with the cracked section and the long-term multiplier"
             ),
             punchingShearCheck = null,

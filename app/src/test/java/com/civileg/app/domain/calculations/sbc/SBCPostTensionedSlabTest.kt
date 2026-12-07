@@ -46,8 +46,8 @@ class SBCPostTensionedSlabTest {
     fun computesTheEnteredSlab_andIsNotTheFlatPlateFallback() {
         val r = design(slab())
         assertEquals(200.0, (r.slabType as SlabType.PostTensioned).thickness, 1e-9)
-        // Mu = (1.2*6 + 1.6*3) * 6^2 / 8 = 54 kN.m/m
-        assertTrue(r.codeNotes.any { it.contains("54.0") })
+        // Mu = (1.4*6 + 1.7*3) * 6^2 / 8 = 60.75 kN.m/m (SBC 304 Table 5.3.1 Eq 5.3.1b)
+        assertTrue(r.codeNotes.any { it.contains("60.8") })
         assertNotNull(r.postTensionCalculations)
         assertTrue(r.postTensionCalculations!!.equivalentLoad > 0.0)
         assertEquals(6.0 * 8.0, r.formworkArea, 1e-9)
@@ -89,10 +89,10 @@ class SBCPostTensionedSlabTest {
     fun missingTendonArea_leavesUltimateFlexureNotAssessed_andDeflectionIncomplete() {
         val r = design(slab(aps = null, fpu = null))
         assertTrue(r.flexureResult.warningsEn.orEmpty().any { it.contains("20.3.2.3") })
-        assertTrue(r.flexureResult.warningsEn.orEmpty().any { it.contains("NOT ASSESSED") })
+        assertTrue(r.flexureResult.warningsEn.orEmpty().any { it.contains("were not checked") })
         assertFalse(r.flexureResult.serviceabilityAssessed)
         assertFalse(r.deflectionCheck.message.startsWith("Deflection check exempt"))
-        assertTrue(r.deflectionCheck.message.contains("NOT ASSESSED"))
+        assertTrue(r.deflectionCheck.message.contains("Deflection was not checked"))
     }
 
     @Test

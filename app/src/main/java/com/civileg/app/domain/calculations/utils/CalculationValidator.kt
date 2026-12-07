@@ -129,7 +129,7 @@ object CalculationValidator {
                  "Inconsistency: slab marked safe but its thickness ${n1(result.thickness)} mm is below the minimum ${n1(result.minThickness)} mm")
         }
 
-        if (result.type == SlabType.FLAT && !result.punchingSafe) {
+        if (result.type == SlabType.FLAT && result.punchingSafe == false) {
             if (result.isSafe) warn(errors,
                 "تعارض: البلاطة المسطحة مُعلَّمة آمنة لكن فحص القص الثاقب راسب",
                 "Inconsistency: flat slab marked safe but its punching-shear check failed")

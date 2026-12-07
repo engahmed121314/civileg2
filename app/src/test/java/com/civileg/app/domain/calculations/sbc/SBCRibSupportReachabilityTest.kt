@@ -6,12 +6,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Reachability of the one-end-continuous rib row in [SBCAdvancedSlab].
+ * Every edge condition a page can produce either designs or refuses by name, in [SBCAdvancedSlab].
  *
- * determineSupportType maps the four EdgeCondition values onto simply supported, continuous and
- * cantilever only, so no edge combination any page can produce reaches the one-end-continuous row.
- * These tests enter through the public designSlab with every edge condition, so a change to that
- * mapping that starts producing the row fails here instead of crashing a user.
+ * The engine carries its own three-row ribbed type (simply supported, continuous, cantilever), so the
+ * one-end-continuous row of the SBC 304 §8.12 table is not part of it: there is no dead row and no
+ * refusal for a row nothing can reach. These tests enter through the public designSlab with every edge
+ * condition, so a change to that mapping that starts producing a fourth row fails here instead of
+ * crashing a user.
  *
  * A fixed edge is refused by name rather than designed: SBC 304 Table 7.3.1.1 has no fixed-edge row
  * and this path designs no support negative moment. The contract the test pins is that each of the

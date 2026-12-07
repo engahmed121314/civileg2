@@ -26,7 +26,7 @@ import kotlin.math.min
 internal object SBCCantileverSlab {
     fun design(
         h: Double, cantileverM: Double, backSpanM: Double, widthM: Double,
-        fc: Double, fy: Double, dead: Double, live: Double, combo: LoadCombination, cover: Double
+        fc: Double, fy: Double, dead: Double, live: Double, combo: LoadCombination, cover: Double, specialInspection: Boolean = false
     ): AdvancedSlabResult {
         InputGuard.positive("f'c", fc)
         InputGuard.positive("fy", fy)
@@ -37,7 +37,7 @@ internal object SBCCantileverSlab {
         InputGuard.nonNegative("deadLoad", dead)
         InputGuard.nonNegative("liveLoad", live)
 
-        val ld = SBCSlabCommon.loads(dead, live, combo)
+        val ld = SBCSlabCommon.loads(dead, live, combo, specialInspection)
         val wu = ld.wu
         val lMm = cantileverM * 1000.0
         val backMm = backSpanM * 1000.0
@@ -81,7 +81,7 @@ internal object SBCCantileverSlab {
             warn(warnings,
                 "التثبيت: لا بحر خلفي مُدخل، فطول التماسك المستقيم ld = ${f(ldReq, 0)} مم (25.4.2.3) داخل الركيزة غير محسوب",
                 "Anchorage: no back span entered, so the straight development length ld = ${f(ldReq, 0)} mm (25.4.2.3) in the support is NOT ASSESSED")
-            anchorage = "NOT ASSESSED (back span 0): ld = ${f(ldReq, 0)} mm"
+            anchorage = "Not checked (back span 0): ld = ${f(ldReq, 0)} mm"
         } else if (ldReq > backMm + 1e-9) {
             warn(failures,
                 "التثبيت: الطول المستقيم ld = ${f(ldReq, 0)} مم (25.4.2.3) يتجاوز البحر الخلفي ${f(backMm, 0)} مم: أطِل البحر الخلفي أو استخدم أقطارًا أصغر أو خطافًا قياسيًا",

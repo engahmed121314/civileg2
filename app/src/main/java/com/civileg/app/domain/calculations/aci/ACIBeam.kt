@@ -576,7 +576,8 @@ class ACIBeam : BeamDesign {
     override fun getMaxShearSpacing(): Double = 300.0
     override fun getMinCover(): Double = 40.0
     
-    override fun getDeflectionLimit(span: Double): Double {
+    override fun getDeflectionLimit(span: Double, finishesDeflectionSensitiveElements: Boolean?): Double {
+        // One limit, so the project's answer about deflection-sensitive elements does not enter it and is unused.
         return (span * 1000) / 240
     }
 }

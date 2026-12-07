@@ -1928,7 +1928,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
                 // width: the label says so rather than letting a per-metre number sit under a bare m3.
                 val perM = if (r.perMetreOfWidth) "/m of width" else ""
                 ResultRow("Concrete", "%.2f m³%s".format(r.concreteVolume, perM))
-                if (r.formworkArea > 0.0) ResultRow("Formwork", "%.1f m²%s".format(r.formworkArea, perM))
+                if (r.quantitiesComputed && r.formworkArea > 0.0) ResultRow("Formwork", "%.1f m²%s".format(r.formworkArea, perM))
                 else ResultRow("Formwork", "NOT COMPUTED, see the notes")
             }
         }

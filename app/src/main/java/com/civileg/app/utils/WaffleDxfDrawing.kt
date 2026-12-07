@@ -116,11 +116,11 @@ object WaffleDxfDrawing {
             ex.addDimensionH(xx, xx + e, planTop + dimBand * 0.35, "e ${f0(e)}", "DIMENSIONS", dimBand * 0.25)
             ex.addDimensionH(xx + e, xx + e + bw, planTop + dimBand * 0.35, "${f0(bw)}", "DIMENSIONS", dimBand * 0.25)
         } else {
-            ex.addText(th, planY + ly / 2.0, "RIB AND VOID LAYOUT NOT ASSESSED FOR THIS CASE: NOT DRAWN", th, "TEXT")
+            ex.addText(th, planY + ly / 2.0, "RIB AND VOID LAYOUT NOT DRAWN: the layout was not formed for this case", th, "TEXT")
         }
         ex.addDimensionH(0.0, lx, planY - dimBand * 0.35, "Lx ${f0(lx)}", "DIMENSIONS", dimBand * 0.25)
         ex.addDimensionV(planY, planTop, lx + w * 0.02, "Ly ${f0(ly)}", "DIMENSIONS", w * 0.02)
-        ex.addText(0.0, planTop + dimBand * 0.75, "PLAN: ${if (layoutDrawn) "$nx x $ny voids of ${f0(e)} mm, ribs ${f0(bw)} mm wide" else "layout not assessed"}", th * 0.8, "TEXT")
+        ex.addText(0.0, planTop + dimBand * 0.75, "PLAN: ${if (layoutDrawn) "$nx x $ny voids of ${f0(e)} mm, ribs ${f0(bw)} mm wide" else "layout not formed"}", th * 0.8, "TEXT")
 
         // ── Sections of the internal ribs ──
         val depth = h + ts
@@ -144,7 +144,7 @@ object WaffleDxfDrawing {
             ex.addText(ox, baseY - th * 2.2, s.title, th * 0.8, "TEXT")
             val rib = s.rib
             if (rib == null) {
-                ex.addText(ox, baseY + depth * k * 0.5, "NOT ASSESSED", th * 0.8, "TEXT")
+                ex.addText(ox, baseY + depth * k * 0.5, "NO RIB DESIGN FOR THIS CASE", th * 0.8, "TEXT")
             } else {
                 val dia = rib.flexureReinforcement.diameter
                 val rows = rib.rowsPerRow
@@ -173,14 +173,14 @@ object WaffleDxfDrawing {
         secs.forEach { s ->
             val rib = s.rib
             if (rib == null) {
-                line("${s.title.substringBefore(" (")}: not assessed")
+                line("${s.title.substringBefore(" (")}: no rib design")
             } else {
                 val shearDone = rib.shearReinforcement.concreteShearCapacity.isFinite()
-                val ratio = if (rib.utilizationIsFailureMarker) "ratio not assessed"
+                val ratio = if (rib.utilizationIsFailureMarker) "ratio not computed: " + (rib.utilizationMarkerCheck ?: "no check named")
                 else "${f0(rib.utilizationRatio * 100)}%" + if (shearDone) "" else " flexure only"
                 line("${s.title.substringBefore(" (")}: ${WaffleSlabDesign.ribBarText(rib)}")
                 line("  As ${f0(rib.flexureReinforcement.providedArea)} / ${f0(rib.flexureReinforcement.requiredArea)} mm2, d ${f1(rib.ribEffectiveDepthMm)} mm")
-                line("  ${if (shearDone) "shear Vu ${f1(rib.shearDemandKn)} / Vc ${f1(rib.shearReinforcement.concreteShearCapacity)} kN" else "shear NOT ASSESSED"}, $ratio")
+                line("  ${if (shearDone) "shear Vu ${f1(rib.shearDemandKn)} / Vc ${f1(rib.shearReinforcement.concreteShearCapacity)} kN" else "shear not computed"}, $ratio")
                 if (!bottomRowFits(bw, rib.flexureReinforcement.diameter, rib.rowsPerRow)) line("  BARS DO NOT FIT THE RIB WIDTH")
             }
         }

@@ -116,8 +116,6 @@ private fun rememberStepLocalizer(): (String) -> String {
         "OK with punching shear reinforcement (Vu > Vc without it)" to stringResource(R.string.stp_fs_ok_reinf),
         "Exceeds limit" to stringResource(R.string.stp_fs_exceeds),
         "Deflection (estimate)" to stringResource(R.string.stp_fs_defl_est),
-        "Not assessed" to stringResource(R.string.stp_not_assessed_lc),
-        "NOT ASSESSED" to stringResource(R.string.stp_not_assessed),
         "t ≥ tmin (code crack/serviceability)" to stringResource(R.string.stp_t_min),
         "at water depth" to stringResource(R.string.stp_at_depth),
         "checks passed" to stringResource(R.string.stp_checks_passed),
@@ -161,6 +159,10 @@ private fun rememberStepLocalizer(): (String) -> String {
         "Horizontal Reinforcement" to stringResource(R.string.stp_horiz_r),
         "Flat Slab Calculation Steps" to stringResource(R.string.stp_fs_title)
     )
+    // Two entries are gone from the pair lists: "Not assessed" and "NOT ASSESSED", which mapped the step's wording to
+    // stp_not_assessed_lc and stp_not_assessed. The steps that carried that wording are now flagged as status reports
+    // and never reach this localizer, and translating the phrase was what would have printed it, in Arabic, on a step
+    // that slipped through. The two string resources are left in strings.xml, unused, for whoever owns that file.
     val unsafe = stringResource(R.string.stp_unsafe)
     val safe = stringResource(R.string.stp_safe)
     return { text ->
@@ -174,13 +176,14 @@ private fun rememberStepLocalizer(): (String) -> String {
 }
 
 /**
- * True when the step's own text says the check behind it was not assessed. Such a step is a status
- * report, not a result, and the shared steps card leaves it out.
+ * True when the step reports that the check behind it did not run. Such a step is a status report, not a
+ * result, and the shared steps card leaves it out.
+ *
+ * The answer is the step's own [CalculationStep.assessed], which the engine that emitted the step sets. It used
+ * to be a search for "not assessed" inside the step's text, which made the wording the gate: renaming the words
+ * silently changed which steps were shown, and a step that reported a gap in other words was shown as a result.
  */
-private fun CalculationStep.reportsNoAssessment(): Boolean {
-    val text = "$title $subtitle $formula $formulaWithValues $result"
-    return text.contains("not assessed", ignoreCase = true)
-}
+private fun CalculationStep.reportsNoAssessment(): Boolean = !assessed
 
 @Composable
 private fun StepRow(step: CalculationStep) {

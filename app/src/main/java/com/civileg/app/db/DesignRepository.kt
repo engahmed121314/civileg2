@@ -207,7 +207,10 @@ class DesignRepository @Inject constructor(
             put("height", result.height)
             put("wallThickness", result.wallThickness)
             put("baseThickness", result.baseThickness)
-            put("verdict", result.safetyCheck)   // SAFE / UNSAFE / NOT ASSESSED; read by Design.tankAssessment()
+            // The stored value is a data key, not text for a reader: SAFE / UNSAFE / NOT ASSESSED is what saved rows
+            // carry and what Design.tankAssessment() classifies on. Its wording is fixed by what is already on
+            // devices, and the screen maps it (TankViewModel prints INCOMPLETE and the checks that did not run).
+            put("verdict", result.safetyCheck)
             // Records saved before this flag carry a steel/cost figure of unknown basis. From here on the steel is a
             // fixed kg/m3 ratio times concrete volume (not designed bars) and the cost uses fixed prices with no
             // currency or date, so neither is a designed quantity or a current price.

@@ -123,7 +123,7 @@ fun WaffleSlabScreen(
                 item {
                     CodeSelectorChips(
                         selectedCode = designCode,
-                        codes = listOf("ECP" to "ECP 203", "ACI" to "ACI 318-14 (SBC 304-CR-18 text)", "SBC" to "SBC 304-CR-18"),
+                        codes = listOf("ECP" to "ECP 203", "ACI" to "ACI 318 (SBC 304 text)", "SBC" to "SBC 304"),
                         onCodeSelected = { designCode = it }
                     )
                 }
@@ -432,7 +432,17 @@ private fun ribRows(rib: WaffleSlabDesign.RibDesignResult): List<Pair<String, St
     stringResource(R.string.wfs_d) to String.format("d = %.1f mm", rib.ribEffectiveDepthMm),
     stringResource(R.string.wfs_vu) to if (rib.shearDemandKn.isFinite()) String.format("Vu = %.1f kN", rib.shearDemandKn) else "-",
     stringResource(R.string.wfs_shear) to if (rib.shearReinforcement.concreteShearCapacity.isFinite()) String.format("Vc = %.1f kN", rib.shearReinforcement.concreteShearCapacity) else stringResource(R.string.wfs_shear_not_assessed),
-    stringResource(R.string.wfs_util) to String.format("%.1f%%", rib.utilizationRatio * 100) +
-        if (rib.shearReinforcement.concreteShearCapacity.isFinite()) "" else " " + stringResource(R.string.wfs_util_flexure_only),
+    // The drawing already reads the marker on this same result and prints no percentage for it; the screen
+    // printed the placeholder as a percentage. Same rule, same result, both surfaces: the app's one display
+    // rule for a marked ratio, with the same wording the hordi page uses for it.
+    stringResource(R.string.wfs_util) to (
+        com.civileg.app.domain.calculations.utils.UtilizationDisplay.displayRatio(rib)
+            ?.let {
+                com.civileg.app.utils.DesignNumberFormat.percent(it, 1) +
+                    if (rib.shearReinforcement.concreteShearCapacity.isFinite()) "" else " " + stringResource(R.string.wfs_util_flexure_only)
+            }
+            ?: (stringResource(R.string.hordi_val_util_check_failed) +
+                (com.civileg.app.domain.calculations.utils.UtilizationDisplay.markerCheckName(rib)?.let { ": \u2066$it\u2069" } ?: ""))
+        ),
     stringResource(R.string.wfs_check) to if (rib.isSafe) stringResource(R.string.wfs_pass) else stringResource(R.string.wfs_fail)
 )

@@ -71,7 +71,7 @@ class SlabViewModel @Inject constructor(
         val prestressForce: Double, val dropPanelThickness: Double, val columnSize: Double,
         val openingWidth: Double, val openingLength: Double,
         val ribWidth: Double, val ribSpacing: Double,
-        val exposureClass: Int = 1,
+        val exposureClass: Int? = null,
         val deflectionConditionsConfirmed: Boolean = false,
         /** The user's declared support system; UNSPECIFIED means none was stated (nothing is presumed). */
         val supportCondition: com.civileg.app.domain.calculations.base.SlabSupportCondition =
@@ -96,7 +96,7 @@ class SlabViewModel @Inject constructor(
         openingLength: Double,
         ribWidth: Double,
         ribSpacing: Double,
-        exposureClass: Int = 1,
+        exposureClass: Int? = null,
         deflectionConditionsConfirmed: Boolean = false,
         unitPriceConcrete: Double? = null,
         unitPriceSteel: Double? = null,
@@ -174,11 +174,12 @@ class SlabViewModel @Inject constructor(
         if(res.type == CalculatorEngine.SlabType.HOLLOW_BLOCK && !res.engineeringAcceptance) return null
         val inputs = lastInputs ?: return null
         if (res.type == CalculatorEngine.SlabType.SOLID && inputs.lx > 0.0 && inputs.ly > 0.0 && res.reinforcementMain.spacing > 0.0) {
-            // One cover for calc and drawing: the value the engine used for d (SlabDesign.getMinCover).
-            val engineCover = if (res.coverMm > 0.0) res.coverMm else com.civileg.app.domain.calculations.CalculationFactory.getSlabDesign(res.code).getMinCover()
-            val coverNote = if (res.code == DesignCode.ECP)
-                "Cover ${engineCover.toInt()} mm is the value used in the calculation (ECP 203-2025 Table 4-13, slab, exposure class ${res.exposureClass}), chosen on the page"
-            else "Cover ${engineCover.toInt()} mm is the value used in the calculation"
+            // One cover for calc and drawing: the value the engine actually used for d. A result that carries no
+            // cover has none to print, and the drawing needs one to place bars, so no sheet is produced rather
+            // than a sheet built on getMinCover() - a default the design may never have used.
+            val engineCover = res.coverMm.takeIf { it > 0.0 } ?: return null
+            // The cover claim is written once, in SlabCoverClaim, and the engine's d-note reads the same clause.
+            val coverNote = com.civileg.app.domain.calculations.slab.SlabCoverClaim.en(res.code, engineCover, res.exposureClass)
             return com.civileg.app.utils.ElementDxfDrawings.slabSheet(
                 title = "SLAB ${inputs.type.displayNameEn}",
                 // The calc designs the SHORT span as the main direction whatever order the user typed the spans in.
@@ -197,11 +198,14 @@ class SlabViewModel @Inject constructor(
                 topDiaMm = if ((res.topMeshBar as CalculatorEngine.ReinforcementBar?)?.let { it.spacing > 0.0 } == true) res.topMeshBar.diameter.toDouble() else 0.0,
                 topSpacingMm = (res.topMeshBar as CalculatorEngine.ReinforcementBar?)?.spacing ?: 0.0,
                 sbcMinSteelNote = res.code != DesignCode.ECP,
-                reviewNotes = (if (res.code == DesignCode.ACI) listOf("ACI 318-14 evaluated from SBC 304-CR-18 text") else emptyList()) + listOf(
-                    "Bottom mesh of a simply supported slab only, as calculated; support top steel, continuity, curtailment and bent-up bars are not designed or drawn",
+                // The sheet's clause notes name the book they cite; the design's own code is that book.
+                codeName = res.code.name,
+                // The simply-supported claim is not restated here: the engine writes it once and the sheet reads it
+                // from the result's warnings (exportWarnings). This list carries only what the sheet alone knows.
+                reviewNotes = (if (res.code == DesignCode.ACI) listOf("ACI 318 evaluated from SBC 304 text") else emptyList()) + listOf(
                     coverNote,
-                    if (res.code == DesignCode.ECP) "Bars straight, clear length less cover; a bar longer than the 12 m stock length (assumed) splits with ECP lap splices (ECP 203-2025 4-2-5-4-1), shown in the schedule"
-                    else "Bars straight, clear length less cover; laps only above the 12 m stock length (assumed), SBC 304-CR-2018 Table 25.5.2.1",
+                    if (res.code == DesignCode.ECP) "Bars straight, clear length less cover; a bar longer than the 12 m stock length (an app assumption, not a code requirement) splits with ECP lap splices (ECP 203 4-2-5-4-1), drawn in the BAR SHAPES panel"
+                    else "Bars straight, clear length less cover; laps only above the 12 m stock length (an app assumption, not a code requirement), SBC 304 Table 25.5.2.1",
                     // Never claim "not issued" next to a number: with both user unit prices the line is the cost; without them the original wording stays.
                     if (res.unitPriceConcrete != null && res.unitPriceSteel != null)
                         "Cost " + String.format(java.util.Locale.US, "%,.2f", res.cost) + " from user-entered unit prices (concrete " + String.format(java.util.Locale.US, "%,.2f", res.unitPriceConcrete) + " per m3, steel " + String.format(java.util.Locale.US, "%,.2f", res.unitPriceSteel) + " per kg)"
@@ -266,7 +270,8 @@ class SlabViewModel @Inject constructor(
 
                 // Generate drawing bitmap (bilingual, type-aware)
                 // Use captured Compose drawing bitmap if available, otherwise fallback to PdfDrawingGenerator
-                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing()) ?: pendingDrawingBitmap ?: try {
+                // No drawing in the filed report for a refused design: nothing was designed to draw.
+                val drawingBitmap = if (res.refusalReason != null) null else com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing()) ?: pendingDrawingBitmap ?: try {
                     com.civileg.app.shared.reporting.PdfDrawingGenerator.generateSlabDrawingByType(
                         slabType = inputs.type,
                         spanX = inputs.lx, spanY = inputs.ly, thickness = res.thickness,
@@ -286,7 +291,7 @@ class SlabViewModel @Inject constructor(
                 // Language fix (2026-08-04): ProfessionalEnglishPdfReporter uses Helvetica (English-only).
                 // Always pass English keys — Arabic keys would appear garbled.
                 val codeName = when(inputs.code) {
-                    DesignCode.ACI -> "ACI 318-14 evaluated from SBC 304-CR-18 text"
+                    DesignCode.ACI -> "ACI 318 evaluated from SBC 304 text"
                     DesignCode.SBC -> "SBC 304"
                     else -> "ECP 203"
                 }
@@ -302,13 +307,24 @@ class SlabViewModel @Inject constructor(
                     "Thickness" to "${res.thickness} mm",
                     "Bar Diameter" to "${inputs.preferredDiameter} mm"
                 )
-                val resultsMap = mutableMapOf(
-                    "Moment Mx" to "${String.format("%.2f", res.momentX)} kN.m",
-                    "Moment My" to (if (res.longAsMinGoverns) "As,min governs" else if (res.momentY <= 0.0) "-" else "${String.format("%.2f", res.momentY)} kN.m"),
+                // A refused case reports the refusal and no design numbers: volume, steel and utilization were never
+                // computed, and a 0.00 in the filed report is a number the engineer would read as a result.
+                val resultsMap: MutableMap<String, String> = if (res.refusalReason != null) mutableMapOf(
+                    "Not designed" to res.refusalReason,
+                    "Thickness" to "${res.thickness} mm"
+                ) else mutableMapOf(
+                    // A moment the result does not carry is left out of the report rather than printed as 0.00 or NaN.
+                    *listOfNotNull(
+                        res.momentX.takeIf { it.isFinite() }?.let { "Moment Mx" to "${String.format("%.2f", it)} kN.m" },
+                        res.momentY.takeIf { it.isFinite() }?.let { my ->
+                            "Moment My" to (if (res.longAsMinGoverns) "As,min governs" else if (my <= 0.0) "-" else "${String.format("%.2f", my)} kN.m")
+                        }
+                    ).toTypedArray(),
                     "Main Reinforcement" to res.reinforcementMain.barString,
                     "Secondary Reinforcement" to res.reinforcementSecondary.barString,
                     "Min Thickness" to "${String.format("%.0f", res.minThickness)} mm",
-                    "Punching Safe" to if (res.punchingSafe) "PASS" else "FAIL",
+                    // No punching check on this result, no line in the report.
+                    *listOfNotNull(res.punchingSafe?.let { "Punching Safe" to if (it) "PASS" else "FAIL" }).toTypedArray(),
                     "Utilization" to com.civileg.app.utils.DesignNumberFormat.percent(res.utilizationRatio),
                     "Concrete Volume" to "${String.format("%.2f", res.concreteVolume)} m³",
                     "Steel Weight" to "${String.format("%.1f", res.steelWeight)} kg"
@@ -341,6 +357,9 @@ class SlabViewModel @Inject constructor(
                     safetyChecks = safetyChecks,
                     isSafe = res.isSafe,
                     assessmentPending = safetyChecks.any { it.notAssessed },
+                    // A refused case is not unsafe: the report says it was not designed, with the same reason the
+                    // page prints.
+                    notDesignedReason = res.refusalReason,
                     calculationSteps = res.calculationSteps,
                     bbsEntries = runCatching {
                         BbsGenerator.generateSlabBbs(

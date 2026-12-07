@@ -314,7 +314,8 @@ class ECPBeam : BeamDesign {
         val ok = inScope && ratio <= 1.0
         val minDepth = ((span * 1000) / allowableRatio).toInt()
         val msg = if (!inScope) {
-            "Table 4-10 applies to spans up to ${spanCap.toInt()} m and fy up to 500 N/mm2 (note b, p.4-65); beyond that a computed deflection per 4-3 is required"
+            "Table 4-10 applies to spans up to ${spanCap.toInt()} m and fy up to 500 N/mm2 (note b, p.4-65); beyond that " +
+                EcpDeflectionLimits.requiredStatement(span * 1000.0, supportCondition == SupportCondition.CANTILEVER)
         } else {
             "Ln/t = ${"%.1f".format(actualRatio)} vs Table 4-10 limit ${"%.1f".format(allowableRatio)} (basic $basicRatio, Eq 4-81 factor ${"%.3f".format(eq481)})"
         }
@@ -324,7 +325,9 @@ class ECPBeam : BeamDesign {
             ratio = ratio,
             isSafe = ok,
             message = msg,
-            recommendation = if (ok) "Deflection OK by Table 4-10" else "Total depth of at least $minDepth mm meets Table 4-10, or a computed deflection is required"
+            recommendation = if (ok) "Deflection OK by Table 4-10"
+            else "Total depth of at least $minDepth mm meets Table 4-10, or " +
+                EcpDeflectionLimits.requiredStatement(span * 1000.0, supportCondition == SupportCondition.CANTILEVER)
         )
     }
 
@@ -368,11 +371,17 @@ class ECPBeam : BeamDesign {
     override fun getMaxShearSpacing(): Double = 200.0  // 200 مم كحد أقصى للكانات
     override fun getMinCover(): Double = 40.0
     
-    override fun getDeflectionLimit(span: Double): Double {
-        // ECP 203-2025 Eq 4-78 / 4-79: incremental deflection after finishes
-        // L/480 when finishes are deflection sensitive, otherwise L/240. The sensitive-finishes
-        // limit is the stricter one and is returned here.
-        return (span * 1000) / 480.0
+    override fun getDeflectionLimit(span: Double, finishesDeflectionSensitiveElements: Boolean?): Double {
+        // ECP 203 4-3-1-2-2 item (c) prints two limits for the additional deflection after the non-structural
+        // elements are installed: L/480 (Eq. 4-78) where those elements are affected by deflection and L/240
+        // (Eq. 4-79) where they are not. This interface passes the span and nothing else, so the branch cannot be
+        // read here. Returning L/480 for every beam - which is what this used to do - hands a project whose
+        // elements tolerate deflection half the limit the code gives it, and prints that as the project's limit.
+        // The sensitivity arrives as a parameter, because neither the geometry nor the loads carry it; with no
+        // answer there is no limit, and this refuses rather than choosing the stricter branch.
+        val sensitive = finishesDeflectionSensitiveElements
+            ?: throw IllegalStateException(EcpDeflectionLimits.AFTER_FINISHES_UNSTATED)
+        return EcpDeflectionLimits.afterFinishes(span * 1000.0, sensitive).mm
     }
     
     /**

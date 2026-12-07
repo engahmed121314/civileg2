@@ -1531,6 +1531,7 @@
     <string name="slab_name_hint">Slab Name</string>
     <string name="slab_safe">Slab is Safe</string>
     <string name="slab_unsafe">Slab is Unsafe</string>
+    <string name="slab_not_designed">Not designed</string>
     <string name="slab_thickness_label2">Thickness (t) mm</string>
     <string name="slab_moment_mx">Moment Mx</string>
     <string name="slab_main_steel_lx">Main Steel Lx</string>
@@ -2935,7 +2936,7 @@
     <string name="stp_fs_defl_est" formatted="false">Deflection (estimate)</string>
     <string name="lbl_steel_indicative">Steel (indicative ratio, not designed bars)</string>
     <string name="slab_bbs_title">Slab Bar Bending Schedule</string>
-    <string name="slab_support_condition">Support system (ECP 203-2025 Table 4-10 and 6-2-1-2-1)</string>
+    <string name="slab_support_condition">Support system (ECP 203 Table 4-10 and 6-2-1-2-1)</string>
     <string name="slab_sup_unspec">Not declared</string>
     <string name="slab_sup_simple">Simply supported</string>
     <string name="slab_sup_one_end">Continuous one end</string>
@@ -3264,8 +3265,8 @@
     <string name="ed_tool_erase">Erase</string>
     <string name="ed_status_zoom">Zoom: %1$s× | Grid: %2$s</string>
     <string name="ed_status_counts">Joints: %1$s | Members: %2$s | %3$s</string>
-    <string name="slab_exposure_cover">Exposure class (ECP 203-2025 Table 4-13): cover %1$s mm</string>
-    <string name="slab_deflection_condition_note">Deflection check can be skipped only if (ECP 203-2025 4-3-1-3-1): normal building, uniform non-heavy loads, nothing carried by the slab that deflection can damage (brittle partitions, finishes)</string>
+    <string name="slab_exposure_cover">Exposure class (ECP 203 Table 4-13): cover %1$s mm</string>
+    <string name="slab_deflection_condition_note">Deflection check can be skipped only if (ECP 203 4-3-1-3-1): normal building, uniform non-heavy loads, nothing carried by the slab that deflection can damage (brittle partitions, finishes)</string>
     <string name="slab_not_confirmed">Not confirmed</string>
     <string name="slab_confirmed">Confirmed</string>
     <string name="slab_material_assessment">Material assessment (bar surface/bond)</string>
@@ -3322,10 +3323,10 @@
     <string name="hordi_val_not_resolved">Not resolved</string>
     <string name="hordi_row_reason">Reason</string>
     <string name="hordi_row_limitations">Limitations</string>
-    <string name="hordi_review_card_title">ECP 203-2025 partial case review</string>
+    <string name="hordi_review_card_title">ECP 203 partial case review</string>
     <string name="slab_fc_cylinder_label">f\'c (cylinder) (MPa)</string>
     <string name="slab_asmin_governs">As,min governs</string>
-    <string name="slab_deflection_condition_note_sbc">The deflection calculation can be skipped for a one-way slab only if (SBC 304-CR-18 7.3.1.1): the slab does not support and is not attached to partitions or other construction likely to be damaged by large deflections. A two-way slab always needs the deflection calculation.</string>
+    <string name="slab_deflection_condition_note_sbc">The deflection calculation can be skipped for a one-way slab only if (SBC 304 7.3.1.1): the slab does not support and is not attached to partitions or other construction likely to be damaged by large deflections. A two-way slab always needs the deflection calculation.</string>
     <string name="slab_price_concrete">Concrete price per m³ (optional)</string>
     <string name="slab_price_steel">Steel price per kg (optional)</string>
     <string name="slab_cost_enter_prices">Enter unit prices</string>

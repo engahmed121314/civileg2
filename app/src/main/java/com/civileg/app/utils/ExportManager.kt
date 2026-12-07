@@ -259,6 +259,8 @@ class ExportManager(private val context: Context) {
         incompleteReview: Boolean = false,
         includeDiagnosticDrawing: Boolean = false,
         assessmentPending: Boolean = false,
+        /** Why no design was produced, when the engine refused the case; the report's banner then reads NOT DESIGNED. */
+        notDesignedReason: String? = null,
         /** FALSE when the engine behind this report runs none of the default slab calculation steps. */
         defaultCalculationSteps: Boolean = true
     ): ExportBundle {
@@ -281,6 +283,7 @@ class ExportManager(private val context: Context) {
                 incompleteReview = incompleteReview,
                 includeDiagnosticDrawing=includeDiagnosticDrawing,
                 assessmentPending = assessmentPending,
+                notDesignedReason = notDesignedReason,
                 defaultCalculationSteps = defaultCalculationSteps,
                 bbsRows = bbsEntries.map { entry ->
                     ProfessionalEnglishPdfReporter.BbsRow(

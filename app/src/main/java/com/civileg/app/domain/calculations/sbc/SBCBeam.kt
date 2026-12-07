@@ -806,8 +806,9 @@ class SBCBeam : BeamDesign {
         return SBC_COVER_EXTERIOR
     }
 
-    override fun getDeflectionLimit(span: Double): Double {
-        // SBC 304 Table 24.2.2: L/360 for live load
+    override fun getDeflectionLimit(span: Double, finishesDeflectionSensitiveElements: Boolean?): Double {
+        // SBC 304 Table 24.2.2: L/360 for live load. SBC prints one limit here, so the project's answer about
+        // deflection-sensitive elements does not enter it and is deliberately unused.
         return span * 1000 / 360.0
     }
 

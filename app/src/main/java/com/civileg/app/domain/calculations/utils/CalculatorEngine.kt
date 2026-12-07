@@ -46,6 +46,13 @@ import kotlin.math.*
 import com.civileg.app.domain.entities.CheckDirection
 
 /**
+ * ECP 203 Table 4-13 exposure class used when no caller supplies one: class 2, the less favourable of the two
+ * classes a slab in a building can plausibly be in. The page reads it to start its chips where the engine
+ * starts, so the default lives here once rather than twice.
+ */
+internal const val DEFAULT_EXPOSURE_CLASS = 2
+
+/**
  * The Professional Bridge Engine.
  * Acts as the primary interface between the UI layer and the deep structural calculation logic.
  */
@@ -390,7 +397,25 @@ class CalculatorEngine @Inject constructor(
         /** Unit prices typed by the user (price per m3 of concrete, per kg of steel). Null = unpriced; cost is then 0.0. */
         val unitPriceConcrete: Double? = null, val unitPriceSteel: Double? = null,
         val momentX: Double = 0.0, val momentY: Double = 0.0, val totalLoad: Double = 0.0,
-        val punchingSafe: Boolean = true, val safetyChecks: List<DesignSafetyCheck> = emptyList(),
+        /**
+         * Why this result is not a design: the engine refused the case (an unsupported support case, an input the
+         * code does not cover) or the calculation failed. NULL when the engine produced a design. The page prints
+         * this as a refusal, in place of the verdict and the quantities, so a refusal cannot read as a design with
+         * zero quantities in it.
+         */
+        val refusalReason: String? = null,
+        /**
+         * The same refusal in Arabic, written by the engine that refused - never a translation added here. NULL when
+         * that engine supplies none yet: the page then prints the English sentence rather than hide the gap, and the
+         * missing twin is the engine's defect, not a silent fallback.
+         */
+        val refusalReasonAr: String? = null,
+        /**
+         * The punching verdict at the column, or NULL when this result carries no punching check: the solid, hollow
+         * block and SBC/ACI waffle paths compute no punching shear, and the waffle head check exists only where the
+         * rib design produced one. Null means the page prints no punching row; it never means the slab passed.
+         */
+        val punchingSafe: Boolean? = null, val safetyChecks: List<DesignSafetyCheck> = emptyList(),
         val minThickness: Double = 0.0,
         val utilizationRatio: Double = 0.0,
         val efficiencyScore: Double = 0.0,
@@ -534,7 +559,14 @@ class CalculatorEngine @Inject constructor(
         val baseThick: Double get() = baseThickness
         val capacityM3: Double get() = capacity
         val pressure: Double get() = waterPressure
-        /** A real failed check outranks an incomplete assessment: UNSAFE, else NOT ASSESSED, else SAFE. */
+        /**
+         * A real failed check outranks an incomplete assessment: UNSAFE, else NOT ASSESSED, else SAFE.
+         *
+         * The three strings are a PERSISTED TOKEN, not display text: DesignRepository writes this value under the
+         * "verdict" key and Design.tankAssessment reads it back to classify a saved row, so rows on users' devices
+         * already carry them and changing a literal here would orphan every one of them. Surfaces map the token;
+         * TankViewModel prints INCOMPLETE with the checks that did not run instead of printing "NOT ASSESSED".
+         */
         val safetyCheck: String get() = if (!isSafe) "UNSAFE" else if (!codeAcceptanceComplete) "NOT ASSESSED" else "SAFE"
         }
 
@@ -2350,12 +2382,17 @@ class CalculatorEngine @Inject constructor(
         )
     }
 
-    fun designSlab(lx: Double, ly: Double, deadLoad: Double, liveLoad: Double, fcu: Double, fy: Double, ts: Double, preferredDiameter: Int, code: DesignCode, type: SlabType = SlabType.SOLID, prestressForce: Double = 0.0, dropPanelThickness: Double = 0.0, columnSize: Double = 400.0, openingWidth: Double = 0.0, openingLength: Double = 0.0, ribWidth: Double = 100.0, ribSpacing: Double = 500.0, exposureClass: Int = 1, deflectionConditionsConfirmed: Boolean = false, unitPriceConcrete: Double? = null, unitPriceSteel: Double? = null, supportCondition: com.civileg.app.domain.calculations.base.SlabSupportCondition = com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED): SlabResult {
+    fun designSlab(lx: Double, ly: Double, deadLoad: Double, liveLoad: Double, fcu: Double, fy: Double, ts: Double, preferredDiameter: Int, code: DesignCode, type: SlabType = SlabType.SOLID, prestressForce: Double = 0.0, dropPanelThickness: Double = 0.0, columnSize: Double = 400.0, openingWidth: Double = 0.0, openingLength: Double = 0.0, ribWidth: Double = 100.0, ribSpacing: Double = 500.0, exposureClass: Int? = null, deflectionConditionsConfirmed: Boolean = false, hordiToppingMm: Double? = null, waffleToppingMm: Double? = null, waffleSolidHeadMm: Double? = null, unitPriceConcrete: Double? = null, unitPriceSteel: Double? = null, supportCondition: com.civileg.app.domain.calculations.base.SlabSupportCondition = com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED): SlabResult {
         InputGuard.positive("lx", lx)
         InputGuard.positive("ly", ly)
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
         InputGuard.positive("ts", ts)
+
+        // ECP 203 Table 4-13 exposure class. The page collects it; when a caller passes none the class is the
+        // app's assumption and the notes say so with the number. A slab is not cast against ground, so the
+        // plausible classes are mild (1) and moderate (2), and the default is the less favourable of the two.
+        val exposureClassUsed = exposureClass ?: DEFAULT_EXPOSURE_CLASS
 
         // The page used to offer these two types and collect a column size, a drop panel thickness
         // and a prestress force for them, none of which this engine read: they fell through to the
@@ -2385,15 +2422,19 @@ class CalculatorEngine @Inject constructor(
                 val muRib = wuRib * span.pow(2) / 8.0
                 val vuRib = wuRib * span / 2.0
                 
+                // The topping of a hollow-block slab is not collected on this page. When no caller supplies one,
+                // 50 mm is the app's assumption and the notes say exactly that; a caller that knows the topping
+                // passes it and the note stops calling it an assumption.
+                val hordiTopping = hordiToppingMm ?: ASSUMED_HORDI_TOPPING_MM
                 val res = hordiDesign.designHordiSlab(
                     fcu = fcu, fy = fy, ribWidth = ribWidth, ribSpacing = ribSpacing,
-                    totalThickness = ts, toppingThickness = 50.0, span = span * 1000.0,
+                    totalThickness = ts, toppingThickness = hordiTopping, span = span * 1000.0,
                     designMoment = muRib, designShear = vuRib, loadCombination = LoadCombination.DEAD_LIVE
                 )
                 
                 // Structured, topping-independent ECP geometry failures (clear width, rib width): real, not assumed.
-                val hordiGeometryFailed = domainCode == DesignCode.ECP && ribWidth > 0 && ribSpacing > 0 && ts > 50.0 &&
-                    com.civileg.app.domain.calculations.ecp.ECP2020JoistRules.geometry(ribWidth, ribSpacing, ts, 50.0)
+                val hordiGeometryFailed = domainCode == DesignCode.ECP && ribWidth > 0 && ribSpacing > 0 && ts > hordiTopping &&
+                    com.civileg.app.domain.calculations.ecp.ECP2020JoistRules.geometry(ribWidth, ribSpacing, ts, hordiTopping)
                         .take(2).any { !it.passed }
                 val concreteVol = lx * ly * ts / 1000.0
                 val steelW = res.providedReinforcement * lx * ly * 7850.0 / 1e6
@@ -2408,22 +2449,26 @@ class CalculatorEngine @Inject constructor(
                     concreteVolume = concreteVol, steelWeight = steelW, cost = costVal,
                     safetyChecks = listOf(DesignSafetyCheck("Engine aggregate verdict (flexure + shear + adoption + material)", res.requiredReinforcement, res.providedReinforcement, "mm²", res.isSafe)),
                     warnings = res.warnings + buildList {
-                        add("ASSUMED INPUT: topping thickness is fixed at 50 mm on this screen (not entered by the user). The result is not an engineering acceptance. Use the Hordi slab screen with the real topping.")
+                        if (hordiToppingMm == null) {
+                            addAll(assumedToppingClaim(hordiTopping))
+                            add("The result is not an engineering acceptance. Use the Hordi slab screen with the real topping.")
+                        }
                         val clearRibSpacing = ribSpacing - ribWidth
                         if (domainCode == DesignCode.ECP) {
                             // ECP 203-2025 6-2-2-1: the same rules the dedicated Hordi screen enforces.
-                            if (ribWidth > 0 && ribSpacing > 0 && ts > 50.0) {
-                                com.civileg.app.domain.calculations.ecp.ECP2020JoistRules.geometry(ribWidth, ribSpacing, ts, 50.0)
+                            if (ribWidth > 0 && ribSpacing > 0 && ts > hordiTopping) {
+                                com.civileg.app.domain.calculations.ecp.ECP2020JoistRules.geometry(ribWidth, ribSpacing, ts, hordiTopping)
                                     .filterNot { it.passed }
-                                    .forEach { add("${it.clause} NOT MET with the assumed 50 mm topping: ${it.requirement}") }
+                                    .forEach { add("${it.clause} NOT MET with the ${hordiTopping.toInt()} mm topping: ${it.requirement}") }
                             }
-                        } else if (clearRibSpacing / 12.0 > 50.0) add("The assumed 50 mm topping is below clear rib spacing/12 = ${"%.1f".format(clearRibSpacing / 12.0)} mm (SBC 304 9.8.2.1.1, applies only if permanent fillers are used; filler type not declared).")
+                        } else if (clearRibSpacing / 12.0 > hordiTopping) add("The ${hordiTopping.toInt()} mm topping is below clear rib spacing/12 = ${"%.1f".format(clearRibSpacing / 12.0)} mm (SBC 304 9.8.2.1.1, applies only if permanent fillers are used; filler type not declared).")
                     },
                     codeNotes = res.codeNotes,
                     bondClassAssessed = res.bondClassAssessed,
                     barBondClass = res.barBondClass,
-                    // Topping is assumed, so no qualification can be complete on this path.
-                    serviceabilityAssessed = false,
+                    // With the topping assumed, no qualification can be complete on this path; a caller that
+                    // supplies the topping leaves the engine's own answer standing.
+                    serviceabilityAssessed = if (hordiToppingMm == null) false else res.serviceabilityAssessed,
                     assessedFailure = if (hordiGeometryFailed) true else res.assessedFailure
                 )
             }
@@ -2431,14 +2476,28 @@ class CalculatorEngine @Inject constructor(
             if (type == SlabType.WAFFLE) {
                 val waffleDesign = CalculationFactory.getWaffleSlabDesign(domainCode)
 
+                // The same topping the hollow-block branch above takes: not collected on this page, 50 mm when
+                // nothing is passed and stated as the app's assumption, the caller's number when one is given.
+                // The rib height and the topping the engine designs both read this one value.
+                val waffleTopping = waffleToppingMm ?: ASSUMED_WAFFLE_TOPPING_MM
+                // The solid head is a widening of the slab at the column; the punching check at the head uses
+                // its size as the critical perimeter. This page collects no head, so the head is the column
+                // footprint - not a 400 mm head nobody entered, which would widen the perimeter and make the
+                // punching check easier than the slab is.
+                val waffleSolidHead = waffleSolidHeadMm ?: columnSize
+                require(waffleTopping > 0.0 && waffleTopping < ts) {
+                    "waffle topping ${waffleTopping} mm must be greater than zero and less than the total thickness ${ts} mm: " +
+                        "the rib height is the total thickness minus the topping, so a topping that thick leaves no rib. " +
+                        "سماكة الـ topping يجب أن تكون أكبر من صفر وأقل من السماكة الكلية، لأن ارتفاع العصب = السماكة الكلية - سماكة الـ topping"
+                }
                 val waffleInput = WaffleSlabDesign.WaffleSlabInput(
                     lx = lx * 1000.0,
                     ly = ly * 1000.0,
                     ribSpacing = ribSpacing,
                     ribWidth = ribWidth,
-                    ribHeight = ts - 50.0,
-                    toppingThickness = 50.0,
-                    solidHeadSize = columnSize.coerceAtLeast(400.0),
+                    ribHeight = ts - waffleTopping,
+                    toppingThickness = waffleTopping,
+                    solidHeadSize = waffleSolidHead,
                     columnWidth = columnSize,
                     columnDepth = columnSize,
                     fcu = fcu,
@@ -2453,27 +2512,53 @@ class CalculatorEngine @Inject constructor(
 
                 val concreteVol = waffleResult.concreteVolume
                 val steelW = waffleResult.steelWeight
-                val costVal = 0.0
-                val barSpacing = 0.0
-                val barDiameter = 0
+                val costVal = waffleResult.cost
+                // The rib design is the design: it holds the bars a rib gets (how many, of what diameter, at the
+                // rib spacing they repeat at) and the moment the rib was designed for. Those are what the result
+                // reports. A 0 spacing and 0 diameter stand-in printed an empty steel line on the card and gave
+                // the drawing a zero bar, and the moment row printed 0.0 kN.m for a slab that has a real moment.
+                val ribSteel = waffleResult.ribDesign?.flexureReinforcement?.takeIf { it.diameter > 0 }
+                val ribSteelY = waffleResult.ribDesignY?.flexureReinforcement?.takeIf { it.diameter > 0 }
 
                 return SlabResult(
                     type = type,
                     thickness = ts,
                     isSafe = waffleResult.isSafe,
                     code = code,
-                    reinforcementMain = ReinforcementBar(
-                        spacing = barSpacing,
-                        diameter = barDiameter,
-                        weightKg = steelW
-                    ),
-                    momentX = 0.0,
+                    // Nothing here when the rib engine refused to design: no bar is a real answer, and the
+                    // page prints no steel rather than a zero bar.
+                    reinforcementMain = if (ribSteel != null) ReinforcementBar(
+                        numBars = ribSteel.bars,
+                        diameter = ribSteel.diameter,
+                        spacing = ribSteel.spacing.toDouble()
+                    ) else ReinforcementBar(),
+                    reinforcementSecondary = if (ribSteelY != null) ReinforcementBar(
+                        numBars = ribSteelY.bars,
+                        diameter = ribSteelY.diameter,
+                        spacing = ribSteelY.spacing.toDouble()
+                    ) else ReinforcementBar(),
+                    // A waffle design can come back refused (this page carries the slab on columns, which the ECP
+                    // waffle design refuses). The reason travels as a refusal, not only as a warning string.
+                    refusalReason = waffleResult.refusalReason,
+                    // The rib's own design moment, kN.m, in each direction; NaN (never a number) when that rib was
+                    // not designed, and the page then prints no moment row.
+                    momentX = waffleResult.ribDesign?.momentKnM ?: Double.NaN,
+                    momentY = waffleResult.ribDesignY?.momentKnM ?: Double.NaN,
                     utilizationRatio = waffleResult.utilizationRatio,
                     concreteVolume = concreteVol,
                     steelWeight = steelW,
                     cost = costVal,
                     serviceabilityAssessed = false,
-                    warnings = waffleResult.warnings,
+                    warnings = waffleResult.warnings + buildList {
+                        if (waffleToppingMm == null) {
+                            addAll(assumedToppingClaim(waffleTopping))
+                            add("The rib height is taken as total thickness minus the topping.")
+                        }
+                        if (waffleSolidHeadMm == null) {
+                            add("قطاع صلب عند العمود (solid head) غير مُدخل: يُستخدم مقاس العمود ${waffleSolidHead.toInt()} mm افتراض تطبيقي وليس اشتراطاً من الكود")
+                            add("ASSUMED INPUT: no solid head is entered, so the punching check at the column uses the column footprint (${waffleSolidHead.toInt()} mm) rather than a wider head.")
+                        }
+                    },
                     safetyChecks = waffleResult.safetyChecks.map {
                         DesignSafetyCheck(it.name, it.calculated, it.limit, it.unit, it.passed, direction = it.direction)
                     }
@@ -2487,7 +2572,7 @@ class CalculatorEngine @Inject constructor(
             // onto SlabResult. lx/ly are metres here, the engines work in mm.
             // ECP: cover from Table 4-13 for the chosen exposure class (never less than the bar diameter) and d from the real bar diameter.
             // SBC: SBC 304-CR-2018 Table 20.6.1.3.1, slab not exposed to weather or ground, 20 mm (exposure is not asked on this page; stated in the notes).
-            val slabCover = if (domainCode == DesignCode.ECP) max(ECPSlab.slabCover(exposureClass, fcu), preferredDiameter.toDouble()) else com.civileg.app.domain.calculations.slab.SbcSolidSlab.COVER_NOT_EXPOSED
+            val slabCover = if (domainCode == DesignCode.ECP) max(ECPSlab.slabCover(exposureClassUsed, fcu), preferredDiameter.toDouble()) else com.civileg.app.domain.calculations.slab.SbcSolidSlab.COVER_NOT_EXPOSED
             val sbcAci = domainCode != DesignCode.ECP
             val fcCyl = fcu  // SBC: the input IS the cylinder strength f'c (the page labels it so); no cube conversion
             val slabEngine = if (domainCode == DesignCode.ECP) ECPSlab(slabCover, preferredDiameter.toDouble()) else CalculationFactory.getSlabDesign(domainCode)
@@ -2603,7 +2688,7 @@ class CalculatorEngine @Inject constructor(
             val defl = if (isEcp) ECPSlab.deflectionExemption(!isTwoWay, shortSpan, longSpan, ts, fy, liveLoad, deflectionConditionsConfirmed, supportCondition)
                 else sbcSb.deflectionExemption(!isTwoWay, if (isTwoWay) shortSpan else shortSpan, ts, fy, deflectionConditionsConfirmed)
             // SBC/ACI crack control is the spacing limit (checked below), so no separate exemption row.
-            val crack = if (isEcp) ECPSlab.crackExemption(exposureClass, fy, liveLoad, ts) else null
+            val crack = if (isEcp) ECPSlab.crackExemption(exposureClassUsed, fy, liveLoad, ts) else null
             val serviceabilityDone = if (isEcp) (defl != null && crack != null && defl.exempt && crack.exempt) else defl.exempt
             val serviceChecks = buildList {
                 // The name names the check. Whether the exemption was met is carried by isSafe/notAssessed
@@ -2625,15 +2710,16 @@ class CalculatorEngine @Inject constructor(
                 if (sbcAci) {
                     add("Code basis: SBC 304-CR-2018 clause numbers as printed" + (if (domainCode == DesignCode.ACI) ". ACI 318-14 evaluated from the SBC 304-CR-18 text, which adopts ACI 318-14 clause for clause" else ""))
                     add("Materials: f'c is the cylinder strength entered on the page, phi per Table 21.2.2 from the net tensile strain, strain limit 0.004 (7.3.3.1), shear phi = 0.75 (Table 21.2.1 b), Vc = 0.17 sqrt(f'c) b d (22.5.6.1 with Nu = 0; the printed 22.5.5.1 in this SBC copy shows only the Vu limit)")
-                    add("Cover ${"%.0f".format(slabCover)} mm: Table 20.6.1.3.1 slab not exposed to weather or ground; exposure to weather (40 or 50 mm) is not asked on this page. d = h - cover - db/2 with db = $preferredDiameter mm")
+                    add("d = h - cover - db/2 with db = $preferredDiameter mm. " + com.civileg.app.domain.calculations.slab.SlabCoverClaim.en(domainCode, slabCover, exposureClassUsed) + ". Exposure to weather or in contact with ground (40 or 50 mm, same table) is not asked on this page")
                     if (isTwoWay) add("Two-way panel: SBC 304 gives no coefficients for a simply supported panel (direct design 8.10 needs continuous column-supported panels). Per 8.2.1 the short-direction strip carries the full load (wu lx^2/8) and the long direction has As,min (Table 8.6.1.1); conservative, bar spacing at most min(2h, 450) (8.7.2.2)")
                     else add("One-way: bar spacing at most min(3h, 450) (7.7.2.3) and the Table 24.3.2 crack-control limit with fs = 2/3 fy (24.3.2.1); secondary steel As,min with spacing at most min(4h, 300) (24.4.3.3)")
                 }
-                if (isEcp) add("Effective depth d = t - cover - db/2 with cover ${"%.0f".format(slabCover)} mm (Table 4-13, exposure class $exposureClass) and db = $preferredDiameter mm; long-span layer d lower by one db (the design reference)")
+                if (isEcp) add("Effective depth d = t - cover - db/2 with db = $preferredDiameter mm; long-span layer d lower by one db (the design reference). " + com.civileg.app.domain.calculations.slab.SlabCoverClaim.en(domainCode, slabCover, exposureClassUsed))
+                if (isEcp && exposureClass == null) addAll(assumedExposureClassClaim(exposureClassUsed, slabCover))
                 if (topMeshReq > 0.0) add("Top mesh (t > 160 mm, ECP 203-2025 6-2-1-2-3 item 9): required ${"%.0f".format(topMeshReq)} mm2/m each way, provided ${topDia}@${"%.0f".format(topSpacing)} mm")
             }
 
-            val ref = if (domainCode == DesignCode.ECP) "ECP 203-2025 (solid slab: Table 4-1 K limit, 6-2-1-2-3 minimum steel, Eq 6-6 minimum thickness; shear Eq 4-29 concrete only; secondary steel 6-2-1-2-3 item 7)" else codeNoteRef(domainCode)
+            val ref = if (domainCode == DesignCode.ECP) "ECP 203 (solid slab: Table 4-1 K limit, 6-2-1-2-3 minimum steel, Eq 6-6 minimum thickness; shear Eq 4-29 concrete only; secondary steel 6-2-1-2-3 item 7)" else codeNoteRef(domainCode)
             val steps = listOf(
                 CalculationStep(
                     stepNumber = 1, title = "Factored Load",
@@ -2711,11 +2797,15 @@ class CalculatorEngine @Inject constructor(
                 // The engine's findings about the result it produced go in the warnings list, not in the suggestions:
                 // the page and the sheet both read this field, and a failed check filed under "suggestions" is how a
                 // slab that failed shear reached the DXF sheet with no warning on it at all.
-                warnings = mainRes.warnings,
-                warningsEn = mainRes.warningsEn,
+                // The simply-supported claim is written once, here, as a pair: the page reads the Arabic, the sheet
+                // and the PDF read the English projection (exportWarnings). The sheet used to carry its own copy of
+                // this sentence, which could drift from the analysis the engine actually ran.
+                warnings = mainRes.warnings + SIMPLY_SUPPORTED_CLAIM_AR,
+                warningsEn = (mainRes.warningsEn?.takeIf { it.size == mainRes.warnings.size }
+                    ?: mainRes.warnings) + SIMPLY_SUPPORTED_CLAIM_EN,
                 serviceabilityAssessed = serviceabilityDone,
                 coverMm = slabCover,
-                exposureClass = if (isEcp) exposureClass else 0,
+                exposureClass = if (isEcp) exposureClassUsed else 0,
                 topMeshBar = topMeshBar,
                 topMeshRequired = topMeshReq,
                 longAsMinGoverns = sbcAci && isTwoWay,
@@ -2725,7 +2815,8 @@ class CalculatorEngine @Inject constructor(
         } catch (e: Exception) {
             // ADR-010: لا تُرجع isSafe=true عند الفشل — loud failure, no silent safe
             SlabResult(thickness = ts, isSafe = false, code = code, type = type,
-                suggestions = listOf("Calculation failed: ${e.message?.take(200) ?: "Unknown error"} / فشل الحساب"))
+                // A failed calculation is a refusal, not a suggestion: it goes where the page reads a refusal.
+                refusalReason = "Calculation failed: ${e.message?.take(200) ?: "Unknown error"} / فشل الحساب")
         }
     }
 
@@ -3519,10 +3610,14 @@ class CalculatorEngine @Inject constructor(
             CalculationStep(
                 stepNumber = 6, title = "Safety Checks",
                 formula = "Wall shear · steel ratio · uplift (as applicable)",
-                formulaWithValues = "${res.safetyChecks.count { it.isSafe }}/${res.safetyChecks.size} checks passed" + (res.safetyChecks.count { it.notAssessed }.let { n -> if (n > 0) ", $n not assessed" else "" }),
-                result = if (!res.isSafe || res.hasFailedCheck || (res.assessmentComplete && tankUtilization > 1.0 + 1e-9)) "UNSAFE" else if (!res.assessmentComplete) "NOT ASSESSED (outside sourced scope)" else "SAFE", unit = "",
+                formulaWithValues = "${res.safetyChecks.count { it.isSafe }}/${res.safetyChecks.size} checks passed" + (res.safetyChecks.count { it.notAssessed }.let { n -> if (n > 0) ", $n did not run" else "" }),
+                result = if (!res.isSafe || res.hasFailedCheck || (res.assessmentComplete && tankUtilization > 1.0 + 1e-9)) "UNSAFE" else if (!res.assessmentComplete) "INCOMPLETE (part of the tank is outside the sourced scope)" else "SAFE", unit = "",
                 codeReference = ref, isPass = res.isSafe && res.assessmentComplete,
-                status = if (!res.isSafe || res.hasFailedCheck) StepStatus.CHECK_FAIL else if (!res.assessmentComplete) StepStatus.WARNING else StepStatus.CHECK_PASS
+                status = if (!res.isSafe || res.hasFailedCheck) StepStatus.CHECK_FAIL else if (!res.assessmentComplete) StepStatus.WARNING else StepStatus.CHECK_PASS,
+                // A step that reports how many checks ran is a status report while any of them did not run, so the
+                // card leaves it out. That decision used to be a substring search for "not assessed" in this step's
+                // own text, which made the wording the gate.
+                assessed = res.assessmentComplete && res.safetyChecks.none { it.notAssessed }
             )
             // Base punching shear has no verified clause: row removed, the engine's codeNotes carry the "not computed" line.
         )
@@ -3759,9 +3854,12 @@ class CalculatorEngine @Inject constructor(
                 stepNumber = 7, title = "Stem Bar Anchorage Into Base",
                 formula = "Ld = alpha x beta x eta x (fy / gamma_s) / (4 x fbu) x phi, fbu = 0.30 x sqrt(fcu / gamma_c)",
                 formulaWithValues = "Embedment available: base ${"%.0f".format(baseThick * 1000.0 - (if (code == DesignCode.ECP) 50.0 else 75.0))} mm vertical + 12 phi hook leg. Development length not checked here",
-                result = "NOT ASSESSED", unit = "",
+                result = "Not checked", unit = "",
                 codeReference = ref,
-                status = StepStatus.WARNING
+                status = StepStatus.WARNING,
+                // The development length is stated in the formula line and never evaluated on this path, so the step
+                // reports the gap rather than a result.
+                assessed = false
             ),
             CalculationStep(
                 stepNumber = 8, title = "Heel Top Steel",
@@ -4175,6 +4273,42 @@ class CalculatorEngine @Inject constructor(
         val domainCode = code
         val engine = CalculationFactory.getWaffleSlabDesign(domainCode)
         return engine.design(input)
+    }
+
+    private companion object {
+        /** Topping used for a hollow-block slab when no caller supplies one: the app's assumption, not a code value. */
+        const val ASSUMED_HORDI_TOPPING_MM = 50.0
+
+        /**
+         * The claim both ribbed branches make when no topping was entered: the number actually used, that it is the
+         * app's assumption and not a code requirement, in both languages. A page appends only what is specific to it,
+         * so the shared fact lives here once and two pages cannot drift into sentences that nearly agree.
+         */
+        fun assumedToppingClaim(toppingMm: Double): List<String> = listOf(
+            "سماكة الـ topping المستخدمة ${toppingMm.toInt()} mm افتراض تطبيقي وليس اشتراطاً من الكود",
+            "ASSUMED INPUT: topping thickness is fixed at ${toppingMm.toInt()} mm on this screen (not entered by the user); it is the app's assumption, not a code requirement."
+        )
+
+        /**
+         * The claim the ECP solid-slab branch makes when no exposure class was chosen: the class actually used, the
+         * cover it produced, that both are the app's assumption and not a code requirement, in both languages. The
+         * notes list is printed as-is on either sheet, so a one-language entry is wrong on the other sheet.
+         */
+        fun assumedExposureClassClaim(exposureClass: Int, coverMm: Double): List<String> = listOf(
+            "فئة التعرض المستخدمة $exposureClass بغطاء ${"%.0f".format(coverMm)} مم افتراض تطبيقي وليس اشتراطاً من الكود",
+            "ASSUMED INPUT: exposure class $exposureClass with ${"%.0f".format(coverMm)} mm cover is the app's assumption, not a code requirement."
+        )
+
+        /** Topping used for a waffle slab when no caller supplies one: the app's assumption, not a code value. */
+        const val ASSUMED_WAFFLE_TOPPING_MM = 50.0
+
+        /**
+         * What the solid slab analysis is, and what therefore is not designed. One source, both languages: the page
+         * shows the Arabic, the sheet and the PDF print the English projection. Kept code-neutral because all three
+         * codes run the same simply supported strip on this page.
+         */
+        const val SIMPLY_SUPPORTED_CLAIM_AR = "التحليل: شريط بسيط الارتكاز. الحديد السفلي هو الحديد المصمَّم؛ ولا يُصمَّم أو يُرسم حديد علوي عند الركائز، ولا استمرارية، ولا تقصير، ولا حديد ثني."
+        const val SIMPLY_SUPPORTED_CLAIM_EN = "Analysis: a simply supported strip. The bottom mesh is the designed steel; support top steel, continuity, curtailment and bent-up bars are not designed or drawn."
     }
 
     private fun t(ar: String, en: String): String = if (LocaleHelper.isArabic()) ar else en
