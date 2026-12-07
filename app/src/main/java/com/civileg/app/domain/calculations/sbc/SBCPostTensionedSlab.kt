@@ -122,7 +122,7 @@ internal object SBCPostTensionedSlab {
         if (aps == null || fpu == null || aps <= 0.0 || fpu <= 0.0) {
             warn(warnings,
                 "العزم الأقصى: مساحة الأوتار (mm2/m) و fpu (MPa) غير مُدخلة، فـ fps و Mn و phi Mn (20.3.2.3) غير محسوبة والحكم يبقى غير مكتمل",
-                "Ultimate flexure: tendon area (mm2/m) and fpu (MPa) are not entered, so fps, Mn and phi Mn (20.3.2.3) are NOT ASSESSED and the verdict stays incomplete")
+                "Ultimate flexure: tendon area (mm2/m) and fpu (MPa) are not entered, so fps, Mn and phi Mn (20.3.2.3) are not computed and the verdict stays incomplete")
         } else {
             val fpe = pN / aps
             if (fpe > 0.80 * fpu) warn(failures,

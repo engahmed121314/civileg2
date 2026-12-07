@@ -296,7 +296,9 @@ private fun DrawScope.drawFlatSlabHeader(
     }
     drawTextAnnotated(title, W / 2f, cfg.headerHeight * 0.45f, textColor, titleSize, center = true, bold = true)
     // Subtitle
-    val statusTxt = if (notAssessed) "STATUS: NOT ASSESSED" else if (isSafe) "STATUS: SAFE ✓" else "STATUS: UNSAFE ✗"
+    // Not a pass and not a failure: one or more checks could not be formed for this panel, so the sheet
+    // says the verdict is incomplete and the results panel names the check and what it needs.
+    val statusTxt = if (notAssessed) "STATUS: INCOMPLETE" else if (isSafe) "STATUS: SAFE ✓" else "STATUS: UNSAFE ✗"
     val statusClr = if (notAssessed) Color(0xFFF57C00) else if (isSafe) safeColor else unsafeColor
     drawTextAnnotated(
         "Direct Design Method per $clauseRef  •  $statusTxt",

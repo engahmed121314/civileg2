@@ -89,7 +89,7 @@ class SBCPostTensionedSlabTest {
     fun missingTendonArea_leavesUltimateFlexureNotAssessed_andDeflectionIncomplete() {
         val r = design(slab(aps = null, fpu = null))
         assertTrue(r.flexureResult.warningsEn.orEmpty().any { it.contains("20.3.2.3") })
-        assertTrue(r.flexureResult.warningsEn.orEmpty().any { it.contains("NOT ASSESSED") })
+        assertTrue(r.flexureResult.warningsEn.orEmpty().any { it.contains("not computed") && it.contains("20.3.2.3") })
         assertFalse(r.flexureResult.serviceabilityAssessed)
         assertFalse(r.deflectionCheck.message.startsWith("Deflection check exempt"))
         assertFalse(r.deflectionCheck.assessed)

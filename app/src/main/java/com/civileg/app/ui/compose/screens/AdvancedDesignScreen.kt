@@ -1775,7 +1775,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
                 NumField("Tendon strength fpu (MPa, optional)", form.slTendonStrength, Modifier.weight(1f)) { form.slTendonStrength = it }
             }
             Text(
-                "Pe is the effective force after losses, per metre of width. Without Aps and fpu the ultimate flexure check (20.3.2.3) is not assessed.",
+                "\u2066Pe is the effective force after losses, per metre of width. Enter Aps and fpu to run the ultimate flexure check (20.3.2.3); without them that check cannot run. / \u2067Pe هي القوة الفعالة بعد الفواقد، لكل متر عرض. أدخل Aps و fpu لتشغيل فحص الانحناء الأقصى (20.3.2.3)؛ بدونهما لا يمكن تشغيل هذا الفحص.\u2069\u2069",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -1840,7 +1840,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
         } }
         item { ResultCard("Adopted positive-moment web section") {
             val section = review.section
-            if (section == null) AppTextBlock("NOT ASSESSED: optional analysis moment, d and As have not been supplied.")
+            if (section == null) AppTextBlock("\u2066The optional positive-moment section has not been checked: no analysis moment, effective depth or steel area was supplied. Enter all three to check the rib section, or leave the group blank and read the geometry and topping checks only. / \u2067لم يُفحص مقطع العزم الموجب الاختياري: لم يُدخل عزم التحليل ولا العمق الفعال ولا مساحة التسليح. أدخل الثلاثة لفحص مقطع الضلع، أو اترك المجموعة فارغة واقرأ فحوصات الهندسة وتسليح السطح فقط.\u2069\u2069")
             else {
                 ResultRow("Moment demand per rib", "${fmt(section.momentPerRibKnM)} kNm")
                 ResultRow("Adopted d / As", "${fmt(section.effectiveDepthMm)} mm / ${fmt(section.steelAreaMm2)} mm²")
