@@ -77,12 +77,12 @@ class ACITank : TankDesign {
 
         // Page scope: no ACI tank reference is verified. ACI clauses on this page are checked only as printed
         // in SBC 304-CR-18, whose 1.4.8 excludes tanks and reservoirs, so no result here is a
-        // code tank design. The generic member checks below still run; every tank-specific rule is NOT ASSESSED.
+        // code tank design. The generic member checks below still run; every tank-specific rule sits outside the printed source.
         // This row keeps the page verdict off SAFE.
         safetyChecks.add(TankSafetyCheck(
             "Code Scope", 0.0, 0.0, "-",
             false,
-            "NOT ASSESSED as a tank: ACI clauses are verified only as printed in SBC 304-CR-18, whose 1.4.8 excludes tanks and reservoirs; no ACI 350 reference is verified. The rows below are generic member checks, not a tank design; ACI 350 environmental provisions (min steel 0.20%, crack width 0.25 mm, fs limit min(0.6fy, 240), liquid-face cover) are NOT ASSESSED. The wall and base thicknesses come from an app rule this page applies, max(H/12, 200 mm) and max(B/10, 250 mm), not from an ACI clause; the Wall Thickness step prints the rule and the branch that set the number",
+            "Tank design is outside the ACI references held: ACI clauses are verified only as printed in SBC 304-CR-18, whose 1.4.8 excludes tanks and reservoirs; no ACI 350 reference is verified. The rows below are generic member checks, not a tank design; ACI 350 environmental provisions (min steel 0.20%, crack width 0.25 mm, fs limit min(0.6fy, 240), liquid-face cover) have no printed source in the references held. The wall and base thicknesses come from an app rule this page applies, max(H/12, 200 mm) and max(B/10, 250 mm), not from an ACI clause; the Wall Thickness step prints the rule and the branch that set the number",
             notAssessed = true
         ))
 

@@ -156,13 +156,13 @@ class ECPTank : TankDesign {
             val inHeight = hMax <= MAX_CANTILEVER_WALL_H + 1e-9
             safetyChecks.add(TankSafetyCheck(
                 "Cantilever Wall Scope (h <= 3.0 m)", hMax, MAX_CANTILEVER_WALL_H, "m", inHeight,
-                "NOT ASSESSED above 3.0 m: an open-top tank has no roof/top beam, only the cantilever wall (the tank design notes) is sourced",
+                "Above 3.0 m the wall model has no source: an open-top tank has no roof/top beam, and only the cantilever wall (the tank design notes) is sourced",
                 notAssessed = !inHeight
             ))
             val fyTabulated = betaCrTabulated(fy)
             safetyChecks.add(TankSafetyCheck(
                 "Crack-Control Table Grade (fy 240/350/420)", fy, 420.0, "N/mm2", fyTabulated,
-                "NOT ASSESSED for other grades: ECP 203-2025 Tables 4-14/4-15 exist for fy = 240, 350, 420 only; no interpolation; Section 3 needs fy <= 420",
+                "For fy other than 240, 350 or 420 the tables do not apply: ECP 203-2025 Tables 4-14/4-15 print those three grades only, no interpolation is applied, and Section 3 needs fy <= 420",
                 notAssessed = !fyTabulated
             ))
             // The base is designed as a floor slab carried on the four wall lines (the tank design notes). That model has a
@@ -179,7 +179,7 @@ class ECPTank : TankDesign {
         } else {
             safetyChecks.add(TankSafetyCheck(
                 "Circular Tank Method", 0.0, 1.0, "-", false,
-                "NOT ASSESSED: circular wall/base model (hoop M = γh³/15, H/12 thickness) has no printed source; factor 1.40 (Eq 3-3) and min steel (printed 6-61) are applied",
+                "The circular wall/base model (hoop M = γh³/15, H/12 thickness) has no printed source; factor 1.40 (Eq 3-3) and min steel (printed 6-61) are applied",
                 notAssessed = true
             ))
         }
@@ -224,7 +224,7 @@ class ECPTank : TankDesign {
             // Computed forces stay informational: the 1.25 acceptance limit has no printed source, so no pass/fail is claimed.
             safetyChecks.add(TankSafetyCheck(
                 "Uplift ratio (tank weight / buoyancy)", upliftFS, 0.0, "-", false,
-                "NOT ASSESSED: the ratio of tank weight to buoyancy is computed with groundwater at the surface; no uplift acceptance factor is printed in the code text held, so no pass or fail is claimed",
+                "The ratio of tank weight to buoyancy is computed with groundwater at the surface; no uplift acceptance factor is printed in the code text held, so no pass or fail is claimed",
                 notAssessed = true
             ))
         }
@@ -335,7 +335,7 @@ class ECPTank : TankDesign {
         val fsService = maxMoment * 1e6 / (asProvided * des.lever)
         val fsAllowable = allowableServiceStress(barDiameter, fy)
         // Assessed only inside the stack's sourced scope: tabulated grade (fy 240/350/420) and wall height <= 3.0 m;
-        // outside it the row is shown but NOT ASSESSED (not a strength failure).
+        // outside it the row prints its value and the reason, and is not a strength failure.
         val crackAssessed = betaCrTabulated(fy) && max(H, hW) <= MAX_CANTILEVER_WALL_H + 1e-9
         val crackSafe = fsService <= fsAllowable || !crackAssessed
         safetyChecks.add(TankSafetyCheck(
@@ -637,7 +637,7 @@ class ECPTank : TankDesign {
      * The two moments are designed separately, each on its own tension face: the span moment is sagging and its steel sits at
      * the bottom of the base, the support moment at the wall is hogging and its steel sits at the top. betaCr route, the
      * one tank cover (Table 2-21 over Table 4-13), rho_min per face.
-     * Floors on soil have no sourced model: the "Base Model (floor on wall supports)" row is not assessed and the steel
+     * Floors on soil have no sourced model: the "Base Model (floor on wall supports)" row states that the floor model has no source and the steel
      * below is indicative only.
      */
     private fun designRectBase(
