@@ -240,8 +240,8 @@ class CalculatorEngine @Inject constructor(
         /** Horizontal force entered at the top, kN. 0 when none was entered. */
         val horizontalKn: Double = 0.0,
         /**
-         * ECP 203/2025 4-2-4 shear design of the section for the shear the inclination puts on it, or null when it was
-         * not run: a vertical column, a code other than ECP, or a circular section (4-2-4 forms q = Q/(b·d) from a
+         * ECP 203/2025 4-2-2-1 shear design of the section for the shear the inclination puts on it, or null when it was
+         * not run: a vertical column, a code other than ECP, or a circular section (4-2-2-1 forms q = Q/(b·d) from a
          * rectangular b and d and no circular equivalent is derived here). Null means the page prints the shear as
          * reported and not designed; it never means the shear was checked.
          */
@@ -1533,8 +1533,8 @@ class CalculatorEngine @Inject constructor(
         val concreteVolume = grossArea * memberLengthMm / 1e9
         val cover = com.civileg.app.domain.calculations.column.ColumnCover.mm(domainCode)
 
-        // ── Shear on the section: ECP 203/2025 4-2-4 ──
-        // The inclination puts |Nv sin(theta)| of shear on the section. 4-2-4 is the code's shear clause - chapter 6 has
+        // ── Shear on the section: ECP 203/2025 4-2-2-1 ──
+        // The inclination puts |Nv sin(theta)| of shear on the section. 4-2-2-1 is the code's shear clause - chapter 6 has
         // no column shear clause - and it is written for beams; Eq [4-31]'s axial factor is what reaches a column. The
         // section is taken in the direction that gives the higher stress (the weaker axis), so nothing is assumed about
         // which way the member leans: b is the perpendicular side, d the side along the shear less cover, tie and half a bar.
