@@ -74,10 +74,15 @@ interface BeamDesign {
  * carries no anchorage, laps or bends.
  */
 object BeamSteelBasis {
-    /** Flat allowance added to every stirrup perimeter for its hooks, mm. One value for the card and the BOQ. */
-    const val STIRRUP_HOOK_ALLOWANCE_MM = 100.0
-    /** The sentence the page, the BOQ row and the report print beside the number, so the basis travels with it. */
-    val NOTE: String = "designed bars x span plus stirrups at one spacing with a flat " +
-        "${STIRRUP_HOOK_ALLOWANCE_MM.toInt()} mm hook allowance, not a take-off from the bar schedule " +
-        "(no beam bar schedule is issued; no anchorage, laps or bends; full-span top steel)"
+    /**
+     * The sentence the page, the BOQ row and the report print beside the number, so the basis travels with it.
+     *
+     * The stirrup hook used to be a flat 100 mm. It is now two 12 phi tails per stirrup, from
+     * CombinedTopBar.HOOK_TAIL_FACTOR with the ECP 203-2025 Table 4-7 citation that rule carries - the same rule the
+     * column ties use - because a flat allowance with no clause behind it is the defect this series is removing, and
+     * this aggregate is the only beam steel figure in the app while no beam schedule is issued.
+     */
+    val NOTE: String = "designed bars x span plus stirrups at one spacing with two 12 phi hook tails per stirrup " +
+        "(ECP 203-2025 Table 4-7), not a take-off from the bar schedule (no beam bar schedule is issued; no anchorage, " +
+        "laps or bends; full-span top steel)"
 }
