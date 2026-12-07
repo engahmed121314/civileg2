@@ -52,6 +52,7 @@ import com.civileg.app.domain.calculations.base.SlabSupportCondition
 import com.civileg.app.domain.calculations.utils.BbsGenerator
 import com.civileg.app.domain.calculations.utils.SlabLapContext
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
+import com.civileg.app.domain.calculations.utils.DEFAULT_EXPOSURE_CLASS
 import com.civileg.app.ui.compose.components.common.BbsTableCard
 import com.civileg.app.ui.compose.components.common.BoqTableCard
 import com.civileg.app.domain.calculations.utils.BoqEstimator
@@ -100,7 +101,10 @@ fun SlabScreen(
     var priceSteel by remember { mutableStateOf("") }
     var preferredDiameter by remember { mutableStateOf("12") }
     // ECP 203-2025 Table 4-13 exposure class (1 to 4); sets the cover. Class 1 is the previous implicit assumption (20 mm).
-    var exposureClass by remember { mutableStateOf(1) }
+    // ECP 203 Table 4-13 class. 2 is the engine's documented default (the less favourable of the two classes a
+    // slab in a building can plausibly be in); the result says the class is assumed until the user picks one.
+    var exposureClass by remember { mutableStateOf(DEFAULT_EXPOSURE_CLASS) }
+    var exposureClassTouched by remember { mutableStateOf(false) }
     // User confirmation of the ECP 4-3-1-3-1 conditions for skipping the deflection check; unconfirmed leaves the deflection check out of the verdict.
     var deflectionConditionsConfirmed by remember { mutableStateOf(false) }
 
@@ -373,7 +377,7 @@ fun SlabScreen(
                                 (1..4).forEach { c ->
                                     FilterChip(
                                         selected = exposureClass == c,
-                                        onClick = { exposureClass = c; viewModel.clearResult() },
+                                        onClick = { exposureClass = c; exposureClassTouched = true; viewModel.clearResult() },
                                         label = { AppText("$c") }
                                     )
                                 }
@@ -548,7 +552,7 @@ fun SlabScreen(
                             openingLength = checked.valueOrNull("openingLength") ?: 0.0,
                             ribWidth = checked.valueOrNull("ribWidth") ?: 0.0,
                             ribSpacing = checked.valueOrNull("ribSpacing") ?: 0.0,
-                            exposureClass = exposureClass,
+                            exposureClass = if (exposureClassTouched) exposureClass else null,
                             deflectionConditionsConfirmed = deflectionConditionsConfirmed,
                             unitPriceConcrete = checked.valueOrNull("priceConcrete"),
                             unitPriceSteel = checked.valueOrNull("priceSteel"),

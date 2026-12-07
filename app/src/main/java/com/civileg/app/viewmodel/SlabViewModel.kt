@@ -71,7 +71,7 @@ class SlabViewModel @Inject constructor(
         val prestressForce: Double, val dropPanelThickness: Double, val columnSize: Double,
         val openingWidth: Double, val openingLength: Double,
         val ribWidth: Double, val ribSpacing: Double,
-        val exposureClass: Int = 1,
+        val exposureClass: Int? = null,
         val deflectionConditionsConfirmed: Boolean = false,
         /** The user's declared support system; UNSPECIFIED means none was stated (nothing is presumed). */
         val supportCondition: com.civileg.app.domain.calculations.base.SlabSupportCondition =
@@ -96,7 +96,7 @@ class SlabViewModel @Inject constructor(
         openingLength: Double,
         ribWidth: Double,
         ribSpacing: Double,
-        exposureClass: Int = 1,
+        exposureClass: Int? = null,
         deflectionConditionsConfirmed: Boolean = false,
         unitPriceConcrete: Double? = null,
         unitPriceSteel: Double? = null,
@@ -177,7 +177,7 @@ class SlabViewModel @Inject constructor(
             // One cover for calc and drawing: the value the engine used for d (SlabDesign.getMinCover).
             val engineCover = if (res.coverMm > 0.0) res.coverMm else com.civileg.app.domain.calculations.CalculationFactory.getSlabDesign(res.code).getMinCover()
             val coverNote = if (res.code == DesignCode.ECP)
-                "Cover ${engineCover.toInt()} mm is the value used in the calculation (ECP 203-2025 Table 4-13, slab, exposure class ${res.exposureClass}), chosen on the page"
+                "Cover ${engineCover.toInt()} mm is the value used in the calculation (ECP 203-2025 Table 4-13, slab, exposure class ${res.exposureClass} as used)"
             else "Cover ${engineCover.toInt()} mm is the value used in the calculation"
             return com.civileg.app.utils.ElementDxfDrawings.slabSheet(
                 title = "SLAB ${inputs.type.displayNameEn}",

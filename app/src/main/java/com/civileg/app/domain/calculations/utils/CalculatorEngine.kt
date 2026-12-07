@@ -46,6 +46,13 @@ import kotlin.math.*
 import com.civileg.app.domain.entities.CheckDirection
 
 /**
+ * ECP 203 Table 4-13 exposure class used when no caller supplies one: class 2, the less favourable of the two
+ * classes a slab in a building can plausibly be in. The page reads it to start its chips where the engine
+ * starts, so the default lives here once rather than twice.
+ */
+internal const val DEFAULT_EXPOSURE_CLASS = 2
+
+/**
  * The Professional Bridge Engine.
  * Acts as the primary interface between the UI layer and the deep structural calculation logic.
  */
@@ -2350,12 +2357,17 @@ class CalculatorEngine @Inject constructor(
         )
     }
 
-    fun designSlab(lx: Double, ly: Double, deadLoad: Double, liveLoad: Double, fcu: Double, fy: Double, ts: Double, preferredDiameter: Int, code: DesignCode, type: SlabType = SlabType.SOLID, prestressForce: Double = 0.0, dropPanelThickness: Double = 0.0, columnSize: Double = 400.0, openingWidth: Double = 0.0, openingLength: Double = 0.0, ribWidth: Double = 100.0, ribSpacing: Double = 500.0, exposureClass: Int = 1, deflectionConditionsConfirmed: Boolean = false, hordiToppingMm: Double? = null, waffleToppingMm: Double? = null, waffleSolidHeadMm: Double? = null, unitPriceConcrete: Double? = null, unitPriceSteel: Double? = null, supportCondition: com.civileg.app.domain.calculations.base.SlabSupportCondition = com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED): SlabResult {
+    fun designSlab(lx: Double, ly: Double, deadLoad: Double, liveLoad: Double, fcu: Double, fy: Double, ts: Double, preferredDiameter: Int, code: DesignCode, type: SlabType = SlabType.SOLID, prestressForce: Double = 0.0, dropPanelThickness: Double = 0.0, columnSize: Double = 400.0, openingWidth: Double = 0.0, openingLength: Double = 0.0, ribWidth: Double = 100.0, ribSpacing: Double = 500.0, exposureClass: Int? = null, deflectionConditionsConfirmed: Boolean = false, hordiToppingMm: Double? = null, waffleToppingMm: Double? = null, waffleSolidHeadMm: Double? = null, unitPriceConcrete: Double? = null, unitPriceSteel: Double? = null, supportCondition: com.civileg.app.domain.calculations.base.SlabSupportCondition = com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED): SlabResult {
         InputGuard.positive("lx", lx)
         InputGuard.positive("ly", ly)
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
         InputGuard.positive("ts", ts)
+
+        // ECP 203 Table 4-13 exposure class. The page collects it; when a caller passes none the class is the
+        // app's assumption and the notes say so with the number. A slab is not cast against ground, so the
+        // plausible classes are mild (1) and moderate (2), and the default is the less favourable of the two.
+        val exposureClassUsed = exposureClass ?: DEFAULT_EXPOSURE_CLASS
 
         // The page used to offer these two types and collect a column size, a drop panel thickness
         // and a prestress force for them, none of which this engine read: they fell through to the
@@ -2518,7 +2530,7 @@ class CalculatorEngine @Inject constructor(
             // onto SlabResult. lx/ly are metres here, the engines work in mm.
             // ECP: cover from Table 4-13 for the chosen exposure class (never less than the bar diameter) and d from the real bar diameter.
             // SBC: SBC 304-CR-2018 Table 20.6.1.3.1, slab not exposed to weather or ground, 20 mm (exposure is not asked on this page; stated in the notes).
-            val slabCover = if (domainCode == DesignCode.ECP) max(ECPSlab.slabCover(exposureClass, fcu), preferredDiameter.toDouble()) else com.civileg.app.domain.calculations.slab.SbcSolidSlab.COVER_NOT_EXPOSED
+            val slabCover = if (domainCode == DesignCode.ECP) max(ECPSlab.slabCover(exposureClassUsed, fcu), preferredDiameter.toDouble()) else com.civileg.app.domain.calculations.slab.SbcSolidSlab.COVER_NOT_EXPOSED
             val sbcAci = domainCode != DesignCode.ECP
             val fcCyl = fcu  // SBC: the input IS the cylinder strength f'c (the page labels it so); no cube conversion
             val slabEngine = if (domainCode == DesignCode.ECP) ECPSlab(slabCover, preferredDiameter.toDouble()) else CalculationFactory.getSlabDesign(domainCode)
@@ -2634,7 +2646,7 @@ class CalculatorEngine @Inject constructor(
             val defl = if (isEcp) ECPSlab.deflectionExemption(!isTwoWay, shortSpan, longSpan, ts, fy, liveLoad, deflectionConditionsConfirmed, supportCondition)
                 else sbcSb.deflectionExemption(!isTwoWay, if (isTwoWay) shortSpan else shortSpan, ts, fy, deflectionConditionsConfirmed)
             // SBC/ACI crack control is the spacing limit (checked below), so no separate exemption row.
-            val crack = if (isEcp) ECPSlab.crackExemption(exposureClass, fy, liveLoad, ts) else null
+            val crack = if (isEcp) ECPSlab.crackExemption(exposureClassUsed, fy, liveLoad, ts) else null
             val serviceabilityDone = if (isEcp) (defl != null && crack != null && defl.exempt && crack.exempt) else defl.exempt
             val serviceChecks = buildList {
                 // The name names the check. Whether the exemption was met is carried by isSafe/notAssessed
@@ -2660,7 +2672,8 @@ class CalculatorEngine @Inject constructor(
                     if (isTwoWay) add("Two-way panel: SBC 304 gives no coefficients for a simply supported panel (direct design 8.10 needs continuous column-supported panels). Per 8.2.1 the short-direction strip carries the full load (wu lx^2/8) and the long direction has As,min (Table 8.6.1.1); conservative, bar spacing at most min(2h, 450) (8.7.2.2)")
                     else add("One-way: bar spacing at most min(3h, 450) (7.7.2.3) and the Table 24.3.2 crack-control limit with fs = 2/3 fy (24.3.2.1); secondary steel As,min with spacing at most min(4h, 300) (24.4.3.3)")
                 }
-                if (isEcp) add("Effective depth d = t - cover - db/2 with cover ${"%.0f".format(slabCover)} mm (Table 4-13, exposure class $exposureClass) and db = $preferredDiameter mm; long-span layer d lower by one db (the design reference)")
+                if (isEcp) add("Effective depth d = t - cover - db/2 with cover ${"%.0f".format(slabCover)} mm (Table 4-13, exposure class $exposureClassUsed) and db = $preferredDiameter mm; long-span layer d lower by one db (the design reference)")
+                if (isEcp && exposureClass == null) addAll(assumedExposureClassClaim(exposureClassUsed, slabCover))
                 if (topMeshReq > 0.0) add("Top mesh (t > 160 mm, ECP 203-2025 6-2-1-2-3 item 9): required ${"%.0f".format(topMeshReq)} mm2/m each way, provided ${topDia}@${"%.0f".format(topSpacing)} mm")
             }
 
@@ -2746,7 +2759,7 @@ class CalculatorEngine @Inject constructor(
                 warningsEn = mainRes.warningsEn,
                 serviceabilityAssessed = serviceabilityDone,
                 coverMm = slabCover,
-                exposureClass = if (isEcp) exposureClass else 0,
+                exposureClass = if (isEcp) exposureClassUsed else 0,
                 topMeshBar = topMeshBar,
                 topMeshRequired = topMeshReq,
                 longAsMinGoverns = sbcAci && isTwoWay,
@@ -4220,6 +4233,16 @@ class CalculatorEngine @Inject constructor(
         fun assumedToppingClaim(toppingMm: Double): List<String> = listOf(
             "سماكة الـ topping المستخدمة ${toppingMm.toInt()} mm افتراض تطبيقي وليس اشتراطاً من الكود",
             "ASSUMED INPUT: topping thickness is fixed at ${toppingMm.toInt()} mm on this screen (not entered by the user); it is the app's assumption, not a code requirement."
+        )
+
+        /**
+         * The claim the ECP solid-slab branch makes when no exposure class was chosen: the class actually used, the
+         * cover it produced, that both are the app's assumption and not a code requirement, in both languages. The
+         * notes list is printed as-is on either sheet, so a one-language entry is wrong on the other sheet.
+         */
+        fun assumedExposureClassClaim(exposureClass: Int, coverMm: Double): List<String> = listOf(
+            "فئة التعرض المستخدمة $exposureClass بغطاء ${"%.0f".format(coverMm)} مم افتراض تطبيقي وليس اشتراطاً من الكود",
+            "ASSUMED INPUT: exposure class $exposureClass with ${"%.0f".format(coverMm)} mm cover is the app's assumption, not a code requirement."
         )
 
         /** Topping used for a waffle slab when no caller supplies one: the app's assumption, not a code value. */
