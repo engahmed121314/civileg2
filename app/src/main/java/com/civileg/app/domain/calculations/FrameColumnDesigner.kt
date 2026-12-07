@@ -419,7 +419,7 @@ object FrameColumnDesigner {
     }
 
     /**
-     * ECP shear for one column section, designed by [EcpColumnShear] (4-2-4 with the column's axial factor, Eq 4-31) and
+     * ECP shear for one column section, designed by [EcpColumnShear] (4-2-2-1 with the column's axial factor, Eq 4-31) and
      * mapped into the shared shear-result shape so ECP, ACI and SBC feed the same rows downstream.
      *
      * d is the effective depth the clause means: h less the cover, the tie and half the main bar, not h less the cover
@@ -449,7 +449,7 @@ object FrameColumnDesigner {
         val capacityKn = vcKn + stirrupKn
         val utilization = if (capacityKn > 0.0) vuKn / capacityKn else 2.0
         val notes = mutableListOf(
-            "ECP 203-2025 4-2-4 applied to a column section: the code has no column shear " +
+            "ECP 203-2025 4-2-2-1 applied to a column section: the code has no column shear " +
                 "clause, so the beam clause is applied with the column's axial factor, and that is a reading",
             "d = h - cover - tie - bar/2 = ${fmt(d)} mm",
             "q_u = Qu/(b.d) = ${fmt(r.qU)} MPa (Eq 4-24); q_cu(cracked) = 0.12 sqrt(fcu/1.5) = ${fmt(r.qCuCracked)} MPa (Eq 4-30)",
