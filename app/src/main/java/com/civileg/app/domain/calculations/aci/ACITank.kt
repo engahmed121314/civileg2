@@ -27,6 +27,11 @@ import com.civileg.app.domain.entities.CheckDirection
 class ACITank : TankDesign {
 
     companion object {
+        /**
+         * The cube-to-cylinder conversion: f'c = 0.8 x fcu. One constant, read by the conversion below and by the printed
+         * strength line (TankConcreteStrength), so a change here cannot leave the page printing the old ratio.
+         */
+        const val CUBE_TO_CYLINDER = 0.8
         private const val PHI_FLEXURE = 0.90  // ACI 318-14 (= SBC 304-CR-18) Table 21.2.1, printed
         private const val PHI_SHEAR = 0.75
         private const val GAMMA_W = 9.81
@@ -88,7 +93,7 @@ class ACITank : TankDesign {
         val hW = waterDepth / 1000.0
 
         // f'c = 0.8 × fcu (مكعب → أسطوانة)
-        val fcPrime = 0.8 * fcu
+        val fcPrime = CUBE_TO_CYLINDER * fcu
 
         // 1. السعة
         val capacityM3 = L * B * hW
