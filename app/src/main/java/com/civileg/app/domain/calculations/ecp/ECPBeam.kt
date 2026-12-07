@@ -206,6 +206,25 @@ class ECPBeam : BeamDesign {
         designShear: Double,
         axialLoad: Double,
         loadCombination: LoadCombination
+    ): ShearReinforcementResult = calculateShearReinforcement(
+        fcu, fy, width, effectiveDepth, designShear, axialLoad, loadCombination, totalDepthMm = 0.0
+    )
+
+    /**
+     * @param totalDepthMm overall depth h of the beam. The interface does not carry it, so a caller that knows
+     * it passes it here; it is read by the four-branch trigger of 4-2-2-1-6(b), which names the depth. Zero
+     * means it was not supplied, and the trigger then uses the effective depth, which is smaller, so the
+     * trigger can only fire more often than the clause requires.
+     */
+    fun calculateShearReinforcement(
+        fcu: Double,
+        fy: Double,
+        width: Double,
+        effectiveDepth: Double,
+        designShear: Double,
+        axialLoad: Double,
+        loadCombination: LoadCombination,
+        totalDepthMm: Double
     ): ShearReinforcementResult {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
@@ -246,9 +265,21 @@ class ECPBeam : BeamDesign {
         
         // اختيار قطر الكانة (8, 10, 12 مم) — بحد أدنى 8 مم طبقاً للبند ٤-٢-٢-١-٦(أ)، ص ٤-٢٣
         val stirrupDiameter = if (width < 250) 8.0 else 10.0
-        // الكمرات التي يساوي أو يزيد عرض جانبها عن 400 مم: كانات 4 فروع على الأقل
-        // والمسافة بين الفروع لا تزيد عن 250 مم — البند ٤-٢-٢-١-٦(ب)، ص ٤-٢٣
-        val stirrupLegs = if (width >= 400.0) maxOf(4, ceil(width / 250.0).toInt() + 1) else 2
+        // البند ٤-٢-٢-١-٦(ب): كانات ٤ فروع عندما يساوي أو يزيد عرض جانب الكمرة عن 400 مم، أو عندما يزيد
+        // العرض عن العمق، والمسافة بين الفروع لا تزيد عن 250 مم. الشرطان معاً، لا الأول وحده.
+        // الحد 250 مم بين الفروع هو ما يحدد عدد الفروع فوق الأربعة: أربعة تكفي حتى 750 مم، وفوقها
+        // ceil(width/250)+1 هي الطريقة التي يُحفظ بها الحد، وهي زيادة من التطبيق لا رقم يطبعه البند.
+        val depthForTrigger = if (totalDepthMm > 0.0) totalDepthMm else effectiveDepth
+        val fourBranches = width >= 400.0 || width > depthForTrigger
+        val stirrupLegs = if (fourBranches) maxOf(4, ceil(width / 250.0).toInt() + 1) else 2
+        if (stirrupLegs > 4) {
+            warnings.add("كانات ٤ فروع على الأقل: البند ٤-٢-٢-١-٦(ب) — عرض جانب الكمرة ${String.format("%.0f", width)} مم والعمق ${String.format("%.0f", depthForTrigger)} مم، والمسافة بين الفروع لا تزيد عن 250 مم. عدد الفروع هنا ${stirrupLegs}، والزائد عن الأربعة التزام من التطبيق بحد 250 مم وليس رقماً يطبعه البند. وحيث لا تُشترط الكانات، تُوزَّع الكانات ذات الخطافات الزلزالية على الطرفين بمسافة لا تزيد عن d/2 على طول الكمرة — البند ١٨-٦-٤-٦")
+            codeNotes.add("ECP 203 4-2-2-1-6(b): four branches where the web width is 400 mm or more, or where the width exceeds the depth, with the spacing between branches not exceeding 250 mm. Branches here: ${stirrupLegs}. Above four, the extra branches are the app holding the 250 mm bound, not a number the clause prints. Where hoops are not required, stirrups with seismic hooks at both ends are spaced at not more than d/2 throughout the length of the beam (SBC 304 18.6.4.6)")
+        }
+        if (fourBranches && totalDepthMm <= 0.0) {
+            warnings.add("البند ٤-٢-٢-١-٦(ب) يقارن العرض بالعمق، ولم يُمرَّر العمق الكلي في هذا المسار، فقُورن بالعمق الفعال d = ${String.format("%.0f", effectiveDepth)} مم وهو أصغر من h: كمرة يقع عرضها بين d و h تأخذ أربعة فروع من التطبيق لا من البند")
+            codeNotes.add("ECP 203 4-2-2-1-6(b): the overall depth was not supplied on this path, so the width-against-depth trigger was evaluated on the effective depth d = ${String.format("%.0f", effectiveDepth)} mm, which is smaller than h. A beam whose width lies between d and h gets four branches from the app, not from the clause")
+        }
         val stirrupArea = stirrupLegs * PI * stirrupDiameter * stirrupDiameter / 4
         
         // حساب التباعد

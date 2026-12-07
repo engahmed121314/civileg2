@@ -2098,6 +2098,13 @@ class CalculatorEngine @Inject constructor(
                     fcu, fy, width, d.coerceAtLeast(50.0), vuKn, 0.0, LoadCombination.DEAD_LIVE,
                     grossAreaMm2 = width * height
                 )
+            else if (beamEngine is com.civileg.app.domain.calculations.ecp.ECPBeam)
+                // ECP 203 4-2-2-1-6(b) triggers four branches on the width against the DEPTH, and the
+                // interface carries only the effective depth, so the overall depth is passed here.
+                beamEngine.calculateShearReinforcement(
+                    fcu, fy, width, d.coerceAtLeast(50.0), vuKn, 0.0, LoadCombination.DEAD_LIVE,
+                    totalDepthMm = height
+                )
             else beamEngine.calculateShearReinforcement(
                 fcu, fy, width, d.coerceAtLeast(50.0), vuKn, 0.0, LoadCombination.DEAD_LIVE
             )
