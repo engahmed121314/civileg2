@@ -2016,7 +2016,9 @@ class CalculatorEngine @Inject constructor(
             vu = customShear ?: when (supportType) {
                 SupportType.CANTILEVER -> wu * lM
                 SupportType.FIXED_HINGED -> 5.0 * wu * lM / 8.0
-                else -> wu * lM / 2.0
+                SupportType.FIXED_FIXED -> wu * lM / 2.0
+                SupportType.HINGED_HINGED -> wu * lM / 2.0
+                SupportType.ROLLER_HINGED -> wu * lM / 2.0
             }
         } else {
             when (supportType) {
@@ -2035,7 +2037,12 @@ class CalculatorEngine @Inject constructor(
                     bottomMoment = 9.0 * wu * lM.pow(2) / 128.0
                     vu = 5.0 * wu * lM / 8.0
                 }
-                else -> {
+                SupportType.HINGED_HINGED -> {
+                    topMoment = 0.0
+                    bottomMoment = wu * lM.pow(2) / 8.0
+                    vu = wu * lM / 2.0
+                }
+                SupportType.ROLLER_HINGED -> {
                     topMoment = 0.0
                     bottomMoment = wu * lM.pow(2) / 8.0
                     vu = wu * lM / 2.0
@@ -2195,7 +2202,9 @@ class CalculatorEngine @Inject constructor(
                 formula = when (supportType) {
                     SupportType.CANTILEVER -> "Vu = wu·L"
                     SupportType.FIXED_HINGED -> "Vu = 5·wu·L/8"
-                    else -> "Vu = wu·L/2"
+                    SupportType.FIXED_FIXED -> "Vu = wu·L/2"
+                    SupportType.HINGED_HINGED -> "Vu = wu·L/2"
+                    SupportType.ROLLER_HINGED -> "Vu = wu·L/2"
                 },
                 formulaWithValues = "Vu = ${"%.2f".format(wu)} × ${"%.2f".format(span)} × coeff = ${"%.1f".format(vu)} kN",
                 result = "Vu = ${"%.1f".format(vu)} kN", unit = "kN",
