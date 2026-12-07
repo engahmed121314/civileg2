@@ -221,7 +221,7 @@ class SeismicViewModel @Inject constructor(
                 pendingDrawingBitmap = null  // consume after use
 
                 val codeName = when (DesignCode.valueOf(state.designCode)) {
-                    DesignCode.ECP -> "ECP 201-2012"
+                    DesignCode.ECP -> "ECP 201"
                     DesignCode.ACI -> "ASCE 7 / IBC"
                     DesignCode.SBC -> "SBC 301"
                 }

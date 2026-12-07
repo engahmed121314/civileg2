@@ -58,7 +58,7 @@ object RcDevelopmentLength {
             formulaLength = formula,
             length = max(formula, minimum),
             minimum = minimum,
-            basis = "ECP 203-2020 Eq. 4-66, printed 4-50: alpha=$endShapeAlpha, beta=0.75 (deformed), eta=$eta, " +
+            basis = "ECP 203 Eq. 4-66, printed 4-50: alpha=$endShapeAlpha, beta=0.75 (deformed), eta=$eta, " +
                 "fbu=0.30*sqrt(fcu/1.5); minimum max(40 phi, 300 mm)"
         )
     }
@@ -111,7 +111,7 @@ object RcDevelopmentLength {
             formulaLength = formula,
             length = max(formula, minimum),
             minimum = minimum,
-            basis = "SBC 304-CR-2018 / ACI 318M-14 25.4.2: k=$k, psi_t=$psiT, psi_e=$psiE, lambda=1; no separate psi_s (size effect is in k); minimum 300 mm"
+            basis = "SBC 304 / ACI 318M-14 25.4.2: k=$k, psi_t=$psiT, psi_e=$psiE, lambda=1; no separate psi_s (size effect is in k); minimum 300 mm"
         )
     }
 

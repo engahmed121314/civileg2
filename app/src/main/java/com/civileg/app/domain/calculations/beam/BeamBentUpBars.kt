@@ -201,9 +201,9 @@ object BeamBentUpBars {
 
     fun design(i: Input): Result {
         val ref = if (i.code == DesignCode.ECP)
-            "ECP 203-2025 4-2-2-1-4-1, 4-2-2-1-5 (Eq 4-35 to 4-39), 4-2-2-1-6, 4-2-5-2, 4-2-5-3"
+            "ECP 203 4-2-2-1-4-1, 4-2-2-1-5 (Eq 4-35 to 4-39), 4-2-2-1-6, 4-2-5-2, 4-2-5-3"
         else
-            (if (i.code == DesignCode.SBC) "SBC 304-CR-2018" else "ACI 318") + " 22.5.10.6, 9.7.6.2, 9.7.3.8.1"
+            (if (i.code == DesignCode.SBC) "SBC 304" else "ACI 318") + " 22.5.10.6, 9.7.6.2, 9.7.3.8.1"
         // The case decides before anything else does: a cantilever is in hogging over its whole length, so no bottom bar
         // is ever released from a sagging moment and the top bars carry the moment. There is nothing here to bend up
         // against, whatever the bar count or the load.

@@ -189,7 +189,7 @@ class ECPPileFoundation : PileFoundationDesign {
         // The 0.5% floor is an app value (no ECP 203-2025 clause; the design-reference value is not
         // in the scan): when it governs, the page says so instead of reading like a code minimum.
         if (pileReinforcement.minRatioApplied) codeNotes.add(
-            "Pile longitudinal minimum 0.5% of the gross section applied: an app value, not an ECP 203-2025 clause"
+            "Pile longitudinal minimum 0.5% of the gross section applied: an app value, not an ECP 203 clause"
         )
         // Seismic tie densification is not applied anywhere on this page; the exclusion is
         // stated where the user reads it, not only here.
@@ -208,13 +208,13 @@ class ECPPileFoundation : PileFoundationDesign {
                     "The shaft now needs steel above the minimum where the flat factors needed none."
             }
             codeNotes.add(
-                "Shaft material factors raised for the low eccentricity: gamma_c = %.3f, gamma_s = %.3f (1.5 and 1.15 x the brace %.4f of ECP 203-2025 3-2-1-2 case (ب), Eq 3-16-a/b); the demand eccentricity is floored at e/t = 0.05 with t the pile diameter, and the shear factors stay flat. %s".format(
+                "Shaft material factors raised for the low eccentricity: gamma_c = %.3f, gamma_s = %.3f (1.5 and 1.15 x the brace %.4f of ECP 203 3-2-1-2 case (ب), Eq 3-16-a/b); the demand eccentricity is floored at e/t = 0.05 with t the pile diameter, and the shear factors stay flat. %s".format(
                     1.5 * pileReinforcement.gammaBrace, 1.15 * pileReinforcement.gammaBrace, pileReinforcement.gammaBrace, costText
                 )
             )
         } else {
             codeNotes.add(
-                "Shaft material factors flat at gamma_c = 1.5, gamma_s = 1.15: the eccentricity brace of ECP 203-2025 3-2-1-2 case (ب) (Eq 3-16-a/b) is 1.0 for this pile (e/t at least 0.5, or no axial load); the shear factors stay flat"
+                "Shaft material factors flat at gamma_c = 1.5, gamma_s = 1.15: the eccentricity brace of ECP 203 3-2-1-2 case (ب) (Eq 3-16-a/b) is 1.0 for this pile (e/t at least 0.5, or no axial load); the shear factors stay flat"
             )
         }
 
@@ -272,7 +272,7 @@ class ECPPileFoundation : PileFoundationDesign {
             "Pile longitudinal steel: the demand is %.0f mm2 (%.2f%% of the gross section) against the maximum ratio of %.1f%%; the pile cannot be reinforced within the limit, increase the pile diameter or the concrete strength".format(
                 pileReinforcement.requiredLongitudinalArea, 100.0 * pileReinforcement.requiredLongitudinalArea / (Math.PI * input.pileDiameter * input.pileDiameter / 4.0), MAX_LONGITUDINAL_RATIO * 100.0)
         )
-        codeNotes.add("Pile longitudinal ratio limits: 0.5%% minimum and 4.0%% maximum of the gross section, both app values - the code gives no pile percentage. The minimum carries no located ECP 203-2025 clause; the maximum is the app's rule borrowed from the column maximum (6-4-7 (b)). The shaft is designed for the bending moment of %.1f kN.m per pile".format(maxMomentOnPile))
+        codeNotes.add("Pile longitudinal ratio limits: 0.5%% minimum and 4.0%% maximum of the gross section, both app values - the code gives no pile percentage. The minimum carries no located ECP 203 clause; the maximum is the app's rule borrowed from the column maximum (6-4-7 (b)). The shaft is designed for the bending moment of %.1f kN.m per pile".format(maxMomentOnPile))
 
         val utilizationRatio = maxOf(axialUtil, upliftUtil, settlementUtil, punchingUtil, beamShearUtil, lateralUtil, steelUtil, concreteUtil)
         // PILE-02: every listed check must pass, no input prompt may be open, and the spacing must meet the
@@ -295,7 +295,7 @@ class ECPPileFoundation : PileFoundationDesign {
             "pile concrete working stress" to concreteUtil
         ).maxByOrNull { it.second }?.first ?: "none"
 
-        codeNotes.add("Cap load factor: service load x 1.6 = upper bound of U = 1.40 D + 1.60 L (ECP 203-2025 Eq [3-1], clause 3-3-1-1 (b), printed); the D/L split is not an input, so the exact factor (1.4 to 1.6, or 1.5 (D+L) when L <= 0.75 D, Eq [3-2]) is not applied")
+        codeNotes.add("Cap load factor: service load x 1.6 = upper bound of U = 1.40 D + 1.60 L (ECP 203 Eq [3-1], clause 3-3-1-1 (b), printed); the D/L split is not an input, so the exact factor (1.4 to 1.6, or 1.5 (D+L) when L <= 0.75 D, Eq [3-2]) is not applied")
         // PILE-LF-1 (PILE-02): wind and earthquake effects are entered inside the service loads. With them
         // included, every ECP 203-2025 combination of clause 3-3-1-1 stays at or below the 1.6 x service-load
         // upper bound the cap checks use: Eq [3-4] (wind) is 0.8(1.40 D + 1.6 L + 1.6 W), whose largest
@@ -303,7 +303,7 @@ class ECPPileFoundation : PileFoundationDesign {
         // coefficient is 1.12; both are also floored at Eq [3-1]. The wind and seismic load cases therefore
         // keep the same cap checks, conservatively (wind and earthquake are never combined, per the clause).
         codeNotes.add("Lateral bending moment from the limit-equilibrium equations of a short, rigid, free-head pile in uniform soil, evaluated at the applied lateral load (%.1f kN.m per pile); not verified for slender piles".format(momentAtAppliedLateral))
-        codeNotes.add("Wind/seismic: W/E/S effects are entered inside the service loads; ECP 203-2025 Eq [3-4] (max coefficient 1.28) and Eq [3-5] (max 1.12) stay below the 1.6 upper bound used here, so the cap checks are conservative for those load cases (clause 3-3-1-1, printed)")
+        codeNotes.add("Wind/seismic: W/E/S effects are entered inside the service loads; ECP 203 Eq [3-4] (max coefficient 1.28) and Eq [3-5] (max 1.12) stay below the 1.6 upper bound used here, so the cap checks are conservative for those load cases (clause 3-3-1-1, printed)")
         codeNotes.add(CodeReference.ECP.PILE_CAPACITY)
         codeNotes.add("ECP 203: Pile Foundation Design")
         codeNotes.add(
@@ -320,7 +320,7 @@ class ECPPileFoundation : PileFoundationDesign {
         codeNotes.add("Allowable capacity: ${"%.1f".format(capacityResult.allowableCapacity)} kN")
         codeNotes.add("Group efficiency: ${"%.2f".format(groupResult.efficiencyFactor)}")
         codeNotes.add("Pile reinforcement: ${pileReinforcement.barString}")
-        codeNotes.add("Geotechnical rows and their sources (PILE-02): single-pile capacity in clay and sand from the design reference; group efficiency and block failure FHWA GEC-12 (NHI-16-009) section 7.2.2; lateral capacity FHWA GEC-9 (HIF-18-031) section 6.5 (short pile, free head, uniform soil); rock socket FHWA GEC-10 (NHI-18-024) section 10.3.5.3; settlement from the open foundation-engineering text (Eq 6.92 with the Fig 6.66 influence factor, group factor Eq 6.96). Pile-shaft cover 75 mm and 0.5% minimum longitudinal steel: app values (SBC 304-CR-18 Table 20.6.1.3.1; no ECP 203-2025 pile clause located)")
+        codeNotes.add("Geotechnical rows and their sources (PILE-02): single-pile capacity in clay and sand from the design reference; group efficiency and block failure FHWA GEC-12 (NHI-16-009) section 7.2.2; lateral capacity FHWA GEC-9 (HIF-18-031) section 6.5 (short pile, free head, uniform soil); rock socket FHWA GEC-10 (NHI-18-024) section 10.3.5.3; settlement from the open foundation-engineering text (Eq 6.92 with the Fig 6.66 influence factor, group factor Eq 6.96). Pile-shaft cover 75 mm and 0.5% minimum longitudinal steel: app values (SBC 304 Table 20.6.1.3.1; no ECP 203 pile clause located)")
         if (negFriction > 0) {
             codeNotes.add("Negative skin friction: ${"%.1f".format(negFriction)} kN")
             // PILE-NSF-3: the page printed the dragload as a bare number, so a reader could not reproduce it.
@@ -512,11 +512,11 @@ class ECPPileFoundation : PileFoundationDesign {
         if (PileCapStatics.hasUplift(reactions)) warnings.add("A pile reaction is negative (uplift); it is left out of the section moments and shears")
         val notes = mutableListOf<String>()
         notes.add("Loads are service loads factored by $lf, the upper bound of 1.4D + 1.6L (no dead/live split is input)")
-        notes.add("Deep-beam (strut-and-tie) model: ECP 203-2025 6-7-2-4 permits a pile cap to be designed by a strut-and-tie (space-truss) model (6-7-2-4-1, 6-7-2-4-3); where pile centres are more than 3 pile diameters apart the main tie steel is spread over 1.5 pile diameters about each pile axis (6-7-2-4-2). This page does not implement strut-and-tie, so it applies an app rule of its own, with no ECP cite: " +
+        notes.add("Deep-beam (strut-and-tie) model: ECP 203 6-7-2-4 permits a pile cap to be designed by a strut-and-tie (space-truss) model (6-7-2-4-1, 6-7-2-4-3); where pile centres are more than 3 pile diameters apart the main tie steel is spread over 1.5 pile diameters about each pile axis (6-7-2-4-2). This page does not implement strut-and-tie, so it applies an app rule of its own, with no ECP cite: " +
             (if (spacing > 3.0 * Dp) "the spacing here is %.1f diameters, above 3, so the beam-shear and flexure checks below apply".format(spacing / Dp)
              else "the spacing here is %.1f diameters, 3 or less, so the cap rows are left out of the verdict and this page does not design the cap in that case".format(spacing / Dp)))
         notes.add("Column punching assumes an interior column; pile punching uses the equivalent square of each pile and the cap outline")
-        notes.add("One-way (beam) shear is taken at d/2 from the column face (ECP 203-2025 6-7-2-3-2 and Fig 6-33-a) with the pile reaction rule of 6-7-2-3-4 (Fig 6-34): a pile counts in full at half a diameter or more outside the section, not at all at half a diameter or more inside, linear between; the punching deduction applies the same fringe rule; capacity from the one-way family 4-27 to 4-30 (Eq 4-29)")
+        notes.add("One-way (beam) shear is taken at d/2 from the column face (ECP 203 6-7-2-3-2 and Fig 6-33-a) with the pile reaction rule of 6-7-2-3-4 (Fig 6-34): a pile counts in full at half a diameter or more outside the section, not at all at half a diameter or more inside, linear between; the punching deduction applies the same fringe rule; capacity from the one-way family 4-27 to 4-30 (Eq 4-29)")
 
         // ECP 203-2025 Eq 4-29 (printed 4-19): qcu = 0.16 sqrt(fcu/gc) (thickness-independent)
         val qcu = ECP2025ConcreteShear.oneWayQcu(input.fcu, GAMMA_C)  // MPa
@@ -585,7 +585,7 @@ class ECPPileFoundation : PileFoundationDesign {
             if ((punchingOk && beamShearOk && pileOk && !flexOver) || capThickness >= maxCapThickness) break
             capThickness += 50.0
         }
-        notes.add("Cap thickness satisfies ECP 203-2025 6-7-1 item 5: not less than 400 mm and not less than the smaller column dimension (%.0f mm)".format(minOf(colW, colL)))
+        notes.add("Cap thickness satisfies ECP 203 6-7-1 item 5: not less than 400 mm and not less than the smaller column dimension (%.0f mm)".format(minOf(colW, colL)))
 
         if (!punchingOk) {
             warnings.add("Punching shear ${"%.2f".format(punchingStress)} > ${"%.2f".format(punchingCapacity)} MPa")
@@ -618,7 +618,7 @@ class ECPPileFoundation : PileFoundationDesign {
         // the code because it is the clause minimum, and a future thinner member would bind on it.
         val topReinfX = designCapTopSteel(capLength, capThickness, input.fy)
         val topReinfY = designCapTopSteel(capWidth, capThickness, input.fy)
-        notes.add("Top shrinkage and temperature steel: ECP 203-2025 6-7-2-2-6 requires it in isolated pile caps and points to 6-7-4, whose minimum is 0.15% of the actual concrete section for high-strength steel (0.25% for ordinary steel) and at least five 10 mm bars per metre each way; the bars here are not more than 200 mm apart")
+        notes.add("Top shrinkage and temperature steel: ECP 203 6-7-2-2-6 requires it in isolated pile caps and points to 6-7-4, whose minimum is 0.15% of the actual concrete section for high-strength steel (0.25% for ordinary steel) and at least five 10 mm bars per metre each way; the bars here are not more than 200 mm apart")
         if (flexOver) warnings.add("Cap flexure: K = %.3f / %.3f (x / y) exceeds K_bal = %.3f at the 2500 mm limit; the section cannot be reinforced within the singly-reinforced limit".format(capFlexKx, capFlexKy, ECP2025Flexure.kLimit(input.fy)))
 
         // Use the larger reinforcement as flexural
@@ -632,7 +632,7 @@ class ECPPileFoundation : PileFoundationDesign {
             val fyLinks = kotlin.math.min(input.fy, 420.0)
             val asvRequired = vpExcess * 1000.0 / (fyLinks / GAMMA_S * d)  // mm²
             if (input.fy > 420.0) notes.add(
-                "Punching links: the stirrup yield stress is capped at 420 N/mm2 (ECP 203-2025 4-2-2-1-6 item (هـ)); the entered fy = %.0f N/mm2 still sizes the flexural steel".format(input.fy)
+                "Punching links: the stirrup yield stress is capped at 420 N/mm2 (ECP 203 4-2-2-1-6 item (هـ)); the entered fy = %.0f N/mm2 still sizes the flexural steel".format(input.fy)
             )
             val linksDia = selectLinksDiameter(asvRequired)
             val linksArea = PI * linksDia * linksDia / 4.0
@@ -1016,7 +1016,7 @@ class ECPPileFoundation : PileFoundationDesign {
             depthM = depthM,
             unitFrictionBasis = unitBasis,
             depthBasis = dragloadDepthBasis(input, depthM),
-            methodBasis = "No ECP 203-2025 clause for negative skin friction is cited in this app; the unit friction follows the design reference."
+            methodBasis = "No ECP 203 clause for negative skin friction is cited in this app; the unit friction follows the design reference."
         )
     }
 

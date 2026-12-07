@@ -224,9 +224,9 @@ class SBCBeam : BeamDesign {
             // strict for a deep beam: at h 550 the clause limit is 0.3 x 550 = 165 mm.
             val requiredWidth = min(0.3 * totalDepth, SBC_MIN_WIDTH_SEISMIC)
             if (width < requiredWidth) {
-                warnings.add("SBC 304-CR-18 18.6.2.1(b): عرض الكمرة ${String.format("%.0f", width)}mm أقل من ${String.format("%.0f", requiredWidth)}mm (الأقل من 0.3h = ${String.format("%.0f", 0.3 * totalDepth)}mm و${String.format("%.0f", SBC_MIN_WIDTH_SEISMIC)}mm)")
+                warnings.add("SBC 304 18.6.2.1(b): عرض الكمرة ${String.format("%.0f", width)}mm أقل من ${String.format("%.0f", requiredWidth)}mm (الأقل من 0.3h = ${String.format("%.0f", 0.3 * totalDepth)}mm و${String.format("%.0f", SBC_MIN_WIDTH_SEISMIC)}mm)")
             }
-            codeNotes.add("SBC 304-CR-18 18.6.2.1(b): beam width ${String.format("%.0f", width)}mm against the limit ${String.format("%.0f", requiredWidth)}mm (lesser of 0.3h = ${String.format("%.0f", 0.3 * totalDepth)}mm and ${String.format("%.0f", SBC_MIN_WIDTH_SEISMIC)}mm): ${if (width < requiredWidth) "below the limit" else "satisfied"}")
+            codeNotes.add("SBC 304 18.6.2.1(b): beam width ${String.format("%.0f", width)}mm against the limit ${String.format("%.0f", requiredWidth)}mm (lesser of 0.3h = ${String.format("%.0f", 0.3 * totalDepth)}mm and ${String.format("%.0f", SBC_MIN_WIDTH_SEISMIC)}mm): ${if (width < requiredWidth) "below the limit" else "satisfied"}")
 
             // 18.6.3.1: at any section the reinforcement shall be at least that required by 9.6.1.2, so the
             // ratio is max(0.25 sqrt(f'c)/fy, 1.4/fy), read from the same function as the design minimum.
@@ -234,20 +234,20 @@ class SBCBeam : BeamDesign {
             val rhoMinSeismic = rhoMinFcPrime(fc, fy)
             val rhoActual = astProvided / (width * effectiveDepth)
             if (rhoActual < rhoMinSeismic) {
-                warnings.add("SBC 304-CR-18 18.6.3.1: ρ_actual=${String.format("%.4f", rhoActual)} < ρ_min=${String.format("%.4f", rhoMinSeismic)}")
+                warnings.add("SBC 304 18.6.3.1: ρ_actual=${String.format("%.4f", rhoActual)} < ρ_min=${String.format("%.4f", rhoMinSeismic)}")
             }
-            codeNotes.add("SBC 304-CR-18 18.6.3.1 with 9.6.1.2: seismic rho minimum = max(0.25 sqrt(f'c)/fy, 1.4/fy) = ${String.format("%.4f", rhoMinSeismic)}; provided rho = ${String.format("%.4f", rhoActual)}")
+            codeNotes.add("SBC 304 18.6.3.1 with 9.6.1.2: seismic rho minimum = max(0.25 sqrt(f'c)/fy, 1.4/fy) = ${String.format("%.4f", rhoMinSeismic)}; provided rho = ${String.format("%.4f", rhoActual)}")
 
             // 18.6.3.1: أقصى نسبة تسليح في أي مقطع ρ ≤ 0.025 (والحد الأدنى هو 9.6.1.2 أعلاه)
             val rhoMaxSeismic = 0.025
             if (rhoActual > rhoMaxSeismic) {
-                warnings.add("SBC 304-CR-18 18.6.3.1: ρ_actual=${String.format("%.4f", rhoActual)} > ρ_max=${rhoMaxSeismic}")
+                warnings.add("SBC 304 18.6.3.1: ρ_actual=${String.format("%.4f", rhoActual)} > ρ_max=${rhoMaxSeismic}")
             }
-            codeNotes.add("SBC 304-CR-18 18.6.3.1: rho maximum = $rhoMaxSeismic; provided rho = ${String.format("%.4f", rhoActual)}")
-            codeNotes.add("SBC 304-CR-18 18.6.3.2: positive moment strength at the joint face at least half the negative moment strength. Printed, not checked: the page has no joint-face moments to compare.")
-            codeNotes.add("SBC 304-CR-18 18.6.3.1: top and bottom reinforcement each at least the 9.6.1.2 amount at any section. Printed, not checked: the page designs the tension face.")
+            codeNotes.add("SBC 304 18.6.3.1: rho maximum = $rhoMaxSeismic; provided rho = ${String.format("%.4f", rhoActual)}")
+            codeNotes.add("SBC 304 18.6.3.2: positive moment strength at the joint face at least half the negative moment strength. Printed, not checked: the page has no joint-face moments to compare.")
+            codeNotes.add("SBC 304 18.6.3.1: top and bottom reinforcement each at least the 9.6.1.2 amount at any section. Printed, not checked: the page designs the tension face.")
 
-            codeNotes.add("SBC 304-CR-18 18.6.3.1: متطلبات تسليح كمرات الإطارات الخاصة مطبقة")
+            codeNotes.add("SBC 304 18.6.3.1: متطلبات تسليح كمرات الإطارات الخاصة مطبقة")
         }
 
         return ReinforcementResult(
@@ -339,7 +339,7 @@ class SBCBeam : BeamDesign {
         // on the SBC text). The raw fy was used before, which designed 16% too little steel at fy 500 and then failed the review's own
         // capacity check (which already caps at 420).
         val fyt = minOf(fy, 420.0)
-        if (fy > 420.0) warnings.add("fy ${fy.toInt()} MPa exceeds 420 MPa: the shear design used 420 MPa for the stirrups (SBC 304-CR-18 22.5.3.3)")
+        if (fy > 420.0) warnings.add("fy ${fy.toInt()} MPa exceeds 420 MPa: the shear design used 420 MPa for the stirrups (SBC 304 22.5.3.3)")
 
         var requiredStirrups = 0.0
         if (Vu / 1000 > phiVc / 2) {
@@ -354,7 +354,7 @@ class SBCBeam : BeamDesign {
                 requiredStirrups = max(requiredStirrups, minAv_s)
             } else {
                 requiredStirrups = minAv_s
-                warnings.add("SBC 304-CR-18 9.6.3.3: minimum shear reinforcement applied")
+                warnings.add("SBC 304 9.6.3.3: minimum shear reinforcement applied")
             }
         }
 
@@ -390,7 +390,7 @@ class SBCBeam : BeamDesign {
         val VcForVerdict = if (vcExempt) vcAt(sqrt(fc)) else Vc
         val phiVcForVerdict = PHI_SHEAR * VcForVerdict / 1000  // kN
         if (vcExempt) {
-            codeNotes.add("SBC 304-CR-18 22.5.3.2: Av ${String.format("%.0f", avProvidedPerMetre)} >= Av,min ${String.format("%.0f", avMinPerMetre)} mm²/m, so Vc uses sqrt(f'c) = ${String.format("%.2f", sqrt(fc))} MPa above the 8.3 MPa limit of 22.5.3.1")
+            codeNotes.add("SBC 304 22.5.3.2: Av ${String.format("%.0f", avProvidedPerMetre)} >= Av,min ${String.format("%.0f", avMinPerMetre)} mm²/m, so Vc uses sqrt(f'c) = ${String.format("%.2f", sqrt(fc))} MPa above the 8.3 MPa limit of 22.5.3.1")
         }
 
         // ── Shear limit — SBC 304-CR-18 22.5.1.2 ──
@@ -399,7 +399,7 @@ class SBCBeam : BeamDesign {
         var isSafe = (Vu / 1000) <= maxShearCapacity
 
         if (!isSafe) {
-            warnings.add("SBC 304-CR-18 22.5.1.2: shear exceeds the section limit — increase the section or fcu")
+            warnings.add("SBC 304 22.5.1.2: shear exceeds the section limit — increase the section or fcu")
         }
 
         // ── متطلبات القص الزلزالية — SBC 304 18.6.4 (الكانات) و9.6.3.3 (Av,min) ──
@@ -412,7 +412,7 @@ class SBCBeam : BeamDesign {
             val seismicMaxSpacing = hoopSpacingLimit(effectiveDepth, smallestFlexuralBarDiaMm)
             if (stirrupSpacing > seismicMaxSpacing) {
                 stirrupSpacing = seismicMaxSpacing
-                warnings.add("SBC 304-CR-18 18.6.4.4: تباعد الكانات خُفِّض لـ ${String.format("%.0f", seismicMaxSpacing)}mm (زلزالي)")
+                warnings.add("SBC 304 18.6.4.4: تباعد الكانات خُفِّض لـ ${String.format("%.0f", seismicMaxSpacing)}mm (زلزالي)")
             }
 
             // Table 9.6.3.3: the seismic minimum is the same Av,min/s, both terms, from the same function the
@@ -421,13 +421,13 @@ class SBCBeam : BeamDesign {
             val avMinSeismic = avMinPerSpacing(fc, fyt, width) * 1000
             val providedAv = stirrupArea * 1000 / stirrupSpacing
             if (providedAv < avMinSeismic) {
-                warnings.add("SBC 304-CR-18 9.6.3.3: تسليح القص أقل من النسبة الدنيا")
+                warnings.add("SBC 304 9.6.3.3: تسليح القص أقل من النسبة الدنيا")
             }
-            codeNotes.add("SBC 304-CR-18 18.6.4.4: متطلبات كانات الكمرات الزلزالية مطبقة")
+            codeNotes.add("SBC 304 18.6.4.4: متطلبات كانات الكمرات الزلزالية مطبقة")
         }
 
         codeNotes.add(CodeReference.SBC.BEAM_SHEAR)
-        codeNotes.add("SBC 304-CR-18 22.5.6.1: Vc = ${String.format("%.1f", VcForVerdict / 1000)} kN, φVc = ${String.format("%.1f", phiVcForVerdict)} kN")
+        codeNotes.add("SBC 304 22.5.6.1: Vc = ${String.format("%.1f", VcForVerdict / 1000)} kN, φVc = ${String.format("%.1f", phiVcForVerdict)} kN")
 
         return ShearReinforcementResult(
             concreteShearCapacity = VcForVerdict / 1000,
@@ -489,8 +489,8 @@ class SBCBeam : BeamDesign {
             ratio = ratio,
             isSafe = ratio <= 1.0,
             recommendation = if (ratio > 1.0)
-                "SBC 304-CR-18 9.3.1.1: h below the Table 9.3.1.1 limit; increase the depth or compute the deflection per 9.3.2"
-                else "SBC 304-CR-18 9.3.1.1: span/depth within the Table 9.3.1.1 limit"
+                "SBC 304 9.3.1.1: h below the Table 9.3.1.1 limit; increase the depth or compute the deflection per 9.3.2"
+                else "SBC 304 9.3.1.1: span/depth within the Table 9.3.1.1 limit"
         )
     }
 
