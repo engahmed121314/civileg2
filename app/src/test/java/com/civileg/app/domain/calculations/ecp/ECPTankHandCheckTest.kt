@@ -13,7 +13,7 @@ import org.junit.Test
  * rectangular model, which is why this case is pinned once, on the ground type the page now offers by default.
  * Sources: ECP 203-2025 Eq 3-3 (liquid factor 1.4), Tables 4-13, 4-14/4-15, Eq 4-29;
  *          the tank design notes.
- *   Wall: t = max(H/10, 250) = 300 mm; cover 35 mm (Table 21-2 water contact, above Table 4-13 Section 3 = 25)
+ *   Wall: t = max(H/10, 250) = 300 mm; cover 35 mm (Table 2-21 water contact, above Table 4-13 Section 3 = 25)
  *     M = 9.81*2.7^3/6 = 32.18 ; Mu = 1.4*M = 45.05 kNm/m
  *     Φ12: d = 259; K = 45.05e6/(30*1000*259^2) = 0.02239; z = 252.3; betaCr = 0.83 (fy 420, 12 mm)
  *     As = 45.05e6/(0.83*(420/1.15)*252.3) = 589.0 mm2 ; rho_min = 0.1875% -> 562.5
