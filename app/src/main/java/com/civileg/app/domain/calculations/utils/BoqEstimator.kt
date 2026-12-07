@@ -273,11 +273,15 @@ object BoqEstimator {
     ): List<BoqRow> = buildList {
         add(item(1, "Net ribs+topping concrete per 1 m periodic strip; excludes support/cross-rib zones", "m3",
             HordiReviewTakeoff.concreteM3(spanMm, totalMm, toppingMm, ribWidthMm, spacingMm)))
+        // One sentence per figure, from HordiSlabSteelBasis, so the strip basis cannot drift from the number. With no
+        // schedule at all the row says so instead of disappearing, which would read as steel being zero.
         if (partialPanelBottomWeightKg != null) {
             require(partialPanelBottomWeightKg.isFinite() && partialPanelBottomWeightKg >= 0)
-            add(item(2, "Partial PANEL bottom straight bars incl development; same as partial schedule; NOT same basis as concrete; other steel excluded", "kg", partialPanelBottomWeightKg))
-        } else mainBarBodiesWeightKg?.let {
-            add(item(2, "Main straight bar bodies for ONE RIB ONLY; NOT same basis as concrete; incomplete steel takeoff", "kg", it))
+            add(item(2, "Reinforcement steel - $mark (${com.civileg.app.domain.calculations.base.HordiSlabSteelBasis.PARTIAL_PANEL_NOTE})", "kg", partialPanelBottomWeightKg))
+        } else if (mainBarBodiesWeightKg != null) {
+            add(item(2, "Reinforcement steel - $mark (${com.civileg.app.domain.calculations.base.HordiSlabSteelBasis.ONE_RIB_NOTE})", "kg", mainBarBodiesWeightKg))
+        } else {
+            add(item(2, "Reinforcement steel - $mark: NOT AVAILABLE (${com.civileg.app.domain.calculations.base.HordiSlabSteelBasis.NONE_NOTE})", "n/a", 0.0))
         }
         add(item(size + 1, "Soffit plan area per 1 m strip; not a shuttering system takeoff", "m2", spanMm / 1000))
     }
@@ -286,10 +290,12 @@ object BoqEstimator {
         spanM: Double,
         totalThicknessM: Double,
         steelWeightKgPerMetre: Double,
-        mark: String = "Hordi slab"
+        mark: String = "Hordi slab",
+        /** The basis sentence for the figure, from HordiSlabSteelBasis: no default, so it cannot go unstated. */
+        steelBasis: String
     ): List<BoqRow> = listOf(
         item(1, "Concrete - $mark (per 1 m width)", "m3", spanM * totalThicknessM),
-        item(2, "Reinforcement steel - $mark (per 1 m width)", "kg", steelWeightKgPerMetre),
+        item(2, "Reinforcement steel - $mark (per 1 m width; $steelBasis)", "kg", steelWeightKgPerMetre),
         item(3, "Formwork - $mark soffit (per 1 m width)", "m2", spanM)
     )
 

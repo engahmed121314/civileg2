@@ -13,6 +13,7 @@ import com.civileg.app.domain.calculations.base.StairSteelBasis
 import com.civileg.app.domain.calculations.base.ColumnSteelBasis
 import com.civileg.app.domain.calculations.base.CombinedFootingSteelBasis
 import com.civileg.app.domain.calculations.base.StrapFootingSteelBasis
+import com.civileg.app.domain.calculations.base.HordiSlabSteelBasis
 
 /** True when the screen language is Arabic, so the tables lay out right to left with Arabic text. */
 @Composable
@@ -40,6 +41,11 @@ fun localizedBoqText(text: String): String {
         FootingSteelBasis.NOTE to stringResource(R.string.footing_steel_basis),
         CombinedFootingSteelBasis.NOTE to stringResource(R.string.combined_footing_steel_basis),
         StrapFootingSteelBasis.NOTE to stringResource(R.string.strap_steel_basis),
+        // Whole sentences first: PARTIAL_PANEL and ONE_RIB are long, NONE and STRIP are shorter fragments.
+        HordiSlabSteelBasis.PARTIAL_PANEL_NOTE to stringResource(R.string.hordi_steel_partial_panel),
+        HordiSlabSteelBasis.ONE_RIB_NOTE to stringResource(R.string.hordi_steel_one_rib),
+        HordiSlabSteelBasis.NONE_NOTE to stringResource(R.string.hordi_steel_none),
+        HordiSlabSteelBasis.STRIP_NOTE to stringResource(R.string.hordi_steel_strip),
         StairSteelBasis.NOTE to stringResource(R.string.stair_steel_basis),
         ColumnSteelBasis.NOTE to stringResource(R.string.column_steel_basis),
         BeamSteelBasis.NOTE to stringResource(R.string.beam_steel_basis),
