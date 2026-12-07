@@ -377,7 +377,11 @@ data class SiteInspection(
  */
 @Entity(
     tableName = "quality_records",
-    indices = [androidx.room.Index(value = ["category"]), androidx.room.Index(value = ["createdAt"])]
+    indices = [
+        androidx.room.Index(value = ["category"]),
+        androidx.room.Index(value = ["createdAt"]),
+        androidx.room.Index(value = ["status"])
+    ]
 )
 data class QualityRecord(
     @PrimaryKey(autoGenerate = true)
@@ -398,8 +402,32 @@ data class QualityRecord(
     val weatherConditions: String = "",
     val complianceStandard: String = "",
     val inspectionType: String = "routine", // routine, special, final
-    val photoPathsJson: String = "[]" // JSON array of photo file paths
-)
+    val photoPathsJson: String = "[]", // JSON array of photo file paths
+    /**
+     * The verdict this record holds: [STATUS_PASSED], [STATUS_FAILED] or [STATUS_NO_RESULT].
+     *
+     * A record with no result is its own state, never a failure. An imported record whose backup
+     * carries no verdict is stored as [STATUS_NO_RESULT], and the page shows it as awaiting a
+     * result rather than as a failed check.
+     *
+     * [passed] is kept so existing readers keep working. [status] defaults from it, so every call
+     * site that predates this column keeps the meaning it always had; a caller that writes a
+     * verdict explicitly (the two import paths) sets [status] as well, and must keep the two in
+     * agreement, because the aggregates and the reports PDF read [status] while older code reads
+     * [passed].
+     */
+    @androidx.room.ColumnInfo(defaultValue = STATUS_NO_RESULT)
+    val status: String = if (passed) STATUS_PASSED else STATUS_FAILED
+) {
+    companion object {
+        const val STATUS_PASSED = "passed"
+        const val STATUS_FAILED = "failed"
+        const val STATUS_NO_RESULT = "no_result"
+
+        /** Every state a record can hold, in the order the page lists them. */
+        val ALL_STATUSES = listOf(STATUS_NO_RESULT, STATUS_PASSED, STATUS_FAILED)
+    }
+}
 
 /**
  * Inspection & Test Plan (ITP) line item for a discipline work activity.

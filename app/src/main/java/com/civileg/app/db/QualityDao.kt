@@ -8,6 +8,10 @@ import kotlinx.coroutines.flow.Flow
 
 /**
  * Daily trend data point for pass/fail rates over time.
+ *
+ * [total] counts every record of the day, including records that hold no result yet, so
+ * `passed + failed` can be less than [total]. [passRate] is taken over the records that have a
+ * verdict, not over [total], so a day full of imports cannot drag the rate down.
  */
 data class DailyTrend(
     val date: String, // YYYY-MM-DD
@@ -50,12 +54,21 @@ interface QualityDao {
     @Query("SELECT COUNT(*) FROM quality_records")
     fun countAll(): Flow<Int>
 
-    @Query("SELECT COUNT(*) FROM quality_records WHERE passed = 1")
+    /** Records whose check ran and passed. A record with no result is not a pass. */
+    @Query("SELECT COUNT(*) FROM quality_records WHERE status = 'passed'")
     fun countPassed(): Flow<Int>
+
+    /** Records whose check ran and failed. A record with no result is not a failure. */
+    @Query("SELECT COUNT(*) FROM quality_records WHERE status = 'failed'")
+    fun countFailed(): Flow<Int>
+
+    /** Records that hold no result yet. Neither a pass nor a failure. */
+    @Query("SELECT COUNT(*) FROM quality_records WHERE status = 'no_result'")
+    fun countNoResult(): Flow<Int>
 
     @Query(
         "SELECT category AS category, COUNT(*) AS total, " +
-            "SUM(CASE WHEN passed = 1 THEN 1 ELSE 0 END) AS passedCount " +
+            "SUM(CASE WHEN status = 'passed' THEN 1 ELSE 0 END) AS passedCount " +
             "FROM quality_records GROUP BY category ORDER BY total DESC"
     )
     fun getCategorySummary(): Flow<List<CategorySummary>>
@@ -69,9 +82,11 @@ interface QualityDao {
     @Query(
         "SELECT date(createdAt/1000, 'unixepoch', 'localtime') AS date, " +
             "COUNT(*) AS total, " +
-            "SUM(CASE WHEN passed = 1 THEN 1 ELSE 0 END) AS passed, " +
-            "SUM(CASE WHEN passed = 0 THEN 1 ELSE 0 END) AS failed, " +
-            "CASE WHEN COUNT(*) > 0 THEN SUM(CASE WHEN passed = 1 THEN 1 ELSE 0 END) * 100.0 / COUNT(*) ELSE 0 END AS passRate " +
+            "SUM(CASE WHEN status = 'passed' THEN 1 ELSE 0 END) AS passed, " +
+            "SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) AS failed, " +
+            "CASE WHEN SUM(CASE WHEN status IN ('passed','failed') THEN 1 ELSE 0 END) > 0 " +
+            "THEN SUM(CASE WHEN status = 'passed' THEN 1 ELSE 0 END) * 100.0 / " +
+            "SUM(CASE WHEN status IN ('passed','failed') THEN 1 ELSE 0 END) ELSE 0 END AS passRate " +
             "FROM quality_records " +
             "GROUP BY date(createdAt/1000, 'unixepoch', 'localtime') " +
             "ORDER BY date DESC " +

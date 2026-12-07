@@ -2271,6 +2271,10 @@
     <string name="qc_reports_all_categories">All Categories</string>
     <string name="qc_reports_status">Status</string>
     <string name="qc_reports_all_statuses">All Statuses</string>
+    <string name="qc_reports_no_result_only">Awaiting Result</string>
+    <string name="qc_reports_awaiting_result">Awaiting result</string>
+    <string name="qc_reports_status_no_result">Imported · awaiting result</string>
+    <string name="qc_reports_no_result_reason">This record was imported without a result. No check has been run for it yet, so it is neither a pass nor a failure.</string>
     <string name="qc_reports_passed_only">Passed Only</string>
     <string name="qc_reports_failed_only">Failed Only</string>
     <string name="qc_reports_export_csv">Export CSV</string>
