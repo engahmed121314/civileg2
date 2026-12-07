@@ -3316,13 +3316,13 @@
     <string name="beam_bent_bars_format">%1$d × Ø%2$d بزاوية %3$d°</string>
     <string name="beam_bent_crossing_format">يقطع منتصف العمق على بعد %1$s مم من محور المسند</string>
     <string name="beam_bent_shear_label">القص الذي يتحمله الحديد المكسح (عند كل مسند)</string>
+    <string name="beam_bent_shear_label_fixed">القص الذي يتحمله الحديد المكسح (عند الطرف المثبَّت)</string>
     <string name="beam_bent_shear_format">%1$.1f kN</string>
     <string name="beam_bent_cap_note">الحد الأقصى في الكود لقص الحديد المكسح هو الذي يحكم هذه القيمة.</string>
     <string name="beam_bent_anchorage_label">الإرساء المطلوب بعد محور المسند</string>
     <string name="beam_bent_anchorage_format">%1$d مم</string>
     <string name="beam_bent_stirrups_note">لا تُخفَّض الكانات بسبب الحديد المكسح. الزاوية (45°) اختيار التطبيق، والكود يسمح بـ 30° أو أكثر.</string>
     <string name="beam_bent_none">لا يُكسَّح أي سيخ: وفق الكود لا يوجد سيخ سفلي متاح للتكسيح (يبقى الثلث وسيخان على الأقل مستقيمين، ويجب أن يتحمل الباقي العزم، والمسافة لا تزيد على d).</string>
-    <string name="beam_bent_not_applicable">يُحدَّد الحديد المكسح للكمرة البسيطة الارتكاز تحت حمل منتظم فقط.</string>
     <string name="column_view_all">الكل</string>
     <string name="column_view_side">منظور</string>
     <string name="column_view_section">قطاع</string>
@@ -3793,4 +3793,18 @@
     <string name="boqws_clear">مسح</string>
     <string name="boqws_saved">المقايسات المحفوظة</string>
     <string name="boqws_saved_hint">افتح مقايسة محفوظة أو ابدأ واحدة جديدة</string>
+    <!-- صفحة الكمرات: بطاقة الملاحظات المطوية وصفوف النتائج التي كانت إنجليزية ثابتة -->
+    <string name="beam_notes_title">ملاحظات</string>
+    <string name="beam_notes_none">لا بنود غير محلولة</string>
+    <string name="beam_notes_unresolved">%1$d بند غير محلول</string>
+    <string name="beam_notes_preliminary">النتيجة مبدئية</string>
+    <string name="beam_notes_show">إظهار الملاحظات</string>
+    <string name="beam_notes_hide">إخفاء الملاحظات</string>
+    <string name="beam_moment_capacity">سعة العزم</string>
+    <string name="beam_shear_capacity">سعة القص</string>
+    <string name="beam_deflection">الترخيم</string>
+    <string name="beam_allowable_deflection">الترخيم المسموح</string>
+    <string name="beam_steel_weight">وزن الحديد</string>
+    <string name="beam_stirrup_legs">عدد فروع الكانة</string>
+    <string name="beam_stirrup_branches">%1$d فرع</string>
 </resources>

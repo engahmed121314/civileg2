@@ -3313,13 +3313,13 @@
     <string name="beam_bent_bars_format">%1$d × Ø%2$d at %3$d°</string>
     <string name="beam_bent_crossing_format">Crosses mid-depth %1$s mm from the support axis</string>
     <string name="beam_bent_shear_label">Shear carried by the bent bars (each support)</string>
+    <string name="beam_bent_shear_label_fixed">Shear carried by the bent bars (fixed end)</string>
     <string name="beam_bent_shear_format">%1$.1f kN</string>
     <string name="beam_bent_cap_note">The code ceiling on bent-bar shear governs this value.</string>
     <string name="beam_bent_anchorage_label">Anchorage still needed past the support axis</string>
     <string name="beam_bent_anchorage_format">%1$d mm</string>
     <string name="beam_bent_stirrups_note">Stirrups are not reduced for the bent bars. The 45° angle is a choice made by this app; the code allows 30° or more.</string>
     <string name="beam_bent_none">No bar is bent: under the code rules no bottom bar is free to bend (one third and at least two stay straight, the bars left must carry the moment, spacing not above d).</string>
-    <string name="beam_bent_not_applicable">Bent-up bars are placed for a simply supported beam under uniform load only.</string>
     <string name="column_view_all">All</string>
     <string name="column_view_side">Side view</string>
     <string name="column_view_section">Section</string>
@@ -3786,4 +3786,18 @@
     <string name="boqws_clear">Clear</string>
     <string name="boqws_saved">Saved estimates</string>
     <string name="boqws_saved_hint">Open a saved estimate or start a new one</string>
+    <!-- Beam page: collapsed notes card and the result rows that were hardcoded English -->
+    <string name="beam_notes_title">Notes</string>
+    <string name="beam_notes_none">No unresolved items</string>
+    <string name="beam_notes_unresolved">%1$d unresolved item(s)</string>
+    <string name="beam_notes_preliminary">Preliminary result</string>
+    <string name="beam_notes_show">Show notes</string>
+    <string name="beam_notes_hide">Hide notes</string>
+    <string name="beam_moment_capacity">Moment capacity</string>
+    <string name="beam_shear_capacity">Shear capacity</string>
+    <string name="beam_deflection">Deflection</string>
+    <string name="beam_allowable_deflection">Allowable deflection</string>
+    <string name="beam_steel_weight">Steel weight</string>
+    <string name="beam_stirrup_legs">Stirrup legs</string>
+    <string name="beam_stirrup_branches">%1$d branches</string>
 </resources>
