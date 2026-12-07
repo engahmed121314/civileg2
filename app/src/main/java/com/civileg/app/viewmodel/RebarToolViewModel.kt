@@ -81,7 +81,8 @@ class RebarToolViewModel : ViewModel() {
         isTopBar: Boolean,
         isConfined: Boolean,
         excessRatio: Double,
-        code: DesignCode
+        code: DesignCode,
+        flexuralMember: Boolean = false
     ) {
         _isLoading.value = true
         _errorMessage.value = null
@@ -94,7 +95,12 @@ class RebarToolViewModel : ViewModel() {
 
             val result = when (code) {
                 DesignCode.ECP_203 -> RebarCalculator.developmentLengthECP(
-                    diameter, fy, fcu, isTopBar, isConfined, excessRatio
+                    diameterMm = diameter,
+                    fy = fy,
+                    fcu = fcu,
+                    topBar = isTopBar,
+                    excessReinforcementRatio = excessRatio,
+                    flexuralMember = flexuralMember
                 )
                 // ACI 318 and SBC 304 go through the app's one development-length helper, in MPa. The excess ratio
                 // is not passed: 25.4.10.2 rules the reduction out in cases this tool cannot ask about.

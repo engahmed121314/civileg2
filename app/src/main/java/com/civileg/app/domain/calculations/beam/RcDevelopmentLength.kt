@@ -35,31 +35,85 @@ object RcDevelopmentLength {
         val basis: String
     )
 
+    /** Bar surface, for beta of Table 4-8 and for the minimum of 4-2-5-1 (ج). */
+    enum class Surface { PLAIN, DEFORMED }
+
+    /** Stress state of the bar being developed. beta and alpha are tabulated separately for each. */
+    enum class Stress { TENSION, COMPRESSION }
+
+    /** Bar end, for alpha of Table 4-7. A deformed bar has no two-hook row. */
+    enum class End { STRAIGHT, ONE_HOOK, TWO_HOOKS }
+
     /**
-     * ECP 203-2020 Eq. [4-66], section 4-2-5-1, printed 4-50: Ld = alpha*beta*eta*(fy/gammaS) / (4*fbu) * phi, with the companion equation
-     * fbu = 0.30*sqrt(fcu/gammaC).
-     *  alpha: Table 4-7, 1.0 for a straight end (0.75 for the hook/bend shapes, tension).
-     *  beta: Table 4-8 in tension, 1.00 plain bar, 0.75 deformed bar.
-     *  eta: 1.30 for horizontal tension bars with more than 300 mm of concrete cast below them, else 1.00.
-     * Minimum (item c): 40 phi or 300 mm, whichever is larger, for deformed bars.
+     * alpha of Table (4-7), printed page 4-52, by surface, end and stress state: deformed straight 1.00; deformed with a
+     * standard hook 0.75 in tension and 1.00 in compression; plain straight 1.00; plain with one hook 0.70; plain with two
+     * hooks 0.50, the plain values the same in both states.
+     */
+    fun ecpAlpha(surface: Surface, end: End, stress: Stress): Double = when (end) {
+        End.STRAIGHT -> 1.00
+        End.ONE_HOOK -> if (surface == Surface.DEFORMED) {
+            if (stress == Stress.TENSION) 0.75 else 1.00
+        } else 0.70
+        End.TWO_HOOKS -> {
+            require(surface == Surface.PLAIN) { "Table 4-7 gives a two-hook row for plain bars only" }
+            0.50
+        }
+    }
+
+    /**
+     * ECP 203-2020 Eq. [4-66], section 4-2-5-1 clause (b), printed page 4-50:
+     * Ld = alpha beta eta (fy/gammaS) / (4 fbu) * phi, with fbu = 0.30 sqrt(fcu/gammaC) from Eq. [4-67] on printed 4-51.
+     *
+     * alpha: Table (4-7) on printed 4-52, by surface, end and stress state; [endShapeAlpha] overrides it where a caller
+     * already knows the factor. beta: Table (4-8) on printed 4-53, plain 1.00 in tension and 0.70 in compression, deformed
+     * 0.75 in tension and 0.45 in compression. eta: clause (ه) on printed 4-51, 1.30 for horizontal tension bars with more
+     * than 300 mm of concrete cast below them and 1.00 otherwise, inert on a compression bar rather than a value applied
+     * anyway. None of the three is conditioned on cover or spacing: those appear as a duty in clause (د), not a multiplier.
+     *
+     * Minimum, clause (ج) on printed 4-51: the greater of 40 phi and 300 mm for deformed bars, of 35 phi and 400 mm for
+     * plain, in tension and compression alike.
+     *
+     * [asProvidedOverRequired] is the reduction of clause (ز) on printed 4-51: in members subject to bending Ld may be
+     * reduced by As,required / As,provided. The caller asserts that condition; the exceptions run onto printed 4-52 - bottom
+     * bars of slabs into supports per 4-2-1-2-6, flat slabs per 5-0-4 and figure 7-4, negative-moment cutoffs per
+     * 4-2-5-3-2, beams of seismic frames per 6-2-2-8-1 and 1-3-2-8-6, precast elements on simple supports per 4-0-5-9-4.
+     * The ratio is applied to the formula length and the (ج) minimum is applied after it, so the floor always governs.
      */
     fun ecpTension(
         fcuMpa: Double, fyMpa: Double, dbMm: Double,
         topBarWithMoreThan300mmBelow: Boolean = false,
-        endShapeAlpha: Double = 1.0
+        endShapeAlpha: Double? = null,
+        surface: Surface = Surface.DEFORMED,
+        stress: Stress = Stress.TENSION,
+        end: End = End.STRAIGHT,
+        asProvidedOverRequired: Double? = null
     ): Result {
         require(fcuMpa > 0 && fyMpa > 0 && dbMm > 0) { "fcu, fy and db must be positive" }
+        require(asProvidedOverRequired == null || asProvidedOverRequired > 0.0) {
+            "the As provided / As required ratio must be positive"
+        }
         val fbu = 0.30 * sqrt(fcuMpa / ECP_GAMMA_C)
-        val eta = if (topBarWithMoreThan300mmBelow) 1.30 else 1.00
-        val beta = 0.75
-        val formula = endShapeAlpha * beta * eta * (fyMpa / ECP_GAMMA_S) / (4.0 * fbu) * dbMm
-        val minimum = max(40.0 * dbMm, 300.0)
+        val alpha = endShapeAlpha ?: ecpAlpha(surface, end, stress)
+        val beta = when (surface) {
+            Surface.PLAIN -> if (stress == Stress.TENSION) 1.00 else 0.70
+            Surface.DEFORMED -> if (stress == Stress.TENSION) 0.75 else 0.45
+        }
+        val eta = if (stress == Stress.TENSION && topBarWithMoreThan300mmBelow) 1.30 else 1.00
+        val reduction = asProvidedOverRequired?.coerceAtMost(1.0) ?: 1.0
+        val formula = alpha * beta * eta * (fyMpa / ECP_GAMMA_S) / (4.0 * fbu) * dbMm * reduction
+        val minimum = when (surface) {
+            Surface.DEFORMED -> max(40.0 * dbMm, 300.0)
+            Surface.PLAIN -> max(35.0 * dbMm, 400.0)
+        }
+        val minimumWords = if (surface == Surface.DEFORMED) "40 phi, 300" else "35 phi, 400"
         return Result(
             formulaLength = formula,
             length = max(formula, minimum),
             minimum = minimum,
-            basis = "ECP 203-2020 Eq. 4-66, printed 4-50: alpha=$endShapeAlpha, beta=0.75 (deformed), eta=$eta, " +
-                "fbu=0.30*sqrt(fcu/1.5); minimum max(40 phi, 300 mm)"
+            basis = "ECP 203 Eq. 4-66, printed 4-50: alpha=$alpha, beta=$beta (${if (surface == Surface.DEFORMED) "deformed" else "plain"}, " +
+                "${if (stress == Stress.TENSION) "tension" else "compression"}), eta=$eta, fbu=0.30*sqrt(fcu/1.5)" +
+                (if (reduction < 1.0) ", x As required/As provided = $reduction (4-2-5-1 (ز))" else "") +
+                "; minimum max($minimumWords mm)"
         )
     }
 

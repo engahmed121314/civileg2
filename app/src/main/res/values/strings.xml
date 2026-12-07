@@ -1356,7 +1356,8 @@
     <string name="rebar_fcu_label">Concrete fcu (MPa)</string>
     <string name="rebar_excess_ratio">Excess Ratio</string>
     <string name="rebar_top_bar">Top Bar?</string>
-    <string name="rebar_spacing_cover_met">Spacing and cover met (Table 25.4.2.2)</string>
+        <string name="rebar_flexural_member">Flexural member (4-2-5-1 (ز) reduction)</string>
+<string name="rebar_spacing_cover_met">Spacing and cover met (Table 25.4.2.2)</string>
     <string name="rebar_dev_len_res">Ld Result</string>
     <string name="rebar_basic_ld">Basic Ld</string>
     <string name="rebar_modified_ld">Modified Ld</string>

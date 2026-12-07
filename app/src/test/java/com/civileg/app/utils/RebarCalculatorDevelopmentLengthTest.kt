@@ -1,5 +1,6 @@
 package com.civileg.app.utils
 
+import com.civileg.app.domain.calculations.beam.RcDevelopmentLength
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -60,5 +61,47 @@ class RebarCalculatorDevelopmentLengthTest {
         assertEquals(1.0, r.excessRebarModifier, 0.0)
         assertEquals(1.0, r.confinementModifier, 0.0)
         assertTrue(r.notes.any { it.contains("25.4.10.2") })
+    }
+    @Test
+    fun ecpStraightDeformedTensionIsEq466() {
+        val r = RebarCalculator.developmentLengthECP(16.0, 400.0, 25.0)
+        // alpha 1.00, beta 0.75, eta 1.00, fbu = 0.30 sqrt(25/1.5): 852.0 mm
+        assertEquals(852.0, r.modifiedLd, 0.1)
+    }
+
+    @Test
+    fun ecpRatioAppliesOnlyToAFlexuralMemberAndTheMinimumStillGoverns() {
+        val notFlexural = RebarCalculator.developmentLengthECP(16.0, 400.0, 25.0, excessReinforcementRatio = 1.5)
+        val flexural = RebarCalculator.developmentLengthECP(
+            16.0, 400.0, 25.0, excessReinforcementRatio = 1.5, flexuralMember = true
+        )
+        assertEquals(852.0, notFlexural.modifiedLd, 0.1)
+        // 852.0 / 1.5 = 568.0, so the (ج) minimum of 40 phi = 640 mm governs the reduced length.
+        assertEquals(640.0, flexural.modifiedLd, 0.1)
+    }
+
+    @Test
+    fun ecpPlainAndCompressionBarsUseTheOtherCellsOfTable48() {
+        val plain = RcDevelopmentLength.ecpTension(25.0, 400.0, 16.0, surface = RcDevelopmentLength.Surface.PLAIN)
+        val comp = RcDevelopmentLength.ecpTension(25.0, 400.0, 16.0, stress = RcDevelopmentLength.Stress.COMPRESSION)
+        // plain tension: beta 1.00 -> 1136.0 mm, above the 35 phi = 560 mm floor.
+        assertEquals(1136.0, plain.length, 0.5)
+        // deformed compression: beta 0.45 -> 511.2 mm, so the 40 phi = 640 mm floor governs.
+        assertEquals(640.0, comp.length, 0.1)
+    }
+
+    @Test
+    fun ecpEtaIsInertOnACompressionBar() {
+        val tension = RcDevelopmentLength.ecpTension(45.0, 500.0, 12.0)
+        val tensionTop = RcDevelopmentLength.ecpTension(45.0, 500.0, 12.0, topBarWithMoreThan300mmBelow = true)
+        val comp = RcDevelopmentLength.ecpTension(45.0, 500.0, 12.0, stress = RcDevelopmentLength.Stress.COMPRESSION)
+        val compTop = RcDevelopmentLength.ecpTension(
+            45.0, 500.0, 12.0, topBarWithMoreThan300mmBelow = true, stress = RcDevelopmentLength.Stress.COMPRESSION
+        )
+        assertEquals(595.3, tension.length, 0.6)
+        assertEquals(774.0, tensionTop.length, 0.6)
+        // 1.30 would give 774.0 on the compression bar; the floor of 480 mm is what the clause gives either way.
+        assertEquals(480.0, comp.length, 0.1)
+        assertEquals(480.0, compTop.length, 0.1)
     }
 }

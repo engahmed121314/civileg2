@@ -1351,7 +1351,8 @@
     <string name="rebar_fcu_label">مقاومة الخرسانة fcu (MPa)</string>
     <string name="rebar_excess_ratio">نسبة الزيادة</string>
     <string name="rebar_top_bar">سيخ علوي؟</string>
-    <string name="rebar_spacing_cover_met">التباعد والغطاء محققان (جدول 25.4.2.2)</string>
+        <string name="rebar_flexural_member">عنصر معرض لعزوم انحناء (تخفيض 4-2-5-1 (ز))</string>
+<string name="rebar_spacing_cover_met">التباعد والغطاء محققان (جدول 25.4.2.2)</string>
     <string name="rebar_dev_len_res">نتيجة Ld</string>
     <string name="rebar_basic_ld">Ld الأساسي</string>
     <string name="rebar_modified_ld">Ld المعدل</string>

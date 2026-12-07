@@ -218,65 +218,50 @@ object RebarCalculator {
     // ══════════════════════════════════════════════════════════════
 
     /**
-     * Calculate development length per ECP 203.
-     * Ld = (0.5 * fy / sqrt(fcu)) * dia * modifiers
+     * Development length per ECP 203, from the app's one development-length helper: Eq. [4-66] on printed page 4-50 with
+     * fbu from Eq. [4-67] on 4-51, and the minimum of 4-2-5-1 (ج) on 4-51.
+     *
+     * What this computes is one case: a straight deformed bar in tension, alpha = 1.00 from Table (4-7), beta = 0.75 from
+     * Table (4-8), eta = 1.30 when [topBar] and 1.00 otherwise from clause (ه). This tool takes no bar-shape, bar-surface or
+     * stress-state input, so a hooked, plain or compression bar is not offered rather than assumed; the helper takes all
+     * three as typed inputs once a screen has them.
+     *
+     * [excessReinforcementRatio] is As provided / As required and is applied only when [flexuralMember] is true, the
+     * condition of clause (ز) on printed 4-51, whose exceptions run onto printed 4-52. The ratio never takes the length
+     * below the (ج) minimum, which the helper applies after the reduction.
      */
     fun developmentLengthECP(
         diameterMm: Double,
-        fy: Double,     // N/mm² (yield strength)
-        fcu: Double,    // N/mm² (concrete compressive strength)
-        isTopBar: Boolean = false,
-        isConfined: Boolean = false,
-        excessReinforcementRatio: Double = 1.0, // As provided / As required
-        barType: String = "deformed" // "deformed" or "plain"
+        fy: Double,
+        fcu: Double,
+        topBar: Boolean = false,
+        excessReinforcementRatio: Double = 1.0,
+        flexuralMember: Boolean = false
     ): DevelopmentLengthResult {
-        val notes = mutableListOf<String>()
-
-        // Basic development length
-        var basicLd = (0.5 * fy / sqrt(fcu)) * diameterMm
-        notes.add("Basic Ld = (0.5 × $fy / √$fcu) × $diameterMm = ${"%.1f".format(basicLd)} mm")
-
-        // Bar type modifier
-        val barTypeModifier = if (barType == "plain") 1.4 else 1.0
-        if (barType == "plain") notes.add("Plain bar modifier: ×1.4")
-
-        // Top bar modifier (ECP 203: 1.3 for horizontal bars with >300mm fresh concrete below)
-        val topBarModifier = if (isTopBar) 1.3 else 1.0
-        if (isTopBar) notes.add("Top bar modifier (fresh concrete > 300mm below): ×1.3")
-
-        // Confinement modifier
-        val confinementModifier = if (isConfined) 0.7 else 1.0
-        if (isConfined) notes.add("Confinement modifier (tied/stirrup confined): ×0.7")
-
-        // Excess reinforcement modifier
-        val excessModifier = if (excessReinforcementRatio > 1.0) {
-            val m = 1.0 / excessReinforcementRatio
-            m
-        } else {
-            1.0
-        }
-        if (excessReinforcementRatio > 1.0) {
-            notes.add("Excess reinforcement (As/As,req = ${"%.2f".format(excessReinforcementRatio)}): ×${"%.2f".format(excessModifier)}")
-        }
-
-        val modifiedLd = basicLd * barTypeModifier * topBarModifier * confinementModifier * excessModifier
-
-        // Minimum development length per ECP 203
-        val minLd = maxOf(12.0 * diameterMm, 200.0)
-        val finalLd = maxOf(modifiedLd, minLd)
-
-        if (modifiedLd < minLd) {
-            notes.add("Minimum Ld = max(12d, 200mm) = $minLd mm applied")
-        }
-
+        val applied = flexuralMember && excessReinforcementRatio > 1.0
+        val ld = RcDevelopmentLength.ecpTension(
+            fcuMpa = fcu,
+            fyMpa = fy,
+            dbMm = diameterMm,
+            topBarWithMoreThan300mmBelow = topBar,
+            asProvidedOverRequired = if (applied) 1.0 / excessReinforcementRatio else null
+        )
         return DevelopmentLengthResult(
-            basicLd = basicLd,
-            modifiedLd = finalLd,
+            basicLd = ld.formulaLength,
+            modifiedLd = ld.length,
             code = DesignCode.ECP_203,
-            topBarModifier = topBarModifier,
-            confinementModifier = confinementModifier,
-            excessRebarModifier = excessModifier,
-            notes = notes
+            topBarModifier = if (topBar) 1.30 else 1.00,
+            confinementModifier = 1.0,
+            excessRebarModifier = if (applied) 1.0 / excessReinforcementRatio else 1.0,
+            notes = listOf(
+                ld.basis,
+                "Straight deformed bar in tension: alpha 1.00 (Table 4-7), beta 0.75 (Table 4-8)",
+                if (applied) {
+                    "As provided / As required reduction of 4-2-5-1 (ز) applied, and the (ج) minimum still governs the length"
+                } else {
+                    "As provided / As required reduction of 4-2-5-1 (ز) not applied: not established as a flexural member, and (ز) excludes slab bottom bars into supports, flat slabs, negative-moment cutoffs, seismic frame beams and precast on simple supports"
+                }
+            )
         )
     }
 
@@ -354,7 +339,7 @@ object RebarCalculator {
     ): LapSpliceResult {
         val devResult = when (code) {
             DesignCode.ECP_203 -> developmentLengthECP(
-                diameterMm, fy, fcu, isTopBar, isConfined
+                diameterMm, fy, fcu, topBar = isTopBar
             )
             DesignCode.ACI_318, DesignCode.SBC_304 -> developmentLengthACI(
                 diameterMm, fcu, fy, code, spacingAndCoverMet = isConfined, isTopBar = isTopBar
