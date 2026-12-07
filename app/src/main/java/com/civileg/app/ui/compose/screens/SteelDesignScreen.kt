@@ -2200,6 +2200,11 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
     var fy by remember { mutableStateOf("250") }
     var a2OverA1 by remember { mutableStateOf("2.0") }
     var basePlateType by remember { mutableIntStateOf(0) }
+    // ECP 205 LRFD 8.10.6 (printed 8-28): the 15% reduction is for anchors threaded from round steel bars; a bolt of
+    // a grade takes the strength of 8.5.2 / 8.5.4 with no reduction. The round-bar basis is the default, so a user who
+    // leaves this control alone gets exactly the numbers they get today.
+    var bpAnchorFabrication by remember { mutableStateOf(SteelBasePlateDesign.AnchorFabrication.THREADED_ROUND_BAR) }
+    var bpFabricationExpanded by remember { mutableStateOf(false) }
     val basePlateTypes = listOf(stringResource(R.string.steel_baseplate_concentric), stringResource(R.string.steel_baseplate_eccentric), stringResource(R.string.steel_baseplate_pocket))
     var expandedBoltGrade by remember { mutableStateOf(false) }
     var selectedBoltGrade by remember { mutableStateOf("4.6") }
@@ -2282,6 +2287,38 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
                         SteelInputField(a2OverA1, "A2/A1", { a2OverA1 = it }, Modifier.weight(1f))
                     }
 
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        AppText(stringResource(R.string.steel_anchor_fabrication), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Medium)
+                        ExposedDropdownMenuBox(
+                            expanded = bpFabricationExpanded,
+                            onExpandedChange = { bpFabricationExpanded = !bpFabricationExpanded }
+                        ) {
+                            OutlinedTextField(
+                                value = when (bpAnchorFabrication) {
+                                    SteelBasePlateDesign.AnchorFabrication.THREADED_ROUND_BAR -> "ملولب من سيخ مستدير (8.10.6: تخفيض 15%)"
+                                    SteelBasePlateDesign.AnchorFabrication.BOLT_GRADE -> "برغي من درجة إلى 8.5.2 و8.5.4 (بلا تخفيض)"
+                                },
+                                onValueChange = {},
+                                readOnly = true,
+                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = bpFabricationExpanded) },
+                                modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable, true),
+                                shape = RoundedCornerShape(12.dp),
+                                textStyle = MaterialTheme.typography.bodySmall
+                            )
+                            ExposedDropdownMenu(expanded = bpFabricationExpanded, onDismissRequest = { bpFabricationExpanded = false }) {
+                                SteelBasePlateDesign.AnchorFabrication.entries.forEach { fab ->
+                                    DropdownMenuItem(
+                                        text = { AppText(when (fab) {
+                                            SteelBasePlateDesign.AnchorFabrication.THREADED_ROUND_BAR -> "ملولب من سيخ مستدير (8.10.6: تخفيض 15%)"
+                                            SteelBasePlateDesign.AnchorFabrication.BOLT_GRADE -> "برغي من درجة إلى 8.5.2 و8.5.4 (بلا تخفيض)"
+                                        }) },
+                                        onClick = { bpAnchorFabrication = fab; bpFabricationExpanded = false }
+                                    )
+                                }
+                            }
+                        }
+                    }
+
                     AppText(stringResource(R.string.steel_anchor_bolt_grade), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Medium)
                     ExposedDropdownMenuBox(
                         expanded = expandedBoltGrade,
@@ -2332,7 +2369,8 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
                             Fy = fy.toDoubleOrNull() ?: 250.0,
                             fpc = fpc.toDoubleOrNull() ?: 25.0,
                             a2OverA1 = a2OverA1.toDoubleOrNull() ?: 2.0,
-                            boltGrade = boltGrade
+                            boltGrade = boltGrade,
+                            anchorFabrication = bpAnchorFabrication,
                         )
                         bpResult = designer.designConcentricBasePlate(input, selectedCode)
                     }
@@ -2348,7 +2386,8 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
                             Fy = fy.toDoubleOrNull() ?: 250.0,
                             fpc = fpc.toDoubleOrNull() ?: 25.0,
                             a2OverA1 = a2OverA1.toDoubleOrNull() ?: 2.0,
-                            boltGrade = boltGrade
+                            boltGrade = boltGrade,
+                            anchorFabrication = bpAnchorFabrication,
                         )
                         bpResult = designer.designEccentricBasePlate(input, selectedCode)
                     }
@@ -2363,7 +2402,8 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
                             dc = dc.toDoubleOrNull() ?: 300.0,
                             Fy = fy.toDoubleOrNull() ?: 250.0,
                             fpc = fpc.toDoubleOrNull() ?: 25.0,
-                            boltGrade = boltGrade
+                            boltGrade = boltGrade,
+                            anchorFabrication = bpAnchorFabrication,
                         )
                         bpResult = designer.designPocketBasePlate(input, selectedCode)
                     }
