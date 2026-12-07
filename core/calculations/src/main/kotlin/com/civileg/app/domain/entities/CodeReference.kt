@@ -38,16 +38,16 @@ object CodeReference {
         const val SEISMIC_RESPONSE_SPECTRUM = "ECP 201-2012: design spectrum Sd(T), Type (1) (Tables 8-1/8-3, Eq. 8-13) - via ECP 201-2012"
         
         // الحوائط (السند والقِص)
-        const val RW_LATERAL_EARTH = "ECP 203: Section 8-1 (Lateral Earth Pressure) (clause not verified)"
-        const val RW_STABILITY = "ECP 203: Section 8-2 (Stability Checks) (clause not verified)"
-        const val SW_SHEAR = "ECP 203: Section 8-3 (Shear Walls) (clause not verified)"
+        const val RW_LATERAL_EARTH = "Retaining wall: lateral earth pressure"
+        const val RW_STABILITY = "Retaining wall: stability checks"
+        const val SW_SHEAR = "ECP 203-2025 6-8-3-5: shear resistance of shear walls"
         
         // الأساسات الخازوقية والقواعد المشتركة
         const val PILE_CAPACITY = "ECP 203-2025 6-7-2: footings and pile caps"
         const val COMBINED_FOOTING = "ECP 203-2025 6-7-3: combined footings and rafts"
         
         // الخزانات
-        const val TANK_HYDROSTATIC = "ECP 203: Section 6-4 (Liquid-Retaining Structures) (clause not verified)"
+        const val TANK_HYDROSTATIC = "Liquid-retaining structure: hydrostatic load"
         
         // الهياكل المعدنية
         const val STEEL_TENSION_MEMBER = "ECP 205-2007: Chapter 5 (Tension Members) (clause not verified)"
@@ -62,12 +62,12 @@ object CodeReference {
         const val STEEL_BLOCK_SHEAR = "ECP 205-2007: Block Shear Rupture (clause not verified)"
         
         // الإطارات الخرسانية
-        const val FRAME_FLEXURE = "ECP 203: Section 4-2-1 (Frame Members) (clause not verified)"
-        const val FRAME_SHEAR = "ECP 203: Section 4-2-2 (Frame Members) (clause not verified)"
+        const val FRAME_FLEXURE = "ECP 203-2025 4-2-1: flexure limit state (frame members)"
+        const val FRAME_SHEAR = "ECP 203-2025 4-2-2: shear limit state (frame members)"
 
         // ── P4-4 (§9.38): بنود إضافية لسد فجوات العناصر المتبقية ──
         // توليفات الأحمال
-        const val LOAD_COMBINATION = "ECP 203: Section 2-3-1 (1.4D + 1.6L) (clause not verified)"
+        const val LOAD_COMBINATION = "ECP 203-2025 2-3-1-1: loads and actions, load combinations"
 
         // الأغطية الخرسانية
         const val BEAM_COVER = "ECP 203-2025 2-3-4-2-7: minimum concrete cover, Tables 2-21 to 2-23"
@@ -79,7 +79,7 @@ object CodeReference {
 
         // السلالم (بلاطة مائلة أحادية الاتجاه)
         const val STAIRCASE_FLEXURE = "ECP 203-2025: §4-2-1-2 + Table 4-1 no redistribution (verified, printed 4-6/4-7); stair as inclined one-way slab §6-2-1-2 (verified, printed 6-4..6-7)"
-        const val STAIRCASE_SHEAR = "ECP 203-2025: Eq. 4-27/4-29 + §4-2-2-2-1 slabs concrete-only (verified, printed 4-18/4-19/4-25)"
+        const val STAIRCASE_SHEAR = "ECP 203-2025: Eq. 4-27/4-29 + §4-2-2-2 slabs concrete-only (verified, printed 4-18/4-19/4-25)"
         const val STAIRCASE_DEFLECTION = "ECP 203-2025: §4-3 Table 4-10 + Eq. 4-81 (verified, printed 4-65)"
 
         // البلاطات اللاكمرية (Flat Slabs)
@@ -94,7 +94,7 @@ object CodeReference {
         const val STRAP_FOOTING = "ECP 203-2025 6-7: foundations"
 
         // حوائط القص — الانحناء داخل المستوى
-        const val SHEAR_WALL_FLEXURE = "ECP 203: Section 8-3 (Shear Walls — In-Plane Flexure) (clause not verified)"
+        const val SHEAR_WALL_FLEXURE = "ECP 203-2025 6-8-3-4: flexural resistance of shear walls"
     }
     
     // === الكود الأمريكي ACI 318 ===
