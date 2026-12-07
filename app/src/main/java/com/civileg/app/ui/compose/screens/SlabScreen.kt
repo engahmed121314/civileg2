@@ -1233,7 +1233,10 @@ private fun SlabResultCard(res: CalculatorEngine.SlabResult) {
                 res.momentY.takeIf { it.isFinite() }?.let {
                     ResultItem(stringResource(R.string.slab_moment_my), if (res.longAsMinGoverns) stringResource(R.string.slab_asmin_governs) else if (it <= 0.0) "\u2014" else "${"%.1f".format(java.util.Locale.US, it)} kN.m")
                 }
-                ResultItem(stringResource(R.string.slab_punching_label), if (res.punchingSafe) stringResource(R.string.slab_punching_safe) else stringResource(R.string.slab_punching_unsafe))
+                // Only a verdict the engine wrote: a slab path with no punching check prints no punching row.
+                res.punchingSafe?.let {
+                    ResultItem(stringResource(R.string.slab_punching_label), if (it) stringResource(R.string.slab_punching_safe) else stringResource(R.string.slab_punching_unsafe))
+                }
             }
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {

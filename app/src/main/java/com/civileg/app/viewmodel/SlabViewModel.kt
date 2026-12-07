@@ -315,7 +315,8 @@ class SlabViewModel @Inject constructor(
                     "Main Reinforcement" to res.reinforcementMain.barString,
                     "Secondary Reinforcement" to res.reinforcementSecondary.barString,
                     "Min Thickness" to "${String.format("%.0f", res.minThickness)} mm",
-                    "Punching Safe" to if (res.punchingSafe) "PASS" else "FAIL",
+                    // No punching check on this result, no line in the report.
+                    *listOfNotNull(res.punchingSafe?.let { "Punching Safe" to if (it) "PASS" else "FAIL" }).toTypedArray(),
                     "Utilization" to com.civileg.app.utils.DesignNumberFormat.percent(res.utilizationRatio),
                     "Concrete Volume" to "${String.format("%.2f", res.concreteVolume)} m³",
                     "Steel Weight" to "${String.format("%.1f", res.steelWeight)} kg"

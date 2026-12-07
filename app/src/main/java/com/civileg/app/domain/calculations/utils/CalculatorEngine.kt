@@ -397,7 +397,12 @@ class CalculatorEngine @Inject constructor(
         /** Unit prices typed by the user (price per m3 of concrete, per kg of steel). Null = unpriced; cost is then 0.0. */
         val unitPriceConcrete: Double? = null, val unitPriceSteel: Double? = null,
         val momentX: Double = 0.0, val momentY: Double = 0.0, val totalLoad: Double = 0.0,
-        val punchingSafe: Boolean = true, val safetyChecks: List<DesignSafetyCheck> = emptyList(),
+        /**
+         * The punching verdict at the column, or NULL when this result carries no punching check: the solid, hollow
+         * block and SBC/ACI waffle paths compute no punching shear, and the waffle head check exists only where the
+         * rib design produced one. Null means the page prints no punching row; it never means the slab passed.
+         */
+        val punchingSafe: Boolean? = null, val safetyChecks: List<DesignSafetyCheck> = emptyList(),
         val minThickness: Double = 0.0,
         val utilizationRatio: Double = 0.0,
         val efficiencyScore: Double = 0.0,
