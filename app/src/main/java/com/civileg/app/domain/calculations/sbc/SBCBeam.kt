@@ -410,6 +410,12 @@ class SBCBeam : BeamDesign {
             // و150 mm. التطبيق يستخدم 100 mm مكان الـ150 (أشد)، ويطبّق حد 6db كلما وصل قطر السيخ.
             // من ينادي هذه الدالة بلا قطر لا يُخمَّن له الحد، فيبقى d/4 مع السقف بدل رقم مخترع.
             val seismicMaxSpacing = hoopSpacingLimit(effectiveDepth, smallestFlexuralBarDiaMm)
+            if (smallestFlexuralBarDiaMm <= 0.0) {
+                // 18.6.4.4(b) is six times the diameter of the smallest primary flexural bar. Without a diameter
+                // the term cannot be applied, and leaving it out widens the cap rather than tightening it, so
+                // the reader is told instead of being handed a limit that looks complete.
+                warnings.add("SBC 304-CR-18 18.6.4.4(b): the 6db term was not applied because no flexural bar diameter was supplied; the hoop cap used d/4 and the app's 100 mm in place of the clause's 150 mm")
+            }
             if (stirrupSpacing > seismicMaxSpacing) {
                 stirrupSpacing = seismicMaxSpacing
                 warnings.add("SBC 304-CR-18 18.6.4.4: تباعد الكانات خُفِّض لـ ${String.format("%.0f", seismicMaxSpacing)}mm (زلزالي)")
