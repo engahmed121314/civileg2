@@ -283,4 +283,19 @@ class SteelConnectionDesignTest {
         assertFalse("no borrowed edge minimum", r.warnings.any { it.contains("المسافة من الحافة") })
         assertFalse("no edge note", r.codeNotes.any { it.contains("الحافة") })
     }
+
+    @Test
+    fun sbcResultNamesTheRulesItDoesNotCheck() {
+        val r = boltedWithEdge(DesignCode.SBC, 20.0)
+        assertEquals("two named rules", 2, r.notChecked.size)
+        assertTrue("names the spacing rule", r.notChecked.any { it.contains("Maximum bolt spacing") })
+        assertTrue("names the edge rule", r.notChecked.any { it.contains("Minimum edge distance") })
+    }
+
+    @Test
+    fun ecpResultCarriesNoQualifier() {
+        val r = boltedWithEdge(DesignCode.ECP, 40.0)
+        // A code whose text is held has nothing to qualify: an empty list here would teach a reader to ignore it.
+        assertTrue("no qualifier on a held code", r.notChecked.isEmpty())
+    }
 }
