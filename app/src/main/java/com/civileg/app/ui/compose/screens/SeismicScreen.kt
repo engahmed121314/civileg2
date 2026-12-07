@@ -217,7 +217,7 @@ fun SeismicScreen(
                 ?: throw IllegalArgumentException("Total weight must be a positive number (kN) / الوزن الكلي رقم موجب (kN)")
 
             if (selectedCode == SeismicCodeOption.ASCE_7) {
-                throw IllegalArgumentException("This page applies SBC 301-CR-2018 seismic. Select SBC 301 to run the check.")
+                throw IllegalArgumentException("This page applies SBC 301 seismic. Select SBC 301 to run the check.")
             }
 
             if (selectedCode == SeismicCodeOption.SBC_301) {
@@ -287,7 +287,7 @@ fun SeismicScreen(
                         ),
                         period = period,
                         dampingRatio = 0.05,
-                        description = "ECP 201-2012 design spectrum Sd(T)"
+                        description = "ECP 201 design spectrum Sd(T)"
                     )
                 } else {
                     designer.getResponseSpectrum(
@@ -442,7 +442,7 @@ fun SeismicScreen(
 
             item {
                 AppText(
-                    "This page applies SBC 301-CR-2018 seismic.",
+                    "This page applies SBC 301 seismic.",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

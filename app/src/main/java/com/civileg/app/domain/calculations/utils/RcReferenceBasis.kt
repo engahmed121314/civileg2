@@ -5,9 +5,9 @@ package com.civileg.app.domain.calculations.utils
  * New editions are separate entries, never aliases over old formulas.
  */
 enum class RcReferenceBasis(val code: String, val edition: String, val verifiedPrimaryTitle: String) {
-    ECP_2025("ECP", "ECP 203-2025", "Egyptian Code for Design and Construction of Concrete Structures, 2025"),
-    ACI_METRIC_2014("ACI", "ACI 318M-14", "Building Code Requirements for Structural Concrete (ACI 318M-14) and Commentary (ACI 318RM-14)"),
-    SBC_CR_2018("SBC", "SBC 304-CR-2018", "Saudi Concrete Structures Code, SBC 304-CR-2018");
+    ECP_2025("ECP", "ECP 203", "Egyptian Code for Design and Construction of Concrete Structures, 2025"),
+    ACI_METRIC_2014("ACI", "ACI 318", "Building Code Requirements for Structural Concrete (ACI 318) and Commentary (ACI 318RM-14)"),
+    SBC_CR_2018("SBC", "SBC 304", "Saudi Concrete Structures Code, SBC 304");
 
     companion object {
         fun forCode(code: String): RcReferenceBasis = entries.single { it.code == code }

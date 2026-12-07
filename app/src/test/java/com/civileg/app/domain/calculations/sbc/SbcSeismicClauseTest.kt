@@ -43,7 +43,7 @@ class SbcSeismicClauseTest {
             designResult = design(provided = 200.0), slabThickness = 200.0, span = 5000.0
         )
         val text = (out.codeNotes + out.warnings).joinToString(" | ")
-        assertFalse("no ACI 318-11 §21 number may survive: $text", text.contains("21.5"))
+        assertFalse("no ACI 318 §21 number may survive: $text", text.contains("21.5"))
         assertFalse("no 'Section 21' cite may survive: $text", text.contains("Section 21"))
         assertTrue("the diaphragm minimum must name 18.12.7.1 with 24.4: $text",
             text.contains("18.12.7.1") && text.contains("24.4"))

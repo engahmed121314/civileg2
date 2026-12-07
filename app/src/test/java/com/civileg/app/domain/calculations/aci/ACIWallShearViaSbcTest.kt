@@ -14,10 +14,10 @@ class ACIWallShearViaSbcTest {
     fun rowCarriesLabelAndPasses() {
         val r = ACIShearWall().designWall(base)
         val row = r.safetyChecks.first { it.name.startsWith("Wall shear") }
-        assertTrue(row.name.contains("ACI 318-14 via SBC 304"))
+        assertTrue(row.name.contains("ACI 318 via SBC 304"))
         assertEquals(1130.16, row.limit, 0.05)
         assertTrue(row.isSafe)
-        assertTrue(r.codeNotes.contains("ACI 318-14 evaluated from SBC 304-CR-18 text"))
+        assertTrue(r.codeNotes.contains("ACI 318 evaluated from SBC 304 text"))
         assertNotEquals(ShearWallVerdict.PASS, r.verdict)
     }
 

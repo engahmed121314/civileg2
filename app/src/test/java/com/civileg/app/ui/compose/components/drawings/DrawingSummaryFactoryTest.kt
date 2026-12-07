@@ -52,7 +52,7 @@ class DrawingSummaryFactoryTest {
             codeAcceptanceComplete = false, warnings = listOf("Anchorage not verified")
         )
         val summary = beamDrawingSummary(result)
-        assertEquals("ACI318M-14", summary.designCodeLabel)
+        assertEquals("ACI 318", summary.designCodeLabel)
         assertFalse(summary.isSafe)
         assertFalse(summary.listedChecksFailed)
         assertFalse(summary.codeAcceptanceComplete)
@@ -108,7 +108,7 @@ class DrawingSummaryFactoryTest {
         val slabSummary = slabDrawingSummary(slab)
 
         assertTrue(footingSummary.isSafe)
-        assertEquals("ECP 203-2025 (partial: clauses on steps)", footingSummary.designCodeLabel)
+        assertEquals("ECP 203 (partial: clauses on steps)", footingSummary.designCodeLabel)
         assertEquals(0, footingSummary.failedCheckCount)
         assertTrue(slabSummary.isSafe)
         assertEquals(com.civileg.app.domain.entities.DesignCode.SBC.version, slabSummary.designCodeLabel)

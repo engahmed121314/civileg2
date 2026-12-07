@@ -98,7 +98,7 @@ internal object SBCCantileverSlab {
 
         val topLen = lMm - cover + embed
         val notes = buildList {
-            add("SBC 304-CR-2018 cantilever slab strip, 1 m wide, all values from the entered inputs")
+            add("SBC 304 cantilever slab strip, 1 m wide, all values from the entered inputs")
             add(ld.text)
             add("Mu- = wu l^2/2 = ${f(mu, 2)} kN.m/m, Vu at the face = wu l = ${f(vFace, 1)} kN/m, at d = ${f(vu, 1)} kN/m")
             add("Top bars: Ø${f(top.bar, 0)}@${f(top.spacing, 0)} mm, As,req ${f(top.asReq, 0)} mm2/m, d ${f(top.d, 1)} mm, phi ${f(top.phi, 3)}, net tensile strain ${f(top.epsT, 4)}; spacing at most ${f(maxSpacing, 0)} mm (7.7.2.3, Table 24.3.2)")

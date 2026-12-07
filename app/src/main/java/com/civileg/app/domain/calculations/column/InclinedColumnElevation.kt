@@ -304,7 +304,7 @@ object InclinedColumnElevation {
             projectTitle = "CIVIL ENGINEER PRO",
             elementTitle = "INCLINED COLUMN ELEVATION",
             memberMark = memberMark,
-            codeVersion = "ECP 203-2025",
+            codeVersion = "ECP 203",
             scaleText = "1:${scale.toInt()}"
         ).map { relayer(it, LAYER_TITLE) })
 

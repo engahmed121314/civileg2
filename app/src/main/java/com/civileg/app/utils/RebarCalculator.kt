@@ -388,7 +388,7 @@ object RebarCalculator {
                 if (code == DesignCode.SBC_304) {
                     aci.copy(
                         code = DesignCode.SBC_304,
-                        notes = aci.notes + "SBC 304-2018 adopts ACI 318 methodology with Saudi modifications (psi factors identical)"
+                        notes = aci.notes + "SBC 304 adopts ACI 318 methodology with Saudi modifications (psi factors identical)"
                     )
                 } else aci
             }

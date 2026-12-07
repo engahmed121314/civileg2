@@ -96,18 +96,18 @@ object CalculationValidator {
         val minRho = if (result.code == DesignCode.ECP) 0.8 else 1.0
         if (rho < minRho - 0.01) {
             if (result.code == DesignCode.SBC) warn(warnings,
-                "نسبة حديد التسليح ($rho%) أقل من الحد الأدنى (1%) في SBC 304-CR-2018 10.6.1.1",
-                "Reinforcement ratio ($rho%) is below the 1% minimum in SBC 304-CR-2018 10.6.1.1",
-                basis = "SBC 304-CR-2018 10.6.1.1")
+                "نسبة حديد التسليح ($rho%) أقل من الحد الأدنى (1%) في SBC 304 10.6.1.1",
+                "Reinforcement ratio ($rho%) is below the 1% minimum in SBC 304 10.6.1.1",
+                basis = "SBC 304 10.6.1.1")
             else warn(warnings,
                 "نسبة حديد التسليح ($rho%) أقل من الحد الأدنى الذي يطبّقه التطبيق ($minRho%)",
                 "Reinforcement ratio ($rho%) is below the minimum this app applies ($minRho%)")
         }
         if (rho > 8.0) {
             if (result.code == DesignCode.SBC) warn(errors,
-                "نسبة حديد التسليح ($rho%) تتجاوز الحد الأقصى (8%) في SBC 304-CR-2018 10.6.1.1",
-                "Reinforcement ratio ($rho%) exceeds the 8% maximum in SBC 304-CR-2018 10.6.1.1",
-                basis = "SBC 304-CR-2018 10.6.1.1")
+                "نسبة حديد التسليح ($rho%) تتجاوز الحد الأقصى (8%) في SBC 304 10.6.1.1",
+                "Reinforcement ratio ($rho%) exceeds the 8% maximum in SBC 304 10.6.1.1",
+                basis = "SBC 304 10.6.1.1")
             else warn(errors,
                 "نسبة حديد التسليح ($rho%) تتجاوز الحد الأقصى الذي يطبّقه التطبيق (8%)",
                 "Reinforcement ratio ($rho%) exceeds the maximum this app applies (8%)")

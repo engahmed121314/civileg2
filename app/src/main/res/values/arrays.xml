@@ -19,7 +19,7 @@
 
     <string-array name="design_codes">
         <item>Egyptian Code (ECP)</item>
-        <item>ACI 318-19</item>
+        <item>ACI 318</item>
         <item>Saudi Building Code (SBC)</item>
     </string-array>
 

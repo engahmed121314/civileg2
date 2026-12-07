@@ -530,7 +530,7 @@ class ColumnViewModel @Inject constructor(
                 fyMpa = snap.fy,
                 reviewNotes = listOf(
                     "REVIEW ONLY - NOT A FABRICATION DETAIL",
-                    "Bar values: SBC 304-CR-2018 Table 25.3.1 (foot hook 12 db), Table 25.3.2 (tie 135 deg hook), 25.5.5.1(a) (compression lap, greater of 0.071 fy db and 300 mm); ECP 203-2025 column detailing: printed (6-4-7)",
+                    "Bar values: SBC 304 Table 25.3.1 (foot hook 12 db), Table 25.3.2 (tie 135 deg hook), 25.5.5.1(a) (compression lap, greater of 0.071 fy db and 300 mm); ECP 203 column detailing: printed (6-4-7)",
                     "Cut lengths PRELIMINARY (foot hook plus clear height plus lap). Steel cost NOT ISSUED"
                 ),
                 // Warnings change how a reader uses the sheet; the code notes stay in the report.
@@ -641,10 +641,10 @@ class ColumnViewModel @Inject constructor(
                     "Design Code" to codeName,
                     "Load Combination" to snap.loadCombination.name,
                     "Load Combination Source" to when {
-                        snap.loadCombination == LoadCombination.DEAD_LIVE && snap.designCode == DesignCode.ECP -> "ECP 203-2025 Eq 3-1: U = 1.4 D + 1.6 L"
+                        snap.loadCombination == LoadCombination.DEAD_LIVE && snap.designCode == DesignCode.ECP -> "ECP 203 Eq 3-1: U = 1.4 D + 1.6 L"
                         snap.loadCombination == LoadCombination.DEAD_LIVE && snap.designCode == DesignCode.ACI -> "ACI 318 clause 5.3: U = 1.2 D + 1.6 L"
-                        snap.loadCombination == LoadCombination.DEAD_LIVE && snap.designCode == DesignCode.SBC -> "SBC 304-CR-2018 Table 5.3.1: U = 1.4 D + 1.7 L"
-                        snap.loadCombination == LoadCombination.DEAD_ONLY && snap.designCode == DesignCode.ECP -> "ECP 203-2025 Eq 3-1 with L = 0: U = 1.4 D"
+                        snap.loadCombination == LoadCombination.DEAD_LIVE && snap.designCode == DesignCode.SBC -> "SBC 304 Table 5.3.1: U = 1.4 D + 1.7 L"
+                        snap.loadCombination == LoadCombination.DEAD_ONLY && snap.designCode == DesignCode.ECP -> "ECP 203 Eq 3-1 with L = 0: U = 1.4 D"
                         else -> "Selected combination of the code: U = ${snap.gammaD} D + ${snap.gammaL} L"
                     }
                 )
@@ -656,14 +656,14 @@ class ColumnViewModel @Inject constructor(
                 } else {
                     val d = res.shearDesign
                     if (d == null) {
-                        "${String.format("%.1f", res.shearOnAxisKn)} kN - NOT DESIGNED: the stirrups are not checked against it (ECP 203/2025 4-2-2-1 with the axial compression factor of Eq [4-31])"
+                        "${String.format("%.1f", res.shearOnAxisKn)} kN - NOT DESIGNED: the stirrups are not checked against it (ECP 203 4-2-2-1 with the axial compression factor of Eq [4-31])"
                     } else {
                         val verdict = when (d.verdict) {
                             com.civileg.app.domain.calculations.column.EcpColumnShear.Verdict.CONCRETE_ALONE -> "concrete alone carries it, minimum ties of 4-2-2-1-6"
                             com.civileg.app.domain.calculations.column.EcpColumnShear.Verdict.REINFORCEMENT_REQUIRED -> "shear reinforcement required"
                             com.civileg.app.domain.calculations.column.EcpColumnShear.Verdict.SECTION_INADEQUATE -> "section inadequate for this shear (Eq [4-27])"
                         }
-                        "${String.format("%.1f", res.shearOnAxisKn)} kN - designed to ECP 203/2025 4-2-2-1: q_u = ${String.format("%.2f", d.qU)} N/mm\u00B2, q_cu = ${String.format("%.2f", d.qCu)} N/mm\u00B2 (Eq [4-30] with the axial factor \u03b4c = ${String.format("%.3f", d.deltaC)} of [4-31]), q_su = ${String.format("%.2f", d.qSu)} N/mm\u00B2, A_st/s = ${String.format("%.3f", d.requiredSteelPerSpacingMm2PerMm)} mm\u00B2/mm, $verdict"
+                        "${String.format("%.1f", res.shearOnAxisKn)} kN - designed to ECP 203 4-2-2-1: q_u = ${String.format("%.2f", d.qU)} N/mm\u00B2, q_cu = ${String.format("%.2f", d.qCu)} N/mm\u00B2 (Eq [4-30] with the axial factor \u03b4c = ${String.format("%.3f", d.deltaC)} of [4-31]), q_su = ${String.format("%.2f", d.qSu)} N/mm\u00B2, A_st/s = ${String.format("%.3f", d.requiredSteelPerSpacingMm2PerMm)} mm\u00B2/mm, $verdict"
                     }
                 }
                 val resultsMap = mutableMapOf(
@@ -700,7 +700,7 @@ class ColumnViewModel @Inject constructor(
                     resultsMap["Assessment status"] = "PRELIMINARY - NOT FULLY CHECKED: the moment capacity is not confirmed for this column; the moment capacity basis line gives the reason."
                 }
                 res.shearDesign?.let {
-                    resultsMap["Shear design basis"] = "ECP 203/2025 4-2-2-1 as written: q_u [4-24], q_umax [4-27], q_cu [4-30] raised by the axial factor \u03b4c of [4-31], q_su [4-33], A_st/s [4-34], \u03bc_min [4-40]. 4-2-2-1 is written for beams, and the two components of the section shear are combined on the section because the code is silent on an inclined column, not because it says so."
+                    resultsMap["Shear design basis"] = "ECP 203 4-2-2-1 as written: q_u [4-24], q_umax [4-27], q_cu [4-30] raised by the axial factor \u03b4c of [4-31], q_su [4-33], A_st/s [4-34], \u03bc_min [4-40]. 4-2-2-1 is written for beams, and the two components of the section shear are combined on the section because the code is silent on an inclined column, not because it says so."
                 }
                 res.detailing?.let { d ->
                     val basis = when (d.criticalBasis) {
@@ -717,7 +717,7 @@ class ColumnViewModel @Inject constructor(
                     resultsMap["Lap splices"] = if (d.lapSplicesPermitted) "permitted" else
                         "not permitted in an inclined column: full-length bars (project requirement, no clause number)"
                     resultsMap["Detailing basis"] =
-                        "ECP 203/2025 6-8-1-3 (w) and 6-8-2-2-6 (a), read on the page. Ho is taken along the member axis, " +
+                        "ECP 203 6-8-1-3 (w) and 6-8-2-2-6 (a), read on the page. Ho is taken along the member axis, " +
                         "${String.format("%.1f", res.axisLengthMm)} mm: 6-4-5-1 defines Ho between the restraining members of a vertical column, and the code does not define it for an inclined axis."
                 }
                 // The lap splice of the longitudinal bar, printed for every column: the length and the clause that

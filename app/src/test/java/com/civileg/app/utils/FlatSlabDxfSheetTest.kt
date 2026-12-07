@@ -29,7 +29,7 @@ class FlatSlabDxfSheetTest {
         val input = defaultInput()
         val res = CalculationFactory.getFlatSlabDesign(DesignCode.ECP).design(input)
         val dxf = DxfExporter().renderToString(
-            FlatSlabDxfSheet.typicalPanelSheet(input, res, "ECP 203-2025", "fcu = 30.0 MPa (cube)")
+            FlatSlabDxfSheet.typicalPanelSheet(input, res, "ECP 203", "fcu = 30.0 MPa (cube)")
         )
         assertTrue("DXF must be ASCII only", dxf.all { it.code < 128 })
         File("build/reports/tests/dxf").mkdirs()
@@ -72,7 +72,7 @@ class FlatSlabDxfSheetTest {
         val dxf = DxfExporter().renderToString(
             FlatSlabDxfSheet.typicalPanelSheet(
                 input, res.copy(isSafe = false, notAssessedReason = reason, notAssessedReasonEn = reason),
-                "ECP 203-2025", "fcu = 30.0 MPa (cube)"
+                "ECP 203", "fcu = 30.0 MPa (cube)"
             )
         )
         // The concrete line, verbatim: the verdict word, then what did not run in the clause's own words. The sheet
@@ -96,7 +96,7 @@ class FlatSlabDxfSheetTest {
         )
         assertTrue("the ECP schedule must issue rows", entries.isNotEmpty())
         val dxf = DxfExporter().renderToString(
-            FlatSlabDxfSheet.typicalPanelSheet(input, res, "ECP 203-2025", "fcu = 30.0 MPa (cube)", entries)
+            FlatSlabDxfSheet.typicalPanelSheet(input, res, "ECP 203", "fcu = 30.0 MPa (cube)", entries)
         )
         assertTrue("DXF must be ASCII only", dxf.all { it.code < 128 })
         val total = String.format(Locale.US, "%.2f", entries.sumOf { it.totalWeightKg })

@@ -50,8 +50,8 @@ class SolidSlabCodeDivergenceTest {
         val aci = twoWay(DesignCode.ACI)
         val sbc = twoWay(DesignCode.SBC)
         assertEquals(requiredSteel(sbc), requiredSteel(aci), 1e-9)
-        assertEquals("ACI 318-14 evaluated from SBC 304-CR-18 text", aci.suggestions.first())
-        assertTrue(sbc.suggestions.none { it.startsWith("ACI 318-14 evaluated") })
+        assertEquals("ACI 318 evaluated from SBC 304 text", aci.suggestions.first())
+        assertTrue(sbc.suggestions.none { it.startsWith("ACI 318 evaluated") })
     }
 
     @Test

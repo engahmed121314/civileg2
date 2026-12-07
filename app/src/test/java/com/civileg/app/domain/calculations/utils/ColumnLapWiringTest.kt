@@ -62,6 +62,6 @@ class ColumnLapWiringTest {
         )
         assertFalse("a compression lap is not reported for ECP", lap.assessed)
         assertEquals(0.0, lap.lengthMm, 0.0)
-        assertTrue(lap.notAssessedReason.contains("ECP 203-2025"))
+        assertTrue(lap.notAssessedReason.contains("ECP 203"))
     }
 }

@@ -67,7 +67,7 @@ internal object SBCTwoWaySlab {
         val simple = edge == EdgeCondition.SIMPLY_SUPPORTED
         val strips = mutableListOf<SBCSlabCommon.Strip>()
         val notes = mutableListOf<String>()
-        notes.add("SBC 304-CR-2018 two-way slab on line supports; every value comes from the entered inputs")
+        notes.add("SBC 304 two-way slab on line supports; every value comes from the entered inputs")
         notes.add(ld.text)
 
         val shortPos: SBCSlabCommon.Strip

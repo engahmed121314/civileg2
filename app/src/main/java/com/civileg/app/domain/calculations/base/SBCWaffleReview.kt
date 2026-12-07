@@ -7,8 +7,8 @@ import kotlin.math.min
 
 /** SBC 304-CR-18 printed pages, supplied text. No panel analysis or fabricated reinforcement. */
 object SBCWaffleReview {
-    const val SBC_LABEL = "SBC 304-CR-18"
-    const val ACI_LABEL = "ACI 318-14 evaluated from SBC 304-CR-18 text"
+    const val SBC_LABEL = "SBC 304"
+    const val ACI_LABEL = "ACI 318 evaluated from SBC 304 text"
 
     fun evaluate(slab: SlabType.Waffle, fcPrime: Double, fy: Double, aci: Boolean = false): WaffleCodeReview {
         InputGuard.positive("f'c (cylinder MPa)", fcPrime)
