@@ -37,8 +37,9 @@ class ECPBeamDeflectionFyTest {
     }
 
     @Test fun `continuous and cantilever rows`() {
-        // continuous 14: 5600 / 400 = 14 -> ratio 1.0 ; cantilever 5: 1800 / 360 = 5 -> ratio 1.0 (fy 420)
-        assertEquals(1.0, check(5.6, 400.0, 420.0, SupportCondition.CONTINUOUS).ratio, 1e-9)
+        // joists row as printed: one side continuous 14, both sides continuous 16, cantilever 5 (fy 420)
+        assertEquals(1.0, check(5.6, 400.0, 420.0, SupportCondition.ONE_END_CONTINUOUS).ratio, 1e-9)
+        assertEquals(1.0, check(6.0, 375.0, 420.0, SupportCondition.CONTINUOUS).ratio, 1e-9)
         assertEquals(1.0, check(1.8, 360.0, 420.0, SupportCondition.CANTILEVER).ratio, 1e-9)
     }
 
