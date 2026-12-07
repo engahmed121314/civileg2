@@ -869,21 +869,25 @@ class CorrectedEquationsTest {
     // =====================================================================
 
     @Test
-    fun ecpBeamShearDesignVc() {
+    fun ecpBeamShearDesignVcFromTheLiveEngine() {
         // ECP 203-2025 Eq 4-29: qcu = 0.16√(fcu/γc) = 0.16 × 4.0825 = 0.6532 MPa (the old 0.24 was the 2018 value)
+        // The beam page reaches this through CalculationFactory into ECPBeam.calculateShearReinforcement
+        // (CalculatorEngine:2065-2082), so the test takes that route rather than a parallel call.
 
         val fcu = 25.0
         val gammaC = 1.5
+        val width = 300.0
+        val d = 500.0
         val expectedVc = 0.16 * sqrt(fcu / gammaC) // = 0.6532 MPa
 
-        // We can verify indirectly via BeamDesignEnginePart2.designShear
-        val result = BeamDesignEnginePart2.designShear(
-            b = 300.0, d = 500.0, vu = 100.0,
-            fcu = fcu, fy = 360.0,
-            code = DesignCode.ECP, span = 6.0
+        val engine = CalculationFactory.getBeamDesign(DesignCode.ECP)
+        val result = engine.calculateShearReinforcement(
+            fcu = fcu, fy = 360.0, width = width, effectiveDepth = d,
+            designShear = 100.0, axialLoad = 0.0, loadCombination = LoadCombination.DEAD_LIVE
         )
+        val vcMpa = result.concreteShearCapacity * 1000.0 / (width * d)
 
-        assertEquals("ECP qcu = 0.16√(fcu/γc)", expectedVc, result.vc, 0.001)
+        assertEquals("ECP qcu = 0.16√(fcu/γc)", expectedVc, vcMpa, 0.001)
     }
 
     // =====================================================================
