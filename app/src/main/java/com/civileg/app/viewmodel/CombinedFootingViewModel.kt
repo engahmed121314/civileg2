@@ -231,7 +231,7 @@ class CombinedFootingViewModel @Inject constructor(
                         "Concrete Volume" to "${"%.2f".format(ecpRes.concreteVolume)} m³",
                         "Steel Weight" to "${"%.1f".format(ecpRes.steelWeight)} kg - ${com.civileg.app.domain.calculations.base.CombinedFootingSteelBasis.NOTE}",
                         "Is Safe" to if (ecpRes.isSafe) "YES" else "NO"
-                    ) + (if (ecpRes.assessmentIncomplete.isNotEmpty()) mapOf("Not assessed" to ecpRes.assessmentIncomplete.joinToString("; ")) else emptyMap())
+                    ) + (if (ecpRes.assessmentIncomplete.isNotEmpty()) mapOf("Checks that did not run" to ecpRes.assessmentIncomplete.joinToString("; ")) else emptyMap())
                 } else {
                     val fr = footingRes!!
                     mutableMapOf(
@@ -241,14 +241,16 @@ class CombinedFootingViewModel @Inject constructor(
                         "Max Soil Pressure" to "${"%.1f".format(fr.maxSoilPressure)} kPa",
                         "Is Safe" to if (fr.isSafe) "YES" else "NO",
                         "Punching Col1" to when {
-                            !fr.punchingShearCheck.assessed -> "NOT ASSESSED"
+                            // The row states which check did not run and why, in the engine's own words.
+                            !fr.punchingShearCheck.assessed -> fr.punchingShearCheck.notAssessedReason
+                                ?: "This column's punching section could not be formed for this geometry; the engine states the reason in its warnings"
                             fr.punchingShearCheck.isSafe -> "PASS"
                             else -> "FAIL"
                         },
                         "Punching Utilization" to "${"%.2f".format(fr.punchingShearCheck.utilizationRatio)}"
                     ).also { map ->
                         if (fr.assessmentIncomplete.isNotEmpty()) {
-                            map["Not assessed"] = fr.assessmentIncomplete.joinToString("; ")
+                            map["Checks that did not run"] = fr.assessmentIncomplete.joinToString("; ")
                         }
                         if (fr.warnings.isNotEmpty()) {
                             map["Warnings"] = fr.warnings.joinToString("; ")
@@ -269,8 +271,8 @@ class CombinedFootingViewModel @Inject constructor(
                     )
                 } else {
                     val fr = footingRes
-                    // An unassessed punching check is not a safety-check row (neither PASS nor FAIL); it is reported through
-                    // "Not assessed" in the results and the preliminary status of the export.
+                    // A punching check that could not be formed is not a safety-check row (neither PASS nor FAIL); its reason is
+                    // stated in the results and drives the preliminary status of the export.
                     if (fr != null && fr.punchingShearCheck.assessed) {
                         listOf(
                             GenericSafetyCheck("Punching Shear", fr.punchingShearCheck.appliedShear,

@@ -2633,7 +2633,7 @@
     <string name="column_seismic_confinement_title">Seismic Confinement</string>
     <string name="column_seismic_confinement_sub">Enable special detailing for earthquake zones</string>
     <string name="column_slenderness_title">Slenderness (ECP 203-2025 6-4-5)</string>
-    <string name="column_slenderness_required">Required: without these two choices the slenderness row is not assessed; the rest of the design still runs</string>
+    <string name="column_slenderness_required">Required: without these two choices the slenderness check does not run; the rest of the design still runs</string>
     <string name="column_bracing">Frame bracing</string>
     <string name="column_bracing_braced">Braced</string>
     <string name="column_bracing_unbraced">Unbraced</string>
@@ -2642,8 +2642,8 @@
     <string name="column_end_fixed_pinned">Fixed - Pinned</string>
     <string name="column_end_pinned_pinned">Pinned - Pinned</string>
     <string name="column_slenderness_alpha_note">alpha from Eq 6-35: 1 at a fixed end, 10 at a pinned end. The effective length comes from Eq 6-33 / 6-34 in EcpColumnRules.</string>
-    <string name="column_slenderness_not_assessed">Not assessed</string>
-    <string name="column_slenderness_missing_prefix">Not assessed: </string>
+    <string name="column_slenderness_not_assessed">The slenderness check did not run for this column.</string>
+    <string name="column_slenderness_missing_prefix">Slenderness check did not run: </string>
     <string name="column_slenderness_missing_suffix"> not entered.</string>
     <string name="column_slenderness_missing_join"> and </string>
     <string name="column_slenderness_missing_bracing">bracing (braced / unbraced)</string>
@@ -2915,8 +2915,8 @@
     <string name="stp_safety" formatted="false">Safety Checks</string>
     <string name="stp_flex_shear_crack" formatted="false">Flexure · shear · crack width</string>
     <string name="stp_punch_note" formatted="false">Applicability, load model and critical perimeter unverified; no verdict</string>
-    <string name="stp_not_assessed_lc" formatted="false">Not computed</string>
-    <string name="stp_not_assessed" formatted="false">Not computed</string>
+    <string name="stp_not_assessed_lc" formatted="false">this step did not run</string>
+    <string name="stp_not_assessed" formatted="false">this step did not run</string>
     <string name="stp_t_min" formatted="false">t ≥ tmin (code crack/serviceability)</string>
     <string name="stp_at_depth" formatted="false">at water depth</string>
     <string name="stp_checks_passed" formatted="false">checks passed</string>

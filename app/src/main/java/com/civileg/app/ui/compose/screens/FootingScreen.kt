@@ -604,7 +604,7 @@ fun FootingScreen(
                             rows = res.safetyChecks.map { it.cardRow() },
                             // The combined footing repeats each column's punching reason in assessmentIncomplete with a "Column 1:"
                             // tag. That reason is already on the Punching Shear row, so the tagged copy is not printed twice; a
-                            // result-level reason no check carries (the ECP rigid-footing condition, 6-7-3-2) stays.
+                            // result-level reason no check carries (the ECP rigid-footing condition, 6-7-5-2) stays.
                             notes = res.assessmentIncomplete.orEmpty().filterNot { note ->
                                 val body = note.substringAfter(": ", note)
                                 res.safetyChecks.any { it.notAssessed && body == it.reason.orEmpty() && body.isNotBlank() }
