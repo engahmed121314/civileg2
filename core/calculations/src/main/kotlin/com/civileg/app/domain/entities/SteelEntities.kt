@@ -610,6 +610,31 @@ enum class SteelMemberType : Parcelable {
     COLUMN, BEAM, BRACING, TRUSS_MEMBER, GIRDERS
 }
 
+/**
+ * Hole type, which AISC 360-10 §J3.8 (printed page 16.1-126) makes part of the slip-critical resistance factor:
+ * standard and short-slotted perpendicular phi = 1.00, oversized and short-slotted parallel phi = 0.85,
+ * long-slotted phi = 0.70.
+ */
+enum class BoltHoleType(val labelEn: String) {
+    STANDARD("Standard hole"),
+    OVERSIZED("Oversized hole"),
+    SHORT_SLOT_PERPENDICULAR("Short-slotted hole, perpendicular to the load"),
+    SHORT_SLOT_PARALLEL("Short-slotted hole, parallel to the load"),
+    LONG_SLOT("Long-slotted hole")
+}
+
+/**
+ * Filler condition between the connected parts. AISC 360-10 §J3.8 (printed page 16.1-126) puts h_f in Eq. (J3-4):
+ * 1.0 where there are no fillers or where bolts have been added to distribute the load in the filler, 1.0 for one
+ * filler between the connected parts, 0.85 for two or more fillers between the connected parts.
+ */
+enum class FillerCondition(val labelEn: String, val hf: Double) {
+    NONE("No fillers", 1.0),
+    ONE_FILLER("One filler between the connected parts", 1.0),
+    TWO_OR_MORE_FILLERS("Two or more fillers between the connected parts", 0.85),
+    BOLTS_DISTRIBUTE_LOAD("Bolts added to distribute the load in the filler", 1.0)
+}
+
 @Parcelize
 data class ConnectionDesignResult(
     val connectionType: ConnectionType,
@@ -626,7 +651,12 @@ data class ConnectionDesignResult(
     // ECP 205 LRFD Table 9.6: the weld leg is below the minimum for the thicker part joined, so a weld
     // that small is not a permitted weld and no capacity is printed for it. 0 when the size is admissible.
     val requiredMinWeldSizeMm: Double = 0.0,
-    val weldSizeBelowMinimum: Boolean = false
+    val weldSizeBelowMinimum: Boolean = false,
+    /**
+     * Arrangement rules this result does not check, each named. A pass with a non-empty list did not check them,
+     * and the surface that prints the pass prints the list under it.
+     */
+    val notChecked: List<String> = emptyList()
 ) : Parcelable
 
 @Parcelize

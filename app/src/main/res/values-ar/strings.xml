@@ -3844,4 +3844,8 @@
     <string name="beam_stirrup_branches">%1$d فرع</string>
     <string name="steel_anchor_bolt_dia">قطر البرغي (mm)</string>
     <string name="steel_anchor_hole_dia">قطر الخرم (mm)</string>
+    <string name="steel_not_checked">غير مفحوص بالكود المختار</string>
+    <string name="steel_design_refused">التصميم مرفوض</string>
+    <string name="steel_hole_type">نوع الثقب</string>
+    <string name="steel_fillers">الحشوات بين الأجزاء المتصلة</string>
 </resources>

@@ -1595,8 +1595,10 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
 
     var boltDiameter by remember { mutableStateOf("20") }
     var numBolts by remember { mutableStateOf("4") }
-    var boltSpacing by remember { mutableStateOf("75") }
-    var edgeDistance by remember { mutableStateOf("40") }
+    // Empty on purpose: a prefilled spacing is a number the engineer never entered.
+    var boltSpacing by remember { mutableStateOf("") }
+    // Empty on purpose: a prefilled end distance is a number the engineer never entered.
+    var edgeDistance by remember { mutableStateOf("") }
     var appliedShear by remember { mutableStateOf("100") }
     var appliedTension by remember { mutableStateOf("0") }
     var expandedBoltGrade by remember { mutableStateOf(false) }
@@ -1617,6 +1619,12 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
     var expandedJoint by remember { mutableStateOf(false) }
     var fuPlate by remember { mutableStateOf("400") }
     var frictionClass by remember { mutableStateOf("CLASS_A") }
+    // AISC 360-10 §J3.8: the hole type selects the slip resistance factor. Shown, so the choice is visible.
+    var holeType by remember { mutableStateOf(BoltHoleType.STANDARD) }
+    var holeTypeExpanded by remember { mutableStateOf(false) }
+    // AISC 360-10 Eq. (J3-4): h_f depends on the fillers between the connected parts. Visible, so the choice is seen.
+    var fillers by remember { mutableStateOf(FillerCondition.NONE) }
+    var fillersExpanded by remember { mutableStateOf(false) }
     var frictionClassExpanded by remember { mutableStateOf(false) }
     var isDoubleShear by remember { mutableStateOf(false) }
 
@@ -1703,12 +1711,11 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                                         textStyle = MaterialTheme.typography.bodySmall
                                     )
                                     ExposedDropdownMenu(expanded = frictionClassExpanded, onDismissRequest = { frictionClassExpanded = false }) {
-                                        listOf("CLASS_A", "CLASS_B", "CLASS_C").forEach { cls ->
+                                        listOf("CLASS_A", "CLASS_B").forEach { cls ->
                                             DropdownMenuItem(
                                                 text = { AppText(when (cls) {
                                                     "CLASS_A" -> "الفئة أ (سطح نظيف)"
                                                     "CLASS_B" -> "الفئة ب (رملي / منزوع الصدأ)"
-                                                    "CLASS_C" -> "الفئة ج (مجلفن)"
                                                     else -> cls
                                                 }) },
                                                 onClick = { frictionClass = cls; frictionClassExpanded = false }
@@ -1717,6 +1724,80 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                                     }
                                 }
                             }
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                AppText(stringResource(R.string.steel_fillers), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small)
+                                ExposedDropdownMenuBox(
+                                    expanded = fillersExpanded,
+                                    onExpandedChange = { fillersExpanded = !fillersExpanded }
+                                ) {
+                                    OutlinedTextField(
+                                        value = when (fillers) {
+                                            FillerCondition.NONE -> "لا حشوات"
+                                            FillerCondition.ONE_FILLER -> "حشوة واحدة بين الأجزاء"
+                                            FillerCondition.TWO_OR_MORE_FILLERS -> "حشوتان أو أكثر بين الأجزاء"
+                                            FillerCondition.BOLTS_DISTRIBUTE_LOAD -> "مسامير موزعة للحمل داخل الحشوة"
+                                        },
+                                        onValueChange = {},
+                                        readOnly = true,
+                                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = fillersExpanded) },
+                                        modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable, true),
+                                        shape = RoundedCornerShape(12.dp),
+                                        textStyle = MaterialTheme.typography.bodySmall
+                                    )
+                                    ExposedDropdownMenu(expanded = fillersExpanded, onDismissRequest = { fillersExpanded = false }) {
+                                        FillerCondition.entries.forEach { fc ->
+                                            DropdownMenuItem(
+                                                text = { AppText(when (fc) {
+                                                    FillerCondition.NONE -> "لا حشوات"
+                                                    FillerCondition.ONE_FILLER -> "حشوة واحدة بين الأجزاء"
+                                                    FillerCondition.TWO_OR_MORE_FILLERS -> "حشوتان أو أكثر بين الأجزاء"
+                                                    FillerCondition.BOLTS_DISTRIBUTE_LOAD -> "مسامير موزعة للحمل داخل الحشوة"
+                                                }) },
+                                                onClick = { fillers = fc; fillersExpanded = false }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                AppText(stringResource(R.string.steel_hole_type), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small)
+                                ExposedDropdownMenuBox(
+                                    expanded = holeTypeExpanded,
+                                    onExpandedChange = { holeTypeExpanded = !holeTypeExpanded }
+                                ) {
+                                    OutlinedTextField(
+                                        value = when (holeType) {
+                                            BoltHoleType.STANDARD -> "ثقب قياسي"
+                                            BoltHoleType.OVERSIZED -> "ثقب موسّع"
+                                            BoltHoleType.SHORT_SLOT_PERPENDICULAR -> "فتحة قصيرة عمودية على الحمل"
+                                            BoltHoleType.SHORT_SLOT_PARALLEL -> "فتحة قصيرة موازية للحمل"
+                                            BoltHoleType.LONG_SLOT -> "فتحة طويلة"
+                                        },
+                                        onValueChange = {},
+                                        readOnly = true,
+                                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = holeTypeExpanded) },
+                                        modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable, true),
+                                        shape = RoundedCornerShape(12.dp),
+                                        textStyle = MaterialTheme.typography.bodySmall
+                                    )
+                                    ExposedDropdownMenu(expanded = holeTypeExpanded, onDismissRequest = { holeTypeExpanded = false }) {
+                                        BoltHoleType.entries.forEach { ht ->
+                                            DropdownMenuItem(
+                                                text = { AppText(when (ht) {
+                                                    BoltHoleType.STANDARD -> "ثقب قياسي"
+                                                    BoltHoleType.OVERSIZED -> "ثقب موسّع"
+                                                    BoltHoleType.SHORT_SLOT_PERPENDICULAR -> "فتحة قصيرة عمودية على الحمل"
+                                                    BoltHoleType.SHORT_SLOT_PARALLEL -> "فتحة قصيرة موازية للحمل"
+                                                    BoltHoleType.LONG_SLOT -> "فتحة طويلة"
+                                                }) },
+                                                onClick = { holeType = ht; holeTypeExpanded = false }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
                             Row(
                                 modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = isDoubleShear, role = Role.Switch, onValueChange = { isDoubleShear = it }),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1928,6 +2009,7 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                             numberOfBolts = numBolts.trim().toInt(),
                             boltPattern = selectedPattern,
                             boltConnectionType = connType,
+                            code = selectedCode,
                             appliedShear = appliedShear.trim().replace(',', '.').toDouble(),
                             appliedTension = if (connectionType != 0) appliedTension.trim().replace(',', '.').toDouble() else 0.0,
                             plateThickness = plateThickness.trim().replace(',', '.').toDouble(),
@@ -1935,6 +2017,8 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                             isDoubleShear = isDoubleShear,
                             edgeDistance = edgeDistance.toDoubleOrNull(),
                             spacing = boltSpacing.toDoubleOrNull(),
+                            holeType = holeType,
+                            fillers = fillers,
                             frictionClass = frictionClass,
                             checkBlockShear = true
                         )
@@ -1985,9 +2069,35 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.2f))) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         AppText(stringResource(R.string.steel_bolted_results), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.tertiary)
+                        if (res.refusal != null) {
+                            // No end distance means no bearing capacity: the reason prints alone, with no capacity
+                            // and no verdict beside it.
+                            AppText(stringResource(R.string.steel_design_refused), fontWeight = FontWeight.Bold, color = Color.Red)
+                            AppTextBlock(res.refusal, fontSize = AppFontSize.Caption, color = Color.Red)
+                        } else {
                         ResultRow(stringResource(R.string.steel_total_capacity), "${String.format("%.1f", res.controllingCapacity)} kN")
                         ResultRow(stringResource(R.string.steel_utilization_ratio), "${(res.utilizationRatio * 100).toInt()}%")
                         AppText(if (res.isSafe) stringResource(R.string.steel_status_safe) else stringResource(R.string.steel_status_unsafe), fontWeight = FontWeight.Bold, color = if (res.isSafe) Color(0xFFEF6C00) else Color.Red)
+
+                        // A code whose steel text is not held leaves named arrangement rules unchecked. They print
+                        // under the verdict, in their own list, so a pass never reads as a checked arrangement.
+                        if (res.notChecked.isNotEmpty()) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            AppText(
+                                stringResource(R.string.steel_not_checked),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = AppFontSize.Small,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            res.notChecked.forEach { item ->
+                                AppTextBlock(
+                                    item,
+                                    fontSize = AppFontSize.Caption,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(top = 2.dp)
+                                )
+                            }
+                        }
 
                         // Detailed individual checks
                         Spacer(modifier = Modifier.height(8.dp))
@@ -2039,6 +2149,8 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                             onClick = {
                                 viewModel.exportBoltToPdf(
                                     context = context,
+                                    holeType = "${res.holeType.labelEn} (φ = ${SteelConnectionDesign.slipResistanceFactor(res.holeType)})",
+                                    fillerCondition = "${res.fillers.labelEn} (h_f = ${res.fillers.hf})",
                                     dia = res.boltDiameter,
                                     grade = res.boltGrade,
                                     count = res.numberOfBolts,
@@ -2053,6 +2165,7 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                             containerOverride = MaterialTheme.colorScheme.tertiary,
                             contentOverride = onColorFor(MaterialTheme.colorScheme.tertiary)
                         )
+                        }
                     }
                 }
             }

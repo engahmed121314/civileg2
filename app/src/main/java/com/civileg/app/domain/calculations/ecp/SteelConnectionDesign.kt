@@ -47,7 +47,17 @@ data class BoltDesignResult(
     val gaugeDistance: Double,        // المسافة عرضية بين صفوف المسامير (مم)
     val blockShearCheck: BlockShearResult?, // نتيجة فحص القص الكتلي
     val warnings: List<String>,       // تحذيرات التصميم
-    val codeNotes: List<String>       // ملاحظات الكود
+    val codeNotes: List<String>,      // ملاحظات الكود
+    /** ما لم يفحصه هذا النتيجة لأن نص الكود المختار غير متاح: بند مسمى لكل قاعدة، ويُطبع تحت الحكم لا بدلاً منه. */
+    val notChecked: List<String> = emptyList(),
+    /**
+     * سبب رفض التصميم، أو null إذا حُسبت النتيجة. الرفض يعني أنه لم تُحسب أي مقاومة ولا يُطبع حكم بجانبه.
+     */
+    val refusal: String? = null,
+    /** نوع الثقب الذي استُخدم في معامل مقاومة الانزلاق، ليُطبع في التقرير. */
+    val holeType: BoltHoleType = BoltHoleType.STANDARD,
+    /** شرط الحشوات الذي استُخدم في h_f، ليُطبع في التقرير. */
+    val fillers: FillerCondition = FillerCondition.NONE
 )
 
 /**
@@ -96,7 +106,12 @@ class SteelConnectionDesign {
         // معامل المقاومة للوصلة المساميرية (تحمل / قص / شد) - AISC 360-J3 و ECP 205-5
         private const val PHI_BEARING_CONNECTION = 0.75
         // معامل المقاومة للوصلة الانزلاقية عند أحمال الخدمة - AISC 360-J3.8
-        private const val PHI_SLIP_CRITICAL = 1.0
+        // AISC 360-10 §J3.8 (printed 16.1-126): the resistance factor for slip depends on the hole.
+        fun slipResistanceFactor(holeType: BoltHoleType): Double = when (holeType) {
+            BoltHoleType.STANDARD, BoltHoleType.SHORT_SLOT_PERPENDICULAR -> 1.00
+            BoltHoleType.OVERSIZED, BoltHoleType.SHORT_SLOT_PARALLEL -> 0.85
+            BoltHoleType.LONG_SLOT -> 0.70
+        }
         // معامل المقاومة للقص الكتلي - AISC 360-J4
         private const val PHI_BLOCK_SHEAR = 0.75
         // معامل المقاومة لللحام التفريغي - AISC 360-J2 (لحام ECP في designEcpWeldedConnection)
@@ -105,12 +120,13 @@ class SteelConnectionDesign {
         // (معامل الاحتكاك μ مضروب في معامل الثبات Du)
         private const val DU_SLIP_FACTOR = 1.13  // Du = 1.13 for standard holes
 
-        // ===================== جدول معاملات الاحتكاك للوصلات الانزلاقية =====================
-        // حسب AISC 360 الجدول J3.8 - معامل الاحتكاك (μ)
+        // ===================== معاملات الاحتكاك للوصلات الانزلاقية =====================
+        // AISC 360-10 §J3.8, printed page 16.1-126: the coefficients are printed in the provision text, which
+        // states Class A and Class B only. Class A 0.30, Class B 0.50. A class the provision does not state has
+        // no coefficient here: calculateSlipCriticalCapacity returns null and the design refuses.
         private val FRICTION_COEFFICIENTS = mapOf(
-            "CLASS_A" to 0.35,   // سطح فولاذي نظيف (طريقة الشد بالزيت)
-            "CLASS_B" to 0.50,   // سطح فولاذي منزوع الصدأ (طريقة الشد بالرمل)
-            "CLASS_C" to 0.40    // سطح فولاذي مُعالج بالجلفنة
+            "CLASS_A" to 0.30,   // سطح فولاذي نظيف (mill scale / Class A coatings)
+            "CLASS_B" to 0.50    // سطح فولاذي منزوع الصدأ بالرمل (blast-cleaned)
         )
 
         // ===================== جدول أقطار المسامير القياسية (مم) =====================
@@ -131,11 +147,10 @@ class SteelConnectionDesign {
         )
 
         // ===================== جدول المسافات الدنيا من الحافة (مم) =====================
-        // حسب AISC 360 الجدول J3.4 و ECP 205 جدول (5.1)
+        // AISC 360-16 Table J3.4M, the AISC path only. The ECP path takes 1.5d from ECP 205 LRFD 8.4.3
+        // (printed 8-6) and the SBC path takes no minimum, because its steel text is not held.
+        // See minEdgeDistanceFor. The ECP text is held now, so the old note that it was not has gone.
         // القيمة: المسافة الدنيا من حافة القطاع لمركز المسمار
-        // C-72: AISC 360-16 Table J3.4M, adopted basis
-        // (ECP 205 text not available). Values below were unsourced and too large
-        // (e.g. 16→28 vs 22, 30→47 vs 38).
         private val MIN_EDGE_DISTANCE = mapOf(
             16.0 to 22.0,
             20.0 to 26.0,
@@ -266,6 +281,38 @@ class SteelConnectionDesign {
         // حساب تقريبي لأقطار غير مدرجة في J3.4M: 1.25 × قطر المسمار (قاعدة الجدول
         // للأقطار فوق 36مم، مطبّقة بأساس تبنٍّ) ولا تقل عن 19 مم
         return max(1.25 * boltDiameter, 19.0)
+    }
+
+    /**
+     * حد أقصى للمسافة بين المسامير، بحسب الكود المختار. null يعني أن نص الكود غير متاح:
+     * لا يُطبَّق حد ولا يُطبع شيء عنه، لأن حداً مستعاراً من كود آخر ليس فحصاً في هذا الكود.
+     *
+     * ECP 205 LRFD 8.4.6 (صفحة مطبوعة 8-6): في أعضاء الضغط لا تزيد المسافة بين المسامير في كل صف
+     * وبين الصفوف عن الأصغر من 14t أو 200 مم، و 8.4.7 يضاعفها للصفوف الداخلية في أعضاء الشد فقط.
+     * AISC 360-10 J3 البند 5(a): للأعضاء المدهونة أو غير المعرضة للتآكل، لا تزيد المسافة عن
+     * الأصغر من 24t أو 305 مم.
+     */
+    private data class EdgeLimit(val min: Double, val clause: String)
+
+    /**
+     * الحد الأدنى للمسافة من الحافة، بحسب الكود المختار. null يعني أن نص الكود غير متاح.
+     *
+     * ECP 205 LRFD 8.4.3 (صفحة مطبوعة 8-6): المسافة من مركز المسمار إلى الحافة المجاورة، مقاسة عمودية
+     * على اتجاه نقل القوة، لا تقل عن 1.5d.
+     * AISC 360-10 J3 البند 4: لا تقل عن القيمة من الجدول J3.4M.
+     */
+    private fun minEdgeDistanceFor(code: DesignCode, boltDiameter: Double): EdgeLimit? = when (code) {
+        DesignCode.ECP -> EdgeLimit(1.5 * boltDiameter, "ECP 205 LRFD 8.4.3")
+        DesignCode.ACI -> EdgeLimit(getMinEdgeDistance(boltDiameter), "AISC 360-10 Table J3.4M")
+        DesignCode.SBC -> null
+    }
+
+    private data class SpacingLimit(val limit: Double, val clause: String)
+
+    private fun maxBoltSpacing(code: DesignCode, plateThickness: Double): SpacingLimit? = when (code) {
+        DesignCode.ECP -> SpacingLimit(min(14.0 * plateThickness, 200.0), "ECP 205 LRFD 8.4.6")
+        DesignCode.ACI -> SpacingLimit(min(24.0 * plateThickness, 305.0), "AISC 360-10 J3 (5a)")
+        DesignCode.SBC -> null
     }
 
     /**
@@ -515,7 +562,7 @@ class SteelConnectionDesign {
      *   φRn = φ × μ × Du × Ns × Tb
      *
      * حيث:
-     *   φ = 1.0 (لأحمال الخدمة) أو 0.85 (لأحمال.factor)
+     *   φ حسب نوع الثقب - AISC 360-10 §J3.8: 1.00 قياسي، 0.85 موسّع/فتحة قصيرة موازية، 0.70 فتحة طويلة
      *   μ = معامل الاحتكاك (0.35 للسطح A، 0.50 للسطح B، 0.40 للسطح C)
      *   Du = 1.13 (معامل ثبات قوة الشد المسبق)
      *   Ns = عدد أسطح القص (1 للقص البسيط، 2 للقص المزدوج)
@@ -525,27 +572,32 @@ class SteelConnectionDesign {
      * @param boltDiameter قطر المسمار (مم)
      * @param frictionClass فئة سطح الاحتكاك ("CLASS_A" أو "CLASS_B" أو "CLASS_C")
      * @param numberOfShearPlanes عدد أسطح القص (1 أو 2)
-     * @return مقاومة الوصلة الانزلاقية لكل مسمار (كيلونيوتن)
+     * @return مقاومة الوصلة الانزلاقية لكل مسمار (كيلونيوتن)، أو null إذا كانت فئة السطح غير معروفة
      */
     fun calculateSlipCriticalCapacity(
         boltGrade: BoltGrade,
         boltDiameter: Double,
         frictionClass: String = "CLASS_A",
-        numberOfShearPlanes: Int = 1
-    ): Double {
+        numberOfShearPlanes: Int = 1,
+        holeType: BoltHoleType = BoltHoleType.STANDARD,
+        fillers: FillerCondition = FillerCondition.NONE
+    ): Double? {
         // ── InputGuard (ADR-010) — ECP 205 ──
         InputGuard.notNull("boltGrade", boltGrade)
         InputGuard.positive("boltDiameter", boltDiameter)
 
         // معامل الاحتكاك من الجدول - AISC Table J3.8
-        val mu = FRICTION_COEFFICIENTS[frictionClass] ?: 0.35
+        // فئة سطح لا يعرفها الكود: لا معامل مُخترع. النداء يُرفض ويسمّي الفئة.
+        val mu = FRICTION_COEFFICIENTS[frictionClass] ?: return null
 
         // قوة الشد المسبق Tb
         val tb = getBoltPretension(boltGrade, boltDiameter)
 
         // حساب مقاومة الوصلة الانزلاقية - AISC J3.8
         // φRn = φ × μ × Du × Ns × Tb
-        val rn = PHI_SLIP_CRITICAL * mu * DU_SLIP_FACTOR * numberOfShearPlanes * tb
+        // AISC 360-10 Eq. (J3-4): Rn = Du · hf · μ · Tb · ns. hf was missing, so a two-filler connection was
+        // designed at 1.0 by omission.
+        val rn = slipResistanceFactor(holeType) * fillers.hf * mu * DU_SLIP_FACTOR * numberOfShearPlanes * tb
 
         return rn
     }
@@ -630,8 +682,8 @@ class SteelConnectionDesign {
      * @param plateThickness سماكة الجزء المتصل (مم) - للتحقق من التحمل
      * @param fuPlate مقاومة الشد القصوى للوحة المتصلة (MPa)
      * @param isDoubleShear هل القص مزدوج؟ - الافتراضي: لا
-     * @param edgeDistance المسافة من الحافة (مم) - الافتراضي: الحد الأدنى
-     * @param spacing المسافة بين المسامير (مم) - الافتراضي: الحد الأدنى
+     * @param edgeDistance المسافة من الحافة لمركز المسمار (مم) - مطلوبة: لا قيمة افتراضية، والتصميم يرفض إذا كانت فارغة
+     * @param spacing المسافة بين المسامير (مم) - مطلوبة: لا قيمة افتراضية، والتصميم يرفض إذا كانت فارغة
      * @param gaugeDistance المسافة العرضية بين صفوف المسامير (مم) - الافتراضي: 0
      * @param frictionClass فئة الاحتكاك للوصلات الانزلاقية - الافتراضي: CLASS_A
      * @param checkBlockShear هل يتم فحص القص الكتلي؟ - الافتراضي: نعم
@@ -641,19 +693,81 @@ class SteelConnectionDesign {
      * @param fyPlate إجهاد الخضوع للوحة (MPa) - للقص الكتلي
      * @return كائن BoltDesignResult يحتوي على كل النتائج
      */
+    /**
+     * The engine entry points (designConnection, checkConnection) take a ConnectionType.Bolted that carries no end
+     * distance. They design at the code minimum edge distance: the conservative value, printed with its clause,
+     * instead of a default inside the design standing in for an input nobody gave.
+     */
+    private fun engineEdgeDistance(boltDiameter: Double): Double =
+        minEdgeDistanceFor(DesignCode.ECP, boltDiameter)?.min ?: 0.0
+
+    /** The same for the bolt spacing: the 3d minimum, printed with the rule that states it. */
+    private fun engineSpacing(boltDiameter: Double): Double = getMinBoltSpacing(boltDiameter)
+
+    /**
+     * A design with no end distance has no bearing capacity to report: the refusal carries the reason and nothing
+     * else, so no capacity and no verdict can be read beside it.
+     */
+    private val endDistanceRequired =
+        "End distance is required: enter the distance from the edge of the part to the centre of the bolt. " +
+            "The design does not substitute the code minimum, because a substituted value can never fail its own " +
+            "check. No capacity is computed until it is entered."
+
+    private fun frictionClassUnknown(frictionClass: String) =
+        "Friction class \"$frictionClass\" is not a class the code states, so no slip coefficient applies to it. " +
+            "The design does not fall back to a default coefficient. No capacity is computed until a stated class " +
+            "is chosen."
+
+    private val spacingRequired =
+        "Bolt spacing is required: enter the distance between bolt centres. The design does not substitute the " +
+            "code minimum, because a substituted value can never fail its own check. No capacity is computed " +
+            "until it is entered."
+
+    private fun refusedBoltedConnection(
+        boltDiameter: Double,
+        boltGrade: BoltGrade,
+        numberOfBolts: Int,
+        boltPattern: BoltPattern,
+        reason: String
+    ) = BoltDesignResult(
+        boltDiameter = boltDiameter,
+        boltGrade = boltGrade,
+        numberOfBolts = numberOfBolts,
+        boltPattern = boltPattern,
+        shearCapacity = 0.0,
+        bearingCapacity = 0.0,
+        tensionCapacity = 0.0,
+        controllingCapacity = 0.0,
+        isSafe = false,
+        utilizationRatio = 0.0,
+        edgeDistance = 0.0,
+        boltSpacing = 0.0,
+        gaugeDistance = 0.0,
+        blockShearCheck = null,
+        warnings = emptyList(),
+        codeNotes = emptyList(),
+        refusal = reason
+    )
+
     fun designBoltedConnection(
         boltDiameter: Double,
         boltGrade: BoltGrade,
         numberOfBolts: Int,
         boltPattern: BoltPattern,
         boltConnectionType: BoltConnectionType,
+        /** Which code's arrangement rules apply. Required: no default, because the tab serves all three chips. */
+        code: DesignCode,
         appliedShear: Double = 0.0,
         appliedTension: Double = 0.0,
         plateThickness: Double = 10.0,
         fuPlate: Double = 400.0,
         isDoubleShear: Boolean = false,
-        edgeDistance: Double? = null,
-        spacing: Double? = null,
+        edgeDistance: Double?,
+        spacing: Double?,
+        /** Hole type: it selects the slip resistance factor in AISC 360-10 §J3.8. */
+        holeType: BoltHoleType = BoltHoleType.STANDARD,
+        /** Fillers between the connected parts: Eq. (J3-4) carries h_f for them. */
+        fillers: FillerCondition = FillerCondition.NONE,
         gaugeDistance: Double = 0.0,
         frictionClass: String = "CLASS_A",
         checkBlockShear: Boolean = true,
@@ -668,17 +782,27 @@ class SteelConnectionDesign {
 
         // ===================== التحقق من المسافات =====================
 
-        // حساب المسافات الدنيا
-        val minEdgeDist = getMinEdgeDistance(boltDiameter)
+        // حساب المسافات الدنيا: الحكم للكود المختار، لا لكود آخر
+        val minEdge = minEdgeDistanceFor(code, boltDiameter)
         val minSpacing = getMinBoltSpacing(boltDiameter)
 
-        // استخدام المسافات المُدخلة أو القيم الدنيا
-        val finalEdgeDistance = edgeDistance ?: max(minEdgeDist, 1.5 * boltDiameter)
-        val finalSpacing = spacing ?: minSpacing
+        // المسافة من الحافة مطلوبة. لا قيمة افتراضية ولا بديل من الحد الأدنى: القيمة المُستبدلة تساوي الحد الأدنى
+        // دائماً، فيمر الفحص نفسه ولا يمكن أن يخفق — وهو الفحص الذي يدّعي أنه فحص.
+        if (edgeDistance == null || edgeDistance <= 0.0) {
+            return refusedBoltedConnection(boltDiameter, boltGrade, numberOfBolts, boltPattern, endDistanceRequired)
+        }
+        // نفس القاعدة للمسافة بين المسامير: البديل يساوي الحد الأدنى دائماً، فيمر الفحص نفسه ولا يمكن أن يخفق.
+        if (spacing == null || spacing <= 0.0) {
+            return refusedBoltedConnection(boltDiameter, boltGrade, numberOfBolts, boltPattern, spacingRequired)
+        }
 
-        // التحقق من المسافة من الحافة - AISC J3.4 / ECP 205 جدول (5.1)
-        if (finalEdgeDistance < minEdgeDist) {
-            warnings.add("⚠️ المسافة من الحافة (${finalEdgeDistance.toInt()} مم) أقل من الحد الأدنى (${minEdgeDist.toInt()} مم) حسب AISC J3.4")
+        // المسافات المُدخلة: لا قيم افتراضية
+        val finalEdgeDistance: Double = edgeDistance
+        val finalSpacing: Double = spacing
+
+        // التحقق من المسافة من الحافة
+        if (minEdge != null && finalEdgeDistance < minEdge.min) {
+            warnings.add("⚠️ المسافة من الحافة (${finalEdgeDistance.toInt()} مم) أقل من الحد الأدنى (${minEdge.min.toInt()} مم) حسب ${minEdge.clause}")
         }
 
         // التحقق من المسافة بين المسامير - AISC J3.3 / ECP 205-5.2
@@ -686,16 +810,16 @@ class SteelConnectionDesign {
             warnings.add("⚠️ المسافة بين المسامير (${finalSpacing.toInt()} مم) أقل من الحد الأدنى (3×Ø = ${minSpacing.toInt()} مم) حسب AISC J3.3")
         }
 
-        // المسافة العظمى بين المسامير = 24 × سمك أرفع جزء متصل أو 305 مم
-        val maxSpacing = min(24.0 * plateThickness, 305.0)
-        if (finalSpacing > maxSpacing) {
-            warnings.add("⚠️ المسافة بين المسامير (${finalSpacing.toInt()} مم) تتجاوز الحد الأقصى (${maxSpacing.toInt()} مم) حسب AISC J3.5")
+        // المسافة العظمى بين المسامير: الحكم للكود المختار، لا لكود آخر
+        val maxSpacing = maxBoltSpacing(code, plateThickness)
+        if (maxSpacing != null && finalSpacing > maxSpacing.limit) {
+            warnings.add("⚠️ المسافة بين المسامير (${finalSpacing.toInt()} مم) تتجاوز الحد الأقصى (${maxSpacing.limit.toInt()} مم) حسب ${maxSpacing.clause}")
         }
 
         codeNotes.add(CodeReference.ECP.STEEL_BOLTED_CONNECTION)
-        codeNotes.add("📌 AISC 360-J3.4: المسافة الدنيا من الحافة = ${minEdgeDist.toInt()} مم")
+        minEdge?.let { codeNotes.add("📌 ${it.clause}: المسافة الدنيا من الحافة = ${it.min.toInt()} مم") }
         codeNotes.add("📌 AISC 360-J3.3: المسافة الدنيا بين المسامير = 3×Ø = ${minSpacing.toInt()} مم")
-        codeNotes.add("📌 AISC 360-J3.5: المسافة القصوى = min(24t, 305) = ${maxSpacing.toInt()} مم")
+        maxSpacing?.let { codeNotes.add("📌 ${it.clause}: المسافة القصوى = ${it.limit.toInt()} مم") }
 
         // ===================== حساب مقاومة القص =====================
 
@@ -751,14 +875,18 @@ class SteelConnectionDesign {
                     boltGrade = boltGrade,
                     boltDiameter = boltDiameter,
                     frictionClass = frictionClass,
-                    numberOfShearPlanes = if (isDoubleShear) 2 else 1
+                    numberOfShearPlanes = if (isDoubleShear) 2 else 1,
+                    holeType = holeType,
+                    fillers = fillers
+                ) ?: return refusedBoltedConnection(
+                    boltDiameter, boltGrade, numberOfBolts, boltPattern, frictionClassUnknown(frictionClass)
                 )
                 controllingCapacity = slipCapacity
                 if (appliedShear > 0) {
                     utilizationRatio = appliedShear / (slipCapacity * numberOfBolts)
                     isSafe = utilizationRatio <= 1.0
                 }
-                codeNotes.add("📌 AISC 360-J3.8: وصلة انزلاقية - مقاومة الانزلاق = φ × μ × Du × Ns × Tb = ${slipCapacity * 1000} N/مسمار")
+                codeNotes.add("📌 AISC 360-10 §J3.8: φ = ${slipResistanceFactor(holeType)} للثقب ${holeType.labelEn}، h_f = ${fillers.hf} (${fillers.labelEn}) — مقاومة الانزلاق = φ × Du × h_f × μ × Ns × Tb = ${slipCapacity * 1000} N/مسمار")
             }
 
             BoltConnectionType.TENSION -> {
@@ -854,6 +982,13 @@ class SteelConnectionDesign {
             warnings.add("⚡ نسبة الاستخدام عالية (${"%.2f".format(utilizationRatio)}) - يُنصح بزيادة عدد المسامير أو قطرها")
         }
 
+        // A code whose steel text is not held leaves its arrangement rules unchecked. Name each rule,
+        // so the page can print them under the verdict instead of letting a pass stand for a check.
+        val notChecked = if (code == DesignCode.SBC) listOf(
+            "Maximum bolt spacing",
+            "Minimum edge distance"
+        ) else emptyList()
+
         return BoltDesignResult(
             boltDiameter = boltDiameter,
             boltGrade = boltGrade,
@@ -870,7 +1005,10 @@ class SteelConnectionDesign {
             gaugeDistance = gaugeDistance,
             blockShearCheck = blockShearResult,
             warnings = warnings,
-            codeNotes = codeNotes
+            codeNotes = codeNotes,
+            notChecked = notChecked,
+            holeType = holeType,
+            fillers = fillers
         )
     }
 
@@ -1235,6 +1373,8 @@ class SteelConnectionDesign {
         var isSafe = false
         // Table 9.6 minimum size refused by the weld design, carried out so every surface withholds the capacity.
         var weldSizeRefusedMin: Double? = null
+        // ما لم يفحصه هذا المسار: يُطبع تحت الحكم ولا يُستبدل به.
+        val notChecked = mutableListOf<String>()
 
         when (connectionType) {
             is ConnectionType.Bolted -> {
@@ -1244,11 +1384,18 @@ class SteelConnectionDesign {
                     numberOfBolts = connectionType.numberOfBolts,
                     boltPattern = connectionType.boltPattern,
                     boltConnectionType = connectionType.connectionType,
+                    code = DesignCode.ECP,
                     appliedShear = appliedForce,
                     plateThickness = plateThickness,
                     fuPlate = fuPlateUsed,
-                    fyPlate = fyPlateUsed
+                    fyPlate = fyPlateUsed,
+                    edgeDistance = engineEdgeDistance(connectionType.boltDiameter),
+                    spacing = engineSpacing(connectionType.boltDiameter)
                 )
+                // This entry point has no end distance, so the design used the code minimum: the edge check
+                // compared that minimum against itself and cannot fail. The pass says so instead of implying it.
+                notChecked.add("Minimum edge distance")
+                notChecked.add("Minimum bolt spacing")
                 // controllingCapacity is per bolt (BEARING/SLIP) → total = × n
                 capacity = r.controllingCapacity * connectionType.numberOfBolts
                 isSafe = r.isSafe
@@ -1306,11 +1453,16 @@ class SteelConnectionDesign {
                     numberOfBolts = connectionType.bolted.numberOfBolts,
                     boltPattern = connectionType.bolted.boltPattern,
                     boltConnectionType = connectionType.bolted.connectionType,
+                    code = DesignCode.ECP,
                     appliedShear = appliedForce * 0.6,
                     plateThickness = plateThickness,
                     fuPlate = fuPlateUsed,
-                    fyPlate = fyPlateUsed
+                    fyPlate = fyPlateUsed,
+                    edgeDistance = engineEdgeDistance(connectionType.bolted.boltDiameter),
+                    spacing = engineSpacing(connectionType.bolted.boltDiameter)
                 )
+                notChecked.add("Minimum edge distance")
+                notChecked.add("Minimum bolt spacing")
                 val welded = weldByRules(
                     ecpWeldRules, connectionType.welded.weldType, connectionType.welded.weldSize, connectionType.welded.weldLength,
                     connectionType.welded.electrodeType, fuPlateUsed, appliedForce * 0.4, plateThickness, ecpJoint
@@ -1352,7 +1504,8 @@ class SteelConnectionDesign {
             codeNotes = codeNotes,
             endPlateThickness = plateThickness,
             requiredMinWeldSizeMm = weldSizeRefusedMin ?: 0.0,
-            weldSizeBelowMinimum = weldSizeRefusedMin != null
+            weldSizeBelowMinimum = weldSizeRefusedMin != null,
+            notChecked = notChecked
         )
     }
 
@@ -1522,15 +1675,23 @@ class SteelConnectionDesign {
                     numberOfBolts = connectionType.numberOfBolts,
                     boltPattern = connectionType.boltPattern,
                     boltConnectionType = connectionType.connectionType,
+                    code = DesignCode.ECP,
                     appliedShear = appliedShear,
                     appliedTension = appliedTension,
                     plateThickness = plateThickness,
                     fuPlate = fuPlate,
                     isDoubleShear = isDoubleShear,
-                    fyPlate = fyPlate
+                    fyPlate = fyPlate,
+                    edgeDistance = engineEdgeDistance(connectionType.boltDiameter),
+                    spacing = engineSpacing(connectionType.boltDiameter)
                 )
-                results["boltResult"] = boltResult
-                results["isSafe"] = boltResult.isSafe
+                // The engine has no end distance here either: the pass carries the rule it did not check.
+                val qualified = boltResult.copy(
+                    notChecked = boltResult.notChecked + "Minimum edge distance" + "Minimum bolt spacing"
+                )
+                results["boltResult"] = qualified
+                results["notChecked"] = qualified.notChecked
+                results["isSafe"] = qualified.isSafe
             }
 
             is ConnectionType.Hybrid -> {
@@ -1555,16 +1716,23 @@ class SteelConnectionDesign {
                     numberOfBolts = connectionType.bolted.numberOfBolts,
                     boltPattern = connectionType.bolted.boltPattern,
                     boltConnectionType = connectionType.bolted.connectionType,
+                    code = DesignCode.ECP,
                     appliedShear = appliedShear * 0.5,
                     appliedTension = appliedTension * 0.5,
                     plateThickness = plateThickness,
                     fuPlate = fuPlate,
-                    fyPlate = fyPlate
+                    fyPlate = fyPlate,
+                    edgeDistance = engineEdgeDistance(connectionType.bolted.boltDiameter),
+                    spacing = engineSpacing(connectionType.bolted.boltDiameter)
                 )
-                results["boltResult"] = boltResult
+                val qualifiedBolts = boltResult.copy(
+                    notChecked = boltResult.notChecked + "Minimum edge distance" + "Minimum bolt spacing"
+                )
+                results["boltResult"] = qualifiedBolts
+                results["notChecked"] = qualifiedBolts.notChecked
 
                 // الأمان الكلي: كلا الجزأين يجب أن يكونا آمنين
-                results["isSafe"] = weldResult.isSafe && boltResult.isSafe
+                results["isSafe"] = weldResult.isSafe && qualifiedBolts.isSafe
             }
 
             is ConnectionType.Pressed -> {
