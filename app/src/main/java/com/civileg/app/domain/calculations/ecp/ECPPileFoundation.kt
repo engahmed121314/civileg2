@@ -242,7 +242,7 @@ class ECPPileFoundation : PileFoundationDesign {
         warnings.addAll(inputPrompts)
         // PILE-SET-1: a settlement check that did not run is named once, with the reason, and keeps the page out of
         // SAFE. Without it a rock socket read SAFE with no settlement row and no note: green and silent.
-        pileSettlementNotRunLine(input, settlementResult)?.let { warnings.add(it) }
+        pileSettlementNotRunLine(settlementResult)?.let { warnings.add(it) }
         // PILE-CONC-1: the design reference, Qall(pile) = A_pile x F_co, F_co 4.0 N/mm2 (lower bound of 4.0 to 5.0)
         val concreteUtil = com.civileg.app.domain.pileConcreteWorkingUtil(input.pileDiameter, axialDemandPerPile)
         val settlementUtil = if (settlementResult.computed && settlementResult.allowableSettlement > 0.0)
