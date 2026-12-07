@@ -213,7 +213,7 @@ class SteelBasePlateDesign {
         val a2OverA1: Double = 2.0, // نسبة مساحة سطح الخرسانة المساندة إلى مساحة اللوح A2/A1 (تُحد ب 4)
         val groutStrength: Double = 0.0, // مقاومة المونة (MPa) - إذا صفر = تساوي الخرسانة
         val overhangC: Double = DEFAULT_OVERHANG_C, // التبريز (mm)
-        val numAnchorBolts: Int? = null,   // عدد البراغي — مُدخل مطلوب، لا قيمة افتراضية
+        val numAnchorBolts: Int?,          // عدد البراغي — مُدخل مطلوب، لا قيمة افتراضية
         val boltGrade: BoltGrade = BoltGrade.GRADE_4_6, // درجة البراغي
         val boltDiameter: Double = 20.0,   // قطر البرغي (mm)
         val isHookedBolt: Boolean = true   // هل البرغي معقوف؟
@@ -235,7 +235,7 @@ class SteelBasePlateDesign {
         val a2OverA1: Double = 2.0, // نسبة مساحة سطح الخرسانة المساندة إلى مساحة اللوح A2/A1 (تُحد ب 4)
         val groutStrength: Double = 0.0, // مقاومة المونة (MPa)
         val overhangC: Double = DEFAULT_OVERHANG_C, // التبريز (mm)
-        val numAnchorBolts: Int? = null,   // عدد البراغي — مُدخل مطلوب، لا قيمة افتراضية
+        val numAnchorBolts: Int?,          // عدد البراغي — مُدخل مطلوب، لا قيمة افتراضية
         val boltGrade: BoltGrade = BoltGrade.GRADE_4_6, // درجة البراغي
         val boltDiameter: Double = 24.0,   // قطر البرغي (mm)
         val isHookedBolt: Boolean = true   // هل البرغي معقوف؟
@@ -254,7 +254,7 @@ class SteelBasePlateDesign {
         val dc: Double,             // عمق العمود (mm)
         val Fy: Double,             // إجهاد الخضوع للصلب (MPa)
         val fpc: Double,            // مقاومة ضغط الخرسانة (MPa)
-        val numAnchorBolts: Int? = null,   // عدد البراغي — مُدخل مطلوب، لا قيمة افتراضية
+        val numAnchorBolts: Int?,          // عدد البراغي — مُدخل مطلوب، لا قيمة افتراضية
         val boltGrade: BoltGrade = BoltGrade.GRADE_4_6, // درجة البراغي
         val boltDiameter: Double = 20.0,   // قطر البرغي (mm)
         val concreteCover: Double = 50.0   // غطاء الخرسانة (mm)

@@ -88,7 +88,9 @@ class ECPBasePlateAnchorTest {
         val ecc = designer.designEccentricBasePlate(
             SteelBasePlateDesign.EccentricInput(
                 Pu = 100.0, Mux = 40.0, Muy = 0.0, Vu = 30.0,
-                bf = 300.0, dc = 300.0, Fy = 275.0, fpc = 30.0
+                bf = 300.0, dc = 300.0, Fy = 275.0, fpc = 30.0,
+                // null on purpose: this test is the refusal
+                numAnchorBolts = null
             ), DesignCode.ECP
         )
         assertTrue(ecc.refused)
@@ -98,7 +100,9 @@ class ECPBasePlateAnchorTest {
         val pocket = designer.designPocketBasePlate(
             SteelBasePlateDesign.PocketInput(
                 Pu = 100.0, Mux = 40.0, Muy = 0.0, Vu = 30.0,
-                bf = 300.0, dc = 300.0, Fy = 275.0, fpc = 30.0
+                bf = 300.0, dc = 300.0, Fy = 275.0, fpc = 30.0,
+                // null on purpose: this test is the refusal
+                numAnchorBolts = null
             ), DesignCode.ECP
         )
         assertTrue(pocket.refused)

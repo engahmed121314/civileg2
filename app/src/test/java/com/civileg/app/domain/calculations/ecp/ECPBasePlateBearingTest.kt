@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.entities.DesignCode
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -27,7 +28,10 @@ class ECPBasePlateBearingTest {
         dc = 300.0,
         Fy = 250.0,
         fpc = 25.0,
-        a2OverA1 = a2OverA1
+        a2OverA1 = a2OverA1,
+        // The count is a required input now that the design refuses without one. Bearing capacity
+        // does not depend on it, and 4 is the value this fixture used when the parameter defaulted.
+        numAnchorBolts = 4
     )
 
     @Test
@@ -86,7 +90,8 @@ class ECPBasePlateBearingTest {
             bf = 300.0,
             dc = 300.0,
             Fy = 250.0,
-            fpc = 25.0
+            fpc = 25.0,
+            numAnchorBolts = 4
         )
         val ecp = designer.designEccentricBasePlate(ecc, DesignCode.ECP)
         val aisc = designer.designEccentricBasePlate(ecc, DesignCode.ACI)
@@ -94,6 +99,15 @@ class ECPBasePlateBearingTest {
         assertEquals(18.031, ecp.concreteCapacity, 0.01)
         assertEquals(19.534, aisc.concreteCapacity, 0.01)
         assertEquals(0.60, ecp.bearingPhi, 1e-9)
+    }
+
+    @Test
+    fun `the bearing fixture carries a count so the design runs`() {
+        // Without this guard the assertions below compare zeros: a refused design returns no
+        // capacity at all, so every expectation here would fail for a reason that has nothing to
+        // do with bearing, or worse, pass if it were written as equality against a refusal.
+        val r = designer.designConcentricBasePlate(input(), DesignCode.ECP)
+        assertFalse("the fixture must carry a bolt count", r.refused)
     }
 
     @Test
