@@ -2007,7 +2007,10 @@ class CalculatorEngine @Inject constructor(
         // The combination the beam is designed for. It defaults to gravity because every existing caller designs
         // gravity, and it is threaded into the engine instead of assumed inside it: an earthquake combination
         // reaches the 18.6.4.4 hoop requirements, and the result says which combination the verdict belongs to.
-        loadCombination: LoadCombination = LoadCombination.DEAD_LIVE
+        loadCombination: LoadCombination = LoadCombination.DEAD_LIVE,
+        // The earthquake effect as an equivalent uniform load on the beam, kN/m, taken from the frame analysis.
+        // It belongs to the load case of a combination that carries E and is added only for those combinations.
+        seismicLoadKnPerM: Double = 0.0
     ): BeamResult {
         InputGuard.positive("width", width)
         InputGuard.positive("height", height)
@@ -2023,10 +2026,30 @@ class CalculatorEngine @Inject constructor(
         val selfWeight = if (autoIncludeSelfWeight) 25.0 * (width / 1000.0) * (height / 1000.0) else 0.0
         val wDl = deadLoad + selfWeight
         val wLl = liveLoad
-        val wu = when (code) {
+        // Only the combinations that carry E are built from their own factor set here. A gravity combination keeps
+        // exactly the expression it has always had, because the factor set the combination enum holds for those is
+        // in dispute for SBC and a disagreement between two paths is settled by the code, not by copying one path
+        // onto the other. A seismic combination had no case of its own before this: it was designed with the same
+        // gravity factors as every other beam.
+        val carriesSeismic = loadCombination == LoadCombination.DEAD_LIVE_EARTHQUAKE ||
+            loadCombination == LoadCombination.DEAD_EARTHQUAKE
+        val gravityWu = when (code) {
             DesignCode.ECP -> 1.4 * wDl + 1.6 * wLl
             DesignCode.ACI, DesignCode.SBC -> 1.2 * wDl + 1.6 * wLl
         }
+        val wu = if (carriesSeismic) {
+            val (gammaD, gammaL) = loadCombination.getLoadFactors(code)
+            gammaD * wDl + gammaL * wLl + seismicLoadKnPerM
+        } else gravityWu
+        // A combination that carries E with no earthquake action anywhere is only its gravity part. That is said
+        // on the result rather than left to whoever reads a combination name.
+        val seismicCombinationWithoutAction = carriesSeismic && seismicLoadKnPerM == 0.0 &&
+            customMoment == null && customShear == null
+        val gravityPartText = if (seismicCombinationWithoutAction) {
+            val (gammaD, gammaL) = loadCombination.getLoadFactors(code)
+            "%.2fD + %.2fL".format(gammaD, gammaL)
+        } else ""
+
 
         val lM = span
 
@@ -2349,8 +2372,14 @@ class CalculatorEngine @Inject constructor(
             neutralAxisDepth = if (topMoment >= bottomMoment) topRes.neutralAxisDepth else bottomRes.neutralAxisDepth,
             // Which combination the verdict belongs to, in the shape this function builds its lists (the two
             // lists are immutable here, so the line is appended at the return, not added to them).
-            warnings = warnings + "تركيب الأحمال المستخدم في التصميم: " + loadCombination.description,
-            codeNotes = codeNotes + "Design load combination applied: " + loadCombination.description + " (" + loadCombination.name + ")",
+            warnings = warnings + "تركيب الأحمال المستخدم في التصميم: " + loadCombination.description +
+                (if (seismicCombinationWithoutAction)
+                    "، والتصميم على الجزء الجاذبي منه فقط: $gravityPartText، لأن الحمل الزلزالي E يدخل من عزوم الإطار أو من seismicLoadKnPerM"
+                else ""),
+            codeNotes = codeNotes + "Design load combination applied: " + loadCombination.description + " (" + loadCombination.name + ")" +
+                (if (seismicCombinationWithoutAction)
+                    "; designed on the gravity part of the combination, $gravityPartText, because the earthquake effect E enters as the frame actions or through seismicLoadKnPerM"
+                else ""),
             calculationSteps = steps,
             bentUp = bentUp
         )
