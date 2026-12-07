@@ -77,12 +77,11 @@ object BeamSteelBasis {
     /**
      * The sentence the page, the BOQ row and the report print beside the number, so the basis travels with it.
      *
-     * The stirrup hook used to be a flat 100 mm. It is now two 12 phi tails per stirrup, from
-     * CombinedTopBar.HOOK_TAIL_FACTOR with the ECP 203-2025 Table 4-7 citation that rule carries - the same rule the
-     * column ties use - because a flat allowance with no clause behind it is the defect this series is removing, and
-     * this aggregate is the only beam steel figure in the app while no beam schedule is issued.
+     * The stirrup hook used to be a flat 100 mm with no clause behind it. The sentence now names the printed rule the
+     * hook comes from: two tails per stirrup, each max(6db, 75 mm), SBC 304-CR Table 25.3.2 - the table the stirrup cut
+     * in Detailing.stirrupCut reads its extension from.
      */
-    val NOTE: String = "designed bars x span plus stirrups at one spacing with two 12 phi hook tails per stirrup " +
-        "(ECP 203-2025 Table 4-7), not a take-off from the bar schedule (no beam bar schedule is issued; no anchorage, " +
-        "laps or bends; full-span top steel)"
+    val NOTE: String = "designed bars x span plus stirrups at one spacing with two hook tails per stirrup, each " +
+        "max(6db, 75 mm) (SBC 304-CR Table 25.3.2), not a take-off from the bar schedule (no beam bar schedule is " +
+        "issued; no anchorage, laps or bends; full-span top steel)"
 }
