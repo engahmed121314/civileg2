@@ -67,8 +67,8 @@ fun FrameDrawingCanvas(
     val colorScheme = MaterialTheme.colorScheme
     val context = LocalContext.current
     // The legend reads the same computed model the diagram is drawn from; it never picks a scale of its own.
-    val resultView = remember(result, activeView) {
-        FrameResultViews.build(result, activeView)
+    val resultView = remember(result, activeView, members) {
+        FrameResultViews.build(result, activeView, members = members)
     }
 
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
@@ -82,6 +82,15 @@ fun FrameDrawingCanvas(
         val canvasW = canvasSize.width.toFloat()
         val canvasH = canvasSize.height.toFloat()
         if (canvasW <= 0f || canvasH <= 0f) return@Box
+
+        // The table views take the whole surface: they are read, not drawn on.
+        if (viewMode == 0 && (activeView == FrameViewType.REACT || activeView == FrameViewType.CHECK)) {
+            when (activeView) {
+                FrameViewType.REACT -> FrameReactionTable(resultView, Modifier.fillMaxSize())
+                else -> FrameCheckTable(resultView, Modifier.fillMaxSize())
+            }
+            return@Box
+        }
         val textMeasurer = androidx.compose.ui.text.rememberTextMeasurer()
 
         // Calculate scale to fit frame in canvas with padding (all in pixels)
