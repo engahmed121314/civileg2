@@ -351,27 +351,27 @@ fun WallOpeningScreen(
                     AppButton(
                         label = stringResource(R.string.wo_calculate),
                         onClick = {
-                            // The button is enabled only when every field validated, and the validator
-                            // returns the numbers it parsed: nothing is re-parsed here, so a press cannot
-                            // come out as silence. A bad field shows its own message under the field.
-                            val v = validation.values ?: return@AppButton
-                            viewModel.calculate(
-                                wallHeightMm = v.wallHeightMm,
-                                wallThicknessMm = v.wallThicknessMm,
-                                openingWidthMm = v.openingWidthMm,
-                                openingHeightMm = v.openingHeightMm,
-                                openingFromBaseMm = v.openingFromBaseMm,
-                                wallLengthMm = v.wallLengthMm,
-                                fcu = v.fcu,
-                                fy = v.fy,
-                                loadAboveOpeningKNm = v.loadAboveOpeningKNm,
-                                code = selectedCode,
-                                openingOffsetFromLeftMm = v.openingOffsetFromLeftMm,
-                                coverMm = v.coverMm,
-                                loadBasisConfirmed = loadBasisConfirmed,
-                                stressState = wallStressState
-                            )
-                            calculatedInputs = currentInputs
+                            // The validator hands over the numbers it parsed; the button is enabled only
+                            // when it has them, and a bad field shows its own message under the field.
+                            validation.values?.let { v ->
+                                viewModel.calculate(
+                                    wallHeightMm = v.wallHeightMm,
+                                    wallThicknessMm = v.wallThicknessMm,
+                                    openingWidthMm = v.openingWidthMm,
+                                    openingHeightMm = v.openingHeightMm,
+                                    openingFromBaseMm = v.openingFromBaseMm,
+                                    wallLengthMm = v.wallLengthMm,
+                                    fcu = v.fcu,
+                                    fy = v.fy,
+                                    loadAboveOpeningKNm = v.loadAboveOpeningKNm,
+                                    code = selectedCode,
+                                    openingOffsetFromLeftMm = v.openingOffsetFromLeftMm,
+                                    coverMm = v.coverMm,
+                                    loadBasisConfirmed = loadBasisConfirmed,
+                                    stressState = wallStressState
+                                )
+                                calculatedInputs = currentInputs
+                            }
                         },
                         modifier = Modifier.weight(1f),
                         enabled = validation.isValid && !isLoading,
