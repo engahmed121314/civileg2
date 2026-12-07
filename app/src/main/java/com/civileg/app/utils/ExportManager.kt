@@ -82,7 +82,6 @@ class ExportManager(private val context: Context) {
         onComplete: (File?) -> Unit
     ) {
         ProfessionalEnglishPdfReporter.generateReport(
-            reportType = ProfessionalEnglishPdfReporter.ReportType.GENERIC,
             title = title,
             subtitle = subtitle,
             designCode = "",
@@ -103,7 +102,6 @@ class ExportManager(private val context: Context) {
      * Used by Beam, Column, Slab, etc. screens.
      */
     fun exportProfessionalPdf(
-        reportType: ProfessionalEnglishPdfReporter.ReportType,
         title: String,
         subtitle: String = "",
         designCode: String = "ECP 203-2025",
@@ -118,7 +116,6 @@ class ExportManager(private val context: Context) {
         onComplete: (File?) -> Unit
     ) {
         ProfessionalEnglishPdfReporter.generateReport(
-            reportType = reportType,
             title = title,
             subtitle = subtitle,
             designCode = designCode,
@@ -192,7 +189,6 @@ class ExportManager(private val context: Context) {
         outputDir.mkdirs()
 
         val pdfFile = ProfessionalEnglishPdfReporter.generateReport(
-            reportType = ProfessionalEnglishPdfReporter.ReportType.GENERIC,
             title = title,
             subtitle = subtitle,
             designCode = "",
@@ -258,9 +254,7 @@ class ExportManager(private val context: Context) {
         openPdfOnComplete: Boolean = false,
         incompleteReview: Boolean = false,
         includeDiagnosticDrawing: Boolean = false,
-        assessmentPending: Boolean = false,
-        /** FALSE when the engine behind this report runs none of the default slab calculation steps. */
-        defaultCalculationSteps: Boolean = true
+        assessmentPending: Boolean = false
     ): ExportBundle {
         val pdfFile = try {
             ProfessionalEnglishPdfReporter.generateReportLegacy(
@@ -281,7 +275,6 @@ class ExportManager(private val context: Context) {
                 incompleteReview = incompleteReview,
                 includeDiagnosticDrawing=includeDiagnosticDrawing,
                 assessmentPending = assessmentPending,
-                defaultCalculationSteps = defaultCalculationSteps,
                 bbsRows = bbsEntries.map { entry ->
                     ProfessionalEnglishPdfReporter.BbsRow(
                         memberMark = entry.memberMark,
