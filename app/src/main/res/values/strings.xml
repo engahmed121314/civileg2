@@ -1370,6 +1370,10 @@
     <string name="footing_design_now">Design Footing Now</string>
     <string name="slab_results">Design Results</string>
     <string name="footing_safe_economical">Safe &amp; Economical</string>
+    <plurals name="footing_checks_passed_not_computed">
+        <item quantity="one">%1$d passed, 1 was not computed - the reason is written under the row</item>
+        <item quantity="other">%1$d passed, %2$d were not computed - the reason is written under the row</item>
+    </plurals>
     <string name="footing_safe_review">Listed checks passed</string>
     <string name="footing_unsafe_review">UNSAFE - one or more checks failed, review design</string>
     <string name="footing_dims">Foundation Dims</string>

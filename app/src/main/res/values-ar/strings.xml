@@ -1365,6 +1365,14 @@
     <string name="footing_design_now">تصميم القاعدة الآن</string>
     <string name="slab_results">نتائج التصميم</string>
     <string name="footing_safe_economical">آمن واقتصادي</string>
+    <plurals name="footing_checks_passed_not_computed">
+        <item quantity="zero">اجتاز %1$d، ولم يُحسب أي فحص - السبب مكتوب تحت الصف</item>
+        <item quantity="one">اجتاز %1$d، ولم يُحسب فحص واحد - السبب مكتوب تحت الصف</item>
+        <item quantity="two">اجتاز %1$d، ولم يُحسب فحصان - السبب مكتوب تحت الصف</item>
+        <item quantity="few">اجتاز %1$d، ولم تُحسب %2$d فحوصات - السبب مكتوب تحت الصف</item>
+        <item quantity="many">اجتاز %1$d، ولم يُحسب %2$d فحصًا - السبب مكتوب تحت الصف</item>
+        <item quantity="other">اجتاز %1$d، ولم يُحسب %2$d فحص - السبب مكتوب تحت الصف</item>
+    </plurals>
     <string name="footing_safe_review">اجتازت الفحوصات المدرجة</string>
     <string name="footing_unsafe_review">غير آمن - فشل فحص أو أكثر، راجع التصميم</string>
     <string name="footing_dims">أبعاد الأساس</string>

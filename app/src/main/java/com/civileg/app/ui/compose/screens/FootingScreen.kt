@@ -461,7 +461,13 @@ fun FootingScreen(
                     // isOptimal is an unassessed default, never a verdict; the header follows the real safety checks only.
                     // same rule as the drawing status box: a failing listed check outranks the engine's overall flag
                     val footingFailed = com.civileg.app.ui.compose.components.drawings.footingListedChecksFailed(res)
-                    val ecoColor = if (!footingFailed) Color(0xFFF57C00) else Color(0xFFC62828)
+                    // A declined check is not a pass, so this header cannot read "listed checks passed" while one sits
+                    // under it: it states the two counts and points at the reason printed under the row.
+                    val notComputedCount = res.safetyChecks.count { it.notAssessed }
+                    val passedCount = res.safetyChecks.count { it.isSafe && !it.notAssessed }
+                    val ecoColor = if (footingFailed) Color(0xFFC62828)
+                        else if (notComputedCount > 0) Color(0xFFEF6C00)
+                        else Color(0xFFF57C00)
                     Card(
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)),
                         shape = RoundedCornerShape(16.dp)
@@ -478,8 +484,14 @@ fun FootingScreen(
                                             contentDescription = null, tint = ecoColor)
                                         Spacer(Modifier.width(8.dp))
                                         AppText(
-                                            if (!footingFailed) stringResource(R.string.footing_safe_review)
-                                            else stringResource(R.string.footing_unsafe_review),
+                                            when {
+                                                footingFailed -> stringResource(R.string.footing_unsafe_review)
+                                                notComputedCount > 0 -> context.resources.getQuantityString(
+                                                    R.plurals.footing_checks_passed_not_computed,
+                                                    notComputedCount, passedCount, notComputedCount
+                                                )
+                                                else -> stringResource(R.string.footing_safe_review)
+                                            },
                                             fontWeight = FontWeight.Bold,
                                             color = ecoColor
                                         )
@@ -597,7 +609,10 @@ fun FootingScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
-                                res.safetyChecks.filter { !it.notAssessed }.forEach { check ->
+                                // A check the engine declined is shown, not dropped: the report already prints it as a
+                                // row, and this renderer already has the not-computed branch. The filter in front of it
+                                // was the only thing hiding the row, and the header above now points at its reason.
+                                res.safetyChecks.forEach { check ->
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -614,7 +629,7 @@ fun FootingScreen(
                                         Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
                                             AppText(localizedCheckName(check.name), fontSize = MaterialTheme.typography.bodyMedium.fontSize, fontWeight = FontWeight.Medium)
                                             AppText(
-                                                if (check.notAssessed) "غير مقيّم / Not assessed" else "\u2066${String.format("%.2f", check.value)} / ${String.format("%.2f", check.limit)} ${check.unit}\u2069",
+                                                if (check.notAssessed) stringResource(R.string.stp_not_assessed) else "\u2066${String.format("%.2f", check.value)} / ${String.format("%.2f", check.limit)} ${check.unit}\u2069",
                                                 fontSize = 11.sp,
                                                 color = if (check.notAssessed) Color(0xFFEF6C00) else MaterialTheme.colorScheme.onSurfaceVariant
                                             )
