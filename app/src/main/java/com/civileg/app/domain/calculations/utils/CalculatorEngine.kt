@@ -2317,7 +2317,7 @@ class CalculatorEngine @Inject constructor(
                 description = when (shearRes.basis) {
                     // No steel is issued here, so no spacing is printed: the number that used to appear
                     // was the maximum allowed spacing, which is not what the design asked for.
-                    ShearReinforcementBasis.NONE -> "no shear reinforcement required"
+                    ShearReinforcementBasis.NONE -> "no stirrups designed: the shear demand is at or below half the concrete shear capacity"
                     ShearReinforcementBasis.CODE_MINIMUM ->
                         "${shearRes.numLegs}-leg ${stirrupDia.toInt()} mm @ ${stirrupSpacing} mm; the code minimum governs"
                     ShearReinforcementBasis.DESIGN ->
