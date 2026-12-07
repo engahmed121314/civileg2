@@ -79,7 +79,7 @@ class SBCShearWall : ShearWallDesign {
         val safetyChecks = mutableListOf<ShearWallSafetyCheck>()
 
         codeNotes.add(CodeReference.SBC.SW_SHEAR)
-        codeNotes.add("SBC 304 §6-7: Shear Wall Design")
+        codeNotes.add("SBC 304 Ch. 11 (Walls): Shear Wall Design")
         codeNotes.add("Wall Type: ${input.wallType.displayName}")
         codeNotes.add("SBC 304 Table 21.2.1: φ_flex = $PHI_FLEXURE, φ_shear = $PHI_SHEAR, φ_tied = $PHI_AXIAL - SBC 304 has no γc/γs material factors")
 
