@@ -547,7 +547,8 @@ class BbsGeneratorTest {
         // The base top mat: 4.0 m / 150 + 1 = 27 bars one way, 3.0 m / 150 + 1 = 21 the other, cut span + 2 x 9d
         val topX = entries.first { it.barMark == "06" }
         assertEquals((4000.0 - 2 * 25.0) / 150.0 + 1, topX.count.toDouble(), 0.0)
-        assertEquals(((4000.0 - 50.0) + 2 * 9 * 12.0).toInt(), topX.totalLengthPerBar.toInt())
+        val bond = ECPBondLength.tensionMultiple(result.fcu, result.fy)
+        assertEquals(((4000.0 - 50.0) + 2 * bond * 12.0).toInt(), topX.totalLengthPerBar.toInt())
         val topY = entries.first { it.barMark == "07" }
         assertEquals((3000.0 - 2 * 25.0) / 150.0 + 1, topY.count.toDouble(), 0.0)
 
