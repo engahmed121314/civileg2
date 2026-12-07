@@ -205,8 +205,11 @@ class SBCAdvancedSlab {
         codeNotes.add(String.format("fcu=%.0f MPa → fc'=%.1f MPa (SBC: 0.8×fcu)", fcu, fcPrime))
 
         val cover = exposure.cover
-        val effectiveDepth = slabThickness - cover - 8.0  // cover + bar radius (estimated)
-        codeNotes.add(String.format("Cover=%.0f mm (%s), d=%.0f mm", cover, exposure.displayNameEn, effectiveDepth))
+        // الغطاء من تصنيف التعرض المُدخَل، ونصف القطر افتراض مطبوع: هذه الدالة لا تختار أسياخاً.
+        val flatPlateBarAssumed = 16.0
+        val effectiveDepth = slabThickness - cover - flatPlateBarAssumed / 2.0
+        codeNotes.add(String.format("Cover=%.0f mm (%s), d=%.0f mm = %.0f - %.0f - %.1f, formed on an assumed Φ%.0f bar; this path selects no bar",
+            cover, exposure.displayNameEn, effectiveDepth, slabThickness, cover, flatPlateBarAssumed / 2.0, flatPlateBarAssumed))
 
         // Panel geometry in meters
         val lx = min(panelLength, panelWidth) / 1000.0

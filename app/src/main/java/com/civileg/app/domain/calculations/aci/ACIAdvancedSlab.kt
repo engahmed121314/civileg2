@@ -347,8 +347,15 @@ class ACIAdvancedSlab {
         val muMsPos = 0.40 * Mpos / middleStripWidth
 
         // العمق الفعال: أكبر في منطقة البلاطة المنخفضة
-        val dDrop = hTotal - 20.0 - 8.0  // في منطقة الـ drop panel
-        val dSlab = h - 20.0 - 6.0        // في منطقة البلاطة الأصلية
+        // العمق الفعال في هذه الدالة لا يُبنى على سيخ يختاره التصميم: الدالة لا تختار أسياخاً.
+        // الغطاء 20 مم من جدول 20.6.1.3.1 (بلاطة غير معرّضة، أسياخ Dia36 وأصغر)، ونصف القطر افتراض مطبوع.
+        // This path selects no bar, so both depths are formed on a stated bar assumption and say so.
+        val dropBarAssumed = 16.0
+        val slabBarAssumed = 12.0
+        val dDrop = hTotal - 20.0 - dropBarAssumed / 2.0   // في منطقة الـ drop panel
+        val dSlab = h - 20.0 - slabBarAssumed / 2.0        // في منطقة البلاطة الأصلية
+        codeNotes.add(String.format("d(drop) = %.0f - 20.0 - %.1f = %.0f mm and d(slab) = %.0f - 20.0 - %.1f = %.0f mm: cover from Table 20.6.1.3.1, each depth formed on an assumed Φ%.0f and Φ%.0f bar. This path selects no bar, so the assumption is printed rather than a selection implied",
+            hTotal, dropBarAssumed / 2.0, dDrop, h, slabBarAssumed / 2.0, dSlab, dropBarAssumed, slabBarAssumed))
 
         // تصميم العزم السالب (منطقة البلاطة المنخفضة - d أكبر)
         val muNegMax = max(muCsNeg, muMsNeg)
