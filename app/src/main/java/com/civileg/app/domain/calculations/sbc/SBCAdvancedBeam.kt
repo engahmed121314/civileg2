@@ -1130,7 +1130,7 @@ class SBCAdvancedBeam {
      *
      * متطلبات مناطق الحصر الزلزالية (Confinement Zones):
      * - تباعد الكانات: الأقل من d/4 و6db لأصغر سيخ انحناء رئيسي و100 مم - SBC 304 §18.6.4.4
-     * - كانات 135° مع امتداد 10×db - SBC 304 §25.7.3
+     * - كانات 135° مع امتداد 6db وبحد أدنى 75 مم - SBC 304 §25.3.4 وجدول 25.3.2
      * - نسبة القص الأدنى: 0.062√fc'×bw/fy - SBC 304 §21.5.4
      * - طول منطقة الحصر: 2×h من وجه الدعامة
      *
@@ -1183,7 +1183,7 @@ class SBCAdvancedBeam {
         codeNotes.add("Confinement zone length: 2h = ${"%.0f".format(2 * (effectiveDepth + SBC_COVER_CORROSIVE))}mm from support face")
         val barTermNote = if (smallestFlexuralBarDiaMm > 0.0) "6db=${"%.0f".format(6.0 * smallestFlexuralBarDiaMm)}" else "6db=n/a"
         codeNotes.add("Seismic stirrup: Ø${seismicStirrupDia.toInt()} @ ${finalSpacing.toInt()}mm c/c (limit ${"%.0f".format(seismicSpacing)}mm = least of d/4=${"%.0f".format(effectiveDepth / 4.0)} and $barTermNote; app cap 100 mm stands in for the 150 mm of 18.6.4.4(c))")
-        codeNotes.add("SBC 304 §21.5.3: Hooks = 135° with 10db extension")
+        codeNotes.add("SBC 304 §25.3.4 with Table 25.3.2: 135-degree hook, extension greater of 6db and 75 mm")
 
         if (finalSpacing < shearResult.stirrupSpacing) {
             codeNotes.add("Seismic spacing ${finalSpacing.toInt()}mm < normal spacing ${shearResult.stirrupSpacing.toInt()}mm (governed by seismic)")
