@@ -30,6 +30,7 @@ internal val noteRules: List<NoteRule> = listOf(
     NoteRule(Regex("""^ECP 203-2025 Sec\. 6-4-7 \(a\): .*$"""), R.string.note_col_rho_min_ref),
     NoteRule(Regex("""^ECP 203-2025 Sec\. 6-4-7 \(b\): .*$"""), R.string.note_col_rho_max_ref),
     NoteRule(Regex("""^ECP 203-2025 Sec\. 6-4-7 \(g, h\): .*$"""), R.string.note_col_ties_ref),
+    NoteRule(Regex("""^ECP 203-2025 6-4-5-3 \(the unbraced-frame method.*$""", RegexOption.DOT_MATCHES_ALL), R.string.note_col_sway_method),
 )
 
 /**

@@ -2654,6 +2654,7 @@
     <string name="column_design_moment_x">Design moment X (6-38, after the 6-4-5-2 addition)</string>
     <string name="column_design_moment_y">Design moment Y (6-38, after the 6-4-5-2 addition)</string>
     <string name="column_added_moment">Added moment Madd = Pu x delta (6-36)</string>
+    <string name="note_col_sway_method">ECP 203-2025 6-4-5-3 (the unbraced-frame method, Eq 6-40 and Eq 6-41) is not computed: Eq 6-41 needs the number of columns in the storey and each column's deflection (δav = Σδ / n), which this page does not take. The design moment uses this member's own deflection, Eq 6-36 and Eq 6-37 - the braced-frame method of 6-4-5-2 applied to a sway column: an app assumption, so this result reads PRELIMINARY - UNVERIFIED.</string>
     <string name="column_slenderness">Slenderness</string>
     <string name="column_slender_tag">Slender</string>
     <string name="column_short_tag">Short</string>

@@ -1795,7 +1795,7 @@ class CalculatorEngine @Inject constructor(
             addedMomentKnM = if (addedMomentFormed) maddGoverning else null,
             codeNotes = res.codeNotes + (
                 if (swayMethodNotComputed) listOf(
-                    "ECP 203-2025 6-4-5-3 (the unbraced-frame method, Eq 6-40 and Eq 6-41) is not computed: Eq 6-41 needs the number of columns in the storey and each column's deflection (delta_av = sum(delta) / n), which this page does not take. The design moment uses this member's own deflection, Eq 6-36 and Eq 6-37 - the braced-frame method of 6-4-5-2 applied to a sway column: an app assumption, so this result is preliminary. / البند 6-4-5-3 (طريقة الإطار غير المقيد جانبياً، المعادلتان 6-40 و6-41) غير محسوب: المعادلة 6-41 تحتاج عدد أعمدة الطابق وانبعاج كل عمود (delta_av = مجموع delta / n)، وهذه الصفحة لا تأخذهما. العزم التصميمي يستخدم انبعاج هذا العمود وحده، المعادلتان 6-36 و6-37 - طريقة الإطار المقيد 6-4-5-2 مطبقة على عمود متحرك جانبياً: فرض من التطبيق، ولذلك هذه النتيجة أولية."
+                    "ECP 203-2025 6-4-5-3 (the unbraced-frame method, Eq 6-40 and Eq 6-41) is not computed: Eq 6-41 needs the number of columns in the storey and each column's deflection (deltav = sum(delta) / n), which this page does not take. The design moment uses this member's own deflection, Eq 6-36 and Eq 6-37 - the braced-frame method of 6-4-5-2 applied to a sway column: an app assumption, so this result reads PRELIMINARY - UNVERIFIED.""
                 ) else emptyList()
             ) + (
                 if (placement.placed)
