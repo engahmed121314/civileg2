@@ -42,6 +42,29 @@ object StairTopBar {
 
 object BbsGenerator {
 
+    /**
+     * Standard reinforcement stock length, mm. An app value: the schedule says for every mark whether its cut fits one
+     * stock length, because a cut with no statement about stock is a fabrication defect.
+     */
+    const val STOCK_LENGTH_MM = 12000.0
+
+    /**
+     * Splice lap as a multiple of the bond length.
+     *
+     * Source: ECP 203-2025 clause 4-2-5-2-6, printed page 4-58, item (ج): the tension lap is 1.3 l_d when the steel at
+     * the section is less than twice the steel required, or when the spliced steel at the section is more than half the
+     * steel there. Both hold here - the tank wall is designed to the required area, not to double it - so 1.3 l_d is the
+     * code's lap for these bars and not an app value. Where the section carries at least twice the required steel and not
+     * more than half of it is spliced, the lap is l_d itself (item (ب), printed page 4-57).
+     */
+    const val LAP_FACTOR = 1.3
+
+    /** Laps a bar of this length needs: one per joint, and a closed loop also laps at its closure. */
+    private fun lapsFor(lengthMm: Double, closedLoop: Boolean): Int {
+        val pieces = ceil(lengthMm / STOCK_LENGTH_MM).toInt().coerceAtLeast(1)
+        return if (closedLoop) pieces else pieces - 1
+    }
+
     /** Builds rows only from explicitly adopted physical groups. No extra
      * topping steel, hooks, laps or stirrups are invented here. Review-only
      * schedules must be labeled by the caller, never issued as final detailing.
@@ -613,14 +636,19 @@ object BbsGenerator {
         }
         val wallAnchorageMm = if (tableAnchorageMultiple.isNaN()) 40.0 * wallDia else tableAnchorageMultiple * wallDia
         val wallBarLength = result.height * 1000.0 + wallAnchorageMm
+        // The lap: the cut is only fabrication-ready with one, and the mark states whether it still fits one stock length.
+        val wallLapMm = LAP_FACTOR * (if (tableAnchorageMultiple.isNaN()) 40.0 else tableAnchorageMultiple) * wallDia
+        val wallLaps = lapsFor(wallBarLength, closedLoop = false)
+        val wallCutMm = wallBarLength + wallLaps * wallLapMm
         entries.add(
             BbsEntry(
                 memberMark = mark, barMark = "01",
                 diameter = wallDia, shapeCode = 0, count = wallBarCount,
                 lengthA = result.height * 1000.0,
                 lengthB = wallAnchorageMm,
-                totalLengthPerBar = wallBarLength,
-                totalWeightKg = wallBarCount * wallBarLength / 1000.0 * (wallDia.toDouble().pow(2) / 162.0)
+                lengthC = wallLaps * wallLapMm,
+                totalLengthPerBar = wallCutMm,
+                totalWeightKg = wallBarCount * wallCutMm / 1000.0 * (wallDia.toDouble().pow(2) / 162.0)
             )
         )
 
@@ -662,14 +690,16 @@ object BbsGenerator {
         // outer by the wall thickness on each of the four sides.
         val outerLoopMm = wallPerimeterMm - 8 * coverMm
         val innerLoopMm = wallPerimeterMm - 8 * result.wallThickness + 8 * coverMm
-        val hLapMm = 40.0 * hBar.diameter
+        val hLapMm = LAP_FACTOR * (if (tableAnchorageMultiple.isNaN()) 40.0 else tableAnchorageMultiple) * hBar.diameter
         for ((barMark, loopMm) in listOf("04" to outerLoopMm, "05" to innerLoopMm)) {
-            val cutMm = loopMm + hLapMm
+            // A closed loop always laps at its closure, and once more per joint when it is longer than one stock length.
+            val hLaps = lapsFor(loopMm, closedLoop = true)
+            val cutMm = loopMm + hLaps * hLapMm
             entries.add(
                 BbsEntry(
                     memberMark = mark, barMark = barMark,
                     diameter = hBar.diameter, shapeCode = 0, count = hBarsPerFace,
-                    lengthA = loopMm, lengthB = hLapMm,
+                    lengthA = loopMm, lengthB = hLaps * hLapMm,
                     totalLengthPerBar = cutMm,
                     totalWeightKg = hBarsPerFace * cutMm / 1000.0 * (hBar.diameter.toDouble().pow(2) / 162.0)
                 )
@@ -692,6 +722,9 @@ object BbsGenerator {
         }
         val fcu = result.fcu.toInt()
         val fy = result.fy.toInt()
+        // The multiple the cuts actually use: the table's tension value, or the 40d app value where the table prints
+        // no row or column for this pair. Same name and same expression as the generator's bondMultiple.
+        val bondMultiple = if (tableMultiple.isNaN()) 40.0 else tableMultiple
         val wallLine = if (tableMultiple.isNaN()) {
             "Wall vertical anchorage: an app value of 40d, because the bond length table prints no row for fcu $fcu with fy $fy (or the design is not an ECP design)."
         } else {
@@ -711,8 +744,36 @@ object BbsGenerator {
             "App assumption: the anchorage rule for wall horizontal steel was not located in the references held, so the horizontal bars are cut straight between faces with no hook and close on a 40d lap, which is an app value and not a code requirement.",
             wallLine,
             "Base bars are cut with 9d at each end: an app value, not the bond length table's value.",
+            stockLineEn(result, cover, bondMultiple),
+            loopLineEn(result, cover, bondMultiple),
+            "Lap: ${"%.1f".format(LAP_FACTOR)} x the bond length (ECP 203-2025 clause 4-2-5-2-6 item (ج), printed page 4-58), because the steel provided is not twice the steel required; at a section carrying double the required steel with not more than half of it spliced the lap is the bond length itself (item (ب), printed page 4-57). Stock length ${(STOCK_LENGTH_MM / 1000.0).toInt()} m is an app value.",
             "Cut with the cover the design used (${cover.toInt()} mm), not with a default."
         )
+    }
+
+    /** Mark 01's stock statement: pieces, laps and whether the cut fits one stock length. */
+    private fun stockLineEn(result: TankResult, cover: Double, anchorageMultiple: Double): String {
+        val dia = result.wallReinforcement.diameter
+        val barLength = result.height * 1000.0 + anchorageMultiple * dia
+        val laps = lapsFor(barLength, closedLoop = false)
+        val lap = LAP_FACTOR * anchorageMultiple * dia
+        return if (laps == 0) {
+            "Mark 01: one piece per bar and no lap; the ${barLength.toInt()} mm cut fits one ${(STOCK_LENGTH_MM / 1000.0).toInt()} m stock length."
+        } else {
+            "Mark 01: $laps lap(s) of ${lap.toInt()} mm per bar, cut ${(barLength + laps * lap).toInt()} mm; the bar does not fit one stock length. Adjacent laps are staggered with their centres at least ${"%.1f".format(LAP_FACTOR)} splice lengths apart (clause 4-2-5-2-6 item (ب), printed page 4-57), and no splice sits in the region of maximum moment (clause 4-2-5-2-5, printed page 4-57)."
+        }
+    }
+
+    /** Marks 04 and 05: the loop length, the closure lap, and where the splice falls. */
+    private fun loopLineEn(result: TankResult, cover: Double, anchorageMultiple: Double): String {
+        val perimeter = 2 * (result.length + result.width) * 1000.0
+        val outer = perimeter - 8 * cover
+        val inner = perimeter - 8 * result.wallThickness + 8 * cover
+        val dia = result.wallHorizontalBar.diameter
+        val lap = LAP_FACTOR * anchorageMultiple * dia
+        val outerLaps = lapsFor(outer, closedLoop = true)
+        val innerLaps = lapsFor(inner, closedLoop = true)
+        return "Marks 04 and 05: loops of ${outer.toInt()} mm and ${inner.toInt()} mm, $outerLaps and $innerLaps laps of ${lap.toInt()} mm (the closure and one per joint past one stock length). Adjacent laps are staggered with their centres at least ${"%.1f".format(LAP_FACTOR)} splice lengths apart (clause 4-2-5-2-6 item (ب), printed page 4-57); the position of each splice is set on site."
     }
 
     /**
