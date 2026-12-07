@@ -904,13 +904,22 @@ private fun ColumnResultCard(result: CalculatorEngine.ColumnResult) {
                 // composable lambda, so a stringResource inside it would not compile.
                 val bracingLabel = stringResource(R.string.column_slenderness_missing_bracing)
                 val endConditionLabel = stringResource(R.string.column_slenderness_missing_end_condition)
-                val text = inputs.describe(
-                    keys = keys,
-                    label = { if (it == inputs.KEY_BRACING) bracingLabel else endConditionLabel },
-                    joiner = stringResource(R.string.column_slenderness_missing_join),
-                    prefix = stringResource(R.string.column_slenderness_missing_prefix),
-                    suffix = stringResource(R.string.column_slenderness_missing_suffix)
-                ).ifBlank { stringResource(R.string.column_slenderness_not_assessed) }
+                // The row states the fact: which input the check needs and did not get. No prefix and no state
+                // word - a state word tells the engineer nothing to enter, and the row exists to tell them.
+                val joiner = stringResource(R.string.column_slenderness_missing_join)
+                val text = if (keys.isEmpty()) {
+                    // The engine clears slendernessAssessed only when an input is missing, so this branch should be
+                    // unreachable. If it is reached, the row names both inputs rather than a state.
+                    listOf(bracingLabel, endConditionLabel).joinToString(joiner)
+                } else {
+                    inputs.describe(
+                        keys = keys,
+                        label = { if (it == inputs.KEY_BRACING) bracingLabel else endConditionLabel },
+                        joiner = joiner,
+                        prefix = "",
+                        suffix = stringResource(R.string.column_slenderness_missing_suffix)
+                    )
+                }
                 ResultDataRow(stringResource(R.string.column_slenderness), text)
             } else {
                 // The band is the classifier's own word - Short, Slender or NotPermitted - resolved through a string, not a
