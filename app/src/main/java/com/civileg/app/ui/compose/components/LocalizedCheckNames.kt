@@ -47,8 +47,10 @@ private val checkNameResources: Map<String, Int> = mapOf(
     "Waist >= a/10 (Eq. 6-6a cantilever slab minimum, analogy)" to R.string.chk_st_waist_a10,
     "Deflection (Table 4-10 Ln/t limit)" to R.string.chk_st_defl,
     "2R + G (Comfort)" to R.string.chk_st_comfort,
-    "Riser ≤ 180mm" to R.string.chk_st_riser,
-    "Going ≥ 250mm" to R.string.chk_st_going,
+    // Keyed on the number-free check name: a key that carries a number stops matching the moment an
+    // engine changes the limit, and the card then prints raw English on an Arabic page.
+    "Riser limit" to R.string.chk_st_riser,
+    "Going limit" to R.string.chk_st_going,
     "Punching, concrete only (Table 22.6.5.2): studs required" to R.string.chk_fs_punch_conc_318,
     "Punching shear with studs (22.6.6, 22.6.8)" to R.string.chk_fs_punch_studs_318,
     "Punching outside drop panel" to R.string.chk_fs_punch_outer,
