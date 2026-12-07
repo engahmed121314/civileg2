@@ -553,19 +553,39 @@ class ACIAdvancedSlab {
         ribSpacing: Double  // مم - المسافة بين الكمريتات (البحر الفعال)
     ): SlabDesignResult {
         val codeNotes = mutableListOf<String>()
-        val d = toppingThickness - 20.0 - 3.0  // عمق فعال صغير (cover + bar/2)
+        val warnings = mutableListOf<String>()
         val b = 1000.0
-        val span_m = ribSpacing / 1000.0
+        val spanM = ribSpacing / 1000.0
 
-        // عزم التغطية: Mu = wu × L² / 10 (مستمرة)
-        val Mu = wu * span_m * span_m / 10.0  // kN.m/m
+        // ACI 318 Table 20.6.1.3.1: cover to a slab not exposed to weather or ground is 20 mm.
+        val cover = TOPPING_COVER_MM
 
-        val (rho, asRequired, Rn) = computeRnRho(Mu, fcPrime, fy, d)
-        val (ecoBar, ecoSpacing, ecoAs) = selectEconomicalBar(asRequired, toppingThickness)
+        // Mu = wu L^2/10 takes the topping as continuous over the ribs. The page collects no support
+        // condition for the topping, so that coefficient is the app's assumption and the note says so.
+        val Mu = wu * spanM * spanM / 10.0  // kN.m/m
+        codeNotes.add("Topping moment: Mu = wu L^2/10 = ${"%.2f".format(Mu)} kN.m/m, the topping taken as continuous over the ribs: افتراض تطبيقي وليس اشتراطاً من الكود")
 
-        codeNotes.add(String.format("Topping: h=%.0fmm, Mu=%.2f kN.m/m, As=%.1f mm²/m", 
-            toppingThickness, Mu, asRequired))
-        codeNotes.add(String.format("Topping steel: Φ%.0f @ %.0fmm (ACI 7.6.1.1)", ecoBar, ecoSpacing))
+        // Effective depth from the bar the topping design selects, not an assumed half bar: design at the
+        // smallest bar, let the requirement select the bar, design once more at that bar's depth.
+        fun sectionAt(barDia: Double): Triple<Double, Double, Double> {
+            val depth = toppingThickness - cover - barDia / 2.0
+            val (_, asReq, rn) = computeRnRho(Mu, fcPrime, fy, depth)
+            return Triple(depth, asReq, rn)
+        }
+        val smallestBar = BAR_DIAMETERS.first()
+        val firstPass = sectionAt(smallestBar)
+        val firstSelection = selectEconomicalBar(firstPass.second, toppingThickness)
+        val finalPass = if (firstSelection.first == smallestBar) firstPass else sectionAt(firstSelection.first)
+        val (ecoBar, ecoSpacing, ecoAs) = selectEconomicalBar(finalPass.second, toppingThickness)
+        val d = finalPass.first
+        val asRequired = finalPass.second
+
+        codeNotes.add(String.format("Topping: h=%.0fmm, d=%.0fmm = h - %.0f - Φ%.0f/2 (the bar this design selects), Mu=%.2f kN.m/m, As=%.1f mm²/m",
+            toppingThickness, d, cover, ecoBar, Mu, asRequired))
+        codeNotes.add(String.format("Topping steel: Φ%.0f @ %.0fmm (ACI 7.6.1.1), As provided %.1f mm²/m", ecoBar, ecoSpacing, ecoAs))
+        if (ecoAs < asRequired) {
+            warnings.add(String.format("ACI 7.6.1.1: topping steel provided %.1f mm²/m is below the %.1f mm²/m required", ecoAs, asRequired))
+        }
 
         return SlabDesignResult(
             requiredReinforcement = asRequired,
@@ -574,8 +594,10 @@ class ACIAdvancedSlab {
             barSpacing = ecoSpacing,
             minThickness = toppingThickness,
             shearCapacity = 0.17 * sqrt(fcPrime) * b * d / 1000.0,
-            isSafe = true,
-            utilizationRatio = 0.5,
+            // The verdict is the comparison that was computed, not a standing true.
+            isSafe = ecoAs >= asRequired,
+            utilizationRatio = if (ecoAs > 0.0) asRequired / ecoAs else 1.0,
+            warnings = warnings,
             codeNotes = codeNotes
         )
     }
@@ -1009,6 +1031,9 @@ class ACIAdvancedSlab {
      * اختيار البديل الاقتصادي: أصغر قطر سيخ يعطي تسليح كافٍ
      * ACI 7.7.2.3: max spacing = min(3h, 450mm)
      */
+    /** ACI 318 Table 20.6.1.3.1: cover to a slab not exposed to weather or ground. */
+    private val TOPPING_COVER_MM = 20.0
+
     private fun selectEconomicalBar(
         asRequired: Double,  // mm²/m
         thickness: Double    // مم
