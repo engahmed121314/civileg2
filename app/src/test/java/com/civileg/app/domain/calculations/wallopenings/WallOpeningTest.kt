@@ -46,8 +46,9 @@ class WallOpeningTest {
         assertEquals(WallOpeningDesign.Status.PASS, res.status)
         assertTrue(res.isSafe)
         assertEquals(2, res.headerBeamReinforcement.numberOfBars)
-        // Table 6-14: vertical 0.40% of 200x1000 = 800 mm2/m total, 400 per face -> phi10 @ 195
-        assertEquals(195.0, l.verticalMeshSpacingMm, 1e-9)
+        // Table 6-14, governing row (section wholly in tension, the page cannot know the wall's stress state):
+        // fy = 360 >= 350 -> 0.45% of 200x1000 = 900 mm2/m total, 450 per face -> phi10 @ 170
+        assertEquals(170.0, l.verticalMeshSpacingMm, 1e-9)
     }
 
     // Effective span (6-3-1-2): centre-to-centre governs only when the piers are very narrow.

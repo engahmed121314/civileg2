@@ -135,7 +135,9 @@ class ECPWallOpening : WallOpeningDesign {
         steps.add("البحر الصافي Ln = عرض الفتحة = ${fmt(clear)} مم، قطاعا الارتكاز ${fmt(pierLeft)} / ${fmt(pierRight)} مم، الحمل النهائي w = ${fmt1(w)} ك.ن/م")
 
         // ───────── جدول 6-14: الحد الأدنى لتسليح الحائط (مستقل عن العتب) ─────────
-        val rhoV = 0.0040                                 // ضغط، جدول 6-14
+        // جدول 6-14: الصفحة لا تحدد حالة إجهاد الحائط، فتُؤخذ النسبة الحاكمة — صف القطاع المعرض
+        // بأكمله لإجهادات شد: 0.80% للصلب العادي و0.45% للصلب عالي المقاومة (إجمالي الوجهين).
+        val rhoV = if (fy < 350.0) 0.0080 else 0.0045
         val rhoH0 = if (fy < 350.0) 0.0030 else 0.0025    // جدول 6-14
 
         // ───────── اختيار قطر الكانات وقطر التسليح السفلي ─────────
@@ -180,7 +182,7 @@ class ECPWallOpening : WallOpeningDesign {
         val hDia = max(8.0, 0.25 * vDia)                   //
         val asHFace = rhoH * t * 1000.0 / 2.0
         val hSpacing = min(min(15.0 * vDia, 200.0), floorTo5(area(hDia) * 1000.0 / asHFace))
-        steps.add("شبكة الحائط (جدول 6-14): رأسي ${fmt1(rhoV * 100)}% = ${fmt(asVFace)} مم²/م لكل وجه → Φ${vDia.toInt()}@${fmt(vSpacing)}، أفقي ${fmt1(rhoH * 100)}% = ${fmt(asHFace)} مم²/م لكل وجه → Φ${hDia.toInt()}@${fmt(hSpacing)}")
+        steps.add("شبكة الحائط (جدول 6-14، الصف الحاكم: القطاع المعرض بأكمله لإجهادات شد): رأسي ${fmt1(rhoV * 100)}% = ${fmt(asVFace)} مم²/م لكل وجه → Φ${vDia.toInt()}@${fmt(vSpacing)}، أفقي ${fmt1(rhoH * 100)}% = ${fmt(asHFace)} مم²/م لكل وجه → Φ${hDia.toInt()}@${fmt(hSpacing)}")
 
         // ───────── الحكم الوحيد للصفحة ─────────
         var util = 0.0

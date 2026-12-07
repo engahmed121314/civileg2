@@ -256,7 +256,7 @@ fun ProfessionalWallOpeningDrawing(
             }
             if (horizontalMeshSpacing > 0.0) {
                 rows.add(listOf("W2", "Wall horizontal, each face", "Ø${horizontalMeshDia.toInt()}", "@ ${horizontalMeshSpacing.toInt()}",
-                    src("Table 6-14")))
+                    src("Clause 6-5-2-2-2")))
             }
             val tblLeft = margin
             val tblW = W - 2 * margin
