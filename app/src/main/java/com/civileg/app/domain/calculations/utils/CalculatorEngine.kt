@@ -695,11 +695,16 @@ class CalculatorEngine @Inject constructor(
         // with a KL/r unit bug injecting a spurious ×1000 factor).
         val domain = code
         val grade = inputs.grade
-        val Pu = inputs.axialLoad.coerceAtLeast(0.0)
-        val Mu = inputs.moment.coerceAtLeast(0.0)
-        val Vu = inputs.shear.coerceAtLeast(0.0)
-        val Lmm = inputs.length.coerceAtLeast(1.0)
-        val Lbmm = inputs.unbracedLength.coerceAtLeast(1.0)
+        // No silent substitution (ADR-010, Rule 1.4). These five lines used to clamp: a negative
+        // demand became 0.0 kN, a zero length became 1 mm, and Lb = 0 - the engine's "continuously
+        // braced" - became 1 mm, so lateral-torsional buckling was computed for a length nobody
+        // entered. A clamp turns an input the page cannot mean into a different number that then
+        // passes or fails a check on the engineer's behalf. Refuse instead, and let Lb keep its 0.
+        val Pu = InputGuard.nonNegative("inputs.axialLoad", inputs.axialLoad)
+        val Mu = InputGuard.nonNegative("inputs.moment", inputs.moment)
+        val Vu = InputGuard.nonNegative("inputs.shear", inputs.shear)
+        val Lmm = InputGuard.positive("inputs.length", inputs.length)
+        val Lbmm = InputGuard.nonNegative("inputs.unbracedLength", inputs.unbracedLength)
 
         return when (domain) {
             com.civileg.app.domain.entities.DesignCode.ECP ->

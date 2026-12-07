@@ -111,7 +111,9 @@ class SteelViewModel @Inject constructor(
     ) {
         InputGuard.notNull("section", section)
         InputGuard.notNull("inputs", inputs)
-        InputGuard.positive("inputs.unbracedLength", inputs.unbracedLength)
+        // Lb = 0 is a real input, not a missing one: the engine reads it as continuously braced
+        // (SteelDesignEngine.kt:134). Requiring it to be positive refused that case at the door.
+        InputGuard.nonNegative("inputs.unbracedLength", inputs.unbracedLength)
         InputGuard.positive("inputs.length", inputs.length)
 
         // Store actual inputs for PDF export
