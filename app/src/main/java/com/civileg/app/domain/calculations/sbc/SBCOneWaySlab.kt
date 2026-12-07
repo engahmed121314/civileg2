@@ -1,6 +1,8 @@
 package com.civileg.app.domain.calculations.sbc
 
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.domain.calculations.Warn
+import com.civileg.app.domain.calculations.warn
 import com.civileg.app.domain.calculations.slab.SbcSolidSlab
 import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.calculations.sbc.SBCSlabCommon.f
@@ -49,8 +51,7 @@ internal object SBCOneWaySlab {
         val neg = if (mNeg > 0.0) SBCSlabCommon.designStrip("Support (top) strip", mNeg, fc, fy, h, cover, maxSpacing) else null
 
         val failures = mutableListOf<String>()
-        val warnings = mutableListOf<String>()
-        val missing = mutableListOf<String>()
+        val warnings = mutableListOf<Warn>()
         if (!pos.ok) failures.add(pos.failure ?: "Positive strip failed")
         if (neg != null && !neg.ok) failures.add(neg.failure ?: "Support strip failed")
 
@@ -65,8 +66,12 @@ internal object SBCOneWaySlab {
 
         val hMin = SBCSlabCommon.hMin(spanMm, denom, fy)
         val serviceOk = h >= hMin
-        if (!serviceOk) missing.add("Deflection: h ${f(h, 0)} mm is below Table 7.3.1.1 l/${f(denom, 0)} x (0.4 + fy/700) = ${f(hMin, 0)} mm, so the 24.2 deflection calculation is required and is not implemented here")
-        missing.add("Table 7.3.1.1 applies only to a slab that does not support or attach to partitions or other construction likely to be damaged by large deflections; this page does not ask, so the deflection acceptance stays unconfirmed")
+        if (!serviceOk) warn(warnings,
+            "الترخيم: h ${f(h, 0)} مم أقل من جدول 7.3.1.1 l/${f(denom, 0)} × (0.4 + fy/700) = ${f(hMin, 0)} مم، فحساب الترخيم 24.2 مطلوب وغير منفَّذ هنا",
+            "Deflection: h ${f(h, 0)} mm is below Table 7.3.1.1 l/${f(denom, 0)} x (0.4 + fy/700) = ${f(hMin, 0)} mm, so the 24.2 deflection calculation is required and is not implemented here")
+        warn(warnings,
+            "جدول 7.3.1.1 ينطبق فقط على بلاطة لا تحمل أو تتصل بحوائط أو إنشاءات يضرها الترخيم الكبير؛ الصفحة لا تسأل عن ذلك، فقبول الترخيم يبقى غير مؤكد",
+            "Table 7.3.1.1 applies only to a slab that does not support or attach to partitions or other construction likely to be damaged by large deflections; this page does not ask, so the deflection acceptance stays unconfirmed")
         SBCSlabCommon.selfWeightWarning(dead, h)?.let { warnings.add(it) }
 
         val topLen = neg?.let { spanMm / 3.0 + SBCSlabCommon.developmentLength(fc, fy, it.bar, cover, it.spacing, true, h) } ?: 0.0
@@ -83,7 +88,7 @@ internal object SBCOneWaySlab {
             add("Deflection: Table 7.3.1.1 minimum h = ${f(hMin, 0)} mm (l/${f(denom, 0)} x (0.4 + fy/700)), provided ${f(h, 0)} mm")
         }
 
-        val flexure = SBCSlabCommon.flexureResult(pos, phiVc, vu, hMin, serviceOk, false, failures, missing, warnings, notes, sec, asSec)
+        val flexure = SBCSlabCommon.flexureResult(pos, phiVc, vu, hMin, serviceOk, false, failures, warnings, notes, sec, asSec)
         return AdvancedSlabResult(
             slabType = slab,
             flexureResult = flexure,
@@ -101,6 +106,7 @@ internal object SBCOneWaySlab {
             inventoryAnalysis = null,
             postTensionCalculations = null,
             warnings = flexure.warnings,
+            warningsEn = flexure.warningsEn,
             codeNotes = notes
         )
     }

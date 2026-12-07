@@ -1,6 +1,8 @@
 package com.civileg.app.domain.calculations.sbc
 
+import com.civileg.app.domain.calculations.Warn
 import com.civileg.app.domain.calculations.slab.SbcSolidSlab
+import com.civileg.app.domain.calculations.warn
 import com.civileg.app.domain.entities.*
 import java.util.Locale
 import kotlin.math.PI
@@ -40,10 +42,14 @@ internal object SBCSlabCommon {
         )
     }
 
-    /** Self-weight floor warning: entered dead load below the slab's own weight is almost always a missing term. */
-    fun selfWeightWarning(dead: Double, h: Double): String? {
+    /** Self-weight floor warning: entered dead load below the slab's own weight is almost always a missing term.
+     *  A pair, because this list reaches the Arabic screen as well as the English sheet. */
+    fun selfWeightWarning(dead: Double, h: Double): Warn? {
         val sw = CONCRETE_UNIT_WEIGHT * h / 1000.0
-        return if (dead < sw) "Dead load ${f(dead, 2)} kN/m2 is below the slab self-weight ${f(sw, 2)} kN/m2 (h = ${f(h, 0)} mm at ${f(CONCRETE_UNIT_WEIGHT, 0)} kN/m3): confirm that self-weight is included" else null
+        return if (dead < sw) Warn(
+            "الحمل الميت ${f(dead, 2)} kN/m2 أقل من وزن البلاطة الذاتي ${f(sw, 2)} kN/m2 (h = ${f(h, 0)} مم عند ${f(CONCRETE_UNIT_WEIGHT, 0)} kN/m3): تأكد من إدخال الوزن الذاتي",
+            "Dead load ${f(dead, 2)} kN/m2 is below the slab self-weight ${f(sw, 2)} kN/m2 (h = ${f(h, 0)} mm at ${f(CONCRETE_UNIT_WEIGHT, 0)} kN/m3): confirm that self-weight is included"
+        ) else null
     }
 
     /** Table 7.3.1.1 value, multiplied by (0.4 + fy/700) (7.3.1.1.1). */
@@ -118,11 +124,16 @@ internal object SBCSlabCommon {
         recommendation = if (assessed) "" else "Increase the thickness to at least ${f(hMin, 0)} mm or calculate the deflection per 24.2"
     )
 
-    /** Builds the SlabDesignResult of the governing strip. [failures] decide isSafe; [missing] keep the verdict incomplete. */
+    /** Builds the SlabDesignResult of the governing strip. [failures] decide isSafe.
+     *  [warnings] is the pair list the page shows and the sheet prints; [failures] are still English on both sides on
+     *  this path - their twin is the flexure core's own note, which is not paired yet.
+     *
+     *  There is no missing-input list here any more: every kind that filled one was writing a qualification that
+     *  belongs on the warning list, so those lines moved there and the empty field stopped being carried. */
     fun flexureResult(
         main: Strip, phiVc: Double, vu: Double, minThickness: Double,
         serviceabilityAssessed: Boolean, codeAcceptance: Boolean,
-        failures: List<String>, missing: List<String>, warnings: List<String>, notes: List<String>,
+        failures: List<String>, warnings: List<Warn>, notes: List<String>,
         secondary: Triple<Double, Double, Double>?, secondaryAs: Double
     ): SlabDesignResult {
         val shearRatio = if (phiVc > 0.0) vu / phiVc else 0.0
@@ -137,7 +148,8 @@ internal object SBCSlabCommon {
             shearCapacity = phiVc,
             isSafe = !failed,
             utilizationRatio = max(shearRatio, steelRatio),
-            warnings = warnings + failures,
+            warnings = warnings.map { it.display } + failures,
+            warningsEn = warnings.map { it.en } + failures,
             codeNotes = notes,
             serviceabilityAssessed = serviceabilityAssessed,
             serviceabilityCodeAcceptance = codeAcceptance,
@@ -145,7 +157,6 @@ internal object SBCSlabCommon {
             secondaryReinforcement = secondaryAs,
             secondaryBarDiameter = secondary?.first ?: 0.0,
             secondaryBarSpacing = secondary?.second ?: 0.0,
-            missingInputWarnings = missing,
             failedCheckReasons = failures
         )
     }

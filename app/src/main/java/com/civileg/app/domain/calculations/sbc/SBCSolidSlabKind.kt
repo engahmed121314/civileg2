@@ -1,6 +1,9 @@
 package com.civileg.app.domain.calculations.sbc
 
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.domain.calculations.Warn
+import com.civileg.app.domain.calculations.warn
+import com.civileg.app.domain.calculations.warnEn
 import com.civileg.app.domain.calculations.sbc.SBCSlabCommon.f
 import com.civileg.app.domain.calculations.slab.SbcSolidSlab
 import com.civileg.app.domain.entities.*
@@ -40,8 +43,7 @@ internal object SBCSolidSlabKind {
         val twoWay = ly <= 2.0 * lx
 
         val failures = mutableListOf<String>()
-        val warnings = mutableListOf<String>()
-        val missing = mutableListOf<String>()
+        val warnings = mutableListOf<Warn>()
         val notes = mutableListOf<String>()
         notes.add("SBC 304-CR-2018 solid slab, ${if (twoWay) "two-way simply supported panel" else "one-way strip"}: short span ${f(lx, 2)} m, long span ${f(ly, 2)} m, h = ${f(h, 0)} mm")
         notes.add(ld.text)
@@ -50,8 +52,8 @@ internal object SBCSolidSlabKind {
 
         val main = SbcSolidSlab.strip(mu, vu, fc, fy, h, lxMm, cover, 10.0, if (twoWay) "Short strip" else "Slab strip")
         val secondary = if (twoWay) SbcSolidSlab.strip(0.0, 0.0, fc, fy, h, ly * 1000.0, cover, 10.0, "Long strip (minimum steel)") else null
-        main.warnings.forEach { if (!main.isSafe) failures.add(it) else warnings.add(it) }
-        secondary?.warnings?.forEach { warnings.add(it) }
+        main.warnings.forEach { if (!main.isSafe) failures.add(it) else warnEn(warnings, it) }
+        secondary?.warnings?.forEach { warnEn(warnings, it) }
         notes.addAll(main.codeNotes)
         secondary?.codeNotes?.forEach { notes.add(it) }
 
@@ -59,7 +61,9 @@ internal object SBCSolidSlabKind {
         if (shearFail && failures.none { it.contains("phi Vc") }) failures.add("Shear: Vu ${f(vu)} kN/m exceeds phi Vc ${f(main.shearCapacity)} kN/m (22.5.6.1, Table 21.2.1): increase the thickness")
 
         val hMin = SbcSolidSlab.hMinOneWaySimple(lxMm, fy)
-        missing.add("Deflection: 24.2 is not implemented; the Table 7.3.1.1 minimum thickness ${f(hMin, 0)} mm is reported, not a deflection")
+        warn(warnings,
+            "الترخيم: 24.2 غير منفَّذ؛ يُذكر الحد الأدنى للسمك من جدول 7.3.1.1 (${f(hMin, 0)} مم) وليس ترخيمًا",
+            "Deflection: 24.2 is not implemented; the Table 7.3.1.1 minimum thickness ${f(hMin, 0)} mm is reported, not a deflection")
         SBCSlabCommon.selfWeightWarning(dead, h)?.let { warnings.add(it) }
 
         val d = if (main.barDiameter > 0.0) h - cover - main.barDiameter / 2.0 else h - cover - 5.0
@@ -73,7 +77,6 @@ internal object SBCSolidSlabKind {
                 serviceabilityCodeAcceptance = false,
                 assessedFailure = failures.isNotEmpty(),
                 failedCheckReasons = failures,
-                missingInputWarnings = missing,
                 secondaryReinforcement = secAs,
                 secondaryBarDiameter = secBar.first,
                 secondaryBarSpacing = secBar.second,
@@ -103,7 +106,8 @@ internal object SBCSolidSlabKind {
             formworkArea = lx * ly,
             inventoryAnalysis = null,
             postTensionCalculations = null,
-            warnings = main.warnings + warnings,
+            warnings = main.warnings + warnings.map { it.display },
+            warningsEn = (main.warningsEn.orEmpty().takeIf { it.size == main.warnings.size } ?: main.warnings) + warnings.map { it.en },
             codeNotes = notes
         )
     }
