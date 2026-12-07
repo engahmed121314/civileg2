@@ -25,6 +25,11 @@ class PileFoundationViewModel @Inject constructor(
     private val repository: DesignRepository
 ) : ViewModel() {
 
+    // The row this page wrote last. A recalculation hands it back so the repository replaces it instead of
+    // appending a second record; saveAsNew() clears it, the one way a second record is made for the same pile.
+    private var savedDesignId = 0L
+    fun saveAsNew() { savedDesignId = 0L }
+
     private val _result = MutableLiveData<PileDesignResult?>()
     val result: LiveData<PileDesignResult?> = _result
 
@@ -395,7 +400,8 @@ class PileFoundationViewModel @Inject constructor(
     fun saveDesign(projectId: Long, name: String) {
         val res = _result.value ?: return
         viewModelScope.launch {
-            repository.savePileFoundationDesign(projectId, name, res)
+            val rows = repository.savePileFoundationDesign(projectId, name, res, id = savedDesignId)
+            savedDesignId = rows.designId
         }
     }
 }
