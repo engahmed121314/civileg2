@@ -568,7 +568,7 @@ class ECPAdvancedSlab {
         val fs = fy / 1.15
         val astRequired = Mu_Nmm / (fs * leverArm)
 
-        // الحد الأدنى للتسليح للعناصر المسبقة: 0.15% Ag (ECP 203 جدول 4-8)
+        // الحد الأدنى للتسليح للعناصر المسبقة: 0.15% Ag (قيمة التطبيق؛ لا بند ECP 203-2025 محدد لها — الجدول 4-8 هو معاملات التشريخ β)
         val asMin = 0.0015 * b * totalThickness
         val asFinal = max(astRequired, asMin)
 
