@@ -26,6 +26,12 @@ class RetainingWallViewModel @Inject constructor(
     private val calculatorEngine: CalculatorEngine
 ) : ViewModel() {
 
+    // The rows this page wrote last. A recalculation hands them back so the repository replaces them instead of
+    // appending a second record; saveAsNew() clears them, the one way a second record is made for the same member.
+    private var savedDesignId = 0L
+    private var savedDetailId = 0L
+    fun saveAsNew() { savedDesignId = 0L; savedDetailId = 0L }
+
     private val _result = MutableLiveData<CalculatorEngine.RetainingWallResult?>()
     val result: LiveData<CalculatorEngine.RetainingWallResult?> = _result
 
@@ -128,7 +134,14 @@ class RetainingWallViewModel @Inject constructor(
             val scheduleSteelKg = runCatching {
                 BbsGenerator.generateRetainingWallBbs("RW1", result, wallLengthM).sumOf { it.totalWeightKg }
             }.getOrDefault(0.0)
-            repository.saveRetainingWallDesign(projectId, name, result, wallLengthM, scheduleSteelKg)
+            // The id the page wrote last goes back with the design, so a second save replaces that row rather than
+            // appending a second one; the rows that came back are what the next save will replace.
+            val rows = repository.saveRetainingWallDesign(
+                projectId, name, result, wallLengthM, scheduleSteelKg,
+                id = savedDesignId, detailId = savedDetailId
+            )
+            savedDesignId = rows.designId
+            savedDetailId = rows.detailId
         }
     }
 
