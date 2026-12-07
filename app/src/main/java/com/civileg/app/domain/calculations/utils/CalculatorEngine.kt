@@ -2395,7 +2395,13 @@ class CalculatorEngine @Inject constructor(
                 val hordiGeometryFailed = domainCode == DesignCode.ECP && ribWidth > 0 && ribSpacing > 0 && ts > 50.0 &&
                     com.civileg.app.domain.calculations.ecp.ECP2020JoistRules.geometry(ribWidth, ribSpacing, ts, 50.0)
                         .take(2).any { !it.passed }
-                val concreteVol = lx * ly * ts / 1000.0
+                // A hollow-block panel is topping plus ribs with voids between them. lx x ly x ts counted the
+                // voids as concrete, overstating both the volume and the cost on a page whose quantities are
+                // meant to be exact. The net section is the one HordiReviewTakeoff.concreteM3 uses for a
+                // 1 m strip; 50.0 is the topping thickness this branch passes to the engine above.
+                val concreteVol = HollowBlockSteel.concreteVolumeM3(lx, ly, ts, 50.0, ribWidth, ribSpacing)
+                    ?: (lx * ly * ts / 1000.0) // the engine above refuses a degenerate rib geometry, so this
+                    // is unreachable for a designed panel; it keeps the gross figure rather than a false zero.
                 // res.providedReinforcement is the steel of ONE rib: muRib above is wu per rib, so the engine's
                 // area is mm2 per rib. The weight needs mm2 per metre of width, which is that area times
                 // 1000 / ribSpacing. The old line used the per-rib area as if it were per metre, so a 500 mm

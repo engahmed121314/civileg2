@@ -31,6 +31,32 @@ object HollowBlockSteel {
         return 2.0 * meshAreaPerMetre * lxM * lyM * 7850.0 / 1e6
     }
 
+    /**
+     * Net concrete of one panel in cubic metres: the topping over the whole panel plus the ribs below
+     * it, with the voids between the ribs left out. Returns null when the geometry cannot be netted
+     * (a zero dimension, a topping as thick as the slab, ribs wider than their spacing), so a caller
+     * can tell that apart from a volume of zero.
+     *
+     * Per square metre the equivalent solid thickness is topping + ribWidth/ribSpacing x (total -
+     * topping), the same net section HordiReviewTakeoff.concreteM3 uses for a 1 m strip.
+     */
+    fun concreteVolumeM3(
+        lxM: Double,
+        lyM: Double,
+        totalThicknessMm: Double,
+        toppingThicknessMm: Double,
+        ribWidthMm: Double,
+        ribSpacingMm: Double
+    ): Double? {
+        if (lxM <= 0.0 || lyM <= 0.0) return null
+        if (totalThicknessMm <= 0.0 || toppingThicknessMm <= 0.0) return null
+        if (ribWidthMm <= 0.0 || ribSpacingMm <= 0.0) return null
+        if (toppingThicknessMm >= totalThicknessMm || ribWidthMm > ribSpacingMm) return null
+        val equivalentThicknessMm = toppingThicknessMm +
+            ribWidthMm / ribSpacingMm * (totalThicknessMm - toppingThicknessMm)
+        return lxM * lyM * equivalentThicknessMm / 1000.0
+    }
+
     /** Ribs plus the topping mesh the design produced, in kilograms for one panel. */
     fun weightKg(
         asPerRib: Double,
