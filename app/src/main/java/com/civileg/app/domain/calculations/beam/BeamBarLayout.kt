@@ -126,12 +126,26 @@ object BeamBarLayout {
     ): Cand {
         val area = PI * dia * dia / 4
         var n = kotlin.math.ceil(astRequired / area - 1e-9).toInt().coerceAtLeast(2)
+        var best: Cand? = null
         while (true) {
             val l = layout(code, widthMm, dia.toInt(), n, coverMm, stirrupMm)
             val shift = if (l.rows.size > 1) l.centroidMm - l.rowCentroidMm[0] else 0.0
             val dUsed = effectiveDepth - shift
             val cap = capacity(dUsed, n * area)
             if (!l.ok || cap >= demandKnM - 1e-9 || n >= 40) return Cand(dia, n, l, dUsed, cap)
+            val here = Cand(dia, n, l, dUsed, cap)
+            val b = best
+            if (b != null && cap <= b.cap) {
+                // Another bar did not raise the capacity: each extra row moves the steel centroid down, which lowers d.
+                // The best count found stays, and it cannot carry the demand.
+                val msg = "The required steel cannot be placed in this section: with ${dia.toInt()} mm bars the capacity peaks at " +
+                    "${"%.1f".format(b.cap)} kN.m with ${b.n} bars, below the demand of ${"%.1f".format(demandKnM)} kN.m, and more bars lower the " +
+                    "effective depth so the capacity falls. / لا يمكن وضع حديد التسليح المطلوب في هذا المقطع: أقصى سعة بأسياخ " +
+                    "${dia.toInt()} مم هي ${"%.1f".format(b.cap)} كن.م عند ${b.n} أسياخ، وهي أقل من العزم المطلوب ${"%.1f".format(demandKnM)} كن.م، " +
+                    "وزيادة الأسياخ تقلل العمق الفعال فتنخفض السعة."
+                return Cand(dia, b.n, b.layout.copy(ok = false, problem = msg, sentence = msg), b.dUsed, b.cap)
+            }
+            best = here
             n++
         }
     }
