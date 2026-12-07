@@ -32,7 +32,7 @@ class ECPFooting : FootingDesign {
         fun minFootingSteelRatio(fcu: Double, fy: Double): Double =
             maxOf(0.225 * sqrt(fcu) / fy, 1.1 / fy, ECPBeam.muMinFloor(fcu, fy))
         // أقل سماكة للقواعد ECP 203
-        private const val MIN_THICKNESS = 300.0 // mm (ECP 203-2025 6-7-1 item 5, printed; pile caps 400 mm)
+        private const val MIN_THICKNESS = 300.0 // mm (ECP 203-2025 6-7-1-5, printed; pile caps 400 mm)
     }
 
     // ===================== القاعدة المنفصلة =====================
@@ -60,13 +60,13 @@ class ECPFooting : FootingDesign {
 
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
-        // ECP 203-2025 6-7-1 item 5: thickness >= 300 mm and not less than the smaller column dimension. Sized, not just warned:
+        // ECP 203-2025 6-7-1-5: thickness >= 300 mm and not less than the smaller column dimension. Sized, not just warned:
         // the thickness is raised to the minimum (50 mm step) and the report states it.
         val requestedDepth = footingDepth
         @Suppress("NAME_SHADOWING")
         val footingDepth = ECP2025FootingRules.sizedThickness(requestedDepth, min(columnWidth, columnDepth))
         if (footingDepth > requestedDepth) {
-            warnings.add("Thickness raised from ${requestedDepth.toInt()} to ${footingDepth.toInt()} mm: ECP 203-2025 6-7-1 item 5 requires at least 300 mm and not less than the smaller column dimension (${min(columnWidth, columnDepth).toInt()} mm)")
+            warnings.add("Thickness raised from ${requestedDepth.toInt()} to ${footingDepth.toInt()} mm: ECP 203 6-7-1-5 requires at least 300 mm and not less than the smaller column dimension (${min(columnWidth, columnDepth).toInt()} mm)")
         }
 
         // 2. تحويل الأحمال للخدمة (لحساب أبعاد القاعدة)
@@ -158,7 +158,8 @@ class ECPFooting : FootingDesign {
             warnings.add(String.format("ضغط التربة الأقصى %.1f kPa يتجاوز قدرة التربة %.1f kPa", q_max, soilBearingCapacity))
         }
         if (q_min < 0) {
-            warnings.add("انفصال القاعدة عن التربة (q_min < 0) — زِد الأبعاد حسب ECP 203 §7-1")
+            // No clause number: the separation requirement has not been read in the print, and a number nobody checked is worse than words.
+            warnings.add("انفصال القاعدة عن التربة (q_min < 0) — زِد الأبعاد حتى يظل الضغط على كامل مساحة القاعدة")
         }
 
         // 9. cantilever moments (factored pressure), needed to size the bars before the effective depth is final
@@ -187,7 +188,8 @@ class ECPFooting : FootingDesign {
             reinfX = calculateFootingReinforcement(fcu, fy, B, L, (footingDepth - cover - barDia / 2.0).coerceAtLeast(50.0), Mu_x_per_m, FootingDirection.SHORT, footingDepth)
             reinfY = calculateFootingReinforcement(fcu, fy, B, L, (footingDepth - cover - 1.5 * barDia).coerceAtLeast(50.0), Mu_y_per_m, FootingDirection.LONG, footingDepth)
         }
-        if (!stable) warnings.add("Bar diameter did not settle with the effective depth; flexure result is not consistent with the layout")
+        // Stated as what the page did, not as what it failed to do: the returned layout and flexure result use this diameter.
+        if (!stable) warnings.add("Bar diameter held at D${barDia.toInt()} mm after five passes; the layout and the flexure result use that diameter")
         val d = footingDepth - cover - 0.75 * barDia
         if (d <= 0) {
             warnings.add("Effective depth ≤ 0 — increase footing thickness")
