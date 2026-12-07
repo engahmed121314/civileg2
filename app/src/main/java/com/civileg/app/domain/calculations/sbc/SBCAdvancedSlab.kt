@@ -11,7 +11,9 @@ import kotlin.math.*
  *
  * SBC 304 is based on ACI 318 with Saudi-specific modifications:
  * - f'c = 0.8 x fcu (cube-to-cylinder, same as ACI 318)
- * - Enhanced cover requirements for hot/arid climate
+ * - Cover per SBC 304-CR-18 Table 20.6.1.3.1, printed page 165 (see the constants below). Exposure
+ *   classes are Table 19.3.1.1 (printed 155) and Table 19.3.2.1 (printed 156), which set w/cm,
+ *   minimum f'c and cement type; neither sets cover.
  * - Saudi market bar diameters: 14, 16, 20, 25, 32 mm
  * - Seismic requirements per SBC 304-CR-2018 Chapter 18: 18.12 for a slab acting as a diaphragm,
  *   18.14 for a member not designated as part of the seismic-force-resisting system
@@ -39,10 +41,19 @@ class SBCAdvancedSlab {
         private const val FCU_TO_FC_PRIME_FACTOR = 0.8  // SBC 304 follows ACI 318: f'c = 0.8 x fcu
         private const val GAMMA_C = 1.5
 
-        // SBC 304 Cover requirements (mm) — البند 8.2, Table 8.2
-        private const val COVER_NORMAL = 20.0      // Interior not exposed to weather (SBC 304 §7.7)
-        private const val COVER_COASTAL = 65.0     // Corrosive / coastal zones
-        private const val COVER_SEVERE = 75.0      // Severe / chemical exposure
+        // SBC 304-CR-18 Table 20.6.1.3.1, printed page 165. Read there: not exposed to weather or in
+        // contact with ground, slabs, joists and walls - 40 mm for Dia 40 and Dia 50, 20 mm for Dia 36
+        // and smaller; exposed to weather or in contact with ground, all members - 50 mm for Dia 18
+        // through Dia 50, 40 mm for Dia 16, MW200, MD200 and smaller; cast against and permanently in
+        // contact with ground, all members - 75 mm. The table carries no coastal, corrosive, severe or
+        // chemical row and no 65 mm value.
+        // COVER_NORMAL is the table's own value for a slab not exposed to weather with Dia 36 and
+        // smaller bars. COVER_COASTAL and COVER_SEVERE are above the printed minimum for a slab
+        // exposed to weather (50 mm with Dia 18 through Dia 50 bars, 40 mm with Dia 16 and smaller):
+        // they are this app's values, kept for durability, and they are not table values.
+        private const val COVER_NORMAL = 20.0      // not exposed to weather, slab, Dia 36 and smaller
+        private const val COVER_COASTAL = 65.0     // app value, above the 50 mm exposed-weather minimum
+        private const val COVER_SEVERE = 75.0      // app value, above the 50 mm exposed-weather minimum
 
         // Saudi market bar diameters (mm) — standard in Saudi construction
         val SAUDI_BAR_DIAMETERS = listOf(14.0, 16.0, 20.0, 25.0, 32.0)
@@ -86,8 +97,12 @@ class SBCAdvancedSlab {
     }
 
     /**
-     * Exposure classification for SBC 304 cover determination
-     * تصنيف التعرض لتحديد الغطاء الخرساني حسب SBC 304
+     * Exposure classification. In SBC 304 the classes live in Table 19.3.1.1 (printed 155) and Table
+     * 19.3.2.1 (printed 156) and set w/cm, minimum f'c and cement type, not cover. The cover each
+     * constant here carries is per Table 20.6.1.3.1, printed 165, or, where the app is above that
+     * table's exposed-weather minimum, an app value labelled as one.
+     * تصنيف التعرض: الجدولان 19.3.1.1 و19.3.2.1 يضبطان نسبة الماء/الأسمنت والمقاومة الدنيا ونوع
+     * الأسمنت، ولا يضبطان الغطاء الخرساني.
      */
     enum class ExposureClass(val displayNameAr: String, val displayNameEn: String, val cover: Double) {
         NORMAL("عادي", "Normal (Interior)", COVER_NORMAL),
