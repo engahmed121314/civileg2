@@ -523,12 +523,14 @@ class ECPShearWall : ShearWallDesign {
         // and the number came out a segment short, at 6-8-2-3-2, which the print does not have. The contents
         // list and the page carrying the heading both give 6-8-2-2-3-2. The referral this replaces named
         // 6-8-2-2-3, the parent clause.
-        // The item letter is not stated here: it came from the same read that merged the digits.
-        // s0 is the least of a quarter the column depth, the bar-dia term, 24 x the tie diameter,
-        // half the smaller dimension of the section, and 150 mm.
-        // The clause gives the bar-dia term as 8 x the smallest bar dia for 420 steel and 6 x for 500 steel,
-        // and states nothing between the two grades. The next-higher grade is used, as elsewhere in this
-        // package: 8 up to and including 420, 6 above it. The 6 branch is the smaller, tighter spacing.
+        // Item (ي) of 6-8-2-2-3-2, read at 600 dpi: s0 is the least of eight times the smallest column bar,
+        // 24 times the tie diameter, half the smallest dimension of the section, and 150 mm. The first tie
+        // sits at s0/2 from the column face; the rest are at 2 s0 and 200 mm at most.
+        // Two of the terms below are not that item's. The quarter-depth term is the beam item's,
+        // 6-8-2-2-3-1 (هـ), which is also where the grade split comes from: eight times the smallest bar at
+        // 420 and six times above it, nothing stated between the grades. (ي) prints eight times, no split.
+        // Both are kept: they are additions for a wall end zone, not citations of (ي), and both only
+        // tighten the spacing.
         // Mapped to a wall end zone, the depth is the end-zone length along the wall and the smaller dimension
         // is the lesser of that length and the wall thickness. When the end-zone length is left to auto it is
         // not known here, so the wall thickness stands in for the depth, which is the tighter of the two.
