@@ -249,6 +249,27 @@ class FrameColumnDesignTest {
         assertEquals("1.2DL + 1.0WL", col.governingCombination)
     }
 
+    @Test
+    fun `a column whose largest shear sits on a tension pair has no pass`() {
+        val member = columnMember()
+        // The compression pair is designed and passes on P-M; the tension pair carries the largest shear, and Eq 4-32 (the
+        // tension shear factor) is not implemented, so that shear is never assessed. A green verdict would state a shear
+        // check the page did not do, which is the same defect as a column designed as a beam.
+        val env = envelope(
+            pair("1.4DL + 1.6LL", m = 10.0, compression = 300.0, v = 12.0),
+            ConcurrentEndForces("1.2DL + 1.0WL", true, 30.0, +150.0, 60.0)
+        )
+        val col = FrameColumnDesigner.design(
+            member, nodes(), env, slenderness(SlendernessClass.Short), DesignCode.ECP, ColumnBracing.Braced
+        )
+        assertNotNull(col)
+        assertTrue(
+            "the largest shear is on a tension pair and was never assessed, so the column cannot pass",
+            !col!!.isSafe
+        )
+        assertTrue(col.warnings.any { it.contains("shear is not assessed") })
+    }
+
     // ── 4b. An inclined column runs the same method and keeps the envelope's shear ────────────────────────────
 
     @Test

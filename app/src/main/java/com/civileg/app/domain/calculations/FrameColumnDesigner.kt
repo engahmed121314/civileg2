@@ -257,7 +257,14 @@ object FrameColumnDesigner {
         val steelOk = astProvided >= steelMin - 1e-6 && astProvided <= steelMax + 1e-6
         val pmOk = governing.isSafe
         val axialOk = !axialAssessed || axialUtilization <= 1.0 + 1e-9
-        val shearOk = !shearComputed || shear.isSafe
+        // A shear that could not be assessed is not a passed shear. Eq 4-32 (the tension shear factor) is not implemented,
+        // so a member whose largest shear acts on a net-tension pair carries the reason and no pass: a green verdict beside
+        // a warning that says the check never ran states a shear design the page did not perform.
+        val shearOk = when {
+            shearOnTensionPair -> false
+            !shearComputed -> true
+            else -> shear.isSafe
+        }
 
         val notes = mutableListOf<String>()
         notes += governing.codeNotes
