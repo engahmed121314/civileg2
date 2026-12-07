@@ -335,7 +335,11 @@ class SteelDesignEngine {
         val lambdaX = (K * L) / section.rx.coerceAtLeast(1.0)
         val lambdaY = (K * L) / section.ry.coerceAtLeast(1.0)
         val lambda = max(lambdaX, lambdaY)
-        val isSlender = lambda > 100.0 // ECP 205: حد النحافة ~100
+        // ECP 205 LRFD 4.1 and 4.2.1 (printed 4-1): the chapter sets no limit on KL/r. Its slenderness measure is the
+        // parameter lambda_c = sqrt(Fy/Fe) of Eq. 4.4, and 1.1 is the boundary between Eqs. 4.2 and 4.3, not a limit
+        // on KL/r. The old test compared KL/r against 100, a number the chapter does not print.
+        val lambdaC = sqrt(fyOf(section, grade) / (PI * PI * E_STEEL / (lambda * lambda)))
+        val isSlender = lambdaC > 1.1
 
         // إجهاد الانبعاج الحرج Fcr
         val Fcr = calculateFcr(lambda, fyOf(section, grade))
@@ -361,7 +365,15 @@ class SteelDesignEngine {
         codeNotes.add("ECP 205 / AISC 360: Compression Members")
         codeNotes.add("Slenderness ratio λ = ${"%.1f".format(lambda)}")
         codeNotes.add("Fcr = ${"%.1f".format(Fcr)} MPa")
-        if (isSlender) warn(warn, "عمود نحيف (λ>100) - فحص P-Delta مطلوب", "Slender column (lambda > 100) - a P-Delta check is required")
+        codeNotes.add(
+            "λc = ${"%.3f".format(lambdaC)} = sqrt(Fy/Fe) (ECP 205 Eq. 4.4), compared against the boundary " +
+                "λc = 1.1 of Eqs. 4.2 / 4.3; §4.1 sets no limit on KL/r"
+        )
+        if (isSlender) warn(
+            warn,
+            "λ = ${"%.1f".format(lambda)}، λc = ${"%.2f".format(lambdaC)} > 1.1: الانبعاج المرن حسب ECP 205 معادلات 4.2 و4.3 — §4.1 لا يضع حداً لـ KL/r",
+            "lambda = ${"%.1f".format(lambda)}, lambda_c = ${"%.2f".format(lambdaC)} > 1.1: elastic buckling per ECP 205 Eqs. 4.2 and 4.3; §4.1 sets no KL/r limit"
+        )
 
         return ColumnDesignResult(
             axialCheck = axialCheck,
