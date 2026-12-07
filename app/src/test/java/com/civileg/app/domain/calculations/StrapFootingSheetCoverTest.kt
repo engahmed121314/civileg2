@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations
 
+import com.civileg.app.domain.calculations.base.FootingCover
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.core.engineering.StrapFootingDesignEngine
@@ -17,12 +18,20 @@ class StrapFootingSheetCoverTest {
     )
 
     @Test fun recordCoverIsTheCoverTheEngineUsed() {
-        val designCover = StrapFootingDesignEngine.Inputs(
-            column1Load = 800.0, column2Load = 1200.0, distanceBetweenColumns = 5000.0,
-            column1Width = 400.0, column1Depth = 400.0, column2Width = 400.0, column2Depth = 400.0,
-            soilBearingCapacity = 200.0, fcu = 30.0, fy = 420.0
-        ).cover
-        for (c in DesignCode.entries) assertEquals(c.name, designCover, run(c).coverMm, 1e-9)
+        // One default per code now, so the premise is asserted per code rather than against a single 75 mm.
+        for (c in DesignCode.entries) {
+            val codeDefault = FootingCover.defaultMm(c)
+            // What the engine is given when the user types no cover: the code's own default.
+            val designCover = StrapFootingDesignEngine.Inputs(
+                column1Load = 800.0, column2Load = 1200.0, distanceBetweenColumns = 5000.0,
+                column1Width = 400.0, column1Depth = 400.0, column2Width = 400.0, column2Depth = 400.0,
+                soilBearingCapacity = 200.0, fcu = 30.0, fy = 420.0,
+                cover = codeDefault
+            ).cover
+            assertEquals(c.name, codeDefault, designCover, 1e-9)
+            // And the record carries the cover the design ran on, not a second guess.
+            assertEquals(c.name, designCover, run(c).coverMm, 1e-9)
+        }
     }
 
     @Test fun padSteelInTheRecordEqualsThePadScheduleWeight() {
