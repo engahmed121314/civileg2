@@ -555,18 +555,30 @@ class SBCShearWall : ShearWallDesign {
         val minAsvPerS = RHO_H_MIN * bw
         val designAsvPerS = max(VsRequired * 1000.0 / (PHI_SHEAR * fyvDesign * d).coerceAtLeast(1.0), minAsvPerS)
 
-        var selDia = 10.0
-        var selSpacing = 200.0
         val maxSpacing = minOf(Lw / 5.0, 3 * bw, 450.0)
+        val minSpacing = 75.0  // buildability floor, not an achieved spacing
 
+        // A diameter provides designAsvPerS at asBar / designAsvPerS mm. When that is below the floor the
+        // bar cannot provide the ratio at a spacing anyone can build, so the loop moves to the next
+        // diameter. Coercing the required spacing up to the floor and then accepting the bar reported the
+        // floor as the spacing while under-providing the minimum this function had just computed.
+        var selDia = SMALL_BAR_DIAMETERS.last()
+        var selSpacing = minSpacing
+        var met = false
         for (dia in SMALL_BAR_DIAMETERS) {
-            val asBar = PI * dia * dia / 4
-            val spacing = (asBar / designAsvPerS).coerceIn(75.0, maxSpacing)
-            if (spacing >= 75.0 && spacing <= maxSpacing) {
-                selDia = dia; selSpacing = spacing; break
-            }
+            val required = PI * dia * dia / 4 / designAsvPerS
+            if (required < minSpacing) continue
+            selDia = dia
+            selSpacing = minOf(required, maxSpacing)
+            met = true
+            break
         }
-        selSpacing = selSpacing.coerceAtMost(maxSpacing)
+        // No diameter meets the ratio at the floor: the largest bar at the floor is the most steel a
+        // buildable wall takes, and Vs below reports what that steel provides, not what the section needs.
+        if (!met) {
+            selDia = SMALL_BAR_DIAMETERS.last()
+            selSpacing = minSpacing
+        }
 
         val asProvided = PI * selDia * selDia / 4 / selSpacing
         val Vs = asProvided * fyvDesign * d / 1000.0  // kN (nominal)
