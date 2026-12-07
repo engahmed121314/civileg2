@@ -46,8 +46,9 @@ class SBCPostTensionedSlabTest {
     fun computesTheEnteredSlab_andIsNotTheFlatPlateFallback() {
         val r = design(slab())
         assertEquals(200.0, (r.slabType as SlabType.PostTensioned).thickness, 1e-9)
-        // Mu = (1.4*6 + 1.7*3) * 6^2 / 8 = 60.75 kN.m/m (SBC 304 Table 5.3.1 Eq 5.3.1b)
-        assertTrue(r.codeNotes.any { it.contains("60.8") })
+        // Mu = (1.4*6 + 1.7*3) * 6^2 / 8 = 60.75 kN.m/m (SBC 304 Table 5.3.1 Eq 5.3.1b), printed to one decimal.
+        // The demand and the number together: a note carrying 60.8 for some other quantity does not satisfy this.
+        assertTrue(r.codeNotes.any { it.contains("vs Mu = 60.8 kN.m/m") })
         assertNotNull(r.postTensionCalculations)
         assertTrue(r.postTensionCalculations!!.equivalentLoad > 0.0)
         assertEquals(6.0 * 8.0, r.formworkArea, 1e-9)
