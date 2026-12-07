@@ -523,24 +523,22 @@ class ECPShearWall : ShearWallDesign {
         // and the number came out a segment short, at 6-8-2-3-2, which the print does not have. The contents
         // list and the page carrying the heading both give 6-8-2-2-3-2. The referral this replaces named
         // 6-8-2-2-3, the parent clause.
-        // Item (ي) of 6-8-2-2-3-2, read at 600 dpi: s0 is the least of eight times the smallest column bar,
+        // Item (ي) of 6-8-2-2-3-2, read at 900 dpi: s0 is the least of eight times the smallest column bar,
         // 24 times the tie diameter, half the smallest dimension of the section, and 150 mm. The first tie
         // sits at s0/2 from the column face; the rest are at 2 s0 and 200 mm at most.
-        // Two of the terms below are not that item's. The quarter-depth term is the beam item's,
-        // 6-8-2-2-3-1 (هـ), which is also where the grade split comes from: eight times the smallest bar at
-        // 420 and six times above it, nothing stated between the grades. (ي) prints eight times, no split.
-        // Both are kept: they are additions for a wall end zone, not citations of (ي), and both only
-        // tighten the spacing.
-        // Mapped to a wall end zone, the depth is the end-zone length along the wall and the smaller dimension
-        // is the lesser of that length and the wall thickness. When the end-zone length is left to auto it is
-        // not known here, so the wall thickness stands in for the depth, which is the tighter of the two.
+        // One term below is not that item's: the grade split on the bar term. (ي) prints eight times the
+        // smallest bar with no split on fy; the eight-or-six is the beam item's, 6-8-2-2-3-1 (هـ). It is
+        // kept as an addition for a wall end zone, not as a citation of (ي), and it only tightens.
+        // Mapped to a wall end zone, the smaller dimension of the section is the lesser of the end-zone
+        // length along the wall and the wall thickness. When the end-zone length is left to auto it is not
+        // known here, so the wall thickness stands in, which is the tighter of the two.
         // The tie-diameter rule below is the app's: UNVERIFIED, listed in the patch notes.
         // Not applied: 24 x the tie diameter, because the tie diameter is not an input. That term only
         // tightens, so the value returned is an upper bound on s0.
         val endZoneDepth = if (input.endZoneLength > 0) input.endZoneLength else bw
         val smallerDim = min(endZoneDepth, bw)
         val barDiaTerm = if (input.fy > 420.0) 6.0 * beBarDia else 8.0 * beBarDia
-        val tieSpacing = minOf(endZoneDepth / 4.0, barDiaTerm, smallerDim / 2.0, 150.0)
+        val tieSpacing = minOf(barDiaTerm, smallerDim / 2.0, 150.0)
 
         val rebarResult = RebarResult(
             bars = beBarCount,
