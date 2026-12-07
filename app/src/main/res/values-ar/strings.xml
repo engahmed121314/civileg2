@@ -2644,8 +2644,8 @@
     <string name="column_end_fixed_pinned">مثبت - مفصلي</string>
     <string name="column_end_pinned_pinned">مفصلي - مفصلي</string>
     <string name="column_slenderness_alpha_note">α من معادلة 6-35: 1 للطرف المثبت، 10 للمفصلي. الطول الفعال من معادلات 6-33 / 6-34 في EcpColumnRules.</string>
-    <string name="column_slenderness_not_assessed">غير محسوب</string>
-    <string name="column_slenderness_missing_prefix">غير محسوب: </string>
+    <string name="column_slenderness_not_assessed">فحص النحافة لم يُحسب لهذا العمود.</string>
+    <string name="column_slenderness_missing_prefix">فحص النحافة لم يُحسب: </string>
     <string name="column_slenderness_missing_suffix"> لم يُدخل.</string>
     <string name="column_slenderness_missing_join"> و</string>
     <string name="column_slenderness_missing_bracing">تقيد الإطار (مقيد / غير مقيد)</string>
@@ -2917,8 +2917,8 @@
     <string name="stp_safety" formatted="false">فحوصات الأمان</string>
     <string name="stp_flex_shear_crack" formatted="false">الانحناء · القص · عرض الشرخ</string>
     <string name="stp_punch_note" formatted="false">نطاق التطبيق ونموذج الحمل والمحيط الحرج غير متحقق منها؛ لا يوجد حكم</string>
-    <string name="stp_not_assessed_lc" formatted="false">لم يُحسب</string>
-    <string name="stp_not_assessed" formatted="false">لم يُحسب</string>
+    <string name="stp_not_assessed_lc" formatted="false">لم تُحسب هذه الخطوة</string>
+    <string name="stp_not_assessed" formatted="false">لم تُحسب هذه الخطوة</string>
     <string name="stp_t_min" formatted="false">t ≥ tmin (حد الكود للشروخ/التشغيل)</string>
     <string name="stp_at_depth" formatted="false">عند عمق ماء</string>
     <string name="stp_checks_passed" formatted="false">فحوصات ناجحة</string>
