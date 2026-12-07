@@ -225,9 +225,14 @@ class ECPBeam : BeamDesign {
         InputGuard.finite("concreteShearCapacity", concreteShearCapacity)
         
         // الحد الأدنى لنسبة التسليح الجذئي — معادلة (٤-٤٠) والبند ٤-٢-٤-١-٦(أ)، ص ٤-٢٣:
-        // μ_min = 0.4/fy وبحد أدنى 0.15% للصلب الأملس العادي (240) و0.10% لعالي المقاومة
+        // μ_min = 0.4/fy وبحد أدنى 0.15% للصلب الأملس العادي (240) و0.10% لعالي المقاومة.
+        // البند يضع مع ذلك حداً سفلياً بالتدوين لا بالنسبة: 5Ø8/m، وهي 5 × 50.27 = 251.3 مم²/م. الحد الحاكم هو
+        // الأكبر من النسبة وهذا الحد، وإلا صار القطاع الضيق بعالي المقاومة أقل تسليحاً من الحد المطبوع.
+        // ملاحظة على proxy: البند يفرّق بين نوعي الصلب (أملس/عالي المقاومة) والتطبيق يفرّق بـ fy ≤ 280؛
+        // 240 هو الصنف الأملس الوحيد في الطبعة فيصيب اليوم، لكن صلباً أملساً بـ 240 في حقل fy يُقرأ عالي مقاومة.
         val muMin = max(0.4 / fy, if (fy <= 280.0) 0.0015 else 0.0010)
-        val minStirrups = muMin * width * 1000 // mm²/m
+        val fiveEightPerMetre = 5.0 * PI * 8.0 * 8.0 / 4.0 // 5Ø8/m = 251.3 mm²/m، التدوين مصدره والبند
+        val minStirrups = maxOf(muMin * width * 1000.0, fiveEightPerMetre) // mm²/m
         
         // إجهاد حديد الكانات لا يتجاوز 420 ن/مم² — البند ٤-٢-٤-١-٦(هـ)، ص ٤-٢٣
         val fydWeb = minOf(fy, 420.0) / GAMMA_S
@@ -244,10 +249,29 @@ class ECPBeam : BeamDesign {
         }
         
         // اختيار قطر الكانة (8, 10, 12 مم) — بحد أدنى 8 مم طبقاً للبند ٤-٢-٤-١-٦(أ)، ص ٤-٢٣
+        // الفروع — البند ٤-٢-٤-١-٦(ب): عرض الجانب ≥ 400 مم يستلزم أربعة فروع، والبند يحدّ المسافة بين
+        // الفروع بـ 250 مم ولا يعطي عدداً أكبر. هذه الدالة لا تعرف الغطاء لترصّ الفروع عليه، فالتطبيق ينفّذ
+        // الترتيبين اللذين يعرضهما البند (فرعان، وأربعة عند 400 مم وأكثر) ويرفض القطاع الذي يحتاج أكثر من
+        // ذلك بدل أن يخترع عدداً من رقم المسافة.
+        if (width > 750.0) {
+            warnings.add(
+                "Section too wide for a stirrup arrangement this app designs: 4-2-4-1-6(b) bounds the distance between branches at 250 mm and this app implements two and four branches only, so no leg count is invented for b = ${"%.0f".format(width)} mm"
+            )
+            return ShearReinforcementResult(
+                concreteShearCapacity = concreteShearCapacity,
+                requiredShearReinforcement = 0.0,
+                providedShearReinforcement = 0.0,
+                stirrupDiameter = 0.0,
+                stirrupSpacing = 0.0,
+                numLegs = 0,
+                isSafe = false,
+                utilizationRatio = 2.0,
+                warnings = warnings,
+                codeNotes = codeNotes
+            )
+        }
         val stirrupDiameter = if (width < 250) 8.0 else 10.0
-        // الكمرات التي يساوي أو يزيد عرض جانبها عن 400 مم: كانات 4 فروع على الأقل
-        // والمسافة بين الفروع لا تزيد عن 250 مم — البند ٤-٢-٤-١-٦(ب)، ص ٤-٢٣
-        val stirrupLegs = if (width >= 400.0) maxOf(4, ceil(width / 250.0).toInt() + 1) else 2
+        val stirrupLegs = if (width >= 400.0) 4 else 2
         val stirrupArea = stirrupLegs * PI * stirrupDiameter * stirrupDiameter / 4
         
         // حساب التباعد

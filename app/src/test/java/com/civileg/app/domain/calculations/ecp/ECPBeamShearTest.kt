@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.entities.LoadCombination
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -50,9 +51,26 @@ class ECPBeamShearTest {
     @Test
     fun `below uncracked threshold - minimum reinforcement only`() {
         val r = shear(30.0, 400.0, 250.0, 550.0, 90.0)
-        // 90 kN ≤ 98.387 kN → min: μ_min = 0.4/400 = 0.001 → 0.001×250×1000 = 250 mm²/m
-        assertEquals(250.0, r.requiredShearReinforcement, 0.01)
+        // 90 kN ≤ 98.387 kN → min: μ_min = 0.4/400 = 0.001 → 0.001×250×1000 = 250 mm²/m, and the printed
+        // floor 5Ø8/m = 5 × 50.27 = 251.33 mm²/m governs because it is the greater of the two.
+        assertEquals(251.33, r.requiredShearReinforcement, 0.01)
         assertEquals(200.0, r.stirrupSpacing, 0.001)
+    }
+
+    @Test
+    fun `narrow high grade beam is held by the 5 dia 8 floor, not by the ratio`() {
+        val r = shear(30.0, 700.0, 200.0, 550.0, 60.0)
+        // μ_min = 0.4/700 = 0.000571 → 0.000571×200×1000 = 114.3 mm²/m, under the floor, so the floor governs.
+        assertEquals(251.33, r.requiredShearReinforcement, 0.01)
+    }
+
+    @Test
+    fun `a section too wide for four branches is refused rather than given an invented count`() {
+        val r = shear(30.0, 400.0, 800.0, 700.0, 200.0)
+        assertEquals(0, r.numLegs)
+        assertEquals(0.0, r.stirrupSpacing, 0.0)
+        assertFalse(r.isSafe)
+        assertTrue("the refusal must name the clause: ${r.warnings}", r.warnings.any { it.contains("4-2-4-1-6(b)") })
     }
 
     @Test
