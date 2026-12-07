@@ -2299,8 +2299,6 @@ class CalculatorEngine @Inject constructor(
 
         // The combination the design used is part of the result: a page that designs one combination and
         // prints a verdict has to say which combination the verdict belongs to.
-        warnings.add("\u062a\u0631\u0643\u064a\u0628 \u0627\u0644\u0623\u062d\u0645\u0627\u0644 \u0627\u0644\u0645\u0633\u062a\u062e\u062f\u0645 \u0641\u064a \u0627\u0644\u062a\u0635\u0645\u064a\u0645: " + loadCombination.description)
-        codeNotes.add("Design load combination applied: " + loadCombination.description + " (" + loadCombination.name + ")")
 
         return BeamResult(
             width = width, depth = height, mu = mu, vu = vu,
@@ -2345,8 +2343,8 @@ class CalculatorEngine @Inject constructor(
                 defCheck.ratio
             ),
             neutralAxisDepth = if (topMoment >= bottomMoment) topRes.neutralAxisDepth else bottomRes.neutralAxisDepth,
-            warnings = warnings,
-            codeNotes = codeNotes,
+            warnings = warnings + "\u062a\u0631\u0643\u064a\u0628 \u0627\u0644\u0623\u062d\u0645\u0627\u0644 \u0627\u0644\u0645\u0633\u062a\u062e\u062f\u0645 \u0641\u064a \u0627\u0644\u062a\u0635\u0645\u064a\u0645: " + loadCombination.description,
+            codeNotes = codeNotes + "Design load combination applied: " + loadCombination.description + " (" + loadCombination.name + ")",
             calculationSteps = steps,
             bentUp = bentUp
         )
