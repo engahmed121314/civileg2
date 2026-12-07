@@ -748,7 +748,7 @@ class ACIAdvancedSlab {
                 criticalPerimeter = 0.0,
                 shearHeadsRequired = false,
                 codeReference = "ACI 318: Section 22.6 (Punching, drop panel)",
-                warnings = listOf("Punching NOT ASSESSED: $why, so no tributary load can be computed for the section")
+                warnings = listOf("Punching was not checked: $why, so no tributary load can be computed for the section")
             )
         }
 
@@ -1145,7 +1145,7 @@ class ACIAdvancedSlab {
             isSafe = false,
             utilizationRatio = 0.0,
             warnings = listOf(reason),
-            codeNotes = listOf("ACI post-tensioned slab: NOT ASSESSED, see the warnings for the reason. Pe is kN per metre of width"),
+            codeNotes = listOf("ACI post-tensioned slab: no design was produced - $reason. Pe is kN per metre of width"),
             assessedFailure = false,
             missingInputWarnings = listOf(reason),
             failedCheckReasons = emptyList()

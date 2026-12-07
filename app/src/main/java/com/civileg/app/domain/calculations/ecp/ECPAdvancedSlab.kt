@@ -104,7 +104,7 @@ class ECPAdvancedSlab {
         
         if (flexureFinal.warnings.isNotEmpty()) warnings.addAll(flexureFinal.warnings)
         if (!shearCheck.isSafe) warnings.add("⚠️ Slab shear capacity exceeded!")
-        if (!deflectionOutcome.assessed) warnings.add("⚠️ Deflection NOT ASSESSED: " + deflectionCheck.message)
+        if (!deflectionOutcome.assessed) warnings.add("⚠️ Deflection was not checked: " + deflectionCheck.message)
         else if (!deflectionCheck.isSafe) warnings.add("⚠️ Deflection limit exceeded! Increase thickness.")
         punchingCheck?.let { p ->
             warnings.addAll(p.warnings)
@@ -264,7 +264,7 @@ class ECPAdvancedSlab {
             isSafe = false,
             utilizationRatio = 0.0,
             warnings = listOf(reason),
-            codeNotes = listOf("ECP post-tensioned slab: NOT ASSESSED, see the warnings for the reason. Pe is kN per metre of width"),
+            codeNotes = listOf("ECP post-tensioned slab: no design was produced - $reason. Pe is kN per metre of width"),
             assessedFailure = false,
             missingInputWarnings = listOf(reason),
             failedCheckReasons = emptyList()
@@ -704,7 +704,7 @@ class ECPAdvancedSlab {
                 allowableDeflection = allowableTotal,
                 ratio = 0.0,
                 isSafe = false,
-                message = "NOT ASSESSED, deflection calculation (ECP 203-2025 4-3-1-3): " + reason,
+                message = "Deflection was not checked (ECP 203 4-3-1-3): " + reason,
                 recommendation = "Enter the missing serviceability declaration, or assess the deflection outside this page. " +
                     "The old 5wL4/(384EI) estimate with a fixed live load and a fixed steel ratio is no longer used for this member."
             ),

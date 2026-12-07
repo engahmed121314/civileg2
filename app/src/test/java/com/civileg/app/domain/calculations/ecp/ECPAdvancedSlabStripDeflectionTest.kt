@@ -38,14 +38,14 @@ class ECPAdvancedSlabStripDeflectionTest {
         assertEquals(0.0, d.calculatedDeflection, 0.0)
         assertEquals(24.0, d.allowableDeflection, 1e-9)   // L/250 still reported, the span is real
         assertFalse(d.isSafe)
-        assertTrue(d.message, d.message.contains("NOT ASSESSED"))
+        assertTrue(d.message, d.message.contains("Deflection was not checked"))
         assertTrue(d.message, d.message.contains("sustained live fraction"))
         assertTrue(d.message, d.message.contains("compression steel"))
         assertTrue(d.message, d.message.contains("load duration"))
         assertTrue(d.message, d.message.contains("attached elements"))
         // The refusal travels in the structured field the verdict readers use, not only in prose.
-        assertTrue(r.flexureResult.missingInputWarnings!!.any { it.contains("NOT ASSESSED") })
-        assertTrue(r.warnings.any { it.contains("Deflection NOT ASSESSED") })
+        assertTrue(r.flexureResult.missingInputWarnings!!.any { it.contains("Deflection was not checked") })
+        assertTrue(r.warnings.any { it.contains("Deflection was not checked") })
         assertFalse(r.warnings.any { it.contains("Deflection limit exceeded") })
     }
 
