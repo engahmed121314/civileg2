@@ -94,7 +94,7 @@ class HordiVerdictAndDeflectionTest {
             supportCondition = SlabSupportCondition.UNSPECIFIED, loadingApplicability = ordinary)
         assertFalse(r.serviceabilityAssessed)
         assertFalse(r.isSafe)
-        assertTrue(r.warnings.any { it.startsWith("Deflection check needs the support condition and loading") })
+        assertTrue(r.warningsEn.orEmpty().any { it.startsWith("Deflection check needs the support condition and loading") })
     }
 
     @Test fun `the engine marks its own missing-input warnings on the result`() {
@@ -107,7 +107,7 @@ class HordiVerdictAndDeflectionTest {
         val missing = r.missingInputWarnings
         assertNotNull(missing)
         assertEquals(1, missing!!.size)
-        assertTrue(missing.single() in r.warnings)
+        assertTrue(missing.single() in r.warningsEn.orEmpty())
         val v = HordiVerdict.classify(r)
         assertEquals(HordiVerdict.Kind.INCOMPLETE, v.kind)
         assertTrue(v.failReasons.isEmpty())

@@ -119,12 +119,12 @@ class SBCJoistSlabTest {
         val justAbove = design(designMoment = 125.59, designShear = 10.0)
         assertTrue(justAbove.codeNotes.any { it.contains("neutral axis in web") })
         assertEquals(1748.6971, justAbove.requiredReinforcement, 1e-2)
-        assertTrue(justAbove.warnings.any { it.contains("ρ=") && it.contains("over-reinforced") })
+        assertTrue(justAbove.warningsEn.orEmpty().any { it.contains("ρ=") && it.contains("over-reinforced") })
 
         // disc < 0 needs Mu/0.9 - Mflange > 74.0 kNm on the web: Mu=170 crosses it.
         val compressionFailure = design(designMoment = 170.0, designShear = 10.0)
         assertEquals(2136.4286, compressionFailure.requiredReinforcement, 1e-2)
-        assertTrue(compressionFailure.warnings.any { it.contains("compression failure", ignoreCase = true) })
+        assertTrue(compressionFailure.warningsEn.orEmpty().any { it.contains("compression failure", ignoreCase = true) })
     }
 
     @Test
@@ -168,7 +168,7 @@ class SBCJoistSlabTest {
 
         val unsafe = design(designMoment = 35.0, designShear = 22.674)
         assertFalse(unsafe.isSafe)
-        assertTrue(unsafe.warnings.any { it.contains("Design shear") })
+        assertTrue(unsafe.warningsEn.orEmpty().any { it.contains("Design shear") })
 
         // SBC 304 9.8.1.5: the 1.1 joist factor is FLAT — it does not
         // depend on how close the ribs are. The old spacing-gated interpolation
@@ -279,12 +279,12 @@ class SBCJoistSlabTest {
         val r = design(span = 6.0)
         assertFalse(r.serviceabilityAssessed)
         assertFalse(r.isSafe)
-        assertTrue(r.warnings.any { it.contains("Table 9.3.1.1") })
+        assertTrue(r.warningsEn.orEmpty().any { it.contains("Table 9.3.1.1") })
         // both ends continuous: limit 21; l/h = 4000/250 = 16 <= 21 -> pass
         val cont = design(span = 4.0,
             supportCondition = com.civileg.app.domain.calculations.base.SlabSupportCondition.BOTH_ENDS_CONTINUOUS)
         assertFalse(cont.serviceabilityAssessed)
-        assertTrue(cont.warnings.none { it.contains("Table 9.3.1.1") })
+        assertTrue(cont.warningsEn.orEmpty().none { it.contains("Table 9.3.1.1") })
     }
 
     @Test
