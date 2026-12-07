@@ -5,7 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * Finding 35: stem concrete shear strength must be ECP 203-2025 Eq 4-29 (printed 4-19):
+ * Finding 35: stem concrete shear strength must be ECP 203-2025 Eq 4-29:
  * qcu = 0.16*sqrt(fcu/gamma_c) for members without shear reinforcement.
  * The engine used 0.24*sqrt(fcu/gamma_c) for the stirrup threshold and 0.67*0.24 = 0.1608
  * for the safety limit; now both use the Eq 4-29 value directly.

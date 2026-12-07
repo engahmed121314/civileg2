@@ -2520,7 +2520,7 @@ class CalculatorEngine @Inject constructor(
             val shearSafe = vu <= mainRes.shearCapacity
             // SBC/ACI: Table 7.3.1.1 is an exemption from the deflection calculation (7.3.1.1), not a pass/fail limit; ECP keeps its 6-2-1-2-1 minimum.
             // ECP 203-2025 6-2-1-2-1: a DECLARED support condition carries its own span/thickness ratio
-            // (L/30 simply supported, L/35 continuous one end, L/40 continuous both ends, printed 6-4).
+            // (L/30 simply supported, L/35 continuous one end, L/40 continuous both ends).
             // Undeclared keeps the engine's simply-supported value; nothing is presumed.
             val declaredMinT = if (isEcp && !isTwoWay && supportCondition != com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED)
                 ECPSlab.minSlabThickness(shortSpan, supportCondition) else mainRes.minThickness
@@ -2541,7 +2541,7 @@ class CalculatorEngine @Inject constructor(
                 add(
                     if (supportCondition == com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED)
                         "Support condition: not declared. The analysis is the simply-supported one-way strip (M+ = wl²/8, ECP 203-2025 Eq 6-4a); the Table 4-10 deflection waiver is off and the 6-2-1-2-1 minimum thickness keeps its simply-supported value. No support top steel is designed"
-                    else "Support condition (declared): ${com.civileg.app.domain.calculations.base.SolidSlabDeemedToSatisfy.label(supportCondition)}. It drives the Table 4-10 deflection waiver (clear span/t 25/28/31, Eq 4-81, printed 4-60), the 6-2-1-2-1 minimum thickness (L/30, L/35, L/40, printed 6-4) and the crank ends. The ANALYSIS is still the simply-supported one-way strip: M+ = wl²/8 (Eq 6-4a) and NO support negative moment is designed (Eq 6-4b/6-4c are not implemented), so no support top steel follows from this selection"
+                    else "Support condition (declared): ${com.civileg.app.domain.calculations.base.SolidSlabDeemedToSatisfy.label(supportCondition)}. It drives the Table 4-10 deflection waiver (clear span/t 25/28/31, Eq 4-81), the 6-2-1-2-1 minimum thickness (L/30, L/35, L/40) and the crank ends. The ANALYSIS is still the simply-supported one-way strip: M+ = wl²/8 (Eq 6-4a) and NO support negative moment is designed (Eq 6-4b/6-4c are not implemented), so no support top steel follows from this selection"
                 )
                 // Two whole sentences: what happened to the check, then the engine's own line with its
                 // clause and numbers. The verdict word is gone and the clause is not duplicated here.
@@ -2550,7 +2550,7 @@ class CalculatorEngine @Inject constructor(
                 if (crack != null) add("Cracking: " + crack.text)
                 if (sbcAci) {
                     add("Code basis: SBC 304-CR-2018 clause numbers as printed" + (if (domainCode == DesignCode.ACI) ". ACI 318-14 evaluated from the SBC 304-CR-18 text, which adopts ACI 318-14 clause for clause" else ""))
-                    add("Materials: f'c is the cylinder strength entered on the page, phi per Table 21.2.2 from the net tensile strain, strain limit 0.004 (7.3.3.1), shear phi = 0.75 (Table 21.2.1 b), Vc = 0.17 sqrt(f'c) b d (22.5.6.1 with Nu = 0; the printed 22.5.5.1 in this SBC copy shows only the Vu limit)")
+                    add("Materials: f'c is the cylinder strength entered on the page, phi per Table 21.2.2 from the net tensile strain, strain limit 0.004 (7.3.3.1), shear phi = 0.75 (Table 21.2.1 b), Vc = 0.17 sqrt(f'c) b d (22.5.6.1 with Nu = 0; the in this SBC copy shows only the Vu limit)")
                     add("Cover ${"%.0f".format(slabCover)} mm: Table 20.6.1.3.1 slab not exposed to weather or ground; exposure to weather (40 or 50 mm) is not asked on this page. d = h - cover - db/2 with db = $preferredDiameter mm")
                     if (isTwoWay) add("Two-way panel: SBC 304 gives no coefficients for a simply supported panel (direct design 8.10 needs continuous column-supported panels). Per 8.2.1 the short-direction strip carries the full load (wu lx^2/8) and the long direction has As,min (Table 8.6.1.1); conservative, bar spacing at most min(2h, 450) (8.7.2.2)")
                     else add("One-way: bar spacing at most min(3h, 450) (7.7.2.3) and the Table 24.3.2 crack-control limit with fs = 2/3 fy (24.3.2.1); secondary steel As,min with spacing at most min(4h, 300) (24.4.3.3)")

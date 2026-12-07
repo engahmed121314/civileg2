@@ -6,7 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * ECP 203-2025 6-7-1 (printed): item 2 minimum steel and item 5 thickness. Hand numbers:
+ * ECP 203-2025 6-7-1: item 2 minimum steel and item 5 thickness. Hand numbers:
  *  - 5 bars of 12 mm per metre: 5 * pi * 12^2 / 4 = 565.49 mm2/m.
  *  - section ratio on b*t: mild steel (fy 240) 0.0025; high grade fcu <= 30 0.0015, fcu >= 40 0.0018, linear between: fcu 35 -> 0.00165.
  *  - minimum thickness = max(300, smaller column dimension), rounded up to 50 mm when raised: column 400 -> 400 stays (>= 300 and >= 400);
@@ -56,7 +56,7 @@ class ECPFootingMinSteelTest {
         assertEquals(700.0 - 75.0 - 10.0, comb.effectiveDepth, 1e-9)
     }
 
-    // Footing minimum steel ratio per ECP 203-2025 clause 4-2-1-2-ج, Eq 4-9 (printed page 4-10), with the absolute floors:
+    // Footing minimum steel ratio per ECP 203-2025 clause 4-2-1-2-ج, Eq 4-9, with the absolute floors:
     // 0.25% mild steel (fy <= 280); high grade 0.15% for fcu <= 30, 0.18% for fcu >= 40, linear between.
     //   fcu=25, fy=360: max(0.225*5/360 = 0.003125, 1.1/360 = 0.0030556, floor 0.0015) = 0.003125
     //   fcu=25, fy=400: max(0.0028125, 0.00275, 0.0015) = 0.0028125

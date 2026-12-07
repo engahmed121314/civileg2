@@ -513,7 +513,7 @@ class ECPPileFoundation : PileFoundationDesign {
         notes.add("Column punching assumes an interior column; pile punching uses the equivalent square of each pile and the cap outline")
         notes.add("One-way (beam) shear is taken at d/2 from the column face (ECP 203-2025 6-7-2-3-2 and Fig 6-33-a) with the pile reaction rule of 6-7-2-3-4 (Fig 6-34): a pile counts in full at half a diameter or more outside the section, not at all at half a diameter or more inside, linear between; the punching deduction applies the same fringe rule; capacity from the one-way family 4-27 to 4-30 (Eq 4-29)")
 
-        // ECP 203-2025 Eq 4-29 (printed 4-19): qcu = 0.16 sqrt(fcu/gc) (thickness-independent)
+        // ECP 203-2025 Eq 4-29: qcu = 0.16 sqrt(fcu/gc) (thickness-independent)
         val qcu = ECP2025ConcreteShear.oneWayQcu(input.fcu, GAMMA_C)  // MPa
 
         // Thickness iteration (CAP-THICK-1): punching and one-way shear both gain from a deeper cap.
@@ -542,7 +542,7 @@ class ECPPileFoundation : PileFoundationDesign {
             val inside = PileCapStatics.reactionInsideFringed(layout, reactions, colW / 2.0 + d / 2.0, colL / 2.0 + d / 2.0, Dp)
             Vpunch = (pu - inside).coerceAtLeast(0.0)  // kN
             punchingStress = (Vpunch * 1000.0) / (bo * d)  // MPa
-            // ECP 203-2025 Eq 4-46 a/b/c (PDF); interior column assumed
+            // ECP 203-2025 Eq 4-46 a/b/c; interior column assumed
             punchingCapacity = ECP2025ConcreteShear.punchingQcup(input.fcu, d, bo, colW, colL)  // MPa
             punchingOk = punchingStress <= punchingCapacity
 

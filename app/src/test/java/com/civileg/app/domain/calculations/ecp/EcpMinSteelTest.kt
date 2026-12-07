@@ -7,8 +7,8 @@ import org.junit.Test
 
 /**
  * ECP 203-2025 minimum flexural steel, worked out by hand:
- *  - Eq 4-9, printed p.4-10: mu_min = max(0.225 sqrt(fcu)/fy, 1.1/fy) with the clause's floors;
- *  - 6-2-1-3-2 item 1, printed p.6-6 (slabs and stairs): max(0.6/fy, floor).
+ *  - Eq 4-9: mu_min = max(0.225 sqrt(fcu)/fy, 1.1/fy) with the clause's floors;
+ *  - 6-2-1-3-2 item 1 (slabs and stairs): max(0.6/fy, floor).
  *
  * fcu 30, fy 420: 0.225 x sqrt(30) / 420 = 0.225 x 5.477226 / 420 = 0.002934228; 1.1/420 = 0.002619048;
  *   floor 0.15% -> Eq 4-9 ratio 0.002934228, slab ratio 0.6/420 = 0.001428571 < 0.0015 -> 0.0015.

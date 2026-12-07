@@ -12,7 +12,7 @@ import kotlin.math.sqrt
 
 /**
  * Hand checks for the SBC 304-CR-2018 hordi (one-way joist) engine
- * [SBCHordiSlabDesign], every value cited to the printed 2018 text.
+ * [SBCHordiSlabDesign], every value cited to the text.
  *
  * Rib min steel, 9.6.1.2: As,min = greater of
  *   (a) 0.25*sqrt(f'c)/fy and (b) 1.4/fy, times bw*d.

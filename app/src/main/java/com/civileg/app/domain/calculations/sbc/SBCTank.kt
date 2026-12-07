@@ -30,7 +30,7 @@ class SBCTank : TankDesign {
         private const val MIN_WALL_THICKNESS = 200.0
         private const val MIN_BASE_THICKNESS = 250.0
         private const val CRACK_WIDTH_LIMIT = 0.25
-        // Table 11.6.1 (printed) cast-in-place walls, deformed bars <=16mm, fy>=420:
+        // Table 11.6.1 cast-in-place walls, deformed bars <=16mm, fy>=420:
         // transverse (horizontal) 0.0020, longitudinal (vertical) 0.0012 of GROSS area;
         // fy<420 or bars >16mm: 0.0025 / 0.0015
         private const val FLUID_LOAD_FACTOR = 1.4
@@ -190,7 +190,7 @@ class SBCTank : TankDesign {
             0.025
         }
 
-        // الحد الأدنى الرأسي — Table 11.6.1 (printed) من المساحة الكلية b×t، وحد الانحناء 9.6.1.2 على b×d (الأكبر)
+        // الحد الأدنى الرأسي — Table 11.6.1 من المساحة الكلية b×t، وحد الانحناء 9.6.1.2 على b×d (الأكبر)
         val rhoMinVert = if (fy >= 420.0) 0.0012 else 0.0015
         val rhoMinFlex = max(0.25 * sqrt(fcPrime) / fy, 1.4 / fy)  // SBC 304-CR-18 9.6.1.2
         val asMinVert = max(rhoMinVert * b * wallThickness, rhoMinFlex * b * d)
@@ -203,7 +203,7 @@ class SBCTank : TankDesign {
         val barsPerMeter = ceil(1000.0 / spacing).toInt()
         val asProvided = (1000.0 / spacing) * barArea
 
-        // التسليح الأفقي — Table 11.6.1 (printed): transverse 0.0020/0.0025 من المساحة الكلية
+        // التسليح الأفقي — Table 11.6.1: transverse 0.0020/0.0025 من المساحة الكلية
         val rhoMinHoriz = if (fy >= 420.0) 0.0020 else 0.0025
         val asHoriz = rhoMinHoriz * b * wallThickness
         val (hBarDia, hSpacing) = selectBarsSafeSBC(asHoriz)
@@ -227,7 +227,7 @@ class SBCTank : TankDesign {
         ))
 
         // ضبط الشقوق حسب SBC 304: إجهاد الحديد عند الخدمة (عزم غير مضروب في المعامل —
-        // §24.3.2.1 printed) ثم حد التباعد من Table 24.3.2 (printed):
+        // §24.3.2.1 printed) ثم حد التباعد من Table 24.3.2:
         // s <= min(380*(280/fs) - 2.5*cc, 300*(280/fs))
         val jd = d * 0.875
         val serviceMoment = maxMoment / FLUID_LOAD_FACTOR
@@ -237,7 +237,7 @@ class SBCTank : TankDesign {
         val crackSafe = spacing <= sMax
         safetyChecks.add(TankSafetyCheck(
             "Crack Control (spacing)", spacing, sMax, "mm",
-            crackSafe, "SBC 304 Table 24.3.2 (printed): s <= min(380(280/fs)-2.5cc, 300(280/fs)), fs from unfactored moment (24.3.2.1, printed)"
+            crackSafe, "SBC 304 Table 24.3.2: s <= min(380(280/fs)-2.5cc, 300(280/fs)), fs from unfactored moment"
         ))
 
         val rhoActual = asProvided / (b * wallThickness)
@@ -246,7 +246,7 @@ class SBCTank : TankDesign {
         // formats "%.2f", so they printed 0.00 / 0.00. The verdict still compares the ratios themselves.
         safetyChecks.add(TankSafetyCheck(
             "Wall Reinforcement Ratio", rhoActual * 100.0, rhoMinGross * 100.0, "%",
-            rhoActual >= rhoMinGross, "SBC 304 Table 11.6.1 (printed): longitudinal min on gross area", direction = CheckDirection.MINIMUM
+            rhoActual >= rhoMinGross, "SBC 304 Table 11.6.1: longitudinal min on gross area", direction = CheckDirection.MINIMUM
         ))
 
         val rhoActualD = asProvided / (b * d)
@@ -294,7 +294,7 @@ class SBCTank : TankDesign {
 
         // تسليح حلقي
         var asHoopRequired = maxHoopTension * 1000.0 / (PHI_FLEXURE * fy)
-        // Table 11.6.1 (printed): transverse minimum on gross area
+        // Table 11.6.1: transverse minimum on gross area
         val asMin = (if (fy >= 420.0) 0.0020 else 0.0025) * b * wallThickness
         asHoopRequired = max(asHoopRequired, asMin)
 
@@ -315,7 +315,7 @@ class SBCTank : TankDesign {
         val vertBarsPerMeter = ceil(1000.0 / vertSpacing).toInt()
 
         // فحص الشق: إجهاد شد خدمي (غير مضروب في معامل التحميل) على الخرسانة الكلية
-        // مقابل مقاومة الشد fr = 0.62*sqrt(fc') — SBC 304 §19.2.3.1 (printed)
+        // مقابل مقاومة الشد fr = 0.62*sqrt(fc') — SBC 304 §19.2.3.1
         val hoopTensionService = GAMMA_W * hW * radius  // kN/m, unfactored
         val hoopStress = hoopTensionService * 1000.0 / (1000.0 * wallThickness)  // MPa
         val fct = 0.62 * sqrt(fcPrime)
@@ -323,7 +323,7 @@ class SBCTank : TankDesign {
 
         safetyChecks.add(TankSafetyCheck(
             "Hoop Tension Stress (service)", hoopStress, fct, "MPa",
-            isCrackSafe, "SBC 304 §19.2.3.1 (printed): service hoop stress vs fr = 0.62*sqrt(fc')"
+            isCrackSafe, "SBC 304 §19.2.3.1: service hoop stress vs fr = 0.62*sqrt(fc')"
         ))
 
         codeNotes.add("SBC 304: Circular Tank - Hoop Tension")
@@ -376,7 +376,7 @@ class SBCTank : TankDesign {
         val Rn = Mu_Nmm / (PHI_FLEXURE * b * d * d)
         val disc = 1.0 - 2.0 * Rn / (0.85 * fcPrime)
         val rho = if (disc > 0) (0.85 * fcPrime / fy) * (1.0 - sqrt(disc)) else 0.0
-        // الحد الأدنى لبلاطة القاعدة — Table 7.6.1.1 (printed) من المساحة الكلية
+        // الحد الأدنى لبلاطة القاعدة — Table 7.6.1.1 من المساحة الكلية
         val rhoMinBase = if (fy < 420.0) 0.0020 else max(0.0018 * 420.0 / fy, 0.0014)
         val asMinBase = rhoMinBase * b * baseThickness
         val rhoFinal = rho.coerceIn(0.0, 0.025)
@@ -388,14 +388,14 @@ class SBCTank : TankDesign {
         val asProvided = (1000.0 / spacing) * barArea
 
         // فحص القص في اتجاه واحد لبلاطة القاعدة عند مسافة d من وجه الحائط —
-        // SBC 304 §22.5.6.1 (printed): Vc = 0.17*sqrt(fc')*b*d
+        // SBC 304 §22.5.6.1: Vc = 0.17*sqrt(fc')*b*d
         val shearArm = (projection - d / 1000.0).coerceAtLeast(0.0)
         val baseVu = totalPressure * shearArm  // kN/m per metre strip
         val baseVc = PHI_SHEAR * 0.17 * sqrt(fcPrime) * b * d / 1000.0  // kN/m
         val baseShearSafe = baseVu <= baseVc
         safetyChecks.add(TankSafetyCheck(
             "Base One-Way Shear", baseVu, baseVc, "kN/m",
-            baseShearSafe, "SBC 304 §22.5.6.1 (printed): Vc = 0.17*sqrt(fc')*b*d at d from wall face"
+            baseShearSafe, "SBC 304 §22.5.6.1: Vc = 0.17*sqrt(fc')*b*d at d from wall face"
         ))
         if (!baseShearSafe) warnEn(warnList, "SBC 304: Base one-way shear FAILED — increase base thickness")
 

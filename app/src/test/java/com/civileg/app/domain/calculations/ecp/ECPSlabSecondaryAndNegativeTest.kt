@@ -10,8 +10,8 @@ import org.junit.Test
 /**
  * C-7 / C-8: ECP 203-2025 solid-slab gaps.
  * C-7: two-way negative support moments are now designed (top steel). Eqs 6-7b/c
- *   (printed p.6-8) give ±M of equal magnitude at continuous edges.
- * C-8: one-way distribution (secondary) steel per 6-2-1-2-3 item 7 (printed p.6-7):
+ * give ±M of equal magnitude at continuous edges.
+ * C-8: one-way distribution (secondary) steel per 6-2-1-2-3 item 7:
  *   >= 1/5 of the main steel and >= 4 bars/m.
  * Expected values hand-computed from the engine's K-method with the printed inputs.
  */
@@ -28,7 +28,7 @@ class ECPSlabSecondaryAndNegativeTest {
     fun `one-way strip returns distribution steel of one fifth of main with at least 4 bars per m`() {
         // fcu=25, fy=400, t=150, span=3000, Mu=12 kN.m/m:
         // d = 124, K = 0.03122, z(uncapped) = 119.50 but capped at 0.95d = 117.80
-        // (ECP 203-2025 4-1-2-2-a, p.4-5) → As = 292.87 mm2/m (> min 225).
+        // (ECP 203-2025 4-1-2-2-a) → As = 292.87 mm2/m (> min 225).
         // sec = As/5 = 58.6 -> 4 phi8/m = 201.1 mm2/m at spacing 250.
         val r = slab.designOneWaySlab(
             25.0, 400.0, 150.0, 3000.0, 12.0, 5.0, LoadCombination.DEAD_LIVE
@@ -41,7 +41,7 @@ class ECPSlabSecondaryAndNegativeTest {
 
     @Test
     fun `two-way continuous edges get designed top steel for the negative moment`() {
-        // a=4000, b=5000 (r=1.25): alpha=0.475, beta=0.224 (Eq 6-8, printed 6-8).
+        // a=4000, b=5000 (r=1.25): alpha=0.475, beta=0.224 (Eq 6-8).
         // Short direction continuous both sides: d=12, M = ±0.475/12·w·a² = ±6.333 kN.m/m.
         // Top strip As = 149.7 -> min steel 225 governs.
         // Long direction simply supported both sides: d=8, no negative -> no top strip.

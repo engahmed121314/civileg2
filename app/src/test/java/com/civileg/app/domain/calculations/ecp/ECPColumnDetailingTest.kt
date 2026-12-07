@@ -8,7 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * ECP 203-2025 6-4-7 detailing rules for columns, printed p.6-55 (PDF 246):
+ * ECP 203-2025 6-4-7 detailing rules for columns:
  *  - (و) not fewer than six longitudinal bars in a circular section;
  *  - (و) crossties where the bars on a side wider than 300 mm are more than 150 mm apart;
  *  - (ج) a bar in every corner of a rectangular section (four bars).
@@ -84,7 +84,7 @@ class ECPColumnDetailingTest {
         assertFalse(ColumnTieRules.ecpCrosstiesRequired(400.0, 400.0, 12, 40.0))
     }
 
-    // SBC 304-CR-18 25.7.2.3 (printed p.207) has no corner-only side exemption, but 4 bars leave no
+    // SBC 304-CR-18 25.7.2.3 has no corner-only side exemption, but 4 bars leave no
     // intermediate bar to support, and 300 x 300 with 8 bars gives 880 / 8 = 110 mm <= 150 mm.
     @Test
     fun sbcCrosstieRule() {

@@ -13,7 +13,7 @@ class WaffleSBCSourceTest {
     private val slab = SlabType.Waffle(350.0,150.0,300.0,600.0,6.0,7.5,supports)
     private val adopted = slab.copy(analysisMomentKnMPerM = 70.0, adoptedEffectiveDepthMm = 316.0, adoptedSteelAreaMm2PerRib = 2*PI*16*16/4)
 
-    @Test fun `printed 56 geometry and printed 197 temperature minima`() {
+    @Test fun `SBC geometry and temperature minima`() {
         val r = SBCWaffleReview.evaluate(slab,30.0,400.0)
         assertTrue(r.geometryChecks.all { it.passed })
         assertEquals(450.0,r.geometryChecks[2].actual,0.0)

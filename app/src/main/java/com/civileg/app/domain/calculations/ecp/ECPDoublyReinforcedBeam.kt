@@ -12,7 +12,7 @@ import kotlin.math.*
  * compression steel is added to increase the moment capacity.
  *
  * Key equations:
- * - K_bal uses strain compatibility per ECP 203-2025 §4-2-1-2-4-أ (printed pp.4-4, 4-5)
+ * - K_bal uses strain compatibility per ECP 203-2025 §4-2-1-2-4-أ
  * - R = Mu / (fcu/γc × b × d²)
  * - If R > R_bal -> need compression steel
  * - As' = (Mu - Mu_bal) / (fy/γs × (d - d'))
