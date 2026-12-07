@@ -131,4 +131,22 @@ object EcpColumnRules {
      * section (و), four in a rectangular one (ج: a bar in every corner of the section).
      */
     fun minLongitudinalBars(circular: Boolean): Int = if (circular) 6 else 4
+
+    /**
+     * Table 6-8 ceiling for a slender column: one test, called by every page that applies it.
+     *
+     * A column is inside the ceiling when it is not slender at all, or when its slenderness does not exceed the upper
+     * limit for its shape and bracing condition. A null [maxLimit] means no ceiling applies on that path.
+     *
+     * The 6-4-5-(b) relaxation to Table 6-9-a is NOT part of this test: it needs first-order moments from external
+     * loads only, a moment not increased for the slenderness effect, an e/t not above 0.05 and an axial ratio within
+     * the table, and no caller computes those four.
+     */
+    data class CeilingVerdict(val maxLimit: Double?, val withinCeiling: Boolean)
+
+    fun ceilingVerdict(slenderness: Double, maxLimit: Double?, isSlender: Boolean): CeilingVerdict =
+        CeilingVerdict(
+            maxLimit = maxLimit,
+            withinCeiling = !isSlender || maxLimit == null || slenderness <= maxLimit + 1e-9
+        )
 }
