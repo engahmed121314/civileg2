@@ -217,7 +217,8 @@ data class AdvancedSlabResult(
     val slabType: SlabType,
     val flexureResult: SlabDesignResult,
     val shearCheck: ShearCheckResult,
-    val deflectionCheck: DeflectionCheckResult,
+    /** NULL when no sourced deflection calculation exists for this member. Absent means the check never ran: it is neither safe nor failed. */
+    val deflectionCheck: DeflectionCheckResult?,
     val punchingShearCheck: PunchingShearCheckResult?,
     val reinforcementLayout: ReinforcementLayout,
     val concreteVolume: Double,
