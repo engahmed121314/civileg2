@@ -44,6 +44,7 @@ import com.civileg.app.domain.calculations.utils.BbsGenerator
 import com.civileg.app.viewmodel.BeamViewModel
 import com.civileg.app.ui.compose.components.common.BbsTableCard
 import com.civileg.app.ui.compose.components.common.BoqTableCard
+import com.civileg.app.ui.compose.components.common.CalculationStepsCard
 import com.civileg.app.domain.calculations.utils.BoqEstimator
 import com.civileg.app.ui.compose.components.drawings.beamDrawingSummary
 import com.civileg.app.ui.compose.components.drawings.codeFamilyLabel
@@ -359,6 +360,12 @@ fun BeamScreen(
                             }
                         }
                     }
+                }
+
+                // Calculation steps: the shared card the other result pages use, fed from the same list the PDF's
+                // methodology section prints, so the page cannot show less than the report or more than it.
+                if (res.calculationSteps.isNotEmpty()) {
+                    item { CalculationStepsCard(res.calculationSteps, title = stringResource(R.string.beam_calc_steps)) }
                 }
 
                 item {
