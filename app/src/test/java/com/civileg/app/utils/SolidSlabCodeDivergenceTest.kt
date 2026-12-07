@@ -86,12 +86,14 @@ class SolidSlabCodeDivergenceTest {
 
     @Test
     fun `two-way display moments follow each engine's own convention`() {
-        // ECP: ratio = 1.25 -> ECP 203-2020 6-1-2-6-3 / Table 6-1 / Eq 6-8: alpha = 0.5*1.25 - 0.15 = 0.475, beta = 0.35/1.5625 = 0.224; simply supported span -> d = 8 (Eq 6-7a): short 0.475/8 = 0.059375, long 0.224/8 = 0.028.
+        // ECP: ratio = 1.25 -> ECP 203/2025 6-2-1-6-3 / Table 6-1 / Eq 6-8: alpha = 0.5*1.25 - 0.15 = 0.475,
+        // beta = max(0.35/1.5625 = 0.224, Table 6-1 interpolated at 1.25 = (0.25 + 0.21)/2 = 0.23) = 0.23;
+        // simply supported span -> d = 8 (Eq 6-7a): short 0.475/8 = 0.059375, long 0.23/8 = 0.02875.
         // SBC: Mx = wu lx^2/8 (strip, 8.2.1), My = 0.
         val wuEcp = 1.4 * 6.0 + 1.6 * 3.0
         val wuSbc = 1.2 * 6.0 + 1.6 * 3.0
         assertEquals("ECP Mx", 0.059375 * wuEcp * 16.0, twoWay(DesignCode.ECP).momentX, 1e-9)
-        assertEquals("ECP My", 0.028 * wuEcp * 25.0, twoWay(DesignCode.ECP).momentY, 1e-9)
+        assertEquals("ECP My", 0.02875 * wuEcp * 25.0, twoWay(DesignCode.ECP).momentY, 1e-9)
         assertEquals("SBC Mx", wuSbc * 16.0 / 8.0, twoWay(DesignCode.SBC).momentX, 1e-9)
         assertEquals("SBC My", 0.0, twoWay(DesignCode.SBC).momentY, 1e-9)
     }
