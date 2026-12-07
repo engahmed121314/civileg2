@@ -337,6 +337,7 @@ class StairViewModel @Inject constructor(
                         GenericSafetyCheck(
                             name = chk.name, calculated = chk.value,
                             limit = chk.limit, unit = chk.unit, passed = chk.isSafe, notAssessed = chk.notAssessed,
+                            reason = chk.reason,
                             direction = chk.direction
                         )
                     }

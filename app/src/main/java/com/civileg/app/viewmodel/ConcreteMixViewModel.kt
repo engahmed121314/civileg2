@@ -148,8 +148,7 @@ class ConcreteMixViewModel @Inject constructor(
                     fineAgg = res.fineAggContent,
                     coarseAgg = res.coarseAggContent,
                     wcRatio = res.waterCementRatio,
-                    slump = slump,
-                    isSafe = true
+                    slump = slump
                 )
 
                 val inputsMap = mapOf(
@@ -180,7 +179,13 @@ class ConcreteMixViewModel @Inject constructor(
                     designType = "Concrete Mix",
                     inputs = inputsMap,
                     results = resultsMap,
-                    isSafe = true,
+                    // The engine's own notes - the exposure limit it applied, the cement it raised to the minimum,
+                    // the w/c it dropped to the exposure maximum - are the real content of this report now that a
+                    // page with no checks prints no verdict.
+                    designNotes = res.notes,
+                    // No check list: this report asserts no verdict, and the reporter prints no safety section when
+                    // the checks are empty. False states "not asserted safe" rather than claiming one.
+                    isSafe = false,
                     drawingBitmap = drawingBitmap,
                     outputPath = file.absolutePath,
                     openPdfOnComplete = true

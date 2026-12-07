@@ -336,7 +336,10 @@ class FootingViewModel @Inject constructor(
                     results = resultsMap,
                     safetyChecks = res.safetyChecks.map {
                         GenericSafetyCheck(
-                            it.name, it.value, it.limit, it.unit, it.isSafe, notAssessed = it.notAssessed,
+                            it.name, it.value, it.limit, it.unit, it.isSafe,
+                            notAssessed = it.notAssessed,
+                            // The same sentence the card prints: the report is the copy that gets filed.
+                            reason = it.reason,
                             direction = it.direction
                         )
                     },

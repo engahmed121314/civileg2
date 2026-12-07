@@ -324,6 +324,7 @@ class SlabViewModel @Inject constructor(
                         unit = chk.unit,
                         passed = chk.isSafe,
                         notAssessed = chk.notAssessed,  // a not-assessed row is not a failure: the PDF banner must say PRELIMINARY, not UNSAFE
+                        reason = chk.reason,
                         direction = chk.direction
                     )
                 }

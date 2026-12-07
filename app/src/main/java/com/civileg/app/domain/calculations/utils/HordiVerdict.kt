@@ -10,6 +10,13 @@ import com.civileg.app.domain.entities.SlabDesignResult
 object HordiVerdict {
     enum class Kind { FAIL, INCOMPLETE, COMPLETE }
 
+    /** The reason a result carries when the bar surface/bond class is not declared. One wording, shared with the screen. */
+    const val BOND_NOT_ASSESSED = "Declare the bar surface/bond class (plain or deformed)"
+
+    /** The reason a result carries when the deflection check has no declared support condition or no computed value. */
+    const val DEFLECTION_NOT_ASSESSED =
+        "Declare support condition and ordinary loading for the deflection check, or compute deflection"
+
     data class Verdict(val kind: Kind, val failReasons: List<String>, val inputsNeeded: List<String>)
 
     /**
@@ -35,9 +42,9 @@ object HordiVerdict {
             addAll(extraFailReasons)
         }.distinct()
         val needed = buildList {
-            if (!res.bondClassAssessed) add("Declare the bar surface/bond class (plain or deformed)")
+            if (!res.bondClassAssessed) add(BOND_NOT_ASSESSED)
             if (!res.serviceabilityAssessed) {
-                add("Declare support condition and ordinary loading for the deflection check, or compute deflection")
+                add(DEFLECTION_NOT_ASSESSED)
             } else if (res.serviceabilityCodeAcceptance == false) {
                 // The ratio was computed, so telling the engineer to declare an input he already declared
                 // would send him to change something that is correct. What is open is the acceptance.

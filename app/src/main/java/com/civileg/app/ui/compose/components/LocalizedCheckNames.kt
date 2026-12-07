@@ -29,6 +29,14 @@ private val checkNameResources: Map<String, Int> = mapOf(
     "Wall Shear" to R.string.check_wall_shear,
     "Wall Shear Capacity" to R.string.check_wall_shear,
     "Code Scope" to R.string.check_code_scope,
+    // Tank page: the checks the tank engines list as not assessed. Arabic had no entry for any of them, so an
+    // Arabic screen printed the engine's English name beside an Arabic row.
+    "Cantilever Wall Scope (h <= 3.0 m)" to R.string.chk_tank_cantilever_scope,
+    "Crack-Control Table Grade (fy 240/350/420)" to R.string.chk_tank_crack_grade,
+    "Floor Model (floor on wall supports)" to R.string.chk_tank_floor_model,
+    "Floor Support Confirmation" to R.string.chk_tank_floor_support,
+    "Circular Tank Method" to R.string.chk_tank_circular,
+    "Uplift Safety Factor (informational)" to R.string.chk_tank_uplift_info,
     "Crack Width" to R.string.check_crack_width,
     "Crack Control (fs)" to R.string.check_crack_control,
     "Waist Thickness" to R.string.chk_st_waist,

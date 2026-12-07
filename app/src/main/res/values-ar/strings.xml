@@ -2718,6 +2718,12 @@
     <string name="check_wall_reinf_ratio">نسبة تسليح الجدار</string>
     <string name="check_wall_shear">قص الجدار</string>
     <string name="check_code_scope">نطاق الكود</string>
+    <string name="chk_tank_cantilever_scope">نطاق الحائط الكابولي (h &lt;= 3.0 م)</string>
+    <string name="chk_tank_crack_grade">رتبة الحديد لجدول التحكم في الشروخ (fy 240/350/420)</string>
+    <string name="chk_tank_floor_model">نموذج القاع (قاع مسنود على الحوائط)</string>
+    <string name="chk_tank_floor_support">تأكيد استناد القاع</string>
+    <string name="chk_tank_circular">طريقة الخزان الدائري</string>
+    <string name="chk_tank_uplift_info">عامل أمان الطفو (استرشادي)</string>
     <string name="check_crack_width">عرض الشرخ</string>
     <string name="check_crack_control">التحكم في الشروخ (fs)</string>
     <string name="design_code_ecp">الكود المصري</string>
@@ -2977,7 +2983,7 @@
     <string name="sta_s7_title">حديد البسطة</string>
     <string name="sta_s7_body">‏%1$s</string>
     <string name="sta_s8_title">الفحوصات</string>
-    <string name="sta_s8_body">نجح %1$d، فشل %2$d.</string>
+    <string name="sta_s8_body">نجح %1$d، فشل %2$d، %3$s %4$d.</string>
     <string name="st_dwg_main" formatted="false">الرئيسي: %1$d سيخ بقطر %2$s، الطول الصافي %3$d مم</string>
     <string name="st_dwg_dist" formatted="false">التوزيع: %1$d سيخ بقطر %2$s، الطول الصافي %3$d مم</string>
     <string name="st_dwg_not_bars" formatted="false">خطاف النهاية 90 درجة بطول 10 أقطار (الرئيسي %1$d مم، التوزيع %2$d مم، ECP 203-2025). لا تشمل أقواس الثني والوصلات والكانات</string>
@@ -3789,6 +3795,11 @@
     <string name="qt_group_design_title">حاسبات التصميم السريع</string>
     <string name="qt_group_site_title">حاسبات الموقع والكميات</string>
 
+    <!-- بطاقة الأمان: الفحص الذي لم يُحسب يذكر سببه (ما ينقص أو أي بند لم يُقرأ)، ولا يُطبع حكم مجرد. -->
+    <string name="check_did_not_run">لم يُحسب:</string>
+    <string name="seismic_not_assessed">لم تُقيَّم في هذه الصفحة</string>
+    <string name="check_not_assessed">غير مُقيَّم</string>
+    <string name="check_no_reason">لم يُسجَّل سبب لهذا الفحص، ولا يُذكر له بند من الكود المختار</string>
     <!-- Quantities page: the imported price table and the priced estimate -->
     <string name="boqws_import_price">استيراد جدول الأسعار</string>
     <string name="boqws_import_items">استيراد أسعار البنود</string>

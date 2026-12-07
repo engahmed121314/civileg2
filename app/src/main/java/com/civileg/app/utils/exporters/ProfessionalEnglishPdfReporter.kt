@@ -5,6 +5,7 @@ import com.civileg.app.domain.entities.DesignCode
 import android.content.Context
 import android.graphics.Bitmap
 import android.util.Log
+import com.civileg.app.domain.calculations.utils.checkReasonText
 import com.civileg.app.domain.entities.GenericSafetyCheck
 import com.itextpdf.io.font.constants.StandardFonts
 import com.itextpdf.io.image.ImageDataFactory
@@ -58,6 +59,10 @@ object ProfessionalEnglishPdfReporter {
     private val CALC_BG = DeviceRgb(248, 248, 255)
     private val EQUATION_COLOR = DeviceRgb(0, 0, 139)
 
+    /** Printed in the reason column when a check did not run and no engine sentence came with it. */
+    internal val NO_REASON_RECORDED = "no reason is recorded for this check"
+
+
     // ==================== Data Classes ====================
 
     enum class ReportType {
@@ -74,6 +79,8 @@ object ProfessionalEnglishPdfReporter {
         val notAssessed: Boolean = false,
         /** true = informational comparison row, not a verdict: prints INFO and never counts as PASS or FAIL. */
         val informational: Boolean = false,
+        /** Why a not-assessed check did not run (the clause that could not be read, or the input that is missing). */
+        val reason: String? = null,
         /** Which way the row passes against [limit]: a minimum-type row prints its limit with the direction. */
         val direction: com.civileg.app.domain.entities.CheckDirection =
             com.civileg.app.domain.entities.CheckDirection.CAPACITY
@@ -121,6 +128,8 @@ object ProfessionalEnglishPdfReporter {
         /** Input-consistency warnings printed above the results (EN only). The caller passes the same
          *  text the screen shows, so a warning on the screen is never missing from the filed report. */
         val inputWarnings: List<String> = emptyList(),
+        /** The engine's own design notes, printed under the results. */
+        val designNotes: List<String> = emptyList(),
         /** The validator's findings on this result (EN only), contradictions first. Its own section, because
          *  these are findings about the result, not about the inputs, and the two must not be read as one list. */
         val designWarnings: List<String> = emptyList()
@@ -207,6 +216,18 @@ object ProfessionalEnglishPdfReporter {
         return dataCell(text, 9f, false, bg = bg, align = TextAlignment.LEFT)
     }
 
+    /**
+     * The section numbers of one report.
+     *
+     * A number is taken when a section is printed, so a report that prints no safety section runs 1, 2, 3, 4 for its
+     * BBS instead of 1, 2, 3, 6 - a gap in a filed sheet reads as a page that lost a section.
+     */
+    internal class SectionCounter {
+        private var last = 0
+        fun take(): Int = ++last
+        fun label(title: String): String = "${take()}. $title"
+    }
+
     private fun sectionTitle(title: String): Paragraph {
         return Paragraph().add(text(title, createBoldFont(), 13f, PRIMARY))
             .setTextAlignment(TextAlignment.LEFT)
@@ -271,8 +292,8 @@ object ProfessionalEnglishPdfReporter {
             .setTextAlignment(TextAlignment.CENTER))
     }
 
-    private fun addDesignParameters(document: Document, inputs: Map<String, String>) {
-        document.add(sectionTitle("1. Design Parameters"))
+    private fun addDesignParameters(document: Document, inputs: Map<String, String>, heading: String) {
+        document.add(sectionTitle(heading))
         document.add(separator())
 
         val table = Table(UnitValue.createPercentArray(floatArrayOf(45f, 55f))).useAllAvailableWidth()
@@ -290,11 +311,12 @@ object ProfessionalEnglishPdfReporter {
     private fun addCalculationMethodology(document: Document, designCode: String,
                                           reportType: ReportType,
                                           steps: List<CalculationStep>,
-                                          allowDefaultSteps: Boolean = true) {
+                                          allowDefaultSteps: Boolean = true,
+                                          heading: String = "2. Calculation Methodology & Verification") {
         // A report whose engine ran none of the default steps gets no methodology section at all,
         // rather than an empty heading or a list of steps that were never executed.
         if (steps.isEmpty() && !allowDefaultSteps) return
-        document.add(sectionTitle("2. Calculation Methodology & Verification"))
+        document.add(sectionTitle(heading))
         document.add(separator())
         document.add(Paragraph().add(text("Applicable design basis: $designCode", createPdfFont(), 10f, SECONDARY)))
         document.add(emptyLine())
@@ -650,8 +672,8 @@ object ProfessionalEnglishPdfReporter {
         }
     }
 
-    private fun addResultsSection(document: Document, results: Map<String, String>) {
-        document.add(sectionTitle("3. Design Results"))
+    private fun addResultsSection(document: Document, results: Map<String, String>, heading: String) {
+        document.add(sectionTitle(heading))
         document.add(separator())
 
         // Some reports print every number in section 1 and the steps in section 2 and pass no results.
@@ -689,11 +711,22 @@ object ProfessionalEnglishPdfReporter {
 
     internal fun statusBannerText(safetyChecks: List<SafetyCheck>, isSafe: Boolean, assessmentPending: Boolean): String =
         when (statusBannerKind(safetyChecks, isSafe, assessmentPending)) {
-            "FAIL" -> if (assessmentPending) "STATUS: FAIL - a checked limit is not met. Other required checks are also not assessed." else "STATUS: UNSAFE - Design Review Required"
+            "FAIL" -> if (assessmentPending) "STATUS: FAIL - a checked limit is not met. Other required checks did not run; each one gives its reason below." else "STATUS: UNSAFE - Design Review Required"
             "PENDING" -> "STATUS: PRELIMINARY - NOT FULLY CHECKED. The overall result is not confirmed; individual checks below are shown as calculated."
             "SAFE" -> "STATUS: SAFE - Design Complies with Code"
             else -> "STATUS: UNSAFE - Design Review Required"
         }
+
+    /** Whether the report carries a Safety Verification section at all. A page with no checks carries none. */
+    internal fun printsSafetySection(safetyChecks: List<SafetyCheck>): Boolean = safetyChecks.isNotEmpty()
+
+    /** The Status cell's word. A check that did not run is its own state: never a pass, never a failure. */
+    internal fun safetyStatusLabel(check: SafetyCheck): String =
+        if (check.informational) "INFO" else if (check.notAssessed) "DID NOT RUN" else if (check.passed) "PASS" else "FAIL"
+
+    /** The Reason cell's text: the engine's sentence for a check that did not run; an assessed row claims nothing. */
+    internal fun safetyReasonLabel(check: SafetyCheck): String =
+        if (check.notAssessed) checkReasonText(check.reason.orEmpty()).ifBlank { NO_REASON_RECORDED } else "---"
 
     /**
      * The limit cell as printed. A minimum-type row carries its direction in the cell, so the number cannot
@@ -705,6 +738,10 @@ object ProfessionalEnglishPdfReporter {
         else check.direction.symbol + String.format(Locale.US, "%.2f", check.limit)
 
     private fun addSafetyChecks(document: Document, safetyChecks: List<SafetyCheck>, isSafe: Boolean, assessmentPending: Boolean = false, heading: String = "4. Safety Verification") {
+        // A report with no checks has no safety section: no heading, no verdict banner, no line explaining what was
+        // not assessed. The section either carries checks or it does not exist - a banner over an empty table is a
+        // claim nothing produced, and a sentence about what was not assessed is still a hedge on a filed sheet.
+        if (!printsSafetySection(safetyChecks)) return
         document.add(sectionTitle(heading))
         document.add(separator())
 
@@ -719,7 +756,7 @@ object ProfessionalEnglishPdfReporter {
         document.add(emptyLine())
 
         if (safetyChecks.isNotEmpty()) {
-            val table = Table(UnitValue.createPercentArray(floatArrayOf(35f, 18f, 18f, 10f, 19f))).useAllAvailableWidth()
+            val table = Table(UnitValue.createPercentArray(floatArrayOf(29f, 14f, 14f, 8f, 15f, 20f))).useAllAvailableWidth()
 
             // Keep a short check table together instead of orphaning its last rows.
             table.setKeepTogether(true)
@@ -731,6 +768,7 @@ object ProfessionalEnglishPdfReporter {
             table.addHeaderCell(headerCell("Limit"))
             table.addHeaderCell(headerCell("Unit"))
             table.addHeaderCell(headerCell("Status"))
+            table.addHeaderCell(headerCell("Reason"))
 
             // Data Rows
             safetyChecks.forEachIndexed { i, check ->
@@ -742,7 +780,9 @@ object ProfessionalEnglishPdfReporter {
                 }
                 table.addCell(nameCell)
 
-                val calcStr = if (check.calculated.isNaN() || check.calculated.isInfinite()) "---"
+                // A check that did not run compared nothing, so it prints no numbers: the engine's 0.00 / 0.00 flag
+                // beside DID NOT RUN would read as a comparison that was made.
+                val calcStr = if (check.notAssessed || check.calculated.isNaN() || check.calculated.isInfinite()) "---"
                 else String.format(Locale.US, "%.2f", check.calculated)
                 table.addCell(dataCell(calcStr, 9f, false, bg))
 
@@ -751,13 +791,17 @@ object ProfessionalEnglishPdfReporter {
 
                 table.addCell(dataCell(check.unit, 8f, false, bg))
 
-                val statusStr = if (check.informational) "INFO" else if (check.notAssessed) "NOT ASSESSED" else if (check.passed) "PASS" else "FAIL"
+                // A check that did not run is its own state, not a failed one: it says so and gives its reason.
+                val statusStr = safetyStatusLabel(check)
                 val statusClr = if (check.informational) SECONDARY else if (check.notAssessed) WARNING else if (check.passed) SUCCESS else ERROR
                 val statusCell = Cell().setPadding(4f)
                     .add(Paragraph().add(text(statusStr, createBoldFont(), 9f, statusClr))
                         .setTextAlignment(TextAlignment.CENTER))
                 if (bg != null) statusCell.setBackgroundColor(bg)
                 table.addCell(statusCell)
+
+                // The engine's own sentence for why the check did not run. Assessed rows leave the column empty of claim.
+                table.addCell(dataCell(safetyReasonLabel(check), 8f, false, bg, TextAlignment.LEFT))
             }
             document.add(table)
         }
@@ -777,6 +821,18 @@ object ProfessionalEnglishPdfReporter {
         document.add(emptyLine())
     }
 
+    /** The engine's own design notes (for example "Exposure requires min cement = 300 kg/m3"): what the procedure
+     *  adjusted and why. Real content, printed unnumbered under the results, so a page with no checks still carries
+     *  the facts its calculation produced. */
+    private fun addDesignNotes(document: Document, notes: List<String>) {
+        if (notes.isEmpty()) return
+        document.add(Paragraph().add(text("Design Notes", createBoldFont(), 10f, PRIMARY)))
+        notes.forEach { n ->
+            document.add(Paragraph().add(text(n, createPdfFont(), 9f, PRIMARY)))
+        }
+        document.add(emptyLine())
+    }
+
     /** The validator's findings on the result - the app's own consistency check, not a code check. Unnumbered,
      *  like the input warnings, so the report's section numbering is unchanged. A result that contradicts itself
      *  leads the list, because [com.civileg.app.domain.calculations.ValidationNotes.english] puts contradictions
@@ -790,10 +846,10 @@ object ProfessionalEnglishPdfReporter {
         document.add(emptyLine())
     }
 
-    private fun addBbsSection(document: Document, rows: List<BbsRow>, incompleteReview: Boolean = false, bbsNotes: List<String> = emptyList()) {
+    private fun addBbsSection(document: Document, rows: List<BbsRow>, sectionNumber: Int, incompleteReview: Boolean = false, bbsNotes: List<String> = emptyList()) {
         if (rows.isEmpty()) return
         document.add(AreaBreak())
-        document.add(sectionTitle(if (incompleteReview) "6. Partial Bar Review Schedule" else "6. Bar Bending Schedule"))
+        document.add(sectionTitle(if (incompleteReview) "$sectionNumber. Partial Bar Review Schedule" else "$sectionNumber. Bar Bending Schedule"))
         document.add(separator())
 
         val table = Table(UnitValue.createPercentArray(floatArrayOf(12f, 12f, 9f, 9f, 9f, 20f, 14f, 15f)))
@@ -854,8 +910,8 @@ object ProfessionalEnglishPdfReporter {
         document.add(emptyLine())
     }
 
-    private fun addDrawingSection(document: Document, bitmap: Bitmap?, title: String, diagnostic: Boolean = false) {
-        document.add(sectionTitle(if(diagnostic) "Captured Screen Review" else "5. Engineering Drawing"))
+    private fun addDrawingSection(document: Document, bitmap: Bitmap?, title: String, diagnostic: Boolean = false, heading: String = "5. Engineering Drawing") {
+        document.add(sectionTitle(if (diagnostic) "Captured Screen Review" else heading))
         document.add(separator())
 
         if (bitmap == null) {
@@ -988,66 +1044,85 @@ object ProfessionalEnglishPdfReporter {
             addCoverPage(document, config, title, subtitle, designCode)
             document.add(AreaBreak())  // New page
 
-            // 2. Design Parameters
-            addDesignParameters(document, inputs)
+            // Design Parameters
+            val sections = SectionCounter()
+            addDesignParameters(document, inputs, sections.label("Design Parameters"))
 
-            // 3. Calculation Methodology
+            // Calculation Methodology, or the scope notice that replaces it on an incomplete review
             if (config.incompleteReview) {
-                document.add(sectionTitle("2. Calculation Scope - Incomplete Review"))
+                document.add(sectionTitle(sections.label("Calculation Scope - Incomplete Review")))
                 document.add(Paragraph("Legacy engine results are not verified to the selected reference edition. No design compliance or construction detailing is issued."))
             } else {
-                addCalculationMethodology(document, designCode, reportType, calculationSteps, defaultCalculationSteps)
+                addCalculationMethodology(document, designCode, reportType, calculationSteps,
+                    defaultCalculationSteps, sections.label("Calculation Methodology & Verification"))
             }
 
-            // 4. Results
-            addResultsSection(document, results)
+            // Results
+            addResultsSection(document, results, sections.label("Design Results"))
 
             // Input warnings sit with the numbers they are about, not in a note at the back.
             addInputWarnings(document, config.inputWarnings)
+
+            // The engine's design notes belong with the results too.
+            addDesignNotes(document, config.designNotes)
 
             // The validator's findings sit next to them, in their own section: they are about the result the
             // numbers above describe, not about the inputs, and merging the two would make one list read as both.
             addDesignWarnings(document, config.designWarnings)
 
-            // 5. Safety Checks
+            // Safety Checks
             if (config.incompleteReview) {
-                document.add(sectionTitle("4. Engineering Status: NOT ISSUED"))
+                val statusNumber = sections.take()
+                document.add(sectionTitle("$statusNumber. Engineering Status: NOT ISSUED"))
                 document.add(Paragraph("Required design, serviceability and detailing checks remain incomplete. Engine PASS/FAIL is not engineering approval."))
                 // A real failed check must never disappear behind the incomplete label: list the checks with the UNSAFE banner.
                 if (safetyChecks.any { !it.passed && !it.notAssessed && !it.informational }) {
-                    addSafetyChecks(document, safetyChecks, false, false, "4.1 Failed Safety Checks")
+                    addSafetyChecks(document, safetyChecks, false, false, "$statusNumber.1 Failed Safety Checks")
                 }
             } else {
-                addSafetyChecks(document, safetyChecks, isSafe, config.assessmentPending)
+                // A section that will not be printed does not take a number.
+                val safetyHeading = if (printsSafetySection(safetyChecks)) sections.label("Safety Verification") else ""
+                addSafetyChecks(document, safetyChecks, isSafe, config.assessmentPending, safetyHeading)
             }
 
-            // 6. Engineering Drawing
+            // Engineering Drawing
             if (drawingBitmap != null) {
                 document.add(AreaBreak())
             }
             if (config.incompleteReview) {
-                document.add(sectionTitle("5. Construction Drawing: NOT ISSUED"))
+                document.add(sectionTitle("${sections.take()}. Construction Drawing: NOT ISSUED"))
                 document.add(Paragraph("No adopted reinforcement geometry has been verified. No construction design is issued."))
                 if(config.includeDiagnosticDrawing && drawingBitmap != null) {
                     document.add(Paragraph("Captured screen review only. Unverified geometry and reinforcement, not for fabrication or construction."))
                     addDrawingSection(document,drawingBitmap,"Captured screen review - NOT FOR CONSTRUCTION",diagnostic=true)
                 }
             } else {
-                addDrawingSection(document, drawingBitmap, "$title - Engineering Detail")
+                // The drawing section prints its heading even with no image, so it always takes a number.
+                addDrawingSection(
+                    document, drawingBitmap, "$title - Engineering Detail",
+                    heading = sections.label("Engineering Drawing")
+                )
             }
 
-            // 6. Bar Bending Schedule
-            addBbsSection(document, bbsRows, config.incompleteReview, config.bbsNotes)
+            // Bar Bending Schedule
+            addBbsSection(
+                document, bbsRows,
+                if (bbsRows.isEmpty()) 0 else sections.take(),
+                config.incompleteReview, config.bbsNotes
+            )
 
             // Keep the diagnostic capture and quantity table as separate readable pages.
             if(config.includeDiagnosticDrawing && drawingBitmap != null && boqRows.isNotEmpty()) document.add(AreaBreak())
-            // 7. Bill of Quantities
-            addBoqSection(document, boqRows, config.incompleteReview, if (bbsRows.isEmpty()) 6 else 7)
+            // Bill of Quantities
+            addBoqSection(
+                document, boqRows, config.incompleteReview,
+                if (boqRows.isEmpty()) 0 else sections.take()
+            )
 
-            // 8. Site Photographs (optional)
+            // Site Photographs (optional)
             addPhotoGallery(document, photos)
 
-            // 9. Approval & Signature (optional)
+            // Approval & Signature (optional)
             if (config.showSignature && !config.incompleteReview) {
                 addSignatureBlock(document, config)
             }
@@ -1089,6 +1164,7 @@ object ProfessionalEnglishPdfReporter {
         boqRows: List<BoqRow> = emptyList(),
         /** Disclosure notes printed under the Bar Bending Schedule (the same text the screen shows). */
         bbsNotes: List<String> = emptyList(),
+        designNotes: List<String> = emptyList(),
         /** Input-consistency warnings printed with the results (the same text the screen shows). */
         inputWarnings: List<String> = emptyList(),
         /** The validator's findings printed with the results (the same text the screen shows), contradictions first. */
@@ -1100,7 +1176,7 @@ object ProfessionalEnglishPdfReporter {
         defaultCalculationSteps: Boolean = true
     ): File? {
         val convertedChecks = safetyChecks.map {
-            SafetyCheck(it.name, it.calculated, it.limit, it.unit, it.passed, it.reference, it.notAssessed, it.informational, it.direction)
+            SafetyCheck(it.name, it.calculated, it.limit, it.unit, it.passed, it.reference, it.notAssessed, it.informational, reason = it.reason, direction = it.direction)
         }
 
         // Determine report type from designType string
@@ -1137,7 +1213,7 @@ object ProfessionalEnglishPdfReporter {
             defaultCalculationSteps = defaultCalculationSteps,
             bbsRows = bbsRows,
             boqRows = boqRows,
-            config = ReportConfig(incompleteReview = incompleteReview, includeDiagnosticDrawing=includeDiagnosticDrawing, assessmentPending = assessmentPending, bbsNotes = bbsNotes, inputWarnings = inputWarnings, designWarnings = designWarnings),
+            config = ReportConfig(incompleteReview = incompleteReview, includeDiagnosticDrawing=includeDiagnosticDrawing, assessmentPending = assessmentPending, bbsNotes = bbsNotes, inputWarnings = inputWarnings, designNotes = designNotes, designWarnings = designWarnings),
             outputPath = outputPath
         )
     }

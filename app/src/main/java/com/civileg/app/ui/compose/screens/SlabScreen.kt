@@ -4,6 +4,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.toggleable
+import com.civileg.app.ui.compose.components.CheckCardRow
+import com.civileg.app.ui.compose.components.CheckRowState
+import com.civileg.app.ui.compose.components.SafetyChecksCard
+import com.civileg.app.ui.compose.components.cardRow
 import com.civileg.app.ui.compose.components.localizedCheckName
 import com.civileg.app.ui.compose.components.EngineWarningsCard
 import com.civileg.app.ui.compose.components.ValidationWarningsCard
@@ -44,7 +48,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.R
 import androidx.compose.ui.res.stringResource
@@ -61,6 +64,7 @@ import com.civileg.app.ui.compose.components.drawings.ProfessionalSlabDrawing
 import com.civileg.app.ui.compose.components.drawings.slabDrawingSummary
 import com.civileg.app.ui.compose.components.drawings.ProfessionalWaffleSlabDrawing
 import com.civileg.app.domain.calculations.base.HordiSlabDesign
+import com.civileg.app.domain.calculations.utils.HordiVerdict
 import com.civileg.app.ui.compose.components.drawings.ProfessionalHordiSlabDrawing
 import com.civileg.app.viewmodel.SlabViewModel
 import com.civileg.app.viewmodel.WaffleSlabViewModel
@@ -671,119 +675,57 @@ fun SlabScreen(
 
                 if (res.safetyChecks.isNotEmpty()) {
                     item {
-                        Card(
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)),
-                            shape = RoundedCornerShape(16.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(modifier = Modifier.padding(16.dp)) {
-                                AppText(
-                                    stringResource(R.string.safety_checks),
-                                    fontWeight = FontWeight.Bold,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                if (res.type == CalculatorEngine.SlabType.HOLLOW_BLOCK) {
-                                    // Listed only when the bond class is declared; otherwise the row is left out entirely.
-                                    if (res.bondClassAssessed) {
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(vertical = 4.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Icon(
-                                                Icons.Default.CheckCircle,
-                                                contentDescription = null,
-                                                tint = Color(0xFF2E7D32),
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(12.dp))
-                                            AppText(stringResource(R.string.slab_material_assessment), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                                            AppText(
-                                                stringResource(R.string.slab_status_declared),
-                                                style = MaterialTheme.typography.bodySmall,
-                                                fontWeight = FontWeight.Bold,
-                                                color = Color(0xFF2E7D32)
-                                            )
-                                        }
-                                    }
-                                    // Listed only when the deflection check has run; otherwise the row is left out entirely.
-                                    if (res.serviceabilityAssessed) {
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(vertical = 4.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Icon(
-                                                Icons.Default.CheckCircle,
-                                                contentDescription = null,
-                                                tint = Color(0xFF2E7D32),
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(12.dp))
-                                            AppText(stringResource(R.string.slab_serviceability_deflection), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                                            AppText(
-                                                stringResource(R.string.slab_status_assessed),
-                                                style = MaterialTheme.typography.bodySmall,
-                                                fontWeight = FontWeight.Bold,
-                                                color = Color(0xFF2E7D32)
-                                            )
-                                        }
-                                    }
-                                    // Listed only when the acceptance exists; otherwise the row is left out entirely.
-                                    if (res.engineeringAcceptance) {
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(vertical = 4.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Icon(
-                                                Icons.Default.CheckCircle,
-                                                contentDescription = null,
-                                                tint = Color(0xFF2E7D32),
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(12.dp))
-                                            AppText(stringResource(R.string.slab_engineering_acceptance), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                                            AppText(
-                                                stringResource(R.string.slab_status_accepted),
-                                                style = MaterialTheme.typography.bodySmall,
-                                                fontWeight = FontWeight.Bold,
-                                                color = Color(0xFF2E7D32)
-                                            )
-                                        }
-                                    }
-                                }
-                                // Only computed checks are listed: a check with an incomplete basis has no row here.
-                                res.safetyChecks.filter { !it.notAssessed }.forEach { check ->
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(vertical = 4.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(
-                                            if (check.isSafe) Icons.Default.CheckCircle else Icons.Default.Error,
-                                            contentDescription = null,
-                                            tint = if (check.isSafe) Color(0xFF2E7D32) else Color.Red,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(12.dp))
-                                        AppText(localizedCheckName(check.name), modifier = Modifier.weight(1f).padding(end = 12.dp), style = MaterialTheme.typography.bodyMedium)
-                                        AppText(
-                                            "\u2066${"%.2f".format(java.util.Locale.US, check.value)} / ${"%.2f".format(java.util.Locale.US, check.limit)} ${check.unit}\u2069",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (check.isSafe) Color(0xFF2E7D32) else Color.Red
-                                        )
-                                    }
-                                }
+                        // The three state rows of the hollow-block slab (material bond class, serviceability, engineering acceptance)
+                        // and then every check the engine produced, in its order. A state row prints whether or not its flag
+                        // holds: the row used to exist only when the news was good, so a missing declaration read as a line the
+                        // page simply did not have. A false flag is a check that did not run, with the reason it did not, or a
+                        // failure - never an absent row.
+                        val declaredLabel = stringResource(R.string.slab_status_declared)
+                        val assessedLabel = stringResource(R.string.slab_status_assessed)
+                        val acceptedLabel = stringResource(R.string.slab_status_accepted)
+                        val rows = ArrayList<CheckCardRow>()
+                        if (res.type == CalculatorEngine.SlabType.HOLLOW_BLOCK) {
+                            val bondMissing = !res.bondClassAssessed
+                            val serviceabilityMissing = !res.serviceabilityAssessed
+                            val checkFailed = res.assessedFailure ?: !res.isSafe
+                            rows += CheckCardRow(
+                                stringResource(R.string.slab_material_assessment),
+                                if (bondMissing) HordiVerdict.BOND_NOT_ASSESSED else declaredLabel,
+                                if (bondMissing) CheckRowState.DID_NOT_RUN else CheckRowState.PASS
+                            )
+                            rows += CheckCardRow(
+                                stringResource(R.string.slab_serviceability_deflection),
+                                if (serviceabilityMissing) HordiVerdict.DEFLECTION_NOT_ASSESSED else assessedLabel,
+                                if (serviceabilityMissing) CheckRowState.DID_NOT_RUN else CheckRowState.PASS
+                            )
+                            // Acceptance is not a third flag of its own: it is false when a check failed, or when the two
+                            // states above are still open. Those are two different things and the row says which.
+                            val acceptanceState = when {
+                                res.engineeringAcceptance -> CheckRowState.PASS
+                                checkFailed -> CheckRowState.FAIL
+                                else -> CheckRowState.DID_NOT_RUN
                             }
+                            rows += CheckCardRow(
+                                stringResource(R.string.slab_engineering_acceptance),
+                                when (acceptanceState) {
+                                    CheckRowState.PASS -> acceptedLabel
+                                    CheckRowState.FAIL -> ""
+                                    CheckRowState.DID_NOT_RUN -> listOfNotNull(
+                                        HordiVerdict.BOND_NOT_ASSESSED.takeIf { bondMissing },
+                                        HordiVerdict.DEFLECTION_NOT_ASSESSED.takeIf { serviceabilityMissing }
+                                    ).joinToString(" ")
+                                },
+                                acceptanceState
+                            )
                         }
+                        rows += res.safetyChecks.map { it.cardRow() }
+                        SafetyChecksCard(
+                            title = stringResource(R.string.safety_checks),
+                            // The deflection and cracking rows are the ones this page used to drop. They are required checks that
+                            // did not run, and each row now states the exemption clause it failed (4-3-1-3-1, 4-3-2-6, Table 4-10)
+                            // or the input the test was missing, so the card never reads as a full set of checks.
+                            rows = rows
+                        )
                     }
                 }
 

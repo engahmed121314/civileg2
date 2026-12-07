@@ -36,104 +36,13 @@ import com.civileg.app.domain.calculations.utils.BbsEntry
  * android.graphics.pdf.PdfDocument + Canvas pipeline was removed because it can
  * fail with an uncatchable Skia SIGSEGV; nothing in the app may reintroduce it.
  *
- * Usage:
- * ```kotlin
- * val manager = ExportManager(context)
- * manager.exportPdf(title = "Beam Design Report", outputPath = file.path) { file ->
- *     // handle file
- * }
- * ```
+ * Usage: every report goes through exportReportAndDxf, which requires the caller to state its
+ * verdict and the checks the report prints.
  */
 class ExportManager(private val context: Context) {
 
     companion object {
         private const val TAG = "ExportManager"
-    }
-
-    // ───────────────────────────────────────────────────────────────────────────
-    // PUBLIC API: PDF Export
-    // ───────────────────────────────────────────────────────────────────────────
-
-    /**
-     * Export a structural design result to PDF using the professional reporter (iText).
-     * EN-only per ADR-009. Drawing bitmap is embedded if provided.
-     *
-     * @param title Report title (e.g., "Beam Design Report")
-     * @param subtitle Optional subtitle
-     * @param designType Element type (Beam, Column, Slab, etc.)
-     * @param inputs Map of input parameter name -> value (with units)
-     * @param results Map of result name -> value (with units)
-     * @param safetyChecks List of safety checks (PASS/FAIL with values)
-     * @param isSafe Overall safety status
-     * @param drawingBitmap Optional bitmap of the engineering drawing
-     * @param outputPath Output file path (e.g., "/storage/.../beam_report.pdf")
-     * @param onComplete Callback with File? (null if failed)
-     */
-    fun exportPdf(
-        title: String,
-        subtitle: String = "",
-        designType: String = "",
-        inputs: Map<String, String> = emptyMap(),
-        results: Map<String, String> = emptyMap(),
-        safetyChecks: List<ProfessionalEnglishPdfReporter.SafetyCheck> = emptyList(),
-        isSafe: Boolean = true,
-        drawingBitmap: Bitmap? = null,
-        outputPath: String,
-        onComplete: (File?) -> Unit
-    ) {
-        ProfessionalEnglishPdfReporter.generateReport(
-            reportType = ProfessionalEnglishPdfReporter.ReportType.GENERIC,
-            title = title,
-            subtitle = subtitle,
-            designCode = "",
-            inputs = inputs,
-            results = results,
-            safetyChecks = safetyChecks,
-            isSafe = isSafe,
-            drawingBitmap = drawingBitmap,
-            outputPath = outputPath
-        )?.let { file ->
-            ExportUtils.openFile(context, file, "application/pdf")
-            onComplete(file)
-        } ?: onComplete(null)
-    }
-
-    /**
-     * Export a design-specific PDF using the professional reporter.
-     * Used by Beam, Column, Slab, etc. screens.
-     */
-    fun exportProfessionalPdf(
-        reportType: ProfessionalEnglishPdfReporter.ReportType,
-        title: String,
-        subtitle: String = "",
-        designCode: String = "ECP 203-2025",
-        inputs: Map<String, String> = emptyMap(),
-        results: Map<String, String> = emptyMap(),
-        safetyChecks: List<ProfessionalEnglishPdfReporter.SafetyCheck> = emptyList(),
-        isSafe: Boolean = true,
-        drawingBitmap: Bitmap? = null,
-        calculationSteps: List<ProfessionalEnglishPdfReporter.CalculationStep> = emptyList(),
-        config: ProfessionalEnglishPdfReporter.ReportConfig = ProfessionalEnglishPdfReporter.ReportConfig(),
-        outputPath: String,
-        onComplete: (File?) -> Unit
-    ) {
-        ProfessionalEnglishPdfReporter.generateReport(
-            reportType = reportType,
-            title = title,
-            subtitle = subtitle,
-            designCode = designCode,
-            inputs = inputs,
-            results = results,
-            safetyChecks = safetyChecks,
-            isSafe = isSafe,
-            drawingBitmap = drawingBitmap,
-            calculationSteps = calculationSteps,
-            config = config,
-            outputPath = outputPath
-        )?.let { file ->
-            ExportUtils.openFile(context, file, "application/pdf")
-            onComplete(file)
-        } ?: onComplete(null)
     }
 
     // ───────────────────────────────────────────────────────────────────────────
@@ -239,7 +148,10 @@ class ExportManager(private val context: Context) {
         inputs: Map<String, String> = emptyMap(),
         results: Map<String, String> = emptyMap(),
         safetyChecks: List<GenericSafetyCheck> = emptyList(),
-        isSafe: Boolean = true,
+        /** Required on purpose. A default here is a verdict: with [safetyChecks] empty it used to mean the report
+         *  printed "STATUS: SAFE" over nothing. Every caller now states what it asserts, and the reporter prints no
+         *  safety section at all when the check list is empty. */
+        isSafe: Boolean,
         drawingBitmap: Bitmap? = null,
         drawing: DxfDrawable? = null,
         calculationSteps: List<DomainCalculationStep> = emptyList(),
@@ -250,6 +162,8 @@ class ExportManager(private val context: Context) {
         /** Input-consistency warnings the screen shows (for example a dead load below the slab's own weight).
          *  Printed with the report's own numbers so the PDF never differs from the screen. */
         inputWarnings: List<String> = emptyList(),
+        /** The engine's own design notes (what the procedure adjusted and why), printed under the results. */
+        designNotes: List<String> = emptyList(),
         /** The validator's findings on this result, in English, contradictions first - the same list the page's
          *  card draws. Printed in its own section so the PDF never differs from the screen. */
         designWarnings: List<String> = emptyList(),
@@ -277,6 +191,7 @@ class ExportManager(private val context: Context) {
                 boqRows = boqRows,
                 bbsNotes = bbsNotes,
                 inputWarnings = inputWarnings,
+                designNotes = designNotes,
                 designWarnings = designWarnings,
                 incompleteReview = incompleteReview,
                 includeDiagnosticDrawing=includeDiagnosticDrawing,
