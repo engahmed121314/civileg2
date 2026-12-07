@@ -39,9 +39,10 @@ class SlabRowInPlaceTest {
         CalculatorEngine.SlabResult(
             type = CalculatorEngine.SlabType.SOLID,
             thickness = thickness,
-            reinforcementMain = CalculatorEngine.ReinforcementBar(12, 150.0, "12@150"),
+            reinforcementMain = CalculatorEngine.ReinforcementBar(diameter = 12, spacing = 150.0),
             isSafe = true,
-            verdictComplete = true,
+            // verdictComplete and assessment are derived on the result: isSafe plus the serviceability assessment.
+            serviceabilityAssessed = true,
             concreteVolume = concrete,
             steelWeight = steel,
             cost = concrete * 1200.0 + steel * 45.0,
