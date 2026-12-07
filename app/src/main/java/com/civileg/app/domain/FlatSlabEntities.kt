@@ -1,6 +1,7 @@
 package com.civileg.app.domain
 
 import com.civileg.app.domain.entities.CheckDirection
+import com.civileg.app.domain.entities.UtilizationBearing
 
 // ══════════════════════════════════════════════════════════════════
 // ENUMS
@@ -52,7 +53,7 @@ data class FlatSlabInput(
 
 data class FlatSlabResult(
     val isSafe: Boolean,
-    val utilizationRatio: Double,
+    override val utilizationRatio: Double,
     val totalDeadLoad: Double,
     val totalFactoredLoad: Double,
     val panelMomentX: Double,
@@ -102,8 +103,15 @@ data class FlatSlabResult(
      * Col-strip bottom (X)"). The screen row and the report row print this one string verbatim. Null on engines
      * that do not name a basis.
      */
-    val utilizationBasis: String? = null
-)
+    val utilizationBasis: String? = null,
+    /** TRUE when [utilizationRatio] is the engine's failure placeholder, not a measured ratio.
+     *  Declared here, not only on the interface, so a flat slab engine can set the state it reports. */
+    override val utilizationIsFailureMarker: Boolean = false,
+    /** With the marker: the real ratio when the engine could still form one, else null. */
+    override val utilizationMeasuredRatio: Double? = null,
+    /** With the marker: the failed or not-formed check by name with its clause, so an n/a is never anonymous. */
+    override val utilizationMarkerCheck: String? = null
+) : UtilizationBearing
 
 data class SafetyCheckItem(
     val name: String,
