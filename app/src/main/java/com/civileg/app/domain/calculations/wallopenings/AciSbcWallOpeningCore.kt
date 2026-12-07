@@ -290,6 +290,11 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
         }
         codeNotes.add("Detailing choices, not code requirements: stirrup legs = 2, bar/mesh diameters (T8-T25, mesh T10/T8), up to $MAX_BARS_ONE_LAYER bottom bars in one layer, stirrup spacing not under ${fmt(MIN_PRACTICAL_STIRRUP_S)} mm.")
         codeNotes.add("No sill formula exists in ${lane.codeName} for this configuration; the sill row is omitted rather than invented.")
+        if (lane.sbcShear) {
+            codeNotes.add("Cover: the value entered is used as given. SBC 304-CR-18 Table 20.6.1.3.1 sets the specified cover: 40 mm for a beam not exposed to weather or in contact with ground, 20 mm for a wall with Dia36 and smaller bars, 50 mm for Dia18 to Dia50 bars exposed to weather or in contact with ground.")
+        } else {
+            codeNotes.add("Cover: the value entered is used as given; the field is an app input with no clause behind it on this lane.")
+        }
 
         val designed = !deep && !noSection && tr != null
         val detail = WallOpeningDesign.LintelDetail(
