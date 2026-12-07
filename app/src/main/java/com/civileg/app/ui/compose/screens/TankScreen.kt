@@ -185,6 +185,9 @@ fun TankScreen(
         }
     ) { padding ->
         Box(modifier = Modifier.padding(padding)) {
+        // Read once here: the LazyColumn content lambda is a LazyListScope receiver, not a composable scope, so a
+        // composable call made directly in it (the refusal lines are built there) does not compile.
+        val isAr = isArabicUi()
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -431,26 +434,53 @@ fun TankScreen(
                     item { CalculationStepsCard(res.calculationSteps, title = stringResource(R.string.tk_calc_steps)) }
 
                     // The tank bar schedule, from the bars the design chose and cut with the cover the design used.
-                    // Rectangular only: the circular hoop/radial layout is not modelled, so a circular tank issues no
-                    // schedule rather than a wrong one.
-                    val bbsEntries = if (res.type.name.contains("CIRCULAR")) {
-                        emptyList<com.civileg.app.domain.calculations.utils.BbsEntry>()
-                    } else {
-                        runCatching {
-                            com.civileg.app.domain.calculations.utils.BbsGenerator.generateTankBbs(
-                                mark = "T1",
-                                result = res,
-                                coverMm = res.coverMm
-                            )
-                        }.getOrDefault(emptyList())
-                    }
+                    // A tank that issues no schedule prints the named reason in the table's place: an empty space on
+                    // the page reads as a finished sheet, and the PDF and the DXF print the same lines.
+                    val bbsEntries = runCatching {
+                        com.civileg.app.domain.calculations.utils.BbsGenerator.generateTankBbs(
+                            mark = "T1",
+                            result = res,
+                            coverMm = res.coverMm
+                        )
+                    }.getOrDefault(emptyList())
                     if (bbsEntries.isNotEmpty()) {
                         item {
                             BbsTableCard(
                                 bbsEntries,
                                 title = stringResource(R.string.tk_bbs_title),
-                                notes = com.civileg.app.domain.calculations.utils.BbsGenerator.tankBbsNotes(res, isArabicUi())
+                                notes = com.civileg.app.domain.calculations.utils.BbsGenerator.tankBbsNotes(res, isAr)
                             )
+                        }
+                    } else {
+                        val refusal = com.civileg.app.domain.calculations.utils.BbsGenerator
+                            .tankBbsRefusalNotes(res, isAr)
+                        if (refusal.isNotEmpty()) {
+                            item {
+                                Card(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                                    colors = CardDefaults.cardColors(
+                                        containerColor = MaterialTheme.colorScheme.errorContainer
+                                    )
+                                ) {
+                                    Column(modifier = Modifier.padding(12.dp)) {
+                                        AppText(
+                                            text = stringResource(R.string.tk_bbs_refused_title),
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onErrorContainer
+                                        )
+                                        refusal.forEach { line ->
+                                            AppText(
+                                                text = line,
+                                                fontSize = 12.sp,
+                                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                                modifier = Modifier.padding(top = 6.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
 

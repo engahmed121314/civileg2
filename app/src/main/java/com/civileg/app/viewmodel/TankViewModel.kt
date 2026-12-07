@@ -182,20 +182,24 @@ class TankViewModel @Inject constructor(
         )
     }
 
-    /** The disclosure lines the page prints under the schedule, English twin, for the PDF and the DXF. */
+    /**
+     * The lines the PDF and the DXF print under the schedule, English twin: the schedule's own notes when one is
+     * issued, and the named reason when none is. The schedule's notes describe cuts that only exist when a schedule
+     * exists, so they never stand in for a missing one.
+     */
     private fun tankBbsNotesEn(): List<String> {
         val res = _result.value ?: return emptyList()
+        val refusal = com.civileg.app.domain.calculations.utils.BbsGenerator.tankBbsRefusalNotes(res, false)
+        if (refusal.isNotEmpty()) return refusal
         return com.civileg.app.domain.calculations.utils.BbsGenerator.tankBbsNotes(res, false)
     }
 
     /**
      * The tank bar schedule, from the bars the design chose and cut with the cover the design used.
-     * Rectangular only: the circular hoop/radial layout is not modelled, so a circular tank issues no schedule
-     * rather than a wrong one. Empty when the design cannot be scheduled (no recorded cover, no horizontal bars).
+     * Empty when the design cannot be scheduled; [tankBbsNotesEn] then carries the named reason to every surface.
      */
     private fun tankBbsEntries(): List<com.civileg.app.domain.calculations.utils.BbsEntry> {
         val res = _result.value ?: return emptyList()
-        if (res.type.name.contains("CIRCULAR")) return emptyList()
         return runCatching {
             com.civileg.app.domain.calculations.utils.BbsGenerator.generateTankBbs(
                 mark = "T1",
