@@ -10,7 +10,7 @@ object RaftFormParser {
         val raftB: String, val raftL: String, val thickness: String, val soil: String, val fcu: String, val fy: String,
         /** Blank = the selected code's minimum cover. */
         val cover: String,
-        /** Blank = not entered; both feed only the ECP 203-2025 6-7-3-2 rigidity check. */
+        /** Blank = not entered; both feed only the ECP 203-2025 6-7-5-2 rigidity check. */
         val esoil: String, val subgrade: String,
         val code: DesignCode,
         val columns: List<ColumnText>
