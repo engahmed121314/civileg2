@@ -47,7 +47,9 @@ data class BoltDesignResult(
     val gaugeDistance: Double,        // المسافة عرضية بين صفوف المسامير (مم)
     val blockShearCheck: BlockShearResult?, // نتيجة فحص القص الكتلي
     val warnings: List<String>,       // تحذيرات التصميم
-    val codeNotes: List<String>       // ملاحظات الكود
+    val codeNotes: List<String>,      // ملاحظات الكود
+    /** ما لم يفحصه هذا النتيجة لأن نص الكود المختار غير متاح: بند مسمى لكل قاعدة، ويُطبع تحت الحكم لا بدلاً منه. */
+    val notChecked: List<String> = emptyList()
 )
 
 /**
@@ -887,6 +889,13 @@ class SteelConnectionDesign {
             warnings.add("⚡ نسبة الاستخدام عالية (${"%.2f".format(utilizationRatio)}) - يُنصح بزيادة عدد المسامير أو قطرها")
         }
 
+        // A code whose steel text is not held leaves its arrangement rules unchecked. Name each rule,
+        // so the page can print them under the verdict instead of letting a pass stand for a check.
+        val notChecked = if (code == DesignCode.SBC) listOf(
+            "Maximum bolt spacing",
+            "Minimum edge distance"
+        ) else emptyList()
+
         return BoltDesignResult(
             boltDiameter = boltDiameter,
             boltGrade = boltGrade,
@@ -903,7 +912,8 @@ class SteelConnectionDesign {
             gaugeDistance = gaugeDistance,
             blockShearCheck = blockShearResult,
             warnings = warnings,
-            codeNotes = codeNotes
+            codeNotes = codeNotes,
+            notChecked = notChecked
         )
     }
 

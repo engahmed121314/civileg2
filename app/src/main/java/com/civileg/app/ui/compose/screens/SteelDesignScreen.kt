@@ -1992,6 +1992,26 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                         ResultRow(stringResource(R.string.steel_utilization_ratio), "${(res.utilizationRatio * 100).toInt()}%")
                         AppText(if (res.isSafe) stringResource(R.string.steel_status_safe) else stringResource(R.string.steel_status_unsafe), fontWeight = FontWeight.Bold, color = if (res.isSafe) Color(0xFFEF6C00) else Color.Red)
 
+                        // A code whose steel text is not held leaves named arrangement rules unchecked. They print
+                        // under the verdict, in their own list, so a pass never reads as a checked arrangement.
+                        if (res.notChecked.isNotEmpty()) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            AppText(
+                                stringResource(R.string.steel_not_checked),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = AppFontSize.Small,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            res.notChecked.forEach { item ->
+                                AppTextBlock(
+                                    item,
+                                    fontSize = AppFontSize.Caption,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(top = 2.dp)
+                                )
+                            }
+                        }
+
                         // Detailed individual checks
                         Spacer(modifier = Modifier.height(8.dp))
                         AppText(stringResource(R.string.steel_detailed_checks), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Medium, color = MaterialTheme.colorScheme.onSurfaceVariant)
