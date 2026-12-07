@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.sp
 import com.civileg.app.R
 import com.civileg.app.domain.calculations.SteelFrameDesign
 import com.civileg.app.domain.frameview.FrameResultViews
+import com.civileg.app.domain.frameview.FrameViewType
 import com.civileg.app.domain.entities.*
 import com.civileg.app.ui.compose.components.drawings.drawSteelSectionViews
 import com.civileg.app.viewmodel.DiagramType
@@ -54,14 +55,20 @@ fun FrameDrawingCanvas(
     selectedMemberId: Int?,
     onMemberTap: ((Int) -> Unit)? = null,
     viewMode: Int = 0,
+    /** The active result view. Null keeps the historical behaviour: the view follows [diagramType]. */
+    frameView: FrameViewType? = null,
     modifier: Modifier = Modifier
 ) {
-    val showDiagrams = result?.hasResults == true && viewMode == 0
+    val activeView = frameView ?: diagramType.toFrameViewType()
+    val isDiagramView = activeView == FrameViewType.BMD ||
+        activeView == FrameViewType.SHEAR ||
+        activeView == FrameViewType.AXIAL
+    val showDiagrams = result?.hasResults == true && viewMode == 0 && isDiagramView
     val colorScheme = MaterialTheme.colorScheme
     val context = LocalContext.current
     // The legend reads the same computed model the diagram is drawn from; it never picks a scale of its own.
-    val resultView = remember(result, diagramType) {
-        FrameResultViews.build(result, diagramType.toFrameViewType())
+    val resultView = remember(result, activeView) {
+        FrameResultViews.build(result, activeView)
     }
 
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
@@ -132,7 +139,11 @@ fun FrameDrawingCanvas(
             when (viewMode) {
                 0 -> drawFrameView(
                     nodes, members, memberLoads, nodalLoads, result, diagramType,
-                    selectedMemberId, showDiagrams, toScreen, scale, offsetX, offsetY,
+                    selectedMemberId, showDiagrams,
+                    // The deformed shape is its own view now; it used to ride along under BMD only.
+                    showDeformed = activeView == FrameViewType.DEFORM ||
+                        (isDiagramView && diagramType == DiagramType.BMD),
+                    toScreen, scale, offsetX, offsetY,
                     xRange, yRange, textMeasurer, colorScheme, context
                 )
                 1 -> drawLongitudinalSection(
@@ -156,6 +167,13 @@ fun FrameDrawingCanvas(
                     .align(Alignment.TopEnd)
                     .padding(8.dp)
             )
+            FrameStatusStrip(
+                view = resultView,
+                nodes = nodes,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 4.dp)
+            )
         }
     }
 }
@@ -172,6 +190,7 @@ private fun DrawScope.drawFrameView(
     diagramType: DiagramType,
     selectedMemberId: Int?,
     showDiagrams: Boolean,
+    showDeformed: Boolean,
     toScreen: (Double, Double) -> Offset,
     scale: Float,
     offsetX: Float,
@@ -308,8 +327,8 @@ private fun DrawScope.drawFrameView(
         )
     }
 
-    // === Draw Deformed Shape (only if significant displacement and no diagram overlay) ===
-    if (showDiagrams && diagramType == DiagramType.BMD) {
+    // === Draw Deformed Shape (its own view, or under the moment diagram as before) ===
+    if (showDeformed) {
         drawDeformedShape(
             members, nodes, result?.nodeResults ?: emptyList(),
             toScreen, scale
