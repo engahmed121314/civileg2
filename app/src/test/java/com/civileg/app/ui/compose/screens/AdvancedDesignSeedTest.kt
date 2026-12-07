@@ -18,11 +18,20 @@ import java.io.File
  */
 class AdvancedDesignSeedTest {
 
-    private val screen = File("app/src/main/java/com/civileg/app/ui/compose/screens/AdvancedDesignScreen.kt")
+    /**
+     * The repository root, found by walking up from the working directory. The unit-test task runs in the module
+     * directory, not at the root, so a path relative to the working directory resolves to nothing and this test fails
+     * for a reason that has nothing to do with the seeds. [BeamNoteArabicCoverageTest] walks up the same way.
+     */
+    private val root: File = generateSequence(File(System.getProperty("user.dir"))) { it.parentFile }
+        .firstOrNull { File(it, "app/src/main/java").isDirectory }
+        ?: error("no repository root above " + System.getProperty("user.dir"))
+
+    private val screen = File(root, "app/src/main/java/com/civileg/app/ui/compose/screens/AdvancedDesignScreen.kt")
 
     @Test
     fun everyCodePickerSeedsFromTheStoredDefault() {
-        assertTrue("missing " + screen.path + " - run from the repository root", screen.isFile)
+        assertTrue("missing " + screen.path, screen.isFile)
         val lines = screen.readLines()
         for (field in listOf("beamCode", "colCode", "slabCode")) {
             val seed = lines.singleOrNull { it.trimStart().startsWith("var " + field + " by mutableStateOf(") }
