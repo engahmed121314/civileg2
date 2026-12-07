@@ -3781,4 +3781,18 @@
     <string name="boqws_clear">Clear</string>
     <string name="boqws_saved">Saved estimates</string>
     <string name="boqws_saved_hint">Open a saved estimate or start a new one</string>
+    <!-- Beam page: collapsed notes card and the result rows that were hardcoded English -->
+    <string name="beam_notes_title">Notes</string>
+    <string name="beam_notes_none">No unresolved items</string>
+    <string name="beam_notes_unresolved">%1$d unresolved item(s)</string>
+    <string name="beam_notes_preliminary">Preliminary result</string>
+    <string name="beam_notes_show">Show notes</string>
+    <string name="beam_notes_hide">Hide notes</string>
+    <string name="beam_moment_capacity">Moment capacity</string>
+    <string name="beam_shear_capacity">Shear capacity</string>
+    <string name="beam_deflection">Deflection</string>
+    <string name="beam_allowable_deflection">Allowable deflection</string>
+    <string name="beam_steel_weight">Steel weight</string>
+    <string name="beam_stirrup_legs">Stirrup legs</string>
+    <string name="beam_stirrup_branches">%1$d branches</string>
 </resources>
