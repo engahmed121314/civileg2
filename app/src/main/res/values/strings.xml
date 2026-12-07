@@ -1529,6 +1529,7 @@
     <string name="slab_equations_title">Design Equations</string>
     <string name="slab_reinforcement_subtitle">Reinforcement Detail</string>
     <string name="slab_name_hint">Slab Name</string>
+    <string name="slab_save_as_new">Save as new</string>
     <string name="slab_safe">Slab is Safe</string>
     <string name="slab_unsafe">Slab is Unsafe</string>
     <string name="slab_thickness_label2">Thickness (t) mm</string>
