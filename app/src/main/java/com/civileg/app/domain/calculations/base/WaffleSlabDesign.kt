@@ -114,7 +114,9 @@ interface WaffleSlabDesign {
         /** True when [utilizationRatio] is not a real demand over resistance (a not-assessed 0.0 or a non-finite value): a display must not print it as a percentage. The ratio value itself is unchanged. */
         val utilizationIsFailureMarker: Boolean = false,
         /** Set when the page refuses the case because the missing piece would make the number invalid. */
-        val refusalReason: String? = null
+        val refusalReason: String? = null,
+        /** The same sentence in Arabic, written by the engine that refused, at the point it refused. */
+        val refusalReasonAr: String? = null
     ) {
         val hasFailedChecks: Boolean get() = safetyChecks.any { !it.passed && !it.informational }
         /** Persisted by DesignRepository.saveWaffleSlabDesign inputData.assessment. */
@@ -131,6 +133,7 @@ interface WaffleSlabDesign {
             isSafe -> "PASS"
             else -> "FAIL"
         }
+        val verdictAr: String? get() = refusalReasonAr?.let { "لم تُصمَّم الحالة: $it" }
     }
 
     data class RibDesignResult(
@@ -235,7 +238,43 @@ interface WaffleSlabDesign {
         }
 
         /** Result for a case the page refuses because the number would not describe a system the reference covers: one reason, no verdict, no reinforcement. */
-        fun refused(reason: String): WaffleSlabResult =
-            WaffleSlabResult(isSafe = false, utilizationRatio = 0.0, warnings = listOf("Not designed: $reason"), assessed = false, utilizationIsFailureMarker = true, refusalReason = reason)
+        fun refused(reason: String, reasonAr: String = reason): WaffleSlabResult =
+            WaffleSlabResult(isSafe = false, utilizationRatio = 0.0, warnings = listOf("Not designed: $reason"), assessed = false, utilizationIsFailureMarker = true, refusalReason = reason, refusalReasonAr = reasonAr)
+
+        /**
+         * The input guards the two waffle pages share, as a sentence instead of a throw.
+         *
+         * Both pages used to run InputGuard and require() on the same nine fields and let the exception out. The
+         * page then had no reason to print and no result to hold one, so a refusal reached the screen as a crash or
+         * as nothing. The check is the same; what it produces is the reason, in both languages, or null when the
+         * input passes.
+         */
+        fun refusalFor(input: WaffleSlabInput): Pair<String, String>? {
+            fun positive(value: Double) = value.isFinite() && value > 0.0
+            fun bad(field: String, arabic: String) =
+                "$field must be a finite positive number; the case was not designed." to
+                    "$arabic يجب أن يكون رقماً منتهياً موجباً؛ لم تُصمَّم الحالة."
+            if (!positive(input.fcu)) return bad("fcu", "المقاومة fcu")
+            if (!positive(input.fy)) return bad("fy", "إجهاد الخضوع fy")
+            if (!positive(input.lx)) return bad("Short span lx", "البحر القصير lx")
+            if (!positive(input.ly)) return bad("Long span ly", "البحر الطويل ly")
+            if (!positive(input.ribHeight)) return bad("Rib height", "ارتفاع العصب")
+            if (!positive(input.ribWidth)) return bad("Rib width", "عرض العصب")
+            if (!positive(input.ribSpacing)) return bad("Rib spacing c/c", "تباعد الأعصاب")
+            if (!positive(input.clearCover)) return bad("Clear cover", "الغطاء الخالص")
+            if (!(input.clearCover < input.ribHeight)) {
+                return "Clear cover must be less than the rib height; the case was not designed." to
+                    "الغطاء الخالص يجب أن يقل عن ارتفاع العصب؛ لم تُصمَّم الحالة."
+            }
+            if (!(input.ribSpacing > input.ribWidth)) {
+                return "Rib spacing c/c must exceed the rib width; the case was not designed." to
+                    "تباعد الأعصاب يجب أن يزيد على عرض العصب؛ لم تُصمَّم الحالة."
+            }
+            if (!(input.supportWidthMm < input.lx)) {
+                return "Support width must be smaller than the span it supports; the case was not designed." to
+                    "عرض الارتكاز يجب أن يقل عن البحر الذي يستند إليه؛ لم تُصمَّم الحالة."
+            }
+            return null
+        }
     }
 }
