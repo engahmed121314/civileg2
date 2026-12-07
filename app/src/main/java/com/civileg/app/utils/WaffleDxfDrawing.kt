@@ -176,7 +176,7 @@ object WaffleDxfDrawing {
                 line("${s.title.substringBefore(" (")}: no rib design")
             } else {
                 val shearDone = rib.shearReinforcement.concreteShearCapacity.isFinite()
-                val ratio = if (rib.utilizationIsFailureMarker) "ratio not computed"
+                val ratio = if (rib.utilizationIsFailureMarker) "ratio not computed: " + (rib.utilizationMarkerCheck ?: "no check named")
                 else "${f0(rib.utilizationRatio * 100)}%" + if (shearDone) "" else " flexure only"
                 line("${s.title.substringBefore(" (")}: ${WaffleSlabDesign.ribBarText(rib)}")
                 line("  As ${f0(rib.flexureReinforcement.providedArea)} / ${f0(rib.flexureReinforcement.requiredArea)} mm2, d ${f1(rib.ribEffectiveDepthMm)} mm")
