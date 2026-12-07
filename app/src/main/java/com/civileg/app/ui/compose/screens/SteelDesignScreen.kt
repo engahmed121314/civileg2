@@ -1619,6 +1619,9 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
     var expandedJoint by remember { mutableStateOf(false) }
     var fuPlate by remember { mutableStateOf("400") }
     var frictionClass by remember { mutableStateOf("CLASS_A") }
+    // AISC 360-10 §J3.8: the hole type selects the slip resistance factor. Shown, so the choice is visible.
+    var holeType by remember { mutableStateOf(BoltHoleType.STANDARD) }
+    var holeTypeExpanded by remember { mutableStateOf(false) }
     var frictionClassExpanded by remember { mutableStateOf(false) }
     var isDoubleShear by remember { mutableStateOf(false) }
 
@@ -1718,6 +1721,44 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                                     }
                                 }
                             }
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                AppText(stringResource(R.string.steel_hole_type), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small)
+                                ExposedDropdownMenuBox(
+                                    expanded = holeTypeExpanded,
+                                    onExpandedChange = { holeTypeExpanded = !holeTypeExpanded }
+                                ) {
+                                    OutlinedTextField(
+                                        value = when (holeType) {
+                                            BoltHoleType.STANDARD -> "ثقب قياسي"
+                                            BoltHoleType.OVERSIZED -> "ثقب موسّع"
+                                            BoltHoleType.SHORT_SLOT_PERPENDICULAR -> "فتحة قصيرة عمودية على الحمل"
+                                            BoltHoleType.SHORT_SLOT_PARALLEL -> "فتحة قصيرة موازية للحمل"
+                                            BoltHoleType.LONG_SLOT -> "فتحة طويلة"
+                                        },
+                                        onValueChange = {},
+                                        readOnly = true,
+                                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = holeTypeExpanded) },
+                                        modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable, true),
+                                        shape = RoundedCornerShape(12.dp),
+                                        textStyle = MaterialTheme.typography.bodySmall
+                                    )
+                                    ExposedDropdownMenu(expanded = holeTypeExpanded, onDismissRequest = { holeTypeExpanded = false }) {
+                                        BoltHoleType.entries.forEach { ht ->
+                                            DropdownMenuItem(
+                                                text = { AppText(when (ht) {
+                                                    BoltHoleType.STANDARD -> "ثقب قياسي"
+                                                    BoltHoleType.OVERSIZED -> "ثقب موسّع"
+                                                    BoltHoleType.SHORT_SLOT_PERPENDICULAR -> "فتحة قصيرة عمودية على الحمل"
+                                                    BoltHoleType.SHORT_SLOT_PARALLEL -> "فتحة قصيرة موازية للحمل"
+                                                    BoltHoleType.LONG_SLOT -> "فتحة طويلة"
+                                                }) },
+                                                onClick = { holeType = ht; holeTypeExpanded = false }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
                             Row(
                                 modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = isDoubleShear, role = Role.Switch, onValueChange = { isDoubleShear = it }),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1937,6 +1978,7 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                             isDoubleShear = isDoubleShear,
                             edgeDistance = edgeDistance.toDoubleOrNull(),
                             spacing = boltSpacing.toDoubleOrNull(),
+                            holeType = holeType,
                             frictionClass = frictionClass,
                             checkBlockShear = true
                         )
@@ -2067,6 +2109,7 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                             onClick = {
                                 viewModel.exportBoltToPdf(
                                     context = context,
+                                    holeType = "${res.holeType.labelEn} (φ = ${SteelConnectionDesign.slipResistanceFactor(res.holeType)})",
                                     dia = res.boltDiameter,
                                     grade = res.boltGrade,
                                     count = res.numberOfBolts,

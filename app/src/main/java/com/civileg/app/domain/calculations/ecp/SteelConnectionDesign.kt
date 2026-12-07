@@ -53,7 +53,9 @@ data class BoltDesignResult(
     /**
      * سبب رفض التصميم، أو null إذا حُسبت النتيجة. الرفض يعني أنه لم تُحسب أي مقاومة ولا يُطبع حكم بجانبه.
      */
-    val refusal: String? = null
+    val refusal: String? = null,
+    /** نوع الثقب الذي استُخدم في معامل مقاومة الانزلاق، ليُطبع في التقرير. */
+    val holeType: BoltHoleType = BoltHoleType.STANDARD
 )
 
 /**
@@ -102,7 +104,12 @@ class SteelConnectionDesign {
         // معامل المقاومة للوصلة المساميرية (تحمل / قص / شد) - AISC 360-J3 و ECP 205-5
         private const val PHI_BEARING_CONNECTION = 0.75
         // معامل المقاومة للوصلة الانزلاقية عند أحمال الخدمة - AISC 360-J3.8
-        private const val PHI_SLIP_CRITICAL = 1.0
+        // AISC 360-10 §J3.8 (printed 16.1-126): the resistance factor for slip depends on the hole.
+        fun slipResistanceFactor(holeType: BoltHoleType): Double = when (holeType) {
+            BoltHoleType.STANDARD, BoltHoleType.SHORT_SLOT_PERPENDICULAR -> 1.00
+            BoltHoleType.OVERSIZED, BoltHoleType.SHORT_SLOT_PARALLEL -> 0.85
+            BoltHoleType.LONG_SLOT -> 0.70
+        }
         // معامل المقاومة للقص الكتلي - AISC 360-J4
         private const val PHI_BLOCK_SHEAR = 0.75
         // معامل المقاومة لللحام التفريغي - AISC 360-J2 (لحام ECP في designEcpWeldedConnection)
@@ -553,7 +560,7 @@ class SteelConnectionDesign {
      *   φRn = φ × μ × Du × Ns × Tb
      *
      * حيث:
-     *   φ = 1.0 (لأحمال الخدمة) أو 0.85 (لأحمال.factor)
+     *   φ حسب نوع الثقب - AISC 360-10 §J3.8: 1.00 قياسي، 0.85 موسّع/فتحة قصيرة موازية، 0.70 فتحة طويلة
      *   μ = معامل الاحتكاك (0.35 للسطح A، 0.50 للسطح B، 0.40 للسطح C)
      *   Du = 1.13 (معامل ثبات قوة الشد المسبق)
      *   Ns = عدد أسطح القص (1 للقص البسيط، 2 للقص المزدوج)
@@ -569,7 +576,8 @@ class SteelConnectionDesign {
         boltGrade: BoltGrade,
         boltDiameter: Double,
         frictionClass: String = "CLASS_A",
-        numberOfShearPlanes: Int = 1
+        numberOfShearPlanes: Int = 1,
+        holeType: BoltHoleType = BoltHoleType.STANDARD
     ): Double? {
         // ── InputGuard (ADR-010) — ECP 205 ──
         InputGuard.notNull("boltGrade", boltGrade)
@@ -584,7 +592,7 @@ class SteelConnectionDesign {
 
         // حساب مقاومة الوصلة الانزلاقية - AISC J3.8
         // φRn = φ × μ × Du × Ns × Tb
-        val rn = PHI_SLIP_CRITICAL * mu * DU_SLIP_FACTOR * numberOfShearPlanes * tb
+        val rn = slipResistanceFactor(holeType) * mu * DU_SLIP_FACTOR * numberOfShearPlanes * tb
 
         return rn
     }
@@ -751,6 +759,8 @@ class SteelConnectionDesign {
         isDoubleShear: Boolean = false,
         edgeDistance: Double?,
         spacing: Double?,
+        /** Hole type: it selects the slip resistance factor in AISC 360-10 §J3.8. */
+        holeType: BoltHoleType = BoltHoleType.STANDARD,
         gaugeDistance: Double = 0.0,
         frictionClass: String = "CLASS_A",
         checkBlockShear: Boolean = true,
@@ -858,7 +868,8 @@ class SteelConnectionDesign {
                     boltGrade = boltGrade,
                     boltDiameter = boltDiameter,
                     frictionClass = frictionClass,
-                    numberOfShearPlanes = if (isDoubleShear) 2 else 1
+                    numberOfShearPlanes = if (isDoubleShear) 2 else 1,
+                    holeType = holeType
                 ) ?: return refusedBoltedConnection(
                     boltDiameter, boltGrade, numberOfBolts, boltPattern, frictionClassUnknown(frictionClass)
                 )
@@ -867,7 +878,7 @@ class SteelConnectionDesign {
                     utilizationRatio = appliedShear / (slipCapacity * numberOfBolts)
                     isSafe = utilizationRatio <= 1.0
                 }
-                codeNotes.add("📌 AISC 360-J3.8: وصلة انزلاقية - مقاومة الانزلاق = φ × μ × Du × Ns × Tb = ${slipCapacity * 1000} N/مسمار")
+                codeNotes.add("📌 AISC 360-10 §J3.8: φ = ${slipResistanceFactor(holeType)} للثقب ${holeType.labelEn} — مقاومة الانزلاق = φ × μ × Du × Ns × Tb = ${slipCapacity * 1000} N/مسمار")
             }
 
             BoltConnectionType.TENSION -> {
@@ -987,7 +998,8 @@ class SteelConnectionDesign {
             blockShearCheck = blockShearResult,
             warnings = warnings,
             codeNotes = codeNotes,
-            notChecked = notChecked
+            notChecked = notChecked,
+            holeType = holeType
         )
     }
 
