@@ -107,7 +107,13 @@ internal object SBCPostTensionedSlab {
             if (fcTop > 0.60 * fci) failures.add("Service: top fibre compression under total load ${f(fcTop, 2)} MPa exceeds ${f(0.60 * fci, 2)} MPa (0.60 f'ci, Table 24.5.4.1)")
             if (fcTopDead > 0.45 * fci) failures.add("Service: top fibre compression under dead load only ${f(fcTopDead, 2)} MPa exceeds ${f(0.45 * fci, 2)} MPa (0.45 f'ci, Table 24.5.4.1)")
         }
-        if (ftTop > ftAllow) missing.add("Top fibre tension under dead load ${f(ftTop, 2)} MPa exceeds the Table 24.5.2.1 limit of ${f(ftAllow, 2)} MPa at the midspan section; this page computes that one section per strip, so the same limit at the support region does not run here")
+        // A tension the engine computes and compares is a failure, not a missing input: it was filed under
+        // missing before, so a midspan section over the Table 24.5.2.1 limit did not fail the design.
+        if (ftTop > ftAllow) failures.add("Service: top fibre tension at midspan under dead load ${f(ftTop, 2)} MPa exceeds the Table 24.5.2.1 limit of ${f(ftAllow, 2)} MPa: increase Pe, e or the thickness")
+        // The support region is a different section of the same strip and this engine designs the midspan
+        // section only. That is a scope statement, not an absent input: the page holds every value the support
+        // section would need, it simply does not compute it.
+        notes.add("SBC 304-CR-2018 Table 24.5.2.1 also limits tension at the support region; this page designs the midspan section of a simply supported strip, so that section does not run here")
 
         // 4. Ultimate flexure, 20.3.2.3
         val aps = slab.tendonAreaMm2PerM
