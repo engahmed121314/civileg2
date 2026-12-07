@@ -2235,7 +2235,10 @@ class CalculatorEngine @Inject constructor(
                         diagram = com.civileg.app.domain.calculations.beam.BeamBentUpBars.MomentDiagram(
                             momentAtSupportKnM = -topMoment, shearAtSupportKn = vu, ends = ends
                         ),
-                        developmentLengthMm = beamEngine.calculateDevelopmentLength(dBottom, fy, fcu, BarLocation.TOP, CoatingType.UNCOATED)
+                        developmentLengthMm = beamEngine.calculateDevelopmentLength(dBottom, fy, fcu, BarLocation.TOP, CoatingType.UNCOATED),
+                        // The shear this section has to answer and the two parts of it the stirrup design already covers, as
+                        // this engine computed them. Bent bars take the shortfall and nothing else.
+                        vuKn = vu, vcKn = vcWithLinks, vsStirrupsKn = vsKn
                     )
                 )
             } else null
