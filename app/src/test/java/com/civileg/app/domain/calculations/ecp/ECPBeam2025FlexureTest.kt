@@ -18,10 +18,10 @@ class ECPBeam2025FlexureTest {
     }
 
     @Test fun `fy 360 interpolates between the 350 and 400 rows`() {
-        assertEquals(0.444, ECPBeam.cMaxOverD(360.0), 1e-9)   // 0.45 - 0.03 x 10/50
-        // printed Rmax at 360: 0.196 - (0.196 - 0.189) x 10/50 = 0.1946, over gamma_c = 1.5
+        assertEquals(0.42, ECPBeam.cMaxOverD(360.0), 1e-9)   // 0.45 - 0.03 x 10/50
+        // fy 360 takes the next higher grade's row (400, Rmax 0.189): no interpolation is prescribed = 0.1946, over gamma_c = 1.5
         // (the old app limit for fy 360 was 0.186, about 43% higher than this)
-        assertEquals(0.1946 / 1.5, ECPBeam.kMax(360.0), 1e-12)
+        assertEquals(0.189 / 1.5, ECPBeam.kMax(360.0), 1e-12)
     }
 
     @Test fun `mu_max matches the tabulated coefficient times fcu`() {
@@ -29,8 +29,8 @@ class ECPBeam2025FlexureTest {
         assertEquals(8.56e-4 * 25.0, ECPBeam.muMax(25.0, 240.0), 1e-12)
         assertEquals(4.08e-4 * 25.0, ECPBeam.muMax(25.0, 420.0), 1e-12)
         assertEquals(3.19e-4 * 25.0, ECPBeam.muMax(25.0, 500.0), 1e-12)
-        // fy 360 sits between the 350 (5.23e-4) and 400 (4.36e-4) rows: 5.23e-4 - 0.87e-4 x 10/50
-        assertEquals(5.056e-4 * 25.0, ECPBeam.muMax(25.0, 360.0), 1e-12)
+        // fy 360 takes the 400 row (4.36e-4): no interpolation is prescribed
+        assertEquals(4.36e-4 * 25.0, ECPBeam.muMax(25.0, 360.0), 1e-12)
     }
 
     @Test fun `stress block rebuild stays within 2 percent of the printed columns`() {

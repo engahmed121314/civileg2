@@ -141,10 +141,9 @@ class ECPHordiSlabDesign : HordiSlabDesign {
 
         // ── Ductility / neutral-axis limit — Table 4-1 from the shared table ──
         // ECP2025FlexureLimits holds the Table 4-1 rows (240: 0.50, 350: 0.45, 400: 0.42, 420: 0.41,
-        // 500: 0.39, 600: 0.36, 700: 0.33) and interpolates linearly between them, so fy 360 reads
-        // 0.444 (tighter than the old step's 0.45) and fy 280 reads 0.482 (looser than 0.45, because
-        // 280 sits between the 240 and 350 rows). ECPBeam's private copy holds the same rows
-        // and the same interpolation, so the rib and the beam read the same limit.
+        // 500: 0.39, 600: 0.36, 700: 0.33) and takes the next HIGHER grade for a fy between rows, which is
+        // the lower and stricter limit: fy 360 reads 0.42 (the 400 row) and fy 280 reads 0.45 (the 350 row).
+        // The beam and the tank read the same object, so every engine applies one copy of the printed column.
         val cMaxOverD = ECP2025FlexureLimits.cMaxOverD(fy)
         val cMaxText = String.format("%.3f", cMaxOverD)
         if (asRequired.isFinite()) {
