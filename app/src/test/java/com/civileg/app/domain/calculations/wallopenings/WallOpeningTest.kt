@@ -51,6 +51,62 @@ class WallOpeningTest {
         assertEquals(170.0, l.verticalMeshSpacingMm, 1e-9)
     }
 
+
+    // ── Table 6-14 row selection (ECP 203/2025, printed 6-62) ──────────────────────────
+    // baseInputs: t = 200, fy = 360 (>= 350), fcu = 25. Spacing = floorTo5(78.54 x 1000 / per-face area).
+
+    @Test
+    fun statedCompressionTakesTheCompressionRow() {
+        val res = ECPWallOpening().design(baseInputs.copy(
+            stressState = WallOpeningDesign.WallStressState.WHOLLY_IN_COMPRESSION))
+        val l = res.lintel!!
+        // 0.40% of 200x1000 = 800 mm2/m total, 400 per face -> phi10 @ 195
+        assertEquals(195.0, l.verticalMeshSpacingMm, 1e-9)
+        assertTrue(l.verticalRowEn.contains("wholly in compression"))
+    }
+
+    @Test
+    fun statedBendingTakesThePrintedTotalFloor() {
+        val res = ECPWallOpening().design(baseInputs.copy(
+            stressState = WallOpeningDesign.WallStressState.BENDING))
+        val l = res.lintel!!
+        // fy >= 350 with fcu <= 30: tension face 0.15%, but the table requires the total not below
+        // 0.40%, i.e. 0.20% per face -> 400 mm2/m per face -> phi10 @ 195.
+        assertEquals(195.0, l.verticalMeshSpacingMm, 1e-9)
+        assertTrue(l.verticalRowEn.contains("in bending"))
+        assertTrue(l.verticalRowEn.contains("not less than 0.40"))
+    }
+
+    @Test
+    fun statedBendingOnOrdinarySteelTakesTheTensionFace() {
+        val res = ECPWallOpening().design(baseInputs.copy(
+            fy = 240.0, stressState = WallOpeningDesign.WallStressState.BENDING))
+        val l = res.lintel!!
+        // fy = 240: tension face 0.25% governs over the 0.20% floor -> 0.50% total, 500 mm2/m per face
+        // -> 78.54 x 1000 / 500 = 157.1 -> phi10 @ 155
+        assertEquals(155.0, l.verticalMeshSpacingMm, 1e-9)
+    }
+
+    @Test
+    fun statedTensionOnOrdinarySteelTakesThePrintedColumn() {
+        val res = ECPWallOpening().design(baseInputs.copy(
+            fy = 240.0, stressState = WallOpeningDesign.WallStressState.WHOLLY_IN_TENSION))
+        val l = res.lintel!!
+        // 0.80% of 200x1000 = 1600 mm2/m total, 800 per face -> 78.54 x 1000 / 800 = 98.2 -> phi10 @ 95
+        assertEquals(95.0, l.verticalMeshSpacingMm, 1e-9)
+        assertTrue(l.verticalRowEn.contains("wholly in tension"))
+    }
+
+    @Test
+    fun aGradeWithNoColumnTakesTheLargerOneAndSaysSo() {
+        val res = ECPWallOpening().design(baseInputs.copy(fy = 280.0))
+        val l = res.lintel!!
+        // 280 is between the table's 240 and >= 350 columns: the larger column (0.80%) is taken and named.
+        assertEquals(95.0, l.verticalMeshSpacingMm, 1e-9)
+        assertTrue(l.verticalRowEn.contains("no column for fy = 280"))
+        assertTrue(l.verticalRowEn.contains("governing row"))
+    }
+
     // Effective span (6-3-1-2): centre-to-centre governs only when the piers are very narrow.
     // wall 1090, opening 1000, offset 45 -> piers 45/45, c/c = 1045 < 1.05*1000 = 1050 -> Le = 1045.
     @Test

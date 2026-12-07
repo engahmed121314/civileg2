@@ -41,6 +41,59 @@ import kotlin.math.sqrt
  */
 class ECPWallOpening : WallOpeningDesign {
 
+    private data class VerticalRow(val ratio: Double, val ar: String, val en: String)
+
+    /**
+     * جدول 6-14 (ECP 203/2025، مطبوع 6-62): أدنى نسبة مئوية للتسليح الرأسي للحوائط، إجمالي الوجهين.
+     * الأعمدة: fy = 240 / fy >= 350 وfcu <= 30 / fy >= 350 وfcu >= 40. الصفوف بحسب حالة الإجهاد.
+     * الحالة غير المذكورة تأخذ الصف الحاكم — القطاع المعرض بأكمله لإجهادات شد — ويُسمّى الصف على اللوحة.
+     * درجة بين 240 و350 ليس لها عمود في الجدول، فتُؤخذ القيمة الأكبر للعمود وتُسمّى.
+     */
+    private fun table614VerticalRow(
+        state: WallOpeningDesign.WallStressState,
+        fy: Double,
+        fcu: Double
+    ): VerticalRow {
+        val highGrade = fy >= 350.0
+        val noColumn = fy > 240.0 && fy < 350.0
+        val noColumnAr = if (noColumn) "، ولا عمود للدرجة ${fmt(fy)} في الجدول فأُخذ العمود الأكبر" else ""
+        val noColumnEn = if (noColumn) " (no column for fy = ${fmt(fy)}; the larger column is taken)" else ""
+        return when (state) {
+            WallOpeningDesign.WallStressState.WHOLLY_IN_COMPRESSION -> VerticalRow(
+                0.0040,
+                "القطاع المعرض بأكمله لإجهادات ضغط، إجمالي الوجهين",
+                "section wholly in compression, total of both faces"
+            )
+            WallOpeningDesign.WallStressState.BENDING -> {
+                // وجه الشد وحده، ويشترط الجدول ألا يقل المجموع عن 0.40% — أي 0.20% لكل وجه هنا.
+                // القيم 0.15 و0.18 هما عمودا الجدول، والعلاقة الخطية بينهما ليست استنتاجاً: بند 6-5-2-2-1
+                // (مطبوع 6-61) ينص على أن النسبة تُؤخذ من العلاقة الخطية للنسب السابقة في حالة 30 < fcu < 40.
+                val tensionFace = when {
+                    !highGrade -> 0.0025
+                    fcu <= 30.0 -> 0.0015
+                    fcu >= 40.0 -> 0.0018
+                    else -> 0.0015 + 0.0003 * (fcu - 30.0) / 10.0
+                }
+                // النسبة في هذا الصف لوجه الشد وحده، وrhoV إجمالي الوجهين في هذا المحرك، فتُضاعف.
+                VerticalRow(
+                    2.0 * max(tensionFace, 0.0020),
+                    "القطاع المعرض لعزوم انحناء، وجه الشد، والمجموع لا يقل عن 0.40%" + noColumnAr,
+                    "section in bending, tension face, total not less than 0.40 %" + noColumnEn
+                )
+            }
+            WallOpeningDesign.WallStressState.WHOLLY_IN_TENSION -> VerticalRow(
+                if (highGrade) 0.0045 else 0.0080,
+                "القطاع المعرض بأكمله لإجهادات شد، إجمالي الوجهين" + noColumnAr,
+                "section wholly in tension, total of both faces" + noColumnEn
+            )
+            WallOpeningDesign.WallStressState.UNSTATED -> VerticalRow(
+                if (highGrade) 0.0045 else 0.0080,
+                "الصف الحاكم: القطاع المعرض بأكمله لإجهادات شد، إجمالي الوجهين" + noColumnAr,
+                "governing row: section wholly in tension, total of both faces" + noColumnEn
+            )
+        }
+    }
+
     companion object {
         private const val GAMMA_C = 1.5   //
         private const val GAMMA_S = 1.15  //
@@ -135,9 +188,10 @@ class ECPWallOpening : WallOpeningDesign {
         steps.add("البحر الصافي Ln = عرض الفتحة = ${fmt(clear)} مم، قطاعا الارتكاز ${fmt(pierLeft)} / ${fmt(pierRight)} مم، الحمل النهائي w = ${fmt1(w)} ك.ن/م")
 
         // ───────── جدول 6-14: الحد الأدنى لتسليح الحائط (مستقل عن العتب) ─────────
-        // جدول 6-14: الصفحة لا تحدد حالة إجهاد الحائط، فتُؤخذ النسبة الحاكمة — صف القطاع المعرض
-        // بأكمله لإجهادات شد: 0.80% للصلب العادي و0.45% للصلب عالي المقاومة (إجمالي الوجهين).
-        val rhoV = if (fy < 350.0) 0.0080 else 0.0045
+        // جدول 6-14: الصف يُختار من حالة الإجهاد المُدخلة؛ وحين لا تُذكر تُؤخذ النسبة الحاكمة
+        // (صف القطاع المعرض بأكمله لإجهادات شد) ويُسمّى الصف على اللوحة.
+        val vRow = table614VerticalRow(inputs.stressState, fy, fcu)
+        val rhoV = vRow.ratio
         val rhoH0 = if (fy < 350.0) 0.0030 else 0.0025    // جدول 6-14
 
         // ───────── اختيار قطر الكانات وقطر التسليح السفلي ─────────
@@ -182,7 +236,7 @@ class ECPWallOpening : WallOpeningDesign {
         val hDia = max(8.0, 0.25 * vDia)                   //
         val asHFace = rhoH * t * 1000.0 / 2.0
         val hSpacing = min(min(15.0 * vDia, 200.0), floorTo5(area(hDia) * 1000.0 / asHFace))
-        steps.add("شبكة الحائط (جدول 6-14، الصف الحاكم: القطاع المعرض بأكمله لإجهادات شد): رأسي ${fmt1(rhoV * 100)}% = ${fmt(asVFace)} مم²/م لكل وجه → Φ${vDia.toInt()}@${fmt(vSpacing)}، أفقي ${fmt1(rhoH * 100)}% = ${fmt(asHFace)} مم²/م لكل وجه → Φ${hDia.toInt()}@${fmt(hSpacing)}")
+        steps.add("شبكة الحائط (جدول 6-14، ${vRow.ar}): رأسي ${fmt1(rhoV * 100)}% = ${fmt(asVFace)} مم²/م لكل وجه → Φ${vDia.toInt()}@${fmt(vSpacing)}، أفقي ${fmt1(rhoH * 100)}% = ${fmt(asHFace)} مم²/م لكل وجه → Φ${hDia.toInt()}@${fmt(hSpacing)}")
 
         // ───────── الحكم الوحيد للصفحة ─────────
         var util = 0.0
@@ -246,6 +300,7 @@ class ECPWallOpening : WallOpeningDesign {
             stirrupSpacingMm = if (designed) tr.s else 0.0,
             verticalMeshDiaMm = vDia,
             verticalMeshSpacingMm = vSpacing,
+            verticalRowEn = vRow.en,
             horizontalMeshDiaMm = hDia,
             horizontalMeshSpacingMm = hSpacing,
             openingOffsetLeftMm = offset,
