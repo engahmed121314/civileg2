@@ -517,8 +517,9 @@ class ECPShearWall : ShearWallDesign {
         // The clause gives the bar-dia term as 8 x the smallest bar dia for 420 steel and 6 x for 500 steel,
         // and states nothing between the two grades. The next-higher grade is used, as elsewhere in this
         // package: 8 up to and including 420, 6 above it. The 6 branch is the smaller, tighter spacing.
-        // Tie diameter rule below is the app's (no clause value read): UNVERIFIED, listed in the patch notes.
-        // The 24 x tie-diameter term is not applied (tie diameter undefined): the value is an upper bound on s0.
+        // The tie-diameter rule below is the app's: UNVERIFIED, listed in the patch notes.
+        // The 24 x tie-diameter term is in the clause and is not applied because the tie diameter is not an
+        // input: the value is an upper bound on s0.
         val smallerDim = if (input.endZoneLength > 0) min(input.endZoneLength, bw) else bw
         val barDiaTerm = if (input.fy > 420.0) 6.0 * beBarDia else 8.0 * beBarDia
         val tieSpacing = minOf(barDiaTerm, smallerDim / 2.0, 150.0)
