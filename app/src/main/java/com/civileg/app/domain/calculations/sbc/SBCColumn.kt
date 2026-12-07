@@ -75,8 +75,8 @@ class SBCColumn : ColumnDesign {
         )
     }
 
-    override fun getMinReinforcementRatio(): Double = 0.01
-    override fun getMaxReinforcementRatio(): Double = 0.08
+    override fun getMinReinforcementRatio(): Double = 0.01 // SBC 304-CR-18 10.6.1.1: at least 0.01 Ag
+    override fun getMaxReinforcementRatio(): Double = 0.08 // SBC 304-CR-18 10.6.1.1: not over 0.08 Ag (0.06 Ag in a special moment frame column, 18.7.4.1)
     override fun getMinSpacing(): Double = 40.0
     override fun getMaxSpacing(): Double = 300.0
     override fun getMinCover(): Double = 40.0
