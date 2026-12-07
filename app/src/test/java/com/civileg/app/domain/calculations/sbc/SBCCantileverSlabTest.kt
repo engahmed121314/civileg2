@@ -20,12 +20,12 @@ class SBCCantileverSlabTest {
 
     @Test
     fun goldenVector() {
-        // wu = 1.2*5 + 1.6*3 = 10.8; Mu- = 10.8*1.5^2/2 = 12.15 kN.m/m; d = 200-20-5 = 175; flexure As = 186 < As,min = 0.0018*1000*200 = 360
+        // wu = 1.4*5 + 1.7*3 = 12.1 (SBC 304 Table 5.3.1 Eq 5.3.1b); Mu- = 12.1*1.5^2/2 = 13.6125 kN.m/m; d = 200-20-5 = 175; flexure As = 208 < As,min = 0.0018*1000*200 = 360
         val r = run()
-        assertEquals(12.15, mu(r), 0.005)
+        assertEquals(13.61, mu(r), 0.005)
         assertEquals(360.0, r.flexureResult.requiredReinforcement, 0.5)
-        // Vu at d = wu*(l - d) = 10.8*(1.5 - 0.175) = 14.31 kN/m
-        assertEquals(14.31, r.shearCheck.appliedShear, 0.01)
+        // Vu at d = wu*(l - d) = 12.1*(1.5 - 0.175) = 16.03 kN/m
+        assertEquals(16.03, r.shearCheck.appliedShear, 0.01)
         // Table 7.3.1.1 cantilever l/10: 1500/10 = 150 <= 200
         assertEquals(150.0, r.flexureResult.minThickness, 1e-9)
         assertTrue(r.flexureResult.serviceabilityAssessed)
