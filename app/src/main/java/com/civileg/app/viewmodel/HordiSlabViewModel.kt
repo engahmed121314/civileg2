@@ -327,7 +327,7 @@ class HordiSlabViewModel @Inject constructor(
                     put("Rib Pitch (not bar spacing)", "${params.ribSpacing} mm")
                     put("Min Thickness", "${res.minThickness} mm")
                     put("Shear Capacity (concrete only)", "${"%.1f".format(res.shearCapacity)} kN")
-                    put("Utilization", com.civileg.app.domain.calculations.utils.HordiUtilizationDisplay.displayRatio(res)?.let { com.civileg.app.utils.DesignNumberFormat.percent(it, 1) } ?: ("n/a - a check failed (see Verdict): " + (com.civileg.app.domain.calculations.utils.HordiUtilizationDisplay.markerCheckName(res) ?: "check not named by the engine")))
+                    put("Utilization", com.civileg.app.domain.calculations.utils.UtilizationDisplay.displayRatio(res)?.let { com.civileg.app.utils.DesignNumberFormat.percent(it, 1) } ?: ("n/a - a check failed (see Verdict): " + (com.civileg.app.domain.calculations.utils.UtilizationDisplay.markerCheckName(res) ?: "check not named by the engine")))
                     put("Engine Check", if (verdictFailReasons().isEmpty()) "PASS" else "FAIL")
                     put("Detailing Status", com.civileg.app.domain.calculations.utils.HordiReviewTakeoff.LIMITATION)
                     put("Verdict", if (verdictFailReasons().isEmpty()) "INCOMPLETE - adopted detailing not issued" else "FAIL - " + verdictFailReasons().joinToString("; "))

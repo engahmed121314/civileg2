@@ -10,7 +10,7 @@ import com.civileg.app.domain.entities.UtilizationBearing
  * left unchanged for other consumers; the engine sets the marker through [UtilizationBearing], and
  * this object reads only structured fields, never warning text.
  */
-object HordiUtilizationDisplay {
+object UtilizationDisplay {
     /** Real ratio from the result's own numbers: max(shear demand / Vc, As req / As prov). */
     fun measuredRatio(result: SlabDesignResult, designShearKn: Double): Double {
         val shear = if (result.shearCapacity > 0) designShearKn / result.shearCapacity else Double.POSITIVE_INFINITY
