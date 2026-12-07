@@ -178,9 +178,8 @@ class SlabViewModel @Inject constructor(
             // cover has none to print, and the drawing needs one to place bars, so no sheet is produced rather
             // than a sheet built on getMinCover() - a default the design may never have used.
             val engineCover = res.coverMm.takeIf { it > 0.0 } ?: return null
-            val coverNote = if (res.code == DesignCode.ECP)
-                "Cover ${engineCover.toInt()} mm is the value used in the calculation (ECP 203-2025 Table 4-13, slab, exposure class ${res.exposureClass} as used)"
-            else "Cover ${engineCover.toInt()} mm is the value used in the calculation"
+            // The cover claim is written once, in SlabCoverClaim, and the engine's d-note reads the same clause.
+            val coverNote = com.civileg.app.domain.calculations.slab.SlabCoverClaim.en(res.code, engineCover, res.exposureClass)
             return com.civileg.app.utils.ElementDxfDrawings.slabSheet(
                 title = "SLAB ${inputs.type.displayNameEn}",
                 // The calc designs the SHORT span as the main direction whatever order the user typed the spans in.
