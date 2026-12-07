@@ -133,6 +133,20 @@ class SlabRowInPlaceTest {
     }
 }
 
+    @Test
+    fun aPageThatPassesNoIdsStillAppends() = runBlocking {
+        // Every page but the slab still saves without ids, so this is the call an unconverted page makes, made twice.
+        // It is the before-state the case above is measured against: two Design rows, so the member counts twice in
+        // the BOQ, in ProjectSummary and in the design count. Converting a page is what removes it, one page at a time.
+        val result = slab(6.0, 300.0)
+        repository.saveSlabDesign(1L, "S1", result, 4.0, 5.0, 25.0, 360.0)
+        repository.saveSlabDesign(1L, "S1", result, 4.0, 5.0, 25.0, 360.0)
+
+        assertEquals("a page that passes no ids still appends", 2, designDao.getDesignsForProjectList(1L).size)
+        assertEquals(12.0, designDao.getDesignsForProjectList(1L).sumOf { it.concreteVolume }, 1e-9)
+        assertEquals(2, slabDao.getSlabsForProject(1L).size)
+    }
+
 /** Room's @Insert(onConflict = REPLACE) on an autoGenerate primary key, in memory. */
 class FakeDesignDao : DesignDao {
     val rows = mutableListOf<Design>()
