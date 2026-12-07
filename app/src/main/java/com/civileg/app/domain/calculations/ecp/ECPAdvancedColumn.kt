@@ -273,7 +273,7 @@ class ECPAdvancedColumn : ColumnDesign {
             // sentence. It carries only what a row cannot: the braced-building assumption the limit comes from, and
             // the arithmetic the ratios were read out of.
             codeNotes.add(
-                "ECP 203-2025 6-4-5-أ / Table 6-8, braced building: lambda = H0/t = %.0f/%.0f = %.2f about X and H0/b = %.0f/%.0f = %.2f about Y, read against the limit in the ceiling row, so the column is %s."
+                "ECP 203 6-4-5-أ / Table 6-8, braced building: lambda = H0/t = %.0f/%.0f = %.2f about X and H0/b = %.0f/%.0f = %.2f about Y, read against the limit in the ceiling row, so the column is %s."
                     .format(effectiveLength, sectionDepth, lambdaX, effectiveLength, sectionWidth, lambdaY,
                         if (inside) "inside the limit about both axes" else "above the limit on at least one axis") +
                     " البند 6-4-5-أ / الجدول 6-8، مبنى مقيد: λ = H0/t = %.0f/%.0f = %.2f حول X وH0/b = %.0f/%.0f = %.2f حول Y، مقروءة على الحد في صف الفحص، والعمود %s."

@@ -17,7 +17,7 @@ import org.junit.Test
 /**
  * Input-change test for the ECP advanced column page: every case holds the section and the loads and moves only
  * the unsupported length, and what it asserts is the state that is new on this page, the column crossing the
- * ECP 203-2025 6-4-5-a Table 6-8 ceiling.
+ * ECP 203 6-4-5-a Table 6-8 ceiling.
  *
  * The row counts are asserted as well as the verdicts, and the failing row is asserted to be the axis that went
  * over rather than any row: a page that fails for the wrong reason would pass a verdict-only test.
