@@ -275,7 +275,7 @@ class ECPAdvancedSlab {
         if (slab is SlabType.Hordi) {
             // Per metre of width, from the section the page collects: topping (t - blockHeight) plus the rib web
             // fraction blockHeight x ribWidth / ribSpacing. This replaces an invented 10 m width (span * 10.0),
-            // which printed 7.50 m3 for a 6 m strip on a page where no width is entered, and the t - blockHeight / 2
+            // which m3 for a 6 m strip on a page where no width is entered, and the t - blockHeight / 2
             // effective thickness, which had no derivation and read 31% high on a 200/150 section.
             val ribFraction = if (slab.ribSpacing > 0.0) slab.blockHeight * slab.ribWidth / slab.ribSpacing else 0.0
             val equivalentThicknessMm = (slab.totalThickness - slab.blockHeight) + ribFraction

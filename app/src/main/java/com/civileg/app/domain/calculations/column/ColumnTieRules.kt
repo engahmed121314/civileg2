@@ -12,7 +12,7 @@ import kotlin.math.max
 object ColumnTieRules {
 
     /**
-     * ECP 203-2025 6-4-7 (و) (PDF 246): a column side of 300 mm or less may carry
+     * ECP 203-2025 6-4-7 (و): a column side of 300 mm or less may carry
      * bars at the corners only; a wider side needs intermediate bars at not more than 250 mm, tied by
      * crossties where the distance between an intermediate bar and a tied bar exceeds 150 mm.
      */

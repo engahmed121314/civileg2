@@ -127,7 +127,7 @@ object EcpColumnRules {
     }
 
     /**
-     * Minimum number of longitudinal bars (PDF 246, clause 6-4-7): six in a circular
+     * Minimum number of longitudinal bars (clause 6-4-7): six in a circular
      * section (و), four in a rectangular one (ج: a bar in every corner of the section).
      */
     fun minLongitudinalBars(circular: Boolean): Int = if (circular) 6 else 4

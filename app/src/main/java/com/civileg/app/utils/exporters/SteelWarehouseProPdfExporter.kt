@@ -80,7 +80,7 @@ class SteelWarehouseProPdfExporter(private val context: Context) {
         // 1. Cover
         addCoverPage(document, inputs, result, clientName, projectName)
         // No page break here: the cover block and the summary are each about a third of a page, and a
-        // forced break left page 2 mostly blank.
+        // forced break left mostly blank.
         document.add(Paragraph("\n"))
 
         // 2. Summary & Analysis

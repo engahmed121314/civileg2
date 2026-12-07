@@ -389,7 +389,7 @@ object ConcreteFrameDesign {
     }
 
     /**
-     * Stirrup legs. ECP 203-2025 §4-2-2-1-6 (ب), printed p.4-23: b >= 400 mm or b > h
+     * Stirrup legs. ECP 203-2025 §4-2-2-1-6 (ب): b >= 400 mm or b > h
      * -> at least 4 legs, leg spacing <= 250 mm: legs = max(4, ceil(innerWidth/250) + 1),
      * innerWidth = b - 2·cover. ACI/SBC have no equivalent item: 2 legs.
      */

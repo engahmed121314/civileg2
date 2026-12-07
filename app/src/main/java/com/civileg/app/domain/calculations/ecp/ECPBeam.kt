@@ -179,7 +179,7 @@ class ECPBeam : BeamDesign {
         
         // حساب عمق المحور المحايد: c = 2*(d - z) / β1
         // ECP 203-2025 4-2-1-2-4-أ: neutral axis depth from the compression face
-        val beta1 = BLOCK_DEPTH_FACTOR   // a = 0.8 c, ECP 203-2025 4-1-2-1 item 9 (p.4-4)
+        val beta1 = BLOCK_DEPTH_FACTOR   // a = 0.8 c, ECP 203-2025 4-1-2-1 item 9
         val neutralAxisDepth = if (beta1 > 0) 2.0 * (effectiveDepth - leverArm) / beta1 else 0.0
         
         return ReinforcementResult(
@@ -316,7 +316,7 @@ class ECPBeam : BeamDesign {
         val ok = inScope && ratio <= 1.0
         val minDepth = ((span * 1000) / allowableRatio).toInt()
         val msg = if (!inScope) {
-            "Table 4-10 applies to spans up to ${spanCap.toInt()} m and fy up to 500 N/mm2 (note b, p.4-65); beyond that a computed deflection per 4-3 is required"
+            "Table 4-10 applies to spans up to ${spanCap.toInt} m and fy up to 500 N/mm2 (note b); beyond that a computed deflection per 4-3 is required"
         } else {
             "Ln/t = ${"%.1f".format(actualRatio)} vs Table 4-10 limit ${"%.1f".format(allowableRatio)} (basic $basicRatio, Eq 4-81 factor ${"%.3f".format(eq481)})"
         }

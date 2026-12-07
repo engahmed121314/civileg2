@@ -9,8 +9,8 @@ import org.junit.Test
 /**
  * Audit-D finding #13/#19 (SBC steel page): wind combos used 1.6W and a non-code
  * 1.2D+1.6L+0.5W; the ACI gravity pair was the unlabelled default.
- * Source: SBC 304-CR-2018 Table 5.3.1 + note [1] (printed p.30); SBC 301-CR-2018
- * Eq 2-1 (printed p.13). Wind factor is 1.0W (strength level); default gravity
+ * Source: SBC 304-CR-2018 Table 5.3.1 + note [1]; SBC 301-CR-2018
+ * Eq 2-1. Wind factor is 1.0W (strength level); default gravity
  * is 1.4D+1.7L, with 1.2D+1.6L only under approved special inspection.
  */
 class SbcSteelCombosTest {

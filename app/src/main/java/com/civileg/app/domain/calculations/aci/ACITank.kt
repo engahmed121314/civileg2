@@ -37,8 +37,8 @@ class ACITank : TankDesign {
         // ACI 350-06 could not be obtained from a free/legal source (paid, $205 at concrete.org).
         // Its unverifiable values (phi=0.65, 0.25mm crack limit, 0.20% environmental min) are REMOVED
         // per the no-unsourced-values rule; this page is rebased on ACI 318-14 = SBC 304-CR-18 (on hand).
-        // Wall minima: Table 11.6.1 (printed) on gross area; base slab: Table 7.6.1.1 (printed).
-        private const val FLUID_LOAD_FACTOR = 1.4  // SBC 304/ACI 318-14 §5.3.7(a) (printed): F alone or with D
+        // Wall minima: Table 11.6.1 on gross area; base slab: Table 7.6.1.1.
+        private const val FLUID_LOAD_FACTOR = 1.4  // SBC 304/ACI 318-14 §5.3.7(a): F alone or with D
         private const val DEFAULT_STEEL_RATIO_KG_M3 = 120.0
     }
 
@@ -126,7 +126,7 @@ class ACITank : TankDesign {
             val upliftForce = L * B * H * GAMMA_W
             upliftFS = tankWeight / upliftForce
             // Buoyancy: resisting dead load at 0.9 vs uplift at 1.0F —
-            // ACI 318-14/SBC 304 5.3.1 uplift combos (printed) + 5.3.7(c) (printed):
+            // ACI 318-14/SBC 304 5.3.1 uplift combos + 5.3.7(c):
             // FS >= 1/0.9 = 1.111 replaces the unverifiable "ACI 350" 1.25
             safetyChecks.add(TankSafetyCheck(
                 "Uplift Safety Factor", upliftFS, 1.111, "-",
@@ -207,7 +207,7 @@ class ACITank : TankDesign {
             0.025
         }
 
-        // الحد الأدنى الرأسي — Table 11.6.1 (printed) من المساحة الكلية b×t، وحد الانحناء 9.6.1.2 على b×d (الأكبر)
+        // الحد الأدنى الرأسي — Table 11.6.1 من المساحة الكلية b×t، وحد الانحناء 9.6.1.2 على b×d (الأكبر)
         val rhoMinVert = if (fy >= 420.0) 0.0012 else 0.0015
         val rhoMinFlex = max(0.25 * sqrt(fcPrime) / fy, 1.4 / fy)  // ACI 318-14 9.6.1.2
         val asMinVert = max(rhoMinVert * b * wallThickness, rhoMinFlex * b * d)
@@ -220,7 +220,7 @@ class ACITank : TankDesign {
         val barsPerMeter = ceil(1000.0 / spacing).toInt()
         val asProvided = (1000.0 / spacing) * barArea
 
-        // التسليح الأفقي — Table 11.6.1 (printed): transverse 0.0020/0.0025 من المساحة الكلية
+        // التسليح الأفقي — Table 11.6.1: transverse 0.0020/0.0025 من المساحة الكلية
         val asHoriz = (if (fy >= 420.0) 0.0020 else 0.0025) * b * wallThickness
         val (hBarDia, hSpacing) = selectBarsSafeACI(asHoriz)
         val hBarArea = PI * hBarDia * hBarDia / 4.0
@@ -244,7 +244,7 @@ class ACITank : TankDesign {
         ))
 
         // ضبط الشقوق: fs من العزم غير المعامل (§24.3.2.1, printed) ثم حد التباعد
-        // s <= min(380*(280/fs) - 2.5*cc, 300*(280/fs)) — Table 24.3.2 (printed)
+        // s <= min(380*(280/fs) - 2.5*cc, 300*(280/fs)) — Table 24.3.2
         val jd = d * 0.875
         val serviceMoment = maxMoment / FLUID_LOAD_FACTOR
         val fs = serviceMoment * 1e6 / (asProvided * jd)  // N/mm²
@@ -253,7 +253,7 @@ class ACITank : TankDesign {
         val crackSafe = spacing <= sMax
         safetyChecks.add(TankSafetyCheck(
             "Crack Control (spacing)", spacing, sMax, "mm",
-            crackSafe, "ACI 318-14 Table 24.3.2 (printed): s <= min(380(280/fs)-2.5cc, 300(280/fs)), fs unfactored (24.3.2.1,)"
+            crackSafe, "ACI 318-14 Table 24.3.2: s <= min(380(280/fs)-2.5cc, 300(280/fs)), fs unfactored (24.3.2.1)"
         ))
 
         // فحص نسبة التسليح
@@ -263,7 +263,7 @@ class ACITank : TankDesign {
         // formats "%.2f", so they printed 0.00 / 0.00. The verdict still compares the ratios themselves.
         safetyChecks.add(TankSafetyCheck(
             "Wall Reinforcement Ratio", rhoActual * 100.0, rhoMinGross * 100.0, "%",
-            rhoActual >= rhoMinGross, "SBC 304/ACI 318-14 Table 11.6.1 (printed): longitudinal min on gross area", direction = CheckDirection.MINIMUM
+            rhoActual >= rhoMinGross, "SBC 304/ACI 318-14 Table 11.6.1: longitudinal min on gross area", direction = CheckDirection.MINIMUM
         ))
 
         val rhoActualD = asProvided / (b * d)
@@ -321,7 +321,7 @@ class ACITank : TankDesign {
 
         // تصميم التسليح الحلقي: As = T / φ × fy
         var asHoopRequired = maxHoopTension * 1000.0 / (PHI_FLEXURE * fy)
-        // Table 11.6.1 (printed): transverse minimum on gross area
+        // Table 11.6.1: transverse minimum on gross area
         val asMin = (if (fy >= 420.0) 0.0020 else 0.0025) * b * wallThickness
         asHoopRequired = max(asHoopRequired, asMin)
 
@@ -343,7 +343,7 @@ class ACITank : TankDesign {
         val vertBarsPerMeter = ceil(1000.0 / vertSpacing).toInt()
 
         // فحص الشق الحلقي: إجهاد خدمي (غير معامل) على الخرسانة الكلية مقابل
-        // fr = 0.62*sqrt(fc') — §19.2.3.1 (printed)
+        // fr = 0.62*sqrt(fc') — §19.2.3.1
         val hoopTensionService = GAMMA_W * hW * radius  // kN/m, unfactored
         val hoopStress = hoopTensionService * 1000.0 / (1000.0 * wallThickness)  // MPa
         val fct = 0.62 * sqrt(fcPrime)
@@ -351,7 +351,7 @@ class ACITank : TankDesign {
 
         safetyChecks.add(TankSafetyCheck(
             "Hoop Tension Stress (service)", hoopStress, fct, "MPa",
-            isCrackSafe, "ACI 318-14 §19.2.3.1 (printed): service hoop stress vs fr = 0.62*sqrt(fc')"
+            isCrackSafe, "ACI 318-14 §19.2.3.1: service hoop stress vs fr = 0.62*sqrt(fc')"
         ))
 
         codeNotes.add("ACI 318-14: Circular Tank - Hoop Tension")
@@ -410,7 +410,7 @@ class ACITank : TankDesign {
         val Rn = Mu_Nmm / (PHI_FLEXURE * b * d * d)
         val disc = 1.0 - 2.0 * Rn / (0.85 * fcPrime)
         val rho = if (disc > 0) (0.85 * fcPrime / fy) * (1.0 - sqrt(disc)) else 0.0
-        // الحد الأدنى لبلاطة القاعدة — Table 7.6.1.1 (printed) من المساحة الكلية
+        // الحد الأدنى لبلاطة القاعدة — Table 7.6.1.1 من المساحة الكلية
         val rhoMinBase = if (fy < 420.0) 0.0020 else max(0.0018 * 420.0 / fy, 0.0014)
         val asMinBase = rhoMinBase * b * baseThickness
         val rhoFinal = rho.coerceIn(0.0, 0.025)
@@ -423,14 +423,14 @@ class ACITank : TankDesign {
         val asProvided = (1000.0 / spacing) * barArea
 
         // فحص القص في اتجاه واحد للقاعدة عند مسافة d من وجه الحائط —
-        // §22.5.6.1 (printed): Vc = 0.17*sqrt(fc')*b*d
+        // §22.5.6.1: Vc = 0.17*sqrt(fc')*b*d
         val shearArm = (projection - d / 1000.0).coerceAtLeast(0.0)
         val baseVu = totalPressure * shearArm  // kN/m
         val baseVc = PHI_SHEAR * 0.17 * sqrt(fcPrime) * b * d / 1000.0  // kN/m
         val baseShearSafe = baseVu <= baseVc
         safetyChecks.add(TankSafetyCheck(
             "Base One-Way Shear", baseVu, baseVc, "kN/m",
-            baseShearSafe, "ACI 318-14 §22.5.6.1 (printed): Vc = 0.17*sqrt(fc')*b*d at d from wall face"
+            baseShearSafe, "ACI 318-14 §22.5.6.1: Vc = 0.17*sqrt(fc')*b*d at d from wall face"
         ))
         if (!baseShearSafe) warnEn(warnList, "ACI 318: Base one-way shear FAILED — increase base thickness")
 

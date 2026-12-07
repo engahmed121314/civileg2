@@ -82,7 +82,7 @@ class SBCHordiSlabFlexurePhiTest {
     }
 
     @Test
-    fun `compression controlled rib takes the printed 0_65 and fails`() {
+    fun `compression controlled rib takes the printed 0_65 and fails` {
         // Mu 27: rho = 0.025563 (< 1.5*rho_bal = 0.036429, so the balanced-section gate stays satisfied),
         // As = 609.67 -> 6 dia 12 = 678.58. a = 93.14, c = 109.58,
         // eps_t = 0.003*(159-109.58)/109.58 = 0.001353 <= eps_ty = 0.0021, so phi = 0.65 flat
