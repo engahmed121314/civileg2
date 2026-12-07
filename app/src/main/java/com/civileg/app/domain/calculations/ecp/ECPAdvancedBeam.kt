@@ -612,6 +612,12 @@ class ECPAdvancedBeam {
         val maxShear = totalLoad * span / 2          // kN
 
         val d = depth - COVER - dShiftMm   // dShiftMm: steel centroid shift when the bars need >1 row
+        if (!(d > 0.0)) {
+            throw IllegalArgumentException(
+                "The deep beam depth of ${"%.0f".format(depth)} mm leaves no effective depth after the cover and the bars " +
+                    "(d = ${"%.1f".format(d)} mm), so no shear capacity can be formed. Enter a larger depth."
+            )
+        }
         val spanToDepthRatio = span * 1000.0 / depth
 
         codeNotes.add("ECP 203-2025 6-2-6 (printed pp.6-40, 6-41): Deep Beam Design")
@@ -703,7 +709,7 @@ class ECPAdvancedBeam {
             stirrupDiameter = stirrupDia_v,
             stirrupSpacing = spacing_v,
             isSafe = isShearSafe,
-            utilizationRatio = if (maxVn > 0) Vu / maxVn else 2.0,
+            utilizationRatio = Vu / maxVn,
             codeNotes = listOf("Deep beam shear per ECP 203-2025 6-2-6 (printed pp.6-40, 6-41)")
         )
 
