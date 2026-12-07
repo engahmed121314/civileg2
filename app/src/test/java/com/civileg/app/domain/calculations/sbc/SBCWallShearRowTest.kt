@@ -70,8 +70,42 @@ class SBCWallShearRowTest {
         assertTrue(r.safetyChecks.any { it.name.startsWith("Flexure Mu <= phi Mn") && it.name.contains("22.4") })
         assertTrue(r.safetyChecks.any { it.name.startsWith("Axial Pu <= phi Pn,max") && it.name.contains("22.4.2.1") })
         assertTrue(r.safetyChecks.none { it.name.startsWith("Slenderness") || it.name.startsWith("Coupling") || it.name.startsWith("Flexure (") || it.name.startsWith("Axial (") })
-        assertTrue(r.unassessed.any { it.startsWith("Slenderness") })
-        assertTrue(r.unassessed.isNotEmpty())
-        assertNotEquals(ShearWallVerdict.PASS, r.verdict)
+        assertTrue(r.unassessed.none { it.startsWith("Slenderness") })
+    }
+
+    /**
+     * Second order, 6.6.4.5 with beta_dns 1, k 1, Cm 1. Lw 4000, bw 300, lu 3000, f'c = 0.8 x 30 = 24.
+     * Ec = 4700 x sqrt(24) = 23025.2; Ig = 4000 x 300^3 / 12 = 9.0e9; (EI)eff = 0.4 Ec Ig / 2 = 4.14454e13 N.mm2
+     * Pc = pi^2 x 4.14454e13 / 3000^2 = 45450 kN; 0.75 Pc = 34088 kN.
+     * Pu 5000: delta = 1 / (1 - 5000/34088) = 1.1719 <= 1.4.
+     */
+    @Test
+    fun secondOrderRowsPassAndOrdinaryWallCanPass() {
+        val r = engine.designWall(base)
+        val pc = r.safetyChecks.first { it.name.startsWith("Second order Pu") }
+        val dl = r.safetyChecks.first { it.name.startsWith("Second order delta") }
+        assertEquals(34088.0, pc.limit, 40.0)
+        assertEquals(1.1719, dl.value, 0.002)
+        assertTrue(pc.isSafe && dl.isSafe)
+        assertTrue(r.utilizationRatio.isFinite())
+        // PASS is reachable once every row on an ordinary wall holds; the second-order rows no longer block it.
+        assertTrue(r.unassessed.isEmpty())
+        if (r.safetyChecks.all { it.isSafe }) assertEquals(ShearWallVerdict.PASS, r.verdict)
+    }
+
+    @Test
+    fun deltaAboveOnePointFourFails() {
+        // delta 1.4 at Pu = 0.75 Pc x (1 - 1/1.4) = 34088 x 0.285714 = 9739 kN; 12000 kN gives delta = 1.5443
+        val r = engine.designWall(base.copy(axialLoad = 12000.0))
+        assertFalse(r.safetyChecks.first { it.name.startsWith("Second order delta") }.isSafe)
+        assertEquals(ShearWallVerdict.FAIL, r.verdict)
+    }
+
+    @Test
+    fun puAboveThreeQuartersPcFailsWithoutDelta() {
+        val r = engine.designWall(base.copy(axialLoad = 40000.0))
+        assertFalse(r.safetyChecks.first { it.name.startsWith("Second order Pu") }.isSafe)
+        assertTrue(r.safetyChecks.none { it.name.startsWith("Second order delta") })
+        assertEquals(ShearWallVerdict.FAIL, r.verdict)
     }
 }
