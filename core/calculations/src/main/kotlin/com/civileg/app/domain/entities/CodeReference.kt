@@ -237,16 +237,16 @@ object CodeReference {
         const val TANK_HYDROSTATIC = "Liquid-containing structure: hydrostatic load"
         
         // الهياكل المعدنية
-        const val STEEL_TENSION_MEMBER = "SBC 306-2018: Chapter D (Tension Members) (clause not verified)"
-        const val STEEL_BEAM_FLEXURE = "SBC 306-2018: Chapter F (Flexure) (clause not verified)"
-        const val STEEL_BEAM_SHEAR = "SBC 306-2018: Chapter G (Shear) (clause not verified)"
-        const val STEEL_COLUMN_COMPRESSION = "SBC 306-2018: Chapter E (Compression) (clause not verified)"
-        const val STEEL_COMBINED_STRESS = "SBC 306-2018: Chapter H (Combined Forces) (clause not verified)"
-        const val STEEL_DEFLECTION = "SBC 306-2018: Chapter L (Serviceability) (clause not verified)"
-        const val STEEL_BASE_PLATE = "SBC 306-2018: Chapter J (Column Base Plates) (clause not verified)"
-        const val STEEL_BOLTED_CONNECTION = "SBC 306-2018: Chapter J3 (Bolted Connections) (clause not verified)"
-        const val STEEL_WELDED_CONNECTION = "SBC 306-2018: Chapter J2 (Welded Connections) (clause not verified)"
-        const val STEEL_BLOCK_SHEAR = "SBC 306-2018: Section J4.3 (Block Shear) (clause not verified)"
+        const val STEEL_TENSION_MEMBER = "SBC 306-2018: Chapter D (Tension Members)"
+        const val STEEL_BEAM_FLEXURE = "SBC 306-2018: Chapter F (Flexure)"
+        const val STEEL_BEAM_SHEAR = "SBC 306-2018: Chapter G (Shear)"
+        const val STEEL_COLUMN_COMPRESSION = "SBC 306-2018: Chapter E (Compression)"
+        const val STEEL_COMBINED_STRESS = "SBC 306-2018: Chapter H (Combined Forces)"
+        const val STEEL_DEFLECTION = "SBC 306-2018: Chapter L (Serviceability)"
+        const val STEEL_BASE_PLATE = "SBC 306-2018: Chapter J (Column Base Plates)"
+        const val STEEL_BOLTED_CONNECTION = "SBC 306-2018: Chapter J3 (Bolted Connections)"
+        const val STEEL_WELDED_CONNECTION = "SBC 306-2018: Chapter J2 (Welded Connections)"
+        const val STEEL_BLOCK_SHEAR = "SBC 306-2018: Section J4.3 (Block Shear)"
         
         // الإطارات الخرسانية
         const val FRAME_FLEXURE = "SBC 304: 22.3 flexural strength (frame members)"
