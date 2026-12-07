@@ -94,12 +94,15 @@ class ACIAdvancedSlabTest {
         val moNote = result.flexureResult.codeNotes.single { it.startsWith("Mo = wu") }
         assertEquals(302.4, moNote.substringAfterLast("= ").removeSuffix(" kN.m").toDouble(), 0.05)
 
-        // ACI 8.10.4: M- = 0.70 Mo = 211.68 kN.m, the governing negative share of Table 8.10.4.2 for a slab
-        // without beams, because the page states neither the span position nor the edge restraint. 75% of it sits
-        // in the column strip (8.10.5.1 at alpha_f1 l2/l1 = 0), which is min(ln/2, l2/2) = 3.0 m wide, so
-        // 52.92 kN.m/m. With d = 200 - 20 - 6 = 174 mm, fc' = 24 MPa and fy = 420: Rn = 1.9421, rho = 0.004868,
-        // As = 847.0 mm2/m. The positive side is 45.97 kN.m/m in the middle strip, below that, so the negative
-        // governs. The interior-span pair of 8.10.4.1 would give 783.4 and understate the support moment.
-        assertEquals(847.0, result.flexureResult.requiredReinforcement, 0.1)
+        // The interior negative share is 0.70 Mo = 0.70 x 302.4 = 211.68 kN.m (flatPlateMomentShares,
+        // ACI 318 8.10.4.1 interior panel), and 8.10.5.1 with Table 8.10.5.5 put 75% of it in the
+        // column strip, which is min(ln/2, l2/2) = 3.0 m wide: 0.75 x 211.68 = 158.76 kN.m over 3.0 m
+        // is 52.92 kN.m/m. The depth is 200 - 20 - 10/2 = 175 mm: the design selects Φ10 @ 101 mm, and
+        // d follows the bar it selects, not a Φ12 nobody chose. At fc' = 0.8 x 30 = 24 MPa and fy = 420,
+        // Rn = 52.92e6 / (0.9 x 1000 x 175^2) = 1.9200 MPa, rho = (0.85 x 24 / 420) x
+        // (1 - sqrt(1 - 2 x 1.9200 / (0.85 x 24))) = 0.004810, and As = 0.004810 x 1000 x 175 =
+        // 841.7 mm2/m. Minimum steel at this d is 510.3 mm2/m, so the moment governs.
+        // The same steps at the 0.65 share gave 778.5, and at d = 174 with the assumed Φ12 gave 783.4.
+        assertEquals(841.7, result.flexureResult.requiredReinforcement, 0.1)
     }
 }

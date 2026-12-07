@@ -62,7 +62,9 @@ class ACIAdvancedSlab {
         deadLoad: Double,
         liveLoad: Double,
         inventory: RebarInventory? = null,
-        loadCombination: LoadCombination
+        loadCombination: LoadCombination,
+        exposure: SlabExposure = SlabExposure.NOT_EXPOSED,
+        strengthBasis: ConcreteStrengthBasis = ConcreteStrengthBasis.CUBE_FCU
     ): AdvancedSlabResult {
         // ── InputGuard: loud failures, no silent zeros (ADR-010) ──
         InputGuard.notNull("slabType", slabType)
@@ -77,9 +79,21 @@ class ACIAdvancedSlab {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
-        // تحويل مقاومة المكعب لمقاومة الأسطوانة: f'c = 0.8 × fcu
-        val fcPrime = 0.8 * fcu
-        codeNotes.add(String.format("ACI 318: fcu=%.0f MPa → fc'=0.8×fcu=%.0f MPa", fcu, fcPrime))
+        // مقاومة الأسطوانة: إما fcu محوّلة بمعامل 0.8 (اصطلاح التطبيق وليس بنداً)، أو f'c مُدخَلة مباشرة.
+        // The 0.8 is the app's convention and not a clause, so the user says which number he entered
+        // and the sheet prints both. ACI designs on f'c either way.
+        val fcPrime = when (strengthBasis) {
+            ConcreteStrengthBasis.CUBE_FCU -> 0.8 * fcu
+            ConcreteStrengthBasis.CYLINDER_FC -> fcu
+        }
+        codeNotes.add(
+            when (strengthBasis) {
+                ConcreteStrengthBasis.CUBE_FCU ->
+                    String.format("ACI 318: fcu=%.0f MPa entered → fc'=0.8×fcu=%.1f MPa (0.8 is the app's convention, not a clause)", fcu, fcPrime)
+                ConcreteStrengthBasis.CYLINDER_FC ->
+                    String.format("ACI 318: fc'=%.0f MPa entered directly, no conversion applied", fcPrime)
+            }
+        )
         codeNotes.add(String.format("φ_flexure=%.1f, φ_shear=%.1f (ACI 21.2.1)", PHI_FLEXURE, PHI_SHEAR))
 
         // الحمل التصميمي: ACI 5.3.1 → U = 1.2D + 1.6L
@@ -92,9 +106,9 @@ class ACIAdvancedSlab {
 
         // التصميم حسب نوع البلاطة
         val flexureResult = when (slabType) {
-            is SlabType.FlatPlate -> designFlatPlate(slabType, fcPrime, fy, totalLoad)
+            is SlabType.FlatPlate -> designFlatPlate(slabType, fcPrime, fy, totalLoad, exposure)
             is SlabType.FlatSlab -> designFlatSlabWithDrop(slabType, fcPrime, fy, totalLoad)
-            is SlabType.Hordi -> designRibbedSlab(slabType, fcPrime, fy, totalLoad)
+            is SlabType.Hordi -> designRibbedSlab(slabType, fcPrime, fy, totalLoad, exposure)
             is SlabType.Waffle -> designWaffleSlab(slabType, fcPrime, fy, totalLoad)
             is SlabType.Solid -> designSolidSlab(slabType, fcPrime, fy, totalLoad, loadCombination)
             is SlabType.OneWay -> designOneWayAdvanced(slabType, fcPrime, fy, totalLoad, loadCombination)
@@ -197,7 +211,8 @@ class ACIAdvancedSlab {
         slab: SlabType.FlatPlate,
         fcPrime: Double,
         fy: Double,
-        wu: Double
+        wu: Double,
+        exposure: SlabExposure
     ): SlabDesignResult {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
@@ -250,6 +265,9 @@ class ACIAdvancedSlab {
         val msNeg = 0.25 * Mneg  // عزم سالب في شريط الوسط
         val csPos = 0.60 * Mpos  // عزم موجب في شريط العمود
         val msPos = 0.40 * Mpos  // عزم موجب في شريط الوسط
+        codeNotes.add(String.format("Mo shares: column strip %.4f neg / %.2f pos, middle strip %.4f neg / %.2f pos — 8.10.4.1 then 8.10.5.1 + Table 8.10.5.5 at αf1 l2/l1 = 0, sum %.4f Mo",
+            0.65 * 0.75, 0.35 * 0.60, 0.65 * 0.25, 0.35 * 0.40,
+            0.65 * 0.75 + 0.35 * 0.60 + 0.65 * 0.25 + 0.35 * 0.40))
 
         // العزم لكل متر عرض - العزم kN.m مقسوم على العرض بالمتر.
         // A moment in kN.m over a width in millimetres gives kN.m/mm, a thousandth of the kN.m/m that
@@ -265,16 +283,29 @@ class ACIAdvancedSlab {
 
         // تصميم التسليح للحالة الحرجة (شريط العمود - سالب عادةً يتحكم)
         val muMax = maxOf(muCsNeg, muCsPos, muMsNeg, muMsPos)
-        val d = h - 20.0 - 6.0  // العمق الفعال (غطاء + نصف قطر السيخ)
 
-        // حساب Rn و ρ بطريقة ACI Rn-ρ
-        val (rho, asRequired, Rn) = computeRnRho(muMax, fcPrime, fy, d)
+        // العمق الفعال من الغطاء المُدخَل ونصف قطر السيخ الذي يختاره التصميم، لا من سيخ مفترض.
+        // التمريرة الأولى تفترض Φ12، والثانية تُعاد بقطر السيخ المختار إذا اختلف.
+        val firstPass = plateFlexure(muMax, fcPrime, fy, h, exposure.cover, 12.0)
+        val flex = if (firstPass.barDia != 12.0) {
+            plateFlexure(muMax, fcPrime, fy, h, exposure.cover, firstPass.barDia)
+        } else {
+            firstPass
+        }
+        val d = flex.d
+        val rho = flex.rho
+        val asRequired = flex.asRequired
+        val Rn = flex.rn
+        val ecoBar = flex.barDia
+        val ecoSpacing = flex.barSpacing
+        val ecoAs = flex.asProvided
 
+        codeNotes.add(String.format("Cover %.0f mm: %s (ACI Table 20.6.1.3.1, bars Dia36 and smaller)", exposure.cover, exposure.labelEn))
+        codeNotes.add(String.format("d=%.0f mm = h %.0f - cover %.0f - Φ%.0f/2 (the bar this design selects)", d, h, exposure.cover, ecoBar))
         codeNotes.add(String.format("Critical: M=%.2f kN.m/m → Rn=%.2f, ρ=%.5f", muMax, Rn, rho))
         codeNotes.add(String.format("As_req = %.1f mm²/m", asRequired))
 
         // اختيار القضبان - بديل اقتصادي وأكثر أماناً
-        val (ecoBar, ecoSpacing, ecoAs) = selectEconomicalBar(asRequired, h)
         val (safeBar, safeSpacing, safeAs) = selectSafestBar(asRequired, h)
 
         codeNotes.add(String.format("Economical: Φ%.0f @ %.0fmm → As=%.0f mm²/m", ecoBar, ecoSpacing, ecoAs))
@@ -371,8 +402,15 @@ class ACIAdvancedSlab {
         val muMsPos = 0.40 * Mpos / middleStripWidth
 
         // العمق الفعال: أكبر في منطقة البلاطة المنخفضة
-        val dDrop = hTotal - 20.0 - 8.0  // في منطقة الـ drop panel
-        val dSlab = h - 20.0 - 6.0        // في منطقة البلاطة الأصلية
+        // العمق الفعال في هذه الدالة لا يُبنى على سيخ يختاره التصميم: الدالة لا تختار أسياخاً.
+        // الغطاء 20 مم من جدول 20.6.1.3.1 (بلاطة غير معرّضة، أسياخ Dia36 وأصغر)، ونصف القطر افتراض مطبوع.
+        // This path selects no bar, so both depths are formed on a stated bar assumption and say so.
+        val dropBarAssumed = 16.0
+        val slabBarAssumed = 12.0
+        val dDrop = hTotal - 20.0 - dropBarAssumed / 2.0   // في منطقة الـ drop panel
+        val dSlab = h - 20.0 - slabBarAssumed / 2.0        // في منطقة البلاطة الأصلية
+        codeNotes.add(String.format("d(drop) = %.0f - 20.0 - %.1f = %.0f mm and d(slab) = %.0f - 20.0 - %.1f = %.0f mm: cover from Table 20.6.1.3.1, each depth formed on an assumed Φ%.0f and Φ%.0f bar. This path selects no bar, so the assumption is printed rather than a selection implied",
+            hTotal, dropBarAssumed / 2.0, dDrop, h, slabBarAssumed / 2.0, dSlab, dropBarAssumed, slabBarAssumed))
 
         // تصميم العزم السالب (منطقة البلاطة المنخفضة - d أكبر)
         val muNegMax = max(muCsNeg, muMsNeg)
@@ -422,7 +460,7 @@ class ACIAdvancedSlab {
      * ACI 318 البند 7.6 (أبعاد البلاطات المنفذة جزئياً)
      * - تصميم الكمريتات كعناصر انحناء بطريقة Rn-ρ
      * - تصميم طبقة التغطية (Topping) كبلاطة اتجاه واحد
-     * - الحد الأدنى لعرض الكمريتة: 100 مم (ACI 7.6.5)
+     * - الحد الأدنى لعرض الكمريتة: 100 مم (ACI 9.8.1.2)
      * - المسافة الخالية بين الكمريتات: ≤ 750 مم
      * - فحص القص في الكمريتات
      */
@@ -430,7 +468,8 @@ class ACIAdvancedSlab {
         slab: SlabType.Hordi,
         fcPrime: Double,
         fy: Double,
-        wu: Double
+        wu: Double,
+        exposure: SlabExposure
     ): SlabDesignResult {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
@@ -441,26 +480,29 @@ class ACIAdvancedSlab {
         val totalH = slab.totalThickness            // مم - السمك الكلي
         val toppingH = totalH - slab.blockHeight.coerceAtMost(slab.blockHeight)  // تقريبي
 
-        codeNotes.add("=== ACI 7.6: One-Way Ribbed / Hordi Slab ===")
+        codeNotes.add("=== ACI 9.8: Nonprestressed One-Way Joist (Ribbed / Hordi) Slab ===")
+        // الغطاء من تصنيف التعرض المُدخَل - ACI Table 20.6.1.3.1 (أسياخ Dia36 وأصغر)
+        codeNotes.add(String.format("Cover %.0f mm: %s (ACI Table 20.6.1.3.1, bars Dia36 and smaller)", exposure.cover, exposure.labelEn))
         codeNotes.add(String.format("Span=%.2f m, Rib spacing=%.0f mm c/c, bw=%.0f mm", span, slab.ribSpacing, bw))
         codeNotes.add(String.format("Total h=%.0f mm, Block h=%.0f mm", totalH, slab.blockHeight))
 
-        // فحص متطلبات ACI 7.6.5
+        // فحص متطلبات ACI 9.8.1.2 (أقل عرض للعصب) و 9.8.1.4 (أقصى مسافة صافية بين الأعصاب)
         val clearSpacing = slab.ribSpacing - bw
         if (bw < 100.0) {
-            warnings.add(String.format("ACI 7.6.5: Rib width %.0fmm < 100mm minimum", bw))
+            warnings.add(String.format("ACI 9.8.1.2: Rib width %.0fmm < 100mm minimum", bw))
         }
         if (clearSpacing > 750.0) {
-            warnings.add(String.format("ACI 7.6.5: Clear spacing %.0fmm > 750mm maximum", clearSpacing))
+            warnings.add(String.format("ACI 9.8.1.4: Clear spacing %.0fmm > 750mm maximum", clearSpacing))
         }
-        codeNotes.add(String.format("ACI 7.6.5: bw=%.0fmm (≥100), clear=%.0fmm (≤750)", bw, clearSpacing))
+        codeNotes.add(String.format("ACI 9.8.1.2/9.8.1.4: bw=%.0fmm (≥100), clear=%.0fmm (≤750)", bw, clearSpacing))
 
-        // فحص طبقة التغطية (Topping) - ACI 7.6.6: min 50mm
-        val minTopping = 50.0
+        // فحص طبقة التغطية (Topping) - ACI 9.8.2.1.1: سمك طبقة التغطية لا يقل عن أكبر من سُدس المسافة الصافية بين الأعصاب و 40 مم
+        val clearBetweenRibs = slab.ribSpacing - bw
+        val minTopping = max(clearBetweenRibs / 12.0, 40.0)
         if (toppingH < minTopping) {
-            warnings.add(String.format("ACI 7.6.6: Topping %.0fmm < 50mm minimum", toppingH))
+            warnings.add(String.format("ACI 9.8.2.1.1: Topping %.0fmm < %.0fmm minimum = max(clear/12, 40)", toppingH, minTopping))
         } else {
-            codeNotes.add(String.format("ACI 7.6.6: Topping %.0fmm ≥ 50mm ✓", toppingH))
+            codeNotes.add(String.format("ACI 9.8.2.1.1: Topping %.0fmm ≥ %.0fmm ✓", toppingH, minTopping))
         }
 
         // الحمل على كل كمريتة (kN/m)
@@ -470,44 +512,34 @@ class ACIAdvancedSlab {
         val Mu = loadPerRib * span * span / 10.0  // kN.m/rib
 
         // تصميم الكمريتة بطريقة Rn-ρ
-        val d = totalH - 30.0  // عمق فعال تقريبي (cover + bar/2)
         val Mu_Nmm = Mu * 1e6
-        val Rn = Mu_Nmm / (PHI_FLEXURE * bw * d * d)
 
         // β₁ حسب ACI 22.2.2.4.1 (للتحقق من الإجهاد عند التشقق)
         val beta1 = computeBeta1(fcPrime)
         codeNotes.add(String.format("β₁=%.3f (ACI 22.2.2.4.1 - strain verification)", beta1))
 
-        // Rn-ρ method: β₁ not in discriminant (Whitney stress block derivation)
-        val discriminant = 1.0 - 2.0 * Rn / (0.85 * fcPrime)
-        val rho = if (discriminant > 0) {
-            (0.85 * fcPrime / fy) * (1.0 - sqrt(discriminant))
+        // العمق الفعال من الغطاء المُدخَل ونصف قطر السيخ الذي يختاره التصميم نفسه، لا من سيخ مفترض.
+        // التمريرة الأولى تفترض Φ12، والثانية تُعاد بقطر السيخ المختار إذا اختلف.
+        val firstPass = ribFlexure(Mu_Nmm, bw, totalH, exposure.cover, fcPrime, fy, 12.0)
+        val flex = if (firstPass.barDia != 12.0) {
+            ribFlexure(Mu_Nmm, bw, totalH, exposure.cover, fcPrime, fy, firstPass.barDia)
         } else {
+            firstPass
+        }
+        val d = flex.d
+        val Rn = flex.rn
+        val rho = flex.rho
+        val asRequired = flex.asRequired
+        val barDia = flex.barDia
+        val numBars = flex.numBars
+        val asProvided = flex.asProvided
+        if (flex.compressionFailure) {
             warnings.add("ACI 22.2: Compression failure - increase rib depth")
-            0.025
         }
 
-        // الحد الأدنى للتسليح للكمريتات: ACI 7.6.1.1
-        val rhoMin = max(MIN_REIN_RATIO, 0.25 * sqrt(fcPrime) / fy)
-        val Ac = bw * totalH  // مساحة الخرسانة
-        val asMinRib = max(rhoMin * bw * d, 0.0015 * Ac)  // أكبر الحدين
-        val asRequired = max(rho * bw * d, asMinRib)
-
         codeNotes.add(String.format("Mu/rib = %.1f kN.m, Rn=%.2f MPa", Mu, Rn))
-        codeNotes.add(String.format("ρ=%.5f, ρ_min=%.5f, As_rib=%.1f mm²", rho, rhoMin, asRequired))
-
-        // اختيار التسليح للكمريتة (عدد أسياخ)
-        val availableBars = listOf(10.0, 12.0, 14.0, 16.0, 18.0, 20.0)
-        val barResult = availableBars.map { dia ->
-            val area = PI * dia * dia / 4.0
-            val numBars = max(ceil(asRequired / area).toInt(), 1)
-            Triple(dia, numBars, numBars * area)
-        }.firstOrNull { (_, _, asProv) -> asProv >= asRequired } ?: Triple(16.0, 2, PI * 64.0)
-
-        val barDia = barResult.first
-        val numBars = barResult.second
-        val asProvided = barResult.third
-
+        codeNotes.add(String.format("d=%.1f mm = h %.0f - cover %.0f - Φ%.0f/2 (the bar this design selects)", d, totalH, exposure.cover, barDia))
+        codeNotes.add(String.format("ρ=%.5f, As_rib=%.1f mm² (ACI 9.6.1.2 minimum governs below ρ)", rho, asRequired))
         codeNotes.add(String.format("Rib steel: %dΦ%.0f → As=%.1f mm²", numBars, barDia, asProvided))
 
         // تصميم طبقة التغطية كبلاطة اتجاه واحد
@@ -531,11 +563,74 @@ class ACIAdvancedSlab {
             barSpacing = slab.ribSpacing,  // spacing = rib spacing for ribbed slabs
             minThickness = totalH,
             shearCapacity = Vc,
-            isSafe = discriminant > 0 && Vu <= phiVc,
+            isSafe = !flex.compressionFailure && Vu <= phiVc,
             utilizationRatio = Rn / (0.85 * fcPrime * 0.375).coerceAtLeast(0.01),
             warnings = warnings,
             codeNotes = codeNotes
         )
+    }
+
+    /** Flat-plate flexure at a stated bar diameter; d comes from the entered cover and that bar. */
+    private data class PlateFlexure(
+        val d: Double,
+        val rn: Double,
+        val rho: Double,
+        val asRequired: Double,
+        val barDia: Double,
+        val barSpacing: Double,
+        val asProvided: Double
+    )
+
+    private fun plateFlexure(
+        muMax: Double,
+        fcPrime: Double,
+        fy: Double,
+        h: Double,
+        cover: Double,
+        barGuess: Double
+    ): PlateFlexure {
+        val d = h - cover - barGuess / 2.0
+        val (rho, asRequired, rn) = computeRnRho(muMax, fcPrime, fy, d)
+        val (ecoBar, ecoSpacing, ecoAs) = selectEconomicalBar(asRequired, h)
+        return PlateFlexure(d, rn, rho, asRequired, ecoBar, ecoSpacing, ecoAs)
+    }
+
+    /** Flexure of one rib at a stated bar diameter; d comes from the entered cover and that bar. */
+    private data class RibFlexure(
+        val d: Double,
+        val rn: Double,
+        val rho: Double,
+        val asRequired: Double,
+        val barDia: Double,
+        val numBars: Int,
+        val asProvided: Double,
+        val compressionFailure: Boolean
+    )
+
+    private fun ribFlexure(
+        muNmm: Double,
+        bw: Double,
+        totalH: Double,
+        cover: Double,
+        fcPrime: Double,
+        fy: Double,
+        barGuess: Double
+    ): RibFlexure {
+        val d = totalH - cover - barGuess / 2.0
+        val rn = muNmm / (PHI_FLEXURE * bw * d * d)
+        val discriminant = 1.0 - 2.0 * rn / (0.85 * fcPrime)
+        val compression = discriminant <= 0.0
+        val rho = if (!compression) (0.85 * fcPrime / fy) * (1.0 - sqrt(discriminant)) else 0.025
+        // الحد الأدنى لتسليح الشد للعصب: ACI 9.6.1.2 (العصب يُصمَّم كمرة T)
+        val rhoMin = max(0.25 * sqrt(fcPrime) / fy, 1.4 / fy)
+        val asRequired = max(rho * bw * d, rhoMin * bw * d)
+        val availableBars = listOf(10.0, 12.0, 14.0, 16.0, 18.0, 20.0)
+        val sel = availableBars.map { dia ->
+            val area = PI * dia * dia / 4.0
+            val n = max(ceil(asRequired / area).toInt(), 1)
+            Triple(dia, n, n * area)
+        }.firstOrNull { (_, _, a) -> a >= asRequired } ?: Triple(16.0, 2, PI * 64.0)
+        return RibFlexure(d, rn, rho, asRequired, sel.first, sel.second, sel.third, compression)
     }
 
     /**
@@ -623,7 +718,12 @@ class ACIAdvancedSlab {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
-        val d = h - 20.0 - 6.0  // عمق فعال
+        // الغطاء 20 مم من جدول 20.6.1.3.1 (بلاطة غير معرّضة، أسياخ Dia36 وأصغر) ونصف قطر افتراض مطبوع:
+        // فحص الاختراق لا يختار أسياخاً. This check selects no bar, so the assumption is printed.
+        val punchingBarAssumed = 12.0
+        val d = h - 20.0 - punchingBarAssumed / 2.0
+        codeNotes.add(String.format("d=%.0f mm = %.0f - 20 - %.1f, cover from Table 20.6.1.3.1 and an assumed Φ%.0f bar; this check selects no bar",
+            d, h, punchingBarAssumed / 2.0, punchingBarAssumed))
         val lambda = 1.0  // ACI 22.6.5.2: λ=1 للخرسانة العادية
 
         // محيط الاختراق عند d/2 من وجه العمود - ACI 22.6.4
@@ -700,8 +800,12 @@ class ACIAdvancedSlab {
         val hTotal = slab.thickness + slab.dropPanelThickness
         val dropSize = slab.dropPanelSize
         val colSize = slab.columnSize
-        val dColumn = hTotal - 20.0 - 6.0
-        val dSlab = slab.thickness - 20.0 - 6.0
+        // هذه الدالة لا تختار أسياخاً: العمق مبني على افتراض مطبوع. This check selects no bar, so the
+        // assumption is printed instead of a selection implied. Cover 20 mm is Table 20.6.1.3.1's
+        // value for a slab not exposed to weather, bars Dia36 and smaller.
+        val punchingBarAssumed = 12.0
+        val dColumn = hTotal - 20.0 - punchingBarAssumed / 2.0
+        val dSlab = slab.thickness - 20.0 - punchingBarAssumed / 2.0
         // The panel is entered in metres on the page and the punching arithmetic below works in millimetres.
         val panelLmm = slab.panelLength * 1000.0
         val panelWmm = slab.panelWidth * 1000.0
@@ -749,7 +853,11 @@ class ACIAdvancedSlab {
             utilizationRatio = max(atColumn.utilizationRatio, outsideDrop.utilizationRatio),
             shearHeadsRequired = !safe,
             codeReference = "ACI 318: Section 22.6 (Punching, column and drop-edge sections)",
-            warnings = atColumn.warnings + outsideDrop.warnings.map { "Outside the drop: $it" } + notes
+            warnings = atColumn.warnings + outsideDrop.warnings.map { "Outside the drop: $it" } + notes +
+                String.format(
+                    "d(drop)=%.0f mm and d(slab)=%.0f mm formed on an assumed Φ%.0f bar (cover from Table 20.6.1.3.1); this check selects no bar",
+                    dColumn, dSlab, punchingBarAssumed
+                )
         )
     }
 
@@ -790,7 +898,9 @@ class ACIAdvancedSlab {
             is SlabType.Precast -> slab.thickness + slab.toppingThickness
         }
 
-        val d = thickness - 26.0
+        // الغطاء 20 مم من جدول 20.6.1.3.1 ونصف قطر سيخ مفترض: هذه الدالة لا تختار أسياخاً.
+        val shearBarAssumed = 12.0
+        val d = thickness - 20.0 - shearBarAssumed / 2.0
         val Vu = totalLoad * span / 2.0  // kN/m
         val Vc = 0.17 * sqrt(fcPrime) * 1000.0 * d / 1000.0  // kN/m (ACI 22.5.5.1, λ=1)
         val phiVc = PHI_SHEAR * Vc
@@ -802,9 +912,12 @@ class ACIAdvancedSlab {
             utilizationRatio = Vu / phiVc.coerceAtLeast(0.1),
             criticalSection = d,
             criticalPerimeter = 0.0,
-            warnings = if (Vu > phiVc) listOf(
+            warnings = (if (Vu > phiVc) listOf(
                 String.format("ACI 22.5.5.1: Vu=%.1f kN/m > φVc=%.1f kN/m", Vu, phiVc)
-            ) else emptyList()
+            ) else emptyList()) + String.format(
+                "d=%.0f mm = %.0f - 20 - %.1f, formed on an assumed Φ%.0f bar (cover from Table 20.6.1.3.1); this check selects no bar",
+                d, thickness, shearBarAssumed / 2.0, shearBarAssumed
+            )
         )
     }
 
