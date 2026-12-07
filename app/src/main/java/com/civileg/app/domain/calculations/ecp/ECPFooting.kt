@@ -187,7 +187,9 @@ class ECPFooting : FootingDesign {
             reinfX = calculateFootingReinforcement(fcu, fy, B, L, (footingDepth - cover - barDia / 2.0).coerceAtLeast(50.0), Mu_x_per_m, FootingDirection.SHORT, footingDepth)
             reinfY = calculateFootingReinforcement(fcu, fy, B, L, (footingDepth - cover - 1.5 * barDia).coerceAtLeast(50.0), Mu_y_per_m, FootingDirection.LONG, footingDepth)
         }
-        if (!stable) warnings.add("Bar diameter did not settle with the effective depth; flexure result is not consistent with the layout")
+        // A diameter that does not settle after the passes is a refusal, not a warning: the layout and the flexure result would
+        // describe two different bars, and every number after this one would inherit the disagreement. The record carries the fact;
+        // FootingRefusal words it once, on the result the screens hold.
         val d = footingDepth - cover - 0.75 * barDia
         if (d <= 0) {
             warnings.add("Effective depth ≤ 0 — increase footing thickness")
@@ -249,13 +251,15 @@ class ECPFooting : FootingDesign {
             reinforcement = mainReinf,
             reinforcementSecondary = secondaryReinf,
             punchingShearCheck = punchingCheck,
-            isSafe = q_max <= soilBearingCapacity
+            isSafe = stable
+                && q_max <= soilBearingCapacity
                 && q_min >= 0
                 && Vu_x <= Vc_x
                 && Vu_y <= Vc_y
                 && punchingCheck.isSafe
                 && reinfX.isSafe
                 && reinfY.isSafe,
+            barIterationUnsettled = !stable,
             warnings = warnings,
             codeNotes = codeNotes
         )

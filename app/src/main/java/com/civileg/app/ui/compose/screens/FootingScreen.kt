@@ -697,7 +697,7 @@ fun FootingScreen(
                         Pair(0.0, 0.0)
                     }
                     InteractiveDrawingScreen(
-                        onExportDxf = { viewModel.exportToDxf(context) },
+                        onExportDxf = { if (res.refusalReason == null) viewModel.exportToDxf(context) },
                         title = stringResource(R.string.footing_drawing_title),
                         subtitle = stringResource(R.string.footing_reinforcement_detail),
                         drawingHeightDp = drawingHeight,
@@ -705,7 +705,13 @@ fun FootingScreen(
                         selectedViewMode = selectedViewMode,
                         onViewModeChanged = { selectedViewMode = it },
                         drawingContent = {
-                            if (res.type == CalculatorEngine.FootingType.COMBINED) {
+                            // A refused design prints no sheet: the reason in both languages, and nothing drawn from numbers that
+                            // describe two different members.
+                            if (res.refusalReason != null) {
+                                Column(modifier = Modifier.padding(16.dp)) {
+                                    AppText(res.refusalReason!!, color = MaterialTheme.colorScheme.error)
+                                }
+                            } else if (res.type == CalculatorEngine.FootingType.COMBINED) {
                                 ProfessionalCombinedFootingDrawing(
                                     footingLength = res.length.toDouble(),
                                     footingWidth = res.width.toDouble(),

@@ -164,6 +164,9 @@ object BbsGenerator {
     fun generateFootingBbs(mark: String, result: FootingResult): List<BbsEntry> {
         // ── InputGuard: حراس المدخلات — لا حساب على مدخلات غير صالحة ──
         InputGuard.notBlank("memberMark", mark)
+        // A refused design has no schedule: the rows would price a member the engine declined to design. Empty, not a throw - the
+        // sheet is empty and the reason is the engine's.
+        if (result.refusalReason != null) return emptyList()
         InputGuard.positive("length", result.length)              // mm
         InputGuard.positive("width", result.width)               // mm
         InputGuard.positive("thickness", result.thickness)       // mm
