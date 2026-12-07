@@ -42,6 +42,13 @@ class SteelViewModel @Inject constructor(
     private val settingsManager: com.civileg.app.utils.SettingsManager
 ) : ViewModel() {
 
+    // The rows this page wrote last, one for each kind of record it saves: a member design and a warehouse
+    // analysis are different records, so they hold different ids. A recalculation hands the id back so the
+    // repository replaces that row instead of appending a second one; saveAsNew() clears them.
+    private var savedDesignId = 0L
+    private var savedWarehouseDesignId = 0L
+    fun saveAsNew() { savedDesignId = 0L; savedWarehouseDesignId = 0L }
+
     private val _result = MutableLiveData<SteelMemberResult?>()
     val result: LiveData<SteelMemberResult?> = _result
 
@@ -228,11 +235,17 @@ class SteelViewModel @Inject constructor(
 
     fun saveSteelMemberDesign(projectId: Long, name: String, result: SteelMemberResult) {
         if (result.refusal != null) return // nothing was designed: no zero-valued design goes into the project
-        viewModelScope.launch { repository.saveSteelMemberDesign(projectId, name, result) }
+        viewModelScope.launch {
+            val rows = repository.saveSteelMemberDesign(projectId, name, result, id = savedDesignId)
+            savedDesignId = rows.designId
+        }
     }
 
     fun saveSteelWarehouseDesign(projectId: Long, name: String, result: SteelWarehouseAnalysisResult) {
-        viewModelScope.launch { repository.saveSteelWarehouseDesign(projectId, name, result) }
+        viewModelScope.launch {
+            val rows = repository.saveSteelWarehouseDesign(projectId, name, result, id = savedWarehouseDesignId)
+            savedWarehouseDesignId = rows.designId
+        }
     }
 
     /** Standalone DXF sheet for the current steel member design (null when no result). */
