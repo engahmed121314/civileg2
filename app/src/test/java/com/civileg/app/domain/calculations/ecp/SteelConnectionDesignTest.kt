@@ -247,4 +247,40 @@ class SteelConnectionDesignTest {
         assertFalse("no borrowed maximum", r.warnings.any { it.contains("تتجاوز الحد الأقصى") })
         assertFalse("no maximum-spacing note", r.codeNotes.any { it.contains("المسافة القصوى") })
     }
+
+    private fun boltedWithEdge(code: DesignCode, edge: Double) = designer.designBoltedConnection(
+        boltDiameter = 20.0,
+        boltGrade = BoltGrade.GRADE_8_8,
+        numberOfBolts = 4,
+        boltPattern = BoltPattern.DOUBLE_ROW,
+        boltConnectionType = BoltConnectionType.BEARING,
+        code = code,
+        appliedShear = 100.0,
+        plateThickness = 10.0,
+        fuPlate = 400.0,
+        edgeDistance = edge
+    )
+
+    @Test
+    fun ecpMinEdgeDistanceIsOnePointFiveD() {
+        // ECP 205 LRFD 8.4.3 (printed 8-6): 1.5d. For a 20 mm bolt that is 30 mm, and 26 mm is under it.
+        val r = boltedWithEdge(DesignCode.ECP, 26.0)
+        assertTrue("the ECP clause is named", r.warnings.any { it.contains("8.4.3") })
+        assertTrue("the minimum is 30 mm for a 20 mm bolt", r.warnings.any { it.contains("30") })
+    }
+
+    @Test
+    fun aiscMinEdgeDistanceUsesTableJ34M() {
+        // AISC 360-10 Table J3.4M gives 26 mm for a 20 mm bolt, so the same 26 mm is admitted there.
+        val r = boltedWithEdge(DesignCode.ACI, 26.0)
+        assertFalse("26 mm is the AISC minimum", r.warnings.any { it.contains("المسافة من الحافة") })
+        assertTrue("the AISC table is named", r.codeNotes.any { it.contains("J3.4M") })
+    }
+
+    @Test
+    fun sbcMinEdgeDistanceIsNotBorrowed() {
+        val r = boltedWithEdge(DesignCode.SBC, 20.0)
+        assertFalse("no borrowed edge minimum", r.warnings.any { it.contains("المسافة من الحافة") })
+        assertFalse("no edge note", r.codeNotes.any { it.contains("الحافة") })
+    }
 }
