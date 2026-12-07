@@ -63,7 +63,14 @@ object StrapFootingDesignEngine {
         val isSafe: Boolean = true,
         val areaRequired: Double = 0.0,   // mm²
         val areaProvided: Double = 0.0,   // mm²
-        val spacing: Double = 0.0         // mm
+        val spacing: Double = 0.0,        // mm
+        /**
+         * True when no bar quantity exists for this group because the flexure section failed at the depth it was given.
+         * The group then has no bars, no spacing and no steel weight: it is absent from the schedule, not present as a
+         * zero. [notIssuedReason] says why, and the caller must print it wherever the schedule or the steel weight is shown.
+         */
+        val notIssued: Boolean = false,
+        val notIssuedReason: String = ""
     )
 
     data class FootingDimension(
@@ -105,6 +112,12 @@ object StrapFootingDesignEngine {
         val strapAsRequired: Double = 0.0,      // mm²
         val strapAsProvided: Double = 0.0,      // mm²
         val strapShearCapacity: Double = 0.0,   // kN
+        /**
+         * Bar groups that carry no quantity because their flexure section failed. The steel weight and the schedule
+         * exclude them, so a caller that prints either must print these reasons beside it: a member that failed must
+         * not read as a member that needs no steel.
+         */
+        val unquantified: List<String> = emptyList(),
         val calculationSteps: List<String> = emptyList()
     )
 
@@ -119,23 +132,38 @@ object StrapFootingDesignEngine {
     private fun flexureSteel(
         mu: Double, b: Double, d: Double, h: Double, fy: Double, fcu: Double,
         hook: ((Double, Double, Double, Double, Double) -> Double)? = null,
-        fails: MutableList<String>? = null, label: String = "", minRatio: Double = 0.0015, minAreaPerM: Double = 0.0
+        fails: MutableList<String>? = null, label: String = "", minRatio: Double = 0.0015, minAreaPerM: Double = 0.0,
+        depthBasis: String = ""
     ): Double {
         val asMin = max(minRatio * b * h, minAreaPerM * b / 1000.0)
         if (mu <= 0.0) return asMin
         if (hook != null) {
             val req = hook(mu, b, d, fcu, fy)
             if (req.isNaN()) {
-                fails?.add("$label: K > K_bal, increase the depth")
-                return b * d * 0.04
+                fails?.add(overReinforced(label, mu, b, d, depthBasis, "the code's K is above K_bal"))
+                return Double.NaN
             }
             return max(req, asMin)
         }
         val rn = mu * 1e6 / (PHI_FLEXURE * b * d * d) // MPa
         val term = 2.0 * rn / (0.85 * fcu)
-        if (term >= 1.0) return b * d * 0.04 // above balanced: caller will flag via isSafe
+        if (term >= 1.0) {
+            fails?.add(overReinforced(label, mu, b, d, depthBasis, "the section is above the balanced ratio on the phi/Rn method"))
+            return Double.NaN
+        }
         val rho = (0.85 * fcu / fy) * (1.0 - sqrt(1.0 - term))
         return max(rho * b * d, asMin)
+    }
+
+    /**
+     * The refusal for a section that cannot carry its moment at the depth it was given. It states the section, the
+     * moment, the depth, and which check set that depth, so the remedy is in the page's own terms: deepen the pad or
+     * widen it. No area is substituted for it and nothing is auto-sized.
+     */
+    private fun overReinforced(label: String, mu: Double, b: Double, d: Double, depthBasis: String, what: String): String {
+        val basis = if (depthBasis.isBlank()) "the depth it was given" else depthBasis
+        return "$label: $what at d = ${"%.0f".format(d)} mm with Mu = ${"%.1f".format(mu)} kN.m over b = ${"%.0f".format(b)} mm; " +
+            "the depth here was set by $basis. Increase the depth or widen the section - no steel area is issued for this one."
     }
 
     /**
@@ -152,6 +180,18 @@ object StrapFootingDesignEngine {
         minSpacing: Double, maxSpacing: Double,
         fails: MutableList<String>? = null, label: String = ""
     ): ReinforcementResult {
+        if (!asRequired.isFinite()) {
+            // The flexure section failed above: there is no area to turn into bars. A group with no bars is absent from
+            // the schedule and from the steel weight, and this reason is what the sheet prints in its place.
+            val reason = "$label: no bar quantity is issued - the flexure section failed at this depth, so this group is " +
+                "absent from the schedule and from the steel weight"
+            fails?.add(reason)
+            return ReinforcementResult(
+                numberOfBars = 0, barDiameter = dia, isSafe = false,
+                areaRequired = Double.NaN, areaProvided = 0.0, spacing = 0.0,
+                notIssued = true, notIssuedReason = reason
+            )
+        }
         val total = asRequired * widthMm / 1000.0 // As مطلوب على العرض الكامل
         var n = ceil(total / barArea(dia)).toInt()
         n = max(n, ceil(widthMm / maxSpacing).toInt())
@@ -206,19 +246,33 @@ object StrapFootingDesignEngine {
         return vu to qcup * bo * d / 1000.0
     }
 
+    /** The thickness and which bound set it. A thickness a reader cannot trace to its bound is a number with no reason. */
+    private data class ThicknessChoice(val thickness: Double, val basis: String)
+
     /** السماكة المطلوبة من قص الاختراق (punching) عند العمود. */
     private fun requiredThickness(
         pu: Double, colB: Double, colT: Double, qu: Double, fcu: Double,
         hook: ((Double, Double, Double, Double, Double, Boolean) -> Double)?, edge: Boolean, cover: Double,
         notThinnerThanColumn: Boolean = false
-    ): Double {
+    ): ThicknessChoice {
         var d = 150.0
         while (d <= 2000.0) {
             val (vu, vc) = punchVuVc(pu, colB, colT, d, qu, fcu, hook, edge)
             if (vc >= vu) break
             d += 10.0
         }
-        return roundUp(d + cover, 25.0).coerceAtLeast(300.0).coerceAtLeast(if (notThinnerThanColumn) roundUp(min(colB, colT), 25.0) else 0.0)
+        val punching = roundUp(d + cover, 25.0)
+        val floor = 300.0
+        val columnBound = if (notThinnerThanColumn) roundUp(min(colB, colT), 25.0) else 0.0
+        val thickness = punching.coerceAtLeast(floor).coerceAtLeast(columnBound)
+        val basis = when {
+            columnBound > 0.0 && columnBound >= maxOf(punching, floor) ->
+                "the smaller column dimension (ECP 203 6-7-1 item 5, printed 6-69)"
+            punching >= floor ->
+                "punching at the column (the effective depth that satisfies the punching check, plus cover)"
+            else -> "the 300 mm app minimum"
+        }
+        return ThicknessChoice(thickness, basis)
     }
 
     fun design(inputs: Inputs): Result {
@@ -287,12 +341,15 @@ object StrapFootingDesignEngine {
         val pu2 = p2 * loadFactor
         val qu1 = r1 * loadFactor / area1
         val qu2 = r2 * loadFactor / area2
-        val h1 = requiredThickness(pu1, inputs.column1Width, inputs.column1Depth, qu1, fcu, inputs.punchingQcup, true, cover, inputs.footingNotThinnerThanColumn)
-        val h2 = requiredThickness(pu2, inputs.column2Width, inputs.column2Depth, qu2, fcu, inputs.punchingQcup, false, cover, inputs.footingNotThinnerThanColumn)
+        val h1Choice = requiredThickness(pu1, inputs.column1Width, inputs.column1Depth, qu1, fcu, inputs.punchingQcup, true, cover, inputs.footingNotThinnerThanColumn)
+        val h2Choice = requiredThickness(pu2, inputs.column2Width, inputs.column2Depth, qu2, fcu, inputs.punchingQcup, false, cover, inputs.footingNotThinnerThanColumn)
+        val h1 = h1Choice.thickness
+        val h2 = h2Choice.thickness
         val d1 = h1 - cover
         val d2 = h2 - cover
 
-        steps.add("Thickness 1 (punching) = ${"%.0f".format(h1)} mm ; Thickness 2 = ${"%.0f".format(h2)} mm")
+        steps.add("Thickness 1 = ${"%.0f".format(h1)} mm, d = ${"%.0f".format(d1)} mm - set by ${h1Choice.basis}")
+        steps.add("Thickness 2 = ${"%.0f".format(h2)} mm, d = ${"%.0f".format(d2)} mm - set by ${h2Choice.basis}")
 
         // ── 5. فحص الاختراق الفعلي ──
         val punch1 = punching(pu1, inputs.column1Width, inputs.column1Depth, h1, qu1, fcu, inputs.punchingQcup, true, cover)
@@ -305,16 +362,17 @@ object StrapFootingDesignEngine {
         val mu1Len = qu1 * max(pOut1, pIn1).pow(2) / 2.0                          // kN.m/m, length direction
         val mu1W = qu1 * (a1 - inputs.column1Width / 1000.0).pow(2) / 8.0          // kN.m/m, width direction: 2·q·proj²/2 over 1 m
         val mu1 = max(mu1Len, mu1W)
-        val as1 = flexureSteel(mu1, 1000.0, d1, h1, fy, fcu, inputs.flexureAs, flexFails, "Footing 1", inputs.footingMinSteelRatio ?: 0.0015, inputs.footingMinSteelAreaPerM)
+        val as1 = flexureSteel(mu1, 1000.0, d1, h1, fy, fcu, inputs.flexureAs, flexFails, "Footing 1", inputs.footingMinSteelRatio ?: 0.0015, inputs.footingMinSteelAreaPerM, h1Choice.basis)
         val bar1 = chooseBars(as1, a1 * 1000.0, 16.0, 100.0, 200.0, flexFails, "Footing 1")
 
         val p2Proj = max((a2 - inputs.column2Depth / 1000.0) / 2.0, 0.05)
         val mu2 = qu2 * p2Proj.pow(2) / 2.0
-        val as2 = flexureSteel(mu2, 1000.0, d2, h2, fy, fcu, inputs.flexureAs, flexFails, "Footing 2", inputs.footingMinSteelRatio ?: 0.0015, inputs.footingMinSteelAreaPerM)
+        val as2 = flexureSteel(mu2, 1000.0, d2, h2, fy, fcu, inputs.flexureAs, flexFails, "Footing 2", inputs.footingMinSteelRatio ?: 0.0015, inputs.footingMinSteelAreaPerM, h2Choice.basis)
         val bar2 = chooseBars(as2, b2 * 1000.0, 16.0, 100.0, 200.0, flexFails, "Footing 2")
 
         // The step used to pair a per-metre area with a whole-width bar count and no width, which reads as if 59 D16 covered 6508 mm²/m.
         fun barStep(name: String, asPerM: Double, widthMm: Double, bar: ReinforcementResult, minSpacing: Double): String {
+            if (bar.notIssued) return "As $name: no area and no bar quantity - the flexure section failed at this depth, see the check above"
             val verdict = if (bar.spacing < minSpacing - 1e-9)
                 " — BELOW the ${"%.0f".format(minSpacing)} mm minimum: this steel does not fit at Ø${bar.barDiameter.toInt()}" else ""
             return "As $name = ${"%.0f".format(asPerM)} mm²/m × ${"%.0f".format(widthMm)} mm = ${"%.0f".format(bar.areaRequired)} mm² " +
@@ -333,7 +391,10 @@ object StrapFootingDesignEngine {
         val dReq = sqrt(max(ms, 1e-9) * 1e6 / (rBal * strapW))
         val strapDepth = inputs.strapBeamDepth ?: roundUp(max(dReq + cover, 600.0), 50.0)
         val ds = strapDepth - cover
-        val asStrap = flexureSteel(ms, strapW, ds, strapDepth, fy, fcu, inputs.flexureAs, flexFails, "Strap beam")
+        val strapDepthBasis = if (inputs.strapBeamDepth != null) "the depth entered for the strap beam"
+            else "the strap depth sized from Ms with Rn,max, minimum 600 mm"
+        steps.add("Strap depth = ${"%.0f".format(strapDepth)} mm, d = ${"%.0f".format(ds)} mm - set by $strapDepthBasis")
+        val asStrap = flexureSteel(ms, strapW, ds, strapDepth, fy, fcu, inputs.flexureAs, flexFails, "Strap beam", 0.0015, 0.0, strapDepthBasis)
         val strapTop = chooseBars(asStrap, strapW, 20.0, 60.0, 200.0, flexFails, "Strap beam top")
         val asStrapBottom = max(0.2 * asStrap, 0.0015 * strapW * strapDepth)
         val strapBottom = chooseBars(asStrapBottom, strapW, 16.0, 60.0, 200.0, flexFails, "Strap beam bottom")
@@ -349,8 +410,15 @@ object StrapFootingDesignEngine {
         val totalStrapShearCapacity = vcStrap + stirrupShearCapacity
 
         steps.add("Strap: M = R1·|c1−x1|·γ = ${"%.1f".format(r1)}×${"%.2f".format(e1)}×${"%.1f".format(loadFactor)} = ${"%.1f".format(ms)} kN.m")
-        steps.add("Strap: V = |P1−R1|·γ = ${"%.1f".format(vs)} kN ; Asₜ = ${"%.0f".format(asStrap)} mm² → ${strapTop.numberOfBars}Ø${strapTop.barDiameter.toInt()}")
+        steps.add(
+            if (strapTop.notIssued) "Strap: V = |P1−R1|·γ = ${"%.1f".format(vs)} kN ; the strap section failed at this depth, so it carries no steel quantity"
+            else "Strap: V = |P1−R1|·γ = ${"%.1f".format(vs)} kN ; Asₜ = ${"%.0f".format(asStrap)} mm² → ${strapTop.numberOfBars}Ø${strapTop.barDiameter.toInt()}"
+        )
         steps.add("Strap stirrups: Ø${stirrupDia.toInt()}@${"%.0f".format(stirrupSpacing)} mm; Vn = ${"%.1f".format(totalStrapShearCapacity)} kN")
+
+        val unquantified = listOf(bar1, bar2, strapTop, strapBottom)
+            .filter { it.notIssued }
+            .map { it.notIssuedReason }
 
         // ── 8. التقييم ──
         val bearingOk = q1 <= qAllow * 1.001 && q2 <= qAllow * 1.001
@@ -399,6 +467,7 @@ object StrapFootingDesignEngine {
             strapAsRequired = asStrap,
             strapAsProvided = strapTop.areaProvided,
             strapShearCapacity = totalStrapShearCapacity,
+            unquantified = unquantified,
             calculationSteps = steps
         )
     }

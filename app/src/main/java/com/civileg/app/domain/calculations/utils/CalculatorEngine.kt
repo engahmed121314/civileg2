@@ -377,6 +377,11 @@ class CalculatorEngine @Inject constructor(
         val steelWeight: Double,
         val utilizationRatio: Double,
         val safetyChecks: List<DesignSafetyCheck> = emptyList(),
+        /**
+         * Bar groups that carry no quantity because their flexure section failed at the depth it was given. The steel
+         * weight and the schedule exclude them, so whoever prints either prints these reasons beside it.
+         */
+        val unquantified: List<String> = emptyList(),
         val calculationSteps: @RawValue List<CalculationStep> = emptyList(),
         /** Echoed from the engine so the drawing shows what was computed; 0 = not recorded (no sheet drawn). */
         val coverMm: Double = 0.0,
@@ -3146,12 +3151,18 @@ class CalculatorEngine @Inject constructor(
             DesignSafetyCheck("Soil Bearing - Footing 2", q2, soil, "kPa", q2 <= soil * 1.001),
             DesignSafetyCheck("Punching Shear - Footing 1", res.punchingShear1, res.punchingCapacity1, "kN", res.punchingShear1 <= res.punchingCapacity1),
             DesignSafetyCheck("Punching Shear - Footing 2", res.punchingShear2, res.punchingCapacity2, "kN", res.punchingShear2 <= res.punchingCapacity2),
-            DesignSafetyCheck("Strap Beam Flexure (As)", res.strapAsRequired, res.strapAsProvided, "mm²", res.strapAsRequired <= res.strapAsProvided),
-            DesignSafetyCheck("Strap Beam Shear", res.strapShear, res.strapShearCapacity, "kN", res.strapShear <= res.strapShearCapacity),
-            // Footing flexure steel is judged by the engine (reinforcement.isSafe); it was missing from this verdict.
-            DesignSafetyCheck("Flexure Steel - Footing 1", res.footing1.reinforcement.areaProvided, res.footing1.reinforcement.areaRequired, "mm²", res.footing1.reinforcement.isSafe, direction = CheckDirection.MINIMUM),
-            DesignSafetyCheck("Flexure Steel - Footing 2", res.footing2.reinforcement.areaProvided, res.footing2.reinforcement.areaRequired, "mm²", res.footing2.reinforcement.isSafe, direction = CheckDirection.MINIMUM)
-        )
+            DesignSafetyCheck("Strap Beam Shear", res.strapShear, res.strapShearCapacity, "kN", res.strapShear <= res.strapShearCapacity)
+        ) + buildList {
+            // A section that failed has no required area to put in a row: a NaN limit would read as a number and a zero
+            // would read as a pass. The group's absence is carried by res.unquantified, printed with the schedule, and
+            // the verdict is already false through res.isSafe.
+            if (res.strapAsRequired.isFinite())
+                add(DesignSafetyCheck("Strap Beam Flexure (As)", res.strapAsRequired, res.strapAsProvided, "mm²", res.strapAsRequired <= res.strapAsProvided))
+            if (res.footing1.reinforcement.areaRequired.isFinite())
+                add(DesignSafetyCheck("Flexure Steel - Footing 1", res.footing1.reinforcement.areaProvided, res.footing1.reinforcement.areaRequired, "mm²", res.footing1.reinforcement.isSafe, direction = CheckDirection.MINIMUM))
+            if (res.footing2.reinforcement.areaRequired.isFinite())
+                add(DesignSafetyCheck("Flexure Steel - Footing 2", res.footing2.reinforcement.areaProvided, res.footing2.reinforcement.areaRequired, "mm²", res.footing2.reinforcement.isSafe, direction = CheckDirection.MINIMUM))
+        }
         val isSafe = safetyChecks.all { it.isSafe } && res.isSafe
         val utilization = maxOf(
             if (soil > 0) maxOf(q1, q2) / soil else 0.0,
@@ -3218,6 +3229,7 @@ class CalculatorEngine @Inject constructor(
             steelWeight = totalSteelW,
             utilizationRatio = utilization,
             safetyChecks = safetyChecks,
+            unquantified = res.unquantified,
             // The cover the design ran on, read from the inputs the engine received. The sheet draws bars and cut lengths from this record, so a
             // default here that differs from the engine's own would make the sheet disagree with its design.
             coverMm = inputs.cover,

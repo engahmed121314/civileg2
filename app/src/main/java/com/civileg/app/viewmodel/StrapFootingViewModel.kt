@@ -181,6 +181,14 @@ class StrapFootingViewModel @Inject constructor(
                     "Utilization" to String.format("%.0f", res.utilizationRatio * 100) + "%",
                     "Is Safe" to if (res.isSafe) "YES" else "NO"
                 )
+                if (res.unquantified.isNotEmpty()) {
+                    // The total above excludes every group that carries no quantity. Saying so here is what keeps a
+                    // failed section from reading as a member that needs no steel.
+                    resultsMap["Steel Weight"] = String.format("%.1f", res.steelWeight) +
+                        " kg - PARTIAL: the groups under Not quantified carry no quantity and are not in this figure - " +
+                        com.civileg.app.domain.calculations.base.StrapFootingSteelBasis.NOTE
+                    res.unquantified.forEachIndexed { i, why -> resultsMap["Not quantified ${i + 1}"] = why }
+                }
                 val safetyChecks = res.safetyChecks.map {
                     GenericSafetyCheck(it.name, it.value, it.limit, it.unit, it.isSafe, direction = it.direction)
                 }
@@ -204,7 +212,7 @@ class StrapFootingViewModel @Inject constructor(
                             topBarsMm = listOf(res.strapTopReinforcement.diameter),
                             concreteBelowTopBarMm = res.strapBeamDepth - res.coverMm - res.strapTopReinforcement.diameter
                         )
-                    ) else emptyList(),
+                    ) else emptyList()) + res.unquantified,
                     bbsEntries = runCatching {
                         com.civileg.app.domain.calculations.utils.BbsGenerator.generateStrapFootingBbs("SF1", res, lastDistanceMm)
                     }.getOrDefault(emptyList()),
