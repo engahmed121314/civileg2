@@ -793,10 +793,13 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
     var expandedCategory by remember { mutableStateOf(false) }
     var expandedSection by remember { mutableStateOf(false) }
 
-    var axialLoad by rememberSaveable { mutableStateOf("500") }
-    var moment by rememberSaveable { mutableStateOf("100") }
-    var shear by rememberSaveable { mutableStateOf("50") }
-    var length by rememberSaveable { mutableStateOf("3") }
+    // Nothing here starts with a value. A prefilled demand is not a placeholder, it is an
+    // invented load that the sheet then reports as if the engineer had chosen it.
+    var axialLoad by rememberSaveable { mutableStateOf("") }
+    var moment by rememberSaveable { mutableStateOf("") }
+    var shear by rememberSaveable { mutableStateOf("") }
+    var length by rememberSaveable { mutableStateOf("") }
+    var unbracedLength by rememberSaveable { mutableStateOf("") }
     var selectedMemberType by rememberSaveable { mutableStateOf(SteelMemberType.COLUMN) }
     var selectedCode by rememberSaveable { mutableStateOf(defaultDesignCode()) }
 
@@ -1031,14 +1034,16 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
                             fontSize = AppFontSize.Medium,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
-                        ProfessionalSteelDrawing(
+                        val drawingLengthM = length.trim().toDoubleOrNull()?.takeIf { it > 0.0 }
+                        // No length typed means no length to draw: 3 m was an invented default here.
+                        if (drawingLengthM != null) ProfessionalSteelDrawing(
                             sectionName = section.sectionName,
                             sectionType = section.displayName,
                             depth = section.depth,
                             flangeWidth = section.width,
                             webThickness = section.webThickness,
                             flangeThickness = section.flangeThickness,
-                            memberLength = (length.toDoubleOrNull() ?: 3.0) * 1000.0,
+                            memberLength = drawingLengthM * 1000.0,
                             radius = section.rootRadius,
                             area = section.area,
                             ix = section.ix,
@@ -1067,6 +1072,18 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
                         SteelInputField(shear, stringResource(R.string.steel_shear_vu_kn), { shear = it }, Modifier.weight(1f))
                         SteelInputField(length, stringResource(R.string.steel_length_m_label), { length = it }, Modifier.weight(1f))
                     }
+                    // Lb is a separate input. One field used to feed both lengths, so the engine's
+                    // Lb = 0 (continuously braced) branch could never be reached from this screen.
+                    // Typing 0 here is a choice; an empty field is not.
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SteelInputField(
+                            unbracedLength,
+                            stringResource(R.string.steel_unbraced_length_m_label),
+                            { unbracedLength = it },
+                            Modifier.weight(1f)
+                        )
+                        Spacer(Modifier.weight(1f))
+                    }
                     
                     AppText(stringResource(R.string.steel_member_type_label), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Medium)
                     FlowRow(modifier = Modifier.fillMaxWidth()) {
@@ -1084,8 +1101,16 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
         }
 
         item {
-            val sectionInputsValid = listOf(axialLoad, moment, shear, length).all { it.trim().toDoubleOrNull() != null } &&
-                (length.trim().toDoubleOrNull() ?: 0.0) > 0.0
+            val puValue = axialLoad.trim().toDoubleOrNull()
+            val muValue = moment.trim().toDoubleOrNull()
+            val vuValue = shear.trim().toDoubleOrNull()
+            val lbValue = length.trim().toDoubleOrNull()
+            val lbUnbracedValue = unbracedLength.trim().toDoubleOrNull()
+            // Every field is required, including Lb. Lb = 0 is allowed and means continuously
+            // braced, which is how the engine already reads it.
+            val sectionInputsValid = puValue != null && muValue != null && vuValue != null &&
+                lbValue != null && lbValue > 0.0 &&
+                lbUnbracedValue != null && lbUnbracedValue >= 0.0
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!sectionInputsValid) {
                     AppText(
@@ -1099,20 +1124,18 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
                         label = stringResource(R.string.steel_analyze_section),
                         onClick = {
                             val sec = selectedSection
-                            val pu = axialLoad.trim().toDoubleOrNull()
-                            val mu = moment.trim().toDoubleOrNull()
-                            val vu = shear.trim().toDoubleOrNull()
-                            val lb = length.trim().toDoubleOrNull()
-                            if (sec != null && pu != null && mu != null && vu != null && lb != null) {
+                            if (sec != null && puValue != null && muValue != null && vuValue != null &&
+                                lbValue != null && lbUnbracedValue != null
+                            ) {
                                 viewModel.calculateSteelMember(
                                     section = sec,
                                     memberType = selectedMemberType,
                                     inputs = SteelInputs(
-                                        axialLoad = pu,
-                                        moment = mu,
-                                        shear = vu,
-                                        unbracedLength = lb * 1000.0,
-                                        length = lb * 1000.0,
+                                        axialLoad = puValue,
+                                        moment = muValue,
+                                        shear = vuValue,
+                                        unbracedLength = lbUnbracedValue * 1000.0,
+                                        length = lbValue * 1000.0,
                                         grade = selectedGrade
                                     ),
                                     code = selectedCode

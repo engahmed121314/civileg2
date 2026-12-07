@@ -1905,6 +1905,7 @@
     <string name="steel_moment_mu_knm">Moment Mu (kN.m)</string>
     <string name="steel_shear_vu_kn">Shear Vu (kN)</string>
     <string name="steel_length_m_label">Length (m)</string>
+    <string name="steel_unbraced_length_m_label">Unbraced Lb (m)</string>
     <string name="steel_dl_knm2">D.L (kN/m²)</string>
     <string name="steel_ll_knm2">L.L (kN/m²)</string>
     <string name="steel_wind_kmh">Wind (km/h)</string>
