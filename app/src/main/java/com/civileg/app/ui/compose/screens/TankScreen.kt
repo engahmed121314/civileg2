@@ -434,11 +434,26 @@ fun TankScreen(
                         Column(modifier = Modifier.padding(16.dp)) {
                             ResultRow(stringResource(R.string.tank_wall_thickness), "${res.wallThickness.toInt()} mm")
                             ResultRow(stringResource(R.string.tank_base_thickness), "${res.baseThickness.toInt()} mm")
+                            if (res.coverMm > 0.0) ResultRow(stringResource(R.string.tank_cover), "${res.coverMm.toInt()} mm")
                             ResultRow(stringResource(R.string.tank_max_water_pressure), "${"%.1f".format(res.waterPressure)} kN/m²")
                             ResultRow(stringResource(R.string.tank_wall_reinforcement), res.wallReinforcement.barString)
                             ResultRow("Wall horizontal / أفقي", res.wallHorizontalBar.barString)
                             ResultRow(stringResource(R.string.lbl_concrete_volume), "${"%.3f".format(res.concreteVolume)} m³")
                             ResultRow(stringResource(R.string.lbl_steel_indicative), "${"%.1f".format(res.steelWeight)} kg")
+                        }
+                        // The cover's condition sits next to the number, not in a code note nothing renders: the ECP value is
+                        // Table 21-2's water-contact cover, which assumes water without a high chloride concentration, and
+                        // the ACI/SBC value is the engine's own constant because no located clause sets a liquid-face cover
+                        // for them.
+                        if (res.coverMm > 0.0) {
+                            AppText(
+                                stringResource(
+                                    if (res.code == DesignCode.SBC || res.code == DesignCode.ACI) R.string.tank_cover_app_value
+                                    else R.string.tank_cover_fresh_water_only
+                                ),
+                                fontSize = AppFontSize.Tiny,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                 }

@@ -1650,6 +1650,9 @@
     <string name="tank_location_elevated">Elevated Tank</string>
     <string name="tank_location_underground">Underground Tank</string>
     <string name="tank_underground_water_only">Underground adds the buoyancy check only: lateral earth pressure and groundwater are not modelled, and the walls and base are designed for the water load.</string>
+    <string name="tank_cover">Cover</string>
+    <string name="tank_cover_fresh_water_only">Fresh water only: this is Table 21-2's durability cover for concrete in contact with water, and that row assumes water without a high chloride concentration. With high chlorides, Tables 22-2 and 24-2 govern and the cover is larger; this page does not ask for the water chemistry.</string>
+    <string name="tank_cover_app_value">An app value, not a code minimum: no located clause sets a liquid-face cover for a tank under this code, so the engine designs on its own constant.</string>
     <string name="tank_section_shape">Shape</string>
     <string name="tank_shape_rectangular">Rectangular</string>
     <string name="tank_shape_circular">Circular</string>

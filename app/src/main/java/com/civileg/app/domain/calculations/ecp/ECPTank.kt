@@ -216,6 +216,13 @@ class ECPTank : TankDesign {
         recommendations.add("استخدام SBR أو Water-stop في المفاصل الإنشائية")
         recommendations.add("الغطاء ${tankCover(fcu).toInt()}mm: يحكمه جدول 21-2 (خرسانة ملامسة للماء) وهو أكبر من غطاء التحكم في الشروخ (جدول 4-13، القسم 3). تطبيق ${tankCover(fcu).toInt()}mm على كل الأوجه قرار من التطبيق (محافظ) لأن النص قُرئ على أنه يخص وجه الماء فقط. القيمة لخزانات المياه العذبة من القسم 3 فقط")
         codeNotes.add("Cover ${tankCover(fcu).toInt()} mm: governed by Table 21-2 (concrete in contact with water), which exceeds the crack-control cover (Table 4-13, Section 3). ${tankCover(fcu).toInt()} mm on every face is an app decision (conservative): the print was read as applying to the water-side face only. The value covers fresh-water Section 3 tanks only.")
+        // The cover carries a condition the page cannot ask about: Table 21-2's water-contact row assumes water without a
+        // high chloride concentration, and high chlorides send the cover to Tables 22-2 and 24-2. Warnings are what reaches
+        // the PDF and the sheet, so the condition travels with the number instead of staying in a code note nobody renders.
+        warnList += Warn(
+            "الغطاء مشروط: صف الماء في الجدول 21-2 يفترض ماءً بلا تركيزات كلوريد عالية؛ ومع التركيزات العالية يحكم الجدولان 22-2 و24-2 والغطاء أكبر. الصفحة لا تسأل عن كيمياء الماء",
+            "The cover is conditional: Table 21-2's water-contact row assumes water without a high chloride concentration; with high chlorides Tables 22-2 and 24-2 govern and the cover is larger. This page does not ask for the water chemistry"
+        )
         recommendations.add("معالجة بمياه نظيفة لمدة 7 أيام على الأقل")
         recommendations.add("اختبار التسريب قبل الردم (للخزانات تحت الأرض)")
         if (isUnderground) recommendations.add("توفير طبقة ردم نظيفة حول الخزان")
