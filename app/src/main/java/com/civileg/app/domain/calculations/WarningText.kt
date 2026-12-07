@@ -35,14 +35,15 @@ data class Warn(
 )
 
 /**
- * A warning with an Arabic original: [ar] is the display text on every locale, [en] is the export twin.
+ * A warning with an Arabic original: the display text is [fsT] of the pair, so it follows the app language
+ * like every label around it, and [en] stays the English twin for the export.
  *
- * The display side is the Arabic original itself, not [fsT] of the pair. The app's text is Arabic, and a
- * warning whose language followed the device would change what the screen shows and what a test reads out
- * of the result for the same inputs. The English side exists only so an export can print it.
+ * One rule, the same one [warnFmt] already used: the device picks the language of the page, the export is
+ * always English. On an Arabic device nothing visible changes; on an English device a warning stops being
+ * Arabic in the middle of English labels.
  */
 internal fun warn(list: MutableList<Warn>, ar: String, en: String, basis: String? = null) {
-    list += Warn(ar, en, basis)
+    list += Warn(fsT(ar, en), en, basis)
 }
 
 /** A formatted warning: the same arguments fill the Arabic (screen) and English (export) templates. */

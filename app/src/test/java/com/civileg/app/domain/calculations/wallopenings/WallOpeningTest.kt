@@ -90,7 +90,7 @@ class WallOpeningTest {
         assertEquals(WallOpeningDesign.Status.NOT_ASSESSED, res.status)
         assertFalse(res.isSafe)
         assertTrue("a strut-and-tie warning must be shown",
-            res.warnings.any { it.contains("الضغط والشد") })
+            res.warningsEn.orEmpty().any { it.contains("strut-and-tie") })
     }
 
     // Without an explicit confirmation that the load is factored and includes self-weight,
@@ -102,7 +102,7 @@ class WallOpeningTest {
         assertEquals(WallOpeningDesign.Status.NOT_ASSESSED, res.status)
         assertFalse(res.isSafe)
         assertEquals(2, res.headerBeamReinforcement.numberOfBars) // design rows still computed
-        assertTrue(res.warnings.any { it.contains("الوزن الذاتي") })
+        assertTrue(res.warningsEn.orEmpty().any { it.contains("self-weight") })
     }
 
     // A real failing check outranks the incomplete label: overloaded shallow lintel.
