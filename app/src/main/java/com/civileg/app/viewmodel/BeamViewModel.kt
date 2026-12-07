@@ -363,8 +363,16 @@ class BeamViewModel @Inject constructor(
                         com.civileg.app.domain.calculations.beam.BeamBentUpBars.Status.DESIGNED -> {
                             resultsMap["Bent-up bars (mark 4)"] = "${bu.bentBars.size} x \u00D8${bu.barDiaMm.toInt()} at ${bu.angleDeg.toInt()} deg; mid-depth crossing " +
                                 bu.bentBars.joinToString(", ") { "%.0f".format(java.util.Locale.US, it.midDepthMm) } + " mm from the support axis"
-                            resultsMap["Bent-up bars: shear carried (each support)"] = "${"%.1f".format(java.util.Locale.US, bu.shearKn)} kN" +
+                            val bentEnds = when (bu.ends) {
+                                com.civileg.app.domain.calculations.beam.BeamBentUpBars.BentEnds.BOTH -> "each end"
+                                com.civileg.app.domain.calculations.beam.BeamBentUpBars.BentEnds.FIXED_ONLY -> "the fixed end"
+                                com.civileg.app.domain.calculations.beam.BeamBentUpBars.BentEnds.NONE -> "no end"
+                            }
+                            resultsMap["Bent-up bars: shear carried ($bentEnds)"] = "${"%.1f".format(java.util.Locale.US, bu.shearKn)} kN" +
                                 (if (bu.capGoverned) " (code ceiling governs)" else "") + "; ${bu.formula}"
+                            resultsMap["Bent-up bars: basis"] = "a detailing choice of this app, not a code requirement (the code asks for shear " +
+                                "reinforcement, which the stirrups provide); positions and the shear value from ${bu.reference}; which end takes " +
+                                "the bend is the app's choice"
                             resultsMap["Bent-up bars: anchorage past the support axis"] = "${Math.ceil(bu.anchorageBeyondAxisMm).toInt()} mm still needed (Ld ${"%.0f".format(java.util.Locale.US, bu.anchorageRequiredMm)} mm)"
                             resultsMap["Bent-up bars: stirrups"] = "not reduced for the bent bars; 45 deg is a choice of this app, positions follow ${bu.reference}"
                         }
