@@ -128,6 +128,19 @@ class WallOpeningTest {
         assertFalse(res.isSafe)
     }
 
+    // Table 4-13 footnote: cover may not be less than the largest bar used. The first trial is stirrup 8,
+    // bar 12, and the wall mesh is phi10, so the largest bar here is 12 mm.
+    @Test(expected = IllegalArgumentException::class)
+    fun ecpCoverBelowLargestBarIsRefused() {
+        ECPWallOpening().design(baseInputs.copy(coverMm = 10.0))
+    }
+
+    @Test
+    fun ecpCoverEqualToLargestBarIsAccepted() {
+        val res = ECPWallOpening().design(baseInputs.copy(coverMm = 12.0))
+        assertEquals("DEEP", res.lintel!!.mode)
+    }
+
     // The ACI/SBC lanes are now sourced implementations (ACI 318M-14 / SBC 304-CR-18,
     // every row cited to a printed page). The default test geometry is a deep beam for
     // them (clear span 1000 mm <= 4h), so the verdict is NOT_ASSESSED via the

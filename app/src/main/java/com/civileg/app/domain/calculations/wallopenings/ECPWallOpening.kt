@@ -28,7 +28,7 @@ import kotlin.math.sqrt
  *    تصميم افتراضية في الكود، لذلك تكون النتيجة NOT_ASSESSED (وليست فشلاً).
  *  - الكمرات العميقة Le/d <= 1.25: Eq.(6-28), (6-29a), (6-30a)، Eq.(4-56) إلى 4-42
  *  - الحد الأدنى لتسليح الحوائط: جدول 6-14 والبند 6-5-2-2
- *  - الغطاء الخرساني: جدول (2-21)
+ *  - الغطاء الخرساني: قيمة يدخلها المستخدم، ولا يُفحص منها إلا ألا تقل عن قطر أكبر سيخ (حاشية جدول 4-13)؛ الحد الأدنى حسب قسم التعرض في جدول 4-13، ومتطلبات الكربنة في جدول 2-21
  *
  * فحص الإجهاد حول الفتحة (معاملات 0.45 fcu و1.5) حُذف لعدم وجود مصدر كودي له.
  * صفوف "العتبة السفلية" و"تسليح حول الفتحة" حُذفت للسبب نفسه (تظهر صفرية).
@@ -138,7 +138,7 @@ class ECPWallOpening : WallOpeningDesign {
         // جدول 6-14: الصفحة لا تحدد حالة إجهاد الحائط، فتُؤخذ النسبة الحاكمة — صف القطاع المعرض
         // بأكمله لإجهادات شد: 0.80% للصلب العادي و0.45% للصلب عالي المقاومة (إجمالي الوجهين).
         val rhoV = if (fy < 350.0) 0.0080 else 0.0045
-        val rhoH0 = if (fy < 350.0) 0.0030 else 0.0025    // جدول 6-14
+        val rhoH0 = if (fy < 350.0) 0.0030 else 0.0025    // بند 6-5-2-2-2 (التسليح الأفقي)
 
         // ───────── اختيار قطر الكانات وقطر التسليح السفلي ─────────
         // الأولوية: مقطع قابل للتصميم وناجح وعملي، ثم قابل وناجح، ثم نطاق وسطي
@@ -173,7 +173,7 @@ class ECPWallOpening : WallOpeningDesign {
         val ratio = if (d > 0.0) le / d else Double.POSITIVE_INFINITY
         val mode = tr.mode
 
-        // ───────── شبكة الحائط (جدول 6-14) ─────────
+        // ───────── شبكة الحائط (جدول 6-14 للرأسي، بند 6-5-2-2-2 للأفقي) ─────────
         val vDia = 10.0                                    // >= 10 مم
         val asVFace = rhoV * t * 1000.0 / 2.0              // مم²/م لكل وجه
         val vSpacing = min(250.0, floorTo5(area(vDia) * 1000.0 / asVFace))
@@ -182,7 +182,14 @@ class ECPWallOpening : WallOpeningDesign {
         val hDia = max(8.0, 0.25 * vDia)                   //
         val asHFace = rhoH * t * 1000.0 / 2.0
         val hSpacing = min(min(15.0 * vDia, 200.0), floorTo5(area(hDia) * 1000.0 / asHFace))
-        steps.add("شبكة الحائط (جدول 6-14، الصف الحاكم: القطاع المعرض بأكمله لإجهادات شد): رأسي ${fmt1(rhoV * 100)}% = ${fmt(asVFace)} مم²/م لكل وجه → Φ${vDia.toInt()}@${fmt(vSpacing)}، أفقي ${fmt1(rhoH * 100)}% = ${fmt(asHFace)} مم²/م لكل وجه → Φ${hDia.toInt()}@${fmt(hSpacing)}")
+        // ECP 203-2025 Table 4-13 footnote: the cover may never be less than the largest bar used.
+        // Only this floor is checked. The minimum by exposure class needs an exposure input the page does not have.
+        val largestBar = max(max(vDia, hDia), if (mode == "DEEP" || mode == "BEAM") max(tr.barDia, tr.stirrupDia) else 0.0)
+        InputGuard.require(
+            cover >= largestBar,
+            "ECP 203-2025 Table 4-13 footnote: the cover may not be less than the largest bar used. Cover ${fmt(cover)} mm is less than the largest bar in the section, ${largestBar.toInt()} mm / الغطاء الخرساني لا يقل عن قطر أكبر سيخ مستعمل (جدول 4-13، الحاشية): الغطاء المدخل ${fmt(cover)} مم أقل من ${largestBar.toInt()} مم"
+        )
+        steps.add("شبكة الحائط (جدول 6-14 للرأسي، الصف الحاكم: القطاع المعرض بأكمله لإجهادات شد؛ وبند 6-5-2-2-2 للأفقي): رأسي ${fmt1(rhoV * 100)}% = ${fmt(asVFace)} مم²/م لكل وجه → Φ${vDia.toInt()}@${fmt(vSpacing)}، أفقي ${fmt1(rhoH * 100)}% = ${fmt(asHFace)} مم²/م لكل وجه → Φ${hDia.toInt()}@${fmt(hSpacing)}")
 
         // ───────── الحكم الوحيد للصفحة ─────────
         var util = 0.0
@@ -226,7 +233,7 @@ class ECPWallOpening : WallOpeningDesign {
 
         codeNotes.add("ECP 203-2025: تصميم العتب فوق الفتحة بالانحناء والقص على البحر الفعال (بند 6-3-1-2)، وتسليح الحائط الأدنى (جدول 6-14)")
         codeNotes.add("الحمل المدخل يُعامل كحمل خطي نهائي شاملاً الوزن الذاتي، ويُشترط تأكيد ذلك صراحة قبل الحكم بالأمان")
-        codeNotes.add("الغطاء ${fmt(cover)} مم من جدول (2-21). عدد/قطر الأسياخ الأسفل (حتى ${MAX_BARS_ONE_LAYER} أسياخ بصف واحد، كانات لا تقل عن 100 مم) اختيار تفصيلي وليس شرطاً كودياً")
+        codeNotes.add("الغطاء ${fmt(cover)} مم قيمة أدخلها المستخدم، ولا يفحص التطبيق منها إلا ألا تقل عن قطر أكبر سيخ مستعمل (حاشية جدول 4-13)؛ الحد الأدنى حسب قسم التعرض في جدول 4-13، ومتطلبات الكربنة في جدول 2-21. عدد/قطر الأسياخ الأسفل (حتى ${MAX_BARS_ONE_LAYER} أسياخ بصف واحد، كانات لا تقل عن 100 مم) اختيار تفصيلي وليس شرطاً كودياً")
 
         val designed = mode == "DEEP" || mode == "BEAM"
         val lintelRes = if (designed) tr.bars else EMPTY
