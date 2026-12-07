@@ -233,7 +233,10 @@ data class AdvancedSlabResult(
     val punchingOutsideDropCheck: PunchingShearCheckResult? = null,
     /** True when [concreteVolume] and [formworkArea] are per metre of width: a strip page whose inputs are a span
      *  and a section, with no panel width entered. Every label must then say "/m of width". */
-    val perMetreOfWidth: Boolean = false
+    val perMetreOfWidth: Boolean = false,
+    /** The seismic case this result could not be computed for, naming the clause (SBC 304-CR-18 18.12.9, 18.12.7.2).
+     *  NULL when 18.12 does not reach this slab, or when the seismic case was not asked for. */
+    val seismicRefusal: String? = null
 ) : Parcelable
 
 @Parcelize

@@ -89,6 +89,7 @@ import com.civileg.app.domain.calculations.ColumnPlacement
 import com.civileg.app.domain.calculations.ColumnPosition
 import com.civileg.app.domain.entities.ConnectedSlabType
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.domain.calculations.sbc.SeismicDesignCategory
 import com.civileg.app.domain.entities.AdvancedSlabResult
 import com.civileg.app.domain.entities.EdgeCondition
 import com.civileg.app.domain.entities.PrestressType
@@ -200,6 +201,11 @@ private class AdvancedFormState {
     var slEdge by mutableStateOf(EdgeCondition.SIMPLY_SUPPORTED)
     var slDropPanel by mutableStateOf(false)
     var slColCapital by mutableStateOf(false)
+    // SBC 304-CR-18 18.12.1.1: the category and the seismic-force-resisting question decide whether the
+    // diaphragm provisions reach this slab. Both start unset - the page reports an unset input rather than
+    // choosing a category for the engineer.
+    var slSdc by mutableStateOf<SeismicDesignCategory?>(null)
+    var slSfrs by mutableStateOf<Boolean?>(null)
     var slTendon by mutableStateOf(TendonType.BONDED)
     var slPrestressForce by mutableStateOf("1000")
     var slEccentricity by mutableStateOf("50")
@@ -345,7 +351,9 @@ private fun AdvancedFormState.slabSignature(): String {
     return if (slabCode == DesignCode.ECP) {
         inputSignature(base, slSustainedLive, slCompSteel, slCompSteelDepth, slHorizon, slAttached, slFinishesAt)
     } else if (slabCode == DesignCode.SBC) {
-        inputSignature(base, slHotDeflection)
+        // The two seismic answers change the result (a seismic case carries a refusal instead of a verdict),
+        // so they take part in the signature; an unset answer is a value of its own.
+        inputSignature(base, slHotDeflection, slSdc?.name ?: "sdc-unset", slSfrs?.toString() ?: "sfrs-unset")
     } else base
 }
 
@@ -645,7 +653,9 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
                 DesignCode.SBC -> if (form.slabKind == SlabKind.CANTILEVER) {
                     val c = type as SlabType.OneWay
                     SBCAdvancedSlab().designCantileverKind(c.thickness, c.span, form.slSpan2.num("back span"), c.width, fcu, fy, dead, live, form.slabCombo)
-                } else SBCAdvancedSlab().designSlab(type, fcu, fy, dead, live, null, form.slabCombo, hotClimateDeflectionFactor = form.slHotDeflection.num("hot-climate deflection multiplier"))
+                } else SBCAdvancedSlab().designSlab(type, fcu, fy, dead, live, null, form.slabCombo,
+                    hotClimateDeflectionFactor = form.slHotDeflection.num("hot-climate deflection multiplier"),
+                    seismicDesignCategory = form.slSdc, isSfrsDiaphragm = form.slSfrs)
                 DesignCode.ACI -> ACIAdvancedSlab().designSlab(type, fcu, fy, dead, live, null, form.slabCombo)
             }
         }.onSuccess {
@@ -1601,12 +1611,37 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
             onSelected = { form.slabKind = it }
         )
     }
-    if (form.slabCode == DesignCode.SBC) {
-        // SBC 304-CR-2018 18.12 governs a slab acting as a diaphragm in SDC D, E or F, and this page has
-        // no seismic design category input. The line names the clause and what would switch it on.
+    if (form.slabCode == DesignCode.SBC && form.slabKind == SlabKind.FLAT_PLATE) {
+        // SBC 304-CR-18 18.12.1.1: the category decides whether the section reaches this slab, and the
+        // seismic-force-resisting question decides whether it is a diaphragm at all. Neither is defaulted - a
+        // default would be scope the app chose on the engineer's behalf.
+        item {
+            SectionTitle("Seismic case", "الحالة الزلزالية")
+            Spacer(Modifier.height(6.dp))
+            CodeChips(
+                options = SeismicDesignCategory.entries,
+                selected = form.slSdc,
+                label = { "SDC " + it.label },
+                onSelected = { form.slSdc = it }
+            )
+            Spacer(Modifier.height(6.dp))
+            CodeChips(
+                options = listOf(true, false),
+                selected = form.slSfrs,
+                label = {
+                    if (it) "Part of the seismic-force-resisting system / جزء من نظام مقاومة القوى الزلزالية"
+                    else "Not part of the seismic-force-resisting system / ليس جزءاً من نظام مقاومة القوى الزلزالية"
+                },
+                onSelected = { form.slSfrs = it }
+            )
+        }
+    }
+    // The refusal comes from the result, not from a second copy of the rule in the page: the engine decides
+    // whether 18.12 reaches this slab and what is missing, and this prints what it decided.
+    result?.seismicRefusal?.let { refusal ->
         item {
             Card(shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
-                AppTextBlock("\u2066SBC 304-CR-2018 18.12 applies to a slab acting as a diaphragm in seismic design category D, E or F. This page does not compute the seismic design category, so the diaphragm provisions are not applied to this result. / \u2067يطبق البند 18.12 من SBC 304-CR-2018 على البلاطة التي تعمل كحجاب في فئة التصميم الزلزالي D أو E أو F. هذه الصفحة لا تحسب فئة التصميم الزلزالي، ولذلك لا تطبق اشتراطات الحجاب على هذه النتيجة.\u2069\u2069",
+                AppTextBlock(refusal,
                     modifier = Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall)
             }
         }
@@ -1947,7 +1982,7 @@ private fun SectionTitle(english: String, arabic: String) {
 @Composable
 private fun <T> CodeChips(
     options: List<T>,
-    selected: T,
+    selected: T?,
     label: (T) -> String,
     onSelected: (T) -> Unit
 ) {
