@@ -21,7 +21,7 @@ import kotlin.math.min
  *    deflection (24.2) are NOT ASSESSED and the verdict stays incomplete.
  */
 internal object SBCPrecastSlab {
-    fun design(slab: SlabType.Precast, fc: Double, fy: Double, dead: Double, live: Double, combo: LoadCombination, cover: Double, specialInspection: Boolean = false): AdvancedSlabResult {
+    fun design(slab: SlabType.Precast, fc: Double, fy: Double, dead: Double, live: Double, combo: LoadCombination, cover: Double): AdvancedSlabResult {
         InputGuard.positive("f'c", fc)
         InputGuard.positive("fy", fy)
         InputGuard.positive("thickness", slab.thickness)
@@ -34,7 +34,7 @@ internal object SBCPrecastSlab {
         val h = slab.thickness
         val span = slab.length                     // m, the plank spans its length between bearings
         val lMm = span * 1000.0
-        val ld = SBCSlabCommon.loads(dead, live, combo, specialInspection)
+        val ld = SBCSlabCommon.loads(dead, live, combo)
         val wu = ld.wu
 
         val failures = mutableListOf<Warn>()

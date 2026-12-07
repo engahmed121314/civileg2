@@ -22,7 +22,7 @@ import kotlin.math.min
  * Deflection stays NOT ASSESSED (24.2 not implemented) and the Table 7.3.1.1 minimum thickness is reported, not accepted.
  */
 internal object SBCSolidSlabKind {
-    fun design(slab: SlabType.Solid, fc: Double, fy: Double, dead: Double, live: Double, combo: LoadCombination, cover: Double, specialInspection: Boolean = false): AdvancedSlabResult {
+    fun design(slab: SlabType.Solid, fc: Double, fy: Double, dead: Double, live: Double, combo: LoadCombination, cover: Double): AdvancedSlabResult {
         InputGuard.positive("f'c", fc)
         InputGuard.positive("fy", fy)
         InputGuard.positive("thickness", slab.thickness)
@@ -35,7 +35,7 @@ internal object SBCSolidSlabKind {
         val lx = min(slab.shortSpan, slab.longSpan)
         val ly = max(slab.shortSpan, slab.longSpan)
         val lxMm = lx * 1000.0
-        val ld = SBCSlabCommon.loads(dead, live, combo, specialInspection)
+        val ld = SBCSlabCommon.loads(dead, live, combo)
         val wu = ld.wu
         val mu = wu * lx * lx / 8.0
         val vu = wu * lx / 2.0
