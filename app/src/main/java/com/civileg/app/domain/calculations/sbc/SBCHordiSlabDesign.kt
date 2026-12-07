@@ -237,14 +237,19 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         // ══════════════════════════════════════════════════════════════════
         // Vc = 0.17*lambda*sqrt(f'c)*bw*d: clause 22.5.6.1 with Nu = 0 (the no-axial Vc is not given in
         // 22.5.5.1, which gives only the upper limit), sqrt(f'c) <= 8.3 MPa per 22.5.3.1, lambda = 1.0 (normal
-        // weight, 19.2.4), x1.1 for joist construction per 9.8.1.5, phi 0.75 per Table 21.2.1(b).
+        // weight, 19.2.4), x1.1 for joist construction per 9.8.1.5 only where the 9.8.1.2 to 9.8.1.4 limits hold,
+        // phi 0.75 per Table 21.2.1(b).
         // 22.5.3.2 lifts the 8.3 MPa cap for a member having minimum web reinforcement to 9.6.3.3 or 9.6.4.2
         // (for joists the second is the torsional minimum, the same two terms). This page designs no web
         // reinforcement - the shear warning below says so - so it does not know Av provided and cannot show that
         // a joist qualifies. The cap is therefore applied to every joist, which is the conservative reading, not
         // a general one; using the exemption here would need a provided stirrup spacing input first.
         val vcRaw = SHEAR_COEFF * min(sqrt(fc), MAX_SQRT_FC) * b * d / 1000.0 // kN
-        val Vc = vcRaw * JOIST_SHEAR_FACTOR
+        // 9.8.1.5 is an allowance for the joist construction that 9.8.1 defines, so it is taken only where the
+        // 9.8.1.2, 9.8.1.3 and 9.8.1.4 limits hold; 9.8.1.8 sends a section outside them to slab-and-beam design,
+        // where the 1.1 does not reach. The advanced rib page applies the same factor under the same gate.
+        val joistFactor = if (isGeometrySafe) JOIST_SHEAR_FACTOR else 1.0
+        val Vc = vcRaw * joistFactor
         val phiVc = PHI_SHEAR * Vc
         val isShearSafe = designShear <= phiVc
         if (!isShearSafe) {
@@ -287,7 +292,7 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         codeNotes.add("Main: ${numBars}Ø${barDiameter.toInt()} (${String.format("%.0f", asProvided)} mm²)")
         codeNotes.add("Topping: Ø${toppingBarDia.toInt()} @ ${toppingSpacing.toInt()}mm mesh (Table 24.4.3.2 ratio ${"%.4f".format(sTempRatio)} of gross area; cap min(4h, 300) per 24.4.3.3)")
         codeNotes.add("ρ = ${String.format("%.4f", rhoFinal)}, ρ_min = ${String.format("%.4f", rhoMin)}, ρ_bal = ${String.format("%.4f", rhoBal)}")
-        codeNotes.add("Shear: Vc = 0.17 λ √f'c bw d = ${String.format("%.1f", vcRaw)} kN (22.5.6.1 with Nu = 0, no-axial Vc is not given in 22.5.5.1; √f'c capped at 8.3 MPa per 22.5.3.1, the 22.5.3.2 minimum web reinforcement exception is not designed on this page), x1.1 (9.8.1.5) = ${String.format("%.1f", Vc)} kN, φ 0.75 (Table 21.2.1), φVc = ${String.format("%.1f", phiVc)} kN vs Vu ${String.format("%.1f", designShear)} kN")
+        codeNotes.add("Shear: Vc = 0.17 λ √f'c bw d = ${String.format("%.1f", vcRaw)} kN (22.5.6.1 with Nu = 0, no-axial Vc is not given in 22.5.5.1; √f'c capped at 8.3 MPa per 22.5.3.1, the 22.5.3.2 minimum web reinforcement exception is not designed on this page), ${if (isGeometrySafe) "x1.1 (9.8.1.5, the 9.8.1.2 to 9.8.1.4 limits hold)" else "x1.0 (9.8.1.5 does not reach a section outside the 9.8.1.2 to 9.8.1.4 limits, 9.8.1.8)"} = ${String.format("%.1f", Vc)} kN, φ 0.75 (Table 21.2.1), φVc = ${String.format("%.1f", phiVc)} kN vs Vu ${String.format("%.1f", designShear)} kN")
         codeNotes.add("Flexure format: strength-reduction φ on the 22.2 stress block (β1 Table 22.2.2.4.3, εcu 0.003 per 22.2.2.1). φMn = ${String.format("%.1f", phiMnFlexure)} kN.m against Mu = ${String.format("%.1f", designMoment)} kN.m")
         codeNotes.add("Cover = ${coverMm.toInt()}mm (caller input; SBC 304-CR-2018 Table 20.6.1.3.1 joist minimum ${COVER_MIN_JOIST.toInt()}mm${if (coverMm < COVER_MIN_JOIST) " — BELOW MINIMUM" else " satisfied"})")
         codeNotes.add("Slab over ribs: designed to the 9.8.3 case (removable forms, or fillers not meeting 9.8.2.1) — no filler-shell credit is taken and the filler type and its strength are not inputs, so the 40 mm allowance of 9.8.2.1.1 for permanent burned clay or concrete tile fillers is not assumed; minimum ${String.format("%.1f", minTopping)} mm, provided ${toppingThickness.toInt()} mm")
@@ -300,7 +305,7 @@ class SBCHordiSlabDesign : HordiSlabDesign {
             if (!toppingOk) add("Slab over the ribs below the SBC 304-CR-2018 §9.8.3.1 minimum")
             if (!ribLayoutOk) add(ribLayout.problem ?: "Bars do not fit the rib width")
             if (!(discriminant > 0)) add("No reinforcement ratio exists for this demand (Rn outside the singly reinforced range)")
-            if (!isShearSafe) add("Shear capacity insufficient, SBC 304-CR-2018 22.5.6.1 with the 9.8.1.5 joist factor")
+            if (!isShearSafe) add("Shear capacity insufficient, SBC 304-CR-2018 22.5.6.1 with the 9.8.1.5 joist factor where the 9.8.1.2 to 9.8.1.4 limits hold")
             if (!isFlexureSafe) add("Flexural capacity insufficient, SBC 304-CR-2018 21.2.2")
             if (rhoFinal > rhoBal * 1.5) add("Reinforcement ratio above 1.5 times the balanced ratio")
             if (serv.evaluated && !serv.safe) add("Deflection deemed-to-satisfy check failed, SBC 304-CR-2018 Table 9.3.1.1")
