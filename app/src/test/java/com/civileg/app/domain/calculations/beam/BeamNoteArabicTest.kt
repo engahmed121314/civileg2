@@ -72,4 +72,43 @@ class BeamNoteArabicTest {
         assertEquals(1, shown.size)
         assertTrue(shown.none { it.contains("not verified") || it.contains("لم يُتحقق") })
     }
+
+    @Test
+    fun `a failed shear-review row keeps its numbers, its clause and its Arabic redesign`() {
+        val ar = BeamNoteArabic.note(
+            "Web steel per unit length: 0.60 mm2/mm; limit 0.40. " +
+                "Increase link area/legs or reduce spacing [4-40]"
+        )!!
+        assertTrue(ar, ar.contains("0.60"))
+        assertTrue(ar, ar.contains("0.40"))
+        assertTrue(ar, ar.contains("[4-40]"))
+        assertTrue(ar, ar.contains("زد مساحة الكانة"))
+    }
+
+    @Test
+    fun `an unresolved item is worded as the app assumption it is, not as a bare warning`() {
+        val ar = BeamNoteArabic.note(
+            "PRELIMINARY: Confirm ordinary nonprestressed gravity beam applicability, " +
+                "no torsion/seismic design requirement"
+        )!!
+        assertTrue(ar, ar.contains("افتراض تطبيقي وليس اشتراطاً من الكود"))
+        assertTrue(ar, !ar.contains("PRELIMINARY"))
+    }
+
+    @Test
+    fun `a line stating what the page does not do is not shown`() {
+        assertNull(
+            BeamNoteArabic.note(
+                "SBC 304-CR-18 18.6.3.2: positive moment strength at the joint face at least half the " +
+                    "negative moment strength. Printed, not checked: the page has no joint-face moments to compare."
+            )
+        )
+    }
+
+    @Test
+    fun `the beam page safety checks are named in Arabic`() {
+        assertEquals("العزم — علوي", BeamNoteArabic.checkName("Flexure - Top"))
+        assertEquals("سعة القص", BeamNoteArabic.checkName("Shear Capacity"))
+        assertEquals("فحص الترخيم", BeamNoteArabic.checkName("Deflection Check"))
+    }
 }
