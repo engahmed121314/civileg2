@@ -231,7 +231,7 @@ class CombinedFootingViewModel @Inject constructor(
                         "Punching Col 1" to if (ecpRes.punchingCol1Safe) "PASS" else "FAIL",
                         "Punching Col 2" to if (ecpRes.punchingCol2Safe) "PASS" else "FAIL",
                         "Concrete Volume" to "${"%.2f".format(ecpRes.concreteVolume)} m³",
-                        "Steel Weight" to "${"%.1f".format(ecpRes.steelWeight)} kg",
+                        "Steel Weight" to "${"%.1f".format(ecpRes.steelWeight)} kg - ${com.civileg.app.domain.calculations.base.CombinedFootingSteelBasis.NOTE}",
                         "Is Safe" to if (ecpRes.isSafe) "YES" else "NO"
                     ) + (if (ecpRes.assessmentIncomplete.isNotEmpty()) mapOf("Not assessed" to ecpRes.assessmentIncomplete.joinToString("; ")) else emptyMap())
                 } else {
