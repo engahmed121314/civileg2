@@ -57,6 +57,8 @@ internal object SBCSlabCommon {
 
     data class Strip(
         val label: String,
+        /** The same label on the Arabic page: a failure line is shown there, so the label has to exist in both. */
+        val labelAr: String,
         val muKnm: Double,
         val bar: Double,
         val spacing: Double,
@@ -66,33 +68,36 @@ internal object SBCSlabCommon {
         val phi: Double,
         val epsT: Double,
         val ok: Boolean,
-        val failure: String?
+        val failure: Warn?
     )
 
     /**
      * One flexural strip per metre: smallest bar of [BARS] whose spacing (rounded down to 25 mm) is at least 100 mm and at most [maxSpacing].
      * The section is checked with [SbcSolidSlab.flexure] (phi from Table 21.2.2, strain >= 0.004 (7.3.3.1), As >= Table 7.6.1.1).
      */
-    fun designStrip(label: String, muKnm: Double, fc: Double, fy: Double, h: Double, cover: Double, maxSpacing: Double): Strip {
-        var lastFailure: String? = null
+    fun designStrip(label: String, labelAr: String, muKnm: Double, fc: Double, fy: Double, h: Double, cover: Double, maxSpacing: Double): Strip {
+        var lastFailure: Warn? = null
         var lastD = h - cover - BARS.first() / 2.0
         for (db in BARS) {
             val fl = SbcSolidSlab.flexure(muKnm, fc, fy, h, cover, db)
             lastD = fl.d
             if (fl.asReq.isNaN() || !fl.ok) {
-                lastFailure = "$label: ${fl.note}"
+                lastFailure = Warn("$labelAr: ${fl.noteAr}", "$label: ${fl.note}")
                 continue
             }
             val area = PI * db * db / 4.0
             val sReq = area * B / fl.asReq
             val s = floor(min(sReq, maxSpacing) / SPACING_STEP) * SPACING_STEP
             if (s < MIN_SPACING) {
-                lastFailure = "$label: no bar up to ${f(BARS.last(), 0)} mm fits at 100 mm spacing or more (As,req ${f(fl.asReq, 0)} mm2/m): increase the thickness"
+                lastFailure = Warn(
+                    "$labelAr: لا يوجد قطر حتى ${f(BARS.last(), 0)} مم بتباعد 100 مم أو أكثر (As,req ${f(fl.asReq, 0)} mm2/m): زِد السمك",
+                    "$label: no bar up to ${f(BARS.last(), 0)} mm fits at 100 mm spacing or more (As,req ${f(fl.asReq, 0)} mm2/m): increase the thickness"
+                )
                 continue
             }
-            return Strip(label, muKnm, db, s, fl.asReq, area * B / s, fl.d, fl.phi, fl.epsT, true, null)
+            return Strip(label, labelAr, muKnm, db, s, fl.asReq, area * B / s, fl.d, fl.phi, fl.epsT, true, null)
         }
-        return Strip(label, muKnm, BARS.first(), 0.0, 0.0, 0.0, lastD, 0.0, 0.0, false, lastFailure ?: "$label: no section found")
+        return Strip(label, labelAr, muKnm, BARS.first(), 0.0, 0.0, 0.0, lastD, 0.0, 0.0, false, lastFailure ?: Warn("$labelAr: لم يوجد مقطع", "$label: no section found"))
     }
 
     /** Distribution bars for [asReq] mm2/m with spacing at most [maxSpacing]. */
@@ -125,15 +130,15 @@ internal object SBCSlabCommon {
     )
 
     /** Builds the SlabDesignResult of the governing strip. [failures] decide isSafe.
-     *  [warnings] is the pair list the page shows and the sheet prints; [failures] are still English on both sides on
-     *  this path - their twin is the flexure core's own note, which is not paired yet.
+     *  [warnings] and [failures] are pair lists: the page shows the Arabic side, the sheet and the PDF print [Warn.en],
+     *  and failedCheckReasons stays English because a verdict reads it by name, not as prose.
      *
      *  There is no missing-input list here any more: every kind that filled one was writing a qualification that
      *  belongs on the warning list, so those lines moved there and the empty field stopped being carried. */
     fun flexureResult(
         main: Strip, phiVc: Double, vu: Double, minThickness: Double,
         serviceabilityAssessed: Boolean, codeAcceptance: Boolean,
-        failures: List<String>, warnings: List<Warn>, notes: List<String>,
+        failures: List<Warn>, warnings: List<Warn>, notes: List<String>,
         secondary: Triple<Double, Double, Double>?, secondaryAs: Double
     ): SlabDesignResult {
         val shearRatio = if (phiVc > 0.0) vu / phiVc else 0.0
@@ -148,8 +153,8 @@ internal object SBCSlabCommon {
             shearCapacity = phiVc,
             isSafe = !failed,
             utilizationRatio = max(shearRatio, steelRatio),
-            warnings = warnings.map { it.display } + failures,
-            warningsEn = warnings.map { it.en } + failures,
+            warnings = warnings.map { it.display } + failures.map { it.display },
+            warningsEn = warnings.map { it.en } + failures.map { it.en },
             codeNotes = notes,
             serviceabilityAssessed = serviceabilityAssessed,
             serviceabilityCodeAcceptance = codeAcceptance,
@@ -157,7 +162,7 @@ internal object SBCSlabCommon {
             secondaryReinforcement = secondaryAs,
             secondaryBarDiameter = secondary?.first ?: 0.0,
             secondaryBarSpacing = secondary?.second ?: 0.0,
-            failedCheckReasons = failures
+            failedCheckReasons = failures.map { it.en }
         )
     }
 

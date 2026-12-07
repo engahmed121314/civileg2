@@ -399,6 +399,9 @@ class CalculatorEngine @Inject constructor(
         val punchingStressAtDrop: Double = 0.0,
         val calculationSteps: @RawValue List<CalculationStep> = emptyList(),
         val warnings: List<String> = emptyList(),
+        /** English twin of [warnings], index-parallel; empty when the branch is not migrated (the sheet then prints
+         *  [warnings]). The DXF sheet is English-only and reads this, never the Arabic display side. */
+        val warningsEn: List<String>? = emptyList(), // null when the row predates the field (a restored design)
         val codeNotes: List<String> = emptyList(),
         /** Machine-readable material qualification carried through the generic
          * result and its persistence. Default FALSE (fail-closed): old saved
@@ -2443,8 +2446,8 @@ class CalculatorEngine @Inject constructor(
                     // SBC 304-CR-2018 gives no coefficient table for a simply supported two-way panel (8.10 direct design needs column-supported continuous panels).
                     // 8.2.1 permits any procedure satisfying equilibrium: the short-direction strips carry the full load (wu lx^2/8), the long direction gets As,min (Table 8.6.1.1).
                     val sb = com.civileg.app.domain.calculations.slab.SbcSolidSlab
-                    mainRes = sb.strip(wu * shortM * shortM / 8.0, wu * shortM / 2.0, fcCyl, fy, ts, shortSpan, slabCover, preferredDiameter.toDouble(), "Short strip")
-                    secondaryRes = sb.strip(0.0, 0.0, fcCyl, fy, ts, longSpan, slabCover, preferredDiameter.toDouble(), "Long strip (minimum steel)")
+                    mainRes = sb.strip(wu * shortM * shortM / 8.0, wu * shortM / 2.0, fcCyl, fy, ts, shortSpan, slabCover, preferredDiameter.toDouble(), "Short strip", "الشريط القصير")
+                    secondaryRes = sb.strip(0.0, 0.0, fcCyl, fy, ts, longSpan, slabCover, preferredDiameter.toDouble(), "Long strip (minimum steel)", "الشريط الطويل (حد أدنى للحديد)")
                     muX = wu * shortM * shortM / 8.0
                     muY = 0.0
                 } else {
@@ -2463,7 +2466,7 @@ class CalculatorEngine @Inject constructor(
                 }
             } else {
                 val mu = wu * shortM * shortM / 8.0
-                mainRes = if (sbcAci) com.civileg.app.domain.calculations.slab.SbcSolidSlab.strip(mu, wu * shortM / 2.0, fcCyl, fy, ts, shortSpan, slabCover, preferredDiameter.toDouble(), "Slab strip")
+                mainRes = if (sbcAci) com.civileg.app.domain.calculations.slab.SbcSolidSlab.strip(mu, wu * shortM / 2.0, fcCyl, fy, ts, shortSpan, slabCover, preferredDiameter.toDouble(), "Slab strip", "شريط البلاطة")
                 else slabEngine.designOneWaySlab(
                     fcu, fy, ts, shortSpan, mu, wu * shortM / 2.0, LoadCombination.DEAD_LIVE
                 )

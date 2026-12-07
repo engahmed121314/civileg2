@@ -44,13 +44,13 @@ class SBCPrecastSlabTest {
     fun topping_isNotCreditedAndSaysWhy() {
         val r = design(slab(topping = 50.0))
         assertTrue(r.flexureResult.warningsEn.orEmpty().any { it.contains("horizontal shear") })
-        assertTrue(r.flexureResult.warnings.orEmpty().any { it.contains("treated as superimposed load only") })
+        assertTrue(r.flexureResult.warningsEn.orEmpty().any { it.contains("treated as superimposed load only") })
     }
 
     @Test
     fun prestressIsNotCredited_andHandlingIsNotAssessed() {
         val r = design(slab(type = PrestressType.POSTTENSIONED))
-        assertTrue(r.flexureResult.warnings.orEmpty().any { it.contains("Prestress is not credited") })
+        assertTrue(r.flexureResult.warningsEn.orEmpty().any { it.contains("Prestress is not credited") })
         assertTrue(r.flexureResult.warningsEn.orEmpty().any { it.contains("Lifting and handling") })
         assertTrue(r.flexureResult.warningsEn.orEmpty().any { it.contains("25.4.8.1") })
     }

@@ -47,11 +47,16 @@ internal object SBCTwoWaySlab {
             val one = SBCOneWaySlab.design(
                 SlabType.OneWay(slab.thickness, lx, ly, edge), fc, fy, dead, live, combo, cover
             )
-            val note = "ly/lx = ${f(ly / lx, 2)} > 2: the panel acts one-way across the short span and was designed as a one-way strip (the long direction carries As,min only)"
+            val noteEn = "ly/lx = ${f(ly / lx, 2)} > 2: the panel acts one-way across the short span and was designed as a one-way strip (the long direction carries As,min only)"
+            val noteAr = "ly/lx = ${f(ly / lx, 2)} > 2: تعمل البلاطة باتجاه واحد على البحر القصير وقد صُممت كشريط باتجاه واحد (الاتجاه الطويل يحمل As,min فقط)"
+            // The note joins the pair list on both sides, so the two projections stay index-parallel and the English sheet
+            // does not fall back to the Arabic side of the list it was appended to.
+            val oneEn = one.warningsEn.orEmpty().takeIf { it.size == one.warnings.size } ?: one.warnings
             return one.copy(
                 slabType = slab,
-                warnings = one.warnings + note,
-                codeNotes = one.codeNotes + note
+                warnings = one.warnings + noteAr,
+                warningsEn = oneEn + noteEn,
+                codeNotes = one.codeNotes + noteEn
             )
         }
 
@@ -79,8 +84,8 @@ internal object SBCTwoWaySlab {
 
         if (simple) {
             val mx = wu * lx * lx / 8.0
-            shortPos = SBCSlabCommon.designStrip("Short strip (positive)", mx, fc, fy, h, cover, maxS)
-            longPos = SBCSlabCommon.designStrip("Long strip (minimum steel)", 0.0, fc, fy, h, cover + shortPos.bar, maxS)
+            shortPos = SBCSlabCommon.designStrip("Short strip (positive)", "الشريط القصير (موجب)", mx, fc, fy, h, cover, maxS)
+            longPos = SBCSlabCommon.designStrip("Long strip (minimum steel)", "الشريط الطويل (حد أدنى)", 0.0, fc, fy, h, cover + shortPos.bar, maxS)
             strips.add(shortPos); strips.add(longPos)
             notes.add("Simply supported panel, 8.2.1: short strip Mx = wu lx^2/8 = ${f(mx, 2)} kN.m/m carries the full load; long direction As,min = ${f(SbcSolidSlab.asMin(fy, h), 0)} mm2/m (Table 8.6.1.1), as on the solid slab page")
         } else {
@@ -88,26 +93,28 @@ internal object SBCTwoWaySlab {
             val mo2 = wu * lx * ly * ly / 8.0
             notes.add("Direct design method 8.10 (edges ${edge.name}): Mo,short = wu ly lx^2/8 = ${f(mo1, 1)} kN.m, Mo,long = wu lx ly^2/8 = ${f(mo2, 1)} kN.m; M- = 0.65 Mo, M+ = 0.35 Mo (8.10.4.2); the 8.10.2 limits (three or more spans, similar spans, uniform load) are the user's assertion")
             notes.add("Strips: no beam stiffness is entered, so the no-beam shares of 8.10.5 apply: column strip 75 % of M-, 60 % of M+, width ${f(wcs, 2)} m (0.25 min(l1,l2) each side); conservative for slabs on beams")
-            shortPos = SBCSlabCommon.designStrip("Short column strip (positive)", 0.60 * 0.35 * mo1 / wcs, fc, fy, h, cover, maxS)
-            shortNeg = SBCSlabCommon.designStrip("Short column strip (support)", 0.75 * 0.65 * mo1 / wcs, fc, fy, h, cover, maxS)
-            shortMidPos = SBCSlabCommon.designStrip("Short middle strip (positive)", 0.40 * 0.35 * mo1 / wmsShort, fc, fy, h, cover, maxS)
-            shortMidNeg = SBCSlabCommon.designStrip("Short middle strip (support)", 0.25 * 0.65 * mo1 / wmsShort, fc, fy, h, cover, maxS)
+            shortPos = SBCSlabCommon.designStrip("Short column strip (positive)", "شريط العمود القصير (موجب)", 0.60 * 0.35 * mo1 / wcs, fc, fy, h, cover, maxS)
+            shortNeg = SBCSlabCommon.designStrip("Short column strip (support)", "شريط العمود القصير (ركيزة)", 0.75 * 0.65 * mo1 / wcs, fc, fy, h, cover, maxS)
+            shortMidPos = SBCSlabCommon.designStrip("Short middle strip (positive)", "الشريط الأوسط القصير (موجب)", 0.40 * 0.35 * mo1 / wmsShort, fc, fy, h, cover, maxS)
+            shortMidNeg = SBCSlabCommon.designStrip("Short middle strip (support)", "الشريط الأوسط القصير (ركيزة)", 0.25 * 0.65 * mo1 / wmsShort, fc, fy, h, cover, maxS)
             val inner = cover + max(shortPos.bar, shortNeg.bar)
-            longPos = SBCSlabCommon.designStrip("Long column strip (positive)", 0.60 * 0.35 * mo2 / wcs, fc, fy, h, inner, maxS)
-            longNeg = SBCSlabCommon.designStrip("Long column strip (support)", 0.75 * 0.65 * mo2 / wcs, fc, fy, h, inner, maxS)
-            longMidPos = SBCSlabCommon.designStrip("Long middle strip (positive)", 0.40 * 0.35 * mo2 / wmsLong, fc, fy, h, inner, maxS)
-            longMidNeg = SBCSlabCommon.designStrip("Long middle strip (support)", 0.25 * 0.65 * mo2 / wmsLong, fc, fy, h, inner, maxS)
+            longPos = SBCSlabCommon.designStrip("Long column strip (positive)", "شريط العمود الطويل (موجب)", 0.60 * 0.35 * mo2 / wcs, fc, fy, h, inner, maxS)
+            longNeg = SBCSlabCommon.designStrip("Long column strip (support)", "شريط العمود الطويل (ركيزة)", 0.75 * 0.65 * mo2 / wcs, fc, fy, h, inner, maxS)
+            longMidPos = SBCSlabCommon.designStrip("Long middle strip (positive)", "الشريط الأوسط الطويل (موجب)", 0.40 * 0.35 * mo2 / wmsLong, fc, fy, h, inner, maxS)
+            longMidNeg = SBCSlabCommon.designStrip("Long middle strip (support)", "الشريط الأوسط الطويل (ركيزة)", 0.25 * 0.65 * mo2 / wmsLong, fc, fy, h, inner, maxS)
             listOfNotNull(shortPos, shortNeg, shortMidPos, shortMidNeg, longPos, longNeg, longMidPos, longMidNeg).forEach { strips.add(it) }
         }
         strips.forEach { notes.add("${it.label}: Mu = ${f(it.muKnm, 2)} kN.m/m, " + (if (it.ok) "Ø${f(it.bar, 0)}@${f(it.spacing, 0)} mm, As,req ${f(it.asReq, 0)} mm2/m, d ${f(it.d, 1)} mm, phi ${f(it.phi, 3)}, strain ${f(it.epsT, 4)}" else "FAILED")) }
 
-        val failures = mutableListOf<String>()
-        strips.filter { !it.ok }.forEach { failures.add(it.failure ?: "${it.label} failed") }
+        val failures = mutableListOf<Warn>()
+        strips.filter { !it.ok }.forEach { failures.add(it.failure ?: Warn("${it.labelAr} لم ينجح", "${it.label} failed")) }
         val dShear = shortPos.d
         val phiVc = SbcSolidSlab.phiVc(fc, dShear)
         val vu = wu * lx / 2.0
         val shearFail = vu > phiVc + 1e-9
-        if (shearFail) failures.add("Shear: Vu ${f(vu)} kN/m exceeds phi Vc ${f(phiVc)} kN/m (22.5.6.1, Table 21.2.1): increase the thickness")
+        if (shearFail) warn(failures,
+            "القص: Vu ${f(vu)} kN/m يتجاوز phi Vc ${f(phiVc)} kN/m (22.5.6.1، جدول 21.2.1): زِد السمك",
+            "Shear: Vu ${f(vu)} kN/m exceeds phi Vc ${f(phiVc)} kN/m (22.5.6.1, Table 21.2.1): increase the thickness")
 
         val warnings = mutableListOf<Warn>()
         SBCSlabCommon.selfWeightWarning(dead, h)?.let { warnings.add(it) }

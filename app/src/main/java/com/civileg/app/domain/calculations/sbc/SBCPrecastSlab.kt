@@ -37,7 +37,7 @@ internal object SBCPrecastSlab {
         val ld = SBCSlabCommon.loads(dead, live, combo)
         val wu = ld.wu
 
-        val failures = mutableListOf<String>()
+        val failures = mutableListOf<Warn>()
         val warnings = mutableListOf<Warn>()
         val notes = mutableListOf<String>()
         notes.add("SBC 304-CR-2018 (ACI 318-14 numbering) precast plank, 1 m strip, span ${f(span, 2)} m, width ${f(slab.width, 2)} m, h = ${f(h, 0)} mm")
@@ -58,8 +58,8 @@ internal object SBCPrecastSlab {
 
         val mu = wu * span * span / 8.0
         val maxSpacing = min(3.0 * h, 450.0)
-        val main = SBCSlabCommon.designStrip("Positive strip", mu, fc, fy, h, cover, maxSpacing)
-        if (!main.ok) failures.add(main.failure ?: "Positive strip: no section found")
+        val main = SBCSlabCommon.designStrip("Positive strip", "الشريط الموجب", mu, fc, fy, h, cover, maxSpacing)
+        if (!main.ok) failures.add(main.failure ?: Warn("الشريط الموجب: لم يوجد مقطع", "Positive strip: no section found"))
         val asMin = SbcSolidSlab.asMin(fy, h)
         val sec = SBCSlabCommon.distribution(asMin, min(4.0 * h, 300.0))
 
@@ -67,7 +67,9 @@ internal object SBCPrecastSlab {
         val phiVc = SbcSolidSlab.phiVc(fc, d)
         val vu = maxOf(wu * span / 2.0 - wu * d / 1000.0, 0.0)
         val shearFail = vu > phiVc
-        if (shearFail) failures.add("Shear: Vu ${f(vu)} kN/m at d from the bearing face exceeds phi Vc ${f(phiVc)} kN/m (22.5.6.1, Table 21.2.1): increase the thickness")
+        if (shearFail) warn(failures,
+            "القص: Vu ${f(vu)} kN/m على مسافة d من وجه الركيزة يتجاوز phi Vc ${f(phiVc)} kN/m (22.5.6.1، جدول 21.2.1): زِد السمك",
+            "Shear: Vu ${f(vu)} kN/m at d from the bearing face exceeds phi Vc ${f(phiVc)} kN/m (22.5.6.1, Table 21.2.1): increase the thickness")
 
         val hMin = SbcSolidSlab.hMinOneWaySimple(lMm, fy)
         val deflection = SBCSlabCommon.deflectionResult(false, h, hMin, "Table 7.3.1.1 minimum h = ${f(hMin, 0)} mm for l = ${f(span, 2)} m, provided ${f(h, 0)} mm")

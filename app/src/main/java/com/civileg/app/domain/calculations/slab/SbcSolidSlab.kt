@@ -1,6 +1,9 @@
 package com.civileg.app.domain.calculations.slab
 
+import com.civileg.app.domain.calculations.Warn
 import com.civileg.app.domain.calculations.ecp.ECPSlab.Exemption
+import com.civileg.app.domain.calculations.warn
+import com.civileg.app.domain.calculations.warnFmt
 import com.civileg.app.domain.entities.SlabDesignResult
 import kotlin.math.max
 import kotlin.math.min
@@ -62,7 +65,8 @@ object SbcSolidSlab {
     /** 22.5.6.1 with Nu = 0 (the 22.5.5.1 equation printed in SBC 304-CR-18 shows only the limit Vu <= phi(Vc + 0.66 sqrt(f'c) b d), lambda = 1 (normal weight), phi = 0.75 (Table 21.2.1 b), kN/m. */
     fun phiVc(fc: Double, d: Double): Double = PHI_SHEAR * 0.17 * sqrt(fc) * B * d / 1000.0
 
-    data class Flexure(val asReq: Double, val d: Double, val epsT: Double, val phi: Double, val ok: Boolean, val note: String)
+    /** [note] is the English text a sheet prints; [noteAr] is the same finding on the Arabic page. */
+    data class Flexure(val asReq: Double, val d: Double, val epsT: Double, val phi: Double, val ok: Boolean, val note: String, val noteAr: String)
 
     /**
      * Rectangular section, Mu in kN.m/m. Ties phi to the net tensile strain (Table 21.2.2, "other" transverse reinforcement column rows c and f), iterating to a fixed point.
@@ -71,7 +75,7 @@ object SbcSolidSlab {
     fun flexure(muKnm: Double, fc: Double, fy: Double, h: Double, cover: Double, db: Double): Flexure {
         val d = h - cover - db / 2.0
         val aMin = asMin(fy, h)
-        if (muKnm <= 0.0) return Flexure(aMin, d, Double.POSITIVE_INFINITY, 0.9, true, "Mu = 0: As,min only")
+        if (muKnm <= 0.0) return Flexure(aMin, d, Double.POSITIVE_INFINITY, 0.9, true, "Mu = 0: As,min only", "Mu = 0: الحد الأدنى للتسليح فقط")
         val b1 = beta1(fc)
         val ety = fy / ES
         // phi depends on the net tensile strain, which depends on As, which depends on phi (Table 21.2.2). The fixed point is solved by bisection:
@@ -100,26 +104,30 @@ object SbcSolidSlab {
             if (r == null || r[2] - mid < 0.0) hi = mid else lo = mid
         }
         val phi = (lo + hi) / 2.0
-        val r = at(phi) ?: return Flexure(Double.NaN, d, 0.0, phi, false, "section too small for Mu (Rn exceeds 0.85 f'c / 2)")
+        val r = at(phi) ?: return Flexure(Double.NaN, d, 0.0, phi, false, "section too small for Mu (Rn exceeds 0.85 f'c / 2)", "المقطع أصغر من أن يحمل Mu (Rn يتجاوز 0.85 f'c / 2)")
         return finish(r[0], aMin, d, r[1], phi)
     }
 
     private fun finish(asCalc: Double, aMin: Double, d: Double, epsT: Double, phi: Double): Flexure {
         val ok = epsT >= EPS_T_MIN
-        return Flexure(max(asCalc, aMin), d, epsT, phi, ok, if (ok) "" else "net tensile strain ${"%.4f".format(java.util.Locale.US, epsT)} < 0.004 (7.3.3.1): increase thickness")
+        return Flexure(
+            max(asCalc, aMin), d, epsT, phi, ok,
+            if (ok) "" else "net tensile strain ${"%.4f".format(java.util.Locale.US, epsT)} < 0.004 (7.3.3.1): increase thickness",
+            if (ok) "" else "انفعال الشد الصافي ${"%.4f".format(java.util.Locale.US, epsT)} < 0.004 (7.3.3.1): زِد السمك"
+        )
     }
 
     /**
      * One strip, per metre width. [bar] is the bar diameter used for d. Bar spacing is chosen by the caller, so providedReinforcement and barSpacing here are the placeholders
      * the caller replaces; the fields that matter are required steel, shear capacity (phi Vc), isSafe and minThickness.
      */
-    fun strip(muKnm: Double, vuKn: Double, fc: Double, fy: Double, h: Double, spanMm: Double, cover: Double, bar: Double, label: String): SlabDesignResult {
+    fun strip(muKnm: Double, vuKn: Double, fc: Double, fy: Double, h: Double, spanMm: Double, cover: Double, bar: Double, label: String, labelAr: String): SlabDesignResult {
         val f = flexure(muKnm, fc, fy, h, cover, bar)
         val cap = phiVc(fc, f.d)
         val shearOk = vuKn <= cap + 1e-9
-        val warnings = mutableListOf<String>()
-        if (!f.ok) warnings.add("$label: ${f.note}")
-        if (!shearOk) warnings.add("$label: Vu ${"%.1f".format(java.util.Locale.US, vuKn)} kN/m exceeds phi Vc ${"%.1f".format(java.util.Locale.US, cap)} kN/m (22.5.6.1 with Nu = 0, Table 21.2.1)")
+        val warnings = mutableListOf<Warn>()
+        if (!f.ok) warn(warnings, "$labelAr: ${f.noteAr}", "$label: ${f.note}")
+        if (!shearOk) warnFmt(warnings, "$labelAr: Vu %.1f kN/m يتجاوز phi Vc %.1f kN/m (22.5.6.1 مع Nu = 0، جدول 21.2.1)", "$label: Vu %.1f kN/m exceeds phi Vc %.1f kN/m (22.5.6.1 with Nu = 0, Table 21.2.1)", vuKn, cap)
         val req = if (f.asReq.isNaN()) 0.0 else f.asReq
         val notes = listOf(
             "$label: d = h - cover - db/2 = ${"%.1f".format(java.util.Locale.US, f.d)} mm (cover $cover mm, Table 20.6.1.3.1, slab not exposed to weather)",
@@ -134,7 +142,8 @@ object SbcSolidSlab {
             shearCapacity = cap,
             isSafe = f.ok && shearOk,
             utilizationRatio = if (cap > 0.0) vuKn / cap else 0.0,
-            warnings = warnings,
+            warnings = warnings.map { it.display },
+            warningsEn = warnings.map { it.en },
             codeNotes = notes
         )
     }
