@@ -3316,7 +3316,7 @@
     <string name="beam_bent_cap_note">The code ceiling on bent-bar shear governs this value.</string>
     <string name="beam_bent_anchorage_label">Anchorage still needed past the support axis</string>
     <string name="beam_bent_anchorage_format">%1$d mm</string>
-    <string name="beam_bent_stirrups_note">Stirrups are not reduced for the bent bars. The 45° angle is a choice made by this app; the code allows 30° or more.</string>
+    <string name="beam_bent_stirrups_note">The stirrups are designed for the shear the bent bars leave. The 45° angle is a choice made by this app; the code allows 30° or more.</string>
     <string name="beam_bent_none">No bar is bent: under the code rules no bottom bar is free to bend (one third and at least two stay straight, the bars left must carry the moment, spacing not above d).</string>
     <string name="column_view_all">All</string>
     <string name="column_view_side">Side view</string>
