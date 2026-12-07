@@ -79,7 +79,10 @@ fun ProfessionalCombinedFootingDrawing(
         // ── Safety checks ─────────────────────────────────────────
         val safeLen = footingLength.coerceAtLeast(1.0)
         val safeWid = footingWidth.coerceAtLeast(0.5)
-        val safeThick = footingThickness.coerceAtLeast(300.0)
+        // The section draws the thickness the calc gives. The old 300 mm floor drew a 250 mm footing at 300,
+        // which is a section that does not match the number the engineer signs; the guard here only keeps a
+        // zero or negative input from collapsing the geometry.
+        val safeThick = footingThickness.coerceAtLeast(1.0)
         val safeC1W = col1Width.coerceAtLeast(200.0)
         val safeC1D = col1Depth.coerceAtLeast(200.0)
         val safeC2W = col2Width.coerceAtLeast(200.0)
