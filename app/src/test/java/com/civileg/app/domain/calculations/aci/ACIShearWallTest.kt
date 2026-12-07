@@ -91,9 +91,9 @@ class ACIShearWallTest {
         assertTrue(result.unassessed.none { it.contains("not assessed") || it.contains("not implemented") })
         // Basis label must be visible in the results (SBC strength entered used as f'c) and must not sit in
         // unassessed: it is a statement about how the input is read, not a gap that could ever clear.
-        assertTrue(result.basisNotes.any { it.contains("ACI 318-14 evaluated from SBC 304-CR-18 text") })
+        assertTrue(result.basisNotes.any { it.contains("ACI 318 evaluated from SBC 304 text") })
         assertTrue(result.unassessed.none { it.contains("evaluated from SBC 304-CR-18 text") })
-        assertTrue(result.codeNotes.any { it == "ACI 318-14 evaluated from SBC 304-CR-18 text" })
+        assertTrue(result.codeNotes.any { it == "ACI 318 evaluated from SBC 304 text" })
         // No old unsourced rows.
         assertTrue(result.safetyChecks.none { it.name.startsWith("Slenderness") || it.name.startsWith("Coupling") || it.name.startsWith("Flexure (Mu/") })
         assertTrue("Code notes non-empty", result.codeNotes.isNotEmpty())

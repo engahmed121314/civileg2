@@ -812,7 +812,7 @@ object BbsGenerator {
     ): List<String> {
         if (!sourceSupported) return listOf(fsT("جميع القضبان: أطوال الشكل 7-4 من ECP 203-2025 فقط؛ قواعد قطع القضبان والتثبيت في SBC 304-CR-18 (8.7.4, 25.4) غير مُنفَّذة", "All bars: the lengths are ECP 203-2025 Figure 7-4 only; the SBC 304-CR-18 bar cut-off and anchorage rules (8.7.4, 25.4) are not implemented"))
         val out = mutableListOf(
-            fsT("خيار القضبان المكسّحة في الشكل 7-4-ب من ECP 203-2025 غير مُصدَر: كل القضبان السفلية مستقيمة (حديد أكثر، أمان أعلى)", "Bent-up bar option of ECP 203-2025 Figure 7-4-b not issued: all bottom bars straight (more steel, conservative)"),
+            fsT("خيار القضبان المكسّحة في الشكل 7-4-ب من ECP 203 غير مُصدَر: كل القضبان السفلية مستقيمة (حديد أكثر، أمان أعلى)", "Bent-up bar option of ECP 203 Figure 7-4-b not issued: all bottom bars straight (more steel, conservative)"),
             fsT("تثبيت الحافة الخارجية (خطاطيف) غير مُدرج", "Exterior-edge anchorage (hooks) not included"),
             fsT("لا ترخيم في الفلات سلاب: كل القضبان مستقيمة بلا كسحات؛ قاعدة الترخيم للفرش والغطاء في البلاطات المصمتة والهوردي", "No field cranks in a flat slab: all bars are straight; cranking is the farmat/ghata rule of the solid and hordi/waffle families"),
             if (lapsApplied)

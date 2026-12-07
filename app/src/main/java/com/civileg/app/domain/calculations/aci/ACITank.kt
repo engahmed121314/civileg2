@@ -153,14 +153,14 @@ class ACITank : TankDesign {
             maxShearWall = GAMMA_W * hW * hW / 2.0 * FLUID_LOAD_FACTOR,
             factorOfSafetyUplift = upliftFS,
             structuralSystem = when (type) {
-                TankType.RECTANGULAR_GROUND -> "ACI 318-14: Ground Rectangular - Cantilever Wall"
-                TankType.CIRCULAR_GROUND -> "ACI 318-14: Ground Circular - Hoop Tension"
-                TankType.RECTANGULAR_ELEVATED -> "ACI 318-14: Elevated Rectangular - Cantilever"
-                TankType.CIRCULAR_ELEVATED -> "ACI 318-14: Elevated Circular - Hoop Tension"
-                TankType.RECTANGULAR_UNDERGROUND -> "ACI 318-14: Underground Rectangular"
-                TankType.CIRCULAR_UNDERGROUND -> "ACI 318-14: Underground Circular"
-                TankType.RECTANGULAR -> "ACI 318-14: Rectangular Tank - Cantilever"
-                TankType.CIRCULAR -> "ACI 318-14: Circular Tank - Hoop Tension"
+                TankType.RECTANGULAR_GROUND -> "ACI 318: Ground Rectangular - Cantilever Wall"
+                TankType.CIRCULAR_GROUND -> "ACI 318: Ground Circular - Hoop Tension"
+                TankType.RECTANGULAR_ELEVATED -> "ACI 318: Elevated Rectangular - Cantilever"
+                TankType.CIRCULAR_ELEVATED -> "ACI 318: Elevated Circular - Hoop Tension"
+                TankType.RECTANGULAR_UNDERGROUND -> "ACI 318: Underground Rectangular"
+                TankType.CIRCULAR_UNDERGROUND -> "ACI 318: Underground Circular"
+                TankType.RECTANGULAR -> "ACI 318: Rectangular Tank - Cantilever"
+                TankType.CIRCULAR -> "ACI 318: Circular Tank - Hoop Tension"
             },
             recommendations = listOf(
                 "Use water-stop joints at construction joints (ACI 318-14 7.3)",
@@ -354,7 +354,7 @@ class ACITank : TankDesign {
             isCrackSafe, "ACI 318-14 §19.2.3.1 (printed): service hoop stress vs fr = 0.62*sqrt(fc')"
         ))
 
-        codeNotes.add("ACI 318-14: Circular Tank - Hoop Tension")
+        codeNotes.add("ACI 318: Circular Tank - Hoop Tension")
         codeNotes.add(String.format("T_max = γw×H×R × %.1f = %.1f kN/m", FLUID_LOAD_FACTOR, maxHoopTension))
         codeNotes.add(String.format("Hoop: %dØ%d @ %dmm", hoopBarsPerMeter, hoopBarDia.toInt(), hoopSpacing.toInt()))
         codeNotes.add(String.format("Vertical: %dØ%d @ %dmm", vertBarsPerMeter, vertBarDia.toInt(), vertSpacing.toInt()))

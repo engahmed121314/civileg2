@@ -141,7 +141,7 @@ object BeamBentUpBars {
         val ref = if (i.code == DesignCode.ECP)
             "ECP 203-2025 4-2-2-1-4-1, 4-2-2-1-5 (Eq 4-35 to 4-39), 4-2-2-1-6, 4-2-5-2, 4-2-5-3"
         else
-            (if (i.code == DesignCode.SBC) "SBC 304-CR-2018" else "ACI 318") + " 22.5.10.6, 9.7.6.2, 9.7.3.8.1"
+            (if (i.code == DesignCode.SBC) "SBC 304" else "ACI 318") + " 22.5.10.6, 9.7.6.2, 9.7.3.8.1"
         if (i.angleDeg < 30.0 || i.angleDeg > 90.0) return notApplicable("Bend angle must be 30 to 90 degrees.")
         if (i.bottomBars < 3) return Result(Status.NONE_POSSIBLE, "Fewer than 3 bottom bars: at least 2 stay straight and one third stay into the support, so no bar is free to bend.", reference = ref)
         if (i.wu <= 0.0 || i.spanM <= 0.0) return notApplicable("No uniform load to place the bends against.")

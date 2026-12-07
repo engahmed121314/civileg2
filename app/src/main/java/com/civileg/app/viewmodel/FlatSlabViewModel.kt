@@ -155,7 +155,7 @@ class FlatSlabViewModel @Inject constructor(
             input = input,
             res = res,
             codeLabel = when (lastCode) {
-                DesignCode.ACI -> "ACI 318-14 from SBC 304-CR-18 text"
+                DesignCode.ACI -> "ACI 318 from SBC 304 text"
                 DesignCode.SBC -> "SBC 304-CR-18"
                 else -> "ECP 203-2025"
             },
@@ -232,7 +232,7 @@ class FlatSlabViewModel @Inject constructor(
                     "Wu" to "${"%.2f".format(res.totalFactoredLoad)} kN/m²",
                     "Design Code" to when (lastCode) {
                         DesignCode.ACI -> "ACI 318-14 evaluated from SBC 304-CR-18 text"
-                        DesignCode.SBC -> "SBC 304-CR-18 (clause numbers as ACI 318-14)"
+                        DesignCode.SBC -> "SBC 304 (clause numbers as ACI 318)"
                         else -> "ECP 203-2025"
                     }   // the app names the code family; no edition is claimed beyond what each cited check states
                 )

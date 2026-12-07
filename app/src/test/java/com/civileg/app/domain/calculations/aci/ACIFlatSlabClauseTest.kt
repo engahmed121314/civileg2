@@ -87,7 +87,7 @@ class ACIFlatSlabClauseTest {
     @Test
     fun aciLabel_isVisibleInNotes() {
         val r = engine.design(FlatSlabInput())
-        assertTrue(r.codeNotes.any { it.contains("ACI 318-14 evaluated from SBC 304-CR-18 text") })
+        assertTrue(r.codeNotes.any { it.contains("ACI 318 evaluated from SBC 304 text") })
     }
 
     @Test

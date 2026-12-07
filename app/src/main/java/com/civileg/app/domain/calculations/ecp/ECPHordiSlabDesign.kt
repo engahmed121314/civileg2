@@ -250,7 +250,7 @@ class ECPHordiSlabDesign : HordiSlabDesign {
 
         // The remaining failed checks, named from the same booleans that set assessedFailure. The
         // flexure name is the one this engine already builds for the utilisation display.
-        if (!flexureSafe) failedCheckReasons.add(flexureFailedCheck ?: "Flexural check failed (ECP 203-2025 rib section)")
+        if (!flexureSafe) failedCheckReasons.add(flexureFailedCheck ?: "Flexural check failed (ECP 203 rib section)")
         if (!shearSafe) failedCheckReasons.add("Concrete-only shear check failed, ECP 203-2025 §4-2-2-1-6-د-2 / Eq. 4-29")
         if (!areaSufficient) failedCheckReasons.add("Adopted main bars provide less than the calculated required steel area")
 

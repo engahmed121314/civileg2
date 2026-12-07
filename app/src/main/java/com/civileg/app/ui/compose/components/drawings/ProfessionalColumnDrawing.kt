@@ -104,7 +104,7 @@ fun ProfessionalColumnDrawing(
     // ECP 203-2020: φ = 0.87, min ρ = 0.008, γ_c = 1.5
     // ACI 318-19:  φ = 0.65 (tied), 0.75 (spiral), min ρ = 0.01
     // SBC 304-2018: adopts ACI φ factors with SBC material safety format
-    val codeLabel = designCode.version  // e.g. "ECP 203-2020", "ACI 318-19", "SBC 304-2018"
+    val codeLabel = designCode.version  // e.g. "ECP 203", "ACI 318", "SBC 304"
     // ── Responsive config ──────────────────────────────────────────────────
     val cfg = drawingDimensionsConfig()
     val lbl = ColDwgLabels(

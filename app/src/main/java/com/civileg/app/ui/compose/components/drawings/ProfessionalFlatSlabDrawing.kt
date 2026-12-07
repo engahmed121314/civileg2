@@ -98,15 +98,15 @@ fun ProfessionalFlatSlabDrawing(
     // Verified-edition label, same convention as DrawingSummaryFactory.flatSlabDrawingSummary:
     // the flat-slab checks are page-cited against these editions, so the sheet names them.
     val codeLabel = when (designCode) {
-        DesignCode.ECP -> "ECP 203-2025"
-        DesignCode.SBC -> "SBC 304-CR-2018"
-        DesignCode.ACI -> "ACI 318-14 (from SBC 304-CR-18 text)"
+        DesignCode.ECP -> "ECP 203"
+        DesignCode.SBC -> "SBC 304"
+        DesignCode.ACI -> "ACI 318 (from SBC 304 text)"
         else -> designCode.version
     }
     val clauseRef = when (designCode) {
-        DesignCode.SBC -> "SBC 304-CR-18 §8.10"
-        DesignCode.ACI -> "ACI 318-14 §8.10 (evaluated from SBC 304-CR-18 text)"
-        else -> "ECP 203-2025 §6-2-5"
+        DesignCode.SBC -> "SBC 304 §8.10"
+        DesignCode.ACI -> "ACI 318 §8.10 (evaluated from SBC 304 text)"
+        else -> "ECP 203 §6-2-5"
     }
     val cfg = drawingDimensionsConfig()
 
@@ -724,7 +724,7 @@ private fun DrawScope.drawFlatSlabBBSTable(
         textColor = textColor
     )
 
-    val sumTxt = "Total Steel: ${String.format(us, "%.1f", grandTotal)} kg (ECP 203-2025 Fig 7-4-b lengths; 12 m stock, bars over 12 m spliced with lap = 1.3 lb; no hooks or edge anchorage)"
+    val sumTxt = "Total Steel: ${String.format(us, "%.1f", grandTotal)} kg (ECP 203 Fig 7-4-b lengths; 12 m stock, bars over 12 m spliced with lap = 1.3 lb; no hooks or edge anchorage)"
     val sumY = top + tcfg.tableHeaderHeight + tcfg.tableRowHeight * rows.size + 14f
     drawTextAnnotated(sumTxt, left + width / 2f, sumY,
         DrawingColorDefaults.SafeGreen, fitTextSize(sumTxt, cfg.annotationTextSmall, width), center = true, bold = true)

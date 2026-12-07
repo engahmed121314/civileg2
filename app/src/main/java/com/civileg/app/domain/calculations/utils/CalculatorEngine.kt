@@ -1132,9 +1132,9 @@ class CalculatorEngine @Inject constructor(
         }
 
         val notDesigned = buildList {
-            add("Wind: NOT DESIGNED (SBC 301-CR-2018 Ch.26-28 not implemented; the entered wind speed is not used)")
+            add("Wind: NOT DESIGNED (SBC 301 Ch.26-28 not implemented; the entered wind speed is not used)")
             if (inputs.snowLoad > 0.0) {
-                if (inputs.code == DesignCode.SBC) add("Snow input not used: SBC 301-CR-2018 Ch.7 states snow loads are not applicable to KSA")
+                if (inputs.code == DesignCode.SBC) add("Snow input not used: SBC 301 Ch.7 states snow loads are not applicable to KSA")
                 else add("Snow: NOT DESIGNED (the entered snow load is not used for ${inputs.code.displayName})")
             }
             add("Cost: NOT ISSUED (no verified unit rates)")
@@ -2573,7 +2573,7 @@ class CalculatorEngine @Inject constructor(
                     defl.text.trim().replaceFirstChar { it.uppercase() }.trimEnd('.') + ".")
                 if (crack != null) add("Cracking: " + crack.text)
                 if (sbcAci) {
-                    add("Code basis: SBC 304-CR-2018 clause numbers as printed" + (if (domainCode == DesignCode.ACI) ". ACI 318-14 evaluated from the SBC 304-CR-18 text, which adopts ACI 318-14 clause for clause" else ""))
+                    add("Code basis: SBC 304 clause numbers as printed" + (if (domainCode == DesignCode.ACI) ". ACI 318 evaluated from the SBC 304 text, which adopts ACI 318 clause for clause" else ""))
                     add("Materials: f'c is the cylinder strength entered on the page, phi per Table 21.2.2 from the net tensile strain, strain limit 0.004 (7.3.3.1), shear phi = 0.75 (Table 21.2.1 b), Vc = 0.17 sqrt(f'c) b d (22.5.6.1 with Nu = 0; the printed 22.5.5.1 in this SBC copy shows only the Vu limit)")
                     add("Cover ${"%.0f".format(slabCover)} mm: Table 20.6.1.3.1 slab not exposed to weather or ground; exposure to weather (40 or 50 mm) is not asked on this page. d = h - cover - db/2 with db = $preferredDiameter mm")
                     if (isTwoWay) add("Two-way panel: SBC 304 gives no coefficients for a simply supported panel (direct design 8.10 needs continuous column-supported panels). Per 8.2.1 the short-direction strip carries the full load (wu lx^2/8) and the long direction has As,min (Table 8.6.1.1); conservative, bar spacing at most min(2h, 450) (8.7.2.2)")
@@ -3197,9 +3197,9 @@ class CalculatorEngine @Inject constructor(
             val cost = 0.0  // not priced: no verified unit rates; a cost exists only from user-entered prices
 
             val ref = when (code) {
-                DesignCode.ECP -> "Reference supplied: ECP 203-2025 (scanned); stair equation coverage incomplete"
-                DesignCode.ACI -> "Reference supplied: ACI 318M-14; equation coverage incomplete"
-                DesignCode.SBC -> "Reference supplied: SBC 304-CR-2018; equation coverage incomplete"
+                DesignCode.ECP -> "Reference supplied: ECP 203 (scanned); stair equation coverage incomplete"
+                DesignCode.ACI -> "Reference supplied: ACI 318; equation coverage incomplete"
+                DesignCode.SBC -> "Reference supplied: SBC 304; equation coverage incomplete"
             }
             val steps = listOf(
                 CalculationStep(
