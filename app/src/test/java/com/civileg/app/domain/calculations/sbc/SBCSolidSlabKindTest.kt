@@ -74,6 +74,6 @@ class SBCSolidSlabKindTest {
         val r = design(h = 150.0, lx = 7.0, ly = 7.0)
         assertTrue(r.deflectionCheck.message.contains("NOT ASSESSED"))
         assertFalse(r.flexureResult.serviceabilityAssessed)
-        assertTrue(r.flexureResult.missingInputWarnings.orEmpty().any { it.contains("24.2") })
+        assertTrue(r.flexureResult.warningsEn.orEmpty().any { it.contains("24.2") })
     }
 }

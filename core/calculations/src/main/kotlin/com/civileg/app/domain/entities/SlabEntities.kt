@@ -225,6 +225,8 @@ data class AdvancedSlabResult(
     val inventoryAnalysis: InventoryAnalysisResult?,
     val postTensionCalculations: PostTensionCalculations?,
     val warnings: List<String>,
+    /** English twin of [warnings], index-parallel; empty when the engine is not migrated (the sheet then prints [warnings]). */
+    val warningsEn: List<String>? = emptyList(), // null when the row predates the field (a restored design)
     val codeNotes: List<String>,
     val waffleReview: WaffleCodeReview? = null,
     /** The second punching section, at d/2 outside a drop panel. NULL when the kind has no drop, or when the page could not form the section (the refusal then travels in missingInputWarnings). */
