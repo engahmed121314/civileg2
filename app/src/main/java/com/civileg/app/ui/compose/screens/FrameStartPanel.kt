@@ -1,0 +1,102 @@
+package com.civileg.app.ui.compose.screens
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.civileg.app.R
+import com.civileg.app.domain.frameview.FrameTemplates
+
+/**
+ * The start screen: what the page offers before a model exists.
+ *
+ * Each card states the frame it will create, with the dimensions printed from [FrameTemplates] - the same constants the
+ * loader is called with, so the card cannot promise a span the loader does not build. The card is the only thing on the
+ * canvas when there is no model, which is where a first-time user otherwise meets an empty grid.
+ */
+@Composable
+fun FrameStartPanel(
+    onPortal: () -> Unit,
+    onTwoStory: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier.widthIn(max = 420.dp),
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 3.dp
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Text(
+                text = stringResource(R.string.frame_start_title),
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = stringResource(R.string.frame_start_subtitle),
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 2.dp, bottom = 10.dp)
+            )
+            StartCard(
+                title = stringResource(R.string.frame_start_portal),
+                description = stringResource(
+                    R.string.frame_start_portal_format,
+                    formatComputed(FrameTemplates.PORTAL_SPAN_M),
+                    formatComputed(FrameTemplates.PORTAL_HEIGHT_M),
+                    formatComputed(FrameTemplates.PORTAL_UDL_KN_M)
+                ),
+                action = stringResource(R.string.frame_start_use),
+                onAction = onPortal
+            )
+            StartCard(
+                title = stringResource(R.string.frame_start_two_story),
+                description = stringResource(
+                    R.string.frame_start_two_story_format,
+                    formatComputed(FrameTemplates.TWO_STORY_SPAN_M),
+                    formatComputed(FrameTemplates.TWO_STORY_LOWER_HEIGHT_M),
+                    formatComputed(FrameTemplates.TWO_STORY_UPPER_HEIGHT_M),
+                    formatComputed(FrameTemplates.TWO_STORY_UDL_KN_M)
+                ),
+                action = stringResource(R.string.frame_start_use),
+                onAction = onTwoStory
+            )
+        }
+    }
+}
+
+@Composable
+private fun StartCard(title: String, description: String, action: String, onAction: () -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        shape = RoundedCornerShape(8.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
+    ) {
+        Row(modifier = Modifier.fillMaxWidth().padding(10.dp)) {
+            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                Text(text = title, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    text = description,
+                    fontSize = 10.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp)
+                )
+            }
+            Button(onClick = onAction) {
+                Text(text = action, fontSize = 11.sp)
+            }
+        }
+    }
+}

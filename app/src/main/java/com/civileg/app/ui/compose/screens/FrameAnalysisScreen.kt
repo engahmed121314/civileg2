@@ -50,6 +50,7 @@ import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
+import com.civileg.app.domain.frameview.FrameTemplates
 import com.civileg.app.domain.frameview.FrameViewType
 import com.civileg.app.viewmodel.DiagramType
 import com.civileg.app.viewmodel.FrameAnalysisViewModel
@@ -181,8 +182,21 @@ fun FrameAnalysisScreen(
                 onRun = { viewModel.solveFrame() },
                 onSave = { showSaveDesignDialog = true },
                 onOpen = { showOpenDesignDialog = true },
-                onTemplatePortal = { viewModel.loadSimplePortalFrame(6.0, 4.0, 20.0) },
-                onTemplateTwoStory = { viewModel.loadTwoStoryFrame(6.0, 4.0, 3.5, 15.0) },
+                onTemplatePortal = {
+                    viewModel.loadSimplePortalFrame(
+                        FrameTemplates.PORTAL_SPAN_M,
+                        FrameTemplates.PORTAL_HEIGHT_M,
+                        FrameTemplates.PORTAL_UDL_KN_M
+                    )
+                },
+                onTemplateTwoStory = {
+                    viewModel.loadTwoStoryFrame(
+                        FrameTemplates.TWO_STORY_SPAN_M,
+                        FrameTemplates.TWO_STORY_LOWER_HEIGHT_M,
+                        FrameTemplates.TWO_STORY_UPPER_HEIGHT_M,
+                        FrameTemplates.TWO_STORY_UDL_KN_M
+                    )
+                },
                 onClearAll = { viewModel.clearAll() },
                 onExportPdf = {
                     val scope = pillScope
@@ -680,6 +694,28 @@ private fun DrawingTab(
                 viewMode = viewMode,
                 frameView = activeResultView
             )
+
+            // Before a model exists the canvas has nothing to draw, so the start screen is what the user meets there.
+            if (nodes.isEmpty()) {
+                FrameStartPanel(
+                    onPortal = {
+                        viewModel.loadSimplePortalFrame(
+                            FrameTemplates.PORTAL_SPAN_M,
+                            FrameTemplates.PORTAL_HEIGHT_M,
+                            FrameTemplates.PORTAL_UDL_KN_M
+                        )
+                    },
+                    onTwoStory = {
+                        viewModel.loadTwoStoryFrame(
+                            FrameTemplates.TWO_STORY_SPAN_M,
+                            FrameTemplates.TWO_STORY_LOWER_HEIGHT_M,
+                            FrameTemplates.TWO_STORY_UPPER_HEIGHT_M,
+                            FrameTemplates.TWO_STORY_UDL_KN_M
+                        )
+                    },
+                    modifier = Modifier.align(Alignment.Center)
+                )
+            }
 
             // Info card
             Card(

@@ -1156,6 +1156,14 @@
     <string name="frame_result_verdict_none">لا حكم</string>
     <string name="frame_result_not_evaluated">لم يُقيَّم بواسطة المحرك</string>
     <string name="frame_result_sum">Σ</string>
+    <string name="frame_start_title">ابدأ إطاراً</string>
+    <string name="frame_start_subtitle">كل قالب يوضح النموذج الذي سينشئه. عدّل ما تشاء بعد ذلك من تبويبي العقد والأحمال.</string>
+    <string name="frame_start_portal">بورتال دور واحد</string>
+    <string name="frame_start_portal_format">البحر %1$s م، ارتفاع العمود %2$s م، %3$s كN/م على الكمرة.</string>
+    <string name="frame_start_two_story">بورتال دورين</string>
+    <string name="frame_start_two_story_format">البحر %1$s م، الأدوار %2$s م و%3$s م، %4$s كN/م على الكمرات.</string>
+    <string name="frame_start_use">إنشاء</string>
+
 
     <string name="frame_dim_b_format">b = %d مم</string>
     <string name="frame_dim_h_format">h = %d مم</string>

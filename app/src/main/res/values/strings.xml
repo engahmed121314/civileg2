@@ -1166,6 +1166,14 @@
     <string name="frame_result_verdict_none">no verdict</string>
     <string name="frame_result_not_evaluated">Not evaluated by the engine</string>
     <string name="frame_result_sum">Σ</string>
+    <string name="frame_start_title">Start a frame</string>
+    <string name="frame_start_subtitle">Each template states the model it creates. Change anything afterwards on the Nodes and Loads tabs.</string>
+    <string name="frame_start_portal">Single-storey portal</string>
+    <string name="frame_start_portal_format">Span %1$s m, column height %2$s m, %3$s kN/m on the beam.</string>
+    <string name="frame_start_two_story">Two-storey portal</string>
+    <string name="frame_start_two_story_format">Span %1$s m, storeys %2$s m and %3$s m, %4$s kN/m on the beams.</string>
+    <string name="frame_start_use">Create</string>
+
 
 
     <string name="pass">PASS</string>
