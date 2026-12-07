@@ -119,7 +119,7 @@ class WallOpeningViewModel @Inject constructor(
                     verdict = when (res.status) {
                         WallOpeningDesign.Status.PASS -> "Result: PASS"
                         WallOpeningDesign.Status.FAIL -> "Result: FAIL (see warnings in the app)"
-                        WallOpeningDesign.Status.NOT_ASSESSED -> "Result: NOT ASSESSED (see warnings in the app)"
+                        WallOpeningDesign.Status.NOT_ASSESSED -> "Result: NOT CHECKED. " + (res.warningsEn?.firstOrNull() ?: res.warnings.firstOrNull() ?: "the engine recorded no reason")
                     },
                     openingOffsetLeft = res.lintel?.openingOffsetLeftMm ?: openingOffsetFromLeftMm,
                     cover = coverMm,
@@ -169,7 +169,7 @@ class WallOpeningViewModel @Inject constructor(
                 resultsMap["Safety Status"] = when (res.status) {
                     WallOpeningDesign.Status.PASS -> "SAFE (PASS)"
                     WallOpeningDesign.Status.FAIL -> "UNSAFE (FAIL)"
-                    WallOpeningDesign.Status.NOT_ASSESSED -> "NOT ASSESSED (see warnings)"
+                    WallOpeningDesign.Status.NOT_ASSESSED -> "NOT CHECKED. " + (res.warningsEn?.firstOrNull() ?: res.warnings.firstOrNull() ?: "the engine recorded no reason")
                 }
                 // The report is English-only and this page has no DXF sheet, so the warnings reach the
                 // reader through this row; exportWarnings keeps the Arabic display list off the PDF.
