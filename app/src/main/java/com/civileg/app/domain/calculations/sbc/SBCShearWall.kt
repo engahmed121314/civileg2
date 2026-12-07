@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations.sbc
 
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.*
+import com.civileg.app.domain.entities.CheckDirection
 import com.civileg.app.domain.entities.CodeReference
 import com.civileg.app.domain.calculations.base.ShearWallDesign
 import kotlin.math.*
@@ -71,6 +72,7 @@ class SBCShearWall : ShearWallDesign {
         InputGuard.positive("input.fy", input.fy)
         InputGuard.positive("input.wallLength", input.wallLength)
         InputGuard.positive("input.wallThickness", input.wallThickness)
+        InputGuard.positive("input.wallHeight", input.wallHeight)
         InputGuard.nonNegative("input.axialLoad", input.axialLoad)
         InputGuard.nonNegative("input.bendingMoment", input.bendingMoment)
         InputGuard.notNull("input.wallType", input.wallType)
@@ -80,7 +82,7 @@ class SBCShearWall : ShearWallDesign {
         val safetyChecks = mutableListOf<ShearWallSafetyCheck>()
 
         codeNotes.add(CodeReference.SBC.SW_SHEAR)
-        codeNotes.add("SBC 304 §6-7: Shear Wall Design")
+        codeNotes.add("SBC 304-CR-18 Chapter 11 (walls) and 18.10 (special structural walls)")
         codeNotes.add("Wall Type: ${input.wallType.displayName}")
         codeNotes.add("SBC 304 Table 21.2.1: φ_flex = $PHI_FLEXURE, φ_shear = $PHI_SHEAR, φ_tied = $PHI_AXIAL - SBC 304 has no γc/γs material factors")
 
@@ -104,8 +106,6 @@ class SBCShearWall : ShearWallDesign {
         ))
 
         // Input validation
-        if (Lw < 5 * bw) warnings.add("SBC: Wall length < 5× thickness — may behave as a column")
-        if (bw < 150.0) warnings.add("SBC: Wall thickness < 150mm — minimum recommended")
 
         // ── 1-2. Flexure and axial: SBC 304-CR-18 22.2 / 22.4 / 21.2 (see sbcFlexure) ──
         val sbcFlex = sbcFlexure(input)
@@ -143,16 +143,27 @@ class SBCShearWall : ShearWallDesign {
         val horzRebar = sbcShear?.rebar ?: designHorizontalReinforcement(input, VcNominal, d)
         val unassessed = mutableListOf<String>()
         sbcFlex.reason?.let { unassessed.add("Flexure and axial: $it") }
-        unassessed.add("Slenderness: no SBC 304 slenderness limit is applied on this page")
+        // Second-order amplification, SBC 304-CR-18 6.2.6 / 6.6.4.5 (see sbcSecondOrder).
+        val secondOrder = sbcSecondOrder(input)
+        secondOrder.reason?.let { unassessed.add("Second-order effects (SBC 304 6.2.6): $it") }
+        secondOrder.checks.forEach { safetyChecks.add(it) }
+        secondOrder.note?.let { codeNotes.add(it) }
         if (input.wallType == WallType.COUPLED) unassessed.add("Coupling beam (SBC 304 18.10.7): the beam demand is not computed from the wall analysis")
         if (input.wallType != WallType.ORDINARY) {
             val sigma = if (input.flangeThickness > 0.0) Double.NaN
                 else input.axialLoad * 1000.0 / (bw * Lw) + 6.0 * input.bendingMoment * 1e6 / (bw * Lw * Lw)
             unassessed.add(
                 if (sigma.isNaN()) "Boundary elements (SBC 304 18.10.6.3): flanged wall, effective flange stress not modelled"
-                else if (sigma > 0.2 * input.fcu) String.format(
+                else if (sigma > 0.2 * input.fcu) {
+                    // 18.10.6.4(b): width of the compression zone b >= hu/16 where a special boundary element is required.
+                    // Rectangular wall, so b = bw; hu = the entered story height (laterally unsupported height).
+                    safetyChecks.add(ShearWallSafetyCheck(
+                        "Boundary element width bw >= hu/16 (SBC 18.10.6.4 b)", bw, input.wallHeight / 16.0, "mm",
+                        bw >= input.wallHeight / 16.0 - 1e-9, direction = CheckDirection.MINIMUM))
+                    codeNotes.add("18.10.6.4(b): the entered story height is taken as the laterally unsupported height hu, which holds for a wall braced at each floor.")
+                    String.format(
                     "Special boundary element required by 18.10.6.3 (extreme fibre stress %.1f MPa > 0.2 f'c = %.1f MPa, gross section); detailing to 18.10.6.4 is not applied", sigma, 0.2 * input.fcu)
-                else String.format(
+                } else String.format(
                     "Special boundary element not required by 18.10.6.3 (%.1f MPa <= 0.2 f'c = %.1f MPa); end detailing to 18.10.6.5 is not applied", sigma, 0.2 * input.fcu))
         }
         if (sbcShear == null) {
@@ -162,6 +173,24 @@ class SBCShearWall : ShearWallDesign {
         }
         sbcShear?.unassessedNote?.let { unassessed.add(it) }
         sbcShear?.note?.let { codeNotes.add(it) }
+        // 11.6.2 (a): when in-plane Vu >= 0.5 Vc, rho_l >= max(Eq 11.6.2, 0.0025) but need not exceed rho_t.
+        // Below 0.5 Vc the Table 11.6.1 minimums govern and are lower than the layout floor already used, so no row.
+        if (flexRes != null && input.wallType == WallType.ORDINARY && sbcShear != null) {
+            val vcKn = 0.17 * sqrt(input.fcu) * bw * d / 1000.0
+            if (input.shearForce >= 0.5 * vcKn) {
+                val rhoL = flexRes.rebar.providedArea / (Lw * bw)
+                val rhoT = horzRebar.providedArea / (bw * 1000.0)
+                val eq = 0.0025 + 0.5 * (2.5 - Hw / Lw) * (rhoT - 0.0025)
+                val req = min(rhoT, max(0.0025, eq))
+                safetyChecks.add(ShearWallSafetyCheck(
+                    "Vertical steel rho_l >= Eq 11.6.2 (SBC 11.6.2 a)", rhoL, req, "", rhoL >= req - 1e-9,
+                    direction = CheckDirection.MINIMUM))
+            }
+        }
+        // 11.7.4.1: longitudinal steel required for axial strength, or Ast above 0.01 Ag, needs lateral support by ties.
+        if (flexRes != null && flexRes.rebar.providedArea > 0.01 * Lw * bw) {
+            codeNotes.add("Vertical steel exceeds 0.01 Ag: SBC 304-CR-18 11.7.4.1 requires it to be laterally supported by transverse ties. Ties are not sized on this page.")
+        }
         codeNotes.add(String.format(
             "Horizontal: %dΦ%d @ %d mm c/c (As = %.0f mm², req = %.0f mm²)",
             horzRebar.bars, horzRebar.diameter, horzRebar.spacing,
@@ -169,11 +198,7 @@ class SBCShearWall : ShearWallDesign {
         ))
 
         // Check reinforcement ratios
-        val rhoV = vertRebar.providedArea / (bw * 1000.0)
         val rhoH = horzRebar.providedArea / (bw * 1000.0)
-        if (rhoV < RHO_V_MIN) {
-            warnings.add("Vertical ρ = ${"%.4f".format(rhoV)} < min ${RHO_V_MIN}")
-        }
         if (rhoH < RHO_H_MIN) {
             warnings.add("Horizontal ρ = ${"%.4f".format(rhoH)} < min ${RHO_H_MIN}")
         }
@@ -182,8 +207,8 @@ class SBCShearWall : ShearWallDesign {
 
         // Coupling beam and slenderness H/t: no SBC 304 source implemented, rows removed (see unassessed).
         val couplingResult: CouplingBeamResult? = null
-        // No slenderness is assessed here, so no pass is claimed and no ratio is reported.
-        val slenderOk = false
+        // The H/t ratio is not reported: SBC 304 carries no wall limit on it. The second-order rows above are the check.
+        val slenderOk = secondOrder.checks.isNotEmpty() && secondOrder.checks.all { it.isSafe }
         val slendernessRatio = Double.NaN
 
         // ── 8. Quantities per story ────────────────────────────────
@@ -200,7 +225,8 @@ class SBCShearWall : ShearWallDesign {
         // Derived from the rows that render and the gaps that remain, never set by hand: a failing row is a
         // failure, an open gap keeps the wall short of safe, and only a clean list with no gaps is safe.
         val overallSafe = safetyChecks.none { !it.isSafe } && unassessed.isEmpty()
-        val maxUtil = Double.NaN
+        // Largest demand/limit over the rows that render; NaN only when no row carries a usable ratio.
+        val maxUtil = safetyChecks.mapNotNull { rowUtilization(it) }.maxOrNull() ?: Double.NaN
 
         return ShearWallResult(
             isSafe = overallSafe, utilizationRatio = maxUtil,
@@ -217,8 +243,57 @@ class SBCShearWall : ShearWallDesign {
             couplingBeamResult = couplingResult,
             concreteVolumePerStory = concreteVolPerStory, steelWeightPerStory = totalWeight,
             warnings = warnings, codeNotes = codeNotes, safetyChecks = safetyChecks,
-            unassessed = unassessed
+            unassessed = unassessed,
+            // Ordinary wall: every row on the page (22.4 flexure and axial, 11.5.4 shear, 6.6.4.5 second order) is
+            // from SBC 304-CR-18. Special and coupled walls also carry open gaps, so they keep the default.
+            sourceVerified = input.wallType == WallType.ORDINARY
         )
+    }
+
+    internal class SbcSecondOrder(val checks: List<ShearWallSafetyCheck>, val note: String?, val reason: String?)
+
+    /** Demand over limit for a row, 1.0 at the limit; null when the row has no usable ratio. */
+    internal fun rowUtilization(c: ShearWallSafetyCheck): Double? {
+        if (!c.value.isFinite() || !c.limit.isFinite()) return null
+        return when (c.direction) {
+            CheckDirection.MINIMUM -> if (c.value > 0.0) c.limit / c.value else null
+            else -> if (c.limit > 0.0) c.value / c.limit else null
+        }
+    }
+
+    /**
+     * P-delta amplification of the design moment, SBC 304-CR-18 6.2.6 with the moment magnifier of 6.6.4.5.
+     * Wall treated as a nonsway member about its weak axis: Ig = Lw bw^3 / 12, entered strength used as f'c (as the flexure and shear rows do), Ec = 4700 sqrt(f'c)
+     * (19.2.2.1.b), (EI)eff = 0.4 Ec Ig / (1 + beta_dns) (6.6.4.4.4a), Pc = pi^2 (EI)eff / (k lu)^2 (6.6.4.4.2).
+     * Stated bounds: beta_dns = 1.0, k = 1.0 (6.6.4.4.3), Cm = 1.0 (6.6.4.5.3b), lu = the story height entered.
+     * Rows: Pu <= 0.75 Pc (the denominator of 6.6.4.5.2 must stay positive) and delta <= 1.4 (6.2.6).
+     */
+    internal fun sbcSecondOrder(input: ShearWallInput): SbcSecondOrder {
+        if (input.flangeThickness > 0.0) {
+            return SbcSecondOrder(emptyList(), null, "flanged wall: the out-of-plane section is not modelled")
+        }
+        val fcPrime = input.fcu
+        val ec = 4700.0 * sqrt(fcPrime)
+        val ig = input.wallLength * input.wallThickness.pow(3) / 12.0
+        val eiEff = 0.4 * ec * ig / (1.0 + 1.0)
+        val lu = input.wallHeight
+        val pcKn = PI * PI * eiEff / (1.0 * lu).pow(2) / 1000.0
+        val pu = input.axialLoad
+        val limitKn = 0.75 * pcKn
+        val rows = mutableListOf<ShearWallSafetyCheck>()
+        rows.add(ShearWallSafetyCheck("Second order Pu <= 0.75 Pc (SBC 6.6.4.5.2)", pu, limitKn, "kN", pu <= limitKn))
+        var delta = Double.NaN
+        if (pu < limitKn) {
+            delta = max(1.0, 1.0 / (1.0 - pu / limitKn))
+            rows.add(ShearWallSafetyCheck("Second order delta <= 1.4 (SBC 6.2.6)", delta, 1.4, "", delta <= 1.4))
+        }
+        val note = String.format(
+            "Second order (SBC 304-CR-18 6.2.6, 6.6.4.5): Pc = %.0f kN, 0.75 Pc = %.0f kN, Pu = %.0f kN%s. " +
+                "Bounds stated: beta_dns = 1.0, k = 1.0, Cm = 1.0, lu = story height entered, entered strength used as f'c. The entered story height is taken as the laterally unsupported height, which holds for a wall braced at each floor. " +
+                "These rows give the P-delta amplification of the design moment about the weak axis. " +
+                "The page computes no out-of-plane moment capacity, so this is not an out-of-plane flexure verdict.",
+            pcKn, limitKn, pu, if (delta.isNaN()) "" else String.format(", delta = %.3f", delta))
+        return SbcSecondOrder(rows, note, null)
     }
 
     internal class SbcFlexResult(
