@@ -102,6 +102,8 @@ fun PileFoundationScreen(
 
     // ── Loads ──
     var axialLoad by remember { mutableStateOf("2000") }
+    // Which required field refused the last design press, if any.
+    var inputRejection by remember { mutableStateOf<PileInputProblem?>(null) }
     var lateralLoad by remember { mutableStateOf("100") }
     var momentLoad by remember { mutableStateOf("50") }
 
@@ -615,33 +617,48 @@ fun PileFoundationScreen(
 
             // ─── DESIGN BUTTON ────────────────────────────────────
             item {
-                val inputValid = axialLoad.toDoubleOrNull()?.let { it > 0 } == true
-                        && pileDiameter.toDoubleOrNull()?.let { it > 0 } == true
-                        && pileLength.toDoubleOrNull()?.let { it > 0 } == true
-                        && fcu.toDoubleOrNull()?.let { it > 0 } == true
-                        && fy.toDoubleOrNull()?.let { it > 0 } == true
-                        && numberOfPiles.toIntOrNull()?.let { it > 0 } == true
-
+                // A press either designs or names the field that refused it. The button used to be
+                // disabled by a validity expression that printed nothing, which explained nothing.
+                inputRejection?.let { problem ->
+                    AppText(
+                        text = stringResource(problem.messageRes()),
+                        color = MaterialTheme.colorScheme.error,
+                        fontSize = 13.sp
+                    )
+                }
                 AppButton(
                     label = stringResource(R.string.pile_design_button),
                     onClick = {
-                        if (!inputValid) return@AppButton
+                        val read = PileInput.read(
+                            axialLoad = axialLoad,
+                            pileDiameter = pileDiameter,
+                            pileLength = pileLength,
+                            numberOfPiles = numberOfPiles,
+                            fcu = fcu,
+                            fy = fy
+                        )
+                        if (read is PileInput.Read.Rejected) {
+                            inputRejection = read.problem
+                            return@AppButton
+                        }
+                        val v = (read as PileInput.Read.Ready).values
+                        inputRejection = null
                         viewModel.excavationDepthM = excavationDepth.toDoubleOrNull() ?: 0.0
                         viewModel.workingSpaceM = workingSpace.toDoubleOrNull() ?: 0.5
                         viewModel.blindingThicknessM = blindingThickness.toDoubleOrNull() ?: 0.0
                         calculatedCode = selectedCode
                         viewModel.designPileFoundation(
                             pileType = selectedPileType,
-                            pileDiameter = pileDiameter.toDouble()!!,
-                            pileLength = pileLength.toDouble()!!,
-                            numberOfPiles = numberOfPiles.toInt()!!,
+                            pileDiameter = v.pileDiameter,
+                            pileLength = v.pileLength,
+                            numberOfPiles = v.numberOfPiles,
                             spacing = spacing.toDouble() ?: 3.0,
-                            axialLoad = axialLoad.toDouble()!!,
+                            axialLoad = v.axialLoad,
                             lateralLoad = lateralLoad.toDoubleOrNull() ?: 0.0,
                             momentLoad = momentLoad.toDoubleOrNull() ?: 0.0,
-                            fcu = fcu.toDouble()!!,
-                            fy = fy.toDouble()!!,
-                            fyp = fyp.toDoubleOrNull() ?: fy.toDouble()!!,
+                            fcu = v.fcu,
+                            fy = v.fy,
+                            fyp = fyp.toDoubleOrNull() ?: v.fy,
                             soilType = selectedSoilType,
                             cu = cu.toDoubleOrNull() ?: 50.0,
                             phi = phi.toDoubleOrNull() ?: 30.0,
@@ -664,7 +681,7 @@ fun PileFoundationScreen(
                         )
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    enabled = !isLoading && inputValid,
+                    enabled = !isLoading,
                     loading = isLoading,
                     icon = Icons.Default.Engineering
                 )
