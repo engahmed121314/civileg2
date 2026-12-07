@@ -3905,4 +3905,5 @@
     <string name="steel_anchor_hole_dia">قطر الخرم (mm)</string>
     <string name="steel_not_checked">غير مفحوص بالكود المختار</string>
     <string name="steel_design_refused">التصميم مرفوض</string>
+    <string name="steel_hole_type">نوع الثقب</string>
 </resources>

@@ -557,7 +557,7 @@ class SteelViewModel @Inject constructor(
         }
     }
 
-    fun exportBoltToPdf(context: Context, dia: Double, grade: BoltGrade, count: Int, code: DesignCode, capacity: Double, utilizationRatio: Double? = null, designIsSafe: Boolean? = null) {
+    fun exportBoltToPdf(context: Context, dia: Double, grade: BoltGrade, count: Int, code: DesignCode, capacity: Double, utilizationRatio: Double? = null, designIsSafe: Boolean? = null, holeType: String? = null) {
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val fileName = "Bolt_Report_${System.currentTimeMillis()}.pdf"
@@ -568,7 +568,7 @@ class SteelViewModel @Inject constructor(
                     "Bolt Grade" to grade.displayName,
                     "Number of Bolts" to "$count",
                     "Design Code" to SteelCodeEdition.of(code)
-                )
+                ) + if (holeType != null) mapOf("Hole Type" to holeType) else emptyMap()
                 val resultsMap = mapOf(
                     "Total Capacity" to "${String.format("%.1f", capacity)} kN",
                     "Status" to ConnectionExportStatus.statusText(utilizationRatio, designIsSafe)
