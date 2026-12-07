@@ -276,7 +276,7 @@ class TankViewModel @Inject constructor(
                             com.civileg.app.domain.calculations.utils.BbsGenerator.generateTankBbs(
                                 mark = "T1",
                                 result = res,
-                                coverMm = res.coverMm.takeIf { it > 0.0 } ?: 50.0
+                                coverMm = res.coverMm
                             )
                         }.getOrDefault(emptyList())
                     },
