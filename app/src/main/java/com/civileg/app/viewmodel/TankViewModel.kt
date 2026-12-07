@@ -28,6 +28,12 @@ class TankViewModel @Inject constructor(
     private val calculatorEngine: CalculatorEngine
 ) : ViewModel() {
 
+    // The rows this page wrote last. A recalculation hands them back so the repository replaces them instead of
+    // appending a second record; saveAsNew() clears them, the one way a second record is made for the same member.
+    private var savedDesignId = 0L
+    private var savedDetailId = 0L
+    fun saveAsNew() { savedDesignId = 0L; savedDetailId = 0L }
+
     private val _result = MutableLiveData<CalculatorEngine.TankResult?>()
     val result: LiveData<CalculatorEngine.TankResult?> = _result
 
@@ -108,7 +114,14 @@ class TankViewModel @Inject constructor(
     fun saveTank(projectId: Long, name: String, result: CalculatorEngine.TankResult) {
         viewModelScope.launch {
             try {
-                repository.saveTankDesign(projectId, name, result)
+                // The id the page wrote last goes back with the design, so a second save replaces that row rather
+                // than appending a second one; the rows that came back are what the next save will replace.
+                val rows = repository.saveTankDesign(
+                    projectId, name, result,
+                    id = savedDesignId, detailId = savedDetailId
+                )
+                savedDesignId = rows.designId
+                savedDetailId = rows.detailId
             } catch (e: Exception) {
                 _errorMessage.value = "Save failed / فشل الحفظ: ${e.message}"
             }
