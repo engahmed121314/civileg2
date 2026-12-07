@@ -1483,10 +1483,9 @@ fun DrawScope.drawResultSummaryStrip(
     val checks = if (total == 0) "CHECKS: N/A"
         else if (!summary.codeAcceptanceComplete) "CHECKS: $passed/$total PASS (LISTED ONLY)" else "CHECKS: $passed/$total PASS"
     drawTextAnnotated(checks, x + pad, y + rowHeight + small * 1.05f, color, small)
-    drawTextAnnotated(
-        "CONC: %.2f m3".format(summary.concreteVolume),
-        x + width * 0.38f, y + rowHeight + small * 1.05f, color, small
-    )
+    summary.concreteStripText?.let {
+        drawTextAnnotated(it, x + width * 0.38f, y + rowHeight + small * 1.05f, color, small)
+    }
     // A title block reads as fact: the figure goes out only with the basis it was computed on, and a ratio
     // or a per-panel number is not printed here at all (steelStripText is null for those).
     summary.steelStripText?.let {
@@ -1565,9 +1564,8 @@ private fun DrawScope.drawStackedResultSummaryStrip(
         "STATUS: $status",
         checks,
         summary.utilizationText ?: "UTIL: ${summary.utilizationPercent}",
-        if (summary.designCodeLabel.isNotBlank()) "CODE: ${summary.designCodeLabel}" else "",
-        "CONC: %.2f m3".format(summary.concreteVolume)
-    ) + listOfNotNull(summary.steelStripText)
+        if (summary.designCodeLabel.isNotBlank()) "CODE: ${summary.designCodeLabel}" else ""
+    ) + listOfNotNull(summary.concreteStripText, summary.steelStripText)
     lines.forEachIndexed { i, text ->
         if (i > 0) drawLine(borderColor, Offset(x, y + rowHeight * i), Offset(x + width, y + rowHeight * i), cfg.strokeDefault)
         drawTextAnnotated(text, x + pad, y + rowHeight * i + small * 1.05f, if (i == 0) statusColor else color, small, bold = i == 0)
@@ -1613,7 +1611,7 @@ fun DrawScope.drawMeasuredSheetBlock(
         lines += (if (total == 0) "CHECKS: N/A"
             else if (!summary.codeAcceptanceComplete) "CHECKS: $passed/$total PASS (LISTED ONLY)" else "CHECKS: $passed/$total PASS") to false
         lines += (summary.utilizationText ?: String.format(us, "UTIL: %.1f%%", summary.utilizationRatio * 100.0)) to false
-        lines += String.format(us, "CONC: %.2f m3", summary.concreteVolume) to false
+        summary.concreteStripText?.let { lines += it to false }
         summary.steelStripText?.let { lines += it to false }
     }
     lines += "CivilEG - $drawingTitle" to true
