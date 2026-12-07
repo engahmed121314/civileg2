@@ -625,8 +625,11 @@ class SBCAdvancedSlab {
             warnings.add(String.format("SBC 304 §8.12.1: Rib spacing %.0f mm > maximum %.0f mm", ribSpacing, RIB_MAX_SPACING))
         }
 
-        val ribDepth = totalThickness - blockHeight
-        val clearRibDepth = totalThickness - TOPPING_MIN_THICKNESS
+        // The rib web is the depth the block occupies; the topping is what sits above it. This read
+        // totalThickness - blockHeight, the topping depth, so a 270 mm slab with 200 mm blocks designed a
+        // 70 mm rib. ECPAdvancedSlab and ACIAdvancedSlab take the same section the other way round
+        // (topping = t - blockHeight, web = blockHeight).
+        val ribDepth = blockHeight
         if (ribDepth > 3.5 * ribWidth) {
             warnings.add(String.format("SBC 304 §8.12.2: Rib depth/h (%.1f) > 3.5 — design as beam", ribDepth / ribWidth))
         }
@@ -640,10 +643,7 @@ class SBCAdvancedSlab {
         codeNotes.add(String.format("Rib: %.0f×%.0f mm, spacing: %.0f mm c/c", ribWidth, ribDepth, ribSpacing))
         codeNotes.add(String.format("Topping: %.0f mm, Block: %.0f×%.0f mm", toppingThickness, blockWidth, blockHeight))
 
-        // Effective depth for rib (main reinforcement)
         val cover = exposure.cover
-        val effectiveDepthRib = ribDepth - cover - 10.0  // cover + half bar (estimated ~10mm for d~25)
-        val effectiveDepthTopping = toppingThickness - 20.0 - 6.0  // top bars in topping
 
         // Self-weight of ribbed slab (per m²)
         val ribAreaPerMeter = ribWidth * ribDepth * 1000.0 / ribSpacing  // mm²/m of rib concrete
@@ -665,49 +665,69 @@ class SBCAdvancedSlab {
 
         codeNotes.add(String.format("Mu = %.1f kN.m per rib (w=%.1f kN/m, L=%.1f m)", Mu, loadPerMeter, spanM))
 
-        // Flexure design for rib (treated as T-beam)
+        // Flexure design for rib (treated as T-beam). The effective depth follows the bar this design
+        // selects, not an assumed half bar: the section is designed with the smallest market bar first, the
+        // requirement that produces selects the bar, and the section is designed once more at that bar's own
+        // depth. One repeat, and if the repeat still asks for more steel than the bar carries, the next bar up
+        // is taken and the section designed once at its depth; the note says when that happened, so the page
+        // never claims a depth the design did not use.
         val bw = ribWidth  // mm
         val bf = ribSpacing  // mm (flange width = rib spacing)
         val hf = toppingThickness  // mm (flange depth = topping)
-        val d = effectiveDepthRib
-
-        // Check if neutral axis is in flange: Mu < 0.85*fc'*bf*hf*(d-hf/2)
-        val flangeMomentCapacity = 0.85 * fcPrime * bf * hf * (d - hf / 2.0) / 1e6
-        val isInFlange = Mu <= flangeMomentCapacity
-
-        val asRequired: Double
-        if (isInFlange) {
-            // Design as rectangular section with b = bf
-            asRequired = calculateRequiredAs(fcPrime, fy, Mu * 1e6, bf, d)
-        } else {
-            // T-beam design: flange contribution + web contribution
-            val MuFlange = 0.85 * fcPrime * (bf - bw) * hf * (d - hf / 2.0) / 1e6  // kN.m
-            val MuWeb = Mu - MuFlange  // remaining moment for web
-            val asWeb = calculateRequiredAs(fcPrime, fy, MuWeb * 1e6, bw, d)
-            val asFlange = 0.85 * fcPrime * (bf - bw) * hf / fy  // kN to mm²
-            asRequired = asFlange + asWeb
-        }
-
-        codeNotes.add(String.format("NA in %s: As_req = %.0f mm² per rib", 
-            if (isInFlange) "flange" else "web", asRequired))
-
-        // Minimum reinforcement per rib (SBC 304-8.12)
         val ribConcreteArea = ribWidth * ribDepth
         val asMinPerRib = max(MIN_REIN_RATIO * ribConcreteArea, 2.0 * PI * 10.0 * 10.0 / 4.0)
-        val asRequiredPerRib = max(asRequired, asMinPerRib)
+        fun barArea(dia: Double) = PI * dia * dia / 4.0
+
+        fun sectionAt(barDia: Double): RibSection {
+            val depth = ribDepth - cover - barDia / 2.0
+            // Check if neutral axis is in flange: Mu < 0.85*fc'*bf*hf*(d-hf/2)
+            val flangeMomentCapacity = 0.85 * fcPrime * bf * hf * (depth - hf / 2.0) / 1e6
+            val inFlange = Mu <= flangeMomentCapacity
+            val asReq = if (inFlange) {
+                // Design as rectangular section with b = bf
+                calculateRequiredAs(fcPrime, fy, Mu * 1e6, bf, depth)
+            } else {
+                // T-beam design: flange contribution + web contribution
+                val muFlange = 0.85 * fcPrime * (bf - bw) * hf * (depth - hf / 2.0) / 1e6  // kN.m
+                val muWeb = Mu - muFlange  // remaining moment for web
+                val asWeb = calculateRequiredAs(fcPrime, fy, muWeb * 1e6, bw, depth)
+                val asFlange = 0.85 * fcPrime * (bf - bw) * hf / fy  // kN to mm²
+                asFlange + asWeb
+            }
+            return RibSection(depth, inFlange, asReq, max(asReq, asMinPerRib))
+        }
 
         // One bar per rib, which is what the layout below draws: the smallest market diameter whose own
         // area covers the rib requirement. selectSaudiBar is not used here, because it answers a per-metre
         // question (one bar over its own spacing) and a rib quantity is per rib, not per metre.
-        val ribBarDia = SAUDI_BAR_DIAMETERS.firstOrNull { PI * it * it / 4.0 >= asRequiredPerRib }
-        if (ribBarDia == null) {
-            val biggest = SAUDI_BAR_DIAMETERS.last()
+        val smallestBar = SAUDI_BAR_DIAMETERS.first()
+        val biggestBar = SAUDI_BAR_DIAMETERS.last()
+        val firstPass = sectionAt(smallestBar)
+        var ribBarDiameter = SAUDI_BAR_DIAMETERS.firstOrNull { barArea(it) >= firstPass.asRequiredPerRib } ?: biggestBar
+        var finalPass = if (ribBarDiameter == smallestBar) firstPass else sectionAt(ribBarDiameter)
+        if (finalPass.asRequiredPerRib > barArea(ribBarDiameter)) {
+            // The depth that bar sets asks for more steel than the bar carries: take the next bar that covers
+            // it and design once at that depth. Reported, never iterated silently.
+            val escalated = SAUDI_BAR_DIAMETERS.firstOrNull { barArea(it) >= finalPass.asRequiredPerRib } ?: biggestBar
+            codeNotes.add(String.format(
+                "Rib depth second pass: Φ%.0f mm at its own depth asked for %.0f mm², so Φ%.0f mm is adopted and the section redesigned at its depth",
+                ribBarDiameter, finalPass.asRequiredPerRib, escalated))
+            ribBarDiameter = escalated
+            finalPass = sectionAt(ribBarDiameter)
+        }
+        if (firstPass.asRequiredPerRib > barArea(biggestBar)) {
             warnings.add(String.format(
                 "Rib reinforcement: %.0f mm² per rib exceeds one Φ%.0f mm (%.0f mm²), and this layout draws one bar per rib",
-                asRequiredPerRib, biggest, PI * biggest * biggest / 4.0))
+                firstPass.asRequiredPerRib, biggestBar, barArea(biggestBar)))
         }
-        val ribBarDiameter = ribBarDia ?: SAUDI_BAR_DIAMETERS.last()
-        val asFinal = PI * ribBarDiameter * ribBarDiameter / 4.0
+        val d = finalPass.depth
+        val isInFlange = finalPass.inFlange
+        val asRequiredPerRib = finalPass.asRequiredPerRib
+        val asFinal = barArea(ribBarDiameter)
+        codeNotes.add(String.format("NA in %s: As_req = %.0f mm² per rib",
+            if (isInFlange) "flange" else "web", finalPass.asRequired))
+        codeNotes.add(String.format("d = %.0f - %.0f - Φ%.0f/2 = %.0f mm (the bar this design selects)",
+            ribDepth, cover, ribBarDiameter, d))
         codeNotes.add(String.format("Rib reinforcement: 1×Φ%.0f mm per rib (As = %.0f mm² per rib)",
             ribBarDiameter, asFinal))
 
@@ -1267,6 +1287,14 @@ class SBCAdvancedSlab {
      * SBC 304 §8.12 ribbed-slab table this engine cites.
      */
     private data class RibSupportCoefficients(val moment: Double, val shear: Double, val thicknessDivisor: Double)
+
+    /** One ribbed section designed at the depth of a named bar: the depth, the NA location, and the steel. */
+    private data class RibSection(
+        val depth: Double,
+        val inFlange: Boolean,
+        val asRequired: Double,
+        val asRequiredPerRib: Double
+    )
 
     private fun ribCoefficients(supportType: RibSupport): RibSupportCoefficients = when (supportType) {
         RibSupport.SIMPLE -> RibSupportCoefficients(1.0 / 8.0, 0.5, 20.0)
