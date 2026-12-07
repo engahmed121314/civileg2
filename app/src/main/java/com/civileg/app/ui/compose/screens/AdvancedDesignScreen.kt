@@ -176,6 +176,7 @@ private class AdvancedFormState {
     var slabCode by mutableStateOf(DesignCode.ECP)
     var slabKind by mutableStateOf(SlabKind.SOLID)
     var slabCombo by mutableStateOf(LoadCombination.DEAD_LIVE)
+    var slabExposure by mutableStateOf(com.civileg.app.domain.calculations.base.SlabExposure.NOT_EXPOSED)
     var slWaffleMoment by mutableStateOf("")
     var slWaffleD by mutableStateOf("")
     var slWaffleAs by mutableStateOf("")
@@ -648,7 +649,7 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
                     val c = type as SlabType.OneWay
                     SBCAdvancedSlab().designCantileverKind(c.thickness, c.span, form.slSpan2.num("back span"), c.width, fcu, fy, dead, live, form.slabCombo)
                 } else SBCAdvancedSlab().designSlab(type, fcu, fy, dead, live, null, form.slabCombo, hotClimateDeflectionFactor = form.slHotDeflection.num("hot-climate deflection multiplier"))
-                DesignCode.ACI -> ACIAdvancedSlab().designSlab(type, fcu, fy, dead, live, null, form.slabCombo)
+                DesignCode.ACI -> ACIAdvancedSlab().designSlab(type, fcu, fy, dead, live, null, form.slabCombo, exposure = form.slabExposure)
             }
         }.onSuccess {
             slabResult = it
@@ -1805,6 +1806,17 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
                 selected = form.slEdge,
                 label = { it.name },
                 onSelected = { form.slEdge = it }
+            )
+        }
+    }
+    if (form.slabCode == DesignCode.ACI) {
+        item {
+            AppText("Exposure (cover): ACI Table 20.6.1.3.1 / التعرض (الغطاء)", style = MaterialTheme.typography.bodySmall)
+            CodeChips(
+                options = com.civileg.app.domain.calculations.base.SlabExposure.entries.toList(),
+                selected = form.slabExposure,
+                label = { it.labelEn },
+                onSelected = { form.slabExposure = it }
             )
         }
     }
