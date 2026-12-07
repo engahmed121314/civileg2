@@ -80,7 +80,8 @@ data class ShearWallResult(
     val compressionDepth: Double,          // mm (a = 0.8c, NaN if flexure not assessed)
     val neutralAxisDepth: Double = Double.NaN, // mm (c, NaN if flexure not assessed)
     val verticalReinforcement: RebarResult,
-    val boundaryElementType: BoundaryElementType,
+    // Null where the engine did not design one: "not designed" is not the same claim as "none required".
+    val boundaryElementType: BoundaryElementType?,
     val boundaryElementReinforcement: RebarResult?,
     // Shear
     val shearOk: Boolean,

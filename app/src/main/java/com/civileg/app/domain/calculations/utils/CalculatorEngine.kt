@@ -4010,10 +4010,19 @@ class CalculatorEngine @Inject constructor(
             CalculationStep(
                 stepNumber = 6, title = "Boundary Element",
                 formula = "Compression strain / confinement demand",
-                formulaWithValues = "Type = ${res.boundaryElementType.displayName}",
-                result = if (res.isSafe) "SAFE" else "UNSAFE", unit = "",
-                codeReference = ref, isPass = res.isSafe,
-                status = if (res.isSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
+                formulaWithValues = res.boundaryElementType?.let { "Type = ${it.displayName}" }
+                    ?: "Not designed: the ACI text for 18.10.6.3 is not held, so no boundary-element type is reported",
+                result = when {
+                    res.boundaryElementType == null -> "NOT ASSESSED"
+                    res.isSafe -> "SAFE"
+                    else -> "UNSAFE"
+                }, unit = "",
+                codeReference = ref, isPass = res.boundaryElementType != null && res.isSafe,
+                status = when {
+                    res.boundaryElementType == null -> StepStatus.INFO
+                    res.isSafe -> StepStatus.CHECK_PASS
+                    else -> StepStatus.CHECK_FAIL
+                }
             )
         )
     }

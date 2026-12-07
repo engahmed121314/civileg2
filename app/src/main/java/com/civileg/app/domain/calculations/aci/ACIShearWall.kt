@@ -36,9 +36,7 @@ class ACIShearWall : ShearWallDesign {
     companion object {
         // Strength reduction factors — ACI 318 Table 21.2.1
         private const val PHI_FLEXURE = 0.9
-        private const val PHI_COMPRESSION = 0.65
         private const val PHI_SHEAR = 0.75
-        private const val PHI_AXIAL = 0.65
 
         // Stress block
         private const val BETA_1_BASE = 0.85
@@ -80,7 +78,6 @@ class ACIShearWall : ShearWallDesign {
         codeNotes.add(CodeReference.ACI.SW_SHEAR)
         codeNotes.add("ACI 318: Shear Wall Design")
         codeNotes.add("Wall Type: ${input.wallType.displayName}")
-        codeNotes.add("φ_flex = $PHI_FLEXURE, φ_comp = $PHI_COMPRESSION, φ_shear = $PHI_SHEAR")
 
         // Convert fcu (cube) to f'c (cylinder)
         val fc = input.fcu * CUBE_TO_CYLINDER
@@ -116,32 +113,14 @@ class ACIShearWall : ShearWallDesign {
             Lw, bw, Hw, input.numberOfStories))
 
         // ── 1. Flexural design ──────────────────────────────────────
-        val (Mn, Pn) = calculateFlexuralStrength(input)
-        val phiMn = PHI_FLEXURE * Mn
-        val phiPn = PHI_AXIAL * Pn
-        val flexOk = input.bendingMoment <= phiMn && input.axialLoad <= phiPn
-        val flexUtilRatio = max(
-            if (phiMn > 0) input.bendingMoment / phiMn else 2.0,
-            if (phiPn > 0) input.axialLoad / phiPn else 0.0
-        )
-        safetyChecks.add(ShearWallSafetyCheck(
-            "Flexure (Mu/φMn)",
-            if (phiMn > 0) input.bendingMoment / phiMn else 2.0,
-            1.0, "ratio", flexOk
-        ))
-        safetyChecks.add(ShearWallSafetyCheck(
-            "Axial (Pu/φPn)",
-            if (phiPn > 0) input.axialLoad / phiPn else 2.0,
-            1.0, "ratio", input.axialLoad <= phiPn
-        ))
-        codeNotes.add(String.format("φMn = %.1f kN.m (Mu = %.1f kN.m)", phiMn, input.bendingMoment))
-        codeNotes.add(String.format("φPn = %.1f kN (Pu = %.1f kN)", phiPn, input.axialLoad))
+        // No row and no note is built here. The flexure and axial rows come from the SBC 304-CR-18
+        // evaluation in section 9, which returns the same phi Mn and phi Pn,max this class's own helper
+        // computes; building a second set and clearing it is what this block used to do.
 
         // ── 2. Compression zone depth ──────────────────────────────
         val beta1 = calculateBeta1(fc)
         val c = calculateNeutralAxisDepth(input)
         val a = beta1 * c
-        codeNotes.add(String.format("Neutral axis c = %.1f mm, a = β1×c = %.1f mm", c, a))
 
         // ── 3. Vertical reinforcement ───────────────────────────────
         val sbcF = SBCShearWall().sbcFlexure(input)
@@ -153,14 +132,15 @@ class ACIShearWall : ShearWallDesign {
 
         // ── 4. Shear design ─────────────────────────────────────────
         // No ACI 318 text is held, so no kN shear capacity is reported: the three capacity fields are
-        // not assessed. The helper below is kept for the fallback horizontal-steel sizing only, and the
-        // page's shear row comes from the SBC 304-CR-18 in-plane provisions further down.
-        val (Vc, _) = calculateShearStrength(input)
+        // not assessed. The page's shear row comes from the SBC 304-CR-18 in-plane provisions below.
 
         // Horizontal reinforcement
         // ACI 318-14 evaluated from the SBC 304-CR-18 text (11.5.4 / 18.10.4); the entered strength is f'c.
         val aciShear = SBCShearWall().sbcWallShear(input, "ACI 318-14 via SBC 304")
-        val horzRebar = aciShear?.rebar ?: designHorizontalReinforcement(input, Vc, d)
+        // sbcWallShear is typed nullable, but every branch in it builds a result, so this fallback has
+        // never run. The concrete capacity it needs is computed only if it does, not on every design.
+        val horzRebar = aciShear?.rebar
+            ?: designHorizontalReinforcement(input, calculateShearStrength(input).first, d)
         codeNotes.add(String.format("Horizontal: %dΦ%d @ %d mm (As = %.0f, req = %.0f mm²)",
             horzRebar.bars, horzRebar.diameter, horzRebar.spacing,
             horzRebar.providedArea, horzRebar.requiredArea))
@@ -168,24 +148,21 @@ class ACIShearWall : ShearWallDesign {
         // Max shear: no separate row. The in-plane cap is applied inside the sourced wall-shear row
         // (sbcWallShear), as 0.83 sqrt(f'c) h d for ordinary walls (11.5.4.3) and 0.66 Acv sqrt(f'c)
         // with Acv = bw x Lw for special and coupled walls (18.10.4.4). The row that stood here was
-        // wiped by the section-9 clear and computed its cap from bw x d, 20 percent below the clause.
+        // removed when this block was cut back, and it computed its cap from bw x d, 20 percent below the
+        // clause.
 
         // ── 5. Boundary elements ────────────────────────────────────
-        val (beType, beRebar) = designBoundaryElements(input)
-        if (beType != BoundaryElementType.NONE) {
-            codeNotes.add(String.format("Boundary element: %s (ACI 18.10.6)", beType.displayName))
-            beRebar?.let {
-                codeNotes.add(String.format("  BE: %dΦ%d @ %d mm", it.bars, it.diameter, it.spacing))
-            }
-        }
+        // No boundary element is designed here. designBoundaryElements computes one from ACI 18.10.6.3 and
+        // 18.10.6.4, text this package does not hold, and nothing it returned reached the page. The
+        // stress-based statement the page carries comes from the SBC 304 evaluation in section 9.
 
         // ── 6. Coupling beam ────────────────────────────────────────
         // No coupling beam row and no coupling beam note: the beam demand is not computed from the wall
         // analysis, so 18.10.7 has nothing to check against. The unassessed list carries the statement.
 
         // ── 7. Slenderness ──────────────────────────────────────────
-        // No row: no slenderness limit is sourced for this page, and the row that stood here was cleared
-        // in section 9 before it could render. The unassessed list carries the statement instead.
+        // No row: no slenderness limit is sourced for this page, and the row that stood here was removed
+        // before it could render. The unassessed list carries the statement instead.
 
         // ── 8. Quantities ───────────────────────────────────────────
         val concreteVol = Lw * bw * input.wallHeight / 1e9
@@ -195,11 +172,8 @@ class ACIShearWall : ShearWallDesign {
         val horzWeight = horzBars * Lw / 1000.0 * PI * (horzRebar.diameter / 2.0).pow(2) / 1e6 * 7850.0
 
         // ── 9. Overall ──────────────────────────────────────────────
-        // Rows built above from sources we do not hold are cleared here; what follows is the SBC 304-CR-18
-        // evaluation the page stands on, and any row added after this point is one that renders.
-        safetyChecks.clear()
-        codeNotes.removeAll { it.startsWith("φMn =") || it.startsWith("φPn =") || it.startsWith("Neutral axis") ||
-            it.startsWith("Boundary element") || it.startsWith("  BE:") || it.startsWith("Coupling beam:") || it.startsWith("φ_flex") }
+        // Everything below renders: no row and no note built above this point is discarded any more, so
+        // there is nothing to clear.
         codeNotes.add("ACI 318-14 evaluated from SBC 304-CR-18 text")
         fr?.let {
             safetyChecks.add(ShearWallSafetyCheck("Flexure Mu <= phi Mn (ACI 318-14 via SBC 304 22.4)", input.bendingMoment, it.phiMn, "kN.m", it.mnOk))
@@ -249,7 +223,7 @@ class ACIShearWall : ShearWallDesign {
             compressionDepth = fr?.a ?: Double.NaN,
             neutralAxisDepth = fr?.c ?: Double.NaN,
             verticalReinforcement = vertRebar,
-            boundaryElementType = BoundaryElementType.NONE,
+            boundaryElementType = null,
             boundaryElementReinforcement = null,
             shearOk = aciShear?.check?.isSafe ?: false,
             shearCapacity = Double.NaN,
