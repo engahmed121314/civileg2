@@ -33,7 +33,6 @@ class LimitDirectionCensusTest {
 
     /** Path under app/src/main/java/com/civileg/app/ to the number of floor-type rows built there. */
     private val floorRowsPerFile = mapOf(
-        "domain/calculations/BeamDesignEngine.kt" to 2,
         "domain/calculations/FlatSlab318Core.kt" to 2,
         "domain/calculations/aci/ACIRetainingWall.kt" to 2,
         "domain/calculations/aci/ACIStaircase.kt" to 2,
