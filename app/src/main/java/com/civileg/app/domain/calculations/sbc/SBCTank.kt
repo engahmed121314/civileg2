@@ -163,7 +163,13 @@ class SBCTank : TankDesign {
                 "Leak test required before backfill"
             ),
             safetyChecks = safetyChecks,
-            warnings = warnList.map { it.display }, warningsEn = warnList.map { it.en }
+            warnings = warnList.map { it.display }, warningsEn = warnList.map { it.en },
+            // The cover every effective depth in this design was computed with (d = t - MIN_COVER - 10, and MIN_COVER
+            // is the clear cover in the bar-spacing check). It is this engine's own constant, not a located clause:
+            // the Code Scope row above says the tank-specific rules, liquid-face cover included, have no printed
+            // source, and the recommendation line states the same 50 mm as an app value. Recorded here so the bar
+            // schedule and the DXF sheet draw on the cover the design ran on.
+            coverMm = MIN_COVER
         )
     }
 

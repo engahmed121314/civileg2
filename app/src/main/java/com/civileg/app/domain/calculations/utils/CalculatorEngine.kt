@@ -3499,7 +3499,13 @@ class CalculatorEngine @Inject constructor(
             mu = if (tankEngine is com.civileg.app.domain.calculations.ecp.ECPTank) res.maxMomentWall * 1.4 else res.maxMomentWall,
             calculationSteps = steps,
             utilizationRatio = tankUtilization,
-            coverMm = res.coverMm.takeIf { it > 0.0 } ?: 50.0,  // ECP rectangular: Table 4-13; otherwise MIN_COVER of ACITank/SBCTank/circular
+            // The cover the engine designed with, as the engine recorded it on its own result (TankResult.coverMm,
+            // 0 = not recorded). This used to be a `takeIf { it > 0.0 } ?: 50.0` fallback: a silent 50 mm for any
+            // engine that recorded nothing, and that 50 reached the bar schedule and the DXF sheet as if the engine
+            // had chosen it. Nothing is substituted here. ECPTank, ACITank and SBCTank each record the cover their
+            // effective depths ran on, and a result with no recorded cover builds no drawing (TankViewModel
+            // .buildDxfDrawing returns null on coverMm <= 0) rather than a drawing on an invented number.
+            coverMm = res.coverMm,
             wallVerticalBar = if (isCircularWall) tiesBar else wallBar,
             wallHorizontalBar = if (isCircularWall) wallBar else tiesBar,
             warnings = res.warnings,
