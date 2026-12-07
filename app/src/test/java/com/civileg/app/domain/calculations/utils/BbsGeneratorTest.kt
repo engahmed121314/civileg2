@@ -525,6 +525,53 @@ class BbsGeneratorTest {
     }
 
     @Test
+    fun `tank bbs issues the wall horizontal mat as two loop marks`() {
+        // The schedule used to carry the wall vertical bars and one base mat only: the wall's horizontal mat was never
+        // issued. With the horizontal bars the engine selected, the schedule now has five marks, 04 and 05 being the
+        // outer and inner face loops.
+        val result = TankResult(
+            type = CalculatorEngine.TankType.RECTANGULAR_GROUND,
+            length = 4.0, width = 3.0, height = 2.5,
+            wallThickness = 250.0, baseThickness = 300.0,
+            wallReinforcement = ReinforcementBar(diameter = 12, spacing = 200.0, numBars = 0),
+            baseReinforcement = ReinforcementBar(diameter = 12, spacing = 150.0, numBars = 0),
+            wallHorizontalBar = ReinforcementBar(diameter = 10, spacing = 250.0, numBars = 0),
+            isSafe = true, concreteVolume = 12.0, steelWeight = 600.0, cost = 0.0, code = DesignCode.ECP,
+            coverMm = 25.0
+        )
+        val entries = BbsGenerator.generateTankBbs("T1", result, 25.0)
+        assertEquals("five marks: wall vertical, base both ways, wall loops both faces", 5, entries.size)
+        assertEquals(listOf("01", "02", "03", "04", "05"), entries.map { it.barMark })
+        val outer = entries.first { it.barMark == "04" }
+        val inner = entries.first { it.barMark == "05" }
+        // 2500 mm height / 250 = 10 levels, +1 = 11 per face, the rule in force in this commit.
+        assertEquals(11, outer.count)
+        assertEquals((14000.0 - 8 * 25).toInt(), outer.totalLengthPerBar.toInt())
+        assertEquals((14000.0 - 8 * 250 + 8 * 25).toInt(), inner.totalLengthPerBar.toInt())
+        assertTrue("the inner face loop is shorter than the outer", inner.totalLengthPerBar < outer.totalLengthPerBar)
+    }
+
+    @Test
+    fun `tank bbs notes say what the schedule covers and what it does not`() {
+        val result = TankResult(
+            type = CalculatorEngine.TankType.RECTANGULAR_GROUND,
+            length = 4.0, width = 3.0, height = 2.5,
+            wallThickness = 250.0, baseThickness = 300.0,
+            wallReinforcement = ReinforcementBar(diameter = 12, spacing = 200.0, numBars = 0),
+            baseReinforcement = ReinforcementBar(diameter = 12, spacing = 150.0, numBars = 0),
+            wallHorizontalBar = ReinforcementBar(diameter = 10, spacing = 250.0, numBars = 0),
+            isSafe = true, concreteVolume = 12.0, steelWeight = 600.0, cost = 0.0, code = DesignCode.ECP,
+            coverMm = 35.0
+        )
+        val en = BbsGenerator.tankBbsNotes(result, arabic = false)
+        val ar = BbsGenerator.tankBbsNotes(result, arabic = true)
+        assertEquals("both languages print the same number of lines", en.size, ar.size)
+        assertTrue(en.any { it.contains("35 mm") })
+        assertTrue("the laps must be stated as not counted", en.any { it.contains("Laps are not counted") })
+        assertTrue("Arabic page must not fall back to English", ar.none { it.contains("Laps are not counted") })
+    }
+
+    @Test
     fun `retaining wall bbs schedules stem and base per wall length`() {
         val result = RetainingWallResult(
             height = 4.0,

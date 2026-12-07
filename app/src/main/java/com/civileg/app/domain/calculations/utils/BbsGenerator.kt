@@ -633,7 +633,49 @@ object BbsGenerator {
                 totalWeightKg = barsAlongWidth * baseLenY / 1000.0 * (baseDia.toDouble().pow(2) / 162.0)
             )
         )
+
+        // Wall horizontal mat: one closed loop per face per level, from the horizontal bars the engine selected. The
+        // schedule used to carry the vertical bars and one base mat only, so the wall's horizontal mat was never
+        // issued and the page printed no schedule at all. The loop is measured to its own face and inset by the cover:
+        // the inner face loop is shorter than the outer by the wall thickness on each of the four sides.
+        val hBar = result.wallHorizontalBar
+        if (hBar.diameter > 0 && hBar.spacing > 0.0) {
+            val hLevels = (result.height * 1000.0 / hBar.spacing).toInt() + 1
+            val outerLoopMm = wallPerimeterMm - 8 * coverMm
+            val innerLoopMm = wallPerimeterMm - 8 * result.wallThickness + 8 * coverMm
+            for ((barMark, loopMm) in listOf("04" to outerLoopMm, "05" to innerLoopMm)) {
+                entries.add(
+                    BbsEntry(
+                        memberMark = mark, barMark = barMark,
+                        diameter = hBar.diameter, shapeCode = 0, count = hLevels,
+                        lengthA = loopMm,
+                        totalLengthPerBar = loopMm,
+                        totalWeightKg = hLevels * loopMm / 1000.0 * (hBar.diameter.toDouble().pow(2) / 162.0)
+                    )
+                )
+            }
+        }
         return entries
+    }
+
+    /**
+     * The lines that print beside the tank bar schedule, so the sheet says what it covers and what it does not.
+     * Both languages, because the schedule is shown on the Arabic page and in the English report.
+     */
+    fun tankBbsNotes(result: TankResult, arabic: Boolean): List<String> {
+        val cover = result.coverMm
+        val hasHorizontal = result.wallHorizontalBar.diameter > 0 && result.wallHorizontalBar.spacing > 0.0
+        return if (arabic) listOfNotNull(
+            "ماركة 01 تسليح الجدار الرأسي في الوجهين، و02 و03 شبكة القاعدة السفلية في الاتجاهين، ويُقطع كل سيخ بطول H + 40d للجدار وبطول (البحر − 2 الغطاء) + 9d من كل طرف للقاعدة.",
+            if (hasHorizontal) "ماركة 04 و05 شبكة الجدار الأفقية، حلقة مغلقة لكل وجه لكل منسوب، مقاسة على وجهها وناقصة الغطاء." else null,
+            "القطع بالغطاء المستخدم في التصميم (${cover.toInt()} مم)، لا بقيمة افتراضية.",
+            "التراكبات غير محسوبة في هذا الجدول: الأطوال صافية بين الوجهين بلا تراكب، وهي قيمة تطبيقية وليست متطلب كود."
+        ) else listOfNotNull(
+            "Mark 01 is the wall vertical steel on both faces, marks 02 and 03 the base bottom mat both ways. Each bar is cut at H + 40d for the wall and (span - 2 cover) + 9d at each end for the base.",
+            if (hasHorizontal) "Marks 04 and 05 are the wall horizontal mat, one closed loop per face per level, measured to its own face and inset by the cover." else null,
+            "Cut with the cover the design used (${cover.toInt()} mm), not with a default.",
+            "Laps are not counted in this schedule: the lengths are net between faces with no lap, which is an app value and not a code requirement."
+        )
     }
 
     /**

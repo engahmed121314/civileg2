@@ -437,10 +437,22 @@ fun TankScreen(
                 if (res.calculationSteps.isNotEmpty()) {
                     item { CalculationStepsCard(res.calculationSteps, title = stringResource(R.string.tk_calc_steps)) }
 
-                    // Not issued: generator omits horizontal wall bars and the top base layer (unverified, incomplete).
-                    val bbsEntries = emptyList<com.civileg.app.domain.calculations.utils.BbsEntry>()
+                    // The schedule is issued from the bars the engine designed: wall vertical, base mat, and the wall
+                    // horizontal mat per face. The page used to pass an empty list, so a tank never showed a schedule.
+                    // It is cut on the cover the design recorded; a result with none issues no schedule rather than
+                    // one on a cover nobody computed (the drawing refuses on the same condition).
+                    val bbsEntries = if (res.coverMm > 0.0) runCatching {
+                        BbsGenerator.generateTankBbs("T1", res, res.coverMm)
+                    }.getOrDefault(emptyList()) else emptyList()
                     if (bbsEntries.isNotEmpty()) {
                         item { BbsTableCard(bbsEntries, title = stringResource(R.string.tk_bbs_title)) }
+                        item {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                BbsGenerator.tankBbsNotes(res, com.civileg.app.utils.LocaleHelper.isArabic()).forEach { line ->
+                                    AppText(line, fontSize = AppFontSize.Tiny, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
                     }
 
                     val boqRows = runCatching {

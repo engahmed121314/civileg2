@@ -264,9 +264,12 @@ class TankViewModel @Inject constructor(
                     // NOT ASSESSED prints as PRELIMINARY - NOT FULLY CHECKED; a real failed check still prints UNSAFE
                     assessmentPending = res.isSafe && !res.codeAcceptanceComplete,
                     calculationSteps = res.calculationSteps,
-                    // Tank bar schedule not issued: the generator schedules only vertical wall bars and one base mat
-                    // (no horizontal wall bars, no top base layer), so it is not a designed-bar schedule.
-                    bbsEntries = emptyList(),
+                    // The tank bar schedule, from the bars the engine designed (wall vertical, base mat, wall
+                    // horizontal mat per face). A circular tank issues none: the generator refuses it by name, and a
+                    // result with no recorded cover issues none either, rather than one on a cover nobody computed.
+                    bbsEntries = if (res.coverMm > 0.0) runCatching {
+                        BbsGenerator.generateTankBbs("T1", res, res.coverMm)
+                    }.getOrDefault(emptyList()) else emptyList(),
                     boqRows = BoqEstimator.tankRows(
                         res.concreteVolume, res.steelWeight, res.length, res.width, res.height,
                         "T1", excavationDepthM, blindingThicknessM,
