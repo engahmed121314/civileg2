@@ -558,6 +558,7 @@ class ECPBeam : BeamDesign {
             val fsPr = if (neutralAxisDepth > 0) (E_S * 0.003 * (neutralAxisDepth - dPr) / neutralAxisDepth).coerceIn(0.0, fs) else 0.0
             if (AsPrime > 0 && fsPr < fs / 2.0) {
                 notes.add("Section too small, not a design: compression steel stress ${"%.0f".format(fsPr)} MPa is under half of ${"%.0f".format(fs)} MPa at c = ${"%.0f".format(neutralAxisDepth)} mm (d' = ${"%.0f".format(dPr)} mm). Make the section deeper or d' smaller.")
+                notes.add("Utilization shown is Mu against the capacity of the section without compression steel: ${"%.2f".format(Mu / 1e6)} / ${"%.2f".format(Mu1 / 1e6)} kN.m")
                 return DoublyReinforcedResult(
                     needsCompressionSteel = true,
                     balancedMoment = Mu1 / 1e6,
@@ -569,7 +570,7 @@ class ECPBeam : BeamDesign {
                     leverArm = z1,
                     neutralAxisDepth = neutralAxisDepth,
                     isSafe = false,
-                    utilizationRatio = 2.0,
+                    utilizationRatio = Mu / Mu1,
                     codeNotes = notes.joinToString("\n")
                 )
             }

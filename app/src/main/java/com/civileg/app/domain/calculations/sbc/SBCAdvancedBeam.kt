@@ -626,6 +626,12 @@ class SBCAdvancedBeam {
 
         val fcPrime = 0.8 * fcu
         val effectiveDepth = depth - SBC_COVER_CORROSIVE - 10.0 - 12.0 - dShiftMm   // dShiftMm: steel centroid shift when the bars need >1 row
+        if (!(effectiveDepth > 0.0)) {
+            throw IllegalArgumentException(
+                "The deep beam depth of ${"%.0f".format(depth)} mm leaves no effective depth after the cover, the stirrup and the bars " +
+                    "(d = ${"%.1f".format(effectiveDepth)} mm), so no strut or shear capacity can be formed. Enter a larger depth."
+            )
+        }
 
         // === فحص معايير الكمرة العميقة - SBC 304 §18.10.1 ===
         val deepBeamCheck = checkDeepBeamCriteria(span, depth, effectiveDepth)
@@ -697,7 +703,12 @@ class SBCAdvancedBeam {
 
         // حساب السعة
         val capacity = PHI_FLEXURE * astProvided * fy * effectiveDepth / (tan(thetaDesignRad) * 1e6)  // kN
-        val utilizationRatio = if (capacity > 0) Vu / capacity else 2.0
+        if (!(capacity > 0.0)) {
+            throw IllegalArgumentException(
+                "The deep beam tie capacity could not be formed from the bars and the strut angle given, so no utilization is reported."
+            )
+        }
+        val utilizationRatio = Vu / capacity
 
         // === تسليح القص للكمرة العميقة ===
         // Vc للكمرة العميقة = 2.5 × λ × √(fc') × bw × d (معزز)
@@ -768,7 +779,7 @@ class SBCAdvancedBeam {
             stirrupDiameter = stirrupDia,
             stirrupSpacing = stirrupSpacing,
             isSafe = Vu <= PHI_SHEAR * (VcDeep + VsMax),
-            utilizationRatio = if ((VcDeep + VsMax) > 0) Vu / (PHI_SHEAR * (VcDeep + VsMax)) else 2.0,
+            utilizationRatio = Vu / (PHI_SHEAR * (VcDeep + VsMax)),
             warnings = listOf(),
             codeNotes = listOf("SBC 304 §18.10: Deep Beam Shear Provisions")
         )

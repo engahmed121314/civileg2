@@ -463,6 +463,7 @@ class ACIBeam : BeamDesign {
             val fsPr = if (neutralAxisDepth > 0) (200000.0 * 0.003 * (neutralAxisDepth - dPr) / neutralAxisDepth).coerceIn(0.0, fy) else 0.0
             if (AsPrime > 0 && fsPr < fy / 2.0) {
                 notes.add("Section too small, not a design: compression steel stress ${"%.0f".format(fsPr)} MPa is under half of ${"%.0f".format(fy)} MPa at c = ${"%.0f".format(neutralAxisDepth)} mm (d' = ${"%.0f".format(dPr)} mm). Make the section deeper or d' smaller.")
+                notes.add("Utilization shown is Mu against the capacity of the section without compression steel: ${"%.2f".format(designMoment)} / ${"%.2f".format(PHI_FLEXURE * RnBal * b * d * d / 1e6)} kN.m")
                 return DoublyReinforcedResult(
                     needsCompressionSteel = true,
                     balancedMoment = PHI_FLEXURE * RnBal * b * d * d / 1e6,
@@ -474,7 +475,7 @@ class ACIBeam : BeamDesign {
                     leverArm = d,
                     neutralAxisDepth = neutralAxisDepth,
                     isSafe = false,
-                    utilizationRatio = 2.0,
+                    utilizationRatio = designMoment / (PHI_FLEXURE * RnBal * b * d * d / 1e6),
                     codeNotes = notes.joinToString("\n")
                 )
             }
