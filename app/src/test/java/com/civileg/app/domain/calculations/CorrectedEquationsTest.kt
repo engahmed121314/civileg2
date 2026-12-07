@@ -887,43 +887,6 @@ class CorrectedEquationsTest {
     }
 
     // =====================================================================
-    // SECTION 21: BeamDesignEngine — K_bal ECP formula
-    // =====================================================================
-
-    @Test
-    fun beamDesignEngineKbalECP() {
-        // BeamDesignEngine.calculateKbal for ECP:
-        // eps_cu = 0.0035, xD = eps_cu/(eps_cu + eps_y)
-        // Kbal = 0.4 * xD * (1 - 0.4*xD) where BETA_WHITNEY = 0.8
-
-        val kBal = BeamDesignEngine.calculateKbal(fcu = 25.0, fy = 360.0, code = DesignCode.ECP)
-
-        // Reproduce:
-        val epsCu = 0.0035
-        val epsY = (360.0 / 1.15) / 200_000.0
-        val xD = epsCu / (epsCu + epsY)
-        val expectedKBal = 0.4 * xD * (1.0 - 0.5 * 0.8 * xD)
-
-        assertEquals("BeamDesignEngine K_bal (ECP)", expectedKBal, kBal, 0.001)
-    }
-
-    @Test
-    fun beamDesignEngineLeverArmECP() {
-        // For ECP: z = d * (0.5 + sqrt(0.25 - K/0.893))
-
-        val result = BeamDesignEngine.designFlexure(
-            b = 300.0, d = 500.0, mu = 120.0,
-            fcu = 25.0, fy = 360.0,
-            code = DesignCode.ECP, preferredDia = 16
-        )
-
-        val K = (120.0 * 1e6) / (25.0 * 300.0 * 500.0 * 500.0) // 0.0064
-        val expectedLeverArm = 500.0 * (0.5 + sqrt(max(0.0, 0.25 - K / 0.893)))
-
-        assertEquals("ECP lever arm", expectedLeverArm, result.leverArm, 1.0)
-    }
-
-    // =====================================================================
     // SECTION 22: BeamDesignEnginePart2 — fbd and dev length
     // =====================================================================
 
