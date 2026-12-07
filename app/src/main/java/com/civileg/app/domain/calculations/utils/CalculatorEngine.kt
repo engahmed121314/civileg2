@@ -815,10 +815,21 @@ class CalculatorEngine @Inject constructor(
         val shearRatio = if (shearCapacity > 0) Vu / shearCapacity else 0.0
         val utilization = max(axialRatio, max(flexRatio, shearRatio))
 
+        // Both producers project their warnings and their English twins from one pair list, but they arrive
+        // here as two lists. Concatenating them blindly can leave the combined English list the same length
+        // as the combined warnings while shifted against it - one producer short by a warning and the other
+        // long by one - and exportWarnings reads equal lengths as a migrated page and prints the shifted
+        // English. So the English list is built only when every producer is parallel; otherwise it stays
+        // empty, which exportWarnings reads as "not migrated" and prints the page's own warnings instead.
+        val producers = listOf(
+            beam.warnings to beam.warningsEn,
+            compression.warnings to compression.warningsEn
+        )
         warnings.addAll(beam.warnings)
         warnings.addAll(compression.warnings)
-        warningsEn.addAll(beam.warningsEn.orEmpty())
-        warningsEn.addAll(compression.warningsEn.orEmpty())
+        if (producers.all { (arabic, english) -> english.size == arabic.size }) {
+            producers.forEach { (_, english) -> warningsEn.addAll(english) }
+        }
         codeNotes.addAll(beam.codeNotes)
         codeNotes.addAll(compression.codeNotes)
         codeNotes.add("ECP 205 — utilization = max(axial, flexure, shear) = ${"%.3f".format(utilization)}")
