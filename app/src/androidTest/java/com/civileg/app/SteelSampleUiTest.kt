@@ -321,29 +321,49 @@ class SteelSampleUiTest {
             val pressable = k.nodeFacts(button and hasClickAction())
             File(k.out, name + "-tap-nodes.txt").writeText(pressable.joinToString("\n"))
             k.tapClickable(button)
+            // Any size counts while polling. iText writes nothing to disk until document.close(), so a report that
+            // throws between createDocument and close leaves a 0-byte file, and that is a different defect from an
+            // export that produced no file at all. The old length > 100 filter could not tell the two apart: both read
+            // as "no .pdf appeared", and the row spent two runs reading the wrong one.
             val deadline = System.currentTimeMillis() + 60000
-            var f: File? = null
+            var newest: File? = null
             while (System.currentTimeMillis() < deadline) {
-                f = dirs.flatMap { it.listFiles()?.toList() ?: emptyList() }
-                    .filter { it.extension == "pdf" && it.absolutePath !in existing && it.length() > 100 }
+                newest = dirs.flatMap { it.listFiles()?.toList() ?: emptyList() }
+                    .filter { it.extension == "pdf" && it.absolutePath !in existing }
                     .maxByOrNull { it.lastModified() }
-                if (f != null) break
+                if (newest != null && newest.length() > 100) break
                 android.os.SystemClock.sleep(1000)
+            }
+            val f: File? = newest?.takeIf { it.length() > 100 }
+            val aborted: File? = newest?.takeIf { it.length() <= 100 }
+            if (aborted != null) {
+                // The write began and stopped before the report was closed: an aborted export, named with its size.
+                val log = logcat()
+                File(k.out, name + "-aborted.txt").writeText(
+                    "aborted write: " + aborted.absolutePath + " length=" + aborted.length() +
+                        " bytes, which is a report that never reached document.close()\n\n" + log
+                )
+                k.failures += "EXPORT " + name + ": the export wrote " + aborted.name + " and stopped at " +
+                    aborted.length() + " bytes, so the report was never closed and there is no PDF to open" +
+                    " (PDF open intents seen: " + viewer.hits + ")\n  path: " + aborted.absolutePath +
+                    "\n  log (tag filtered, whole buffer):\n    " + log.lines().takeLast(40).joinToString("\n    ")
+                return
             }
             if (f == null) {
                 // Hits say whether the app tried to open a PDF at all: no hit and no file means the export produced
                 // nothing, a hit without a file means it wrote somewhere these directories do not cover. The directory
                 // contents rule out a report written elsewhere, and the log says why a report that reached no file
                 // stopped: every failure on that path is caught and logged, and none of them is shown on the screen.
+                // Name and size: a file listed without its size cannot say whether a write started and stopped.
                 val listing = dirs.joinToString(" | ") { d ->
-                    d.absolutePath + " -> " + (d.listFiles()?.joinToString(",") { it.name } ?: "?")
+                    d.absolutePath + " -> " + (d.listFiles()?.joinToString(",") { it.name + "(" + it.length() + ")" } ?: "?")
                 }
                 val log = logcat()
                 File(k.out, name + "-state.txt").writeText(
                     "dirs: " + listing + "\n\nbutton nodes (" + pressable.size + "):\n" +
                         pressable.joinToString("\n") + "\n\n" + log
                 )
-                k.failures += "EXPORT " + name + ": no .pdf appeared in cache, files, Documents or Downloads within 60 s" +
+                k.failures += "EXPORT " + name + ": no .pdf of any size appeared in cache, files, Documents or Downloads within 60 s" +
                     " (PDF open intents seen: " + viewer.hits + ")\n  dirs: " + listing +
                     "\n  button nodes (" + pressable.size + "):\n    " + pressable.joinToString("\n    ") +
                     "\n  log tail:\n    " + log.lines().takeLast(25).joinToString("\n    ")
