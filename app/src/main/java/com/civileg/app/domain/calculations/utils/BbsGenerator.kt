@@ -7,10 +7,12 @@ import com.civileg.app.domain.PileDesignResult
 import com.civileg.app.domain.RebarResult
 import com.civileg.app.domain.calculations.base.WaffleSlabDesign.WaffleSlabResult
 import com.civileg.app.domain.calculations.ecp.CombinedFootingResult
+import com.civileg.app.domain.calculations.ecp.ECPBondLength
+import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.SlabDesignResult
 import com.civileg.app.domain.calculations.InputGuard
-import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.calculations.detailing.SlabBarDetailing
+import com.civileg.app.domain.calculations.detailing.TieCount
 import com.civileg.app.domain.calculations.utils.CalculatorEngine.*
 import kotlinx.parcelize.Parcelize
 import kotlin.math.*
@@ -39,6 +41,29 @@ object StairTopBar {
 }
 
 object BbsGenerator {
+
+    /**
+     * Standard reinforcement stock length, mm. An app value: the schedule says for every mark whether its cut fits one
+     * stock length, because a cut with no statement about stock is a fabrication defect.
+     */
+    const val STOCK_LENGTH_MM = 12000.0
+
+    /**
+     * Splice lap as a multiple of the bond length.
+     *
+     * Source: ECP 203-2025 clause 4-2-5-2-6, printed page 4-58, item (ج): the tension lap is 1.3 l_d when the steel at
+     * the section is less than twice the steel required, or when the spliced steel at the section is more than half the
+     * steel there. Both hold here - the tank wall is designed to the required area, not to double it - so 1.3 l_d is the
+     * code's lap for these bars and not an app value. Where the section carries at least twice the required steel and not
+     * more than half of it is spliced, the lap is l_d itself (item (ب), printed page 4-57).
+     */
+    const val LAP_FACTOR = 1.3
+
+    /** Laps a bar of this length needs: one per joint, and a closed loop also laps at its closure. */
+    private fun lapsFor(lengthMm: Double, closedLoop: Boolean): Int {
+        val pieces = ceil(lengthMm / STOCK_LENGTH_MM).toInt().coerceAtLeast(1)
+        return if (closedLoop) pieces else pieces - 1
+    }
 
     /** Builds rows only from explicitly adopted physical groups. No extra
      * topping steel, hooks, laps or stirrups are invented here. Review-only
@@ -130,7 +155,7 @@ object BbsGenerator {
         result.stirrups.zones.forEach { zone ->
             val zoneLen = zone.endLocation - zone.startLocation
             if (zoneLen > 0 && zone.spacing > 0) {
-                tieCount += (zoneLen / zone.spacing).toInt() + 1
+                tieCount += TieCount.forLength(zoneLen, zone.spacing)
             }
         }
         if (tieCount == 0) tieCount = 1  // Minimum 1 tie
@@ -285,12 +310,12 @@ object BbsGenerator {
         val rows = mutableListOf<Row>()
         val mainDia = result.reinforcementMain.diameter
         val mainSpacing = result.reinforcementMain.spacing
-        val mainCount = (((lyMm - 2 * coverMm) / mainSpacing).toInt() + 1).coerceAtLeast(1)
+        val mainCount = TieCount.forLength(lyMm - 2 * coverMm, mainSpacing).coerceAtLeast(1)
         rows.add(Row("01", mainDia, mainCount, lxMm - 2 * coverMm, false))
 
         val secDia = result.reinforcementSecondary.diameter
         val secSpacing = result.reinforcementSecondary.spacing
-        val secCount = (((lxMm - 2 * coverMm) / secSpacing).toInt() + 1).coerceAtLeast(1)
+        val secCount = TieCount.forLength(lxMm - 2 * coverMm, secSpacing).coerceAtLeast(1)
         rows.add(Row("02", secDia, secCount, lyMm - 2 * coverMm, false))
 
         // The designed top mesh (ECP 203-2025 6-2-1-2-3 item 9, issued by the engine as topMeshBar for
@@ -299,8 +324,8 @@ object BbsGenerator {
         val topDia = result.topMeshBar.diameter
         val topSpacing = result.topMeshBar.spacing
         if (topDia > 0 && topSpacing > 0.0) {
-            val topCountX = (((lyMm - 2 * coverMm) / topSpacing).toInt() + 1).coerceAtLeast(1)
-            val topCountY = (((lxMm - 2 * coverMm) / topSpacing).toInt() + 1).coerceAtLeast(1)
+            val topCountX = TieCount.forLength(lyMm - 2 * coverMm, topSpacing).coerceAtLeast(1)
+            val topCountY = TieCount.forLength(lxMm - 2 * coverMm, topSpacing).coerceAtLeast(1)
             rows.add(Row("03", topDia, topCountX, lxMm - 2 * coverMm, true))
             rows.add(Row("04", topDia, topCountY, lyMm - 2 * coverMm, true))
         }
@@ -472,7 +497,7 @@ object BbsGenerator {
 
         val mainDia = result.reinforcement.diameter
         val mainSpacing = result.reinforcement.spacing
-        val mainCount = (((stairWidthMm - 2 * coverMm) / mainSpacing).toInt() + 1).coerceAtLeast(1)
+        val mainCount = TieCount.forLength(stairWidthMm - 2 * coverMm, mainSpacing).coerceAtLeast(1)
         val mainLength = com.civileg.app.utils.ElementDxfDrawings.Detailing.cutLength(
             listOf(0.0 to hookMm, 0.0 to 0.0, inclineMm to 0.0, inclineMm to hookMm), mainDia.toDouble())
         val entries = mutableListOf(
@@ -511,7 +536,7 @@ object BbsGenerator {
         val distSpacing = result.distributionReinforcement.spacing
         if (distDia > 0 && distSpacing > 0) {
             // Shape 3 on the sheet is a straight bar across the flight width with no hooks, at the count the sheet prints.
-            val distCount = (((inclineMm - 2.0 * coverMm) / distSpacing).toInt() + 1).coerceAtLeast(1)
+            val distCount = TieCount.forLength(inclineMm - 2.0 * coverMm, distSpacing).coerceAtLeast(1)
             val distLength = stairWidthMm - 2 * coverMm
             entries.add(
                 BbsEntry(
@@ -567,13 +592,18 @@ object BbsGenerator {
     /**
      * Generates a Bar Bending Schedule for a rectangular tank.
      *
-     * Wall steel is counted per wall face for all four walls (two faces), with a
-     * 40d anchorage into the base; base steel is provided in both directions.
+     * Every length is built from the design's own numbers: the cover the engine used ([coverMm], passed in with no
+     * default, so a schedule cannot be cut from a cover the design did not use) and the bars the engine selected.
+     *
+     * Marks: 01 wall vertical, both faces, height + 40d into the base; 02 and 03 base bottom steel in both directions,
+     * span + 2 x 9d; 04 and 05 wall horizontal, outer and inner face, each face's loop measured to that face and closed
+     * on a 40d lap. The horizontal anchorage is an app assumption - no clause for it was located in the references held -
+     * so the bars are cut straight between faces with no hook; [tankBbsNotes] carries the line that says so.
      */
     fun generateTankBbs(
         mark: String,
         result: TankResult,
-        coverMm: Double = 40.0
+        coverMm: Double
     ): List<BbsEntry> {
         InputGuard.notBlank("memberMark", mark)
         require(!result.type.name.contains("CIRCULAR")) {
@@ -583,6 +613,8 @@ object BbsGenerator {
         InputGuard.positive("tankWidth", result.width)
         InputGuard.positive("tankHeight", result.height)
         InputGuard.inRange("cover", coverMm, 20.0, 75.0)
+        // The engines record wall thickness in mm; the horizontal loops below are measured off it.
+        InputGuard.inRange("wallThickness", result.wallThickness, 100.0, 1500.0)
         InputGuard.positive("wallDiameter", result.wallReinforcement.diameter)
         InputGuard.positive("wallSpacing", result.wallReinforcement.spacing)
         InputGuard.positive("baseDiameter", result.baseReinforcement.diameter)
@@ -593,17 +625,33 @@ object BbsGenerator {
         val wallDia = result.wallReinforcement.diameter
         val wallSpacing = result.wallReinforcement.spacing
         val wallPerimeterMm = 2 * (result.length + result.width) * 1000.0
-        val wallBarsPerFace = ((wallPerimeterMm / wallSpacing).toInt() + 1).coerceAtLeast(1)
+        val wallBarsPerFace = TieCount.forLength(wallPerimeterMm, wallSpacing).coerceAtLeast(1)
         val wallBarCount = wallBarsPerFace * 2 // inner + outer face
-        val wallBarLength = result.height * 1000.0 + 40 * wallDia
+        // Anchorage into the base: the bond length table's tension value at the design's grade for an ECP design, and the
+        // app value of 40d only where the table prints no row for that grade and concrete strength (or for another code).
+        val tableAnchorageMultiple = if (result.code == DesignCode.ECP) {
+            ECPBondLength.tensionMultiple(result.fcu, result.fy)
+        } else {
+            Double.NaN
+        }
+        // The same multiple anchors the wall into the base and runs the base bars past their supports: the table's
+        // tension value at this grade, or the 40d app value when the table does not cover the pair.
+        val bondMultiple = if (tableAnchorageMultiple.isNaN()) 40.0 else tableAnchorageMultiple
+        val wallAnchorageMm = bondMultiple * wallDia
+        val wallBarLength = result.height * 1000.0 + wallAnchorageMm
+        // The lap: the cut is only fabrication-ready with one, and the mark states whether it still fits one stock length.
+        val wallLapMm = LAP_FACTOR * bondMultiple * wallDia
+        val wallLaps = lapsFor(wallBarLength, closedLoop = false)
+        val wallCutMm = wallBarLength + wallLaps * wallLapMm
         entries.add(
             BbsEntry(
                 memberMark = mark, barMark = "01",
                 diameter = wallDia, shapeCode = 0, count = wallBarCount,
                 lengthA = result.height * 1000.0,
-                lengthB = 40.0 * wallDia,
-                totalLengthPerBar = wallBarLength,
-                totalWeightKg = wallBarCount * wallBarLength / 1000.0 * (wallDia.toDouble().pow(2) / 162.0)
+                lengthB = wallAnchorageMm,
+                lengthC = wallLaps * wallLapMm,
+                totalLengthPerBar = wallCutMm,
+                totalWeightKg = wallBarCount * wallCutMm / 1000.0 * (wallDia.toDouble().pow(2) / 162.0)
             )
         )
 
@@ -611,10 +659,12 @@ object BbsGenerator {
         val baseSpacing = result.baseReinforcement.spacing
         val baseLengthMm = result.length * 1000.0
         val baseWidthMm = result.width * 1000.0
-        val barsAlongLength = (((baseWidthMm - 2 * coverMm) / baseSpacing).toInt() + 1).coerceAtLeast(1)
-        val barsAlongWidth = (((baseLengthMm - 2 * coverMm) / baseSpacing).toInt() + 1).coerceAtLeast(1)
-        val baseLenX = (baseLengthMm - 2 * coverMm) + 2 * 9 * baseDia
-        val baseLenY = (baseWidthMm - 2 * coverMm) + 2 * 9 * baseDia
+        val barsAlongLength = TieCount.forLength(baseWidthMm - 2 * coverMm, baseSpacing).coerceAtLeast(1)
+        val barsAlongWidth = TieCount.forLength(baseLengthMm - 2 * coverMm, baseSpacing).coerceAtLeast(1)
+        // 9d used to be the allowance at each end, which at this grade is about a fifth of the bond length the code asks
+        // for: a bar that short pulls out rather than develops. Both base mats now run the same bond length as the wall.
+        val baseLenX = (baseLengthMm - 2 * coverMm) + 2 * bondMultiple * baseDia
+        val baseLenY = (baseWidthMm - 2 * coverMm) + 2 * bondMultiple * baseDia
         entries.add(
             BbsEntry(
                 memberMark = mark, barMark = "02",
@@ -633,7 +683,191 @@ object BbsGenerator {
                 totalWeightKg = barsAlongWidth * baseLenY / 1000.0 * (baseDia.toDouble().pow(2) / 162.0)
             )
         )
+
+        // The base carries two mats: the span moment is sagging (bottom) and the support moment at the wall is hogging
+        // (top). A schedule with only the bottom mat is a base built with half its steel, so no top layer means no schedule.
+        val topBar = result.baseTopBar
+        require(topBar.diameter > 0 && topBar.spacing > 0.0) {
+            "The design records no top base layer, so the schedule would issue a base with one mat; no schedule is issued."
+        }
+        // Base top mat, both directions, from the top bars the engine designed for the support moment at the wall.
+        val topBarsAlongLength = TieCount.forLength(baseWidthMm - 2 * coverMm, topBar.spacing).coerceAtLeast(1)
+        val topBarsAlongWidth = TieCount.forLength(baseLengthMm - 2 * coverMm, topBar.spacing).coerceAtLeast(1)
+        val topLenX = (baseLengthMm - 2 * coverMm) + 2 * bondMultiple * topBar.diameter
+        val topLenY = (baseWidthMm - 2 * coverMm) + 2 * bondMultiple * topBar.diameter
+        entries.add(
+            BbsEntry(
+                memberMark = mark, barMark = "06",
+                diameter = topBar.diameter, shapeCode = 0, count = topBarsAlongLength,
+                lengthA = baseLengthMm - 2 * coverMm,
+                totalLengthPerBar = topLenX,
+                totalWeightKg = topBarsAlongLength * topLenX / 1000.0 * (topBar.diameter.toDouble().pow(2) / 162.0)
+            )
+        )
+        entries.add(
+            BbsEntry(
+                memberMark = mark, barMark = "07",
+                diameter = topBar.diameter, shapeCode = 0, count = topBarsAlongWidth,
+                lengthA = baseWidthMm - 2 * coverMm,
+                totalLengthPerBar = topLenY,
+                totalWeightKg = topBarsAlongWidth * topLenY / 1000.0 * (topBar.diameter.toDouble().pow(2) / 162.0)
+            )
+        )
+
+        // Wall horizontal mat, one loop per face per level, from the horizontal bars the engine selected. A schedule
+        // without this mat was the defect: the wall carries a horizontal mat on both faces and nothing issued it.
+        val hBar = result.wallHorizontalBar
+        require(hBar.diameter > 0 && hBar.spacing > 0.0) {
+            "The design records no wall horizontal steel, so the schedule would omit the wall mat; no schedule is issued."
+        }
+        val hBarsPerFace = TieCount.forLength(result.height * 1000.0, hBar.spacing)
+        // Each face's loop is measured to that face and inset by the cover. The inner face loop is shorter than the
+        // outer by the wall thickness on each of the four sides.
+        val outerLoopMm = wallPerimeterMm - 8 * coverMm
+        val innerLoopMm = wallPerimeterMm - 8 * result.wallThickness + 8 * coverMm
+        val hLapMm = LAP_FACTOR * bondMultiple * hBar.diameter
+        for ((barMark, loopMm) in listOf("04" to outerLoopMm, "05" to innerLoopMm)) {
+            // A closed loop always laps at its closure, and once more per joint when it is longer than one stock length.
+            val hLaps = lapsFor(loopMm, closedLoop = true)
+            val cutMm = loopMm + hLaps * hLapMm
+            entries.add(
+                BbsEntry(
+                    memberMark = mark, barMark = barMark,
+                    diameter = hBar.diameter, shapeCode = 0, count = hBarsPerFace,
+                    lengthA = loopMm, lengthB = hLaps * hLapMm,
+                    totalLengthPerBar = cutMm,
+                    totalWeightKg = hBarsPerFace * cutMm / 1000.0 * (hBar.diameter.toDouble().pow(2) / 162.0)
+                )
+            )
+        }
         return entries
+    }
+
+    /**
+     * The lines that print beside the tank bar schedule, so the sheet says where its cut lengths come from.
+     * The first line is the horizontal anchorage: an app assumption, because no clause for it was located in the
+     * references held. The second is the cover the cuts were made with.
+     */
+    fun tankBbsNotes(result: TankResult, arabic: Boolean): List<String> {
+        val cover = result.coverMm
+        val tableMultiple = if (result.code == DesignCode.ECP) {
+            ECPBondLength.tensionMultiple(result.fcu, result.fy)
+        } else {
+            Double.NaN
+        }
+        val fcu = result.fcu.toInt()
+        val fy = result.fy.toInt()
+        // The multiple the cuts actually use: the table's tension value, or the 40d app value where the table prints
+        // no row or column for this pair. Same name and same expression as the generator's bondMultiple.
+        val bondMultiple = if (tableMultiple.isNaN()) 40.0 else tableMultiple
+        val wallLine = if (tableMultiple.isNaN()) {
+            "Wall vertical anchorage: an app value of 40d, because the bond length table prints no row for fcu $fcu with fy $fy (or the design is not an ECP design)."
+        } else {
+            "Wall vertical anchorage: ${tableMultiple.toInt()} phi in tension, the bond length table's value for fcu $fcu with fy $fy (ECP 203-2025, printed page 4-53, straight bars with projections column)."
+        }
+        val wallLineAr = if (tableMultiple.isNaN()) {
+            "تثبيت تسليح الجدار الرأسي: قيمة تطبيقية 40d، لأن جدول أطوال التماسك لا يعرض صفا لـ fcu $fcu مع fy $fy (أو أن التصميم ليس بالكود المصري)."
+        } else {
+            "تثبيت تسليح الجدار الرأسي: ${tableMultiple.toInt()} مرة القطر في الشد، وهي قيمة جدول أطوال التماسك لـ fcu $fcu مع fy $fy (ECP 203-2025، صفحة مطبوعة 4-53، عمود الأسياخ المستقيمة ذات النتوءات)."
+        }
+        return if (arabic) listOf(
+            "فرض تطبيقي: لم يُعثر في المراجع المتاحة على بند تثبيت تسليح الجدار الأفقي، لذا يُقطع السيخ مستقيما بين الوجهين بلا خطاف ويُغلق بتراكب 40d، وهو قيمة تطبيقية وليست متطلب كود.",
+            wallLineAr,
+            "أسياخ القاعدة تُقطع بامتداد 9d من كل طرف: قيمة تطبيقية، وليست قيمة جدول أطوال التماسك.",
+            "القطع بالغطاء المستخدم في التصميم (${cover.toInt()} مم)، لا بقيمة افتراضية."
+        ) else listOf(
+            "App assumption: the anchorage rule for wall horizontal steel was not located in the references held, so the horizontal bars are cut straight between faces with no hook and close on a 40d lap, which is an app value and not a code requirement.",
+            wallLine,
+            "Base: two mats. Marks 02 and 03 are the bottom mat for the span moment and marks 06 and 07 the top mat for the support moment at the wall, each designed on its own tension face (ECP 203-2025 flexure method, minimum steel per face).",
+            baseEndLine(result, bondMultiple),
+            stockLineEn(result, cover, bondMultiple),
+            loopLineEn(result, cover, bondMultiple),
+            "Lap: ${"%.1f".format(LAP_FACTOR)} x the bond length (ECP 203-2025 clause 4-2-5-2-6, printed page 4-58, the condition that applies when the steel at the section is less than twice the steel required or more than half of it is spliced), because the tank wall is designed to the required area; where a section carries double the required steel with not more than half of it spliced the lap is the bond length itself (printed page 4-57). Stock length ${(STOCK_LENGTH_MM / 1000.0).toInt()} m is an app value.",
+            "Cut with the cover the design used (${cover.toInt()} mm), not with a default."
+        )
+    }
+
+    /**
+     * Why this tank issues no bar schedule, as the lines the page, the PDF and the DXF print in the table's place,
+     * or an empty list when a schedule is issued. A tank that shows no schedule and no reason reads as a finished
+     * sheet: the circular base has no two-face model in this app, so its mat cannot be scheduled, and a wall-only
+     * schedule is not issued in its place. The circular cover line is the second: the 50 mm used in that design is an
+     * app value, and no clause fixing it was located in the references held.
+     */
+    fun tankBbsRefusalNotes(result: TankResult, arabic: Boolean): List<String> {
+        if (result.type.name.contains("CIRCULAR")) {
+            return if (arabic) listOf(
+                "لا يصدر جدول قص وثني حديد لهذا الخزان: القاعدة الدائرية ليس لها نموذج بوجهين في هذا التطبيق (عزوم قطرية وشعاعية)، فلا يمكن إعداد جدول لحديد القاعدة، ولا يصدر جدول للجدار وحده بدلا منه.",
+                "غطاء 50 مم المستخدم في تصميم الخزان الدائري قيمة تطبيقية، ولم يُعثر في المراجع المتاحة على بند يحدده."
+            ) else listOf(
+                "No bar bending schedule is issued for this tank: the circular base has no two-face model in this app (radial and circumferential moments), so the base mat cannot be scheduled, and a wall-only schedule is not issued in its place.",
+                "The 50 mm cover used in the circular tank design is an app value; no clause fixing it was located in the references held."
+            )
+        }
+        // Each guard the generator raises has a sentence in both languages, so the Arabic page carries no English line.
+        val noTopMat = !(result.baseTopBar.diameter > 0 && result.baseTopBar.spacing > 0.0)
+        val noHorizontal = !(result.wallHorizontalBar.diameter > 0 && result.wallHorizontalBar.spacing > 0.0)
+        val cover = result.coverMm
+        return when {
+            noTopMat -> if (arabic) listOf(
+                "لا يصدر جدول قص وثني حديد لهذا الخزان: التصميم لا يسجل طبقة علوية لحديد القاعدة، فكان الجدول سيصدر قاعدة بطبقة واحدة، وهي نصف حديد القاعدة، فلا يصدر جدول."
+            ) else listOf(
+                "No bar bending schedule is issued for this tank: the design records no top base layer, so the schedule would issue a base with one mat, half its steel."
+            )
+            noHorizontal -> if (arabic) listOf(
+                "لا يصدر جدول قص وثني حديد لهذا الخزان: التصميم لا يسجل حديدا أفقيا للجدار، فكان الجدول سيهمش شبكة الجدار، فلا يصدر جدول."
+            ) else listOf(
+                "No bar bending schedule is issued for this tank: the design records no wall horizontal steel, so the schedule would omit the wall mat."
+            )
+            cover < 20.0 || cover > 75.0 -> if (arabic) listOf(
+                "لا يصدر جدول قص وثني حديد لهذا الخزان: التصميم لا يسجل غطاء صالحا (${cover.toInt()} مم)، فلا يمكن قص الأسياخ."
+            ) else listOf(
+                "No bar bending schedule is issued for this tank: the design records no usable cover (${cover.toInt()} mm), so the bars cannot be cut."
+            )
+            else -> {
+                // Anything else the generator refuses: the guard's own sentence, after an Arabic lead-in on the Arabic page.
+                val failure = runCatching { generateTankBbs("T1", result, cover) }.exceptionOrNull()
+                    ?: return emptyList()
+                val reason = failure.message?.takeIf { it.isNotBlank() } ?: "the bar schedule could not be generated"
+                if (arabic) listOf("لم يصدر جدول قص وثني حديد لهذا الخزان لبيانات تصميم غير مكتملة: $reason")
+                else listOf("No bar bending schedule is issued for this tank: $reason")
+            }
+        }
+    }
+
+    /** The base bars' end allowance: it used to be 9d, and the note says so and why it changed. */
+    private fun baseEndLine(result: TankResult, bondMultiple: Double): String {
+        val where = if (result.code == DesignCode.ECP && !ECPBondLength.tensionMultiple(result.fcu, result.fy).isNaN()) {
+            "the bond length table's value for fcu ${result.fcu.toInt()} with fy ${result.fy.toInt()}"
+        } else {
+            "the 40d app value, because the table prints no row for this grade and concrete strength"
+        }
+        return "Base bars run ${bondMultiple.toInt()} phi past their supports at each end, $where. They used to be cut with 9d: 9 phi is a fifth of that bond length at this grade, so it was a bar that pulls out rather than develops, and every base bar is now ${(2 * (bondMultiple - 9.0)).toInt()} phi longer."
+    }
+
+    /** Mark 01's stock statement: pieces, laps and whether the cut fits one stock length. */
+    private fun stockLineEn(result: TankResult, cover: Double, bondMultiple: Double): String {
+        val dia = result.wallReinforcement.diameter
+        val barLength = result.height * 1000.0 + bondMultiple * dia
+        val laps = lapsFor(barLength, closedLoop = false)
+        val lap = LAP_FACTOR * bondMultiple * dia
+        return if (laps == 0) {
+            "Mark 01: one piece per bar and no lap; the ${barLength.toInt()} mm cut fits one ${(STOCK_LENGTH_MM / 1000.0).toInt()} m stock length."
+        } else {
+            "Mark 01: $laps lap(s) of ${lap.toInt()} mm per bar, cut ${(barLength + laps * lap).toInt()} mm; the bar does not fit one stock length. Adjacent laps are staggered with their centres at least ${"%.1f".format(LAP_FACTOR)} splice lengths apart (clause 4-2-5-2-6, printed page 4-57), and no splice sits in the region of maximum moment (clause 4-2-5-2-5, printed page 4-57)."
+        }
+    }
+
+    /** Marks 04 and 05: the loop length, the closure lap, and where the splice falls. */
+    private fun loopLineEn(result: TankResult, cover: Double, bondMultiple: Double): String {
+        val perimeter = 2 * (result.length + result.width) * 1000.0
+        val outer = perimeter - 8 * cover
+        val inner = perimeter - 8 * result.wallThickness + 8 * cover
+        val dia = result.wallHorizontalBar.diameter
+        val lap = LAP_FACTOR * bondMultiple * dia
+        val outerLaps = lapsFor(outer, closedLoop = true)
+        val innerLaps = lapsFor(inner, closedLoop = true)
+        return "Marks 04 and 05: loops of ${outer.toInt()} mm and ${inner.toInt()} mm, $outerLaps and $innerLaps laps of ${lap.toInt()} mm (the closure and one per joint past one stock length). Adjacent laps are staggered with their centres at least ${"%.1f".format(LAP_FACTOR)} splice lengths apart (clause 4-2-5-2-6, printed page 4-57); the position of each splice is set on site."
     }
 
     /**
@@ -673,7 +907,7 @@ object BbsGenerator {
         val entries = mutableListOf<BbsEntry>()
 
         // 01 - Stem vertical bars, inner + outer face
-        val vertPerFace = (((lengthMm - 2 * coverMm) / stemSpacing).toInt() + 1).coerceAtLeast(1)
+        val vertPerFace = TieCount.forLength(lengthMm - 2 * coverMm, stemSpacing).coerceAtLeast(1)
         val vertCount = vertPerFace * 2
         // Straight length from top cover to bottom cover of the wall + one 12 phi hook leg at the base end (ECP 203-2025 Table 4-7, printed, L hook:
         // leg 12 phi, bend arc not added). The old "+ 40 d anchorage" was an unsourced constant that also double-counted the base depth already inside H.
@@ -696,7 +930,7 @@ object BbsGenerator {
         val distBar = result.stemDistribution
         if (distBar != null && distBar.diameter > 0 && distBar.spacing > 0.0) {
             val stemHeightMm = heightMm - result.baseThicknessMm
-            val horizLayers = (((stemHeightMm - 2 * coverMm) / distBar.spacing).toInt() + 1).coerceAtLeast(1)
+            val horizLayers = TieCount.forLength(stemHeightMm - 2 * coverMm, distBar.spacing).coerceAtLeast(1)
             val horizLength = lengthMm - 2 * coverMm   // straight, no end hooks: none is required by the calc (one bar length, one source)
             entries.add(
                 BbsEntry(
@@ -713,7 +947,7 @@ object BbsGenerator {
         val baseSpacing = result.baseReinforcement.spacing
 
         // 03 - Base transverse bars (toe to heel)
-        val transverseCount = (((lengthMm - 2 * coverMm) / baseSpacing).toInt() + 1).coerceAtLeast(1)
+        val transverseCount = TieCount.forLength(lengthMm - 2 * coverMm, baseSpacing).coerceAtLeast(1)
         val transverseLength = baseWidthMm - 2 * coverMm   // straight base to base; the old "+ 2 x 40 d" made a 2000 mm base carry 4140 mm bars
         entries.add(
             BbsEntry(
@@ -726,7 +960,7 @@ object BbsGenerator {
         )
 
         // 04 - Base longitudinal distribution bars
-        val distCount = (((baseWidthMm - 2 * coverMm) / baseSpacing).toInt() + 1).coerceAtLeast(1)
+        val distCount = TieCount.forLength(baseWidthMm - 2 * coverMm, baseSpacing).coerceAtLeast(1)
         val distLength = lengthMm - 2 * coverMm
         entries.add(
             BbsEntry(
@@ -748,7 +982,7 @@ object BbsGenerator {
             val heelSpacing = heelBar.spacing
             InputGuard.positive("heelDiameter", heelDia)
             InputGuard.positive("heelSpacing", heelSpacing)
-            val heelCount = (((lengthMm - 2 * coverMm) / heelSpacing).toInt() + 1).coerceAtLeast(1)
+            val heelCount = TieCount.forLength(lengthMm - 2 * coverMm, heelSpacing).coerceAtLeast(1)
             val heelLength = baseWidthMm - 2 * coverMm
             entries.add(
                 BbsEntry(

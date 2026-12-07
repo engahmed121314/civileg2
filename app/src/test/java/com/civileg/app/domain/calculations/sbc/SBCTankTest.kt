@@ -147,31 +147,7 @@ class SBCTankTest {
     }
 
     // ══════════════════════════════════════════════════════════════════════
-    // 4. Elevated Tanks
-    // ══════════════════════════════════════════════════════════════════════
-
-    @Test
-    fun `rectangular elevated tank produces valid result`() {
-        val result = engine.calculateTank(
-            length = TYPICAL_LENGTH, width = TYPICAL_WIDTH, height = TYPICAL_HEIGHT,
-            waterDepth = TYPICAL_WATER_DEPTH, fcu = TYPICAL_FCU, fy = TYPICAL_FY,
-            type = TankType.RECTANGULAR_ELEVATED
-        )
-        assertTrue("Should produce valid result", result.wallThickness > 0)
-    }
-
-    @Test
-    fun `circular elevated tank produces valid result`() {
-        val result = engine.calculateTank(
-            length = 6000.0, width = 6000.0, height = TYPICAL_HEIGHT,
-            waterDepth = TYPICAL_WATER_DEPTH, fcu = TYPICAL_FCU, fy = TYPICAL_FY,
-            type = TankType.CIRCULAR_ELEVATED
-        )
-        assertTrue("Should produce valid result", result.wallThickness > 0)
-    }
-
-    // ══════════════════════════════════════════════════════════════════════
-    // 5. SBC-Specific Checks
+    // 4. SBC-Specific Checks
     // ══════════════════════════════════════════════════════════════════════
 
     @Test

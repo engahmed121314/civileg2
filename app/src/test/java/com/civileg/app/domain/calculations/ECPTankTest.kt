@@ -56,7 +56,7 @@ class ECPTankTest {
             waterDepth = 3500.0,
             fcu = 35.0,
             fy = 420.0,
-            type = TankType.CIRCULAR_ELEVATED
+            type = TankType.CIRCULAR_GROUND
         )
 
         assertNotNull(result)

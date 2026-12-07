@@ -1691,6 +1691,15 @@
     <string name="tank_base_thickness">Base Thickness (mm)</string>
     <string name="tank_max_water_pressure">Max Pressure</string>
     <string name="tank_wall_reinforcement">Wall Steel</string>
+    <string name="tank_base_reinforcement">Base Steel</string>
+    <string name="tank_wall_horizontal">Wall Horizontal Steel</string>
+    <string name="tank_base_moment_edge">Base moment at the wall</string>
+    <string name="tank_base_moment_midspan">Base moment at midspan</string>
+    <string name="tank_base_moment_hogging">hogging</string>
+    <string name="tank_base_moment_sagging">sagging</string>
+    <string name="tank_base_bottom_min_note">Base bottom mat is the clause 4-3-2-7 item 2 minimum: the base model returns no sagging moment on this case, so there is nothing for it to carry.</string>
+    <string name="tank_base_bottom_designed_note">Base bottom mat is designed for the span moment.</string>
+    <string name="tank_check_not_assessed_note">– the app does not judge this check: no acceptance limit is printed in the code text held</string>
 
     <!-- Converter -->
     <string name="converter_length">Length</string>
@@ -2860,6 +2869,7 @@
     <string name="bx_excludes" formatted="false">excludes anchorage, bends, laps, top and landing steel</string>
     <string name="tk_calc_steps" formatted="false">Tank calculation steps</string>
     <string name="tk_bbs_title" formatted="false">Tank bar bending schedule</string>
+    <string name="tk_bbs_refused_title" formatted="false">Bar bending schedule not issued</string>
     <string name="tk_boq_title" formatted="false">Tank bill of quantities</string>
     <string name="bx_indicative" formatted="false">indicative ratio, not designed bars</string>
     <string name="chk_st_geo_prefix" formatted="false">Geometry limit:</string>
@@ -2934,6 +2944,11 @@
     <string name="stp_fs_exceeds" formatted="false">Exceeds limit</string>
     <string name="stp_fs_defl_est" formatted="false">Deflection (estimate)</string>
     <string name="lbl_steel_indicative">Steel (indicative ratio, not designed bars)</string>
+    <string name="tank_steel_schedule_total" formatted="false">Steel, bar bending schedule total</string>
+    <string name="tank_steel_estimate_retired" formatted="false">Engine estimate, not the quantity</string>
+    <string name="tank_steel_takeoff_walls_only" formatted="false">Steel, take-off of the wall bars (circular base not scheduled)</string>
+    <string name="tank_concrete_members_note" formatted="false">Concrete from the members: base, walls, roof where the tank has one; the corner where two walls meet is counted once</string>
+    <string name="tank_concrete_roof" formatted="false">Roof slab (covered tank, base thickness)</string>
     <string name="slab_bbs_title">Slab Bar Bending Schedule</string>
     <string name="slab_support_condition">Support system (ECP 203-2025 Table 4-10 and 6-2-1-2-1)</string>
     <string name="slab_sup_unspec">Not declared</string>

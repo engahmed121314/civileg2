@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.utils
 
+import com.civileg.app.domain.calculations.ecp.ECPBondLength
 import com.civileg.app.domain.entities.DesignCode
 
 import com.civileg.app.domain.entities.StirrupZone
@@ -344,8 +345,9 @@ class BbsGeneratorTest {
         // (5000 - 2*25) / 150 + 1
         assertEquals(34, main.count)
         assertEquals(10, secondary.diameter)
-        // floor((4000 - 2*25) / 200) + 1
-        assertEquals(20, secondary.count)
+        // ceil((4000 - 2*25) / 200) + 1 = 21, not floor + 1 = 20: a set-out must close on a gap no wider than the
+        // designed 200 mm, and 19 spaces of 3950 mm are 207.9 mm each (detailing/TieCount).
+        assertEquals(21, secondary.count)
         assertTrue(main.totalWeightKg > 0.0)
         assertTrue(secondary.totalWeightKg > 0.0)
     }
@@ -366,9 +368,10 @@ class BbsGeneratorTest {
         val withTop = validSlabResult().copy(topMeshBar = ReinforcementBar(diameter = 8, spacing = 200.0))
         val entries = BbsGenerator.generateSlabBbs("S1", withTop, lxMm = 4000.0, lyMm = 5000.0)
         assertEquals(4, entries.size)
-        // ((5000 - 50) / 200).toInt() + 1 = 25 bars along X; ((4000 - 50) / 200).toInt() + 1 = 20 along Y
-        assertEquals(25, entries.first { it.barMark == "03" }.count)
-        assertEquals(20, entries.first { it.barMark == "04" }.count)
+        // ceil((5000 - 50) / 200) + 1 = 26 bars along X; ceil((4000 - 50) / 200) + 1 = 21 along Y. The old
+        // floor + 1 gave 25 and 20, which spaced the bars at 206.3 mm and 207.9 mm against a designed 200 mm.
+        assertEquals(26, entries.first { it.barMark == "03" }.count)
+        assertEquals(21, entries.first { it.barMark == "04" }.count)
         assertEquals(8, entries.first { it.barMark == "03" }.diameter)
     }
 
@@ -463,7 +466,9 @@ class BbsGeneratorTest {
         val main = entries.first { it.barMark == "01" }
         // run 3000, 10 risers -> rise 1750, incline ~3473 mm plus tails/hooks
         assertTrue(main.totalLengthPerBar > 3470.0)
-        assertEquals(8, main.count) // floor((1200 - 50) / 150) + 1
+        // ceil((1200 - 50) / 150) + 1 = 9: 7 spaces of 1150 mm are 164.3 mm against a designed 150 mm, so the
+        // set-out takes 8 (detailing/TieCount). floor + 1 gave 8, which under-counted the flight by one bar.
+        assertEquals(9, main.count)
         assertTrue(entries.all { it.totalWeightKg > 0.0 })
     }
 
@@ -498,30 +503,125 @@ class BbsGeneratorTest {
 
     @Test
     fun `tank bbs counts wall faces and both base directions`() {
+        // The tank engines record wall and base thickness in mm, and the cover the design used.
         val result = TankResult(
             type = TankType.UNDERGROUND,
             length = 4.0,
             width = 3.0,
             height = 2.5,
-            wallThickness = 0.25,
-            baseThickness = 0.30,
+            wallThickness = 250.0,
+            baseThickness = 300.0,
             wallReinforcement = ReinforcementBar(diameter = 12, spacing = 200.0, numBars = 0),
+            wallHorizontalBar = ReinforcementBar(diameter = 10, spacing = 120.0, numBars = 0),
+            baseTopBar = ReinforcementBar(diameter = 12, spacing = 150.0, numBars = 0),
             baseReinforcement = ReinforcementBar(diameter = 12, spacing = 200.0, numBars = 0),
             isSafe = true,
             concreteVolume = 12.0,
             steelWeight = 600.0,
             cost = 0.0,
-            code = DesignCode.ECP
+            code = DesignCode.ECP,
+            coverMm = 25.0
         )
 
-        val entries = BbsGenerator.generateTankBbs("T1", result)
+        val entries = BbsGenerator.generateTankBbs("T1", result, coverMm = result.coverMm)
 
-        assertEquals(3, entries.size)
+        assertEquals(7, entries.size)
         val wall = entries.first { it.barMark == "01" }
         // perimeter 14000 / 200 + 1 = 71 per face, two faces
         assertEquals(142, wall.count)
-        assertEquals((2500.0 + 40 * 12).toInt(), wall.totalLengthPerBar.toInt())
-        assertTrue(entries.drop(1).all { it.count > 0 && it.totalWeightKg > 0.0 })
+        // anchorage into the base = the bond length table's tension value for this fcu and fy (fcu 25, fy 400 -> 55 phi)
+        assertEquals(
+            (2500.0 + ECPBondLength.tensionMultiple(result.fcu, result.fy) * 12).toInt(),
+            wall.totalLengthPerBar.toInt()
+        )
+
+        // Horizontal mat: one loop per face per level. A level count is a set-out, so it is ceil(2500 / 120) + 1 = 22,
+        // never floor + 1: floor would put the top level more than 120 mm below the top of the wall.
+        val outer = entries.first { it.barMark == "04" }
+        assertEquals(22, outer.count)
+        // the loop is longer than one 12 m stock length, so it is two pieces: a closure lap and one joint lap
+        val lapMm = BbsGenerator.LAP_FACTOR * ECPBondLength.tensionMultiple(result.fcu, result.fy) * 10.0
+        val outerLoop = 14000.0 - 8 * 25.0
+        assertEquals((outerLoop + 2 * lapMm).toInt(), outer.totalLengthPerBar.toInt())
+        val inner = entries.first { it.barMark == "05" }
+        // the inner face loop is shorter than the outer by the wall thickness on each of the four sides
+        val innerLoop = 14000.0 - 8 * 250.0 + 8 * 25.0
+        assertEquals((innerLoop + 2 * lapMm).toInt(), inner.totalLengthPerBar.toInt())
+        assertTrue(entries.all { it.count > 0 && it.totalWeightKg > 0.0 })
+
+        // The base top mat, counted with the set-out rule ceil(clear / spacing) + 1, so no delivered spacing exceeds the
+        // designed 150 mm. Mark 06 runs along the 4.0 m length and is counted across the 3.0 m width: ceil(2950 / 150) + 1
+        // = 21. Mark 07 runs along the 3.0 m width and is counted across the 4.0 m length: ceil(3950 / 150) + 1 = 28.
+        // With floor + 1 they were 20 and 27, which spaced the bars 155.3 and 151.9 mm apart against a design of 150.
+        val topX = entries.first { it.barMark == "06" }
+        assertEquals(21, topX.count)
+        val bond = ECPBondLength.tensionMultiple(result.fcu, result.fy)
+        assertEquals(((4000.0 - 50.0) + 2 * bond * 12.0).toInt(), topX.totalLengthPerBar.toInt())
+        val topY = entries.first { it.barMark == "07" }
+        assertEquals(28, topY.count)
+
+        // The vertical bar fits one stock length, so it carries no lap; the loops do not fit, so they do.
+        assertEquals(0.0, wall.lengthC, 1e-9)
+        assertTrue("a loop past 12 m must carry its laps in the cut", outer.lengthB > 0.0)
+    }
+
+    @Test
+    fun `bond length table gives the printed multiples and no value off the table`() {
+        // ribbed deformed column, read from printed page 4-53: fcu 20 60, 25 55, 30 50, 35 45, 40 42, 45 and above 40
+        assertEquals(60.0, ECPBondLength.tensionMultiple(20.0, 420.0), 1e-9)
+        assertEquals(55.0, ECPBondLength.tensionMultiple(25.0, 420.0), 1e-9)
+        assertEquals(50.0, ECPBondLength.tensionMultiple(30.0, 420.0), 1e-9)
+        assertEquals(45.0, ECPBondLength.tensionMultiple(35.0, 420.0), 1e-9)
+        assertEquals(42.0, ECPBondLength.tensionMultiple(40.0, 420.0), 1e-9)
+        assertEquals(40.0, ECPBondLength.tensionMultiple(45.0, 420.0), 1e-9)
+        assertEquals(40.0, ECPBondLength.tensionMultiple(60.0, 420.0), 1e-9)
+        // the fy 350 column is the same one; the plain and high-strength columns are their own
+        assertEquals(50.0, ECPBondLength.tensionMultiple(30.0, 350.0), 1e-9)
+        assertEquals(35.0, ECPBondLength.tensionMultiple(30.0, 240.0), 1e-9)
+        assertEquals(65.0, ECPBondLength.tensionMultiple(30.0, 500.0), 1e-9)
+        assertEquals(40.0, ECPBondLength.compressionMultiple(30.0, 420.0), 1e-9)
+        // nothing off the table: fy 500 has no fcu 20 row, fy 700 has no column at all, fcu 15 has no row
+        assertTrue(ECPBondLength.tensionMultiple(20.0, 500.0).isNaN())
+        assertTrue(ECPBondLength.tensionMultiple(30.0, 700.0).isNaN())
+        assertTrue(ECPBondLength.tensionMultiple(15.0, 420.0).isNaN())
+        assertTrue(ECPBondLength.covers(30.0, 420.0))
+        assertFalse(ECPBondLength.covers(30.0, 700.0))
+    }
+
+    @Test
+    fun `tank bbs cuts with the design cover and issues nothing without the wall mat`() {
+        val result = TankResult(
+            type = TankType.UNDERGROUND,
+            length = 4.0,
+            width = 3.0,
+            height = 2.5,
+            wallThickness = 250.0,
+            baseThickness = 300.0,
+            wallReinforcement = ReinforcementBar(diameter = 12, spacing = 200.0, numBars = 0),
+            wallHorizontalBar = ReinforcementBar(diameter = 10, spacing = 120.0, numBars = 0),
+            baseTopBar = ReinforcementBar(diameter = 12, spacing = 150.0, numBars = 0),
+            baseReinforcement = ReinforcementBar(diameter = 12, spacing = 200.0, numBars = 0),
+            isSafe = true,
+            concreteVolume = 12.0,
+            steelWeight = 600.0,
+            cost = 0.0,
+            code = DesignCode.ECP,
+            coverMm = 25.0
+        )
+
+        // The cut follows the cover it is given: 15 mm more cover at each end of a base bar is 30 mm less bar.
+        val at25 = BbsGenerator.generateTankBbs("T1", result, coverMm = 25.0).first { it.barMark == "02" }.totalLengthPerBar
+        val at40 = BbsGenerator.generateTankBbs("T1", result, coverMm = 40.0).first { it.barMark == "02" }.totalLengthPerBar
+        assertEquals(2 * (40.0 - 25.0), at25 - at40, 1e-6)
+
+        // No horizontal bars in the design means no schedule at all, not a schedule missing a wall mat.
+        assertThrows(IllegalArgumentException::class.java) {
+            BbsGenerator.generateTankBbs("T1", result.copy(wallHorizontalBar = ReinforcementBar()), coverMm = 25.0)
+        }
+        // The same for the top base layer: no top mat, no schedule, rather than a base built with one mat.
+        assertThrows(IllegalArgumentException::class.java) {
+            BbsGenerator.generateTankBbs("T1", result.copy(baseTopBar = ReinforcementBar()), coverMm = 25.0)
+        }
     }
 
     @Test
@@ -546,7 +646,8 @@ class BbsGeneratorTest {
         val horiz = entries.first { it.barMark == "02" }
         // Distribution row = the distribution design, one face (as the sheet draws it), layers over the stem
         assertEquals(10, horiz.diameter)
-        assertEquals(((4000.0 - 100.0) / 250.0).toInt() + 1, horiz.count)
+        // ceil((4000 - 100) / 250) + 1 = 17 layers (the wall records no base thickness, so the stem is the full height)
+        assertEquals(17, horiz.count)
         assertEquals((10000.0 - 100.0).toInt(), horiz.totalLengthPerBar.toInt())
         val vertical = entries.first { it.barMark == "01" }
         // ((10000 - 100) / 150) + 1 = 67 per face -> 134 both faces
@@ -554,8 +655,8 @@ class BbsGeneratorTest {
         // (4000 - 2 x 50 cover) straight + one 12 phi hook leg (ECP Table 4-7)
         assertEquals((4000.0 - 100.0 + 12 * 16).toInt(), vertical.totalLengthPerBar.toInt())
         val transverse = entries.first { it.barMark == "03" }
-        // ((10000 - 100) / 200) + 1 = 50
-        assertEquals(50, transverse.count)
+        // ceil((10000 - 100) / 200) + 1 = 51: 49 spaces of 9900 mm are 202 mm against a designed 200 mm
+        assertEquals(51, transverse.count)
         assertEquals((2500.0 - 100.0).toInt(), transverse.totalLengthPerBar.toInt())   // straight, base width - 2 cover
         assertTrue(entries.all { it.count > 0 && it.totalWeightKg > 0.0 })
     }

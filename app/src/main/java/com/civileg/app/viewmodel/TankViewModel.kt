@@ -107,7 +107,13 @@ class TankViewModel @Inject constructor(
     fun saveTank(projectId: Long, name: String, result: CalculatorEngine.TankResult) {
         viewModelScope.launch {
             try {
-                repository.saveTankDesign(projectId, name, result)
+                // A saved record must carry the steel figure the sheet prints, so the schedule's total goes with it
+                // when one is issued; a tank with no schedule saves the estimate and says so.
+                val scheduleSteelKg = runCatching {
+                    com.civileg.app.domain.calculations.utils.BbsGenerator
+                        .generateTankBbs("T1", result, result.coverMm)
+                }.getOrDefault(emptyList()).sumOf { it.totalWeightKg }.takeIf { it > 0.0 }
+                repository.saveTankDesign(projectId, name, result, scheduleSteelKg = scheduleSteelKg)
             } catch (e: Exception) {
                 _errorMessage.value = "Save failed / فشل الحفظ: ${e.message}"
             }
@@ -121,6 +127,7 @@ class TankViewModel @Inject constructor(
         return when (res.code) {
             com.civileg.app.domain.entities.DesignCode.ECP -> listOfNotNull(
                 "COVER: ECP 203-2025 TABLE 4-13 (SECTION 3, WATER-RETAINING).",
+                "WALL AND BASE THICKNESS: APP RULE (t_w = max(H/10, 250 mm) RECTANGULAR; max(H/12, 200 mm) CIRCULAR), ECP 203-2025 CLAUSE NOT LOCATED.",
                 "LIQUID LOAD FACTOR 1.4: ECP 203-2025 EQ 3-3.".takeIf { rectangular },
                 "MIN STEEL PER FACE AND DIRECTION: APP VALUE, ECP 203-2025 TABLE 6-14 HAS NO THICKNESS RULE.".takeIf { rectangular },
                 "MIN STEEL: APP VALUE, ECP 203-2025 CLAUSE NOT LOCATED.".takeIf { !rectangular },
@@ -129,11 +136,13 @@ class TankViewModel @Inject constructor(
             )
             com.civileg.app.domain.entities.DesignCode.SBC -> listOf(
                 "FLUID LOAD FACTOR 1.4: SBC 304-CR-18 5.3.7(a).",
+                "WALL AND BASE THICKNESS: APP RULE (t_w = max(H/12, 200 mm); t_f = max(B/10, 250 mm)), SBC 304 CLAUSE NOT LOCATED.",
                 "MIN STEEL: APP VALUE, NO SBC TANK RULE LOCATED."
             )
             else -> listOf(
                 "FLUID LOAD FACTOR 1.4: ACI 318-14 5.3.7(a).",
                 "MIN FLEXURAL STEEL: ACI 318-14 9.6.1.2.",
+                "WALL AND BASE THICKNESS: APP RULE (t_w = max(H/12, 200 mm); t_f = max(B/10, 250 mm)), ACI CLAUSE NOT LOCATED.",
                 "MIN STEEL: APP VALUE, NO ACI 350 TANK RULE LOCATED."
             )
         }
@@ -171,8 +180,39 @@ class TankViewModel @Inject constructor(
             drawing = buildDxfDrawing(),
             baseName = "Tank",
             scope = viewModelScope,
+            // The same schedule and the same disclosure line the page and the PDF carry: the DXF used to be a
+            // drawing with no schedule on it at all.
+            bbsEntries = tankBbsEntries(),
+            bbsNotes = tankBbsNotesEn(),
             onComplete = onComplete
         )
+    }
+
+    /**
+     * The lines the PDF and the DXF print under the schedule, English twin: the schedule's own notes when one is
+     * issued, and the named reason when none is. The schedule's notes describe cuts that only exist when a schedule
+     * exists, so they never stand in for a missing one.
+     */
+    private fun tankBbsNotesEn(): List<String> {
+        val res = _result.value ?: return emptyList()
+        val refusal = com.civileg.app.domain.calculations.utils.BbsGenerator.tankBbsRefusalNotes(res, false)
+        if (refusal.isNotEmpty()) return refusal
+        return com.civileg.app.domain.calculations.utils.BbsGenerator.tankBbsNotes(res, false)
+    }
+
+    /**
+     * The tank bar schedule, from the bars the design chose and cut with the cover the design used.
+     * Empty when the design cannot be scheduled; [tankBbsNotesEn] then carries the named reason to every surface.
+     */
+    private fun tankBbsEntries(): List<com.civileg.app.domain.calculations.utils.BbsEntry> {
+        val res = _result.value ?: return emptyList()
+        return runCatching {
+            com.civileg.app.domain.calculations.utils.BbsGenerator.generateTankBbs(
+                mark = "T1",
+                result = res,
+                coverMm = res.coverMm
+            )
+        }.getOrDefault(emptyList())
     }
 
     fun exportToPdf(context: Context, onComplete: (File?) -> Unit) {
@@ -228,6 +268,10 @@ class TankViewModel @Inject constructor(
                     "Excavation Depth" to "$excavationDepthM m",
                     "Blinding Thickness" to "$blindingThicknessM m"
                 )
+                // The schedule the export carries, and its total: the steel figure on the PDF is that total, not the
+                // engine's ratio estimate, and the estimate is kept beside it as a record.
+                val bbsEntries = tankBbsEntries()
+                val bbsTotalKg = bbsEntries.sumOf { it.totalWeightKg }.takeIf { bbsEntries.isNotEmpty() }
                 val resultsMap = mutableMapOf(
                     "Capacity" to "${String.format("%.2f", res.capacity)} m³",
                     "Water Pressure" to "${String.format("%.2f", res.waterPressure)} kN/m²",
@@ -237,9 +281,15 @@ class TankViewModel @Inject constructor(
                     "Base Reinforcement" to res.baseReinforcement.barString,
                     "Status" to res.safetyCheck,
                     "Utilization" to String.format("%.2f", res.utilizationRatio),
-                    "Concrete Volume" to "${String.format("%.3f", res.concreteVolume)} m³",
-                    "Steel (indicative ratio, not designed bars)" to "${String.format("%.1f", res.steelWeight)} kg"
+                    "Concrete Volume" to "${String.format("%.3f", res.concreteVolume)} m³"
                 )
+                if (bbsTotalKg != null) {
+                    resultsMap["Steel (bar bending schedule total)"] = "${String.format("%.1f", bbsTotalKg)} kg"
+                    resultsMap["Steel (engine estimate, not the quantity)"] = "${String.format("%.1f", res.steelEstimateKg)} kg"
+                } else {
+                    resultsMap["Steel (take-off of the designed bars)"] = "${String.format("%.1f", res.steelWeight)} kg"
+                    resultsMap["Steel (engine estimate, not the quantity)"] = "${String.format("%.1f", res.steelEstimateKg)} kg"
+                }
                 val safetyChecks = res.safetyChecks.map { chk ->
                     GenericSafetyCheck(
                         name = chk.name, calculated = chk.value,
@@ -263,13 +313,17 @@ class TankViewModel @Inject constructor(
                     // NOT ASSESSED prints as PRELIMINARY - NOT FULLY CHECKED; a real failed check still prints UNSAFE
                     assessmentPending = res.isSafe && !res.codeAcceptanceComplete,
                     calculationSteps = res.calculationSteps,
-                    // Tank bar schedule not issued: the generator schedules only vertical wall bars and one base mat
-                    // (no horizontal wall bars, no top base layer), so it is not a designed-bar schedule.
-                    bbsEntries = emptyList(),
+                    // The tank bar schedule, from the bars the design chose and cut with the cover the design used.
+                    // Rectangular only: the circular hoop/radial layout is not modelled, so a circular tank issues no
+                    // schedule rather than a wrong one.
+                    bbsEntries = bbsEntries,
+                    // The same cut line the screen prints under the schedule: the PDF is English-only, so the EN twin.
+                    bbsNotes = tankBbsNotesEn(),
                     boqRows = BoqEstimator.tankRows(
                         res.concreteVolume, res.steelWeight, res.length, res.width, res.height,
                         "T1", excavationDepthM, blindingThicknessM,
                         isCircular = res.type.name.contains("CIRCULAR"),
+                        scheduleSteelKg = bbsTotalKg,
                         waterproofingAreaM2 = if (res.type.name.contains("UNDERGROUND")) {
                             BoqEstimator.tankWaterproofingArea(
                                 isCircular = res.type.name.contains("CIRCULAR"),

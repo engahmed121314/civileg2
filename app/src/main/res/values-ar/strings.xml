@@ -1693,6 +1693,15 @@
     <string name="tank_base_thickness">سمك القاعدة (مم)</string>
     <string name="tank_max_water_pressure">أقصى ضغط</string>
     <string name="tank_wall_reinforcement">حديد الحائط</string>
+    <string name="tank_base_reinforcement">حديد القاعدة</string>
+    <string name="tank_wall_horizontal">حديد الحائط الأفقي</string>
+    <string name="tank_base_moment_edge">عزم القاعدة عند الحائط</string>
+    <string name="tank_base_moment_midspan">عزم القاعدة في منتصف البحر</string>
+    <string name="tank_base_moment_hogging">شد علوي</string>
+    <string name="tank_base_moment_sagging">شد سفلي</string>
+    <string name="tank_base_bottom_min_note">حديد السطح السفلي للقاعدة هو الحد الأدنى بالبند 4-3-2-7 فقرة 2: نموذج القاعدة لا ينتج عزما موجبا في هذه الحالة، فلا يوجد ما يحمله.</string>
+    <string name="tank_base_bottom_designed_note">حديد السطح السفلي للقاعدة مصمم على عزم البحر.</string>
+    <string name="tank_check_not_assessed_note">– لا يحكم التطبيق على هذا البند: لا يوجد حد قبول في النص المتاح</string>
 
     <!-- المحول -->
     <string name="converter_length">الطول</string>
@@ -2863,6 +2872,7 @@
     <string name="bx_excludes" formatted="false">لا يشمل التثبيت والثنيات والوصلات والحديد العلوي وحديد البسطة</string>
     <string name="tk_calc_steps" formatted="false">خطوات حساب الخزان</string>
     <string name="tk_bbs_title" formatted="false">جدول قص وثني حديد الخزان</string>
+    <string name="tk_bbs_refused_title" formatted="false">لم يصدر جدول قص وثني الحديد</string>
     <string name="tk_boq_title" formatted="false">حصر كميات الخزان</string>
     <string name="bx_indicative" formatted="false">نسبة تقديرية وليست أسياخًا مصممة</string>
     <string name="chk_st_geo_prefix" formatted="false">حد هندسي:</string>
@@ -2937,6 +2947,11 @@
     <string name="stp_fs_exceeds" formatted="false">يتجاوز الحد</string>
     <string name="stp_fs_defl_est" formatted="false">الترخيم (تقدير)</string>
     <string name="lbl_steel_indicative">الحديد (نسبة تقريبية، ليست أسياخًا مصممة)</string>
+    <string name="tank_steel_schedule_total" formatted="false">الحديد، إجمالي جدول القص والثني</string>
+    <string name="tank_steel_estimate_retired" formatted="false">تقدير المحرك، لم يعد هو الكمية</string>
+    <string name="tank_steel_takeoff_walls_only" formatted="false">الحديد، حصر أسياخ الحائط (قاعدة الخزان الدائري بلا جدول)</string>
+    <string name="tank_concrete_members_note" formatted="false">الخرسانة من العناصر: القاعدة والحوائط والسقف إن وجد؛ تقاطع الحوائط محسوب مرة واحدة</string>
+    <string name="tank_concrete_roof" formatted="false">بلاطة السقف (خزان مغطى، بسماكة القاعدة)</string>
     <string name="slab_bbs_title">جدول ثني حديد البلاطة</string>
     <string name="slab_support_condition">نظام الارتكاز (ECP 203-2025 جدول 4-10 والبند 6-2-1-2-1)</string>
     <string name="slab_sup_unspec">غير محدد</string>

@@ -129,7 +129,7 @@ fun stairDrawingSummary(result: CalculatorEngine.StairResult): DrawingResultSumm
 fun stairFlexureStripText(ratio: Double?, basis: String): String =
     if (ratio == null) "FLEXURE: n/a" else "FLEXURE $basis: ${"%.0f".format(ratio * 100.0)}%"
 
-fun tankDrawingSummary(result: CalculatorEngine.TankResult): DrawingResultSummary =
+fun tankDrawingSummary(result: CalculatorEngine.TankResult, scheduleSteelKg: Double? = null): DrawingResultSummary =
     DrawingResultSummary(
         // PASS only when no supported check failed AND the whole tank is inside the sourced scope.
         isSafe = result.isSafe && result.codeAcceptanceComplete,
@@ -138,9 +138,18 @@ fun tankDrawingSummary(result: CalculatorEngine.TankResult): DrawingResultSummar
         listedChecksFailed = result.safetyChecks.any { !it.isSafe && !it.notAssessed },
         utilizationRatio = result.utilizationRatio,
         concreteVolume = result.concreteVolume,
-        steelWeight = result.steelWeight,
+        // The schedule's total when one is issued, so the strip on the drawing carries the same weight as the schedule.
+        steelWeight = scheduleSteelKg ?: result.steelWeight,
         safetyChecks = result.safetyChecks.asDrawingChecks(),
-        codeNotes = listOf("Steel weight is an indicative ratio x concrete volume, not designed bars; cost unavailable"),
+        codeNotes = listOf(
+            if (scheduleSteelKg != null) {
+                "Steel weight is the bar bending schedule total, summed from the designed bars; cost unavailable"
+            } else {
+                "Steel weight is the take-off of the designed wall bars; this tank issues no base schedule; cost unavailable"
+            }
+        ) + (if (com.civileg.app.domain.calculations.utils.TankConcreteStrength.appliesTo(result))
+            listOf(com.civileg.app.domain.calculations.utils.TankConcreteStrength.en(result.code, result.fcu))
+        else emptyList()),
         designCodeLabel = result.code.version
     )
 
