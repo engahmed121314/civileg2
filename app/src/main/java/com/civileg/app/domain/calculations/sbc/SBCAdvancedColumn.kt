@@ -14,7 +14,7 @@ import kotlin.math.*
  *
  * يشمل:
  * - تحقيق النحافة (Slenderness) بمعاملات K معدلة للبناء السعودي
- * - متطلبات الأعمدة الزلزالية (SBC Section 21)
+ * - متطلبات الأعمدة الزلزالية (SBC 304-CR-18 الباب 18)
  * - منحنى التفاعل (P-M Interaction Diagram)
  * - الانحناء الثنائي المحور (Biaxial Bending)
  * - الاعتبارات البيئية (غطاء corrosive للمناطق الساحلية)
@@ -323,11 +323,11 @@ class SBCAdvancedColumn : ColumnDesign {
     }
 
     // =========================================================================
-    // 2. متطلبات الأعمدة الزلزالية (SBC 304 Section 21)
+    // 2. متطلبات الأعمدة الزلزالية (SBC 304-CR-18 الباب 18)
     // =========================================================================
 
     /**
-     * فحص متطلبات العمود في المناطق الزلزالية حسب SBC 304 Section 21
+     * فحص متطلبات العمود في المناطق الزلزالية حسب SBC 304-CR-18 الباب 18
      * - أقل بُعد للعمود: 300mm
      * - Pu above 0.30 Ag fc' is a detailing trigger (18.7.5.2(f)), not a limit
      * - قيود وصل التراكب في مناطق المفصل اللدن
@@ -394,7 +394,7 @@ class SBCAdvancedColumn : ColumnDesign {
         }
 
         // فح: نسبة التسليح الدنيا في المناطق الزلزالية
-        val minReinforcementRatio = 0.01 // 1% per SBC 21
+        val minReinforcementRatio = 0.01 // 1% per SBC 304-CR-18 18.7.4.1
         val minAst = minReinforcementRatio * Ag
         codeNotes.add("SBC 304-CR-18 18.7.4.1: longitudinal steel is at least 0.01 Ag (As >= ${String.format("%.0f", minAst)} mm2)")
 
@@ -412,7 +412,7 @@ class SBCAdvancedColumn : ColumnDesign {
     }
 
     /**
-     * تصميم حصر التسليح العرضي في المناطق الزلزالية حسب SBC 304 Section 21
+     * تصميم حصر التسليح العرضي في المناطق الزلزالية حسب SBC 304-CR-18 الباب 18
      *
      * - spacing in lo: 18.7.5.3; amount: Table 18.7.5.4; lo: 18.7.5.1; beyond lo: 18.7.5.5 (SBC 304-CR-18)
      *
@@ -1349,7 +1349,7 @@ class SBCAdvancedColumn : ColumnDesign {
 
         val ld = max(ldBasic, ldMin)
 
-        // في المناطق الزلزالية: SBC 21.7.5 / ACI 18.8.5.1
+        // في المناطق الزلزالية: SBC 304-CR-18 18.7.4.3
         // ld_seismic = 1.25 × ld (للأسياخ في الضغط في مناطق المفصل اللدن)
         return if (isSeismic) {
             max(ld * 1.25, 16.0 * barDiameter)
