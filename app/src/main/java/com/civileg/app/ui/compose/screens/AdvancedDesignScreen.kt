@@ -1047,6 +1047,13 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
         item {
             ResultCard("\u2066Status / \u2067الحالة\u2069\u2069") {
                 ResultRow("Overall", "\u2066PRELIMINARY - NOT FULLY CHECKED / \u2067نتيجة أولية: لم يكتمل التحقق\u2069\u2069", bold = true)
+                if (form.colCode == DesignCode.ECP) {
+                    // What this page does not check, one line each, so a reader sees a list of four and not a mood.
+                    ResultRow("6-4-5-ب", "\u2066The relaxation to Table 6-9-أ is not applied: its four conditions are not tested on this page / \u2067الامتداد إلى الجدول 6-9-أ غير مطبق: شروطه الأربعة لا تُختبر في هذه الصفحة\u2069\u2069")
+                    ResultRow("Lap length", "\u2066Lap length is not computed on this page / \u2067طول التراكب لا يُحسب في هذه الصفحة\u2069\u2069")
+                    ResultRow("Effective length", "\u2066The effective length uses the end-condition factors entered; no ECP clause read here tabulates k by end condition / \u2067الطول الفعال يستخدم معاملي نهاية العنصر المُدخلين؛ ولا يوجد بند مقروء هنا يجدول k حسب حالة النهاية\u2069\u2069")
+                    ResultRow("Moment capacity", "\u2066Computed on the section, not on the actual bar positions / \u2067محسوبة على المقطع وليس على مواضع الأسياخ الفعلية\u2069\u2069")
+                }
                 ResultRow("Reinforcement check", if (r.reinforcementResult.isSafe) "\u2066Passes engine check / \u2067يجتاز فحص المحرك\u2069\u2069" else "\u2066Fails engine check / \u2067لا يجتاز فحص المحرك\u2069\u2069")
                 val secondOrderDelta = r.secondOrderDelta
                 if (secondOrderDelta != null || !r.secondOrderStable) {
@@ -1103,6 +1110,16 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
                     }
                     p.note?.takeIf { p.assessed }?.let { ResultRow("Basis", it) }
                 }
+            }
+        }
+        if (r.safetyChecks.isNotEmpty()) {
+            // The ceiling and the 6-4-5-(b) state as check rows: name, calculated, limit, pass, and the red mark
+            // when the column is refused. Same card the column, shear-wall and footing pages use.
+            item {
+                ChecksCard(
+                    r.safetyChecks.map { UiCheck(it.name, it.calculated, it.limit, it.unit, it.isSafe) },
+                    notes = listOfNotNull(r.relaxationNote)
+                )
             }
         }
         item { NotesCard(r.warnings, r.codeNotes) }
@@ -2058,8 +2075,8 @@ private fun ResultRow(rawLabel: String, rawValue: String, bold: Boolean = false)
 }
 
 @Composable
-private fun ChecksCard(checks: List<UiCheck>) {
-    if (checks.isEmpty()) return
+private fun ChecksCard(checks: List<UiCheck>, notes: List<String> = emptyList()) {
+    if (checks.isEmpty() && notes.isEmpty()) return
     Card(shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             AppText(AdvancedLocale.loc("\u2066Design checks / \u2067فحوصات التصميم\u2069\u2069"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
@@ -2077,6 +2094,14 @@ private fun ChecksCard(checks: List<UiCheck>) {
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
+            }
+            notes.forEach { note ->
+                HorizontalDivider()
+                AppText(
+                    "\u2066$note\u2069",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }

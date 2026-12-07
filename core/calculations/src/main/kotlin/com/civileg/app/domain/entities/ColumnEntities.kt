@@ -120,7 +120,17 @@ data class AdvancedColumnResult(
     val designMomentX: Double? = null,
     val designMomentY: Double? = null,
     val slendernessCeiling: Double? = null,
-    val withinSlendernessCeiling: Boolean = true
+    val withinSlendernessCeiling: Boolean = true,
+    /**
+     * The check rows this page can state as name / calculated / limit / pass. Empty when no ceiling was read, which is
+     * the short-column case: a column below the Table 6-7 short limit has no ceiling to be read against.
+     */
+    val safetyChecks: List<SafetyCheckItem> = emptyList(),
+    /**
+     * The 6-4-5-b state as one sentence for the check card. It is a permission this page cannot establish, not a
+     * comparison, so it prints as a note beside the rows and never as a calculated value against a limit.
+     */
+    val relaxationNote: String? = null
 ) : Parcelable
 
 /**

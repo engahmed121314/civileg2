@@ -7,6 +7,7 @@ import com.civileg.app.domain.calculations.base.ColumnDesign
 import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.usecases.AnalyzeRebarInventory
 import kotlin.math.*
+import com.civileg.app.domain.entities.SafetyCheckItem
 
 // ──────────────────────────────────────────────────────────────────────────────
 // بيانات إضافية للدوال الجديدة (New Data Classes)
@@ -206,6 +207,8 @@ class ECPAdvancedColumn : ColumnDesign {
         // changes a capacity, and no screen file is touched.
         var slendernessCeiling: Double? = null
         var withinSlendernessCeiling = true
+        val safetyChecks = mutableListOf<SafetyCheckItem>()
+        var relaxationNote: String? = null
         if (isSlender) {
             val circular = columnType is ColumnType.Circular
             val astProvided = reinforcementResult.astProvided
@@ -229,6 +232,30 @@ class ECPAdvancedColumn : ColumnDesign {
             val inside = verdictX.withinCeiling && verdictY.withinCeiling
             slendernessCeiling = limit
             withinSlendernessCeiling = inside
+            // One ceiling row per slenderness definition the code gives that shape: a rectangular section is read on
+            // lambda_t and lambda_b, a circular one on lambda_D = H0/D, which is one number.
+            if (circular) {
+                safetyChecks.add(SafetyCheckItem(
+                    name = "ECP 6-4-5-a ceiling, circular (lambda_D = H0/D)",
+                    calculated = lambdaX, limit = limit, unit = "",
+                    isSafe = inside, codeRef = "ECP 203-2025 6-4-5-a / Table 6-8"
+                ))
+            } else {
+                safetyChecks.add(SafetyCheckItem(
+                    name = "ECP 6-4-5-a ceiling, about X (lambda_t)",
+                    calculated = lambdaX, limit = limit, unit = "",
+                    isSafe = verdictX.withinCeiling, codeRef = "ECP 203-2025 6-4-5-a / Table 6-8"
+                ))
+                safetyChecks.add(SafetyCheckItem(
+                    name = "ECP 6-4-5-a ceiling, about Y (lambda_b)",
+                    calculated = lambdaY, limit = limit, unit = "",
+                    isSafe = verdictY.withinCeiling, codeRef = "ECP 203-2025 6-4-5-a / Table 6-8"
+                ))
+            }
+            relaxationNote =
+                "ECP 203-2025 6-4-5-b: the relaxation to Table 6-9-a is not applied, and its four conditions are not " +
+                    "tested on this page. " +
+                    "البند 6-4-5-ب: الامتداد إلى الجدول 6-9-أ غير مطبق، وشروطه الأربعة لا تُختبر في هذه الصفحة."
             val ratioRow = EcpColumnRules.lambdaExtension(circular, braced = true, loadRatio = loadRatio)
             val topRow = EcpColumnRules.lambdaExtension(circular, braced = true, loadRatio = 0.0)
             val topRatio = topRow?.maxLoadRatio ?: 0.50
@@ -371,6 +398,8 @@ class ECPAdvancedColumn : ColumnDesign {
             effectiveLength = effectiveLength,
             slendernessCeiling = slendernessCeiling,
             withinSlendernessCeiling = withinSlendernessCeiling,
+            safetyChecks = safetyChecks,
+            relaxationNote = relaxationNote,
             reinforcementResult = reinforcementResult,
             inventoryAnalysis = inventoryAnalysis,
             biaxialCheck = biaxialCheck,
