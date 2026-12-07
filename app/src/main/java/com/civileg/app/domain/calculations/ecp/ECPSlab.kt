@@ -56,7 +56,7 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
 
         /**
          * The same waiver for a DECLARED support condition: Table 4-10 solid-slab row 25/28/31/10
-         * (printed 4-60) divided by Eq 4-81. An undeclared condition does not get a row.
+         * (printed 4-65) divided by Eq 4-81. An undeclared condition does not get a row.
          */
         fun deflectionExemption(oneWay: Boolean, shortSpanMm: Double, longSpanMm: Double, thicknessMm: Double, fy: Double, liveLoad: Double, conditionsConfirmed: Boolean, condition: com.civileg.app.domain.calculations.base.SlabSupportCondition): Exemption {
             if (!conditionsConfirmed) return Exemption(false, 0.0, 0.0, "", "exemption conditions not confirmed (normal building, uniform non-heavy loads, no deflection-sensitive elements, 4-3-1-3-1 items c and d)")
