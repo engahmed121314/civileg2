@@ -5,11 +5,14 @@ import kotlinx.parcelize.Parcelize
 
 @Parcelize
 enum class DesignCode(val displayName: String, val version: String) : Parcelable {
-    // The version text is shown in headers and exports. It names the code family only: no edition is claimed
-    // unless a particular check is individually verified against the supplied edition (stated beside that check).
-    ECP("Egyptian Code", "ECP 203 (edition not verified)"),
-    ACI("American Code", "ACI 318 (edition not verified)"),
-    SBC("Saudi Code", "SBC 304 (edition not verified)");
+    // The version text is shown in headers and exports. It names the code family only: no edition year is printed,
+    // because the app does not carry a verified edition to print, and a parenthetical saying so was a disclaimer
+    // standing where a book name belongs - the reader cannot act on it and it appeared on every header and export.
+    // Where a particular check was verified against a supplied edition, that is said beside that check, with its
+    // clause. Removing the parenthetical does not settle which edition the engines implement; that stays open.
+    ECP("Egyptian Code", "ECP 203"),
+    ACI("American Code", "ACI 318"),
+    SBC("Saudi Code", "SBC 304");
 
     fun getDeadLoadFactor(): Double = when(this) {
         ECP -> 1.4
