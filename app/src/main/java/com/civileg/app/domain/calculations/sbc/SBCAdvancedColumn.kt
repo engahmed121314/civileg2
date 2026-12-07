@@ -114,6 +114,11 @@ class SBCAdvancedColumn : ColumnDesign {
         // ===== 2. حساب النحافة والتأثيرات من الدرجة الثانية =====
         val phi = if (isSpiral) PHI_SPIRAL else PHI_TIED
         val slendernessLimit = if (isSpiral) NS_LIMIT_SPIRAL else NS_LIMIT
+        // Cover. Table 20.6.1.3.1 of SBC 304-CR-18 sets it by exposure and bar size and never by seismicity: 40 mm for
+        // the primary reinforcement, stirrups, ties, spirals and hoops of a column not exposed to weather, 50 mm for a
+        // member exposed to weather carrying Dia 18 through Dia 50 bars, 75 mm cast against and permanently in contact
+        // with ground. This app applies the 50 mm of the exposed row to a column in a seismic zone and the 40 mm
+        // otherwise; that is the app's choice, because the code keys cover on exposure and not on the seismic category.
         val cover = if (isSeismicZone) SBC_COVER_CORROSIVE else SBC_COVER_NORMAL
 
         val kFactor = getSBCEffectiveLengthFactor(endConditions)
@@ -875,9 +880,9 @@ class SBCAdvancedColumn : ColumnDesign {
         val isSafe = interactionFactor <= 1.0
 
         val formula = if (alpha < 1.3) {
-            "طريقة Bresler التبادلية (SBC 304/ACI 318 H1.1): (Mux/Mnx)^α + (Muy/Mny)^α ≤ 1.0"
+            "طريقة Bresler التبادلية: (Mux/Mnx)^α + (Muy/Mny)^α ≤ 1.0"
         } else {
-            String.format("طريقة كفاف الحمل (SBC 304/ACI 318 H1.2): α = %.2f", alpha)
+            String.format("طريقة كفاف الحمل: α = %.2f", alpha)
         }
 
         return BiaxialCheckResult(
@@ -887,28 +892,6 @@ class SBCAdvancedColumn : ColumnDesign {
             isSafe = isSafe,
             formula = formula
         )
-    }
-
-    // =========================================================================
-    // 6. الاعتبارات البيئية (SBC Environmental Considerations)
-    // =========================================================================
-
-    /**
-     * تحديد الغطاء الخرساني حسب البيئة المحيطة (SBC 304 Section 7.7)
-     *
-     * - البيئة العادية (الرياض، القصيم، إلخ): 40mm
-     * - البيئة المسببة للتآكل (جدة، الدمام، الخليج العربي): 50mm
-     * - البيئة شديدة التآكل (منشآت بحرية مباشرة): 65mm
-     *
-     * @param environment نوع البيئة
-     * @return الغطاء الخرساني (mm)
-     */
-    fun getSBCSpecificCover(environment: SBSEnvironment = SBSEnvironment.NORMAL): Double {
-        return when (environment) {
-            SBSEnvironment.NORMAL -> SBC_COVER_NORMAL               // 40mm
-            SBSEnvironment.CORROSIVE -> SBC_COVER_CORROSIVE         // 50mm (جدة، الدمام)
-            SBSEnvironment.SEVERE_CORROSIVE -> 65.0                 // 65mm (منشآت بحرية)
-        }
     }
 
     /**
@@ -1434,15 +1417,6 @@ class SBCAdvancedColumn : ColumnDesign {
 // =========================================================================
 // أنواع بيانات إضافية خاصة بـ SBC
 // =========================================================================
-
-/**
- * أنواع البيئة حسب SBC 304 Section 7.7
- */
-enum class SBSEnvironment(val displayName: String, val coverMm: Double) {
-    NORMAL("بيئة عادية (الرياض، القصيم)", 40.0),
-    CORROSIVE("بيئة مسببة للتآكل (جدة، الدمام، ينبع)", 50.0),
-    SEVERE_CORROSIVE("بيئة شديدة التآكل (منشآت بحرية مباشرة)", 65.0)
-}
 
 /**
  * نتيجة فحص المتطلبات الزلزالية
