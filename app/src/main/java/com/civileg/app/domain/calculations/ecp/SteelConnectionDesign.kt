@@ -562,20 +562,21 @@ class SteelConnectionDesign {
      * @param boltDiameter قطر المسمار (مم)
      * @param frictionClass فئة سطح الاحتكاك ("CLASS_A" أو "CLASS_B" أو "CLASS_C")
      * @param numberOfShearPlanes عدد أسطح القص (1 أو 2)
-     * @return مقاومة الوصلة الانزلاقية لكل مسمار (كيلونيوتن)
+     * @return مقاومة الوصلة الانزلاقية لكل مسمار (كيلونيوتن)، أو null إذا كانت فئة السطح غير معروفة
      */
     fun calculateSlipCriticalCapacity(
         boltGrade: BoltGrade,
         boltDiameter: Double,
         frictionClass: String = "CLASS_A",
         numberOfShearPlanes: Int = 1
-    ): Double {
+    ): Double? {
         // ── InputGuard (ADR-010) — ECP 205 ──
         InputGuard.notNull("boltGrade", boltGrade)
         InputGuard.positive("boltDiameter", boltDiameter)
 
         // معامل الاحتكاك من الجدول - AISC Table J3.8
-        val mu = FRICTION_COEFFICIENTS[frictionClass] ?: 0.35
+        // فئة سطح لا يعرفها الكود: لا معامل مُخترع. النداء يُرفض ويسمّي الفئة.
+        val mu = FRICTION_COEFFICIENTS[frictionClass] ?: return null
 
         // قوة الشد المسبق Tb
         val tb = getBoltPretension(boltGrade, boltDiameter)
@@ -697,6 +698,11 @@ class SteelConnectionDesign {
         "End distance is required: enter the distance from the edge of the part to the centre of the bolt. " +
             "The design does not substitute the code minimum, because a substituted value can never fail its own " +
             "check. No capacity is computed until it is entered."
+
+    private fun frictionClassUnknown(frictionClass: String) =
+        "Friction class \"$frictionClass\" is not a class the code states, so no slip coefficient applies to it. " +
+            "The design does not fall back to a default coefficient. No capacity is computed until a stated class " +
+            "is chosen."
 
     private val spacingRequired =
         "Bolt spacing is required: enter the distance between bolt centres. The design does not substitute the " +
@@ -852,6 +858,8 @@ class SteelConnectionDesign {
                     boltDiameter = boltDiameter,
                     frictionClass = frictionClass,
                     numberOfShearPlanes = if (isDoubleShear) 2 else 1
+                ) ?: return refusedBoltedConnection(
+                    boltDiameter, boltGrade, numberOfBolts, boltPattern, frictionClassUnknown(frictionClass)
                 )
                 controllingCapacity = slipCapacity
                 if (appliedShear > 0) {

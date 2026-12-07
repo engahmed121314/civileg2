@@ -367,4 +367,25 @@ class SteelConnectionDesignTest {
         assertEquals("no capacity is computed", 0.0, r.controllingCapacity, 1e-9)
         assertFalse("and no pass is reported", r.isSafe)
     }
+
+    @Test
+    fun slipCriticalConnectionRefusesAnUnknownFrictionClass() {
+        // No default coefficient: a class the code does not state refuses instead of designing on 0.35.
+        val r = designer.designBoltedConnection(
+            boltDiameter = 20.0,
+            boltGrade = BoltGrade.GRADE_8_8,
+            numberOfBolts = 4,
+            boltPattern = BoltPattern.DOUBLE_ROW,
+            boltConnectionType = BoltConnectionType.SLIP_CRITICAL,
+            code = DesignCode.ECP,
+            appliedShear = 100.0,
+            plateThickness = 10.0,
+            fuPlate = 400.0,
+            edgeDistance = 40.0,
+            spacing = 75.0,
+            frictionClass = "CLASS_Z"
+        )
+        assertNotNull("an unstated friction class refuses", r.refusal)
+        assertEquals("no capacity is computed", 0.0, r.controllingCapacity, 1e-9)
+    }
 }
