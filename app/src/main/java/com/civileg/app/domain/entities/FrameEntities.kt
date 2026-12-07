@@ -417,7 +417,10 @@ data class ConcreteMemberDesignResult(
     val codeNotes: List<String> = emptyList(),
     // Present when the member was designed by the column route; the beam fields above (top/bottom bars, rho_min on b*d)
     // then carry the column's own numbers and the card and exports print the column rows instead.
-    val column: FrameColumnDesign? = null
+    val column: FrameColumnDesign? = null,
+    // Present when the member was not designed at all, because the analysis returned no forces for it. A refusal with a
+    // reason, not a zero: the card and the exports print this line and no row, and it holds the frame verdict off SAFE.
+    val unassessed: String? = null
 ) : Parcelable
 
 /**
@@ -522,7 +525,7 @@ data class FrameAnalysisResult(
         if (concreteDesignResults.isEmpty() && steelDesignResults.isEmpty()) return FrameVerdict.NOT_ASSESSED
         // A column with no design carries isSafe = false because nothing was designed, so it is counted as unassessed,
         // never as a failure: only a member that was assessed and failed makes the record unsafe.
-        val unassessed = concreteDesignResults.any { it.column != null && !it.column.assessed }
+        val unassessed = concreteDesignResults.any { (it.column != null && !it.column.assessed) || it.unassessed != null }
         val unsafe = concreteDesignResults.any { cr -> (cr.column == null || cr.column.assessed) && !cr.isSafe } ||
             steelDesignResults.any { !it.isSafe }
         return when {

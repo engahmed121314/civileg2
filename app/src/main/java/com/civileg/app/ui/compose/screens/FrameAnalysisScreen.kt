@@ -2336,24 +2336,43 @@ private fun ConcreteBeamResultCard(
     cr: ConcreteMemberDesignResult,
     combinations: List<LoadCombinationFrame>
 ) {
+                // No design ran: neutral card, no verdict colour and no rows. Only a member that was designed can pass or fail.
+                val notDesigned = cr.unassessed != null
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(4.dp),
                     colors = CardDefaults.cardColors(
-                        containerColor = if (cr.isSafe) Color(0xFFE8F5E9) else Color(0xFFFFEBEE)
+                        containerColor = when {
+                            notDesigned -> Color(0xFFFFF3E0)
+                            cr.isSafe -> Color(0xFFE8F5E9)
+                            else -> Color(0xFFFFEBEE)
+                        }
                     )
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
-                                if (cr.isSafe) Icons.Default.CheckCircle else Icons.Default.Warning,
+                                when {
+                                    notDesigned -> Icons.Default.Info
+                                    cr.isSafe -> Icons.Default.CheckCircle
+                                    else -> Icons.Default.Warning
+                                },
                                 contentDescription = null,
-                                tint = if (cr.isSafe) Color(0xFF4CAF50) else Color(0xFFF44336),
+                                tint = when {
+                                    notDesigned -> Color(0xFFE65100)
+                                    cr.isSafe -> Color(0xFF4CAF50)
+                                    else -> Color(0xFFF44336)
+                                },
                                 modifier = Modifier.size(20.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                         AppText(stringResource(R.string.frame_result_member_id, cr.memberName, cr.memberId), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        }
+                        if (notDesigned) {
+                            // The check could not run: name the input, print no row and no verdict.
+                            AppText(cr.unassessed!!, fontSize = 12.sp, color = Color(0xFFE65100))
+                            return@Column
                         }
                         Spacer(Modifier.height(4.dp))
                         AppText(stringResource(R.string.frame_concrete_section_info, cr.section.width, cr.section.depth, cr.section.fcu), fontSize = 11.sp, color = Color.Gray)

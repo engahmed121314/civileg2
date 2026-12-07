@@ -287,6 +287,10 @@ object FrameAnalysisPdfExporter {
                         for (w in col.warnings) document.add(styledEnglishParagraph(w, arabicFont, 8f))
                         continue
                     }
+                    if (cr.unassessed != null) {
+                        document.add(styledEnglishParagraph(cr.unassessed, arabicFont, 9f))
+                        continue
+                    }
                     document.add(styledEnglishParagraph("Max M = ${fmt(cr.maxMoment)} kN.m | Max V = ${fmt(cr.maxShear)} kN | N = ${fmt(cr.axialForce)} kN", arabicFont, 9f))
                     if (cr.forcesFromEnvelope) {
                         document.add(styledEnglishParagraph("Governing combination - M: ${comboEn(cr.governingMomentCombination)} | V: ${comboEn(cr.governingShearCombination)} | N: ${comboEn(cr.governingAxialCombination)}", arabicFont, 9f))
