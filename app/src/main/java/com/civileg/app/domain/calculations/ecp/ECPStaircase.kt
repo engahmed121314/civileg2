@@ -16,7 +16,7 @@ import com.civileg.app.domain.entities.CheckDirection
  * - الترخيم: البند 4-3 وجدول 4-10 ومعادلة 4-81
  * - السمك الأدنى للبلاطات: معادلة 6-6a: tmin = a/35 بسيطة الارتكاز
  * - تسليح البلاطات ذات الاتجاه الواحد: البند 6-2-1-3-2
- * - الغطاء الخرساني: جدول 21-2 كربنة: 25 مم عناصر داخلية محمية
+ * - الغطاء الخرساني: جدول 2-21 كربنة: 25 مم عناصر داخلية محمية
  * - الأحمال: حمل حي للسلالم 4 kN/m²
  *
  * السلم يُ Modellled كـ بلاطة باتجاه واحد (شريحة بعرض 1م)
@@ -30,8 +30,8 @@ class ECPStaircase : StaircaseDesign {
         private const val GAMMA_G = 1.4       // معامل حمل الميت
         private const val GAMMA_Q = 1.6       // معامل حمل الحي
         private const val Q_UMAX_CAP_MPA = 4.4  // N/mm² — الحد الأقصى المطلق لإجهاد القص q_umax (معادلة 4-27 وجدول 4-3)
-        private const val COVER_INTERIOR = 25.0  // mm - جدول 21-2 (كربنة، عناصر داخلية محمية من الأمطار)
-        private const val COVER_EXTERIOR = 40.0  // mm - جدول 21-2 (دورات بلل وجفاف) — غير مستعمل: ليس مدخلاً
+        private const val COVER_INTERIOR = 25.0  // mm - جدول 2-21 (كربنة، عناصر داخلية محمية من الأمطار)
+        private const val COVER_EXTERIOR = 40.0  // mm - جدول 2-21 (دورات بلل وجفاف) — غير مستعمل: ليس مدخلاً
         const val MIN_WAIST = 120.0     // mm - أقل سماكة عملية للبلاطة (افتراض عملي، ليس بند كود)
         private const val MAX_RISER = 180.0     // mm - أقصى ارتفاع درجة
         private const val MIN_GOING = 250.0     // mm - أقل عرض درجة
@@ -157,7 +157,7 @@ class ECPStaircase : StaircaseDesign {
             "waistThickness must be a positive thickness in mm (was ${input.waistThickness})"
         }
         val waistThickness = input.waistThickness
-        // Cover 25 mm: Table 21-2 (carbonation) —
+        // Cover 25 mm: Table 2-21 (carbonation) —
         // elements inside buildings protected from rain, moderate humidity. Exterior
         // wet/dry exposure needs 40 mm; exposure is not an app input.
         val cover = COVER_INTERIOR
@@ -352,7 +352,7 @@ class ECPStaircase : StaircaseDesign {
         }
 
         codeNotes.add("K = ${String.format("%.4f", K)}, K_max = Rmax/γc = ${String.format("%.4f", kMax)} (Rmax = ${String.format("%.3f", rMax)} for fy = ${"%.0f".format(input.fy)}, Table 4-1, no redistribution)")
-        codeNotes.add("Effective depth d = ${"%.0f".format(dEffective)} mm (h − 25 mm cover − ${"%.0f".format(mainBarRadiusMm)} mm bar radius; cover per Table 21-2 interior)")
+        codeNotes.add("Effective depth d = ${"%.0f".format(dEffective)} mm (h − 25 mm cover − ${"%.0f".format(mainBarRadiusMm)} mm bar radius; cover per Table 2-21 interior)")
 
         safetyChecks.add(StairSafetyCheck(
             name = "Flexure (K ≤ Rmax/γc, Table 4-1)",
