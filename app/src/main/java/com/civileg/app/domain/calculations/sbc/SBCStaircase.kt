@@ -459,10 +459,13 @@ class SBCStaircase : StaircaseDesign {
     }
 
     /**
-     * اختيار أسياخ رئيسية (مقاسات السوق السعودي)
+     * اختيار أسياخ رئيسية
+     * Candidates are ES 262-2/2021 Table 2 (printed 8) diameters: 12, 16, 20, 25, 28, 32, plus 22, which clause 5
+     * permits by agreement between producer and purchaser. 19 and 29 were ASTM No. 6 and No. 9 in millimetres; ES
+     * 262 prints neither and no Saudi producer rolls them.
      */
     private fun selectBars(requiredArea: Double): String {
-        val availableBars = listOf(12.0, 16.0, 19.0, 22.0, 25.0, 29.0, 32.0)
+        val availableBars = listOf(12.0, 16.0, 20.0, 22.0, 25.0, 28.0, 32.0)
         val barDia = availableBars.firstOrNull {
             val area = PI * it * it / 4
             val numBars = ceil(requiredArea / area).toInt()
