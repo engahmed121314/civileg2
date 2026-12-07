@@ -2487,21 +2487,35 @@ class CalculatorEngine @Inject constructor(
 
                 val concreteVol = waffleResult.concreteVolume
                 val steelW = waffleResult.steelWeight
-                val costVal = 0.0
-                val barSpacing = 0.0
-                val barDiameter = 0
+                val costVal = waffleResult.cost
+                // The rib design is the design: it holds the bars a rib gets (how many, of what diameter, at the
+                // rib spacing they repeat at) and the moment the rib was designed for. Those are what the result
+                // reports. A 0 spacing and 0 diameter stand-in printed an empty steel line on the card and gave
+                // the drawing a zero bar, and the moment row printed 0.0 kN.m for a slab that has a real moment.
+                val ribSteel = waffleResult.ribDesign?.flexureReinforcement?.takeIf { it.diameter > 0 }
+                val ribSteelY = waffleResult.ribDesignY?.flexureReinforcement?.takeIf { it.diameter > 0 }
 
                 return SlabResult(
                     type = type,
                     thickness = ts,
                     isSafe = waffleResult.isSafe,
                     code = code,
-                    reinforcementMain = ReinforcementBar(
-                        spacing = barSpacing,
-                        diameter = barDiameter,
-                        weightKg = steelW
-                    ),
-                    momentX = 0.0,
+                    // Nothing here when the rib engine refused to design: no bar is a real answer, and the
+                    // page prints no steel rather than a zero bar.
+                    reinforcementMain = if (ribSteel != null) ReinforcementBar(
+                        numBars = ribSteel.bars,
+                        diameter = ribSteel.diameter,
+                        spacing = ribSteel.spacing.toDouble()
+                    ) else ReinforcementBar(),
+                    reinforcementSecondary = if (ribSteelY != null) ReinforcementBar(
+                        numBars = ribSteelY.bars,
+                        diameter = ribSteelY.diameter,
+                        spacing = ribSteelY.spacing.toDouble()
+                    ) else ReinforcementBar(),
+                    // The rib's own design moment, kN.m, in each direction; NaN (never a number) when that rib was
+                    // not designed, and the page then prints no moment row.
+                    momentX = waffleResult.ribDesign?.momentKnM ?: Double.NaN,
+                    momentY = waffleResult.ribDesignY?.momentKnM ?: Double.NaN,
                     utilizationRatio = waffleResult.utilizationRatio,
                     concreteVolume = concreteVol,
                     steelWeight = steelW,

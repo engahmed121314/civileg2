@@ -1220,13 +1220,19 @@ private fun SlabResultCard(res: CalculatorEngine.SlabResult) {
 
             HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
 
+            // A moment the result does not carry prints no row: a ribbed slab whose ribs were not designed has no
+            // moment, and a 0.0 or a NaN standing in the Mx slot would be a number the design never produced.
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 ResultItem(stringResource(R.string.slab_thickness_label2), "${res.thickness} mm")
-                ResultItem(stringResource(R.string.slab_moment_mx), "${"%.1f".format(java.util.Locale.US, res.momentX)} kN.m")
+                res.momentX.takeIf { it.isFinite() }?.let {
+                    ResultItem(stringResource(R.string.slab_moment_mx), "${"%.1f".format(java.util.Locale.US, it)} kN.m")
+                }
             }
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                ResultItem(stringResource(R.string.slab_moment_my), if (res.longAsMinGoverns) stringResource(R.string.slab_asmin_governs) else if (res.momentY <= 0.0) "\u2014" else "${"%.1f".format(java.util.Locale.US, res.momentY)} kN.m")
+                res.momentY.takeIf { it.isFinite() }?.let {
+                    ResultItem(stringResource(R.string.slab_moment_my), if (res.longAsMinGoverns) stringResource(R.string.slab_asmin_governs) else if (it <= 0.0) "\u2014" else "${"%.1f".format(java.util.Locale.US, it)} kN.m")
+                }
                 ResultItem(stringResource(R.string.slab_punching_label), if (res.punchingSafe) stringResource(R.string.slab_punching_safe) else stringResource(R.string.slab_punching_unsafe))
             }
 
@@ -1248,13 +1254,19 @@ private fun SlabResultCard(res: CalculatorEngine.SlabResult) {
                 Spacer(Modifier.height(8.dp))
                 AppText(stringResource(R.string.slab_rib_reinforcement), style = MaterialTheme.typography.labelMedium)
                 AppText(stringResource(R.string.slab_per_rib, "\u2066${res.reinforcementMain.numBars} Ø ${res.reinforcementMain.diameter}\u2069"), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-            } else {
+            } else if (res.reinforcementMain.barString.isNotEmpty() || res.reinforcementSecondary.barString.isNotEmpty()) {
+                // No bars in the result, no steel block: the rib engine refusing the section is answered by the
+                // refusal it reports, not by a blank bar under a label.
                 Spacer(Modifier.height(8.dp))
-                AppText(stringResource(R.string.slab_main_steel_lx), style = MaterialTheme.typography.labelMedium)
-                AppText(res.reinforcementMain.barString, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                
-                AppText(stringResource(R.string.slab_secondary_steel_ly), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 4.dp))
-                AppText(res.reinforcementSecondary.barString, fontWeight = FontWeight.Bold)
+                if (res.reinforcementMain.barString.isNotEmpty()) {
+                    AppText(stringResource(R.string.slab_main_steel_lx), style = MaterialTheme.typography.labelMedium)
+                    AppText(res.reinforcementMain.barString, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                }
+
+                if (res.reinforcementSecondary.barString.isNotEmpty()) {
+                    AppText(stringResource(R.string.slab_secondary_steel_ly), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 4.dp))
+                    AppText(res.reinforcementSecondary.barString, fontWeight = FontWeight.Bold)
+                }
             }
         }
     }

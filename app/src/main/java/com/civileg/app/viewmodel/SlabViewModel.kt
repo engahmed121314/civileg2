@@ -305,8 +305,13 @@ class SlabViewModel @Inject constructor(
                     "Bar Diameter" to "${inputs.preferredDiameter} mm"
                 )
                 val resultsMap = mutableMapOf(
-                    "Moment Mx" to "${String.format("%.2f", res.momentX)} kN.m",
-                    "Moment My" to (if (res.longAsMinGoverns) "As,min governs" else if (res.momentY <= 0.0) "-" else "${String.format("%.2f", res.momentY)} kN.m"),
+                    // A moment the result does not carry is left out of the report rather than printed as 0.00 or NaN.
+                    *listOfNotNull(
+                        res.momentX.takeIf { it.isFinite() }?.let { "Moment Mx" to "${String.format("%.2f", it)} kN.m" },
+                        res.momentY.takeIf { it.isFinite() }?.let { my ->
+                            "Moment My" to (if (res.longAsMinGoverns) "As,min governs" else if (my <= 0.0) "-" else "${String.format("%.2f", my)} kN.m")
+                        }
+                    ).toTypedArray(),
                     "Main Reinforcement" to res.reinforcementMain.barString,
                     "Secondary Reinforcement" to res.reinforcementSecondary.barString,
                     "Min Thickness" to "${String.format("%.0f", res.minThickness)} mm",
