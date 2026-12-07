@@ -115,12 +115,13 @@ class SBCAdvancedBeam {
         codeNotes.add("Concrete cover: ${cover.toInt()}mm ${if (isCorrosiveEnvironment) "(SBC 304 §7.7 - corrosive/coastal)" else "(SBC 304 §7.7 - normal)"}")
 
         // === حساب معاملات التحميل حسب SBC 304 (يتبع ACI 5.3) ===
-        val totalFactor = loadCombination.getFactorForCode(DesignCode.SBC)
-        val gammaD = 1.2
-        val gammaL = 1.6
-        val totalLoad = (deadLoad + liveLoad) * totalFactor  // kN/m
+        val (gammaDead, gammaLive) = loadCombination.appliedLoadFactors(DesignCode.SBC)
+        val totalLoad = gammaDead * deadLoad + gammaLive * liveLoad  // kN/m
 
-        codeNotes.add("SBC 304 §5.3: Wu = ${gammaD}D + ${gammaL}L = ${"%.2f".format(totalLoad)} kN/m")
+        // The note states the factors this page applied, so the formula and the number agree. It printed
+        // 1.2D + 1.6L, which is Table 5.3.1 footnote 1 and not the default, over a number computed at one
+        // averaged factor; the table's default pair is now applied.
+        codeNotes.add("Wu = ${"%.2f".format(gammaDead)} × D + ${"%.2f".format(gammaLive)} × L = ${"%.2f".format(gammaDead)} × $deadLoad + ${"%.2f".format(gammaLive)} × $liveLoad = ${"%.2f".format(totalLoad)} kN/m")
 
         // === حساب القوى القصوى بناءً على نوع الكمرة ===
         val maxMoment = beamType.getMaxMoment(totalLoad)  // kN.m
@@ -332,8 +333,8 @@ class SBCAdvancedBeam {
         codeNotes.add("T-Section: bf=${effectiveFlangeWidth.toInt()}mm, hf=${flangeThickness.toInt()}mm, bw=${webWidth.toInt()}mm, d=${totalDepth.toInt()}mm")
 
         // === حساب الأحمال ===
-        val totalFactor = loadCombination.getFactorForCode(DesignCode.SBC)
-        val totalLoad = (deadLoad + liveLoad) * totalFactor  // kN/m
+        val (gammaDead, gammaLive) = loadCombination.appliedLoadFactors(DesignCode.SBC)
+        val totalLoad = gammaDead * deadLoad + gammaLive * liveLoad  // kN/m
         val maxMoment = totalLoad * span * span / 8.0  // kN.m (بسيطة الدعم)
         val maxShear = totalLoad * span / 2.0  // kN
 
@@ -639,8 +640,8 @@ class SBCAdvancedBeam {
         }
 
         // === حساب الأحمال ===
-        val totalFactor = loadCombination.getFactorForCode(DesignCode.SBC)
-        val totalLoad = (deadLoad + liveLoad) * totalFactor  // kN/m
+        val (gammaDead, gammaLive) = loadCombination.appliedLoadFactors(DesignCode.SBC)
+        val totalLoad = gammaDead * deadLoad + gammaLive * liveLoad  // kN/m
         val Vu = totalLoad * span / 2.0  // kN - القوة القصية القصوى عند الدعامة (wL/2 لبسيطة الدعم)
 
         // === تصميم نموذج العارضة والشد (Strut-and-Tie Model) ===
@@ -844,8 +845,8 @@ class SBCAdvancedBeam {
 
         val fcPrime = 0.8 * fcu
         val effectiveDepth = depth - SBC_COVER_CORROSIVE - 10.0 - 12.0
-        val totalFactor = loadCombination.getFactorForCode(DesignCode.SBC)
-        val totalLoad = (deadLoad + liveLoad) * totalFactor  // kN/m
+        val (gammaDead, gammaLive) = loadCombination.appliedLoadFactors(DesignCode.SBC)
+        val totalLoad = gammaDead * deadLoad + gammaLive * liveLoad  // kN/m
 
         globalCodeNotes.add("fc' = 0.8 × fcu = ${"%.1f".format(fcPrime)} MPa")
         globalCodeNotes.add("SBC 304 §6.5: Continuous Beam Moment Coefficients")

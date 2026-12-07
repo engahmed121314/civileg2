@@ -121,7 +121,8 @@ class SBCAdvancedSlab {
         InputGuard.nonNegative("liveLoad", liveLoad)
         InputGuard.notNull("slabType", slabType)
 
-        val totalLoad = (deadLoad + liveLoad) * loadCombination.getFactorForCode(DesignCode.SBC)
+        val (gammaDead, gammaLive) = loadCombination.appliedLoadFactors(DesignCode.SBC)
+        val totalLoad = gammaDead * deadLoad + gammaLive * liveLoad
         val exposure = if (isCorrosiveEnvironment) ExposureClass.COASTAL else ExposureClass.NORMAL
 
         val defaultSupports = SlabSupportConditions(EdgeCondition.SIMPLY_SUPPORTED, EdgeCondition.SIMPLY_SUPPORTED, EdgeCondition.SIMPLY_SUPPORTED, EdgeCondition.SIMPLY_SUPPORTED)

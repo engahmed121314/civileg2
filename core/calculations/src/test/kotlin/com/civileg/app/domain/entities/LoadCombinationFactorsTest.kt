@@ -32,6 +32,19 @@ class LoadCombinationFactorsTest {
         val (d, l) = LoadCombination.DEAD_LIVE.getLoadFactors(DesignCode.ACI)
         assertEquals(1.2, d, 1e-9); assertEquals(1.6, l, 1e-9)
     }
+    @Test fun deadLiveAppliesTheCodeDefaultPair() {
+        // What a design page multiplies the entered dead and live loads by. ECP 203-2025 Eq[3-1] on printed
+        // 3-2, SBC 304-CR-2018 Table 5.3.1(b), ACI 318 §5.3 (repo comment: no ACI copy is held).
+        assertEquals(1.4 to 1.6, LoadCombination.DEAD_LIVE.appliedLoadFactors(DesignCode.ECP))
+        assertEquals(1.4 to 1.7, LoadCombination.DEAD_LIVE.appliedLoadFactors(DesignCode.SBC))
+        assertEquals(1.2 to 1.6, LoadCombination.DEAD_LIVE.appliedLoadFactors(DesignCode.ACI))
+    }
+    @Test fun otherCombinationsKeepTheAveragedFactor() {
+        // No page takes a wind or seismic load to form those expressions with, and DEAD_ONLY must not drop a
+        // live load the reader typed, so both loads keep the averaged factor until each is reviewed.
+        assertEquals(1.12 to 1.12, LoadCombination.DEAD_LIVE_WIND.appliedLoadFactors(DesignCode.ECP))
+        assertEquals(1.4 to 1.4, LoadCombination.DEAD_ONLY.appliedLoadFactors(DesignCode.ECP))
+    }
     @Test fun ecpListIncludesWind() {
         assertTrue(LoadCombination.getByCode(DesignCode.ECP).contains(LoadCombination.DEAD_LIVE_WIND))
     }

@@ -38,7 +38,8 @@ class ECPAdvancedSlab {
         val codeNotes = mutableListOf<String>()
         
         // الحمل الكلي (Ultimate Load)
-        val totalLoad = (deadLoad + liveLoad) * loadCombination.getFactorForCode(DesignCode.ECP)
+        val (gammaDead, gammaLive) = loadCombination.appliedLoadFactors(DesignCode.ECP)
+        val totalLoad = gammaDead * deadLoad + gammaLive * liveLoad
         
         // النتيجة الأساسية حسب نوع البلاطة
         val flexureResult = when (slabType) {
