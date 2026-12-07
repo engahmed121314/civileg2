@@ -2631,6 +2631,9 @@
     <string name="seismic_stability_title">استقرار المبنى والإزاحة الطابقية</string>
     <string name="seismic_max_story_drift">تقدير إرشادي للإزاحة الطابقية (Δ)</string>
     <string name="seismic_allowable_drift">الحد المرجعي (غير موثّق)</string>
+    <string name="seismic_drift_card_title">الإزاحة الطابقية والاستقرار</string>
+    <string name="seismic_roof_displacement_estimate">إزاحة القمة (تقدير بنموذج المذبذب المكافئ)</string>
+    <string name="seismic_drift_check_note">فحص الإزاحة النسبية بين الأدوار (ECP 201 8-8-3-2؛ SBC 301 12.8.6، Eq 12-26، Table 12-8) وتحليل P-delta (12.8.7) يحتاجان إزاحتي قمة الدور وقاعه من تحليل إنشائي؛ وهذه البطاقة تعرض إزاحة القمة وحدها، فلا نسبة إزاحة تُعرض ولا حكم يُعطى.</string>
     <string name="seismic_drift_passed">تحقق شرط الإزاحة</string>
     <string name="seismic_drift_exceeded">تجاوزت الإزاحة الحد المسموح - راجع الجساءة</string>
     <string name="seismic_drift_unverified">تقدير أولي فقط. قيمة الإزاحة ناتجة عن تقريب نظام أحادي درجة الحرية المكافئ، والحد المذكور مرجع غير موثّق وليس فحص إزاحة وفق الكود. لا يُذكر نجاح أو فشل.</string>
