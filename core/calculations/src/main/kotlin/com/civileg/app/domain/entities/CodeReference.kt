@@ -203,12 +203,12 @@ object CodeReference {
         const val COLUMN_COVER = "SBC 304: Table 20.6.1.3.1 (cover 40 mm not exposed, 50 mm exposed with Dia 18 to 50 bars)"
         
         // الكمرات
-        const val BEAM_FLEXURE = "SBC 304: Section 9 / 22.2 (Flexure) (clause not verified)"
-        const val BEAM_SHEAR = "SBC 304: Section 22.5 (One-Way Shear) (clause not verified)"
-        const val BEAM_REINFORCEMENT_MIN = "SBC 304: Section 9.6.1 (clause not verified)"
-        const val BEAM_REINFORCEMENT_MAX = "SBC 304: Section 9.3.3.1 (clause not verified)"
-        const val BEAM_DEVELOPMENT_LENGTH = "SBC 304: Section 25.4 (Development of Reinforcement) (clause not verified)"
-        const val BEAM_DOUBLY_REINFORCED = "SBC 304: Section 9.3.3.2 (clause not verified)"
+        const val BEAM_FLEXURE = "SBC 304-CR 2018 9 and 22.3 (flexural strength)"
+        const val BEAM_SHEAR = "SBC 304-CR 2018 22.5 (one-way shear strength)"
+        const val BEAM_REINFORCEMENT_MIN = "SBC 304-CR 2018 9.6.1.2 (minimum flexural reinforcement in nonprestressed beams)"
+        const val BEAM_REINFORCEMENT_MAX = "SBC 304-CR 2018 21.2.2 and Table 21.2.2 (φ = 0.90 requires the tension-controlled row, εt ≥ 0.005; the reduced φ below it is not computed here)"
+        const val BEAM_DEVELOPMENT_LENGTH = "SBC 304-CR 2018 25.4 (development of reinforcement)"
+        const val BEAM_DOUBLY_REINFORCED = "SBC 304-CR 2018 22.2 and 22.3 (design assumptions and flexural strength, applied to the compression steel)"
         
         // البلاطات
         const val SLAB_ONE_WAY = "SBC 304: Chapter 7 (One-Way Slabs) (clause not verified)"
@@ -257,7 +257,7 @@ object CodeReference {
         const val LOAD_COMBINATION = "SBC 304: Section 5.3.1 (1.2D + 1.6L) (clause not verified)"
 
         // الأغطية الخرسانية (بيئة السعودية الحارة/المالحة)
-        const val BEAM_COVER = "SBC 304: Section 20.5.1 (Beams: 40mm interior / 50mm exterior) (clause not verified)"
+        const val BEAM_COVER = "SBC 304-CR 2018 Table 20.6.1.3.1 (beams: 40 mm not exposed; 50 mm exposed to weather for Dia 18 to 50, 40 mm for Dia 16 and smaller; 75 mm cast against ground)"
         const val SLAB_COVER = "SBC 304: Section 20.5.1 (Slabs: 30mm interior / 40mm exterior) (clause not verified)"
 
         // السماكات الدنيا والتسليح الأدنى للبلاطات

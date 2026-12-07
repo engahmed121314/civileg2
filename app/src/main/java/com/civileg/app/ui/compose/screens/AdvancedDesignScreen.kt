@@ -926,7 +926,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.beamContent(
             ResultCard("\u2066Flexure / \u2067الانحناء\u2069\u2069") {
                 ResultRow("As required", "%.0f mm²".format(r.flexureResult.astRequired), bold = true)
                 ResultRow("As provided", "%.0f mm²".format(r.flexureResult.astProvided))
-                ResultRow("Bars", "${r.flexureResult.numberOfBars}Ø${r.flexureResult.barDiameter.toInt()}")
+                ResultRow("Bars", if (r.flexureResult.numberOfBars > 0) "${r.flexureResult.numberOfBars}Ø${r.flexureResult.barDiameter.toInt()}" else "\u2066No bar layout - see the note / \u2067لا يوجد توزيع - راجع الملاحظات\u2069\u2069")
                 ResultRow("Utilization", "%.2f".format(r.flexureResult.utilizationRatio))
             }
         }
@@ -1088,7 +1088,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
             ResultCard("\u2066Reinforcement / \u2067التسليح\u2069\u2069") {
                 ResultRow("As required", "%.0f mm²".format(r.reinforcementResult.astRequired), bold = true)
                 ResultRow("As provided", "%.0f mm²".format(r.reinforcementResult.astProvided))
-                ResultRow("Bars", "${r.reinforcementResult.numberOfBars}Ø${r.reinforcementResult.barDiameter.toInt()}")
+                ResultRow("Bars", if (r.reinforcementResult.numberOfBars > 0) "${r.reinforcementResult.numberOfBars}Ø${r.reinforcementResult.barDiameter.toInt()}" else "\u2066No bar layout - see the note / \u2067لا يوجد توزيع - راجع الملاحظات\u2069\u2069")
                 ResultRow("Utilization", "%.2f".format(r.reinforcementResult.utilizationRatio))
             }
         }
