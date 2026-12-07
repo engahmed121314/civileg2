@@ -46,8 +46,8 @@ class UtilizationDisplayTest {
     }
 
     // The shared interface: any result that reports a ratio reads through the same display rule.
-    // A marker cannot be set on these two types yet: their marker members are the interface defaults
-    // until the migration commit promotes them to constructor properties per type.
+    // The marker members are constructor properties on these two types now, so an engine can set the
+    // state it reports without waiting for a display change.
     @Test fun `a reinforcement result reads through the shared interface`() {
         val reinf = ReinforcementResult(
             astRequired = 800.0, astProvided = 1000.0, barDiameter = 16.0, numberOfBars = 5,
@@ -62,5 +62,40 @@ class UtilizationDisplayTest {
         val shear = ShearCheckResult(appliedShear = 120.0, shearCapacity = 100.0, isSafe = false, utilizationRatio = 1.2)
         assertEquals(1.2, UtilizationDisplay.displayRatio(shear)!!, 1e-9)
         assertFalse(UtilizationDisplay.isFailureMarker(shear))
+    }
+
+    @Test fun `a reinforcement result carries a layout-failure marker`() {
+        // The state a rib layout that does not fit produces: the engine raises the ratio to its
+        // placeholder and names the check, so the page must print n/a and the clause, not 200%.
+        val reinf = ReinforcementResult(
+            astRequired = 800.0, astProvided = 1000.0, barDiameter = 16.0, numberOfBars = 5,
+            tiesDiameter = 8.0, tiesSpacing = 200.0, isSafe = false, utilizationRatio = 2.0,
+            utilizationIsFailureMarker = true,
+            utilizationMarkerCheck = "5 bars do not fit the rib, SBC 304 §9.8.1"
+        )
+        assertTrue(UtilizationDisplay.isFailureMarker(reinf))
+        assertNull(UtilizationDisplay.displayRatio(reinf))
+        assertEquals("5 bars do not fit the rib, SBC 304 §9.8.1", UtilizationDisplay.markerCheckName(reinf))
+    }
+
+    @Test fun `a shear check carries a not-formed marker`() {
+        // No capacity could be formed for this geometry, so there is no ratio to print at all.
+        val shear = ShearCheckResult(
+            appliedShear = 0.0, shearCapacity = 0.0, isSafe = true, utilizationRatio = 2.0,
+            utilizationIsFailureMarker = true,
+            utilizationMarkerCheck = "punching shear capacity not formed, ECP 203-2025 6-4-2-1"
+        )
+        assertTrue(UtilizationDisplay.isFailureMarker(shear))
+        assertNull(UtilizationDisplay.displayRatio(shear))
+        assertEquals("punching shear capacity not formed, ECP 203-2025 6-4-2-1", UtilizationDisplay.markerCheckName(shear))
+    }
+
+    @Test fun `a marked result keeps a genuine overload as its measured ratio`() {
+        val shear = ShearCheckResult(
+            appliedShear = 150.0, shearCapacity = 100.0, isSafe = false, utilizationRatio = 2.0,
+            utilizationIsFailureMarker = true, utilizationMeasuredRatio = 1.5,
+            utilizationMarkerCheck = "shear demand over capacity, ECP 203-2025 6-4-2-1"
+        )
+        assertEquals(1.5, UtilizationDisplay.displayRatio(shear)!!, 1e-9)
     }
 }
