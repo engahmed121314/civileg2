@@ -575,10 +575,10 @@ class ECPAdvancedColumn : ColumnDesign {
         /**
          * Tie diameter for a column with a given largest longitudinal bar.
          *
-         * ECP 203-2025 6-4-7 item (ح), printed page 6-50 (PDF page 246): the tie diameter is at least a quarter of
-         * the largest longitudinal bar and not less than 8 mm, so max(8, d_b / 4). The app keeps a 10 mm floor,
-         * stricter than the code's 8 mm - the same floor ECPColumn applies to the bars it designs - so nothing this
-         * page already prints moves for a bar at or below 40 mm; above that the clause governs and the tie grows.
+         * ECP 203-2025 6-4-7 item (ح): the tie diameter is at least a quarter of the largest longitudinal bar and not
+         * less than 8 mm, so max(8, d_b / 4). The app keeps a 10 mm floor, stricter than the code's 8 mm - the same
+         * floor ECPColumn applies to the bars it designs - so nothing this page already prints moves for a bar at or
+         * below 40 mm; above that the clause governs and the tie grows.
          *
          * @param largestBarDia the largest longitudinal bar in the set being detailed, mm; 0.0 when the caller has
          *   no bar set in hand, which leaves the 10 mm floor in force.
