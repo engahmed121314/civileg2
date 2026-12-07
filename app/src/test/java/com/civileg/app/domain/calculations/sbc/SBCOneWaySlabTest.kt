@@ -87,7 +87,7 @@ class SBCOneWaySlabTest {
     @Test
     fun deadLoadBelowSelfWeight_isWarned() {
         val r = run(h = 200.0, dead = 2.0)
-        assertTrue(r.warnings.any { it.contains("self-weight") })
+        assertTrue(r.warningsEn.orEmpty().any { it.contains("self-weight") })
     }
 
     @Test

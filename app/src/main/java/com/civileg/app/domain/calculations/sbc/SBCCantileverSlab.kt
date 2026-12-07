@@ -46,15 +46,17 @@ internal object SBCCantileverSlab {
         val vFace = wu * cantileverM
 
         val maxSpacing = min(SbcSolidSlab.maxSpacingOneWay(h), SbcSolidSlab.crackSpacingLimit(fy, cover))
-        val top = SBCSlabCommon.designStrip("Top strip at the support", mu, fc, fy, h, cover, maxSpacing)
-        val failures = mutableListOf<String>()
+        val top = SBCSlabCommon.designStrip("Top strip at the support", "الشريط الأعلى عند الركيزة", mu, fc, fy, h, cover, maxSpacing)
+        val failures = mutableListOf<Warn>()
         val warnings = mutableListOf<Warn>()
-        if (!top.ok) failures.add(top.failure ?: "Top strip failed")
+        if (!top.ok) failures.add(top.failure ?: Warn("الشريط الأعلى لم ينجح", "Top strip failed"))
 
         val phiVc = SbcSolidSlab.phiVc(fc, top.d)
         val vu = max(vFace - wu * top.d / 1000.0, 0.0)
         val shearFail = vu > phiVc + 1e-9
-        if (shearFail) failures.add("Shear: Vu ${f(vu)} kN/m at d from the support face exceeds phi Vc ${f(phiVc)} kN/m (22.5.6.1, Table 21.2.1): increase the thickness")
+        if (shearFail) warn(failures,
+            "القص: Vu ${f(vu)} kN/m على مسافة d من وجه الركيزة يتجاوز phi Vc ${f(phiVc)} kN/m (22.5.6.1، جدول 21.2.1): زِد السمك",
+            "Shear: Vu ${f(vu)} kN/m at d from the support face exceeds phi Vc ${f(phiVc)} kN/m (22.5.6.1, Table 21.2.1): increase the thickness")
 
         val asSec = SbcSolidSlab.asMin(fy, h)
         val sec = SBCSlabCommon.distribution(asSec, min(4.0 * h, 300.0))
@@ -81,7 +83,9 @@ internal object SBCCantileverSlab {
                 "Anchorage: no back span entered, so the straight development length ld = ${f(ldReq, 0)} mm (25.4.2.3) in the support is NOT ASSESSED")
             anchorage = "NOT ASSESSED (back span 0): ld = ${f(ldReq, 0)} mm"
         } else if (ldReq > backMm + 1e-9) {
-            failures.add("Anchorage: straight ld = ${f(ldReq, 0)} mm (25.4.2.3) exceeds the back span ${f(backMm, 0)} mm: lengthen the back span, use smaller bars or a standard hook")
+            warn(failures,
+                "التثبيت: الطول المستقيم ld = ${f(ldReq, 0)} مم (25.4.2.3) يتجاوز البحر الخلفي ${f(backMm, 0)} مم: أطِل البحر الخلفي أو استخدم أقطارًا أصغر أو خطافًا قياسيًا",
+                "Anchorage: straight ld = ${f(ldReq, 0)} mm (25.4.2.3) exceeds the back span ${f(backMm, 0)} mm: lengthen the back span, use smaller bars or a standard hook")
             anchorage = "FAILS: ld ${f(ldReq, 0)} mm > back span ${f(backMm, 0)} mm"
         } else {
             embed = min(max(ldReq, lMm), backMm)
