@@ -67,7 +67,7 @@ object CodeReference {
 
         // ── P4-4 (§9.38): بنود إضافية لسد فجوات العناصر المتبقية ──
         // توليفات الأحمال
-        const val LOAD_COMBINATION = "ECP 203: Section 2-3-1 (1.4D + 1.6L) (clause not verified)"
+        const val LOAD_COMBINATION = "ECP 203: equation 3-1, U = 1.4D + 1.6L (clause not verified)"
 
         // الأغطية الخرسانية
         const val BEAM_COVER = "ECP 203: Section 4-1-4 (Beams ≥ 40mm) (clause not verified)"
@@ -254,7 +254,7 @@ object CodeReference {
 
         // ── P4-4 (§9.38): بنود العناصر المتبقية — SBC 304 يتبع ترقيم ACI 318-14 ──
         // توليفات الأحمال
-        const val LOAD_COMBINATION = "SBC 304: Section 5.3.1 (1.2D + 1.6L) (clause not verified)"
+        const val LOAD_COMBINATION = "SBC 304: Table 5.3.1 equation 5.3.1(b), U = 1.4D + 1.7L; footnote 1 to that table, U = 1.2D + 1.6L, permitted where a special inspection professional is employed and approved by the authority having jurisdiction"
 
         // الأغطية الخرسانية (بيئة السعودية الحارة/المالحة)
         const val BEAM_COVER = "SBC 304-CR 2018 Table 20.6.1.3.1 (beams: 40 mm not exposed; 50 mm exposed to weather for Dia 18 to 50, 40 mm for Dia 16 and smaller; 75 mm cast against ground)"
