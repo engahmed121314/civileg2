@@ -35,8 +35,11 @@ import kotlin.math.ceil
  * -wL^2/12 + wLx/2 - wx^2/2, a propped cantilever -wL^2/8 + 5wLx/8 - wx^2/2, and a cantilever -wL^2/2 + wLx - wx^2/2.
  *
  * What the codes do NOT fix, so these are app choices (stated on the result and in the report):
- *  - That a bent-up bar is placed at all. The code requires shear reinforcement and the stirrups already provide it; a bent
- *    bar is a detailing choice that adds capacity, shown separately and never counted in the stirrup design.
+ *  - How the shear the concrete does not carry is divided between the bent bars and the stirrups. The code requires shear
+ *    reinforcement and gives the value of an inclined bar; it does not say which of the two carries what. This app places
+ *    the bent bars first, for the web shear V - Vc (the part the concrete does not carry) up to the code ceiling of
+ *    inclined bars, and the engine then designs the stirrups for the balance, so the two are designed together and agree.
+ *    None are placed when the concrete alone carries the shear.
  *  - Which ends of the span carry a bend: both ends of a simply supported or a fixed-fixed span (the end shear is the same
  *    at both), the fixed end only of a propped cantilever (5wL/8 against 3wL/8), and none for a cantilever, whose whole
  *    span is in hogging and whose top bars carry the moment.
@@ -46,7 +49,8 @@ import kotlin.math.ceil
  *  - Angle 45 degrees (the code special case of Eq 4-37), changeable to any angle from 30 to 90.
  *  - At least two bottom bars stay straight (the stirrup corners need them).
  *  - Positions are measured from the support axis; no support width is input.
- *  - Stirrups are NOT reduced for the bent bars. The bent bars are an added capacity, shown separately.
+ *  - The stirrup design is the engine's, and it is the arrangement the beam actually uses: the engine designs it for the
+ *    balance and reports that on the result (Result.stirrupsReduced). This module only says what the bars carry.
  * No hook or bend allowance is in any length here.
  */
 object BeamBentUpBars {
@@ -128,7 +132,16 @@ object BeamBentUpBars {
         val anchorageToAxisMm: Double = 0.0,
         /** What must still be found past the support axis (bearing or a bend into the support), mm. */
         val anchorageBeyondAxisMm: Double = 0.0,
+        /** Web shear the bars were placed for, kN: Vu - Vc, the part of the shear the concrete does not carry. Zero or less means the concrete alone carries it and the feature did not apply. */
+        val shortfallKn: Double = 0.0,
+        /** True when the engine designed the stirrups for less than the whole Vu because these bars carry part of it. */
         val stirrupsReduced: Boolean = false,
+        /** Stirrup spacing the beam would use if the stirrups carried the whole Vu, mm; 0 when the engine passed none. */
+        val stirrupSpacingFullDemandMm: Double = 0.0,
+        /** Stirrup spacing the beam uses, mm; 0 when the engine passed none. */
+        val stirrupSpacingUsedMm: Double = 0.0,
+        /** Shear the stirrups carry at that section for the adopted spacing, kN, as the engine computed it. */
+        val stirrupShearKn: Double = 0.0,
         /** Which ends of the span the bars are placed at. */
         val ends: BentEnds = BentEnds.BOTH,
         /** Moment at the support the bars are placed from on the case's diagram, kN.m, sagging positive. */
@@ -152,6 +165,10 @@ object BeamBentUpBars {
         val diagram: MomentDiagram,
         /** Development length of the bar in tension, mm, from the beam engine of the code. */
         val developmentLengthMm: Double,
+        /** Factored shear at the support the bends are placed from, kN: the demand the stirrups and the bent bars answer together. */
+        val vuKn: Double,
+        /** Shear the concrete carries at that section, kN, as the beam engine computed it. Passed in, never recomputed here, so this cannot disagree with the sheet about what the concrete carries; the web shear the bars are placed for is Vu - Vc. */
+        val vcKn: Double,
         val angleDeg: Double = 45.0
     )
 
@@ -191,6 +208,10 @@ object BeamBentUpBars {
 
     fun notApplicable(reason: String) = Result(status = Status.NOT_APPLICABLE, reason = reason)
 
+    /** The same refusal with the case's diagram on it, for a caller that refuses after the diagram was built. */
+    fun notApplicable(reason: String, diagram: MomentDiagram) =
+        Result(status = Status.NOT_APPLICABLE, reason = reason).carrying(diagram)
+
     /**
      * The same result with the diagram it was decided on: a refusal or a no-bar result is read by the drawing and by the
      * export, which take the moment and the shear off it, so it must not come back with a zero diagram.
@@ -213,6 +234,16 @@ object BeamBentUpBars {
         if (i.angleDeg < 30.0 || i.angleDeg > 90.0) return notApplicable("Bend angle must be 30 to 90 degrees.").carrying(i.diagram)
         if (i.bottomBars < 3) return Result(Status.NONE_POSSIBLE, "Fewer than 3 bottom bars: at least 2 stay straight and one third stay into the support, so no bar is free to bend.", reference = ref).carrying(i.diagram)
         if (i.wu <= 0.0 || i.spanM <= 0.0) return notApplicable("No uniform load to place the bends against.").carrying(i.diagram)
+        // The split: the concrete carries Vc, and the web shear Vu - Vc is what the stirrups and the bent bars answer
+        // together. The bars are placed first, up to the code ceiling for inclined bars, and the engine then designs the
+        // stirrups for the balance. Designing the stirrups for the whole Vu first makes their shortfall zero by
+        // construction, so no bent bar could ever be placed; the two are one design here.
+        val webShearKn = i.vuKn - i.vcKn
+        if (webShearKn <= 0.0) return Result(
+            Status.NOT_APPLICABLE,
+            "The concrete alone carries the shear at the support (Vu %.1f kN against Vc %.1f kN), so no bent bar is added.".format(i.vuKn, i.vcKn),
+            shortfallKn = webShearKn, reference = ref
+        ).carrying(i.diagram)
 
         val n = i.bottomBars
         val straightMin = max(ceil(n / 3.0).toInt(), 2)
@@ -250,19 +281,25 @@ object BeamBentUpBars {
         val area0 = PI / 4.0 * i.barDia * i.barDia
         val fyd0 = fyd(i.code, i.fy)
         val phi0 = if (i.code == DesignCode.ECP) 1.0 else PHI_ACI
-        val capKn0 = (if (i.code == DesignCode.ECP) 0.24 * sqrt(i.fcu / GAMMA_C) else phi0 * 0.25 * sqrt(0.8 * i.fcu)) * i.b * i.d / 1000.0
         fun rawKn(mids: List<Double>): Double {
             val sa = sin(alpha)
             if (mids.size == 1) return phi0 * area0 * fyd0 * sa / 1000.0
             val sp = mids.zipWithNext { p, q -> q - p }.maxOrNull() ?: return 0.0
             return if (sp <= 0.0) 0.0 else phi0 * area0 * fyd0 * (sa + cos(alpha)) * i.d / sp / 1000.0
         }
-        // Bend only as many bars as the code value needs: the fewest that reach the Eq 4-39 / 22.5 limit, else the most that fit.
+        // Bend only as many bars as the web shear needs, and never more than the code ceiling of inclined bars allows:
+        // the fewest that cover Vu - Vc, and the loop stops at the count that reaches the ceiling, because another bar
+        // at the same spacing adds no shear once the ceiling governs.
+        val targetKn = webShearKn
         var chosenMids: List<Double>? = null
+        var carriedKn = -1.0
         for (count in 1..maxBent) {
             val m = place(count) ?: continue
+            val kn = rawKn(m)
+            if (carriedKn >= 0.0 && kn <= carriedKn + 1e-9) break
             chosenMids = m
-            if (rawKn(m) >= capKn0) break
+            carriedKn = kn
+            if (kn >= targetKn) break
         }
         val chosen: List<BentBar> = chosenMids?.let { mids ->
             val count = mids.size
@@ -277,7 +314,7 @@ object BeamBentUpBars {
                 Status.NONE_POSSIBLE,
                 "No bar can be bent: the bars left would not carry the moment where the incline would have to start, or the incline would pass the support axis.",
                 barDiaMm = i.barDia, barAreaMm2 = area, angleDeg = i.angleDeg, riseMm = rise, runMm = run,
-                spacingLimitMm = gap, straightBars = n, reference = ref
+                spacingLimitMm = gap, straightBars = n, reference = ref, shortfallKn = webShearKn
             ).carrying(i.diagram)
         }
 
@@ -309,7 +346,7 @@ object BeamBentUpBars {
             formula = formula,
             anchorageRequiredMm = i.developmentLengthMm, anchorageToAxisMm = anchToAxis,
             anchorageBeyondAxisMm = max(0.0, i.developmentLengthMm - anchToAxis),
-            stirrupsReduced = false,
+            shortfallKn = webShearKn,
             ends = i.diagram.ends, momentAtSupportKnM = i.diagram.momentAtSupportKnM, shearAtSupportKn = i.diagram.shearAtSupportKn,
             reference = ref
         )

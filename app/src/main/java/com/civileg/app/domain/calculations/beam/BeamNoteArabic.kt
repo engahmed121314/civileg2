@@ -72,6 +72,12 @@ object BeamNoteArabic {
 
         // ── Bent-up bars (mark 4): why the card shows none ──
         // The card prints these reasons when the result is not DESIGNED, so each one has to read in Arabic here.
+        if (text.startsWith("The concrete alone carries the shear at the support")) {
+            return "الخرسانة وحدها تحمل القص عند المسند، فلا حاجة لتكسية سيخ."
+        }
+        if (text.startsWith("The stirrups alone carry the shear at the spacing the design adopts")) {
+            return "الكانات وحدها تحمل القص كاملاً بالتباعد المعتمد، فتكسية سيخ لا تضيف سعة يحتاجها المقطع؛ فلا تُوضع تكسية."
+        }
         if (text.startsWith("Cantilever: the span is in hogging")) {
             return "بروز: البحر كله في منطقة عزم سالب، فلا يوجد عزم موجب يُحرَّر عنده سيخ سفلي؛ والحديد العلوي هو الذي يحمل عزم البروز."
         }
@@ -243,8 +249,9 @@ object BeamNoteArabic {
     /**
      * The basis line under the bent-up rows: what the code fixes and what this app chose.
      *
-     * A bent-up bar is not a code requirement (the code asks for shear reinforcement, which the stirrups provide), so the
-     * line says that in as many words. Where the code does give the rule it is named with the limit used: the spacing of
+     * A bent-up bar is not a code requirement (the code asks for shear reinforcement, which the stirrups and the bent bars
+     * provide together), so the line says that in as many words, and where the engine relaxed the stirrups by the shear the
+     * bars carry it says that with both spacings. Where the code does give the rule it is named with the limit used: the spacing of
      * the bent locations (ECP 203-2025 4-2-2-1-6), the flexural cut-off and the third of the bars that stays straight
      * (4-2-5-3), and the shear value of the bar (Eq 4-35 to 4-38; ACI 318 / SBC 304 22.5.10.6, 9.7.6.2, 9.7.3.8.1).
      */
@@ -262,7 +269,16 @@ object BeamNoteArabic {
             BeamBentUpBars.BentEnds.FIXED_ONLY -> "الطرف المثبَّت فقط"
             BeamBentUpBars.BentEnds.NONE -> "لا طرف"
         }
-        return "الحديد المكسح اختيار تفصيلي وليس اشتراطاً من الكود (الكود يطلب تسليح قص، والكانات توفره). " +
+        // Where the engine relaxed the stirrups, the line has to say so: both spacings and the shear the stirrups carry are
+        // the engine's own numbers, off the result.
+        val relax = if (bent.stirrupsReduced)
+            "وتُصمَّم الكانات للباقي بعد ما تحمله الأسياخ، فخُفِّف تباعدها من " +
+                String.format(java.util.Locale.US, "%.0f", bent.stirrupSpacingFullDemandMm) + " مم إلى " +
+                String.format(java.util.Locale.US, "%.0f", bent.stirrupSpacingUsedMm) + " مم، " +
+                "وتحمل الكانات " + String.format(java.util.Locale.US, "%.1f", bent.stirrupShearKn) + " كيلونيوتن. "
+        else ""
+        return "الحديد المكسح اختيار تفصيلي وليس اشتراطاً من الكود: يوضع للقص الذي لا تحمله الخرسانة (Vu ناقص Vc)، " +
+            relax +
             "التباعد بين مواضع التكسية لا يزيد على d (البند 4-2-2-1-6)، والحد المستخدم $limit مم$used؛ " +
             "المواضع وقيمة القص من $clauses؛ والطرف الذي يأخذ التكسية ($ends) اختيار التطبيق."
     }

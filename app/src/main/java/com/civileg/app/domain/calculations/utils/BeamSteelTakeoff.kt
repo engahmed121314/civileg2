@@ -11,6 +11,11 @@ import kotlin.math.ceil
  * from that line's own cut length and bar diameter: kg = d^2 / 162.2 x cut(m) x count. Nothing here
  * designs, curtails or draws a bar; it only adds up what is drawn.
  *
+ * The marks, and they are the drawing's marks: 1 the bottom bars that stay straight, 2 the top bars, 3 the
+ * closed stirrup, 4 the internal legs of a stirrup with more than two legs, 5 the bent-up bars. Mark 5 is a
+ * mark of its own and not 4 because a beam can carry both at once: a four-leg stirrup schedules its internal
+ * legs as mark 4 and a bent-up bar is a different bar, so the two may never share a number.
+ *
  * Before this existed the sheet summed its own rows (drawn cut lengths, the stirrup cut from the drawn
  * geometry, the L/4 support zones) while the BOQ and the results card printed BeamResult.steelWeight, an
  * area x span x density estimate with the design cover, its own stirrup perimeter and its own stirrup
@@ -53,7 +58,7 @@ object BeamSteelTakeoff {
         /** The one steel number: the sum of the lines, each from its own cut length and diameter. */
         val totalKg: Double get() = lines.fold(0.0) { acc, line -> acc + line.kg }
 
-        /** Total weight of one mark (mark 4 is the internal legs of a multi-leg stirrup). */
+        /** Total weight of one mark (mark 5 is the bent-up bars, mark 4 the internal legs of a multi-leg stirrup). */
         fun kg(mark: String): Double = lines.filter { it.mark == mark }.fold(0.0) { acc, line -> acc + line.kg }
 
         fun line(mark: String): Line? = lines.firstOrNull { it.mark == mark }
@@ -81,7 +86,15 @@ object BeamSteelTakeoff {
         supportZoneMm: Double = 0.0,
         code: String = "",
         fyMpa: Double = 0.0,
-        fcuMpa: Double = 0.0
+        fcuMpa: Double = 0.0,
+        /**
+         * Bent-up bars the drawing shows, mark 5. They are bottom bars that leave the bottom layer, so they are
+         * weighed as their own line and never added to mark 1: the sheet schedules mark 1 as the bars that stay.
+         */
+        bentUpCount: Int = 0,
+        bentUpDiaMm: Double = 0.0,
+        /** Extra cut length of one bent bar over a straight bar of the same span, mm: the inclines at its ends. */
+        bentUpExtraMm: Double = 0.0
     ): Takeoff {
         // A takeoff weighs what is drawn, so it refuses an input it cannot weigh instead of inventing one.
         // The zone fallback below is the one default kept here: L/4 is derived from the geometry and printed on
@@ -91,6 +104,9 @@ object BeamSteelTakeoff {
             bottomCount < 0 || topCount < 0
         ) throw TakeoffInputException(Reason.GEOMETRY)
         if (bottomCount > 0 && !(bottomDiaMm.isFinite() && bottomDiaMm > 0.0)) throw TakeoffInputException(Reason.BAR)
+        if (bentUpCount < 0) throw TakeoffInputException(Reason.GEOMETRY)
+        if (bentUpCount > 0 && !(bentUpDiaMm.isFinite() && bentUpDiaMm > 0.0)) throw TakeoffInputException(Reason.BAR)
+        if (bentUpCount > 0 && !(bentUpExtraMm.isFinite() && bentUpExtraMm >= 0.0)) throw TakeoffInputException(Reason.GEOMETRY)
         if (topCount > 0 && !(topDiaMm.isFinite() && topDiaMm > 0.0)) throw TakeoffInputException(Reason.BAR)
         if (!stirrupDiaMm.isFinite() || stirrupDiaMm <= 0.0) throw TakeoffInputException(Reason.BAR)
         if (!supportSpacingMm.isFinite() || supportSpacingMm <= 0.0) throw TakeoffInputException(Reason.STIRRUP_SPACING)
@@ -127,6 +143,12 @@ object BeamSteelTakeoff {
         val internalLegCount = (stirrupLegs - 2).coerceAtLeast(0) * stirrupCount
         if (stirrupLegs > 2 && internalLegCount > 0) {
             lines += Line("4", stirrupDiaMm, depthMm - 2.0 * coverMm, internalLegCount, sSup)
+        }
+        // The bent-up bars, mark 5: bottom bars that leave the bottom layer, so their cut is the drawn bar length
+        // plus the inclines at the ends the drawing cranks. Mark 1 stays the bars that stay straight, as the sheet
+        // schedules it, so no bar is counted twice and none is left uncounted.
+        if (bentUpCount > 0) {
+            lines += Line("5", bentUpDiaMm, barLen + bentUpExtraMm, bentUpCount)
         }
         return Takeoff(lines)
     }
