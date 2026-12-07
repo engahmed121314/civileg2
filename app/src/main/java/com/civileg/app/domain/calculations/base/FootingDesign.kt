@@ -146,7 +146,12 @@ data class FootingDesignResult(
     val assessmentIncomplete: List<String> = emptyList(),
     /** The design code this result was computed under, set by the engine that computed it and never by a
      *  screen selection: a drawing or a report reads this field instead of being told the code by its caller. */
-    val code: DesignCode
+    val code: DesignCode,
+    /**
+     * The engine's own calculation steps, in the order it computed them, when the engine publishes them. Empty = this code's engine
+     * does not publish a basis yet, and the caller must not build one from the engine's note strings.
+     */
+    val calculationSteps: List<com.civileg.app.domain.entities.CalculationStep> = emptyList()
 )
 
 enum class FootingDirection { SHORT, LONG }

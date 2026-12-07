@@ -2974,7 +2974,9 @@ class CalculatorEngine @Inject constructor(
             utilizationRatio = res.soilPressure / soil,
             safetyChecks = safetyChecks,
             column1Size = Pair(colB, colT),
-            calculationSteps = steps,
+            // The engine publishes its own basis when it has one; the five steps above stay as the fallback for the codes that do
+            // not publish yet, so no screen loses its steps and no row is invented here for a code that publishes.
+            calculationSteps = res.calculationSteps.ifEmpty { steps },
             coverMm = footingEngine.getMinCover(),
             serviceLoadKn = ps,
             refusalReason = if (res.barIterationUnsettled) {
