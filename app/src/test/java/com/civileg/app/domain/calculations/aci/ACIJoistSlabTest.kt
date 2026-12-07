@@ -72,6 +72,19 @@ class ACIJoistSlabTest {
         assertTrue(above.codeNotes.any { it.contains("22.5.5.1 at Nu = 0") && it.contains("9.8.1.5") && it.contains("Table 21.2.1") })
     }
 
+    @Test fun `joist factor is not taken outside the 981 limits`() {
+        // 150 mm ribs at 1000 mm pitch are 850 mm clear, outside the 750 mm of 9.8.1.4, so 9.8.1.8 sends the
+        // section to slab-and-beam design: the same section, Vc = 0.17 x sqrt(24) x 150 x 219 / 1000 = 27.358 kN
+        // without the 1.1, x phi 0.75 = 20.519 kN instead of the 22.571 kN the in-limit case reports.
+        val r = ACIJoistSlab().designHordiSlab(
+            fcu = 30.0, fy = 420.0, ribWidth = 150.0, ribSpacing = 1000.0,
+            totalThickness = 250.0, toppingThickness = 60.0, span = 3000.0,
+            designMoment = 5.0, designShear = 15.0, loadCombination = LoadCombination.DEAD_LIVE,
+            supportCondition = SlabSupportCondition.SIMPLY_SUPPORTED, loadingApplicability = ordinary
+        )
+        assertEquals(22.570640 / 1.1, r.shearCapacity, 1e-5)
+    }
+
     @Test fun `declared failing deflection check is not safe with the failure warning`() {
         // span 6000 mm: l/h = 6000/250 = 24 > 16
         val r = design(6000.0, SlabSupportCondition.SIMPLY_SUPPORTED, ordinary)

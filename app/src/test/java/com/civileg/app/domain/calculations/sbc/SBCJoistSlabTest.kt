@@ -182,6 +182,16 @@ class SBCJoistSlabTest {
     }
 
     @Test
+    fun `joist factor is not taken outside the 981 limits`() {
+        // 200 mm ribs at 1000 mm pitch are 800 mm clear, outside the 750 mm of 9.8.1.4, so 9.8.1.8 sends the
+        // section to slab-and-beam design and 9.8.1.5 does not reach it: the same section reports Vc without the
+        // 1.1, 30.231602 / 1.1 = 27.483274 kN, and the note records the factor it used.
+        val outOfLimits = design(ribWidth = 200.0, ribSpacing = 1000.0, designMoment = 30.0, designShear = 10.0)
+        assertEquals(30.231602 / 1.1, outOfLimits.shearCapacity, 1e-4)
+        assertTrue(outOfLimits.codeNotes.any { it.contains("joist factor=1.00") })
+    }
+
+    @Test
     fun `input guards reject zero negative and non finite values`() {
         expectGuard("fcu") { design(fcu = 0.0) }
         expectGuard("fcu") { design(fcu = Double.NaN) }
