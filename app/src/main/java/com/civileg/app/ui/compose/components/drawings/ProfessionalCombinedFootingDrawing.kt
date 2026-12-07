@@ -293,12 +293,22 @@ fun ProfessionalCombinedFootingDrawing(
             drawHatchPattern(c2Left, sTop - colHpx, c2Wpx, colHpx, spacing = 5f, angleDeg = -45f, color = Color(0x66666666))
             drawTextAnnotated("C2", c2Left + c2Wpx / 2f, sTop - colHpx / 2f + 3f, textColor, cfg.annotationTextSmall, center = true)
 
-            // Bottom reinforcement
-            val barCountSec = longBottomCount.coerceIn(3, 18)
-            val barStepSec = (secSpanPx - 16f) / (barCountSec - 1)
+            // Bottom reinforcement. The section draws the count the calc gives, like the top bars below it: the
+            // schedule on this same sheet prints that count, and the old 3..18 clamp drew 18 bars under a
+            // schedule that said 24. Where the bars cannot be separated at this scale the section says so
+            // rather than dropping the ones that do not fit.
+            val barCountSec = longBottomCount
+            val barStepSec = if (barCountSec > 1) (secSpanPx - 16f) / (barCountSec - 1) else 0f
             for (i in 0 until barCountSec) {
-                val bx = sLeft + 8f + i * barStepSec
+                val bx = if (barCountSec > 1) sLeft + 8f + i * barStepSec else sLeft + secSpanPx / 2f
                 drawRebarCircle(bx, sBottom - 5f, longBottomDia.toFloat(), secScale / 2f, barLongColor)
+            }
+            if (barCountSec > 1 && barStepSec < longBottomDia.toFloat() * secScale / 2f + 1.5f) {
+                drawTextAnnotated(
+                    "$barCountSec bars, merged at this scale",
+                    sLeft + secSpanPx / 2f, sBottom - 16f,
+                    barLongColor, cfg.annotationTextSmall, center = true
+                )
             }
             drawTextAnnotated("\u2460", sLeft + secSpanPx / 2f, sBottom + 12f, barLongColor, cfg.dimTextSize, center = true, bold = true)
 
