@@ -16,12 +16,12 @@ object CodeReference {
         const val COLUMN_COVER = "ECP 203-2025: Table 2-21 gives minimum cover by exposure (35 mm moderate humidity, 40 mm wet-dry cycles; more with chlorides, Table 2-22). App rule: 40 mm to ties, exposure class is not an input"
         
         // الكمرات
-        const val BEAM_FLEXURE = "ECP 203: Section 4-2-1 (clause not verified)"
-        const val BEAM_SHEAR = "ECP 203: Section 4-2-2 (clause not verified)"
-        const val BEAM_REINFORCEMENT_MIN = "ECP 203: Section 4-2-5 (clause not verified)"
-        const val BEAM_REINFORCEMENT_MAX = "ECP 203: Section 4-2-1-2 (Ductility requirement) (clause not verified)"
-        const val BEAM_DEVELOPMENT_LENGTH = "ECP 203: Section 5-3 (clause not verified)"
-        const val BEAM_DOUBLY_REINFORCED = "ECP 203: Section 4-2-2-2 (clause not verified)"
+        const val BEAM_FLEXURE = "ECP 203-2025 4-2-1-2 (أ): flexure, tension steel only, Eq 4-1 and 4-2"
+        const val BEAM_SHEAR = "ECP 203-2025 4-2-2: shear"
+        const val BEAM_REINFORCEMENT_MIN = "ECP 203-2025 4-2-1-2 (ح): minimum flexural steel, Eq 4-9"
+        const val BEAM_REINFORCEMENT_MAX = "ECP 203-2025 4-2-1-2 (ج): maximum steel, Table 4-1 (Rmax, μmax, cmax/d)"
+        const val BEAM_DEVELOPMENT_LENGTH = "ECP 203-2025 4-2-5-1: bond length"
+        const val BEAM_DOUBLY_REINFORCED = "ECP 203-2025 4-2-1-2 (د): tension and compression steel, Eq 4-6 and 4-7"
         
         // البلاطات
         const val SLAB_ONE_WAY = "ECP 203: Section 6-2-1 (clause not verified)"
@@ -70,8 +70,8 @@ object CodeReference {
         const val LOAD_COMBINATION = "ECP 203: Section 2-3-1 (1.4D + 1.6L) (clause not verified)"
 
         // الأغطية الخرسانية
-        const val BEAM_COVER = "ECP 203: Section 4-1-4 (Beams ≥ 40mm) (clause not verified)"
-        const val SLAB_COVER = "ECP 203: Section 4-1-4 (Slabs ≥ 25mm) (clause not verified)"
+        const val BEAM_COVER = "ECP 203-2025 2-3-4-2-7: minimum concrete cover, Tables 2-21 to 2-23"
+        const val SLAB_COVER = "ECP 203-2025 2-3-4-2-7: minimum concrete cover, Tables 2-21 to 2-23"
 
         // السماكات الدنيا والتسليح الأدنى للبلاطات
         const val SLAB_MIN_THICKNESS = "ECP 203: Section 6-3-1 (Minimum Thickness) (clause not verified)"
