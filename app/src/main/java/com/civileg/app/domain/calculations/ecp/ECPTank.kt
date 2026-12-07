@@ -221,8 +221,8 @@ class ECPTank : TankDesign {
             upliftFS = tankWeight / upliftForce
             // Computed forces stay informational: the 1.25 acceptance limit has no printed source, so no pass/fail is claimed.
             safetyChecks.add(TankSafetyCheck(
-                "Uplift Safety Factor (informational)", upliftFS, 1.25, "-",
-                false, "NOT ASSESSED: weight/buoyancy ratio is computed (groundwater at the surface assumed); the 1.25 acceptance limit is an app value, not a code value",
+                "Uplift ratio (tank weight / buoyancy)", upliftFS, 0.0, "-", false,
+                "NOT ASSESSED: the ratio of tank weight to buoyancy is computed with groundwater at the surface; no uplift acceptance factor is printed in the code text held, so no pass or fail is claimed",
                 notAssessed = true
             ))
         }
