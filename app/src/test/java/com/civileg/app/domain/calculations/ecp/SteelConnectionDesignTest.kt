@@ -108,6 +108,7 @@ class SteelConnectionDesignTest {
             numberOfBolts = 4,
             boltPattern = BoltPattern.GRID,
             boltConnectionType = BoltConnectionType.BEARING,
+            code = DesignCode.ECP,
             appliedShear = 100.0,
             appliedTension = 0.0
         )
@@ -124,6 +125,7 @@ class SteelConnectionDesignTest {
             numberOfBolts = 2,
             boltPattern = BoltPattern.SINGLE_ROW,
             boltConnectionType = BoltConnectionType.BEARING,
+            code = DesignCode.ECP,
             appliedShear = 1000.0
         )
         assertFalse("Overloaded connection should be marked unsafe", result.isSafe)
@@ -203,5 +205,46 @@ class SteelConnectionDesignTest {
             isDoubleShear = false
         )
         assertTrue("Optimal bolt options non-empty", options.isNotEmpty())
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    // 4. Maximum spacing: the selected code picks the clause
+    // ═══════════════════════════════════════════════════════════════
+
+    private fun boltedWithSpacing(code: DesignCode) = designer.designBoltedConnection(
+        boltDiameter = 20.0,
+        boltGrade = BoltGrade.GRADE_8_8,
+        numberOfBolts = 4,
+        boltPattern = BoltPattern.DOUBLE_ROW,
+        boltConnectionType = BoltConnectionType.BEARING,
+        code = code,
+        appliedShear = 100.0,
+        plateThickness = 10.0,
+        fuPlate = 400.0,
+        spacing = 200.0
+    )
+
+    @Test
+    fun ecpMaxSpacingIs14tOr200() {
+        val r = boltedWithSpacing(DesignCode.ECP)
+        // ECP 205 LRFD 8.4.6 (printed 8-6): lesser of 14t or 200 mm. t = 10 mm -> 140 mm, so 200 mm exceeds it.
+        assertTrue("the ECP clause is named", r.warnings.any { it.contains("8.4.6") })
+        assertTrue("the limit is 140 mm for a 10 mm plate", r.warnings.any { it.contains("140") })
+    }
+
+    @Test
+    fun aiscMaxSpacingIs24tOr305() {
+        val r = boltedWithSpacing(DesignCode.ACI)
+        // AISC 360-10 J3 item 5(a): 24t or 305 mm. t = 10 mm -> 240 mm, so 200 mm is inside the limit.
+        assertFalse("200 mm is inside the AISC limit", r.warnings.any { it.contains("تتجاوز الحد الأقصى") })
+        assertTrue("the AISC clause is printed", r.codeNotes.any { it.contains("J3") })
+    }
+
+    @Test
+    fun sbcMaxSpacingIsNotBorrowed() {
+        val r = boltedWithSpacing(DesignCode.SBC)
+        // The SBC steel text is not held: no limit is applied and nothing is printed about one.
+        assertFalse("no borrowed maximum", r.warnings.any { it.contains("تتجاوز الحد الأقصى") })
+        assertFalse("no maximum-spacing note", r.codeNotes.any { it.contains("المسافة القصوى") })
     }
 }
