@@ -66,6 +66,29 @@ class ECPFootingSecondDirectionTest {
     }
 
     @Test
+    fun `the second direction is floored at the section-area rule at two fcu levels`() {
+        // The floor the clause puts on the full section, at two fcu levels whose ratio differs (0.0015 up to 30, then linear to 0.18%
+        // at 40). This is a floor, not a claim about which rule binds: at fy 400 the Eq 4-9 form on b x d is the larger of the two and
+        // governs, which is why the values sit above it.
+        val t = 600.0
+        val r25 = ECP2025FootingRules.minSteelSectionRatio(25.0, 400.0)
+        val r35 = ECP2025FootingRules.minSteelSectionRatio(35.0, 400.0)
+        assertTrue("the section ratio does not change between fcu 25 and 35", r35 > r25)
+        for ((fcu, ratio) in listOf(25.0 to r25, 35.0 to r35)) {
+            val r = footing.designIsolatedFooting(
+                fcu, 400.0, 400.0, 400.0, 1500.0, 0.0, 0.0, 200.0, t,
+                LoadCombination.DEAD_LIVE, BoundaryConstraints()
+            )
+            val sec = r.reinforcementSecondary!!
+            val floor = max(ratio * 1000.0 * t, ECP2025FootingRules.MIN_BARS_AS_PER_M)
+            assertTrue(
+                "at fcu $fcu the second direction provides ${sec.astProvided} mm2/m against the $floor the clause requires",
+                sec.astProvided >= floor
+            )
+        }
+    }
+
+    @Test
     fun `an eccentric footing keeps both directions and neither below the minimum`() {
         val r = design(mx = 120.0)
         val sec = r.reinforcementSecondary!!
