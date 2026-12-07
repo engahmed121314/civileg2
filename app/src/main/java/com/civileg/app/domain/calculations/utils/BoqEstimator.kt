@@ -31,12 +31,11 @@ object BoqEstimator {
         )
     }
 
-    fun columnRows(result: ColumnResult, heightM: Double, mark: String = "Column",
-        designedBasis: String = "designed bars"): List<BoqRow> {
+    fun columnRows(result: ColumnResult, heightM: Double, mark: String = "Column"): List<BoqRow> {
         val formwork = 2 * (result.width + result.depth) * heightM / 1000.0
         return listOf(
             item(1, "Concrete - $mark", "m3", result.concreteVolume),
-            item(2, "Reinforcement steel - $mark ($designedBasis)", "kg", result.steelWeight),
+            item(2, "Reinforcement steel - $mark (${com.civileg.app.domain.calculations.base.ColumnSteelBasis.NOTE})", "kg", result.steelWeight),
             item(3, "Formwork - $mark (four faces)", "m2", formwork)
         )
     }
