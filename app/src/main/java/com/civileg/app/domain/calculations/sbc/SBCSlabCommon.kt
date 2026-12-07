@@ -4,7 +4,8 @@ import com.civileg.app.domain.calculations.Warn
 import com.civileg.app.domain.calculations.slab.SbcSolidSlab
 import com.civileg.app.domain.calculations.warn
 import com.civileg.app.domain.entities.*
-import java.util.Locale
+import java.math.BigDecimal
+import java.math.RoundingMode
 import kotlin.math.PI
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -28,7 +29,17 @@ internal object SBCSlabCommon {
     /** Unit weight used only for the self-weight warning (kN/m3): not a code value, a floor for reinforced concrete. */
     const val CONCRETE_UNIT_WEIGHT = 24.0
 
-    fun f(v: Double, n: Int = 1): String = String.format(Locale.US, "%.${n}f", v)
+    /**
+     * A note number as the sheet prints it. The factored load is computed in binary: 1.4 x 6 + 1.7 x 3 is
+     * 13.499999999999998, so 13.5 x 6^2 / 8 prints 60.7 where the arithmetic gives 60.75 and the printed digit
+     * is 60.8. The binary tail (parts in 10^15, far below anything the sheet carries) is rounded off six
+     * decimals past the printed digit before the printed rounding. Print only: the design uses the same double.
+     */
+    fun f(v: Double, n: Int = 1): String {
+        if (!v.isFinite()) return v.toString()
+        val cleaned = BigDecimal(v).setScale(n + 6, RoundingMode.HALF_UP)
+        return cleaned.setScale(n, RoundingMode.HALF_UP).toPlainString()
+    }
 
     data class Loads(val wu: Double, val ws: Double, val text: String)
 
