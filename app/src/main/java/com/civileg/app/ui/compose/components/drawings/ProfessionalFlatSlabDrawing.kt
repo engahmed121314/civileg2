@@ -80,6 +80,11 @@ fun ProfessionalFlatSlabDrawing(
     // The sheet's one verdict, from the same summary the status strip reads. Required: a sheet with no status
     // is a sheet nobody assessed, and a default here would print a verdict nothing computed.
     sheetStatus: SheetStatus,
+    // Design notes values. Null means the case has no value for that line, and the line is left out rather than
+    // filled with a default: a note is a statement about this design, not a form with blanks.
+    fcu: Double?,
+    fy: Double?,
+    cover: Double?,
     panelType: PanelType = PanelType.INTERIOR,
     viewMode: Int = 0,
     designCode: DesignCode = DesignCode.ECP,
@@ -96,18 +101,13 @@ fun ProfessionalFlatSlabDrawing(
     InputGuard.positive("columnWidth", columnWidth)
     InputGuard.positive("columnDepth", columnDepth)
 
-    // Verified-edition label, same convention as DrawingSummaryFactory.flatSlabDrawingSummary:
-    // the flat-slab checks are page-cited against these editions, so the sheet names them.
+    // Code label: the code, and no year. Ahmed's rule for every sheet in the app is that no year is printed;
+    // what a clause number needs is a page behind it, not an edition in front of it.
     val codeLabel = when (designCode) {
-        DesignCode.ECP -> "ECP 203-2025"
-        DesignCode.SBC -> "SBC 304-CR-2018"
-        DesignCode.ACI -> "ACI 318-14 (from SBC 304-CR-18 text)"
+        DesignCode.ECP -> "ECP 203"
+        DesignCode.SBC -> "SBC 304"
+        DesignCode.ACI -> "ACI 318 (from SBC 304 text)"
         else -> designCode.version
-    }
-    val clauseRef = when (designCode) {
-        DesignCode.SBC -> "SBC 304-CR-18 §8.10"
-        DesignCode.ACI -> "ACI 318-14 §8.10 (evaluated from SBC 304-CR-18 text)"
-        else -> "ECP 203-2025 §6-2-5"
     }
     val cfg = drawingDimensionsConfig()
 
@@ -195,6 +195,20 @@ fun ProfessionalFlatSlabDrawing(
                     topBarColor, botBarColor, dimColor, textColor, cfg, bbsEntries
                 )
             }
+            5 -> {
+                // Design notes: method, materials, geometry and the punching statement, all read from the inputs
+                // and the result. Its own view rather than a band across the plan: adding a band would move the
+                // plan, the sections and the schedule, and this sheet's geometry is not what this row is fixing.
+                drawZoneLabel(margin, headerH + 6f, "DESIGN NOTES", cfg)
+                val notesTop = headerH + 16f
+                drawFlatSlabDesignNotes(
+                    margin, notesTop, W - 2 * margin, H - notesTop - margin * 2.5f,
+                    codeLabel, designCode, panelType, fcu, fy, cover,
+                    slabThickness, safeDropThick.toDouble(),
+                    colStripWidthX, colStripWidthY,
+                    textColor, cfg
+                )
+            }
             else -> {
                 // viewMode 0 (All): Multi-view layout
                 val topH = (H - headerH - margin) * 0.46f
@@ -273,6 +287,89 @@ fun ProfessionalFlatSlabDrawing(
             scale = 0.05f, realLengthMm = 1000f,
             cfg = cfg
         )
+    }
+}
+
+// ============================================================================
+// 1b. DESIGN NOTES
+// ============================================================================
+
+/**
+ * The method line names the method the engine implements and the clause it implements it under.
+ *
+ * ECP: read from the page. The clause 6-2-5-5 heading in the book reads
+ * "التحليل الفرضي (Empirical analysis) للبلاطات المسطحة المعرضة لأحمال منتظمة التوزيع" - the empirical analysis of
+ * flat slabs under uniformly distributed loads - and the clauses either side of it on the following page are
+ * 6-2-5-6 and 6-2-5-7, which fixes its place in the sequence. The method the engine computes and the number the
+ * book prints agree. The line carries no edition: no year is printed on a sheet.
+ *
+ * SBC 304-CR-18 and ACI 318-14: both engines implement 318-14 8.10, which the held SBC text prints as
+ * "8.10 - Direct design method" (sbc304.txt, chapter 8 contents and the clause heading). On 318-14 the name is
+ * accurate, so the line prints the name and the clause together.
+ *
+ * No designMethod input appears here: the screen's DDM/EFM selector does not change what the engine computes,
+ * and a line that echoed the selector would describe a choice the calculation did not take.
+ */
+private fun flatSlabMethodLine(designCode: DesignCode): String? = when (designCode) {
+    DesignCode.ECP -> "EMPIRICAL METHOD (6-2-5-5)"
+    DesignCode.SBC -> "DIRECT DESIGN METHOD (ACI 318 8.10, AS REPRODUCED IN SBC 304)"
+    DesignCode.ACI -> "DIRECT DESIGN METHOD (ACI 318 8.10)"
+    else -> null
+}
+
+/**
+ * The design notes block. Every value comes from the inputs or the result; a value that does not exist for this
+ * case removes its line instead of printing a default.
+ */
+private fun DrawScope.drawFlatSlabDesignNotes(
+    left: Float, top: Float, width: Float, height: Float,
+    codeLabel: String,
+    designCode: DesignCode,
+    panelType: PanelType,
+    fcu: Double?, fy: Double?, cover: Double?,
+    slabThickness: Double, dropThickness: Double,
+    stripWidthX: Double, stripWidthY: Double,
+    textColor: Color,
+    cfg: DrawingDimensionsConfig
+) {
+    val us = java.util.Locale.US
+    val notes = mutableListOf<String>()
+    notes += "CODE: $codeLabel"
+    flatSlabMethodLine(designCode)?.let { notes += "METHOD: $it" }
+    if (fcu != null && fy != null && cover != null) {
+        notes += String.format(us, "MATERIALS: fcu = %.0f MPa; fy = %.0f MPa; COVER = %.0f mm", fcu, fy, cover)
+    } else if (fcu != null && fy != null) {
+        notes += String.format(us, "MATERIALS: fcu = %.0f MPa; fy = %.0f MPa", fcu, fy)
+    } else if (fcu != null) {
+        notes += String.format(us, "MATERIALS: fcu = %.0f MPa", fcu)
+    } else if (fy != null) {
+        notes += String.format(us, "MATERIALS: fy = %.0f MPa", fy)
+    }
+    notes += if (dropThickness > 0.0) {
+        String.format(us, "SLAB: %.0f mm; DROP PANEL: %.0f mm", slabThickness, dropThickness)
+    } else {
+        String.format(us, "SLAB: %.0f mm; NO DROP PANEL IN THIS DESIGN", slabThickness)
+    }
+    notes += "PANEL: ${panelType.displayName}"
+    if (stripWidthX > 0.0 && stripWidthY > 0.0) {
+        notes += String.format(us, "COLUMN STRIP WIDTHS: X = %.0f mm, Y = %.0f mm", stripWidthX, stripWidthY)
+    }
+
+    val lineH = cfg.annotationTextSmall * 1.45f
+    val maxChars = (width / (cfg.annotationTextSmall * 0.58f)).toInt().coerceAtLeast(24)
+    val wrapped = mutableListOf<String>()
+    notes.forEach { n ->
+        var cur = ""
+        n.split(' ').forEach { w ->
+            if (cur.isNotEmpty() && cur.length + 1 + w.length > maxChars) { wrapped += cur; cur = w }
+            else cur = if (cur.isEmpty()) w else "$cur $w"
+        }
+        if (cur.isNotEmpty()) wrapped += cur
+    }
+    val shown = wrapped.take((height / lineH).toInt().coerceAtLeast(0))
+    shown.forEachIndexed { i, line ->
+        drawTextAnnotated(line, left, top + lineH * (i + 1), textColor, cfg.annotationTextSmall,
+            center = false, bold = i == 0 || line.startsWith("METHOD:"))
     }
 }
 
