@@ -690,7 +690,12 @@ class ACIAdvancedSlab {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
-        val d = h - 20.0 - 6.0  // عمق فعال
+        // الغطاء 20 مم من جدول 20.6.1.3.1 (بلاطة غير معرّضة، أسياخ Dia36 وأصغر) ونصف قطر افتراض مطبوع:
+        // فحص الاختراق لا يختار أسياخاً. This check selects no bar, so the assumption is printed.
+        val punchingBarAssumed = 12.0
+        val d = h - 20.0 - punchingBarAssumed / 2.0
+        codeNotes.add(String.format("d=%.0f mm = %.0f - 20 - %.1f, cover from Table 20.6.1.3.1 and an assumed Φ%.0f bar; this check selects no bar",
+            d, h, punchingBarAssumed / 2.0, punchingBarAssumed))
         val lambda = 1.0  // ACI 22.6.5.2: λ=1 للخرسانة العادية
 
         // محيط الاختراق عند d/2 من وجه العمود - ACI 22.6.4
