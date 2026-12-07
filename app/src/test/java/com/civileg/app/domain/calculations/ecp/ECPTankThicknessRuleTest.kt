@@ -13,7 +13,7 @@ import org.junit.Test
 class ECPTankThicknessRuleTest {
 
     private fun design(heightMm: Double, type: TankType = TankType.RECTANGULAR_GROUND) =
-        ECPTank().calculateTank(6000.0, 6000.0, heightMm, heightMm - 300.0, 30.0, 420.0, type, false)
+        ECPTank().calculateTank(6000.0, 6000.0, heightMm, heightMm - 300.0, 30.0, 420.0, type)
 
     @Test fun rectangularTankTheRatioRuleGovernsTheWall() {
         val r = design(3000.0)
