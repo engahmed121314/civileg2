@@ -509,6 +509,7 @@ class BbsGeneratorTest {
             baseThickness = 300.0,
             wallReinforcement = ReinforcementBar(diameter = 12, spacing = 200.0, numBars = 0),
             wallHorizontalBar = ReinforcementBar(diameter = 10, spacing = 120.0, numBars = 0),
+            baseTopBar = ReinforcementBar(diameter = 12, spacing = 150.0, numBars = 0),
             baseReinforcement = ReinforcementBar(diameter = 12, spacing = 200.0, numBars = 0),
             isSafe = true,
             concreteVolume = 12.0,
@@ -520,7 +521,7 @@ class BbsGeneratorTest {
 
         val entries = BbsGenerator.generateTankBbs("T1", result, coverMm = result.coverMm)
 
-        assertEquals(5, entries.size)
+        assertEquals(7, entries.size)
         val wall = entries.first { it.barMark == "01" }
         // perimeter 14000 / 200 + 1 = 71 per face, two faces
         assertEquals(142, wall.count)
@@ -542,6 +543,13 @@ class BbsGeneratorTest {
         val innerLoop = 14000.0 - 8 * 250.0 + 8 * 25.0
         assertEquals((innerLoop + 2 * lapMm).toInt(), inner.totalLengthPerBar.toInt())
         assertTrue(entries.all { it.count > 0 && it.totalWeightKg > 0.0 })
+
+        // The base top mat: 4.0 m / 150 + 1 = 27 bars one way, 3.0 m / 150 + 1 = 21 the other, cut span + 2 x 9d
+        val topX = entries.first { it.barMark == "06" }
+        assertEquals((4000.0 - 2 * 25.0) / 150.0 + 1, topX.count.toDouble(), 0.0)
+        assertEquals(((4000.0 - 50.0) + 2 * 9 * 12.0).toInt(), topX.totalLengthPerBar.toInt())
+        val topY = entries.first { it.barMark == "07" }
+        assertEquals((3000.0 - 2 * 25.0) / 150.0 + 1, topY.count.toDouble(), 0.0)
 
         // The vertical bar fits one stock length, so it carries no lap; the loops do not fit, so they do.
         assertEquals(0.0, wall.lengthC, 1e-9)
@@ -582,6 +590,7 @@ class BbsGeneratorTest {
             baseThickness = 300.0,
             wallReinforcement = ReinforcementBar(diameter = 12, spacing = 200.0, numBars = 0),
             wallHorizontalBar = ReinforcementBar(diameter = 10, spacing = 120.0, numBars = 0),
+            baseTopBar = ReinforcementBar(diameter = 12, spacing = 150.0, numBars = 0),
             baseReinforcement = ReinforcementBar(diameter = 12, spacing = 200.0, numBars = 0),
             isSafe = true,
             concreteVolume = 12.0,
@@ -599,6 +608,10 @@ class BbsGeneratorTest {
         // No horizontal bars in the design means no schedule at all, not a schedule missing a wall mat.
         assertThrows(IllegalArgumentException::class.java) {
             BbsGenerator.generateTankBbs("T1", result.copy(wallHorizontalBar = ReinforcementBar()), coverMm = 25.0)
+        }
+        // The same for the top base layer: no top mat, no schedule, rather than a base built with one mat.
+        assertThrows(IllegalArgumentException::class.java) {
+            BbsGenerator.generateTankBbs("T1", result.copy(baseTopBar = ReinforcementBar()), coverMm = 25.0)
         }
     }
 
