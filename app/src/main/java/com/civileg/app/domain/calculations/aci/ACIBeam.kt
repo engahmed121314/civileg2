@@ -270,7 +270,7 @@ class ACIBeam : BeamDesign {
             calculatedDeflection = 0.0,
             allowableDeflection = allowableDeflection,
             ratio = ratio,
-            isSafe = ratio <= 1.0,
+            state = CheckState.of(ratio <= 1.0),
             message = "Deflection not computed: ACI 318 9.3.1.1 checks the span/depth ratio against Table 9.3.1.1 (0 mm means not calculated)",
             recommendation = if (ratio > 1.0) 
                 "Increase depth or perform detailed deflection analysis per ACI 24.2"

@@ -316,7 +316,7 @@ class SBCAdvancedSlab {
             calculatedDeflection = (5.0 * totalLoad * (lx * 1000.0).pow(4)) /
                     (384.0 * 25000.0 * 1000.0 * (slabThickness / 12.0).pow(3) * 1000.0) * hotClimateDeflectionFactor,
             allowableDeflection = lx * 1000.0 / 360.0,
-            isSafe = slabThickness >= minThicknessSBC,
+            state = CheckState.of(slabThickness >= minThicknessSBC),
             message = String.format("SBC 304 Table 8.3.1.1: min h = %.0f mm", minThicknessSBC),
             recommendation = if (slabThickness < minThicknessSBC)
                 String.format("Increase thickness to %.0f mm per SBC 304 Table 8.3.1.1", minThicknessSBC)
@@ -491,7 +491,7 @@ class SBCAdvancedSlab {
         val deflectionCheck = DeflectionCheckResult(
             calculatedDeflection = 0.0,
             allowableDeflection = lx * 1000.0 / 360.0,
-            isSafe = slabThickness >= minThicknessSBC,
+            state = CheckState.of(slabThickness >= minThicknessSBC),
             message = String.format("Min h = %.0f mm per SBC 304 Table 8.3.1.1", minThicknessSBC),
             recommendation = "Drop panel improves deflection significantly"
         )
@@ -737,7 +737,7 @@ class SBCAdvancedSlab {
             longTermDeflection = 0.0,
             calculatedDeflection = 0.0,  // Simplified — span/thickness check used
             allowableDeflection = spanM * 1000.0 / (if (supportType == SupportCondition.CANTILEVER) 180.0 else 250.0),
-            isSafe = totalThickness >= minThicknessSBC,
+            state = CheckState.of(totalThickness >= minThicknessSBC),
             message = "SBC min thickness (hot-climate multiplier x%.2f, engineer's choice, not a code clause): %.0f mm"
                 .format(hotClimateDeflectionFactor, minThicknessSBC),
             recommendation = if (totalThickness < minThicknessSBC)

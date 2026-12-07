@@ -3,6 +3,7 @@ package com.civileg.app.domain.calculations.ecp
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.Warn
 import com.civileg.app.domain.calculations.warn
+import com.civileg.app.domain.entities.CheckState
 import com.civileg.app.domain.entities.CodeReference
 import kotlin.math.*
 
@@ -293,7 +294,7 @@ class SteelDesignEngine {
 
         if (!momentCheck.isSafe) warn(warn, "العزم يتجاوز القدرة - اختر مقطع أكبر", "Moment exceeds the capacity - choose a larger section")
         if (!shearCheck.isSafe) warn(warn, "القص يتجاوز القدرة - زِد سماكة الجذع", "Shear exceeds the capacity - increase the web thickness")
-        if (!deflectionCheck.isSafe) warn(warn, "الانحراف يتجاوز الحد المسموح", "Deflection exceeds the allowable limit")
+        if (deflectionCheck.state == CheckState.FAIL) warn(warn, "الانحراف يتجاوز الحد المسموح", "Deflection exceeds the allowable limit")
         if (ltbCheck != null && !ltbCheck.isSafe) warn(warn, "الالتواء الجانبي يتجاوز القدرة - قلّل طول الدعم الجانبي أو اختر مقطعاً أكبر", "Lateral-torsional buckling exceeds the capacity - shorten the unbraced length or choose a larger section")
 
         // C-65/C-71: flexural capacity carries the full local-buckling treatment:

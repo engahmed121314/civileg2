@@ -82,6 +82,7 @@ import com.civileg.app.domain.calculations.sbc.SBCAdvancedSlab
 import com.civileg.app.domain.entities.AdvancedBeamResult
 import com.civileg.app.domain.entities.BeamSectionType
 import com.civileg.app.domain.entities.BeamType
+import com.civileg.app.domain.entities.CheckState
 import com.civileg.app.domain.entities.AdvancedColumnResult
 import com.civileg.app.domain.entities.ColumnEndConditions
 import com.civileg.app.domain.entities.ColumnType
@@ -1886,13 +1887,20 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
             ResultCard("\u2066Deflection / \u2067الترخيم\u2069\u2069") {
                 // One deflection number, or the reason there is none. A refused calculation shows its reason here
                 // instead of a ratio, so the card can never read as a check that ran and passed.
+                // The verdict follows the three-state outcome, not the presence of a number: a check that did not
+                // run prints as not run instead of reading as a failure it never found.
+                val deflectionVerdict = when (r.deflectionCheck.state) {
+                    CheckState.PASS -> "\u2066Yes / \u2067نعم\u2069\u2069"
+                    CheckState.FAIL -> "\u2066No / \u2067لا\u2069\u2069"
+                    CheckState.NOT_RUN -> "\u2066Not run / \u2067لم تُنفَّذ\u2069\u2069"
+                }
                 if (r.deflectionCheck.calculatedDeflection > 0.0) {
                     ResultRow("Calculated", "%.2f mm".format(r.deflectionCheck.calculatedDeflection), bold = true)
                     ResultRow("Allowable", "%.2f mm".format(r.deflectionCheck.allowableDeflection))
                     ResultRow("Ratio", "%.2f".format(r.deflectionCheck.ratio), bold = true)
-                    ResultRow("Check passed?", if (r.deflectionCheck.isSafe) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
+                    ResultRow("Check passed?", deflectionVerdict)
                 } else {
-                    ResultRow("Check passed?", "\u2066No / \u2067لا\u2069\u2069", bold = true)
+                    ResultRow("Check passed?", deflectionVerdict, bold = true)
                 }
                 if (r.deflectionCheck.message.isNotBlank()) ResultRow("Note", r.deflectionCheck.message)
             }
