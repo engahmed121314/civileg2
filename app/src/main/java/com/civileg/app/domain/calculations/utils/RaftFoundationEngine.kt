@@ -275,6 +275,10 @@ object RaftFoundationEngine {
             DesignCode.SBC -> notes += "SBC 304-CR-2018: a mat foundation is designed per 13.3.4 and Chapter 8 (13.3.4.1); the direct design method is not used (13.3.4.2); the bearing-pressure distribution is consistent with the soil and the structure (13.3.4.3, linear here); minimum reinforcement per 8.6.1.1 (13.3.4.4)."
             else -> {}
         }
+        // The 300 mm is an app default, not a clause: ECP 203 6-7-1 item 5 binds the cap (not less than 300 mm, not less
+        // than the smaller column dimension, not less than 400 mm), a raft is not a cap, and 6-7-3 sets no minimum
+        // thickness at all, only how the raft is analysed.
+        notes += "Minimum thickness: the 300 mm is an application assumption and not a code requirement (افتراض تطبيقي وليس اشتراطاً من الكود). ECP 203 6-7-1 item 5 names isolated and connected footings and pile caps, a raft is in none of its items, and 6-7-3 sets no minimum thickness."
         val minT = engine.getMinFootingThickness()
         // The 300 mm is an app default, not a clause: 6-7-1-5 names isolated and connected footings and pile caps, a raft
         // is in none of its items, and 6-7-3 sets no minimum thickness.
