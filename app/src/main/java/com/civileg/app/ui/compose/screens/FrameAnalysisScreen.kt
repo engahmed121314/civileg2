@@ -1645,8 +1645,15 @@ private fun ResultsTab(
                 Card(modifier = Modifier.fillMaxWidth().padding(4.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFFE8F5E9))) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         AppText(stringResource(R.string.frame_reactions), fontWeight = FontWeight.Bold)
+                        // The threshold keeps noise out of the table. A filter with no record of what it dropped is how a
+                        // reader concludes a support carries nothing, so the count is printed whenever it is not zero.
+                        val reactionRows = result.nodeResults.filter { abs(it.reactionFx) > 0.01 || abs(it.reactionFy) > 0.01 || abs(it.reactionMz) > 0.01 }
+                        val reactionsLeftOut = result.nodeResults.size - reactionRows.size
+                        if (reactionsLeftOut > 0) {
+                            AppText(stringResource(R.string.frame_reactions_left_out, reactionsLeftOut), fontSize = 10.sp, color = Color.Gray)
+                        }
                         Spacer(Modifier.height(4.dp))
-                        for (nr in result.nodeResults.filter { abs(it.reactionFx) > 0.01 || abs(it.reactionFy) > 0.01 || abs(it.reactionMz) > 0.01 }) {
+                        for (nr in reactionRows) {
                             AppText(
                                 stringResource(R.string.frame_reaction_format, nr.nodeId, nr.reactionFx, nr.reactionFy, nr.reactionMz),
                                 fontSize = 11.sp

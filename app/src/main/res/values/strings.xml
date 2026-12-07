@@ -1458,6 +1458,7 @@
     <string name="frame_result_concrete_design">Concrete Design</string>
     <string name="frame_result_steel_design">Steel Design</string>
     <string name="frame_node_displacements">Node Displacements</string>
+    <string name="frame_reactions_left_out">%1$d supports carry a reaction at or below 0.01 kN and are not listed here.</string>
     <string name="frame_reactions">Support Reactions</string>
     <string name="frame_internal_forces">Internal Forces</string>
     <string name="frame_load_nodal_title">Add Nodal Load</string>
