@@ -43,8 +43,10 @@ class SBCSlab : SlabDesign {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
-        // SBC 304 / ACI 318: f'c = 0.8 × fcu (تحويل مكعب لأسطوانة)
-        val fc_prime = 0.8 * fcu
+        // The entered value is f'c on this page: the field is labelled "f'c (cylinder) (MPa)" for this code, so it
+        // is used as entered. The cube-to-cylinder conversion that stood here belonged to a cube-labelled field and
+        // designed concrete 20% weaker than the number the user entered.
+        val fc_prime = fcu
         val effectiveDepth = slabThickness - getMinCover() - 6.0
         val b = 1000.0
 
@@ -130,7 +132,10 @@ class SBCSlab : SlabDesign {
         InputGuard.notNull("loadCombination", loadCombination)
 
         // SBC 304 يتبع ACI 318 في البلاطات ذات الاتجاهين
-        val fc_prime = 0.8 * fcu
+        // The entered value is f'c on this page: the field is labelled "f'c (cylinder) (MPa)" for this code, so it
+        // is used as entered. The cube-to-cylinder conversion that stood here belonged to a cube-labelled field and
+        // designed concrete 20% weaker than the number the user entered.
+        val fc_prime = fcu
         val ly = longSpan / 1000.0
         val lx = shortSpan / 1000.0
         val ratio = ly / lx
