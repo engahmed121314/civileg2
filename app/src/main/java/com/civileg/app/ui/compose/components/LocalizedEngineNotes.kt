@@ -30,6 +30,12 @@ internal val noteRules: List<NoteRule> = listOf(
     NoteRule(Regex("""^ECP 203-2025 Sec\. 6-4-7 \(a\): .*$"""), R.string.note_col_rho_min_ref),
     NoteRule(Regex("""^ECP 203-2025 Sec\. 6-4-7 \(b\): .*$"""), R.string.note_col_rho_max_ref),
     NoteRule(Regex("""^ECP 203-2025 Sec\. 6-4-7 \(g, h\): .*$"""), R.string.note_col_ties_ref),
+    // ACI 318M-14 18.7.2.1, the two dimensional limits of a column of a special moment frame. The engine writes the
+    // clause and the numbers in English; these carry the same clause and the same numbers into the app language.
+    NoteRule(Regex("""^(?:⚠️ )?ACI 318M-14 18\.7\.2\.1\(a\): the shortest cross-sectional dimension \(([\d.]+) mm\) is below the 300 mm minimum for a column of a special moment frame$"""), R.string.note_col_aci_seismic_min_dim_below),
+    NoteRule(Regex("""^(?:⚠️ )?ACI 318M-14 18\.7\.2\.1\(a\): the shortest cross-sectional dimension = ([\d.]+) mm, at or above the 300 mm minimum$"""), R.string.note_col_aci_seismic_min_dim_ok),
+    NoteRule(Regex("""^(?:⚠️ )?ACI 318M-14 18\.7\.2\.1\(b\): the ratio of the shortest dimension to the perpendicular one \(([\d.]+)\) is below 0\.40$"""), R.string.note_col_aci_seismic_ratio_below),
+    NoteRule(Regex("""^(?:⚠️ )?ACI 318M-14 18\.7\.2\.1\(b\): the ratio of the shortest dimension to the perpendicular one = ([\d.]+), at or above 0\.40$"""), R.string.note_col_aci_seismic_ratio_ok),
 )
 
 /**

@@ -3896,4 +3896,8 @@
     <string name="beam_stirrup_branches">%1$d فرع</string>
     <string name="steel_anchor_bolt_dia">قطر البرغي (mm)</string>
     <string name="steel_anchor_hole_dia">قطر الخرم (mm)</string>
+    <string name="note_col_aci_seismic_min_dim_below">⚠️ ACI 318M-14 18.7.2.1(a): البُعد الأقل للمقطع (%1$s مم) أقل من الحد الأدنى 300 مم لعمود في إطار عزوم خاص</string>
+    <string name="note_col_aci_seismic_min_dim_ok">ACI 318M-14 18.7.2.1(a): البُعد الأقل للمقطع = %1$s مم، وليس أقل من 300 مم</string>
+    <string name="note_col_aci_seismic_ratio_below">⚠️ ACI 318M-14 18.7.2.1(b): نسبة البُعد الأقل إلى البُعد العمودي (%1$s) أقل من 0.40</string>
+    <string name="note_col_aci_seismic_ratio_ok">ACI 318M-14 18.7.2.1(b): نسبة البُعد الأقل إلى البُعد العمودي = %1$s، وليست أقل من 0.40</string>
 </resources>

@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.sbc
 
+import com.civileg.app.domain.calculations.base.SeismicColumnDimensions
 import com.civileg.app.domain.calculations.base.ColumnDesign
 import com.civileg.app.domain.calculations.ColumnPlacement
 import com.civileg.app.domain.calculations.PunchingPerimeter
@@ -30,7 +31,6 @@ class SBCAdvancedColumn : ColumnDesign {
         private const val PHI_SPIRAL = 0.75
         private const val SBC_COVER_NORMAL = 40.0       // mm - البيئة العادية
         private const val SBC_COVER_CORROSIVE = 50.0    // mm - المناطق الساحلية (جدة، الدمام)
-        private const val SBC_MIN_DIM_SEISMIC = 300.0   // mm - SBC 304-CR-18 18.7.2.1(a)
         private const val SBC_MAX_AXIAL_RATIO_SEISMIC = 0.30  // من Ag×fc'
         private const val BETA_1_DEFAULT = 0.85
         private const val EPSILON_CU = 0.003
@@ -357,28 +357,30 @@ class SBCAdvancedColumn : ColumnDesign {
         codeNotes.add("SBC 304-CR-18 18.7: the special moment frame column requirements are applied")
 
         val Ag = columnType.getGrossArea()
-        val minDim = getMinimumDimension(columnType)
+        // The two dimensional limits of 18.7.2.1 are the same two numbers in SBC 304-CR-18 and ACI 318M-14, so the rule
+        // is read from one place (SeismicColumnDimensions) and this engine only words the result. A divergence between
+        // the two engines on this clause would be a defect, not a code difference.
+        val dims = SeismicColumnDimensions.evaluate(
+            minDimensionMm = SeismicColumnDimensions.minimumDimensionMm(columnType),
+            perpendicularDimensionMm = SeismicColumnDimensions.perpendicularDimensionMm(columnType)
+        )
+        val minDim = dims.minDimensionMm
 
         // minimum dimension (SBC 304-CR-18 18.7.2.1(a))
-        if (minDim < SBC_MIN_DIM_SEISMIC) {
+        if (!dims.minDimensionPasses) {
             warnings.add("⚠️ البُعد الأقل للعمود (${String.format("%.0f", minDim)} mm) أقل من الحد الأدنى الزلزالي " +
-                    "(${String.format("%.0f", SBC_MIN_DIM_SEISMIC)} mm) — SBC 304-CR-18 18.7.2.1(a)")
+                    "(${String.format("%.0f", SeismicColumnDimensions.MIN_DIMENSION_MM)} mm) — SBC 304-CR-18 18.7.2.1(a)")
         } else {
-            codeNotes.add("SBC 304-CR-18 18.7.2.1(a): البُعد الأقل = ${String.format("%.0f", minDim)} mm ≥ ${String.format("%.0f", SBC_MIN_DIM_SEISMIC)} mm ✓")
+            codeNotes.add("SBC 304-CR-18 18.7.2.1(a): البُعد الأقل = ${String.format("%.0f", minDim)} mm ≥ ${String.format("%.0f", SeismicColumnDimensions.MIN_DIMENSION_MM)} mm ✓")
         }
 
         // 18.7.2.1(b): the ratio of the shortest cross-sectional dimension to the perpendicular one is at least 0.4.
         // The ratio is only defined where the section has two dimensions; a circular or tubular section has 1.0 by
         // geometry, and an L or T section needs a read of which dimensions the clause means, so neither is checked.
-        val perpendicularDim = when (columnType) {
-            is ColumnType.Rectangular -> maxOf(columnType.width, columnType.depth)
-            is ColumnType.Composite -> maxOf(columnType.concreteWidth, columnType.concreteDepth)
-            is ColumnType.Circular -> columnType.diameter
-            else -> 0.0
-        }
+        val perpendicularDim = dims.perpendicularDimensionMm ?: 0.0
         if (perpendicularDim > 0.0) {
-            val dimRatio = minDim / perpendicularDim
-            if (dimRatio < 0.4) {
+            val dimRatio = dims.ratio ?: 0.0
+            if (dims.ratioPasses == false) {
                 warnings.add("⚠️ نسبة البُعد الأقل (${String.format("%.0f", minDim)} mm) إلى البُعد العمودي " +
                         "(${String.format("%.0f", perpendicularDim)} mm) = ${String.format("%.2f", dimRatio)} أقل من 0.4 — SBC 304-CR-18 18.7.2.1(b)")
             } else {
@@ -1280,16 +1282,8 @@ class SBCAdvancedColumn : ColumnDesign {
     /**
      * الحصول على أقل بُعد للعمود
      */
-    private fun getMinimumDimension(columnType: ColumnType): Double {
-        return when (columnType) {
-            is ColumnType.Rectangular -> min(columnType.width, columnType.depth)
-            is ColumnType.Circular -> columnType.diameter
-            is ColumnType.LShaped -> columnType.thickness
-            is ColumnType.TShaped -> min(columnType.webWidth, columnType.flangeThickness)
-            is ColumnType.Composite -> min(columnType.concreteWidth, columnType.concreteDepth)
-            is ColumnType.Tubular -> columnType.outerDiameter - columnType.innerDiameter
-        }
-    }
+    private fun getMinimumDimension(columnType: ColumnType): Double =
+        SeismicColumnDimensions.minimumDimensionMm(columnType)
 
     /**
      * حساب طول التطوير (Development Length) حسب SBC 304 Section 12 / ACI 318 Chapter 25

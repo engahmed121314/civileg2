@@ -471,3 +471,17 @@ the same page), not carried over from ACI 318 because the digits looked alike.
 | SC-11 | 1.25 x ld appears in the print once: 18.10.2.3(b), development lengths of longitudinal reinforcement of a special structural WALL are 1.25 times the values calculated for fy in tension where yielding is likely under lateral displacement | 141 | Verified (primary). It is a WALL requirement. The print carries no 1.25 x ld rule for a column |
 | SC-12 | 16db appears in the print only as a SPACING limit: 9.7.6.4.3 bundled bars, 10.7.6.1.3 prestressed columns, 22.6.7.1(d) stirrups in slabs and footings, 23.6.3.1(c) strut ties, 25.7.2.1 column tie spacing. The compression development minimum is 200 mm, 25.4.9.1(b) | 71, 79, 178, 189, 206; 204 | Verified (primary) |
 | SC-13 | SBCAdvancedColumn applies ld = max(1.25 ld, 16 db) for a seismic bar. Neither factor has a column home in the print: 1.25 x ld is 18.10.2.3(b), a wall clause, and 16db is a spacing limit rather than a development length. The value is left exactly as it is; the rule is recorded here as an app assumption, to be settled with the print open | n/a | **NOT SOURCED**. Flagged, value unchanged |
+
+## ACI 318M-14 18.7.2 column dimensional limits — the ACI seismic column check (accessed 2026-12-07)
+
+The ACI column engine carried no 18.7 dimensional check at all, while the SBC engine carried one that no caller could
+reach. Both now read the two limits from one implementation (`SeismicColumnDimensions`), so the two codes cannot drift
+on a number they share, and a column of a special moment frame is refused a pass it did not earn on either code.
+
+| ID | Clause / value | Source | Status |
+|---|---|---|---|
+| AC-01 | 18.7.2.1(a): the shortest cross-sectional dimension, measured on a straight line passing through the geometric centroid, is at least 300 mm; (b) the ratio of the shortest cross-sectional dimension to the perpendicular dimension is at least 0.4. The ACI column engine applies 300 mm and 0.4 and names the clause in the result when either fails. | ACI 318-14 printed p. 281 (the imperial printing of the same clause: 12 in. for (a), 0.4 for (b)); the metric printing of the same clause, SBC 304-CR-18 printed p. 137 (300 mm), row SC-01 | Verified (primary) |
+
+The 300 mm figure is the metric print of the 12 in. floor. The 318M-14 printing itself was not held on 2026-12-07 (the
+official preview is a table of contents only), so the ACI page cited here is the 318-14 printing of the same clause, and
+the metric number is cited from the SBC printing of it. Row SC-01 is the same clause in the SBC batch.
