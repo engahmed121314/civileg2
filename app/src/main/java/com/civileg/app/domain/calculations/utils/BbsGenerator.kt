@@ -84,6 +84,16 @@ object BbsGenerator {
         return emptyList()
     }
 
+    /**
+     * What the column schedule's allowances are, for any surface that prints it beside the table. The tie hooks are
+     * sourced (CombinedTopBar.HOOK_TAIL_FACTOR, 12 phi, ECP 203-2025 Table 4-7). The longitudinal lap is NOT yet the
+     * app's lap-length function: a lap length needs fcu and fy, and ColumnResult carries neither, so the schedule still
+     * carries one 60 phi lap per bar. That is stated rather than hidden until those inputs are threaded through.
+     */
+    const val COLUMN_BBS_ALLOWANCES =
+        "Ties: two 12 phi hooks per tie (ECP 203-2025 Table 4-7). Longitudinal bars: one 60 phi lap per bar, not yet " +
+            "the app's lap-length function (the design record carries no fcu or fy)."
+
     /** Why [generateBeamBbs] returns no schedule; shown to the user next to the missing table. */
     const val BEAM_BBS_UNAVAILABLE_REASON =
         "Beam bar bending schedule not issued: cutting lengths (hooks, anchorage, laps, bends) have no verified code basis yet."
@@ -120,12 +130,15 @@ object BbsGenerator {
             totalWeightKg = result.reinforcement.numBars * mainLen / 1000.0 * (result.reinforcement.diameter.toDouble().pow(2)/162.0)
         ))
 
-        // Ties
+        // Ties: perimeter between the 40 mm cover lines plus two hooks. The hook tail is the app's sourced rule
+        // (CombinedTopBar.HOOK_TAIL_FACTOR, 12 phi, ECP 203-2025 Table 4-7) applied to both ends of the closed tie.
+        // The flat 200 mm this replaced was the same shape of unsourced constant the beam schedule was withheld for.
         val a = result.width - 80.0
         val b = result.depth - 80.0
         InputGuard.require(a > 0.0, "Tie clear width must be positive (width=${result.width} > 80mm)")
         InputGuard.require(b > 0.0, "Tie clear depth must be positive (depth=${result.depth} > 80mm)")
-        val tieLen = 2 * (a + b) + 200.0
+        val tieHookMm = 2 * CombinedTopBar.HOOK_TAIL_FACTOR * result.stirrups.diameter
+        val tieLen = 2 * (a + b) + tieHookMm
         var tieCount = 0
         result.stirrups.zones.forEach { zone ->
             val zoneLen = zone.endLocation - zone.startLocation
