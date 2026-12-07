@@ -363,7 +363,10 @@ class ECPBeam : BeamDesign {
     // never governed a real design.
     private fun getMaxReinforcementRatioDynamic(fcu: Double, fy: Double): Double = muMax(fcu, fy)
     override fun getMinReinforcementRatio(): Double = 0.0013  // حد أدنى آمن بدون fcu/fy
-    override fun getMaxReinforcementRatio(): Double = 0.04   // 4%
+    // This no-argument ceiling is what the column page reads off the engine (CalculatorEngine:1544, FrameColumnDesigner:180
+    // and :343), so it is the ECP column rule for a middle column, not a beam limit: the beam limit is muMax(fcu, fy) from
+    // Table 4-1, used by getMaxReinforcementRatioDynamic above. The 4 % literal that stood here carried only a "// 4%" comment.
+    override fun getMaxReinforcementRatio(): Double = EcpColumnRules.maxSteelRatio(EcpColumnRules.Position.MIDDLE)
     override fun getMinShearReinforcementRatio(): Double = 0.0015  // 0.15%
     override fun getMaxShearSpacing(): Double = 200.0  // 200 مم كحد أقصى للكانات
     override fun getMinCover(): Double = 40.0
