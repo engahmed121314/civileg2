@@ -27,13 +27,19 @@ object DxfQuickExport {
             .trim('_')
             .ifBlank { "Drawing" }
 
-    private fun write(context: Context, drawing: DxfDrawable, baseName: String, bbsEntries: List<BbsEntry> = emptyList()): File? {
+    private fun write(
+        context: Context,
+        drawing: DxfDrawable,
+        baseName: String,
+        bbsEntries: List<BbsEntry> = emptyList(),
+        bbsNotes: List<String> = emptyList()
+    ): File? {
         val directory = File(
             context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS) ?: context.cacheDir,
             "DXF"
         ).apply { mkdirs() }
         val file = File(directory, "${safeName(baseName)}_${System.currentTimeMillis()}.dxf")
-        return DxfExporter().exportDxf(drawing, file.absolutePath, bbsEntries)
+        return DxfExporter().exportDxf(drawing, file.absolutePath, bbsEntries, bbsNotes)
     }
 
     private fun share(context: Context, file: File, baseName: String) {
@@ -67,6 +73,8 @@ object DxfQuickExport {
         baseName: String,
         scope: CoroutineScope,
         bbsEntries: List<BbsEntry> = emptyList(),
+        /** Lines printed under the DXF's bar schedule. ASCII only: the DXF is written as US-ASCII (ADR-009). */
+        bbsNotes: List<String> = emptyList(),
         onComplete: (File?) -> Unit = {}
     ) {
         if (drawing == null) {
@@ -74,7 +82,7 @@ object DxfQuickExport {
             return
         }
         scope.launch {
-            val file = withContext(Dispatchers.IO) { runCatching { write(context, drawing, baseName, bbsEntries) }.getOrNull() }
+            val file = withContext(Dispatchers.IO) { runCatching { write(context, drawing, baseName, bbsEntries, bbsNotes) }.getOrNull() }
             withContext(Dispatchers.Main) {
                 if (file != null) {
                     share(context, file, baseName)

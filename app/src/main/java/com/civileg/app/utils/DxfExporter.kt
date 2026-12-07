@@ -96,10 +96,11 @@ class DxfExporter {
         fun writeSibling(
             pdfFile: File,
             drawing: DxfDrawable,
-            bbsEntries: List<BbsEntry> = emptyList()
+            bbsEntries: List<BbsEntry> = emptyList(),
+            bbsNotes: List<String> = emptyList()
         ): File? = try {
             val dxf = File(pdfFile.parentFile, pdfFile.nameWithoutExtension + ".dxf")
-            DxfExporter().exportDxf(drawing, dxf.absolutePath, bbsEntries)
+            DxfExporter().exportDxf(drawing, dxf.absolutePath, bbsEntries, bbsNotes)
         } catch (e: Exception) {
             Log.e(TAG, "DXF companion export failed: ${e.message}", e)
             null
@@ -219,11 +220,12 @@ class DxfExporter {
     fun exportDxf(
         drawing: DxfDrawable,
         outputPath: String,
-        bbsEntries: List<BbsEntry> = emptyList()
+        bbsEntries: List<BbsEntry> = emptyList(),
+        bbsNotes: List<String> = emptyList()
     ): File? {
         // Free-trial limit: one drawing per file written. Refused exports return null.
         if (!com.civileg.app.trial.TrialQuota.tryExport(com.civileg.app.trial.TrialKind.DRAWING)) return null
-        val content = renderToString(drawing, bbsEntries)
+        val content = renderToString(drawing, bbsEntries, bbsNotes)
         return try {
             val file = File(outputPath)
             file.parentFile?.mkdirs()
@@ -238,11 +240,12 @@ class DxfExporter {
     /** Serialize a [DxfDrawable] to a DXF string (no file I/O). Useful for tests/validation. */
     fun renderToString(
         drawing: DxfDrawable,
-        bbsEntries: List<BbsEntry> = emptyList()
+        bbsEntries: List<BbsEntry> = emptyList(),
+        bbsNotes: List<String> = emptyList()
     ): String {
         reset()
         drawing.exportToDxf(this)
-        appendBbsTableToBuffer(bbsEntries)
+        appendBbsTableToBuffer(bbsEntries, bbsNotes)
         return buildDocument()
     }
 
@@ -569,7 +572,7 @@ class DxfExporter {
     /** Append a Bar Bending Schedule table below the element drawing on layer `BBS`. */
     fun appendBbsTable(entries: List<BbsEntry>) = appendBbsTableToBuffer(entries)
 
-    private fun appendBbsTableToBuffer(entries: List<BbsEntry>) {
+    private fun appendBbsTableToBuffer(entries: List<BbsEntry>, notes: List<String> = emptyList()) {
         if (entries.isEmpty()) return
         val x = 0.0
         val rowHeight = 300.0
@@ -648,6 +651,32 @@ class DxfExporter {
             180.0,
             "0_BBS_TABLE"
         )
+
+        // Disclosure lines under the schedule, wrapped to the table width so a sentence does not run off the sheet.
+        var noteY = y - rowHeight * 0.9
+        for (note in notes) {
+            for (line in wrapBbsNote(note, 90)) {
+                addText(x + 50.0, noteY, line, 120.0, "0_BBS_TABLE")
+                noteY -= rowHeight * 0.42
+            }
+            noteY -= rowHeight * 0.18
+        }
+    }
+
+    /** Splits a note into lines of at most [maxChars] characters, breaking on spaces. */
+    private fun wrapBbsNote(note: String, maxChars: Int): List<String> {
+        val lines = mutableListOf<String>()
+        var line = StringBuilder()
+        for (word in note.split(' ')) {
+            if (line.isNotEmpty() && line.length + 1 + word.length > maxChars) {
+                lines.add(line.toString())
+                line = StringBuilder()
+            }
+            if (line.isNotEmpty()) line.append(' ')
+            line.append(word)
+        }
+        if (line.isNotEmpty()) lines.add(line.toString())
+        return lines
     }
 
     // ───────────────────────────────────────────────────────────────────────────
