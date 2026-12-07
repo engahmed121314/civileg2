@@ -191,6 +191,10 @@ fun hordiSlabDrawingSummary(
 /**
  * Foundation engines (footing, combined, strap, pile) cite ECP 203-2025 and SBC 304-CR-2018 clause by clause on their steps;
  * other clauses are not compared. Other codes keep the shared family label (no edition claimed).
+ *
+ * The title is the whole label. No qualifier is printed with it: a foundation sheet states its code and its state, and the
+ * "partial" wording is not printed until a result carries the value that says whether any clause is missing. Nothing in this
+ * factory reads the result to decide it, so printing it here claimed a basis no code path checked.
  */
 fun foundationCodeTitle(code: com.civileg.app.domain.entities.DesignCode): String = when (code) {
     com.civileg.app.domain.entities.DesignCode.ECP -> "ECP 203-2025"
@@ -198,13 +202,18 @@ fun foundationCodeTitle(code: com.civileg.app.domain.entities.DesignCode): Strin
     else -> code.version
 }
 
-/** Status-box wording: the edition plus the fact that only the clauses named on the steps are checked. */
+/**
+ * Status-box wording: the edition, and nothing about its basis. The qualifier that used to follow it here was a literal, so it
+ * said "partial" for every ECP and SBC sheet whether the engine cited one clause or none; it comes back when the result carries
+ * the value that computes it.
+ */
 fun foundationCodeStatus(code: com.civileg.app.domain.entities.DesignCode): String = when (code) {
     com.civileg.app.domain.entities.DesignCode.ECP, com.civileg.app.domain.entities.DesignCode.SBC ->
-        foundationCodeTitle(code) + " (partial)"
+        foundationCodeTitle(code)
     else -> code.version
 }
 
+/** Drawing label: the edition alone, on the same footing as [foundationCodeStatus]. */
 private fun ecp2025Label(code: com.civileg.app.domain.entities.DesignCode): String =
     if (code == com.civileg.app.domain.entities.DesignCode.ECP || code == com.civileg.app.domain.entities.DesignCode.SBC)
-        foundationCodeTitle(code) + " (partial: clauses on steps)" else code.version
+        foundationCodeTitle(code) else code.version
