@@ -2422,7 +2422,16 @@ class CalculatorEngine @Inject constructor(
             ),
             stirrups = StirrupReinforcement(
                 diameter = stirrupDia.toInt(), spacing = stirrupSpacing,
-                description = "${shearRes.numLegs}-leg ${stirrupDia.toInt()} mm @ ${stirrupSpacing} mm",
+                description = when (shearRes.basis) {
+                    // No steel is issued here, so no spacing is printed: the number that used to appear
+                    // was the maximum allowed spacing, which is not what the design asked for.
+                    ShearReinforcementBasis.NONE -> "no shear reinforcement required"
+                    ShearReinforcementBasis.CODE_MINIMUM ->
+                        "${shearRes.numLegs}-leg ${stirrupDia.toInt()} mm @ ${stirrupSpacing} mm; the code minimum governs"
+                    ShearReinforcementBasis.DESIGN ->
+                        "${shearRes.numLegs}-leg ${stirrupDia.toInt()} mm @ ${stirrupSpacing} mm; sized from the shear demand"
+                    null -> "${shearRes.numLegs}-leg ${stirrupDia.toInt()} mm @ ${stirrupSpacing} mm"
+                },
                 numLegs = shearRes.numLegs, weightKg = stirrupWeight,
                 // The same three values the takeoff used: the sheet reads them here, so it schedules the count
                 // the card and the BOQ were weighed with.
