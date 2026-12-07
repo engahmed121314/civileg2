@@ -131,11 +131,58 @@ class ACIAdvancedColumn : ColumnDesign {
         val magnifierX = if (!short) calculateMomentMagnification(Pu, momentX, Pc) else 1.0
         val magnifierY = if (!short) calculateMomentMagnification(Pu, momentY, Pc) else 1.0
 
+        // Pu/(0.75 Pc): the ratio the magnifier is formed from, printed beside it so a reader can check the
+        // number instead of taking it on trust.
+        val puOverPc = if (Pc > 0.0) Pu / (0.75 * Pc) else Double.POSITIVE_INFINITY
+
+        if (!magnifierX.isFinite() || !magnifierY.isFinite()) {
+            // At or above 0.75 Pc the factor of 6.6.4.5.2 does not exist. There is no second-order design moment,
+            // so there is nothing to design and no capacity to report: the section is too slender for the method.
+            // Reported in the shape SBCAdvancedColumn already uses, so the two code paths read the same.
+            warnings.add(
+                "N = ${String.format("%.0f", Pu)} kN is not below 0.75 Pc = ${String.format("%.0f", 0.75 * Pc)} kN " +
+                    "(Pu/(0.75 Pc) = ${String.format("%.3f", puOverPc)}): 6.6.4.5.2 has no finite magnification factor " +
+                    "for this column, so no second-order design moment and no capacity are reported. The design stops " +
+                    "here: a larger section or a shorter effective length is needed."
+            )
+            codeNotes.add(
+                "Second-order moment: Pu/(0.75 Pc) = ${String.format("%.3f", puOverPc)}, so the magnification factor " +
+                    "of 6.6.4.5.2 does not exist for this column and no design moment is formed from it."
+            )
+            val firstPass = designShortColumn(
+                fcPrime, fy, b, h, Ag, Pu, momentX, momentY,
+                isSpiral, clearCover, warnings, codeNotes
+            )
+            return AdvancedColumnResult(
+                columnType = columnType,
+                axialCapacity = 0.0,
+                momentCapacityX = 0.0,
+                momentCapacityY = 0.0,
+                slendernessRatio = slendernessRatio,
+                isSlender = !short,
+                effectiveLength = KLu * 1000.0,
+                reinforcementResult = firstPass,
+                inventoryAnalysis = null,
+                biaxialCheck = null,
+                punchingCheck = null,
+                warnings = warnings,
+                codeNotes = codeNotes,
+                steelWeightPerMeter = 0.0,
+                concreteVolumePerMeter = Ag / 1e6,
+                secondOrderDelta = Double.POSITIVE_INFINITY,
+                secondOrderOk = false,
+                secondOrderStable = false
+            )
+        }
+
         val MxDesign = momentX * magnifierX
         val MyDesign = momentY * magnifierY
 
-        if (magnifierX > 1.05 || magnifierY > 1.05) {
-            codeNotes.add(String.format("ACI 22.4.2.1: Moment magnification δx=%.2f, δy=%.2f", magnifierX, magnifierY))
+        if (!short) {
+            codeNotes.add(String.format(
+                "ACI 22.4.2.1: Moment magnification δx=%.2f, δy=%.2f from Pu/(0.75 Pc) = %.3f",
+                magnifierX, magnifierY, puOverPc
+            ))
         }
 
         // ── Step 3: Reinforcement design ──
@@ -242,7 +289,10 @@ class ACIAdvancedColumn : ColumnDesign {
             warnings = warnings,
             codeNotes = codeNotes,
             steelWeightPerMeter = steelWeightPerMeter,
-            concreteVolumePerMeter = concreteVolumePerMeter
+            concreteVolumePerMeter = concreteVolumePerMeter,
+            // The magnifier reaches the screen and the sheet, so a reader sees the factor the design used.
+            secondOrderDelta = if (!short) maxOf(magnifierX, magnifierY) else null,
+            secondOrderStable = true
         )
     }
 
@@ -320,12 +370,21 @@ class ACIAdvancedColumn : ColumnDesign {
      *
      * Cm is taken as 1.0 (conservative for transverse loads or unknown M1/M2 ratio).
      * βdns defaults to 0.6 (typical sustained load ratio).
+     *
+     * No upper bound, and no substitute number at or above the stability limit. The factor is read from the
+     * SBC 304-CR-18 print held in this workspace, 6.6.4.5.2, which prints delta = Cm/(1 - Pu/(0.75 Pc)) >= 1 and
+     * nothing above it; ACI 318 is not held, so the ACI numbering is kept and the printed clause is named here.
+     * The one validity limit the print does state is on the SWAY magnifier, 6.6.4.6.2: "If delta_s exceeds 1.5,
+     * only (b) or (c) shall be permitted" - a switch to another method, not a cap on a number. The same rule
+     * applies to the column: at or above 0.75 Pc the expression has no finite value, so the method has no factor
+     * for this column and the caller refuses rather than designing on a smaller number.
      */
     fun calculateMomentMagnification(Pu: Double, M: Double, Pc: Double, Cm: Double = 1.0): Double {
-        if (M < 0.01 || Pc <= 0.0) return 1.0
+        if (M < 0.01) return 1.0
+        if (Pc <= 0.0) return Double.POSITIVE_INFINITY
         val ratio = Pu * 1000.0 / (0.75 * Pc) // Pu in N, Pc in N
-        if (ratio >= 1.0) return 10.0 // Cap to indicate failure
-        return (Cm / (1.0 - ratio)).coerceIn(1.0, 10.0)
+        if (ratio >= 1.0) return Double.POSITIVE_INFINITY
+        return maxOf(1.0, Cm / (1.0 - ratio))
     }
 
     /**
