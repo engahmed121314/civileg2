@@ -1455,6 +1455,7 @@
     <string name="frame_no_nodal_loads">No nodal loads</string>
     <string name="frame_member_loads">Member Loads</string>
     <string name="frame_no_member_loads">No member loads</string>
+    <string name="frame_combination_base">Base solve (unfactored)</string>
     <string name="frame_result_displacements">Displacements</string>
     <string name="frame_result_reactions">Reactions</string>
     <string name="frame_result_concrete_design">Concrete Design</string>
