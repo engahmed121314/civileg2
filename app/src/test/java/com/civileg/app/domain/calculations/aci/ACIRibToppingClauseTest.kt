@@ -61,12 +61,12 @@ class ACIRibToppingClauseTest {
         val r = design(300.0, 700.0)
         val asMin912 = (1.4 / 420.0) * 120.0 * 270.0
         assertTrue(
-            "required ${r.requiredReinforcement} < 9.6.1.2 minimum $asMin912",
-            r.requiredReinforcement >= asMin912 - 1e-6
+            "required ${r.flexureResult.requiredReinforcement} < 9.6.1.2 minimum $asMin912",
+            r.flexureResult.requiredReinforcement >= asMin912 - 1e-6
         )
         // the old 0.0015*Ac term gave 0.0015*120*300 = 54 mm², half of what the clause asks
         val oldTerm = 0.0015 * 120.0 * 300.0
-        assertTrue(r.requiredReinforcement > oldTerm)
+        assertTrue(r.flexureResult.requiredReinforcement > oldTerm)
     }
 
     @Test
