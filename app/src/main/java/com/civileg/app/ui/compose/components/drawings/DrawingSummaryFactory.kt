@@ -145,7 +145,7 @@ fun tankDrawingSummary(result: CalculatorEngine.TankResult, scheduleSteelKg: Dou
             if (scheduleSteelKg != null) {
                 "Steel weight is the bar bending schedule total, summed from the designed bars; cost unavailable"
             } else {
-                "Steel weight is ${com.civileg.app.domain.calculations.base.TankSteelEstimate.NOTE}; cost unavailable"
+                "Steel weight is the take-off of the designed wall bars; this tank issues no base schedule; cost unavailable"
             }
         ),
         designCodeLabel = result.code.version

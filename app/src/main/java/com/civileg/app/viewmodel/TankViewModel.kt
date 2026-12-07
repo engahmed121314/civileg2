@@ -285,9 +285,10 @@ class TankViewModel @Inject constructor(
                 )
                 if (bbsTotalKg != null) {
                     resultsMap["Steel (bar bending schedule total)"] = "${String.format("%.1f", bbsTotalKg)} kg"
-                    resultsMap["Steel (engine estimate, not the quantity)"] = "${String.format("%.1f", res.steelWeight)} kg"
+                    resultsMap["Steel (engine estimate, not the quantity)"] = "${String.format("%.1f", res.steelEstimateKg)} kg"
                 } else {
-                    resultsMap["Steel (indicative ratio, not designed bars)"] = "${String.format("%.1f", res.steelWeight)} kg"
+                    resultsMap["Steel (take-off of the designed bars)"] = "${String.format("%.1f", res.steelWeight)} kg"
+                    resultsMap["Steel (engine estimate, not the quantity)"] = "${String.format("%.1f", res.steelEstimateKg)} kg"
                 }
                 val safetyChecks = res.safetyChecks.map { chk ->
                     GenericSafetyCheck(
