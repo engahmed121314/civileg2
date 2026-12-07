@@ -693,10 +693,24 @@ object ProfessionalEnglishPdfReporter {
         else if (safetyChecks.any { !it.passed && !it.notAssessed && !it.informational }) "FAIL"
         else safetyBannerState(safetyChecks, isSafe, assessmentPending, notDesignedReason).name
 
+    /**
+     * The checks on this result that did not run, named. A banner that says "other required checks are also not
+     * assessed" tells the reader something is missing and not what; naming them is the difference between a gap he
+     * can close and one he can only worry about.
+     */
+    private fun checksThatDidNotRun(safetyChecks: List<SafetyCheck>): String {
+        val names = safetyChecks.filter { it.notAssessed }.map { it.name }
+        return when {
+            names.isEmpty() -> "No check on this result failed; the overall verdict is not confirmed."
+            names.size == 1 -> "Check that did not run: ${names.first()}."
+            else -> "Checks that did not run: " + names.joinToString(", ") + "."
+        }
+    }
+
     internal fun statusBannerText(safetyChecks: List<SafetyCheck>, isSafe: Boolean, assessmentPending: Boolean, notDesignedReason: String? = null): String =
         when (statusBannerKind(safetyChecks, isSafe, assessmentPending, notDesignedReason)) {
             "NOT_DESIGNED" -> "STATUS: NOT DESIGNED - no design was produced. " + (notDesignedReason ?: "")
-            "FAIL" -> if (assessmentPending) "STATUS: FAIL - a checked limit is not met. Other required checks are also not assessed." else "STATUS: UNSAFE - Design Review Required"
+            "FAIL" -> if (assessmentPending) "STATUS: FAIL - a checked limit is not met. " + checksThatDidNotRun(safetyChecks) else "STATUS: UNSAFE - Design Review Required"
             "PENDING" -> "STATUS: PRELIMINARY - NOT FULLY CHECKED. The overall result is not confirmed; individual checks below are shown as calculated."
             "SAFE" -> "STATUS: SAFE - Design Complies with Code"
             else -> "STATUS: UNSAFE - Design Review Required"
@@ -759,7 +773,9 @@ object ProfessionalEnglishPdfReporter {
 
                 table.addCell(dataCell(check.unit, 8f, false, bg))
 
-                val statusStr = if (check.informational) "INFO" else if (check.notAssessed) "NOT ASSESSED" else if (check.passed) "PASS" else "FAIL"
+                // "DID NOT RUN" is a fact about the check, not a verdict on it: the row has no result to show, and the
+                // cell says which of the two happened rather than borrowing a verdict word.
+                val statusStr = if (check.informational) "INFO" else if (check.notAssessed) "DID NOT RUN" else if (check.passed) "PASS" else "FAIL"
                 val statusClr = if (check.informational) SECONDARY else if (check.notAssessed) WARNING else if (check.passed) SUCCESS else ERROR
                 val statusCell = Cell().setPadding(4f)
                     .add(Paragraph().add(text(statusStr, createBoldFont(), 9f, statusClr))

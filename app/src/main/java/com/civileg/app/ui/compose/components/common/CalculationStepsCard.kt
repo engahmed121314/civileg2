@@ -116,8 +116,6 @@ private fun rememberStepLocalizer(): (String) -> String {
         "OK with punching shear reinforcement (Vu > Vc without it)" to stringResource(R.string.stp_fs_ok_reinf),
         "Exceeds limit" to stringResource(R.string.stp_fs_exceeds),
         "Deflection (estimate)" to stringResource(R.string.stp_fs_defl_est),
-        "Not assessed" to stringResource(R.string.stp_not_assessed_lc),
-        "NOT ASSESSED" to stringResource(R.string.stp_not_assessed),
         "t ≥ tmin (code crack/serviceability)" to stringResource(R.string.stp_t_min),
         "at water depth" to stringResource(R.string.stp_at_depth),
         "checks passed" to stringResource(R.string.stp_checks_passed),
@@ -161,6 +159,10 @@ private fun rememberStepLocalizer(): (String) -> String {
         "Horizontal Reinforcement" to stringResource(R.string.stp_horiz_r),
         "Flat Slab Calculation Steps" to stringResource(R.string.stp_fs_title)
     )
+    // Two entries are gone from the pair lists: "Not assessed" and "NOT ASSESSED", which mapped the step's wording to
+    // stp_not_assessed_lc and stp_not_assessed. The steps that carried that wording are now flagged as status reports
+    // and never reach this localizer, and translating the phrase was what would have printed it, in Arabic, on a step
+    // that slipped through. The two string resources are left in strings.xml, unused, for whoever owns that file.
     val unsafe = stringResource(R.string.stp_unsafe)
     val safe = stringResource(R.string.stp_safe)
     return { text ->
