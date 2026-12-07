@@ -174,8 +174,10 @@ class SlabViewModel @Inject constructor(
         if(res.type == CalculatorEngine.SlabType.HOLLOW_BLOCK && !res.engineeringAcceptance) return null
         val inputs = lastInputs ?: return null
         if (res.type == CalculatorEngine.SlabType.SOLID && inputs.lx > 0.0 && inputs.ly > 0.0 && res.reinforcementMain.spacing > 0.0) {
-            // One cover for calc and drawing: the value the engine used for d (SlabDesign.getMinCover).
-            val engineCover = if (res.coverMm > 0.0) res.coverMm else com.civileg.app.domain.calculations.CalculationFactory.getSlabDesign(res.code).getMinCover()
+            // One cover for calc and drawing: the value the engine actually used for d. A result that carries no
+            // cover has none to print, and the drawing needs one to place bars, so no sheet is produced rather
+            // than a sheet built on getMinCover() - a default the design may never have used.
+            val engineCover = res.coverMm.takeIf { it > 0.0 } ?: return null
             val coverNote = if (res.code == DesignCode.ECP)
                 "Cover ${engineCover.toInt()} mm is the value used in the calculation (ECP 203-2025 Table 4-13, slab, exposure class ${res.exposureClass} as used)"
             else "Cover ${engineCover.toInt()} mm is the value used in the calculation"
