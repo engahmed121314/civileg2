@@ -83,10 +83,13 @@ fun ProfessionalCombinedFootingDrawing(
         // which is a section that does not match the number the engineer signs; the guard here only keeps a
         // zero or negative input from collapsing the geometry.
         val safeThick = footingThickness.coerceAtLeast(1.0)
-        val safeC1W = col1Width.coerceAtLeast(200.0)
-        val safeC1D = col1Depth.coerceAtLeast(200.0)
-        val safeC2W = col2Width.coerceAtLeast(200.0)
-        val safeC2D = col2Depth.coerceAtLeast(200.0)
+        // The columns are drawn at the size the calc gives. The old 200 mm floors drew a 150 mm column bigger
+        // than the design, which makes the punching perimeter on the sheet look shorter than the one that was
+        // checked; the guards here only keep a zero or negative input from collapsing the geometry.
+        val safeC1W = col1Width.coerceAtLeast(1.0)
+        val safeC1D = col1Depth.coerceAtLeast(1.0)
+        val safeC2W = col2Width.coerceAtLeast(1.0)
+        val safeC2D = col2Depth.coerceAtLeast(1.0)
 
         // Normalize to mm
         val lenMm = if (safeLen < 50.0) safeLen * 1000.0 else safeLen
