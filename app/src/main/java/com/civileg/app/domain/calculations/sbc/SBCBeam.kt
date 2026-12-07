@@ -169,7 +169,7 @@ class SBCBeam : BeamDesign {
 
         if (astRequired < minSteel) {
             astRequired = minSteel
-            codeNotes.add("SBC 304 §9.6.1: التسليح الأدنى مطبق — ρ_min = max(0.25√f'c/fy, 1.4/fy)")
+            codeNotes.add("SBC 304 §9.6.1.2: التسليح الأدنى مطبق — ρ_min = max(0.25√f'c/fy, 1.4/fy)")
         }
 
         // ── اختيار الأسياخ (مقاسات السوق السعودي) ──
