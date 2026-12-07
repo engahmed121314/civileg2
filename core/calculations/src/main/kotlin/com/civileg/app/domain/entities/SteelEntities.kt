@@ -626,7 +626,12 @@ data class ConnectionDesignResult(
     // ECP 205 LRFD Table 9.6: the weld leg is below the minimum for the thicker part joined, so a weld
     // that small is not a permitted weld and no capacity is printed for it. 0 when the size is admissible.
     val requiredMinWeldSizeMm: Double = 0.0,
-    val weldSizeBelowMinimum: Boolean = false
+    val weldSizeBelowMinimum: Boolean = false,
+    /**
+     * Arrangement rules this result does not check, each named. A pass with a non-empty list did not check them,
+     * and the surface that prints the pass prints the list under it.
+     */
+    val notChecked: List<String> = emptyList()
 ) : Parcelable
 
 @Parcelize

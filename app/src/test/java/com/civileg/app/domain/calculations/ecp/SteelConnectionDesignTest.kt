@@ -322,4 +322,24 @@ class SteelConnectionDesignTest {
         assertEquals("no capacity is computed", 0.0, r.controllingCapacity, 1e-9)
         assertFalse("and no pass is reported", r.isSafe)
     }
+
+    @Test
+    fun engineConnectionPathNamesTheEdgeRuleItDidNotCheck() {
+        // designConnection carries no end distance, so it designs at the code minimum. The minimum compared
+        // against itself cannot fail, so the pass names the rule instead of implying it was checked.
+        val r = designer.designConnection(
+            connectionType = ConnectionType.Bolted(
+                boltDiameter = 20.0,
+                boltGrade = BoltGrade.GRADE_8_8,
+                numberOfBolts = 4,
+                boltPattern = BoltPattern.DOUBLE_ROW,
+                connectionType = BoltConnectionType.BEARING
+            ),
+            appliedForce = 100.0,
+            plateThickness = 10.0,
+            grade = SteelGrade.ST37
+        )
+        assertTrue("the unchecked rule is named", r.notChecked.contains("Minimum edge distance"))
+        assertTrue("and the capacity is still computed", r.capacity > 0.0)
+    }
 }
