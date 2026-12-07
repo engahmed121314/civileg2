@@ -750,7 +750,13 @@ fun FootingScreen(
                                     columnDepth = res.column1Size.second,
                                     rebarXDia = res.barDiameter.toDouble(),
                                     rebarXCount = res.barsX,
-                                    rebarYDia = (res.barDiameterY.takeIf { it > 0 } ?: res.barDiameter).toDouble(),
+                                    // Y steel, in the order the record states it: the second direction's own selection, else the
+                                    // combined footing's transverse strip, else the one selection this record has for both
+                                    // directions (a strap pad, or a record saved before these fields existed). Null never means
+                                    // "repeat the main direction": that is what the old 20% note was, one coat down.
+                                    rebarYDia = (res.barDiameterY.takeIf { it > 0 }
+                                        ?: res.transverseBarDiameter.takeIf { it > 0 }
+                                        ?: res.barDiameter).toDouble(),
                                     rebarYCount = res.barsY,
                                     cover = res.coverMm,
                                     rebarXSpacingMm = res.reinforcementBottom.spacing.toDouble(),
@@ -830,7 +836,10 @@ fun FootingScreen(
                             columnDepth = res.column1Size.second,
                             rebarXDia = res.barDiameter.toDouble(),
                             rebarXCount = res.barsX,
-                            rebarYDia = (res.barDiameterY.takeIf { it > 0 } ?: res.barDiameter).toDouble(),
+                            // As above: the record's own Y selection, then the transverse strip, then its single selection.
+                            rebarYDia = (res.barDiameterY.takeIf { it > 0 }
+                                ?: res.transverseBarDiameter.takeIf { it > 0 }
+                                ?: res.barDiameter).toDouble(),
                             rebarYCount = res.barsY,
                             cover = res.coverMm,
                             rebarXSpacingMm = res.reinforcementBottom.spacing.toDouble(),

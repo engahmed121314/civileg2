@@ -235,7 +235,8 @@ class ECPFooting : FootingDesign {
         codeNotes.add(String.format("q_avg=%.1f, q_max=%.1f, q_min=%.1f kPa", q_avg, q_max, q_min))
         codeNotes.add(String.format("Mu_x=%.1f, Mu_y=%.1f kN.m", Mu_x, Mu_y))
         codeNotes.add(String.format("Main: %s", mainReinf.barString))
-        codeNotes.add(String.format("Second direction: %s", secondaryReinf.barString))
+        // Printed only when the result carries a second direction; a null must print nothing rather than repeat the main one.
+        secondaryReinf?.let { codeNotes.add(String.format("Second direction: %s", it.barString)) }
         codeNotes.add(String.format("One-way shear capacity: %.2f MPa", qcu))
 
         return FootingDesignResult(
