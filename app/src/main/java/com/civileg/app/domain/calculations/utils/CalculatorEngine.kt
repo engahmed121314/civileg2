@@ -2636,7 +2636,12 @@ class CalculatorEngine @Inject constructor(
                     DesignSafetyCheck("Shear", vu, mainRes.shearCapacity, "kN/m", shearSafe),
                 ) + (if (sbcAci) emptyList() else listOf(DesignSafetyCheck("Min Thickness", ts, declaredMinT, "mm", thicknessSafe, direction = CheckDirection.MINIMUM))) +
                 (if (sbcAci && !isTwoWay) listOf(DesignSafetyCheck("Bar spacing (SBC 7.7.2.3, Table 24.3.2)", mainSpacing, maxSpacing, "mm", mainSpacing <= maxSpacing + 1e-9)) else emptyList()) + (if (topMeshReq > 0.0) listOf(DesignSafetyCheck("Top mesh (t > 160 mm)", topMeshProv, topMeshReq, "mm²/m", topMeshSafe, direction = CheckDirection.MINIMUM)) else emptyList()) + serviceChecks,
-                suggestions = (if (domainCode == DesignCode.ACI) listOf("ACI 318-14 evaluated from SBC 304-CR-18 text") else emptyList()) + mainRes.warnings + mainRes.codeNotes + serviceNotes,
+                suggestions = (if (domainCode == DesignCode.ACI) listOf("ACI 318-14 evaluated from SBC 304-CR-18 text") else emptyList()) + mainRes.codeNotes + serviceNotes,
+                // The engine's findings about the result it produced go in the warnings list, not in the suggestions:
+                // the page and the sheet both read this field, and a failed check filed under "suggestions" is how a
+                // slab that failed shear reached the DXF sheet with no warning on it at all.
+                warnings = mainRes.warnings,
+                warningsEn = mainRes.warningsEn,
                 serviceabilityAssessed = serviceabilityDone,
                 coverMm = slabCover,
                 exposureClass = if (isEcp) exposureClass else 0,

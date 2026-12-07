@@ -361,6 +361,9 @@ class SlabViewModel @Inject constructor(
                     }.getOrDefault(emptyList()),
                     boqRows = BoqEstimator.slabRows(res, inputs.lx, inputs.ly, "S1"),
                     inputWarnings = inputWarnings,
+                    // The engine's findings, in their English projection: the report is English-only and prints them
+                    // in their own section, so a check that failed on the page is a line in the filed report too.
+                    designWarnings = com.civileg.app.domain.calculations.exportWarnings(res.warnings, res.warningsEn),
                     drawingBitmap = drawingBitmap,
                     outputPath = file.absolutePath
                 ).pdfFile

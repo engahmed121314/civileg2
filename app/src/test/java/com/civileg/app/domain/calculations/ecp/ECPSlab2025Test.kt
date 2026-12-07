@@ -29,6 +29,6 @@ class ECPSlab2025Test {
         // fy 420: Kmax ~ 0.124 (Rmax 0.186 / 1.5). d = 150 - 20 - 6 = 124. K = Mu/(fcu b d^2) = 0.15 -> Mu = 0.15 x 30 x 1000 x 124^2 = 69.2 kN.m
         val r = slab.designOneWaySlab(30.0, 420.0, 150.0, 3000.0, 69.2, 5.0, LoadCombination.DEAD_LIVE)
         assertFalse("K above Kmax must not be safe", r.isSafe)
-        assertTrue(r.warnings.any { it.contains("Kmax") })
+        assertTrue(r.warningsEn.orEmpty().any { it.contains("Kmax") })
     }
 }
