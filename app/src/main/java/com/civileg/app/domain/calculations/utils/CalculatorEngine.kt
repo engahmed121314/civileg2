@@ -405,6 +405,12 @@ class CalculatorEngine @Inject constructor(
          */
         val refusalReason: String? = null,
         /**
+         * The same refusal in Arabic, written by the engine that refused - never a translation added here. NULL when
+         * that engine supplies none yet: the page then prints the English sentence rather than hide the gap, and the
+         * missing twin is the engine's defect, not a silent fallback.
+         */
+        val refusalReasonAr: String? = null,
+        /**
          * The punching verdict at the column, or NULL when this result carries no punching check: the solid, hollow
          * block and SBC/ACI waffle paths compute no punching shear, and the waffle head check exists only where the
          * rib design produced one. Null means the page prints no punching row; it never means the slab passed.

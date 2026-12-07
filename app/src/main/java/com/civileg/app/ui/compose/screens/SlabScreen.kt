@@ -581,7 +581,7 @@ fun SlabScreen(
                 // A refusal is stated before any result: the design was not produced, and the reason is the one the
                 // card and the report carry, from the same field.
                 res.refusalReason?.let { reason ->
-                    item { SlabRefusalNotice(reason, Modifier.padding(bottom = 8.dp)) }
+                    item { SlabRefusalNotice(reason, res.refusalReasonAr, Modifier.padding(bottom = 8.dp)) }
                 }
 
                 // The report's findings sit on the result they are about, in the same words the report prints:
@@ -1146,7 +1146,7 @@ fun SlabScreen(
  * warning: nothing was checked, so the notice carries no verdict colour and no pass or fail word.
  */
 @Composable
-private fun SlabRefusalNotice(reason: String, modifier: Modifier = Modifier) {
+private fun SlabRefusalNotice(reason: String, reasonAr: String? = null, modifier: Modifier = Modifier) {
     Card(
         modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
@@ -1168,8 +1168,10 @@ private fun SlabRefusalNotice(reason: String, modifier: Modifier = Modifier) {
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                // The Arabic sentence the refusing engine wrote, when it wrote one. No twin means the English
+                // prints as it is: readable, and the missing translation stays visible instead of being papered over.
                 AppText(
-                    reason,
+                    reasonAr ?: reason,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1254,7 +1256,7 @@ private fun SlabResultCard(res: CalculatorEngine.SlabResult) {
                 // The refusal the engine reported, where the verdict and the ratio would stand: a refused case has
                 // no ratio to show, and printing 0 % would read as a design that is nowhere near its limit. The
                 // banner at the top of the page renders the same notice from the same field.
-                res.refusalReason?.let { reason -> SlabRefusalNotice(reason) }
+                res.refusalReason?.let { reason -> SlabRefusalNotice(reason, res.refusalReasonAr) }
 
                 if (res.refusalReason == null) Box(contentAlignment = Alignment.Center) {
                     val animatedRatio by animateFloatAsState(
