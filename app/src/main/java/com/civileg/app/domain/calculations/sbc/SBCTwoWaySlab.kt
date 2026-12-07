@@ -23,7 +23,7 @@ import kotlin.math.min
  * Shear: 22.5.6.1 for the short span at the face, wu lx/2 (as the solid slab page). Spacing at most min(2h, 450) (8.7.2.2).
  */
 internal object SBCTwoWaySlab {
-    fun design(slab: SlabType.TwoWay, fc: Double, fy: Double, dead: Double, live: Double, combo: LoadCombination, cover: Double, specialInspection: Boolean = false): AdvancedSlabResult {
+    fun design(slab: SlabType.TwoWay, fc: Double, fy: Double, dead: Double, live: Double, combo: LoadCombination, cover: Double): AdvancedSlabResult {
         InputGuard.positive("f'c", fc)
         InputGuard.positive("fy", fy)
         InputGuard.positive("thickness", slab.thickness)
@@ -61,7 +61,7 @@ internal object SBCTwoWaySlab {
         }
 
         val h = slab.thickness
-        val ld = SBCSlabCommon.loads(dead, live, combo, specialInspection)
+        val ld = SBCSlabCommon.loads(dead, live, combo)
         val wu = ld.wu
         val maxS = SbcSolidSlab.maxSpacingTwoWay(h)
         val simple = edge == EdgeCondition.SIMPLY_SUPPORTED

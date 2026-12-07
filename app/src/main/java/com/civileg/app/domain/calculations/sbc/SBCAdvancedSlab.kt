@@ -112,15 +112,7 @@ class SBCAdvancedSlab {
         inventory: RebarInventory? = null,
         loadCombination: LoadCombination = LoadCombination.DEAD_LIVE,
         isCorrosiveEnvironment: Boolean = false,
-        hotClimateDeflectionFactor: Double = DEFAULT_HOT_CLIMATE_DEFLECTION_FACTOR,
-        /**
-         * SBC 304 Table 5.3.1 note 1 to Eq 5.3.1b: use 1.2D + 1.6L instead of 1.4D + 1.7L. Off by default,
-         * because the note applies only when a special inspection professional is employed and approved by
-         * the authority having jurisdiction, and nothing on the page records that. Turning it on prints the
-         * note and its condition with the load row. No screen offers it, by design: the app cannot verify that
-         * fact about the project, and a UI for it would have to record who approved it, not a tick box.
-         */
-        specialInspection: Boolean = false
+        hotClimateDeflectionFactor: Double = DEFAULT_HOT_CLIMATE_DEFLECTION_FACTOR
     ): AdvancedSlabResult {
         InputGuard.positive("hotClimateDeflectionFactor", hotClimateDeflectionFactor)
         InputGuard.positive("fcu", fcu)
@@ -132,7 +124,7 @@ class SBCAdvancedSlab {
         // SBC 304 Table 5.3.1 per load, not one averaged factor: (dead + live) x 1.55 was neither Eq 5.3.1a
         // nor 5.3.1b, it was over on a dead-heavy slab and under on a live-heavy one, because the right
         // combined factor depends on the D/L ratio. The same row the six kinds print is prepended to the notes.
-        val ld = SBCSlabCommon.loads(deadLoad, liveLoad, loadCombination, specialInspection)
+        val ld = SBCSlabCommon.loads(deadLoad, liveLoad, loadCombination)
         val totalLoad = ld.wu
         val exposure = if (isCorrosiveEnvironment) ExposureClass.COASTAL else ExposureClass.NORMAL
 
@@ -143,12 +135,12 @@ class SBCAdvancedSlab {
             is SlabType.FlatSlab -> designFlatSlabWithDropPanels(fcu, fy, slabType.thickness, slabType.dropPanelThickness, slabType.dropPanelSize, slabType.panelLength * 1000.0, slabType.panelWidth * 1000.0, slabType.columnSize, totalLoad, exposure).withLoadRow(ld.text)
             is SlabType.Hordi -> designOneWayHordiSlab(fcu, fy, slabType.totalThickness, slabType.ribWidth, slabType.ribSpacing, slabType.blockWidth, slabType.blockHeight, slabType.span * 1000.0, slabType.supportConditions, totalLoad, exposure, hotClimateDeflectionFactor = hotClimateDeflectionFactor).withLoadRow(ld.text)
             is SlabType.Waffle -> com.civileg.app.domain.calculations.base.SBCWaffleReview.advanced(slabType, fcu, fy, false)
-            is SlabType.Solid -> SBCSolidSlabKind.design(slabType, fcu, fy, deadLoad, liveLoad, loadCombination, exposure.cover, specialInspection)
+            is SlabType.Solid -> SBCSolidSlabKind.design(slabType, fcu, fy, deadLoad, liveLoad, loadCombination, exposure.cover)
             // One-way: the engine reads only the entered inputs. fcu is the f'c cylinder strength for this kind (no cube conversion), as on the solid slab page.
-            is SlabType.OneWay -> SBCOneWaySlab.design(slabType, fcu, fy, deadLoad, liveLoad, loadCombination, exposure.cover, specialInspection)
-            is SlabType.TwoWay -> SBCTwoWaySlab.design(slabType, fcu, fy, deadLoad, liveLoad, loadCombination, exposure.cover, specialInspection)
-            is SlabType.PostTensioned -> SBCPostTensionedSlab.design(slabType, fcu, fy, deadLoad, liveLoad, loadCombination, exposure.cover, specialInspection)
-            is SlabType.Precast -> SBCPrecastSlab.design(slabType, fcu, fy, deadLoad, liveLoad, loadCombination, exposure.cover, specialInspection)
+            is SlabType.OneWay -> SBCOneWaySlab.design(slabType, fcu, fy, deadLoad, liveLoad, loadCombination, exposure.cover)
+            is SlabType.TwoWay -> SBCTwoWaySlab.design(slabType, fcu, fy, deadLoad, liveLoad, loadCombination, exposure.cover)
+            is SlabType.PostTensioned -> SBCPostTensionedSlab.design(slabType, fcu, fy, deadLoad, liveLoad, loadCombination, exposure.cover)
+            is SlabType.Precast -> SBCPrecastSlab.design(slabType, fcu, fy, deadLoad, liveLoad, loadCombination, exposure.cover)
         }
     }
 
@@ -164,11 +156,10 @@ class SBCAdvancedSlab {
         thickness: Double, cantileverLength: Double, backSpan: Double, width: Double,
         fcu: Double, fy: Double, deadLoad: Double, liveLoad: Double,
         loadCombination: LoadCombination = LoadCombination.DEAD_LIVE,
-        isCorrosiveEnvironment: Boolean = false,
-        specialInspection: Boolean = false
+        isCorrosiveEnvironment: Boolean = false
     ): AdvancedSlabResult {
         val exposure = if (isCorrosiveEnvironment) ExposureClass.COASTAL else ExposureClass.NORMAL
-        return SBCCantileverSlab.design(thickness, cantileverLength, backSpan, width, fcu, fy, deadLoad, liveLoad, loadCombination, exposure.cover, specialInspection)
+        return SBCCantileverSlab.design(thickness, cantileverLength, backSpan, width, fcu, fy, deadLoad, liveLoad, loadCombination, exposure.cover)
     }
 
     // ─────────────────────────────────────────────────────────────────────────
