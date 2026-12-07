@@ -12,6 +12,7 @@ import com.civileg.app.domain.calculations.base.FootingSteelBasis
 import com.civileg.app.domain.calculations.base.StairSteelBasis
 import com.civileg.app.domain.calculations.base.ColumnSteelBasis
 import com.civileg.app.domain.calculations.base.CombinedFootingSteelBasis
+import com.civileg.app.domain.calculations.base.StrapFootingSteelBasis
 
 /** True when the screen language is Arabic, so the tables lay out right to left with Arabic text. */
 @Composable
@@ -38,6 +39,7 @@ fun localizedBoqText(text: String): String {
         PileSteelBasis.CAP_NOTE to stringResource(R.string.pile_cap_steel_basis),
         FootingSteelBasis.NOTE to stringResource(R.string.footing_steel_basis),
         CombinedFootingSteelBasis.NOTE to stringResource(R.string.combined_footing_steel_basis),
+        StrapFootingSteelBasis.NOTE to stringResource(R.string.strap_steel_basis),
         StairSteelBasis.NOTE to stringResource(R.string.stair_steel_basis),
         ColumnSteelBasis.NOTE to stringResource(R.string.column_steel_basis),
         BeamSteelBasis.NOTE to stringResource(R.string.beam_steel_basis),

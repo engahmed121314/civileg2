@@ -195,8 +195,7 @@ object BoqEstimator {
     fun strapFootingRows(
         result: StrapFootingResult,
         distanceM: Double,
-        mark: String = "Strap footing",
-        designedBasis: String = "designed bars"
+        mark: String = "Strap footing"
     ): List<BoqRow> {
         val f1 = result.footing1
         val f2 = result.footing2
@@ -205,7 +204,7 @@ object BoqEstimator {
         val strapFormwork = 2 * result.strapBeamDepth * distanceM / 1000.0
         return listOf(
             item(1, "Concrete - $mark", "m3", result.concreteVolume),
-            item(2, "Reinforcement steel - $mark ($designedBasis)", "kg", result.steelWeight),
+            item(2, "Reinforcement steel - $mark (${com.civileg.app.domain.calculations.base.StrapFootingSteelBasis.NOTE})", "kg", result.steelWeight),
             item(3, "Formwork - pads + strap sides", "m2", padFormwork + strapFormwork)
         )
     }
