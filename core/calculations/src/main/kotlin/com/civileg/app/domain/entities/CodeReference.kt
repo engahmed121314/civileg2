@@ -29,9 +29,9 @@ object CodeReference {
         const val SLAB_DEFLECTION = "ECP 203-2025 4-3-1-3: deflection of slabs"
         
         // القواعد
-        const val FOOTING_BEARING = "ECP 203: Section 7-2 (clause not verified)"
-        const val FOOTING_SHEAR_PUNCHING = "ECP 203: Section 7-3 (clause not verified)"
-        const val FOOTING_REINFORCEMENT = "ECP 203: Section 7-4 (clause not verified)"
+        const val FOOTING_BEARING = "ECP 203-2025 6-7: foundations, soil bearing check"
+        const val FOOTING_SHEAR_PUNCHING = "ECP 203-2025 6-7-2-3: footings and pile caps, shear and punching"
+        const val FOOTING_REINFORCEMENT = "ECP 203-2025 6-7-2-2: footings and pile caps, flexure"
         
         // الزلازل
         const val SEISMIC_BASE_SHEAR = "ECP 201-2012: Fb = Sd(T1) x lambda x W/g (Eq. 8-13; zones Table 8-1, soil Table 8-3, lambda rule) - via ECP 201-2012"
@@ -43,8 +43,8 @@ object CodeReference {
         const val SW_SHEAR = "ECP 203: Section 8-3 (Shear Walls) (clause not verified)"
         
         // الأساسات الخازوقية والقواعد المشتركة
-        const val PILE_CAPACITY = "ECP 203: Section 7-5 (Pile Caps) (clause not verified)"
-        const val COMBINED_FOOTING = "ECP 203: Section 7-3 (Combined Footings) (clause not verified)"
+        const val PILE_CAPACITY = "ECP 203-2025 6-7-2: footings and pile caps"
+        const val COMBINED_FOOTING = "ECP 203-2025 6-7-3: combined footings and rafts"
         
         // الخزانات
         const val TANK_HYDROSTATIC = "ECP 203: Section 6-4 (Liquid-Retaining Structures) (clause not verified)"
@@ -91,7 +91,7 @@ object CodeReference {
         const val HORDI_JOIST_SLAB = "ECP 203-2025 6-2-2: hollow-block ribbed slabs"
 
         // القواعد الشداد
-        const val STRAP_FOOTING = "ECP 203: Section 7-2 (Strap Footings) (clause not verified)"
+        const val STRAP_FOOTING = "ECP 203-2025 6-7: foundations"
 
         // حوائط القص — الانحناء داخل المستوى
         const val SHEAR_WALL_FLEXURE = "ECP 203: Section 8-3 (Shear Walls — In-Plane Flexure) (clause not verified)"
