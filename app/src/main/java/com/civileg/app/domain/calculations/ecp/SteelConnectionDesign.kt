@@ -49,7 +49,11 @@ data class BoltDesignResult(
     val warnings: List<String>,       // تحذيرات التصميم
     val codeNotes: List<String>,      // ملاحظات الكود
     /** ما لم يفحصه هذا النتيجة لأن نص الكود المختار غير متاح: بند مسمى لكل قاعدة، ويُطبع تحت الحكم لا بدلاً منه. */
-    val notChecked: List<String> = emptyList()
+    val notChecked: List<String> = emptyList(),
+    /**
+     * سبب رفض التصميم، أو null إذا حُسبت النتيجة. الرفض يعني أنه لم تُحسب أي مقاومة ولا يُطبع حكم بجانبه.
+     */
+    val refusal: String? = null
 )
 
 /**
@@ -663,7 +667,7 @@ class SteelConnectionDesign {
      * @param plateThickness سماكة الجزء المتصل (مم) - للتحقق من التحمل
      * @param fuPlate مقاومة الشد القصوى للوحة المتصلة (MPa)
      * @param isDoubleShear هل القص مزدوج؟ - الافتراضي: لا
-     * @param edgeDistance المسافة من الحافة (مم) - الافتراضي: الحد الأدنى
+     * @param edgeDistance المسافة من الحافة لمركز المسمار (مم) - مطلوبة: لا قيمة افتراضية، والتصميم يرفض إذا كانت فارغة
      * @param spacing المسافة بين المسامير (مم) - الافتراضي: الحد الأدنى
      * @param gaugeDistance المسافة العرضية بين صفوف المسامير (مم) - الافتراضي: 0
      * @param frictionClass فئة الاحتكاك للوصلات الانزلاقية - الافتراضي: CLASS_A
@@ -674,6 +678,45 @@ class SteelConnectionDesign {
      * @param fyPlate إجهاد الخضوع للوحة (MPa) - للقص الكتلي
      * @return كائن BoltDesignResult يحتوي على كل النتائج
      */
+    /**
+     * The engine entry points (designConnection, checkConnection) take a ConnectionType.Bolted that carries no end
+     * distance. They design at the code minimum edge distance: the conservative value, printed with its clause,
+     * instead of a default inside the design standing in for an input nobody gave.
+     */
+    private fun engineEdgeDistance(boltDiameter: Double): Double =
+        minEdgeDistanceFor(DesignCode.ECP, boltDiameter)?.min ?: 0.0
+
+    /**
+     * A design with no end distance has no bearing capacity to report: the refusal carries the reason and nothing
+     * else, so no capacity and no verdict can be read beside it.
+     */
+    private fun refusedBoltedConnection(
+        boltDiameter: Double,
+        boltGrade: BoltGrade,
+        numberOfBolts: Int,
+        boltPattern: BoltPattern
+    ) = BoltDesignResult(
+        boltDiameter = boltDiameter,
+        boltGrade = boltGrade,
+        numberOfBolts = numberOfBolts,
+        boltPattern = boltPattern,
+        shearCapacity = 0.0,
+        bearingCapacity = 0.0,
+        tensionCapacity = 0.0,
+        controllingCapacity = 0.0,
+        isSafe = false,
+        utilizationRatio = 0.0,
+        edgeDistance = 0.0,
+        boltSpacing = 0.0,
+        gaugeDistance = 0.0,
+        blockShearCheck = null,
+        warnings = emptyList(),
+        codeNotes = emptyList(),
+        refusal = "End distance is required: enter the distance from the edge of the part to the centre of the " +
+            "bolt. The design does not substitute the code minimum, because a substituted value can never fail " +
+            "its own check. No capacity is computed until it is entered."
+    )
+
     fun designBoltedConnection(
         boltDiameter: Double,
         boltGrade: BoltGrade,
@@ -687,7 +730,7 @@ class SteelConnectionDesign {
         plateThickness: Double = 10.0,
         fuPlate: Double = 400.0,
         isDoubleShear: Boolean = false,
-        edgeDistance: Double? = null,
+        edgeDistance: Double?,
         spacing: Double? = null,
         gaugeDistance: Double = 0.0,
         frictionClass: String = "CLASS_A",
@@ -707,8 +750,14 @@ class SteelConnectionDesign {
         val minEdge = minEdgeDistanceFor(code, boltDiameter)
         val minSpacing = getMinBoltSpacing(boltDiameter)
 
+        // المسافة من الحافة مطلوبة. لا قيمة افتراضية ولا بديل من الحد الأدنى: القيمة المُستبدلة تساوي الحد الأدنى
+        // دائماً، فيمر الفحص نفسه ولا يمكن أن يخفق — وهو الفحص الذي يدّعي أنه فحص.
+        if (edgeDistance == null || edgeDistance <= 0.0) {
+            return refusedBoltedConnection(boltDiameter, boltGrade, numberOfBolts, boltPattern)
+        }
+
         // استخدام المسافات المُدخلة أو القيم الدنيا
-        val finalEdgeDistance = edgeDistance ?: (minEdge?.min ?: (1.5 * boltDiameter))
+        val finalEdgeDistance: Double = edgeDistance
         val finalSpacing = spacing ?: minSpacing
 
         // التحقق من المسافة من الحافة
@@ -1291,7 +1340,8 @@ class SteelConnectionDesign {
                     appliedShear = appliedForce,
                     plateThickness = plateThickness,
                     fuPlate = fuPlateUsed,
-                    fyPlate = fyPlateUsed
+                    fyPlate = fyPlateUsed,
+                    edgeDistance = engineEdgeDistance(connectionType.boltDiameter)
                 )
                 // controllingCapacity is per bolt (BEARING/SLIP) → total = × n
                 capacity = r.controllingCapacity * connectionType.numberOfBolts
@@ -1354,7 +1404,8 @@ class SteelConnectionDesign {
                     appliedShear = appliedForce * 0.6,
                     plateThickness = plateThickness,
                     fuPlate = fuPlateUsed,
-                    fyPlate = fyPlateUsed
+                    fyPlate = fyPlateUsed,
+                    edgeDistance = engineEdgeDistance(connectionType.bolted.boltDiameter)
                 )
                 val welded = weldByRules(
                     ecpWeldRules, connectionType.welded.weldType, connectionType.welded.weldSize, connectionType.welded.weldLength,
@@ -1573,7 +1624,8 @@ class SteelConnectionDesign {
                     plateThickness = plateThickness,
                     fuPlate = fuPlate,
                     isDoubleShear = isDoubleShear,
-                    fyPlate = fyPlate
+                    fyPlate = fyPlate,
+                    edgeDistance = engineEdgeDistance(connectionType.boltDiameter)
                 )
                 results["boltResult"] = boltResult
                 results["isSafe"] = boltResult.isSafe
@@ -1606,7 +1658,8 @@ class SteelConnectionDesign {
                     appliedTension = appliedTension * 0.5,
                     plateThickness = plateThickness,
                     fuPlate = fuPlate,
-                    fyPlate = fyPlate
+                    fyPlate = fyPlate,
+                    edgeDistance = engineEdgeDistance(connectionType.bolted.boltDiameter)
                 )
                 results["boltResult"] = boltResult
 

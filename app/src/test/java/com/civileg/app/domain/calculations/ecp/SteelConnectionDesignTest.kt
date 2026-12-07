@@ -110,7 +110,8 @@ class SteelConnectionDesignTest {
             boltConnectionType = BoltConnectionType.BEARING,
             code = DesignCode.ECP,
             appliedShear = 100.0,
-            appliedTension = 0.0
+            appliedTension = 0.0,
+            edgeDistance = 40.0
         )
         assertNotNull(result)
         assertTrue("Controlling capacity > 0", result.controllingCapacity > 0)
@@ -126,7 +127,8 @@ class SteelConnectionDesignTest {
             boltPattern = BoltPattern.SINGLE_ROW,
             boltConnectionType = BoltConnectionType.BEARING,
             code = DesignCode.ECP,
-            appliedShear = 1000.0
+            appliedShear = 1000.0,
+            edgeDistance = 40.0
         )
         assertFalse("Overloaded connection should be marked unsafe", result.isSafe)
         assertTrue("Utilization ratio > 1.0", result.utilizationRatio > 1.0)
@@ -221,7 +223,8 @@ class SteelConnectionDesignTest {
         appliedShear = 100.0,
         plateThickness = 10.0,
         fuPlate = 400.0,
-        spacing = 200.0
+        spacing = 200.0,
+        edgeDistance = 40.0
     )
 
     @Test
@@ -297,5 +300,26 @@ class SteelConnectionDesignTest {
         val r = boltedWithEdge(DesignCode.ECP, 40.0)
         // A code whose text is held has nothing to qualify: an empty list here would teach a reader to ignore it.
         assertTrue("no qualifier on a held code", r.notChecked.isEmpty())
+    }
+
+    @Test
+    fun designBoltedConnection_refusesWithoutEndDistance() {
+        // Finding 3: the end distance is an input. With no value the design refuses, and the code minimum is not
+        // substituted for it, because a substituted value can never fail the check it is standing in for.
+        val r = designer.designBoltedConnection(
+            boltDiameter = 20.0,
+            boltGrade = BoltGrade.GRADE_8_8,
+            numberOfBolts = 4,
+            boltPattern = BoltPattern.DOUBLE_ROW,
+            boltConnectionType = BoltConnectionType.BEARING,
+            code = DesignCode.ECP,
+            appliedShear = 100.0,
+            plateThickness = 10.0,
+            fuPlate = 400.0,
+            edgeDistance = null
+        )
+        assertNotNull("the design refuses when the end distance is missing", r.refusal)
+        assertEquals("no capacity is computed", 0.0, r.controllingCapacity, 1e-9)
+        assertFalse("and no pass is reported", r.isSafe)
     }
 }
