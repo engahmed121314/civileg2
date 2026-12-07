@@ -93,7 +93,7 @@ class RetainingWallTankSheetTest {
             baseThicknessMm = 400.0, baseBars = ElementDxfDrawings.BarsPerM(16.0, 7),
             wallHDiaMm = 12.0, wallHSpacingMm = 200.0,
             view = v, waterDepthMm = 3200.0, basePressureKpa = 31.4,
-            codeRefs = listOf("COVER: ECP 203-2025 TABLE 4-13 (SECTION 3, WATER-RETAINING).")
+            codeRefs = listOf("COVER: ECP 203 TABLE 4-13 (SECTION 3, WATER-RETAINING).")
         )
     )
 

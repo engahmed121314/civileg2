@@ -411,7 +411,7 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
             // documented two lines up; the row exists.
             SupportCondition.ONE_END_CONTINUOUS -> 35.0
             SupportCondition.CONTINUOUS -> 35.0
-            SupportCondition.CANTILEVER -> throw IllegalArgumentException("Cantilever slab thickness: no ECP 203-2025 clause implemented")
+            SupportCondition.CANTILEVER -> throw IllegalArgumentException("Cantilever slab thickness: no ECP 203 clause implemented")
         }
         return max(span / ratio, 80.0)
     }

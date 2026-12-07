@@ -1010,7 +1010,7 @@ class ECPPileFoundation : PileFoundationDesign {
             depthM = depthM,
             unitFrictionBasis = unitBasis,
             depthBasis = dragloadDepthBasis(input, depthM),
-            methodBasis = "No ECP 203-2025 clause for negative skin friction is cited in this app; the unit friction follows the design reference."
+            methodBasis = "No ECP 203 clause for negative skin friction is cited in this app; the unit friction follows the design reference."
         )
     }
 

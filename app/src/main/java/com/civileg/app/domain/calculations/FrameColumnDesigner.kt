@@ -66,7 +66,7 @@ object FrameColumnDesigner {
         if (b <= 0.0 || h <= 0.0 || lenMm <= 0.0) return null
         val ecp = code == DesignCode.ECP
         val codeLabel = when (code) {
-            DesignCode.ECP -> "ECP 203-2025"
+            DesignCode.ECP -> "ECP 203"
             DesignCode.ACI -> "ACI 318"
             DesignCode.SBC -> "SBC 304"
         }
@@ -354,7 +354,7 @@ object FrameColumnDesigner {
         val capacityKn = vcKn + stirrupKn
         val utilization = if (capacityKn > 0.0) vuKn / capacityKn else 2.0
         val notes = mutableListOf(
-            "ECP 203-2025 4-2-4 applied to a column section: the code has no column shear " +
+            "ECP 203 4-2-4 applied to a column section: the code has no column shear " +
                 "clause, so the beam clause is applied with the column's axial factor, and that is a reading",
             "d = h - cover - tie - bar/2 = ${fmt(d)} mm",
             "q_u = Qu/(b.d) = ${fmt(r.qU)} MPa (Eq 4-24); q_cu(cracked) = 0.12 sqrt(fcu/1.5) = ${fmt(r.qCuCracked)} MPa (Eq 4-30)",

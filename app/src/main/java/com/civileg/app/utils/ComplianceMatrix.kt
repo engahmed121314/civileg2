@@ -142,7 +142,7 @@ object ComplianceMatrix {
 
     val standards: Map<String, ComplianceStandard> = mapOf(
         "ECP" to ComplianceStandard("Egyptian Code of Practice", "ECP", "203-2020", ecpConcrete + ecpRebar + ecpSteel + soilChecks),
-        "ACI" to ComplianceStandard("ACI 318-19", "ACI", "318-19", aciConcrete + ecpRebar + aiscSteel + soilChecks),
+        "ACI" to ComplianceStandard("ACI 318", "ACI", "318-19", aciConcrete + ecpRebar + aiscSteel + soilChecks),
         "SBC" to ComplianceStandard("Saudi Building Code", "SBC", "304-2018", ecpConcrete + ecpRebar + ecpSteel + soilChecks),
         "AISC" to ComplianceStandard("AISC 360-16", "AISC", "360-16", aiscSteel),
         "AASHTO" to ComplianceStandard("AASHTO LRFD", "AASHTO", "8th Ed.", roadsChecks + bridgesChecks),

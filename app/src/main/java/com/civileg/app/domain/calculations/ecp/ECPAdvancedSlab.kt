@@ -253,7 +253,7 @@ class ECPAdvancedSlab {
         // Nothing here computes the tendon's service stresses (ECP 203 / ACI 24.5), the ultimate flexure with Aps and fpu
         // (ACI 20.3.2.3), the prestress losses or the shear with the prestress contribution. So it refuses by name and the
         // verdict stays incomplete. Pe is kN per metre of width, as documented on SlabType.PostTensioned.
-        val reason = "Post-tensioned slab is not implemented in the ECP engine: no service-stress check, no ultimate flexure with the tendon, no prestress losses and no shear check. Use the SBC page, which computes it per ACI 318-14 / SBC 304-CR-2018 / البلاطة مسبقة الإجهاد غير مطبقة في محرك ECP: استخدم صفحة SBC"
+        val reason = "Post-tensioned slab is not implemented in the ECP engine: no service-stress check, no ultimate flexure with the tendon, no prestress losses and no shear check. Use the SBC page, which computes it per ACI 318 / SBC 304 / البلاطة مسبقة الإجهاد غير مطبقة في محرك ECP: استخدم صفحة SBC"
         return SlabDesignResult(
             requiredReinforcement = 0.0,
             providedReinforcement = 0.0,
@@ -766,7 +766,7 @@ class ECPAdvancedSlab {
                 allowableDeflection = r.totalLimitMm,
                 ratio = if (r.totalLimitMm > 0.0) r.totalMm / r.totalLimitMm else 0.0,
                 isSafe = r.passes,
-                message = "ECP 203-2025 Eqs 4-70 to 4-80 on a 1 m strip: " + parts.joinToString("; ") +
+                message = "ECP 203 Eqs 4-70 to 4-80 on a 1 m strip: " + parts.joinToString("; ") +
                     "; alpha = ${fmt(r.alpha, 3)}, As = ${fmt(flexure.providedReinforcement, 0)} mm2/m, d = ${fmt(effectiveDepth, 0)} mm",
                 recommendation = if (r.passes) "" else "Increase the thickness or the designed steel, or change the declared duration or attached elements"
             ),

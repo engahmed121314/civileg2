@@ -66,7 +66,7 @@ object WaffleBeamDesign {
         val wu = 1.4 * (input.deadLoad + sw) + 1.6 * input.liveLoad
         notes.add("Self weight envelope (full solid slab, including all support concrete) = 25 (ts + h) = ${"%.2f".format(sw)} kN/m2 (the design reference); the entered dead load is the superimposed part (flooring etc.)")
         notes.add("Envelope scope: used for both rib directions in flexure and concrete-only shear. It is not the concrete takeoff and does not verify support-strip, anchorage or serviceability checks.")
-        notes.add("Wu = 1.4 x (DL + self weight) + 1.6 x LL = ${"%.2f".format(wu)} kN/m2 (ECP 203-2025)")
+        notes.add("Wu = 1.4 x (DL + self weight) + 1.6 x LL = ${"%.2f".format(wu)} kN/m2 (ECP 203)")
 
         // ── Two-way sharing ──
         val aSpan = min(input.lx, input.ly)

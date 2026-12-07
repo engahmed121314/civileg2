@@ -78,7 +78,7 @@ internal object SBCOneWaySlab {
 
         val topLen = neg?.let { spanMm / 3.0 + SBCSlabCommon.developmentLength(fc, fy, it.bar, cover, it.spacing, true, h) } ?: 0.0
         val notes = buildList {
-            add("SBC 304-CR-2018 one-way slab strip, 1 m wide, all values from the entered inputs (no default geometry)")
+            add("SBC 304 one-way slab strip, 1 m wide, all values from the entered inputs (no default geometry)")
             add(ld.text)
             add("Analysis, $condText")
             add("Mu+ = ${f(mPos, 2)} kN.m/m" + (if (neg != null) ", Mu- = ${f(mNeg, 2)} kN.m/m" else "") + ", Vu at the face = ${f(vFace, 1)} kN/m, at d = ${f(vu, 1)} kN/m")

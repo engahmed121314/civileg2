@@ -126,7 +126,7 @@ object WaffleHeadCalc {
         val div = ecpMinThicknessDivisor(fy)
         val hMin = ln / div
         notes.add("Thickness (ECP 203-2025 Table 6-3, interior panel, no drop, fy row >= ${"%.0f".format(fy)}): h = ${"%.0f".format(totalDepthMm)} mm ${if (totalDepthMm >= hMin) ">=" else "<"} Ln/${"%.0f".format(div)} = ${"%.0f".format(hMin)} mm (Ln = ${"%.0f".format(ln)} mm)" + if (totalDepthMm >= hMin) "" else ", not met")
-        notes.add("Deflection is not computed: ECP 203-2025 and give only thickness limits for slabs, no waffle deflection procedure; the design reference files not available")
+        notes.add("Deflection is not computed: ECP 203 and give only thickness limits for slabs, no waffle deflection procedure; the design reference files not available")
         return HeadFlexure(notes, asReq, mCol)
     }
 }

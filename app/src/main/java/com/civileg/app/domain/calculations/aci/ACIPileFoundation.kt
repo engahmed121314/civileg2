@@ -268,7 +268,7 @@ class ACIPileFoundation : PileFoundationDesign {
             concreteUtil <= 1.0 &&
             inputPrompts.isEmpty() && !com.civileg.app.domain.pileSpacingBlocksSafety(input)
         if (capResult.flexureOverReinforced) warnings.add(
-            "Cap flexure: still over-reinforced at the 2500 mm thickness limit; the section cannot be reinforced within the singly-reinforced limit (ACI 318-14 Rn method). No cap steel is issued - increase the cap thickness or the concrete strength."
+            "Cap flexure: still over-reinforced at the 2500 mm thickness limit; the section cannot be reinforced within the singly-reinforced limit (ACI 318 Rn method). No cap steel is issued - increase the cap thickness or the concrete strength."
         )
 
         if (!axialOk) warnings.add(String.format(
