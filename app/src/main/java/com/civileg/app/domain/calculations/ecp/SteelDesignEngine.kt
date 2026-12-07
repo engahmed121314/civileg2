@@ -28,7 +28,10 @@ class SteelDesignEngine {
          * 205,939.65 and 79,433.87 MPa; taken as 205,939 and 79,434. This is the code's number. It is not 200000 or 77000, and nobody should
          * "correct" it back to the round figure: results here must match ECP 205, not the textbook value.
          */
-        private const val E_STEEL = 205939.0       // معامل مرونة الصلب MPa (ECP 205 LRFD 1.3.2: 2100 t/cm2)
+        private const val E_STEEL = 205939.0
+        // ECP 205 LRFD §2.2.1.2, Table 2.3 (printed 2-8): compression members 180,
+        // bracing systems and secondary compression members 200, tension members 300.
+        private const val LAMBDA_MAX_COMPRESSION = 180.0       // معامل مرونة الصلب MPa (ECP 205 LRFD 1.3.2: 2100 t/cm2)
         private const val G_STEEL = 79434.0        // معامل القص MPa (ECP 205 LRFD 1.3.2: 810 t/cm2)
     }
 
@@ -374,12 +377,21 @@ class SteelDesignEngine {
         codeNotes.add("Fcr = ${"%.1f".format(Fcr)} MPa")
         codeNotes.add(
             "λc = ${"%.3f".format(lambdaC)} = sqrt(Fy/Fe) (ECP 205 Eq. 4.4), compared against the boundary " +
-                "λc = 1.1 of Eqs. 4.2 / 4.3; §4.1 sets no limit on KL/r"
+                "λc = 1.1 of Eqs. 4.2 / 4.3"
+        )
+        // §4.1 sets no limit on KL/r, but §2.2.1.2 does: Table 2.3 caps the slenderness ratio of a
+        // compression member at 180 (printed 2-8). The utilisation can pass while the member breaks
+        // this rule, which is why it is printed and warned about separately.
+        codeNotes.add("λmax = ${"%.0f".format(LAMBDA_MAX_COMPRESSION)} (ECP 205 §2.2.1.2, Table 2.3); λ = ${"%.1f".format(lambda)}")
+        if (lambda > LAMBDA_MAX_COMPRESSION) warn(
+            warn,
+            "λ = ${"%.1f".format(lambda)} يتجاوز λmax = ${"%.0f".format(LAMBDA_MAX_COMPRESSION)} (ECP 205 §2.2.1.2، جدول 2.3)",
+            "lambda = ${"%.1f".format(lambda)} exceeds lambda_max = ${"%.0f".format(LAMBDA_MAX_COMPRESSION)} (ECP 205 §2.2.1.2, Table 2.3)"
         )
         if (isSlender) warn(
             warn,
             "λ = ${"%.1f".format(lambda)}، λc = ${"%.2f".format(lambdaC)} > 1.1: الانبعاج المرن حسب ECP 205 معادلات 4.2 و4.3 — §4.1 لا يضع حداً لـ KL/r",
-            "lambda = ${"%.1f".format(lambda)}, lambda_c = ${"%.2f".format(lambdaC)} > 1.1: elastic buckling per ECP 205 Eqs. 4.2 and 4.3; §4.1 sets no KL/r limit"
+            "lambda = ${"%.1f".format(lambda)}, lambda_c = ${"%.2f".format(lambdaC)} > 1.1: elastic buckling per ECP 205 Eqs. 4.2 and 4.3"
         )
 
         return ColumnDesignResult(

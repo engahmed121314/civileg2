@@ -75,7 +75,7 @@ class ColumnSlendernessEcpTest {
         assertTrue(r.isSlender)
         val text = r.warningsEn.joinToString(" | ")
         assertTrue("warning must print the parameter: $text", text.contains("lambda_c"))
-        assertTrue("warning must say the chapter sets no KL/r limit: $text", text.contains("no KL/r limit"))
+        assertFalse("the elastic-buckling warning is not the place for a limit: $text", text.contains("lambda_max"))
         assertFalse("the invented 100 limit must be gone: $text", text.contains("100"))
     }
 
@@ -86,6 +86,19 @@ class ColumnSlendernessEcpTest {
         // A fixed KL/r = 100 flag called both of them stocky.
         assertFalse(column(SteelDesignEngine.SteelGrade.ST37, 90.0).isSlender)
         assertTrue(column(SteelDesignEngine.SteelGrade.ST52, 90.0).isSlender)
+    }
+
+    @Test
+    fun theSlendernessRatioIsCheckedAgainstTable23() {
+        // §2.2.1.2 (printed 2-8): lambda_max = 180 for a compression member, 200 for bracing and
+        // secondary compression members, 300 for tension members. KL/r = 190 is over the limit and
+        // KL/r = 150 is not, and the sheet prints the limit it compared against either way.
+        val over = column(SteelDesignEngine.SteelGrade.ST37, 190.0)
+        assertTrue(over.warningsEn.joinToString(" | ").contains("lambda_max = 180"))
+        assertTrue(over.codeNotes.joinToString(" | ").contains("λmax = 180"))
+        val under = column(SteelDesignEngine.SteelGrade.ST37, 150.0)
+        assertFalse(under.warningsEn.joinToString(" | ").contains("lambda_max"))
+        assertTrue(under.codeNotes.joinToString(" | ").contains("λmax = 180"))
     }
 
     @Test
