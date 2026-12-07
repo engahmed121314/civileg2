@@ -177,12 +177,14 @@ class ECPSeismic(
         // displacements from an analysis this page does not run. So the estimate is reported as an estimate, with no
         // limit, no ratio and no verdict.
         notes += Warn(
-            "الإزاحة المقدرة للقمة Δ = ${"%.1f".format(deltaRoof * 1000.0)} مم تقدير بنموذج المذبذب المكافئ. وفحص " +
-                "الإزاحة النسبية بين الأدوار (ECP 201 8-8-3-2) يحتاج إزاحات قمة الدور وقاعه من تحليل إنشائي؛ وهو غير " +
-                "مُقيَّم هنا ولا يُطبَّق أي حد للإزاحة.",
-            "Roof displacement Δ = ${"%.1f".format(deltaRoof * 1000.0)} mm is an equivalent-SDOF estimate. An interstorey " +
-                "drift check (ECP 201 8-8-3-2) needs storey-top and storey-bottom displacements from a structural " +
-                "analysis; it is not assessed here and no drift limit is applied."
+            "الإزاحة المقدرة للقمة Δ = ${"%.1f".format(deltaRoof * 1000.0)} مم من نموذج المذبذب المكافئ على " +
+                "الطيف التصميمي. والكمية التي يضع البند ECP 201 8-8-3-2 حدًّا لها هي الإزاحة النسبية بين الأدوار، " +
+                "وتُحسب من إزاحتي قمة الدور وقاعه في تحليل إنشائي؛ وهذه الصفحة تُخرج إزاحة القمة وحدها، فلا تُشتق " +
+                "منها نسبة إزاحة ولا يُطبَّق عليها حد البند.",
+            "Roof displacement Δ = ${"%.1f".format(deltaRoof * 1000.0)} mm from the equivalent-SDOF model on the " +
+                "design spectrum. The quantity ECP 201 8-8-3-2 sets a limit on is the relative storey drift, computed " +
+                "from storey-top and storey-bottom displacements in a structural analysis; this page reports the " +
+                "roof displacement alone, so no drift ratio is derived from it and no clause limit is applied to it."
         )
 
         return SeismicBaseShearResult(
