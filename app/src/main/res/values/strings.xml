@@ -809,6 +809,10 @@
     <!-- Wall Openings (standalone module) -->
     <string name="wo_title">Wall Opening Design</string>
     <string name="wo_section_inputs">Opening &amp; Wall Data</string>
+    <string name="wo_stress_governing">Governing row</string>
+    <string name="wo_stress_tension">Tension</string>
+    <string name="wo_stress_compression">Compression</string>
+    <string name="wo_stress_bending">Bending</string>
     <string name="wo_wall_height">Wall Height (mm)</string>
     <string name="wo_wall_thickness">Wall Thickness (mm)</string>
     <string name="wo_wall_length">Wall Length (mm)</string>

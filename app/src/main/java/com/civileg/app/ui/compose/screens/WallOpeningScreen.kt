@@ -52,6 +52,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.R
 import com.civileg.app.domain.calculations.base.WallOpeningDesign
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.ui.compose.components.CodeSelectorChips
 import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
 import com.civileg.app.ui.compose.components.DesignInputField
 import com.civileg.app.ui.compose.components.DesignResultRow
@@ -100,6 +101,8 @@ fun WallOpeningScreen(
     // Explicit basis confirmation: no PASS verdict until the user ticks this.
     var loadBasisConfirmed by rememberSaveable { mutableStateOf(false) }
     var selectedCode by rememberSaveable { mutableStateOf(defaultDesignCode()) }
+    // صف جدول 6-14 يُختار من حالة الإجهاد. الافتراضي UNSTATED = الصف الحاكم، ويُسمّى على اللوحة.
+    var wallStressState by rememberSaveable { mutableStateOf(WallOpeningDesign.WallStressState.UNSTATED) }
 
     // Stale-result invalidation: the shown result is only valid for the exact
     // inputs it was calculated from. Any later edit clears it (same rule as BeamScreen.touch).
@@ -169,6 +172,22 @@ fun WallOpeningScreen(
                 DesignCodeSelectorRow(
                     selectedCode = selectedCode,
                     onCodeSelected = { selectedCode = it }
+                )
+            }
+
+            // حالة إجهاد الحائط تختار صف جدول 6-14. الافتراضي "حاكم": يُؤخذ الصف الحاكم ويُسمّى على اللوحة.
+            item {
+                CodeSelectorChips(
+                    selectedCode = wallStressState.name,
+                    codes = listOf(
+                        WallOpeningDesign.WallStressState.UNSTATED.name to stringResource(R.string.wo_stress_governing),
+                        WallOpeningDesign.WallStressState.WHOLLY_IN_TENSION.name to stringResource(R.string.wo_stress_tension),
+                        WallOpeningDesign.WallStressState.WHOLLY_IN_COMPRESSION.name to stringResource(R.string.wo_stress_compression),
+                        WallOpeningDesign.WallStressState.BENDING.name to stringResource(R.string.wo_stress_bending)
+                    ),
+                    onCodeSelected = { name ->
+                        wallStressState = WallOpeningDesign.WallStressState.values().first { it.name == name }
+                    }
                 )
             }
 
@@ -345,7 +364,8 @@ fun WallOpeningScreen(
                                 code = selectedCode,
                                 openingOffsetFromLeftMm = openingOffsetLeftMm.trim().toDoubleOrNull(),
                                 coverMm = coverMm.toDoubleOrNull() ?: return@AppButton,
-                                loadBasisConfirmed = loadBasisConfirmed
+                                loadBasisConfirmed = loadBasisConfirmed,
+                                stressState = wallStressState
                             )
                             calculatedInputs = currentInputs
                         },
@@ -479,6 +499,7 @@ fun WallOpeningScreen(
                             stirrupLegs = res.lintel?.stirrupLegs ?: 0,
                             stirrupSpacing = res.lintel?.stirrupSpacingMm ?: 0.0,
                             verticalMeshSpacing = res.lintel?.verticalMeshSpacingMm ?: 0.0,
+                            verticalRowEn = res.lintel?.verticalRowEn ?: "",
                             horizontalMeshDia = res.lintel?.horizontalMeshDiaMm ?: 0.0,
                             horizontalMeshSpacing = res.lintel?.horizontalMeshSpacingMm ?: 0.0,
                             viewMode = 0,
