@@ -58,14 +58,15 @@ class ECPBeam : BeamDesign {
         // تحويل العزم إلى نيوتن.مم (العزم التصميمي المطلق - بدون قسمة على factor)
         val Mu = designMoment * 1e6
 
-        // ECP 203-2025 Table 2-13: a grade of 420 N/mm2 or more needs fcu >= 30; above 500 it needs 35;
-        // above 600 it needs 40; above 700 the table permits no concrete grade. A pair in the not-permitted
-        // block is refused rather than designed.
+        // ECP 203-2025 Table 2-13: the first row covers a grade of 420 N/mm2 or less and permits fcu 20 to 60,
+        // so the band boundary is inclusive at 420. The not-permitted block starts only above it: above 420 the
+        // grade needs fcu >= 30, above 500 it needs 35, above 600 it needs 40, and above 700 the table permits
+        // no concrete grade. A pair in the not-permitted block is refused rather than designed.
         val minFcuForGrade = when {
             fy > 700.0 -> null
             fy > 600.0 -> 40.0
             fy > 500.0 -> 35.0
-            fy >= 420.0 -> 30.0
+            fy > 420.0 -> 30.0
             else -> 0.0
         }
         require(minFcuForGrade != null) {
