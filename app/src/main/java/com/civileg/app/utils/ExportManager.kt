@@ -258,7 +258,9 @@ class ExportManager(private val context: Context) {
         openPdfOnComplete: Boolean = false,
         incompleteReview: Boolean = false,
         includeDiagnosticDrawing: Boolean = false,
-        assessmentPending: Boolean = false
+        assessmentPending: Boolean = false,
+        /** FALSE when the engine behind this report runs none of the default slab calculation steps. */
+        defaultCalculationSteps: Boolean = true
     ): ExportBundle {
         val pdfFile = try {
             ProfessionalEnglishPdfReporter.generateReportLegacy(
@@ -279,6 +281,7 @@ class ExportManager(private val context: Context) {
                 incompleteReview = incompleteReview,
                 includeDiagnosticDrawing=includeDiagnosticDrawing,
                 assessmentPending = assessmentPending,
+                defaultCalculationSteps = defaultCalculationSteps,
                 bbsRows = bbsEntries.map { entry ->
                     ProfessionalEnglishPdfReporter.BbsRow(
                         memberMark = entry.memberMark,

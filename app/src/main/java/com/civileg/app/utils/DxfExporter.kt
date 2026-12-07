@@ -119,6 +119,14 @@ class DxfExporter {
         }
         pendingDims.clear()
     }
+
+    /**
+     * Lowest Y the drawing has reached so far (0 when nothing is drawn yet). A sheet block that has to sit
+     * under the drawing asks for this instead of assuming the element stops at y = 0: soil hatch, pressure
+     * diagrams and their labels run well below it.
+     */
+    fun contentMinY(): Double = if (boundsInitialized) minY else 0.0
+
     private val usedLayers = linkedSetOf("0")
     private var currentLayer = "0"
     private var handleCounter = FIRST_ENTITY_HANDLE

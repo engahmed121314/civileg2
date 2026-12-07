@@ -86,6 +86,10 @@ interface FlatSlabDesign {
         val bo: Double,         // mm (critical perimeter)
         val d: Double,          // mm (effective depth)
         val isSafe: Boolean,
+        /** Demand over the concrete capacity: vu / vc (ECP 203-2025 Eq 4-46, SBC 304 22.6.5), or in the 318 lane the
+         *  peak stress over phi vc. It stays this ratio when studs are designed, because the studs do not change the
+         *  demand; the capacity they add travels separately, in [vsProvided] and in the flat slab result's own
+         *  headline. A page that prints a with-studs utilisation is not printing this field. */
         override val utilizationRatio: Double,
         val needsReinforcement: Boolean,
         val studDia: Double = 0.0,
