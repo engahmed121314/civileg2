@@ -112,7 +112,8 @@ class SBCAdvancedSlab {
         inventory: RebarInventory? = null,
         loadCombination: LoadCombination = LoadCombination.DEAD_LIVE,
         isCorrosiveEnvironment: Boolean = false,
-        hotClimateDeflectionFactor: Double = DEFAULT_HOT_CLIMATE_DEFLECTION_FACTOR
+        hotClimateDeflectionFactor: Double = DEFAULT_HOT_CLIMATE_DEFLECTION_FACTOR,
+        strengthBasis: ConcreteStrengthBasis = ConcreteStrengthBasis.CUBE_FCU
     ): AdvancedSlabResult {
         InputGuard.positive("hotClimateDeflectionFactor", hotClimateDeflectionFactor)
         InputGuard.positive("fcu", fcu)
@@ -122,22 +123,39 @@ class SBCAdvancedSlab {
         InputGuard.notNull("slabType", slabType)
 
         val totalLoad = (deadLoad + liveLoad) * loadCombination.getFactorForCode(DesignCode.SBC)
+        // مقاومة الأسطوانة تُكوَّن مرة واحدة هنا من الرقم المُدخَل وتصنيفه، ثم تُمرَّر f'c لكل فرع.
+        // The cylinder strength is formed once, from the entered number and the class the user chose
+        // for it. Three kinds used to convert the entered value at 0.8 and five used it as f'c
+        // unchanged, so the same field meant a cube strength on one page and a cylinder strength on
+        // another; this makes one label mean one thing across the page.
+        val fcPrime = when (strengthBasis) {
+            ConcreteStrengthBasis.CUBE_FCU -> FCU_TO_FC_PRIME_FACTOR * fcu
+            ConcreteStrengthBasis.CYLINDER_FC -> fcu
+        }
         val exposure = if (isCorrosiveEnvironment) ExposureClass.COASTAL else ExposureClass.NORMAL
 
         val defaultSupports = SlabSupportConditions(EdgeCondition.SIMPLY_SUPPORTED, EdgeCondition.SIMPLY_SUPPORTED, EdgeCondition.SIMPLY_SUPPORTED, EdgeCondition.SIMPLY_SUPPORTED)
 
-        return when (slabType) {
-            is SlabType.FlatPlate -> designFlatPlate(fcu, fy, slabType.thickness, slabType.panelLength * 1000.0, slabType.panelWidth * 1000.0, slabType.columnSize, totalLoad, exposure, hotClimateDeflectionFactor = hotClimateDeflectionFactor)
-            is SlabType.FlatSlab -> designFlatSlabWithDropPanels(fcu, fy, slabType.thickness, slabType.dropPanelThickness, slabType.dropPanelSize, slabType.panelLength * 1000.0, slabType.panelWidth * 1000.0, slabType.columnSize, totalLoad, exposure)
-            is SlabType.Hordi -> designOneWayHordiSlab(fcu, fy, slabType.totalThickness, slabType.ribWidth, slabType.ribSpacing, slabType.blockWidth, slabType.blockHeight, slabType.span * 1000.0, slabType.supportConditions, totalLoad, exposure, hotClimateDeflectionFactor = hotClimateDeflectionFactor)
+        val result = when (slabType) {
+            is SlabType.FlatPlate -> designFlatPlate(fcu, fy, slabType.thickness, slabType.panelLength * 1000.0, slabType.panelWidth * 1000.0, slabType.columnSize, totalLoad, exposure, hotClimateDeflectionFactor = hotClimateDeflectionFactor, strengthBasis = strengthBasis)
+            is SlabType.FlatSlab -> designFlatSlabWithDropPanels(fcu, fy, slabType.thickness, slabType.dropPanelThickness, slabType.dropPanelSize, slabType.panelLength * 1000.0, slabType.panelWidth * 1000.0, slabType.columnSize, totalLoad, exposure, strengthBasis = strengthBasis)
+            is SlabType.Hordi -> designOneWayHordiSlab(fcu, fy, slabType.totalThickness, slabType.ribWidth, slabType.ribSpacing, slabType.blockWidth, slabType.blockHeight, slabType.span * 1000.0, slabType.supportConditions, totalLoad, exposure, hotClimateDeflectionFactor = hotClimateDeflectionFactor, strengthBasis = strengthBasis)
             is SlabType.Waffle -> com.civileg.app.domain.calculations.base.SBCWaffleReview.advanced(slabType, fcu, fy, false)
-            is SlabType.Solid -> SBCSolidSlabKind.design(slabType, fcu, fy, deadLoad, liveLoad, loadCombination, exposure.cover)
-            // One-way: the engine reads only the entered inputs. fcu is the f'c cylinder strength for this kind (no cube conversion), as on the solid slab page.
-            is SlabType.OneWay -> SBCOneWaySlab.design(slabType, fcu, fy, deadLoad, liveLoad, loadCombination, exposure.cover)
-            is SlabType.TwoWay -> SBCTwoWaySlab.design(slabType, fcu, fy, deadLoad, liveLoad, loadCombination, exposure.cover)
-            is SlabType.PostTensioned -> SBCPostTensionedSlab.design(slabType, fcu, fy, deadLoad, liveLoad, loadCombination, exposure.cover)
-            is SlabType.Precast -> SBCPrecastSlab.design(slabType, fcu, fy, deadLoad, liveLoad, loadCombination, exposure.cover)
+            is SlabType.Solid -> SBCSolidSlabKind.design(slabType, fcPrime, fy, deadLoad, liveLoad, loadCombination, exposure.cover)
+            // One-way and the rest of the kinds below take f'c, formed above from the entered strength and its class.
+            is SlabType.OneWay -> SBCOneWaySlab.design(slabType, fcPrime, fy, deadLoad, liveLoad, loadCombination, exposure.cover)
+            is SlabType.TwoWay -> SBCTwoWaySlab.design(slabType, fcPrime, fy, deadLoad, liveLoad, loadCombination, exposure.cover)
+            is SlabType.PostTensioned -> SBCPostTensionedSlab.design(slabType, fcPrime, fy, deadLoad, liveLoad, loadCombination, exposure.cover)
+            is SlabType.Precast -> SBCPrecastSlab.design(slabType, fcPrime, fy, deadLoad, liveLoad, loadCombination, exposure.cover)
         }
+        // سطر المقاومة يصل لكل نوع: ما أُدخل وما استُخدم.
+        val strengthNote = when (strengthBasis) {
+            ConcreteStrengthBasis.CUBE_FCU ->
+                String.format("fcu=%.0f MPa entered → fc'=0.8×fcu=%.1f MPa used (0.8 is the app's convention, not a clause)", fcu, fcPrime)
+            ConcreteStrengthBasis.CYLINDER_FC ->
+                String.format("fc'=%.0f MPa entered directly, no conversion applied", fcPrime)
+        }
+        return result.copy(codeNotes = listOf(strengthNote) + result.codeNotes)
     }
 
     /**
@@ -148,10 +166,15 @@ class SBCAdvancedSlab {
         thickness: Double, cantileverLength: Double, backSpan: Double, width: Double,
         fcu: Double, fy: Double, deadLoad: Double, liveLoad: Double,
         loadCombination: LoadCombination = LoadCombination.DEAD_LIVE,
-        isCorrosiveEnvironment: Boolean = false
+        isCorrosiveEnvironment: Boolean = false,
+        strengthBasis: ConcreteStrengthBasis = ConcreteStrengthBasis.CUBE_FCU
     ): AdvancedSlabResult {
         val exposure = if (isCorrosiveEnvironment) ExposureClass.COASTAL else ExposureClass.NORMAL
-        return SBCCantileverSlab.design(thickness, cantileverLength, backSpan, width, fcu, fy, deadLoad, liveLoad, loadCombination, exposure.cover)
+        val fcPrime = when (strengthBasis) {
+            ConcreteStrengthBasis.CUBE_FCU -> FCU_TO_FC_PRIME_FACTOR * fcu
+            ConcreteStrengthBasis.CYLINDER_FC -> fcu
+        }
+        return SBCCantileverSlab.design(thickness, cantileverLength, backSpan, width, fcPrime, fy, deadLoad, liveLoad, loadCombination, exposure.cover)
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -184,7 +207,8 @@ class SBCAdvancedSlab {
         exposure: ExposureClass = ExposureClass.NORMAL,
         isSeismic: Boolean = false,
         fireRatingHours: Double = 0.0,
-        hotClimateDeflectionFactor: Double = DEFAULT_HOT_CLIMATE_DEFLECTION_FACTOR
+        hotClimateDeflectionFactor: Double = DEFAULT_HOT_CLIMATE_DEFLECTION_FACTOR,
+        strengthBasis: ConcreteStrengthBasis = ConcreteStrengthBasis.CUBE_FCU
     ): AdvancedSlabResult {
         // ── InputGuard (ADR-010) — SBC 304 ──
         InputGuard.positive("hotClimateDeflectionFactor", hotClimateDeflectionFactor)
@@ -201,8 +225,11 @@ class SBCAdvancedSlab {
         codeNotes.add("Reference: SBC 304 §8.10; distribution 8.10.4.1 then 8.10.5.1 with Table 8.10.5.5")
 
         // SBC material conversion
-        val fcPrime = FCU_TO_FC_PRIME_FACTOR * fcu
-        codeNotes.add(String.format("fcu=%.0f MPa → fc'=%.1f MPa (SBC: 0.8×fcu)", fcu, fcPrime))
+        val fcPrime = when (strengthBasis) {
+            ConcreteStrengthBasis.CUBE_FCU -> FCU_TO_FC_PRIME_FACTOR * fcu
+            ConcreteStrengthBasis.CYLINDER_FC -> fcu
+        }
+        codeNotes.add(String.format("fc'=%.1f MPa used for design (the entered strength and its class are printed on the sheet line above)", fcPrime))
 
         val cover = exposure.cover
         // الغطاء من تصنيف التعرض المُدخَل، ونصف القطر افتراض مطبوع: هذه الدالة لا تختار أسياخاً.
@@ -408,7 +435,8 @@ class SBCAdvancedSlab {
         totalLoad: Double,
         exposure: ExposureClass = ExposureClass.NORMAL,
         isSeismic: Boolean = false,
-        fireRatingHours: Double = 0.0
+        fireRatingHours: Double = 0.0,
+        strengthBasis: ConcreteStrengthBasis = ConcreteStrengthBasis.CUBE_FCU
     ): AdvancedSlabResult {
         // ── InputGuard (ADR-010) — SBC 304 ──
         InputGuard.positive("fcu", fcu)
@@ -425,8 +453,11 @@ class SBCAdvancedSlab {
         codeNotes.add("SBC 304: Flat Slab with Drop Panels")
         codeNotes.add("Reference: SBC 304 §8.10, §8.6")
 
-        val fcPrime = FCU_TO_FC_PRIME_FACTOR * fcu
-        codeNotes.add(String.format("fcu=%.0f MPa → fc'=%.1f MPa (SBC conversion)", fcu, fcPrime))
+        val fcPrime = when (strengthBasis) {
+            ConcreteStrengthBasis.CUBE_FCU -> FCU_TO_FC_PRIME_FACTOR * fcu
+            ConcreteStrengthBasis.CYLINDER_FC -> fcu
+        }
+        codeNotes.add(String.format("fc'=%.1f MPa used for design (the entered strength and its class are printed on the sheet line above)", fcPrime))
 
         // SBC 304: Drop panel must extend at least 1/6 span each direction
         val lx = min(panelLength, panelWidth) / 1000.0
@@ -581,7 +612,8 @@ class SBCAdvancedSlab {
         totalLoad: Double,
         exposure: ExposureClass = ExposureClass.NORMAL,
         isSeismic: Boolean = false,
-        hotClimateDeflectionFactor: Double = DEFAULT_HOT_CLIMATE_DEFLECTION_FACTOR
+        hotClimateDeflectionFactor: Double = DEFAULT_HOT_CLIMATE_DEFLECTION_FACTOR,
+        strengthBasis: ConcreteStrengthBasis = ConcreteStrengthBasis.CUBE_FCU
     ): AdvancedSlabResult {
         // ── InputGuard (ADR-010) — SBC 304 ──
         InputGuard.positive("hotClimateDeflectionFactor", hotClimateDeflectionFactor)
@@ -612,8 +644,11 @@ class SBCAdvancedSlab {
         codeNotes.add("SBC 304: One-Way Hordi/Ribbed Slab")
         codeNotes.add("Reference: SBC 304 §8.12")
 
-        val fcPrime = FCU_TO_FC_PRIME_FACTOR * fcu
-        codeNotes.add(String.format("fcu=%.0f MPa → fc'=%.1f MPa (SBC conversion)", fcu, fcPrime))
+        val fcPrime = when (strengthBasis) {
+            ConcreteStrengthBasis.CUBE_FCU -> FCU_TO_FC_PRIME_FACTOR * fcu
+            ConcreteStrengthBasis.CYLINDER_FC -> fcu
+        }
+        codeNotes.add(String.format("fc'=%.1f MPa used for design (the entered strength and its class are printed on the sheet line above)", fcPrime))
 
         // SBC 304 §8.12: Validate rib dimensions
         if (ribWidth < RIB_MIN_WIDTH) {

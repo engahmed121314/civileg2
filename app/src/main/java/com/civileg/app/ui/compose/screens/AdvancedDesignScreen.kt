@@ -648,8 +648,8 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
                 )
                 DesignCode.SBC -> if (form.slabKind == SlabKind.CANTILEVER) {
                     val c = type as SlabType.OneWay
-                    SBCAdvancedSlab().designCantileverKind(c.thickness, c.span, form.slSpan2.num("back span"), c.width, fcu, fy, dead, live, form.slabCombo)
-                } else SBCAdvancedSlab().designSlab(type, fcu, fy, dead, live, null, form.slabCombo, hotClimateDeflectionFactor = form.slHotDeflection.num("hot-climate deflection multiplier"))
+                    SBCAdvancedSlab().designCantileverKind(c.thickness, c.span, form.slSpan2.num("back span"), c.width, fcu, fy, dead, live, form.slabCombo, strengthBasis = form.slabStrengthBasis)
+                } else SBCAdvancedSlab().designSlab(type, fcu, fy, dead, live, null, form.slabCombo, hotClimateDeflectionFactor = form.slHotDeflection.num("hot-climate deflection multiplier"), strengthBasis = form.slabStrengthBasis)
                 DesignCode.ACI -> ACIAdvancedSlab().designSlab(type, fcu, fy, dead, live, null, form.slabCombo, exposure = form.slabExposure, strengthBasis = form.slabStrengthBasis)
             }
         }.onSuccess {
@@ -1810,16 +1810,16 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
             )
         }
     }
+    item {
+        AppText("Strength entered: cube fcu or cylinder f'c / المقاومة المُدخَلة", style = MaterialTheme.typography.bodySmall)
+        CodeChips(
+            options = com.civileg.app.domain.calculations.base.ConcreteStrengthBasis.entries.toList(),
+            selected = form.slabStrengthBasis,
+            label = { it.labelEn },
+            onSelected = { form.slabStrengthBasis = it }
+        )
+    }
     if (form.slabCode == DesignCode.ACI) {
-        item {
-            AppText("Strength entered: cube fcu or cylinder f'c / المقاومة المُدخَلة", style = MaterialTheme.typography.bodySmall)
-            CodeChips(
-                options = com.civileg.app.domain.calculations.base.ConcreteStrengthBasis.entries.toList(),
-                selected = form.slabStrengthBasis,
-                label = { it.labelEn },
-                onSelected = { form.slabStrengthBasis = it }
-            )
-        }
         item {
             AppText("Exposure (cover): ACI Table 20.6.1.3.1 / التعرض (الغطاء)", style = MaterialTheme.typography.bodySmall)
             CodeChips(
