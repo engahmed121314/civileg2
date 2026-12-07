@@ -1588,25 +1588,27 @@ class SBCAdvancedBeam {
         val notes = mutableListOf<String>()
         notes.add("SBC 304 §6.3.2.1: Effective Flange Width Check")
 
-        val Ln = span * 1000.0  // mm
+        val Ln = span * 1000.0  // mm, clear span taken as the span
 
-        // شرط 1: bw + 16hf
-        val bf1 = webWidth + 16.0 * flangeThickness
-        // شرط 2: bw + L/8 (center-to-center span) للكمرات الداخلية - ACI/SBC Table 6.3.2.1
-        val L_center = span * 1000.0  // center-to-center span ≈ clear span (بمقربة)
-        val bf2 = webWidth + L_center / 8.0
-        // شرط 3: المسافة المركزية (نفترض أن flangeWidth = المسافة المركزية)
-        val bf3 = flangeWidth
+        // Table 6.3.2.1 gives the overhanging width each side of the web as the least of 8h, sw/2 and ln/8,
+        // so the effective flange width is bw + 2 x that least - not bw plus one term. The old code took
+        // bw + 16h and bw + ln/8 as if each were a whole width, and bw + ln/8 is half the table's ln/8 per side.
+        val perSideEightH = 8.0 * flangeThickness
+        val perSideLn = Ln / 8.0
+        // sw is the clear distance to an adjacent web. This page designs one beam with one span and one set of
+        // loads, so its model has no adjacent web and the sw/2 term has no value to apply - it is inapplicable
+        // here, not skipped. It also cannot be recovered from the typed width: bf - bw reproduces bf exactly,
+        // so the term could never bind. The two applicable terms of Table 6.3.2.1 are 8h and ln/8 per side.
+        val perSide = minOf(perSideEightH, perSideLn)
+        val bfTable = webWidth + 2.0 * perSide
+        val effectiveBf = minOf(bfTable, flangeWidth)
 
-        val effectiveBf = minOf(bf1, bf2, bf3)
-
-        notes.add("Rule 1: bw + 16hf = ${webWidth.toInt()} + 16×${flangeThickness.toInt()} = ${bf1.toInt()}mm")
-        notes.add("Rule 2: bw + L/8 = ${webWidth.toInt()} + ${"%.0f".format(L_center / 8.0)} = ${bf2.toInt()}mm")
-        notes.add("Rule 3: Center-to-center = ${flangeWidth.toInt()}mm")
-        notes.add("Effective bf = min(${bf1.toInt()}, ${bf2.toInt()}, ${flangeWidth.toInt()}) = ${effectiveBf.toInt()}mm")
+        notes.add("Table 6.3.2.1 each side of web: least of 8h = ${perSideEightH.toInt()}mm and ln/8 = ${perSideLn.toInt()}mm = ${perSide.toInt()}mm")
+        notes.add("Effective bf = bw + 2 x ${perSide.toInt()} = ${bfTable.toInt()}mm, against the available ${flangeWidth.toInt()}mm")
+        notes.add("Effective bf = ${effectiveBf.toInt()}mm")
 
         if (effectiveBf < flangeWidth) {
-            notes.add("⚠ Actual flange width ${flangeWidth.toInt()}mm reduced to effective ${effectiveBf.toInt()}mm")
+            notes.add("⚠ Flange width ${flangeWidth.toInt()}mm clamped to the effective ${effectiveBf.toInt()}mm of Table 6.3.2.1")
         }
 
         // فحص أن المحور المحايد داخل الجناح أو لا
