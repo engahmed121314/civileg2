@@ -34,9 +34,9 @@ class SBCBeam : BeamDesign {
 
     companion object {
         // ── SBC 304-CR-18 strength reduction factors: Table 21.2.1 / Table 21.2.2 ──
-        private const val PHI_FLEXURE = 0.9       // Table 21.2.2: tension-controlled, eps_t >= 0.005 (p.169)
-        private const val PHI_SHEAR = 0.75        // Table 21.2.1 (b): shear (p.169)
-        private const val PHI_COMPRESSION = 0.65  // Table 21.2.2: compression-controlled, tied ("Other") (p.169)
+        private const val PHI_FLEXURE = 0.9       // Table 21.2.2: tension-controlled, eps_t >= 0.005
+        private const val PHI_SHEAR = 0.75        // Table 21.2.1 (b): shear
+        private const val PHI_COMPRESSION = 0.65  // Table 21.2.2: compression-controlled, tied ("Other")
 
         // ── SBC 304 معاملات الخرسانة ──
         private const val LAMBDA = 1.0            // عامل الوزن للخرسانة العادية

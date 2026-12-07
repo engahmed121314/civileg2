@@ -171,7 +171,7 @@ class ECPColumn : ColumnDesign {
 
         // اختيار قطر حديد مناسب (12, 16, 20, 22, 25 مم)
         val availableBars = listOf(12.0, 16.0, 20.0, 22.0, 25.0)
-        // El-Leithy Design of Short Columns p.5 (the design reference): bars even in number, symmetric, at least 70 mm between
+        // Design rule: bars even in number, symmetric, at least 70 mm between
         // consecutive bars, on the outer perimeter only. Pick the smallest diameter whose even bar count fits on the perimeter.
         // ECP 203-2025 6-4-7 (و): not fewer than six longitudinal bars in a circular section;
         // 6-4-7 (ج): a bar in every corner of a rectangular section (four).
