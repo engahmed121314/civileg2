@@ -39,10 +39,11 @@ class ECPSeismic(
      */
     private val storeys: Int? = null,
     /**
-     * Whether the frame meets the limited-ductility detailing of ECP 203-2025 clause 2-8-6-2. Where it does
-     * not, clause 2-8-6-1 requires the seismic loads to be computed with 85% of the R value for
-     * limited-ductility frames from ECP 201. false is the conservative default: the reduction applies unless
-     * the detailing is confirmed.
+     * Whether the frame meets the limited-ductility detailing of ECP 203-2025 clause 6-8-2-2. Where it does
+     * not, clause 6-8-2-1 requires the seismic loads to be computed with 85% of the R value for
+     * limited-ductility frames from ECP 201, provided the structure is analysed, designed and detailed to
+     * chapters 3, 4, 6 and 7 for columns and beams. false is the conservative default: the reduction applies
+     * unless the detailing is confirmed.
      */
     private val meetsLimitedDuctilityDetailing: Boolean = false
 ) : SeismicDesign {
@@ -116,15 +117,15 @@ class ECPSeismic(
         // T1 = Ct × H^0.75 — المذكرة (Ct حسب النظام الإنشائي الممرر من الشاشة)
         val period = ct * h.pow(0.75)
 
-        // ECP 203-2025 clause 2-8-6-1: where the limited-ductility detailing of 2-8-6-2 is not met, the
+        // ECP 203-2025 clause 6-8-2-1: where the limited-ductility detailing of 6-8-2-2 is not met, the
         // seismic loads are computed with 85% of the R value for limited-ductility frames from ECP 201.
         val rDesign = if (meetsLimitedDuctilityDetailing) responseModificationFactor else 0.85 * responseModificationFactor
         if (!meetsLimitedDuctilityDetailing) {
             governing += Warn(
                 "خُفِّض معامل التصرف R إلى 85% من القيمة المدخلة (${"%.2f".format(responseModificationFactor)} -> " +
-                    "${"%.2f".format(rDesign)}): لم يُثبت تحقق اشتراطات المطاوعة المحدودة بالبند 2-8-6-2 من الكود المصري 203-2025",
+                    "${"%.2f".format(rDesign)}): لم تُثبت اشتراطات المطاوعة المحدودة بالبند 6-8-2-2 من الكود المصري 203-2025، ويشترط البند 6-8-2-1 للسماح بهذا التخفيض أن يكون المنشأ محللاً ومصمماً ومفصلاً وفق الأبواب الثالث والرابع والسادس والسابع (الأعمدة والكمرات)",
                 "R reduced to 85% of the typed value (${"%.2f".format(responseModificationFactor)} -> " +
-                    "${"%.2f".format(rDesign)}): the limited-ductility detailing of ECP 203-2025 clause 2-8-6-2 is not confirmed"
+                    "${"%.2f".format(rDesign)}): the limited-ductility detailing of ECP 203-2025 clause 6-8-2-2 is not confirmed; clause 6-8-2-1 allows this reduction only where the structure is analysed, designed and detailed to chapters 3, 4, 6 and 7 for columns and beams"
             )
         }
 

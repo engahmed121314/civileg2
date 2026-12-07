@@ -395,7 +395,7 @@ object BbsGenerator {
      * inclined flight with a vertical hook at each end, the distribution bar is straight across the flight
      * width, the top and landing bars are hooked, the step bar follows the riser and the tread, and the cage
      * is a closed stirrup. Hooks and bends are cut by [com.civileg.app.utils.ElementDxfDrawings.Detailing]
-     * (SBC 304-CR-2018 Tables 25.3.1.2 and 25.3.2), the same rules the sheet prints under each shape.
+     * (SBC 304-CR-2018 Tables 25.3.1 and 25.3.2), the same rules the sheet prints under each shape.
      */
     fun generateStairBbs(
         mark: String,

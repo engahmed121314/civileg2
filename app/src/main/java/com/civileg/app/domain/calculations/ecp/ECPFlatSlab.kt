@@ -144,6 +144,13 @@ class ECPFlatSlab : FlatSlabDesign {
         if (input.lx <= input.columnWidth || input.ly <= input.columnDepth) {
             return FlatSlabResult(
                 isSafe = false, utilizationRatio = 2.0,
+                // The geometry gate: nothing was compared to a limit, so the 2.0 is not a calculation. The check name
+                // repeats the words the warning below already prints on this page.
+                utilizationIsFailureMarker = true,
+                utilizationMarkerCheck = fsT("بحور غير صالحة: عرض العمود أكبر من البحر", "Invalid spans — column wider than span"),
+                utilizationBasis = fsT(
+                    "لم يُجرَ أي حساب: بوابة هندسية (عرض العمود ≥ البحر) رفضت المدخلات",
+                    "nothing was computed: the panel geometry gate (column as wide as the span) rejected the input"),
                 totalDeadLoad = 0.0, totalFactoredLoad = 0.0,
                 panelMomentX = 0.0, panelMomentY = 0.0,
                 columnStripMomentPos = 0.0, columnStripMomentNeg = 0.0,
@@ -460,6 +467,14 @@ class ECPFlatSlab : FlatSlabDesign {
             "minimum thickness (Table 6-3)" to (if (minThk > 0) minThk / input.slabThickness else 0.0)
         ).maxByOrNull { it.second } ?: ("none" to 0.0)
         val maxUtil = governingUtil.second
+        // A punching placeholder that governs the max must not travel up as a number: the result says n/a and names the
+        // check, and the largest real ratio rides along so a genuine overload still reads as its percentage.
+        val assessedMaxUtil = listOf(
+            flexUtil,
+            defl.total / defl.limitTotal,
+            if (minThk > 0) minThk / input.slabThickness else 0.0
+        ).maxOrNull() ?: 0.0
+        val punchMarkerGoverns = punchingResult.utilizationIsFailureMarker && governingUtil.first == "punching shear"
         // Failures that do not depend on the empirical method (punching, minimum thickness) are always known failures.
         // Strip moments, flexure and deflection are only meaningful when the empirical method applies.
         val knownFail = !punchingResult.isSafe || !outerOk || !minThkOk || (applicable && (!flexureOk || !deflOk))
@@ -498,6 +513,9 @@ class ECPFlatSlab : FlatSlabDesign {
             isSafe = overallSafe,
             utilizationRatio = maxUtil,
             utilizationBasis = utilizationBasis,
+            utilizationIsFailureMarker = punchMarkerGoverns,
+            utilizationMeasuredRatio = if (punchMarkerGoverns) assessedMaxUtil.takeIf { it.isFinite() && it > 0.0 } else null,
+            utilizationMarkerCheck = if (punchMarkerGoverns) punchingResult.utilizationMarkerCheck else null,
             totalDeadLoad = totalDeadLoad,
             totalFactoredLoad = wu,
             panelMomentX = m0X,
@@ -790,14 +808,23 @@ class ECPFlatSlab : FlatSlabDesign {
         val vc = qcup * bo * d / 1000.0
         val qu = vu * 1000.0 / (bo * d)                                   // Eq 4-44 (vu includes beta)
         val util = if (vc > 0) vu / vc else 2.0
+        // vc = 0 means no concrete capacity was formed for this section, so the 2.0 above is a placeholder, not a
+        // ratio. The guard cannot fire with the inputs this engine accepts, and it is marked anyway.
+        val vcNotFormed = vc <= 0.0
+        val vcNotFormedCheck = if (vcNotFormed) fsT(
+            "قص الثقب: تعذّر تكوين مقاومة الخرسانة vc لهذا المقطع، فلا توجد نسبة (ECP 203-2025 Eq 4-46)",
+            "punching shear: the concrete capacity vc could not be formed for this section, so there is no ratio (ECP 203-2025 Eq 4-46)"
+        ) else null
         if (qu <= qcup) {
-            return PunchingShearResult(vu, vc, bo, d, true, util, false, 0.0, 0.0, 0, 0.0)
+            return PunchingShearResult(vu, vc, bo, d, true, util, false, 0.0, 0.0, 0, 0.0,
+                utilizationIsFailureMarker = vcNotFormed, utilizationMarkerCheck = vcNotFormedCheck)
         }
         // Reinforced section, Eq 4-47. Needs h >= 250 mm.
         val qMax = 0.45 * rootF                                           // Eq 4-47-c
         val qConc = 0.12 * lambdaS * rootF
         if (h < 250.0 || qu > qMax) {
-            return PunchingShearResult(vu, vc, bo, d, false, util, true, 0.0, 0.0, 0, 0.0)
+            return PunchingShearResult(vu, vc, bo, d, false, util, true, 0.0, 0.0, 0, 0.0,
+                utilizationIsFailureMarker = vcNotFormed, utilizationMarkerCheck = vcNotFormedCheck)
         }
         val s = floor(d / 2.0 / 5.0) * 5.0                                // s <= d/2 (Fig 4-14)
         val fyS = min(fy, STUD_FY_CAP)
@@ -810,7 +837,8 @@ class ECPFlatSlab : FlatSlabDesign {
             val qs = ast * fyS / (s * bo * GAMMA_S)                        // Eq 4-47-b
             if (qs >= qsupReq) { dia = cand; qsupProv = qs; break }
         }
-        if (dia == 0.0) return PunchingShearResult(vu, vc, bo, d, false, util, true, 0.0, 0.0, 0, 0.0)
+        if (dia == 0.0) return PunchingShearResult(vu, vc, bo, d, false, util, true, 0.0, 0.0, 0, 0.0,
+            utilizationIsFailureMarker = vcNotFormed, utilizationMarkerCheck = vcNotFormedCheck)
         // Reinforced zone must reach the perimeter where concrete alone resists: bo_out = vu/(qcup d). The outline
         // is the Fig 4-14 polygon for this column position (see [outerSectionRows]).
         val position = when (panelType) {
@@ -825,7 +853,8 @@ class ECPFlatSlab : FlatSlabDesign {
         val cap = min(qConc + qsupProv, qMax) * bo * d / 1000.0
         return PunchingShearResult(
             vu, vc, bo, d, true, util, true, dia, s, lines, cap,
-            outerBo = outer.boMm, outerVc = outer.qcupOut * outer.boMm * d / 1000.0
+            outerBo = outer.boMm, outerVc = outer.qcupOut * outer.boMm * d / 1000.0,
+            utilizationIsFailureMarker = vcNotFormed, utilizationMarkerCheck = vcNotFormedCheck
         )
     }
 

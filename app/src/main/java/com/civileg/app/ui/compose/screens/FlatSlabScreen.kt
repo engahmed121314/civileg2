@@ -36,6 +36,7 @@ import com.civileg.app.ui.compose.components.*
 import com.civileg.app.ui.compose.components.common.BbsTableCard
 import com.civileg.app.ui.compose.components.common.BoqTableCard
 import com.civileg.app.domain.calculations.utils.BoqEstimator
+import com.civileg.app.domain.calculations.utils.UtilizationDisplay
 import com.civileg.app.domain.calculations.utils.FlatSlabDetailing
 import com.civileg.app.ui.compose.components.common.CalculationStepsCard
 import com.civileg.app.ui.compose.components.drawings.InteractiveDrawingScreen
@@ -415,8 +416,11 @@ item {
                         // The governing utilisation is shown whether or not the verdict is complete: the notice
                         // above says what is not assessed, this card says which check governs and by how much, and
                         // it is the same value and the same basis the report prints.
+                        // The card reads the display rule, not the raw field: a marked result prints n/a and names the
+                        // check that failed or could not be formed, and never the engine's 2.0 as a percentage.
                         SafetyStatusCard(
-                            utilizationRatio = res.utilizationRatio, isSafe = res.isSafe,
+                            utilizationRatio = UtilizationDisplay.displayRatio(res), isSafe = res.isSafe,
+                            markerCheck = UtilizationDisplay.markerCheckName(res),
                             basis = res.utilizationBasis,
                             title = "${stringResource(R.string.home_flat_slab)} — ${panelType.displayName}"
                         )

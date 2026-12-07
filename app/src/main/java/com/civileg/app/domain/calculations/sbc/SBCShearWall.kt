@@ -355,7 +355,9 @@ class SBCShearWall : ShearWallDesign {
      * phi = 0.75 (Table 21.2.1 b); h = wall thickness; Av = both curtains per spacing.
      *  ORDINARY: 11.5.4: Vn = Vc + Vs (11.5.4.4), Vc = 0.17 lambda sqrt(f'c) h d, compression (11.5.4.5, Table 11.5.4.6 a),
      *   Vs = Av fyt d / s (11.5.4.8), Vn <= 0.83 sqrt(f'c) h d (11.5.4.3), rho_t >= 0.0025 (11.6.2 b), s <= min(lw/5, 3h, 450) (11.7.3.1).
-     *  SPECIAL/COUPLED: 18.10.4.1: Vn = Acv (alpha_c lambda sqrt(f'c) + rho_t fyt) <= 0.66 Acv sqrt(f'c) (18.10.4.4),
+     *  SPECIAL/COUPLED: 18.10.4.1: Vn = Acv (alpha_c lambda sqrt(f'c) + rho_t fyt) <= 0.66 Acv sqrt(f'c) (18.10.4.4;
+     *   the wall is taken as one of a group of vertical segments sharing a common lateral force, so the group cap
+     *   governs and the per-segment 0.83 Acw cap of the same clause is not applied),
      *   alpha_c = 0.25 (hw/lw <= 1.5), 0.17 (>= 2), linear between. phi is 0.75 or 0.60 (21.2.4.1, needs the shear at Mn,
      *   which flexure not assessed): FAIL only if it fails with 0.75, otherwise the row is not assessed.
      */
@@ -401,7 +403,8 @@ class SBCShearWall : ShearWallDesign {
         val ref = if (ordinary) "SBC 304-CR-18 11.5.4" else "SBC 304-CR-18 18.10.4"
         val note = String.format(
             "Wall shear, %s: d = 0.8 lw = %.0f mm, Vn = %.1f kN (cap %.1f kN), phi*Vn(0.75) = %.1f kN vs Vu = %.1f kN. Entered strength used as f'c, lambda = 1.",
-            ref, d, vn, capVn, phiVn, vu)
+            ref, d, vn, capVn, phiVn, vu) +
+            (if (ordinary) "" else " The wall is taken as one of a group of vertical segments sharing a common lateral force, so the group cap 0.66 Acv governs (18.10.4.4); the per-segment cap 0.83 Acw of the same clause is not applied.")
         val fails = vu > phiVn + 1e-9
         return if (ordinary) {
             SbcShear(rebar, ShearWallSafetyCheck("Wall shear Vu <= phi Vn ($label 11.5.4)", vu, phiVn, "kN", !fails), note, null)
@@ -552,18 +555,30 @@ class SBCShearWall : ShearWallDesign {
         val minAsvPerS = RHO_H_MIN * bw
         val designAsvPerS = max(VsRequired * 1000.0 / (PHI_SHEAR * fyvDesign * d).coerceAtLeast(1.0), minAsvPerS)
 
-        var selDia = 10.0
-        var selSpacing = 200.0
         val maxSpacing = minOf(Lw / 5.0, 3 * bw, 450.0)
+        val minSpacing = 75.0  // buildability floor, not an achieved spacing
 
+        // A diameter provides designAsvPerS at asBar / designAsvPerS mm. When that is below the floor the
+        // bar cannot provide the ratio at a spacing anyone can build, so the loop moves to the next
+        // diameter. Coercing the required spacing up to the floor and then accepting the bar reported the
+        // floor as the spacing while under-providing the minimum this function had just computed.
+        var selDia = SMALL_BAR_DIAMETERS.last()
+        var selSpacing = minSpacing
+        var met = false
         for (dia in SMALL_BAR_DIAMETERS) {
-            val asBar = PI * dia * dia / 4
-            val spacing = (asBar / designAsvPerS).coerceIn(75.0, maxSpacing)
-            if (spacing >= 75.0 && spacing <= maxSpacing) {
-                selDia = dia; selSpacing = spacing; break
-            }
+            val required = PI * dia * dia / 4 / designAsvPerS
+            if (required < minSpacing) continue
+            selDia = dia
+            selSpacing = minOf(required, maxSpacing)
+            met = true
+            break
         }
-        selSpacing = selSpacing.coerceAtMost(maxSpacing)
+        // No diameter meets the ratio at the floor: the largest bar at the floor is the most steel a
+        // buildable wall takes, and Vs below reports what that steel provides, not what the section needs.
+        if (!met) {
+            selDia = SMALL_BAR_DIAMETERS.last()
+            selSpacing = minSpacing
+        }
 
         val asProvided = PI * selDia * selDia / 4 / selSpacing
         val Vs = asProvided * fyvDesign * d / 1000.0  // kN (nominal)

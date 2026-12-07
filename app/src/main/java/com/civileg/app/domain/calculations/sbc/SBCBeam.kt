@@ -169,7 +169,7 @@ class SBCBeam : BeamDesign {
 
         if (astRequired < minSteel) {
             astRequired = minSteel
-            codeNotes.add("SBC 304 §9.6.1: التسليح الأدنى مطبق — ρ_min = max(0.25√f'c/fy, 1.4/fy)")
+            codeNotes.add("SBC 304 §9.6.1.2: التسليح الأدنى مطبق — ρ_min = max(0.25√f'c/fy, 1.4/fy)")
         }
 
         // ── اختيار الأسياخ (مقاسات السوق السعودي) ──
@@ -410,6 +410,12 @@ class SBCBeam : BeamDesign {
             // و150 mm. التطبيق يستخدم 100 mm مكان الـ150 (أشد)، ويطبّق حد 6db كلما وصل قطر السيخ.
             // من ينادي هذه الدالة بلا قطر لا يُخمَّن له الحد، فيبقى d/4 مع السقف بدل رقم مخترع.
             val seismicMaxSpacing = hoopSpacingLimit(effectiveDepth, smallestFlexuralBarDiaMm)
+            if (smallestFlexuralBarDiaMm <= 0.0) {
+                // The BeamDesign interface carries no flexural bar diameter, so 18.6.4.4(b) cannot be evaluated on
+                // that path. The limit above is the least of d/4 and the app's 100 mm cap, and this says so on the
+                // note rather than leaving a reader to assume the 6db term was applied.
+                codeNotes.add("SBC 304-CR-18 18.6.4.4(b): the 6db term was not applied to this run - no flexural bar diameter reached the shear design, so the hoop limit is the least of d/4 and the app's 100 mm cap")
+            }
             if (stirrupSpacing > seismicMaxSpacing) {
                 stirrupSpacing = seismicMaxSpacing
                 warnings.add("SBC 304-CR-18 18.6.4.4: تباعد الكانات خُفِّض لـ ${String.format("%.0f", seismicMaxSpacing)}mm (زلزالي)")
@@ -683,6 +689,7 @@ class SBCBeam : BeamDesign {
             val fsPr = if (neutralAxisDepth > 0) (200000.0 * 0.003 * (neutralAxisDepth - dPr) / neutralAxisDepth).coerceIn(0.0, fy) else 0.0
             if ((AsPrime > 0 || compForcePerArea <= 0) && fsPr < fy / 2.0) {
                 notes.add("Section too small, not a design: compression steel stress ${"%.0f".format(fsPr)} MPa is under half of ${"%.0f".format(fy)} MPa at c = ${"%.0f".format(neutralAxisDepth)} mm (d' = ${"%.0f".format(dPr)} mm). Make the section deeper or d' smaller.")
+                notes.add("Utilization shown is Mu against the capacity of the section without compression steel: ${"%.2f".format(designMoment)} / ${"%.2f".format(PHI_FLEXURE * RnBal * b * d * d / 1e6)} kN.m")
                 return DoublyReinforcedResult(
                     needsCompressionSteel = true,
                     balancedMoment = PHI_FLEXURE * RnBal * b * d * d / 1e6,
@@ -694,7 +701,7 @@ class SBCBeam : BeamDesign {
                     leverArm = d,
                     neutralAxisDepth = neutralAxisDepth,
                     isSafe = false,
-                    utilizationRatio = 2.0,
+                    utilizationRatio = designMoment / (PHI_FLEXURE * RnBal * b * d * d / 1e6),
                     codeNotes = notes.joinToString("\n")
                 )
             }

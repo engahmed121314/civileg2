@@ -1226,6 +1226,7 @@
     <string name="beam_result_not_acceptance">This result is not approved for construction. Complete the case data and the checks below.</string>
     <string name="warnings">Warnings</string>
     <string name="result_inconsistent">Result is inconsistent</string>
+    <string name="result_unvalidated">No consistency check ran</string>
     <string name="code_notes">Code Notes</string>
     <string name="beam_bottom_reinforcement">Bottom Reinforcement</string>
     <string name="beam_top_reinforcement">Top Reinforcement</string>
@@ -2588,8 +2589,8 @@
     <string name="seismic_drift_unverified">Preliminary estimate only. The drift value comes from an equivalent single-degree-of-freedom approximation and the limit is an unverified reference, not a code drift check. No pass or fail is stated.</string>
     <string name="seismic_drift_above_reference">The estimate is above this reference. A full structural analysis is needed.</string>
     <string name="seismic_ecp_ct">Ct (structural system, ECP 201)</string>
-    <string name="seismic_ecp_detailing_met">The frame meets the limited-ductility detailing of clause 2-8-6-2</string>
-    <string name="seismic_ecp_detailing_rule">When that detailing is not confirmed, R is taken as 85% of the value entered here and the spectrum and base shear are computed with it (clause 2-8-6-1).</string>
+    <string name="seismic_ecp_detailing_met">The frame meets the limited-ductility detailing of clause 6-8-2-2</string>
+    <string name="seismic_ecp_detailing_rule">When that detailing is not confirmed, R is taken as 85% of the value entered here and the spectrum and base shear are computed with it (clause 6-8-2-1), which allows the reduction only where the structure is analysed, designed and detailed to chapters 3, 4, 6 and 7.</string>
     <string name="seismic_sbc_ss">Ss (g)</string>
     <string name="seismic_sbc_s1">S1 (g)</string>
     <string name="seismic_sbc_tl">TL (s)</string>
@@ -2634,7 +2635,7 @@
     <string name="column_assumptions_title">Inclined column assumptions</string>
     <string name="column_assumption_1">The code has no clause for an inclined column. Chapter 6 covers the vertical column (6-4-4, 6-4-5, 6-4-5-1) and never mentions an inclined axis. Everything below this line is a reading, not the code\'s text.</string>
     <string name="column_assumption_2">The section is designed for the axial force N and the moment M by the vertical-column clauses of chapter 6, applied to the forces on a section perpendicular to the member axis. Assumption: applying the vertical-column clauses to an inclined member.</string>
-    <string name="column_assumption_3">The shear on the section is the horizontal force at the top times cos(theta), plus N times sin(theta) from the vertical load, combined into one force before q_u is formed. Assumption: combining the two components into one force; 4-2-4-1-1 defines the shear force as the largest shear at the section and does not address two components. A shear taken from the frame analysis is already perpendicular to the member axis and no component is added to it.</string>
+    <string name="column_assumption_3">The shear on the section is the horizontal force at the top times cos(theta), plus N times sin(theta) from the vertical load, combined into one force before q_u is formed. Assumption: combining the two components into one force; 4-2-2-1-1 defines the shear force as the largest shear at the section and does not address two components. A shear taken from the frame analysis is already perpendicular to the member axis and no component is added to it.</string>
     <string name="column_assumption_4">The effective length He is taken along the member axis. Assumption: 6-4-5-1 defines Ho as the clear height between the restraining members of a vertical column and is silent on an inclined axis, so Ho here is the axis length, not the vertical clear height.</string>
     <string name="column_assumption_5">Slenderness is evaluated in the direction of the lean. He in the second direction is not established by the code or by any source found, so it is not assumed equal to the first.</string>
     <string name="column_assumption_6">Lap splices are not permitted in an inclined column: full-length bars. The project requirement, not a code clause.</string>
@@ -2642,17 +2643,17 @@
     <string name="column_inclination_row">Inclination from vertical</string>
     <string name="column_axis_length_row">Member length along the axis</string>
     <string name="column_shear_on_axis_row">Shear from the vertical load</string>
-    <string name="column_shear_not_designed">NOT DESIGNED: the stirrups shown below do not come from this shear. ECP 203/2025 4-2-4 governs shear at the ultimate limit state, with the axial compression factor δc of Eq [4-31].</string>
+    <string name="column_shear_not_designed">NOT DESIGNED: the stirrups shown below do not come from this shear. ECP 203/2025 4-2-2-1 governs shear at the ultimate limit state, with the axial compression factor δc of Eq [4-31].</string>
     <string name="column_stirrups_not_shear_designed">Stirrups - from the column rules, not from the shear above</string>
     <string name="column_shear_q_u">q_u = Q_u/(b\u00b7d) [4-24]</string>
     <string name="column_shear_q_cu">q_cu, concrete with the axial factor [4-30, 4-31]</string>
     <string name="column_shear_q_su">q_su, taken by reinforcement [4-33]</string>
     <string name="column_shear_ast_s">Required A_st/s [4-34, 4-40]</string>
     <string name="column_shear_verdict">Shear verdict</string>
-    <string name="column_shear_verdict_concrete">Concrete alone carries it; minimum ties of 4-2-4-1-6</string>
+    <string name="column_shear_verdict_concrete">Concrete alone carries it; minimum ties of 4-2-2-1-6</string>
     <string name="column_shear_verdict_reinforcement">Shear reinforcement required</string>
     <string name="column_shear_verdict_inadequate">Section inadequate for this shear [4-27]</string>
-    <string name="column_shear_design_basis">ECP 203/2025 4-2-4 as written: q_u [4-24], q_umax [4-27], q_cu [4-30] raised by the axial factor \u03b4c of [4-31], q_su [4-33], A_st/s [4-34], \u03bc_min [4-40]. 4-2-4 is written for beams, and the two components of the section shear are combined on the section because the code is silent on an inclined column, not because it says so.</string>
+    <string name="column_shear_design_basis">ECP 203/2025 4-2-2-1 as written: q_u [4-24], q_umax [4-27], q_cu [4-30] raised by the axial factor \u03b4c of [4-31], q_su [4-33], A_st/s [4-34], \u03bc_min [4-40]. 4-2-2-1 is written for beams, and the two components of the section shear are combined on the section because the code is silent on an inclined column, not because it says so.</string>
     <string name="column_detailing_l0">Critical length L0 at each end [6-8-1-3 (و)]</string>
     <string name="column_detailing_l0_basis">L0 governed by</string>
     <string name="column_detailing_basis_ho_six">Ho/6 = %1$s mm</string>
@@ -2826,8 +2827,8 @@
     <string name="chk_st_waist_a10" formatted="false">Waist >= a/10 (Eq. 6-6a cantilever slab minimum, analogy)</string>
     <string name="chk_st_defl" formatted="false">Deflection (Table 4-10 Ln/t limit)</string>
     <string name="chk_st_comfort" formatted="false">2R + G (Comfort)</string>
-    <string name="chk_st_riser" formatted="false">Riser ≤ 180mm</string>
-    <string name="chk_st_going" formatted="false">Going ≥ 250mm</string>
+    <string name="chk_st_riser" formatted="false">Riser limit</string>
+    <string name="chk_st_going" formatted="false">Going limit</string>
     <string name="chk_st_flag_prefix" formatted="false">Assumption/model flag:</string>
     <string name="st_safety_checks" formatted="false">Safety checks</string>
     <string name="bx_net_flight" formatted="false">Net flight steel only</string>
@@ -3313,13 +3314,13 @@
     <string name="beam_bent_bars_format">%1$d × Ø%2$d at %3$d°</string>
     <string name="beam_bent_crossing_format">Crosses mid-depth %1$s mm from the support axis</string>
     <string name="beam_bent_shear_label">Shear carried by the bent bars (each support)</string>
+    <string name="beam_bent_shear_label_fixed">Shear carried by the bent bars (fixed end)</string>
     <string name="beam_bent_shear_format">%1$.1f kN</string>
     <string name="beam_bent_cap_note">The code ceiling on bent-bar shear governs this value.</string>
     <string name="beam_bent_anchorage_label">Anchorage still needed past the support axis</string>
     <string name="beam_bent_anchorage_format">%1$d mm</string>
     <string name="beam_bent_stirrups_note">Stirrups are not reduced for the bent bars. The 45° angle is a choice made by this app; the code allows 30° or more.</string>
     <string name="beam_bent_none">No bar is bent: under the code rules no bottom bar is free to bend (one third and at least two stay straight, the bars left must carry the moment, spacing not above d).</string>
-    <string name="beam_bent_not_applicable">Bent-up bars are placed for a simply supported beam under uniform load only.</string>
     <string name="column_view_all">All</string>
     <string name="column_view_side">Side view</string>
     <string name="column_view_section">Section</string>
@@ -3711,6 +3712,14 @@
     <string name="frame_slender_bracing_label">Braced or unbraced (whole frame)</string>
     <string name="frame_slender_braced">Braced</string>
     <string name="frame_slender_unbraced">Unbraced</string>
+    <string name="frame_slender_bracing_minor_label">Out-of-plane direction: braced or unbraced (perpendicular to the frame)</string>
+    <string name="frame_slender_bracing_minor_note">A plane frame designs the in-plane axis. The other direction is declared here and checked against the same two tables; where it is not evaluated, or is above the limit, the column carries no verdict.</string>
+    <string name="frame_slender_out_of_plane_he_label">Out-of-plane He (mm)</string>
+    <string name="frame_slender_out_not_entered">Out of plane: not evaluated - enter the effective length for this direction</string>
+    <string name="frame_slender_out_of_plane_fmt">Out of plane: He = %1$.0f mm, b = %2$.0f mm, lambda_b = %3$.1f (short limit %4$.0f, Table 6-7; maximum %5$.0f, Table 6-8)</string>
+    <string name="frame_slender_out_short">Out-of-plane direction: short column</string>
+    <string name="frame_slender_out_slender">Out-of-plane direction: slender, so the added moment of Eq 6-36, 6-37 applies about the minor axis; this page designs the in-plane axis only</string>
+    <string name="frame_slender_out_not_permitted">Out-of-plane direction: not permitted, lambda_b is above the maximum of Table 6-8</string>
     <string name="frame_slender_bracing_note">This is an input: the code test (Eq. 6-31a, 6-31b) needs the stiffness of the bracing walls and the number of storeys, which this page does not model. Unbraced gives the larger effective length.</string>
     <string name="frame_slender_assumptions">Ho is the clear length of the column (6-4-5-1): the length along its axis between the faces of the members that restrain it at each end. The model places nodes on member centrelines, so a beam of depth h deducts h/2 measured perpendicular to the beam and projected along the column axis. The face is taken square to the axis; a horizontal soffit makes it an ellipse and the clear length is slightly shorter. alpha is the column to beam stiffness ratio at each end (Eq. 6-35: column Ec Ic / Ho over beam Ec Ib / Lb, gross sections), kept between 1 and 10, with a pinned support at 10 and a fixed support at 1; that range is our reading of the clause. A beam released at the joint counts as zero and a pinned far end is not halved: these are the app\'s rules, not the code\'s. Tables 6-10a and 6-10b are an alternative the page does not use. Buckling in the frame plane only. The added moment and the relief of Tables 6-9a, 6-9b are not part of this card.</string>
     <string name="frame_slender_member_fmt">Column %1$d</string>
@@ -3786,4 +3795,18 @@
     <string name="boqws_clear">Clear</string>
     <string name="boqws_saved">Saved estimates</string>
     <string name="boqws_saved_hint">Open a saved estimate or start a new one</string>
+    <!-- Beam page: collapsed notes card and the result rows that were hardcoded English -->
+    <string name="beam_notes_title">Notes</string>
+    <string name="beam_notes_none">No unresolved items</string>
+    <string name="beam_notes_unresolved">%1$d unresolved item(s)</string>
+    <string name="beam_notes_preliminary">Preliminary result</string>
+    <string name="beam_notes_show">Show notes</string>
+    <string name="beam_notes_hide">Hide notes</string>
+    <string name="beam_moment_capacity">Moment capacity</string>
+    <string name="beam_shear_capacity">Shear capacity</string>
+    <string name="beam_deflection">Deflection</string>
+    <string name="beam_allowable_deflection">Allowable deflection</string>
+    <string name="beam_steel_weight">Steel weight</string>
+    <string name="beam_stirrup_legs">Stirrup legs</string>
+    <string name="beam_stirrup_branches">%1$d branches</string>
 </resources>

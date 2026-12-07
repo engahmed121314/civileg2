@@ -2,7 +2,7 @@ package com.civileg.app.domain.calculations.base
 
 /** End-support/continuity condition of a one-way slab or beam span, as used by
  * deemed-to-satisfy deflection span/depth tables:
- * ECP 203-2020 Table 4-10 and SBC 304-CR-2018 Table 9.3.1.1.
+ * ECP 203-2025 Table 4-10 and SBC 304-CR-2018 Table 9.3.1.1.
  * UNSPECIFIED means the caller did not state the support system: the deemed
  * check MUST NOT run (no case is presumed; a simply-supported assumption is
  * NOT conservative against a cantilever, whose limit is far stricter). */
@@ -12,7 +12,7 @@ enum class SlabSupportCondition {
 
 /** User-declared applicability of the deemed-to-satisfy tables with respect to
  * loading and supported elements:
- * ECP 203-2020 Table 4-10 notes ج/د exclude members carrying elements that
+ * ECP 203-2025 Table 4-10 notes ج/د exclude members carrying elements that
  * could be damaged by deflection, spans > 6 m (cantilevers > 2 m), heavy or
  * irregular loads and unusual buildings; SBC 304-CR-2018 §9.3.1.1 excludes
  * members supporting/attached to construction likely to be damaged by large
@@ -32,10 +32,25 @@ data class DeemedToSatisfy(val assessed: Boolean, val safe: Boolean, val summary
     val evaluated: Boolean get() = assessed || computed
 }
 
-/** Code-grounded deemed-to-satisfy deflection limits for one-way ribbed (hordi) slabs.
+/**
+ * Code-grounded deemed-to-satisfy deflection limits for one-way ribbed (hordi) slabs.
+ *
+ * Citations, and one that is deliberately absent. Table 4-10 sits on printed page 4-65 of ECP 203-2025,
+ * read from the page image: rows solid 25/28/31/10, ribbed and hidden beams 20/23/24/8, stiff beams
+ * 12/14/16/5, notes ب to هـ, Eq 4-81 for fy above 420. The deemed-to-satisfy route itself is 4-3-1-2.
+ *
+ * This file used to cite "§4-4-9" for the detailed deflection calculation. That number is not on printed
+ * 4-65 or 4-66, and 4-66 carries 4-3-1-1-2 and then opens the cracking section, so the deflection section
+ * ends before it. The clause for the detailed method is therefore not cited anywhere in this file: an
+ * unknown citation is stated as unknown rather than filled with a number nobody has seen.
+ *
+ * The edition is ECP 203-2025: the running header of the chapter-4 pages reads ٢٠٢٥ and the footer reads
+ * ECP 203/2025. This file said 2020 in three places, which no page of the book supports.
+ *
  * Values are used verbatim from the cited tables; no formula is inferred.
  * The check runs ONLY on an explicitly selected support condition AND an
- * explicit ordinary-loading/no-sensitive-elements declaration. */
+ * explicit ordinary-loading/no-sensitive-elements declaration.
+ */
 object HordiDeemedToSatisfy {
 
     fun label(cond: SlabSupportCondition): String = when (cond) {
@@ -56,7 +71,7 @@ object HordiDeemedToSatisfy {
         else -> null
     }
 
-    /** ECP 203-2020 Table 4-10:
+    /** ECP 203-2025 Table 4-10:
      * clear-span to TOTAL depth Ln/t for ribbed slabs (البلاطات ذات الأعصاب),
      * valid for spans <= 6 m (cantilevers <= 2 m) and ordinary buildings/loads;
      * base steel fy = 420, other grades (fy <= 500) divide the table by Eq. 4-81: 0.40 + fy/700 (note b).
@@ -76,7 +91,7 @@ object HordiDeemedToSatisfy {
         val spanCapMm = if (cond == SlabSupportCondition.CANTILEVER) 2000.0 else 6000.0
         if (spanMm > spanCapMm) {
             return DeemedToSatisfy(false, true,
-                "span ${(spanMm / 1000).toInt()} m exceeds Table 4-10 applicability (${(spanCapMm / 1000).toInt()} m) — detailed deflection calculation required (§4-4-9); serviceabilityAssessed=false")
+                "span ${(spanMm / 1000).toInt()} m exceeds Table 4-10 applicability (${(spanCapMm / 1000).toInt()} m) — detailed deflection calculation required; this check does not perform it")
         }
         if (fy > 500.0) {
             // ECP 203-2025 note (b): above fy 500 the table does not apply, deflection must be computed.

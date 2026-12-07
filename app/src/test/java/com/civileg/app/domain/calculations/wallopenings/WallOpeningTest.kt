@@ -268,4 +268,20 @@ class WallOpeningTest {
         assertTrue("steps must mention shear", stepsText.contains("القص"))
         assertTrue("steps must cite the effective-span clause", stepsText.contains("6-3-1-2"))
     }
+
+    // Table 4-1 (printed 4-6): Rmax by steel grade, the ladder runs to the table's 700 ceiling.
+    @Test
+    fun rMaxFollowsThePrintedLadderToSevenHundred() {
+        assertEquals(0.214, ECPWallOpening.rMax(240.0), 1e-12)
+        assertEquals(0.196, ECPWallOpening.rMax(350.0), 1e-12)
+        assertEquals(0.189, ECPWallOpening.rMax(400.0), 1e-12)
+        assertEquals(0.186, ECPWallOpening.rMax(420.0), 1e-12)
+        assertEquals(0.176, ECPWallOpening.rMax(500.0), 1e-12)
+        assertEquals(0.165, ECPWallOpening.rMax(600.0), 1e-12)
+        assertEquals(0.155, ECPWallOpening.rMax(700.0), 1e-12)
+        // A grade between rows takes the next higher grade, whose Rmax is lower: the conservative way.
+        assertEquals(0.176, ECPWallOpening.rMax(480.0), 1e-12)
+        assertEquals(0.165, ECPWallOpening.rMax(550.0), 1e-12)
+        assertEquals(0.155, ECPWallOpening.rMax(800.0), 1e-12)
+    }
 }

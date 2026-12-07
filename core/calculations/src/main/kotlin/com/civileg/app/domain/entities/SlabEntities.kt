@@ -141,7 +141,7 @@ data class SlabDesignResult(
     val minThickness: Double,
     val shearCapacity: Double,
     val isSafe: Boolean,
-    val utilizationRatio: Double,
+    override val utilizationRatio: Double,
     val warnings: List<String> = emptyList(),
     val codeNotes: List<String> = emptyList(),
     /** Machine-readable qualification: false when an input material property
@@ -178,13 +178,13 @@ data class SlabDesignResult(
      * the rib) or a ratio could not be formed. The numeric value is unchanged for existing consumers;
      * displays must show "n/a" for it, not a percentage. Default FALSE: every other result carries a
      * measured ratio. */
-    val utilizationIsFailureMarker: Boolean = false,
+    override val utilizationIsFailureMarker: Boolean = false,
     /** With utilizationIsFailureMarker: the real max(shear, steel-area) ratio when the engine could
      * form one (a genuine overload still reads as its percentage), else null. NULL elsewhere. */
-    val utilizationMeasuredRatio: Double? = null,
+    override val utilizationMeasuredRatio: Double? = null,
     /** With utilizationIsFailureMarker: the failed check by name with its clause or reference, so the
      * n/a display is never anonymous. NULL when no marker or the engine could not name one. */
-    val utilizationMarkerCheck: String? = null,
+    override val utilizationMarkerCheck: String? = null,
     /** Secondary/distribution reinforcement perpendicular to the main steel of a
      * one-way slab, ECP 203-2025 6-2-1-2-3 item 7: not less than
      * 1/5 of the main steel and not fewer than 4 bars/m. 0.0 when not applicable
@@ -203,7 +203,7 @@ data class SlabDesignResult(
      *  its reason by also appearing among the missing-input warnings. NULL on payloads that predate
      *  the field; readers then fall back to the warning list. */
     val failedCheckReasons: List<String>? = null
-) : Parcelable {
+) : Parcelable, UtilizationBearing {
     /** Engineering acceptance: the numeric aggregate AND every qualification
      * dimension. Derived, never stored — it cannot drift from its components
      * and legacy payloads can never carry it. FALSE for all current results

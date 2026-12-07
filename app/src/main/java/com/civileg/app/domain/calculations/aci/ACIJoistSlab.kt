@@ -234,6 +234,10 @@ class ACIJoistSlab : HordiSlabDesign {
             shearCapacity = phiVc,
             isSafe = isSafe,
             utilizationRatio = if (asProvided > 0) astRequired / asProvided else 2.0, // flexure: required over provided area
+            // asProvided = 0 means no bar arrangement fits the rib, so the 2.0 above is a placeholder: there is no
+            // provided area to divide by. The check name is the warning this page already prints for that case.
+            utilizationIsFailureMarker = asProvided <= 0.0,
+            utilizationMarkerCheck = if (asProvided <= 0.0) fitWarnings.firstOrNull() else null,
             warnings = geometryWarnings + coverWarnings + toppingWarnings + fitWarnings + flexureWarnings + shearWarnings + servWarnings,
             codeNotes = listOf(
                 "Effective depth d = h - coverMm - mainBarDiaMm/2 = h - ${(coverMm + mainBarDiaMm / 2.0).toInt()} mm (caller inputs; previously fixed h - 25); linkDiaMm=${linkDiaMm.toInt()} accepted, not used in this effective-depth convention",

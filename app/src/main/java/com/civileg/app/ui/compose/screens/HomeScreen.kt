@@ -431,6 +431,8 @@ private fun HeaderSection(isDark: Boolean) {
                 .fillMaxWidth()
                 .padding(horizontal = 24.dp, vertical = 28.dp)
         ) {
+            // A crash from a previous run, if one is waiting: what died, where, and a way to send it.
+            com.civileg.app.utils.CrashReportCard(modifier = Modifier.padding(bottom = 12.dp))
             // Logo + version badge row
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(

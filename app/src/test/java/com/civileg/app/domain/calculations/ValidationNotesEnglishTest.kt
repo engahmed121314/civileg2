@@ -65,6 +65,32 @@ class ValidationNotesEnglishTest {
     }
 
     @Test
+    fun anUnvalidatedResultIsItsOwnStateAndNotAWarning() {
+        val sentence = Warn(
+            "لم يُجرَ فحص اتساق داخلي لعضو الصلب: فحوص المحرك هي الوحيدة التي جرت.",
+            "No internal consistency check ran for this steel member: the engine's own checks are the only ones that ran."
+        )
+        val report = CalculationValidator.ValidationReport(
+            isConsistent = false,
+            errors = emptyList(),
+            warnings = listOf(sentence),
+            validated = false
+        )
+
+        val notes = ValidationNotes.of(report)
+
+        assertEquals("the state of the result, not a finding about it", listOf(sentence), notes.unvalidated)
+        assertTrue("a warning says something about a result that was checked: ${notes.warnings}", notes.warnings.isEmpty())
+        assertFalse("the card draws it as a contradiction otherwise", notes.inconsistent)
+        assertEquals(
+            "the report prints the sentence, exactly once and unlabelled",
+            listOf(sentence.en),
+            notes.english()
+        )
+        assertFalse("an unvalidated result still has something to say on the page", notes.isEmpty)
+    }
+
+    @Test
     fun aReportThatNeverRanIsNotDrawnAsAContradiction() {
         val unvalidated = CalculationValidator.ValidationReport(
             isConsistent = false,

@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.utils
 
+import com.civileg.app.domain.calculations.sbc.SBCColumn
 import com.civileg.app.utils.LocaleHelper
 import com.civileg.app.utils.SettingsManager
 import com.civileg.app.utils.SteelTables
@@ -68,7 +69,13 @@ class CalculatorEngine @Inject constructor(
             // One end fixed and one end hinged is continuous at one end only, which Table 9.3.1.1
             // gives its own row for. It used to fall into the simply supported row below.
             FIXED_HINGED -> SupportCondition.ONE_END_CONTINUOUS
-            else -> SupportCondition.SIMPLY_SUPPORTED
+            // Fixed at both ends is continuous at both ends, and every deflection table gives that its own
+            // row: ECP 203-2025 Table 4-10 prints 16 for a stiff beam where it prints 12
+            // for a simply supported one, and SBC 304 and ACI 318 Table 9.3.1.1 print the same shape of row.
+            // It used to fall through to the simply supported row below, so a beam the user declared fixed
+            // at both ends was checked as a beam simply supported at both ends.
+            FIXED_FIXED -> SupportCondition.CONTINUOUS
+            HINGED_HINGED, ROLLER_HINGED -> SupportCondition.SIMPLY_SUPPORTED
         }
     }
 
@@ -240,8 +247,8 @@ class CalculatorEngine @Inject constructor(
         /** Horizontal force entered at the top, kN. 0 when none was entered. */
         val horizontalKn: Double = 0.0,
         /**
-         * ECP 203/2025 4-2-4 shear design of the section for the shear the inclination puts on it, or null when it was
-         * not run: a vertical column, a code other than ECP, or a circular section (4-2-4 forms q = Q/(b·d) from a
+         * ECP 203/2025 4-2-2-1 shear design of the section for the shear the inclination puts on it, or null when it was
+         * not run: a vertical column, a code other than ECP, or a circular section (4-2-2-1 forms q = Q/(b·d) from a
          * rectangular b and d and no circular equivalent is derived here). Null means the page prints the shear as
          * reported and not designed; it never means the shear was checked.
          */
@@ -1472,6 +1479,15 @@ class CalculatorEngine @Inject constructor(
             fcu = fcu, fy = fy, width = width, depth = axialDepth,
             reinforcementArea = res.astProvided, loadCombination = LoadCombination.DEAD_LIVE
         )
+        // A capacity that is not above zero cannot give a Pu / phiPn ratio. With fcu, fy, width and depth guarded
+        // positive and the steel area clamped below the gross area this is not reachable, so it refuses with the
+        // cause instead of printing an invented ratio.
+        if (axialAssessed && !(axialCapacity > 0.0)) {
+            throw IllegalArgumentException(
+                "The axial capacity could not be formed from the section and steel given " +
+                    "(fcu, fy, width, depth, steel area), so no axial utilization is reported."
+            )
+        }
 
         // ── Uniaxial moment capacities at the applied axial load ──
         // Computed from a strain-compatibility interaction curve; independent of the
@@ -1536,8 +1552,8 @@ class CalculatorEngine @Inject constructor(
         val concreteVolume = grossArea * memberLengthMm / 1e9
         val cover = com.civileg.app.domain.calculations.column.ColumnCover.mm(domainCode)
 
-        // ── Shear on the section: ECP 203/2025 4-2-4 ──
-        // The inclination puts |Nv sin(theta)| of shear on the section. 4-2-4 is the code's shear clause - chapter 6 has
+        // ── Shear on the section: ECP 203/2025 4-2-2-1 ──
+        // The inclination puts |Nv sin(theta)| of shear on the section. 4-2-2-1 is the code's shear clause - chapter 6 has
         // no column shear clause - and it is written for beams; Eq [4-31]'s axial factor is what reaches a column. The
         // section is taken in the direction that gives the higher stress (the weaker axis), so nothing is assumed about
         // which way the member leans: b is the perpendicular side, d the side along the shear less cover, tie and half a bar.
@@ -1736,11 +1752,13 @@ class CalculatorEngine @Inject constructor(
             maxReinforcementArea = maxReinforcement,
             reinforcementRatio = reinforcementPercent,
             momentCapacity = minOf(mxCapacity, myCapacity),
-            utilizationRatio = if (!axialAssessed) biaxialUtilization else maxOf(biaxialUtilization, if (axialCapacity > 0) puDesign / axialCapacity else 2.0),
+            utilizationRatio = if (!axialAssessed) biaxialUtilization else maxOf(biaxialUtilization, puDesign / axialCapacity),
             isDuctile = isSafe && ratioSafe,
-            // ACI 18.7.5.5 / SBC 304-21: max(6db, 450mm) in seismic zones.
-            confinementLength = if (isSeismic) max(6.0 * res.barDiameter, 450.0)
-                else max(6.0 * res.barDiameter, 300.0),
+            // Seismic: SBC 304-CR-18 18.7.5.1, the greatest of the depth, one-sixth of the clear span and 450 mm.
+            // No other code's value is held, so ACI and ECP leave it at 0.0 (not computed). Nothing reads this field.
+            confinementLength = if (isSeismic) {
+                if (domainCode == DesignCode.SBC) SBCColumn.confinedLengthLo(max(width, depth), memberLengthMm) else 0.0
+            } else max(6.0 * res.barDiameter, 300.0),
             warnings = warnings,
             warningsEn = warningsEn,
             axialAssessed = axialAssessed,
@@ -2179,21 +2197,42 @@ class CalculatorEngine @Inject constructor(
             DesignCode.ACI -> "${code.version} §9"
             DesignCode.SBC -> "${code.version} §9"
         }
-        // Bent-up bars: only a simply supported beam under the uniform load the page itself computed.
-        val bentUp = if (supportType == SupportType.HINGED_HINGED && customMoment == null && customShear == null) {
+        // Bent-up bars: placed against the selected support case's own moment diagram. The diagram is this engine's own
+        // actions for the case, so the bends follow the same statics the reinforcement was designed from: the moment at
+        // the support the bends are measured from (hogging entered negative) and the shear at that support.
+        val bentUp = if (customMoment == null && customShear == null) {
             val nBottom = bottomRes.numberOfBars
             val dBottom = bottomRes.barDiameter
             if (nBottom >= 1 && dBottom > 0.0) {
+                // Which ends of the span take a bend, per case: both for a simply supported or a fixed-fixed span (the
+                // end shear is the same at both), the fixed end only for a propped cantilever (5wL/8 against 3wL/8),
+                // and none for a cantilever. Named rather than caught by an else, so a support type added to the enum
+                // has to be given an answer.
+                val ends = when (supportType) {
+                    SupportType.HINGED_HINGED, SupportType.ROLLER_HINGED ->
+                        com.civileg.app.domain.calculations.beam.BeamBentUpBars.BentEnds.BOTH
+                    SupportType.FIXED_FIXED ->
+                        com.civileg.app.domain.calculations.beam.BeamBentUpBars.BentEnds.BOTH
+                    SupportType.FIXED_HINGED ->
+                        com.civileg.app.domain.calculations.beam.BeamBentUpBars.BentEnds.FIXED_ONLY
+                    SupportType.CANTILEVER ->
+                        com.civileg.app.domain.calculations.beam.BeamBentUpBars.BentEnds.NONE
+                }
                 com.civileg.app.domain.calculations.beam.BeamBentUpBars.design(
                     com.civileg.app.domain.calculations.beam.BeamBentUpBars.Input(
                         code = code, fcu = fcu, fy = fy, b = width, h = height, d = effectiveDepth,
                         cover = cover, stirrupDia = stirrupDia, barDia = dBottom, bottomBars = nBottom,
                         wu = wu, spanM = span,
+                        diagram = com.civileg.app.domain.calculations.beam.BeamBentUpBars.MomentDiagram(
+                            momentAtSupportKnM = -topMoment, shearAtSupportKn = vu, ends = ends
+                        ),
                         developmentLengthMm = beamEngine.calculateDevelopmentLength(dBottom, fy, fcu, BarLocation.TOP, CoatingType.UNCOATED)
                     )
                 )
             } else null
-        } else com.civileg.app.domain.calculations.beam.BeamBentUpBars.notApplicable("Bent-up bars are placed for a simply supported beam under uniform load only.")
+        } else com.civileg.app.domain.calculations.beam.BeamBentUpBars.notApplicable(
+            "A moment or a shear entered by hand replaces the case's own moment diagram, so there is no diagram to place the bends against."
+        )
 
         val steps = listOf(
             CalculationStep(
@@ -3176,7 +3215,7 @@ class CalculatorEngine @Inject constructor(
 
             val concreteVolume = result.inclinedLength * (stairWidthMm / 1000.0) * defaultThickness / 1000.0
             // The schedule is issued: every row's cut geometry is the shape the stair sheet draws in its bar
-            // shapes panel, cut by the same Detailing rules (SBC 304-CR-2018 Tables 25.3.1.2 and 25.3.2).
+            // shapes panel, cut by the same Detailing rules (SBC 304-CR-2018 Tables 25.3.1 and 25.3.2).
             val quantityReview = StairQuantityReviewer.review(
                 stairWidthMm, geometry.runMm, geometry.riseMm,
                 when (code) { DesignCode.ACI -> 38.0; DesignCode.SBC -> 40.0; else -> 25.0 },

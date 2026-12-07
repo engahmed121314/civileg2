@@ -58,14 +58,15 @@ class ECPBeam : BeamDesign {
         // تحويل العزم إلى نيوتن.مم (العزم التصميمي المطلق - بدون قسمة على factor)
         val Mu = designMoment * 1e6
 
-        // ECP 203-2025 Table 2-13: a grade of 420 N/mm2 or more needs fcu >= 30; above 500 it needs 35;
-        // above 600 it needs 40; above 700 the table permits no concrete grade. A pair in the not-permitted
-        // block is refused rather than designed.
+        // ECP 203-2025 Table 2-13: the first row covers a grade of 420 N/mm2 or less and permits fcu 20 to 60,
+        // so the band boundary is inclusive at 420. The not-permitted block starts only above it: above 420 the
+        // grade needs fcu >= 30, above 500 it needs 35, above 600 it needs 40, and above 700 the table permits
+        // no concrete grade. A pair in the not-permitted block is refused rather than designed.
         val minFcuForGrade = when {
             fy > 700.0 -> null
             fy > 600.0 -> 40.0
             fy > 500.0 -> 35.0
-            fy >= 420.0 -> 30.0
+            fy > 420.0 -> 30.0
             else -> 0.0
         }
         require(minFcuForGrade != null) {
@@ -360,9 +361,10 @@ class ECPBeam : BeamDesign {
     // which is neither the formula this function evaluates nor an ECP value.
     private fun getMinReinforcementRatioDynamic(fcu: Double, fy: Double): Double =
         max(muMinEq49(fcu, fy), muMinFloor(fcu, fy))
-    // App rule: as K approaches K_bal, rho is held to ~75% of the balanced ratio.
-    private fun getMaxReinforcementRatioDynamic(fcu: Double, fy: Double): Double =
-        min(muMax(fcu, fy), 0.04)   // Table 4-1 mu_max (Eq 4-5); the 4% ceiling is the app's earlier cap, not verified in the 2025 text
+    // Table 4-1 mu_max (Eq 4-5) is the ceiling the code prints for As/bd (clause 4-2-1-2); the former 4 % app cap was
+    // removed because no 4 % figure appears in the flexure clauses and it only bound above fcu 98 for a 420 grade, so it
+    // never governed a real design.
+    private fun getMaxReinforcementRatioDynamic(fcu: Double, fy: Double): Double = muMax(fcu, fy)
     override fun getMinReinforcementRatio(): Double = 0.0013  // حد أدنى آمن بدون fcu/fy
     override fun getMaxReinforcementRatio(): Double = 0.04   // 4%
     override fun getMinShearReinforcementRatio(): Double = 0.0015  // 0.15%
@@ -558,6 +560,7 @@ class ECPBeam : BeamDesign {
             val fsPr = if (neutralAxisDepth > 0) (E_S * 0.003 * (neutralAxisDepth - dPr) / neutralAxisDepth).coerceIn(0.0, fs) else 0.0
             if (AsPrime > 0 && fsPr < fs / 2.0) {
                 notes.add("Section too small, not a design: compression steel stress ${"%.0f".format(fsPr)} MPa is under half of ${"%.0f".format(fs)} MPa at c = ${"%.0f".format(neutralAxisDepth)} mm (d' = ${"%.0f".format(dPr)} mm). Make the section deeper or d' smaller.")
+                notes.add("Utilization shown is Mu against the capacity of the section without compression steel: ${"%.2f".format(Mu / 1e6)} / ${"%.2f".format(Mu1 / 1e6)} kN.m")
                 return DoublyReinforcedResult(
                     needsCompressionSteel = true,
                     balancedMoment = Mu1 / 1e6,
@@ -569,7 +572,7 @@ class ECPBeam : BeamDesign {
                     leverArm = z1,
                     neutralAxisDepth = neutralAxisDepth,
                     isSafe = false,
-                    utilizationRatio = 2.0,
+                    utilizationRatio = Mu / Mu1,
                     codeNotes = notes.joinToString("\n")
                 )
             }

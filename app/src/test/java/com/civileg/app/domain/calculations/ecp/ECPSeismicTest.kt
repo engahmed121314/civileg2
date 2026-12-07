@@ -20,7 +20,7 @@ class ECPSeismicTest {
     @Before
     fun setup() {
         // The reference example behind the golden vectors is a frame that meets the limited-ductility
-        // detailing of ECP 203-2025 clause 2-8-6-2, so its R stands; the 85% reduction of clause 2-8-6-1
+        // detailing of ECP 203-2025 clause 6-8-2-2, so its R stands; the 85% reduction of clause 6-8-2-1
         // is exercised in Ecp2025ResponseModificationTest.
         seismic = ECPSeismic(meetsLimitedDuctilityDetailing = true)
     }
@@ -330,8 +330,8 @@ class ECPSeismicTest {
         // Hand calc: T1 = 0.075 x 8^0.75 = 0.3568 s < 2TC = 0.60 -> lambda = 0.85
         //   Sd = 0.15 x 1.8 x 0.5 x (0.30/0.3568) = 0.11352 g
         //   Fb = 0.11352 x 0.85 x 10000 = 964.9 kN
-        // The golden example is a frame that meets the limited-ductility detailing of ECP 203 clause 2-8-6-2, so
-        // R stands at the typed 5.0; the 85% reduction of clause 2-8-6-1 applies only where that detailing is not met.
+        // The golden example is a frame that meets the limited-ductility detailing of ECP 203 clause 6-8-2-2, so
+        // R stands at the typed 5.0; the 85% reduction of clause 6-8-2-1 applies only where that detailing is not met.
         val result = ECPSeismic(storeys = 3, meetsLimitedDuctilityDetailing = true).calculateBaseShear(
             10000.0, SeismicZone.ZONE_3, SoilType.D, 1.0, 5.0, 8.0
         )

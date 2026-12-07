@@ -104,6 +104,20 @@ class ACIJoistSlabTest {
         HordiPolicyAssertions.assertIncompleteNotCertified(r, "2 phi 14 selected on the 120 mm rib at Mu 24")
     }
 
+    @Test fun `no bar arrangement means a marked ratio, not a printed 200 percent`() {
+        // Mu = 200 kN.m on a 120 mm rib: As,req is far beyond 3 x phi25, so no arrangement fits and nothing is
+        // provided. The 2.0 the engine keeps for other consumers must not reach the page as a percentage.
+        val r = ribRun(200.0)
+        assertEquals("nothing was provided", 0.0, r.providedReinforcement, 0.0)
+        assertTrue("the placeholder must be marked", r.utilizationIsFailureMarker)
+        assertEquals("the engine value stays untouched", 2.0, r.utilizationRatio, 0.0)
+        assertNull("there is no ratio to print", com.civileg.app.domain.calculations.utils.UtilizationDisplay.displayRatio(r))
+        val named = com.civileg.app.domain.calculations.utils.UtilizationDisplay.markerCheckName(r)
+        assertNotNull("an n/a must never be anonymous", named)
+        assertTrue("the marker repeats the words the page already shows: $named",
+            named != null && r.warnings.contains(named))
+    }
+
     @Test fun `minimum steel governs at low moment`() {
         // Mu = 2 kN.m: As,req = 19.9 mm2, so As,min = 106.8 governs; 1 x phi12 = 113.1.
         val r = ribRun(2.0)
