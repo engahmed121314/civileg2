@@ -701,21 +701,15 @@ class ECPStaircase : StaircaseDesign {
     /**
      * جدول (4-1) — بدون إعادة توزيع العزوم:
      * the ductility cap Rmax by steel grade, with Mumax = Rmax·fcu·b·d²/γc (Eq. 4-4).
-     * Linear interpolation between tabulated grades; clamped at the table ends.
+     * A grade between tabulated rows takes the next HIGHER grade, whose Rmax is the lower one. The printed table has no
+     * note on grades between rows (printed 4-6), so interpolation is not prescribed; a grade above 700 takes the 700 row.
      */
     private fun rMaxNoRedistribution(fy: Double): Double {
         val table = listOf(
             240.0 to 0.214, 350.0 to 0.196, 400.0 to 0.189, 420.0 to 0.186,
             500.0 to 0.176, 600.0 to 0.165, 700.0 to 0.155
         )
-        if (fy <= table.first().first) return table.first().second
-        if (fy >= table.last().first) return table.last().second
-        for (i in 1 until table.size) {
-            val (x1, y1) = table[i - 1]
-            val (x2, y2) = table[i]
-            if (fy <= x2) return y1 + (y2 - y1) * (fy - x1) / (x2 - x1)
-        }
-        return table.last().second
+        return (table.firstOrNull { fy <= it.first } ?: table.last()).second
     }
 
     /**
