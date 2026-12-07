@@ -30,7 +30,7 @@ class SBCAdvancedColumn : ColumnDesign {
         private const val PHI_SPIRAL = 0.75
         private const val SBC_COVER_NORMAL = 40.0       // mm - البيئة العادية
         private const val SBC_COVER_CORROSIVE = 50.0    // mm - المناطق الساحلية (جدة، الدمام)
-        private const val SBC_MIN_DIM_SEISMIC = 300.0   // mm - SBC 21.4.1
+        private const val SBC_MIN_DIM_SEISMIC = 300.0   // mm - SBC 304-CR-18 18.7.2.1(a)
         private const val SBC_MAX_AXIAL_RATIO_SEISMIC = 0.30  // من Ag×fc'
         private const val BETA_1_DEFAULT = 0.85
         private const val EPSILON_CU = 0.003
@@ -329,7 +329,7 @@ class SBCAdvancedColumn : ColumnDesign {
     /**
      * فحص متطلبات العمود في المناطق الزلزالية حسب SBC 304 Section 21
      * - أقل بُعد للعمود: 300mm
-     * - أقصى نسبة حمل محوري: 0.30 × Ag × fc'
+     * - Pu above 0.30 Ag fc' is a detailing trigger (18.7.5.2(f)), not a limit
      * - قيود وصل التراكب في مناطق المفصل اللدن
      *
      * @return قائمة التحذيرات وملاحظات الكود
@@ -345,47 +345,48 @@ class SBCAdvancedColumn : ColumnDesign {
         val codeNotes = mutableListOf<String>()
 
         if (!isSeismicZone) {
-            codeNotes.add("SBC 304 Section 21: لا تنطبق متطلبات الزلازل (ليس في منطقة زلزالية)")
+            codeNotes.add("SBC 304-CR-18 Chapter 18: the seismic column requirements do not apply (not a seismic zone)")
             return SeismicCheckOutput(warnings, codeNotes)
         }
 
-        codeNotes.add("SBC 304 Section 21: متطلبات الأعمدة الزلزالية مُطبقة")
+        codeNotes.add("SBC 304-CR-18 18.7: the special moment frame column requirements are applied")
 
         val Ag = columnType.getGrossArea()
         val minDim = getMinimumDimension(columnType)
 
-        // فح: أقل بُعد للعمود (SBC 21.4.1)
+        // minimum dimension (SBC 304-CR-18 18.7.2.1(a))
         if (minDim < SBC_MIN_DIM_SEISMIC) {
             warnings.add("⚠️ البُعد الأقل للعمود (${String.format("%.0f", minDim)} mm) أقل من الحد الأدنى الزلزالي " +
-                    "(${String.format("%.0f", SBC_MIN_DIM_SEISMIC)} mm) — SBC 21.4.1")
+                    "(${String.format("%.0f", SBC_MIN_DIM_SEISMIC)} mm) — SBC 304-CR-18 18.7.2.1(a)")
         } else {
-            codeNotes.add("SBC 21.4.1: البُعد الأقل = ${String.format("%.0f", minDim)} mm ≥ ${String.format("%.0f", SBC_MIN_DIM_SEISMIC)} mm ✓")
+            codeNotes.add("SBC 304-CR-18 18.7.2.1(a): البُعد الأقل = ${String.format("%.0f", minDim)} mm ≥ ${String.format("%.0f", SBC_MIN_DIM_SEISMIC)} mm ✓")
         }
 
-        // فح: نسبة الحمل المحوري الأقصى (SBC 21.4.1)
-        val maxAxialCapacity = SBC_MAX_AXIAL_RATIO_SEISMIC * Ag * fcPrime / 1000.0 // kN
-        if (axialLoad > maxAxialCapacity) {
-            warnings.add("⚠️ نسبة الحمل المحوري تتجاوز الحد الزلزالي: " +
-                    "Pu = ${String.format("%.0f", axialLoad)} kN > 0.30×Ag×fc' = ${String.format("%.0f", maxAxialCapacity)} kN — SBC 21.4.1")
+        // Pu > 0.3 Ag fc' is not a limit the column fails. In 18.7.5.2(f) and Table 18.7.5.4 it is the point where
+        // every perimeter bar needs hoop or seismic-hook support with hx not over 200 mm (rectilinear hoops) and where
+        // the Table 18.7.5.4 rows that carry Pu apply. The number stays 0.30; only the wording changes.
+        val axialTrigger = SBC_MAX_AXIAL_RATIO_SEISMIC * Ag * fcPrime / 1000.0 // kN
+        if (axialLoad > axialTrigger) {
+            codeNotes.add("SBC 304-CR-18 18.7.5.2(f): Pu = ${String.format("%.0f", axialLoad)} kN is above 0.30 Ag fc' = ${String.format("%.0f", axialTrigger)} kN, " +
+                    "so with rectilinear hoops every longitudinal bar around the core needs support from a hoop corner or a seismic hook and hx is not over 200 mm; this is a detailing requirement, not a limit on Pu")
         } else {
-            val ratio = axialLoad / maxAxialCapacity * 100.0
-            codeNotes.add("SBC 21.4.1: Pu/Ag×fc' = ${String.format("%.1f", ratio)}% ≤ 30% ✓")
+            val ratio = axialLoad / axialTrigger * 100.0
+            codeNotes.add("SBC 304-CR-18 18.7.5.2(f): Pu is ${String.format("%.1f", ratio)}% of the 0.30 Ag fc' detailing trigger; the trigger is not reached")
         }
 
         // فح: نسبة التسليح الدنيا في المناطق الزلزالية
         val minReinforcementRatio = 0.01 // 1% per SBC 21
         val minAst = minReinforcementRatio * Ag
-        codeNotes.add("SBC 21.4.3: نسبة التسليح الدنيا في المناطق الزلزالية = 1% (As ≥ ${String.format("%.0f", minAst)} mm²)")
+        codeNotes.add("SBC 304-CR-18 18.7.4.1: longitudinal steel is at least 0.01 Ag (As >= ${String.format("%.0f", minAst)} mm2)")
 
         // فح: قيود وصل التراكب في مناطق المفصل اللدن
-        codeNotes.add("SBC 21.7.5: يُمنع وصل التراكب في مناطق المفصل اللدن (plastic hinge zone)")
-        codeNotes.add("SBC 21.7.5: يُسمح بالوصل فقط في منتصف الطول بعيداً عن المفصل اللدن")
-
+        codeNotes.add("SBC 304-CR-18 18.7.4.3: lap splices are permitted only within the center half of the member length, as tension lap splices, enclosed by transverse reinforcement per 18.7.5.2 and 18.7.5.3")
+        
         // فح: قيود التسليح العرضي
         if (isSpiral) {
-            codeNotes.add("SBC 21.9.4: تسليح حلزوني في المنطقة الزلزالية — زيادة الحصر")
+            codeNotes.add("SBC 304-CR-18 18.7.5 and Table 18.7.5.4: spiral or circular hoop transverse reinforcement")
         } else {
-            codeNotes.add("SBC 21.6.4: تسليح الكانات في المنطقة الزلزالية — معايير حصر مشددة")
+            codeNotes.add("SBC 304-CR-18 18.7.5 and Table 18.7.5.4: rectilinear hoop transverse reinforcement")
         }
 
         return SeismicCheckOutput(warnings, codeNotes)
@@ -513,7 +514,7 @@ class SBCAdvancedColumn : ColumnDesign {
         }
 
         if (requiredCrossTies > 0) {
-            codeNotes.add("SBC 21.6.4: مطلوب $requiredCrossTies كانات متقاطعة إضافية لضمان حصر كل السيخ")
+            codeNotes.add("SBC 304-CR-18 18.7.5.2(b) and (e): $requiredCrossTies additional crossties are needed so that the bars are supported with hx not over 350 mm")
         }
 
         return SeismicConfinementResult(
