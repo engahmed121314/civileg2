@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.components.drawings
 
+import com.civileg.app.domain.entities.AdvancedColumnResult
 import com.civileg.app.domain.entities.GenericSafetyCheck
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 
@@ -50,6 +51,47 @@ fun columnDrawingSummary(result: CalculatorEngine.ColumnResult): DrawingResultSu
             else emptyList()) + result.codeNotes,
         designCodeLabel = result.code.version + (if (!result.axialAssessed) " (axial outside 4-12-a)" else if (result.isSafe && !result.assessmentComplete) " (preliminary)" else ""),
         axialLoadRatio = if (result.axialCapacity > 0.0) result.appliedAxial / result.axialCapacity else 0.0
+    )
+
+/**
+ * The advanced column page's sheet (ECP 203-2025 6-4-5).
+ *
+ * What travels as a check row: only what this page computes as a comparison, which is the Table 6-8 ceiling -
+ * lambda_t / lambda_b for a rectangular section, lambda_D for a circular one, against the limit for that shape.
+ * A row there carries name, calculated, limit and a pass, and a refused column is a failed row.
+ *
+ * What does not: the 6-4-5-b relaxation to Table 6-9-a. It is a permission this page cannot establish, not a
+ * number to compare, so it never becomes a calculated value against a limit on the sheet. It travels as the
+ * note the engine already words once, in both languages, plus the code label, exactly as the screen prints it.
+ *
+ * [DrawingResultSummary.isSafe] needs both the reinforcement result and the ceiling: a column above the ceiling
+ * has no method in this edition, so a passing reinforcement check cannot make the sheet read PASS.
+ */
+fun advancedColumnDrawingSummary(result: AdvancedColumnResult): DrawingResultSummary =
+    DrawingResultSummary(
+        isSafe = result.reinforcementResult.isSafe && result.withinSlendernessCeiling,
+        codeAcceptanceComplete = true,
+        listedChecksFailed = result.safetyChecks.any { !it.isSafe },
+        utilizationRatio = result.reinforcementResult.utilizationRatio,
+        concreteVolume = result.concreteVolumePerMeter,
+        steelWeight = result.steelWeightPerMeter,
+        safetyChecks = result.safetyChecks.map { check ->
+            GenericSafetyCheck(
+                name = check.name,
+                calculated = check.calculated,
+                limit = check.limit,
+                unit = check.unit,
+                passed = check.isSafe,
+                reference = check.codeRef.ifBlank { null }
+            )
+        },
+        codeNotes = listOfNotNull(result.relaxationNote) + result.codeNotes + result.warnings,
+        designCodeLabel = "ECP 203-2025" + when {
+            !result.withinSlendernessCeiling ->
+                " (6-4-5-a: slenderness above the Table 6-8 ceiling, no method for this column)"
+            result.isSlender -> " (6-4-5-2 additional moment, ceiling Table 6-8)"
+            else -> " (short column, Table 6-7 limits)"
+        }
     )
 
 /** One rule for the footing verdict: a failing listed check (not "not assessed") always counts as failed, whatever the engine's overall isSafe says. */
