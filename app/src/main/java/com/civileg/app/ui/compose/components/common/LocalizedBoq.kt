@@ -14,6 +14,7 @@ import com.civileg.app.domain.calculations.base.ColumnSteelBasis
 import com.civileg.app.domain.calculations.base.CombinedFootingSteelBasis
 import com.civileg.app.domain.calculations.base.StrapFootingSteelBasis
 import com.civileg.app.domain.calculations.base.HordiSlabSteelBasis
+import com.civileg.app.domain.calculations.base.TankSteelBasis
 
 /** True when the screen language is Arabic, so the tables lay out right to left with Arabic text. */
 @Composable
@@ -46,6 +47,7 @@ fun localizedBoqText(text: String): String {
         HordiSlabSteelBasis.ONE_RIB_NOTE to stringResource(R.string.hordi_steel_one_rib),
         HordiSlabSteelBasis.NONE_NOTE to stringResource(R.string.hordi_steel_none),
         HordiSlabSteelBasis.STRIP_NOTE to stringResource(R.string.hordi_steel_strip),
+        TankSteelBasis.NOTE to stringResource(R.string.tank_steel_basis),
         StairSteelBasis.NOTE to stringResource(R.string.stair_steel_basis),
         ColumnSteelBasis.NOTE to stringResource(R.string.column_steel_basis),
         BeamSteelBasis.NOTE to stringResource(R.string.beam_steel_basis),

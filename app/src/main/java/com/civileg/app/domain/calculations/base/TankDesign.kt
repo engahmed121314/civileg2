@@ -68,3 +68,17 @@ data class TankSafetyCheck(
     /** Which way the row passes against [limit]: MINIMUM when the limit is a floor (provided >= required). */
     val direction: CheckDirection = CheckDirection.CAPACITY
 ) : Parcelable
+
+/**
+ * The tank steel quantity this app issues: a ratio, not a take-off. Every tank code path weighs the concrete volume at
+ * this one ratio, and the BOQ row, the page and the report print the sentence built from it, so the number and the
+ * words beside it cannot drift apart. Before this the 120 was three separate copies (ECP literal, SBC and ACI private
+ * constants) and the row said "indicative ratio" without naming the ratio.
+ */
+object TankSteelBasis {
+    /** The single home of the tank steel ratio, kg of steel per m3 of concrete. An app estimate, not a code value. */
+    const val KG_PER_M3 = 120.0
+    /** The sentence printed beside the figure. */
+    val NOTE: String = "indicative ratio of ${KG_PER_M3.toInt()} kg/m3 of concrete volume, not designed bars and not a " +
+        "take-off from a bar schedule"
+}
