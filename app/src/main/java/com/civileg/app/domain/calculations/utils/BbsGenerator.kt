@@ -178,14 +178,15 @@ object BbsGenerator {
         // The cover the design ran on (FootingResult.coverMm), so the schedule agrees with the design and the sheet. 75 mm only when a
         // result carries none.
         val coverMm = if (result.coverMm > 0.0) result.coverMm else 75.0
-        // The length the design priced, when the record carries it. Only a result built before that field existed falls back to this
-        // function's own cover-and-bend-up length, which is the strap pad's basis and not every path's.
-        val recordedX = result.bottomBarLengthXMm > 0.0
-        val recordedY = result.bottomBarLengthYMm > 0.0
+        // The length the design priced, when the record carries it. A record that carries none is a hand-built one or one saved before
+        // the field existed (FootingResult.bottomBarDesignLengthXMm says so); for those this function keeps its own cover-and-bend-up
+        // length, which is the strap pad's basis and not every path's.
+        val recordedX = result.bottomBarDesignLengthXMm > 0.0
+        val recordedY = result.bottomBarDesignLengthYMm > 0.0
         val bendUpLen = t - coverMm
         InputGuard.require(bendUpLen > 0, "Footing bend-up length must be positive (thickness > cover)")
-        val lenX = if (recordedX) result.bottomBarLengthXMm else (lx - 2 * coverMm) + 2 * bendUpLen
-        val lenY = if (recordedY) result.bottomBarLengthYMm else (ly - 2 * coverMm) + 2 * bendUpLen
+        val lenX = if (recordedX) result.bottomBarDesignLengthXMm else (lx - 2 * coverMm) + 2 * bendUpLen
+        val lenY = if (recordedY) result.bottomBarDesignLengthYMm else (ly - 2 * coverMm) + 2 * bendUpLen
         InputGuard.require(lenX > 0 && lenY > 0, "Footing bar length must be positive")
 
         // Every bar group the design's steelWeight is computed from gets a row. It used to emit the two bottom rows only, so the top
