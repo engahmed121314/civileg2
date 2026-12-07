@@ -5,6 +5,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import com.civileg.app.R
 import com.civileg.app.domain.calculations.base.BeamSteelBasis
+import com.civileg.app.domain.calculations.base.FootingSteelBasis
 import com.civileg.app.domain.calculations.base.StairSteelBasis
 import com.civileg.app.domain.calculations.base.ColumnSteelBasis
 
@@ -25,6 +26,7 @@ fun localizedBoqText(text: String): String {
     if (!isArabicUi()) return text
     val pairs = listOf(
         // Each page steel basis, whole sentence first: the shorter fragments below match inside these.
+        FootingSteelBasis.NOTE to stringResource(R.string.footing_steel_basis),
         StairSteelBasis.NOTE to stringResource(R.string.stair_steel_basis),
         ColumnSteelBasis.NOTE to stringResource(R.string.column_steel_basis),
         BeamSteelBasis.NOTE to stringResource(R.string.beam_steel_basis),

@@ -139,3 +139,14 @@ data class FootingDesignResult(
 )
 
 enum class FootingDirection { SHORT, LONG }
+
+/**
+ * The isolated footing steel quantity this app issues: the designed bars x the plan length, so the cover is not
+ * deducted and no hook, bend or lap is added. It is a take-off from the designed bars but not the bar schedule
+ * total: no footing bar schedule is issued (the page prints the net bar lengths as a comparison only).
+ */
+object FootingSteelBasis {
+    /** The sentence the page, the BOQ row and the report print beside the number, so the basis travels with it. */
+    val NOTE: String = "designed bars x plan length (cover not deducted, no hooks, bends or laps), not a bar " +
+        "schedule total (this page prints net straight bar lengths beside it as a comparison only)"
+}
