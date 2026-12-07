@@ -14,6 +14,8 @@ data class SteelWarehouseInputs(
     val numberOfStories: Int = 1,
     val slope: Double = 0.1,       // tan(theta)
     val code: DesignCode = DesignCode.ECP,
+    /** SBC only: design on footnote 1 to Table 5.3.1, 1.2D + 1.6L, which that footnote permits only under an approved special inspection professional. */
+    val sbcSpecialInspection: Boolean = false,
     val deadLoad: Double = 0.2,    // kN/m2
     val liveLoad: Double = 0.5,    // kN/m2
     // Entered basic wind speed, km/h. NOT used by any calculation: wind is not designed (SBC 301-CR-2018 Ch.26-28 not implemented).
