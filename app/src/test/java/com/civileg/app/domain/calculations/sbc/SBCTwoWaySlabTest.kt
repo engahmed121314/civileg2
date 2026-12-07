@@ -85,7 +85,7 @@ class SBCTwoWaySlabTest {
     @Test
     fun longRatioAbove2_isDesignedOneWay() {
         val r = run(h = 200.0, lx = 3.0, ly = 7.0, dead = 6.0, live = 4.0)
-        assertTrue(r.warnings.any { it.contains("one-way") })
+        assertTrue(r.warningsEn.orEmpty().any { it.contains("one-way") })
         assertTrue(r.slabType is SlabType.TwoWay)
     }
 

@@ -47,19 +47,21 @@ internal object SBCOneWaySlab {
         }
 
         val maxSpacing = min(SbcSolidSlab.maxSpacingOneWay(h), SbcSolidSlab.crackSpacingLimit(fy, cover))
-        val pos = SBCSlabCommon.designStrip("Positive strip", mPos, fc, fy, h, cover, maxSpacing)
-        val neg = if (mNeg > 0.0) SBCSlabCommon.designStrip("Support (top) strip", mNeg, fc, fy, h, cover, maxSpacing) else null
+        val pos = SBCSlabCommon.designStrip("Positive strip", "الشريط الموجب", mPos, fc, fy, h, cover, maxSpacing)
+        val neg = if (mNeg > 0.0) SBCSlabCommon.designStrip("Support (top) strip", "شريط الركيزة (أعلى)", mNeg, fc, fy, h, cover, maxSpacing) else null
 
-        val failures = mutableListOf<String>()
+        val failures = mutableListOf<Warn>()
         val warnings = mutableListOf<Warn>()
-        if (!pos.ok) failures.add(pos.failure ?: "Positive strip failed")
-        if (neg != null && !neg.ok) failures.add(neg.failure ?: "Support strip failed")
+        if (!pos.ok) failures.add(pos.failure ?: Warn("الشريط الموجب لم ينجح", "Positive strip failed"))
+        if (neg != null && !neg.ok) failures.add(neg.failure ?: Warn("شريط الركيزة لم ينجح", "Support strip failed"))
 
         val dShear = min(pos.d, neg?.d ?: pos.d)
         val phiVc = SbcSolidSlab.phiVc(fc, dShear)
         val vu = max(vFace - wu * dShear / 1000.0, 0.0)
         val shearFail = vu > phiVc + 1e-9
-        if (shearFail) failures.add("Shear: Vu ${f(vu)} kN/m at d from the support face exceeds phi Vc ${f(phiVc)} kN/m (22.5.6.1, Table 21.2.1): increase the thickness")
+        if (shearFail) warn(failures,
+            "القص: Vu ${f(vu)} kN/m على مسافة d من وجه الركيزة يتجاوز phi Vc ${f(phiVc)} kN/m (22.5.6.1، جدول 21.2.1): زِد السمك",
+            "Shear: Vu ${f(vu)} kN/m at d from the support face exceeds phi Vc ${f(phiVc)} kN/m (22.5.6.1, Table 21.2.1): increase the thickness")
 
         val asSec = SbcSolidSlab.asMin(fy, h)
         val sec = SBCSlabCommon.distribution(asSec, min(4.0 * h, 300.0))

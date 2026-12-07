@@ -73,7 +73,7 @@ class SBCCantileverSlabTest {
     @Test
     fun backSpanShorterThanCantilever_warnsPractice() {
         val r = run(l = 2.0, back = 1.0)
-        assertTrue(r.warnings.any { it.contains("Practice") })
+        assertTrue(r.warningsEn.orEmpty().any { it.contains("Practice") })
     }
 
     @Test

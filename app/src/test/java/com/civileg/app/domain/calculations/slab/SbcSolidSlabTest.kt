@@ -80,10 +80,10 @@ class SbcSolidSlabTest {
     }
 
     @Test fun strip_shear_uses_phiVc() {
-        val ok = SbcSolidSlab.strip(24.0, 24.0, 24.0, 420.0, 150.0, 4000.0, 20.0, 12.0, "s")
+        val ok = SbcSolidSlab.strip(24.0, 24.0, 24.0, 420.0, 150.0, 4000.0, 20.0, 12.0, "s", "س")
         assertEquals(77.45, ok.shearCapacity, 0.01)   // phi Vc, not Vc
         assertTrue(ok.isSafe)
-        val bad = SbcSolidSlab.strip(24.0, 90.0, 24.0, 420.0, 150.0, 4000.0, 20.0, 12.0, "s")  // 90 > 77.45
+        val bad = SbcSolidSlab.strip(24.0, 90.0, 24.0, 420.0, 150.0, 4000.0, 20.0, 12.0, "s", "س")  // 90 > 77.45
         assertFalse(bad.isSafe)
     }
 
