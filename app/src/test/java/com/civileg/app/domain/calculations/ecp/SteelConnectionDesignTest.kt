@@ -111,7 +111,8 @@ class SteelConnectionDesignTest {
             code = DesignCode.ECP,
             appliedShear = 100.0,
             appliedTension = 0.0,
-            edgeDistance = 40.0
+            edgeDistance = 40.0,
+            spacing = 75.0
         )
         assertNotNull(result)
         assertTrue("Controlling capacity > 0", result.controllingCapacity > 0)
@@ -128,7 +129,8 @@ class SteelConnectionDesignTest {
             boltConnectionType = BoltConnectionType.BEARING,
             code = DesignCode.ECP,
             appliedShear = 1000.0,
-            edgeDistance = 40.0
+            edgeDistance = 40.0,
+            spacing = 75.0
         )
         assertFalse("Overloaded connection should be marked unsafe", result.isSafe)
         assertTrue("Utilization ratio > 1.0", result.utilizationRatio > 1.0)
@@ -261,7 +263,8 @@ class SteelConnectionDesignTest {
         appliedShear = 100.0,
         plateThickness = 10.0,
         fuPlate = 400.0,
-        edgeDistance = edge
+        edgeDistance = edge,
+        spacing = 75.0
     )
 
     @Test
@@ -316,7 +319,8 @@ class SteelConnectionDesignTest {
             appliedShear = 100.0,
             plateThickness = 10.0,
             fuPlate = 400.0,
-            edgeDistance = null
+            edgeDistance = null,
+            spacing = 75.0
         )
         assertNotNull("the design refuses when the end distance is missing", r.refusal)
         assertEquals("no capacity is computed", 0.0, r.controllingCapacity, 1e-9)
@@ -341,5 +345,26 @@ class SteelConnectionDesignTest {
         )
         assertTrue("the unchecked rule is named", r.notChecked.contains("Minimum edge distance"))
         assertTrue("and the capacity is still computed", r.capacity > 0.0)
+    }
+
+    @Test
+    fun designBoltedConnection_refusesWithoutSpacing() {
+        // The same shape as the end distance: an empty spacing field is not designed at the 3d minimum.
+        val r = designer.designBoltedConnection(
+            boltDiameter = 20.0,
+            boltGrade = BoltGrade.GRADE_8_8,
+            numberOfBolts = 4,
+            boltPattern = BoltPattern.DOUBLE_ROW,
+            boltConnectionType = BoltConnectionType.BEARING,
+            code = DesignCode.ECP,
+            appliedShear = 100.0,
+            plateThickness = 10.0,
+            fuPlate = 400.0,
+            edgeDistance = 40.0,
+            spacing = null
+        )
+        assertNotNull("the design refuses when the spacing is missing", r.refusal)
+        assertEquals("no capacity is computed", 0.0, r.controllingCapacity, 1e-9)
+        assertFalse("and no pass is reported", r.isSafe)
     }
 }

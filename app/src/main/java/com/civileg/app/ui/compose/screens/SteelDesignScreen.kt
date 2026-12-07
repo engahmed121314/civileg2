@@ -1597,7 +1597,8 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
 
     var boltDiameter by remember { mutableStateOf("20") }
     var numBolts by remember { mutableStateOf("4") }
-    var boltSpacing by remember { mutableStateOf("75") }
+    // Empty on purpose: a prefilled spacing is a number the engineer never entered.
+    var boltSpacing by remember { mutableStateOf("") }
     // Empty on purpose: a prefilled end distance is a number the engineer never entered.
     var edgeDistance by remember { mutableStateOf("") }
     var appliedShear by remember { mutableStateOf("100") }
