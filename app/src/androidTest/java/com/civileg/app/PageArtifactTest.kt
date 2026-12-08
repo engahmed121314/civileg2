@@ -82,7 +82,7 @@ class PageArtifactTest {
             if (pdf != null) {
                 val pages = pdfPageCount(pdf)
                 val readable = pdf.length() > 1000 && pages > 0
-                File(k.out, "02-report.txt").writeText(
+                k.write("02-report.txt",
                     "file=" + pdf.name + "\nbytes=" + pdf.length() + "\npdf_pages=" + pages +
                         "\nreadable=" + readable + "\n"
                 )
@@ -97,7 +97,7 @@ class PageArtifactTest {
                 k.failures += "DXF: no .dxf file appeared in the app documents folder"
             } else {
                 val s = DxfSummary.parse(dxf)
-                File(k.out, "03-drawing.txt").writeText(
+                k.write("03-drawing.txt",
                     "file=" + dxf.name + "\nbytes=" + dxf.length() + "\nentities=" + s.entities +
                         "\ntypes=" + s.types.entries.joinToString("|") { it.key + "=" + it.value } +
                         "\nlayers=" + s.layers.joinToString("|") +
@@ -118,7 +118,7 @@ class PageArtifactTest {
             k.waitVisible(k.R_("stair_drawing_title"))
             val after = k.dump("05-after-input-change")
             val changed = after.lines().filter { it.isNotBlank() && it !in beforeLines }
-            File(k.out, "06-input-change.txt").writeText(
+            k.write("06-input-change.txt",
                 "field=span\nfrom=4.0\nto=5.0\nlines_before=" + beforeLines.size +
                     "\nlines_changed=" + changed.size + "\nresponded=" + changed.isNotEmpty() +
                     "\n\n" + changed.joinToString("\n")
@@ -140,7 +140,7 @@ class PageArtifactTest {
             k.waitTextChanged(beforeRecalc, 90000)
             k.dump("08-continuous")
             k.shot("08-continuous")
-            File(k.out, "08-continuity.txt").writeText(
+            k.write("08-continuity.txt",
                 "chip=st_sup_cont (continuous over landing)\n" +
                     "step=the support-condition chip was set to continuous over landing and the page recalculated\n"
             )
@@ -188,7 +188,7 @@ class PageArtifactTest {
             val text = StringBuilder()
             text.appendLine("# id typed shows_after_design_tap")
             for ((id, value) in typed) text.appendLine(id + " " + value + " " + fieldShows(id))
-            File(k.out, "08-fields.txt").writeText(text.toString())
+            k.write("08-fields.txt", text.toString())
         }
 
         k.step("pdf") {
@@ -196,7 +196,7 @@ class PageArtifactTest {
             if (pdf != null) {
                 val pages = pdfPageCount(pdf)
                 val readable = pdf.length() > 1000 && pages > 0
-                File(k.out, "02-report.txt").writeText(
+                k.write("02-report.txt",
                     "file=" + pdf.name + "\nbytes=" + pdf.length() + "\npdf_pages=" + pages +
                         "\nreadable=" + readable + "\n"
                 )
@@ -211,7 +211,7 @@ class PageArtifactTest {
                 k.failures += "DXF: no .dxf file appeared in the app documents folder"
             } else {
                 val s = DxfSummary.parse(dxf)
-                File(k.out, "03-drawing.txt").writeText(
+                k.write("03-drawing.txt",
                     "file=" + dxf.name + "\nbytes=" + dxf.length() + "\nentities=" + s.entities +
                         "\ntypes=" + s.types.entries.joinToString("|") { it.key + "=" + it.value } +
                         "\nlayers=" + s.layers.joinToString("|") +
@@ -220,7 +220,7 @@ class PageArtifactTest {
                 if (s.parseError != null || s.entities <= 0) {
                     k.failures += "DXF: the drawing has no readable entities (" + (s.parseError ?: "0 entities") + ")"
                 }
-                File(k.out, "08-direction.txt").writeText(directionStatement(dxf, typed))
+                k.write("08-direction.txt", directionStatement(dxf, typed))
             }
         }
 
@@ -234,7 +234,7 @@ class PageArtifactTest {
             k.waitTextChanged(beforeDesign, 60000)
             val after = k.dump("05-after-input-change")
             val changed = after.lines().filter { it.isNotBlank() && it !in beforeLines }
-            File(k.out, "06-input-change.txt").writeText(
+            k.write("06-input-change.txt",
                 "field=axialLoad\nfrom=1500\nto=1800\nlines_before=" + beforeLines.size +
                     "\nlines_changed=" + changed.size + "\nresponded=" + changed.isNotEmpty() +
                     "\n\n" + changed.joinToString("\n")
@@ -284,7 +284,7 @@ class PageArtifactTest {
             val before = fieldShows(field)
             val v = before.trim().toDoubleOrNull()
             if (v == null) {
-                File(k.out, "06-input-change.txt").writeText(
+                k.write("06-input-change.txt",
                     "field=field_" + field + "\nshows=" + before + "\nresult=the field does not hold a number\n"
                 )
                 k.failures += "input change: field_" + field + " shows \"" + before + "\", which is not a number"
@@ -295,7 +295,7 @@ class PageArtifactTest {
                 k.hideKeyboard()
                 val shows = fieldShows(field)
                 if (!typed || shows.trim() != stepped) {
-                    File(k.out, "06-input-change.txt").writeText(
+                    k.write("06-input-change.txt",
                         "field=field_" + field + "\nfrom=" + before + "\nto=" + stepped +
                             "\nshows_after_typing=" + shows + "\nresult=the field did not take the value\n"
                     )
@@ -307,7 +307,7 @@ class PageArtifactTest {
                     k.waitTextChanged(beforeRecalc, 90000)
                     val after = k.dump("05-after-input-change")
                     val changed = after.lines().filter { it.isNotBlank() && it !in beforeLines }
-                    File(k.out, "06-input-change.txt").writeText(
+                    k.write("06-input-change.txt",
                         "field=field_" + field + " (tagged, typed by tag)\n" +
                             "from=" + before + "\nto=" + stepped + "\nlines_before=" + beforeLines.size +
                             "\nlines_changed=" + changed.size + "\nresponded=" + changed.isNotEmpty() +
@@ -331,7 +331,7 @@ class PageArtifactTest {
         if (pdf != null) {
             val pages = pdfPageCount(pdf)
             val readable = pdf.length() > 1000 && pages > 0
-            File(k.out, name + ".txt").writeText(
+            k.write(name + ".txt",
                 "file=" + pdf.name + "\nbytes=" + pdf.length() + "\npdf_pages=" + pages +
                     "\nreadable=" + readable + "\n"
             )
@@ -351,7 +351,7 @@ class PageArtifactTest {
     private fun dxfButtonMissing(k: SampleKit, name: String, button: SemanticsMatcher): Boolean {
         rule.waitForIdle()
         if (rule.onAllNodes(button).fetchSemanticsNodes().isNotEmpty()) return false
-        File(k.out, name + ".txt").writeText(
+        k.write(name + ".txt",
             "file=none\nreason=the page offers no export button, and its contract still asks for " + name + "\n"
         )
         k.failures += "DXF: the page offers no export button, and its contract still asks for " + name
@@ -366,7 +366,7 @@ class PageArtifactTest {
             k.failures += "DXF: no .dxf file appeared in the app documents folder"
         } else {
             val s = DxfSummary.parse(dxf)
-            File(k.out, "03-drawing.txt").writeText(
+            k.write("03-drawing.txt",
                 "file=" + dxf.name + "\nbytes=" + dxf.length() + "\nentities=" + s.entities +
                     "\ntypes=" + s.types.entries.joinToString("|") { it.key + "=" + it.value } +
                     "\nlayers=" + s.layers.joinToString("|") +
@@ -495,7 +495,7 @@ class PageArtifactTest {
         text.appendLine("timestamp_ms=" + System.currentTimeMillis())
         text.appendLine("files=" + files.size)
         for (f in files) text.appendLine("  " + f.name + " " + f.length() + " bytes")
-        File(k.out, "manifest.txt").writeText(text.toString())
+        k.write("manifest.txt", text.toString())
     }
 
     /** Types into a form field by its test tag, the way the page's own sample test does. */
@@ -688,7 +688,7 @@ class PageArtifactTest {
                 k.failures += "DXF: no .dxf file appeared in the app documents folder"
             } else {
                 val st = DxfSummary.parse(dxf)
-                File(k.out, "03-drawing.txt").writeText(
+                k.write("03-drawing.txt",
                     "file=" + dxf.name + "\nbytes=" + dxf.length() + "\nentities=" + st.entities +
                         "\ntypes=" + st.types.entries.joinToString("|") { it.key + "=" + it.value } +
                         "\nlayers=" + st.layers.joinToString("|") +
@@ -725,7 +725,7 @@ class PageArtifactTest {
             val after = k.dump("05-after-input-change")
             val changed = after.lines().filter { it.isNotBlank() && it !in beforeLines }
             val field = tag ?: label ?: pick ?: ""
-            File(k.out, "06-input-change.txt").writeText(
+            k.write("06-input-change.txt",
                 "field=" + field + "\nfrom=" + s.changeFrom + "\nto=" + s.changeTo +
                     "\nlines_before=" + beforeLines.size + "\nlines_changed=" + changed.size +
                     "\nresponded=" + changed.isNotEmpty() + "\n\n" + changed.joinToString("\n")
@@ -844,6 +844,6 @@ class PageArtifactTest {
 
     companion object {
         const val PAGE_ARG = "pageArtifact"
-        const val SHA_ARG = "pageArtifactSha"
+        const val SHA_ARG = SampleKit.SHA_ARG
     }
 }
