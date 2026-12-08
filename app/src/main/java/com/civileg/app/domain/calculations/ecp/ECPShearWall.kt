@@ -46,7 +46,7 @@ class ECPShearWall : ShearWallDesign {
         private const val RHO_V_MIN = 0.0025   // min vertical reinforcement ratio
         private const val RHO_H_MIN = 0.0025   // min horizontal reinforcement ratio
 
-        // ECP 203-2025 4-2-2-1-6 item (هـ), printed page 4-23: "يجب ألا تؤخذ قيمة إجهاد الخضوع لصلب
+        // ECP 203-2025 4-2-2-1-6 item (هـ): "يجب ألا تؤخذ قيمة إجهاد الخضوع لصلب
         // التسليح الجذعي أكبر من ٤٢٠ ن/مم2" - the yield stress of web reinforcement steel shall not be taken
         // greater than 420 N/mm2. One value, with no bar-type condition in that item.
         private const val FY_WEB_MAX = 420.0
@@ -431,7 +431,7 @@ class ECPShearWall : ShearWallDesign {
         val Lw = input.wallLength
         val bw = input.wallThickness
         val fcu = input.fcu
-        // Capped at 420 N/mm2 for the shear steel only: ECP 203-2025 4-2-2-1-6 item (هـ), printed page 4-23.
+        // Capped at 420 N/mm2 for the shear steel only: ECP 203-2025 4-2-2-1-6 item (هـ).
         // The flexural and vertical steel of the wall keep the entered fyv.
         val fyv = minOf(input.fyv, FY_WEB_MAX)
         val Vu = input.shearForce       // kN
