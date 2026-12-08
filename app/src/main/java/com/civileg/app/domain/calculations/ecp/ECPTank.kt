@@ -280,12 +280,16 @@ class ECPTank : TankDesign {
         val spacing = des.spacing
         val asRequired = des.asRequired
         val asProvided = des.asProvided
-        val barsPerMeter = ceil(1000.0 / spacing).toInt()
+        val barsPerMeter = BarDensity.barsThatFit(spacing)
+        val vertLabel = BarDensity.label(spacing, barDiameter)
 
         // Horizontal steel, each face: rho_min*b*t
         val asHorizontal = max(des.rhoMin * b * wallThickness, 5.0 * PI * 10.0 * 10.0 / 4.0)  // >= 5Φ10/m secondary steel (the tank design notes)
-        val (hBarDia, hSpacing) = selectBarsSafeECP(asHorizontal)
-        val hBarsPerMeter = ceil(1000.0 / hSpacing).toInt()
+        val hSel = selectBarsSafeECP(asHorizontal)
+        val hBarDia = hSel.diameter
+        val hSpacing = hSel.spacing
+        val hBarsPerMeter = BarDensity.barsThatFit(hSpacing)
+        val hLabel = BarDensity.label(hSpacing, hBarDia, hSel.spacingAtMaximum)
 
         val qcu = 0.16 * sqrt(fcu / GAMMA_C)  // ECP 203-2025 Eq 4-29 (printed 4-19)
         val vuWall = maxShear * LOAD_FACTOR_RECT
@@ -318,8 +322,8 @@ class ECPTank : TankDesign {
         codeNotes.add(CodeReference.ECP.TANK_HYDROSTATIC)
         codeNotes.add("Wall: cantilever, M = γw·h³/6, Mu = 1.4·M (the tank design notes; factor ECP 203-2025 Eq 3-3)")
         codeNotes.add("As = Mu/(βcr·fy/γs·z), βcr = ${"%.2f".format(des.beta)} (ECP 203-2025 Table 4-14/4-15); cover ${cover.toInt()} mm (Table 2-21 over Table 4-13)")
-        codeNotes.add("Vertical: ${barsPerMeter}Ø${barDiameter.toInt()} @ ${spacing.toInt()}mm")
-        codeNotes.add("Horizontal (each face, ρmin·b·t): ${hBarsPerMeter}Ø${hBarDia.toInt()} @ ${hSpacing.toInt()}mm")
+        codeNotes.add("Vertical: $vertLabel")
+        codeNotes.add("Horizontal (each face, ρmin·b·t): $hLabel")
 
         return ReinforcementResult(
             astRequired = asRequired,
@@ -333,7 +337,7 @@ class ECPTank : TankDesign {
             spacing = spacing,
             warnings = warnList.map { it.display },
             codeNotes = codeNotes,
-            description = "V: ${barsPerMeter}Ø${barDiameter.toInt()}@${spacing.toInt()}mm, H: ${hBarsPerMeter}Ø${hBarDia.toInt()}@${hSpacing.toInt()}mm"
+            description = "V: $vertLabel, H: $hLabel"
         )
     }
 
@@ -384,16 +388,22 @@ class ECPTank : TankDesign {
 
         // Two layers (inside and outside face). No clause read states how hoop tension steel is distributed between the
         // faces, so the required total is split equally: an app decision with no clause behind it. Each layer is chosen alone.
-        val (hoopBarDia, hoopSpacing) = selectBarsSafeECP(asHoopRequired / 2.0)
+        val hoopSel = selectBarsSafeECP(asHoopRequired / 2.0)
+        val hoopBarDia = hoopSel.diameter
+        val hoopSpacing = hoopSel.spacing
         val hoopBarArea = PI * hoopBarDia * hoopBarDia / 4
-        val hoopBarsPerMeter = ceil(1000.0 / hoopSpacing).toInt()
+        val hoopBarsPerMeter = BarDensity.barsThatFit(hoopSpacing)
+        val hoopLabel = BarDensity.label(hoopSpacing, hoopBarDia, hoopSel.spacingAtMaximum)
         val asHoopLayer = (1000.0 / hoopSpacing) * hoopBarArea
         val asHoopProvided = 2.0 * asHoopLayer
 
         // اختيار الأسياخ العمودية
-        val (vertBarDia, vertSpacing) = selectBarsSafeECP(asVerticalRequired)
+        val vertSel = selectBarsSafeECP(asVerticalRequired)
+        val vertBarDia = vertSel.diameter
+        val vertSpacing = vertSel.spacing
         val vertBarArea = PI * vertBarDia * vertBarDia / 4
-        val vertBarsPerMeter = ceil(1000.0 / vertSpacing).toInt()
+        val vertBarsPerMeter = BarDensity.barsThatFit(vertSpacing)
+        val vertLabel = BarDensity.label(vertSpacing, vertBarDia, vertSel.spacingAtMaximum)
 
         // إجهاد تشغيل الحديد الحلقي (شد خدمة غير مضروب في معاملات) — التحكم في التشرخ Table 4-15 (printed 4-74)
         val steelStress = maxHoopTension * 1000.0 / asHoopProvided // (kN/m -> N/m) / (mm²/m) = MPa
@@ -403,11 +413,11 @@ class ECPTank : TankDesign {
         codeNotes.add(CodeReference.ECP.TANK_HYDROSTATIC)
         codeNotes.add("ECP 203-2025: hoop tension, loads per §3-2-1-1 Eq 3-3 note (printed 3-3); min steel clause 4-3-2-7 item 1; crack per Table 4-15 (printed 4-74)")
         codeNotes.add("Max Hoop Tension T = γw×H×R = ${String.format("%.1f", maxHoopTension)} kN/m")
-        codeNotes.add("Hoop, two layers (inside and outside face), each: ${hoopBarsPerMeter}Ø${hoopBarDia.toInt()} @ ${hoopSpacing.toInt()}mm")
+        codeNotes.add("Hoop, two layers (inside and outside face), each: $hoopLabel")
         codeNotes.add("The required hoop area is split equally between the two faces. This is an app decision: no clause read states how hoop tension steel is distributed between the two faces.")
-        codeNotes.add("حديد الحلقات في طبقتين (الوجه الداخلي والخارجي)، كل طبقة: ${hoopBarsPerMeter}Ø${hoopBarDia.toInt()} @ ${hoopSpacing.toInt()}mm")
+        codeNotes.add("حديد الحلقات في طبقتين (الوجه الداخلي والخارجي)، كل طبقة: $hoopLabel")
         codeNotes.add("المساحة الحلقية المطلوبة مقسومة بالتساوي بين الوجهين. هذا قرار من التطبيق: لم يُقرأ بند ينص على توزيع حديد شد الحلقات بين الوجهين")
-        codeNotes.add("Vertical: ${vertBarsPerMeter}Ø${vertBarDia.toInt()} @ ${vertSpacing.toInt()}mm")
+        codeNotes.add("Vertical: $vertLabel")
 
         if (!isCrackSafe) {
             warnList += Warn("التسليح الحلقي الموجود أقل من المطلوب - راجع الاختيار", "Provided hoop reinforcement is less than required - review the selection")
@@ -425,7 +435,7 @@ class ECPTank : TankDesign {
             spacing = hoopSpacing,
             warnings = warnList.map { it.display },
             codeNotes = codeNotes,
-            description = "Hoop (2 layers, each): ${hoopBarsPerMeter}Ø${hoopBarDia.toInt()}@${hoopSpacing.toInt()}mm, Vert: ${vertBarsPerMeter}Ø${vertBarDia.toInt()}@${vertSpacing.toInt()}mm"
+            description = "Hoop (2 layers, each): $hoopLabel, Vert: $vertLabel"
         )
     }
 
@@ -487,9 +497,12 @@ class ECPTank : TankDesign {
         codeNotes.add("السطح السفلي للقاعدة الدائرية: التسليح الأدنى ${"%.0f".format(asBottomMin)} مم²/م في كل اتجاه (0.15% من b·t، ECP 203-2025 البند 4-3-2-7 فقرة 2). القاعدة الدائرية مصممة بطبقة واحدة، لذلك هذه الطبقة السفلية قيمة مذكورة وليست في جدول التسليح")
 
         // اختيار التسليح
-        val (barDiameter, spacing) = selectBarsSafeECP(asRequired)
+        val baseSel = selectBarsSafeECP(asRequired)
+        val barDiameter = baseSel.diameter
+        val spacing = baseSel.spacing
         val barArea = PI * barDiameter * barDiameter / 4
-        val barsPerMeter = ceil(1000.0 / spacing).toInt()
+        val barsPerMeter = BarDensity.barsThatFit(spacing)
+        val baseLabel = BarDensity.label(spacing, barDiameter, baseSel.spacingAtMaximum)
         val asProvided = (1000.0 / spacing) * barArea
 
         // فحص القص في اتجاه واحد للقاعدة عند مسافة d من وجه الحائط —
@@ -505,7 +518,7 @@ class ECPTank : TankDesign {
         ))
         if (!baseShearSafe) warnEn(warnList, "ECP 203: Base one-way shear FAILED — increase base thickness")
 
-        codeNotes.add("Base: ${barsPerMeter}Ø${barDiameter.toInt()} @ ${spacing.toInt()}mm (each way)")
+        codeNotes.add("Base: $baseLabel (each way)")
 
         return ReinforcementResult(
             astRequired = asRequired,
@@ -519,7 +532,7 @@ class ECPTank : TankDesign {
             spacing = spacing,
             warnings = warnList.map { it.display },
             codeNotes = codeNotes,
-            description = "${barsPerMeter}Ø${barDiameter.toInt()} @ ${spacing.toInt()}mm (each way)"
+            description = "$baseLabel (each way)"
         )
     }
 
@@ -622,10 +635,11 @@ class ECPTank : TankDesign {
         val rhoMinFace = if (supportGoverns) rhoMinSection3(baseThickness) else BASE_BOTTOM_RHO_MIN
         val m = max(supportM, spanM)
         val des = designWaterFlexure(m * LOAD_FACTOR_RECT * 1e6, fcu, fy, baseThickness, cover, rhoMinFace)
-        val barsPerMeter = ceil(1000.0 / des.spacing).toInt()
+        val barsPerMeter = BarDensity.barsThatFit(des.spacing)
+        val baseLabel = BarDensity.label(des.spacing, des.dia)
         if (des.minGoverned) codeNotes.add("حكم التسليح الأدنى للقاعدة ρmin = ${"%.3f".format(des.rhoMin * 100)}% (ECP 203-2025)")
         codeNotes.add("Base floor: wf = ${"%.2f".format(wf)} kN/m², α = ${"%.2f".format(alpha)}, M_span = ${"%.2f".format(spanM)}, M_support = ${"%.2f".format(supportM)} kN.m/m (the tank design notes)")
-        codeNotes.add("Base: ${barsPerMeter}Ø${des.dia.toInt()} @ ${des.spacing.toInt()}mm (each way), βcr = ${"%.2f".format(des.beta)}")
+        codeNotes.add("Base: $baseLabel (each way), βcr = ${"%.2f".format(des.beta)}")
         codeNotes.add(
             "Base minimum steel: " + (if (supportGoverns) "top face, clause 4-3-2-7 item 1, " + "%.3f".format(rhoMinFace * 100) + "% of b.t" else "bottom face, clause 4-3-2-7 item 2, 0.15% of b.t")
                 + "; the 5 bars of 12 mm per metre floor applies on top of it"
@@ -642,7 +656,7 @@ class ECPTank : TankDesign {
             spacing = des.spacing,
             warnings = warnList.map { it.display },
             codeNotes = codeNotes,
-            description = "${barsPerMeter}Ø${des.dia.toInt()} @ ${des.spacing.toInt()}mm (each way)"
+            description = "$baseLabel (each way)"
         )
     }
 
@@ -656,17 +670,25 @@ class ECPTank : TankDesign {
      * the thickness-based cap allowed 21-25 bars/m, and the 16mm fallback was
      * unchecked.
      */
-    private fun selectBarsSafeECP(asRequired: Double): Pair<Double, Double> {
+    /** The app's ceiling on tank bar spacing, applied when the demand is light enough to open past it. */
+    private val TANK_MAX_BAR_SPACING = 300.0
+
+    private fun selectBarsSafeECP(asRequired: Double): BarSelection {
         val availableBars = listOf(10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0)
         for (dia in availableBars) {
             val area = PI * dia * dia / 4
             val n = ceil(asRequired / area).toInt()
             val sp = (1000.0 / n).let { floor(it / 10.0) * 10.0 }
-            if (sp >= 100.0) return dia to min(sp, 300.0)
+            if (sp >= 100.0) {
+                // Light demand opens the spacing past the app's 300 mm ceiling, and then the spacing is the ceiling
+                // rather than the demand. The label has to say that, so the selection reports it.
+                val capped = sp > TANK_MAX_BAR_SPACING
+                return BarSelection(dia, if (capped) TANK_MAX_BAR_SPACING else sp, capped)
+            }
         }
         val dia = availableBars.last()
         val area = PI * dia * dia / 4
         val n = ceil(asRequired / area).toInt()
-        return dia to max((1000.0 / n).let { floor(it / 10.0) * 10.0 }, 50.0)  // congested but never under-provided
+        return BarSelection(dia, max((1000.0 / n).let { floor(it / 10.0) * 10.0 }, 50.0), false)  // congested but never under-provided
     }
 }
