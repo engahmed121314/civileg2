@@ -68,15 +68,21 @@ PATTERNS = [
 ]
 
 
-def cites():
+def cites(examined=None):
+    """Return {file: cited line count}. If a dict is passed it receives, per
+    root, how many files were read, so main() can refuse an empty walk."""
     found = {}
     for root in ROOTS:
         base = Path(root)
+        if examined is not None:
+            examined[root] = 0
         if not base.exists():
             continue
         for path in base.rglob("*"):
             if path.suffix not in EXTS or not path.is_file():
                 continue
+            if examined is not None:
+                examined[root] += 1
             try:
                 lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
             except OSError:
@@ -91,7 +97,14 @@ def cites():
 
 
 def main():
-    found = cites()
+    examined = {}
+    found = cites(examined)
+    # A guard that examined nothing has not passed. Refuse, as
+    # resource_strings_compile does.
+    empty = [r for r in ROOTS if examined.get(r, 0) == 0]
+    if empty:
+        print("guard: no source files under %s; run this from the repository root" % ", ".join(empty), file=sys.stderr)
+        return 2
     if BASELINE.exists():
         baseline = json.loads(BASELINE.read_text(encoding="utf-8"))
     else:
