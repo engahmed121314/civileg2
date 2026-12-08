@@ -118,6 +118,17 @@ class RCStructuralEnginesTest {
         assertFalse("89.45 kN is 0.71560 MPa, past the 0.71554 MPa capacity", shearAt(89.45).isConcreteSafeAlone)
     }
 
+    @Test
+    fun testECP203BeamShear_MaximumStressIsBoundedAtThePrintedCap() {
+        // Eq (4-27) is bounded at 4.4 MPa by Table (4-3). 0.70 sqrt(fcu/1.5) reaches 4.4 at
+        // fcu = 1.5 x (4.4/0.70)^2 = 59.27 MPa, so fcu 59 is still the expression (4.39014) and fcu 60 is the cap.
+        fun quMaxAt(fcu: Double) = ECP203Engine.checkBeamShear(
+            ECP203Engine.BeamShearInput(quKn = 10.0, fcuMpa = fcu, widthMm = 250.0, depthMm = 500.0)
+        ).quMaxMpa
+        assertEquals(4.39014, quMaxAt(59.0), 0.0001)
+        assertEquals(4.4, quMaxAt(60.0), 1e-9)
+    }
+
     @Test(expected = SectionUnsafeShearException::class)
     fun testECP203BeamShear_ThrowsSectionUnsafeShearException() {
         val input = ECP203Engine.BeamShearInput(

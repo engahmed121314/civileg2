@@ -176,7 +176,7 @@ object ECP203Engine {
     /**
      * فحص إجهاد القص الأقصى:
      * qu = Qu / (b * d)
-     * qu_max = 0.70 * √(fcu / γc) ≤ 4.0 MPa
+     * qu_max = 0.70 * √(fcu / γc) ≤ 4.4 MPa (Eq 4-27, Table 4-3)
      * إذا qu > qu_max -> SectionUnsafeShearException
      */
     // NOT REACHABLE FROM ANY SCREEN (no caller in app or core main code). qcuMpa was 0.24*sqrt(fcu/gamma_c), the
@@ -191,7 +191,7 @@ object ECP203Engine {
         val quMpa = quN / (b * d)
 
         val qcuMpa = 0.16 * sqrt(fcu / GAMMA_C) // ECP 203-2025 Eq (4-29)
-        val quMaxMpa = min(4.0, 0.70 * sqrt(fcu / GAMMA_C)) // ECP 203-2025 Eq (4-27), Table (4-3)
+        val quMaxMpa = min(4.4, 0.70 * sqrt(fcu / GAMMA_C)) // ECP 203-2025 Eq (4-27), Table (4-3)
 
         if (quMpa > quMaxMpa) {
             throw SectionUnsafeShearException(
