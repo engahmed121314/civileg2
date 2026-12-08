@@ -1332,8 +1332,14 @@ class SBCAdvancedColumn : ColumnDesign {
 
         val ld = max(ldBasic, ldMin)
 
-        // في المناطق الزلزالية: SBC 304-CR-18 18.7.4.3
-        // ld_seismic = 1.25 × ld (للأسياخ في الضغط في مناطق المفصل اللدن)
+        // في المناطق الزلزالية: قاعدة التطبيق، ولا مادة في المطبوع تقولها
+        // The seismic development length is the app rule max(1.25 ld, 16 db). No clause in the print states it:
+        // 1.25 ld appears once, at 18.10.2.3(b), under reinforcement in STRUCTURAL WALLS, and 16 db appears only
+        // as a spacing or tie limit (9.7.6.4.3, 10.7.6.1.3, 22.6.7.1, 23.6.3.1, 25.7.2.1), never as a
+        // development length. This label used to read 18.7.4.3, which is the lap-location clause this same file
+        // cites correctly further up. A cite that resolves to the wrong subject is harder to catch than one that
+        // resolves to nothing: the reader has to open a real clause to discover it says something else.
+        // Recorded as the app's rule in docs/CLAUSE_LOG.md SC-01 to SC-03, with no clause number printed.
         return if (isSeismic) {
             max(ld * 1.25, 16.0 * barDiameter)
         } else {
