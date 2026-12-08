@@ -39,10 +39,10 @@ class SBCAdvancedSlab {
         private const val FCU_TO_FC_PRIME_FACTOR = 0.8  // SBC 304 follows ACI 318: f'c = 0.8 x fcu
         private const val GAMMA_C = 1.5
 
-        // SBC 304 Cover requirements (mm) — البند 8.2, Table 8.2
-        private const val COVER_NORMAL = 20.0      // not exposed to weather, slab, Dia 36 and smaller (Table 20.6.1.3.1, printed 165)
-        private const val COVER_COASTAL = 65.0     // Corrosive / coastal zones
-        private const val COVER_SEVERE = 75.0      // Severe / chemical exposure
+        // Cover, from SBC 304-CR-18 Table 20.6.1.3.1, printed 165: not exposed to weather, slab, Dia 36 bar and
+        // smaller, is 20 mm. The two constants that stood beside it are deleted, and the reason is worth recording:
+        // the table has no coastal, saline, severe or chemical row, and 65 does not appear anywhere on printed 165.
+        private const val COVER_NORMAL = 20.0      // not exposed to weather, slab, Dia 36 and smaller
 
         // Saudi market bar diameters (mm) — standard in Saudi construction
         val SAUDI_BAR_DIAMETERS = listOf(14.0, 16.0, 20.0, 25.0, 32.0)
@@ -89,14 +89,21 @@ class SBCAdvancedSlab {
      * Exposure classification for SBC 304 cover determination
      * تصنيف التعرض لتحديد الغطاء الخرساني حسب SBC 304
      */
+    // Only the exposure class SBC 304-CR-18 gives a cover for. COASTAL and SEVERE were removed with their cover
+    // constants: the table has no row for either, so a class that carried a number for them was a fabricated option.
+    // Coastal exposure is not a cover class at all - Table 19.3.1.1 (printed 155) classifies it as chloride class C3
+    // to C5, and the durability requirement that comes with that is not a cover.
     enum class ExposureClass(val displayNameAr: String, val displayNameEn: String, val cover: Double) {
-        NORMAL("عادي", "Normal (Interior)", COVER_NORMAL),
-        COASTAL("ساحلي", "Coastal / Corrosive", COVER_COASTAL),
-        SEVERE("شديد", "Severe / Chemical", COVER_SEVERE);
+        NORMAL("عادي", "Normal (Interior)", COVER_NORMAL);
 
         companion object {
-            fun fromString(value: String): ExposureClass =
-                entries.firstOrNull { it.name.equals(value, ignoreCase = true) } ?: NORMAL
+            /**
+             * No default. This used to fall back to NORMAL for any name it did not recognise, which would silently
+             * substitute a cover nobody chose the moment a stored or typed exposure name went missing - the same
+             * defect as the fabricated class it replaces. Null says the name is not one the app carries.
+             */
+            fun fromString(value: String): ExposureClass? =
+                entries.firstOrNull { it.name.equals(value, ignoreCase = true) }
         }
     }
 
@@ -126,7 +133,19 @@ class SBCAdvancedSlab {
         // combined factor depends on the D/L ratio. The same row the six kinds print is prepended to the notes.
         val ld = SBCSlabCommon.loads(deadLoad, liveLoad, loadCombination)
         val totalLoad = ld.wu
-        val exposure = if (isCorrosiveEnvironment) ExposureClass.COASTAL else ExposureClass.NORMAL
+        // A coastal or saline section has no cover value in SBC 304-CR-18, so the app refuses instead of inventing
+        // one. Coastal exposure is chloride class C3 to C5 in Table 19.3.1.1 (printed 155); cover comes only from
+        // Table 20.6.1.3.1 (printed 165), where the row that would apply is exposed to weather - 50 mm for Dia 18
+        // through Dia 50, 40 mm for Dia 16 bar and smaller. The app does not ask which of those applies, so it has
+        // nothing to put in the design and says so.
+        require(!isCorrosiveEnvironment) {
+            "A coastal or saline section has no cover in SBC 304-CR-18: coastal exposure is chloride class C3 to C5 " +
+                "in Table 19.3.1.1 (printed 155), and cover is in Table 20.6.1.3.1 (printed 165), where the applicable " +
+                "row is exposed to weather - 50 mm for Dia 18 to Dia 50, 40 mm for Dia 16 and smaller. The app does " +
+                "not ask which applies / المقطع الساحلي ليس له غطاء في الكود: التعرض الساحلي فئة كلوريد C3 إلى C5 في " +
+                "جدول 19.3.1.1 (ص 155)، والغطاء في جدول 20.6.1.3.1 (ص 165) وصفه المعرّض للجو: 50 مم لأقطار 18 إلى 50."
+        }
+        val exposure = ExposureClass.NORMAL
 
         val defaultSupports = SlabSupportConditions(EdgeCondition.SIMPLY_SUPPORTED, EdgeCondition.SIMPLY_SUPPORTED, EdgeCondition.SIMPLY_SUPPORTED, EdgeCondition.SIMPLY_SUPPORTED)
 
@@ -158,7 +177,12 @@ class SBCAdvancedSlab {
         loadCombination: LoadCombination = LoadCombination.DEAD_LIVE,
         isCorrosiveEnvironment: Boolean = false
     ): AdvancedSlabResult {
-        val exposure = if (isCorrosiveEnvironment) ExposureClass.COASTAL else ExposureClass.NORMAL
+        // Same refusal as the main entry point, for the same reason: there is no coastal cover to pass on.
+        require(!isCorrosiveEnvironment) {
+            "A coastal or saline section has no cover in SBC 304-CR-18 (Table 19.3.1.1 printed 155 for the exposure " +
+                "class, Table 20.6.1.3.1 printed 165 for cover) / المقطع الساحلي ليس له غطاء في الكود."
+        }
+        val exposure = ExposureClass.NORMAL
         return SBCCantileverSlab.design(thickness, cantileverLength, backSpan, width, fcu, fy, deadLoad, liveLoad, loadCombination, exposure.cover)
     }
 
@@ -1203,11 +1227,11 @@ class SBCAdvancedSlab {
 
         val crackWidth = crackWidthBase
 
-        // Allowable per SBC (more restrictive in coastal/severe)
+        // The 0.20 and 0.15 branches went with the two exposure classes that selected them: a class the table does
+        // not carry cannot carry a crack limit either. 0.30 is the app's value for the remaining class and is not a
+        // number this commit found in the table.
         val allowable = when (exposure) {
             ExposureClass.NORMAL -> 0.30
-            ExposureClass.COASTAL -> 0.20
-            ExposureClass.SEVERE -> 0.15
         }
 
         val isSafe = crackWidth <= allowable
