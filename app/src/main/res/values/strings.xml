@@ -1395,10 +1395,11 @@
     <string name="footing_column_width_mm">Column Width (mm)</string>
     <string name="footing_fcu_label">Concrete fcu (MPa)</string>
     <string name="footing_fy_label">Steel fy (MPa)</string>
-    <string name="footing_ps_label">Service Load Ps (kN, unfactored)</string>
-    <string name="footing_pu1_label">Axial Load Pu1 (kN)</string>
+    <string name="footing_dl1_label">Dead Load D.L. (kN)</string>
+    <string name="footing_ll1_label">Live Load L.L. (kN)</string>
     <string name="footing_soil_label">Soil Capacity (kN/m²)</string>
-    <string name="footing_pu2_label">Axial Load Pu2 (kN)</string>
+    <string name="footing_dl2_label">Dead Load D.L.2 (kN)</string>
+    <string name="footing_ll2_label">Live Load L.L.2 (kN)</string>
     <string name="footing_distance_label">Distance (m)</string>
     <string name="footing_boundary_label">Boundary Condition</string>
     <string name="footing_max_left_label">Max Left (m)</string>
@@ -3054,7 +3055,7 @@
     <string name="plan2d_incomplete">Some types failed to design. Totals exclude them.</string>
     <string name="plan2d_err_spans">Spans must be positive numbers in mm, separated by commas</string>
     <string name="plan2d_err_column_fields">Fill every column field with a positive number</string>
-    <string name="plan2d_err_footing_fields">Fill every footing field with a positive number</string>
+    <string name="plan2d_err_footing_fields">Fill every footing field: dead load, soil and materials must be greater than zero; live load may be zero but not blank</string>
     <string name="plan2d_dxf_failed">DXF export failed</string>
     <string name="plan2d_dxf_failed_detail">DXF export failed: %1$s</string>
     <string name="plan2d_unknown">unknown</string>
@@ -3067,11 +3068,11 @@
     <string name="plan2d_load_failed">This project\'s saved plan could not be read. Nothing will be saved over it.</string>
     <string name="plan2d_save_failed">This change could not be saved. The last saved plan is unchanged.</string>
     <string name="plan2d_chip_column">%1$s %2$sx%3$s</string>
-    <string name="plan2d_chip_footing">%1$s P=%2$s</string>
+    <string name="plan2d_chip_footing">%1$s D=%2$s L=%3$s</string>
     <string name="plan2d_f_b">b mm</string>
     <string name="plan2d_f_h">h mm</string>
-    <string name="plan2d_f_pu">Pu kN</string>
-    <string name="plan2d_f_service">Service kN</string>
+    <string name="plan2d_f_dl">D.L. kN</string>
+    <string name="plan2d_f_ll">L.L. kN</string>
     <string name="plan2d_f_soil">Soil kPa</string>
     <string name="plan2d_f_fcu">fcu</string>
     <string name="plan2d_f_fy">fy</string>

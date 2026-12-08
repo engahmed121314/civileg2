@@ -119,8 +119,11 @@ fun FootingScreen(
     var barDiameter by remember { mutableStateOf("16") }
     var barSpacing by remember { mutableStateOf("150") }
     
-    var axialLoad by remember { mutableStateOf("1200") }
-    var axialServiceLoad by remember { mutableStateOf("") } // required project input, no assumed value
+    // The two service loads the design is built from, entered separately and both required: the service load the plan
+    // and bearing use is their sum, and the factored load the strength checks use is the selected code's combination of
+    // the same two numbers. Neither is derived from the other and nothing divides one back out of the other.
+    var deadLoad by remember { mutableStateOf("700") }
+    var liveLoad by remember { mutableStateOf("500") }
     var soilCapacity by remember { mutableStateOf("150") }
     var colLength by remember { mutableStateOf("600") }
     var colWidth by remember { mutableStateOf("300") }
@@ -128,7 +131,9 @@ fun FootingScreen(
     var fy by remember { mutableStateOf("360") }
     
     // Combined Footing and Boundary Parameters
-    var axialLoad2 by remember { mutableStateOf("1000") }
+    // Column 2 of a combined footing carries its own split: the two columns do not share a dead-to-live ratio.
+    var deadLoad2 by remember { mutableStateOf("600") }
+    var liveLoad2 by remember { mutableStateOf("400") }
     // Combined only. 600 mm is the depth the combined design has always used; it is now an input so a failing shear check can be answered by
     // thickening instead of by the app silently changing a dimension the engineer signs.
     var combinedThickness by remember { mutableStateOf("600") }
@@ -252,28 +257,29 @@ fun FootingScreen(
 
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ValidatedNumberField(form, "axialLoad", axialLoad, stringResource(R.string.footing_pu1_label), { axialLoad = it; touch("axialLoad") }, Modifier.weight(1f))
+                    ValidatedNumberField(form, "deadLoad", deadLoad, stringResource(R.string.footing_dl1_label), { deadLoad = it; touch("deadLoad") }, Modifier.weight(1f))
                     ValidatedNumberField(form, "soilCapacity", soilCapacity, stringResource(R.string.footing_soil_label), { soilCapacity = it; touch("soilCapacity") }, Modifier.weight(1f))
                 }
             }
 
-            if (selectedType != CalculatorEngine.FootingType.COMBINED) {
-                item {
-                    // Unfactored column load for plan size and bearing. Pu above is used for strength checks; neither is derived from the other.
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        ValidatedNumberField(form, "axialServiceLoad", axialServiceLoad, stringResource(R.string.footing_ps_label), { axialServiceLoad = it; touch("axialServiceLoad") }, Modifier.weight(1f))
-                    }
+            item {
+                // L.L. for column 1, on both footing types: the service load is D.L. + L.L., and the factored load is the
+                // code's combination of the same two numbers. The field is required; a blank refuses, it is not read as zero.
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    ValidatedNumberField(form, "liveLoad", liveLoad, stringResource(R.string.footing_ll1_label), { liveLoad = it; touch("liveLoad") }, Modifier.weight(1f))
                 }
             }
 
             if (selectedType == CalculatorEngine.FootingType.COMBINED) {
                 item {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        ValidatedNumberField(form, "axialLoad2", axialLoad2, stringResource(R.string.footing_pu2_label), { axialLoad2 = it; touch("axialLoad2") }, Modifier.weight(1f))
-                        ValidatedNumberField(form, "colDistance", colDistance, stringResource(R.string.footing_distance_label), { colDistance = it; touch("colDistance") }, Modifier.weight(1f))
+                        ValidatedNumberField(form, "deadLoad2", deadLoad2, stringResource(R.string.footing_dl2_label), { deadLoad2 = it; touch("deadLoad2") }, Modifier.weight(1f))
+                        ValidatedNumberField(form, "liveLoad2", liveLoad2, stringResource(R.string.footing_ll2_label), { liveLoad2 = it; touch("liveLoad2") }, Modifier.weight(1f))
                     }
-                    // Requested depth. The engine may raise it to its code minimum (ECP 203-2025 6-7-1 item 5, printed) and says so in the report.
+                    // Distance between the columns, and the requested depth. The engine may raise the depth to its code
+                    // minimum (ECP 203-2025 6-7-1 item 5, printed) and says so in the report.
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        ValidatedNumberField(form, "colDistance", colDistance, stringResource(R.string.footing_distance_label), { colDistance = it; touch("colDistance") }, Modifier.weight(1f))
                         ValidatedNumberField(form, "combinedThickness", combinedThickness, stringResource(R.string.footing_thickness_label2), { combinedThickness = it; touch("combinedThickness") }, Modifier.weight(1f))
                     }
                 }
@@ -351,10 +357,10 @@ fun FootingScreen(
 
             item {
                 // LazyColumn item index per field (the combined-only row shifts later rows by one).
-                val shift = 1 // the combined-only row or the service-load row always occupies item 5
+                val shift = 1 // the combined-only row always occupies item 5
                 val fieldItemIndex = mapOf(
                     "colLength" to 2, "colWidth" to 2, "fcu" to 3, "fy" to 3,
-                    "axialLoad" to 4, "soilCapacity" to 4, "axialServiceLoad" to 5, "axialLoad2" to 5, "colDistance" to 5, "combinedThickness" to 5,
+                    "deadLoad" to 4, "soilCapacity" to 4, "liveLoad" to 5, "deadLoad2" to 5, "liveLoad2" to 5, "colDistance" to 5, "combinedThickness" to 5,
                     "maxLeft" to 5 + shift, "maxRight" to 5 + shift,
                     "barDiameter" to 6 + shift, "barSpacing" to 6 + shift,
                     "excavationDepth" to 8 + shift, "workingSpace" to 8 + shift, "blindingThickness" to 8 + shift,
@@ -388,11 +394,14 @@ fun FootingScreen(
                                 FieldSpec("colWidth", colWidth, FieldKind.POSITIVE),
                                 FieldSpec("fcu", fcu, FieldKind.POSITIVE),
                                 FieldSpec("fy", fy, FieldKind.POSITIVE),
-                                FieldSpec("axialLoad", axialLoad, FieldKind.POSITIVE),
+                                // D.L. and L.L. are both required on both footing types: a blank is refused, never read as
+                                // zero. L.L. may legitimately be zero, D.L. may not (ServiceLoads carries the same guard).
+                                FieldSpec("deadLoad", deadLoad, FieldKind.POSITIVE),
                                 FieldSpec("soilCapacity", soilCapacity, FieldKind.POSITIVE),
-                                FieldSpec("axialServiceLoad", axialServiceLoad, FieldKind.POSITIVE, group = "single"),
-                                // Engine runs the combined design only when p2 > 0 and distance > 0.
-                                FieldSpec("axialLoad2", axialLoad2, FieldKind.POSITIVE, group = "combined"),
+                                FieldSpec("liveLoad", liveLoad, FieldKind.NON_NEGATIVE),
+                                // Engine runs the combined design only when the second column's dead load and the distance are entered.
+                                FieldSpec("deadLoad2", deadLoad2, FieldKind.POSITIVE, group = "combined"),
+                                FieldSpec("liveLoad2", liveLoad2, FieldKind.NON_NEGATIVE, group = "combined"),
                                 FieldSpec("colDistance", colDistance, FieldKind.POSITIVE, group = "combined"),
                                 FieldSpec("combinedThickness", combinedThickness, FieldKind.POSITIVE, group = "combined"),
                                 FieldSpec("maxLeft", maxLeft, FieldKind.POSITIVE, group = "left"),
@@ -421,8 +430,8 @@ fun FootingScreen(
                         }
                         viewModel.calculateFooting(
                             type = selectedType,
-                            p = checked.value("axialLoad"),
-                            ps = if (combined) null else checked.value("axialServiceLoad"),
+                            deadLoad = checked.value("deadLoad"),
+                            liveLoad = checked.value("liveLoad"),
                             fcu = checked.value("fcu"),
                             fy = checked.value("fy"),
                             soil = checked.value("soilCapacity"),
@@ -432,7 +441,8 @@ fun FootingScreen(
                             preferredDiameter = checked.value("barDiameter").toInt(),
                             preferredSpacing = checked.value("barSpacing"),
                             // Not applicable (type != COMBINED): engine ignores them; 0.0 = "not used".
-                            p2 = checked.valueOrNull("axialLoad2") ?: 0.0,
+                            deadLoad2 = checked.valueOrNull("deadLoad2") ?: 0.0,
+                            liveLoad2 = checked.valueOrNull("liveLoad2") ?: 0.0,
                             distance = (checked.valueOrNull("colDistance") ?: 0.0) * 1000.0,
                             maxLeft = checked.valueOrNull("maxLeft")?.let { it * 1000.0 },
                             maxRight = checked.valueOrNull("maxRight")?.let { it * 1000.0 },
@@ -551,7 +561,7 @@ fun FootingScreen(
                 if (!res.isCombined && res.serviceLoadKn == null) {
                     item {
                         AppText(
-                            "Service-load basis unknown: this result has no entered service load Ps (saved before that input existed). Bearing and plan size are not redesigned. Enter Ps and calculate again.",
+                            "Service-load basis unknown: this result carries no entered service load (it was saved before the D.L. / L.L. inputs existed). Bearing and plan size are not redesigned. Enter D.L. and L.L. and calculate again.",
                             fontSize = 12.sp, color = MaterialTheme.colorScheme.error
                         )
                     }

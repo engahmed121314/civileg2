@@ -2847,16 +2847,19 @@ class CalculatorEngine @Inject constructor(
     }
 
     fun calculateFooting(
-        type: FootingType, p: Double, fcu: Double, fy: Double, soil: Double, colB: Double, colT: Double,
-        code: DesignCode, preferredDiameter: Int = 16, preferredSpacing: Double = 150.0, p2: Double = 0.0, distance: Double = 0.0, 
+        type: FootingType, deadLoad: Double, liveLoad: Double, fcu: Double, fy: Double, soil: Double, colB: Double, colT: Double,
+        code: DesignCode, preferredDiameter: Int = 16, preferredSpacing: Double = 150.0,
+        /** Second column of a COMBINED footing: its own dead and live load, kN. Both are required when the type is COMBINED. */
+        deadLoad2: Double = 0.0, liveLoad2: Double = 0.0, distance: Double = 0.0,
         maxLeft: Double? = null, maxRight: Double? = null, maxTop: Double? = null, maxBottom: Double? = null,
         numPiles: Int = 4, pileDia: Double = 500.0, pileCapacity: Double = 500.0,
-        /** Explicit unfactored (service) column load, kN. Required for the single-column plan/bearing design; never derived from [p]. */
-        ps: Double? = null,
         /** Requested depth of the COMBINED footing, mm, from the screen's thickness field. The engine may raise it to its code minimum. */
         combinedThickness: Double = 600.0
     ): FootingResult {
-        InputGuard.positive("p", p)
+        // The page enters D.L. and L.L. separately. The service load is their sum and the factored load is built
+        // forward from them by the selected code's combination; neither is derived from the other.
+        InputGuard.positive("deadLoad", deadLoad)
+        InputGuard.nonNegative("liveLoad", liveLoad)
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
         InputGuard.positive("soil", soil)
@@ -2873,8 +2876,9 @@ class CalculatorEngine @Inject constructor(
                 else -> "${type.displayNameEn} footing is not supported yet: no design is issued for it."
             }
         }
-        require(type != FootingType.COMBINED || (p2 > 0.0 && distance > 0.0)) {
-            "Combined footing needs the second column load P2 and the distance between columns, both greater than zero."
+        require(type != FootingType.COMBINED || (deadLoad2 > 0.0 && distance > 0.0)) {
+            "Combined footing needs the second column's dead load D.L.2 and the distance between columns, both greater than zero / " +
+                "القاعدة المشتركة تحتاج الحمل الميت للعمود الثاني D.L.2 والمسافة بين العمودين، وكلاهما أكبر من صفر"
         }
 
         val domainCode = code
@@ -2889,10 +2893,11 @@ class CalculatorEngine @Inject constructor(
         // its own 600 mm request: the field belongs to the combined page and must not move the single footing.
         val initialDepth = if (type == FootingType.COMBINED) combinedThickness else 600.0
 
-        if (type == FootingType.COMBINED && p2 > 0.0 && distance > 0.0) {
+        if (type == FootingType.COMBINED && deadLoad2 > 0.0 && distance > 0.0) {
             val combinedRes = footingEngine.designCombinedFooting(
                 fcu = fcu, fy = fy,
-                axialLoad1 = p, axialLoad2 = p2,
+                deadLoad1 = deadLoad, liveLoad1 = liveLoad,
+                deadLoad2 = deadLoad2, liveLoad2 = liveLoad2,
                 distanceBetweenColumns = distance,
                 soilBearingCapacity = soil,
                 footingDepth = initialDepth,
@@ -2988,16 +2993,14 @@ class CalculatorEngine @Inject constructor(
             "This footing type ($type) is not designed from the single-column footing page: the inputs it needs are not collected here. Use its dedicated screen; no isolated-footing substitute is issued. / هذا النوع من القواعد لا يُصمَّم من شاشة القاعدة المنفصلة؛ استخدم الشاشة المخصصة له ولا تُصدر نتيجة بديلة."
         }
 
-        // Plan size and bearing need the real unfactored load. No average factor or D/L split is assumed: without Ps no plan is designed.
-        require(ps != null && ps > 0.0) {
-            "Service load Ps (kN, unfactored) is required to design the plan and check bearing. Enter Ps; it is not derived from Pu."
-        }
+        // Plan size and bearing need the service load, and the strength checks need the factored one. Both come from
+        // the D.L. / L.L. the page entered: the service load is their sum, the factored load is the code's combination
+        // of the same two numbers. No average factor and no division are involved.
         val res = footingEngine.designIsolatedFooting(
             fcu = fcu, fy = fy, columnWidth = colB, columnDepth = colT,
-            axialLoad = p, momentX = 0.0, momentY = 0.0,
+            deadLoad = deadLoad, liveLoad = liveLoad, momentX = 0.0, momentY = 0.0,
             soilBearingCapacity = soil, footingDepth = initialDepth,
-            loadCombination = LoadCombination.DEAD_LIVE,
-            serviceAxialLoad = ps
+            loadCombination = LoadCombination.DEAD_LIVE
         )
 
         val widthM = res.requiredWidth / 1000.0
@@ -3030,13 +3033,14 @@ class CalculatorEngine @Inject constructor(
         )
 
         val ref = if (domainCode == DesignCode.ECP) "ECP 203-2025 (footing: Eq 4-29 shear, Eq 4-44/4-46 punching on net force, Table 4-1 K limit; plan size and bearing not compared)" else codeNoteRef(domainCode)
-        val pService: Double = ps
+        val pService: Double = deadLoad + liveLoad
+        val pFactored: Double = LoadCombination.DEAD_LIVE.factored(domainCode, ServiceLoads(deadLoad, liveLoad))
         val steps = listOf(
             CalculationStep(
                 stepNumber = 1, title = "Service Load and Plan Area",
-                formula = "Plan area A = B x L sized from the entered service load Ps (net of overburden) and q_allow",
-                formulaWithValues = "Ps = ${"%.0f".format(pService)} kN (entered); Pu = ${"%.0f".format(p)} kN (entered); plan area provided = ${"%.2f".format(res.requiredWidth * res.requiredLength / 1e6)} m²",
-                result = "Ps = ${"%.0f".format(pService)} kN, Pu = ${"%.0f".format(p)} kN", unit = "kN",
+                formula = "Ps = D.L. + L.L. (entered); Pu = the selected code's combination of the same two loads; plan area A = B x L sized from Ps (net of overburden) and q_allow",
+                formulaWithValues = "D.L. = ${"%.0f".format(deadLoad)} kN, L.L. = ${"%.0f".format(liveLoad)} kN (entered) → Ps = ${"%.0f".format(pService)} kN, Pu = ${"%.0f".format(pFactored)} kN; plan area provided = ${"%.2f".format(res.requiredWidth * res.requiredLength / 1e6)} m²",
+                result = "Ps = ${"%.0f".format(pService)} kN, Pu = ${"%.0f".format(pFactored)} kN", unit = "kN",
                 codeReference = ref
             ),
             CalculationStep(
@@ -3086,7 +3090,7 @@ class CalculatorEngine @Inject constructor(
             column1Size = Pair(colB, colT),
             calculationSteps = steps,
             coverMm = footingEngine.getMinCover(),
-            serviceLoadKn = ps
+            serviceLoadKn = pService
         )
     }
 
