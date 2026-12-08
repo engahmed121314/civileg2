@@ -1533,6 +1533,7 @@
     <string name="slab_equations_title">معادلات التصميم</string>
     <string name="slab_reinforcement_subtitle">تفاصيل التسليح</string>
     <string name="slab_name_hint">اسم البلاطة</string>
+    <string name="slab_save_as_new">حفظ كسجل جديد</string>
     <string name="slab_safe">البلاطة آمنة</string>
     <string name="slab_unsafe">البلاطة غير آمنة</string>
     <string name="slab_thickness_label2">السمك (t) مم</string>
