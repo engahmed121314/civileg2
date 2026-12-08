@@ -12,6 +12,7 @@ import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.FootingDesign
 import com.civileg.app.domain.calculations.ecp.CombinedFootingResult
 import com.civileg.app.domain.calculations.ecp.ECPCombinedFooting
+import com.civileg.app.domain.calculations.utils.CombinedFootingDrawingBars
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.GenericSafetyCheck
 import com.civileg.app.domain.entities.LoadCombination
@@ -295,26 +296,27 @@ class CombinedFootingViewModel @Inject constructor(
                     val c2dDraw = state.col2Depth.toDoubleOrNull() ?: 400.0
                     val distDraw = state.distanceBetweenColumns.toDoubleOrNull() ?: 5000.0
                     if (eR != null) {
-                        val longNums = Regex("\\d+").findAll(eR.longBottomBars).map { it.value.toInt() }.toList()
-                        val longCount = longNums.getOrNull(0) ?: 8
-                        val longDia = longNums.getOrNull(1)?.toDouble() ?: 16.0
-                        val transNums = Regex("\\d+").findAll(eR.transBottomBars).map { it.value.toInt() }.toList()
-                        val transCount = transNums.getOrNull(0) ?: 6
-                        val transDia = transNums.getOrNull(1)?.toDouble() ?: 12.0
-                        val topNums = Regex("\\d+").findAll(eR.longTopBars).map { it.value.toInt() }.toList()
-                        val topCount = if (eR.longTopAs > 0.0) (topNums.getOrNull(0) ?: 0) else 0
-                        val topDia = topNums.getOrNull(1)?.toDouble() ?: 0.0
-                        val longSpacing = ((eR.footingLength * 1000.0 - 2 * 75.0) / (longCount - 1).coerceAtLeast(1)).coerceIn(100.0, 250.0)
-                        val transSpacing = ((eR.footingWidth * 1000.0 - 2 * 75.0) / (transCount - 1).coerceAtLeast(1)).coerceIn(100.0, 250.0)
+                        // The bars come from the design's own count and diameter fields, never out of the designation
+                        // string: a digit regex read of that string drew 8Ø16 and 6Ø12 whenever the wording
+                        // did not parse, and a record saved before those fields existed printed the same two numbers.
+                        // A group the design holds no bars for is drawn as nothing. The spacing is the design's, not a
+                        // clamped one: the count is the design's, so the spacing that follows from it is real.
+                        val drawn = CombinedFootingDrawingBars.of(eR, ECPCombinedFooting.MIN_COVER)
                         com.civileg.app.shared.reporting.PdfDrawingGenerator.generateCombinedFootingDrawing(
                             footingLength = eR.footingLength * 1000, footingWidth = eR.footingWidth * 1000,
                             footingThickness = eR.footingThickness,
                             col1W = c1wDraw, col1D = c1dDraw, col2W = c2wDraw, col2D = c2dDraw,
                             distanceBetweenColumns = distDraw,
-                            longBarCount = longCount, longBarDia = longDia, longBarSpacing = longSpacing,
-                            transBarCount = transCount, transBarDia = transDia, transBarSpacing = transSpacing,
+                            longBarCount = drawn.longBottom?.count ?: 0,
+                            longBarDia = drawn.longBottom?.diaMm ?: 0.0,
+                            longBarSpacing = drawn.longBottom?.spacingMm ?: 0.0,
+                            transBarCount = drawn.transBottom?.count ?: 0,
+                            transBarDia = drawn.transBottom?.diaMm ?: 0.0,
+                            transBarSpacing = drawn.transBottom?.spacingMm ?: 0.0,
+                            cover = ECPCombinedFooting.MIN_COVER,
                             soilPressureMax = eR.qMax,
-                            topBarCount = topCount, topBarDia = topDia
+                            topBarCount = drawn.longTop?.count ?: 0,
+                            topBarDia = drawn.longTop?.diaMm ?: 0.0
                         )
                     } else if (fR != null) {
                         val barDia = fR.reinforcement.barDiameter
