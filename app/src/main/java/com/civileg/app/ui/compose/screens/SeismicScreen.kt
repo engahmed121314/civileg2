@@ -613,20 +613,20 @@ fun SeismicScreen(
 
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    SeismicInputField(numFloors, stringResource(R.string.seismic_num_floors), { numFloors = it }, Modifier.weight(1f), KeyboardType.Number)
-                    SeismicInputField(avgFloorHeight, stringResource(R.string.seismic_avg_floor_height), { avgFloorHeight = it }, Modifier.weight(1f))
+                    SeismicInputField(numFloors, stringResource(R.string.seismic_num_floors), { numFloors = it }, Modifier.weight(1f).testTag("field_numFloors"), KeyboardType.Number)
+                    SeismicInputField(avgFloorHeight, stringResource(R.string.seismic_avg_floor_height), { avgFloorHeight = it }, Modifier.weight(1f).testTag("field_avgFloorHeight"))
                 }
             }
 
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    SeismicInputField(totalWeight, stringResource(R.string.seismic_total_weight), { totalWeight = it }, Modifier.weight(1f))
-                    if (selectedCode != SeismicCodeOption.SBC_301) SeismicInputField(importanceFactor, stringResource(R.string.seismic_importance_factor), { importanceFactor = it }, Modifier.weight(1f))
+                    SeismicInputField(totalWeight, stringResource(R.string.seismic_total_weight), { totalWeight = it }, Modifier.weight(1f).testTag("field_totalWeight"))
+                    if (selectedCode != SeismicCodeOption.SBC_301) SeismicInputField(importanceFactor, stringResource(R.string.seismic_importance_factor), { importanceFactor = it }, Modifier.weight(1f).testTag("field_importanceFactor"))
                 }
             }
 
             if (selectedCode != SeismicCodeOption.SBC_301) item {
-                SeismicInputField(reductionFactor, stringResource(R.string.seismic_response_modification), { reductionFactor = it }, Modifier.fillMaxWidth())
+                SeismicInputField(reductionFactor, stringResource(R.string.seismic_response_modification), { reductionFactor = it }, Modifier.fillMaxWidth().testTag("field_reductionFactor"))
             }
 
             // Total height info chip, shown only once the floors and the storey height are entered.
@@ -1078,13 +1078,14 @@ fun SeismicScreen(
                             icon = Icons.Default.PictureAsPdf
                         )
 
-                        AppButton(
-                            label = "DXF",
-                            onClick = { viewModel.exportToDxf(context) },
-                            modifier = Modifier.weight(1f),
-                            style = AppButtonStyle.Outline,
-                            fontWeight = FontWeight.Bold
-                        )
+                        // No DXF button: this page has no sheet to export. The old sheet was a 600 x 400 mm
+                        // rectangle with invented W/H dimensions, so it was removed, and the button stayed
+                        // behind offering an export that could only ever write nothing. A page that computes
+                        // and has no geometry is not a defect; a control that can never work is. A seismic
+                        // sheet needs its own row and its own reason, drawn from what is actually on this
+                        // screen: the spectrum curve, the vertical force distribution, the base-shear
+                        // triangle. Until then 03-drawing.dxf stays in the page's contract and this page
+                        // stays red, which is the honest state.
 
                         AppButton(
                             label = stringResource(R.string.save),
