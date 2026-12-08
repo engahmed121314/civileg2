@@ -17,7 +17,25 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import java.io.File
+import com.civileg.app.shared.state.InputSnapshot
+import com.civileg.app.shared.state.blocksResult
 import javax.inject.Inject
+
+/**
+ * The inputs a seismic run reads, as one object so that equality decides staleness. A field added here is covered
+ * automatically, because the compiler writes equals for a data class; a hand-maintained list of fields would not be.
+ */
+data class SeismicInputs(
+    val totalWeight: String,
+    val seismicZone: String,
+    val soilType: String,
+    val importanceFactor: String,
+    val responseModFactor: String,
+    val buildingHeight: String,
+    val floorWeights: List<Double>,
+    val floorHeights: List<Double>,
+    val designCode: String
+)
 
 data class SeismicUiState(
     // Building parameters
@@ -43,8 +61,23 @@ data class SeismicUiState(
      * The state the shown result was computed from. The report prints this, never the live form: an input edited
      * after the run must not appear beside that run's numbers.
      */
-    val calcSnapshot: SeismicUiState? = null
-)
+    val calcSnapshot: SeismicUiState? = null,
+    /** The inputs the shown result was computed from; null when no run has stored one. */
+    val solvedInputs: InputSnapshot<SeismicInputs>? = null
+) {
+    /** The inputs as the form holds them now. */
+    fun inputs(): SeismicInputs = SeismicInputs(
+        totalWeight, seismicZone, soilType, importanceFactor, responseModFactor, buildingHeight,
+        floorWeights, floorHeights, designCode
+    )
+
+    /**
+     * True when the result on screen was computed from inputs that are no longer the ones on screen. A page that
+     * shows one run's numbers under another run's inputs is the defect this answers; the result is kept rather than
+     * dropped so it can still be read, and export and save refuse while this is set.
+     */
+    val resultIsStale: Boolean get() = result != null && solvedInputs.blocksResult(inputs())
+}
 
 @HiltViewModel
 class SeismicViewModel @Inject constructor(
@@ -156,7 +189,8 @@ class SeismicViewModel @Inject constructor(
                         calcSnapshot = it.copy(
                             result = null, spectrumValues = emptyList(), forceDistribution = emptyList(),
                             isLoading = false, isExporting = false, errors = emptyList(), calcSnapshot = null
-                        )
+                        ),
+                        solvedInputs = InputSnapshot.of(state.inputs())
                     )
                 }
             } catch (e: Exception) {
@@ -170,6 +204,7 @@ class SeismicViewModel @Inject constructor(
 
     /** Export just the CAD drawing (no PDF) for the current design. */
     fun exportToDxf(context: Context, onComplete: (File?) -> Unit = {}) {
+        if (_uiState.value.resultIsStale) return
         com.civileg.app.utils.DxfQuickExport.export(
             context = context,
             drawing = buildDxfDrawing(),
@@ -182,6 +217,7 @@ class SeismicViewModel @Inject constructor(
     fun exportToPdf(context: Context, onComplete: (File?) -> Unit) {
         val live = _uiState.value
         val res = live.result ?: return
+        if (live.resultIsStale) return
         // Every input printed comes from the run that produced this result, never the form as it stands now.
         val state = live.calcSnapshot ?: live
 

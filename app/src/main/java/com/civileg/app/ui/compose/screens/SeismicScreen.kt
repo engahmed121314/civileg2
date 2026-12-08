@@ -948,6 +948,14 @@ fun SeismicScreen(
                     val labelTitle = stringResource(R.string.seismic_pdf_title, selectedCode.displayName)
                     // Exporting state managed inline
                     val labelError = stringResource(R.string.beam_pdf_error)
+                    // The result stays on screen so it can still be read, and says why it cannot leave the page.
+                    if (uiState.resultIsStale) {
+                        AppText(
+                            stringResource(R.string.result_stale_inputs_changed),
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AppButton(
                             label = stringResource(R.string.pdf_report),
@@ -1028,7 +1036,7 @@ fun SeismicScreen(
                                 }
                             },
                             modifier = Modifier.weight(1f),
-                            enabled = !isExporting,
+                            enabled = !isExporting && !uiState.resultIsStale,
                             loading = isExporting,
                             icon = Icons.Default.PictureAsPdf
                         )
@@ -1036,6 +1044,7 @@ fun SeismicScreen(
                         AppButton(
                             label = "DXF",
                             onClick = { viewModel.exportToDxf(context) },
+                            enabled = !uiState.resultIsStale,
                             modifier = Modifier.weight(1f),
                             style = AppButtonStyle.Outline,
                             fontWeight = FontWeight.Bold
@@ -1044,6 +1053,7 @@ fun SeismicScreen(
                         AppButton(
                             label = stringResource(R.string.save),
                             onClick = { showSaveDialog = true },
+                            enabled = !uiState.resultIsStale,
                             modifier = Modifier.weight(1f),
                             icon = Icons.Default.Save,
                             containerOverride = MaterialTheme.colorScheme.secondary,
