@@ -171,4 +171,20 @@ class AciSbcWallOpeningTest {
         // asVFace = 0.0025*300*1000/2 = 375 mm2/m -> floor5(78.54e3/375) = 205
         assertEquals(205.0, r.lintel!!.verticalMeshSpacingMm, 0.5)
     }
+
+    // 9. A single-layer wall (t <= 250) takes the same two trim bars as a thick one: the requirement
+    //    carries no layer condition, and the row states the 600 mm extension or the corner anchorage.
+    //    The clause number stays off the sheet, so the step text must not print one.
+    @Test
+    fun thinWall_singleLayer_stillGetsTwoTrimBars() {
+        val r = ACIWallOpening().design(
+            inputs(wallThicknessMm = 200.0, openingWidthMm = 1500.0, openingHeightMm = 1000.0,
+                openingFromBaseMm = 1000.0, wallLengthMm = 5000.0, loadAboveOpeningKNm = 60.0)
+        )
+        assertEquals(2, r.openingReinforcement.numberOfBars)
+        assertEquals(16.0, r.openingReinforcement.barDiameterMm, 1e-9)
+        val trimStep = r.calculationSteps.first { it.startsWith("Opening trim") }
+        assertTrue("the row must state the extension it requires", trimStep.contains("600 mm"))
+        assertFalse("no clause number on the sheet", trimStep.contains("11.7.5.1"))
+    }
 }
