@@ -400,8 +400,10 @@ class ECPFooting : FootingDesign {
         val nominalBars = ceil(asFinal / barArea).toInt()
         val nominalSpacing = floor(1000.0 / nominalBars)
 
-        // 6. المسافة بين القضبان — slab max spacing per ECP 203-2025 §7-3-2-7 (printed 7-7), which defers
-        // slabs to §6-2-1-2-4 (2018 cite §7-1-3-3 superseded)
+        // 6. المسافة بين القضبان — لا بند للكود هنا: بند ECP 203 6-7 (الأساسات) لا يعطي حداً أقصى للمسافة بين
+        // أسياخ القاعدة، وبند الحد الأقصى للمسافات 7-3-2-7-2 يحيل البلاطات والكمرات والأعمدة والحوائط فقط، ولا يذكر
+        // الأساسات. فالحد 250 مم و3d و750 مم حد اختاره التطبيق وليس اشتراطاً من الكود: 250 سقف تخطيط، ومعه حدان
+        // موروثان (3d و750) لا بند في 6-7 ولا في الباب السابع يذكرهما.
         val maxSpacing = min(250.0, min(3.0 * d, 750.0))
         val finalSpacing = nominalSpacing.coerceIn(minSpacing, maxSpacing)
         val actualBars = ceil(1000.0 / finalSpacing).toInt()
