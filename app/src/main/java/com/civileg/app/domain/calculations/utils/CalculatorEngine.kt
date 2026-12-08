@@ -3284,11 +3284,12 @@ class CalculatorEngine @Inject constructor(
         )
     }
 
-    private fun codeNoteRef(code: DesignCode): String = when (code) {
-        DesignCode.ECP -> DesignCode.ECP.version
-        DesignCode.ACI -> DesignCode.ACI.version
-        DesignCode.SBC -> DesignCode.SBC.version
-    }
+    /** The code name a reference field may carry. The edition hedge ("(edition not verified)") belongs in prose,
+     *  never in a citation: a reference field exists to name the clause, and a doubt printed inside it makes the
+     *  citation say nothing. */
+    private fun codeNameOnly(code: DesignCode): String = code.version.substringBefore(" (").trim()
+
+    private fun codeNoteRef(code: DesignCode): String = codeNameOnly(code)
 
     private fun barAreaMm2(diameter: Double): Double = Math.PI / 4.0 * diameter * diameter
 
