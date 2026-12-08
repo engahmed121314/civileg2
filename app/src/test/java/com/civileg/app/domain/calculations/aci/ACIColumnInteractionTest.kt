@@ -57,15 +57,24 @@ class ACIColumnInteractionTest {
         assertNull(col.checkInteraction(30.0, 400.0, 400.0, 400.0, ordinates(8, 400.0, 400.0, 60.0), 2800e3))
     }
 
-    private fun centeredBars(nBars: Int, w: Double, h: Double, dp: Double, ab: Double) =
-        col.layoutPerimeterBars(nBars, w, h, dp).map { Triple(it.first - w / 2.0, it.second - h / 2.0, ab) }
+    /**
+     * Bars on the perimeter, placed where the engine places them: d' = cover + tie diameter + db/2, not a fixed
+     * offset. For dia.20 that is 40 + 10 + 10 = 60, so the dia.20 layouts here are unchanged; a call with any other
+     * diameter now gets its own centroid instead of inheriting 60.
+     */
+    private fun centeredBars(nBars: Int, w: Double, h: Double, barDiameter: Double): List<Triple<Double, Double, Double>> {
+        val tiesD = if (barDiameter <= 32.0) 10.0 else 12.0
+        val dp = col.getMinCover() + tiesD + barDiameter / 2.0
+        val ab = PI * barDiameter * barDiameter / 4.0
+        return col.layoutPerimeterBars(nBars, w, h, dp).map { Triple(it.first - w / 2.0, it.second - h / 2.0, ab) }
+    }
 
     @Test
     fun `inclined neutral axis at 45 degrees matches a closed-form benchmark`() {
         // Independent hand derivation (no clipping code): 4 corner dia.20, 400x400, fc=24,
         // theta=45deg, c=500mm. Compression zone = square minus a right triangle of leg
         // 198.9592 mm; per-bar strains from s = tmax - (x+y)/sqrt(2). See CLAUSE_LOG F-08.
-        val bars = centeredBars(4, 400.0, 400.0, 60.0, ab20)
+        val bars = centeredBars(4, 400.0, 400.0, 20.0)
         val (phiPn, phiMnx, phiMny) = col.contourPointAt(30.0, 400.0, 400.0, 400.0, bars, PI / 4, 500.0)
         assertEquals(2039460.215, phiPn, 1.0)
         assertEquals(45278623.759, phiMnx, 1.0)
@@ -75,21 +84,21 @@ class ACIColumnInteractionTest {
     @Test
     fun `biaxial contour - 8T20 passes Mx=My=80 kNm at Pu 1500 kN`() {
         // Contour radius at 45 deg = 130.595 kNm > |Mu| = 113.14 kNm (hand-computed, CLAUSE_LOG F-08)
-        assertTrue(col.checkBiaxial(30.0, 400.0, 400.0, 400.0, centeredBars(8, 400.0, 400.0, 60.0, ab20), 1500e3, 80e6, 80e6))
+        assertTrue(col.checkBiaxial(30.0, 400.0, 400.0, 400.0, centeredBars(8, 400.0, 400.0, 20.0), 1500e3, 80e6, 80e6))
     }
 
     @Test
     fun `biaxial contour - 8T20 fails Mx=My=100 kNm, 12T20 passes`() {
         // |Mu| = 141.42 kNm: 8T20 contour 130.595 (fail), 10T20 140.024 (fail), 12T20 149.646 (pass).
         // The independent per-axis check wrongly accepted 8T20 (144.5 per axis) - this is the F-08 gap.
-        assertFalse(col.checkBiaxial(30.0, 400.0, 400.0, 400.0, centeredBars(8, 400.0, 400.0, 60.0, ab20), 1500e3, 100e6, 100e6))
-        assertFalse(col.checkBiaxial(30.0, 400.0, 400.0, 400.0, centeredBars(10, 400.0, 400.0, 60.0, ab20), 1500e3, 100e6, 100e6))
-        assertTrue(col.checkBiaxial(30.0, 400.0, 400.0, 400.0, centeredBars(12, 400.0, 400.0, 60.0, ab20), 1500e3, 100e6, 100e6))
+        assertFalse(col.checkBiaxial(30.0, 400.0, 400.0, 400.0, centeredBars(8, 400.0, 400.0, 20.0), 1500e3, 100e6, 100e6))
+        assertFalse(col.checkBiaxial(30.0, 400.0, 400.0, 400.0, centeredBars(10, 400.0, 400.0, 20.0), 1500e3, 100e6, 100e6))
+        assertTrue(col.checkBiaxial(30.0, 400.0, 400.0, 400.0, centeredBars(12, 400.0, 400.0, 20.0), 1500e3, 100e6, 100e6))
     }
 
     @Test
     fun `biaxial contour reproduces the uniaxial solution on the axis`() {
-        val bars = centeredBars(8, 400.0, 400.0, 60.0, ab20)
+        val bars = centeredBars(8, 400.0, 400.0, 20.0)
         // contour radius along the y direction = 144.516 kNm = the uniaxial checkInteraction result
         assertTrue(col.checkBiaxial(30.0, 400.0, 400.0, 400.0, bars, 1500e3, 0.0, 144.0e6))
         assertFalse(col.checkBiaxial(30.0, 400.0, 400.0, 400.0, bars, 1500e3, 0.0, 145.0e6))
