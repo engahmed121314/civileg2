@@ -46,7 +46,12 @@ data class CombinedFootingUiState(
     val footingDesignResult: com.civileg.app.domain.calculations.base.FootingDesignResult? = null,
     val isLoading: Boolean = false,
     val isExporting: Boolean = false,
-    val errors: List<String> = emptyList()
+    val errors: List<String> = emptyList(),
+    /**
+     * The state the shown result was computed from. The report prints this, never the live form: an input edited
+     * after the run must not appear beside that run's numbers.
+     */
+    val calcSnapshot: CombinedFootingUiState? = null
 )
 
 @HiltViewModel
@@ -148,7 +153,16 @@ class CombinedFootingViewModel @Inject constructor(
                             fy = fy
                         )
                         _uiState.update {
-                            it.copy(result = result, footingDesignResult = null, isLoading = false, errors = emptyList())
+                            it.copy(
+                                result = result,
+                                footingDesignResult = null,
+                                isLoading = false,
+                                errors = emptyList(),
+                                calcSnapshot = it.copy(
+                                    result = null, footingDesignResult = null, isLoading = false,
+                                    isExporting = false, errors = emptyList(), calcSnapshot = null
+                                )
+                            )
                         }
                     }
                     else -> {
@@ -170,7 +184,16 @@ class CombinedFootingViewModel @Inject constructor(
                             col2Depth = c2d    // FIX: pass column 2 dimensions
                         )
                         _uiState.update {
-                            it.copy(footingDesignResult = result, result = null, isLoading = false, errors = emptyList())
+                            it.copy(
+                                footingDesignResult = result,
+                                result = null,
+                                isLoading = false,
+                                errors = emptyList(),
+                                calcSnapshot = it.copy(
+                                    result = null, footingDesignResult = null, isLoading = false,
+                                    isExporting = false, errors = emptyList(), calcSnapshot = null
+                                )
+                            )
                         }
                     }
                 }
@@ -181,10 +204,12 @@ class CombinedFootingViewModel @Inject constructor(
     }
 
     fun exportToPdf(context: Context, onComplete: (File?) -> Unit) {
-        val state = _uiState.value
-        val ecpRes = state.result
-        val footingRes = state.footingDesignResult
+        val live = _uiState.value
+        val ecpRes = live.result
+        val footingRes = live.footingDesignResult
         if (ecpRes == null && footingRes == null) return
+        // Every input printed comes from the run that produced these results, never the form as it stands now.
+        val state = live.calcSnapshot ?: live
 
         _uiState.update { it.copy(isExporting = true) }
         viewModelScope.launch(Dispatchers.IO) {

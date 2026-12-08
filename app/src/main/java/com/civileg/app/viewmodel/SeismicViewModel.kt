@@ -38,7 +38,12 @@ data class SeismicUiState(
     val forceDistribution: List<SeismicForceDistribution> = emptyList(),
     val isLoading: Boolean = false,
     val isExporting: Boolean = false,
-    val errors: List<String> = emptyList()
+    val errors: List<String> = emptyList(),
+    /**
+     * The state the shown result was computed from. The report prints this, never the live form: an input edited
+     * after the run must not appear beside that run's numbers.
+     */
+    val calcSnapshot: SeismicUiState? = null
 )
 
 @HiltViewModel
@@ -147,7 +152,11 @@ class SeismicViewModel @Inject constructor(
                         spectrumValues = spectrum,
                         forceDistribution = forces,
                         isLoading = false,
-                        errors = emptyList()
+                        errors = emptyList(),
+                        calcSnapshot = it.copy(
+                            result = null, spectrumValues = emptyList(), forceDistribution = emptyList(),
+                            isLoading = false, isExporting = false, errors = emptyList(), calcSnapshot = null
+                        )
                     )
                 }
             } catch (e: Exception) {
@@ -171,8 +180,10 @@ class SeismicViewModel @Inject constructor(
     }
 
     fun exportToPdf(context: Context, onComplete: (File?) -> Unit) {
-        val state = _uiState.value
-        val res = state.result ?: return
+        val live = _uiState.value
+        val res = live.result ?: return
+        // Every input printed comes from the run that produced this result, never the form as it stands now.
+        val state = live.calcSnapshot ?: live
 
         _uiState.update { it.copy(isExporting = true) }
         viewModelScope.launch(Dispatchers.IO) {
