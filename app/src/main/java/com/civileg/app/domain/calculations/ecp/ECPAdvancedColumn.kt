@@ -120,6 +120,19 @@ class ECPAdvancedColumn : ColumnDesign {
         }
         
         val isSlender = slendernessRatio > limit
+        // ECP 203-2025 6-4-7 (أ): the minimum longitudinal steel for this member, on the provided area standing in
+        // for the required one the app does not carry (EcpColumnRules.minSteelAreaFor). A rectangular section takes
+        // the lambda_b form of Eq 6-49 on the governing ratio He/t, a circular one Eq 6-48 on lambda_i = He/i with
+        // i = 0.25 D (Eq 6-32b), and a general section Eq 6-48 on the He/i already formed above.
+        val minSteelMm2 = EcpColumnRules.minSteelAreaFor(
+            areaMm2 = Ag, slender = isSlender,
+            lambdaB = if (columnType is ColumnType.Rectangular) slendernessRatio else 0.0,
+            lambdaI = when (columnType) {
+                is ColumnType.Rectangular -> null
+                is ColumnType.Circular -> 4.0 * slendernessRatio      // He/(0.25 D)
+                else -> slendernessRatio                              // already He/i
+            }
+        )
         if (isSlender) {
             warnings.add("⚠️ Slender column! Second-order effects (P-Delta) must be considered")
             codeNotes.add("ECP 203-2025 6-4 / Table 6-7: Slenderness ratio λ=$slendernessRatio > $limit")
@@ -185,16 +198,19 @@ class ECPAdvancedColumn : ColumnDesign {
         // حساب التسليح
         val reinforcementResult = when(columnType) {
             is ColumnType.Rectangular -> baseDesign.calculateReinforcement(
-                fcu, fy, columnType.width, columnType.depth, axialLoad, designMomentX, designMomentY, loadCombination
+                fcu, fy, columnType.width, columnType.depth, axialLoad, designMomentX, designMomentY, loadCombination,
+                circular = false, minSteelAreaMm2 = minSteelMm2
             )
             is ColumnType.Circular -> {
                 // تقريب دائري لمربع مكافئ
                 val side = sqrt(Ag)
-                baseDesign.calculateReinforcement(fcu, fy, side, side, axialLoad, designMomentX, designMomentY, loadCombination)
+                baseDesign.calculateReinforcement(fcu, fy, side, side, axialLoad, designMomentX, designMomentY, loadCombination,
+                    circular = false, minSteelAreaMm2 = minSteelMm2)
             }
             else -> {
                 val side = sqrt(Ag)
-                baseDesign.calculateReinforcement(fcu, fy, side, side, axialLoad, designMomentX, designMomentY, loadCombination)
+                baseDesign.calculateReinforcement(fcu, fy, side, side, axialLoad, designMomentX, designMomentY, loadCombination,
+                    circular = false, minSteelAreaMm2 = minSteelMm2)
             }
         }
         
@@ -494,6 +510,8 @@ class ECPAdvancedColumn : ColumnDesign {
         return baseDesign.calculateReinforcement(fcu, fy, width, depth, axialLoad, momentX, momentY, loadCombination)
     }
     
+    // 6-4-7 (أ) short-column minimum, for callers that hold no slenderness. designAdvancedColumn computes the member's
+    // own minimum with EcpColumnRules.minSteelAreaFor and passes it into the section design.
     override fun getMinReinforcementRatio(): Double = 0.008
     override fun getMaxReinforcementRatio(): Double = EcpColumnRules.maxSteelRatio(EcpColumnRules.Position.MIDDLE) //
     override fun getMinSpacing(): Double = 100.0
@@ -705,7 +723,7 @@ class ECPAdvancedColumn : ColumnDesign {
      * العزمة الإضافية لعمود نحيف في مبنى مقيد جانبياً — ECP 203-2025 6-4-5-2
      *
      * The clause, equation by equation:
-     *  - lambda = H0/t in the direction being designed (6-4-4-a).
+     *  - lambda = He/t in the direction being designed (6-4-4-أ).
      *  - delta = lambda^2 x t / 2000 for the t direction (6-37a), the same in b (6-37b), and lambda_D^2 x D / 2000
      *    for a circular section (6-37c). The general case of 6-37d divides by 30000, as printed on page 6-46.
      *  - Madd = P x delta (6-36).
@@ -718,7 +736,8 @@ class ECPAdvancedColumn : ColumnDesign {
      *
      * @param m1EndKnM the end moment that goes into 6-39; this page passes M2 (single curvature, app assumption)
      * @param sideMm the section side in the plane of bending, which is t of 6-37a
-     * @param effectiveLengthMm H0 for the direction being designed
+     * @param effectiveLengthMm He for the direction being designed: the caller passes k times the unsupported length,
+     *        the effective buckling length of 6-4-4 (أ), not the clear height H0
      */
     fun additionalMomentMethod(
         axialLoadKn: Double,

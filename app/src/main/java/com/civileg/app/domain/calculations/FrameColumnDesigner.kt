@@ -215,8 +215,25 @@ object FrameColumnDesigner {
         }
 
         val engine = CalculationFactory.getColumnDesign(code)
-        val steelMin = engine.getMinReinforcementRatio() * b * h
+        // ECP 203-2025 6-4-7 (أ) with 6-4-4 (أ) and Table 6-7: 0.80% of the area for a short column, the Eq 6-48 / 6-49
+        // percentage for a slender one. The provided area stands in for the required area the app does not carry, and
+        // the governing ratio is the larger of the in-plane and out-of-plane ones (He over the smaller side).
+        val steelMin = if (ecp)
+            EcpColumnRules.minSteelAreaFor(
+                areaMm2 = b * h,
+                slender = klass != SlendernessClass.Short || outSlender,
+                lambdaB = maxOf(lambda, if (outEvaluated) lambdaOut else 0.0)
+            )
+        else engine.getMinReinforcementRatio() * b * h
         val steelMax = engine.getMaxReinforcementRatio() * b * h
+
+        // The ECP engine takes this member's minimum steel, so the design starts from the print's figure and not from
+        // the flat short-column one.
+        fun designSteel(axialKn: Double, momentKnM: Double): ReinforcementResult =
+            if (engine is com.civileg.app.domain.calculations.ecp.ECPColumn)
+                engine.calculateReinforcement(fcu, fy, b, h, axialKn, momentKnM, 0.0, LoadCombination.DEAD_LIVE,
+                    circular = false, minSteelAreaMm2 = steelMin)
+            else engine.calculateReinforcement(fcu, fy, b, h, axialKn, momentKnM, 0.0, LoadCombination.DEAD_LIVE)
 
         if (klass == SlendernessClass.NotPermitted || (ecp && outNotPermitted)) {
             val warn = buildList {
@@ -261,13 +278,13 @@ object FrameColumnDesigner {
 
             var madd = 0.0
             var designMoment = m1
-            var res = engine.calculateReinforcement(fcu, fy, b, h, compression, m1, 0.0, LoadCombination.DEAD_LIVE)
+            var res = designSteel(compression, m1)
 
             if (ecp) {
                 if (klass == SlendernessClass.Slender && !exempt) {
                     madd = compression * (lambda * lambda * tInPlane / 2000.0) / 1e3      // Eq 6-36 with Eq 6-37
                     designMoment = m1 + madd
-                    res = engine.calculateReinforcement(fcu, fy, b, h, compression, designMoment, 0.0, LoadCombination.DEAD_LIVE)
+                    res = designSteel(compression, designMoment)
                 }
             } else if (klass == SlendernessClass.Slender) {
                 val delta = aciMagnifier(compression, heMm, fcu, b, h, res.astProvided)
@@ -276,7 +293,7 @@ object FrameColumnDesigner {
                     continue
                 }
                 designMoment = m1 * delta
-                res = engine.calculateReinforcement(fcu, fy, b, h, compression, designMoment, 0.0, LoadCombination.DEAD_LIVE)
+                res = designSteel(compression, designMoment)
             }
 
             combinations += s.combinationName
@@ -379,7 +396,7 @@ object FrameColumnDesigner {
             else "Second-order moment: delta = ${fmt(designMoments[worst] / max(moments[worst], 1e-9))} on the first-order moment (6.6.4.5.2)"
         }
         notes += "Steel limits ${fmt(steelMin)} to ${fmt(steelMax)} mm2 " +
-            "(${fmt(engine.getMinReinforcementRatio() * 100)}% to ${fmt(engine.getMaxReinforcementRatio() * 100)}% of Ag)"
+            "(${fmt(steelMin / (b * h) * 100)}% to ${fmt(engine.getMaxReinforcementRatio() * 100)}% of the provided area b x h)"
         notes += "My = 0: a plane frame gives one bending direction"
         notes += outNote
         if (shearComputed) notes += shear.codeNotes

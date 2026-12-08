@@ -35,6 +35,13 @@ class EcpColumnRulesTest {
         assertEquals(3728.0, EcpColumnRules.minSteelArea(160000.0, 160000.0, true, lambdaB = 40.0), 1e-6) // (0.25+0.052*40)=2.33%
         assertEquals(1840.0, EcpColumnRules.minSteelArea(160000.0, 160000.0, true, lambdaI = 60.0), 1e-6) // (0.25+0.015*60)=1.15%
         assertEquals(960.0, EcpColumnRules.minSteelArea(80000.0, 160000.0, false), 1e-6)  // 0.008*80000=640 < 0.006*160000=960 floor
+        // The 0.60% floor belongs to the short-column branch only. On the slender branch the print states no floor, and
+        // at lambda_b = 5 the equation is below 0.60% of the actual area (0.51% against 0.60%): 0.51% x 160000 = 816.
+        assertEquals(816.0, EcpColumnRules.minSteelArea(160000.0, 160000.0, true, lambdaB = 5.0), 1e-6) // (0.25+0.052*5)=0.51%
+        // One area (the provided section standing in for the required one): 0.80% of it short, 1.03% at the Table 6-7
+        // boundary of lambda_b = 15, so the slender branch is above the short one at the boundary.
+        assertEquals(1280.0, EcpColumnRules.minSteelAreaFor(160000.0, false), 1e-6)
+        assertEquals(1648.0, EcpColumnRules.minSteelAreaFor(160000.0, true, lambdaB = 15.0), 1e-6) // (0.25+0.052*15)=1.03%
     }
 
     @Test fun ties() { //

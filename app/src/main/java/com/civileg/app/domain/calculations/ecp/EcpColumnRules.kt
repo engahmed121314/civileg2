@@ -120,19 +120,34 @@ object EcpColumnRules {
         }
 
     /**
-     * Min steel, tied columns. requiredConcreteArea is the hand-calculated required area;
-     * ASSUMPTION: the app has no such quantity, callers pass Ag, so the 0.6%-of-actual floor equals 0.6% Ag.
-     * Within Table 6-7: 0.80% of required area, not below 0.60% of actual area.
-     * Above Table 6-7 (rectangular, Eq 6-49): (0.25 + 0.052 lambda_b)% of required area.
-     * General sections use Eq 6-48 (0.25 + 0.015 lambda_i); pass lambdaI for those.
+     * Min steel, tied columns: ECP 203-2025 6-4-7 (أ), with 6-4-4 (أ) and Table 6-7 for the slenderness boundary.
+     *
+     * Short column, the slenderness not above the Table 6-7 value: 0.80% of the required concrete area, not below
+     * 0.60% of the actual area. Slender column, above that value: 0.25 + 0.015 lambda_i per cent of the required area
+     * (Eq 6-48, lambda_i = He/i the general coefficient of 6-4-4 (أ)), or for a rectangular section 0.25 + 0.052
+     * lambda_b per cent (Eq 6-49). The print puts the 0.60% floor in the short-column branch only: it is NOT applied
+     * to the slender branch, which below the Table 6-7 boundary would give less than 0.60% and at the boundary gives
+     * more than 0.80%.
+     *
+     * requiredConcreteArea is the area the analysis requires. The app carries no such quantity, so callers pass the
+     * provided area (see [minSteelAreaFor]): both percentages are then of the same area, the floor cannot bind, and
+     * the result is never below what the print asks, because a required area is not larger than the provided one.
      */
     fun minSteelArea(requiredConcreteArea: Double, actualArea: Double, slender: Boolean,
                      lambdaB: Double = 0.0, lambdaI: Double? = null): Double {
-        val base = if (!slender) 0.0080 * requiredConcreteArea
-        else if (lambdaI != null) (0.25 + 0.015 * lambdaI) / 100.0 * requiredConcreteArea
-        else (0.25 + 0.052 * lambdaB) / 100.0 * requiredConcreteArea
-        return max(base, 0.0060 * actualArea)
+        if (!slender) return max(0.0080 * requiredConcreteArea, 0.0060 * actualArea)
+        val percent = if (lambdaI != null) 0.25 + 0.015 * lambdaI else 0.25 + 0.052 * lambdaB
+        return percent / 100.0 * requiredConcreteArea
     }
+
+    /**
+     * The same minimum for a caller that holds one area, which is every live caller: the provided section stands in
+     * for the required one. lambdaB is the slenderness ratio about the section side in the direction of buckling
+     * (He over that side; for a rectangle that is the smaller side, the larger of the two ratios), lambdaI the general
+     * coefficient He/i of Eq 6-32a / Eq 6-32b.
+     */
+    fun minSteelAreaFor(areaMm2: Double, slender: Boolean, lambdaB: Double = 0.0, lambdaI: Double? = null): Double =
+        minSteelArea(areaMm2, areaMm2, slender, lambdaB, lambdaI)
 
     /** Ties: spacing <= min(15 x smallest long. bar dia, 200 mm). */
     fun tieMaxSpacing(smallestBarDia: Double): Double = min(15.0 * smallestBarDia, 200.0)
