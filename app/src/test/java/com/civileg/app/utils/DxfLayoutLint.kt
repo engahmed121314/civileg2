@@ -240,6 +240,22 @@ object DxfLayoutLint {
         }
         val blocks = p.polys.filter { it.layer.equals("TITLE", true) && it.closed && it.pts.size == 4 }
         val titleLines = p.lines.filter { it.layer.equals("TITLE", true) }
+        // A sheet that draws a border but no title-block rectangle records no title-block issue at all, because the loop
+        // below runs over nothing: absence is not a pass. The same for the lines the block is made of. Part sheets have
+        // no frame, so the first check only applies where a frame was drawn.
+        if (sheet != null && blocks.isEmpty()) {
+            issues += Issue(
+                Kind.TITLE_BLOCK,
+                "the sheet draws a border but no closed four-point title-block rectangle on the TITLE layer: " +
+                    "the title-block checks examined nothing"
+            )
+        }
+        if (texts.any { it.layer.equals("TITLE", true) } && titleLines.isEmpty()) {
+            issues += Issue(
+                Kind.TITLE_BLOCK,
+                "text is drawn on the TITLE layer but no title-block line is: the crossing checks examined nothing"
+            )
+        }
         for (blk in blocks) {
             val bb = blk.box
             for (t in texts) {

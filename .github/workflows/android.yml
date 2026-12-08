@@ -221,6 +221,14 @@ jobs:
       - name: Run unit tests
         run: ./gradlew testFreeDebugUnitTest testPlayDebugUnitTest --no-daemon
 
+      # The DXF guard reads sheets the app actually produced: DxfSampleExportTest writes one DXF per sample sheet into
+      # app/build/dxf-samples during the run above. An empty directory is a failure, not a pass.
+      - name: Install ezdxf for the DXF guard
+        run: pip install ezdxf
+
+      - name: Validate the exported DXF sheets
+        run: python tools/guards/dxf_validate.py app/build/dxf-samples
+
       - name: Generate JaCoCo coverage report
         run: ./gradlew :app:jacocoTestReport --no-daemon
 
