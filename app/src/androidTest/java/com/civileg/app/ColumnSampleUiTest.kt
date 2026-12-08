@@ -28,6 +28,17 @@ class ColumnSampleUiTest {
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
     private val k by lazy { SampleKit(rule, "column") }
 
+    /**
+     * The page will not design until the tension-face exposure class and the Table 2-21 condition are answered,
+     * and neither is preselected: a cover read from a class nobody chose is a number the engineer did not enter.
+     * These two are the page's own first class and first condition row. The chip label is a Kotlin string on the
+     * enum, not a resource, and the language is pinned to English above, so it is matched as written.
+     */
+    private fun answerCover() {
+        k.tapClickable(hasText("1 - first"))
+        k.tapClickable(hasText("severe dryness, relative humidity below 30 percent"))
+    }
+
     private fun design(case: String) {
         // Waiting on "PDF Report" is satisfied by the previous case's screen; wait for the
         // screen itself to move so the dump cannot read a pre-design state (same pattern as FlatSlab).
@@ -49,10 +60,14 @@ class ColumnSampleUiTest {
         k.open("home_column_biaxial")
         k.step("1-ecp-default") {
             k.tapClickable(k.L("Egyptian Code (ECP)"))
+            answerCover()
             k.setField("Width (t) mm", "300"); k.setField("Depth (t) mm", "300")
             k.setField("Column Height (m)", "3.0"); k.setField("Dead Load D (kN)", "350"); k.setField("Live Load L (kN)", "350")
             design("1")
             k.expect("1", "Eq 4-12-a", "required As = 1260 mm2")
+            // With both cover questions answered the refusal is gone; the result card below is what the rest of
+            // this case asserts, so if it ever comes back the first expectation fails with a reason.
+            k.expectAbsent("1", "No design yet")
             k.export("1-ecp-default", k.L("PDF Report"))
         }
         k.step("2-ecp-axial-governs") {
