@@ -1387,10 +1387,11 @@
     <string name="footing_column_width_mm">عرض العمود (مم)</string>
     <string name="footing_fcu_label">مقاومة الخرسانة fcu (MPa)</string>
     <string name="footing_fy_label">مقاومة الحديد fy (MPa)</string>
-    <string name="footing_ps_label">حمل الخدمة Ps (kN، غير مضروب)</string>
-    <string name="footing_pu1_label">حمل محوري Pu1 (kN)</string>
+    <string name="footing_dl1_label">الحمل الميت D.L. (kN)</string>
+    <string name="footing_ll1_label">الحمل الحي L.L. (kN)</string>
     <string name="footing_soil_label">قدرة التربة (kN/m²)</string>
-    <string name="footing_pu2_label">حمل محوري Pu2 (kN)</string>
+    <string name="footing_dl2_label">الحمل الميت D.L.2 (kN)</string>
+    <string name="footing_ll2_label">الحمل الحي L.L.2 (kN)</string>
     <string name="footing_distance_label">المسافة (م)</string>
     <string name="footing_boundary_label">شروط الحدود</string>
     <string name="footing_max_left_label">أقصى يسار (م)</string>
@@ -3052,7 +3053,7 @@
     <string name="plan2d_incomplete">فشل تصميم بعض الأنواع. الإجمالي لا يشملها.</string>
     <string name="plan2d_err_spans">يجب أن تكون الفتحات أرقاماً موجبة بالمم، مفصولة بفواصل</string>
     <string name="plan2d_err_column_fields">املأ كل حقول العمود بأرقام موجبة</string>
-    <string name="plan2d_err_footing_fields">املأ كل حقول القاعدة بأرقام موجبة</string>
+    <string name="plan2d_err_footing_fields">املأ كل حقول القاعدة: الحمل الميت والتربة والمواد أكبر من صفر، والحمل الحي قد يكون صفراً ولا يُترك فارغاً</string>
     <string name="plan2d_dxf_failed">فشل تصدير DXF</string>
     <string name="plan2d_dxf_failed_detail">فشل تصدير DXF: %1$s</string>
     <string name="plan2d_unknown">غير معروف</string>
@@ -3065,11 +3066,11 @@
     <string name="plan2d_load_failed">تعذر قراءة المخطط المحفوظ لهذا المشروع. لن يُحفظ شيء فوقه.</string>
     <string name="plan2d_save_failed">تعذر حفظ هذا التغيير. المخطط المحفوظ الأخير لم يتغير.</string>
     <string name="plan2d_chip_column">%1$s %2$sx%3$s</string>
-    <string name="plan2d_chip_footing">%1$s P=%2$s</string>
+    <string name="plan2d_chip_footing">%1$s D=%2$s L=%3$s</string>
     <string name="plan2d_f_b">b مم</string>
     <string name="plan2d_f_h">h مم</string>
-    <string name="plan2d_f_pu">Pu كيلونيوتن</string>
-    <string name="plan2d_f_service">حمل الخدمة كيلونيوتن</string>
+    <string name="plan2d_f_dl">D.L. كيلونيوتن</string>
+    <string name="plan2d_f_ll">L.L. كيلونيوتن</string>
     <string name="plan2d_f_soil">تحمل التربة كيلو باسكال</string>
     <string name="plan2d_f_fcu">fcu</string>
     <string name="plan2d_f_fy">fy</string>

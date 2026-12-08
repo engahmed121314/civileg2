@@ -15,6 +15,7 @@ import com.civileg.app.domain.calculations.ecp.ECPCombinedFooting
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.GenericSafetyCheck
 import com.civileg.app.domain.entities.LoadCombination
+import com.civileg.app.domain.entities.ServiceLoads
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.*
@@ -23,9 +24,12 @@ import java.io.File
 import javax.inject.Inject
 
 data class CombinedFootingUiState(
-    // Column loads
-    val p1: String = "1500",               // kN - column 1 axial load
-    val p2: String = "2000",               // kN - column 2 axial load
+    // Column loads: the two service loads per column, kN, entered separately. The service load is their sum and
+    // the factored load the design runs on is the selected code's combination of the same two numbers.
+    val d1: String = "750",                // kN - column 1 dead load D.L.
+    val l1: String = "750",                // kN - column 1 live load L.L.
+    val d2: String = "1000",               // kN - column 2 dead load D.L.
+    val l2: String = "1000",               // kN - column 2 live load L.L.
     // Column dimensions
     val col1Width: String = "400",         // mm
     val col1Depth: String = "400",         // mm
@@ -71,8 +75,10 @@ class CombinedFootingViewModel @Inject constructor(
     }
 
     fun updateInputs(
-        p1: String? = null,
-        p2: String? = null,
+        d1: String? = null,
+        l1: String? = null,
+        d2: String? = null,
+        l2: String? = null,
         col1Width: String? = null,
         col1Depth: String? = null,
         col2Width: String? = null,
@@ -86,8 +92,10 @@ class CombinedFootingViewModel @Inject constructor(
     ) {
         _uiState.update {
             it.copy(
-                p1 = p1 ?: it.p1,
-                p2 = p2 ?: it.p2,
+                d1 = d1 ?: it.d1,
+                l1 = l1 ?: it.l1,
+                d2 = d2 ?: it.d2,
+                l2 = l2 ?: it.l2,
                 col1Width = col1Width ?: it.col1Width,
                 col1Depth = col1Depth ?: it.col1Depth,
                 col2Width = col2Width ?: it.col2Width,
@@ -104,8 +112,10 @@ class CombinedFootingViewModel @Inject constructor(
 
     fun calculate() {
         val state = _uiState.value
-        val p1 = state.p1.toDoubleOrNull() ?: return
-        val p2 = state.p2.toDoubleOrNull() ?: return
+        val d1 = state.d1.toDoubleOrNull() ?: return
+        val l1 = state.l1.toDoubleOrNull() ?: return
+        val d2 = state.d2.toDoubleOrNull() ?: return
+        val l2 = state.l2.toDoubleOrNull() ?: return
         val c1w = state.col1Width.toDoubleOrNull() ?: return
         val c1d = state.col1Depth.toDoubleOrNull() ?: return
         val c2w = state.col2Width.toDoubleOrNull() ?: return
@@ -116,8 +126,10 @@ class CombinedFootingViewModel @Inject constructor(
         val fcu = state.fcu.toDoubleOrNull() ?: 25.0
         val fy = state.fy.toDoubleOrNull() ?: 360.0
 
-        InputGuard.positive("p1", p1)
-        InputGuard.positive("p2", p2)
+        InputGuard.positive("d1", d1)
+        InputGuard.nonNegative("l1", l1)
+        InputGuard.positive("d2", d2)
+        InputGuard.nonNegative("l2", l2)
         InputGuard.positive("col1Width", c1w)
         InputGuard.positive("col1Depth", c1d)
         InputGuard.positive("col2Width", c2w)
@@ -126,6 +138,14 @@ class CombinedFootingViewModel @Inject constructor(
         InputGuard.positive("soilBearingCapacity", qAll)
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
+
+        // Both levels come from the entered split: service = D.L. + L.L. per column, factored = the code's combination
+        // of the same two numbers. Nothing is recovered by dividing a factored load.
+        val stateCode = DesignCode.valueOf(state.designCode)
+        val loads1 = ServiceLoads(d1, l1)
+        val loads2 = ServiceLoads(d2, l2)
+        val p1 = LoadCombination.DEAD_LIVE.factored(stateCode, loads1)
+        val p2 = LoadCombination.DEAD_LIVE.factored(stateCode, loads2)
 
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }
@@ -137,6 +157,8 @@ class CombinedFootingViewModel @Inject constructor(
                         val result = designer.design(
                             p1 = p1,
                             p2 = p2,
+                            serviceP1 = loads1.total,
+                            serviceP2 = loads2.total,
                             col1Width = c1w,
                             col1Depth = c1d,
                             col2Width = c2w,
@@ -158,8 +180,10 @@ class CombinedFootingViewModel @Inject constructor(
                         val result = designer.designCombinedFooting(
                             fcu = fcu,
                             fy = fy,
-                            axialLoad1 = p1,
-                            axialLoad2 = p2,
+                            deadLoad1 = d1,
+                            liveLoad1 = l1,
+                            deadLoad2 = d2,
+                            liveLoad2 = l2,
                             distanceBetweenColumns = dist,
                             soilBearingCapacity = qAll,
                             footingDepth = tFtg,
@@ -196,8 +220,12 @@ class CombinedFootingViewModel @Inject constructor(
                 val file = File(directory, fileName)
 
                 val inputsMap = mapOf(
-                    "P1 (Col 1 Load)" to "${state.p1} kN",
-                    "P2 (Col 2 Load)" to "${state.p2} kN",
+                    "Col 1 dead load D.L.1" to "${state.d1} kN",
+                    "Col 1 live load L.L.1" to "${state.l1} kN",
+                    "Col 1 service load Ps1 = D.L.1 + L.L.1" to "${(state.d1.toDoubleOrNull() ?: 0.0) + (state.l1.toDoubleOrNull() ?: 0.0)} kN",
+                    "Col 2 dead load D.L.2" to "${state.d2} kN",
+                    "Col 2 live load L.L.2" to "${state.l2} kN",
+                    "Col 2 service load Ps2 = D.L.2 + L.L.2" to "${(state.d2.toDoubleOrNull() ?: 0.0) + (state.l2.toDoubleOrNull() ?: 0.0)} kN",
                     "Col 1" to "${state.col1Width}×${state.col1Depth} mm",
                     "Col 2" to "${state.col2Width}×${state.col2Depth} mm",
                     "Distance Between Columns" to "${state.distanceBetweenColumns} mm",
@@ -343,7 +371,7 @@ class CombinedFootingViewModel @Inject constructor(
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "تقرير تصميم قاعدة مشتركة",
                     titleEn = "Combined Footing Design Report",
-                    subtitle = "Code: $codeName  •  P1=${state.p1}kN, P2=${state.p2}kN",
+                    subtitle = "Code: $codeName  •  D.L.1=${state.d1}kN + L.L.1=${state.l1}kN, D.L.2=${state.d2}kN + L.L.2=${state.l2}kN",
                     designType = "Combined Footing",
                     inputs = inputsMap,
                     results = resultsMap,

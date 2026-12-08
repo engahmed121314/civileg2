@@ -122,7 +122,7 @@ class PlanQuantities(private val engine: CalculatorEngine) {
 
     private fun designFooting(t: FootingTypeDef) = engine.calculateFooting(
         type = CalculatorEngine.FootingType.ISOLATED,
-        p = t.pKn, ps = t.serviceKn, fcu = t.fcuMpa, fy = t.fyMpa, soil = t.soilKpa,
+        deadLoad = t.deadKn, liveLoad = t.liveKn, fcu = t.fcuMpa, fy = t.fyMpa, soil = t.soilKpa,
         colB = t.colBMm, colT = t.colTMm, code = t.code
     )
 
