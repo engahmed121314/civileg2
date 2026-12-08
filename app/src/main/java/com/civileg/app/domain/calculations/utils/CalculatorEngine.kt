@@ -2810,7 +2810,10 @@ class CalculatorEngine @Inject constructor(
                 momentX = muX,
                 momentY = muY,
                 totalLoad = wu,
-                utilizationRatio = (mainRequired / max(mainProvided, 1.0)).coerceIn(0.1, 1.5),
+                // No band. The floor at 0.1 made a lightly loaded slab - where the minimum spacing gives far
+                // more steel than the moment needs - print as if it were a tenth of the way to the limit, and
+                // the 1.5 cap hid an overrun the same way. isSafe above is decided on the raw areas.
+                utilizationRatio = mainRequired / max(mainProvided, 1.0),
                 concreteVolume = concreteVol,
                 steelWeight = steelW,
                 cost = costVal,
@@ -3219,7 +3222,10 @@ class CalculatorEngine @Inject constructor(
                 barsX = res.footing1.reinforcement.numberOfBars,
                 barsY = res.footing1.reinforcement.numberOfBars,
                 barDiameter = res.footing1.reinforcement.barDiameter.toInt(),
-                utilizationRatio = if (soil > 0) (q1 / soil).coerceIn(0.0, 1.5) else 0.0,
+                // No band: the pads are sized so q1 lands at the allowable, and the verdict above already
+                // refuses anything past soil * 1.001, so a 0.0..1.5 clamp could only ever hide the one case
+                // it was written for - a footing the engine could not size down. Print the real ratio.
+                utilizationRatio = if (soil > 0) q1 / soil else 0.0,
                 safetyChecks = safetyChecks
             ),
             footing2 = FootingResult(
@@ -3236,7 +3242,7 @@ class CalculatorEngine @Inject constructor(
                 barsX = res.footing2.reinforcement.numberOfBars,
                 barsY = res.footing2.reinforcement.numberOfBars,
                 barDiameter = res.footing2.reinforcement.barDiameter.toInt(),
-                utilizationRatio = if (soil > 0) (q2 / soil).coerceIn(0.0, 1.5) else 0.0,
+                utilizationRatio = if (soil > 0) q2 / soil else 0.0,
                 safetyChecks = safetyChecks
             ),
             strapBeamWidth = res.strapBeam.width,
