@@ -2461,9 +2461,9 @@ class CalculatorEngine @Inject constructor(
             deflection = defCheck.calculatedDeflection,
             allowableDeflection = defCheck.allowableDeflection,
             utilizationRatio = maxOf(
-                topMoment / max(topCapacity, 1e-9),
-                bottomMoment / max(bottomCapacity, 1e-9),
-                vu / max(totalShearCapacity, 1e-9),
+                RatioSeams.momentUtilization(topMoment, topCapacity),
+                RatioSeams.momentUtilization(bottomMoment, bottomCapacity),
+                RatioSeams.shearUtilization(vu, totalShearCapacity),
                 defCheck.ratio
             ),
             neutralAxisDepth = if (topMoment >= bottomMoment) topRes.neutralAxisDepth else bottomRes.neutralAxisDepth,

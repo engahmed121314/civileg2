@@ -34,4 +34,26 @@ object RatioSeams {
      * on this ratio used to hide.
      */
     fun steelFit(required: Double, provided: Double): Double = required / max(provided, 1.0)
+
+    /**
+     * Flexural demand over flexural capacity: M / phi Mn. 1.0 is the limit and nothing above it is
+     * capped, so a beam at 220 per cent reads 2.2.
+     */
+    fun momentUtilization(demand: Double, capacity: Double): Double = demand / capacityFloor(capacity)
+
+    /**
+     * Shear demand over shear capacity: Vu / (phi Vc + phi Vs). A name of its own on purpose: a beam that
+     * fails in shear fails for a different reason than one that fails in flexure, and the name is what a
+     * reader chasing a red value sees before the line number.
+     */
+    fun shearUtilization(demand: Double, capacity: Double): Double = demand / capacityFloor(capacity)
+
+    /**
+     * The divisor floor the beam ratios carried, in one place and unchanged.
+     *
+     * There is no clause behind 1e-9. It is a division guard, so that a capacity of zero gives a finite
+     * and enormous ratio instead of an infinity. It is not a limit on the ratio - nothing here caps one -
+     * and it stays at exactly 1e-9 so that no number this engine reports moves.
+     */
+    private fun capacityFloor(capacity: Double): Double = max(capacity, 1e-9)
 }

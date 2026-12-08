@@ -78,4 +78,37 @@ class RatioSeamsTest {
             RatioSeams.steelFit(1200.0, 0.0).isFinite()
         )
     }
+
+    // ── beam: demand over capacity ────────────────────────────────────────
+
+    @Test
+    fun `moment utilization at the capacity is exactly the limit`() {
+        assertEquals(1.0, RatioSeams.momentUtilization(180.0, 180.0), 0.0)
+    }
+
+    @Test
+    fun `moment utilization one step past the capacity reads above the limit`() {
+        // 396 / 180 = 2.2. Nothing caps it, so a beam at 220 per cent reads 2.2 and not 1.5.
+        assertEquals(2.2, RatioSeams.momentUtilization(396.0, 180.0), 1e-12)
+    }
+
+    @Test
+    fun `shear utilization at the capacity is exactly the limit`() {
+        assertEquals(1.0, RatioSeams.shearUtilization(250.0, 250.0), 0.0)
+    }
+
+    @Test
+    fun `shear utilization one step past the capacity reads above the limit`() {
+        assertEquals(1.2, RatioSeams.shearUtilization(300.0, 250.0), 1e-12)
+    }
+
+    @Test
+    fun `a zero capacity gives a finite quotient through the divisor floor`() {
+        // The floor is a division guard, not a limit: 180 / 1e-9 is finite and enormous, not an infinity.
+        assertEquals(1.8e11, RatioSeams.momentUtilization(180.0, 0.0), 1.0)
+        assertTrue(
+            "a zero shear capacity must not give an infinity either",
+            RatioSeams.shearUtilization(250.0, 0.0).isFinite()
+        )
+    }
 }
