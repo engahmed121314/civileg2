@@ -340,7 +340,8 @@ class FootingViewModel @Inject constructor(
                             notAssessed = it.notAssessed,
                             // The same sentence the card prints: the report is the copy that gets filed.
                             reason = it.reason,
-                            direction = it.direction
+                            direction = it.direction,
+                            basis = it.basis
                         )
                     },
                     isSafe = res.isSafe,
