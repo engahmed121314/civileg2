@@ -99,6 +99,9 @@ object StrapFootingDesignEngine {
         /** False when a reaction was substituted for a geometry the equilibrium does not resolve: the bearing checks
          *  compare pressures nobody computed and are reported as not assessed. */
         val reactionsComputed: Boolean = true,
+        /** False when the concrete-strength checks could not be performed because the code text they rest on is not held.
+         *  A check that did not run is not a pass: its row says so and the verdict leaves it out. */
+        val strengthChecksPerformed: Boolean = true,
         /** False when no depth up to the 2000 mm search ceiling satisfied punching under that footing. */
         val footing1ThicknessSatisfied: Boolean = true,
         val footing2ThicknessSatisfied: Boolean = true,
