@@ -193,10 +193,33 @@ object ElementDxfDrawings {
         val sx = if (spanMm * 0.45 < zone) zone + sMid else spanMm * 0.5
         callout(ex, "3", sx + r * 1.5, elevY + depthMm + r * 2.2, sx, elevY + depthMm - coverMm - 10.0, r)
         if (bent != null) {
-            val b1 = bent.bentBars.first()
-            callout(ex, "4", b1.midDepthMm + r * 1.5, elevY + depthMm + r * 2.2, b1.midDepthMm, elevY + depthMm / 2.0, r)
+            // One callout per bent location, every one reading mark 4: the bars are one mark, and each is bent at its
+            // own staggered crossing, which the elevation draws as its own path. The bubbles are stacked so two
+            // callouts that sit close together do not land on top of each other.
+            bent.bentBars.forEachIndexed { i, bb ->
+                val cy = elevY + depthMm + r * (2.2 + 1.4 * i)
+                callout(ex, "4", bb.midDepthMm + r * 1.5, cy, bb.midDepthMm, elevY + depthMm / 2.0, r)
+                if (bent.ends == com.civileg.app.domain.calculations.beam.BeamBentUpBars.BentEnds.BOTH) {
+                    callout(ex, "4", spanMm - bb.midDepthMm - r * 1.5, cy, spanMm - bb.midDepthMm, elevY + depthMm / 2.0, r)
+                }
+            }
+            // The stagger as numbers: a chain along the bottom from the support axis through each crossing, so a
+            // reader who measures on the paper and a reader who reads the dimensions get the same answer. The legend
+            // does not repeat the crossings: the geometry is stated once, where it is drawn.
+            var prevX = 0.0
+            for (bb in bent.bentBars) {
+                ex.addDimensionH(prevX, bb.midDepthMm, elevY - 300.0, fmt(bb.midDepthMm - prevX), offset = 80.0)
+                prevX = bb.midDepthMm
+            }
+            if (bent.ends == com.civileg.app.domain.calculations.beam.BeamBentUpBars.BentEnds.BOTH) {
+                var prevR = spanMm
+                for (bb in bent.bentBars) {
+                    ex.addDimensionH(spanMm - bb.midDepthMm, prevR, elevY - 300.0, fmt(prevR - (spanMm - bb.midDepthMm)), offset = 80.0)
+                    prevR = spanMm - bb.midDepthMm
+                }
+            }
             if (part != BeamSheetPart.ELEVATION) {
-                ex.addText(0.0, elevY - 480.0, "MARK 4 - BENT-UP ${bentN}\u00D8${fmt(bent.barDiaMm)} AT ${fmt(bent.angleDeg)} DEG, MID-DEPTH CROSSING ${bent.bentBars.map { fmt(it.midDepthMm) }.distinct().joinToString(", ")} mm FROM THE SUPPORT AXIS (CODE RULES${bentStirrupClause})", r * 0.6, "TEXT")
+                ex.addText(0.0, elevY - 480.0, "MARK 4 - BENT-UP ${bentN}\u00D8${fmt(bent.barDiaMm)} AT ${fmt(bent.angleDeg)} DEG (CODE RULES${bentStirrupClause})", r * 0.6, "TEXT")
             }
         }
         if (part == BeamSheetPart.ELEVATION) {
@@ -207,7 +230,7 @@ object ElementDxfDrawings {
             if (topCount > 0 && topDiaMm > 0.0) { ex.addText(0.0, ly, "2 TOP ${topCount}\u00D8${fmt(topDiaMm)} FULL LENGTH", lh, "TEXT"); ly -= lh * 1.8 }
             val stirTxt = if (kotlin.math.abs(sSup - sMid) < 1e-6) "@ ${fmt(sMid)}" else "@ ${fmt(sSup)} SUPPORT ZONE, @ ${fmt(sMid)} MID-SPAN"
             ex.addText(0.0, ly, "3 STIRRUP \u00D8${fmt(stirrupDiaMm)} $stirTxt" + (if (stirrupLegs > 2) " ($stirrupLegs LEGS)" else ""), lh, "TEXT")
-            if (bent != null) { ly -= lh * 1.8; ex.addText(0.0, ly, "MARK 4 - BENT-UP ${bentN}\u00D8${fmt(bent.barDiaMm)} AT ${fmt(bent.angleDeg)} DEG, MID-DEPTH CROSSING ${bent.bentBars.map { fmt(it.midDepthMm) }.distinct().joinToString(", ")} mm FROM THE SUPPORT AXIS (CODE RULES${bentStirrupClause})", lh, "TEXT") }
+            if (bent != null) { ly -= lh * 1.8; ex.addText(0.0, ly, "MARK 4 - BENT-UP ${bentN}\u00D8${fmt(bent.barDiaMm)} AT ${fmt(bent.angleDeg)} DEG (CODE RULES${bentStirrupClause})", lh, "TEXT") }
             if (stirrupLegs > 2) { ly -= lh * 1.8; ex.addText(0.0, ly, "5 INTERNAL LEGS \u00D8${fmt(stirrupDiaMm)} (${stirrupLegs - 2} PER STIRRUP, SAME SPACING)", lh, "TEXT") }
         }
         }
