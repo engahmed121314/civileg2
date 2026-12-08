@@ -2408,18 +2408,34 @@ private fun ColumnResultCard(
     combinations: List<LoadCombinationFrame>
 ) {
     val arabic = com.civileg.app.utils.LocaleHelper.isArabic()
+    // The verdict is decided before anything reads isSafe: an unassessed member has no verdict, and only an
+    // assessed one can be green or red. Reading isSafe first painted every unassessed column red while the card
+    // printed its amber reason inside it - a red verdict for a member nothing was checked on.
+    val verdict = FrameMemberVerdict.of(assessed = col.assessed, isSafe = col.isSafe)
     Card(
         modifier = Modifier.fillMaxWidth().padding(4.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (col.isSafe) Color(0xFFE8F5E9) else Color(0xFFFFEBEE)
+            containerColor = when (verdict) {
+                FrameMemberVerdict.SAFE -> Color(0xFFE8F5E9)
+                FrameMemberVerdict.FAIL -> Color(0xFFFFEBEE)
+                FrameMemberVerdict.NOT_ASSESSED -> Color(0xFFF5F5F5)
+            }
         )
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
-                    if (col.isSafe) Icons.Default.CheckCircle else Icons.Default.Warning,
+                    when (verdict) {
+                        FrameMemberVerdict.SAFE -> Icons.Default.CheckCircle
+                        FrameMemberVerdict.FAIL -> Icons.Default.Warning
+                        FrameMemberVerdict.NOT_ASSESSED -> Icons.Default.Info
+                    },
                     contentDescription = null,
-                    tint = if (col.isSafe) Color(0xFF4CAF50) else Color(0xFFF44336),
+                    tint = when (verdict) {
+                        FrameMemberVerdict.SAFE -> Color(0xFF4CAF50)
+                        FrameMemberVerdict.FAIL -> Color(0xFFF44336)
+                        FrameMemberVerdict.NOT_ASSESSED -> Color(0xFF757575)
+                    },
                     modifier = Modifier.size(20.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
@@ -2432,7 +2448,7 @@ private fun ColumnResultCard(
             }
             Spacer(Modifier.height(4.dp))
 
-            if (!col.assessed) {
+            if (verdict == FrameMemberVerdict.NOT_ASSESSED) {
                 // The check could not run: name the input, print no row and no verdict.
                 AppText(col.reason, fontSize = 12.sp, color = Color(0xFFE65100))
                 return@Column
