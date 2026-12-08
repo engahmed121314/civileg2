@@ -57,4 +57,57 @@ class SeismicColumnConfinementTest {
         assertFalse(z.holds)
         assertEquals(0.0, z.confinedLengthMm, 1e-9)
     }
+
+    /**
+     * The tie layout the drawing, the schedule and the quantities read.
+     *
+     * No zone, 3000 mm at 200 mm: one zone over the height, and the schedule's own rule
+     * (length / spacing + 1) gives 16 ties, where an empty list gave it one.
+     *
+     * SBC zone lo 600 mm at 100 mm over 3000 mm: 0-600 at 100 gives 7, 600-2400 at 200 gives 10, 2400-3000 at 100
+     * gives 7, so 24 ties, which is what a reader sees drawn as two bands and a plain run between them.
+     *
+     * A confined length longer than half the height is capped there, so the two confined zones meet in the middle
+     * instead of overlapping and counting the same tie twice.
+     */
+    @Test
+    fun zones_noZone_oneRunOverTheHeight() {
+        val z = SeismicColumnConfinement.zones(3000.0, 200.0, SeismicColumnConfinement.Zone(0.0, 0.0))
+        assertEquals(1, z.size)
+        assertEquals(0.0, z[0].startLocation, 1e-9)
+        assertEquals(3000.0, z[0].endLocation, 1e-9)
+        assertEquals(200.0, z[0].spacing, 1e-9)
+        assertEquals(16, ties(z))
+    }
+
+    @Test
+    fun zones_sbcZone_threeZonesAndTwentyFourTies() {
+        val z = SeismicColumnConfinement.zones(3000.0, 200.0, SeismicColumnConfinement.Zone(600.0, 100.0))
+        assertEquals(3, z.size)
+        assertEquals(100.0, z[0].spacing, 1e-9)
+        assertEquals(200.0, z[1].spacing, 1e-9)
+        assertEquals(100.0, z[2].spacing, 1e-9)
+        assertEquals(3000.0, z[2].endLocation, 1e-9)
+        assertEquals(24, ties(z))
+    }
+
+    @Test
+    fun zones_confinedLengthCappedAtHalfTheHeight() {
+        val z = SeismicColumnConfinement.zones(3000.0, 200.0, SeismicColumnConfinement.Zone(2000.0, 100.0))
+        assertEquals(2, z.size)
+        assertEquals(1500.0, z[0].endLocation, 1e-9)
+        assertEquals(1500.0, z[1].startLocation, 1e-9)
+    }
+
+    @Test
+    fun zones_noHeight_noZones() {
+        assertTrue(SeismicColumnConfinement.zones(0.0, 200.0, SeismicColumnConfinement.Zone(600.0, 100.0)).isEmpty())
+    }
+
+    /** The schedule's own tie count: length over spacing plus one, per zone, which is what BbsGenerator does. */
+    private fun ties(zones: List<com.civileg.app.domain.entities.StirrupZone>): Int =
+        zones.sumOf { z ->
+            val len = z.endLocation - z.startLocation
+            if (len > 0.0 && z.spacing > 0.0) (len / z.spacing).toInt() + 1 else 0
+        }
 }
