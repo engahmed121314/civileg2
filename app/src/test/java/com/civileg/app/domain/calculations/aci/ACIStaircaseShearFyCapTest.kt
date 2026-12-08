@@ -50,9 +50,10 @@ class ACIStaircaseShearFyCapTest {
 
     @Test
     fun belowTheLimitTheEnteredYieldStillGoverns() {
-        // 300 MPa is under the cap, so a lower yield has to tighten the spacing. This is what makes the equality at
-        // 420 and 500 a cap rather than the engine ignoring fy.
-        assertTrue(design(300.0).stirrupSpacing > design(420.0).stirrupSpacing + 1e-6)
+        // 300 MPa is under the cap, so a lower yield has to tighten the spacing: less capacity per bar means more
+        // Av/s required, and ACIStaircase divides the bar area by that requirement, so more steel means a closer
+        // spacing. This is what makes the equality at 420 and 500 a cap rather than the engine ignoring fy.
+        assertTrue(design(300.0).stirrupSpacing < design(420.0).stirrupSpacing - 1e-6)
     }
 
     @Test
