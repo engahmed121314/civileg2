@@ -9,6 +9,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import com.civileg.app.R
 import com.civileg.app.domain.entities.*
+import com.civileg.app.domain.calculations.steel.SteelCodeEdition
 import com.civileg.app.domain.modeler.FrameSceneView
 import com.civileg.app.domain.modeler.ModelerLayerVisibility
 import com.civileg.app.viewmodel.DiagramType
@@ -96,7 +97,10 @@ object FrameAnalysisPdfExporter {
             val base = if (c.nameEn.isNotBlank()) c.nameEn else c.name
             return if (c.requiresSpecialCheck) "$base [requires an approved special check]" else base
         }
-        document.add(Paragraph("Design Code: ${settings.designCode.version}")
+        // The frame runs a concrete basis and a steel reference, so the report names both, as the page does. The steel
+        // name comes from SteelCodeEdition, which is the steel surface's own source; DesignCode.version names the
+        // concrete family and is deliberately left alone for the concrete surfaces.
+        document.add(Paragraph("Design Code: ${settings.designCode.version} | Steel reference: ${SteelCodeEdition.of(settings.designCode)}")
             .setFontSize(11f).setTextAlignment(TextAlignment.CENTER)
             .setMarginBottom(15f))
 
