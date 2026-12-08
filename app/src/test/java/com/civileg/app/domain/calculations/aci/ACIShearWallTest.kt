@@ -185,11 +185,10 @@ class ACIShearWallTest {
         // numbers mean something: the concrete carrying the load is the design decision here.
         assertTrue("phiVc = ${0.75 * shear.first} kN must cover Vu = 800 kN", 0.75 * shear.first >= 800.0)
 
-        // Vs is deliberately not pinned to a number. The value the engine returns today, 536.17 kN, comes
-        // from Phi8 at 75 mm: 50.2655 / 75 = 0.6702 mm2/mm against the engine's own RHO_H_MIN of
-        // 0.0025 x 300 = 0.75 mm2/mm, which is 10.6 per cent short. The bar loop coerces the required
-        // 67.02 mm up to its 75 mm floor and then accepts the bar instead of moving to Phi10 at 104.7 mm.
-        // Pinning 536.17 would pin that shortfall; the row for it is with main.
+        // Vs is deliberately not pinned to a number. The engine returns 600.0 kN from Phi10 at 104.7 mm:
+        // 78.5398 / 104.72 = 0.75 mm2/mm, exactly the RHO_H_MIN of 0.0025 x 300. Phi8 would need 67.02 mm,
+        // below the 75 mm floor, so the loop passes over it. An earlier version coerced that 67.02 up to the
+        // floor and took Phi8 at 0.6702 mm2/mm, 10.6 per cent under its own minimum, and reported 536.17 kN.
         assertTrue("Vs must be positive, was ${shear.second}", shear.second > 0.0)
     }
 
