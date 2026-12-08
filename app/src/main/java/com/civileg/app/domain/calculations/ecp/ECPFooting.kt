@@ -6,6 +6,7 @@ import com.civileg.app.domain.entities.CodeReference
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.LoadCombination
 import com.civileg.app.domain.entities.ReinforcementResult
+import com.civileg.app.domain.entities.SpacingLimitBreakdown
 import com.civileg.app.domain.entities.SteelRequirementBreakdown
 import com.civileg.app.domain.entities.ShearCheckResult
 import kotlin.math.*
@@ -34,6 +35,12 @@ class ECPFooting : FootingDesign {
             maxOf(0.225 * sqrt(fcu) / fy, 1.1 / fy, ECPBeam.muMinFloor(fcu, fy))
         // أقل سماكة للقواعد ECP 203
         private const val MIN_THICKNESS = 300.0 // mm (ECP 203-2025 6-7-1 item 5, printed; pile caps 400 mm)
+        // The three terms of the maximum bar spacing, in one place because the sheet now prints them and the row says
+        // which one governed. ECP 203 chapter 6-7 sets no maximum bar spacing for footings (read in full), so none of
+        // these is a clause value: they are the app's own limits, and the row says so rather than implying a citation.
+        internal const val MAX_BAR_SPACING_APP = 250.0
+        internal const val MAX_BAR_SPACING_DEPTH_FACTOR = 3.0
+        internal const val MAX_BAR_SPACING_ABSOLUTE = 750.0
     }
 
     // ===================== القاعدة المنفصلة =====================
@@ -227,7 +234,7 @@ class ECPFooting : FootingDesign {
         val distBarArea = PI * distBar * distBar / 4.0
         val distBarsPerMeter = if (distAs > 0) ceil(distAs / distBarArea).toInt() else 0
         val distSpacing = if (distBarsPerMeter > 0) {
-            floor(1000.0 / distBarsPerMeter).coerceIn(100.0, 250.0)
+            floor(1000.0 / distBarsPerMeter).coerceIn(100.0, MAX_BAR_SPACING_APP)
         } else {
             200.0
         }
@@ -403,7 +410,7 @@ class ECPFooting : FootingDesign {
 
         // 6. المسافة بين القضبان — slab max spacing per ECP 203-2025 §7-3-2-7 (printed 7-7), which defers
         // slabs to §6-2-1-2-4 (2018 cite §7-1-3-3 superseded)
-        val maxSpacing = min(250.0, min(3.0 * d, 750.0))
+        val maxSpacing = min(MAX_BAR_SPACING_APP, min(MAX_BAR_SPACING_DEPTH_FACTOR * d, MAX_BAR_SPACING_ABSOLUTE))
         val finalSpacing = nominalSpacing.coerceIn(minSpacing, maxSpacing)
         val actualBars = ceil(1000.0 / finalSpacing).toInt()
         // The provided steel is the density the layout delivers over one metre, not a whole number of bars per metre:
@@ -454,7 +461,13 @@ class ECPFooting : FootingDesign {
             spacing = finalSpacing,
             warnings = warnings,
             codeNotes = codeNotes,
-            steelRequirement = steelRequirement
+            steelRequirement = steelRequirement,
+            spacingLimit = SpacingLimitBreakdown(
+                appliedSpacingMm = finalSpacing,
+                appLimitMm = MAX_BAR_SPACING_APP,
+                depthTermMm = MAX_BAR_SPACING_DEPTH_FACTOR * d,
+                absoluteLimitMm = MAX_BAR_SPACING_ABSOLUTE
+            )
         )
     }
 
