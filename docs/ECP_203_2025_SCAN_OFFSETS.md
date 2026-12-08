@@ -55,9 +55,11 @@ single reading can be a misread. Two readings that agree are the standard here.
    6-5-2-2. Read left to right and every clause number in the chapter comes out reversed;
    6-5-2-2 nearly went into a patch as 2-2-5-6 that way.
 
-## Where the two cover tables sit
+## Where the cover tables sit
 
-- Table 2-21, durability minimum cover by exposure condition: printed 2-32 = **PDF 60**.
-- Table 4-13, absolute minimum cover by exposure condition: printed 4-72 = **PDF 152**.
+- Table 2-21, durability minimum cover by environmental condition: printed 2-32 = **PDF 60**.
+- Table 4-11, the four exposure classes defined: printed 4-68 = **PDF 148**.
+- Table 4-12, Wkmax by exposure class (0.30 / 0.20 / 0.15 / 0.10 mm): printed 4-69 = **PDF 149**.
+- Table 4-13, absolute minimum cover by exposure class: printed 4-72 = **PDF 152**.
 
-Both are read row by row in `CLAUSE_LOG.md` (rows T-01 and T-02).
+All of them are read row by row in `CLAUSE_LOG.md` (rows T-01 to T-04).
