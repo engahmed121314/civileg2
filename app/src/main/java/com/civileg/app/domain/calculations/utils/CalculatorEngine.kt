@@ -3087,13 +3087,24 @@ class CalculatorEngine @Inject constructor(
         ) + minThicknessRow
 
         // Per-step references. An ECP footing used to stamp one string on all five steps, so the plan-area step
-        // cited the shear equation and the bearing step cited the K limit. Now each step carries only what it
-        // used: the punching step names its equations, the bearing step says what it compared (no clause is
-        // claimed for it), and the steps that use no clause carry none. Other codes keep the code label.
+        // cited the shear equation and the bearing step cited the K limit. Each step now carries the reference that
+        // governs it: the plan-area step and the dimension step cite ECP 203 6-7-1 item 1 (the area is set from the
+        // working loads with the soil stress inside the allowable), the punching step names its equations, the
+        // bearing step says what it compared because no clause of chapter 6-7 governs a bearing check, and the
+        // flexural step cites 6-7-2. A blank reference was the one thing a reader could not tell from a step that
+        // used a clause and lost it, so no step is left blank. Other codes keep the code label.
         val ecp = domainCode == DesignCode.ECP
         val refOther = if (ecp) "" else codeNoteRef(domainCode)
         val refBearing = if (ecp) "Service pressure compared with the entered allowable bearing pressure (no code clause applied)" else refOther
         val refPunching = if (ecp) "ECP 203 Eq 4-44 / 4-46 (punching shear)" else refOther
+        // 6-7-1 item 1 (printed 6-69): the footing area is determined from the working loads with the stresses on the
+        // soil inside the allowable values, the settlement differences taken per the Egyptian soil-mechanics code.
+        val refPlanArea = if (ecp) "ECP 203 6-7-1 item 1 (plan area from the working loads, soil stress within the allowable)" else refOther
+        // The same item sets the area, not how it is split between the two plan dimensions: the B to L split is the
+        // app's own proportioning, so the step says that instead of borrowing the clause for it.
+        val refProportion = if (ecp) "ECP 203 6-7-1 item 1 sets the area; the B to L split is an app default, not a code requirement" else refOther
+        // 6-7-2 (printed 6-70): footings and caps are designed for the bending moments, which is what this step sizes.
+        val refFlexure = if (ecp) "ECP 203 6-7-2 (footings and caps designed for bending moments)" else refOther
         val pService: Double = ps
         val steps = listOf(
             CalculationStep(
@@ -3101,14 +3112,14 @@ class CalculatorEngine @Inject constructor(
                 formula = "Plan area A = B x L sized from the entered service load Ps (net of overburden) and q_allow",
                 formulaWithValues = "Ps = ${"%.0f".format(pService)} kN (entered); Pu = ${"%.0f".format(p)} kN (entered); plan area provided = ${"%.2f".format(res.requiredWidth * res.requiredLength / 1e6)} m²",
                 result = "Ps = ${"%.0f".format(pService)} kN, Pu = ${"%.0f".format(p)} kN", unit = "kN",
-                codeReference = refOther
+                codeReference = refPlanArea
             ),
             CalculationStep(
                 stepNumber = 2, title = "Footing Dimensions",
                 formula = "B × L ≥ A (proportioned to column)",
                 formulaWithValues = "B × L = ${"%.2f".format(res.requiredWidth / 1000.0)} × ${"%.2f".format(res.requiredLength / 1000.0)} m",
                 result = "${"%.0f".format(res.requiredWidth)} × ${"%.0f".format(res.requiredLength)} mm", unit = "mm",
-                codeReference = refOther
+                codeReference = refProportion
             ),
             CalculationStep(
                 stepNumber = 3, title = "Soil Bearing Check",
@@ -3131,7 +3142,7 @@ class CalculatorEngine @Inject constructor(
                 formula = "As = M / (0.87fy·j·d)",
                 formulaWithValues = "As,req = ${"%.0f".format(res.reinforcement.astRequired)} mm² → As,prov = ${"%.0f".format(res.reinforcement.astProvided)} mm²",
                 result = "${numBarsX}Ø${barDia} @ ${"%.0f".format(spacing)} mm", unit = "mm²",
-                codeReference = refOther, isPass = res.reinforcement.isSafe,
+                codeReference = refFlexure, isPass = res.reinforcement.isSafe,
                 status = if (res.reinforcement.isSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
             )
         )
