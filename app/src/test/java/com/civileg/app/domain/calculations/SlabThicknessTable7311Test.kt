@@ -63,6 +63,8 @@ class SlabThicknessTable7311Test {
     fun `ACI and SBC agree at fy 500 on a 4 m simply supported slab`() {
         val a = aci.checkSlabThickness(4000.0, SupportCondition.SIMPLY_SUPPORTED, 500.0, false).requiredThickness
         val s = sbc.checkSlabThickness(4000.0, SupportCondition.SIMPLY_SUPPORTED, 500.0, false).requiredThickness
+        // L/20 = 4000/20 = 200.0 mm; fy modifier 0.40 + 500/700 = 1.1142857:
+        // 200.0 x 1.1142857 = 222.85714285714286 mm
         assertEquals(222.85714285714286, a, 1e-6)
         assertEquals(a, s, 1e-9)
     }

@@ -29,10 +29,12 @@ class ECPBeamDeflectionFyTest {
     }
 
     @Test fun `fy 360 is divided by Eq 4-81`() {
+        // actual / allowable = 12 / (12 / (0.40 + 360/700)) = 0.40 + 360/700 = 0.9142857 (Eq 4-81)
         assertEquals(0.91429, check(6.0, 500.0, 360.0).ratio, 1e-4)
     }
 
     @Test fun `fy 240 allows a larger ratio`() {
+        // 0.40 + 240/700 = 0.7428571, same span and depth
         assertEquals(0.74286, check(6.0, 500.0, 240.0).ratio, 1e-4)
     }
 

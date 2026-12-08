@@ -34,10 +34,13 @@ class ECPFootingMinSteelTest {
     }
 
     @Test fun ratiosAndThickness() {
+        // Floor ratio of 4-2-1-2-4-c item 1: 0.25% for mild steel (fy <= 240); for high-grade ribbed
+        // steel 0.15% at fcu <= 30 rising to 0.18% at fcu >= 40, linear between:
+        // 0.0015 + 0.0003 (fcu - 30) / 10
         assertEquals(0.0025, ECP2025FootingRules.minSteelSectionRatio(25.0, 240.0), 1e-12)
         assertEquals(0.0015, ECP2025FootingRules.minSteelSectionRatio(30.0, 360.0), 1e-12)
-        assertEquals(0.00165, ECP2025FootingRules.minSteelSectionRatio(35.0, 360.0), 1e-12)
-        assertEquals(0.0018, ECP2025FootingRules.minSteelSectionRatio(40.0, 400.0), 1e-12)
+        assertEquals(0.00165, ECP2025FootingRules.minSteelSectionRatio(35.0, 360.0), 1e-12)   // 0.0015 + 0.0003 x 5/10
+        assertEquals(0.0018, ECP2025FootingRules.minSteelSectionRatio(40.0, 400.0), 1e-12)    // the 40 MPa end of the ramp
         assertEquals(400.0, ECP2025FootingRules.sizedThickness(400.0, 400.0), 1e-9)
         assertEquals(650.0, ECP2025FootingRules.sizedThickness(500.0, 620.0), 1e-9)
         assertEquals(300.0, ECP2025FootingRules.sizedThickness(250.0, 200.0), 1e-9)

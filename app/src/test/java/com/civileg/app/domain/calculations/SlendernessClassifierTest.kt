@@ -25,7 +25,11 @@ class SlendernessClassifierTest {
 
     @Test fun braced_isShort() {
         val c = SlendernessClassifier.classify(members[0], nodes, members, null, ColumnBracing.Braced, DesignCode.ECP)
-        assertEquals(1.0, c.alphaI, 1e-9); assertEquals(1.1905, c.alphaJ, 1e-3)
+        assertEquals(1.0, c.alphaI, 1e-9)
+        // alphaJ is the end-restraint ratio the classifier computes at node J: the sum of the column
+        // stiffnesses meeting there over the sum of the beam stiffnesses (EcI/L each, held between 1 and 10),
+        // from this test's own member list. It is the input to Eq 6-33a/b, not a tabulated number.
+        assertEquals(1.1905, c.alphaJ, 1e-3)
         assertEquals(2590.5, c.heFormulaAMm, 0.1); assertEquals(2880.0, c.heFormulaBMm, 0.1)
         assertEquals(2590.5, c.heMm, 0.1); assertEquals(5.181, c.lambda, 1e-3); assertEquals(SlendernessClass.Short, c.slendernessClass)
     }

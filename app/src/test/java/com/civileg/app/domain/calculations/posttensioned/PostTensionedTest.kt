@@ -265,8 +265,11 @@ class PostTensionedTest {
         assertEquals(1.153979, c.qcu, 1e-6)
         assertEquals(221.56397, c.vcu, 1e-4)
         assertEquals(1.024535, c.utilization, 1e-6)
+        // fpe Aps / 1000 = 1039.1 x 592.2 / 1000 = 615.35502 kN
         assertEquals(615.35502, c.gatePrestressForce, 1e-3)
+        // 0.40 (As fy + Aps fpu) / 1000 = 0.40 x 592.2 x 1860 / 1000 = 440.5968 kN (As = 0)
         assertEquals(440.5968, c.gateResistance, 1e-3)
+        // fpe / fpu = 1039.1 / 1860 = 0.558656
         assertEquals(0.558656, c.fpeOverFpu, 1e-6)
         assertTrue(c.gatePass)
         assertTrue(c.applicable)
