@@ -9,10 +9,11 @@ import org.junit.Test
  * Audit-D finding #21: ECP steel pages used AISC phi = 0.90 for all member checks.
  * ECP 205-LRFD (2008): flexure 0.85, compression 0.80, tension yield 0.85,
  * fracture 0.70 (not AISC's 0.90).
- * Sources (opened): Khaled, Mahmoud, Salem, "Comparison Between Different Steel
- * Codes", Al-Azhar CERM journal, Table 5 (printed p.254) and p.15 text
- * ("0.8 in compression, 0.85 in flexure for E.C.P (LRFD)"); corroborated by the
- * ecp205-lrfd reference implementation (githubhelp.com/ahmedalisteel-star/ecp205-lrfd).
+ * Sources, read off the code text (ECP 205 LRFD, 1st edition 2008, decree 359/2007):
+ * §5.1.2 printed 5-2 (phi_b = 0.85); §4.2.1 printed 4-1 (phi_c = 0.80); §3.1.1 printed
+ * 3-1 (tension 0.85 yield / 0.70 fracture); §5.2.2 printed 5-7 (phi_v = 0.85). The
+ * journal paper and the GitHub implementation this KDoc used to cite are no longer the
+ * basis for any number here.
  * Effect of the bug: ECP capacities overstated ~6% (flexure) to 12.5% (compression).
  *
  * The factors are asserted through the engine's public checks rather than by
@@ -59,5 +60,24 @@ class EcpSteelPhiTest {
         assertEquals(343.4 / 686.755, r.axialCheck.utilizationRatio, (343.4 / 686.755) * 1e-5)
         assertTrue("φPn must be 0.80×858.4 = 686.8, got: ${r.axialCheck.details}",
             r.axialCheck.details.contains("φPn=686.8"))
+    }
+
+    @Test
+    fun shearPhiIs085AndWebAreaIsTheOverallDepth() {
+        // ECP 205 §5.2.1 (printed 5-7): Aw = overall depth d x tw = 300 x 7.1 = 2130 mm2.
+        // ECP 205 §5.2.2 (printed 5-7): design shear strength of unstiffened webs is phi_v Vn with
+        // phi_v = 0.85, and Vn = 0.6 Fyw Aw while h/tw is under the inelastic limit.
+        // Fy = 235.36 MPa for St37 at tf = 10.7 mm (ECP 205 LRFD Table 1.1: 2.40 t/cm2).
+        // h/tw = (300 - 2x10.7)/7.1 = 39.24 against a limit of 75.19, so Cv = 1.0.
+        // Vn = 0.6 x 235.36 x 2130 / 1000 = 300.790 kN
+        // phiVn = 0.85 x 300.790 = 255.672 kN
+        // Before this correction the app gave 0.90 x 0.6 x 235.36 x 1978.06 / 1000 = 251.40 kN, so the
+        // code-correct capacity is 1.7% higher: the phi was 5.9% high and the web area 7.1% low.
+        val r = SteelDesignEngine().checkBeamShear(
+            Vu = 200.0, section = ipe300, grade = SteelDesignEngine.SteelGrade.ST37
+        )
+        assertEquals(200.0 / 255.672, r.utilizationRatio, (200.0 / 255.672) * 1e-5)
+        assertTrue("phiVn must be 0.85 x 300.79 = 255.7 kN, got: ${r.details}", r.details.contains("φVn = 255.7"))
+        assertTrue("Aw must be d x tw = 2130 mm2, got: ${r.details}", r.details.contains("Aw = 2130"))
     }
 }
