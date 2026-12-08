@@ -31,6 +31,15 @@ class WindLoadViewModel @Inject constructor(
     val result: LiveData<WindLoadResult?> = _result
 
     /**
+     * True when a field the calculation reads has changed since the shown result was computed. The result stays on
+     * screen, because an engineer comparing two schemes needs the previous numbers while he types the next ones;
+     * what changes is that the page says they are out of date and the report refuses to export until Calculate is
+     * pressed again.
+     */
+    private val _resultStale = MutableLiveData(false)
+    val resultStale: LiveData<Boolean> = _resultStale
+
+    /**
      * The input the current result was computed from. The PDF exports this, never the form as it stands at export
      * time: re-reading the form printed new inputs against an old result whenever the engineer edited a field and
      * exported without pressing Calculate, so every number in the document was guarded and the set was wrong
@@ -140,6 +149,11 @@ class WindLoadViewModel @Inject constructor(
     // Core calculation
     // ------------------------------------------------------------------
 
+    /** The page calls this on every field edit. A stale flag with no result behind it means nothing. */
+    fun onInputEdited() {
+        if (_result.value != null && _resultStale.value != true) _resultStale.postValue(true)
+    }
+
     fun calculate() {
         _error.value = null
         _isCalculating.postValue(true)
@@ -149,19 +163,23 @@ class WindLoadViewModel @Inject constructor(
                 val input = buildInput()
                 val res = calculator.calculate(input)
                 solvedInput = input
+                _resultStale.postValue(false)
                 _result.postValue(res)
             } catch (e: IllegalArgumentException) {
                 solvedInput = null
+                _resultStale.postValue(false)
                 _result.postValue(null)
                 _error.postValue("مدخلات غير صالحة: ${e.message}")
                 _errorMessage.postValue("Invalid input / مدخلات غير صالحة: ${e.message}")
             } catch (e: ArithmeticException) {
                 solvedInput = null
+                _resultStale.postValue(false)
                 _result.postValue(null)
                 _error.postValue("خطأ حسابي: ${e.message}")
                 _errorMessage.postValue("Arithmetic error / خطأ حسابي: ${e.message}")
             } catch (e: Exception) {
                 solvedInput = null
+                _resultStale.postValue(false)
                 _result.postValue(null)
                 _error.postValue("خطأ غير متوقع: ${e.message}")
                 _errorMessage.postValue("Unexpected error / خطأ غير متوقع: ${e.message}")
@@ -224,6 +242,7 @@ class WindLoadViewModel @Inject constructor(
         dampingRatio.postValue("0.02")
         solvedInput = null
         _result.postValue(null)
+        _resultStale.postValue(false)
         _k2Table.postValue(emptyList())
     }
 
@@ -234,10 +253,12 @@ class WindLoadViewModel @Inject constructor(
     fun onTerrainSelected(terrain: TerrainCategory) {
         terrainCategory.postValue(terrain)
         updateK2Table()
+        onInputEdited()
     }
 
     fun onShapeSelected(shape: BuildingShape) {
         buildingShape.postValue(shape)
+        onInputEdited()
     }
 
     fun onRoofTypeSelected(type: RoofType) {
@@ -248,6 +269,7 @@ class WindLoadViewModel @Inject constructor(
             RoofType.GABLED -> roofSlope.postValue("15.0")
             RoofType.HIP    -> roofSlope.postValue("20.0")
         }
+        onInputEdited()
     }
 
     // ------------------------------------------------------------------
@@ -321,6 +343,7 @@ class WindLoadViewModel @Inject constructor(
         updateK2Table()
         solvedInput = null
         _result.postValue(null)
+        _resultStale.postValue(false)
     }
 
     /** Export Wind Load Analysis report to PDF with 3-view engineering drawings. */

@@ -643,6 +643,7 @@
 
     <!-- Wind Load -->
     <string name="wind_wind_terrain">Wind &amp; Terrain</string>
+    <string name="wind_result_stale">Out of date: an input changed after this run. Press Calculate to update.</string>
     <string name="wind_speed">Basic Speed</string>
     <string name="wind_terrain_cat">Terrain Category</string>
     <string name="wind_shape">Building Shape</string>
