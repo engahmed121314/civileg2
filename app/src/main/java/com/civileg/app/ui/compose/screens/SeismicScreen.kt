@@ -1032,13 +1032,14 @@ fun SeismicScreen(
                             icon = Icons.Default.PictureAsPdf
                         )
 
-                        AppButton(
-                            label = "DXF",
-                            onClick = { viewModel.exportToDxf(context) },
-                            modifier = Modifier.weight(1f),
-                            style = AppButtonStyle.Outline,
-                            fontWeight = FontWeight.Bold
-                        )
+                        // No DXF button: this page has no sheet to export. The old sheet was a 600 x 400 mm
+                        // rectangle with invented W/H dimensions, so it was removed, and the button stayed
+                        // behind offering an export that could only ever write nothing. A page that computes
+                        // and has no geometry is not a defect; a control that can never work is. A seismic
+                        // sheet needs its own row and its own reason, drawn from what is actually on this
+                        // screen: the spectrum curve, the vertical force distribution, the base-shear
+                        // triangle. Until then 03-drawing.dxf stays in the page's contract and this page
+                        // stays red, which is the honest state.
 
                         AppButton(
                             label = stringResource(R.string.save),

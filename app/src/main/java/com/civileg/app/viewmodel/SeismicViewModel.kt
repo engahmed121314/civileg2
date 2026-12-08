@@ -156,7 +156,11 @@ class SeismicViewModel @Inject constructor(
         }
     }
 
-    /** No sheet: a base-shear result has no geometry to draw. The old sheet was a 600 x 400 mm rectangle with invented W/H dimensions. */
+    /**
+     * No sheet: a base-shear result has no geometry to draw. The old sheet was a 600 x 400 mm rectangle
+     * with invented W/H dimensions. The screen no longer offers a DXF button, because the only export it
+     * could produce was nothing; this stays as the path a real sheet would use if one is ever specified.
+     */
     fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? = null
 
     /** Export just the CAD drawing (no PDF) for the current design. */
