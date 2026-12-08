@@ -50,16 +50,16 @@ object CodeReference {
         const val TANK_HYDROSTATIC = "ECP 203: Section 6-4 (Liquid-Retaining Structures) (clause not verified)"
         
         // الهياكل المعدنية
-        const val STEEL_TENSION_MEMBER = "ECP 205, First Edition 2008: Chapter 3 (Tension Members) (clause not verified)"
-        const val STEEL_BEAM_FLEXURE = "ECP 205, First Edition 2008: Chapter 6 (Flexural Members) (clause not verified)"
-        const val STEEL_BEAM_SHEAR = "ECP 205, First Edition 2008: Chapter 6 (Shear) (clause not verified)"
-        const val STEEL_COLUMN_COMPRESSION = "ECP 205, First Edition 2008: Chapter 4 (Compression Members) (clause not verified)"
-        const val STEEL_COMBINED_STRESS = "ECP 205, First Edition 2008: Chapter 8 (Combined Forces) (clause not verified)"
-        const val STEEL_DEFLECTION = "ECP 205, First Edition 2008: Serviceability Limit State (Deflection) (clause not verified)"
-        const val STEEL_BASE_PLATE = "ECP 205, First Edition 2008: Column Base Plates (clause not verified)"
-        const val STEEL_BOLTED_CONNECTION = "ECP 205, First Edition 2008: Chapter 8 (Bolted Connections) (clause not verified)"
-        const val STEEL_WELDED_CONNECTION = "ECP 205, First Edition 2008: Chapter 10 (Welded Connections) (clause not verified)"
-        const val STEEL_BLOCK_SHEAR = "ECP 205, First Edition 2008: Block Shear Rupture (clause not verified)"
+        const val STEEL_TENSION_MEMBER = "ECP 205, First Edition 2008: Chapter 3 (Tension Members)"
+        const val STEEL_BEAM_FLEXURE = "ECP 205, First Edition 2008: Chapter 6 (Flexural Members)"
+        const val STEEL_BEAM_SHEAR = "ECP 205, First Edition 2008: Chapter 6 (Shear)"
+        const val STEEL_COLUMN_COMPRESSION = "ECP 205, First Edition 2008: Chapter 4 (Compression Members)"
+        const val STEEL_COMBINED_STRESS = "ECP 205, First Edition 2008: Chapter 8 (Combined Forces)"
+        const val STEEL_DEFLECTION = "ECP 205, First Edition 2008: Serviceability Limit State (Deflection)"
+        const val STEEL_BASE_PLATE = "ECP 205, First Edition 2008: Column Base Plates"
+        const val STEEL_BOLTED_CONNECTION = "ECP 205, First Edition 2008: Chapter 8 (Bolted Connections)"
+        const val STEEL_WELDED_CONNECTION = "ECP 205, First Edition 2008: Chapter 10 (Welded Connections)"
+        const val STEEL_BLOCK_SHEAR = "ECP 205, First Edition 2008: Block Shear Rupture"
         
         // الإطارات الخرسانية
         const val FRAME_FLEXURE = "ECP 203: Section 4-2-1 (Frame Members) (clause not verified)"
