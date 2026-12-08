@@ -1,5 +1,6 @@
 package com.civileg.app.utils.exporters
 
+import com.civileg.app.domain.entities.CodeProvisions
 import com.civileg.app.domain.entities.DesignCode
 
 import android.content.Context
@@ -388,11 +389,34 @@ object ProfessionalEnglishPdfReporter {
         document.add(Paragraph(" "))  // spacing
     }
 
+    /**
+     * The gravity pair this app applies for the code named in the report, as the two numbers to print.
+     *
+     * Null when the report names no code, or names more than one: a report covering several codes has no
+     * single pair, and printing one code's pair under another's label is the defect this replaces. When
+     * this returns null the step prints no equation rather than a wrong one.
+     */
+    private fun gravityPairFor(designCode: String): Pair<Double, Double>? {
+        val upper = designCode.uppercase(java.util.Locale.US)
+        val named = listOf("ECP" to DesignCode.ECP, "ACI" to DesignCode.ACI, "SBC" to DesignCode.SBC)
+            .filter { upper.contains(it.first) }
+        if (named.size != 1) return null
+        val provisions = CodeProvisions.forCode(named.single().second)
+        return provisions.loadFactorDead to provisions.loadFactorLive
+    }
+
+    /** The gravity equation for the selected code, or empty when there is no single pair to print. */
+    private fun gravityEquation(designCode: String, suffix: String): String {
+        val pair = gravityPairFor(designCode) ?: return ""
+        return "Wu = " + "%.1f".format(java.util.Locale.US, pair.first) + "*DL + " +
+            "%.1f".format(java.util.Locale.US, pair.second) + "*LL" + suffix
+    }
+
     private fun getDefaultCalculationSteps(reportType: ReportType, designCode: String): List<CalculationStep> {
-        return when (reportType) {
+        val steps = when (reportType) {
             ReportType.BEAM -> listOf(
                 CalculationStep(1, "Load Combination",
-                    "Wu = 1.4*DL + 1.6*LL", "$designCode Load Factors",
+                    gravityEquation(designCode, ""), "$designCode Load Factors",
                     "Factored load per unit length"),
                 CalculationStep(2, "Design Moment",
                     "Mu = wu * L^2 / 8 (simply supported)", "$designCode Flexure Design",
@@ -450,7 +474,7 @@ object ProfessionalEnglishPdfReporter {
             )
             ReportType.SLAB -> listOf(
                 CalculationStep(1, "Load Combination",
-                    "Wu = 1.4*DL + 1.6*LL (kN/m^2)", "$designCode Load Factors",
+                    gravityEquation(designCode, " (kN/m^2)"), "$designCode Load Factors",
                     "Factored load per unit area"),
                 CalculationStep(2, "Span Ratio & Direction",
                     "Lx/Ly = ratio ; One-Way if < 0.5, Two-Way otherwise",
@@ -661,6 +685,14 @@ object ProfessionalEnglishPdfReporter {
                     designCode,
                     "Parameter verification")
             )
+        }
+        // A Load Combination row with no equation is a half-built row: the report names no code, or names more
+        // than one, so there is no single pair to print under that label. The step is dropped and the rest
+        // renumbered, rather than left as a titled row with an empty equation and a reference naming no code.
+        return if (steps.firstOrNull()?.equation?.isEmpty() == true) {
+            steps.drop(1).mapIndexed { i, s -> s.copy(stepNumber = i + 1) }
+        } else {
+            steps
         }
     }
 
