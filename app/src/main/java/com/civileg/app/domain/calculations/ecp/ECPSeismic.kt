@@ -131,17 +131,17 @@ class ECPSeismic(
         val sdValue = calculateSd(period, ag, importanceFactor, params, rDesign)
 
         // معامل التصحيح λ — البند 8-7-3-2-2: T1 <= 2TC وعدد الأدوار > 2 → 0.85، وإلا 1.00
-        val lambda = if (period < 2.0 * params.tc && (storeys ?: 0) > 2) 0.85 else 1.00
-        if (storeys == null && period < 2.0 * params.tc) {
+        val lambda = if (period <= 2.0 * params.tc && (storeys ?: 0) > 2) 0.85 else 1.00
+        if (storeys == null && period <= 2.0 * params.tc) {
             governing += Warn(
-                "لم يُدخل عدد الأدوار: λ = 1.00 قيمة احتياطية غير مخفَّضة، وليست إثباتًا لانطباق الشرط (تخفيض 0.85 يشترط T1 < 2TC وأكثر من دورين)",
-                "Number of storeys not supplied: lambda = 1.00 is an unreduced fallback, not a verified applicability finding (0.85 needs T1 < 2TC and more than 2 storeys)"
+                "لم يُدخل عدد الأدوار: λ = 1.00 قيمة احتياطية غير مخفَّضة، وليست إثباتًا لانطباق الشرط (تخفيض 0.85 يشترط T1 <= 2TC وأكثر من دورين)",
+                "Number of storeys not supplied: lambda = 1.00 is an unreduced fallback, not a verified applicability finding (0.85 needs T1 <= 2TC and more than 2 storeys)"
             )
         }
 
-        // lambda 1.00 with T1 < 2TC means the 0.85 reduction was NOT applied because the storey count
+        // lambda 1.00 with T1 <= 2TC means the 0.85 reduction was NOT applied because the storey count
         // is unknown or <= 2: an unreduced fallback, not a verified applicability finding.
-        val lambdaNote = if (lambda == 1.00 && period < 2.0 * params.tc) " unreduced fallback, storeys unknown or <= 2; applicability not verified" else ""
+        val lambdaNote = if (lambda == 1.00 && period <= 2.0 * params.tc) " unreduced fallback, storeys unknown or <= 2; applicability not verified" else ""
         val baseShear = sdValue * lambda * totalWeight
 
         // ── الإزاحة الكلية المقدرة (نموذج المذبذب المكافئ من الطيف التصميمي) ──
