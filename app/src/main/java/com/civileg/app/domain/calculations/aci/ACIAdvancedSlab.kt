@@ -39,6 +39,11 @@ class ACIAdvancedSlab {
 
         // أقطار السيخ المتاحة (مم) - قياس متري
         val BAR_DIAMETERS = listOf(10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0)
+
+        // الغطاء الخرساني حتى حديد الشد (مم). كل عمق فعال في هذا المحرك يتكون من هذا الغطاء والسيخ المختار.
+        // Cover to the tension steel, mm. Every effective depth in this engine is formed from this cover and the
+        // bar the design chose, so a depth and the bar reported beside it can never belong to different slabs.
+        const val COVER_MM = 20.0
     }
 
     // ============================================================
@@ -117,9 +122,12 @@ class ACIAdvancedSlab {
             // which turned the demand negative and the check into a silent pass.
             is SlabType.FlatPlate -> checkPunchingShear(
                 slabType.thickness, slabType.columnSize, slabType.columnSize,
-                slabType.panelLength * 1000.0, slabType.panelWidth * 1000.0, fcPrime, totalLoad
+                slabType.panelLength * 1000.0, slabType.panelWidth * 1000.0, fcPrime, totalLoad,
+                // The bar the flexure design chose: ACI 22.6.2.1 forms the punching depth from it, so a punching
+                // check cannot run on a depth that belongs to a bar this slab does not have.
+                flexureResult.barDiameter
             )
-            is SlabType.FlatSlab -> checkPunchingShearWithDrop(slabType, fcPrime, totalLoad)
+            is SlabType.FlatSlab -> checkPunchingShearWithDrop(slabType, fcPrime, totalLoad, flexureResult.barDiameter)
             is SlabType.Waffle -> null // early-returned sourced review has no punching assessment
             else -> null
         }
@@ -267,7 +275,14 @@ class ACIAdvancedSlab {
 
         // تصميم التسليح للحالة الحرجة (شريط العمود - سالب عادةً يتحكم)
         val muMax = maxOf(muCsNeg, muCsPos, muMsNeg, muMsPos)
-        val d = h - 20.0 - 6.0  // العمق الفعال (غطاء + نصف قطر السيخ)
+
+        // العمق الفعال: نصف السيخ المختار تحت الغطاء، وليس نصف سيخ لم يختره المحرك.
+        // Half a CHOSEN bar: the depth to the centroid of the tension steel (flexure consideration, ACI 22.2), so
+        // the depth and the bar the design reports are resolved together rather than fixed by a literal.
+        val resolved = resolveFlexureDepth(h, { steel -> selectEconomicalBar(steel, h).first }) { depth ->
+            computeRnRho(muMax, fcPrime, fy, depth).second
+        }
+        val d = resolved.d
 
         // حساب Rn و ρ بطريقة ACI Rn-ρ
         val (rho, asRequired, Rn) = computeRnRho(muMax, fcPrime, fy, d)
@@ -276,7 +291,9 @@ class ACIAdvancedSlab {
         codeNotes.add(String.format("As_req = %.1f mm²/m", asRequired))
 
         // اختيار القضبان - بديل اقتصادي وأكثر أماناً
-        val (ecoBar, ecoSpacing, ecoAs) = selectEconomicalBar(asRequired, h)
+        // The bar reported is the bar the depth belongs to, so the spacing and provided steel are formed from it.
+        val ecoBar = resolved.barDiameter
+        val (ecoSpacing, ecoAs) = layoutForBar(ecoBar, asRequired, h)
         val (safeBar, safeSpacing, safeAs) = selectSafestBar(asRequired, h)
 
         codeNotes.add(String.format("Economical: Φ%.0f @ %.0fmm → As=%.0f mm²/m", ecoBar, ecoSpacing, ecoAs))
@@ -372,16 +389,24 @@ class ACIAdvancedSlab {
         val muMsNeg = 0.25 * Mneg / middleStripWidth
         val muMsPos = 0.40 * Mpos / middleStripWidth
 
-        // العمق الفعال: أكبر في منطقة البلاطة المنخفضة
-        val dDrop = hTotal - 20.0 - 8.0  // في منطقة الـ drop panel
-        val dSlab = h - 20.0 - 6.0        // في منطقة البلاطة الأصلية
+        // العمق الفعال في كل منطقة: نصف السيخ المختار تحت الغطاء، وليس نصف سيخ لم يختره المحرك.
+        // Both sections belong to the one bar this design chooses: the drop is deeper concrete, not a different
+        // bar. Half a chosen bar in each region (flexure, ACI 22.2), resolved once on the governing steel.
+        val muNegMax = max(muCsNeg, muMsNeg)
+        val muPosMax = max(muCsPos, muMsPos)
+        val resolved = resolveFlexureDepth(h, { steel -> selectEconomicalBar(steel, hTotal).first }) { dSlabDepth ->
+            max(
+                computeRnRho(muNegMax, fcPrime, fy, dSlabDepth + hDrop).second,
+                computeRnRho(muPosMax, fcPrime, fy, dSlabDepth).second
+            )
+        }
+        val dSlab = resolved.d
+        val dDrop = depthToCentroid(hTotal, resolved.barDiameter)  // في منطقة الـ drop panel
 
         // تصميم العزم السالب (منطقة البلاطة المنخفضة - d أكبر)
-        val muNegMax = max(muCsNeg, muMsNeg)
         val (rhoNeg, asNeg, RnNeg) = computeRnRho(muNegMax, fcPrime, fy, dDrop)
 
         // تصميم العزم الموجب (منطقة البلاطة - d أصغر)
-        val muPosMax = max(muCsPos, muMsPos)
         val (rhoPos, asPos, RnPos) = computeRnRho(muPosMax, fcPrime, fy, dSlab)
 
         codeNotes.add(String.format("Mo=%.1f kN.m → M-=%.1f, M+=%.1f", Mo, Mneg, Mpos))
@@ -393,7 +418,8 @@ class ACIAdvancedSlab {
         val asRequired = max(asNeg, asPos)
         val dDesign = if (asNeg >= asPos) dDrop else dSlab
 
-        val (ecoBar, ecoSpacing, ecoAs) = selectEconomicalBar(asRequired, hTotal)
+        val ecoBar = resolved.barDiameter
+        val (ecoSpacing, ecoAs) = layoutForBar(ecoBar, asRequired, hTotal)
         val (safeBar, safeSpacing, safeAs) = selectSafestBar(asRequired, hTotal)
 
         codeNotes.add(String.format("Economical: Φ%.0f @ %.0fmm → As=%.0f mm²/m", ecoBar, ecoSpacing, ecoAs))
@@ -472,7 +498,13 @@ class ACIAdvancedSlab {
         val Mu = loadPerRib * span * span / 10.0  // kN.m/rib
 
         // تصميم الكمريتة بطريقة Rn-ρ
-        val d = totalH - 30.0  // عمق فعال تقريبي (cover + bar/2)
+        // عمق الكمريتة: الغطاء + نصف السيخ المختار للكمريتة، ويتحل مع السيخ مرة واحدة لأن الاثنين يعتمدان
+        // على بعضهما. Half a chosen rib bar (flexure, ACI 22.2), resolved with the bar it belongs to.
+        val availableBars = listOf(10.0, 12.0, 14.0, 16.0, 18.0, 20.0)
+        val resolved = resolveFlexureDepth(totalH, { steel -> chooseRibBar(steel, availableBars) }) { depth ->
+            ribSteelAt(Mu, bw, totalH, fcPrime, fy, depth)
+        }
+        val d = resolved.d
         val Mu_Nmm = Mu * 1e6
         val Rn = Mu_Nmm / (PHI_FLEXURE * bw * d * d)
 
@@ -491,24 +523,16 @@ class ACIAdvancedSlab {
 
         // الحد الأدنى للتسليح للكمريتات: ACI 7.6.1.1
         val rhoMin = max(MIN_REIN_RATIO, 0.25 * sqrt(fcPrime) / fy)
-        val Ac = bw * totalH  // مساحة الخرسانة
-        val asMinRib = max(rhoMin * bw * d, 0.0015 * Ac)  // أكبر الحدين
-        val asRequired = max(rho * bw * d, asMinRib)
+        val asRequired = resolved.asRequired
 
         codeNotes.add(String.format("Mu/rib = %.1f kN.m, Rn=%.2f MPa", Mu, Rn))
         codeNotes.add(String.format("ρ=%.5f, ρ_min=%.5f, As_rib=%.1f mm²", rho, rhoMin, asRequired))
 
-        // اختيار التسليح للكمريتة (عدد أسياخ)
-        val availableBars = listOf(10.0, 12.0, 14.0, 16.0, 18.0, 20.0)
-        val barResult = availableBars.map { dia ->
-            val area = PI * dia * dia / 4.0
-            val numBars = max(ceil(asRequired / area).toInt(), 1)
-            Triple(dia, numBars, numBars * area)
-        }.firstOrNull { (_, _, asProv) -> asProv >= asRequired } ?: Triple(16.0, 2, PI * 64.0)
-
-        val barDia = barResult.first
-        val numBars = barResult.second
-        val asProvided = barResult.third
+        // اختيار التسليح للكمريتة (عدد أسياخ): نفس السيخ الذي تكون منه العمق أعلاه
+        val barDia = resolved.barDiameter
+        val barArea = PI * barDia * barDia / 4.0
+        val numBars = max(ceil(asRequired / barArea).toInt(), 1)
+        val asProvided = numBars * barArea
 
         codeNotes.add(String.format("Rib steel: %dΦ%.0f → As=%.1f mm²", numBars, barDia, asProvided))
 
@@ -552,7 +576,12 @@ class ACIAdvancedSlab {
         ribSpacing: Double  // مم - المسافة بين الكمريتات (البحر الفعال)
     ): SlabDesignResult {
         val codeNotes = mutableListOf<String>()
-        val d = toppingThickness - 20.0 - 3.0  // عمق فعال صغير (cover + bar/2)
+        // نصف السيخ المختار لطبقة التغطية تحت الغطاء (انحناء، ACI 22.2)، ويتحل مع السيخ مرة واحدة.
+        // Half a chosen topping bar (flexure), resolved with the bar it belongs to.
+        val resolved = resolveFlexureDepth(toppingThickness, { steel -> selectEconomicalBar(steel, toppingThickness).first }) { depth ->
+            computeRnRho(wu * (ribSpacing / 1000.0) * (ribSpacing / 1000.0) / 10.0, fcPrime, fy, depth).second
+        }
+        val d = resolved.d
         val b = 1000.0
         val span_m = ribSpacing / 1000.0
 
@@ -560,7 +589,8 @@ class ACIAdvancedSlab {
         val Mu = wu * span_m * span_m / 10.0  // kN.m/m
 
         val (rho, asRequired, Rn) = computeRnRho(Mu, fcPrime, fy, d)
-        val (ecoBar, ecoSpacing, ecoAs) = selectEconomicalBar(asRequired, toppingThickness)
+        val ecoBar = resolved.barDiameter
+        val (ecoSpacing, ecoAs) = layoutForBar(ecoBar, asRequired, toppingThickness)
 
         codeNotes.add(String.format("Topping: h=%.0fmm, Mu=%.2f kN.m/m, As=%.1f mm²/m", 
             toppingThickness, Mu, asRequired))
@@ -612,20 +642,33 @@ class ACIAdvancedSlab {
      *   vc1 = 0.17 × (1 + 2/β) × λ × √fc'   (ACI 22.6.5.2a)
      *   vc2 = 0.083 × (αs×d/bo + 2) × λ × √fc'  (ACI 22.6.5.2b)
      *   vc3 = 0.33 × λ × √fc'                    (ACI 22.6.5.2c)
+     *
+     * d is one full CHOSEN bar below the cover, not half of one: ACI 318-14 22.6.2.1 (see depthTwoWayShear).
+     * The bar is passed in by the flexure design, which has already chosen it, so the punching section and the
+     * flexural section can never belong to different bars.
      */
     private fun checkPunchingShear(
-        h: Double,           // مم - سمك البلاطة
-        colC1: Double,       // مم - بُعد العمود 1
-        colC2: Double,       // مم - بُعد العمود 2
-        panelL: Double,      // مم - طول اللوحة
-        panelW: Double,      // مم - عرض اللوحة
+        h: Double,           // mm - slab thickness
+        colC1: Double,       // mm - column dimension 1
+        colC2: Double,       // mm - column dimension 2
+        panelL: Double,      // mm - panel length
+        panelW: Double,      // mm - panel width
         fcPrime: Double,     // MPa
-        wu: Double           // kN/m² - الحمل التصميمي
+        wu: Double,          // kN/m2 - factored load
+        barDiameter: Double  // mm - the bar the flexure design chose (ACI 22.6.2.1)
     ): PunchingShearCheckResult {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
-        val d = h - 20.0 - 6.0  // عمق فعال
+        // d = h - cover - db, one full chosen bar: ACI 318-14 22.6.2.1 (two-way shear), not half a bar.
+        val d = depthTwoWayShear(h, barDiameter)
+        codeNotes.add(
+            String.format(
+                java.util.Locale.US,
+                "d = h - cover - db = %.0f - %.0f - %.0f = %.0f mm (22.6.2.1: one full chosen bar, phi %.0f)",
+                h, COVER_MM, barDiameter, d, barDiameter
+            )
+        )
         val lambda = 1.0  // ACI 22.6.5.2: λ=1 للخرسانة العادية
 
         // محيط الاختراق عند d/2 من وجه العمود - ACI 22.6.4
@@ -697,13 +740,16 @@ class ACIAdvancedSlab {
     private fun checkPunchingShearWithDrop(
         slab: SlabType.FlatSlab,
         fcPrime: Double,
-        wu: Double
+        wu: Double,
+        barDiameter: Double  // mm - the bar the flexure design chose
     ): PunchingShearCheckResult {
         val hTotal = slab.thickness + slab.dropPanelThickness
         val dropSize = slab.dropPanelSize
         val colSize = slab.columnSize
-        val dColumn = hTotal - 20.0 - 6.0
-        val dSlab = slab.thickness - 20.0 - 6.0
+        // One full chosen bar in each section (ACI 22.6.2.1): the same bar for both, because the difference
+        // between the two sections is the depth of concrete, not a different bar.
+        val dColumn = depthTwoWayShear(hTotal, barDiameter)
+        val dSlab = depthTwoWayShear(slab.thickness, barDiameter)
         // The panel is entered in metres on the page and the punching arithmetic below works in millimetres.
         val panelLmm = slab.panelLength * 1000.0
         val panelWmm = slab.panelWidth * 1000.0
@@ -729,8 +775,8 @@ class ACIAdvancedSlab {
             )
         }
 
-        val atColumn = checkPunchingShear(hTotal, colSize, colSize, panelLmm, panelWmm, fcPrime, wu)
-        val outsideDrop = checkPunchingShear(slab.thickness, dropSize, dropSize, panelLmm, panelWmm, fcPrime, wu)
+        val atColumn = checkPunchingShear(hTotal, colSize, colSize, panelLmm, panelWmm, fcPrime, wu, barDiameter)
+        val outsideDrop = checkPunchingShear(slab.thickness, dropSize, dropSize, panelLmm, panelWmm, fcPrime, wu, barDiameter)
 
         val columnGoverns = atColumn.utilizationRatio >= outsideDrop.utilizationRatio
         val headline = if (columnGoverns) atColumn else outsideDrop
@@ -825,6 +871,100 @@ class ACIAdvancedSlab {
     }
 
     /**
+     * العمق حتى مركز حديد الشد: h - الغطاء - نصف السيخ.
+     *
+     * Depth to the centroid of the tension steel, mm: h - cover - db/2. Half a bar is the consideration here,
+     * because the d in Rn = Mu/(phi b d^2) is measured to the centroid of the tension layer, which sits half a
+     * diameter above the steel's own face. This is the flexure depth and the one-way shear depth (ACI 22.5).
+     */
+    private fun depthToCentroid(h: Double, barDiameter: Double): Double = h - COVER_MM - barDiameter / 2.0
+
+    /**
+     * العمق الفعال لقص الاختراق: h - الغطاء - سيخ كامل.
+     *
+     * Effective depth for two-way (punching) shear, mm: h - cover - db, one full chosen bar. One full bar, not
+     * half: ACI 318-14 22.6.2.1 says that for calculation of vc and vs for two-way shear, d shall be the average
+     * of the effective depths in the two orthogonal directions. The engine designs one layer and reports one bar,
+     * so that average is taken as the depth to that layer's steel, one bar below the tension face.
+     *
+     * It is deliberately a full bar where flexure uses half, and the difference is not a rounding: on a 12 mm bar
+     * it is 6 mm of depth and 24 mm of critical perimeter, and a deeper d with a longer bo both overstate the
+     * punching capacity, so getting this one wrong reads safe on a section that is not.
+     */
+    private fun depthTwoWayShear(h: Double, barDiameter: Double): Double = h - COVER_MM - barDiameter
+
+    /** A depth and the bar it belongs to, resolved together. */
+    private data class ResolvedDepth(val d: Double, val barDiameter: Double, val asRequired: Double)
+
+    /**
+     * The depth to the centroid of the tension steel together with the bar that depth belongs to.
+     *
+     * Flexure is circular in the two: d gives As, As selects the bar, and the bar sets d again. The engine used to
+     * break that circle with a literal (h - 20 - 6, half of a 12 mm bar), which designed every slab whose
+     * economical bar is not 12 mm at a depth belonging to a different bar. This resolves the pair instead: it
+     * starts from the smallest diameter, forms d from it, selects the bar that d actually needs, and repeats until
+     * the bar stops changing. The chooser is monotone (a deeper demand never selects a smaller bar), so the walk
+     * terminates on the smallest self-consistent bar within BAR_DIAMETERS.size steps.
+     *
+     * If no diameter provides the steel the deepest step asks for, the walk keeps the largest bar rather than
+     * stepping back to the chooser's fallback: a depth formed from the largest bar is the conservative end, and
+     * reporting a smaller bar than the depth was formed from is the defect this exists to remove.
+     */
+    private fun resolveFlexureDepth(
+        thickness: Double,
+        chooseBar: (asRequired: Double) -> Double,
+        asForDepth: (d: Double) -> Double
+    ): ResolvedDepth {
+        var bar = BAR_DIAMETERS.first()
+        repeat(BAR_DIAMETERS.size + 1) {
+            val asRequired = asForDepth(depthToCentroid(thickness, bar))
+            val chosen = chooseBar(asRequired)
+            if (chosen == bar) return ResolvedDepth(depthToCentroid(thickness, bar), bar, asRequired)
+            if (chosen < bar) {
+                val largest = BAR_DIAMETERS.last()
+                return ResolvedDepth(
+                    depthToCentroid(thickness, largest), largest,
+                    asForDepth(depthToCentroid(thickness, largest))
+                )
+            }
+            bar = chosen
+        }
+        return ResolvedDepth(depthToCentroid(thickness, bar), bar, asForDepth(depthToCentroid(thickness, bar)))
+    }
+
+    /** Spacing and provided steel for one chosen diameter, so a depth and the bar printed beside it cannot disagree. */
+    private fun layoutForBar(barDiameter: Double, asRequired: Double, thickness: Double): Pair<Double, Double> {
+        val maxSpacing = min(3.0 * thickness, 450.0)
+        val area = PI * barDiameter * barDiameter / 4.0
+        val spacing = (area * 1000.0 / asRequired).coerceIn(100.0, maxSpacing)
+        return spacing to area * 1000.0 / spacing
+    }
+
+    /** Steel one rib needs at a given effective depth, mm2 per rib: ACI 22.2 Rn-rho, floored by 7.6.1.1. */
+    private fun ribSteelAt(
+        muKnMPerRib: Double,
+        bw: Double,
+        totalH: Double,
+        fcPrime: Double,
+        fy: Double,
+        d: Double
+    ): Double {
+        val Rn = muKnMPerRib * 1e6 / (PHI_FLEXURE * bw * d * d)
+        val discriminant = 1.0 - 2.0 * Rn / (0.85 * fcPrime)
+        val rho = if (discriminant > 0) (0.85 * fcPrime / fy) * (1.0 - sqrt(discriminant)) else 0.025
+        val rhoMin = max(MIN_REIN_RATIO, 0.25 * sqrt(fcPrime) / fy)
+        val asMinRib = max(rhoMin * bw * d, 0.0015 * bw * totalH)
+        return max(rho * bw * d, asMinRib)
+    }
+
+    /** The smallest rib bar whose whole number of bars covers the steel asked for, or the largest if none does. */
+    private fun chooseRibBar(asRequired: Double, available: List<Double>): Double =
+        available.firstOrNull { dia ->
+            val area = PI * dia * dia / 4.0
+            max(ceil(asRequired / area).toInt(), 1) * area >= asRequired
+        } ?: available.last()
+
+    /**
      * حساب Rn و ρ وطريقة Rn-ρ (ACI 22.2.2.4) - NOT K-method
      * Rn = Mu / (φ × b × d²)
      * ρ = (0.85×fc'/fy) × [1 - √(1 - 2×Rn/(0.85×fc'×β₁))]
@@ -870,7 +1010,15 @@ class ACIAdvancedSlab {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
-        val d = thickness - 20.0 - 6.0
+        // نصف السيخ المختار تحت الغطاء (انحناء، ACI 22.2)، ويتحل مع السيخ مرة واحدة.
+        // Half a chosen bar (flexure consideration), resolved with the bar it belongs to.
+        val resolved = resolveFlexureDepth(thickness, { steel -> selectEconomicalBar(steel, thickness).first }) { depth ->
+            val RnAtDepth = Mu * 1e6 / (PHI_FLEXURE * 1000.0 * depth * depth)
+            val discAtDepth = 1.0 - 2.0 * RnAtDepth / (0.85 * fcPrime)
+            val rhoAtDepth = if (discAtDepth > 0) (0.85 * fcPrime / fy) * (1.0 - sqrt(discAtDepth)) else 0.025
+            max(rhoAtDepth, max(MIN_REIN_RATIO, 0.25 * sqrt(fcPrime) / fy)) * 1000.0 * depth
+        }
+        val d = resolved.d
         val b = 1000.0
         val Mu_Nmm = Mu * 1e6
 
@@ -899,7 +1047,8 @@ class ACIAdvancedSlab {
         codeNotes.add(String.format("ρ=%.5f, ρ_min=%.5f, ρ_final=%.5f", rho, rhoMin, rhoFinal))
 
         // Bar selection - economical
-        val (ecoBar, ecoSpacing, ecoAs) = selectEconomicalBar(asRequired, thickness)
+        val ecoBar = resolved.barDiameter
+        val (ecoSpacing, ecoAs) = layoutForBar(ecoBar, asRequired, thickness)
         // Bar selection - safest (next size up)
         val (safeBar, safeSpacing, safeAs) = selectSafestBar(asRequired, thickness)
 
