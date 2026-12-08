@@ -61,6 +61,12 @@ class ACIStaircase : StaircaseDesign {
         var numTreads: Int
         var riserMm: Double
         var goingMm: Double
+        // True when the going is the app's derivation from the span rather than a value the engineer entered, and
+        // true when the auto search found no division that satisfies both the riser and going limits. The page states
+        // both: a geometry the app chose and one the engineer entered are different claims, and a fallback division
+        // the app never found compliant must not read as one it did.
+        var goingChosenByApp = false
+        var noCompliantDivision = false
 
         if (input.riserCount > 0 && input.going > 0) {
             numRisers = input.riserCount
@@ -71,8 +77,12 @@ class ACIStaircase : StaircaseDesign {
             numRisers = input.riserCount
             numTreads = numRisers - 1
             riserMm = input.totalRise * 1000.0 / numRisers
-            val idealGoing = 610.0 - 2 * riserMm // IBC center ~610
-            goingMm = idealGoing.coerceIn(MIN_GOING, 300.0)
+            // The going is the one the entered span gives: the run divided into the treads the riser count fixes.
+            // It used to be the 610 mm comfort ideal clamped into 250..300, which printed a stair whose treads x
+            // going was not the span and left the "Going limit" row unable to fail. The comfort target still chooses
+            // the riser count on the auto path; it is not a clamp on the going.
+            goingMm = StairGeometry.goingFromSpanMm(input.span, numTreads)
+            goingChosenByApp = true
         } else if (input.going > 0) {
             goingMm = input.going
             val treadsEstimate = (input.span * 1000.0 / goingMm).toInt().coerceIn(3, 40)
@@ -90,25 +100,45 @@ class ACIStaircase : StaircaseDesign {
             // حساب تلقائي - أوجد أفضل تقسيم (IBC: 2R+G ≈ 610)
             var bestRiser = 178.0
             var bestDiff = Double.MAX_VALUE
+            var found = false
             for (n in 5..40) {
                 val r = input.totalRise * 1000.0 / n
                 val t = n - 1
                 val g = if (t > 0) input.span * 1000.0 / t else 300.0
                 if (r <= MAX_RISER && g >= MIN_GOING) {
+                    found = true
                     val comfort = 2 * r + g
                     val diff = abs(comfort - 610.0)
                     if (diff < bestDiff) { bestDiff = diff; bestRiser = r }
                 }
             }
+            noCompliantDivision = !found
             bestRiser = bestRiser.coerceIn(150.0, MAX_RISER)
             numRisers = round(input.totalRise * 1000.0 / bestRiser).toInt().coerceIn(5, 40)
             numTreads = numRisers - 1
             riserMm = input.totalRise * 1000.0 / numRisers
-            goingMm = (input.span * 1000.0 / numTreads).coerceIn(MIN_GOING, 300.0)
+            // The going follows the entered span here too: the run divided into the treads. The comfort target chose
+            // the riser count; it is not a clamp on the going, so a going outside the band fails the rows below
+            // instead of being printed as if it were inside it.
+            goingMm = StairGeometry.goingFromSpanMm(input.span, numTreads)
+            goingChosenByApp = true
         }
 
-        val inclinedLength = sqrt(input.span * input.span + input.totalRise * input.totalRise)
-        val slopeAngle = Math.toDegrees(atan(input.totalRise / input.span))
+        // The run the adopted going makes, and the span the analysis uses: the larger of the entered span and that
+        // run, so the design never analyses less than the geometry the drawing shows. ECPStaircase has worked this
+        // way since it stopped clamping; all three engines now share the rule through StairGeometry.
+        val adoptedRunMm = StairGeometry.adoptedRunMm(numTreads, goingMm)
+        val analysisSpan = StairGeometry.analysisSpanM(input.span, adoptedRunMm)
+        if (StairGeometry.runDiffersFromSpan(adoptedRunMm, input.span)) {
+            codeNotes.add(StairGeometry.adoptedRunNote(adoptedRunMm, numTreads, goingMm, input.span, analysisSpan))
+        }
+        if (goingChosenByApp) codeNotes.add(StairGeometry.goingDerivedNote(goingMm, numTreads))
+        if (noCompliantDivision) {
+            codeNotes.add(StairGeometry.noCompliantDivisionNote(numRisers, riserMm, goingMm, MIN_GOING, MAX_RISER))
+        }
+
+        val inclinedLength = sqrt(analysisSpan * analysisSpan + input.totalRise * input.totalRise)
+        val slopeAngle = Math.toDegrees(atan(input.totalRise / analysisSpan))
         val cosTheta = cos(Math.toRadians(slopeAngle))
 
         codeNotes.add("Geometry: ${numRisers} risers × ${numTreads} treads")
@@ -158,7 +188,7 @@ class ACIStaircase : StaircaseDesign {
         codeNotes.add("Load factors: 1.2D + 1.6L per ACI 318")
 
         // ========== 4. التحليل الإنشائي ==========
-        val span = input.span
+        val span = analysisSpan
         // Case contract. No landing restraint is credited in this lane: a declared CONTINUOUS_OVER_LANDING with
         // landing dimensions does not by itself justify a reduced moment coefficient, and no supplied code text
         // for this lane grounds one (ACI 318M-14 Table 6.5.2 approximate coefficients are for continuous beams and

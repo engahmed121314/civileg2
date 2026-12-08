@@ -77,6 +77,12 @@ class ECPStaircase : StaircaseDesign {
         var numTreads: Int
         var riserMm: Double
         var goingMm: Double
+        // True when the going is the app's derivation from the span rather than a value the engineer entered, and
+        // true when the auto search found no division that satisfies both the riser and going limits. The page states
+        // both: a geometry the app chose and one the engineer entered are different claims, and a fallback division
+        // the app never found compliant must not read as one it did.
+        var goingChosenByApp = false
+        var noCompliantDivision = false
 
         if (input.riserCount > 0 && input.going > 0) {
             // المستخدم حدد كل شيء
@@ -91,7 +97,8 @@ class ECPStaircase : StaircaseDesign {
             numRisers = input.riserCount
             numTreads = numRisers - 1
             riserMm = input.totalRise * 1000.0 / numRisers
-            goingMm = input.span * 1000.0 / numTreads
+            goingMm = StairGeometry.goingFromSpanMm(input.span, numTreads)
+            goingChosenByApp = true
         } else if (input.going > 0) {
             goingMm = input.going
             val treadsEstimate = (input.span * 1000.0 / goingMm).toInt().coerceIn(3, 40)
@@ -110,23 +117,27 @@ class ECPStaircase : StaircaseDesign {
             // حساب تلقائي كامل - أوجد أفضل تقسيم
             var bestRiser = 170.0
             var bestDiff = Double.MAX_VALUE
+            var found = false
             for (n in 5..40) {
                 val r = input.totalRise * 1000.0 / n
                 val t = n - 1
                 val g = if (t > 0) input.span * 1000.0 / t else 300.0
                 if (r <= MAX_RISER && g >= MIN_GOING) {
+                    found = true
                     val comfort = 2 * r + g
                     val diff = abs(comfort - 625.0)
                     if (diff < bestDiff) { bestDiff = diff; bestRiser = r }
                 }
             }
+            noCompliantDivision = !found
             bestRiser = bestRiser.coerceIn(140.0, MAX_RISER)
             numRisers = round(input.totalRise * 1000.0 / bestRiser).toInt().coerceIn(5, 40)
             numTreads = numRisers - 1
             riserMm = input.totalRise * 1000.0 / numRisers
             // Going follows the entered span (no silent clamp): out-of-range values are
             // flagged by the "Going limit" and comfort checks below.
-            goingMm = input.span * 1000.0 / numTreads
+            goingMm = StairGeometry.goingFromSpanMm(input.span, numTreads)
+            goingChosenByApp = true
         }
 
         val inclinedLength = sqrt(input.span * input.span + input.totalRise * input.totalRise)
@@ -146,11 +157,16 @@ class ECPStaircase : StaircaseDesign {
         // The discrete adopted run (treads × going) can differ from the entered span when the
         // user supplies the going or the tread count. The analysis span is the LARGER of the
         // two so the numbers never analyze less than the geometry the drawing shows.
-        val adoptedRunMm = numTreads * goingMm
-        val adoptedRunM = adoptedRunMm / 1000.0
-        val analysisSpan = max(input.span, adoptedRunM)
-        if (abs(adoptedRunM - input.span) > 0.005) {
-            codeNotes.add("Adopted discrete run ${"%.0f".format(adoptedRunMm)} mm (${numTreads} treads × ${"%.1f".format(goingMm)} mm) differs from the entered span ${"%.0f".format(input.span * 1000)} mm; analysis uses the larger, ${"%.3f".format(analysisSpan)} m")
+        val adoptedRunMm = StairGeometry.adoptedRunMm(numTreads, goingMm)
+        val analysisSpan = StairGeometry.analysisSpanM(input.span, adoptedRunMm)
+        if (StairGeometry.runDiffersFromSpan(adoptedRunMm, input.span)) {
+            codeNotes.add(StairGeometry.adoptedRunNote(adoptedRunMm, numTreads, goingMm, input.span, analysisSpan))
+        }
+        // A geometry the app chose and one the engineer entered are different claims: the page says which one it is
+        // reporting, and says when the auto search found no division that satisfies both limits.
+        if (goingChosenByApp) codeNotes.add(StairGeometry.goingDerivedNote(goingMm, numTreads))
+        if (noCompliantDivision) {
+            codeNotes.add(StairGeometry.noCompliantDivisionNote(numRisers, riserMm, goingMm, MIN_GOING, MAX_RISER))
         }
 
         // ========== 2. سماكة البلاطة ==========
