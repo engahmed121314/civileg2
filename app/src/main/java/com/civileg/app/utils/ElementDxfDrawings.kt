@@ -3125,7 +3125,12 @@ object ElementDxfDrawings {
             return sp.totalCutMm to sp.laps
         }
         fun kgPerM(db: Double) = db * db * 0.006165
-        /** Compression development length ldc, SBC 304-CR-2018 25.4.9.1 and 25.4.9.2 (psi_r = 1.0 as 25.4.9.3 permits, lambda = 1.0), printed pp.203-204 and 214; sqrt(f'c) not above 8.3 MPa (25.4.1.4). */
+        /**
+         * Compression development length ldc, SBC 304-CR-2018 25.4.9.1 and 25.4.9.2, with psi_r = 1.0 from Table 25.4.9.3
+         * (the confining-reinforcement row: 0.75 for spirals, ties and hoops at 100 mm, 1.0 for Other - a column's ties at
+         * their spacing take Other) as 25.4.9.3 directs, and lambda = 1.0; sqrt(f'c) not above 8.3 MPa (25.4.1.4).
+         * 25.4.9.2's fy-above-420 term is cited but not applied: this expression has no (fy - 420) term.
+         */
         fun ldc(db: Double, fyMpa: Double, fcPrimeMpa: Double): Double =
             maxOf(0.24 * fyMpa * db / minOf(kotlin.math.sqrt(fcPrimeMpa), 8.3), 0.043 * fyMpa * db, 200.0)
         /** Compression lap splice ls, SBC 304-CR-2018 25.5.5.1(a), fy up to 420 MPa. */
