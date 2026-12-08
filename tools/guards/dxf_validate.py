@@ -11,8 +11,10 @@ def validate_dxf(file_path):
     try:
         import ezdxf
     except ImportError:
-        print("WARNING: ezdxf Python package not installed. Skipping deep DXF audit (pip install ezdxf).")
-        return True
+        # A check that declines to run is not a check that passed: without the library this script examined
+        # nothing, so it reports the same failure as a directory with no drawings in it.
+        print("FAIL: ezdxf is not installed, so no DXF was audited (pip install ezdxf).")
+        return False
 
     try:
         doc = ezdxf.readfile(str(p))
@@ -45,10 +47,17 @@ def main():
     target = pathlib.Path(sys.argv[1])
     success = True
 
+    examined = 0
     if target.is_dir():
-        for dxf in target.rglob("*.dxf"):
+        for dxf in sorted(target.rglob("*.dxf")):
+            examined += 1
             if not validate_dxf(dxf):
                 success = False
+        if examined == 0:
+            # The guard used to walk a directory with no drawings in it, run no iteration, and exit 0. A pass that
+            # means "nothing was looked at" is the one result this script must never return.
+            print(f"FAIL: examined 0 DXF files under {target}. A guard that examined nothing has not passed.")
+            sys.exit(1)
     else:
         success = validate_dxf(target)
 

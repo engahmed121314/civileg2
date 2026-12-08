@@ -7,6 +7,8 @@ import androidx.lifecycle.viewModelScope
 import com.civileg.app.domain.calculations.CalculationFactory
 import com.civileg.app.domain.calculations.base.SoilStructureInteraction
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.shared.state.InputSnapshot
+import com.civileg.app.shared.state.blocksResult
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -23,48 +25,35 @@ class SoilStructureViewModel @Inject constructor() : ViewModel() {
     private val _error = MutableLiveData<String?>()
     val error: LiveData<String?> = _error
 
+    /**
+     * The inputs the shown result was computed from, stored in the same update that stores the result. The page
+     * compares it with the inputs the form holds now: equal means the numbers on screen belong to them.
+     */
+    private val _snapshot = MutableLiveData<InputSnapshot<SoilStructureInteraction.Inputs>?>()
+    val snapshot: LiveData<InputSnapshot<SoilStructureInteraction.Inputs>?> = _snapshot
+
     private var lastCode: DesignCode = DesignCode.ECP
 
-    fun calculate(
-        foundationLengthMm: Double,
-        foundationWidthMm: Double,
-        foundationThicknessMm: Double,
-        columnLoadKN: Double,
-        momentKNm: Double,
-        soilBearingCapacityKpa: Double,
-        soilUnitWeightKNm3: Double,
-        frictionAngleDeg: Double,
-        fcu: Double,
-        fy: Double,
-        embedmentDepthMm: Double,
-        horizontalForceKN: Double = 0.0,
-        code: DesignCode
-    ) {
+    /**
+     * Runs the engine on [inputs] and stores the result together with the inputs it was computed from. The caller
+     * builds that object once, so the run and the comparison the page makes cannot drift apart.
+     */
+    fun calculate(inputs: SoilStructureInteraction.Inputs, code: DesignCode) {
         lastCode = code
         viewModelScope.launch {
             _isLoading.value = true
             try {
                 val design = CalculationFactory.getSoilStructureDesign(code)
-                val inputs = SoilStructureInteraction.Inputs(
-                    foundationLengthMm = foundationLengthMm,
-                    foundationWidthMm = foundationWidthMm,
-                    foundationThicknessMm = foundationThicknessMm,
-                    columnLoadKN = columnLoadKN,
-                    momentKNm = momentKNm,
-                    soilBearingCapacityKpa = soilBearingCapacityKpa,
-                    soilUnitWeightKnm3 = soilUnitWeightKNm3,
-                    frictionAngleDeg = frictionAngleDeg,
-                    fcu = fcu,
-                    fy = fy,
-                    embedmentDepthMm = embedmentDepthMm,
-                    horizontalForceKN = horizontalForceKN
-                )
                 val res = design.design(inputs)
+                // The snapshot goes in first: a reader that sees the new result must already see the inputs
+                // behind it, or the page flashes "inputs changed" on the run that just matched them.
+                _snapshot.value = InputSnapshot.of(inputs)
                 _result.value = res
                 _error.value = null
             } catch (e: Exception) {
                 _error.value = "فشل الحساب / Calculation failed: ${e.message}"
                 _result.value = null
+                _snapshot.value = null
             } finally {
                 _isLoading.value = false
             }
@@ -74,30 +63,28 @@ class SoilStructureViewModel @Inject constructor() : ViewModel() {
     fun setInputError(message: String) {
         _error.value = message
         _result.value = null
+        _snapshot.value = null
     }
 
     fun reset() {
         _result.value = null
         _error.value = null
+        _snapshot.value = null
         _isLoading.value = false
     }
 
     /** Export Soil Structure Interaction report to PDF with 3-view engineering drawings. */
     fun exportToPdf(
         context: android.content.Context,
-        foundationLengthMm: Double,
-        foundationWidthMm: Double,
-        foundationThicknessMm: Double,
-        columnLoadKN: Double,
-        momentKNm: Double,
-        soilBearingCapacityKpa: Double,
-        soilUnitWeightKNm3: Double,
-        frictionAngleDeg: Double,
-        embedmentDepthMm: Double,
+        inputs: SoilStructureInteraction.Inputs,
         cohesionKpa: Double? = null,
         gwtDepthM: Double? = null,
         onComplete: (java.io.File?) -> Unit = {}
     ) {
+        // The report prints one run's inputs beside that run's numbers. A caller that does not go through the
+        // button is held to the same rule as the button: inputs that have moved since the run are refused.
+        val snapshot = _snapshot.value ?: return
+        if (snapshot.blocksResult(inputs)) return
         val res = _result.value ?: return
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             try {
@@ -107,26 +94,26 @@ class SoilStructureViewModel @Inject constructor() : ViewModel() {
                 // The qUlt argument carries q_max, the max contact pressure from statics.
                 // The engine produces no ultimate capacity, so the label must read q_max.
                 val drawingBitmap = com.civileg.app.shared.reporting.PdfDrawingGenerator.generateSoilBearingDrawing(
-                    width = foundationWidthMm / 1000.0,
-                    length = foundationLengthMm / 1000.0,
-                    depth = embedmentDepthMm / 1000.0,
+                    width = inputs.foundationWidthMm / 1000.0,
+                    length = inputs.foundationLengthMm / 1000.0,
+                    depth = inputs.embedmentDepthMm / 1000.0,
                     cohesion = cohesionKpa ?: Double.NaN,
-                    phi = frictionAngleDeg,
+                    phi = inputs.frictionAngleDeg,
                     qUlt = res.bearing.maxPressureKpa,
-                    qAllow = soilBearingCapacityKpa,
+                    qAllow = inputs.soilBearingCapacityKpa,
                     qMin = res.bearing.minPressureKpa,
                     gwt = gwtDepthM ?: Double.NaN,
                     isSafe = res.isSafe
                 )
 
                 val inputsMap = mapOf(
-                    "Foundation Length" to "$foundationLengthMm mm",
-                    "Foundation Width" to "$foundationWidthMm mm",
-                    "Thickness" to "$foundationThicknessMm mm",
-                    "Column Load" to "$columnLoadKN kN",
-                    "Bending Moment" to "$momentKNm kN.m",
-                    "Allowable Soil Capacity" to "$soilBearingCapacityKpa kPa",
-                    "Embedment Depth" to "$embedmentDepthMm mm",
+                    "Foundation Length" to "${inputs.foundationLengthMm} mm",
+                    "Foundation Width" to "${inputs.foundationWidthMm} mm",
+                    "Thickness" to "${inputs.foundationThicknessMm} mm",
+                    "Column Load" to "${inputs.columnLoadKN} kN",
+                    "Bending Moment" to "${inputs.momentKNm} kN.m",
+                    "Allowable Soil Capacity" to "${inputs.soilBearingCapacityKpa} kPa",
+                    "Embedment Depth" to "${inputs.embedmentDepthMm} mm",
                     "Soil Cohesion" to (cohesionKpa?.let { "${"%.1f".format(it)} kPa" } ?: "not entered"),
                     "Groundwater Depth" to (gwtDepthM?.let { "${"%.2f".format(it)} m" } ?: "not entered")
                 )

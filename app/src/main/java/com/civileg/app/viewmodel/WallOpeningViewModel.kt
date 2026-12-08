@@ -11,10 +11,22 @@ import com.civileg.app.domain.calculations.wallopenings.ECPWallOpening
 import com.civileg.app.domain.calculations.wallopenings.ACIWallOpening
 import com.civileg.app.domain.calculations.wallopenings.SBCWallOpening
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.shared.state.InputSnapshot
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+
+/**
+ * One wall-opening run as the page can name it: the engine inputs plus the design code that picked the engine.
+ * The code is not part of WallOpeningDesign.Inputs, so a snapshot of the inputs alone would let a run outlive a
+ * change of code; equality on this object covers both, and covers every field of the inputs because the compiler
+ * writes equals for both data classes.
+ */
+data class WallOpeningRunInputs(
+    val inputs: WallOpeningDesign.Inputs,
+    val code: DesignCode
+)
 
 @HiltViewModel
 class WallOpeningViewModel @Inject constructor(
@@ -30,45 +42,28 @@ class WallOpeningViewModel @Inject constructor(
     private val _error = MutableLiveData<String?>()
     val error: LiveData<String?> = _error
 
+    /**
+     * The inputs the shown result was computed from, stored in the same update that stores the result. The page
+     * compares it with the inputs the form holds now, so a result can never outlive the inputs it belongs to.
+     */
+    private val _snapshot = MutableLiveData<InputSnapshot<WallOpeningRunInputs>?>()
+    val snapshot: LiveData<InputSnapshot<WallOpeningRunInputs>?> = _snapshot
+
     private var lastCode: DesignCode = DesignCode.ECP
 
-    fun calculate(
-        wallHeightMm: Double,
-        wallThicknessMm: Double,
-        openingWidthMm: Double,
-        openingHeightMm: Double,
-        openingFromBaseMm: Double,
-        wallLengthMm: Double,
-        fcu: Double,
-        fy: Double,
-        loadAboveOpeningKNm: Double,
-        code: DesignCode,
-        openingOffsetFromLeftMm: Double? = null,
-        coverMm: Double = 25.0,
-        loadBasisConfirmed: Boolean = false,
-        stressState: WallOpeningDesign.WallStressState = WallOpeningDesign.WallStressState.UNSTATED
-    ) {
-        lastCode = code
+    /**
+     * Runs the engine on [run] and stores the result together with the inputs it was computed from. The caller
+     * builds that object once, so the run and the comparison the page makes cannot drift apart.
+     */
+    fun calculate(run: WallOpeningRunInputs) {
+        lastCode = run.code
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.Default) {
             _isLoading.postValue(true)
             try {
-                val design = CalculationFactory.getWallOpeningDesign(code)
-                val inputs = WallOpeningDesign.Inputs(
-                    wallHeightMm = wallHeightMm,
-                    wallThicknessMm = wallThicknessMm,
-                    openingWidthMm = openingWidthMm,
-                    openingHeightMm = openingHeightMm,
-                    openingFromBaseMm = openingFromBaseMm,
-                    wallLengthMm = wallLengthMm,
-                    fcu = fcu,
-                    fy = fy,
-                    loadAboveOpeningKNm = loadAboveOpeningKNm,
-                    openingOffsetFromLeftMm = openingOffsetFromLeftMm,
-                    coverMm = coverMm,
-                    loadBasisConfirmed = loadBasisConfirmed,
-                    stressState = stressState
-                )
-                val res = design.design(inputs)
+                val design = CalculationFactory.getWallOpeningDesign(run.code)
+                val res = design.design(run.inputs)
+                // The snapshot goes in first, so a reader that sees the new result already sees the inputs behind it.
+                _snapshot.postValue(InputSnapshot.of(run))
                 _result.postValue(res)
                 _error.postValue(null)
             } catch (e: Exception) {
@@ -76,6 +71,7 @@ class WallOpeningViewModel @Inject constructor(
                 // message is posted here, and engine text stays English.
                 _error.postValue(e.message.orEmpty())
                 _result.postValue(null)
+                _snapshot.postValue(null)
             } finally {
                 _isLoading.postValue(false)
             }
@@ -85,6 +81,7 @@ class WallOpeningViewModel @Inject constructor(
     fun reset() {
         _result.value = null
         _error.value = null
+        _snapshot.value = null
         _isLoading.value = false
     }
 

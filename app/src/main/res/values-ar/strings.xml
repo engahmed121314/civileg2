@@ -640,6 +640,7 @@
 
     <!-- Wind Load -->
     <string name="wind_wind_terrain">الرياح والتربة</string>
+    <string name="wind_result_stale">قديمة: تغيّر أحد المدخلات بعد هذا التشغيل. اضغط احسب للتحديث.</string>
     <string name="wind_speed">السرعة الأساسية</string>
     <string name="wind_terrain_cat">فئة المنطقة</string>
     <string name="wind_shape">شكل المنشأ</string>
@@ -1749,7 +1750,6 @@
     <string name="wind_height">ارتفاع المبنى (م)</string>
     <string name="wind_width">عرض المبنى (م)</string>
     <string name="wind_depth">عمق المبنى (م)</string>
-    <string name="wind_importance">معامل الأهمية (I)</string>
     <string name="wind_roof_type">نوع السقف</string>
     <string name="wind_roof_slope">ميل السقف (°)</string>
     <string name="column_drawing_subtitle">قطاع عرضي للتسليح</string>
@@ -3681,6 +3681,7 @@
     <string name="project_page_no_designs">لا توجد تصاميم محفوظة في هذا المشروع بعد</string>
     <string name="project_page_saved_designs">التصاميم المحفوظة</string>
     <string name="project_page_pages">صفحات المشروع</string>
+    <string name="result_stale_inputs_changed">قديمة: تغيّر أحد المدخلات بعد هذا التشغيل. اضغط احسب للتحديث.</string>
     <string name="stored_result_note">هذه النتيجة المحفوظة كما تم حفظها. لم يتم إعادة حسابها.</string>
     <string name="stored_result_unreadable">تعذّرت قراءة النتيجة المحفوظة.</string>
     <string name="project_page_status_safe">اجتاز الفحوصات</string>

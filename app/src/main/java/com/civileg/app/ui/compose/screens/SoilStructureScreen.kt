@@ -15,7 +15,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.civileg.app.domain.calculations.base.SoilStructureInteraction
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.shared.state.blocksResult
 import com.civileg.app.ui.compose.components.DesignInputField
 import com.civileg.app.ui.compose.components.DesignResultRow
 import com.civileg.app.ui.compose.components.DesignSectionHeader
@@ -39,6 +41,7 @@ fun SoilStructureScreen(
     val uiState by viewModel.result.observeAsState()
     val isLoading by viewModel.isLoading.observeAsState(false)
     val error by viewModel.error.observeAsState()
+    val snapshot by viewModel.snapshot.observeAsState()
 
     var foundationLengthMm by remember { mutableStateOf("3000") }
     var foundationWidthMm by remember { mutableStateOf("2000") }
@@ -66,6 +69,26 @@ fun SoilStructureScreen(
         (horizontalForceKN.isBlank() || horizontalForceKN.toDoubleOrNull() != null) &&
         (cohesionKpa.isBlank() || cohesionKpa.toDoubleOrNull() != null) &&
         (gwtDepthM.isBlank() || gwtDepthM.toDoubleOrNull() != null)
+
+    // The engine inputs the form would send right now, built once so the run, the comparison and the report all
+    // read the same object. Null means a required field is not a number yet.
+    val inputsOnScreen = if (inputsValid) {
+        SoilStructureInteraction.Inputs(
+            foundationLengthMm = foundationLengthMm.toDouble(),
+            foundationWidthMm = foundationWidthMm.toDouble(),
+            foundationThicknessMm = foundationThicknessMm.toDouble(),
+            columnLoadKN = columnLoadKN.toDouble(),
+            momentKNm = momentKNm.toDoubleOrNull() ?: 0.0,
+            soilBearingCapacityKpa = soilBearingCapacityKpa.toDouble(),
+            soilUnitWeightKnm3 = soilUnitWeightKNm3.toDouble(),
+            frictionAngleDeg = frictionAngleDeg.toDouble(),
+            fcu = fcu.toDouble(),
+            fy = fy.toDouble(),
+            embedmentDepthMm = embedmentDepthMm.toDouble(),
+            horizontalForceKN = horizontalForceKN.toDoubleOrNull() ?: 0.0
+        )
+    } else null
+    val resultStale = inputsOnScreen?.let { snapshot.blocksResult(it) } ?: true
 
     Scaffold(
         topBar = {
@@ -161,21 +184,7 @@ fun SoilStructureScreen(
                                     viewModel.setInputError("أدخل أرقامًا صحيحة في كل الحقول (العزم والقوة الأفقية والتماسك والمياه الجوفية اختيارية).")
                                     return@AppButton
                                 }
-                                viewModel.calculate(
-                                    foundationLengthMm = foundationLengthMm.toDoubleOrNull()!!,
-                                    foundationWidthMm = foundationWidthMm.toDoubleOrNull()!!,
-                                    foundationThicknessMm = foundationThicknessMm.toDoubleOrNull()!!,
-                                    columnLoadKN = columnLoadKN.toDoubleOrNull()!!,
-                                    momentKNm = (momentKNm.toDoubleOrNull() ?: 0.0),
-                                    soilBearingCapacityKpa = soilBearingCapacityKpa.toDoubleOrNull()!!,
-                                    soilUnitWeightKNm3 = soilUnitWeightKNm3.toDoubleOrNull()!!,
-                                    frictionAngleDeg = frictionAngleDeg.toDoubleOrNull()!!,
-                                    fcu = fcu.toDoubleOrNull()!!,
-                                    fy = fy.toDoubleOrNull()!!,
-                                    embedmentDepthMm = embedmentDepthMm.toDoubleOrNull()!!,
-                                    horizontalForceKN = horizontalForceKN.toDoubleOrNull() ?: 0.0,
-                                    code = selectedCode
-                                )
+                                inputsOnScreen?.let { viewModel.calculate(it, selectedCode) }
                             },
                             modifier = Modifier.weight(1f)
                         )
@@ -200,26 +209,31 @@ fun SoilStructureScreen(
                         }
                     }
 
-                    uiState?.takeIf { inputsValid }?.let { res ->
+                    if (uiState != null && inputsOnScreen != null && resultStale) {
+                        // The numbers on screen belong to inputs that have since changed. The drawing below is
+                        // built from the live form, so it must not be drawn beside pressures from another run.
+                        AppText(
+                            "المدخلات تغيّرت بعد آخر حساب. اضغط «حساب» لعرض نتيجة هذه المدخلات، ولا يُصدَّر تقرير من أرقام لا تخص المدخلات المعروضة.",
+                            color = MaterialTheme.colorScheme.error,
+                            fontSize = 13.sp,
+                            modifier = Modifier.padding(vertical = 8.dp)
+                        )
+                    }
+
+                    uiState?.takeIf { inputsOnScreen != null && !resultStale }?.let { res ->
                         val context = androidx.compose.ui.platform.LocalContext.current
 
                         AppButton(
                             label = "تصدير تقرير PDF برو (3 قطاعات)",
                             onClick = {
-                                viewModel.exportToPdf(
-                                    context = context,
-                                    foundationLengthMm = foundationLengthMm.toDoubleOrNull()!!,
-                                    foundationWidthMm = foundationWidthMm.toDoubleOrNull()!!,
-                                    foundationThicknessMm = foundationThicknessMm.toDoubleOrNull()!!,
-                                    columnLoadKN = columnLoadKN.toDoubleOrNull()!!,
-                                    momentKNm = (momentKNm.toDoubleOrNull() ?: 0.0),
-                                    soilBearingCapacityKpa = soilBearingCapacityKpa.toDoubleOrNull()!!,
-                                    soilUnitWeightKNm3 = soilUnitWeightKNm3.toDoubleOrNull()!!,
-                                    frictionAngleDeg = frictionAngleDeg.toDoubleOrNull()!!,
-                                    embedmentDepthMm = embedmentDepthMm.toDoubleOrNull()!!,
-                                    cohesionKpa = cohesionKpa.toDoubleOrNull(),
-                                    gwtDepthM = gwtDepthM.toDoubleOrNull()
-                                )
+                                inputsOnScreen?.let { current ->
+                                    viewModel.exportToPdf(
+                                        context = context,
+                                        inputs = current,
+                                        cohesionKpa = cohesionKpa.toDoubleOrNull(),
+                                        gwtDepthM = gwtDepthM.toDoubleOrNull()
+                                    )
+                                }
                             },
                             modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                             fontWeight = FontWeight.Bold,

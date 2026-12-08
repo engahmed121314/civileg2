@@ -30,6 +30,24 @@ class WindLoadViewModel @Inject constructor(
     private val _result = MutableLiveData<WindLoadResult?>()
     val result: LiveData<WindLoadResult?> = _result
 
+    /**
+     * True when a field the calculation reads has changed since the shown result was computed. The result stays on
+     * screen, because an engineer comparing two schemes needs the previous numbers while he types the next ones;
+     * what changes is that the page says they are out of date and the report refuses to export until Calculate is
+     * pressed again.
+     */
+    private val _resultStale = MutableLiveData(false)
+    val resultStale: LiveData<Boolean> = _resultStale
+
+    /**
+     * The input the current result was computed from. The PDF exports this, never the form as it stands at export
+     * time: re-reading the form printed new inputs against an old result whenever the engineer edited a field and
+     * exported without pressing Calculate, so every number in the document was guarded and the set was wrong
+     * together. Cleared wherever the result is cleared.
+     */
+    @Volatile
+    private var solvedInput: WindLoadInput? = null
+
     private val _isCalculating = MutableLiveData(false)
     val isCalculating: LiveData<Boolean> = _isCalculating
 
@@ -61,7 +79,6 @@ class WindLoadViewModel @Inject constructor(
     val buildingShape = MutableLiveData(BuildingShape.RECTANGULAR)
     val roofType = MutableLiveData(RoofType.FLAT)
     val roofSlope = MutableLiveData("0.0")
-    val importanceFactor = MutableLiveData("1.0")
     val topographyFactor = MutableLiveData("1.0")
     val numberOfFloors = MutableLiveData("5")
     val openingsInWindward = MutableLiveData(false)
@@ -70,64 +87,72 @@ class WindLoadViewModel @Inject constructor(
     val dampingRatio = MutableLiveData("0.02")
 
     // ------------------------------------------------------------------
-    // Helpers
-    // ------------------------------------------------------------------
-
-    private fun MutableLiveData<String>.doubleValue(default: Double = 0.0): Double {
-        return try {
-            value?.toDoubleOrNull() ?: default
-        } catch (_: NumberFormatException) {
-            default
-        }
-    }
-
-    private fun MutableLiveData<String>.intValue(default: Int = 1): Int {
-        return try {
-            value?.toIntOrNull() ?: default
-        } catch (_: NumberFormatException) {
-            default
-        }
-    }
-
-    // ------------------------------------------------------------------
     // Build input
     // ------------------------------------------------------------------
 
     private fun buildInput(): WindLoadInput {
-        // Rule 1.4: loud failures — validate before any maths (ADR-010)
-        InputGuard.positive("basicWindSpeed", basicWindSpeed.value?.toDoubleOrNull() ?: 30.0)
-        InputGuard.positive("buildingHeight", buildingHeight.value?.toDoubleOrNull() ?: 20.0)
-        InputGuard.positive("buildingWidth", buildingWidth.value?.toDoubleOrNull() ?: 15.0)
-        InputGuard.positive("buildingDepth", buildingDepth.value?.toDoubleOrNull() ?: 10.0)
-        InputGuard.positive("importanceFactor", importanceFactor.value?.toDoubleOrNull() ?: 1.0)
-        InputGuard.positive("topographyFactor", topographyFactor.value?.toDoubleOrNull() ?: 1.0)
-        InputGuard.positive("numberOfFloors", numberOfFloors.value?.toIntOrNull() ?: 5)
-        InputGuard.positive("naturalFrequency", naturalFrequency.value?.toDoubleOrNull() ?: 1.0)
-        InputGuard.positive("dampingRatio", dampingRatio.value?.toDoubleOrNull() ?: 0.02)
-        InputGuard.inRange("dampingRatio", dampingRatio.value?.toDoubleOrNull() ?: 0.02, 0.001, 0.1)
+        // Rule 1.4: loud failures — validate before any maths (ADR-010).
+        // Each guard is handed NaN (0 for the integer field) when its field is blank or not a number, so the
+        // guard can refuse. A real default substituted before the guard makes the call pass on a value the
+        // user never entered; NaN is what makes the same call refuse, and it is the shape the rest of the
+        // app's guarded viewmodels use.
+        val windSpeed = InputGuard.positive(
+            "basicWindSpeed", basicWindSpeed.value?.toDoubleOrNull() ?: Double.NaN
+        )
+        val height = InputGuard.positive(
+            "buildingHeight", buildingHeight.value?.toDoubleOrNull() ?: Double.NaN
+        )
+        val width = InputGuard.positive(
+            "buildingWidth", buildingWidth.value?.toDoubleOrNull() ?: Double.NaN
+        )
+        val depth = InputGuard.positive(
+            "buildingDepth", buildingDepth.value?.toDoubleOrNull() ?: Double.NaN
+        )
+        val topography = InputGuard.positive(
+            "topographyFactor", topographyFactor.value?.toDoubleOrNull() ?: Double.NaN
+        )
+        val floors = InputGuard.positive(
+            "numberOfFloors", numberOfFloors.value?.toIntOrNull() ?: 0
+        )
+        val frequency = InputGuard.positive(
+            "naturalFrequency", naturalFrequency.value?.toDoubleOrNull() ?: Double.NaN
+        )
+        val damping = InputGuard.positive(
+            "dampingRatio", dampingRatio.value?.toDoubleOrNull() ?: Double.NaN
+        )
+        InputGuard.inRange("dampingRatio", damping, 0.001, 0.1)
+        // The slope had no guard: a blank slope became 0.0, i.e. a flat roof, which changes cpRoof. Zero is a
+        // legitimate slope for a flat roof, so the guard is nonNegative rather than positive.
+        val slope = InputGuard.nonNegative(
+            "roofSlope", roofSlope.value?.toDoubleOrNull() ?: Double.NaN
+        )
 
         return WindLoadInput(
-            basicWindSpeed      = basicWindSpeed.value?.toDoubleOrNull() ?: 30.0,
+            basicWindSpeed      = windSpeed,
             terrainCategory    = terrainCategory.value ?: TerrainCategory.SUBURBAN,
-            buildingHeight     = buildingHeight.value?.toDoubleOrNull() ?: 20.0,
-            buildingWidth      = buildingWidth.value?.toDoubleOrNull() ?: 15.0,
-            buildingDepth      = buildingDepth.value?.toDoubleOrNull() ?: 10.0,
+            buildingHeight     = height,
+            buildingWidth      = width,
+            buildingDepth      = depth,
             buildingShape      = buildingShape.value ?: BuildingShape.RECTANGULAR,
             roofType           = roofType.value ?: RoofType.FLAT,
-            roofSlope          = roofSlope.value?.toDoubleOrNull() ?: 0.0,
-            importanceFactor   = importanceFactor.value?.toDoubleOrNull() ?: 1.0,
-            topographyFactor   = topographyFactor.value?.toDoubleOrNull() ?: 1.0,
-            numberOfFloors     = numberOfFloors.value?.toIntOrNull() ?: 5,
+            roofSlope          = slope,
+            topographyFactor   = topography,
+            numberOfFloors     = floors,
             openingsInWindward = openingsInWindward.value ?: false,
             isFlexibleStructure = isFlexibleStructure.value ?: false,
-            naturalFrequency   = naturalFrequency.value?.toDoubleOrNull() ?: 1.0,
-            dampingRatio       = dampingRatio.value?.toDoubleOrNull() ?: 0.02
+            naturalFrequency   = frequency,
+            dampingRatio       = damping
         )
     }
 
     // ------------------------------------------------------------------
     // Core calculation
     // ------------------------------------------------------------------
+
+    /** The page calls this on every field edit. A stale flag with no result behind it means nothing. */
+    fun onInputEdited() {
+        if (_result.value != null && _resultStale.value != true) _resultStale.postValue(true)
+    }
 
     fun calculate() {
         _error.value = null
@@ -137,16 +162,24 @@ class WindLoadViewModel @Inject constructor(
                 val calculator = WindLoadCalculator()
                 val input = buildInput()
                 val res = calculator.calculate(input)
+                solvedInput = input
+                _resultStale.postValue(false)
                 _result.postValue(res)
             } catch (e: IllegalArgumentException) {
+                solvedInput = null
+                _resultStale.postValue(false)
                 _result.postValue(null)
                 _error.postValue("مدخلات غير صالحة: ${e.message}")
                 _errorMessage.postValue("Invalid input / مدخلات غير صالحة: ${e.message}")
             } catch (e: ArithmeticException) {
+                solvedInput = null
+                _resultStale.postValue(false)
                 _result.postValue(null)
                 _error.postValue("خطأ حسابي: ${e.message}")
                 _errorMessage.postValue("Arithmetic error / خطأ حسابي: ${e.message}")
             } catch (e: Exception) {
+                solvedInput = null
+                _resultStale.postValue(false)
                 _result.postValue(null)
                 _error.postValue("خطأ غير متوقع: ${e.message}")
                 _errorMessage.postValue("Unexpected error / خطأ غير متوقع: ${e.message}")
@@ -166,7 +199,9 @@ class WindLoadViewModel @Inject constructor(
         viewModelScope.launch(Dispatchers.Default) {
             try {
                 val terrain = terrainCategory.value ?: TerrainCategory.SUBURBAN
-                val height = buildingHeight.doubleValue(20.0)
+                val height = InputGuard.positive(
+                    "buildingHeight", buildingHeight.value?.toDoubleOrNull() ?: Double.NaN
+                )
                 val calculator = WindLoadCalculator()
                 _k2Table.postValue(calculator.getK2Table(terrain, height))
             } catch (e: IllegalArgumentException) {
@@ -199,14 +234,15 @@ class WindLoadViewModel @Inject constructor(
         buildingShape.postValue(BuildingShape.RECTANGULAR)
         roofType.postValue(RoofType.FLAT)
         roofSlope.postValue("0.0")
-        importanceFactor.postValue("1.0")
         topographyFactor.postValue("1.0")
         numberOfFloors.postValue("5")
         openingsInWindward.postValue(false)
         isFlexibleStructure.postValue(false)
         naturalFrequency.postValue("1.0")
         dampingRatio.postValue("0.02")
+        solvedInput = null
         _result.postValue(null)
+        _resultStale.postValue(false)
         _k2Table.postValue(emptyList())
     }
 
@@ -217,10 +253,12 @@ class WindLoadViewModel @Inject constructor(
     fun onTerrainSelected(terrain: TerrainCategory) {
         terrainCategory.postValue(terrain)
         updateK2Table()
+        onInputEdited()
     }
 
     fun onShapeSelected(shape: BuildingShape) {
         buildingShape.postValue(shape)
+        onInputEdited()
     }
 
     fun onRoofTypeSelected(type: RoofType) {
@@ -231,6 +269,7 @@ class WindLoadViewModel @Inject constructor(
             RoofType.GABLED -> roofSlope.postValue("15.0")
             RoofType.HIP    -> roofSlope.postValue("20.0")
         }
+        onInputEdited()
     }
 
     // ------------------------------------------------------------------
@@ -249,7 +288,6 @@ class WindLoadViewModel @Inject constructor(
                 buildingShape.postValue(BuildingShape.RECTANGULAR)
                 roofType.postValue(RoofType.GABLED)
                 roofSlope.postValue("15.0")
-                importanceFactor.postValue("1.0")
                 topographyFactor.postValue("1.0")
                 numberOfFloors.postValue("3")
                 openingsInWindward.postValue(false)
@@ -264,7 +302,6 @@ class WindLoadViewModel @Inject constructor(
                 buildingShape.postValue(BuildingShape.RECTANGULAR)
                 roofType.postValue(RoofType.FLAT)
                 roofSlope.postValue("0.0")
-                importanceFactor.postValue("1.0")
                 topographyFactor.postValue("1.0")
                 numberOfFloors.postValue("15")
                 openingsInWindward.postValue(false)
@@ -281,7 +318,6 @@ class WindLoadViewModel @Inject constructor(
                 buildingShape.postValue(BuildingShape.RECTANGULAR)
                 roofType.postValue(RoofType.GABLED)
                 roofSlope.postValue("10.0")
-                importanceFactor.postValue("0.9")
                 topographyFactor.postValue("1.0")
                 numberOfFloors.postValue("1")
                 openingsInWindward.postValue(true)
@@ -296,7 +332,6 @@ class WindLoadViewModel @Inject constructor(
                 buildingShape.postValue(BuildingShape.CIRCULAR)
                 roofType.postValue(RoofType.FLAT)
                 roofSlope.postValue("0.0")
-                importanceFactor.postValue("1.15")
                 topographyFactor.postValue("1.1")
                 numberOfFloors.postValue("25")
                 openingsInWindward.postValue(false)
@@ -306,15 +341,18 @@ class WindLoadViewModel @Inject constructor(
             }
         }
         updateK2Table()
+        solvedInput = null
         _result.postValue(null)
+        _resultStale.postValue(false)
     }
 
     /** Export Wind Load Analysis report to PDF with 3-view engineering drawings. */
     fun exportToPdf(context: android.content.Context, onComplete: (java.io.File?) -> Unit = {}) {
         val res = _result.value ?: return
+        // The snapshot the result was computed from, not the form as it stands now.
+        val input = solvedInput ?: return
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                val input = buildInput()
                 val drawingBitmap = com.civileg.app.shared.reporting.PdfDrawingGenerator.generateWindLoadDrawing(
                     basicSpeed = input.basicWindSpeed,
                     height = input.buildingHeight,
@@ -331,7 +369,6 @@ class WindLoadViewModel @Inject constructor(
                     "Building Width (B)" to "${input.buildingWidth} m",
                     "Building Depth (L)" to "${input.buildingDepth} m",
                     "Terrain Category" to input.terrainCategory.name,
-                    "Importance Factor (I)" to "${input.importanceFactor}"
                 )
 
                 val resultsMap = mapOf(
@@ -360,6 +397,10 @@ class WindLoadViewModel @Inject constructor(
                     openPdfOnComplete = true
                 )
                 onComplete(bundle.pdfFile)
+            } catch (e: IllegalArgumentException) {
+                _error.postValue("مدخلات غير صالحة: ${e.message}")
+                _errorMessage.postValue("Invalid input / مدخلات غير صالحة: ${e.message}")
+                onComplete(null)
             } catch (e: Exception) {
                 e.printStackTrace()
                 onComplete(null)
