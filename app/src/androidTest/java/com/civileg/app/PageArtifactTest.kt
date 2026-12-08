@@ -1,0 +1,212 @@
+package com.civileg.app
+
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.Build
+import android.os.Environment
+import android.os.ParcelFileDescriptor
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assume
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import java.io.File
+import java.util.Locale
+
+/**
+ * One page, one artifact set: the screenshot, the PDF the page exports, the DXF drawing, the view dump
+ * and a run where an input is changed and the page responds, all written under
+ * files/drawing-samples/page/<page>/ so CI can pull them and upload one named artifact per page.
+ *
+ * This is the fifth condition of done on a page, produced by the build of record. It runs only when a
+ * page is requested through the instrumentation argument `pageArtifact`, so the normal android.yml
+ * instrumentation run gains one skipped case and asserts nothing new.
+ *
+ * A page is added here as one branch of [page] plus one matrix entry in
+ * .github/workflows/page-artifacts.yml. The tools are SampleKit's, so a page already covered by a
+ * sample test costs a few lines.
+ */
+class PageArtifactTest {
+
+    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+
+    private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
+    private val context get() = instrumentation.targetContext
+    private val page: String get() = InstrumentationRegistry.getArguments().getString(PAGE_ARG) ?: ""
+
+    @Before fun onlyWhenRequested() {
+        Assume.assumeTrue(
+            "page artifacts run only for a requested page: " +
+                "-Pandroid.testInstrumentationRunnerArguments.$PAGE_ARG=<page>",
+            page.isNotEmpty()
+        )
+    }
+
+    @Test fun page() {
+        val k = SampleKit(rule, "page/$page")
+        k.step("page $page") {
+            when (page) {
+                "stair" -> stair(k)
+                else -> throw AssertionError(
+                    "no artifact case is wired for page '$page': add it to page() in PageArtifactTest " +
+                        "and to the matrix in .github/workflows/page-artifacts.yml"
+                )
+            }
+        }
+        k.step("manifest") { manifest(k) }
+        k.finish()
+    }
+
+    /**
+     * Staircases. The route and the field tags are the ones DrawingSampleUiTest already drives on a
+     * device; this adds the drawing the page exports and the input-change run beside them.
+     */
+    private fun stair(k: SampleKit) {
+        k.open("home_stair")
+        for ((id, value) in listOf(
+            "span" to "4.0", "riser" to "150", "tread" to "300", "deadLoad" to "5.0",
+            "liveLoad" to "4.0", "fcu" to "25", "fy" to "360", "stairWidth" to "1200"
+        )) setTaggedField(id, value)
+        k.hideKeyboard()
+        k.tap(k.R_("stair_design_now"))
+        k.waitVisible(k.R_("stair_drawing_title"))
+        k.dump("01-page")
+        k.shot("01-page")
+
+        k.step("pdf") {
+            val pdf = k.export("02-report", k.R_("pdf_report"))
+            if (pdf != null) {
+                val pages = pdfPageCount(pdf)
+                val readable = pdf.length() > 1000 && pages > 0
+                File(k.out, "02-report.txt").writeText(
+                    "file=" + pdf.name + "\nbytes=" + pdf.length() + "\npdf_pages=" + pages +
+                        "\nreadable=" + readable + "\n"
+                )
+                if (!readable) k.failures += "PDF: not a readable PDF (bytes=" + pdf.length() + ", pages=" + pages + ")"
+            }
+        }
+
+        k.step("dxf") {
+            val dxf = exportDxf(k, "03-drawing", k.RD("drawing_export_dxf_desc"))
+            if (dxf == null) {
+                k.failures += "DXF: no .dxf file appeared in the app documents folder"
+            } else {
+                val s = DxfSummary.parse(dxf)
+                File(k.out, "03-drawing.txt").writeText(
+                    "file=" + dxf.name + "\nbytes=" + dxf.length() + "\nentities=" + s.entities +
+                        "\ntypes=" + s.types.entries.joinToString("|") { it.key + "=" + it.value } +
+                        "\nlayers=" + s.layers.joinToString("|") +
+                        "\nparse_error=" + (s.parseError ?: "none") + "\n"
+                )
+                if (s.parseError != null || s.entities <= 0) {
+                    k.failures += "DXF: the drawing has no readable entities (" + (s.parseError ?: "0 entities") + ")"
+                }
+            }
+        }
+
+        k.step("input change") {
+            val before = k.dump("04-before-input-change")
+            val beforeLines = before.lines().filter { it.isNotBlank() }.toSet()
+            setTaggedField("span", "5.0")
+            k.hideKeyboard()
+            k.tap(k.R_("stair_design_now"))
+            k.waitVisible(k.R_("stair_drawing_title"))
+            val after = k.dump("05-after-input-change")
+            val changed = after.lines().filter { it.isNotBlank() && it !in beforeLines }
+            File(k.out, "06-input-change.txt").writeText(
+                "field=span\nfrom=4.0\nto=5.0\nlines_before=" + beforeLines.size +
+                    "\nlines_changed=" + changed.size + "\nresponded=" + changed.isNotEmpty() +
+                    "\n\n" + changed.joinToString("\n")
+            )
+            k.shot("07-input-change")
+            if (changed.isEmpty()) {
+                k.failures += "input change: span 4.0 -> 5.0 left every visible line of the page unchanged"
+            }
+        }
+    }
+
+    /** Writes what this run is, so an artifact folder says which page, which sha and which device made it. */
+    private fun manifest(k: SampleKit) {
+        val files = k.out.listFiles().orEmpty().filter { it.isFile }.sortedBy { it.name }
+        val text = StringBuilder()
+        text.appendLine("page=" + page)
+        text.appendLine("sha=" + (InstrumentationRegistry.getArguments().getString(SHA_ARG) ?: "unknown"))
+        text.appendLine("device=" + Build.MANUFACTURER + " " + Build.MODEL)
+        text.appendLine("sdk=" + Build.VERSION.SDK_INT)
+        text.appendLine("locale=" + Locale.getDefault().toLanguageTag())
+        text.appendLine("timestamp_ms=" + System.currentTimeMillis())
+        text.appendLine("files=" + files.size)
+        for (f in files) text.appendLine("  " + f.name + " " + f.length() + " bytes")
+        File(k.out, "manifest.txt").writeText(text.toString())
+    }
+
+    /** Types into a form field by its test tag, the way the page's own sample test does. */
+    private fun setTaggedField(id: String, value: String) {
+        val tag = hasTestTag("field_" + id)
+        rule.waitUntil(20000) {
+            runCatching { rule.onAllNodes(hasScrollAction())[0].performScrollToNode(tag) }
+            rule.onAllNodes(tag).fetchSemanticsNodes().isNotEmpty()
+        }
+        rule.onAllNodes(tag)[0].performTextReplacement(value)
+        rule.waitForIdle()
+    }
+
+    /** Every .dxf the app has written, by absolute path, in the folders its exporters use. */
+    private fun dxfFiles(): Map<String, File> {
+        val documents = context.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS) ?: context.cacheDir
+        return listOf(documents, File(documents, "DXF"), context.cacheDir)
+            .flatMap { d -> d.listFiles().orEmpty().filter { it.extension.equals("dxf", true) } }
+            .associateBy { it.absolutePath }
+    }
+
+    /**
+     * Taps the page's DXF button and copies the file the app writes, as <name>.dxf.
+     *
+     * DxfQuickExport writes the file first and then opens the platform share sheet, so the file exists
+     * whether or not a share target is there; the sheet is what breaks a test, not the export. Both
+     * chooser and send are intercepted so the sheet never takes the foreground, and the foreground is
+     * recovered anyway in case a device still shows it.
+     */
+    private fun exportDxf(k: SampleKit, name: String, button: SemanticsMatcher, waitMs: Long = 60000): File? {
+        val before = dxfFiles().keys
+        val chooser = instrumentation.addMonitor(IntentFilter(Intent.ACTION_CHOOSER), null, true)
+        val send = instrumentation.addMonitor(IntentFilter(Intent.ACTION_SEND), null, true)
+        fun newest(): File? = dxfFiles().filterKeys { it !in before }.values
+            .filter { it.length() > 100 }.maxByOrNull { it.lastModified() }
+        try {
+            for (attempt in 1..2) {
+                if (attempt == 2) { k.settleForeground(); k.heal() }
+                k.tapClickable(button)
+                val deadline = System.currentTimeMillis() + waitMs / 2
+                while (System.currentTimeMillis() < deadline) {
+                    if (newest() != null) {
+                        android.os.SystemClock.sleep(1500)
+                        val written = newest() ?: return null
+                        val copy = File(k.out, name + ".dxf")
+                        written.copyTo(copy, overwrite = true)
+                        k.settleForeground()
+                        return copy
+                    }
+                    android.os.SystemClock.sleep(1000)
+                }
+            }
+            return null
+        } finally {
+            instrumentation.removeMonitor(chooser)
+            instrumentation.removeMonitor(send)
+        }
+    }
+
+    private fun pdfPageCount(f: File): Int = runCatching {
+        ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
+            android.graphics.pdf.PdfRenderer(pfd).use { it.pageCount }
+        }
+    }.getOrDefault(0)
+
+    companion object {
+        const val PAGE_ARG = "pageArtifact"
+        const val SHA_ARG = "pageArtifactSha"
+    }
+}
