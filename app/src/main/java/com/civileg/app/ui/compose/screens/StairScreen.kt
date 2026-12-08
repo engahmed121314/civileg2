@@ -556,13 +556,14 @@ fun StairScreen(
                         shape = RoundedCornerShape(16.dp)
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
-                            if (res.supportCondition != StairSupportCondition.UNSPECIFIED) {
-                                ResultRow(stringResource(R.string.st_support_cond), stringResource(when (res.supportCondition) {
-                                    StairSupportCondition.UNSPECIFIED -> R.string.st_sup_unspec
-                                    StairSupportCondition.SIMPLY_SUPPORTED -> R.string.st_sup_simple
-                                    StairSupportCondition.CONTINUOUS_OVER_LANDING -> R.string.st_sup_cont
-                                }))
-                            }
+                            // Printed for every result, UNSPECIFIED included: the row used to be
+                            // suppressed in exactly the case where the engine applied a fallback, which
+                            // is the case a reader has to see the declared support for.
+                            ResultRow(stringResource(R.string.st_support_cond), stringResource(when (res.supportCondition) {
+                                StairSupportCondition.UNSPECIFIED -> R.string.st_sup_unspec
+                                StairSupportCondition.SIMPLY_SUPPORTED -> R.string.st_sup_simple
+                                StairSupportCondition.CONTINUOUS_OVER_LANDING -> R.string.st_sup_cont
+                            }))
                             if (designUsable) {
                             ResultRow(stringResource(R.string.stair_slab_thickness), "${res.thickness.toInt()} mm")
                             ResultRow(stringResource(R.string.stair_main_reinforcement), res.reinforcement.barString)
