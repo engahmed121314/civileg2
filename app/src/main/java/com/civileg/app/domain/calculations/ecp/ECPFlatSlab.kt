@@ -5,6 +5,7 @@ import com.civileg.app.domain.calculations.Warn
 import com.civileg.app.domain.calculations.warn
 import com.civileg.app.domain.calculations.warnEn
 import com.civileg.app.domain.calculations.warnFmt
+import com.civileg.app.domain.entities.CodeProvisions
 import com.civileg.app.domain.entities.CodeReference
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.calculations.fsT
@@ -1131,7 +1132,8 @@ class ECPFlatSlab : FlatSlabDesign {
     override fun getCodeName(): String = "ECP 203-2025"
 
     override fun getFactoredLoad(deadLoad: Double, liveLoad: Double): Double {
-        // ECP 203 §2-3: Wu = 1.4 × DL + 1.6 × LL
-        return 1.4 * deadLoad + 1.6 * liveLoad
+        // ECP 203 3-2-1-1 Eq [3-1]: Wu = 1.40 DL + 1.60 LL, read from CodeProvisions, the one object that holds it.
+        val gravity = CodeProvisions.forCode(DesignCode.ECP)
+        return gravity.loadFactorDead * deadLoad + gravity.loadFactorLive * liveLoad
     }
 }
