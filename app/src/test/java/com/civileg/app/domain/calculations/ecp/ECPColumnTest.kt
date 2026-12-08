@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.ecp
 
+import com.civileg.app.domain.entities.CodeReference
 import com.civileg.app.domain.entities.LoadCombination
 import org.junit.Assert.*
 import org.junit.Test
@@ -132,5 +133,26 @@ class ECPColumnEq412DomainTest {
             loadCombination = LoadCombination.DEAD_LIVE
         )
         assertFalse(result.isSafe)
+    }
+
+    @Test
+    fun `an axially loaded column names the ties clause beside the other three references`() {
+        // The ties reference was the one column clause the engine never named, so the note that translates it
+        // (LocalizedEngineNotes, note_col_ties_ref) never fired on a column run. An axial column is the run where
+        // all four references are in scope at once.
+        val result = column.calculateReinforcement(
+            fcu = 30.0, fy = 420.0, width = 400.0, depth = 400.0,
+            axialLoad = 800.0, momentX = 0.0, momentY = 0.0,
+            loadCombination = LoadCombination.DEAD_LIVE
+        )
+        val references = listOf(
+            CodeReference.ECP.COLUMN_AXIAL,
+            CodeReference.ECP.COLUMN_REINFORCEMENT_MIN,
+            CodeReference.ECP.COLUMN_REINFORCEMENT_MAX,
+            CodeReference.ECP.COLUMN_TIES,
+        )
+        references.forEach { reference ->
+            assertTrue("codeNotes does not name \"$reference\": ${result.codeNotes}", reference in result.codeNotes)
+        }
     }
 }

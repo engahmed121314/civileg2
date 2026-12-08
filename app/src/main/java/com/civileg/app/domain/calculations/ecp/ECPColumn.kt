@@ -235,6 +235,7 @@ class ECPColumn : ColumnDesign {
         if (axialOnly) codeNotes.add(CodeReference.ECP.COLUMN_AXIAL)
         codeNotes.add(CodeReference.ECP.COLUMN_REINFORCEMENT_MIN)
         codeNotes.add(CodeReference.ECP.COLUMN_REINFORCEMENT_MAX)
+        codeNotes.add(CodeReference.ECP.COLUMN_TIES)
         codeNotes.add(CodeReference.ECP.COLUMN_COVER)
         codeNotes.add("Cover: ${getMinCover()}mm minimum")
         codeNotes.add("Strain-compatibility P-M check at e=${"%.1f".format(maxOf(designEccentricityMm, minEccentricity))}mm: ${if (pmSafe) "within" else "outside"} the diagram")
