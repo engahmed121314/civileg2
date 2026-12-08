@@ -527,7 +527,32 @@ internal class FlatSlab318Core(
         val dirY = strips(m0Y, dPosY, dNegY, midWY, "Y")
 
         // ── punching shear ───────────────────────────────────
-        val dPunchSlab = dSlab - ASSUMED_BAR_DIA / 2.0                    // 22.6.2.1: average of the two directions
+        // 22.6.2.1: d for two-way shear is the average of the two orthogonal effective depths. The two directions
+        // sit in two layers, so with the bars the design chose the average is h - cover - (dbX + dbY)/2. The
+        // literal 12 mm this used to take belonged to a bar the design had not chosen.
+        val punchBarX = dirX.colTop.diameter
+        val punchBarY = dirY.colTop.diameter
+        val punchBarsKnown = punchBarX > 0 && punchBarY > 0
+        val dPunchSlab = punchingDepth(
+            h, input.clearCover,
+            if (punchBarsKnown) punchBarX.toDouble() else ASSUMED_BAR_DIA,
+            if (punchBarsKnown) punchBarY.toDouble() else ASSUMED_BAR_DIA
+        )
+        codeNotes.add(
+            if (punchBarsKnown) String.format(
+                fsT(
+                    "الثقب: d = h - الغطاء - (%.0f + %.0f)/2 = %.0f مم، متوسط العمقين الفعالين في الاتجاهين (22.6.2.1)، بسيخ X %.0f مم وسيخ Y %.0f مم اللذين اختارهما التصميم",
+                    "Punching d = h - cover - (%.0f + %.0f)/2 = %.0f mm: the average of the two orthogonal effective depths (22.6.2.1), with the X bar %.0f mm and the Y bar %.0f mm the design chose"
+                ),
+                punchBarX.toDouble(), punchBarY.toDouble(), dPunchSlab, punchBarX.toDouble(), punchBarY.toDouble()
+            ) else String.format(
+                fsT(
+                    "الثقب: d = h - الغطاء - (%.0f + %.0f)/2 = %.0f مم، متوسط العمقين الفعالين في الاتجاهين (22.6.2.1)؛ الاتجاهان مأخوذان بسيخ %.0f مم مفترض لأن التصميم لم يصدر سيخاً في أحدهما: افتراض تطبيقي وليس اشتراطاً من الكود",
+                    "Punching d = h - cover - (%.0f + %.0f)/2 = %.0f mm: the average of the two orthogonal effective depths (22.6.2.1); both directions are taken as an assumed %.0f mm bar because the design issued no bar in one of them: افتراض تطبيقي وليس اشتراطاً من الكود"
+                ),
+                ASSUMED_BAR_DIA, ASSUMED_BAR_DIA, dPunchSlab, ASSUMED_BAR_DIA
+            )
+        )
         val dPunch = dPunchSlab + (if (dropOk) input.dropThickness else 0.0)
         val share = tributaryShare(input.panelType)
         val q = wu * lxM * lyM * share
@@ -702,3 +727,11 @@ internal class FlatSlab318Core(
         )
     }
 }
+
+/**
+ * The two-way shear depth, ACI 318-14 22.6.2.1: the average of the effective depths in the two orthogonal
+ * directions. The two layers sit at cover + db1/2 and cover + db1 + db2/2, so their average is
+ * h - cover - (db1 + db2)/2, which is h - cover - db when both directions carry the same bar.
+ */
+internal fun punchingDepth(h: Double, cover: Double, db1: Double, db2: Double): Double =
+    h - cover - (db1 + db2) / 2.0
