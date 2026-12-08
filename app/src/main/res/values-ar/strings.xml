@@ -2695,14 +2695,14 @@
     <string name="column_detailing_basis_ho_six">Ho/6 = %1$s مم</string>
     <string name="column_detailing_basis_section">البعد الأكبر للقطاع = %1$s مم</string>
     <string name="column_detailing_basis_500">الحد الأدنى ٥٠٠ مم</string>
-    <string name="column_detailing_tie_critical">تباعد الكانات so في المنطقة الحرجة [6-8-2-2-6 (أ)]</string>
+    <string name="column_detailing_tie_critical">تباعد الكانات so في المنطقة الحرجة [6-8-2-2-3 (أ)]</string>
     <string name="column_detailing_first_tie">أول كانة من وجه اتصال العمود بالكمرة</string>
     <string name="column_detailing_tie_elsewhere">تباعد الكانات في باقي ارتفاع العمود</string>
     <string name="column_detailing_splice">وصلات التراكب</string>
     <string name="column_detailing_splice_none">غير مسموح بها في العمود المائل: الأسياخ كاملة الطول. اشتراط المشروع، وليس بندًا من الكود.</string>
     <string name="column_lap_splice">طول وصلة التراكب للسيخ الطولي</string>
     <string name="column_lap_splice_value">%1$s مم (%2$s)</string>
-    <string name="column_detailing_note">قيم L0 وتباعد الكانات مقروءة من صفحة الكود: 6-8-1-3 (و) و 6-8-2-2-6 (أ). Ho هو الارتفاع الخالص للعمود (6-4-5-1)، والكود يعرّفه بين العناصر المقيدة لعمود رأسي ولا ينص على محور مائل، لذلك يؤخذ Ho هنا على محور العنصر، %1$s مم، وليس الارتفاع الرأسي الخالص.</string>
+    <string name="column_detailing_note">قيم L0 وتباعد الكانات مقروءة من صفحة الكود: 6-8-1-3 (و) و 6-8-2-2-3 (أ). Ho هو الارتفاع الخالص للعمود (6-4-5-1)، والكود يعرّفه بين العناصر المقيدة لعمود رأسي ولا ينص على محور مائل، لذلك يؤخذ Ho هنا على محور العنصر، %1$s مم، وليس الارتفاع الرأسي الخالص.</string>
     <string name="column_not_permitted_tag">غير مسموح</string>
     <string name="column_applied_mxmy">العزمان المطبقان Mx / My</string>
     <string name="column_cost_unavailable">غير متاح (لا يوجد أساس سعر)</string>

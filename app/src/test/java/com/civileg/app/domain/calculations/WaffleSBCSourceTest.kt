@@ -13,7 +13,7 @@ class WaffleSBCSourceTest {
     private val slab = SlabType.Waffle(350.0,150.0,300.0,600.0,6.0,7.5,supports)
     private val adopted = slab.copy(analysisMomentKnMPerM = 70.0, adoptedEffectiveDepthMm = 316.0, adoptedSteelAreaMm2PerRib = 2*PI*16*16/4)
 
-    @Test fun `printed 56 geometry and printed 197 temperature minima`() {
+    @Test fun `geometry limits and topping temperature minima follow the review`() {
         val r = SBCWaffleReview.evaluate(slab,30.0,400.0)
         assertTrue(r.geometryChecks.all { it.passed })
         assertEquals(450.0,r.geometryChecks[2].actual,0.0)
@@ -29,7 +29,7 @@ class WaffleSBCSourceTest {
     }
 
     @Test fun `adopted section hand calculation uses direct cylinder strength and strain phi`() {
-        // Printed172/182/169. fc'30,fy420,b150,d316,As402.12386.
+        // fc'30,fy420,b150,d316,As402.12386.
         // beta1=.8357143,a44.1547767,c52.8347756,epsT=.01494273,phi=.9.
         // phiMn44.67706552kNm. Entered70kNm/m*.6m=42kNm/rib, passes this check only.
         val s = SBCWaffleReview.evaluate(adopted,30.0,420.0).section!!
