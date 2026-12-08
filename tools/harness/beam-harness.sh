@@ -14,7 +14,10 @@
 # Two things this harness cannot prove, and now says so instead of passing:
 #   - @Parcelize. The Parcelize plugin does not run here (see stubs), so a class whose fields
 #     the plugin rejects compiles green here and fails at compileDebugKotlin. parcelize_check.py
-#     refuses that case by class and property name.
+#     refuses any file carrying @Parcelize. To compile unchanged ones as dependencies, set
+#     HARNESS_CUT_BASE=<commit you hold>: then only @Parcelize files changed since it are
+#     refused, and every run prints an UNPROVEN line with the count of the unchanged ones.
+#     Carry that line into your report; a green result is not evidence about those files.
 #   - Resource XML. Nothing here compiles resources; `resources` parses them for the three
 #     mistakes that break mergeFreeDebugResources.
 set -uo pipefail
@@ -101,14 +104,12 @@ closure() { # repo outdir seed...
   local repo="$1" out="$2"; shift 2
   local seeds=("$@")
   resources "$repo" || exit 3
-  parcelize_guard "$repo" "${seeds[@]}"
-  echo "note: closure checks the seeds for Parcelize; dependencies it discovers are not checked" >&2
   local sdir="$out/_stubs"
   mkdir -p "$out"; stubs "$sdir"
-  python3 - "$repo" "$out" "$sdir" "$KC" "$JARS" "$@" <<'PY'
+  python3 - "$repo" "$out" "$sdir" "$KC" "$JARS" "$(dirname "$0")/parcelize_check.py" "$@" <<'PY'
 import os, re, subprocess, sys
-repo, out, sdir, kc, jars = sys.argv[1:6]
-seeds = sys.argv[6:]
+repo, out, sdir, kc, jars, checker = sys.argv[1:7]
+seeds = sys.argv[7:]
 roots = [repo + "/app/src/main/java", repo + "/core/calculations/src/main/kotlin"]
 BLACK = {"BeamDrawingPackageBuilder.kt","WaffleBeamDesign.kt","PileFoundationDesign.kt","ShearWallDesign.kt",
          "FlatSlabDesign.kt","WaffleSlabDesign.kt","WaffleHeadCalc.kt","WaffleRibCalc.kt","StrapFootingDesign.kt"}
@@ -117,20 +118,16 @@ space = [os.path.join(dp, f) for r in roots for dp, _, fs in os.walk(r)
 files = [os.path.join(repo, s) for s in seeds]
 files += [sdir + "/android/os/Parcelable.kt", sdir + "/kotlinx/parcelize/Parcelize.kt"]
 kotlinc = kc + "/kotlinc/bin/kotlinc"
-PARCELIZE = re.compile(r"^[ \t]*@Parcelize\b", re.M)
-def refuse_parcelize(paths):
-    for f in paths:
-        if "/_stubs/" in f:
-            continue
-        try:
-            txt = open(f, encoding="utf-8", errors="ignore").read()
-        except OSError:
-            continue
-        if PARCELIZE.search(txt):
-            print("REFUSED: %s carries @Parcelize. This harness stubs the annotation, so the"
-                  " plugin never runs and a green result would not mean the app compiles."
-                  % f[len(repo)+1:], file=sys.stderr)
-            sys.exit(3)
+def refuse_parcelize(paths, last=False):
+    # One rule, in parcelize_check.py: refuse a @Parcelize file unless HARNESS_CUT_BASE shows it
+    # unchanged. Every file the closure pulls in is checked, not only the seeds.
+    rel = [f for f in paths if "/_stubs/" not in f]
+    p = subprocess.run([sys.executable, checker, repo] + rel, capture_output=True, text=True)
+    sys.stderr.write(p.stderr)
+    if p.returncode != 0:
+        sys.exit(p.returncode)
+    if last and p.stdout:
+        sys.stderr.write(p.stdout)
 refuse_parcelize(files)
 for it in range(6):
     p = subprocess.run([kotlinc, "-J-Xmx1200m", "-nowarn", "-cp", jars, "-d", out] + sorted(set(files)),
@@ -153,6 +150,7 @@ for it in range(6):
     refuse_parcelize(files)
     if added == 0:
         print("unresolved with no declaring file: %s" % sorted(missing)[:12], file=sys.stderr); break
+refuse_parcelize(files, last=True)
 for f in sorted(set(files)):
     if "/_stubs/" in f: continue
     print(f[len(repo)+1:])
