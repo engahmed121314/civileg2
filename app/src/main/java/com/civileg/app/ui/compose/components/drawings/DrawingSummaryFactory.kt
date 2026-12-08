@@ -30,6 +30,7 @@ fun beamDrawingSummary(result: CalculatorEngine.BeamResult): DrawingResultSummar
         utilizationRatio = result.utilizationRatio,
         concreteVolume = result.concreteVolume,
         steelWeight = result.steelWeight,
+        steelBasis = SteelBasis.TAKE_OFF,
         safetyChecks = result.safetyChecks.asDrawingChecks(),
         codeNotes = result.codeNotes + result.warnings,
         designCodeLabel = result.shearCodeReview?.basis ?: "Unverified edition"
@@ -42,6 +43,7 @@ fun columnDrawingSummary(result: CalculatorEngine.ColumnResult): DrawingResultSu
         utilizationRatio = result.utilizationRatio,
         concreteVolume = result.concreteVolume,
         steelWeight = result.steelWeight,
+        steelBasis = SteelBasis.TAKE_OFF,
         safetyChecks = result.safetyChecks.asDrawingChecks(),
         codeNotes = (if (!result.axialAssessed)
             listOf("AXIAL CAPACITY: e = ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityMm)} mm > max(0.05t, 20 mm) = ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityLimitMm)} mm, outside the ECP 203 4-2-1-3, Eq 4-12-a domain - no axial capacity is derived / اللامركزية = ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityMm)} مم > الحد ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityLimitMm)} مم: خارج نطاق المعادلة 4-12-أ، لا تُشتق قدرة محورية")
@@ -62,6 +64,7 @@ fun footingDrawingSummary(result: CalculatorEngine.FootingResult): DrawingResult
         utilizationRatio = result.utilizationRatio,
         concreteVolume = result.concreteVolume,
         steelWeight = result.steelWeight,
+        steelBasis = SteelBasis.TAKE_OFF,
         safetyChecks = result.safetyChecks.asDrawingChecks(),
         designCodeLabel = foundationCodeLabel(result.code),
         // The listed footing checks do not make a full assessment (service-load basis, punching demand model, minimum spacing and the
@@ -76,6 +79,7 @@ fun slabDrawingSummary(result: CalculatorEngine.SlabResult): DrawingResultSummar
         utilizationRatio = result.utilizationRatio,
         concreteVolume = result.concreteVolume,
         steelWeight = result.steelWeight,
+        steelBasis = SteelBasis.TAKE_OFF,
         safetyChecks = result.safetyChecks.asDrawingChecks(),
         designCodeLabel = result.code.version,
         // A pass with checks that the notes mark unverified or not assessed reads UNVERIFIED, as on the footing drawing.
@@ -93,6 +97,7 @@ fun flatSlabDrawingSummary(
         utilizationRatio = result.utilizationRatio,
         concreteVolume = result.concreteVolumePerPanel,
         steelWeight = result.steelWeightPerPanel,
+        steelBasis = SteelBasis.PER_PANEL,
         safetyChecks = result.safetyChecks.map {
             GenericSafetyCheck(
                 name = it.name,
@@ -121,6 +126,7 @@ fun stairDrawingSummary(result: CalculatorEngine.StairResult): DrawingResultSumm
         utilizationText = stairFlexureStripText(result.flexureRatio, result.flexureRatioBasis),
         concreteVolume = result.concreteVolume,
         steelWeight = result.steelWeight,
+        steelBasis = SteelBasis.TAKE_OFF,
         safetyChecks = result.safetyChecks.asDrawingChecks(),
         designCodeLabel = result.code.version
     )
@@ -139,6 +145,7 @@ fun tankDrawingSummary(result: CalculatorEngine.TankResult): DrawingResultSummar
         utilizationRatio = result.utilizationRatio,
         concreteVolume = result.concreteVolume,
         steelWeight = result.steelWeight,
+        steelBasis = SteelBasis.RATIO_NOT_DESIGNED,
         safetyChecks = result.safetyChecks.asDrawingChecks(),
         codeNotes = listOf("Steel weight is an indicative ratio x concrete volume, not designed bars; cost unavailable"),
         designCodeLabel = result.code.version
@@ -150,6 +157,7 @@ fun retainingWallDrawingSummary(result: CalculatorEngine.RetainingWallResult): D
         utilizationRatio = result.utilizationRatio,
         concreteVolume = result.concreteVolume,
         steelWeight = result.steelWeight,
+        steelBasis = if (result.steelIsDesigned) SteelBasis.STEM_BARS_PER_M else SteelBasis.RATIO_NOT_DESIGNED,
         safetyChecks = result.safetyChecks.asDrawingChecks(),
         codeNotes = listOf(if (result.steelIsDesigned) "Steel weight sums the designed stem main bars, per m run; the bar schedule totals the whole wall." else "Steel weight is an indicative ratio x concrete volume, not designed bars."),
         designCodeLabel = result.code.version
@@ -161,6 +169,7 @@ fun strapFootingDrawingSummary(result: CalculatorEngine.StrapFootingResult): Dra
         utilizationRatio = result.utilizationRatio,
         concreteVolume = result.concreteVolume,
         steelWeight = result.steelWeight,
+        steelBasis = SteelBasis.TAKE_OFF,
         safetyChecks = result.safetyChecks.asDrawingChecks(),
         designCodeLabel = foundationCodeLabel(result.footing1.code)
     )
@@ -173,6 +182,7 @@ fun waffleSlabDrawingSummary(
         utilizationRatio = result.utilizationRatio,
         concreteVolume = result.concreteVolume,
         steelWeight = result.steelWeight,
+        steelBasis = SteelBasis.UNKNOWN,
         safetyChecks = result.safetyChecks.map {
             GenericSafetyCheck(it.name, it.calculated, it.limit, it.unit, it.passed, direction = it.direction)
         },
