@@ -1918,7 +1918,13 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
                 ResultRow("Applied", "%.1f kN/m".format(r.shearCheck.appliedShear))
                 ResultRow("Capacity", "%.1f kN/m".format(r.shearCheck.shearCapacity), bold = true)
                 ResultRow("Utilization", "%.2f".format(r.shearCheck.utilizationRatio))
-                ResultRow("Check passed?", if (r.shearCheck.isSafe) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
+                ResultRow(
+                    "Check passed?",
+                    if (!r.shearCheck.assessed) "\u2066Not calculated / \u2067لم يُحسب\u2069\u2069"
+                    else if (r.shearCheck.isSafe) "\u2066Yes / \u2067نعم\u2069\u2069"
+                    else "\u2066No / \u2067لا\u2069\u2069"
+                )
+                if (!r.shearCheck.assessed) r.shearCheck.notAssessedReason?.let { AppTextBlock(it) }
             }
         }
         r.postTensionCalculations?.takeIf { it.prestressForce > 0.0 }?.let { pt ->

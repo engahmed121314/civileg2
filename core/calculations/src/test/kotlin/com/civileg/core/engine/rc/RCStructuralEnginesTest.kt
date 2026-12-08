@@ -88,19 +88,45 @@ class RCStructuralEnginesTest {
     @Test
     fun testECP203BeamShear_ValidAndMaxLimits() {
         val input = ECP203Engine.BeamShearInput(
-            quKn = 120.0,
+            quKn = 80.0,
             fcuMpa = 30.0,
             widthMm = 250.0,
             depthMm = 500.0
         )
 
         val result = ECP203Engine.checkBeamShear(input)
-        val expectedQu = (120.0 * 1000.0) / (250.0 * 500.0) // 0.96 MPa
+        val expectedQu = (80.0 * 1000.0) / (250.0 * 500.0) // 0.64 MPa
         assertEquals(expectedQu, result.quMpa, 0.001)
 
-        val expectedQcu = 0.24 * Math.sqrt(30.0 / 1.5) // ~1.073 MPa
+        // Eq (4-29): q_cu = 0.16 sqrt(30/1.5) = 0.71554 MPa, worked by hand. The 0.24 that stood here
+        // was Eq (4-39), the bent-up-bar share cap, 1.0732 MPa, which overstates the concrete by 50 percent.
+        val expectedQcu = 0.7155418
         assertEquals(expectedQcu, result.qcuMpa, 0.005)
-        assertTrue("Shear must be safe", result.isSafe)
+        // isSafe is true for any section below qu_max, so the concrete-alone verdict is the field that carries the
+        // capacity: 0.64 MPa sits inside 0.71554 MPa.
+        assertTrue("0.64 MPa is inside the concrete-alone capacity", result.isConcreteSafeAlone)
+    }
+
+    @Test
+    fun testECP203BeamShear_ConcreteAloneBoundary() {
+        // q_cu b d = 0.7155418 MPa x 250 x 500 mm = 89.443 kN, so 89.44 kN is the last entered value inside the
+        // capacity (0.71552 MPa) and 89.45 kN is the first outside it (0.71560 MPa).
+        fun shearAt(quKn: Double) = ECP203Engine.checkBeamShear(
+            ECP203Engine.BeamShearInput(quKn = quKn, fcuMpa = 30.0, widthMm = 250.0, depthMm = 500.0)
+        )
+        assertTrue("89.44 kN is 0.71552 MPa, inside the 0.71554 MPa capacity", shearAt(89.44).isConcreteSafeAlone)
+        assertFalse("89.45 kN is 0.71560 MPa, past the 0.71554 MPa capacity", shearAt(89.45).isConcreteSafeAlone)
+    }
+
+    @Test
+    fun testECP203BeamShear_MaximumStressIsBoundedAtThePrintedCap() {
+        // Eq (4-27) is bounded at 4.4 MPa by Table (4-3). 0.70 sqrt(fcu/1.5) reaches 4.4 at
+        // fcu = 1.5 x (4.4/0.70)^2 = 59.27 MPa, so fcu 59 is still the expression (4.39014) and fcu 60 is the cap.
+        fun quMaxAt(fcu: Double) = ECP203Engine.checkBeamShear(
+            ECP203Engine.BeamShearInput(quKn = 10.0, fcuMpa = fcu, widthMm = 250.0, depthMm = 500.0)
+        ).quMaxMpa
+        assertEquals(4.39014, quMaxAt(59.0), 0.0001)
+        assertEquals(4.4, quMaxAt(60.0), 1e-9)
     }
 
     @Test(expected = SectionUnsafeShearException::class)
