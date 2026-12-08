@@ -1,5 +1,8 @@
 package com.civileg.app.domain.calculations.beam
 
+import com.civileg.app.domain.calculations.column.ColumnLap
+import com.civileg.app.domain.calculations.column.SpliceCondition
+import com.civileg.app.domain.entities.DesignCode
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
@@ -8,7 +11,7 @@ import kotlin.math.sqrt
  * Tension development and lap lengths of deformed bars, transcribed from the primary code texts.
  *
  * Sources (checked against page images / text, not recall):
- *  - ECP 203-2020 (5th update) section 4-2-5-1, Eq. [4-66], printed 4-50, Tables 4-7, 4-8, 4-9 (consistency),
+ *  - ECP 203-2020 (5th update) section 4-2-5-1, Eq. [4-66], Tables 4-7, 4-8, 4-9 (consistency),
  *    item (c) minimum length, and the lap splice rules.
  *  - SBC 304-CR-2018 (text) 25.4.2.1, Table 25.4.2.2, Table 25.4.2.4, 25.4.1.4, 25.4.3.1, Table 25.5.2.1.
  *  - ACI 318M-14: the supplied bilingual volume 4 shows the same 25.4.2.1 (300 mm) and the same Table 25.4.2.2
@@ -20,7 +23,7 @@ import kotlin.math.sqrt
  */
 object RcDevelopmentLength {
 
-    /** ECP 203-2020 material factors used by the development-length equation, section 4-2-5-1 printed 4-50. */
+    /** ECP 203-2020 material factors used by the development-length equation, section 4-2-5-1. */
     const val ECP_GAMMA_S = 1.15
     const val ECP_GAMMA_C = 1.5
 
@@ -36,7 +39,7 @@ object RcDevelopmentLength {
     )
 
     /**
-     * ECP 203-2020 Eq. [4-66], section 4-2-5-1, printed 4-50: Ld = alpha*beta*eta*(fy/gammaS) / (4*fbu) * phi, with the companion equation
+     * ECP 203-2020 Eq. [4-66], section 4-2-5-1: Ld = alpha*beta*eta*(fy/gammaS) / (4*fbu) * phi, with the companion equation
      * fbu = 0.30*sqrt(fcu/gammaC).
      *  alpha: Table 4-7, 1.0 for a straight end (0.75 for the hook/bend shapes, tension).
      *  beta: Table 4-8 in tension, 1.00 plain bar, 0.75 deformed bar.
@@ -58,7 +61,7 @@ object RcDevelopmentLength {
             formulaLength = formula,
             length = max(formula, minimum),
             minimum = minimum,
-            basis = "ECP 203-2020 Eq. 4-66, printed 4-50: alpha=$endShapeAlpha, beta=0.75 (deformed), eta=$eta, " +
+            basis = "ECP 203-2020 Eq. 4-66: alpha=$endShapeAlpha, beta=0.75 (deformed), eta=$eta, " +
                 "fbu=0.30*sqrt(fcu/1.5); minimum max(40 phi, 300 mm)"
         )
     }
@@ -69,11 +72,22 @@ object RcDevelopmentLength {
      * otherwise 1.3 Ld. [asProvidedOverRequired] is null when the required area at the splice is not known,
      * which takes the 1.3 Ld case.
      */
-    fun ecpTensionLap(ld: Double, asProvidedOverRequired: Double?, fractionLapped: Double?): Double {
-        val relaxed = asProvidedOverRequired != null && fractionLapped != null &&
-            asProvidedOverRequired >= 2.0 && fractionLapped <= 0.50
-        return if (relaxed) ld else 1.3 * ld
-    }
+    fun ecpTensionLap(ld: Double, asProvidedOverRequired: Double?, fractionLapped: Double?): Double =
+        ColumnLap.design(
+            code = DesignCode.ECP,
+            branch = ColumnLap.Branch.TENSION,
+            // The tension branch of the rule reads the development length and the class only: the bar, the
+            // grade and the concrete belong to the compression branch, which states the length from them.
+            barDiameterMm = 0.0, fyMpa = 0.0, fcuMpa = 0.0,
+            ldMm = ld,
+            spliceClass = SpliceCondition.tensionClass(
+                SpliceCondition.Inputs(
+                    asProvidedMm2 = asProvidedOverRequired,
+                    asRequiredMm2 = if (asProvidedOverRequired == null) null else 1.0,
+                    percentSpliced = (fractionLapped ?: 1.0) * 100.0
+                )
+            ).spliceClass
+        ).lengthMm
 
     /**
      * SBC 304-CR-2018 25.4.2 / ACI 318M-14 25.4.2 deformed bars in tension, normalweight concrete (lambda = 1),
@@ -81,7 +95,7 @@ object RcDevelopmentLength {
      *  ld = (fy * psi_t * psi_e * psi_s / (k * lambda * sqrt(fc'))) * db, not less than 300 mm (25.4.2.1),
      *  with sqrt(fc') not more than 8.3 MPa (25.4.1.4) and psi_t*psi_e not more than 1.7.
      * Table 25.4.2.2: [spacingAndCoverMet] true gives k = 2.1 (small bars) / 1.7 (large bars), false ("Other cases")
-     * gives 1.4 / 1.1. The size effect is in these k values, so there is no separate psi_s (SBC 25.4.2.3a, printed p.202, carries psi_s 0.8 for Dia 20 and smaller / 1.0 for Dia 22 and larger; the Table 25.4.2.2 rows do not). Read on the SBC scan.
+     * gives 1.4 / 1.1. The size effect is in these k values, so there is no separate psi_s (SBC 25.4.2.3a carries psi_s 0.8 for Dia 20 and smaller / 1.0 for Dia 22 and larger; the Table 25.4.2.2 rows do not). Read on the SBC scan.
      * SBC sizes: the k boundary is Dia 20 / Dia 22 (a Dia 22 bar takes 1.7 / 1.1).
      * Small bars: SBC "Dia 20 and smaller"; ACI 318M-14 "No. 19 and smaller". [smallBarLimitMm] is 20.0 for SBC
      * and 19.0 for ACI. psi_t = 1.3 for more than 300 mm of fresh concrete
@@ -115,12 +129,23 @@ object RcDevelopmentLength {
         )
     }
 
-    /** SBC 304-CR-2018 Table 25.5.2.1 tension lap: Class A = 1.0 ld, Class B = 1.3 ld, both not less than 300 mm. */
+    /**
+     * SBC 304-CR-2018 Table 25.5.2.1 tension lap, through the app's one lap rule: Class A = 1.0 ld, Class B =
+     * 1.3 ld, both not less than 300 mm. The class is passed rather than derived because the table's two
+     * conditions are not available to every caller; where they are, SpliceCondition decides and ColumnLap
+     * prints them.
+     */
     fun aciSbcTensionLap(ld: Double, classB: Boolean = true): Double =
-        max(if (classB) 1.3 * ld else ld, 300.0)
+        ColumnLap.design(
+            code = DesignCode.SBC,
+            branch = ColumnLap.Branch.TENSION,
+            barDiameterMm = 0.0, fyMpa = 0.0, fcuMpa = 0.0,
+            ldMm = ld,
+            spliceClass = if (classB) SpliceCondition.CLASS_B else SpliceCondition.CLASS_A
+        ).lengthMm
 
     /**
-     * SBC 304-CR-2018 25.4.3.1 standard hook, tension (printed p.202; Table 25.4.3.2 printed p.214; read on the scan; matches this formula): the greatest of (0.24 fy psi_e psi_c psi_r /(lambda sqrt(fc'))) db,
+     * SBC 304-CR-2018 25.4.3.1 standard hook, tension (Table 25.4.3.2, read on the scan; matches this formula): the greatest of (0.24 fy psi_e psi_c psi_r /(lambda sqrt(fc'))) db,
      * 8 db and 150 mm, taking psi_e = psi_c = psi_r = lambda = 1.0 (uncoated, normalweight; psi_c and psi_r may
      * be taken as 1.0 per 25.4.3.2). Epoxy hooks would take psi_e 1.2 (Table 25.4.3.2); this helper is for uncoated bars, so do not call it for epoxy bars.
      */

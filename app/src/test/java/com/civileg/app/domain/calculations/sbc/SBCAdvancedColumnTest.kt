@@ -3,6 +3,7 @@ package com.civileg.app.domain.calculations.sbc
 import com.civileg.app.domain.calculations.ColumnPlacement
 import com.civileg.app.domain.calculations.ColumnPosition
 import com.civileg.app.domain.entities.*
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -90,6 +91,37 @@ class SBCAdvancedColumnTest {
             hasCap = false,
             inventory = null,
             loadCombination = LoadCombination.DEAD_LIVE,
+        )
+    }
+
+    @Test
+    fun testSeismicZoneColumn_noChapter21CiteSurvives() {
+        // Chapter 21 of SBC 304-CR-18 is strength reduction factors; the seismic column rules are 18.7. This engine
+        // prints its notes on the card, so a stale chapter-21 number would be read by an engineer rather than caught
+        // in a comment. The sibling seismic path carries the same guard in SbcSeismicClauseTest.
+        val result = engine.designAdvancedColumn(
+            columnPlacement = ColumnPlacement(ColumnPosition.INTERIOR),
+            columnType = ColumnType.Rectangular(350.0, 600.0),
+            fcu = 35.0,
+            fy = 420.0,
+            axialLoad = 1600.0,
+            momentX = 100.0,
+            momentY = 50.0,
+            unsupportedLength = 3.2,
+            endConditions = endConditions,
+            connectedSlab = ConnectedSlabType.FLAT,
+            hasCap = false,
+            inventory = null,
+            loadCombination = LoadCombination.DEAD_LIVE,
+            isSpiral = false,
+            isSeismicZone = true
+        )
+
+        val text = (result.codeNotes + result.warnings).joinToString("\n")
+        assertFalse("no 'Section 21' cite may survive: $text", text.contains("Section 21"))
+        assertFalse(
+            "no chapter-21 clause number may survive: $text",
+            Regex("\\b21\\.[4-9]\\.").containsMatchIn(text)
         )
     }
 }

@@ -254,7 +254,13 @@ private fun DevelopmentLengthTab() {
                 QRow(stringResource(R.string.qt_ld_multiple_d), "%.1f".format(r.basicLdMultiple))
                 QRow(stringResource(R.string.qt_splice_class_a_cm), "%.1f".format(r.tensionSpliceClassACm))
                 QRow(stringResource(R.string.qt_splice_class_b_cm), "%.1f".format(r.tensionSpliceClassBCm))
-                QRow(stringResource(R.string.qt_compression_splice_cm), "%.1f".format(r.compressionSpliceCm))
+                if (r.compressionSpliceAssessed) {
+                    QRow(stringResource(R.string.qt_compression_splice_cm), "%.1f".format(r.compressionSpliceCm))
+                } else {
+                    // No compression lap is stated for this code: the row carries the reason, not a number.
+                    AppText(text = "• ${r.compressionSpliceNote}", fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 QRow(stringResource(R.string.qt_90_hook_mm), "%.0f".format(r.standard90HookMm))
                 QRow(stringResource(R.string.qt_180_hook_mm), "%.0f".format(r.standard180HookMm))
                 AppText(r.explanation, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)

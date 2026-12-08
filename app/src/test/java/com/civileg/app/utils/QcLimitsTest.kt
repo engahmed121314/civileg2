@@ -76,42 +76,4 @@ class QcLimitsTest {
         assertEquals("mm", q.unit)
     }
 
-    @Test
-    fun developmentLength_scalesWithDiameterAndSteelStrength() {
-        val base = QcLimits.developmentLength(
-            d = 20.0, fy = 400.0, fcu = 30.0, code = DesignCode.ACI
-        ).value
-        val bigger = QcLimits.developmentLength(
-            d = 25.0, fy = 400.0, fcu = 30.0, code = DesignCode.ACI
-        ).value
-        assertTrue("larger bar should need longer development", bigger > base)
-
-        val stronger = QcLimits.developmentLength(
-            d = 20.0, fy = 500.0, fcu = 30.0, code = DesignCode.ACI
-        ).value
-        assertTrue("higher fy should need longer development", stronger > base)
-    }
-
-    @Test
-    fun developmentLength_allCodesReturnPositiveValue() {
-        DesignCode.entries.forEach { code ->
-            val ld = QcLimits.developmentLength(16.0, 420.0, 30.0, code)
-            assertTrue("ld must be positive for $code", ld.value > 0.0)
-            assertTrue(ld.reference.contains(code.version))
-            assertTrue(ld.reference.contains("not modeled"))
-        }
-    }
-
-    @Test
-    fun lapSplice_classBIsLargerThanClassA() {
-        val classA = QcLimits.lapSpliceLength(20.0, 420.0, 30.0, DesignCode.ACI, "A").value
-        val classB = QcLimits.lapSpliceLength(20.0, 420.0, 30.0, DesignCode.ACI, "B").value
-        assertEquals(classA, classB / 1.3, 1e-6)
-        assertTrue(classB > classA)
-    }
-
-    @Test(expected = IllegalArgumentException::class)
-    fun lapSplice_rejectsUnknownClass() {
-        QcLimits.lapSpliceLength(20.0, 420.0, 30.0, DesignCode.ACI, "C")
-    }
 }

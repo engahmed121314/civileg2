@@ -1605,7 +1605,11 @@ class CalculatorEngine @Inject constructor(
         // refused there rather than taken from a development-length table: a lap is not a development length.
         // The tie form and the tie effective area are not inputs on this page, so no 10.7.5.2.1 reduction is taken and
         // the note says so; that is the longer, safe side for a tied column and for a spiral one alike.
-        val lapBranch = if (domainCode == DesignCode.ECP || isSeismic)
+        // A special moment frame makes the lap a tension splice (SBC 304-CR-18 18.7.4.3), and every other column
+        // takes the compression lap of 25.5.5.1. ECP is not an exception any more: the app does not hold the ECP
+        // compression lap clause, so ColumnLap refuses that branch with the reason instead of the tension lap
+        // standing in for it.
+        val lapBranch = if (isSeismic)
             com.civileg.app.domain.calculations.column.ColumnLap.Branch.TENSION
         else com.civileg.app.domain.calculations.column.ColumnLap.Branch.COMPRESSION
         val lapBarMm = res.barDiameter.toDouble()
@@ -1621,17 +1625,8 @@ class CalculatorEngine @Inject constructor(
         val columnLap = com.civileg.app.domain.calculations.column.ColumnLap.design(
             code = domainCode, branch = lapBranch, barDiameterMm = lapBarMm, fyMpa = fy, fcuMpa = fcu,
             ldMm = lapDevelopment.length, tiedColumn = true, tieAreaMeetsReduction = false,
-            specialMomentFrame = isSeismic && domainCode != DesignCode.ECP, ldBasis = lapDevelopment.basis
-        ).let { lap ->
-            // ECP holds no compression lap, so the tension lap is what the sheet reports for a column designed as a
-            // compression member. Said on the row itself, because a reader who knows the bar is in compression would
-            // otherwise take the number for the compression lap.
-            if (domainCode == DesignCode.ECP && lap.assessed)
-                lap.copy(note = lap.note + " ECP's compression lap is not held in readable form, so this tension lap is" +
-                    " what the sheet reports for a column designed as a compression member; it is not shorter than a" +
-                    " compression lap would be.")
-            else lap
-        }
+            specialMomentFrame = isSeismic, ldBasis = lapDevelopment.basis
+        )
         val tiePerimeterMm = if (isCircular) {
             PI * (width - 2.0 * cover).coerceAtLeast(50.0)
         } else {
@@ -2702,7 +2697,7 @@ class CalculatorEngine @Inject constructor(
             val shearSafe = vu <= mainRes.shearCapacity
             // SBC/ACI: Table 7.3.1.1 is an exemption from the deflection calculation (7.3.1.1), not a pass/fail limit; ECP keeps its 6-2-1-2-1 minimum.
             // ECP 203-2025 6-2-1-2-1: a DECLARED support condition carries its own span/thickness ratio
-            // (L/30 simply supported, L/35 continuous one end, L/40 continuous both ends, printed 6-4).
+            // (L/30 simply supported, L/35 continuous one end, L/40 continuous both ends).
             // Undeclared keeps the engine's simply-supported value; nothing is presumed.
             val declaredMinT = if (isEcp && !isTwoWay && supportCondition != com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED)
                 ECPSlab.minSlabThickness(shortSpan, supportCondition) else mainRes.minThickness
@@ -2724,7 +2719,7 @@ class CalculatorEngine @Inject constructor(
                 add(
                     if (supportCondition == com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED)
                         "Support condition: not declared. The analysis is the simply-supported one-way strip (M+ = wl²/8, ECP 203-2025 Eq 6-4a); the Table 4-10 deflection waiver is off and the 6-2-1-2-1 minimum thickness keeps its simply-supported value. No support top steel is designed"
-                    else "Support condition (declared): ${com.civileg.app.domain.calculations.base.SolidSlabDeemedToSatisfy.label(supportCondition)}. It drives the Table 4-10 deflection waiver (clear span/t 25/28/31, Eq 4-81, printed 4-60), the 6-2-1-2-1 minimum thickness (L/30, L/35, L/40, printed 6-4) and the crank ends. The ANALYSIS is still the simply-supported one-way strip: M+ = wl²/8 (Eq 6-4a) and NO support negative moment is designed (Eq 6-4b/6-4c are not implemented), so no support top steel follows from this selection"
+                    else "Support condition (declared): ${com.civileg.app.domain.calculations.base.SolidSlabDeemedToSatisfy.label(supportCondition)}. It drives the Table 4-10 deflection waiver (clear span/t 25/28/31, Eq 4-81), the 6-2-1-2-1 minimum thickness (L/30, L/35, L/40) and the crank ends. The ANALYSIS is still the simply-supported one-way strip: M+ = wl²/8 (Eq 6-4a) and NO support negative moment is designed (Eq 6-4b/6-4c are not implemented), so no support top steel follows from this selection"
                 )
                 // Two whole sentences: what happened to the check, then the engine's own line with its
                 // clause and numbers. The verdict word is gone and the clause is not duplicated here.

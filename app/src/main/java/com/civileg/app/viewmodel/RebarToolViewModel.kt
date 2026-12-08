@@ -9,6 +9,7 @@ import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.utils.RebarCalculator
 import com.civileg.app.utils.RebarCalculator.WeightResult
 import com.civileg.app.utils.RebarCalculator.DevelopmentLengthResult
+import com.civileg.app.domain.calculations.column.SpliceCondition
 import com.civileg.app.utils.RebarCalculator.LapSpliceResult
 import com.civileg.app.utils.RebarCalculator.RebarScheduleResult
 import com.civileg.app.utils.RebarCalculator.CrackWidthResult
@@ -79,7 +80,8 @@ class RebarToolViewModel : ViewModel() {
         fy: Double,
         fcu: Double,
         isTopBar: Boolean,
-        isConfined: Boolean,
+        clearCoverMm: Double?,
+        clearSpacingMm: Double?,
         excessRatio: Double,
         code: DesignCode
     ) {
@@ -92,19 +94,16 @@ class RebarToolViewModel : ViewModel() {
             InputGuard.nonNegative("excessRatio", excessRatio)
             InputGuard.inRange("excessRatio", excessRatio, 0.0, 10.0)
 
+            if (clearCoverMm != null) InputGuard.positive("clearCover", clearCoverMm)
+            if (clearSpacingMm != null) InputGuard.positive("clearSpacing", clearSpacingMm)
+
             val result = when (code) {
                 DesignCode.ECP_203 -> RebarCalculator.developmentLengthECP(
-                    diameter, fy, fcu, isTopBar, isConfined, excessRatio
+                    diameter, fy, fcu, isTopBar, excessRatio
                 )
-                DesignCode.ACI_318, DesignCode.SBC_304 -> {
-                    // SBC 304 follows ACI 318 methodology
-                    val fyPsi = fy * 145.038
-                    val fcPsi = fcu * 145.038
-                    val aci = RebarCalculator.developmentLengthACI(
-                        diameter, fyPsi, fcPsi, isTopBar, isConfined, excessRatio
-                    )
-                    if (code == DesignCode.SBC_304) aci.copy(code = DesignCode.SBC_304) else aci
-                }
+                DesignCode.ACI_318, DesignCode.SBC_304 -> RebarCalculator.developmentLengthAciSbc(
+                    diameter, fy, fcu, code, isTopBar, clearCoverMm, clearSpacingMm, excessRatio
+                )
             }
             _devLengthResult.value = result
         } catch (e: IllegalArgumentException) {
@@ -134,8 +133,7 @@ class RebarToolViewModel : ViewModel() {
         lapType: LapType,
         code: DesignCode,
         isTopBar: Boolean,
-        isConfined: Boolean,
-        spliceClass: String
+        conditions: SpliceCondition.Inputs = SpliceCondition.Inputs()
     ) {
         _isLoading.value = true
         _errorMessage.value = null
@@ -143,10 +141,8 @@ class RebarToolViewModel : ViewModel() {
             InputGuard.positive("diameter", diameter)
             InputGuard.positive("fy", fy)
             InputGuard.positive("fcu", fcu)
-            InputGuard.notBlank("spliceClass", spliceClass)
-
             val result = RebarCalculator.lapSpliceLength(
-                diameter, fy, fcu, lapType, code, isTopBar, isConfined, spliceClass
+                diameter, fy, fcu, lapType, code, isTopBar, conditions
             )
             _lapResult.value = result
         } catch (e: IllegalArgumentException) {

@@ -6,7 +6,7 @@ package com.civileg.app.domain.calculations.ecp
  * The printed columns are the source for the design values here: Eq 4-4 gives Mu,max = Rmax fcu b d^2 / gamma_c, so the
  * capacity coefficient is Rmax / gamma_c, and mu_max is read off the same row (Eq 4-5).
  * fy between tabulated rows takes the next HIGHER tabulated grade, whose value is the lower one and therefore the
- * conservative one. The printed table carries no note on grades between rows (printed 4-6: its only footnote attaches
+ * conservative one. The printed table carries no note on grades between rows (its only footnote attaches
  * to the steel-grade column and points to the yield/proof-stress tables in Chapter Two), so interpolation is not
  * prescribed and the step is the honest default. Below 240 N/mm2 the 240 row is used; above 700 the 700 row.
  * Replaces the balanced-strain K with the 0.9 factor, which allowed about 45% more moment than the code (fcu 25, fy 360: 0.186 vs 0.130).
