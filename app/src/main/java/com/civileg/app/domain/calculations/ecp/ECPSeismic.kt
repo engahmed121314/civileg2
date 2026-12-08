@@ -152,6 +152,26 @@ class ECPSeismic(
             )
         }
 
+        // ECP 201-2012 clause 8-7-3-2-1: the equivalent static method applies only to structures whose fundamental
+        // period in each direction is at most 4.0 Tc or at most 2.0 s, and only where the regularity conditions of
+        // 8-6-3-2 (horizontal) and 8-6-3-3 (vertical) hold. The period test is computable here, so a failure of it is
+        // flagged as governing: the method does not apply to the structure as analysed, whatever the number says.
+        // Regularity is not computable from this page's inputs, so it is stated in the notes rather than assumed.
+        if (period > 4.0 * params.tc && period > 2.0) {
+            governing += Warn(
+                "الدور الأساسي T1 = ${"%.3f".format(period)} ثانية يزيد عن 4.0 Tc (${"%.3f".format(4.0 * params.tc)} ثانية) " +
+                    "وعن 2.0 ثانية معاً، والبند 8-7-3-2-1 من الكود المصري للأحمال 201-2012 يقصر طريقة الحمل الاستاتيكي " +
+                    "المكافئ على المنشآت التي يستوفي دورها الأساسي في كل اتجاه T1 ≤ 4.0 Tc أو T1 ≤ 2.0 ثانية. فطريقة الحمل " +
+                    "الاستاتيكي المكافئ لا تنطبق على هذا المنشأ كما هو محلَّل، وطريق الكود له تحليل ديناميكي (البند 8-4-3) " +
+                    "لم يُجرَ هنا.",
+                "The fundamental period T1 = ${"%.3f".format(period)} s exceeds both 4.0 Tc (${"%.3f".format(4.0 * params.tc)} s) " +
+                    "and 2.0 s. ECP 201-2012 clause 8-7-3-2-1 limits the equivalent static method to structures whose " +
+                    "fundamental period in each direction is at most 4.0 Tc or at most 2.0 s, so the method does not apply to " +
+                    "this structure as analysed; the code's route for it is a dynamic analysis (clause 8-4-3), which is not " +
+                    "run here."
+            )
+        }
+
         // Sd(T1) بوحدات g — Eqs 8-11 إلى 8-14 (البند 8-4-2-5)
         val sdValue = calculateSd(period, ag, importanceFactor, params, rDesign)
 
@@ -186,6 +206,19 @@ class ECPSeismic(
             "Roof displacement Δ = ${"%.1f".format(deltaRoof * 1000.0)} mm is an equivalent-SDOF estimate. An interstorey " +
                 "drift check (ECP 201 8-8-3-2) needs storey-top and storey-bottom displacements from a structural " +
                 "analysis; it is not assessed here and no drift limit is applied."
+        )
+
+        // The other half of 8-7-3-2-1 is not computable here: the method also requires the regularity conditions of
+        // 8-6-3-2 and 8-6-3-3 in both plans, and a response captured by the fundamental mode at each level. The page
+        // takes no plan or elevation, so the condition is stated and left to the engineer rather than assumed.
+        notes += Warn(
+            "طريقة الحمل الاستاتيكي المكافئ تشترط أيضاً انتظام المنشأ في المسقطين الأفقي والرأسي وفق البندين 8-6-3-2 " +
+                "و8-6-3-3، وأن تكون استجابة المنشأ في كل مستوى مُمثَّلة بالنمط الأساسي (البند 8-7-3-2-1). والانتظام لا " +
+                "يُفحَص في هذه الصفحة لأنه يحتاج مسقطاً وواجهة، فالشروط تُذكَر هنا ولا تُفتَرض.",
+            "The equivalent static method also requires the structure to be regular in plan and elevation under clauses " +
+                "8-6-3-2 and 8-6-3-3, with its response at each level represented by the fundamental mode (clause " +
+                "8-7-3-2-1). Regularity is not checked on this page because it needs a plan and an elevation, so the " +
+                "conditions are stated here rather than assumed."
         )
 
         return SeismicBaseShearResult(
