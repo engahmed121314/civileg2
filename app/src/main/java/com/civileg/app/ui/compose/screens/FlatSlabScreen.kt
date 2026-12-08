@@ -90,6 +90,16 @@ fun FlatSlabScreen(
     // Clear distance from the column face to the free edge. Empty is a real answer: the outer punching section is
     // then taken on the column face and the row says so. It is never filled with a number that reads as measured.
     var edgeOffset by remember { mutableStateOf("") }
+    // The 8.10.2 limits the page used to state as assumed: span count each direction, the neighbouring span on each
+    // side (blank = the panel ends the run there), and the column offset from the panel centreline.
+    var spansX by remember { mutableStateOf("3") }
+    var spansY by remember { mutableStateOf("3") }
+    var prevSpanX by remember { mutableStateOf("") }
+    var nextSpanX by remember { mutableStateOf("") }
+    var prevSpanY by remember { mutableStateOf("") }
+    var nextSpanY by remember { mutableStateOf("") }
+    var columnOffsetX by remember { mutableStateOf("0") }
+    var columnOffsetY by remember { mutableStateOf("0") }
     var fcu by remember { mutableStateOf("30") }
     var fy by remember { mutableStateOf("400") }
     var liveLoad by remember { mutableStateOf("3.0") }
@@ -260,6 +270,63 @@ item {
                     }
                 }
 
+                // ── DDM limits (8.10.2) ───────────────────────────────
+                item {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PremiumInputField(
+                            spansX, stringResource(R.string.fs_spans_x), { spansX = it },
+                            modifier = Modifier.weight(1f)
+                        )
+                        PremiumInputField(
+                            spansY, stringResource(R.string.fs_spans_y), { spansY = it },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+                item {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PremiumInputField(
+                            prevSpanX, stringResource(R.string.fs_prev_span_x), { prevSpanX = it },
+                            modifier = Modifier.weight(1f)
+                        )
+                        PremiumInputField(
+                            nextSpanX, stringResource(R.string.fs_next_span_x), { nextSpanX = it },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+                item {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PremiumInputField(
+                            prevSpanY, stringResource(R.string.fs_prev_span_y), { prevSpanY = it },
+                            modifier = Modifier.weight(1f)
+                        )
+                        PremiumInputField(
+                            nextSpanY, stringResource(R.string.fs_next_span_y), { nextSpanY = it },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+                item {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PremiumInputField(
+                            columnOffsetX, stringResource(R.string.fs_col_offset_x), { columnOffsetX = it },
+                            modifier = Modifier.weight(1f)
+                        )
+                        PremiumInputField(
+                            columnOffsetY, stringResource(R.string.fs_col_offset_y), { columnOffsetY = it },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+                item {
+                    AppText(
+                        stringResource(R.string.fs_ddm_limits_note),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = AppFontSize.Caption
+                    )
+                }
+
                 // ── Drop Panel Toggle ─────────────────────────────────
                 item {
                     Row(
@@ -347,6 +414,26 @@ item {
                                 viewModel.reportInputError("Free edge: enter a number greater than zero, or leave it empty / المسافة إلى الحد الحر: أدخل رقماً أكبر من الصفر أو اتركها فارغة")
                                 return@AppButton
                             }
+                            val nSpansX = spansX.trim().toIntOrNull()
+                            val nSpansY = spansY.trim().toIntOrNull()
+                            val nPrevX = if (prevSpanX.isBlank()) null else num(prevSpanX)?.times(1000.0)
+                            val nNextX = if (nextSpanX.isBlank()) null else num(nextSpanX)?.times(1000.0)
+                            val nPrevY = if (prevSpanY.isBlank()) null else num(prevSpanY)?.times(1000.0)
+                            val nNextY = if (nextSpanY.isBlank()) null else num(nextSpanY)?.times(1000.0)
+                            val nOffX = num(columnOffsetX); val nOffY = num(columnOffsetY)
+                            if (nSpansX == null || nSpansY == null || nSpansX < 1 || nSpansY < 1) {
+                                viewModel.reportInputError("Spans: enter a whole number of spans, one or more, in each direction / عدد البحور: أدخل عدداً صحيحاً أكبر من الصفر في كل اتجاه")
+                                return@AppButton
+                            }
+                            val neighbourFields = listOf(prevSpanX to nPrevX, nextSpanX to nNextX, prevSpanY to nPrevY, nextSpanY to nNextY)
+                            if (neighbourFields.any { (raw, v) -> raw.isNotBlank() && (v == null || v <= 0.0) }) {
+                                viewModel.reportInputError("Adjacent span: enter a length greater than zero, or leave it empty when the panel ends there / البحر المجاور: أدخل طولاً أكبر من الصفر أو اتركه فارغاً إذا انتهى اللوح عنده")
+                                return@AppButton
+                            }
+                            if (nOffX == null || nOffY == null || nOffX < 0.0 || nOffY < 0.0) {
+                                viewModel.reportInputError("Column offset: enter zero or a positive length in mm / إزاحة العمود: أدخل صفراً أو طولاً موجباً بالمليمتر")
+                                return@AppButton
+                            }
                             val positives = listOf(nLx, nLy, nT, nCw, nCd, nFcu, nFy, nCover)
                             val nonNegatives = listOf(nLive, nFin, nDropT, nDropX, nDropY)
                             if (positives.any { it == null || it <= 0.0 } || nonNegatives.any { it == null || it < 0.0 }) {
@@ -368,7 +455,11 @@ item {
                                 liveLoad = nLive!!,
                                 floorFinish = nFin!!,
                                 numberOfFloors = 10, clearCover = nCover!!,
-                                storyHeight = 3.0, designCode = designCode, edgeOffsetMm = nEdge
+                                storyHeight = 3.0, designCode = designCode, edgeOffsetMm = nEdge,
+                                spansX = nSpansX, spansY = nSpansY,
+                                prevSpanX = nPrevX, nextSpanX = nNextX,
+                                prevSpanY = nPrevY, nextSpanY = nNextY,
+                                columnOffsetX = nOffX, columnOffsetY = nOffY
                             )
                         },
                         modifier = Modifier.fillMaxWidth().height(52.dp),
