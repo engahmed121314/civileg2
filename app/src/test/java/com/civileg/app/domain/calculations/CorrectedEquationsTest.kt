@@ -233,7 +233,7 @@ class CorrectedEquationsTest {
     @Test
     fun columnCombinedInteractionH1_1a() {
         // For Pu/φPn ≥ 0.2, use H1-1a: Pu/φPn + 8/9*(Mux/φMnx + Muy/φMny) ≤ 1.0
-        // φc = 0.80, φb = 0.85 per ECP 205-LRFD (Al-Azhar CERM Table 5, printed p.254).
+        // φc = 0.80, φb = 0.85 per ECP 205-LRFD: §4.2.1 printed 4-1 and §5.1.2 printed 5-2.
 
         val section = ipe300()
         val engine = SteelDesignEngine()
@@ -249,8 +249,12 @@ class CorrectedEquationsTest {
         val lambda = max(3000.0 / section.rx, 3000.0 / section.ry)
         val Fe = PI * PI * 205_939.0 / (lambda * lambda) // E = 205,939, the code's number
         val fy = 2.40 * 98.0665 // Table 1.1, St 37, t <= 40 mm: 235.36 MPa
-        val Fcr = if (lambda <= 4.71 * sqrt(205_939.0 / fy))
-            0.658.pow(fy / Fe) * fy else 0.877 * Fe
+        // ECP 205 LRFD §4.2.1, printed 4-1: lambda_c = sqrt(Fy/Fe) (Eq. 4.4), then
+        // Fcr = Fy (1 - 0.384 lambda_c^2) for lambda_c <= 1.1 (Eq. 4.2), else 0.648 Fy / lambda_c^2 (Eq. 4.3).
+        // The AISC curve (0.658^(Fy/Fe), 0.877 Fe) is not the code's and is no longer the engine's.
+        val lambdaC = sqrt(fy / Fe)
+        val Fcr = if (lambdaC <= 1.1)
+            fy * (1 - 0.384 * lambdaC * lambdaC) else 0.648 * fy / (lambdaC * lambdaC)
         val phiPn = 0.80 * Fcr * section.A / 1000.0
         val pr = 200.0 / phiPn
 
