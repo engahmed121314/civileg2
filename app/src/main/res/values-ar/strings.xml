@@ -1552,6 +1552,7 @@
     <string name="stair_dead_load_kn_m2">الحمل الميت (kN/m²)</string>
     <string name="stair_live_load_kn_m2">الحمل الحي (kN/m²)</string>
     <string name="stair_fcu_mpa">مقاومة الخرسانة fcu (MPa)</string>
+    <string name="stair_fc_mpa">f\'c (ميجاباسكال)</string>
     <string name="stair_fy_mpa">مقاومة الحديد fy (MPa)</string>
     <string name="stair_design_now">تصميم السلم الآن</string>
     <string name="stair_results">نتائج التصميم</string>
@@ -1676,8 +1677,8 @@
     <string name="tank_err_max_10000">أقصى سعة 10,000</string>
     <string name="tank_err_min_height">أقل ارتفاع 1م</string>
     <string name="tank_err_max_height">أقصى ارتفاع 20م</string>
-    <string name="tank_err_min_fcu">أقل fcu 25 MPa</string>
-    <string name="tank_err_max_fcu">أقصى fcu 60 MPa</string>
+    <string name="tank_err_min_fcu">أقل مقاومة خرسانة 25 MPa</string>
+    <string name="tank_err_max_fcu">أقصى مقاومة خرسانة 60 MPa</string>
     <string name="tank_err_min_fy">أقل fy 240 MPa</string>
     <string name="tank_err_max_fy">أقصى fy 500 MPa</string>
     <string name="tank_type_section">تكوين الخزان</string>
@@ -1765,6 +1766,7 @@
     <string name="steel_effective_length">الطول الفعال</string>
     <string name="tank_default_name">خزان T1</string>
     <string name="tank_fcu_mpa">مقاومة الخرسانة fcu (MPa)</string>
+    <string name="tank_fc_mpa">f\'c (ميجاباسكال)</string>
     <string name="tank_fy_mpa">مقاومة الحديد fy (MPa)</string>
     <string name="tank_drawing_title">رسم الخزان</string>
     <string name="tank_drawing_subtitle">تفاصيل القطاع العرضي</string>

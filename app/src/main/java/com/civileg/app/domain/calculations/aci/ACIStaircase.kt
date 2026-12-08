@@ -17,7 +17,7 @@ import com.civileg.app.domain.entities.CheckDirection
  * - ASCE 7 (Stair loads: Live 4.8 kN/m² = 100 psf)
  *
  * Differences from ECP:
- * - conversion fcu → f'c = 0.8 × fcu
+ * - f'c as entered: no fcu → f'c conversion
  * - Load factors: 1.2D + 1.6L
  * - Reduction φ = 0.9 (flexure), φ = 0.75 (shear)
  * - Rn-ρ method instead of K-method
@@ -135,11 +135,11 @@ class ACIStaircase : StaircaseDesign {
             "waistThickness ${"%.0f".format(waistThickness)} mm leaves no effective depth after cover and bar allowance"
         }
 
-        // ACI: f'c = 0.8 × fcu (cube → cylinder conversion)
-        val fc = 0.8 * input.fcu
+        // ACI: f'c as entered; the field asks for the cylinder strength
+        val fc = input.fcu
         val beta1 = calculateBeta1(fc)
 
-        codeNotes.add("f'c = 0.8 × fcu = ${String.format("%.1f", fc)} MPa (cylinder strength)")
+        codeNotes.add("f'c = ${String.format("%.1f", fc)} MPa (as entered)")
         codeNotes.add("β₁ = ${String.format("%.2f", beta1)}")
 
         safetyChecks.add(StairSafetyCheck(
@@ -405,7 +405,6 @@ class ACIStaircase : StaircaseDesign {
         codeNotes.add("ACI 318: Chapter 22 (Shear)")
         codeNotes.add("ACI 318M-14 Table 7.3.1.1 deflection is deemed-to-satisfy only when no partitions or other construction likely to be damaged by deflection is supported; no computed deflection is reported")
         codeNotes.add("IBC Section 1011 (Stair geometry requirements)")
-        codeNotes.add("f'c = 0.8 × fcu (cube to cylinder conversion)")
         codeNotes.add("φ = $PHI_FLEXURE flexure, φ = $PHI_SHEAR shear")
 
         return StaircaseResult(
