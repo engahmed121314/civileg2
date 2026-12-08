@@ -261,7 +261,7 @@ class CalculatorEngine @Inject constructor(
          */
         val shearDesign: com.civileg.app.domain.calculations.column.EcpColumnShear.Result? = null,
         /**
-         * ECP 203/2025 6-8-1-3 (و) and 6-8-2-2-6 (أ) detailing of the member's ends, or null when it was not computed: a
+         * ECP 203/2025 6-8-1-3 (و) and 6-8-2-2-3 (أ) detailing of the member's ends, or null when it was not computed: a
          * vertical column, a code other than ECP, or a circular section (the tie rules are written from the smaller side of
          * a rectangular section). Null means the page prints no detailing numbers; it never means they were checked.
          */
@@ -1586,7 +1586,7 @@ class CalculatorEngine @Inject constructor(
             }
         } else null
 
-        // ── Detailing of the ends: ECP 203/2025 6-8-1-3 (و) and 6-8-2-2-6 (أ) ──
+        // ── Detailing of the ends: ECP 203/2025 6-8-1-3 (و) and 6-8-2-2-3 (أ) ──
         // Ho is taken along the member axis (memberLengthMm), the same assumption the slenderness row and the note print.
         // The smallest longitudinal bar is the engine's chosen bar diameter and the ties are the ties it sized. A circular
         // section is left out for the same reason its shear is: the tie rules are written from the smaller side of a
