@@ -406,15 +406,20 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
         } else {
             vcN = 0.17 * LAMBDA * sqrt(fc) * b * d      // 22.5.5.1 (ACI)
         }
+        // Yield used for the shear reinforcement, capped at 420 MPa: SBC 304-CR-18 22.5.3.3 (printed 174) sends the
+        // fy and fyt used to calculate Vs to the limits in 20.2.2.4, and Table 20.2.2.4a (printed 162) gives 420 for
+        // a deformed bar under Shear - the 550 there is welded wire reinforcement only, and the table has no row for
+        // bent bars. The flexural steel above keeps the entered fy; only the Vs and Av,min terms take the cap.
+        val fyt = minOf(fy, 420.0)
         val vsReqN = vuKn * 1000.0 / PHI_SHEAR - vcN
-        val avPerSReq = if (vsReqN > 0.0) vsReqN / (fy * d) else 0.0
-        val avPerSMin = max(0.062 * sqrt(fc) * b / fy, 0.35 * b / fy)   // Table 9.6.3.3
+        val avPerSReq = if (vsReqN > 0.0) vsReqN / (fyt * d) else 0.0
+        val avPerSMin = max(0.062 * sqrt(fc) * b / fyt, 0.35 * b / fyt)   // Table 9.6.3.3
         val avPerS = max(avPerSReq, avPerSMin)
         val legs = 2                                                     // detailing choice
         val sCalc = legs * area(sd) / avPerS
         val sMax = if (vsReqN <= 0.33 * sqrt(fc) * b * d) min(d / 2.0, 600.0) else min(d / 4.0, 300.0) // Table 9.7.6.2.2
         val s = max(floorTo5(min(sCalc, sMax)), 25.0)
-        val vsProvN = legs * area(sd) * fy * d / s                       // 22.5.10.5.3
+        val vsProvN = legs * area(sd) * fyt * d / s                      // 22.5.10.5.3
         val phiVnN = PHI_SHEAR * (vcN + vsProvN)
         if (vuKn * 1000.0 > phiVnN) {
             ok = false
