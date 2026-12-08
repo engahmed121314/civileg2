@@ -22,8 +22,8 @@ import kotlin.math.*
  * (longitudinal section with soil pressure trapezoid), soil pressure diagram,
  * and reinforcement table.
  *
- * ECP 203-2020: Chapter 10 — combined footings, trapezoidal soil pressure
- * ACI 318-19:  Chapter 13 — two-column combined footings
+ * ECP 203: Chapter 10 — combined footings, trapezoidal soil pressure
+ * ACI 318:  Chapter 13 — two-column combined footings
  */
 @Composable
 fun ProfessionalCombinedFootingDrawing(
@@ -61,7 +61,7 @@ fun ProfessionalCombinedFootingDrawing(
     InputGuard.positive("cover", cover)
 
     // ── Code-reference annotation ──────────────────────────────────────────
-    val codeLabel = foundationCodeTitle(designCode)  // edition the foundation engines cite on their steps
+    val codeLabel = foundationCodeTitle(designCode)  // the code family the foundation engines cite on their steps
     val codeStatus = foundationCodeStatus(designCode)
     // ── Responsive config ──────────────────────────────────────────────────
     val cfg = drawingDimensionsConfig()
@@ -437,7 +437,7 @@ fun ProfessionalCombinedFootingDrawing(
                 val noteY = tblTop + cfg.sectionLabelTextSize * 0.8f + tblHeadH + rows.size * tblRowH + cfg.tableTextSize * 1.6f
                 // wrap to the table width so the notes never run under the sheet block (about 0.52 em per character)
                 val maxChars = maxOf(12, (tblWidth / (cfg.tableTextSize * 0.52f)).toInt())
-                val noteLines = wrapNote("\u2462 = cover to cover + one 90\u00b0 hook (12\u03c6, length after the +), no cut-off. Src: ECP 203-2025 Table 4-7; the design reference. No bend arc; not for fabrication.", maxChars)
+                val noteLines = wrapNote("\u2462 = cover to cover + one 90\u00b0 hook (12\u03c6, length after the +), no cut-off. Src: ECP 203 Table 4-7; the design reference. No bend arc; not for fabrication.", maxChars)
                 noteLines.forEachIndexed { i, line ->
                     drawTextAnnotated(line, tblLeft, noteY + i * cfg.tableTextSize * 1.3f, textColor, cfg.tableTextSize)
                 }
