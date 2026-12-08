@@ -1876,7 +1876,17 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
                     ResultRow("Balanced load 8 Pe e / l²", "%.2f kN/m²".format(pt.equivalentLoad))
                     ResultRow("Elastic camber, uncracked section", "%.2f mm".format(pt.camber))
                     ResultRow("Concrete stress at midspan", "%.2f MPa".format(pt.stressAtService))
-                    AppTextBlock("Information only: the balanced load and the camber are not code checks, and the deflection check stays NOT ASSESSED until 24.2 is implemented.")
+                    // The pair the numbers above were computed with, so the card never leaves the reader to guess
+                    // which combination produced them. One row, the same shape for every code.
+                    pt.deadFactor?.let { deadFactor ->
+                        val liveFactor = pt.liveFactor ?: 0.0
+                        ResultRow(
+                            "\u2066Load combination used / \u2067التركيبة المستخدمة\u2069\u2069",
+                            if (liveFactor > 0.0) "%.2f D + %.2f L".format(deadFactor, liveFactor)
+                            else "%.2f D only".format(deadFactor)
+                        )
+                    }
+                    AppTextBlock("Information only: the balanced load and the camber are not code checks, and the deflection check is not computed until 24.2 is implemented.")
                 }
             }
         }

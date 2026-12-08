@@ -211,7 +211,9 @@ internal object SBCPostTensionedSlab {
                 camber = camber,
                 stressAtTransfer = 0.0,
                 stressAtService = ftBottom,
-                isSafe = failures.isEmpty()
+                isSafe = failures.isEmpty(),
+                deadFactor = ld.deadFactor,
+                liveFactor = ld.liveFactor
             ),
             warnings = flexure.warnings,
             warningsEn = flexure.warningsEn,
