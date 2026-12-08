@@ -718,6 +718,8 @@
     <string name="pile_shaft_res">مقاومة الاحتكاك</string>
     <string name="pile_end_bearing">مقاومة الارتكاز</string>
     <string name="pile_load_per_pile">الحمل / الخازوق</string>
+    <string name="pile_load_average">متوسط الحمل / الخازوق</string>
+    <string name="pile_load_governing">الحمل الحاكم / الخازوق</string>
     <string name="pile_group_eff_card">كفاءة المجموعة</string>
     <string name="pile_indiv_cap">سعة الخازوق المنفرد</string>
     <string name="pile_group_cap">سعة المجموعة</string>
