@@ -138,14 +138,17 @@ class ECPSeismic(
         }
 
         // ECP 203-2025 clause 6-8-2-1: where the limited-ductility detailing of 6-8-2-2 is not met, the
-        // seismic loads are computed with 85% of the R value for limited-ductility frames from ECP 201.
+        // seismic loads are computed with 85% of the R value for limited-ductility frames from ECP 201. That is the
+        // clause's R, not any R: the 85% is faithful only where the value entered is the response modification factor
+        // of the earthquake-resistant limited-ductility frames of ECP 201, which this engine cannot check and the
+        // screen therefore states beside the field and in this warning rather than assuming.
         val rDesign = if (meetsLimitedDuctilityDetailing) responseModificationFactor else 0.85 * responseModificationFactor
         if (!meetsLimitedDuctilityDetailing) {
             governing += Warn(
                 "خُفِّض معامل التصرف R إلى 85% من القيمة المدخلة (${"%.2f".format(responseModificationFactor)} -> " +
-                    "${"%.2f".format(rDesign)}): لم تُثبت اشتراطات المطاوعة المحدودة بالبند 6-8-2-2 من الكود المصري 203-2025، ويشترط البند 6-8-2-1 للسماح بهذا التخفيض أن يكون المنشأ محللاً ومصمماً ومفصلاً وفق الأبواب الثالث والرابع والسادس والسابع (الأعمدة والكمرات)",
+                    "${"%.2f".format(rDesign)}): لم تُثبت اشتراطات المطاوعة المحدودة بالبند 6-8-2-2 من الكود المصري 203-2025، ويشترط البند 6-8-2-1 للسماح بهذا التخفيض أن يكون المنشأ محللاً ومصمماً ومفصلاً وفق الأبواب الثالث والرابع والسادس والسابع (الأعمدة والكمرات). والقيمة المخفضة هي معامل تصرف الإطارات ذات المطاولة المحدودة من الكود المصري للأحمال ECP 201، فإن كانت القيمة المدخلة معاملاً لنظام آخر فالتخفيض لا ينطبق عليها",
                 "R reduced to 85% of the typed value (${"%.2f".format(responseModificationFactor)} -> " +
-                    "${"%.2f".format(rDesign)}): the limited-ductility detailing of ECP 203-2025 clause 6-8-2-2 is not confirmed; clause 6-8-2-1 allows this reduction only where the structure is analysed, designed and detailed to chapters 3, 4, 6 and 7 for columns and beams"
+                    "${"%.2f".format(rDesign)}): the limited-ductility detailing of ECP 203-2025 clause 6-8-2-2 is not confirmed; clause 6-8-2-1 allows this reduction only where the structure is analysed, designed and detailed to chapters 3, 4, 6 and 7 for columns and beams. The value reduced is the response modification factor of the ECP 201 limited-ductility frames; if the value entered belongs to another system, the 85% does not apply to it"
             )
         }
 

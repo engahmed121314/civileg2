@@ -528,6 +528,11 @@ fun SeismicScreen(
                         )
                     }
                     AppText(
+                        stringResource(R.string.seismic_ecp_r_meaning),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    AppText(
                         stringResource(R.string.seismic_ecp_detailing_rule),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
