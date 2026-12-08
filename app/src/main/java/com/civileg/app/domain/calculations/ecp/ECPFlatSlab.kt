@@ -135,7 +135,9 @@ class ECPFlatSlab : FlatSlabDesign {
         val safetyChecks = mutableListOf<SafetyCheckItem>()
 
         codeNotes.add(fsT("ECP 203-2025 §6-5: تصميم البلاطة المسطحة", "ECP 203-2025 §6-5: Flat Slab Design"))
-        codeNotes.add(fsT("الطريقة: ${input.designMethod.displayName}", "Method: ${input.designMethod.displayName}"))
+        // ECP 203 6-2-5-5 is the empirical analysis, not the direct design method of ACI/SBC 8.10.
+        val methodName = input.designMethod.displayNameFor(DesignCode.ECP)
+        codeNotes.add(fsT("الطريقة: $methodName", "Method: $methodName"))
         codeNotes.add("γc = $GAMMA_C, γs = $GAMMA_S")
 
         // ── 1. Material checks ─────────────────────────────────────
@@ -717,7 +719,7 @@ class ECPFlatSlab : FlatSlabDesign {
     }
 
     // ══════════════════════════════════════════════════════════════
-    // STATIC MOMENT — DDM  Mo = wu × l2 × ln² / 8
+    // STATIC MOMENT — empirical analysis (ECP 203 6-2-5-5)  Mo = wu × l2 × ln² / 8
     // ══════════════════════════════════════════════════════════════
 
     override fun calculateStaticMoment(wu: Double, ln: Double, l2: Double): Double {
