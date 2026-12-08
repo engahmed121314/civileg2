@@ -32,4 +32,14 @@ class WaffleRefusalCarryTest {
         assertEquals(0.0, r.utilizationRatio, 0.0)
         assertFalse(r.isSafe)
     }
+
+    @Test
+    fun `a design saved before the refusal field existed carries null, and reads as not recorded`() {
+        // The shape Gson produces for a payload written before the field existed: the refusal is null and the ratio
+        // is the constructor's 0.0, not a stored measurement. The page reads that as "not recorded", prints no
+        // percentage and invents no refusal, because none was saved.
+        val legacy = CalculatorEngine.SlabResult(type = CalculatorEngine.SlabType.WAFFLE)
+        assertEquals(null, legacy.refusalReason)
+        assertEquals(0.0, legacy.utilizationRatio, 0.0)
+    }
 }
