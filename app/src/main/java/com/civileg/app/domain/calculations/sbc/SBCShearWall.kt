@@ -134,12 +134,12 @@ class SBCShearWall : ShearWallDesign {
         // calculateShearStrength returns the 11.5.4.6 row (a) wall value and is used here only as the
         // fallback for the horizontal steel below, when sbcWallShear cannot resolve. The shear row the
         // page reports is sbcWallShear's own, and that is the path to read for a reported capacity.
-        val (VcNominal, _) = calculateShearStrength(input)
+        val shearFallback = calculateShearStrength(input)
 
         // Horizontal reinforcement
         // Sourced in-plane shear (SBC 304-CR-18 11.5.4 / 18.10.4). Replaces the former Shear row.
         val sbcShear = sbcWallShear(input)
-        val horzRebar = sbcShear?.rebar ?: designHorizontalReinforcement(input, VcNominal, d)
+        val horzRebar = sbcShear?.rebar ?: designHorizontalReinforcement(input, shearFallback?.first ?: 0.0, d)
         val unassessed = mutableListOf<String>()
         sbcFlex.reason?.let { unassessed.add("Flexure and axial: $it") }
         unassessed.add("Slenderness: no SBC 304 slenderness limit is applied on this page")
@@ -156,6 +156,8 @@ class SBCShearWall : ShearWallDesign {
         }
         if (sbcShear == null) {
             unassessed.add("Wall shear (SBC 304 11.5.4): Vu exceeds the 0.83 sqrt(f'c) h d limit or inputs invalid; see check row")
+            // The horizontal steel below is the fallback's, sized with no concrete contribution.
+            codeNotes.add(ShearWallDesign.NO_SOURCED_VC_NOTE)
         } else if (sbcShear.check != null) {
             safetyChecks.add(sbcShear.check)
         }
@@ -543,9 +545,13 @@ class SBCShearWall : ShearWallDesign {
      * Steel shear (nominal; SBC has no material partial factors):
      *   Vs = Asv × fyv × d / s
      *
-     * @return Pair<VcNominal_kN, VsNominal_kN>
+     * It never returns null: SBC 304 11.5.4.6 row (a) is printed for a wall, ordinary included, and
+     * the tension rows are unreachable behind the input guard. The nullable return exists for the codes
+     * that print no wall value, so that a caller handles one shape.
+     *
+     * @return Pair<VcNominal_kN, VsNominal_kN>, never null for this code
      */
-    override fun calculateShearStrength(input: ShearWallInput): Pair<Double, Double> {
+    override fun calculateShearStrength(input: ShearWallInput): Pair<Double, Double>? {
         // ── InputGuard (ADR-010) — SBC 304 ──
         InputGuard.notNull("input", input)
         InputGuard.positive("input.fcu", input.fcu)

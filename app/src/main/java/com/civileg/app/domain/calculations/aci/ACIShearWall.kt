@@ -153,14 +153,16 @@ class ACIShearWall : ShearWallDesign {
 
         // ── 4. Shear design ─────────────────────────────────────────
         // No ACI 318 text is held, so no kN shear capacity is reported: the three capacity fields are
-        // not assessed. The helper below is kept for the fallback horizontal-steel sizing only, and the
-        // page's shear row comes from the SBC 304-CR-18 in-plane provisions further down.
-        val (Vc, _) = calculateShearStrength(input)
+        // not assessed. The page's shear row comes from the SBC 304-CR-18 in-plane provisions below.
+        val shearFallback = calculateShearStrength(input)
 
         // Horizontal reinforcement
         // ACI 318-14 evaluated from the SBC 304-CR-18 text (11.5.4 / 18.10.4); the entered strength is f'c.
+        // When no sourced Vc exists for this wall the fallback sizes the steel with no concrete
+        // contribution, which over-provides rather than claiming a capacity nothing supports.
         val aciShear = SBCShearWall().sbcWallShear(input, "ACI 318-14 via SBC 304")
-        val horzRebar = aciShear?.rebar ?: designHorizontalReinforcement(input, Vc, d)
+        if (aciShear == null) codeNotes.add(ShearWallDesign.NO_SOURCED_VC_NOTE)
+        val horzRebar = aciShear?.rebar ?: designHorizontalReinforcement(input, shearFallback?.first ?: 0.0, d)
         codeNotes.add(String.format("Horizontal: %dΦ%d @ %d mm (As = %.0f, req = %.0f mm²)",
             horzRebar.bars, horzRebar.diameter, horzRebar.spacing,
             horzRebar.providedArea, horzRebar.requiredArea))
@@ -376,9 +378,18 @@ class ACIShearWall : ShearWallDesign {
      *
      * Axial compression increases Vc.
      *
-     * @return Pair<Vc_kN, Vs_kN>
+     * An ordinary wall returns null. No ACI 318 print is held, and the ordinary-wall in-plane row the
+     * page reports is evaluated from the SBC 304-CR-18 text by sbcWallShear, not from this helper. The
+     * expression below has no held print behind it, so it is not reported as the ordinary wall's
+     * capacity. A special or coupled wall still returns it, and their reported row also comes from
+     * sbcWallShear.
+     *
+     * @return Pair<Vc_kN, Vs_kN>, or null for an ordinary wall
      */
-    override fun calculateShearStrength(input: ShearWallInput): Pair<Double, Double> {
+    override fun calculateShearStrength(input: ShearWallInput): Pair<Double, Double>? {
+        // No sourced ordinary-wall value: see the note above the function.
+        if (input.wallType == WallType.ORDINARY) return null
+
         val fc = input.fcu * CUBE_TO_CYLINDER
         val fyv = input.fyv
         val Lw = input.wallLength

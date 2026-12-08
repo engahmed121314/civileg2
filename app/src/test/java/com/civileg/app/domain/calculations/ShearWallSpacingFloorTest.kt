@@ -18,6 +18,11 @@ import kotlin.math.PI
  * what the engine currently returns: the wall is ACIShearWallTest's default input (Lw 4000, bw 300,
  * fcu 30, fyv 250, Nu 5000), Vu 800 for the case where a diameter can meet the minimum at a buildable
  * spacing, and Vu 3000 for the case where none can.
+ *
+ * The ACI cases use a special wall. An ordinary ACI wall now returns null from calculateShearStrength,
+ * because no ACI 318 print is held for that expression, and the bar loop this test pins is reached on a
+ * ductile wall. The wall type does not enter the engine's Vc, so the numbers are the ones the ordinary
+ * wall used to give. The SBC cases stay on an ordinary wall: 11.5.4.6 row (a) is printed for one.
  */
 class ShearWallSpacingFloorTest {
 
@@ -25,8 +30,8 @@ class ShearWallSpacingFloorTest {
     private val d = 0.8 * 4000.0          // 3200 mm
     private val minRatio = 0.0025 * 300.0 // 0.75 mm2/mm, the engine's RHO_H_MIN x bw
 
-    private fun input(shearForce: Double) = ShearWallInput(
-        wallType = WallType.ORDINARY,
+    private fun input(shearForce: Double, wallType: WallType = WallType.ORDINARY) = ShearWallInput(
+        wallType = wallType,
         wallLength = 4000.0,
         wallThickness = 300.0,
         wallHeight = 3000.0,
@@ -44,7 +49,10 @@ class ShearWallSpacingFloorTest {
 
     @Test
     fun aci_phi8CannotMeetTheMinimumAtTheFloor_phi10Does() {
-        val (vc, vs) = ACIShearWall().calculateShearStrength(input(800.0))
+        val aciShear = ACIShearWall().calculateShearStrength(input(800.0, WallType.SPECIAL))
+            ?: fail("a special wall still returns the engine's own form")
+        val vc = aciShear.first
+        val vs = aciShear.second
         // The ratio this section needs, from the engine's own Vc: Vs required is nominal here, so
         // (Vu / 0.75 - Vc) x 1000 / (fyv x d), never below the minimum.
         val required = maxOf((800.0 / 0.75 - vc) * 1000.0 / (fyv * d), minRatio)
@@ -64,7 +72,10 @@ class ShearWallSpacingFloorTest {
 
     @Test
     fun sbc_phi8CannotMeetTheMinimumAtTheFloor_phi10Does() {
-        val (vc, vs) = SBCShearWall().calculateShearStrength(input(800.0))
+        val sbcShear = SBCShearWall().calculateShearStrength(input(800.0))
+            ?: fail("SBC 304 11.5.4.6 row (a) is printed for a wall, so the value must be present")
+        val vc = sbcShear.first
+        val vs = sbcShear.second
         // SBC sizes against the factored demand: (Vu - 0.75 Vc) x 1000 / (0.75 x fyv x d).
         val required = maxOf((800.0 - 0.75 * vc) * 1000.0 / (0.75 * fyv * d), minRatio)
         assertEquals("the minimum ratio governs this wall", minRatio, required, 1e-9)
@@ -82,7 +93,10 @@ class ShearWallSpacingFloorTest {
 
     @Test
     fun aci_noDiameterMeetsTheMinimum_largestBarAtTheFloorIsReported() {
-        val (vc, vs) = ACIShearWall().calculateShearStrength(input(3000.0))
+        val aciShear = ACIShearWall().calculateShearStrength(input(3000.0, WallType.SPECIAL))
+            ?: fail("a special wall still returns the engine's own form")
+        val vc = aciShear.first
+        val vs = aciShear.second
         val required = maxOf((3000.0 / 0.75 - vc) * 1000.0 / (fyv * d), minRatio)
         assertTrue("this wall needs more than the largest bar at the floor provides", required > 2.68)
 
@@ -94,7 +108,10 @@ class ShearWallSpacingFloorTest {
 
     @Test
     fun sbc_noDiameterMeetsTheMinimum_largestBarAtTheFloorIsReported() {
-        val (vc, vs) = SBCShearWall().calculateShearStrength(input(3000.0))
+        val sbcShear = SBCShearWall().calculateShearStrength(input(3000.0))
+            ?: fail("SBC 304 11.5.4.6 row (a) is printed for a wall, so the value must be present")
+        val vc = sbcShear.first
+        val vs = sbcShear.second
         val required = maxOf((3000.0 - 0.75 * vc) * 1000.0 / (0.75 * fyv * d), minRatio)
         assertTrue("this wall needs more than the largest bar at the floor provides", required > 2.68)
 

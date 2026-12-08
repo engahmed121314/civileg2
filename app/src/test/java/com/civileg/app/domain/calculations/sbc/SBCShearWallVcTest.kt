@@ -3,6 +3,7 @@ package com.civileg.app.domain.calculations.sbc
 import com.civileg.app.domain.ShearWallInput
 import com.civileg.app.domain.WallType
 import org.junit.Assert.assertEquals
+import org.junit.Assert.fail
 import org.junit.Test
 import kotlin.math.sqrt
 
@@ -45,8 +46,9 @@ class SBCShearWallVcTest {
 
     @Test
     fun concreteShearWithoutAxialFollowsTable11546RowA() {
-        val (vc, _) = wall.calculateShearStrength(input(0.0, 100.0))
-        assertEquals(408.00, vc, 0.1)
+        val shear = wall.calculateShearStrength(input(0.0, 100.0))
+            ?: fail("SBC 304 11.5.4.6 row (a) is printed for a wall, so the value must be present")
+        assertEquals(408.00, shear.first, 0.1)
     }
 
     @Test
@@ -54,13 +56,15 @@ class SBCShearWallVcTest {
         // Same value as Nu = 0: row (a) is 0.17*lambda*sqrt(f'c)*h*d and 11.5.4.5 caps Vc there.
         // The 476.00 kN this method returned before came from the chapter-22 member boost
         // 1 + Nu/(14*Ag), which SBC does not print for a wall.
-        val (vc, _) = wall.calculateShearStrength(input(1400.0, 100.0))
-        assertEquals(408.00, vc, 0.1)
+        val shear = wall.calculateShearStrength(input(1400.0, 100.0))
+            ?: fail("SBC 304 11.5.4.6 row (a) is printed for a wall, so the value must be present")
+        assertEquals(408.00, shear.first, 0.1)
     }
 
     @Test
     fun steelShearUsesFyvWithoutGammaS() {
-        val (_, vs) = wall.calculateShearStrength(input(0.0, 100.0))
-        assertEquals(480.0, vs, 5.0)
+        val shear = wall.calculateShearStrength(input(0.0, 100.0))
+            ?: fail("SBC 304 11.5.4.6 row (a) is printed for a wall, so the value must be present")
+        assertEquals(480.0, shear.second, 5.0)
     }
 }

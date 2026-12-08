@@ -170,16 +170,23 @@ class ECPShearWallTest {
     // ═══════════════════════════════════════════════════════════════
 
     @Test
-    fun `calculateShearStrength_returnsPositiveValues`() {
-        val (Vc, Vs) = wall.calculateShearStrength(defaultInput())
-        assertTrue("Vc >= 0", Vc >= 0)
-        assertTrue("Vs >= 0", Vs >= 0)
+    fun `calculateShearStrength_ordinaryWallReturnsNull`() {
+        // ECP 203-2025 prints no in-plane shear strength for an ordinary wall: the chapter 4 rule is a
+        // member rule with stirrups, and its applicability to a wall is unverified. The helper returns
+        // null rather than that number, so no caller can report it as a capacity.
+        assertNull(
+            "an ordinary wall has no sourced ECP wall-shear value",
+            wall.calculateShearStrength(defaultInput())
+        )
     }
 
     @Test
-    fun `calculateShearStrength_thickerWall_higherShearCapacity`() {
-        val thin = wall.calculateShearStrength(defaultInput(wallThickness = 200.0))
-        val thick = wall.calculateShearStrength(defaultInput(wallThickness = 400.0))
+    fun `calculateShearStrength_thickerDuctileWall_higherShearCapacity`() {
+        // A ductile wall carries the sourced 6-8-3-5 value; an ordinary wall returns null, above.
+        val thin = wall.calculateShearStrength(defaultInput(wallType = WallType.SPECIAL, wallThickness = 200.0))
+            ?: fail("a ductile wall has a sourced 6-8-3-5 value")
+        val thick = wall.calculateShearStrength(defaultInput(wallType = WallType.SPECIAL, wallThickness = 400.0))
+            ?: fail("a ductile wall has a sourced 6-8-3-5 value")
         val thinTotal = thin.first + thin.second
         val thickTotal = thick.first + thick.second
         assertTrue("Thicker wall should have higher shear capacity", thickTotal > thinTotal)
