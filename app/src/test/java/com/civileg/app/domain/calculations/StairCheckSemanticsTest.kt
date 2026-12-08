@@ -21,7 +21,7 @@ import com.civileg.app.domain.calculations.base.flexureCardState
 
 /**
  * An unverified table applicability or unverified restraint must never read as a pass, and a row that is not a code
- * strength check (practical minimum, model flag, IBC geometry) must never count as code-passed.
+ * strength check (practical minimum, model flag, the app's geometry limits) must never count as code-passed.
  */
 class StairCheckSemanticsTest {
 

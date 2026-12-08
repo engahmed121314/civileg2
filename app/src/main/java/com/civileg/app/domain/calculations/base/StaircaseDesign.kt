@@ -130,7 +130,7 @@ fun flexureCardState(ratio: Double?, acceptanceComplete: Boolean): FlexureCardSt
 
 enum class StairCheckKind(val prefix: String) {
     CODE(""),
-    /** Geometric limits (IBC 1011.5, comfort rule) taken from documents other than the design code of the lane. */
+    /** Geometric limits: the riser and going limits and the 2R + G comfort rule. App practice defaults, not clauses of the design code of the lane. */
     GEOMETRY("Geometry limit: "),
     /** Practical minimums, model availability flags and slab analogies: not code strength checks. */
     ASSUMPTION("Assumption/model flag: ");

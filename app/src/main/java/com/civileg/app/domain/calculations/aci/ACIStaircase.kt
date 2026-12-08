@@ -13,8 +13,6 @@ import com.civileg.app.domain.entities.CheckDirection
  * - ACI 318 Chapter 9 (Flexure - One-way slabs)
  * - ACI 318 Chapter 22 (Shear)
  * - ACI 318 Table 24.4.3.2 (Shrinkage and temperature reinforcement)
- * - IBC Section 1011 (Geometric requirements)
- * - ASCE 7 (Stair loads: Live 4.8 kN/m² = 100 psf)
  *
  * Differences from ECP:
  * - conversion fcu → f'c = 0.8 × fcu
@@ -97,7 +95,7 @@ class ACIStaircase : StaircaseDesign {
                 riserMm = input.totalRise * 1000.0 / numRisers
             }
         } else {
-            // حساب تلقائي - أوجد أفضل تقسيم (IBC: 2R+G ≈ 610)
+            // حساب تلقائي - أوجد أفضل تقسيم (2R+G ≈ 610)
             var bestRiser = 178.0
             var bestDiff = Double.MAX_VALUE
             var found = false
@@ -412,7 +410,7 @@ class ACIStaircase : StaircaseDesign {
             }
         ))
 
-        // ========== 8. فحوصات هندسية (IBC) ==========
+        // ========== 8. فحوصات هندسية ==========
         safetyChecks.add(StairSafetyCheck(
             name = "2R + G (Comfort)",
             value = 2 * riserMm + goingMm, limit = COMFORT_2R_PLUS_G_MAX, unit = "mm",
@@ -440,7 +438,6 @@ class ACIStaircase : StaircaseDesign {
         codeNotes.add("ACI 318: Chapter 9 (Flexure - one-way slab)")
         codeNotes.add("ACI 318: Chapter 22 (Shear)")
         codeNotes.add("ACI 318M-14 Table 7.3.1.1 deflection is deemed-to-satisfy only when no partitions or other construction likely to be damaged by deflection is supported; no computed deflection is reported")
-        codeNotes.add("IBC Section 1011 (Stair geometry requirements)")
         codeNotes.add("f'c = 0.8 × fcu (cube to cylinder conversion)")
         codeNotes.add("φ = $PHI_FLEXURE flexure, φ = $PHI_SHEAR shear")
 
