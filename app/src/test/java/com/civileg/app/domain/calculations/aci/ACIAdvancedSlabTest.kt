@@ -162,4 +162,22 @@ class ACIAdvancedSlabTest {
         ).shearCheck
         assertTrue("a 6000 m span cannot pass", !c.isSafe)
     }
+
+    /**
+     * The Hordi branch divided the span by a thousand before using it, so the rib moment and the rib shear were
+     * computed on 0.006 m instead of 6.0 m - a million times low on the moment, since it carries the span squared.
+     *
+     * Hand: wu = 12.6 kN/m2, rib spacing 0.5 m, so w = 6.3 kN/m per rib, Mu = w L^2 / 10 = 22.68 kN.m per rib and
+     * Vu = w L / 2 = 18.9 kN per rib. Executed after the fix the section needs As = 252.6 mm2 per rib.
+     */
+    @Test
+    fun aHordiRibIsDesignedOnTheSpanInMetres() {
+        val hordi = SlabType.Hordi(
+            totalThickness = 300.0, ribWidth = 120.0, ribSpacing = 500.0,
+            blockWidth = 400.0, blockHeight = 200.0, span = 6.0, supportConditions = supportConditions
+        )
+        val f = engine.designSlab(hordi, 30.0, 400.0, 6.0, 3.0, null, LoadCombination.DEAD_LIVE).flexureResult
+        assertEquals("steel per rib for a 6 m span on a 300 mm ribbed slab", 252.6, f.requiredReinforcement, 1.0)
+        assertTrue("and the section must not be designed as a 6 mm span", f.utilizationRatio < 1.0)
+    }
 }
