@@ -34,7 +34,7 @@ import com.civileg.app.domain.entities.CheckDirection
 class ECPShearWall : ShearWallDesign {
 
     companion object {
-        // Material safety factors — ECP 203 §2-3-1
+        // Material safety factors — ECP 203 §3-2-1-2
         private const val GAMMA_C = 1.5        // concrete
         private const val GAMMA_S = 1.15       // steel
 
