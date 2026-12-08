@@ -52,7 +52,9 @@ object SpliceCondition {
         val tieBarMm: Double? = null,
         val tieSpacingMm: Double? = null,
         val firstDirection: Direction? = null,
-        val secondDirection: Direction? = null
+        val secondDirection: Direction? = null,
+        /** The spiral of a spiral column, for 25.7.3. Null means it was not entered. */
+        val spiral: SpiralConfinement.Inputs? = null
     )
 
     /** The class the table gives, and the numbers that decided it. */
@@ -99,11 +101,16 @@ object SpliceCondition {
      */
     fun columnReduction(inputs: Inputs): ColumnReduction {
         if (inputs.sectionForm == SectionForm.SPIRAL) {
-            return ColumnReduction(
+            val spiral = inputs.spiral ?: return ColumnReduction(
                 1.0, false,
                 "no 10.7.5.2.1(b) reduction taken: the 0.75 belongs to a spiral column whose spirals satisfy " +
-                    "25.7.3 throughout the lap length, and the spiral is not checked here"
+                    "25.7.3 throughout the lap length, and the spiral is not entered"
             )
+            val check = SpiralConfinement.check(spiral)
+            return if (check.meets)
+                ColumnReduction(SPIRAL_FACTOR, true, "0.75 taken, 10.7.5.2.1(b): the spirals satisfy 25.7.3 - ${check.basis}")
+            else
+                ColumnReduction(1.0, false, "no 0.75 reduction taken: 10.7.5.2.1(b) needs the spirals to satisfy 25.7.3, and ${check.basis}")
         }
         val tieBar = inputs.tieBarMm
         val spacing = inputs.tieSpacingMm

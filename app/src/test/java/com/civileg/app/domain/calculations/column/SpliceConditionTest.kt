@@ -109,6 +109,33 @@ class SpliceConditionTest {
     }
 
     @Test
+    fun `a spiral that satisfies 25_7_3 takes the 0_75`() {
+        val r = SpliceCondition.columnReduction(
+            SpliceCondition.Inputs(
+                sectionForm = SpliceCondition.SectionForm.SPIRAL,
+                spiral = SpiralConfinement.Inputs(400.0, 350.0, 10.0, 75.0, 420.0, 20.0, 30.0)
+            )
+        )
+        assertEquals(SpliceCondition.SPIRAL_FACTOR, r.factor, 1e-9)
+        assertTrue(r.taken)
+        assertTrue(r.basis.contains("satisfy 25.7.3"))
+    }
+
+    @Test
+    fun `a spiral that misses a clause leaves the lap at full length, with the numbers`() {
+        val r = SpliceCondition.columnReduction(
+            SpliceCondition.Inputs(
+                sectionForm = SpliceCondition.SectionForm.SPIRAL,
+                // Clear spacing 90 mm, above the 3 in of 25.7.3.1(b).
+                spiral = SpiralConfinement.Inputs(400.0, 350.0, 10.0, 100.0, 420.0, 20.0, 30.0)
+            )
+        )
+        assertEquals(1.0, r.factor, 1e-9)
+        assertFalse(r.taken)
+        assertTrue(r.basis.contains("76.2"))
+    }
+
+    @Test
     fun `no condition can lengthen the lap`() {
         assertTrue(SpliceCondition.TIED_FACTOR < 1.0)
         assertTrue(SpliceCondition.SPIRAL_FACTOR < 1.0)

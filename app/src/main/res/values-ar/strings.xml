@@ -1353,6 +1353,12 @@
     <string name="rebar_dir_h">بعد القطاع h (مم)</string>
     <string name="rebar_dir_first">الاتجاه الأول (الكانات عبره)</string>
     <string name="rebar_dir_second">الاتجاه الثاني</string>
+    <string name="rebar_spiral_gross">القطر الكلي (مم)</string>
+    <string name="rebar_spiral_core">قطر القلب (مم)</string>
+    <string name="rebar_spiral_bar">قطر سيخ الحلزون (مم)</string>
+    <string name="rebar_spiral_pitch">خطوة الحلزون (مم)</string>
+    <string name="rebar_spiral_fyt">إجهاد خضوع الحلزون fyt (MPa)</string>
+    <string name="rebar_spiral_agg">أقصى مقاس ركام (مم)</string>
     <string name="rebar_dir_legs">عدد أرجل الكانة عبر h</string>
     <string name="rebar_schedule_title_format">جدول تسليح %1$s</string>
     <string name="rebar_total_kg_format">الإجمالي: %1$.1f كجم</string>

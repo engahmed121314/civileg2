@@ -429,7 +429,10 @@ object RebarCalculator {
                     tiedColumn = conditions.sectionForm == SpliceCondition.SectionForm.TIED,
                     tieAreaMeetsReduction = columnReduction.taken,
                     specialMomentFrame = false,
-                    spiralMeets2573 = false,
+                    // The 0.75 of 10.7.5.2.1(b) is taken only where SpiralConfinement found all three
+                    // clauses of 25.7.3 met, which is what columnReduction.taken means for a spiral column.
+                    spiralMeets2573 = conditions.sectionForm == SpliceCondition.SectionForm.SPIRAL &&
+                        columnReduction.taken,
                     conditionBasis = columnReduction.basis,
                     ldBasis = "the development length of the same bar"
                 )

@@ -37,6 +37,7 @@ import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
 import com.civileg.app.domain.calculations.column.SpliceCondition
+import com.civileg.app.domain.calculations.column.SpiralConfinement
 import com.civileg.app.utils.RebarCalculator
 import com.civileg.app.utils.RebarCalculator.STANDARD_DIAMETERS
 import com.civileg.app.utils.RebarCalculator.DesignCode
@@ -404,10 +405,34 @@ private fun LapSpliceTab(viewModel: RebarToolViewModel) {
     var legsFirst by remember { mutableStateOf("") }
     var hSecond by remember { mutableStateOf("") }
     var legsSecond by remember { mutableStateOf("") }
+    var spiralGross by remember { mutableStateOf("") }
+    var spiralCore by remember { mutableStateOf("") }
+    var spiralBarDia by remember { mutableStateOf("") }
+    var spiralPitch by remember { mutableStateOf("") }
+    var spiralFyt by remember { mutableStateOf("") }
+    var spiralAgg by remember { mutableStateOf("") }
     val result by viewModel.lapResult.collectAsState()
 
     // A direction is read only when both numbers are there and positive. A blank or zero field is not an
     // entered condition, and the clause's check then stays untaken, which is the longer length.
+    fun spiralOf(strength: Double, designCode: String): SpiralConfinement.Inputs? {
+        val gross = spiralGross.toDoubleOrNull() ?: return null
+        val core = spiralCore.toDoubleOrNull() ?: return null
+        val bar = spiralBarDia.toDoubleOrNull() ?: return null
+        val pitch = spiralPitch.toDoubleOrNull() ?: return null
+        val fyt = spiralFyt.toDoubleOrNull() ?: return null
+        val aggregate = spiralAgg.toDoubleOrNull() ?: return null
+        if (gross <= 0.0 || core <= 0.0 || gross <= core || bar <= 0.0 || pitch <= 0.0 || fyt <= 0.0 ||
+            aggregate <= 0.0
+        ) return null
+        // 25.7.3 is the SBC and ACI rule; on ECP the compression lap is refused before a factor applies.
+        val fcPrime = if (designCode == "ECP 203") 0.8 * strength else strength
+        return SpiralConfinement.Inputs(
+            grossDiameterMm = gross, coreDiameterMm = core, spiralBarMm = bar, pitchMm = pitch,
+            fytMpa = fyt, maxAggregateMm = aggregate, fcPrimeMpa = fcPrime
+        )
+    }
+
     fun directionOf(h: String, legs: String): SpliceCondition.Direction? {
         val hMm = h.toDoubleOrNull() ?: return null
         val count = legs.toIntOrNull() ?: return null
@@ -497,6 +522,16 @@ private fun LapSpliceTab(viewModel: RebarToolViewModel) {
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                             InputField(stringResource(R.string.rebar_dir_h), hSecond, { hSecond = it })
                             InputField(stringResource(R.string.rebar_dir_legs), legsSecond, { legsSecond = it })
+                        } else {
+                            // 25.7.3 in full: the ratio needs Ag and Ach, the clear spacing needs the
+                            // aggregate size, and the spiral bar has its own floor. The 0.75 is taken only
+                            // when all three clauses pass, and the row prints the numbers either way.
+                            InputField(stringResource(R.string.rebar_spiral_gross), spiralGross, { spiralGross = it })
+                            InputField(stringResource(R.string.rebar_spiral_core), spiralCore, { spiralCore = it })
+                            InputField(stringResource(R.string.rebar_spiral_bar), spiralBarDia, { spiralBarDia = it })
+                            InputField(stringResource(R.string.rebar_spiral_pitch), spiralPitch, { spiralPitch = it })
+                            InputField(stringResource(R.string.rebar_spiral_fyt), spiralFyt, { spiralFyt = it })
+                            InputField(stringResource(R.string.rebar_spiral_agg), spiralAgg, { spiralAgg = it })
                         }
                     }
                 }
@@ -530,7 +565,8 @@ private fun LapSpliceTab(viewModel: RebarToolViewModel) {
                             tieBarMm = tieBar.toDoubleOrNull(),
                             tieSpacingMm = tieSpacing.toDoubleOrNull(),
                             firstDirection = directionOf(hFirst, legsFirst),
-                            secondDirection = directionOf(hSecond, legsSecond)
+                            secondDirection = directionOf(hSecond, legsSecond),
+                            spiral = if (sectionForm == "Spiral") spiralOf(f2, code) else null
                         ) else SpliceCondition.Inputs()
                         viewModel.calculateLapSplice(d, f1, f2, lt, c, isTopBar, conditions)
                     },
