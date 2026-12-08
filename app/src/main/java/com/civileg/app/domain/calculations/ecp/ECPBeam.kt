@@ -367,18 +367,24 @@ class ECPBeam : BeamDesign {
         fy: Double,
         fcu: Double,
         barLocation: BarLocation,
-        coating: CoatingType
+        coating: CoatingType,
+        barSurface: com.civileg.app.domain.calculations.beam.RcDevelopmentLength.BarSurface
     ): Double {
         InputGuard.positive("barDiameter", barDiameter)
         InputGuard.positive("fy", fy)
         InputGuard.positive("fcu", fcu)
 
         // ECP 203-2025 البند ٤-٢-٥-٤-١ والمعادلتان (٤-٦٦) و(٤-٦٧) والجداول ٤-٧ و٤-٨ و٤-٩ (مطبوع ٤-٥٠ إلى ٤-٥٣):
-        // one ECP Ld formula for the whole app, RcDevelopmentLength.ecpTension (fbu = 0.30*sqrt(fcu/1.5), beta 0.75 deformed,
-        // eta 1.3 for top bars, minimum max(40 phi, 300 mm)). The former 0.6*sqrt(fcu) expression had no clause.
+        // one ECP Ld formula for the whole app, RcDevelopmentLength.ecpTension (fbu = 0.30*sqrt(fcu/1.5), eta 1.3 for top
+        // bars, beta and the minimum from the bar surface: Table 4-8 printed 4-53 and item (ج) printed 4-51, so a
+        // deformed bar takes 0.75 and max(40 phi, 300 mm) and a plain bar 1.00 and max(35 phi, 400 mm) with a hook).
+        // The former 0.6*sqrt(fcu) expression had no clause.
         // Hand calc fcu 25, fy 360, db 16, bottom: fbu = 0.30*sqrt(16.667) = 1.2247; Ld = 0.75*(360/1.15)/(4*1.2247)*16 = 766.8 mm; min 640/300; rounded up to 50 = 800 mm.
         var Ld = com.civileg.app.domain.calculations.beam.RcDevelopmentLength.ecpTension(
-            fcu, fy, barDiameter, topBarWithMoreThan300mmBelow = (barLocation == BarLocation.TOP)
+            fcu, fy, barDiameter,
+            topBarWithMoreThan300mmBelow = (barLocation == BarLocation.TOP),
+            endShape = com.civileg.app.domain.calculations.beam.RcDevelopmentLength.tensionEndShapeFor(barSurface),
+            barSurface = barSurface
         ).length
         // Epoxy factor 1.2 is the app's earlier value; no clause for it was located in the supplied scan.
         if (coating == CoatingType.EPOXY_COATED) Ld *= 1.2

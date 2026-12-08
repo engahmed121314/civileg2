@@ -1583,7 +1583,10 @@ class SBCAdvancedBeam {
             fy = fy,
             fcu = fcPrime / 0.8,  // نمرر fcu لأن SBCBeam يحول داخلياً: fc = 0.8×fcu
             barLocation = BarLocation.BOTTOM,
-            coating = CoatingType.UNCOATED
+            coating = CoatingType.UNCOATED,
+            // SBC 304-CR-18 25.4.2 and ACI 318M-14 25.4.2 are written for deformed bars; the surface is an ECP
+            // notion here and the value is passed explicitly because the concrete type carries no default.
+            barSurface = com.civileg.app.domain.calculations.beam.RcDevelopmentLength.BarSurface.DEFORMED
         )
 
         val ldTop = baseBeam.calculateDevelopmentLength(
@@ -1591,7 +1594,10 @@ class SBCAdvancedBeam {
             fy = fy,
             fcu = fcPrime / 0.8,  // SBCBeam يحول داخلياً — لا يفوض لـ ACIBeam
             barLocation = BarLocation.TOP,
-            coating = CoatingType.UNCOATED
+            coating = CoatingType.UNCOATED,
+            // SBC 304-CR-18 25.4.2 and ACI 318M-14 25.4.2 are written for deformed bars; the surface is an ECP
+            // notion here and the value is passed explicitly because the concrete type carries no default.
+            barSurface = com.civileg.app.domain.calculations.beam.RcDevelopmentLength.BarSurface.DEFORMED
         )
 
         // طول التثبيت للأسياك المجلفنة (SBC 304 §12)

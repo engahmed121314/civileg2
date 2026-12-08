@@ -6,6 +6,7 @@ import kotlin.math.sqrt
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
+import com.civileg.app.domain.calculations.beam.RcDevelopmentLength.BarSurface
 
 /**
  * Comprehensive unit tests for SBCBeam — SBC 304-2018 beam design engine.
@@ -349,7 +350,8 @@ class SBCBeamTest {
     fun `development length - typical inputs produce valid result`() {
         val ld = engine.calculateDevelopmentLength(
             barDiameter = 20.0, fy = TYPICAL_FY, fcu = TYPICAL_FCU,
-            barLocation = BarLocation.BOTTOM, coating = CoatingType.UNCOATED
+            barLocation = BarLocation.BOTTOM, coating = CoatingType.UNCOATED,
+            barSurface = BarSurface.DEFORMED
         )
         assertTrue("Development length should be positive", ld > 0)
         assertTrue("Should be at least 300mm per SBC 304 §12.2.1", ld >= 300.0)
@@ -359,11 +361,13 @@ class SBCBeamTest {
     fun `development length - top bars are longer than bottom bars`() {
         val ldBottom = engine.calculateDevelopmentLength(
             barDiameter = 20.0, fy = TYPICAL_FY, fcu = TYPICAL_FCU,
-            barLocation = BarLocation.BOTTOM, coating = CoatingType.UNCOATED
+            barLocation = BarLocation.BOTTOM, coating = CoatingType.UNCOATED,
+            barSurface = BarSurface.DEFORMED
         )
         val ldTop = engine.calculateDevelopmentLength(
             barDiameter = 20.0, fy = TYPICAL_FY, fcu = TYPICAL_FCU,
-            barLocation = BarLocation.TOP, coating = CoatingType.UNCOATED
+            barLocation = BarLocation.TOP, coating = CoatingType.UNCOATED,
+            barSurface = BarSurface.DEFORMED
         )
         assertTrue("Top bar Ld should be >= bottom bar Ld", ldTop >= ldBottom)
     }
@@ -372,11 +376,13 @@ class SBCBeamTest {
     fun `development length - epoxy coated bars have longer Ld`() {
         val ldUncoated = engine.calculateDevelopmentLength(
             barDiameter = 20.0, fy = TYPICAL_FY, fcu = TYPICAL_FCU,
-            barLocation = BarLocation.BOTTOM, coating = CoatingType.UNCOATED
+            barLocation = BarLocation.BOTTOM, coating = CoatingType.UNCOATED,
+            barSurface = BarSurface.DEFORMED
         )
         val ldEpoxy = engine.calculateDevelopmentLength(
             barDiameter = 20.0, fy = TYPICAL_FY, fcu = TYPICAL_FCU,
-            barLocation = BarLocation.BOTTOM, coating = CoatingType.EPOXY_COATED
+            barLocation = BarLocation.BOTTOM, coating = CoatingType.EPOXY_COATED,
+            barSurface = BarSurface.DEFORMED
         )
         assertTrue("Epoxy coated bars should have longer Ld", ldEpoxy >= ldUncoated)
     }
@@ -385,11 +391,13 @@ class SBCBeamTest {
     fun `development length - larger bar diameter increases Ld`() {
         val ld16 = engine.calculateDevelopmentLength(
             barDiameter = 16.0, fy = TYPICAL_FY, fcu = TYPICAL_FCU,
-            barLocation = BarLocation.BOTTOM, coating = CoatingType.UNCOATED
+            barLocation = BarLocation.BOTTOM, coating = CoatingType.UNCOATED,
+            barSurface = BarSurface.DEFORMED
         )
         val ld25 = engine.calculateDevelopmentLength(
             barDiameter = 25.0, fy = TYPICAL_FY, fcu = TYPICAL_FCU,
-            barLocation = BarLocation.BOTTOM, coating = CoatingType.UNCOATED
+            barLocation = BarLocation.BOTTOM, coating = CoatingType.UNCOATED,
+            barSurface = BarSurface.DEFORMED
         )
         assertTrue("Larger bar should have longer Ld", ld25 > ld16)
     }
@@ -531,7 +539,8 @@ class SBCBeamTest {
     fun `development length - zero barDiameter throws`() {
         engine.calculateDevelopmentLength(
             barDiameter = 0.0, fy = TYPICAL_FY, fcu = TYPICAL_FCU,
-            barLocation = BarLocation.BOTTOM, coating = CoatingType.UNCOATED
+            barLocation = BarLocation.BOTTOM, coating = CoatingType.UNCOATED,
+            barSurface = BarSurface.DEFORMED
         )
     }
 
@@ -539,7 +548,8 @@ class SBCBeamTest {
     fun `development length - zero fcu throws`() {
         engine.calculateDevelopmentLength(
             barDiameter = 20.0, fy = TYPICAL_FY, fcu = 0.0,
-            barLocation = BarLocation.BOTTOM, coating = CoatingType.UNCOATED
+            barLocation = BarLocation.BOTTOM, coating = CoatingType.UNCOATED,
+            barSurface = BarSurface.DEFORMED
         )
     }
 
@@ -646,7 +656,7 @@ class SBCBeamTest {
 class SBCBeamDevelopmentLengthTableTest {
     private val engine = SBCBeam()
     private fun ld(db: Double, loc: BarLocation, coat: CoatingType) =
-        engine.calculateDevelopmentLength(db, 420.0, 25.0, loc, coat)
+        engine.calculateDevelopmentLength(db, 420.0, 25.0, loc, coat, BarSurface.DEFORMED)
 
     @Test fun `Dia 20 uses the 1_4 divisor`() {
         // Table 25.4.2.2, Dia 20, Other cases: 420 / (1.4 x 4.47214) x 20 = 1341.6 -> 1350 (the old first-row test value was 420 / (2.1 x 4.47214) x 20 = 894.4 -> 900)

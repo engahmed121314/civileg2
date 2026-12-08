@@ -10,6 +10,7 @@ import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
+import com.civileg.app.domain.calculations.beam.RcDevelopmentLength.BarSurface
 
 /**
  * Pins the direction of the ACI/SBC development-length change: the psi_s factor was removed and the "other cases" k
@@ -40,8 +41,8 @@ class BeamAciSbcLdNotShorterTest {
                         for (epoxy in listOf(false, true)) {
                             val loc = if (top) BarLocation.TOP else BarLocation.BOTTOM
                             val coat = if (epoxy) CoatingType.EPOXY_COATED else CoatingType.UNCOATED
-                            val a = aci.calculateDevelopmentLength(db, fy, fcu, loc, coat)
-                            val s = sbc.calculateDevelopmentLength(db, fy, fcu, loc, coat)
+                            val a = aci.calculateDevelopmentLength(db, fy, fcu, loc, coat, BarSurface.DEFORMED)
+                            val s = sbc.calculateDevelopmentLength(db, fy, fcu, loc, coat, BarSurface.DEFORMED)
                             assertTrue("ACI db=$db fy=$fy fcu=$fcu: $a < ${aciOld(db, fy, fcu, top, epoxy)}", a >= aciOld(db, fy, fcu, top, epoxy))
                             assertTrue("SBC db=$db fy=$fy fcu=$fcu: $s < ${sbcOld(db, fy, fcu, top, epoxy)}", s >= sbcOld(db, fy, fcu, top, epoxy))
                         }
@@ -50,7 +51,7 @@ class BeamAciSbcLdNotShorterTest {
     @Test
     fun handCalc_db16_fy420_fcu30_bottom() {
         // f'c = 0.8*30 = 24, sqrt = 4.899. Other cases small bar k = 1.4: 420/(1.4*4.899)*16 = 979.8 mm -> 1000 (round up to 25).
-        assertEquals(1000.0, ACIBeam().calculateDevelopmentLength(16.0, 420.0, 30.0, BarLocation.BOTTOM, CoatingType.UNCOATED), 1e-9)
-        assertEquals(1000.0, SBCBeam().calculateDevelopmentLength(16.0, 420.0, 30.0, BarLocation.BOTTOM, CoatingType.UNCOATED), 1e-9)
+        assertEquals(1000.0, ACIBeam().calculateDevelopmentLength(16.0, 420.0, 30.0, BarLocation.BOTTOM, CoatingType.UNCOATED, BarSurface.DEFORMED), 1e-9)
+        assertEquals(1000.0, SBCBeam().calculateDevelopmentLength(16.0, 420.0, 30.0, BarLocation.BOTTOM, CoatingType.UNCOATED, BarSurface.DEFORMED), 1e-9)
     }
 }

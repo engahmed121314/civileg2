@@ -130,6 +130,8 @@ fun BeamScreen(
     var barDiameter by remember { mutableStateOf("16") }
     var selectedSupport by remember { mutableStateOf(CalculatorEngine.SupportType.HINGED_HINGED) }
     var expandedSupport by remember { mutableStateOf(false) }
+    var barSurface by remember { mutableStateOf(com.civileg.app.domain.calculations.beam.RcDevelopmentLength.BarSurface.DEFORMED) }
+    var expandedBarSurface by remember { mutableStateOf(false) }
     var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
     var calculatedDiagramInputs by remember { mutableStateOf<BeamDiagramInputSnapshot?>(null) }
 
@@ -233,6 +235,43 @@ fun BeamScreen(
                 ValidatedNumberField(form, "barDiameter", barDiameter, stringResource(R.string.column_bar_diameter_label), { barDiameter = it; touch("barDiameter") }, Modifier.fillMaxWidth())
             }
 
+            if (selectedCode == com.civileg.app.domain.entities.DesignCode.ECP) {
+                item {
+                    ExposedDropdownMenuBox(
+                        expanded = expandedBarSurface,
+                        onExpandedChange = { expandedBarSurface = !expandedBarSurface },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        OutlinedTextField(
+                            value = if (barSurface == com.civileg.app.domain.calculations.beam.RcDevelopmentLength.BarSurface.PLAIN)
+                                stringResource(R.string.beam_bar_surface_plain)
+                            else stringResource(R.string.beam_bar_surface_deformed),
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { AppText(stringResource(R.string.beam_bar_surface)) },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedBarSurface) },
+                            modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable, true).fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp)
+                        )
+                        ExposedDropdownMenu(expanded = expandedBarSurface, onDismissRequest = { expandedBarSurface = false }) {
+                            listOf(
+                                com.civileg.app.domain.calculations.beam.RcDevelopmentLength.BarSurface.DEFORMED to stringResource(R.string.beam_bar_surface_deformed),
+                                com.civileg.app.domain.calculations.beam.RcDevelopmentLength.BarSurface.PLAIN to stringResource(R.string.beam_bar_surface_plain)
+                            ).forEach { (surface, label) ->
+                                DropdownMenuItem(
+                                    text = { AppText(label) },
+                                    onClick = {
+                                        barSurface = surface
+                                        touch("barSurface")
+                                        expandedBarSurface = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             item { FormErrorSummary(form) }
             item {
                 AppButton(
@@ -271,7 +310,8 @@ fun BeamScreen(
                             checked.value("fy"),
                             checked.value("barDiameter").toInt(),
                             selectedCode,
-                            selectedSupport
+                            selectedSupport,
+                            barSurface
                         )
                     },
                     modifier = Modifier.fillMaxWidth(),

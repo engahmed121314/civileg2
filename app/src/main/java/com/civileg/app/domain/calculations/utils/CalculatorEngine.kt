@@ -2013,7 +2013,11 @@ class CalculatorEngine @Inject constructor(
         // The combination the beam is designed for. It defaults to gravity because every existing caller
         // designs gravity, and it is threaded to the engine instead of being assumed inside it: a seismic
         // combination reaches the 18.6.4.4 hoop requirements, and the result says which one was applied.
-        loadCombination: LoadCombination = LoadCombination.DEAD_LIVE
+        loadCombination: LoadCombination = LoadCombination.DEAD_LIVE,
+        // The bar surface the development length is computed for, ECP only (Table 4-8, printed 4-53).
+        // It reaches the bent-bar anchorage here and the drawing through the view model's one field, so the
+        // two cannot end up on different surfaces for one design.
+        barSurface: com.civileg.app.domain.calculations.beam.RcDevelopmentLength.BarSurface = com.civileg.app.domain.calculations.beam.RcDevelopmentLength.BarSurface.DEFORMED
     ): BeamResult {
         InputGuard.positive("width", width)
         InputGuard.positive("height", height)
@@ -2184,7 +2188,7 @@ class CalculatorEngine @Inject constructor(
                         diagram = com.civileg.app.domain.calculations.beam.BeamBentUpBars.MomentDiagram(
                             momentAtSupportKnM = -topMoment, shearAtSupportKn = vu, ends = ends
                         ),
-                        developmentLengthMm = beamEngine.calculateDevelopmentLength(dBottom, fy, fcu, BarLocation.TOP, CoatingType.UNCOATED),
+                        developmentLengthMm = beamEngine.calculateDevelopmentLength(dBottom, fy, fcu, BarLocation.TOP, CoatingType.UNCOATED, barSurface),
                         // The demand this section has to answer and the shear the concrete carries, as this engine
                         // computed them: the bars are placed for the web shear Vu - Vc and nothing else.
                         vuKn = vu, vcKn = vcWithLinks
