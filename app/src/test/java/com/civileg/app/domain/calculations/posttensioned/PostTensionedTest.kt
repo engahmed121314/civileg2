@@ -143,7 +143,9 @@ class PostTensionedTest {
         // e≈240.5 mm adopted by the solver, jacking = min(0.75x1860, 0.90x1610) = 1395 MPa):
         // friction 46.96 + anchorage 117.00 (195000x6/10000) + elastic 34.50
         // (n x fcgp, n = 195000/(4400√40)) + creep 2x34.50 + shrinkage 0.0003x195000 = 58.5
-        // + relaxation 2.5% x (fpi − elastic) = 29.91 → total ≈ 355.9 MPa = 25.5%.
+        // + relaxation 2.5% x (fpi − friction − anchorage − elastic) = 2.5% x 1196.54 = 29.91
+        //   (2.5% of fpi − elastic alone is 2.5% x 1360.50 = 34.01, not 29.91)
+        // → total ≈ 355.9 MPa = 25.5%.
         // With the C-10 ECP jacking (0.75 fpu, Table 5-2 printed p.5-7) ~25.5% is the
         // normal value; the old <25% bound assumed 0.80 fpu.
         assertEquals(25.5, losses.totalPercent, 1.5)
