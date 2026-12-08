@@ -11,51 +11,75 @@ package com.civileg.app.domain.calculations
  */
 object InputGuard {
 
+    /**
+     * A value as a message may show it. An empty or non-numeric field parses to NaN and an overflowed value is
+     * infinite; neither is something an engineer can act on, and "got NaN" tells him nothing about what to type.
+     * A message names the field and says what it needs, and never prints NaN, Infinity or a type name.
+     */
+    private fun shown(value: Double): String = when {
+        value.isNaN() -> "nothing"
+        value.isInfinite() -> "a value that is not finite"
+        value == value.toLong().toDouble() -> value.toLong().toString()
+        else -> "%.6g".format(java.util.Locale.US, value)
+    }
+
+    private fun shown(value: Float): String = shown(value.toDouble())
+
+    /** The refusal for a value that is present but does not satisfy the predicate. */
+    private fun refused(name: String, value: Double, needs: String, needsAr: String): String = when {
+        value.isNaN() ->
+            "Input '$name' is required: the field is empty or not a number / يجب إدخال '$name': الحقل فارغ أو ليس رقماً"
+        value.isInfinite() ->
+            "Input '$name' must be a finite number / يجب أن يكون '$name' رقماً منتهياً"
+        else ->
+            "Input '$name' must be $needs, got ${shown(value)} / يجب أن يكون '$name' $needsAr، القيمة: ${shown(value)}"
+    }
+
+    /** A computed intermediate that is not a number: the value itself is not printable, so it is not printed. */
+    private fun computedNotFinite(name: String, value: Double): String = if (value.isNaN())
+        "Computed '$name' is not a number / القيمة المحسوبة '$name' ليست رقماً"
+    else
+        "Computed '$name' is not a finite number / القيمة المحسوبة '$name' ليست رقماً منتهياً"
+
     fun positive(name: String, value: Double): Double {
-        require(value.isFinite() && value > 0) {
-            "Input '$name' must be finite and positive, got $value / يجب أن يكون '$name' موجباً ومنتهياً، القيمة: $value"
-        }
+        require(value.isFinite() && value > 0) { refused(name, value, "greater than zero", "أكبر من صفر") }
         return value
     }
 
     fun positive(name: String, value: Int): Int {
         require(value > 0) {
-            "Input '$name' must be positive, got $value / يجب أن يكون '$name' موجباً، القيمة: $value"
+            "Input '$name' must be greater than zero, got $value / يجب أن يكون '$name' أكبر من صفر، القيمة: $value"
         }
         return value
     }
 
     fun positive(name: String, value: Float): Float {
-        require(value.isFinite() && value > 0f) {
-            "Input '$name' must be finite and positive, got $value / يجب أن يكون '$name' موجباً ومنتهياً، القيمة: $value"
-        }
+        require(value.isFinite() && value > 0f) { refused(name, value.toDouble(), "greater than zero", "أكبر من صفر") }
         return value
     }
 
     fun positive(name: String, value: Long): Long {
         require(value > 0L) {
-            "Input '$name' must be positive, got $value / يجب أن يكون '$name' موجباً، القيمة: $value"
+            "Input '$name' must be greater than zero, got $value / يجب أن يكون '$name' أكبر من صفر، القيمة: $value"
         }
         return value
     }
 
     fun nonNegative(name: String, value: Double): Double {
-        require(value.isFinite() && value >= 0) {
-            "Input '$name' must be finite and non-negative, got $value / يجب أن يكون '$name' غير سالب ومنتهياً، القيمة: $value"
-        }
+        require(value.isFinite() && value >= 0) { refused(name, value, "zero or greater", "صفراً أو أكبر") }
         return value
     }
 
     fun nonNegative(name: String, value: Int): Int {
         require(value >= 0) {
-            "Input '$name' must be non-negative, got $value / يجب أن يكون '$name' غير سالب، القيمة: $value"
+            "Input '$name' must be zero or greater, got $value / يجب أن يكون '$name' صفراً أو أكبر، القيمة: $value"
         }
         return value
     }
 
     fun inRange(name: String, value: Double, min: Double, max: Double): Double {
         require(value.isFinite() && value >= min && value <= max) {
-            "Input '$name' must be in [$min, $max], got $value / يجب أن يكون '$name' في المدى [$min, $max]، القيمة: $value"
+            refused(name, value, "in [${shown(min)}, ${shown(max)}]", "في المدى [${shown(min)}, ${shown(max)}]")
         }
         return value
     }
@@ -108,9 +132,7 @@ object InputGuard {
      * Finite check for computed intermediates — fails loud on NaN/Infinity.
      */
     fun finite(name: String, value: Double): Double {
-        require(value.isFinite()) {
-            "Computed '$name' must be finite, got $value / القيمة المحسوبة '$name' غير منتهية: $value"
-        }
+        require(value.isFinite()) { computedNotFinite(name, value) }
         return value
     }
 }
