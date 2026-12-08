@@ -67,7 +67,7 @@ object CodeReference {
 
         // ── P4-4 (§9.38): بنود إضافية لسد فجوات العناصر المتبقية ──
         // توليفات الأحمال
-        const val LOAD_COMBINATION = "ECP 203: Section 2-3-1 (1.4D + 1.6L) (clause not verified)"
+        const val LOAD_COMBINATION = "ECP 203: Clause 3-2-1-1 Eq [3-1] (1.4D + 1.6L)"
 
         // الأغطية الخرسانية
         const val BEAM_COVER = "ECP 203: Section 4-1-4 (Beams ≥ 40mm) (clause not verified)"
