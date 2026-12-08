@@ -78,11 +78,7 @@ fun FootingScreen(
     viewModel: FootingViewModel = hiltViewModel(),
     projectViewModel: ProjectViewModel = hiltViewModel(),
     projectId: Long = -1L,
-    onNavigateBack: () -> Unit = {},
-    onNavigateToStrap: () -> Unit = {},
-    onNavigateToPile: () -> Unit = {},
-    onNavigateToRaft: () -> Unit = {},
-    onNavigateToStrip: () -> Unit = {}
+    onNavigateBack: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val result by viewModel.result.observeAsState()
@@ -115,7 +111,6 @@ fun FootingScreen(
     var designName by remember { mutableStateOf(footingDefaultName) }
 
     var selectedType by remember { mutableStateOf(CalculatorEngine.FootingType.ISOLATED) }
-    var expandedType by remember { mutableStateOf(false) }
     var barDiameter by remember { mutableStateOf("16") }
     var barSpacing by remember { mutableStateOf("150") }
     
@@ -177,6 +172,31 @@ fun FootingScreen(
             )
         }
     ) { padding ->
+        // One page for every footing type. ISOLATED and COMBINED are designed from the form below;
+        // STRAP, STRIP, RAFT and PILE_CAP need inputs that form does not collect, so their own screens'
+        // content is drawn inside this page instead of the page sending the reader to another route.
+        val ownScreenType = selectedType != CalculatorEngine.FootingType.ISOLATED &&
+            selectedType != CalculatorEngine.FootingType.COMBINED
+        if (ownScreenType) {
+            Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+                Box(modifier = Modifier.padding(horizontal = MaterialTheme.dimens.screenHorizontalPadding)) {
+                    FootingTypeSelector(selectedType) { type ->
+                        if (type != selectedType) {
+                            // A result computed for the type being left must not be read against the next one.
+                            viewModel.clearResult()
+                            selectedType = type
+                        }
+                    }
+                }
+                when (selectedType) {
+                    CalculatorEngine.FootingType.STRAP -> StrapFootingScreen(embedded = true)
+                    CalculatorEngine.FootingType.STRIP -> StripFoundationScreen(embedded = true)
+                    CalculatorEngine.FootingType.RAFT -> RaftFoundationScreen(embedded = true)
+                    CalculatorEngine.FootingType.PILE_CAP -> PileFoundationScreen(embedded = true)
+                    else -> Unit
+                }
+            }
+        } else {
         Box(modifier = Modifier.padding(padding)) {
         LazyColumn(
             state = listState,
@@ -189,49 +209,11 @@ fun FootingScreen(
             item { SectionHeader(stringResource(R.string.footing_inputs), R.drawable.ic_footing) }
 
             item {
-                Column {
-                    AppText(stringResource(R.string.footing_type_label), fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 4.dp))
-                    ExposedDropdownMenuBox(
-                        expanded = expandedType,
-                        onExpandedChange = { expandedType = !expandedType }
-                    ) {
-                        OutlinedTextField(
-                            value = selectedType.displayName,
-                            onValueChange = {},
-                            readOnly = true,
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedType) },
-                            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable, true),
-                            shape = RoundedCornerShape(12.dp)
-                        )
-                        ExposedDropdownMenu(
-                            expanded = expandedType,
-                            onDismissRequest = { expandedType = false }
-                        ) {
-                            // Only the types this page can design from its inputs (single or
-                            // two columns). STRAP/STRIP/RAFT/PILE_CAP need inputs this page does
-                            // not collect and have dedicated screens; the engine refuses them.
-                            listOf(
-                                CalculatorEngine.FootingType.ISOLATED,
-                                CalculatorEngine.FootingType.COMBINED
-                            ).forEach { type ->
-                                DropdownMenuItem(
-                                    text = { AppText(type.displayName) },
-                                    onClick = {
-                                        expandedType = false
-                                        when (type) {
-                                            CalculatorEngine.FootingType.STRAP -> onNavigateToStrap()
-                                            CalculatorEngine.FootingType.PILE_CAP -> onNavigateToPile()
-                                            CalculatorEngine.FootingType.RAFT -> onNavigateToRaft()
-                                            CalculatorEngine.FootingType.STRIP -> onNavigateToStrip()
-                                            else -> {
-                                                if (selectedType != type) { form.clearAll(); viewModel.clearResult() }
-                                                selectedType = type
-                                            }
-                                        }
-                                    }
-                                )
-                            }
-                        }
+                FootingTypeSelector(selectedType) { type ->
+                    if (type != selectedType) {
+                        form.clearAll()
+                        viewModel.clearResult()
+                        selectedType = type
                     }
                 }
             }
@@ -846,6 +828,7 @@ fun FootingScreen(
             }
         }
         }
+        }
     }
 
     if (showSaveDialog) {
@@ -902,6 +885,52 @@ fun FootingScreen(
                 )
             }
         )
+    }
+}
+
+/**
+ * The footing type field: every type the app designs, on the one page.
+ *
+ * The list is the whole enum on purpose. This page used to offer only ISOLATED and COMBINED and send the
+ * other four to their own routes, so the reader had to know which route a type lived under, and the
+ * engine refused those types from here with a message naming a page instead of designing them.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FootingTypeSelector(
+    selectedType: CalculatorEngine.FootingType,
+    onTypeSelected: (CalculatorEngine.FootingType) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Column {
+        AppText(stringResource(R.string.footing_type_label), fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 4.dp))
+        ExposedDropdownMenuBox(
+            expanded = expanded,
+            onExpandedChange = { expanded = !expanded }
+        ) {
+            OutlinedTextField(
+                value = selectedType.displayName,
+                onValueChange = {},
+                readOnly = true,
+                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+                modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable, true),
+                shape = RoundedCornerShape(12.dp)
+            )
+            ExposedDropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { expanded = false }
+            ) {
+                CalculatorEngine.FootingType.values().forEach { type ->
+                    DropdownMenuItem(
+                        text = { AppText(type.displayName) },
+                        onClick = {
+                            expanded = false
+                            onTypeSelected(type)
+                        }
+                    )
+                }
+            }
+        }
     }
 }
 
