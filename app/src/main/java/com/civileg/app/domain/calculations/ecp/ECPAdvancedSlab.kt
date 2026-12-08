@@ -5,6 +5,7 @@ import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.calculations.slab.EcpStripServiceability
 import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.usecases.AnalyzeRebarInventory
+import java.util.Locale
 import kotlin.math.*
 
 class ECPAdvancedSlab {
@@ -586,8 +587,11 @@ class ECPAdvancedSlab {
         } else 200.0
         val astProvided = barArea * 1000.0 / barSpacing
 
-        // فحص القص - ECP 203 البند 4-3-1-2
-        val qcu = 0.24 * sqrt(fcu / 1.5)
+        // Concrete-only shear of a slab, ECP 203-2025 Eq (4-29) under Table 4-4: q_cu = 0.16 sqrt(fcu/gamma_c).
+        // Clause 4-2-2-2 fixes a slab's thickness on shear resisted by the concrete alone under that
+        // equation. 0.24 sqrt(fcu/gamma_c) is Eq (4-39), the cap on the share carried by bent-up bars, and it made
+        // this capacity 50 percent larger than the code allows. The stress comes from the one place that holds it.
+        val qcu = ECP2025ConcreteShear.oneWayQcu(fcu)
         val shearCapacity = qcu * b * effectiveDepth / 1000.0  // kN/m
         val Vu = loadPerMeter * span_m / 2.0
 
@@ -642,14 +646,25 @@ class ECPAdvancedSlab {
         }
         val d = thickness - 20.0 - 6.0  // effective depth (cover 20mm + bar/2)
         val Vu = totalLoad * span / 2.0  // kN/m (القوة القصية التصميمية)
-        // ECP 203 البند 4-3-1-2: qcu = 0.24 × √(fcu/γc) MPa
-        val qcu = 0.24 * sqrt(fcu / 1.5)
+        // Concrete-only shear of a slab: ECP 203-2025 Eq (4-29) under Table 4-4, q_cu = 0.16 sqrt(fcu/gamma_c),
+        // with clause 4-2-2-2 fixing a slab's thickness on it. 0.24 sqrt(fcu/gamma_c) is Eq (4-39),
+        // the bent-up-bar share cap, and it made this capacity 50 percent larger than the code allows.
+        val qcu = ECP2025ConcreteShear.oneWayQcu(fcu)
         val capacity = qcu * 1000.0 * d / 1000.0  // kN/m
+        // A capacity of zero or less is not a divisor. The ratio is left unformed and the check says so, instead of
+        // dividing by a 0.1 floor that no part of the calculation produced.
+        val capacityFormed = capacity > 0.0
         return ShearCheckResult(
             appliedShear = Vu,
             shearCapacity = capacity,
-            isSafe = Vu <= capacity,
-            utilizationRatio = Vu / capacity.coerceAtLeast(0.1),
+            isSafe = capacityFormed && Vu <= capacity,
+            utilizationRatio = if (capacityFormed) Vu / capacity else 0.0,
+            assessed = capacityFormed,
+            notAssessedReason = if (capacityFormed) null else String.format(
+                Locale.US,
+                "The effective depth is %.0f mm, so the concrete shear capacity q_cu b d cannot be formed",
+                d
+            ),
             warnings = if (Vu > capacity) listOf(String.format("قص الخرسانة %.2f kN/m يتجاوز القدرة %.2f kN/m", Vu, capacity)) else emptyList()
         )
     }
