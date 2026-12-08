@@ -318,7 +318,11 @@ class FootingViewModel @Inject constructor(
                     "Bars X" to "${res.barsX} Ø${res.barDiameter}",
                     "Bars Y" to "${res.barsY} Ø${res.barDiameter}",
                     "Concrete Volume" to "${String.format("%.3f", res.concreteVolume)} m³",
-                    "Bar bending schedule" to "cutting lengths (bends, hooks, anchorage, laps) have no verified code basis, so the schedule is not produced",
+                    // The row used to say the schedule is not produced, on a report whose drawing page prints it, and to say its
+                    // cutting lengths had no verified basis, which was untrue of the laps. It now states what each length rests
+                    // on and which part is the app's own, so a reviewer can check it instead of taking it on trust.
+                    "Bar bending schedule" to "issued on the drawing page of this report. A cut length is the bar cover to cover with a 90 deg hook of 12 db at each end; the hook is an app assumption and no clause is held for hook geometry",
+                    "Bar bending schedule laps" to "ECP design: 1.3 x the ECP 203-2025 4-2-5-4-1 development length (Eq 4-66 / 4-67, Tables 4-7 to 4-9) where a bar exceeds the 12 m stock, and a bar over 32 mm there is not lap spliced and the sheet says so. Non-ECP design: no lap is computed, so a bar longer than the stock is not split",
                     "Net bar lengths" to com.civileg.app.domain.calculations.utils.BbsGenerator.footingNetLengthNote(res),
                     "Steel Weight (${com.civileg.app.domain.calculations.base.FootingSteelBasis.NOTE})" to "${String.format("%.1f", res.steelWeight)} kg",
                     // Efficiency and Optimal were unassessed defaults (100% / Yes) printed beside an UNSAFE verdict
