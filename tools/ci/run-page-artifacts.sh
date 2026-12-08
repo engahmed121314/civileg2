@@ -21,6 +21,15 @@ REPORT="app/build/reports/androidTests"
 rm -rf "$OUT" "$REPORT"
 mkdir -p "$OUT"
 
+# A retry must not pick up the previous attempt's files off the device: the pull below reads the
+# page folder, and a folder left by an earlier attempt would make a dead run look complete.
+if [ -f app/build/outputs/apk/free/debug/output-metadata.json ]; then
+  PREV=$(python3 -c 'import json;print(json.load(open("app/build/outputs/apk/free/debug/output-metadata.json"))["applicationId"])' 2>/dev/null || true)
+  if [ -n "$PREV" ]; then
+    adb shell run-as "$PREV" rm -rf "files/drawing-samples/page/$PAGE" >/dev/null 2>&1 || true
+  fi
+fi
+
 ./gradlew connectedFreeDebugAndroidTest \
   -Pandroid.testInstrumentationRunnerArguments.class="$CLASS" \
   -Pandroid.testInstrumentationRunnerArguments.pageArtifact="$PAGE" \
@@ -53,6 +62,18 @@ for f in 01-page.png 02-report.pdf 03-drawing.dxf; do
   [ -s "$OUT/$f" ] || MISSING="$MISSING $f"
 done
 
+# The sheet questions, answered from the files: does the notes block overlap itself or the drawing,
+# and does the schedule total row overlap a bar row. Printed for every page; the verdict is part of
+# the job only for the pages whose sheet is a tracked claim (SHEET_VERDICT_PAGES), so a defect found
+# on another page is reported without turning that page's artifact run red.
+SHEET_VERDICT_PAGES=" footing "
+OVERLAP_EXIT="not-run"
+if [ -s "$OUT/02-report.pdf" ] && [ -s "$OUT/03-drawing.dxf" ] && [ -f tools/ci/check-sheet-overlaps.py ]; then
+  python3 tools/ci/check-sheet-overlaps.py "$OUT/02-report.pdf" "$OUT/03-drawing.dxf" > "$OUT/04-overlaps.txt" 2>&1
+  OVERLAP_EXIT=$?
+  cat "$OUT/04-overlaps.txt"
+fi
+
 RAN=0
 if [ -d "$REPORT" ] && [ -n "$(ls -A "$REPORT" 2>/dev/null)" ]; then RAN=1; fi
 if [ "$TEST_EXIT" -eq 0 ] && [ -z "$MISSING" ]; then
@@ -62,6 +83,11 @@ elif [ "$RAN" -eq 0 ]; then
 else
   EXIT_CODE=2
 fi
+# 4: the page produced its files, and its sheet has text stacked on text where that page's sheet is
+# the claim being checked. The files stay in the artifact; the run is red.
+if [ "$EXIT_CODE" -eq 0 ] && [ "$OVERLAP_EXIT" = "1" ] && [ "${SHEET_VERDICT_PAGES#* $PAGE }" != "$SHEET_VERDICT_PAGES" ]; then
+  EXIT_CODE=4
+fi
 
 {
   echo "page=$PAGE"
@@ -70,6 +96,7 @@ fi
   echo "test_exit=$TEST_EXIT"
   echo "exit=$EXIT_CODE"
   echo "missing=${MISSING:-none}"
+  echo "overlaps_exit=$OVERLAP_EXIT"
   echo "package=${PACKAGE:-unknown}"
   echo "ci_sha=${GITHUB_SHA:-unknown}"
   for f in "$OUT"/*; do
