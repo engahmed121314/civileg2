@@ -3054,6 +3054,11 @@
     <string name="plan2d_err_footing_fields">Fill every footing field with a positive number</string>
     <string name="plan2d_dxf_failed">DXF export failed</string>
     <string name="plan2d_dxf_failed_detail">DXF export failed: %1$s</string>
+    <string name="plan2d_tools">Plan tools</string>
+    <string name="plan2d_tools_hide">Hide plan tools</string>
+    <string name="plan2d_tools_show">Show plan tools</string>
+    <string name="plan2d_tool_grid">Grid</string>
+    <string name="plan2d_tool_types">Element types</string>
     <string name="plan2d_unknown">unknown</string>
     <string name="plan2d_pick_title">2D Plan: choose a project</string>
     <string name="plan2d_pick_hint">The plan is saved inside the project you open here.</string>
