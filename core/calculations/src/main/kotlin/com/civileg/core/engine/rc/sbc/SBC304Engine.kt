@@ -1,5 +1,7 @@
 package com.civileg.core.engine.rc.sbc
 
+import com.civileg.app.domain.entities.CodeProvisions
+import com.civileg.app.domain.entities.DesignCode
 import com.civileg.core.engine.rc.aci.ACI318Engine
 
 /**
@@ -13,14 +15,19 @@ import com.civileg.core.engine.rc.aci.ACI318Engine
 object SBC304Engine {
 
     /**
-     * تراكيب الأحمال المعتمدة بكود البناء السعودي SBC 301 Cl. 2.3:
-     * U = 1.4 D
-     * U = 1.2 D + 1.6 L
+     * تراكيب الأحمال بكود البناء السعودي SBC 304-CR-2018 جدول 5.3.1:
+     * U = 1.4 D (5.3.1a)
+     * U = 1.4 D + 1.7 L + 0.5 (Lr or R) (5.3.1b) — لا Lr ولا R في هذه الدالة، فتصبح 1.4 D + 1.7 L
+     * المعاملان المخفضان 1.2 D و 1.6 L هما ملاحظة [1] على (5.3.1b)، مسموحان فقط عند وجود مهندس فحص خاص معتمد من
+     * الجهة المختصة، والتطبيق لا يسجل هذا الشرط ولا يسأل عنه، فلا يُستخدمان.
+     *
+     * هذا المحرك كان يبني max(1.4 D, 1.2 D + 1.6 L) ولم يُنتج 1.4 D + 1.7 L قط. لم يُحذف لأن واجهته عامة في وحدة
+     * الحسابات التي تستهلكها منافذ أخرى، ولأن حذف دالة عامة تغيير أكبر من تصحيح معامل. المعاملات تُقرأ من
+     * CodeProvisions، المصدر الوحيد لها.
      */
     fun factoredLoad(deadLoad: Double, liveLoad: Double): Double {
-        val comb1 = 1.4 * deadLoad
-        val comb2 = 1.2 * deadLoad + 1.6 * liveLoad
-        return maxOf(comb1, comb2)
+        val gravity = CodeProvisions.forCode(DesignCode.SBC)
+        return gravity.loadFactorDead * deadLoad + gravity.loadFactorLive * liveLoad
     }
 
     /**
