@@ -38,7 +38,6 @@ data class WindLoadInput(
     val buildingShape: BuildingShape = BuildingShape.RECTANGULAR,
     val roofType: RoofType = RoofType.FLAT,
     val roofSlope: Double = 0.0,             // degrees (for pitched roofs)
-    val importanceFactor: Double = 1.0,      // k1
     val topographyFactor: Double = 1.0,      // k3
     val numberOfFloors: Int = 5,
     val openingsInWindward: Boolean = false,
@@ -122,7 +121,10 @@ class WindLoadCalculator {
         // SBC 301-CR-2018, MWFRS Directional Procedure, enclosed / partially enclosed rigid or flexible building (see SbcWind301 for page cites).
         // Interpretation (labelled): building width = dimension normal to the wind (B), building depth = dimension parallel to the wind (L).
         // Terrain mapping to the code exposure is the user's selection approximated: sea coast -> D, open -> C, suburban and urban -> B.
-        // The importance factor k1 is not applied: SBC 301 takes the risk category into account through the ultimate wind speed V (26.5).
+        // This procedure has no importance factor. The risk category enters through the ultimate wind speed V,
+        // which the engineer reads from the Figure 26-2 map for the building's risk category (26.5.1.1); Eq 27-1
+        // carries only Kz, Kzt, Kd and V (27.3.2.1). The page used to ask for one and never apply it, so the field
+        // is gone rather than left inert.
         val exposure = when (input.terrainCategory) {
             TerrainCategory.SEA_COAST -> SbcExposure.D
             TerrainCategory.OPEN_TERRAIN -> SbcExposure.C

@@ -1741,7 +1741,6 @@
     <string name="wind_height">Building Height (m)</string>
     <string name="wind_width">Building Width (m)</string>
     <string name="wind_depth">Building Depth (m)</string>
-    <string name="wind_importance">Importance Factor (I)</string>
     <string name="wind_roof_type">Roof Type</string>
     <string name="wind_roof_slope">Roof Slope (°)</string>
     <string name="column_drawing_subtitle">Reinforcement Cross-Section</string>
