@@ -30,8 +30,12 @@ enum class RoofType(val label: String) {
 // ============================================================
 
 data class WindLoadInput(
-    val basicWindSpeed: Double = 30.0,       // m/s (Vb)
-    val terrainCategory: TerrainCategory = TerrainCategory.SUBURBAN,
+    // V (m/s): read off the Figure 26-2 map for the building's risk category. Deliberately no default -
+    // a prefilled speed is a map value the user never read, and this app does not carry the map.
+    val basicWindSpeed: Double,
+    // Exposure: no default. Suburban is exposure B, the lowest Kz of the three, so a prefilled value
+    // designed every untouched coastal or open site on the weakest exposure.
+    val terrainCategory: TerrainCategory,
     val buildingHeight: Double = 20.0,       // m (h)
     val buildingWidth: Double = 15.0,        // m (b) – along wind
     val buildingDepth: Double = 10.0,        // m (d) – across wind
@@ -39,18 +43,25 @@ data class WindLoadInput(
     val roofType: RoofType = RoofType.FLAT,
     val roofSlope: Double = 0.0,             // degrees (for pitched roofs)
     val importanceFactor: Double = 1.0,      // k1
-    val topographyFactor: Double = 1.0,      // k3
+    // Kzt from the topographic map (SBC 301 Figure 26-8). No default: 1.0 is the flat-ground value, and
+    // a site on a hill or escarpment carries 1.3 to 1.5. Assuming flat ground is the user's call, not ours.
+    val topographyFactor: Double,
     val numberOfFloors: Int = 5,
-    val openingsInWindward: Boolean = false,
+    // true = partially enclosed (GCpi 0.55), false = enclosed (GCpi 0.18). No default: the two differ by
+    // a factor of three in the internal pressure term.
+    val openingsInWindward: Boolean,
     val isFlexibleStructure: Boolean = false,
-    val naturalFrequency: Double = 1.0,      // Hz (for flexible)
-    val dampingRatio: Double = 0.02          // for flexible
+    // First mode and damping only mean something for a flexible structure, but they are not defaulted: a
+    // prefilled 1.0 Hz understates the gust factor of a tall building whose first mode is well below 1 Hz.
+    val naturalFrequency: Double,            // Hz (for flexible)
+    val dampingRatio: Double                 // for flexible
 )
 
 data class WindLoadResult(
     val designWindSpeed: Double,             // Vz at top (m/s)
     val designWindPressure: Double,          // pz at top (kN/m²)
     val gustFactor: Double,                  // Gf
+    val gustFactorBasis: String,             // which basis produced Gf: rigid G = 0.85 or flexible Eq 26-12..26-18
     val externalPressureWindward: Double,    // kN/m²
     val externalPressureLeeward: Double,     // kN/m²
     val externalPressureSide: Double,        // kN/m²
@@ -119,6 +130,12 @@ class WindLoadCalculator {
         com.civileg.app.domain.calculations.InputGuard.positive("buildingDepth", input.buildingDepth)
         com.civileg.app.domain.calculations.InputGuard.positive("topographyFactor", input.topographyFactor)
         require(input.numberOfFloors >= 1) { "A wind pressure profile needs at least one storey; numberOfFloors was ${input.numberOfFloors}" }
+        // A flexible structure with no first mode used to fall through to the rigid G = 0.85 below, which
+        // understates the gust factor. Refuse instead of returning a rigid number for a flexible building.
+        if (input.isFlexibleStructure) {
+            com.civileg.app.domain.calculations.InputGuard.positive("naturalFrequency", input.naturalFrequency)
+            com.civileg.app.domain.calculations.InputGuard.inRange("dampingRatio", input.dampingRatio, 0.001, 0.1)
+        }
         // SBC 301-CR-2018, MWFRS Directional Procedure, enclosed / partially enclosed rigid or flexible building (see SbcWind301 for page cites).
         // Interpretation (labelled): building width = dimension normal to the wind (B), building depth = dimension parallel to the wind (L).
         // Terrain mapping to the code exposure is the user's selection approximated: sea coast -> D, open -> C, suburban and urban -> B.
@@ -139,9 +156,18 @@ class WindLoadCalculator {
             val z = i * floorHeight
             z to v * sqrt(SbcWind301.kz(exposure, z) * kzt * SbcWind301.KD_BUILDING_MWFRS)
         }
-        val gustFactor = if (input.isFlexibleStructure && input.naturalFrequency > 0.0)
+        val gustFactor = if (input.isFlexibleStructure)
             SbcWind301.gustFlexible(exposure, v, h, bAcross, lAlong, input.naturalFrequency, input.dampingRatio)
         else SbcWind301.G_RIGID
+        // The sheet states which basis produced the gust factor. G = 0.85 is the rigid value (26.9.1) and holds
+        // only while the building is rigid; Gf (26.9.5) is the flexible value that depends on n1 and damping.
+        val gustFactorBasis = if (input.isFlexibleStructure)
+            java.lang.String.format(
+                java.util.Locale.US,
+                "Flexible: Gf = %.3f from SBC 301 Eq. 26-12 to 26-18 (n1 = %.2f Hz, damping = %.3f)",
+                gustFactor, input.naturalFrequency, input.dampingRatio
+            )
+        else "Rigid: G = 0.85 (SBC 301 26.9.1)"
 
         val qh = SbcWind301.qz(exposure, h, v, kzt)
         val cpLee = SbcWind301.cpLeeward(lAlong / bAcross)
@@ -177,6 +203,7 @@ class WindLoadCalculator {
             designWindSpeed = zVsHeightProfile.lastOrNull()?.second ?: 0.0,
             designWindPressure = qh,
             gustFactor = gustFactor,
+            gustFactorBasis = gustFactorBasis,
             externalPressureWindward = extWindTop,
             externalPressureLeeward = extLee,
             externalPressureSide = extSide,
