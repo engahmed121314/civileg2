@@ -1273,6 +1273,7 @@
     <string name="column_width_t_mm">Width (t) mm</string>
     <string name="column_depth_t_mm">Depth (t) mm</string>
     <string name="column_fcu_label">Concrete fcu (MPa)</string>
+    <string name="column_fc_label">f\'c (MPa)</string>
     <string name="column_fy_label">Steel fy (MPa)</string>
     <string name="column_applied_loads">Applied Factored Loads</string>
     <string name="column_axial_load_pu">Axial Load Pu (kN)</string>

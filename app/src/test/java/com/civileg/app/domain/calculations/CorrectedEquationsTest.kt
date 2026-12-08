@@ -483,7 +483,9 @@ class CorrectedEquationsTest {
             fcu, fy, width, depth, Ast, LoadCombination.DEAD_LIVE
         )
 
-        val fc_prime = 0.8 * fcu
+        // f'c as entered: 0.85*25*(90000-904) + 400*904 = 1,893,290 + 361,600 = 2,254,890 N
+        // phi*alpha*Po = 0.65*0.80*2,254,890 / 1000 = 1,172.5 kN
+        val fc_prime = fcu
         val Po = 0.85 * fc_prime * (Ag - Ast) + fy * Ast
         val expected = 0.65 * 0.80 * Po / 1000.0
 
