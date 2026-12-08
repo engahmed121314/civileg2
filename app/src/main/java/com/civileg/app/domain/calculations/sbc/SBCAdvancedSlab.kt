@@ -643,7 +643,7 @@ class SBCAdvancedSlab {
         val spanM = span / 1000.0
         val loadPerMeter = totalLoad * ribSpacing / 1000.0  // kN/m per rib
         val supportType = determineSupportType(supportConditions)
-        val coefficients = ribCoefficients(supportType) ?: throw oneEndContinuousRefusal()
+        val coefficients = ribCoefficients(supportType)
         val Mu = coefficients.moment * loadPerMeter * spanM * spanM  // kN.m per rib
 
         codeNotes.add(String.format("Mu = %.1f kN.m per rib (w=%.1f kN/m, L=%.1f m)", Mu, loadPerMeter, spanM))
@@ -710,7 +710,7 @@ class SBCAdvancedSlab {
             immediateDeflection = 0.0,
             longTermDeflection = 0.0,
             calculatedDeflection = 0.0,  // Simplified — span/thickness check used
-            allowableDeflection = spanM * 1000.0 / (if (supportType == SupportCondition.CANTILEVER) 180.0 else 250.0),
+            allowableDeflection = spanM * 1000.0 / (if (supportType == RibSupport.CANTILEVER) 180.0 else 250.0),
             isSafe = totalThickness >= minThicknessSBC,
             message = "SBC min thickness (hot-climate multiplier x%.2f, engineer's choice, not a code clause): %.0f mm"
                 .format(hotClimateDeflectionFactor, minThicknessSBC),
@@ -1240,41 +1240,38 @@ class SBCAdvancedSlab {
     }
 
     /**
+     * The three ribbed-slab rows this engine implements. Its own type, not the shared SupportCondition, so the
+     * table lookup below has no row for a support type this engine cannot form and needs no refusal for one.
+     */
+    private enum class RibSupport { SIMPLE, CONTINUOUS, CANTILEVER }
+
+    /**
      * Moment, shear and minimum-thickness coefficients for one ribbed span, by support type, from the
-     * SBC 304 §8.12 ribbed-slab table this engine cites. Null means the row exists in the table but this
-     * engine does not implement it, and the caller refuses once, by name.
+     * SBC 304 §8.12 ribbed-slab table this engine cites.
      */
     private data class RibSupportCoefficients(val moment: Double, val shear: Double, val thicknessDivisor: Double)
 
-    private fun ribCoefficients(supportType: SupportCondition): RibSupportCoefficients? = when (supportType) {
-        SupportCondition.SIMPLY_SUPPORTED -> RibSupportCoefficients(1.0 / 8.0, 0.5, 20.0)
-        SupportCondition.CONTINUOUS -> RibSupportCoefficients(1.0 / 10.0, 0.6, 28.0)
-        SupportCondition.CANTILEVER -> RibSupportCoefficients(1.0 / 2.0, 1.0, 8.0)
-        SupportCondition.ONE_END_CONTINUOUS -> null
+    private fun ribCoefficients(supportType: RibSupport): RibSupportCoefficients = when (supportType) {
+        RibSupport.SIMPLE -> RibSupportCoefficients(1.0 / 8.0, 0.5, 20.0)
+        RibSupport.CONTINUOUS -> RibSupportCoefficients(1.0 / 10.0, 0.6, 28.0)
+        RibSupport.CANTILEVER -> RibSupportCoefficients(1.0 / 2.0, 1.0, 8.0)
     }
 
-    /** The one refusal for the one ribbed-span row this engine does not implement. */
-    private fun oneEndContinuousRefusal() = IllegalArgumentException(
-        "one-end-continuous ribbed span: the SBC 304 §8.12 table this engine cites gives that support type " +
-            "its own moment, shear and thickness row, and only simply supported, continuous and cantilever are " +
-            "implemented. No design is issued. No page can reach this: determineSupportType maps the four edge " +
-            "conditions onto those three rows only."
-    )
-
     /**
-     * Determine support type from SlabSupportConditions
+     * Determine support type from SlabSupportConditions. It can form only the three rows above: a FREE edge
+     * is a cantilever, any CONTINUOUS edge is continuous, and everything else is simply supported.
      */
-    private fun determineSupportType(conditions: SlabSupportConditions): SupportCondition {
+    private fun determineSupportType(conditions: SlabSupportConditions): RibSupport {
         return when {
             conditions.edgeA == EdgeCondition.FREE || conditions.edgeC == EdgeCondition.FREE
                     || conditions.edgeB == EdgeCondition.FREE || conditions.edgeD == EdgeCondition.FREE
-            -> SupportCondition.CANTILEVER
+            -> RibSupport.CANTILEVER
 
             conditions.edgeA == EdgeCondition.CONTINUOUS || conditions.edgeC == EdgeCondition.CONTINUOUS
                     || conditions.edgeB == EdgeCondition.CONTINUOUS || conditions.edgeD == EdgeCondition.CONTINUOUS
-            -> SupportCondition.CONTINUOUS
+            -> RibSupport.CONTINUOUS
 
-            else -> SupportCondition.SIMPLY_SUPPORTED
+            else -> RibSupport.SIMPLE
         }
     }
 
