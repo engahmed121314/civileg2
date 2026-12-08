@@ -461,7 +461,13 @@ fun StairScreen(
                             shape = RoundedCornerShape(16.dp)
                         ) {
                             Column(modifier = Modifier.padding(16.dp)) {
-                                AppText(stringResource(R.string.st_no_model))
+                                // The engine's own reason for the case-model row, not a standing line:
+                                // a refused declared continuity names the model that is missing, and a
+                                // stair type the lane does not carry names the type.
+                                val noDesignReason = res.safetyChecks
+                                    .firstOrNull { it.notAssessed && it.name.contains("Case model support") }
+                                    ?.reason?.takeIf { it.isNotBlank() }
+                                AppText(noDesignReason ?: stringResource(R.string.st_no_model))
                             }
                         }
                     }
