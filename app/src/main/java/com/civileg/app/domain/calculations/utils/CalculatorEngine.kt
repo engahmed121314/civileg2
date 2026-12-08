@@ -2810,7 +2810,10 @@ class CalculatorEngine @Inject constructor(
                 momentX = muX,
                 momentY = muY,
                 totalLoad = wu,
-                utilizationRatio = (mainRequired / max(mainProvided, 1.0)).coerceIn(0.1, 1.5),
+                // No band. The floor at 0.1 made a lightly loaded slab - where the minimum spacing gives far
+                // more steel than the moment needs - print as if it were a tenth of the way to the limit, and
+                // the 1.5 cap hid an overrun the same way. isSafe above is decided on the raw areas.
+                utilizationRatio = mainRequired / max(mainProvided, 1.0),
                 concreteVolume = concreteVol,
                 steelWeight = steelW,
                 cost = costVal,
