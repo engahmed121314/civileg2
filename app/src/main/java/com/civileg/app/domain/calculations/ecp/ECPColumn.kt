@@ -16,8 +16,8 @@ class ECPColumn : ColumnDesign {
     
     companion object {
         private const val ALPHA = 0.8          // عامل اختزال الخرسانة
-        private const val GAMMA_C = 1.5        // معامل أمان الخرسانة (ECP 203 §2-3-1)
-        private const val GAMMA_S = 1.15       // معامل أمان الحديد (ECP 203 §2-3-1)
+        private const val GAMMA_C = 1.5        // معامل أمان الخرسانة (ECP 203 §3-2-1-2)
+        private const val GAMMA_S = 1.15       // معامل أمان الحديد (ECP 203 §3-2-1-2)
         // ECP 203 لا يستخدم معامل φ منفصل للقص - γc و γs كافيان
         // (تم حذف PHI_SHEAR = 0.75 الذي كان ACI-style ويسبب double-counting للأمان)
     }
