@@ -499,10 +499,12 @@ fun RetainingWallScreen(
                                 heelLength = heelW.coerceAtLeast(0.0),
                                 mainRebarDia = res.stemReinforcement.diameter.toDouble() / 1000,
                                 mainRebarSpacing = res.stemReinforcement.spacing.toDouble() / 1000,
+                                mainRebarCount = res.stemReinforcement.numBars,
                                 distRebarDia = 10.0 / 1000,
                                 distRebarSpacing = 200.0 / 1000,
                                 baseRebarDia = res.baseReinforcement.diameter.toDouble() / 1000,
                                 baseRebarSpacing = res.baseReinforcement.spacing.toDouble() / 1000,
+                                baseRebarCount = res.baseReinforcement.numBars,
                                 cover = when (selectedCode) {
                                     DesignCode.ACI -> 0.075
                                     DesignCode.SBC -> 0.065
@@ -549,10 +551,12 @@ fun RetainingWallScreen(
                         heelLength = heelW.coerceAtLeast(0.0),
                         mainRebarDia = res.stemReinforcement.diameter.toDouble() / 1000,
                         mainRebarSpacing = res.stemReinforcement.spacing.toDouble() / 1000,
+                        mainRebarCount = res.stemReinforcement.numBars,
                         distRebarDia = 10.0 / 1000,
                         distRebarSpacing = 200.0 / 1000,
                         baseRebarDia = res.baseReinforcement.diameter.toDouble() / 1000,
                         baseRebarSpacing = res.baseReinforcement.spacing.toDouble() / 1000,
+                        baseRebarCount = res.baseReinforcement.numBars,
                         cover = when (selectedCode) {
                             DesignCode.ACI -> 0.075
                             DesignCode.SBC -> 0.065

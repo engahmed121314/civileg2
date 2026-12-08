@@ -646,7 +646,8 @@ private fun DrawScope.drawReinforcementTable(
     mainRebarDia: Double, mainRebarSpacing: Double,
     distRebarDia: Double, distRebarSpacing: Double,
     baseRebarDia: Double, baseRebarSpacing: Double,
-    wallHeight: Double
+    wallHeight: Double,
+    mainRebarCount: Int = 0, baseRebarCount: Int = 0
 ) {
     val tableLeft = 16f
     val tableTop = ch * 0.80f
@@ -683,8 +684,12 @@ private fun DrawScope.drawReinforcementTable(
     // Row 1: Main vertical stem bars
     val r1Y = tableTop + headerH
     drawRect(color = DrawingColorDefaults.TableRowAlt, topLeft = Offset(tableLeft, r1Y), size = Size(tableW, rowH))
+    // A design that gave a count and no spacing is printed as the count. "@0mm" would be a spacing the design never
+    // set, and it reads worse than the count it does have.
+    val mainSpacingCell = if (mainRebarSpacing > 0.0) "@${(mainRebarSpacing * 1000).toInt()}mm"
+        else if (mainRebarCount > 0) "${mainRebarCount}Ø${(mainRebarDia * 1000).toInt()}" else ""
     val row1 = arrayOf("Vertical (Main)", "Soil Side", "Ø${(mainRebarDia * 1000).toInt()}",
-        "@${(mainRebarSpacing * 1000).toInt()}mm", "H+Ld")
+        mainSpacingCell, "H+Ld")
     cx = tableLeft
     for (i in row1.indices) {
         drawTextAnnotated(row1[i], cx + 6f, r1Y + rowH / 2f + 5f, DrawingColorDefaults.RebarBlue, 13f)
@@ -710,8 +715,10 @@ private fun DrawScope.drawReinforcementTable(
     // Row 3: Base bottom bars
     val r3Y = r2Y + rowH
     drawRect(color = DrawingColorDefaults.TableRowAlt, topLeft = Offset(tableLeft, r3Y), size = Size(tableW, rowH))
+    val baseSpacingCell = if (baseRebarSpacing > 0.0) "@${(baseRebarSpacing * 1000).toInt()}mm"
+        else if (baseRebarCount > 0) "${baseRebarCount}Ø${(baseRebarDia * 1000).toInt()}" else ""
     val row3 = arrayOf("Horiz. (Base)", "Bottom", "Ø${(baseRebarDia * 1000).toInt()}",
-        "@${(baseRebarSpacing * 1000).toInt()}mm", "B")
+        baseSpacingCell, "B")
     cx = tableLeft
     for (i in row3.indices) {
         drawTextAnnotated(row3[i], cx + 6f, r3Y + rowH / 2f + 5f, DrawingColorDefaults.RebarBlue.copy(alpha = 0.8f), 13f)
