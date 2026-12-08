@@ -18,6 +18,11 @@ data class ReinforcementResult(
      *  steel: ECP where K > K_bal, SBC and ACI where rho > rho_max,tc. Set where that decision is
      *  already made, so the page reads it instead of running the same test a second time. */
     val compressionSteelRequired: Boolean = false,
+    /** Set only when the moment is past what a singly reinforced section of this size can take: the
+     *  demand, and the capacity of the section at the maximum permitted reinforcement ratio. They are
+     *  reported together so a reader never sees one number that could be mistaken for a design. */
+    val momentDemandKnM: Double? = null,
+    val capacityAtLimitKnM: Double? = null,
     val isSeismic: Boolean = false, // تصميم زلزالي
     val lo: Double = 0.0,           // طول منطقة التكثيف
     override val utilizationRatio: Double,   // نسبة الاستغلال

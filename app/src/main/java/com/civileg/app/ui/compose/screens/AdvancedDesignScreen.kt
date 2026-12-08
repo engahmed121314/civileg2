@@ -953,6 +953,13 @@ private fun androidx.compose.foundation.lazy.LazyListScope.beamContent(
                 ResultRow("As required", "%.0f mm²".format(r.flexureResult.astRequired), bold = true)
                 ResultRow("As provided", "%.0f mm²".format(r.flexureResult.astProvided))
                 ResultRow("Bars", if (r.flexureResult.numberOfBars > 0) "${r.flexureResult.numberOfBars}Ø${r.flexureResult.barDiameter.toInt()}" else "\u2066No bar layout - see the note / \u2067لا يوجد توزيع - راجع الملاحظات\u2069\u2069")
+                // When the section cannot carry the moment with tension steel alone, the demand and the
+                // capacity at the reinforcement limit are printed together. One figure alone is what the
+                // minimum steel looked like beside a moment it could not carry.
+                r.flexureResult.capacityAtLimitKnM?.let { cap ->
+                    ResultRow("\u2066Moment demand / \u2067العزم المطلوب\u2069\u2069", "%.1f kNm".format(r.flexureResult.momentDemandKnM ?: 0.0), bold = true)
+                    ResultRow("\u2066Capacity at the reinforcement limit / \u2067المقاومة عند حد التسليح\u2069\u2069", "%.1f kNm".format(cap), bold = true)
+                }
                 ResultRow("Utilization", "%.2f".format(r.flexureResult.utilizationRatio))
             }
         }

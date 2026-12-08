@@ -45,8 +45,14 @@ class ACIBeam : BeamDesign {
         
         // Calculate reinforcement ratio ρ
         val m = if (fc > 0) fy / (0.85 * fc) else 0.0
-        val rho = if (m > 0 && (1 - 2 * m * Rn / fy) >= 0) {
-            (1 - sqrt(1 - 2 * m * Rn / fy)) / m
+        // A negative discriminant means no tension-steel ratio solves this moment in this section: the
+        // section is past its singly reinforced capacity. Falling through to rho = 0 used to send the
+        // minimum steel into the "As required" field, which put a correct minimum beside a moment the
+        // section cannot carry - a number an engineer can write on a bar schedule and believe.
+        val rhoDiscriminant = 1 - 2 * m * Rn / fy
+        val beyondSinglyReinforced = m > 0 && rhoDiscriminant < 0
+        val rho = if (m > 0 && rhoDiscriminant >= 0) {
+            (1 - sqrt(rhoDiscriminant)) / m
         } else {
             0.0
         }
@@ -56,7 +62,18 @@ class ACIBeam : BeamDesign {
         // ρ_max_tc (tension-controlled): εt ≥ 0.005 → c/d ≤ 0.375
         // ρ_max_tc = 0.85β1(fc'/fy) × 0.375
         val rhoMaxTc = 0.85 * beta1 * (fc / fy) * 0.375
-        var compressionSteelRequired = false
+        // The section cannot carry the moment with tension steel alone: report the demand and the capacity
+        // at the maximum permitted ratio, and flag the section as needing compression steel. The numbers are
+        // stated once, here; the page prints the pair and the compression steel card prints the design.
+        val capacityAtLimit = if (fc > 0 && width > 0) {
+            val astLimit = rhoMaxTc * width * effectiveDepth
+            val aLimit = astLimit * fy / (0.85 * fc * width)
+            PHI_FLEXURE * astLimit * fy * (effectiveDepth - aLimit / 2) / 1e6
+        } else 0.0
+        var compressionSteelRequired = beyondSinglyReinforced
+        if (beyondSinglyReinforced) {
+            warnings.add("The section is past its singly reinforced capacity: this moment needs compression steel or a larger section. The demand and the capacity at the maximum permitted reinforcement ratio are printed on the flexure card.")
+        }
         if (rho > rhoMaxTc) {
             compressionSteelRequired = true
             warnings.add("Section exceeds tension-controlled limit (ρ > ρmax_tc) - εt < 0.005")
@@ -64,7 +81,7 @@ class ACIBeam : BeamDesign {
         }
         
         // Required reinforcement area
-        var astRequired = rho * width * effectiveDepth
+        var astRequired = if (beyondSinglyReinforced) rhoMaxTc * width * effectiveDepth else rho * width * effectiveDepth
         
         // Minimum reinforcement per ACI 9.6.1
         val minSteel1 = 0.25 * sqrt(fc) / fy * width * effectiveDepth
@@ -127,6 +144,8 @@ class ACIBeam : BeamDesign {
             numberOfBars = numberOfBars,
             tiesDiameter = 0.0,
             tiesSpacing = 0.0,
+            momentDemandKnM = if (beyondSinglyReinforced) designMoment else null,
+            capacityAtLimitKnM = if (beyondSinglyReinforced) capacityAtLimit else null,
             compressionSteelRequired = compressionSteelRequired,
             isSafe = utilizationRatio <= 1.0 && rho <= rhoMaxTc && chosen.layout.ok,
             utilizationRatio = utilizationRatio,
