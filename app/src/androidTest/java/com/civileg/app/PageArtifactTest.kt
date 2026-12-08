@@ -1,0 +1,437 @@
+package com.civileg.app
+
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.Build
+import android.os.Environment
+import android.os.ParcelFileDescriptor
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assume
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import java.io.File
+import java.util.Locale
+
+/**
+ * One page, one artifact set: the screenshot, the PDF the page exports, the DXF drawing, the view dump
+ * and a run where an input is changed and the page responds, all written under
+ * files/drawing-samples/page/<page>/ so CI can pull them and upload one named artifact per page.
+ *
+ * This is the fifth condition of done on a page, produced by the build of record. It runs only when a
+ * page is requested through the instrumentation argument `pageArtifact`, so the normal android.yml
+ * instrumentation run gains one skipped case and asserts nothing new.
+ *
+ * A page is added here as one branch of [page] plus one matrix entry in
+ * .github/workflows/page-artifacts.yml. The tools are SampleKit's, so a page already covered by a
+ * sample test costs a few lines.
+ */
+class PageArtifactTest {
+
+    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+
+    private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
+    private val context get() = instrumentation.targetContext
+    private val page: String get() = InstrumentationRegistry.getArguments().getString(PAGE_ARG) ?: ""
+
+    @Before fun onlyWhenRequested() {
+        Assume.assumeTrue(
+            "page artifacts run only for a requested page: " +
+                "-Pandroid.testInstrumentationRunnerArguments.$PAGE_ARG=<page>",
+            page.isNotEmpty()
+        )
+    }
+
+    @Test fun page() {
+        val k = SampleKit(rule, "page/$page")
+        k.step("page $page") {
+            when (page) {
+                "stairs" -> stairs(k)
+                "footing" -> footing(k)
+                "seismic" -> seismic(k)
+                else -> throw AssertionError(
+                    "no artifact case is wired for page '$page': add it to page() in PageArtifactTest " +
+                        "and to the matrix in .github/workflows/page-artifacts.yml"
+                )
+            }
+        }
+        k.step("manifest") { manifest(k) }
+        k.finish()
+    }
+
+    /**
+     * Staircases. The page id is the app's own route ("stairs", Screen.kt) and the sweep's pageId, so a
+     * page closes under one name everywhere. The field tags are the ones DrawingSampleUiTest already
+     * drives on a device; this adds the drawing the page exports and the input-change run beside them.
+     */
+    private fun stairs(k: SampleKit) {
+        k.open("home_stair")
+        for ((id, value) in listOf(
+            "span" to "4.0", "riser" to "150", "tread" to "300", "deadLoad" to "5.0",
+            "liveLoad" to "4.0", "fcu" to "25", "fy" to "360", "stairWidth" to "1200"
+        )) setTaggedField(id, value)
+        k.hideKeyboard()
+        k.tap(k.R_("stair_design_now"))
+        k.waitVisible(k.R_("stair_drawing_title"))
+        k.dump("01-page")
+        k.shot("01-page")
+
+        k.step("pdf") {
+            val pdf = k.export("02-report", k.R_("pdf_report"))
+            if (pdf != null) {
+                val pages = pdfPageCount(pdf)
+                val readable = pdf.length() > 1000 && pages > 0
+                File(k.out, "02-report.txt").writeText(
+                    "file=" + pdf.name + "\nbytes=" + pdf.length() + "\npdf_pages=" + pages +
+                        "\nreadable=" + readable + "\n"
+                )
+                if (!readable) k.failures += "PDF: not a readable PDF (bytes=" + pdf.length() + ", pages=" + pages + ")"
+            }
+        }
+
+        k.step("dxf") {
+            val dxf = exportDxf(k, "03-drawing", k.RD("drawing_export_dxf_desc"))
+            if (dxf == null) {
+                k.failures += "DXF: no .dxf file appeared in the app documents folder"
+            } else {
+                val s = DxfSummary.parse(dxf)
+                File(k.out, "03-drawing.txt").writeText(
+                    "file=" + dxf.name + "\nbytes=" + dxf.length() + "\nentities=" + s.entities +
+                        "\ntypes=" + s.types.entries.joinToString("|") { it.key + "=" + it.value } +
+                        "\nlayers=" + s.layers.joinToString("|") +
+                        "\nparse_error=" + (s.parseError ?: "none") + "\n"
+                )
+                if (s.parseError != null || s.entities <= 0) {
+                    k.failures += "DXF: the drawing has no readable entities (" + (s.parseError ?: "0 entities") + ")"
+                }
+            }
+        }
+
+        k.step("input change") {
+            val before = k.dump("04-before-input-change")
+            val beforeLines = before.lines().filter { it.isNotBlank() }.toSet()
+            setTaggedField("span", "5.0")
+            k.hideKeyboard()
+            k.tap(k.R_("stair_design_now"))
+            k.waitVisible(k.R_("stair_drawing_title"))
+            val after = k.dump("05-after-input-change")
+            val changed = after.lines().filter { it.isNotBlank() && it !in beforeLines }
+            File(k.out, "06-input-change.txt").writeText(
+                "field=span\nfrom=4.0\nto=5.0\nlines_before=" + beforeLines.size +
+                    "\nlines_changed=" + changed.size + "\nresponded=" + changed.isNotEmpty() +
+                    "\n\n" + changed.joinToString("\n")
+            )
+            k.shot("07-input-change")
+            if (changed.isEmpty()) {
+                k.failures += "input change: span 4.0 -> 5.0 left every visible line of the page unchanged"
+            }
+        }
+
+        k.step("declared continuity") {
+            // The page's own support chip, set to continuous over landing, then recalculated. A declared
+            // support that the analysis does not use has to be visible in the artifact: the page, the report
+            // and the drawing for that declaration are the evidence, not the branch that ignores it.
+            k.tapClickable(k.R_("st_sup_cont"))
+            k.hideKeyboard()
+            val beforeRecalc = k.screenTexts()
+            k.tap(k.R_("stair_design_now"))
+            k.waitTextChanged(beforeRecalc, 90000)
+            k.dump("08-continuous")
+            k.shot("08-continuous")
+            File(k.out, "08-continuity.txt").writeText(
+                "chip=st_sup_cont (continuous over landing)\n" +
+                    "step=the support-condition chip was set to continuous over landing and the page recalculated\n"
+            )
+        }
+
+        k.step("declared continuity report") { pdfStep(k, "08-continuity-report") }
+    }
+
+    /**
+     * Isolated footings. The page reported for a notes block drawn on top of itself and a schedule
+     * total row overlapping a bar row, in both the DXF and the PDF. These artifacts are the evidence;
+     * reading them is check-sheet-overlaps.py's job, not this case's.
+     */
+    private fun footing(k: SampleKit) {
+        k.open("home_footing")
+        for ((id, value) in listOf(
+            "colLength" to "400", "colWidth" to "400", "fcu" to "25", "fy" to "360",
+            "axialLoad" to "1500", "soilCapacity" to "150", "axialServiceLoad" to "1100"
+        )) setTaggedField(id, value)
+        k.hideKeyboard()
+        val beforeDesign = k.screenTexts()
+        k.tap(k.R_("footing_design_now"))
+        k.waitTextChanged(beforeDesign, 60000)
+        k.dump("01-page")
+        k.shot("01-page")
+
+        k.step("pdf") {
+            val pdf = k.export("02-report", k.R_("pdf_report"))
+            if (pdf != null) {
+                val pages = pdfPageCount(pdf)
+                val readable = pdf.length() > 1000 && pages > 0
+                File(k.out, "02-report.txt").writeText(
+                    "file=" + pdf.name + "\nbytes=" + pdf.length() + "\npdf_pages=" + pages +
+                        "\nreadable=" + readable + "\n"
+                )
+                if (!readable) k.failures += "PDF: not a readable PDF (bytes=" + pdf.length() + ", pages=" + pages + ")"
+            }
+        }
+
+        k.step("dxf") {
+            val dxf = exportDxf(k, "03-drawing", k.RD("drawing_export_dxf_desc"))
+            if (dxf == null) {
+                k.failures += "DXF: no .dxf file appeared in the app documents folder"
+            } else {
+                val s = DxfSummary.parse(dxf)
+                File(k.out, "03-drawing.txt").writeText(
+                    "file=" + dxf.name + "\nbytes=" + dxf.length() + "\nentities=" + s.entities +
+                        "\ntypes=" + s.types.entries.joinToString("|") { it.key + "=" + it.value } +
+                        "\nlayers=" + s.layers.joinToString("|") +
+                        "\nparse_error=" + (s.parseError ?: "none") + "\n"
+                )
+                if (s.parseError != null || s.entities <= 0) {
+                    k.failures += "DXF: the drawing has no readable entities (" + (s.parseError ?: "0 entities") + ")"
+                }
+            }
+        }
+
+        k.step("input change") {
+            val before = k.dump("04-before-input-change")
+            val beforeLines = before.lines().filter { it.isNotBlank() }.toSet()
+            setTaggedField("axialLoad", "1800")
+            k.hideKeyboard()
+            val beforeDesign = k.screenTexts()
+            k.tap(k.R_("footing_design_now"))
+            k.waitTextChanged(beforeDesign, 60000)
+            val after = k.dump("05-after-input-change")
+            val changed = after.lines().filter { it.isNotBlank() && it !in beforeLines }
+            File(k.out, "06-input-change.txt").writeText(
+                "field=axialLoad\nfrom=1500\nto=1800\nlines_before=" + beforeLines.size +
+                    "\nlines_changed=" + changed.size + "\nresponded=" + changed.isNotEmpty() +
+                    "\n\n" + changed.joinToString("\n")
+            )
+            k.shot("07-input-change")
+            if (changed.isEmpty()) {
+                k.failures += "input change: axialLoad 1500 -> 1800 left every visible line of the page unchanged"
+            }
+        }
+    }
+
+    /**
+     * Seismic, equivalent lateral force (ECP 201 / ASCE 7-16 / SBC 301). This page's inputs carry no test
+     * tags, so the input-change step uses the page's own first numeric field the way the sweep's probe
+     * does: it reads the value the page shipped with, steps it, recalculates, and puts the original back.
+     * No engineering input is invented, and 06-input-change.txt names the field by its position and value
+     * rather than by an id the page does not have.
+     */
+    private fun seismic(k: SampleKit) {
+        k.open("home_seismic")
+        k.hideKeyboard()
+        val beforeDesign = k.screenTexts()
+        k.tap(k.R_("seismic_calc_button"))
+        k.waitTextChanged(beforeDesign, 90000)
+        k.dump("01-page")
+        k.shot("01-page")
+
+        k.step("pdf") { pdfStep(k) }
+        k.step("dxf") { dxfStep(k, hasText("DXF")) }
+
+        k.step("input change") {
+            val editable = SemanticsMatcher("editable text") { node ->
+                node.config.getOrNull(SemanticsProperties.EditableText) != null
+            }
+            val nodes = rule.onAllNodes(editable).fetchSemanticsNodes()
+            var index = -1
+            var before = ""
+            for (i in nodes.indices) {
+                val t = runCatching {
+                    nodes[i].config.getOrNull(SemanticsProperties.EditableText)?.text?.trim() ?: ""
+                }.getOrDefault("")
+                if (t.isNotEmpty() && t.toDoubleOrNull() != null) {
+                    index = i
+                    before = t
+                    break
+                }
+            }
+            if (index < 0) {
+                File(k.out, "06-input-change.txt").writeText(
+                    "field=none\neditable_fields=" + nodes.size + "\nresult=no numeric input field on the page\n"
+                )
+                k.failures += "input change: the seismic page has no numeric input field to change"
+            } else {
+                val v = before.toDoubleOrNull() ?: 0.0
+                val decimals = before.substringAfter('.', "").length
+                val stepped = if (decimals == 0) {
+                    (v + 1.0).toLong().toString()
+                } else {
+                    String.format(java.util.Locale.US, "%." + decimals + "f", v * 1.10)
+                }
+                val beforeLines = k.dump("04-before-input-change").lines().filter { it.isNotBlank() }.toSet()
+                val typed = runCatching {
+                    rule.onAllNodes(editable)[index].performTextReplacement(stepped)
+                    true
+                }.getOrDefault(false)
+                k.hideKeyboard()
+                if (!typed) {
+                    File(k.out, "06-input-change.txt").writeText(
+                        "field=editable #" + index + "\nfrom=" + before + "\nto=" + stepped +
+                            "\nresult=the field could not be typed into\n"
+                    )
+                    k.failures += "input change: the field holding " + before + " could not be typed into"
+                } else {
+                    val beforeRecalc = k.screenTexts()
+                    k.tap(k.R_("seismic_calc_button"))
+                    k.waitTextChanged(beforeRecalc, 90000)
+                    val after = k.dump("05-after-input-change")
+                    val changed = after.lines().filter { it.isNotBlank() && it !in beforeLines }
+                    File(k.out, "06-input-change.txt").writeText(
+                        "field=editable #" + index + " (the page's first numeric input; the page tags none of them)\n" +
+                            "from=" + before + "\nto=" + stepped + "\nlines_before=" + beforeLines.size +
+                            "\nlines_changed=" + changed.size + "\nresponded=" + changed.isNotEmpty() +
+                            "\n\n" + changed.joinToString("\n")
+                    )
+                    k.shot("07-input-change")
+                    runCatching { rule.onAllNodes(editable)[index].performTextReplacement(before) }
+                    k.hideKeyboard()
+                    if (changed.isEmpty()) {
+                        k.failures += "input change: " + before + " -> " + stepped +
+                            " left every visible line of the page unchanged"
+                    }
+                }
+            }
+        }
+    }
+
+    /** The page's exported PDF: taps the shared report button and records whether the file is readable. */
+    private fun pdfStep(k: SampleKit, name: String = "02-report") {
+        val pdf = k.export(name, k.R_("pdf_report"))
+        if (pdf != null) {
+            val pages = pdfPageCount(pdf)
+            val readable = pdf.length() > 1000 && pages > 0
+            File(k.out, name + ".txt").writeText(
+                "file=" + pdf.name + "\nbytes=" + pdf.length() + "\npdf_pages=" + pages +
+                    "\nreadable=" + readable + "\n"
+            )
+            if (!readable) k.failures += "PDF: not a readable PDF (bytes=" + pdf.length() + ", pages=" + pages + ")"
+        }
+    }
+
+    /** The page's exported DXF: taps its export button and records what the drawing contains. */
+    private fun dxfStep(k: SampleKit, button: SemanticsMatcher) {
+        val dxf = exportDxf(k, "03-drawing", button)
+        if (dxf == null) {
+            k.failures += "DXF: no .dxf file appeared in the app documents folder"
+        } else {
+            val s = DxfSummary.parse(dxf)
+            File(k.out, "03-drawing.txt").writeText(
+                "file=" + dxf.name + "\nbytes=" + dxf.length() + "\nentities=" + s.entities +
+                    "\ntypes=" + s.types.entries.joinToString("|") { it.key + "=" + it.value } +
+                    "\nlayers=" + s.layers.joinToString("|") +
+                    "\nparse_error=" + (s.parseError ?: "none") + "\n"
+            )
+            if (s.parseError != null || s.entities <= 0) {
+                k.failures += "DXF: the drawing has no readable entities (" + (s.parseError ?: "0 entities") + ")"
+            }
+        }
+    }
+
+    /**
+     * Writes what this run is, so an artifact folder says which page, which build and which device
+     * made it. Without the build, a screenshot cannot prove anything six months later: the sha is the
+     * one CI passed in, and the version name and code are read from the installed app itself.
+     */
+    private fun manifest(k: SampleKit) {
+        val files = k.out.listFiles().orEmpty().filter { it.isFile }.sortedBy { it.name }
+        val sha = InstrumentationRegistry.getArguments().getString(SHA_ARG)
+        val info = runCatching { context.packageManager.getPackageInfo(context.packageName, 0) }.getOrNull()
+        @Suppress("DEPRECATION")
+        val versionCode = info?.versionCode ?: 0
+        val text = StringBuilder()
+        text.appendLine("page=" + page)
+        text.appendLine("sha=" + (sha ?: "unknown"))
+        text.appendLine("sha_source=" + (if (sha != null) "instrumentation argument $SHA_ARG" else "not supplied: CI did not pass GITHUB_SHA"))
+        text.appendLine("version_name=" + (info?.versionName ?: "unknown"))
+        text.appendLine("version_code=" + versionCode)
+        text.appendLine("package=" + context.packageName)
+        text.appendLine("device=" + Build.MANUFACTURER + " " + Build.MODEL)
+        text.appendLine("sdk=" + Build.VERSION.SDK_INT)
+        text.appendLine("locale=" + Locale.getDefault().toLanguageTag())
+        text.appendLine("timestamp_ms=" + System.currentTimeMillis())
+        text.appendLine("files=" + files.size)
+        for (f in files) text.appendLine("  " + f.name + " " + f.length() + " bytes")
+        File(k.out, "manifest.txt").writeText(text.toString())
+    }
+
+    /** Types into a form field by its test tag, the way the page's own sample test does. */
+    private fun setTaggedField(id: String, value: String) {
+        val tag = hasTestTag("field_" + id)
+        rule.waitUntil(20000) {
+            runCatching { rule.onAllNodes(hasScrollAction())[0].performScrollToNode(tag) }
+            rule.onAllNodes(tag).fetchSemanticsNodes().isNotEmpty()
+        }
+        rule.onAllNodes(tag)[0].performTextReplacement(value)
+        rule.waitForIdle()
+    }
+
+    /** Every .dxf the app has written, by absolute path, in the folders its exporters use. */
+    private fun dxfFiles(): Map<String, File> {
+        val documents = context.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS) ?: context.cacheDir
+        return listOf(documents, File(documents, "DXF"), context.cacheDir)
+            .flatMap { d -> d.listFiles().orEmpty().filter { it.extension.equals("dxf", true) } }
+            .associateBy { it.absolutePath }
+    }
+
+    /**
+     * Taps the page's DXF button and copies the file the app writes, as <name>.dxf.
+     *
+     * DxfQuickExport writes the file first and then opens the platform share sheet, so the file exists
+     * whether or not a share target is there; the sheet is what breaks a test, not the export. Both
+     * chooser and send are intercepted so the sheet never takes the foreground, and the foreground is
+     * recovered anyway in case a device still shows it.
+     */
+    private fun exportDxf(k: SampleKit, name: String, button: SemanticsMatcher, waitMs: Long = 60000): File? {
+        val before = dxfFiles().keys
+        val chooser = instrumentation.addMonitor(IntentFilter(Intent.ACTION_CHOOSER), null, true)
+        val send = instrumentation.addMonitor(IntentFilter(Intent.ACTION_SEND), null, true)
+        fun newest(): File? = dxfFiles().filterKeys { it !in before }.values
+            .filter { it.length() > 100 }.maxByOrNull { it.lastModified() }
+        try {
+            for (attempt in 1..2) {
+                if (attempt == 2) { k.settleForeground(); k.heal() }
+                k.tapClickable(button)
+                val deadline = System.currentTimeMillis() + waitMs / 2
+                while (System.currentTimeMillis() < deadline) {
+                    if (newest() != null) {
+                        android.os.SystemClock.sleep(1500)
+                        val written = newest() ?: return null
+                        val copy = File(k.out, name + ".dxf")
+                        written.copyTo(copy, overwrite = true)
+                        k.settleForeground()
+                        return copy
+                    }
+                    android.os.SystemClock.sleep(1000)
+                }
+            }
+            return null
+        } finally {
+            instrumentation.removeMonitor(chooser)
+            instrumentation.removeMonitor(send)
+        }
+    }
+
+    private fun pdfPageCount(f: File): Int = runCatching {
+        ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
+            android.graphics.pdf.PdfRenderer(pfd).use { it.pageCount }
+        }
+    }.getOrDefault(0)
+
+    companion object {
+        const val PAGE_ARG = "pageArtifact"
+        const val SHA_ARG = "pageArtifactSha"
+    }
+}
