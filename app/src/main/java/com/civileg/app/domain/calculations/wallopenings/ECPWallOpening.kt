@@ -129,7 +129,16 @@ class ECPWallOpening : WallOpeningDesign {
         val d: Double,
         val mode: String,               // DEEP | BEAM | STRUT_AND_TIE | NO_SECTION
         val effectiveSpan: Double,      // Le
-        val asReq: Double,
+        /** The flexural steel the bending formula gives, before any minimum-steel rule. */
+        val asFlexural: Double,
+        /** Eq.4-9 minimum, mm2. */
+        val asMin: Double,
+        /** The area the design used: [asFlexural], or the minimum rule where it governs. */
+        val asDesigned: Double,
+        /** The width the shear stress was divided by: d, or min(d, Ln) for a deep lintel. */
+        val shearWidthMm: Double,
+        /** The deep-beam depth factor of Eq.4-56-b, or null where it was not applied. */
+        val deltaD: Double?,
         val bars: WallOpeningDesign.ReinforcementResult,
         val legs: Int,
         val s: Double,
@@ -257,7 +266,7 @@ class ECPWallOpening : WallOpeningDesign {
                 WallOpeningDesign.Status.NOT_ASSESSED
             }
             else -> {
-                util = max(tr.mu / tr.muMax, max(tr.qu / tr.qumax, tr.asReq / max(tr.bars.areaProvidedMm2, 1e-9)))
+                util = max(tr.mu / tr.muMax, max(tr.qu / tr.qumax, tr.asDesigned / max(tr.bars.areaProvidedMm2, 1e-9)))
                 tr.notes.forEach { warnList += it }
                 var st = if (tr.ok) WallOpeningDesign.Status.PASS else WallOpeningDesign.Status.FAIL
                 if (st == WallOpeningDesign.Status.PASS && !inputs.loadBasisConfirmed) {
@@ -274,14 +283,25 @@ class ECPWallOpening : WallOpeningDesign {
                 if (mode == "DEEP") "كمرة عميقة (Eq.6-29a)" else "كمرة عادية (Le/d > 4، بند 6-3-1-1)")
             val leM = le / 1000.0
             steps.add("Mu = w·Le²/8 = ${fmt1(w)}×${"%.2f".format(leM)}²/8 = ${"%.2f".format(tr.mu)} ك.ن.م")
+            val asFlexText = if (tr.asFlexural.isInfinite()) "لا حل: Mu أكبر من المقطع" else "${fmt1(tr.asFlexural)} مم²"
             if (mode == "DEEP") {
                 val ya = min(0.86 * le, 0.87 * d)
-                steps.add("ذراع العزم yα = min(0.86Le, 0.87d) = ${fmt1(ya)} مم (Eq.6-30a) → As = Mu/((fy/γs)·yα) = ${fmt1(tr.asReq)} مم²")
+                steps.add("ذراع العزم yα = min(0.86Le, 0.87d) = ${fmt1(ya)} مم (Eq.6-30a) → As,req = Mu/((fy/γs)·yα) = $asFlexText")
             } else {
-                steps.add("a = d - √(d² - 2Mu/(0.67fcu/γc·b)) ، As = (0.67fcu/γc)·b·a/(fy/γs) = ${fmt1(tr.asReq)} مم² (Eq.4-1, 4-2)، Mu,max = Rmax·fcu·b·d²/γc = ${"%.2f".format(tr.muMax)} ك.ن.م (Eq.4-4، Rmax = ${rMax(fy)} من Table 4-1)")
+                steps.add("a = d - √(d² - 2Mu/(0.67fcu/γc·b)) ، As,req = (0.67fcu/γc)·b·a/(fy/γs) = $asFlexText (Eq.4-1, 4-2)، Mu,max = Rmax·fcu·b·d²/γc = ${"%.2f".format(tr.muMax)} ك.ن.م (Eq.4-4، Rmax = ${rMax(fy)} من Table 4-1)")
             }
-            steps.add("تسليح سفلي: ${tr.bars.numberOfBars}Φ${tr.barDia.toInt()} = ${fmt1(tr.bars.areaProvidedMm2)} مم² (يشمل الحد الأدنى Eq.4-9)")
-            steps.add("القص: Qu = ${"%.2f".format(tr.qUkn)} ك.ن، qu = Qu/(b·d) = ${"%.3f".format(tr.qu)} MPa، qu,max = ${"%.2f".format(tr.qumax)} MPa (Eq.4-24, 4-27)")
+            // The area the design uses is not always the area the formula above gives. Where the minimum rule lifts it,
+            // that lift is its own step: a reader who recomputes the formula must be able to see where the difference came
+            // from, instead of finding a number under a formula that does not produce it.
+            if (tr.asDesigned > tr.asFlexural + 1e-9) {
+                steps.add("الحد الأدنى (Eq.4-9): As,min = ρmin·b·d = ${fmt1(tr.asMin)} مم²، ويجوز ألا يزيد على 1.3×As,req = ${fmt1(1.3 * tr.asFlexural)} مم² → As المستخدم = ${fmt1(tr.asDesigned)} مم²")
+            }
+            steps.add("تسليح سفلي: ${tr.bars.numberOfBars}Φ${tr.barDia.toInt()} = ${fmt1(tr.bars.areaProvidedMm2)} مم² مقابل As المستخدم ${fmt1(tr.asDesigned)} مم²")
+            // The shear stress is divided by the width the engine actually used, named on the line: d for a beam,
+            // min(d, Ln) for a deep lintel, where the whole depth is not effective.
+            val gText = if (tr.shearWidthMm < d - 1e-9) "g = min(d, Ln) = ${fmt1(tr.shearWidthMm)} مم" else "g = d = ${fmt1(tr.shearWidthMm)} مم"
+            val deltaText = tr.deltaD?.let { "، مضروباً في معامل العمق δd = 7/8 + 0.5/(Ln/d) = ${"%.3f".format(it)} (Eq.4-56-b)" } ?: ""
+            steps.add("القص: Qu = ${"%.2f".format(tr.qUkn)} ك.ن، qu = Qu/(b·g) = ${"%.3f".format(tr.qu)} MPa، $gText (Eq.4-24)، qu,max = ${"%.2f".format(tr.qumax)} MPa (Eq.4-27$deltaText)")
             steps.add("كانات Φ${tr.stirrupDia.toInt()} ${tr.legs} أفرع @ ${fmt(tr.s)} مم (qsu = ${"%.3f".format(tr.qsu)} MPa، Eq.4-33/4-34، الحد الأدنى Eq.4-40)")
         }
 
@@ -346,14 +366,24 @@ class ECPWallOpening : WallOpeningDesign {
         val d = h - cover - sd - bd / 2.0
         val notes = mutableListOf<Warn>()
         if (d <= 0.0) {
-            return Trial(sd, bd, d, "NO_SECTION", 0.0, 0.0, EMPTY, 0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, false, notes)
+            return Trial(
+                stirrupDia = sd, barDia = bd, d = d, mode = "NO_SECTION", effectiveSpan = 0.0,
+                asFlexural = 0.0, asMin = 0.0, asDesigned = 0.0, shearWidthMm = 0.0, deltaD = null,
+                bars = EMPTY, legs = 0, s = 0.0, qu = 0.0, qumax = 0.0, qsu = 0.0,
+                mu = 0.0, qUkn = 0.0, muMax = 0.0, rho = 1.0, ok = false, notes = notes
+            )
         }
         // البحر الفعال: بند 6-3-1-2 (الكمرة بسيطة الارتكاز على قطاعي الحائط)
         val le = min(cToC, min(clear + d, 1.05 * clear))
         val ratio = le / d
         if (ratio > 1.25 && ratio <= 4.0) {
             // النطاق الوسطي: بند 6-3-1-1 — يحتاج نموذج ضغط وشد (4-2-2-7-2 / 6-3-2-3)
-            return Trial(sd, bd, d, "STRUT_AND_TIE", le, 0.0, EMPTY, 0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, false, notes)
+            return Trial(
+                stirrupDia = sd, barDia = bd, d = d, mode = "STRUT_AND_TIE", effectiveSpan = le,
+                asFlexural = 0.0, asMin = 0.0, asDesigned = 0.0, shearWidthMm = 0.0, deltaD = null,
+                bars = EMPTY, legs = 0, s = 0.0, qu = 0.0, qumax = 0.0, qsu = 0.0,
+                mu = 0.0, qUkn = 0.0, muMax = 0.0, rho = 1.0, ok = false, notes = notes
+            )
         }
         val deep = ratio <= 1.25
         val leM = le / 1000.0
@@ -362,14 +392,14 @@ class ECPWallOpening : WallOpeningDesign {
         val muN = mu * 1e6
 
         // ───── انحناء ─────
-        val asReq: Double
+        val asFlexural: Double
         val muMax = rMax(fy) * fcu * b * d * d / GAMMA_C / 1e6   // Eq.4-4
         if (deep) {
             val ya = min(0.86 * le, 0.87 * d)              // Eq.6-30a
-            asReq = muN / (fyd * ya)
+            asFlexural = muN / (fyd * ya)
         } else {
             val disc = d * d - 2.0 * muN / (fcd * b)
-            asReq = if (disc <= 0.0) Double.POSITIVE_INFINITY
+            asFlexural = if (disc <= 0.0) Double.POSITIVE_INFINITY
             else fcd * b * (d - sqrt(disc)) / fyd            // Eq.4-1 / 4-2
         }
         var ok = true
@@ -379,7 +409,7 @@ class ECPWallOpening : WallOpeningDesign {
         }
         val muMin = max(0.225 * sqrt(fcu) / fy, 1.1 / fy)   // Eq.4-9
         val asMin = muMin * b * d
-        val asDesign = if (asReq.isInfinite()) asMin else max(asReq, min(asMin, 1.3 * asReq))
+        val asDesign = if (asFlexural.isInfinite()) asMin else max(asFlexural, min(asMin, 1.3 * asFlexural))
         val barArea = area(bd)
         val n = max(2, ceil(asDesign / barArea).toInt())
         val provided = n * barArea
@@ -388,8 +418,8 @@ class ECPWallOpening : WallOpeningDesign {
             numberOfBars = n,
             spacingMm = b / n,
             areaProvidedMm2 = provided,
-            areaRequiredMm2 = if (asReq.isInfinite()) asMin else asDesign,
-            isSafe = provided >= asDesign && !asReq.isInfinite()
+            areaRequiredMm2 = if (asFlexural.isInfinite()) asMin else asDesign,
+            isSafe = provided >= asDesign && !asFlexural.isInfinite()
         )
 
         // ───── قص (على البحر الصافي عند وجه الدعامة) ─────
@@ -408,11 +438,13 @@ class ECPWallOpening : WallOpeningDesign {
         var qumax = min(0.70 * sqrtF, 4.4)                       // Eq.4-27
         var qcuUnc = 0.16 * sqrtF                                // Eq.4-29
         var qcuCr = 0.12 * sqrtF                                 // Eq.4-30
+        var deltaD: Double? = null
         if (deep) {
-            val deltaD = 7.0 / 8.0 + 0.5 / (clear / d)           // Eq.4-56-b (على البحر الصافي)
+            val dD = 7.0 / 8.0 + 0.5 / (clear / d)               // Eq.4-56-b (على البحر الصافي)
+            deltaD = dD
             val dc = if (qU > 0.0) (3.5 - 2.5 * mAtSection / (qU * d / 1000.0)) else 2.5
             val deltaDc = min(2.5, max(1.0, dc))                 // Eq.4-56-c
-            qumax *= deltaD
+            qumax *= dD
             qcuUnc = min(deltaDc * qcuUnc, 0.30 * sqrtF)         // Eq.4-56-d
             qcuCr = min(deltaDc * qcuCr, 0.23 * sqrtF)           // Eq.4-56-e
         }
@@ -435,7 +467,13 @@ class ECPWallOpening : WallOpeningDesign {
         // qsu <= qu,max - qcu يجعل s = n·As/(ρ·b) >= As·fyd/(250·qsu) ≈ 64 مم لكانة Φ12،
         // أي أن التباعد الصغير غير قابل للوصول عملياً بعد نجاح فحص القص، فلا حاجة لافتراض غير موثق.
         val mode = if (deep) "DEEP" else "BEAM"
-        return Trial(sd, bd, d, mode, le, if (asReq.isInfinite()) asMin else asDesign, bars, legs, s, qu, qumax, qsu, mu, qU, muMax, rho, ok && bars.isSafe, notes)
+        return Trial(
+            stirrupDia = sd, barDia = bd, d = d, mode = mode, effectiveSpan = le,
+            asFlexural = asFlexural, asMin = asMin, asDesigned = if (asFlexural.isInfinite()) asMin else asDesign,
+            shearWidthMm = g, deltaD = deltaD,
+            bars = bars, legs = legs, s = s, qu = qu, qumax = qumax, qsu = qsu,
+            mu = mu, qUkn = qU, muMax = muMax, rho = rho, ok = ok && bars.isSafe, notes = notes
+        )
     }
 
     private fun floorTo5(x: Double) = floor(x / 5.0) * 5.0
