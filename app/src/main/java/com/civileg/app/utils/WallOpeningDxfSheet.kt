@@ -200,12 +200,13 @@ object WallOpeningDxfSheet {
         when (result.status) {
             WallOpeningDesign.Status.PASS -> lines.add("VERDICT: SAFE")
             WallOpeningDesign.Status.FAIL -> lines.add("VERDICT: FAIL - SEE THE PDF REPORT")
-            WallOpeningDesign.Status.NOT_ASSESSED -> {
-                // A check that did not run is stated in its own words, never as a bare label.
-                val reason = result.warningsEn?.firstOrNull { it.isNotBlank() }
-                val stated = if (reason != null && reason.all { it.code < 128 }) reason else "SEE THE PDF REPORT"
-                lines.addAll(wrap("VERDICT: INCOMPLETE - $stated"))
-            }
+            // No verdict line when nothing was assessed. A verdict word standing where a value belongs is read
+            // as a design, and "not assessed, because ..." is still a verdict word: a fabricator takes the sheet
+            // as built. The two causes end differently and neither prints here: the mid-range opening needs a
+            // strut-and-tie model this app does not implement (clauses 4-2-2-7-2 and 6-3-2-3), so there is no
+            // verdict to state and the warnings list below says what was found; an unconfirmed load basis
+            // produces no sheet at all, refused in WallOpeningViewModel before anything is drawn.
+            WallOpeningDesign.Status.NOT_ASSESSED -> Unit
         }
         val warnings = result.warningsEn.orEmpty().filter { it.isNotBlank() }
         if (warnings.isNotEmpty()) lines.add("WARNINGS: ${warnings.size} - SEE THE PDF REPORT")

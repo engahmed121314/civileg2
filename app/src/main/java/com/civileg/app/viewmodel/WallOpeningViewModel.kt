@@ -103,12 +103,26 @@ class WallOpeningViewModel @Inject constructor(
      * that does not carry its inputs exports nothing rather than a wall drawn from the screen's
      * fields. The DXF carries the same marks, spacings and verdict as the Compose sheet.
      */
+    /** The one sentence the page and the refusal share, so a user reads the same words in both places. */
+    private companion object {
+        const val UNCONFIRMED_LOAD_BASIS =
+            "No sheet is produced until the load basis is confirmed: confirm that the entered load is the " +
+                "factored (ultimate) linear load including self-weight."
+    }
+
     fun exportToDxf(
         context: android.content.Context,
         onComplete: (java.io.File?) -> Unit = {}
     ) {
         val res = _result.value ?: return
         val geom = res.inputs ?: return
+        // A sheet is a record of a design that was made. With the load basis unconfirmed there is no design to
+        // record, so nothing is exported and the page carries the sentence that says what to confirm.
+        if (!geom.loadBasisConfirmed) {
+            _error.postValue(UNCONFIRMED_LOAD_BASIS)
+            onComplete(null)
+            return
+        }
         val code = lastCode
         com.civileg.app.utils.DxfQuickExport.export(
             context = context,
@@ -133,6 +147,12 @@ class WallOpeningViewModel @Inject constructor(
         // A record saved before the field carries no geometry. Nothing is exported rather than a
         // sheet drawn on substituted dimensions; the page states the absence.
         val geom = res.inputs ?: return
+        // Same rule as the DXF: an unconfirmed load basis means no sheet, not a sheet with a caveat on it.
+        if (!geom.loadBasisConfirmed) {
+            _error.postValue(UNCONFIRMED_LOAD_BASIS)
+            onComplete(null)
+            return
+        }
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             try {
                 val code = lastCode
@@ -149,10 +169,11 @@ class WallOpeningViewModel @Inject constructor(
                     fcu = geom.fcu,
                     fy = geom.fy,
                     isSafe = res.isSafe,
+                    // No verdict when nothing was assessed: the same rule as the DXF sheet.
                     verdict = when (res.status) {
                         WallOpeningDesign.Status.PASS -> "Result: PASS"
                         WallOpeningDesign.Status.FAIL -> "Result: FAIL (see warnings in the app)"
-                        WallOpeningDesign.Status.NOT_ASSESSED -> "Result: NOT ASSESSED (see warnings in the app)"
+                        WallOpeningDesign.Status.NOT_ASSESSED -> ""
                     },
                     openingOffsetLeft = res.lintel?.openingOffsetLeftMm ?: geom.openingOffsetFromLeftMm,
                     cover = geom.coverMm,
@@ -199,10 +220,13 @@ class WallOpeningViewModel @Inject constructor(
                     resultsMap["Wall Vertical Mesh (each face)"] = "T${l.verticalMeshDiaMm.toInt()} @ ${l.verticalMeshSpacingMm.toInt()} mm"
                     resultsMap["Wall Horizontal Mesh (each face)"] = "T${l.horizontalMeshDiaMm.toInt()} @ ${l.horizontalMeshSpacingMm.toInt()} mm"
                 }
-                resultsMap["Safety Status"] = when (res.status) {
-                    WallOpeningDesign.Status.PASS -> "SAFE (PASS)"
-                    WallOpeningDesign.Status.FAIL -> "UNSAFE (FAIL)"
-                    WallOpeningDesign.Status.NOT_ASSESSED -> "NOT ASSESSED (see warnings)"
+                // The status row exists only when there is a status to report. When nothing was assessed the
+                // row is left out rather than filled with a word that says so: the warnings row below names what
+                // was found, and a verdict word in a report is read as a verdict.
+                when (res.status) {
+                    WallOpeningDesign.Status.PASS -> resultsMap["Safety Status"] = "SAFE (PASS)"
+                    WallOpeningDesign.Status.FAIL -> resultsMap["Safety Status"] = "UNSAFE (FAIL)"
+                    WallOpeningDesign.Status.NOT_ASSESSED -> Unit
                 }
                 // The report is English-only and this page has no DXF sheet, so the warnings reach the
                 // reader through this row; exportWarnings keeps the Arabic display list off the PDF.

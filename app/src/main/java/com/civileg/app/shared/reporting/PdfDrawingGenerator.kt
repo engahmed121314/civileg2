@@ -3609,13 +3609,17 @@ object PdfDrawingGenerator {
         // Vertical budget: title baseline 34 (18f -> bottom ~39), verdict baseline 62 (16f -> bottom ~66),
         // view-1 label baseline 96 (18f -> top ~78, bottom ~100), wall box top 112: nothing touches.
         canvas.drawText("Wall Opening Detail  |  $codeLabel", 40f, 34f, titleP)
-        val verdictColor = when {
-            verdict.contains("PASS") -> Color.parseColor("#2ECC71")
-            verdict.contains("FAIL") -> Color.parseColor("#E74C3C")
-            else -> Color.parseColor("#F39C12") // NOT ASSESSED: neutral amber
+        // Blank means there is no verdict to state: a design that was not assessed prints no verdict word, so
+        // the line is skipped rather than filled with a neutral one.
+        if (verdict.isNotBlank()) {
+            val verdictColor = when {
+                verdict.contains("PASS") -> Color.parseColor("#2ECC71")
+                verdict.contains("FAIL") -> Color.parseColor("#E74C3C")
+                else -> Color.parseColor("#F39C12")
+            }
+            val verdictP = textPaint(verdictColor, 16f, true)
+            canvas.drawText(verdict, 40f, 62f, verdictP)
         }
-        val verdictP = textPaint(verdictColor, 16f, true)
-        canvas.drawText(verdict, 40f, 62f, verdictP)
 
         // ── View 1: elevation to scale ─────────────────────────────────────
         val boxL = 60f; val boxT = 112f; val boxW = 560f; val boxH = 238f
