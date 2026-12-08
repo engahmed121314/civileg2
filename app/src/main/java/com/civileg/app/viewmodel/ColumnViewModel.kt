@@ -526,7 +526,16 @@ class ColumnViewModel @Inject constructor(
                 barDiaMm = res.reinforcement.diameter.toDouble(),
                 barCount = res.reinforcement.numBars,
                 tieDiaMm = res.stirrups.diameter.toDouble(),
-                tieSpacingMm = res.stirrups.spacing.toDouble(),
+                // The sheet draws the result's zones, the list the page, the schedule and the quantities read. A result
+                // that carries none (an older design whose engine wrote no layout) still gets its one spacing over the
+                // height, which is the layout it was drawn with before.
+                tieZones = res.stirrups.zones.ifEmpty {
+                    listOf(
+                        com.civileg.app.domain.entities.StirrupZone(
+                            "full height", 0.0, snap.heightM * 1000.0, res.stirrups.spacing.toDouble()
+                        )
+                    )
+                },
                 fyMpa = snap.fy,
                 reviewNotes = listOf(
                     "REVIEW ONLY - NOT A FABRICATION DETAIL",

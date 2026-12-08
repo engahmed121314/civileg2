@@ -1,6 +1,8 @@
 package com.civileg.app.utils
 
 import com.civileg.app.domain.calculations.column.ColumnBarPlacement
+import com.civileg.app.domain.calculations.column.SeismicColumnConfinement
+import com.civileg.app.domain.entities.StirrupZone
 import com.civileg.app.domain.calculations.utils.BeamSteelTakeoff
 
 /**
@@ -398,7 +400,10 @@ object ElementDxfDrawings {
      * at the calc spacing, section with the bars at the corners and along the faces (never a loose bar off the faces) and a closed tie
      * with 135 degree hooks, mark callouts (1 longitudinal, 2 tie), bar shapes panel and schedule.
      * Values: SBC 304-CR-2018 Table 25.3.1 (90 degree hook, 12 db extension), Table 25.3.2 (tie hook), 25.5.5.1(a) (compression lap).
-     * Tie zones, crossties and tie spacing limits are NOT drawn or assessed (no confirmed code page).
+     * Ties are drawn and counted from the result's own zones, the list the page, the column schedule and the
+     * quantities read: one zone over the height where the code gives no confined length, three where it does, the
+     * confined length at its dense spacing at the head and the base and the ordinary spacing above it. Crossties are
+     * drawn where the bars need them.
      */
     fun columnSheet(
         title: String,
@@ -409,7 +414,8 @@ object ElementDxfDrawings {
         barDiaMm: Double,
         barCount: Int,
         tieDiaMm: Double,
-        tieSpacingMm: Double,
+        /** The result's tie zones, in order up the member. The sheet draws and counts from these and from nothing else. */
+        tieZones: List<StirrupZone>,
         fyMpa: Double,
         reviewNotes: List<String> = emptyList(),
         /** English warnings that change how the sheet is read; the caller passes exportWarnings(...). Empty prints no block. */
@@ -421,7 +427,13 @@ object ElementDxfDrawings {
         val drawSec = part == 0 || part == 2
         require(widthMm > 0 && depthMm > 0 && heightMm > 0 && barCount >= 4 && barDiaMm > 0 && tieDiaMm > 0)
         val r = (widthMm / 5.0).coerceIn(60.0, 120.0)
-        val sT = tieSpacingMm.coerceAtLeast(50.0)
+        require(tieZones.isNotEmpty()) { "A column sheet needs the result's tie zones; this one has none." }
+        val zones = tieZones.sortedBy { it.startLocation }
+        // The spacing outside the confined length is the largest the member carries; a member with one zone carries it alone.
+        val sT = zones.maxOf { it.spacing }.coerceAtLeast(50.0)
+        val denseSpacings = zones.map { it.spacing }.distinct().filter { it < sT }.sorted()
+        val zoneSummary = if (denseSpacings.isEmpty()) "@ ${fmt(sT)} mm"
+            else "@ ${fmt(sT)} mm, ${denseSpacings.joinToString(", ") { fmt(it) }} mm inside the confined length"
         val f = 3.0
         val lap = if (fyMpa > 0.0) maxOf(if (fyMpa <= 420.0) 0.071 * fyMpa * barDiaMm else (0.13 * fyMpa - 24.0) * barDiaMm, 300.0) else 0.0
         val hook = 12.0 * barDiaMm
@@ -432,9 +444,9 @@ object ElementDxfDrawings {
         // Section: width = depth direction shown horizontally
         val H = heightMm + 900.0
         if (part == 0) ex.sheetFrame(secX + sw + 3000.0, H)
-        // Tie count is needed by the schedule whichever part is drawn
-        var nTies = 0
-        run { var yy = coverMm; while (yy <= heightMm - coverMm) { nTies++; yy += sT } }
+        // The count is the one the column schedule and the quantities use, from the same function, whichever part is
+        // drawn, so the sheet and the schedule cannot report two different tie counts for one member.
+        val nTies = SeismicColumnConfinement.tieCount(zones).coerceAtLeast(1)
         if (drawElev) {
         // Elevation
         ex.addText(elevX, heightMm + 250.0, "ELEVATION", r * 0.9, "TEXT")
@@ -445,10 +457,17 @@ object ElementDxfDrawings {
         // starter hooks turned outward at the foot
         ex.addLine2D(elevX + ins, 0.0, elevX + ins - minOf(hook, 600.0), 0.0, "0_REBAR_BOTTOM")
         ex.addLine2D(elevX + widthMm - ins, 0.0, elevX + widthMm - ins + minOf(hook, 600.0), 0.0, "0_REBAR_BOTTOM")
-        var y = coverMm
-        while (y <= heightMm - coverMm) {
-            ex.addLine2D(elevX + coverMm, y, elevX + widthMm - coverMm, y, "0_REBAR_STIRRUP")
-            y += sT
+        // A tie at every step of the zone it sits in: dense through the confined length at the head and the base, the
+        // ordinary spacing above it. A tie is not drawn on the end face, which is the face the member is cast against.
+        zones.forEach { z ->
+            val sp = z.spacing.coerceAtLeast(50.0)
+            var y = z.startLocation
+            while (y <= z.endLocation + 1e-6) {
+                if (y >= coverMm && y <= heightMm - coverMm) {
+                    ex.addLine2D(elevX + coverMm, y, elevX + widthMm - coverMm, y, "0_REBAR_STIRRUP")
+                }
+                y += sp
+            }
         }
         if (lap > 0.0) {
             val lx = elevX - 180.0
@@ -465,9 +484,20 @@ object ElementDxfDrawings {
             ex.addText(lx - 50.0 - lapTxt.length * lapH * 0.72, ly - lapH / 2.0, lapTxt, lapH, "TEXT")
         }
         ex.addDimensionV(0.0, heightMm, elevX + widthMm + 250.0, fmt(heightMm), offset = 100.0)
-        ex.addText(elevX + widthMm + 500.0, heightMm * 0.5, "TIES @ ${fmt(sT)}", maxOf(r * 0.7, heightMm / 60.0), "TEXT", 90.0)
+        // One label per spacing the member carries, set against the zone that carries it, so the dense band is labelled
+        // where it is and not only in the notes.
+        val tieTextH = maxOf(r * 0.7, heightMm / 60.0)
+        zones.distinctBy { it.spacing }.forEach { z ->
+            ex.addText(elevX + widthMm + 500.0, (z.startLocation + z.endLocation) / 2.0, "TIES @ ${fmt(z.spacing)}", tieTextH, "TEXT", 90.0)
+        }
         callout(ex, "1", elevX - r * 2.5, heightMm * 0.35, elevX + ins, heightMm * 0.35, r)
-        callout(ex, "2", elevX + widthMm + r * 2.2, heightMm * 0.78, elevX + widthMm - coverMm, run { var yy = coverMm; while (yy + sT <= heightMm * 0.78) yy += sT; yy }, r)
+        // The tie the tie callout points at: the highest one drawn below three quarters of the height, from the zones.
+        val tieYs = zones.flatMap { z ->
+            val sp = z.spacing.coerceAtLeast(50.0)
+            generateSequence(z.startLocation) { it + sp }.takeWhile { it <= z.endLocation + 1e-6 }.toList()
+        }.filter { it >= coverMm && it <= heightMm - coverMm }
+        val calloutTieY = tieYs.filter { it <= heightMm * 0.78 }.maxOrNull() ?: tieYs.firstOrNull() ?: heightMm * 0.78
+        callout(ex, "2", elevX + widthMm + r * 2.2, heightMm * 0.78, elevX + widthMm - coverMm, calloutTieY, r)
         }
         // Section (width b horizontal = depthMm side, h vertical = widthMm side)
         // Bar positions come from the shared layout rule (ColumnBarPlacement), the same one the column moment capacity is
@@ -526,7 +556,7 @@ object ElementDxfDrawings {
             var ly = -760.0
             ex.addText(secX, ly, "MARKS", lt, "TEXT"); ly -= lt * 1.8
             ex.addText(secX, ly, "1  MAIN BARS ${barCount}\u00D8${fmt(barDiaMm)}", lt, "TEXT"); ly -= lt * 1.8
-            ex.addText(secX, ly, "2  TIE \u00D8${fmt(tieDiaMm)} @ ${fmt(sT)} mm, 135 deg hooks", lt, "TEXT"); ly -= lt * 1.8
+            ex.addText(secX, ly, "2  TIE \u00D8${fmt(tieDiaMm)} $zoneSummary, 135 deg hooks", lt, "TEXT"); ly -= lt * 1.8
             if (nCrossSets > 0) ex.addText(secX, ly, if (useDiamond) "3  INNER CLOSED STIRRUP \u00D8${fmt(tieDiaMm)}" else "3  CROSSTIE \u00D8${fmt(tieDiaMm)}", lt, "TEXT")
         }
         // Shapes and schedule
@@ -544,7 +574,7 @@ object ElementDxfDrawings {
             val c2 = Detailing.stirrupCut(depthMm - 2.0 * coverMm, widthMm - 2.0 * coverMm, tieDiaMm)
             shapes += BarShape("2", p2, tieDiaMm, sT, nTies, closedStirrupNoLabel, c2,
                 labels = hookIdx.associateWith { fmt(Detailing.stirrupExt(tieDiaMm)) },
-                basis = listOf("two 135deg hooks, ext ${fmt(Detailing.stirrupExt(tieDiaMm))}; 2x(${fmt(depthMm - 2.0 * coverMm)}+${fmt(widthMm - 2.0 * coverMm)}) centreline, 4 corners", "cut ${fmt(c2)}, $nTies ties = 3000 / ${fmt(sT)}"))
+                basis = listOf("two 135deg hooks, ext ${fmt(Detailing.stirrupExt(tieDiaMm))}; 2x(${fmt(depthMm - 2.0 * coverMm)}+${fmt(widthMm - 2.0 * coverMm)}) centreline, 4 corners", "cut ${fmt(c2)}; $nTies ties over the height, $zoneSummary"))
         }
         if (nCrossSets > 0 && useDiamond) {
             val ext = Detailing.stirrupExt(tieDiaMm)
@@ -578,20 +608,23 @@ object ElementDxfDrawings {
         val maxTie = minOf(16.0 * barDiaMm, 48.0 * tieDiaMm, minOf(widthMm, depthMm))
         val elMax = minOf(200.0, 15.0 * barDiaMm)
         val minDia = maxOf(8.0, 0.25 * barDiaMm)
-        tieNotes += "Tie spacing ${fmt(sT)} mm: limit ${fmt(maxTie)} mm (SBC 304-CR-2018 25.7.2.1(b)) " + (if (sT <= maxTie) "OK" else "NOT SATISFIED") + "; limit ${fmt(elMax)} mm (the design reference, ECP 203-2025 6-4-7 g) " + if (sT <= elMax) "OK" else "NOT SATISFIED"
+        tieNotes += zones.map { it.spacing }.distinct().sortedDescending().joinToString("; ") { sp ->
+            "Tie spacing ${fmt(sp)} mm: limit ${fmt(maxTie)} mm (SBC 304-CR-2018 25.7.2.1(b)) " + (if (sp <= maxTie) "OK" else "NOT SATISFIED") + "; limit ${fmt(elMax)} mm (the design reference, ECP 203-2025 6-4-7 g) " + if (sp <= elMax) "OK" else "NOT SATISFIED"
+        }
         tieNotes += "Tie dia Ø${fmt(tieDiaMm)}: SBC 25.7.2.2(a) min Ø10 up to Ø32 bars " + (if (tieDiaMm >= 10.0 || barDiaMm > 32.0) "OK" else "BELOW") + "; min ${fmt(minDia)} mm (the design reference, ECP 6-4-7 g) " + if (tieDiaMm >= minDia) "OK" else "BELOW"
         tieNotes += "Lateral support of bars (25.7.2.3(b): no bar more than 150 mm clear from a supported bar): clear gaps ${fmt(gapAcross)} mm (along ${fmt(depthMm)} face) and ${fmt(gapDown)} mm (along ${fmt(widthMm)} face): " + if (crossAcross || crossDown) if (useDiamond) "bars more than 150 mm apart must be tied (the design reference): mark 3, an inner closed stirrup with 135 deg hooks through the mid-face bars, drawn at every tie level" else "CROSSTIES REQUIRED: mark 3 drawn at every tie level, one 135 deg and one 90 deg hook (25.7.2.3.1, Tables 25.3.1-2)" else "OK with the perimeter tie"
         tieNotes += "Cut length basis (outside dimensions as drawn): mark 1 = ${fmt(hook)} hook + ${fmt(barLen + lap)} (${fmt(barLen)} height less cover + ${fmt(lap)} lap) = ${fmt(hook + barLen + lap)} less 90 deg bend deduction = ${fmt(cutL)}; marks 2 and 3 = centreline length plus hook arcs and straight extensions"
         run {
             // ECP 203-2025 printed clause 6-4-7 item (h): tie volume at least 0.25% of the concrete volume.
-            val perM = 1000.0 / sT
+            // Ties per metre over the whole height, not at one spacing: the confined length carries more of them.
+            val perM = if (heightMm > 0.0) nTies * 1000.0 / heightMm else 0.0
             var lenSum = Detailing.stirrupCut(depthMm - 2.0 * coverMm, widthMm - 2.0 * coverMm, tieDiaMm)
             if (nCrossSets > 0) lenSum += shapes.last().cutMm
             val tieVol = perM * lenSum * Math.PI * tieDiaMm * tieDiaMm / 4.0
             val pct = tieVol / (widthMm * depthMm * 1000.0) * 100.0
             tieNotes += "ECP 203-2025 (6-4-7 h): tie volume per metre ${String.format(java.util.Locale.US, "%.2f", pct)}% of the concrete volume, at least 0.25%: " + if (pct >= 0.25) "OK" else "NOT SATISFIED"
         }
-        if (part == 0) ex.notes(title, panelLeft + panelW, H, "b x h = ${fmt(widthMm)} x ${fmt(depthMm)}  H = ${fmt(heightMm)} mm", "", reviewNotes.filterNot { it.startsWith("Ties drawn at one spacing") } + "Ties drawn at one spacing along the height." + tieNotes + warningLines(warnings))
+        if (part == 0) ex.notes(title, panelLeft + panelW, H, "b x h = ${fmt(widthMm)} x ${fmt(depthMm)}  H = ${fmt(heightMm)} mm", "", reviewNotes.filterNot { it.startsWith("Ties drawn at one spacing") } + "Ties drawn from the result's zones: $zoneSummary over the height." + tieNotes + warningLines(warnings))
     }
 
     /** Beam elevation: span outline with top/bottom bars and stirrup ticks. */

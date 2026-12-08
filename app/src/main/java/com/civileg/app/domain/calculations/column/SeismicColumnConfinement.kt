@@ -104,6 +104,16 @@ object SeismicColumnConfinement {
      * @param normalSpacingMm the tie spacing outside the confined length
      * @param zone the confined length and the spacing inside it, or [Zone] with [Zone.holds] false for no zone
      */
+    /**
+     * The number of ties a zone list carries: each zone at its own spacing, one tie at every step and one at the end of
+     * the zone. The column schedule, the quantities and the DXF sheet all read this, so no two of them can report a
+     * different count for one member.
+     */
+    fun tieCount(zones: List<StirrupZone>): Int = zones.sumOf { z ->
+        val length = z.endLocation - z.startLocation
+        if (length > 0.0 && z.spacing > 0.0) (length / z.spacing).toInt() + 1 else 0
+    }
+
     fun zones(heightMm: Double, normalSpacingMm: Double, zone: Zone): List<StirrupZone> {
         if (heightMm <= 0.0 || normalSpacingMm <= 0.0) return emptyList()
         if (!zone.holds) return listOf(StirrupZone("full height", 0.0, heightMm, normalSpacingMm))
