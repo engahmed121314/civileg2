@@ -13,13 +13,13 @@ import com.civileg.app.domain.calculations.aci.ACIDoublyReinforcedBeam
  *
  * Clauses read by the master calc-fix: 9.6.1.2 min steel, Table 21.2.1/21.2.2 phi (tension-controlled 0.9),
  * 22.2.2.1 eps_cu 0.003, Table 22.2.2.4.3 beta1. Other clause numbers in the engine are from recall and are not cited.
- * App rule: the input is the cube strength fcu and f'c = 0.8 fcu (the same conversion as SBCBeam); the result's K is Mu / (fcu b d^2).
+ * The input strength is used as entered, with no cube-to-cylinder factor (the same rule as SBCBeam); the result's K is Mu / (fcu b d^2).
  */
 data class DoublyReinforcedBeamResult(
     val mu: Double,                        // Applied ultimate moment (kN.m)
     val muMaxSingle: Double,               // Max moment for singly reinforced (kN.m)
     val needsCompressionSteel: Boolean,
-    val k: Double,                         // Design factor K = Mu / (f'c * b * d^2), f'c = 0.8 fcu
+    val k: Double,                         // Design factor K = Mu / (f'c * b * d^2), f'c the value entered
     val kBal: Double,                      // Balanced K
     val r: Double,                         // R = K
     val rBal: Double,                      // Balanced R
@@ -49,12 +49,13 @@ class SBCDoublyReinforcedBeam {
 
     /**
      * K at the tension-controlled limit (largest K of a singly reinforced section, phi included), in the same units as the result's K:
-     * Mu / (fcu b d^2), with f'c = 0.8 fcu (app rule). About 0.164 at fcu 25 (hand check: phi 0.9 x 0.85 x 0.8 x a/d (1 - a/2d) with a/d = 0.85 x 0.375).
+     * Mu / (fcu b d^2), with f'c taken as entered, so the denominator and the strength in the ratio are the same number.
+     * About 0.205 at fcu 25 (hand check: phi 0.9 x 0.85 x a/d (1 - a/2d) with a/d = 0.85 x 0.375).
      */
     fun calculateKBal(fcu: Double, fy: Double): Double {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
-        return engine.calculateRMax(0.8 * fcu, fy) / fcu
+        return engine.calculateRMax(fcu, fy) / fcu
     }
 
     /** R_bal = K_bal (1 - 0.5 K_bal), kept as before for callers. */
@@ -63,7 +64,7 @@ class SBCDoublyReinforcedBeam {
     /**
      * @param mu applied ultimate moment (kN.m)
      * @param b beam width (mm), @param h total depth (mm)
-     * @param fcu cube strength (MPa); f'c = 0.8 fcu (app rule)
+     * @param fcu strength (MPa) as entered; no cube-to-cylinder factor is applied
      * @param fy steel yield (MPa)
      * @param cover cover to the bar surface (mm), @param tensionBarDia / compBarDia assumed bar diameters (mm)
      */
@@ -82,7 +83,7 @@ class SBCDoublyReinforcedBeam {
         InputGuard.positive("h", h)
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
-        val r = engine.design(mu, b, h, 0.8 * fcu, fy, cover, tensionBarDia, compBarDia)
+        val r = engine.design(mu, b, h, fcu, fy, cover, tensionBarDia, compBarDia)
         val kBal = calculateKBal(fcu, fy)
         val k = mu * 1e6 / (fcu * b * r.d * r.d)
         return DoublyReinforcedBeamResult(

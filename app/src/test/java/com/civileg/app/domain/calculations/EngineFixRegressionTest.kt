@@ -26,7 +26,9 @@ class EngineFixRegressionTest {
         val b = 400.0
         val d = 400.0
         val Ag = b * d
-        val fcPrime = 0.8 * fcu
+        // f'c as entered, the convention the engine uses. The demand below is built from it, so it moves with the
+        // convention instead of quietly disagreeing with the engine: 2161.9 kN here (it was 1812.7 kN at f'c = 20).
+        val fcPrime = fcu
 
         // Demand chosen so the exact required steel = 2000 mm² (> 1% Ag = 1600 mm²)
         val asTarget = 2000.0
@@ -49,10 +51,12 @@ class EngineFixRegressionTest {
     // ── SBC doubly-reinforced: ACI-style limit (strain compatibility, eps_t = 0.005, phi 0.9), no ECP gammas ──
     @Test
     fun `SBC doubly reinforced kBal is the tension-controlled limit`() {
-        // Hand check: f'c = 0.8 fcu; a/d = beta1 x 0.375 = 0.85 x 0.375 = 0.31875;
-        // K = phi x 0.85 x 0.8 x (a/d)(1 - a/2d) = 0.9 x 0.68 x 0.31875 x 0.840625 = 0.1640 (independent of fcu and fy)
+        // Hand check: f'c taken as entered; a/d = beta1 x 0.375 = 0.85 x 0.375 = 0.31875;
+        // K = phi x 0.85 x (a/d)(1 - a/2d) = 0.9 x 0.85 x 0.31875 x 0.840625 = 0.2050 (independent of fcu and fy)
+        // K_bal = R_max(f'c = 25, fy 360) / 25 = 5.125 / 25; it is a ratio on the entered strength, so removing the
+        // 0.8 factor raises it by exactly 1/0.8: 0.1640 / 0.8 = 0.2050.
         val kBal = SBCDoublyReinforcedBeam().calculateKBal(25.0, 360.0)
-        assertEquals(0.1640, kBal, 0.0005)
+        assertEquals(0.2050, kBal, 0.0005)
     }
 
     @Test
