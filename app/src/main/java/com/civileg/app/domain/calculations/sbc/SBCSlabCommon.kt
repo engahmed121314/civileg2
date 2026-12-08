@@ -41,7 +41,11 @@ internal object SBCSlabCommon {
         return cleaned.setScale(n, RoundingMode.HALF_UP).toPlainString()
     }
 
-    data class Loads(val wu: Double, val ws: Double, val text: String)
+    /**
+     * [deadFactor] and [liveFactor] are the factors [wu] was built from, so a consumer can say which pair it used
+     * instead of restating the numbers. A dead-only combination carries a zero live factor: no live load was in it.
+     */
+    data class Loads(val wu: Double, val ws: Double, val text: String, val deadFactor: Double, val liveFactor: Double)
 
     /**
      * SBC 304 Table 5.3.1. Dead + live is Eq (5.3.1b), U = 1.4D + 1.7L + 0.5(Lr or R); this page has no roof
@@ -60,9 +64,14 @@ internal object SBCSlabCommon {
                 "is employed and approved by the authority having jurisdiction, and the app records nothing about that " +
                 "condition, so the table's own factors are used / " +
                 "التركيبة المخفضة 1.2D + 1.6L من ملاحظة 1 على المعادلة 5.3.1ب مسموحة فقط عند وجود مهندس فحص خاص معتمد " +
-                "من الجهة المختصة، والتطبيق لا يسجل شيئاً عن هذا الشرط، لذلك تُستخدم معاملات الجدول كما هي"
+                "من الجهة المختصة، والتطبيق لا يسجل شيئاً عن هذا الشرط، لذلك تُستخدم معاملات الجدول كما هي",
+            1.4, 1.7
         )
-        LoadCombination.DEAD_ONLY -> Loads(1.4 * dead, dead, "wu = 1.4D = ${f(1.4 * dead, 2)} kN/m2 (SBC 304 Table 5.3.1, Eq 5.3.1a)")
+        LoadCombination.DEAD_ONLY -> Loads(
+            1.4 * dead, dead,
+            "wu = 1.4D = ${f(1.4 * dead, 2)} kN/m2 (SBC 304 Table 5.3.1, Eq 5.3.1a)",
+            1.4, 0.0
+        )
         else -> throw IllegalArgumentException(
             "Load combination ${combo.name} is not implemented for this slab kind: use Dead + Live or Dead only / " +
                 "تركيبة الأحمال غير مدعومة لهذا النوع من البلاطات: استخدم حمل ميت + حي أو حمل ميت فقط"

@@ -608,7 +608,7 @@ class PostTensionedTest {
     }
 
     @Test
-    fun `SBC post-tensioned demand is Table 5.3.1's pair, not ACI's`() {
+    fun `SBC post-tensioned demand is Table 5-3-1's pair, not ACI's`() {
         // SBC 304 Table 5.3.1 Eq (5.3.1b): 1.4D + 1.7L, with no roof live or rain term on this page. Footnote 1's
         // 1.2D + 1.6L needs a special inspection professional the page records nothing about, so it is not offered.
         assertEquals(1.40, SBC_PT_PARAMS.deadFactor, 1e-9)

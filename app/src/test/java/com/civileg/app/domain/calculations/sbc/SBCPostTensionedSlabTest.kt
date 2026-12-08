@@ -131,4 +131,27 @@ class SBCPostTensionedSlabTest {
         assertTrue(r.slabType.codeReference.contains("318-14"))
         assertFalse(r.slabType.codeReference.contains("318-24"))
     }
+
+    /**
+     * The PT card says which load pair its numbers came from, and the pair is the one the engine actually applied:
+     * SBC 304 Table 5.3.1 gives 1.4D + 1.7L, not the ACI 1.2D + 1.6L the other codes use.
+     */
+    @Test
+    fun thePostTensionedResultCarriesThePairItUsed() {
+        val result = design(slab())
+        val pt = result.postTensionCalculations
+        assertNotNull(pt)
+        assertEquals(1.40, pt!!.deadFactor!!, 1e-9)
+        assertEquals(1.70, pt.liveFactor!!, 1e-9)
+    }
+
+    /** A dead-only combination has no live factor, and the result says zero rather than a live factor nobody applied. */
+    @Test
+    fun aDeadOnlyCombinationCarriesNoLiveFactor() {
+        val result = design(slab(), combo = LoadCombination.DEAD_ONLY)
+        val pt = result.postTensionCalculations
+        assertNotNull(pt)
+        assertEquals(1.40, pt!!.deadFactor!!, 1e-9)
+        assertEquals(0.0, pt.liveFactor!!, 1e-9)
+    }
 }

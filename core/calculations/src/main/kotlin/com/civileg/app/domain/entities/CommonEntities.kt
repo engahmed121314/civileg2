@@ -125,7 +125,10 @@ data class PostTensionCalculations(
     val stressAtService: Double = 0.0,
     val isSafe: Boolean = true,
     /** Set when a number here could not be computed. While it is set, the fields above carry no result. */
-    val notComputedReason: String? = null
+    val notComputedReason: String? = null,
+    /** The load factors the numbers above were computed with. Null when no combination was applied. */
+    val deadFactor: Double? = null,
+    val liveFactor: Double? = null
 ) : Parcelable
 
 @Parcelize
