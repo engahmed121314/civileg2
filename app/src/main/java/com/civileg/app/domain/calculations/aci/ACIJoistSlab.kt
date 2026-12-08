@@ -4,6 +4,7 @@ import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.beam.BeamBarLayout
 import com.civileg.app.domain.entities.BarBondClass
 import com.civileg.app.domain.calculations.base.HordiSlabDesign
+import com.civileg.app.domain.calculations.base.HordiEffectiveDepth
 import com.civileg.app.domain.calculations.base.HordiDeemedToSatisfy
 import com.civileg.app.domain.calculations.base.SlabSupportCondition
 import com.civileg.app.domain.calculations.base.DeflectionLoadingApplicability
@@ -71,7 +72,11 @@ class ACIJoistSlab : HordiSlabDesign {
         val b = ribSpacing
         val bw = ribWidth
         val h = totalThickness
-        val d = h - coverMm - mainBarDiaMm / 2.0 // Effective depth from caller cover + bar radius
+        // Effective depth to the main-bar centre: the bars the layout places sit inside the link, so
+        // the link is part of d. Leaving it out overstates d, which understates the required steel and
+        // the shear capacity on every ACI rib. The convention itself is stated once, in
+        // HordiEffectiveDepth, and read here, so this page and the SBC and ECP ribs cannot drift apart.
+        val d = HordiEffectiveDepth.of(h, coverMm, linkDiaMm, mainBarDiaMm)
 
         // ACI 9.8.1.1 to 9.8.1.4 limits. 9.8.1.3 reads "Overall depth of ribs shall not exceed 3.5 times
         // the minimum width": overall depth is the full rib depth h, the sense the code uses in 9.3.1.1
@@ -272,7 +277,7 @@ class ACIJoistSlab : HordiSlabDesign {
             warnings = geometryWarnings + coverWarnings + toppingWarnings + bondWarnings + fitWarnings + flexureWarnings + shearWarnings + servWarnings,
             missingInputWarnings = bondMissingInput + (if (!serv.evaluated) servWarnings else emptyList<String>()),
             codeNotes = listOf(
-                "Effective depth d = h - coverMm - mainBarDiaMm/2 = h - ${(coverMm + mainBarDiaMm / 2.0).toInt()} mm (caller inputs; previously fixed h - 25); linkDiaMm=${linkDiaMm.toInt()} accepted, not used in this effective-depth convention",
+                "Effective depth d = h - coverMm - linkDiaMm - mainBarDiaMm/2 = h - ${HordiEffectiveDepth.deduction(coverMm, linkDiaMm, mainBarDiaMm).toInt()} mm: ${HordiEffectiveDepth.CONVENTION}",
                 "As,min (ACI 318M-14 9.6.1.2) = ${asMin.toInt()} mm2/rib ${if (minGoverns) "GOVERNS" else "(flexure governs)"}",
                 "Flexure: φ = ${String.format("%.2f", phiFlexure)} at εt = ${String.format("%.5f", epsilonT)} (Table 21.2.2 strain state, εty = fy/Es per 21.2.2.1), φMn = ${String.format("%.1f", phiMnFlexure)} kN.m against Mu = ${String.format("%.1f", designMoment)} kN.m",
                 if (chosenCount > 0) "Bars: $chosenCount x phi${chosenDia.toInt()} per rib = ${asProvided.toInt()} mm2 (req ${astRequired.toInt()})" else "Bars: none fit (see warnings)",

@@ -20,8 +20,10 @@ import kotlin.math.sqrt
  *   fr = 0.62*sqrt(0.8*35) = 3.28 MPa (19.2.3.1).
  * Flat slab default input: D = 25*0.25 + 2.0 = 8.25; U = 1.4D + 1.7*3.0 = 16.65
  *   (Table 5.3.1, printed p.32).
- * Joist/hordi min steel (9.6.1.2): max(0.25*sqrt(24)/420, 1.4/420) = 0.003333
- *   x 150 x 250 = 125.0 mm2 (d = 280 - 20 - 10).
+ * Joist/hordi min steel (9.6.1.2): max(0.25*sqrt(0.8*30)/420, 1.4/420) = 0.003333
+ *   x 150 x 239 = 119.5 mm2, with d = 280 - 25 - 8 - 16/2 = 239 mm (SBC rib effective depth
+ *   from the top of the topping to the main-bar centre). The joist span is a MILLIMETRE
+ *   input: 4000 / 280 = 14.3 and 6000 / 280 = 21.4 against the Table 9.3.1.1 limit of 16.0.
  */
 class SBCAuditRegressionTest {
 
@@ -63,12 +65,19 @@ class SBCAuditRegressionTest {
         assertEquals(16.65, r.totalFactoredLoad, 0.01)
     }
 
-    // ═══ Joist + hordi rib minimum steel (C-31, C-49) ═══
+    // ═══ Joist + hordi rib minimum steel and the deflection verdict (C-31, C-49) ═══
 
-    private fun joistResult(engine: com.civileg.app.domain.calculations.base.HordiSlabDesign) =
-        engine.designHordiSlab(
+    /**
+     * Span is a MILLIMETRE input to SBCHordiSlabDesign; the rest of the rib geometry is in mm too
+     * (ribWidth 150, totalThickness 280). This helper used to hard-code span = 6.0, i.e. a six
+     * MILLIMETRE member, and every span-dependent check then read l/h = 0.0 and passed: a 6 m joist
+     * and a 4 m joist both came out assessed with no failure. The span is a parameter now, so each
+     * test builds the member its name claims.
+     */
+    private fun joistResult(spanMm: Double) =
+        SBCHordiSlabDesign().designHordiSlab(
             fcu = 30.0, fy = 420.0, ribWidth = 150.0, ribSpacing = 650.0,
-            totalThickness = 280.0, toppingThickness = 50.0, span = 6.0,
+            totalThickness = 280.0, toppingThickness = 50.0, span = spanMm,
             designMoment = 1.0, designShear = 2.0,
             loadCombination = LoadCombination.DEAD_LIVE,
             coverMm = 25.0, linkDiaMm = 8.0, mainBarDiaMm = 16.0,
@@ -77,16 +86,61 @@ class SBCAuditRegressionTest {
             loadingApplicability = DeflectionLoadingApplicability.ORDINARY_NO_SENSITIVE_ELEMENTS
         )
 
+    // The SBCJoistSlab twin of this check was deleted with the dead engine (it is unreachable from
+    // CalculationFactory, which routes SBC to SBCHordiSlabDesign). The live engine keeps the check.
+    //
+    // The 9.6.1.2 minimum is rhoMin x b x d, not rhoMin x b x totalThickness: the d that goes with
+    // the steel is the rib effective depth 280 - 25 - 8 - 16/2 = 239 mm, so the floor is
+    // 0.003333 x 150 x 239 = 119.5 mm2. The old "provided >= 125.0" could not fail: the engine
+    // coerces to at least 2 bars of at least 12 mm, so provided is 226.19 for ANY demand here.
     @Test
-    fun `sbc joist - rib min steel 9_6_1_2 governs under tiny moment`() {
-        val r = joistResult(SBCJoistSlab())
-        assertTrue("provided >= 9.6.1.2 minimum 125.0 mm2 (d = 280-20-10 = 250)",
-            r.providedReinforcement >= 125.0)
+    fun `sbc hordi - 4 m rib passes deflection at l over h 14_3 and is held at the 9_6_1_2 steel minimum`() {
+        val r = joistResult(4000.0)
+
+        // Recomputed here, so the asserted minimum is arithmetic rather than a recorded constant.
+        val d = 280.0 - 25.0 - 8.0 - 16.0 / 2.0                                    // 239.0
+        val rhoMin = maxOf(0.25 * sqrt(0.8 * 30.0) / 420.0, 1.4 / 420.0)           // 0.0033333
+        assertEquals(119.50, rhoMin * 150.0 * d, 0.01)
+        assertEquals(rhoMin * 150.0 * d, r.requiredReinforcement, 0.01)
+
+        // provided is the bar floor (2 dia 12 = 226.19 mm2), not the demand: an equality, and equal to
+        // 2 x pi/4 x 12^2, so a change of bar floor or of diameter shows up here.
+        assertEquals(226.19, r.providedReinforcement, 0.01)
+        assertEquals(2.0 * Math.PI / 4.0 * 12.0 * 12.0, r.providedReinforcement, 0.01)
+
+        // l/h = 4000 / 280 = 14.3 <= 16.0 (Table 9.3.1.1, simply supported, factor 1.000)
+        val deflection = r.codeNotes.first { it.contains("Deflection deemed-to-satisfy") }
+        assertTrue(deflection, deflection.contains("PASS"))
+        assertTrue(deflection, deflection.contains("l/h = 14.3 vs limit 16.0"))
+        assertFalse("no assessed check may fail on a passing member", r.assessedFailure ?: true)
+        assertTrue("no failed-check reasons on a passing member", r.failedCheckReasons.orEmpty().isEmpty())
+
+        // The verdict stays INCOMPLETE on purpose: the beam table applied to a joist is APPROXIMATE,
+        // so serviceabilityCodeAcceptance is false even though the ratio passes. Asserted so the
+        // approximation is not silently upgraded to a code acceptance later.
+        assertEquals(false, r.serviceabilityCodeAcceptance ?: true)
     }
 
     @Test
-    fun `sbc hordi - rib min steel 9_6_1_2 governs under tiny moment`() {
-        val r = joistResult(SBCHordiSlabDesign())
-        assertTrue("provided >= 9.6.1.2 minimum", r.providedReinforcement >= 125.0)
+    fun `sbc hordi - 6 m rib FAILS the 9_3_1_1 deflection check at l over h 21_4`() {
+        val r = joistResult(6000.0)
+
+        // l/h = 6000 / 280 = 21.4 > 16.0 (Table 9.3.1.1, simply supported, factor 1.000)
+        assertTrue("the deflection check must be assessed, not skipped", r.serviceabilityAssessed)
+        assertTrue("a 6 m rib at 280 mm must fail the ratio", r.assessedFailure ?: false)
+        assertTrue(
+            "the failure must be named in the reasons",
+            r.failedCheckReasons.orEmpty().any { it.contains("Deflection deemed-to-satisfy check failed") }
+        )
+        assertTrue(
+            "the failed check must cite the table it fails",
+            r.failedCheckReasons.orEmpty().any { it.contains("Table 9.3.1.1") }
+        )
+        val warning = r.warnings.first { it.contains("Deflection deemed-to-satisfy FAILED") }
+        assertTrue(warning, warning.contains("l/h = 21.4 vs limit 16.0"))
+        assertFalse(
+            "a failed member must not also print a passing deflection note",
+            r.codeNotes.any { it.contains("Deflection deemed-to-satisfy PASS") }
+        )
     }
 }
