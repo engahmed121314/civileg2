@@ -499,23 +499,51 @@ fun StrapFootingResultCard(res: CalculatorEngine.StrapFootingResult) {
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 res.safetyChecks.forEach { check ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            // A check that did not run keeps its row and says so: neither a tick nor a cross, because
+                            // neither was decided.
+                            AppText(
+                                if (check.notAssessed) "–" else if (check.isSafe) "✓" else "✗",
+                                color = if (check.notAssessed) MaterialTheme.colorScheme.onSurfaceVariant
+                                        else if (check.isSafe) Color(0xFF2E7D32) else Color(0xFFC62828),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            AppText(localizedCheckName(check.name), modifier = Modifier.weight(1f).padding(end = 12.dp), fontSize = 13.sp)
+                            AppText(
+                                "\u2066${"%.2f".format(check.value)} / ${"%.2f".format(check.limit)} ${check.unit}\u2069",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (check.notAssessed) MaterialTheme.colorScheme.onSurfaceVariant
+                                        else if (check.isSafe) Color(0xFF2E7D32) else Color.Red
+                            )
+                        }
+                        if (check.notAssessed && !check.reason.isNullOrBlank()) {
+                            AppText(
+                                check.reason!!,
+                                modifier = Modifier.padding(start = 24.dp, top = 2.dp),
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+                // The engine's own notes for this design. Without them a substituted reaction or a flexure depth that is
+                // too small is visible only as a number on a row that no longer states its reason.
+                val engineNotes = if (com.civileg.app.utils.LocaleHelper.isArabic()) res.warnings else res.warningsEn.orEmpty()
+                if (engineNotes.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    engineNotes.forEach { note ->
                         AppText(
-                            if (check.isSafe) "✓" else "✗",
-                            color = if (check.isSafe) Color(0xFF2E7D32) else Color(0xFFC62828),
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        AppText(localizedCheckName(check.name), modifier = Modifier.weight(1f).padding(end = 12.dp), fontSize = 13.sp)
-                        AppText(
-                            "\u2066${"%.2f".format(check.value)} / ${"%.2f".format(check.limit)} ${check.unit}\u2069",
+                            "• $note",
+                            modifier = Modifier.padding(vertical = 1.dp),
                             fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (check.isSafe) Color(0xFF2E7D32) else Color.Red
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }

@@ -91,6 +91,16 @@ object StrapFootingDesignEngine {
         val reactions: Pair<Double, Double>, // R1, R2 (kN)
         val isSafe: Boolean,
         val warnings: List<String> = emptyList(),
+        /** English twin of [warnings], one string per warning at the same position. */
+        val warningsEn: List<String> = emptyList(),
+        /** False when a reaction was substituted for a geometry the equilibrium does not resolve: the bearing checks
+         *  compare pressures nobody computed and are reported as not assessed. */
+        val reactionsComputed: Boolean = true,
+        /** False when no depth up to the 2000 mm search ceiling satisfied punching under that footing. */
+        val footing1ThicknessSatisfied: Boolean = true,
+        val footing2ThicknessSatisfied: Boolean = true,
+        /** Labels of the flexure designs whose section depth is too small for the moment (K > K_bal). */
+        val flexureDepthTooSmall: List<String> = emptyList(),
         val codeNotes: List<String> = emptyList(),
         // ── تفاصيل الفحوصات (تُستخدم لبناء safetyChecks في الواجهة) ──
         val soilPressure1: Double = 0.0,        // kPa
@@ -115,27 +125,42 @@ object StrapFootingDesignEngine {
     private fun roundUp(value: Double, step: Double): Double = ceil(value / step) * step
     private fun roundDown(value: Double, step: Double): Double = floor(value / step) * step
 
+    /**
+     * Area of flexural steel for a strip of width b (mm) at effective depth d (mm), and whether the section is too
+     * shallow for the moment.
+     *
+     * depthTooSmall is the K > K_bal case: the section cannot carry the moment at any steel area, so the 4% ceiling is
+     * not a design - it is the most steel the section could physically hold. The caller reports the row as not
+     * assessed with that reason instead of printing a steel comparison against a number nothing sized.
+     */
+    private data class FlexSteel(val area: Double, val depthTooSmall: Boolean)
+
     /** تصميم تسليح الانحناء لشريط عرضه b (mm) وعمقه الفعّال d (mm). */
     private fun flexureSteel(
         mu: Double, b: Double, d: Double, h: Double, fy: Double, fcu: Double,
         hook: ((Double, Double, Double, Double, Double) -> Double)? = null,
         fails: MutableList<String>? = null, label: String = "", minRatio: Double = 0.0015, minAreaPerM: Double = 0.0
-    ): Double {
+    ): FlexSteel {
         val asMin = max(minRatio * b * h, minAreaPerM * b / 1000.0)
-        if (mu <= 0.0) return asMin
+        if (mu <= 0.0) return FlexSteel(asMin, false)
         if (hook != null) {
             val req = hook(mu, b, d, fcu, fy)
             if (req.isNaN()) {
                 fails?.add("$label: K > K_bal, increase the depth")
-                return b * d * 0.04
+                return FlexSteel(b * d * 0.04, true)
             }
-            return max(req, asMin)
+            return FlexSteel(max(req, asMin), false)
         }
         val rn = mu * 1e6 / (PHI_FLEXURE * b * d * d) // MPa
         val term = 2.0 * rn / (0.85 * fcu)
-        if (term >= 1.0) return b * d * 0.04 // above balanced: caller will flag via isSafe
+        if (term >= 1.0) {
+            // Above balanced the closed form has no root: the depth, not the steel, is the answer. This branch used to
+            // return the 4% ceiling with no reason at all, so the row read as a steel failure and nothing said why.
+            fails?.add("$label: K > K_bal, increase the depth")
+            return FlexSteel(b * d * 0.04, true)
+        }
         val rho = (0.85 * fcu / fy) * (1.0 - sqrt(1.0 - term))
-        return max(rho * b * d, asMin)
+        return FlexSteel(max(rho * b * d, asMin), false)
     }
 
     /**
@@ -206,25 +231,41 @@ object StrapFootingDesignEngine {
         return vu to qcup * bo * d / 1000.0
     }
 
-    /** السماكة المطلوبة من قص الاختراق (punching) عند العمود. */
+    /**
+     * السماكة المطلوبة من قص الاختراق (punching) عند العمود.
+     *
+     * Returns the thickness and whether the search found a depth that satisfies punching. False means the 2000 mm
+     * ceiling was reached with nothing satisfied: the thickness returned is the ceiling, not a requirement, so the
+     * caller must not print the punching row as a failure at that depth.
+     */
     private fun requiredThickness(
         pu: Double, colB: Double, colT: Double, qu: Double, fcu: Double,
         hook: ((Double, Double, Double, Double, Double, Boolean) -> Double)?, edge: Boolean, cover: Double,
         notThinnerThanColumn: Boolean = false
-    ): Double {
+    ): Pair<Double, Boolean> {
         var d = 150.0
+        var satisfied = false
         while (d <= 2000.0) {
             val (vu, vc) = punchVuVc(pu, colB, colT, d, qu, fcu, hook, edge)
-            if (vc >= vu) break
+            if (vc >= vu) { satisfied = true; break }
             d += 10.0
         }
-        return roundUp(d + cover, 25.0).coerceAtLeast(300.0).coerceAtLeast(if (notThinnerThanColumn) roundUp(min(colB, colT), 25.0) else 0.0)
+        return roundUp(d + cover, 25.0).coerceAtLeast(300.0).coerceAtLeast(if (notThinnerThanColumn) roundUp(min(colB, colT), 25.0) else 0.0) to satisfied
     }
 
     fun design(inputs: Inputs): Result {
         val warnings = mutableListOf<String>()
+        // English twin of warnings, one string per warning at the same position: the page prints one list or the other
+        // by locale, and a warning with no twin would print Arabic on an English sheet.
+        val warningsEn = mutableListOf<String>()
+        fun warn(ar: String, en: String) { warnings.add(ar); warningsEn.add(en) }
         val codeNotes = mutableListOf<String>()
         val steps = mutableListOf<String>()
+        // False once a reaction had to be substituted for a geometry the equilibrium does not resolve: the bearing
+        // checks then compare pressures nobody computed, and the page reports them as not assessed.
+        var reactionsComputed = true
+        // Labels of the flexure designs whose section depth is too small for the moment (K > K_bal).
+        val depthTooSmall = mutableListOf<String>()
 
         val p1 = inputs.column1Load
         val p2 = inputs.column2Load
@@ -249,18 +290,24 @@ object StrapFootingDesignEngine {
         if (denom > 0.10) {
             r1 = p1 * dcc / denom
         } else {
-            warnings.add("تباعد الأعمدة صغير جدًا مقارنة بأبعاد القاعدة الخارجية — تحقق من المدخلات.")
+            warn("تباعد الأعمدة صغير جدًا مقارنة بأبعاد القاعدة الخارجية — تحقق من المدخلات.",
+                "Column spacing is too small against the outer footing dimensions - check the inputs.")
             r1 = p1 * 3.0
+            reactionsComputed = false
         }
         if (r1 <= 0.0 || !r1.isFinite()) {
-            warnings.add("ردّ فعل القاعدة الخارجية غير منطقي — تم فرض قيمة حدّية.")
+            warn("ردّ فعل القاعدة الخارجية غير منطقي — تم فرض قيمة حدّية.",
+                "The outer footing reaction is not a sensible number - a limiting value was forced.")
             r1 = p1
+            reactionsComputed = false
         }
         var r2 = (p1 + p2) - r1
         if (r2 <= 0.0) {
-            warnings.add("ردّ فعل القاعدة الداخلية سالب — راجع أبعاد القاعدة الخارجية.")
+            warn("ردّ فعل القاعدة الداخلية سالب — راجع أبعاد القاعدة الخارجية.",
+                "The inner footing reaction came out negative - review the outer footing dimensions.")
             r2 = kotlin.math.max(p2, 1.0)
             r1 = (p1 + p2) - r2
+            reactionsComputed = false
         }
 
         steps.add("R1 = P1·L/(x2−c1) = ${"%.1f".format(p1)}·${"%.2f".format(dcc)}/(${"%.2f".format(x2)}−${"%.2f".format(c1)}) = ${"%.1f".format(r1)} kN")
@@ -287,8 +334,8 @@ object StrapFootingDesignEngine {
         val pu2 = p2 * loadFactor
         val qu1 = r1 * loadFactor / area1
         val qu2 = r2 * loadFactor / area2
-        val h1 = requiredThickness(pu1, inputs.column1Width, inputs.column1Depth, qu1, fcu, inputs.punchingQcup, true, cover, inputs.footingNotThinnerThanColumn)
-        val h2 = requiredThickness(pu2, inputs.column2Width, inputs.column2Depth, qu2, fcu, inputs.punchingQcup, false, cover, inputs.footingNotThinnerThanColumn)
+        val (h1, thickness1Satisfied) = requiredThickness(pu1, inputs.column1Width, inputs.column1Depth, qu1, fcu, inputs.punchingQcup, true, cover, inputs.footingNotThinnerThanColumn)
+        val (h2, thickness2Satisfied) = requiredThickness(pu2, inputs.column2Width, inputs.column2Depth, qu2, fcu, inputs.punchingQcup, false, cover, inputs.footingNotThinnerThanColumn)
         val d1 = h1 - cover
         val d2 = h2 - cover
 
@@ -305,12 +352,16 @@ object StrapFootingDesignEngine {
         val mu1Len = qu1 * max(pOut1, pIn1).pow(2) / 2.0                          // kN.m/m, length direction
         val mu1W = qu1 * (a1 - inputs.column1Width / 1000.0).pow(2) / 8.0          // kN.m/m, width direction: 2·q·proj²/2 over 1 m
         val mu1 = max(mu1Len, mu1W)
-        val as1 = flexureSteel(mu1, 1000.0, d1, h1, fy, fcu, inputs.flexureAs, flexFails, "Footing 1", inputs.footingMinSteelRatio ?: 0.0015, inputs.footingMinSteelAreaPerM)
+        val steel1 = flexureSteel(mu1, 1000.0, d1, h1, fy, fcu, inputs.flexureAs, flexFails, "Footing 1", inputs.footingMinSteelRatio ?: 0.0015, inputs.footingMinSteelAreaPerM)
+        if (steel1.depthTooSmall) depthTooSmall.add("Footing 1")
+        val as1 = steel1.area
         val bar1 = chooseBars(as1, a1 * 1000.0, 16.0, 100.0, 200.0, flexFails, "Footing 1")
 
         val p2Proj = max((a2 - inputs.column2Depth / 1000.0) / 2.0, 0.05)
         val mu2 = qu2 * p2Proj.pow(2) / 2.0
-        val as2 = flexureSteel(mu2, 1000.0, d2, h2, fy, fcu, inputs.flexureAs, flexFails, "Footing 2", inputs.footingMinSteelRatio ?: 0.0015, inputs.footingMinSteelAreaPerM)
+        val steel2 = flexureSteel(mu2, 1000.0, d2, h2, fy, fcu, inputs.flexureAs, flexFails, "Footing 2", inputs.footingMinSteelRatio ?: 0.0015, inputs.footingMinSteelAreaPerM)
+        if (steel2.depthTooSmall) depthTooSmall.add("Footing 2")
+        val as2 = steel2.area
         val bar2 = chooseBars(as2, b2 * 1000.0, 16.0, 100.0, 200.0, flexFails, "Footing 2")
 
         // The step used to pair a per-metre area with a whole-width bar count and no width, which reads as if 59 D16 covered 6508 mm²/m.
@@ -333,7 +384,9 @@ object StrapFootingDesignEngine {
         val dReq = sqrt(max(ms, 1e-9) * 1e6 / (rBal * strapW))
         val strapDepth = inputs.strapBeamDepth ?: roundUp(max(dReq + cover, 600.0), 50.0)
         val ds = strapDepth - cover
-        val asStrap = flexureSteel(ms, strapW, ds, strapDepth, fy, fcu, inputs.flexureAs, flexFails, "Strap beam")
+        val steelStrap = flexureSteel(ms, strapW, ds, strapDepth, fy, fcu, inputs.flexureAs, flexFails, "Strap beam")
+        if (steelStrap.depthTooSmall) depthTooSmall.add("Strap beam")
+        val asStrap = steelStrap.area
         val strapTop = chooseBars(asStrap, strapW, 20.0, 60.0, 200.0, flexFails, "Strap beam top")
         val asStrapBottom = max(0.2 * asStrap, 0.0015 * strapW * strapDepth)
         val strapBottom = chooseBars(asStrapBottom, strapW, 16.0, 60.0, 200.0, flexFails, "Strap beam bottom")
@@ -359,11 +412,16 @@ object StrapFootingDesignEngine {
         val shearOk = vs <= totalStrapShearCapacity
         val isSafe = bearingOk && punchingOk && flexureOk && shearOk
 
-        if (!bearingOk) warnings.add("ضغط التربة يتجاوز المسموح — زد أبعاد القواعد.")
-        if (!punchingOk) warnings.add("قص الاختراق يتجاوز المقاومة — زد سماكة القاعدة.")
-        warnings.addAll(flexFails)
-        if (!flexureOk) warnings.add("تسليح الانحناء غير كافٍ — زد التسليح أو العمق.")
-        if (!shearOk) warnings.add("مقاومة القص للكمر الرابط غير كافية — زد التسليح العرضي أو العمق.")
+        if (!bearingOk) warn("ضغط التربة يتجاوز المسموح — زد أبعاد القواعد.",
+            "Soil pressure exceeds the allowable - increase the footing dimensions.")
+        if (!punchingOk) warn("قص الاختراق يتجاوز المقاومة — زد سماكة القاعدة.",
+            "Punching shear exceeds the resistance - increase the footing thickness.")
+        // flexFails entries are already English; the twin list carries the same strings at the same positions.
+        warnings.addAll(flexFails); warningsEn.addAll(flexFails)
+        if (!flexureOk) warn("تسليح الانحناء غير كافٍ — زد التسليح أو العمق.",
+            "Flexural steel is insufficient - increase the steel or the depth.")
+        if (!shearOk) warn("مقاومة القص للكمر الرابط غير كافية — زد التسليح العرضي أو العمق.",
+            "Strap beam shear resistance is insufficient - increase the stirrups or the depth.")
 
         codeNotes.add("Strap Footing — Unified Engine (uniform soil pressure method)")
         codeNotes.add("Cover = ${"%.0f".format(cover)} mm (design input; each code lane adds its own source note)")
@@ -386,6 +444,11 @@ object StrapFootingDesignEngine {
             reactions = r1 to r2,
             isSafe = isSafe,
             warnings = warnings,
+            warningsEn = warningsEn,
+            reactionsComputed = reactionsComputed,
+            footing1ThicknessSatisfied = thickness1Satisfied,
+            footing2ThicknessSatisfied = thickness2Satisfied,
+            flexureDepthTooSmall = depthTooSmall,
             codeNotes = codeNotes,
             soilPressure1 = q1,
             soilPressure2 = q2,
