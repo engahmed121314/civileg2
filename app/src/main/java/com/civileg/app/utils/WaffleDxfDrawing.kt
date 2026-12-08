@@ -170,17 +170,24 @@ object WaffleDxfDrawing {
             sy -= th * 1.3
         }
         line("RIB SCHEDULE (calculated)", 0.9)
+        // A ratio the engine could not measure is printed as n/a with the gate that closed it named in the notes:
+        // the schedule column is about 36 characters wide, so the name goes where the sheet can wrap it.
+        val rowNotes = mutableListOf<String>()
         secs.forEach { s ->
             val rib = s.rib
             if (rib == null) {
                 line("${s.title.substringBefore(" (")}: not assessed")
             } else {
                 val shearDone = rib.shearReinforcement.concreteShearCapacity.isFinite()
-                val ratio = if (rib.utilizationIsFailureMarker) "ratio not assessed"
+                val ratio = if (rib.utilizationIsFailureMarker) "ratio n/a"
                 else "${f0(rib.utilizationRatio * 100)}%" + if (shearDone) "" else " flexure only"
                 line("${s.title.substringBefore(" (")}: ${WaffleSlabDesign.ribBarText(rib)}")
                 line("  As ${f0(rib.flexureReinforcement.providedArea)} / ${f0(rib.flexureReinforcement.requiredArea)} mm2, d ${f1(rib.ribEffectiveDepthMm)} mm")
-                line("  ${if (shearDone) "shear Vu ${f1(rib.shearDemandKn)} / Vc ${f1(rib.shearReinforcement.concreteShearCapacity)} kN" else "shear NOT ASSESSED"}, $ratio")
+                line("  ${if (shearDone) "shear Vu ${f1(rib.shearDemandKn)} / Vc ${f1(rib.shearReinforcement.concreteShearCapacity)} kN" else "shear not computed"}, $ratio")
+                // The gate that closed, by name, so an n/a on the sheet is never anonymous.
+                rib.utilizationMarkerCheck?.takeIf { it.isNotBlank() }?.let {
+                    rowNotes.add("${s.title.substringBefore(" (")} rib ratio: n/a - $it")
+                }
                 if (!bottomRowFits(bw, rib.flexureReinforcement.diameter, rib.rowsPerRow)) line("  BARS DO NOT FIT THE RIB WIDTH")
             }
         }
@@ -193,6 +200,7 @@ object WaffleDxfDrawing {
             "Effective depth d is measured from the top of the rib stem; the topping flange is not counted in the rib flexural capacity.",
             "Code: ${input.designCode.displayName}. Cover ${f0(input.clearCover)} mm. Rib spacing ${f0(sp)} mm, topping ${f0(ts)} mm, rib height ${f0(h)} mm."
         )
+        notes += rowNotes
         ex.flushDimensionText(th * 0.85)
         val maxChars = ((w * 0.95) / (th * 0.7 * 0.62)).toInt().coerceAtLeast(24)
         val wrapped = notes.flatMap { text ->
