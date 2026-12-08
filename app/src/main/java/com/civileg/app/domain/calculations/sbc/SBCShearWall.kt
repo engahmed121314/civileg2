@@ -131,15 +131,15 @@ class SBCShearWall : ShearWallDesign {
         ))
 
         // ── 4. Shear design ────────────────────────────────────────
-        // No kN shear capacity is reported from this helper. It applies the ch.22 member shear equation
-        // to a wall, whose in-plane rule is 11.5.4 with Table 11.5.4.6; the reported fields are therefore
-        // not assessed. The sourced in-plane path is sbcWallShear below, and its row is what the page shows.
-        val (VcNominal, _) = calculateShearStrength(input)
+        // No kN shear capacity is reported from calculateShearStrength: it applies the ch.22 member shear
+        // equation to a wall, whose in-plane rule is 11.5.4 with Table 11.5.4.6, so the reported fields are
+        // not assessed. The sourced in-plane path is sbcWallShear, and its row is what the page shows.
 
         // Horizontal reinforcement
         // Sourced in-plane shear (SBC 304-CR-18 11.5.4 / 18.10.4). Replaces the former Shear row.
+        // sbcWallShear returns its rebar on every path, so there is no fallback sizing here.
         val sbcShear = sbcWallShear(input)
-        val horzRebar = sbcShear?.rebar ?: designHorizontalReinforcement(input, VcNominal, d)
+        val horzRebar = sbcShear.rebar
         val unassessed = mutableListOf<String>()
         sbcFlex.reason?.let { unassessed.add("Flexure and axial: $it") }
         unassessed.add("Slenderness: no SBC 304 slenderness limit is applied on this page")
@@ -365,7 +365,7 @@ class SBCShearWall : ShearWallDesign {
      *   moment strength. That shear is not computed on this page, so a special or coupled wall that passes at 0.75
      *   returns no row and the note states the limit in words.
      */
-    internal fun sbcWallShear(input: ShearWallInput, label: String = "SBC"): SbcShear? {
+    internal fun sbcWallShear(input: ShearWallInput, label: String = "SBC"): SbcShear {
         val lw = input.wallLength; val h = input.wallThickness
         val fc = input.fcu; val rootFc = sqrt(fc)
         val d = 0.8 * lw
@@ -902,62 +902,7 @@ class SBCShearWall : ShearWallDesign {
     }
 
     // ══════════════════════════════════════════════════════════════════
-    // 10. HORIZONTAL REINFORCEMENT DESIGN
-    // ══════════════════════════════════════════════════════════════════
-
-    /**
-     * Design horizontal reinforcement (shear reinforcement).
-     * Minimum ρh = 0.0025. Max spacing: min(L/5, 3t, 450mm).
-     * SBC applies φ = 0.75 on shear capacity.
-     */
-    private fun designHorizontalReinforcement(
-        input: ShearWallInput, Vc: Double, d: Double
-    ): RebarResult {
-        val Lw = input.wallLength
-        val bw = input.wallThickness
-        val fyv = input.fyv
-        val fyvDesign = fyv  // no gamma_s in SBC 304 (Table 21.2.1)
-        val Vu = input.shearForce
-
-        // Vs required against factored Vc
-        val VcFactored = PHI_SHEAR * Vc
-        val VsRequired = max(0.0, Vu - VcFactored)
-
-        val reqAsvPerS = if (VsRequired > 0 && d > 0) {
-            VsRequired * 1000.0 / (PHI_SHEAR * fyvDesign * d)
-        } else 0.0
-
-        val minAsvPerS = RHO_H_MIN * bw
-        val designAsvPerS = max(reqAsvPerS, minAsvPerS)
-        val reqAreaPerMeter = designAsvPerS * 1000.0
-
-        val maxSpacing = minOf(Lw / 5.0, 3 * bw, 450.0)
-
-        var selDia = 10.0
-        var selSpacing = 200.0
-        var selCount = 5
-
-        for (dia in SMALL_BAR_DIAMETERS) {
-            val barArea = PI * dia * dia / 4
-            val spacing = (barArea / designAsvPerS).coerceIn(75.0, maxSpacing)
-            val barsPerMeter = (1000.0 / spacing).toInt().coerceAtLeast(2)
-            if (spacing >= 75.0 && spacing <= maxSpacing) {
-                selDia = dia; selSpacing = spacing; selCount = barsPerMeter; break
-            }
-        }
-
-        val provAreaPerMeter = PI * selDia * selDia / 4 * 1000.0 / selSpacing
-
-        return RebarResult(
-            bars = selCount, diameter = selDia.toInt(),
-            spacing = selSpacing.toInt(),
-            providedArea = provAreaPerMeter, requiredArea = reqAreaPerMeter,
-            ratio = if (reqAreaPerMeter > 0) provAreaPerMeter / reqAreaPerMeter else 1.0
-        )
-    }
-
-    // ══════════════════════════════════════════════════════════════════
-    // 11. MAXIMUM SHEAR CAPACITY CHECK
+    // 10. MAXIMUM SHEAR CAPACITY CHECK
     // ══════════════════════════════════════════════════════════════════
 
     /**
@@ -973,7 +918,7 @@ class SBCShearWall : ShearWallDesign {
     }
 
     // ══════════════════════════════════════════════════════════════════
-    // 12. DEVELOPMENT LENGTH — SBC 304 §5-2
+    // 11. DEVELOPMENT LENGTH — SBC 304 §5-2
     // ══════════════════════════════════════════════════════════════════
 
     /**
@@ -989,7 +934,7 @@ class SBCShearWall : ShearWallDesign {
     }
 
     // ══════════════════════════════════════════════════════════════════
-    // 13. MINIMUM WALL THICKNESS — SBC 304 §6-7
+    // 12. MINIMUM WALL THICKNESS — SBC 304 §6-7
     // ══════════════════════════════════════════════════════════════════
 
     private fun checkMinThickness(input: ShearWallInput): Pair<Boolean, Double> {
@@ -1002,7 +947,7 @@ class SBCShearWall : ShearWallDesign {
     }
 
     // ══════════════════════════════════════════════════════════════════
-    // 14. OVERSTRENGTH CHECK — SBC 304 capacity design
+    // 13. OVERSTRENGTH CHECK — SBC 304 capacity design
     // ══════════════════════════════════════════════════════════════════
 
     /**
