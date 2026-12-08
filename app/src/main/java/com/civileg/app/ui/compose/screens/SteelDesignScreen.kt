@@ -30,6 +30,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.runtime.livedata.observeAsState
+import com.civileg.app.shared.state.blocksResult
+import com.civileg.app.viewmodel.SteelMemberRunInputs
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -809,6 +811,39 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
     var expandedGrade by remember { mutableStateOf(false) }
     val isExporting by viewModel.isExporting.observeAsState(false)
 
+    // The member run the form would start right now: the section, the member type, the numbers the engine takes and
+    // the code. Null while no section is chosen or a field is not a number, which blocks the result rather than
+    // leaving the previous one on screen beside a form that no longer describes it.
+    val memberRunOnScreen: SteelMemberRunInputs? = run {
+        val sec = selectedSection ?: return@run null
+        val pu = axialLoad.trim().toDoubleOrNull() ?: return@run null
+        val mu = moment.trim().toDoubleOrNull() ?: return@run null
+        val vu = shear.trim().toDoubleOrNull() ?: return@run null
+        val lb = length.trim().toDoubleOrNull() ?: return@run null
+        SteelMemberRunInputs(
+            section = sec,
+            memberType = selectedMemberType,
+            inputs = SteelInputs(
+                axialLoad = pu,
+                moment = mu,
+                shear = vu,
+                unbracedLength = lb * 1000.0,
+                length = lb * 1000.0,
+                grade = selectedGrade
+            ),
+            code = selectedCode
+        )
+    }
+    // The result is only valid for the run it came from, and the view model keeps that run beside the result. A
+    // later edit to the section, the member type, the loads, the length, the grade or the code clears the result.
+    val memberSnapshot by viewModel.memberSnapshot.observeAsState()
+    LaunchedEffect(memberRunOnScreen, memberSnapshot, result) {
+        val current = memberRunOnScreen
+        if (result != null && (current == null || memberSnapshot.blocksResult(current))) {
+            viewModel.clearMemberResult()
+        }
+    }
+
     // PDF drawing capture: the export embeds the view that is on screen right now.
     val pdfCaptureLayer = ComposeDrawingCaptureUtil.rememberDrawingCaptureLayer()
     val captureScope = rememberCoroutineScope()
@@ -1098,26 +1133,8 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
                     AppButton(
                         label = stringResource(R.string.steel_analyze_section),
                         onClick = {
-                            val sec = selectedSection
-                            val pu = axialLoad.trim().toDoubleOrNull()
-                            val mu = moment.trim().toDoubleOrNull()
-                            val vu = shear.trim().toDoubleOrNull()
-                            val lb = length.trim().toDoubleOrNull()
-                            if (sec != null && pu != null && mu != null && vu != null && lb != null) {
-                                viewModel.calculateSteelMember(
-                                    section = sec,
-                                    memberType = selectedMemberType,
-                                    inputs = SteelInputs(
-                                        axialLoad = pu,
-                                        moment = mu,
-                                        shear = vu,
-                                        unbracedLength = lb * 1000.0,
-                                        length = lb * 1000.0,
-                                        grade = selectedGrade
-                                    ),
-                                    code = selectedCode
-                                )
-                            }
+                            val run = memberRunOnScreen ?: return@AppButton
+                            viewModel.calculateSteelMember(run)
                         },
                         modifier = Modifier.weight(1f),
                         enabled = !isLoading && selectedSection != null && sectionInputsValid,
