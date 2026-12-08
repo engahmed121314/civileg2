@@ -1,6 +1,7 @@
 package com.civileg.app.domain
 
 import com.civileg.app.domain.entities.CheckDirection
+import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.UtilizationBearing
 
 // ══════════════════════════════════════════════════════════════════
@@ -13,9 +14,25 @@ enum class PanelType(val displayName: String) {
     CORNER("Corner Panel")
 }
 
-enum class DesignMethod(val displayName: String) {
+/**
+ * How the flat slab is analysed. The constant names are the persisted identity and do not change; the printed
+ * name depends on the code, because the two codes give the same procedure different names - see [displayNameFor].
+ */
+enum class DesignMethod(private val displayName: String) {
     DDM("Direct Design Method"),
-    EFM("Equivalent Frame Method")
+    EFM("Equivalent Frame Method");
+
+    /**
+     * The method's name as the selected code's print gives it. ECP 203 6-2-5-5 is titled
+     * "التحليل الفرضي (Empirical analysis)" on printed 6-16; ACI and SBC 8.10 is the Direct Design Method. One
+     * name for both codes printed an ECP result under the other code's method, so the name is asked for with the
+     * code rather than read off the constant.
+     */
+    fun displayNameFor(code: DesignCode): String = when {
+        code != DesignCode.ECP -> displayName
+        this == DDM -> "Empirical analysis (ECP 203 6-2-5-5)"
+        else -> "Equivalent frame method (ECP 203 6-2-5-4)"
+    }
 }
 
 // ══════════════════════════════════════════════════════════════════
