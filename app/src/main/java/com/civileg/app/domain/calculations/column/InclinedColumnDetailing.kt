@@ -61,7 +61,7 @@ object InclinedColumnDetailing {
     }
 
     /**
-     * so, mm: the tie spacing inside the critical region, 6-8-2-2-6 (أ).
+     * so, mm: the tie spacing inside the critical region, 6-8-2-2-3 (أ).
      *
      * 8 x the smallest longitudinal bar for a 420 grade, 6 x for a 500 grade. The clause gives no value for a grade
      * between the two; the smaller coefficient is taken there, which is the safe side. That choice is a reading, not

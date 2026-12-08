@@ -15,7 +15,7 @@ import com.civileg.app.domain.entities.StirrupZone
  * taken under 100 mm.
  *
  * ECP 203-2025 6-8-1-3 (و) gives the same pair for an Egyptian column: lo is the largest of one-sixth of the clear
- * height, the larger section dimension and 500 mm, and the spacing inside it is so of 6-8-2-2-6 (أ). Those two rules
+ * height, the larger section dimension and 500 mm, and the spacing inside it is so of 6-8-2-2-3 (أ). Those two rules
  * live in [InclinedColumnDetailing], which the inclined member already reads; [ecp] takes them from there rather than
  * writing them again, so a vertical column and an inclined one cannot be given two different zones.
  *
@@ -58,7 +58,7 @@ object SeismicColumnConfinement {
      * The confined length and the tie spacing inside it for an ECP 203-2025 column of a special moment frame.
      *
      * 6-8-1-3 (و) gives the length, the largest of Ho/6, the larger section dimension and 500 mm, measured from the
-     * beam-column interface at each end; 6-8-2-2-6 (أ) gives the spacing inside it. Both come from
+     * beam-column interface at each end; 6-8-2-2-3 (أ) gives the spacing inside it. Both come from
      * [InclinedColumnDetailing], so this and the inclined member read one rule, not two.
      *
      * @param clearHeightMm Ho, the clear height of the column, in mm
