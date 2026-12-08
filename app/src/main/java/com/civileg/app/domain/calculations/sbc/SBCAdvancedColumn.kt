@@ -30,6 +30,20 @@ class SBCAdvancedColumn : ColumnDesign {
         private const val PHI_SPIRAL = 0.75
         private const val SBC_COVER_NORMAL = 40.0       // mm - البيئة العادية
         private const val SBC_COVER_CORROSIVE = 50.0    // mm - المناطق الساحلية (جدة، الدمام)
+        /**
+         * The cover of the slab whose punching is checked: SBC 304-CR-18 Table 20.6.1.3.1, a slab not exposed to
+         * weather or ground with bars Dia 36 and smaller, 20 mm. The same value the slab path carries as
+         * SbcSolidSlab.COVER_NOT_EXPOSED; it is repeated here because the column engine does not depend on the slab
+         * package, and it disappears when the page takes an exposure class and both read one input.
+         */
+        private const val SLAB_COVER_NOT_EXPOSED = 20.0
+
+        /**
+         * The bar in the slab whose punching is checked: 16 mm, the default bar the column page's slab path uses
+         * (designColumn, preferredDiameter = 16). It replaces a flat 20 mm bar assumption in d = h - cover - db/2.
+         * The slab's bar becomes an input with the exposure class; this is the value until then.
+         */
+        private const val SLAB_BAR_DIAMETER = 16.0
         private const val SBC_MIN_DIM_SEISMIC = 300.0   // mm - SBC 304-CR-18 18.7.2.1(a)
         private const val SBC_MAX_AXIAL_RATIO_SEISMIC = 0.30  // من Ag×fc'
         private const val BETA_1_DEFAULT = 0.85
@@ -973,8 +987,13 @@ class SBCAdvancedColumn : ColumnDesign {
         isSeismicZone: Boolean = false,
         slabDepth: Double = 250.0
     ): PunchingCheckResult {
-        // العمق الفعال للبلاطة
-        val d = slabDepth - SBC_COVER_NORMAL - 10.0 // d = h - cover - bar/2
+        // العمق الفعال للبلاطة: d = h - cover - db/2، بغطاء البلاطة وسيخ البلاطة لا بغطاء العمود.
+        // This check is a check on the slab, so the column's cover has no place in it: 40 mm off a slab the app's
+        // own slab path builds with 20 cost 13% of the capacity and failed flat slabs that pass. 20 mm is
+        // SLAB_COVER_NOT_EXPOSED, Table 20.6.1.3.1 for a slab not exposed to weather or ground with bars Dia 36
+        // and smaller. That table was not re-read for this line: the value is the app's own slab-path value, and
+        // it becomes the page's exposure-class input when that input lands.
+        val d = slabDepth - SLAB_COVER_NOT_EXPOSED - SLAB_BAR_DIAMETER / 2.0
 
         // المحيط الحرج عند d/2 من وجه العمود (ACI 22.6.4)
         // An edge or corner column whose distance to the free edge was not entered has no perimeter to build: the
