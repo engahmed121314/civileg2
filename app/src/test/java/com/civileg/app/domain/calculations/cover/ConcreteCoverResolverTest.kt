@@ -57,7 +57,7 @@ class ConcreteCoverResolverTest {
     // ── SBC ───────────────────────────────────────────────────────────────────────────────────
 
     @Test
-    fun `SBC cast against ground is 75 mm, Table 20_6_1_3_1, printed 165`() {
+    fun `SBC cast against ground is 75 mm, Table 20_6_1_3_1`() {
         val cast = SbcCover.cover(
             CoverExposure.CAST_AGAINST_GROUND, CoverMember.ALL, barSizeMm = 16.0
         )
