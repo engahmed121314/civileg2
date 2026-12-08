@@ -2635,6 +2635,8 @@
     <string name="seismic_sbc_inputs_note">Ss, S1 and TL are read from SBC 301-CR-2018 Figures 22-1, 22-2 and 22-4 for the site; Site Class D applies where soil data are not known (11.4.2.2). Equal story weights are assumed.</string>
     <string name="column_seismic_confinement_title">Seismic Confinement</string>
     <string name="column_seismic_confinement_sub">Enable special detailing for earthquake zones</string>
+    <string name="column_confinement_zone">Confined length lo = %1$.0f mm from each joint face (SBC 304-CR-18 18.7.5.1), ties at %2$.0f mm inside it (SBC 304-CR-18 18.7.5.3).</string>
+    <string name="column_confinement_zone_unheld">The app holds no confined length for this code, so the zone is not sized here.</string>
     <string name="column_slenderness_title">Slenderness (ECP 203-2025 6-4-5)</string>
     <string name="column_slenderness_required">Required: without these two choices the slenderness row is not assessed; the rest of the design still runs</string>
     <string name="column_bracing">Frame bracing</string>
