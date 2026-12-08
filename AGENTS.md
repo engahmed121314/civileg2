@@ -47,6 +47,43 @@ single round, because the pull reaches wide packages the blacklist does not stop
 If it cannot reach a file, say so, rather than compile a subset and call it
 proven.
 
+### Four things that make a slice compile
+
+Each of these has, at least once, produced a run that looked green and proved
+nothing.
+
+1. **Explicit file lists, never package globs.** A glob over a package pulls in
+   files whose own dependencies are not in the list, and the error count then
+   measures the glob instead of the change: one glob over
+   `app/.../domain/calculations/**` went to 2947 errors across 281 files, and the
+   same work with an explicit list compiled 70 files at exit 0. `closure` is the
+   same trap with a loop around it.
+2. **The entities package is always in the list.** `core/calculations/.../entities`
+   for core code, `app/.../domain/entities/*.kt` for app code: it holds the data
+   classes every engine returns, and without it every result type is an unresolved
+   reference, so the first error you read is three files away from the real one.
+3. **Check the jar, not only the log.** Gate on three things: exit 0, zero
+   `: error:` lines, and the `-d` jar existing. A run whose source list resolved to
+   nothing exits 0, prints no errors and writes no jar, and a grep for `: error:`
+   calls that clean.
+4. **The two modules are not the same job.** `core/calculations` compiles whole
+   under plain kotlinc with the stubs, so a slice there is a real compile and its
+   tests run under JUnit. `app/src` does not fit this machine: it gets the parse
+   gate, where no reported error is a syntax error and the rest are unresolved
+   symbols from dependencies it does not have, plus KSP, and the PR's CI is the
+   build of record. Say which module a patch touches at the top of its body, so the
+   reader knows which of the two claims is being made.
+
+```bash
+# files.txt: one explicit path per line - the core module, the entities, the slice,
+# the stubs, and the test class. -J-Xmx3g is the heap flag the wide slices need.
+~/kotlinc/bin/kotlinc -J-Xmx3g -nowarn -jvm-target 11 \
+  -cp ~/probe/libs/junit-4.13.2.jar:$HOME/probe/libs/hamcrest-core-1.3.jar \
+  -d /tmp/calc.jar $(cat /tmp/files.txt)
+java -cp /tmp/calc.jar:$HOME/probe/libs/junit-4.13.2.jar:$HOME/probe/libs/hamcrest-core-1.3.jar:$HOME/kotlinc/lib/kotlin-stdlib.jar \
+  org.junit.runner.JUnitCore com.civileg.app.domain.calculations.SomeTest
+```
+
 **What it does not cover:** engines and entity types only. No Compose, no UI, no
 instrumentation tests, no iText PDF reporters, no Room, no Gradle. It will not
 catch what only the Android build catches, so a UI or PDF test that passes here
