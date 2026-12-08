@@ -5,6 +5,7 @@ import android.content.IntentFilter
 import android.os.Build
 import android.os.Environment
 import android.os.ParcelFileDescriptor
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
@@ -50,6 +51,7 @@ class PageArtifactTest {
             when (page) {
                 "stairs" -> stairs(k)
                 "footing" -> footing(k)
+                "seismic" -> seismic(k)
                 else -> throw AssertionError(
                     "no artifact case is wired for page '$page': add it to page() in PageArtifactTest " +
                         "and to the matrix in .github/workflows/page-artifacts.yml"
@@ -196,6 +198,124 @@ class PageArtifactTest {
             k.shot("07-input-change")
             if (changed.isEmpty()) {
                 k.failures += "input change: axialLoad 1500 -> 1800 left every visible line of the page unchanged"
+            }
+        }
+    }
+
+    /**
+     * Seismic, equivalent lateral force (ECP 201 / ASCE 7-16 / SBC 301). This page's inputs carry no test
+     * tags, so the input-change step uses the page's own first numeric field the way the sweep's probe
+     * does: it reads the value the page shipped with, steps it, recalculates, and puts the original back.
+     * No engineering input is invented, and 06-input-change.txt names the field by its position and value
+     * rather than by an id the page does not have.
+     */
+    private fun seismic(k: SampleKit) {
+        k.open("home_seismic")
+        k.hideKeyboard()
+        val beforeDesign = k.screenTexts()
+        k.tap(k.R_("seismic_calc_button"))
+        k.waitTextChanged(beforeDesign, 90000)
+        k.dump("01-page")
+        k.shot("01-page")
+
+        k.step("pdf") { pdfStep(k) }
+        k.step("dxf") { dxfStep(k, hasText("DXF")) }
+
+        k.step("input change") {
+            val editable = SemanticsMatcher("editable text") { node ->
+                node.config.getOrNull(SemanticsProperties.EditableText) != null
+            }
+            val nodes = rule.onAllNodes(editable).fetchSemanticsNodes()
+            var index = -1
+            var before = ""
+            for (i in nodes.indices) {
+                val t = runCatching {
+                    nodes[i].config.getOrNull(SemanticsProperties.EditableText)?.text?.trim() ?: ""
+                }.getOrDefault("")
+                if (t.isNotEmpty() && t.toDoubleOrNull() != null) {
+                    index = i
+                    before = t
+                    break
+                }
+            }
+            if (index < 0) {
+                File(k.out, "06-input-change.txt").writeText(
+                    "field=none\neditable_fields=" + nodes.size + "\nresult=no numeric input field on the page\n"
+                )
+                k.failures += "input change: the seismic page has no numeric input field to change"
+            } else {
+                val v = before.toDoubleOrNull() ?: 0.0
+                val decimals = before.substringAfter('.', "").length
+                val stepped = if (decimals == 0) {
+                    (v + 1.0).toLong().toString()
+                } else {
+                    String.format(java.util.Locale.US, "%." + decimals + "f", v * 1.10)
+                }
+                val beforeLines = k.dump("04-before-input-change").lines().filter { it.isNotBlank() }.toSet()
+                val typed = runCatching {
+                    rule.onAllNodes(editable)[index].performTextReplacement(stepped)
+                    true
+                }.getOrDefault(false)
+                k.hideKeyboard()
+                if (!typed) {
+                    File(k.out, "06-input-change.txt").writeText(
+                        "field=editable #" + index + "\nfrom=" + before + "\nto=" + stepped +
+                            "\nresult=the field could not be typed into\n"
+                    )
+                    k.failures += "input change: the field holding " + before + " could not be typed into"
+                } else {
+                    val beforeRecalc = k.screenTexts()
+                    k.tap(k.R_("seismic_calc_button"))
+                    k.waitTextChanged(beforeRecalc, 90000)
+                    val after = k.dump("05-after-input-change")
+                    val changed = after.lines().filter { it.isNotBlank() && it !in beforeLines }
+                    File(k.out, "06-input-change.txt").writeText(
+                        "field=editable #" + index + " (the page's first numeric input; the page tags none of them)\n" +
+                            "from=" + before + "\nto=" + stepped + "\nlines_before=" + beforeLines.size +
+                            "\nlines_changed=" + changed.size + "\nresponded=" + changed.isNotEmpty() +
+                            "\n\n" + changed.joinToString("\n")
+                    )
+                    k.shot("07-input-change")
+                    runCatching { rule.onAllNodes(editable)[index].performTextReplacement(before) }
+                    k.hideKeyboard()
+                    if (changed.isEmpty()) {
+                        k.failures += "input change: " + before + " -> " + stepped +
+                            " left every visible line of the page unchanged"
+                    }
+                }
+            }
+        }
+    }
+
+    /** The page's exported PDF: taps the shared report button and records whether the file is readable. */
+    private fun pdfStep(k: SampleKit) {
+        val pdf = k.export("02-report", k.R_("pdf_report"))
+        if (pdf != null) {
+            val pages = pdfPageCount(pdf)
+            val readable = pdf.length() > 1000 && pages > 0
+            File(k.out, "02-report.txt").writeText(
+                "file=" + pdf.name + "\nbytes=" + pdf.length() + "\npdf_pages=" + pages +
+                    "\nreadable=" + readable + "\n"
+            )
+            if (!readable) k.failures += "PDF: not a readable PDF (bytes=" + pdf.length() + ", pages=" + pages + ")"
+        }
+    }
+
+    /** The page's exported DXF: taps its export button and records what the drawing contains. */
+    private fun dxfStep(k: SampleKit, button: SemanticsMatcher) {
+        val dxf = exportDxf(k, "03-drawing", button)
+        if (dxf == null) {
+            k.failures += "DXF: no .dxf file appeared in the app documents folder"
+        } else {
+            val s = DxfSummary.parse(dxf)
+            File(k.out, "03-drawing.txt").writeText(
+                "file=" + dxf.name + "\nbytes=" + dxf.length() + "\nentities=" + s.entities +
+                    "\ntypes=" + s.types.entries.joinToString("|") { it.key + "=" + it.value } +
+                    "\nlayers=" + s.layers.joinToString("|") +
+                    "\nparse_error=" + (s.parseError ?: "none") + "\n"
+            )
+            if (s.parseError != null || s.entities <= 0) {
+                k.failures += "DXF: the drawing has no readable entities (" + (s.parseError ?: "0 entities") + ")"
             }
         }
     }
