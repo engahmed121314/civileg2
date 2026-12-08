@@ -3,6 +3,7 @@ package com.civileg.app.domain.calculations.aci
 import com.civileg.app.domain.calculations.ColumnPlacement
 import com.civileg.app.domain.calculations.PunchingPerimeter
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.domain.calculations.SlendernessCriterion
 import com.civileg.app.domain.calculations.base.ColumnDesign
 import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.usecases.AnalyzeRebarInventory
@@ -111,7 +112,12 @@ class ACIAdvancedColumn : ColumnDesign {
         val (kFactor, isSway) = calculateEffectiveLengthFactor(endConditions)
         val r = getRadiusOfGyration(columnType)
         val slendernessRatio = calculateSlendernessRatio(kFactor, unsupportedLength, r)
+        val slendernessLimit = if (isSpiral) NS_LIMIT_SPIRAL else NS_LIMIT
         val short = isShortColumn(slendernessRatio, isSpiral)
+        // Same statement as the SBC page: the limit applied is the one for a column NOT braced against sidesway, and the
+        // braced criterion cannot be formed here because this page takes no M1/M2 and no bracing declaration.
+        codeNotes.add(SlendernessCriterion.english("ACI 318 22.4.2.1", slendernessLimit, isSpiral))
+        codeNotes.add(SlendernessCriterion.arabic("ACI 318 22.4.2.1", slendernessLimit, isSpiral))
 
         if (!short) {
             warnings.add("⚠️ عمود نحيف! يجب مراعاة تأثيرات الدرجة الثانية (P-Delta)")

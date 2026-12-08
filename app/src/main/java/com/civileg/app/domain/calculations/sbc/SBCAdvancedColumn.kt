@@ -4,6 +4,7 @@ import com.civileg.app.domain.calculations.base.ColumnDesign
 import com.civileg.app.domain.calculations.ColumnPlacement
 import com.civileg.app.domain.calculations.PunchingPerimeter
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.domain.calculations.SlendernessCriterion
 import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.usecases.AnalyzeRebarInventory
 import kotlin.math.*
@@ -130,6 +131,11 @@ class SBCAdvancedColumn : ColumnDesign {
         val radiusOfGyration = calculateRadiusOfGyration(columnType)
         val slendernessRatio = effectiveLength / radiusOfGyration
         val isSlender = slendernessRatio > slendernessLimit
+        // The number compared against is the limit for a column NOT braced against sidesway; the braced criterion needs
+        // M1 and M2, which this page does not take. Printed whether or not the column comes out slender, so the reader
+        // sees which criterion was applied and what was missing.
+        codeNotes.add(SlendernessCriterion.english("SBC 304-CR-18 6.2.5(a)", slendernessLimit, isSpiral))
+        codeNotes.add(SlendernessCriterion.arabic("SBC 304-CR-18 6.2.5(a)", slendernessLimit, isSpiral))
 
         if (isSlender) {
             warnings.add("⚠️ عمود نحيف! يجب مراعاة التأثيرات من الدرجة الثانية (P-Delta)")
