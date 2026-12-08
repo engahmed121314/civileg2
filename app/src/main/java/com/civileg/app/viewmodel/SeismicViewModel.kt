@@ -89,17 +89,44 @@ class SeismicViewModel @Inject constructor(
 
 
     /**
-     * No sheet: a base-shear result has no geometry to draw. The old sheet was a 600 x 400 mm rectangle
-     * with invented W/H dimensions. The screen no longer offers a DXF button, because the only export it
-     * could produce was nothing; this stays as the path a real sheet would use if one is ever specified.
+     * The result the page is showing, handed over by the screen at the end of its calculate().
+     *
+     * The screen computes into its own Compose state and never wrote that result here, so a drawing built from
+     * [uiState] could only ever be empty: the page's missing DXF was a missing wire, not a missing drawing. The
+     * drawing reads this instead, and it is cleared whenever the page has no result to show.
      */
-    fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? = null
+    @Volatile
+    private var dxfSheet: com.civileg.app.utils.SeismicSheetData? = null
+
+    /** Called by the screen with the result it is displaying, or null when it has none. */
+    fun setDxfSheet(sheet: com.civileg.app.utils.SeismicSheetData?) {
+        dxfSheet = sheet
+    }
+
+    /**
+     * The drawing for the result on screen: [com.civileg.app.utils.SeismicDxfSheet] over the numbers that result
+     * holds. Null only when the page has no result, which is also when the screen offers no export control.
+     */
+    fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? =
+        dxfSheet?.let { com.civileg.app.utils.SeismicDxfSheet.build(it) }
 
     /** Export just the CAD drawing (no PDF) for the current design. */
     fun exportToDxf(context: Context, onComplete: (File?) -> Unit = {}) {
+        val drawing = buildDxfDrawing()
+        if (drawing == null) {
+            // No drawing means no file. Say so instead of returning quietly: a tap that writes nothing and says
+            // nothing is the failure this whole change exists to remove.
+            android.widget.Toast.makeText(
+                context,
+                context.getString(com.civileg.app.R.string.plan2d_dxf_failed),
+                android.widget.Toast.LENGTH_LONG
+            ).show()
+            onComplete(null)
+            return
+        }
         com.civileg.app.utils.DxfQuickExport.export(
             context = context,
-            drawing = buildDxfDrawing(),
+            drawing = drawing,
             baseName = "Seismic",
             scope = viewModelScope,
             onComplete = onComplete
@@ -193,6 +220,7 @@ class SeismicViewModel @Inject constructor(
     }
 
     fun reset() {
+        dxfSheet = null
         _uiState.value = SeismicUiState()
     }
 
