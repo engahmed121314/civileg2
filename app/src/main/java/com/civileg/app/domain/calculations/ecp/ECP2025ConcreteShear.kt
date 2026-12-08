@@ -33,8 +33,10 @@ object ECP2025ConcreteShear {
     ): Double {
         // Non-positive geometry has no capacity: return 0 so the check fails instead of throwing or clamping.
         if (!(d > 0 && b0 > 0 && sideA > 0 && sideB > 0 && fcu > 0)) return 0.0
-        val a = max(sideA, sideB)
-        val b = min(sideA, sideB)
+        // Eq 4-46-b: a is the smaller side and b the longer one, so a/b is at most 1 and the
+        // bracket 0.5 + a/b falls below 1 once a/b is below 0.5, which is when qb governs.
+        val a = min(sideA, sideB)
+        val b = max(sideA, sideB)
         val root = sqrt(fcu / gammaC)
         val ls = lambdaS(d)
         val qa = 0.8 * ls * (position.ecpAlpha * d / b0 + 0.2) * root
