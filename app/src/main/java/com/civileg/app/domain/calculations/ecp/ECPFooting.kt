@@ -405,7 +405,13 @@ class ECPFooting : FootingDesign {
         val maxSpacing = min(250.0, min(3.0 * d, 750.0))
         val finalSpacing = nominalSpacing.coerceIn(minSpacing, maxSpacing)
         val actualBars = ceil(1000.0 / finalSpacing).toInt()
-        val asProvided = actualBars * barArea
+        // The provided steel is the density the layout delivers over one metre, not a whole number of bars per metre:
+        // one bar of this area every `finalSpacing` mm is 1000/finalSpacing bars per metre. The rounded-up count put a
+        // tenth bar into a metre at 111 mm centres, where that bar sits at 1110 mm and does not exist, and it inflated
+        // the provided steel and the utilization built on it by 11 percent on the default footing (2010.62 against the
+        // 1811.41 the bars deliver). The chosen spacing does not move: it is formed from the required area above, so
+        // this changes the number the sheet reports and nothing about what is designed or built.
+        val asProvided = barArea * 1000.0 / finalSpacing
 
         // 7. نسبة التسليح
         val rho = asProvided / (b * d)
