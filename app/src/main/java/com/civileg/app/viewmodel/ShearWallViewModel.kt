@@ -71,7 +71,7 @@ internal fun shearWallPdfInputs(state: ShearWallUiState): Map<String, String> {
         "Wall Thickness" to "${state.wallThickness} mm",
         "Story Height" to "${state.storyHeight} m",
         "Number of Stories" to state.numberOfStories,
-        (if (state.designCode != "ECP") "f'c (cylinder)" else "f'cu") to "${state.fcu} MPa",
+        (if (state.designCode != "ECP") "f'c (cylinder)" else "fcu") to "${state.fcu} MPa",
         "fy" to "${state.fy} MPa",
         "fyv" to "${state.fyv} MPa",
         "Pu" to "${state.axialLoad} kN",

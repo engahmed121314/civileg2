@@ -864,7 +864,7 @@
     <string name="sw_shear_force">Shear Vu (kN)</string>
     <string name="sw_bending_moment">Moment Mu (kN.m)</string>
     <string name="sw_materials_section">Materials</string>
-    <string name="sw_fcu">f\'cu (MPa)</string>
+    <string name="sw_fcu">fcu (MPa)</string>
     <string name="sw_fc_cyl">f\'c cylinder (MPa)</string>
     <string name="wo_fc_cylinder">f\'c (cylinder) (MPa)</string>
     <string name="sw_fy">fy (MPa)</string>

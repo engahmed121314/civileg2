@@ -861,7 +861,7 @@
     <string name="sw_shear_force">قوة القص Vu (kN)</string>
     <string name="sw_bending_moment">عزم الانحناء Mu (kN.m)</string>
     <string name="sw_materials_section">خصائص المواد</string>
-    <string name="sw_fcu">f\'cu (ميجاباسكال)</string>
+    <string name="sw_fcu">fcu (ميجاباسكال)</string>
     <string name="sw_fc_cyl">f\'c (أسطوانة) (ميجاباسكال)</string>
     <string name="wo_fc_cylinder">f\'c (أسطوانة) (ميجاباسكال)</string>
     <string name="sw_fy">fy (ميجاباسكال)</string>

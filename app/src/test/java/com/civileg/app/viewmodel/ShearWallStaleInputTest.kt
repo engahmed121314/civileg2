@@ -41,7 +41,7 @@ class ShearWallPdfRowsTest {
         val inputs = shearWallPdfInputs(st)
         assertEquals("3200 mm", inputs["Effective depth d (Eq 6-65)"])
         assertEquals("not entered", inputs["Clear storey height hu"])
-        assertTrue(inputs.containsKey("f'cu"))
+        assertTrue(inputs.containsKey("fcu"))
         assertTrue(res.safetyChecks.any { it.name.startsWith("Wall shear") })
         assertFalse(rows.containsKey("Wall shear"))   // the row comes from the check list, so no NOT ASSESSED placeholder
     }
@@ -78,7 +78,7 @@ class ShearWallPdfRowsTest {
             assertFalse(code, inputs.containsKey("Effective depth d (Eq 6-65)"))
             assertFalse(code, inputs.containsKey("Clear storey height hu"))
             assertTrue(code, inputs.containsKey("f'c (cylinder)"))
-            assertFalse(code, inputs.containsKey("f'cu"))
+            assertFalse(code, inputs.containsKey("fcu"))
             assertEquals(code, if (code == "ACI") "ACI 318-14 evaluated from SBC 304-CR-18 text" else "SBC", rows["Code basis"])
         }
     }
