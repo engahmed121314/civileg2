@@ -1213,8 +1213,14 @@ object ElementDxfDrawings {
         val wire1 = Detailing.ecpStockWire(code, "1", cutW, barDiaMm, fyMpa, fcuMpa, false)
         val wire2 = Detailing.ecpStockWire(code, "2", cutL, barDiaMm, fyMpa, fcuMpa, false)
         val shapes = ArrayList<BarShape>()
-        shapes += BarShape("1", pathW, barDiaMm, sp, nW, cutMm = wire1.first?.totalCutMm ?: cutW, stock = wire1.first, basis = listOfNotNull(wire1.second))
-        shapes += BarShape("2", pathL, barDiaMm, sp, nL, cutMm = wire2.first?.totalCutMm ?: cutL, stock = wire2.first, basis = listOfNotNull(wire2.second))
+        // The basis line under each shape reconciles the shape's own leg total with the cut length the schedule
+        // prints, and both numbers come from this path and this cut length, so neither can go stale alone. A stock
+        // split adds lap length to the scheduled cut, so the line is printed only when the row is the plain
+        // geometric cut; the stock note carries the lap instead.
+        shapes += BarShape("1", pathW, barDiaMm, sp, nW, cutMm = wire1.first?.totalCutMm ?: cutW, stock = wire1.first,
+            basis = listOfNotNull(if (wire1.first == null) Detailing.bendBasisNote(code, pathW, cutW, barDiaMm) else null, wire1.second))
+        shapes += BarShape("2", pathL, barDiaMm, sp, nL, cutMm = wire2.first?.totalCutMm ?: cutL, stock = wire2.first,
+            basis = listOfNotNull(if (wire2.first == null) Detailing.bendBasisNote(code, pathL, cutL, barDiaMm) else null, wire2.second))
         barShapesPanel(ex, panelLeft, H - 100.0, panelW, H - 100.0, shapes, "BAR SHAPES")
         val anchorNotes = ArrayList<String>()
         val perM = abar * 1000.0 / sp
@@ -2948,18 +2954,66 @@ object ElementDxfDrawings {
             val ri = bendDia / 2.0
             return 2.0 * (ri + db) - (Math.PI / 2.0) * (ri + db / 2.0)
         }
-        /** Cutting length of a bar bent at right angles (path legs measured out to out). */
-        fun cutLength(path: List<Pair<Double, Double>>, db: Double, bendDia: Double = mainBendDia(db)): Double {
+        /** Sum of the drawn path's segment lengths: the leg total the shape's own dimensions add up to. */
+        fun pathLength(path: List<Pair<Double, Double>>): Double {
             var total = 0.0
-            var bends = 0
             for (k in 0 until path.size - 1) total += kotlin.math.hypot(path[k + 1].first - path[k].first, path[k + 1].second - path[k].second)
+            return total
+        }
+        /** Right-angle bends in the path: the corners [cutLength] deducts for. */
+        fun bendCount(path: List<Pair<Double, Double>>): Int {
+            var bends = 0
             for (k in 1 until path.size - 1) {
                 val ax = path[k].first - path[k - 1].first; val ay = path[k].second - path[k - 1].second
                 val bx = path[k + 1].first - path[k].first; val by = path[k + 1].second - path[k].second
                 val cos = (ax * bx + ay * by) / (kotlin.math.hypot(ax, ay) * kotlin.math.hypot(bx, by))
                 if (kotlin.math.abs(cos) < 0.2) bends++
             }
-            return total - bends * bendDeduction90(db, bendDia)
+            return bends
+        }
+        /** Cutting length of a bar bent at right angles (path legs measured out to out). */
+        fun cutLength(path: List<Pair<Double, Double>>, db: Double, bendDia: Double = mainBendDia(db)): Double =
+            pathLength(path) - bendCount(path) * bendDeduction90(db, bendDia)
+        /**
+         * The line that reconciles a drawn shape with its schedule row: the legs out-to-out, the cut length, and the
+         * allowance at each bend. Both numbers are passed in from the same path and the same cut length the drawing
+         * and the schedule use, never typed into the sentence, so a change to either moves the sentence with it.
+         *
+         * The inside bend diameter is the only part that comes from a code table, and it is cited only on an SBC
+         * design: on an ECP or ACI sheet the same value is the app's, exactly as the bar-values note says, because no
+         * ECP clause for hook or bend geometry is held. The allowance itself is the app's geometry in every code:
+         * the print gives hook geometry and inside bend diameters, and no bend-allowance clause.
+         */
+        fun bendBasisNote(code: String, path: List<Pair<Double, Double>>, cutMm: Double, db: Double): String? {
+            val bends = bendCount(path)
+            if (bends <= 0 || cutMm <= 0.0) return null
+            val legs = pathLength(path)
+            val perBend = (legs - cutMm) / bends
+            if (perBend <= 0.0) return null
+            // One decimal, with a whole number printed whole: the shape's leg total is 3650 mm, not 3650.0 mm, and the
+            // sentence reads the way a fabricator would say it while the tenths that matter stay visible.
+            fun one(v: Double): String {
+                val t = String.format(java.util.Locale.US, "%.1f", v)
+                return if (t.endsWith(".0")) t.dropLast(2) else t
+            }
+            val bendWord = if (bends == 2) "two" else bends.toString()
+            val own = "measuring the legs to the outside corner and the allowance formula are the app's own, not a code requirement"
+            // The inside bend diameter is an SBC table value on every sheet, because mainBendDia has no code branch.
+            // An ECP or ACI design therefore takes it from the SBC table, and the line says that outright instead of
+            // folding it into "the app's own": the value is borrowed, and the sentence must not hide the borrowing.
+            val bendDb = String.format(java.util.Locale.US, "%.0f", mainBendDia(db) / db)
+            val source = if (code == "SBC")
+                "The $bendDb db inside bend diameter is SBC 304-CR-2018 Table 25.3.1 (Dia 10 to 25); $own."
+            else
+                "The inside bend diameter is SBC 304-CR-2018 Table 25.3.1, used because no ECP or ACI bend-diameter clause is held; $own, and no bend-allowance clause is held either."
+            // The leg total prints whole; the cut length and the allowance keep their tenths, because those are the two
+            // numbers a fabricator reconciles and a rounded allowance would hide the difference the line exists for.
+            val tenth = { v: Double -> String.format(java.util.Locale.US, "%.1f", v) }
+            // The lengths print at the schedule's own one decimal; the allowance prints two, because at one decimal
+            // 3650 - 2 x 40.0 does not give the 3569.9 printed beside it and the reader would find a 0.1 mm gap that is
+            // only a rounding. At two decimals 3650 - 2 x 40.04 = 3569.92, which prints as 3569.9.
+            val allowance = String.format(java.util.Locale.US, "%.2f", perBend)
+            return "Cut length ${tenth(cutMm)} mm is the shape's legs out-to-out, ${one(legs)} mm, less $bendWord bend allowances of $allowance mm each. $source"
         }
         /**
          * Closed stirrup, outside dimensions w x h, two 135 degree hooks: centreline perimeter, less the four 90 degree bends,
