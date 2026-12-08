@@ -626,7 +626,7 @@ class ECPCombinedFooting {
                 capacity = 0.0,
                 perimeter = 0.0,
                 refusal = String.format(
-                    "Punching shear at %s has no critical section: the footing is %.0f mm wide and the section closes only at %.0f mm (column %.0f mm + d %.0f mm), so it runs off two opposite free edges%s. ECP 203-2025 4-2-2-3 draws a section for an interior, an edge and a corner column only, so no verified section covers this column. The design stops rather than issuing a footing whose punching was not checked: widen the footing, reduce the column, or raise the bearing capacity so the plan can be wider. Widening the footing is what closes it: the width the section needs is the column plus d, so increasing the thickness needs more width, not less.",
+                    "Punching shear at %s has no critical section: the footing is %.0f mm wide and the section closes only at %.0f mm (column %.0f mm + d %.0f mm), so it runs off two opposite free edges%s. ECP 203 4-2-2-3 draws a section for an interior, an edge and a corner column only, so no verified section covers this column. The design stops rather than issuing a footing whose punching was not checked: widen the footing, reduce the column, or raise the bearing capacity so the plan can be wider. Widening the footing is what closes it: the width the section needs is the column plus d, so increasing the thickness needs more width, not less.",
                     columnLabel, widthMm, neededWidthMm, columnWidth, d, endText
                 )
             )
