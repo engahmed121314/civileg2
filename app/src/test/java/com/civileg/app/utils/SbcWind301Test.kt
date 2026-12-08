@@ -76,4 +76,37 @@ class SbcWind301Test {
         val gf = SbcWind301.gustFlexible(SbcExposure.B, 40.0, 100.0, 30.0, 30.0, 0.3, 0.02)
         assertTrue("Gf=$gf", gf > 0.85 && gf < 3.0)
     }
+
+    @Test fun `roof steeper than the figure covers is refused, not read at 45 degrees`() {
+        try {
+            WindLoadCalculator().calculate(WindLoadInput(basicWindSpeed = 40.0, terrainCategory = TerrainCategory.SUBURBAN,
+                buildingHeight = 10.0, buildingWidth = 15.0, buildingDepth = 20.0, roofType = RoofType.GABLED,
+                roofSlope = 60.0, numberOfFloors = 2, topographyFactor = 1.0, openingsInWindward = false,
+                naturalFrequency = 1.0, dampingRatio = 0.02))
+            fail("a 60 degree gable has no row in Figure 27-2 and must not be read at the 45 degree row")
+        } catch (e: IllegalArgumentException) {
+            assertTrue("names the slope: ${e.message}", e.message!!.contains("60.0"))
+        }
+    }
+
+    @Test fun `roof Cp states the h over L it was read at, and says when that is the figure's limit`() {
+        // h/L = 10/20 = 0.5, inside the figure's rows. theta 15 deg on the h/L 0.5 row is -0.7.
+        val inside = WindLoadCalculator().calculate(WindLoadInput(basicWindSpeed = 40.0, terrainCategory = TerrainCategory.SUBURBAN,
+            buildingHeight = 10.0, buildingWidth = 15.0, buildingDepth = 20.0, roofType = RoofType.GABLED,
+            roofSlope = 15.0, numberOfFloors = 2, topographyFactor = 1.0, openingsInWindward = false,
+            naturalFrequency = 1.0, dampingRatio = 0.02))
+        assertEquals(
+            "Roof Cp = -0.7000, SBC 301 Figure 27-2 most negative at theta = 15.0 deg, h/L = 0.50. Area reduction not applied",
+            inside.roofCpBasis
+        )
+        // h/L = 5/60 = 0.08, below the figure's 0.25 row: read at 0.25, and the line says so.
+        val atLimit = WindLoadCalculator().calculate(WindLoadInput(basicWindSpeed = 40.0, terrainCategory = TerrainCategory.SUBURBAN,
+            buildingHeight = 5.0, buildingWidth = 15.0, buildingDepth = 60.0, roofType = RoofType.GABLED,
+            roofSlope = 15.0, numberOfFloors = 1, topographyFactor = 1.0, openingsInWindward = false,
+            naturalFrequency = 1.0, dampingRatio = 0.02))
+        assertEquals(
+            "Roof Cp = -0.5000, SBC 301 Figure 27-2 most negative at theta = 15.0 deg, h/L = 0.25 (0.08 as entered: h/L is at the limit of the figure's 0.25 to 1.0 rows). Area reduction not applied",
+            atLimit.roofCpBasis
+        )
+    }
 }

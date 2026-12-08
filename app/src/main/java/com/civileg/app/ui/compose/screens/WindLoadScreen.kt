@@ -449,6 +449,7 @@ private fun BasisCard(result: WindLoadResult) {
             AppText(result.exposureLabel, style = TextStyle(fontSize = 11.sp, fontFamily = FontFamily.Monospace))
             AppText(result.kzBasis, style = TextStyle(fontSize = 11.sp, fontFamily = FontFamily.Monospace))
             AppText(result.cpBasis, style = TextStyle(fontSize = 11.sp, fontFamily = FontFamily.Monospace))
+            AppText(result.roofCpBasis, style = TextStyle(fontSize = 11.sp, fontFamily = FontFamily.Monospace))
         }
     }
 }

@@ -293,7 +293,8 @@ class WindLoadViewModel @Inject constructor(
                     "Gust Factor Basis" to res.gustFactorBasis,
                     "Exposure" to res.exposureLabel,
                     "Kz at Roof (Table 27-2)" to "${"%.2f".format(res.kzAtTop)}",
-                    "Kz Basis" to res.kzBasis
+                    "Kz Basis" to res.kzBasis,
+                    "Roof Cp Basis" to res.roofCpBasis
                 )
 
                 val directory = context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS) ?: context.cacheDir

@@ -59,6 +59,7 @@ data class WindLoadResult(
     val gustFactor: Double,                  // Gf
     val gustFactorBasis: String,             // which basis produced Gf: rigid G = 0.85 or flexible Eq 26-12..26-18
     val cpBasis: String,                     // the shape basis the Cp values assume (rectangular enclosed building)
+    val roofCpBasis: String,                 // the roof Cp with the angle and h/L row it was read at
     val externalPressureWindward: Double,    // kN/m²
     val externalPressureLeeward: Double,     // kN/m²
     val externalPressureSide: Double,        // kN/m²
@@ -179,7 +180,24 @@ class WindLoadCalculator {
         )
         val qh = SbcWind301.qzFromKz(kzAtTop, v, kzt)
         val cpLee = SbcWind301.cpLeeward(lAlong / bAcross)
-        val cpRoof = SbcWind301.cpRoofMostNegative(if (input.roofType == RoofType.FLAT) 0.0 else input.roofSlope, h / lAlong)
+        val roofTheta = if (input.roofType == RoofType.FLAT) 0.0 else input.roofSlope
+        val roofCp = SbcWind301.cpRoofMostNegative(roofTheta, h / lAlong)
+        val cpRoof = roofCp.value
+        // Printed with the angle and the h/L row the figure was read at, because the figure's rows stop at 0.25 and
+        // 1.0 and a building outside them is read at the end row. Stating it lets a reader see that the number sits
+        // at the limit of what the figure covers instead of having to work it out from a row that is not there.
+        val roofCpLine = java.lang.String.format(
+            java.util.Locale.US,
+            "Roof Cp = %.4f, SBC 301 Figure 27-2 most negative at theta = %.1f deg, h/L = %.2f",
+            cpRoof, roofTheta, roofCp.hOverLUsed
+        )
+        val roofCpBasis = if (roofCp.hOverLAtLimit)
+            java.lang.String.format(
+                java.util.Locale.US,
+                "%s (%.2f as entered: h/L is at the limit of the figure's 0.25 to 1.0 rows). Area reduction not applied",
+                roofCpLine, roofCp.hOverLEntered
+            )
+        else "$roofCpLine. Area reduction not applied"
         val gcpi = if (input.openingsInWindward) SbcWind301.GCPI_PARTIALLY_ENCLOSED else SbcWind301.GCPI_ENCLOSED
         val internalPressure = qh * gcpi
 
@@ -217,6 +235,7 @@ class WindLoadCalculator {
             gustFactor = gustFactor,
             gustFactorBasis = gustFactorBasis,
             cpBasis = SbcWind301.CP_BASIS,
+            roofCpBasis = roofCpBasis,
             externalPressureWindward = extWindTop,
             externalPressureLeeward = extLee,
             externalPressureSide = extSide,
