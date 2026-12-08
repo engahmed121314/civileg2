@@ -32,7 +32,10 @@ object StrapFootingDesignEngine {
         val column2Width: Double,            // mm
         val column2Depth: Double,            // mm
         val soilBearingCapacity: Double,     // kPa (kN/m²)
-        val fcu: Double,                     // MPa
+        /** Concrete strength, MPa, in the basis the selected code works in: the cube strength fcu on ECP, the cylinder
+         *  strength f'c on SBC and ACI. Every hook receives this same number, so an engine that needs the other basis
+         *  states it where it reads the value instead of leaving each consumer to decide. */
+        val fcu: Double,
         val fy: Double,                      // MPa
         val strapBeamWidth: Double = 400.0,  // mm
         val deadLoadFactor: Double = 1.4,
