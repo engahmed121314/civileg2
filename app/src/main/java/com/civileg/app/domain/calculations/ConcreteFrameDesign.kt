@@ -356,7 +356,15 @@ object ConcreteFrameDesign {
         val root = sqrt(fcu / 1.5)
         val vcUncracked = if (ecp) 0.16 * root * b * d / 1000.0 else CodeProvisions.concreteShearCapacity(code, b, d, fcu) // kN
         val vcWithStirrups = if (ecp) 0.12 * root * b * d / 1000.0 else vcUncracked // kN
-        val fyStirrup = if (ecp) min(fy, 420.0) / 1.15 else fy // ECP 4-2-2-1-6 (هـ): fy ≤ 420، ثم γs
+        // Stirrup yield: one expression per code family, because the two families buy their safety differently.
+        // ECP: fy is capped at 420 MPa and then divided by γs = 1.15 (4-2-2-1-6 (هـ), printed 4-23); the concrete
+        // share already carries γc, and the ECP branch applies no φ.
+        // ACI and SBC: fy is capped at 420 MPa (SBC 304-CR-18 Table 20.2.2.4a on printed 162, the stirrups, ties,
+        // hoops row for a deformed bar) and is NOT divided by γs. Their safety is φ = 0.75 on both Vc and Vs
+        // (Table 21.2.1 row (b) Shear, printed 168), and p.phiShear is 0.75 for ACI and SBC against 1.0 for ECP.
+        // Dividing fy here as well would stack a material factor on top of φ and tighten the stirrups 15 per cent
+        // below what the code asks for, so γs stays on the ECP branch only.
+        val fyStirrup = if (ecp) min(fy, 420.0) / 1.15 else min(fy, 420.0)
 
         codeNotes.add(
             if (ecp)
@@ -378,7 +386,7 @@ object ConcreteFrameDesign {
             val s = if (ecp) {
                 asv * fyStirrup * d / vsRequired / 1000.0
             } else {
-                p.phiShear * asv * fy * d / vsRequired / 1000.0
+                p.phiShear * asv * fyStirrup * d / vsRequired / 1000.0
             }
             // ECP 4-2-2-1-6 (و): كانات رأسية لا تتجاوز 200 مم (كانت min(d, 400) في فرع التصميم)
             val sUpper = if (ecp) 200.0 else min(d, 400.0)
@@ -387,7 +395,7 @@ object ConcreteFrameDesign {
             val vsActual = if (ecp) {
                 asv * fyStirrup * d / sClamped / 1000.0
             } else {
-                p.phiShear * asv * fy * d / sClamped / 1000.0
+                p.phiShear * asv * fyStirrup * d / sClamped / 1000.0
             }
             ShearDesign(stirrupDia, sClamped, vcWithStirrups + vsActual, legs)
         }
