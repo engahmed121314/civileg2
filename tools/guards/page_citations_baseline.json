@@ -1,10 +1,7 @@
 {
   "app/src/main/java/com/civileg/app/domain/calculations/ConcreteFrameDesign.kt": 1,
   "app/src/main/java/com/civileg/app/domain/calculations/aci/ACIRetainingWall.kt": 1,
-  "app/src/main/java/com/civileg/app/domain/calculations/beam/RcDevelopmentLength.kt": 2,
-  "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPAdvancedBeam.kt": 5,
   "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPAdvancedColumn.kt": 2,
-  "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPBeam.kt": 2,
   "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPColumn.kt": 5,
   "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPDoublyReinforcedBeam.kt": 1,
   "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPFlatSlab.kt": 15,

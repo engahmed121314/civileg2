@@ -446,3 +446,44 @@ the page). Every row below was read off the page image, not remembered and not q
 | CO-13 | Chapter 6 (التحليل الإنشائي) has no column shear clause: 6-4 (الأعمدة) covers axial, minimum eccentricity, short columns, slenderness 6-4-5 and biaxial bending 6-4-6, and never shear. Shear at the ultimate limit state is 4-2-4: nominal shear q_u = Q_u/(b·d) Eq [4-24]; concrete q_cu(uncracked) = 0.16√(f_cu/γ_c) Eq [4-29] and q_cu(cracked) = 0.12√(f_cu/γ_c) Eq [4-30]; under axial compression both are multiplied by δ_c = 1 + 0.07 (P_u/A_c) <= 1.5 Eq [4-31], under tension by δ_t = 1 - 0.3 (P_u/A_c) Eq [4-32]; shear reinforcement q_su = q_u - q_cu(cracked) Eq [4-33]. q_umax = 0.70√(f_cu/γ_c) Eq [4-27], Table 4-3; Table 4-4 when M_u may be neglected | 4-17 to 4-21 | Verified (primary), read on the scan. 4-2-4 is written for beams; Eq [4-31] is the clause's own axial-force factor, which is what makes it the clause that would govern a column - applying a beam clause to a column section is a reading, and the page says so |
 | CO-14 | The column shear design takes the section in its WEAKER axis (the direction giving the higher q_u): b is the perpendicular side, d the side along the shear less cover, tie and half a bar. The page records the lean as with/against the frame's horizontal direction, not which of width/depth it acts along, so the weaker axis is taken and no orientation is assumed. A circular section is not shear designed at all: 4-2-4 forms q from a rectangular b and d and no circular equivalent is derived here, so the row stays reported and marked not designed | 4-17 (Eq 4-24) | Assumption, labelled on the page. The combination of the shear components on one section is a reading, not a quoted rule: 4-2-4-1-1 names the largest shear force at the section and does not address two components |
 | CO-15 | Detailing of a column's ends, read for the slanted-column case. 6-8-1-3 (و) p.6-80: L0 = the largest of Ho/6, the larger section side, 500 mm, from the beam-column face. 6-8-2-2-6 (أ) p.6-84: so as in CO-08. 6-8-2-2-6 (ب) p.6-84: at least three longitudinal bars on every face. 6-8-2-2-6 (ج) p.6-84: the design shear of a column is computed assuming the maximum bending moments develop in opposite directions at the two ends (Figure 6-39), using the axial load that gives the largest resistance to those moments. 6-8-2-3-1-1 (د) p.6-86, beams of capacity frames: a lap splice is not permitted inside the beam-column joint region, nor in the critical regions | 6-80, 6-84, 6-86 | Verified (primary) on the page images. Read and NOT implemented: (ب) the three-bars-per-face check, and (ج) the design shear from the end moments, which belongs with the shear design row (CO-10) and not with the spacing. (د) is a BEAM clause of the capacity-frame branch and is not the source of the no-lap rule for an inclined column: that rule stays CO-11, the owner's requirement, with no clause number |
+
+## Page locators out of printed strings (burn-down, 2026-12-08)
+
+Ahmed's rule (Dec 2): no page numbers in the app or in the code. A clause,
+equation or table number is how a check is traced to its source; a printed page
+is a property of one edition's printing. These rows record the page that each
+string or comment in this batch carried, so the trace stays in the repo while
+the string prints only the clause. Nothing was re-read for this batch: the page
+column is the page the string carried, and the clause column is the number the
+string keeps.
+
+| ID | Clause / value | Printed page | Status |
+|---|---|---|---|
+| PL-01 | ECP 203-2025 §4-2-1-2 + Table 4-1, no redistribution; `CodeReference.ECP.STAIRCASE_FLEXURE` | 4-6/4-7 | Carried by the string. The string keeps the clause and table numbers and the word "verified" |
+| PL-02 | ECP 203-2025 §6-2-1-2, stair as an inclined one-way slab; `CodeReference.ECP.STAIRCASE_FLEXURE` | 6-4..6-7 | Carried by the string |
+| PL-03 | ECP 203-2025 Eq 4-27/4-29 + §4-2-2-2-1, slabs concrete-only shear; `CodeReference.ECP.STAIRCASE_SHEAR` | 4-18/4-19/4-25 | Carried by the string |
+| PL-04 | ECP 203-2025 §4-3 Table 4-10 + Eq 4-81, deflection; `CodeReference.ECP.STAIRCASE_DEFLECTION` | 4-65 | Carried by the string |
+| PL-05 | ECP 203-2025 4-2-1-2-4, T-section beam; `ECPAdvancedBeam` section header | 4-4 to 4-8 | Carried by the comment |
+| PL-06 | ECP 203-2025 6-2-6, deep beam; `ECPAdvancedBeam` header and `codeNotes` | 6-40, 6-41 | Carried by the string and the comment |
+| PL-07 | ECP 203-2025 4-2-3, Eq 4-28 and 4-57..4-63, torsion; `ECPAdvancedBeam` `codeReference` | 4-18, 4-43..4-47 | Carried by the string and the comment |
+| PL-08 | ECP 203-2025 4-2-5-1, Tables 4-7/4-8/4-9, development length; `ECPAdvancedBeam` `codeReference` | 4-50 | Carried by the string. It named 4-2-5-1 twice, once per page parenthetical; with the pages gone the duplicate collapsed to one mention |
+| PL-09 | ECP 203-2025 4-1-2-1 item 9, a = 0.8 c; `ECPBeam` beta1 comment | 4-4 | Carried by the comment |
+| PL-10 | ECP 203-2025 Table 4-10 note b, the span and fy cap; `ECPBeam` deflection message and comment | 4-65 | Carried by the string and the comment |
+| PL-11 | ECP 203-2025 6-2-1-2-1, minimum thickness for the declared support condition; `ECPSlab` | 6-4 | Carried by the comment |
+| PL-12 | ECP 203-2025 Table 4-10 solid-slab row 25/28/31/10 divided by Eq 4-81; `ECPSlab` | 4-65 | Carried by the comment |
+| PL-13 | ECP 203-2025 Eq 4-29, slab concrete-only shear; `ECPSlab` | 4-19 | Carried by the comment |
+| PL-14 | ECP 203-2025 6-2-1-2-3 item 7, distribution steel As/5 and 4 bars/m; `ECPSlab` code note | 6-7 | Carried by the string, which printed "6-7 item 7": page 6-7, item 7. The string now names the clause the comment above it already carried |
+| PL-15 | ECP 203-2025 Eq 4-4 / Table 4-1, kLimit; `ECPStrapFooting` | 4-5..4-6 | Carried by the comment |
+| PL-16 | ECP 203-2025 Tables 2-21..2-23, durability cover minima; `ECPStrapFooting` note | 2-34 | Carried by the string |
+| PL-17 | ECP 203-2020 section 4-2-5-1, Eq [4-66], Tables 4-7/4-8/4-9; `RcDevelopmentLength` KDoc and `basis` | 4-50 | Carried by the string and the KDoc. This file labels the ECP edition 203-2020 where the rest of the app labels 203-2025; this batch does not settle the edition |
+| PL-18 | SBC 304-CR-18 25.4.2.3a, psi_s size effect; `RcDevelopmentLength` KDoc | 202 | Read on the SBC scan when the helper was written; not re-read in this batch |
+| PL-19 | SBC 304-CR-18 25.4.3.1 standard hook in tension, and Table 25.4.3.2; `RcDevelopmentLength` KDoc | 202, 214 | Read on the SBC scan when the helper was written; not re-read in this batch |
+
+`tools/guards/no_page_citations.py` counts the shapes it knows. The forms
+"printed 4-19", "printed 6-7 item 7" and "printed..2-34" are outside its five
+patterns, so PL-14, PL-16 and the tank strings are not counted by it. Three of
+the files above did carry baseline entries and are clean now:
+`RcDevelopmentLength.kt` (2), `ECPAdvancedBeam.kt` (5), `ECPBeam.kt` (2). Their
+entries are removed from `page_citations_baseline.json`, 53 files / 110 lines to
+50 / 101; the guard fails on an entry that has been fixed, so the baseline moves
+in the same commit.
