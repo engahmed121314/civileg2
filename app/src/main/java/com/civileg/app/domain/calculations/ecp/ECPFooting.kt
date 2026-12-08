@@ -21,6 +21,10 @@ import kotlin.math.*
 class ECPFooting : FootingDesign {
 
     companion object {
+        /** Scope of the isolated-footing punching check, carried on the check itself so the card and the report both say
+         *  it. Not a failure and not a pass: the check is narrower than the row it sits on. */
+        const val PUNCHING_INTERIOR_ONLY =
+            "The punching check covers an interior column; an edge or corner column is not checked here."
         private const val GAMMA_C = 1.5
         private const val GAMMA_S = 1.15
         private const val GAMMA_CONCRETE = 25.0 // kN/m³
@@ -266,7 +270,12 @@ class ECPFooting : FootingDesign {
                 && reinfX.isSafe
                 && reinfY.isSafe,
             warnings = warnings,
-            codeNotes = codeNotes
+            codeNotes = codeNotes,
+            // The punching row reads as a verdict for any column, and the check behind it is the interior perimeter. A
+            // column at an edge or a corner needs a shorter section and a different alpha (4-2-2-3), and this page has no
+            // input that says where the column sits, so every footing it can produce is the interior case. Said as scope,
+            // not as a fault: nothing here is for the user to fix.
+            assessmentIncomplete = listOf(PUNCHING_INTERIOR_ONLY)
         )
     }
 
