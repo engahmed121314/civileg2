@@ -191,6 +191,7 @@ class WallOpeningViewModel @Inject constructor(
                     results = resultsMap,
                     isSafe = res.isSafe,
                     drawingBitmap = drawingBitmap,
+                    calculationNotes = res.calculationSteps,
                     outputPath = file.absolutePath,
                     openPdfOnComplete = true,
                     assessmentPending = res.status == WallOpeningDesign.Status.NOT_ASSESSED

@@ -529,7 +529,7 @@ fun BeamScreen(
                         val diagram = com.civileg.app.domain.calculations.utils.BeamUdlDiagram.samples(res.span,res.appliedShear,res.supportType)
                         MomentShearForceDiagram(
                             span = currentInputs.span,
-                            supportType = res.supportType.name,
+                            supportType = res.supportType,
                             deadLoad = currentInputs.deadLoad,
                             liveLoad = currentInputs.liveLoad,
                             momentValues = diagram.map { (it.xM/res.span).toFloat() to it.momentKnM.toFloat() },

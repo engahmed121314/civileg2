@@ -49,6 +49,19 @@ enum class StairAnalysisStatus {
 }
 
 /**
+ * The sentence every lane reports when the support is declared CONTINUOUS_OVER_LANDING and the
+ * lane has no continuous-flight analysis model. Designing the flight simply supported instead
+ * would leave the hogging moment at the landing, and the top steel it needs, undesigned while
+ * the page prints the declared continuity beside numbers that never used it.
+ */
+const val STAIR_CONTINUITY_REFUSAL: String =
+    "The support is declared continuous over the landing, and no continuous-flight analysis model " +
+        "is implemented: the hogging moment at the landing is not computed, so the top steel over " +
+        "the landing is not designed. Declaring the stair simply supported gives the conservative " +
+        "flight design, but no landing top steel either: the landing's top reinforcement must be " +
+        "designed separately, outside this page, because neither analysis on this page produces it."
+
+/**
  * بيانات الإدخال لتصميم السلم
  */
 data class StaircaseInput(
