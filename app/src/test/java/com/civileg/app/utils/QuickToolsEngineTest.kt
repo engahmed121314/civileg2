@@ -39,7 +39,9 @@ class QuickToolsEngineTest {
 
     @Test
     fun testDevelopmentLengthAndSplice() {
-        val ecpRes = QuickToolsEngine.calculateDevelopmentAndSplice(
+        // ECP 203 Eq. 4-66 at fcu 25, fy 360, d16: fbu = 0.30*sqrt(25/1.5) = 1.2247 MPa,
+        // Ld = 0.75*(360/1.15)/(4*1.2247)*16 = 766.8 mm, above the 40 db minimum of 640 mm.
+        val ecp = QuickToolsEngine.calculateDevelopmentAndSplice(
             code = QuickToolsEngine.CodeStandard.ECP_203,
             diameterMm = 16.0,
             fcOrFcuMpa = 25.0,
@@ -47,10 +49,26 @@ class QuickToolsEngineTest {
             stressType = QuickToolsEngine.StressType.TENSION,
             barPosition = QuickToolsEngine.BarPosition.BOTTOM
         )
-        // Basic Ld for 16mm deformed bar should be at least 40 * 16mm = 640mm = 64cm
-        assertTrue(ecpRes.basicLdCm >= 64.0)
-        assertTrue(ecpRes.tensionSpliceClassBCm >= ecpRes.tensionSpliceClassACm)
-        assertTrue(ecpRes.standard90HookMm > 0)
+        assertEquals(76.7, ecp.basicLdCm, 0.05)
+        assertEquals(76.7, ecp.tensionSpliceClassACm, 0.05)
+        assertEquals(99.7, ecp.tensionSpliceClassBCm, 0.05)
+        assertFalse("the ECP compression lap is not a length this app states", ecp.compressionSpliceAssessed)
+        assertTrue(ecp.compressionSpliceNote.contains("ECP 203-2025"))
+        assertTrue(ecp.standard90HookMm > 0)
+
+        // ACI 318 / SBC 304 Table 25.4.2.2, k = 1.4 for a small bar without the spacing-and-cover case,
+        // at f'c 25: Ld = 360/(1.4*5)*16 = 822.9 mm.
+        val aci = QuickToolsEngine.calculateDevelopmentAndSplice(
+            code = QuickToolsEngine.CodeStandard.ACI_318,
+            diameterMm = 16.0,
+            fcOrFcuMpa = 25.0,
+            fyMpa = 360.0
+        )
+        assertEquals(82.3, aci.basicLdCm, 0.05)
+        assertEquals(107.0, aci.tensionSpliceClassBCm, 0.05)
+        // 0.071 x 360 x 16 = 409.0 mm, above the 300 mm floor, and f'c 25 takes no one-third increase.
+        assertEquals(40.9, aci.compressionSpliceCm, 0.05)
+        assertTrue(aci.compressionSpliceAssessed)
     }
 
     @Test

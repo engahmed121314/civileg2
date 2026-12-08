@@ -1,5 +1,8 @@
 package com.civileg.app.utils
 
+import com.civileg.app.domain.calculations.beam.RcDevelopmentLength
+import com.civileg.app.domain.calculations.column.ColumnLap
+import com.civileg.app.domain.entities.DesignCode
 import kotlin.math.*
 
 /**
@@ -138,6 +141,10 @@ object QuickToolsEngine {
         val tensionSpliceClassACm: Double,
         val tensionSpliceClassBCm: Double,
         val compressionSpliceCm: Double,
+        /** False means no compression lap is reported: [compressionSpliceCm] is 0 and the note says why. */
+        val compressionSpliceAssessed: Boolean = true,
+        /** The clause that gave the compression lap, or the reason there is none. */
+        val compressionSpliceNote: String = "",
         val standard90HookMm: Double,
         val standard180HookMm: Double,
         val explanation: String
@@ -154,71 +161,72 @@ object QuickToolsEngine {
         val d = max(6.0, diameterMm)
         val fc = max(15.0, fcOrFcuMpa)
         val fy = max(240.0, fyMpa)
+        val topBar = barPosition == BarPosition.TOP
 
-        val topBarFactor = if (barPosition == BarPosition.TOP) 1.3 else 1.0
-
-        val (ldMm, multiple, exp) = when (code) {
-            CodeStandard.ECP_203 -> {
-                // ECP 203-2020: fbu = 0.3 * sqrt(fcu / 1.5)
-                val fcu = fc
-                val fbu = 0.3 * sqrt(fcu / 1.5)
-                val alpha = 1.0 // straight bar
-                val beta = topBarFactor // 1.3 for top bar (>30cm fresh concrete)
-                val eta = 1.0 // deformed high grade
-                val gammaS = 1.15
-                val ldBasic = (alpha * beta * eta * (fy / gammaS) / (4.0 * fbu)) * d
-                val minLd = max(40.0 * d, 350.0)
-                val finalLd = max(ldBasic, minLd)
-                val m = finalLd / d
-                Triple(finalLd, m, "ECP 203: fbu = 0.3√(fcu/1.5)=${round(fbu*100)/100} MPa, β=${beta}")
-            }
-            CodeStandard.ACI_318 -> {
-                // ACI 318-19: Simplified equation Ld = (fy * psi_t / (1.7 * lambda * sqrt(f'c))) * db for d >= 22mm
-                // or / 2.1 for d <= 19mm
-                val divider = if (d <= 19.0) 2.1 else 1.7
-                val ldBasic = (fy * topBarFactor / (divider * sqrt(fc))) * d
-                val minLd = max(300.0, ldBasic)
-                val m = minLd / d
-                Triple(minLd, m, "ACI 318-19: Simplified tension equation with ψt=${topBarFactor}")
-            }
-            CodeStandard.SBC_304 -> {
-                // SBC 304-2018 adopts ACI 318 criteria
-                val divider = if (d <= 19.0) 2.1 else 1.7
-                val ldBasic = (fy * topBarFactor / (divider * sqrt(fc))) * d
-                val minLd = max(300.0, ldBasic)
-                val m = minLd / d
-                Triple(minLd, m, "SBC 304-2018: Section 25.4 criteria with ψt=${topBarFactor}")
-            }
+        // The development length is the app's one helper's, the same one the beam, slab and column engines
+        // call: ECP 203 Eq. 4-66 with its 0.75 for a deformed bar and its 1.30 for a top bar, and ACI 318 /
+        // SBC 304 Table 25.4.2.2 with the row for the bar size. Nothing here re-derives either.
+        val development = when (code) {
+            CodeStandard.ECP_203 -> RcDevelopmentLength.ecpTension(
+                fcuMpa = fc, fyMpa = fy, dbMm = d, topBarWithMoreThan300mmBelow = topBar
+            )
+            CodeStandard.ACI_318 -> RcDevelopmentLength.aciSbcTension(
+                fcPrimeMpa = fc, fyMpa = fy, dbMm = d, smallBarLimitMm = 19.0
+            )
+            CodeStandard.SBC_304 -> RcDevelopmentLength.aciSbcTension(
+                fcPrimeMpa = fc, fyMpa = fy, dbMm = d, smallBarLimitMm = 20.0
+            )
         }
+        val ldMm = development.length
+        // ColumnLap reads the strength as the cube strength, as the rest of the app does, and tests 0.8 of it
+        // against the 21 MPa of the one-third increase. On ACI and SBC the number entered here is f'c, so the
+        // cube strength that gives it is fc / 0.8.
+        val lapFcu = if (code == CodeStandard.ECP_203) fc else fc / 0.8
 
-        val ldCm = round((ldMm / 10.0) * 10.0) / 10.0
-        val spliceClassA = ldCm * 1.0
-        val spliceClassB = round((ldCm * 1.3) * 10.0) / 10.0
+        // The laps are the app's one lap rule's, the same one the rebar tool and the column sheet print.
+        val tensionClassA = ColumnLap.design(
+            domainCode(code), ColumnLap.Branch.TENSION, d, fy, lapFcu, ldMm, spliceClass = "A"
+        )
+        val tensionClassB = ColumnLap.design(
+            domainCode(code), ColumnLap.Branch.TENSION, d, fy, lapFcu, ldMm
+        )
+        val compression = ColumnLap.design(
+            domainCode(code), ColumnLap.Branch.COMPRESSION, d, fy, lapFcu, ldMm
+        )
 
-        val compSpliceMm = when (code) {
-            CodeStandard.ECP_203 -> max(0.75 * ldMm, max(40.0 * d, 350.0))
-            else -> max(0.071 * fy * d, max(0.0005 * fy * d, 300.0))
-        }
-        val compSpliceCm = round((compSpliceMm / 10.0) * 10.0) / 10.0
-
-        // Standard hook extensions (ACI 318 & ECP):
-        // 90 deg hook extension = 12 * d
+        // Standard hook extensions, ACI 318 and ECP: 90 deg 12 db; 180 deg 4 db, not less than 65 mm.
         val hook90 = 12.0 * d
-        // 180 deg hook extension = 4 * d (min 65mm)
         val hook180 = max(4.0 * d, 65.0)
+
+        val strengthNote = if (code == CodeStandard.ECP_203) "fcu = ${round(fc * 10.0) / 10.0} MPa"
+        else "f'c = ${round(fc * 10.0) / 10.0} MPa"
+        val lapNote = if (compression.assessed)
+            "Laps: ${tensionClassB.clause} for tension, ${compression.clause} for compression."
+        else "Laps: ${tensionClassB.clause} for tension. The compression lap is not computed: " +
+            compression.notAssessedReason
 
         return DevelopmentLengthResult(
             code = code,
             diameterMm = d,
-            basicLdCm = ldCm,
-            basicLdMultiple = round(multiple * 10.0) / 10.0,
-            tensionSpliceClassACm = spliceClassA,
-            tensionSpliceClassBCm = spliceClassB,
-            compressionSpliceCm = compSpliceCm,
+            basicLdCm = cm(ldMm),
+            basicLdMultiple = round((ldMm / d) * 10.0) / 10.0,
+            tensionSpliceClassACm = cm(tensionClassA.lengthMm),
+            tensionSpliceClassBCm = cm(tensionClassB.lengthMm),
+            compressionSpliceCm = cm(compression.lengthMm),
+            compressionSpliceAssessed = compression.assessed,
+            compressionSpliceNote = if (compression.assessed) compression.clause else compression.notAssessedReason,
             standard90HookMm = hook90,
             standard180HookMm = hook180,
-            explanation = exp
+            explanation = "${development.basis}, $strengthNote. $lapNote"
         )
+    }
+
+    private fun cm(mm: Double): Double = round((mm / 10.0) * 10.0) / 10.0
+
+    private fun domainCode(code: CodeStandard): DesignCode = when (code) {
+        CodeStandard.ECP_203 -> DesignCode.ECP
+        CodeStandard.ACI_318 -> DesignCode.ACI
+        CodeStandard.SBC_304 -> DesignCode.SBC
     }
 
     // ══════════════════════════════════════════════════════════════
