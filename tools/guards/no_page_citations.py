@@ -36,7 +36,7 @@ import re
 import sys
 from pathlib import Path
 
-ROOTS = ["app/src/main", "app/src/test", "core/calculations/src/main"]
+ROOTS = ["app/src/main", "app/src/test", "core/calculations/src/main", "core/calculations/src/test"]
 EXTS = {".kt", ".xml", ".java"}
 BASELINE = Path("tools/guards/page_citations_baseline.json")
 

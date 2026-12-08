@@ -56,5 +56,6 @@
   "app/src/test/java/com/civileg/app/domain/calculations/utils/ColumnAxialDomainTest.kt": 1,
   "app/src/test/java/com/civileg/app/domain/calculations/wallopenings/WallOpeningTest.kt": 2,
   "app/src/test/java/com/civileg/app/domain/entities/FrameComboEcpTest.kt": 1,
-  "app/src/test/java/com/civileg/app/domain/entities/FrameComboSbcAciTest.kt": 1
+  "app/src/test/java/com/civileg/app/domain/entities/FrameComboSbcAciTest.kt": 1,
+  "core/calculations/src/test/kotlin/com/civileg/app/domain/entities/LoadCombinationFactorsTest.kt": 2
 }
