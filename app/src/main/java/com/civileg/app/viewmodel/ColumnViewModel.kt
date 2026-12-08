@@ -727,14 +727,14 @@ class ColumnViewModel @Inject constructor(
                     }
                     resultsMap["Critical length L0 at each end [6-8-1-3 (w)]"] =
                         "${String.format("%.1f", d.criticalLengthMm)} mm, governed by $basis"
-                    resultsMap["Tie spacing in the critical region [6-8-2-2-6 (a)]"] =
+                    resultsMap["Tie spacing in the critical region [6-8-2-2-3 (a)]"] =
                         "${String.format("%.1f", d.tieSpacingCriticalMm)} mm"
                     resultsMap["First tie from the beam-column face"] = "${String.format("%.1f", d.firstTieFromFaceMm)} mm"
                     resultsMap["Tie spacing over the rest of the member"] = "${String.format("%.1f", d.tieSpacingElsewhereMm)} mm"
                     resultsMap["Lap splices"] = if (d.lapSplicesPermitted) "permitted" else
                         "not permitted in an inclined column: full-length bars (project requirement, no clause number)"
                     resultsMap["Detailing basis"] =
-                        "ECP 203/2025 6-8-1-3 (w) and 6-8-2-2-6 (a), read on the page. Ho is taken along the member axis, " +
+                        "ECP 203/2025 6-8-1-3 (w) and 6-8-2-2-3 (a), read on the page. Ho is taken along the member axis, " +
                         "${String.format("%.1f", res.axisLengthMm)} mm: 6-4-5-1 defines Ho between the restraining members of a vertical column, and the code does not define it for an inclined axis."
                 }
                 // The lap splice of the longitudinal bar, printed for every column: the length and the clause that
