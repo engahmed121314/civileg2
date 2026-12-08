@@ -308,18 +308,23 @@ fun StairScreen(
                             ValidatedNumberField(form, "landingThickness", landingThickness, stringResource(R.string.st_landing_t), { landingThickness = it; touch("landingThickness") })
                         }
                     }
-                    Row(
-                        modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = manualSteel, role = Role.Checkbox, onValueChange = { manualSteel = it; viewModel.clearResult() }),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Checkbox(checked = manualSteel, onCheckedChange = null)
-                        AppText(stringResource(if (manualSteel) R.string.st_steel_manual else R.string.st_steel_auto))
-                    }
-                    if (manualSteel) {
-                        ValidatedNumberField(form, "botDia", botDia, stringResource(R.string.st_bot_dia), { botDia = it; touch("botDia") })
-                        ValidatedNumberField(form, "botSp", botSp, stringResource(R.string.st_bot_sp), { botSp = it; touch("botSp") })
-                        ValidatedNumberField(form, "topDia", topDia, stringResource(R.string.st_top_dia), { topDia = it; touch("topDia") })
-                        ValidatedNumberField(form, "topSp", topSp, stringResource(R.string.st_top_sp), { topSp = it; touch("topSp") })
+                    // Entered bars are applied on the ECP lane only: the ACI and SBC lanes refuse the
+                    // whole run when bars are entered, so offering the block there walked a user into
+                    // a refusal for a design the page could have run on its own bars.
+                    if (selectedCode == DesignCode.ECP) {
+                        Row(
+                            modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = manualSteel, role = Role.Checkbox, onValueChange = { manualSteel = it; viewModel.clearResult() }),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Checkbox(checked = manualSteel, onCheckedChange = null)
+                            AppText(stringResource(if (manualSteel) R.string.st_steel_manual else R.string.st_steel_auto))
+                        }
+                        if (manualSteel) {
+                            ValidatedNumberField(form, "botDia", botDia, stringResource(R.string.st_bot_dia), { botDia = it; touch("botDia") })
+                            ValidatedNumberField(form, "botSp", botSp, stringResource(R.string.st_bot_sp), { botSp = it; touch("botSp") })
+                            ValidatedNumberField(form, "topDia", topDia, stringResource(R.string.st_top_dia), { topDia = it; touch("topDia") })
+                            ValidatedNumberField(form, "topSp", topSp, stringResource(R.string.st_top_sp), { topSp = it; touch("topSp") })
+                        }
                     }
                     Row(
                         modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = beamSupported, role = Role.Checkbox, onValueChange = { beamSupported = it; viewModel.clearResult() }),
@@ -349,7 +354,13 @@ fun StairScreen(
             item {
                 DesignCodeSelectorRow(
                     selectedCode = selectedCode,
-                    onCodeSelected = { if (selectedCode != it) viewModel.clearResult(); selectedCode = it }
+                    onCodeSelected = {
+                        if (selectedCode != it) viewModel.clearResult()
+                        // Entered bars are applied on the ECP lane only; on another code they would
+                        // refuse the whole run, so the block is cleared with the lane.
+                        if (it != DesignCode.ECP) manualSteel = false
+                        selectedCode = it
+                    }
                 )
             }
 
@@ -363,6 +374,7 @@ fun StairScreen(
                         // The landing dimensions belong to the double-flight landing design; no other
                         // type reads them, so they are neither validated nor passed on another type.
                         val useLanding = landingDeclared && selectedType == CalculatorEngine.StairType.DOUBLE_FLIGHT
+                        val useManualSteel = manualSteel && selectedCode == DesignCode.ECP
                         // Physical input checks only. Unverified legacy UI cutoffs are not code limits.
                         val checked = FormValidator.validate(
                             listOf(
@@ -378,7 +390,7 @@ fun StairScreen(
                                 FieldSpec("landingLength", landingLength, FieldKind.POSITIVE),
                                 FieldSpec("landingWidth", landingWidth, FieldKind.POSITIVE),
                                 FieldSpec("landingThickness", landingThickness, FieldKind.POSITIVE)
-                            ) else emptyList()) + (if (manualSteel) listOf(
+                            ) else emptyList()) + (if (useManualSteel) listOf(
                                 FieldSpec("botDia", botDia, FieldKind.POSITIVE),
                                 FieldSpec("botSp", botSp, FieldKind.POSITIVE),
                                 FieldSpec("topDia", topDia, FieldKind.POSITIVE),
@@ -432,10 +444,10 @@ fun StairScreen(
                             landingLengthMm = if (useLanding) checked.value("landingLength") else null,
                             landingWidthMm = if (useLanding) checked.value("landingWidth") else null,
                             landingThicknessMm = if (useLanding) checked.value("landingThickness") else null,
-                            manualMainDia = if (manualSteel) checked.value("botDia").toInt() else null,
-                            manualMainSpacing = if (manualSteel) checked.value("botSp") else null,
-                            manualTopDia = if (manualSteel) checked.value("topDia").toInt() else null,
-                            manualTopSpacing = if (manualSteel) checked.value("topSp") else null,
+                            manualMainDia = if (useManualSteel) checked.value("botDia").toInt() else null,
+                            manualMainSpacing = if (useManualSteel) checked.value("botSp") else null,
+                            manualTopDia = if (useManualSteel) checked.value("topDia").toInt() else null,
+                            manualTopSpacing = if (useManualSteel) checked.value("topSp") else null,
                             beam = if (beamSupported) com.civileg.app.utils.ElementDxfDrawings.StairBeam(
                                 widthMm = checked.value("beamW"), depthMm = checked.value("beamH"), coverMm = checked.value("beamCover"),
                                 stirrupDiaMm = checked.value("stirDia"), stirrupSpacingMm = checked.value("stirSp"),
