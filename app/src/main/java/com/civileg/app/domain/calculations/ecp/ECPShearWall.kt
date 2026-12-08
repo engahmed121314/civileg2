@@ -22,8 +22,9 @@ import com.civileg.app.domain.entities.CheckDirection
  * Key design rules:
  *  - Wall as column: flexural design using K-method or strain compatibility
  *  - Axial + bending interaction
- *  - Concrete shear: Vc = 0.4×√fcu × b × L  (simplified for walls)
- *    or Vc = 0.24×√(fcu + 0.1×Nu/(b×d)) × b × d / γc
+ *  - Concrete shear, ductile walls: the print's rule is a stress cap, Eq 6-65,
+ *    qumax = 0.9 ac sqrt(fcu/gc) + mu_st fy/gs <= 0.55 sqrt(fcu/gc), 6-8-3-5,
+ *    not a Vc formula. No wall shear clause for an ordinary wall was read.
  *  - Steel shear: Vs = Asv×(fyv/γs)×d / s
  *  - Boundary element: when c/d > 0.3 or compression strain > 0.003 at boundary
  *  - Minimum ρv = 0.0025, ρh = 0.0025
@@ -413,8 +414,10 @@ class ECPShearWall : ShearWallDesign {
     /**
      * Calculate concrete and steel shear capacities per ECP 203.
      *
-     * Concrete shear: Vc = 0.24 × √(fcu + 0.1×Nu/(b×d)) × b × d / γc
-     *   Simplified: Vc ≈ 0.4 × √fcu × b × L (for preliminary)
+     * Concrete shear: the concrete term of Eq 6-65, 0.9 ac sqrt(fcu/gc), which 6-8-3-5 c sets to
+     *   zero when Pu >= 0.05 fcu Ac. The print gives no Vc formula for a wall and no axial-load term
+     *   inside a square root: the 0.24 sqrt(fcu + 0.1 Nu/(bd)) this comment used to carry was never
+     *   in the print.
      *
      * Steel shear: Vs = Asv × (fyv/γs) × d / s
      *
@@ -440,9 +443,9 @@ class ECPShearWall : ShearWallDesign {
         val NuN = Nu * 1000.0           // N
 
         // ── Concrete shear capacity ────────────────────────────────
-        // ECP 203-2025 §4-2-2 for walls with axial load:
-        // Vc = 0.24 × √(fcu + 0.1 × Nu/(b×d)) × b × d / γc
-        // ECP 203-2025 6-8-3-5 (Eq 6-65) replaces the former 0.24 formula:
+        // Ductile walls: 6-8-3-5 gives a stress cap, Eq 6-65, not a Vc formula. The concrete term is
+        // 0.9 αc √(fcu/γc), and 6-8-3-5 c zeroes it when Pu >= 0.05 fcu Ac. The print carries no
+        // axial-load term inside the square root, so the former 0.24 formula had no source here.
         //  SPECIAL/COUPLED (ductile shear walls): Vc = 0.9 αc √(fcu/γc) bw d, Eq 6-65 concrete term.
         //  ORDINARY: no dedicated wall shear clause was read; the ch.4 beam rule with stirrups is used
         //  (cracked qcu = 0.12 √(fcu/γc) x δc, Eq 4-30/4-31). UNVERIFIED applicability.
