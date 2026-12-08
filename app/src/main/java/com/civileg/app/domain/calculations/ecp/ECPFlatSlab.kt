@@ -46,8 +46,8 @@ import com.civileg.app.domain.entities.CheckDirection
 class ECPFlatSlab : FlatSlabDesign {
 
     companion object {
-        private const val GAMMA_C = 1.5      // ECP 203 §2-3-1
-        private const val GAMMA_S = 1.15     // ECP 203 §2-3-1
+        private const val GAMMA_C = 1.5      // ECP 203 §3-2-1-2
+        private const val GAMMA_S = 1.15     // ECP 203 §3-2-1-2
         private const val EPSILON_CU = 0.003
         private const val ES = 200000.0      // MPa (steel modulus)
         private const val CONCRETE_UNIT_WEIGHT = 25.0  // kN/m3
@@ -506,7 +506,7 @@ class ECPFlatSlab : FlatSlabDesign {
         //             material factors gamma_c = 1.5 and gamma_s = 1.15 sit inside those capacities, no separate phi.
         //   deflection: total estimate / L/250 limit (Eq 4-74).
         //   minimum thickness: required (Table 6-3) / provided slab thickness.
-        // Flexure (As,req / As,prov of the most loaded strip, As,req from fyd = fy / gamma_s, ECP 203 §2-3-1) is a
+        // Flexure (As,req / As,prov of the most loaded strip, As,req from fyd = fy / gamma_s, ECP 203 §3-2-1-2) is a
         // bar-fit ratio, not a demand over a capacity: the spacing search picks the last spacing that satisfies the
         // moment, so it lands just under 1.0 on any panel that passes and would otherwise be the headline on every
         // passing slab while saying nothing about the punching margin. It joins the headline only when it fails
