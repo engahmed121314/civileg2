@@ -1168,10 +1168,10 @@ fun SeismicScreen(
                         Column(modifier = Modifier.padding(12.dp)) {
                             AppText(stringResource(R.string.seismic_reference_equations), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.height(4.dp))
-                            // The card states the method this lane applied. The ECP rows are the five ECPSeismic
-                            // implements; the SBC rows come from SbcFormulaRows, which carries the clause the SBC
-                            // engine cites for each formula and leaves out the one the engine computes without
-                            // citing a clause. A row from the wrong lane is worse than a missing row.
+                            // The card states the method this lane applied, one equation per row and no clause on the
+                            // row - the same register as the ECP rows below it. The SBC rows come from SbcFormulaRows;
+                            // the clauses the SBC engine cites are in that file and on the result card's reference line,
+                            // next to the number they produced. A row from the wrong lane is worse than a missing row.
                             if (selectedCode == SeismicCodeOption.SBC_301) {
                                 SbcFormulaRows.rows().forEach { FormulaItem(it) }
                             } else {
