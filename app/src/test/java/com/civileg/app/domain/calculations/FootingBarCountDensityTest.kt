@@ -36,44 +36,67 @@ class FootingBarCountDensityTest {
         )
     }
 
-    @Test fun theCountOverEachSideIsAtLeastTheSpanOverTheSpacing() {
+    @Test fun theCountOverEachSideIsAtLeastTheSpanOverItsOwnSpacing() {
         for (r in designs()) {
-            val s = r.reinforcementBottom.spacing
+            // Bars running along L are spaced across the width and bars along B across the length, and each direction
+            // has its own designed spacing: one spacing cannot size both counts.
+            val sx = r.reinforcementBottom.spacing
+            val sy = r.spacingY ?: sx
             assertTrue(
-                "barsX ${r.barsX} for a ${r.width} mm side at $s mm",
-                r.barsX >= max(5, ceil(r.width / s).toInt())
+                "barsX ${r.barsX} for a ${r.width} mm side at $sx mm",
+                r.barsX >= max(5, ceil(r.width / sx).toInt())
             )
             assertTrue(
-                "barsY ${r.barsY} for a ${r.length} mm side at $s mm",
-                r.barsY >= max(5, ceil(r.length / s).toInt())
+                "barsY ${r.barsY} for a ${r.length} mm side at $sy mm",
+                r.barsY >= max(5, ceil(r.length / sy).toInt())
             )
         }
     }
 
     @Test fun theCountDeliversTheDensityTheDesignSizedAndTheEnginesOwnMinimum() {
         for (r in designs()) {
-            val area = PI / 4.0 * r.barDiameter * r.barDiameter
-            // The design's required steel per metre is not on the bar object: ReinforcementBar carries the bars, the
-            // diameter and the spacing, not the area the design sized. It is the limit of the provided-against-required
-            // row the result already carries, in mm2 per metre, the same number the sheet prints.
+            // The per-direction requirements are on the result now (steelRequiredX and steelRequiredY, mm2 per metre).
+            // The provided-against-required row still carries the governing direction's pair, and it is the fallback
+            // for a result from an engine that designs one direction only.
             val row = r.safetyChecks.firstOrNull { it.name == "Reinforcement Provided vs Required" }
             assertTrue("the footing result must carry the provided-against-required row", row != null)
             assertEquals("the row compares areas, in mm2 per metre", "mm\u00B2", row!!.unit)
-            val requiredPerM = row.limit
+            val governingPerM = row.limit
             val minimumPerM = ECP2025FootingRules.minSteelMm2(25.0, 360.0, 1000.0, r.thickness)
-            for ((bars, span) in listOf(r.barsX to r.width, r.barsY to r.length)) {
-                val deliveredPerM = bars * area / (span / 1000.0)
+            // Each direction carries its own selection now, so each side is checked against the steel its own design
+            // asked for rather than against the governing direction's requirement.
+            val sides = listOf(
+                Triple(r.barsX, r.width, r.barDiameter) to (r.steelRequiredX ?: governingPerM),
+                Triple(r.barsY, r.length, r.barDiameterY ?: r.barDiameter) to (r.steelRequiredY ?: governingPerM)
+            )
+            for ((side, requiredPerM) in sides) {
+                val (bars, span, dia) = side
+                val areaSide = PI / 4.0 * dia * dia
+                val deliveredPerM = bars * areaSide / (span / 1000.0)
                 assertTrue(
-                    "a ${span.toInt()} mm side at ${r.barDiameter} mm: $bars bars deliver " +
+                    "a ${span.toInt()} mm side at $dia mm: $bars bars deliver " +
                         "${"%.1f".format(deliveredPerM)} mm2/m against ${"%.1f".format(requiredPerM)} required",
                     deliveredPerM >= requiredPerM - 1e-6
                 )
                 assertTrue(
-                    "a ${span.toInt()} mm side at ${r.barDiameter} mm: $bars bars deliver " +
+                    "a ${span.toInt()} mm side at $dia mm: $bars bars deliver " +
                         "${"%.1f".format(deliveredPerM)} mm2/m against the ${"%.1f".format(minimumPerM)} mm2/m minimum",
                     deliveredPerM >= minimumPerM - 1e-6
                 )
             }
+        }
+    }
+
+    @Test fun theWeightPricesEachDirectionWithItsOwnBarArea() {
+        for (r in designs()) {
+            val diaX = r.barDiameter
+            val diaY = r.barDiameterY ?: diaX
+            val expected = (r.barsX * (r.length / 1000.0) * PI / 4.0 * diaX * diaX +
+                r.barsY * (r.width / 1000.0) * PI / 4.0 * diaY * diaY) * 7850.0 / 1e6
+            assertEquals(
+                "weight of ${r.barsX}O$diaX along L and ${r.barsY}O$diaY along B",
+                expected, r.steelWeight, 1e-6
+            )
         }
     }
 

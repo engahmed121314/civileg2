@@ -339,6 +339,17 @@ class CalculatorEngine @Inject constructor(
         val isOptimal: Boolean = true,
         val efficiencyScore: Double = 100.0,
         val barsX: Int = 10, val barsY: Int = 10, val barDiameter: Int = 16,
+        /** Bar diameter in the sheet's Y direction (bars running along B). Null = the result carries one selection only
+         *  and Y repeats [barDiameter]. */
+        val barDiameterY: Int? = null,
+        /** Designed spacing of the Y-direction bars, measured across the footing length (mm). Null = repeats the
+         *  spacing in [reinforcementBottom]. */
+        val spacingY: Double? = null,
+        /** Steel the design required for the sheet's X direction (bars running along L), mm2 per metre. Null = the
+         *  result carries one selection only, and no per-direction requirement exists to state. */
+        val steelRequiredX: Double? = null,
+        /** Steel the design required for the sheet's Y direction (bars running along B), mm2 per metre. Null as above. */
+        val steelRequiredY: Double? = null,
         val utilizationRatio: Double = 0.0,
         val safetyChecks: List<DesignSafetyCheck> = emptyList(),
         val column1Size: Pair<Double, Double> = Pair(300.0, 600.0),
@@ -3024,13 +3035,25 @@ class CalculatorEngine @Inject constructor(
 
         val concreteVolume = widthM * lengthM * thickM
 
-        val barDia = res.reinforcement.barDiameter.toInt().takeIf { it > 0 } ?: preferredDiameter
+        // Two directions, two selections. The sheet's X direction is the footing length L (bars running along L, the
+        // engine's long direction) and its Y direction is the width B (bars along B, the engine's short direction): the
+        // names cross between the two frames, so each side is read from its own field rather than from the governing
+        // one. A result whose engine designs one direction only falls back to the governing selection, which is what
+        // this path did for every footing before the engine carried both.
+        val barsXSelection = res.reinforcementLongDirection ?: res.reinforcement
+        val barsYSelection = res.reinforcementShortDirection ?: res.reinforcement
+        val barDia = barsXSelection.barDiameter.toInt().takeIf { it > 0 } ?: preferredDiameter
+        val barDiaY = barsYSelection.barDiameter.toInt().takeIf { it > 0 } ?: barDia
         // A zero spacing from the engine is an engine defect, not a display condition. This used to substitute the page's
         // preferred spacing, which printed a number nobody designed; the page refuses instead. A blank where the spacing
         // should be is visibly incomplete and someone stops to ask, while a fabricated 150 mm is invisibly wrong.
-        val spacing = res.reinforcement.spacing
-        require(spacing > 0.0) {
-            "The footing engine returned no bar spacing, so no bar count, weight or schedule is printed for this footing. The page does not substitute a preferred spacing: a spacing the design never set is an engine defect to fix, not a number to display."
+        val spacingX = barsXSelection.spacing
+        val spacingY = barsYSelection.spacing
+        require(spacingX > 0.0) {
+            "The footing engine returned no bar spacing for the bars running along the length, so no bar count, weight or schedule is printed for this footing. The page does not substitute a preferred spacing: a spacing the design never set is an engine defect to fix, not a number to display."
+        }
+        require(spacingY > 0.0) {
+            "The footing engine returned no bar spacing for the bars running along the width, so no bar count, weight or schedule is printed for this footing. The page does not substitute a preferred spacing: a spacing the design never set is an engine defect to fix, not a number to display."
         }
 
         // Bar count across a span. n bars at the designed spacing deliver n * A / span per metre, and the density the
@@ -3041,26 +3064,32 @@ class CalculatorEngine @Inject constructor(
         // mm2/m against the 565.5 mm2/m the engine's own minimum requires. The drawing, the schedule and the weight
         // all follow this count, so all three were short with it.
         val coverForCount = footingEngine.getMinCover()
-        val barsAcross = { spanMm: Double -> max(5, ceil(spanMm / spacing).toInt()) }
-        val numBarsX = barsAcross(res.requiredWidth)
-        val numBarsY = barsAcross(res.requiredLength)
+        // Bars running along L are spaced across the width, and bars running along B across the length, so each count
+        // uses its own direction's spacing.
+        val barsAcross = { spanMm: Double, spacingMm: Double -> max(5, ceil(spanMm / spacingMm).toInt()) }
+        val numBarsX = barsAcross(res.requiredWidth, spacingX)
+        val numBarsY = barsAcross(res.requiredLength, spacingY)
         // A count that cannot be placed at a clear spacing the code allows does not carry the designed steel over the
         // span it has, and the page refuses rather than printing bars nobody can build. ECP 203-2025 7-3-2-7-1 sets
         // the minimum clear spacing as the larger of the bar diameter and 1.5 times the maximum aggregate size; the
         // aggregate size is not an input on this page, so only the first term is enforced here and the message says so.
-        listOf("width" to res.requiredWidth, "length" to res.requiredLength).forEach { (label, spanMm) ->
-            val n = barsAcross(spanMm)
+        fun requirePlaceable(label: String, spanMm: Double, spacingMm: Double, diaMm: Int) {
+            val n = barsAcross(spanMm, spacingMm)
             val centreMm = (spanMm - 2.0 * coverForCount) / (n - 1).coerceAtLeast(1)
-            val clearMm = centreMm - barDia
-            require(clearMm >= barDia - 1e-9) {
-                "Bar count over the footing $label: $n bars at ${"%.0f".format(centreMm)} mm centres leave ${"%.0f".format(clearMm)} mm clear, below the ${barDia.toInt()} mm bar diameter ECP 203-2025 7-3-2-7-1 requires clear (its other term, 1.5 times the maximum aggregate, is not checked because the aggregate size is not an input here). Increase the bar diameter or the footing $label; no count is printed for a spacing that cannot be built."
+            val clearMm = centreMm - diaMm
+            require(clearMm >= diaMm - 1e-9) {
+                "Bar count over the footing $label: $n bars at ${"%.0f".format(centreMm)} mm centres leave ${"%.0f".format(clearMm)} mm clear, below the $diaMm mm bar diameter ECP 203-2025 7-3-2-7-1 requires clear (its other term, 1.5 times the maximum aggregate, is not checked because the aggregate size is not an input here). Increase the bar diameter or the footing $label; no count is printed for a spacing that cannot be built."
             }
         }
+        requirePlaceable("width", res.requiredWidth, spacingX, barDia)
+        requirePlaceable("length", res.requiredLength, spacingY, barDiaY)
 
         val barAreaSingle = PI / 4.0 * barDia * barDia
+        val barAreaSingleY = PI / 4.0 * barDiaY * barDiaY
         val totalLengthX = numBarsX * lengthM
         val totalLengthY = numBarsY * widthM
-        val steelWeight = (totalLengthX + totalLengthY) * barAreaSingle * 7850.0 / 1e6
+        // Each direction carries its own bar area: the weight used to price the governing selection in both.
+        val steelWeight = (totalLengthX * barAreaSingle + totalLengthY * barAreaSingleY) * 7850.0 / 1e6
         val cost = 0.0  // not priced: no verified unit rates; a cost exists only from user-entered prices
         // ECP 203-2025 6-7-1-5: an isolated footing is not less than 300 mm AND not less than the
         // smaller column dimension. The engine has already raised the requested depth to that minimum
@@ -3200,7 +3229,7 @@ class CalculatorEngine @Inject constructor(
                     "As,bending = %.0f mm² → As,min = %.0f mm² → governing As,req = %.0f mm² → As,prov = %.0f mm²"
                         .format(sr.bendingMm2, sr.minimumMm2, sr.governingMm2, res.reinforcement.astProvided)
                 } ?: "As,req = ${"%.0f".format(res.reinforcement.astRequired)} mm² → As,prov = ${"%.0f".format(res.reinforcement.astProvided)} mm²",
-                result = "${numBarsX}Ø${barDia} @ ${"%.0f".format(spacing)} mm", unit = "mm²",
+                result = "${numBarsX}Ø${barDia} @ ${"%.0f".format(spacingX)} mm along L; ${numBarsY}Ø${barDiaY} @ ${"%.0f".format(spacingY)} mm along B", unit = "mm²",
                 codeReference = refFlexure, isPass = res.reinforcement.isSafe,
                 status = if (res.reinforcement.isSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
             )
@@ -3210,11 +3239,14 @@ class CalculatorEngine @Inject constructor(
             type = type, width = res.requiredWidth, length = res.requiredLength, thickness = res.requiredThickness,
             soilPressure = res.soilPressure, allowablePressure = soil,
             reinforcementBottom = ReinforcementBar(
-                numBars = numBarsX, diameter = barDia, spacing = spacing, weightKg = steelWeight
+                numBars = numBarsX, diameter = barDia, spacing = spacingX, weightKg = steelWeight
             ),
             isSafe = res.isSafe, code = res.code,
             concreteVolume = concreteVolume, steelWeight = steelWeight, cost = cost,
             barsX = numBarsX, barsY = numBarsY, barDiameter = barDia,
+            barDiameterY = barDiaY, spacingY = spacingY,
+            steelRequiredX = if (res.reinforcementLongDirection != null) barsXSelection.astRequired else null,
+            steelRequiredY = if (res.reinforcementShortDirection != null) barsYSelection.astRequired else null,
             utilizationRatio = res.soilPressure / soil,
             safetyChecks = safetyChecks,
             column1Size = Pair(colB, colT),
