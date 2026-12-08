@@ -341,7 +341,10 @@ class StairViewModel @Inject constructor(
                         "Riser" to "${currentResult.riser} mm",
                         "Tread" to "${currentResult.tread} mm",
                         "Thickness" to "${currentResult.thickness} mm",
-                        "f'cu" to "${currentResult.fcu} MPa",
+                        // ECP writes the cube strength fcu, with no prime: the prime belongs to the
+                        // cylinder strength f'c, which the ACI lane derives as 0.8 x fcu. The entered
+                        // value is the cube strength on every lane this page designs.
+                        "fcu" to "${currentResult.fcu} MPa",
                         "fy" to "${currentResult.fy} MPa",
                         "Bar material classification" to currentResult.barMaterialClassification,
                         "Factored Load wu" to "${String.format("%.2f", currentResult.wu)} kN/m²",
