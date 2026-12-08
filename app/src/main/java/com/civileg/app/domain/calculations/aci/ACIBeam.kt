@@ -36,8 +36,9 @@ class ACIBeam : BeamDesign {
         val codeNotes = mutableListOf<String>()
         
         val Mu = designMoment * 1e6  // N.mm - العزم التصميمي (مضروب في معامل التحميل بالفعل)
-        // ACI uses cylinder strength fc' ≈ 0.8 × fcu (cube strength)
-        val fc = 0.8 * fcu  // تحويل مقاومة المكعب لمقاومة الأسطوانة
+        // f'c as entered: the field asks for the cylinder strength, and no cube-to-cylinder
+        // conversion is applied here (0.8 fcu is a convention, not a clause)
+        val fc = fcu
         
         // Calculate Rn
         val denominator = PHI_FLEXURE * width * effectiveDepth * effectiveDepth
@@ -152,7 +153,7 @@ class ACIBeam : BeamDesign {
         val Vu = designShear * 1000.0  // N - القوة القصية التصميمية
         
         // Concrete shear capacity per ACI 22.5.5.1
-        val fc_prime = 0.8 * fcu  // تحويل مكعب لأسطوانة
+        val fc_prime = fcu  // f'c as entered
         val Vc = 0.17 * LAMBDA * sqrt(fc_prime) * width * effectiveDepth  // N
         
         // Check if reinforcement is needed
@@ -290,9 +291,9 @@ class ACIBeam : BeamDesign {
         // is pending confirmation against the ACI 318 text (not held); the change only lengthens Ld.
         // psi_e = 1.5 for epoxy: an app choice made on the SBC 304-CR-2018 Table 25.4.2.4 read (SBC chapter 25 mirrors ACI 318M-14); no printed ACI text is held.
         // The layout is unknown, so the cover/spacing condition is assumed to apply (1.5 does not understate Ld). Same choice as SBCBeam.
-        // f'c = 0.8*fcu (the entered value is cube strength; the engines convert, as in ACITank).
+        // f'c as entered: the field asks for the cylinder strength, and Ld takes it directly.
         var Ld = com.civileg.app.domain.calculations.beam.RcDevelopmentLength.aciSbcTension(
-            fcPrimeMpa = 0.8 * fcu, fyMpa = fy, dbMm = barDiameter, smallBarLimitMm = 19.0,
+            fcPrimeMpa = fcu, fyMpa = fy, dbMm = barDiameter, smallBarLimitMm = 19.0,
             spacingAndCoverMet = false,
             topBarWithMoreThan300mmBelow = (barLocation == BarLocation.TOP),
             epoxyFactor = if (coating == CoatingType.EPOXY_COATED) 1.5 else 1.0
@@ -385,8 +386,8 @@ class ACIBeam : BeamDesign {
         // تحويل العزم إلى نيوتن.مم
         val Mu = designMoment * 1e6
         
-        // ACI uses cylinder strength fc' ≈ 0.8 × fcu
-        val fc = 0.8 * fcu
+        // f'c as entered (no cube-to-cylinder conversion)
+        val fc = fcu
         val beta1 = calculateBeta1(fc)
         
         // Calculate Rn = Mu / (φ × b × d²)

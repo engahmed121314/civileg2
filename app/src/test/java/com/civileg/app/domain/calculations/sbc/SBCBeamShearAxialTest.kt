@@ -8,11 +8,12 @@ import org.junit.Test
  * SBC 304-CR-18 22.5.6.1, printed p.174: Vc = 0.17 (1 + Nu/(14 Ag)) lambda sqrt(f'c) bw d,
  * Nu positive in compression, Ag the gross section area.
  *
- * Hand case: fcu 30 -> f'c = 0.8 x 30 = 24 MPa, sqrt(f'c) = 4.898979; bw 300 mm, d 450 mm.
- *   Vc = 0.17 x 4.898979 x 300 x 450 = 112 431.6 N = 112.432 kN.
+ * Hand case: f'c 30 as entered (the engine applies no 0.8 cube-to-cylinder factor), sqrt(30) = 5.4772256;
+ *   bw 300 mm, d 450 mm.
+ *   Vc = 0.17 x 5.4772256 x 300 x 450 = 125 702.3 N = 125.702 kN.
  *   Nu = 200 kN with Ag = 300 x 550 = 165 000 mm2:
  *   Nu / (14 Ag) = 200 000 / 2 310 000 = 0.0865801,
- *   Vc = 112.4316 x 1.0865801 = 122.166 kN.
+ *   Vc = 125.7023 x 1.0865801 = 136.585 kN.
  */
 class SBCBeamShearAxialTest {
 
@@ -23,7 +24,7 @@ class SBCBeamShearAxialTest {
             designShear = 100.0, axialLoad = 200.0,
             loadCombination = LoadCombination.DEAD_LIVE, grossAreaMm2 = 300.0 * 550.0
         )
-        assertEquals(122.166, r.concreteShearCapacity, 0.01)
+        assertEquals(136.585, r.concreteShearCapacity, 0.01)
     }
 
     @Test
@@ -33,6 +34,6 @@ class SBCBeamShearAxialTest {
             designShear = 100.0, axialLoad = 0.0,
             loadCombination = LoadCombination.DEAD_LIVE, grossAreaMm2 = 300.0 * 550.0
         )
-        assertEquals(112.432, r.concreteShearCapacity, 0.01)
+        assertEquals(125.702, r.concreteShearCapacity, 0.01)
     }
 }
