@@ -79,7 +79,11 @@ class HordiSlabViewModel @Inject constructor(
             com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED,
         loadingApplicability: com.civileg.app.domain.calculations.base.DeflectionLoadingApplicability =
             com.civileg.app.domain.calculations.base.DeflectionLoadingApplicability.UNDECLARED,
-        detailCase: com.civileg.app.domain.calculations.utils.JoistDetailCase = com.civileg.app.domain.calculations.utils.JoistDetailCase()
+        detailCase: com.civileg.app.domain.calculations.utils.JoistDetailCase = com.civileg.app.domain.calculations.utils.JoistDetailCase(),
+        /** Panel width across the ribs, in metres. Null = the user left it blank: no slab take-off is issued. */
+        panelWidthM: Double? = null,
+        /** Panel length along the ribs, in metres. Null = the user left it blank: no slab take-off is issued. */
+        panelLengthM: Double? = null
     ) {
         clearResult()
         val ticket = calculatedCase.begin()
@@ -98,6 +102,19 @@ class HordiSlabViewModel @Inject constructor(
                 InputGuard.nonNegative("designShear", designShear)
                 require(!coverMm.isNaN()) { "Enter the actual cover to the outermost reinforcement (mm), 10 to 75 / أدخل الغطاء الفعلي للتسليح الخارجي (مم) من 10 إلى 75" }
                 InputGuard.inRange("cover", coverMm, 10.0, 75.0)
+                // The two panel dimensions are the only optional inputs on this page. A blank field arrives as
+                // null and issues no take-off; text that is not a number arrives as NaN and is refused here
+                // rather than read as "not entered", so a typo cannot pass for an empty field.
+                if (panelWidthM != null) {
+                    require(panelWidthM.isFinite() && panelWidthM > 0.0) {
+                        "Enter the panel width in metres, or leave it blank for no slab take-off / أدخل عرض البلاطة بالمتر، أو اتركه فارغاً لعدم إصدار حصر"
+                    }
+                }
+                if (panelLengthM != null) {
+                    require(panelLengthM.isFinite() && panelLengthM > 0.0) {
+                        "Enter the panel length in metres, or leave it blank for no slab take-off / أدخل طول البلاطة بالمتر، أو اتركه فارغاً لعدم إصدار حصر"
+                    }
+                }
                 val bindingConflicts = com.civileg.app.domain.calculations.utils.HordiCaseBinding.conflicts(
                     detailCase, span, designMoment, designShear, coverMm)
                 require(bindingConflicts.isEmpty()) { bindingConflicts.joinToString("; ") }
@@ -106,7 +123,8 @@ class HordiSlabViewModel @Inject constructor(
                     fcu = fcu, fy = fy, ribWidth = ribWidth, ribSpacing = ribSpacing,
                     totalThickness = totalThickness, toppingThickness = toppingThickness,
                     span = span, designMoment = designMoment, designShear = designShear,
-                    loadCombination = loadCombination, designCode = designCode, coverMm = coverMm, barBondClass = barBondClass, supportCondition = supportCondition, loadingApplicability = loadingApplicability, detailCase = detailCase
+                    loadCombination = loadCombination, designCode = designCode, coverMm = coverMm, barBondClass = barBondClass, supportCondition = supportCondition, loadingApplicability = loadingApplicability, detailCase = detailCase,
+                    panelWidthM = panelWidthM, panelLengthM = panelLengthM
                 )
 
                 if (input.referenceBasis == com.civileg.app.domain.calculations.utils.RcReferenceBasis.ECP_2025) {
@@ -270,6 +288,30 @@ class HordiSlabViewModel @Inject constructor(
         return com.civileg.app.domain.calculations.utils.BoqEstimator.hordiReviewRows(
             p.span, p.totalThickness, p.toppingThickness, p.ribWidth, p.ribSpacing,
             reviewSchedule()?.totalWeightKg, panelBottomTakeoff()?.schedule?.totalWeightKg
+        )
+    }
+
+    /**
+     * Slab take-off for the panel the user dimensioned, in quantities that total. Empty when either dimension
+     * was left blank, when the panel is not a whole number of spans, or when the design has issued no bar
+     * schedule - so the page shows no card rather than a quantity computed from a width nobody entered.
+     */
+    fun slabTakeoffRows(): List<com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter.BoqRow> {
+        val snapshot = calculatedCase.snapshot ?: return emptyList()
+        val p = snapshot.input
+        // The only steel figure this engine issues is the review schedule's main-bar bodies for ONE rib.
+        val steelPerRib = reviewSchedule()?.totalWeightKg ?: return emptyList()
+        return com.civileg.app.domain.calculations.utils.BoqEstimator.hordiSlabRows(
+            spanM = p.span / 1000.0,
+            totalThicknessM = p.totalThickness / 1000.0,
+            toppingThicknessM = p.toppingThickness / 1000.0,
+            ribWidthM = p.ribWidth / 1000.0,
+            ribSpacingM = p.ribSpacing / 1000.0,
+            steelWeightKgPerRib = steelPerRib,
+            widthM = p.panelWidthM,
+            lengthM = p.panelLengthM,
+            mark = "H1",
+            steelBasis = com.civileg.app.domain.calculations.base.HordiSlabSteelBasis.PANEL_NOTE
         )
     }
 
@@ -476,6 +518,10 @@ class HordiSlabViewModel @Inject constructor(
         val loadingApplicability: com.civileg.app.domain.calculations.base.DeflectionLoadingApplicability =
             com.civileg.app.domain.calculations.base.DeflectionLoadingApplicability.UNDECLARED,
         val detailCase: com.civileg.app.domain.calculations.utils.JoistDetailCase = com.civileg.app.domain.calculations.utils.JoistDetailCase(),
+        /** Panel width across the ribs, in metres, as typed. Null = never entered. */
+        val panelWidthM: Double? = null,
+        /** Panel length along the ribs, in metres, as typed. Null = never entered. */
+        val panelLengthM: Double? = null,
         val referenceBasis: com.civileg.app.domain.calculations.utils.RcReferenceBasis =
             com.civileg.app.domain.calculations.utils.RcReferenceBasis.forCode(designCode)
     )
