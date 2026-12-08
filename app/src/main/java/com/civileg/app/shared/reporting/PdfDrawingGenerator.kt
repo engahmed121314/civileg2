@@ -3594,8 +3594,8 @@ object PdfDrawingGenerator {
         hMeshSpacing: Double = 0.0,
         spanToDepth: Double = 0.0,
         codeLabel: String = "ECP 203-2025",
-        /** Strength label for the schedule: "f'cu" on ECP, "f'c" on ACI/SBC. */
-        fcLabel: String = "f'cu"
+        /** Strength label for the schedule: "fcu" on ECP (cube, no prime), "f'c" on ACI/SBC (cylinder). */
+        fcLabel: String = "fcu"
     ): Bitmap {
         val W = 800; val H = 800
         val (bitmap, canvas) = createCanvas(W, H)

@@ -262,7 +262,7 @@ fun WallOpeningScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     DesignInputField(
                         value = fcu,
-                        // The strength field is labeled per code family: ECP designs on f'cu (cube),
+                        // The strength field is labeled per code family: ECP designs on fcu (cube, no prime),
                         // ACI/SBC design on f'c (cylinder). Same variable, honest label - no invented conversion.
                         label = stringResource(if (selectedCode == DesignCode.ECP) R.string.sw_fcu else R.string.wo_fc_cylinder),
                         onValueChange = { fcu = it },
