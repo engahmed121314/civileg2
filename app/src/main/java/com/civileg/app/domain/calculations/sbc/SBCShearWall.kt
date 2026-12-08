@@ -31,7 +31,7 @@ import kotlin.math.*
  *  - Minimum ρv = 0.0025, ρh = 0.0025
  *  - Max spacing vertical: min(L/3, 3t, 450mm)
  *  - Max spacing horizontal: min(L/5, 3t, 450mm)
- *  - Coupling beam: diagonal reinforcement when V/(√fcu × bw × d) > 0.15
+ *  - Coupling beam: SBC 304 18.10.7 is not applied; the beam demand is not computed from the wall analysis
  */
 class SBCShearWall : ShearWallDesign {
 
@@ -717,79 +717,6 @@ class SBCShearWall : ShearWallDesign {
             providedArea = provAsBe, requiredArea = reqAsBe,
             ratio = if (reqAsBe > 0) provAsBe / reqAsBe else 1.0
         ))
-    }
-
-    // ══════════════════════════════════════════════════════════════════
-    // 5. COUPLING BEAM DESIGN — SBC 304 §6-7
-    // ══════════════════════════════════════════════════════════════════
-
-    override fun designCouplingBeam(input: ShearWallInput): CouplingBeamResult? {
-        // ── InputGuard (ADR-010) — SBC 304 ──
-        InputGuard.notNull("input", input)
-        InputGuard.notNull("input.wallType", input.wallType)
-
-        if (input.wallType != WallType.COUPLED) return null
-        if (input.couplingBeamLength <= 0 || input.couplingBeamHeight <= 0) return null
-
-        val Lb = input.couplingBeamClearSpan.let { if (it > 0) it else input.couplingBeamLength }
-        val hb = input.couplingBeamHeight
-        val bw = input.wallThickness
-        val fcu = input.fcu
-        val fy = input.fy
-
-        // Coupling beam shear estimate
-        val Vb = if (input.shearForce > 0 && input.couplingBeamClearSpan > 0) {
-            input.shearForce * 0.3
-        } else if (input.bendingMoment > 0) {
-            input.bendingMoment * 1000.0 / (input.wallLength / 2.0) * 0.15 / 1000.0
-        } else {
-            input.shearForce * 0.3
-        }
-
-        // Check if diagonal reinforcement needed
-        val d = hb - 50.0
-        val vuRatio = if (bw > 0 && d > 0) {
-            Vb * 1000.0 / (sqrt(fcu) * bw * d)
-        } else 0.0
-
-        val needsDiagonal = vuRatio > 0.15 || input.wallType == WallType.COUPLED
-
-        if (!needsDiagonal) {
-            return CouplingBeamResult(0, 0, 10, 150, true, 0.5)
-        }
-
-        // Diagonal reinforcement design (SBC with φ = 0.9)
-        val theta = atan(hb / Lb)
-        val sinT = sin(theta)
-        val fsDesign = fy  // no gamma_s in SBC 304 (Table 21.2.1 phi factors only)
-        val AsdPerLeg = if (sinT > 0.1) {
-            Vb * 1000.0 / (2.0 * PHI_FLEXURE * fsDesign * sinT)
-        } else 0.0
-
-        var diagDia = 20.0
-        var diagCount = 4
-        for (dia in BAR_DIAMETERS) {
-            val barArea = PI * dia * dia / 4
-            val count = ceil(AsdPerLeg / barArea).toInt().coerceAtLeast(2)
-            if (count <= 8 && barArea >= AsdPerLeg / 4.0) {
-                diagDia = dia; diagCount = count * 2; break
-            }
-        }
-
-        // Transverse reinforcement around diagonal bars
-        val transDia = max(8.0, diagDia / 3.0).coerceAtLeast(10.0)
-        val transSpacing = minOf(hb / 4.0, 6 * diagDia, 100.0).toInt().coerceAtLeast(50)
-
-        // Utilization check
-        val providedAs = diagCount / 2 * PI * diagDia * diagDia / 4
-        val capacityV = 2.0 * PHI_FLEXURE * providedAs * fsDesign * sinT / 1000.0
-        val utilRatio = if (capacityV > 0) Vb / capacityV else 2.0
-
-        return CouplingBeamResult(
-            diagonalBars = diagCount, diagonalBarDiameter = diagDia.toInt(),
-            transverseBarsDiameter = transDia.toInt(), transverseBarsSpacing = transSpacing,
-            isSafe = utilRatio <= 1.0, utilizationRatio = utilRatio
-        )
     }
 
     // ══════════════════════════════════════════════════════════════════
