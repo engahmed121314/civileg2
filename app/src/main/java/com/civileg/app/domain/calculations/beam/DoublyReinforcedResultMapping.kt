@@ -47,6 +47,11 @@ object DoublyReinforcedResultMapping {
         val tensionDia = tension?.second ?: 0.0
         val tensionArea =
             if (tensionCount > 0 && tensionDia > 0) tensionCount * PI * tensionDia * tensionDia / 4.0 else 0.0
+        val notes = result.codeNotes.split("\n").filter { it.isNotBlank() }
+        // The engine's own refusal, when the bar rows and the effective depth do not settle, is a warning and not a
+        // footnote: a card that shows a failed check beside a utilization ratio has to say why, in the engine's words.
+        val refusal = notes.firstOrNull { it.startsWith("The bar rows and the effective depth do not settle") }
+        val allWarnings = if (refusal != null && refusal !in warnings) warnings + refusal else warnings
         return ReinforcementResult(
             astRequired = result.tensionSteelArea,
             astProvided = tensionArea,
@@ -58,8 +63,8 @@ object DoublyReinforcedResultMapping {
             // sentence instead of a bar string; that is not a safe design and the flag says so.
             isSafe = result.isSafe && tension != null,
             utilizationRatio = result.utilizationRatio,
-            warnings = warnings,
-            codeNotes = codeNotes + result.codeNotes.split("\n").filter { it.isNotBlank() },
+            warnings = allWarnings,
+            codeNotes = codeNotes + notes,
             neutralAxisDepth = result.neutralAxisDepth,
             compressionSteelRequired = result.compressionSteelArea,
             compressionBarDiameter = compression?.second ?: 0.0,
