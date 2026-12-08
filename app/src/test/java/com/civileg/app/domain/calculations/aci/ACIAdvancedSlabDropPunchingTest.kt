@@ -11,9 +11,10 @@ import org.junit.Test
  * Punching shear for a flat slab with a drop panel, ACI 22.6.4.1, on a 6 x 6 m panel with 8.4 kN/m2 dead and
  * 5.6 kN/m2 live (wu = 19.6 kN/m2 after the 1.4 factor) and fc' = 0.8 x 30 = 24 MPa.
  *
- * The flexure design chooses a 14 mm bar, and ACI 318-14 22.6.2.1 forms both punching depths from it, one full
- * chosen bar below the cover. They used to be formed from half of a 12 mm bar (h - 26), which was 8 mm too deep
- * in both sections.
+ * The flexure design chooses a 14 mm bar. ACI 318-14 22.6.2.1 forms the punching depth as the average of the two
+ * orthogonal effective depths: the two layers sit at cover + db/2 and cover + db + db/2, so their average is
+ * h - cover - db, one full chosen bar below the cover. Both depths below are that average. They used to be formed
+ * from half of a 12 mm bar (h - 26), which was 8 mm too deep in both sections.
  *
  * Hand check, worked independently of the engine:
  *  - column section: c = 400 mm, d = 200 + 150 - 20 - 14 = 316 mm, bo = 4(400+316) = 2864 mm,

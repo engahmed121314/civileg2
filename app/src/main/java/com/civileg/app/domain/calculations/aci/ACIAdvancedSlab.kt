@@ -643,9 +643,10 @@ class ACIAdvancedSlab {
      *   vc2 = 0.083 × (αs×d/bo + 2) × λ × √fc'  (ACI 22.6.5.2b)
      *   vc3 = 0.33 × λ × √fc'                    (ACI 22.6.5.2c)
      *
-     * d is one full CHOSEN bar below the cover, not half of one: ACI 318-14 22.6.2.1 (see depthTwoWayShear).
-     * The bar is passed in by the flexure design, which has already chosen it, so the punching section and the
-     * flexural section can never belong to different bars.
+     * d is the average of the two orthogonal effective depths, which for one bar in both directions is one full
+     * chosen bar below the cover (ACI 318-14 22.6.2.1, the derivation is in depthTwoWayShear). The bar is passed in
+     * by the flexure design, which has already chosen it, so the punching section and the flexural section can
+     * never belong to different bars.
      */
     private fun checkPunchingShear(
         h: Double,           // mm - slab thickness
@@ -660,12 +661,13 @@ class ACIAdvancedSlab {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
-        // d = h - cover - db, one full chosen bar: ACI 318-14 22.6.2.1 (two-way shear), not half a bar.
+        // d = h - cover - db: the average of the two orthogonal effective depths when both directions carry this
+        // bar (ACI 318-14 22.6.2.1). Half a bar is the flexure depth; this one is the average, not a shortcut.
         val d = depthTwoWayShear(h, barDiameter)
         codeNotes.add(
             String.format(
                 java.util.Locale.US,
-                "d = h - cover - db = %.0f - %.0f - %.0f = %.0f mm (22.6.2.1: one full chosen bar, phi %.0f)",
+                "d = h - cover - db = %.0f - %.0f - %.0f = %.0f mm (22.6.2.1: the average of the two orthogonal effective depths, both taken as phi %.0f)",
                 h, COVER_MM, barDiameter, d, barDiameter
             )
         )
@@ -880,16 +882,22 @@ class ACIAdvancedSlab {
     private fun depthToCentroid(h: Double, barDiameter: Double): Double = h - COVER_MM - barDiameter / 2.0
 
     /**
-     * العمق الفعال لقص الاختراق: h - الغطاء - سيخ كامل.
+     * العمق الفعال لقص الاختراق: متوسط العمقين الفعالين في الاتجاهين المتعامدين.
      *
-     * Effective depth for two-way (punching) shear, mm: h - cover - db, one full chosen bar. One full bar, not
-     * half: ACI 318-14 22.6.2.1 says that for calculation of vc and vs for two-way shear, d shall be the average
-     * of the effective depths in the two orthogonal directions. The engine designs one layer and reports one bar,
-     * so that average is taken as the depth to that layer's steel, one bar below the tension face.
+     * Effective depth for two-way (punching) shear, mm. ACI 318-14 22.6.2.1 forms d for two-way shear as the
+     * average of the effective depths in the two orthogonal directions, and a slab carries those two directions
+     * in two layers: the first at cover + db/2, the second at cover + db + db/2. So
+     *   d1 = h - cover - db/2
+     *   d2 = h - cover - 3db/2
+     *   (d1 + d2)/2 = h - cover - db
+     * The full bar here is that average. Flexure uses half a bar because it measures to one layer's centroid;
+     * punching uses a full bar because it measures between two layers' centroids. The difference is not a
+     * rounding: on a 12 mm bar it is 6 mm of depth and 24 mm of critical perimeter, and a deeper d with a longer
+     * bo both overstate the punching capacity, so getting this one wrong reads safe on a section that is not.
      *
-     * It is deliberately a full bar where flexure uses half, and the difference is not a rounding: on a 12 mm bar
-     * it is 6 mm of depth and 24 mm of critical perimeter, and a deeper d with a longer bo both overstate the
-     * punching capacity, so getting this one wrong reads safe on a section that is not.
+     * The average is h - cover - (db1 + db2)/2 in general. This engine designs one layer and reports one bar, so
+     * it takes both directions as that bar: افتراض تطبيقي وليس اشتراطاً من الكود. Two directions with different
+     * bars would have an average belonging to neither, and that case is not formed here.
      */
     private fun depthTwoWayShear(h: Double, barDiameter: Double): Double = h - COVER_MM - barDiameter
 
