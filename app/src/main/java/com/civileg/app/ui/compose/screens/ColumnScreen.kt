@@ -298,20 +298,36 @@ fun ColumnScreen(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.4f)),
                     shape = RoundedCornerShape(12.dp)
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize().toggleable(value = uiState.isSeismic, role = Role.Switch, onValueChange = { viewModel.updateInputs(isSeismic = it) })
-                            .padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            AppText(stringResource(R.string.column_seismic_confinement_title), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                            AppText(stringResource(R.string.column_seismic_confinement_sub), style = MaterialTheme.typography.labelSmall)
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize().toggleable(value = uiState.isSeismic, role = Role.Switch, onValueChange = { viewModel.updateInputs(isSeismic = it) })
+                                .padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                AppText(stringResource(R.string.column_seismic_confinement_title), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                                AppText(stringResource(R.string.column_seismic_confinement_sub), style = MaterialTheme.typography.labelSmall)
+                            }
+                            Switch(
+                                checked = uiState.isSeismic,
+                                onCheckedChange = null
+                            )
                         }
-                        Switch(
-                            checked = uiState.isSeismic,
-                            onCheckedChange = null
-                        )
+                        // The zone the switch turns on, with the two numbers the engine computed from the code's own
+                        // text. A code whose confined length the app does not hold says so instead of printing a number.
+                        if (uiState.isSeismic) {
+                            val loMm = uiState.result?.confinementLength ?: 0.0
+                            val tieSpacingMm = uiState.result?.confinementTieSpacing ?: 0.0
+                            val zoneText = if (loMm > 0.0 && tieSpacingMm > 0.0)
+                                stringResource(R.string.column_confinement_zone, loMm, tieSpacingMm)
+                            else stringResource(R.string.column_confinement_zone_unheld)
+                            AppText(
+                                zoneText,
+                                style = MaterialTheme.typography.labelSmall,
+                                modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp)
+                            )
+                        }
                     }
                 }
             }

@@ -2639,6 +2639,8 @@
     <string name="seismic_sbc_inputs_note">قيم Ss وS1 وTL تؤخذ من الأشكال 22-1 و22-2 و22-4 في SBC 301-CR-2018 لموقع المشروع. تُستخدم فئة الموقع D عند عدم توفر بيانات التربة (11.4.2.2). تُفترض أوزان الأدوار متساوية.</string>
     <string name="column_seismic_confinement_title">التقييد الزلزالي للكانات</string>
     <string name="column_seismic_confinement_sub">تفعيل تفاصيل تسليح خاصة لمناطق الزلازل</string>
+    <string name="column_confinement_zone">طول التقييد lo = %1$.0f مم من كل وجه وصلة (SBC 304-CR-18 18.7.5.1)، والكانات بتباعد %2$.0f مم داخله (SBC 304-CR-18 18.7.5.3).</string>
+    <string name="column_confinement_zone_unheld">التطبيق لا يحتفظ بطول التقييد لهذا الكود، لذلك لا تحدد المنطقة هنا.</string>
     <string name="column_slenderness_title">الانبعاج (ECP 203-2025 6-4-5)</string>
     <string name="column_slenderness_required">مطلوب: بدون هذين الاختيارين لا تُحسب خانة الانبعاج، وباقي التصميم يعمل</string>
     <string name="column_bracing">تقيد الإطار</string>
