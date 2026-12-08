@@ -255,7 +255,7 @@ fun SeismicScreen(
             val floorHeights = List(nFloors) { (it + 1) * floorH }
 
             // ECP: engine carries the selected Ct; the plotted curve is the SAME design
-            // spectrum Sd(T) the base shear comes from (ECP 201 Eq. 8-13), so the plot,
+            // spectrum Sd(T) the base shear comes from (ECP 201 clause 8-4-2-5, Eqs 8-11 to 8-14), so the plot,
             // the result table and the drawing can never disagree.
             val ecpEngine = if (selectedCode == SeismicCodeOption.ECP_201)
                 ECPSeismic(ct = selectedCt, storeys = nFloors, meetsLimitedDuctilityDetailing = detailingMet)
@@ -527,6 +527,11 @@ fun SeismicScreen(
                             onCheckedChange = { detailingMet = it; result = null }
                         )
                     }
+                    AppText(
+                        stringResource(R.string.seismic_ecp_r_meaning),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     AppText(
                         stringResource(R.string.seismic_ecp_detailing_rule),
                         style = MaterialTheme.typography.bodySmall,
@@ -948,6 +953,14 @@ fun SeismicScreen(
                     val labelTitle = stringResource(R.string.seismic_pdf_title, selectedCode.displayName)
                     // Exporting state managed inline
                     val labelError = stringResource(R.string.beam_pdf_error)
+                    // The result stays on screen so it can still be read, and says why it cannot leave the page.
+                    if (uiState.resultIsStale) {
+                        AppText(
+                            stringResource(R.string.result_stale_inputs_changed),
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AppButton(
                             label = stringResource(R.string.pdf_report),
@@ -983,6 +996,10 @@ fun SeismicScreen(
                                         // Fallback (§9.10): generate the elevation + force distribution
                                         // chart + response spectrum from the real result values when no
                                         // capture area has been composed yet.
+                                        // The height limit is three states, not two: SDC A has no Table 12-1
+                                        // limit, and that must not read as a pass or a failure anywhere here.
+                                        val heightState = com.civileg.app.viewmodel.SeismicExportStatus
+                                            .heightLimitState(res.sbcElf?.heightLimitOk)
                                         val drawingBitmap = if (capturedBitmap != null) {
                                             capturedBitmap
                                         } else try {
@@ -994,7 +1011,8 @@ fun SeismicScreen(
                                                 baseShear = res.baseShearResult.baseShear,
                                                 fundamentalPeriod = res.fundamentalPeriod,
                                                 spectralAccel = res.spectralAccel,
-                                                isSafe = res.sbcElf?.heightLimitOk != false
+                                                isSafe = com.civileg.app.viewmodel.SeismicExportStatus
+                                                    .drawingIsSafe(heightState)
                                             )
                                         } catch (e: Exception) {
                                             android.util.Log.e("SeismicScreen", "Drawing gen failed", e)
@@ -1011,7 +1029,8 @@ fun SeismicScreen(
                                             safetyChecks = com.civileg.app.viewmodel.SeismicExportStatus.checks(
                                                 totalHeight, res.sbcElf?.heightLimit, res.sbcElf?.heightLimitOk
                                             ),
-                                            isSafe = res.sbcElf?.heightLimitOk != false,
+                                            isSafe = com.civileg.app.viewmodel.SeismicExportStatus
+                                                .reportIsSafe(heightState),
                                             drawingBitmap = drawingBitmap,
                                             fileName = "Seismic_Report_${System.currentTimeMillis()}",
                                             assessmentPending = com.civileg.app.viewmodel.SeismicExportStatus.assessmentPending(res.baseShearResult)
@@ -1028,7 +1047,7 @@ fun SeismicScreen(
                                 }
                             },
                             modifier = Modifier.weight(1f),
-                            enabled = !isExporting,
+                            enabled = !isExporting && !uiState.resultIsStale,
                             loading = isExporting,
                             icon = Icons.Default.PictureAsPdf
                         )
@@ -1036,6 +1055,7 @@ fun SeismicScreen(
                         AppButton(
                             label = "DXF",
                             onClick = { viewModel.exportToDxf(context) },
+                            enabled = !uiState.resultIsStale,
                             modifier = Modifier.weight(1f),
                             style = AppButtonStyle.Outline,
                             fontWeight = FontWeight.Bold
@@ -1044,6 +1064,7 @@ fun SeismicScreen(
                         AppButton(
                             label = stringResource(R.string.save),
                             onClick = { showSaveDialog = true },
+                            enabled = !uiState.resultIsStale,
                             modifier = Modifier.weight(1f),
                             icon = Icons.Default.Save,
                             containerOverride = MaterialTheme.colorScheme.secondary,

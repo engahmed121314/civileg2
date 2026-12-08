@@ -11,6 +11,7 @@ import com.civileg.app.domain.calculations.CalculationFactory
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.PileFoundationDesign
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.shared.state.InputSnapshot
 import com.civileg.app.domain.entities.GenericSafetyCheck
 import com.civileg.app.shared.reporting.PdfDrawingGenerator
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -19,6 +20,16 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import javax.inject.Inject
+
+/**
+ * One pile-foundation run as the page can name it: the engine inputs plus the design code that picked the engine.
+ * The code is not a field of PileInput, so a snapshot of the inputs alone would let a run outlive a change of code;
+ * equality on this object covers both, and covers every field of PileInput because the compiler writes equals.
+ */
+data class PileRunInputs(
+    val input: PileInput,
+    val code: DesignCode
+)
 
 @HiltViewModel
 class PileFoundationViewModel @Inject constructor(
@@ -36,6 +47,13 @@ class PileFoundationViewModel @Inject constructor(
 
     private val _error = MutableLiveData<String?>()
     val error: LiveData<String?> = _error
+
+    /**
+     * The inputs the shown result was computed from, stored in the same update that stores the result. The page
+     * compares it with the inputs the form holds now, so a result can never outlive the inputs it belongs to.
+     */
+    private val _snapshot = MutableLiveData<InputSnapshot<PileRunInputs>?>()
+    val snapshot: LiveData<InputSnapshot<PileRunInputs>?> = _snapshot
 
     private val _errorMessage = MutableLiveData<String?>()
     val errorMessage: LiveData<String?> = _errorMessage
@@ -137,16 +155,21 @@ class PileFoundationViewModel @Inject constructor(
                 )
 
                 val res = designEngine.designPile(input)
+                // The snapshot goes in first, so a reader that sees the new result already sees the inputs behind it.
+                _snapshot.value = InputSnapshot.of(PileRunInputs(input = input, code = code))
                 _result.value = res
                 _error.value = null
             } catch (e: IllegalArgumentException) {
+                _snapshot.value = null
                 _error.value = "مدخلات غير صالحة: ${e.message}"
                 _errorMessage.value = "Invalid input / مدخلات غير صالحة: ${e.message}"
             } catch (e: ArithmeticException) {
+                _snapshot.value = null
                 _error.value = "خطأ حسابي: ${e.message}"
                 _errorMessage.value = "Arithmetic error / خطأ حسابي: ${e.message}"
             } catch (e: Exception) {
                 android.util.Log.e("PileFoundationVM", "designPile crash", e)
+                _snapshot.value = null
                 _error.value = "Error: ${e.message}"
                 _errorMessage.value = "Calculation error / خطأ في الحساب: ${e.message}"
             } finally {
@@ -390,6 +413,7 @@ class PileFoundationViewModel @Inject constructor(
     fun clearResult() {
         _result.value = null
         _error.value = null
+        _snapshot.value = null
     }
 
     fun saveDesign(projectId: Long, name: String) {

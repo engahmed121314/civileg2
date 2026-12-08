@@ -245,7 +245,9 @@ fun StairScreen(
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     ValidatedNumberField(form, "liveLoad", liveLoad, stringResource(R.string.stair_live_load_kn_m2), { liveLoad = it; touch("liveLoad") }, Modifier.weight(1f))
-                    ValidatedNumberField(form, "fcu", fcu, stringResource(R.string.stair_fcu_mpa), { fcu = it; touch("fcu") }, Modifier.weight(1f))
+                    ValidatedNumberField(form, "fcu", fcu, stringResource(
+                        if (selectedCode == DesignCode.ECP) R.string.stair_fcu_mpa else R.string.stair_fc_mpa
+                    ), { fcu = it; touch("fcu") }, Modifier.weight(1f))
                 }
             }
 

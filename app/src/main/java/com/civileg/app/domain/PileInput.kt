@@ -170,13 +170,13 @@ fun pileSpacingWarnings(input: PileInput): List<String> {
     val out = mutableListOf<String>()
     if (input.spacing < minFactor) {
         out.add(
-            "Pile spacing %.1f d (%.0f mm) is below the minimum %.1f d (the design reference: 3d friction pile, 2d on rock)"
+            "Pile spacing %.1f d (%.0f mm) is below the minimum %.1f d"
                 .format(java.util.Locale.US, input.spacing, s, minFactor)
         )
     }
     if (input.spacing > 6.0) {
         out.add(
-            "Pile spacing %.1f d (%.0f mm) is above the maximum 6 d (the design reference)"
+            "Pile spacing %.1f d (%.0f mm) is above the maximum 6 d"
                 .format(java.util.Locale.US, input.spacing, s)
         )
     }

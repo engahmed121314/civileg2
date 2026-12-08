@@ -35,6 +35,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.tooling.preview.Preview
+import com.civileg.app.ui.compose.components.WrappingChipRow
 import kotlin.math.sqrt
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.db.Design
@@ -648,25 +649,26 @@ private fun DrawingTab(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     AppText(stringResource(R.string.frame_design_code_label), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1565C0))
                     Spacer(modifier = Modifier.width(8.dp))
-                    for (code in DesignCode.entries) {
-                        FilterChip(
-                            selected = settingsVal.designCode == code,
-                            onClick = { viewModel.updateDesignCode(code) },
-                            label = { AppText(code.displayName, fontSize = 11.sp) },
-                            modifier = Modifier.padding(end = 4.dp),
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = Color(0xFF1565C0),
-                                selectedLabelColor = Color.White
+                    WrappingChipRow(modifier = Modifier.weight(1f)) {
+                        for (code in DesignCode.entries) {
+                            FilterChip(
+                                selected = settingsVal.designCode == code,
+                                onClick = { viewModel.updateDesignCode(code) },
+                                label = { AppText(code.displayName, fontSize = 11.sp) },
+                                modifier = Modifier.padding(end = 4.dp),
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = Color(0xFF1565C0),
+                                    selectedLabelColor = Color.White
+                                )
                             )
-                        )
+                        }
                     }
-                    Spacer(modifier = Modifier.weight(1f))
+                    Spacer(modifier = Modifier.width(8.dp))
                     AppText("fy=${String.format(java.util.Locale.ROOT, "%.0f", steelFyVal)} MPa", fontSize = 11.sp, color = Color.Gray)
                 }
                 // One chip, two materials: the selection runs a concrete code and a steel code, so the page names
@@ -1079,7 +1081,7 @@ private fun MembersTab(
                             )
                             if (member.materialType == FrameMaterialType.Concrete && member.concreteSection != null) {
                                 AppText(
-                                    "b=${member.concreteSection!!.width} h=${member.concreteSection!!.depth} f'c=${member.concreteSection!!.fcu}",
+                                    "b=${member.concreteSection!!.width} h=${member.concreteSection!!.depth} f'cu=${member.concreteSection!!.fcu}",
                                     fontSize = 10.sp, color = Color(0xFF1565C0)
                                 )
                             } else if (member.materialType == FrameMaterialType.Steel) {
@@ -1592,12 +1594,10 @@ private fun CombinationSelector(
     selected: String?,
     onSelect: (String?) -> Unit
 ) {
-    Row(
+    WrappingChipRow(
         modifier = Modifier
             .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 8.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(horizontal = 8.dp, vertical = 4.dp)
     ) {
         FilterChip(
             selected = selected == null,

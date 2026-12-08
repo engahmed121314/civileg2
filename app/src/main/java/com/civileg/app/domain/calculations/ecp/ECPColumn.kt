@@ -16,8 +16,8 @@ class ECPColumn : ColumnDesign {
     
     companion object {
         private const val ALPHA = 0.8          // عامل اختزال الخرسانة
-        private const val GAMMA_C = 1.5        // معامل أمان الخرسانة (ECP 203 §2-3-1)
-        private const val GAMMA_S = 1.15       // معامل أمان الحديد (ECP 203 §2-3-1)
+        private const val GAMMA_C = 1.5        // معامل أمان الخرسانة (ECP 203 §3-2-1-2)
+        private const val GAMMA_S = 1.15       // معامل أمان الحديد (ECP 203 §3-2-1-2)
         // ECP 203 لا يستخدم معامل φ منفصل للقص - γc و γs كافيان
         // (تم حذف PHI_SHEAR = 0.75 الذي كان ACI-style ويسبب double-counting للأمان)
     }
@@ -42,7 +42,9 @@ class ECPColumn : ColumnDesign {
         // ECP 203-2025 Eq 4-12-a, tied columns with e <= max(0.05t, 20 mm) (Eq 4-11, same page):
         // Pu = 0.35 fcu (Ac - Asc) + 0.67 fy Asc >= Pu(applied).
         // Pure-axial capacity only; it does not cover columns with larger eccentricity.
-        // The fy <= 420 N/mm2 cap applied below is the app's, not stated on that page.
+        // The fy <= 420 N/mm2 cap applied below is the code's, not the app's: the symbol list printed with
+        // Eq 4-12 states that the yield stress of the longitudinal steel shall not exceed 420 N/mm2, and the same
+        // cap for fyp.
         val fyEff = minOf(fy, 420.0)
         val designCapacity = 0.35 * fcu * (Ag - Ast) + 0.67 * fyEff * Ast
         InputGuard.finite("axialCapacity", designCapacity / 1000.0)
@@ -195,7 +197,7 @@ class ECPColumn : ColumnDesign {
         val barsForArea = ceil(requiredSteelArea / barArea).toInt().coerceAtLeast(minBars)
         val numberOfBars = evenCount(barDiameter)
         if (numberOfBars != barsForArea) {
-            codeNotes.add("Bar count rounded from $barsForArea to $numberOfBars: the design reference requires an even number of bars, symmetric about the C.G.")
+            codeNotes.add("Bar count rounded from $barsForArea to $numberOfBars: this app requires an even number of bars, symmetric about the C.G., which is a drawing rule and not an ECP 203-2025 requirement.")
         }
         val barsFit = fitting != null
         if (!barsFit) {
@@ -311,7 +313,7 @@ class ECPColumn : ColumnDesign {
     /**
      * Moment magnification factor for slender columns: δ = 1 / (1 - Pu/Pcr) with Pcr = π²EI/(KL)².
      * This closed form is the app's (ACI-style) simplification. ECP 203-2025 magnifies through
-     * Eqs 6-46 and 6-47 with αc from Table 6-12-c (printed pp.6-53, 6-54); that form is not implemented here.
+     * Eqs 6-46 and 6-47 with αc from Table 6-12-ج (printed pp.6-53, 6-54); that form is not implemented here.
      *
      * @param Pu factored axial load (kN)
      * @param effectiveLength K×L in mm

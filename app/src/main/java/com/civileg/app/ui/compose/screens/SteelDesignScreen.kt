@@ -30,6 +30,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.runtime.livedata.observeAsState
+import com.civileg.app.shared.state.blocksResult
+import com.civileg.app.viewmodel.SteelMemberRunInputs
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -249,6 +251,52 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
     var numberOfStories by rememberSaveable { mutableIntStateOf(1) }
     var selectedCode by rememberSaveable { mutableStateOf(defaultDesignCode()) }
 
+    // The warehouse run the form would start right now, built once and used for both the run and the comparison,
+    // so a field cannot be covered in one place and missed in the other. Null while a required field is not a
+    // number, which blocks the result rather than leaving the previous one on screen.
+    val warehouseRunOnScreen: SteelWarehouseInputs? = run {
+        val s = span.toDoubleOrNull() ?: return@run null
+        val l = totalLength.toDoubleOrNull() ?: return@run null
+        val h = eaveHeight.toDoubleOrNull() ?: return@run null
+        val sl = roofSlope.toDoubleOrNull() ?: return@run null
+        val baySpacing = spacing.toDoubleOrNull() ?: return@run null
+        val dl = deadLoad.toDoubleOrNull() ?: return@run null
+        val ll = liveLoad.toDoubleOrNull() ?: return@run null
+        SteelWarehouseInputs(
+            span = s,
+            length = l,
+            eaveHeight = h,
+            ridgeHeight = h + (s / 2.0 * tan(Math.toRadians(sl))),
+            baySpacing = baySpacing,
+            slope = tan(Math.toRadians(sl)),
+            code = selectedCode,
+            deadLoad = dl,
+            liveLoad = ll,
+            windSpeedKmh = windSpeed.toDoubleOrNull(), // entered only; wind is not designed
+            overrideColumnSection = warehouseSection(columnPick, listOf(com.civileg.app.utils.SteelTables.heaSections, com.civileg.app.utils.SteelTables.hebSections).flatten(), 0),
+            overridePurlinSection = warehouseSection(purlinPick, com.civileg.app.utils.SteelTables.upnSections, 1),
+            overrideBraceSection = warehouseSection(bracePick, com.civileg.app.utils.SteelTables.angleSections, 2),
+            numberOfStories = numberOfStories,
+            allowableSoilBearingKnM2 = soilBearing.trim().toDoubleOrNull(),
+            bracedBays = bracedBaysText.trim().takeIf { it.isNotEmpty() }
+                ?.split(",", " ")?.filter { it.isNotBlank() }?.map { it.trim().toIntOrNull() ?: 0 },
+            bracingLateralLoadKn = bracingLoad.trim().toDoubleOrNull(),
+            braceFyMpa = braceFy.trim().toDoubleOrNull(),
+            braceFuMpa = braceFu.trim().toDoubleOrNull(),
+            braceNetAreaMm2 = braceAe.trim().toDoubleOrNull()
+        )
+    }
+    // The warehouse result is only valid for the run it came from, and the view model keeps that run beside it. Any
+    // later edit to any warehouse field, the code included, clears the result rather than leaving numbers under a
+    // form that no longer describes them.
+    val warehouseSnapshot by viewModel.warehouseSnapshot.observeAsState()
+    LaunchedEffect(warehouseRunOnScreen, warehouseSnapshot, result) {
+        val current = warehouseRunOnScreen
+        if (result != null && (current == null || warehouseSnapshot.blocksResult(current))) {
+            viewModel.clearWarehouseResult()
+        }
+    }
+
     LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item { SteelModuleSectionHeader(stringResource(R.string.steel_warehouse_inputs), R.drawable.ic_frame) }
 
@@ -349,36 +397,8 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
                 AppButton(
                     label = stringResource(R.string.steel_design_warehouse),
                     onClick = {
-                        val s = span.toDoubleOrNull() ?: return@AppButton
-                        val l = totalLength.toDoubleOrNull() ?: return@AppButton
-                        val h = eaveHeight.toDoubleOrNull() ?: return@AppButton
-                        val sl = roofSlope.toDoubleOrNull() ?: return@AppButton
-                        val ridgeH = h + (s / 2.0 * tan(Math.toRadians(sl)))
-
-                        val inputs = SteelWarehouseInputs(
-                            span = s,
-                            length = l,
-                            eaveHeight = h,
-                            ridgeHeight = ridgeH,
-                            baySpacing = spacing.toDoubleOrNull() ?: return@AppButton,
-                            slope = tan(Math.toRadians(sl)),
-                            code = selectedCode,
-                            deadLoad = deadLoad.toDoubleOrNull() ?: return@AppButton,
-                            liveLoad = liveLoad.toDoubleOrNull() ?: return@AppButton,
-                            windSpeedKmh = windSpeed.toDoubleOrNull(), // entered only; wind is not designed
-                            overrideColumnSection = warehouseSection(columnPick, listOf(com.civileg.app.utils.SteelTables.heaSections, com.civileg.app.utils.SteelTables.hebSections).flatten(), 0),
-                            overridePurlinSection = warehouseSection(purlinPick, com.civileg.app.utils.SteelTables.upnSections, 1),
-                            overrideBraceSection = warehouseSection(bracePick, com.civileg.app.utils.SteelTables.angleSections, 2),
-                            numberOfStories = numberOfStories,
-                            allowableSoilBearingKnM2 = soilBearing.trim().toDoubleOrNull(),
-                            bracedBays = bracedBaysText.trim().takeIf { it.isNotEmpty() }
-                                ?.split(",", " ")?.filter { it.isNotBlank() }?.map { it.trim().toIntOrNull() ?: 0 },
-                            bracingLateralLoadKn = bracingLoad.trim().toDoubleOrNull(),
-                            braceFyMpa = braceFy.trim().toDoubleOrNull(),
-                            braceFuMpa = braceFu.trim().toDoubleOrNull(),
-                            braceNetAreaMm2 = braceAe.trim().toDoubleOrNull()
-                        )
-                        viewModel.calculateWarehouse(inputs)
+                        val run = warehouseRunOnScreen ?: return@AppButton
+                        viewModel.calculateWarehouse(run)
                     },
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !isLoading && warehouseInputsValid,
@@ -809,6 +829,39 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
     var expandedGrade by remember { mutableStateOf(false) }
     val isExporting by viewModel.isExporting.observeAsState(false)
 
+    // The member run the form would start right now: the section, the member type, the numbers the engine takes and
+    // the code. Null while no section is chosen or a field is not a number, which blocks the result rather than
+    // leaving the previous one on screen beside a form that no longer describes it.
+    val memberRunOnScreen: SteelMemberRunInputs? = run {
+        val sec = selectedSection ?: return@run null
+        val pu = axialLoad.trim().toDoubleOrNull() ?: return@run null
+        val mu = moment.trim().toDoubleOrNull() ?: return@run null
+        val vu = shear.trim().toDoubleOrNull() ?: return@run null
+        val lb = length.trim().toDoubleOrNull() ?: return@run null
+        SteelMemberRunInputs(
+            section = sec,
+            memberType = selectedMemberType,
+            inputs = SteelInputs(
+                axialLoad = pu,
+                moment = mu,
+                shear = vu,
+                unbracedLength = lb * 1000.0,
+                length = lb * 1000.0,
+                grade = selectedGrade
+            ),
+            code = selectedCode
+        )
+    }
+    // The result is only valid for the run it came from, and the view model keeps that run beside the result. A
+    // later edit to the section, the member type, the loads, the length, the grade or the code clears the result.
+    val memberSnapshot by viewModel.memberSnapshot.observeAsState()
+    LaunchedEffect(memberRunOnScreen, memberSnapshot, result) {
+        val current = memberRunOnScreen
+        if (result != null && (current == null || memberSnapshot.blocksResult(current))) {
+            viewModel.clearMemberResult()
+        }
+    }
+
     // PDF drawing capture: the export embeds the view that is on screen right now.
     val pdfCaptureLayer = ComposeDrawingCaptureUtil.rememberDrawingCaptureLayer()
     val captureScope = rememberCoroutineScope()
@@ -1098,26 +1151,8 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
                     AppButton(
                         label = stringResource(R.string.steel_analyze_section),
                         onClick = {
-                            val sec = selectedSection
-                            val pu = axialLoad.trim().toDoubleOrNull()
-                            val mu = moment.trim().toDoubleOrNull()
-                            val vu = shear.trim().toDoubleOrNull()
-                            val lb = length.trim().toDoubleOrNull()
-                            if (sec != null && pu != null && mu != null && vu != null && lb != null) {
-                                viewModel.calculateSteelMember(
-                                    section = sec,
-                                    memberType = selectedMemberType,
-                                    inputs = SteelInputs(
-                                        axialLoad = pu,
-                                        moment = mu,
-                                        shear = vu,
-                                        unbracedLength = lb * 1000.0,
-                                        length = lb * 1000.0,
-                                        grade = selectedGrade
-                                    ),
-                                    code = selectedCode
-                                )
-                            }
+                            val run = memberRunOnScreen ?: return@AppButton
+                            viewModel.calculateSteelMember(run)
                         },
                         modifier = Modifier.weight(1f),
                         enabled = !isLoading && selectedSection != null && sectionInputsValid,

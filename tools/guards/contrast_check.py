@@ -97,6 +97,12 @@ def main():
     ui = root / UI_REL
     baseline_path = pathlib.Path(a.baseline) if a.baseline else root / "tools/guards/contrast_baseline.json"
 
+    needed = [ui / "theme/Color.kt", ui / "theme/Theme.kt", ui / "compose/components/drawings/DrawingUtils.kt"]
+    missing = [str(n) for n in needed if not n.is_file()]
+    if missing:
+        print("guard: missing " + ", ".join(missing) + "; run this from the repository root", file=sys.stderr)
+        return 2
+
     color_src = (ui / "theme/Color.kt").read_text(encoding="utf-8")
     theme_src = (ui / "theme/Theme.kt").read_text(encoding="utf-8")
     draw_src = (ui / "compose/components/drawings/DrawingUtils.kt").read_text(encoding="utf-8")

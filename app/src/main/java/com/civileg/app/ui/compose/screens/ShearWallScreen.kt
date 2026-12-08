@@ -35,7 +35,6 @@ import com.civileg.app.ui.compose.components.DesignInputField
 import com.civileg.app.ui.compose.components.DesignResultRow
 import com.civileg.app.ui.compose.components.DesignSectionHeader
 import com.civileg.app.ui.compose.components.DesignStatusBanner
-import com.civileg.app.ui.compose.components.UtilizationGauge
 import com.civileg.app.ui.components.drawings.ProfessionalShearWallDrawing
 import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
@@ -280,6 +279,14 @@ fun ShearWallScreen(
                 item {
                     DesignInputField(uiState.couplingBeamClearSpan, stringResource(R.string.sw_clear_span),
                         { viewModel.updateCoupling(couplingBeamClearSpan = it) }, Modifier.fillMaxWidth())
+                }
+                item {
+                    // The beam's own shear from the analysis. Without it no coupling beam check runs: the app
+                    // never derives it from a proportion of the wall shear.
+                    DesignInputField(uiState.couplingBeamShear, stringResource(R.string.sw_coupling_shear),
+                        { viewModel.updateCoupling(couplingBeamShear = it) }, Modifier.fillMaxWidth(),
+                        isError = uiState.couplingBeamShearError,
+                        supportingText = if (uiState.couplingBeamShearError) "Vu must be > 0 kN, or leave blank" else null)
                 }
             }
 

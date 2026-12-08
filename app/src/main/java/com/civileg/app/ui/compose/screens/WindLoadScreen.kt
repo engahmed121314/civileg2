@@ -81,13 +81,24 @@ fun WindLoadScreen(
     val selectedShape by viewModel.buildingShape.observeAsState(BuildingShape.RECTANGULAR)
     val selectedRoofType by viewModel.roofType.observeAsState(RoofType.FLAT)
 
+    // The refusal has to reach the reader. The guards in the viewmodel name the field they refused, and this
+    val resultStale by viewModel.resultStale.observeAsState(false)
+    // screen was the one calculator page that did not observe the error channel: a guard that fired dropped
+    // the result and printed nothing at all. Same snackbar idiom as the other calculator screens.
+    val errorMsg by viewModel.error.observeAsState()
+    val snackbarHostState = remember { SnackbarHostState() }
+    LaunchedEffect(errorMsg) {
+        errorMsg?.let {
+            snackbarHostState.showSnackbar(it, duration = SnackbarDuration.Long)
+        }
+    }
+
     // Local text-field state
     var basicWindSpeed by remember { mutableStateOf(viewModel.basicWindSpeed.value ?: "30.0") }
     var buildingHeight by remember { mutableStateOf(viewModel.buildingHeight.value ?: "20.0") }
     var buildingWidth by remember { mutableStateOf(viewModel.buildingWidth.value ?: "15.0") }
     var buildingDepth by remember { mutableStateOf(viewModel.buildingDepth.value ?: "10.0") }
     var roofSlope by remember { mutableStateOf(viewModel.roofSlope.value ?: "0.0") }
-    var importanceFactor by remember { mutableStateOf(viewModel.importanceFactor.value ?: "1.0") }
     var topographyFactor by remember { mutableStateOf(viewModel.topographyFactor.value ?: "1.0") }
     var numberOfFloors by remember { mutableStateOf(viewModel.numberOfFloors.value ?: "5") }
     var naturalFrequency by remember { mutableStateOf(viewModel.naturalFrequency.value ?: "1.0") }
@@ -101,16 +112,17 @@ fun WindLoadScreen(
         viewModel.buildingWidth.postValue(buildingWidth)
         viewModel.buildingDepth.postValue(buildingDepth)
         viewModel.roofSlope.postValue(roofSlope)
-        viewModel.importanceFactor.postValue(importanceFactor)
         viewModel.topographyFactor.postValue(topographyFactor)
         viewModel.numberOfFloors.postValue(numberOfFloors)
         viewModel.naturalFrequency.postValue(naturalFrequency)
         viewModel.dampingRatio.postValue(dampingRatio)
         viewModel.openingsInWindward.postValue(hasOpenings)
         viewModel.isFlexibleStructure.postValue(isFlexible)
+        viewModel.onInputEdited()
     }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { AppText(stringResource(R.string.wind_title), fontWeight = FontWeight.Bold) },
@@ -126,7 +138,7 @@ fun WindLoadScreen(
                     IconButton(onClick = {
                         viewModel.resetToDefaults()
                         basicWindSpeed = "30.0"; buildingHeight = "20.0"; buildingWidth = "15.0"
-                        buildingDepth = "10.0"; roofSlope = "0.0"; importanceFactor = "1.0"
+                        buildingDepth = "10.0"; roofSlope = "0.0"
                         topographyFactor = "1.0"; numberOfFloors = "5"; naturalFrequency = "1.0"
                         dampingRatio = "0.02"; hasOpenings = false; isFlexible = false
                     }) {
@@ -206,11 +218,6 @@ fun WindLoadScreen(
                     OutlinedTextField(
                         value = numberOfFloors, onValueChange = { numberOfFloors = it; syncToVm() },
                         label = { AppText(stringResource(R.string.wind_floors)) }, modifier = Modifier.weight(1f),
-                        textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 14.sp)
-                    )
-                    OutlinedTextField(
-                        value = importanceFactor, onValueChange = { importanceFactor = it; syncToVm() },
-                        label = { AppText(stringResource(R.string.wind_importance)) }, modifier = Modifier.weight(1f),
                         textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 14.sp)
                     )
                     OutlinedTextField(
@@ -298,9 +305,26 @@ fun WindLoadScreen(
             result?.let { res ->
                 val context = androidx.compose.ui.platform.LocalContext.current
 
+                if (resultStale) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.errorContainer
+                        )
+                    ) {
+                        AppText(
+                            text = stringResource(R.string.wind_result_stale),
+                            modifier = Modifier.padding(10.dp),
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
+                }
+
                 AppButton(
                     label = "تصدير تقرير PDF برو (3 قطاعات)",
                     onClick = { viewModel.exportToPdf(context) },
+                    enabled = !resultStale,
                     modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                     containerOverride = MaterialTheme.colorScheme.tertiary,
                     contentOverride = onColorFor(MaterialTheme.colorScheme.tertiary),

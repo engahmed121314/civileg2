@@ -210,7 +210,8 @@ class ACIShearWall : ShearWallDesign {
         }
         val unassessed = mutableListOf(
             "Slenderness: no slenderness limit is applied on this page",
-            "Coupling beam (ACI 318-14 18.10.7): the beam demand is not computed from the wall analysis, so 18.10.7.1 to 18.10.7.3 are not checked")
+            "Coupling beam (ACI 318-14 18.10.7): the beam demand is not computed from the wall analysis, so 18.10.7.1 to 18.10.7.3 are not checked" +
+                (input.couplingBeamShear?.let { String.format("; a beam shear of %.1f kN was entered but is not used: the clause is not applied on this page", it) } ?: ""))
         val basisNotes = mutableListOf(
             "ACI 318-14 evaluated from SBC 304-CR-18 text: the strength entered is used as f'c (no cube conversion in the text)")
         sbcF.reason?.let { unassessed.add("Flexure and axial: $it") }
@@ -567,79 +568,6 @@ class ACIShearWall : ShearWallDesign {
             requiredArea = reqAsBe,
             ratio = if (reqAsBe > 0) provAsBe / reqAsBe else 1.0
         ))
-    }
-
-    // ══════════════════════════════════════════════════════════════════
-    // 5. COUPLING BEAM — ACI 18.10.7
-    // ══════════════════════════════════════════════════════════════════
-
-    /**
-     * Design coupling beam per ACI 18.10.7.
-     *
-     * ACI 18.10.7.4: Diagonal reinforcement when:
-     *   Vb × ln / (2 × Mn) > 0.5
-     *   OR Vb > 0.33 × √f'c × bw × d
-     *
-     * Diagonal bars: Asd = Vb / (2 × fy × sin θ)
-     * θ = arctan(hb / ln)
-     */
-    override fun designCouplingBeam(input: ShearWallInput): CouplingBeamResult? {
-        if (input.wallType != WallType.COUPLED) return null
-        if (input.couplingBeamLength <= 0 || input.couplingBeamHeight <= 0) return null
-
-        val fc = input.fcu * CUBE_TO_CYLINDER
-        val fy = input.fy
-        val Lb = input.couplingBeamClearSpan.let { if (it > 0) it else input.couplingBeamLength }
-        val hb = input.couplingBeamHeight
-        val bw = input.wallThickness
-
-        // Estimate coupling beam shear
-        val Vb = input.shearForce * 0.3
-        val Mb = input.bendingMoment * 0.15
-
-        // ACI 18.10.7.4: check if diagonal needed
-        val ratio = if (Mb > 0) Vb * Lb / (2.0 * Mb * 1e6) else 0.0
-        val vuCheck = 0.33 * sqrt(fc) * bw * (hb - 50.0) / 1000.0
-        val needsDiag = ratio > 0.5 || Vb > vuCheck
-
-        if (!needsDiag) {
-            return CouplingBeamResult(
-                diagonalBars = 0, diagonalBarDiameter = 0,
-                transverseBarsDiameter = 10, transverseBarsSpacing = 150,
-                isSafe = true, utilizationRatio = 0.5
-            )
-        }
-
-        // ── Diagonal reinforcement ──────────────────────────────────
-        val theta = atan(hb / Lb)
-        val sinT = sin(theta)
-        val AsdPerLeg = if (sinT > 0.1) Vb * 1000.0 / (2.0 * fy * sinT) else 0.0
-
-        var diagDia = 20.0
-        var diagCount = 4
-        for (dia in BAR_DIAMETERS) {
-            val area = PI * dia * dia / 4
-            val count = ceil(AsdPerLeg / area).toInt().coerceAtLeast(2)
-            if (count <= 8) { diagDia = dia; diagCount = count * 2; break }
-        }
-
-        // Transverse reinforcement
-        val transDia = max(10.0, diagDia / 3.0).coerceAtLeast(10.0)
-        val transSpacing = minOf(hb / 4.0, 6 * diagDia, 100.0).toInt().coerceAtLeast(50)
-
-        // Utilization
-        val provAs = diagCount / 2 * PI * diagDia * diagDia / 4
-        val capV = if (sinT > 0.1) 2.0 * provAs * fy * sinT / 1000.0 else 0.0
-        val utilRatio = if (capV > 0) Vb / capV else 2.0
-
-        return CouplingBeamResult(
-            diagonalBars = diagCount,
-            diagonalBarDiameter = diagDia.toInt(),
-            transverseBarsDiameter = transDia.toInt(),
-            transverseBarsSpacing = transSpacing,
-            isSafe = utilRatio <= 1.0,
-            utilizationRatio = utilRatio
-        )
     }
 
     // ══════════════════════════════════════════════════════════════════

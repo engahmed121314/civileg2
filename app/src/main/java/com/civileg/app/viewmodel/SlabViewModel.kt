@@ -209,7 +209,8 @@ class SlabViewModel @Inject constructor(
                 // The engine's warnings change how a reader uses this sheet, so they print here; the sheet is
                 // English-only, so it reads the English projection. With no pair list (a branch not migrated, or a
                 // design restored from before the field) exportWarnings prints what this line printed before.
-                ) + com.civileg.app.domain.calculations.exportWarnings(res.warnings, res.warningsEn)
+                ) + com.civileg.app.domain.calculations.exportWarnings(res.warnings, res.warningsEn) +
+                    listOfNotNull(res.assumedToppingMm?.let { com.civileg.app.domain.calculations.base.SlabAssumedTopping.en(it) })
             )
         }
         return com.civileg.app.utils.ElementDxfDrawings.slabSection(
@@ -316,6 +317,16 @@ class SlabViewModel @Inject constructor(
                 if (res.punchingStressAtDrop > 0.0) {
                     resultsMap["Punching Stress at Drop"] = "${String.format("%.2f", res.punchingStressAtDrop)} MPa"
                 }
+                // A refused case computed nothing: the 0.0 ratio is not a utilization, so the report states the
+                // engine's refusal sentence in that row instead of a percentage nobody measured.
+                res.refusalReason?.let { reason ->
+                    resultsMap.remove("Utilization")
+                    resultsMap["Not designed"] = reason
+                }
+                res.assumedToppingMm?.let { mm ->
+                    resultsMap["Topping (assumed, not entered)"] =
+                        String.format(java.util.Locale.US, "%.0f", mm) + " mm - an app assumption, not a code requirement"
+                }
                 val safetyChecks = res.safetyChecks.map { chk ->
                     GenericSafetyCheck(
                         name = chk.name,
@@ -364,7 +375,8 @@ class SlabViewModel @Inject constructor(
                     inputWarnings = inputWarnings,
                     // The engine's findings, in their English projection: the report is English-only and prints them
                     // in their own section, so a check that failed on the page is a line in the filed report too.
-                    designWarnings = com.civileg.app.domain.calculations.exportWarnings(res.warnings, res.warningsEn),
+                    designWarnings = com.civileg.app.domain.calculations.exportWarnings(res.warnings, res.warningsEn) +
+                        listOfNotNull(res.assumedToppingMm?.let { com.civileg.app.domain.calculations.base.SlabAssumedTopping.en(it) }),
                     drawingBitmap = drawingBitmap,
                     outputPath = file.absolutePath
                 ).pdfFile

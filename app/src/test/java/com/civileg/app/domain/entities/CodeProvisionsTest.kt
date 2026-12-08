@@ -10,8 +10,9 @@ import org.junit.Test
  * للكود يغيّر فعلياً المعاملات التي تقود الحسابات (معاملات التحميل، φ/γ، ρmin،
  * مقاومة القص، الأغطية) — لا مجرد نصوص العرض.
  *
- * الأرقام الذهبية مُتحقق منها بشكل مستقل (scripts/verify_p44_golden.py):
- * b=250mm، d=450mm، fcu=25، fy=400، Mu=150 kN·m.
+ * المدخلات الذهبية: b=250mm، d=450mm، fcu=25، fy=400، Mu=150 kN·m. توقعات هذا الملف إما قيمة البند المذكور
+ * في اختباره على هذه المدخلات، أو اتساق داخلي بين دالتين يذكر الاختبار نفسه أنه كذلك. لا سكربت تحقق خارجي
+ * في المستودع.
  */
 class CodeProvisionsTest {
 
@@ -95,7 +96,7 @@ class CodeProvisionsTest {
 
         // ECP: max(0.26·√25/400, 0.0013) = max(0.00325, 0.0013) = 0.00325
         assertEquals(0.00325, ecpRho, 1e-6)
-        // ACI: max(0.25·√20/400, 1.4/400) = max(0.002795, 0.0035) = 0.0035
+        // ACI: max(0.25·√25/400, 1.4/400) = max(0.003125, 0.0035) = 0.0035 — 1.4/fy governs
         assertEquals(0.0035, aciRho, 1e-6)
         assertEquals("SBC shares the ACI rho-min formula", aciRho, sbcRho, 1e-12)
         assertNotEquals("ECP and ACI rho-min must differ", ecpRho, aciRho, 1e-9)
@@ -110,8 +111,8 @@ class CodeProvisionsTest {
 
         // ECP: qcu = 0.24·√(25/1.5) = 0.9798 MPa → 110.2 kN
         assertEquals(110.23, ecpVc, 0.1)
-        // ACI: φ·0.17·√20·b·d = 64.15 kN
-        assertEquals(64.15, aciVc, 0.1)
+        // ACI: φ·0.17·√25·b·d = 0.75 × 0.17 × 5 × 250 × 450 / 1000 = 71.72 kN
+        assertEquals(71.72, aciVc, 0.1)
         assertTrue("ECP concrete shear ≠ ACI φVc", kotlin.math.abs(ecpVc - aciVc) > 1.0)
     }
 
@@ -130,10 +131,10 @@ class CodeProvisionsTest {
         assertEquals(1137.54, asEcp, 0.5)
         assertEquals("ECP K_bal (fy=400)", 0.175679, kbalEcp, 1e-4)
 
-        // ACI Whitney: ρ=0.009233 → As = 1038.8 mm²
+        // ACI Whitney with f'c = 25: m = 400/(0.85×25) = 18.824، ρ = 0.008992 → As = 1011.5 mm²
         assertTrue("ACI section must be singly-reinforced", okAci)
-        assertEquals(1038.77, asAci, 0.5)
-        assertEquals("ACI ρ_max = 0.75·ρbal (tension-controlled)", 0.016256, rhoMaxAci, 1e-4)
+        assertEquals(1011.53, asAci, 0.5)
+        assertEquals("ACI ρ_max = 0.75·ρbal (tension-controlled)", 0.020320, rhoMaxAci, 1e-4)
 
         // SBC يشارك ACI المنهجية → نفس As
         assertEquals("SBC shares the ACI Whitney approach", asAci, asSbc, 1e-9)

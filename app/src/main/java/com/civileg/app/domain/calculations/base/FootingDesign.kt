@@ -27,7 +27,14 @@ interface FootingDesign {
         loadCombination: LoadCombination,
         constraints: BoundaryConstraints = BoundaryConstraints(),
         /** Explicit unfactored (service) column load in kN. When null the legacy conversion axialLoad / combination factor is used. */
-        serviceAxialLoad: Double? = null
+        serviceAxialLoad: Double? = null,
+        /**
+         * Explicit unfactored (service) column moments about the two plan axes, kN.m, entered as a set with
+         * [serviceAxialLoad]. When any of the three is given all three are, and the engines use them as entered instead
+         * of dividing the factored pair; see [FootingServiceActions].
+         */
+        serviceMomentX: Double? = null,
+        serviceMomentY: Double? = null
     ): FootingDesignResult
 
     /**

@@ -15,7 +15,7 @@ import kotlin.math.sqrt
  *    qcu = 0.24·√(fcu/γc) وتسليح أدنى ρmin = max(0.26√fcu/fy, 0.0013).
  *  - ACI/SBC: طريقة معامل الاختزال φ (انحناء 0.9، ق) مع كتلة إجهاد
  *    Whitney، وتسليح أدنى max(0.25√f'c/fy, 1.4/fy)، ومقاومة قص خرسانية
- *    Vc = 0.17·√f'c·b·d (f'c = 0.8·fcu تحويل مكعب→أسطوانة).
+ *    Vc = 0.17·√f'c·b·d (f'c كما تُدخَل؛ لا تحويل داخلي).
  *  - SBC يشارك ACI المنهجية لكن بأغطية خرسانية أكبر (50mm خارجياً) لبيئة
  *    المملكة الحارة/المالحة — SBC 304 §20.5.1.
  *
@@ -111,14 +111,13 @@ object CodeProvisions {
      * التسليح الأدنى للكمرات (نسبة من b·d):
      *  - ECP 203 §4-2-2-1 (كما في ECPBeam المُدقّق): ρmin = max(0.26·√fcu/fy, 0.0013)
      *  - ACI 318 §9.6.1.2 / SBC 304 §9.6.1: ρmin = max(0.25·√f'c/fy, 1.4/fy)
-     * @param fcu مقاومة المكعب (MPa) — تُحوَّل داخلياً للأسطوانة في ACI/SBC
+     * @param fcu المقاومة كما تُدخَل: fcu (مكعب) في ECP، f'c (أسطوانة) في ACI/SBC — لا تحويل داخلي
      */
     fun beamRhoMin(code: DesignCode, fcu: Double, fy: Double): Double {
         return if (code == DesignCode.ECP) {
             max(0.26 * sqrt(fcu) / fy, 0.0013)
         } else {
-            val fc = 0.8 * fcu // مكعب → أسطوانة
-            max(0.25 * sqrt(fc) / fy, 1.4 / fy)
+            max(0.25 * sqrt(fcu) / fy, 1.4 / fy)
         }
     }
 
@@ -127,15 +126,14 @@ object CodeProvisions {
      *  - ECP 203 §4-3-1-2: qcu = 0.24·√(fcu/γc) — المعامل الجزئي مضمّن
      *  - ACI 318 §22.5.5.1 / SBC 304 §22.5: Vc = 0.17·√f'c·b·d — تُطبَّق خارجياً φ=0.75
      * الدالة تُرجع السعة الكلية (kN) الجاهزة للمقارنة مع Vu مباشرة:
-     * ECP: qcu·b·d (بدون φ إضافي) / ACI,SBC: φ·0.17·√(0.8fcu)·b·d
+     * ECP: qcu·b·d (بدون φ إضافي) / ACI,SBC: φ·0.17·√f'c·b·d
      */
     fun concreteShearCapacity(code: DesignCode, b: Double, d: Double, fcu: Double): Double {
         return if (code == DesignCode.ECP) {
             val qcu = 0.24 * sqrt(fcu / 1.5) // MPa — يشمل γc
             qcu * b * d / 1000.0             // kN
         } else {
-            val fcPrime = 0.8 * fcu          // أسطوانة
-            0.75 * 0.17 * sqrt(fcPrime) * b * d / 1000.0 // kN — φ·Vc
+            0.75 * 0.17 * sqrt(fcu) * b * d / 1000.0 // kN — φ·Vc
         }
     }
 
@@ -166,7 +164,7 @@ object CodeProvisions {
             }
         } else {
             // ── ACI 318 §22.2 / SBC 304 §22.2: Whitney مع φ ──
-            val fc = 0.8 * fcu
+            val fc = fcu
             val phi = 0.9
             val m = fy / (0.85 * fc)
             val Rn = Mu * 1e6 / (phi * b * d * d)
@@ -199,24 +197,9 @@ object CodeProvisions {
             val a = (fy / 1.15) * As / ((0.67 / 1.5) * fcu * b)
             (fy / 1.15) * As * (d - a / 2.0) / 1e6
         } else {
-            val fc = 0.8 * fcu
+            val fc = fcu
             val a = As * fy / (0.85 * fc * b)
             0.9 * As * fy * (d - a / 2.0) / 1e6
-        }
-    }
-
-    /**
-     * مساحة الكانات الدنيا لوحدة الطول (mm²/mm) للقص:
-     *  - ECP 203: Asv,min/s = 0.4·b/(2? ) — نستخدم قاعدة الكانات الدنيا العملية 0.4/(fy)·b
-     *  - ACI 318 §9.6.3.4 / SBC 304 §9.6.3: Av,min/s = max(0.062·√f'c, 0.35)·b/fy
-     * الدالة تُرجع (mm²/mm) قابلة للضرب في Spacing.
-     */
-    fun minShearReinforcementRatio(code: DesignCode, b: Double, fcu: Double, fy: Double): Double {
-        return if (code == DesignCode.ECP) {
-            0.4 * b / (1.7 * fy) // ≈ 0.4·b/fy بقسمة إضافية على 1.7 لمعامل γs — متحفظ
-        } else {
-            val fc = 0.8 * fcu
-            max(0.062 * sqrt(fc) * b / fy, 0.35 * b / fy)
         }
     }
 

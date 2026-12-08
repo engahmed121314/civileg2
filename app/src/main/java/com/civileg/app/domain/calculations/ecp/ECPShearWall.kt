@@ -34,7 +34,7 @@ import com.civileg.app.domain.entities.CheckDirection
 class ECPShearWall : ShearWallDesign {
 
     companion object {
-        // Material safety factors — ECP 203 §2-3-1
+        // Material safety factors — ECP 203 §3-2-1-2
         private const val GAMMA_C = 1.5        // concrete
         private const val GAMMA_S = 1.15       // steel
 
@@ -193,7 +193,8 @@ class ECPShearWall : ShearWallDesign {
                 ws.muProv, ws.qumax))
         }
         if (input.wallType == WallType.COUPLED) {
-            unassessed.add("Coupling beam (ECP 6-8-3-7): the beam shear demand is not computed for this page")
+            unassessed.add("Coupling beam (ECP 6-8-3-7): the beam shear demand is not computed for this page" +
+                (input.couplingBeamShear?.let { String.format("; a beam shear of %.1f kN was entered but is not used: the clause is not applied on this page", it) } ?: ""))
         }
         if (input.wallType != WallType.ORDINARY) {
             unassessed.add("Minimum flexural strength (6-8-3-4 c): the required strength is not computed on this page")
@@ -525,11 +526,13 @@ class ECPShearWall : ShearWallDesign {
         // Ties: 6-8-3-3-3 (d) is a pure referral. It states no tie spacing of its own: the concentrated
         // vertical bars are tied with ties meeting 6-8-2-3-2, and the whole spacing rule lives in that
         // clause, item (ي):
-        // s0 = min(bar-dia term, 24 x tie dia, half the smaller section dimension, 150 mm).
-        // The referred column rule gives the bar-dia term as 8 x the smallest bar dia, flat, with no
-        // grade condition. The 8 at 420 steel / 6 at 500 steel split is the beam clause's (6-8-2-3-1 e),
-        // not this one: the app applies it here as its own conservative choice, since a spacing tighter
-        // than the clause demands is always permitted. The 6 branch is the smaller, tighter spacing.
+        // s0 = min(bar-dia term, 24 x tie dia, half the smaller section dimension, 150 mm), the first tie
+        // at s0/2 from the beam face, and elsewhere not more than 2 s0 and 200 mm.
+        // The referred column rule gives the bar-dia term as 8 x the smallest column bar, flat, with no
+        // grade condition. The 8 at 420 steel / 6 at 500 steel split is printed in the beam clause of the
+        // same section, 6-8-2-3-1 (هـ), and again in the limited-ductility column clause 6-8-2-2-3 (أ).
+        // The app applies it here as its own conservative choice: a spacing tighter than the referred
+        // clause demands is always permitted, and the 6 branch is the smaller, tighter spacing.
         // The tie-diameter rule below is the app's: UNVERIFIED, listed in the patch notes.
         // The 24 x tie-diameter term is in the clause and is not applied because the tie diameter is not an
         // input: the value is an upper bound on s0.
@@ -551,12 +554,6 @@ class ECPShearWall : ShearWallDesign {
     // ══════════════════════════════════════════════════════════════════
     // 5. COUPLING BEAM DESIGN
     // ══════════════════════════════════════════════════════════════════
-
-    // Coupling beams (ECP 203-2025 6-8-7): no sourced rule is implemented, so the function
-    // returns null and the coupled-wall case is reported in the unassessed list. The former
-    // body (0.15 diagonal trigger, 30% shear redistribution, transverse spacing rule) was
-    // unsourced and is deleted rather than kept behind a null.
-    override fun designCouplingBeam(input: ShearWallInput): CouplingBeamResult? = null
 
     // ══════════════════════════════════════════════════════════════════
     // 6. SLENDERNESS CHECK — H/t ratio

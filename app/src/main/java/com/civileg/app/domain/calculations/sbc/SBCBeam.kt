@@ -180,8 +180,11 @@ class SBCBeam : BeamDesign {
             codeNotes.add("SBC 304 §9.6.1.2: التسليح الأدنى مطبق — ρ_min = max(0.25√f'c/fy, 1.4/fy)")
         }
 
-        // ── اختيار الأسياخ (مقاسات السوق السعودي) ──
-        val availableBars = listOf(12.0, 16.0, 19.0, 22.0, 25.0, 29.0, 32.0)
+        // ── اختيار الأسياخ ──
+        // Candidates are ES 262-2/2021 Table 2 (printed 8) diameters: 12, 16, 20, 25, 28, 32, plus 22, which
+        // clause 5 permits by agreement between producer and purchaser. 19 and 29 were ASTM No. 6 and No. 9
+        // carried over in millimetres; ES 262 prints neither and no Saudi producer rolls them.
+        val availableBars = listOf(12.0, 16.0, 20.0, 22.0, 25.0, 28.0, 32.0)
         // Bar choice and layout by width: SBC 304-CR 2018 25.2.1 and 25.2.2 via BeamBarLayout; d moves to the steel centroid.
         val BL = com.civileg.app.domain.calculations.beam.BeamBarLayout
         fun candidate(dia: Double) = BL.candidate(com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.SBC_ACI, width, dia, astRequired, effectiveDepth, getMinCover(), 10.0, designMoment) { d, ast ->

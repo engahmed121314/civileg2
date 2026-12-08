@@ -49,7 +49,6 @@ import com.civileg.app.ui.compose.components.drawings.ProfessionalFootingDrawing
 import com.civileg.app.ui.compose.components.drawings.ProfessionalCombinedFootingDrawing
 import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
 import com.civileg.app.viewmodel.ProjectViewModel
-import com.civileg.app.viewmodel.CombinedFootingViewModel
 import com.civileg.app.utils.LocaleHelper
 import com.civileg.app.utils.ComposeDrawingCaptureUtil
 import com.civileg.app.utils.captureToAndroidBitmap
@@ -121,6 +120,14 @@ fun FootingScreen(
     
     var axialLoad by remember { mutableStateOf("1200") }
     var axialServiceLoad by remember { mutableStateOf("") } // required project input, no assumed value
+    // The moment pair, entered twice on purpose and blank until he types it: the service pair is what sizes the plan and
+    // drives the bearing check, the factored pair is what the section is designed on. The four are validated as one
+    // group, because a service moment without its factored pair (or the reverse) is not a state the footing can be
+    // designed on. All four blank is the concentric footing the page designed before these fields existed.
+    var momentX by remember { mutableStateOf("") }
+    var momentY by remember { mutableStateOf("") }
+    var momentXService by remember { mutableStateOf("") }
+    var momentYService by remember { mutableStateOf("") }
     var soilCapacity by remember { mutableStateOf("150") }
     var colLength by remember { mutableStateOf("600") }
     var colWidth by remember { mutableStateOf("300") }
@@ -259,9 +266,22 @@ fun FootingScreen(
 
             if (selectedType != CalculatorEngine.FootingType.COMBINED) {
                 item {
-                    // Unfactored column load for plan size and bearing. Pu above is used for strength checks; neither is derived from the other.
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        ValidatedNumberField(form, "axialServiceLoad", axialServiceLoad, stringResource(R.string.footing_ps_label), { axialServiceLoad = it; touch("axialServiceLoad") }, Modifier.weight(1f))
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        // Unfactored column load for plan size and bearing. Pu above is used for strength checks; neither is derived from the other.
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            ValidatedNumberField(form, "axialServiceLoad", axialServiceLoad, stringResource(R.string.footing_ps_label), { axialServiceLoad = it; touch("axialServiceLoad") }, Modifier.weight(1f))
+                        }
+                        // The moment pair he has from his own analysis, in both states. Nothing infers a moment from the
+                        // footing or from the column, and no base is taken as fixed: these are the numbers the design
+                        // and the bearing check use, or the design is concentric.
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            ValidatedNumberField(form, "momentX", momentX, stringResource(R.string.footing_moment_mx_factored), { momentX = it; touch("momentX") }, Modifier.weight(1f))
+                            ValidatedNumberField(form, "momentY", momentY, stringResource(R.string.footing_moment_my_factored), { momentY = it; touch("momentY") }, Modifier.weight(1f))
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            ValidatedNumberField(form, "momentXService", momentXService, stringResource(R.string.footing_moment_mx_service), { momentXService = it; touch("momentXService") }, Modifier.weight(1f))
+                            ValidatedNumberField(form, "momentYService", momentYService, stringResource(R.string.footing_moment_my_service), { momentYService = it; touch("momentYService") }, Modifier.weight(1f))
+                        }
                     }
                 }
             }
@@ -355,6 +375,7 @@ fun FootingScreen(
                 val fieldItemIndex = mapOf(
                     "colLength" to 2, "colWidth" to 2, "fcu" to 3, "fy" to 3,
                     "axialLoad" to 4, "soilCapacity" to 4, "axialServiceLoad" to 5, "axialLoad2" to 5, "colDistance" to 5, "combinedThickness" to 5,
+                    "momentX" to 5, "momentY" to 5, "momentXService" to 5, "momentYService" to 5,
                     "maxLeft" to 5 + shift, "maxRight" to 5 + shift,
                     "barDiameter" to 6 + shift, "barSpacing" to 6 + shift,
                     "excavationDepth" to 8 + shift, "workingSpace" to 8 + shift, "blindingThickness" to 8 + shift,
@@ -369,6 +390,8 @@ fun FootingScreen(
                         val combined = selectedType == CalculatorEngine.FootingType.COMBINED
                         val groups = buildSet {
                             if (combined) add("combined") else add("single")
+                            // The four moment fields are one group: typing any of them makes the other three required.
+                            if (!combined && listOf(momentX, momentY, momentXService, momentYService).any { it.isNotBlank() }) add("moments")
                             if (limitLeftOn) add("left")
                             if (limitRightOn) add("right")
                             // Optional column fields are validated only when something is typed in them (isolated footing only).
@@ -391,6 +414,10 @@ fun FootingScreen(
                                 FieldSpec("axialLoad", axialLoad, FieldKind.POSITIVE),
                                 FieldSpec("soilCapacity", soilCapacity, FieldKind.POSITIVE),
                                 FieldSpec("axialServiceLoad", axialServiceLoad, FieldKind.POSITIVE, group = "single"),
+                                FieldSpec("momentX", momentX, FieldKind.NON_NEGATIVE, group = "moments"),
+                                FieldSpec("momentY", momentY, FieldKind.NON_NEGATIVE, group = "moments"),
+                                FieldSpec("momentXService", momentXService, FieldKind.NON_NEGATIVE, group = "moments"),
+                                FieldSpec("momentYService", momentYService, FieldKind.NON_NEGATIVE, group = "moments"),
                                 // Engine runs the combined design only when p2 > 0 and distance > 0.
                                 FieldSpec("axialLoad2", axialLoad2, FieldKind.POSITIVE, group = "combined"),
                                 FieldSpec("colDistance", colDistance, FieldKind.POSITIVE, group = "combined"),
@@ -423,6 +450,10 @@ fun FootingScreen(
                             type = selectedType,
                             p = checked.value("axialLoad"),
                             ps = if (combined) null else checked.value("axialServiceLoad"),
+                            mx = if (combined) null else checked.valueOrNull("momentX"),
+                            my = if (combined) null else checked.valueOrNull("momentY"),
+                            serviceMx = if (combined) null else checked.valueOrNull("momentXService"),
+                            serviceMy = if (combined) null else checked.valueOrNull("momentYService"),
                             fcu = checked.value("fcu"),
                             fy = checked.value("fy"),
                             soil = checked.value("soilCapacity"),

@@ -41,7 +41,6 @@ class SBCRetainingWall : RetainingWallDesign {
         private const val COVER_EARTH = 75.0       // mm — تلامس التربة
         private const val COVER_INTERIOR = 40.0    // mm — داخلية
         private const val COVER_EXTERIOR = 50.0    // mm — خارجية
-        private const val COVER_SEVERE = 65.0      // mm — شديد التآكل
         private const val COVER_COASTAL = 75.0     // mm — مناطق ساحلية
 
         // ── معاملات أمان الاستقرار ──
@@ -283,7 +282,7 @@ class SBCRetainingWall : RetainingWallDesign {
             "SBC 304 جدول 5.3.1 (ص 32): \u03B3D=${LF_DEAD}, \u03B3L=${LF_LIVE}, \u03B3Lat=${LF_LATERAL}",
             "f'c = 0.8\u00D7fcu = ${"%.0f".format(fc)} MPa",
             "Ka = ${"%.3f".format(Ka)} (Rankine)",
-            "Cover = ${COVER_EARTH}mm (تلامس التربة — SBC §4)",
+            "Cover = ${COVER_EARTH.toInt()}mm (تلامس التربة — SBC 304-CR-18 جدول 20.6.1.3.1)",
             "Min \u03C1 = ${MIN_STEEL_RATIO} (مناخ حار — متانة)",
             "FS_OT ≥ ${otLimit}, FS_Slide ≥ ${slideLimit} (${soilLabel}; geotechnical practice values, not code values)"
         )
@@ -299,8 +298,11 @@ class SBCRetainingWall : RetainingWallDesign {
             notes.add("SBC 304 §18: ضع في الاعتبار زيادة ضغط الأرض الزلزالي (0.5\u00D7Ka) في المناطق الزلزالية")
         }
 
-        // SBC 304 §4: اعتبارات البيئة المالحة
-        notes.add("بيئة مالحة: غطاء ${COVER_EXTERIOR}mm خارجي / ${COVER_COASTAL}mm ساحلي")
+        // Covers: the values the table prints are 75 mm cast against and permanently in contact with ground
+        // (20.6.1.3.1, and 20.6.1.3.4 for bundles) and 50 mm exposed to weather with bars Dia 18 to Dia 50.
+        // The increase to the coastal value is the app's own choice: 20.6.1.4.1 says the cover shall be
+        // increased in corrosive environments as deemed necessary and prints no number.
+        notes.add("الغطاء: ${COVER_EARTH.toInt()} مم للأسطح المصبوبة على التربة وملامستها الدائمة، و${COVER_EXTERIOR.toInt()} مم للسطح المكشوف بأسياخ 18 حتى 50 (SBC 304-CR-18 جدول 20.6.1.3.1). وزيادة التعرض الساحلي إلى ${COVER_COASTAL.toInt()} مم قرار من التطبيق وفق البند 20.6.1.4.1، الذي يطلب زيادة الغطاء عند الحاجة دون أن يطبع قيمة")
 
         return RetainingWallResult(
             isSafe = isSafe,

@@ -13,6 +13,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -128,6 +130,15 @@ fun DesignCodeSelectorRow(
 // ============================================================================
 
 /**
+ * The text the utilization gauge shows. A ratio is printed only when the engine assessed it; otherwise the gauge
+ * says the ratio was not computed, in the reader's language, and no number is shown.
+ */
+internal fun utilizationGaugeText(ratio: Double, ratioAssessed: Boolean, arabic: Boolean): String = when {
+    !ratioAssessed || !ratio.isFinite() -> if (arabic) "لم تُحسب النسبة" else "ratio not computed"
+    else -> "${(ratio * 100).toInt()}%"
+}
+
+/**
  * Professional circular progress indicator with utilization percentage
  * and color-coded status text.
  */
@@ -139,7 +150,9 @@ fun UtilizationGauge(
     strokeWidth: Int = 6,
     ratioAssessed: Boolean = false
 ) {
-    val ratioAvailable = ratio.isFinite()
+    // A ratio is only shown when the engine assessed it. A finite number is not enough: an unassessed result
+    // carries a stand-in 0.0, and printing "0%" for it reads as a measured utilization.
+    val ratioAvailable = ratio.isFinite() && ratioAssessed
     val color = DesignSystem.statusColor(ratio, ratioAssessed)
     val animatedRatio by animateFloatAsState(
         targetValue = if (ratioAvailable) ratio.coerceIn(0f, 1.2f) else 0f,
@@ -152,14 +165,18 @@ fun UtilizationGauge(
             progress = { animatedRatio },
             modifier = Modifier.size(size.dp),
             strokeWidth = strokeWidth.dp,
-            color = color,
+            color = if (ratioAvailable) color else MaterialTheme.colorScheme.surfaceVariant,
             trackColor = MaterialTheme.colorScheme.surfaceVariant
         )
+        // No number and no arc when the ratio was not assessed: the ring is a bare track and the text says so in
+        // the reader's language.
         AppText(
-            if (ratioAvailable) "${(ratio * 100).toInt()}%" else "--",
-            fontWeight = FontWeight.Bold,
-            fontSize = 12.sp,
-            color = color
+            utilizationGaugeText(ratio.toDouble(), ratioAvailable, com.civileg.app.utils.LocaleHelper.isArabic()),
+            fontWeight = if (ratioAvailable) FontWeight.Bold else FontWeight.Normal,
+            fontSize = if (ratioAvailable) 12.sp else 8.sp,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            maxLines = if (ratioAvailable) 1 else 2,
+            color = if (ratioAvailable) color else MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }
@@ -665,4 +682,24 @@ fun QuickActionsRow(
             }
         }
     }
+}
+
+/**
+ * A chip row that wraps instead of scrolling. A scrolling Row does not wrap, so on a narrow card the last chip sits
+ * past the visible edge with its label cut in the middle; FlowRow moves that chip to the next line instead, and a
+ * label wider than the row wraps inside its own chip. Same construct the column page uses.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun WrappingChipRow(
+    modifier: Modifier = Modifier,
+    horizontalArrangement: Arrangement.Horizontal = Arrangement.spacedBy(8.dp),
+    verticalArrangement: Arrangement.Vertical = Arrangement.spacedBy(4.dp),
+    content: @Composable () -> Unit
+) {
+    FlowRow(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = horizontalArrangement,
+        verticalArrangement = verticalArrangement
+    ) { content() }
 }

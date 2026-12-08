@@ -643,6 +643,7 @@
 
     <!-- Wind Load -->
     <string name="wind_wind_terrain">Wind &amp; Terrain</string>
+    <string name="wind_result_stale">Out of date: an input changed after this run. Press Calculate to update.</string>
     <string name="wind_speed">Basic Speed</string>
     <string name="wind_terrain_cat">Terrain Category</string>
     <string name="wind_shape">Building Shape</string>
@@ -872,6 +873,7 @@
     <string name="sw_cover">Cover (mm)</string>
     <string name="sw_coupling_section">Coupling Beam</string>
     <string name="sw_clear_span">Clear Span (mm)</string>
+    <string name="sw_coupling_shear">Coupling Beam Shear Vu (kN)</string>
     <string name="sw_design_button">Design Shear Wall</string>
     <string name="sw_flexural_design">Flexural Design</string>
     <string name="sw_shear_design">Shear Design</string>
@@ -1395,6 +1397,10 @@
     <string name="footing_fcu_label">Concrete fcu (MPa)</string>
     <string name="footing_fy_label">Steel fy (MPa)</string>
     <string name="footing_ps_label">Service Load Ps (kN, unfactored)</string>
+    <string name="footing_moment_mx_factored">Moment Mx (factored, kN.m)</string>
+    <string name="footing_moment_my_factored">Moment My (factored, kN.m)</string>
+    <string name="footing_moment_mx_service">Moment Mx (service, kN.m)</string>
+    <string name="footing_moment_my_service">Moment My (service, kN.m)</string>
     <string name="footing_pu1_label">Axial Load Pu1 (kN)</string>
     <string name="footing_soil_label">Soil Capacity (kN/m²)</string>
     <string name="footing_pu2_label">Axial Load Pu2 (kN)</string>
@@ -1528,14 +1534,16 @@
     <string name="slab_rib_width_mm">Rib Width (mm)</string>
     <string name="slab_rib_spacing_mm">Rib Spacing (mm)</string>
     <string name="slab_waffle_dims">Waffle Dimensions</string>
-    <string name="slab_waffle_spacing_x_mm">Spacing X (mm)</string>
-    <string name="slab_waffle_spacing_y_mm">Spacing Y (mm)</string>
+    <string name="slab_waffle_spacing_mm">Rib spacing, both directions (mm)</string>
+    <string name="slab_waffle_one_spacing_note">One rib spacing governs both directions on this page: the second direction\'s pitch is not entered, and the layout and the drawing use a single void size.</string>
     <string name="slab_design_now">Design Slab Now</string>
     <string name="slab_equations_title">Design Equations</string>
     <string name="slab_reinforcement_subtitle">Reinforcement Detail</string>
     <string name="slab_name_hint">Slab Name</string>
     <string name="slab_safe">Slab is Safe</string>
     <string name="slab_unsafe">Slab is Unsafe</string>
+    <string name="slab_not_designed">Not designed</string>
+    <string name="slab_assumed_topping">An app assumption, not a code requirement: the topping thickness is 50 mm on this page, not entered by the user.</string>
     <string name="slab_thickness_label2">Thickness (t) mm</string>
     <string name="slab_moment_mx">Moment Mx</string>
     <string name="slab_main_steel_lx">Main Steel Lx</string>
@@ -1550,6 +1558,7 @@
     <string name="stair_dead_load_kn_m2">Dead Load (kN/m²)</string>
     <string name="stair_live_load_kn_m2">Live Load (kN/m²)</string>
     <string name="stair_fcu_mpa">Concrete fcu (MPa)</string>
+    <string name="stair_fc_mpa">f\'c (MPa)</string>
     <string name="stair_fy_mpa">Steel fy (MPa)</string>
     <string name="stair_design_now">Design Stair Now</string>
     <string name="stair_results">Design Results</string>
@@ -1674,8 +1683,8 @@
     <string name="tank_err_max_10000">Max capacity 10,000</string>
     <string name="tank_err_min_height">Min height 1m</string>
     <string name="tank_err_max_height">Max height 20m</string>
-    <string name="tank_err_min_fcu">Min fcu 25 MPa</string>
-    <string name="tank_err_max_fcu">Max fcu 60 MPa</string>
+    <string name="tank_err_min_fcu">Min concrete strength 25 MPa</string>
+    <string name="tank_err_max_fcu">Max concrete strength 60 MPa</string>
     <string name="tank_err_min_fy">Min fy 240 MPa</string>
     <string name="tank_err_max_fy">Max fy 500 MPa</string>
     <string name="tank_type_section">Tank Configuration</string>
@@ -1741,7 +1750,6 @@
     <string name="wind_height">Building Height (m)</string>
     <string name="wind_width">Building Width (m)</string>
     <string name="wind_depth">Building Depth (m)</string>
-    <string name="wind_importance">Importance Factor (I)</string>
     <string name="wind_roof_type">Roof Type</string>
     <string name="wind_roof_slope">Roof Slope (°)</string>
     <string name="column_drawing_subtitle">Reinforcement Cross-Section</string>
@@ -1763,6 +1771,7 @@
     <string name="steel_effective_length">Effective Length</string>
     <string name="tank_default_name">Tank T1</string>
     <string name="tank_fcu_mpa">Concrete fcu (MPa)</string>
+    <string name="tank_fc_mpa">f\'c (MPa)</string>
     <string name="tank_fy_mpa">Steel fy (MPa)</string>
     <string name="tank_drawing_title">Tank Drawing</string>
     <string name="tank_drawing_subtitle">Cross Section Detail</string>
@@ -1845,7 +1854,7 @@
     <string name="frame_member_end_i">  I: N=%1$.1f kN, V=%2$.1f kN, M=%3$.1f kN.m</string>
     <string name="frame_member_end_j">  J: N=%1$.1f kN, V=%2$.1f kN, M=%3$.1f kN.m</string>
     <string name="frame_result_member_id">%1$s (#%2$d)</string>
-    <string name="frame_concrete_section_info">Section: %1$s×%2$s mm | f\'c=%3$s MPa</string>
+    <string name="frame_concrete_section_info">Section: %1$s×%2$s mm | f\'cu=%3$s MPa</string>
     <string name="frame_max_forces">Max M=%1$.1f kN.m | Max V=%2$.1f kN | N=%3$.1f kN</string>
     <string name="frame_reinforcement_required">As required: %.0f mm²</string>
     <string name="frame_reinforcement_bottom">Bottom: %1$dØ%2$d (As=%3$.0f mm²)</string>
@@ -2625,7 +2634,8 @@
     <string name="seismic_drift_above_reference">The estimate is above this reference. A full structural analysis is needed.</string>
     <string name="seismic_ecp_ct">Ct (structural system, ECP 201)</string>
     <string name="seismic_ecp_detailing_met">The frame meets the limited-ductility detailing of clause 6-8-2-2</string>
-    <string name="seismic_ecp_detailing_rule">When that detailing is not confirmed, R is taken as 85% of the value entered here and the spectrum and base shear are computed with it (clause 6-8-2-1), which allows the reduction only where the structure is analysed, designed and detailed to chapters 3, 4, 6 and 7.</string>
+    <string name="seismic_ecp_detailing_rule">When that detailing is not confirmed, R is taken as 85% of the value entered here and the spectrum and base shear are computed with it (clause 6-8-2-1), which allows the reduction only where the structure is analysed, designed and detailed to chapters 3, 4, 6 and 7. The R the clause reduces is the response modification factor for earthquake-resistant limited-ductility frames given in the Egyptian Code for Loads and Forces (ECP 201), so the 85% is faithful only where the R entered is that value; the page cannot check which frame was designed.</string>
+    <string name="seismic_ecp_r_meaning">R above means the response modification factor for earthquake-resistant limited-ductility frames from ECP 201, the value clause 6-8-2-1 reduces by 15%.</string>
     <string name="seismic_sbc_ss">Ss (g)</string>
     <string name="seismic_sbc_s1">S1 (g)</string>
     <string name="seismic_sbc_tl">TL (s)</string>
@@ -2660,12 +2670,18 @@
     <string name="column_moment_my">Moment My (kN.m)</string>
     <string name="column_applied_pu">Applied Pu</string>
     <string name="column_axial_capacity">Axial capacity</string>
+    <string name="column_steel_limit_label">Steel ratio limit</string>
+    <string name="column_steel_limit_note">Steel provided is %1$s of the gross area, above the %2$s limit of %3$s. The capacity above is computed for the steel shown, and the section fails the ratio check: increase the section.</string>
     <string name="column_slenderness">Slenderness</string>
     <string name="column_slender_tag">Slender</string>
     <string name="column_short_tag">Short</string>
     <string name="column_inclination_label">Inclination from vertical (deg)</string>
     <string name="column_horizontal_load_label">Horizontal force at the top (kN)</string>
     <string name="column_lean_label">Leans against the frame\'s horizontal direction</string>
+    <string name="column_footing_title">Footing at the base</string>
+    <string name="column_footing_length">Footing plan length (mm)</string>
+    <string name="column_footing_width">Footing plan width (mm)</string>
+    <string name="column_footing_thickness">Footing thickness (mm)</string>
     <string name="column_lean_sub">Off: the top moves in the horizontal direction. On: against it. It changes the sign of the shear from the vertical load.</string>
     <string name="column_assumptions_title">Inclined column assumptions</string>
     <string name="column_assumption_1">The code has no clause for an inclined column. Chapter 6 covers the vertical column (6-4-4, 6-4-5, 6-4-5-1) and never mentions an inclined axis. Everything below this line is a reading, not the code\'s text.</string>
@@ -3661,6 +3677,8 @@
     <string name="project_page_no_designs">No saved designs in this project yet</string>
     <string name="project_page_saved_designs">Saved designs</string>
     <string name="project_page_pages">Project pages</string>
+    <!-- Shared by every page that shows a result: the inputs on screen are not the ones the result was computed from. -->
+    <string name="result_stale_inputs_changed">Out of date: an input changed after this run. Press Calculate to update.</string>
     <string name="stored_result_note">This is the stored result, as saved. It is not recomputed.</string>
     <string name="stored_result_unreadable">The stored result could not be read.</string>
     <string name="project_page_status_safe">Checks passed</string>
@@ -3882,4 +3900,11 @@
     <string name="beam_stirrup_branches">%1$d branches</string>
     <string name="steel_anchor_bolt_dia">Bolt diameter (mm)</string>
     <string name="steel_anchor_hole_dia">Hole diameter (mm)</string>
+    <string name="note_col_aci_seismic_min_dim_below">⚠️ ACI 318M-14 18.7.2.1(a): the shortest cross-sectional dimension (%1$s mm) is below the 300 mm minimum for a column of a special moment frame</string>
+    <string name="note_col_aci_seismic_min_dim_ok">ACI 318M-14 18.7.2.1(a): the shortest cross-sectional dimension = %1$s mm, at or above the 300 mm minimum</string>
+    <string name="note_col_aci_seismic_ratio_below">⚠️ ACI 318M-14 18.7.2.1(b): the ratio of the shortest dimension to the perpendicular one (%1$s) is below 0.40</string>
+    <string name="note_col_aci_seismic_ratio_ok">ACI 318M-14 18.7.2.1(b): the ratio of the shortest dimension to the perpendicular one = %1$s, at or above 0.40</string>
+    <string name="note_col_ecp_buckling_braced">ECP 203-2025 Table 6-10-أ (braced): end case %1$s over case %2$s, H0/H = %3$s, H0 = %4$s mm</string>
+    <string name="note_col_ecp_buckling_unbraced">ECP 203-2025 Table 6-10-ب (unbraced): end case %1$s over case %2$s, H0/H = %3$s, H0 = %4$s mm</string>
+    <string name="note_col_aci_k">ACI 318M-14 6.6.4.4.3: k = %1$s, where 1.0 is permitted for a nonsway member and is the floor for a sway member; a value above 1.0 here comes from the end conditions entered, which the clause does not tabulate</string>
 </resources>

@@ -16,7 +16,8 @@ import kotlin.math.*
  *  - SBC 304 §4-2-6: Ties and confinement
  *
  * Key SBC differences from ACI 318:
- *  - Uses fcu directly (cube strength), not f'c = 0.8×fcu
+ *  - The entered strength is f'c, the cylinder strength: SBC 304 is cylinder based and gives no cube
+ *    conversion, and the page's field is labelled f'c cylinder
  *  - Material safety factors: γc = 1.5, γs = 1.15
  *  - Strength reduction: φ_flexure = 0.9, φ_shear = 0.75, φ_axial = 0.65
  *  - Load factors: 1.4DL + 1.6LL
@@ -31,7 +32,7 @@ import kotlin.math.*
  *  - Minimum ρv = 0.0025, ρh = 0.0025
  *  - Max spacing vertical: min(L/3, 3t, 450mm)
  *  - Max spacing horizontal: min(L/5, 3t, 450mm)
- *  - Coupling beam: diagonal reinforcement when V/(√fcu × bw × d) > 0.15
+ *  - Coupling beam: SBC 304 18.10.7 is not applied; the beam demand is not computed from the wall analysis
  */
 class SBCShearWall : ShearWallDesign {
 
@@ -143,7 +144,13 @@ class SBCShearWall : ShearWallDesign {
         val unassessed = mutableListOf<String>()
         sbcFlex.reason?.let { unassessed.add("Flexure and axial: $it") }
         unassessed.add("Slenderness: no SBC 304 slenderness limit is applied on this page")
-        if (input.wallType == WallType.COUPLED) unassessed.add("Coupling beam (SBC 304 18.10.7): the beam demand is not computed from the wall analysis")
+        if (input.wallType == WallType.COUPLED) {
+            val vb = input.couplingBeamShear
+            unassessed.add(
+                if (vb == null) "Coupling beam (SBC 304 18.10.7): no coupling beam shear was entered, so 18.10.7.1 to 18.10.7.4 are not checked"
+                else String.format("Coupling beam (SBC 304 18.10.7): beam shear entered (%.1f kN); the 18.10.7.1 to 18.10.7.4 checks are not applied on this page yet", vb)
+            )
+        }
         if (input.wallType != WallType.ORDINARY) {
             val sigma = if (input.flangeThickness > 0.0) Double.NaN
                 else input.axialLoad * 1000.0 / (bw * Lw) + 6.0 * input.bendingMoment * 1e6 / (bw * Lw * Lw)
@@ -451,9 +458,9 @@ class SBCShearWall : ShearWallDesign {
         val PuN = input.axialLoad * 1000.0
 
         // SBC 304 = ACI 318-14 format: no gamma_c/gamma_s. Concrete uses the Whitney block
-        // stress 0.85.f'c on cylinder f'c = 0.8.fcu (22.2.2.4); steel works at fy under phi
+        // stress 0.85 f'c on the entered f'c (22.2.2.4); steel works at fy under phi
         // (Table 21.2.1).
-        val fcDesign = 0.85 * 0.8 * fcu
+        val fcDesign = 0.85 * fcu
         val fsDesign = fy
         val Ag = Lw * bw
 
@@ -466,7 +473,7 @@ class SBCShearWall : ShearWallDesign {
             a = if (bw > 0 && fcDesign > 0) {
                 (AsTension * fsDesign + PuN) / (fcDesign * bw)
             } else a
-            val beta1 = calculateBeta1(0.8 * fcu)
+            val beta1 = calculateBeta1(fcu)
             a = (a / beta1).coerceAtMost(0.3 * d) * beta1
         }
 
@@ -545,9 +552,9 @@ class SBCShearWall : ShearWallDesign {
         val NuN = Nu * 1000.0
 
         // Nominal concrete shear — SBC 304 البندان 22.5.5.1 و22.5.6.1:
-        // Vc = 0.17×(1 + Nu/(14×Ag))×√f'c×bw×d للضغط المحوري، f'c = 0.8×fcu.
+        // Vc = 0.17×(1 + Nu/(14×Ag))×√f'c×bw×d للضغط المحوري، وf'c هي المقاومة المُدخلة (أسطوانية).
         // الصيغة السابقة 0.24×√(fcu + 0.1Nu/bd) ليست من الكود وتبالغ ~58%؛ وVcMax المحذوف كان سطراً ميتاً.
-        val fc = 0.8 * fcu
+        val fc = fcu
         val Ag = Lw * bw
         val axialBoost = if (NuN > 0.0 && Ag > 0.0) 1.0 + NuN / (14.0 * Ag) else 1.0
         val Vc = 0.17 * sqrt(fc) * axialBoost * bw * d / 1000.0  // kN (nominal)
@@ -662,8 +669,8 @@ class SBCShearWall : ShearWallDesign {
         // Longitudinal reinforcement in BE
         val beArea = beLength * bw
         val minLongitAs = 0.01 * beArea
-        // No gamma factors in SBC 304: block stress 0.85.f'c on f'c = 0.8.fcu, steel at fy.
-        val fcDesign = 0.85 * 0.8 * input.fcu
+        // No gamma factors in SBC 304: block stress 0.85 f'c on the entered f'c, steel at fy.
+        val fcDesign = 0.85 * input.fcu
         val fsDesign = input.fy
 
         val PuBe = input.axialLoad * 1000.0 * (beLength / Lw)
@@ -696,7 +703,7 @@ class SBCShearWall : ShearWallDesign {
         // rho_s = max(0.3.(Ag/Ach - 1), 0.09) . f'c/fyt. The previous 0.12.fcu/fy.(Ag/Ach - 1)
         // mixed the spiral coefficient with cube strength and no 0.09 floor.
         val requiredVolRatio = if (Ach > 0) {
-            maxOf(0.3 * (beArea / Ach - 1.0), 0.09) * (0.8 * input.fcu) / input.fy
+            maxOf(0.3 * (beArea / Ach - 1.0), 0.09) * input.fcu / input.fy
         } else 0.0
 
         val tieDia = max(8.0, beBarDia / 4.0).coerceAtLeast(10.0)
@@ -717,79 +724,6 @@ class SBCShearWall : ShearWallDesign {
             providedArea = provAsBe, requiredArea = reqAsBe,
             ratio = if (reqAsBe > 0) provAsBe / reqAsBe else 1.0
         ))
-    }
-
-    // ══════════════════════════════════════════════════════════════════
-    // 5. COUPLING BEAM DESIGN — SBC 304 §6-7
-    // ══════════════════════════════════════════════════════════════════
-
-    override fun designCouplingBeam(input: ShearWallInput): CouplingBeamResult? {
-        // ── InputGuard (ADR-010) — SBC 304 ──
-        InputGuard.notNull("input", input)
-        InputGuard.notNull("input.wallType", input.wallType)
-
-        if (input.wallType != WallType.COUPLED) return null
-        if (input.couplingBeamLength <= 0 || input.couplingBeamHeight <= 0) return null
-
-        val Lb = input.couplingBeamClearSpan.let { if (it > 0) it else input.couplingBeamLength }
-        val hb = input.couplingBeamHeight
-        val bw = input.wallThickness
-        val fcu = input.fcu
-        val fy = input.fy
-
-        // Coupling beam shear estimate
-        val Vb = if (input.shearForce > 0 && input.couplingBeamClearSpan > 0) {
-            input.shearForce * 0.3
-        } else if (input.bendingMoment > 0) {
-            input.bendingMoment * 1000.0 / (input.wallLength / 2.0) * 0.15 / 1000.0
-        } else {
-            input.shearForce * 0.3
-        }
-
-        // Check if diagonal reinforcement needed
-        val d = hb - 50.0
-        val vuRatio = if (bw > 0 && d > 0) {
-            Vb * 1000.0 / (sqrt(fcu) * bw * d)
-        } else 0.0
-
-        val needsDiagonal = vuRatio > 0.15 || input.wallType == WallType.COUPLED
-
-        if (!needsDiagonal) {
-            return CouplingBeamResult(0, 0, 10, 150, true, 0.5)
-        }
-
-        // Diagonal reinforcement design (SBC with φ = 0.9)
-        val theta = atan(hb / Lb)
-        val sinT = sin(theta)
-        val fsDesign = fy  // no gamma_s in SBC 304 (Table 21.2.1 phi factors only)
-        val AsdPerLeg = if (sinT > 0.1) {
-            Vb * 1000.0 / (2.0 * PHI_FLEXURE * fsDesign * sinT)
-        } else 0.0
-
-        var diagDia = 20.0
-        var diagCount = 4
-        for (dia in BAR_DIAMETERS) {
-            val barArea = PI * dia * dia / 4
-            val count = ceil(AsdPerLeg / barArea).toInt().coerceAtLeast(2)
-            if (count <= 8 && barArea >= AsdPerLeg / 4.0) {
-                diagDia = dia; diagCount = count * 2; break
-            }
-        }
-
-        // Transverse reinforcement around diagonal bars
-        val transDia = max(8.0, diagDia / 3.0).coerceAtLeast(10.0)
-        val transSpacing = minOf(hb / 4.0, 6 * diagDia, 100.0).toInt().coerceAtLeast(50)
-
-        // Utilization check
-        val providedAs = diagCount / 2 * PI * diagDia * diagDia / 4
-        val capacityV = 2.0 * PHI_FLEXURE * providedAs * fsDesign * sinT / 1000.0
-        val utilRatio = if (capacityV > 0) Vb / capacityV else 2.0
-
-        return CouplingBeamResult(
-            diagonalBars = diagCount, diagonalBarDiameter = diagDia.toInt(),
-            transverseBarsDiameter = transDia.toInt(), transverseBarsSpacing = transSpacing,
-            isSafe = utilRatio <= 1.0, utilizationRatio = utilRatio
-        )
     }
 
     // ══════════════════════════════════════════════════════════════════
@@ -822,10 +756,10 @@ class SBCShearWall : ShearWallDesign {
         val d = 0.8 * Lw
         val MuNmm = Mu * 1e6
         val PuN = Pu * 1000.0
-        // Block stress 0.85.f'c on f'c = 0.8.fcu; steel at fy (no gamma factors in SBC 304).
-        val fcDesign = 0.85 * 0.8 * fcu
+        // Block stress 0.85 f'c on the entered f'c; steel at fy (no gamma factors in SBC 304).
+        val fcDesign = 0.85 * fcu
         val fsDesign = fy
-        val beta1 = calculateBeta1(0.8 * fcu)
+        val beta1 = calculateBeta1(fcu)
 
         var c = 50.0
         for (i in 1..60) {

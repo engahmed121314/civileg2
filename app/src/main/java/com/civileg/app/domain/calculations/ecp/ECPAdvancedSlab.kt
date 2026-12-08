@@ -458,8 +458,11 @@ class ECPAdvancedSlab {
         val Vu = qu * netArea                               // kN
         val shearStress = (Vu * 1000.0) / (criticalPerimeter * d)  // N/mm² = MPa
 
-        // قدرة قص الاختراق: qp = 0.316 × √(fcu/γc) (ECP 203 البند 4-3-2)
-        val capacity = 0.316 * sqrt(fcu / 1.5)  // MPa
+        // قدرة قص الاختراق: أقل القيم من المعادلة 4-46 (أ) و(ب) و(ج) وبحد أقصى 1.70 ن/مم2.
+        // العمود مربع على هذه الصفحة فالجانبان متساويان، والوضع داخلي لأن موضع العمود ليس مُدخلاً.
+        val capacity = ECP2025ConcreteShear.punchingQcup(
+            fcu = fcu, d = d, b0 = criticalPerimeter, sideA = columnSideMm, sideB = columnSideMm
+        )  // MPa
         val isSafe = shearStress <= capacity
 
         return PunchingShearCheckResult(
@@ -586,8 +589,9 @@ class ECPAdvancedSlab {
         } else 200.0
         val astProvided = barArea * 1000.0 / barSpacing
 
-        // فحص القص - ECP 203 البند 4-3-1-2
-        val qcu = 0.24 * sqrt(fcu / 1.5)
+        // Shear check, ECP 203-2025 4-2-2-1-3 (a), Eq [4-29]: concrete alone resists shear,
+        // qcu = 0.16 sqrt(fcu/gamma-c), the value before the concrete cracks in shear.
+        val qcu = ECP2025ConcreteShear.oneWayQcu(fcu)
         val shearCapacity = qcu * b * effectiveDepth / 1000.0  // kN/m
         val Vu = loadPerMeter * span_m / 2.0
 
@@ -642,8 +646,8 @@ class ECPAdvancedSlab {
         }
         val d = thickness - 20.0 - 6.0  // effective depth (cover 20mm + bar/2)
         val Vu = totalLoad * span / 2.0  // kN/m (القوة القصية التصميمية)
-        // ECP 203 البند 4-3-1-2: qcu = 0.24 × √(fcu/γc) MPa
-        val qcu = 0.24 * sqrt(fcu / 1.5)
+        // ECP 203-2025 4-2-2-1-3 (a), Eq [4-29]: qcu = 0.16 sqrt(fcu/gamma-c) MPa
+        val qcu = ECP2025ConcreteShear.oneWayQcu(fcu)
         val capacity = qcu * 1000.0 * d / 1000.0  // kN/m
         return ShearCheckResult(
             appliedShear = Vu,

@@ -7,6 +7,8 @@ import com.civileg.app.domain.calculations.utils.CalculatorEngine.StirrupReinfor
 import com.civileg.app.domain.entities.DesignCode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -72,5 +74,38 @@ class ColumnOutputModelTest {
         val text = ColumnOutputModel.from(result()).bbsStatusText
         assertFalse(text.contains("PRELIMINARY"))
         assertTrue(text.contains("52.3 kg"))
+    }
+
+    @Test fun steelAboveTheLimitCarriesTheRowsOwnNumbers() {
+        // 4.90 % against the 4 % the row applies. The note must carry the ROW's numbers, so that a change in the row
+        // moves the note with it: no second calculation of the percentage or of the limit anywhere.
+        val checks = listOf(DesignSafetyCheck("Reinforcement Ratio", 4.90, 4.0, "%", false))
+        val limit = ColumnOutputModel.from(result(checks, isSafe = false)).reinforcementLimit
+        assertNotNull(limit)
+        assertEquals(4.90, limit!!.percent, 0.0)
+        assertEquals(4.0, limit.limitPercent, 0.0)
+        assertEquals("ECP 203-2025 6-4-7", limit.clause)
+    }
+
+    @Test fun steelInsideTheLimitCarriesNoNote() {
+        val checks = listOf(DesignSafetyCheck("Reinforcement Ratio", 2.10, 4.0, "%", true))
+        assertNull(ColumnOutputModel.from(result(checks)).reinforcementLimit)
+    }
+
+    @Test fun anUnassessedRatioRowCarriesNoNote() {
+        val checks = listOf(DesignSafetyCheck("Reinforcement Ratio", 0.0, 4.0, "%", false, notAssessed = true))
+        assertNull(ColumnOutputModel.from(result(checks)).reinforcementLimit)
+    }
+
+    @Test fun theClauseFollowsTheCodeTheRowWasFormedFrom() {
+        val checks = listOf(DesignSafetyCheck("Reinforcement Ratio", 9.0, 8.0, "%", false))
+        assertEquals(
+            "ACI 318 10.6.1.1",
+            ColumnOutputModel.from(result(checks, isSafe = false, code = DesignCode.ACI)).reinforcementLimit!!.clause
+        )
+        assertEquals(
+            "SBC 304-CR-18 18.7.4.1",
+            ColumnOutputModel.from(result(checks, isSafe = false, code = DesignCode.SBC)).reinforcementLimit!!.clause
+        )
     }
 }

@@ -640,6 +640,7 @@
 
     <!-- Wind Load -->
     <string name="wind_wind_terrain">الرياح والتربة</string>
+    <string name="wind_result_stale">قديمة: تغيّر أحد المدخلات بعد هذا التشغيل. اضغط احسب للتحديث.</string>
     <string name="wind_speed">السرعة الأساسية</string>
     <string name="wind_terrain_cat">فئة المنطقة</string>
     <string name="wind_shape">شكل المنشأ</string>
@@ -1390,6 +1391,10 @@
     <string name="footing_fcu_label">مقاومة الخرسانة fcu (MPa)</string>
     <string name="footing_fy_label">مقاومة الحديد fy (MPa)</string>
     <string name="footing_ps_label">حمل الخدمة Ps (kN، غير مضروب)</string>
+    <string name="footing_moment_mx_factored">العزم Mx (مضروب، kN.m)</string>
+    <string name="footing_moment_my_factored">العزم My (مضروب، kN.m)</string>
+    <string name="footing_moment_mx_service">العزم Mx (خدمة، kN.m)</string>
+    <string name="footing_moment_my_service">العزم My (خدمة، kN.m)</string>
     <string name="footing_pu1_label">حمل محوري Pu1 (kN)</string>
     <string name="footing_soil_label">قدرة التربة (kN/m²)</string>
     <string name="footing_pu2_label">حمل محوري Pu2 (kN)</string>
@@ -1530,14 +1535,16 @@
     <string name="slab_rib_width_mm">عرض العصب (مم)</string>
     <string name="slab_rib_spacing_mm">مسافة الأعصاب (مم)</string>
     <string name="slab_waffle_dims">أبعاد الوافل</string>
-    <string name="slab_waffle_spacing_x_mm">المسافة X (مم)</string>
-    <string name="slab_waffle_spacing_y_mm">المسافة Y (مم)</string>
+    <string name="slab_waffle_spacing_mm">المسافة بين الأعصاب في الاتجاهين (مم)</string>
+    <string name="slab_waffle_one_spacing_note">مسافة واحدة بين الأعصاب تحكم الاتجاهين في هذه الصفحة: مسافة الاتجاه الثاني غير مُدخلة، والتخطيط والرسم يستخدمان مقاس فراغ واحدًا.</string>
     <string name="slab_design_now">تصميم البلاطة الآن</string>
     <string name="slab_equations_title">معادلات التصميم</string>
     <string name="slab_reinforcement_subtitle">تفاصيل التسليح</string>
     <string name="slab_name_hint">اسم البلاطة</string>
     <string name="slab_safe">البلاطة آمنة</string>
     <string name="slab_unsafe">البلاطة غير آمنة</string>
+    <string name="slab_not_designed">غير مصمّمة</string>
+    <string name="slab_assumed_topping">افتراض تطبيقي وليس اشتراطاً من الكود: سماكة الطبانة 50 مم في هذه الصفحة ولم يدخلها المستخدم.</string>
     <string name="slab_thickness_label2">السمك (t) مم</string>
     <string name="slab_moment_mx">عزم Mx</string>
     <string name="slab_main_steel_lx">الحديد الرئيسي Lx</string>
@@ -1552,6 +1559,7 @@
     <string name="stair_dead_load_kn_m2">الحمل الميت (kN/m²)</string>
     <string name="stair_live_load_kn_m2">الحمل الحي (kN/m²)</string>
     <string name="stair_fcu_mpa">مقاومة الخرسانة fcu (MPa)</string>
+    <string name="stair_fc_mpa">f\'c (ميجاباسكال)</string>
     <string name="stair_fy_mpa">مقاومة الحديد fy (MPa)</string>
     <string name="stair_design_now">تصميم السلم الآن</string>
     <string name="stair_results">نتائج التصميم</string>
@@ -1676,8 +1684,8 @@
     <string name="tank_err_max_10000">أقصى سعة 10,000</string>
     <string name="tank_err_min_height">أقل ارتفاع 1م</string>
     <string name="tank_err_max_height">أقصى ارتفاع 20م</string>
-    <string name="tank_err_min_fcu">أقل fcu 25 MPa</string>
-    <string name="tank_err_max_fcu">أقصى fcu 60 MPa</string>
+    <string name="tank_err_min_fcu">أقل مقاومة خرسانة 25 MPa</string>
+    <string name="tank_err_max_fcu">أقصى مقاومة خرسانة 60 MPa</string>
     <string name="tank_err_min_fy">أقل fy 240 MPa</string>
     <string name="tank_err_max_fy">أقصى fy 500 MPa</string>
     <string name="tank_type_section">تكوين الخزان</string>
@@ -1743,7 +1751,6 @@
     <string name="wind_height">ارتفاع المبنى (م)</string>
     <string name="wind_width">عرض المبنى (م)</string>
     <string name="wind_depth">عمق المبنى (م)</string>
-    <string name="wind_importance">معامل الأهمية (I)</string>
     <string name="wind_roof_type">نوع السقف</string>
     <string name="wind_roof_slope">ميل السقف (°)</string>
     <string name="column_drawing_subtitle">قطاع عرضي للتسليح</string>
@@ -1765,6 +1772,7 @@
     <string name="steel_effective_length">الطول الفعال</string>
     <string name="tank_default_name">خزان T1</string>
     <string name="tank_fcu_mpa">مقاومة الخرسانة fcu (MPa)</string>
+    <string name="tank_fc_mpa">f\'c (ميجاباسكال)</string>
     <string name="tank_fy_mpa">مقاومة الحديد fy (MPa)</string>
     <string name="tank_drawing_title">رسم الخزان</string>
     <string name="tank_drawing_subtitle">تفاصيل القطاع العرضي</string>
@@ -2095,7 +2103,7 @@
     <string name="frame_member_number">رقم العنصر</string>
     <string name="frame_load_type_label">نوع الحمل:</string>
     <string name="frame_result_member_id">%1$s (#%2$d)</string>
-    <string name="frame_concrete_section_info">القطاع: %1$s×%2$s مم | f\'c=%3$s MPa</string>
+    <string name="frame_concrete_section_info">القطاع: %1$s×%2$s مم | f\'cu=%3$s MPa</string>
     <string name="frame_max_forces">أقصى M=%1$.1f kN.m | أقصى V=%2$.1f kN | N=%3$.1f kN</string>
     <string name="frame_reinforcement_required">حديد التسليح المطلوب As: %.0f مم²</string>
     <string name="frame_reinforcement_bottom">سفلي: %1$dØ%2$d (As=%3$.0f مم²)</string>
@@ -2628,7 +2636,8 @@
     <string name="seismic_drift_above_reference">التقدير أعلى من هذا الحد المرجعي. يلزم تحليل إنشائي كامل.</string>
     <string name="seismic_ecp_ct">Ct (النظام الإنشائي، ECP 201)</string>
     <string name="seismic_ecp_detailing_met">الإطار يستوفي اشتراطات المطاولة المحدودة بالبند 6-8-2-2</string>
-    <string name="seismic_ecp_detailing_rule">عند عدم تأكيد هذه الاشتراطات يُؤخذ معامل تعديل الاستجابة R بنسبة 85% من القيمة المدخلة، ويُحسب به الطيف والقص القاعدي (البند 6-8-2-1)، ويشترط هذا البند أن يكون المنشأ محللاً ومصمماً ومفصلاً وفق الأبواب الثالث والرابع والسادس والسابع.</string>
+    <string name="seismic_ecp_detailing_rule">عند عدم تأكيد هذه الاشتراطات يُؤخذ معامل تعديل الاستجابة R بنسبة 85% من القيمة المدخلة، ويُحسب به الطيف والقص القاعدي (البند 6-8-2-1)، ويشترط هذا البند أن يكون المنشأ محللاً ومصمماً ومفصلاً وفق الأبواب الثالث والرابع والسادس والسابع. ومعامل التصرف R الذي يخفضه البند هو معامل تصرف الإطارات المقاومة للزلازل ذات المطاولة المحدودة الوارد في الكود المصري للأحمال ECP 201، ولذلك لا يكون التخفيض صحيحاً إلا إذا كانت القيمة المدخلة هي هذه القيمة، والصفحة لا تستطيع التحقق من النظام المنفذ.</string>
+    <string name="seismic_ecp_r_meaning">معامل تعديل الاستجابة R أعلاه هو معامل تصرف الإطارات المقاومة للزلازل ذات المطاولة المحدودة من الكود المصري للأحمال ECP 201، وهو القيمة التي يخفضها البند 6-8-2-1 بنسبة 15%.</string>
     <string name="seismic_sbc_ss">Ss (g)</string>
     <string name="seismic_sbc_s1">S1 (g)</string>
     <string name="seismic_sbc_tl">TL (ث)</string>
@@ -2663,12 +2672,18 @@
     <string name="column_moment_my">العزم My (kN.m)</string>
     <string name="column_applied_pu">الحمل المحوري المطبق Pu</string>
     <string name="column_axial_capacity">قدرة التحمل المحورية</string>
+    <string name="column_steel_limit_label">حد نسبة التسليح</string>
+    <string name="column_steel_limit_note">التسليح المقدم %1$s من مساحة المقطع، أعلى من الحد %2$s في %3$s. السعة أعلاه محسوبة للحديد المعروض، والمقطع غير محقق في نسبة التسليح: زِد المقطع.</string>
     <string name="column_slenderness">النحافة</string>
     <string name="column_slender_tag">نحيف</string>
     <string name="column_short_tag">قصير</string>
     <string name="column_inclination_label">الميل عن الرأسي (درجة)</string>
     <string name="column_horizontal_load_label">قوة أفقية عند القمة (kN)</string>
     <string name="column_lean_label">الميل عكس الاتجاه الأفقي للإطار</string>
+    <string name="column_footing_title">القاعدة عند أسفل العمود</string>
+    <string name="column_footing_length">طول القاعدة في المسقط (مم)</string>
+    <string name="column_footing_width">عرض القاعدة في المسقط (مم)</string>
+    <string name="column_footing_thickness">سماكة القاعدة (مم)</string>
     <string name="column_lean_sub">مغلق: القمة تتحرك في الاتجاه الأفقي. مفتوح: عكسه. يغيّر إشارة القص الناتج عن الحمل الرأسي.</string>
     <string name="column_assumptions_title">افتراضات العمود المائل</string>
     <string name="column_assumption_1">لا يوجد في الكود بند للعمود المائل. الفصل 6 يعالج العمود الرأسي (6-4-4، 6-4-5، 6-4-5-1) ولا يذكر محورًا مائلًا. وكل ما يلي هذا السطر قراءة تفسيرية وليس نص الكود.</string>
@@ -3668,6 +3683,7 @@
     <string name="project_page_no_designs">لا توجد تصاميم محفوظة في هذا المشروع بعد</string>
     <string name="project_page_saved_designs">التصاميم المحفوظة</string>
     <string name="project_page_pages">صفحات المشروع</string>
+    <string name="result_stale_inputs_changed">قديمة: تغيّر أحد المدخلات بعد هذا التشغيل. اضغط احسب للتحديث.</string>
     <string name="stored_result_note">هذه النتيجة المحفوظة كما تم حفظها. لم يتم إعادة حسابها.</string>
     <string name="stored_result_unreadable">تعذّرت قراءة النتيجة المحفوظة.</string>
     <string name="project_page_status_safe">اجتاز الفحوصات</string>
@@ -3889,4 +3905,11 @@
     <string name="beam_stirrup_branches">%1$d فرع</string>
     <string name="steel_anchor_bolt_dia">قطر البرغي (mm)</string>
     <string name="steel_anchor_hole_dia">قطر الخرم (mm)</string>
+    <string name="note_col_aci_seismic_min_dim_below">⚠️ ACI 318M-14 18.7.2.1(a): البُعد الأقل للمقطع (%1$s مم) أقل من الحد الأدنى 300 مم لعمود في إطار عزوم خاص</string>
+    <string name="note_col_aci_seismic_min_dim_ok">ACI 318M-14 18.7.2.1(a): البُعد الأقل للمقطع = %1$s مم، وليس أقل من 300 مم</string>
+    <string name="note_col_aci_seismic_ratio_below">⚠️ ACI 318M-14 18.7.2.1(b): نسبة البُعد الأقل إلى البُعد العمودي (%1$s) أقل من 0.40</string>
+    <string name="note_col_aci_seismic_ratio_ok">ACI 318M-14 18.7.2.1(b): نسبة البُعد الأقل إلى البُعد العمودي = %1$s، وليست أقل من 0.40</string>
+    <string name="note_col_ecp_buckling_braced">ECP 203-2025 جدول 6-10-أ (مقيد جانبياً): حالة الطرف %1$s مع الطرف %2$s، H0/H = %3$s، H0 = %4$s مم</string>
+    <string name="note_col_ecp_buckling_unbraced">ECP 203-2025 جدول 6-10-ب (غير مقيد): حالة الطرف %1$s مع الطرف %2$s، H0/H = %3$s، H0 = %4$s مم</string>
+    <string name="note_col_aci_k">ACI 318M-14 6.6.4.4.3: k = %1$s، ويجوز أخذ 1.0 للعمود غير المعرض للانحراف الجانبي وهي الحد الأدنى للعمود المعرض له؛ وأي قيمة أعلى من 1.0 هنا ناتجة عن ظروف النهايات المُدخلة، والبند لا يجدولها</string>
 </resources>

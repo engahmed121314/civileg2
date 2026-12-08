@@ -30,6 +30,7 @@ fun beamDrawingSummary(result: CalculatorEngine.BeamResult): DrawingResultSummar
         utilizationRatio = result.utilizationRatio,
         concreteVolume = result.concreteVolume,
         steelWeight = result.steelWeight,
+        steelBasis = SteelBasis.TAKE_OFF,
         safetyChecks = result.safetyChecks.asDrawingChecks(),
         codeNotes = result.codeNotes + result.warnings,
         designCodeLabel = result.shearCodeReview?.basis ?: "Unverified edition"
@@ -42,9 +43,10 @@ fun columnDrawingSummary(result: CalculatorEngine.ColumnResult): DrawingResultSu
         utilizationRatio = result.utilizationRatio,
         concreteVolume = result.concreteVolume,
         steelWeight = result.steelWeight,
+        steelBasis = SteelBasis.TAKE_OFF,
         safetyChecks = result.safetyChecks.asDrawingChecks(),
         codeNotes = (if (!result.axialAssessed)
-            listOf("AXIAL CAPACITY: e = ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityMm)} mm > max(0.05t, 20 mm) = ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityLimitMm)} mm, outside the ECP 203 4-2-1-3, Eq 4-12-a domain - no axial capacity is derived / اللامركزية = ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityMm)} مم > الحد ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityLimitMm)} مم: خارج نطاق المعادلة 4-12-أ، لا تُشتق قدرة محورية")
+            listOf("AXIAL CAPACITY: e = ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityMm)} mm > max(0.05t, 20 mm) = ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityLimitMm)} mm, outside the ECP 203-2025 4-2-1-3, Eq 4-12-a domain - no axial capacity is derived / اللامركزية = ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityMm)} مم > الحد ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityLimitMm)} مم: خارج نطاق المعادلة 4-12-أ، لا تُشتق قدرة محورية")
             else emptyList()) + (if (result.isSafe && !result.assessmentComplete)
             listOf("PRELIMINARY - NOT FULLY CHECKED / نتيجة أولية لم يكتمل التحقق منها: the moment capacity is not confirmed for this column, and the moment capacity basis note gives the reason / لم تُعتمد قدرة العزم لهذا العمود، وملاحظة أساس حساب العزم تذكر السبب")
             else emptyList()) + result.codeNotes,
@@ -62,8 +64,9 @@ fun footingDrawingSummary(result: CalculatorEngine.FootingResult): DrawingResult
         utilizationRatio = result.utilizationRatio,
         concreteVolume = result.concreteVolume,
         steelWeight = result.steelWeight,
+        steelBasis = SteelBasis.TAKE_OFF,
         safetyChecks = result.safetyChecks.asDrawingChecks(),
-        designCodeLabel = foundationCodeLabel(result.code),
+        designCodeLabel = ecp2025Label(result.code),
         // The listed footing checks do not make a full assessment (service-load basis, punching demand model, minimum spacing and the
         // BBS/BOQ scope are unverified), so a passing result reads UNVERIFIED on the drawing, as in the PDF. A failed check is carried separately and reads UNSAFE.
         codeAcceptanceComplete = false,
@@ -76,6 +79,7 @@ fun slabDrawingSummary(result: CalculatorEngine.SlabResult): DrawingResultSummar
         utilizationRatio = result.utilizationRatio,
         concreteVolume = result.concreteVolume,
         steelWeight = result.steelWeight,
+        steelBasis = SteelBasis.TAKE_OFF,
         safetyChecks = result.safetyChecks.asDrawingChecks(),
         designCodeLabel = result.code.version,
         // A pass with checks that the notes mark unverified or not assessed reads UNVERIFIED, as on the footing drawing.
@@ -93,6 +97,7 @@ fun flatSlabDrawingSummary(
         utilizationRatio = result.utilizationRatio,
         concreteVolume = result.concreteVolumePerPanel,
         steelWeight = result.steelWeightPerPanel,
+        steelBasis = SteelBasis.PER_PANEL,
         safetyChecks = result.safetyChecks.map {
             GenericSafetyCheck(
                 name = it.name,
@@ -109,7 +114,7 @@ fun flatSlabDrawingSummary(
         codeAcceptanceComplete = result.notAssessedReason == null && result.codeNotes.none { it.contains("NOT ASSESSED", ignoreCase = true) },
         punchingShearRatio = if (result.punchingShearVc > 0.0) result.punchingShearVu / result.punchingShearVc else 0.0,
         deflectionRatio = if (result.allowableDeflection > 0.0) result.deflection / result.allowableDeflection else 0.0,
-        designCodeLabel = if (designCode == com.civileg.app.domain.entities.DesignCode.ECP) foundationCodeTitle(designCode) else designCode.version
+        designCodeLabel = sheetCodeLabel(designCode)
     )
 
 fun stairDrawingSummary(result: CalculatorEngine.StairResult): DrawingResultSummary =
@@ -121,6 +126,7 @@ fun stairDrawingSummary(result: CalculatorEngine.StairResult): DrawingResultSumm
         utilizationText = stairFlexureStripText(result.flexureRatio, result.flexureRatioBasis),
         concreteVolume = result.concreteVolume,
         steelWeight = result.steelWeight,
+        steelBasis = SteelBasis.TAKE_OFF,
         safetyChecks = result.safetyChecks.asDrawingChecks(),
         designCodeLabel = result.code.version
     )
@@ -139,6 +145,7 @@ fun tankDrawingSummary(result: CalculatorEngine.TankResult): DrawingResultSummar
         utilizationRatio = result.utilizationRatio,
         concreteVolume = result.concreteVolume,
         steelWeight = result.steelWeight,
+        steelBasis = SteelBasis.RATIO_NOT_DESIGNED,
         safetyChecks = result.safetyChecks.asDrawingChecks(),
         codeNotes = listOf("Steel weight is an indicative ratio x concrete volume, not designed bars; cost unavailable"),
         designCodeLabel = result.code.version
@@ -150,6 +157,7 @@ fun retainingWallDrawingSummary(result: CalculatorEngine.RetainingWallResult): D
         utilizationRatio = result.utilizationRatio,
         concreteVolume = result.concreteVolume,
         steelWeight = result.steelWeight,
+        steelBasis = if (result.steelIsDesigned) SteelBasis.STEM_BARS_PER_M else SteelBasis.RATIO_NOT_DESIGNED,
         safetyChecks = result.safetyChecks.asDrawingChecks(),
         codeNotes = listOf(if (result.steelIsDesigned) "Steel weight sums the designed stem main bars, per m run; the bar schedule totals the whole wall." else "Steel weight is an indicative ratio x concrete volume, not designed bars."),
         designCodeLabel = result.code.version
@@ -161,8 +169,9 @@ fun strapFootingDrawingSummary(result: CalculatorEngine.StrapFootingResult): Dra
         utilizationRatio = result.utilizationRatio,
         concreteVolume = result.concreteVolume,
         steelWeight = result.steelWeight,
+        steelBasis = SteelBasis.TAKE_OFF,
         safetyChecks = result.safetyChecks.asDrawingChecks(),
-        designCodeLabel = foundationCodeLabel(result.footing1.code)
+        designCodeLabel = ecp2025Label(result.footing1.code)
     )
 
 fun waffleSlabDrawingSummary(
@@ -173,6 +182,7 @@ fun waffleSlabDrawingSummary(
         utilizationRatio = result.utilizationRatio,
         concreteVolume = result.concreteVolume,
         steelWeight = result.steelWeight,
+        steelBasis = SteelBasis.UNKNOWN,
         safetyChecks = result.safetyChecks.map {
             GenericSafetyCheck(it.name, it.calculated, it.limit, it.unit, it.passed, direction = it.direction)
         },
@@ -189,24 +199,39 @@ fun hordiSlabDrawingSummary(
     )
 
 /**
- * Foundation engines (footing, combined, strap, pile) cite the Egyptian and Saudi concrete codes clause by clause on
- * their steps; other clauses are not compared. The label names the code family and not the edition, because the
- * header says which code a check came from, not which print of it was read. Other codes keep the shared family label.
+ * Foundation engines (footing, combined, strap, pile) cite ECP 203-2025 and SBC 304-CR-2018 clause by clause on their steps;
+ * other clauses are not compared. Other codes keep the shared family label (no edition claimed).
  */
-fun foundationCodeTitle(code: com.civileg.app.domain.entities.DesignCode): String = when (code) {
+/**
+ * The code label a sheet prints: the code, and no edition year.
+ *
+ * Ahmed's rule, 7 Dec: no year is printed on any sheet. A printed year is a claim about which edition a
+ * calculation follows, and the engine's clauses come from more than one place, so the claim cannot be made
+ * per clause - while no year is always true. The clause numbers stay; what a clause number needs is a page
+ * behind it, not an edition in front of it.
+ *
+ * One place, because the label was written out at every surface and drifted: this file alone carried two
+ * copies with different strings for the same code.
+ */
+fun sheetCodeLabel(code: com.civileg.app.domain.entities.DesignCode): String = when (code) {
     com.civileg.app.domain.entities.DesignCode.ECP -> "ECP 203"
     com.civileg.app.domain.entities.DesignCode.SBC -> "SBC 304-CR"
-    else -> code.version
+    com.civileg.app.domain.entities.DesignCode.ACI -> "ACI 318"
+    // Never code.version: that string carries the edition ("ECP 203-2020", "ACI 318-19", "SBC 304-2018" as
+    // ProfessionalBeamDrawing's comment documents it), which is the year this function exists to keep off a
+    // sheet. An unknown code falls back to its own name, which has no year in it.
+    else -> code.name
 }
 
-/** Status-box wording: the code family plus the fact that only the clauses named on the steps are checked. */
+fun foundationCodeTitle(code: com.civileg.app.domain.entities.DesignCode): String = sheetCodeLabel(code)
+
+/** Status-box wording: the edition plus the fact that only the clauses named on the steps are checked. */
 fun foundationCodeStatus(code: com.civileg.app.domain.entities.DesignCode): String = when (code) {
     com.civileg.app.domain.entities.DesignCode.ECP, com.civileg.app.domain.entities.DesignCode.SBC ->
         foundationCodeTitle(code) + " (partial)"
     else -> code.version
 }
 
-/** The header label for a foundation sheet: the code family, then what the check did and did not compare. */
-private fun foundationCodeLabel(code: com.civileg.app.domain.entities.DesignCode): String =
+private fun ecp2025Label(code: com.civileg.app.domain.entities.DesignCode): String =
     if (code == com.civileg.app.domain.entities.DesignCode.ECP || code == com.civileg.app.domain.entities.DesignCode.SBC)
         foundationCodeTitle(code) + " (partial: clauses on steps)" else code.version

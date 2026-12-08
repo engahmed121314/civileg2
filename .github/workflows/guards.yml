@@ -10,8 +10,7 @@ on:
 
 concurrency:
   group: guards-${{ github.ref }}
-  cancel-in-progress: true
-
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
 
@@ -38,7 +37,7 @@ jobs:
         run: python -I tools/guards/contrast_check.py .
 
       - name: Run DXF validator
-        run: python tools/guards/dxf_validate.py tools/
+        run: python tools/guards/dxf_validate.py tools/guards/fixtures
 
       - name: Run duplicate-engine guard (Phase 2 single source of truth)
         run: python tools/guards/no_duplicate_engines.py
@@ -47,3 +46,5 @@ jobs:
         run: python tools/guards/no_page_citations.py
       - name: Run resource strings compile guard
         run: python tools/guards/resource_strings_compile.py
+      - name: Run guard self-test (every walking guard refuses an empty tree)
+        run: python tools/guards/test_guards_refuse_empty_tree.py

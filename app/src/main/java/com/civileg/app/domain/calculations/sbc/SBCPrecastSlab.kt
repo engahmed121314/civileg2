@@ -17,7 +17,7 @@ import kotlin.math.min
  *    on its own and is stated on the result. The entered prestress is NOT credited and NOT designed: crediting it needs Aps, fpu and f'ci, which the page does not ask for.
  *  - A cast-in-place topping is excluded from the resisting section (conservative) because composite action needs the interface horizontal shear check, which is not
  *    implemented. Reported as NOT ASSESSED with the reason.
- *  - Lifting and handling stresses (16.2.3, with the dynamic factors of the PCI Design Handbook), strand development (25.4.8.1), transfer stresses (24.5.3) and
+ *  - Lifting and handling stresses (with the dynamic factors of the PCI Design Handbook; 26.9.2 (c) requires the lifting devices and the reinforcement resisting those temporary loads to be designed), strand development (25.4.8.1), transfer stresses (24.5.3) and
  *    deflection (24.2) are NOT ASSESSED and the verdict stays incomplete.
  */
 internal object SBCPrecastSlab {
@@ -77,8 +77,8 @@ internal object SBCPrecastSlab {
             "الترخيم: 24.2 غير منفَّذ؛ يُذكر الحد الأدنى للسمك من جدول 7.3.1.1 وليس ترخيمًا",
             "Deflection: 24.2 is not implemented; the Table 7.3.1.1 minimum thickness is reported, not a deflection")
         warn(warnings,
-            "الرفع والمناولة: الإجهادات عند فك الشدات والنصب (16.2.3 مع معاملات PCI) غير محسوبة؛ بلاطة سابقة الصب قد يحكمها هذا",
-            "Lifting and handling: the stresses at stripping and erection (16.2.3, with the PCI Design Handbook dynamic factors) are NOT ASSESSED; a precast plank can be governed by them")
+            "الرفع والمناولة: الإجهادات عند فك الشدات والنصب (مع معاملات PCI، والبند 26.9.2 (ج) يوجب تصميم أدوات الرفع والتسليح المقاوم لتلك الأحمال المؤقتة) غير محسوبة؛ بلاطة سابقة الصب قد يحكمها هذا",
+            "Lifting and handling: the stresses at stripping and erection (with the PCI Design Handbook dynamic factors; 26.9.2 (c) requires the lifting devices and the reinforcement resisting those temporary loads to be designed) are NOT ASSESSED; a precast plank can be governed by them")
         warn(warnings,
             "تماسك الأوتار (25.4.8.1) والإجهادات عند النقل (24.5.3) غير محسوبة: لا مساحة أوتار ولا مقاومة نقل مُدخلة",
             "Strand development (25.4.8.1) and the stresses at transfer (24.5.3) are NOT ASSESSED: no strand data and no transfer strength are entered")

@@ -23,6 +23,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import javax.inject.Inject
+import com.civileg.app.shared.state.InputSnapshot
 
 /**
  * Overall status label for a steel member result, shared by the PDF export. A failed check outranks
@@ -33,6 +34,18 @@ internal fun steelMemberPdfStatus(res: SteelMemberResult): String = when {
     !res.isSafe -> "CHECK FAILS"
     else -> "CHECK PASSES (PRELIMINARY)"
 }
+
+/**
+ * One steel-member run as the page can name it: the section, the member type, the six numbers the engine takes and
+ * the design code that picked the engine. Equality on this object covers every field, because the compiler writes
+ * equals for all three data classes it is built from.
+ */
+data class SteelMemberRunInputs(
+    val section: SteelSectionType,
+    val memberType: SteelMemberType,
+    val inputs: SteelInputs,
+    val code: DesignCode
+)
 
 @HiltViewModel
 class SteelViewModel @Inject constructor(
@@ -54,15 +67,15 @@ class SteelViewModel @Inject constructor(
     val getLastWarehouseInputs: SteelWarehouseInputs?
         get() = lastWarehouseInputs
 
-    // Store actual steel member inputs for PDF export
-    private var lastMemberInputs: SteelMemberStoredInputs? = null
+    // The inputs the member result was computed from: the PDF export prints these, and the page compares them with
+    // the form so it can tell when the form has moved away from the result.
+    private var lastMemberInputs: SteelMemberRunInputs? = null
 
-    private data class SteelMemberStoredInputs(
-        val section: SteelSectionType,
-        val memberType: SteelMemberType,
-        val inputs: SteelInputs,
-        val code: DesignCode
-    )
+    private val _warehouseSnapshot = MutableLiveData<InputSnapshot<SteelWarehouseInputs>?>()
+    val warehouseSnapshot: LiveData<InputSnapshot<SteelWarehouseInputs>?> = _warehouseSnapshot
+
+    private val _memberSnapshot = MutableLiveData<InputSnapshot<SteelMemberRunInputs>?>()
+    val memberSnapshot: LiveData<InputSnapshot<SteelMemberRunInputs>?> = _memberSnapshot
 
     private val _isLoading = MutableLiveData(false)
     val isLoading: LiveData<Boolean> = _isLoading
@@ -103,36 +116,38 @@ class SteelViewModel @Inject constructor(
         _searchResults.value = all.filter { it.displayName.contains(query, ignoreCase = true) }
     }
 
-    fun calculateSteelMember(
-        section: SteelSectionType,
-        memberType: SteelMemberType,
-        inputs: SteelInputs,
-        code: DesignCode
-    ) {
-        InputGuard.notNull("section", section)
-        InputGuard.notNull("inputs", inputs)
-        InputGuard.positive("inputs.unbracedLength", inputs.unbracedLength)
-        InputGuard.positive("inputs.length", inputs.length)
+    /**
+     * Runs the member engine on [run] and stores the result together with the inputs it was computed from. The
+     * caller builds that object once, so the run, the PDF export and the page's comparison cannot drift apart.
+     */
+    fun calculateSteelMember(run: SteelMemberRunInputs) {
+        InputGuard.notNull("section", run.section)
+        InputGuard.notNull("inputs", run.inputs)
+        InputGuard.positive("inputs.unbracedLength", run.inputs.unbracedLength)
+        InputGuard.positive("inputs.length", run.inputs.length)
 
         // Store actual inputs for PDF export
-        lastMemberInputs = SteelMemberStoredInputs(section, memberType, inputs, code)
+        lastMemberInputs = run
 
         viewModelScope.launch {
             _isLoading.value = true
             pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
             _errorMessage.value = null
             try {
-                val res = calculatorEngine.calculateSteelMember(section, memberType, inputs, code)
-                
+                val res = calculatorEngine.calculateSteelMember(run.section, run.memberType, run.inputs, run.code)
+
                 // Validate Steel Member
                 val report = CalculationValidator.validate(res)
                 _validationReport.value = report
-                
+
+                // The snapshot goes in first, so a reader that sees the new result already sees the inputs behind it.
+                _memberSnapshot.value = InputSnapshot.of(run)
                 _result.value = res
             } catch (e: Exception) {
                 // The report describes the member result, so it goes when the result goes: a reader must never find a
                 // finding about a design that is no longer on the screen.
                 _validationReport.value = null
+                _memberSnapshot.value = null
                 _result.value = null
                 _errorMessage.value = "Error in Steel calculation: ${e.localizedMessage}"
             } finally {
@@ -156,12 +171,15 @@ class SteelViewModel @Inject constructor(
             _errorMessage.value = null
             try {
                 val res = calculatorEngine.designSteelWarehouse(inputs)
+                // The snapshot goes in first, so a reader that sees the new result already sees the inputs behind it.
+                _warehouseSnapshot.value = InputSnapshot.of(inputs)
                 _warehouseResult.value = res
 
                 // Also trigger the Pro calculation for better drawings/report
                 val proRes = calculatorEngine.calculateSteelWarehousePro(inputs)
                 _warehouseProResult.value = proRes
             } catch (e: Exception) {
+                _warehouseSnapshot.value = null
                 _warehouseResult.value = null
                 _errorMessage.value = "Error in Warehouse calculation: ${e.localizedMessage}"
             } finally {
@@ -452,9 +470,25 @@ class SteelViewModel @Inject constructor(
         }
     }
 
+    /** Clears the warehouse result and the run behind it, leaving a member result alone. */
+    fun clearWarehouseResult() {
+        _warehouseResult.value = null
+        _warehouseProResult.value = null
+        _warehouseSnapshot.value = null
+    }
+
+    /** Clears the member result and the run behind it, leaving a warehouse result alone. */
+    fun clearMemberResult() {
+        _result.value = null
+        _validationReport.value = null   // the report describes the member result; it goes with it
+        _memberSnapshot.value = null
+    }
+
     fun resetResult() {
         _result.value = null
         _validationReport.value = null   // the report describes the member result; it goes with it
+        _memberSnapshot.value = null
+        _warehouseSnapshot.value = null
         _warehouseResult.value = null
         _errorMessage.value = null
     }

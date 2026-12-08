@@ -284,4 +284,26 @@ class WallOpeningTest {
         assertEquals(0.165, ECPWallOpening.rMax(550.0), 1e-12)
         assertEquals(0.155, ECPWallOpening.rMax(800.0), 1e-12)
     }
+
+    /**
+     * A lintel strip too shallow to hold its own cover and bars is refused at the input, not designed. The reason
+     * names the three inputs that produced h, the cover, the smallest trial stirrup and bar, and the resulting d -
+     * in both languages. Before this guard the slab reached the engine, which returned NO_SECTION and left the
+     * screen printing a 0 % utilization for a section that does not exist.
+     */
+    @Test
+    fun aLintelWithNoEffectiveDepthIsRefusedAtTheInput() {
+        val thrown = try {
+            ECPWallOpening().design(baseInputs.copy(openingHeightMm = 2080.0))
+            null
+        } catch (ex: IllegalArgumentException) {
+            ex
+        }
+
+        assertTrue("a lintel with no effective depth must be refused, not designed", thrown != null)
+        val message = thrown!!.message ?: ""
+        assertTrue(message, message.contains("h = wallHeight 3000 - openingFromBase 900 - openingHeight 2080 = 20 mm"))
+        assertTrue(message, message.contains("d = h - cover 25 - stirrup 8 - bar 12/2 = -19.0 mm"))
+        assertTrue(message, message.contains("لا يترك عمقاً فعالاً"))
+    }
 }

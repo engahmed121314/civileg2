@@ -34,8 +34,8 @@ object CodeReference {
         const val FOOTING_REINFORCEMENT = "ECP 203: Section 7-4 (clause not verified)"
         
         // الزلازل
-        const val SEISMIC_BASE_SHEAR = "ECP 201-2012: Fb = Sd(T1) x lambda x W/g (Eq. 8-13; zones Table 8-1, soil Table 8-3, lambda rule) - via ECP 201-2012"
-        const val SEISMIC_RESPONSE_SPECTRUM = "ECP 201-2012: design spectrum Sd(T), Type (1) (Tables 8-1/8-3, Eq. 8-13) - via ECP 201-2012"
+        const val SEISMIC_BASE_SHEAR = "ECP 201-2012: Fb = Sd(T1) x lambda x W/g (clause 8-7-3-2-2, Eq. 8-16; zones Table 8-1, soil Table 8-3, lambda rule) - via ECP 201-2012"
+        const val SEISMIC_RESPONSE_SPECTRUM = "ECP 201-2012: design spectrum Sd(T), Type (1) (clause 8-4-2-5, Eqs 8-11 to 8-14; Tables 8-1/8-3) - via ECP 201-2012"
         
         // الحوائط (السند والقِص)
         const val RW_LATERAL_EARTH = "ECP 203: Section 8-1 (Lateral Earth Pressure) (clause not verified)"
@@ -67,7 +67,7 @@ object CodeReference {
 
         // ── P4-4 (§9.38): بنود إضافية لسد فجوات العناصر المتبقية ──
         // توليفات الأحمال
-        const val LOAD_COMBINATION = "ECP 203: Section 2-3-1 (1.4D + 1.6L) (clause not verified)"
+        const val LOAD_COMBINATION = "ECP 203: Clause 3-2-1-1 Eq [3-1] (1.4D + 1.6L)"
 
         // الأغطية الخرسانية
         const val BEAM_COVER = "ECP 203: Section 4-1-4 (Beams ≥ 40mm) (clause not verified)"

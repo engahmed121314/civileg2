@@ -7,8 +7,8 @@ import kotlin.math.floor
  * Where the bars of one beam or rib face go: how many per row, how many rows, and where the steel centroid ends up.
  *
  * Sources (every limit is cited, none is invented):
- *  - the design reference: bar dia 12 to 25 mm; at most 3 rows;
- *    at least 2 bars in a row; spacing S = 25 mm; bars per row n = (b - 25) / (dia + 25), from b - 50 = n dia + (n - 1) S.
+ *  - the design reference: bar dia 12 to 25 mm; spacing S = 25 mm; bars per row n = (b - 25) / (dia + 25),
+ *    from b - 50 = n dia + (n - 1) S.
  *  - same book: with more than one row every upper bar sits above a lower bar; arrangements for n = 3, 4, 5
  *    (n = 4 with 7 bars is marked "not a symmetric section"); two diameters only if consecutive in 12,16,18,20,22,25,
  *    larger bars in the corners, at least 2 bars of each diameter, symmetric as far as possible.
@@ -99,9 +99,9 @@ object BeamBarLayout {
         else if (n < MIN_BARS_PER_ROW) problem = "At least two bars per row are needed to form a designable section. " +
             "This is an app rule, not a code one: the SBC clear-spacing clauses set spacing and layer contact, " +
             "not a minimum bar count. Widen the rib or reduce the cover."
-        else if (ecp && total < MIN_BARS_PER_ROW) problem = "At least $MIN_BARS_PER_ROW bars are required in a row (the design reference)."
-        else if (ecp && rows.size > MAX_ROWS) problem = "$total bars of dia $dia mm need ${rows.size} rows at $n per row; at most $MAX_ROWS rows are allowed (the design reference). Use fewer, larger bars or widen the section."
-        else if (ecp && rows.size > 1 && rows.last() < MIN_BARS_PER_ROW) problem = "The upper row would hold ${rows.last()} bar; at least $MIN_BARS_PER_ROW per row (the design reference)."
+        else if (ecp && total < MIN_BARS_PER_ROW) problem = "At least $MIN_BARS_PER_ROW bars are required in a row (this app's rule)."
+        else if (ecp && rows.size > MAX_ROWS) problem = "$total bars of dia $dia mm need ${rows.size} rows at $n per row; at most $MAX_ROWS rows are allowed (this app's rule). Use fewer, larger bars or widen the section."
+        else if (ecp && rows.size > 1 && rows.last() < MIN_BARS_PER_ROW) problem = "The upper row would hold ${rows.last()} bar; at least $MIN_BARS_PER_ROW per row (this app's rule)."
         val sym = isSymmetric(rows)
         val text = if (problem != null) problem else {
             val split = if (rows.size == 1) "one row of ${rows[0]}" else rows.joinToString(" + ")

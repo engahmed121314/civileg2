@@ -83,6 +83,8 @@ import com.civileg.app.domain.calculations.sbc.SBCAdvancedBeam
 import com.civileg.app.domain.calculations.sbc.SBCAdvancedColumn
 import com.civileg.app.domain.calculations.sbc.SBCAdvancedSlab
 import com.civileg.app.domain.entities.AdvancedBeamResult
+import com.civileg.app.domain.entities.crackCheckIncomplete
+import com.civileg.app.domain.entities.passesAllChecks
 import com.civileg.app.domain.entities.BeamSectionType
 import com.civileg.app.domain.entities.BeamType
 import com.civileg.app.domain.entities.AdvancedColumnResult
@@ -116,6 +118,7 @@ import com.civileg.app.domain.calculations.pilegroup.PileGroupResult
 import com.civileg.app.domain.calculations.settlement.SettlementAnalysis
 import com.civileg.app.domain.calculations.settlement.SettlementInput
 import com.civileg.app.domain.calculations.settlement.SettlementResult
+import com.civileg.app.ui.compose.components.localizedEngineNote
 
 private enum class AdvancedModule(val title: String, val titleAr: String) {
     Beam("Beam", "كمرة"),
@@ -173,6 +176,15 @@ private class AdvancedFormState {
     var colPosition by mutableStateOf(ColumnPosition.INTERIOR)
     var colEdgeOffset by mutableStateOf("")
     var colHasCap by mutableStateOf(true)
+    // A column of a special moment frame meets a different set of limits (18.7 of ACI 318M-14 and of SBC 304-CR-18),
+    // and nothing in the app could say a column was one: the SBC engine's seismic check was reachable only through a
+    // parameter no caller set, and the ACI engine had no such check at all, so a 200 mm column of a special moment
+    // frame was designed and reported without a word. Off by default: most columns are not in a special moment frame.
+    var colSeismicZone by mutableStateOf(false)
+    // ECP 203-2025 6-4-5-1 gives the buckling length of a column from Tables 6-10-أ (braced) or 6-10-ب (unbraced),
+    // and the slenderness limits of Table 6-7 have a braced row and an unbraced row. The page applied the braced
+    // row without saying so and took H0 from a factor table no code prints; the engineer's answer is now an input.
+    var colBraced by mutableStateOf(true)
     var colWidth by mutableStateOf("300")
     var colDepth by mutableStateOf("600")
     var colFcu by mutableStateOf("30")
@@ -341,7 +353,7 @@ private fun AdvancedFormState.beamSignature() = inputSignature(
 )
 
 private fun AdvancedFormState.columnSignature() = inputSignature(
-    colCode, colCombo, colTop, colBottom, colSlab, colHasCap, colPosition, colEdgeOffset,
+    colCode, colCombo, colTop, colBottom, colSlab, colHasCap, colSeismicZone, colBraced, colPosition, colEdgeOffset,
     colWidth, colDepth, colFcu, colFy, colAxial, colMx, colMy, colLength
 )
 
@@ -535,15 +547,18 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
             when (form.colCode) {
                 DesignCode.ECP -> ECPAdvancedColumn().designAdvancedColumn(
                     section, fcu, fy, axial, mx, my, length, ends,
-                    form.colSlab, form.colHasCap, null, form.colCombo, placement
+                    form.colSlab, form.colHasCap, null, form.colCombo, placement,
+                    braced = form.colBraced
                 )
                 DesignCode.SBC -> SBCAdvancedColumn().designAdvancedColumn(
                     section, fcu, fy, axial, mx, my, length, ends,
-                    form.colSlab, form.colHasCap, null, form.colCombo, placement
+                    form.colSlab, form.colHasCap, null, form.colCombo, placement,
+                    isSeismicZone = form.colSeismicZone
                 )
                 DesignCode.ACI -> ACIAdvancedColumn().designAdvancedColumn(
                     section, fcu, fy, axial, mx, my, length, ends,
-                    form.colSlab, form.colHasCap, null, form.colCombo, placement
+                    form.colSlab, form.colHasCap, null, form.colCombo, placement,
+                    isSeismicZone = form.colSeismicZone
                 )
             }
         }.onSuccess {
@@ -944,9 +959,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.beamContent(
     item { CalculateButton(onCalculate) }
     result?.let { r ->
         item {
-            StatusBanner(
-                isSafe = r.flexureResult.isSafe && r.shearResult.isSafe && r.deflectionCheck.isSafe
-            )
+            // Crack width is part of the verdict, not an extra card beside it. A design whose crack
+            // width was never computed (no bar layout) cannot read as passing checks.
+            StatusBanner(isSafe = r.passesAllChecks, incomplete = r.crackCheckIncomplete)
         }
         item {
             ResultCard("\u2066Flexure / \u2067الانحناء\u2069\u2069") {
@@ -971,9 +986,15 @@ private fun androidx.compose.foundation.lazy.LazyListScope.beamContent(
                 if (r.deflectionCheck.message.isNotBlank()) ResultRow("Note", r.deflectionCheck.message)
             }
         }
-        r.crackWidthCheck?.let { cw ->
-            item {
-                ResultCard("\u2066Crack width / \u2067عرض الشقوق\u2069\u2069") {
+        item {
+            ResultCard("\u2066Crack width / \u2067عرض الشقوق\u2069\u2069") {
+                val cw = r.crackWidthCheck
+                if (cw == null) {
+                    ResultRow(
+                        "Width",
+                        "\u2066No bar layout, so no crack width is calculated / \u2067لا يوجد توزيع حديد، فلا يُحسب عرض شقوق\u2069\u2069"
+                    )
+                } else {
                     ResultRow("Calculated", "%.3f mm".format(cw.calculatedWidth), bold = true)
                     ResultRow("Allowable", "%.3f mm".format(cw.allowableWidth))
                 }
@@ -1060,6 +1081,16 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
         Row(modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = form.colHasCap, role = Role.Switch, onValueChange = { form.colHasCap = it }), verticalAlignment = Alignment.CenterVertically) {
             AppText(AdvancedLocale.loc("\u2066Column cap / \u2067تاج عمود\u2069\u2069"), modifier = Modifier.weight(1f))
             Switch(checked = form.colHasCap, onCheckedChange = null)
+        }
+        Spacer(Modifier.height(4.dp))
+        Row(modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = form.colSeismicZone, role = Role.Switch, onValueChange = { form.colSeismicZone = it }), verticalAlignment = Alignment.CenterVertically) {
+            AppText(AdvancedLocale.loc("\u2066Special moment frame / \u2067إطار عزوم خاص\u2069\u2069"), modifier = Modifier.weight(1f))
+            Switch(checked = form.colSeismicZone, onCheckedChange = null)
+        }
+        Spacer(Modifier.height(4.dp))
+        Row(modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = form.colBraced, role = Role.Switch, onValueChange = { form.colBraced = it }), verticalAlignment = Alignment.CenterVertically) {
+            AppText(AdvancedLocale.loc("\u2066Braced against sidesway / \u2067مقيد جانبياً\u2069\u2069"), modifier = Modifier.weight(1f))
+            Switch(checked = form.colBraced, onCheckedChange = null)
         }
     }
     item {
@@ -2147,12 +2178,12 @@ private fun NotesCard(warnings: List<String>, notes: List<String>) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (warnings.isNotEmpty()) {
                 AppText(AdvancedLocale.loc("\u2066Warnings / \u2067تحذيرات\u2069\u2069"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = Color(0xFFC62828))
-                warnings.forEach { AppTextBlock("• $it", style = MaterialTheme.typography.bodySmall) }
+                warnings.forEach { AppTextBlock("• ${localizedEngineNote(it)}", style = MaterialTheme.typography.bodySmall) }
                 HorizontalDivider()
             }
             if (notes.isNotEmpty()) {
                 AppText(AdvancedLocale.loc("\u2066Notes / \u2067ملاحظات\u2069\u2069"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                notes.forEach { AppTextBlock("• $it", style = MaterialTheme.typography.bodySmall) }
+                notes.forEach { AppTextBlock("• ${localizedEngineNote(it)}", style = MaterialTheme.typography.bodySmall) }
             }
         }
     }

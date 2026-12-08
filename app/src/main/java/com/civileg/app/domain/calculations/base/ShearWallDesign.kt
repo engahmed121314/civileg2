@@ -46,11 +46,6 @@ interface ShearWallDesign {
     fun designBoundaryElements(input: ShearWallInput): Pair<BoundaryElementType, com.civileg.app.domain.RebarResult?>
 
     /**
-     * Design coupling beam for coupled shear walls.
-     */
-    fun designCouplingBeam(input: ShearWallInput): com.civileg.app.domain.CouplingBeamResult?
-
-    /**
      * Check slenderness: total wall height / thickness ratio.
      * @return Pair<isOk, ratio>
      */

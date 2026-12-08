@@ -13,6 +13,7 @@ import com.civileg.app.domain.calculations.column.ColumnSlendernessInputs
 import com.civileg.app.domain.calculations.ecp.EcpColumnRules
 import com.civileg.app.domain.calculations.aci.AISCSteelDesignEngine
 import com.civileg.app.domain.calculations.aci.SteelWindEngine
+import com.civileg.app.domain.calculations.base.FootingMomentSupport
 import com.civileg.app.domain.calculations.base.RetainingWallInput
 import com.civileg.app.domain.calculations.base.StairSupportCondition
 import com.civileg.app.domain.calculations.base.StairAnalysisStatus
@@ -446,7 +447,14 @@ class CalculatorEngine @Inject constructor(
         /** The user answer used for the ECP deflection-exemption conditions (4-3-1-3-1); false = not confirmed. Kept so a saved result shows what it was computed with. */
         val deflectionConditionsConfirmed: Boolean = false,
         /** Structured assessed-failure flag from the hordi engine (see SlabDesignResult.assessedFailure). NULL = not reported. */
-        val assessedFailure: Boolean? = null
+        val assessedFailure: Boolean? = null,
+        /** The engine's own refusal sentence, when it declined the case. A refused result computed nothing, so
+         *  [utilizationRatio] is 0.0 because there is no number, not because the demand is zero: no surface may
+         *  print that 0.0 as a percentage, a gauge or a verdict. It prints this sentence instead. */
+        val refusalReason: String? = null,
+        /** Topping thickness the branch passed to the engine without the user entering it. NULL = every input was
+         *  the user's. Non-null = the page and the sheet must say the assumption out loud. */
+        val assumedToppingMm: Double? = null
     ) : Parcelable {
         /** Engineering acceptance: numeric aggregate AND every qualification
          * dimension. Derived, never persisted — it cannot drift from its
@@ -1543,8 +1551,17 @@ class CalculatorEngine @Inject constructor(
         else
             "Half of the steel is placed on each of the two faces (d' = cover + tie + bar radius) because the bars could not be placed: ${placement.reason}. Bars between the faces are not at their layout positions, so capacity can be overestimated for layouts with intermediate bars."
 
-        // Bresler load-contour check for biaxial bending.
-        val momentReview = ColumnMomentReview.assess(designMx,designMy,mxCapacity,myCapacity)
+        // Load contour of ECP 203-2025 Eq 6-47: the exponent is alpha_c from Table 6-12-ج at Pu/pu, not a flat number.
+        // With no assessed axial capacity the ratio is taken as zero, the most conservative tabulated exponent (1.20);
+        // ACI and SBC keep the flat 1.5 the check was written with, because neither print has been read to an
+        // exponent table.
+        val axialRatioKnown = axialCapacity > 0.0
+        val contourAlpha = if (domainCode == DesignCode.ECP)
+            com.civileg.app.domain.calculations.ecp.EcpColumnRules.alphaN(if (axialRatioKnown) puDesign / axialCapacity else 0.0)
+        else 1.5
+        // True where the ECP exponent is the table's floor because the ratio was not available, not because it was zero.
+        val contourAlphaAtFloor = domainCode == DesignCode.ECP && !axialRatioKnown
+        val momentReview = ColumnMomentReview.assess(designMx,designMy,mxCapacity,myCapacity,contourAlpha)
         val biaxialUtilization = momentReview.utilization
         val momentSafe = momentReview.passed
 
@@ -1686,6 +1703,7 @@ class CalculatorEngine @Inject constructor(
             if (!placement.placed) add("Moment capacity is not computed at the real bar positions: ${placement.reason}")
             else if (!codeConfirmed) add(codeGateNote)
             if (!momentReview.assessed) add("No biaxial moment verdict is reported: the section has no computed moment capacity to compare the demand against.")
+            if (contourAlphaAtFloor) add("Biaxial contour: the axial ratio Pu/pu was not available because no axial capacity was derived for this column, so the exponent of ECP 203-2025 Eq 6-47 was taken at the Table 6-12-ج floor of 1.20. That is the conservative end, but it is a floor, not the value the table gives for this column's ratio.")
             if (!momentSafe) add("Biaxial moment demand exceeds the section capacity — increase the section or reinforcement")
             if (!ratioSafe) add(
                 if (specialMomentFrameColumn)
@@ -2523,8 +2541,9 @@ class CalculatorEngine @Inject constructor(
                     momentX = muRib, utilizationRatio = res.utilizationRatio,
                     concreteVolume = concreteVol, steelWeight = steelW, cost = costVal,
                     safetyChecks = listOf(DesignSafetyCheck("Engine aggregate verdict (flexure + shear + adoption + material)", res.requiredReinforcement, res.providedReinforcement, "mm²", res.isSafe)),
+                    // The assumed topping is carried as its own field (assumedToppingMm) so the page can state it in
+                    // the reader's language; as an English line in the Arabic warning list the page could not show it.
                     warnings = res.warnings + buildList {
-                        add("ASSUMED INPUT: topping thickness is fixed at 50 mm on this screen (not entered by the user). The result is not an engineering acceptance. Use the Hordi slab screen with the real topping.")
                         val clearRibSpacing = ribSpacing - ribWidth
                         if (domainCode == DesignCode.ECP) {
                             // ECP 203-2025 6-2-2-1: the same rules the dedicated Hordi screen enforces.
@@ -2540,7 +2559,8 @@ class CalculatorEngine @Inject constructor(
                     barBondClass = res.barBondClass,
                     // Topping is assumed, so no qualification can be complete on this path.
                     serviceabilityAssessed = false,
-                    assessedFailure = if (hordiGeometryFailed) true else res.assessedFailure
+                    assessedFailure = if (hordiGeometryFailed) true else res.assessedFailure,
+                    assumedToppingMm = 50.0
                 )
             }
 
@@ -2589,6 +2609,10 @@ class CalculatorEngine @Inject constructor(
                     steelWeight = steelW,
                     cost = costVal,
                     serviceabilityAssessed = false,
+                    // The engine refuses some cases with a sentence of its own and a 0.0 ratio. Dropping the sentence
+                    // left the page printing "0.0%" beside NOT SAFE, which reads as a computed zero.
+                    refusalReason = waffleResult.refusalReason,
+                    assumedToppingMm = 50.0,
                     warnings = waffleResult.warnings,
                     safetyChecks = waffleResult.safetyChecks.map {
                         DesignSafetyCheck(it.name, it.calculated, it.limit, it.unit, it.passed, direction = it.direction)
@@ -2856,6 +2880,12 @@ class CalculatorEngine @Inject constructor(
         numPiles: Int = 4, pileDia: Double = 500.0, pileCapacity: Double = 500.0,
         /** Explicit unfactored (service) column load, kN. Required for the single-column plan/bearing design; never derived from [p]. */
         ps: Double? = null,
+        /** Entered factored moments about the two plan axes, kN.m. Both zero with [ps] entered is the concentric design. */
+        mx: Double = 0.0,
+        my: Double = 0.0,
+        /** Entered service moments, kN.m, as a set with [ps]. Null keeps the legacy conversion of the factored pair. */
+        serviceMx: Double? = null,
+        serviceMy: Double? = null,
         /** Requested depth of the COMBINED footing, mm, from the screen's thickness field. The engine may raise it to its code minimum. */
         combinedThickness: Double = 600.0
     ): FootingResult {
@@ -2866,6 +2896,10 @@ class CalculatorEngine @Inject constructor(
         InputGuard.positive("colB", colB)
         InputGuard.positive("colT", colT)
         InputGuard.positive("combinedThickness", combinedThickness)
+        InputGuard.nonNegative("mx", mx)
+        InputGuard.nonNegative("my", my)
+        serviceMx?.let { InputGuard.nonNegative("serviceMx", it) }
+        serviceMy?.let { InputGuard.nonNegative("serviceMy", it) }
         // Only two footing types have a real design path here. Any other type must not be answered with an isolated-pad result under its name.
         require(type == FootingType.ISOLATED || type == FootingType.COMBINED) {
             when (type) {
@@ -2995,12 +3029,22 @@ class CalculatorEngine @Inject constructor(
         require(ps != null && ps > 0.0) {
             "Service load Ps (kN, unfactored) is required to design the plan and check bearing. Enter Ps; it is not derived from Pu."
         }
+        // A moment pair is designed on by the ECP engine only, which takes the factored pressure at the loaded edge
+        // (ECPFooting: q_design = q_factored x q_max / q_avg). The rule and the words of the refusal live once, in
+        // FootingMomentSupport, so the limit cannot drift between callers and can be tested without this class.
+        FootingMomentSupport.requireDesignable(
+            hasMomentPair = mx != 0.0 || my != 0.0,
+            designsOnLoadedEdge = FootingMomentSupport.designsOnTheLoadedEdge(domainCode.name),
+            codeLabel = domainCode.name
+        )
         val res = footingEngine.designIsolatedFooting(
             fcu = fcu, fy = fy, columnWidth = colB, columnDepth = colT,
-            axialLoad = p, momentX = 0.0, momentY = 0.0,
+            axialLoad = p, momentX = mx, momentY = my,
             soilBearingCapacity = soil, footingDepth = initialDepth,
             loadCombination = LoadCombination.DEAD_LIVE,
-            serviceAxialLoad = ps
+            serviceAxialLoad = ps,
+            serviceMomentX = serviceMx,
+            serviceMomentY = serviceMy
         )
 
         val widthM = res.requiredWidth / 1000.0
