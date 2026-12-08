@@ -7,7 +7,7 @@
 #   ./beam-harness.sh closure <repo> <outdir> <seed.kt...>   grow a source list until kotlinc stops reporting unresolved names
 #   ./beam-harness.sh compile <repo> <outdir> <file...>      compile the given files (+ stubs) into outdir
 #   ./beam-harness.sh test    <outdir> <class...>            run JUnit 4 classes from outdir
-#   ./beam-harness.sh resources <repo>                      check every values strings.xml, no Android tooling
+#   ./beam-harness.sh resources <repo>                      check every values strings.xml (main and debug), no Android tooling; compile, closure and beam run it first
 #
 # Paths given to closure/compile are relative to <repo> (e.g. app/src/main/java/.../ACIBeam.kt).
 #
@@ -86,6 +86,7 @@ parcelize_guard() { # repo file...
 
 compile() { # repo outdir file...
   local repo="$1" out="$2"; shift 2
+  resources "$repo" || exit 3
   parcelize_guard "$repo" "$@"
   local sdir="$out/_stubs"
   mkdir -p "$out"; stubs "$sdir"
@@ -99,6 +100,7 @@ compile() { # repo outdir file...
 closure() { # repo outdir seed...
   local repo="$1" out="$2"; shift 2
   local seeds=("$@")
+  resources "$repo" || exit 3
   parcelize_guard "$repo" "${seeds[@]}"
   echo "note: closure checks the seeds for Parcelize; dependencies it discovers are not checked" >&2
   local sdir="$out/_stubs"
