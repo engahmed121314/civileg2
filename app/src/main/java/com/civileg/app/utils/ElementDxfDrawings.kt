@@ -978,8 +978,11 @@ object ElementDxfDrawings {
         val sp = barSpacingMm  // exactly the calc spacing; the fit note below flags a spacing that violates 25.2.1
         val hookLeg = (thicknessMm - 2.0 * coverMm).coerceAtLeast(0.0)
         // Mark 1 bars run along the width and are spaced across the length; mark 2 along the length, spaced across the width.
-        val nW = kotlin.math.floor((lengthMm - 2.0 * coverMm) / sp).toInt() + 1
-        val nL = kotlin.math.floor((widthMm - 2.0 * coverMm) / sp).toInt() + 1
+        // The count that carries the design's density over the span, the same count the calc's weight uses: n bars at
+        // the designed spacing deliver n*A/span per metre, so the count is ceil(span/spacing). floor((span-2c)/s)+1
+        // was short by up to half a bar per metre on spans that are not a multiple of the spacing.
+        val nW = kotlin.math.ceil(lengthMm / sp).toInt().coerceAtLeast(5)
+        val nL = kotlin.math.ceil(widthMm / sp).toInt().coerceAtLeast(5)
         val colW = columnWidthMm.coerceAtLeast(0.0)
         val colD = columnDepthMm.coerceAtLeast(0.0)
         val abar = Math.PI * barDiaMm * barDiaMm / 4.0

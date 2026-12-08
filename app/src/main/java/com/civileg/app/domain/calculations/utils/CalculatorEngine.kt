@@ -3014,8 +3014,29 @@ class CalculatorEngine @Inject constructor(
         val barDia = res.reinforcement.barDiameter.toInt().takeIf { it > 0 } ?: preferredDiameter
         val spacing = res.reinforcement.spacing.takeIf { it > 0 } ?: preferredSpacing
 
-        val numBarsX = max(5, ceil((res.requiredWidth - 100.0) / spacing).toInt())
-        val numBarsY = max(5, ceil((res.requiredLength - 100.0) / spacing).toInt())
+        // Bar count across a span. n bars at the designed spacing deliver n * A / span per metre, and the density the
+        // engine sized is A / spacing per metre, so the count has to be at least span / spacing. Any count below that
+        // is less steel than the design asked for, and less than the 5 phi 12 per metre floor of ECP 203-2025 6-7-1
+        // item 2. The count used to be ceil((span - 100) / spacing), which is short by up to half a bar per metre on
+        // spans that are not a multiple of the spacing: a 1500 mm wide footing at 12 mm @ 200 mm gave 7 bars, 528
+        // mm2/m against the 565.5 mm2/m the engine's own minimum requires. The drawing, the schedule and the weight
+        // all follow this count, so all three were short with it.
+        val coverForCount = footingEngine.getMinCover()
+        val barsAcross = { spanMm: Double -> max(5, ceil(spanMm / spacing).toInt()) }
+        val numBarsX = barsAcross(res.requiredWidth)
+        val numBarsY = barsAcross(res.requiredLength)
+        // A count that cannot be placed at a clear spacing the code allows does not carry the designed steel over the
+        // span it has, and the page refuses rather than printing bars nobody can build. ECP 203-2025 7-3-2-7-1 sets
+        // the minimum clear spacing as the larger of the bar diameter and 1.5 times the maximum aggregate size; the
+        // aggregate size is not an input on this page, so only the first term is enforced here and the message says so.
+        listOf("width" to res.requiredWidth, "length" to res.requiredLength).forEach { (label, spanMm) ->
+            val n = barsAcross(spanMm)
+            val centreMm = (spanMm - 2.0 * coverForCount) / (n - 1).coerceAtLeast(1)
+            val clearMm = centreMm - barDia
+            require(clearMm >= barDia - 1e-9) {
+                "Bar count over the footing $label: $n bars at ${"%.0f".format(centreMm)} mm centres leave ${"%.0f".format(clearMm)} mm clear, below the ${barDia.toInt()} mm bar diameter ECP 203-2025 7-3-2-7-1 requires clear (its other term, 1.5 times the maximum aggregate, is not checked because the aggregate size is not an input here). Increase the bar diameter or the footing $label; no count is printed for a spacing that cannot be built."
+            }
+        }
 
         val barAreaSingle = PI / 4.0 * barDia * barDia
         val totalLengthX = numBarsX * lengthM
