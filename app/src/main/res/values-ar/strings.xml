@@ -1390,6 +1390,10 @@
     <string name="footing_fcu_label">مقاومة الخرسانة fcu (MPa)</string>
     <string name="footing_fy_label">مقاومة الحديد fy (MPa)</string>
     <string name="footing_ps_label">حمل الخدمة Ps (kN، غير مضروب)</string>
+    <string name="footing_moment_mx_factored">العزم Mx (مضروب، kN.m)</string>
+    <string name="footing_moment_my_factored">العزم My (مضروب، kN.m)</string>
+    <string name="footing_moment_mx_service">العزم Mx (خدمة، kN.m)</string>
+    <string name="footing_moment_my_service">العزم My (خدمة، kN.m)</string>
     <string name="footing_pu1_label">حمل محوري Pu1 (kN)</string>
     <string name="footing_soil_label">قدرة التربة (kN/m²)</string>
     <string name="footing_pu2_label">حمل محوري Pu2 (kN)</string>
@@ -2663,12 +2667,18 @@
     <string name="column_moment_my">العزم My (kN.m)</string>
     <string name="column_applied_pu">الحمل المحوري المطبق Pu</string>
     <string name="column_axial_capacity">قدرة التحمل المحورية</string>
+    <string name="column_steel_limit_label">حد نسبة التسليح</string>
+    <string name="column_steel_limit_note">التسليح المقدم %1$s من مساحة المقطع، أعلى من الحد %2$s في %3$s. السعة أعلاه محسوبة للحديد المعروض، والمقطع غير محقق في نسبة التسليح: زِد المقطع.</string>
     <string name="column_slenderness">النحافة</string>
     <string name="column_slender_tag">نحيف</string>
     <string name="column_short_tag">قصير</string>
     <string name="column_inclination_label">الميل عن الرأسي (درجة)</string>
     <string name="column_horizontal_load_label">قوة أفقية عند القمة (kN)</string>
     <string name="column_lean_label">الميل عكس الاتجاه الأفقي للإطار</string>
+    <string name="column_footing_title">القاعدة عند أسفل العمود</string>
+    <string name="column_footing_length">طول القاعدة في المسقط (مم)</string>
+    <string name="column_footing_width">عرض القاعدة في المسقط (مم)</string>
+    <string name="column_footing_thickness">سماكة القاعدة (مم)</string>
     <string name="column_lean_sub">مغلق: القمة تتحرك في الاتجاه الأفقي. مفتوح: عكسه. يغيّر إشارة القص الناتج عن الحمل الرأسي.</string>
     <string name="column_assumptions_title">افتراضات العمود المائل</string>
     <string name="column_assumption_1">لا يوجد في الكود بند للعمود المائل. الفصل 6 يعالج العمود الرأسي (6-4-4، 6-4-5، 6-4-5-1) ولا يذكر محورًا مائلًا. وكل ما يلي هذا السطر قراءة تفسيرية وليس نص الكود.</string>
@@ -3889,4 +3899,11 @@
     <string name="beam_stirrup_branches">%1$d فرع</string>
     <string name="steel_anchor_bolt_dia">قطر البرغي (mm)</string>
     <string name="steel_anchor_hole_dia">قطر الخرم (mm)</string>
+    <string name="note_col_aci_seismic_min_dim_below">⚠️ ACI 318M-14 18.7.2.1(a): البُعد الأقل للمقطع (%1$s مم) أقل من الحد الأدنى 300 مم لعمود في إطار عزوم خاص</string>
+    <string name="note_col_aci_seismic_min_dim_ok">ACI 318M-14 18.7.2.1(a): البُعد الأقل للمقطع = %1$s مم، وليس أقل من 300 مم</string>
+    <string name="note_col_aci_seismic_ratio_below">⚠️ ACI 318M-14 18.7.2.1(b): نسبة البُعد الأقل إلى البُعد العمودي (%1$s) أقل من 0.40</string>
+    <string name="note_col_aci_seismic_ratio_ok">ACI 318M-14 18.7.2.1(b): نسبة البُعد الأقل إلى البُعد العمودي = %1$s، وليست أقل من 0.40</string>
+    <string name="note_col_ecp_buckling_braced">ECP 203-2025 جدول 6-10-أ (مقيد جانبياً): حالة الطرف %1$s مع الطرف %2$s، H0/H = %3$s، H0 = %4$s مم</string>
+    <string name="note_col_ecp_buckling_unbraced">ECP 203-2025 جدول 6-10-ب (غير مقيد): حالة الطرف %1$s مع الطرف %2$s، H0/H = %3$s، H0 = %4$s مم</string>
+    <string name="note_col_aci_k">ACI 318M-14 6.6.4.4.3: k = %1$s، ويجوز أخذ 1.0 للعمود غير المعرض للانحراف الجانبي وهي الحد الأدنى للعمود المعرض له؛ وأي قيمة أعلى من 1.0 هنا ناتجة عن ظروف النهايات المُدخلة، والبند لا يجدولها</string>
 </resources>

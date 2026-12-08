@@ -61,6 +61,8 @@ class FootingViewModel @Inject constructor(
         val preferredDiameter: Int, val preferredSpacing: Double,
         val maxLeftMm: Double?, val maxRightMm: Double?,
         val excavationDepthM: Double, val workingSpaceM: Double, val blindingThicknessM: Double,
+        /** Entered moments, kN.m: the factored pair and the service pair. Null = not entered (concentric design). */
+        val mx: Double? = null, val my: Double? = null, val serviceMx: Double? = null, val serviceMy: Double? = null,
         /** Column dowel, tie and height data the user entered for the drawing; null = none entered. Not used by the design. */
         val column: com.civileg.app.utils.ColumnStarterData? = null
     )
@@ -71,6 +73,12 @@ class FootingViewModel @Inject constructor(
         type: CalculatorEngine.FootingType,
         p: Double,
         ps: Double?,
+        /** Entered factored moments about the two plan axes, kN.m. Null = not entered, and the design is concentric. */
+        mx: Double? = null,
+        my: Double? = null,
+        /** Entered service moments, kN.m, as a set with [ps]. Null = not entered. */
+        serviceMx: Double? = null,
+        serviceMy: Double? = null,
         fcu: Double,
         fy: Double,
         soil: Double,
@@ -91,6 +99,10 @@ class FootingViewModel @Inject constructor(
         combinedThickness: Double = 600.0
     ) {
         InputGuard.positive("p", p)
+        mx?.let { InputGuard.nonNegative("mx", it) }
+        my?.let { InputGuard.nonNegative("my", it) }
+        serviceMx?.let { InputGuard.nonNegative("serviceMx", it) }
+        serviceMy?.let { InputGuard.nonNegative("serviceMy", it) }
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
         InputGuard.positive("soil", soil)
@@ -122,7 +134,11 @@ class FootingViewModel @Inject constructor(
                     distance = distance,
                     maxLeft = maxLeft,
                     maxRight = maxRight,
-                    combinedThickness = combinedThickness
+                    combinedThickness = combinedThickness,
+                    mx = mx ?: 0.0,
+                    my = my ?: 0.0,
+                    serviceMx = serviceMx,
+                    serviceMy = serviceMy
                 )
                 
                 // Validate Footing
@@ -135,7 +151,8 @@ class FootingViewModel @Inject constructor(
                 _solvedInputs.value = FootingSolvedInputs(
                     type, p, ps, p2, distance, fcu, fy, soil, colB, colT, code,
                     preferredDiameter, preferredSpacing, maxLeft, maxRight,
-                    excavationDepthM, workingSpaceM, blindingThicknessM, column
+                    excavationDepthM, workingSpaceM, blindingThicknessM,
+                    mx = mx, my = my, serviceMx = serviceMx, serviceMy = serviceMy, column = column
                 )
                 _result.value = res
                 _error.value = null
@@ -309,7 +326,17 @@ class FootingViewModel @Inject constructor(
                     (if (isCombined) "Entered axial load Pu1 (factored)" else "Entered axial load Pu (factored)")
                         to "${String.format("%.1f", solved.pu)} kN",
                     "Entered service load Ps (service)" to (solved.ps?.let { "${String.format("%.1f", it)} kN" } ?: "not entered (combined or legacy record: basis unknown)")
-                ) + (if (isCombined) mapOf(
+                ) + listOfNotNull(
+                    // The moment pair the footing is designed on, when he entered it. Both triples are printed because both
+                    // do work: the service pair sizes the plan and drives the bearing check, the factored pair is what the
+                    // flexure and one-way shear are designed on, and neither is derived from the other.
+                    solved.mx?.let { "Entered moment Mx (factored)" to "${String.format("%.1f", it)} kN.m" },
+                    solved.my?.let { "Entered moment My (factored)" to "${String.format("%.1f", it)} kN.m" },
+                    solved.serviceMx?.let { "Entered moment Mx (service)" to "${String.format("%.1f", it)} kN.m" },
+                    solved.serviceMy?.let { "Entered moment My (service)" to "${String.format("%.1f", it)} kN.m" },
+                    if (solved.mx == null && solved.my == null && solved.serviceMx == null && solved.serviceMy == null)
+                        "Biaxial moments (Mx, My)" to "not entered - the footing is designed as concentric" else null
+                ).toMap() + (if (isCombined) mapOf(
                     // The second column load drives the combined design (resultant position, plan length, hogging moment) and was never printed.
                     "Entered axial load Pu2 (factored)" to "${String.format("%.1f", solved.pu2)} kN"
                 ) else emptyMap())

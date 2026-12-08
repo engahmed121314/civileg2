@@ -1395,6 +1395,10 @@
     <string name="footing_fcu_label">Concrete fcu (MPa)</string>
     <string name="footing_fy_label">Steel fy (MPa)</string>
     <string name="footing_ps_label">Service Load Ps (kN, unfactored)</string>
+    <string name="footing_moment_mx_factored">Moment Mx (factored, kN.m)</string>
+    <string name="footing_moment_my_factored">Moment My (factored, kN.m)</string>
+    <string name="footing_moment_mx_service">Moment Mx (service, kN.m)</string>
+    <string name="footing_moment_my_service">Moment My (service, kN.m)</string>
     <string name="footing_pu1_label">Axial Load Pu1 (kN)</string>
     <string name="footing_soil_label">Soil Capacity (kN/m²)</string>
     <string name="footing_pu2_label">Axial Load Pu2 (kN)</string>
@@ -2660,12 +2664,18 @@
     <string name="column_moment_my">Moment My (kN.m)</string>
     <string name="column_applied_pu">Applied Pu</string>
     <string name="column_axial_capacity">Axial capacity</string>
+    <string name="column_steel_limit_label">Steel ratio limit</string>
+    <string name="column_steel_limit_note">Steel provided is %1$s of the gross area, above the %2$s limit of %3$s. The capacity above is computed for the steel shown, and the section fails the ratio check: increase the section.</string>
     <string name="column_slenderness">Slenderness</string>
     <string name="column_slender_tag">Slender</string>
     <string name="column_short_tag">Short</string>
     <string name="column_inclination_label">Inclination from vertical (deg)</string>
     <string name="column_horizontal_load_label">Horizontal force at the top (kN)</string>
     <string name="column_lean_label">Leans against the frame\'s horizontal direction</string>
+    <string name="column_footing_title">Footing at the base</string>
+    <string name="column_footing_length">Footing plan length (mm)</string>
+    <string name="column_footing_width">Footing plan width (mm)</string>
+    <string name="column_footing_thickness">Footing thickness (mm)</string>
     <string name="column_lean_sub">Off: the top moves in the horizontal direction. On: against it. It changes the sign of the shear from the vertical load.</string>
     <string name="column_assumptions_title">Inclined column assumptions</string>
     <string name="column_assumption_1">The code has no clause for an inclined column. Chapter 6 covers the vertical column (6-4-4, 6-4-5, 6-4-5-1) and never mentions an inclined axis. Everything below this line is a reading, not the code\'s text.</string>
@@ -3882,4 +3892,11 @@
     <string name="beam_stirrup_branches">%1$d branches</string>
     <string name="steel_anchor_bolt_dia">Bolt diameter (mm)</string>
     <string name="steel_anchor_hole_dia">Hole diameter (mm)</string>
+    <string name="note_col_aci_seismic_min_dim_below">⚠️ ACI 318M-14 18.7.2.1(a): the shortest cross-sectional dimension (%1$s mm) is below the 300 mm minimum for a column of a special moment frame</string>
+    <string name="note_col_aci_seismic_min_dim_ok">ACI 318M-14 18.7.2.1(a): the shortest cross-sectional dimension = %1$s mm, at or above the 300 mm minimum</string>
+    <string name="note_col_aci_seismic_ratio_below">⚠️ ACI 318M-14 18.7.2.1(b): the ratio of the shortest dimension to the perpendicular one (%1$s) is below 0.40</string>
+    <string name="note_col_aci_seismic_ratio_ok">ACI 318M-14 18.7.2.1(b): the ratio of the shortest dimension to the perpendicular one = %1$s, at or above 0.40</string>
+    <string name="note_col_ecp_buckling_braced">ECP 203-2025 Table 6-10-أ (braced): end case %1$s over case %2$s, H0/H = %3$s, H0 = %4$s mm</string>
+    <string name="note_col_ecp_buckling_unbraced">ECP 203-2025 Table 6-10-ب (unbraced): end case %1$s over case %2$s, H0/H = %3$s, H0 = %4$s mm</string>
+    <string name="note_col_aci_k">ACI 318M-14 6.6.4.4.3: k = %1$s, where 1.0 is permitted for a nonsway member and is the floor for a sway member; a value above 1.0 here comes from the end conditions entered, which the clause does not tabulate</string>
 </resources>

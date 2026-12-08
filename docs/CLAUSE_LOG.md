@@ -446,3 +446,63 @@ the page). Every row below was read off the page image, not remembered and not q
 | CO-13 | Chapter 6 (التحليل الإنشائي) has no column shear clause: 6-4 (الأعمدة) covers axial, minimum eccentricity, short columns, slenderness 6-4-5 and biaxial bending 6-4-6, and never shear. Shear at the ultimate limit state is 4-2-4: nominal shear q_u = Q_u/(b·d) Eq [4-24]; concrete q_cu(uncracked) = 0.16√(f_cu/γ_c) Eq [4-29] and q_cu(cracked) = 0.12√(f_cu/γ_c) Eq [4-30]; under axial compression both are multiplied by δ_c = 1 + 0.07 (P_u/A_c) <= 1.5 Eq [4-31], under tension by δ_t = 1 - 0.3 (P_u/A_c) Eq [4-32]; shear reinforcement q_su = q_u - q_cu(cracked) Eq [4-33]. q_umax = 0.70√(f_cu/γ_c) Eq [4-27], Table 4-3; Table 4-4 when M_u may be neglected | 4-17 to 4-21 | Verified (primary), read on the scan. 4-2-4 is written for beams; Eq [4-31] is the clause's own axial-force factor, which is what makes it the clause that would govern a column - applying a beam clause to a column section is a reading, and the page says so |
 | CO-14 | The column shear design takes the section in its WEAKER axis (the direction giving the higher q_u): b is the perpendicular side, d the side along the shear less cover, tie and half a bar. The page records the lean as with/against the frame's horizontal direction, not which of width/depth it acts along, so the weaker axis is taken and no orientation is assumed. A circular section is not shear designed at all: 4-2-4 forms q from a rectangular b and d and no circular equivalent is derived here, so the row stays reported and marked not designed | 4-17 (Eq 4-24) | Assumption, labelled on the page. The combination of the shear components on one section is a reading, not a quoted rule: 4-2-4-1-1 names the largest shear force at the section and does not address two components |
 | CO-15 | Detailing of a column's ends, read for the slanted-column case. 6-8-1-3 (و) p.6-80: L0 = the largest of Ho/6, the larger section side, 500 mm, from the beam-column face. 6-8-2-2-6 (أ) p.6-84: so as in CO-08. 6-8-2-2-6 (ب) p.6-84: at least three longitudinal bars on every face. 6-8-2-2-6 (ج) p.6-84: the design shear of a column is computed assuming the maximum bending moments develop in opposite directions at the two ends (Figure 6-39), using the axial load that gives the largest resistance to those moments. 6-8-2-3-1-1 (د) p.6-86, beams of capacity frames: a lap splice is not permitted inside the beam-column joint region, nor in the critical regions | 6-80, 6-84, 6-86 | Verified (primary) on the page images. Read and NOT implemented: (ب) the three-bars-per-face check, and (ج) the design shear from the end moments, which belongs with the shear design row (CO-10) and not with the spacing. (د) is a BEAM clause of the capacity-frame branch and is not the source of the no-lap rule for an inclined column: that rule stays CO-11, the owner's requirement, with no clause number |
+| CO-16 | The base moment is not derived and the base is not assumed fixed: the section is designed on the Mx and My the owner enters with the axial load, and the footing at the base is designed on those same two numbers. Nothing infers a moment from the column or from the footing | n/a | The owner's answer, 2026-12-07, via Instinct. Not a clause and not a reading of one |
+
+
+## SBC 304-CR-18 chapter 18 — column provisions, read on the held print
+
+Print held in the workspace: SBC304_CR_2018_full-6441f282.pdf, 284 PDF pages, printed page = PDF page - 19. Chapter
+21 of this print is STRENGTH REDUCTION FACTORS at printed page 168, so no 21.x number names a seismic column rule:
+the seismic column rules are chapter 18. Every row below was read on the page (clause text and the printed folio on
+the same page), not carried over from ACI 318 because the digits looked alike.
+
+| ID | Clause / value | Printed page | Status |
+|---|---|---|---|
+| SC-01 | 18.7.2.1(a): the shortest cross-sectional dimension, measured through the centroid, is at least 300 mm; (b) the ratio of the shortest to the perpendicular dimension is at least 0.4 | 137 | Verified (primary) |
+| SC-02 | 18.7.4.1: Ast at least 0.01Ag and not more than 0.06Ag | 137 | Verified (primary) |
+| SC-03 | 18.7.4.3: lap splices permitted only within the centre half of the member length, designed as tension laps, enclosed per 18.7.5.2 and 18.7.5.3. The clause confines laps to the centre half; it does not ban them in the hinge zone | 137 | Verified (primary) |
+| SC-04 | 18.7.5.1: lo is the greatest of the column depth at the joint face, one-sixth of the clear span, and 450 mm | 137 | Verified (primary) |
+| SC-05 | 18.7.5.2(f): where Pu > 0.3Ag fc' (or fc' > 70 MPa) in a column with rectilinear hoops, every longitudinal bar or bundle around the perimeter of the core needs support from a hoop corner or a seismic hook, and hx is not over 200 mm. A detailing trigger, not a limit on Pu | 138 | Verified (primary) |
+| SC-06 | 18.7.5.3: spacing not over the least of one-quarter of the minimum column dimension, 6db of the smallest longitudinal bar, and so = 100 + (350 - hx)/3, with so not over 150 mm and need not be below 100 mm | 138 | Verified (primary) |
+| SC-07 | 18.7.5.4: amount of transverse reinforcement per Table 18.7.5.4 (spiral, circular hoop and rectilinear hoop rows), with kf per Eq (18.7.5.4a) and kn per Eq (18.7.5.4b) | 138; table on 149 | Verified (primary) |
+| SC-08 | 18.7.5.5: beyond lo, spiral or hoop reinforcement per 25.7.2 to 25.7.4 with spacing not over the lesser of 6db of the smallest longitudinal bar and 150 mm | 138 | Verified (primary) |
+| SC-09 | 18.8.5.1: ldh for a bar terminating in a standard hook, Eq (18.8.5.1), at least the greater of 8db and 150 mm for normal-weight concrete | 139 | Verified (primary) |
+| SC-10 | 18.8.5.3: ld for a straight bar terminating at a joint is at least 2.5 times the length of 18.8.5.1, or 3.25 times where the concrete cast in one lift beneath the bar exceeds 300 mm | 140 | Verified (primary) |
+| SC-11 | 1.25 x ld appears in the print once: 18.10.2.3(b), development lengths of longitudinal reinforcement of a special structural WALL are 1.25 times the values calculated for fy in tension where yielding is likely under lateral displacement | 141 | Verified (primary). It is a WALL requirement. The print carries no 1.25 x ld rule for a column |
+| SC-12 | 16db appears in the print only as a SPACING limit: 9.7.6.4.3 bundled bars, 10.7.6.1.3 prestressed columns, 22.6.7.1(d) stirrups in slabs and footings, 23.6.3.1(c) strut ties, 25.7.2.1 column tie spacing. The compression development minimum is 200 mm, 25.4.9.1(b) | 71, 79, 178, 189, 206; 204 | Verified (primary) |
+| SC-13 | SBCAdvancedColumn applies ld = max(1.25 ld, 16 db) for a seismic bar. Neither factor has a column home in the print: 1.25 x ld is 18.10.2.3(b), a wall clause, and 16db is a spacing limit rather than a development length. The value is left exactly as it is; the rule is recorded here as an app assumption, to be settled with the print open | n/a | **NOT SOURCED**. Flagged, value unchanged |
+
+## ACI 318M-14 18.7.2 column dimensional limits — the ACI seismic column check (accessed 2026-12-07)
+
+The ACI column engine carried no 18.7 dimensional check at all, while the SBC engine carried one that no caller could
+reach. Both now read the two limits from one implementation (`SeismicColumnDimensions`), so the two codes cannot drift
+on a number they share, and a column of a special moment frame is refused a pass it did not earn on either code.
+
+| ID | Clause / value | Source | Status |
+|---|---|---|---|
+| AC-01 | 18.7.2.1(a): the shortest cross-sectional dimension, measured on a straight line passing through the geometric centroid, is at least 300 mm; (b) the ratio of the shortest cross-sectional dimension to the perpendicular dimension is at least 0.4. The ACI column engine applies 300 mm and 0.4 and names the clause in the result when either fails. | ACI 318-14 printed p. 281 (the imperial printing of the same clause: 12 in. for (a), 0.4 for (b)); the metric printing of the same clause, SBC 304-CR-18 printed p. 137 (300 mm), row SC-01 | Verified (primary) |
+
+The 300 mm figure is the metric print of the 12 in. floor. The 318M-14 printing itself was not held on 2026-12-07 (the
+official preview is a table of contents only), so the ACI page cited here is the 318-14 printing of the same clause, and
+the metric number is cited from the SBC printing of it. Row SC-01 is the same clause in the SBC batch.
+
+## Buckling length of a column — the three K mechanisms, each against its own code (accessed 2026-12-07)
+
+Before this batch three mechanisms computed an effective length factor, each by a different rule and none of them from a
+clause: ECPAdvancedColumn took the larger of two end-condition factors (0.65 fixed, 0.8 partially fixed, 1.0 pinned or
+roller, 2.0 free), ACIAdvancedColumn averaged the two ends and clamped the result to [0.5, 1.0] or at least 1.0, and
+SBCAdvancedColumn took the larger of the two factors with a floor of 1.0. The plain column page is not one of these: ECP
+there takes He from EcpColumnRules.effectiveLengthBraced / effectiveLengthUnbraced on Eq (6-33) and (6-34), and the ACI
+and SBC plain pages use k = 1.0 as a stated assumption. Two further copies of the ECP rule sat in methods nothing
+called (designSpiralColumn, checkShortColumnVsLongColumn); both are deleted in this batch.
+
+| ID | Clause / value | Source | Status |
+|---|---|---|---|
+| EL-01 | ECP 203-2025 6-4-5-1-3 permits Tables 6-10-أ and 6-10-ب in ordinary buildings: H0/H by the end case of 6-4-5-1, braced 0.75 (1/1), 0.80 (1/2), 0.90 (1/3), 0.85 (2/2), 0.95 (2/3), 1.00 (3/3); unbraced 1.20 (1/1), 1.30 (1/2), 1.60 (1/3), 1.50 (2/2), 1.80 (2/3), 2.20 (4/1). Case 3 over 3 and case 4 over 2 or 3 are not printed, and the page refuses those pairs with the reason and the way round rather than filling them in | ECP 203/2025 printed pp. 6-44 to 6-45 (transcription of the scan held here, sha256 prefix 322001330e316b4c) | Verified (primary) |
+| EL-02 | ACI 318M-14 6.6.4.4.3: k calculated from Ec and I of the framing; for nonsway members k permitted to be 1.0, for sway members k at least 1.0. R6.6.4.4.3: braced behaviour ranges 0.5 to 1.0 and 1.0 is recommended; a lower value needs frame analysis with I per 6.6.3.1.1. The code prints no table of k by end condition. The ACI page now uses max(1.0, the two end factors) | ACI 318-14 printed p. 74 (the imperial printing of the same clause) | Verified (primary) |
+| EL-03 | SBC 304-CR-18 6.6.4.4.3, the same wording as EL-02; the SBC page uses the same rule | SBC 304-CR-18 printed p. 35 | Verified (primary) |
+| EL-04 | The mapping from the app's EndCondition to the ECP end cases (fixed to 1, partially fixed to 2, pinned or roller to 3, free to 4) is the app's own: the cases are written around member depths and foundation restraint, which the app does not ask for. Every note prints the two cases it used | n/a | **App assumption, stated** |
+| EL-05 | The ACI page's sway determination from end conditions (a pinned, roller or free end means sway) is the app's own. 6.2.5 keys braced behaviour on the bracing stiffness of the story and 6.6.4.4.1 on the stability index Q; neither is an input here. Left as it is, and flagged | n/a | **App assumption, flagged** |
+
+The ECP page now takes its slenderness limits from the Table 6-7 row that matches the same braced or unbraced state,
+where before it applied the braced row without saying so.

@@ -3,6 +3,8 @@ package com.civileg.app.domain.calculations.aci
 import com.civileg.app.domain.calculations.ColumnPlacement
 import com.civileg.app.domain.calculations.PunchingPerimeter
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.domain.calculations.base.ColumnEffectiveLength
+import com.civileg.app.domain.calculations.base.SeismicColumnDimensions
 import com.civileg.app.domain.calculations.base.ColumnDesign
 import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.usecases.AnalyzeRebarInventory
@@ -65,7 +67,37 @@ class ACIAdvancedColumn : ColumnDesign {
      * @param isSpiral هل العمود حلزوني
      * @param clearCover الغطاء الخرساني (mm)
      * @param slabDepth سمك البلاطة للقص الاختراقي (mm)
+     * @param isSeismicZone هل العمود جزء من إطار عزوم خاص (18.7)
      */
+    /**
+     * 18.7.2 Dimensional limits of a column of a special moment frame.
+     *
+     * 18.7.2.1(a) the shortest cross-sectional dimension, measured on a straight line through the geometric centroid, is
+     * at least 300 mm; (b) its ratio to the perpendicular dimension is at least 0.4. The numbers and the arithmetic come
+     * from SeismicColumnDimensions, which the SBC engine reads too: the two codes print the same clause, so a difference
+     * between the engines on it would be a defect. A section that fails either condition gets a warning that names the
+     * clause and the number, not a silent pass and not a bare refusal.
+     */
+    private fun checkSeismicColumnDimensions(
+        columnType: ColumnType,
+        isSeismicZone: Boolean,
+        warnings: MutableList<String>,
+        codeNotes: MutableList<String>
+    ) {
+        if (!isSeismicZone) return
+        val dims = SeismicColumnDimensions.evaluate(
+            minDimensionMm = SeismicColumnDimensions.minimumDimensionMm(columnType),
+            perpendicularDimensionMm = SeismicColumnDimensions.perpendicularDimensionMm(columnType)
+        )
+        val codeLabel = "ACI 318M-14"
+        val minNote = SeismicColumnDimensions.minDimensionNote(codeLabel, dims)
+        if (dims.minDimensionPasses) codeNotes.add(minNote) else warnings.add("⚠️ $minNote")
+        val ratioNote = SeismicColumnDimensions.ratioNote(codeLabel, dims)
+        if (ratioNote != null) {
+            if (dims.ratioPasses == true) codeNotes.add(ratioNote) else warnings.add("⚠️ $ratioNote")
+        }
+    }
+
     fun designAdvancedColumn(
         columnType: ColumnType,
         fcu: Double,
@@ -82,7 +114,8 @@ class ACIAdvancedColumn : ColumnDesign {
         columnPlacement: ColumnPlacement,
         isSpiral: Boolean = false,
         clearCover: Double = CLEAR_COVER,
-        slabDepth: Double = 200.0
+        slabDepth: Double = 200.0,
+        isSeismicZone: Boolean = false
     ): AdvancedColumnResult {
         // ── InputGuard: loud failures, no silent zeros (ADR-010) ──
         InputGuard.notNull("columnType", columnType)
@@ -101,6 +134,9 @@ class ACIAdvancedColumn : ColumnDesign {
         val codeNotes = mutableListOf<String>()
         codeNotes.add(CodeReference.ACI.COLUMN_AXIAL)
         codeNotes.add(CodeReference.ACI.COLUMN_REINFORCEMENT_MIN)
+
+        // ===== 18.7.2 dimensional limits of a column of a special moment frame =====
+        checkSeismicColumnDimensions(columnType, isSeismicZone, warnings, codeNotes)
         val fcPrime = 0.8 * fcu // Cube to cylinder conversion for ACI
 
         // ── Section geometry ──
@@ -109,6 +145,7 @@ class ACIAdvancedColumn : ColumnDesign {
 
         // ── Step 1: Slenderness analysis ──
         val (kFactor, isSway) = calculateEffectiveLengthFactor(endConditions)
+        codeNotes.add(ColumnEffectiveLength.codeKNote("ACI 318M-14", kFactor))
         val r = getRadiusOfGyration(columnType)
         val slendernessRatio = calculateSlendernessRatio(kFactor, unsupportedLength, r)
         val short = isShortColumn(slendernessRatio, isSpiral)
@@ -259,10 +296,10 @@ class ACIAdvancedColumn : ColumnDesign {
         val kTop = endConditions.topCondition.effectiveLengthFactor
         val kBottom = endConditions.bottomCondition.effectiveLengthFactor
 
-        // Use the average of top and bottom, or the more critical value
-        // For braced (non-sway) frames: 0.5 ≤ K ≤ 1.0
-        // For unbraced (sway) frames: 1.0 ≤ K ≤ ∞
-        val kAvg = (kTop + kBottom) / 2.0
+        // 6.6.4.4.3: k is calculated from Ec and I of the framing; for nonsway members k is permitted to be 1.0, and for
+        // sway members k is at least 1.0. The clause prints no k by end condition, so the floor is the only value it
+        // gives, and the end conditions the engineer entered can only raise it. The average-and-clamp that stood here
+        // was this app's own rule with no clause behind it.
 
         // Sway determination: if both ends are fixed or partially fixed → non-sway
         val isSway = when {
@@ -274,19 +311,7 @@ class ACIAdvancedColumn : ColumnDesign {
             else -> false
         }
 
-        // For non-sway frames, limit K to [0.5, 1.0]
-        // For sway frames, K ≥ 1.0
-        //
-        // OPEN ITEM: both halves of that sentence are this app's own rule. The clause they are supposed to come from
-        // has not been read - no ACI 318 print is in hand - so the numbers stay exactly as they are until someone
-        // reads it. SBC 304-CR-18 6.6.4.4.3, which follows the ACI 318-14 numbering, permits k = 1.0 for nonsway
-        // members and requires at least 1.0 for sway members; that is not the same statement as the clamp below and
-        // does not license changing it.
-        val kEffective = if (isSway) {
-            max(1.0, kAvg)
-        } else {
-            kAvg.coerceIn(0.5, 1.0)
-        }
+        val kEffective = ColumnEffectiveLength.kNotBelowOne(kTop, kBottom)
 
         return Pair(kEffective, isSway)
     }

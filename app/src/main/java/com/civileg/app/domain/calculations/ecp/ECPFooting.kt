@@ -48,7 +48,9 @@ class ECPFooting : FootingDesign {
         footingDepth: Double,
         loadCombination: LoadCombination,
         constraints: BoundaryConstraints,
-        serviceAxialLoad: Double?
+        serviceAxialLoad: Double?,
+        serviceMomentX: Double?,
+        serviceMomentY: Double?
     ): FootingDesignResult {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
@@ -71,12 +73,20 @@ class ECPFooting : FootingDesign {
 
         // 2. تحويل الأحمال للخدمة (لحساب أبعاد القاعدة)
         val factor = loadCombination.getFactorForCode(DesignCode.ECP)
-        require(serviceAxialLoad == null || (momentX == 0.0 && momentY == 0.0)) {
-            "Moments are not supported together with an entered service load: the service and factored moment components are not available, and dividing by a load factor is not a grounded conversion."
-        }
-        val P_service = serviceAxialLoad ?: (axialLoad / factor)
-        val Mx_service = momentX / factor
-        val My_service = momentY / factor
+        // The service actions, by the one rule in FootingServiceActions: an entered service triple is used as entered,
+        // and a factored moment with no service pair is refused rather than divided by the combination factor.
+        val service = FootingServiceActions.resolve(
+            factoredAxialKn = axialLoad,
+            factoredMomentXKnM = momentX,
+            factoredMomentYKnM = momentY,
+            serviceAxialKn = serviceAxialLoad,
+            serviceMomentXKnM = serviceMomentX,
+            serviceMomentYKnM = serviceMomentY,
+            combinationFactor = factor
+        )
+        val P_service = service.axialKn
+        val Mx_service = service.momentXKnM
+        val My_service = service.momentYKnM
 
         // 3. حساب أبعاد القاعدة المنفصلة
         // A_req = P / (SBC - gamma_c * t) per ECP 203 §7-1
