@@ -174,23 +174,23 @@ class ECPShearWall : ShearWallDesign {
         val (slenderOk, slendernessRatio) = checkSlenderness(input)
         val unassessed = mutableListOf<String>()
         if (flex == null) unassessed.add("Flexure capacity: " + flexReason)
-        if (input.wallType == WallType.ORDINARY) {
-            // ECP 203-2025 prints no shear strength clause for a reinforced ordinary wall: 6-5-2 sets
-            // minimum steel only, and the wall shear equation (6-8-3-5) is the seismic shear wall rule.
-            // No row is produced; this note is what says so.
-            unassessed.add("Wall shear capacity: ECP 203-2025 prints no shear strength clause for a reinforced ordinary wall; 6-5-2 gives minimum steel only and the wall shear equation (6-8-3-5) applies to seismic shear walls. No shear row is produced.")
-        } else if (ws == null) {
-            unassessed.add("Wall shear capacity (ECP Eq 6-65): effective depth d not entered (the code gives no wall d for qu = Q/(bw d), Eq 4-24)")
-        } else {
-            val ok = ws.qu <= ws.qumax + 1e-9
-            safetyChecks.add(ShearWallSafetyCheck("Wall shear qu <= qumax (Eq 6-65)", ws.qu, ws.qumax, "N/mm2", ok))
-            codeNotes.add(String.format(
-                "Wall shear (ECP 203-2025 Eq 6-65), critical zone: qu = 1.25 Q/(bw d) = %.3f N/mm2; " +
-                "concrete term 0.9 ac sqrt(fcu/gc) = %.3f (ac = %.3f, hw/Lw = %.2f%s); mu_st = %.4f; qumax = %.3f N/mm2. " +
-                "Vu entered is taken as the shear from earthquake loads.",
-                ws.qu, ws.qc, ws.alphaC, ws.hwOverLw,
-                if (ws.qc == 0.0) ", Pu < 0.05 fcu Ac: concrete term neglected, 6-8-3-5 c" else "",
-                ws.muProv, ws.qumax))
+        // An ordinary wall has no shear row on this page: 6-5-2 sets its minimum steel only, so there is
+        // no shear strength clause to check, and a row or a note about a clause that does not exist is not
+        // written. Ductile walls are checked by Eq 6-65 below.
+        if (input.wallType != WallType.ORDINARY) {
+            if (ws == null) {
+                unassessed.add("Wall shear capacity (ECP Eq 6-65): effective depth d not entered (the code gives no wall d for qu = Q/(bw d), Eq 4-24)")
+            } else {
+                val ok = ws.qu <= ws.qumax + 1e-9
+                safetyChecks.add(ShearWallSafetyCheck("Wall shear qu <= qumax (Eq 6-65)", ws.qu, ws.qumax, "N/mm2", ok))
+                codeNotes.add(String.format(
+                    "Wall shear (ECP 203-2025 Eq 6-65), critical zone: qu = 1.25 Q/(bw d) = %.3f N/mm2; " +
+                    "concrete term 0.9 ac sqrt(fcu/gc) = %.3f (ac = %.3f, hw/Lw = %.2f%s); mu_st = %.4f; qumax = %.3f N/mm2. " +
+                    "Vu entered is taken as the shear from earthquake loads.",
+                    ws.qu, ws.qc, ws.alphaC, ws.hwOverLw,
+                    if (ws.qc == 0.0) ", Pu < 0.05 fcu Ac: concrete term neglected, 6-8-3-5 c" else "",
+                    ws.muProv, ws.qumax))
+            }
         }
         if (input.wallType == WallType.COUPLED) {
             unassessed.add("Coupling beam (ECP 6-8-3-7): the beam shear demand is not computed for this page")
@@ -202,16 +202,16 @@ class ECPShearWall : ShearWallDesign {
         if (input.wallType == WallType.ORDINARY) {
             // ECP 203-2025 6-5-1-1 / 6-5-3: wall thickness >= 120 mm.
             safetyChecks.add(ShearWallSafetyCheck("Minimum wall thickness 120 mm (6-5-1-1)", bw, 120.0, "mm", bw >= 120.0, direction = CheckDirection.MINIMUM))
-            unassessed.add("Wall slenderness He/t (Table 6-13): support conditions and effective length are not established on this page")
+            // No slenderness row: no second-order rule for an ordinary wall is held, so none is claimed.
+            // A grade with no column in the tables takes the 240 column, which is the larger of the two and
+            // therefore the conservative one; the note names the column the layout used.
             if (input.fy != 240.0 && input.fy < 350.0) {
-                codeNotes.add("Vertical steel minimum (Table 6-14): fy = %.0f MPa is not a grade in the table (240 or >= 350)".format(input.fy))
-                unassessed.add("Vertical steel minimum: fy = %.0f MPa is not a grade in Table 6-14 (240 or >= 350); layout ratio is not code-verified".format(input.fy))
+                codeNotes.add("Vertical steel minimum (Table 6-14): fy = %.0f MPa takes the 240 column, %.2f %% of the section".format(input.fy, minVerticalRatio(input) * 100.0))
             }
             if (input.fyv != 240.0 && input.fyv < 350.0) {
-                codeNotes.add("Horizontal steel minimum (6-5-2-2-2): fyv = %.0f MPa is not a grade in the clause (240 or >= 350)".format(input.fyv))
-                unassessed.add("Horizontal steel minimum: fyv = %.0f MPa is not a grade in 6-5-2-2-2 (240 or >= 350); layout ratio is not code-verified".format(input.fyv))
+                codeNotes.add("Horizontal steel minimum (6-5-2-2-2): fyv = %.0f MPa takes the 240 column, %.2f %% of the section".format(input.fyv, minHorizontalRatio(input) * 100.0))
             }
-            unassessed.add("Vertical steel (Table 6-14): the envelope row of the stress-state table is drawn")
+            codeNotes.add("Vertical steel (Table 6-14): the envelope row of the stress-state table is used, the largest of its three rows.")
         }
 
         // ── Cross ties: 6-8-3-3-2 ج (ductile) / 6-5-2-2-2 (ordinary) ──
@@ -226,12 +226,10 @@ class ECPShearWall : ShearWallDesign {
             // A limitation, not a failed design: the code requires the ties, this app does not schedule them.
             val tieNote = "Cross ties ($crossTieClause): required where the distributed vertical steel exceeds 1%% of the section or the whole section is in compression (%.2f %% provided); cross ties are not part of this page's output".format(rhoVProv * 100.0)
             codeNotes.add(tieNote)
-            unassessed.add(tieNote)
         } else if (allCompUnknown) {
             val tieNote = "Cross ties ($crossTieClause): required where the whole section is in compression (c >= Lw); " +
                 "flexure did not run, and cross ties are not part of this page's output"
             codeNotes.add(tieNote)
-            unassessed.add(tieNote)
         } else {
             safetyChecks.add(ShearWallSafetyCheck(
                 "Cross ties not required ($crossTieClause)",
@@ -579,8 +577,9 @@ class ECPShearWall : ShearWallDesign {
         // ECP 203-2025 6-8-3-2: wall thickness >= hu/10, hu = clear storey height.
         // hu is a user input. Not entered => not assessed: (false, NaN), reported in ShearWallResult.unassessed.
         val hu = input.clearHeight
-        // Missing input is not a pass: no ratio exists, so the pair reports not-assessed (false, NaN).
-        if (hu == null || hu <= 0.0) return Pair(false, Double.NaN)
+        // A wall the rule does not cover owes no ratio: nothing is claimed and nothing fails. For a wall the
+        // rule does cover, a missing hu is not a pass, so the pair reports (false, NaN).
+        if (hu == null || hu <= 0.0) return Pair(!thicknessRuleApplies(input), Double.NaN)
         val ratio = hu / input.wallThickness
         return Pair(!thicknessRuleApplies(input) || ratio <= 10.0, ratio)
     }
