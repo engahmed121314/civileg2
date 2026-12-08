@@ -219,6 +219,7 @@ class BeamViewModel @Inject constructor(
             code = res.code.name,
             bentUp = res.bentUp,
             stirrupsReduced = res.bentUp?.stirrupsReduced == true,
+            stirrupsRequired = res.stirrups.requiredByDesign,
             reviewNotes = listOf(
                 "REVIEW ONLY - NOT A FABRICATION DETAIL",
                 *(if (res.isSafe) emptyArray<String>() else arrayOf(

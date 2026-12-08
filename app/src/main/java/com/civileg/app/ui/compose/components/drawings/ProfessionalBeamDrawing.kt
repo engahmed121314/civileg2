@@ -106,6 +106,8 @@ fun ProfessionalBeamDrawing(
     mainRebarCount: Int,       // n
     stirrupDia: Double,        // mm
     stirrupSpacing: Double,    // mm
+    /** FALSE when the shear design required no links: the spacing shown is the code maximum, not a design result. */
+    stirrupsRequired: Boolean = true,
     cover: Double,             // mm
     developmentLength: Double, // mm  (La)
     lapLength: Double,         // mm  (Lap)
@@ -231,6 +233,7 @@ fun ProfessionalBeamDrawing(
                 angleX = angleX, angleY = angleY,
                 mainRebarDia = mainRebarDia, mainRebarCount = mainRebarCount,
                 stirrupDia = stirrupDia, stirrupSpacing = stirrupSpacing,
+                stirrupsRequired = stirrupsRequired,
                 cover = cover,
                 hasTopSteel = hasTopSteel,
                 topRebarDia = topRebarDia, topRebarCount = topRebarCount,
@@ -255,7 +258,8 @@ fun ProfessionalBeamDrawing(
                 scale = scale,
                 beamWidth = beamWidth, beamDepth = beamDepth,
                 span = span, cover = cover,
-                stirrupSpacing = stirrupSpacing
+                stirrupSpacing = stirrupSpacing,
+                stirrupsRequired = stirrupsRequired
             )
         }
 
@@ -283,6 +287,7 @@ fun ProfessionalBeamDrawing(
                 span = span,
                 mainRebarDia = mainRebarDia, mainRebarCount = mainRebarCount,
                 stirrupDia = stirrupDia, stirrupSpacing = stirrupSpacing,
+                stirrupsRequired = stirrupsRequired,
                 hasTopSteel = hasTopSteel,
                 topRebarDia = topRebarDia, topRebarCount = topRebarCount,
                 developmentLength = developmentLength,
@@ -564,7 +569,7 @@ private fun DrawScope.drawCutawayReinforcement(
     scale: Float,
     angleX: Float, angleY: Float,
     mainRebarDia: Double, mainRebarCount: Int,
-    stirrupDia: Double, stirrupSpacing: Double,
+    stirrupDia: Double, stirrupSpacing: Double, stirrupsRequired: Boolean = true,
     cover: Double,
     hasTopSteel: Boolean,
     topRebarDia: Double, topRebarCount: Int,
@@ -833,7 +838,8 @@ private fun DrawScope.drawCutawayReinforcement(
     // Stirrup label (only if zones empty)
     if (zones.isEmpty()) {
         drawTextAnnotated(
-            text = "Ø${stirrupDia.toInt()} @ ${stirrupSpacing.toInt()}",
+            text = if (stirrupsRequired) "Ø${stirrupDia.toInt()} @ ${stirrupSpacing.toInt()}"
+                   else "Ø${stirrupDia.toInt()} @ ${stirrupSpacing.toInt()} MAX (NO LINKS REQUIRED)",
             x = cutRight - 80f, y = beamTop + coverPx + 18f,
             color = StirrupPurple, size = 20f
         )
@@ -1051,7 +1057,7 @@ private fun DrawScope.drawDimensionLines(
     scale: Float,
     beamWidth: Double, beamDepth: Double,
     span: Double, cover: Double,
-    stirrupSpacing: Double
+    stirrupSpacing: Double, stirrupsRequired: Boolean = true
 ) {
     val dimLineW = 1.dp.toPx()
     val extLineW = 0.8.dp.toPx()
@@ -1204,7 +1210,7 @@ private fun DrawScope.drawDimensionLines(
     drawArrowHead(ssRight, ssY, direction = -1f, color = StirrupPurple.copy(alpha = 0.7f))
 
     drawTextAnnotated(
-        text = "@${stirrupSpacing.toInt()}",
+        text = if (stirrupsRequired) "@${stirrupSpacing.toInt()}" else "@${stirrupSpacing.toInt()} max",
         x = ssLeft + 2f, y = ssY - 6f,
         color = StirrupPurple.copy(alpha = 0.8f), size = 18f
     )
@@ -1341,7 +1347,7 @@ private fun DrawScope.drawReinforcementSchedule(
     beamWidth: Double, beamDepth: Double,
     span: Double,
     mainRebarDia: Double, mainRebarCount: Int,
-    stirrupDia: Double, stirrupSpacing: Double,
+    stirrupDia: Double, stirrupSpacing: Double, stirrupsRequired: Boolean = true,
     hasTopSteel: Boolean,
     topRebarDia: Double, topRebarCount: Int,
     developmentLength: Double,
@@ -1446,7 +1452,7 @@ private fun DrawScope.drawReinforcementSchedule(
         "Ø${stirrupDia.toInt()}",
         "${stirrupCount}",
         "NOT ISSUED",
-        "@ ${stirrupSpacing.toInt()} mm"
+        if (stirrupsRequired) "@ ${stirrupSpacing.toInt()} mm" else "@ ${stirrupSpacing.toInt()} mm max"
     )
     cx = tableLeft
     for (i in row2Data.indices) {

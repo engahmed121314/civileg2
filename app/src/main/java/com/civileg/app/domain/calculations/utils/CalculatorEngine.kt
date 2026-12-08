@@ -158,7 +158,9 @@ class CalculatorEngine @Inject constructor(
         val zones: List<StirrupZone> = emptyList(),
         val condensationZoneLength: Double = 0.0,
         val spacingAtSupport: Double = 0.0,
-        val spacingAtMidspan: Double = 0.0
+        val spacingAtMidspan: Double = 0.0,
+        /** FALSE when the shear design required no links: [spacing] is then the code maximum, not a designed spacing. */
+        val requiredByDesign: Boolean = true
     ) : Parcelable {
         val area: Double get() = numLegs * PI * (diameter.toDouble() / 2.0).pow(2.0)
     }
@@ -2422,7 +2424,14 @@ class CalculatorEngine @Inject constructor(
             ),
             stirrups = StirrupReinforcement(
                 diameter = stirrupDia.toInt(), spacing = stirrupSpacing,
-                description = "${shearRes.numLegs}-leg ${stirrupDia.toInt()} mm @ ${stirrupSpacing} mm",
+                // Where the shear design required no links the spacing is the code maximum, and the card says so
+                // instead of printing a designed-looking "at N mm".
+                description = if (shearRes.stirrupsRequired) {
+                    "${shearRes.numLegs}-leg ${stirrupDia.toInt()} mm @ ${stirrupSpacing} mm"
+                } else {
+                    "${shearRes.numLegs}-leg ${stirrupDia.toInt()} mm at the ${stirrupSpacing} mm maximum (no shear reinforcement required by the design)"
+                },
+                requiredByDesign = shearRes.stirrupsRequired,
                 numLegs = shearRes.numLegs, weightKg = stirrupWeight,
                 // The same three values the takeoff used: the sheet reads them here, so it schedules the count
                 // the card and the BOQ were weighed with.

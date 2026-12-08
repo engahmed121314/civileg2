@@ -72,7 +72,12 @@ data class ShearReinforcementResult(
     val isSafe: Boolean = true,
     val utilizationRatio: Double = 0.0,
     val warnings: List<String> = emptyList(),
-    val codeNotes: List<String> = emptyList()
+    val codeNotes: List<String> = emptyList(),
+    /**
+     * FALSE when the design required no shear reinforcement and [stirrupSpacing] is the code's maximum spacing
+     * rather than a designed one. A maximum printed as a design result is a number nobody designed.
+     */
+    val stirrupsRequired: Boolean = true
 ) : Parcelable
 
 /**

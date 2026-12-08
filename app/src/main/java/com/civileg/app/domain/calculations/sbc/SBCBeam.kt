@@ -443,6 +443,9 @@ class SBCBeam : BeamDesign {
             providedShearReinforcement = stirrupArea * 1000 / stirrupSpacing,
             stirrupDiameter = stirrupDiameter,
             stirrupSpacing = stirrupSpacing,
+            // The spacing above is the code maximum, not a designed spacing, wherever the shear design asked
+            // for no links: Vu did not reach half the concrete capacity, so nothing sized the stirrups.
+            stirrupsRequired = requiredStirrups > 0.0,
             isSafe = isSafe,
             utilizationRatio = if (maxShearCapacity > 0) (Vu / 1000) / maxShearCapacity else 2.0,
             warnings = warnings,
