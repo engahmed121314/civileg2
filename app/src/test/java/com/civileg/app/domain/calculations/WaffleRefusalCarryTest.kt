@@ -32,4 +32,13 @@ class WaffleRefusalCarryTest {
         assertEquals(0.0, r.utilizationRatio, 0.0)
         assertFalse(r.isSafe)
     }
+
+    @Test
+    fun `the topping neither ribbed type asks for is carried as a field`() {
+        // Both ribbed branches pass 50 mm to their engine without collecting it from the user.
+        assertEquals(50.0, slab(DesignCode.SBC, CalculatorEngine.SlabType.WAFFLE).assumedToppingMm!!, 0.0)
+        assertEquals(50.0, slab(DesignCode.ECP, CalculatorEngine.SlabType.HOLLOW_BLOCK).assumedToppingMm!!, 0.0)
+        // A solid slab asks for every input it uses, so it carries no assumed topping.
+        assertEquals(null, slab(DesignCode.ECP, CalculatorEngine.SlabType.SOLID).assumedToppingMm)
+    }
 }

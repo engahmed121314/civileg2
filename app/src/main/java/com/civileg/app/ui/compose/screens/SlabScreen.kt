@@ -1186,6 +1186,13 @@ private fun SlabResultCard(res: CalculatorEngine.SlabResult) {
                 SteelBasisNote(SlabSteelBasis.NOTE_NONE, R.string.slab_steel_basis_none)
             else
                 SteelBasisNote(SlabSteelBasis.NOTE, R.string.slab_steel_basis)
+            // The topping the engine designed with was not entered by the user: say so on the page.
+            res.assumedToppingMm?.let { mm ->
+                SteelBasisNote(
+                    com.civileg.app.domain.calculations.base.SlabAssumedTopping.en(mm),
+                    R.string.slab_assumed_topping
+                )
+            }
 
             // Cost is the user's own number (their unit prices x the quantities above). Without both prices the design is unpriced.
             ResultItem(stringResource(R.string.slab_cost_label), if (res.unitPriceConcrete != null && res.unitPriceSteel != null) "${"%,.2f".format(java.util.Locale.US, res.cost)}" else stringResource(R.string.slab_cost_enter_prices))

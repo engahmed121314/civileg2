@@ -1535,6 +1535,7 @@
     <string name="slab_safe">Slab is Safe</string>
     <string name="slab_unsafe">Slab is Unsafe</string>
     <string name="slab_not_designed">Not designed</string>
+    <string name="slab_assumed_topping">An app assumption, not a code requirement: the topping thickness is 50 mm on this page, not entered by the user.</string>
     <string name="slab_thickness_label2">Thickness (t) mm</string>
     <string name="slab_moment_mx">Moment Mx</string>
     <string name="slab_main_steel_lx">Main Steel Lx</string>
