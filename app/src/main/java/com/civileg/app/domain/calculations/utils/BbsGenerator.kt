@@ -157,13 +157,16 @@ object BbsGenerator {
             totalWeightKg = result.reinforcement.numBars * mainLen / 1000.0 * (result.reinforcement.diameter.toDouble().pow(2)/162.0)
         ))
 
-        // Ties: perimeter between the 40 mm cover lines plus two hooks. The hook tail is the app's sourced rule
-        // (CombinedTopBar.HOOK_TAIL_FACTOR, 12 phi, ECP 203-2025 Table 4-7) applied to both ends of the closed tie.
-        // The flat 200 mm this replaced was the same shape of unsourced constant the beam schedule was withheld for.
-        val a = result.width - 80.0
-        val b = result.depth - 80.0
-        InputGuard.require(a > 0.0, "Tie clear width must be positive (width=${result.width} > 80mm)")
-        InputGuard.require(b > 0.0, "Tie clear depth must be positive (depth=${result.depth} > 80mm)")
+        // Ties: perimeter between the cover lines of the selected code plus two hooks. The hook tail is the app's
+        // sourced rule (CombinedTopBar.HOOK_TAIL_FACTOR, 12 phi, ECP 203-2025 Table 4-7) applied to both ends of the
+        // closed tie. The flat 200 mm this replaced was the same shape of unsourced constant the beam schedule was
+        // withheld for. The cover is ColumnCover.mm, the one the sheet draws the ties to, so a code with a 50 mm
+        // cover (SBC) no longer schedules ties that are 20 mm wider and deeper than its cover allows.
+        val coverMm = com.civileg.app.domain.calculations.column.ColumnCover.mm(result.code)
+        val a = result.width - 2.0 * coverMm
+        val b = result.depth - 2.0 * coverMm
+        InputGuard.require(a > 0.0, "Tie clear width must be positive (width=${result.width} > ${2.0 * coverMm}mm)")
+        InputGuard.require(b > 0.0, "Tie clear depth must be positive (depth=${result.depth} > ${2.0 * coverMm}mm)")
         val tieHookMm = 2 * CombinedTopBar.HOOK_TAIL_FACTOR * result.stirrups.diameter
         val tieLen = 2 * (a + b) + tieHookMm
         var tieCount = 0
