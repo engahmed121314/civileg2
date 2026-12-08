@@ -8,7 +8,9 @@ numbers and table numbers stay - they are how a check is traced to its source.
 The shapes a page citation takes in this repo:
 
     (printed p.3-5)      printed pp.6-61/6-62      p.16.1-26
-    PDF page 79          footer 5-3               p.169
+    PDF page 79          footer 5-3               printed page 4-23
+    printed 4-19         printed 4-43 to 4-47      PDF p.4-6
+    صفحة 4-10            صفحة 3-3               p.169
 
 The last shape is a bare "p." followed by digits. It was outside the guard
 until Dec 7, and ten files were carrying eighteen of them - the guard was
@@ -36,6 +38,15 @@ PATTERNS = [
     re.compile(r"footer\s+\d+[-\u2013]\d+"),
     re.compile(r"(?<![\w.])pp?\.\s*\d+(?:\.\d+)*-\d+"),
     re.compile(r"(?<![\w.])p\.\s?\d{1,3}(?![\d-])"),
+    # The same locator in the shapes the lanes actually write. Each of these
+    # requires a page shape, not merely the word "printed" before a number:
+    # the naive "printed <digits>" rule also matches the English verb ("they
+    # printed 0.00 / 0.00", "printed 13T16", "printed 60 db", a test named
+    # "takes the printed 0_65") and would fail the build on prose.
+    re.compile(r"printed\s+page\s*\d"),
+    re.compile(r"printed\s+\d+[-\u2013]\d+"),
+    re.compile(r"\u0635\u0641\u062d\u0629\s*\d+[-\u2013]\d+"),
+    re.compile(r"PDF\s+p(?:age|p)?\.?\s*\d"),
 ]
 
 
